@@ -1,0 +1,401 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createGamepad } from '../client/gamepad.js'
+
+const idle = { steer: 0, gas: false, brake: false, drift: false, boost: false }
+function device(id = 'standard A') {
+  return {
+    mapping: 'standard',
+    connected: true,
+    id,
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+    set(...buttons) {
+      this.buttons.forEach((b, i) => {
+        b.pressed = buttons.includes(i)
+        b.value = b.pressed ? 1 : 0
+      })
+    }
+  }
+}
+
+function fixture(options = {}) {
+  const first = device()
+  const devices = [first]
+  const changes = [],
+    actions = []
+  let time = 0
+  const doc = Object.assign(new EventTarget(), {
+    body: { dataset: { view: 'race' } },
+    hidden: false,
+    focused: true,
+    hasFocus: () => doc.focused,
+    items: [],
+    querySelectorAll: () => doc.items,
+    querySelector: () => null,
+    getElementById: () => dialog
+  })
+  const dialog = {
+    open: false,
+    dataset: { screen: 'exit' },
+    items: [],
+    querySelectorAll: () => dialog.items,
+    querySelector: () => null,
+    close: () => {
+      dialog.open = false
+    }
+  }
+  function button(action, x, y) {
+    const item = Object.assign(new EventTarget(), {
+      dataset: { act: action },
+      classList: { contains: () => false },
+      getClientRects: () => (item.hidden ? [] : [{}]),
+      getBoundingClientRect: () => ({ left: x, top: y, width: 80, height: 35 }),
+      closest: () => null,
+      matches: s => s === '[data-act="' + action + '"]',
+      focus: () => {
+        doc.activeElement = item
+      },
+      click: () => {
+        actions.push(action)
+      },
+      setAttribute() {},
+      removeAttribute() {},
+      scrollIntoView() {},
+      isConnected: true
+    })
+    return item
+  }
+  const pad = createGamepad({
+    navigator: { getGamepads: () => devices },
+    document: doc,
+    change: use => changes.push({ ...pad.mix(idle), use }),
+    back: () => actions.push('back'),
+    start: () => {
+      dialog.open = true
+      actions.push('start')
+    },
+    ...options
+  })
+  function step(ms = 20) {
+    pad.poll((time += ms))
+    return pad.mix(idle)
+  }
+  function press(...buttons) {
+    first.set(...buttons)
+    return step()
+  }
+  step()
+  return { pad, first, devices, doc, dialog, button, changes, actions, step, press }
+}
+
+test('standard controls, deadzone, proportional steering and trigger hysteresis', () => {
+  const { first, step, press, pad } = fixture()
+  first.axes[0] = 0.14
+  assert.deepEqual(step(), idle)
+  first.axes[0] = 0.6
+  assert.ok(step().steer > 0.35 && step().steer < 0.6)
+  first.axes[0] = -1.4
+  assert.equal(step().steer, -1)
+  first.axes[0] = NaN
+  assert.equal(step().steer, 0)
+  assert.deepEqual(press(15, 0, 2, 7), { steer: 1, gas: true, brake: false, drift: true, boost: true })
+  assert.equal(pad.mix({ ...idle, steer: -1 }).steer, -1)
+  assert.equal(press(14, 15).steer, 0)
+  assert.deepEqual(press(6, 7), { ...idle, brake: true })
+  assert.equal(pad.mix({ ...idle, gas: true }).gas, false)
+  press()
+  first.buttons[7].value = 0.3
+  assert.equal(step().gas, true)
+  first.buttons[7].value = 0.2
+  assert.equal(step().gas, true)
+  first.buttons[7].value = 0.1
+  assert.deepEqual(step(), idle)
+})
+
+test('one pickup per press across B and shoulders and rate-limited analog updates', () => {
+  const { changes, first, press, step } = fixture()
+  press(1)
+  for (let i = 0; i < 60; i++) step()
+  press(1, 4)
+  press(4)
+  press()
+  press(4)
+  press()
+  press(5)
+  press()
+  assert.equal(changes.filter(c => c.use).length, 3)
+  changes.length = 0
+  for (let i = 0; i < 500; i++) {
+    first.axes[0] = i % 2 ? 1 : -1
+    step(2)
+  }
+  assert.ok(changes.length > 10 && changes.length <= 31)
+  first.axes[0] = 0
+  step(1)
+  assert.equal(changes.at(-1).steer, 0)
+})
+
+test('blur, disconnect and reconnect cannot strand inputs or repeat held actions', () => {
+  const { pad, first, devices, changes, doc, press, step } = fixture()
+  press(0, 1, 14)
+  doc.focused = false
+  assert.deepEqual(step(), idle)
+  assert.deepEqual(changes.at(-1), { ...idle, use: false })
+  doc.focused = true
+  assert.deepEqual(step(), idle)
+  press()
+  assert.equal(press(0).boost, true)
+  pad.clear()
+  assert.deepEqual(step(), idle)
+  press()
+  press(1, 14)
+  devices[0] = null
+  assert.deepEqual(step(), idle)
+  devices[0] = first
+  assert.deepEqual(step(), idle)
+  assert.equal(changes.filter(c => c.use).length, 2)
+  press()
+  press(0, 2)
+  doc.hidden = true
+  assert.deepEqual(step(), idle)
+})
+
+test('an active second standard controller can take over an idle slot', () => {
+  const { devices, step, first } = fixture()
+  const second = device('standard B')
+  devices.push(null, second)
+  step()
+  second.set(0, 7)
+  assert.equal(step().boost, true)
+  first.set(6)
+  assert.equal(step().brake, false)
+  first.set()
+  second.set()
+  assert.deepEqual(step(), idle)
+  first.set(6)
+  assert.equal(step().brake, true)
+  first.mapping = ''
+  assert.deepEqual(step(), idle)
+})
+
+test('an inaccessible Gamepad API leaves existing input alone', () => {
+  let checks = 0
+  const { pad, step } = fixture({
+    navigator: {
+      getGamepads() {
+        checks++
+        throw new Error('Denied')
+      }
+    }
+  })
+  for (let i = 0; i < 20; i++) step()
+  assert.equal(checks, 1)
+  assert.equal(pad.mix(idle), idle)
+})
+
+test('held confirmation never clicks twice or becomes boost when a lobby starts', () => {
+  const { doc, button, actions, press, step } = fixture()
+  doc.body.dataset.view = 'lobby'
+  const begin = button('start', 0, 0)
+  doc.items = [begin]
+  step()
+  press(0, 7)
+  for (let i = 0; i < 30; i++) step()
+  assert.deepEqual(actions, ['start'])
+  doc.body.dataset.view = 'race'
+  assert.deepEqual(step(), { ...idle, gas: true })
+  assert.equal(step().boost, false)
+  press()
+  assert.equal(press(0).boost, true)
+})
+
+test('dialog navigation suppresses driving and B never leaks through as a pickup', () => {
+  const { dialog, button, actions, changes, press, step } = fixture()
+  dialog.items = [button('close', 0, 0)]
+  press(0, 14)
+  assert.deepEqual(press(9), idle)
+  assert.deepEqual(actions, ['start'])
+  assert.equal(dialog.open, true)
+  assert.deepEqual(step(), idle)
+  assert.equal(dialog.open, true)
+  press()
+  press(1)
+  assert.equal(dialog.open, false)
+  assert.deepEqual(step(), idle)
+  assert.equal(changes.filter(c => c.use).length, 0)
+  press()
+  press(1)
+  assert.equal(changes.filter(c => c.use).length, 1)
+})
+
+test('D-pad ignores hidden controls, restores focus on rebuild and repeats directions only', () => {
+  const { doc, button, actions, press, step } = fixture()
+  doc.body.dataset.view = 'home'
+  const hidden = button('hidden', 0, 40)
+  hidden.hidden = true
+  const unavailable = button('disabled', 0, 60)
+  unavailable.disabled = true
+  doc.items = [button('quick', 0, 0), hidden, unavailable, button('multi', 0, 75), button('garage', 0, 120)]
+  step()
+  press(13)
+  assert.equal(doc.activeElement.dataset.act, 'multi')
+  step(100)
+  assert.equal(doc.activeElement.dataset.act, 'multi')
+  step(280)
+  assert.equal(doc.activeElement.dataset.act, 'garage')
+  press()
+  doc.activeElement.isConnected = false
+  doc.items[4] = button('garage', 0, 120)
+  step()
+  assert.equal(doc.activeElement, doc.items[4])
+  press(0)
+  step(1200)
+  assert.deepEqual(actions, ['garage'])
+})
+
+test('horizontal slider adjustments bubble input and change without firing a race action', () => {
+  const { doc, dialog, button, changes, press, step } = fixture()
+  const volume = Object.assign(button('music', 0, 0), {
+    type: 'range',
+    value: 5,
+    stepUp() {
+      this.value++
+    },
+    stepDown() {
+      this.value--
+    }
+  })
+  const events = []
+  for (const name of ['input', 'change']) volume.addEventListener(name, e => events.push(e.type))
+  dialog.open = true
+  dialog.dataset.screen = 'settings'
+  dialog.items = [volume]
+  doc.activeElement = volume
+  step()
+  press(15)
+  step(100)
+  assert.equal(volume.value, 6)
+  assert.deepEqual(events, ['input', 'change'])
+  step(300)
+  assert.equal(volume.value, 7)
+  press()
+  press(14)
+  assert.equal(volume.value, 6)
+  assert.deepEqual(changes, [])
+})
+
+test('vibration observes user preference, focus and device failure', () => {
+  let level = false
+  const { first, pad, press, doc } = fixture({ vibration: () => level })
+  const effects = []
+  first.vibrationActuator = {
+    playEffect(type, params) {
+      effects.push({ type, ...params })
+    },
+    reset() {
+      effects.push('reset')
+    }
+  }
+  press(0)
+  pad.rumble(1, 450)
+  assert.deepEqual(effects, [])
+  level = 0.5
+  pad.rumble(1, 450)
+  assert.deepEqual(effects[0], {
+    type: 'dual-rumble',
+    duration: 300,
+    strongMagnitude: 0.4,
+    weakMagnitude: 0.5
+  })
+  pad.clear()
+  assert.equal(effects.at(-1), 'reset')
+  press()
+  press(0)
+  first.vibrationActuator.playEffect = () => {
+    throw new Error('removed')
+  }
+  assert.doesNotThrow(() => pad.rumble(0.8, 100))
+  doc.hidden = true
+  assert.doesNotThrow(() => pad.rumble())
+})
+
+test('room codes can be entered, corrected and cancelled without a keyboard', () => {
+  const { doc, button, press, step, actions } = fixture()
+  const label = { textContent: 'Join a room' }
+  const field = Object.assign(button('input', 0, 0), {
+    id: 'code',
+    labels: [label],
+    value: '',
+    form: {
+      requestSubmit() {
+        actions.push(field.value)
+      }
+    },
+    setRangeText(value, first, end) {
+      field.value = field.value.slice(0, first) + value + field.value.slice(end)
+    },
+    setSelectionRange(start) {
+      field.selection = start
+    }
+  })
+  doc.items = [field]
+  doc.body.dataset.view = 'multi'
+  step()
+  function tap(n) {
+    press(n)
+    press()
+  }
+  tap(0)
+  tap(12)
+  tap(15)
+  tap(13)
+  assert.equal(field.value, 'B9AAA')
+  tap(1)
+  assert.equal(field.value, '')
+  tap(0)
+  tap(12)
+  tap(0)
+  assert.deepEqual(actions, ['BAAAA'])
+  tap(0)
+  tap(12)
+  tap(0)
+  assert.deepEqual(actions, ['BAAAA', 'CAAAA'])
+  assert.equal(label.textContent, 'Join a room')
+})
+
+test('a modal opening through clearInputs keeps safe focus while Start is held', () => {
+  const f = fixture({
+    start() {
+      f.pad.clear()
+      f.dialog.open = true
+    }
+  })
+  const stay = f.button('close', 0, 0)
+  f.dialog.items = [stay]
+  f.press(9)
+  f.step()
+  assert.equal(f.dialog.open, true)
+  assert.equal(f.doc.activeElement, stay)
+  f.press()
+  f.press(9)
+  assert.equal(f.dialog.open, false)
+})
+
+test('typing or clicking takes menu focus away from a held navigation stick', () => {
+  const { doc, first, button, step } = fixture()
+  doc.body.dataset.view = 'home'
+  doc.items = [button('quick', 0, 0), button('multi', 0, 65), button('garage', 0, 130)]
+  step()
+  first.axes[1] = 1
+  step()
+  assert.equal(doc.activeElement.dataset.act, 'multi')
+  doc.dispatchEvent(new Event('keydown'))
+  step(700)
+  assert.equal(doc.activeElement.dataset.act, 'multi')
+  first.axes[1] = 0
+  step()
+  first.axes[1] = 1
+  step()
+  assert.equal(doc.activeElement.dataset.act, 'garage')
+})

@@ -8,6 +8,8 @@ import { CARS } from '../shared/models.js'
 import { raceTime } from './records.js'
 import { recap, trophyRoom } from './recap.js'
 import { icon } from './icons.js'
+import { preferencesPanel } from './preferences.js'
+import './preferences.css'
 
 export const models = Object.fromEntries(Object.entries(CARS).map(([key, p]) => [key, p.name]))
 export const options = {
@@ -43,7 +45,7 @@ export function tools(driver, playing, muted) {
     square('sound', muted ? 'Enable sound' : 'Mute sound', muted ? 'mute' : 'volume') +
     (playing
       ? square('exit', 'Leave race', 'close')
-      : square('help', 'How to play') + square('screen', 'Fullscreen'))
+      : square('settings', 'Settings') + square('help', 'How to play') + square('screen', 'Fullscreen'))
   if (!playing) el('tools').querySelector('span').textContent = driver.name
 }
 
@@ -128,17 +130,19 @@ export function results(cars, id, host, records) {
   </section>${recap(self, records[track.id])}</div>`
 }
 
-export function modal(key, driver, room, records) {
+export function modal(key, driver, room, records, setup, muted) {
   dialog.dataset.screen = key
   dialog.innerHTML =
     square('close', 'Close') +
     {
+      settings: () =>
+        preferencesPanel(setup, muted, document.body.dataset.renderer, document.body.dataset.adapter),
       abilities: () => abilities(driver, models[driver.model]),
       circuits: () => circuitPicker(room?.track ?? driver.track, records),
       name: () =>
         `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>${trophyRoom(records)}`,
       exit: () =>
-        `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${primary('leave', 'Leave', 'back')}${btn('close', 'Keep racing', 'action')}`,
+        `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${btn('close', 'Keep racing', 'action hot')}${btn('settings', 'Settings', 'action')}${btn('leave', 'Leave race', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">
       <p>Your car accelerates automatically. <span class="touch-note">Touch drivers have full throttle. Hold a direction, tap Item to fire or hold Boost to pass.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[
@@ -152,12 +156,14 @@ export function modal(key, driver, room, records) {
         .map(([k, v]) => `<div><kbd>${k}</kbd> ${v}</div>`)
         .join('')}</div>
       <p>Arrow keys also work. Hold drift and steer into a bend, then release for a burst. Look for cyan boost strips and jump yellow ramps to clear mud.</p>
+      <p>Gamepad controls use the left stick or D-pad to steer, RT to push and LT to brake. Press A for boost, X to drift and B or a bumper to fire.</p>
       ${Object.entries(ITEMS)
         .map(
           ([k, o]) =>
             `<p class="book-item" style="--item:${o.color}">${itemIcon(k)}<span><b>${o.name}</b> ${o.description}</span></p>`
         )
         .join('')}
+      <p>Watch for a double chirp and a rear warning. Steer away as it turns red, or use a shield, a jump or a pulse.</p>
       <p>Select the power under your car’s name to change how you earn speed. Quick race matches open drivers. Multiplayer starts a private room.</p></div>`
     }[key]()
   dialog.setAttribute('aria-labelledby', 'modal-title')

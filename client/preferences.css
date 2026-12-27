@@ -1,0 +1,145 @@
+dialog[data-screen='settings'] {
+  width: min(94vw, 640px);
+  padding: clamp(1.05em, 4vw, 2.5em);
+  background: linear-gradient(160deg, #132f46 0%, #091827 28%, #051322 80%);
+  scrollbar-width: thin;
+}
+dialog[data-screen='settings'] h2 {
+  margin-bottom: 0;
+}
+.race-settings h3,
+.setup-actions,
+.select-setting,
+.level-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35em;
+}
+.race-settings h3 {
+  color: #6ce4f4;
+  letter-spacing: 0.16em;
+  font: 700 0.95em var(--sport);
+  text-transform: uppercase;
+  border-bottom: 1px solid #9dccf544;
+  padding-bottom: 0.45em;
+  margin: 1.05em 0 0.45em;
+}
+.race-settings h3 small {
+  color: #c0d4e5;
+  letter-spacing: 0.06em;
+}
+.race-settings p {
+  font-size: 0.89em;
+  color: #c0d4e5;
+  line-height: 1.28;
+}
+.level-setting,
+.select-setting {
+  min-height: 2.52em;
+  margin: 0.13em 0;
+}
+.level-setting b,
+.select-setting b {
+  flex: 0 0 24%;
+}
+.level-setting output {
+  min-width: 3.25em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.level-setting input {
+  appearance: none;
+  background: linear-gradient(to right, #39e6ff var(--level), #38526a var(--level)) left center / 100% 5px
+    no-repeat;
+  touch-action: none;
+  flex: 1;
+  min-width: 0;
+  height: 2em;
+  cursor: pointer;
+}
+.level-setting input::-webkit-slider-thumb {
+  appearance: none;
+  background: white;
+  width: 10px;
+  height: 22px;
+  transform: skew(-9deg);
+}
+.level-setting input::-moz-range-thumb {
+  border: 0;
+  border-radius: 0;
+  background: white;
+  width: 10px;
+  height: 22px;
+  transform: skew(-9deg);
+}
+.select-setting > div {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.race-settings button {
+  font: italic 700 1em var(--sport);
+  min-height: 2.24em;
+  flex: 1;
+  background: #183349;
+  white-space: nowrap;
+  transform: skew(-6deg);
+}
+.race-settings .toggle-mix {
+  font-size: 0.91em;
+  padding: 0.25em 0.9em;
+  min-height: 1.9em;
+  flex: initial;
+}
+.race-settings button[aria-pressed='true'] {
+  color: #091827;
+  background: #effbff;
+  box-shadow: inset 0 -3px 0 #57d6ff;
+}
+.race-settings button:hover {
+  box-shadow: inset 0 0 0 2px #57d6ff;
+}
+.setup-actions {
+  margin-top: 1.3em;
+}
+.setup-actions button:last-child {
+  background: var(--hot);
+}
+@media (max-width: 530px) {
+  .race-settings {
+    font-size: clamp(13px, 3.5vw, 16px);
+  }
+  .select-setting {
+    display: block;
+    margin-bottom: 0.54em;
+  }
+  .select-setting b {
+    display: block;
+    margin-bottom: 0.26em;
+  }
+  .race-settings button {
+    min-height: 2.6em;
+  }
+}
+body[data-motion='reduced'] :is(button, .race-hud, .race-hud *, .spec *, .home *) {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
+}
+[data-gamepad-focus] {
+  outline: 3px solid #8af0ff !important;
+  outline-offset: 3px;
+  z-index: 2;
+}
+@media (max-width: 480px) {
+  #tools .driver {
+    padding-inline: 0.65em;
+  }
+  #tools .driver span {
+    max-width: min(30vw, calc(89vw - 15.3em));
+  }
+  #tools .driver svg:first-child {
+    display: none;
+  }
+}

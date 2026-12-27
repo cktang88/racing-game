@@ -124,7 +124,7 @@ export function createHUD(root) {
     return true
   }
   function pulse(el, scale, duration = 230) {
-    if (!reducedMotion.matches) {
+    if (!reducedMotion.matches && document.body.dataset.motion !== 'reduced') {
       el.animate(
         [
           { transform: 'scale(' + scale + ')', opacity: 0.5 },

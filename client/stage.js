@@ -134,7 +134,9 @@ export function createStage(scene, skyLight, sun, software) {
       return software && (waiting || !group.environment.image) && performance.now() < delayUntil
     },
     get revision() {
-      return (group.environment.version << 1) + (group.probe ? 1 : 0)
+      return (
+        (group.environment.version << 1) + (group.probe ? 1 : 0) + (group.userData.sceneryRevision || 0) * 8
+      )
     },
     get elapsed() {
       return time.value

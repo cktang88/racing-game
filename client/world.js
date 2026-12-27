@@ -1,3 +1,4 @@
+import { frameBudget } from './frame-budget.js'
 import { lens } from './lens.js'
 import { createFilm } from './film.js'
 import { tireEffects } from './effects.js'
@@ -83,6 +84,10 @@ export function createWorld(canvas, gpu) {
   scene.add(game)
   const particles = tireEffects(scene)
 
+  const budget = frameBudget(software)
+  let quality = 'auto',
+    chaseView = 'chase',
+    calm = false
   let scale = 1,
     driving = false,
     invalid = true,
@@ -94,13 +99,12 @@ export function createWorld(canvas, gpu) {
     const w = innerWidth,
       h = innerHeight
     camera.aspect = w / h
-    renderer.setPixelRatio(
-      Math.min(
-        devicePixelRatio,
-        1.65,
-        Math.sqrt((software ? (driving ? 260000 : 910000) : 2450000) / (w * h))
-      ) * scale
-    )
+    const sizeLimit = Math.sqrt(budget.pixels(driving) / Math.max(1, w * h))
+    const ideal = Math.min(devicePixelRatio, quality === 'ultra' ? 2 : 1.65, sizeLimit)
+    // Preserve native pixel edges on very small screens and in static menus.
+    const factor =
+      software && !driving ? 1 : Math.max(scale, Math.min(1, Math.sqrt(165000 / Math.max(1, w * h)) / ideal))
+    renderer.setPixelRatio(ideal * factor)
     renderer.setSize(w, h, false)
   }
   resize()
@@ -153,9 +157,23 @@ export function createWorld(canvas, gpu) {
     nitro = 0,
     kick = 0,
     jolt = 0
-  let count = 0,
-    budget = 0,
-    pendingDraw = null
+  let pendingDraw = null
+  function adapt(next, force = false) {
+    if (next === scale && !force) return
+    scale = next
+    renderer.shadowMap.enabled = (!software || quality === 'ultra') && scale > 0.7
+    gpu?.adapt(scale)
+    resize()
+  }
+  function configure(options) {
+    chaseView = options.camera
+    calm = options.reducedMotion
+    if (quality !== options.quality) {
+      quality = options.quality
+      adapt(budget.reset(quality), true)
+    }
+    invalid = true
+  }
   function customize(driver) {
     select(driver.track)
     if (showcase) {
@@ -214,14 +232,14 @@ export function createWorld(canvas, gpu) {
     const s = -56
     const p = sample(s, 0)
     here(showcase, p, 0.03)
-    const a = orbit + 0.83 + 0.055 * sin(t * 0.26)
+    const a = orbit + 0.83 + (calm ? 0 : 0.055 * sin(t * 0.26))
     showcase.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
     showcase.userData.update(dt, 0, 0, false, false)
     const d = editing ? 8.35 : 7.9
     const widthFactor = Math.max(1, (narrow ? 1.18 : 1.57) / camera.aspect)
     camera.position.set(
       p.x + sin(a) * d,
-      p.y + (editing ? 2.35 : 1.85) + 0.09 * sin(t * 0.5),
+      p.y + (editing ? 2.35 : 1.85) + (calm ? 0 : 0.09 * sin(t * 0.5)),
       p.z + cos(a) * d
     )
     camera.fov = (360 / PI) * Math.atan(Math.tan((19 * PI) / 180) * widthFactor)
@@ -240,24 +258,31 @@ export function createWorld(canvas, gpu) {
   function chase(c, dt, t) {
     nitro += ((c.boosting ? 1 : 0) - nitro) * (1 - Math.exp(-dt * 8))
     jolt = Math.max(jolt - dt, 0)
+    if (calm) nitro = jolt = kick = 0
+    const distance = chaseView === 'wide' ? 1 : chaseView === 'close' ? -1 : 0
     const h = c.lift || 0
     const narrow = camera.aspect < 1.15
     camera.clearViewOffset()
-    camera.fov = (narrow ? 68 : 50) + c.v * 0.043 + nitro * 5.5
+    camera.fov = (narrow ? 68 : 50) + (calm ? 2 : c.v * 0.043) + nitro * 5.5 + distance * 1.6
     const p = sample(c.s, c.x, c.route)
     const u = sample(c.s + 8, c.x * 0.8, c.route)
-    const back = (narrow ? 8.6 : 6.52) + nitro * 0.38
+    const back = (narrow ? 8.6 : 6.52) + nitro * 0.38 + distance * (distance > 0 ? 1.32 : 0.64)
     const angle = p.heading + Math.max(-0.09, Math.min(0.09, p.curvature * 3.7))
     kick *= Math.exp(-dt * 10)
     const shake = jolt * 0.15
     camera.position.set(
       p.x - sin(angle) * back + c.steer * 0.14 + kick * cos(angle) + shake * sin(t * 87),
-      p.y + (narrow ? 3.01 : 2.6) - back * p.pitch + 0.72 * h + shake * cos(t * 76),
+      p.y +
+        (narrow ? 3.01 : 2.6) +
+        distance * (distance > 0 ? 0.76 : 0.57) -
+        back * p.pitch +
+        0.72 * h +
+        shake * cos(t * 76),
       p.z + cos(angle) * back + kick * sin(angle)
     )
     const ahead = sample(c.s + 15, c.x * 0.74, c.route)
     camera.lookAt(u.x, p.y + (narrow ? 0.36 : 0.23) + (ahead.y - p.y) * 0.57 + 0.5 * h, u.z)
-    camera.rotateZ(kick * 0.09 + c.steer * (c.drifting ? 0.032 : 0.011))
+    if (!calm) camera.rotateZ(kick * 0.09 + c.steer * (c.drifting ? 0.032 : 0.011))
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     focus.set(u.x, u.y, u.z)
@@ -355,19 +380,18 @@ export function createWorld(canvas, gpu) {
     // Keep one frame in flight on software WebGL. A long queue can block
     // the main thread long enough to miss input and reconnect deadlines.
     if (pendingDraw) {
-      if (gl.clientWaitSync(pendingDraw, 0, 0) === gl.TIMEOUT_EXPIRED) return
+      if (gl.clientWaitSync(pendingDraw, 0, 0) === gl.TIMEOUT_EXPIRED) {
+        budget.frame(dt, false)
+        return
+      }
       gl.deleteSync(pendingDraw)
       pendingDraw = null
     }
     if (driving !== !!race) {
       if (!race) particles.reset()
       driving = !!race
-      budget = count = 0
-      if (software) {
-        scale = 1
-        resize()
-      }
-    }
+      adapt(budget.reset(), software)
+    } else if (race || !software) adapt(budget.frame(dt, true))
     // Software rasterizers can queue seconds of GPU work. In the garage only
     // redraw when the camera, assets, or the selected vehicle have changed.
     if (
@@ -386,27 +410,16 @@ export function createWorld(canvas, gpu) {
     if (race) drive(race, me, stage.elapsed, dt)
     else garage(stage.elapsed, dt, editing)
     stage.update(dt, focus, camera, race, me, scale)
-    optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, false, cars, race)
+    optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race)
     if (gpu) gpu.render(scene, camera, dt, optics)
     else film(scene, camera, optics, scale)
     if (software && !race) return
     if (software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-    // Adapt the GPU workload on sustained slow frames, keeping the HUD native.
-    budget += Math.min(dt, 0.1)
-    if (++count === 50) {
-      const target = budget > 1.45 ? -0.125 : budget < 0.91 ? 0.0625 : 0
-      const next = Math.max(0.6, Math.min(1, scale + target))
-      if (next !== scale) {
-        scale = next
-        resize()
-        gpu?.adapt(scale)
-      }
-      renderer.shadowMap.enabled = !software && scale > 0.7
-      count = budget = 0
-    }
     return true
   }
   return {
+    software,
+    configure,
     drawComplete() {
       return !pendingDraw || gl.clientWaitSync(pendingDraw, 0, 0) !== gl.TIMEOUT_EXPIRED
     },

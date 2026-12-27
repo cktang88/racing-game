@@ -1,0 +1,52 @@
+# Reading pickups and defending against shots
+
+At 55 m/s a driver covers 47 m in 0.85 seconds. In a straight-line probe at that initial speed, full steering from the centre took 0.47–0.50 seconds to reach an adjacent pickup's collection radius. At 12 m the driver has only 0.22 seconds left. The useful test of a silhouette is the one near the start of that decision.
+
+## Art and interface
+
+- A mine could present its dark underside to the chase camera, particularly on the centre lane near 476 m on Caldera Run. Applying spin in local space before a stable forward tilt keeps the beacon visible. Three matching before-and-after views retained 105 draws and 335,622 triangles for the complete scene in the reviewed build. This is a geometry comparison, independent of frame rate.
+- The orange tips of Volley merge at a distance. Siphon needs its green ring to distinguish it from Bolt. A small action cue in the held slot helps explain unfamiliar shapes such as Phase and Backfire.
+- The threat strip displays the nearest likely rear hit. Its bar shrinks with estimated time to contact. The amber chevrons and dark surround invert to white on red inside 0.48 seconds. In short touch landscape, the warning takes priority over transient notices so it leaves the car and controls visible.
+- A UI fixture with actual HUD markup, a static Nami image, a held item and a race notice checked 14 viewport sizes from 320 × 568 through 1920 × 1080, each with touch and keyboard layouts. The alert remained clear of the other visible HUD elements. This check excludes physical phone ergonomics and network latency.
+
+## Counterplay
+
+The original chase camera offered little opportunity to see a Bolt from behind. Even at the rendering limit of 12 m behind the player, a Bolt closing at 47 m/s is only 0.20 seconds away from the collision plane. Its body may still be outside the camera view. In 27 original races, only 135 of 332 attributable rear-attack hits took at least 0.70 seconds to arrive from launch. This sample counts hits across the whole grid and excludes shots with multiple plausible launches from the same driver.
+
+| Attack | Original median time from launch to hit | First successful dodge before | First successful dodge now |
+| ------ | --------------------------------------- | ----------------------------- | -------------------------- |
+| Bolt   | 0.617 s                                 | 31–33 m                       | 19–21 m                    |
+| Siphon | 0.650 s                                 | 54 m or farther               | 19–21 m                    |
+| Volley | 0.517 s                                 | 31–34 m                       | 31–34 m                    |
+
+These are the first successes in one-metre steps between 2 m and 62 m. The test starts at 16 m on Costa Lido at 55 m/s, neutral steering, zero lateral speed, and a shot directly behind the player. It applies full steering immediately, trying each direction with each of the three models. Two original Siphon cases failed throughout the tested range. These controlled results exclude reaction time and traffic. Close-range attacks can still land.
+
+Bolt and Siphon stop correcting laterally within 10 m and 21 m of the nearest target respectively. The first eligible driver screens cars beyond them during the final approach. An earlier 18 m Bolt cutoff made an ordinary shot from 20 m miss a target offset by 2.3 m, so the final setting preserves the close shot and shield interaction. Volley keeps its three diverging paths.
+
+The warning estimates contact over the next 1.25 seconds if the driver holds the current line. It checks route, closing speed, shot lifetime, guidance target, lateral reach and protection. One audio cue can play per projectile, with 900 ms between cues across the field. An attack first seen less than 150 ms before contact gets only the impact feedback. The strip is suppressed during a stale connection. A change of line, a new target or an intervening car can avert a warned hit.
+
+The renderer advances a copy of each projectile using the same motion logic as the server. This includes the reverse transition off a shortcut, lateral Volley travel, guided flight, expiry and road boundaries. Only the server resolves impacts. [Regression tests](../test/threat.test.js) cover the six branch crossings, aiming rules, dodges, alerts, audio limits and mine orientation.
+
+## Race balance
+
+The paired benchmark used three circuits, three car models, the Pack Leader, Flow and Pursuit powers, and five control scripts against seven bots. Each side had 135 races. The earlier side used the widened slipstream with the original guided shots. The scripts do not read the HUD or react to the new alerts.
+
+| Control script                | Mean place before | Mean place after | Within 25 m of a rival after | Wins after |
+| ----------------------------- | ----------------- | ---------------- | ---------------------------- | ---------- |
+| Throttle                      | 5.96              | 5.74             | 85.93%                       | 0          |
+| Periodic boost                | 5.74              | 5.63             | 91.22%                       | 0          |
+| Occasional steering and items | 3.59              | 3.85             | 85.96%                       | 0          |
+| Drift                         | 1.96              | 2.07             | 75.37%                       | 1          |
+| Precision                     | 1.70              | 1.63             | 70.59%                       | 10         |
+
+No player script finished eighth in either sample. In one Caldera Run case the periodic boost driver spent 34.7 seconds without a rival on the same route within 25 m and finished fourth. Two precision runs had similarly long gaps while winning. The occasional steering script lost about a quarter of a place on average. This matters when comparing later changes to steering and item balance. Scripted outcomes cannot establish how often a first-time human player will win.
+
+Run the same matrix from the repository root.
+
+```sh
+MATRIX=cars PROFILES=gas,boost,novice,drift,precision node docs/driving-benchmark.mjs
+```
+
+## Comparison material
+
+[Nintendo's item guide](https://mariokart8.nintendo.com/) gives each attack a short action description. [Magical Athlete](https://www.cmyk.games/products/magical-athlete) emphasizes a distinct rule for each participant. The [saved source index](reference-urls.json) includes the publisher galleries used to compare compact split-screen markers in Horizon Chase Turbo, trail brightness in Asphalt Legends, reflection breakup in Hot Wheels Unleashed 2 and exhaust lighting in Need for Speed Hot Pursuit Remastered. Promotional images support art comparisons only. The game uses original item geometry and effects.

@@ -10,6 +10,8 @@ import { createWorld } from './world.js'
 import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
 import { createScore } from './score.js'
+import { createGamepad } from './gamepad.js'
+import { preferences, updatePreference } from './preferences.js'
 import { createHUD } from './hud.js'
 import { createThreat } from './threat.js'
 import './threat.css'
@@ -87,10 +89,11 @@ const audio = createAudio(),
   hud = createHUD($('hud'))
 const threat = createThreat($('hud'))
 const score = createScore()
-const mix = { music: 0.85, effects: 0.88 }
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
+const settings = preferences(read('turbolido.settings'), motionPreference.matches)
 function music() {
-  audio.mute(muted, mix.effects)
-  if (unlocked) score.sync(page === 'race', muted, mix.music)
+  audio.mute(muted, settings.effects)
+  if (unlocked) score.sync(page === 'race', muted, settings.music)
 }
 function unlock() {
   const context = audio.unlock()
@@ -107,6 +110,14 @@ const gpu = await graphics($('scene'))
 const canvas = $('scene')
 const world = createWorld(canvas, gpu)
 document.body.dataset.renderer = gpu ? 'webgpu' : 'webgl'
+document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
+function applySettings(persist = true) {
+  if (persist) write('turbolido.settings', JSON.stringify(settings))
+  document.body.dataset.motion = settings.reducedMotion ? 'reduced' : 'full'
+  world.configure(settings)
+  music()
+}
+applySettings(false)
 world.customize(driver)
 
 function toast(message) {
@@ -200,8 +211,10 @@ function soundEvent(event) {
     if (Math.abs(ds) > 175) return
     const mine = event.car === id
     world.impact(event, car, mine)
-    if (mine) audio.impact(event)
-    else if (
+    if (mine) {
+      audio.impact(event)
+      pad.rumble(event.strength ?? 0.22, event.type === 'impact' ? 150 : 55)
+    } else if (
       Math.abs(ds) < 48 &&
       event.other !== id &&
       (event.source !== 'car' || !event.other || event.car < event.other)
@@ -237,7 +250,11 @@ function soundEvent(event) {
     drift: 'drift'
   }
   if (sounds[event.type]) audio.play(sounds[event.type])
-  if (event.type === 'hit') world.shake()
+  if (event.type === 'hit') {
+    world.shake()
+    pad.rumble(0.64, 155)
+  }
+  if (event.type === 'pad' || event.type === 'drift') pad.rumble(0.24, 90)
   const text = {
     hit: (ITEMS[event.item]?.name ?? 'Weapon') + ' hit',
     power: POWERS[event.item]?.name,
@@ -345,15 +362,29 @@ const map = {
   KeyE: 'use',
   Enter: 'use'
 }
+function raceMenu() {
+  clearInputs()
+  ui.modal('exit', driver, room, records)
+}
+const pad = createGamepad({
+  change(use) {
+    if (page === 'race') send('input', { ...input(), use })
+  },
+  start: raceMenu,
+  back: leave,
+  wake: unlock,
+  vibration: () => settings.vibration && !settings.reducedMotion
+})
+
 function input() {
   const held = new Set(keys.values())
-  return {
+  return pad.mix({
     steer: Number(held.has('right')) - Number(held.has('left')),
     gas: held.has('gas') || (mobile.matches && !held.has('brake')),
     brake: held.has('brake'),
     drift: held.has('drift'),
     boost: held.has('boost')
-  }
+  })
 }
 function press(key, down, physical) {
   if (!key) return
@@ -383,6 +414,7 @@ for (const [key, label] of Object.entries({
 }
 function clearInputs() {
   keys.clear()
+  pad.clear()
   if (page === 'race') send('input', input())
 }
 setInterval(() => {
@@ -397,8 +429,7 @@ window.addEventListener('keydown', e => {
     e.preventDefault()
     if (e.repeat) return
     if (page === 'race') {
-      clearInputs()
-      ui.modal('exit', driver)
+      raceMenu()
     } else leave()
   } else if (
     page === 'lobby' &&
@@ -428,10 +459,25 @@ function customize(key, value) {
   if (page === 'garage') ui.garage(driver)
   else ui.home(driver)
 }
+document.addEventListener('input', e => {
+  const slider = e.target
+  if (slider.type !== 'range' || !updatePreference(settings, slider.dataset.setting, slider.value)) return
+  write('turbolido.settings', JSON.stringify(settings))
+  music()
+  slider.style.setProperty('--level', slider.value + '%')
+  slider.nextElementSibling.value = slider.value + '%'
+})
 document.addEventListener('click', async e => {
   const button = e.target.closest('button')
   if (!button) return
   if (e.detail && page === 'race') button.blur()
+  if (button.dataset.setting && updatePreference(settings, button.dataset.setting, button.value)) {
+    for (const candidate of button.parentNode.children)
+      candidate.setAttribute('aria-pressed', String(candidate === button))
+    applySettings()
+    audio.play('click')
+    return
+  }
   if (button.dataset.power) {
     $('modal').close()
     audio.play('click')
@@ -462,6 +508,10 @@ document.addEventListener('click', async e => {
     case 'sound':
       muted = !muted
       write('mute', muted ? 'yes' : 'no')
+      if (button.classList.contains('toggle-mix')) {
+        button.textContent = muted ? 'Muted · Unmute' : 'Mute all'
+        button.setAttribute('aria-pressed', String(muted))
+      }
       ui.tools(driver, page === 'race', muted)
       music()
       break
@@ -470,11 +520,19 @@ document.addEventListener('click', async e => {
       else document.documentElement.requestFullscreen?.().catch(() => toast('Fullscreen unavailable'))
       break
     case 'exit':
+      raceMenu()
+      break
+    case 'defaults':
+      Object.assign(settings, preferences(null, motionPreference.matches))
+      applySettings()
+      ui.modal('settings', driver, room, records, settings, muted)
+      break
+    case 'settings':
     case 'name':
     case 'abilities':
     case 'circuits':
     case 'help':
-      ui.modal(action, driver, room, records)
+      ui.modal(action, driver, room, records, settings, muted)
       break
     case 'close':
       $('modal').close()
@@ -628,6 +686,7 @@ function advance(now, dt) {
 
 let prev = performance.now()
 function frame(now) {
+  pad.poll(now)
   const dt = Math.min((now - prev) / 1000, 0.1)
   prev = now
   if (page === 'race') advance(now, dt)
