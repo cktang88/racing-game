@@ -23,6 +23,12 @@ Leave releases a seat when delivered. If the driver backs out while offline, the
 
 The room server accepts controls without a tick on the first grid. Such controls expire based on arrival time. Echoing the integer tick of the latest state enables delayed-command rejection. A stalled sender can still experience a pause, particularly when its OS or network proxy has queued older data outside the WebSocket send buffer.
 
+## The final lap
+
+A short timer could end a clean race within one car length of the line. After the winner crosses, the server now allows up to 24 seconds if an unfinished player has reached the final lap, including reserved seats with a temporary driver. If only first-lap drivers remain it allows 15 seconds from the same flag. The timer can shorten and never extends. The race ends when the last human seat finishes or at 140 seconds, whichever comes first. Permanent bots cannot keep the room open. Solo has no such cutoff.
+
+In 810 scripted mixed-skill races, 36 finishes fell outside the old 15-second window. In a further 648 stress races with delayed starts, heavy braking and skipped items, 536 finishes fell outside the window. The new timer allowed all those crossings. Average extra wait per race was 0.064 and 1.098 seconds, respectively. A stopped car on its final lap can still add up to nine seconds per race. These are specific scripted cases across three tracks. Actual players may take longer. The change affects recording a finish and leaves the simulated car speeds and finishing order alone.
+
 ## Checks
 
 Run from the repository root with dependencies installed.

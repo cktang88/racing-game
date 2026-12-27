@@ -243,6 +243,116 @@ test('finish grace counts down and a reservation survives an immediate rematch',
   assert.ok((await back.next('frame')).ticks < 0)
 })
 
+test('the room gives a final-lap driver 24 seconds from the flag and records a late finish', limit, async t => {
+  const { host, friend, room } = await pair(t)
+  host.send('start')
+  await host.next('grid')
+  await friend.next('grid')
+  const [winner, rival] = room.race.cars
+  const end = LENGTH * LAPS
+  Object.assign(winner, { s: end - 0.1, v: 45 })
+  Object.assign(rival, { s: end - 450, v: 51 })
+  winner.stats.laps = [26]
+  rival.stats.laps = [30]
+  room.race.time = 55
+  room.ticks = 55 * 60
+  const flag = await host.next('frame')
+  assert.ok(flag.remaining > 23 && flag.remaining <= 24)
+  assert.ok(winner.finish !== null)
+  assert.equal(room.deadline, winner.finish + 24)
+  const time = room.deadline
+  room.race.time = winner.finish + 18
+  room.ticks += 18 * 60
+  let late
+  do {
+    late = await host.next('frame')
+  } while (late.time < winner.finish + 18)
+  assert.ok(late.remaining > 5 && late.remaining <= 6)
+  assert.equal(room.deadline, time)
+  rival.s = end - 0.1
+  const result = await host.next('results')
+  assert.deepEqual(await friend.next('results'), result)
+  assert.equal(result.cars[0].finish, winner.finish)
+  assert.ok(result.cars[1].finish > winner.finish + 18)
+  assert.equal(result.cars[1].rank, 2)
+  assert.equal(result.remaining, 0)
+})
+
+test('a reserved final lap keeps its window until the substitute crosses', limit, async t => {
+  const { host, friend, room } = await pair(t)
+  host.send('start')
+  await host.next('grid')
+  await friend.next('grid')
+  await friend.drop(room)
+  await host.next('host')
+  const [winner, rival] = room.race.cars
+  const end = LENGTH * LAPS
+  Object.assign(winner, { s: end - 0.1, v: 45 })
+  Object.assign(rival, { s: end - 280, v: 50 })
+  winner.stats.laps = [26]
+  rival.stats.laps = [30]
+  room.race.time = 55
+  room.ticks = 55 * 60
+  const flag = await host.next('frame')
+  assert.ok(flag.remaining > 23 && flag.remaining <= 24)
+  assert.ok(flag.cars[1].bot)
+  rival.s = end - 0.1
+  const results = await host.next('results')
+  assert.ok(results.cars[1].finish)
+  assert.equal(results.cars[1].bot, false)
+  assert.ok(results.time < winner.finish + 1)
+})
+
+test('the last final-lap finish can end the wait for a parked guest', limit, async t => {
+  const { host, friend, room, client } = await pair(t)
+  const parked = await client()
+  parked.send('join', { code: room.code, name: 'Sam' })
+  await host.next('lobby')
+  await friend.next('lobby')
+  await parked.next('lobby')
+  host.send('start')
+  await host.next('grid')
+  await friend.next('grid')
+  await parked.next('grid')
+  const [winner, rival] = room.race.cars
+  const end = LENGTH * LAPS
+  Object.assign(winner, { s: end - 0.1, v: 45 })
+  Object.assign(rival, { s: end - 520, v: 50 })
+  winner.stats.laps = [26]
+  rival.stats.laps = [30]
+  room.race.time = 55
+  room.ticks = 55 * 60
+  const flag = await host.next('frame')
+  assert.ok(flag.remaining > 23 && flag.remaining <= 24)
+  room.race.time = winner.finish + 18
+  room.ticks += 18 * 60
+  rival.s = end - 0.1
+  const results = await host.next('results')
+  assert.equal(results.cars[2].finish, null)
+  assert.ok(results.cars[1].finish > winner.finish + 18)
+  assert.ok(results.time < winner.finish + 18.1)
+})
+
+test('an unfinished final lap cannot extend the original room deadline', limit, async t => {
+  const { host, friend, room } = await pair(t)
+  host.send('start')
+  await host.next('grid')
+  await friend.next('grid')
+  const [winner, rival] = room.race.cars
+  Object.assign(winner, { s: LENGTH * LAPS - 0.1, v: 45 })
+  winner.stats.laps = [62]
+  Object.assign(rival, { s: LENGTH * LAPS - 810, v: 43 })
+  rival.stats.laps = [75]
+  room.race.time = 139.5
+  room.ticks = 139.5 * 60
+  const flag = await host.next('frame')
+  assert.ok(flag.remaining > 0 && flag.remaining < 0.5)
+  assert.equal(room.deadline, 140)
+  const results = await host.next('results')
+  assert.ok(results.time >= 140 && results.time < 140.02)
+  assert.equal(results.cars[1].finish, null)
+})
+
 test('a reserved quick-race seat counts toward capacity and starts a full grid on return', limit, async t => {
   const { rooms, client, restore } = await setup(t)
   const first = await client()

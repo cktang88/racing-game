@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL, wheelOptions } from '../shared/styles.js'
 import { WebSocketServer } from 'ws'
-import { DT, GRID, COLORS, MODELS, POWERS, createRace, stepRace } from '../shared/sim.js'
+import { DT, GRID, LAPS, COLORS, MODELS, POWERS, createRace, stepRace } from '../shared/sim.js'
 import { WIRE_VERSION, compactFrame } from '../shared/snapshot.js'
 import { trackFor } from '../shared/track.js'
 
@@ -11,6 +11,8 @@ const INPUT_MS = 1500
 const MESSAGE_LIMIT = 120
 const MAX_STALE_BURST = (INPUT_MS / 1000) * MESSAGE_LIMIT
 const SNAPSHOT_BACKLOG = 16 * 1024
+const FINISH_GRACE = 24
+const FIRST_LAP_GRACE = 15
 const code = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('')
 const hostOf = room => room.members.values().next().value
 const seats = room => room.members.size + room.away.size
@@ -200,9 +202,18 @@ function tick(room, now) {
     stepRace(room.race, room.inputs)
     for (const input of Object.values(room.inputs)) input.use = false
     const { time, cars } = room.race
-    if (cars.some(c => c.finish)) room.deadline = Math.min(room.deadline, time + 15)
-    // A temporary AI driver still occupies a human seat, even in a solo room.
-    if (time >= room.deadline || cars.every(c => c.finish || (c.bot && !room.away.has(c.id)))) {
+    // Reserved seats keep racing while their temporary driver is in control.
+    const racing = car => !car.finish && (!car.bot || room.away.has(car.id))
+    const winner = cars.find(car => car.rank === 1)
+    if (winner.finish) {
+      // Give drivers on the final lap time to cross. A car still on the
+      // grid cannot keep the room open past the shorter window by itself.
+      // Both windows start at the same flag and can only count down.
+      const finalLap = cars.some(car => racing(car) && car.stats.laps.length === LAPS - 1)
+      const grace = finalLap ? FINISH_GRACE : FIRST_LAP_GRACE
+      room.deadline = Math.min(room.deadline, winner.finish + grace)
+    }
+    if (time >= room.deadline || !cars.some(racing)) {
       room.phase = 'done'
       for (const car of cars) if (room.away.has(car.id)) car.bot = false
       broadcast(room, frame(room))
