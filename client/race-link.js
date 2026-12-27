@@ -83,8 +83,9 @@ export function raceLink(options) {
       }
       // A queued snapshot can be seconds old after device sleep. The ACK
       // requests the latest one without playing obsolete sounds or impacts.
-      if (data.ack && Date.now() - data.receivedAt >= 750) return
-      receive(packet)
+      const queued = data.ack ? Math.max(0, Date.now() - data.receivedAt) : 0
+      if (queued >= 750) return
+      receive(packet, queued)
     } finally {
       if (data.ack && !stopped) worker.postMessage({ kind: 'ack', ack: data.ack })
     }

@@ -1,0 +1,155 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
+import { TRACKS } from '../shared/track.js'
+import { readFrame, compactFrame } from '../shared/snapshot.js'
+import { raceClock, racePrediction } from '../client/prediction.js'
+
+const close = (a, b, tol = 0.00001) => assert.ok(Math.abs(a - b) < tol, a + ' and ' + b)
+const frameFor = (race, ticks = 15) =>
+  readFrame(
+    compactFrame({
+      type: 'frame',
+      ticks,
+      cars: race.cars,
+      time: Math.max(0, ticks * DT),
+      projectiles: race.projectiles
+    })
+  )
+const roster = [
+  { id: 'local', model: 'pack' },
+  { id: 'rival', model: 'pursuit' }
+]
+function raceAt(track = 'lido') {
+  const race = createRace(roster, track)
+  race.cars.length = 2
+  race.obstacles = []
+  const [me, other] = race.cars
+  Object.assign(me, { s: 45, v: 52, x: -1 })
+  Object.assign(other, { s: 76, v: 52, x: 0 })
+  return race
+}
+
+test('one clock filters network jitter, corrects local queuing and resets on a new grid', () => {
+  const lead = raceClock()
+  close(lead(60, 10.02, 0.02, 80), 0.06)
+  // This snapshot arrived 30 ms late. Do not run three ticks or stall for two.
+  close(lead(63, 10.08, 0, 80), 0.0664)
+  close(lead(63, 10.1, 0.02, 80), 0.0864)
+  close(lead(63, 30, 19.92, 80), 0.18)
+  close(lead(180, 30, 0, 80), 0.04)
+  close(lead(-180, 50, 0, 60), 0.03)
+  close(lead(-177, 50.05, 0, 1500), 0.1)
+})
+
+test('a hopping rival travels through intermediate poses without changing the packet or paying a local bonus', () => {
+  const race = raceAt(),
+    update = racePrediction()
+  const [me, other] = race.cars
+  Object.assign(other, { lift: 1.1, air: 0.7, vy: 6, hopFlight: true, yaw: 0.21, yawRate: 0.62 })
+  const packet = frameFor(race),
+    unchanged = structuredClone(packet)
+  const truth = { ...other }
+  for (let t = 1; t <= 5; t++) {
+    predictCar(truth, { gas: true })
+    update(race, me, packet, {}, DT, 3 + t * DT, t * DT, 0)
+    for (const key of ['vy', 'air', 'lift', 'tilt', 'yaw', 'yawRate']) close(other[key], truth[key])
+  }
+  assert.deepEqual(packet, unchanged)
+  assert.equal(other.stats.jumps, 0)
+  assert.deepEqual(race.events, [])
+})
+
+test('remote ramp launches and fork transitions use the same steps as the driver on all circuits', () => {
+  for (const track of Object.values(TRACKS)) {
+    const race = raceAt(track.id),
+      [me, other] = race.cars
+    for (const ramp of track.ramps) {
+      Object.assign(other, { s: ramp.s - 0.16, x: ramp.x, v: 52, lift: 1.67, air: 0 })
+      const truth = { ...other }
+      const update = racePrediction()
+      const frame = frameFor(race)
+      for (let n = 1; n <= 3; n++) {
+        predictCar(truth, { gas: true, steer: truth.steer })
+        update(race, me, frame, {}, DT, 5 + n * DT, n * DT, 0)
+        assert.ok(other.rampFlight && other.air > 0)
+        close(other.lift, truth.lift)
+        close(other.tilt, truth.tilt)
+      }
+      assert.equal(other.stats.jumps, 0)
+      Object.assign(other, raceAt(track.id).cars[1])
+    }
+    for (const cut of track.cuts) {
+      Object.assign(other, { s: cut.start - 0.06, x: cut.side * 5.75, v: 52 })
+      racePrediction()(race, me, frameFor(race), {}, DT, 1, DT, 0)
+      assert.equal(other.route, cut.route)
+      assert.ok(Math.abs(other.x) < 0.1)
+      Object.assign(other, { s: cut.end - 0.06, x: 0, v: 52 })
+      racePrediction()(race, me, frameFor(race, 24), {}, DT, 1.15, DT, 0)
+      assert.equal(other.route, 0)
+      assert.ok(Math.abs(other.x - cut.side * 5.75) < 0.1)
+    }
+  }
+})
+
+test('a silent server cannot cause repeated rewinds and the first fresh frame replaces the stale pose', () => {
+  const race = raceAt(),
+    [me, other] = race.cars,
+    update = racePrediction()
+  const packet = frameFor(race)
+  const keys = { gas: true, steer: 0.2 }
+  for (let i = 0; i <= 20; i++) update(race, me, packet, keys, DT, i * DT, i * DT, 120)
+  const paused = structuredClone(race)
+  for (let i = 21; i <= 360; i++) update(race, me, packet, keys, DT, i * DT, i * DT, 120)
+  assert.deepEqual(race, paused)
+  const fresh = raceAt()
+  fresh.cars[0].s = 347
+  fresh.cars[1].s = 365
+  update(race, me, frameFor(fresh, 375), {}, DT, 6, 0, 120)
+  assert.ok(me.s > 347 && other.s > 365)
+})
+
+test('the prediction step resolves a pending impact without fabricating hits or clearing server objects', () => {
+  const race = raceAt(),
+    [me, other] = race.cars
+  Object.assign(me, { v: 66, x: 0 })
+  Object.assign(other, { s: me.s + 4.53, v: 36 })
+  const truth = structuredClone(race)
+  stepRace(truth, { local: { gas: true }, rival: { gas: true } })
+  const frame = frameFor(race)
+  racePrediction()(race, me, frame, { gas: true }, DT, 3, DT, 0)
+  assert.ok(me.v < 64 && other.v > 38)
+  close(me.v, truth.cars[0].v)
+  close(other.v, truth.cars[1].v)
+  assert.deepEqual(race.events, [])
+  assert.equal(me.stats.hits, 0)
+  assert.equal(frame.cars[0].v, 66)
+  const field = createRace(roster)
+  const cone = field.obstacles.find(p => p.route === 0 && p.type !== 'tire')
+  assert.ok(cone)
+  Object.assign(field.cars[0], { v: 45, s: cone.s - 2.6, x: cone.x })
+  const initial = structuredClone(field.obstacles)
+  racePrediction()(field, field.cars[0], frameFor(field), {}, DT, 1, 0.06, 100)
+  assert.deepEqual(field.obstacles, initial)
+})
+
+test('a countdown has no movement, regardless of estimated latency', () => {
+  const race = raceAt()
+  const update = racePrediction(),
+    packet = frameFor(race, -120)
+  const [me, other] = race.cars
+  update(race, me, packet, { steer: 1, boost: true }, DT, 10, 0.03, 180)
+  assert.equal(me.s, 45)
+  assert.equal(other.s, 76)
+  assert.equal(me.vx, 0)
+})
+
+test('a stopped rival settles onto the true braking point after a short prediction error', () => {
+  const race = raceAt()
+  const [me, other] = race.cars
+  const update = racePrediction()
+  const packet = frameFor(race)
+  Object.assign(packet.cars[1], { v: 0, vx: 0, braking: true, s: other.s - 1.7 })
+  update(race, me, packet, {}, DT, 4, 0.04, 65)
+  close(other.s, packet.cars[1].s)
+})

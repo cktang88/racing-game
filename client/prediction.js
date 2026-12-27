@@ -1,0 +1,106 @@
+import { DT, predictCar } from '../shared/sim.js'
+import { trackFor } from '../shared/track.js'
+import { advanceAlong, limitsAt } from '../shared/course.js'
+import { resolveCars, EDGE } from '../shared/contacts.js'
+import { predictProjectiles } from '../shared/items.js'
+
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
+const horizon = 0.18
+
+// Estimate when the server's tick zero would have arrived. Filter jitter
+// using only distinct snapshots. Queuing on the UI thread is local delay,
+// not a change in server time. Re-seed after sleeping or changing races.
+export function raceClock() {
+  let stamp, offset
+  return (ticks, now, age, roundTrip) => {
+    const sent = ticks * DT
+    if (ticks !== stamp) {
+      const sample = now - age - sent
+      if (offset == null || ticks < stamp || Math.abs(sample - offset) > 0.2) offset = sample
+      else {
+        const weight = Math.min(1, (0.12 * (ticks - stamp)) / 3)
+        offset += weight * clamp(sample - offset, -0.05, 0.05)
+      }
+      stamp = ticks
+    }
+    // Limit the work and the distance we can be wrong during a stall.
+    const travel = Math.min(0.1, roundTrip * 0.0005)
+    return clamp(now - offset - sent + travel, 0, horizon)
+  }
+}
+
+// The server sends 20 states/s. Rebuild the pose of the *whole* field
+// from each state, keeping jumps, yaw and contact responses on a shared
+// clock. Neither predicted impacts nor item use award points or play sounds.
+export function racePrediction() {
+  const clock = raceClock()
+  const past = [],
+    controls = []
+  const context = { obstacles: [] }
+  let lastFrame,
+    lastLead = 0
+  return function update(race, me, frame, control, dt, now, age, roundTrip) {
+    const { cars, obstacles } = race
+    const track = trackFor(race.track)
+    const lead = clock(frame.ticks, now, age, roundTrip)
+    const moving = frame.ticks + Math.min(0.1, age) * 60 > 0
+    const same = frame === lastFrame
+    // At the limit hold this forecast instead of drifting indefinitely
+    // towards, then backwards past, the same old snapshot.
+    if (same && lead === horizon && lastLead === horizon) {
+      race.time = frame.time + Math.min(age, 0.1)
+      return
+    }
+    const elapsed = same ? clamp(lead - lastLead, 0, dt) : dt
+    lastFrame = frame
+    lastLead = lead
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i]
+      const p = (past[i] ??= {})
+      p.route = c.route
+      p.s = c.s
+      p.from = c.s
+      p.x = c.x + c.vx * elapsed
+      if (moving) advanceAlong(p, c.v * elapsed, track)
+      Object.assign(c, frame.cars[i])
+      const buttons = (controls[i] ??= { gas: true })
+      buttons.steer = c.steer
+      buttons.brake = c.braking
+      buttons.boost = c.boosting
+      buttons.drift = c.drifting
+    }
+
+    if (moving) {
+      // Clearable props belong to this forecast only.
+      context.obstacles.length = obstacles.length
+      for (let i = 0; i < obstacles.length; i++) Object.assign((context.obstacles[i] ??= {}), obstacles[i])
+      for (let t = 0; t < lead - 1e-7; t += DT) {
+        const step = Math.min(lead - t, DT)
+        for (let i = 0; i < cars.length; i++) {
+          const c = cars[i]
+          c.previousS = c.s
+          predictCar(c, c === me && !c.finish ? control : controls[i], step, context)
+        }
+        resolveCars(cars, step, null, limitsAt, track.length)
+      }
+      const blend = 1 - Math.exp(-dt * 24)
+      for (let i = 0; i < cars.length; i++) {
+        const c = cars[i],
+          p = past[i]
+        // The local x origin shifts at the fork. Never smooth across the
+        // divider, and snap immediately on an unambiguously stale view.
+        if (p.route !== c.route || c.v < 4) continue
+        if (Math.abs(c.s - p.s) < 3 && track.branch(p.s) === track.branch(c.s)) {
+          // Briefly coast to absorb an overestimate. A large or cross-road
+          // correction must still reach the new server position immediately.
+          c.s = Math.max(p.from, p.s + (c.s - p.s) * blend)
+        }
+        if (Math.abs(c.x - p.x) < 1.3) c.x = p.x + (c.x - p.x) * blend
+        const limits = limitsAt(c, track)
+        c.x = clamp(c.x, limits?.left ?? -EDGE, limits?.right ?? EDGE)
+      }
+    }
+    race.projectiles = predictProjectiles(frame, cars, moving ? lead : 0, track)
+    race.time = frame.time + Math.min(age, 0.1)
+  }
+}

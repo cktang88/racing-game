@@ -16,15 +16,14 @@ import { createHUD } from './hud.js'
 import { touchButtons } from './touch.js'
 import { createThreat } from './threat.js'
 import './threat.css'
-import { predictProjectiles } from '../shared/items.js'
+import { racePrediction } from './prediction.js'
 import { garageControls } from './garage.js'
 import { gridPreview } from './grid-preview.js'
 import { readBuild } from './builds.js'
 import { powerFor, POWERS } from '../shared/powers.js'
-import { predictCar, ITEMS } from '../shared/sim.js'
+import { ITEMS } from '../shared/sim.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
-import { advanceAlong, limitsAt } from '../shared/course.js'
 import { readRecords, recordResult } from './records.js'
 import * as ui from './menu.js'
 import { soloRace, soloProfile, SOLO_ID } from './solo.js'
@@ -83,7 +82,8 @@ let page = '',
 let awaitingGrid = false,
   submittedGrid = false,
   sentReady = false
-let lastFrame,
+let predictField,
+  lastFrame,
   received = 0,
   countdown,
   lastEvent,
@@ -340,6 +340,7 @@ function openGrid(data) {
   me = race.cars.find(c => c.id === id)
   threat.reset()
   lastEvent = race.sequence
+  predictField = racePrediction()
   lastFrame = null
   finishPlayed = !!me.finish
   awaitingGrid = !!data.waiting
@@ -353,7 +354,7 @@ function openGrid(data) {
   send('input', input())
 }
 
-function receive(data) {
+function receive(data, queuedMs = 0) {
   if (data.type === 'hello' || data.type === 'restored' || data.lost) networkId = data.id
   if (solo) return
   switch (data.type) {
@@ -400,7 +401,7 @@ function receive(data) {
       if (!race || page !== 'race') return
       awaitingGrid = false
       lastFrame = data
-      received = performance.now()
+      received = performance.now() - queuedMs
       race.time = data.time
       for (const p of race.pickups) p.cooldown = data.hidden & (1 << p.id) ? 1 : 0
       for (const p of race.obstacles) p.cooldown = data.cleared & (1 << p.id) ? 1 : 0
@@ -740,8 +741,7 @@ window.addEventListener('hashchange', () => {
   if (location.hash && !room && !solo) show('multi')
 })
 
-// Project the last authoritative snapshot forward by at most 100 ms.
-// Filter small corrections in track coordinates, including across lap seams.
+// Present either the local simulation or a forecast of the latest server frame.
 function advance(now, dt) {
   if (solo?.paused) return
   let ticks = -180
@@ -777,47 +777,14 @@ function advance(now, dt) {
       return
     }
   } else if (lastFrame) {
-    const age = Math.max(0, Math.min((now - received) * 0.001, 0.1))
-    ticks = lastFrame.ticks + age * 60
+    const age = Math.max(0, (now - received) * 0.001)
+    ticks = lastFrame.ticks + Math.min(age, 0.1) * 60
     const seconds = Math.max(0, Math.ceil(-ticks / 60))
     if (seconds < countdown) {
       audio.play(seconds ? 'countdown' : 'go')
       countdown = seconds
     }
-    const track = trackFor(race.track)
-    const control = input()
-    const lead = age + Math.min(0.065, connection.roundTrip * 0.0005)
-    // A scratch copy lets a predicted collision clear a visible prop for
-    // the rest of this prediction without changing authoritative props.
-    const context = { obstacles: race.obstacles.map(p => ({ ...p })) }
-    const blend = 1 - Math.exp(-dt * 24)
-    for (let i = 0; i < race.cars.length; i++) {
-      const c = race.cars[i],
-        target = lastFrame.cars[i]
-      const x = c.x + c.vx * dt,
-        route = c.route,
-        s = c.s + (c.v * dt) / (route ? track.sample(c.s, 0, route).rate : 1)
-      Object.assign(c, target)
-      if (ticks > 0) {
-        if (c === me && !c.finish) {
-          for (let t = 0; t < lead; t += 1 / 60) {
-            c.previousS = c.s
-            predictCar(c, control, Math.min(lead - t, 1 / 60), context)
-          }
-        } else {
-          advanceAlong(c, c.v * lead, track)
-          c.x += c.vx * lead
-        }
-        if (route === c.route) {
-          if (Math.abs(c.s - s) < 3 && track.branch(s) === track.branch(c.s)) c.s = s + (c.s - s) * blend
-          if (Math.abs(c.x - x) < 1.3) c.x = x + (c.x - x) * blend
-        }
-        const limits = limitsAt(c, track)
-        c.x = Math.max(limits?.left ?? -7.95, Math.min(limits?.right ?? 7.95, c.x))
-      }
-    }
-    race.projectiles = predictProjectiles(lastFrame, race.cars, lead, track)
-    race.time = lastFrame.time + age
+    predictField(race, me, lastFrame, input(), dt, now / 1000, age, connection.roundTrip)
   }
   if (me.finish && !finishPlayed) {
     finishPlayed = true

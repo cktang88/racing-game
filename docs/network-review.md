@@ -45,3 +45,18 @@ RACE_SOAK=1 node --test test/network.test.js
 - The optional full race delays controls by 10–115 ms, discards every fourth state at one guest, replaces a half-open host transport and reconnects a second guest after an abrupt disconnect. One driver holds the brake to exercise the 15-second finish grace. In the first run, the winner finished at 56.86 s and the clock stopped at 71.88 s. The guest ignored 374 snapshots. All eight recipients agreed on the complete results and returned to a fresh grid in the original room.
 
 These tests exercise a single process on one host. Discarding snapshots at a client tests gameplay recovery. Actual WebSocket transport uses TCP, which retransmits lost packets and can delay later updates behind an earlier loss. Results on a busy remote host, cellular handoffs and cross-region latency still need field testing.
+
+## Motion between server updates
+
+The [client forecast](../client/prediction.js) advances the eight cars together from each 20 Hz frame using the 60 Hz traction, ramp, rail, traffic and obstacle solvers. Only the local driver has known live controls. Other cars continue with their last steering, brake, slide and boost state. A filtered tick offset compensates for network jitter and includes the worker queue delay. The prediction stops after 180 ms without a fresh frame. No forecast changes server rankings, consumes a pickup, resolves weapon damage or adds to a record.
+
+A repeatable simulation sampled one two-lap Sport race per circuit, one scripted human slot and seven bots, at 60 Hz. The old and new predictors received the same millimetre-rounded independent snapshots. This checks downstream presentation. It does not measure real internet round trips, player response time or server throughput. At each setting the three runs included 33,444 observations of unfinished rivals within 65 m of race progress, after the first second.
+
+| Modelled round trip | Mean horizontal error | Mean height error during jumps | Backwards steps |
+| --- | ---: | ---: | ---: |
+| 0 ms | 5.4 → 3.0 cm | 9.2 → 0.1 cm | 0 → 0 |
+| 66 ms | 10.1 → 7.7 cm | 26.8 → 0.6 cm | 0 → 0 |
+| 120 ms, ±36 ms jitter, 12.5% skips | 84.3 → 45.5 cm | 46.7 → 4.0 cm | 385 → 0 |
+| 200 ms, ±53 ms jitter, 15% skips | 221.1 → 72.1 cm | 68.5 → 8.8 cm | 861 → 3 |
+
+The jitter cases also added 0–12 or 0–16 ms of main thread queuing. Delays were rounded to the nearest tick and messages remained in order. Skips mean intentionally omitted state updates. Height is measured above road grade on ticks when either adjacent frame has a raised car in the simulation or forecast. A backwards step is any decrease in displayed race progress. A large mismatch or a change of road can still force an immediate correction. The [unit tests](../test/prediction.test.js) cover a delayed countdown, a hop, a ramp, each fork, an impact, a braking rival, a six-second network interruption and recovery.
