@@ -1,0 +1,126 @@
+import { MathUtils, Vector3 } from 'three'
+import { CUT_CENTER } from '../shared/track.js'
+
+const { sin, cos, exp, atan, atan2, tan, abs, min, max } = Math
+const { clamp, smoothstep, DEG2RAD, RAD2DEG } = MathUtils
+
+export function chaseCamera(camera, focus) {
+  let nitro = 0,
+    kick = 0,
+    pulse = 0,
+    jolt = 0
+  const driver = new Vector3()
+  const rival = new Vector3()
+  function reset() {
+    nitro = jolt = kick = pulse = 0
+  }
+  function impact(strength, side) {
+    jolt = max(jolt, 0.54 * strength)
+    pulse = side * strength * 0.26
+  }
+  function aim(track, c, dt, t, ticks, calm, view) {
+    const launch = calm || ticks == null ? 0 : 1 - smoothstep(ticks, 0, 64)
+    nitro += ((c.boosting ? 1 : 0) - nitro) * (1 - exp(-dt * 8))
+    // Ease into a hit, then let it decay independently of frame rate.
+    jolt = max(jolt - dt, 0)
+    kick += (pulse - kick) * (1 - exp(-dt * 32))
+    pulse *= exp(-dt * 10)
+    if (calm) reset()
+    // Back away from the grid to show the front row and starting lights.
+    const distance = view === 'wide' ? 1 : view === 'close' ? -1 : 0
+    const h = c.lift || 0
+    const portrait = 1 - smoothstep(camera.aspect, 0.84, 1.32)
+    // The largest wing on long-travel suspension sits a metre above
+    // the standard roof. Keep a sightline to the apex over that wing.
+    const rise =
+      (c.chassis === 'lift' || c.chassis === 'hover' ? 0.32 : 0) +
+      (c.aero === 'wing' ? 0.67 : c.aero === 'fin' ? 0.35 : 0)
+    // Keep the rear wheels in view on very tall phones. Split the
+    // correction between boom length and FOV to limit distortion.
+    const tight = max(1, (distance < 0 ? 0.545 : 0.49) / max(0.28, camera.aspect))
+    const tilt = c.tilt || 0
+    camera.clearViewOffset()
+    const degrees = 50 + portrait * 18 + (calm ? 2 : c.v * 0.043) + nitro * 5.5 + distance * 1.6
+    const tangent = tan(degrees * DEG2RAD * 0.5) * tight ** 0.76
+    camera.fov = tight === 1 ? degrees : 2 * atan(tangent) * RAD2DEG
+    const p = track.sample(c.s, c.x, c.route)
+    let x = c.x,
+      bend = p.curvature
+    // A split uses a new lane origin. Carry the main track's framing
+    // through the seam and settle into the narrower road over 18 metres.
+    if (c.route) {
+      const cut = track.cuts[c.route - 1],
+        s = track.local(c.s)
+      const w = 1 - smoothstep(min(s - cut.start, cut.end - s), 0, 18)
+      if (w > 0) {
+        x += cut.side * CUT_CENTER * w
+        const main = track.sample(c.s)
+        bend += (main.curvature - bend) * w
+      }
+    }
+    const back =
+      6.52 +
+      portrait * 2.08 +
+      launch * (1.06 - 0.69 * portrait) +
+      nitro * 0.38 +
+      distance * (distance > 0 ? 1.32 : 0.42) +
+      rise +
+      min(1.6, (tight - 1) * 2.5)
+    const shake = jolt * 0.104
+    const sway = kick + shake * sin(t * 87) + (calm ? 0 : c.steer * 0.11)
+    const angle = p.heading + clamp(bend * 3.7, -0.09, 0.09)
+    const right = cos(angle),
+      along = sin(angle)
+    let slide = sway
+    const eyeX = p.x - along * back
+    const eyeZ = p.z + right * back
+    // The rear boom can swing outside a guardrail even with all four
+    // wheels inside. Keep its end inside the road under signs and flags.
+    if (!c.route && abs(x) > 3.1) {
+      const near = track.sample(c.s - back)
+      const lane = (eyeX - near.x) * cos(near.heading) + (eyeZ - near.z) * sin(near.heading)
+      const outward = Math.sign(x) * (lane - x + slide)
+      if (outward > 0) slide -= Math.sign(x) * outward * smoothstep(abs(x), 3.1, 7.92)
+    }
+    const height = 2.6 + portrait * 0.41 + distance * (distance > 0 ? 0.76 : 0.57) + rise * 1.22
+    const y = p.y + height - back * p.pitch + (0.85 + 0.14 * rise) * h + shake * cos(t * 76)
+    camera.position.set(eyeX + right * slide, y, eyeZ + along * slide)
+    const yaw = angle - atan2(slide - sway * 0.32, back) - x * (0.0105 - 0.004 * portrait)
+    // Hold the rear in the lower part of the frame on crests, ramps,
+    // jumps and sharp changes in grade. Leave room beneath the diffuser
+    // as the nose pitches up. A low view keeps a lower horizon.
+    const frame =
+      0.674 -
+      0.067 * portrait +
+      (distance < 0 ? -0.054 + 0.04 * portrait : 0) +
+      rise * (0.067 - 0.048 * portrait)
+    const zoom = tangent * 2
+    const room = min(0.018 + 0.082 * h, max(0, tilt) * 0.25)
+    const q = frame + launch * 0.016 - nitro * (0.023 - 0.011 * portrait) - room * (1 - 0.67 * portrait)
+    const anchor = height - 0.805 - (back - 1.65) * p.pitch - 0.095 * h
+    const pitch = atan2(-anchor, back - 1.65) + atan((q - 0.5) * zoom)
+    camera.lookAt(camera.position.x + sin(yaw), y + tan(pitch), camera.position.z - cos(yaw))
+    if (!calm)
+      camera.rotateZ(kick * 0.09 + c.steer * (0.011 + 0.021 * smoothstep(abs(c.yaw || 0), 0.09, 0.31)))
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    driver.set(p.x, p.y + h + 0.865, p.z).applyMatrix4(camera.matrixWorldInverse)
+    focus.set(p.x + sin(p.heading) * 8, p.y + p.pitch * 8, p.z - cos(p.heading) * 8)
+  }
+
+  // A rival in phase or falling off a ramp may pass through the boom.
+  // Intersect its body with the sightline to the driver at the rival's
+  // depth. This also works across the two coordinate systems at a fork.
+  function obscures(p, c, gap) {
+    if (gap >= -0.5) return false
+    rival.set(p.x, p.y + c.lift + 0.965, p.z).applyMatrix4(camera.matrixWorldInverse)
+    const ratio = rival.z / driver.z
+    if (ratio <= 0 || ratio >= 1) return false
+    const x = rival.x - driver.x * ratio
+    const y = rival.y - driver.y * ratio
+    // The roof is narrower than the body. Keep the outer shoulders of
+    // cars passing beside us and the space under a clean jump visible.
+    return abs(y) < 1.25 && abs(x) < 1.45 + 0.3 * min(y, 0)
+  }
+  return { aim, reset, impact, obscures }
+}

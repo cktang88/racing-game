@@ -13,13 +13,13 @@ import { stillPlate } from './still.js'
 import { carPortrait } from './car-portrait.js'
 import { aimPaddock, arrival, paddockSpots } from './paddock-camera.js'
 import { createStudio } from './showroom.js'
+import { chaseCamera } from './chase-camera.js'
 import { createStage } from './stage.js'
 import { weaponEffects } from './weapon-effects.js'
 import { makeProps } from './obstacles.js'
 import { texture } from './textures.js'
 
-const PI = Math.PI,
-  { sin, cos } = Math
+const PI = Math.PI
 const here = (mesh, p, h = 0) => mesh.position.set(p.x, p.y + h, p.z)
 function makeCar(c, detailed) {
   const { color, power, chassis, aero, finishStyle, livery, decal } = c
@@ -132,6 +132,7 @@ export function createWorld(canvas, gpu) {
   resize()
   window.addEventListener('resize', resize)
   const focus = new T.Vector3()
+  const chase = chaseCamera(camera, focus)
   const stands = collectibleStand()
   const bubble = new T.SphereGeometry(1, 24, 16)
   const shield = new T.ShaderMaterial({
@@ -175,10 +176,7 @@ export function createWorld(canvas, gpu) {
     signature,
     cars = [],
     pickups = [],
-    labels = [],
-    nitro = 0,
-    kick = 0,
-    jolt = 0
+    labels = []
   let pendingDraw = null
   function adapt(next, force = false) {
     if (next === scale && !force) return
@@ -262,7 +260,7 @@ export function createWorld(canvas, gpu) {
       game.add(container)
       return container
     })
-    nitro = jolt = kick = 0
+    chase.reset()
   }
 
   function paddock(dt) {
@@ -278,55 +276,11 @@ export function createWorld(canvas, gpu) {
     focus.set(p.x, p.y, p.z)
   }
 
-  function chase(c, dt, t, ticks) {
-    // Hold the gantry and the row in front in frame at launch. Ease into
-    // the selected camera over the first second of acceleration.
-    const launch = calm || ticks == null ? 0 : 1 - T.MathUtils.smoothstep(ticks, 0, 64)
-    nitro += ((c.boosting ? 1 : 0) - nitro) * (1 - Math.exp(-dt * 8))
-    jolt = Math.max(jolt - dt, 0)
-    if (calm) nitro = jolt = kick = 0
-    const distance = chaseView === 'wide' ? 1 : chaseView === 'close' ? -1 : 0
-    const h = c.lift || 0
-    const narrow = camera.aspect < 1.15
-    camera.clearViewOffset()
-    camera.fov = (narrow ? 68 : 50) + (calm ? 2 : c.v * 0.043) + nitro * 5.5 + distance * 1.6
-    const p = sample(c.s, c.x, c.route)
-    const u = sample(c.s + 8, c.x * 0.8, c.route)
-    const back =
-      (narrow ? 8.6 : 6.52) +
-      launch * (narrow ? 0.37 : 1.06) +
-      nitro * 0.38 +
-      distance * (distance > 0 ? 1.32 : 0.64)
-    const angle = p.heading + Math.max(-0.09, Math.min(0.09, p.curvature * 3.7))
-    kick *= Math.exp(-dt * 10)
-    const shake = jolt * 0.15
-    camera.position.set(
-      p.x - sin(angle) * back + c.steer * 0.14 + kick * cos(angle) + shake * sin(t * 87),
-      p.y +
-        (narrow ? 3.01 : 2.6) +
-        distance * (distance > 0 ? 0.76 : 0.57) -
-        back * p.pitch +
-        0.72 * h +
-        shake * cos(t * 76),
-      p.z + cos(angle) * back + kick * sin(angle)
-    )
-    const ahead = sample(c.s + 15, c.x * 0.74, c.route)
-    camera.lookAt(
-      u.x,
-      p.y + launch * (narrow ? 0.24 : 0.76) + (narrow ? 0.36 : 0.23) + (ahead.y - p.y) * 0.57 + 0.5 * h,
-      u.z
-    )
-    if (!calm) camera.rotateZ(kick * 0.09 + c.steer * (c.drifting ? 0.032 : 0.011))
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
-    focus.set(u.x, u.y, u.z)
-  }
-
   const temp = new T.Vector3()
   function drive(race, me, t, dt) {
     game.visible = true
     showcase.visible = false
-    chase(me, dt, t, race.gridTicks ?? (me.s < 0 ? -180 : null))
+    chase.aim(track, me, dt, t, race.gridTicks ?? (me.s < 0 ? -180 : null), calm, chaseView)
     phase.map.offset.x = (-0.48 * t) % 1
     hazards.update(dt, race.obstacles, me)
     // Give each collectible first claim on its screen space. Nearby rivals
@@ -359,6 +313,10 @@ export function createWorld(canvas, gpu) {
       model.visible = gap > -5.2 && gap < 210
       if (!model.visible) continue
       const p = sample(c.s, c.x, c.route)
+      if (chase.obscures(p, c, gap)) {
+        model.visible = false
+        continue
+      }
       here(model, p, 0.035 + c.lift)
       const slip = c.yaw
       model.rotation.set(p.pitch + c.tilt, -p.heading - slip, 0, 'YXZ')
@@ -517,10 +475,7 @@ export function createWorld(canvas, gpu) {
     impact(event, car, mine) {
       particles.impact(event, car)
       hazards?.impact(event, car)
-      if (mine && event.type === 'impact') {
-        jolt = Math.max(jolt, 0.54 * event.strength)
-        kick = event.side * event.strength * 0.31
-      }
+      if (mine && event.type === 'impact') chase.impact(event.strength, event.side)
     },
     rotate(delta, elevation = 0) {
       if (delta == null) {
@@ -546,8 +501,7 @@ export function createWorld(canvas, gpu) {
       invalid = true
     },
     shake() {
-      kick = 0
-      jolt = 0.48
+      chase.impact(0.89, 0)
     },
     stats: renderer.info
   }

@@ -1,0 +1,127 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Euler, PerspectiveCamera, Vector3 } from 'three'
+import { chaseCamera } from '../client/chase-camera.js'
+import { CUT_CENTER, TRACKS } from '../shared/track.js'
+import { createRace, DT, predictCar } from '../shared/sim.js'
+
+const views = ['chase', 'close', 'wide']
+const aspects = [16 / 9, 390 / 844, 1 / 3]
+const tracks = Object.values(TRACKS)
+
+function fixture(track, aspect = 16 / 9, view = 'chase') {
+  const camera = new PerspectiveCamera(50, aspect, 0.12, 720)
+  const focus = new Vector3()
+  const rig = chaseCamera(camera, focus)
+  const pose = new Euler()
+  const root = new Vector3()
+  return {
+    ...rig,
+    camera,
+    focus,
+    update(c, calm = false, ticks = 330) {
+      rig.aim(track, c, DT, ticks * DT, ticks, calm, view)
+      const p = track.sample(c.s, c.x, c.route)
+      root.set(p.x, p.y + 0.035 + c.lift, p.z)
+      pose.set(p.pitch + c.tilt, -p.heading - c.yaw, 0, 'YXZ')
+    },
+    project(x, y, z) {
+      return new Vector3(x, y, z).applyEuler(pose).add(root).project(camera)
+    }
+  }
+}
+
+test('a change of route at either end of any shortcut preserves the shot', () => {
+  for (const track of tracks) {
+    const car = createRace([], track.id).cars[0]
+    for (const cut of track.cuts)
+      for (const edge of [cut.start, cut.end])
+        for (const offset of [-2.2, 0, 2.2])
+          for (const view of views)
+            for (const aspect of aspects) {
+              const { camera, update, project } = fixture(track, aspect, view)
+              const delta = edge === cut.start ? 1e-5 : -1e-5
+              Object.assign(car, { s: edge - delta, x: cut.side * CUT_CENTER + offset, v: 55, route: 0 })
+              update(car)
+              const before = project(0, 0.8, 0)
+              const eye = camera.position.clone()
+              const direction = camera.quaternion.clone()
+              Object.assign(car, { s: edge + delta, x: offset, route: cut.route })
+              update(car)
+              const at = cut.name + ' at ' + edge + ' in ' + view
+              assert.ok(eye.distanceTo(camera.position) < 0.1, at)
+              assert.ok(direction.angleTo(camera.quaternion) < 0.007, at)
+              assert.ok(before.distanceTo(project(0, 0.8, 0)) < 0.005, at)
+            }
+  }
+})
+
+test('takeoff, flight and landing keep the rear in view with stock trim and a raised wing', () => {
+  for (const track of tracks)
+    for (const ramp of track.ramps) {
+      const cameras = views.flatMap(view => aspects.map(aspect => fixture(track, aspect, view)))
+      for (const raised of [false, true]) {
+        const car = createRace([{ id: '1', model: 'pack', power: 'pack' }], track.id).cars[0]
+        Object.assign(car, {
+          s: ramp.s - 19,
+          x: ramp.x,
+          v: 52,
+          chassis: raised ? 'lift' : 'street',
+          aero: raised ? 'wing' : 'sport'
+        })
+        let peak = 0
+        for (const camera of cameras) camera.reset()
+        for (let tick = 0; tick < 120; tick++) {
+          predictCar(car, { gas: true, steer: (ramp.x - car.x) * 0.48 })
+          peak = Math.max(peak, car.lift)
+          for (const { update, project } of cameras) {
+            update(car)
+            const at = track.id + ' at ' + car.s
+            const plate = project(0, raised ? 1 : 0.72, 2.08)
+            assert.ok(plate.y < 0.05 && plate.y > -0.93, at)
+            for (const side of [-1, 1]) {
+              const tyre = project(side * 0.96, 0.05, 1.56)
+              const wing = project(side * 1.15, raised ? 2.34 : 1.24, 1.95)
+              assert.ok(tyre.y > -1 && Math.abs(tyre.x) < 1, at)
+              assert.ok(wing.y < 0.38 && Math.abs(wing.x) < 1, at)
+            }
+          }
+          if (peak && !car.lift) break
+        }
+        assert.ok(peak > 2.5 && !car.lift)
+      }
+    }
+})
+
+test('the close lens survives a hard first tick of a hop beside the Lido ramp', () => {
+  const track = TRACKS.lido
+  const c = createRace([], track.id).cars[0]
+  Object.assign(c, {
+    s: 988.53,
+    x: -4.73,
+    v: 43,
+    lift: 0.196,
+    tilt: 0.263,
+    yaw: 0.109,
+    chassis: 'trike',
+    aero: 'sport'
+  })
+  const { project, update } = fixture(track, 16 / 9, 'close')
+  update(c)
+  assert.ok(project(0, 0.05, 2.34).y > -1)
+})
+
+test('reduced motion bypasses steering roll, boost and crash shake, including the countdown', () => {
+  const track = TRACKS.nami
+  const car = createRace([], track.id).cars[0]
+  const { camera, impact, update, focus } = fixture(track)
+  update(car, true)
+  const lens = camera.projectionMatrix.clone()
+  const shot = camera.matrixWorld.clone()
+  impact(0.9, -1)
+  Object.assign(car, { v: 60, boosting: true, steer: 1, yaw: 0.3, drifting: true })
+  update(car, true, -12)
+  assert.ok(camera.projectionMatrix.equals(lens))
+  assert.ok(camera.matrixWorld.equals(shot))
+  assert.ok(Number.isFinite(focus.length()))
+})
