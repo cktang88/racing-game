@@ -109,7 +109,7 @@ function proximity(car, rivals, leader) {
     const ds = gap(other.s - car.s)
     const dx = Math.abs(other.x - car.x)
     if (ds * ds + dx * dx < 12 * 12) near = true
-    if (car.v > 14 && ds > 3 && ds < 26 && dx < 2.6) car.drafting = true
+    if (car.v > 14 && ds > 3 && ds < 32 && dx < 3.1) car.drafting = true
   }
   if (car.power === 'pack') car.active = near
   if (car.power === 'pursuit') car.active = leader - car.s > 8
@@ -190,7 +190,7 @@ export function predictCar(car, input = {}, dt = DT) {
   const slip = clamp(k * car.v * car.v * 0.125, -5.9, 5.9)
   // Ease an idle driver away from the outer rail without taking over when
   // they're actively choosing a line or fighting centrifugal slip.
-  const assist = Math.sign(car.x) * Math.max(0, Math.abs(car.x) - 5) * (1 - Math.abs(car.steer))
+  const assist = Math.sign(car.x) * Math.max(0, Math.abs(car.x) - 3.5) * (1 - Math.abs(car.steer))
   const laneSpeed = car.steer * (car.drifting ? 6.7 : 10) - slip - assist
   car.vx += (laneSpeed * Math.min(1, car.v / 15) - car.vx) * (1 - Math.exp(-11 * dt))
   car.x += car.vx * dt
@@ -338,11 +338,12 @@ function botInput(race, car, i) {
   const window = (time + i * 1.7) % 5
   return {
     steer,
-    pace: [0.96, 0.99, 0.94, 0.97, 0.98, 0.92, 0.96, 0.95][i],
+    // Fixed pace per driver. No lap, finishing position or player-speed input.
+    pace: [0.96, 0.99, 0.94, 0.95, 1, 0.87, 0.96, 0.925][i],
     gas: i % 2 === 0,
-    boost: (time < 1.65 && (i === 1 || i === 6)) ||
+    boost: (time < 1.65 && i === 6) ||
       ((window < 1.1 || END - car.s < 95) && car.v > 30),
-    drift: i % 2 === 0 && window > (i === 4 ? 1.5 : 3) && Math.abs(k) > 0.01,
+    drift: i % 2 === 0 && (i === 4 || window > 3) && Math.abs(k) > 0.01,
     use: !!car.item && window > 1.6 && !car.hit
   }
 }

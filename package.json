@@ -11,7 +11,7 @@
     "dev": "node --watch server/index.js --dev",
     "build": "vite build",
     "start": "node server/index.js",
-    "test": "node --test"
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.0",

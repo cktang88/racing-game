@@ -165,6 +165,16 @@ test('mines drop behind the car and a second attack cannot chain-stun', () => {
   assert.ok(target.hit && target.v > 0)
 })
 
+test('soft body contact separates cars without stopping either one', () => {
+  const race = raceWith('pack', 'pack')
+  const [a, b] = race.cars
+  Object.assign(a, { s: 12, x: 0, v: 50 })
+  Object.assign(b, { s: 14, x: 0, v: 45 })
+  advance(race, 15)
+  assert.ok(Math.abs(a.x - b.x) >= 2)
+  assert.ok(a.v > 40 && b.v > 40)
+})
+
 test('finish times resolve sub-tick margins and post-race driving cannot reorder the result', () => {
   const race = raceWith('pack', 'pack')
   const [fast, slow] = race.cars
@@ -200,5 +210,21 @@ test('a full AI field completes two laps deterministically with passes and item 
   assert.ok(race.cars.every(c => c.finish > 0))
   assert.ok(passes > GRID && seen.has('use') && seen.has('hit'))
   assert.deepEqual(race, replay)
+})
+
+test('gas-only and occasional boost drivers keep rivals in reach without steering', () => {
+  for (const gas of [true, false]) {
+    const race = createRace([{ id: 'human', name: 'Alex', power: 'pack' }])
+    const [player, ...bots] = race.cars
+    let nearby = 0, ticks = 0
+    while (!player.finish && ticks < 90 / DT) {
+      stepRace(race, { human: { gas, boost: !gas && ticks % 330 < 60 } })
+      ticks++
+      if (bots.some(c => !c.finish && Math.abs(c.s - player.s) <= 25)) nearby++
+    }
+    assert.ok(player.finish > 0)
+    // Guard against long, lonely races without requiring an exact placement.
+    assert.ok(nearby / ticks > 0.5)
+  }
 })
 
