@@ -61,40 +61,6 @@ function roadField(track) {
   }
 }
 
-// Bake ambient contact into a second UV channel spanning the whole basin.
-// Two texels per metre keep even small shrubs attached to sloping ground
-// without thousands of translucent cards or another shadow-map pass.
-function occlusionMap(material) {
-  const n = 1536
-  const data = new Uint8Array(n * n).fill(255)
-  const t = new T.DataTexture(data, n, n, T.RedFormat)
-  t.channel = 1
-  t.generateMipmaps = true
-  t.magFilter = T.LinearFilter
-  t.minFilter = T.LinearMipmapLinearFilter
-  t.needsUpdate = true
-  material.aoMap = t
-  return (x, z, rx, rz, weight) => {
-    const u = (x + 150) * 2,
-      v = (z + 430) * 2
-    const du = rx * 2,
-      dv = rz * 2
-    const start = Math.max(0, Math.floor(u - du)),
-      end = Math.min(n, Math.ceil(u + du))
-    const top = Math.max(0, Math.floor(v - dv)),
-      bottom = Math.min(n, Math.ceil(v + dv))
-    for (let j = top; j < bottom; j++) {
-      const y = (j - v) / dv
-      for (let i = start; i < end; i++) {
-        const dx = (i - u) / du
-        const falloff = Math.max(0, 1 - dx * dx - y * y)
-        const k = j * n + i
-        data[k] = Math.max(30, data[k] * (1 - weight * falloff))
-      }
-    }
-  }
-}
-
 // The spans float above dry washes. Their pier feet and truss ends extend
 // below terrain so a chase camera on the adjacent bend can see underneath.
 const spans = [
@@ -154,9 +120,9 @@ function desertFloor(batch, road) {
         z = z0 + dz
       const [y, ao, d] = height(x, z)
       if (dx >= 0 && dx <= n * step && dz >= 0 && dz <= n * step) elev[dx / step + ((n + 1) * dz) / step] = y
-      const grit = 0.78 + 0.21 * rand() + 0.108 * sin(0.15 * x - 0.14 * z)
-      const tint = d < 7 ? 0xd7ae8e : d < 19 ? 0xe59f71 : d < 32 ? 0xdc926d : 0xb37669
-      row.push([[x, y, z], tint, grit * ao, x / 10, z / 10])
+      const grit = 0.7 + 0.27 * rand() + 0.139 * sin(0.25 * x - 0.14 * z) + 0.127 * cos(0.45 * z - 0.18 * x)
+      const tint = d < 7 ? 0xd2ae90 : d < 19 ? 0xdfa979 : d < 32 ? 0xd78a5c : 0xaa7061
+      row.push([[x, y, z], tint, grit * ao, x / 6.8, z / 6.8])
     }
     terrain.push(row)
   }
@@ -289,7 +255,7 @@ const caprock = [
   [0.98, 0.76, 1],
   [1, 0.73, 1]
 ]
-const tints = [0xecac83, 0xa36f65, 0xc38169, 0xc0896e, 0xb6614b, 0xd38d76, 0xdb875d]
+const tints = [0xe9b991, 0x91594d, 0xc48868, 0xc0967c, 0xb65e42, 0xd38d76, 0xc7835a]
 
 // Unroll each sandstone wall from the apron to the cap. Projecting Y
 // alone stretched a single repeat over entire horizontal shelves. Use
@@ -300,7 +266,7 @@ function wrapBeds(stone, start, segments, beds) {
   const stride = segments + 1
   const run = new Float32Array(stride)
   const rise = new Float32Array(stride)
-  const repeat = 14
+  const repeat = 11.7
   function distance(i, j) {
     const x = positions[i] - positions[j]
     const y = positions[i + 1] - positions[j + 1]
@@ -337,7 +303,7 @@ function wrapBeds(stone, start, segments, beds) {
   }
 }
 
-function formationBuilder(batch, road, shade) {
+function formationBuilder(batch, road) {
   // Radii are maximum extents across the rotated local frame. The joint
   // displacement and apron taper are reduced at the edge of a road cut.
   return function mesa(x, z, rx, rz, top, angle = 0, profile = bench, segments = 21, base = -12) {
@@ -348,26 +314,29 @@ function formationBuilder(batch, road, shade) {
     const phase = rand() * TAU,
       twist = rand() * TAU
     const power = 0.85 + 0.35 * rand()
-    const tilt = 0.026 + 0.034 * rand()
+    const tilt = 0.011 + 0.029 * rand()
     const intensity = 0.56 + 0.28 * rand()
     const large = rx > 34 || rz > 44
-    if (large) segments = Math.max(30, segments)
+    if (large) segments = Math.max(38, segments)
     else if (profile === bench) segments = Math.max(20, segments)
     // Scale the depth of each undercut in metres. A ledge that works on
     // a 15 m boulder used to become a paper-thin, 20 m overhang on a mesa.
-    const erosion = profile === bench ? Math.min(1, 27 / Math.max(rx, rz)) : 1
+    const erosion = profile === bench ? Math.min(1, 32 / Math.max(rx, rz)) : 1
     const tint = tints[Math.floor(tints.length * rand())]
     const stone = batch(profile === bench && sin(x * 0.136 + z * 0.21) > 0.01 ? 'fault' : 'rock', x, z)
     const balancedRock = profile === caprock || profile === balanced
     const lidColor = sin(x + z * 0.116) > 0.2 ? 0xe8c7ad : 0xe8ad84
-    shade(x, z, rx * 1.15, rz * 1.15, 0.76)
     const columns = []
     const squircle = k => Math.sign(k) * abs(k) ** intensity
     for (let i = 0; i < segments; i++) {
       const a = (TAU * (i + rand() * 0.55)) / segments
-      const groove = rand() < 0.21
+      const groove = rand() < (large ? 0.32 : 0.21)
       const r =
-        0.958 + 0.093 * cos(3 * a + phase) + 0.072 * sin(7 * a - phase) - 0.054 * rand() - (groove ? 0.19 : 0)
+        0.958 +
+        0.093 * cos(3 * a + phase) +
+        0.072 * sin(7 * a - phase) -
+        0.054 * rand() -
+        (groove ? (large ? 0.28 : 0.22) : 0)
       const u = rx * squircle(cos(a)) * r,
         v = rz * squircle(sin(a)) * r
       const dx = mx * u - mz * v,
@@ -380,7 +349,7 @@ function formationBuilder(batch, road, shade) {
         a,
         dx: dx * (1 - shrink),
         dz: dz * (1 - shrink),
-        ao: (groove ? 0.45 : 0.88) + 0.17 * rand(),
+        ao: (groove ? 0.31 : 0.85) + 0.17 * rand(),
         warp: 0.027 * (rand() - 0.5),
         stain: sin(4 * a + phase) + 0.69 * sin(7 * a - twist),
         shear: 0.5 * rand() + 0.49 * cos(3 * a - twist),
@@ -452,24 +421,24 @@ function escarpments(mesa, track) {
     [-8, -415, 103, 77, 73, -0.31],
     [155, -423, 102, 66, 49, 0.08],
     [328, -388, 152, 84, 111, 0.33],
-    [487, -349, 142, 67, 83, -0.29],
+    [487, -349, 126, 61, 66, -0.29],
     // The high switchback looks over a dry basin. Two receding benches
     // leave a glimpse of the valley floor through the freestanding fins.
     [656, -108, 73, 82, 48, 0.33],
     [706, 15, 98, 63, 64, -0.46],
     [536, 141, 69, 103, 56, -0.47],
-    [316, 371, 176, 91, 96, -0.08],
+    [323, 389, 132, 81, 43, -0.08],
     [137, 347, 91, 75, 50, 0.25],
-    [-140, 230, 97, 113, 86, 0.53],
+    [-163, 260, 88, 88, 41, 0.53],
     [-188, -49, 111, 130, 74, -0.17],
     [89, -143, 67, 92, 71, -0.18],
     [162, -197, 47, 68, 57, -0.22],
-    [182, -112, 37, 61, 60, 0.16],
-    [101, 44, 80, 66, 48, 0.07],
-    [144, 123, 65, 44, 69, 0.05],
+    [178, -122, 34, 49, 41, 0.16],
+    [102, 43, 71, 54, 38, -0.11],
+    [136, 123, 54, 39, 42, 0.05],
     [382, -143, 58, 40, 70, -0.28],
     [304, 4, 50, 39, 57, 0.09],
-    [289, 145, 41, 34, 79, 0.05],
+    [293, 151, 37, 32, 63, -0.32],
     [402, 240, 55, 41, 64, 0.15]
   ])
     mesa(...a)
@@ -485,16 +454,16 @@ function escarpments(mesa, track) {
     [288, -317, 18, 109],
     [301, -302, 12, 75],
     [277, -298, 9, 60],
-    [547, -203, 25, 111],
+    [547, -203, 26, 82],
     [519, -186, 13, 85],
-    [540, -190, 12, 83],
+    [540, -190, 12, 77],
     [576, -109, 25, 68],
     [597, -60, 23, 91],
     [587, -33, 15, 63],
-    [516, 77, 37, 70],
-    [457, 44, 24, 96],
-    [477, 40, 9, 105],
-    [482, 64, 11, 79],
+    [521, 83, 23, 51],
+    [462, 44, 17, 78],
+    [477, 40, 10, 86],
+    [485, 70, 13, 67],
     [394, 260, 27, 88],
     [397, 293, 15, 95],
     [429, 280, 12, 68],
@@ -555,12 +524,50 @@ function escarpments(mesa, track) {
     mesa(x, z, r, r * 0.82, h, 0.34, fin, 16)
   for (const [x, z, r, h] of [
     [58, -208, 19, 76],
-    [316, -116, 14, 67],
+    [312, -116, 13, 76],
     [408, 122, 22, 85]
   ]) {
     mesa(x, z, r, r * 0.87, h, -0.15, balanced, 24)
   }
-  mesa(-57, 165, 31, 39, 71, 0.24, caprock, 24)
+  mesa(-57, 165, 29, 34, 65, 0.24, caprock, 24)
+  // Pinnacles taper into a broad talus cone. Each joint cluster shares
+  // a low shelf and a common strike but erodes to uneven heights.
+  for (const [x, z, axis, r, top] of [
+    [121, 104, -0.48, 12, 74],
+    [172, 123, 0.19, 11, 59],
+    [189, 85, -0.12, 7, 47],
+    [307, 291, 0.23, 13, 74],
+    [278, 314, -0.32, 17, 55],
+    [365, 330, 0.15, 12, 63],
+    [-72, 265, -0.49, 17, 77],
+    [-81, 238, 0.35, 11, 48],
+    [285, 129, 0.4, 9, 72],
+    [305, 151, 0.5, 10, 75],
+    [324, -104, 0.22, 9, 71],
+    [543, -187, -1.28, 11, 81],
+    [541, -220, -1.3, 10, 64],
+    [536, -222, -1.1, 7, 80]
+  ]) {
+    const random = randomSource(Math.floor(18731 * x + 4863 * z))
+    const n = 3 + Math.floor(3 * random())
+    const offset = random() * 0.72 - 0.36
+    for (let i = 0; i < n; i++) {
+      const u = (i - (n - 1) / 2) * r * 0.78
+      const v = r * (random() - 0.5) * 0.7
+      const h = top * (0.95 - 0.18 * Math.abs((i - (n - 1) / 2) / n + offset) + 0.16 * (random() - 0.5))
+      const size = r * (0.61 + 0.45 * random())
+      mesa(
+        x + u * cos(axis) - v * sin(axis),
+        z + v * cos(axis) + u * sin(axis),
+        size,
+        size * 1.38,
+        h,
+        axis,
+        fin,
+        12
+      )
+    }
+  }
   // Recessed gullies alternate with close walls on the faster sections.
   const rand = randomSource(23)
   for (const [start, end, side, rise] of [
@@ -700,17 +707,16 @@ function stoneSpan(batch, track, mesa, s, skew, scale) {
   }
 }
 
-function addScrub(batch, road, ground, track, shade) {
+function addScrub(batch, road, ground, track) {
   const rand = randomSource(412)
-  const { plant, colonies } = badlandsPlants(batch, road, ground, shade)
+  const { plant, colonies } = badlandsPlants(batch, road, ground)
   function boulder(x, z, r) {
     r = Math.min(r, (road(x, z).d - 0.35) / 1.28)
-    shade(x, z, r * 1.65, r * 1.35, 0.91)
     const y = ground(x, z) - r * 0.27
     const rock = batch('talus', x, z)
     const h = r * (0.6 + rand() * 0.7),
       phase = rand() * TAU
-    const tone = rand() < 0.33 ? 0xbe7750 : 0xe29762
+    const tone = rand() < 0.33 ? 0xb5806a : 0xd69a6d
     const bottom = [],
       middle = [],
       crown = [],
@@ -725,7 +731,7 @@ function addScrub(batch, road, ground, track, shade) {
       middle.push(rock.vertex([x + rx * 0.94, y + h * 0.4, z + rz * 0.93], tone, 0.7, u, h * 0.09))
       const p = [x + rx * 0.58 + 0.21 * r, top, z + rz * 0.63]
       crown.push(rock.vertex(p, tone, 0.9, u, (top - y) / 4))
-      lid.push(rock.vertex(p, tone, 0.97, rx / 4, rz / 4))
+      lid.push(rock.repeat(crown[i], rx / 4, rz / 4))
     }
     for (const row of [bottom, middle, crown]) {
       row.push(rock.repeat(row[0], 1, rock.uvs[row[0] * 2 + 1]))
@@ -735,13 +741,12 @@ function addScrub(batch, road, ground, track, shade) {
     for (let i = 2; i < 6; i++) rock.triangle(lid[0], lid[i], lid[i - 1])
   }
   function cactus(x, z, size) {
-    shade(x, z, size * 0.35, size * 0.35, 0.86)
     const m = batch('skin', x, z),
       angle = rand() * TAU
     const place = frame({ x, z, y: ground(x, z) - 0.35, heading: angle })
     const lean = sin(x * 31 + z) * 0.056
+    const sides = road(x, z).d < 12 ? 24 : 16
     function tube(nodes, radius, twist = 0) {
-      const sides = 24
       const ca = cos(twist),
         sa = sin(twist)
       let last,
@@ -839,13 +844,12 @@ export function addCaldera(group, track, software) {
   const { batch, build } = batches(group, materials)
   const road = roadField(track),
     ground = desertFloor(batch, road)
-  const shade = occlusionMap(materials.earth)
-  const mesa = formationBuilder(batch, road, shade)
+  const mesa = formationBuilder(batch, road)
   escarpments(mesa, track)
   stoneSpan(batch, track, mesa, 119, 0.12, 1.13)
   stoneSpan(batch, track, mesa, 1522, -0.14, 1)
-  addScrub(batch, road, ground, track, shade)
-  rockfall(batch, track, road, ground, shade)
+  addScrub(batch, road, ground, track)
+  rockfall(batch, track, road, ground)
   const train = new T.Group()
   const hoist = new T.Group(),
     wheels = new Batch()
@@ -853,17 +857,13 @@ export function addCaldera(group, track, software) {
     rotor = new Batch()
   group.add(train, hoist, hub)
   const cars = batches(train, materials)
-  const footing = (x, z) => {
-    shade(x, z, 2.1, 2.1, 0.77)
-    return ground(x, z)
-  }
   const update = addMineworks({
     track,
     batch,
     frame,
     mesa,
     spans,
-    ground: footing,
+    ground,
     train,
     cars: cars.batch,
     hoist,

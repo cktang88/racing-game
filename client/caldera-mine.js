@@ -150,6 +150,49 @@ function adit({ track, frame, batch }) {
     [5.99, 2],
     [5.8, -5]
   ]
+  // Heavy sleeper cribbing braces the loose bank on the approach.
+  // Ribbed piles sit outside the crash rail and step down ahead of
+  // the jamb, with an exposed water main on separate brackets.
+  for (let i = 0; i <= 5; i++) {
+    const s = 288 + 3.86 * i
+    const at = pos(s),
+      next = pos(s + 3.92)
+    const width = 8.72 + 0.39 * sin(i * 0.8)
+    const back = 8.72 + 0.39 * sin((i + 1) * 0.8)
+    const level = 0.92 + 0.52 * sin(i * 0.58)
+    for (const x of [width - 0.28, width + 0.06]) beam(m, at(x, -3), at(x, level + 0.19), 0.31, 0.104, iron)
+    beam(m, at(width - 0.13, -2.97), at(width - 0.13, level + 0.17), 0.107, 0.38, steel)
+    beam(m, at(width - 0.27, level + 0.18), at(width + 0.12, level + 0.18), 0.35, 0.09, ochre)
+    for (const y of [level - 0.14, level - 0.46, level - 0.92]) {
+      beam(m, at(width - 0.36, y), at(width - 0.22, y), 0.117, 0.132, steel)
+    }
+    beam(m, at(width - 0.23, 0.22), at(width - 1.14, 0.22), 0.21, 0.143, iron)
+    beam(m, at(width - 0.27, -0.39), at(width - 0.96, 0.21), 0.141, 0.11, steel)
+    beam(m, at(width - 0.83, 0.34, -0.12), at(width - 0.83, 0.34, 0.14), 0.44, 0.44, ochre)
+    if (i === 5) continue
+    for (let j = 0; j < 9; j++) {
+      const y = 0.88 + 0.5 * sin(i * 0.58) - j * 0.306
+      beam(timber, at(width + 0.15, y), next(back + 0.15, y), 0.23, 0.294, j % 3 === 1 ? 0x98745c : 0x77574a)
+    }
+    const a = at(width - 0.83, 0.38),
+      b = next(back - 0.83, 0.38)
+    const yaw = cut.point(s, 0).heading,
+      turn = cut.point(s + 3.92, 0).heading
+    const corner = (p, f, k) => [
+      p[0] + 0.171 * cos(k) * cos(f),
+      p[1] + 0.171 * sin(k),
+      p[2] + 0.171 * cos(k) * sin(f)
+    ]
+    for (let n = 0; n < 10; n++) {
+      const u = (n * PI) / 5,
+        v = ((n + 1) * PI) / 5
+      m.face(
+        [corner(a, yaw, u), corner(a, yaw, v), corner(b, turn, v), corner(b, turn, u)],
+        0x758489,
+        0.83 + 0.23 * sin(u)
+      )
+    }
+  }
   let inside, outside
   for (let s = start; s <= end; s += 2) {
     const t = (s - start) / (end - start),

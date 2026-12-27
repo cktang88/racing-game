@@ -33,8 +33,8 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
     const data = await readFile(new URL('../public' + sources.get(beds), import.meta.url))
     assert.equal(data.toString('ascii', 8, 12), 'WEBP')
 
-    earth.aoMap = new T.DataTexture()
-    earth.aoMap.channel = 1
+    assert.equal(earth.aoMap.channel, 1)
+    assert.equal(earth.aoMap.format, T.RedFormat)
     const library = software ? T.ShaderLib.lambert : T.ShaderLib.standard
     for (const m of [rock, fault, earth]) {
       const shader = { ...library, uniforms: {} }

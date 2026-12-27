@@ -2,6 +2,7 @@ import * as T from 'three'
 import { courseTextures } from './textures.js'
 import { wireMaterial } from './overhead.js'
 import { sandstone, basinShadow } from './caldera-sandstone.js'
+import { basinMap } from './caldera-basin.js'
 import { penumbra } from './caldera-light.js'
 
 export function randomSource(seed) {
@@ -214,18 +215,19 @@ export function calderaMaterials(group, software) {
   }
   const rock = surface('ochre', 0.62, 1, 0, 1.04)
   const fault = surface('seam', 0.53, 1, 0, 1.22)
-  const talus = surface('plate', 0.75, 0.98, 0, 0.24)
+  const talus = surface('plate', 0.75, 0.98, 0, 0.17)
   const earth = surface('wash', 0.83)
   const beds = texture('strata')
   beds.flipY = false
   beds.anisotropy = 2
   sandstone(rock, beds)
   sandstone(fault, beds)
+  earth.aoMap = basinMap(loader)
   basinShadow(earth)
   const hardware = surface('oxide', 0.43, 0.79, 0.36)
   const siding = surface('siding', 0.65, 0.79, 0.34)
   const timber = surface('timber', 0.53)
-  const brush = new T.MeshBasicMaterial({ ...base, map: texture('scrub', true, false), alphaTest: 0.32 })
+  const brush = new T.MeshBasicMaterial({ ...base, map: texture('scrub', true, false), alphaTest: 0.19 })
   const dust = new T.MeshBasicMaterial({
     vertexColors: true,
     map: texture('dust', true, false),

@@ -70,7 +70,7 @@ export function groundLight(tiles, batch, track) {
     return occluded / 12
   }
   for (const { label, mesh } of tiles.values()) {
-    if (label === 'print' || label === 'glow' || label === 'bulbs') continue
+    if (label === 'earth' || label === 'print' || label === 'glow' || label === 'bulbs') continue
     const p = mesh.positions,
       c = mesh.colors
     const foliage = label === 'brush'

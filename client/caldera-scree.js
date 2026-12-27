@@ -4,20 +4,19 @@ const tau = PI * 2
 
 // The talus fan sprawls away from the wall. A few tilted strata break
 // off in large slabs. Smaller, brighter chips collect at their lower toes.
-export function rockfall(batch, track, road, ground, shade) {
-  const rand = randomSource(19629)
-  function shard(x, z, r, angle, plate) {
+export function rockfall(batch, track, road, ground) {
+  function shard(x, z, r, angle, plate, rand) {
     const { d, near } = road(x, z)
-    if (d < 1.9 || near?.route === 1) return
+    if (d < 1.9 || (near?.route === 1 && near.s > 302 && near.s < 394)) return
     r = min(r, (d - 0.75) * 0.64)
     const m = batch('talus', x, z)
-    const y = ground(x, z) - r * 0.19
+    const y = ground(x, z) - r * 0.31
     const mx = cos(angle),
       mz = sin(angle)
-    const h = r * (plate ? 0.49 + 0.75 * rand() : 0.46 + 0.41 * rand())
+    const h = r * (plate ? 0.51 + 0.63 * rand() : 0.47 + 0.38 * rand())
     const roll = rand() * 0.55 - 0.27
-    const tone = rand() < 0.48 ? 0xcf906f : rand() < 0.63 ? 0xa26f60 : 0x966656
-    const slices = plate ? 8 : 5
+    const tone = rand() < 0.48 ? 0xbd8f76 : rand() < 0.63 ? 0x987a6d : 0xa57463
+    const slices = plate ? 10 : 5
     const points = []
     for (let i = 0; i < slices; i++) {
       const a = ((i + 0.11 * rand()) * tau) / slices
@@ -29,27 +28,33 @@ export function rockfall(batch, track, road, ground, shade) {
       points.push({ cx, cz, top })
     }
     const ring = (p, t, s, h) => [x + p.cx * t + mx * r * s, h, z + p.cz * t + mz * r * s]
-    const color = plate ? 0xffc189 : tone
-    const lid = []
+    const rings = [[], [], []]
+    // The upper edge is bevelled on the larger slabs. A turn around
+    // the fracture measures roughly five radii, so repeat once for
+    // each metre of radius, always meeting on a whole tile.
+    const wraps = Math.max(1, Math.round(r))
     for (let j = 0; j < slices; j++) {
-      const a = points[j],
-        b = points[(j + 1) % slices]
-      const qa = ring(a, 0.71, 0.14, a.top),
-        qb = ring(b, 0.71, 0.14, b.top)
-      lid.push(qa)
-      const ra = ring(a, 1.03, 0, y - r * 0.9),
-        rb = ring(b, 1.03, 0, y - r * 0.9)
-      if (plate) {
-        const ha = ring(a, 0.94, 0.07, a.top - h * 0.21),
-          hb = ring(b, 0.94, 0.07, b.top - h * 0.21)
-        m.face([ra, rb, hb, ha], tone, [0.22, 0.22, 0.74, 0.83])
-        m.face([ha, hb, qb, qa], tone, [0.6, 0.65, 1, 0.86])
-      } else m.face([ra, rb, qb, qa], tone, [0.31, 0.28, 0.91, 1])
+      const p = points[j]
+      const u = (j * wraps) / slices
+      rings[0].push(m.vertex(ring(p, 1.03, 0, y - r * 1.1), tone, 0.19, u, -r * 0.22))
+      if (plate)
+        rings[1].push(
+          m.vertex(ring(p, 0.93, 0.06, p.top - h * 0.23), tone, 0.71, u, (p.top - h * 0.23 - y) * 0.2)
+        )
+      rings[2].push(m.vertex(ring(p, 0.72, 0.14, p.top), tone, 0.96, u, (p.top - y) * 0.2))
     }
-    m.face(lid, color, 0.87)
-    shade(x, z, 1.36 * r, 1.18 * r, 0.85)
+    let last
+    for (const row of rings) {
+      if (!row.length) continue
+      row.push(m.repeat(row[0], wraps, m.uvs[2 * row[0] + 1]))
+      if (last) m.join(row, last)
+      last = row
+    }
+    const lid = points.map(({ cx, cz }, i) => m.repeat(last[i], cx * 0.17, cz * 0.17))
+    for (let i = 2; i < lid.length; i++) m.triangle(lid[0], lid[i], lid[i - 1])
   }
   const fans = [
+    [28, 1],
     [40, -1],
     [85, 1],
     [117, -1],
@@ -57,6 +62,9 @@ export function rockfall(batch, track, road, ground, shade) {
     [162, -1],
     [214, 1],
     [255, -1],
+    [398, 1],
+    [445, 1],
+    [448, -1],
     [413, 1],
     [467, -1],
     [491, -1],
@@ -68,7 +76,10 @@ export function rockfall(batch, track, road, ground, shade) {
     [940, 1],
     [982, 1],
     [1018, 1],
+    [1229, -1],
+    [1245, 1],
     [1256, -1],
+    [1273, -1],
     [1316, 1],
     [1352, 1],
     [1404, 1],
@@ -77,11 +88,13 @@ export function rockfall(batch, track, road, ground, shade) {
     [1524, -1],
     [1570, -1],
     [1625, 1],
+    [1531, 1],
     [1711, 1],
     [1889, -1],
     [1933, 1]
   ]
   for (const [s, side] of fans) {
+    const rand = randomSource(6157061 + side * s * 3253)
     const p = track.sample(s, side * (15 + 7 * rand()))
     const theta = p.heading + PI * 0.5 + side * (rand() - 0.5)
     for (let i = 0; i < 47; i++) {
@@ -89,8 +102,16 @@ export function rockfall(batch, track, road, ground, shade) {
         v = (rand() - 0.5) * (i < 5 ? 10 : 15)
       const x = p.x + cos(theta) * u - sin(theta) * v,
         z = p.z + sin(theta) * u + cos(theta) * v
-      const size = i < 5 ? 1.47 + 2.76 * rand() : 0.17 + rand() ** 1.32 * 1.5
-      shard(x, z, size, theta + 0.83 * (rand() - 0.5), i < 5)
+      const size = i < 5 ? 1.28 + 2.5 * rand() : 0.14 + rand() ** 1.48 * 1.35
+      shard(x, z, size, theta + 0.83 * (rand() - 0.5), i < 5, rand)
     }
+  }
+  // Fallen fragments below the exposed jamb stop short of the
+  // entrance. Keep the aperture readable from the split.
+  const sorted = randomSource(24748)
+  for (let i = 0; i < 136; i++) {
+    const p = track.sample(276 + sorted() * 31, 5.8 + sorted() * 5.9, 1)
+    const r = i < 8 ? 1.05 + sorted() * 0.47 : 0.14 + 0.79 * sorted() ** 1.7
+    shard(p.x, p.z, r, p.heading + sorted() * 0.67, i < 12, sorted)
   }
 }

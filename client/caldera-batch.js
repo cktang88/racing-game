@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { indexCells } from './road-culling.js'
+import { basin } from './caldera-basin.js'
 import { groundLight } from './caldera-light.js'
 
 // Use linear colour and hard faces on steelwork, continuous normal strips
@@ -85,8 +86,8 @@ export class Batch {
     if (material.aoMap?.channel === 1) {
       const uv = new Float32Array(this.count * 2)
       for (let i = 0, j = 0; i < this.count * 3; i += 3) {
-        uv[j++] = (this.positions[i] + 150) / 768
-        uv[j++] = (this.positions[i + 2] + 430) / 768
+        uv[j++] = (this.positions[i] - basin.x) / basin.size
+        uv[j++] = (this.positions[i + 2] - basin.z) / basin.size
       }
       g.setAttribute('uv1', new T.BufferAttribute(uv, 2))
     }
@@ -96,10 +97,7 @@ export class Batch {
       const normal = g.getAttribute('normal')
       const temp = new T.Vector3(),
         right = new T.Vector3()
-      const heightUV =
-        material.displacementMap && (label === 'rock' || label === 'fault')
-          ? g.getAttribute('uv').clone()
-          : null
+      const heightUV = material.displacementMap ? g.getAttribute('uv').clone() : null
       if (heightUV) {
         material.displacementMap.channel = 1
         g.setAttribute('uv1', heightUV)
