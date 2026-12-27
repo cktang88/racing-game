@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { sightlines } from './sightlines.js'
 import { texture } from './textures.js'
 import { gantry, sails, chevrons } from './festival.js'
 import { nearbyInstances } from './instances.js'
@@ -8,8 +9,10 @@ const colorMat = color => new T.MeshStandardMaterial({ color, roughness: 0.58, m
 export function signs(scene, track, strip) {
   const { sample } = track
   const night = track.id === 'nami'
-  const cull = [chevrons(scene, track)]
-  const signal = gantry(scene, track),
+  const { mark, reserve } = sightlines()
+  scene.userData.reserveSigns = reserve
+  const cull = [chevrons(scene, track, mark)]
+  const signal = gantry(scene, track, mark),
     flags = sails(scene, track)
   scene.userData.signals = (ticks, camera, time) => {
     signal(ticks, camera)
@@ -26,6 +29,7 @@ export function signs(scene, track, strip) {
     obj.updateMatrix()
     if (!batches.has(mat)) batches.set(mat, [])
     batches.get(mat).push(obj.matrix)
+    return obj.matrix
   }
   const legs = (mat, s, x, h, d, route) => prop(mat, s, x, h / 2, d, h, d, 0, 0, route)
   const navy = colorMat('#172334'),
@@ -102,7 +106,7 @@ export function signs(scene, track, strip) {
     prop(cushion, split, median, 0.5, 0.69, 1.02, 0.6)
     prop(navy, split, median, 1.065, 0.72, 0.09, 0.64)
     prop(lens, split, median, 1.18, 0.32, 0.15, 0.25)
-    prop(sign, at, 6.6 * side, 6.9, 7.1, 2.2, 0.14)
+    mark(prop(sign, at, 6.6 * side, 6.9, 7.1, 2.2, 0.14))
     prop(navy, at + 0.22, 6.6 * side, 6.9, 7.29, 2.4, 0.24)
     legs(navy, at + 0.18, 9.63 * side, 7.55, 0.32)
     for (let n = 0; n < 3; n++) {

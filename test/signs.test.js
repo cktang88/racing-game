@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { chevrons, gantry, sails } from '../client/festival.js'
+import { sightlines } from '../client/sightlines.js'
 import { nearbyInstances } from '../client/instances.js'
 
 test('trackside instances keep a dense, stable subset including nearby shadow casters', () => {
@@ -95,5 +96,38 @@ test('both countdown lights and movable flags stay in sync on all three grids', 
         assert.ok(Number.isFinite(o.geometry.boundingSphere.radius), o.name)
       }
     })
+  }
+})
+
+test('only visible racing signs claim nameplate space in wide and upright chase cameras', () => {
+  const { mark, reserve } = sightlines()
+  mark(new T.Matrix4().makeTranslation(0, 0, 40))
+  mark(new T.Matrix4().makeTranslation(0, 0, -260), 7, 2)
+  mark(new T.Matrix4().makeTranslation(90, 0, -6))
+  mark(new T.Matrix4().makeTranslation(0, 0, -16).scale(new T.Vector3(7.1, 2.2, 0.1)))
+  const yaw = 0.87,
+    facing = new T.Matrix4().makeRotationY(yaw).setPosition(1, 1, -22)
+  mark(facing, 2.48, 1.32)
+  for (const [width, height] of [
+    [1280, 720],
+    [390, 844]
+  ]) {
+    const camera = new T.PerspectiveCamera(60, width / height, 0.12, 720)
+    camera.updateMatrixWorld()
+    const visible = []
+    reserve(camera, visible, width, height)
+    assert.equal(visible.length, 2)
+    const span = height / (2 * Math.tan(Math.PI / 6))
+    assert.equal(visible[0].x, width * 0.5)
+    assert.equal(visible[0].y, height * 0.5)
+    assert.ok(Math.abs(visible[0].w - (3.55 * span) / 16) < 0.001)
+    assert.ok(Math.abs(visible[0].h - (1.1 * span) / 16) < 0.001)
+    assert.ok(visible[1].x > width / 2 && visible[1].y < height / 2)
+    assert.ok(visible[1].w < (1.24 * span) / 22)
+    camera.rotation.y = Math.PI
+    camera.updateMatrixWorld()
+    visible.length = 0
+    reserve(camera, visible, width, height)
+    assert.equal(visible.length, 1)
   }
 })

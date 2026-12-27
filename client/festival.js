@@ -141,13 +141,15 @@ const disc = (x, y, r, n = 20) =>
     y + r * Math.sin((2 * Math.PI * i) / n)
   ])
 
-export function gantry(scene, track) {
+export function gantry(scene, track, mark) {
   const root = new T.Group(),
     start = track.sample(0)
   root.name = 'Starting gantry'
   root.position.set(start.x, start.y, start.z)
   root.rotation.y = -start.heading
   scene.add(root)
+  root.updateMatrix()
+  mark?.(root.matrix, 7.16, 0.97, 5.17, 1.19)
   const frame = fabrication(),
     lights = fabrication()
   const { red, cool } = raceColours(track.id)
@@ -622,7 +624,7 @@ export function sails(scene, track) {
 
 // A tight bend gets a stronger rhythm than a sweeper. The outside bank is
 // evaluated several car lengths ahead so the first board is visible on entry.
-export function chevrons(scene, track) {
+export function chevrons(scene, track, mark) {
   const { arrow } = raceColours(track.id)
   const frame = fabrication()
   const plate = (x, y) => [
@@ -663,6 +665,7 @@ export function chevrons(scene, track) {
       m.setPosition(p.x, p.y + 1.64, p.z)
       positions.push(m)
       mounts.push(m)
+      mark?.(m, 2.48, 1.32, 0, 0.08)
       s += turn > 0.052 ? 5.7 : 8.2
     }
     if (!positions.length) continue

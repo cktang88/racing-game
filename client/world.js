@@ -375,6 +375,7 @@ export function createWorld(canvas, gpu) {
         candidates.push({ x, y, gap, label })
       }
     }
+    if (candidates.length) stage.reserveSigns(camera, occupied, innerWidth, innerHeight)
     candidates.sort((a, b) => a.gap - b.gap)
     for (const { x, y, gap, label } of candidates) {
       const w = Math.min(70, 14 + label.textContent.length * 4.6)

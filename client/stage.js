@@ -132,6 +132,9 @@ export function createStage(scene, skyLight, sun, software) {
   return {
     select,
     update,
+    reserveSigns(camera, occupied, width, height) {
+      group.userData.reserveSigns(camera, occupied, width, height)
+    },
     get pending() {
       if (!delayUntil) delayUntil = performance.now() + 3200
       return software && (waiting || !group.environment.image) && performance.now() < delayUntil
