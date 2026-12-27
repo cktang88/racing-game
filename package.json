@@ -13,6 +13,7 @@
     "verify:build": "node scripts/verify-build.mjs",
     "start": "node server/index.js",
     "test": "node --test test/*.test.js",
+    "test:startup": "node scripts/startup.mjs",
     "test:browser": "node scripts/browser.mjs",
     "test:solo": "node scripts/solo.mjs",
     "test:menus": "node scripts/menus.mjs",

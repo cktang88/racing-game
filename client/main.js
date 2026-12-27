@@ -102,10 +102,12 @@ const score = createScore()
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
 const settings = preferences(read('turbolido.settings'), motionPreference.matches)
 function music() {
+  if (loading.dataset.failed) return
   audio.mute(muted, settings.effects)
   if (unlocked) score.sync(page === 'race', muted, settings.music)
 }
 function unlock() {
+  if (loading.dataset.failed) return
   const context = audio.unlock()
   if (!unlocked) {
     unlocked = true
@@ -116,10 +118,21 @@ function unlock() {
 document.addEventListener('pointerdown', unlock)
 document.addEventListener('keydown', unlock)
 document.addEventListener('visibilitychange', music)
+const loading = $('loading')
+const starting = (step, label) =>
+  loading.dispatchEvent(new CustomEvent('loadingstage', { detail: { step, label } }))
+starting(1, 'Starting graphics')
 const gpu = await graphics($('scene'))
 const canvas = $('scene')
-const world = createWorld(canvas, gpu)
 document.body.dataset.renderer = gpu ? 'webgpu' : 'webgl'
+starting(2, 'Preparing your car')
+let world
+try {
+  world = createWorld(canvas, gpu)
+} catch (error) {
+  loading.dispatchEvent(new CustomEvent('stalled', { detail: 'graphics' }))
+  throw error
+}
 document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
 function applySettings(persist = true) {
   if (persist) write('turbolido.settings', JSON.stringify(settings))
@@ -128,7 +141,9 @@ function applySettings(persist = true) {
   music()
 }
 applySettings(false)
+starting(3, 'Building ' + trackFor(driver.track).name)
 world.customize(driver)
+starting(4, 'Lighting the grid')
 
 function toast(message) {
   clearTimeout(timer)
@@ -492,7 +507,7 @@ function clearInputs() {
   pad.clear()
   if (page === 'race') send('input', input())
 }
-setInterval(() => {
+const networkTimer = setInterval(() => {
   connection?.poll(!document.hidden)
   if (!solo && page === 'race' && connection?.ready) send('input', input())
 }, 200)
@@ -501,7 +516,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) unfocus()
 })
 window.addEventListener('keydown', e => {
-  if ($('modal').open || e.target.tagName === 'INPUT') return
+  if (loading.dataset.failed || $('modal').open || e.target.tagName === 'INPUT') return
   if (e.code === 'Escape') {
     e.preventDefault()
     if (e.repeat) return
@@ -826,7 +841,31 @@ function advance(now, dt) {
 }
 
 let prev = performance.now()
+function failGraphics(reason) {
+  if (loading.dataset.failed) return
+  if ($('modal').open) $('modal').close()
+  clearInputs()
+  clearInterval(localTimer)
+  clearInterval(networkTimer)
+  connection?.send('leave')
+  connection?.close?.()
+  score.sync(false, true, 0)
+  audio.stop()
+  loading.dispatchEvent(new CustomEvent('stalled', { detail: reason }))
+}
+canvas.addEventListener('webglcontextlost', () => failGraphics('device'))
+if (gpu) gpu.renderer.onDeviceLost = () => failGraphics('device')
+
 function frame(now) {
+  if (loading.dataset.failed) return
+  try {
+    nextFrame(now)
+  } catch (error) {
+    console.error('Unable to display a frame', error)
+    failGraphics(gpu ? 'graphics' : 'game')
+  }
+}
+function nextFrame(now) {
   pad.poll(now)
   const dt = Math.min((now - prev) / 1000, 0.1)
   prev = now
@@ -839,7 +878,7 @@ function frame(now) {
       return
     }
   }
-  $('loading').hidden = true
+  loading.hidden = true
   requestAnimationFrame(frame)
 }
 show(location.hash.length === 6 ? 'multi' : 'home')

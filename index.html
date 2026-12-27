@@ -6,7 +6,13 @@
   <meta name="theme-color" content="#101722">
   <title>Turbolido • World Racing Series</title>
   <link rel="icon" href="/icon.svg">
-  <style>body{margin:0;background:#0a1320;color:white} [hidden]{display:none!important}</style>
+  <style>
+    body{margin:0;background:#0a1320;color:white} [hidden]{display:none!important}
+    #loading{display:grid;inset:0;position:fixed;place-content:center;gap:18px;text-align:center;font:600 16px system-ui,sans-serif;background:#0a1320}
+    #loading img{width:min(380px,77vw);margin:auto}
+    #loading progress{width:100%;accent-color:#ff4525}
+    #loading a{color:white} #loading p{max-width:min(84vw,38ch);margin:auto}
+  </style>
 </head>
 <body>
   <canvas id="scene" aria-label="Turbolido 3D racing circuit"></canvas>
@@ -19,7 +25,15 @@
   <main id="menu"></main>
   <dialog id="modal"></dialog>
   <div id="toast" role="status" hidden></div>
-  <div id="loading"><img src="/turbolido.svg" width="380" alt="Turbolido"><progress></progress></div>
+  <div id="loading" role="status" aria-live="polite">
+    <img src="/turbolido.svg" width="380" alt="Turbolido">
+    <progress max="4" aria-label="Starting the game"></progress>
+    <strong>Loading the game</strong>
+    <p hidden></p>
+    <nav hidden><a id="retry">Try again</a><a id="compatibility" hidden>Use WebGL</a></nav>
+    <noscript>Enable JavaScript to race.</noscript>
+  </div>
+  <script src="/startup.js"></script>
   <script type="module" src="/client/main.js"></script>
 </body>
 </html>

@@ -823,3 +823,44 @@ body[data-view='race'] #toast {
   position: sticky;
   bottom: 0;
 }
+
+#loading {
+  font-family: var(--sport);
+  z-index: 50;
+  background:
+    linear-gradient(121deg, transparent 38%, #0911241a 38% 58%, transparent 58%),
+    radial-gradient(ellipse at 65% 15%, #163249, #081421 56%, #040b14);
+}
+#loading strong {
+  font: italic 900 clamp(18px, 2.4vw, 26px) var(--sport);
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+}
+#loading[data-failed] {
+  pointer-events: auto;
+}
+#loading p {
+  font:
+    500 16px/1.4 Barlow,
+    sans-serif;
+}
+#loading nav {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+#loading a {
+  display: inline-flex;
+  padding: 13px 21px;
+  font: italic 900 18px var(--sport);
+  text-decoration: none;
+  background: #304761;
+  text-transform: uppercase;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+#loading a:first-child {
+  background: var(--hot);
+}
+#loading a:focus-visible {
+  box-shadow: inset 0 0 0 3px #8dffff;
+}
