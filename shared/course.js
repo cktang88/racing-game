@@ -148,7 +148,9 @@ export function onBoundary(car, track) {
 
 export function contactCourse(car, track, dt, context) {
   const notify = context?.notify
+  const rampScrape = car.scrape
   resolveRail(car, dt, notify, limitsAt(car, track))
+  if (!car.scrape) car.scrape = rampScrape
   if (!context || car.phase || car.finish !== null) return
   for (const prop of context.obstacles) {
     if (prop.route !== car.route || prop.cooldown > 0) continue

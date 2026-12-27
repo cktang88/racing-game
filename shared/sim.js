@@ -1,12 +1,13 @@
-import { JUMP, PAD, LOOSE, gridSlots } from './surfaces.js'
+import { PAD, LOOSE, gridSlots } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
+import { stepHeight } from './launch.js'
 import { traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
 import { resolveCars } from './contacts.js'
 import { limitsAt, onBoundary, makeObstacles, contactCourse, advanceAlong, routeGuide } from './course.js'
-import { modelFor, powerFor, recordEvent as emit, surroundings, drivingTrait, onLanding } from './powers.js'
+import { modelFor, powerFor, recordEvent as emit, surroundings, drivingTrait } from './powers.js'
 import { makePickups, collect, advanceItems, useItems } from './items.js'
 
 export const GRID = 8
@@ -134,43 +135,6 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport')
   }
 }
 
-// Height and pitch are relative to the road. Use the same ballistic arc on
-// sloped sections, and ease the nose level just before the wheels touch down.
-function jump(car, previous, dt, track) {
-  const { gap } = track
-  const gravity = 22
-  const slope = JUMP.height / JUMP.run
-  if (car.air > 0) {
-    car.air = decay(car.air, dt)
-    car.lift = car.air ? Math.max(0, car.lift + (car.vy - (gravity * dt) / 2) * dt) : 0
-    car.vy = car.air ? car.vy - gravity * dt : 0
-    car.tilt = Math.atan2(car.vy, Math.max(30, car.v)) * Math.min(1, car.air * 7)
-    return
-  }
-
-  for (const ramp of track.ramps) {
-    const remaining = gap(ramp.s - car.s)
-    if (
-      car.route ||
-      remaining > JUMP.run ||
-      gap(ramp.s - previous) <= 0 ||
-      Math.abs(ramp.x - car.x) > JUMP.half
-    )
-      continue
-    car.lift = (JUMP.run - Math.max(0, remaining)) * slope
-    car.tilt = Math.atan(slope)
-    if (remaining > 0) return
-    car.vy = clamp(car.v * slope, 7.2, 10.5)
-    car.air = (car.vy + Math.sqrt(car.vy ** 2 + 2 * gravity * car.lift)) / gravity
-    car.turbo = Math.max(car.turbo, 1.1)
-    car.boosting = true
-    car.rampFlight = true
-    return 'jump'
-  }
-  // Leaving a ramp sideways produces a short natural drop without turbo.
-  if (car.lift > 0) car.air = Math.sqrt((2 * car.lift) / gravity)
-}
-
 // Shared with client-side prediction. All car-specific timers use seconds.
 // Steering requests lateral speed. The road supplies the heading, leaving
 // players free to choose a line, counter outward slip and line up attacks.
@@ -228,12 +192,12 @@ export function predictCar(car, input = {}, dt = DT, context) {
 
   // Shorten the line on the inside edge, bounded on tight corners.
   traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip, routeGuide(car, track))
+  const previousX = car.x
   car.x += car.vx * dt
   const previous = car.s
   const crossing = advanceAlong(car, car.v * dt, track, point)
-  const wasAir = car.air > 0
-  const launched = jump(car, previous, dt, track)
-  if (wasAir && !car.air) onLanding(car, context?.notify)
+  car.scrape = 0
+  const launched = stepHeight(car, previous, previousX, dt, track, context?.notify)
   contactCourse(car, track, dt, context)
   if (crossing) return crossing
   if (launched) return launched

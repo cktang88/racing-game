@@ -20,3 +20,9 @@ The 60 Hz server and predicted driver share [traction and yaw](../shared/vehicle
 The car body and visible wheels respond on the client. Four damped corners support a nominal 1,240 kg body. Each wheel uses its own radius and position relative to the turn, including steering geometry for the inside wheel. Wheelspin, suspension travel, brake dive and kerb rumble are visual. Landing excites the springs once. The local driver uses animated wheel meshes, with simplified integrated wheels for the opponents. A hover body uses the same underlying ground contacts.
 
 This arcade model omits a free rigid-body chassis, tyre temperature, clutch, differential and fuel simulation. Its force limits are tuned for the compressed track and are unsuitable for predicting a real car's stopping distance.
+
+## Raised ramp edges
+
+The [launch solver](../shared/launch.js) follows the 12 m incline up to the 1.7 m lip. The first 17 cm of rise are forgiving enough to drive onto from the side. Beyond that point a missed approach rubs against the raised edge. The side clearance gradually grows to a half-car width. An inward strike transfers a lateral impulse and a small speed loss, and interrupts a drift. A driver who steers off the deck falls under gravity without earning the launch bonus.
+
+An airborne car can land on the ramp from above. If it passes the lip during a step, the solver evaluates height and lateral position at the crossing. Falling through deck height after clearing the lip leaves the flight intact. The [regression suite](../test/ramp-contacts.test.js) includes the second-lap Caldera scrape at 942 m that once raised the body 1.566 m in a single tick, both sides of all fifteen launchers, and a compact multiplayer snapshot.
