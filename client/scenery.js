@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { LENGTH, sample } from '../shared/track.js'
+import { LENGTH, sample, TRACKS } from '../shared/track.js'
 
 const TAU = 2 * Math.PI
 const { sin, cos } = Math
@@ -515,10 +515,22 @@ export function addScenery(scene) {
     previous = row
   }
 
+  const split = s => TRACKS.lido.cuts.some(cut => s >= cut.start - 12 && s <= cut.end + 12)
   const quay = s =>
-    (s > 90 && s < 330) || (s > 490 && s < 730) || (s > 910 && s < 1130) || (s > 1280 && s < 1410)
+    !split(s) &&
+    ((s > 90 && s < 330) || (s > 490 && s < 730) || (s > 910 && s < 1130) || (s > 1280 && s < 1410))
   const sections = Math.ceil(LENGTH / 4)
   const bank = (s, side) => {
+    if (side < 0 && TRACKS.lido.branch(s)) {
+      const d = TRACKS.lido.edge(s, side)
+      const edge = point(s, -d - 0.56),
+        outer = point(s, -d - 1.1),
+        foot = point(s, -d - 1.5)
+      edge[1] -= 0.49
+      outer[1] -= 2.7
+      foot[1] = -1.2
+      return [edge, outer, foot]
+    }
     const edge = point(s, side * 10.35)
     edge[1] -= 0.31
     const outer = point(s, side * (side < 0 ? (quay(s) ? 16 : 11.5) : 16))
@@ -832,6 +844,13 @@ export function addScenery(scene) {
       const o = rand() - 0.5
       const centre = [x + o * r * 1.6, -5, z + rand() * 18]
       rock(centre, r * 0.64, r * (0.97 - Math.abs(o) * 1.35), choose(stone), 14)
+    }
+  }
+  for (const cut of TRACKS.lido.cuts) {
+    for (let s = cut.start + 11; s < cut.end - 6; s += 14) {
+      const { x, y, z } = TRACKS.lido.sample(s, 0, cut.route)
+      cone([x, -1, z], y - 0.5, 1.38, 0.96, 0x827f7c, 12)
+      cone([x, y - 2.35, z], 1.2, 0.98, 2.3, 0xaba8a0, 12)
     }
   }
   build()

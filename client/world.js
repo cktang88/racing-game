@@ -4,8 +4,9 @@ import * as T from 'three'
 import { trackFor } from '../shared/track.js'
 import { ITEMS } from '../shared/sim.js'
 import { createCar } from './car.js'
-import { addScenery } from './scenery.js'
-import { buildCoast, texture } from './coast.js'
+import { createStage } from './stage.js'
+import { makeProps } from './obstacles.js'
+import { texture } from './textures.js'
 
 const PI = Math.PI,
   { sin, cos } = Math
@@ -89,7 +90,8 @@ export function createWorld(canvas, gpu) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(50, 1, 0.12, 720)
   const sun = new T.DirectionalLight(0xfff7e8, 2.18)
-  scene.add(new T.HemisphereLight(0xeeffff, 0xd0bfaa, 1.65), sun, sun.target)
+  const skyLight = new T.HemisphereLight()
+  scene.add(skyLight, sun, sun.target)
   sun.castShadow = true
   sun.shadow.mapSize.set(1024, 1024)
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 4, far: 120 })
@@ -97,8 +99,13 @@ export function createWorld(canvas, gpu) {
   sun.shadow.bias = -0.00025
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.enabled = !software
-  const time = buildCoast(scene, software)
-  addScenery(scene)
+  const stage = createStage(scene, skyLight, sun, software)
+  let hazards
+  function select(id) {
+    track = trackFor(id)
+    stage.select(track)
+    invalid = true
+  }
   const game = new T.Group()
   scene.add(game)
   const particles = tireEffects(scene)
@@ -154,6 +161,7 @@ export function createWorld(canvas, gpu) {
     budget = 0,
     pendingDraw = null
   function customize(driver) {
+    select(driver.track)
     if (showcase) {
       scene.remove(showcase)
       showcase.userData.dispose()
@@ -167,8 +175,10 @@ export function createWorld(canvas, gpu) {
   const shots = [new T.MeshBasicMaterial({ color: '#ff321c' }), new T.MeshBasicMaterial({ color: '#ae39ff' })]
   const tagLayer = document.getElementById('tags')
   function setup(race, id) {
-    track = trackFor(race.track)
+    select(race.track)
+    hazards?.dispose()
     game.clear()
+    hazards = makeProps(game, track, race.obstacles)
     particles.reset()
     tagLayer.replaceChildren()
     for (const car of cars) car.userData.dispose()
@@ -265,6 +275,7 @@ export function createWorld(canvas, gpu) {
     game.visible = true
     showcase.visible = false
     chase(me, dt, t)
+    hazards.update(dt, race.obstacles, me)
     // Give each collectible first claim on its screen space. Nearby rivals
     // get the remaining slots ahead of cars farther down the road.
     const occupied = [],
@@ -397,11 +408,9 @@ export function createWorld(canvas, gpu) {
     lastEdit = editing
     lastMap = scene.environment.version
     invalid = false
-    time.value += dt
-    if (race) drive(race, me, time.value, dt)
-    else garage(time.value, dt, editing)
-    sun.target.position.copy(focus)
-    sun.position.set(focus.x - 28, focus.y + 48, focus.z + 26)
+    if (race) drive(race, me, stage.elapsed, dt)
+    else garage(stage.elapsed, dt, editing)
+    stage.update(dt, focus)
     if (gpu) gpu.render(scene, camera, dt)
     else renderer.render(scene, camera)
     if (software && !race) return
@@ -422,10 +431,12 @@ export function createWorld(canvas, gpu) {
   }
   return {
     customize,
+    select,
     setup,
     render,
     impact(event, car, mine) {
       particles.impact(event, car)
+      hazards?.impact(event, car)
       if (mine && event.type === 'impact') {
         jolt = Math.max(jolt, 0.54 * event.strength)
         kick = event.side * event.strength * 0.31
@@ -435,7 +446,8 @@ export function createWorld(canvas, gpu) {
       orbit = delta == null ? 0 : orbit + delta
     },
     shake() {
-      ;((kick = 0), (jolt = 0.48))
+      kick = 0
+      jolt = 0.48
     },
     stats: renderer.info
   }

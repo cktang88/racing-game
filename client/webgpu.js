@@ -46,8 +46,11 @@ function skyMaterial(source) {
   const clock = uniform(0).onFrameUpdate(() => source.uniforms.time.value)
   const d = positionLocal.normalize()
   const angle = d.x.atan(d.z.negate())
-  const uv = vec2(angle.mul(0.31831).add(0.945).fract(), d.y.clamp(-1, 1).asin().mul(0.81).add(0.469))
-  const water = smoothstep(0, 0.16, d.y.negate())
+  const uv = vec2(
+    angle.mul(0.31831).add(0.945).fract(),
+    d.y.clamp(-1, 1).asin().mul(0.81).add(source.uniforms.offset.value)
+  )
+  const water = smoothstep(0, 0.16, d.y.negate()).mul(source.uniforms.sea.value)
   const swell = uv.yx.mul(vec2(570, 110)).add(clock.mul(0.92)).sin()
   const ripple = swell.add(swell.yx.mul(8).add(uv.mul(490)).add(clock.mul(1.7)).sin())
   const base = uv.add(ripple.mul(water).mul(0.00095)).clamp().mul(vec2(0.94, 1))
@@ -161,7 +164,9 @@ function lighting(renderer, scene, camera, sun) {
   rays.density.value = 0.26
   rays.maxDensity.value = 0.08
   rays.distanceAttenuation.value = 0.85
-  const sunlight = vec3(1, 0.84, 0.57).mul(rays.getTextureNode().r)
+  const lightTint = uniform(sun.color)
+  const rayStrength = uniform(1).onFrameUpdate(() => sun.userData.shafts ?? 1)
+  const sunlight = lightTint.mul(rayStrength).mul(rays.getTextureNode().r)
   // FXAA works on display-encoded colour, after the linear lighting blend.
   pipeline.outputColorTransform = false
   pipeline.outputNode = fxaa(renderOutput(vec4(reflected.add(sunlight), 1)))

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { texture } from './coast.js'
+import { texture } from './textures.js'
 import { impactParticles } from './impact-particles.js'
 import { rearRubber, skidMarks } from './impact-skids.js'
 
@@ -119,7 +119,19 @@ export function tireEffects(scene) {
           .add(model.position)
         speed.set(random(), 0.8 + Math.random(), random())
         if (c.chassis !== 'hover' || c.muddy)
-          mist.emit(point, speed, c.muddy ? '#885132' : '#e9efff', 1.1, 0.38)
+          mist.emit(
+            point,
+            speed,
+            c.muddy
+              ? c.track === 'nami'
+                ? '#8cb9d2'
+                : c.track === 'caldera'
+                  ? '#e9a869'
+                  : '#885132'
+              : '#e9efff',
+            1.1,
+            0.38
+          )
         if (c.driftTime > 0.35) flashes.emit(point, speed, '#41eaff', 0.43, 0.14)
       }
   }
