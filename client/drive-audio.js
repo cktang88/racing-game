@@ -1,0 +1,223 @@
+// The motor asset has a narrow 399 Hz whine. Cut that resonance once in
+// the decoded waveform, before the gearbox transposes it. Keep the stereo
+// image by equalising the channels independently.
+function prepareLoop(buffer) {
+  const frames = Math.min(Math.round(buffer.sampleRate * 0.0595), Math.floor(buffer.length / 2))
+  const tail = buffer.length - frames
+  const f = (2 * Math.PI * 399) / buffer.sampleRate
+  const a = 10 ** (-10.5 / 40),
+    alpha = Math.sin(f) / 10,
+    scale = 1 / (1 + alpha / a)
+  const b0 = (1 + alpha * a) * scale,
+    b1 = -2 * Math.cos(f) * scale
+  const b2 = (1 - alpha * a) * scale,
+    a2 = (1 - alpha / a) * scale
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const data = buffer.getChannelData(channel)
+    let z1 = 0,
+      z2 = 0
+    for (let i = 0; i < data.length; i++) {
+      const x = data[i],
+        y = b0 * x + z1
+      z1 = b1 * (x - y) + z2
+      z2 = b2 * x - a2 * y
+      data[i] = y
+    }
+    // 59.5 ms aligns the exhaust pulses at 44.1 and 48 kHz.
+    if (frames >= 2)
+      for (let i = 0; i < frames; i++) {
+        const mix = 0.5 - 0.5 * Math.cos((Math.PI * i) / (frames - 1))
+        data[tail + i] += (data[i] - data[tail + i]) * mix
+      }
+  }
+  return frames / buffer.sampleRate
+}
+
+// One cycle covers two revolutions. Different path lengths from the banks
+// vary the strength and arrival time of the individual cylinder firings.
+// Shift points are in m/s. Idle and redline speeds are revolutions per second.
+const specs = {
+  pack: {
+    pulses: [1, 0.19, 0.75, 0.32, 0.26, 0.96, 0.29, 0.58],
+    shift: [18, 30, 44, 57, 68, 82],
+    idle: 16,
+    red: 112,
+    pipe: 0.89,
+    trim: 1.07,
+    bass: 2.43,
+    bite: 1.71
+  },
+  pursuit: {
+    pulses: [1, 0.74, 0.96, 0.67, 0.85, 0.75, 0.83, 0.64, 1, 0.73],
+    shift: [20, 33, 48, 62, 74, 86],
+    idle: 20,
+    red: 139,
+    pipe: 1.1,
+    trim: 0.99,
+    bass: 2.4,
+    bite: 1.48
+  },
+  flow: {
+    pulses: [1, 0.63, 0.33, 0.8, 0.36, 0.83],
+    shift: [16, 27, 40, 53, 67, 80],
+    idle: 17,
+    red: 129,
+    pipe: 1,
+    trim: 1.25,
+    bass: 1.55,
+    bite: 1.01
+  },
+  hover: {
+    pulses: [0.94, 0.26, 0.19, 0.33, 0.67, 0.54, 0.3],
+    idle: 29,
+    red: 164,
+    pipe: 1,
+    trim: 0.89,
+    bass: 1,
+    bite: 2.2
+  }
+}
+export const motorType = c =>
+  c.chassis === 'hover' ? 'hover' : c.model === 'pursuit' || c.model === 'flow' ? c.model : 'pack'
+
+function cycle(ctx, { pulses, bite, bass }) {
+  const real = new Float32Array(81),
+    imag = new Float32Array(81)
+  const n = pulses.length
+  for (let k = 1; k < real.length; k++) {
+    // Reinforce the low firing orders of the two exhaust banks.
+    const body = k < n ? bass : 1
+    const decay = body / (1 + (k / n) ** bite)
+    for (let j = 0; j < n; j++) {
+      const amplitude = pulses[j] * decay
+      const phase = (2 * Math.PI * k * (j + (1 - pulses[j]) * 0.23)) / n
+      real[k] += Math.cos(phase) * amplitude
+      imag[k] += Math.sin(phase) * amplitude
+    }
+  }
+  return ctx.createPeriodicWave(real, imag)
+}
+
+export function engineBank(ctx) {
+  const bank = {}
+  for (const [key, spec] of Object.entries(specs)) bank[key] = { ...spec, wave: cycle(ctx, spec) }
+  return bank
+}
+
+// Hysteresis prevents an assisted corner from hunting between gears.
+// A new snapshot can already be near maximum speed.
+export function gearbox(car, spec, state, time, fresh) {
+  const v = car.v
+  if (!spec.shift) return Math.min(1, v / 78)
+  let gear = fresh ? 0 : state.gear
+  if (fresh || time - state.lastShift > 0.26) {
+    while (gear < spec.shift.length - 1 && v > spec.shift[gear]) gear++
+    while (gear > 0 && v < spec.shift[gear - 1] - 3.8) gear--
+    if (!fresh && gear !== state.gear) {
+      state.lastShift = time
+      state.shiftUp = gear > state.gear
+    }
+    state.gear = gear
+  }
+  const slip = car.air ? 0.09 : car.drifting ? 0.048 : car.muddy ? 0.025 : 0
+  const ratio = v / spec.shift[gear]
+  return Math.min(1.065, (gear === 0 ? ratio : 0.56 + Math.max(0, ratio - 0.58) * 1.01) + slip)
+}
+
+export function engineVoice(ctx, mix, layers, bank) {
+  const growl = layers.osc(mix, bank.pack.wave)
+  const exhaust = layers.gain(mix)
+  const muffler = ctx.createBiquadFilter()
+  muffler.type = 'lowpass'
+  muffler.Q.value = -2
+  muffler.connect(exhaust)
+  let recording,
+    rate = 0.43
+  // The intake, pulse and gears remain audible while the recording loads.
+  // Enter directly at the current speed if decoding finishes in motion.
+  fetch('/motor.mp3')
+    .then(response => response.arrayBuffer())
+    .then(bytes => ctx.decodeAudioData(bytes))
+    .then(buffer => {
+      const start = prepareLoop(buffer)
+      recording = ctx.createBufferSource()
+      recording.buffer = buffer
+      recording.playbackRate.value = rate
+      recording.loop = true
+      recording.loopStart = start
+      recording.connect(muffler)
+      recording.start()
+    })
+    .catch(() => {})
+  const pressure = layers.band(layers.pan(mix, -0.23), 1.26, 0.38)
+  const drive = layers.osc(
+    layers.pan(mix, 0.25),
+    ctx.createPeriodicWave(new Float32Array(8), Float32Array.of(0, 0.74, 0.42, 0.11, 0.23, 0.15, 0.04, 0.03))
+  )
+  // Small irregularities in combustion. The modulation rate follows the
+  // audio clock and stays continuous when a frame misses its deadline.
+  const jitter = ctx.createBiquadFilter()
+  jitter.type = 'lowpass'
+  jitter.frequency.value = 37
+  const roughness = ctx.createGain()
+  roughness.gain.value = 590
+  layers.source(0.18).connect(jitter).connect(roughness)
+  roughness.connect(growl.input.detune)
+  const state = { gear: 0, lastShift: -10 }
+  let previous
+  return (car, time, fresh) => {
+    const type = motorType(car),
+      spec = bank[type],
+      hover = type === 'hover'
+    if (type !== previous || fresh) {
+      previous = type
+      state.lastShift = -10
+      growl.input.setPeriodicWave(spec.wave)
+      fresh = true
+    }
+    const rev = gearbox(car, spec, state, time, fresh)
+    const t = time - state.lastShift
+    const throttle = Math.min(1, Math.max(-1, (car.long || 0) / 22))
+    const moving = Math.min(1, car.v / 53)
+    const load = car.braking
+      ? 0.08
+      : car.air
+        ? 0.25
+        : Math.min(1, 0.3 + 0.25 * moving + 0.36 * throttle + (car.boosting ? 0.22 : 0))
+    const interrupter = state.shiftUp && t < 0.125 ? 1 - 0.63 * Math.sin((Math.PI * t) / 0.125) : 1
+    const blip = !state.shiftUp && t < 0.115 ? Math.sin((Math.PI * t) / 0.115) * 0.09 : 0
+    const spool = hover ? (car.model === 'pursuit' ? 1.09 : car.model === 'flow' ? 0.94 : 1) : 1
+    const normalized = rev + blip + (car.boosting ? 0.035 : 0)
+    const rps = (spec.idle + (spec.red - spec.idle) * normalized) * spool
+    const release = hover ? 0 : Math.max(0, -throttle) * 0.048 * (Math.sin(time * 61) + Math.sin(time * 106))
+    const gate = (0.46 + 0.5 * load + release) * interrupter
+    const tau = hover ? 0.155 : 0.048
+    const balanced = 0.151 + 0.103 * moving + 0.034 * load
+    const punch = balanced * spec.trim * gate * (recording || hover ? 1 : 1.26)
+    growl.set(rps * 0.5, punch, time, tau, fresh)
+    // Opposed impellers on a hover chassis replace the gear changes.
+    const gearHz = hover ? rps * 2.97 : 295 + car.v * (type === 'pursuit' ? 17 : 13)
+    const whine = hover ? 0.043 + 0.036 * load : 0.002 + 0.018 * moving * load
+    drive.set(gearHz, whine, time, tau, fresh)
+    const breath = hover ? 0.145 + 0.019 * Math.sin(41 * time) : 0.055
+    pressure.set(
+      (hover ? 440 : 720) + rev * (hover ? 1720 : 2360),
+      breath * (0.18 + load * 0.65 + moving * 0.4) + (1 - interrupter) * 0.058,
+      time,
+      0.064,
+      fresh
+    )
+    rate = hover ? 0.39 + 0.48 * normalized : (0.43 + 0.83 * normalized) * spec.pipe
+    if (recording) {
+      layers.tune(recording.playbackRate, rate, time, tau, fresh)
+      layers.tune(
+        muffler.frequency,
+        hover ? 840 + moving * 760 : 640 + moving * 1300 + load * 5400,
+        time,
+        0.052,
+        fresh
+      )
+      exhaust.gain.setTargetAtTime((hover ? 0.185 : 0.23 + moving * 0.52) * gate, time, 0.028)
+    }
+  }
+}

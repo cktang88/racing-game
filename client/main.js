@@ -837,7 +837,7 @@ function advance(now, dt) {
   hud.update(race, me, ticks, pad.active)
   if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   world.render(dt, race, me)
-  audio.update(me.v, me.boosting, me.drifting, me.scrape, me.crash)
+  audio.update(me, race, now)
 }
 
 let prev = performance.now()
