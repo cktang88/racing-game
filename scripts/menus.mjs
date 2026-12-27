@@ -81,6 +81,21 @@ try {
       home: () => ui.home(driver),
       solo: () => ui.solo('nami', 'legend', cup, { legend: 4 }),
       garage: () => ui.garage(driver),
+      'garage-paint': () =>
+        ui.garage(
+          { ...driver, color: '#cbfa22', accent: '#cc075d' },
+          { view: 'hero', tab: 'paint', channel: 'accent' }
+        ),
+      'garage-livery': () => ui.garage(driver, { view: 'roof', tab: 'art', art: 'livery' }),
+      'garage-decal': () => ui.garage(driver, { view: 'side', tab: 'art', art: 'decal' }),
+      'garage-wheels': () => ui.garage(driver, { view: 'wheel', tab: 'body', part: 'wheelStyle' }),
+      'garage-slots': () =>
+        ui.garage(
+          driver,
+          { view: 'hero', tab: 'slots', confirm: 0 },
+          Array(4).fill({ ...driver, model: 'pack', chassis: 'six', power: 'rebound' })
+        ),
+      'garage-inspect': () => ui.garage(driver, { view: 'hero', full: true }),
       multi: () => ui.friends('', 'caldera'),
       lobby: () => ui.lobby(room, '0')
     }
@@ -91,7 +106,8 @@ try {
     window.menuViews = Object.keys(screens)
     window.switchView = async name => {
       if (modal.open) modal.close()
-      document.body.dataset.view = name
+      document.body.dataset.view = name.split('-')[0]
+      document.body.dataset.inspection = name === 'garage-inspect' ? 'full' : 'edit'
       screens[name]()
       const panel = modal.open ? modal : document.querySelector('.panel')
       if (panel) panel.scrollTop = 0
@@ -100,6 +116,9 @@ try {
       if (panel && panel.scrollWidth - panel.clientWidth > 1)
         issues.push('horizontal overflow ' + (panel.scrollWidth - panel.clientWidth))
       const owner = panel || document.getElementById('menu')
+      const parts = document.querySelector('.bay-scroll')
+      if (parts && parts.scrollWidth - parts.clientWidth > 1)
+        issues.push('menu spills ' + (parts.scrollWidth - parts.clientWidth))
       for (const b of owner.querySelectorAll('button,input,.action')) {
         const box = b.getBoundingClientRect()
         if (!box.height || !box.width) continue

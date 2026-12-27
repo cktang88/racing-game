@@ -1,0 +1,88 @@
+import { CHASSIS, AERO, FINISH, LIVERY, DECAL, WHEELS, customColour, wheelOptions } from '../shared/styles.js'
+import { modelFor, POWERS } from '../shared/powers.js'
+import { CARS } from '../shared/models.js'
+
+export const models = Object.fromEntries(Object.entries(CARS).map(([key, car]) => [key, car.name]))
+export const options = {
+  model: models,
+  chassis: CHASSIS,
+  aero: AERO,
+  wheelStyle: WHEELS,
+  finishStyle: FINISH,
+  livery: LIVERY,
+  decal: DECAL
+}
+export const titles = {
+  model: 'Model',
+  chassis: 'Chassis',
+  aero: 'Aero',
+  wheelStyle: 'Wheels',
+  finishStyle: 'Finish',
+  livery: 'Livery',
+  decal: 'Sticker'
+}
+export const channels = { color: 'Body', accent: 'Vinyl', rims: 'Rims' }
+export const paintChips = [
+  ['Volcano', '#f33936'],
+  ['Aperitivo', '#ff5108'],
+  ['Mandarin', '#ffad05'],
+  ['Citron', '#fcdf17'],
+  ['Tennis', '#cbfa22'],
+  ['Reef', '#00bc75'],
+  ['Raspberry', '#cc075d'],
+  ['Peony', '#ff82ae'],
+  ['Amethyst', '#ab62ff'],
+  ['Bleu', '#224cf1'],
+  ['Marina', '#00b9f2'],
+  ['Glacier', '#42efe0'],
+  ['Amarone', '#73092f'],
+  ['Copper', '#bd6436'],
+  ['Aubergine', '#311844'],
+  ['Midnight', '#102249'],
+  ['Lagoon', '#006370'],
+  ['Pine', '#034335'],
+  ['Obsidian', '#090b11'],
+  ['Carbon', '#3b4551'],
+  ['Pewter', '#8997a4'],
+  ['Silver', '#d2d6da'],
+  ['Ivory', '#f3e6c4'],
+  ['Chalk', '#faf9f5']
+]
+export function readBuild(data) {
+  const input = data ?? {}
+  const build = wheelOptions(input)
+  for (const [key, choices] of Object.entries(options)) {
+    const selected = input[key]
+    build[key] =
+      typeof selected === 'string' && Object.hasOwn(choices, selected) ? selected : Object.keys(choices)[0]
+  }
+  // Legacy profiles stored the car in the power field.
+  build.model = modelFor(input)
+  build.power =
+    input.model && typeof input.power === 'string' && Object.hasOwn(POWERS, input.power)
+      ? input.power
+      : 'factory'
+  const base = customColour(input.color)
+  build.color = base === 'factory' ? '#ffad05' : base
+  return build
+}
+export function readSlots(raw) {
+  let data
+  try {
+    data = JSON.parse(raw)
+  } catch {}
+  return Array.from({ length: 4 }, (_, i) => {
+    const entry = Array.isArray(data) && data[i]
+    return typeof entry?.model === 'string' && Object.hasOwn(models, entry.model) ? readBuild(entry) : null
+  })
+}
+export const sameBuild = (a, b) => !!a && !!b && Object.keys(a).every(key => a[key] === b[key])
+export function handling(model) {
+  const spec = CARS[model]
+  return {
+    sprint: (100 / 3.6 / spec.acceleration).toFixed(2),
+    cruise: (spec.cruise * 3.6).toFixed(0),
+    // Time to reach 90% of a step in steering input.
+    response: Math.round((1000 * Math.log(10)) / spec.response)
+  }
+}

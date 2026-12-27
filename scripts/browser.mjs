@@ -27,7 +27,11 @@ async function player(width, height) {
     if (['grid', 'restored', 'results'].includes(msg.type)) console.log(width, msg.type, p.frames)
     if (msg.type === 'error') errors.push(msg.message)
     if (msg.type === 'restored') p.restored = msg.id
-    if (msg.type === 'grid') p.grid ??= msg.race.cars
+    if (msg.type === 'lobby') p.lobby = msg.players
+    if (msg.type === 'grid') {
+      p.grid ??= msg.race.cars
+      p.currentGrid = msg.race.cars
+    }
     if (msg.type === 'results') p.results = msg.cars
     if (msg.type === 'frame') {
       p.frames++
@@ -46,6 +50,16 @@ const act = (p, key) =>
     .locator('[data-act="' + key + '"]')
     .first()
     .click()
+const pick = (p, key) => p.locator('[data-bay="' + key + '"]').click()
+function verifyTrike(cars, id) {
+  const car = cars.find(c => c.id === id)
+  assert.equal(car.chassis, 'trike')
+  assert.equal(car.livery, 'stripes')
+  assert.equal(car.decal, 'spark')
+  assert.equal(car.accent, '#cbfa22')
+  assert.equal(car.rims, '#ffad05')
+  assert.equal(car.wheelStyle, 'mono')
+}
 const shot = (p, name) => p.screenshot({ path: 'artifacts/' + name + '.png' })
 try {
   await mkdir('artifacts', { recursive: true })
@@ -53,6 +67,13 @@ try {
   await Promise.all([shot(a, 'lobby-desktop'), shot(b, 'lobby-mobile')])
   await act(b, 'garage')
   await act(b, 'chassis+')
+  await act(b, 'wheelStyle+')
+  await pick(b, 'tab-paint')
+  await pick(b, 'channel-accent')
+  await pick(b, 'dye-#cbfa22')
+  await pick(b, 'channel-rims')
+  await pick(b, 'dye-#ffad05')
+  await pick(b, 'tab-art')
   await act(b, 'livery+')
   await act(b, 'decal+')
   await shot(b, 'test-garage')
@@ -68,9 +89,11 @@ try {
   await act(a, 'start')
   await Promise.all([a.waitForSelector('#hud'), b.waitForSelector('#hud')])
   assert.deepEqual(a.grid, b.grid)
-  assert.equal(a.grid[1].chassis, 'trike')
-  assert.equal(a.grid[1].livery, 'stripes')
-  assert.equal(a.grid[1].decal, 'spark')
+  const guest = a.grid[1].id
+  for (const p of [a, b]) {
+    verifyTrike(p.lobby, guest)
+    verifyTrike(p.grid, guest)
+  }
   const shift = a.keyboard.down('Shift')
   const fingers = await b.locator('#touch .right, #touch .boost').evaluateAll(buttons =>
     buttons.map((button, id) => {
@@ -93,6 +116,8 @@ try {
   assert.equal(b.restored, a.grid[1].id, errors[0] || 'Seat was not restored')
   await b.waitForSelector('#hud')
   await Promise.all([pressing, releasing, shift])
+  assert.notEqual(b.currentGrid, b.grid)
+  verifyTrike(b.currentGrid, guest)
   await Promise.all([shot(a, 'test-race'), shot(b, 'test-race-mobile')])
   console.log('Driving', a.frames, b.frames)
   await a.keyboard.up('Shift')
@@ -111,8 +136,10 @@ try {
   await act(a, 'again')
   await b.waitForSelector('ol li:nth-child(2)')
   assert.equal(await b.locator('.roomcode b').textContent(), key)
+  for (const p of [a, b]) verifyTrike(p.lobby, guest)
   await act(a, 'home')
   await b.waitForSelector('[data-act=start]')
+  verifyTrike(b.lobby, guest)
   console.log('Verified results, rematch and host transfer', a.frames, b.frames)
   assert.deepEqual(errors, [])
 } finally {

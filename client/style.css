@@ -48,7 +48,6 @@ button:active {
   filter: brightness(0.82);
 }
 button svg,
-.orbit svg,
 .trait svg {
   width: 1.35em;
   height: 1.35em;
@@ -161,8 +160,7 @@ body:not([data-view='home']) #wash {
   color: #bcc9d6;
 }
 .square:hover,
-.driver:hover,
-.val:hover {
+.driver:hover {
   background: #f4f7fb;
   color: var(--navy);
 }
@@ -266,14 +264,12 @@ nav {
   margin-right: 1.34em;
 }
 .course,
-.spec,
-.orbit {
+.spec {
   position: fixed;
   bottom: 5.4vh;
   text-shadow: 0 2px 7px #101927b8;
 }
-.course,
-.orbit {
+.course {
   display: flex;
   align-items: center;
   left: var(--margin);
@@ -369,94 +365,12 @@ nav {
   width: 97%;
   margin-left: 1.5%;
 }
-.garage {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.56em;
-}
-.option,
-.paint {
-  display: flex;
-  align-items: center;
-  height: 2.62em;
-  background: linear-gradient(110deg, #08101fb3, #09142663);
-  border-bottom: 1px solid #ffffff38;
-}
-.option .square,
-.paint input {
-  background: none;
-  height: 100%;
-}
-.option .square:hover {
-  color: var(--hot);
-}
-.option .val {
-  font: italic 700 1.25em var(--sport);
-  flex: 1;
-  height: 100%;
-}
+
 label {
   font-size: 0.78em;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   font-weight: 700;
-}
-.option label,
-.paint label {
-  flex: 0 0 31%;
-  padding-left: 1.1em;
-  color: #c9d1e1;
-}
-.garage .trait {
-  margin: 0.1em 0 0.8em;
-}
-.garage .action {
-  margin-top: 0.5em;
-  justify-content: center;
-  font-size: 1.46em;
-}
-.garage .action svg {
-  margin: 0;
-}
-.orbit {
-  left: 67%;
-  transform: translateX(-50%);
-}
-.paint {
-  display: grid;
-  grid-template-columns: 18% repeat(9, minmax(0, 1fr));
-  padding-right: 0.34em;
-  gap: 0.26em;
-}
-.paint label {
-  padding-left: 0.62em;
-}
-.garage .option .val {
-  min-width: 0;
-}
-.swatch,
-#color {
-  background: var(--paint);
-  height: 1.62em;
-  min-width: 0;
-  width: 100%;
-  font-size: 1em;
-  transform: skew(-10deg);
-}
-.swatch:hover,
-.swatch.chosen {
-  outline: 2px solid white;
-  outline-offset: 1px;
-}
-#color {
-  background: linear-gradient(135deg, #f54130, #fc0, #29dd81, #3296fc, #dc4ef8);
-  padding: 3px;
-  cursor: pointer;
-}
-#color::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-#color::-webkit-color-swatch {
-  border: 1px solid white;
 }
 body[data-view='garage'] canvas {
   cursor: grab;
@@ -689,31 +603,6 @@ kbd {
   body:not([data-view='home']) #wash {
     background: #051324b8;
   }
-  body[data-view='garage'] #wash {
-    background: linear-gradient(transparent 18%, #081326f0 47%);
-  }
-  .panel.garage {
-    top: auto;
-    bottom: 3vh;
-    transform: none;
-    gap: 0.34em;
-    max-height: 57vh;
-  }
-  .garage .back,
-  .garage h2,
-  .orbit {
-    display: none;
-  }
-  .paint label {
-    padding-left: 0.4em;
-  }
-  .garage .option label {
-    flex-basis: 26%;
-    padding-left: 0.72em;
-  }
-  .garage .trait {
-    font-size: 0.8em;
-  }
   .driver span {
     max-width: 30vw;
   }
@@ -737,7 +626,6 @@ kbd {
     left: 3vw;
     touch-action: pan-y;
   }
-  .panel.garage,
   .panel.results {
     gap: 0.24em;
   }
@@ -818,10 +706,6 @@ body[data-view='lobby'] .panel .action {
 body[data-view='race'] #toast {
   top: 29vh;
   padding: 0.45em 0.8em;
-}
-.garage .action {
-  position: sticky;
-  bottom: 0;
 }
 
 #loading {

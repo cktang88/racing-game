@@ -16,7 +16,9 @@ import { createHUD } from './hud.js'
 import { createThreat } from './threat.js'
 import './threat.css'
 import { predictProjectiles } from '../shared/items.js'
-import { modelFor, powerFor, POWERS } from '../shared/powers.js'
+import { garageControls } from './garage.js'
+import { readBuild } from './builds.js'
+import { powerFor, POWERS } from '../shared/powers.js'
 import { predictCar, ITEMS } from '../shared/sim.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
@@ -37,8 +39,10 @@ function read(key) {
 function write(key, value) {
   try {
     localStorage.setItem(key, value)
+    return true
   } catch {
-    /* Private browsing still permits a session. */
+    // Private browsing can still keep a build for this session.
+    return false
   }
 }
 const season = soloProfile(read, write, LEVELS)
@@ -61,19 +65,8 @@ const driver = {
           .trim()
           .slice(0, 14) || 'Player'
       : 'Player ' + (10 + Math.floor(Math.random() * 90)),
-  color:
-    typeof profile.color === 'string' && /^#[a-f0-9]{6}$/i.test(profile.color) ? profile.color : '#ffad05'
+  ...readBuild(profile)
 }
-for (const [key, o] of Object.entries(ui.options)) {
-  driver[key] =
-    typeof profile[key] === 'string' && Object.hasOwn(o, profile[key]) ? profile[key] : Object.keys(o)[0]
-}
-// v1 saves stored the car in the power field. Preserve those factory pairings.
-driver.model = modelFor(profile)
-driver.power =
-  profile.model && typeof profile.power === 'string' && Object.hasOwn(POWERS, profile.power)
-    ? profile.power
-    : 'factory'
 const entry = () => ({ ...driver, power: powerFor(driver), gridAck: true })
 const save = () => write('turbolido', JSON.stringify(driver))
 save()
@@ -152,7 +145,23 @@ function toast(message) {
   timer = setTimeout(() => ($('toast').hidden = true), 3000)
 }
 
+const bay = garageControls({
+  driver,
+  world,
+  canvas,
+  read,
+  write,
+  save,
+  toast,
+  draw: ui.garage,
+  active: () => page === 'garage' && !$('modal').open
+})
+function menuBack() {
+  if (page !== 'garage' || !bay.back()) leave()
+}
+
 function show(view) {
+  delete document.body.dataset.inspection
   requested = null
   if (view !== 'race' || page !== 'lobby') keys.clear()
   $('pending').hidden = true
@@ -178,10 +187,11 @@ function show(view) {
       ui.home(driver)
       break
     case 'garage':
-      ui.garage(driver)
+      bay.open()
       break
     case 'solo':
       world.select(driver.track)
+      score.prepare(trackFor(driver.track).soundtrack)
       ui.solo(driver.track, season.level, season.saved, season.honours)
       break
     case 'multi':
@@ -461,7 +471,11 @@ const pad = createGamepad({
     if (page === 'race') send('input', { ...input(), use })
   },
   start: raceMenu,
-  back: () => leave(),
+  back: menuBack,
+  look: (dx, dy, zoom) => {
+    if (dx || dy) world.rotate(dx, dy)
+    if (zoom !== 1) world.zoom(zoom)
+  },
   wake: unlock,
   vibration: () => settings.vibration && !settings.reducedMotion
 })
@@ -517,12 +531,16 @@ document.addEventListener('visibilitychange', () => {
 })
 window.addEventListener('keydown', e => {
   if (loading.dataset.failed || $('modal').open || e.target.tagName === 'INPUT') return
+  if (page === 'garage' && bay.keys(e)) {
+    e.preventDefault()
+    return
+  }
   if (e.code === 'Escape') {
     e.preventDefault()
     if (e.repeat) return
     if (page === 'race') {
       raceMenu()
-    } else leave()
+    } else menuBack()
   } else if (
     page === 'lobby' &&
     map[e.code] &&
@@ -545,11 +563,11 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => press(map[e.code], false, e.code))
 
 function customize(key, value) {
+  if (page === 'garage') return bay.edit(key, value)
   driver[key] = value
   save()
   if (key !== 'power') world.customize(driver)
-  if (page === 'garage') ui.garage(driver)
-  else ui.home(driver)
+  ui.home(driver)
 }
 document.addEventListener('input', e => {
   const slider = e.target
@@ -588,8 +606,10 @@ document.addEventListener('click', async e => {
       save()
       world.select(selected.id)
       if (page === 'multi') ui.friends($('code').value, selected.id)
-      else if (page === 'solo') ui.solo(driver.track, season.level, season.saved, season.honours)
-      else ui.home(driver)
+      else if (page === 'solo') {
+        score.prepare(selected.soundtrack)
+        ui.solo(driver.track, season.level, season.saved, season.honours)
+      } else ui.home(driver)
     }
     return
   }
@@ -600,7 +620,10 @@ document.addEventListener('click', async e => {
     $('menu').querySelector('[data-level][aria-pressed=true]')?.focus({ preventScroll: true })
     return
   }
-  if (button.dataset.color) return customize('color', button.dataset.color)
+  if (button.dataset.bay && page === 'garage') {
+    audio.play('click')
+    return bay.action(button.dataset.bay)
+  }
   const action = button.dataset.act
   if (!action) return
   audio.play('click')
@@ -713,20 +736,8 @@ document.addEventListener('submit', e => {
   }
 })
 document.addEventListener('change', e => {
-  if (e.target.id === 'color') customize('color', e.target.value)
+  if (page === 'garage' && e.target.id === 'color') customize(e.target.dataset.tint, e.target.value)
 })
-let drag = null
-canvas.onpointerdown = e => {
-  if (page !== 'garage') return
-  canvas.setPointerCapture(e.pointerId)
-  drag = e.clientX
-}
-canvas.onpointermove = e => {
-  if (drag == null) return
-  world.rotate((e.clientX - drag) * 0.009)
-  drag = e.clientX
-}
-canvas.onlostpointercapture = () => (drag = null)
 window.addEventListener('hashchange', () => {
   if (location.hash && !room && !solo) show('multi')
 })

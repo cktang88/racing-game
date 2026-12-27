@@ -1,7 +1,9 @@
-import { CHASSIS, AERO, FINISH, LIVERY, DECAL } from '../shared/styles.js'
+import { models, titles } from './builds.js'
+import { garagePanel } from './garage-menu.js'
+export { options, models } from './builds.js'
 import { equipped, abilities } from './abilities.js'
 import { itemIcon } from './pickups.js'
-import { COLORS, ITEMS } from '../shared/sim.js'
+import { ITEMS } from '../shared/sim.js'
 import { circuitPicker, circuitBar } from './circuit-picker.js'
 import { trackFor } from '../shared/track.js'
 import { CARS } from '../shared/models.js'
@@ -12,29 +14,12 @@ import { soloMenu, rivalGuide, standingsPanel, confirmNewSeries } from './solo-m
 import { preferencesPanel } from './preferences.js'
 import './preferences.css'
 
-export const models = Object.fromEntries(Object.entries(CARS).map(([key, p]) => [key, p.name]))
-export const options = {
-  model: models,
-  chassis: CHASSIS,
-  aero: AERO,
-  finishStyle: FINISH,
-  livery: LIVERY,
-  decal: DECAL
-}
-const names = {
-  model: 'Car',
-  chassis: 'Chassis',
-  aero: 'Aero',
-  finishStyle: 'Finish',
-  livery: 'Livery',
-  decal: 'Sticker'
-}
 const el = id => document.getElementById(id)
 const btn = (key, text, css = '') => `<button data-act="${key}" class="${css}">${text}</button>`
 const square = (key, label, img = key) =>
   `<button class="square" title="${label}" aria-label="${label}" data-act="${key}">${icon(img)}</button>`
 const arrow = (key, n) =>
-  square(key + (n > 0 ? '+' : '-'), (n > 0 ? 'Next ' : 'Previous ') + names[key], n > 0 ? 'next' : 'prev')
+  square(key + (n > 0 ? '+' : '-'), (n > 0 ? 'Next ' : 'Previous ') + titles[key], n > 0 ? 'next' : 'prev')
 const back = btn('home', icon('back') + ' Back', 'back')
 const primary = (key, text, img = 'race') =>
   btn(key, icon(img) + '<span>' + text + '</span>' + icon('go'), 'action hot')
@@ -74,24 +59,8 @@ export function solo(track, level, saved, honours) {
   main.innerHTML = soloMenu(track, level, saved, honours)
 }
 
-export function garage(driver) {
-  const rows = Object.entries(options)
-    .map(
-      ([key, o]) => `
-    <div class="option"><label>${names[key]}</label>${arrow(key, -1)}
-    ${btn(key + '+', o[driver[key]], 'val')}${arrow(key, 1)}</div>
-    ${key === 'model' ? equipped(driver) : ''}`
-    )
-    .join('')
-  main.innerHTML = `<section class="panel garage">${back}<h2>Garage</h2><div class="car-note">${models[driver.model]} &nbsp; / &nbsp; ${CARS[driver.model].advantage}</div>${rows}
-    <div class="paint"><label>Paint</label>${COLORS.map(
-      color =>
-        `<button style="--paint:${color}" data-color="${color}" class="swatch ${driver.color === color ? 'chosen' : ''}" aria-label="Paint ${color}"></button>`
-    ).join('')}
-      <input aria-label="Custom paint" type="color" value="${driver.color}" id="color"></div>
-    ${btn('home', 'Done ' + icon('go'), 'action hot')}
-  </section>
-  <div class="orbit">${icon('rotate')} Drag to rotate</div>`
+export function garage(driver, state, slots) {
+  main.innerHTML = garagePanel(driver, state, slots)
 }
 
 export function friends(code = '', track) {

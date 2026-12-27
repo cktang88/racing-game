@@ -1,0 +1,212 @@
+import { channels, options, readBuild, readSlots, sameBuild } from './builds.js'
+import { initialGarage, lenses, tabs } from './garage-menu.js'
+
+// Only the editable build is stored or restored. Keep race identity, name,
+// selected circuit and any in-progress solo championship outside these slots.
+export function garageControls({ driver, world, canvas, read, write, save, toast, draw, active }) {
+  const key = 'turbolido.cars'
+  const slots = readSlots(read(key))
+  const undo = []
+  let state = initialGarage()
+  function refresh(resetScroll = false) {
+    state.undo = !!undo.length
+    const focus = document.activeElement
+    const menu = document.getElementById('menu')
+    const scroll = resetScroll ? 0 : menu.querySelector('.bay-scroll')?.scrollTop || 0
+    document.body.dataset.inspection = state.full ? 'full' : 'edit'
+    draw(driver, state, slots)
+    const list = menu.querySelector('.bay-scroll')
+    if (list) list.scrollTop = scroll
+    if (focus?.matches?.('button,input') && !focus.isConnected) {
+      const next = [...menu.querySelectorAll('button,input')].find(el =>
+        focus.dataset.bay
+          ? el.dataset.bay === focus.dataset.bay
+          : focus.id
+            ? el.id === focus.id
+            : el.dataset.act === focus.dataset.act
+      )
+      const target =
+        next && !next.disabled
+          ? next
+          : menu.querySelector('.bay-part[aria-pressed="true"],.bay-tabs [aria-pressed="true"],.bay-wide')
+      target?.focus({ preventScroll: true })
+      if (target?.closest('.bay-scroll'))
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    }
+  }
+  function inspect(view) {
+    if (!Object.hasOwn(lenses, view)) return
+    state.view = view
+    world.inspect(view)
+  }
+  function change(data, remember = true) {
+    const prev = readBuild(driver),
+      next = readBuild({ ...driver, ...data })
+    if (sameBuild(prev, next)) return false
+    if (remember) {
+      if (undo.length === 36) undo.shift()
+      undo.push(prev)
+    }
+    Object.assign(driver, next)
+    save()
+    if (!sameBuild({ ...prev, power: next.power }, next)) world.customize(driver)
+    return true
+  }
+  function edit(k, v) {
+    change({ [k]: v })
+    if (k === 'wheelStyle' && state.view !== 'wheel') inspect('wheel')
+    if (k === 'decal' || k === 'livery') {
+      if (state.art !== k) inspect(k === 'decal' ? 'side' : 'hero')
+      state.art = k
+    }
+    if (k === 'chassis' && state.view === 'wheel') inspect('hero')
+    state.confirm = -1
+    refresh()
+  }
+  function action(id) {
+    const [command, v, opt] = id.split('-')
+    let resetScroll = false
+    const confirm = state.confirm
+    state.confirm = -1
+    switch (command) {
+      case 'tab':
+        if (!Object.hasOwn(tabs, v)) return
+        state.tab = v
+        state.part = null
+        resetScroll = true
+        if (v === 'art') inspect(state.art === 'decal' ? 'side' : 'hero')
+        else if (v === 'paint') inspect(state.channel === 'rims' ? 'wheel' : 'hero')
+        else if (state.view === 'wheel' || state.view === 'aero') inspect('hero')
+        break
+      case 'parts':
+        state.part = Object.hasOwn(options, v) ? v : null
+        inspect(v === 'wheelStyle' ? 'wheel' : v === 'aero' ? 'aero' : v === 'chassis' ? 'side' : 'hero')
+        resetScroll = true
+        break
+      case 'show':
+      case 'art':
+        if (v !== 'decal' && v !== 'livery') return
+        state.art = v
+        inspect(v === 'decal' ? 'side' : 'hero')
+        resetScroll = true
+        break
+      case 'channel':
+        if (!Object.hasOwn(channels, v)) return
+        state.channel = v
+        if (v === 'rims') inspect('wheel')
+        else if (state.view === 'wheel') inspect('hero')
+        break
+      case 'pick':
+        if (Object.hasOwn(options, v) && Object.hasOwn(options[v], opt)) return edit(v, opt)
+        return
+      case 'dye':
+        return edit(state.channel, v)
+      case 'default':
+        return edit(state.channel, 'factory')
+      case 'undo':
+        if (undo.length) change(undo.pop(), false)
+        break
+      case 'save': {
+        const i = Number(v)
+        if (!Object.hasOwn(slots, i)) return
+        if (slots[i] && confirm !== i) {
+          state.confirm = i
+          break
+        }
+        slots[i] = readBuild(driver)
+        toast(
+          write(key, JSON.stringify(slots)) === false
+            ? 'Saved for this session only'
+            : 'Saved in slot ' + (i + 1)
+        )
+        break
+      }
+      case 'load':
+        if (slots[Number(v)]) {
+          change(slots[Number(v)])
+          inspect('hero')
+        }
+        break
+      case 'cancel':
+        break
+      case 'lens':
+        inspect(v)
+        break
+      case 'out':
+        world.zoom(1 / 1.19)
+        return
+      case 'in':
+        world.zoom(1.19)
+        return
+      case 'photo':
+        state.full = !state.full
+        world.fullView(state.full)
+        break
+      default:
+        return
+    }
+    refresh(resetScroll)
+  }
+  function back() {
+    if (state.full) action('photo')
+    else if (state.confirm >= 0) action('cancel')
+    else if (state.part) action('parts-close')
+    else return false
+    return true
+  }
+  const contacts = new Map()
+  canvas.addEventListener('pointerdown', e => {
+    if (!active() || e.button !== 0 || contacts.size >= 2) return
+    canvas.setPointerCapture(e.pointerId)
+    contacts.set(e.pointerId, e)
+  })
+  canvas.addEventListener('pointermove', e => {
+    const prev = contacts.get(e.pointerId)
+    if (!prev || !active()) return
+    if (contacts.size === 2) {
+      const other = [...contacts.values()].find(f => f.pointerId !== e.pointerId)
+      const dist = pt => Math.max(20, Math.hypot(pt.clientX - other.clientX, pt.clientY - other.clientY))
+      world.zoom(dist(e) / dist(prev))
+    } else {
+      world.rotate((e.clientX - prev.clientX) * 0.009, (e.clientY - prev.clientY) * 0.012)
+    }
+    contacts.set(e.pointerId, e)
+  })
+  for (const type of ['lostpointercapture', 'pointercancel', 'pointerup'])
+    canvas.addEventListener(type, e => contacts.delete(e.pointerId))
+  canvas.addEventListener(
+    'wheel',
+    e => {
+      if (!active()) return
+      e.preventDefault()
+      const unit = e.deltaMode === 0 ? 1 : e.deltaMode === 1 ? 16 : innerHeight
+      world.zoom(Math.exp(Math.max(-0.42, Math.min(0.42, -e.deltaY * unit * 0.0012))))
+    },
+    { passive: false }
+  )
+  function keys(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return false
+    if (e.code === 'KeyI' && !e.repeat) action('photo')
+    else if (e.code === 'KeyZ' && !e.repeat && !state.full) action('undo')
+    else if (e.code === 'Equal' || e.code === 'NumpadAdd') action('in')
+    else if (e.code === 'Minus' || e.code === 'NumpadSubtract') action('out')
+    else if (e.code === 'KeyA' || e.code === 'KeyD') world.rotate(e.code === 'KeyA' ? -0.129 : 0.129)
+    else if (e.code === 'KeyW' || e.code === 'KeyS') world.rotate(0, e.code === 'KeyW' ? 0.16 : -0.16)
+    else if (e.code === 'Digit0') action('lens-hero')
+    else return false
+    return true
+  }
+  return {
+    action,
+    edit,
+    back,
+    keys,
+    open() {
+      contacts.clear()
+      undo.length = 0
+      state = initialGarage()
+      world.rotate()
+      refresh(true)
+    }
+  }
+}
