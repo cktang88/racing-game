@@ -29,3 +29,13 @@ export const LIVERY = {
   wave: 'Waves',
   stars: 'Stars'
 }
+
+export const DECAL = {
+  auto: 'Factory',
+  spark: 'Lightning',
+  sun: 'Riviera',
+  seven: 'Number 07',
+  check: 'Checkers',
+  flow: 'Flow',
+  none: 'None'
+}

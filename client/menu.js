@@ -1,10 +1,10 @@
-import { CHASSIS,AERO,FINISH,LIVERY } from '../shared/styles.js'
+import { CHASSIS,AERO,FINISH,LIVERY,DECAL } from '../shared/styles.js'
 import { COLORS,POWERS,ITEMS } from '../shared/sim.js'
 import { icon } from './icons.js'
 
 export const models={pack:'Vespro GT',pursuit:'Falco S',flow:'Sirena R'}
-export const options={power:models,chassis:CHASSIS,aero:AERO,finishStyle:FINISH,livery:LIVERY}
-const names={power:'Car',chassis:'Chassis',aero:'Aero',finishStyle:'Finish',livery:'Livery'}
+export const options={power:models,chassis:CHASSIS,aero:AERO,finishStyle:FINISH,livery:LIVERY,decal:DECAL}
+const names={power:'Car',chassis:'Chassis',aero:'Aero',finishStyle:'Finish',livery:'Livery',decal:'Sticker'}
 const el=id=>document.getElementById(id)
 const btn=(key,text,css='')=>`<button data-act="${key}" class="${css}">${text}</button>`
 const square=(key,label,img=key)=>`<button class="square" title="${label}" aria-label="${label}" data-act="${key}">${icon(img)}</button>`

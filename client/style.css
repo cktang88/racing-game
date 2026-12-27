@@ -176,3 +176,5 @@ body[data-view=lobby] .panel .action{position:sticky;bottom:0}
   .spec .trait{display:flex;font-size:.77em}
   .spec{gap:.25em}
 }
+body[data-view=race] #toast{top:29vh;padding:.45em .8em}
+.garage .action{position:sticky;bottom:0}

@@ -2225,13 +2225,13 @@ function texture(draw, w = 512, h = 256) {
   return result
 }
 // Door decals conform to the curved surface, with UVs mirrored on the left.
-function doorMark(power) {
+function doorMark(decal) {
   const map = texture(
     (ctx) => {
       const dark = '#11141a'
       ctx.fillStyle = dark
       ctx.textAlign = 'center'
-      if (power === 'pursuit') {
+      if (decal === 'check') {
         ctx.transform(1, 0, -0.19, 1, 56, 0)
         ctx.fillRect(16, 106, 910, 215)
         ctx.fillRect(16, 331, 910, 8)
@@ -2242,7 +2242,7 @@ function doorMark(power) {
           ctx.fillStyle = i % 2 ? '#f8f9ff' : dark
           ctx.fillRect(16 + i * 53, 43, 53, 53)
         }
-      } else if (power === 'flow') {
+      } else if (decal === 'flow') {
         ctx.transform(1, 0, -0.32, 1, 130, 0)
         ctx.beginPath()
         ctx.moveTo(4, 166)
@@ -2258,6 +2258,65 @@ function doorMark(power) {
           ctx.fillStyle = i === 0 ? '#01e9ff' : i === 1 ? '#ef57b7' : '#fff'
           ctx.fillRect(686 + i * 43, 174, 26, 148)
         }
+      } else if (decal === 'spark') {
+        const bolt = new Path2D('M445 41 H682 L534 153 H672 L292 335 L412 213 H286 Z')
+        ctx.lineJoin = 'round'
+        for (const [dy, width, ink] of [
+          [12, 58, '#fffcdf'],
+          [12, 42, '#151534'],
+          [12, 22, '#ec245f'],
+          [0, 19, '#151534']
+        ]) {
+          ctx.save()
+          ctx.translate(0, dy)
+          ctx.strokeStyle = ink
+          ctx.lineWidth = width
+          ctx.stroke(bolt)
+          ctx.restore()
+        }
+        ctx.fillStyle = '#ffcd19'
+        ctx.fill(bolt)
+        ctx.fillStyle = '#fff8b0'
+        ctx.fill(new Path2D('M445 41 H682 L394 146 Z'))
+        ctx.fillStyle = '#22e9ff'
+        for (const [x, y] of [[125, 92], [626, 248]]) {
+          ctx.save()
+          ctx.translate(x, y)
+          ctx.fill(new Path2D('M0 0 H202 L178 25 Z M49 48 H159 L143 65 Z'))
+          ctx.restore()
+        }
+      } else if (decal === 'sun') {
+        ctx.translate(480, 192)
+        const sea = '#101339'
+        const cream = '#fff1cf'
+        for (const [y, color, extent] of [[-48, '#ff5666', 299], [0, '#ffad38', 345], [48, '#2ae0df', 299]]) {
+          ctx.fillStyle = color
+          ctx.fillRect(-extent, y - 15, extent * 2, 30)
+        }
+        ctx.scale(0.92, 1)
+        for (const [r, ink] of [[185, cream], [174, sea], [153, '#fc6477']]) {
+          ctx.beginPath()
+          ctx.arc(0, 0, r, 0, Math.PI * 2)
+          ctx.fillStyle = ink
+          ctx.fill()
+        }
+        ctx.clip()
+        const sunset = ctx.createLinearGradient(0, -153, 0, 23)
+        sunset.addColorStop(0, '#e52068')
+        sunset.addColorStop(1, '#ffb433')
+        ctx.fillStyle = sunset
+        ctx.fillRect(-160, -155, 320, 200)
+        ctx.fillStyle = cream
+        ctx.beginPath()
+        ctx.arc(0, -12, 81, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = sea
+        ctx.fill(new Path2D('M-155 -58 L-90 -21 L-43 15 H51 L161 -50 V160 H-155 Z'))
+        ctx.fill(new Path2D('M-31 -65 Q-8 -78 16 -56 Q33 -81 60 -78 Q34 -69 18 -39 Q-2 -60 -31 -65'))
+        ctx.fillStyle = '#28eddf'
+        ctx.fill(new Path2D('M-165 32 Q-86 -3 1 36 T165 33 V70 Q85 101 0 62 T-165 71 Z'))
+        ctx.fillStyle = cream
+        ctx.fill(new Path2D('M-139 111 Q-64 62 9 97 T148 93 Q85 153 0 118 T-139 111'))
       } else {
         ctx.transform(1, 0, -0.2, 1, 54, 0)
         ctx.beginPath()
@@ -2292,7 +2351,7 @@ function doorMark(power) {
   })
 }
 
-function addMarkings(car, detailed, trike, power, cabin, tail, livery) {
+function addMarkings(car, trike, power, cabin, tail, livery, decal) {
   if (!contact) {
     const map = texture((ctx) => {
       ctx.filter = 'blur(9px)'
@@ -2326,9 +2385,13 @@ function addMarkings(car, detailed, trike, power, cabin, tail, livery) {
   shadow.position.y = 0.012
   car.add(shadow)
   car.userData.shadow = shadow
-  if (livery === 'stock' || livery === 'sponsor') {
-    if (!doors.has(power)) doors.set(power, doorMark(power))
-    for (const mark of doors.get(power)) cabin.add(mark.clone())
+  if (decal === 'auto') {
+    const stock = power === 'pursuit' ? 'check' : power === 'flow' ? 'flow' : 'seven'
+    decal = livery === 'stock' || livery === 'sponsor' ? stock : 'none'
+  }
+  if (['seven', 'check', 'flow', 'spark', 'sun'].includes(decal)) {
+    if (!doors.has(decal)) doors.set(decal, doorMark(decal))
+    for (const mark of doors.get(decal)) cabin.add(mark.clone())
   }
   if (!badge) {
     const map = texture(
@@ -2742,7 +2805,8 @@ export function createCar(
   chassis = 'street',
   aero = 'sport',
   finish = 'gloss',
-  livery = 'stock'
+  livery = 'stock',
+  decal = 'auto'
 ) {
   const car = new THREE.Group()
   const trike = chassis === 'trike'
@@ -2808,7 +2872,7 @@ export function createCar(
       wheels.push(mesh)
       car.add(mesh)
     }
-  addMarkings(car, detailed, trike, power, cabin, tail, livery)
+  addMarkings(car, trike, power, cabin, tail, livery, decal)
   if (chassis === 'lift' || chassis === 'six') car.userData.shadow.scale.y = 3.37
   if (hover) {
     const ground = reflectedLight()

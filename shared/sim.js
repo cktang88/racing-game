@@ -72,7 +72,7 @@ function standings(cars) {
 
 export function createRace(players = []) {
   const pilots = players.slice(0, GRID).map((player, i) => ({
-    id: player.id, chassis:player.chassis, aero:player.aero, finishStyle:player.finishStyle, livery:player.livery,
+    id: player.id, chassis:player.chassis, aero:player.aero, finishStyle:player.finishStyle, livery:player.livery, decal:player.decal,
     name: player.name,
     color: player.color || COLORS[i],
     power: Object.hasOwn(POWERS, player.power) ? player.power : 'pack',

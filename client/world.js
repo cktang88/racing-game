@@ -36,8 +36,8 @@ function icon(type){
 }
 
 function makeCar(c,detailed) {
-  const {color,power,chassis,aero,finishStyle,livery}=c
-  const model=createCar(color,detailed,power,chassis,aero,finishStyle,livery)
+  const {color,power,chassis,aero,finishStyle,livery,decal}=c
+  const model=createCar(color,detailed,power,chassis,aero,finishStyle,livery,decal)
   model.traverse(o=>{ if(o.isMesh && !o.material.transparent) o.castShadow=true })
   const data=model.userData
   data.chassis=suspension()
