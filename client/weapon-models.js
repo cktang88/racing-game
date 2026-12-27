@@ -336,6 +336,39 @@ function volley(body, light, orange) {
     2,
     PI / 2
   )
+  // Keep all three noses and leading edges visible against the port.
+  light.turn(
+    0xffc358,
+    [
+      [-0.574, 0.149],
+      [-0.536, 0.167],
+      [-0.448, 0.192],
+      [-0.43, 0.18]
+    ],
+    20
+  )
+  light.fins(
+    0xff9d31,
+    [
+      [0.132, -0.433],
+      [0.684, 0.478],
+      [0.65, 0.54],
+      [0.146, -0.267]
+    ],
+    0.119,
+    2
+  )
+  light.fins(
+    0xffd27c,
+    [
+      [0.178, -0.262],
+      [0.487, 0.246],
+      [0.48, 0.326],
+      [0.17, -0.151]
+    ],
+    0.14,
+    2
+  )
   motor(body, light, orange, 0.56, 0.2)
 }
 
