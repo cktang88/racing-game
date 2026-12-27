@@ -9,6 +9,7 @@ import * as T from 'three'
 import { trackFor } from '../shared/track.js'
 import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
+import { stillPlate } from './still.js'
 import { carPortrait } from './car-portrait.js'
 import { createStudio } from './showroom.js'
 import { createStage } from './stage.js'
@@ -66,6 +67,7 @@ export function createWorld(canvas, gpu) {
   const software =
     !!info && /SwiftShader|llvmpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
   const optics = lens()
+  const photograph = stillPlate(renderer, software)
   const film = gpu ? null : createFilm(renderer, software)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(50, 1, 0.12, 720)
@@ -166,7 +168,6 @@ export function createWorld(canvas, gpu) {
   phase.forceSinglePass = true
   let showcase,
     signature,
-    cameraSave,
     cars = [],
     pickups = [],
     labels = [],
@@ -418,11 +419,14 @@ export function createWorld(canvas, gpu) {
     weapons.update(dt, t, race, me)
   }
 
+  function present(dt, output = null) {
+    if (gpu) {
+      if (output) renderer.setRenderTarget(output)
+      if (gpu.render(scene, camera, dt, optics) === false) invalid = true
+    } else film(scene, camera, optics, scale, output)
+  }
   function render(dt, race, me, editing = false) {
-    if (!editing && cameraSave) {
-      cameraSave(null)
-      cameraSave = undefined
-    }
+    if (!editing && lastEdit) photograph.reset(true)
     if (stage.pending && (!race || race.time === 0)) return false
     // Keep one frame in flight on software WebGL. A long queue can block
     // the main thread long enough to miss input and reconnect deadlines.
@@ -442,8 +446,17 @@ export function createWorld(canvas, gpu) {
       driving = !!race
       adapt(budget.reset(), software)
       invalid = true
-    } else if (still && !invalid && lastMap === stage.revision) return
-    else if (!still) adapt(budget.frame(dt, true))
+    } else if (still && !invalid && lastMap === stage.revision) {
+      if (!editing) return
+      const drawn = photograph.step(dt, quality, camera, output => {
+        optics.update(camera, sun, null, track, null, calm, cars, null)
+        optics.night = optics.desert = optics.light.z = 0
+        present(0, output)
+      })
+      if (drawn && software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      return drawn
+    } else if (!still) adapt(budget.frame(dt, true))
+    if (editing) photograph.reset()
     let far = 0
     lastEdit = editing
     lastMap = stage.revision
@@ -482,20 +495,7 @@ export function createWorld(canvas, gpu) {
       optics.night = optics.desert = 0
       optics.light.z = 0
     }
-    if (gpu) {
-      if (gpu.render(scene, camera, dt, optics) === false) invalid = true
-    } else film(scene, camera, optics, scale)
-    // Unpreserved WebGL and WebGPU drawing buffers must be copied before
-    // presentation. Never enable preserveDrawingBuffer for race frames.
-    if (cameraSave && editing && !invalid) {
-      const send = cameraSave
-      cameraSave = undefined
-      try {
-        canvas.toBlob(send, 'image/png')
-      } catch {
-        send(null)
-      }
-    }
+    present(dt)
     if (software && !race && !editing) return
     if (software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     return true
@@ -506,13 +506,7 @@ export function createWorld(canvas, gpu) {
     portrait() {
       return carPortrait(renderer, gpu, showcase, studio?.probe ?? scene.environment)
     },
-    photograph() {
-      cameraSave?.(null)
-      invalid = true
-      return new Promise(resolve => {
-        cameraSave = resolve
-      })
-    },
+    photograph: photograph.request,
     drawComplete() {
       return !pendingDraw || gl.clientWaitSync(pendingDraw, 0, 0) !== gl.TIMEOUT_EXPIRED
     },

@@ -201,7 +201,8 @@ const composite =
       base=base*mix(occlusion,1.,smoothstep(.56,1.1,luma(base)))+glare*(.132+night*.154);
     #endif
     gl_FragColor=vec4(develop(base),1.);
-    #include <colorspace_fragment>
+    // Both the display and the optional still buffer expect sRGB values.
+    gl_FragColor=sRGBTransferOETF(gl_FragColor);
   }`
 
 // No MSAA on the window framebuffer. It only receives a single full-screen
@@ -258,7 +259,7 @@ export function createFilm(renderer, software) {
     low = makePass(composite, true),
     incident = light ? makePass(lighting) : null
   const size = new Vector2()
-  return function render(scene, view, lens, scale) {
+  return function render(scene, view, lens, scale, output = null) {
     info.reset()
     renderer.getDrawingBufferSize(size)
     const wide = light && scale > 0.69
@@ -287,7 +288,7 @@ export function createFilm(renderer, software) {
       renderer.render(incident, camera)
       uniforms.illumination.value = light.texture
     }
-    renderer.setRenderTarget(null)
+    renderer.setRenderTarget(output)
     renderer.render(wide ? high : low, camera)
   }
 }

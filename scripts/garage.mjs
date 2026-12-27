@@ -1,5 +1,6 @@
 // Production inspection flow on a small touchscreen and a desktop. Run
 // against npm start, or set RACE_URL for a separate release candidate.
+import { inspectPhoto } from './car-photo.js'
 import { chromium } from 'playwright-core'
 import { mkdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -108,6 +109,12 @@ try {
   assert.ok(photo.length > 45000)
   const [w, h] = await p.locator('#scene').evaluate(canvas => [canvas.width, canvas.height])
   assert.deepEqual([photo.readUInt32BE(16), photo.readUInt32BE(20)], [w, h])
+  const pixels = await p.evaluate(inspectPhoto, 'data:image/png;base64,' + photo.toString('base64'))
+  assert.ok(
+    pixels.bright > 100 && pixels.black > 350 && pixels.coloured > 200 && pixels.clear < 10,
+    JSON.stringify(pixels)
+  )
+  console.log('Downloaded photo', pixels)
   await p.keyboard.press('Escape')
   await act(p, 'tab-body')
   await p.locator('[data-act="abilities"]').click()
@@ -155,6 +162,12 @@ try {
   const thumb = await p.locator('[data-bay="load-0"] img').evaluate(image => image.getAttribute('src'))
   assert.ok(thumb.startsWith('data:image/'))
   assert.ok(thumb.length < 102400)
+  const miniature = await p.evaluate(inspectPhoto, thumb)
+  console.log('Saved portrait', miniature)
+  assert.ok(
+    miniature.opaque > 1000 && miniature.clear > 1200 && miniature.coloured > 60,
+    JSON.stringify(miniature)
+  )
   await act(p, 'load-0')
   assert.deepEqual(await body(p), { ...choice, model: 'pursuit' })
   await act(p, 'tab-body')

@@ -33,3 +33,11 @@ node --test test/workshop.test.js test/road-light.test.js
 ```
 
 Repeat the bake if an object's position, size, UV allocation, lighting or material changes in the workshop. Updating a player car, camera or the menu alone needs no rebake. The inspection tests project all combinations of the three models, five platforms and four rear aero kits at six screen sizes from 320 × 700 to 3440 × 1440. A separate test follows each cut between the six presets, including a pass at maximum tilt. These are framing and clearance checks. Inspect specular highlights, glass, occlusion and transitions on both renderers as well.
+
+## Photographing a build
+
+Enter the full view and press **P** or use the camera button to export a clean PNG. The picture uses the current drawing buffer dimensions. Saving a build also takes a separate transparent front-quarter portrait, with consistent framing even if the inspection lens is pointed at a wheel.
+
+On Adaptive or Maximum graphics a stationary editor view takes four or eight subpixel exposures and then stops submitting frames. Software and Performance modes do this only on an explicit export. Each exposure shifts the projection by at most 3/8 of a pixel, keeps the editor crop, and reuses the fixed shadow and floor reflection. The optical passes develop the image before it goes into the running average. Two RGBA8 buffers live only in the editor. A change to the car, camera, lighting or resolution discards the old samples. Leaving cancels a pending request and releases the buffers.
+
+`npm run test:garage` exercises the download and loadout portraits on WebGL, including persistence and blocked storage. `npm run test:webgpu` takes the same types of picture through the WebGPU renderer. Both check colour, highlights and opacity. The latter advances the renderer's frame explicitly between exposures and checks that the editor stops rendering once it has settled.

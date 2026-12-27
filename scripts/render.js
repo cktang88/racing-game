@@ -25,6 +25,9 @@ frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'
 canvas.after(frame)
 canvas.style.visibility = 'hidden'
 if (!gpu) throw new Error('No WebGPU adapter')
+// A Three.js WebGPU PassNode renders once per renderer frame. Our test
+// intentionally takes several exposures within one browser callback.
+gpu.renderer.frameAutoUpdate = false
 const device = gpu.renderer.backend.device
 device.addEventListener('uncapturederror', e => console.error(e.error.message))
 if (location.search.includes('ao=1')) {
@@ -42,6 +45,7 @@ el('loading').hidden = true
 home(me)
 let ticks = 0
 window.renderSample = async (count, quality, mode) => {
+  gpu.renderer.updateFrame(1 / 60)
   const driving = count > 0
   if (mode === 'restart') world.setup(race, me.id)
   gpu.adapt(quality)
@@ -69,4 +73,35 @@ window.renderSample = async (count, quality, mode) => {
   await device.queue.onSubmittedWorkDone()
   await document.fonts.ready
   return { calls: world.stats.render.calls, ticks, quality, item: me.item, height: me.lift }
+}
+
+// Test both render targets, including readback of the unpreserved surface.
+// A uniformly black PNG can still be tens of kilobytes after compression.
+window.photographBuild = async () => {
+  const { inspectPhoto } = await import('./car-photo.js')
+  for (const id of ['tools', 'menu', 'tags', 'wash', 'hud']) el(id).hidden = true
+  world.fullView(true)
+  const draw = () => {
+    gpu.renderer.updateFrame(1 / 60)
+    return world.render(1 / 60, null, null, true)
+  }
+  while (draw() === false) await new Promise(resolve => setTimeout(resolve, 32))
+  const recording = world.photograph()
+  // More frames may be needed if an asynchronous light map arrives.
+  for (let i = 0; i < 12; i++) draw()
+  const shot = await Promise.race([
+    recording,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Photograph stalled')), 30000))
+  ])
+  const photo = URL.createObjectURL(shot)
+  frame.src = photo
+  try {
+    await frame.decode()
+    const large = await inspectPhoto(photo)
+    const small = await inspectPhoto(await world.portrait())
+    const repeats = Array.from({ length: 120 }, draw).filter(value => value === true).length
+    return { large, small, repeats }
+  } finally {
+    URL.revokeObjectURL(photo)
+  }
 }

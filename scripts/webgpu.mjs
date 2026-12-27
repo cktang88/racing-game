@@ -86,6 +86,18 @@ try {
     })
     assert.deepEqual(errors, [])
   }
+  await page.setViewportSize({ width: 900, height: 540 })
+  const { large, small, repeats } = await page.evaluate(() => window.photographBuild())
+  console.log('Unframed PNG, saved miniature, idle submissions', large, small, repeats)
+  assert.ok(
+    large.bright > 100 && large.black > 350 && large.coloured > 200 && large.clear < 10 && large.red > 100
+  )
+  assert.ok(small.opaque > 1000 && small.clear > 1200 && small.red > 60)
+  assert.equal(repeats, 0)
+  assert.deepEqual(errors, [])
+  await page.screenshot({ path: directory + '/' + circuit + '-garage.png' })
+  await page.evaluate(() => window.renderSample(1, 1, 'restart'))
+  assert.deepEqual(errors, [])
 } finally {
   await browser?.close()
   await server.close()
