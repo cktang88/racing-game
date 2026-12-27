@@ -57,9 +57,8 @@ export function footprint(random) {
 
 // Normal, occlusion and roughness samples are from the same real material
 // as the albedo. Repeat those tiles independently of the larger silhouette.
-function looseMaterial(sand, light, mask) {
-  const kind = sand ? 'sand' : 'mud',
-    loader = new T.TextureLoader()
+function looseMaterial(sand, light, mask, loader) {
+  const kind = sand ? 'sand' : 'mud'
   function load(type) {
     const map = loader.load('/road/' + kind + '-' + type + (sand ? '.webp' : '.jpg'))
     map.wrapS = map.wrapT = T.RepeatWrapping
@@ -134,13 +133,13 @@ export function rutMesh(track, random) {
   return geometry
 }
 
-export function looseSurface(owner, track, light) {
+export function looseSurface(owner, track, light, loader) {
   let seed = 194755
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   const sand = track.id === 'caldera'
   const { coverage, scatter } = footprint(random)
   const ground = rutMesh(track, random)
-  const mesh = new T.Mesh(ground, looseMaterial(sand, light, coverage))
+  const mesh = new T.Mesh(ground, looseMaterial(sand, light, coverage, loader))
   mesh.receiveShadow = true
   // A thin apron of dust and two fading tire paths extend past the
   // opaque clumps. Placing them under the clumps avoids double darkening.

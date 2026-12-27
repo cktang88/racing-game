@@ -11,3 +11,30 @@ export function texture(w, h, draw) {
   map.anisotropy = 8
   return map
 }
+
+// One invalidation per material batch, even if a scan fails to decode.
+// Keep Three's default manager intact for offline bakes and preloaders.
+export function courseTextures(group) {
+  const loader = new T.TextureLoader()
+  let pending = 0
+  function complete() {
+    if (!--pending) group.userData.sceneryRevision = (group.userData.sceneryRevision || 0) + 1
+  }
+  return {
+    load(url, paint) {
+      pending++
+      return loader.load(
+        url,
+        map => {
+          try {
+            paint?.(map)
+          } finally {
+            complete()
+          }
+        },
+        undefined,
+        complete
+      )
+    }
+  }
+}

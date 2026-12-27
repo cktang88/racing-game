@@ -82,9 +82,8 @@ function paintRoad(c, w, h, track) {
   }
 }
 
-export function pavement(track, light) {
+export function pavement(track, light, loader = new T.TextureLoader()) {
   const wet = track.id === 'nami'
-  const loader = new T.TextureLoader()
   const map = texture(1536, 1536, (...params) => paintRoad(...params, track))
   // High anisotropy leaves visible rows of motion samples at the
   // screen edges. Keep the nearby stones and soften distant grit.

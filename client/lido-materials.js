@@ -1,15 +1,10 @@
 import * as T from 'three'
+import { courseTextures } from './textures.js'
 
 export function seasideMaterials(group, software) {
-  const loader = new T.TextureLoader()
-  let pending = 0
-  function loaded() {
-    pending--
-    if (pending === 0) group.userData.sceneryRevision = 1
-  }
+  const loader = courseTextures(group)
   function map(file, colour = true, repeat = true) {
-    pending++
-    const m = loader.load('/lido/' + file + '.webp', loaded, undefined, loaded)
+    const m = loader.load('/lido/' + file + '.webp')
     m.name = 'Costa Lido / ' + file
     if (colour) m.colorSpace = T.SRGBColorSpace
     if (repeat) m.wrapS = m.wrapT = T.RepeatWrapping

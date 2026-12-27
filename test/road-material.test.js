@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import * as T from 'three'
+import { courseTextures } from '../client/textures.js'
 import { pavement } from '../client/pavement.js'
 import { TRACKS } from '../shared/track.js'
 
@@ -55,4 +56,33 @@ test('asphalt grain stays registered with the packed and normal maps on all thre
       }
     }
   }
+})
+
+test('a parked camera refreshes after each batch, including a late or missing road texture', t => {
+  const group = new T.Group()
+  const tasks = []
+  t.mock.method(T.TextureLoader.prototype, 'load', (url, ok, _, fail) => {
+    tasks.push({ url, ok, fail })
+  })
+  const road = courseTextures(group)
+  const scenery = courseTextures(group)
+  let painted = false
+  road.load('asphalt', () => {
+    assert.equal(group.userData.sceneryRevision, 1)
+    painted = true
+  })
+  road.load('roughness')
+  scenery.load('pier')
+  road.load('mud')
+  tasks[1].ok()
+  tasks[3].fail()
+  assert.equal(group.userData.sceneryRevision, undefined)
+  tasks[2].ok()
+  assert.equal(group.userData.sceneryRevision, 1)
+  tasks[0].ok()
+  assert.ok(painted)
+  assert.equal(group.userData.sceneryRevision, 2)
+  road.load('gravel')
+  tasks[4].fail()
+  assert.equal(group.userData.sceneryRevision, 3)
 })

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { LIDO_SUN, CALDERA_SUN, LIDO_LENS } from './daylight.js'
+import { courseTextures } from './textures.js'
 import { ribbons } from './ribbons.js'
 import { signs } from './signs.js'
 import { buildDeck, roadFeatures } from './road-furniture.js'
@@ -113,9 +114,10 @@ function horizon(scene, track) {
 export function buildCourse(group, light, track) {
   const time = horizon(group, track)
   const { strip, flush } = ribbons(group, track)
-  buildDeck(track, strip, light)
+  const loader = courseTextures(group)
+  buildDeck(track, strip, light, loader)
   signs(group, track, strip)
-  roadFeatures(track, strip, group, light)
+  roadFeatures(track, strip, group, light, loader)
   flush()
   return time
 }

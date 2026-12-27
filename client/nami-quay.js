@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { courseTextures } from './textures.js'
 import { frame } from './nami-batch.js'
 
 // World coordinates of the concrete top and the trolley rails. The atlas,
@@ -39,11 +40,7 @@ export function addQuay(group, concrete) {
   const tex = g.attributes.uv
   g.setAttribute('uv1', tex.clone())
   for (let i = 0; i < tex.count; i++) tex.setXY(i, (tex.getX(i) * w) / 18, (tex.getY(i) * d) / 18)
-  const map =
-    concrete ??
-    new T.TextureLoader().load('/light/east-quay.webp', () => {
-      group.userData.sceneryRevision = (group.userData.sceneryRevision || 0) + 1
-    })
+  const map = concrete ?? courseTextures(group).load('/light/east-quay.webp')
   map.channel = 1
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4

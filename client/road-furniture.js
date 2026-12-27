@@ -140,10 +140,10 @@ function barriers(track) {
   return { kerb, face, metal, skirt }
 }
 
-export function buildDeck(track, strip, light) {
+export function buildDeck(track, strip, light, loader) {
   const materials = barriers(track)
   const { kerb, face, metal, skirt } = materials
-  const asphalt = pavement(track, light)
+  const asphalt = pavement(track, light, loader)
   const isNami = track.id === 'nami'
   const trim = new T.MeshBasicMaterial({ color: isNami ? '#92faff' : '#f7e2c3', side: T.DoubleSide })
   const inside = new T.MeshLambertMaterial({ color: '#303746', side: T.DoubleSide })
@@ -209,10 +209,10 @@ export function buildDeck(track, strip, light) {
   check.map.repeat.x = 8
   strip(check, -8.54, 8.54, 0.025, 0.025, -0.6, 0.6)
 }
-export function roadFeatures(track, strip, owner, light) {
+export function roadFeatures(track, strip, owner, light, loader) {
   owner.userData.runway = launchers(owner, track, strip, light)
   if (track.id !== 'nami') {
-    owner.userData.gravel = looseSurface(owner, track, light)
+    owner.userData.gravel = looseSurface(owner, track, light, loader)
     return
   }
   const patch = standingWater()

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { courseTextures } from './textures.js'
 import { penumbra } from './caldera-light.js'
 
 export function randomSource(seed) {
@@ -173,16 +174,10 @@ function lampHalo(c) {
 // The colours of the sedimentary beds and machinery are authored as
 // vertex tints. The scans supply granular colour changes, relief and wear.
 export function calderaMaterials(group, software) {
-  const loader = new T.TextureLoader()
+  const loader = courseTextures(group)
   const base = { vertexColors: true, side: T.DoubleSide }
-  let pending = 0
-  const complete = () => {
-    pending--
-    if (pending === 0) group.userData.sceneryRevision = 1
-  }
   function texture(name, srgb = false, repeat = true) {
-    pending++
-    const t = loader.load('/caldera/' + name + '.webp', complete, undefined, complete)
+    const t = loader.load('/caldera/' + name + '.webp')
     t.name = 'Caldera / ' + name
     if (srgb) t.colorSpace = T.SRGBColorSpace
     if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping
