@@ -42,7 +42,8 @@ const values = [
   'vy',
   'lift',
   'tilt',
-  'air'
+  'air',
+  'wake'
 ]
 function pack(c) {
   let bits = 0

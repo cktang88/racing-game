@@ -214,7 +214,7 @@ export function createHUD(root) {
                     ? 'Shield ' + me.shield.toFixed(1) + 's'
                     : me.turbo
                       ? 'Turbo'
-                      : me.drafting
+                      : me.drafting || me.wake > 1
                         ? 'Slipstream'
                         : ''
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || me.muddy || me.oil))

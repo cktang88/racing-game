@@ -135,6 +135,7 @@ function frame(room) {
       drifting: c.drifting,
       braking: c.braking,
       drafting: c.drafting,
+      wake: round(c.wake),
       active: c.active,
       item: c.item,
       shield: round(c.shield),

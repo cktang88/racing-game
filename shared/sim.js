@@ -23,8 +23,8 @@ export { ITEMS } from './items.js'
 export const { pads: PADS, ramps: RAMPS, dirt: MUD } = TRACKS.lido
 const PILOTS = ['Luca', 'Nova', 'Jett', 'Remi', 'Sol', 'Kira', 'Enzo', 'Aya']
 // Fixed pace per driver, independent of lap, position and player speed.
-const PACE = [0.96, 0.99, 0.923, 0.95, 1, 0.885, 0.96, 0.901]
-const NAMI_PACE = [0.96, 0.99, 0.923, 0.95, 1, 0.898, 0.96, 0.884]
+const PACE = [0.96, 0.99, 0.89892, 0.95, 1, 0.842, 0.96, 0.858]
+const NAMI_PACE = [0.96, 0.99, 0.89892, 0.95, 1, 0.855, 0.96, 0.841]
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n))
 const decay = (n, dt) => Math.max(0, n - dt)
 function standings(cars) {
@@ -107,6 +107,7 @@ export function createRace(players = [], trackId = 'lido') {
       braking: false,
       drifting: false,
       drafting: false,
+      wake: 0,
       active: false,
       item: null,
       shield: 0,
@@ -211,7 +212,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const charge = car.drifting ? (flow ? 13 : 8) + setup.driftCharge : 0
   car.boost = clamp(car.boost + ((useBoost ? -32 : regen) + charge) * dt, 0, 100)
 
-  const cruise = setup.cruise + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : 0) + bonus
+  const cruise = setup.cruise + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : car.wake || 0) + bonus
   const pace = car.bot ? (input.pace ?? 1) : 1
   const target =
     (cruise * pace * (bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1) +

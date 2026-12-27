@@ -307,3 +307,39 @@ test('shots and area attacks cannot reach traffic on another road at the same st
   assert.equal(b.stats.struck, 0)
   assert.equal(race.projectiles.length, 1)
 })
+
+test('a widening slipstream rewards catching a rival without stacking, free charge or a rank rule', () => {
+  const { cars } = grid(['sling', 'pack', 'relay'])
+  const [follower, target, other] = cars
+  const measure = () => surroundings(follower, cars, 100, TRACKS.lido, DT)
+  target.s = other.s = 60
+  measure()
+  assert.equal(follower.wake, 3.5)
+  assert.equal(follower.drafting, false)
+  assert.equal(follower.meter, 0)
+  follower.x = 5.5
+  follower.bot = true
+  follower.rank = 1
+  measure()
+  assert.ok(follower.wake > 1 && follower.wake < 3)
+  follower.x = 7
+  measure()
+  assert.equal(follower.wake, 0)
+  follower.x = 0
+  target.route = 1
+  other.finish = 24
+  measure()
+  assert.equal(follower.wake, 0)
+  target.route = 0
+  target.s = 17
+  measure()
+  assert.ok(follower.drafting)
+  assert.ok(follower.meter > 0)
+  target.s = 89
+  measure()
+  assert.equal(follower.wake, 0)
+  assert.equal(follower.drafting, false)
+  target.s = -18
+  measure()
+  assert.equal(follower.wake, 0)
+})

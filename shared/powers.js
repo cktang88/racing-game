@@ -61,6 +61,7 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
   let near = false,
     live = false
   car.drafting = false
+  car.wake = 0
   const lap = Math.max(0, Math.floor(car.s / track.length))
   if (lap !== car.passLap) {
     car.passed = 0
@@ -90,6 +91,14 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
     const d2 = ds * ds + dx * dx
     if (d2 < 12 * 12) near = true
     if (d2 < 19 * 19 && other.boosting) live = true
+    // The wake fans out behind a moving pack. Catch a little air out on
+    // the shoulder, then tuck in close for the full draft and its charge.
+    // Two overlapping wakes cannot compound. Only the strongest counts.
+    if (car.v > 15 && ds > 8 && ds < 89) {
+      const width = 3.6 + ds * 0.052
+      const exposure = Math.min(1, (ds - 8) / 15, (89 - ds) / 28, (width - dx) / 2)
+      car.wake = Math.max(car.wake, 3.5 * exposure)
+    }
     if (car.v > 14 && ds > 3 && ds < 45 && dx < 3.6) car.drafting = true
   }
   if (car.power === 'pack') car.active = near
