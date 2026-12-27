@@ -1,3 +1,4 @@
+import { filterShadow } from './tent-shadow.js'
 import { roadLight } from './road-light.js'
 import { frameBudget } from './frame-budget.js'
 import { lens } from './lens.js'
@@ -20,7 +21,10 @@ function makeCar(c, detailed) {
   const { color, power, chassis, aero, finishStyle, livery, decal } = c
   const model = createCar(color, detailed, c.model ?? power, chassis, aero, finishStyle, livery, decal)
   model.traverse(o => {
-    if (o.isMesh && !o.material.transparent) o.castShadow = true
+    if (o.isMesh && !o.material.transparent) {
+      o.castShadow = o.receiveShadow = true
+      filterShadow(o.material)
+    }
   })
   const data = model.userData
   data.chassis = suspension()
@@ -68,7 +72,7 @@ export function createWorld(canvas, gpu) {
   scene.add(skyLight, sun, sun.target)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.radius = 1.55
+  sun.shadow.radius = 0.95
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 4, far: 120 })
   sun.shadow.normalBias = 0.024
   sun.shadow.bias = -0.00012

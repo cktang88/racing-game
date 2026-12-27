@@ -36,3 +36,11 @@ These are real-time approximations. Reflections and colour bounce can disappear 
 - [SSRNode options and coverage](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/SSRNode.js)
 - [God rays example](https://github.com/mrdoob/three.js/blob/r188/examples/webgpu_postprocessing_godrays.html) and [GodraysNode](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/GodraysNode.js)
 - [Multiple render targets](https://github.com/mrdoob/three.js/blob/r188/src/nodes/core/MRTNode.js), [RenderPipeline](https://github.com/mrdoob/three.js/blob/r188/src/renderers/common/RenderPipeline.js) and [FXAA input colour space](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/FXAANode.js)
+
+### Shadow reconstruction
+
+One 2,048 × 2,048 directional map covers a 48 m square near the driver. The caster and receiver lists include the opaque parts of each car, so the engine bay, intakes, brake hardware and sill undersides darken next to the rest of the body. The road and barriers receive the same light. The edge of the directional map blends out over the last four metres. The far field uses baked shading and local contact textures.
+
+Both renderers reconstruct a tent with four bilinear hardware depth comparisons. For a fractional offset `t` between texel centres, the one-dimensional weights of a shifted 1–2–1 kernel are `1−t, 2−t, 1+t, t`. The sum is four. Each adjacent pair evaluates with one linear sample, giving two positions per axis for a total of four comparisons and no per-pixel random rotation. See [the WebGL implementation](../client/tent-shadow.js), the matching TSL in [webgpu.js](../client/webgpu.js), and the related [discussion of bilinear PCF by Ignacio Castaño](https://www.ludicon.com/castano/blog/articles/shadow-mapping-summary-part-1/).
+
+When the quality budget disables directional shadows, the contact textures, course occlusion and captured environment remain. The packed dry-road roughness map averages 0.66 on its green channel. A multiplier of 0.95 keeps the road glint broad and lets the lane stripes show through in low, direct sunlight.

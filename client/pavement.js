@@ -113,7 +113,9 @@ export function pavement(track, light) {
     roughnessMap: wet ? wetGrain() : arm,
     envMapIntensity: wet ? 0.74 : 0.8,
     metalness: wet ? 0.045 : 0.02,
-    roughness: wet ? 0.55 : 0.71,
+    // The G channel of the packed scan has mean roughness 0.66.
+    // Keep the dry surface broad enough to see paint in a low sun.
+    roughness: wet ? 0.55 : 0.95,
     aoMap: arm,
     normalMap: roadMap('nor_gl'),
     normalScale: new T.Vector2(1, 1).multiplyScalar(wet ? 1.35 : 1.14)

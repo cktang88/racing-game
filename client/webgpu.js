@@ -46,6 +46,27 @@ import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
 import { develop, exposure } from './film-nodes.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 
+// Directional depth map, same sub-texel tent and outer four metre
+// transition as tent-shadow.js. Three applies bias and frustum bounds.
+const sunVisibility = Fn(({ depthTexture, shadowCoord, shadow }) => {
+  const size = vec2(shadow.mapSize.x, shadow.mapSize.y)
+  const q = shadowCoord.xy.mul(size).sub(0.5)
+  const origin = q.floor().add(0.5)
+  const t = q.fract()
+  const a = vec2(3).sub(t.mul(2))
+  const b = t.mul(2).add(1)
+  const lo = origin.add(t.sub(1).div(a)).div(size)
+  const hi = origin.add(1).add(t.div(b)).div(size)
+  const tap = (coords, x, y) => texture(depthTexture, coords).compare(shadowCoord.z).mul(x).mul(y)
+  const visibility = tap(lo, a.x, a.y)
+    .add(tap(vec2(hi.x, lo.y), b.x, a.y))
+    .add(tap(vec2(lo.x, hi.y), a.x, b.y))
+    .add(tap(hi, b.x, b.y))
+    .mul(0.0625)
+  const edge = shadowCoord.xy.sub(0.5).abs()
+  return mix(1, visibility, smoothstep(0, 0.083, float(0.5).sub(edge.x.max(edge.y))))
+})
+
 // Match the GLSL panorama without translating the horizon as the car moves.
 function skyMaterial(source) {
   const sky = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false })
@@ -293,7 +314,10 @@ export async function createGPU(canvas) {
     quality = 1
 
   function prepare(object) {
-    if (object.isDirectionalLight && object.castShadow) sun = object
+    if (object.isDirectionalLight && object.castShadow) {
+      sun = object
+      sun.shadow.filterNode = sunVisibility
+    }
     const mat = object.material
     if (!mat?.isShaderMaterial) return
     if (mat.name === 'sky') object.material = skyMaterial(mat)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { filterShadow } from './tent-shadow.js'
 import { LIDO_SUN, CALDERA_SUN } from './daylight.js'
 import { readProbe } from './probe.js'
 import { buildCourse } from './coast.js'
@@ -96,6 +97,9 @@ export function createStage(scene, skyLight, sun, software) {
       scene.fog.color.copy(group.fog.color)
       scene.fog.density = group.fog.density
     } else scene.fog = group.fog
+    group.traverse(o => {
+      if (o.receiveShadow) filterShadow(o.material)
+    })
     scene.add(group)
     skyLight.color.setHex(night ? 0x8fbaff : desert ? 0xffeee0 : 0xc5dfff)
     skyLight.groundColor.setHex(night ? 0x725886 : desert ? 0xb27c67 : 0xbb9896)
