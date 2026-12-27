@@ -259,6 +259,10 @@ function wrapCorners(mesh, model, last = mesh.attributes.position.count) {
     pos.setZ(i, depth)
     pos.setX(i, width)
   }
+}
+
+function finishNormals(mesh) {
+  const pos = mesh.attributes.position
   mesh.computeVertexNormals()
   const normal = mesh.attributes.normal
   const seam = new THREE.Vector3()
@@ -769,6 +773,53 @@ const driftCabin = [
   [1.59, 0.926, 0.554, 0.791, 0.919]
 ]
 
+// The upper curve rolls into the roof. Reflected trees and signs skim
+// this section of the glass at chase height. Keep every edge on its panel.
+function backlight(m, rows, detailed, engine) {
+  const rise = engine ? 0.184 : 0.117
+  const at = (row, u, t, inset = 0) => {
+    const [, h, z] = row[0]
+    const roll = rise * u * (1 - u) ** 4
+    const x = row[3][0] * t
+    const bowed = mix(h + roll, row[3][1], t ** 3)
+    // Match the three straight segments across the trailing roof edge.
+    const k = t < 0.59 ? 0 : t < 0.86 ? 1 : 2
+    const a = row[k],
+      b = row[k + 1]
+    const roof = mix(a[1], b[1], (x - a[0]) / (b[0] - a[0]))
+    return [x, mix(roof, bowed, Math.min(1, u * 16)) - inset, z]
+  }
+  const rails = detailed ? [0, 0.16, 0.314, 0.464, 0.59, 0.69, 0.78, 0.86, 0.931, 1] : [0, 0.59, 0.86, 1]
+  const surface = rows.map((row, i) => rails.map(t => at(row, i / (rows.length - 1), t)))
+  m.patch(engine ? 'hatch' : 'canopy', surface, carbon, true)
+  if (!detailed) return surface
+
+  // The dark ceramic border sits under the surface. Specular reflection
+  // continues over the seal as it curves into the two upper corners.
+  const sill = rows.map((row, i) => {
+    const u = i / (rows.length - 1)
+    const edge = 0.957 - 0.087 * (1 - u) ** 12
+    return [edge - 0.011, edge, 1].map(t => at(row, u, t, 0.006))
+  })
+  m.patch(
+    'trim',
+    sill.map(r => r.slice(0, 2)),
+    carbon
+  )
+  m.patch(
+    'trim',
+    sill.map(r => r.slice(1)),
+    black
+  )
+  m.patch(
+    'trim',
+    [0, 0.61].map(f =>
+      surface[0].map((a, i) => a.map((v, j) => mix(v, surface[1][i][j], f) - (j === 1 ? 0.007 : 0)))
+    ),
+    black
+  )
+  return surface
+}
 // The hatch looks through to an engine tray. All the castings sit beneath the
 // same curved glass used for the outer surface of the Vespro.
 function engineBay(m, s, shape, hatch, detailed) {
@@ -779,15 +830,7 @@ function engineBay(m, s, shape, hatch, detailed) {
       range(detailed ? 13 : 6, z1, z2).map(z => [p(x1, z, h), p(x2, z, h)]),
       col
     )
-  m.patch(
-    'hatch',
-    hatch.map(r => r.slice(0, 4))
-  )
-  m.patch(
-    'trim',
-    hatch.map(r => [r[3], r[3].map((v, i) => (i === 0 ? v - s * 0.032 : i === 1 ? v - 0.009 : v))]),
-    deep
-  )
+  backlight(m, hatch, detailed, true)
   m.patch(
     'trim',
     hatch.map(r => [r[3], [r[3][0], 0.696, r[3][2]]]),
@@ -804,9 +847,112 @@ function engineBay(m, s, shape, hatch, detailed) {
     ],
     black
   )
+
+  if (detailed) {
+    // Rolled return and two stiffening ribs on the cockpit heat shield.
+    const wall = (x, h, z) => [s * x, h - 0.052 * (x / 0.46) ** 3, z]
+    const across = range(10, 0, 0.476)
+    const flange = (a, b, col) =>
+      m.patch(
+        'trim',
+        across.map(x => [wall(x, ...a), wall(x, ...b)]),
+        col
+      )
+    flange([1.244, 0.549], [1.205, 0.566], deep)
+    flange([1.205, 0.566], [1.196, 0.566], steel)
+    for (const y of [1.153, 1.105]) {
+      flange([y + 0.021, 0.546], [y + 0.004, 0.557], carbon)
+      flange([y + 0.004, 0.557], [y, 0.557], steel)
+      flange([y, 0.557], [y - 0.014, 0.546], black)
+    }
+
+    // Rotate the charge pipe section through the elbow. Keep the two
+    // hose clamps tangent to the flat section, inside the cover glass.
+    const hose = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.348, 1.095, 0.541),
+      new THREE.Vector3(0.348, 1.095, 0.62),
+      new THREE.Vector3(0.31, 1.078, 0.685),
+      new THREE.Vector3(0.224, 1.033, 0.711),
+      new THREE.Vector3(0.209, 0.966, 0.711)
+    ])
+    const segments = 12
+    const frame = hose.computeFrenetFrames(segments, false)
+    const rings = hose.getSpacedPoints(segments).map((c, i) => {
+      const radius = i < 4 ? 0.041 : 0.036
+      return range(10, 0, tau).map(a => {
+        const p = c
+          .clone()
+          .addScaledVector(frame.normals[i], radius * Math.sin(a))
+          .addScaledVector(frame.binormals[i], radius * Math.cos(a))
+        return [s * p.x, p.y, p.z]
+      })
+    })
+    m.patch('trim', rings, carbon)
+    for (const z of [0.56, 0.595]) {
+      m.patch(
+        'trim',
+        [z, z + 0.014].map(v =>
+          range(10, 0, tau).map(a => [s * (0.348 + 0.044 * Math.cos(a)), 1.095 + 0.044 * Math.sin(a), v])
+        ),
+        silver
+      )
+    }
+  }
+
   rail(0, 0.55, 0.54, 1.772, 0.174, 'trim', black)
   rail(0, 0.096, 0.58, 1.32, 0.072, 'trim', steel)
   rail(0.077, 0.086, 0.625, 1.285, 0.069, 'trim', silver)
+  if (detailed) {
+    // Cast centre cover with a recessed insert. The rolled edges show
+    // through the canopy as bright lines on either side of the V.
+    const cover = z => {
+      const edge = ((z - 0.918) / 0.312) ** 8
+      const w = 0.093 - 0.027 * edge
+      return [
+        [0, 0.043],
+        [0.842, 0.043],
+        [0.961, 0.05],
+        [1, 0.069]
+      ].map(([t, d]) => p(t * w, z, d + 0.004 * edge))
+    }
+    const stations = range(16, 0.606, 1.23).map(cover)
+    m.patch('trim', stations, 0xaab6bf)
+    for (const cap of [stations[0], stations.at(-1)])
+      m.patch('trim', [cap, cap.map(([x, , z]) => p(s * x, z, 0.074))], steel)
+    const slot = range(10, 0.651, 1.185)
+    m.patch(
+      'trim',
+      slot.map(z => [p(0, z, 0.041), p(0.054 - 0.014 * ((z - 0.918) / 0.267) ** 6, z, 0.041)]),
+      deep
+    )
+    for (const z of [0.692, 0.744, 0.796, 1.031, 1.083, 1.135]) {
+      m.patch(
+        'trim',
+        [
+          [p(0.017, z, 0.04), p(0.047, z + 0.014, 0.04)],
+          [p(0.017, z + 0.013, 0.035), p(0.047, z + 0.027, 0.035)]
+        ],
+        steel
+      )
+    }
+    m.patch(
+      'trim',
+      [
+        [p(0, 0.972, 0.037), p(0.009, 0.972, 0.037)],
+        [p(0.033, 0.865, 0.037), p(0.044, 0.865, 0.037)]
+      ],
+      0xffb506
+    )
+    m.patch(
+      'trim',
+      [
+        [p(0, 0.933, 0.037), p(0.007, 0.933, 0.037)],
+        [p(0.018, 0.865, 0.037), p(0.025, 0.865, 0.037)]
+      ],
+      silver
+    )
+  }
+
   // A pair of satin metal manifolds with longitudinal accent strips.
   m.patch(
     'trim',
@@ -825,8 +971,8 @@ function engineBay(m, s, shape, hatch, detailed) {
   )
   rail(0.158, 0.252, 0.712, 1.282, 0.058, 'trim', deep)
   for (const x of [0.163, 0.196, 0.225, 0.247]) rail(x, x + 0.006, 0.736, 1.251, 0.056, 'trim', silver)
-  const steps = detailed ? 5 : 3
-  for (const z of range(steps, 0.684, 1.261)) {
+  // Four runners per bank, consistent with the eight-pulse sound.
+  for (const z of range(3, 0.684, 1.261)) {
     const pipe = [
       [0.274, 0.103],
       [0.297, 0.076],
@@ -887,19 +1033,22 @@ function engineBay(m, s, shape, hatch, detailed) {
 
 // Black ceramic perimeter, demister traces and a central stop lamp on
 // the backlight of the front-engined coupe.
-function rearWindow(m, side, shape, hatch, detailed) {
-  m.patch(
-    'canopy',
-    hatch.map(row => loft(row.slice(0, 4), detailed ? 3 : 1))
-  )
-  const line = (z, drop) => {
-    const [h, w, , low] = profile(shape, z)
-    return range(detailed ? 9 : 4).map(t => [side * w * t, h + drop - (h - low) * 0.165 * t ** 3, z])
+function rearWindow(m, side, hatch, detailed) {
+  const surface = backlight(m, hatch, detailed, false)
+  // Sample the same surface as the rear pane. The heater wires stay on
+  // the inside of the glass, even where it rolls into the roof.
+  const line = (z, inset) => {
+    const u = ((z - surface[0][0][2]) / (surface.at(-1)[0][2] - surface[0][0][2])) * (surface.length - 1)
+    const i = Math.floor(u)
+    return surface[i].map(([x, y], j) => {
+      const b = surface[i + 1][j]
+      return [mix(x, b[0], u - i), mix(y, b[1], u - i) - inset, z]
+    })
   }
-  m.patch('trim', [line(1.408, 0.009), line(1.481, 0.009)], black)
+  m.patch('trim', [line(1.408, 0.006), line(1.481, 0.006)], black)
   if (detailed) {
     for (const z of range(7, 0.903, 1.354))
-      m.patch('trim', [line(z, 0.006), line(z + 0.003, 0.006)], 0x34363b)
+      m.patch('trim', [line(z, 0.004), line(z + 0.003, 0.004)], 0x896760)
   }
   m.patch('lamp', [
     [
@@ -933,30 +1082,37 @@ function coolingSpine(m, s, shape, hatch, detailed) {
     })
   )
   for (const z of range(6, 0.494, 1.625)) {
-    const blade = range(detailed ? 9 : 4).map(t => {
+    // Flare each blade over the glass, then drop it into its two mounts.
+    // Three separate faces preserve the carbon-to-alloy crease and give
+    // the metal lip thickness even at a low viewing angle.
+    const blade = range(detailed ? 10 : 4).map(t => {
       const x = mix(0.124 - 0.052 * (z - 0.4), profile(shape, z)[1] * 0.984, t)
-      const d = z + 0.112 * (1 - t)
+      const d = z + 0.112 * (1 - t) - 0.012 * Math.sin(t * Math.PI)
+      const h = 0.016 + 0.025 * (1 - (2 * t - 1) ** 4)
       return [
-        point(x, d - 0.069, 0.003),
-        point(x, d + 0.007, 0.037),
-        point(x, d + 0.025, 0.034),
-        point(x, d + 0.017, 0.018)
+        point(x, d - 0.067, -0.006),
+        point(x, d - 0.028, h * 0.69),
+        point(x, d + 0.002, h),
+        point(x, d + 0.017, h - 0.002),
+        point(x, d + 0.021, h - 0.007),
+        point(x, d + 0.016, h - 0.018)
       ]
     })
     m.patch(
       'weave',
-      blade.map(row => row.slice(0, 2))
-    )
-    m.patch(
-      'weave',
-      blade.map(row => row.slice(2))
+      blade.map(row => (detailed ? row.slice(0, 3) : [row[0], row[2]]))
     )
     m.patch(
       'trim',
-      blade.map(row => row.slice(1, 3)),
+      blade.map(row => (detailed ? row.slice(2, 5) : [row[2], row[4]])),
       steel
     )
+    m.patch(
+      'weave',
+      blade.map(row => row.slice(4))
+    )
   }
+
   m.patch(
     'paint',
     loft(
@@ -1017,7 +1173,7 @@ function cockpit(m, side, detailed) {
   if (side > 0) interior(m, shape, screenEnd, detailed)
   windscreenTrim(m, side, windscreen, cross, screenEnd, detailed)
   if (jet) coolingSpine(m, side, shape, hatch, detailed)
-  else if (coupe) rearWindow(m, side, shape, hatch, detailed)
+  else if (coupe) rearWindow(m, side, hatch, detailed)
   else engineBay(m, side, shape, hatch, detailed)
   m.patch(
     jet ? 'weave' : 'paint',
@@ -1784,7 +1940,6 @@ function narrowTail(mesh) {
     const t = THREE.MathUtils.smoothstep(z, 0.49, 1.951)
     pos.setXYZ(i, x * (1 - 0.34 * t), mix(y, 0.715 + 0.565 * y, t), z - Math.max(0, z - 0.6) * 0.255)
   }
-  mesh.computeVertexNormals()
 }
 
 const versions = new Map()
@@ -1886,6 +2041,7 @@ function model(detailed, modelId, trike) {
   for (const [name, g] of result.body) {
     wrapCorners(g, modelId, name === 'trim' || name === 'weave' ? linerStart.get(name) : undefined)
     if (trike) narrowTail(g)
+    finishNormals(g)
   }
   shadeCar(result.body, detailed)
   for (const [kind, g] of result.body) pack(g, kind)
@@ -2003,18 +2159,22 @@ const finishes = new THREE.DataTexture(channels, trimTypes.length, 1)
 finishes.name = 'Automotive hardware'
 finishes.needsUpdate = true
 trim.roughnessMap = trim.metalnessMap = finishes
-const hatch = reflectSky(standard(0x071324, 0.61, 0.206), 0.68)
+// Non-metallic glazing. The transparent blend attenuates the whole
+// fragment, including the sky reflection, so restore the specular energy
+// using the same filtered local environment on both graphics paths.
+const hatch = standard(0x060d12, 0, 0.062)
+hatch.envMapIntensity = 4.42
 hatch.transparent = true
-hatch.opacity = 0.368
+hatch.opacity = 0.487
 hatch.depthWrite = false
 hatch.forceSinglePass = true
 const glass = standard(0x0e1521, 0.38, 0.1)
-const canopy = reflectSky(standard(0x101f2f, 0.164, 0.068, true), 1.27)
+const canopy = reflectSky(standard(0x0a1721, 0, 0.058, true), 1.27)
 canopy.transparent = true
-canopy.opacity = 0.778
+canopy.opacity = 0.732
 canopy.depthWrite = false
 canopy.forceSinglePass = true
-canopy.envMapIntensity = 1.95
+canopy.envMapIntensity = 2.79
 const light = new THREE.MeshBasicMaterial({ color: 0xf2fcff, side: THREE.DoubleSide })
 light.color.multiplyScalar(1.4)
 const blue = new THREE.MeshBasicMaterial({ color: 0x0cb5ff, side: THREE.DoubleSide })

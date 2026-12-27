@@ -198,3 +198,25 @@ test('paired fenders clear the rear tyres at rest, on kerbs and in droop', () =>
     tandem(shell, (...p) => p, detailed)
   }
 })
+
+test('the mirrored roof glass stays smooth after shaping the three-wheel tail', t => {
+  canvas(t)
+  for (const model of ['pack', 'flow', 'pursuit'])
+    for (const full of [true, false]) {
+      const car = build({}, full, 'trike', 'stock', 'none', model)
+      const [, canopy, glass, hatch] = car.userData.polished
+      const panel = model === 'pack' ? hatch : model === 'flow' ? canopy : glass
+      const { position, normal } = meshes(car, part => part.material === panel)[0].geometry.attributes
+      let seam = 0
+      for (let i = 0; i < position.count; i++) {
+        if (position.getZ(i) < 0.53 || position.getY(i) < 0.83 || Math.abs(position.getX(i)) > 1e-5) continue
+        if (Math.abs(normal.getY(i)) <= 0.68) continue
+        // The body halves meet here. A tilted normal on either side
+        // splits the reflection of a sign into two different directions.
+        assert.equal(normal.getX(i), 0, model + ' has an off-axis reflection')
+        seam++
+      }
+      assert.ok(seam > 4, model + ' has no rear glass samples')
+      car.userData.dispose()
+    }
+})
