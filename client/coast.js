@@ -95,7 +95,7 @@ export function buildCourse(group, light, track) {
   const { strip, flush } = ribbons(group, track)
   buildDeck(track, strip, light)
   signs(group, track, strip)
-  roadFeatures(track, strip)
+  roadFeatures(track, strip, group, light)
   flush()
   return time
 }

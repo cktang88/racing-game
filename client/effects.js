@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { texture } from './textures.js'
 import { impactParticles } from './impact-particles.js'
+import { gravel } from './gravel.js'
 import { rearRubber, skidMarks } from './impact-skids.js'
 
 // Fixed pools handle all eight cars, with no per-particle draws.
@@ -13,12 +14,30 @@ export function tireEffects(scene) {
     c.fillStyle = g
     c.fillRect(0, 0, 64, 64)
   })
+  const debris = gravel(scene)
+  const smoke = texture(128, 128, (c, w, h) => {
+    let state = 374626
+    const rand = () => (state = Math.imul(state, 16807) >>> 0) / 4294967296
+    for (let i = 0; i < 57; i++) {
+      const a = rand() * Math.PI * 2,
+        d = Math.sqrt(rand()) * 38
+      const x = w * 0.5 + Math.cos(a) * d,
+        y = h * 0.5 + Math.sin(a) * d,
+        r = 7 + rand() * 20
+      const puff = c.createRadialGradient(x, y, 0, x, y, r)
+      puff.addColorStop(0, '#ffffff7f')
+      puff.addColorStop(0.61, '#f0ecdf35')
+      puff.addColorStop(1, '#e5ecf200')
+      c.fillStyle = puff
+      c.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+  })
   const object = new T.Object3D(),
     tint = new T.Color()
   const plane = new T.PlaneGeometry()
   function emitter(sparks, size) {
     const material = new T.MeshBasicMaterial({
-      map: stamp,
+      map: sparks ? stamp : smoke,
       depthWrite: false,
       transparent: true,
       opacity: sparks ? 1 : 0.41,
@@ -117,21 +136,17 @@ export function tireEffects(scene) {
           .set(x, 0.14, tyres.z + random() * 0.18)
           .applyQuaternion(model.quaternion)
           .add(model.position)
+        const dirt = c.muddy && c.track !== 'nami'
+        if (dirt) debris.emit(point, model, c, x)
+        const dust = c.track === 'caldera'
+        if (c.chassis !== 'hover' || c.muddy) {
+          const side = x ? Math.sign(x) : random()
+          speed.set(side * 1.8 + random(), 1.2 + Math.random() * 1.1, -c.v * (dirt ? 0.38 : 0.24))
+          speed.applyQuaternion(model.quaternion)
+          const color = !c.muddy ? '#e9efff' : !dirt ? '#8cb9d2' : dust ? '#e9b37b' : '#916044'
+          mist.emit(point, speed, color, dirt ? 2.72 : 1.38, dirt ? 0.54 : 0.37)
+        }
         speed.set(random(), 0.8 + Math.random(), random())
-        if (c.chassis !== 'hover' || c.muddy)
-          mist.emit(
-            point,
-            speed,
-            c.muddy
-              ? c.track === 'nami'
-                ? '#8cb9d2'
-                : c.track === 'caldera'
-                  ? '#e9a869'
-                  : '#885132'
-              : '#e9efff',
-            1.1,
-            0.38
-          )
         if (c.driftTime > 0.35) flashes.emit(point, speed, '#41eaff', 0.43, 0.14)
       }
   }
@@ -140,6 +155,7 @@ export function tireEffects(scene) {
     impact: contacts.impact,
     reset() {
       contacts.reset()
+      debris.reset()
       marks.reset()
       hitCars.clear()
       flashes.reset()
@@ -147,6 +163,7 @@ export function tireEffects(scene) {
     },
     render(dt, camera) {
       contacts.render(dt, camera)
+      debris.render(dt)
       marks.render(dt)
       flashes.draw(dt, camera)
       mist.draw(dt, camera)

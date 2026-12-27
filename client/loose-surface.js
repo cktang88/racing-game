@@ -1,0 +1,189 @@
+import * as T from 'three'
+import { nearbyInstances } from './instances.js'
+
+// A layer of loose gravel surrounds a deeper 5 x 18 m strip. Shallow raised
+// banks follow the local road and still read as the same hazard on a crest.
+const half = 3.19,
+  span = 11.6,
+  across = 24,
+  along = 46
+const clamp = v => Math.min(1, Math.max(0, v))
+const margin = (x, z) => Math.min(2.5 - Math.abs(x), 0.6 * (9 - Math.abs(z)))
+
+export function footprint(random) {
+  const w = 256,
+    h = 768,
+    data = new Uint8Array(w * h * 4),
+    dust = new Uint8Array(w * h * 4)
+  // Combine a windward ridge, meandering erosion and scattered loose pieces.
+  // Use the same alpha at every texture resolution on both rendering paths.
+  for (let j = 0; j < h; j++) {
+    const z = ((j / (h - 1)) * 2 - 1) * span
+    const bank = 0.075 * Math.sin(1.84 * z) + 0.076 * Math.cos(3.8 * z) + 0.043 * Math.sin(12 * z)
+    for (let i = 0; i < w; i++) {
+      const x = ((i / (w - 1)) * 2 - 1) * half
+      const r = 2.4 * (1 - ((x / 2.48) ** 4 + (z / 8.95) ** 4) ** 0.25)
+      const shoulder = clamp((Math.abs(z) - 5) * 0.27)
+      const irregular =
+        bank * Math.cos(x * 2.1 + z * 0.42) +
+        Math.sin(x * 3.7 - z * 0.38) * 0.12 +
+        Math.cos(x * 8.3 + z * 2.2) * 0.043
+      const speckle = random()
+      const ragged = r + 0.078 + irregular * (1 + shoulder * 0.69) + 0.11 * Math.sin(x * 6 + z * 0.66)
+      const fades = clamp((half - Math.abs(x)) * 3) * clamp((span - Math.abs(z)) * 0.88)
+      const a = clamp(0.47 + 2.37 * ragged + (speckle - 0.5) * 1.21) * fades
+      const track = Math.abs(Math.abs(x + 0.29 * Math.sin(0.45 * z)) - 0.96)
+      const throwOff = clamp(1.34 - track * 6) * shoulder * (Math.sin(137 * x + 5 * z) * 0.24 + 0.68)
+      const wet = clamp(0.76 + ragged * 1.37 + random() * 0.53)
+      const spread = clamp((wet + throwOff) * (speckle + 0.29)) * fades
+      const k = 4 * (w * j + i)
+      dust[k + 1] = spread * 216
+      data[k + 1] = 255 * a
+      data[k + 3] = 255
+    }
+  }
+  function alpha(bytes) {
+    const coverage = new T.DataTexture(bytes, w, h)
+    coverage.minFilter = T.LinearMipmapLinearFilter
+    coverage.magFilter = T.LinearFilter
+    coverage.generateMipmaps = true
+    coverage.anisotropy = 4
+    coverage.needsUpdate = true
+    return coverage
+  }
+  return { coverage: alpha(data), scatter: alpha(dust) }
+}
+
+// Normal, occlusion and roughness samples are from the same real material
+// as the albedo. Repeat those tiles independently of the larger silhouette.
+function looseMaterial(sand, light, mask) {
+  const kind = sand ? 'sand' : 'mud',
+    loader = new T.TextureLoader()
+  function load(type) {
+    const map = loader.load('/road/' + kind + '-' + type + '.jpg')
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.repeat.set((half * 2) / 3, (span * 2) / 3)
+    map.anisotropy = 6
+    return map
+  }
+  const map = load('diffuse')
+  map.colorSpace = T.SRGBColorSpace
+  const settings = {
+    name: sand ? 'Loose gravel' : 'Wet ruts',
+    map,
+    color: new T.Color(sand ? 0xffe3ca : 0xffe7dc).multiplyScalar(sand ? 1.24 : 1.12),
+    alphaMap: mask,
+    alphaTest: 0.43,
+    vertexColors: true
+  }
+  if (light) return new T.MeshLambertMaterial(settings)
+  const packed = load('arm')
+  return new T.MeshStandardMaterial({
+    ...settings,
+    normalMap: load('nor_gl'),
+    normalScale: new T.Vector2(1.5, 1.5),
+    aoMap: packed,
+    aoMapIntensity: 0.86,
+    roughnessMap: packed,
+    roughness: sand ? 0.97 : 0.53,
+    metalness: 0
+  })
+}
+
+export function rutMesh(track, random) {
+  const coord = [],
+    uv = [],
+    index = [],
+    colour = []
+  for (const { s, x } of track.dirt) {
+    const phase = random() * Math.PI * 2
+    const flip = s % 2 === 0
+    for (let j = 0; j <= along; j++) {
+      const v = j / along,
+        z = (v * 2 - 1) * span
+      const p = track.sample(s + z, x)
+      const wave = 0.16 * Math.sin(z * 0.45 + phase)
+      for (let i = 0; i <= across; i++) {
+        const u = i / across,
+          d = (u * 2 - 1) * half,
+          edge = margin(d, z)
+        const groove = Math.abs(Math.abs(d + wave) - 0.925)
+        const rut = 1 - clamp(groove / 0.26)
+        const border = clamp((edge + 0.27) * 2.8)
+        const y =
+          0.025 +
+          border * (0.02 + random() * 0.028 - 0.02 * rut + 0.034 * clamp(1 - Math.abs(groove - 0.47) * 5))
+        const tire = Math.max(0, 1 - groove * 1.55)
+        const shade = (0.82 + 0.18 * random()) * (0.78 + 0.22 * border) * (1 - 0.34 * rut - 0.2 * tire)
+        const a = coord.length / 3,
+          b = a + across + 1
+        coord.push(p.x + Math.cos(p.heading) * d, p.y + y, p.z + Math.sin(p.heading) * d)
+        uv.push(flip ? 1 - u : u, flip ? 1 - v : v)
+        colour.push(shade, shade, shade)
+        if (j < along && i < across) index.push(a, a + 1, b, b, a + 1, b + 1)
+      }
+    }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(coord, 3))
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colour, 3))
+  geometry.setIndex(index)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+export function looseSurface(owner, track, light) {
+  let seed = 194755
+  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
+  const sand = track.id === 'caldera'
+  const { coverage, scatter } = footprint(random)
+  const ground = rutMesh(track, random)
+  const mesh = new T.Mesh(ground, looseMaterial(sand, light, coverage))
+  mesh.receiveShadow = true
+  // A thin apron of dust and two fading tire paths extend past the
+  // opaque clumps. Placing them under the clumps avoids double darkening.
+  const lip = new T.Mesh(
+    ground,
+    new T.MeshLambertMaterial({
+      map: mesh.material.map,
+      vertexColors: true,
+      color: sand ? 0xffdcb1 : 0xdab18a,
+      alphaMap: scatter,
+      transparent: true,
+      depthWrite: false
+    })
+  )
+  lip.position.y = -0.008
+  lip.receiveShadow = true
+  owner.add(mesh, lip)
+  const pebbles = [],
+    tints = [],
+    stone = new T.Object3D()
+  for (const { s, x } of track.dirt) {
+    // Accumulate the larger pieces along the shoulders of the ruts.
+    for (let i = 0; i < 49; i++) {
+      const t = (random() * 2 - 1) * 8.67
+      const side = random() < 0.5 ? 1 : -1
+      const dx = side * (1.45 + 1.41 * random())
+      const p = track.sample(s + t, x + dx)
+      const r = 0.032 + 0.117 * random() ** 2
+      stone.position.set(p.x, p.y + 0.036, p.z)
+      stone.scale.set(r * 0.9, 0.43 * r, r * (0.64 + random() * 0.46))
+      stone.rotation.set(random() * 0.4, random() * Math.PI, random() * 0.46)
+      stone.updateMatrix()
+      pebbles.push(stone.matrix.clone())
+      const tint = new T.Color(sand ? 0xdd9155 : 0x92542f)
+      tints.push(tint.multiplyScalar(0.33 + random() * 0.8))
+    }
+  }
+  const pieces = new T.InstancedMesh(
+    new T.IcosahedronGeometry(1, light ? 0 : 1),
+    new T.MeshLambertMaterial(),
+    pebbles.length
+  )
+  pieces.name = 'Scattered gravel'
+  pieces.receiveShadow = true
+  owner.add(pieces)
+  return nearbyInstances(pieces, pebbles, 61, tints)
+}

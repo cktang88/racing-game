@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { texture } from './textures.js'
 import { roadSections } from './ribbons.js'
+import { looseSurface } from './loose-surface.js'
 import { pavement } from './pavement.js'
 import { pool, standingWater } from './wet-surface.js'
 
@@ -216,53 +217,7 @@ function arrows(c, w, h, color) {
   grain(c, w, h, 12500)
 }
 
-function patches(track) {
-  if (track.id === 'nami') return standingWater()
-  const sand = track.id === 'caldera'
-  let seed = 835973
-  const rand = () => (seed = Math.imul(16807, seed) >>> 0) / 4294967296
-  const tones = sand
-    ? ['#db9c5a', '#efb470', '#b37040', '#ce8653']
-    : ['#875435', '#764932', '#a66539', '#714329']
-  const map = texture(384, 1024, (c, w, h) => {
-    c.fillStyle = tones[0]
-    c.fillRect(0, 0, w, h)
-    for (let i = 0; i < 5300; i++) {
-      c.fillStyle = tones[i % 4]
-      c.beginPath()
-      c.ellipse(rand() * w, rand() * h, 1 + rand() * 19, 1 + rand() * 41, 0, 0, Math.PI * 2)
-      c.fill()
-    }
-    for (let j = 0; j < 2; j++) {
-      const x = (0.28 + j * 0.41) * w
-      for (let i = 0; i < 5; i++) {
-        c.fillStyle = '#2c13162e'
-        c.fillRect(x - 10 + i * 7, 0, i === 3 ? 13 : 8, h)
-      }
-    }
-    grain(c, w, h, 22300)
-    c.globalCompositeOperation = 'destination-out'
-    for (let i = 0; i < 1800; i++) {
-      c.beginPath()
-      c.ellipse(
-        i % 2 ? rand() * w : i % 4 ? 0 : w,
-        i % 2 ? (i % 3 ? h : 0) : rand() * h,
-        rand() * 30,
-        rand() * 78,
-        0,
-        0,
-        Math.PI * 2
-      )
-      c.fill()
-    }
-  })
-  const mat = lit(map, sand ? 0.93 : 0.49, 0.02, 0.13)
-  mat.alphaTest = 0.43
-  mat.envMapIntensity = 0.87
-  return mat
-}
-
-export function roadFeatures(track, strip) {
+export function roadFeatures(track, strip, owner, light) {
   const boost = flat(texture(384, 768, (c, w, h) => arrows(c, w, h, '#22edff')))
   const ramp = flat(texture(384, 768, (c, w, h) => arrows(c, w, h, '#ffb627')))
   const metal = lit(
@@ -287,11 +242,13 @@ export function roadFeatures(track, strip) {
     strip(ramp, x - 2.1, x + 2.1, climb, climb, s - 12, s, 1, 0.84)
     for (const d of [-2.1, 2.1]) strip(metal, x + d, x + d, -0.02, climb, s - 12, s)
   }
-  const patch = patches(track)
+  if (track.id !== 'nami') {
+    owner.userData.gravel = looseSurface(owner, track, light)
+    return
+  }
+  const patch = standingWater()
   for (const { s, x } of track.dirt) {
-    if (track.id === 'nami') {
-      const { half, span, step, orientation } = pool
-      strip(patch, x - half, x + half, 0.019, 0.019, s - span, s + span, orientation(s), step)
-    } else strip(patch, x - 2.5, x + 2.5, 0.034, 0.034, s - 9, s + 9, 1, 0.84)
+    const { half, span, step, orientation } = pool
+    strip(patch, x - half, x + half, 0.019, 0.019, s - span, s + span, orientation(s), step)
   }
 }
