@@ -445,3 +445,36 @@ test('right stick and triggers inspect a parked car without steering, including 
   assert.equal(state.steer, 0)
   assert.equal(calls.length, before)
 })
+
+test('scrolling the driver list to either end returns the D-pad to the room controls', () => {
+  const { doc, button, step, press } = fixture()
+  doc.body.dataset.view = 'lobby'
+  const roster = button('drivers', 0, 50)
+  roster.classList.contains = key => key === 'book'
+  roster.clientHeight = 100
+  let offset = 0
+  Object.defineProperty(roster, 'scrollTop', {
+    get: () => offset,
+    set: n => {
+      offset = Math.max(0, Math.min(55, n))
+    }
+  })
+  const invite = button('copy', 0, 0),
+    start = button('start', 0, 100)
+  doc.items = [invite, roster, start]
+  step()
+  press(12)
+  assert.equal(doc.activeElement, roster)
+  press()
+  press(12)
+  assert.equal(doc.activeElement, invite)
+  press()
+  press(13)
+  press()
+  press(13)
+  assert.equal(doc.activeElement, roster)
+  assert.equal(offset, 55)
+  press()
+  press(13)
+  assert.equal(doc.activeElement, start)
+})

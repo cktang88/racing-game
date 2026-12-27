@@ -44,6 +44,8 @@ function direction(mask, x, y, previous) {
   return Math.abs(x) > Math.abs(y) ? Math.sign(x) : Math.sign(y) * 2
 }
 
+export { controls, initial, neighbor }
+
 const selector = 'button,input,select,textarea,[tabindex="0"]'
 function controls(root) {
   return [...root.querySelectorAll(selector)].filter(
@@ -264,8 +266,9 @@ export function createGamepad({
     } else if (dir) {
       if (Math.abs(dir) === 1 && adjust(el, dir)) return
       if (Math.abs(dir) === 2 && el.classList.contains('book')) {
+        const top = el.scrollTop
         el.scrollTop += Math.sign(dir) * el.clientHeight * 0.55
-        return
+        if (el.scrollTop !== top) return
       }
       focus(neighbor(items, el, dir))
     }
