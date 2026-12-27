@@ -3,7 +3,7 @@ import test from 'node:test'
 import { Object3D, Vector3 } from 'three'
 import { alignToRoad } from '../client/road-pose.js'
 import { axles } from '../client/car-curves.js'
-import { createRace, DT, stepRace } from '../shared/sim.js'
+import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
 import { solveChassis, suspension, wheelMotion } from '../shared/vehicle.js'
 import { JUMP } from '../shared/surfaces.js'
 import { TRACKS } from '../shared/track.js'
@@ -126,4 +126,60 @@ test('hops pitch smoothly and clear the road even with the trike rear axle and s
       }
       assert.ok(peak > 0.1 && !car.air)
     }
+})
+
+test('a trike entering or leaving a launcher keeps its rear tyre above the deck', () => {
+  const model = rig()
+  for (const track of Object.values(TRACKS))
+    for (const ramp of track.ramps) {
+      const car = createRace([{ id: 'd', chassis: 'trike' }], track.id).cars[0]
+      Object.assign(car, { s: ramp.s - JUMP.run - 3, x: ramp.x, v: 65 })
+      const spring = suspension()
+      let entered = false,
+        launched = false
+      for (let i = 0; i < 36; i++) {
+        predictCar(car, { gas: true, steer: (ramp.x - car.x) * 0.48 })
+        const p = track.sample(car.s, car.x)
+        alignToRoad(model, car, p, track)
+        solveChassis(spring, car, p.curvature, DT)
+        const { travel } = wheelMotion(spring, car, 0, 2.05, 0.399)
+        const wheel = new Vector3(0, travel, 2.05).applyQuaternion(model.quaternion).add(model.position)
+        const s = station(track, wheel, car)
+        if (s > ramp.s) break
+        const d = s - ramp.s + JUMP.run
+        const rise = d > 0 ? 0.033 + (d * JUMP.height) / JUMP.run : 0
+        const gap = wheel.y - track.sample(s).y - rise
+        assert.ok(gap > -0.023, track.id + ' station ' + s + ' gap ' + gap)
+        if (d < 0 && car.lift > 0) entered = true
+        if (car.air) launched = true
+      }
+      assert.ok(entered && launched)
+    }
+})
+
+test('firing a hop halfway up a ramp preserves wheel clearance and the launch angle', () => {
+  const track = TRACKS.caldera
+  const ramp = track.ramps[1]
+  for (const [v, x, z] of [
+    [65, 1.038, -1.405],
+    [25, 0, 2.05]
+  ]) {
+    const race = createRace([{ id: 'd', chassis: 'trike' }], track.id)
+    const car = race.cars[0]
+    const model = rig()
+    const spring = suspension()
+    Object.assign(car, { s: ramp.s - 6, x: ramp.x, lift: JUMP.height / 2, v, item: 'hop' })
+    alignToRoad(model, car, track.sample(car.s, car.x), track)
+    const start = model.rotation.x
+    stepRace(race, { d: { use: true } })
+    const p = track.sample(car.s, car.x)
+    alignToRoad(model, car, p, track)
+    solveChassis(spring, car, p.curvature, DT)
+    assert.ok(car.air && Math.abs(model.rotation.x - start) < 0.04)
+    const { travel } = wheelMotion(spring, car, x, z, 0.399)
+    const wheel = new Vector3(x, travel, z).applyQuaternion(model.quaternion).add(model.position)
+    const s = station(track, wheel, car)
+    const rise = 0.033 + ((s - ramp.s + JUMP.run) * JUMP.height) / JUMP.run
+    assert.ok(wheel.y - track.sample(s).y - rise > -0.023)
+  }
 })
