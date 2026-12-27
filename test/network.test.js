@@ -243,6 +243,15 @@ test('finish grace counts down and a reservation survives an immediate rematch',
   assert.ok((await back.next('frame')).ticks < 0)
 })
 
+// A busy server can send a countdown frame while the clients load the grid.
+async function winningFrame(host) {
+  let packet
+  do {
+    packet = await host.next('frame')
+  } while (!packet.cars[0].finish)
+  return packet
+}
+
 test('the room gives a final-lap driver 24 seconds from the flag and records a late finish', limit, async t => {
   const { host, friend, room } = await pair(t)
   host.send('start')
@@ -256,7 +265,7 @@ test('the room gives a final-lap driver 24 seconds from the flag and records a l
   rival.stats.laps = [30]
   room.race.time = 55
   room.ticks = 55 * 60
-  const flag = await host.next('frame')
+  const flag = await winningFrame(host)
   assert.ok(flag.remaining > 23 && flag.remaining <= 24)
   assert.ok(winner.finish !== null)
   assert.equal(room.deadline, winner.finish + 24)
@@ -293,7 +302,7 @@ test('a reserved final lap keeps its window until the substitute crosses', limit
   rival.stats.laps = [30]
   room.race.time = 55
   room.ticks = 55 * 60
-  const flag = await host.next('frame')
+  const flag = await winningFrame(host)
   assert.ok(flag.remaining > 23 && flag.remaining <= 24)
   assert.ok(flag.cars[1].bot)
   rival.s = end - 0.1
@@ -322,7 +331,7 @@ test('the last final-lap finish can end the wait for a parked guest', limit, asy
   rival.stats.laps = [30]
   room.race.time = 55
   room.ticks = 55 * 60
-  const flag = await host.next('frame')
+  const flag = await winningFrame(host)
   assert.ok(flag.remaining > 23 && flag.remaining <= 24)
   room.race.time = winner.finish + 18
   room.ticks += 18 * 60
@@ -345,7 +354,7 @@ test('an unfinished final lap cannot extend the original room deadline', limit, 
   rival.stats.laps = [75]
   room.race.time = 139.5
   room.ticks = 139.5 * 60
-  const flag = await host.next('frame')
+  const flag = await winningFrame(host)
   assert.ok(flag.remaining > 0 && flag.remaining < 0.5)
   assert.equal(room.deadline, 140)
   const results = await host.next('results')

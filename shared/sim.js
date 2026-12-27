@@ -19,7 +19,12 @@ export const { pads: PADS, ramps: RAMPS, dirt: MUD } = TRACKS.lido
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n))
 const decay = (n, dt) => Math.max(0, n - dt)
 function standings(cars) {
-  const sorted = [...cars].sort((a, b) => (a.finish ?? Infinity) - (b.finish ?? Infinity) || b.s - a.s)
+  const sorted = [...cars].sort((a, b) => {
+    if (a.finish === null && b.finish === null) return b.s - a.s
+    // Keep the order entering the line on an exact timing tie. The cars
+    // continue rolling for the camera after their finishing times freeze.
+    return (a.finish ?? Infinity) - (b.finish ?? Infinity) || a.rank - b.rank
+  })
   sorted.forEach((car, index) => {
     car.rank = index + 1
   })

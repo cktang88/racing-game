@@ -200,6 +200,28 @@ test('finish times resolve sub-tick margins and post-race driving cannot reorder
   assert.equal(slow.rank, 1)
 })
 
+test('an exact finish tie holds its order while a phased car rolls past on turbo', () => {
+  const race = raceWith('magnet', 'magnet', 'magnet')
+  const [a, b] = race.cars
+  race.time = 53
+  for (const car of [a, b]) {
+    Object.assign(car, { s: LENGTH * LAPS - 0.05, x: 0, v: 70, phase: 1.7 })
+    car.stats.laps = [26]
+  }
+  // Deliberately put the previous leader second in the input array.
+  a.rank = 2
+  b.rank = 1
+  a.turbo = 1
+  stepRace(race)
+  assert.ok(a.finish)
+  assert.equal(a.finish, b.finish)
+  assert.equal(b.rank, 1)
+  advance(race, 120)
+  assert.ok(a.s > b.s + 5)
+  assert.equal(b.rank, 1)
+  assert.equal(a.rank, 2)
+})
+
 test('a full AI field completes two laps deterministically with passes and item use', () => {
   const race = createRace()
   const replay = createRace()
