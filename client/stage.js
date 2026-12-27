@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { addFans } from './trackside.js'
 import { filterShadow } from './tent-shadow.js'
 import { LIDO_SUN, CALDERA_SUN } from './daylight.js'
 import { readProbe } from './probe.js'
@@ -49,6 +50,7 @@ export function createStage(scene, skyLight, sun, software) {
     group,
     time,
     animate,
+    fans,
     reflections,
     weather,
     mirror,
@@ -90,6 +92,7 @@ export function createStage(scene, skyLight, sun, software) {
     animate = night
       ? addNami(group, track, reflections.source)
       : (desert ? addCaldera : addScenery)(group, track, software)
+    fans = addFans(group, track)
     mirror = night ? wetMirrors(group, track) : null
     if (!software) setEnvironment(scene, group, group.environment)
     scene.environmentIntensity = group.environmentIntensity
@@ -114,6 +117,7 @@ export function createStage(scene, skyLight, sun, software) {
   function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {
     time.value += dt
     animate?.(time.value, dt, camera, scale, sunMap)
+    fans(time.value, camera, scale, calm, sunMap)
     group.userData.cullRoad(camera)
     group.userData.signals(race?.gridTicks, camera, time.value)
     group.userData.gravel?.(camera)

@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { TRACKS } from '../shared/track.js'
+import { addFans } from '../client/trackside.js'
+
+test('galleries keep spectators off the road and animate only in view', t => {
+  const brush = new Proxy({}, { get: () => () => brush })
+  const old = globalThis.document
+  globalThis.document = { createElement: () => ({ getContext: () => brush }) }
+  t.after(() => {
+    if (old) globalThis.document = old
+    else delete globalThis.document
+  })
+  const cam = new T.PerspectiveCamera(52, 16 / 9, 0.12, 720)
+  for (const track of Object.values(TRACKS)) {
+    const root = new T.Group()
+    const update = addFans(root, track)
+    let draws = 0,
+      triangles = 0
+    root.traverse(m => {
+      if (!m.isMesh) return
+      draws++
+      triangles += m.geometry.index.count / 3
+      assert.ok(Number.isFinite(m.geometry.boundingSphere.radius), m.name)
+    })
+    assert.ok(draws <= 6 && triangles <= 15000, track.id)
+    assert.equal(root.children.length, 2)
+    for (const stand of root.children) {
+      const crowd = stand.getObjectByName('Cheering section')
+      const bounds = crowd.geometry.boundingBox
+      // Project each road edge into the gallery's local frame. The road is
+      // nearest the front rail, which runs on the local x axis.
+      for (let s = -60; s < 80; s += 0.5) {
+        for (const side of [-1, 1]) {
+          const p = track.sample(s, side * track.edge(s, side))
+          const q = stand.worldToLocal(new T.Vector3(p.x, p.y, p.z))
+          assert.ok(bounds.distanceToPoint(q) > 2, track.id + ' ' + stand.name)
+        }
+      }
+      const look = distance => {
+        cam.position.copy(stand.localToWorld(new T.Vector3(0, 2.5, distance)))
+        cam.lookAt(stand.localToWorld(new T.Vector3(0, 2.5, -1)))
+      }
+      look(12)
+      const pose = (time, calm) => {
+        update(time, cam, 1, calm)
+        return crowd.morphTargetInfluences.slice()
+      }
+      assert.notDeepEqual(pose(0, false), pose(0.2, false))
+      assert.ok(stand.visible && crowd.visible)
+      assert.deepEqual(pose(0.3, true), pose(1.2, true))
+      look(132)
+      update(2, cam, 1, false)
+      assert.ok(stand.visible && !crowd.visible)
+      look(200)
+      update(3, cam, 1, false)
+      assert.equal(stand.visible, false)
+    }
+  }
+})
