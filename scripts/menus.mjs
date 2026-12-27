@@ -59,6 +59,7 @@ try {
   await page.waitForFunction(() => window.renderUI)
   await page.evaluate(async () => {
     const { ui, settings } = window.renderUI
+    const { controls, initial, neighbor } = await import('/client/gamepad.js')
     const driver = {
       name: 'MMMMMMMMMMMMMM',
       track: 'nami',
@@ -81,6 +82,7 @@ try {
     const screens = {
       home: () => ui.home(driver),
       solo: () => ui.solo('nami', 'legend', cup, { legend: 4 }),
+      'solo-new': () => ui.solo('caldera', 'tour', null, {}),
       garage: () => ui.garage(driver),
       'garage-paint': () =>
         ui.garage(
@@ -98,7 +100,8 @@ try {
         ),
       'garage-inspect': () => ui.garage(driver, { view: 'hero', full: true }),
       multi: () => ui.friends('', 'caldera'),
-      lobby: () => ui.lobby(room, '0')
+      lobby: () => ui.lobby(room, '0'),
+      'lobby-guest': () => ui.lobby(room, '6')
     }
     for (const name of ['rivals', 'circuits', 'abilities', 'help', 'settings', 'name', 'pause']) {
       screens[name] = () =>
@@ -125,6 +128,36 @@ try {
         if (!box.height || !box.width) continue
         if (box.left < -2 || box.right > innerWidth + 2)
           issues.push('button ' + (b.dataset.act ?? b.className) + ' extends off screen')
+      }
+      // Every choice must have a route from the initial focus using just
+      // four directions. Do not rely on Tab or shoulder buttons as a fallback.
+      if (
+        [
+          'home',
+          'solo',
+          'solo-new',
+          'multi',
+          'lobby',
+          'lobby-guest',
+          'rivals',
+          'circuits',
+          'abilities'
+        ].includes(name)
+      ) {
+        const items = controls(modal.open ? modal : document.body)
+        const start = initial(items, name.split('-')[0])
+        if (!start) issues.push('no initial control')
+        const reached = new Set(start ? [start] : [])
+        for (const item of reached) {
+          for (const dir of [-2, -1, 1, 2]) {
+            const next = neighbor(items, item, dir)
+            if (next) reached.add(next)
+          }
+        }
+        for (const item of items) {
+          if (!reached.has(item))
+            issues.push('unreachable control ' + (item.dataset.act || item.id || item.outerHTML.slice(0, 80)))
+        }
       }
       if (name === 'home') {
         const modes = owner.querySelector('nav').getBoundingClientRect()
