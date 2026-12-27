@@ -125,3 +125,21 @@ test('reduced motion bypasses steering roll, boost and crash shake, including th
   assert.ok(camera.matrixWorld.equals(shot))
   assert.ok(Number.isFinite(focus.length()))
 })
+
+test('on a tall phone the close lens stays closer than chase, including the tall wing', () => {
+  const track = TRACKS.lido
+  const c = createRace([], track.id).cars[0]
+  Object.assign(c, { s: 511, x: -2, v: 55 })
+  for (const aspect of [1 / 3, 390 / 844, 0.5])
+    for (const chassis of ['street', 'lift']) {
+      c.chassis = chassis
+      c.aero = chassis === 'lift' ? 'wing' : 'sport'
+      const widths = views.map(view => {
+        const { update, project } = fixture(track, aspect, view)
+        update(c)
+        return project(1, 0.87, 1.9).x - project(-1, 0.87, 1.9).x
+      })
+      const [chase, close, wide] = widths
+      assert.ok(close > chase && chase > wide)
+    }
+})

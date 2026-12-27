@@ -37,7 +37,7 @@ export function chaseCamera(camera, focus) {
       (c.aero === 'wing' ? 0.67 : c.aero === 'fin' ? 0.35 : 0)
     // Keep the rear wheels in view on very tall phones. Split the
     // correction between boom length and FOV to limit distortion.
-    const tight = max(1, (distance < 0 ? 0.545 : 0.49) / max(0.28, camera.aspect))
+    const tight = max(1, (distance < 0 ? 0.51 : 0.49) / max(0.28, camera.aspect))
     const tilt = c.tilt || 0
     camera.clearViewOffset()
     const degrees = 50 + portrait * 18 + (calm ? 2 : c.v * 0.043) + nitro * 5.5 + distance * 1.6
