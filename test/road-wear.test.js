@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import * as T from 'three'
-import { TRACKS } from '../shared/track.js'
+import { TRACKS, CUT_CENTER } from '../shared/track.js'
 import { ribbons, roadSections } from '../client/ribbons.js'
 import { wearAtlas, roadWear } from '../client/wear.js'
 import { filterShadow } from '../client/tent-shadow.js'
@@ -18,7 +18,7 @@ for (const track of Object.values(TRACKS)) {
       road.strip(asphalt, edge(-1), edge(1), 0, 0, start, end, 1, 1.2, route, true)
     road.flush()
     const g = scene.children[0].geometry
-    const { wearUV, position } = g.attributes
+    const { wearUV, position, uv } = g.attributes
     assert.equal(wearUV.count, position.count)
     let vertex = 0
     for (const { start, end, route } of sections) {
@@ -30,6 +30,14 @@ for (const track of Object.values(TRACKS)) {
           const lateral = wearUV.getX(vertex)
           const distance = wearUV.getY(vertex) * atlas.length - strip.origin
           assert.ok(lateral >= 0 && lateral <= 1)
+          const cut = track.cuts[route - 1]
+          const shifted = lateral + (cut ? (cut.side * CUT_CENTER) / 18 : 0)
+          assert.ok(Math.abs(uv.getX(vertex) - shifted) < 1e-6)
+          if (i === 0 || i === n) {
+            // Both approaches must meet the same dashes, aggregate and seams.
+            const phase = uv.getY(vertex) - (s / track.length) * Math.round(track.length / 18)
+            assert.ok(Math.abs(phase - Math.round(phase)) < 0.00001)
+          }
           assert.ok(Math.abs(distance - s) < 0.0002)
           const p = track.sample(s, (lateral - 0.5) * 18, route)
           assert.ok(Math.hypot(position.getX(vertex) - p.x, position.getZ(vertex) - p.z) < 0.0001)

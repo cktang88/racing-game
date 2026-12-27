@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { wearAtlas } from './wear.js'
 import { roadVisibility } from './road-culling.js'
-import { CUT_WIDTH, HALF_WIDTH, FORK_X } from '../shared/track.js'
+import { CUT_WIDTH, CUT_CENTER, HALF_WIDTH, FORK_X } from '../shared/track.js'
 
 // Batch lane paint, shoulders and deck surfaces by material. Subdivide at
 // junctions so there are no triangles cutting straight across the forks.
@@ -31,6 +31,11 @@ export function ribbons(scene, track) {
     let previous = null,
       travel = 0
     const period = track.length / Math.round(track.length / 18)
+    const cut = route ? track.cuts[route - 1] : null
+    // Meet the same paved lane and the same row of dashes at both
+    // expansion joints. Absorb a whole number of repeats over each spur.
+    const cutPeriod = cut ? (end - start) / period - Math.round((end - start - cut.length) / period) : 0
+    const cutOrigin = cut ? cut.side * CUT_CENTER : 0
     for (let i = 0; i <= n; i++) {
       const t = i / n,
         s = start + (end - start) * t
@@ -51,9 +56,10 @@ export function ribbons(scene, track) {
           y = hL + (hR - hL) * u
         pos.push(p.x + dx * x, p.y + y, p.z + dz * x)
         if (road) {
-          // Constant texel density on both roads. Use the central lane
-          // of the same scan on a spur. Darken at kerbs and overhangs.
-          uv.push(x / 18 + 0.5, (route ? travel : s) / period)
+          uv.push(
+            (x + cutOrigin) / 18 + 0.5,
+            cut ? start / period + (i === n ? 1 : travel / cut.length) * cutPeriod : s / period
+          )
           wear.push(x / 18 + 0.5, (atlas.strips[route].origin + s) / atlas.length)
           const edge = Math.min(Math.abs(l - x), Math.abs(r - x))
           let shade = 0.46 + 0.54 * Math.min(1, edge * (route ? 1 : 0.55))
