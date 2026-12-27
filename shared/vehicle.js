@@ -29,9 +29,12 @@ export function traction(c,k,accel,dt){
   // damped moment so releasing the button does not instantly snap straight.
   const driftAngle=c.drifting?c.steer*.32:0
   const target=Math.atan2(c.vx,Math.max(20,c.v))+.04*c.steer*speed+driftAngle
-  const torque=(target-c.yaw)*162-21*c.yawRate+(front-rear)*.18
-  c.yawRate+=torque*dt
-  c.yaw=clamp(c.yaw+c.yawRate*dt,-.49,.49)
+  const steps=Math.max(1,Math.ceil(dt*60)), h=dt/steps
+  for(let n=0;n<steps;n++){
+    const torque=(target-c.yaw)*162-21*c.yawRate+(front-rear)*.18
+    c.yawRate+=torque*h
+    c.yaw=clamp(c.yaw+c.yawRate*h,-.49,.49)
+  }
   c.lat=relax(c.lat,clamp(curve*.32+lateral*.55,-20,20),12,dt)
   c.long=relax(c.long,accel,10,dt)
 }

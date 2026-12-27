@@ -195,6 +195,7 @@ export function predictCar(car, input = {}, dt = DT) {
     car.x = Math.sign(car.x) * EDGE
     if (!car.railTime && Math.abs(car.vx) > 1) {
       car.v *= 0.91
+      car.long = Math.min(car.long, -18)
       car.vx *= -0.3
     } else car.vx = 0
     car.railTime = 0.45
@@ -262,6 +263,7 @@ function projectiles(race, dt) {
           emit(race, 'block', car, p.type, p.owner)
         } else {
           car.v *= 0.73
+          car.long = -36
           car.hit = 0.55
           car.immunity = 1.55
           car.turbo = 0
