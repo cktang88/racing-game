@@ -88,8 +88,8 @@ export function skidMarks(scene) {
       )
     }
     const wheels = history.get(c.id)
-    const heading = -model.rotation.y - c.yaw
-    const slope = Math.tan(model.rotation.x - c.tilt)
+    const heading = model.userData.roadHeading ?? -model.rotation.y - c.yaw
+    const slope = Math.tan(model.userData.roadPitch ?? model.rotation.x - c.tilt)
     const dx = Math.sin(heading) * slope,
       dz = -Math.cos(heading) * slope
     const base = model.position
@@ -98,7 +98,7 @@ export function skidMarks(scene) {
     for (let i = 0; i < tyres.x.length; i++) {
       const wheel = wheels[i]
       centre.set(tyres.x[i], 0, tyres.z).applyQuaternion(model.quaternion)
-      centre.y = dx * centre.x + dz * centre.z - 0.016
+      centre.y = dx * centre.x + dz * centre.z + 0.019 - (model.userData.clearance ?? 0.035)
       centre.add(base)
       const length = wheel.point.distanceTo(centre)
       const adjacent = wheel.last === frame - 1

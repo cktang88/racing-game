@@ -46,7 +46,7 @@ export function gravel(scene, random = Math.random) {
         .set(sign * (1 + random() * 5), 1.45 + random() * 4.35, -car.v * (0.13 + 0.57 * random()))
         .applyQuaternion(model.quaternion)
       bead.floor = origin.y - 0.076
-      bead.grade = Math.tan(model.rotation.x) * car.v * 0.35
+      bead.grade = Math.tan(model.userData.roadPitch ?? model.rotation.x) * car.v * 0.35
       bead.spin = random() * 21 + 8
       bead.landed = false
       bead.fresh = true

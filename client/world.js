@@ -1,3 +1,4 @@
+import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
 import { roadLight } from './road-light.js'
 import { frameBudget } from './frame-budget.js'
@@ -317,15 +318,12 @@ export function createWorld(canvas, gpu) {
         model.visible = false
         continue
       }
-      here(model, p, 0.035 + c.lift)
-      const slip = c.yaw
-      model.rotation.set(p.pitch + c.tilt, -p.heading - slip, 0, 'YXZ')
+      alignToRoad(model, c, p, track)
       model.userData.update(dt, c.v, c.steer, c.boosting, c.braking)
       animateChassis(model, c, p, dt)
       particles.tick(c, model, dt)
       model.userData.field.visible = c.shield > 0
       model.userData.veil.visible = c.phase > 0
-      model.userData.shadow.visible = c.lift < 0.3
       if (mine) {
         // At the top of a jump we can be entirely above another car.
         // Project our own silhouette so a name cannot cover the windscreen.

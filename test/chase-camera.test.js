@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Euler, PerspectiveCamera, Vector3 } from 'three'
+import { Object3D, PerspectiveCamera, Vector3 } from 'three'
+import { alignToRoad } from '../client/road-pose.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { CUT_CENTER, TRACKS } from '../shared/track.js'
 import { createRace, DT, predictCar } from '../shared/sim.js'
@@ -13,8 +14,7 @@ function fixture(track, aspect = 16 / 9, view = 'chase') {
   const camera = new PerspectiveCamera(50, aspect, 0.12, 720)
   const focus = new Vector3()
   const rig = chaseCamera(camera, focus)
-  const pose = new Euler()
-  const root = new Vector3()
+  const root = new Object3D()
   return {
     ...rig,
     camera,
@@ -22,11 +22,10 @@ function fixture(track, aspect = 16 / 9, view = 'chase') {
     update(c, calm = false, ticks = 330) {
       rig.aim(track, c, DT, ticks * DT, ticks, calm, view)
       const p = track.sample(c.s, c.x, c.route)
-      root.set(p.x, p.y + 0.035 + c.lift, p.z)
-      pose.set(p.pitch + c.tilt, -p.heading - c.yaw, 0, 'YXZ')
+      alignToRoad(root, c, p, track)
     },
     project(x, y, z) {
-      return new Vector3(x, y, z).applyEuler(pose).add(root).project(camera)
+      return new Vector3(x, y, z).applyQuaternion(root.quaternion).add(root.position).project(camera)
     }
   }
 }

@@ -182,8 +182,8 @@ export function impactParticles(scene, flashes, mist) {
   }
 
   function frame(c, model) {
-    const h = -model.rotation.y - c.yaw
-    const p = model.rotation.x - c.tilt
+    const h = model.userData.roadHeading ?? -model.rotation.y - c.yaw
+    const p = model.userData.roadPitch ?? model.rotation.x - c.tilt
     const sh = Math.sin(h),
       ch = Math.cos(h),
       cp = Math.cos(p)

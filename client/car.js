@@ -3078,7 +3078,7 @@ export function createCar(
     brakeGlow.material.opacity = braking ? 0.83 : 0.24
     phase += dt * 39
     if (hover) cabin.position.y = lift + 0.034 * Math.sin(phase * 0.095)
-    spill.userData.update(dt, speed, boosting, car.rotation.z, phase)
+    spill.userData.update(dt, speed, boosting, car.userData.roadPitch == null ? car.rotation.z : 0, phase)
     fire(exhaust, boosting, phase, speed)
   }
   let disposed = false
