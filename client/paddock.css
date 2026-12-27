@@ -1,0 +1,1000 @@
+/* Type and composition follow the road banners. Keep the car exposed between
+   the call sheet and the setup strip. See aimPaddock for the matching lens. */
+body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby']) {
+  --edge: max(4.45vw, env(safe-area-inset-left));
+  --tools-top: max(4.55vh, env(safe-area-inset-top));
+  --text: clamp(13px, min(1.42vw, 2.33vh), 28px);
+  --plate: #0a182c;
+  --rule: #d0e6ff50;
+  --foam: #91f4f9;
+}
+body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby']) #tools {
+  top: var(--tools-top);
+  right: max(3.88vw, env(safe-area-inset-right));
+  font-size: var(--text);
+  gap: 2px;
+  transform: skew(-12deg);
+}
+body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby'])
+  #tools
+  button:not(:hover) {
+  background: #081326de;
+}
+body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby']) #tools .driver {
+  margin-right: 0.38em;
+  border-left-color: #ff5732;
+}
+body[data-view='home'] #wash {
+  background:
+    linear-gradient(102deg, #041024f2, #041327a8 21%, transparent 48%),
+    linear-gradient(0deg, #030a17fa, transparent 32%), linear-gradient(#04132742, transparent 16%);
+}
+.home,
+.spec,
+.panel.paddock {
+  font-size: var(--text);
+  left: var(--edge);
+  position: fixed;
+}
+.home {
+  top: 9vh;
+  bottom: 20vh;
+  width: min(37.8vw, 71vh, 40em);
+  display: grid;
+  align-items: center;
+  grid-template-rows: auto 1fr;
+}
+.home h1 {
+  transform: translateX(-0.05em);
+}
+.home h1 img {
+  width: 100%;
+  display: block;
+  filter: drop-shadow(0.02em 0.1em 0 #0312279c) drop-shadow(0.02em 0.15em 0.44em #0d142d5e);
+}
+.edition {
+  text-transform: uppercase;
+  font:
+    900 max(10px, min(1.04vw, 1.96vh)) / 1 Barlow,
+    sans-serif;
+  letter-spacing: 0.273em;
+  margin: 0.65em 8% 0 1%;
+  display: flex;
+  align-items: center;
+  gap: 0.88em;
+  text-shadow: 0 0.16em 0.25em #051225;
+}
+.edition:before,
+.edition:after {
+  content: '';
+  height: 0.44em;
+  flex: 1;
+  transform: skewX(-21deg);
+  background: linear-gradient(
+    90deg,
+    var(--foam) 12%,
+    transparent 12% 17%,
+    #fff 17% 29%,
+    transparent 29% 34%,
+    #ff4925 34% 46%,
+    transparent 46% 51%,
+    white 51%
+  );
+}
+.edition:after {
+  background: white;
+}
+.home nav {
+  display: grid;
+  gap: 0.42em;
+  width: min(82%, 22em);
+  margin-left: min(1.46em, 2vw);
+  font-size: min(1em, 1.3vw);
+  transform: skew(-12deg);
+}
+.home .action,
+.paddock .action {
+  font-size: 1.83em;
+  letter-spacing: -0.015em;
+  justify-content: start;
+  gap: 0.52em;
+  padding: 0.45em 0.58em 0.46em 0.69em;
+  text-align: left;
+  background: linear-gradient(90deg, var(--plate), #0a192ecf);
+  text-shadow: 0 0.07em 0.1em #06112155;
+  min-width: 0;
+  border-left: 0.14em solid #deecff89;
+  transform: none;
+  transition: transform 0.17s;
+}
+.home .action > *,
+.paddock .action > * {
+  transform: skewX(12deg);
+}
+.home .action svg:first-child,
+.online .action svg:first-child {
+  width: 1.32em;
+  height: 1.2em;
+}
+.home .action small,
+.online .action small {
+  color: #c5d7eb;
+  display: block;
+  font: 700 max(11px, 0.455em) / 1.2 Barlow;
+  margin-top: 0.22em;
+  text-transform: none;
+  letter-spacing: 0.015em;
+}
+.home .action.hot,
+.paddock .action.hot {
+  --plate: #f53a16;
+  background:
+    linear-gradient(112deg, transparent 64%, #fff1 64% 78%, transparent 78%),
+    linear-gradient(102deg, #ff5422, #eb2d16 82%);
+  border-color: white;
+  box-shadow: 0 0.16em 0.52em #0c0a1330;
+}
+.home .action.hot {
+  font-size: 2.11em;
+  padding-block: 0.53em;
+  margin: 0 -0.48em 0.04em 0;
+}
+.home .hot small,
+.online .hot small {
+  color: white;
+}
+.home .action:is(:hover, :focus-visible, [data-gamepad-focus]),
+.paddock .action:is(:hover, :focus-visible, [data-gamepad-focus]) {
+  --plate: white;
+  color: #081324;
+  background: #fff;
+  text-shadow: none;
+  border-color: var(--hot);
+}
+.home .action:is(:hover, :focus-visible, [data-gamepad-focus]) {
+  transform: translateX(0.2em);
+}
+.home .action:is(:hover, :focus-visible, [data-gamepad-focus]) small,
+.online .action:is(:hover, :focus-visible, [data-gamepad-focus]) small {
+  color: #293954;
+}
+
+.spec {
+  right: max(4.45vw, env(safe-area-inset-right));
+  bottom: max(4.66vh, env(safe-area-inset-bottom));
+  border-block: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: 1.06fr 0.82fr 1.08fr;
+  align-items: stretch;
+  background: linear-gradient(108deg, #0b1a31ed, #081428be);
+  box-shadow: 0 4px 1em #02061054;
+}
+.spec .circuit-bar {
+  gap: 0.77em;
+}
+.spec .circuit-bar .route {
+  width: 29%;
+}
+.model-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  padding-inline: 0.88em;
+  border-inline: 1px solid var(--rule);
+}
+.model-pick h2 {
+  text-align: center;
+  letter-spacing: 0;
+  font-size: 1.92em;
+  line-height: 1;
+  white-space: nowrap;
+  min-width: 4.75em;
+}
+.model-pick small {
+  font: 900 max(10px, 0.345em) / 1.2 Barlow;
+  display: block;
+  color: var(--foam);
+  letter-spacing: 0.104em;
+  margin-top: 0.38em;
+}
+.model-pick .square {
+  min-width: 2.52em;
+  height: 2.52em;
+  transform: skewX(-9deg);
+  background: #edfbff13;
+  border: 1px solid var(--rule);
+  flex: 0 0 auto;
+}
+.model-pick .square:hover {
+  background: white;
+}
+.model-pick .square svg {
+  transform: skewX(9deg);
+}
+.spec .trait {
+  font-size: 1em;
+  gap: 0.74em;
+  padding: 0.76em 1em 0.76em 1.5em;
+  border-left: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  row-gap: 0.22em;
+  min-width: 0;
+  background: none;
+}
+.spec .trait:hover {
+  background: #243957;
+}
+.spec .trait svg:first-child {
+  grid-row: 1/3;
+  color: var(--foam);
+  width: 2.1em;
+  height: 2.1em;
+}
+.spec .trait svg:last-child {
+  grid-column: 3;
+  grid-row: 1/3;
+  width: 1.35em;
+}
+.spec .trait b {
+  font-size: 1.45em;
+  align-self: end;
+  line-height: 0.98;
+  letter-spacing: 0.008em;
+}
+.spec .trait b::before {
+  content: 'Power';
+  display: inline-block;
+  margin-right: 0.75em;
+  font: 900 max(10px, 0.45em) / 1 Barlow;
+  color: var(--foam);
+  letter-spacing: 0.08em;
+}
+.spec .trait span {
+  color: #dae7f3;
+  font-size: max(12px, 0.82em);
+  align-self: start;
+}
+
+/* Use a single slanted column for race settings so the bodywork stays visible. */
+body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
+  background:
+    linear-gradient(95deg, #041020fc, #061226ec 29%, #061326ad 35%, transparent 50%),
+    linear-gradient(0deg, #0411208a, transparent 27%);
+}
+.panel.paddock {
+  --gutter: clamp(0.58em, 1.68vh, 1.16em);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gutter);
+  top: 50%;
+  width: min(37.15vw, 30em);
+  left: calc(var(--edge) - 0.7em);
+  padding: 0.56em 0.78em;
+  max-height: 95vh;
+  grid-auto-rows: max-content;
+  text-shadow: 0 1px 3px #0005;
+}
+.paddock header {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.85em;
+  margin-bottom: 0.27em;
+}
+.paddock .back {
+  font: 700 max(13px, 1em) / 1 var(--sport);
+  min-height: 2em;
+  letter-spacing: 0.1em;
+}
+.paddock h2 {
+  font-size: 3.44em;
+  margin: 0;
+  padding-right: 0.12em;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.22em;
+}
+.paddock h2::after {
+  content: '';
+  transform: skewX(-15deg);
+  height: 0.16em;
+  width: 0.63em;
+  margin-bottom: 0.09em;
+  background: linear-gradient(
+    90deg,
+    var(--foam) 25%,
+    transparent 25% 35%,
+    white 35% 60%,
+    transparent 60% 70%,
+    var(--hot) 70%
+  );
+}
+.paddock .action {
+  width: 98%;
+  margin-left: 1%;
+  transform: skewX(-10deg);
+  font-size: 1.68em;
+  min-height: 2.03em;
+  padding-block: 0.38em;
+}
+.paddock .action.hot {
+  font-size: 1.93em;
+}
+.paddock .action:is(:hover, :focus-visible, [data-gamepad-focus]) {
+  transform: skewX(-10deg) translateX(0.08em);
+}
+.paddock p {
+  color: #d4e3f2;
+  font-size: max(12px, 0.9em);
+}
+.paddock p,
+.paddock .action small {
+  line-height: 1.25;
+}
+.online .race-choice {
+  padding-block: 1.25em 0.4em;
+  display: grid;
+  gap: 0.72em;
+}
+.online .private {
+  border-top: 1px solid var(--rule);
+  padding-top: 1.45em;
+}
+.online #join {
+  margin-top: 1.5em;
+  gap: 0.53em;
+}
+.online label {
+  font: 700 max(13px, 1.1em) var(--sport);
+  letter-spacing: 0.1em;
+}
+.online .field {
+  height: 3.2em;
+}
+.online input {
+  font-size: max(16px, 1em);
+  background: #07162dc4;
+}
+.online input::placeholder {
+  color: #b8c8ddeb;
+}
+.online .field .square {
+  font-size: 1em;
+  min-width: 3.25em;
+  height: auto;
+  background: #edfaff;
+  color: #0a192e;
+}
+.online .field .square:hover {
+  background: var(--foam);
+}
+.race-room .roomcode {
+  width: 100%;
+  padding: 0.34em 1em;
+  gap: 0.86em;
+  background: #20344bce;
+  border-left: 0;
+  color: #bcd2ef;
+  font: 700 1em var(--sport);
+}
+.race-room .roomcode b {
+  color: white;
+  font-style: italic;
+  font-size: 2em;
+}
+.race-room .roomcode span {
+  margin-left: auto;
+  color: var(--foam);
+}
+.race-room .roomcode:hover {
+  background: #334966;
+}
+.race-room h3,
+.standby {
+  padding: 0.5em 0;
+  border-bottom: 1px solid var(--rule);
+}
+.race-room h3 #wait {
+  color: var(--foam);
+}
+.entrants p {
+  margin: 0 0 0.6em;
+}
+.entrants ol {
+  scrollbar-width: thin;
+  scrollbar-color: #7792ae transparent;
+  grid-auto-rows: max-content;
+}
+.entrants ol:focus-visible {
+  outline: 2px solid var(--foam);
+  outline-offset: 2px;
+}
+.entrants li:nth-child(odd):not(.self) {
+  background: #152e46d4;
+}
+.race-room .grid-tip {
+  font-size: max(12px, 0.815em);
+  max-width: 33em;
+}
+.race-room:has(li:nth-child(5)) .grid-tip {
+  display: none;
+}
+@media (max-height: 540px) {
+  .race-room .grid-tip {
+    display: none;
+  }
+}
+.entrants li {
+  padding: 0.255em 0.62em;
+  gap: 0.58em;
+  font-weight: 700;
+  min-width: 0;
+  background: #0b1e38d4;
+}
+.entrants li strong {
+  min-width: 1.2em;
+  color: var(--paint);
+}
+.entrants li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.entrants li b {
+  font-size: max(10px, 0.61em);
+  color: var(--foam);
+}
+.entrants li small {
+  font: 700 max(12px, 1em) / 1 var(--sport);
+  text-transform: uppercase;
+  flex: none;
+  color: #d5e3f4;
+}
+.entrants .self {
+  background: #fff;
+  color: #07131f;
+  text-shadow: none;
+}
+.entrants .self :is(b, small, strong) {
+  color: #26344a;
+}
+
+@media (min-aspect-ratio: 98/100) and (max-width: 1120px) {
+  .spec {
+    grid-template-columns: 1fr 0.87fr 1.12fr;
+  }
+  .spec .circuit-info {
+    display: none;
+  }
+  .spec .circuit-bar .route {
+    width: 35%;
+  }
+  .spec .trait {
+    padding-inline: 0.82em 0.7em;
+  }
+  .model-pick {
+    padding-inline: 0.7em;
+    gap: 0.4em;
+  }
+  .panel.paddock {
+    width: 39.3vw;
+    left: 2.86vw;
+  }
+}
+@media (min-aspect-ratio: 98/100) and (max-width: 900px), (min-aspect-ratio: 98/100) and (max-height: 535px) {
+  body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby']) {
+    --edge: max(3.45vw, env(safe-area-inset-left));
+    --tools-top: max(3.65vh, env(safe-area-inset-top));
+    --text: clamp(11px, min(1.66vw, 2.94vh), 14px);
+  }
+  .home {
+    top: 9vh;
+  }
+  .home nav {
+    width: 85%;
+    margin-left: 1.38em;
+    font-size: min(1em, 1.42vw);
+  }
+  .home .action small {
+    font-size: max(10px, 0.52em);
+  }
+  .home .action {
+    gap: 0.36em;
+  }
+  body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby'])
+    #tools
+    .driver
+    span {
+    max-width: min(8.62em, calc(52vw - 16em));
+  }
+  .home .action.hot {
+    margin-right: 0;
+  }
+  .home .action.hot {
+    font-size: 1.94em;
+  }
+  .spec {
+    right: var(--edge);
+    grid-template-columns: 1fr 0.88fr 0.97fr;
+  }
+  .spec .circuit-bar {
+    gap: 0.62em;
+    padding-right: 0.48em;
+  }
+  .spec .trait {
+    gap: 0.52em;
+  }
+  .spec .trait b:before {
+    display: block;
+    margin-bottom: 0.26em;
+  }
+  .spec .trait span {
+    display: none;
+  }
+  .spec .trait b {
+    grid-row: 1/3;
+    align-self: center;
+  }
+  .spec .circuit-bar .route {
+    width: 29%;
+  }
+  .model-pick {
+    gap: 0.28em;
+  }
+  .model-pick h2 {
+    font-size: 1.67em;
+  }
+  .panel.paddock {
+    width: 42.5vw;
+    left: 1.62vw;
+  }
+  .paddock h2 {
+    font-size: 2.9em;
+  }
+  .paddock .circuit-info {
+    display: none;
+  }
+}
+@media (min-aspect-ratio: 98/100) and (max-height: 630px) {
+  .panel.paddock {
+    --gutter: 0.75em;
+  }
+  .paddock header {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+  }
+  .paddock h2 {
+    font-size: 2.47em;
+  }
+  .paddock h2:after {
+    display: none;
+  }
+  .paddock .action {
+    padding-block: 0.18em;
+    min-height: 1.91em;
+    font-size: 1.58em;
+  }
+  .paddock .action.hot {
+    font-size: 1.75em;
+  }
+  .paddock .circuit-bar .route {
+    min-height: 4.2em;
+  }
+  .paddock .back {
+    font-size: 12px;
+  }
+  .race-room li {
+    padding-block: 0.25em;
+  }
+  .online .action {
+    padding-block: 0.4em;
+  }
+}
+@media (min-aspect-ratio: 98/100) and (max-height: 535px), (min-aspect-ratio: 98/100) and (max-width: 660px) {
+  .home {
+    width: min(39.5vw, 72vh);
+    top: 10vh;
+    bottom: 21vh;
+  }
+  .home nav {
+    width: 82%;
+    font-size: min(1em, 1.79vw);
+  }
+  .panel.paddock {
+    padding-block: 0.36em;
+  }
+  .home .action {
+    font-size: 1.48em;
+    min-height: 2.15em;
+  }
+  .home .action.hot {
+    font-size: 1.79em;
+  }
+  .home .action small {
+    display: none;
+  }
+  .edition {
+    font-size: 8px;
+    letter-spacing: 0.17em;
+  }
+  .spec {
+    bottom: max(3vh, env(safe-area-inset-bottom));
+  }
+  .spec .circuit-bar .route {
+    min-height: 4em;
+  }
+  .spec .circuit-bar {
+    gap: 0.36em;
+    padding-right: 0.25em;
+  }
+  .spec .circuit-bar strong,
+  .paddock .circuit-bar strong {
+    font-size: 1.31em;
+  }
+  .spec .circuit-bar small {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+  .spec .circuit-bar .silhouette {
+    height: 2.84em;
+  }
+  .spec .trait {
+    padding: 0.4em 0.38em;
+  }
+  .spec .trait svg:first-child {
+    width: 1.75em;
+  }
+  .spec .trait b {
+    font-size: 1.32em;
+  }
+  .spec .trait b:before {
+    font-size: 9px;
+  }
+  .model-pick {
+    gap: 0;
+    padding-inline: 0.38em;
+  }
+  .model-pick h2 {
+    font-size: 1.38em;
+    min-width: 5.27em;
+  }
+  .model-pick small {
+    font-size: 9px;
+    letter-spacing: 0.05em;
+  }
+  .panel.paddock {
+    --gutter: 0.5em;
+    width: 43vw;
+    left: 1.12vw;
+  }
+  .paddock h2 {
+    font-size: 2.2em;
+  }
+  .paddock .circuit-bar .route,
+  .paddock .circuit-bar .silhouette {
+    height: 3.48em;
+    min-height: 0;
+  }
+  .paddock .action {
+    font-size: 1.47em;
+    min-height: 1.92em;
+  }
+  .paddock .back {
+    gap: 0.36em;
+  }
+  .paddock .action.hot {
+    font-size: 1.56em;
+  }
+  .solo-setup .meet-rivals {
+    padding-block: 0.25em;
+  }
+  .meet-rivals > span:first-child {
+    font-size: 1.16em;
+  }
+  .meet-rivals small {
+    display: none;
+  }
+  .difficulty {
+    margin-block: 0.25em 0.32em;
+  }
+  .difficulty button {
+    min-height: 2.32em;
+  }
+  .solo-setup .events {
+    gap: 0.37em;
+  }
+  .solo-setup .events:has(.resume-series) .cup-note {
+    display: none;
+  }
+  .solo-setup .events .resume-series {
+    padding: 0.28em 0.66em;
+  }
+  .solo-setup:has(.resume-series) .field-title {
+    font-size: 12px;
+  }
+  .solo-setup .season-line {
+    min-height: 0;
+  }
+  .solo-setup .resume-series {
+    font-size: 11px;
+  }
+  .online .race-choice {
+    padding: 0.36em 0;
+  }
+  .online .private {
+    padding-top: 0.85em;
+  }
+  .online .action {
+    padding-block: 0.4em;
+  }
+  .online #join {
+    margin-top: 1.05em;
+  }
+  .race-room li {
+    padding-block: 0.18em;
+  }
+  .race-room .entrants ol {
+    max-height: calc(95vh - 17.3em);
+  }
+  .race-room .roomcode b {
+    font-size: 1.67em;
+  }
+  .race-room .roomcode {
+    padding-block: 0.06em;
+  }
+}
+@media (min-aspect-ratio: 98/100) and (max-width: 575px) {
+  body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby'])
+    #tools
+    .driver
+    svg:first-child {
+    display: none;
+  }
+  body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby']) #tools .driver {
+    padding-inline: 0.6em;
+  }
+}
+@media (max-aspect-ratio: 98/100) {
+  body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby']) {
+    --text: clamp(12px, min(3.58vw, 1.93vh), 22px);
+    --tools-top: max(2.44vh, env(safe-area-inset-top));
+  }
+  body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby']) #tools {
+    left: var(--edge);
+    right: var(--edge);
+    justify-content: end;
+  }
+  body:is([data-view='home'], [data-view='solo'], [data-view='multi'], [data-view='lobby']) #tools .driver {
+    margin-right: auto;
+  }
+  body[data-view='home'] #wash {
+    background: linear-gradient(#061831a6, transparent 39%, transparent 46%, #0413299c 61%, #040c1bf5);
+  }
+  .home {
+    inset: 0;
+    width: auto;
+    display: block;
+    pointer-events: none;
+  }
+  .home h1 {
+    position: absolute;
+    top: 12.3%;
+    width: min(86vw, 49vh);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .home .edition {
+    font-size: clamp(9px, min(2.42vw, 1.45vh), 16px);
+    letter-spacing: 0.21em;
+    margin-top: 0.56em;
+  }
+  .home nav {
+    width: min(79vw, 45vh);
+    position: absolute;
+    left: 50%;
+    top: 64.1%;
+    transform: translate(-50%, -50%) skewX(-12deg);
+    margin: 0;
+    pointer-events: auto;
+    gap: 0.34em;
+    font-size: min(1em, 1.75vh);
+  }
+  .home .action,
+  .home .action.hot {
+    padding-block: 0.33em;
+    font-size: 1.74em;
+    min-height: 1.99em;
+  }
+  .home .action.hot {
+    font-size: 1.98em;
+    padding-block: 0.34em;
+    margin-right: 0;
+  }
+  .home .action small {
+    display: none;
+  }
+  .spec {
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+    width: min(91vw, 53vh);
+    grid-template-columns: 1fr 1fr;
+    bottom: max(2.45vh, env(safe-area-inset-bottom));
+  }
+  .spec .circuit-bar {
+    grid-row: 2;
+    grid-column: 1/-1;
+    border-top: 1px solid var(--rule);
+    padding-right: 0.76em;
+    gap: 0.57em;
+  }
+  .spec .circuit-info {
+    padding-left: 0.68em;
+  }
+  .spec .circuit-bar .route {
+    min-height: 4.1em;
+    width: 29%;
+  }
+  .spec .circuit-bar strong {
+    font-size: 1.41em;
+  }
+  .spec .circuit-bar .silhouette {
+    height: 3.06em;
+  }
+  .model-pick {
+    gap: 0;
+    padding: 0 0.5em;
+    border-left: 0;
+    justify-content: space-around;
+  }
+  .model-pick h2 {
+    font-size: 1.4em;
+    min-width: 5.22em;
+  }
+  .model-pick .square {
+    min-width: 2.22em;
+    height: 2.62em;
+  }
+  .model-pick small,
+  .spec .trait b:before {
+    font-size: 9px;
+    letter-spacing: 0.046em;
+  }
+  .spec .trait {
+    padding: 0.69em 0.54em;
+    gap: 0.32em;
+    min-height: 4.18em;
+  }
+  .spec .trait span {
+    display: none;
+  }
+  .spec .trait svg:first-child {
+    width: 1.78em;
+    height: 1.78em;
+  }
+  .spec .trait b {
+    font-size: 1.23em;
+    grid-row: 1/3;
+    align-self: center;
+  }
+  .spec .trait b:before {
+    display: block;
+    margin-bottom: 0.32em;
+  }
+  /* Recompose the same parked-car layer for one-handed event setup.
+     Its top and bottom edges now occupy 9% and 35% of the viewport. */
+  body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #scene {
+    transform: translateY(-17%);
+  }
+  body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
+    background: linear-gradient(#05142b99, transparent 14% 29%, #061222d6 37%, #071429f2 51%, #030d1d 76%);
+  }
+  .panel.paddock {
+    width: min(94vw, 31em);
+    left: 50%;
+    top: 66.4%;
+    max-height: 62.4vh;
+    transform: translate(-50%, -50%);
+    font-size: clamp(12px, min(3.59vw, 1.71vh), 23px);
+    --gutter: 0.82em;
+  }
+  .paddock header {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6em;
+    margin-bottom: 0.06em;
+  }
+  .paddock h2 {
+    font-size: 2.63em;
+  }
+  .paddock h2:after {
+    display: none;
+  }
+  .paddock .circuit-bar .route {
+    min-height: 4.45em;
+  }
+  .paddock .action {
+    padding-block: 0.25em;
+  }
+  .paddock .action.hot {
+    font-size: 1.78em;
+  }
+  .race-room .entrants ol {
+    max-height: calc(62vh - 19.25em);
+  }
+}
+@media (max-aspect-ratio: 98/100) and (max-height: 710px) {
+  .home h1 {
+    top: 11%;
+  }
+  .home nav {
+    top: 63.35%;
+  }
+  .spec {
+    width: 91vw;
+  }
+  .spec .circuit-bar .route {
+    min-height: 3.83em;
+  }
+  .spec .trait {
+    min-height: 3.83em;
+    padding-block: 0.47em;
+  }
+  .panel.paddock {
+    --gutter: 0.51em;
+    padding-block: 0.4em;
+  }
+  .paddock h2 {
+    font-size: 2.25em;
+  }
+  .paddock .action {
+    padding-block: 0.15em;
+    font-size: 1.5em;
+  }
+  .paddock .action.hot {
+    font-size: 1.67em;
+  }
+  .paddock .circuit-bar .route {
+    min-height: 3.75em;
+  }
+  .paddock .meet-rivals {
+    padding-block: 0.2em;
+  }
+  .paddock .season-line {
+    min-height: 0;
+  }
+  .paddock .difficulty {
+    margin-block: 0.21em 0.4em;
+  }
+  .paddock .events {
+    gap: 0.41em;
+  }
+  .paddock .events:has(.resume-series) .cup-note {
+    display: none;
+  }
+  .paddock .resume-series {
+    padding-block: 0.28em;
+  }
+  .online .action {
+    padding-block: 0.4em;
+  }
+  .online .race-choice {
+    padding: 0.48em 0;
+  }
+  .online .private {
+    padding-top: 1em;
+  }
+  .online #join {
+    margin-top: 1.1em;
+  }
+}
+@media (max-width: 380px) {
+  .paddock .circuit-info,
+  .spec .circuit-info {
+    display: none;
+  }
+}

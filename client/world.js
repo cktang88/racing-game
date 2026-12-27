@@ -11,6 +11,7 @@ import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
 import { stillPlate } from './still.js'
 import { carPortrait } from './car-portrait.js'
+import { aimPaddock, paddockSpots } from './paddock-camera.js'
 import { createStudio } from './showroom.js'
 import { createStage } from './stage.js'
 import { weaponEffects } from './weapon-effects.js'
@@ -261,28 +262,14 @@ export function createWorld(canvas, gpu) {
   }
 
   function paddock(t, dt) {
-    const narrow = camera.aspect < 0.98
     game.visible = false
     showcase.visible = true
-    const s = -56
-    const p = sample(s, 0)
+    const spot = paddockSpots[track.id]
+    const p = sample(spot.s, spot.lane)
     here(showcase, p, 0.03)
-    const a = 0.83 + (calm ? 0 : 0.055 * sin(t * 0.26))
     showcase.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
     showcase.userData.update(dt, 0, 0, false, false)
-    const d = 7.9
-    const widthFactor = Math.max(1, (narrow ? 1.18 : 1.57) / camera.aspect)
-    camera.position.set(p.x + sin(a) * d, p.y + 1.85 + (calm ? 0 : 0.09 * sin(t * 0.5)), p.z + cos(a) * d)
-    camera.fov = (360 / PI) * Math.atan(Math.tan((19 * PI) / 180) * widthFactor)
-    camera.lookAt(p.x, p.y + 0.73, p.z)
-    camera.setViewOffset(
-      innerWidth,
-      innerHeight,
-      narrow ? 0 : -0.17 * innerWidth,
-      innerHeight * (narrow ? 0.03 : -0.06),
-      innerWidth,
-      innerHeight
-    )
+    aimPaddock(camera, showcase, spot, calm ? 0 : t, innerWidth, innerHeight)
     focus.set(p.x, p.y, p.z)
   }
 
@@ -487,7 +474,7 @@ export function createWorld(canvas, gpu) {
       if (race) drive(race, me, stage.elapsed, dt)
       else paddock(stage.elapsed, dt)
       stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
-      paintLight.update(race ? cars : showcase, me?.s ?? -56)
+      paintLight.update(race ? cars : showcase, me?.s ?? paddockSpots[track.id].s)
     }
     optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race)
     optics.focusLimit = far

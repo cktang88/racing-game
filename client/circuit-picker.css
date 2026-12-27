@@ -1,242 +1,378 @@
 .circuit-bar {
   display: flex;
   align-items: center;
-  gap: 1.12em;
   justify-content: flex-start;
-  padding: 0.58em 1em;
   text-align: left;
-  background: linear-gradient(105deg, #061326db, #0f1e35cf);
+  padding-right: 0.94em;
+  gap: 0.95em;
+  font-size: 1em;
   text-transform: uppercase;
   white-space: nowrap;
-  border-left: 0.23em solid var(--ice);
-  font-size: 1em;
-  transform: skewX(-9deg);
+  min-width: 0;
+}
+.paddock .circuit-bar {
+  background: #152842d6;
 }
 button.circuit-bar:hover,
 button.circuit-bar:focus-visible {
-  background: #132939;
-  color: var(--ice);
+  background: #263e5b;
 }
-.circuit-bar > * {
-  transform: skewX(9deg);
+.circuit-bar .route {
+  width: 31%;
+  align-self: stretch;
+  min-height: 4.9em;
+  display: grid;
+  place-items: center;
+  background-image: linear-gradient(115deg, #05132811, #05132881), var(--pic);
+  background-size: cover;
+  background-position: 50% 69%;
+  isolation: isolate;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 1em) 100%, 0 100%);
+  position: relative;
+  flex-shrink: 0;
+}
+.circuit-bar .route::after {
+  position: absolute;
+  content: '';
+  width: 1em;
+  top: 0;
+  right: -0.35em;
+  bottom: 0;
+  transform: skew(-11deg);
+  background: var(--ice);
+}
+.circuit-bar .silhouette {
+  margin-right: 8%;
+  width: 4.36em;
+  max-width: 81%;
+  height: 3.76em;
+  filter: drop-shadow(0 2px 1px #011229) drop-shadow(0 0 4px #051126);
 }
 .circuit-bar strong {
   display: block;
-  font: italic 900 1.54em/1.04 var(--sport);
+  margin-top: 0.12em;
+  font: italic 900 1.62em/1 var(--sport);
 }
 .circuit-bar small,
 .circuits small {
-  font-weight: 900;
-  font-size: max(0.6em, 10px);
-  letter-spacing: 0.15em;
+  font: 900 max(10px, 0.64em) / 1.18 Barlow;
+  letter-spacing: 0.128em;
   color: var(--ice);
 }
 .circuit-info {
   margin-left: auto;
-  padding-left: 1.2em;
-  border-left: 1px solid #c2dde47a;
-  font: 700 0.88em/1.18 var(--sport);
-  color: #d4e0ea;
-  letter-spacing: 0.05em;
+  padding-left: 0.88em;
+  border-left: 1px solid var(--rule);
+  font: 700 max(12px, 0.9em) / 1.16 var(--sport);
+  color: #d2dfef;
+  letter-spacing: 0.04em;
 }
-.circuit-bar .silhouette {
-  width: 3.2em;
-  height: 2.4em;
+.circuit-bar > svg {
+  margin-left: auto;
 }
-.home + .circuit-bar {
-  position: fixed;
-  left: var(--margin);
-  bottom: 5.4vh;
-  font-size: var(--size);
-}
+
 dialog[data-screen='circuits'] {
-  width: min(93vw, 1110px);
-  padding: clamp(20px, 3vw, 42px);
-  background: linear-gradient(120deg, #061226f9, #122337f4);
-  overflow: auto;
-  font-size: clamp(12px, 1.4vw, 18px);
+  width: min(95vw, 1290px);
+  max-height: 94vh;
+  padding: clamp(1.15em, 2.75vw, 2.07em);
+  border: 0;
+  font-size: clamp(13px, min(1.4vw, 2.3vh), 19px);
+  background: linear-gradient(156deg, #142d43ee, #071325f5 50%, #040d19);
+  box-shadow: 0 0.45em 2.9em #011027aa;
+}
+dialog[data-screen='circuits'] > .square {
+  top: 1.35em;
+  right: 1.75em;
+}
+dialog[data-screen='circuits'] h2 {
+  padding-left: 0.35em;
+  margin-bottom: 0.43em;
+  font-size: 2.63em;
+  line-height: 0.96;
+  transform: skewX(-1deg);
+  border-left: 0.145em solid var(--hot);
 }
 .circuits {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.9em;
-  padding: 0.3em;
+  grid-auto-rows: max-content;
+  gap: 1.12em;
+  padding: 0.45em;
+  margin-inline: -0.45em;
 }
 .circuits button {
+  display: grid;
   font-size: 1em;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
   text-align: left;
-  padding: 1.25em;
-  align-items: stretch;
-  flex-direction: column;
-  border-bottom: 0.31em solid #ffffff30;
-  transition:
-    border 0.2s,
-    transform 0.2s;
-  background: #091425;
-}
-.circuits button:before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background-image:
-    linear-gradient(178deg, #000d20e8, transparent 46%, #0b182ac7 58%, #07101d 78%), var(--pic);
-  background-size: cover;
-  background-position: 50% 48%;
-  opacity: 0.85;
-  transition:
-    opacity 0.2s,
-    transform 0.26s;
-}
-.circuits button:hover:before,
-.circuits button[aria-pressed='true']:before {
-  opacity: 1;
-}
-.circuits button:hover:before {
-  transform: scale(1.07);
+  position: relative;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto auto 1fr auto;
+  padding: 0 1.02em 1.12em;
+  background: linear-gradient(156deg, #21374e, #13233a);
+  align-items: start;
+  min-width: 0;
+  isolation: isolate;
+  border-bottom: 0.2em solid #ffffff31;
 }
 .circuits button[aria-pressed='true'] {
-  border-color: var(--ice);
+  border-color: transparent;
+  background: linear-gradient(156deg, #24344b, color-mix(in srgb, var(--ice) 16%, #0b192f));
 }
-.circuits button:hover,
-.circuits button:focus-visible {
-  transform: translateY(-4px);
-  border-color: #fff;
+.circuits button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -0.2em;
+  box-shadow: inset 0 0 0 0.18em var(--ice);
+  pointer-events: none;
+}
+.destination {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.35em;
+  grid-column: 1/-1;
+  margin: 0 -1.02em;
+  position: relative;
+  isolation: isolate;
+  height: min(31.5vh, 22vw, 17.5em);
+  overflow: hidden;
+}
+.destination:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: linear-gradient(#03102898, transparent 32%), var(--pic);
+  background-position: center 78%;
+  background-size: cover;
+  transition: transform 0.27s;
+}
+.destination span,
+.destination b,
+.best,
+.shortcuts small {
+  font: 900 max(10px, 0.68em) / 1.15 Barlow;
+  letter-spacing: 0.105em;
+}
+.destination span {
+  text-shadow: 0 1px 0.35em #061426;
+  padding: 1.2em 0 0 1.35em;
+}
+.destination b {
+  padding: 1.1em 1.6em 0.84em 1.75em;
+  background: var(--ice);
+  color: #011124;
+  clip-path: polygon(0.7em 0, 100% 0, 100% 100%, 0 100%);
 }
 .circuit-title {
+  padding-top: 0.94em;
   display: grid;
-  gap: 0.2em;
-  text-shadow: 0 2px 8px #020917;
+  gap: 0.21em;
 }
 .circuits strong {
-  font: italic 900 clamp(22px, 3vw, 38px) / 0.98 var(--sport);
-  letter-spacing: -0.02em;
+  font: italic 900 clamp(20px, min(2.32vw, 4.3vh), 35px) / 1 var(--sport);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.circuits small {
+  font-size: max(10px, 0.71em);
 }
 .circuits .silhouette {
-  width: 100%;
-  height: clamp(120px, 24vh, 214px);
-  filter: drop-shadow(0 0.13em 0.16em #001123);
-  margin: 0.75em 0;
+  width: min(6vw, 5.1em);
+  height: 4.25em;
+  grid-column: 2;
+  grid-row: 2 / 4;
+  margin-left: 0.42em;
+  align-self: center;
+  margin-top: 0.89em;
+  filter: drop-shadow(0 0.14em 0.06em #001025);
 }
 .circuit-stats {
-  font: 700 0.96em var(--sport);
-  color: #d8e2f4;
+  font: 700 max(12px, 0.88em) / 1.2 var(--sport);
+  color: #d8e5f6;
   letter-spacing: 0.05em;
-  display: grid;
-  gap: 0.16em;
-}
-.circuit-stats b {
-  font: italic 900 1.3em var(--sport);
-  color: var(--ice);
+  margin-top: 0.46em;
 }
 .circuit-description {
-  display: block;
-  margin-top: 0.68em;
+  grid-column: 1/-1;
   text-transform: none;
-  font-size: 0.88em;
-  line-height: 1.25;
-  min-height: 3.8em;
+  font-size: max(13px, 0.885em);
+  line-height: 1.32;
+  padding: 1.08em 0;
 }
-@media (max-aspect-ratio: 98/100) {
-  .home + .circuit-bar {
-    left: 50%;
-    bottom: max(2.4vh, env(safe-area-inset-bottom));
-    translate: -50%;
-    font-size: clamp(12px, min(3.7vw, 1.83vh), 18px);
-    min-width: min(74vw, 38vh);
-  }
+.shortcuts {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 0.2em;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  border-top: 1px solid #e7f7ff3f;
+  padding-top: 0.83em;
+  font: 700 1em/1.1 var(--sport);
 }
-@media (max-width: 700px) {
+.shortcuts > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.3em;
+}
+.best {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.065em;
+  line-height: 1;
+}
+.circuits button:is(:hover, :focus-visible, [data-gamepad-focus]) {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+body:not([data-motion='reduced']) .circuits button:hover .destination:before {
+  transform: scale(1.065);
+}
+@media (max-width: 1100px) {
   .circuits {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9em;
   }
   .circuits button {
-    display: grid;
-    grid-template-columns: 1fr 8em;
-    gap: 0.6em 1em;
+    padding-inline: 0.82em;
+  }
+  .circuits .destination {
+    margin-inline: -0.82em;
+  }
+  .destination b {
+    padding-inline: 1.08em 0.72em;
+    letter-spacing: 0.06em;
+  }
+  .destination span {
+    padding-left: 0.85em;
+    letter-spacing: 0.06em;
+  }
+  .circuits .silhouette {
+    width: 5.6vw;
+  }
+  .circuit-stats {
+    letter-spacing: 0.02em;
+  }
+}
+@media (max-width: 930px), (max-height: 558px) and (min-width: 931px) {
+  .circuits {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.7em;
+  }
+  .circuits button {
+    grid-template-columns: 32% auto minmax(7em, 17%);
+    position: relative;
+    align-items: center;
+    padding: 0.55em 1em 0.65em 0;
+    column-gap: 1em;
+  }
+  .circuits .destination {
+    grid-column: 1;
+    grid-row: 1/6;
+    margin: -0.55em 0 -0.65em;
+    flex-direction: column-reverse;
+    height: auto;
+    align-self: stretch;
+    min-height: 9em;
+    justify-content: flex-end;
+  }
+  .destination b {
+    clip-path: polygon(0 0, 100% 0, calc(100% - 0.6em) 100%, 0 100%);
+    padding: 0.68em 1.55em 0.68em 0.95em;
+  }
+  .destination span {
+    display: none;
+  }
+  .circuit-title {
+    grid-row: 1;
+    grid-column: 2;
+    padding: 0;
+  }
+  .circuits strong {
+    font-size: 1.84em;
+  }
+  .circuit-stats {
+    grid-row: 2;
+    grid-column: 2;
+    margin-top: 0.22em;
+  }
+  .circuits .silhouette {
+    grid-row: 1/3;
+    grid-column: 3;
+    width: 100%;
+    height: 4.57em;
+    margin: 0;
+  }
+  .circuit-description {
+    grid-row: 3;
+    grid-column: 2/-1;
+    padding: 0.6em 0;
+  }
+  .shortcuts {
+    grid-column: 2/-1;
+    padding-top: 0.51em;
+  }
+}
+@media (max-width: 590px) {
+  dialog[data-screen='circuits'] {
+    padding: 1.04em;
+    max-height: 95vh;
+  }
+  dialog[data-screen='circuits'] h2 {
+    font-size: 2em;
+    margin: 0.13em 0 0.6em;
+  }
+  dialog[data-screen='circuits'] > .square {
+    top: 0.94em;
+    right: 1.04em;
+  }
+  .circuits button {
+    grid-template-columns: auto 30%;
+    padding: 0.75em 0.85em 0.7em;
+    column-gap: 0.42em;
+  }
+  .circuits .destination {
+    grid-row: 1/3;
+    grid-column: 1/-1;
+    margin: -0.75em -0.85em 0;
+    min-height: 8.2em;
+    z-index: -1;
+    flex-direction: row;
+    align-items: start;
+    justify-content: space-between;
+  }
+  .destination:before {
+    background-image: linear-gradient(107deg, #03132bfd, #07152ee3 36%, transparent 82%), var(--pic);
+  }
+  .destination span {
+    display: block;
+    padding: 1.2em 0 0 1.16em;
+  }
+  .destination b {
+    clip-path: polygon(0.6em 0, 100% 0, 100% 100%, 0 100%);
+    padding-inline: 1.3em 0.76em;
+  }
+  .circuit-title {
+    grid-column: 1;
+    align-self: end;
+    text-shadow: 0 1px 4px #00122a;
+  }
+  .circuit-stats {
+    grid-column: 1;
+    align-self: start;
+    letter-spacing: 0.04em;
   }
   .circuits .silhouette {
     grid-row: 1/3;
     grid-column: 2;
-    height: 6em;
-    margin: 0;
-  }
-  .circuits button:before {
-    background-image: linear-gradient(100deg, #050e21ee 18%, #04142b12), var(--pic);
-  }
-  .circuit-title {
-    align-self: start;
-  }
-  .circuit-stats {
-    font-size: 1.04em;
     align-self: end;
+    margin: 0 0 1.1em;
   }
   .circuit-description {
-    min-height: 0;
-    grid-column: 1/3;
-    font-size: 1em;
-    text-shadow: 0 1px 4px #031329;
+    grid-column: 1/-1;
   }
-}
-@media (max-height: 610px) and (orientation: landscape) {
-  .home + .circuit-bar {
-    font-size: min(1.5vw, 3.1vh);
-    bottom: 3vh;
-  }
-  .circuits .silhouette {
-    height: 22vh;
-  }
-  .circuits button {
-    padding: 0.8em;
-  }
-}
-
-/* A long circuit name must not stretch the grid column containing all of
-   the race actions. In compact panels the full stats are in Choose circuit. */
-.panel:has(> .circuit-bar) {
-  grid-template-columns: minmax(0, 1fr);
-  container-type: inline-size;
-}
-.panel > .circuit-bar {
-  min-width: 0;
-}
-@container (max-width: 24em) {
-  .panel > .circuit-bar {
-    gap: 0.6em;
-    padding-inline: 0.72em;
-  }
-  .panel > .circuit-bar small {
-    letter-spacing: 0.085em;
-  }
-  .panel > .circuit-bar .silhouette {
-    width: 2.75em;
-    flex: none;
-  }
-  .panel > .circuit-bar .circuit-info {
-    padding-left: 0.62em;
-  }
-}
-@container (max-width: 298px) {
-  .panel > .circuit-bar .circuit-info {
-    display: none;
-  }
-  .panel > .circuit-bar svg:last-child {
-    margin-left: auto;
-  }
-}
-@media (max-width: 380px) {
-  .home + .circuit-bar {
-    gap: 0.76em;
-    max-width: 94vw;
-    padding-inline: 0.75em;
-  }
-  .home + .circuit-bar .circuit-info {
-    padding-left: 0.72em;
-  }
-  .home + .circuit-bar small {
-    letter-spacing: 0.08em;
+  .shortcuts {
+    grid-column: 1/-1;
+    font-size: 0.9em;
+    padding-top: 0.55em;
   }
 }

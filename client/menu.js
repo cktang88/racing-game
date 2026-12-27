@@ -13,6 +13,8 @@ import { icon } from './icons.js'
 import { soloMenu, rivalGuide, standingsPanel, confirmNewSeries } from './solo-menu.js'
 import { preferencesPanel } from './preferences.js'
 import './preferences.css'
+import './paddock.css'
+import { controls, initial, neighbor } from './gamepad.js'
 
 const el = id => document.getElementById(id)
 const btn = (key, text, css = '') => `<button data-act="${key}" class="${css}">${text}</button>`
@@ -37,26 +39,80 @@ export function tools(driver, playing, muted, solo = false) {
   if (!playing) el('tools').querySelector('span').textContent = driver.name
 }
 
+// Solid pictograms keep the three main choices legible on small screens.
+const flags = `<svg viewBox="0 0 40 36" fill="currentColor" aria-hidden="true">
+  <path d="M8 3h3L5 34H2zm5 1h26l-4 20H9zM12 5l-1 5h6l1-5zm12 0-1 5h6l1-5zm-7 5-1 6h6l1-6zm12 0-1 6h6l1-6zm-18 6-1 6h5l1-6zm11 0-1 6h6l1-6z" fill-rule="evenodd"/>
+</svg>`
+const helmets = `<svg viewBox="0 0 44 36" fill="currentColor" aria-hidden="true">
+  <path d="M3 29C-2 16 6 6 16 6c6 0 11 4 13 10H16l3 7h10l-1 6zm18-8-1-3h10v3zM25 6c8-4 14 0 18 8H33l3 7h7l-1 6H31l1-7c1-4-2-11-7-14zm13 13-1-3h6v3z"/>
+  <circle cx="11" cy="17" r="2.4" fill="var(--plate)"/>
+</svg>`
+const garageMark = `<svg viewBox="0 0 44 36" fill="currentColor" aria-hidden="true">
+  <path d="M4 30V9L22 3l18 6v21h-3V11L22 6 7 11v19zm5-3v-5l3-3-2-1v-2h4l3-4h10l3 4h4v2l-2 1 3 3v5h-1v3h-5v-3H15v3h-5v-3zm6-8h14l-3-5h-8zm-3 2v3h7v-1zm20 0-7 2v1h7z" fill-rule="evenodd"/>
+</svg>`
+
+function mode(key, name, caption, symbol, hot = false) {
+  return btn(
+    key,
+    `${symbol}<span>${name}<small>${caption}</small></span>${icon(hot ? 'go' : 'next')}`,
+    'action' + (hot ? ' hot' : '')
+  )
+}
+
+// A selection replaces its panel. Preserve keyboard position on that panel
+// without moving focus into it from a dialog, tool, or native text field.
+function present(markup) {
+  const current = document.activeElement
+  const focused = main.contains(current) && current.matches('button:focus-visible') && current.dataset.act
+  main.innerHTML = markup
+  if (focused) main.querySelector(`[data-act="${focused}"]`)?.focus()
+}
+
+const direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }
+document.addEventListener('keydown', e => {
+  const view = document.body.dataset.view
+  const step = direction[e.key]
+  if (
+    !step ||
+    !el('loading').hidden ||
+    !['home', 'solo', 'multi'].includes(view) ||
+    dialog.open ||
+    e.defaultPrevented ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.shiftKey ||
+    e.metaKey ||
+    e.isComposing ||
+    e.target.isContentEditable ||
+    !e.target.matches?.('body,button')
+  )
+    return
+  const items = controls(document.body)
+  const next = items.includes(e.target) ? neighbor(items, e.target, step) : initial(items, view)
+  if (!next) return
+  e.preventDefault()
+  next.focus({ preventScroll: true })
+  next.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+})
+
 export function home(driver) {
-  main.innerHTML = `
-  <section class="home">
-    <h1><img src="/turbolido.svg" alt="Turbolido"></h1>
-    <div class="edition"><i></i> World Racing Series <i></i></div>
-    <nav>
-      ${primary('solo', 'Single player')}
-      ${btn('multi', icon('users') + '<span>Multiplayer</span>' + icon('next'), 'action')}
-      ${btn('garage', icon('garage') + '<span>Garage</span>' + icon('next'), 'action')}
+  present(`<section class="home">
+    <h1><img src="/turbolido.svg" alt="Turbolido"><span class="edition">World Racing Series</span></h1>
+    <nav aria-label="Race modes and garage">
+      ${mode('solo', 'Single player', 'Single race · World series', flags, true)}
+      ${mode('multi', 'Multiplayer', 'Quick race · Private rooms', helmets)}
+      ${mode('garage', 'Garage', 'Bodywork · Paint · Livery', garageMark)}
     </nav>
   </section>
-  ${circuitBar(driver.track)}
-  <aside class="spec">
-    <div>${arrow('model', -1)}<h2>${models[driver.model]}<small>${CARS[driver.model].advantage}</small></h2>${arrow('model', 1)}</div>
+  <aside class="spec" aria-label="Race setup">
+    ${circuitBar(driver.track)}
+    <div class="model-pick">${arrow('model', -1)}<h2 aria-live="polite">${models[driver.model]}<small>${CARS[driver.model].advantage}</small></h2>${arrow('model', 1)}</div>
     ${equipped(driver)}
-  </aside>`
+  </aside>`)
 }
 
 export function solo(track, level, saved, honours) {
-  main.innerHTML = soloMenu(track, level, saved, honours)
+  present(soloMenu(track, level, saved, honours))
 }
 
 export function garage(driver, state, slots) {
@@ -64,32 +120,45 @@ export function garage(driver, state, slots) {
 }
 
 export function friends(code = '', track) {
-  main.innerHTML = `<section class="panel">${back}<h2>Multiplayer</h2>
+  present(`<section class="panel paddock online">
+    <header>${back}<h2>Multiplayer</h2></header>
     ${circuitBar(track)}
-    ${primary('quick', 'Quick race')}
-    <p>Race online on this circuit. Bots fill open spots.</p>
-    ${btn('create', icon('users') + '<span>Create room</span>' + icon('next'), 'action')}
-    <form id="join"><label for="code">Join a room</label>
-      <div class="field"><input id="code" minlength="5" maxlength="5" required autocomplete="off" placeholder="Enter code" autocapitalize="characters">
-      <button aria-label="Join room" class="square">${icon('go')}</button></div>
-    </form></section>`
+    <div class="race-choice">
+      ${mode('quick', 'Quick race', 'Find drivers on this circuit', flags, true)}
+      <p>Up to eight drivers. Bots fill open spots.</p>
+    </div>
+    <div class="private">
+      ${mode('create', 'Create room', 'Invite friends with a link or code', helmets)}
+      <form id="join"><label for="code">Join a room</label>
+        <div class="field"><input id="code" minlength="5" maxlength="5" required autocomplete="off" placeholder="Enter code" autocapitalize="characters" spellcheck="false">
+        <button aria-label="Join room" class="square">${icon('go')}</button></div>
+      </form>
+    </div>
+  </section>`)
   el('code').value = code
 }
 
 export function lobby(room, id) {
   const host = id === room.players[0].id
   const drivers = room.players.map(
-    p =>
-      `<li style="--paint:${p.color}">${p.name} ${id === p.id ? '<b>You</b>' : ''}<small>${models[p.model ?? p.power]}</small></li>`
+    (p, i) => `<li style="--paint:${p.color}" class="${id === p.id ? 'self' : ''}">
+    <strong>0${i + 1}</strong><span></span>${id === p.id ? '<b>You</b>' : ''}${i === 0 ? '<b>Host</b>' : ''}
+    <small>${models[p.model ?? p.power]}</small></li>`
   )
-  main.innerHTML = `<section class="panel">${back}<h2>${room.quick ? 'Quick race' : 'Race room'}</h2>
+  present(`<section class="panel paddock race-room">
+    <header>${back}<h2>${room.quick ? 'Quick race' : 'Race room'}</h2></header>
     ${circuitBar(room.track, host && !room.quick)}
-    ${room.quick ? '<h3>Starting in <span id="wait"></span></h3>' : btn('copy', 'Code <b>' + room.code + '</b>' + icon('copy'), 'roomcode')}
-    <ol>${drivers.join('')}</ol>
-    <p>${room.players.length} / 8 racers ${room.reserved ? '· ' + room.reserved + ' reconnecting' : ''} · AI fills open spots</p>
-    ${host ? primary('start', room.quick ? 'Start now' : 'Start race') : '<p>Waiting for the host to start</p>'}
-    <p class="tip">Hold W to push. Steer with A / D, drift with Space, boost with Shift and use a pickup with E.</p>
-  </section>`
+    ${room.quick ? '<h3>Starting in <span id="wait"></span> s</h3>' : btn('copy', 'Code <b>' + room.code + '</b><span>Copy link</span>' + icon('copy'), 'roomcode')}
+    <div class="entrants">
+      <p>${room.players.length} / 8 drivers ${room.reserved ? '· ' + room.reserved + ' reconnecting' : '· AI fills open spots'}</p>
+      <ol class="book" aria-label="Drivers in this room" tabindex="0">${drivers.join('')}</ol>
+    </div>
+    ${host ? primary('start', room.quick ? 'Start now' : 'Start race') : '<p class="standby">Waiting for the host to start</p>'}
+    <p class="grid-tip">Hold Boost and Drift together. Turn in, then straighten for a burst.</p>
+  </section>`)
+  main.querySelectorAll('li span').forEach((label, i) => {
+    label.textContent = room.players[i].name
+  })
 }
 
 export function results(cars, id, host, records, session) {
@@ -148,7 +217,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
         )
         .join('')}
       <p>Watch for a double chirp and a rear warning. Steer away as it turns red, or use a shield, a jump or a pulse.</p>
-      <p>Select the power under your car’s name to change how you earn speed. Single player lets you pause and choose rivals’ difficulty. In Multiplayer, Quick race matches open drivers and Create room starts a private race.</p></div>`
+      <p>Select the power next to your car’s name to change how you earn speed. Single player lets you pause and choose rivals’ difficulty. In Multiplayer, Quick race matches open drivers and Create room starts a private race.</p></div>`
     }[key]()
   dialog.setAttribute('aria-labelledby', 'modal-title')
   dialog.querySelector('h2').id = 'modal-title'

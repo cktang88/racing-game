@@ -12,12 +12,16 @@ const action = (key, label, symbol, primary = false) =>
 export function soloMenu(track, level, saved, honours) {
   const next = saved && saved.order[saved.rounds.length]
   const wins = honours[level]
-  return `<section class="panel solo-setup">
-    <button data-act="home" class="back">${icon('back')} Back</button>
-    <h2>Single player</h2>
+  return `<section class="panel paddock solo-setup">
+    <header><button data-act="home" class="back">${icon('back')} Back</button><h2>Single player</h2></header>
     ${circuitBar(track)}
+    <button class="meet-rivals" data-act="rivals">
+      <span><small>Starting grid</small>Meet the ${RIVALS.length - 1} AI rivals</span>
+      <span class="rival-photos">${[2, 5, 1].map(n => `<img src="/rivals/${n}.webp" alt="" width="360" height="154">`).join('')}</span>
+      ${icon('next')}
+    </button>
     <div class="select-level">
-      <div class="field-title">Difficulty <button data-act="rivals">Meet the rivals ${icon('next')}</button></div>
+      <div class="field-title">Difficulty ${wins ? `<strong>${icon('cup')} ${LEVELS[level].name} titles &nbsp; ${wins}</strong>` : ''}</div>
       <div class="difficulty" role="group" aria-label="Opponent difficulty">
         ${Object.entries(LEVELS)
           .map(
@@ -29,9 +33,10 @@ export function soloMenu(track, level, saved, honours) {
       </div>
       <p class="season-line" aria-live="polite">${LEVELS[level].description}</p>
     </div>
+    <div class="events">
     ${action('sprint', 'Single race', 'race', true)}
-    ${action('series', 'World series', 'cup')}
-    <p class="cup-note">Score the most points across all three circuits.${wins ? ` <strong>${LEVELS[level].name} titles &nbsp; ${wins}</strong>` : ''}</p>
+    ${action('series', saved ? 'New world series' : 'World series', 'cup')}
+    <p class="cup-note">Score the most points across three circuits.</p>
     ${
       saved
         ? `<button class="resume-series" data-act="continue">
@@ -39,12 +44,15 @@ export function soloMenu(track, level, saved, honours) {
       <b>${trackFor(next).name}</b></span>${icon('go')}</button>`
         : ''
     }
+    </div>
   </section>`
 }
 
 export function rivalGuide() {
   return `<h2>The starting grid</h2>
-  <div class="rival-grid" tabindex="0">${RIVALS.slice(1)
+  <div class="rival-grid book" tabindex="0" role="region" aria-label="Seven AI rivals and their powers">${RIVALS.slice(
+    1
+  )
     .map(
       (driver, i) =>
         `<article style="--driver:${driver.color}">

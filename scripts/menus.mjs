@@ -73,6 +73,7 @@ try {
     }
     const roster = Array.from({ length: 8 }, (_, id) => ({ ...driver, id: String(id) }))
     const records = Object.fromEntries(['lido', 'caldera', 'nami'].map(k => [k, { races: 0 }]))
+    records.nami.best = 125.923
     const room = { track: 'caldera', code: 'ABCD2', players: roster }
     ui.tools(driver, false, false)
     const modal = document.getElementById('modal')
@@ -124,6 +125,29 @@ try {
         if (!box.height || !box.width) continue
         if (box.left < -2 || box.right > innerWidth + 2)
           issues.push('button ' + (b.dataset.act ?? b.className) + ' extends off screen')
+      }
+      if (name === 'home') {
+        const modes = owner.querySelector('nav').getBoundingClientRect()
+        const title = owner.querySelector('h1').getBoundingClientRect()
+        const setup = owner.querySelector('.spec').getBoundingClientRect()
+        if (title.bottom > modes.top || modes.bottom > setup.top) issues.push('overlapping home controls')
+        for (const control of owner.querySelectorAll('button')) {
+          const box = control.getBoundingClientRect()
+          if (box.top < 0 || box.bottom > innerHeight) issues.push('home control outside screen')
+        }
+      }
+      if (name === 'lobby') {
+        const start = owner.querySelector('[data-act="start"]').getBoundingClientRect()
+        const roster = owner.querySelector('.entrants ol').getBoundingClientRect()
+        if (start.top < roster.bottom - 1 || start.bottom > innerHeight + 1)
+          issues.push('start button obscures roster or extends off screen')
+      }
+      if (name === 'circuits') {
+        const best = owner.querySelector('[data-track=nami] .best')
+        if (!best?.textContent.includes('2:05.92')) issues.push('missing best time')
+        const cards = owner.querySelectorAll('[data-track]')
+        for (const card of cards)
+          if (card.scrollWidth - card.clientWidth > 1) issues.push('circuit details overflow')
       }
       return issues
     }

@@ -31,36 +31,38 @@ function outline(track) {
   return result
 }
 
-function index(track) {
-  return '0' + (Object.keys(TRACKS).indexOf(track.id) + 1)
+function venue(t) {
+  return `style="--ice:${t.palette[0]};--pic:url('/circuits/${t.id}.webp')"`
 }
 
 export function circuitBar(id, editable = true) {
   const track = trackFor(id)
   const tag = editable ? 'button' : 'div'
-  return `<${tag} class="circuit-bar" style="--ice:${track.palette[0]}" ${editable ? 'data-act="circuits" aria-label="Choose circuit, ' + track.name + '"' : ''}>
-    ${outline(track)}
-    <span><small>${editable ? 'Select circuit' : 'Circuit'} &nbsp; ${index(track)} / 03</small><strong>${track.name}</strong></span>
+  return `<${tag} class="circuit-bar" ${venue(track)} ${editable ? 'data-act="circuits" aria-label="Choose circuit, ' + track.name + '"' : ''}>
+    <span class="route">${outline(track)}</span>
+    <span><small>${editable ? 'Select circuit' : 'Circuit'}</small><strong>${track.name}</strong></span>
     <span class="circuit-info">2 laps<br>${(track.length / 1000).toFixed(2)} km</span>
     ${editable ? icon('next') : ''}
- </${tag}>`
+  </${tag}>`
 }
 
 export function circuitPicker(current, records = {}) {
-  const getBest = track => {
-    const best = records[track.id]?.best
-    return best > 0 ? 'Best  ' + raceTime(best, 2) : track.style
-  }
   return `<h2>Choose circuit</h2><div class="circuits">${Object.values(TRACKS)
-    .map(
-      t =>
-        `<button data-track="${t.id}" style="--ice:${t.palette[0]};--pic:url('/${t.id === 'lido' ? 'amalfi' : t.id}.webp')" aria-pressed="${t.id === current}">
-      <span class="circuit-title"><small>${index(t)} &nbsp; / &nbsp; ${t.scene}</small>
-        <strong>${t.name}</strong></span>
-      ${outline(t)}
-      <span class="circuit-stats"><b>${getBest(t)}</b>${(t.length / 1000).toFixed(2)} km &nbsp; • &nbsp; ${t.ramps.length} ramps</span>
-      <span class="circuit-description">${t.description}</span>
-   </button>`
-    )
+    .map((t, i) => {
+      const best = records[t.id]?.best
+      const selected = t.id === current
+      return `<button data-track="${t.id}" ${venue(t)} aria-pressed="${selected}">
+        <span class="destination"><span>0${i + 1} &nbsp; / &nbsp; ${t.scene}</span>${selected ? '<b>Selected</b>' : ''}</span>
+        <span class="circuit-title"><small>${t.style}</small>
+          <strong>${t.name}</strong></span>
+        <span class="circuit-stats">${(t.length / 1000).toFixed(2)} km &nbsp; · &nbsp; ${t.ramps.length} ramps &nbsp; · &nbsp; 2 laps</span>
+        ${outline(t)}
+        <span class="circuit-description">${t.description}</span>
+        <span class="shortcuts">
+          <span><small>Shortcuts</small>${best > 0 ? `<span class="best">Best &nbsp; ${raceTime(best, 2)}</span>` : ''}</span>
+          ${t.cuts.map(c => c.name).join(' &nbsp; / &nbsp; ')}
+        </span>
+      </button>`
+    })
     .join('')}</div>`
 }

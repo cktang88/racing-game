@@ -1,100 +1,141 @@
-.solo-setup {
-  gap: 0.78em;
-  width: clamp(370px, 34vw, 605px);
+.solo-setup .meet-rivals {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  gap: 0.6em;
+  align-items: center;
+  text-align: left;
+  font-size: 1em;
+  padding: 0.52em 0.95em;
+  border-block: 1px solid var(--rule);
+  background: linear-gradient(110deg, #091931, #203752db);
 }
-.solo-setup h2 {
-  line-height: 1;
+.meet-rivals:hover {
+  background: #304c6a;
+}
+.meet-rivals > span:first-child {
+  font: italic 900 1.3em/1.05 var(--sport);
+  white-space: nowrap;
+  letter-spacing: 0.015em;
+}
+.meet-rivals small {
+  display: block;
+  font: 900 max(10px, 0.48em) / 1 Barlow;
+  letter-spacing: 0.115em;
+  color: #add1f2;
+  margin-bottom: 0.48em;
+}
+.rival-photos {
+  display: flex;
+  justify-content: flex-end;
+  text-align: right;
+  width: 47%;
+  filter: drop-shadow(0.1em 0.14em 0.16em #01132677);
+}
+.rival-photos img {
+  width: 57%;
+  height: auto;
+  flex: none;
+  transform: translateY(-0.15em);
+}
+.rival-photos img + img {
+  margin-left: -35%;
+  transform: none;
+}
+.rival-photos img:last-child {
+  transform: translateY(0.22em);
 }
 .solo-setup .field-title,
-.solo-setup .field-title button,
+.solo-setup .field-title strong,
 .resume-series {
   display: flex;
-  align-items: center;
-  gap: 0.25em;
   justify-content: space-between;
-  font: 700 1em var(--sport);
+  align-items: center;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font: 700 max(13px, 1em) var(--sport);
+  letter-spacing: 0.08em;
 }
-.solo-setup .field-title button {
-  color: #7ff4ff;
-  min-height: 2em;
+.solo-setup .field-title strong {
+  gap: 0.42em;
+  color: #ffda68;
+  font-size: 0.88em;
 }
-.solo-setup .field-title button:hover {
-  color: #fff;
+.solo-setup .field-title svg {
+  height: 1.24em;
+  width: 1.24em;
 }
 .difficulty {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
+  margin: 0.48em 0.25em 0.62em;
   transform: skewX(-9deg);
-  margin: 0.22em 0.24em 0;
 }
 .difficulty button {
-  flex: 1;
-  min-width: 0;
-  background: #091b2cee;
+  font: italic 900 1.16em/1 var(--sport);
+  background: #152b43de;
+  min-height: 2.49em;
   flex-direction: column;
-  gap: 0.22em;
-  min-height: 2.85em;
-  font: italic 900 1.1em var(--sport);
+  gap: 0.25em;
 }
 .difficulty button:hover {
-  background: #183651;
+  background: #30445c;
 }
 .difficulty button[aria-pressed='true'] {
-  background: #f0faff;
+  background: white;
   color: var(--navy);
 }
 .difficulty button span {
   display: flex;
-  gap: 2px;
-  transform: skewX(-19deg);
+  gap: 0.1em;
+  transform: skew(-9deg);
 }
 .difficulty i {
-  background: #83eeff;
-  width: 0.33em;
-  height: 0.41em;
+  width: 0.32em;
+  height: 0.36em;
+  background: var(--foam);
 }
 .difficulty [aria-pressed='true'] i {
-  background: #ff4425;
+  background: var(--hot);
 }
 .season-line {
-  min-height: 2.75em;
-  margin: 0.6em 0 0;
-  color: #e1f0ff;
+  min-height: 2.52em;
+}
+.solo-setup .events {
+  display: grid;
+  gap: 0.58em;
 }
 .resume-series {
-  padding: 0.6em 0.85em;
-  color: #63eeff;
-  background: linear-gradient(95deg, #0c283ce6, #0816248a);
-  border-left: 3px solid #63eeff;
+  background: linear-gradient(96deg, #12314a, #0c1c31d4);
+  color: var(--foam);
+  padding: 0.57em 0.9em;
   text-align: left;
+  border-left: 3px solid var(--foam);
 }
 .resume-series b {
   display: block;
+  font: italic 900 1.27em var(--sport);
   color: white;
-  font: italic 900 1.28em var(--sport);
-  margin-top: 0.09em;
+  margin-top: 0.07em;
 }
 .resume-series:hover {
-  background: #10304a;
+  background: #284561;
 }
-.cup-note {
-  font-size: 0.86em;
-  color: #daeaff;
+.resume-series svg {
+  flex: none;
 }
-.cup-note strong {
-  color: #ffdc64;
-  display: block;
-  font: italic 900 1.15em var(--sport);
-  text-transform: uppercase;
-}
+
 dialog[data-screen='rivals'],
 dialog[data-screen='standings'] {
   width: min(94vw, 660px);
   padding: clamp(1.08em, 3.8vw, 2.2em);
   scrollbar-width: thin;
   background: linear-gradient(145deg, #112d42, #04101f 70%);
+}
+dialog[data-screen='rivals'][open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 dialog[data-screen='rivals'] {
   width: min(94vw, 795px);
@@ -211,16 +252,6 @@ dialog[data-screen='standings'] p {
   font-size: 0.91em;
   color: #c4d8eb;
 }
-@media (max-aspect-ratio: 98/100) {
-  .solo-setup {
-    width: 90%;
-    top: 54%;
-    max-height: 81vh;
-  }
-  .solo-setup .action {
-    font-size: 1.48em;
-  }
-}
 @media (max-height: 680px) and (min-width: 700px) {
   dialog[data-screen='rivals'] {
     font-size: clamp(14px, 2.4vh, 16px);
@@ -278,30 +309,5 @@ dialog[data-screen='standings'] p {
   }
   dialog[data-screen='standings'] .action {
     font-size: 1.45em;
-  }
-}
-@media (max-height: 540px) and (orientation: landscape) {
-  .solo-setup {
-    width: min(43vw, 382px);
-    gap: 0.42em;
-  }
-  .solo-setup .action {
-    font-size: 1.34em;
-  }
-  .solo-setup h2 {
-    font-size: 2.32em;
-  }
-  .season-line {
-    min-height: 0;
-  }
-}
-@media (max-width: 385px), (max-height: 400px) {
-  .home nav .hot {
-    font-size: 1.51em;
-  }
-}
-@media (max-width: 350px) {
-  .solo-setup .action {
-    font-size: 1.3em;
   }
 }
