@@ -1,3 +1,4 @@
+import { afterburner, fire } from './afterburner.js'
 import { damper, swingarm, turbine } from './car-chassis.js'
 import { sport, endBlade, skyPlate } from './car-aero.js'
 import { reflectSky, paintDetail } from './car-finish.js'
@@ -2037,7 +2038,6 @@ const blue = new THREE.MeshBasicMaterial({ color: 0x0cb5ff, side: THREE.DoubleSi
 const plane = new THREE.PlaneGeometry(1, 1)
 let badge, glow
 const shadows = new Map()
-const jets = new Map()
 function texture(draw, w = 512, h = 256) {
   const canvas = document.createElement('canvas')
   canvas.width = w
@@ -2342,42 +2342,6 @@ function addMarkings(car, chassis, modelId, cabin, tail, livery, decal) {
   tail.add(plate)
 }
 
-// Additive gradients keep the LEDs and turbo readable without a bloom pass.
-function makeJets({ banks, width, height }) {
-  const points = [],
-    colors = [],
-    faces = []
-  const section = [
-    [0, 0.061, 0x7dfcff, 1],
-    [0.17, 0.066, 0x42baff, 0.89],
-    [0.46, 0.041, 0x0051bb, 0.46],
-    [0.82, 0, 0x0063ff, 0]
-  ]
-  for (const s of [-1, 1])
-    for (const x of banks) {
-      for (let i = 0; i <= 10; i++)
-        section.forEach(([z, r, color, alpha], j) => {
-          const a = (tau * i) / 10,
-            n = points.length / 3
-          points.push(s * x + width * r * Math.cos(a), height * r * Math.sin(a), z)
-          colors.push(...new THREE.Color(color).toArray(), alpha)
-          if (i && j) faces.push(n - 5, n - 4, n, n - 5, n, n - 1)
-        })
-    }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
-  geometry.setIndex(faces)
-  const material = new THREE.MeshBasicMaterial({
-    vertexColors: true,
-    transparent: true,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  })
-  return new THREE.Mesh(geometry, material)
-}
-
 // One additive layer for both banks of exhaust, with no fullscreen bloom.
 // The first pair of quads faces the eye, the second follows the jets. The
 // fifth quad stays at tyre height, even on the raised and hovering bodies.
@@ -2427,23 +2391,25 @@ function makeSpill(shadow, tail, nozzle) {
       uniform float road;
       uniform float roll;
       varying vec2 local;
+      varying float ground;
       varying float energy;
       void main() {
         local=position.xy;
         float axis=position.z;
+        ground=axis==0.?1.:0.;
         vec3 point=vec3(sign(axis)*outlet.x,outlet.y,outlet.z);
         if(axis==0.0) {
           point.x=1.33*local.x;
           point.y=.027-point.x*roll;
           point.z+=.32+local.y*(.90+.63*strength);
-          energy=.27*strength*road;
+          energy=.21*strength*road;
         } else if(abs(axis)==2.0) {
           point.x+=.301*local.x;
           point.z+=(.29+.72*local.y)*strength;
-          energy=.60*strength;
+          energy=.375*strength;
         } else {
           point.z+=.12;
-          energy=.83*strength;
+          energy=.485*strength;
         }
         vec4 eye=modelViewMatrix*vec4(point,1.);
         if(abs(axis)==1.0) eye.xy+=local*vec2(.47,.269)*strength;
@@ -2452,11 +2418,15 @@ function makeSpill(shadow, tail, nozzle) {
     `,
     fragmentShader: `
       varying vec2 local;
+      varying float ground;
       varying float energy;
+      uniform vec3 outlet;
       void main(){
-        float falloff=max(0.,1.-dot(local,local));
+        vec2 d=local;
+        if(ground>.5)d.x=(abs(d.x)*1.33-outlet.x)*1.55;
+        float falloff=max(0.,1.-dot(d,d));
         float core=falloff*falloff;
-        vec3 colour=mix(vec3(.012,.31,1.),vec3(.14,.84,1.),core);
+        vec3 colour=mix(vec3(.051,.16,.93),vec3(.082,.644,1.22),core);
         gl_FragColor=vec4(colour,energy*core);
       }
     `
@@ -2776,6 +2746,7 @@ export function createCar(
     light,
     blue
   }
+  car.userData.polished = [materials.paint, canopy, glass, hatch]
   const cabin = new THREE.Group()
   const rearWing = new THREE.Group()
   const tail = new THREE.Group()
@@ -2838,10 +2809,7 @@ export function createCar(
   }
   const brakeGlow = makeGlow()
   const nozzle = outlet[modelId]
-  if (!jets.has(modelId)) jets.set(modelId, makeJets(nozzle))
-  const exhaust = jets.get(modelId).clone()
-  exhaust.position.set(0, nozzle.y, nozzle.z)
-  exhaust.visible = false
+  const exhaust = afterburner(nozzle)
   tail.add(brakeGlow, exhaust)
   const spill = makeSpill(car.userData.shadow, tail, nozzle)
   car.add(spill)
@@ -2858,11 +2826,10 @@ export function createCar(
       }
     lamp.color.setHex(braking ? 0xff8269 : 0xff1d2a)
     brakeGlow.material.opacity = braking ? 0.83 : 0.24
-    exhaust.visible = !!boosting
     phase += dt * 39
     if (hover) cabin.position.y = lift + 0.034 * Math.sin(phase * 0.095)
     spill.userData.update(dt, speed, boosting, car.rotation.z, phase)
-    if (boosting) exhaust.scale.z = 0.95 + 0.13 * Math.sin(phase) + 0.1 * Math.cos(phase * 1.93)
+    fire(exhaust, boosting, phase, speed)
   }
   car.userData.dispose = () => {
     uprights?.dispose()

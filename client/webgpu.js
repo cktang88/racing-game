@@ -141,9 +141,10 @@ function spillMaterial(source) {
   const eye = modelViewMatrix.mul(vec4(point, 1))
   const offset = halo.select(local.mul(vec2(0.47, 0.269)).mul(strength), vec2(0))
   mat.vertexNode = cameraProjectionMatrix.mul(eye.add(vec4(offset, 0, 0)))
-  const core = local.dot(local).oneMinus().max(0).pow(2)
-  mat.colorNode = mix(vec3(0.012, 0.31, 1), vec3(0.14, 0.84, 1), core)
-  mat.opacityNode = floor.select(road.mul(0.27), halo.select(0.83, 0.6)).mul(strength).mul(core)
+  const d = vec2(floor.select(x.abs().sub(outlet.x).mul(1.55), local.x), local.y)
+  const core = d.dot(d).oneMinus().max(0).pow(2)
+  mat.colorNode = mix(vec3(0.051, 0.16, 0.93), vec3(0.082, 0.644, 1.22), core)
+  mat.opacityNode = floor.select(road.mul(0.21), halo.select(0.485, 0.375)).mul(strength).mul(core)
   return mat
 }
 
