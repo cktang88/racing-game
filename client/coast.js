@@ -105,8 +105,8 @@ function horizon(scene, track) {
   sky.renderOrder = 5
   scene.add(sky)
   scene.fog = new T.FogExp2(
-    night ? '#303d61' : desert ? '#f2b384' : '#91a9bd',
-    night ? 0.00455 : desert ? 0.00325 : 0.00362
+    night ? '#303d61' : desert ? '#d4b49a' : '#91a9bd',
+    night ? 0.00455 : desert ? 0.00286 : 0.00362
   )
   return time
 }

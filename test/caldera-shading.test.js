@@ -1,0 +1,60 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import * as T from 'three'
+import { calderaMaterials } from '../client/caldera-materials.js'
+import { calderaNodes } from '../client/caldera-nodes.js'
+import { filterShadow } from '../client/tent-shadow.js'
+
+test('Caldera shares one linear strata sample across displaced cliffs and preserves both lighting paths', async t => {
+  const previous = globalThis.document
+  t.after(() => {
+    if (previous) globalThis.document = previous
+    else delete globalThis.document
+  })
+  const context = new Proxy({}, { get: () => () => context })
+  globalThis.document = { createElement: () => ({ getContext: () => context }) }
+  const sources = new Map()
+  t.mock.method(T.TextureLoader.prototype, 'load', (url, onLoad) => {
+    const map = new T.Texture()
+    sources.set(map, url)
+    onLoad?.(map)
+    return map
+  })
+
+  for (const software of [true, false]) {
+    const { rock, fault, earth } = calderaMaterials(new T.Group(), software)
+    const { beds } = rock
+    assert.equal(beds, fault.beds)
+    assert.equal(beds.colorSpace, T.NoColorSpace)
+    assert.equal(beds.wrapS, T.RepeatWrapping)
+    assert.equal(beds.wrapT, T.RepeatWrapping)
+    assert.equal(beds.generateMipmaps, true)
+    const data = await readFile(new URL('../public' + sources.get(beds), import.meta.url))
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP')
+
+    earth.aoMap = new T.DataTexture()
+    earth.aoMap.channel = 1
+    const library = software ? T.ShaderLib.lambert : T.ShaderLib.standard
+    for (const m of [rock, fault, earth]) {
+      const shader = { ...library, uniforms: {} }
+      filterShadow(m)
+      m.onBeforeCompile(shader)
+      assert.match(shader.fragmentShader, /roadVisibility/)
+      calderaNodes(m)
+      assert.ok(m.colorNode.isNode)
+      if (m === earth) {
+        assert.match(shader.fragmentShader, /texture2D\(aoMap,vAoMapUv\)/)
+        assert.equal(m.fog, true)
+        continue
+      }
+      assert.equal(m.fog, false)
+      assert.ok(m.outputNode.isNode)
+      assert.equal(shader.uniforms.beds.value, beds)
+      assert.ok(Math.abs(shader.uniforms.cliffSun.value.length() - 1) < 1e-6)
+      const { vertexShader, fragmentShader } = shader
+      assert.match(vertexShader, /<displacementmap_vertex>[\s\S]*ledge =/)
+      assert.match(fragmentShader, /texture2D\(beds,[\s\S]*outgoingLight = mix[\s\S]*<opaque_fragment>/)
+    }
+  }
+})

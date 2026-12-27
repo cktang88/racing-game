@@ -190,9 +190,6 @@ export function batches(group, materials) {
       const m = mesh.build(group, materials[label], label, cast)
       if (!m || !track) continue
       if (label === 'rock' || label === 'fault') {
-        m.material = m.material.clone()
-        m.material.emissive.setHex(0x425378)
-        m.material.emissiveIntensity = 0.014
         m.userData.mesa = true
       }
       m.userData.range = range[label] || 0
@@ -221,14 +218,6 @@ export function batches(group, materials) {
           (!distance || box.distanceToPoint(camera.position) < distance * factor) &&
           (frustum.intersectsBox(box) || (m.castShadow && box.distanceToPoint(camera.position) < 72))
         if (m.visible && compact) m.visible = compact(frustum)
-        // In-scatter a cool sky colour on the mesas beyond the warm
-        // wash. The sky itself supplies the final, sunlit haze.
-        if (m.visible && m.userData.mesa) {
-          const d = box.distanceToPoint(camera.position)
-          const a = 1 - Math.exp(-d * d * 0.000033)
-          m.material.color.setRGB(1 - 0.59 * a, 1 - 0.39 * a, 1 - 0.16 * a)
-          m.material.emissiveIntensity = 0.014 + 1.17 * a
-        }
       }
     }
   }

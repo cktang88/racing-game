@@ -46,6 +46,7 @@ import { ssgi } from 'three/addons/tsl/display/SSGINode.js'
 import { ssr } from 'three/addons/tsl/display/SSRNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
+import { calderaNodes } from './caldera-nodes.js'
 import { finishReflection } from './coat.js'
 import { sceneScale } from './frame-budget.js'
 import { develop, exposure } from './film-nodes.js'
@@ -341,6 +342,7 @@ export async function createGPU(canvas) {
       sun.shadow.filterNode = sunVisibility
     }
     const mat = object.material
+    if ((mat?.beds || mat?.basinShadow) && !mat.colorNode) calderaNodes(mat)
     if (mat?.name === 'Telegraph wire' && !mat.opacityNode) {
       // The integrated tent matches the WebGL fragment in overhead.js.
       const rise = uv().x
