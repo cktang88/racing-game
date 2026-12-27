@@ -91,13 +91,13 @@ function slot(layers, mix, bank, index) {
 export function fieldVoice(mix, layers, bank) {
   const pool = Array.from({ length: 3 }, (_, i) => slot(layers, mix, bank, i))
   const ranking = []
-  return (me, race, time, fresh) => {
+  return (me, race, time, fresh, listener) => {
     if (!race?.cars?.length) {
       for (const voice of pool) voice.release(time)
       return
     }
     const track = trackFor(race.track || me.track)
-    const listener = track.sample(me.s, me.x, me.route)
+    listener ??= track.sample(me.s, me.x, me.route)
     ranking.length = 0
     for (const car of race.cars) {
       if (car.id === me.id || Math.abs(track.gap(car.s - me.s)) > 66) continue

@@ -48,7 +48,7 @@ export const layers = {
   pickup: [['catch', 0.48, 1.18]],
   shield: [
     ['halo', 0.56, 0.88],
-    ['arc', 0.2, 1.3, 0.062]
+    ['arc', 0.24, 1.3, 0.031]
   ],
   hop: [
     ['leap', 0.42, 1.42],
@@ -106,14 +106,46 @@ export const layers = {
     ['combustion', 0.39, 0.93]
   ],
   lap: [
-    ['air', 0.37, 1.88],
-    ['halo', 0.26, 1.42, 0.078]
+    ['air', 0.39, 1.67],
+    ['halo', 0.31, 1.59, 0.093]
   ],
   finish: [
     ['combustion', 0.45, 0.88],
     ['air', 0.32, 1.24],
-    ['stands', 0.5, 1, 0.016]
+    ['stands', 0.64, 1, 0.054]
   ]
+}
+
+// Trim quiet lead-ins only for actions with a precise timing requirement.
+// Each pair is the offset in seconds and the gain multiplier on the attack.
+// Other actions can use the same recording with its full lead-in intact.
+const transients = {
+  jump: { leap: [0.049, 1] },
+  hop: { leap: [0.028, 1] },
+  drift: { flutter: [0.032, 1.16] },
+  shield: { halo: [0.118, 1.36] },
+  lap: { air: [0.105, 1.12], halo: [0.11, 1] },
+  pickup: { catch: [0.014, 1.36] },
+  finish: { stands: [0.074, 1] }
+}
+
+function foreground(gain, event, name, time, volume) {
+  const splice = transients[event]?.[name]
+  gain.value = volume
+  if (!splice) return 0
+  const [skip, lift] = splice
+  gain.setValueAtTime(0, time)
+  gain.linearRampToValueAtTime(volume * lift, time + 0.004)
+  if (lift > 1) {
+    gain.setValueAtTime(volume * lift, time + 0.043)
+    gain.linearRampToValueAtTime(volume, time + 0.135)
+  }
+  if (name === 'stands') {
+    // The solo results board can arrive less than two seconds after the flag.
+    gain.setValueAtTime(volume, time + 1.4)
+    gain.linearRampToValueAtTime(volume * 0.54, time + 2.85)
+  }
+  return skip
 }
 
 export function cueBank(ctx, master, load = () => fetch('/Paddock.mp3')) {
@@ -146,18 +178,24 @@ export function cueBank(ctx, master, load = () => fetch('/Paddock.mp3')) {
     if (!Array.isArray(parts)) return 'synth'
     if (t - (played.get(event) ?? -Infinity) < (event === 'boost' ? 0.65 : 0.048)) return 'skip'
     played.set(event, t)
-    if (!buffer || active.size + parts.length > 14) return 'synth'
+    if (!buffer) return 'synth'
+    // Keep one of the fourteen voices free for the finish crowd. On a
+    // packed finish line the synthesized sweep can carry the impact.
+    const finish = event === 'finish'
+    const crowded = active.size + parts.length > (finish ? 14 : 13)
+    if (crowded && (!finish || active.size >= 14)) return 'synth'
+    const cuts = crowded ? parts.slice(-1) : parts
     // Slight pressure changes keep successive turbo flares distinct.
     const pitch = ['boost', 'jump', 'drift', 'pickup', 'pad', 'impact'].includes(event)
       ? inflection[variant++ % inflection.length]
       : 1
-    for (const [name, volume, rate, delay = 0, pan = 0] of parts) {
+    for (const [name, volume, rate, delay = 0, pan = 0] of cuts) {
       const [start, length] = samples[name]
       const source = ctx.createBufferSource()
       source.buffer = buffer
       source.playbackRate.value = rate * pitch
       const gain = ctx.createGain()
-      gain.gain.value = volume
+      const skip = foreground(gain.gain, event, name, t + delay, volume)
       source.connect(gain)
       let output = gain
       if (pan && ctx.createStereoPanner) {
@@ -173,7 +211,7 @@ export function cueBank(ctx, master, load = () => fetch('/Paddock.mp3')) {
         if (output !== gain) output.disconnect()
       }
       active.add(source)
-      source.start(t + delay, start, length)
+      source.start(t + delay, start + skip, length - skip)
     }
     return 'layered'
   }

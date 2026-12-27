@@ -4,10 +4,11 @@
 
 The displayed car, nearby cars and frame time feed the Web Audio graph through [the soundstage](../client/soundstage.js). Sound never changes the simulation. The network already provides all the required positions, velocities, steering, slip, surface, power, altitude and body data.
 
-- [Drivetrain](../client/drive-audio.js) gives each car a different firing cycle, exhaust profile, shift schedule and load response. A hover chassis replaces gear changes with opposing impellers. A narrow 399 Hz resonance in the recorded motor is cut once before looping. Its 59.5 ms tail overlap remains in place. The engine can run on synthesized pulses and intake while the recording fetches. If it arrives late, playback starts at the current requested speed.
+- [Drivetrain](../client/drive-audio.js) gives each car a different firing cycle, exhaust profile, shift schedule and load response. Road grade changes engine effort without changing speed or gear. Filtered noise varies the strength and pitch of individual pulses. A hover chassis replaces gear changes with opposing impellers. A narrow 399 Hz resonance in the recorded motor is cut once before looping. Its 59.5 ms tail overlap remains in place. The engine can run on synthesized pulses and intake while the recording fetches. If it arrives late, playback starts at the current requested speed.
 - [Nearby cars](../client/field-audio.js) project wheel-line positions and relative velocities into the listener's frame. A three-voice pool ranks nearby engines using geometry and closing speed. A challenger must gain an audible advantage to displace one of the current voices. Each engine follows distance, stereo position and a bounded Doppler ratio. An actual crossing triggers the short pass accent. Small rank changes alone cannot fire it.
 - [Road and air](../client/road-audio.js) vary tire noise with slip angle, braking, terrain and chassis. Moving air is quieter inside a tow. Ground contact fades in flight. The next touchdown uses descent speed to drive a pair of axle compressions and a spring rebound, or the pressure release from hover vanes. The mine on Red Vein adds short returns from the walls, with reduced reflections through Container Row.
 - [Mix](../client/audio.js) keeps the cue bank, material contacts and continuous voices on the same soft-limited effects bus. An admitted cue can temporarily reduce the continuous layers. A finish softens the engine as the crowd comes forward. The score retains its separate volume control. The continuous graph disconnects after a stop and reuses its voice pool on resume.
+- [Action cues](../client/cue-bank.js) trim quiet lead-ins on timing-sensitive sounds. A 4 ms gain ramp softens the cut and a short emphasis on selected attacks draws the ear. The finish reserves one of fourteen decoded voices for the crowd. Its level eases down after 1.4 s for the results screen.
 
 ## Listening tests
 
@@ -18,29 +19,49 @@ Use stereo headphones for the first two tests. Then repeat in mono to check that
 3. Enter a slide, drive off a ramp and land. Check for a quick release of tire scrub, clear air and one touchdown. Repeat through Caldera sand, Lido mud and Nami water. A hovercraft should keep a fan note without tire squeal.
 4. Enter Red Vein Mine. Listen through the portals at 308 and 392 m. The reflections should be limited to the mine route. A weapon warning should remain audible under boost.
 5. Pause and resume while airborne. Lose focus and return in a moving pack. Check that neither event invents a landing or boost. Mute all sound and zero the effects slider separately, then restore them.
+6. Compare a pickup with the final lap signal in mono. The pickup rises once. The lap falls quickly, then rises. Check that the shield is distinct and the jump cue starts as the car leaves the ramp.
+7. Cross the finish amid weapon fire and impacts. Listen for the crowd on both sides. As the results appear, the menu score should come through without a sudden cut in the stands.
 
 ## Development comparison
 
-A scripted pass used a player at 48 m/s, a right-side rival at 63 m/s and a left-side rival at 30 m/s. The nearer channel led by 4.0 dB on the right and 3.1 dB on the left. Measurement windows covered 200 ms before and 150 ms after each crossing. In a separate 52 m/s cruise the strongest ±20 Hz band fell from 62.4% to 30.1% of the energy of the mono mix. That wider spectrum reduced the original motor whistle.
+A scripted pass used a player at 48 m/s, a right-side rival at 63 m/s and a left-side rival at 30 m/s. The nearer channel led by 3.7 dB on the right and 2.9 dB on the left. Measurement windows covered 200 ms before and 150 ms after each crossing. In a separate 52 m/s cruise, the strongest ±20 Hz band fell from 62.4% in the original single-engine mix to 22.5% of the mono energy.
+
+### Action cues
+
+The table compares the driving mix at [c39c0ae](https://github.com/cktang88/racing-game/tree/c39c0ae) with the revised attacks. Values are median dB above or below the simultaneous background during the first 50 ms. Each pair uses the same driving inputs and score. The second render silences action cues while retaining their timing, the engine dips and material collisions. Subtracting the second render from the first estimates the cue contribution.
+
+| Action | Count | Prior stereo | Revised stereo | Prior mono | Revised mono |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Jump | 4 | −20.4 | +0.6 | −18.2 | +2.6 |
+| Shield | 3 | −8.9 | +0.6 | −8.3 | +1.8 |
+| Lap | 2 | −11.8 | −0.1 | −5.7 | +4.0 |
+| Pickup | 23 | −4.2 | +1.8 | −1.9 | +4.7 |
+| Drift | 13 | −9.1 | −3.4 | −6.9 | −1.3 |
+| Hop | 1 | −5.0 | −0.7 | −9.3 | +1.8 |
+| Warning | 7 | −1.8 | −1.8 | +1.7 | +1.0 |
+
+The mono comparison uses a 250–6,000 Hz bandpass. The count excludes nearby cue starts in the preceding 750 ms and following 70 ms. The small lap, shield and hop samples make these observations useful for tuning. A listening test on phone speakers is still worthwhile. In isolation the jump reached a quarter of its loudest 5 ms RMS block at 15 ms, down from 70 ms. The crowd gained 2.2 dB in mono at 0.5–1.4 s and fell by 3.2 dB at 3.2–4.0 s.
+
+### Matched circuits
 
 | Circuit | Result | Effects LUFS | Music LUFS | Mix LUFS | Mix true peak dBTP |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Costa Lido | 4 | -22.0 | -26.0 | -20.5 | -6.1 |
-| Caldera Run | 1 | -21.4 | -26.4 | -20.2 | -5.3 |
-| Nami Crossing | 3 | -21.1 | -26.0 | -19.9 | -5.0 |
-| Costa Lido, precision | 1 | -19.8 | -25.8 | -18.8 | -5.5 |
+| Costa Lido | 4 | −21.9 | −26.0 | −20.5 | −5.7 |
+| Caldera Run | 1 | −21.4 | −26.4 | −20.2 | −5.2 |
+| Nami Crossing | 3 | −21.1 | −26.0 | −19.9 | −5.3 |
+| Costa Lido, precision | 1 | −19.8 | −25.8 | −18.8 | −5.4 |
 
-The game ran on a 60 Hz scripted solo timeline with seven Sport rivals. Chromium rendered the effects in a 48 kHz stereo OfflineAudioContext. The mix adds the original production tracks at default volumes, aligned to the countdown. FFmpeg measured the driving interval with EBU R128. Nightshift started at 11.16 s. The recorded race mixes include the Paddock cue bank. A deliberately excessive stack of contacts and cues with maximum gain reached -1.6 dBTP. The result describes these inputs and hardware-independent test renders. Physical speakers, Bluetooth latency and the final live media-element crossover need separate listening.
+The game ran on a 60 Hz scripted solo timeline with seven Sport rivals. Chromium rendered the effects in a 48 kHz stereo OfflineAudioContext. The mix adds the original production tracks at default volumes, aligned to the countdown. FFmpeg measured the driving interval with EBU R128. Nightshift started at 11.16 s. The recorded race mixes include the Paddock cue bank. Two deliberately excessive piles of contacts and cues at maximum volume reached a highest observed peak of −1.5 dBTP. The result describes these inputs and hardware-independent test renders. Physical speakers, Bluetooth latency and the final live media-element crossover need separate listening.
 
-[Regression tests](../test/drive-audio.test.js) cover gear hysteresis, hover, stereo direction, route seams, bounded sources, suppressed duplicate passes and boost, landing resets, unavailable panning, a late engine decode and a first menu click before the graph is warm.
+[Regression tests](../test/drive-audio.test.js) cover gear hysteresis, grade response, hover, stereo direction, route seams, bounded sources, suppressed duplicate passes and boost, landing resets, unavailable panning, a late engine decode and a first menu click before the graph is warm. [Cue tests](../test/cues.test.js) check cut boundaries, ramps and the crowd reserve.
 
-## Runtime checks
+## Runtime checks on the initial driving mix
 
 Three nearby cars share a fixed pool. In a grid of eight drivers, steady driving used five oscillators and at most fourteen looping buffer sources including the contact bed. The dry run scheduled a synthetic 18 s moving pack at 60 Hz under Chromium. Four passes covered 48 kHz, 44.1 kHz with no stereo panner, a delayed motor decode and a failed motor fetch. All samples were finite.
 
 - Menu sounds initialize on the first gesture. The racing graph and landing clips normally prepare between frames. If an active race arrives first, it initializes the graph once. The four gesture durations on this shared machine were 35.0, 5.3, 6.9, 2.8 ms. One intentional cold join without the motor recording took 19.9 ms on its first driving update.
 - The median of the four mean JavaScript scheduling costs was 0.10 ms per update after the first frame. The four complete race renders measured 0.3–0.6 ms at the 95th percentile. These figures include operating system contention. The offline graph rendered at a median 12.2 times real time, with no graphics workload. Test on devices before setting a frame budget.
-- A standalone Vite build of the audio entry added 7,549 gzipped bytes. This includes track helpers the full game already uses. The impact worker was unchanged. The drive layers add no requests for external assets.
+- A standalone Vite build of the audio entry added 7,549 gzipped bytes. This includes track helpers the full game already uses. The revised cues and engine response added a further 434 gzipped bytes. The impact worker was unchanged. The drive layers add no requests for external assets.
 
 ## Design references
 

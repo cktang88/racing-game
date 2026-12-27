@@ -77,8 +77,8 @@ const dips = {
   jump: [0.66, 0.14],
   drift: [0.7, 0.105],
   hop: [0.7, 0.16],
-  pickup: [0.83, 0.08],
-  shield: [0.8, 0.12],
+  pickup: [0.74, 0.093],
+  shield: [0.68, 0.13],
   confirm: [0.81, 0.075]
 }
 
@@ -166,9 +166,10 @@ export function createSoundstage(ctx, master, noise) {
     driving = true
     raceRef = race
     previous = now
-    engine(me, t, fresh)
+    const point = trackFor(race?.track || me.track).sample(me.s, me.x, me.route)
+    engine(me, t, fresh, point.pitch)
     road(me, t, fresh)
-    field(me, race, t, fresh)
+    field(me, race, t, fresh, point)
     reflections(me, t, fresh)
     const fire =
       me.boosting && !boosted && !me.air && !me.rampFlight && !me.finish && t - boostAt > 0.36 && !fresh

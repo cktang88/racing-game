@@ -12,6 +12,20 @@ function effectsCurve() {
   })
 }
 
+// The catch, checkpoint and shield sweeps separate the actions on small
+// speakers. Keep the rest of the short cues behind their recorded layer.
+const accents = {
+  go: 0.92,
+  countdown: 0.92,
+  finish: 0.48,
+  pickup: 0.65,
+  shield: 0.74,
+  lap: 0.89,
+  jump: 0.47,
+  drift: 0.42,
+  hop: 0.33
+}
+
 // All effects use the Web Audio clock. Only unlock() needs a user gesture.
 export function createAudio() {
   let cues, ctx, master, noise, stage, contacts
@@ -94,14 +108,7 @@ export function createAudio() {
     const sound = cues.trigger(event)
     if (sound === 'skip') return
     stage?.duck(event)
-    const mix =
-      sound === 'layered'
-        ? event === 'go' || event === 'countdown'
-          ? 0.92
-          : event === 'finish'
-            ? 0.48
-            : 0.28
-        : 1
+    const mix = sound === 'layered' ? (accents[event] ?? 0.28) : 1
     const sweep = (type, from, to, duration, gain, delay = 0) =>
       tone(type, from, to, duration, gain * mix, delay)
     switch (event) {
@@ -200,8 +207,9 @@ export function createAudio() {
         sweep('sine', 150, 38, 0.44, 0.56)
         break
       case 'lap':
-        sweep('sine', 720, 1160, 0.21, 0.23)
-        sweep('triangle', 1110, 1220, 0.31, 0.27, 0.105)
+        // Two quick timing marks cut through the wind on the final lap.
+        sweep('triangle', 1830, 830, 0.112, 0.33)
+        sweep('sine', 1055, 1770, 0.37, 0.37, 0.162)
         break
       case 'finish':
         sweep('triangle', 335, 1500, 0.92, 0.36)

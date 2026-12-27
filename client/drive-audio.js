@@ -38,7 +38,7 @@ function prepareLoop(buffer) {
 // Shift points are in m/s. Idle and redline speeds are revolutions per second.
 const specs = {
   pack: {
-    pulses: [1, 0.19, 0.75, 0.32, 0.26, 0.96, 0.29, 0.58],
+    pulses: [1, 0.37, 0.83, 0.49, 0.21, 0.95, 0.38, 0.64],
     shift: [18, 30, 44, 57, 68, 82],
     idle: 16,
     red: 112,
@@ -48,7 +48,7 @@ const specs = {
     bite: 1.71
   },
   pursuit: {
-    pulses: [1, 0.74, 0.96, 0.67, 0.85, 0.75, 0.83, 0.64, 1, 0.73],
+    pulses: [1, 0.55, 0.81, 0.44, 0.73, 0.97, 0.43, 0.68, 0.89, 0.51],
     shift: [20, 33, 48, 62, 74, 86],
     idle: 20,
     red: 139,
@@ -125,7 +125,8 @@ export function gearbox(car, spec, state, time, fresh) {
 }
 
 export function engineVoice(ctx, mix, layers, bank) {
-  const growl = layers.osc(mix, bank.pack.wave)
+  const pressureGain = layers.gain(mix, 1)
+  const growl = layers.osc(pressureGain, bank.pack.wave)
   const exhaust = layers.gain(mix)
   const muffler = ctx.createBiquadFilter()
   muffler.type = 'lowpass'
@@ -158,14 +159,17 @@ export function engineVoice(ctx, mix, layers, bank) {
   // audio clock and stays continuous when a frame misses its deadline.
   const jitter = ctx.createBiquadFilter()
   jitter.type = 'lowpass'
-  jitter.frequency.value = 37
+  jitter.frequency.value = 78
   const roughness = ctx.createGain()
-  roughness.gain.value = 590
-  layers.source(0.18).connect(jitter).connect(roughness)
+  roughness.gain.value = 1350
+  const flutter = layers.source(0.18)
+  flutter.playbackRate.value = 0.81
+  flutter.connect(jitter).connect(roughness)
+  jitter.connect(layers.gain(pressureGain.gain, 4.7))
   roughness.connect(growl.input.detune)
   const state = { gear: 0, lastShift: -10 }
   let previous
-  return (car, time, fresh) => {
+  return (car, time, fresh, pitch = 0) => {
     const type = motorType(car),
       spec = bank[type],
       hover = type === 'hover'
@@ -179,29 +183,38 @@ export function engineVoice(ctx, mix, layers, bank) {
     const t = time - state.lastShift
     const throttle = Math.min(1, Math.max(-1, (car.long || 0) / 22))
     const moving = Math.min(1, car.v / 53)
+    // Grade changes the effort necessary to hold speed. With the drivetrain
+    // engaged, let the intake open on an uphill and chatter on the overrun.
+    const grade = car.air ? 0 : Math.min(0.26, Math.max(-0.26, pitch * 1.93))
+    const ripple =
+      Math.sin(time * 4.12 + 2.4 * Math.sin(time * 1.63)) + 0.66 * Math.sin(time * 14 - Math.cos(time * 3.3))
+    const flex = moving * (hover ? 0.45 : 1) * (car.air ? 0.1 : 1)
+    const effort = flex * (grade + 0.068 * ripple) + 0.36 * throttle
     const load = car.braking
       ? 0.08
       : car.air
         ? 0.25
-        : Math.min(1, 0.3 + 0.25 * moving + 0.36 * throttle + (car.boosting ? 0.22 : 0))
+        : Math.max(0.08, Math.min(1, 0.3 + 0.25 * moving + effort + (car.boosting ? 0.22 : 0)))
     const interrupter = state.shiftUp && t < 0.125 ? 1 - 0.63 * Math.sin((Math.PI * t) / 0.125) : 1
     const blip = !state.shiftUp && t < 0.115 ? Math.sin((Math.PI * t) / 0.115) * 0.09 : 0
     const spool = hover ? (car.model === 'pursuit' ? 1.09 : car.model === 'flow' ? 0.94 : 1) : 1
-    const normalized = rev + blip + (car.boosting ? 0.035 : 0)
+    const normalized = rev + blip + 0.0064 * flex * ripple + (car.boosting ? 0.035 : 0)
     const rps = (spec.idle + (spec.red - spec.idle) * normalized) * spool
-    const release = hover ? 0 : Math.max(0, -throttle) * 0.048 * (Math.sin(time * 61) + Math.sin(time * 106))
-    const gate = (0.46 + 0.5 * load + release) * interrupter
+    const release = hover
+      ? 0
+      : Math.min(1, Math.max(0, -effort * 2.5)) * 0.051 * (Math.sin(time * 61) + Math.sin(time * 106))
+    const gate = (0.43 + 0.56 * load + release) * interrupter
     const tau = hover ? 0.155 : 0.048
-    const balanced = 0.151 + 0.103 * moving + 0.034 * load
+    const balanced = 0.151 + 0.087 * moving + 0.034 * load
     const punch = balanced * spec.trim * gate * (recording || hover ? 1 : 1.26)
     growl.set(rps * 0.5, punch, time, tau, fresh)
     // Opposed impellers on a hover chassis replace the gear changes.
     const gearHz = hover ? rps * 2.97 : 295 + car.v * (type === 'pursuit' ? 17 : 13)
     const whine = hover ? 0.043 + 0.036 * load : 0.002 + 0.018 * moving * load
     drive.set(gearHz, whine, time, tau, fresh)
-    const breath = hover ? 0.145 + 0.019 * Math.sin(41 * time) : 0.055
+    const breath = hover ? 0.145 + 0.019 * Math.sin(41 * time) : 0.082 + 0.012 * flex * ripple
     pressure.set(
-      (hover ? 440 : 720) + rev * (hover ? 1720 : 2360),
+      (hover ? 440 : 380 + 790 * load) + rev * (hover ? 1720 : 2180),
       breath * (0.18 + load * 0.65 + moving * 0.4) + (1 - interrupter) * 0.058,
       time,
       0.064,
@@ -212,7 +225,7 @@ export function engineVoice(ctx, mix, layers, bank) {
       layers.tune(recording.playbackRate, rate, time, tau, fresh)
       layers.tune(
         muffler.frequency,
-        hover ? 840 + moving * 760 : 640 + moving * 1300 + load * 5400,
+        hover ? 840 + moving * 760 : 570 + moving * 840 + load * 7400,
         time,
         0.052,
         fresh

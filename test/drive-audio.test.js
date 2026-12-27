@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createAudio } from '../client/audio.js'
-import { engineBank, gearbox, motorType } from '../client/drive-audio.js'
+import { engineBank, engineVoice, gearbox, motorType } from '../client/drive-audio.js'
 import { localMotion, fieldVoice } from '../client/field-audio.js'
 import { createSoundstage } from '../client/soundstage.js'
 import { TRACKS } from '../shared/track.js'
@@ -334,4 +334,42 @@ test('the first menu click works before warm-up and a late join initializes the 
   assert.equal(sources.length, count)
   assert.equal(oscillators.length, 6)
   audio.stop()
+})
+
+test('a grade changes load while keeping speed and gear, and contact releases in flight', t => {
+  t.mock.method(globalThis, 'fetch', () => Promise.reject(new Error('Offline')))
+  function run(pitch, air = 0) {
+    const { ctx } = graph()
+    const motors = []
+    const layer = () => {
+      const voice = {
+        input: ctx.createOscillator(),
+        set(hz, level) {
+          voice.pitch = hz
+          voice.level = level
+        }
+      }
+      return voice
+    }
+    const layers = {
+      pan: ctx.createGain,
+      gain: ctx.createGain,
+      band: layer,
+      source: ctx.createBufferSource,
+      osc() {
+        const voice = layer()
+        motors.push(voice)
+        return voice
+      }
+    }
+    const engine = engineVoice(ctx, ctx.createGain(), layers, bank)
+    const me = Object.freeze({ ...car(), v: 52, air })
+    engine(me, 0.8, true, pitch)
+    return motors[0]
+  }
+  const climb = run(0.12)
+  const coast = run(-0.12)
+  assert.equal(climb.pitch, coast.pitch)
+  assert.ok(climb.level > coast.level)
+  assert.equal(run(0.12, 1).level, run(-0.12, 1).level)
 })

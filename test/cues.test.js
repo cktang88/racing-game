@@ -25,19 +25,33 @@ test('all twelve item cues use separate cuts or arrangements', () => {
 
 function context() {
   const sources = []
+  const gains = []
   const node = () => ({
     connect() {},
     disconnect() {
       this.closed = true
     },
-    gain: {},
+    gain: {
+      events: [],
+      setValueAtTime(value, time) {
+        this.events.push(['set', value, time])
+      },
+      linearRampToValueAtTime(value, time) {
+        this.events.push(['ramp', value, time])
+      }
+    },
     playbackRate: {},
     pan: {}
   })
   return {
     sources,
+    gains,
     currentTime: 0,
-    createGain: node,
+    createGain() {
+      const output = node()
+      gains.push(output.gain)
+      return output
+    },
     createStereoPanner: node,
     decodeAudioData: raw => raw,
     createBufferSource() {
@@ -93,4 +107,51 @@ test('cold cache and unavailable recordings leave synthesized timing cues active
   await bank.ready
   assert.equal(bank.trigger('jump'), 'synth')
   assert.equal(ctx.sources.length, 0)
+})
+
+test('foreground splices use a short ramp and preserve the end of each sampled cut', async () => {
+  for (const event of ['jump', 'hop', 'drift', 'shield', 'lap', 'pickup', 'finish']) {
+    const ctx = context()
+    const bank = cueBank(ctx, {}, load)
+    await bank.ready
+    ctx.currentTime = 4
+    assert.equal(bank.trigger(event), 'layered')
+    let spliced = 0
+    for (const [i, [name, gain, , delay = 0]] of layers[event].entries()) {
+      const [at, offset, length] = ctx.sources[i].started
+      const [start, duration] = samples[name]
+      assert.equal(at, 4 + delay)
+      assert.ok(offset >= start && length > 0)
+      assert.ok(Math.abs(start + duration - offset - length) < 1e-6)
+      const { events } = ctx.gains[i]
+      if (offset === start) {
+        assert.equal(events.length, 0)
+        continue
+      }
+      spliced++
+      assert.deepEqual(events[0], ['set', 0, at])
+      assert.equal(events[1][0], 'ramp')
+      assert.ok(events[1][1] >= gain && events[1][1] <= 1)
+      assert.ok(events[1][2] - at > 0.002 && events[1][2] - at < 0.006)
+      if (name === 'stands') assert.ok(events.at(-1)[1] < gain)
+      else assert.equal(events.at(-1)[1], gain)
+    }
+    assert.ok(spliced > 0)
+  }
+})
+
+test('a full field leaves room for spectator audio without exceeding the fourteen-voice cap', async () => {
+  const ctx = context()
+  const bank = cueBank(ctx, {}, load)
+  await bank.ready
+  for (let i = 0; i < 14; i++) {
+    ctx.currentTime += 0.05
+    assert.equal(bank.trigger('click'), i < 13 ? 'layered' : 'synth')
+  }
+  assert.equal(bank.trigger('finish'), 'layered')
+  assert.equal(ctx.sources.length, 14)
+  const [, offset, duration] = ctx.sources.at(-1).started
+  assert.ok(offset >= samples.stands[0] && duration > 5)
+  assert.equal(bank.trigger('pickup'), 'synth')
+  assert.equal(bank.trigger('warning'), 'synth')
 })
