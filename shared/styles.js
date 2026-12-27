@@ -27,7 +27,12 @@ export const LIVERY = {
   flame: 'Flames',
   sponsor: 'Sponsor',
   wave: 'Waves',
-  stars: 'Stars'
+  stars: 'Stars',
+  rally: 'Rallye',
+  tide: 'Undertow',
+  topo: 'Faultline',
+  shard: 'Dazzle',
+  circuit: 'Ion circuit'
 }
 
 export const DECAL = {
@@ -37,5 +42,32 @@ export const DECAL = {
   seven: 'Number 07',
   check: 'Checkers',
   flow: 'Flow',
-  none: 'None'
+  none: 'None',
+  koi: 'Koi',
+  ray: 'Manta',
+  tiger: 'Wildcat',
+  viper: 'Cobra'
+}
+
+export const WHEELS = {
+  factory: 'Factory',
+  mono: 'Monoblock',
+  sabre: 'Sabre',
+  lace: 'Cross lace',
+  aero: 'Turbofan'
+}
+
+// Both optional colours can return to the authored palette. Keep names,
+// partial hex values, objects and CSS functions out of saves and grids.
+export function customColour(value) {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : 'factory'
+}
+
+export function wheelOptions(options) {
+  const { accent, rims, wheelStyle } = options ?? {}
+  return {
+    accent: customColour(accent),
+    rims: customColour(rims),
+    wheelStyle: typeof wheelStyle === 'string' && Object.hasOwn(WHEELS, wheelStyle) ? wheelStyle : 'factory'
+  }
 }

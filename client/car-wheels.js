@@ -1,4 +1,5 @@
 import { Uint16BufferAttribute, Mesh, DynamicDrawUsage } from 'three'
+import { forge, bronze, gold } from './car-rims.js'
 import { carbon, deep, steel, silver, black, radius, range, tau, mix } from './car-curves.js'
 
 // Wheel UV0 selects the metal/rubber response from the same lookup as
@@ -9,11 +10,15 @@ const scale = 993
 const atlasSize = 1024
 const rubber = 0x36373b
 const disc = 0xb7b9bc
+const smoked = 0x888b91
 const alloy = 0x717984
 const lock = 0xbcbdc2
 export const wheelFinishes = new Map([
   [rubber, 1],
   [disc, 4],
+  [smoked, 4],
+  [gold, 4],
+  [bronze, 4],
   [alloy, 4],
   [lock, 5]
 ])
@@ -123,6 +128,18 @@ function wheelAtlas(ctx) {
     ctx.restore()
   }
   ctx.restore()
+  // Printed fan cover. Clear the sidewall (x <= 752) and neutral atlas
+  // sample used on the other spoke styles (x 881, y 328).
+  ctx.save()
+  ctx.translate(890, 139)
+  for (let k = 0; k < 3; k++) {
+    const a = (k * tau) / 3
+    const start = a - Math.PI / 2
+    for (const angle of [start - 0.86, start + 0.86]) arc(81, 16, '#171717', angle - 0.06, angle + 0.06)
+    text('VETTORE', 80, a, 0.192, 18)
+    arc(65, 2, '#4f4f4f', start - 0.61, start + 0.61)
+  }
+  ctx.restore()
   // Tread shoulder cuts and continuous draining grooves. Both ends match.
   ctx.fillStyle = '#777'
   ctx.fillRect(0, 769, 1024, 255)
@@ -163,16 +180,16 @@ export function wheelMaterial(trim, texture) {
 // One rotating assembly per wheel. Profile rings are densest at the shoulder
 // and progressively cheaper closer to the axis. The dim inner barrel shows
 // through negative space between the machined spoke faces.
-export function buildWheel(m, single = false) {
+export function buildWheel(m, single = false, style = 'factory') {
   const polar = (x, r, a) => [x, Math.sin(a) * r, Math.cos(a) * r]
   const rings = []
-  const lathe = (rows, color, steps = 38, uv = '') => {
+  const lathe = (rows, color, steps = 38, uv = '', tone = 0) => {
     const offset = (m.batches.get('trim')?.points.length || 0) / 3
     const angles = range(steps, 0, tau)
-    m.patch(
-      'trim',
+    m.rim(
       angles.map(a => rows.map(([x, r]) => polar(x, r, a))),
-      color
+      color,
+      tone
     )
     rings.push({ offset, width: rows.length, steps, uv })
   }
@@ -229,7 +246,9 @@ export function buildWheel(m, single = false) {
       [0.001, 0.285]
     ],
     alloy,
-    32
+    32,
+    '',
+    0.97
   )
   lathe(
     [
@@ -239,7 +258,7 @@ export function buildWheel(m, single = false) {
       [-0.069, 0.107],
       [-0.046, 0.092]
     ],
-    disc,
+    style === 'factory' ? disc : smoked,
     32,
     'polar'
   )
@@ -252,57 +271,8 @@ export function buildWheel(m, single = false) {
     carbon,
     18
   )
-  const drift = m.modelId === 'flow',
-    jet = m.modelId === 'pursuit'
-  const n = drift ? 5 : jet ? 9 : 7
-  for (let i = 0; i < n; i++) {
-    const a = (i * tau) / n
-    const wide = drift ? 1.26 : jet ? 0.79 : 1
-    for (const s of [-1, 1]) {
-      // Split-pair forged spokes, cut into a concave wheel centre. A small
-      // chamfer around each spoke makes the highlight move as it turns.
-      const arch = [
-        [0.05, -0.026, 0.139, 0.099],
-        [0.104, -0.008, 0.076, 0.078],
-        [0.197, 0.002, 0.072, 0.067],
-        [0.262, 0.003, 0.147, 0.057],
-        [0.284, -0.004, 0.184, 0.071]
-      ].map(([r, x, d, w]) => {
-        const twist = drift ? 0.381 * (r - 0.05) : jet ? 0.449 * (r - 0.05) : 0
-        const theta = a + twist + s * d * wide
-        const p = (t, h) => polar(x + h, r, theta + t * w * wide)
-        return [
-          p(-1.15, -0.025),
-          p(-1, -0.005),
-          p(-0.738, -0.001),
-          p(0.261, 0.002),
-          p(0.75, 0.002),
-          p(1, -0.004),
-          p(1.14, -0.024)
-        ]
-      })
-      m.patch(
-        'trim',
-        arch.map(row => row.slice(0, 2)),
-        deep
-      )
-      m.patch(
-        'trim',
-        arch.map(row => row.slice(1, 4)),
-        drift ? 0xadb6c1 : jet ? 0x222633 : 0x363c42
-      )
-      m.patch(
-        'trim',
-        arch.map(row => row.slice(3, 6)),
-        drift ? silver : jet ? steel : alloy
-      )
-      m.patch(
-        'trim',
-        arch.map(row => row.slice(5)),
-        deep
-      )
-    }
-  }
+  if (style !== 'factory') forge(m, polar, style, lathe)
+  else splitSpokes(m, polar)
   // Flush pentagonal mounting, recessed wheel nuts and a two-piece lock.
   lathe(
     [
@@ -394,6 +364,9 @@ export function buildWheel(m, single = false) {
         if (uv === 'polar') {
           channel[id * 2] = (center - position.getZ(id) * scale) / atlasSize
           channel[id * 2 + 1] = 1 - (center - position.getY(id) * scale) / atlasSize
+        } else if (uv === 'legend') {
+          channel[id * 2] = (890 - position.getZ(id) * 573) / atlasSize
+          channel[id * 2 + 1] = 1 - (139 - position.getY(id) * 573) / atlasSize
         } else {
           channel[id * 2] = mix(0.006, 0.994, i / steps)
           channel[id * 2 + 1] = mix(0.013, 0.234, 1 + position.getX(id) / 0.31)
@@ -409,6 +382,60 @@ export function buildWheel(m, single = false) {
     )
   )
   return g
+}
+
+function splitSpokes(m, polar) {
+  const drift = m.modelId === 'flow',
+    jet = m.modelId === 'pursuit'
+  const n = drift ? 5 : jet ? 9 : 7
+  for (let i = 0; i < n; i++) {
+    const a = (i * tau) / n
+    const wide = drift ? 1.26 : jet ? 0.79 : 1
+    for (const s of [-1, 1]) {
+      // Split-pair forged spokes, cut into a concave wheel centre. A small
+      // chamfer around each spoke makes the highlight move as it turns.
+      const arch = [
+        [0.05, -0.026, 0.139, 0.099],
+        [0.104, -0.008, 0.076, 0.078],
+        [0.197, 0.002, 0.072, 0.067],
+        [0.262, 0.003, 0.147, 0.057],
+        [0.284, -0.004, 0.184, 0.071]
+      ].map(([r, x, d, w]) => {
+        const twist = drift ? 0.381 * (r - 0.05) : jet ? 0.449 * (r - 0.05) : 0
+        const theta = a + twist + s * d * wide
+        const p = (t, h) => polar(x + h, r, theta + t * w * wide)
+        return [
+          p(-1.15, -0.025),
+          p(-1, -0.005),
+          p(-0.738, -0.001),
+          p(0.261, 0.002),
+          p(0.75, 0.002),
+          p(1, -0.004),
+          p(1.14, -0.024)
+        ]
+      })
+      m.patch(
+        'trim',
+        arch.map(row => row.slice(0, 2)),
+        deep
+      )
+      m.rim(
+        arch.map(row => row.slice(1, 4)),
+        drift ? 0xadb6c1 : jet ? 0x222633 : 0x363c42,
+        0.61
+      )
+      m.rim(
+        arch.map(row => row.slice(3, 6)),
+        drift ? silver : jet ? steel : alloy,
+        1
+      )
+      m.patch(
+        'trim',
+        arch.map(row => row.slice(5)),
+        deep
+      )
+    }
+  }
 }
 
 // Calipers belong to the fixed uprights, never the spinning disc. Chassis

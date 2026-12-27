@@ -1,0 +1,72 @@
+{
+  "Enkei RPF1": {
+    "page": "https://enkei.com/shop/wheels/racing/rpf1/",
+    "observation": "Split spokes taper out of a recessed centre. Keep a second, darker side face to catch light at oblique angles.",
+    "photos": [
+      "https://enkei.com/wp-content/uploads/2019/12/ENKEI-RPF1-SP-144-WEB.jpg",
+      "https://enkei.com/wp-content/uploads/2022/01/6-Honda-Civic-RPF1-Excedy-Time-Attack-400x250.jpg",
+      "https://enkei.com/wp-content/uploads/2019/12/ENKEI-RPF1-GG-120-WEB.jpg"
+    ]
+  },
+  "Enkei TS-5": {
+    "page": "https://enkei.com/shop/wheels/tuning/ts-5/",
+    "observation": "A five-arm wheel needs more mass around the mounting flange and at each junction with the barrel than at midspan.",
+    "photos": [
+      "https://enkei.com/wp-content/uploads/2019/12/ENKEI-TOCLIP-TS5-ZP-96-SM87.jpg",
+      "https://enkei.com/wp-content/uploads/2019/12/ENKEI-TOCLIP-TS5-GR-211-SM150.jpg"
+    ]
+  },
+  "Enkei92": {
+    "page": "https://enkei.com/shop/wheels/classic/enkei92/",
+    "observation": "Repeated open diamonds terminate against a recessed fastening flange and a bright lip. The centre cap sits ahead of the braid.",
+    "photos": [
+      "https://enkei.com/wp-content/uploads/2016/12/ENKEI-92-Gold-150-1.jpg",
+      "https://enkei.com/wp-content/uploads/2019/12/ENKEI-ENKEI92-S-207-WEB.jpg"
+    ]
+  },
+  "OZ Superturismo GT": {
+    "page": "https://www.ozracing.com/alloy-wheels/oz-racing/sport/superturismo-gt",
+    "observation": "The shadow reveals the chamfer on the inner face of each arm. Studs sit inside dark counterbores.",
+    "photos": [
+      "https://www.ozracing.com/cache/images/images/products/wheels/superturismo-gt/technical-images/superturismo-gt-technical-images-jpg-1000x750-1_350x350.jpg",
+      "https://www.ozracing.com/cache/images/images/products/wheels/superturismo-gt/technical-images/superturismo-gt-technical-images-jpg-1000x750-2_350x350.jpg",
+      "https://www.ozracing.com/cache/images/images/products/wheels/superturismo-gt/technical-images/superturismo-gt-technical-images-jpg-1000x750-3_350x350.jpg",
+      "https://www.ozracing.com/cache/images/images/products/wheels/superturismo-gt/technical-images/superturismo-gt-technical-images-jpg-1000x750_350x350.jpg"
+    ]
+  },
+  "OZ Rally Racing": {
+    "page": "https://www.ozracing.com/alloy-wheels/oz-racing/rally-racing/rally-racing",
+    "observation": "A continuous centre disc separates the printed legend from the outer cooling vanes.",
+    "photos": [
+      "https://www.ozracing.com/images/products/wheels/rally-racing/OZ_Racing_Rally_Racing_Race_White_Ford_Focus_RS_HeR_banner.jpeg",
+      "https://www.ozracing.com/cache/images/images/products/wheels/rally-racing/technical-images/Rally_Racing_18_GlossBlack_SilverLettering_Det_02_350x350.jpg",
+      "https://www.ozracing.com/cache/images/images/products/wheels/rally-racing/technical-images/Rally_Racing_18_GlossBlack_SilverLettering_Det_04_350x350.jpg",
+      "https://www.ozracing.com/cache/images/images/products/wheels/rally-racing/technical-images/Rally_Racing_18_GlossBlack_SilverLettering_Det_B_350x350.jpg"
+    ]
+  },
+  "Rotiform AeroDisc": {
+    "page": "https://www.rotiform.com/aerodisc/",
+    "observation": "Alternating spoke and cover depths let the fan read as a physical assembly.",
+    "photos": [
+      "https://www.rotiform.com/media/.renditions/wysiwyg/rotiform/cms/aerodisc/rotiform-aerodisc-hero-desktop-min.jpg",
+      "https://www.rotiform.com/media/.renditions/wysiwyg/rotiform/cms/aerodisc/rotiform-aerodisc-inspiring-desktop-min.jpg",
+      "https://www.rotiform.com/media/.renditions/wysiwyg/rotiform/cms/aerodisc/rotiform-aerodisc-graphics-desktop-min.jpg"
+    ]
+  },
+  "RAYS": {
+    "page": "https://www.rayswheels.co.jp/en/products/brand/detail/8",
+    "observation": "At an oblique viewing angle, bright edges and a subdued rotor keep the face legible against a darker tyre.",
+    "photos": [
+      "https://www.rayswheels.co.jp/lacne/news/upload/brand/te3730thvolkracing_02.jpg",
+      "https://www.rayswheels.co.jp/lacne/news/upload/brand/volkracing_r35.jpg"
+    ]
+  },
+  "Bentley Motorsport": {
+    "page": "https://www.bentleymotors.com/en/world-of-bentley/motorsport.html",
+    "observation": "Maintain recognisable colour blocking above the tyre line. Leave negative space around the nose and let the body shape carry the highlight.",
+    "photos": [
+      "https://www.bentleymotors.com/content/dam/bm/websites/bmcom/bentleymotors-com/about-bentley/bentley-story/Conquering%20Le%20mans%20CTA.jpg/_jcr_content/renditions/original.image_file.1332.749.file/Conquering%20Le%20mans%20CTA.jpg",
+      "https://www.bentleymotors.com/content/dam/bm/websites/bmcom/bentleymotors-com/about-bentley/motorsports-/GT3%20motorsport.jpg/_jcr_content/renditions/original.image_file.1332.749.file/GT3%20motorsport.jpg"
+    ]
+  }
+}

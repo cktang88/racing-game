@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { CHASSIS, AERO, FINISH, LIVERY, DECAL } from '../shared/styles.js'
+import { CHASSIS, AERO, FINISH, LIVERY, DECAL, wheelOptions } from '../shared/styles.js'
 import { WebSocketServer } from 'ws'
 import { DT, GRID, COLORS, MODELS, POWERS, createRace, stepRace } from '../shared/sim.js'
 import { WIRE_VERSION, compactFrame } from '../shared/snapshot.js'
@@ -39,6 +39,7 @@ function profile(ws, data) {
     finishStyle: pick(data.finishStyle, FINISH),
     livery: pick(data.livery, LIVERY),
     decal: pick(data.decal, DECAL),
+    ...wheelOptions(data),
     color: typeof data.color === 'string' && /^#[0-9a-f]{6}$/i.test(data.color) ? data.color : COLORS[0]
   }
 }

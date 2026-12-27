@@ -333,6 +333,13 @@ export async function createGPU(canvas) {
       const f = positionViewDirection.dot(normalView).max(0).oneMinus()
       mat.emissiveNode = reflection.rgb.min(4).mul(f.pow(3).mul(0.168).add(0.066))
     }
+    if (mat?.vinylInk && !mat.colorNode) {
+      const axis = materialReference('vinylAxis', 'vec3')
+      const bias = materialReference('vinylBias', 'float')
+      const ink = materialReference('vinylInk', 'color')
+      const coverage = smoothstep(0.06, 0.92, materialColor.rgb.dot(axis).add(bias))
+      mat.colorNode = vec4(mix(materialColor.rgb, ink, coverage), materialColor.a)
+    }
     if (mat?.wearMap && !mat.colorNode) {
       const wear = texture(mat.wearMap, attribute('wearUV', 'vec2'))
       const dust = wear.b

@@ -1,5 +1,9 @@
+import { emblem } from './car-badges.js'
+import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
+import { printLivery, recolour, mirroredPrint } from './car-vinyl.js'
+import { customiseRim, projectRim, rotor } from './car-rims.js'
 import { afterburner, fire } from './afterburner.js'
-import { damper, swingarm, turbine } from './car-chassis.js'
+import { damper, swingarm, turbine, tandem } from './car-chassis.js'
 import { sport, endBlade, skyPlate } from './car-aero.js'
 import { reflectSky, paintDetail } from './car-finish.js'
 import { shadeCar } from './car-occlusion.js'
@@ -98,6 +102,17 @@ class Panels {
     )
   }
 
+  // The metallic finish and shape stay fixed. Only these vertex ranges
+  // take the optional rim colour, leaving the disc, caliper and tyre alone.
+  rim(rows, color, tone) {
+    this.patch('trim', rows, color)
+    if (!tone) return
+    const batch = this.batches.get('trim')
+    const end = batch.colors.length
+    batch.rimBands ??= []
+    batch.rimBands.push([end - rows.length * rows[0].length * 3, end, tone])
+  }
+
   // Join two X-ordered edges with different station counts. Sharing their
   // exact endpoints keeps the lip sealed even after plan-view deformation.
   bridge(a, b) {
@@ -151,7 +166,7 @@ class Panels {
 
   geometry(final = true) {
     const result = new Map()
-    for (const [finish, { points, colors, faces, lofts, uv }] of this.batches) {
+    for (const [finish, { points, colors, faces, lofts, uv, rimBands }] of this.batches) {
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
       if (colors.length)
@@ -180,6 +195,7 @@ class Panels {
         pack(g, finish)
       }
       if (lofts) g.userData.lofts = lofts
+      if (rimBands) g.userData.rimBands = rimBands
       if (finish === 'paint') unwrap(g)
       if (finish === 'weave') {
         const uv = []
@@ -299,6 +315,7 @@ function shell(m, side, detailed) {
     carbon,
     true
   )
+  m.batches.get('paint').lofts.at(-1).door = side
   m.patch(
     'trim',
     sections.map(row => {
@@ -1393,59 +1410,7 @@ function suspension(m, s, chassis, detailed) {
     )
     return
   }
-  if (chassis === 'six') {
-    for (const z of [0.702, 1.41]) {
-      const loop = (a, r, x) => p(x, 0.343 + Math.sin(a) * r, z + Math.cos(a) * r)
-      m.patch(
-        'trim',
-        range(18, 0.15, Math.PI - 0.15).map(q => [
-          loop(q, 0.358, 1.239),
-          loop(q, 0.394, 1.253),
-          loop(q, 0.41, 0.935)
-        ]),
-        deep
-      )
-      m.patch(
-        'paint',
-        range(17, 0.31, Math.PI - 0.31).map(q => [loop(q, 0.374, 1.252), loop(q, 0.393, 1.258)])
-      )
-      if (detailed) {
-        m.patch(
-          'trim',
-          range(21, 0.171, Math.PI - 0.171).map(q => [loop(q, 0.366, 1.254), loop(q, 0.372, 1.253)]),
-          steel
-        )
-        for (const q of range(4, 0.388, Math.PI - 0.388))
-          m.patch(
-            'trim',
-            range(6, 0, tau).map(a => [
-              loop(q + Math.cos(a) * 0.024, 0.383 + 0.009 * Math.sin(a), 1.258),
-              loop(q, 0.383, 1.258)
-            ]),
-            steel
-          )
-      }
-    }
-    m.patch('paint', [
-      [p(0.932, 0.562, 0.14), p(1.18, 0.415, 0.324)],
-      [p(0.983, 0.78, 0.7), p(1.249, 0.755, 0.695)],
-      [p(1.048, 0.828, 1.407), p(1.253, 0.761, 1.404)],
-      [p(1, 0.555, 1.925), p(1.189, 0.468, 1.802)]
-    ])
-    m.patch(
-      'trim',
-      [
-        [p(1.25, 0.747, 0.657), p(1.25, 0.694, 0.939)],
-        [p(1.255, 0.756, 1.38), p(1.25, 0.688, 1.158)]
-      ],
-      black
-    )
-    m.patch('lamp', [
-      [p(1.201, 0.46, 1.821), p(1.214, 0.483, 1.811)],
-      [p(1.025, 0.476, 1.905), p(1.031, 0.495, 1.893)]
-    ])
-    return
-  }
+  if (chassis === 'six') return tandem(m, p, detailed)
   if (chassis !== 'lift') return
   m.solid(
     'trim',
@@ -1508,7 +1473,7 @@ function suspension(m, s, chassis, detailed) {
 }
 
 // Turbine nacelles occupy the wheel wells and extend into side-mounted nozzles.
-function hoverPods(m, s, detailed) {
+function hoverPods(m, s, detailed, style) {
   const p = (x, y, z) => [s * x, y, z]
   for (const z of axles) {
     const at = (r, q, x) => p(x, 0.397 + Math.sin(q) * r, z + Math.cos(q) * r)
@@ -1547,7 +1512,8 @@ function hoverPods(m, s, detailed) {
       [0.288, 1.184],
       [0.281, 1.179]
     ])
-    if (detailed) turbine(m, at)
+    if (style !== 'factory') rotor(m, at, style, detailed)
+    else if (detailed) turbine(m, at)
     else {
       ring('paint', [
         [0.148, 1.132],
@@ -1560,13 +1526,13 @@ function hoverPods(m, s, detailed) {
         [0, 1.221]
       ])
       for (const a of range(12, 0, tau).slice(1)) {
-        m.patch(
-          'trim',
+        m.rim(
           [
             [at(0.136, a, 1.163), at(0.13, a + 0.168, 1.155)],
             [at(0.278, a + 0.29, 1.169), at(0.278, a + 0.517, 1.141)]
           ],
-          steel
+          steel,
+          0.88
         )
       }
     }
@@ -1708,7 +1674,7 @@ function spoiler(aero, modelId, detailed) {
   return airfoils.get(id)
 }
 
-function bakeWheels(m, layout) {
+function bakeWheels(m, layout, style) {
   for (const { sign, x, z, r, depth } of layout) {
     const point = (dx, rad, a) => [x + sign * dx, r + rad * Math.sin(a), z + rad * Math.cos(a)]
     const angles = range(22, 0, tau)
@@ -1723,37 +1689,46 @@ function bakeWheels(m, layout) {
       ]),
       tire
     )
-    m.patch(
-      'trim',
-      angles.map(a => [point(0.003, 0.79 * r, a), point(0.003, 0.762 * r, a)]),
-      silver
-    )
-    m.patch(
-      'trim',
-      angles.map(a => [point(0.003, 0.632 * r, a), point(0.003, 0.336 * r, a)]),
-      steel
-    )
-    m.patch(
-      'trim',
-      angles.map(a => [point(0.006, 0.075 * r, a), point(0.006, 0, a)]),
-      0xffb506
-    )
-    m.patch(
-      'trim',
-      range(7, -0.42, 0.42).map(a => [point(0.004, 0.632 * r, a), point(0.004, 0.42 * r, a)]),
-      0xcc1e10
-    )
-    for (const a of range(7, 0, tau).slice(1)) {
-      for (const d of [-1, 1]) {
-        m.patch(
-          'trim',
-          [
-            [point(0.005, 0.102 * r, a - 0.188), point(0.005, 0.102 * r, a + 0.188)],
-            [point(0.008, 0.38 * r, a + d * 0.04 - 0.081), point(0.005, 0.38 * r, a + d * 0.04 + 0.081)],
-            [point(0.006, 0.768 * r, a + d * 0.175 - 0.043), point(0.005, 0.768 * r, a + d * 0.175 + 0.043)]
-          ],
-          0x89929a
-        )
+    face(point)
+    // A three-wheeler has a fully exposed rear face on both sides.
+    if (x * 2 === depth) face((dx, rad, a) => point(-depth - dx, rad, -a))
+    function face(point) {
+      m.rim(
+        angles.map(a => [point(0.003, 0.79 * r, a), point(0.003, 0.762 * r, a)]),
+        silver,
+        1
+      )
+      m.patch(
+        'trim',
+        angles.map(a => [point(0.003, 0.632 * r, a), point(0.003, 0.336 * r, a)]),
+        steel
+      )
+      m.patch(
+        'trim',
+        angles.map(a => [point(0.006, 0.075 * r, a), point(0.006, 0, a)]),
+        0xffb506
+      )
+      m.patch(
+        'trim',
+        range(7, -0.42, 0.42).map(a => [point(0.004, 0.632 * r, a), point(0.004, 0.42 * r, a)]),
+        0xcc1e10
+      )
+      if (style !== 'factory') {
+        projectRim(m, (q, a, dx) => point(dx, r * q, a), style)
+        return
+      }
+      for (const a of range(7, 0, tau).slice(1)) {
+        for (const d of [-1, 1]) {
+          m.rim(
+            [
+              [point(0.005, 0.102 * r, a - 0.188), point(0.005, 0.102 * r, a + 0.188)],
+              [point(0.008, 0.38 * r, a + d * 0.04 - 0.081), point(0.005, 0.38 * r, a + d * 0.04 + 0.081)],
+              [point(0.006, 0.768 * r, a + d * 0.175 - 0.043), point(0.005, 0.768 * r, a + d * 0.175 + 0.043)]
+            ],
+            0x89929a,
+            0.88
+          )
+        }
       }
     }
   }
@@ -1777,17 +1752,17 @@ function tread() {
 }
 
 const platforms = new Map()
-function platform(chassis, detailed) {
-  const key = chassis + detailed
+function platform(chassis, detailed, style) {
+  const key = chassis + detailed + (detailed && chassis !== 'hover' ? '' : style)
   if (platforms.has(key)) return platforms.get(key)
   const frame = new Panels(),
     layout = axleLayout(chassis)
   for (const s of [-1, 1]) {
-    if (chassis === 'hover') hoverPods(frame, s, detailed)
+    if (chassis === 'hover') hoverPods(frame, s, detailed, style)
     else suspension(frame, s, chassis, detailed)
   }
   const mounts = []
-  if (!detailed) bakeWheels(frame, layout)
+  if (!detailed) bakeWheels(frame, layout, style)
   else for (const axle of layout) mounts.push(calipers(frame, axle, chassis === 'trike' && axle.z > 0))
   const parts = {
     layout,
@@ -1814,8 +1789,13 @@ function narrowTail(mesh) {
 
 const versions = new Map()
 const rims = new Map()
+function rimGeometry(modelId, single, style) {
+  const key = (style === 'factory' ? modelId : style) + single
+  if (!rims.has(key)) rims.set(key, buildWheel(new Panels(modelId), single, style))
+  return rims.get(key)
+}
 const doors = new Map()
-const decals = new Map()
+const decals = printCache(decalMaterial)
 function model(detailed, modelId, trike) {
   const key = modelId + detailed + trike
   if (versions.has(key)) return versions.get(key)
@@ -1845,7 +1825,6 @@ function model(detailed, modelId, trike) {
     ],
     black
   )
-  if (detailed && !rims.has(modelId)) rims.set(modelId, buildWheel(new Panels(modelId)))
   // These liners use final road-space coordinates to follow the return
   // from the rear arch to the tucked-in diffuser on each side.
   const linerStart = new Map([...m.batches].map(([name, batch]) => [name, batch.points.length / 3]))
@@ -1902,9 +1881,7 @@ function model(detailed, modelId, trike) {
     }
   const stripeStart = m.appendStripes()
   const result = {
-    body: m.geometry(false),
-    wheel: rims.get(modelId),
-    center: trike && detailed ? buildWheel(new Panels(modelId), true) : null
+    body: m.geometry(false)
   }
   for (const [name, g] of result.body) {
     wrapCorners(g, modelId, name === 'trim' || name === 'weave' ? linerStart.get(name) : undefined)
@@ -1920,6 +1897,12 @@ function model(detailed, modelId, trike) {
     0,
     stock.index.array.findIndex(i => i >= stripeStart)
   )
+  // Let custom stock vinyl recolour the stripe independently of the
+  // glazing. The factory colour keeps the original combined draw.
+  result.stripes = new THREE.BufferGeometry()
+  for (const [key, attribute] of Object.entries(stock.attributes)) result.stripes.setAttribute(key, attribute)
+  result.stripes.setIndex(stock.index)
+  result.stripes.setDrawRange(glass.drawRange.count, stock.index.count - glass.drawRange.count)
   result.body.set('stock', stock)
   result.body.set('glass', glass)
   versions.set(key, result)
@@ -2051,6 +2034,7 @@ function texture(draw, w = 512, h = 256) {
 function decalMaterial(decal) {
   const map = texture(
     ctx => {
+      if (emblem(ctx, decal)) return
       const dark = '#11141a'
       ctx.fillStyle = dark
       ctx.textAlign = 'center'
@@ -2168,27 +2152,66 @@ function decalMaterial(decal) {
     960,
     384
   )
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.35, metalness: 0.09, alphaTest: 0.42 })
+  return new THREE.MeshStandardMaterial({
+    name: 'Sticker · ' + DECAL[decal],
+    map,
+    roughness: 0.35,
+    metalness: 0.09,
+    alphaTest: 0.42,
+    polygonOffset: true,
+    polygonOffsetFactor: -1.5,
+    polygonOffsetUnits: -2
+  })
 }
 
-// Each body has its own door recess. Share one UV layout per model and
-// a single decal texture per design, independently of the car carrying it.
-function doorSkin(modelId) {
-  return [-1, 1].map(s => {
-    const g = new THREE.PlaneGeometry(0.866, 0.309, 19, 10)
-    const pos = g.getAttribute('position')
-    for (let i = 0; i < pos.count; i++) {
-      const z = -0.307 - s * pos.getX(i),
-        y = 0.398 + pos.getY(i)
-      const surface = section(z, s, bodyFor(modelId))
-      const v = Math.max(0, (surface.h - y) / (surface.h - surface.bottom))
-      const coord = doorPoint(surface, v, 0.006)
-      pos.setXYZ(i, coord[0], y, z)
-    }
-
-    g.computeVertexNormals()
-    return g
-  })
+// Project onto the very same triangles as the recessed door. Sampling the
+// analytic curve afresh clips the vinyl through the coarser opponent mesh.
+// The 2 mm stand-off and a depth bias clear the wrap at grazing angles.
+function doorSkin(source, heading) {
+  const points = source.getAttribute('position')
+  return source.userData.lofts
+    .filter(l => l.door)
+    .map(({ door: side, offset, width, height }) => {
+      const geometry = new THREE.BufferGeometry()
+      const vertices = [],
+        uv = [],
+        faces = []
+      const ids = new Map()
+      function vertex(k) {
+        if (ids.has(k)) return ids.get(k)
+        const index = vertices.length / 3
+        ids.set(k, index)
+        const x = points.getX(k),
+          y = points.getY(k),
+          z = points.getZ(k)
+        vertices.push(x + 0.002 * side, y, z)
+        uv.push(0.5 - ((heading || side) * (z + 0.307)) / 0.866, 0.5 + (y - 0.398) / 0.309)
+        return index
+      }
+      for (let row = 1; row < height; row++) {
+        const start = offset + row * width
+        if (points.getZ(start) < -0.75 || points.getZ(start - width) > 0.14) continue
+        for (let column = 1; column < width; column++) {
+          const i = start + column
+          if (
+            Math.min(points.getY(i - 1), points.getY(i - 1 - width)) < 0.24 ||
+            Math.max(points.getY(i), points.getY(i - width)) > 0.56
+          )
+            continue
+          const a = vertex(i - width - 1),
+            b = vertex(i - width),
+            c = vertex(i),
+            d = vertex(i - 1)
+          if (side > 0) faces.push(a, c, b, a, d, c)
+          else faces.push(a, b, c, a, c, d)
+        }
+      }
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+      geometry.setIndex(faces)
+      geometry.computeVertexNormals()
+      return geometry
+    })
 }
 
 function registration(ctx) {
@@ -2309,7 +2332,7 @@ function contactPatch(chassis) {
   shadows.set(chassis, mat)
   return mat
 }
-function addMarkings(car, chassis, modelId, cabin, tail, livery, decal) {
+function addMarkings(car, chassis, modelId, cabin, tail, livery, decal, body, detailed) {
   const shadow = new THREE.Mesh(plane, contactPatch(chassis))
   shadow.scale.set(5.79, 2.93, 1)
   shadow.rotation.set(-Math.PI / 2, 0, Math.PI / 2)
@@ -2320,10 +2343,14 @@ function addMarkings(car, chassis, modelId, cabin, tail, livery, decal) {
     const stock = modelId === 'pursuit' ? 'check' : modelId === 'flow' ? 'flow' : 'seven'
     decal = livery === 'stock' || livery === 'sponsor' ? stock : 'none'
   }
-  if (['seven', 'check', 'flow', 'spark', 'sun'].includes(decal)) {
-    if (!decals.has(decal)) decals.set(decal, decalMaterial(decal))
-    if (!doors.has(modelId)) doors.set(modelId, doorSkin(modelId))
-    for (const skin of doors.get(modelId)) cabin.add(new THREE.Mesh(skin, decals.get(decal)))
+  if (decal !== 'none') {
+    // Animal heads stay nose-first on both doors. Numbers and labels
+    // retain the usual reading direction from either side.
+    const heading = decal === 'koi' ? 1 : decal === 'viper' ? -1 : 0
+    const key = modelId + detailed + heading
+    const print = decals.acquire(decal)
+    if (!doors.has(key)) doors.set(key, doorSkin(body, heading))
+    for (const skin of doors.get(key)) cabin.add(new THREE.Mesh(skin, print))
   }
   if (!badge) {
     const map = texture(registration, 640, 200)
@@ -2340,6 +2367,7 @@ function addMarkings(car, chassis, modelId, cabin, tail, livery, decal) {
   plate.scale.set(0.433, 0.134, 1)
   plate.position.set(0, ...outlet[modelId].plate)
   tail.add(plate)
+  return decal
 }
 
 // One additive layer for both banks of exhaust, with no fullscreen bloom.
@@ -2542,11 +2570,42 @@ function unwrap(g) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
 }
 
-const wraps = new Map()
+// Keep the prints currently on a car and one warm print for garage
+// changes. One driver's colour swaps never evict another driver's map.
+function printCache(build) {
+  const live = new Map()
+  let warm
+  return {
+    acquire(key) {
+      if (key === warm) warm = undefined
+      if (!live.has(key)) live.set(key, { material: build(key), users: 0 })
+      const entry = live.get(key)
+      entry.users++
+      return entry.material
+    },
+    release(key) {
+      if (--live.get(key).users) return
+      if (warm) {
+        const { material } = live.get(warm)
+        material.map.dispose()
+        material.dispose()
+        live.delete(warm)
+      }
+      warm = key
+    }
+  }
+}
+
+const wraps = printCache(liveryMaterial)
 function liveryMaterial(livery) {
-  if (wraps.has(livery)) return wraps.get(livery)
+  const mirrored = mirroredPrint(livery)
   const map = texture(
     ctx => {
+      if (mirrored) {
+        ctx.translate(640, 0)
+        printLivery(ctx, livery)
+        return
+      }
       ctx.translate(640, 512)
       function band(color, y, w) {
         ctx.fillStyle = color
@@ -2674,10 +2733,17 @@ function liveryMaterial(livery) {
       }
     },
     1280,
-    1024
+    mirrored ? 512 : 1024
   )
+  if (mirrored) {
+    // The custom art is symmetric about the vehicle centre. Mirror the
+    // texture after filtering to save half the canvas and mip storage.
+    map.wrapT = THREE.MirroredRepeatWrapping
+    map.repeat.y = 2
+  }
   const material = new THREE.MeshStandardMaterial({
     map,
+    vertexColors: mirrored,
     side: THREE.DoubleSide,
     alphaTest: 0.39,
     metalness: 0.24,
@@ -2686,7 +2752,7 @@ function liveryMaterial(livery) {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1
   })
-  wraps.set(livery, material)
+  material.name = 'Vinyl · ' + LIVERY[livery]
   return material
 }
 
@@ -2725,14 +2791,27 @@ export function createCar(
   aero = 'sport',
   finish = 'gloss',
   livery = 'stock',
-  decal = 'auto'
+  decal = 'auto',
+  options = {}
 ) {
   if (modelId !== 'flow' && modelId !== 'pursuit') modelId = 'pack'
+  if (typeof livery !== 'string' || !Object.hasOwn(LIVERY, livery)) livery = 'stock'
+  if (typeof decal !== 'string' || !Object.hasOwn(DECAL, decal)) decal = 'auto'
   const car = new THREE.Group()
   const trike = chassis === 'trike'
   const hover = chassis === 'hover'
   const data = model(detailed, modelId, trike)
-  const frame = platform(chassis, detailed)
+  const { wheelStyle, rims: rimPaint, accent } = wheelOptions(options)
+  const frame = platform(chassis, detailed, wheelStyle)
+  const tintStock = livery === 'stock' && accent !== 'factory'
+  const vinyl =
+    livery === 'stock'
+      ? tintStock
+        ? standard(accent, 0.37, 0.245)
+        : null
+      : recolour(wraps.acquire(livery), livery, accent)
+  const finishes = new Map()
+  const rim = geometry => customiseRim(geometry, rimPaint, finishes)
   const lamp = new THREE.MeshBasicMaterial({ color: 0xff1d2a, side: THREE.DoubleSide, vertexColors: true })
   const materials = {
     paint: finishPaint(color, finish, detailed),
@@ -2764,18 +2843,19 @@ export function createCar(
   let uprights
   function assemble(target, parts, wrapped = false) {
     for (const [name, g] of parts) {
-      if (name === 'stock' && livery !== 'stock') continue
-      if (name === 'glass' && parts.has('stock') && livery === 'stock') continue
+      if (name === 'stock' && vinyl) continue
+      if (name === 'glass' && parts.has('stock') && !vinyl) continue
       if (parts === frame.body && name === 'trim' && frame.mounts.length) {
         uprights = new Uprights(g, trim, frame.mounts, wheels)
         target.add(uprights)
-      } else target.add(new THREE.Mesh(g, materials[name]))
+      } else target.add(new THREE.Mesh(name === 'trim' && parts === frame.body ? rim(g) : g, materials[name]))
       if (name === 'paint' && wrapped && livery !== 'stock') {
-        target.add(new THREE.Mesh(g, liveryMaterial(livery)))
+        target.add(new THREE.Mesh(g, vinyl))
       }
     }
   }
   assemble(cabin, data.body, true)
+  if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
   assemble(rearWing, spoiler(aero, modelId, detailed), true)
   assemble(hover ? cabin : car, frame.body)
   car.userData.cabin = cabin
@@ -2784,12 +2864,12 @@ export function createCar(
   if (detailed)
     for (const { sign, x, z, r, depth } of frame.layout) {
       const single = trike && z > 0
-      const mesh = new THREE.Mesh(single ? data.center : data.wheel, wheelMaterial(trim, texture))
+      const mesh = new THREE.Mesh(rim(rimGeometry(modelId, single, wheelStyle)), wheelMaterial(trim, texture))
       mesh.scale.set((sign * depth) / (single ? 0.62 : 0.31), r / radius, (sign * r) / radius)
       mesh.position.set(x, r, z)
       mesh.rotation.order = 'YXZ'
       if (single) {
-        const inside = new THREE.Mesh(data.center, wheelMaterial(trim, texture))
+        const inside = new THREE.Mesh(mesh.geometry, mesh.material)
         inside.position.x = -0.62
         inside.scale.x = inside.scale.z = -1
         mesh.add(inside)
@@ -2798,7 +2878,17 @@ export function createCar(
       wheels.push(mesh)
       car.add(mesh)
     }
-  addMarkings(car, chassis, modelId, cabin, tail, livery, decal)
+  const sticker = addMarkings(
+    car,
+    chassis,
+    modelId,
+    cabin,
+    tail,
+    livery,
+    decal,
+    data.body.get('paint'),
+    detailed
+  )
   if (chassis === 'lift' || chassis === 'six') car.userData.shadow.scale.y = 3.37
   if (hover) {
     const ground = reflectedLight()
@@ -2831,8 +2921,15 @@ export function createCar(
     spill.userData.update(dt, speed, boosting, car.rotation.z, phase)
     fire(exhaust, boosting, phase, speed)
   }
+  let disposed = false
   car.userData.dispose = () => {
+    if (disposed) return
+    disposed = true
     uprights?.dispose()
+    for (const geometry of finishes.values()) geometry.dispose()
+    if (accent !== 'factory') vinyl.dispose()
+    if (livery !== 'stock') wraps.release(livery)
+    if (sticker !== 'none') decals.release(sticker)
     materials.paint.dispose()
     lamp.dispose()
     brakeGlow.material.dispose()

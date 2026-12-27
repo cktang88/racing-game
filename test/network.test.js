@@ -64,7 +64,16 @@ async function pair(t) {
     friend = await api.client()
   host.send('create', { name: 'Eva' })
   const { code } = await host.next('lobby')
-  friend.send('join', { code: code.toLowerCase(), name: 'Jay', power: 'pursuit', decal: 'sun' })
+  friend.send('join', {
+    code: code.toLowerCase(),
+    name: 'Jay',
+    power: 'pursuit',
+    decal: 'sun',
+    wheelStyle: 'sabre',
+    rims: '#f1CC22',
+    livery: 'circuit',
+    accent: '#1234DF'
+  })
   const lobby = await host.next('lobby')
   assert.deepEqual(lobby, await friend.next('lobby'))
   assert.equal(lobby.players.length, 2)
@@ -91,6 +100,11 @@ test('two clients share a grid, play under server authority and transfer ownersh
   assert.equal(grid.race.cars[1].name, 'Lúna')
   assert.equal(grid.race.cars[1].decal, 'sun')
   assert.equal(grid.race.cars[0].decal, 'auto')
+  assert.equal(grid.race.cars[1].accent, '#1234df')
+  assert.equal(grid.race.cars[1].rims, '#f1cc22')
+  assert.equal(grid.race.cars[1].wheelStyle, 'sabre')
+  assert.equal(grid.race.cars[1].livery, 'circuit')
+  assert.equal(grid.race.cars[0].wheelStyle, 'factory')
   for (const c of [host, friend]) assert.ok(!JSON.stringify(grid).includes(c.token))
   friend.send('input', { steer: 100, v: 500, s: 10000 })
   await friend.flush()
@@ -286,12 +300,27 @@ test(
     for (const msg of ['{', 'null', '[]', '0', '{"type":[]}', Buffer.from('{"type":"quick"}')]) p.ws.send(msg)
     await p.flush()
     assert.equal(rooms.size, 0)
-    p.send('create', { name: 42, power: {}, color: 'red', chassis: ['hover'] })
+    p.send('create', {
+      name: 42,
+      power: {},
+      color: 'red',
+      chassis: ['hover'],
+      wheelStyle: 'constructor',
+      rims: ['#aabbcc'],
+      accent: '#123456;opacity:0',
+      livery: '__proto__',
+      decal: 'toString'
+    })
     const { players, code } = await p.next('lobby')
     assert.equal(players[0].name, 'Racer')
     assert.equal(players[0].power, 'pack')
     assert.equal(players[0].model, 'pack')
     assert.equal(players[0].chassis, 'street')
+    assert.equal(players[0].wheelStyle, 'factory')
+    assert.equal(players[0].rims, 'factory')
+    assert.equal(players[0].accent, 'factory')
+    assert.equal(players[0].decal, 'auto')
+    assert.equal(players[0].livery, 'stock')
     assert.match(players[0].color, /^#[0-9a-f]{6}$/i)
     p.send('rename', { name: [] })
     await p.next('error')
@@ -880,6 +909,11 @@ test('a reserved driver rotates into the correct lane and retakes the same movin
   assert.ok(restored.v > 0)
   assert.equal(restored.bot, false)
   assert.equal(restored.decal, 'sun')
+  for (const key of ['accent', 'rims', 'wheelStyle', 'livery']) {
+    const selected = first.cars.find(c => c.id === friend.id)[key]
+    assert.equal(standIn[key], selected)
+    assert.equal(restored[key], selected)
+  }
   assert.equal(restored.stats.passes, 3)
   back.send('input', { brake: true })
   while (!driver.braking) await delay(10)

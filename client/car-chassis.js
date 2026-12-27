@@ -115,12 +115,11 @@ export function swingarm(m, p) {
 // The hover conversion replaces the road wheel with a ducted fan. Blade
 // stagger runs from the hub out to the light pipe at the lip of the duct.
 export function turbine(m, at) {
-  const annulus = (n, rows, c, finish = 'trim') =>
-    m.patch(
-      finish,
-      range(n, 0, tau).map(q => rows.map(([r, x]) => at(r, q, x))),
-      c
-    )
+  const annulus = (n, rows, c, finish = 'trim') => {
+    const path = range(n, 0, tau).map(q => rows.map(([r, x]) => at(r, q, x)))
+    if (c === steel) m.rim(path, c, 0.82)
+    else m.patch(finish, path, c)
+  }
   annulus(
     32,
     [
@@ -146,15 +145,15 @@ export function turbine(m, at) {
       const b = a + 0.154 * t + 0.254 * t * t
       return [at(r, b, 1.164), at(r, b + 0.061, 1.166), at(r, b + 0.181, 1.148), at(r, b + 0.248, 1.134)]
     })
-    m.patch(
-      'trim',
+    m.rim(
       blade.map(r => r.slice(0, 2)),
-      silver
+      silver,
+      1
     )
-    m.patch(
-      'trim',
+    m.rim(
       blade.map(r => r.slice(1)),
-      steel
+      steel,
+      0.32
     )
   }
   annulus(
@@ -191,5 +190,145 @@ export function turbine(m, at) {
       [0, 1.221]
     ],
     steel
+  )
+}
+
+// One pressed wing over each pair of axles. The ends wrap around the outer
+// halves of the tyres. Across the bridge the arch opens into a shallow
+// saddle, leaving room for both wheels to compress at once.
+export function tandem(m, p, detailed) {
+  const front = 0.702,
+    rear = 1.41
+  const stations = []
+  for (const angle of range(detailed ? 20 : 9, -0.274, Math.PI / 2))
+    stations.push([front, -Math.cos(angle), Math.sin(angle), 0])
+  const span = detailed ? 36 : 14
+  for (let i = 1; i < span; i++) {
+    const t = i / span
+    stations.push([mix(front, rear, t), 0, 1, Math.sin(Math.PI * t) ** 4])
+  }
+  for (const angle of range(detailed ? 20 : 9, Math.PI / 2, -0.274))
+    stations.push([rear, Math.cos(angle), Math.sin(angle), 0])
+
+  const rib =
+    ([z, c, s, waist]) =>
+    (x, r, closed = 0) => {
+      const shoulder = Math.max(0, Math.min(1, (1.235 - x) * 7)) * Math.max(0, s) ** 3
+      const above = Math.max(0, Math.min(1, (z - front) / (rear - front)))
+      const y = 0.343 + s * r - 0.103 * waist * (1 - closed) + 0.048 * shoulder * above * closed
+      const tuck = Math.max(0, 0.56 - s) ** 2
+      return p(x - 0.088 * tuck, y, z + c * (r - 0.077 * tuck * Math.max(0, (r - 0.403) * 10)))
+    }
+  const rows = stations.map(entry => {
+    const at = rib(entry)
+    return [
+      at(0.929, 0.39),
+      at(1.204, 0.382),
+      at(1.242, 0.383),
+      at(1.263, 0.392),
+      at(1.265, 0.4),
+      at(1.271, 0.402),
+      at(1.271, 0.41),
+      at(1.269, 0.414),
+      at(1.265, 0.424, 0.16),
+      at(1.258, 0.433, 0.54),
+      at(1.245, 0.443, 0.905),
+      at(1.225, 0.45, 1),
+      at(1.171, 0.462, 1),
+      at(1.092, 0.482, 1),
+      at(0.998, 0.498, 1),
+      at(0.879, 0.489, 1)
+    ]
+  })
+  const band = (a, b, finish, tint) =>
+    m.patch(
+      finish,
+      rows.map(row => row.slice(a, b + 1)),
+      tint
+    )
+  band(0, 3, 'trim', black)
+  band(3, 5, 'trim', carbon)
+  band(5, 6, 'trim', steel)
+  band(6, 7, 'trim', deep)
+  band(7, 15, 'paint')
+  for (const row of [rows[0], rows.at(-1)]) {
+    m.patch('trim', [row, row.map(() => row[0])], deep)
+  }
+  // A dark wheel-well backing conceals the original single-axle lip.
+  // The inner faces stay outside the swept volume of the sprung tyres.
+  for (const z of [front, rear]) {
+    const liner = range(detailed ? 24 : 10, -0.26, Math.PI + 0.26).map(a => {
+      const at = (r, x) => {
+        const offset = Math.min(0.351, Math.abs(Math.cos(a)) * r)
+        const near = z === front ? Math.cos(a) > 0 : Math.cos(a) < 0
+        const dz = near ? offset * Math.sign(Math.cos(a)) : Math.cos(a) * r
+        return p(x, 0.343 + Math.sin(a) * r, z + dz)
+      }
+      return [at(0.385, 1.126), at(0.388, 1.157), at(0.398, 1.171)]
+    })
+    m.patch('trim', liner, deep)
+  }
+  m.patch(
+    'trim',
+    range(detailed ? 34 : 17, -0.247, 0.247).map(d => {
+      const z = (front + rear) * 0.5 + d
+      const at = (x, y) => p(x, y, z)
+      const rise = Math.sqrt(Math.max(0, 0.347 ** 2 - ((rear - front) * 0.5 - Math.abs(d)) ** 2)) + 0.384
+      return [at(1.157, rise), at(1.169, rise + 0.013), at(1.146, 0.753)]
+    }),
+    deep
+  )
+  if (!detailed) return
+
+  // Flush relief slots follow the contoured panel in the saddle. Sample
+  // the same stations and row endpoints as the skin to avoid overlaps.
+  for (const [start, end, lo, hi] of [
+    [-3, 3, 0.08, 0.29],
+    [-4, 4, 0.39, 0.6],
+    [-5, 5, 0.7, 0.91]
+  ]) {
+    const relief = rows.slice(38 + start, 39 + end).map(row => {
+      const at = (u, step) => {
+        const a = u < 0.5 ? row[8] : row[9],
+          b = u < 0.5 ? row[9] : row[10]
+        const v = u < 0.5 ? u * 2 : u * 2 - 1
+        return p(Math.abs(mix(a[0], b[0], v)) + step, mix(a[1], b[1], v), a[2])
+      }
+      return [at(lo, 0.002), at(hi - 0.05, 0.003), at(hi, 0.0055)]
+    })
+    m.patch(
+      'trim',
+      relief.map(row => row.slice(0, 2)),
+      deep
+    )
+    m.patch(
+      'trim',
+      relief.map(row => row.slice(1)),
+      steel
+    )
+  }
+
+  for (const idx of [4, 10, 16, 23, 29, 47, 53, 60, 66, 72]) {
+    const where = rib(stations[idx])(1.271, 0.421, 0.11)
+    const normal = stations[idx]
+    const stud = (q, r, x) =>
+      p(
+        Math.abs(where[0]) + x,
+        where[1] - r * normal[1] * Math.cos(q) + r * normal[2] * Math.sin(q),
+        where[2] + r * normal[2] * Math.cos(q) + r * normal[1] * Math.sin(q)
+      )
+    m.patch(
+      'trim',
+      range(6, 0, tau).map(q => [stud(q, 0.009, 0), stud(q, 0.006, 0.002), stud(q, 0, 0.002)]),
+      steel
+    )
+  }
+  // Short illuminated side marker at the trailing lip.
+  m.patch(
+    'lamp',
+    range(7, 0.017, 0.28).map(q => {
+      const at = rib([rear, Math.cos(q), Math.sin(q), 0])
+      return [at(1.274, 0.412), at(1.273, 0.425)]
+    })
   )
 }

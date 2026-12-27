@@ -1,0 +1,200 @@
+import { tandem } from '../client/car-chassis.js'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createCar } from '../client/car.js'
+import { CHASSIS, WHEELS } from '../shared/styles.js'
+
+// These checks exercise Three.js material ownership, mesh construction and
+// UV projection. The browser tests exercise the real canvas and shaders.
+function canvas(t) {
+  const context = new Proxy({}, { get: () => () => context })
+  const old = { document: globalThis.document, Path2D: globalThis.Path2D }
+  globalThis.document = { createElement: () => ({ getContext: () => context }) }
+  globalThis.Path2D = class {}
+  t.after(() => {
+    for (const [key, value] of Object.entries(old)) {
+      if (value) globalThis[key] = value
+      else delete globalThis[key]
+    }
+  })
+}
+
+function build(
+  options = {},
+  full = true,
+  chassis = 'street',
+  livery = 'stock',
+  sticker = 'none',
+  model = 'pack'
+) {
+  return createCar('#503830', full, model, chassis, 'sport', 'gloss', livery, sticker, options)
+}
+function meshes(car, predicate) {
+  const all = []
+  car.traverse(o => {
+    if (o.isMesh && predicate(o)) all.push(o)
+  })
+  return all
+}
+
+test('each wheel kit preserves axles and tyre size, including the single rear wheel', t => {
+  canvas(t)
+  for (const chassis of Object.keys(CHASSIS)) {
+    const stock = build({}, true, chassis)
+    const positions = car =>
+      car.userData.wheels.map(wheel => [...wheel.position.toArray(), ...wheel.scale.toArray()])
+    const expected = positions(stock)
+    for (const full of [true, false]) {
+      const types = new Set()
+      for (const wheelStyle of Object.keys(WHEELS)) {
+        const model = build({ wheelStyle }, full, chassis)
+        assert.deepEqual(positions(model), full ? expected : [])
+        const bandMeshes = meshes(model, o => o.geometry.userData.rimBands)
+        const g = bandMeshes[0].geometry
+        types.add(g)
+        assert.ok(g.attributes.position.array.every(Number.isFinite))
+        assert.ok(g.index.array.every(i => i < g.attributes.position.count))
+        for (const [from, to, tone] of g.userData.rimBands) {
+          assert.ok(from >= 0 && from < to && to <= g.attributes.color.array.length && tone > 0)
+        }
+        if (full && chassis !== 'hover') {
+          assert.equal(model.userData.wheels[1].geometry, g)
+          const p = g.attributes.position
+          let maxR = 0
+          for (let i = 0; i < p.count; i++) maxR = Math.max(maxR, Math.hypot(p.getY(i), p.getZ(i)))
+          assert.ok(
+            Math.abs(maxR - model.userData.wheels[0].position.y / model.userData.wheels[0].scale.y) < 1e-5
+          )
+        }
+        model.userData.dispose()
+      }
+      assert.equal(types.size, Object.keys(WHEELS).length)
+    }
+    stock.userData.dispose()
+  }
+})
+
+test('tint copies stay local and never change hardware, UVs or the shared template', t => {
+  canvas(t)
+  for (const [chassis, detailed] of [
+    ['trike', true],
+    ['hover', true],
+    ['six', false]
+  ]) {
+    const template = build({ wheelStyle: 'lace' }, detailed, chassis)
+    const bands = car => meshes(car, o => o.geometry.userData.rimBands).map(o => o.geometry)
+    const baseline = bands(template)[0]
+    const original = baseline.attributes.color.array.slice()
+    const tuned = build({ wheelStyle: 'lace', rims: '#ff0044' }, detailed, chassis)
+    const unique = new Set(bands(tuned))
+    assert.equal(unique.size, chassis === 'trike' ? 2 : 1)
+    const g = bands(tuned)[0]
+    assert.notEqual(g, baseline)
+    assert.deepEqual(g.attributes.position.array, baseline.attributes.position.array)
+    assert.deepEqual(g.attributes.uv.array, baseline.attributes.uv.array)
+    assert.deepEqual(g.index.array, baseline.index.array)
+    assert.deepEqual(original, baseline.attributes.color.array)
+    const ink = original.slice()
+    const dyed = g.attributes.color.array
+    for (const [a, b] of baseline.userData.rimBands) {
+      ink.set(dyed.subarray(a, b), a)
+      assert.ok(dyed[a] > dyed[a + 1])
+    }
+    assert.deepEqual(dyed, ink)
+    let released = 0
+    for (const geo of unique) geo.addEventListener('dispose', () => released++)
+    tuned.userData.dispose()
+    tuned.userData.dispose()
+    assert.equal(released, unique.size)
+    template.userData.dispose()
+  }
+})
+
+test('an occupied map survives garage changes, then releases when it leaves the warm slot', t => {
+  canvas(t)
+  const left = build({ accent: '#fbff00' }, true, 'street', 'tide', 'koi')
+  const right = build({ accent: '#22cddd' }, false, 'six', 'tide', 'koi')
+  const vinyl = car => meshes(car, o => o.material.vinylInk)[0].material
+  assert.equal(vinyl(left).map, vinyl(right).map)
+  assert.notEqual(vinyl(left).vinylInk.getHex(), vinyl(right).vinylInk.getHex())
+  const print = meshes(left, o => o.material.name.startsWith('Sticker'))[0].material.map
+  const wrap = vinyl(left).map
+  assert.equal(wrap.image.height, 512)
+  let releases = 0
+  for (const map of [wrap, print]) map.addEventListener('dispose', () => releases++)
+  left.userData.dispose()
+  left.userData.dispose()
+  for (const livery of ['topo', 'shard', 'circuit', 'rally']) {
+    const car = build({}, true, 'street', livery, 'tiger')
+    car.userData.dispose()
+  }
+  assert.equal(releases, 0)
+  right.userData.dispose()
+  assert.equal(releases, 0)
+  build({}, true, 'street', 'flame', 'ray').userData.dispose()
+  assert.equal(releases, 2)
+})
+
+test('both door prints sit on the finished body, including opponent meshes and recessed doors', t => {
+  canvas(t)
+  for (const model of ['pack', 'flow', 'pursuit'])
+    for (const full of [true, false]) {
+      const car = build({}, full, 'street', 'topo', 'koi', model)
+      const doors = meshes(car, o => o.material.name.startsWith('Sticker'))
+      assert.equal(doors.length, 2)
+      const shell = meshes(car, o => o.geometry.userData.lofts?.some(l => l.door))[0].geometry
+      const p = shell.attributes.position
+      const points = new Set()
+      for (let i = 0; i < p.count; i++)
+        points.add([Math.round(p.getX(i) * 1e5), p.getY(i), p.getZ(i)].join(','))
+      for (const door of doors) {
+        const { position, uv, normal } = door.geometry.attributes
+        assert.ok(position.count > 6)
+        assert.equal(uv.count, position.count)
+        const side = Math.sign(position.getX(0))
+        for (let i = 0; i < position.count; i++) {
+          assert.ok(normal.getX(i) * side > 0)
+          const x = position.getX(i) - side * 0.002
+          const y = position.getY(i),
+            z = position.getZ(i)
+          const k = Math.round(x * 1e5)
+          assert.ok([k - 1, k, k + 1].some(v => points.has([v, y, z].join(','))))
+          assert.ok(Math.abs(uv.getX(i) - (0.5 - (z + 0.307) / 0.866)) < 1e-5)
+        }
+      }
+      car.userData.dispose()
+    }
+})
+
+// Sweep the six-wheel bodywork at the three heights from wheelMotion.
+// Use the full tyre envelope at a lip, including the inside shoulder.
+test('paired fenders clear the rear tyres at rest, on kerbs and in droop', () => {
+  const front = 0.702,
+    rear = 1.41
+  for (const detailed of [false, true]) {
+    const shell = {
+      patch(kind, rows) {
+        for (let a = 1; a < rows.length; a++) {
+          for (let b = 1; b < rows[a].length; b++) {
+            const p = rows[a - 1][b - 1],
+              q = rows[a][b]
+            for (const [x, y, z] of [
+              q,
+              p,
+              rows[a - 1][b],
+              rows[a][b - 1],
+              p.map((v, k) => (v + q[k]) * 0.5)
+            ]) {
+              if (x < 0.976 || x > 1.23) continue
+              for (const height of [0.343, 0.375, 0.295]) {
+                const gap = Math.hypot(y - height, Math.min(Math.abs(z - front), Math.abs(z - rear))) - 0.343
+                assert.ok(gap > 0.001, kind + ' at ' + z + ' intersects a rear tyre')
+              }
+            }
+          }
+        }
+      }
+    }
+    tandem(shell, (...p) => p, detailed)
+  }
+})

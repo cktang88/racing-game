@@ -1,5 +1,6 @@
 import { JUMP, PAD, LOOSE, gridSlots } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
+import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
 import { traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
@@ -34,6 +35,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport')
     finishStyle: player.finishStyle,
     livery: player.livery,
     decal: player.decal,
+    ...wheelOptions(player),
     name: player.name,
     color: player.color || COLORS[i],
     model: modelFor(player),

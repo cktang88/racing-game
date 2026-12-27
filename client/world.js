@@ -20,7 +20,7 @@ const PI = Math.PI,
 const here = (mesh, p, h = 0) => mesh.position.set(p.x, p.y + h, p.z)
 function makeCar(c, detailed) {
   const { color, power, chassis, aero, finishStyle, livery, decal } = c
-  const model = createCar(color, detailed, c.model ?? power, chassis, aero, finishStyle, livery, decal)
+  const model = createCar(color, detailed, c.model ?? power, chassis, aero, finishStyle, livery, decal, c)
   model.traverse(o => {
     if (o.isMesh && !o.material.transparent) {
       o.castShadow = o.receiveShadow = true
