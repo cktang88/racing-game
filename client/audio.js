@@ -1,3 +1,4 @@
+import { cueBank } from './cue-bank.js'
 import { contactAudio } from './impact-audio.js'
 
 // Overlap the recording's tail with its head, then resume just after that head.
@@ -28,7 +29,7 @@ function effectsCurve() {
 
 // All effects use the Web Audio clock. Only unlock() needs a user gesture.
 export function createAudio() {
-  let ctx, master, noise, motor, wind, tires, exhaust, exhaustGain, contacts
+  let cues, ctx, master, noise, motor, wind, tires, exhaust, exhaustGain, contacts
   let level = 0.88,
     muted = false,
     turbo = false,
@@ -80,6 +81,7 @@ export function createAudio() {
       const data = noise.getChannelData(0)
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
       contacts = contactAudio(ctx, master, noise)
+      cues = cueBank(ctx, master)
 
       // Uneven exhaust pulses with a strong fourth harmonic for the engine whine.
       // The recording carries the exhaust texture. Keep a synthesized
@@ -113,7 +115,7 @@ export function createAudio() {
     return ctx
   }
 
-  function sweep(type, from, to, duration, level, after = 0) {
+  function tone(type, from, to, duration, level, after = 0) {
     const { input, pitch, level: gain } = voice(type)
     const now = ctx.currentTime + after
     pitch.setValueAtTime(from, now)
@@ -127,7 +129,22 @@ export function createAudio() {
 
   function play(event) {
     if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
+    const sound = cues.trigger(event)
+    if (sound === 'skip') return
+    const mix =
+      sound === 'layered'
+        ? event === 'go' || event === 'countdown'
+          ? 0.92
+          : event === 'finish'
+            ? 0.48
+            : 0.28
+        : 1
+    const sweep = (type, from, to, duration, gain, delay = 0) =>
+      tone(type, from, to, duration, gain * mix, delay)
     switch (event) {
+      case 'boost':
+        sweep('noise', 380, 3300, 0.63, 0.68)
+        break
       case 'click':
         sweep('triangle', 820, 460, 0.06, 0.16)
         break
@@ -256,7 +273,7 @@ export function createAudio() {
     tires.pitch.setTargetAtTime(960 + load * 670 + Math.sin(now * 27) * 130, now, 0.025)
     const skid = Math.max(drifting ? 0.46 : 0, Math.min(0.68, crash * 2.1))
     tires.level.setTargetAtTime(load * skid, now, 0.05)
-    if (boosting && !turbo) sweep('noise', 380, 3300, 0.63, 0.68)
+    if (boosting && !turbo) play('boost')
     turbo = boosting
   }
 

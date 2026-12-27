@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { cueBank, layers, samples } from '../client/cue-bank.js'
+import { ITEMS } from '../shared/items.js'
+
+test('all twelve item cues use separate cuts or arrangements', () => {
+  let end = -0.1
+  for (const [start, duration] of Object.values(samples)) {
+    assert.ok(start - end > 0.06)
+    assert.ok(duration > 0.12)
+    end = start + duration
+  }
+  const arrangements = new Set()
+  for (const item of Object.keys(ITEMS)) {
+    assert.ok(layers[item]?.length > 0, item)
+    arrangements.add(JSON.stringify(layers[item]))
+  }
+  assert.equal(arrangements.size, 12)
+  for (const parts of Object.values(layers))
+    for (const [name, gain, rate, delay = 0, pan = 0] of parts) {
+      assert.ok(samples[name])
+      assert.ok(gain > 0 && gain < 1 && rate > 0 && delay >= 0 && Math.abs(pan) <= 1)
+    }
+})
+
+function context() {
+  const sources = []
+  const node = () => ({
+    connect() {},
+    disconnect() {
+      this.closed = true
+    },
+    gain: {},
+    playbackRate: {},
+    pan: {}
+  })
+  return {
+    sources,
+    currentTime: 0,
+    createGain: node,
+    createStereoPanner: node,
+    decodeAudioData: raw => raw,
+    createBufferSource() {
+      const source = {
+        ...node(),
+        start(...args) {
+          this.started = args
+        }
+      }
+      sources.push(source)
+      return source
+    }
+  }
+}
+const load = async () => ({ arrayBuffer: () => new ArrayBuffer(8) })
+
+test('an air launch takes priority over simultaneous boost, while alerts remain audible', async () => {
+  const ctx = context()
+  const bank = cueBank(ctx, {}, load)
+  await bank.ready
+  assert.equal(bank.trigger('jump'), 'layered')
+  assert.equal(bank.trigger('boost'), 'skip')
+  assert.equal(bank.trigger('jump'), 'skip')
+  assert.equal(bank.trigger('warning'), 'synth')
+  assert.equal(ctx.sources.length, 2)
+  assert.deepEqual(ctx.sources[1].started, [0.034, ...samples.air])
+  ctx.currentTime = 0.3
+  assert.equal(bank.trigger('boost'), 'layered')
+  ctx.currentTime = 0.55
+  assert.equal(bank.trigger('boost'), 'skip')
+  ctx.currentTime = 1.03
+  assert.equal(bank.trigger('boost'), 'layered')
+})
+test('the decoded voice pool has a hard cap and releases ended voices', async () => {
+  const ctx = context()
+  const bank = cueBank(ctx, {}, load)
+  await bank.ready
+  for (const layer in layers) bank.trigger(layer)
+  assert.ok(ctx.sources.length <= 14 && ctx.sources.length > 10)
+  ctx.sources.forEach(source => source.onended())
+  assert.ok(ctx.sources.every(s => s.closed))
+  ctx.currentTime = 1
+  assert.equal(bank.trigger('volley'), 'layered')
+  assert.deepEqual(
+    ctx.sources.slice(-3).map(s => s.started[0]),
+    [1, 1 + 0.069, 1 + 0.136]
+  )
+})
+test('cold cache and unavailable recordings leave synthesized timing cues active', async () => {
+  const ctx = context()
+  const bank = cueBank(ctx, {}, () => Promise.reject(new Error('offline')))
+  assert.equal(bank.trigger('go'), 'synth')
+  await bank.ready
+  assert.equal(bank.trigger('jump'), 'synth')
+  assert.equal(ctx.sources.length, 0)
+})

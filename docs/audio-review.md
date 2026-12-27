@@ -35,3 +35,11 @@ The client streams at most one menu and one race track. It warms the selected tr
 To match integrated levels, the nominal gains are 0.23 for Sunbreak, 0.267 for Cinder and 0.273 for Nightshift against 0.33 for Lido Days in the garage. The user volume multiplies these gains. Check pickup clarity on phone speakers during a crowded start.
 
 Verification covered decoded samples, curve bounds and mocked Web Audio cue selection, reset and mute. Device playback, browser loop scheduling and the combined output's true peak remain unverified.
+
+## Stereo effects
+
+The Paddock bank contains 12 short cuts from four original Sound sessions. Ignition supplies the solenoid, combustion, wastegate and pressure sounds. Prism supplies glass, electricity and projectile effects. Slipstream supplies the launch and passing air. Victory supplies the finish-line crowd. The stereo master was trimmed to the transient, high-pass filtered per effect, faded at the boundaries and encoded as one 424 KiB variable-rate MP3.
+
+After the first interaction, the browser decodes the bank once. Each event has an arrangement of one to three layers, plus a quiet synthetic attack. The synth stays at its original gain during download or if decoding fails. A jump, hop, drift release, pad, takeoff or turbo item suppresses the simultaneous ordinary boost burst. Boost taps inside 650 ms share the first ignition. The mixer reserves the alert for a separate synthesized channel and caps concurrent sampled voices at 14.
+
+The first offline Chromium pass rendered 25 separate cues and a 69-second Caldera drive at 48 kHz. Mixing the latter over Cinder at 0.267 measured −18.6 LUFS and −5.8 dBTP. A six-second synthetic pileup stress test over the same music peaked at −2.2 dBTP. These checks preceded the final retrigger and pitch changes and the new continuous motors. They are specific to the test input and mix.
