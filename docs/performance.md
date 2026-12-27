@@ -24,3 +24,11 @@ Two blocks of six warmed renders per build at 513 × 307 on four shared virtual 
 Six 1K asphalt and gravel JPEGs were replaced with WebP at the original resolution. Road assets fell from 7,702,992 to 4,913,639 bytes. Each converted image measured over 39 dB PSNR. The mud normal map lost too much detail in the trial, so the mud set retains the original encoding. Static response compression reduced a measured 1,848,843 bytes of text to 519,672 bytes with Brotli and 560,337 with gzip. These counts cover all eligible files including deferred scripts. The initial page fetches a subset.
 
 For WebGPU validation, use `npm run test:webgpu` and the [graphics notes](gpu.md). For server and multiplayer timing, see [network checks](network-review.md).
+
+## Street reflections
+
+The cubemap at the camera is refreshed as the car moves between lighting stations. Two small lookup tables for the current blend replace the per-channel multiplications. All 65 tables together use 65 KiB across all circuits. Each face from the offline bake has opaque alpha, so the road sampler also skips that calculation. No reflection resolution or roughness levels changed.
+
+Run `node scripts/probe-perf.mjs` with Node 22.19 or later to time CPU work in isolation. To compare revisions, write the earlier module to a local `.mjs` file under the checkout and pass both paths. The script compares all 24 mip faces at 26 positions including the lap seam and rotates the trial order over 13 blocks of 440 updates. The unit tests also check every blend position against the sRGB transfer functions.
+
+A paired run on December 27 measured median main-thread CPU per update of 0.961 ms before this change and 0.715 ms afterwards. This measures only the blend and texture invalidation. The result excludes the GPU upload and drawing the scene, and there is appreciable variance between samples on the shared test machine.

@@ -109,3 +109,30 @@ test('studio light replaces the moving street probe and releases it on exit', as
   assert.equal(paint.envMapIntensity, level)
   assert.ok(street.texture.version > version)
 })
+
+test('the opaque sampler agrees with the sRGB transfer function at every weight', () => {
+  const input = new Uint8ClampedArray(pixels * 2)
+  for (let i = 0; i < 256; i++) {
+    const offset = (Math.floor(i / 64) * stride + (i % 64)) * 4
+    input.set([i, 255 - i, i ^ 157, 255], offset)
+    input.set([255 - i, i, i ^ 39, 255], pixels + offset)
+  }
+  const colors = Array.from({ length: 256 }, (_, i) => {
+    const x = i / 255
+    return Math.round((x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4) * 4095)
+  })
+  const encode = x => Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055))
+  const { update, texture } = localProbe(input, 128, true)
+  for (let weight = 0; weight <= 64; weight++) {
+    update(weight)
+    const actual = texture.image[0].mipmaps[0].data
+    for (let i = 0; i < 256; i++) {
+      const target = (Math.floor(i / 64) * stride + (i % 64)) * 4
+      for (let c = 0; c < 4; c++) {
+        const k = target + c
+        const v = Math.round((colors[input[k]] * (64 - weight) + colors[input[pixels + k]] * weight) / 64)
+        assert.equal(actual[i * 4 + c], c === 3 ? 255 : encode(v / 4095))
+      }
+    }
+  }
+})

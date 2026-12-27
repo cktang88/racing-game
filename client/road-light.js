@@ -16,7 +16,11 @@ const srgb = Uint8Array.from({ length: 4096 }, (_, i) => {
   return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055))
 })
 
-export function localProbe(pixels, length) {
+// A single pair of 1 KiB tables per blend removes both multiplies from
+// the hottest loop. Share all 65 weights across cars and circuit changes.
+const lut = Array.from({ length: 65 }, (_, i) => Uint32Array.from(linear, v => i * v))
+
+export function localProbe(pixels, length, opaque = false) {
   const count = pixels.length / (area * 4)
   if (!Number.isInteger(count) || count < 2 || !(length > 0)) throw new Error('Invalid circuit light map')
   const levels = []
@@ -48,13 +52,20 @@ export function localProbe(pixels, length) {
     const a = first * area * 4,
       b = ((first + 1) % count) * area * 4
     const weight = u % 64
+    const from = lut[64 - weight],
+      to = lut[weight]
     for (const { data, width, start } of levels) {
       let j = 0
       for (let y = 0; y < width; y++) {
-        let k = start + y * stride * 4
-        const end = k + width * 4
-        for (; k < end; k++) {
-          data[j++] = srgb[(linear[pixels[a + k]] * (64 - weight) + linear[pixels[b + k]] * weight + 32) >> 6]
+        const k = start + y * stride * 4
+        let p = a + k,
+          q = b + k
+        const end = p + width * 4
+        for (; p < end; p += 4, q += 4, j += 4) {
+          data[j] = srgb[(from[pixels[p]] + to[pixels[q]] + 32) >> 6]
+          data[j + 1] = srgb[(from[pixels[p + 1]] + to[pixels[q + 1]] + 32) >> 6]
+          data[j + 2] = srgb[(from[pixels[p + 2]] + to[pixels[q + 2]] + 32) >> 6]
+          data[j + 3] = opaque ? 255 : srgb[(from[pixels[p + 3]] + to[pixels[q + 3]] + 32) >> 6]
         }
       }
     }
@@ -74,7 +85,8 @@ async function loadCircuit(track) {
   canvas.height = image.height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   ctx.drawImage(image, 0, 0)
-  return localProbe(ctx.getImageData(0, 0, canvas.width, canvas.height).data, track.length)
+  // bake-local-light writes opaque texels on every face, including the small mips.
+  return localProbe(ctx.getImageData(0, 0, canvas.width, canvas.height).data, track.length, true)
 }
 
 export function roadLight(refresh, load = loadCircuit) {
