@@ -24,7 +24,7 @@ const body = [
 function profile(rows, z) {
   const i = Math.max(
     0,
-    rows.findLastIndex((row) => row[0] < z)
+    rows.findLastIndex(row => row[0] < z)
   )
   const a = rows[i],
     b = rows[i + 1]
@@ -100,7 +100,7 @@ class Panels {
   }
 
   solid(finish, face, offset, color) {
-    const back = face.map((p) => p.map((v, i) => v + offset[i]))
+    const back = face.map(p => p.map((v, i) => v + offset[i]))
     for (let i = 0; i < face.length; i++) {
       const k = (i + 1) % face.length
       this.patch(
@@ -112,7 +112,8 @@ class Panels {
         color
       )
     }
-    for (const ring of [face, back]) this.patch(finish, [ring.slice(1), ring.slice(1).map(() => ring[0])], color)
+    for (const ring of [face, back])
+      this.patch(finish, [ring.slice(1), ring.slice(1).map(() => ring[0])], color)
   }
 
   geometry() {
@@ -139,7 +140,7 @@ class Panels {
 }
 
 function wheelOpening(z) {
-  const d = Math.min(...axles.map((a) => Math.abs(z - a)))
+  const d = Math.min(...axles.map(a => Math.abs(z - a)))
   if (d > 0.434) return 0.165
   if (d > 0.405) return mix(radius, 0.165, (d - 0.405) / 0.029)
   return radius + Math.sqrt(0.405 ** 2 - d * d)
@@ -197,7 +198,9 @@ function loft(points, subdivisions) {
         b.map(
           (v, i) =>
             v +
-            0.5 * t * (c[i] - a[i] + t * (2 * a[i] - 5 * v + 4 * c[i] - d[i] + t * (3 * (v - c[i]) + d[i] - a[i])))
+            0.5 *
+              t *
+              (c[i] - a[i] + t * (2 * a[i] - 5 * v + 4 * c[i] - d[i] + t * (3 * (v - c[i]) + d[i] - a[i])))
         )
       )
     }
@@ -243,25 +246,26 @@ function doorPoint({ s, w, z, h, bottom }, v, offset = 0) {
 function shell(m, side, detailed) {
   const zs = range(detailed ? 94 : 34, -2.315, 2.254)
   for (const a of axles)
-    for (const d of [-0.435, -0.405, -0.384, -0.333, -0.23, 0, 0.23, 0.333, 0.384, 0.405, 0.435]) zs.push(a + d)
+    for (const d of [-0.435, -0.405, -0.384, -0.333, -0.23, 0, 0.23, 0.333, 0.384, 0.405, 0.435])
+      zs.push(a + d)
   zs.sort((a, b) => a - b)
-  const sections = zs.filter((z, i) => !i || z - zs[i - 1] > 0.008).map((z) => section(z, side, m.trike))
+  const sections = zs.filter((z, i) => !i || z - zs[i - 1] > 0.008).map(z => section(z, side, m.trike))
   m.patch(
     'paint',
-    sections.map((row) => loft(row.arc, detailed ? 2 : 1)),
+    sections.map(row => loft(row.arc, detailed ? 2 : 1)),
     carbon,
     true
   )
   const layers = range(detailed ? 11 : 5)
   m.patch(
     'paint',
-    sections.map((row) => layers.map((t) => doorPoint(row, t))),
+    sections.map(row => layers.map(t => doorPoint(row, t))),
     carbon,
     true
   )
   m.patch(
     'trim',
-    sections.map((row) => [doorPoint(row, 1), doorPoint(row, 1, -0.375)]),
+    sections.map(row => [doorPoint(row, 1), doorPoint(row, 1, -0.375)]),
     black
   )
 
@@ -269,7 +273,7 @@ function shell(m, side, detailed) {
     if (m.trike && a > 0) continue
     m.patch(
       'trim',
-      [-0.453, 0.453].map((d) => [
+      [-0.453, 0.453].map(d => [
         [side * 0.724, 0.159, a + d],
         [side * 0.724, 0.748, a + d]
       ]),
@@ -283,7 +287,7 @@ function shell(m, side, detailed) {
     }
     m.patch(
       'paint',
-      arch.map((q) => [
+      arch.map(q => [
         edge(q, 0.457, -0.091),
         edge(q, 0.443, -0.029),
         edge(q, 0.43, 0.012),
@@ -293,7 +297,7 @@ function shell(m, side, detailed) {
     )
     m.patch(
       'trim',
-      arch.map((q) => [edge(q, 0.405, 0.021), edge(q, 0.396, 0.011), edge(q, 0.39, -0.067)]),
+      arch.map(q => [edge(q, 0.405, 0.021), edge(q, 0.396, 0.011), edge(q, 0.39, -0.067)]),
       deep
     )
     if (detailed) {
@@ -316,8 +320,8 @@ function shell(m, side, detailed) {
       }
       m.patch(
         'trim',
-        range(13, -0.58, 0.58).map((angle) =>
-          [0.15, 0.236, 0.249].map((r) => [
+        range(13, -0.58, 0.58).map(angle =>
+          [0.15, 0.236, 0.249].map(r => [
             side * (a < 0 ? 1 : 1.023),
             radius + r * Math.sin(angle),
             a + r * Math.cos(angle)
@@ -331,7 +335,7 @@ function shell(m, side, detailed) {
     m.patch(
       'stock',
       sections.map(({ arc, w, z }) =>
-        [a, b].map((x) => [side * x, arc[0][1] - (0.005 * x) / (0.245 * w) + 0.003, z])
+        [a, b].map(x => [side * x, arc[0][1] - (0.005 * x) / (0.245 * w) + 0.003, z])
       )
     )
 
@@ -340,7 +344,7 @@ function shell(m, side, detailed) {
   const skirt = (z, w, h) => [side * (profile(body, z)[0] + w), h, z]
   m.patch(
     'weave',
-    path.map((z) => [
+    path.map(z => [
       door(z, 0.814 - 0.275 * Math.max(0, z) ** 2, -0.004),
       skirt(z, -0.031, 0.213 + 0.116 * Math.max(0, z) ** 2),
       skirt(z, 0.034, 0.136),
@@ -351,7 +355,7 @@ function shell(m, side, detailed) {
   )
   m.patch(
     'paint',
-    path.map((z) => [skirt(z, 0.034, 0.131), skirt(z, 0.038, 0.145)])
+    path.map(z => [skirt(z, 0.034, 0.131), skirt(z, 0.038, 0.145)])
   )
 
   // Raised intake rim and a curved duct. Its base follows the inset door skin.
@@ -366,14 +370,14 @@ function shell(m, side, detailed) {
   ]
   const aperture = loft(intake, detailed ? 5 : 2)
   const rim = aperture.map(([z, v1, v2]) => {
-    const Pt = (t) => door(z, mix(v1, v2, t), 0.018)
+    const Pt = t => door(z, mix(v1, v2, t), 0.018)
     const high = Pt(0),
       low = Pt(1)
     const raised = (pt, dy, dx) => [pt[0] + side * dx, pt[1] + dy, pt[2]]
     const f = Math.max(0, (v2 - v1) * 1.76)
     const depth = (0.036 + 0.124 * z) * f
     return {
-      wall: range(7).map((t) => Pt(t)),
+      wall: range(7).map(t => Pt(t)),
       top: [
         raised(high, -0.014 * f, 0.018),
         raised(high, -0.008 * f, depth),
@@ -391,32 +395,32 @@ function shell(m, side, detailed) {
   })
   m.patch(
     'trim',
-    rim.map((r) => r.wall),
+    rim.map(r => r.wall),
     black
   )
   m.patch(
     'paint',
-    rim.map((r) => r.top.slice(1))
+    rim.map(r => r.top.slice(1))
   )
   m.patch(
     'trim',
-    rim.map((r) => r.top.slice(0, 2)),
+    rim.map(r => r.top.slice(0, 2)),
     deep
   )
   m.patch(
     'paint',
-    rim.map((r) => r.foot.slice(0, 3))
+    rim.map(r => r.foot.slice(0, 3))
   )
   m.patch(
     'trim',
-    rim.map((r) => r.foot.slice(2)),
+    rim.map(r => r.foot.slice(2)),
     carbon
   )
   if (detailed) {
     for (let i = 1; i < 5; i++)
       m.patch(
         'trim',
-        rim.map((r) => [
+        rim.map(r => [
           r.wall[i],
           r.wall[i].map((x, k) => (k === 0 ? x + 0.013 * side : k === 1 ? x + 0.005 : x))
         ]),
@@ -467,7 +471,7 @@ function shell(m, side, detailed) {
     const z0 = direction === 1 ? 1.858 : 1.887
     m.patch(
       'weave',
-      range(10, z0, direction === 1 ? 2.254 : 2.315).map((z) => {
+      range(10, z0, direction === 1 ? 2.254 : 2.315).map(z => {
         const at = direction * z
         const w = profile(body, at)[0]
         const lip = (z - z0) * 0.235
@@ -490,7 +494,7 @@ function shell(m, side, detailed) {
       const u = 0.671 + 0.044 * (z - 1.369)
       m.patch(
         'trim',
-        range(10, u, u + 0.15).map((t) => {
+        range(10, u, u + 0.15).map(t => {
           const h = 0.054 * Math.max(0, Math.sin((Math.PI * (t - u)) / 0.15)) ** 0.5
           return [deck(z - h * 0.8, t, 0.006), deck(z + h * 0.43, t, 0.006)]
         }),
@@ -498,7 +502,7 @@ function shell(m, side, detailed) {
       )
       m.patch(
         'paint',
-        range(10, u, u + 0.15).map((t) => {
+        range(10, u, u + 0.15).map(t => {
           const h = 0.054 * Math.max(0, Math.sin((Math.PI * (t - u)) / 0.15)) ** 0.5
           return [deck(z - h, t, 0.003), deck(z - h * 0.728, t, 0.017)]
         })
@@ -553,21 +557,21 @@ function engineBay(m, s, shape, hatch, detailed) {
   const rail = (x1, x2, z1, z2, h, mat, col) =>
     m.patch(
       mat,
-      range(detailed ? 13 : 6, z1, z2).map((z) => [p(x1, z, h), p(x2, z, h)]),
+      range(detailed ? 13 : 6, z1, z2).map(z => [p(x1, z, h), p(x2, z, h)]),
       col
     )
   m.patch(
     'hatch',
-    hatch.map((r) => r.slice(0, 4))
+    hatch.map(r => r.slice(0, 4))
   )
   m.patch(
     'trim',
-    hatch.map((r) => [r[3], r[3].map((v, i) => (i === 0 ? v - s * 0.032 : i === 1 ? v - 0.009 : v))]),
+    hatch.map(r => [r[3], r[3].map((v, i) => (i === 0 ? v - s * 0.032 : i === 1 ? v - 0.009 : v))]),
     deep
   )
   m.patch(
     'trim',
-    hatch.map((r) => [r[3], [r[3][0], 0.696, r[3][2]]]),
+    hatch.map(r => [r[3], [r[3][0], 0.696, r[3][2]]]),
     black
   )
   m.patch(
@@ -587,7 +591,7 @@ function engineBay(m, s, shape, hatch, detailed) {
   // A pair of satin metal manifolds with longitudinal accent strips.
   m.patch(
     'trim',
-    range(16, 0.626, 1.376).map((z) => {
+    range(16, 0.626, 1.376).map(z => {
       const t = Math.max(0, Math.sin(((z - 0.626) * Math.PI) / 0.75))
       return [
         [0.119, 0.136],
@@ -614,7 +618,7 @@ function engineBay(m, s, shape, hatch, detailed) {
     m.patch(
       'trim',
       pipe.map(([x, d]) =>
-        range(detailed ? 8 : 4, 0, Math.PI).map((t) => p(x, z + 0.037 * Math.cos(t), d - 0.024 * Math.sin(t)))
+        range(detailed ? 8 : 4, 0, Math.PI).map(t => p(x, z + 0.037 * Math.cos(t), d - 0.024 * Math.sin(t)))
       ),
       steel
     )
@@ -624,8 +628,8 @@ function engineBay(m, s, shape, hatch, detailed) {
     // Tubular braces and cast fasteners around the visible intake banks.
     m.patch(
       'trim',
-      range(10, 0.641, 1.369).map((z) =>
-        range(9, 0, tau).map((a) =>
+      range(10, 0.641, 1.369).map(z =>
+        range(9, 0, tau).map(a =>
           p(0.437 - (z - 0.641) * 0.47 + 0.013 * Math.cos(a), z, 0.031 + 0.014 * Math.sin(a))
         )
       ),
@@ -634,7 +638,7 @@ function engineBay(m, s, shape, hatch, detailed) {
     for (const z of [0.714, 0.849, 0.984, 1.119, 1.254]) {
       m.patch(
         'trim',
-        range(8, 0, tau).map((q) => [
+        range(8, 0, tau).map(q => [
           p(0.191 + 0.013 * Math.cos(q), z + 0.014 * Math.sin(q), 0.043),
           p(0.191 + 0.017 * Math.cos(q), z + 0.019 * Math.sin(q), 0.064)
         ]),
@@ -683,25 +687,27 @@ function cockpit(m, side, detailed) {
   const hatch = range(detailed ? 19 : 6, 0.54, 1.79).map(cross)
   m.patch(
     'canopy',
-    windscreen.map((r) => r.slice(0, 4))
+    windscreen.map(r => r.slice(0, 4))
   )
   engineBay(m, side, shape, hatch, detailed)
   m.patch(
     'paint',
-    windscreen.map((r) => r.slice(3, 5))
+    windscreen.map(r => r.slice(3, 5))
   )
   m.patch(
     'paint',
-    roof.map((r) => r.slice(0, 5))
+    roof.map(r => r.slice(0, 5))
   )
   for (const [a, b] of m.stripes) {
     m.patch(
       'stock',
-      roof.map((r) => [a, b].map((x) => [side * x, mix(r[0][1], r[1][1], x / Math.abs(r[1][0])) + 0.002, r[0][2]]))
+      roof.map(r =>
+        [a, b].map(x => [side * x, mix(r[0][1], r[1][1], x / Math.abs(r[1][0])) + 0.002, r[0][2]])
+      )
     )
   }
   // The two surfaces share their window edge to eliminate depth fighting.
-  const pillar = hatch.map((r) => {
+  const pillar = hatch.map(r => {
     const cut = Math.min(1, (r[0][2] - 0.54) / 0.392)
     const point = r[4].map((x, i) => mix(x, r[6][i], cut))
     return [r[3], r[4], point]
@@ -710,7 +716,7 @@ function cockpit(m, side, detailed) {
   const sideGlass = windscreen
     .slice(0, -1)
     .concat(roof)
-    .map((r) => r.slice(4))
+    .map(r => r.slice(4))
   for (let i = 1; i < pillar.length; i++) {
     const edge = pillar[i][2],
       base = hatch[i][6]
@@ -723,8 +729,8 @@ function cockpit(m, side, detailed) {
     const bead = (a, b, color) =>
       m.patch(
         'trim',
-        sideGlass.map((row) =>
-          [a, b].map((t) => row[0].map((v, i) => mix(v, row[1][i], t) + (i === 0 ? side * 0.003 : 0)))
+        sideGlass.map(row =>
+          [a, b].map(t => row[0].map((v, i) => mix(v, row[1][i], t) + (i === 0 ? side * 0.003 : 0)))
         ),
         color
       )
@@ -745,7 +751,7 @@ function cockpit(m, side, detailed) {
   )
   m.patch(
     'paint',
-    range(8, 0, Math.PI * 2).map((q) => [
+    range(8, 0, Math.PI * 2).map(q => [
       [side * 0.936, 0.924 + 0.042 * Math.sin(q), -0.687 + 0.082 * Math.cos(q)],
       [side * 1.072, 0.93 + 0.057 * Math.sin(q), -0.706 + 0.102 * Math.cos(q)],
       [side * 1.121, 0.95 + 0.026 * Math.sin(q), -0.69 + 0.061 * Math.cos(q)],
@@ -849,7 +855,7 @@ function rear(m, s, detailed, deck) {
   const patch = (kind, field, color) =>
     m.patch(
       kind,
-      surface.map((r) => r[field]),
+      surface.map(r => r[field]),
       color
     )
   patch('paint', 'tip')
@@ -860,10 +866,10 @@ function rear(m, s, detailed, deck) {
   patch('weave', 'diffuser', deep)
   // Turn the corners into the sill rather than ending in a vertical slab.
   const outer = surface.at(-1)
-  const seam = ['tip', 'lens', 'waist', 'vent', 'lower', 'diffuser'].flatMap((k) => outer[k])
+  const seam = ['tip', 'lens', 'waist', 'vent', 'lower', 'diffuser'].flatMap(k => outer[k])
   m.patch(
     'paint',
-    seam.map((v) => [v, doorPoint(deck, THREE.MathUtils.clamp((deck.h - v[1]) / (deck.h - 0.165), 0, 1))])
+    seam.map(v => [v, doorPoint(deck, THREE.MathUtils.clamp((deck.h - v[1]) / (deck.h - 0.165), 0, 1))])
   )
   m.patch(
     'trim',
@@ -979,8 +985,10 @@ function rear(m, s, detailed, deck) {
       const hoop = (mat, r1, r2, col) =>
         m.patch(
           mat,
-          range(detailed ? 34 : 15, 0, tau).map((q) =>
-            [r1, r2].map((r) => p(x + Math.cos(q) * r, 0.78 + Math.sin(q) * r * 0.655, 2.29 + profile(rails, x)[5]))
+          range(detailed ? 34 : 15, 0, tau).map(q =>
+            [r1, r2].map(r =>
+              p(x + Math.cos(q) * r, 0.78 + Math.sin(q) * r * 0.655, 2.29 + profile(rails, x)[5])
+            )
           ),
           col
         )
@@ -997,7 +1005,7 @@ function rear(m, s, detailed, deck) {
     m.patch(
       'trim',
       slices
-        .filter((a) => a[0] < 0.91)
+        .filter(a => a[0] < 0.91)
         .map(([x, , , hi, lo, , d]) => {
           const y = mix(lo, hi, t)
           return row(x, [
@@ -1078,10 +1086,14 @@ function rear(m, s, detailed, deck) {
     const tube = (rings, tint) =>
       m.patch(
         'trim',
-        range(detailed ? 26 : 11, 0, tau).map((q) =>
+        range(detailed ? 26 : 11, 0, tau).map(q =>
           rings.map(([r, z]) => {
             const u = x + Math.cos(q) * r
-            return p(u, 0.294 + Math.sin(q) * r, z + 0.023 + 0.012 * Math.sin(q) + 0.245 * (u ** 3.8 - x ** 3.8))
+            return p(
+              u,
+              0.294 + Math.sin(q) * r,
+              z + 0.023 + 0.012 * Math.sin(q) + 0.245 * (u ** 3.8 - x ** 3.8)
+            )
           })
         ),
         tint
@@ -1127,22 +1139,32 @@ function ducktail(m, s) {
   // A long, kicked-up tail in place of the GT wing.
   m.patch(
     'paint',
-    range(9).map((t) => {
+    range(9).map(t => {
       const x = t * 0.946,
         z = t * t * 0.052,
         y = t * t * 0.057
-      return [p(x, 0.878, 1.983), p(x, 0.955 + y, 2.207 - z), p(x, 1.005 + y, 2.351 - z), p(x, 0.909, 2.277 - z)]
+      return [
+        p(x, 0.878, 1.983),
+        p(x, 0.955 + y, 2.207 - z),
+        p(x, 1.005 + y, 2.351 - z),
+        p(x, 0.909, 2.277 - z)
+      ]
     })
   )
   m.patch(
     'trim',
-    range(9).map((t) => [
+    range(9).map(t => [
       p(0.951 * t, 1.008 + t * t * 0.057, 2.357 - t * t * 0.052),
       p(0.951 * t, 0.976 + t * t * 0.057, 2.341 - t * t * 0.052)
     ]),
     deep
   )
-  m.solid('trim', [p(0.948, 0.88, 1.983), p(0.948, 1.061, 2.301), p(0.948, 0.904, 2.246)], [s * 0.014, 0, 0], deep)
+  m.solid(
+    'trim',
+    [p(0.948, 0.88, 1.983), p(0.948, 1.061, 2.301), p(0.948, 0.904, 2.246)],
+    [s * 0.014, 0, 0],
+    deep
+  )
 }
 function interceptor(m, s) {
   const p = (x, y, z) => [s * x, y, z]
@@ -1177,7 +1199,7 @@ function driftKit(m, s, detailed) {
     }
     m.patch(
       'trim',
-      range(detailed ? 34 : 15, 0, Math.PI).map((q) => [
+      range(detailed ? 34 : 15, 0, Math.PI).map(q => [
         arch(q, 0.385, 0.041),
         arch(q, 0.419, 0.063),
         arch(q, 0.457, 0.045),
@@ -1189,7 +1211,7 @@ function driftKit(m, s, detailed) {
       for (const a of range(7, 0.108, Math.PI - 0.108)) {
         m.patch(
           'trim',
-          [-0.019, 0.019].map((d) => [arch(a + d, 0.429, 0.066), arch(a + d, 0.447, 0.063)]),
+          [-0.019, 0.019].map(d => [arch(a + d, 0.429, 0.066), arch(a + d, 0.447, 0.063)]),
           silver
         )
       }
@@ -1224,7 +1246,7 @@ function wing(m, s) {
   }
   m.patch(
     'weave',
-    range(10).map((t) => {
+    range(10).map(t => {
       const y = 1.132 + 0.038 * t * t,
         z = 0.12 * t * t
       return [
@@ -1242,7 +1264,7 @@ function wing(m, s) {
   )
   m.patch(
     'paint',
-    range(10).map((t) => {
+    range(10).map(t => {
       const y = 1.132 + 0.038 * t * t,
         z = 0.12 * t * t
       return [p(t * 0.981, y + 0.057, 2.281 - z), p(t * 0.981, y + 0.047, 2.282 - z)]
@@ -1316,7 +1338,12 @@ function nose(m, s, detailed, front) {
       p(x, h + 0.018, nose),
       p(x, h, nose + 0.031)
     ]
-    const mouth = [lip[4], p(x, h - 0.026, nose + 0.132), p(x, low + 0.014, nose + 0.14), p(x, low, nose + 0.015)]
+    const mouth = [
+      lip[4],
+      p(x, h - 0.026, nose + 0.132),
+      p(x, low + 0.014, nose + 0.14),
+      p(x, low, nose + 0.015)
+    ]
     const splitter = [
       mouth[3],
       p(x, 0.16, nose - 0.063),
@@ -1328,16 +1355,16 @@ function nose(m, s, detailed, front) {
   })
   m.patch(
     'paint',
-    sections.map((v) => v.lip)
+    sections.map(v => v.lip)
   )
   m.patch(
     'trim',
-    sections.map((v) => v.mouth),
+    sections.map(v => v.mouth),
     black
   )
   m.patch(
     'weave',
-    sections.map((v) => v.splitter)
+    sections.map(v => v.splitter)
   )
   for (const x of range(19, 0.011, 0.426)) {
     const top = 0.349 - 0.057 * Math.sin(3.75 * x) ** 2
@@ -1353,7 +1380,7 @@ function nose(m, s, detailed, front) {
   const outer = sections.at(-1)
   m.patch(
     'paint',
-    [...outer.lip, ...outer.mouth, ...outer.splitter].map((v) => [
+    [...outer.lip, ...outer.mouth, ...outer.splitter].map(v => [
       v,
       doorPoint(front, THREE.MathUtils.clamp((front.h - v[1]) / (front.h - 0.165), 0, 1))
     ])
@@ -1408,7 +1435,7 @@ function nose(m, s, detailed, front) {
   const housing = (a, b, l, mat, col) =>
     m.patch(
       mat,
-      lens.map(([z, v, w]) => range(5, a, b).map((t) => bonnet(z, mix(v, w, t), l))),
+      lens.map(([z, v, w]) => range(5, a, b).map(t => bonnet(z, mix(v, w, t), l))),
       col
     )
   housing(-0.06, 1.043, 0.011, 'trim', steel)
@@ -1427,7 +1454,7 @@ function nose(m, s, detailed, front) {
   )
   m.patch(
     'trim',
-    duct.map(([z, a, b]) => range(4, a, b).map((u) => bonnet(z, u, 0.007))),
+    duct.map(([z, a, b]) => range(4, a, b).map(u => bonnet(z, u, 0.007))),
     deep
   )
   m.patch(
@@ -1449,7 +1476,7 @@ function nose(m, s, detailed, front) {
     }
     m.patch(
       'trim',
-      range(28, -2.27, -1.123).map((z) => [bonnet(z, 0.49, 0.003), bonnet(z, 0.496, 0.003)]),
+      range(28, -2.27, -1.123).map(z => [bonnet(z, 0.49, 0.003), bonnet(z, 0.496, 0.003)]),
       carbon
     )
   }
@@ -1462,7 +1489,7 @@ function wheel(power, center = false) {
   const lathe = (section, color) =>
     m.patch(
       'trim',
-      range(37, 0, tau).map((a) => section.map(([x, r]) => polar(x, r, a))),
+      range(37, 0, tau).map(a => section.map(([x, r]) => polar(x, r, a))),
       color
     )
   lathe(
@@ -1578,8 +1605,8 @@ function wheel(power, center = false) {
   for (const a of range(5, 0, tau).slice(1)) {
     m.patch(
       'trim',
-      range(6, 0, tau).map((q) =>
-        [-0.014, -0.006].map((x) => [
+      range(6, 0, tau).map(q =>
+        [-0.014, -0.006].map(x => [
           x,
           0.054 * Math.sin(a) + 0.007 * Math.sin(q),
           0.054 * Math.cos(a) + 0.007 * Math.cos(q)
@@ -1589,7 +1616,7 @@ function wheel(power, center = false) {
     )
     m.patch(
       'trim',
-      range(9, a + 0.089, a + 0.374).map((q) => [polar(0.003, 0.311, q), polar(0.003, 0.317, q)]),
+      range(9, a + 0.089, a + 0.374).map(q => [polar(0.003, 0.311, q), polar(0.003, 0.317, q)]),
       steel
     )
   }
@@ -1663,7 +1690,7 @@ function suspension(m, s, chassis, detailed) {
     )
     m.patch(
       'trim',
-      range(18, 0.32, 2.51).map((q) =>
+      range(18, 0.32, 2.51).map(q =>
         [0.237, 0.229, 0].map((x, i) =>
           p(x, 0.399 + [0.422, 0.45, 0.46][i] * Math.sin(q), 2.05 + [0.422, 0.45, 0.46][i] * Math.cos(q))
         )
@@ -1672,8 +1699,8 @@ function suspension(m, s, chassis, detailed) {
     )
     m.patch(
       'paint',
-      range(16, 0.32, 2.51).map((q) =>
-        [0.13, 0.158].map((x) => p(x, 0.399 + 0.459 * Math.sin(q), 2.05 + 0.459 * Math.cos(q)))
+      range(16, 0.32, 2.51).map(q =>
+        [0.13, 0.158].map(x => p(x, 0.399 + 0.459 * Math.sin(q), 2.05 + 0.459 * Math.cos(q)))
       )
     )
     return
@@ -1683,7 +1710,7 @@ function suspension(m, s, chassis, detailed) {
       const loop = (a, r, x) => p(x, 0.343 + Math.sin(a) * r, z + Math.cos(a) * r)
       m.patch(
         'trim',
-        range(18, 0.15, Math.PI - 0.15).map((q) => [
+        range(18, 0.15, Math.PI - 0.15).map(q => [
           loop(q, 0.358, 1.239),
           loop(q, 0.394, 1.253),
           loop(q, 0.41, 0.935)
@@ -1692,7 +1719,7 @@ function suspension(m, s, chassis, detailed) {
       )
       m.patch(
         'paint',
-        range(17, 0.31, Math.PI - 0.31).map((q) => [loop(q, 0.374, 1.252), loop(q, 0.393, 1.258)])
+        range(17, 0.31, Math.PI - 0.31).map(q => [loop(q, 0.374, 1.252), loop(q, 0.393, 1.258)])
       )
     }
     m.patch('paint', [
@@ -1731,7 +1758,7 @@ function suspension(m, s, chassis, detailed) {
   for (const z of axles) {
     m.patch(
       'trim',
-      range(14, 0.05, Math.PI - 0.05).map((q) =>
+      range(14, 0.05, Math.PI - 0.05).map(q =>
         [
           [1.23, 0.502],
           [1.27, 0.503],
@@ -1795,7 +1822,7 @@ function hoverPods(m, s, detailed) {
     const ring = (mat, section, tint) =>
       m.patch(
         mat,
-        range(detailed ? 32 : 16, 0, tau).map((q) => section.map(([r, x]) => at(r, q, x))),
+        range(detailed ? 32 : 16, 0, tau).map(q => section.map(([r, x]) => at(r, q, x))),
         tint
       )
     ring(
@@ -1850,14 +1877,14 @@ function hoverPods(m, s, detailed) {
     // Ground-facing jet vanes.
     m.patch(
       'blue',
-      range(12, 0, tau).map((q) => [
+      range(12, 0, tau).map(q => [
         p(0.933 + 0.236 * Math.sin(q), 0.047, z + 0.295 * Math.cos(q)),
         p(0.933 + 0.211 * Math.sin(q), -0.001, z + 0.261 * Math.cos(q))
       ])
     )
     m.patch(
       'trim',
-      range(6).map((t) => [
+      range(6).map(t => [
         p(0.713, 0.057, z - 0.326 + t * 0.64),
         p(1.026, 0.076, z - 0.299 + t * 0.598),
         p(1.02, 0.004, z - 0.261 + t * 0.522)
@@ -1939,7 +1966,7 @@ function skyWing(m, s) {
   ]) {
     m.patch(
       h > 1.6 ? 'paint' : 'trim',
-      range(9).map((t) => {
+      range(9).map(t => {
         const y = h + 0.074 * t * t,
           z = 2.043 - 0.179 * t
         return [
@@ -1975,7 +2002,7 @@ function skyWing(m, s) {
   }
   m.patch(
     'lamp',
-    range(10).map((t) => [
+    range(10).map(t => [
       p(t * 1.222, 1.822 + 0.074 * t * t, 2.308 - 0.179 * t),
       p(t * 1.222, 1.851 + 0.074 * t * t, 2.314 - 0.179 * t)
     ])
@@ -2006,7 +2033,7 @@ function bakeWheels(m, layout) {
     const angles = range(27, 0, tau)
     m.patch(
       'trim',
-      angles.map((a) => [
+      angles.map(a => [
         point(-depth, 0, a),
         point(-depth, r, a),
         point(-0.017, r, a),
@@ -2017,22 +2044,22 @@ function bakeWheels(m, layout) {
     )
     m.patch(
       'trim',
-      angles.map((a) => [point(0.003, 0.79 * r, a), point(0.003, 0.762 * r, a)]),
+      angles.map(a => [point(0.003, 0.79 * r, a), point(0.003, 0.762 * r, a)]),
       silver
     )
     m.patch(
       'trim',
-      angles.map((a) => [point(0.003, 0.632 * r, a), point(0.003, 0.336 * r, a)]),
+      angles.map(a => [point(0.003, 0.632 * r, a), point(0.003, 0.336 * r, a)]),
       carbon
     )
     m.patch(
       'trim',
-      angles.map((a) => [point(0.006, 0.075 * r, a), point(0.006, 0, a)]),
+      angles.map(a => [point(0.006, 0.075 * r, a), point(0.006, 0, a)]),
       0xffb506
     )
     m.patch(
       'trim',
-      range(7, -0.42, 0.42).map((a) => [point(0.004, 0.632 * r, a), point(0.004, 0.42 * r, a)]),
+      range(7, -0.42, 0.42).map(a => [point(0.004, 0.632 * r, a), point(0.004, 0.42 * r, a)]),
       0xcc1e10
     )
     for (const a of range(7, 0, tau).slice(1)) {
@@ -2148,7 +2175,7 @@ function standard(color, metalness, roughness, vertexColors = false) {
 // A sunlit sky band augments the low-dynamic-range panorama. Sample along
 // the world-space reflection ray so highlights travel with the camera.
 function reflectSky(material, strength) {
-  material.onBeforeCompile = (shader) => {
+  material.onBeforeCompile = shader => {
     shader.uniforms.skyStrength = { value: strength }
     shader.fragmentShader =
       'uniform float skyStrength;\n' +
@@ -2177,7 +2204,7 @@ let weave
 function carbonFibre() {
   if (weave) return weave
   const map = texture(
-    (ctx) => {
+    ctx => {
       ctx.fillStyle = '#101016'
       ctx.fillRect(0, 0, 64, 64)
       for (let i = -1; i <= 4; i++)
@@ -2227,7 +2254,7 @@ function texture(draw, w = 512, h = 256) {
 // Door decals conform to the curved surface, with UVs mirrored on the left.
 function doorMark(decal) {
   const map = texture(
-    (ctx) => {
+    ctx => {
       const dark = '#11141a'
       ctx.fillStyle = dark
       ctx.textAlign = 'center'
@@ -2279,7 +2306,10 @@ function doorMark(decal) {
         ctx.fillStyle = '#fff8b0'
         ctx.fill(new Path2D('M445 41 H682 L394 146 Z'))
         ctx.fillStyle = '#22e9ff'
-        for (const [x, y] of [[125, 92], [626, 248]]) {
+        for (const [x, y] of [
+          [125, 92],
+          [626, 248]
+        ]) {
           ctx.save()
           ctx.translate(x, y)
           ctx.fill(new Path2D('M0 0 H202 L178 25 Z M49 48 H159 L143 65 Z'))
@@ -2289,12 +2319,20 @@ function doorMark(decal) {
         ctx.translate(480, 192)
         const sea = '#101339'
         const cream = '#fff1cf'
-        for (const [y, color, extent] of [[-48, '#ff5666', 299], [0, '#ffad38', 345], [48, '#2ae0df', 299]]) {
+        for (const [y, color, extent] of [
+          [-48, '#ff5666', 299],
+          [0, '#ffad38', 345],
+          [48, '#2ae0df', 299]
+        ]) {
           ctx.fillStyle = color
           ctx.fillRect(-extent, y - 15, extent * 2, 30)
         }
         ctx.scale(0.92, 1)
-        for (const [r, ink] of [[185, cream], [174, sea], [153, '#fc6477']]) {
+        for (const [r, ink] of [
+          [185, cream],
+          [174, sea],
+          [153, '#fc6477']
+        ]) {
           ctx.beginPath()
           ctx.arc(0, 0, r, 0, Math.PI * 2)
           ctx.fillStyle = ink
@@ -2335,7 +2373,7 @@ function doorMark(decal) {
     384
   )
   const material = new THREE.MeshStandardMaterial({ map, roughness: 0.35, metalness: 0.09, alphaTest: 0.42 })
-  return [-1, 1].map((s) => {
+  return [-1, 1].map(s => {
     const g = new THREE.PlaneGeometry(0.866, 0.309, 19, 10)
     const pos = g.getAttribute('position')
     for (let i = 0; i < pos.count; i++) {
@@ -2353,7 +2391,7 @@ function doorMark(decal) {
 
 function addMarkings(car, trike, power, cabin, tail, livery, decal) {
   if (!contact) {
-    const map = texture((ctx) => {
+    const map = texture(ctx => {
       ctx.filter = 'blur(9px)'
       ctx.fillStyle = 'black'
       ctx.beginPath()
@@ -2364,7 +2402,7 @@ function addMarkings(car, trike, power, cabin, tail, livery, decal) {
     contact = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.92 })
   }
   if (trike && !singleContact) {
-    const map = texture((ctx) => {
+    const map = texture(ctx => {
       ctx.filter = 'blur(12px)'
       ctx.fillStyle = 'black'
       ctx.beginPath()
@@ -2395,7 +2433,7 @@ function addMarkings(car, trike, power, cabin, tail, livery, decal) {
   }
   if (!badge) {
     const map = texture(
-      (ctx) => {
+      ctx => {
         ctx.fillStyle = '#16171d'
         ctx.fillRect(0, 0, 512, 128)
         ctx.fillStyle = '#a6abaf'
@@ -2554,7 +2592,7 @@ function makeSpill(shadow, tail) {
 }
 
 function makeGlow() {
-  glow ??= texture((ctx) => {
+  glow ??= texture(ctx => {
     ctx.scale(1, 0.8)
     for (const x of [109, 403]) {
       const grad = ctx.createRadialGradient(x, 160, 0, x, 160, 109)
@@ -2588,7 +2626,12 @@ function finishPaint(color, finish, detailed) {
   if (finish === 'pearl') {
     const pearl = { color, metalness: 0.53, roughness: 0.17, vertexColors: true, side: THREE.DoubleSide }
     const m = detailed
-      ? new THREE.MeshPhysicalMaterial({ ...pearl, iridescence: 0.94, clearcoat: 1, clearcoatRoughness: 0.135 })
+      ? new THREE.MeshPhysicalMaterial({
+          ...pearl,
+          iridescence: 0.94,
+          clearcoat: 1,
+          clearcoatRoughness: 0.135
+        })
       : new THREE.MeshStandardMaterial(pearl)
     m.color.lerp(new THREE.Color(0xdedcff), 0.19)
     return m
@@ -2627,7 +2670,7 @@ const wraps = new Map()
 function liveryMaterial(livery) {
   if (wraps.has(livery)) return wraps.get(livery)
   const map = texture(
-    (ctx) => {
+    ctx => {
       ctx.translate(640, 512)
       function band(color, y, w) {
         ctx.fillStyle = color
@@ -2774,7 +2817,7 @@ function liveryMaterial(livery) {
 let hoverLight
 function reflectedLight() {
   if (!hoverLight) {
-    const map = texture((ctx) => {
+    const map = texture(ctx => {
       for (const x of [98, 414])
         for (const y of [61, 195]) {
           const g = ctx.createRadialGradient(x, y, 0, x, y, 60)
@@ -2890,7 +2933,7 @@ export function createCar(
   const spill = makeSpill(car.userData.shadow, tail)
   car.add(spill)
   let phase = 0
-  car.userData.setColor = (hex) => {
+  car.userData.setColor = hex => {
     materials.paint.color.set(hex)
     if (finish === 'pearl') materials.paint.color.lerp(new THREE.Color(0xdedcff), 0.19)
   }

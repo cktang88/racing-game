@@ -31,7 +31,7 @@ if (location.search.includes('ao=1')) {
   gpu.renderer.hasFeature = f => f !== 'rg11b10ufloat-renderable' && hasFeature(f)
 }
 const world = createWorld(canvas, gpu)
-const race = createRace([{id:'me', name:'Vita', color:'#ffad05', power:'pack', decal:'sun'}])
+const race = createRace([{ id: 'me', name: 'Vita', color: '#ffad05', power: 'pack', decal: 'sun' }])
 const me = race.cars[0]
 const hud = createHUD(el('hud'))
 world.customize(me)
@@ -48,17 +48,17 @@ window.renderSample = async (count, quality, rematch) => {
   el('hud').hidden = el('tags').hidden = !driving
   tools(me, driving, false)
   if (driving) {
-    for (let i=0; i<count; i++) {
+    for (let i = 0; i < count; i++) {
       ++ticks
-      stepRace(race, {me:{gas:true, boost:ticks>90 && ticks<185}})
+      stepRace(race, { me: { gas: true, boost: ticks > 90 && ticks < 185 } })
     }
     hud.update(race, me, ticks)
-    world.render(1/60, race, me)
-  } else world.render(1/60)
+    world.render(1 / 60, race, me)
+  } else world.render(1 / 60)
   frame.src = canvas.toDataURL()
   if (frame.src.length < 60000) throw new Error('Empty WebGPU frame')
   await frame.decode()
   await device.queue.onSubmittedWorkDone()
   await document.fonts.ready
-  return {calls:world.stats.render.calls, ticks, quality, item:me.item, height:me.lift}
+  return { calls: world.stats.render.calls, ticks, quality, item: me.item, height: me.lift }
 }

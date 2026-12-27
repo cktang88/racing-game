@@ -1,87 +1,92 @@
 // Road-frame handling model. The road tangent supplies the base rotation.
 // Tyres handle *relative* movement and yaw, keeping keyboard steering stable
 // even on a 35 m hairpin at speeds above 50 m/s.
-const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
-const relax=(x,target,rate,dt)=>x+(target-x)*(1-Math.exp(-rate*dt))
-const wheelbase=2.815, track=1.84
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
+const relax = (x, target, rate, dt) => x + (target - x) * (1 - Math.exp(-rate * dt))
+const wheelbase = 2.815,
+  track = 1.84
 
 // Front and rear lateral force per kg, as a function of slip speed.
 // Build force linearly, then saturate and slide past peak grip.
-function axle(slip,limit) {
-  const u=Math.abs(slip)*11/limit
-  return u<1 ? slip*11 : Math.sign(slip)*limit*(.89+.11/u)
+function axle(slip, limit) {
+  const u = (Math.abs(slip) * 11) / limit
+  return u < 1 ? slip * 11 : Math.sign(slip) * limit * (0.89 + 0.11 / u)
 }
 
-export function traction(c,k,accel,dt){
-  const speed=Math.min(1,c.v/15)
-  const curve=k*c.v*c.v
-  const outward=clamp(curve*.125,-5.9,5.9)
-  const guide=Math.sign(c.x)*Math.max(0,Math.abs(c.x)-3.5)*(1-Math.abs(c.steer))
-  const demand=c.steer*(c.drifting?6.7:10)-outward-guide
-  const slip=demand*speed-c.vx
-  const frontWeight=clamp(.5-accel*.003,.4,.6)
-  const grip=c.muddy?.56:c.air?0.38:1.25
-  const front=axle(slip,68*grip)
-  const rear=axle(slip,c.drifting?38:60*grip)
-  const lateral=frontWeight*front+(1-frontWeight)*rear
-  c.vx+=lateral*(1-Math.exp(-11*dt))/11
+export function traction(c, k, accel, dt) {
+  const speed = Math.min(1, c.v / 15)
+  const curve = k * c.v * c.v
+  const outward = clamp(curve * 0.125, -5.9, 5.9)
+  const guide = Math.sign(c.x) * Math.max(0, Math.abs(c.x) - 3.5) * (1 - Math.abs(c.steer))
+  const demand = c.steer * (c.drifting ? 6.7 : 10) - outward - guide
+  const slip = demand * speed - c.vx
+  const frontWeight = clamp(0.5 - accel * 0.003, 0.4, 0.6)
+  const grip = c.muddy ? 0.56 : c.air ? 0.38 : 1.25
+  const front = axle(slip, 68 * grip)
+  const rear = axle(slip, c.drifting ? 38 : 60 * grip)
+  const lateral = frontWeight * front + (1 - frontWeight) * rear
+  c.vx += (lateral * (1 - Math.exp(-11 * dt))) / 11
   // Turning into a slide progressively breaks rear grip. Relax yaw with a
   // damped moment so releasing the button does not instantly snap straight.
-  const driftAngle=c.drifting?c.steer*.32:0
-  const target=Math.atan2(c.vx,Math.max(20,c.v))+.04*c.steer*speed+driftAngle
-  const steps=Math.max(1,Math.ceil(dt*60)), h=dt/steps
-  for(let n=0;n<steps;n++){
-    const torque=(target-c.yaw)*162-21*c.yawRate+(front-rear)*.18
-    c.yawRate+=torque*h
-    c.yaw=clamp(c.yaw+c.yawRate*h,-.49,.49)
+  const driftAngle = c.drifting ? c.steer * 0.32 : 0
+  const target = Math.atan2(c.vx, Math.max(20, c.v)) + 0.04 * c.steer * speed + driftAngle
+  const steps = Math.max(1, Math.ceil(dt * 60)),
+    h = dt / steps
+  for (let n = 0; n < steps; n++) {
+    const torque = (target - c.yaw) * 162 - 21 * c.yawRate + (front - rear) * 0.18
+    c.yawRate += torque * h
+    c.yaw = clamp(c.yaw + c.yawRate * h, -0.49, 0.49)
   }
-  c.lat=relax(c.lat,clamp(curve*.32+lateral*.55,-20,20),12,dt)
-  c.long=relax(c.long,accel,10,dt)
+  c.lat = relax(c.lat, clamp(curve * 0.32 + lateral * 0.55, -20, 20), 12, dt)
+  c.long = relax(c.long, accel, 10, dt)
 }
 
 // Four sprung masses under the chassis, with an independent rolling speed
 // for every rendered wheel. Cosmetics share these load points for fairness.
-export function suspension(){
-  return {corners:Array.from({length:4},()=>({height:0,velocity:0})),air:false}
+export function suspension() {
+  return { corners: Array.from({ length: 4 }, () => ({ height: 0, velocity: 0 })), air: false }
 }
 
-export function solveChassis(state,car,k,dt){
-  const landing=state.air && !car.air
-  state.air=car.air>0
-  const steps=Math.max(1,Math.ceil(dt*120)), h=dt/steps
-  for(let i=0;i<4;i++){
-    const side=i%2?1:-1, axle=i<2?-1:1
-    const x=car.x+side*track/2
-    const rumble=Math.abs(x)>8.4?.035+.012*Math.sin((car.s-axle*1.4)*3.14):0
-    const gravel=car.muddy?.014*Math.sin(car.s*2+i):0
-    const transfer=side*car.lat*.002-axle*car.long*.0014
-    const corner=state.corners[i]
-    const target=car.air?.034:rumble+gravel+transfer
-    if(landing)corner.velocity=-1.98
+export function solveChassis(state, car, k, dt) {
+  const landing = state.air && !car.air
+  state.air = car.air > 0
+  const steps = Math.max(1, Math.ceil(dt * 120)),
+    h = dt / steps
+  for (let i = 0; i < 4; i++) {
+    const side = i % 2 ? 1 : -1,
+      axle = i < 2 ? -1 : 1
+    const x = car.x + (side * track) / 2
+    const rumble = Math.abs(x) > 8.4 ? 0.035 + 0.012 * Math.sin((car.s - axle * 1.4) * 3.14) : 0
+    const gravel = car.muddy ? 0.014 * Math.sin(car.s * 2 + i) : 0
+    const transfer = side * car.lat * 0.002 - axle * car.long * 0.0014
+    const corner = state.corners[i]
+    const target = car.air ? 0.034 : rumble + gravel + transfer
+    if (landing) corner.velocity = -1.98
     // A damped spring supporting 310 kg. Substeps isolate it from frame rate.
-    for(let n=0;n<steps;n++){
-      const force=(target-corner.height)*67000-corner.velocity*5600
-      corner.velocity+=force*h/310
-      corner.height=clamp(corner.height+corner.velocity*h,-.083,.089)
+    for (let n = 0; n < steps; n++) {
+      const force = (target - corner.height) * 67000 - corner.velocity * 5600
+      corner.velocity += (force * h) / 310
+      corner.height = clamp(corner.height + corner.velocity * h, -0.083, 0.089)
     }
   }
-  const [fl,fr,rl,rr]=state.corners.map(c=>c.height)
-  state.roll=(fr+rr-fl-rl)/(2*track)
-  state.pitch=(fl+fr-rl-rr)/(2*wheelbase)
-  state.heave=(fl+fr+rl+rr)*.25
-  const counter=car.yaw-Math.atan2(car.vx,Math.max(20,car.v))
-  state.steer=clamp(k*wheelbase+car.steer*.1-counter*1.15,-.38,.38)
-  state.turnSpeed=k*car.v+car.yawRate
+  const [fl, fr, rl, rr] = state.corners.map(c => c.height)
+  state.roll = (fr + rr - fl - rl) / (2 * track)
+  state.pitch = (fl + fr - rl - rr) / (2 * wheelbase)
+  state.heave = (fl + fr + rl + rr) * 0.25
+  const counter = car.yaw - Math.atan2(car.vx, Math.max(20, car.v))
+  state.steer = clamp(k * wheelbase + car.steer * 0.1 - counter * 1.15, -0.38, 0.38)
+  state.turnSpeed = k * car.v + car.yawRate
 }
 
-export function wheelMotion(state,car,x,z,radius){
+export function wheelMotion(state, car, x, z, radius) {
   // Inside and outside wheels follow different radii. The angle of the
   // inside front wheel is larger, with countersteer on breakaway.
-  const steering=z<-.65?Math.atan2(Math.tan(state.steer)*wheelbase,wheelbase-x*Math.tan(state.steer)):0
-  const longitudinal=car.v-x*state.turnSpeed
-  const lateral=car.vx-z*state.turnSpeed
-  const speed=Math.hypot(longitudinal,lateral)
-  const spin=car.braking?.82:car.drifting&&z>0?1.22:car.muddy?1.14:1
-  const compression=Math.abs(car.x+x)>8.4?.032:0
-  return {steering,omega:speed*spin/radius,travel:car.air?-.048:compression}
+  const steering =
+    z < -0.65 ? Math.atan2(Math.tan(state.steer) * wheelbase, wheelbase - x * Math.tan(state.steer)) : 0
+  const longitudinal = car.v - x * state.turnSpeed
+  const lateral = car.vx - z * state.turnSpeed
+  const speed = Math.hypot(longitudinal, lateral)
+  const spin = car.braking ? 0.82 : car.drifting && z > 0 ? 1.22 : car.muddy ? 1.14 : 1
+  const compression = Math.abs(car.x + x) > 8.4 ? 0.032 : 0
+  return { steering, omega: (speed * spin) / radius, travel: car.air ? -0.048 : compression }
 }

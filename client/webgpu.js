@@ -1,12 +1,36 @@
 import {
-  AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, RenderPipeline,
-  UnsignedByteType, WebGPURenderer
+  AdditiveBlending,
+  BackSide,
+  DoubleSide,
+  MeshBasicNodeMaterial,
+  RenderPipeline,
+  UnsignedByteType,
+  WebGPURenderer
 } from 'three/webgpu'
 import {
-  Fn, cameraProjectionMatrix, cameraViewMatrix, materialMetalness, materialRoughness,
-  mix, modelViewMatrix, mrt, normalView, output, packNormalToRGB, pass, positionLocal,
-  positionViewDirection, renderOutput, sample, smoothstep, texture, uniform, unpackRGBToNormal,
-  vec2, vec3, vec4
+  Fn,
+  cameraProjectionMatrix,
+  cameraViewMatrix,
+  materialMetalness,
+  materialRoughness,
+  mix,
+  modelViewMatrix,
+  mrt,
+  normalView,
+  output,
+  packNormalToRGB,
+  pass,
+  positionLocal,
+  positionViewDirection,
+  renderOutput,
+  sample,
+  smoothstep,
+  texture,
+  uniform,
+  unpackRGBToNormal,
+  vec2,
+  vec3,
+  vec4
 } from 'three/tsl'
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js'
 import { ssr } from 'three/addons/tsl/display/SSRNode.js'
@@ -27,7 +51,7 @@ function skyMaterial(source) {
   const swell = uv.yx.mul(vec2(570, 110)).add(clock.mul(0.92)).sin()
   const ripple = swell.add(swell.yx.mul(8).add(uv.mul(490)).add(clock.mul(1.7)).sin())
   const base = uv.add(ripple.mul(water).mul(0.00095)).clamp().mul(vec2(0.94, 1))
-  const edge = texture(source.uniforms.pano.value, base.add(vec2(0.94,0))).level(0)
+  const edge = texture(source.uniforms.pano.value, base.add(vec2(0.94, 0))).level(0)
   const main = texture(source.uniforms.pano.value, base).level(0)
   sky.colorNode = mix(edge.rgb, main.rgb, smoothstep(0, 0.06, base.x))
   return sky
@@ -35,7 +59,10 @@ function skyMaterial(source) {
 
 function shieldMaterial() {
   const shield = new MeshBasicNodeMaterial({
-    transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    blending: AdditiveBlending
   })
   shield.colorNode = vec3(0.08, 0.82, 1)
   shield.opacityNode = positionViewDirection.dot(normalView).abs().oneMinus().pow(2).add(0.065)
@@ -46,8 +73,12 @@ function shieldMaterial() {
 // continues updating these uniforms, including the fade on ramp landings.
 function spillMaterial(source) {
   const mat = new MeshBasicNodeMaterial({
-    transparent: true, depthWrite: false, fog: false, side: DoubleSide,
-    blending: AdditiveBlending, forceSinglePass: true
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+    forceSinglePass: true
   })
   const u = source.uniforms
   const outlet = uniform(u.outlet.value)
@@ -59,8 +90,11 @@ function spillMaterial(source) {
   const floor = axis.equal(0)
   const halo = axis.abs().equal(1)
   const x = local.x.mul(1.33)
-  const patch = vec3(x, roll.mul(x).negate().add(0.027),
-    outlet.z.add(0.32).add(local.y.mul(strength.mul(0.63).add(0.9))))
+  const patch = vec3(
+    x,
+    roll.mul(x).negate().add(0.027),
+    outlet.z.add(0.32).add(local.y.mul(strength.mul(0.63).add(0.9)))
+  )
   const nozzle = vec3(axis.sign().mul(outlet.x), outlet.y, outlet.z)
   const jet = vec3(local.x.mul(0.301), 0, local.y.mul(0.72).add(0.29).mul(strength))
   const point = floor.select(patch, nozzle.add(halo.select(vec3(0, 0, 0.12), jet)))
@@ -77,8 +111,10 @@ function spillMaterial(source) {
 // Leave signs, particles and matte surfaces out of the ray march.
 const surfaceData = Fn(builder => {
   if (!builder.geometry.hasAttribute('normal') || builder.material.transparent) return vec4(0.5, 0.5, 1, 0)
-  const reflectivity = builder.material.roughness === undefined ? 0 :
-    materialRoughness.oneMinus().mul(materialMetalness.mul(0.6).add(0.4)).sub(0.04).max(0)
+  const reflectivity =
+    builder.material.roughness === undefined
+      ? 0
+      : materialRoughness.oneMinus().mul(materialMetalness.mul(0.6).add(0.4)).sub(0.04).max(0)
   return vec4(packNormalToRGB(normalView), reflectivity)
 })()
 
@@ -110,7 +146,8 @@ function lighting(renderer, scene, camera, sun) {
     : vec3(0)
 
   const mirror = ssr(color, depth, normals, {
-    camera, metalnessNode: surface.a
+    camera,
+    metalnessNode: surface.a
   })
   mirror.maxDistance.value = 13
   mirror.thickness.value = 0.24
@@ -154,7 +191,9 @@ export async function createGPU(canvas) {
     throw new Error('Native WebGPU unavailable')
   }
   const shield = shieldMaterial()
-  let effects, sun, quality = 1
+  let effects,
+    sun,
+    quality = 1
 
   function prepare(object) {
     if (object.isDirectionalLight && object.castShadow) sun = object

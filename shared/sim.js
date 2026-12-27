@@ -4,7 +4,7 @@ import { LENGTH, HALF_WIDTH, sample } from './track.js'
 export const GRID = 8
 export const LAPS = 2
 export const DT = 1 / 60
-export const COLORS = ['#ffad05','#f33936','#00b9f2','#ab62ff','#e9eeef','#8fd520','#fe4185','#1c283b']
+export const COLORS = ['#ffad05', '#f33936', '#00b9f2', '#ab62ff', '#e9eeef', '#8fd520', '#fe4185', '#1c283b']
 export const POWERS = {
   pack: { name: 'Pack Leader', description: 'Gain speed near other racers.' },
   pursuit: { name: 'Pursuit', description: 'Recharge boost faster when behind.' },
@@ -57,22 +57,28 @@ function makePickups() {
   for (let row = 0; row < 8; row++) {
     LANES.forEach((x, lane) => {
       const type = types[(row + lane * (row % 2 ? 3 : 1)) % types.length]
-      pickups.push({ id: pickups.length, s: LENGTH * (row + 0.64) / 8, x, type, cooldown: 0 })
+      pickups.push({ id: pickups.length, s: (LENGTH * (row + 0.64)) / 8, x, type, cooldown: 0 })
     })
   }
   return pickups
 }
 
 function standings(cars) {
-  const sorted = [...cars].sort((a, b) =>
-    (a.finish ?? Infinity) - (b.finish ?? Infinity) || b.s - a.s)
-  sorted.forEach((car, index) => { car.rank = index + 1 })
+  const sorted = [...cars].sort((a, b) => (a.finish ?? Infinity) - (b.finish ?? Infinity) || b.s - a.s)
+  sorted.forEach((car, index) => {
+    car.rank = index + 1
+  })
   return sorted
 }
 
 export function createRace(players = []) {
   const pilots = players.slice(0, GRID).map((player, i) => ({
-    id: player.id, chassis:player.chassis, aero:player.aero, finishStyle:player.finishStyle, livery:player.livery, decal:player.decal,
+    id: player.id,
+    chassis: player.chassis,
+    aero: player.aero,
+    finishStyle: player.finishStyle,
+    livery: player.livery,
+    decal: player.decal,
     name: player.name,
     color: player.color || COLORS[i],
     power: Object.hasOwn(POWERS, player.power) ? player.power : 'pack',
@@ -80,18 +86,56 @@ export function createRace(players = []) {
   }))
   const paints = COLORS.filter(color => !pilots.some(p => p.color === color))
   // Put the first humans in the middle row, with rivals in view.
-  const grid = [[0, 12], [-5, 12], [5, 12], [2.5, 19], [-2.5, 19], [-5, 5], [5, 5], [0, 5]]
+  const grid = [
+    [0, 12],
+    [-5, 12],
+    [5, 12],
+    [2.5, 19],
+    [-2.5, 19],
+    [-5, 5],
+    [5, 5],
+    [0, 5]
+  ]
   const cars = grid.map(([x, distance], i) => {
     const pilot = pilots[i] ?? {
-      id: 'bot' + i, name: PILOTS[i], color: paints.shift(),
-      power: Object.keys(POWERS)[i % 3], bot: true
+      id: 'bot' + i,
+      name: PILOTS[i],
+      color: paints.shift(),
+      power: Object.keys(POWERS)[i % 3],
+      bot: true
     }
     return {
-      ...pilot, s: -distance, x, v: 0, vx: 0, yaw: 0, yawRate: 0, lat: 0, long: 0, steer: 0, boost: 60,
-      boosting: false, braking: false, drifting: false, drafting: false,
-      active: false, item: null, shield: 0, hit: 0, turbo: 0,
-      driftTime: 0, immunity: 0, railTime: 0, using: false, onPad: false, finish: null,
-      air: 0, lift: 0, tilt: 0, vy: 0, muddy: false
+      ...pilot,
+      s: -distance,
+      x,
+      v: 0,
+      vx: 0,
+      yaw: 0,
+      yawRate: 0,
+      lat: 0,
+      long: 0,
+      steer: 0,
+      boost: 60,
+      boosting: false,
+      braking: false,
+      drifting: false,
+      drafting: false,
+      active: false,
+      item: null,
+      shield: 0,
+      hit: 0,
+      turbo: 0,
+      driftTime: 0,
+      immunity: 0,
+      railTime: 0,
+      using: false,
+      onPad: false,
+      finish: null,
+      air: 0,
+      lift: 0,
+      tilt: 0,
+      vy: 0,
+      muddy: false
     }
   })
   standings(cars)
@@ -123,7 +167,7 @@ function jump(car, previous, dt) {
   const slope = 1.7 / 12
   if (car.air > 0) {
     car.air = decay(car.air, dt)
-    car.lift = car.air ? Math.max(0, car.lift + (car.vy - gravity * dt / 2) * dt) : 0
+    car.lift = car.air ? Math.max(0, car.lift + (car.vy - (gravity * dt) / 2) * dt) : 0
     car.vy = car.air ? car.vy - gravity * dt : 0
     car.tilt = Math.atan2(car.vy, Math.max(30, car.v)) * Math.min(1, car.air * 7)
     return
@@ -142,7 +186,7 @@ function jump(car, previous, dt) {
     return 'jump'
   }
   // Leaving a ramp sideways produces a short natural drop without turbo.
-  if (car.lift > 0) car.air = Math.sqrt(2 * car.lift / gravity)
+  if (car.lift > 0) car.air = Math.sqrt((2 * car.lift) / gravity)
 }
 
 // Shared with client-side prediction. All car-specific timers use seconds.
@@ -158,34 +202,36 @@ export function predictCar(car, input = {}, dt = DT) {
   }
 
   const onRail = Math.abs(car.x) > EDGE - 0.1
-  car.drifting = !!input.drift && !onRail && !car.air && !car.hit && !car.braking &&
-    car.v > 22 && k * steer > 0.004
+  car.drifting =
+    !!input.drift && !onRail && !car.air && !car.hit && !car.braking && car.v > 22 && k * steer > 0.004
   const flow = car.power === 'flow'
   if (flow) car.active = car.drifting
-  const release = !car.drifting && car.driftTime >= 0.35 &&
-    !onRail && !car.hit && !car.braking
+  const release = !car.drifting && car.driftTime >= 0.35 && !onRail && !car.hit && !car.braking
   if (release) {
-    car.turbo = Math.max(car.turbo, Math.min(0.70, 0.23 + car.driftTime * 0.3) * (flow ? 1.5 : 1))
+    car.turbo = Math.max(car.turbo, Math.min(0.7, 0.23 + car.driftTime * 0.3) * (flow ? 1.5 : 1))
   }
   car.driftTime = car.drifting ? car.driftTime + dt : 0
 
-  const useBoost = !car.turbo && !car.hit && !car.braking && input.boost &&
-    car.boost >= (car.boosting ? 0.01 : 6)
+  const useBoost =
+    !car.turbo && !car.hit && !car.braking && input.boost && car.boost >= (car.boosting ? 0.01 : 6)
   car.boosting = !!((useBoost || car.turbo) && !car.braking)
   const pursuit = car.active && car.power === 'pursuit'
   const regen = 3.2 + (car.drafting ? 5 : 0) + (pursuit ? 4.5 : 0)
   const charge = car.drifting ? (flow ? 13 : 8) : 0
   car.boost = clamp(car.boost + ((useBoost ? -32 : regen) + charge) * dt, 0, 100)
 
-  const cruise = 50 + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : 0) +
-    (car.power === 'pack' && car.active ? 2.4 : 0)
+  const cruise =
+    50 + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : 0) + (car.power === 'pack' && car.active ? 2.4 : 0)
   const pace = car.bot ? (input.pace ?? 1) : 1
   car.muddy = !car.air && MUD.some(p => Math.abs(gap(p.s - car.s)) < 9 && Math.abs(p.x - car.x) < 2.5)
-  const target = (cruise * pace * (car.muddy ? 0.75 : 1) + (car.boosting ? 15 : 0)) *
-    (onRail ? 0.92 : 1) * (car.hit ? 0.78 : 1)
+  const target =
+    (cruise * pace * (car.muddy ? 0.75 : 1) + (car.boosting ? 15 : 0)) *
+    (onRail ? 0.92 : 1) *
+    (car.hit ? 0.78 : 1)
   const acceleration = car.boosting ? 40 : 17
   const oldSpeed = car.v
-  car.v = car.braking ? decay(car.v, 36 * dt)
+  car.v = car.braking
+    ? decay(car.v, 36 * dt)
     : car.v + clamp(target - car.v, (car.muddy ? -38 : -25) * dt, acceleration * dt)
 
   // Shorten the line on the inside edge, bounded on tight corners.
@@ -202,7 +248,7 @@ export function predictCar(car, input = {}, dt = DT) {
     car.driftTime = 0
   }
   const previous = car.s
-  car.s += car.v * dt / clamp(1 - k * car.x, 0.94, 1.06)
+  car.s += (car.v * dt) / clamp(1 - k * car.x, 0.94, 1.06)
   const launched = jump(car, previous, dt)
   if (launched) return launched
   const wasOnPad = car.onPad
@@ -225,8 +271,13 @@ function useItem(race, car) {
   if (type === 'mine' || type === 'bolt') {
     const bolt = type === 'bolt'
     race.projectiles.push({
-      id: ++race.sequence, type, owner: car.id, s: car.s + (bolt ? 2.8 : -3.5),
-      x: car.x, v: bolt ? 102 : 0, life: bolt ? 2.3 : 7
+      id: ++race.sequence,
+      type,
+      owner: car.id,
+      s: car.s + (bolt ? 2.8 : -3.5),
+      x: car.x,
+      v: bolt ? 102 : 0,
+      life: bolt ? 2.3 : 7
     })
   }
 }
@@ -234,8 +285,9 @@ function useItem(race, car) {
 function collect(race, sorted) {
   for (const car of sorted) {
     if (car.item || car.air || car.finish !== null) continue
-    const pickup = race.pickups.find(p => !p.cooldown &&
-      Math.abs(gap(p.s - car.s)) < 2.1 && Math.abs(p.x - car.x) < 1.85)
+    const pickup = race.pickups.find(
+      p => !p.cooldown && Math.abs(gap(p.s - car.s)) < 2.1 && Math.abs(p.x - car.x) < 1.85
+    )
     if (pickup) {
       pickup.cooldown = 0.55
       car.item = pickup.type
@@ -340,8 +392,7 @@ function botInput(race, car, i) {
     // Fixed pace per driver. No lap, finishing position or player-speed input.
     pace: [0.96, 0.99, 0.94, 0.95, 1, 0.87, 0.96, 0.925][i],
     gas: i % 2 === 0,
-    boost: (time < 1.65 && i === 6) ||
-      ((window < 1.1 || END - car.s < 95) && car.v > 30),
+    boost: (time < 1.65 && i === 6) || ((window < 1.1 || END - car.s < 95) && car.v > 30),
     drift: i % 2 === 0 && (i === 4 || window > 3) && Math.abs(k) > 0.01,
     use: !!car.item && window > 1.6 && !car.hit
   }
@@ -356,8 +407,11 @@ export function stepRace(race, inputs = {}, dt = DT) {
   for (const car of cars) proximity(car, cars, leader)
   for (const [i, car] of cars.entries()) {
     const finished = car.finish !== null
-    const input = finished ? { steer: clamp(-car.x * 0.2, -1, 1) }
-      : car.bot ? botInput(race, car, i) : inputs[car.id] || {}
+    const input = finished
+      ? { steer: clamp(-car.x * 0.2, -1, 1) }
+      : car.bot
+        ? botInput(race, car, i)
+        : inputs[car.id] || {}
     if (input.use && !car.using && car.item) useItem(race, car)
     car.using = !!input.use
     const previous = car.s
@@ -365,7 +419,7 @@ export function stepRace(race, inputs = {}, dt = DT) {
     if (reward) emit(race, reward, car)
     if (!finished && car.s >= END) {
       // Preserve sub-tick margins in close finishes.
-      car.finish = race.time - dt * (car.s - END) / (car.s - previous)
+      car.finish = race.time - (dt * (car.s - END)) / (car.s - previous)
       emit(race, 'finish', car)
     }
   }

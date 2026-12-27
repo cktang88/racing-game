@@ -10,12 +10,15 @@ const icons = {
   turbo: 'M2 8 12 1l10 7v6L12 7 2 14zm0 10 10-7 10 7v6l-10-7-10 7z'
 }
 
-const itemIcon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${icons[name]}"/></svg>`
-const pad = n => String(n).padStart(2,'0')
+const itemIcon = name =>
+  `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${icons[name]}"/></svg>`
+const pad = n => String(n).padStart(2, '0')
 
 function clock(time) {
-  const hundredths = Math.floor(Math.max(0,time)*100)
-  return Math.floor(hundredths/6000) + ':' + pad(Math.floor(hundredths/100)%60) + '.' + pad(hundredths%100)
+  const hundredths = Math.floor(Math.max(0, time) * 100)
+  return (
+    Math.floor(hundredths / 6000) + ':' + pad(Math.floor(hundredths / 100) % 60) + '.' + pad(hundredths % 100)
+  )
 }
 
 // Use world X/Z in the SVG. Racing toward negative Z points straight up.
@@ -36,7 +39,7 @@ function mapSVG() {
       <path fill="#17212a" d="M0 0h12v12H0zm12 12h13v12H12z"/>
     </g>
     <g stroke="#141821" stroke-width="4">
-      ${'<circle r="11"/>'.repeat(GRID-1)}
+      ${'<circle r="11"/>'.repeat(GRID - 1)}
     </g>
     <path data-part="pointer" fill="var(--race-red)" stroke="white" stroke-width="6" stroke-linejoin="round" d="M0-26 17 18 0 11-17 18Z"/>
   </svg>`
@@ -45,11 +48,11 @@ function mapSVG() {
 // Streaks live in two animated layers. Leave the road ahead unobstructed.
 function speedLines() {
   let strokes = ''
-  for (let i=0; i<32; i++) {
-    const angle = i*360/32
-    const edge = 50 / Math.max(Math.abs(Math.cos(i*Math.PI/16)),Math.abs(Math.sin(i*Math.PI/16)))
-    const length = 6 + 8 * Math.abs(Math.sin(i*37))
-    strokes += `<path transform="rotate(${angle})" d="M${edge-length} 0L${edge+6} -.24v.48z"/>`
+  for (let i = 0; i < 32; i++) {
+    const angle = (i * 360) / 32
+    const edge = 50 / Math.max(Math.abs(Math.cos((i * Math.PI) / 16)), Math.abs(Math.sin((i * Math.PI) / 16)))
+    const length = 6 + 8 * Math.abs(Math.sin(i * 37))
+    strokes += `<path transform="rotate(${angle})" d="M${edge - length} 0L${edge + 6} -.24v.48z"/>`
   }
   return `<svg class="rh-lines" aria-hidden="true" viewBox="-50 -50 100 100" preserveAspectRatio="none">
     <g>${strokes}</g><g>${strokes}</g>
@@ -98,14 +101,21 @@ export function createHUD(root) {
   }
   function pulse(el, scale, duration = 230) {
     if (!reducedMotion.matches) {
-      el.animate([{ transform: 'scale('+scale+')', opacity: 0.5 }, { transform: 'scale(1)', opacity: 1 }], {
-        duration, easing: 'cubic-bezier(.15,.8,.3,1)'
-      })
+      el.animate(
+        [
+          { transform: 'scale(' + scale + ')', opacity: 0.5 },
+          { transform: 'scale(1)', opacity: 1 }
+        ],
+        {
+          duration,
+          easing: 'cubic-bezier(.15,.8,.3,1)'
+        }
+      )
     }
   }
 
   function updateMap(race, me) {
-    const lap = me.finish != null ? 1 : Math.max(0, me.s % LENGTH / LENGTH)
+    const lap = me.finish != null ? 1 : Math.max(0, (me.s % LENGTH) / LENGTH)
     ui.course.setAttribute('stroke-dasharray', lap + ' 1')
     let i = 0
     for (const car of race.cars) {
@@ -117,13 +127,13 @@ export function createHUD(root) {
       dot.setAttribute('cy', p.z)
     }
     const p = sample(me.finish != null ? 0 : me.s, me.x)
-    ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${p.heading*180/Math.PI})`)
+    ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${(p.heading * 180) / Math.PI})`)
   }
 
   function update(race, me, ticks) {
     if (hud.hidden) hud.hidden = false
     if (set(ui.rank, me.rank)) pulse(ui.rank, 1.18)
-    set(ui.lap, Math.min(LAPS,1 + Math.floor(Math.max(0,me.s)/LENGTH)))
+    set(ui.lap, Math.min(LAPS, 1 + Math.floor(Math.max(0, me.s) / LENGTH)))
     set(ui.time, clock(me.finish ?? race.time))
     const count = ticks < 0 ? Math.ceil(-ticks / 60) : ticks < 46 ? 'GO!' : ''
     if (set(ui.count, count) && count) {
@@ -149,23 +159,36 @@ export function createHUD(root) {
     hud.classList.toggle('rh-boosting', me.boosting)
     set(ui.speed, Math.round(me.v * 3.6))
     set(ui.energy, Math.round(me.boost) + '%')
-    ui.bar.style.transform = 'scaleX(' + me.boost/100 + ')'
+    ui.bar.style.transform = 'scaleX(' + me.boost / 100 + ')'
 
-    const status = me.hit ? 'Hit!' : me.muddy ? 'Mud' : me.air ? 'Airborne' :
-      me.drifting ? (me.driftTime >= .35 ? 'Drift charged' : 'Drifting') :
-      me.shield ? 'Shield ' + me.shield.toFixed(1) + 's' :
-      me.turbo ? 'Turbo' : me.drafting ? 'Slipstream' : ''
+    const status = me.hit
+      ? 'Hit!'
+      : me.muddy
+        ? 'Mud'
+        : me.air
+          ? 'Airborne'
+          : me.drifting
+            ? me.driftTime >= 0.35
+              ? 'Drift charged'
+              : 'Drifting'
+            : me.shield
+              ? 'Shield ' + me.shield.toFixed(1) + 's'
+              : me.turbo
+                ? 'Turbo'
+                : me.drafting
+                  ? 'Slipstream'
+                  : ''
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.muddy))
     set(ui.status, status)
-    updateMap(race,me)
+    updateMap(race, me)
   }
 
   function message(text) {
     clearTimeout(hideNotice)
     set(ui.notice, text)
     if (text) {
-      pulse(ui.notice, .85)
-      hideNotice = setTimeout(() => set(ui.notice,''), 1250)
+      pulse(ui.notice, 0.85)
+      hideNotice = setTimeout(() => set(ui.notice, ''), 1250)
     }
   }
 
@@ -174,8 +197,8 @@ export function createHUD(root) {
     message('')
     power = item = undefined
     ui.item.hidden = true
-    set(ui.count,'')
-    set(ui.status,'')
+    set(ui.count, '')
+    set(ui.status, '')
     hud.classList.remove('rh-boosting')
   }
   reset()

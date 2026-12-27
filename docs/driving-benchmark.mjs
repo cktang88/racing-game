@@ -31,12 +31,20 @@ const profiles = {
 function run(profile, power, opponents = []) {
   const controls = [profile, ...opponents]
   const players = controls.map((name, i) => ({
-    id: 'p' + i, name, power: i === 0 ? power : Object.keys(POWERS)[i % 3]
+    id: 'p' + i,
+    name,
+    power: i === 0 ? power : Object.keys(POWERS)[i % 3]
   }))
   const race = createRace(players)
   const [car, ...field] = race.cars
   const sides = field.map(o => Math.sign(o.s - car.s))
-  let ticks = 0, near = 0, alone = 0, longest = 0, passes = 0, hits = 0, pickups = 0
+  let ticks = 0,
+    near = 0,
+    alone = 0,
+    longest = 0,
+    passes = 0,
+    hits = 0,
+    pickups = 0
   const inputs = {}
   while (!car.finish && ticks < 90 / DT) {
     for (const [i, player] of players.entries()) {
@@ -63,8 +71,17 @@ function run(profile, power, opponents = []) {
     alone = close ? 0 : alone + 1
     longest = Math.max(longest, alone)
   }
-  return [profile, power, car.rank, car.finish.toFixed(1), Math.round(near * 100 / ticks),
-    (longest * DT).toFixed(1), passes, pickups, hits].join('\t')
+  return [
+    profile,
+    power,
+    car.rank,
+    car.finish.toFixed(1),
+    Math.round((near * 100) / ticks),
+    (longest * DT).toFixed(1),
+    passes,
+    pickups,
+    hits
+  ].join('\t')
 }
 
 console.log('profile\tpower\trank\tsec\tnear%\talone\tpasses\titems\thits')
@@ -77,4 +94,3 @@ const field = ['gas', 'boost', 'novice', 'novice', 'drift', 'drift', 'precision'
 for (const profile of new Set(field)) {
   for (const power of Object.keys(POWERS)) console.log(run(profile, power, field))
 }
-

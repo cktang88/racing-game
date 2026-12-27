@@ -2,111 +2,121 @@ import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 
-const url=process.env.RACE_URL||'http://127.0.0.1:3000'
-const browser=await chromium.launch({
-  executablePath:process.env.CHROMIUM||'/usr/bin/chromium',
-  args:['--enable-unsafe-swiftshader']
+const url = process.env.RACE_URL || 'http://127.0.0.1:3000'
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+  args: ['--enable-unsafe-swiftshader']
 })
-const errors=[]
-async function player(width,height){
-  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500})
-  await p.addInitScript(()=>{
+const errors = []
+async function player(width, height) {
+  const p = await browser.newPage({ viewport: { width, height }, hasTouch: width < 500 })
+  await p.addInitScript(() => {
     // Exercise unavailable / damaged saved player data.
-    try{localStorage.setItem('turbolido','invalid')}catch{}
-    const Original=window.WebSocket
-    window.WebSocket=class extends Original{
-      constructor(...args){
+    try {
+      localStorage.setItem('turbolido', 'invalid')
+    } catch {}
+    const Original = window.WebSocket
+    window.WebSocket = class extends Original {
+      constructor(...args) {
         super(...args)
-        if(this.url.endsWith('/race')) window.gameSocket=this
+        if (this.url.endsWith('/race')) window.gameSocket = this
       }
     }
   })
   p.setDefaultTimeout(90000)
-  p.on('pageerror',e=>errors.push(e.message))
-  p.on('console',msg=>{ if(msg.type()==='error') errors.push(msg.text()) })
-  p.on('websocket',ws=>{
-    if(!ws.url().endsWith('/race'))return
-    ws.on('framereceived',packet=>{
-      const msg=JSON.parse(packet.payload)
-      if(['grid','restored','results'].includes(msg.type))console.log(width,msg.type,p.frames)
-      if(msg.type==='error') errors.push(msg.message)
-      if(msg.type==='restored')p.restored=msg.id
-      if(msg.type==='grid')p.grid=msg.race.cars
-      if(msg.type==='results')p.results=msg.cars
-      if(msg.type==='frame'){
+  p.on('pageerror', e => errors.push(e.message))
+  p.on('console', msg => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
+  p.on('websocket', ws => {
+    if (!ws.url().endsWith('/race')) return
+    ws.on('framereceived', packet => {
+      const msg = JSON.parse(packet.payload)
+      if (['grid', 'restored', 'results'].includes(msg.type)) console.log(width, msg.type, p.frames)
+      if (msg.type === 'error') errors.push(msg.message)
+      if (msg.type === 'restored') p.restored = msg.id
+      if (msg.type === 'grid') p.grid = msg.race.cars
+      if (msg.type === 'results') p.results = msg.cars
+      if (msg.type === 'frame') {
         p.frames++
-        if(msg.cars.some(c=>c.boosting && !c.bot)) p.boosted=true
-        if(msg.cars[1].steer>0.4)p.turned=true
+        if (msg.cars.some(c => c.boosting && !c.bot)) p.boosted = true
+        if (msg.cars[1].steer > 0.4) p.turned = true
       }
     })
   })
-  p.frames=0
-  await p.goto(url,{waitUntil:'domcontentloaded'})
-  await p.waitForSelector('#loading',{state:'hidden'})
+  p.frames = 0
+  await p.goto(url, { waitUntil: 'domcontentloaded' })
+  await p.waitForSelector('#loading', { state: 'hidden' })
   return p
 }
-const act=(p,key)=>p.locator('[data-act="'+key+'"]').first().click()
-const shot=(p,name)=>p.screenshot({path:'artifacts/'+name+'.png'})
+const act = (p, key) =>
+  p
+    .locator('[data-act="' + key + '"]')
+    .first()
+    .click()
+const shot = (p, name) => p.screenshot({ path: 'artifacts/' + name + '.png' })
 try {
-  await mkdir('artifacts',{recursive:true})
-  const [a,b]=await Promise.all([player(960,600),player(390,844)])
-  await Promise.all([shot(a,'lobby-desktop'),shot(b,'lobby-mobile')])
-  await act(b,'garage')
-  await act(b,'chassis+')
-  await act(b,'livery+')
-  await act(b,'decal+')
-  await shot(b,'test-garage')
+  await mkdir('artifacts', { recursive: true })
+  const [a, b] = await Promise.all([player(960, 600), player(390, 844)])
+  await Promise.all([shot(a, 'lobby-desktop'), shot(b, 'lobby-mobile')])
+  await act(b, 'garage')
+  await act(b, 'chassis+')
+  await act(b, 'livery+')
+  await act(b, 'decal+')
+  await shot(b, 'test-garage')
   await b.locator('.garage .hot').click()
-  await Promise.all([act(a,'multi'),act(b,'multi')])
-  await act(a,'create')
-  const key=await a.locator('.roomcode b').textContent()
+  await Promise.all([act(a, 'multi'), act(b, 'multi')])
+  await act(a, 'create')
+  const key = await a.locator('.roomcode b').textContent()
   await b.locator('#code').fill(key)
   await b.locator('#code').press('Enter')
   await a.waitForSelector('ol li:nth-child(2)')
   console.log('Joined from desktop and portrait clients')
-  const touch=await b.context().newCDPSession(b)
-  await act(a,'start')
-  await Promise.all([a.waitForSelector('#hud'),b.waitForSelector('#hud')])
-  assert.deepEqual(a.grid,b.grid)
-  assert.equal(a.grid[1].chassis,'trike')
-  assert.equal(a.grid[1].livery,'stripes')
-  assert.equal(a.grid[1].decal,'spark')
-  const shift=a.keyboard.down('Shift')
-  const fingers=await b.locator('#touch .right, #touch .boost').evaluateAll(buttons=>buttons.map((button,id)=>{
-    const rect=button.getBoundingClientRect()
-    return {id,x:rect.x+rect.width/2,y:rect.y+rect.height/2}
-  }))
-  assert.equal(fingers.length,2)
+  const touch = await b.context().newCDPSession(b)
+  await act(a, 'start')
+  await Promise.all([a.waitForSelector('#hud'), b.waitForSelector('#hud')])
+  assert.deepEqual(a.grid, b.grid)
+  assert.equal(a.grid[1].chassis, 'trike')
+  assert.equal(a.grid[1].livery, 'stripes')
+  assert.equal(a.grid[1].decal, 'spark')
+  const shift = a.keyboard.down('Shift')
+  const fingers = await b.locator('#touch .right, #touch .boost').evaluateAll(buttons =>
+    buttons.map((button, id) => {
+      const rect = button.getBoundingClientRect()
+      return { id, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+    })
+  )
+  assert.equal(fingers.length, 2)
   // CDP can acknowledge a touch only after the next composited frame.
   // Drive the outage by server ticks even on a very slow software renderer.
-  const pressing=touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingers})
-  const until=Date.now()+30000
-  while((!b.turned || b.frames<110) && Date.now()<until) await b.waitForTimeout(100)
-  const releasing=touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-  console.log('Disconnecting guest after',b.frames,'frames')
-  await b.evaluate(()=>window.gameSocket.close())
-  const deadline=Date.now()+18000
-  while(!b.restored && !errors.length && Date.now()<deadline) await b.waitForTimeout(100)
-  assert.equal(b.restored,a.grid[1].id,errors[0]||'Seat was not restored')
+  const pressing = touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers })
+  const until = Date.now() + 30000
+  while ((!b.turned || b.frames < 110) && Date.now() < until) await b.waitForTimeout(100)
+  const releasing = touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  console.log('Disconnecting guest after', b.frames, 'frames')
+  await b.evaluate(() => window.gameSocket.close())
+  const deadline = Date.now() + 18000
+  while (!b.restored && !errors.length && Date.now() < deadline) await b.waitForTimeout(100)
+  assert.equal(b.restored, a.grid[1].id, errors[0] || 'Seat was not restored')
   await b.waitForSelector('#hud')
-  await Promise.all([pressing,releasing,shift])
-  await Promise.all([shot(a,'test-race'),shot(b,'test-race-mobile')])
-  console.log('Driving',a.frames,b.frames)
+  await Promise.all([pressing, releasing, shift])
+  await Promise.all([shot(a, 'test-race'), shot(b, 'test-race-mobile')])
+  console.log('Driving', a.frames, b.frames)
   await a.keyboard.up('Shift')
   await a.keyboard.press('e')
-  await Promise.all([a.waitForSelector('.results'),b.waitForSelector('.results')])
-  assert.deepEqual(a.results,b.results)
+  await Promise.all([a.waitForSelector('.results'), b.waitForSelector('.results')])
+  assert.deepEqual(a.results, b.results)
   assert.ok(a.boosted && b.turned)
-  assert.equal(await a.locator('.results li').count(),8)
-  await shot(a,'test-finish')
-  await act(a,'again')
+  assert.equal(await a.locator('.results li').count(), 8)
+  await shot(a, 'test-finish')
+  await act(a, 'again')
   await b.waitForSelector('ol li:nth-child(2)')
-  assert.equal(await b.locator('.roomcode b').textContent(),key)
-  await act(a,'home')
+  assert.equal(await b.locator('.roomcode b').textContent(), key)
+  await act(a, 'home')
   await b.waitForSelector('[data-act=start]')
-  console.log('Verified results, rematch and host transfer',a.frames,b.frames)
-  assert.deepEqual(errors,[])
+  console.log('Verified results, rematch and host transfer', a.frames, b.frames)
+  assert.deepEqual(errors, [])
 } finally {
-  if(errors.length)console.error(errors.slice(0,5))
+  if (errors.length) console.error(errors.slice(0, 5))
   await browser.close()
 }

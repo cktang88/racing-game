@@ -7,7 +7,7 @@ function joinMotorLoop(buffer) {
   for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
     const data = buffer.getChannelData(channel)
     for (let i = 0; i < frames; i++) {
-      const mix = 0.5 - 0.5 * Math.cos(Math.PI * i / (frames - 1))
+      const mix = 0.5 - 0.5 * Math.cos((Math.PI * i) / (frames - 1))
       data[tail + i] += (data[i] - data[tail + i]) * mix
     }
   }
@@ -27,7 +27,9 @@ function effectsCurve() {
 // All effects use the Web Audio clock. Only unlock() needs a user gesture.
 export function createAudio() {
   let ctx, master, noise, motor, wind, tires, exhaust, exhaustGain
-  let muted = false, turbo = false, gear = 0
+  let muted = false,
+    turbo = false,
+    gear = 0
   const shiftAt = [13, 23, 34, 46, 60, 78]
 
   function volume() {
@@ -80,15 +82,19 @@ export function createAudio() {
       exhaustGain = ctx.createGain()
       exhaustGain.gain.value = 0
       exhaustGain.connect(master)
-      fetch('/motor.mp3').then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buffer => {
-        const loopStart = joinMotorLoop(buffer)
-        exhaust = ctx.createBufferSource()
-        exhaust.buffer = buffer
-        exhaust.loop = true
-        exhaust.loopStart = loopStart
-        exhaust.connect(exhaustGain)
-        exhaust.start()
-      }).catch(()=>{})
+      fetch('/motor.mp3')
+        .then(r => r.arrayBuffer())
+        .then(b => ctx.decodeAudioData(b))
+        .then(buffer => {
+          const loopStart = joinMotorLoop(buffer)
+          exhaust = ctx.createBufferSource()
+          exhaust.buffer = buffer
+          exhaust.loop = true
+          exhaust.loopStart = loopStart
+          exhaust.connect(exhaustGain)
+          exhaust.start()
+        })
+        .catch(() => {})
       motor = voice('sine')
       const spectrum = Float32Array.of(0, 0.76, 0.51, 0.25, 0.93, 0.21, 0.18, 0.07, 0.39, 0.1, 0.09, 0, 0.17)
       motor.input.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(spectrum.length), spectrum))
@@ -116,18 +122,34 @@ export function createAudio() {
   function play(event) {
     if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
     switch (event) {
-      case 'click': sweep('triangle', 820, 460, 0.06, 0.16); break
-      case 'countdown': sweep('triangle', 520, 510, 0.24, 0.33); break
-      case 'go': sweep('triangle', 1050, 1100, 0.55, 0.35); break
-      case 'pad': sweep('sine', 310, 1120, 0.3, 0.23); break
-      case 'jump': sweep('noise', 420, 2350, 0.47, 0.38); break
-      case 'drift': sweep('triangle', 290, 910, 0.23, 0.18); break
+      case 'click':
+        sweep('triangle', 820, 460, 0.06, 0.16)
+        break
+      case 'countdown':
+        sweep('triangle', 520, 510, 0.24, 0.33)
+        break
+      case 'go':
+        sweep('triangle', 1050, 1100, 0.55, 0.35)
+        break
+      case 'pad':
+        sweep('sine', 310, 1120, 0.3, 0.23)
+        break
+      case 'jump':
+        sweep('noise', 420, 2350, 0.47, 0.38)
+        break
+      case 'drift':
+        sweep('triangle', 290, 910, 0.23, 0.18)
+        break
       case 'confirm':
         sweep('noise', 3000, 1500, 0.14, 0.38)
         sweep('sine', 1040, 650, 0.12, 0.23)
         break
-      case 'pickup': sweep('sine', 620, 2350, 0.24, 0.32); break
-      case 'shield': sweep('triangle', 220, 1250, 0.6, 0.29); break
+      case 'pickup':
+        sweep('sine', 620, 2350, 0.24, 0.32)
+        break
+      case 'shield':
+        sweep('triangle', 220, 1250, 0.6, 0.29)
+        break
       case 'throw':
         sweep('noise', 4800, 550, 0.35, 0.45)
         sweep('triangle', 440, 55, 0.29, 0.33)
@@ -153,11 +175,11 @@ export function createAudio() {
     const revs = Math.max(0, Math.min(1.12, speed / shiftAt[gear]))
     motor.pitch.setTargetAtTime(32 + revs * 91 + (boosting ? 12 : 0), now, 0.075)
     if (exhaust) {
-      const rpm=gear===0?revs:.52+Math.max(0,revs-.58)*1.05
-      exhaust.playbackRate.setTargetAtTime(.44+rpm*.85+(boosting?.09:0),now,.07)
-      exhaustGain.gain.setTargetAtTime(.21+load*.34,now,.1)
+      const rpm = gear === 0 ? revs : 0.52 + Math.max(0, revs - 0.58) * 1.05
+      exhaust.playbackRate.setTargetAtTime(0.44 + rpm * 0.85 + (boosting ? 0.09 : 0), now, 0.07)
+      exhaustGain.gain.setTargetAtTime(0.21 + load * 0.34, now, 0.1)
     }
-    motor.level.setTargetAtTime((0.095 + load * 0.09)*(exhaust?.46:1), now, 0.09)
+    motor.level.setTargetAtTime((0.095 + load * 0.09) * (exhaust ? 0.46 : 1), now, 0.09)
     wind.pitch.setTargetAtTime(370 + load * 450 + (boosting ? 1150 : 0), now, 0.14)
     wind.level.setTargetAtTime(load * (boosting ? 0.26 : 0.095), now, 0.12)
     tires.pitch.setTargetAtTime(960 + load * 670 + Math.sin(now * 27) * 130, now, 0.025)
@@ -169,10 +191,19 @@ export function createAudio() {
   function stop() {
     if (!ctx) return
     for (const layer of [motor, wind, tires]) layer.level.setTargetAtTime(0, ctx.currentTime, 0.08)
-    exhaustGain.gain.setTargetAtTime(0,ctx.currentTime,.06)
+    exhaustGain.gain.setTargetAtTime(0, ctx.currentTime, 0.06)
     gear = 0
     turbo = false
   }
 
-  return { unlock, play, update, stop, mute(value) { muted = value; volume() } }
+  return {
+    unlock,
+    play,
+    update,
+    stop,
+    mute(value) {
+      muted = value
+      volume()
+    }
+  }
 }

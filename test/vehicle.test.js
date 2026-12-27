@@ -14,8 +14,7 @@ function driver(overrides = {}) {
 }
 
 function close(actual, expected, tolerance = 1e-6) {
-  assert.ok(Math.abs(actual - expected) <= tolerance,
-    `expected ${expected} ± ${tolerance}, got ${actual}`)
+  assert.ok(Math.abs(actual - expected) <= tolerance, `expected ${expected} ± ${tolerance}, got ${actual}`)
 }
 
 test('rolling speed follows tyre radius, braking reduces spin and a drift spins up the rear axle', () => {
@@ -157,7 +156,12 @@ test('chassis substeps reproduce the same load changes and landing at 10 to 120 
     const state = suspension()
     const car = driver()
     const samples = []
-    for (const [air, long, lat] of [[0, 40, -20], [1, 0, 0], [0, -36, 20], [0, 0, 0]]) {
+    for (const [air, long, lat] of [
+      [0, 40, -20],
+      [1, 0, 0],
+      [0, -36, 20],
+      [0, 0, 0]
+    ]) {
       Object.assign(car, { air, long, lat })
       for (let i = 0; i < hz / 5; i++) {
         solveChassis(state, car, 0.014, 1 / hz)
@@ -175,7 +179,9 @@ test('each ramp unloads the wheels, compresses the chassis once on landing and r
   for (const ramp of RAMPS) {
     const car = driver({ x: ramp.x, s: ramp.s - 13 })
     const state = suspension()
-    let peak = 0, lowest = 0, landings = 0
+    let peak = 0,
+      lowest = 0,
+      landings = 0
     for (let i = 0; i < 100; i++) {
       const wasFlying = state.air
       predictCar(car)
@@ -205,45 +211,51 @@ test('steering input relaxes over successive prediction steps without reversing'
   close(car.steer, 0, 0.005)
 })
 
-test('a server snapshot carries the yaw and load state needed for local prediction', { timeout: 8000 }, async t => {
-  const server = createServer()
-  const rooms = connectRaces(server)
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/race')
-  t.after(() => {
-    ws.terminate()
-    server.close()
-  })
-  const next = async () => JSON.parse((await once(ws, 'message'))[0])
-  await next()
-  ws.send(JSON.stringify({ type: 'create', power: 'flow' }))
-  const { code } = await next()
-  ws.send(JSON.stringify({ type: 'start' }))
-  const grid = await next()
-  const input = { gas: true, steer: 0.8 }
-  ws.send(JSON.stringify({ type: 'input', ...input, yaw: -999, long: -999 }))
-  // Wait until the server has consumed the input before skipping the countdown.
-  ws.ping()
-  await once(ws, 'pong')
-  const room = rooms.get(code)
-  room.ticks = 0
-  // Separate the player from other cars to avoid contacts and drafting.
-  const truth = { ...Object.assign(room.race.cars[0], { s: 150, x: -1, v: 32 }) }
-  let packet
-  do { packet = await next() } while (packet.ticks <= 0)
-  const snapshot = packet.cars[0]
-  for (let i = 0; i < packet.ticks; i++) predictCar(truth, input)
-  for (const key of ['yaw', 'yawRate', 'lat', 'long', 'vx']) {
-    assert.ok(Math.abs(snapshot[key]) > 0)
-    close(snapshot[key], truth[key], 0.00051)
+test(
+  'a server snapshot carries the yaw and load state needed for local prediction',
+  { timeout: 8000 },
+  async t => {
+    const server = createServer()
+    const rooms = connectRaces(server)
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/race')
+    t.after(() => {
+      ws.terminate()
+      server.close()
+    })
+    const next = async () => JSON.parse((await once(ws, 'message'))[0])
+    await next()
+    ws.send(JSON.stringify({ type: 'create', power: 'flow' }))
+    const { code } = await next()
+    ws.send(JSON.stringify({ type: 'start' }))
+    const grid = await next()
+    const input = { gas: true, steer: 0.8 }
+    ws.send(JSON.stringify({ type: 'input', ...input, yaw: -999, long: -999 }))
+    // Wait until the server has consumed the input before skipping the countdown.
+    ws.ping()
+    await once(ws, 'pong')
+    const room = rooms.get(code)
+    room.ticks = 0
+    // Separate the player from other cars to avoid contacts and drafting.
+    const truth = { ...Object.assign(room.race.cars[0], { s: 150, x: -1, v: 32 }) }
+    let packet
+    do {
+      packet = await next()
+    } while (packet.ticks <= 0)
+    const snapshot = packet.cars[0]
+    for (let i = 0; i < packet.ticks; i++) predictCar(truth, input)
+    for (const key of ['yaw', 'yawRate', 'lat', 'long', 'vx']) {
+      assert.ok(Math.abs(snapshot[key]) > 0)
+      close(snapshot[key], truth[key], 0.00051)
+    }
+    const predicted = { ...grid.race.cars[0], ...snapshot }
+    for (let i = 0; i < 6; i++) {
+      predictCar(predicted, input)
+      predictCar(truth, input)
+    }
+    for (const key of ['s', 'x', 'yaw', 'yawRate', 'lat', 'long', 'vx']) {
+      close(predicted[key], truth[key], 0.005)
+    }
   }
-  const predicted = { ...grid.race.cars[0], ...snapshot }
-  for (let i = 0; i < 6; i++) {
-    predictCar(predicted, input)
-    predictCar(truth, input)
-  }
-  for (const key of ['s', 'x', 'yaw', 'yawRate', 'lat', 'long', 'vx']) {
-    close(predicted[key], truth[key], 0.005)
-  }
-})
+)

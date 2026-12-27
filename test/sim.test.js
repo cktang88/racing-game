@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  COLORS, DT, GRID, ITEMS, LAPS, MUD, PADS, RAMPS, createRace, predictCar, stepRace
+  COLORS,
+  DT,
+  GRID,
+  ITEMS,
+  LAPS,
+  MUD,
+  PADS,
+  RAMPS,
+  createRace,
+  predictCar,
+  stepRace
 } from '../shared/sim.js'
 import { HALF_WIDTH, LENGTH } from '../shared/track.js'
 
@@ -216,7 +226,8 @@ test('gas-only and occasional boost drivers keep rivals in reach without steerin
   for (const gas of [true, false]) {
     const race = createRace([{ id: 'human', name: 'Alex', power: 'pack' }])
     const [player, ...bots] = race.cars
-    let nearby = 0, ticks = 0
+    let nearby = 0,
+      ticks = 0
     while (!player.finish && ticks < 90 / DT) {
       stepRace(race, { human: { gas, boost: !gas && ticks % 330 < 60 } })
       ticks++
@@ -227,4 +238,3 @@ test('gas-only and occasional boost drivers keep rivals in reach without steerin
     assert.ok(nearby / ticks > 0.5)
   }
 })
-

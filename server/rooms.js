@@ -6,13 +6,13 @@ import { DT, GRID, COLORS, POWERS, createRace, stepRace } from '../shared/sim.js
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const RESUME_MS = 12000
 const INPUT_MS = 1500
-const code = () => Array.from({length: 5}, () => alphabet[randomInt(alphabet.length)]).join('')
+const code = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('')
 const hostOf = room => room.members.values().next().value
 const seats = room => room.members.size + room.away.size
 const send = (ws, packet) => {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(packet))
 }
-const fail = (ws, message) => send(ws, {type:'error', message})
+const fail = (ws, message) => send(ws, { type: 'error', message })
 
 function driverName(value) {
   if (typeof value !== 'string') return ''
@@ -21,12 +21,17 @@ function driverName(value) {
 }
 
 function profile(ws, data) {
-  const pick = (v,options) => typeof v === "string" && Object.hasOwn(options,v) ? v : Object.keys(options)[0]
+  const pick = (v, options) =>
+    typeof v === 'string' && Object.hasOwn(options, v) ? v : Object.keys(options)[0]
   return {
-    id: ws.id, name: driverName(data.name) || 'Racer',
+    id: ws.id,
+    name: driverName(data.name) || 'Racer',
     power: typeof data.power === 'string' && Object.hasOwn(POWERS, data.power) ? data.power : 'pack',
-    chassis:pick(data.chassis,CHASSIS), aero:pick(data.aero,AERO),
-    finishStyle:pick(data.finishStyle,FINISH), livery:pick(data.livery,LIVERY), decal:pick(data.decal,DECAL),
+    chassis: pick(data.chassis, CHASSIS),
+    aero: pick(data.aero, AERO),
+    finishStyle: pick(data.finishStyle, FINISH),
+    livery: pick(data.livery, LIVERY),
+    decal: pick(data.decal, DECAL),
     color: typeof data.color === 'string' && /^#[0-9a-f]{6}$/i.test(data.color) ? data.color : COLORS[0]
   }
 }
@@ -42,8 +47,11 @@ function broadcast(room, packet) {
 
 function lobby(room) {
   broadcast(room, {
-    type:'lobby', code:room.code, quick:room.quick,
-    players:[...room.members].map(ws => ws.player), wait:room.wait
+    type: 'lobby',
+    code: room.code,
+    quick: room.quick,
+    players: [...room.members].map(ws => ws.player),
+    wait: room.wait
   })
 }
 
@@ -57,7 +65,7 @@ function start(room) {
   room.inputs = {}
   room.phase = 'countdown'
   room.deadline = 140
-  broadcast(room, {type:'grid', race:room.race})
+  broadcast(room, { type: 'grid', race: room.race })
 }
 
 function joinLobby(room) {
@@ -71,19 +79,45 @@ function frame(room) {
   const round = n => Math.round(n * 1000) / 1000
   const done = room.phase === 'done'
   return {
-    type:done ? 'results' : 'frame', ticks, time:race.time,
-    remaining:done ? 0 : Math.max(0, round(room.deadline - race.time)),
-    cars: race.cars.map(c=>({
-      s:round(c.s), x:round(c.x), v:round(c.v), vx:round(c.vx),
-      yaw:round(c.yaw), yawRate:round(c.yawRate), lat:round(c.lat), long:round(c.long),
-      steer:round(c.steer), boost:round(c.boost), bot:c.bot,
-      boosting:c.boosting, drifting:c.drifting, braking:c.braking, drafting:c.drafting,
-      active:c.active, item:c.item, shield:round(c.shield), hit:round(c.hit),
-      turbo:round(c.turbo), driftTime:round(c.driftTime), rank:c.rank, finish:c.finish,
-      vy:round(c.vy), onPad:c.onPad, railTime:round(c.railTime), lift:round(c.lift), tilt:round(c.tilt), air:round(c.air), muddy:c.muddy
+    type: done ? 'results' : 'frame',
+    ticks,
+    time: race.time,
+    remaining: done ? 0 : Math.max(0, round(room.deadline - race.time)),
+    cars: race.cars.map(c => ({
+      s: round(c.s),
+      x: round(c.x),
+      v: round(c.v),
+      vx: round(c.vx),
+      yaw: round(c.yaw),
+      yawRate: round(c.yawRate),
+      lat: round(c.lat),
+      long: round(c.long),
+      steer: round(c.steer),
+      boost: round(c.boost),
+      bot: c.bot,
+      boosting: c.boosting,
+      drifting: c.drifting,
+      braking: c.braking,
+      drafting: c.drafting,
+      active: c.active,
+      item: c.item,
+      shield: round(c.shield),
+      hit: round(c.hit),
+      turbo: round(c.turbo),
+      driftTime: round(c.driftTime),
+      rank: c.rank,
+      finish: c.finish,
+      vy: round(c.vy),
+      onPad: c.onPad,
+      railTime: round(c.railTime),
+      lift: round(c.lift),
+      tilt: round(c.tilt),
+      air: round(c.air),
+      muddy: c.muddy
     })),
-    hidden:race.pickups.reduce((mask,p) => p.cooldown ? mask | (1<<p.id) : mask,0),
-    projectiles:race.projectiles, events:race.events.filter(e => race.time - e.time < 0.3)
+    hidden: race.pickups.reduce((mask, p) => (p.cooldown ? mask | (1 << p.id) : mask), 0),
+    projectiles: race.projectiles,
+    events: race.events.filter(e => race.time - e.time < 0.3)
   }
 }
 
@@ -101,8 +135,8 @@ function tick(room, now) {
     room.phase = 'racing'
     stepRace(room.race, room.inputs)
     for (const input of Object.values(room.inputs)) input.use = false
-    const {time,cars} = room.race
-    if (cars.some(c => c.finish)) room.deadline = Math.min(room.deadline, time+15)
+    const { time, cars } = room.race
+    if (cars.some(c => c.finish)) room.deadline = Math.min(room.deadline, time + 15)
     // A temporary AI driver still occupies a human seat, even in a solo room.
     if (time >= room.deadline || cars.every(c => c.finish || (c.bot && !room.away.has(c.id)))) {
       room.phase = 'done'
@@ -118,8 +152,8 @@ export function connectRaces(server) {
   const rooms = new Map()
   // Tokens stay on the private connection and never enter a race or lobby packet.
   const reservations = new Map()
-  const sockets = new WebSocketServer({noServer:true, maxPayload:1024})
-  server.on('upgrade',(req, socket, head) => {
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 })
+  server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/race') return
     sockets.handleUpgrade(req, socket, head, ws => sockets.emit('connection', ws))
   })
@@ -130,7 +164,7 @@ export function connectRaces(server) {
     ws.room = null
     room.members.delete(ws)
     if (disconnected) {
-      const seat = {room, player:ws.player, expires:performance.now() + RESUME_MS}
+      const seat = { room, player: ws.player, expires: performance.now() + RESUME_MS }
       reservations.set(ws.token, seat)
       room.away.set(ws.id, seat)
     }
@@ -143,7 +177,7 @@ export function connectRaces(server) {
       const driver = room.race.cars.find(c => c.id === ws.id)
       if (driver && room.phase !== 'done') driver.bot = true
       delete room.inputs[ws.id]
-      if (room.members.size) broadcast(room, {type:'host', id:hostOf(room).id})
+      if (room.members.size) broadcast(room, { type: 'host', id: hostOf(room).id })
     }
   }
 
@@ -155,17 +189,17 @@ export function connectRaces(server) {
   function resume(ws, token, now) {
     const seat = reservations.get(token)
     if (!seat || now >= seat.expires) return fail(ws, 'Seat unavailable. Join a new race.')
-    const {room, player} = seat
+    const { room, player } = seat
     release(token, seat)
     ws.id = player.id
     ws.player = player
     ws.room = room
     room.members.add(ws)
-    send(ws, {type:'restored', id:ws.id, host:hostOf(room).id, token:ws.token})
+    send(ws, { type: 'restored', id: ws.id, host: hostOf(room).id, token: ws.token })
     if (room.phase === 'lobby') return joinLobby(room)
     const driver = room.race.cars.find(c => c.id === ws.id)
     driver.bot = false
-    send(ws, {type:'grid', race:room.race})
+    send(ws, { type: 'grid', race: room.race })
     send(ws, frame(room))
   }
 
@@ -182,11 +216,18 @@ export function connectRaces(server) {
       if (!room) {
         let key = code()
         while (rooms.has(key)) key = code()
-        room = {code:key, members:new Set(), away:new Map(), quick, phase:'lobby', wait:quick ? 300 : null}
-        rooms.set(key,room)
+        room = {
+          code: key,
+          members: new Set(),
+          away: new Map(),
+          quick,
+          phase: 'lobby',
+          wait: quick ? 300 : null
+        }
+        rooms.set(key, room)
       }
     }
-    ws.player = profile(ws,data)
+    ws.player = profile(ws, data)
     ws.room = room
     room.members.add(ws)
     joinLobby(room)
@@ -195,18 +236,28 @@ export function connectRaces(server) {
     ws.id = randomUUID().slice(0, 12)
     ws.token = randomUUID()
     ws.alive = true
-    ws.on('pong', () => { ws.alive = true })
+    ws.on('pong', () => {
+      ws.alive = true
+    })
     ws.on('error', () => ws.terminate())
-    ws.on('close',() => leave(ws, true))
-    send(ws,{type:'hello', id:ws.id, token:ws.token})
-    let messages = 0, resetAt = 0
+    ws.on('close', () => leave(ws, true))
+    send(ws, { type: 'hello', id: ws.id, token: ws.token })
+    let messages = 0,
+      resetAt = 0
     ws.on('message', (raw, binary) => {
       const now = performance.now()
-      if (now >= resetAt) { messages = 0; resetAt = now+1000 }
+      if (now >= resetAt) {
+        messages = 0
+        resetAt = now + 1000
+      }
       if (++messages > 120) return ws.close(1008)
       if (binary || ws.readyState !== ws.OPEN) return
       let data
-      try { data = JSON.parse(raw) } catch { return }
+      try {
+        data = JSON.parse(raw)
+      } catch {
+        return
+      }
       if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.type !== 'string') return
       if (data.type === 'leave') return leave(ws)
       const room = ws.room
@@ -215,7 +266,7 @@ export function connectRaces(server) {
         return resume(ws, data.token, now)
       }
       if (!room) {
-        if (['quick','create','join'].includes(data.type)) enter(ws,data)
+        if (['quick', 'create', 'join'].includes(data.type)) enter(ws, data)
         return
       }
       const host = hostOf(room) === ws
@@ -231,13 +282,15 @@ export function connectRaces(server) {
         room.wait = room.quick ? 300 : null
         lobby(room)
       }
-      if (data.type === 'input' && ['countdown','racing'].includes(room.phase)) {
+      if (data.type === 'input' && ['countdown', 'racing'].includes(room.phase)) {
         room.inputs[ws.id] = {
-          expires:now + INPUT_MS,
-          steer: Math.max(-1,Math.min(1,Number.isFinite(data.steer) ? data.steer : 0)),
-          gas:data.gas === true, boost:data.boost === true,
-          drift:data.drift === true, brake:data.brake === true,
-          use:data.use === true || room.inputs[ws.id]?.use === true
+          expires: now + INPUT_MS,
+          steer: Math.max(-1, Math.min(1, Number.isFinite(data.steer) ? data.steer : 0)),
+          gas: data.gas === true,
+          boost: data.boost === true,
+          drift: data.drift === true,
+          brake: data.brake === true,
+          use: data.use === true || room.inputs[ws.id]?.use === true
         }
       }
     })
@@ -253,15 +306,18 @@ export function connectRaces(server) {
     next = Math.max(next, now - 150)
     while (next <= now) {
       for (const room of rooms.values()) tick(room, now)
-      next += DT*1000
+      next += DT * 1000
     }
   }, 8)
   const keepalive = setInterval(() => {
     for (const ws of sockets.clients) {
       if (!ws.alive) ws.terminate()
-      else { ws.alive = false; ws.ping() }
+      else {
+        ws.alive = false
+        ws.ping()
+      }
     }
-  },15000)
+  }, 15000)
   server.on('close', () => {
     clearInterval(timer)
     clearInterval(keepalive)
