@@ -2,7 +2,7 @@ import * as T from 'three'
 import { texture } from './textures.js'
 import { gantry, sails, chevrons } from './festival.js'
 import { nearbyInstances } from './instances.js'
-import { roadSections } from './ribbons.js'
+import { dividerRoom, roadSections } from './ribbons.js'
 const flat = map => new T.MeshBasicMaterial({ map, side: T.DoubleSide })
 const colorMat = color => new T.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0.2 })
 export function signs(scene, track, strip) {
@@ -31,10 +31,11 @@ export function signs(scene, track, strip) {
   const navy = colorMat('#172334'),
     silver = colorMat('#dde4ea')
   const reflectors = new T.MeshBasicMaterial({ color: night ? '#ff3d7b' : '#ffbd47' })
-  for (const { edge, start, end, route } of roadSections(track)) {
+  for (const { edge, divider, cut, start, end, route } of roadSections(track)) {
     for (const side of [-1, 1]) {
       const offset = edge(side, 0.36)
       for (let s = start; s < end; s += 4.7) {
+        if (divider(side) && dividerRoom(cut, s) < 0.8) continue
         const x = typeof offset === 'number' ? offset : offset(s)
         legs(silver, s, x, 0.79, 0.17, route)
         prop(reflectors, s, x, 0.78, 0.14, 0.09, 0.16, 0, 0, route)
@@ -93,9 +94,14 @@ export function signs(scene, track, strip) {
       })
     )
     const at = start - 41
-    prop(cushion, start, 2.5 * side, 0.5, 0.69, 1.02, 0.6)
-    prop(navy, start, 2.5 * side, 1.065, 0.72, 0.09, 0.64)
-    prop(lens, start, 2.5 * side, 1.18, 0.32, 0.15, 0.25)
+    // Keep the impact cushion in the neutral triangle. At the painted
+    // fork itself its width would protrude into both driving lines.
+    let split = start
+    while (split < end && dividerRoom(cut, split) < 1.32) split++
+    const median = side * (track.edge(split, side, cut) + dividerRoom(cut, split) * 0.5)
+    prop(cushion, split, median, 0.5, 0.69, 1.02, 0.6)
+    prop(navy, split, median, 1.065, 0.72, 0.09, 0.64)
+    prop(lens, split, median, 1.18, 0.32, 0.15, 0.25)
     prop(sign, at, 6.6 * side, 6.9, 7.1, 2.2, 0.14)
     prop(navy, at + 0.22, 6.6 * side, 6.9, 7.29, 2.4, 0.24)
     legs(navy, at + 0.18, 9.63 * side, 7.55, 0.32)

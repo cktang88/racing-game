@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { CUT_WIDTH, HALF_WIDTH } from '../shared/track.js'
+import { CUT_WIDTH, HALF_WIDTH, FORK_X } from '../shared/track.js'
 
 // Batch lane paint, shoulders and deck surfaces by material. Subdivide at
 // junctions so there are no triangles cutting straight across the forks.
@@ -81,6 +81,14 @@ export function ribbons(scene, track) {
   return { strip, flush }
 }
 
+// Both crash barriers must fit between the two driving surfaces, even
+// where those surfaces meet at the split and merge. Leave 20% clearance
+// for changes in heading between the two splines.
+export function dividerRoom(cut, s) {
+  const t = (s - cut.start) / (cut.end - cut.start)
+  return (cut.offset - (HALF_WIDTH - FORK_X)) * Math.sin(Math.PI * t) ** 2
+}
+
 export function roadSections(track) {
   const sections = []
   let from = 0
@@ -93,7 +101,14 @@ export function roadSections(track) {
   sections.push({ start: from, end: track.length, route: 0 })
   for (const section of sections) {
     const { route, cut } = section
+    section.divider = side => cut && side === (route ? -cut.side : cut.side)
     section.edge = (side, offset = 0) => {
+      if (offset > 0 && section.divider(side)) {
+        return s => {
+          const boundary = route ? CUT_WIDTH : track.edge(s, side, cut)
+          return side * (boundary + Math.min(offset, 0.52) * Math.min(1, dividerRoom(cut, s) * 0.72))
+        }
+      }
       if (route) return side * (CUT_WIDTH + offset)
       if (cut && cut.side === side) return s => side * (track.edge(s, side, cut) + offset)
       return side * (HALF_WIDTH + offset)
