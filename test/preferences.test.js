@@ -7,7 +7,7 @@ import {
   driveBindings,
   boostCaption
 } from '../client/preferences.js'
-import { frameBudget } from '../client/frame-budget.js'
+import { frameBudget, sceneScale } from '../client/frame-budget.js'
 
 test('corrupt device settings fall back to OS motion and safe volume and display limits', () => {
   const defaults = preferences(null, true)
@@ -97,4 +97,31 @@ test('paired boost does exactly what holding both buttons does on a bend', async
   assert.ok(sawDrift)
   assert.deepEqual(macro.cars[0], keys.cars[0])
   assert.equal(driveBindings({ boost: false, drift: false }, settings).drift, false)
+})
+
+test('ultra resolves multiple geometry samples within the pixel and adapter limits', () => {
+  for (const [w, h, k] of [
+    [0, 0, 1],
+    [1280, 720, 2],
+    [1920, 1080, 1.5],
+    [2100, 1300, 1.25],
+    [2560, 1440, 1],
+    [3840, 2160, 1]
+  ]) {
+    for (const [x, y] of [
+      [w, h],
+      [h, w]
+    ]) {
+      assert.equal(sceneScale(x, y, 8192, true), k)
+      assert.equal(sceneScale(x, y, 8192, false), 1)
+    }
+  }
+  assert.equal(sceneScale(3400, 280, 4096, true), 1)
+  for (let w = 128; w <= 8192; w += 61) {
+    for (let h = 128; h <= 8192; h += 127) {
+      const k = sceneScale(w, h, 8192, true)
+      assert.ok(k >= 1 && w * k <= 8192 && h * k <= 8192)
+      if (k > 1) assert.ok(k * k * w * h <= 4800000)
+    }
+  }
 })

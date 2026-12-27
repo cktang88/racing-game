@@ -47,6 +47,7 @@ import { ssr } from 'three/addons/tsl/display/SSRNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
 import { finishReflection } from './coat.js'
+import { sceneScale } from './frame-budget.js'
 import { develop, exposure } from './film-nodes.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 
@@ -299,7 +300,13 @@ function lighting(renderer, scene, camera, sun, optical) {
   pipeline.outputNode = fxaa(renderOutput(vec4(develop(reflected.add(sunlight), color, optical), 1)))
 
   return {
-    render: () => pipeline.render(),
+    render(ultra) {
+      const { width, height } = renderer.domElement
+      world.setResolutionScale(
+        sceneScale(width, height, renderer.backend.device.limits.maxTextureDimension2D, ultra)
+      )
+      pipeline.render()
+    },
     adapt(scale) {
       const high = scale >= 0.9
       indirect.resolutionScale = high ? 0.5 : 0.35
@@ -394,7 +401,7 @@ export async function createGPU(canvas) {
     if (mat.uniforms.outlet) object.material = spillMaterial(mat)
   }
 
-  function render(scene, camera, _dt, optical) {
+  function render(scene, camera, _dt, optical, ultra = false) {
     // The starting grid and shield meshes are replaced between races.
     scene.traverse(prepare)
     if (!renderer.shadowMap.enabled || quality <= 0.7) {
@@ -411,7 +418,7 @@ export async function createGPU(canvas) {
       effects = lighting(renderer, scene, camera, sun, optical)
       effects.adapt(quality)
     }
-    effects.render()
+    effects.render(ultra)
   }
 
   function adapt(scale) {

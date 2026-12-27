@@ -379,7 +379,7 @@ export function createWorld(canvas, gpu) {
   function present(dt, output = null) {
     if (gpu) {
       if (output) renderer.setRenderTarget(output)
-      if (gpu.render(scene, camera, dt, optics) === false) invalid = true
+      if (gpu.render(scene, camera, dt, optics, driving && quality === 'ultra') === false) invalid = true
     } else film(scene, camera, optics, scale, output)
   }
   function render(dt, race, me, editing = false) {

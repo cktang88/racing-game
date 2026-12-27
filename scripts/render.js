@@ -48,6 +48,7 @@ window.renderSample = async (count, quality, mode) => {
   gpu.renderer.updateFrame(1 / 60)
   const driving = count > 0
   if (mode === 'restart') world.setup(race, me.id)
+  world.configure({ camera: 'chase', quality: mode === 'ultra' ? 'ultra' : 'auto', reducedMotion: false })
   gpu.adapt(quality)
   document.body.dataset.view = driving ? 'race' : 'home'
   el('menu').hidden = el('wash').hidden = driving

@@ -38,3 +38,13 @@ export function frameBudget(software) {
   }
   return { reset, frame, pixels }
 }
+
+// Supersample only the HDR geometry pass during an Ultra race. Prefer a
+// two-by-two footprint on smaller canvases, where each sample lands on
+// a distinct quarter of the output pixel. Leave room for the half-size
+// trace targets and respect the adapter's texture limit in either axis.
+export function sceneScale(width, height, limit, ultra) {
+  if (!ultra || width < 1 || height < 1) return 1
+  const fit = Math.min(limit / Math.max(width, height), Math.sqrt(4800000 / (width * height)))
+  return fit >= 2 ? 2 : fit >= 1.5 ? 1.5 : fit >= 1.25 ? 1.25 : 1
+}
