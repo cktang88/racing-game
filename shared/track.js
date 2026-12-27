@@ -168,7 +168,7 @@ function makeTrack(config) {
   }
   function edge(s, side, cut = branch(s)) {
     if (!cut || cut.side !== side) return HALF_WIDTH
-    return Math.min(HALF_WIDTH, FORK_X + cut.offset * separation(cut, local(s)))
+    return FORK_X + (HALF_WIDTH - FORK_X) * separation(cut, local(s))
   }
   const box = points.reduce(
     (a, p) => [Math.min(a[0], p.x), Math.min(a[1], p.z), Math.max(a[2], p.x), Math.max(a[3], p.z)],

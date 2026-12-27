@@ -13,15 +13,20 @@ function axle(slip, limit) {
   return u < 1 ? slip * 11 : Math.sign(slip) * limit * (0.89 + 0.11 / u)
 }
 
-export function traction(c, k, accel, dt) {
+export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0) {
   const speed = Math.min(1, c.v / 15)
   const curve = k * c.v * c.v
-  const outward = clamp(curve * 0.125, -5.9, 5.9)
+  const outward = clamp(
+    (curve * (c.route ? 0.035 : 0.125)) / surfaceGrip,
+    c.route ? -2 : -5.9,
+    c.route ? 2 : 5.9
+  )
   const guide = Math.sign(c.x) * Math.max(0, Math.abs(c.x) - 3.5) * (1 - Math.abs(c.steer))
-  const demand = c.steer * (c.drifting ? 6.7 : 10) - outward - guide
+  const demand =
+    c.steer * (c.drifting ? 6.7 : 10) - outward - guide + divider * (1 - Math.abs(c.steer) * 0.65)
   const slip = demand * speed - c.vx
   const frontWeight = clamp(0.5 - accel * 0.003, 0.4, 0.6)
-  const grip = c.muddy ? 0.56 : c.air ? 0.38 : 1.25
+  const grip = c.muddy ? 0.56 : c.air ? 0.38 : 1.25 * surfaceGrip
   const front = axle(slip, 68 * grip)
   const rear = axle(slip, c.drifting ? 38 : 60 * grip)
   const lateral = frontWeight * front + (1 - frontWeight) * rear
