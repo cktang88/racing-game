@@ -1,0 +1,693 @@
+import * as T from 'three'
+import { nearbyInstances } from './instances.js'
+import { texture } from './textures.js'
+
+// Hand-cut paths shared by the raised letters over the line and the fabric prints.
+// X is measured from the unskewed left edge. Y increases from top to bottom.
+const O = [
+  [11, 0, 49, 0, 60, 10, 60, 61, 49, 72, 11, 72, 0, 62, 0, 11],
+  [21, 16, 18, 19, 18, 53, 21, 56, 39, 56, 42, 53, 42, 19, 39, 16]
+]
+const letters = [
+  [[0, 0, 62, 0, 62, 16, 41, 16, 41, 72, 21, 72, 21, 16, 0, 16]],
+  [[0, 0, 19, 0, 19, 53, 22, 56, 38, 56, 41, 53, 41, 0, 60, 0, 60, 61, 49, 72, 11, 72, 0, 61]],
+  [
+    [0, 0, 50, 0, 60, 10, 60, 35, 49, 45, 62, 72, 41, 72, 29, 47, 19, 47, 19, 72, 0, 72],
+    [19, 16, 19, 31, 38, 31, 41, 28, 41, 19, 38, 16]
+  ],
+  [
+    [0, 0, 50, 0, 60, 10, 60, 29, 53, 35, 60, 41, 60, 62, 50, 72, 0, 72],
+    [19, 15, 19, 28, 38, 28, 41, 25, 41, 18, 38, 15],
+    [19, 42, 19, 57, 38, 57, 41, 54, 41, 45, 38, 42]
+  ],
+  O,
+  [[0, 0, 20, 0, 20, 55, 50, 55, 50, 72, 0, 72]],
+  [[0, 0, 20, 0, 20, 72, 0, 72]],
+  [
+    [0, 0, 48, 0, 60, 12, 60, 60, 48, 72, 0, 72],
+    [20, 16, 20, 56, 37, 56, 41, 52, 41, 20, 37, 16]
+  ],
+  O
+]
+const outlines = letters.map((paths, k) =>
+  paths.map(path => {
+    const offset = [0, 65, 130, 195, 260, 325, 380, 405, 470][k]
+    const pts = []
+    for (let i = 0; i < path.length; i += 2) {
+      const y = 36 - path[i + 1]
+      pts.push(new T.Vector2(offset + path[i] - 265 + y * 0.325, y))
+    }
+    return pts
+  })
+)
+const graphite = 0x121e29,
+  steel = 0x778697,
+  aluminium = 0xcee0e7,
+  carbon = 0x0c111b
+const brand = 0xff4724
+
+// Concave sheet metal, tubular members and light sources are triangles in
+// two batches. Geometry local to the gantry gets culled as soon as we pass.
+function fabrication() {
+  const position = [],
+    color = []
+  const point = (p, c) => {
+    position.push(...p)
+    color.push(c.r, c.g, c.b)
+  }
+  function triangle(a, b, c, paint) {
+    const tint = paint.isColor ? paint : new T.Color(paint)
+    point(a, tint)
+    point(b, tint)
+    point(c, tint)
+  }
+  function quad(a, b, c, d, paint) {
+    triangle(a, b, c, paint)
+    triangle(c, d, a, paint)
+  }
+  function plate(rings, z, depth, paint, edge = graphite) {
+    const triangles = T.ShapeUtils.triangulateShape(rings[0], rings.slice(1))
+    const all = rings.flat()
+    const at = (p, d) => [p.x, p.y, d]
+    for (const [i, j, k] of triangles) {
+      const a = all[i],
+        b = all[j],
+        c = all[k]
+      triangle(at(a, z), at(b, z), at(c, z), paint)
+      if (depth) triangle(at(c, z - depth), at(b, z - depth), at(a, z - depth), edge)
+    }
+    if (depth)
+      for (const ring of rings)
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i],
+            b = ring[(i + 1) % ring.length]
+          quad(at(b, z), at(a, z), at(a, z - depth), at(b, z - depth), edge)
+        }
+  }
+  function panel(points, z, depth, paint, edge) {
+    plate([points.map(p => new T.Vector2(...p))], z, depth, paint, edge)
+  }
+  function rod(a, b, r, paint, sides = 7) {
+    const axis = new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()
+    const u = new T.Vector3(0, Math.abs(axis.y) > 0.9 ? 0 : 1, Math.abs(axis.y) > 0.9 ? 1 : 0)
+      .cross(axis)
+      .normalize()
+    const v = new T.Vector3().crossVectors(axis, u)
+    const around = (p, j) =>
+      new T.Vector3(...p)
+        .addScaledVector(u, r * Math.cos((j * 2 * Math.PI) / sides))
+        .addScaledVector(v, r * Math.sin((j * 2 * Math.PI) / sides))
+        .toArray()
+    for (let j = 0; j < sides; j++)
+      quad(around(a, j), around(a, j + 1), around(b, j + 1), around(b, j), paint)
+  }
+  function assemble(owner, name, lit, placements) {
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+    g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+    const settings = { vertexColors: true, side: T.DoubleSide }
+    if (!lit) g.computeVertexNormals()
+    const material = lit
+      ? new T.MeshBasicMaterial(settings)
+      : new T.MeshStandardMaterial({ ...settings, roughness: 0.41, metalness: 0.49 })
+    const mesh = placements ? new T.InstancedMesh(g, material, placements.length) : new T.Mesh(g, material)
+    if (placements) placements.forEach((m, i) => mesh.setMatrixAt(i, m))
+    mesh.name = name
+    mesh.castShadow = mesh.receiveShadow = !lit
+    owner.add(mesh)
+    return mesh
+  }
+  return { panel, plate, rod, quad, assemble }
+}
+
+export function raceColours(id) {
+  return id === 'nami'
+    ? { red: 0xfc2378, cool: 0x37eaff, arrow: '#74ffff' }
+    : id === 'caldera'
+      ? { red: 0xff5a12, cool: 0xffce26, arrow: '#ffb42c' }
+      : { red: brand, cool: 0x56e3e0, arrow: '#ffcc32' }
+}
+const hdr = (c, value = 2.1) => new T.Color(c).multiplyScalar(value)
+const move = (pts, side) => pts.map(([x, y]) => [x * side, y])
+const rectangle = (x, y, w, h) => [
+  [x - w / 2, y - h / 2],
+  [x + w / 2, y - h / 2],
+  [x + w / 2, y + h / 2],
+  [x - w / 2, y + h / 2]
+]
+const disc = (x, y, r, n = 20) =>
+  Array.from({ length: n }, (_, i) => [
+    x + r * Math.cos((2 * Math.PI * i) / n),
+    y + r * Math.sin((2 * Math.PI * i) / n)
+  ])
+
+export function gantry(scene, track) {
+  const root = new T.Group(),
+    start = track.sample(0)
+  root.name = 'Starting gantry'
+  root.position.set(start.x, start.y, start.z)
+  root.rotation.y = -start.heading
+  scene.add(root)
+  const frame = fabrication(),
+    lights = fabrication()
+  const { red, cool } = raceColours(track.id)
+  // Tall swept uprights and a cantilevered truss. All low work is outside
+  // the race surface. Leave sky visible through the span and its end plates.
+  for (const side of [-1, 1]) {
+    const panel = (pts, z, depth, c, e) => frame.panel(move(pts, side), z, depth, c, e)
+    const line = (pts, z, c) => lights.panel(move(pts, side), z, 0, hdr(c))
+    const bar = (x, y, z, X, Y, Z, r, paint) => frame.rod([x * side, y, z], [X * side, Y, Z], r, paint)
+    const edge = (x, y, z, X, Y, Z, r) => bar(x, y, z, X, Y, Z, r, steel)
+    panel(
+      [
+        [9.43, -0.17],
+        [11.12, -0.17],
+        [11.66, 1.46],
+        [10.45, 1.93],
+        [9.43, 1.36]
+      ],
+      1.37,
+      2.74,
+      graphite,
+      steel
+    )
+    for (const z of [-0.72, 0.72]) {
+      bar(9.84, 0.35, z, 11.76, 6.07, z, 0.195, graphite)
+      bar(10.65, 0.12, z, 12.74, 6.35, z, 0.17, graphite)
+      bar(9.76, 0.35, z, 8.92, 5.71, z, 0.092, steel)
+      edge(9.96, 0.8, z, 8.13, 5.75, z, 0.066)
+      for (let i = 0; i < 7; i++) {
+        const x = 10.12 + i * 0.266,
+          y = 1.15 + i * 0.73
+        edge(x, y, z, x + 1.01, y + 0.74, z, 0.055)
+        edge(x + 1.01, y + 0.74, z, x + 0.28, y + 0.74, z, 0.05)
+      }
+      // Two heights of open truss meet at the crown.
+      bar(12.85, 5.91, z, 0, 7.99, z, 0.134, graphite)
+      bar(12.6, 6.9, z, 0, 8.05, z, 0.112, steel)
+      bar(12.58, 5.46, z, 0, 6.61, z, 0.129, graphite)
+      const arch = x => 6.6 - 0.091 * x
+      for (let i = 0; i < 15; i++) {
+        const x = i * 0.84,
+          y = arch(x)
+        edge(x, y, z, x + 0.44, y + 1.36, z, 0.057)
+        edge(x + 0.44, y + 1.36, z, x + 0.84, y - 0.08, z, 0.057)
+        if (z < 0) edge(x, y + 1.35, z, x + 0.84, y + 1.29, -z, 0.052)
+      }
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = 9.89 + i * 0.24,
+        y = 0.68 + i * 0.66
+      edge(x, y, -0.73, x, y, 0.73, 0.062)
+    }
+    // Faceted skins on the outriggers, paint seams and strip lights.
+    panel(
+      [
+        [9.49, 0.75],
+        [9.7, 2.07],
+        [12.56, 5.93],
+        [13.1, 6.96],
+        [10.18, 6.7]
+      ],
+      0.87,
+      1.74,
+      carbon,
+      steel
+    )
+    panel(
+      [
+        [9.81, 0.8],
+        [10.7, 1.14],
+        [12.85, 6.22],
+        [10.65, 5.62]
+      ],
+      1.03,
+      2.06,
+      red,
+      graphite
+    )
+    panel(
+      [
+        [9.41, 0.31],
+        [10.56, 0.31],
+        [11.72, 4.55],
+        [10.18, 3.74]
+      ],
+      1.22,
+      2.44,
+      graphite,
+      steel
+    )
+    panel(
+      [
+        [9.42, 0.6],
+        [9.94, 0.6],
+        [10.62, 3.4],
+        [10.21, 3.81]
+      ],
+      1.26,
+      0.08,
+      red
+    )
+    line(
+      [
+        [9.59, 0.87],
+        [9.73, 0.87],
+        [10.28, 3.29],
+        [10.11, 3.05]
+      ],
+      1.27,
+      0xffede2
+    )
+    for (let i = 0; i < 5; i++) {
+      const x = 10.45 + i * 0.19,
+        y = 1.42 + i * 0.52
+      line(
+        [
+          [x, y],
+          [x + 0.42, y + 0.12],
+          [x + 0.57, y + 0.49],
+          [x + 0.14, y + 0.37]
+        ],
+        1.235,
+        i === 4 ? cool : 0xffefe0
+      )
+    }
+    panel(
+      [
+        [7.7, 5.31],
+        [12.42, 4.43],
+        [13.06, 6.46],
+        [9.77, 6.83]
+      ],
+      1.05,
+      2.1,
+      graphite,
+      steel
+    )
+    line(
+      [
+        [7.89, 5.37],
+        [12.3, 4.56],
+        [12.36, 4.77],
+        [7.96, 5.56]
+      ],
+      1.08,
+      cool
+    )
+    panel(
+      [
+        [7.45, 5.76],
+        [13.04, 5.67],
+        [14.57, 7.94],
+        [8.23, 6.86]
+      ],
+      1.23,
+      2.46,
+      red
+    )
+    panel(
+      [
+        [7.4, 5.97],
+        [12.72, 5.89],
+        [13.35, 6.88],
+        [8.61, 6.57]
+      ],
+      1.32,
+      2.64,
+      carbon
+    )
+    for (let i = 0; i < 8; i++) {
+      const x = 8.24 + 0.53 * i,
+        y = 6.07
+      line(
+        [
+          [x, y],
+          [x + 0.28, y],
+          [x + 0.49, 6.42 + 0.044 * i],
+          [x + 0.21, 6.42 + 0.044 * i]
+        ],
+        1.33,
+        i < 2 ? cool : 0xf9fdff
+      )
+    }
+    line(
+      [
+        [9.83, 6.92],
+        [14.41, 7.79],
+        [14.55, 8],
+        [9.9, 7.08]
+      ],
+      1.29,
+      red
+    )
+  }
+  // Laminated centre panel is angled at each end. 3D cut letters keep
+  // their own edges in reflections and cast shadows over the substrate.
+  frame.panel(
+    [
+      [-9.87, 7.49],
+      [-5.48, 7.41],
+      [5.48, 7.41],
+      [9.87, 7.49],
+      [7.56, 5.57],
+      [-7.56, 5.57]
+    ],
+    1.05,
+    2.08,
+    graphite,
+    steel
+  )
+  frame.panel(
+    [
+      [-7.69, 5.66],
+      [7.69, 5.66],
+      [9.62, 7.41],
+      [-9.62, 7.41]
+    ],
+    1.1,
+    0.18,
+    carbon
+  )
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const x = 5.12 + i * 0.69
+      const shape = move(
+        [
+          [x, 5.85],
+          [x + 0.53, 5.85],
+          [x + 1.36, 7.22],
+          [x + 0.84, 7.22]
+        ],
+        side
+      )
+      frame.panel(shape, 1.16, 0.1, i % 2 ? red : graphite)
+      if (i % 2) lights.panel(shape, 1.17, 0, hdr(red, 1.14))
+    }
+    lights.panel(
+      move(
+        [
+          [4.9, 5.58],
+          [7.71, 5.58],
+          [7.95, 5.78],
+          [4.74, 5.78]
+        ],
+        side
+      ),
+      1.16,
+      0,
+      hdr(cool, 2.8)
+    )
+  }
+  for (const [i, letter] of outlines.entries()) {
+    const shape = letter.map(ring => ring.map(v => new T.Vector2(v.x * 0.01725, 6.5 + v.y * 0.01725)))
+    frame.plate(shape, 1.3, 0.19, aluminium, steel)
+    lights.plate(shape, 1.31, 0, hdr(i < 5 ? 0xfaffff : red, i < 5 ? 1.55 : 2.55))
+  }
+  frame.panel(
+    [
+      [-3.58, 5.63],
+      [3.58, 5.63],
+      [3.13, 4.72],
+      [-3.13, 4.72]
+    ],
+    0.98,
+    1.84,
+    graphite
+  )
+  const lens = texture(128, 128, (ctx, w, h) => {
+    const g = ctx.createRadialGradient(64, 55, 9, 64, 64, 65)
+    g.addColorStop(0, '#dadce4')
+    g.addColorStop(0.7, '#9e9da1')
+    g.addColorStop(1, '#706c6e')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#fff'
+    for (let i = 0; i < 14; i++)
+      for (let j = 0; j < 14; j++) {
+        ctx.beginPath()
+        ctx.arc(i * 10 + (j % 2) * 5, j * 10, 3.32, 0, 2 * Math.PI)
+        ctx.fill()
+      }
+    ctx.fillStyle = '#ffffff59'
+    ctx.beginPath()
+    ctx.ellipse(49, 32, 36, 12, -0.31, 0, 2 * Math.PI)
+    ctx.fill()
+  })
+  const lamps = new T.InstancedMesh(
+    new T.CircleGeometry(0.295, 32),
+    new T.MeshBasicMaterial({ map: lens }),
+    6
+  )
+  const matrix = new T.Matrix4()
+  for (const [i, x] of [-2.54, -1.55, -0.56, 0.56, 1.55, 2.54].entries()) {
+    frame.panel(disc(x, 5.17, 0.423), 1.14, 0.19, steel)
+    frame.panel(disc(x, 5.17, 0.367), 1.18, 0.06, carbon)
+    lamps.setMatrixAt(i, matrix.makeTranslation(x, 5.17, 1.19))
+  }
+  lamps.name = 'Start lights'
+  root.add(lamps)
+  frame.assemble(root, 'Timing bridge', false)
+  lights.assemble(root, 'Marquee', true)
+  const off = hdr(0x211e2a, 1),
+    on = hdr(0xff230b, 4),
+    go = hdr(0x28ff99, 3.5),
+    finish = hdr(0xffffeb, 2.2)
+  let shown
+  return (ticks, cam) => {
+    root.visible = cam.position.distanceToSquared(root.position) < 330 * 330
+    const state =
+      ticks == null ? -1 : ticks >= 240 ? 4 : ticks >= 0 ? 3 : Math.max(0, 3 - Math.ceil(-ticks / 60))
+    if (shown === state) return
+    shown = state
+    for (let i = 0; i < 6; i++)
+      lamps.setColorAt(i, state === 3 ? go : state === 4 ? finish : Math.min(i, 5 - i) <= state ? on : off)
+    lamps.instanceColor.needsUpdate = true
+  }
+}
+
+function sailPrint(track) {
+  const { red, cool } = raceColours(track.id)
+  const palette = [red, 0x0d1529, cool, 0xeeeae3]
+  const css = value => '#' + value.toString(16).padStart(6, '0')
+  const map = texture(1024, 1024, (c, w, h) => {
+    for (let i = 0; i < 4; i++) {
+      const ink = i > 1 ? '#111d2e' : '#fff9f1'
+      c.save()
+      c.translate(i * 256, 0)
+      c.beginPath()
+      c.rect(0, 0, 256, h)
+      c.clip()
+      c.fillStyle = css(palette[i])
+      c.fillRect(0, 0, 256, h)
+      // Printed corner flashes and herringbone hems. Leave bleed between
+      // panels so filtering can't pick up a bright line on a dark flag.
+      c.save()
+      c.transform(1, -0.53, 0, 1, 0, 0)
+      c.fillStyle = i === 0 || i === 2 ? '#162035' : css(red)
+      c.fillRect(0, 0, 256, 207)
+      c.fillRect(0, 1028, 256, 160)
+      c.fillStyle = ink
+      for (const y of [233, 258, 967, 994]) c.fillRect(0, y, 256, 13)
+      c.restore()
+      c.save()
+      c.fillStyle = ink
+      c.translate(128, 540)
+      c.rotate(-Math.PI / 2)
+      if (i === 2 || i === 3) {
+        // Large race monogram on every third sail.
+        c.scale(3.12, -1.87)
+        c.translate(235, 0)
+      } else c.scale(1.215, -1.44)
+      for (const letter of i === 2 || i === 3 ? outlines.slice(0, 1) : outlines) {
+        c.beginPath()
+        for (const ring of letter) {
+          ring.forEach(({ x, y }, i) => (i === 0 ? c.moveTo(x, y) : c.lineTo(x, y)))
+          c.closePath()
+        }
+        c.fill('evenodd')
+      }
+      c.restore()
+      const fold = c.createLinearGradient(0, 0, 256, 0)
+      for (const [k, v] of [
+        [0, '#020912ab'],
+        [0.122, '#03102418'],
+        [0.32, '#ffeadc1a'],
+        [0.68, '#0313261a'],
+        [0.91, '#ffecd311'],
+        [1, '#01122170']
+      ])
+        fold.addColorStop(k, v)
+      c.fillStyle = fold
+      c.fillRect(0, 0, 256, h)
+      c.strokeStyle = '#11192891'
+      c.setLineDash([7, 4])
+      c.lineWidth = 1.8
+      c.strokeRect(14, 8, 228, h - 16)
+      c.restore()
+    }
+  })
+  map.wrapS = map.wrapT = T.ClampToEdgeWrapping
+  return map
+}
+
+// Feather flags. Only the leech is loose. Use one vertex stream on both
+// renderers, anchored to the curved stays in the frame assembly.
+export function sails(scene, track) {
+  const hardware = fabrication()
+  const pos = [],
+    uv = [],
+    indices = [],
+    rows = []
+  const width = 6,
+    height = 16
+  const deck = [-24, -13, 10, 21, 32, ...track.ramps.flatMap(({ s }) => [s - 17, s - 6, s + 5])]
+  for (const [i, s] of deck.entries())
+    for (const side of [-1, 1]) {
+      if (track.branch(s)?.side === side) continue
+      const p = track.sample(s, 9.6 * side)
+      const az = p.heading + side * 0.63
+      const x = Math.cos(az) * side,
+        z = Math.sin(az) * side
+      const widthScale = 1.04 + (i % 3) * 0.065
+      const bottom = (i % 3) * 0.13 + 1.54
+      const pole = t => {
+        const offset = t * 0.31 + 0.68 * Math.pow(t, 9)
+        return [p.x + x * offset, p.y + bottom + 4.48 * t, p.z + z * offset]
+      }
+      const foot = [p.x, p.y, p.z]
+      hardware.rod(foot, pole(0), 0.066, graphite)
+      hardware.rod(pole(0), pole(0.75), 0.043, steel)
+      let tip = pole(0.75)
+      for (let k = 1; k <= 4; k++) {
+        const next = pole(0.75 + k / 16)
+        hardware.rod(tip, next, 0.035, graphite)
+        tip = next
+      }
+      const tile = [0, 1, 3, 1, 2, 0][(i + (side < 0 ? 0 : 1)) % 6]
+      for (let j = 0; j <= height; j++) {
+        const v = j / height
+        const [a, b, d] = pole(v)
+        const span = widthScale * (1 - 0.8 * Math.pow(v, 8))
+        const base = pos.length / 3
+        rows.push({ base, x, z, phase: s * 0.7 + v * 5.9, wind: side * (0.072 + 0.075 * (1 - v)) })
+        for (let k = 0; k <= width; k++) {
+          const u = k / width
+          pos.push(a + x * span * u, b - (1 - v) * u * 0.29 - v * u * 0.052, d + z * span * u)
+          uv.push((tile + 0.025 + 0.95 * (side === 1 ? u : 1 - u)) * 0.25, v)
+          if (k < width && j < height) {
+            const l = base + k,
+              h = l + width + 1
+            indices.push(l, l + 1, h, h, l + 1, h + 1)
+          }
+        }
+      }
+    }
+  hardware.assemble(scene, 'Flagpoles', false)
+  const geometry = new T.BufferGeometry()
+  const xyz = new T.Float32BufferAttribute(pos, 3)
+  xyz.setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('position', xyz)
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const map = sailPrint(track)
+  const material = new T.MeshLambertMaterial({
+    map,
+    emissiveMap: map,
+    emissive: 0xaaaaaa,
+    emissiveIntensity: track.id === 'nami' ? 1.23 : 0.58,
+    side: T.DoubleSide
+  })
+  const mesh = new T.Mesh(geometry, material)
+  mesh.name = 'Course flags'
+  mesh.castShadow = true
+  scene.add(mesh)
+  return (time, cam) => {
+    for (const { base, x, z, phase, wind } of rows) {
+      const dx = pos[base * 3] - cam.position.x,
+        dz = pos[base * 3 + 2] - cam.position.z
+      if (dx * dx + dz * dz > 125 * 125) continue
+      const t = phase - time * 5.6
+      for (let k = 1; k <= width; k++) {
+        const u = k / width,
+          i = (base + k) * 3
+        const a = wind * u * (Math.sin(t + u * 4.6) + 0.32 * Math.sin(t * 2.4 + u * 12))
+        xyz.setXYZ(base + k, pos[i] - a * z, pos[i + 1] + 0.26 * a, pos[i + 2] + a * x)
+      }
+    }
+    xyz.needsUpdate = true
+  }
+}
+
+// A tight bend gets a stronger rhythm than a sweeper. The outside bank is
+// evaluated several car lengths ahead so the first board is visible on entry.
+export function chevrons(scene, track) {
+  const { arrow } = raceColours(track.id)
+  const frame = fabrication()
+  const plate = (x, y) => [
+    [-x + 0.17, -y],
+    [-x, -y + 0.17],
+    [-x, y - 0.17],
+    [-x + 0.17, y],
+    [x - 0.17, y],
+    [x, y - 0.17],
+    [x, -y + 0.17],
+    [x - 0.17, -y]
+  ]
+  frame.panel(plate(1.24, 0.658), 0, 0.176, steel, graphite)
+  frame.panel(plate(1.207, 0.625), 0.028, 0.031, 0x21272c, carbon)
+  frame.panel(plate(1.135, 0.57), 0.064, 0.045, carbon, steel)
+  for (const x of [-0.73, 0.73]) {
+    frame.panel(rectangle(x, -0.96, 0.135, 1.45), -0.09, 0.13, graphite, steel)
+    frame.panel(rectangle(x, -0.77, 0.24, 0.18), 0.01, 0.21, steel)
+    for (const y of [-0.595, 0.595]) frame.panel(disc(x, y, 0.023, 6), 0.065, 0.04, aluminium)
+  }
+  const mounts = [],
+    cull = []
+  for (const side of [-1, 1]) {
+    const positions = []
+    for (let s = 19; s < track.length - 36; s += 1.5) {
+      const turn =
+        (track.sample(s - 5).curvature + track.sample(s + 4).curvature + track.sample(s + 12).curvature) *
+        side
+      if (
+        turn < 0.0315 ||
+        track.branch(s)?.side === -side ||
+        track.cuts.some(c => c.side === -side && s > c.start - 6 && s < c.end + 5)
+      )
+        continue
+      if (track.ramps.some(r => [17, 6, -5].some(offset => Math.abs(s - r.s + offset) < 2))) continue
+      const p = track.sample(s, -side * 10.31)
+      const m = new T.Matrix4().makeRotationY(-p.heading + side * 0.87)
+      m.setPosition(p.x, p.y + 1.64, p.z)
+      positions.push(m)
+      mounts.push(m)
+      s += turn > 0.052 ? 5.7 : 8.2
+    }
+    if (!positions.length) continue
+    const blade = (x, w, y, h, d) =>
+      move(
+        [
+          [x, y + h],
+          [x + w, y + h],
+          [x + w + d, y],
+          [x + w, y - h],
+          [x, y - h],
+          [x + d, y]
+        ],
+        side
+      )
+    const light = fabrication()
+    for (const [i, x] of [-0.924, 0.083].entries()) {
+      light.panel(blade(x, 0.412, 0, 0.479, 0.474), 0.078, 0, hdr(arrow, i === 0 ? 1.12 : 2.24))
+      light.panel(blade(x + 0.3, 0.076, 0, 0.46, 0.459), 0.088, 0, hdr(arrow, 3.4))
+    }
+    cull.push(nearbyInstances(light.assemble(scene, 'LED directions', true, positions), positions))
+  }
+  if (mounts.length)
+    cull.push(nearbyInstances(frame.assemble(scene, 'Chevron cabinets', false, mounts), mounts))
+  return camera => {
+    for (const update of cull) update(camera)
+  }
+}

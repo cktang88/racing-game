@@ -678,6 +678,7 @@ function advance(now, dt) {
     pending.textContent =
       issue || 'P' + me.rank + ' • Finished • Results in ' + Math.ceil(lastFrame?.remaining ?? 0) + 's'
   }
+  race.gridTicks = ticks
   hud.update(race, me, ticks)
   if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   world.render(dt, race, me)

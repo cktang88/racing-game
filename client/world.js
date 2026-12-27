@@ -255,7 +255,10 @@ export function createWorld(canvas, gpu) {
     focus.set(p.x, p.y, p.z)
   }
 
-  function chase(c, dt, t) {
+  function chase(c, dt, t, ticks) {
+    // Hold the gantry and the row in front in frame at launch. Ease into
+    // the selected camera over the first second of acceleration.
+    const launch = calm || ticks == null ? 0 : 1 - T.MathUtils.smoothstep(ticks, 0, 64)
     nitro += ((c.boosting ? 1 : 0) - nitro) * (1 - Math.exp(-dt * 8))
     jolt = Math.max(jolt - dt, 0)
     if (calm) nitro = jolt = kick = 0
@@ -266,7 +269,11 @@ export function createWorld(canvas, gpu) {
     camera.fov = (narrow ? 68 : 50) + (calm ? 2 : c.v * 0.043) + nitro * 5.5 + distance * 1.6
     const p = sample(c.s, c.x, c.route)
     const u = sample(c.s + 8, c.x * 0.8, c.route)
-    const back = (narrow ? 8.6 : 6.52) + nitro * 0.38 + distance * (distance > 0 ? 1.32 : 0.64)
+    const back =
+      (narrow ? 8.6 : 6.52) +
+      launch * (narrow ? 0.37 : 1.06) +
+      nitro * 0.38 +
+      distance * (distance > 0 ? 1.32 : 0.64)
     const angle = p.heading + Math.max(-0.09, Math.min(0.09, p.curvature * 3.7))
     kick *= Math.exp(-dt * 10)
     const shake = jolt * 0.15
@@ -281,7 +288,11 @@ export function createWorld(canvas, gpu) {
       p.z + cos(angle) * back + kick * sin(angle)
     )
     const ahead = sample(c.s + 15, c.x * 0.74, c.route)
-    camera.lookAt(u.x, p.y + (narrow ? 0.36 : 0.23) + (ahead.y - p.y) * 0.57 + 0.5 * h, u.z)
+    camera.lookAt(
+      u.x,
+      p.y + launch * (narrow ? 0.24 : 0.76) + (narrow ? 0.36 : 0.23) + (ahead.y - p.y) * 0.57 + 0.5 * h,
+      u.z
+    )
     if (!calm) camera.rotateZ(kick * 0.09 + c.steer * (c.drifting ? 0.032 : 0.011))
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -292,7 +303,7 @@ export function createWorld(canvas, gpu) {
   function drive(race, me, t, dt) {
     game.visible = true
     showcase.visible = false
-    chase(me, dt, t)
+    chase(me, dt, t, race.gridTicks ?? (me.s < 0 ? -180 : null))
     phase.map.offset.x = (-0.48 * t) % 1
     hazards.update(dt, race.obstacles, me)
     // Give each collectible first claim on its screen space. Nearby rivals

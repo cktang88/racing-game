@@ -110,6 +110,7 @@ export function createStage(scene, skyLight, sun, software) {
   function update(dt, focus, camera, race, me, scale = 1) {
     time.value += dt
     animate?.(time.value, dt, camera, scale)
+    group.userData.signals(race?.gridTicks, camera, time.value)
     sun.target.position.copy(focus)
     sun.position.copy(direction).add(focus)
     if (reflections) {

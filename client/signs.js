@@ -1,14 +1,21 @@
 import * as T from 'three'
 import { texture } from './textures.js'
+import { gantry, sails, chevrons } from './festival.js'
+import { nearbyInstances } from './instances.js'
 import { roadSections } from './ribbons.js'
 const flat = map => new T.MeshBasicMaterial({ map, side: T.DoubleSide })
 const colorMat = color => new T.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0.2 })
 export function signs(scene, track, strip) {
-  const { sample, length: LENGTH } = track
-  const night = track.id === 'nami',
-    desert = track.id === 'caldera'
-  const primary = night ? '#fe498e' : desert ? '#ef6e17' : '#fa383c'
-  const accent = night ? '#adf9fa' : desert ? '#fff174' : '#ffed42'
+  const { sample } = track
+  const night = track.id === 'nami'
+  const cull = [chevrons(scene, track)]
+  const signal = gantry(scene, track),
+    flags = sails(scene, track)
+  scene.userData.signals = (ticks, camera, time) => {
+    signal(ticks, camera)
+    flags(time, camera)
+    for (const update of cull) update(camera)
+  }
   const batches = new Map()
   function prop(mat, s, x, h, w, y, d, yaw = 0, lean = 0, route = 0) {
     const p = sample(s, x, route),
@@ -22,59 +29,7 @@ export function signs(scene, track, strip) {
   }
   const legs = (mat, s, x, h, d, route) => prop(mat, s, x, h / 2, d, h, d, 0, 0, route)
   const navy = colorMat('#172334'),
-    red = colorMat(primary),
     silver = colorMat('#dde4ea')
-  const pennants = [primary, '#142030'].map(col =>
-    flat(
-      texture(128, 512, (c, w, h) => {
-        c.fillStyle = col
-        c.fillRect(0, 0, w, h)
-        c.translate(0, h)
-        c.rotate(-Math.PI / 2)
-        c.fillStyle = 'white'
-        c.font = 'italic 900 76px Arial'
-        c.fillText('TURBOLIDO', 25, 90, 440)
-      })
-    )
-  )
-  for (const s of [10, 22, 34, 534, 546, 558, 815, 827, 839, 1260, 1272, 1284, LENGTH - 16]) {
-    for (const sign of [1, -1]) {
-      if (track.branch(s)?.side === sign) continue
-      prop(navy, s, 10 * sign, 3, 0.08, 6, 0.08, 0, -sign * 0.16)
-      prop(pennants[s % 3 === 1 ? 1 : 0], s, sign * 10.66, 4.6, 1.1, 4.2, 0.05, -sign * 0.6, -sign * 0.16)
-    }
-  }
-  for (const sign of [1, -1]) {
-    const arrow = flat(
-      texture(128, 128, (c, w, h) => {
-        c.fillStyle = '#182032'
-        c.fillRect(0, 0, w, h)
-        c.lineWidth = 4
-        c.strokeStyle = '#b8c6d5'
-        c.strokeRect(2, 2, 124, 124)
-        c.strokeStyle = accent
-        c.lineWidth = 32
-        if (sign < 0) {
-          c.translate(w, 0)
-          c.scale(-1, 1)
-        }
-        c.beginPath()
-        c.moveTo(36, 11)
-        c.lineTo(92, 64)
-        c.lineTo(36, 117)
-        c.stroke()
-      })
-    )
-    for (let s = 24; s < LENGTH - 50; s += 6) {
-      if ((sample(s - 8).curvature + sample(s).curvature + sample(s + 8).curvature) * sign < 0.036) continue
-      if (track.branch(s)?.side === -sign) continue
-      prop(arrow, s, -sign * 10.6, 2, 2.35, 2.1, 0.15, sign * 0.78)
-      prop(navy, s, -sign * 10.6, 0.32, 0.18, 1.25, 0.18)
-    }
-
-    prop(navy, 0, 10 * sign, 3.6, 0.95, 7.2, 1.35)
-    prop(red, 0, 9.5 * sign, 3.2, 0.13, 6.5, 1.46)
-  }
   const reflectors = new T.MeshBasicMaterial({ color: night ? '#ff3d7b' : '#ffbd47' })
   for (const { edge, start, end, route } of roadSections(track)) {
     for (const side of [-1, 1]) {
@@ -177,39 +132,10 @@ export function signs(scene, track, strip) {
       )
     }
   }
-  const start = flat(
-    texture(2048, 256, (c, w, h) => {
-      c.fillStyle = '#10202f'
-      c.fillRect(0, 0, w, h)
-      c.fillStyle = 'white'
-      c.font = 'italic 900 188px Arial'
-      c.textAlign = 'center'
-      c.fillText('TURBOLIDO', w / 2, 190, 1330)
-      for (let i = 0; i < 5; i++)
-        for (let j = 0; j < 4; j++)
-          if ((i + j) % 2 === 0) {
-            c.fillRect(64 * i, 64 * j, 64, 64)
-            c.fillRect(w - 64 * (i + 1), 64 * j, 64, 64)
-          }
-    })
-  )
-  prop(start, 0, 0, 6.65, 21, 2.45, 1.6)
-  prop(red, 0, 0, 5.4, 21, 0.12, 1.61)
-  // Tubular overhead truss and luminaires.
-  for (const z of [-0.86, 0.86]) {
-    prop(silver, z, 0, 7.98, 21.25, 0.09, 0.095)
-    prop(silver, z, 0, 5.28, 21.25, 0.09, 0.095)
-    for (let k = -10; k <= 10; k++) prop(silver, z, k, 8.12, 0.075, 0.46, 0.09, 0, k % 2 ? 0.45 : -0.45)
-  }
-  const lamps = new T.MeshBasicMaterial({ color: night ? '#77cfff' : '#fff6c7' })
-  for (let x = -8; x <= 8; x += 2) {
-    prop(navy, -0.62, x, 5.23, 0.93, 0.15, 0.35)
-    prop(lamps, -0.62, x, 5.15, 0.8, 0.035, 0.24)
-  }
   for (const [mat, matrices] of batches) {
     const mesh = new T.InstancedMesh(new T.BoxGeometry(), mat, matrices.length)
-    matrices.forEach((m, i) => mesh.setMatrixAt(i, m))
-    mesh.castShadow = mat === navy || mat === start || mat === red
+    cull.push(nearbyInstances(mesh, matrices, mat === reflectors ? 158 : 245))
+    mesh.castShadow = mat === navy
     scene.add(mesh)
   }
 }
