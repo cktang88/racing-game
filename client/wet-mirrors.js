@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { reflectTraffic } from './wet-traffic.js'
 import { pool, shoreline } from './wet-surface.js'
 import { uploadPrefix } from './wet-buffer.js'
 
@@ -79,11 +80,12 @@ function surface(track, p) {
     if (local[2].h < 1.3) return
     scene.push({ face, local, d })
   }
-  return { s: p.s, orientation: pool.orientation(p.s), project, add, scene, rows }
+  return { s: p.s, lane: p.x, orientation: pool.orientation(p.s), project, add, scene, rows }
 }
 
 function projectedLayer(group, map, mask, sign) {
-  const capacity = sign ? 2304 : 4608
+  const traffic = !map
+  const capacity = traffic ? 3840 : sign ? 2304 : 4608
   const geometry = new T.BufferGeometry()
   function attribute(name, size) {
     const a = new T.BufferAttribute(new Float32Array(capacity * size), size).setUsage(T.DynamicDrawUsage)
@@ -91,25 +93,34 @@ function projectedLayer(group, map, mask, sign) {
     return a
   }
   const pos = attribute('position', 3),
-    uv = attribute('uv', 2),
+    uv = attribute(traffic ? 'color' : 'uv', traffic ? 3 : 2),
     uv1 = attribute('uv1', 2)
   const upload = uploadPrefix(pos, uv, uv1)
   const material = new T.MeshBasicMaterial({
     map,
     alphaMap: mask,
     transparent: true,
-    opacity: sign ? 0.69 : 0.52,
-    color: sign ? 0xcceaff : 0xa9d8ff,
+    opacity: traffic ? 0.73 : sign ? 0.68 : 0.56,
+    color: traffic ? 0xffffff : sign ? 0xecf6ff : 0xd0e2ff,
+    vertexColors: traffic,
     side: T.DoubleSide,
     depthWrite: false,
     forceSinglePass: true
   })
   const mesh = new T.Mesh(geometry, material)
-  mesh.name = sign ? 'Nami · Signs in water' : 'Nami · Windows in water'
-  mesh.renderOrder = sign ? -4 : -5
+  mesh.name = traffic ? 'Nami · Traffic in water' : sign ? 'Nami · Signs in water' : 'Nami · Windows in water'
+  mesh.renderOrder = traffic ? -3.5 : sign ? -4 : -5
   mesh.visible = mesh.frustumCulled = false
   group.add(mesh)
-  let vertices = 0
+  let vertices = 0,
+    red,
+    green,
+    blue
+  function tint(r, g, b) {
+    red = r
+    green = g
+    blue = b
+  }
   function begin() {
     vertices = 0
   }
@@ -126,7 +137,8 @@ function projectedLayer(group, map, mask, sign) {
       a.y + 0.026 + u * (b.y - a.y),
       a.z + x * a.v + u * (b.z - a.z + x * (b.v - a.v))
     )
-    uv.setXY(vertices, p.u / p.q, p.v / p.q)
+    if (traffic) uv.setXYZ(vertices, red, green, blue)
+    else uv.setXY(vertices, p.u / p.q, p.v / p.q)
     uv1.setXY(vertices, 0.5 + x / (2 * half), 0.5 + (w.orientation * p.z) / (2 * span))
     vertices++
   }
@@ -144,7 +156,7 @@ function projectedLayer(group, map, mask, sign) {
     geometry.setDrawRange(0, vertices)
     upload(vertices)
   }
-  return { begin, draw, end }
+  return { begin, draw, end, tint }
 }
 
 // Reproject actual lit panels into the nearest pools. Their geometry and
@@ -196,8 +208,10 @@ export function wetMirrors(group, track) {
       out.x = x
       out.z = z
       out.q = q
-      out.u = uv.getX(i + j) * q
-      out.v = uv.getY(i + j) * q
+      if (uv) {
+        out.u = uv.getX(i + j) * q
+        out.v = uv.getY(i + j) * q
+      }
     }
     if (right < -half || left > half || to < -span || from > span) return
     let n = clip(a, b, 4, 'x', 1, half)
@@ -210,7 +224,10 @@ export function wetMirrors(group, track) {
       if (count >= 3) face.layer.draw(w, t, d, count)
     }
   }
-  return function update(t, camera, me, scale) {
+  const cars = projectedLayer(group, null, mask, false)
+  const traffic = reflectTraffic(track, cars, projectFace)
+  return function update(t, camera, me, scale, field) {
+    cars.begin()
     for (const layer of layers.values()) layer.begin()
     if (camera && me && !me.route) {
       const p = camera.position
@@ -224,8 +241,10 @@ export function wetMirrors(group, track) {
           if ((p.x - f.x) * f.nx + (p.z - f.z) * f.nz < 0) continue
           projectFace(w, t, entry, scale < 0.78 || ds > 35 ? 4 : 2)
         }
+        if (field && ds > -13 && ds < 44) traffic(w, t, me, field)
       }
     }
+    cars.end()
     for (const layer of layers.values()) layer.end()
   }
 }

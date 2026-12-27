@@ -113,7 +113,7 @@ function paintWater() {
     grit = noise(57)
   for (let y = 0; y < h; y++) {
     const v = (y + 0.5) / h
-    const curve = 0.054 * sin(v * 14) + 0.015 * sin(v * 35)
+    const curve = 0.074 * sin(v * 14) + 0.047 * sin(v * 35)
     const z = Math.abs(2 * v - 1)
     const lane = 0.395 + 0.014 * cos(v * 13)
     for (let x = 0; x < w; x++) {
@@ -124,20 +124,24 @@ function paintWater() {
       const a = drifts(u, v * 2),
         b = banks(u, v * 2),
         g = grit(u, v * 2)
-      const irregular = 0.31 * (a - 0.5) + 0.16 * (b - 0.5) + 0.079 * (g - 0.5) + 0.04 * (random() - 0.5)
+      const irregular = 0.43 * (a - 0.5) + 0.21 * (b - 0.5) + 0.12 * (g - 0.5) + 0.067 * (random() - 0.5)
       const track = clamp(1 - Math.abs(lane - Math.abs(dx)) * 12)
-      const edge = min(0.895 - r - 0.18 * z ** 4, 0.952 - z - 0.086 * r * r) - 0.082 * track + irregular
-      const depth = clamp((edge + 0.012) * 11)
+      const edge = min(0.891 - r - 0.217 * z ** 4, 0.966 - z - 0.089 * r * r) - 0.082 * track + irregular
+      const depth = clamp((edge + 0.024) * 8.6)
       const rim = clamp(1 - Math.abs(edge - 0.006) * 29)
       const streak = track * (0.35 + 0.4 * grit(u, 0.22 * v) + 0.25 * random())
       const wave = grit(u * 0.42, v) - 0.5
-      const tint = 1 + rim * 2.35 + wave * 0.26 + streak * 1.2
-      pool[k] = 4 * tint + rim * 68
-      pool[k + 1] = 24 * tint + rim * 69
-      pool[k + 2] = 44 * tint + rim * 63
-      const edgeFade = clamp(min(x, w - 1 - x, y, h - 1 - y) / 3)
-      pool[k + 3] = 255 * edgeFade * clamp((depth * 0.85 + rim * 0.47) * (1 - streak * 0.56))
-      const choppy = 1 + 1.1 * track + (1 - depth)
+      // Far-field reflection comes from the sky. Keep a little suspended
+      // silt in the water and expose individual stones on shallow banks.
+      const stones = clamp((0.43 - irregular - g) * 2.4) * clamp(1.3 - edge * 2.4)
+      const tint = 1 + wave * 0.34 + streak * 1.17 + stones * 1.21
+      pool[k] = 14 * tint + rim * 64
+      pool[k + 1] = 17 * tint + rim * 68
+      pool[k + 2] = 21 * tint + rim * 74
+      const edgeFade = clamp(min(x, w - 1 - x, y, h - 1 - y) / 5)
+      pool[k + 3] =
+        255 * edgeFade * clamp((depth * 0.94 + rim * 0.43) * (1 - streak * 0.64) * (1 - stones * 0.64))
+      const choppy = 1 + 1.4 * track + (1 - depth) + stones * 1.8
       normal[k] = 128 + (b - 0.5) * choppy * 8
       normal[k + 1] = 128 + choppy * (wave * 15 + 4 * (random() - 0.5))
       normal[k + 2] = normal[k + 3] = 255
@@ -153,12 +157,12 @@ export function standingWater() {
   return new T.MeshStandardMaterial({
     map: water,
     emissiveMap: water,
-    emissive: 0x28476b,
+    emissive: 0x3b4147,
     normalMap: normal,
-    normalScale: new T.Vector2(0.37, 0.55),
-    roughness: 0.066,
+    normalScale: new T.Vector2(0.55, 0.76),
+    roughness: 0.081,
     metalness: 0.052,
-    envMapIntensity: 3.15,
+    envMapIntensity: 1.54,
     transparent: true,
     depthWrite: false,
     polygonOffset: true,

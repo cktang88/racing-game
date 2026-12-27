@@ -135,7 +135,7 @@ export function createStage(scene, skyLight, sun, software) {
     if (reflections) {
       reflections.update(camera, race, me, scale)
       weather.update(time.value, camera, race, me, scale)
-      mirror(time.value, camera, me, scale)
+      mirror(time.value, camera, me, scale, race?.cars)
       const garage = !race && camera
       skyLight.intensity = garage ? 1.93 : 1.49
       sun.intensity = garage ? 2.14 : 1.27
