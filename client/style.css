@@ -40,7 +40,7 @@ h1 img{width:100%;display:block;filter:drop-shadow(0 4px 0 #0d152579) drop-shado
 .edition{display:flex;justify-content:center;align-items:center;text-shadow:0 1px 7px #131827;gap:1em;
   text-transform:uppercase;letter-spacing:.32em;font-size:clamp(12px,1.01vw,1.8vh);font-weight:900;margin:.62em 7% 0 2%}
 .edition i{flex:1;height:3px;background:white;transform:skewX(-30deg)}
-nav{display:grid;gap:.52em;width:75%;margin:clamp(32px,8.6vh,108px) 0 0 .55em}
+nav{display:grid;gap:.52em;width:72%;margin:clamp(32px,8.6vh,108px) 0 0 .55em}
 .action{display:flex;gap:.7em;padding:0 .8em;min-height:2.32em;justify-content:flex-start;
   font:italic 900 1.47em/1 var(--sport);letter-spacing:.012em;
   background:linear-gradient(100deg,#09172aee,#0a192dd9);transform:skewX(-10deg);position:relative}

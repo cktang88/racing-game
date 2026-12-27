@@ -17,58 +17,174 @@ function texture(width, height, draw) {
   return result
 }
 
-// One plaster bay, tiled in whole storeys. Deep inset windows and louvred shutters.
+function randomSource(seed) {
+  return () => (seed = seed * 16807 % 2147483647) / 2147483647
+}
+
+// Four rows of stucco, stone lintels, shutters, recessed glass and flower boxes.
+// Each wall takes its own offset into the sheet, snapped to a whole window bay.
 function facade(c) {
+  const rand = randomSource(923)
   function rect(color, x, y, w, h) {
     c.fillStyle = color
     c.fillRect(x, y, w, h)
   }
-  rect('#fffdf9', 0, 0, 128, 128)
-  rect('#d4c6ba', 0, 0, 128, 4)
-  rect('#e3dacf', 22, 27, 92, 79)
-  rect('#bba993', 38, 19, 53, 83)
-  rect('#fffef8', 39, 21, 50, 79)
-  for (const x of [40, 67]) {
-    rect('#294253', x, 24, 21, 72)
-    rect('#54767d', x, 31, 20, 41)
-    rect('#9badaf', x, 31, 20, 4)
-    rect('#fff9dd', x, 49, 21, 3)
+  rect('#fffcf4', 0,0,768,768)
+  for (let i=0; i<13000; i++) rect('#86594712',rand()*768,rand()*768,2,3)
+  for (let j=0; j<16; j++) {
+    c.save()
+    c.translate(j%4*192,Math.floor(j/4)*192)
+    const green = rand()>.42
+    const shade = green ? '#28564f' : '#415d73'
+    const louvre = green ? '#598371' : '#82989b'
+    rect('#c6ad91',0,0,192,3)
+    rect('#fffdf0',0,3,192,4)
+    rect('#68433833',53,39,95,127)
+    rect('#fff9e8',50,32,92,126)
+    rect('#907561',55,38,82,117)
+    rect('#fefdf7',60,42,72,114)
+    const glass = c.createLinearGradient(0,44,0,146)
+    glass.addColorStop(0,'#132839')
+    glass.addColorStop(.25,'#325361')
+    glass.addColorStop(1,rand()>.42 ? '#182333' : '#8296a3')
+    for (const dx of [63,99]) {
+      rect(glass,dx,47,30,104)
+      c.fillStyle = '#c6e6f31a'
+      c.beginPath()
+      c.moveTo(dx,70); c.lineTo(dx+30,52); c.lineTo(dx+30,89); c.lineTo(dx,107)
+      c.fill()
+      rect('#fff7dd',dx,93,30,3)
+    }
+    const closed = rand()>.8
+    for (const x of (closed ? [58,97] : [18,139])) {
+      rect('#4539274a',x+4,47,38,113)
+      rect(shade,x,41,36,113)
+      for (let i=45; i<152; i+=6) rect(louvre,x+4,i,28,2)
+      rect(shade,x,96,36,6)
+      for (const y of [58,138]) rect('#1b292e',x+13,y,11,4)
+    }
+    if (j%3===0) {
+      rect('#634d4788',58,26,98,10)
+      rect('#fffdee',45,23,102,8)
+    }
+    rect('#6842374d',48,157,108,13)
+    rect('#fffbee',44,151,104,9)
+    if (rand()>.62) {
+      rect('#703d2e',55,144,80,12)
+      rect('#984e35',50,140,90,6)
+      for (let i=0; i<100; i++) rect(i<80?'#48653d':'#ef5c71',51+rand()*87,126+rand()*16,5,6)
+    }
+    c.restore()
   }
-  for (const x of [17, 90]) {
-    rect('#235058', x, 21, 21, 79)
-    for (let j = 25; j < 94; j += 6) rect('#478279', x + 3, j, 15, 3)
-  }
-  rect('#b4aca9', 31, 98, 70, 10)
-  rect('#fff9df', 29, 97, 70, 6)
 }
 
-function palmLeaf(c) {
-  c.fillStyle = '#cfe189'
+function palmLeaf(c,rand) {
+  const gradient = c.createLinearGradient(0,0,0,512)
+  gradient.addColorStop(0,'#64784b')
+  gradient.addColorStop(.55,'#c9e788')
+  gradient.addColorStop(1,'#d4ca62')
+  c.fillStyle = gradient
   c.beginPath()
   c.moveTo(123, 0)
   c.lineTo(128, 512)
   c.lineTo(133, 0)
   c.fill()
-  // The negative spaces between the blades stay visible against bright skies.
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < 36; i++) {
-      const t = i / 36
-      const y = 10 + t * 458, w = sign * (24 + 95 * sin(t * Math.PI) ** .65)
-      const tip = Math.min(509, y + 58 + 20 * sin(i * 57))
-      c.fillStyle = sign === 1 ? '#a7c668' : '#748d4e'
+  for (const sign of [-1,1]) {
+    for (let i=0; i<44; i++) {
+      const t = i / 44
+      const y = 4 + t*450, w = sign*(18 + (78+rand()*24)*sin(t*Math.PI)**.68)
+      const tip = Math.min(508,y+44+36*rand())
+      c.fillStyle = gradient
+      c.globalAlpha = .81 + .19*rand()
       c.beginPath()
-      c.moveTo(128, y)
-      c.quadraticCurveTo(128 + .58 * w, y + 8, 128 + w, tip)
-      c.quadraticCurveTo(128 + .64 * w, y + 23, 128, y + 19)
+      c.moveTo(128,y)
+      c.quadraticCurveTo(128+.54*w,y+5,128+w,tip)
+      c.quadraticCurveTo(128+.61*w,y+19,128,y+17)
       c.fill()
+      c.lineWidth = 1.2+rand()*2.4
+      c.strokeStyle = sign === 1 ? '#35411466' : '#7a902596'
+      c.stroke()
     }
   }
 }
 
-// A seamless layer of coarse and fine grain on the stone, bark and foliage.
+// Bake foliage into one cutout atlas. The three crown silhouettes use thousands
+// of overlapping leaf clusters, with pale highlights on the tips.
+function foliage(c) {
+  const rand = randomSource(614)
+  for (let cell=0;cell<4;cell++) {
+    c.save()
+    c.translate((cell%2)*512, Math.floor(cell/2)*512)
+    c.beginPath()
+    c.rect(2,2,508,508)
+    c.clip()
+    if (cell===3) {
+      c.scale(2,1)
+      palmLeaf(c,rand)
+    } else {
+      const pine = cell===1
+      const clusters = []
+      for (let k=0;k<160;k++) {
+        const t=rand(), d=(rand()*2-1)
+        const w = pine ? (1-(1-t)**2.2)**.68 * (1-t**7) : sin(Math.PI*t)**.55
+        clusters.push({x:256+195*w*d, y:44+t*416, depth:rand()})
+      }
+      clusters.sort((a,b)=>a.depth-b.depth)
+      for (const {x,y,depth} of clusters) {
+        const level = .96 - y/850 + .22*depth + .18*rand() - x/1700
+        const size = pine ? .55 + y/730 : .86 + rand()*.28
+        c.fillStyle = 'rgb('+[79*level,108*level,68*level].join(',')+')'
+        c.beginPath()
+        c.ellipse(x,y,38*size,24*size,0,0,TAU)
+        c.fill()
+        for(let i=0;i<45;i++){
+          const a=rand()*TAU, r=rand()**.42*size
+          const light=level*(.65+rand()*.48-.23*sin(a))
+          const rgb = cell===2 && i>27 ? [254,68,138] : pine ? [71,115,66] : [132,161,73]
+          c.fillStyle='rgb('+rgb.map(v=>Math.round(v*light)).join(',')+')'
+          c.beginPath()
+          c.ellipse(x+cos(a)*47*r,y+sin(a)*38*r,3+4*rand(),2+rand()*3,a,0,TAU)
+          c.fill()
+        }
+      }
+    }
+    c.restore()
+  }
+}
+
+// Tileable multiscale noise. Bake crevices and their lit edges into a small
+// repeat texture instead of evaluating the erosion pattern per screen pixel.
+function limestone(c) {
+  const rand=randomSource(91), n=512
+  const heights=new Float32Array(n*n)
+  for(let cells=4;cells<=n;cells*=2){
+    const grid=Float32Array.from({length:cells*cells},()=>rand()-.5)
+    const gain=(4/cells)**.58
+    for(let y=0;y<n;y++){
+      const gy=y*cells/n, a=Math.floor(gy), b=(a+1)%cells
+      const v=gy-a
+      for(let x=0;x<n;x++){
+        const gx=x*cells/n, i=Math.floor(gx), j=(i+1)%cells, u=gx-i
+        const low=grid[a*cells+i]*(1-u)+grid[a*cells+j]*u
+        const high=grid[b*cells+i]*(1-u)+grid[b*cells+j]*u
+        heights[y*n+x]+=gain*(low*(1-v)+high*v)
+      }
+    }
+  }
+  const pixels=c.createImageData(n,n)
+  for(let i=0;i<heights.length;i++) {
+    const h=heights[i]
+    const slope=heights[(i+1)%heights.length]-heights[(i+n)%heights.length]
+    const seam=Math.max(0,1-14*Math.abs(h+.18))
+    const v=202+83*h+520*slope-51*seam+36*rand()
+    pixels.data.set([v,v+2,v+6,255],i*4)
+  }
+  c.putImageData(pixels,0,0)
+}
+
+// A subtle mottled finish for painted surfaces.
 function grain(c) {
-  let seed = 529
-  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const rand = randomSource(529)
   c.fillStyle = 'white'
   c.fillRect(0, 0, 256, 256)
   for (const width of [20, 7, 2]) {
@@ -83,14 +199,17 @@ function grain(c) {
 }
 
 // Bake stationary geometry into spatial tiles so the renderer can cull a whole
-// neighbourhood at a time. Each visible tile needs at most three draw calls,
+// neighbourhood at a time. Each visible tile needs at most four draw calls,
 // plus a single shared batch for contact shadows along the verge.
 function batches(scene) {
   const base = { vertexColors: true, side: THREE.DoubleSide }
   const materials = {
     solid: new THREE.MeshLambertMaterial({ ...base, map: texture(256, 256, grain) }),
-    walls: new THREE.MeshLambertMaterial({ ...base, map: texture(128, 128, facade) }),
-    leaf: new THREE.MeshLambertMaterial({ ...base, map: texture(256, 512, palmLeaf), alphaTest: .45 }),
+    walls: new THREE.MeshLambertMaterial({ ...base, map:texture(768,768,facade) }),
+    earth: new THREE.MeshLambertMaterial({ ...base, map:texture(512,512,limestone) }),
+    leaf: new THREE.MeshBasicMaterial({
+      ...base, map:texture(1024,1024,foliage), alphaTest:.4
+    }),
     shade: new THREE.MeshBasicMaterial({
       ...base, transparent: true, depthWrite: false,
       map: texture(64, 64, c => {
@@ -102,25 +221,57 @@ function batches(scene) {
       })
     })
   }
+  // Deep blue haze keeps the hills between the bright road and the panorama.
+  // The far cliffs use a second projection to break up vertical texture stretch.
+  for (const material of Object.values(materials)) {
+    material.onBeforeCompile = shader => {
+      const fog = THREE.ShaderChunk.fog_fragment.replace(
+        'fogColor, fogFactor', 'fogColor * vec3(0.64,0.75,0.86), fogFactor * 0.7')
+      shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', fog)
+    }
+  }
+  const landscapeFog = materials.earth.onBeforeCompile
+  materials.earth.onBeforeCompile = shader => {
+    landscapeFog(shader)
+    shader.vertexShader = 'varying vec2 strata;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+      strata = vec2(position.x-position.z,position.y*1.6+position.x*.27)*.24;`)
+    shader.fragmentShader = 'varying vec2 strata;\n' + shader.fragmentShader.replace(
+      '#include <map_fragment>', `#include <map_fragment>
+      diffuseColor.rgb *= 0.49 + texture2D(map,strata).r;`)
+  }
   const tiles = new Map()
   const col = new THREE.Color()
 
   function face(rgb, points, finish = 'solid', uv, shade = 1) {
     const [x, , z] = points[0]
     const key = finish === 'shade' ? finish : finish + Math.floor(x / 96) + '/' + Math.floor(z / 96)
-    if (!tiles.has(key)) tiles.set(key, { finish, positions: [], colors: [], uvs: [], indices: [] })
-    const { positions, colors, uvs, indices } = tiles.get(key)
-    const start = positions.length / 3
-    col.set(rgb)
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i]
-      const light = i < 2 ? shade : 1
-      positions.push(...p)
-      colors.push(col.r * light, col.g * light, col.b * light)
-      if (!uv) uvs.push(p[0]*.25 + p[1]*.19, p[2]*.25 + p[1]*.24)
+    if (!tiles.has(key)) {
+      tiles.set(key,{finish,positions:[],colors:[],uvs:[],indices:[],shared:new Map()})
     }
-    if (uv) uvs.push(...uv)
-    for (let i = 2; i < points.length; i++) indices.push(start, start + i - 1, start + i)
+    const {positions, colors, uvs, indices, shared} = tiles.get(key)
+    col.set(rgb)
+    let start, prev
+    for (let i=0; i<points.length; i++) {
+      const p = points[i]
+      // Reuse the vertices of adjoining rock strata and terrain cells. The
+      // computed normals then describe a continuous surface across triangles.
+      let index = finish === 'earth' ? shared.get(p) : undefined
+      if (index === undefined) {
+        index=positions.length/3
+        const light=i<2 ? shade : 1
+        positions.push(...p)
+        colors.push(col.r*light,col.g*light,col.b*light)
+        if (finish==='earth') {
+          shared.set(p,index)
+          uvs.push(p[0]*.11+p[1]*.065,p[2]*.11+p[1]*.14)
+        } else if (uv) uvs.push(uv[i*2],uv[i*2+1])
+        else uvs.push(p[0]*.25+p[1]*.19,p[2]*.25+p[1]*.24)
+      }
+      if(i===0) start=index
+      if(i>=2) indices.push(start,prev,index)
+      prev=index
+    }
   }
 
   function build() {
@@ -141,16 +292,14 @@ function batches(scene) {
 
 export function addScenery(scene) {
   const { face, build } = batches(scene)
-  let seed = 7241
-  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const rand = randomSource(7241)
   const choose = list => list[Math.floor(rand() * list.length)]
   const point = (s, d) => {
     const { x, y, z } = sample(s, d)
     return [x, y, z]
   }
-  const stone = [0xc2ac91, 0xd8c8ad, 0xd0bda2, 0xa49689, 0xb19e89]
-  const shrub = [0x5f832e, 0x3e712f, 0x739640, 0x91a83a, 0x365d2c]
-  const grass = [0x8caa51, 0xa9b85b, 0x879d4a, 0x95aa47]
+  const stone = [0xa28d79, 0xb8a58b, 0x978670, 0x97897f, 0x827867]
+  const grass = [0x6f904b, 0x97a55d, 0x6b8b3d, 0x768935]
   const cream = 0xfff6e9
   function join(a, b, color, shade = 1, finish, uv) {
     for (let i = 0; i < a.length; i++) {
@@ -164,57 +313,85 @@ export function addScenery(scene) {
     join(section(r, y), cap, color)
     face(color, cap)
   }
-  function mound([x, y, z], r, h, color, n = 7) {
-    const scale = ring(n, () => .76 + rand() * .36)
-    const part = (height, span) => ring(n, (a, i) => [
-      x + cos(a) * r * span * scale[i], y + h * (height + .13 * rand()), z + sin(a) * r * span * scale[i]
-    ])
-    const mid = part(.49, .89), top = part(.86, .51)
-    join(part(-.28, 1.04), mid, color, .28)
-    join(mid, top, color, .75)
-    face(color, top)
+  function rock([x,y,z], radius, height, color, sides = 9) {
+    // Broken vertical strata extend well beneath the terrain. Thick roots
+    // prevent exposed undersides on the steepest switchback.
+    const yaw = TAU*rand(), lean = radius*(rand()-.5)*.48
+    const wall = ring(sides, a => ({
+      a:a+yaw, span:.62+.54*rand(), crest:.71+.37*rand()
+    }))
+    let previous
+    for (const [t, width] of [[-1.08,1.17],[.13,1],[.67,.87],[1,.59]]) {
+      const section=wall.map(({a,span,crest})=>{
+        const r=width*radius*span*(.89+.18*rand())
+        return [x+cos(a)*r+lean*t, y+height*(t*crest+.065*rand()), z+sin(a)*r]
+      })
+      if (previous) join(previous,section,color,.63,'earth')
+      previous=section
+    }
+    face(color,previous,'earth')
   }
 
-  function palm([x, y, z], h) {
-    const lean = rand() * TAU, sway = .12 * h, scale = h / 10
-    const stem = (t, a, r) => [
-      x + cos(lean) * t * t * sway + r * sin(a),
-      y + h * t,
-      z + sin(lean) * t * t * sway + r * cos(a)
-    ]
-    let prev = ring(7, a => stem(-.12, a, .46 * scale))
-    for (let i = 1; i <= 9; i++) {
-      const row = ring(7, a => stem(i / 9, a, (.32 - .014 * i) * scale))
-      join(prev, row, choose([0xa57b58, 0xa27854, 0x8d6748, 0x896147]), .58)
-      prev = row
+  function canopy([x,y,z],w,h,kind=0,distant=false) {
+    const yaw=rand()*TAU, u=(kind%2)*.5, v=kind===2 ? 0 : .5
+    const count = distant ? 2 : 4
+    for(let i=0;i<count;i++){
+      const a=yaw+i*Math.PI/count, extent=w*(.93+.14*rand())
+      const dx=sin(a)*extent, dz=cos(a)*extent
+      const top=y+h*(.93+.14*rand()), bottom=y-.12*h
+      const lean=extent*(rand()-.5)*.32
+      const light=choose([0xf3fce0,0xb9dbaf,0xe0f3cb,0xfafbbf,0xcde1b5])
+      face(light,[[x-dx,bottom,z-dz],[x+dx,bottom,z+dz],
+        [x+dx+lean,top,z+dz],[x-dx+lean,top,z-dz]], 'leaf',
+        [u,v, u+.5,v, u+.5,v+.5, u,v+.5], .56)
     }
-    const [cx, cy, cz] = stem(1, 0, 0)
-    mound([cx, cy - .5, cz], .69 * scale, .82, 0x4b5221, 6)
-    for (let i = 0; i < 15; i++) {
-      const angle = i * 2.4 + lean, tier = i / 15
-      const length = (3.8 + rand() * 1.4 - tier) * scale
-      const p = (t, w) => [
-        cx + cos(angle) * length * t + sin(angle) * w,
-        cy + scale * (3.9 * t - (6.4 - 4.9 * tier) * t * t),
-        cz + sin(angle) * length * t - cos(angle) * w
+  }
+
+  function grove([x,y,z],w,h,distant=false) {
+    canopy([x,y,z],w,h,0,distant)
+    if(distant) return
+    for(let i=0;i<3;i++){
+      const a=TAU*i/3
+      canopy([x+cos(a)*w*.53,y-.1,z+sin(a)*w*.53],w*.62,h*(.54+.33*rand()),0,true)
+    }
+  }
+
+  function palm([x,y,z],h) {
+    const lean=rand()*TAU, sway=.13*h, scale=h/10
+    const stem=(t,a,r)=>[
+      x+cos(lean)*t*t*sway+r*sin(a), y+h*t,
+      z+sin(lean)*t*t*sway+r*cos(a)
+    ]
+    let prev=ring(9,a=>stem(-.12,a,.48*scale))
+    const bark=choose([0xbd8968,0xb58e6e,0xa88265,0xb89574])
+    for(let i=1;i<=8;i++){
+      const row=ring(9,a=>stem(i/8,a,(.31-.016*i)*scale))
+      join(prev,row,bark,.76,'earth')
+      prev=row
+    }
+    const [cx,cy,cz]=stem(1,0,0)
+    cone([cx,cy-.4*scale,cz],.57*scale,.19*scale,.32*scale,0x5b5638,9)
+    for(let i=0;i<21;i++) {
+      const angle=i*2.4+lean, tier=i/21
+      const length=(3.5+rand()*1.6-tier)*scale
+      const arc=7.15-6*tier+rand()*.62
+      const p=(t,w)=>[
+        cx+cos(angle)*length*t+sin(angle)*w,
+        cy+scale*(4.3*t-arc*t*t) + w*.39*sin(angle*4+t*2),
+        cz+sin(angle)*length*t-cos(angle)*w
       ]
-      const tint = tier < .35 ? 0x82aa67 : tier < .7 ? 0xb9e77c : 0xeeffca
-      for (let k = 0; k < 4; k++) {
-        const u = k / 4, v = u + .25, width = .85 * scale
-        face(tint, [p(u,-width), p(u,width), p(v,width), p(v,-width)], 'leaf',
-          [0,1-u, 1,1-u, 1,1-v, 0,1-v])
+      const tint=tier<.18 ? 0xae864c : tier<.5 ? 0x8da867 :
+        choose([0x9ce995,0xc3f9a2,0xbfdf72,0xa2d682])
+      for(let k=0;k<5;k++) {
+        const u=k*.2,v=u+.2,width=.73*scale
+        face(tint,[p(u,-width),p(u,width),p(v,width),p(v,-width)],'leaf',
+          [.5,.5-u*.5, 1,.5-u*.5, 1,.5-v*.5, .5,.5-v*.5], .85)
       }
     }
   }
 
-  function cypress([x,y,z], h) {
-    const w = h * .14, color = choose([0x224e34, 0x386537, 0x244c2c, 0x456d35])
-    let last
-    for (const [t, r] of [[-.12,.55], [.2,1], [.67,.77], [1,.08]]) {
-      const row = ring(6, a => [x + sin(a)*w*r, y + h*t + .3*rand(), z + cos(a)*w*r])
-      if (last) join(last, row, color, .58)
-      last = row
-    }
+  function cypress(p,h) {
+    canopy(p,h*(.105+.045*rand()),h,1)
   }
 
   const road = Array.from({ length: Math.ceil(LENGTH / 5) }, (_, i) => sample(i * 5))
@@ -229,26 +406,34 @@ export function addScenery(scene) {
     }
     const side = (x-nearest.x) * cos(nearest.heading) + (z-nearest.z) * sin(nearest.heading)
     const d = Math.sqrt(distance) * Math.sign(side)
-    const ridge = .53 + .16*sin(x*.047+z*.038) + .19*cos(z*.037) + .07*cos(x*.14+z*.105)
-    const y = nearest.y - .42 + Math.max(0, d-14) * ridge * Math.min(1, d/76)
+    const ridge = .48 + .14*sin(x*.042+z*.034) + .16*cos(z*.033) + .061*cos(x*.14+z*.12)
+    const erosion = Math.min(1,Math.max(0,d-42)/28) * (sin(x*.36+z*.13)*2.2 + cos(z*.42)*1.4)
+    const y = nearest.y - .45 + Math.max(0,d-13)*ridge*Math.min(1,d/86) + erosion
     return { p: [x, y, z], d }
   }
 
   // The island follows the road closely at its edges. Switch to a coarser
   // height field inland so tight turns never fold the mountainous interior.
   let previous
-  for (let z = -239; z < 239; z += 8) {
+  for (let z = -239; z < 239; z += 6) {
     const row = []
-    for (let x = -12; x < 460; x += 8) {
-      const b = terrain(x + 4*rand(), z + 4*rand()), n = row.length
+    for (let x = -12; x < 460; x += 6) {
+      const b = terrain(x + 2.1*rand(), z + 2.1*rand()), n = row.length
       if (previous && n) {
         const a = row[n-1], c = previous[n], d = previous[n-1]
         if (Math.min(a.d,b.d,c.d,d.d) >= 12) {
-          const color = b.d > 61 && b.p[1] > 40 ? choose(stone) : choose(grass)
-          face(color, [a.p,b.p,c.p])
-          face(color, [a.p,c.p,d.p])
-          if (b.d > 57 && rand() < .42) mound(b.p, 6 + rand()*5, 5 + rand()*6, choose(stone))
-          else if (b.d > 47 && rand() < .38) mound(b.p, 6 + rand()*3, 4 + rand()*4, choose(shrub), 5)
+          const rocky=b.d>58 && b.p[1]>38
+          const color=choose(rocky ? stone : grass)
+          face(color,[a.p,b.p,c.p],'earth')
+          face(color,[a.p,c.p,d.p],'earth')
+          const [bx,by,bz]=b.p
+          if (rocky && rand()<.19) {
+            rock([bx,by-3,bz],6+rand()*7,5+rand()*10,choose(stone),7)
+          } else if(b.d>45 && rand()<.67) {
+            canopy([bx,by-2.3,bz],4+rand()*4,5+rand()*7,0,true)
+          } else if(b.d>22 && rand()<.26) {
+            canopy([bx,by-1.4,bz],3+rand()*3,4+rand()*4,0,true)
+          }
         }
       }
       row.push(b)
@@ -273,34 +458,117 @@ export function addScenery(scene) {
     for (let i=1; i<=sections; i++) {
       const s = LENGTH * i / sections
       const [d,e,f] = bank(s, side)
-      face(side < 0 ? 0xd8c5aa : 0x98ad59, [a,b,e,d])
-      face(side < 0 ? choose(stone) : choose(grass), [b,c,f,e])
+      face(side < 0 ? 0xd8c5aa : 0x98ad59,[a,b,e,d],side<0 ? 'solid' : 'earth')
+      face(side < 0 ? choose(stone) : choose(grass),[b,c,f,e],'earth')
       if (side < 0 && quay(s)) {
-        const rock = point(s, -16 - 5*rand())
-        mound([rock[0],0,rock[2]], 3 + rand()*3, 2 + rand() * rock[1] * .65, choose(stone))
+        const [x,y,z] = point(s,-18.4-4*rand())
+        rock([x,-1,z],3+rand()*3,2+rand()*y*.68,choose(stone),7)
       }
       a=d; b=e; c=f
     }
   }
 
+  // A street block can include flat roof terraces, low hipped roofs, corner
+  // balconies, stone bands and awnings. The longest wall has the most bays.
   function villa([x,y,z], yaw, floors) {
-    const color = choose([0xfde7bc, 0xffd6ac, 0xffaa8b, 0xfffbe7, 0xfee6c6, 0xf5b36c, 0xffdec2])
-    const roof = choose([0xc26545, 0xdd7246, 0xd45734, 0xab583b])
-    const w = 3.6 + 1.8 * rand(), l = 4.2 + 1.8 * rand(), h = 3.2 * floors
-    const rect = (a, b, dy) => [[-a,-b], [a,-b], [a,b], [-a,b]].map(([dx,dz]) =>
-      [x + dx*cos(yaw) - dz*sin(yaw), y + dy, z + dx*sin(yaw) + dz*cos(yaw)])
-    const top = rect(w,l,h)
-    join(rect(w,l,-6), rect(w,l,0), color)
-    join(rect(w,l,0), top, color, .72, 'walls', [0,0, 3,0, 3,floors, 0,floors])
-    join(rect(w+.22,l+.22,h-.35), rect(w+.22,l+.22,h), cream)
-    join(rect(w+.52,l+.52,h), rect(.02,l*.5,h+1.65), roof)
-    if (rand() > .45) cone([x+1.1,y+h,z-.7], 2.6,.52,.52,cream,4)
-    if (floors >= 3) {
-      const balcony = rect(w+.95,l-.2,h-3.45)
-      join(balcony, rect(w+.95,l-.2,h-3.09), cream)
-      face(0xb9a794, balcony)
-      face(0xffedd8, rect(w+.95,l-.2,h-3.09))
+    const color = choose([0xffdf9e,0xffba8c,0xee9173,0xfffdeb,0xffd6a9,0xeeaf64,0xeac9b1,0xf7ebe0])
+    const roof = choose([0xad5232,0xd27346,0xb8492f,0x99462d])
+    const w=3.2+2.2*rand(),l=3.4+2.6*rand(),h=3.2*floors
+    const pt=(a,b,dy)=>[x+a*cos(yaw)-b*sin(yaw),y+dy,z+a*sin(yaw)+b*cos(yaw)]
+    const rect=(a,b,dy)=>[pt(-a,-b,dy),pt(a,-b,dy),pt(a,b,dy),pt(-a,b,dy)]
+    const top=rect(w,l,h), bottom=rect(w,l,0)
+    join(rect(w,l,-9),bottom,0xbca587,.43,'earth')
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4, bays=Math.round((i%2?l:w)*.73)
+      const u=Math.floor(rand()*4)/4,v=Math.floor(rand()*4)/4
+      face(color,[bottom[i],bottom[j],top[j],top[i]],'walls',
+        [u,v, u+bays/4,v, u+bays/4,v+floors/4, u,v+floors/4],.62)
     }
+    join(rect(w+.18,l+.18,h-.3),rect(w+.18,l+.18,h),cream)
+    if(rand()>.24){
+      const eaves=rect(w+.43,l+.43,h)
+      join(eaves,rect(.04,l*.48,h+.8+rand()*1.7),roof,.79)
+      join(rect(w+.43,l+.43,h-.14),eaves,0x824332)
+      if(rand()<.67) {
+        cone([x+1.1,y+h,z-.7],2.4,.54,.54,cream,4)
+        cone([x+1.1,y+h+2.4,z-.7],.29,.64,.64,roof,4)
+      }
+    } else {
+      face(0xdcc6a5,top)
+      join(top,rect(w,l,h+.65),cream,.72)
+      if(rand()>.5) cone([x,y+h,z],1.75,2.1,2.1,color,4)
+    }
+    if(floors>=3 && rand()>.34){
+      const level=h-3.14
+      const balcony=rect(w+.87,l-.26,level)
+      join(rect(w+.87,l-.26,level-.26),balcony,cream)
+      face(cream,balcony)
+      const railing=choose([0x294441,0x505a5b,0xa38067])
+      join(rect(w+.86,l-.27,level+.74),rect(w+.86,l-.27,level+.83),railing)
+      for(const sign of [-1,1]) {
+        const a=sign*(w+.84)
+        for(let b=-l+.26;b<l-.2;b+=1.06) {
+          face(railing,[pt(a,b,level),pt(a,b+.09,level),pt(a,b+.09,level+.77),pt(a,b,level+.77)])
+        }
+        if(rand()>.5) canopy(pt(a,0,level),1.07,.79,2,true)
+      }
+    }
+    if(rand()<.4){
+      const awning=choose([0xb4322c,0x297d76,0x26638d])
+      for(let j=0;j<8;j++) {
+        const b=-l*.68+j*l*.17
+        face(j%2 ? cream : awning,[pt(-w,b,3),pt(-w,b+l*.17,3),
+          pt(-w-1.7,b+l*.17,2.43),pt(-w-1.7,b,2.43)])
+      }
+    }
+  }
+
+  function campanile([x,y,z],yaw) {
+    const pt=(a,b,h)=>[x+a*cos(yaw)-b*sin(yaw),y+h,z+b*cos(yaw)+a*sin(yaw)]
+    const square=(w,h)=>[pt(-w,-w,h),pt(w,-w,h),pt(w,w,h),pt(-w,w,h)]
+    const body=0xe7bf91, copper=0x397e76
+    join(square(3.55,-9),square(3.55,19),body,.53)
+    for(const h of [8,16,18.6,24.7]){
+      join(square(3.9,h),square(3.9,h+.5),cream)
+      face(cream,square(3.9,h+.5))
+    }
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2
+      const front=(u,h)=>pt(u*cos(a)-3.6*sin(a),3.6*cos(a)+u*sin(a),h)
+      for(const sign of [-1,1]){
+        cone(front(3.25*sign,18.8),6.1,.49,.48,cream,8)
+        for(let j=0;j<8;j++){
+          const arc=(t,r)=>front(sign*1.54+r*cos(t),22.4+r*sin(t))
+          const t=j*Math.PI/8,n=t+Math.PI/8
+          face(cream,[arc(t,1.2),arc(n,1.2),arc(n,1.72),arc(t,1.72)])
+          face(body,[arc(t,1.72),arc(n,1.72),front(1.54*sign+1.72*cos(n),24.8),front(1.54*sign+1.72*cos(t),24.8)])
+        }
+      }
+      cone(front(0,19),3.45,.32,.32,cream,8)
+      const dial=(u,v,depth=.08)=>{
+        const [cx,cy,cz]=front(u,v+13)
+        return [cx-depth*sin(yaw+a),cy,cz+depth*cos(yaw+a)]
+      }
+      const ink=0x25373b
+      face(ink,ring(24,t=>dial(2.27*cos(t),2.27*sin(t),0)))
+      face(cream,ring(24,t=>dial(1.96*cos(t),1.96*sin(t),.04)))
+      for(let j=0;j<12;j++){
+        const t=TAU*j/12
+        const tick=(r,a)=>dial(r*cos(a),r*sin(a))
+        face(ink,[tick(1.52,t-.04),tick(1.86,t-.04),tick(1.86,t+.04),tick(1.52,t+.04)])
+      }
+      face(ink,[dial(-.12,-.12),dial(-1.04,.7),dial(-.95,.88),dial(.1,.12)])
+      face(ink,[dial(.12,-.12),dial(1.27,.69),dial(1.14,.83),dial(-.1,.12)])
+    }
+    cone([x,y+24.85,z],1.2,3.88,3.34,copper,24)
+    let row=ring(24,t=>[x+3.31*cos(t),y+26,z+3.31*sin(t)])
+    for(let j=1;j<=8;j++) {
+      const t=j*Math.PI/16
+      const next=ring(24,a=>[x+3.31*cos(a)*cos(t),y+26+5.1*sin(t),z+3.31*sin(a)*cos(t)])
+      join(row,next,copper,.91)
+      row=next
+    }
+    cone([x,y+30.6,z],2.6,.22,.07,0xd6963b,8)
   }
 
   function treeShadow(s, side) {
@@ -316,14 +584,23 @@ export function addScenery(scene) {
   const village = s => (s > 68 && s < 230) || (s > 475 && s < 615) ||
     (s > 710 && s < 900) || (s > 1110 && s < 1270) || (s > 1370 && s < 1540)
   const plots = []
-  for (let s=0; s<LENGTH; s+=14) {
+  for(const s of [172,772,1152]){
+    const {x,z,heading}=sample(s,32)
+    const ground=terrain(x,z)
+    if (ground.d<19) continue
+    plots.push({x,z})
+    campanile(ground.p,heading)
+  }
+  for (let s=0;s<LENGTH;s+=12+rand()*5) {
+    // Preserve deliberate gaps through the waterfront blocks to the hills.
+    if (s%83<17) continue
     for (const d of [23,38,54]) {
-      if (!village(s) && rand() > .07) continue
-      const {x,z,heading} = sample(s+rand()*3, d)
-      const ground = terrain(x,z)
-      if (ground.d < 21 || plots.some(p => Math.hypot(p.x-x,p.z-z) < 12)) continue
+      if (rand() > (village(s) ? .75 : .042)) continue
+      const {x,z,heading}=sample(s+rand()*4,d+rand()*3)
+      const ground=terrain(x,z)
+      if (ground.d<21 || plots.some(p=>Math.hypot(p.x-x,p.z-z)<12)) continue
       plots.push({x,z})
-      villa(ground.p,heading + rand()*.32,2 + Math.floor(rand()*3))
+      villa(ground.p,heading+(rand()-.5)*.65,2+Math.floor(rand()*3))
     }
   }
   for (let s=0; s<LENGTH; s+=6 + rand()*4) {
@@ -331,11 +608,15 @@ export function addScenery(scene) {
     treeShadow(s,1)
     if (village(s) && rand() > .27) cypress([x,y-1,z], 6 + rand()*7)
     else if (rand() > .43) palm([x,y-.7,z], 8 + rand()*4)
-    else mound([x,y-1.2,z], 2.8 + rand(), 3 + rand()*4, choose(shrub))
-    if (rand() > .3) {
-      const pos = [x,y-.7,z]
-      mound(pos, 1.7, 1.3 + rand(), choose(shrub), 6)
-      if (rand() < .4) mound([x,y+.42,z], 1.28, .93, choose([0xde4779,0xcf439a,0xf974ae]), 6)
+    else grove([x,y-.94,z],2.7+rand()*.5,3+rand()*4)
+    if (rand()>.18) {
+      grove([x,y-.7,z],1.98,1.45+rand())
+      if (rand()<.38) canopy([x,y+.1,z],2,1.24,2)
+    }
+    if(rand()>.32){
+      const [bx,by,bz]=point(s+rand()*4,18+rand()*3)
+      if(rand()<.18) cypress([bx,by-1,bz],7+rand()*9)
+      else grove([bx,by-.87,bz],3+rand()*1.8,3+rand()*3)
     }
   }
   for (let s=90; s<1450; s+=17+rand()*10) {
@@ -352,11 +633,11 @@ export function addScenery(scene) {
 
   // Harbour beacon on a rocky islet across the bay.
   function lighthouse(x,z) {
-    mound([x,-2,z], 23, 11, 0xb9a388, 11)
+    rock([x,-2,z],23,11,0xb9a388,11)
     for (let i=0; i<18; i++) {
       const a = TAU*i/18
-      mound([x + sin(a)*18,-2,z + cos(a)*18], 5 + rand()*5, 6 + rand()*6, choose(stone))
-      if (i%2) mound([x+sin(a)*11,5,z+cos(a)*11], 4, 4, choose(shrub))
+      rock([x + sin(a)*18,-2,z + cos(a)*18], 5 + rand()*5, 6 + rand()*6, choose(stone))
+      if (i%2) grove([x+sin(a)*11,3,z+cos(a)*11],5,6,true)
     }
     const red = 0xe3452f, navy = 0x283844
     cone([x,7,z], 3.5,5.5,5,cream,16)
@@ -402,10 +683,11 @@ export function addScenery(scene) {
     const [x,,z] = point(s,-42-rand()*46)
     yacht(x,z,TAU*rand(),.8+rand()*.85)
   }
-  for (const [x,z,r] of [[184,-274,45],[513,-88,30],[235,256,55],[-191,-196,18]]) {
+  for (const [x,z,r] of [[184,-274,45],[513,-88,30],[235,256,55]]) {
     for (let i=0; i<9; i++) {
       const o = rand()-.5
-      mound([x+o*r*1.6,-4,z+rand()*18], r*.62, r*(1.42-Math.abs(o)*2), choose(stone), 7)
+      const centre = [x+o*r*1.6,-5,z+rand()*18]
+      rock(centre,r*.64,r*(.97-Math.abs(o)*1.35),choose(stone),14)
     }
   }
   build()
