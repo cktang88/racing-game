@@ -9,6 +9,7 @@ import * as T from 'three'
 import { trackFor } from '../shared/track.js'
 import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
+import { carPortrait } from './car-portrait.js'
 import { createStudio } from './showroom.js'
 import { createStage } from './stage.js'
 import { weaponEffects } from './weapon-effects.js'
@@ -106,7 +107,6 @@ export function createWorld(canvas, gpu) {
   let scale = 1,
     driving = false,
     invalid = true,
-    lastOrbit,
     lastEdit,
     lastMap
   function resize() {
@@ -165,7 +165,8 @@ export function createWorld(canvas, gpu) {
   })
   phase.forceSinglePass = true
   let showcase,
-    orbit = 0,
+    signature,
+    cameraSave,
     cars = [],
     pickups = [],
     labels = [],
@@ -191,6 +192,24 @@ export function createWorld(canvas, gpu) {
   }
   function customize(driver) {
     select(driver.track)
+    // Body colour does not affect the geometry, vinyl masks or trim.
+    const next = [
+      driver.model ?? driver.power,
+      driver.chassis,
+      driver.aero,
+      driver.finishStyle,
+      driver.livery,
+      driver.decal,
+      driver.accent,
+      driver.wheelStyle,
+      driver.rims
+    ].join('/')
+    if (showcase && signature === next) {
+      showcase.userData.setColor(driver.color)
+      showcase.userData.coat = driver.color
+      return
+    }
+    signature = next
     if (showcase) {
       scene.remove(showcase)
       showcase.userData.dispose()
@@ -247,7 +266,7 @@ export function createWorld(canvas, gpu) {
     const s = -56
     const p = sample(s, 0)
     here(showcase, p, 0.03)
-    const a = orbit + 0.83 + (calm ? 0 : 0.055 * sin(t * 0.26))
+    const a = 0.83 + (calm ? 0 : 0.055 * sin(t * 0.26))
     showcase.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
     showcase.userData.update(dt, 0, 0, false, false)
     const d = 7.9
@@ -400,6 +419,10 @@ export function createWorld(canvas, gpu) {
   }
 
   function render(dt, race, me, editing = false) {
+    if (!editing && cameraSave) {
+      cameraSave(null)
+      cameraSave = undefined
+    }
     if (stage.pending && (!race || race.time === 0)) return false
     // Keep one frame in flight on software WebGL. A long queue can block
     // the main thread long enough to miss input and reconnect deadlines.
@@ -411,24 +434,17 @@ export function createWorld(canvas, gpu) {
       gl.deleteSync(pendingDraw)
       pendingDraw = null
     }
-    if (driving !== !!race) {
+    // Stop submitting when the editor has settled. Camera transitions and
+    // texture uploads call refresh. A live paddock still animates normally.
+    const still = !race && (software || editing || calm)
+    if (driving !== !!race || editing !== !!lastEdit) {
       if (!race) particles.reset()
       driving = !!race
       adapt(budget.reset(), software)
-    } else if (race || !software) adapt(budget.frame(dt, true))
-    // Software rasterizers can queue seconds of GPU work. In the garage only
-    // redraw when the camera, assets, or the selected vehicle have changed.
-    if (
-      !race &&
-      software &&
-      !invalid &&
-      lastOrbit === orbit &&
-      lastEdit === editing &&
-      lastMap === stage.revision
-    )
-      return
+      invalid = true
+    } else if (still && !invalid && lastMap === stage.revision) return
+    else if (!still) adapt(budget.frame(dt, true))
     let far = 0
-    lastOrbit = orbit
     lastEdit = editing
     lastMap = stage.revision
     invalid = false
@@ -466,8 +482,20 @@ export function createWorld(canvas, gpu) {
       optics.night = optics.desert = 0
       optics.light.z = 0
     }
-    if (gpu) gpu.render(scene, camera, dt, optics)
-    else film(scene, camera, optics, scale)
+    if (gpu) {
+      if (gpu.render(scene, camera, dt, optics) === false) invalid = true
+    } else film(scene, camera, optics, scale)
+    // Unpreserved WebGL and WebGPU drawing buffers must be copied before
+    // presentation. Never enable preserveDrawingBuffer for race frames.
+    if (cameraSave && editing && !invalid) {
+      const send = cameraSave
+      cameraSave = undefined
+      try {
+        canvas.toBlob(send, 'image/png')
+      } catch {
+        send(null)
+      }
+    }
     if (software && !race && !editing) return
     if (software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     return true
@@ -475,6 +503,16 @@ export function createWorld(canvas, gpu) {
   return {
     software,
     configure,
+    portrait() {
+      return carPortrait(renderer, gpu, showcase, studio?.probe ?? scene.environment)
+    },
+    photograph() {
+      cameraSave?.(null)
+      invalid = true
+      return new Promise(resolve => {
+        cameraSave = resolve
+      })
+    },
     drawComplete() {
       return !pendingDraw || gl.clientWaitSync(pendingDraw, 0, 0) !== gl.TIMEOUT_EXPIRED
     },
@@ -495,7 +533,6 @@ export function createWorld(canvas, gpu) {
     },
     rotate(delta, elevation = 0) {
       if (delta == null) {
-        orbit = 0
         Object.assign(controls, { view: 'hero', zoom: 1, lift: 0, angle: 0, full: false, direct: false })
       } else {
         controls.direct = true

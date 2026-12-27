@@ -1,7 +1,7 @@
 // Production inspection flow on a small touchscreen and a desktop. Run
 // against npm start, or set RACE_URL for a separate release candidate.
 import { chromium } from 'playwright-core'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const output = 'artifacts/garage'
@@ -97,6 +97,17 @@ try {
   await p.mouse.up()
   await p.mouse.wheel(0, 90)
   await shoot(p, '05-inspect')
+  const exportFrame = p.waitForEvent('download')
+  await act(p, 'export')
+  const download = await exportFrame
+  assert.match(download.suggestedFilename(), /Vespro GT\.png$/)
+  const file = output + '/05-clean.png'
+  await download.saveAs(file)
+  const photo = await readFile(file)
+  assert.equal(photo.toString('ascii', 1, 4), 'PNG')
+  assert.ok(photo.length > 45000)
+  const [w, h] = await p.locator('#scene').evaluate(canvas => [canvas.width, canvas.height])
+  assert.deepEqual([photo.readUInt32BE(16), photo.readUInt32BE(20)], [w, h])
   await p.keyboard.press('Escape')
   await act(p, 'tab-body')
   await p.locator('[data-act="abilities"]').click()
@@ -132,6 +143,8 @@ try {
   await act(p, 'save-1')
   await act(p, 'save-0')
   await act(p, 'save-0')
+  await p.waitForSelector('[data-bay="load-0"] img[src^="data:image"]')
+  await p.waitForSelector('[data-bay="load-1"] img[src^="data:image"]')
   await shoot(p, '06-stored')
   await act(p, 'tab-body')
   await p.locator('[data-act="model+"]').click()
@@ -139,6 +152,9 @@ try {
   await p.waitForSelector('#loading', { state: 'hidden' })
   await garage(p)
   await act(p, 'tab-slots')
+  const thumb = await p.locator('[data-bay="load-0"] img').evaluate(image => image.getAttribute('src'))
+  assert.ok(thumb.startsWith('data:image/'))
+  assert.ok(thumb.length < 102400)
   await act(p, 'load-0')
   assert.deepEqual(await body(p), { ...choice, model: 'pursuit' })
   await act(p, 'tab-body')

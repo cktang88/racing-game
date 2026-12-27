@@ -86,3 +86,16 @@ export function handling(model) {
     response: Math.round((1000 * Math.log(10)) / spec.response)
   }
 }
+
+// Photos are optional. Validate them independently of the builds so a full
+// storage quota, damaged picture or stale write cannot lose a car.
+export function readPortrait(raw, build) {
+  if (!build || typeof raw !== 'string' || raw.length > 102400) return null
+  try {
+    const { model, image } = JSON.parse(raw)
+    if (typeof image !== 'string' || !sameBuild(build, model)) return null
+    return /^data:image\/(webp|png);base64,[a-zA-Z0-9+/]{150,}={0,2}$/.test(image) ? image : null
+  } catch {
+    return null
+  }
+}

@@ -122,7 +122,10 @@ function builds(driver, state, slots) {
           'bay-empty',
           `aria-label="Save current car in slot ${i + 1}"`
         )
-      const content = `<i>${slot}</i>${thumb('model', build.model)}<span><small>${options.chassis[build.chassis]} · ${POWERS[powerFor(build)].name}</small>${models[build.model]}</span>`
+      const car = state.photos?.[i]
+        ? `<img draggable="false" src="${state.photos[i]}" alt="">`
+        : thumb('model', build.model)
+      const content = `<i>${slot}</i>${car}<span><small>${options.chassis[build.chassis]} · ${POWERS[powerFor(build)].name}</small>${models[build.model]}</span>`
       const confirm = state.confirm === i
       return `<div class="bay-stored" style="--chip:${build.color}">
     ${button('load-' + i, content, 'bay-load', `aria-label="Load car ${i + 1}, ${models[build.model]}"`)}
@@ -135,7 +138,7 @@ function builds(driver, state, slots) {
 
 function cameraBar(state, hover) {
   const lensNames = hover ? { ...lenses, wheel: 'Jet' } : lenses
-  return `<aside class="bay-view">
+  return `${state.full ? button('export', icon('export') + 'Save photo', 'bay-shutter', 'aria-label="Download car photo" title="Save photo (P)"') : ''}<aside class="bay-view">
     <div class="bay-cameras">
        ${Object.entries(lensNames)
          .map(([id, title]) => button('lens-' + id, title, '', pressed(id === state.view, title + ' camera')))

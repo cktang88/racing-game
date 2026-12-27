@@ -1,4 +1,4 @@
-import { channels, options, readBuild, readSlots, sameBuild } from './builds.js'
+import { channels, options, readBuild, readSlots, sameBuild, readPortrait, models } from './builds.js'
 import { initialGarage, lenses, tabs } from './garage-menu.js'
 
 // Only the editable build is stored or restored. Keep race identity, name,
@@ -7,9 +7,51 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
   const key = 'turbolido.cars'
   const slots = readSlots(read(key))
   const undo = []
+  const previewKey = i => key + '.paint.' + i
+  const photos = slots.map((build, i) => readPortrait(read(previewKey(i)), build))
+  async function rememberPhoto(i, stored) {
+    photos[i] = null
+    const model = slots[i]
+    try {
+      const picture = await world.portrait()
+      if (model !== slots[i]) return
+      const raw = JSON.stringify({ model, image: picture })
+      const image = readPortrait(raw, model)
+      if (!image) return
+      photos[i] = image
+      if (stored) write(previewKey(i), raw)
+      if (active() && state.tab === 'slots') {
+        const thumb = document.querySelector('[data-bay="load-' + i + '"] img')
+        if (thumb) thumb.src = image
+      }
+    } catch {
+      // Saving the car remains independent of its optional preview.
+    }
+  }
+  let exporting = false
+  async function download() {
+    if (exporting || !state.full) return
+    exporting = true
+    try {
+      const blob = await world.photograph()
+      if (!active() || !state.full) return
+      if (!blob) throw new Error('Capture unavailable')
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.download = 'Turbolido - ' + models[driver.model] + '.png'
+      a.href = url
+      setTimeout(() => URL.revokeObjectURL(url), 30000)
+      a.click()
+    } catch {
+      if (active()) toast('Photo unavailable')
+    } finally {
+      exporting = false
+    }
+  }
   let state = initialGarage()
   function refresh(resetScroll = false) {
     state.undo = !!undo.length
+    state.photos = photos
     const focus = document.activeElement
     const menu = document.getElementById('menu')
     const scroll = resetScroll ? 0 : menu.querySelector('.bay-scroll')?.scrollTop || 0
@@ -114,11 +156,9 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
           break
         }
         slots[i] = readBuild(driver)
-        toast(
-          write(key, JSON.stringify(slots)) === false
-            ? 'Saved for this session only'
-            : 'Saved in slot ' + (i + 1)
-        )
+        const stored = write(key, JSON.stringify(slots)) !== false
+        rememberPhoto(i, stored)
+        toast(stored ? 'Saved in slot ' + (i + 1) : 'Saved for this session only')
         break
       }
       case 'load':
@@ -138,6 +178,8 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       case 'in':
         world.zoom(1.19)
         return
+      case 'export':
+        return download()
       case 'photo':
         state.full = !state.full
         world.fullView(state.full)
@@ -187,6 +229,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
   function keys(e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return false
     if (e.code === 'KeyI' && !e.repeat) action('photo')
+    else if (e.code === 'KeyP' && !e.repeat && state.full) download()
     else if (e.code === 'KeyZ' && !e.repeat && !state.full) action('undo')
     else if (e.code === 'Equal' || e.code === 'NumpadAdd') action('in')
     else if (e.code === 'Minus' || e.code === 'NumpadSubtract') action('out')

@@ -1171,3 +1171,32 @@ body[data-inspection='full'] .bay-view {
     gap: 0.5em;
   }
 }
+
+.bay-shutter {
+  position: fixed;
+  top: max(3.5vh, calc(env(safe-area-inset-top) + 5px));
+  right: max(3.8vw, calc(env(safe-area-inset-right) + 5px));
+  height: clamp(34px, 5.4vh, 54px);
+  font: italic 700 var(--bay-ui) / 1 var(--sport);
+  letter-spacing: 0.035em;
+  color: white;
+  padding: 0 1em;
+  gap: 0.65em;
+  transform: skewX(-9deg);
+  background: #071423c2;
+  border-left: 3px solid var(--bay-pop);
+  pointer-events: auto;
+}
+.bay-shutter svg {
+  width: 1.36em;
+  height: 1.36em;
+  transform: skewX(9deg);
+}
+.bay-shutter:hover {
+  background: #de3816;
+}
+.bay-stored img {
+  object-fit: contain;
+  max-height: 97%;
+  filter: drop-shadow(0 4px 3px #020711c4);
+}

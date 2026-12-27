@@ -367,7 +367,7 @@ export async function createGPU(canvas) {
     // A direct first frame allocates the light's shadow map for GodraysNode.
     if (!sun?.shadow.map) {
       renderer.render(scene, camera)
-      return
+      return false
     }
     if (!effects) {
       effects = lighting(renderer, scene, camera, sun, optical)

@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { handling, options, paintChips, readBuild, readSlots, sameBuild } from '../client/builds.js'
+import {
+  handling,
+  options,
+  paintChips,
+  readBuild,
+  readPortrait,
+  readSlots,
+  sameBuild
+} from '../client/builds.js'
 import { powerFor } from '../shared/powers.js'
 
 test('build slots contain just the validated car and never affect race identity', () => {
@@ -65,4 +73,28 @@ test('ranked handling differences and available colours are consistent with the 
   for (const [, hex] of paintChips) assert.equal(readBuild({ color: hex }).color, hex)
   for (const [field, list] of Object.entries(options))
     for (const value of Object.keys(list)) assert.equal(readBuild({ [field]: value })[field], value)
+})
+
+test('portraits must match a complete current slot and use bounded inline raster data', () => {
+  const model = readBuild({ model: 'flow', wheelStyle: 'lace' })
+  const image = 'data:image/webp;base64,' + 'abcu'.repeat(54)
+  const raw = JSON.stringify({ model, image })
+  assert.equal(readPortrait(raw, model), image)
+  for (const input of [
+    'null',
+    0,
+    [],
+    null,
+    JSON.stringify({ model }),
+    JSON.stringify({ image }),
+    raw.replace('flow', 'pack'),
+    raw.replace('webp', 'svg+xml'),
+    raw.replace('base64', '"'),
+    raw.replace('abcu', '12340'.repeat(22000)),
+    raw.replace('abcu', '<img onerror='),
+    raw.replace('data:image/webp;', 'https://localhost/')
+  ]) {
+    assert.equal(readPortrait(input, model), null)
+  }
+  assert.equal(readPortrait(raw, null), null)
 })

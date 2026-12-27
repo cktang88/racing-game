@@ -164,9 +164,13 @@ export function createStudio({ renderer, gpu, scene, sky, sun, software, refresh
       fresh || software || reduced || controls.direct
     )
     if (moving) refresh()
-    const key = [car.id, ...camera.matrixWorld.elements, ...camera.projectionMatrix.elements, revision].join(
-      '/'
-    )
+    const key = [
+      car.id,
+      car.userData.coat,
+      ...camera.matrixWorld.elements,
+      ...camera.projectionMatrix.elements,
+      revision
+    ].join('/')
     mirror.draw(camera, floor, car, key)
     return far
   }
