@@ -542,7 +542,10 @@ function frame(now) {
   else {
     if (page === 'lobby' && room.quick)
       $('wait').textContent = Math.max(0, Math.ceil((waitUntil - now) / 1000))
-    world.render(dt, null, null, page === 'garage')
+    if (world.render(dt, null, null, page === 'garage') === false) {
+      requestAnimationFrame(frame)
+      return
+    }
   }
   $('loading').hidden = true
   requestAnimationFrame(frame)

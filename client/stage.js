@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { readProbe } from './probe.js'
 import { buildCourse } from './coast.js'
 import { addScenery } from './scenery.js'
 import { addCaldera } from './caldera.js'
@@ -7,7 +8,7 @@ import { addNami } from './nami.js'
 // A room owns exactly one circuit at a time. Lifetime includes the lobby
 // and rematches. All geometry and generated maps are owned by this stage.
 function unload(group) {
-  const assets = new Set([group.environment])
+  const assets = new Set([group.environment, group.probe])
   group.traverse(obj => {
     if (obj.isInstancedMesh) assets.add(obj)
     if (obj.geometry) assets.add(obj.geometry)
@@ -26,7 +27,12 @@ function unload(group) {
 // Light placement and fog are tied to each sky's horizon. Reuse the same
 // light objects across selections so the WebGPU deferred passes stay valid.
 export function createStage(scene, skyLight, sun, software) {
-  let active, group, time, animate
+  let active,
+    group,
+    time,
+    animate,
+    delayUntil = 0,
+    waiting = false
   const direction = new T.Vector3()
   function select(track) {
     if (active === track) return
@@ -36,9 +42,29 @@ export function createStage(scene, skyLight, sun, software) {
       desert = track.id === 'caldera'
     group = new T.Group()
     group.name = track.name
+    if (software) {
+      const owner = group
+      waiting = true
+      delayUntil = 0
+      scene.environment = null
+      readProbe(track.id)
+        .then(probe => {
+          if (group !== owner) {
+            probe.dispose()
+            return
+          }
+          owner.probe = scene.environment = probe
+          waiting = false
+        })
+        .catch(() => {
+          if (group !== owner) return
+          scene.environment = group.environment
+          waiting = false
+        })
+    }
     time = buildCourse(group, software, track)
     animate = { lido: addScenery, caldera: addCaldera, nami: addNami }[track.id](group, track)
-    scene.environment = group.environment
+    if (!software) scene.environment = group.environment
     scene.environmentIntensity = group.environmentIntensity
     if (scene.fog) {
       scene.fog.color.copy(group.fog.color)
@@ -64,6 +90,13 @@ export function createStage(scene, skyLight, sun, software) {
   return {
     select,
     update,
+    get pending() {
+      if (!delayUntil) delayUntil = performance.now() + 3200
+      return software && (waiting || !group.environment.image) && performance.now() < delayUntil
+    },
+    get revision() {
+      return (group.environment.version << 1) + (group.probe ? 1 : 0)
+    },
     get elapsed() {
       return time.value
     }

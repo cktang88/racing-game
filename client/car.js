@@ -2245,7 +2245,7 @@ function texture(draw, w = 512, h = 256) {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
-  draw(canvas.getContext('2d'))
+  draw(canvas.getContext('2d', { willReadFrequently: true }))
   const result = new THREE.CanvasTexture(canvas)
   result.colorSpace = THREE.SRGBColorSpace
   result.anisotropy = 4

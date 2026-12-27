@@ -1,0 +1,80 @@
+// Generate the WebGL image-based lighting once per panorama, using the
+// exact GGX integrator and face/mip sizes in the installed Three.js.
+import { createServer } from 'node:http'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import sirv from 'sirv'
+const files = sirv('.', { dev: true })
+const server = createServer((req, res) => {
+  if (req.url === '/') {
+    res.setHeader('Content-Type', 'text/html')
+    return res.end('<!doctype html><link rel=icon href="data:,">')
+  }
+  files(req, res)
+})
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+let browser
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader']
+  })
+  const page = await browser.newPage()
+  page.on('console', msg => {
+    if (msg.type() === 'error') console.error(msg.text())
+  })
+  await page.goto('http://127.0.0.1:' + server.address().port)
+  await mkdir('public/light', { recursive: true })
+  for (const id of ['lido', 'nami', 'caldera']) {
+    const uri = await page.evaluate(async id => {
+      const T = await import('/node_modules/three/build/three.module.js')
+      const map = await new T.TextureLoader().loadAsync(
+        '/public/' + (id === 'lido' ? 'amalfi' : id) + '.webp'
+      )
+      map.mapping = T.EquirectangularReflectionMapping
+      map.colorSpace = T.SRGBColorSpace
+      const renderer = new T.WebGLRenderer()
+      const gl = renderer.getContext()
+      const pmrem = new T.PMREMGenerator(renderer)
+      const env = pmrem.fromEquirectangular(map)
+      const atlas = document.createElement('canvas')
+      const ctx = atlas.getContext('2d')
+      atlas.width = env.width * 6
+      atlas.height = env.height * 2
+      let top = 0
+      const encode = x => Math.round(255 * (x < 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055))
+      for (const [lod, { width: size }] of env.texture.mipmaps.entries()) {
+        const src = new Float32Array(size * size * 4)
+        for (let face = 0; face < 6; face++) {
+          renderer.setRenderTarget(env, face, lod)
+          gl.readPixels(0, 0, size, size, gl.RGBA, gl.FLOAT, src)
+          if (gl.getError() !== gl.NO_ERROR || src.every(v => !v)) throw new Error('PMREM readback failed')
+          const pixels = ctx.createImageData(size, size)
+          // An uploaded cube is sampled with reflected X. Match a cube
+          // render target by swapping the X faces and mirroring each row.
+          for (let y = 0; y < size; y++)
+            for (let x = 0; x < size; x++) {
+              const i = 4 * (y * size + x)
+              const j = 4 * (y * size + size - 1 - x)
+              for (let c = 0; c < 3; c++) pixels.data[i + c] = encode(src[j + c])
+              pixels.data[i + 3] = 255
+            }
+          ctx.putImageData(pixels, (face < 2 ? 1 - face : face) * size, top)
+        }
+        top += size
+      }
+      renderer.setRenderTarget(null)
+      pmrem.dispose()
+      map.dispose()
+      env.dispose()
+      renderer.dispose()
+      return atlas.toDataURL('image/png').split(',')[1]
+    }, id)
+    const data = Buffer.from(uri, 'base64')
+    await writeFile('public/light/' + id + '.png', data)
+    console.log(id, data.length, 'bytes')
+  }
+} finally {
+  await browser?.close()
+  server.close()
+}

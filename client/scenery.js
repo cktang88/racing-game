@@ -9,7 +9,7 @@ function texture(width, height, draw) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  draw(canvas.getContext('2d'))
+  draw(canvas.getContext('2d', { willReadFrequently: true }))
   const result = new THREE.CanvasTexture(canvas)
   result.colorSpace = THREE.SRGBColorSpace
   result.wrapS = result.wrapT = THREE.RepeatWrapping

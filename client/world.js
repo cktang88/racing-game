@@ -122,7 +122,11 @@ export function createWorld(canvas, gpu) {
       h = innerHeight
     camera.aspect = w / h
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, 1.65, Math.sqrt((software && driving ? 260000 : 2450000) / (w * h))) * scale
+      Math.min(
+        devicePixelRatio,
+        1.65,
+        Math.sqrt((software ? (driving ? 260000 : 910000) : 2450000) / (w * h))
+      ) * scale
     )
     renderer.setSize(w, h, false)
   }
@@ -377,6 +381,7 @@ export function createWorld(canvas, gpu) {
   }
 
   function render(dt, race, me, editing = false) {
+    if (stage.pending && !race) return false
     // Keep one frame in flight on software WebGL. A long queue can block
     // the main thread long enough to miss input and reconnect deadlines.
     if (pendingDraw) {
@@ -401,12 +406,12 @@ export function createWorld(canvas, gpu) {
       !invalid &&
       lastOrbit === orbit &&
       lastEdit === editing &&
-      lastMap === scene.environment.version
+      lastMap === stage.revision
     )
       return
     lastOrbit = orbit
     lastEdit = editing
-    lastMap = scene.environment.version
+    lastMap = stage.revision
     invalid = false
     if (race) drive(race, me, stage.elapsed, dt)
     else garage(stage.elapsed, dt, editing)
