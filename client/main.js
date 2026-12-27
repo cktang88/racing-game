@@ -9,6 +9,7 @@ import './style.css'
 import { createWorld } from './world.js'
 import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
+import { createScore } from './score.js'
 import { createHUD } from './hud.js'
 import { predictCar, ITEMS } from '../shared/sim.js'
 import { raceConnection } from './connection.js'
@@ -67,22 +68,19 @@ let lastFrame,
   unlocked = false
 const audio = createAudio(),
   hud = createHUD($('hud'))
-const tracks = [new Audio('/Lido-Days.mp3'), new Audio('/Sunbreak.mp3')]
-for (const track of tracks) track.loop = true
-tracks[0].volume = 0.33
-tracks[1].volume = 0.23
+const score = createScore()
+const mix = { music: 0.85, effects: 0.88 }
 function music() {
-  audio.mute(muted)
-  tracks.forEach((track, i) => {
-    if (!muted && unlocked && !document.hidden && i === Number(page === 'race')) track.play().catch(() => {})
-    else track.pause()
-  })
+  audio.mute(muted, mix.effects)
+  if (unlocked) score.sync(page === 'race', muted, mix.music)
 }
 function unlock() {
-  if (unlocked && tracks.some(t => !t.paused)) return audio.unlock()
-  unlocked = true
-  audio.unlock()
-  music()
+  const context = audio.unlock()
+  if (!unlocked) {
+    unlocked = true
+    score.unlock(context)
+    music()
+  } else score.unlock(context)
 }
 document.addEventListener('pointerdown', unlock)
 document.addEventListener('keydown', unlock)
@@ -117,6 +115,7 @@ function show(view) {
   }
   switch (view) {
     case 'home':
+      world.select(driver.track)
       world.rotate()
       ui.home(driver)
       break
@@ -127,6 +126,8 @@ function show(view) {
       ui.friends(location.hash.slice(1, 6))
       break
     case 'lobby':
+      score.prepare(trackFor(room.track).soundtrack)
+      world.select(room.track)
       ui.lobby(room, id)
       break
     case 'results':
@@ -134,7 +135,7 @@ function show(view) {
       break
     case 'race':
       $('menu').replaceChildren()
-      tracks[1].currentTime = 0
+      score.prepare(trackFor(race.track).soundtrack)
       break
   }
   music()

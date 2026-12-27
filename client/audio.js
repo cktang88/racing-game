@@ -29,13 +29,14 @@ function effectsCurve() {
 // All effects use the Web Audio clock. Only unlock() needs a user gesture.
 export function createAudio() {
   let ctx, master, noise, motor, wind, tires, exhaust, exhaustGain, contacts
-  let muted = false,
+  let level = 0.88,
+    muted = false,
     turbo = false,
     gear = 0
   const shiftAt = [13, 23, 34, 46, 60, 78]
 
   function volume() {
-    if (ctx) master.gain.setTargetAtTime(muted || document.hidden ? 0 : 0.7, ctx.currentTime, 0.02)
+    if (ctx) master.gain.setTargetAtTime(muted || document.hidden ? 0 : 0.7 * level, ctx.currentTime, 0.02)
     if (muted || document.hidden) contacts?.stop()
   }
 
@@ -109,6 +110,7 @@ export function createAudio() {
       for (const layer of [motor, wind, tires]) layer.input.start()
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
+    return ctx
   }
 
   function sweep(type, from, to, duration, level) {
@@ -214,7 +216,8 @@ export function createAudio() {
     impact,
     update,
     stop,
-    mute(value) {
+    mute(value, effectsLevel = 0.88) {
+      level = effectsLevel
       muted = value
       volume()
     }
