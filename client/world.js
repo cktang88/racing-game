@@ -1,3 +1,4 @@
+import { roadLight } from './road-light.js'
 import { frameBudget } from './frame-budget.js'
 import { lens } from './lens.js'
 import { createFilm } from './film.js'
@@ -74,10 +75,14 @@ export function createWorld(canvas, gpu) {
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.enabled = !software
   const stage = createStage(scene, skyLight, sun, software)
+  const paintLight = roadLight(() => {
+    invalid = true
+  })
   let hazards, weapons
   function select(id) {
     track = trackFor(id)
     stage.select(track)
+    paintLight.select(track)
     invalid = true
   }
   const game = new T.Group()
@@ -422,6 +427,7 @@ export function createWorld(canvas, gpu) {
     if (race) drive(race, me, stage.elapsed, dt)
     else garage(stage.elapsed, dt, editing)
     stage.update(dt, focus, camera, race, me, scale, calm)
+    paintLight.update(race ? cars : showcase, me?.s ?? -56)
     optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race)
     if (gpu) gpu.render(scene, camera, dt, optics)
     else film(scene, camera, optics, scale)

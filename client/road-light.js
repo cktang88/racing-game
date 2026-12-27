@@ -1,0 +1,123 @@
+import { CompressedCubeTexture, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three'
+
+// Real surroundings captured from car height. Each 384 x 128 row contains
+// six faces at four GGX roughness levels. Keep just ONE 128 KiB cubemap
+// resident on the GPU and reuse its storage as the car rounds the circuit.
+const size = 64,
+  stride = size * 6,
+  rows = size * 2,
+  area = stride * rows
+const linear = Uint16Array.from({ length: 256 }, (_, i) => {
+  const c = i / 255
+  return Math.round(4095 * (c < 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+})
+const srgb = Uint8Array.from({ length: 4096 }, (_, i) => {
+  const c = i / 4095
+  return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055))
+})
+
+export function localProbe(pixels, length) {
+  const count = pixels.length / (area * 4)
+  if (!Number.isInteger(count) || count < 2 || !(length > 0)) throw new Error('Invalid circuit light map')
+  const levels = []
+  const faces = Array.from({ length: 6 }, (_, face) => {
+    const mipmaps = []
+    let y = 0
+    for (let width = size; width >= 8; width >>= 1) {
+      const data = new Uint8Array(width * width * 4)
+      const frame = { data, width, height: width }
+      levels.push({ data, width, start: 4 * (y * stride + face * width) })
+      mipmaps.push(frame)
+      y += width
+    }
+    return { width: size, height: size, mipmaps }
+  })
+  const texture = new CompressedCubeTexture(faces, RGBAFormat, UnsignedByteType)
+  texture.name = 'Circuit reflections'
+  texture.colorSpace = SRGBColorSpace
+  texture.isPMREMTexture = true
+  let previous = -1
+  function update(distance) {
+    // Quantize movement to 1/64 of the distance between probes. A stationary
+    // grid or menu therefore doesn't upload a texture on every frame.
+    const cycle = count * 64
+    const u = ((Math.round((distance * cycle) / length) % cycle) + cycle) % cycle
+    if (u === previous) return false
+    previous = u
+    const first = Math.floor(u / 64)
+    const a = first * area * 4,
+      b = ((first + 1) % count) * area * 4
+    const weight = u % 64
+    for (const { data, width, start } of levels) {
+      let j = 0
+      for (let y = 0; y < width; y++) {
+        let k = start + y * stride * 4
+        const end = k + width * 4
+        for (; k < end; k++) {
+          data[j++] = srgb[(linear[pixels[a + k]] * (64 - weight) + linear[pixels[b + k]] * weight + 32) >> 6]
+        }
+      }
+    }
+    texture.needsUpdate = true
+    return true
+  }
+  return { texture, update }
+}
+
+async function loadCircuit(track) {
+  const image = new Image()
+  image.src = '/light/' + track.id + '-street.webp'
+  await image.decode()
+  if (image.width !== stride || image.height % rows) throw new Error('Invalid light map dimensions')
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(image, 0, 0)
+  return localProbe(ctx.getImageData(0, 0, canvas.width, canvas.height).data, track.length)
+}
+
+export function roadLight(refresh, load = loadCircuit) {
+  let track, probe, active
+  const brightness = new WeakMap()
+  async function select(next) {
+    if (next === track) return
+    track = next
+    probe?.texture.dispose()
+    probe = active = null
+    try {
+      const pending = await load(next)
+      if (next !== track || probe) {
+        pending.texture.dispose()
+        return
+      }
+      probe = pending
+      active = null
+      refresh()
+    } catch {
+      // The wider environment stays in use if an optional light map is
+      // unavailable, e.g. in a partially cached installation.
+    }
+  }
+  function bind(car) {
+    for (const material of car.userData.polished) {
+      if (!brightness.has(material)) brightness.set(material, material.envMapIntensity)
+      // The bake leaves headroom for sun glare and signs in the compressed
+      // atlas. Restore the light scale when attaching it to physical paint.
+      const gain = track.id === 'nami' ? 3.65 : track.id === 'caldera' ? 2.19 : 1.95
+      const texture = probe?.texture ?? null
+      if (material.envMap === texture) continue
+      material.envMap = texture
+      material.envMapIntensity = brightness.get(material) * (texture ? gain : 1)
+      material.needsUpdate = true
+    }
+  }
+  function update(carOrGrid, distance) {
+    probe?.update(distance)
+    if (active === carOrGrid) return
+    active = carOrGrid
+    if (Array.isArray(active)) for (const car of active) bind(car)
+    else bind(active)
+  }
+  return { select, update }
+}

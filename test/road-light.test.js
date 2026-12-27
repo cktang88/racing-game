@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { MeshStandardMaterial } from 'three'
+import { localProbe, roadLight } from '../client/road-light.js'
+
+const stride = 384,
+  pixels = stride * 128 * 4
+const cube = () => {
+  const data = new Uint8Array(pixels * 2)
+  data.fill(255, pixels)
+  return localProbe(data, 200)
+}
+test('road light blends adjacent stations in linear light and crosses the line continuously', () => {
+  const { texture, update } = cube()
+  assert.equal(texture.isPMREMTexture, true)
+  const sample = distance => {
+    update(distance)
+    return texture.image[1].mipmaps[0].data[0]
+  }
+  assert.equal(sample(0), 0)
+  assert.equal(sample(50), 188)
+  assert.equal(sample(100), 255)
+  assert.equal(sample(150), 188)
+  assert.equal(sample(200), 0)
+  assert.equal(sample(-50), 188)
+  const version = texture.version
+  assert.equal(update(-50.1), false)
+  assert.equal(texture.version, version)
+  assert.equal(texture.image.length, 6)
+  for (const face of texture.image) {
+    assert.deepEqual(
+      face.mipmaps.map(m => m.width),
+      [64, 32, 16, 8]
+    )
+    for (const { data } of face.mipmaps) assert.ok(data.every(c => c === 188))
+  }
+  assert.throws(() => localProbe(new Uint8Array(7), 100))
+})
+test('the cubemap atlas preserves six face offsets and each roughness level', () => {
+  const data = new Uint8Array(pixels * 2)
+  for (let f = 0; f < 6; f++) {
+    let y = 0
+    for (let w = 64; w >= 8; w >>= 1) {
+      for (let i = 0; i < w; i++) {
+        const k = 4 * ((y + i) * stride + f * w)
+        data.fill(f * 28 + w, k, k + 4 * w)
+      }
+      y += w
+    }
+  }
+  const { texture, update } = localProbe(data, 700)
+  update(0)
+  for (const [f, face] of texture.image.entries()) {
+    for (const { width, data } of face.mipmaps) assert.ok(data.every(c => c === f * 28 + width))
+  }
+})
+test('an older asset cannot replace the lighting of the selected track', async () => {
+  const waiting = new Map()
+  let refreshed = 0
+  const lights = roadLight(
+    () => refreshed++,
+    track => new Promise((resolve, reject) => waiting.set(track.id, { resolve, reject }))
+  )
+  const old = lights.select({ id: 'nami' })
+  const latest = lights.select({ id: 'lido' })
+  const day = cube(),
+    night = cube()
+  let released = 0
+  for (const p of [day, night]) p.texture.addEventListener('dispose', () => released++)
+  waiting.get('lido').resolve(day)
+  await latest
+  waiting.get('nami').resolve(night)
+  await old
+  assert.equal(refreshed, 1)
+  assert.equal(released, 1)
+  const m = new MeshStandardMaterial({ envMapIntensity: 1.34 })
+  const car = { userData: { polished: [m] } }
+  lights.update(car, 150)
+  assert.equal(m.envMap, day.texture)
+  assert.ok(m.envMapIntensity > 1.34)
+  const other = lights.select({ id: 'caldera' })
+  waiting.get('caldera').reject(new Error('Unavailable'))
+  await other
+  lights.update([car], 2)
+  assert.equal(released, 2)
+  assert.equal(m.envMap, null)
+  assert.equal(m.envMapIntensity, 1.34)
+})
