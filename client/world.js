@@ -71,6 +71,8 @@ export function createWorld(canvas, gpu) {
   const skyLight = new T.HemisphereLight()
   scene.add(skyLight, sun, sun.target)
   sun.castShadow = true
+  // Layer one retains off-camera casters in the local sun map.
+  sun.shadow.camera.layers.enable(1)
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.radius = 0.95
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 4, far: 120 })
@@ -431,7 +433,7 @@ export function createWorld(canvas, gpu) {
     invalid = false
     if (race) drive(race, me, stage.elapsed, dt)
     else garage(stage.elapsed, dt, editing)
-    stage.update(dt, focus, camera, race, me, scale, calm)
+    stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
     paintLight.update(race ? cars : showcase, me?.s ?? -56)
     optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race)
     if (gpu) gpu.render(scene, camera, dt, optics)

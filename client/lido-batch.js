@@ -118,6 +118,11 @@ function builder(name, kind, material, detail, palette) {
     mesh.userData.range = detail
     if (material.transparent) mesh.renderOrder = -2
     mesh.receiveShadow = material.isMeshStandardMaterial
+    // A tree behind the eye can still shade the car. Restrict sun
+    // casters to whole trunks, canopies and building envelopes.
+    mesh.castShadow =
+      !detail &&
+      (kind === 'bark' || kind === 'leaf' || kind === 'walls' || kind === 'roof' || kind === 'masonry')
     group.add(mesh)
     return mesh
   }
@@ -229,7 +234,8 @@ export function batches(group, materials) {
       projection = new T.Matrix4()
     // Keep the silhouette. Only railings, close branches and ground cover
     // depend on distance. Share these tests across both Three renderers.
-    return function update(time, dt, camera, scale = 1) {
+    return function update(time, dt, camera, scale = 1, sunMap = false) {
+      materials.shade.opacity = sunMap ? 0.24 : 0.61
       if (!camera) return
       materials.surf.map.offset.x = 0.048 * time
       materials.surf.opacity = 0.75 + 0.11 * sin(time * 2.48)
@@ -251,9 +257,12 @@ export function batches(group, materials) {
       for (const m of meshes) {
         const box = m.geometry.boundingBox,
           range = m.userData.range
-        m.visible =
+        const seen =
           (!range || box.distanceToPoint(camera.position) < range * (scale < 0.8 ? 0.68 : 1)) &&
           (!camera.isPerspectiveCamera || frustum.intersectsBox(box))
+        const shade = sunMap && m.castShadow && box.distanceToPoint(camera.position) < 81
+        m.visible = seen || shade
+        m.layers.set(seen ? 0 : 1)
       }
     }
   }

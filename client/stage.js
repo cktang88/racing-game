@@ -111,9 +111,9 @@ export function createStage(scene, skyLight, sun, software) {
     else if (desert) direction.fromArray(CALDERA_SUN)
     else direction.fromArray(LIDO_SUN)
   }
-  function update(dt, focus, camera, race, me, scale = 1, calm = false) {
+  function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {
     time.value += dt
-    animate?.(time.value, dt, camera, scale)
+    animate?.(time.value, dt, camera, scale, sunMap)
     group.userData.cullRoad(camera)
     group.userData.signals(race?.gridTicks, camera, time.value)
     group.userData.gravel?.(camera)
