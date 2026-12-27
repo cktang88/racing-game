@@ -18,7 +18,8 @@
     "test:solo": "node scripts/solo.mjs",
     "test:menus": "node scripts/menus.mjs",
     "test:webgpu": "node scripts/webgpu.mjs",
-    "test:network": "node scripts/network.mjs"
+    "test:network": "node scripts/network.mjs",
+    "perf": "node scripts/performance.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.0",
