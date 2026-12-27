@@ -17,6 +17,19 @@ function close(actual, expected, tolerance = 1e-6) {
   assert.ok(Math.abs(actual - expected) <= tolerance, `expected ${expected} ± ${tolerance}, got ${actual}`)
 }
 
+test('the wheel droops only as it clears the road and reaches full extension in flight', () => {
+  const car = driver({ air: 1 })
+  const state = suspension()
+  solveChassis(state, car, 0, DT)
+  const travel = lift => {
+    car.lift = lift
+    return wheelMotion(state, car, 1, 1.41, 0.35).travel
+  }
+  close(travel(0), 0)
+  assert.ok(travel(0.045) < 0 && travel(0.045) > -0.045)
+  close(travel(2.5), -0.048)
+})
+
 test('rolling speed follows tyre radius, braking reduces spin and a drift spins up the rear axle', () => {
   const car = driver({ v: 28 })
   const state = suspension()

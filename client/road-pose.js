@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import { JUMP, PAD } from '../shared/surfaces.js'
 
 const up = new Vector3(0, 1, 0)
@@ -41,7 +41,11 @@ export function alignToRoad(model, c, p, track) {
   data.roadHeading = p.heading
   data.roadPitch = gradeAt(p, c.x)
   data.clearance = 0.002 + plateHeight(track, c)
-  let pitch = ramp ? gradeAt(p, c.x, slope) : data.roadPitch + c.tilt
+  // A hop changes the velocity vector in one tick. Pitch the body
+  // progressively as the rear wheel leaves the road. At 1.7 metres
+  // the entire car is clear and a ramp launch keeps its deck angle.
+  const tilt = c.air ? c.tilt * MathUtils.smoothstep(c.lift, 0, JUMP.height) : c.tilt
+  let pitch = ramp ? gradeAt(p, c.x, slope) : data.roadPitch + tilt
   if (!c.route && !c.air && c.lift < 0.4) {
     for (const feature of track.ramps) {
       const d = JUMP.run - track.gap(feature.s - c.s)

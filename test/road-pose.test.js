@@ -3,6 +3,8 @@ import test from 'node:test'
 import { Object3D, Vector3 } from 'three'
 import { alignToRoad } from '../client/road-pose.js'
 import { axles } from '../client/car-curves.js'
+import { createRace, DT, stepRace } from '../shared/sim.js'
+import { solveChassis, suspension, wheelMotion } from '../shared/vehicle.js'
 import { JUMP } from '../shared/surfaces.js'
 import { TRACKS } from '../shared/track.js'
 
@@ -86,5 +88,42 @@ test('front wheels climb first and the contact patch follows every raised deck u
       c.air = 1.1
       alignToRoad(root, c, track.sample(c.s, c.x), track)
       assert.equal(root.userData.shadow.visible, false)
+    }
+})
+
+test('hops pitch smoothly and clear the road even with the trike rear axle and suspension droop', () => {
+  const root = rig()
+  for (const track of Object.values(TRACKS))
+    for (const v of [0, 30, 60]) {
+      const race = createRace([{ id: 'd', chassis: 'trike' }], track.id)
+      const car = Object.assign(race.cars[0], { s: 870, x: 5, v, item: 'hop' })
+      const chassis = suspension()
+      let last = 0,
+        peak = 0
+      for (let i = 0; i < 80; i++) {
+        stepRace(race, { d: { use: i === 0, brake: !v } })
+        const p = track.sample(car.s, car.x)
+        alignToRoad(root, car, p, track)
+        solveChassis(chassis, car, p.curvature, DT)
+        const tilt = root.rotation.x - root.userData.roadPitch
+        assert.ok(Math.abs(tilt - last) < 0.06)
+        last = tilt
+        peak = Math.max(peak, tilt)
+        if (!car.air) break
+        assert.ok(!root.userData.shadow.visible)
+        for (const [x, z] of [
+          [0, 2.05],
+          [-1.038, axles[0]],
+          [1.038, axles[0]]
+        ]) {
+          const { travel } = wheelMotion(chassis, car, x, z, 0.399)
+          const wheel = new Vector3(x, travel, z).applyQuaternion(root.quaternion).add(root.position)
+          const s = station(track, wheel, car)
+          const gap = wheel.y - track.sample(s).y
+          // Allow the same grade tolerance as a grounded wheel at touchdown.
+          assert.ok(gap > (i === 0 ? 0.1 : -0.023), track.id + ' tick ' + i + ' gap ' + gap)
+        }
+      }
+      assert.ok(peak > 0.1 && !car.air)
     }
 })

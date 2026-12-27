@@ -4,7 +4,7 @@ import { Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { alignToRoad } from '../client/road-pose.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { CUT_CENTER, TRACKS } from '../shared/track.js'
-import { createRace, DT, predictCar } from '../shared/sim.js'
+import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
 
 const views = ['chase', 'close', 'wide']
 const aspects = [16 / 9, 390 / 844, 1 / 3]
@@ -99,6 +99,7 @@ test('the close lens survives a hard first tick of a hop beside the Lido ramp', 
     s: 988.53,
     x: -4.73,
     v: 43,
+    air: 1.07,
     lift: 0.196,
     tilt: 0.263,
     yaw: 0.109,
@@ -107,7 +108,23 @@ test('the close lens survives a hard first tick of a hop beside the Lido ramp', 
   })
   const { project, update } = fixture(track, 16 / 9, 'close')
   update(c)
-  assert.ok(project(0, 0.05, 2.34).y > -1)
+  assert.ok(project(0, 0.05, 2.34).y > -0.96)
+})
+
+test('a hop from rest keeps the trike tyre in both rear shots', () => {
+  const track = TRACKS.lido
+  const race = createRace([{ id: 'd', chassis: 'trike', aero: 'sport' }], track.id)
+  const car = Object.assign(race.cars[0], { s: 870, x: 5, item: 'hop', v: 0 })
+  const cameras = ['chase', 'close'].map(view => fixture(track, 16 / 9, view))
+  for (let i = 0; i < 66; i++) {
+    stepRace(race, { d: { use: i === 0, brake: true } })
+    if (!i) assert.ok(car.tilt > 0.35 && car.air)
+    for (const { project, update } of cameras) {
+      update(car)
+      // Lower rear corner of the trike tyre silhouette used for camera fitting.
+      assert.ok(project(0, 0.028, 2.487).y > -0.96, 'tick ' + i)
+    }
+  }
 })
 
 test('reduced motion bypasses steering roll, boost and crash shake, including the countdown', () => {

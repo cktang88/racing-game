@@ -102,5 +102,7 @@ export function wheelMotion(state, car, x, z, radius) {
   const speed = Math.hypot(longitudinal, lateral)
   const spin = car.braking ? 0.82 : car.drifting && z > 0 ? 1.22 : car.muddy ? 1.14 : 1
   const compression = Math.abs(car.x + x) > 8.4 ? 0.032 : 0
-  return { steering, omega: (speed * spin) / radius, travel: car.air ? -0.048 : compression }
+  // Unload the wheel over the first 12 cm and retract it before touchdown.
+  const travel = car.air ? -Math.min(0.048, car.lift * 0.4) : compression
+  return { steering, omega: (speed * spin) / radius, travel }
 }
