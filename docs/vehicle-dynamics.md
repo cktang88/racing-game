@@ -1,0 +1,22 @@
+# How the cars handle
+
+The goals are a quick response to one key, a controllable slide and immediate recovery from an impact. A full race lasts about a minute. We use the road tangent to handle the basic arc of the turn and simulate the forces of changing a line relative to that arc. This lets players approach a 35 m corner at 180 km/h and fight for a pickup with one hand free.
+
+## Simulation references and decisions
+
+| Source | What it models | Decision here |
+| --- | --- | --- |
+| [iRacing's V7 tire model](https://www.iracing.com/physics-modeling-ntm-v7-info-plus/) | Detailed behavior of tread rubber and the forces that develop at the track surface | Keep progressive breakaway and grip recovery. Skip temperature history during a one-minute heat. |
+| [Assetto Corsa](https://store.steampowered.com/app/244210/) and [Competizione](https://store.steampowered.com/app/805550/) | Grip, suspension, driver aids, wear and track conditions | Weight transfer moves the body. Mud reduces attainable lateral force and speed. Every starter gets fresh tyres. |
+| [BeamNG.drive](https://www.beamng.com/game/) and [Wreckfest](https://store.steampowered.com/app/228380/) | Deformable vehicles and damage | Short contact impulses and separating forces keep passing lanes open. Repairs and permanent mechanical damage would prolong a novice's first mistake. |
+| [NVIDIA PhysX vehicles](https://archive.docs.nvidia.com/gameworks/content/gameworkslibrary/physx/guide/Manual/Vehicles.html) | Sprung masses, per-wheel contact, slip, steering geometry | Use four virtual load points and rolling radii. Sample the known track and ramp profiles analytically. All cosmetic wheel counts share the same collision and grip rules. |
+| [Unity suspension](https://docs.unity3d.com/Manual/wheel-colliders-suspension.html) and [friction curves](https://docs.unity3d.com/Manual/wheel-colliders-friction.html) | Spring and damper response, peak grip and sliding friction | Step a damped spring at each corner. Allow a little overshoot at landing. Limit lateral response past peak slip. |
+| [Vehicle Physics Pro tyre curves](https://vehiclephysics.com/blocks/tires/) | Force as a function of slip velocity | Use relative speed in m/s. Reduce rear grip during drift and blend in countersteer. |
+
+## Boundaries of the model
+
+The 60 Hz server and predicted driver share [traction and yaw](../shared/vehicle.js). Steering requests a lateral velocity. The front and rear axles respond to the difference between requested and actual velocity with a saturating force curve. Acceleration transfers grip toward the rear. The damped yaw response tracks movement, steer and breakaway. One driving line can shorten the corner by up to 6%. Assisted guidance progressively nudges an idle car away from the outside rail. All players and bots use those rules.
+
+The car body and visible wheels respond on the client. Four damped corners support a nominal 1,240 kg body. Each wheel uses its own radius and position relative to the turn, including steering geometry for the inside wheel. Wheelspin, suspension travel, brake dive and kerb rumble are visual. Landing excites the springs once. The local driver uses animated wheel meshes, with simplified integrated wheels for the opponents. A hover body uses the same underlying ground contacts.
+
+This arcade model omits a free rigid-body chassis, tyre temperature, clutch, differential and fuel simulation. Its force limits are tuned for the compressed track and are unsuitable for predicting a real car's stopping distance.

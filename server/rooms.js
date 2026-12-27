@@ -55,6 +55,7 @@ function frame(room) {
     type:'frame', ticks, time:race.time,
     cars: race.cars.map(c=>({
       s:round(c.s), x:round(c.x), v:round(c.v), vx:round(c.vx),
+      yaw:round(c.yaw), yawRate:round(c.yawRate), lat:round(c.lat), long:round(c.long),
       steer:round(c.steer), boost:round(c.boost), bot:c.bot,
       boosting:c.boosting, drifting:c.drifting, braking:c.braking, drafting:c.drafting,
       active:c.active, item:c.item, shield:round(c.shield), hit:round(c.hit),

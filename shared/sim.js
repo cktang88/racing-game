@@ -1,3 +1,4 @@
+import { traction } from './vehicle.js'
 import { LENGTH, HALF_WIDTH, sample } from './track.js'
 
 export const GRID = 8
@@ -86,7 +87,7 @@ export function createRace(players = []) {
       power: Object.keys(POWERS)[i % 3], bot: true
     }
     return {
-      ...pilot, s: -distance, x, v: 0, vx: 0, steer: 0, boost: 60,
+      ...pilot, s: -distance, x, v: 0, vx: 0, yaw: 0, yawRate: 0, lat: 0, long: 0, steer: 0, boost: 60,
       boosting: false, braking: false, drifting: false, drafting: false,
       active: false, item: null, shield: 0, hit: 0, turbo: 0,
       driftTime: 0, immunity: 0, railTime: 0, using: false, onPad: false, finish: null,
@@ -109,7 +110,7 @@ function proximity(car, rivals, leader) {
     const ds = gap(other.s - car.s)
     const dx = Math.abs(other.x - car.x)
     if (ds * ds + dx * dx < 12 * 12) near = true
-    if (car.v > 14 && ds > 3 && ds < 32 && dx < 3.1) car.drafting = true
+    if (car.v > 14 && ds > 3 && ds < 45 && dx < 3.6) car.drafting = true
   }
   if (car.power === 'pack') car.active = near
   if (car.power === 'pursuit') car.active = leader - car.s > 8
@@ -183,16 +184,12 @@ export function predictCar(car, input = {}, dt = DT) {
   const target = (cruise * pace * (car.muddy ? 0.75 : 1) + (car.boosting ? 15 : 0)) *
     (onRail ? 0.92 : 1) * (car.hit ? 0.78 : 1)
   const acceleration = car.boosting ? 40 : 17
+  const oldSpeed = car.v
   car.v = car.braking ? decay(car.v, 36 * dt)
     : car.v + clamp(target - car.v, (car.muddy ? -38 : -25) * dt, acceleration * dt)
 
   // Shorten the line on the inside edge, bounded on tight corners.
-  const slip = clamp(k * car.v * car.v * 0.125, -5.9, 5.9)
-  // Ease an idle driver away from the outer rail without taking over when
-  // they're actively choosing a line or fighting centrifugal slip.
-  const assist = Math.sign(car.x) * Math.max(0, Math.abs(car.x) - 3.5) * (1 - Math.abs(car.steer))
-  const laneSpeed = car.steer * (car.drifting ? 6.7 : 10) - slip - assist
-  car.vx += (laneSpeed * Math.min(1, car.v / 15) - car.vx) * (1 - Math.exp(-11 * dt))
+  traction(car, k, (car.v - oldSpeed) / dt, dt)
   car.x += car.vx * dt
   if (Math.abs(car.x) > EDGE) {
     car.x = Math.sign(car.x) * EDGE
