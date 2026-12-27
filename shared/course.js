@@ -134,8 +134,11 @@ export function routeGuide(car, track) {
   if (!cut) return 0
   const near = track.gap(cut.start - car.s)
   if (near < 0 || near > 16) return 0
-  const side = car.x * cut.side - FORK_X
-  return cut.side * (side >= 0 ? 1 : -1) * Math.max(0, 1.65 - Math.abs(side)) * 3.6
+  // A drifting car can cross the divider before reaching the fork. Nudge
+  // toward its projected lane, leaving the choice at the line to advanceAlong.
+  const approachTime = Math.min(0.4, near / Math.max(15, car.v))
+  const side = car.x * cut.side - FORK_X + 0.9 * car.vx * cut.side * approachTime
+  return cut.side * (side >= 0 ? 1 : -1) * Math.max(0, 1.95 - Math.abs(side)) * 3.6
 }
 
 export function onBoundary(car, track) {

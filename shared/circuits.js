@@ -24,7 +24,7 @@ const lido = [
 // Each strip is 8 m by 3.2 m. Mix late apexes with wider exit lines.
 const PADS = [
   { s: 66, x: 4.8 },
-  { s: 392, x: -4.8 },
+  { s: 370, x: -4.4 },
   { s: 661, x: -5.8 },
   { s: 1068, x: 4.7 },
   { s: 1444, x: -5.1 }
@@ -178,7 +178,7 @@ export const circuits = {
     pads: [
       [80, 0],
       [278, -5],
-      [448, -3],
+      [371, -5.5],
       [637, 3],
       [822, -4],
       [1016, 2],

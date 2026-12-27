@@ -21,6 +21,9 @@ export { MODELS, POWERS } from './powers.js'
 export { ITEMS } from './items.js'
 export const { pads: PADS, ramps: RAMPS, dirt: MUD } = TRACKS.lido
 const PILOTS = ['Luca', 'Nova', 'Jett', 'Remi', 'Sol', 'Kira', 'Enzo', 'Aya']
+// Fixed pace per driver, independent of lap, position and player speed.
+const PACE = [0.96, 0.99, 0.923, 0.95, 1, 0.885, 0.96, 0.901]
+const NAMI_PACE = [0.96, 0.99, 0.923, 0.95, 1, 0.898, 0.96, 0.884]
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n))
 const decay = (n, dt) => Math.max(0, n - dt)
 function standings(cars) {
@@ -47,16 +50,18 @@ export function createRace(players = [], trackId = 'lido') {
     bot: false
   }))
   const paints = COLORS.filter(color => !pilots.some(p => p.color === color))
-  // Put the first humans in the middle row, with rivals in view.
+  // On Nami the front row starts closer to its preferred lanes, leaving
+  // room for a launch through the centre from the middle row.
+  const nami = track.id === 'nami'
   const grid = [
     [0, 12],
     [-5, 12],
     [5, 12],
     [2.5, 19],
     [-2.5, 19],
-    [-5, 5],
-    [5, 5],
-    [0, 5]
+    [nami ? 5 : -5, 5],
+    [nami ? -5 : 5, 5],
+    [nami ? 2.6 : 0, 5]
   ]
   const cars = grid.map(([x, distance], i) => {
     const pilot = pilots[i] ?? {
@@ -289,15 +294,25 @@ function botInput(race, car, i) {
     if (ds > 0 && ds < 34 && Math.abs(prop.x - aim) < prop.radius + 1.2)
       aim = prop.x - Math.sign(prop.x) * (prop.radius + 1.7)
   }
-  const steer = clamp((aim - car.x) * 0.34 + k * (car.route ? 6 : 22), -1, 1)
+  const nami = track.id === 'nami'
+  if (nami && car.s < 20) aim += 0.4 * (1 - Math.max(0, car.s / 20)) * (car.x - aim)
+  let steer = clamp((aim - car.x) * 0.34 + k * (car.route ? 6 : 22), -1, 1)
+  // Sol spends boost early and aims for the next apex on Nami's main
+  // road. Keep ordinary steering at launch and on narrow shortcuts.
+  const apex = nami && i === 4
+  if (apex && car.s > 10 && !car.route) {
+    const turn = track.sample(car.s + 12).curvature
+    const line = 0.28 * (clamp(290 * turn, -3.8, 3.8) - car.x) + 30 * turn
+    steer = clamp(Math.abs(turn) < 0.003 ? line * 0.87 + steer * 0.13 : line, -1, 1)
+  }
   const window = (time + i * 1.7) % 5
   return {
     steer,
-    // Fixed pace per driver. No lap, finishing position or player-speed input.
-    pace: [0.96, 0.99, 0.923, 0.95, 1, 0.885, 0.96, 0.901][i],
+    pace: (nami ? NAMI_PACE : PACE)[i],
     gas: i % 2 === 0,
-    boost: (time < 1.65 && i === 6) || ((window < 1.1 || track.length * LAPS - car.s < 95) && car.v > 30),
-    drift: i % 2 === 0 && (i === 4 || window > 3) && Math.abs(k) > 0.01,
+    boost:
+      apex || (time < 1.65 && i === 6) || ((window < 1.1 || track.length * LAPS - car.s < 95) && car.v > 30),
+    drift: apex || (i % 2 === 0 && (i === 4 || window > 3) && Math.abs(k) > 0.01),
     use: !!car.item && window > 1.6 && !car.hit
   }
 }
