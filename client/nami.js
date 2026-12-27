@@ -1,5 +1,6 @@
 import { nightWheel, lanternTower, interchange } from './nami-landmarks.js'
 import { skyline, residential } from './nami-city.js'
+import { onQuay, quay } from './nami-quay.js'
 import { port } from './nami-docks.js'
 import { frame, at, shipyard, clearance, seeded } from './nami-batch.js'
 import { signUV } from './nami-graphics.js'
@@ -17,12 +18,25 @@ function piers(b, track) {
     const p = track.sample(s, 0, route)
     const h = p.heading,
       y = p.y
-    const f = frame([p.x, 0, p.z], h)
+    const yard = onQuay(p.x, p.z, 3)
+    const floor = yard ? quay.y : 0
+    const f = frame([p.x, floor, p.z], h)
     const w = route ? 1.3 : 2,
-      top = y - 1.12
+      top = y - 1.12 - floor
     const color = route ? pink : aqua
-    box(f(0, 0.52, 0), w * 3.9, 2, w * 3, 0x394259, h)
-    box(f(0, 1.38, 0), w * 3.5, 0.44, w * 2.85, 0x8090a2, h)
+    if (yard) {
+      box(f(0, 0.28, 0), w * 2.72, 0.65, w * 2.03, 0x424862, h)
+      box(f(0, 0.64, 0), w * 2.74, 0.123, w * 2.05, 0xe99b52, h)
+      box(f(0, 0.86, 0), w * 2.61, 0.355, w * 1.92, 0x677183, h)
+      for (const sign of [-1, 1]) {
+        box(f(0, 1.01, sign * w * 0.721), w * 1.55, 0.08, 0.45, 0x1f2736, h)
+        box(f(0, 1.16, sign * w * 0.695), w * 1.09, 0.22, 0.24, 0xffdb9b, h, 'flat', 2.05)
+        halo(f(0, 1.19, sign * w * 0.75), w * 4.35, 3.1, amber, sign === 1 ? h : h + Math.PI, 0.65)
+      }
+    } else {
+      box(f(0, 0.52, 0), w * 3.9, 2, w * 3, 0x394259, h)
+      box(f(0, 1.38, 0), w * 3.5, 0.44, w * 2.85, 0x8090a2, h)
+    }
     box(f(0, (top + 1) / 2, 0), w * 1.68, top - 0.86, w, 0x70849b, h)
     for (const side of [-1, 1]) {
       const x = side * (route ? 1.96 : 5.2)
@@ -30,7 +44,14 @@ function piers(b, track) {
       box(f(side * w * 0.7, (top + 1) / 2, 0), 0.34, top - 0.9, w * 1.17, ink, h)
       box(f(side * w * 0.89, 1.65, 0), 0.23, 0.12, w * 1.02, color, h, 'flat', 1.6)
       halo(f(side * w * 0.96, 1.65, 0), 6, 4, color, h + (side * Math.PI) / 2, 0.6)
-      reflect(f(side * w * 1.7, 0.06, 0), 4, 12, color, h - (side * Math.PI) / 2, 0.36)
+      reflect(
+        f(side * w * (yard ? 1.38 : 1.7), 0.06, 0),
+        4,
+        yard ? 5.2 : 12,
+        color,
+        h - (side * Math.PI) / 2,
+        yard ? 0.16 : 0.36
+      )
     }
     box(f(0, top - 0.31, 0), route ? 5.7 : 12.4, 0.86, w * 1.11, 0x8891a7, h)
   }

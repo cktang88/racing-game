@@ -6,6 +6,7 @@ import { readProbe } from './probe.js'
 import { buildCourse } from './coast.js'
 import { addScenery } from './scenery.js'
 import { addCaldera } from './caldera.js'
+import { addQuay } from './nami-quay.js'
 import { addNami } from './nami.js'
 import { wetReflections } from './wet-reflections.js'
 import { wetWeather } from './wet-weather.js'
@@ -95,6 +96,7 @@ export function createStage(scene, skyLight, sun, software) {
     animate = night
       ? addNami(group, track, reflections.source)
       : (desert ? addCaldera : addScenery)(group, track, software)
+    if (night) addQuay(group)
     fans = addFans(group, track)
     mirror = night ? wetMirrors(group, track) : null
     if (!software) setEnvironment(scene, group, group.environment)

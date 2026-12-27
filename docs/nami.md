@@ -77,3 +77,17 @@ I checked the road from the chase camera on Chromium’s software WebGL and WebG
 ### Wet-weather references
 
 Sébastien Lagarde’s [photographs of wet streets](https://seblagarde.wordpress.com/2012/12/10/observe-rainy-world/) show the differences between [rough surfaces](https://seblagarde.wordpress.com/wp-content/uploads/2012/11/nightreflectionrough.png), [moving headlights](https://seblagarde.wordpress.com/wp-content/uploads/2012/11/nightreflection1.png) and [changes in viewing angle](https://seblagarde.wordpress.com/wp-content/uploads/2012/12/anisotropicreflection.png). His notes on [rain](https://seblagarde.wordpress.com/2012/12/27/water-drop-2a-dynamic-rain-and-its-effects/), [ripples](https://seblagarde.wordpress.com/2013/01/03/water-drop-2b-dynamic-rain-and-its-effects/), [wet materials](https://seblagarde.wordpress.com/2013/03/19/water-drop-3a-physically-based-wet-surfaces/), [surface controls](https://seblagarde.wordpress.com/2013/04/14/water-drop-3b-physically-based-wet-surfaces/) and [reflection techniques](https://seblagarde.wordpress.com/2013/09/08/water-drop-4a-reflecting-wet-world/) informed the material and camera tests. The procedural surfaces use original code and the road textures already in the game.
+
+## Under the Container Row shortcut
+
+The blue area to the left at 391 m was a single steel face stretched over 186.5 × 159.5 m. The support lights and footings were buried in the loading apron. The new surface shares the road's tiling normals and wetness with a separate UV set for concrete, handling bays, service lanes, joints and apron lighting. See [the quay](../client/nami-quay.js) and [Hangar Concrete Floor credits](../public/garage/credits.txt). The four rails pass directly under the crane bogies. Fifteen columns have raised concrete and steel plinths with amber lamps on the leading faces.
+
+For the offline light bake, export the geometry and run the following commands with the [workshop dependencies](workshop.md#rebuild-the-light-maps) and DejaVu Sans Condensed Bold installed. `QUAY_FONT` accepts a font file path. The deck, cranes, pier geometry and cargo cast shadows in the baked texture. The irradiance pass uses 40 samples per point, with separate visibility estimates for area lights. Moving traffic has no effect on this map.
+
+```sh
+node scripts/quay-geometry.mjs
+python3 scripts/bake-quay.py
+node --test test/quay.test.js
+```
+
+A clearance sweep found zero intrusions into the playable corridor at 3,564 samples. At eight 912 × 547 WebGL camera poses the change cost one draw call and 1,250 triangles per frame. A 1024 × 874 map costs 267,568 bytes in place of the initial 734,580. In the 391 m shortcut crop the average absolute channel change from that reduction was 2.11 on a 0–255 scale, measured where the initial change to the quay exceeded seven levels in any channel. The markings, concrete boundaries and plinth shadows remained visible in the driver view.

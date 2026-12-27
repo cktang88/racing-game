@@ -1,3 +1,4 @@
+import { craneRails, quay } from './nami-quay.js'
 import { frame } from './nami-batch.js'
 import { tile, signUV } from './nami-graphics.js'
 
@@ -233,7 +234,9 @@ export function port(b, clear, rand) {
   b.zone('East quay')
   const { box, drum, halo, reflect } = b
   box([150, 1.98, -139], 186, 5.6, 159, 0x424962)
-  box([150, 4.92, -139], 186.5, 0.61, 159.5, 0x727c91)
+  // The textured concrete surface at quay.y covers the recessed cap.
+  box([quay.x, 4.89, quay.z], quay.w, 0.56, quay.d, 0x626d85)
+  craneRails(b)
   box([150, 4.12, -139], 186.3, 0.53, 159.3, 0xbc6a33)
   for (let i = 0; i < 16; i++) {
     box([63 + i * 11.5, 2.04, -218.92], 1.77, 5.04, 1.2, dark)
