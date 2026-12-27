@@ -282,7 +282,7 @@ export function createWorld(canvas, gpu) {
     showcase.visible = false
     chase.aim(track, me, dt, t, race.gridTicks ?? (me.s < 0 ? -180 : null), calm, chaseView)
     phase.map.offset.x = (-0.48 * t) % 1
-    hazards.update(dt, race.obstacles, me)
+    hazards.update(dt, race.obstacles, me, camera.position)
     // Give each collectible first claim on its screen space. Nearby rivals
     // get the remaining slots ahead of cars farther down the road.
     const occupied = [],

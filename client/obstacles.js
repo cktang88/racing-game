@@ -46,7 +46,17 @@ function hardware(geometry, material) {
 }
 
 function moving(mesh, shape, kind) {
-  return { mesh, shape, kind, velocity: new T.Vector3(), axis: new T.Vector3(), omega: 0 }
+  return {
+    mesh,
+    shape,
+    kind,
+    material: mesh.material,
+    faded: null,
+    floor: 0,
+    velocity: new T.Vector3(),
+    axis: new T.Vector3(),
+    omega: 0
+  }
 }
 
 // Height of the road above the initial tangent plane, sampled ahead in
@@ -110,7 +120,10 @@ function restore(slot) {
   shadow.visible = true
   shadow.position.set(0, 0.01, 0)
   shadow.rotation.set(0, slot.restYaw, 0)
-  for (const piece of parts) if (piece.shape) piece.mesh.visible = false
+  for (const piece of parts) {
+    piece.mesh.material = piece.material
+    piece.mesh.visible = !piece.shape
+  }
 }
 
 function launch(slot, speed, side, lateral) {
@@ -218,7 +231,38 @@ function animate(slot, dt) {
   shadow.rotation.x = Math.atan(parts[0].slope)
 }
 
+// A cone or a rotating slat can pass directly through the chase camera.
+// Fade only tumbling pieces approaching the lens. Keep the solid atlas
+// shared by every untouched obstacle, including the next lap's respawns.
+function clearLens(slot, lens, boom, point) {
+  for (const part of slot.parts) {
+    const { mesh, material } = part
+    const opacity =
+      boom > 0
+        ? T.MathUtils.smoothstep(
+            point.copy(mesh.position).applyMatrix4(slot.root.matrix).distanceTo(lens) / boom,
+            0.39,
+            0.8
+          )
+        : 1
+    mesh.visible = opacity > 0
+    if (!part.shape) slot.shadow.visible = mesh.visible && mesh.position.y - part.floor < 1.46
+    if (!mesh.visible || opacity === 1) {
+      mesh.material = material
+      continue
+    }
+    if (!part.faded) {
+      part.faded = material.clone()
+      part.faded.transparent = true
+      part.faded.depthWrite = false
+    }
+    mesh.material = part.faded
+    part.faded.opacity = opacity
+  }
+}
+
 export function makeProps(group, track, obstacles) {
+  const point = new T.Vector3()
   const surfaces = makeSurfaces(track.id === 'nami')
   const shadows = {}
   const plane = new T.PlaneGeometry().rotateX(-Math.PI / 2)
@@ -238,9 +282,10 @@ export function makeProps(group, track, obstacles) {
     if (slot.age >= 0 && event.source !== 'tire') return
     launch(slot, event.speed ?? car?.v ?? 40, event.side, car?.vx ?? 0)
   }
-  function update(dt, obstacles, me) {
+  function update(dt, obstacles, me, lens) {
     if (!me) return
     const eye = position(me)
+    const boom = lens ? eye.distanceTo(lens) : 0
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i],
         p = obstacles[i]
@@ -270,6 +315,7 @@ export function makeProps(group, track, obstacles) {
       const detail = d < 36 * 36 || slot.age >= 0
       slot.main.geometry = detail ? slot.model.near : slot.model.far
       slot.main.castShadow = d < 22 * 22
+      if (slot.age >= 0 && slot.parts.length) clearLens(slot, lens, boom, point)
       if (slot.prop.type === 'break' && slot.age >= 0) {
         for (const part of slot.parts) part.mesh.castShadow = slot.main.castShadow
       }
@@ -285,7 +331,10 @@ export function makeProps(group, track, obstacles) {
     }
   }
   function dispose() {
-    for (const slot of slots) slot.root.removeFromParent()
+    for (const slot of slots) {
+      for (const part of slot.parts) part.faded?.dispose()
+      slot.root.removeFromParent()
+    }
     for (const m of Object.values(models)) {
       m.near.dispose()
       m.far.dispose()
