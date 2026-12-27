@@ -1,0 +1,64 @@
+// Driven by scripts/webgpu.mjs using the game's HTML and rendering modules.
+import '@fontsource/barlow/latin-500.css'
+import '@fontsource/barlow/latin-700.css'
+import '@fontsource/barlow/latin-900.css'
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/barlow-condensed/latin-700-italic.css'
+import '@fontsource/barlow-condensed/latin-900-italic.css'
+import '@fontsource/barlow-condensed/latin-900.css'
+import '../client/style.css'
+import { createWorld } from '../client/world.js'
+import { graphics } from '../client/graphics.js'
+import { createRace, stepRace } from '../shared/sim.js'
+import { createHUD } from '../client/hud.js'
+import { home, tools } from '../client/menu.js'
+
+const el = id => document.getElementById(id)
+const canvas = el('scene')
+const gpu = await graphics(canvas)
+// SwiftShader can discard WebGPU's presentation surface before the browser
+// captures the DOM. Read the submitted canvas in this task and let Chromium
+// composite that exact frame under the game's HTML overlays.
+const frame = new Image()
+frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'
+canvas.after(frame)
+canvas.style.visibility = 'hidden'
+if (!gpu) throw new Error('No WebGPU adapter')
+const device = gpu.renderer.backend.device
+device.addEventListener('uncapturederror', e => console.error(e.error.message))
+if (location.search.includes('ao=1')) {
+  const hasFeature = gpu.renderer.hasFeature.bind(gpu.renderer)
+  gpu.renderer.hasFeature = f => f !== 'rg11b10ufloat-renderable' && hasFeature(f)
+}
+const world = createWorld(canvas, gpu)
+const race = createRace([{id:'me', name:'Vita', color:'#ffad05', power:'pack', decal:'sun'}])
+const me = race.cars[0]
+const hud = createHUD(el('hud'))
+world.customize(me)
+world.setup(race, me.id)
+el('loading').hidden = true
+home(me)
+let ticks = 0
+window.renderSample = async (count, quality, rematch) => {
+  const driving = count > 0
+  if (rematch) world.setup(race, me.id)
+  gpu.adapt(quality)
+  document.body.dataset.view = driving ? 'race' : 'home'
+  el('menu').hidden = el('wash').hidden = driving
+  el('hud').hidden = el('tags').hidden = !driving
+  tools(me, driving, false)
+  if (driving) {
+    for (let i=0; i<count; i++) {
+      ++ticks
+      stepRace(race, {me:{gas:true, boost:ticks>90 && ticks<185}})
+    }
+    hud.update(race, me, ticks)
+    world.render(1/60, race, me)
+  } else world.render(1/60)
+  frame.src = canvas.toDataURL()
+  if (frame.src.length < 60000) throw new Error('Empty WebGPU frame')
+  await frame.decode()
+  await device.queue.onSubmittedWorkDone()
+  await document.fonts.ready
+  return {calls:world.stats.render.calls, ticks, quality, item:me.item, height:me.lift}
+}

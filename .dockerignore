@@ -3,3 +3,8 @@ node_modules
 dist
 artifacts
 .env*
+
+docs
+test
+scripts
+*.md

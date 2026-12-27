@@ -1,0 +1,57 @@
+// Exercise all lighting tiers in a deterministic, single-frame render harness.
+import assert from 'node:assert/strict'
+import { mkdir, readFile } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const html = (await readFile('index.html','utf8')).replace('/client/main.js','/scripts/render.js')
+const directory = 'artifacts/gpu'
+await mkdir(directory,{recursive:true})
+const server = await createServer({
+  cacheDir: directory+'/cache',
+  plugins:[{
+    name:'render-sample',
+    configureServer(vite) {
+      vite.middlewares.use('/sample.html',(_req,res)=>{
+        res.setHeader('Content-Type','text/html')
+        res.end(html)
+      })
+    }
+  }],
+  server: {host:'127.0.0.1',port:3793,hmr:false},
+  optimizeDeps: {include:['three','three/webgpu','three/tsl',
+    ...['SSGI','GTAO','SSR','Godrays'].map(n=>'three/addons/tsl/display/'+n+'Node.js')]}
+})
+await server.listen()
+let browser
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    args:['--enable-unsafe-webgpu','--enable-unsafe-swiftshader','--use-angle=swiftshader',
+      '--enable-features=Vulkan','--use-vulkan=swiftshader','--disable-vulkan-surface']
+  })
+  const page = await browser.newPage({viewport:{width:1280,height:768}})
+  const errors = []
+  page.on('console', m => {
+    if (m.type()==='error') errors.push(m.text())
+    if (m.type()==='error'||m.type()==='warning') console.log(m.text().slice(0,800))
+  })
+  page.on('pageerror', e => { errors.push(e.message); console.log(e.message) })
+  const fallback = process.env.AO === '1'
+  const url = server.resolvedUrls.local[0]+'sample.html?gpu=1'+(fallback?'&ao=1':'')
+  await page.goto(url)
+  await page.waitForFunction(()=>window.renderSample!==undefined,null,{timeout:60000})
+  for (const [n,q,name] of [[0,.6,'direct'],[0,1,'home'],[65,1,'pack'],[68,1,'boost'],
+                             [40,.81,'approach'],[827,1,'jump'],[60,1,'full'],
+                             [4,.6,'low'],[1,1,'restart']]) {
+    if (name==='low') await page.setViewportSize({width:390,height:844})
+    const sample = await page.evaluate(args=>window.renderSample(...args),[n,q,name==='restart'])
+    console.log(name,sample)
+    await page.waitForTimeout(500)
+    await page.screenshot({path:directory+'/'+(fallback?'ao-':'')+name+'.png'})
+    assert.deepEqual(errors,[])
+  }
+} finally {
+  await browser?.close()
+  await server.close()
+}

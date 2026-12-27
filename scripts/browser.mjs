@@ -9,7 +9,18 @@ const browser=await chromium.launch({
 })
 const errors=[]
 async function player(width,height){
-  const p=await browser.newPage({viewport:{width,height}})
+  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500})
+  await p.addInitScript(()=>{
+    // Exercise unavailable / damaged saved player data.
+    try{localStorage.setItem('turbolido','invalid')}catch{}
+    const Original=window.WebSocket
+    window.WebSocket=class extends Original{
+      constructor(...args){
+        super(...args)
+        if(this.url.endsWith('/race')) window.gameSocket=this
+      }
+    }
+  })
   p.setDefaultTimeout(90000)
   p.on('pageerror',e=>errors.push(e.message))
   p.on('console',msg=>{ if(msg.type()==='error') errors.push(msg.text()) })
@@ -17,6 +28,9 @@ async function player(width,height){
     if(!ws.url().endsWith('/race'))return
     ws.on('framereceived',packet=>{
       const msg=JSON.parse(packet.payload)
+      if(['grid','restored','results'].includes(msg.type))console.log(width,msg.type,p.frames)
+      if(msg.type==='error') errors.push(msg.message)
+      if(msg.type==='restored')p.restored=msg.id
       if(msg.type==='grid')p.grid=msg.race.cars
       if(msg.type==='results')p.results=msg.cars
       if(msg.type==='frame'){
@@ -40,6 +54,7 @@ try {
   await act(b,'garage')
   await act(b,'chassis+')
   await act(b,'livery+')
+  await act(b,'decal+')
   await shot(b,'test-garage')
   await b.locator('.garage .hot').click()
   await Promise.all([act(a,'multi'),act(b,'multi')])
@@ -49,15 +64,32 @@ try {
   await b.locator('#code').press('Enter')
   await a.waitForSelector('ol li:nth-child(2)')
   console.log('Joined from desktop and portrait clients')
+  const touch=await b.context().newCDPSession(b)
   await act(a,'start')
   await Promise.all([a.waitForSelector('#hud'),b.waitForSelector('#hud')])
   assert.deepEqual(a.grid,b.grid)
   assert.equal(a.grid[1].chassis,'trike')
   assert.equal(a.grid[1].livery,'stripes')
-  await a.keyboard.down('Shift')
-  await b.keyboard.down('ArrowRight')
-  await a.waitForTimeout(4500)
-  await b.keyboard.up('ArrowRight')
+  assert.equal(a.grid[1].decal,'spark')
+  const shift=a.keyboard.down('Shift')
+  const fingers=await b.locator('#touch .right, #touch .boost').evaluateAll(buttons=>buttons.map((button,id)=>{
+    const rect=button.getBoundingClientRect()
+    return {id,x:rect.x+rect.width/2,y:rect.y+rect.height/2}
+  }))
+  assert.equal(fingers.length,2)
+  // CDP can acknowledge a touch only after the next composited frame.
+  // Drive the outage by server ticks even on a very slow software renderer.
+  const pressing=touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingers})
+  const until=Date.now()+30000
+  while((!b.turned || b.frames<110) && Date.now()<until) await b.waitForTimeout(100)
+  const releasing=touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  console.log('Disconnecting guest after',b.frames,'frames')
+  await b.evaluate(()=>window.gameSocket.close())
+  const deadline=Date.now()+18000
+  while(!b.restored && !errors.length && Date.now()<deadline) await b.waitForTimeout(100)
+  assert.equal(b.restored,a.grid[1].id,errors[0]||'Seat was not restored')
+  await b.waitForSelector('#hud')
+  await Promise.all([pressing,releasing,shift])
   await Promise.all([shot(a,'test-race'),shot(b,'test-race-mobile')])
   console.log('Driving',a.frames,b.frames)
   await a.keyboard.up('Shift')
