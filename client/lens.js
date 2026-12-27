@@ -39,6 +39,7 @@ export function lens() {
     light: new Vector3(),
     source: new Vector3(),
     shutter: 0,
+    focusLimit: 0,
     night: 0,
     desert: 0,
     update(camera, sun, car, track, driver, calm, cars, race) {

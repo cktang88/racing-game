@@ -78,7 +78,7 @@ async function loadCircuit(track) {
 }
 
 export function roadLight(refresh, load = loadCircuit) {
-  let track, probe, active
+  let track, probe, active, studio
   const brightness = new WeakMap()
   async function select(next) {
     if (next === track) return
@@ -104,17 +104,18 @@ export function roadLight(refresh, load = loadCircuit) {
       if (!brightness.has(material)) brightness.set(material, material.envMapIntensity)
       // The bake leaves headroom for sun glare and signs in the compressed
       // atlas. Restore the light scale when attaching it to physical paint.
-      const gain = track.id === 'nami' ? 3.65 : track.id === 'caldera' ? 2.19 : 1.95
-      const texture = probe?.texture ?? null
+      const gain = studio ? 2.97 : track.id === 'nami' ? 3.65 : track.id === 'caldera' ? 2.19 : 1.95
+      const texture = studio ?? probe?.texture ?? null
       if (material.envMap === texture) continue
       material.envMap = texture
       material.envMapIntensity = brightness.get(material) * (texture ? gain : 1)
       material.needsUpdate = true
     }
   }
-  function update(carOrGrid, distance) {
-    probe?.update(distance)
-    if (active === carOrGrid) return
+  function update(carOrGrid, distance, room = null) {
+    if (!room) probe?.update(distance)
+    if (active === carOrGrid && room === studio) return
+    studio = room
     active = carOrGrid
     if (Array.isArray(active)) for (const car of active) bind(car)
     else bind(active)

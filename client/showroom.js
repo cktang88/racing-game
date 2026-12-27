@@ -1,0 +1,183 @@
+import * as T from 'three'
+import { fabrication, typography } from './garage-kit.js'
+import { benches, equipment } from './garage-benches.js'
+import { shell } from './garage-shell.js'
+import { readProbe } from './probe.js'
+import { bayCamera } from './bay-camera.js'
+import { filterShadow } from './tent-shadow.js'
+
+export function workshop(group, loaded, target) {
+  const kit = fabrication(group, loaded)
+  const signs = typography(kit)
+  const pad = shell(group, kit, signs, target)
+  benches(kit, signs)
+  equipment(kit, signs)
+  kit.flush()
+  group.name = 'Pit 03'
+  return pad
+}
+
+export function studioLighting(sky, sun) {
+  sky.color.setHex(0xe1f0ff)
+  sky.groundColor.setHex(0xcbbbad)
+  sky.intensity = 0.72
+  sun.color.setHex(0xffefda)
+  sun.intensity = 2.84
+  sun.position.set(-7, 14, 4)
+  sun.target.position.set(0, 0, 0)
+  sun.userData.shafts = 0
+}
+
+export function bayLights(group) {
+  const rim = new T.DirectionalLight(0xbadfff, 1.7)
+  rim.position.set(7, 6, -7)
+  group.add(rim, rim.target)
+  for (const x of [-1, 1]) {
+    const light = new T.PointLight(x === -1 ? 0xff5324 : 0xa2d8ff, 7.6, 5.8)
+    light.position.set(x * 5.6, 2.31, -7.432)
+    group.add(light)
+  }
+}
+
+function saveLighting(scene, sky, sun) {
+  const ambient = sky.clone()
+  const tint = sun.color.clone(),
+    energy = sun.intensity,
+    shafts = sun.userData.shafts
+  const fog = scene.fog
+  const texture = scene.environment,
+    gain = scene.environmentIntensity
+  return () => {
+    sky.color.copy(ambient.color)
+    sky.groundColor.copy(ambient.groundColor)
+    sky.intensity = ambient.intensity
+    sun.color.copy(tint)
+    sun.intensity = energy
+    sun.userData.shafts = shafts
+    scene.fog = fog
+    scene.environment = texture
+    scene.environmentIntensity = gain
+  }
+}
+
+// A mirrored pass reacts to the actual finish, wheels and aero. Reuse the
+// previous frame whenever the car, lens and workshop lighting are unchanged.
+function mirrorPass(renderer, gpu, scene, software) {
+  const reflected = new T.PerspectiveCamera()
+  const target = new T.RenderTarget(640, 384, {
+    type: T.UnsignedByteType,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter
+  })
+  target.texture.name = 'Pit floor reflection'
+  let frame
+  const size = new T.Vector2()
+  function draw(camera, floor, car, key) {
+    renderer.getDrawingBufferSize(size)
+    const w = Math.max(64, Math.round(Math.min(software ? 512 : 896, size.x * 0.54)))
+    const h = Math.max(64, Math.round(Math.min(software ? 384 : 720, size.y * 0.54)))
+    const next = key + '/' + w + '/' + h
+    if (next === frame) return
+    frame = next
+    target.setSize(w, h)
+    reflected.copy(camera, false)
+    reflected.position.y *= -1
+    reflected.quaternion.x *= -1
+    reflected.quaternion.z *= -1
+    if (reflected.view?.enabled)
+      reflected.view.offsetY = reflected.view.fullHeight - reflected.view.height - reflected.view.offsetY
+    reflected.updateProjectionMatrix()
+    reflected.updateMatrixWorld()
+    const prev = renderer.getRenderTarget()
+    const shadow = car.userData.shadow
+    const cast = renderer.shadowMap.autoUpdate
+    const contact = shadow.visible
+    try {
+      shadow.visible = false
+      floor.visible = false
+      renderer.shadowMap.autoUpdate = false
+      if (gpu) scene.traverse(gpu.prepare)
+      renderer.setRenderTarget(target)
+      renderer.render(scene, reflected)
+    } finally {
+      renderer.setRenderTarget(prev)
+      renderer.shadowMap.autoUpdate = cast
+      shadow.visible = contact
+      floor.visible = true
+    }
+  }
+  return { target, draw }
+}
+
+export function createStudio({ renderer, gpu, scene, sky, sun, software, refresh }) {
+  const aim = bayCamera()
+  const group = new T.Group()
+  const mirror = mirrorPass(renderer, gpu, scene, software)
+  let restore,
+    probe,
+    revision = 0
+  let pending = 2
+  const cutoff = performance.now() + 4000
+  const ready = () => {
+    revision++
+    pending--
+    refresh()
+  }
+  const floor = workshop(group, ready, mirror.target)
+  filterShadow(floor.material)
+  bayLights(group)
+  readProbe('garage')
+    .then(map => {
+      probe = map
+    })
+    .catch(() => {})
+    .finally(ready)
+  function hide() {
+    if (!restore) return
+    group.removeFromParent()
+    restore()
+    restore = null
+  }
+  function draw(camera, car, controls, dt, reduced) {
+    const fresh = !restore
+    if (fresh) {
+      restore = saveLighting(scene, sky, sun)
+      scene.add(group)
+      scene.fog = new T.FogExp2(0x354853, 0.011)
+      studioLighting(sky, sun)
+    }
+    if (probe) {
+      scene.environment = probe
+      scene.environmentIntensity = 2.69
+    }
+    car.position.set(0, 0.002, 0)
+    car.rotation.set(0, 0, 0)
+    car.visible = true
+    car.userData.update(dt, 0, 0, false, false)
+    const { moving, far } = aim(
+      camera,
+      car,
+      controls,
+      innerWidth,
+      innerHeight,
+      dt,
+      fresh || software || reduced || controls.direct
+    )
+    if (moving) refresh()
+    const key = [car.id, ...camera.matrixWorld.elements, ...camera.projectionMatrix.elements, revision].join(
+      '/'
+    )
+    mirror.draw(camera, floor, car, key)
+    return far
+  }
+  return {
+    hide,
+    draw,
+    get pending() {
+      return pending > 0 && performance.now() < cutoff
+    },
+    get probe() {
+      return probe ?? null
+    }
+  }
+}

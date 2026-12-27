@@ -14,3 +14,22 @@
 [nfs]: https://store.steampowered.com/app/1262540/
 
 See the [source index](workshop-refs.json) for the full-size stills and [material credits](../public/garage/credits.txt) for the surface scans. The game uses original models. No screenshots from these games are included in the renderer.
+
+## Pit 03
+
+The bay is in metres. The room uses the same geometry when generating lighting, capturing the reflection probe and inspecting a car. Each box face, cylinder, cap and ring has a chart in the shared 2048² indirect light atlas. The concrete, wall and cladding retain separate tiled base colour, roughness and tangent space normals. The offline ray pass estimates ambient visibility, short-range colour bounce and area-light visibility. It does not trace the moving car. A runtime contact shadow, local lights and a second view reflected through the floor handle that part. The mirror reuses its last frame until its camera, car or lighting changes.
+
+The inspection camera measures a set of narrow slices along the vehicle and projects the corners into the space left by the menus. The overview, side, roof and front views reserve room for the tallest actual spoiler in the selected build. The wheel and tail shots allow a closer crop. Taking the furthest point in the car as the focus limit keeps a bright rack behind a dark wing from bleeding into the silhouette. Returning to a circuit switches off this depth filter and restores its lighting and rolling reflection probe.
+
+### Rebuild the light maps
+
+With dependencies installed, Chromium available and Python packages NumPy, SciPy, Pillow and embreex on the build machine, run these commands at the project root. The binary intermediate in `artifacts` stays out of the game and repository.
+
+```sh
+node scripts/garage-geometry.mjs
+python3 scripts/bake-workshop.py
+node scripts/bake-light.mjs garage
+node --test test/workshop.test.js test/road-light.test.js
+```
+
+Repeat the bake if an object's position, size, UV allocation, lighting or material changes in the workshop. Updating a player car, camera or the menu alone needs no rebake. The inspection tests project all combinations of the three models, five platforms and four rear aero kits at six screen sizes from 320 × 700 to 3440 × 1440. A separate test follows each cut between the six presets, including a pass at maximum tilt. These are framing and clearance checks. Inspect specular highlights, glass, occlusion and transitions on both renderers as well.

@@ -141,6 +141,9 @@ export function createStage(scene, skyLight, sun, software) {
   return {
     select,
     update,
+    hide(value) {
+      group.visible = !value
+    },
     reserveSigns(camera, occupied, width, height) {
       group.userData.reserveSigns(camera, occupied, width, height)
     },

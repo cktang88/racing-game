@@ -26,7 +26,7 @@ const common = /* glsl */ `
   uniform vec4 frustum;
   uniform vec3 light;
   uniform vec2 pixel, range;
-  uniform float night, desert;
+  uniform float night, desert, focusLimit;
   float linearDepth(vec2 uv) {
     float z = texture2D(zBuffer,uv).r;
     return (range.x * range.y) / (range.y + z * (range.x - range.y));
@@ -156,6 +156,23 @@ const composite =
     along*=pixel/(.07+max(abs(along.x),abs(along.y)));
     return center*.46+.27*(radiance(vUv-along*.77)+radiance(vUv+along*.77));
   }
+  // Keep the paint and the floor under the tyres tack sharp. Beyond the
+  // far side of the vehicle, open the circle of confusion with distance.
+  vec3 background(vec3 base,float depth) {
+    if(focusLimit <= 0. || depth <= focusLimit) return base;
+    float weight = smoothstep(0.,.36,1.-focusLimit/depth);
+    vec2 spread = pixel * weight * clamp(.004/pixel.y,1.85,5.25);
+    vec3 sum=base;
+    float mass=1.;
+    for(int i=0;i<12;i++) {
+      float a=float(i)*2.4;
+      vec2 p=vUv+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/12.)*spread;
+      float w=smoothstep(focusLimit-.14,focusLimit+.31,linearDepth(p));
+      sum+=w*radiance(p);
+      mass+=w;
+    }
+    return mix(base,sum/mass*vec3(.76,.79,.84),weight);
+  }
   vec3 develop(vec3 c) {
     vec2 radius=vUv-.5;
     float v=dot(radius,radius);
@@ -173,7 +190,7 @@ const composite =
   void main() {
     float depth=linearDepth(vUv);
     vec3 original=radiance(vUv);
-    vec3 base=expose(antialias(original),depth);
+    vec3 base=background(expose(antialias(original),depth),depth);
     #ifndef LIGHTWEIGHT
       vec4 vis=texture2D(illumination,vUv);
       vec2 p=pixel*3.;
@@ -218,6 +235,7 @@ export function createFilm(renderer, software) {
     carFromView: { value: null },
     vanishing: { value: null },
     shutter: { value: 0 },
+    focusLimit: { value: 0 },
     night: { value: 0 },
     desert: { value: 0 }
   }
@@ -255,6 +273,7 @@ export function createFilm(renderer, software) {
       'devices',
       'range',
       'light',
+      'focusLimit',
       'night',
       'desert',
       'carFromView',

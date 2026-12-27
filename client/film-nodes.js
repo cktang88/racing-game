@@ -1,5 +1,7 @@
 import {
   Fn,
+  If,
+  float,
   dot,
   mix,
   uniform,
@@ -17,6 +19,7 @@ import {
 // fullscreen texture UVs are top down. Lens measures from the lower edge.
 export function exposure(source, depth, optical, fast = false) {
   const near = uniform(optical.range)
+  const limit = uniform(0).onFrameUpdate(() => optical.focusLimit)
   const projection = uniform(optical.projection)
   const local = uniform(optical.carFromView)
   const focus = uniform(optical.vanishing)
@@ -53,13 +56,34 @@ export function exposure(source, depth, optical, fast = false) {
   const step = z.greaterThan(96).select(0, amount.div(z.max(3.5)).min(mix(0.023, 0.078, lane)))
   const velocity = xy.sub(focus).mul(vec2(1, -1)).mul(step)
   return Fn(() => {
-    const sum = source.rgb.toVar()
-    for (let j = 1; j <= (fast ? 1 : 4); j++) {
-      const tap = velocity.mul(fast ? 0.37 : 0.116 * j)
-      sum.addAssign(source.sample(sample.add(tap)).rgb)
-      sum.addAssign(source.sample(sample.sub(tap)).rgb)
-    }
-    return fast ? sum.div(3) : mix(source.rgb, sum.div(9), lane.mul(0.25).add(0.75))
+    const colour = source.rgb.toVar()
+    If(limit.greaterThan(0).and(z.greaterThan(limit)), () => {
+      const weight = smoothstep(0, 0.36, limit.div(z).oneMinus())
+      const spread = screenSize.reciprocal().mul(weight).mul(screenSize.y.mul(0.004).clamp(1.85, 5.25))
+      const sum = source.rgb.toVar()
+      const mass = float(1).toVar()
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4,
+          r = Math.sqrt((i + 0.5) / 12)
+        const p = sample.add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(spread))
+        const d = depth.sample(p).level(0).r
+        const viewZ = near.x.mul(near.y).div(near.y.add(d.mul(near.x.sub(near.y))))
+        const w = smoothstep(limit.sub(0.14), limit.add(0.31), viewZ)
+        sum.addAssign(source.sample(p).level(0).rgb.mul(w))
+        mass.addAssign(w)
+      }
+      colour.assign(mix(source.rgb, sum.div(mass).mul(vec3(0.76, 0.79, 0.84)), weight))
+    })
+    If(shutter.greaterThan(0.01), () => {
+      const sum = source.rgb.toVar()
+      for (let j = 1; j <= (fast ? 1 : 4); j++) {
+        const tap = velocity.mul(fast ? 0.37 : 0.116 * j)
+        sum.addAssign(source.sample(sample.add(tap)).level(0).rgb)
+        sum.addAssign(source.sample(sample.sub(tap)).level(0).rgb)
+      }
+      colour.assign(fast ? sum.div(3) : mix(source.rgb, sum.div(9), lane.mul(0.25).add(0.75)))
+    })
+    return colour
   })()
 }
 

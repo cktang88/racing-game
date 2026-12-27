@@ -9,6 +9,7 @@ import * as T from 'three'
 import { trackFor } from '../shared/track.js'
 import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
+import { createStudio } from './showroom.js'
 import { createStage } from './stage.js'
 import { weaponEffects } from './weapon-effects.js'
 import { makeProps } from './obstacles.js'
@@ -85,7 +86,10 @@ export function createWorld(canvas, gpu) {
     invalid = true
   })
   let hazards, weapons
+  let studio
+  const controls = { view: 'hero', zoom: 1, lift: 0, angle: 0 }
   function select(id) {
+    if (id !== track.id) studio?.hide()
     track = trackFor(id)
     stage.select(track)
     paintLight.select(track)
@@ -236,7 +240,7 @@ export function createWorld(canvas, gpu) {
     nitro = jolt = kick = 0
   }
 
-  function garage(t, dt, editing) {
+  function paddock(t, dt) {
     const narrow = camera.aspect < 0.98
     game.visible = false
     showcase.visible = true
@@ -246,20 +250,16 @@ export function createWorld(canvas, gpu) {
     const a = orbit + 0.83 + (calm ? 0 : 0.055 * sin(t * 0.26))
     showcase.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
     showcase.userData.update(dt, 0, 0, false, false)
-    const d = editing ? 8.35 : 7.9
+    const d = 7.9
     const widthFactor = Math.max(1, (narrow ? 1.18 : 1.57) / camera.aspect)
-    camera.position.set(
-      p.x + sin(a) * d,
-      p.y + (editing ? 2.35 : 1.85) + (calm ? 0 : 0.09 * sin(t * 0.5)),
-      p.z + cos(a) * d
-    )
+    camera.position.set(p.x + sin(a) * d, p.y + 1.85 + (calm ? 0 : 0.09 * sin(t * 0.5)), p.z + cos(a) * d)
     camera.fov = (360 / PI) * Math.atan(Math.tan((19 * PI) / 180) * widthFactor)
     camera.lookAt(p.x, p.y + 0.73, p.z)
     camera.setViewOffset(
       innerWidth,
       innerHeight,
       narrow ? 0 : -0.17 * innerWidth,
-      innerHeight * (narrow ? (editing ? 0.235 : 0.03) : -0.06),
+      innerHeight * (narrow ? 0.03 : -0.06),
       innerWidth,
       innerHeight
     )
@@ -427,18 +427,48 @@ export function createWorld(canvas, gpu) {
       lastMap === stage.revision
     )
       return
+    let far = 0
     lastOrbit = orbit
     lastEdit = editing
     lastMap = stage.revision
     invalid = false
-    if (race) drive(race, me, stage.elapsed, dt)
-    else garage(stage.elapsed, dt, editing)
-    stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
-    paintLight.update(race ? cars : showcase, me?.s ?? -56)
+    stage.hide(editing)
+    if (editing) {
+      game.visible = false
+      studio ??= createStudio({
+        renderer,
+        gpu,
+        scene,
+        sky: skyLight,
+        sun,
+        software,
+        refresh() {
+          invalid = true
+        }
+      })
+      if (studio.pending) {
+        invalid = true
+        return false
+      }
+      paintLight.update(showcase, -56, studio.probe)
+      far = studio.draw(camera, showcase, controls, dt, calm)
+      controls.direct = false
+    } else {
+      studio?.hide()
+      if (race) drive(race, me, stage.elapsed, dt)
+      else paddock(stage.elapsed, dt)
+      stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
+      paintLight.update(race ? cars : showcase, me?.s ?? -56)
+    }
     optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race)
+    optics.focusLimit = far
+    if (editing) {
+      optics.night = optics.desert = 0
+      optics.light.z = 0
+    }
     if (gpu) gpu.render(scene, camera, dt, optics)
     else film(scene, camera, optics, scale)
-    if (software && !race) return
+    if (software && !race && !editing) return
     if (software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     return true
   }
@@ -463,8 +493,29 @@ export function createWorld(canvas, gpu) {
         kick = event.side * event.strength * 0.31
       }
     },
-    rotate(delta) {
-      orbit = delta == null ? 0 : orbit + delta
+    rotate(delta, elevation = 0) {
+      if (delta == null) {
+        orbit = 0
+        Object.assign(controls, { view: 'hero', zoom: 1, lift: 0, angle: 0, full: false, direct: false })
+      } else {
+        controls.direct = true
+        controls.angle += delta
+        controls.lift = T.MathUtils.clamp(controls.lift + elevation, -1.1, 2.55)
+      }
+      invalid = true
+    },
+    fullView(value) {
+      controls.full = value
+      invalid = true
+    },
+    inspect(view = 'hero') {
+      Object.assign(controls, { view, zoom: 1, lift: 0, angle: 0, direct: false })
+      invalid = true
+    },
+    zoom(factor) {
+      controls.direct = true
+      controls.zoom = T.MathUtils.clamp(controls.zoom * factor, 0.89, 2.65)
+      invalid = true
     },
     shake() {
       kick = 0

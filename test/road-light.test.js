@@ -86,3 +86,26 @@ test('an older asset cannot replace the lighting of the selected track', async (
   assert.equal(m.envMap, null)
   assert.equal(m.envMapIntensity, 1.34)
 })
+
+test('studio light replaces the moving street probe and releases it on exit', async () => {
+  const street = cube(),
+    room = cube()
+  const lights = roadLight(
+    () => {},
+    async () => street
+  )
+  await lights.select({ id: 'nami' })
+  const paint = new MeshStandardMaterial({ envMapIntensity: 1.11 })
+  const car = { userData: { polished: [paint] } }
+  lights.update(car, 7)
+  const level = paint.envMapIntensity,
+    version = street.texture.version
+  lights.update(car, 9, room.texture)
+  assert.equal(paint.envMap, room.texture)
+  assert.notEqual(paint.envMapIntensity, level)
+  assert.equal(street.texture.version, version)
+  lights.update(car, 13)
+  assert.equal(paint.envMap, street.texture)
+  assert.equal(paint.envMapIntensity, level)
+  assert.ok(street.texture.version > version)
+})

@@ -32,6 +32,7 @@ import {
   renderOutput,
   sample,
   screenSize,
+  screenUV,
   uv,
   smoothstep,
   texture,
@@ -321,6 +322,17 @@ export async function createGPU(canvas) {
       sun.shadow.filterNode = sunVisibility
     }
     const mat = object.material
+    if (mat?.bayLighting && !mat.colorNode) {
+      const light = texture(mat.bayLighting, attribute('uv2', 'vec2'))
+      mat.colorNode = materialColor.mul(vec4(mix(vec3(1), light.rgb.mul(2.25), light.a), 1))
+    }
+    if (mat?.bayMirror && !mat.emissiveNode) {
+      const n = texture(mat.normalMap, uv().mul(6)).rg.sub(0.5)
+      const st = vec2(screenUV.x, screenUV.y.oneMinus()).add(n.mul(vec2(0.013, 0.034)))
+      const reflection = texture(mat.bayMirror, st).level(materialRoughness.mul(1.68).add(1.31))
+      const f = positionViewDirection.dot(normalView).max(0).oneMinus()
+      mat.emissiveNode = reflection.rgb.min(4).mul(f.pow(3).mul(0.168).add(0.066))
+    }
     if (mat?.wearMap && !mat.colorNode) {
       const wear = texture(mat.wearMap, attribute('wearUV', 'vec2'))
       const dust = wear.b
@@ -361,5 +373,5 @@ export async function createGPU(canvas) {
     quality = scale
     effects?.adapt(scale)
   }
-  return { renderer, render, adapt }
+  return { renderer, render, adapt, prepare }
 }

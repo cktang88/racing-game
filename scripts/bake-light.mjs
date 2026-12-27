@@ -4,13 +4,16 @@ import { createServer } from 'node:http'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import sirv from 'sirv'
-const files = sirv('.', { dev: true })
+const files = sirv('.', { dev: true }),
+  assets = sirv('public', { dev: true })
 const server = createServer((req, res) => {
   if (req.url === '/') {
     res.setHeader('Content-Type', 'text/html')
-    return res.end('<!doctype html><link rel=icon href="data:,">')
+    return res.end(
+      '<!doctype html><link rel=icon href="data:,"><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>'
+    )
   }
-  files(req, res)
+  files(req, res, () => assets(req, res))
 })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 let browser
@@ -25,18 +28,31 @@ try {
   })
   await page.goto('http://127.0.0.1:' + server.address().port)
   await mkdir('public/light', { recursive: true })
-  for (const id of ['lido', 'nami', 'caldera']) {
+  const selected = process.argv.slice(2)
+  for (const id of selected.length ? selected : ['lido', 'nami', 'caldera', 'garage']) {
     const uri = await page.evaluate(async id => {
       const T = await import('/node_modules/three/build/three.module.js')
-      const map = await new T.TextureLoader().loadAsync(
-        '/public/' + (id === 'lido' ? 'amalfi' : id) + '.webp'
-      )
-      map.mapping = T.EquirectangularReflectionMapping
-      map.colorSpace = T.SRGBColorSpace
       const renderer = new T.WebGLRenderer()
       const gl = renderer.getContext()
       const pmrem = new T.PMREMGenerator(renderer)
-      const env = pmrem.fromEquirectangular(map)
+      let env, map
+      if (id === 'garage') {
+        const { workshop, bayLights, studioLighting } = await import('/client/showroom.js')
+        const scene = new T.Scene()
+        const room = new T.Group(),
+          sun = new T.DirectionalLight(),
+          sky = new T.HemisphereLight()
+        scene.add(room, sun, sun.target, sky)
+        studioLighting(sky, sun)
+        bayLights(room)
+        await new Promise(resolve => workshop(room, resolve))
+        env = pmrem.fromScene(scene, 0, 0.1, 110, { position: new T.Vector3(0, 1.02, 0), size: 256 })
+      } else {
+        map = await new T.TextureLoader().loadAsync('/public/' + (id === 'lido' ? 'amalfi' : id) + '.webp')
+        map.mapping = T.EquirectangularReflectionMapping
+        map.colorSpace = T.SRGBColorSpace
+        env = pmrem.fromEquirectangular(map)
+      }
       const atlas = document.createElement('canvas')
       const ctx = atlas.getContext('2d')
       atlas.width = env.width * 6
@@ -56,7 +72,8 @@ try {
             for (let x = 0; x < size; x++) {
               const i = 4 * (y * size + x)
               const j = 4 * (y * size + size - 1 - x)
-              for (let c = 0; c < 3; c++) pixels.data[i + c] = encode(src[j + c])
+              for (let c = 0; c < 3; c++)
+                pixels.data[i + c] = encode(src[j + c] * (id === 'garage' ? 0.37 : 1))
               pixels.data[i + 3] = 255
             }
           ctx.putImageData(pixels, (face < 2 ? 1 - face : face) * size, top)
@@ -65,7 +82,7 @@ try {
       }
       renderer.setRenderTarget(null)
       pmrem.dispose()
-      map.dispose()
+      map?.dispose()
       env.dispose()
       renderer.dispose()
       return atlas.toDataURL('image/png').split(',')[1]
