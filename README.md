@@ -1,0 +1,87 @@
+# Turbolido
+
+A rear-view arcade racer for one to eight drivers. Run two laps of Costa Lido, a 1,603 m coastal circuit with blind crests, slipstream battles and three lanes of visible pickups. The inside line is shorter. Sometimes the ramp over the mud is quicker.
+
+![A slipstream pass during the opening sprint](docs/sprint.png)
+
+## Drive
+
+**Quick race** waits up to five seconds for other drivers. Bots fill the remaining seats. The host can start immediately. **Multiplayer → Create room** opens a private lobby. Click the five-character code to copy an invite, or have friends enter the code on the same server. Invite links prefill the join field. A race already in progress is closed to new drivers.
+
+| Action | Keyboard |
+| --- | --- |
+| Steer | A / D or ← / → |
+| Push past automatic cruising speed | W or ↑ |
+| Brake | S or ↓ |
+| Drift into a bend | Hold Space and steer, then release once charged |
+| Spend boost | Hold Shift |
+| Use the current pickup | E or Enter |
+| Leave race prompt | Esc |
+
+Touch controls support multiple fingers and use full throttle unless braking. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
+
+**First lap tip** — Move right for the first cyan boost strip. The first three pickups offer a forward bolt, a mine to drop behind you and a shield. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
+
+## Pick a car
+
+| Model | Power | When to use it |
+| --- | --- | --- |
+| Vespro GT | Pack Leader | Stay within 12 m of another car for extra speed. |
+| Falco S | Pursuit | Recharge boost faster when more than 8 m behind the leader. |
+| Sirena R | Flow | Earn extra charge and a longer burst on drift release. |
+
+In **Garage**, drag the car to inspect it. Mix a street, trike, six-wheel, raised or hover chassis with fins, a high wing, sport aero or clean bodywork. Pick a paint colour, a gloss, chrome, matte or pearl finish, a wrap and a separate door sticker. The power changes how the car races. Cosmetic choices keep identical collision widths and grip.
+
+## Run locally
+
+Use Node.js 22.13+ and npm. Node 24 was used for testing.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost on port 3000](http://localhost:3000). For a production build, stop the development server and run the following commands.
+
+```sh
+npm run build
+npm start
+```
+
+Or run the service in Docker.
+
+```sh
+docker build -t turbolido .
+docker run --rm -p 3000:3000 turbolido
+```
+
+### Race with friends
+
+The server listens on `0.0.0.0` and reads `PORT`, defaulting to `3000`. Other devices on the same network can open `http://<host-LAN-address>:3000` when the firewall allows it. Open this address on the host too so that copied invites work on the other devices.
+
+For internet play, run one Node process behind HTTPS with WebSocket upgrades enabled at `/race`. Serve the app at the site root. All players in a room need to reach that same process. A static file host alone cannot run the simulation. Rooms, reconnect tokens and results live in memory and expire on restart. Codes are intended for casual groups. There are no accounts or persistent rankings.
+
+## How it works
+
+- [Room server](server/rooms.js) runs the race at 60 Hz and sends authoritative snapshots at 20 Hz. The browser predicts its driver's motion and smooths corrections. A dropped connection gives a bot the controls and reserves the seat for 12 seconds from detection. Keep the tab open for automatic recovery. Reloading discards the token.
+- [Shared simulation](shared/sim.js) handles drafting, collisions, fixed pickup lanes, projectiles, jumps and placement. [Vehicle dynamics](docs/vehicle-dynamics.md) explains tyre slip, the road-following model, load transfer and the visible springs and wheels.
+- [Renderer](docs/gpu.md) automatically selects WebGPU on capable desktops. Try `/?gpu=1` on HTTPS or localhost to request WebGPU, or `/?gpu=0` for WebGL 2. Resolution and lighting cost adapt to the device. A hardware-accelerated browser is recommended.
+- [Audio](docs/audio-review.md) combines original music, a pitched engine loop, shifting harmonics, wind, tyres, pickups and contact sounds.
+
+## Verification
+
+| Command | Coverage |
+| --- | --- |
+| `npm test` | Simulation, vehicle dynamics and live WebSocket tests |
+| `npm run test:network` | Eight loopback drivers, frame intervals, missing snapshots and bandwidth |
+| `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
+| `npm run test:webgpu` | Headless Chromium render checks with SwiftShader, including lighting tiers and a portrait resize |
+| `node docs/driving-benchmark.mjs` | 45 driving comparisons with bots and scripted opponents |
+
+Both browser scripts use `/usr/bin/chromium` by default. Set `CHROMIUM` to override it. Set `RACE_URL` for a different local server in the multiplayer test. The WebGPU check starts its own Vite process. Set `AO=1` to exercise its GTAO fallback. Captures go under `artifacts/`.
+
+Read the [adversarial review](docs/validation.md), [driving results](docs/driving-review.md), [game and shader references](docs/references.md) and [vehicle design studies](docs/car-references.md).
+
+## Credits
+
+The course, vehicles, instrument graphics and liveries were built for Turbolido. The coastal panorama was generated for the game. The Sound plugin generated *Lido Days*, *Sunbreak* and the engine recording. Road maps use [Clean Asphalt by Dimitrios Savva](https://polyhaven.com/a/clean_asphalt) under CC0. The client uses Three.js and Barlow / Barlow Condensed. [Third-party notices](public/third-party.txt).
