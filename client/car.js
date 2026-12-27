@@ -118,6 +118,7 @@ class Panels {
       if (colors.length) g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
       g.setIndex(faces)
       g.computeVertexNormals()
+      if (finish === 'paint') unwrap(g)
       result.set(finish, g)
     }
     return result
@@ -142,7 +143,7 @@ function shell(m, side, detailed) {
     .filter((z, i) => i === 0 || z - zs[i - 1] > 0.006)
     .map((z) => {
       const [w, center, peak, belt] = profile(body, z)
-      const bottom = wheelOpening(z)
+      const bottom = m.trike && z > 0 ? 0.165 : wheelOpening(z)
       const h = Math.max(belt, bottom + 0.033) + Math.max(0, 0.06 - Math.abs(belt - bottom - 0.033)) ** 2 * 4
       const pt = (u, y) => [side * w * u, y, z]
       const arc = [
@@ -180,6 +181,7 @@ function shell(m, side, detailed) {
     black
   )
   for (const a of axles) {
+    if (m.trike && a > 0) continue
     m.patch(
       'trim',
       [-0.45, 0.45].map((d) => [
@@ -223,7 +225,7 @@ function shell(m, side, detailed) {
   // Twin graphite speed stripes and narrow outriders, carried across the roof.
   const stripe = (a, b) =>
     m.patch(
-      'glass',
+      'stock',
       sections.map(({ arc }) =>
         [a, b].map((x) => [side * x, arc[0][1] - (0.006 * x) / Math.abs(arc[1][0]) + 0.003, arc[0][2]])
       )
@@ -395,7 +397,7 @@ function cockpit(m, side, detailed) {
   )
   for (const [a, b] of m.stripes) {
     m.patch(
-      'glass',
+      'stock',
       roof.map((r) => [a, b].map((x) => [side * x, mix(r[0][1], r[1][1], x / Math.abs(r[1][0])) + 0.002, r[0][2]]))
     )
   }
@@ -691,7 +693,7 @@ function rear(m, s, detailed) {
   }
 }
 
-function interceptor(m, s) {
+function ducktail(m, s) {
   const p = (x, y, z) => [s * x, y, z]
   // A long, kicked-up tail in place of the GT wing.
   m.patch(
@@ -712,6 +714,9 @@ function interceptor(m, s) {
     deep
   )
   m.solid('trim', [p(0.948, 0.88, 1.983), p(0.948, 1.061, 2.301), p(0.948, 0.904, 2.246)], [s * 0.014, 0, 0], deep)
+}
+function interceptor(m, s) {
+  const p = (x, y, z) => [s * x, y, z]
   const bar = (mat, x1, x2, h1, h2, c) =>
     m.solid(mat, [p(x1, h1, 0.005), p(x2, h1, 0.034), p(x2, h1, 0.184), p(x1, h1, 0.202)], [0, h2 - h1, 0], c)
   bar('trim', 0.292, 0.383, 1.211, 1.331, deep)
@@ -735,6 +740,7 @@ function interceptor(m, s) {
 function driftKit(m, s, detailed) {
   const p = (x, y, z) => [s * x, y, z]
   for (const z of axles) {
+    if (m.trike && z > 0) continue
     // Riveted overfenders.
     const arch = (q, r, offset) => {
       const at = z + Math.cos(q) * r
@@ -929,7 +935,7 @@ function nose(m, s) {
 }
 
 // Build one wheel about local X. Its visible side faces +X.
-function wheel(power) {
+function wheel(power, center = false) {
   const m = new Panels(power)
   const polar = (x, r, a) => [x, Math.sin(a) * r, Math.cos(a) * r]
   const lathe = (section, color) =>
@@ -940,9 +946,13 @@ function wheel(power) {
     )
   lathe(
     [
-      [-0.31, 0],
-      [-0.31, 0.307],
-      [-0.304, 0.354],
+      ...(center
+        ? [[-0.31, radius]]
+        : [
+            [-0.31, 0],
+            [-0.31, 0.307],
+            [-0.304, 0.354]
+          ]),
       [-0.276, radius],
       [-0.043, radius],
       [-0.016, 0.36],
@@ -1056,47 +1066,479 @@ function wheel(power) {
   return m.geometry().get('trim')
 }
 
-// Cars further down the grid share a single baked wheel and trim mesh.
-function bakeWheels(m) {
-  for (const s of [-1, 1])
-    for (const z of axles) {
-      const point = (x, r, a) => [s * ((z < 0 ? 1.038 : 1.062) + x), radius + r * Math.sin(a), z + r * Math.cos(a)]
-      const angles = range(14, 0, tau)
+// Chassis parts share the same hard points. Wheel coordinates are in world
+// metres while the body floats above them on the raised and hover builds.
+function axleLayout(chassis) {
+  if (chassis === 'hover') return []
+  const layout = []
+  for (const sign of [-1, 1]) {
+    const pair = (x, z, r = radius, depth = 0.31) => layout.push({ sign, x: sign * x, z, r, depth })
+    if (chassis === 'lift') {
+      for (const z of axles) pair(1.246, z, 0.465, 0.39)
+      continue
+    }
+    pair(1.038, axles[0])
+    if (chassis === 'six') {
+      pair(1.23, 0.702, 0.343, 0.254)
+      pair(1.23, axles[1], 0.343, 0.254)
+    } else if (chassis !== 'trike') pair(1.062, axles[1])
+  }
+  if (chassis === 'trike') layout.push({ sign: 1, x: 0.219, z: 2.05, r: 0.399, depth: 0.438 })
+  return layout
+}
+
+// Angular skid plates, separate lower control arms and uprights.
+function suspension(m, s, chassis, detailed) {
+  const p = (x, y, z) => [s * x, y, z]
+  if (chassis === 'trike') {
+    m.solid(
+      'trim',
+      [p(0.246, 0.307, 2.074), p(0.246, 0.38, 0.94), p(0.246, 0.59, 1.063), p(0.246, 0.473, 2.116)],
+      [s * 0.058, 0, 0],
+      deep
+    )
+    m.patch('paint', [
+      [p(0.31, 0.36, 2.041), p(0.31, 0.425, 2.092)],
+      [p(0.31, 0.51, 1.003), p(0.31, 0.56, 1.017)]
+    ])
+    m.solid(
+      'trim',
+      [p(0.271, 0.388, 1.94), p(0.271, 0.957, 1.625), p(0.271, 0.88, 1.44), p(0.271, 0.346, 1.788)],
+      [s * 0.014, 0, 0],
+      steel
+    )
+    m.patch(
+      'trim',
+      range(18, 0.32, 2.51).map((q) =>
+        [0.237, 0.229, 0].map((x, i) =>
+          p(x, 0.399 + [0.422, 0.45, 0.46][i] * Math.sin(q), 2.05 + [0.422, 0.45, 0.46][i] * Math.cos(q))
+        )
+      ),
+      deep
+    )
+    m.patch(
+      'paint',
+      range(16, 0.32, 2.51).map((q) =>
+        [0.13, 0.158].map((x) => p(x, 0.399 + 0.459 * Math.sin(q), 2.05 + 0.459 * Math.cos(q)))
+      )
+    )
+    return
+  }
+  if (chassis === 'six') {
+    for (const z of [0.702, 1.41]) {
+      const loop = (a, r, x) => p(x, 0.343 + Math.sin(a) * r, z + Math.cos(a) * r)
       m.patch(
         'trim',
-        angles.map((a) => [point(-0.299, radius, a), point(-0.017, radius, a), point(0, 0.327, a), point(0, 0, a)]),
-        tire
+        range(18, 0.15, Math.PI - 0.15).map((q) => [
+          loop(q, 0.358, 1.239),
+          loop(q, 0.394, 1.253),
+          loop(q, 0.41, 0.935)
+        ]),
+        deep
       )
-      const tint = m.power === 'flow' ? 0xffffff : steel
       m.patch(
-        'trim',
-        angles.map((a) => [point(0.003, 0.285, a), point(0.003, 0.27, a)]),
-        tint
+        'paint',
+        range(17, 0.31, Math.PI - 0.31).map((q) => [loop(q, 0.374, 1.252), loop(q, 0.393, 1.258)])
       )
-      for (const a of range(7, 0, tau).slice(1)) {
+    }
+    m.patch('paint', [
+      [p(0.932, 0.562, 0.14), p(1.18, 0.415, 0.324)],
+      [p(0.983, 0.78, 0.7), p(1.249, 0.755, 0.695)],
+      [p(1.048, 0.828, 1.407), p(1.253, 0.761, 1.404)],
+      [p(1, 0.555, 1.925), p(1.189, 0.468, 1.802)]
+    ])
+    m.patch(
+      'trim',
+      [
+        [p(1.25, 0.747, 0.657), p(1.25, 0.694, 0.939)],
+        [p(1.255, 0.756, 1.38), p(1.25, 0.688, 1.158)]
+      ],
+      black
+    )
+    m.patch('lamp', [
+      [p(1.201, 0.46, 1.821), p(1.214, 0.483, 1.811)],
+      [p(1.025, 0.476, 1.905), p(1.031, 0.495, 1.893)]
+    ])
+    return
+  }
+  if (chassis !== 'lift') return
+  m.solid(
+    'trim',
+    [p(0.834, 0.242, -1.862), p(0.834, 0.272, 1.911), p(0.834, 0.571, 1.973), p(0.834, 0.545, -1.924)],
+    [s * -0.796, 0, 0],
+    deep
+  )
+  m.solid(
+    'trim',
+    [p(0.741, 0.33, -0.9), p(1.073, 0.33, -0.704), p(1.103, 0.33, 0.602), p(0.721, 0.33, 0.87)],
+    [0, 0.077, 0],
+    carbon
+  )
+  for (const z of axles) {
+    m.patch(
+      'trim',
+      range(14, 0.05, Math.PI - 0.05).map((q) =>
+        [
+          [1.23, 0.502],
+          [1.27, 0.503],
+          [1.28, 0.545],
+          [0.95, 0.578]
+        ].map(([x, r]) => p(x, 0.473 + Math.sin(q) * r, z + Math.cos(q) * r))
+      ),
+      deep
+    )
+    for (const dir of [-1, 1]) {
+      m.solid(
+        'trim',
+        [
+          p(0.4, 0.32, z + dir * 0.4),
+          p(0.95, 0.393, z),
+          p(0.97, 0.401, z + dir * 0.13),
+          p(0.521, 0.341, z + dir * 0.461)
+        ],
+        [0, 0.062, 0],
+        steel
+      )
+    }
+    if (detailed)
+      for (let i = 0; i < 6; i++) {
+        const y = 0.488 + i * 0.046
         m.patch(
           'trim',
           [
-            [point(0.005, 0, a), point(0.005, 0.088, a)],
-            [point(0.005, 0.27, a + 0.04), point(0.005, 0.27, a + 0.23)]
+            [p(0.88, y, z - 0.08), p(0.88, y + 0.025, z - 0.08)],
+            [p(0.823, y + 0.024, z + 0.078), p(0.823, y + 0.046, z + 0.078)]
           ],
-          tint
+          0xff5737
         )
       }
+  }
+  m.patch(
+    'trim',
+    [
+      [p(0.004, 0.222, 1.93), p(0.004, 0.326, 2.171)],
+      [p(0.819, 0.247, 1.93), p(0.82, 0.329, 2.12)]
+    ],
+    steel
+  )
+  m.solid(
+    'trim',
+    [p(0.034, 0.314, 2.122), p(0.804, 0.334, 2.077), p(0.746, 0.477, 2.163), p(0.031, 0.493, 2.183)],
+    [0, 0, 0.039],
+    deep
+  )
+  m.patch('paint', [
+    [p(0.021, 0.385, 2.199), p(0.021, 0.428, 2.222)],
+    [p(0.782, 0.379, 2.144), p(0.74, 0.429, 2.18)]
+  ])
+}
+
+// Turbine nacelles occupy the wheel wells and extend into side-mounted nozzles.
+function hoverPods(m, s, detailed) {
+  const p = (x, y, z) => [s * x, y, z]
+  for (const z of axles) {
+    const at = (r, q, x) => p(x, 0.397 + Math.sin(q) * r, z + Math.cos(q) * r)
+    const ring = (mat, section, tint) =>
+      m.patch(
+        mat,
+        range(detailed ? 32 : 16, 0, tau).map((q) => section.map(([r, x]) => at(r, q, x))),
+        tint
+      )
+    ring(
+      'trim',
+      [
+        [0.369, 0.757],
+        [0.381, 1.061],
+        [0.352, 1.17],
+        [0.312, 1.185],
+        [0.299, 1.127],
+        [0.002, 1.127]
+      ],
+      deep
+    )
+    ring(
+      'paint',
+      [
+        [0.348, 1.177],
+        [0.359, 1.181],
+        [0.378, 1.119]
+      ],
+      deep
+    )
+    ring('blue', [
+      [0.31, 1.19],
+      [0.281, 1.18]
+    ])
+    ring('light', [
+      [0.288, 1.184],
+      [0.281, 1.179]
+    ])
+    ring('paint', [
+      [0.148, 1.132],
+      [0.092, 1.21],
+      [0, 1.218]
+    ])
+    ring('blue', [
+      [0.082, 1.218],
+      [0.064, 1.219],
+      [0, 1.221]
+    ])
+    for (const a of range(12, 0, tau).slice(1)) {
+      m.patch(
+        'trim',
+        [
+          [at(0.136, a, 1.163), at(0.13, a + 0.168, 1.155)],
+          [at(0.278, a + 0.29, 1.169), at(0.278, a + 0.517, 1.141)]
+        ],
+        steel
+      )
     }
+    // Ground-facing jet vanes.
+    m.patch(
+      'blue',
+      range(12, 0, tau).map((q) => [
+        p(0.933 + 0.236 * Math.sin(q), 0.047, z + 0.295 * Math.cos(q)),
+        p(0.933 + 0.211 * Math.sin(q), -0.001, z + 0.261 * Math.cos(q))
+      ])
+    )
+    m.patch(
+      'trim',
+      range(6).map((t) => [
+        p(0.713, 0.057, z - 0.326 + t * 0.64),
+        p(1.026, 0.076, z - 0.299 + t * 0.598),
+        p(1.02, 0.004, z - 0.261 + t * 0.522)
+      ]),
+      deep
+    )
+    m.patch('blue', [
+      [p(0.736, -0.006, z - 0.29), p(1.024, -0.006, z - 0.251)],
+      [p(0.736, -0.006, z + 0.29), p(1.024, -0.006, z + 0.251)]
+    ])
+  }
+  m.solid(
+    'trim',
+    [p(1.047, 0.094, -0.988), p(1.135, 0.171, -0.735), p(1.176, 0.266, 0.781), p(1.04, 0.114, 1.088)],
+    [s * -0.255, 0, 0],
+    deep
+  )
+  m.patch('blue', [
+    [p(1.053, 0.108, -0.934), p(1.078, 0.137, -0.946)],
+    [p(1.154, 0.157, -0.668), p(1.155, 0.199, -0.677)],
+    [p(1.19, 0.229, 0.818), p(1.19, 0.281, 0.829)]
+  ])
+}
+
+// Modular rear wings are shared by all paint and chassis combinations.
+function fins(m, s) {
+  const p = (z, y, d = 0) => [s * (0.803 + d + 0.245 * (y - 0.86)), y, z]
+  const blade = [
+    [0.921, 0.826],
+    [1.256, 1.109],
+    [2.136, 1.653],
+    [2.273, 1.632],
+    [2.228, 0.897]
+  ]
+  m.solid(
+    'paint',
+    blade.map(([z, y]) => p(z, y)),
+    [s * 0.064, 0, 0]
+  )
+  m.patch(
+    'trim',
+    [
+      [p(1.294, 1.038, 0.068), p(1.638, 0.946, 0.068)],
+      [p(2.218, 1.557, 0.068), p(2.218, 1.019, 0.068)]
+    ],
+    deep
+  )
+  for (const y of [1.095, 1.175, 1.255])
+    m.patch('light', [
+      [p(1.964, y, 0.073), p(1.964, y + 0.037, 0.073)],
+      [p(2.194, y + 0.101, 0.073), p(2.194, y + 0.146, 0.073)]
+    ])
+  m.patch('lamp', [
+    [p(2.245, 0.962), p(2.245, 0.962, 0.06)],
+    [p(2.282, 1.6), p(2.282, 1.6, 0.06)]
+  ])
+  m.patch(
+    'trim',
+    [
+      [p(0.991, 0.948), p(1.025, 0.924)],
+      [p(2.124, 1.661), p(2.273, 1.639)]
+    ],
+    deep
+  )
+}
+function skyWing(m, s) {
+  const p = (x, y, z) => [x * s, y, z]
+  for (const z of [1.566, 2.038]) {
+    m.solid(
+      'trim',
+      [p(0.526, 0.825, z), p(0.526, 0.838, z + 0.105), p(0.826, 1.683, 2.128), p(0.8, 1.685, 1.984)],
+      [s * 0.048, 0, 0],
+      deep
+    )
+  }
+  for (const [width, h] of [
+    [1.206, 1.572],
+    [1.279, 1.724]
+  ]) {
+    m.patch(
+      h > 1.6 ? 'paint' : 'trim',
+      range(9).map((t) => {
+        const y = h + 0.074 * t * t,
+          z = 2.043 - 0.179 * t
+        return [
+          [-0.161, 0.024],
+          [-0.148, 0.069],
+          [0.041, 0.078],
+          [0.264, 0.132],
+          [0.247, 0.063],
+          [0.113, 0.032],
+          [-0.161, 0.024]
+        ].map(([v, u]) => p(width * t, y + u, z + v))
+      }),
+      deep
+    )
+    m.solid(
+      'trim',
+      [
+        p(width, h - 0.025, 1.659),
+        p(width, h + 0.239, 1.791),
+        p(width, h + 0.277, 2.179),
+        p(width, h - 0.041, 2.146)
+      ],
+      [s * 0.023, 0, 0],
+      deep
+    )
+    for (let i = 0; i < 3; i++) {
+      const z = 1.817 + 0.092 * i
+      m.patch('paint', [
+        [p(width + 0.026, h + 0.198, z), p(width + 0.026, h + 0.198, z + 0.053)],
+        [p(width + 0.026, h + 0.019, z - 0.084), p(width + 0.026, h + 0.019, z - 0.028)]
+      ])
+    }
+  }
+  m.patch(
+    'lamp',
+    range(10).map((t) => [
+      p(t * 1.222, 1.822 + 0.074 * t * t, 2.308 - 0.179 * t),
+      p(t * 1.222, 1.851 + 0.074 * t * t, 2.314 - 0.179 * t)
+    ])
+  )
+}
+
+const airfoils = new Map()
+function spoiler(aero, power) {
+  const id = aero === 'sport' ? power : aero
+  if (!airfoils.has(id)) {
+    const m = new Panels(power)
+    for (const s of [-1, 1]) {
+      if (aero === 'fin') fins(m, s)
+      else if (aero === 'wing') skyWing(m, s)
+      else if (aero === 'sport') {
+        if (power === 'pursuit') ducktail(m, s)
+        else wing(m, s)
+      }
+    }
+    airfoils.set(id, m.geometry())
+  }
+  return airfoils.get(id)
+}
+
+function bakeWheels(m, layout) {
+  for (const { sign, x, z, r, depth } of layout) {
+    const point = (dx, rad, a) => [x + sign * dx, r + rad * Math.sin(a), z + rad * Math.cos(a)]
+    const angles = range(15, 0, tau)
+    m.patch(
+      'trim',
+      angles.map((a) => [
+        point(-depth, 0, a),
+        point(-depth, r, a),
+        point(-0.017, r, a),
+        point(0, 0.89 * r, a),
+        point(0, 0, a)
+      ]),
+      tire
+    )
+    m.patch(
+      'trim',
+      angles.map((a) => [point(0.003, 0.79 * r, a), point(0.003, 0.74 * r, a)]),
+      steel
+    )
+    for (const a of range(7, 0, tau).slice(1)) {
+      m.patch(
+        'trim',
+        [
+          [point(0.005, 0, a), point(0.005, 0.24 * r, a)],
+          [point(0.005, 0.74 * r, a + 0.04), point(0.005, 0.74 * r, a + 0.23)]
+        ],
+        steel
+      )
+    }
+  }
+}
+
+function tread() {
+  const m = new Panels()
+  for (const a of range(23, 0, tau).slice(1)) {
+    for (const i of [0, 1]) {
+      const p = (x, q) => [-0.147 * i - x, 0.376 * Math.sin(q + a), 0.376 * Math.cos(q + a)]
+      const d = i ? 0.047 : -0.048
+      m.solid(
+        'trim',
+        [p(0.015, 0), p(0.15, d), p(0.15, d + 0.139), p(0.015, 0.114)],
+        [0, -0.029 * Math.sin(a), -0.029 * Math.cos(a)],
+        carbon
+      )
+    }
+  }
+  return m.geometry().get('trim')
+}
+
+const platforms = new Map()
+function platform(chassis, detailed) {
+  const key = chassis + detailed
+  if (platforms.has(key)) return platforms.get(key)
+  const frame = new Panels(),
+    layout = axleLayout(chassis)
+  for (const s of [-1, 1]) {
+    if (chassis === 'hover') hoverPods(frame, s, detailed)
+    else suspension(frame, s, chassis, detailed)
+  }
+  if (!detailed) bakeWheels(frame, layout)
+  const parts = { layout, body: frame.geometry(), tread: chassis === 'lift' && detailed ? tread() : null }
+  platforms.set(key, parts)
+  return parts
+}
+
+// Shrink and raise the tail around a single, exposed centre-line wheel.
+function narrowTail(mesh) {
+  const pos = mesh.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i)
+    const t = THREE.MathUtils.smoothstep(z, 0.49, 1.951)
+    pos.setXYZ(i, x * (1 - 0.34 * t), mix(y, 0.715 + 0.565 * y, t), z - Math.max(0, z - 0.6) * 0.255)
+  }
+  mesh.computeVertexNormals()
 }
 
 const versions = new Map()
-function model(detailed, power) {
-  const key = power + detailed
+const rims = new Map()
+const doors = new Map()
+function model(detailed, power, trike) {
+  const key = power + detailed + trike
   if (versions.has(key)) return versions.get(key)
   const m = new Panels(power)
+  m.trike = trike
   for (const s of [-1, 1]) {
     shell(m, s, detailed)
     cockpit(m, s, detailed)
     rear(m, s, detailed)
     if (power === 'pursuit') interceptor(m, s)
-    else wing(m, s)
+
     if (power === 'flow') driftKit(m, s, detailed)
     nose(m, s)
   }
@@ -1114,8 +1556,13 @@ function model(detailed, power) {
     ],
     black
   )
-  if (!detailed) bakeWheels(m)
-  const result = { body: m.geometry(), wheel: detailed ? wheel(power) : null }
+  if (detailed && !rims.has(power)) rims.set(power, wheel(power))
+  const result = {
+    body: m.geometry(),
+    wheel: rims.get(power),
+    center: trike && detailed ? wheel(power, true) : null
+  }
+  if (trike) for (const geometry of result.body.values()) narrowTail(geometry)
   versions.set(key, result)
   return result
 }
@@ -1128,7 +1575,7 @@ const glass = standard(0x0e1521, 0.38, 0.1)
 const light = new THREE.MeshBasicMaterial({ color: 0xf2fcff, side: THREE.DoubleSide })
 const blue = new THREE.MeshBasicMaterial({ color: 0x0cb5ff, side: THREE.DoubleSide })
 const plane = new THREE.PlaneGeometry(1, 1)
-let contact, badge, glow, jets
+let contact, singleContact, badge, glow, jets
 function texture(draw, w = 512, h = 256) {
   const canvas = document.createElement('canvas')
   canvas.width = w
@@ -1200,7 +1647,7 @@ function doorMark(power) {
   })
 }
 
-function addMarkings(car, detailed, data, power) {
+function addMarkings(car, detailed, trike, power, cabin, tail, livery) {
   if (!contact) {
     const map = texture((ctx) => {
       ctx.filter = 'blur(9px)'
@@ -1212,15 +1659,33 @@ function addMarkings(car, detailed, data, power) {
     })
     contact = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.92 })
   }
-  const shadow = new THREE.Mesh(plane, contact)
+  if (trike && !singleContact) {
+    const map = texture((ctx) => {
+      ctx.filter = 'blur(12px)'
+      ctx.fillStyle = 'black'
+      ctx.beginPath()
+      ctx.moveTo(51, 43)
+      ctx.lineTo(275, 43)
+      ctx.lineTo(457, 95)
+      ctx.lineTo(457, 160)
+      ctx.lineTo(275, 212)
+      ctx.lineTo(51, 212)
+      ctx.closePath()
+      ctx.fill()
+    })
+    singleContact = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.78 })
+  }
+  const shadow = new THREE.Mesh(plane, trike ? singleContact : contact)
   shadow.scale.set(5.79, 2.93, 1)
   shadow.rotation.set(-Math.PI / 2, 0, Math.PI / 2)
   shadow.position.y = 0.012
   car.add(shadow)
   car.userData.shadow = shadow
   if (!detailed) return
-  data.marks ??= doorMark(power)
-  for (const mark of data.marks) car.add(mark.clone())
+  if (livery === 'stock' || livery === 'sponsor') {
+    if (!doors.has(power)) doors.set(power, doorMark(power))
+    for (const mark of doors.get(power)) cabin.add(mark.clone())
+  }
   if (!badge) {
     const map = texture(
       (ctx) => {
@@ -1242,7 +1707,7 @@ function addMarkings(car, detailed, data, power) {
   const plate = new THREE.Mesh(plane, badge)
   plate.scale.set(0.433, 0.134, 1)
   plate.position.set(0, 0.539, 2.296)
-  car.add(plate)
+  tail.add(plate)
 }
 
 // Additive gradients keep the LEDs and turbo readable without a bloom pass.
@@ -1306,44 +1771,303 @@ function makeGlow() {
   return mesh
 }
 
-export function createCar(color, detailed = true, power = 'pack') {
-  const car = new THREE.Group()
-  const data = model(detailed, power)
-  const lamp = new THREE.MeshBasicMaterial({ color: 0xff1327, side: THREE.DoubleSide })
-  const materials = { paint: standard(color, 0.4, 0.19, true), trim, glass, lamp, light, blue }
-  for (const [name, geometry] of data.body) {
-    const part = new THREE.Mesh(geometry, materials[name])
-    car.add(part)
+function finishPaint(color, finish, detailed) {
+  if (finish === 'matte') return standard(color, 0.09, 0.93, true)
+  if (finish === 'chrome') {
+    const m = standard(color, 0.935, 0.075, true)
+    m.envMapIntensity = 1.42
+    return m
   }
+  if (finish === 'pearl') {
+    const pearl = { color, metalness: 0.53, roughness: 0.17, vertexColors: true, side: THREE.DoubleSide }
+    const m = detailed
+      ? new THREE.MeshPhysicalMaterial({ ...pearl, iridescence: 0.94, clearcoat: 1, clearcoatRoughness: 0.135 })
+      : new THREE.MeshStandardMaterial(pearl)
+    m.color.lerp(new THREE.Color(0xdedcff), 0.19)
+    return m
+  }
+  return standard(color, 0.4, 0.19, true)
+}
+
+// Unroll the sides along the shoulder, continuing the same graphic over
+// the roof. Every chassis shares the same livery coordinates and textures.
+function unwrap(g) {
+  const pos = g.getAttribute('position'),
+    uv = []
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i)
+    const d = x + Math.sign(x) * Math.min(1, x * x * 1.3) * Math.max(0, 0.87 - y) * 1.29
+    uv.push(0.5 + z / 5, 0.5 - d / 4)
+  }
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+}
+
+const wraps = new Map()
+function liveryMaterial(livery) {
+  if (wraps.has(livery)) return wraps.get(livery)
+  const map = texture(
+    (ctx) => {
+      ctx.translate(640, 512)
+      function band(color, y, w) {
+        ctx.fillStyle = color
+        ctx.fillRect(-638, y, 1276, w)
+      }
+      function star(x, y, r) {
+        ctx.beginPath()
+        for (let i = 0; i < 10; i++) {
+          const a = (i * Math.PI) / 5 - Math.PI / 2,
+            d = i % 2 ? 0.44 * r : r
+          ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d)
+        }
+        ctx.closePath()
+        ctx.stroke()
+        ctx.fill()
+      }
+      for (const s of [-1, 1]) {
+        ctx.save()
+        ctx.scale(1, s)
+        if (livery === 'stripes') {
+          for (const y of [0, 212, 320]) {
+            band('#111424', y, 79)
+            band('#f7f3ed', y + 5, 40)
+            band('#fb3d2d', y + 56, 16)
+          }
+        }
+        if (livery === 'flame') {
+          const fill = ctx.createLinearGradient(-600, 0, 550, 0)
+          fill.addColorStop(0, '#ffda18')
+          fill.addColorStop(0.34, '#ff5614')
+          fill.addColorStop(0.7, '#ea1e36')
+          fill.addColorStop(1, '#a70c4c')
+          ctx.fillStyle = fill
+          for (const [x, y, w] of [
+            [-633, 0, 1.19],
+            [-623, 145, 0.95],
+            [-322, 247, 0.88],
+            [-245, 317, 0.77],
+            [197, 56, 0.73],
+            [184, 219, 0.86]
+          ]) {
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(w, w)
+            ctx.beginPath()
+            ctx.moveTo(0, 11)
+            ctx.bezierCurveTo(116, 33, 168, 89, 290, 15)
+            ctx.bezierCurveTo(227, 101, 131, 43, 103, 97)
+            ctx.bezierCurveTo(157, 145, 243, 64, 348, 99)
+            ctx.bezierCurveTo(287, 74, 404, 31, 474, 6)
+            ctx.bezierCurveTo(384, 98, 425, 160, 208, 137)
+            ctx.bezierCurveTo(211, 170, 304, 167, 322, 215)
+            ctx.bezierCurveTo(177, 146, 169, 251, 0, 166)
+            ctx.closePath()
+            ctx.lineJoin = 'round'
+            ctx.lineWidth = 13
+            ctx.strokeStyle = '#661126'
+            ctx.stroke()
+            ctx.lineWidth = 7
+            ctx.strokeStyle = '#ffe768'
+            ctx.stroke()
+            ctx.fill()
+            ctx.restore()
+          }
+        }
+        if (livery === 'wave') {
+          for (const shift of [-18, 161, 302]) {
+            let y = shift
+            for (const [color, width] of [
+              ['#160b39', 9],
+              ['#812ee8', 20],
+              ['#ff42a9', 24],
+              ['#ffe3b2', 11],
+              ['#03ffff', 26],
+              ['#191e50', 12]
+            ]) {
+              ctx.beginPath()
+              ctx.moveTo(-660, y)
+              ctx.bezierCurveTo(-275, y + 186, 21, y - 58, 267, y + 51)
+              ctx.bezierCurveTo(381, y + 83, 511, y + 28, 655, y + 16)
+              ctx.strokeStyle = color
+              ctx.lineWidth = width
+              ctx.stroke()
+              y += width * 0.95
+            }
+          }
+        }
+        if (livery === 'stars') {
+          band('#171332', 5, 33)
+          band('#ffbe2d', 38, 6)
+          for (let i = 0; i < 9; i++) {
+            ctx.strokeStyle = '#171332'
+            ctx.lineWidth = 9
+            ctx.fillStyle = i % 2 ? '#fffaf0' : '#ffc029'
+            star(-546 + i * 134, 121 + ((i * 29) % 65), i % 2 ? 43 : 65)
+            star(-533 + i * 128, 268 + ((i * 54) % 141), i % 3 ? 52 : 76)
+          }
+        }
+        if (livery === 'sponsor') {
+          band('#12131d', 0, 67)
+          band('#fff6ef', 67, 11)
+          for (const x of [-561, -491, 113, 192, 271, 350]) {
+            ctx.fillStyle = x > 0 ? '#141823' : '#fc4738'
+            ctx.beginPath()
+            ctx.moveTo(x, 76)
+            ctx.lineTo(x + 54, 76)
+            ctx.lineTo(x - 174, 514)
+            ctx.lineTo(x - 231, 514)
+            ctx.fill()
+          }
+          for (let i = 0; i < 12; i++)
+            for (let j = 0; j < 3; j++) {
+              ctx.fillStyle = (i + j) % 2 ? '#fbfbfb' : '#151621'
+              ctx.fillRect(-525 + i * 26, 174 + j * 26, 26, 26)
+            }
+        }
+        ctx.restore()
+      }
+      if (livery === 'sponsor') {
+        ctx.rotate(-Math.PI / 2)
+        ctx.fillStyle = 'white'
+        ctx.textAlign = 'center'
+        ctx.font = 'italic 900 66px Arial,sans-serif'
+        ctx.fillText('TL', 0, 56)
+      }
+    },
+    1280,
+    1024
+  )
+  const material = new THREE.MeshStandardMaterial({
+    map,
+    side: THREE.DoubleSide,
+    alphaTest: 0.39,
+    metalness: 0.24,
+    roughness: 0.32,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+  })
+  wraps.set(livery, material)
+  return material
+}
+
+let hoverLight
+function reflectedLight() {
+  if (!hoverLight) {
+    const map = texture((ctx) => {
+      for (const x of [98, 414])
+        for (const y of [61, 195]) {
+          const g = ctx.createRadialGradient(x, y, 0, x, y, 60)
+          g.addColorStop(0, '#67ffff')
+          g.addColorStop(0.43, '#0e9fff88')
+          g.addColorStop(1, '#0055ff00')
+          ctx.fillStyle = g
+          ctx.fillRect(x - 76, y - 76, 152, 152)
+        }
+    })
+    hoverLight = new THREE.MeshBasicMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.89
+    })
+  }
+  const glow = new THREE.Mesh(plane, hoverLight)
+  glow.renderOrder = 1
+  return glow
+}
+
+export function createCar(
+  color,
+  detailed = true,
+  power = 'pack',
+  chassis = 'street',
+  aero = 'sport',
+  finish = 'gloss',
+  livery = 'stock'
+) {
+  const car = new THREE.Group()
+  const trike = chassis === 'trike'
+  const hover = chassis === 'hover'
+  const data = model(detailed, power, trike)
+  const frame = platform(chassis, detailed)
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xff1327, side: THREE.DoubleSide })
+  const materials = { paint: finishPaint(color, finish, detailed), trim, glass, stock: glass, lamp, light, blue }
+  const cabin = new THREE.Group()
+  const rearWing = new THREE.Group()
+  const tail = new THREE.Group()
+  const lift = chassis === 'lift' ? 0.31 : hover ? 0.289 : 0
+  car.add(cabin)
+  cabin.position.y = lift
+  cabin.add(rearWing, tail)
+  if (trike) {
+    rearWing.scale.set(0.793, 0.77, 0.745)
+    rearWing.position.set(0, 0.495, 0.153)
+    tail.scale.set(0.66, 0.565, 0.745)
+    tail.position.set(0, 0.715, 0.153)
+  }
+  function assemble(target, parts, wrapped = false) {
+    for (const [name, g] of parts) {
+      if (name === 'stock' && livery !== 'stock') continue
+      target.add(new THREE.Mesh(g, materials[name]))
+      if (name === 'paint' && wrapped && livery !== 'stock') {
+        target.add(new THREE.Mesh(g, liveryMaterial(livery)))
+      }
+    }
+  }
+  assemble(cabin, data.body, true)
+  assemble(rearWing, spoiler(aero, power), true)
+  assemble(hover ? cabin : car, frame.body)
   const wheels = []
   if (detailed)
-    for (const s of [-1, 1])
-      for (const z of axles) {
-        const mesh = new THREE.Mesh(data.wheel, trim)
-        mesh.scale.x = s
-        mesh.position.set((z < 0 ? 1.038 : 1.062) * s, radius, z)
-        mesh.rotation.order = 'YXZ'
-        wheels.push(mesh)
-        car.add(mesh)
+    for (const { sign, x, z, r, depth } of frame.layout) {
+      const single = trike && z > 0
+      const mesh = new THREE.Mesh(single ? data.center : data.wheel, trim)
+      mesh.scale.set((sign * depth) / (single ? 0.62 : 0.31), r / radius, r / radius)
+      mesh.position.set(x, r, z)
+      mesh.rotation.order = 'YXZ'
+      if (single) {
+        const inside = new THREE.Mesh(data.center, trim)
+        inside.position.x = -0.62
+        inside.scale.x = -1
+        mesh.add(inside)
       }
-  addMarkings(car, detailed, data, power)
+      if (frame.tread) mesh.add(new THREE.Mesh(frame.tread, trim))
+      wheels.push(mesh)
+      car.add(mesh)
+    }
+  addMarkings(car, detailed, trike, power, cabin, tail, livery)
+  if (chassis === 'lift' || chassis === 'six') car.userData.shadow.scale.y = 3.37
+  if (hover) {
+    const ground = reflectedLight()
+    // Parent it to the road shadow so ramps and jumps move both together.
+    ground.scale.set(4.57 / 5.79, 3.8 / 2.93, 1)
+    ground.position.set(0, 0, 0.005)
+    car.userData.shadow.add(ground)
+  }
   const brakeGlow = makeGlow()
   jets ??= makeJets()
   const exhaust = jets.clone()
   exhaust.position.set(0, 0.291, 2.345)
   exhaust.visible = false
-  car.add(brakeGlow, exhaust)
+  tail.add(brakeGlow, exhaust)
   let phase = 0
-  car.userData.setColor = (hex) => materials.paint.color.set(hex)
+  car.userData.setColor = (hex) => {
+    materials.paint.color.set(hex)
+    if (finish === 'pearl') materials.paint.color.lerp(new THREE.Color(0xdedcff), 0.19)
+  }
   car.userData.update = (dt, speed, steer, boosting, braking) => {
     for (const wheel of wheels) {
-      wheel.rotation.x -= (speed * dt) / radius
+      wheel.rotation.x -= (speed * dt) / wheel.position.y
       if (wheel.position.z < 0) wheel.rotation.y = -steer * 0.23
     }
     lamp.color.setHex(braking ? 0xff8269 : 0xff1327)
     brakeGlow.material.opacity = braking ? 0.83 : 0.24
     exhaust.visible = !!boosting
     phase += dt * 39
+    if (hover) cabin.position.y = lift + 0.034 * Math.sin(phase * 0.095)
     if (boosting) exhaust.scale.z = 0.95 + 0.13 * Math.sin(phase) + 0.1 * Math.cos(phase * 1.93)
   }
   car.userData.dispose = () => {

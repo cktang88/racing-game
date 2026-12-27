@@ -1,0 +1,183 @@
+import { LENGTH, sample } from '../shared/track.js'
+import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
+import { icon } from './icons.js'
+import './hud.css'
+
+const icons = {
+  bolt: 'M14 1 3 14h7l-1 9 12-14h-8z',
+  shield: 'M12 1 3 5v6q1 8 9 12 8-4 9-12V5zm0 4 5.5 2.3V11q0 4-5.5 8z',
+  mine: 'M8 6 10 1 13 6 19 4 18 10 24 13 18 15 18 22 12 18 7 22 6 16 0 14 5 10 3 4Z',
+  turbo: 'M2 8 12 1l10 7v6L12 7 2 14zm0 10 10-7 10 7v6l-10-7-10 7z'
+}
+
+const itemIcon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${icons[name]}"/></svg>`
+const pad = n => String(n).padStart(2,'0')
+
+function clock(time) {
+  const hundredths = Math.floor(Math.max(0,time)*100)
+  return Math.floor(hundredths/6000) + ':' + pad(Math.floor(hundredths/100)%60) + '.' + pad(hundredths%100)
+}
+
+// Use world X/Z in the SVG. Racing toward negative Z points straight up.
+function mapSVG() {
+  let route = ''
+  for (let s = 0; s < LENGTH; s += 8) {
+    const { x, z } = sample(s)
+    route += (s ? 'L' : 'M') + Math.round(x) + ' ' + Math.round(z)
+  }
+  return `<svg class="rh-route" viewBox="-47 -266 536 532" aria-label="Circuit map">
+    <g fill="none" stroke-linejoin="round">
+      <path d="${route}Z" stroke="#101724" stroke-opacity=".7" stroke-width="22"/>
+      <path d="${route}Z" stroke="#fff" stroke-opacity=".94" stroke-width="11"/>
+      <path data-part="course" d="${route}Z" stroke="var(--race-red)" stroke-width="11" pathLength="1"/>
+    </g>
+    <g fill="#fff" transform="translate(-37 -22)">
+      <path d="M0 0h25v24H0zM0 24h4v20H0z"/>
+      <path fill="#17212a" d="M0 0h12v12H0zm12 12h13v12H12z"/>
+    </g>
+    <g stroke="#141821" stroke-width="4">
+      ${'<circle r="11"/>'.repeat(GRID-1)}
+    </g>
+    <path data-part="pointer" fill="var(--race-red)" stroke="white" stroke-width="6" stroke-linejoin="round" d="M0-26 17 18 0 11-17 18Z"/>
+  </svg>`
+}
+
+// Streaks live in two animated layers. Leave the road ahead unobstructed.
+function speedLines() {
+  let strokes = ''
+  for (let i=0; i<32; i++) {
+    const angle = i*360/32
+    const edge = 50 / Math.max(Math.abs(Math.cos(i*Math.PI/16)),Math.abs(Math.sin(i*Math.PI/16)))
+    const length = 6 + 8 * Math.abs(Math.sin(i*37))
+    strokes += `<path transform="rotate(${angle})" d="M${edge-length} 0L${edge+6} -.24v.48z"/>`
+  }
+  return `<svg class="rh-lines" aria-hidden="true" viewBox="-50 -50 100 100" preserveAspectRatio="none">
+    <g>${strokes}</g><g>${strokes}</g>
+  </svg>`
+}
+
+export function createHUD(root) {
+  root.innerHTML = `<div class="race-hud">
+    ${speedLines()}
+    <div class="rh-rank">
+      <span data-part="rank"></span><span class="rh-total">/${GRID}</span>
+      <div class="rh-race">
+        <div class="rh-lap">Lap <span data-part="lap"></span><span>/${LAPS}</span></div>
+        <div class="rh-clock">
+          <svg viewBox="0 0 20 20" aria-label="Elapsed time"><path d="M7 1h6M10 7v4l3 2M15 6l2-2"/><circle cx="10" cy="11" r="7"/></svg>
+          <span data-part="time"></span>
+        </div>
+      </div>
+    </div>
+    <div data-part="item" class="rh-item" hidden>
+      <span data-part="itemIcon"></span><span data-part="itemName"></span><kbd>E</kbd>
+    </div>
+    <div class="rh-count" data-part="count"></div>
+    <div class="rh-notice" aria-live="polite"><span data-part="notice"></span></div>
+    <div class="rh-left">
+      ${mapSVG()}
+      <div class="rh-passive" data-part="passive"></div>
+    </div>
+    <div class="rh-right">
+      <div data-part="status" class="rh-status"></div>
+      <div class="rh-speed"><span data-part="speed"></span>km/h</div>
+      <div class="rh-meter"><div data-part="bar"></div></div>
+      <div class="rh-boost"><kbd>Shift</kbd>Boost<span data-part="energy"></span></div>
+    </div>
+  </div>`
+
+  const ui = Object.fromEntries(Array.from(root.querySelectorAll('[data-part]'), el => [el.dataset.part, el]))
+  const dots = root.querySelectorAll('.rh-route circle')
+  const hud = root.querySelector('.race-hud')
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  let hideNotice, power, item
+  function set(el, value) {
+    if (el.textContent === String(value)) return false
+    el.textContent = value
+    return true
+  }
+  function pulse(el, scale, duration = 230) {
+    if (!reducedMotion.matches) {
+      el.animate([{ transform: 'scale('+scale+')', opacity: 0.5 }, { transform: 'scale(1)', opacity: 1 }], {
+        duration, easing: 'cubic-bezier(.15,.8,.3,1)'
+      })
+    }
+  }
+
+  function updateMap(race, me) {
+    const lap = me.finish != null ? 1 : Math.max(0, me.s % LENGTH / LENGTH)
+    ui.course.setAttribute('stroke-dasharray', lap + ' 1')
+    let i = 0
+    for (const car of race.cars) {
+      if (car.id === me.id) continue
+      const dot = dots[i++]
+      const p = sample(car.finish != null ? 0 : car.s, car.x)
+      dot.setAttribute('fill', car.color)
+      dot.setAttribute('cx', p.x)
+      dot.setAttribute('cy', p.z)
+    }
+    const p = sample(me.finish != null ? 0 : me.s, me.x)
+    ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${p.heading*180/Math.PI})`)
+  }
+
+  function update(race, me, ticks) {
+    if (hud.hidden) hud.hidden = false
+    if (set(ui.rank, me.rank)) pulse(ui.rank, 1.18)
+    set(ui.lap, Math.min(LAPS,1 + Math.floor(Math.max(0,me.s)/LENGTH)))
+    set(ui.time, clock(me.finish ?? race.time))
+    const count = ticks < 0 ? Math.ceil(-ticks / 60) : ticks < 46 ? 'GO!' : ''
+    if (set(ui.count, count) && count) {
+      ui.count.classList.toggle('rh-go', count === 'GO!')
+      pulse(ui.count, 1.52, 390)
+    }
+
+    if (item !== me.item) {
+      item = me.item
+      ui.item.hidden = !item
+      if (item) {
+        ui.itemIcon.innerHTML = itemIcon(item)
+        set(ui.itemName, ITEMS[item].name)
+        ui.item.style.setProperty('--item', ITEMS[item].color)
+        pulse(ui.item, 1.25)
+      }
+    }
+    if (power !== me.power) {
+      power = me.power
+      ui.passive.innerHTML = icon(power) + POWERS[power].name
+    }
+    ui.passive.classList.toggle('rh-active', me.active)
+    hud.classList.toggle('rh-boosting', me.boosting)
+    set(ui.speed, Math.round(me.v * 3.6))
+    set(ui.energy, Math.round(me.boost) + '%')
+    ui.bar.style.transform = 'scaleX(' + me.boost/100 + ')'
+
+    const status = me.hit ? 'Hit!' : me.muddy ? 'Mud' : me.air ? 'Airborne' :
+      me.drifting ? (me.driftTime >= .35 ? 'Drift charged' : 'Drifting') :
+      me.shield ? 'Shield ' + me.shield.toFixed(1) + 's' :
+      me.turbo ? 'Turbo' : me.drafting ? 'Slipstream' : ''
+    ui.status.classList.toggle('rh-danger', !!(me.hit || me.muddy))
+    set(ui.status, status)
+    updateMap(race,me)
+  }
+
+  function message(text) {
+    clearTimeout(hideNotice)
+    set(ui.notice, text)
+    if (text) {
+      pulse(ui.notice, .85)
+      hideNotice = setTimeout(() => set(ui.notice,''), 1250)
+    }
+  }
+
+  function reset() {
+    hud.hidden = true
+    message('')
+    power = item = undefined
+    ui.item.hidden = true
+    set(ui.count,'')
+    set(ui.status,'')
+    hud.classList.remove('rh-boosting')
+  }
+  reset()
+  return { update, message, reset }
+}
