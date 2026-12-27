@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL } from '../shared/styles.js'
 import { WebSocketServer } from 'ws'
 import { DT, GRID, COLORS, MODELS, POWERS, createRace, stepRace } from '../shared/sim.js'
+import { WIRE_VERSION, compactFrame } from '../shared/snapshot.js'
 import { trackFor } from '../shared/track.js'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -14,7 +15,7 @@ const seats = room => room.members.size + room.away.size
 const send = (ws, packet) => {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(packet))
 }
-const fail = (ws, message) => send(ws, { type: 'error', message })
+const fail = (ws, message) => send(ws, { type: 'error', message, entry: ws.entry })
 
 function driverName(value) {
   if (typeof value !== 'string') return ''
@@ -27,6 +28,7 @@ function profile(ws, data) {
     typeof v === 'string' && Object.hasOwn(options, v) ? v : Object.keys(options)[0]
   return {
     id: ws.id,
+    entry: ws.entry,
     name: driverName(data.name) || 'Racer',
     model: MODELS.includes(data.model) ? data.model : MODELS.includes(data.power) ? data.power : 'pack',
     power: typeof data.power === 'string' && Object.hasOwn(POWERS, data.power) ? data.power : 'pack',
@@ -40,14 +42,19 @@ function profile(ws, data) {
 }
 
 function broadcast(room, packet) {
-  let json
+  let json, compact
   for (const ws of room.members) {
     if (ws.readyState !== ws.OPEN) continue
     // A state snapshot supersedes older ones. Keep critical transitions,
     // including the final result, on the reliable path even under pressure.
     if (packet.type === 'frame' && ws.bufferedAmount > SNAPSHOT_BACKLOG) continue
-    json ??= JSON.stringify(packet)
-    ws.send(json)
+    if (packet.type === 'frame' && ws.wire === WIRE_VERSION) {
+      compact ??= JSON.stringify(compactFrame(packet))
+      ws.send(compact)
+    } else {
+      json ??= JSON.stringify(packet)
+      ws.send(json)
+    }
   }
 }
 
@@ -64,7 +71,7 @@ function lobby(room) {
 }
 
 function gridPacket(room) {
-  return { type: 'grid', race: room.race, waiting: room.awaiting.size }
+  return { type: 'grid', race: room.race, waiting: room.awaiting.size, code: room.code, quick: room.quick }
 }
 function start(room) {
   const players = [...room.members].map(ws => ws.player)
@@ -227,7 +234,13 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
     room.members.delete(ws)
     room.awaiting?.delete(ws.id)
     if (disconnected) {
-      const seat = { room, player: ws.player, gridAck: ws.gridAck, expires: performance.now() + RESUME_MS }
+      const seat = {
+        room,
+        player: ws.player,
+        gridAck: ws.gridAck,
+        wire: ws.wire,
+        expires: performance.now() + RESUME_MS
+      }
       reservations.set(ws.token, seat)
       room.away.set(ws.id, seat)
     }
@@ -270,6 +283,8 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
     ws.id = player.id
     ws.player = player
     ws.gridAck = seat.gridAck
+    ws.entry = player.entry
+    ws.wire = seat.wire
     ws.room = room
     active.set(ws.token, ws)
     send(ws, { type: 'restored', id: ws.id, host: hostOf(room).id, token: ws.token })
@@ -277,10 +292,15 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
     const driver = room.race.cars.find(c => c.id === ws.id)
     driver.bot = false
     send(ws, gridPacket(room))
-    if (room.phase !== 'loading') send(ws, frame(room))
+    if (room.phase !== 'loading') {
+      const snapshot = frame(room)
+      send(ws, ws.wire === WIRE_VERSION ? compactFrame(snapshot) : snapshot)
+    }
   }
 
   function enter(ws, data) {
+    ws.entry = Number.isSafeInteger(data.entry) ? data.entry : undefined
+    ws.wire = data.wire === WIRE_VERSION ? WIRE_VERSION : 0
     let room
     if (data.type === 'join') {
       room = rooms.get(typeof data.code === 'string' ? data.code.toUpperCase() : '')

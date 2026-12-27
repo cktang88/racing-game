@@ -13,7 +13,7 @@ import { createScore } from './score.js'
 import { createHUD } from './hud.js'
 import { modelFor, powerFor, POWERS } from '../shared/powers.js'
 import { predictCar, ITEMS } from '../shared/sim.js'
-import { raceConnection } from './connection.js'
+import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
 import { readRecords, recordResult } from './records.js'
@@ -113,7 +113,8 @@ function toast(message) {
 }
 
 function show(view) {
-  keys.clear()
+  requested = null
+  if (view !== 'race' || page !== 'lobby') keys.clear()
   $('pending').hidden = true
   const playing = view === 'race'
   page = view
@@ -155,16 +156,27 @@ function show(view) {
   music()
 }
 
-const connection = raceConnection({
+let requested
+const connection = raceLink({
   open: () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/race'),
   receive,
   offline(joined) {
-    if (joined) toast('Connection lost. Reconnecting…')
-    else id = null
+    if (joined && page !== 'race') toast('Connection lost. Reconnecting…')
+    else if (!joined) id = null
   }
 })
 const send = connection.send
+function enter(action, payload) {
+  if (connection.ready) {
+    requested = null
+    send(action, payload)
+    return
+  }
+  requested = { action, payload }
+  toast('Connecting to the race server…')
+}
 function leave() {
+  requested = null
   send('leave')
   room = null
   race = null
@@ -240,11 +252,15 @@ function receive(data) {
   switch (data.type) {
     case 'hello':
       id = data.id
+      if (requested) {
+        $('toast').hidden = true
+        enter(requested.action, requested.payload)
+      }
       return
     case 'restored':
       id = data.id
       host = data.host
-      toast('Back online')
+      if (page !== 'race') toast('Back online')
       return
     case 'error':
       if (data.lost) {
@@ -260,10 +276,17 @@ function receive(data) {
       room = data
       host = room.players[0].id
       waitUntil = performance.now() + (data.wait * 1000) / 60
-      show('lobby')
+      if (page === 'lobby') {
+        world.select(room.track)
+        score.prepare(trackFor(room.track).soundtrack)
+        ui.lobby(room, id)
+        if ($('modal').open && $('modal').dataset.screen === 'circuits' && id !== host) $('modal').close()
+      } else show('lobby')
       return
     case 'grid':
-      if (!room) return
+      // A restored race can be the first reply to a join if the original
+      // socket was lost before the lobby acknowledgement arrived.
+      room ??= { code: data.code, quick: data.quick, track: data.race.track }
       const continuing = page === 'race'
       race = data.race
       me = race.cars.find(c => c.id === id)
@@ -365,11 +388,29 @@ document.addEventListener('visibilitychange', clearInputs)
 window.addEventListener('keydown', e => {
   if ($('modal').open || e.target.tagName === 'INPUT') return
   if (e.code === 'Escape') {
-    if (page === 'race') ui.modal('exit', driver)
-    else leave()
-  } else if (page === 'race' && map[e.code]) {
     e.preventDefault()
-    if (!e.repeat) press(map[e.code], true, e.code)
+    if (e.repeat) return
+    if (page === 'race') {
+      clearInputs()
+      ui.modal('exit', driver)
+    } else leave()
+  } else if (
+    page === 'lobby' &&
+    map[e.code] &&
+    map[e.code] !== 'use' &&
+    !(e.code === 'Space' && e.target.closest?.('button'))
+  ) {
+    e.preventDefault()
+    press(map[e.code], true, e.code)
+  } else if (page === 'race' && map[e.code]) {
+    if (
+      e.target.closest?.('button') &&
+      ['Enter', 'Space'].includes(e.code) &&
+      e.target.matches(':focus-visible')
+    )
+      return
+    e.preventDefault()
+    if (!e.repeat || (map[e.code] !== 'use' && !keys.has(e.code))) press(map[e.code], true, e.code)
   }
 })
 window.addEventListener('keyup', e => press(map[e.code], false, e.code))
@@ -384,6 +425,7 @@ function customize(key, value) {
 document.addEventListener('click', async e => {
   const button = e.target.closest('button')
   if (!button) return
+  if (e.detail && page === 'race') button.blur()
   if (button.dataset.power) {
     $('modal').close()
     audio.play('click')
@@ -449,8 +491,7 @@ document.addEventListener('click', async e => {
       break
     case 'create':
     case 'quick':
-      if (!connection.ready) toast('Connecting to the race server…')
-      else send(action, entry())
+      enter(action, entry())
       break
     case 'start':
     case 'again':
@@ -468,8 +509,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('submit', e => {
   e.preventDefault()
   if (e.target.id === 'join') {
-    if (!connection.ready) return toast('Connecting to the race server…')
-    send('join', { ...entry(), code: $('code').value.trim() })
+    enter('join', { ...entry(), code: $('code').value.trim() })
   } else if (e.target.id === 'rename') {
     const name = $('alias')
       .value.replace(/[^\p{L}\p{N}_ .-]/gu, '')
@@ -565,12 +605,19 @@ function advance(now, dt) {
     audio.play('finish')
   }
   const pending = $('pending')
-  pending.hidden = !me.finish && now - received < 750
-  if (!pending.hidden)
+  const issue = !connection.ready
+    ? 'Reconnecting…'
+    : now - received >= 750
+      ? 'Waiting for server…'
+      : connection.roundTrip >= 750
+        ? 'Connection slow · Controls delayed'
+        : ''
+  pending.hidden = !me.finish && !issue
+  if (!pending.hidden) {
+    $('toast').hidden = true
     pending.textContent =
-      now - received >= 750
-        ? 'Waiting for server…'
-        : 'P' + me.rank + ' • Finished • Results in ' + Math.ceil(lastFrame?.remaining ?? 0) + 's'
+      issue || 'P' + me.rank + ' • Finished • Results in ' + Math.ceil(lastFrame?.remaining ?? 0) + 's'
+  }
   hud.update(race, me, ticks)
   world.render(dt, race, me)
   audio.update(me.v, me.boosting, me.drifting, me.scrape, me.crash)

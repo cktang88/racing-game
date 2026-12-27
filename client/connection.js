@@ -1,3 +1,4 @@
+import { readFrame, WIRE_VERSION } from '../shared/snapshot.js'
 // A browser can look connected for minutes after switching networks.
 // Probe all screens, including quiet lobbies, inside the seat reservation.
 // Keep credentials in memory only. No resume tokens in URLs or storage.
@@ -13,7 +14,11 @@ export function raceConnection({ open, receive, offline, now = () => performance
     probe = 0,
     roundTrip = 60,
     ticks
-  let ticket, offered, freshId
+  let ticket,
+    offered,
+    freshId,
+    id,
+    entry = 0
   // Replacement may die after the server accepts it but before "restored"
   // reaches the browser. Either the original or the new token can be valid.
   const candidates = []
@@ -27,6 +32,9 @@ export function raceConnection({ open, receive, offline, now = () => performance
     socket = null
     old?.close()
     const hadSession = ready
+    // The server may have admitted the driver before a lost lobby reply.
+    // Reuse the same seat even when the first response never arrived.
+    joined ||= pending
     ready = live = pending = false
     if (joined) {
       remember(ticket)
@@ -45,6 +53,7 @@ export function raceConnection({ open, receive, offline, now = () => performance
   function send(type, data) {
     if (type === 'leave') {
       joined = pending = false
+      entry++
       ticks = undefined
       candidates.length = 0
       if (offered) {
@@ -60,6 +69,7 @@ export function raceConnection({ open, receive, offline, now = () => performance
     if (['create', 'quick', 'join'].includes(type)) {
       if (pending || joined) return false
       pending = true
+      data = { ...data, entry: ++entry, wire: WIRE_VERSION }
     }
     if (type === 'input') {
       if (!joined || socket.bufferedAmount > 8192) return false
@@ -71,9 +81,10 @@ export function raceConnection({ open, receive, offline, now = () => performance
     if (ws !== socket) return
     last = now()
     if (data.type === 'pong') {
-      if (data.at === probe) roundTrip += 0.28 * (Math.min(last - probe, 400) - roundTrip)
+      if (data.at === probe) roundTrip += 0.28 * (Math.min(last - probe, 3500) - roundTrip)
       return
     }
+    if (data.entry !== undefined && data.entry !== entry) return
     if (data.type === 'hello') {
       live = true
       delay = 300
@@ -85,11 +96,13 @@ export function raceConnection({ open, receive, offline, now = () => performance
         return
       }
       ticket = data.token
+      id = data.id
       ready = true
     } else if (data.type === 'restored') {
       if (!joined) return
       candidates.length = 0
       ticket = data.token
+      id = data.id
       offered = undefined
       ready = true
     } else if (data.type === 'error') {
@@ -104,11 +117,13 @@ export function raceConnection({ open, receive, offline, now = () => performance
         joined = false
         ready = true
         data.lost = true
-        data.id = freshId
+        id = data.id = freshId
       }
       pending = false
     } else if (data.type === 'lobby') {
       if (!pending && !joined) return
+      const member = data.players?.find(player => player.id === id)
+      if (member?.entry !== undefined && member.entry !== entry) return
       joined = true
       pending = false
       ticks = undefined
@@ -117,7 +132,7 @@ export function raceConnection({ open, receive, offline, now = () => performance
       if (data.type === 'grid') ticks = undefined
       if (data.type === 'frame' || data.type === 'results') ticks = data.ticks
     }
-    receive(data)
+    receive(readFrame(data))
   }
   let checkedAt = now()
   function poll(visible = true) {

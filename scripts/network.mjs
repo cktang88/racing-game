@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { WebSocket } from 'ws'
 import { connectRaces } from '../server/rooms.js'
+import { WIRE_VERSION } from '../shared/snapshot.js'
 import { GRID } from '../shared/sim.js'
 import assert from 'node:assert/strict'
 
@@ -31,7 +32,8 @@ async function probe(i) {
       // A single read can contain several frames during a server catch-up.
       if (intervals.length >= 200) return
       const m = JSON.parse(data)
-      if (m.type === 'hello') send(socket, { type: 'quick', name: 'Driver ' + i })
+      if (m.type === 'hello')
+        send(socket, { type: 'quick', name: 'Driver ' + i, wire: process.env.LEGACY ? '' : WIRE_VERSION })
       if (m.type === 'error') reject(Error(m.message))
       if (m.type !== 'frame' || m.ticks < 0) return
       if (m.ticks % 12 === 0)

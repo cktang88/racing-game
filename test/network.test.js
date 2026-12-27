@@ -708,3 +708,45 @@ test('leaving the loading screen releases the other drivers immediately', limit,
   assert.equal((await b.next('frame')).ticks, -180)
   assert.equal(rooms.get(code).awaiting.size, 0)
 })
+
+test(
+  'compact frames round-trip alongside uncompressed clients and survive a missed packet',
+  limit,
+  async t => {
+    const { readFrame, WIRE_VERSION } = await import('../shared/snapshot.js')
+    const { client, rooms, restore } = await setup(t)
+    const host = await client(),
+      guest = await client()
+    host.send('create', { entry: 1 })
+    const { code } = await host.next('lobby')
+    guest.send('join', { code, wire: WIRE_VERSION, entry: 14, model: 'pursuit', power: 'clean' })
+    const lobby = await guest.next('lobby')
+    assert.equal(lobby.players[1].entry, 14)
+    assert.deepEqual(await host.next('lobby'), lobby)
+    host.send('start')
+    await guest.next('grid')
+    await host.next('grid')
+    const room = rooms.get(code)
+    room.ticks = 0
+    Object.assign(room.race.cars[0], {
+      boost: 84,
+      phase: 0.9,
+      shield: 2.8,
+      lift: 0.34,
+      air: 0.23,
+      vy: -0.9,
+      item: 'cell'
+    })
+    for (let i = 0; i < 5; i++) {
+      const wide = await host.next('frame'),
+        narrow = await guest.next('frame')
+      assert.equal(narrow.wire, WIRE_VERSION)
+      assert.ok(JSON.stringify(narrow).length < JSON.stringify(wide).length * 0.45)
+      assert.deepEqual(readFrame(narrow), wide)
+    }
+    await guest.drop(room)
+    const returned = await restore(guest, host.id)
+    await returned.next('grid')
+    assert.equal((await returned.next('frame')).wire, WIRE_VERSION)
+  }
+)

@@ -132,3 +132,34 @@ test('a stalled UI thread does not discard a queued server greeting or a race fr
   assert.equal(messages.at(-1).type, 'frame')
   assert.ok(connection.ready)
 })
+
+test('a join interrupted before the first lobby message resumes the original seat', () => {
+  const { a, send, advance, messages } = fixture()
+  send('join', { code: 'ABCDE' })
+  a.close()
+  const b = advance(310)
+  b.emit('hello', { token: 'B', id: 'fresh' })
+  assert.deepEqual(b.sent.at(-1), { type: 'resume', token: 'A' })
+  b.emit('restored', { token: 'B', id: 'first' })
+  b.emit('grid', { race: { id: 'already-running' } })
+  assert.equal(messages.at(-1).type, 'grid')
+  assert.equal(send('quick'), false)
+})
+test('a cancelled reply cannot satisfy the next join request or display a stale error', () => {
+  const { a, send, messages } = fixture()
+  send('join', { code: 'ABCDE' })
+  const first = a.sent.at(-1).entry
+  send('leave')
+  send('join', { code: 'TTTTT' })
+  const second = a.sent.at(-1).entry
+  assert.notEqual(first, second)
+  a.emit('lobby', { players: [{ id: 'first', entry: first }] })
+  a.emit('error', { entry: first })
+  assert.deepEqual(
+    messages.map(m => m.type),
+    ['hello']
+  )
+  a.emit('error', { entry: second, message: 'Room not found' })
+  assert.equal(messages.at(-1).message, 'Room not found')
+  assert.ok(send('create'))
+})

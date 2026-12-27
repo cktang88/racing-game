@@ -1,3 +1,4 @@
+import { relay } from './test-relay.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -7,7 +8,8 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
   args: ['--enable-unsafe-swiftshader']
 })
-const errors = []
+const errors = [],
+  relays = []
 async function player(width, height) {
   const p = await browser.newPage({ viewport: { width, height }, hasTouch: width < 500 })
   await p.addInitScript(() => {
@@ -15,37 +17,27 @@ async function player(width, height) {
     try {
       localStorage.setItem('turbolido', 'invalid')
     } catch {}
-    const Original = window.WebSocket
-    window.WebSocket = class extends Original {
-      constructor(...args) {
-        super(...args)
-        if (this.url.endsWith('/race')) window.gameSocket = this
-      }
-    }
   })
   p.setDefaultTimeout(90000)
   p.on('pageerror', e => errors.push(e.message))
   p.on('console', msg => {
     if (msg.type() === 'error') errors.push(msg.text())
   })
-  p.on('websocket', ws => {
-    if (!ws.url().endsWith('/race')) return
-    ws.on('framereceived', packet => {
-      const msg = JSON.parse(packet.payload)
-      if (['grid', 'restored', 'results'].includes(msg.type)) console.log(width, msg.type, p.frames)
-      if (msg.type === 'error') errors.push(msg.message)
-      if (msg.type === 'restored') p.restored = msg.id
-      if (msg.type === 'grid') p.grid = msg.race.cars
-      if (msg.type === 'results') p.results = msg.cars
-      if (msg.type === 'frame') {
-        p.frames++
-        if (msg.cars.some(c => c.boosting && !c.bot)) p.boosted = true
-        if (msg.cars[1].steer > 0.4) p.turned = true
-      }
-    })
+  p.link = await relay(url, msg => {
+    if (['grid', 'restored', 'results'].includes(msg.type)) console.log(width, msg.type, p.frames)
+    if (msg.type === 'error') errors.push(msg.message)
+    if (msg.type === 'restored') p.restored = msg.id
+    if (msg.type === 'grid') p.grid ??= msg.race.cars
+    if (msg.type === 'results') p.results = msg.cars
+    if (msg.type === 'frame') {
+      p.frames++
+      if (msg.cars.some(c => c.boosting && !c.bot)) p.boosted = true
+      if (msg.cars[1].steer > 0.4) p.turned = true
+    }
   })
+  relays.push(p.link)
   p.frames = 0
-  await p.goto(url, { waitUntil: 'domcontentloaded' })
+  await p.goto(p.link.url, { waitUntil: 'domcontentloaded' })
   await p.waitForSelector('#loading', { state: 'hidden' })
   return p
 }
@@ -94,7 +86,8 @@ try {
   while ((!b.turned || b.frames < 110) && Date.now() < until) await b.waitForTimeout(100)
   const releasing = touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   console.log('Disconnecting guest after', b.frames, 'frames')
-  await b.evaluate(() => window.gameSocket.close())
+  b.restored = null
+  b.link.disconnect()
   const deadline = Date.now() + 18000
   while (!b.restored && !errors.length && Date.now() < deadline) await b.waitForTimeout(100)
   assert.equal(b.restored, a.grid[1].id, errors[0] || 'Seat was not restored')
@@ -108,6 +101,12 @@ try {
   assert.deepEqual(a.results, b.results)
   assert.ok(a.boosted && b.turned)
   assert.equal(await a.locator('.results li').count(), 8)
+  assert.equal(await b.locator('.results li').count(), 8)
+  for (const p of [a, b]) {
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('turbolido.records')).lido.races), 1)
+    assert.equal(await p.locator('.race-stats div').count(), 6)
+  }
+  await shot(b, 'test-finish-mobile')
   await shot(a, 'test-finish')
   await act(a, 'again')
   await b.waitForSelector('ol li:nth-child(2)')
@@ -119,4 +118,5 @@ try {
 } finally {
   if (errors.length) console.error(errors.slice(0, 5))
   await browser.close()
+  for (const link of relays) link.close()
 }
