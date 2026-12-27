@@ -61,7 +61,7 @@ function looseMaterial(sand, light, mask) {
   const kind = sand ? 'sand' : 'mud',
     loader = new T.TextureLoader()
   function load(type) {
-    const map = loader.load('/road/' + kind + '-' + type + '.jpg')
+    const map = loader.load('/road/' + kind + '-' + type + (sand ? '.webp' : '.jpg'))
     map.wrapS = map.wrapT = T.RepeatWrapping
     map.repeat.set((half * 2) / 3, (span * 2) / 3)
     map.anisotropy = 6

@@ -85,7 +85,7 @@ export function pavement(track, light) {
   const loader = new T.TextureLoader()
   const map = texture(1536, 1536, (...params) => paintRoad(...params, track))
   const size = map.image.width / 2
-  loader.load('/road/diff.jpg', source => {
+  loader.load('/road/diff.webp', source => {
     // Coat the lane markings and wheel paths with a tiled scan in UV space.
     const ctx = map.image.getContext('2d')
     ctx.save()
@@ -99,7 +99,7 @@ export function pavement(track, light) {
   })
   if (light && !wet) return new T.MeshLambertMaterial({ map, vertexColors: true })
   function roadMap(file) {
-    const t = loader.load('/road/' + file + '.jpg')
+    const t = loader.load('/road/' + file + '.webp')
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.repeat.set(2, 2)
     t.anisotropy = 4
