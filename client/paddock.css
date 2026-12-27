@@ -128,9 +128,10 @@ body[data-view='home'] #wash {
 .home .action.hot,
 .paddock .action.hot {
   --plate: #f53a16;
+  /* Keep the bright edges off the small white race descriptions. */
   background:
-    linear-gradient(112deg, transparent 64%, #fff1 64% 78%, transparent 78%),
-    linear-gradient(102deg, #ff5422, #eb2d16 82%);
+    linear-gradient(112deg, transparent 74%, #fff1 74% 86%, transparent 86%),
+    linear-gradient(96deg, #ff5422, #d82b13 19%, #ce270c 74%, #fa4219);
   border-color: white;
   box-shadow: 0 0.16em 0.52em #0c0a1330;
 }
@@ -434,7 +435,8 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
 }
 .entrants li strong {
   min-width: 1.2em;
-  color: var(--paint);
+  color: #e5f5ff;
+  color: color-mix(in srgb, var(--paint) 40%, white);
 }
 .entrants li span {
   overflow: hidden;
