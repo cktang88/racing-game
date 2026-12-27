@@ -1,0 +1,123 @@
+// All sounds use the Web Audio clock. Only unlock() needs a user gesture.
+export function createAudio() {
+  let ctx, master, noise, motor, wind, tires
+  let muted = false, turbo = false, gear = 0
+  const shiftAt = [13, 23, 34, 46, 60, 78]
+
+  function volume() {
+    if (ctx) master.gain.setTargetAtTime(muted || document.hidden ? 0 : 0.7, ctx.currentTime, 0.02)
+  }
+
+  function source(type) {
+    if (type === 'noise') {
+      const buffer = ctx.createBufferSource()
+      buffer.buffer = noise
+      buffer.loop = true
+      const band = ctx.createBiquadFilter()
+      band.type = 'bandpass'
+      buffer.connect(band)
+      return { input: buffer, output: band }
+    }
+    const osc = ctx.createOscillator()
+    osc.type = type
+    return { input: osc, output: osc }
+  }
+
+  function voice(type) {
+    const { input, output } = source(type)
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    output.connect(gain).connect(master)
+    return { input, output, level: gain.gain, pitch: output.frequency }
+  }
+
+  function unlock() {
+    if (!ctx) {
+      const Context = window.AudioContext || window.webkitAudioContext
+      if (!Context) return
+      ctx = new Context()
+      master = ctx.createGain()
+      master.gain.value = 0
+      master.connect(ctx.destination)
+      volume()
+      document.addEventListener('visibilitychange', volume)
+
+      noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+      const data = noise.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+
+      // Uneven exhaust pulses with a strong fourth harmonic for the engine whine.
+      motor = voice('sine')
+      const spectrum = Float32Array.of(0, 0.76, 0.51, 0.25, 0.93, 0.21, 0.18, 0.07, 0.39, 0.1, 0.09, 0, 0.17)
+      motor.input.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(spectrum.length), spectrum))
+      wind = voice('noise')
+      tires = voice('noise')
+      wind.output.Q.value = 0.6
+      tires.output.Q.value = 5
+      for (const layer of [motor, wind, tires]) layer.input.start()
+    }
+    if (ctx.state !== 'running') ctx.resume().catch(() => {})
+  }
+
+  function sweep(type, from, to, duration, level) {
+    const { input, pitch, level: gain } = voice(type)
+    const now = ctx.currentTime
+    pitch.setValueAtTime(from, now)
+    pitch.exponentialRampToValueAtTime(to, now + duration)
+    gain.setValueAtTime(0, now)
+    gain.linearRampToValueAtTime(level, now + 0.008)
+    gain.exponentialRampToValueAtTime(0.0001, now + duration)
+    input.start(now)
+    input.stop(now + duration)
+  }
+
+  function play(event) {
+    if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
+    switch (event) {
+      case 'click': sweep('triangle', 820, 460, 0.06, 0.16); break
+      case 'countdown': sweep('triangle', 520, 510, 0.24, 0.33); break
+      case 'go': sweep('triangle', 1050, 1100, 0.55, 0.35); break
+      case 'pickup': sweep('sine', 620, 2350, 0.24, 0.32); break
+      case 'shield': sweep('triangle', 220, 1250, 0.6, 0.29); break
+      case 'throw':
+        sweep('noise', 4800, 550, 0.35, 0.45)
+        sweep('triangle', 440, 55, 0.29, 0.33)
+        break
+      case 'impact':
+        sweep('noise', 1800, 125, 0.44, 0.72)
+        sweep('sine', 150, 38, 0.44, 0.56)
+        break
+      case 'finish':
+        sweep('triangle', 335, 1500, 0.92, 0.36)
+        sweep('noise', 680, 3600, 1.35, 0.25)
+        break
+    }
+  }
+
+  function update(speed, boosting, drifting) {
+    if (!ctx || muted) return
+    const now = ctx.currentTime
+    // Shift down later to prevent rapid oscillation near a gear boundary.
+    while (gear < shiftAt.length - 1 && speed > shiftAt[gear]) gear++
+    while (gear > 0 && speed < shiftAt[gear - 1] - 3) gear--
+    const load = Math.min(1, speed / 58)
+    const revs = Math.max(0, Math.min(1.12, speed / shiftAt[gear]))
+    motor.pitch.setTargetAtTime(32 + revs * 91 + (boosting ? 12 : 0), now, 0.075)
+    motor.level.setTargetAtTime(0.095 + load * 0.09, now, 0.09)
+    wind.pitch.setTargetAtTime(370 + load * 450 + (boosting ? 1150 : 0), now, 0.14)
+    wind.level.setTargetAtTime(load * (boosting ? 0.26 : 0.095), now, 0.12)
+    tires.pitch.setTargetAtTime(960 + load * 670 + Math.sin(now * 27) * 130, now, 0.025)
+    tires.level.setTargetAtTime(drifting ? load * 0.46 : 0, now, 0.05)
+    if (boosting && !turbo) sweep('noise', 380, 3300, 0.63, 0.68)
+    turbo = boosting
+  }
+
+  function stop() {
+    if (!ctx) return
+    for (const layer of [motor, wind, tires]) layer.level.setTargetAtTime(0, ctx.currentTime, 0.08)
+    gear = 0
+    turbo = false
+  }
+
+  return { unlock, play, update, stop, mute(value) { muted = value; volume() } }
+}

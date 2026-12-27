@@ -1,0 +1,114 @@
+{
+  "galleries": {
+    "Asphalt Legends": {
+      "store": "https://store.steampowered.com/app/1815780/",
+      "details": "https://store.steampowered.com/api/appdetails?appids=1815780",
+      "screenshots": [
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/8c8b7d36598774eb2658757467ec24ec3c52b489/ss_8c8b7d36598774eb2658757467ec24ec3c52b489.600x338.jpg?t=1797347796",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/53951348e3a81fc6742bcedaca25a73bcae719ef/ss_53951348e3a81fc6742bcedaca25a73bcae719ef.600x338.jpg?t=1797347796",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/c7c127df23ae3eeec23fc8fbcc3e00cda47017c9/ss_c7c127df23ae3eeec23fc8fbcc3e00cda47017c9.600x338.jpg?t=1797347796",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/1800daf6243148aa542832fc7e89cc3244eabcd9/ss_1800daf6243148aa542832fc7e89cc3244eabcd9.600x338.jpg?t=1797347796",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/f735058b6ef51246f03c8518a46fe5ce06f6e60d/ss_f735058b6ef51246f03c8518a46fe5ce06f6e60d.600x338.jpg?t=1797347796",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/ca82e20d10e217dab95c2dd98525b2832d26b778/ss_ca82e20d10e217dab95c2dd98525b2832d26b778.600x338.jpg?t=1797347796"
+      ]
+    },
+    "The Crew Motorfest": {
+      "store": "https://store.steampowered.com/app/2698940/",
+      "details": "https://store.steampowered.com/api/appdetails?appids=2698940",
+      "screenshots": [
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/ss_933b5c1de0571f4e0c26c39ca3a4f68a314b2e38.600x338.jpg?t=1791551745",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/404d4a443efc6ff31eab3902e932f836ee83ec94/ss_404d4a443efc6ff31eab3902e932f836ee83ec94.600x338.jpg?t=1791551745",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/9a2fa8f4677c72372031f31a53aa03ed4e2b56ac/ss_9a2fa8f4677c72372031f31a53aa03ed4e2b56ac.600x338.jpg?t=1791551745",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/737e29396443e6823bb281a4865a3a4fcd4febba/ss_737e29396443e6823bb281a4865a3a4fcd4febba.600x338.jpg?t=1791551745",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/ss_d88a7b6cf59355545b0a90a8254379edd423cc06.600x338.jpg?t=1791551745",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/9578ba65a95bcd549c56217fd042a6dec08664d0/ss_9578ba65a95bcd549c56217fd042a6dec08664d0.600x338.jpg?t=1791551745",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/ss_cc6671d73199ac2c8f7a9f0cf348ff1b42801812.600x338.jpg?t=1791551745",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/ss_bcb037c118f6b8aff2c6b539c07ca8323d780ae3.600x338.jpg?t=1791551745",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/4fdeb3385f69dbf1771eefb25b4fbbcf45a5ad66/ss_4fdeb3385f69dbf1771eefb25b4fbbcf45a5ad66.600x338.jpg?t=1791551745",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/ss_d2d56e13c0ce8fd4d4950f71d706a6f4b14c5247.600x338.jpg?t=1791551745"
+      ]
+    },
+    "Horizon Chase Turbo": {
+      "store": "https://store.steampowered.com/app/389140/",
+      "details": "https://store.steampowered.com/api/appdetails?appids=389140",
+      "screenshots": [
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_16181d2ac2bbe7701009628254d3b85659b46fbe.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_d3bedf4c9bbbae98aea9f0e8081b00517e498004.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_ea805d6a76e2e44c8b748e7c8c3ca66d6cf0e9db.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_6fee4ab9c9687e0cb76900f19fd27f9bec9e51e8.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_0a7f21ebe054e4a3e7f93990a4cd3f3ba0092aa5.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_2b9b51f3a523bb5dd1dfb96f2035486af90c53e7.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_26e9cecfec13b84c849c1e897638495135334f2e.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_d7b78c117505fd664d3d9c9c08131aea7b450324.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_2cb11a96f2031370f037762b1e51ba0d0ec6e21d.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_d42bae8163e4a55f4294fb276eb691c0e6b5f025.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_fd0151d6bd91f80c7a85d44388ce0275dcc5ef8d.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_289697fc0b804de1a2ae8e31a1139b250fff7f5a.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_758b344e1a876d16fc1f9a5fa2a53e98b09c4b87.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_4808ea5c1b65ffefe131b4f23be364129054d87f.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_777d796ee5dc3394aeed92bd15ac2004850f0dcb.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_8e95253763edcf8214ac62f1cce15c365c1becbe.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_1e25b6bd98d58f26746f83e047dc008587010888.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_f06e4b18b627f9fe52998a16817a2c23aaf31783.600x338.jpg?t=1780329689",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_d7eb3a6de2a7a3cb43a9f52d5035a3c4da990721.600x338.jpg?t=1780329689"
+      ]
+    },
+    "Need for Speed Hot Pursuit Remastered": {
+      "store": "https://store.steampowered.com/app/1328660/",
+      "details": "https://store.steampowered.com/api/appdetails?appids=1328660",
+      "screenshots": [
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328660/ss_d4bf9f107a31fd5088f2cfa811381bd00b64310c.600x338.jpg?t=1779987591",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328660/ss_849818f935c563a87dcb8e1468774c9719f8137c.600x338.jpg?t=1779987591",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328660/ss_ac6b43bb488664c12101dd0b7bf3b544b508abc1.600x338.jpg?t=1779987591",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328660/ss_2b12a83183202f16cf28c613effc9e178c732e2b.600x338.jpg?t=1779987591",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328660/ss_3ad80c38878241336c714e9c21b6c22dc8660467.600x338.jpg?t=1779987591",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328660/ss_e9379392a12ca572c3a4cf8bb42ed0fec373f364.600x338.jpg?t=1779987591",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328660/ss_303c7e6201741455c65d1737e101502a26c43105.600x338.jpg?t=1779987591",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328660/ss_646bfac9d6355385694e0b7f93df7b388c3886d6.600x338.jpg?t=1779987591"
+      ]
+    },
+    "Hot Wheels Unleashed 2": {
+      "store": "https://store.steampowered.com/app/2051120/",
+      "details": "https://store.steampowered.com/api/appdetails?appids=2051120",
+      "screenshots": [
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_8bcbd07e97af5cd2d700aa82299484f200e41e93.600x338.jpg?t=1785493588",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_e8d032ee7d2123bd93bc47ea212e93bfae1536af.600x338.jpg?t=1785493588",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_93ee2538b683c3d80de05aaa5247cbaa551b52f0.600x338.jpg?t=1785493588",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_05e6007e1656e5ed034b9ff7c8744cbf94cd5eb6.600x338.jpg?t=1785493588",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_53ef55b97d2d98b283908430b7f2b7cd791a5e1d.600x338.jpg?t=1785493588",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_f719ba7f946bdb58d6dcc14d42a5bed91be4aeda.600x338.jpg?t=1785493588",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_d084f285f3fff767ff216e93bd62c87edf353b0e.600x338.jpg?t=1785493588",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_b2aa7357dac8098e169028a38d8c16a44c92d90c.600x338.jpg?t=1785493588",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_27a42c57e8f740238e7f89178af5c8a5e2eb7541.600x338.jpg?t=1785493588",
+        "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2051120/ss_6048f746cc7f8bb5fb4ade08f49d1d739adcccbf.600x338.jpg?t=1785493588"
+      ]
+    }
+  },
+  "design": [
+    "https://asphaltlegends.com/",
+    "https://www.cmyk.games/products/magical-athlete",
+    "https://mariokart8.nintendo.com/",
+    "https://www.nintendo.com/en-gb/Games/Nintendo-Switch-2-games/Mario-Kart-World-2790000.html"
+  ],
+  "shaders": [
+    "https://threejs.org/docs/pages/Sky.html",
+    "https://threejs.org/docs/pages/Water.html",
+    "https://threejs.org/docs/pages/ShaderMaterial.html",
+    "https://threejs.org/docs/pages/PMREMGenerator.html",
+    "https://threejs.org/examples/webgl_shaders_ocean.html",
+    "https://thebookofshaders.com/11/",
+    "https://thebookofshaders.com/13/",
+    "https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models",
+    "https://threejs.org/docs/pages/Texture.html",
+    "https://threejs.org/docs/pages/MeshPhysicalMaterial.html",
+    "https://threejs.org/docs/pages/MeshStandardMaterial.html",
+    "https://threejs.org/docs/pages/FogExp2.html",
+    "https://ambientcg.com/view?id=Asphalt004",
+    "https://ambientcg.com/view?id=Asphalt006",
+    "https://ambientcg.com/view?id=Asphalt010",
+    "https://ambientcg.com/view?id=Asphalt012",
+    "https://ambientcg.com/view?id=Asphalt014",
+    "https://ambientcg.com/view?id=Asphalt015",
+    "https://ambientcg.com/view?id=Asphalt021"
+  ]
+}
