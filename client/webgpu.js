@@ -324,7 +324,15 @@ export async function createGPU(canvas) {
     const mat = object.material
     if (mat?.bayLighting && !mat.colorNode) {
       const light = texture(mat.bayLighting, attribute('uv2', 'vec2'))
-      mat.colorNode = materialColor.mul(vec4(mix(vec3(1), light.rgb.mul(2.25), light.a), 1))
+      let tint = mix(vec3(1), light.rgb.mul(2.25), light.a)
+      if (mat.bayPaint) {
+        const paint = texture(mat.bayPaint, uv(1))
+        const signal = smoothstep(0.08, 0.8, paint.r.sub(paint.g))
+        const marks = smoothstep(0.04, 0.27, paint.g.sub(paint.b))
+        const stripe = mix(vec3(1), vec3(2.9, 2.54, 1.88), marks)
+        tint = tint.mul(mix(stripe, vec3(3.85, 0.3, 0.062), signal))
+      }
+      mat.colorNode = materialColor.mul(vec4(tint, 1))
     }
     if (mat?.bayMirror && !mat.emissiveNode) {
       const n = texture(mat.normalMap, uv().mul(6)).rg.sub(0.5)

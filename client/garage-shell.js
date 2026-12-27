@@ -62,11 +62,27 @@ function surfacing(kit, target) {
       c.stroke()
       c.rotate(PI / 32)
     }
+    // Paint lies in the two spare channels of the same surface mask.
+    c.fillStyle = '#f34826'
+    for (const side of [-1, 1]) {
+      c.save()
+      c.translate(3.98 * side, 0)
+      c.rotate(side * Math.PI * 0.5)
+      for (let i = -2; i <= 2; i++) {
+        c.save()
+        c.translate(i * 0.179, 0)
+        c.transform(1, 0, 0.37, 1, 0, 0)
+        c.fillRect(-0.047, -0.095, 0.094, 0.19)
+        c.restore()
+      }
+      c.restore()
+    }
     c.restore()
   })
   shade.channel = 1
   const mat = kit.scan('floor', 6, 6, 0xb3c7dd, 0.74, 0.1, 0.73)
   mat.aoMap = shade
+  mat.bayPaint = shade
   mat.aoMapIntensity = 0.93
   mat.color.multiplyScalar(1.51)
   const g = new T.PlaneGeometry(20, 20, 8, 8)
@@ -89,16 +105,27 @@ function surfacing(kit, target) {
         )
       shader.fragmentShader =
         'varying vec4 padClip; uniform sampler2D bayMirror;\n' +
-        shader.fragmentShader.replace(
-          '#include <emissivemap_fragment>',
-          `
+        shader.fragmentShader
+          .replace(
+            '#include <map_fragment>',
+            `
+         #include <map_fragment>
+         vec3 paintMask=texture2D(aoMap,vAoMapUv).rgb;
+         float signal=smoothstep(.08,.80, paintMask.r-paintMask.g);
+         float indexPaint=smoothstep(.04,.27, paintMask.g-paintMask.b);
+         vec3 stripe=mix(vec3(1.),vec3(2.9,2.54,1.88),indexPaint);
+         diffuseColor.rgb*=mix(stripe,vec3(3.85,.30,.062),signal);`
+          )
+          .replace(
+            '#include <emissivemap_fragment>',
+            `
         #include <emissivemap_fragment>
         vec2 surface = (texture2D(normalMap,vNormalMapUv).rg-0.5);
         vec2 st=padClip.xy/padClip.w*vec2(0.5,-0.5)+0.5;
         vec3 reflection = textureLod(bayMirror,st+surface*vec2(.013,.034),1.31+1.68*roughnessFactor).rgb;
         float f = 1.-max(0.,dot(normalize(vViewPosition),normal));
         totalEmissiveRadiance+=min(vec3(4.),reflection)*(.066+.168*f*f*f);`
-        )
+          )
     }
   }
   return floor
