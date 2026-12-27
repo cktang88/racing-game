@@ -1,30 +1,8 @@
 // Coordinates in metres. The spline is resampled by distance once, so that
 // simulation, minimap and road meshes share a constant-speed centre line.
 export const HALF_WIDTH = 9
-const knots = [
-  [0, 15, 0],
-  [2, 14, -95],
-  [39, 12, -167],
-  [111, 10, -192],
-  [187, 14, -158],
-  [236, 20, -174],
-  [314, 22, -225],
-  [385, 17, -196],
-  [406, 11, -125],
-  [370, 8, -57],
-  [391, 7, 11],
-  [443, 9, 72],
-  [428, 15, 137],
-  [350, 19, 173],
-  [274, 20, 136],
-  [202, 17, 154],
-  [144, 12, 217],
-  [74, 9, 222],
-  [12, 11, 163],
-  [-2, 14, 86]
-]
-
-function spline(u) {
+import { circuits } from './circuits.js'
+function spline(knots, u) {
   const i = Math.floor(u),
     t = u - i
   const point = j => knots[(i + j + knots.length) % knots.length]
@@ -36,12 +14,12 @@ function spline(u) {
   })
 }
 
-function bake() {
+function bake(knots) {
   const samples = []
   let length = 0,
-    prev = spline(0)
+    prev = spline(knots, 0)
   for (let k = 1; k <= knots.length * 240; k++) {
-    const p = spline(k / 240)
+    const p = spline(knots, k / 240)
     const segment = Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2])
     while (samples.length < (length + segment) * 2) {
       const t = (samples.length * 0.5 - length) / segment
@@ -50,6 +28,36 @@ function bake() {
     }
     length += segment
     prev = p
+  }
+  if ((length * 2) % 1 < 0.5) samples.pop()
+  // Relax the Catmull–Rom curvature spikes over about half a second of
+  // driving. Resample the smoothed path so motion remains in metres/second.
+  const radius = 36
+  const weights = Array.from({ length: radius * 2 + 1 }, (_, i) => Math.exp(-0.5 * ((i - radius) / 14) ** 2))
+  const sum = weights.reduce((a, b) => a + b)
+  const line = samples.map((_, i) => {
+    let x = 0,
+      y = 0,
+      z = 0
+    for (let j = 0; j < weights.length; j++) {
+      const p = samples[(i + j - radius + samples.length) % samples.length]
+      x += p.x * weights[j]
+      y += p.y * weights[j]
+      z += p.z * weights[j]
+    }
+    return { x: x / sum, y: y / sum, z: z / sum }
+  })
+  length = 0
+  samples.length = 0
+  for (let i = 0; i < line.length; i++) {
+    const a = line[i],
+      b = line[(i + 1) % line.length]
+    const distance = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
+    while (samples.length / 2 < length + distance) {
+      const t = (samples.length / 2 - length) / distance
+      samples.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t })
+    }
+    length += distance
   }
   if ((length * 2) % 1 < 0.5) samples.pop()
   const get = i => samples[(i + samples.length) % samples.length]
@@ -70,10 +78,7 @@ export function angleDelta(a, b) {
   return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d
 }
 
-const points = bake()
-export const LENGTH = points.length / 2
-
-export function sample(s, lateral = 0) {
+function roadPoint(points, s, lateral = 0) {
   const u = (((s * 2) % points.length) + points.length) % points.length
   const i = Math.floor(u),
     a = points[i],
@@ -89,3 +94,92 @@ export function sample(s, lateral = 0) {
     curvature: a.curvature + (b.curvature - a.curvature) * f
   }
 }
+// Split lanes start and end in the outside third of the main carriageway.
+// Their longitudinal coordinates still represent race progress, so a driver
+// in a cut never jumps ahead on the standings when the roads meet again.
+export const CUT_WIDTH = 3.25
+export const CUT_CENTER = HALF_WIDTH - CUT_WIDTH
+export const FORK_X = CUT_CENTER - CUT_WIDTH
+export const signedDistance = (d, length) => d - length * Math.round(d / length)
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const mod = (x, n) => ((x % n) + n) % n
+function separation(cut, s) {
+  const t = clamp((s - cut.start) / (cut.end - cut.start), 0, 1)
+  return Math.sin(t * Math.PI) ** 2
+}
+function makeCut(data, route, points) {
+  const cut = { ...data, route }
+  const span = cut.end - cut.start
+  function center(s) {
+    const bulge = separation(cut, s)
+    const p = roadPoint(points, s, cut.side * (CUT_CENTER + cut.offset * bulge))
+    p.y += cut.rise * bulge
+    return p
+  }
+  const n = span * 2,
+    line = Array.from({ length: n + 1 }, (_, i) => center(cut.start + i / 2))
+  const along = i => line[i] ?? center(cut.start + i / 2)
+  let length = 0
+  for (let i = 0; i <= n; i++) {
+    const a = along(i - 1),
+      p = line[i],
+      b = along(i + 1)
+    p.heading = Math.atan2(b.x - a.x, a.z - b.z)
+    p.pitch = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z))
+    if (i) length += Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z)
+    p.rate = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
+  }
+  for (let i = 0; i <= n; i++) {
+    const a = along(i - 5),
+      b = along(i + 5)
+    line[i].curvature = angleDelta(a.heading, b.heading) / Math.max(1, Math.hypot(b.x - a.x, b.z - a.z))
+  }
+  function point(s, x) {
+    if (s < cut.start || s > cut.end) return roadPoint(points, s, cut.side * CUT_CENTER + x)
+    const u = (s - cut.start) * 2,
+      i = Math.min(n - 1, Math.floor(u)),
+      f = u - i
+    const a = line[i],
+      b = line[i + 1]
+    const heading = a.heading + angleDelta(a.heading, b.heading) * f
+    return {
+      x: a.x + (b.x - a.x) * f + x * Math.cos(heading),
+      y: a.y + (b.y - a.y) * f,
+      z: a.z + (b.z - a.z) * f + x * Math.sin(heading),
+      heading,
+      pitch: a.pitch + (b.pitch - a.pitch) * f,
+      curvature: a.curvature + (b.curvature - a.curvature) * f,
+      rate: a.rate + (b.rate - a.rate) * f
+    }
+  }
+  return { ...cut, length, point }
+}
+function makeTrack(config) {
+  const points = bake(config.knots)
+  const length = points.length / 2
+  const cuts = config.cuts.map((cut, i) => makeCut(cut, i + 1, points))
+  const local = s => mod(s, length)
+  const gap = d => signedDistance(d, length)
+  const sample = (s, x = 0, route = 0) =>
+    route && cuts[route - 1] ? cuts[route - 1].point(local(s), x) : roadPoint(points, s, x)
+  function branch(s) {
+    const at = local(s)
+    for (const cut of cuts) if (at >= cut.start && at < cut.end) return cut
+  }
+  function edge(s, side, cut = branch(s)) {
+    if (!cut || cut.side !== side) return HALF_WIDTH
+    return Math.min(HALF_WIDTH, FORK_X + cut.offset * separation(cut, local(s)))
+  }
+  const box = points.reduce(
+    (a, p) => [Math.min(a[0], p.x), Math.min(a[1], p.z), Math.max(a[2], p.x), Math.max(a[3], p.z)],
+    [Infinity, Infinity, -Infinity, -Infinity]
+  )
+  return { ...config, cuts, length, sample, local, gap, branch, edge, box }
+}
+export const TRACKS = Object.fromEntries(
+  Object.entries(circuits).map(([id, config]) => [id, makeTrack(config)])
+)
+export function trackFor(id) {
+  return typeof id === 'string' && Object.hasOwn(TRACKS, id) ? TRACKS[id] : TRACKS.lido
+}
+export const { length: LENGTH, sample } = TRACKS.lido
