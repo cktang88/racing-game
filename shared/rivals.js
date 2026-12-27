@@ -343,9 +343,12 @@ function avoid(race, car, track, driver, skill, lane, gap) {
 // The same landing reward is available to any driver with Skyhook.
 function rampAhead(car, track) {
   if (car.route || car.air) return false
+  // Save charge for the next jump on routes averaging less than
+  // 300 metres between ramps, such as Caldera's seven-jump lap.
+  const runUp = track.length < 300 * track.ramps.length ? 40 : 52
   return track.ramps.some(ramp => {
     const distance = track.gap(ramp.s - car.s)
-    return distance > 0 && distance < 52 && Math.abs(ramp.x - car.x) < 3.5
+    return distance > 0 && distance < runUp && Math.abs(ramp.x - car.x) < 3.5
   })
 }
 
@@ -402,7 +405,9 @@ export function rivalInput(race, car, i, track, end) {
     (ace && skill > 0) ||
     slingshot ||
     (driver === enzo && car.power === 'magnet' && car.powerTimer > 0.2) ||
-    (driver === jett && skill > 0 && rampAhead(car, track)) ||
+    // Jett spends charge in a distant wake to catch the stronger draft.
+    // Once inside it, save the next burst for a clean ramp approach.
+    (driver === jett && skill > 0 && ((!car.drafting && car.wake > 1) || rampAhead(car, track))) ||
     sprint ||
     cycle < 0.88 + skill * 0.12
   const drift =

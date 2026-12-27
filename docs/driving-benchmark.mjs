@@ -2,6 +2,7 @@
 import { createRace, stepRace, DT, POWERS, MODELS } from '../shared/sim.js'
 import { TRACKS, trackFor } from '../shared/track.js'
 const models = process.env.MATRIX === 'cars' ? MODELS : [null]
+const difficulty = process.env.LEVEL || 'sport'
 const requested = process.env.CIRCUIT
 const selection = requested ? [trackFor(requested)] : Object.values(TRACKS)
 const powers = process.env.ROSTER === 'all' ? Object.keys(POWERS) : ['pack', 'flow', 'pursuit']
@@ -40,7 +41,7 @@ function run(track, profile, power, model, opponents = []) {
     model: i === 0 ? model : undefined,
     power: i === 0 ? power : Object.keys(POWERS)[i % 3]
   }))
-  const race = createRace(players, track.id)
+  const race = createRace(players, track.id, difficulty)
   const [car, ...field] = race.cars
   const sides = field.map(o => Math.sign(o.s - car.s))
   let ticks = 0,
