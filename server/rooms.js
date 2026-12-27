@@ -1,11 +1,13 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL } from '../shared/styles.js'
 import { WebSocketServer } from 'ws'
-import { DT, GRID, COLORS, POWERS, createRace, stepRace } from '../shared/sim.js'
+import { DT, GRID, COLORS, MODELS, POWERS, createRace, stepRace } from '../shared/sim.js'
+import { trackFor } from '../shared/track.js'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const RESUME_MS = 12000
 const INPUT_MS = 1500
+const SNAPSHOT_BACKLOG = 16 * 1024
 const code = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('')
 const hostOf = room => room.members.values().next().value
 const seats = room => room.members.size + room.away.size
@@ -26,6 +28,7 @@ function profile(ws, data) {
   return {
     id: ws.id,
     name: driverName(data.name) || 'Racer',
+    model: MODELS.includes(data.model) ? data.model : MODELS.includes(data.power) ? data.power : 'pack',
     power: typeof data.power === 'string' && Object.hasOwn(POWERS, data.power) ? data.power : 'pack',
     chassis: pick(data.chassis, CHASSIS),
     aero: pick(data.aero, AERO),
@@ -37,10 +40,13 @@ function profile(ws, data) {
 }
 
 function broadcast(room, packet) {
-  const json = JSON.stringify(packet)
+  let json
   for (const ws of room.members) {
     if (ws.readyState !== ws.OPEN) continue
-    if (packet.type === 'frame' && ws.bufferedAmount > 65536) continue
+    // A state snapshot supersedes older ones. Keep critical transitions,
+    // including the final result, on the reliable path even under pressure.
+    if (packet.type === 'frame' && ws.bufferedAmount > SNAPSHOT_BACKLOG) continue
+    json ??= JSON.stringify(packet)
     ws.send(json)
   }
 }
@@ -50,7 +56,9 @@ function lobby(room) {
     type: 'lobby',
     code: room.code,
     quick: room.quick,
+    track: room.track,
     players: [...room.members].map(ws => ws.player),
+    reserved: room.away.size,
     wait: room.wait
   })
 }
@@ -59,7 +67,7 @@ function start(room) {
   const players = [...room.members].map(ws => ws.player)
   // A rematch can start while a driver is reconnecting.
   for (const seat of room.away.values()) players.push(seat.player)
-  room.race = createRace(players)
+  room.race = createRace(players, room.track)
   for (const car of room.race.cars) if (room.away.has(car.id)) car.bot = true
   room.ticks = -180
   room.inputs = {}
@@ -85,6 +93,11 @@ function frame(room) {
     remaining: done ? 0 : Math.max(0, round(room.deadline - race.time)),
     cars: race.cars.map(c => ({
       s: round(c.s),
+      route: c.route,
+      scrape: round(c.scrape),
+      crash: round(c.crash),
+      tireS: c.tireS ?? null,
+      immunity: round(c.immunity),
       x: round(c.x),
       v: round(c.v),
       vx: round(c.vx),
@@ -115,6 +128,7 @@ function frame(room) {
       air: round(c.air),
       muddy: c.muddy
     })),
+    cleared: race.obstacles.reduce((mask, p) => (p.cooldown ? mask | (1 << p.id) : mask), 0),
     hidden: race.pickups.reduce((mask, p) => (p.cooldown ? mask | (1 << p.id) : mask), 0),
     projectiles: race.projectiles,
     events: race.events.filter(e => race.time - e.time < 0.3)
@@ -145,13 +159,38 @@ function tick(room, now) {
       return
     }
   }
-  if (room.ticks % 3 === 0) broadcast(room, frame(room))
+  if (room.members.size && room.ticks % 3 === 0) broadcast(room, frame(room))
 }
 
-export function connectRaces(server) {
+function controls(room, id, data, now) {
+  const previous = room.inputs[id]
+  // The client echoes the last authoritative snapshot it has seen. The
+  // initial grid has no tick, so unstamped controls still get a short lease.
+  // TCP can deliver several seconds of obsolete commands at once after a stall.
+  let age = 0
+  if (data.ticks !== undefined) {
+    if (!Number.isSafeInteger(data.ticks) || data.ticks < -180 || data.ticks > room.ticks) return
+    if (previous?.ticks !== undefined && data.ticks < previous.ticks) return
+    age = (room.ticks - data.ticks) * DT * 1000
+    if (age >= INPUT_MS) return
+  }
+  room.inputs[id] = {
+    expires: now + INPUT_MS - age,
+    ticks: data.ticks,
+    steer: Math.max(-1, Math.min(1, Number.isFinite(data.steer) ? data.steer : 0)),
+    gas: data.gas === true,
+    boost: data.boost === true,
+    drift: data.drift === true,
+    brake: data.brake === true,
+    use: data.use === true || (previous?.expires > now && previous.use === true)
+  }
+}
+
+export function connectRaces(server, { heartbeatMs = 4000 } = {}) {
   const rooms = new Map()
   // Tokens stay on the private connection and never enter a race or lobby packet.
   const reservations = new Map()
+  const active = new Map()
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 })
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/race') return
@@ -161,6 +200,7 @@ export function connectRaces(server) {
   function leave(ws, disconnected = false) {
     const room = ws.room
     if (!room) return
+    active.delete(ws.token)
     ws.room = null
     room.members.delete(ws)
     if (disconnected) {
@@ -175,7 +215,7 @@ export function connectRaces(server) {
     if (room.phase === 'lobby') lobby(room)
     else {
       const driver = room.race.cars.find(c => c.id === ws.id)
-      if (driver && room.phase !== 'done') driver.bot = true
+      if (driver && driver.finish === null && room.phase !== 'done') driver.bot = true
       delete room.inputs[ws.id]
       if (room.members.size) broadcast(room, { type: 'host', id: hostOf(room).id })
     }
@@ -187,14 +227,27 @@ export function connectRaces(server) {
   }
 
   function resume(ws, token, now) {
-    const seat = reservations.get(token)
-    if (!seat || now >= seat.expires) return fail(ws, 'Seat unavailable. Join a new race.')
+    const old = active.get(token)
+    const seat = old ?? reservations.get(token)
+    if (!seat || (!old && now >= seat.expires)) return fail(ws, 'Seat unavailable. Join a new race.')
     const { room, player } = seat
-    release(token, seat)
+    if (old) {
+      // A radio handoff can leave the old socket half-open. Swap its slot
+      // in place so the host and grid order stay stable. Detach it before
+      // closing so its delayed close event cannot reserve a duplicate seat.
+      active.delete(token)
+      old.room = null
+      room.members = new Set([...room.members].map(member => (member === old ? ws : member)))
+      if (room.inputs) delete room.inputs[player.id]
+      old.terminate()
+    } else {
+      release(token, seat)
+      room.members.add(ws)
+    }
     ws.id = player.id
     ws.player = player
     ws.room = room
-    room.members.add(ws)
+    active.set(ws.token, ws)
     send(ws, { type: 'restored', id: ws.id, host: hostOf(room).id, token: ws.token })
     if (room.phase === 'lobby') return joinLobby(room)
     const driver = room.race.cars.find(c => c.id === ws.id)
@@ -212,7 +265,12 @@ export function connectRaces(server) {
       if (seats(room) >= GRID) return fail(ws, 'This grid is full.')
     } else {
       const quick = data.type === 'quick'
-      if (quick) room = [...rooms.values()].find(r => r.quick && r.phase === 'lobby' && seats(r) < GRID)
+      const track = trackFor(data.track).id
+      if (data.track !== undefined && data.track !== track) return fail(ws, 'Unknown circuit.')
+      if (quick)
+        room = [...rooms.values()].find(
+          r => r.quick && r.track === track && r.phase === 'lobby' && seats(r) < GRID
+        )
       if (!room) {
         let key = code()
         while (rooms.has(key)) key = code()
@@ -221,6 +279,7 @@ export function connectRaces(server) {
           members: new Set(),
           away: new Map(),
           quick,
+          track,
           phase: 'lobby',
           wait: quick ? 300 : null
         }
@@ -229,6 +288,7 @@ export function connectRaces(server) {
     }
     ws.player = profile(ws, data)
     ws.room = room
+    active.set(ws.token, ws)
     room.members.add(ws)
     joinLobby(room)
   }
@@ -270,6 +330,12 @@ export function connectRaces(server) {
         return
       }
       const host = hostOf(room) === ws
+      if (data.type === 'track' && host && !room.quick && room.phase === 'lobby') {
+        if (trackFor(data.track).id !== data.track) return fail(ws, 'Unknown circuit.')
+        if (data.track === room.track) return
+        room.track = data.track
+        return lobby(room)
+      }
       if (data.type === 'rename' && room.phase === 'lobby') {
         const name = driverName(data.name)
         if (!name) return fail(ws, 'Enter a driver name.')
@@ -280,18 +346,12 @@ export function connectRaces(server) {
       if (data.type === 'again' && host && room.phase === 'done') {
         room.phase = 'lobby'
         room.wait = room.quick ? 300 : null
+        room.race = null
+        room.inputs = {}
         lobby(room)
       }
       if (data.type === 'input' && ['countdown', 'racing'].includes(room.phase)) {
-        room.inputs[ws.id] = {
-          expires: now + INPUT_MS,
-          steer: Math.max(-1, Math.min(1, Number.isFinite(data.steer) ? data.steer : 0)),
-          gas: data.gas === true,
-          boost: data.boost === true,
-          drift: data.drift === true,
-          brake: data.brake === true,
-          use: data.use === true || room.inputs[ws.id]?.use === true
-        }
+        controls(room, ws.id, data, now)
       }
     })
   })
@@ -302,6 +362,7 @@ export function connectRaces(server) {
       if (now < seat.expires) continue
       release(token, seat)
       if (!seats(seat.room)) rooms.delete(seat.room.code)
+      else if (seat.room.phase === 'lobby') lobby(seat.room)
     }
     next = Math.max(next, now - 150)
     while (next <= now) {
@@ -317,7 +378,7 @@ export function connectRaces(server) {
         ws.ping()
       }
     }
-  }, 15000)
+  }, heartbeatMs)
   server.on('close', () => {
     clearInterval(timer)
     clearInterval(keepalive)

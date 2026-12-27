@@ -10,15 +10,15 @@ import { LENGTH } from '../shared/track.js'
 
 const limit = { timeout: 8000 }
 
-async function setup(t) {
+async function setup(t, options) {
   const server = createServer()
-  const rooms = connectRaces(server)
+  const rooms = connectRaces(server, options)
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
 
-  async function client() {
-    const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/race')
+  async function client(options) {
+    const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/race', options)
     // A restore can deliver three messages in a single data event.
     const packets = on(ws, 'message', { close: ['close'] })
     t.after(() => ws.terminate())
@@ -68,6 +68,7 @@ async function pair(t) {
   const lobby = await host.next('lobby')
   assert.deepEqual(lobby, await friend.next('lobby'))
   assert.equal(lobby.players.length, 2)
+  assert.equal(lobby.players[1].model, 'pursuit')
   for (const c of [host, friend]) assert.ok(!JSON.stringify(lobby).includes(c.token))
   return { ...api, host, friend, room: api.rooms.get(code) }
 }
@@ -289,6 +290,7 @@ test(
     const { players, code } = await p.next('lobby')
     assert.equal(players[0].name, 'Racer')
     assert.equal(players[0].power, 'pack')
+    assert.equal(players[0].model, 'pack')
     assert.equal(players[0].chassis, 'street')
     assert.match(players[0].color, /^#[0-9a-f]{6}$/i)
     p.send('rename', { name: [] })
@@ -320,3 +322,326 @@ test(
     assert.equal(room.race.cars[0].braking, false)
   }
 )
+
+test(
+  'a half-open host connection can recover once without losing its seat or controls to a stale socket',
+  limit,
+  async t => {
+    const { room, host, friend, restore, client } = await pair(t)
+    host.send('start')
+    await host.next('grid')
+    await friend.next('grid')
+    host.send('input', { brake: true })
+    await host.flush()
+    const stale = [...room.members][0]
+    assert.equal(room.inputs[host.id].brake, true)
+    // Keep the old TCP connection open, like a phone switching Wi-Fi to cellular.
+    host.ws.pause()
+    const disconnected = once(stale, 'close')
+    const back = await restore(host)
+    const grid = await back.next('grid')
+    await back.next('frame')
+    await disconnected
+    host.ws.resume()
+    assert.deepEqual(
+      [...room.members].map(ws => ws.id),
+      [host.id, friend.id]
+    )
+    assert.equal(room.away.size, 0)
+    assert.equal(room.inputs[host.id], undefined)
+    assert.equal(grid.race.cars.filter(c => c.id === host.id).length, 1)
+    assert.equal(grid.race.cars[0].bot, false)
+    const replay = await client()
+    replay.send('resume', { token: host.token })
+    await replay.next('error')
+    back.send('input', { steer: 0.75 })
+    await back.flush()
+    assert.equal(room.inputs[host.id].steer, 0.75)
+    back.send('leave')
+    assert.equal((await friend.next('host')).id, friend.id)
+    replay.send('resume', { token: back.token })
+    await replay.next('error')
+    assert.equal(room.away.size, 0)
+  }
+)
+
+test('a silent lobby host times out and guests see the reservation and its expiry', limit, async t => {
+  const { rooms, client } = await setup(t, { heartbeatMs: 350 })
+  const host = await client({ autoPong: false })
+  const guest = await client()
+  host.send('create')
+  const { code } = await host.next('lobby')
+  guest.send('join', { code, model: 'flow', power: 'pack' })
+  const ready = await guest.next('lobby')
+  assert.equal(ready.reserved, 0)
+  assert.equal(ready.players[1].model, 'flow')
+  assert.equal(ready.players[1].power, 'pack')
+  const lost = await guest.next('lobby')
+  assert.deepEqual(
+    lost.players.map(p => p.id),
+    [guest.id]
+  )
+  assert.equal(lost.reserved, 1)
+  const room = rooms.get(code)
+  room.away.get(host.id).expires = 0
+  assert.equal((await guest.next('lobby')).reserved, 0)
+  guest.send('start')
+  const grid = await guest.next('grid')
+  assert.equal(grid.race.cars[0].id, guest.id)
+  assert.equal(
+    grid.race.cars.some(car => car.id === host.id),
+    false
+  )
+})
+
+test(
+  'queued input cannot restart an expired brake, apply old item taps or predict future commands',
+  limit,
+  async t => {
+    const { room, host, friend } = await pair(t)
+    host.send('start')
+    await host.next('grid')
+    await friend.next('grid')
+    room.ticks = 120
+    for (const ticks of [30, -150, 9999, '120', 119.75, null]) {
+      friend.send('input', { ticks, brake: true, use: true })
+    }
+    await friend.flush()
+    assert.equal(room.inputs[friend.id], undefined)
+    const current = room.ticks
+    friend.send('input', { ticks: current - 30, steer: 0.25 })
+    await friend.flush()
+    const input = room.inputs[friend.id]
+    assert.equal(input.steer, 0.25)
+    // The 500 ms the input already spent in transit counts against its 1.5 s lease.
+    assert.ok(input.expires <= performance.now() + 1000)
+    friend.send('input', { ticks: current - 33, brake: true })
+    await friend.flush()
+    assert.equal(room.inputs[friend.id].steer, 0.25)
+    assert.equal(room.inputs[friend.id].brake, false)
+    friend.send('input', { ticks: room.ticks, gas: true })
+    await friend.flush()
+    assert.equal(room.inputs[friend.id].gas, true)
+  }
+)
+
+test(
+  'a slow receiver misses only replaceable snapshots, then catches up to the host and sees results',
+  limit,
+  async t => {
+    const { room, host, friend } = await pair(t)
+    const receiver = [...room.members].find(peer => peer.id === friend.id)
+    // Simulate an overloaded socket send buffer while preserving a real WS transport.
+    let queued = 32 * 1024
+    Object.defineProperty(receiver, 'bufferedAmount', { get: () => queued })
+    host.send('start')
+    assert.deepEqual(await friend.next('grid'), await host.next('grid'))
+    room.ticks = 0
+    let live
+    do {
+      live = await host.next('frame')
+    } while (live.ticks < 9)
+    queued = 0
+    const caughtUp = await friend.next('frame')
+    assert.ok(caughtUp.ticks > live.ticks)
+    assert.ok(caughtUp.time > live.time)
+    queued = 32 * 1024
+    room.deadline = 0
+    const results = await host.next('results')
+    assert.deepEqual(await friend.next('results'), results)
+    assert.ok(results.cars.every(car => car.finish === null))
+    assert.equal(results.remaining, 0)
+    host.send('again')
+    assert.deepEqual(await friend.next('lobby'), await host.next('lobby'))
+    assert.equal(room.race, null)
+    assert.deepEqual(room.inputs, {})
+  }
+)
+
+test(
+  'a finished host can leave without turning a completed human finish into an AI result',
+  limit,
+  async t => {
+    const { room, host, friend } = await pair(t)
+    host.send('start')
+    await host.next('grid')
+    await friend.next('grid')
+    Object.assign(room.race.cars[0], { s: LENGTH * LAPS - 0.01, v: 45 })
+    room.ticks = 0
+    let snap
+    do {
+      snap = await host.next('frame')
+    } while (snap.cars[0].finish === null)
+    host.send('leave')
+    assert.equal((await friend.next('host')).id, friend.id)
+    room.deadline = room.race.time
+    const result = await friend.next('results')
+    assert.equal(result.cars[0].bot, false)
+    assert.equal(result.cars[0].finish, snap.cars[0].finish)
+    assert.equal(result.cars[1].finish, null)
+    assert.equal(result.cars[0].rank, 1)
+  }
+)
+
+test('quick races match the selected circuit and keep it fixed while drivers arrive', limit, async t => {
+  const { rooms, client } = await setup(t)
+  const first = await client()
+  const second = await client()
+  const third = await client()
+  first.send('quick')
+  const lido = await first.next('lobby')
+  assert.equal(lido.track, 'lido')
+  second.send('quick', { track: 'nami' })
+  const nami = await second.next('lobby')
+  assert.notEqual(nami.code, lido.code)
+  assert.equal(nami.track, 'nami')
+  second.send('track', { track: 'lido' })
+  await second.flush()
+  assert.equal(rooms.get(nami.code).track, 'nami')
+  third.send('quick', { track: 'nami' })
+  const joined = await third.next('lobby')
+  assert.equal(joined.code, nami.code)
+  assert.equal(joined.players.length, 2)
+  assert.deepEqual(await second.next('lobby'), joined)
+  assert.equal(rooms.size, 2)
+})
+
+test(
+  'the private host changes circuits for everyone and the choice survives a rematch and handoff',
+  limit,
+  async t => {
+    const { rooms, client } = await setup(t)
+    const host = await client()
+    const guest = await client()
+    host.send('create', { track: ['nami'] })
+    await host.next('error')
+    assert.equal(rooms.size, 0)
+    host.send('create', { track: 'caldera' })
+    const { code, track } = await host.next('lobby')
+    assert.equal(track, 'caldera')
+    const room = rooms.get(code)
+    guest.send('join', { code, track: 'lido' })
+    const joined = await guest.next('lobby')
+    assert.equal(joined.track, 'caldera')
+    assert.deepEqual(await host.next('lobby'), joined)
+    guest.send('track', { track: 'lido' })
+    await guest.flush()
+    assert.equal(room.track, 'caldera')
+    host.send('track', { track: 'unknown' })
+    assert.match((await host.next('error')).message, /circuit/)
+    assert.equal(room.track, 'caldera')
+    host.send('track', { track: 'nami' })
+    const switched = await host.next('lobby')
+    assert.equal(switched.track, 'nami')
+    assert.deepEqual(await guest.next('lobby'), switched)
+    host.send('start')
+    assert.deepEqual(await guest.next('grid'), await host.next('grid'))
+    host.send('track', { track: 'caldera' })
+    await host.flush()
+    assert.equal(room.track, 'nami')
+    room.ticks = 0
+    room.deadline = 0
+    assert.deepEqual(await guest.next('results'), await host.next('results'))
+    host.send('again')
+    assert.equal((await host.next('lobby')).track, 'nami')
+    assert.equal((await guest.next('lobby')).track, 'nami')
+    host.send('leave')
+    assert.equal((await guest.next('lobby')).players[0].id, guest.id)
+    guest.send('track', { track: 'caldera' })
+    assert.equal((await guest.next('lobby')).track, 'caldera')
+  }
+)
+
+// Run explicitly so the normal suite needn't wait through an entire two-lap race.
+if (process.env.RACE_SOAK === '1') {
+  test(
+    'eight clients agree through delayed input, lost snapshots, two reconnects, a DNF and rematch',
+    { timeout: 175000 },
+    async t => {
+      const { rooms, client, restore } = await setup(t)
+      const drivers = []
+      for (let i = 0; i < GRID; i++) {
+        const p = await client()
+        drivers.push(p)
+        p.send('quick', { name: 'C' + i, power: ['pack', 'pursuit', 'flow'][i % 3] })
+        await p.next('lobby')
+      }
+      const [room] = rooms.values()
+      assert.equal(rooms.size, 1)
+      const recovered = new Set()
+      let ignored = 0
+
+      async function drive(p, i) {
+        let frames = 0
+        while (true) {
+          const m = await p.next()
+          if (m.type === 'lobby' || m.type === 'host') continue
+          if (m.type === 'results') return m
+          if (m.type === 'grid') {
+            const seats = m.race.cars.filter(c => c.id === drivers[i].id)
+            assert.equal(seats.length, 1)
+            assert.equal(seats[0].bot, false)
+            continue
+          }
+          assert.equal(m.type, 'frame')
+          frames++
+          if (i === 3 && frames % 4 === 0) {
+            ignored++
+            continue
+          }
+          if (i === 0 && !recovered.has(i) && m.time > 4) {
+            p.ws.pause()
+            const fresh = await restore(p)
+            p.ws.resume()
+            drivers[i] = p = fresh
+            recovered.add(i)
+            continue
+          }
+          if (i === 6 && !recovered.has(i) && m.time > 12) {
+            await p.drop(room)
+            await delay(900)
+            drivers[i] = p = await restore(p, drivers[0].id)
+            recovered.add(i)
+            continue
+          }
+          if (m.ticks % 9 !== 0) continue
+          // Delay only this player's controls. The server keeps ticking.
+          await delay(10 + Math.abs(Math.sin(i + m.time) * 105))
+          p.send('input', {
+            ticks: m.ticks,
+            gas: true,
+            steer: Math.sin(i + m.time / 1.5) * 0.62,
+            boost: i % 2 === 0,
+            drift: i % 3 === 0,
+            use: m.ticks % 72 === 0,
+            brake: i === 7
+          })
+        }
+      }
+      const results = await Promise.all(drivers.map(drive))
+      assert.equal(recovered.size, 2)
+      assert.ok(ignored > 0)
+      for (const packet of results) assert.deepEqual(packet, results[0])
+      const { cars, time } = results[0]
+      const first = cars.find(c => c.rank === 1)
+      assert.ok(first.finish && cars[7].finish === null)
+      assert.ok(time >= first.finish + 15 && time < first.finish + 15.1)
+      t.diagnostic(
+        'Winner ' +
+          first.finish.toFixed(2) +
+          's, clock stopped at ' +
+          time.toFixed(2) +
+          's, guest ignored ' +
+          ignored +
+          ' frames'
+      )
+      drivers[0].send('again')
+      for (const p of drivers) assert.equal((await p.next('lobby')).players.length, GRID)
+      drivers[0].send('start')
+      for (const p of drivers) {
+        const next = await p.next('grid')
+        assert.ok(next.race.cars.every(c => c.finish === null && c.bot === false))
+      }
+    }
+  )
+}
