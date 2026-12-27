@@ -1,0 +1,51 @@
+// Exercise the exact code shipped in the browser's hashed production chunk.
+// Shared source tests alone do not exercise compression or tree shaking.
+import assert from 'node:assert/strict'
+import { readdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import * as server from '../shared/sim.js'
+import { TRACKS } from '../shared/track.js'
+
+const assets = resolve(process.argv[2] || 'dist', 'assets')
+const chunks = (await readdir(assets)).filter(name => /^race-engine-[\w-]+\.js$/.test(name))
+assert.equal(chunks.length, 1, 'Expected one hashed entry for the browser simulation')
+const browser = await import(pathToFileURL(resolve(assets, chunks[0])))
+assert.deepEqual(browser.POWERS, server.POWERS)
+assert.deepEqual(browser.ITEMS, server.ITEMS)
+const items = Object.keys(server.ITEMS)
+const copyCheck = (a, b, track, tick) => {
+  // Stop at the divergent tick and identify the exact object, so a CI failure
+  // does not print two entire courses into its log.
+  for (let i = 0; i < a.cars.length; i++)
+    assert.deepEqual(a.cars[i], b.cars[i], track + ' tick ' + tick + ' driver ' + i)
+  for (const key of ['pickups', 'obstacles', 'events', 'projectiles', 'time', 'sequence'])
+    assert.deepEqual(a[key], b[key], track + ' tick ' + tick + ' ' + key)
+}
+const fired = new Set()
+for (const track of Object.keys(TRACKS)) {
+  const roster = [
+    { id: 'one', power: 'mimic', model: 'pack' },
+    { id: 'two', power: 'rebound', model: 'flow' }
+  ]
+  const a = browser.createRace(roster, track, 'tour'),
+    b = server.createRace(roster, track, 'tour')
+  copyCheck(a, b, track, -1)
+  for (let t = 0; t < 1800; t++) {
+    if (t % 90 === 0) {
+      const type = items[(t / 90) % items.length]
+      for (const race of [a, b]) race.cars[1].item = type
+    }
+    const controls = {
+      one: { steer: Math.cos(t * 0.02), boost: t % 210 < 40, drift: t % 230 > 125, use: t % 50 === 1 },
+      two: { steer: Math.sin(t * 0.036), gas: true, boost: t % 330 > 190, use: t % 90 === 0 }
+    }
+    server.stepRace(b, controls)
+    browser.stepRace(a, controls)
+    if (t % 15 === 0 || t === 1799) copyCheck(a, b, track, t)
+    for (const event of a.events) if (event.type === 'use') fired.add(event.item)
+  }
+  console.log(track, '· 1,800 ticks matched the server')
+}
+assert.deepEqual(fired, new Set(items))
+console.log('Verified all', items.length, 'pickup actions in', chunks[0])

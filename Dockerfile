@@ -2,11 +2,12 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY index.html ./
+COPY index.html vite.config.js ./
+COPY scripts/verify-build.mjs ./scripts/
 COPY client ./client
 COPY shared ./shared
 COPY public ./public
-RUN npm run build && npm prune --omit=dev
+RUN npm run build && npm run verify:build && npm prune --omit=dev
 
 FROM node:24-alpine
 WORKDIR /app
