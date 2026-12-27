@@ -79,7 +79,7 @@ export function standingsPanel(cup, cars) {
         )
         .join('')}
     </div>
-    <p>Points per finish &nbsp; ${POINTS.join(' · ')}. Most wins break a tie, then most seconds, thirds and total time.</p>
+    <p>Points per finish &nbsp; ${POINTS.join(' · ')}. Ties compare wins, seconds and each lower place, then total time and final-round order.</p>
     ${done ? action('solo-home', 'Single player', 'cup', true) : action('continue', 'Next · ' + trackFor(circuit).name, 'race', true)}`
 }
 

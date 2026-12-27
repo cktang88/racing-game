@@ -119,7 +119,7 @@ export function lobby(room, id) {
     <ol>${drivers.join('')}</ol>
     <p>${room.players.length} / 8 racers ${room.reserved ? '· ' + room.reserved + ' reconnecting' : ''} · AI fills open spots</p>
     ${host ? primary('start', room.quick ? 'Start now' : 'Start race') : '<p>Waiting for the host to start</p>'}
-    <p class="tip">Steer with A / D, boost with Shift and use a pickup with E. Hold Space into a turn to drift.</p>
+    <p class="tip">Hold W to push. Steer with A / D, drift with Space, boost with Shift and use a pickup with E.</p>
   </section>`
 }
 

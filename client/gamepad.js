@@ -452,5 +452,13 @@ export function createGamepad({
     }
   }
 
-  return { poll, mix, clear, rumble }
+  return {
+    poll,
+    mix,
+    clear,
+    rumble,
+    get active() {
+      return usingPad
+    }
+  }
 }

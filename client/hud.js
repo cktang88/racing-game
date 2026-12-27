@@ -96,7 +96,7 @@ export function createHUD(root) {
       </div>
     </div>
     <div data-part="item" class="rh-item" hidden>
-      <span data-part="itemIcon"></span><div class="rh-item-copy"><span data-part="itemName"></span><small data-part="instruction"></small></div><kbd>E</kbd>
+      <span data-part="itemIcon"></span><div class="rh-item-copy"><span data-part="itemName"></span><small data-part="instruction"></small></div><kbd data-part="itemKey">E</kbd>
     </div>
     <div class="rh-count" data-part="count"></div>
     <div class="rh-notice" aria-live="polite"><span data-part="notice"></span></div>
@@ -109,7 +109,7 @@ export function createHUD(root) {
       <div data-part="status" class="rh-status"></div>
       <div class="rh-speed"><span data-part="speed"></span>km/h</div>
       <div class="rh-meter"><div data-part="bar"></div></div>
-      <div class="rh-boost"><kbd>Shift</kbd>Boost<span data-part="energy"></span></div>
+      <div class="rh-boost"><kbd data-part="boostKey">Shift</kbd>Boost<span data-part="energy"></span></div>
     </div>
   </div>`
 
@@ -118,6 +118,7 @@ export function createHUD(root) {
   const hud = root.querySelector('.race-hud')
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let hideNotice, power, item
+  let controllerHints = false
   function set(el, value) {
     if (el.textContent === String(value)) return false
     el.textContent = value
@@ -168,7 +169,12 @@ export function createHUD(root) {
     ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${(p.heading * 180) / Math.PI})`)
   }
 
-  function update(race, me, ticks) {
+  function update(race, me, ticks, controller = false) {
+    if (controllerHints !== controller) {
+      controllerHints = controller
+      set(ui.itemKey, controller ? 'B' : 'E')
+      set(ui.boostKey, controller ? 'A' : 'Shift')
+    }
     if (current?.id !== race.track) {
       current = trackFor(race.track)
       ui.map.innerHTML = mapSVG(current)

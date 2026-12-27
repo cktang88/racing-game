@@ -739,7 +739,7 @@ function advance(now, dt) {
   if (awaitingGrid) {
     $('pending').hidden = false
     $('pending').textContent = sentReady ? 'Waiting for drivers…' : 'On the grid'
-    hud.update(race, me, null)
+    hud.update(race, me, null, pad.active)
     if (!submittedGrid) submittedGrid = world.render(dt, race, me) === true
     else if (!sentReady && world.drawComplete()) {
       if (solo) {
@@ -834,7 +834,7 @@ function advance(now, dt) {
         : 'P' + me.rank + ' • Finished • Results in ' + Math.ceil(lastFrame?.remaining ?? 0) + 's')
   }
   race.gridTicks = ticks
-  hud.update(race, me, ticks)
+  hud.update(race, me, ticks, pad.active)
   if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   world.render(dt, race, me)
   audio.update(me.v, me.boosting, me.drifting, me.scrape, me.crash)

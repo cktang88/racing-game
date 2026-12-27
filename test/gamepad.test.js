@@ -399,3 +399,20 @@ test('typing or clicking takes menu focus away from a held navigation stick', ()
   step()
   assert.equal(doc.activeElement.dataset.act, 'garage')
 })
+
+test('race hints follow the active controller, keyboard and disconnect', () => {
+  const { pad, first, doc, press, step } = fixture()
+  assert.equal(pad.active, false)
+  press(0)
+  assert.equal(pad.active, true)
+  press()
+  assert.equal(pad.active, true)
+  doc.dispatchEvent(new Event('keydown'))
+  assert.equal(pad.active, false)
+  first.axes[0] = 0.65
+  step()
+  assert.equal(pad.active, true)
+  first.connected = false
+  step()
+  assert.equal(pad.active, false)
+})
