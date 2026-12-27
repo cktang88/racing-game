@@ -1,0 +1,420 @@
+import { EDGE } from './contacts.js'
+import { limitsAt } from './course.js'
+import { CUT_CENTER } from './track.js'
+
+export const LEVELS = {
+  tour: { name: 'Tour', description: 'Room to learn. Rivals ease off and leave wider openings.' },
+  sport: { name: 'Sport', description: 'A close pack with seven different ways to pass.' },
+  pro: { name: 'Pro', description: 'Sharper lines, quicker reactions and well-timed attacks.' },
+  legend: { name: 'Legend', description: 'Veterans fight for the apex and pounce on every gap.' }
+}
+
+// Each grid slot has a regular driver. A substitute uses this slot's
+// strategy while keeping the absent player's own power and car.
+export const RIVALS = [
+  {
+    name: 'Luca',
+    title: 'Pacesetter',
+    description: 'Hugs the pack, then dives inside.',
+    model: 'pack',
+    power: 'pack',
+    color: '#ffad05',
+    chassis: 'street',
+    aero: 'sport',
+    finishStyle: 'gloss',
+    livery: 'stripes',
+    decal: 'seven',
+    offset: 0,
+    holdsGas: true,
+    preferred: ['pulse', 'phase']
+  },
+  {
+    name: 'Nova',
+    title: 'Shadow',
+    description: 'Sits in your draft, then boosts past.',
+    model: 'pursuit',
+    power: 'pursuit',
+    color: '#f33936',
+    chassis: 'street',
+    aero: 'wing',
+    finishStyle: 'pearl',
+    livery: 'stripes',
+    decal: 'check',
+    offset: 0,
+    holdsGas: false,
+    preferred: ['turbo', 'siphon']
+  },
+  {
+    name: 'Jett',
+    title: 'Test Pilot',
+    description: 'Goes for big air and boosts on landing.',
+    model: 'flow',
+    power: 'vault',
+    color: '#00b9f2',
+    chassis: 'hover',
+    aero: 'fin',
+    finishStyle: 'chrome',
+    livery: 'wave',
+    decal: 'spark',
+    offset: 2,
+    holdsGas: true,
+    preferred: ['hop', 'turbo']
+  },
+  {
+    name: 'Remi',
+    title: 'Ambusher',
+    description: 'Drops traps on the racing line.',
+    model: 'pack',
+    power: 'relay',
+    color: '#ab62ff',
+    chassis: 'trike',
+    aero: 'sport',
+    finishStyle: 'gloss',
+    livery: 'stars',
+    decal: 'flow',
+    offset: -0.9,
+    holdsGas: false,
+    preferred: ['slick', 'mine', 'wave']
+  },
+  {
+    name: 'Sol',
+    title: 'Ace',
+    description: 'Drifts through the apex and fires out of turns.',
+    model: 'pursuit',
+    power: 'flow',
+    color: '#e9eeef',
+    chassis: 'street',
+    aero: 'wing',
+    finishStyle: 'pearl',
+    livery: 'sponsor',
+    decal: 'sun',
+    offset: 0,
+    holdsGas: true,
+    preferred: ['turbo', 'shield']
+  },
+  {
+    name: 'Kira',
+    title: 'Firebrand',
+    description: 'Charges into traffic with a loaded weapon.',
+    model: 'flow',
+    power: 'rebound',
+    color: '#8fd520',
+    chassis: 'six',
+    aero: 'wing',
+    finishStyle: 'gloss',
+    livery: 'flame',
+    decal: 'none',
+    offset: 1,
+    holdsGas: false,
+    preferred: ['pulse', 'volley', 'bolt']
+  },
+  {
+    name: 'Enzo',
+    title: 'Collector',
+    description: 'Sweeps up pickups and spends boost early.',
+    model: 'pack',
+    power: 'magnet',
+    color: '#fe4185',
+    chassis: 'street',
+    aero: 'clean',
+    finishStyle: 'matte',
+    livery: 'wave',
+    decal: 'seven',
+    offset: -2.3,
+    holdsGas: true,
+    preferred: ['cell', 'turbo', 'siphon']
+  },
+  {
+    name: 'Aya',
+    title: 'Wayfinder',
+    description: 'Cuts across rough ground and takes the side roads.',
+    model: 'pursuit',
+    power: 'trail',
+    color: '#1c283b',
+    chassis: 'lift',
+    aero: 'fin',
+    finishStyle: 'gloss',
+    livery: 'sponsor',
+    decal: 'check',
+    offset: 1.6,
+    holdsGas: false,
+    preferred: ['phase', 'wave']
+  }
+]
+
+const [luca, nova, jett, remi, sol, kira, enzo, aya] = RIVALS
+
+// Drivers reconsider each line after a reaction delay in seconds. Pace
+// caps apply to cruising speed in grid order. All are at or below 100%.
+// No limit ever depends on position, elapsed race progress or human speed.
+const groups = {
+  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.87, 0.814, 0.862, 0.903, 0.789, 0.848, 0.782] },
+  sport: { skill: 1, interval: 0.155, pace: [0.95, 0.963, 0.854, 0.925, 0.923, 0.844, 0.951, 0.823] },
+  pro: { skill: 2, interval: 0.105, pace: [0.971, 0.972, 0.889, 0.935, 0.972, 0.85, 0.958, 0.846] },
+  legend: { skill: 3, interval: 0.073, pace: [1, 0.99, 0.929, 0.958, 0.992, 0.855, 0.982, 0.862] }
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+
+// Test the same shortcut and the signed distance around the loop.
+// A defensive Pulse must reach the shot immediately. Shield and Phase
+// have a wider time window and can be armed as the shot approaches.
+function traffic(race, car, gap) {
+  let lead = null,
+    front = 120,
+    back = 120,
+    threat = false,
+    pulse = false
+  for (const other of race.cars) {
+    if (other === car || car.route !== other.route || other.finish !== null || other.phase) continue
+    const ds = gap(other.s - car.s)
+    if (Math.abs(ds) < 14 && ds * ds + (other.x - car.x) ** 2 < 16 ** 2) pulse = true
+    if (ds > 0 && ds < front) {
+      front = ds
+      lead = other
+    }
+    if (ds < 0 && -ds < back && Math.abs(other.x - car.x) < 4) back = -ds
+  }
+  for (const p of race.projectiles) {
+    if (p.owner === car.id || p.route !== car.route || Math.abs(p.x - car.x) > 3.5) continue
+    const closing = car.v - p.v
+    const ds = gap(p.s - car.s)
+    if (ds * closing > 0 && Math.abs(ds) < Math.abs(closing) * 0.68) {
+      threat = true
+      if (ds * ds + (p.x - car.x) ** 2 < 16 ** 2) pulse = true
+    }
+  }
+  return { front, lead, back, threat, pulse }
+}
+
+// Keep a useful weapon until a target is in reach. A patient driver will
+// wait for a better line, but a new row can be worth clearing the slot.
+function deploy(car, driver, skill, seen, wait) {
+  if (!car.item || car.hit || car.using || wait < 0.36 - 0.067 * skill) return false
+  const { front, lead, back, threat } = seen
+  const aggressive = driver === kira
+  const patience = driver === remi || driver === kira ? 2.65 : 1.84
+  if (wait >= patience) return true
+  switch (car.item) {
+    case 'siphon':
+    case 'bolt':
+    case 'volley':
+      return (
+        front < (aggressive ? 76 : 60) && Math.abs(lead.x - car.x) < (aggressive ? 4.5 : 3.3) && !lead.air
+      )
+    case 'wave':
+      return back < (driver === remi ? 69 : 42)
+    case 'mine':
+    case 'slick':
+      return back < (driver === remi ? 25 : 41)
+    case 'pulse':
+      return seen.pulse
+    case 'shield':
+      return threat || back < 30 || front < 17
+    case 'hop':
+      return !car.air && (threat || front < 18 || wait > 0.63)
+    case 'phase':
+      return threat || front < 17 || car.route !== 0
+    case 'cell':
+      return car.boost <= 60
+    default:
+      return !car.turbo
+  }
+}
+
+// Score the visible lanes in metres of lateral travel. Avoid chasing a
+// better reward across two lanes when it is already too late to reach it.
+function chooseLane(race, track, car, driver, skill, aim, { front, lead }) {
+  const { gap } = track
+  let best = 0,
+    lane = aim
+  const look = 43 + skill * 6
+  const consider = (p, ds, value) => {
+    const distance = Math.abs(p.x - car.x)
+    const effort = distance * 0.42 + Math.abs(p.x - aim) * 0.26 + Math.max(0, distance - ds * 0.15 - 1.1)
+    const score = value - effort - (2 * ds) / look
+    if (score > best) {
+      best = score
+      lane = p.x
+    }
+  }
+  if (!car.item) {
+    for (const p of race.pickups) {
+      const ds = gap(p.s - car.s)
+      if (p.cooldown || ds < 0 || ds > look) continue
+      const priority = driver === enzo ? 8 : driver === sol ? 2.5 : 4.9
+      consider(p, ds, priority + (driver.preferred.includes(p.type) ? 3.6 : 0))
+    }
+  }
+  for (const p of track.pads) {
+    const ds = gap(p.s - car.s)
+    if (ds > 0 && ds < look && !car.air)
+      consider(p, ds, (driver === nova || driver === remi ? 2.25 : 3.88) + 0.68 * skill)
+  }
+  for (const p of track.ramps) {
+    const ds = gap(p.s - car.s)
+    if (ds > 0 && ds < (driver === jett ? 82 : look))
+      consider(p, ds, driver === jett ? 15 : (driver === sol || driver === kira ? 2.1 : 3.12) + 0.55 * skill)
+  }
+  for (const p of track.dirt) {
+    const ds = gap(p.s - car.s)
+    if (ds <= 0 || ds > look) continue
+    if (driver === aya) consider(p, ds, 10)
+    else if (best === 0 && !car.air && Math.abs(p.x - lane) < 2.7)
+      lane = p.x - Math.sign(p.x || lane || 1) * 3.3
+  }
+  // Pick up a wake, then pull out before the bumper ahead closes
+  // the gap. Kira will take a tighter gap, subject to contact avoidance.
+  if (
+    (driver === nova || driver === luca || driver === remi) &&
+    front < 79 &&
+    front > 13 &&
+    best < (driver === remi ? 3.5 : 5.2)
+  )
+    lane = lead.x
+  if (lead && front < 15 && Math.abs(lead.x - lane) < 2.3 && car.v > lead.v - 1 && driver !== kira) {
+    const side = Math.abs(lead.x) > 4 ? -Math.sign(lead.x) : Math.sign(car.x - lead.x) || 1
+    lane = lead.x + side * 3
+  }
+  for (const cut of track.cuts) {
+    const ds = gap(cut.start - car.s)
+    if (ds <= 0 || ds > 65) continue
+    const lap = Math.floor(car.s / track.length)
+    // Aya commits at every fork. Remi and Kira split their bets, then
+    // switch to the other approach on the return lap.
+    const alternate = (lap + cut.route) % 2
+    const shortcut =
+      driver === aya || (driver === remi && alternate === 0) || (driver === kira && alternate === 1)
+    if (shortcut) lane = CUT_CENTER * cut.side
+  }
+  return lane
+}
+
+function avoid(race, car, track, driver, skill, lane, gap) {
+  let brake = false
+  if (!car.phase && !car.air) {
+    // Forecast overlap at the next pass. Keep cars already alongside
+    // clear and lift off the boost before a large closing impact.
+    const margin = driver === kira ? 2.16 : skill === 0 ? 3.25 : 2.71
+    for (const other of race.cars) {
+      if (
+        other === car ||
+        other.route !== car.route ||
+        other.finish !== null ||
+        other.phase ||
+        other.lift > 1.45
+      )
+        continue
+      const ds = gap(other.s - car.s)
+      if (ds < -16 || ds > 26) continue
+      const closing = car.v - other.v
+      const hit = (ds - 4.8) / Math.max(closing, 1)
+      const predict = closing > 6 && ds > 5 ? Math.min(0.58, hit) : 0.31
+      if (Math.abs(ds - predict * closing) > 5.8) continue
+      if (closing > 8 && car.v > 28 && ds > 3.5 && hit < (driver === kira ? 0.19 : 0.33)) {
+        const dx = car.x - other.x + clamp(hit, 0, 0.29) * (car.vx - other.vx)
+        if (Math.abs(dx) < 2.45) brake = true
+      }
+      const x = other.x + clamp(0.22 * other.vx, -1.25, 1.25)
+      const side =
+        ds > 6 && Math.abs(other.x) > 4.35
+          ? -Math.sign(other.x)
+          : Math.sign(car.x - other.x) || Math.sign(lane - other.x) || 1
+      if (side > 0) lane = Math.max(lane, x + margin)
+      else lane = Math.min(lane, x - margin)
+    }
+    for (const shot of race.projectiles) {
+      if (shot.owner === car.id || shot.route !== car.route || shot.v) continue
+      const ds = gap(shot.s - car.s)
+      if (ds > 0 && ds < 18 + skill * 7 && Math.abs(shot.x - lane) < 2.6)
+        lane = shot.x - Math.sign(shot.x || 1) * 3.3
+    }
+    for (const prop of race.obstacles) {
+      if (prop.cooldown || prop.route !== car.route) continue
+      const ds = gap(prop.s - car.s)
+      if (ds > 0 && ds < 30 + skill * 4 && Math.abs(prop.x - lane) < prop.radius + 1.35)
+        lane = prop.x - Math.sign(prop.x) * (prop.radius + 1.8)
+    }
+  }
+  const limits = limitsAt(car, track)
+  return { target: clamp(lane, (limits?.left ?? -EDGE) + 0.74, (limits?.right ?? EDGE) - 0.74), brake }
+}
+
+// Cached commands deliberately survive between readings, including a
+// late steering error. Entering a fork changes the coordinate frame, so
+// recalculate the steering target at that instant. A serialized race can
+// reproduce the same future decisions with no private timer or randomness.
+export function rivalInput(race, car, i, track, end) {
+  const { time } = race
+  const prior = car.intent
+  if (prior && time < prior.until && car.route === prior.route) return prior
+  const { skill, interval, pace } = groups[race.difficulty]
+  // Shortcut progress follows the main spline. Convert it to road
+  // metres for closing speeds, passing distances and weapon ranges.
+  const rate = car.route ? track.sample(car.s, 0, car.route).rate : 1
+  const gap = car.route ? ds => track.gap(ds) * rate : track.gap
+  const seen = traffic(race, car, gap)
+  const { front } = seen
+  const driver = RIVALS[i]
+  const turn = track.sample(car.s + 12 + skill, 0, car.route).curvature
+  const bend = Math.abs(turn)
+  const ace = driver === sol
+  const attacking = skill >= 2 && driver !== kira && driver !== aya
+  const clock = time * 0.8 + i
+  // A slow lane correction leaves natural openings. Better drivers
+  // hold a tighter line through the same bend.
+  const offset = driver.offset + Math.sin(clock) * 1.7
+  const line = clamp(turn * (ace ? 320 : 198 + skill * 38), -4.1, 4.1)
+  let lane
+  if (car.route) lane = clamp(turn * 20, -0.9, 0.9)
+  else {
+    const aim = line + offset * (ace ? 0.07 : 0.94 - 0.27 * skill)
+    lane = chooseLane(race, track, car, driver, skill, aim, seen)
+  }
+  const { target, brake } = avoid(race, car, track, driver, skill, lane, gap)
+  lane = target
+  // Leave a lane through the grid while the front row gets up to speed.
+  if (car.s < 15 && driver === aya && track.id !== 'nami') lane = 2.8
+  if (car.s < 32 && driver === kira && track.id === 'nami') lane = 5.3
+  if (car.s < 18) lane += 0.54 * (1 - Math.max(0, car.s / 18)) * (car.x - lane)
+  const steer = clamp(
+    (lane - car.x) * (0.275 + 0.025 * skill) + turn * (car.route ? 6 : ace ? 32 : 21 + 3 * skill),
+    -1,
+    1
+  )
+  // Stagger attempts so rivals do not all dump the same boost at once.
+  const cycle = (time + i * 1.7) % 5
+  const slingshot = driver === nova && front < 16 && front > 2
+  const sprint = car.s > end - 130
+  const pushHard = attacking && driver !== remi && driver !== jett
+  const launch = driver === enzo || driver === aya || (ace && skill > 0) || pushHard
+  const spend =
+    (attacking && driver !== remi) ||
+    (ace && skill > 0) ||
+    slingshot ||
+    (driver === enzo && car.power === 'magnet' && car.powerTimer > 0.2) ||
+    sprint ||
+    cycle < 0.88 + skill * 0.12
+  const drift =
+    ace ||
+    (driver === nova && skill > 0 && car.drafting) ||
+    pushHard ||
+    (driver.holdsGas && cycle > 2) ||
+    (attacking && driver === remi && cycle > 3.8)
+  // A newly collected copy of the same item needs its own reaction time.
+  const acquired = prior && !prior.use && prior.item === car.item ? prior.acquired : time
+  const command = {
+    until: time + interval * (0.91 + 0.028 * i),
+    route: car.route,
+    item: car.item,
+    acquired,
+    steer,
+    brake,
+    pace: pace[i],
+    gas: attacking || driver.holdsGas,
+    boost: !brake && ((time < 1.55 && launch) || (car.v > 31 && spend)),
+    drift: drift && (bend > 0.011 - skill * 0.002 || ace),
+    use: deploy(car, driver, skill, seen, time - acquired)
+  }
+  car.intent = command
+  return command
+}

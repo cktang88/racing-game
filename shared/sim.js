@@ -1,30 +1,19 @@
+import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { CARS } from './models.js'
 import { traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
 import { resolveCars } from './contacts.js'
 import { limitsAt, onBoundary, makeObstacles, contactCourse, advanceAlong, routeGuide } from './course.js'
+import { modelFor, powerFor, recordEvent as emit, surroundings, drivingTrait, onLanding } from './powers.js'
+import { makePickups, collect, advanceItems, useItems } from './items.js'
 
 export const GRID = 8
 export const LAPS = 2
 export const DT = 1 / 60
-export const COLORS = ['#ffad05', '#f33936', '#00b9f2', '#ab62ff', '#e9eeef', '#8fd520', '#fe4185', '#1c283b']
-import {
-  modelFor,
-  powerFor,
-  MODELS,
-  recordEvent as emit,
-  surroundings,
-  drivingTrait,
-  onLanding
-} from './powers.js'
-import { LANES, makePickups, collect, advanceItems, useItems } from './items.js'
+export const COLORS = RIVALS.map(r => r.color)
 export { MODELS, POWERS } from './powers.js'
 export { ITEMS } from './items.js'
 export const { pads: PADS, ramps: RAMPS, dirt: MUD } = TRACKS.lido
-const PILOTS = ['Luca', 'Nova', 'Jett', 'Remi', 'Sol', 'Kira', 'Enzo', 'Aya']
-// Fixed pace per driver, independent of lap, position and player speed.
-const PACE = [0.96, 0.99, 0.89892, 0.95, 1, 0.842, 0.96, 0.858]
-const NAMI_PACE = [0.96, 0.99, 0.89892, 0.95, 1, 0.855, 0.96, 0.841]
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n))
 const decay = (n, dt) => Math.max(0, n - dt)
 function standings(cars) {
@@ -35,7 +24,7 @@ function standings(cars) {
   return sorted
 }
 
-export function createRace(players = [], trackId = 'lido') {
+export function createRace(players = [], trackId = 'lido', difficulty = 'sport') {
   const track = trackFor(trackId)
   const pilots = players.slice(0, GRID).map((player, i) => ({
     id: player.id,
@@ -50,7 +39,10 @@ export function createRace(players = [], trackId = 'lido') {
     power: powerFor(player),
     bot: false
   }))
-  const paints = COLORS.filter(color => !pilots.some(p => p.color === color))
+  // Redirect only a paint already taken by a human. Avoid cascading
+  // through the rest of the grid when their colours shift by one slot.
+  const taken = new Set(pilots.map(p => String(p.color).toLowerCase()))
+  const spare = COLORS.slice(0, pilots.length).filter(c => !taken.has(c))
   // On Nami the front row starts closer to its preferred lanes, leaving
   // room for a launch through the centre from the middle row.
   const nami = track.id === 'nami'
@@ -65,12 +57,18 @@ export function createRace(players = [], trackId = 'lido') {
     [nami ? 2.6 : 0, 5]
   ]
   const cars = grid.map(([x, distance], i) => {
+    const { name, color, model, power, chassis, aero, finishStyle, livery, decal } = RIVALS[i]
     const pilot = pilots[i] ?? {
       id: 'bot' + i,
-      name: PILOTS[i],
-      color: paints.shift(),
-      model: MODELS[i % 3],
-      power: ['pack', 'pursuit', 'vault', 'relay', 'flow', 'rebound', 'magnet', 'trail'][i],
+      name,
+      color: taken.has(color) ? spare.shift() : color,
+      model,
+      power,
+      chassis,
+      aero,
+      finishStyle,
+      livery,
+      decal,
       bot: true
     }
     return {
@@ -129,6 +127,7 @@ export function createRace(players = [], trackId = 'lido') {
   standings(cars)
   return {
     track: track.id,
+    difficulty: typeof difficulty === 'string' && Object.hasOwn(LEVELS, difficulty) ? difficulty : 'sport',
     time: 0,
     cars,
     pickups: makePickups(track),
@@ -248,78 +247,6 @@ export function predictCar(car, input = {}, dt = DT, context) {
   if (release) return 'drift'
 }
 
-function botInput(race, car, i) {
-  const track = trackFor(race.track)
-  const { time } = race,
-    { gap } = track
-  const k = track.sample(car.s + car.v * 0.25, 0, car.route).curvature
-  const preferred = LANES[i % LANES.length]
-  let aim = preferred * 0.62 + Math.sin(i + time * 0.85) * 2 + clamp(k * 165, -3, 3)
-  // Some drivers stick to their own lanes, others chase an open pickup.
-  if (!car.item) {
-    let best = 12
-    for (const p of race.pickups) {
-      const ds = gap(p.s - car.s)
-      if (p.cooldown || ds < -1 || ds > 55) continue
-      const cost = Math.abs(p.x - car.x) + Math.abs(p.x - preferred) * 0.32
-      if (cost < best) {
-        best = cost
-        aim = p.x
-      }
-    }
-  }
-  for (const p of race.projectiles) {
-    const ds = gap(p.s - car.s)
-    if (
-      i % 3 &&
-      (p.type === 'mine' || p.type === 'slick') &&
-      car.route === p.route &&
-      ds > 0 &&
-      ds < 28 &&
-      Math.abs(p.x - aim) < 2
-    ) {
-      aim += p.x > 0 ? -3 : 3
-    }
-  }
-  if (car.route) aim = clamp(preferred * 0.11 + k * 15, -1.2, 1.2)
-  else {
-    for (const cut of track.cuts) {
-      const ds = gap(cut.start - car.s)
-      if (ds > 0 && ds < 62 && (i + cut.route + Math.floor(car.s / track.length)) % 4 === 0)
-        aim = 5.4 * cut.side
-    }
-    const limits = limitsAt(car, track)
-    if (limits) aim = clamp(aim, (limits.left ?? -7.95) + 0.8, (limits.right ?? 7.95) - 0.8)
-  }
-  for (const prop of race.obstacles) {
-    if (prop.cooldown || prop.route !== car.route) continue
-    const ds = gap(prop.s - car.s)
-    if (ds > 0 && ds < 34 && Math.abs(prop.x - aim) < prop.radius + 1.2)
-      aim = prop.x - Math.sign(prop.x) * (prop.radius + 1.7)
-  }
-  const nami = track.id === 'nami'
-  if (nami && car.s < 20) aim += 0.4 * (1 - Math.max(0, car.s / 20)) * (car.x - aim)
-  let steer = clamp((aim - car.x) * 0.34 + k * (car.route ? 6 : 22), -1, 1)
-  // Sol spends boost early and aims for the next apex on Nami's main
-  // road. Keep ordinary steering at launch and on narrow shortcuts.
-  const apex = nami && i === 4
-  if (apex && car.s > 10 && !car.route) {
-    const turn = track.sample(car.s + 12).curvature
-    const line = 0.28 * (clamp(290 * turn, -3.8, 3.8) - car.x) + 30 * turn
-    steer = clamp(Math.abs(turn) < 0.003 ? line * 0.87 + steer * 0.13 : line, -1, 1)
-  }
-  const window = (time + i * 1.7) % 5
-  return {
-    steer,
-    pace: (nami ? NAMI_PACE : PACE)[i],
-    gas: i % 2 === 0,
-    boost:
-      apex || (time < 1.65 && i === 6) || ((window < 1.1 || track.length * LAPS - car.s < 95) && car.v > 30),
-    drift: apex || (i % 2 === 0 && (i === 4 || window > 3) && Math.abs(k) > 0.01),
-    use: !!car.item && window > 1.6 && !car.hit
-  }
-}
-
 export function stepRace(race, inputs = {}, dt = DT) {
   race.time += dt
   race.events = race.events.filter(event => race.time - event.time < 2)
@@ -347,10 +274,11 @@ export function stepRace(race, inputs = {}, dt = DT) {
   const requests = []
   const controls = cars.map((car, i) => {
     const finished = car.finish !== null
+    if (!car.bot && car.intent) car.intent = null
     const input = finished
       ? { steer: clamp(-car.x * 0.2, -1, 1) }
       : car.bot
-        ? botInput(race, car, i)
+        ? rivalInput(race, car, i, track, END)
         : inputs[car.id] || {}
     if (input.use && !car.using && car.item) requests.push({ car, item: car.item })
     car.using = !!input.use
