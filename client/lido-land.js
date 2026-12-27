@@ -330,5 +330,21 @@ export function limestone(b, track) {
     p[1] = -1.7
     stack(p, random() * tau, 6 + random() * 2, 6, 3 + h * random() * 0.62, 'fault', true)
   }
+  // The headland across from the first jump rises 22 metres out of the
+  // sea. A stepped spine of wind-cut limestone breaks up the exposed road
+  // foundation at the Tideway outlet. Keep the stacks clear of both lanes.
+  for (const [s, distance, width, length, height] of [
+    [391, 34, 9, 10, 19],
+    [405, 26, 8, 12, 24],
+    [417, 24, 8, 11, 23],
+    [426, 29, 10, 14, 29],
+    [441, 27, 8, 13, 26],
+    [452, 25, 8, 11, 24],
+    [464, 27, 8, 10, 20],
+    [438, 47, 12, 11, 12]
+  ]) {
+    const p = track.sample(s, -distance)
+    stack([p.x, -1.2, p.z], -p.heading, width, length, height, 'fault', true)
+  }
   return { ledges, stack }
 }
