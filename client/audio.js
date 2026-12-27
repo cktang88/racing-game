@@ -215,6 +215,10 @@ export function createAudio() {
         sweep('noise', 1800, 125, 0.44, 0.72)
         sweep('sine', 150, 38, 0.44, 0.56)
         break
+      case 'lap':
+        sweep('sine', 720, 1160, 0.21, 0.23)
+        sweep('triangle', 1110, 1220, 0.31, 0.27, 0.105)
+        break
       case 'finish':
         sweep('triangle', 335, 1500, 0.92, 0.36)
         sweep('noise', 680, 3600, 1.35, 0.25)

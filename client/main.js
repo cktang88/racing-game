@@ -16,6 +16,7 @@ import { predictCar, ITEMS } from '../shared/sim.js'
 import { raceConnection } from './connection.js'
 import { trackFor } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
+import { readRecords, recordResult } from './records.js'
 import * as ui from './menu.js'
 
 const $ = id => document.getElementById(id)
@@ -33,6 +34,7 @@ function write(key, value) {
     /* Private browsing still permits a session. */
   }
 }
+const records = readRecords(read('turbolido.records'))
 let profile
 try {
   profile = JSON.parse(read('turbolido'))
@@ -140,7 +142,7 @@ function show(view) {
       ui.lobby(room, id)
       break
     case 'results':
-      ui.results(race.cars, id, host)
+      ui.results(race.cars, id, host, records)
       break
     case 'race':
       $('menu').replaceChildren()
@@ -211,6 +213,7 @@ function soundEvent(event) {
     power: 'trait',
     pad: 'pad',
     jump: 'jump',
+    lap: 'lap',
     drift: 'drift'
   }
   if (sounds[event.type]) audio.play(sounds[event.type])
@@ -221,6 +224,7 @@ function soundEvent(event) {
     block: 'Blocked',
     pad: 'Boost strip',
     jump: 'Air boost',
+    lap: 'Final lap',
     drift: 'Drift boost',
     split: trackFor(race.track).branch(event.s ?? me.s)?.name || 'Shortcut',
     pickup: ITEMS[event.item]?.name,
@@ -247,7 +251,7 @@ function receive(data) {
       return toast(data.message)
     case 'host':
       host = data.id
-      if (page === 'results') ui.results(race.cars, id, host)
+      if (page === 'results') ui.results(race.cars, id, host, records)
       return
     case 'lobby':
       room = data
@@ -282,6 +286,7 @@ function receive(data) {
       for (const event of data.events) soundEvent(event)
       if (data.type === 'results') {
         data.cars.forEach((c, i) => Object.assign(race.cars[i], c))
+        if (recordResult(records, race, me)) write('turbolido.records', JSON.stringify(records))
         if (me.finish && !finishPlayed) audio.play('finish')
         show('results')
       }
@@ -415,7 +420,7 @@ document.addEventListener('click', async e => {
     case 'abilities':
     case 'circuits':
     case 'help':
-      ui.modal(action, driver, room)
+      ui.modal(action, driver, room, records)
       break
     case 'close':
       $('modal').close()

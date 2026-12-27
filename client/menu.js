@@ -5,6 +5,8 @@ import { COLORS, ITEMS } from '../shared/sim.js'
 import { circuitPicker, circuitBar } from './circuit-picker.js'
 import { trackFor } from '../shared/track.js'
 import { CARS } from '../shared/models.js'
+import { raceTime } from './records.js'
+import { recap, trophyRoom } from './recap.js'
 import { icon } from './icons.js'
 
 export const models = Object.fromEntries(Object.entries(CARS).map(([key, p]) => [key, p.name]))
@@ -35,12 +37,6 @@ const primary = (key, text, img = 'race') =>
   btn(key, icon(img) + '<span>' + text + '</span>' + icon('go'), 'action hot')
 const main = el('menu')
 const dialog = el('modal')
-function time(t) {
-  if (t == null) return 'DNF'
-  const ms = Math.round(t * 1000)
-  return Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3).padStart(6, '0')
-}
-
 export function tools(driver, playing, muted) {
   el('tools').innerHTML =
     (playing ? '' : btn('name', icon('helmet') + '<span></span>' + icon('pencil'), 'driver')) +
@@ -116,19 +112,20 @@ export function lobby(room, id) {
   </section>`
 }
 
-export function results(cars, id, host) {
+export function results(cars, id, host, records) {
   const track = trackFor(cars[0].track)
   const rows = [...cars].sort((a, b) => a.rank - b.rank)
-  main.innerHTML = `<section class="panel results">${back}
+  const self = cars.find(c => c.id === id)
+  main.innerHTML = `<div class="finish-layout"><section class="panel results">${back}
     <h2>Finish order</h2><h3>${track.name}</h3>
     <ol>${rows
       .map(
         c => `<li style="--paint:${c.color}" class="${c.id === id ? 'mine' : ''}">
-     <strong>${c.rank}</strong> ${c.name} ${c.bot ? '<b>AI</b>' : id === c.id ? '<b>You</b>' : ''} <small>${c.finish != null ? time(c.finish) : c.bot ? Math.ceil(Math.max(0, 2 * track.length - c.s)) + ' m left' : 'DNF'}</small></li>`
+     <strong>${c.rank}</strong> <span>${c.name}</span> ${c.bot ? '<b>AI</b>' : id === c.id ? '<b>You</b>' : ''} <small>${c.finish != null ? raceTime(c.finish) : c.bot ? Math.ceil(Math.max(0, 2 * track.length - c.s)) + ' m left' : 'DNF'}</small></li>`
       )
       .join('')}</ol>
     ${host === id ? primary('again', 'Rematch lobby') : '<p>Waiting for host to restart</p>'}
-  </section>`
+  </section>${recap(self, records[track.id])}</div>`
 }
 
 export function modal(key, driver, room, records) {
@@ -139,7 +136,7 @@ export function modal(key, driver, room, records) {
       abilities: () => abilities(driver, models[driver.model]),
       circuits: () => circuitPicker(room?.track ?? driver.track, records),
       name: () =>
-        `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>`,
+        `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>${trophyRoom(records)}`,
       exit: () =>
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${primary('leave', 'Leave', 'back')}${btn('close', 'Keep racing', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">

@@ -1,0 +1,56 @@
+import { TRACKS } from '../shared/track.js'
+
+export function raceTime(seconds, precision = 3) {
+  if (!Number.isFinite(seconds) || seconds < 0) return 'DNF'
+  const unit = 10 ** precision
+  const ticks = Math.round(seconds * unit)
+  const minutes = Math.floor(ticks / (60 * unit))
+  const rest = ticks % (60 * unit)
+  return minutes + ':' + (rest / unit).toFixed(precision).padStart(precision + 3, '0')
+}
+
+const count = n => (Number.isSafeInteger(n) && n > 0 ? Math.min(n, 1e8) : 0)
+const clock = n => (Number.isFinite(n) && n > 0 && n <= 180 ? n : null)
+const faster = (a, b) => (a && b ? Math.min(a, b) : a || b)
+
+// Local records have no influence on the network simulation. Validate
+// stored data so a corrupt or older save never prevents startup.
+export function readRecords(raw) {
+  let entries
+  try {
+    entries = JSON.parse(raw)
+  } catch {}
+  const records = {}
+  for (const track of Object.keys(TRACKS)) {
+    const r = entries?.[track]
+    records[track] = {
+      best: clock(r?.best),
+      lap: clock(r?.lap),
+      races: count(r?.races),
+      wins: count(r?.wins),
+      podiums: count(r?.podiums),
+      passes: count(r?.passes),
+      last: typeof r?.last === 'string' ? r.last.slice(0, 64) : null,
+      improved: r?.improved === true
+    }
+  }
+  return records
+}
+
+// A closing packet may be replayed after a connection handoff.
+export function recordResult(records, race, driver) {
+  const record = records[race.track]
+  if (!race.id || !record || record.last === race.id) return false
+  record.last = race.id
+  record.races++
+  record.passes += count(driver.stats?.passes)
+  const finish = clock(driver.finish)
+  record.improved = !!(finish && (!record.best || finish < record.best))
+  if (finish) {
+    record.best = faster(record.best, finish)
+    if (driver.rank === 1) record.wins++
+    if (driver.rank <= 3) record.podiums++
+  }
+  for (const lap of driver.stats?.laps ?? []) record.lap = faster(record.lap, clock(lap))
+  return true
+}

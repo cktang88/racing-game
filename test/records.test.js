@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readRecords, recordResult, raceTime } from '../client/records.js'
+
+const completed = { rank: 1, finish: 63.75, stats: { laps: [32.5, 31.25], passes: 12 } }
+test('race and per-lap records survive a reload, a rematch and a replayed results packet', () => {
+  const race = { id: 'heat1', track: 'nami' }
+  const records = readRecords(null)
+  assert.ok(recordResult(records, race, completed))
+  const second = readRecords(JSON.stringify(records))
+  assert.deepEqual(second, records)
+  assert.equal(recordResult(second, race, completed), false)
+  assert.ok(
+    recordResult(
+      second,
+      { ...race, id: 'heat2' },
+      { ...completed, rank: 3, finish: 67, stats: { laps: [36, 31], passes: 6 } }
+    )
+  )
+  assert.deepEqual(second.nami, {
+    races: 2,
+    passes: 18,
+    wins: 1,
+    podiums: 2,
+    lap: 31,
+    best: 63.75,
+    improved: false,
+    last: 'heat2'
+  })
+  assert.equal(second.lido.races, 0)
+})
+test('an unfinished race can record one good lap but never a podium or a race record', () => {
+  const records = readRecords('bad json')
+  recordResult(
+    records,
+    { id: 'ab', track: 'lido' },
+    { rank: 1, finish: null, stats: { laps: [33], passes: 3 } }
+  )
+  assert.equal(records.lido.lap, 33)
+  assert.equal(records.lido.best, null)
+  assert.equal(records.lido.podiums, 0)
+  assert.equal(records.lido.wins, 0)
+  assert.equal(records.lido.races, 1)
+})
+test('saved numeric fields reject strings, negative numbers, fractions and out-of-range values', () => {
+  const r = readRecords(
+    '{"lido":{"best":"<img src=x>","lap":1e16,"races":-3,"passes":2.5,"last":{}},"caldera":null}'
+  )
+  assert.equal(r.lido.lap, null)
+  assert.equal(r.lido.last, null)
+  assert.equal(r.lido.races, 0)
+  assert.equal(r.lido.passes, 0)
+  assert.equal(r.lido.best, null)
+  assert.equal(r.caldera.races, 0)
+})
+test('show the next minute at a rounded photo finish', () => {
+  assert.equal(raceTime(59.9997), '1:00.000')
+  assert.equal(raceTime(59.998), '0:59.998')
+  assert.equal(raceTime(119.999, 2), '2:00.00')
+  assert.equal(raceTime(null), 'DNF')
+})

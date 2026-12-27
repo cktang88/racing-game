@@ -68,6 +68,7 @@ function start(room) {
   // A rematch can start while a driver is reconnecting.
   for (const seat of room.away.values()) players.push(seat.player)
   room.race = createRace(players, room.track)
+  room.race.id = randomUUID()
   for (const car of room.race.cars) if (room.away.has(car.id)) car.bot = true
   room.ticks = -180
   room.inputs = {}

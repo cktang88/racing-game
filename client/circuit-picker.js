@@ -1,4 +1,5 @@
 import { TRACKS, trackFor } from '../shared/track.js'
+import { raceTime } from './records.js'
 import { icon } from './icons.js'
 import './circuit-picker.css'
 
@@ -48,9 +49,7 @@ export function circuitBar(id, editable = true) {
 export function circuitPicker(current, records = {}) {
   const getBest = track => {
     const best = records[track.id]?.best
-    return best > 0
-      ? 'Best  ' + Math.floor(best / 60) + ':' + (best % 60).toFixed(2).padStart(5, '0')
-      : track.style
+    return best > 0 ? 'Best  ' + raceTime(best, 2) : track.style
   }
   return `<h2>Choose circuit</h2><div class="circuits">${Object.values(TRACKS)
     .map(
