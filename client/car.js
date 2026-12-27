@@ -1,6 +1,6 @@
 import { emblem } from './car-badges.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
-import { printLivery, recolour, mirroredPrint } from './car-vinyl.js'
+import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim, projectRim, rotor } from './car-rims.js'
 import { afterburner, fire } from './afterburner.js'
 import { damper, swingarm, turbine, tandem } from './car-chassis.js'
@@ -2943,7 +2943,10 @@ export function createCar(
     light,
     blue
   }
+  const combined = !detailed && livery !== 'stock'
+  const shellPaint = combined ? printedPanel(finishPaint(color, finish, false), vinyl) : materials.paint
   car.userData.polished = [materials.paint, canopy, glass, hatch]
+  if (combined) car.userData.polished.push(shellPaint)
   const cabin = new THREE.Group()
   const rearWing = new THREE.Group()
   const tail = new THREE.Group()
@@ -2963,6 +2966,10 @@ export function createCar(
     for (const [name, g] of parts) {
       if (name === 'stock' && vinyl) continue
       if (name === 'glass' && parts.has('stock') && !vinyl) continue
+      if (combined && name === 'paint' && wrapped) {
+        target.add(new THREE.Mesh(g, shellPaint))
+        continue
+      }
       if (parts === frame.body && name === 'trim' && frame.mounts.length) {
         uprights = new Uprights(g, trim, frame.mounts, wheels)
         target.add(uprights)
@@ -3025,6 +3032,7 @@ export function createCar(
   car.userData.setColor = hex => {
     materials.paint.color.set(hex)
     if (finish === 'pearl') materials.paint.color.lerp(new THREE.Color(0xdedcff), 0.19)
+    if (combined) shellPaint.color.copy(materials.paint.color)
   }
   car.userData.update = (dt, speed, steer, boosting, braking) => {
     if (!car.userData.chassis)
@@ -3048,6 +3056,7 @@ export function createCar(
     if (accent !== 'factory') vinyl.dispose()
     if (livery !== 'stock') wraps.release(livery)
     if (sticker !== 'none') decals.release(sticker)
+    if (combined) shellPaint.dispose()
     materials.paint.dispose()
     lamp.dispose()
     brakeGlow.material.dispose()

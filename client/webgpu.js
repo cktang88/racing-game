@@ -199,11 +199,15 @@ const surfaceData = Fn(builder => {
   // scan contains smooth specks, which otherwise reflect an entire tail
   // lamp onto isolated pebbles. Pass these as uniforms since Three shares
   // shader variants between materials with different roughness values.
-  const base = materialReference('roughness', 'float')
+  const base = builder.material.panelPrint
+    ? builder.material.roughnessNode
+    : materialReference('roughness', 'float')
+  const grain = builder.material.panelPrint ? base : materialRoughness
+  const metal = builder.material.panelPrint ? builder.material.metalnessNode : materialMetalness
   const polish = smoothstep(0.55, 0.62, base)
     .oneMinus()
-    .mul(smoothstep(0.19, 0.44, materialRoughness).oneMinus())
-  const reflectivity = materialRoughness.oneMinus().mul(materialMetalness.mul(0.59).add(0.36)).mul(polish)
+    .mul(smoothstep(0.19, 0.44, grain).oneMinus())
+  const reflectivity = grain.oneMinus().mul(metal.mul(0.59).add(0.36)).mul(polish)
   return vec4(normal, reflectivity)
 })()
 
@@ -364,8 +368,15 @@ export async function createGPU(canvas) {
       const axis = materialReference('vinylAxis', 'vec3')
       const bias = materialReference('vinylBias', 'float')
       const ink = materialReference('vinylInk', 'color')
-      const coverage = smoothstep(0.06, 0.92, materialColor.rgb.dot(axis).add(bias))
-      mat.colorNode = vec4(mix(materialColor.rgb, ink, coverage), materialColor.a)
+      const sheet = mat.panelPrint ? texture(mat.map) : materialColor
+      const coverage = smoothstep(0.06, 0.92, sheet.rgb.dot(axis).add(bias))
+      const printed = mix(sheet.rgb, ink, coverage)
+      if (mat.panelPrint) {
+        const cover = smoothstep(0.22, 0.63, sheet.a)
+        mat.colorNode = vec4(mix(materialReference('color', 'color'), printed, cover), 1)
+        mat.roughnessNode = mix(materialRoughness, 0.32, cover)
+        mat.metalnessNode = mix(materialMetalness, 0.24, cover)
+      } else mat.colorNode = vec4(printed, sheet.a)
     }
     if (mat?.wearMap && !mat.colorNode) {
       const wear = texture(mat.wearMap, attribute('wearUV', 'vec2'))

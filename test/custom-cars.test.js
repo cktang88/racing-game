@@ -2,7 +2,9 @@ import { tandem } from '../client/car-chassis.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createCar } from '../client/car.js'
-import { CHASSIS, WHEELS } from '../shared/styles.js'
+import { CHASSIS, LIVERY, WHEELS } from '../shared/styles.js'
+import { ShaderLib } from 'three'
+import { filterShadow } from '../client/tent-shadow.js'
 
 // These checks exercise Three.js material ownership, mesh construction and
 // UV projection. The browser tests exercise the real canvas and shaders.
@@ -239,5 +241,46 @@ test('only gloss bodywork and the curved canopy pick up roadside glints on eithe
       }
       car.userData.dispose()
     }
+  }
+})
+
+test('wrapped opponents draw their shell once and preserve paint, accent, print and shadow inputs', t => {
+  canvas(t)
+  for (const [i, livery] of Object.keys(LIVERY).entries()) {
+    const car = build({ accent: i % 2 ? '#ff4212' : 'factory' }, false, 'six', livery, 'seven')
+    const base = car.userData.polished[0]
+    const wraps = meshes(car, o => o.material.panelPrint)
+    const shells = meshes(car, o => o.geometry.userData.lofts?.some(l => l.door))
+    assert.equal(shells.length, 1)
+    if (livery === 'stock') assert.equal(wraps.length, 0)
+    else {
+      assert.ok(wraps.includes(shells[0]))
+      assert.equal(wraps.length, 2)
+      assert.equal(wraps[0].material, wraps[1].material)
+      const m = wraps[0].material
+      assert.ok(car.userData.polished.includes(m))
+      assert.ok(m.map)
+      assert.equal(m.polygonOffset, false)
+      assert.equal(m.vinylAxis.length() > 0, i % 2 === 1)
+      if (i % 2) assert.equal(m.vinylInk.getHex(), 0xff4212)
+      assert.equal(base.map, null)
+      car.userData.setColor('#0102fa')
+      assert.equal(m.color.getHex(), base.color.getHex())
+      filterShadow(m)
+      const shader = { ...ShaderLib.standard, uniforms: {} }
+      m.onBeforeCompile(shader)
+      assert.equal(shader.uniforms.vinylInk.value, m.vinylInk)
+      assert.match(shader.fragmentShader, /vec4 sheet = texture2D/)
+      assert.match(shader.fragmentShader, /metalnessFactor = mix/)
+      assert.match(shader.fragmentShader, /roughnessFactor = mix/)
+      assert.match(shader.fragmentShader, /#define getShadow roadVisibility/)
+      assert.match(shader.fragmentShader, /uniform float skyStrength/)
+      let disposed = 0
+      m.addEventListener('dispose', () => disposed++)
+      car.userData.dispose()
+      car.userData.dispose()
+      assert.equal(disposed, 1)
+    }
+    car.userData.dispose()
   }
 })

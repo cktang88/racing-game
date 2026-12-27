@@ -346,3 +346,41 @@ export function printLivery(c, id) {
     }
   }
 }
+
+// Render a rival's ink, clear gaps and basecoat in one pass. Keep the
+// tint in linear light before multiplying by the shell's ambient shadow.
+// Blending at the cutout edge keeps distant lettering from flickering
+// between two mip levels. WebGPU uses the same mix in webgpu.js.
+export function printedPanel(paint, vinyl) {
+  paint.map = vinyl.map
+  paint.vinylInk = vinyl.vinylInk ?? new Color()
+  paint.vinylAxis = vinyl.vinylAxis ?? new Vector3()
+  paint.vinylBias = vinyl.vinylBias ?? 0
+  paint.panelPrint = true
+  const compile = paint.onBeforeCompile
+  const key = paint.customProgramCacheKey() + '/printed-panel'
+  paint.customProgramCacheKey = () => key
+  paint.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer)
+    shader.uniforms.vinylInk = { value: this.vinylInk }
+    shader.uniforms.vinylAxis = { value: this.vinylAxis }
+    shader.uniforms.vinylBias = { value: this.vinylBias }
+    shader.fragmentShader =
+      'uniform vec3 vinylInk, vinylAxis; uniform float vinylBias;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `vec4 sheet = texture2D(map, vMapUv);
+        float ink = smoothstep(.06, .92, dot(sheet.rgb, vinylAxis) + vinylBias);
+        float cover = smoothstep(.22, .63, sheet.a);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(sheet.rgb, vinylInk, ink), cover);`
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `#include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, .24, cover);
+        roughnessFactor = mix(roughnessFactor, .32, cover);`
+        )
+  }
+  return paint
+}
