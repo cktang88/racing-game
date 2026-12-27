@@ -11,6 +11,8 @@ import {
 } from 'three/webgpu'
 import {
   Fn,
+  attribute,
+  materialColor,
   float,
   cameraProjectionMatrix,
   cameraPosition,
@@ -319,6 +321,16 @@ export async function createGPU(canvas) {
       sun.shadow.filterNode = sunVisibility
     }
     const mat = object.material
+    if (mat?.wearMap && !mat.colorNode) {
+      const wear = texture(mat.wearMap, attribute('wearUV', 'vec2'))
+      const dust = wear.b
+        .sub(wear.g)
+        .max(0)
+        .mul(vec3(...mat.verge))
+      const tint = dust.add(wear.g.mul(1.39).add(0.17))
+      mat.colorNode = materialColor.mul(vec4(mix(vec3(1), tint, wear.a), 1))
+      mat.roughnessNode = materialRoughness.mul(mix(1, wear.r.mul(0.54).add(0.61), wear.a))
+    }
     if (!mat?.isShaderMaterial) return
     if (mat.name === 'sky') object.material = skyMaterial(mat)
     if (mat.name === 'shield') object.material = shield

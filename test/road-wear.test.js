@@ -1,0 +1,74 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import * as T from 'three'
+import { TRACKS } from '../shared/track.js'
+import { ribbons, roadSections } from '../client/ribbons.js'
+import { wearAtlas, roadWear } from '../client/wear.js'
+import { filterShadow } from '../client/tent-shadow.js'
+
+for (const track of Object.values(TRACKS)) {
+  test(track.name + ' keeps all branch tyre paths inside their atlas spans', async () => {
+    const scene = new T.Group()
+    const asphalt = new T.MeshStandardMaterial()
+    const road = ribbons(scene, track)
+    const atlas = wearAtlas(track)
+    const sections = roadSections(track)
+    for (const { start, end, route, edge } of sections)
+      road.strip(asphalt, edge(-1), edge(1), 0, 0, start, end, 1, 1.2, route, true)
+    road.flush()
+    const g = scene.children[0].geometry
+    const { wearUV, position } = g.attributes
+    assert.equal(wearUV.count, position.count)
+    let vertex = 0
+    for (const { start, end, route } of sections) {
+      const strip = atlas.strips[route]
+      const n = Math.ceil((end - start) / 1.2)
+      for (let i = 0; i <= n; i++) {
+        const s = start + ((end - start) * i) / n
+        for (let u = 0; u < 7; u++, vertex++) {
+          const lateral = wearUV.getX(vertex)
+          const distance = wearUV.getY(vertex) * atlas.length - strip.origin
+          assert.ok(lateral >= 0 && lateral <= 1)
+          assert.ok(Math.abs(distance - s) < 0.0002)
+          const p = track.sample(s, (lateral - 0.5) * 18, route)
+          assert.ok(Math.hypot(position.getX(vertex) - p.x, position.getZ(vertex) - p.z) < 0.0001)
+        }
+      }
+    }
+    assert.equal(vertex, position.count)
+    let previous = 0
+    for (const strip of atlas.strips) {
+      assert.ok(strip.origin + strip.start >= previous + 8)
+      previous = strip.origin + strip.end
+    }
+    assert.ok(previous + 8 <= atlas.length)
+    const file = await readFile(new URL('../public/road/' + track.id + '-wear.webp', import.meta.url))
+    assert.equal(file.toString('ascii', 8, 12), 'WEBP')
+    const extended = file.toString('ascii', 12, 16) === 'VP8X'
+    // A colour profile changes the container, even for opaque RGB.
+    if (extended) assert.equal(file[20] & 16, 0)
+    else assert.equal(file.toString('ascii', 12, 16), 'VP8 ')
+    assert.equal(extended ? 1 + file.readUIntLE(24, 3) : file.readUInt16LE(26), 320)
+    assert.equal(extended ? 1 + file.readUIntLE(27, 3) : file.readUInt16LE(28), 8192)
+    assert.ok(file.length < 550000)
+  })
+}
+
+test('Tread colour, roughness and sun filtering compile together on the fallback and standard materials', () => {
+  for (const key of ['lambert', 'standard']) {
+    const mat = roadWear(
+      key === 'lambert' ? new T.MeshLambertMaterial() : new T.MeshStandardMaterial(),
+      TRACKS.lido,
+      { load: url => new T.Texture() }
+    )
+    filterShadow(mat)
+    const shader = { ...T.ShaderLib[key], uniforms: {} }
+    mat.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.wearMap.value, mat.wearMap)
+    assert.match(shader.vertexShader, /vWearUV = wearUV/)
+    assert.match(shader.fragmentShader, /diffuseColor.rgb \*= mix/)
+    assert.equal(shader.fragmentShader.includes('roughnessFactor *= mix'), key === 'standard')
+    assert.match(shader.fragmentShader, /#define getShadow roadVisibility/)
+  }
+})

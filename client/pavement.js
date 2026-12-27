@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { roadWear } from './wear.js'
 import { texture } from './textures.js'
 import { wetGrain } from './wet-surface.js'
 
@@ -7,7 +8,7 @@ function paintRoad(c, w, h, track) {
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const wet = track.id === 'nami',
     desert = track.id === 'caldera'
-  c.fillStyle = wet ? '#1b2230' : desert ? '#5a534f' : '#4b5058'
+  c.fillStyle = wet ? '#1b2230' : desert ? '#5a534f' : '#50545a'
   c.fillRect(0, 0, w, h)
   // Seams from successive resurfacing and different aggregate mixtures.
   for (let i = 0; i < 13; i++) {
@@ -31,22 +32,23 @@ function paintRoad(c, w, h, track) {
     c.fillStyle = 'rgba(8,15,27,.07)'
     c.fillRect(rand() * w, rand() * h, rand() * 4, rand() * 500)
   }
-  for (let i = 0; i < 9; i++) {
-    const x = rand() * w,
-      y = rand() * h
-    for (let side = 0; side < 2; side++) {
-      c.beginPath()
-      c.moveTo(x + side * 100, y)
-      c.quadraticCurveTo(x + side * 100 - 30, y - 150, x + side * 100 + 40, y - 360)
-      c.lineWidth = 9
-      c.strokeStyle = 'rgba(10,15,24,.12)'
-      c.stroke()
-    }
-  }
   for (const side of [1, -1]) {
     c.fillStyle = desert ? 'rgba(255,191,82,.93)' : 'rgba(246,247,237,.85)'
     c.fillRect(w * (0.5 + side * 0.45) - 6, 0, 12, h)
-    for (let i = 0; i < 2; i++) c.fillRect(w * (0.5 + side * 0.15) - 4, (i * h) / 2, 8, h / 5)
+    const centre = w * (0.5 + side * 0.15)
+    for (let i = 0; i < 2; i++) c.fillRect(centre - 5, i * h * 0.5, 10, h * 0.2)
+    // Abrasion bites into the paint most often at the outer edges.
+    c.fillStyle = '#26252cb8'
+    for (let j = 0; j < 360; j++) {
+      const p = rand()
+      const d = rand() > 0.5 ? 1 : -1
+      c.fillRect(
+        centre + d * 4 * (1 - p * p) - rand(),
+        h * ((j % 2) * 0.5 + rand() * 0.2),
+        0.4 + rand() * 2.9,
+        rand() ** 2 * 10 + 0.8
+      )
+    }
     const grad = c.createLinearGradient(w / 2 + (side * w) / 2, 0, w / 2 + side * w * 0.39, 0)
     grad.addColorStop(0, '#091323be')
     grad.addColorStop(1, '#08122200')
@@ -90,14 +92,14 @@ export function pavement(track, light) {
     const ctx = map.image.getContext('2d')
     ctx.save()
     ctx.globalCompositeOperation = 'overlay'
-    ctx.globalAlpha = wet ? 0.77 : 0.69
+    ctx.globalAlpha = wet ? 0.81 : 0.89
     for (let i = 0; i < 2; i++)
       for (let j = 0; j < 2; j++) ctx.drawImage(source.image, size * i, size * j, size, size)
     ctx.restore()
     map.needsUpdate = true
     source.dispose()
   })
-  if (light && !wet) return new T.MeshLambertMaterial({ map, vertexColors: true })
+  if (light && !wet) return roadWear(new T.MeshLambertMaterial({ map, vertexColors: true }), track, loader)
   function roadMap(file) {
     const t = loader.load('/road/' + file + '.webp')
     t.wrapS = t.wrapT = T.RepeatWrapping
@@ -106,18 +108,22 @@ export function pavement(track, light) {
     return t
   }
   const arm = roadMap('arm')
-  return new T.MeshStandardMaterial({
-    name: wet ? 'Wet asphalt' : 'Asphalt',
-    map,
-    vertexColors: true,
-    roughnessMap: wet ? wetGrain() : arm,
-    envMapIntensity: wet ? 0.74 : 0.8,
-    metalness: wet ? 0.045 : 0.02,
-    // The G channel of the packed scan has mean roughness 0.66.
-    // Keep the dry surface broad enough to see paint in a low sun.
-    roughness: wet ? 0.55 : 0.95,
-    aoMap: arm,
-    normalMap: roadMap('nor_gl'),
-    normalScale: new T.Vector2(1, 1).multiplyScalar(wet ? 1.35 : 1.14)
-  })
+  return roadWear(
+    new T.MeshStandardMaterial({
+      name: wet ? 'Wet asphalt' : 'Asphalt',
+      map,
+      vertexColors: true,
+      roughnessMap: wet ? wetGrain() : arm,
+      envMapIntensity: wet ? 0.74 : 0.8,
+      metalness: wet ? 0.045 : 0.02,
+      // The G channel of the packed scan has mean roughness 0.66.
+      // Keep the dry surface broad enough to see paint in a low sun.
+      roughness: wet ? 0.55 : 0.95,
+      aoMap: arm,
+      normalMap: roadMap('nor_gl'),
+      normalScale: new T.Vector2(1, 1).multiplyScalar(wet ? 1.35 : 1.42)
+    }),
+    track,
+    loader
+  )
 }

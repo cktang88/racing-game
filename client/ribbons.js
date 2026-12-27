@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { wearAtlas } from './wear.js'
 import { roadVisibility } from './road-culling.js'
 import { CUT_WIDTH, HALF_WIDTH, FORK_X } from '../shared/track.js'
 
@@ -6,6 +7,7 @@ import { CUT_WIDTH, HALF_WIDTH, FORK_X } from '../shared/track.js'
 // junctions so there are no triangles cutting straight across the forks.
 export function ribbons(scene, track) {
   const batches = new Map()
+  const atlas = wearAtlas(track)
   const visibility = roadVisibility()
   scene.userData.cullRoad = visibility.update
   function strip(
@@ -21,8 +23,9 @@ export function ribbons(scene, track) {
     route = 0,
     road = false
   ) {
-    if (!batches.has(material)) batches.set(material, { pos: [], uv: [], index: [], color: [], ends: [] })
-    const { pos, uv, index, color, ends } = batches.get(material)
+    if (!batches.has(material))
+      batches.set(material, { pos: [], uv: [], wear: [], index: [], color: [], ends: [] })
+    const { pos, uv, wear, index, color, ends } = batches.get(material)
     const n = Math.ceil((end - start) / step)
     const interval = Math.max(1, Math.round(36 / step))
     let previous = null,
@@ -51,6 +54,7 @@ export function ribbons(scene, track) {
           // Constant texel density on both roads. Use the central lane
           // of the same scan on a spur. Darken at kerbs and overhangs.
           uv.push(x / 18 + 0.5, (route ? travel : s) / period)
+          wear.push(x / 18 + 0.5, (atlas.strips[route].origin + s) / atlas.length)
           const edge = Math.min(Math.abs(l - x), Math.abs(r - x))
           let shade = 0.46 + 0.54 * Math.min(1, edge * (route ? 1 : 0.55))
           if (track.id === 'nami' && s > 698 && s < 763)
@@ -68,10 +72,11 @@ export function ribbons(scene, track) {
     }
   }
   function flush() {
-    for (const [material, { pos, uv, index, color, ends }] of batches) {
+    for (const [material, { pos, uv, wear, index, color, ends }] of batches) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+      if (wear.length) g.setAttribute('wearUV', new T.Float32BufferAttribute(wear, 2))
       if (color.length) g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
       g.setIndex(index)
       g.computeVertexNormals()
