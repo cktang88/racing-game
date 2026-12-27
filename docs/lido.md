@@ -29,6 +29,9 @@ The road, sky and static scenery use one sun direction. During circuit selection
 
 - **31 m, camera toward the shops.** One shutter pattern dominated entire blocks. Some front doors opened above the sloping verge. The shop atlas now combines shutters, window boxes, striped awnings and ironwork. Stone landings and steps meet the lower street. A stretched UV strip on the wall below the flowers needed a separate start coordinate.
 - **138 m, before the arch.** A pale rectangular church foundation met the hillside with no visible weight. Masonry plinths, columns and a garden now cover the transition. The first pass also put light grey vegetation above darker rock because the two materials used different fog. A single marine haze model now covers the stacks and their plants.
+- **285–341 m, ascent beside Tideway.** Drops of shade follow stained joints in the limestone. The rock above each shelf now meets an irregular fringe of plants. The [Atrani ravine][coast11] shows these shadowed seams and overlapping crowns.
+- **697–784 m, villas to the headland.** The projection used to fold back on the crest, stretching the stone into a striped wedge. The texture now follows the surface over the lip, with a shared horizontal scale across the profile. Across all 13,536 triangles in the five cliff strips, the number of inverted UV triangles fell from 2,092 to zero. [The regression test](../test/limestone.test.js) checks orientation and bounds texture stretch along both tangent directions.
+- **704 m, above the turn.** A bare slope exposed the coarse hillside mesh. An early zigzag wall exaggerated the problem. Following the contours keeps each citrus plot nearly level, with fieldstone between the crowns as in [Amalfi seen from the water][coast6]. These plots reuse the masonry and plant textures.
 - **Marina Cut.** The landward edge of the lower route briefly crossed the upper road's stone support. The top of the seawall now follows the lower of the two decks through a split.
 - **Quay palms.** A frond touched the outer edge of the clearance corridor in an early build. Moving the seaward trees farther out also makes more space for the striped umbrellas.
 
@@ -38,13 +41,13 @@ A camera sweep sampled the main line and both detours every 2 m for 916 position
 
 | Camera                           | Median draws | Median triangles | Peak draws | Peak triangles |
 | -------------------------------- | -----------: | ---------------: | ---------: | -------------: |
-| Landscape, 54°                   |           62 |           75,162 |        123 |        161,352 |
-| Landscape, 54° at reduced detail |           59 |           74,581 |        119 |        160,810 |
-| Portrait, 68°                    |           42 |           53,658 |         99 |        132,054 |
+| Landscape, 54°                   |           62 |           76,919 |        123 |        163,860 |
+| Landscape, 54° at reduced detail |           59 |           75,915 |        119 |        163,318 |
+| Portrait, 68°                    |           42 |           54,270 |         99 |        134,460 |
 
-The complete scene holds 239,307 triangles in spatial batches and 17 local WebP textures totalling 2,177,328 bytes on disk. Railings, flower sprays and other fine details share two distance bands. A lower render scale shortens both bands. The geometry check also verified that each texture belongs to a material the stage releases on circuit changes.
+The complete scene holds 244,801 triangles in spatial batches and 17 local WebP textures totalling 2,177,328 bytes on disk. Railings, flower sprays and other fine details share two distance bands. A lower render scale shortens both bands. The geometry check also verified that each texture belongs to a material the stage releases on circuit changes.
 
-A second sweep clipped opaque scenery triangles against the road corridor at 0.5 m intervals, including the narrower detours. The final pass covered 3,661 positions and found no intersections from 2 cm to 10 m above the deck. It followed the pitch at each sample and checked the base meshes before material displacement.
+A second sweep clipped opaque scenery triangles against the road corridor at 0.5 m intervals, including the narrower detours. The final pass covered 3,661 positions and found no intersections from 2 cm to 10 m above the deck, allowing a 2 cm margin inside either edge. It followed the pitch at each sample and checked the base meshes before material displacement.
 
 The visual review used Chromium's software rasterizers for both WebGL and WebGPU. The WebGPU test included the direct first frame and the subsequent screen-space lighting pipeline. The art comparisons used a frozen road, sky, car and camera so changes to those systems would not mask scenery defects. The camera sweeps measure scene complexity. Hardware frame rates and phone thermals still need measurements on real devices.
 

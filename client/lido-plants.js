@@ -212,7 +212,25 @@ export function nursery(b, track) {
     foliage(tip, r * 0.88, h * 0.43, 0, 4, 0.92)
     if (s !== undefined) cast(p, tip, s, r * 1.6, 1)
   }
-  return { foliage, bush, cypress, palm, pine, contact }
+  // Pendulous sprays hang from the recess between two limestone beds.
+  // Anchor both ends of the tuft inside the leafy crown above it.
+  function ledge(s, x, y, r) {
+    const p = track.sample(s, x - 2.12)
+    const f = frame([p.x, p.y + y, p.z], p.heading + Math.PI * 0.5)
+    const a = sin(0.723 * s + 1.4 * y)
+    const w = 0.78 + r * 0.34
+    const drop = 0.57 + 1.77 * abs(sin(0.417 * s + x))
+    const l = drop * (0.62 + 0.34 * a)
+    face(
+      [f(-w * 0.69, -drop, -0.4), f(w * 0.7, -l, -0.57), f(w, 1.27, 0.42), f(-w, 1.15, 0.49)],
+      0x9da85a,
+      'leaf',
+      leafUV[12],
+      0.47,
+      0.95
+    )
+  }
+  return { foliage, bush, cypress, palm, pine, contact, ledge }
 }
 
 export function orchards(track, land, stone, n) {
@@ -222,12 +240,12 @@ export function orchards(track, land, stone, n) {
     const w = 3.6 + rand() * 3.26
     foliage([x, y, z], w, w * 1.94, rand() < 0.5 ? 0 : 2, 2, 0.71 + rand() * 0.28)
   }
-  for (const [x, y, z, high, offshore] of stone.ledges) {
-    const r = offshore ? 2.76 + rand() * 1.36 : high ? 2.82 + rand() * 3.7 : 1.86 + rand() * 1.73
+  for (const [x, y, z, high, offshore, s, offset, shelf] of stone.ledges) {
+    const r = offshore ? 2.76 + rand() * 1.36 : high ? 2.82 + rand() * 3.7 : 1.46 + rand() * 2.57
     foliage(
       [x, y, z],
       r,
-      r * ((offshore ? 0.41 : 0.69) + 0.75 * rand()),
+      r * ((offshore ? 0.41 : high ? 0.69 : 0.48) + 0.75 * rand()),
       rand() < 0.7 ? 0 : 2,
       3,
       0.79 + rand() * 0.19,
@@ -235,6 +253,7 @@ export function orchards(track, land, stone, n) {
       offshore ? 'isletLeaf' : 'leaf'
     )
     if (high && rand() > 0.82) cypress([x, y - 0.3, z], 4 + rand() * 7)
+    if (!high && !offshore && sin(0.431 * s + shelf) > 0.17) n.ledge(s, offset, shelf, r)
   }
   for (let s = 0; s < track.length; s += 13 + rand() * 8) {
     const level = land.point(s, 17.1)
@@ -287,6 +306,76 @@ export function orchards(track, land, stone, n) {
   }
 }
 
+// The old lemon plots climb the gap between the last villa and each
+// limestone outcrop. Low stone walls follow the contours with planting
+// on a narrow shelf behind the coping. Keep roots below the cut, even
+// where the underlying hillside descends steeply towards the road.
+function citrusTerraces(b, track, land, n) {
+  const rand = randomSource(43581)
+  for (const [start, end, height] of [
+    [789, 805, 12],
+    [787, 809, 15.7],
+    [783, 813, 20.5],
+    [781, 814, 24.8],
+    [780, 817, 29],
+    [784, 818, 34.8],
+    [783, 815, 39.4],
+    [780, 816, 43.9],
+    [1213, 1230, 21],
+    [1212, 1232, 25]
+  ]) {
+    const length = end - start
+    const count = Math.ceil(length / 2.7)
+    const row = []
+    for (let j = 0; j <= count; j++) {
+      const s = mix(start, end, j / count)
+      // Follow each contour inland as the hillside dips. A wall climbs
+      // only a little along its length so the plots can hold water.
+      const y = height + 0.25 * sin(0.14 * s + height)
+      let lo = 21,
+        hi = 67
+      for (let k = 0; k < 6; k++) {
+        const mid = (lo + hi) * 0.5
+        if (land.point(s, mid)[1] < y - 1.65) lo = mid
+        else hi = mid
+      }
+      row.push({ s, d: (lo + hi) * 0.5, y })
+    }
+    const beds = [[], [], [], [], []]
+    let along = 0
+    for (let j = 0; j <= count; j++) {
+      const { s, d: x, y: h } = row[j]
+      const prev = row[j ? j - 1 : 0],
+        next = row[j < count ? j + 1 : count]
+      const d = (2 * x + prev.d + next.d) * 0.25
+      const p = track.sample(s, d)
+      if (j) along += Math.hypot(p.x - beds[1][j - 1][0], p.z - beds[1][j - 1][2])
+      const facing = cos(p.heading - sun)
+      const tint = 0.95 - 0.15 * facing
+      function point(x, offset, v, shade) {
+        const q = track.sample(s, d + x)
+        return [q.x, h + offset, q.z, along * 0.21, v, shade]
+      }
+      beds[0].push(point(-0.37, -7, -1.47, 0.22))
+      beds[1].push(point(0, -0.25, -0.052, tint))
+      beds[2].push(point(-0.08, 0, 0, tint * 1.39))
+      beds[3].push(point(0.64, 0, 0.15, 0.84))
+      beds[4].push(point(5.7, -1.4, 1.26, 0.36))
+      const cypress = rand() < 0.075
+      const stem = track.sample(s, d + 1 + rand() * 0.79)
+      const width = cypress ? 1.12 : 2.14 + rand() * 1.33
+      const crown = cypress ? 6.84 + 3 * rand() : 3.42 + 1.58 * rand()
+      const tile = cypress ? 3 : rand() > 0.31 ? 4 : 2
+      n.foliage([stem.x, h - 0.52, stem.z], width, crown, tile, 3, tint)
+      if (rand() < 0.51) n.foliage([p.x, h - 2.05, p.z], 1.52, 2.61, rand() < 0.87 ? 12 : 5, 2, tint)
+      if (height < 15) {
+        n.foliage(land.point(s, d - 2.1, -1.03), 2.17, 2.98, rand() < 0.86 ? 4 : 5, 2, tint)
+      }
+    }
+    b.sheet(beds, 0xf6e6ca, 'masonry')
+  }
+}
+
 // Bougainvillea cascades over successive terraces. Fine privet and
 // jacaranda branches break up the heavier silhouettes near the road.
 export function gardens(b, track, land, n, occupied) {
@@ -332,4 +421,5 @@ export function gardens(b, track, land, n, occupied) {
       else n.foliage(p, w, w * (1.25 + rand() * 0.86), rand() > 0.39 ? 0 : 2, 3, 0.78 + 0.24 * rand())
     }
   }
+  citrusTerraces(b, track, land, n)
 }

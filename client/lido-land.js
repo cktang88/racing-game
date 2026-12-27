@@ -142,6 +142,37 @@ export function landscape(b, track) {
   return { ground, point, shoulder, groves }
 }
 
+// A vertical projection folds back across flat shelves, then reverses
+// on the inland slope. Trace the stone over the crest instead. The mean
+// run across the entire profile keeps U aligned through every ledge.
+// Smooth the climb over adjacent columns so a local chip in the rock
+// cannot shear the entire cliff above it. All distances are in metres.
+function unwrap(rows, end) {
+  const stride = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  const last = rows[0].length - 1
+  const rise = new Float32Array(last + 1)
+  const repeat = 13
+  let along = end
+  for (let j = 0; j <= last; j++) {
+    if (j) {
+      let distance = 0
+      for (const row of rows) distance += stride(row[j - 1], row[j])
+      along -= distance / rows.length
+    }
+    for (const row of rows) row[j][3] = along / repeat
+    rows[0][j][4] = (rows[0][j][1] + along * 0.055) / repeat
+  }
+  for (let i = 1; i < rows.length; i++) {
+    const previous = rows[i - 1],
+      row = rows[i]
+    for (let j = 0; j <= last; j++) rise[j] = stride(previous[j], row[j])
+    for (let j = 0; j <= last; j++) {
+      const length = rise[j] * 0.5 + (rise[max(0, j - 1)] + rise[min(last, j + 1)]) * 0.25
+      row[j][4] = previous[j][4] + length / repeat
+    }
+  }
+}
+
 // Continuous beds of exposed rock. Each terrace folds independently into
 // the cliff, with longer vertical faults than the shallow limestone seams.
 export function limestone(b, track) {
@@ -187,15 +218,19 @@ export function limestone(b, track) {
         )
         const y = mix(0.55, t * rise + 2.2, side) + 0.28 * a + 0.62 * random() + slope * t
         const p = at(track, s, x, y)
-        const u = s / 14 + t * 0.056 * cos(s * 0.09)
-        const v = p[1] / 14 + s * 0.004 + 0.02 * dark
-        rows[j].push([...p, u, v, level * (0.88 + 0.09 * a + 0.14 * random())])
+        // Dissolved mineral trails darken the joints. Keep the exposed
+        // faces brighter than the narrow slots where water collects.
+        const runoff = clamp(0.84 * wave(s + t * 2.8, 0.27) + 0.57 * wave(s + t * 6.7, 0.076) + 0.26)
+        const tint = runoff > 0.62 ? 0xa8b5b7 : runoff < 0.2 ? 0xd7d4c7 : 0xbebbb1
+        const light = level * (0.92 + 0.095 * a + 0.14 * random()) * (1 - 0.32 * runoff)
+        rows[j].push([...p, 0, 0, light, tint])
         if ((j === 15 || j === 10 || j === 5) && side > 0.6 && random() < (j === 15 ? 0.95 : 0.57)) {
           const q = at(track, s, x - 1.75, y - 0.93)
-          ledges.push([...q, j === 15])
+          ledges.push([...q, j === 15, false, s, x, y])
         }
       }
     }
+    unwrap(rows, end)
     sheet(rows, 0xd3d0c5, start === 797 || start === 465 ? 'fault' : 'crag')
   }
   // The Capri arch has a continuous opening. Eroded stacks at either end
