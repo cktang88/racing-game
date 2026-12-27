@@ -1,5 +1,7 @@
 # TURBOLIDO design references
 
+The [2026 visual study](modern-art.md) adds 16 publisher galleries, 336 source images and comparison criteria for the third-person camera, road, lighting, scenery and vehicles.
+
 ## Framing the Riviera
 
 | Reference | Observation | Direction for TURBOLIDO |
