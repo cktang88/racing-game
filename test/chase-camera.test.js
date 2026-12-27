@@ -159,3 +159,22 @@ test('on a tall phone the close lens stays closer than chase, including the tall
       assert.ok(close > chase && chase > wide)
     }
 })
+
+test('a full boost keeps the car prominent without reversing the order of the rear cameras', () => {
+  for (const track of tracks) {
+    const car = createRace([], track.id).cars[0]
+    Object.assign(car, { s: 480, x: 0, v: 65, chassis: 'street', aero: 'sport', yaw: 0 })
+    for (const boosting of [false, true]) {
+      car.boosting = boosting
+      const widths = views.map(view => {
+        const { update, project } = fixture(track, 16 / 9, view)
+        for (let i = 0; i < 60; i++) update(car)
+        const edge = sign => project(sign * 1.06, 0.775, 1.96)
+        return 0.5 * (edge(1).x - edge(-1).x)
+      })
+      const [chase, close, wide] = widths
+      assert.ok(close > chase && chase > wide)
+      assert.ok(chase > (boosting ? 0.23 : 0.255) && chase < 0.34, track.id + ' width ' + chase)
+    }
+  }
+})

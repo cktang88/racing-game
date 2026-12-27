@@ -36,6 +36,14 @@ A separate replay advanced actual rolling cones, bouncing barrels and split barr
 
 Publisher images and original links are indexed in [the gallery](modern-refs.json). The day and night HUD images in [The Crew Motorfest][2698940-01] and [its city race][2698940-02] show a car roughly 31% and 25% of the frame width. In [Need for Speed Heat][1222680-02], the yellow spoiler crosses the lower part of the road while the traffic ahead remains visible. These images informed the default and close presets. [Asphalt Legends][1815780-03] and [Screamer][2814990-04] show how to separate the rear silhouette from exhaust light. Their promotional angles are useful for lighting and body detail.
 
+## Chase at speed
+
+At 495 m on the Lido route the standard street car occupied 29.6% of a 16∶9 frame at 48 m/s. At 67 m/s with a sustained boost it occupied 26.2%. Close covered 32.5% and 28.8% at the same points. Wide stayed at 19.3% and 16.0%. These are projected body outlines. The field of view, pitch, path direction and wheelbase all affect the apparent size.
+
+An initial shorter boom cut off the largest wing setup in 27 of 68,617 simulated 16∶9 views. The final trial pulls back as a car turns sideways or climbs into the air. It also eases into the road shot after the lights and keeps the camera still under the reduced motion setting. Median car width in the 16∶9 chase sample went from 26.4% to 29.9%.
+
+The trial covered six steering scripts on the three circuits, six envelopes combining all 60 body, chassis and spoiler builds, two aspect ratios (1.32 and 1.778) and all three cameras. None of the 2,470,212 projected outlines crossed a screen edge. A separate 341,442 projections at launchers kept the outline inside the screen. The sweeps check geometric framing. They cannot measure whether another driver or the HUD hides an apex.
+
 ## Regression checks
 
 Run `node --test test/chase-camera.test.js test/chase-visibility.test.js test/debris-camera.test.js` for both ends of every shortcut, actual jump trajectories, portrait framing, reduced motion, rival clearance, tumbling debris and respawn materials. Additional launch geometry and impact behaviour are covered by `test/launchers.test.js` and `test/impact-effects.test.js`.

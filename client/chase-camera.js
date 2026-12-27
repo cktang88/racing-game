@@ -40,7 +40,20 @@ export function chaseCamera(camera, focus) {
     const tight = max(1, (distance < 0 ? 0.51 : 0.49) / max(0.28, camera.aspect))
     const tilt = c.tilt || 0
     camera.clearViewOffset()
-    const degrees = 50 + portrait * 18 + (calm ? 2 : c.v * 0.043) + nitro * 5.5 + distance * 1.6
+    // A shorter boom holds the car in frame through a boost. Keep the
+    // static reduced-motion camera and the full grid view. Approach at
+    // road speed, allowing more room for lateral drift and jump pitch.
+    const moving = calm ? 0 : (1 - portrait) * (1 - launch) * smoothstep(c.v, 3, 30)
+    const chase = distance === 0 ? moving : 0
+    const low = distance < 0 ? moving : 0
+    const rollRoom = calm ? 0 : smoothstep(abs(c.yaw || 0), 0.13, 0.46)
+    const swing = chase * (1 - 0.22 * rise - 0.12 * rollRoom - 0.66 * smoothstep(h, 0.12, 2.45))
+    const degrees =
+      50 +
+      portrait * 18 +
+      (calm ? 2 : c.v * 0.043) +
+      nitro * (5.5 - chase * 2.25 - low * 2.5) +
+      distance * 1.6
     const tangent = tan(degrees * DEG2RAD * 0.5) * tight ** 0.76
     camera.fov = tight === 1 ? degrees : 2 * atan(tangent) * RAD2DEG
     const p = track.sample(c.s, c.x, c.route)
@@ -59,7 +72,9 @@ export function chaseCamera(camera, focus) {
       }
     }
     const back =
-      6.52 +
+      6.52 -
+      swing * (0.52 + nitro * 0.24) -
+      low * (0.25 + nitro * 0.23) * (1 - smoothstep(h, 0.05, 1.6)) +
       portrait * 2.08 +
       launch * (1.06 - 0.69 * portrait) +
       nitro * 0.38 +
@@ -82,7 +97,8 @@ export function chaseCamera(camera, focus) {
       const outward = Math.sign(x) * (lane - x + slide)
       if (outward > 0) slide -= Math.sign(x) * outward * smoothstep(abs(x), 3.1, 7.92)
     }
-    const height = 2.6 + portrait * 0.41 + distance * (distance > 0 ? 0.76 : 0.57) + rise * 1.22
+    const height =
+      2.6 - swing * 0.163 + portrait * 0.41 + distance * (distance > 0 ? 0.76 : 0.57) + rise * 1.22
     const y = p.y + height - back * p.pitch + (0.85 + 0.14 * rise) * h + shake * cos(t * 76)
     camera.position.set(eyeX + right * slide, y, eyeZ + along * slide)
     const yaw = angle - atan2(slide - sway * 0.32, back) - x * (0.0105 - 0.004 * portrait)
@@ -91,6 +107,7 @@ export function chaseCamera(camera, focus) {
     // as the nose pitches up. A low view keeps a lower horizon.
     const frame =
       0.674 -
+      chase * (0.011 + 0.009 * rollRoom + 0.012 * rise) -
       0.067 * portrait +
       (distance < 0 ? -0.054 + 0.04 * portrait : 0) +
       rise * (0.067 - 0.048 * portrait)
