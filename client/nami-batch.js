@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { harborMaps } from './nami-paint.js'
+import { roadVisibility } from './road-culling.js'
 
 export const tau = Math.PI * 2
 const { sin, cos } = Math
@@ -125,6 +126,10 @@ function makeBatch(finish) {
 // disappear behind the camera. No per-lamp lights, materials or draw calls.
 export function shipyard(group) {
   const sheets = harborMaps()
+  // The merged meshes run for hundreds of metres. Cull contiguous groups
+  // of complete triangles, reusing the deck's in-place index compaction.
+  // Keep captures from non-perspective probes on the full city.
+  const visible = roadVisibility()
   const base = { vertexColors: true, side: T.DoubleSide }
   const lit = (map, options) => new T.MeshBasicMaterial({ ...base, map, ...options })
   const wash = map =>
@@ -273,9 +278,17 @@ export function shipyard(group) {
       const mesh = new T.Mesh(b.build(), materials[b.finish])
       mesh.name = 'Nami · ' + name
       group.add(mesh)
+      const n = mesh.geometry.index.count
+      if (n > 1200) {
+        const ends = []
+        for (let i = 360; i < n; i += 360) ends.push(i)
+        ends.push(n)
+        visible.register(mesh, ends)
+      }
     }
     buckets.clear()
-    return function update(elapsedSeconds) {
+    return function update(elapsedSeconds, camera) {
+      visible.update(camera)
       for (let i = 0; i < waves.length; i++) {
         const s = 0.5 + 0.5 * Math.cos(elapsedSeconds * 3.4 - (i * tau) / 4)
         waves[i].color.setScalar(0.27 + 1.36 * s * s)

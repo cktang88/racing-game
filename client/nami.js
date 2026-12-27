@@ -238,8 +238,8 @@ export function addNami(group, track, source) {
   interchange(b, clear)
   const move = nightWheel(group, b)
   const lighting = b.finish()
-  return (t, dt) => {
+  return (t, dt, camera) => {
     move(t)
-    lighting(t, dt)
+    lighting(t, camera)
   }
 }
