@@ -10,6 +10,7 @@ import * as T from 'three'
 import { trackFor } from '../shared/track.js'
 import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
+import { traffic } from './traffic.js'
 import { stillPlate } from './still.js'
 import { carPortrait } from './car-portrait.js'
 import { aimPaddock, arrival, paddockSpots } from './paddock-camera.js'
@@ -108,6 +109,8 @@ export function createWorld(canvas, gpu) {
   scene.add(game)
   const particles = tireEffects(scene)
 
+  const pack = traffic()
+  pack.prepare()
   const budget = frameBudget(software)
   let quality = 'auto',
     chaseView = 'chase',
@@ -237,6 +240,7 @@ export function createWorld(canvas, gpu) {
     labels = []
     cars = race.cars.map(c => {
       const model = makeCar(c, c.id === id)
+      pack.bind(model)
       const field = new T.Mesh(bubble, shield)
       field.scale.set(1.6, 1.45, 2.8)
       field.position.y = 0.77
@@ -304,6 +308,7 @@ export function createWorld(canvas, gpu) {
       occupied.push({ x: (temp.x + 1) * innerWidth * 0.5, y: (1 - temp.y) * innerHeight * 0.5, w: r, h: r })
     }
     optics.focusDevices(pickups, camera)
+    const focalLength = 0.5 * canvas.height * camera.projectionMatrix.elements[5]
     for (let i = 0; i < cars.length; i++) {
       const c = race.cars[i],
         model = cars[i],
@@ -319,6 +324,10 @@ export function createWorld(canvas, gpu) {
         continue
       }
       alignToRoad(model, c, p, track)
+      if (model.userData.project) {
+        temp.copy(model.position).applyMatrix4(camera.matrixWorldInverse)
+        model.userData.project(focalLength / Math.max(1, -temp.z - 2.4))
+      }
       model.userData.update(dt, c.v, c.steer, c.boosting, c.braking)
       animateChassis(model, c, p, dt)
       particles.tick(c, model, dt)

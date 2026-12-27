@@ -1,0 +1,70 @@
+import { BufferAttribute, BufferGeometry } from 'three'
+
+// Only the largest surfaces switch topology. Wheel kits, tail lamps,
+// markings, glazing and custom spoilers keep all of their original detail.
+export const parts = ['paint', 'trim', 'weave']
+export const partKey = (id, trike, name) => id + (trike ? '-trike-' : '-') + name
+
+// Tag an index list with its source topology. A stale optional asset can
+// never be applied to a different layout with the same number of points.
+export function stamp(g) {
+  let value = g.attributes.position.count
+  for (const index of g.index.array) value = Math.imul(value ^ index, 16777619)
+  return value >>> 0
+}
+
+function reduced(g, entry) {
+  if (!entry || entry.stamp !== stamp(g)) return g
+  const list = entry.indices
+  if (!Array.isArray(list) || list.length % 3 || !list.length || list.length >= g.index.count) return g
+  const count = g.attributes.position.count
+  if (count > 65536) return g
+  for (const n of list) if (!Number.isInteger(n) || n < 0 || n >= count) return g
+  const mesh = new BufferGeometry()
+  for (const [name, a] of Object.entries(g.attributes)) mesh.setAttribute(name, a)
+  mesh.setIndex(new BufferAttribute(new Uint16Array(list), 1))
+  return mesh
+}
+
+// One optional request per page. Full geometry stays usable during
+// download or offline, and a shared body needs just one new index buffer.
+export function traffic(
+  load = async () => {
+    const response = await fetch('/rivals/distance.json', { priority: 'low' })
+    if (response.ok) return response.json()
+  }
+) {
+  const surfaces = new WeakMap()
+  let index
+  async function prepare() {
+    try {
+      index = await load()
+    } catch {
+      /* Keep full detail. */
+    }
+  }
+
+  function bind(car) {
+    if (!car.userData.shell) return
+    const { body, id, trike } = car.userData.shell
+    const changes = []
+    for (const name of parts) {
+      const near = body.get(name)
+      const mesh = car.userData.cabin.children.find(o => o.geometry === near)
+      if (mesh) changes.push({ mesh, near, key: partKey(id, trike, name) })
+    }
+    let distant = false
+    // Pixels per metre at the near end of a rival. A difference
+    // of 14 mm projects to 0.42 px on approach to the switch. The two
+    // thresholds keep minor camera and suspension motions from toggling it.
+    car.userData.project = scale => {
+      if (!index || (distant ? scale <= 34 : scale >= 30)) return
+      distant = !distant
+      for (const { mesh, near, key } of changes) {
+        if (distant && !surfaces.has(near)) surfaces.set(near, reduced(near, index[key]))
+        mesh.geometry = distant ? surfaces.get(near) : near
+      }
+    }
+  }
+  return { prepare, bind }
+}

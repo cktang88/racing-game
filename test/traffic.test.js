@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { MODELS } from '../shared/models.js'
+import { createCar, rivalBody } from '../client/car.js'
+import { traffic, partKey, parts, stamp } from '../client/traffic.js'
+
+const source = readFileSync(new URL('../public/rivals/distance.json', import.meta.url))
+const entries = JSON.parse(source)
+const brush = new Proxy({}, { get: () => () => brush })
+globalThis.document = { createElement: () => ({ getContext: () => brush }) }
+globalThis.Path2D = class {}
+
+function driver(id, trike, detailed = false) {
+  return createCar('#472123', detailed, id, trike ? 'trike' : 'six', 'wing', 'pearl', 'tide', 'koi')
+}
+
+test('all distant variants match source topology and keep every door vertex, lamp, texture and accessory', async () => {
+  const grid = traffic(async () => entries)
+  await grid.prepare()
+  assert.equal(Object.keys(entries).length, parts.length * MODELS.length * 2)
+  assert.ok(source.length < 380000)
+  for (const id of MODELS)
+    for (const trike of [false, true]) {
+      const car = driver(id, trike)
+      const original = new Map()
+      car.traverse(o => {
+        if (o.isMesh) original.set(o, o.geometry)
+      })
+      grid.bind(car)
+      const body = rivalBody(id, trike)
+      car.userData.project(20)
+      const maps = new Map()
+      for (const [o, g] of original) if (o.geometry !== g) maps.set(g, o.geometry)
+      assert.equal(maps.size, 3)
+      let nearTotal = 0,
+        farTotal = 0
+      for (const part of parts) {
+        const full = body.get(part),
+          far = maps.get(full)
+        const entry = entries[partKey(id, trike, part)]
+        assert.equal(
+          entry.stamp,
+          stamp(full),
+          'Rebuild the rival index lists with node scripts/bake-distance.mjs'
+        )
+        for (const [key, attr] of Object.entries(full.attributes)) assert.equal(attr, far.attributes[key])
+        assert.ok(far.index.count % 3 === 0)
+        assert.deepEqual(Array.from(far.index.array), entry.indices)
+        const kept = new Set(far.index.array)
+        for (const { door, offset, width, height } of full.userData.lofts || [])
+          if (door) {
+            for (let i = offset; i < offset + width * height; i++) assert.ok(kept.has(i))
+          }
+        nearTotal += full.index.count
+        farTotal += far.index.count
+      }
+      assert.ok(farTotal < nearTotal * 0.45)
+      car.userData.project(33)
+      for (const [o, g] of original) assert.equal(o.geometry, maps.get(g) ?? g)
+      car.userData.project(35)
+      for (const [o, g] of original) assert.equal(o.geometry, g)
+      car.userData.project(31)
+      for (const [o, g] of original) assert.equal(o.geometry, g)
+      car.userData.project(29)
+      for (const [o, g] of original) assert.equal(o.geometry, maps.get(g) ?? g)
+      car.userData.dispose()
+    }
+})
+
+test('only rivals change detail and repeated liveries can share the same far indices', async () => {
+  const grid = traffic(async () => entries)
+  const player = driver('pack', false, true)
+  const left = driver('pack', false),
+    right = driver('pack', false)
+  for (const c of [player, left, right]) grid.bind(c)
+  assert.equal(player.userData.project, undefined)
+  const paint = c => c.userData.cabin.children.find(o => o.material?.panelPrint)
+  const initial = paint(left).geometry
+  left.userData.project(8)
+  assert.equal(paint(left).geometry, initial)
+  await grid.prepare()
+  left.userData.project(8)
+  assert.notEqual(paint(left).geometry, initial)
+  assert.equal(paint(right).geometry, initial)
+  right.userData.project(8)
+  assert.equal(paint(left).geometry, paint(right).geometry)
+  assert.notEqual(paint(left).material, paint(right).material)
+  for (const c of [player, left, right]) c.userData.dispose()
+})
+
+test('an unavailable, mismatched or truncated asset keeps the original geometry', async () => {
+  const id = partKey('pack', false, 'paint')
+  for (const entry of [
+    undefined,
+    null,
+    { stamp: 0, indices: [1, 2, 3] },
+    ...[[], [0, 1], [1, 1, 1.5], [1, 2, 90000], [-1, 0, 1]].map(indices => ({
+      stamp: entries[id].stamp,
+      indices
+    }))
+  ]) {
+    const grid = traffic(async () => {
+      if (entry === undefined) throw Error('unavailable')
+      return { [id]: entry }
+    })
+    const car = driver('pack', false)
+    grid.bind(car)
+    await grid.prepare()
+    car.userData.project(12)
+    assert.ok(car.userData.cabin.children.some(o => o.geometry === rivalBody('pack', false).get('paint')))
+    car.userData.dispose()
+  }
+})

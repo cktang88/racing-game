@@ -2020,6 +2020,11 @@ function model(detailed, modelId, trike) {
   return result
 }
 
+// The offline simplifier works from the same cached surfaces as the game.
+export function rivalBody(id, trike) {
+  return model(false, id, trike).body
+}
+
 function standard(color, metalness, roughness, vertexColors = false) {
   return new THREE.MeshStandardMaterial({ color, metalness, roughness, vertexColors, side: THREE.DoubleSide })
 }
@@ -2980,6 +2985,7 @@ export function createCar(
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
   assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing), true)
   assemble(hover ? cabin : car, frame.body)
+  if (!detailed) car.userData.shell = { body: data.body, id: modelId, trike }
   car.userData.cabin = cabin
   car.userData.wheels = wheels
   car.userData.rideHeight = lift
