@@ -36,7 +36,7 @@ function prepareLoop(buffer) {
 // One cycle covers two revolutions. Different path lengths from the banks
 // vary the strength and arrival time of the individual cylinder firings.
 // Shift points are in m/s. Idle and redline speeds are revolutions per second.
-const specs = {
+export const specs = {
   pack: {
     pulses: [1, 0.37, 0.83, 0.49, 0.21, 0.95, 0.38, 0.64],
     shift: [18, 30, 44, 57, 68, 82],

@@ -13,6 +13,7 @@ import { createScore } from './score.js'
 import { createGamepad } from './gamepad.js'
 import { preferences, updatePreference, driveBindings, boostCaption } from './preferences.js'
 import { createHUD } from './hud.js'
+import { touchButtons } from './touch.js'
 import { createThreat } from './threat.js'
 import './threat.css'
 import { predictProjectiles } from '../shared/items.js'
@@ -130,8 +131,7 @@ document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
 function applySettings(persist = true) {
   if (persist) write('turbolido.settings', JSON.stringify(settings))
   document.body.dataset.motion = settings.reducedMotion ? 'reduced' : 'full'
-  const boost = $('touch').querySelector('.boost')
-  if (boost) boost.textContent = boostCaption(settings)
+  hud.boostLabel(boostCaption(settings))
   world.configure(settings)
   music()
 }
@@ -165,7 +165,10 @@ function menuBack() {
 function show(view) {
   delete document.body.dataset.inspection
   requested = null
-  if (view !== 'race' || page !== 'lobby') keys.clear()
+  if (view !== 'race' || page !== 'lobby') {
+    releaseTouch()
+    keys.clear()
+  }
   $('pending').hidden = true
   const playing = view === 'race'
   page = view
@@ -501,27 +504,9 @@ function press(key, down, physical) {
   else keys.delete(physical)
   if (page === 'race') send('input', { ...input(), use: down && key === 'use' })
 }
-const touch = $('touch')
-for (const [key, label] of Object.entries({
-  left: '❮',
-  right: '❯',
-  brake: 'Brake',
-  drift: 'Drift',
-  use: 'Item',
-  boost: boostCaption(settings)
-})) {
-  const b = document.createElement('button')
-  b.textContent = label
-  b.className = key
-  b.onpointerdown = e => {
-    e.preventDefault()
-    b.setPointerCapture(e.pointerId)
-    press(key, true, e.pointerId)
-  }
-  b.onlostpointercapture = e => press(key, false, e.pointerId)
-  touch.append(b)
-}
+const releaseTouch = touchButtons($('touch'), boostCaption(settings), press)
 function clearInputs() {
+  releaseTouch()
   keys.clear()
   pad.clear()
   if (page === 'race') send('input', input())

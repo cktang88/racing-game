@@ -1,0 +1,338 @@
+// Exercise the actual instruments and controls without needing a GPU.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const sizes = [
+  [320, 568],
+  [360, 640],
+  [390, 844],
+  [430, 932],
+  [480, 520],
+  [500, 640],
+  [568, 320],
+  [480, 320],
+  [526, 375],
+  [560, 320],
+  [650, 500],
+  [600, 700],
+  [800, 500],
+  [667, 375],
+  [740, 720],
+  [844, 390],
+  [820, 1180],
+  [520, 520],
+  [640, 640],
+  [512, 410],
+  [932, 430],
+  [960, 540],
+  [1024, 768],
+  [1280, 720],
+  [1440, 900],
+  [1920, 1080]
+]
+const server = await createServer({
+  configFile: false,
+  logLevel: 'error',
+  server: { host: '127.0.0.1', port: 0, hmr: false },
+  plugins: [
+    {
+      name: 'race-instruments',
+      enforce: 'pre',
+      transform(src, file) {
+        if (!file.endsWith('/client/main.js')) return
+        const start = src.indexOf('import { createWorld }')
+        assert.ok(start > 0)
+        return (
+          src.slice(0, start) +
+          `
+        import {createHUD} from './hud.js'
+        import {createThreat} from './threat.js'
+        import './threat.css'
+        import {boostCaption} from './preferences.js'
+        import {touchButtons} from './touch.js'
+        import {tools} from './menu.js'
+        import {createRace,ITEMS,POWERS} from '../shared/sim.js'
+        window.modules={createHUD,createThreat,touchButtons,tools,createRace,boostCaption,ITEMS,POWERS}`
+        )
+      }
+    }
+  ]
+})
+await server.listen()
+
+function setup() {
+  const { createHUD, createThreat, touchButtons, tools, createRace, boostCaption, ITEMS, POWERS } =
+    window.modules
+  const $ = id => document.getElementById(id)
+  for (const id of ['loading', 'menu', 'wash']) $(id).hidden = true
+  for (const id of ['hud', 'touch']) $(id).hidden = false
+  const hud = createHUD($('hud'))
+  const threat = createThreat($('hud'))
+  const settings = { pairDrift: true }
+  hud.boostLabel(boostCaption(settings))
+  const log = []
+  const lift = touchButtons($('touch'), boostCaption(settings), (...a) => log.push(a))
+  document.body.dataset.view = 'race'
+  const player = { name: 'Test', id: 'id', model: 'pack', power: 'pack', color: '#ffad05' }
+  tools(player, true, false, true)
+  const race = createRace([player], 'nami')
+  const [me] = race.cars
+  Object.assign(me, {
+    v: 56,
+    s: 221,
+    rank: 8,
+    power: 'pack',
+    active: true,
+    item: 'hop',
+    boost: 100,
+    drifting: true,
+    driftTime: 0.38,
+    boosting: true
+  })
+  race.time = 85.43
+  for (const side of [1, -1])
+    Object.assign(race.cars[side === 1 ? 1 : 2], { s: me.s - 2, x: me.x + side * 3 })
+  const update = (mode = 'race', controller = false) => {
+    $('pending').hidden = mode !== 'slow'
+    $('pending').textContent = 'Connection slow · Controls delayed'
+    const grid = mode === 'grid'
+    me.v = grid ? 0 : 56
+    me.item = grid ? null : 'hop'
+    race.projectiles =
+      mode === 'alert'
+        ? [{ id: 2, type: 'volley', s: me.s - 24, x: me.x, v: 96, life: 1.5, owner: race.cars[2].id }]
+        : []
+    hud.update(race, me, grid ? -120 : 321, controller)
+    threat.update(race, me, 80, !$('pending').hidden)
+    hud.message(grid ? '' : 'Hit MMMMMMMMMMMMMM')
+  }
+  document.body.dataset.motion = 'reduced'
+  update()
+  window.raceTest = { hud, race, me, update, lift, log, ITEMS, POWERS }
+  document.body.offsetHeight
+  return document.fonts.ready.then(() => true)
+}
+
+function inspect(touch) {
+  const { update } = window.raceTest
+  const failures = []
+  for (const mode of ['race', 'alert', 'grid', 'slow', 'pad']) {
+    update(mode, mode === 'pad')
+    const visible = selector =>
+      [...document.querySelectorAll(selector)].filter(el => el.checkVisibility({ visibilityProperty: true }))
+    if (!!visible('.rh-threat').length !== (mode === 'alert')) failures.push(mode + ' rear approach state')
+    if (visible('#touch button').length !== (touch ? 6 : 0)) failures.push(mode + ' pedal count')
+    if (visible('.rh-flank').length !== (mode === 'grid' ? 0 : 2)) failures.push('blind side markers')
+    const regions = []
+    for (const el of visible(
+      '.rh-rank,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button'
+    )) {
+      const name = el.id || el.dataset.part || el.classList[0] || el.parentNode.className
+      const rect = el.getBoundingClientRect()
+      if (rect.left < 0 || rect.top < 0 || rect.bottom > innerHeight + 0.1 || rect.right > innerWidth + 0.1)
+        failures.push(mode + ' ' + name + ' clipped')
+      for (const [before, box] of regions) {
+        const w = Math.min(rect.right, box.right) - Math.max(rect.left, box.left)
+        const h = Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top)
+        if (Math.min(w, h) > 1)
+          failures.push(`${mode} ${before} & ${name} intersect by ${Math.ceil(w)} × ${Math.ceil(h)}`)
+      }
+      regions.push([name, rect])
+    }
+    for (const el of visible('.rh-boost'))
+      if (el.scrollWidth > el.clientWidth + 1)
+        failures.push([mode + ' boost label wider than meter', el.scrollWidth, el.clientWidth])
+    const hints = visible('.race-hud kbd')
+    if (hints.length !== (!touch || mode === 'pad' ? (mode === 'grid' ? 1 : 2) : 0))
+      failures.push(mode + ' button hint count')
+    if (mode === 'pad' && hints.map(el => el.textContent).join('') !== 'BA')
+      failures.push('controller bindings')
+  }
+  if (touch)
+    for (const el of visibleButtons()) {
+      if (Math.min(el.offsetWidth, el.offsetHeight) < 44) failures.push(el.className + ' target under 44px')
+      const r = el.getBoundingClientRect()
+      // Skewed backgrounds intentionally extend beyond the hit area. Measure
+      // actual line boxes for the text, including the paired two-line button.
+      if (el.textContent) {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        for (const line of range.getClientRects()) {
+          if (
+            line.width > 1 &&
+            (line.top < r.top || line.bottom > r.bottom || line.left < r.left || line.right > r.right)
+          )
+            failures.push(el.className + ' label clipped')
+        }
+      }
+      const hit = document.elementFromPoint(r.x + r.width * 0.5, r.y + r.height * 0.5)
+      if (!el.contains(hit)) failures.push(el.className + ' cannot be pressed')
+      if (el.parentElement.id === 'touch') {
+        // The angled face must not take clicks from the next button.
+        for (const x of [r.left + 1, r.right - 1])
+          for (const y of [r.top + 1, r.bottom - 1]) {
+            if (!el.contains(document.elementFromPoint(x, y)))
+              failures.push(el.className + ' corner intercepted')
+          }
+      }
+    }
+  function visibleButtons() {
+    return document.querySelectorAll('#touch button,#tools button')
+  }
+  return failures
+}
+
+async function motion(page) {
+  for (const [system, setting, visible] of [
+    ['reduce', 'full', false],
+    ['no-preference', 'reduced', false],
+    ['no-preference', 'full', true]
+  ]) {
+    await page.emulateMedia({ reducedMotion: system })
+    const result = await page.evaluate(setting => {
+      const { hud, update } = window.raceTest
+      document.body.dataset.motion = setting
+      hud.reset()
+      update()
+      return {
+        streaks: document.querySelector('.rh-lines').checkVisibility(),
+        pulse: document.querySelector('[data-part=itemIcon]').getAnimations().length > 0
+      }
+    }, setting)
+    assert.deepEqual(result, { streaks: visible, pulse: visible })
+  }
+}
+
+function displays() {
+  const { race, hud, me, ITEMS, POWERS } = window.raceTest
+  const errors = []
+  const el = part => document.querySelector('[data-part=' + part + ']')
+  const value = part => el(part).textContent
+  const draw = changes => {
+    Object.assign(me, changes)
+    hud.update(race, me, 234)
+  }
+  for (const [item, data] of Object.entries(ITEMS)) {
+    draw({ item })
+    if (value('itemName') !== data.name || !el('itemIcon').querySelector('img') || !value('instruction'))
+      errors.push(item)
+  }
+  for (const action of ['Boost', 'Boost + Drift']) {
+    hud.boostLabel(action)
+    if (value('boostAction') !== action || document.querySelector('#touch .boost').textContent !== action)
+      errors.push('paired action')
+  }
+  draw({ item: null })
+  if (!el('item').hidden || document.querySelector('#touch[data-loaded]')) errors.push('empty pickup')
+  for (const [power, data] of Object.entries(POWERS)) {
+    draw({ power })
+    if (value('power') !== data.name || !el('ability').querySelector('svg')) errors.push(power)
+  }
+  draw({ active: false, power: 'clean', meter: 2, drifting: true, driftTime: 0.34 })
+  if (value('status') !== 'Drifting' || el('ready').style.transform !== 'scaleX(0.5)') errors.push('charge')
+  draw({ driftTime: 0.35 })
+  if (value('status') !== 'Drift charged') errors.push('release')
+  draw({ drifting: false, crash: 0.2 })
+  if (value('status') !== 'Impact') errors.push('impact')
+  draw({ crash: 0, item: 'bolt' })
+  if (!document.querySelector('#touch[data-loaded]')) errors.push('pickup loaded')
+  return errors
+}
+
+async function gestures(page) {
+  for (const name of ['Steer left', 'Steer right', 'Brake', 'Drift', 'Item', 'Boost + Drift']) {
+    assert.equal(await page.getByRole('button', { name, exact: true }).count(), 1, 'control name for ' + name)
+  }
+  const touch = await page.context().newCDPSession(page)
+  const points = await page.locator('#touch .right, #touch .boost').evaluateAll(buttons =>
+    buttons.map((button, id) => {
+      const r = button.getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }
+    })
+  )
+  const send = (type, touchPoints = []) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const down = () =>
+    page.locator('#touch [data-pressed]').evaluateAll(buttons => buttons.map(el => el.className))
+  const log = () =>
+    page.evaluate(() =>
+      window.raceTest.log
+        .splice(0)
+        .map(([k, on]) => k + (on ? '+' : '-'))
+        .sort()
+    )
+  for (const end of ['touchEnd', 'touchCancel', 'pause']) {
+    await send('touchStart', points)
+    assert.deepEqual(await down(), ['right', 'boost'])
+    assert.ok(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('#touch [data-pressed]')].every(
+          el => getComputedStyle(el, '::before').backgroundColor === 'rgb(255, 255, 255)'
+        )
+      )
+    )
+    assert.deepEqual(await log(), ['boost+', 'right+'])
+    if (end === 'pause') await page.evaluate(() => window.raceTest.lift())
+    await send(end === 'pause' ? 'touchEnd' : end)
+    assert.deepEqual(await down(), [])
+    assert.deepEqual(await log(), end === 'pause' ? [] : ['boost-', 'right-'])
+  }
+  // Releasing a second finger on one steering pad must leave the first held.
+  await send('touchStart', [points[0], { ...points[0], x: points[0].x + 8, id: 2 }])
+  assert.deepEqual(await log(), ['right+', 'right+'])
+  await send('touchEnd', [points[0]])
+  assert.deepEqual(await down(), ['right'])
+  assert.deepEqual(await log(), ['right-'])
+  await send('touchEnd')
+  assert.deepEqual(await down(), [])
+  assert.deepEqual(await log(), ['right-'])
+}
+
+let browser
+try {
+  const errors = []
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    args: ['--disable-gpu']
+  })
+  for (const hasTouch of [false, true]) {
+    const page = await browser.newPage({ hasTouch })
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('response', r => {
+      if (r.status() >= 400) errors.push(r.status() + ' ' + r.url())
+    })
+    await page.goto(server.resolvedUrls.local[0])
+    await page.waitForFunction(() => window.modules)
+    await page.evaluate(setup)
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      const failures = await page.evaluate(inspect, hasTouch)
+      if (failures.length) errors.push([width, height, hasTouch, ...failures])
+    }
+    assert.deepEqual(await page.evaluate(displays), [])
+    if (hasTouch) {
+      const session = await page.context().newCDPSession(page)
+      for (const [width, height, insets] of [
+        [390, 844, { top: 47, bottom: 34 }],
+        [844, 390, { left: 47, right: 47, bottom: 21 }]
+      ]) {
+        await page.setViewportSize({ width, height })
+        await session.send('Emulation.setSafeAreaInsetsOverride', { insets })
+        const failures = await page.evaluate(inspect, true)
+        if (failures.length) errors.push([width, height, 'safe area', ...failures])
+      }
+      await session.send('Emulation.setSafeAreaInsetsOverride', { insets: {} })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await gestures(page)
+    }
+    await motion(page)
+    await page.close()
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'HUD geometry and gestures pass across ' + sizes.length + ' resolutions with and without touch.'
+  )
+} finally {
+  await browser?.close()
+  await server.close()
+}

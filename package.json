@@ -17,6 +17,7 @@
     "test:browser": "node scripts/browser.mjs",
     "test:solo": "node scripts/solo.mjs",
     "test:garage": "node scripts/garage.mjs",
+    "test:hud": "node scripts/hud.mjs",
     "test:menus": "node scripts/menus.mjs",
     "test:webgpu": "node scripts/webgpu.mjs",
     "test:network": "node scripts/network.mjs",

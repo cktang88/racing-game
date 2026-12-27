@@ -33,28 +33,27 @@
   --warning: #fff7e4;
   background: linear-gradient(90deg, #b12111e0, #bd2112 25% 75%, #b12111e0);
 }
-@media (pointer: coarse) {
+/* Short screens share the notice slot. A rear approach takes precedence
+   over a pickup or lap cue while the attack can still be avoided. */
+@media (max-width: 525px), (pointer: coarse) and (max-height: 830px) {
   .rh-threat {
-    bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(46px, 10vh, 80px) + 8px);
-  }
-}
-/* A narrow portrait screen leaves too little room between map and boost.
-   Move into the sky, leaving the held item and race notices visible. */
-@media (max-width: 500px) and (orientation: portrait) {
-  .rh-threat {
-    top: max(25%, 154px);
-    bottom: auto;
-  }
-}
-/* In short landscape the touch buttons occupy the rear bumper. Give the
-   attack priority in the normal race notice slot until the danger passes. */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 830px) {
-  .rh-threat {
-    top: max(21%, 76px);
+    top: calc(max(var(--inset-y), env(safe-area-inset-top)) + 4.1em);
     bottom: auto;
     translate: -50% -50%;
   }
   .rh-targeted .rh-notice {
     visibility: hidden;
+  }
+}
+@media (max-width: 499px) and (min-height: 491px) {
+  .rh-threat {
+    top: calc(max(var(--inset-y), env(safe-area-inset-top)) + 9.25em);
+  }
+}
+@media (pointer: coarse) and (max-height: 490px) {
+  .rh-threat {
+    top: max(19%, 69px);
+    left: max(var(--inset-x), env(safe-area-inset-left));
+    translate: 0 -50%;
   }
 }

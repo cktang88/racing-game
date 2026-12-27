@@ -411,42 +411,7 @@ kbd {
   font-weight: 700;
   z-index: 5;
 }
-#touch {
-  display: none;
-}
 @media (pointer: coarse) {
-  #touch {
-    display: flex;
-    position: fixed;
-    bottom: max(18px, env(safe-area-inset-bottom));
-    left: 3vw;
-    width: 94vw;
-    gap: 1vw;
-  }
-  #touch button {
-    background: #071323b0;
-    border: 1px solid #ffffff80;
-    font: italic 900 clamp(14px, 2.8vw, 22px) var(--sport);
-    width: min(14vw, 90px);
-    height: clamp(46px, 10vh, 80px);
-    transform: skew(-7deg);
-    touch-action: none;
-  }
-  #touch .drift {
-    margin-left: auto;
-  }
-  #touch .boost {
-    line-height: .98;
-    padding-inline: 0;
-    background: #078daacc;
-  }
-  #touch .use {
-    background: #e83c2cd6;
-  }
-  #touch button:active {
-    background: #fff;
-    color: var(--navy);
-  }
   .tip {
     display: none;
   }
@@ -534,9 +499,6 @@ body[data-view='lobby'] .panel .action {
   }
   .touch-note {
     display: inline;
-  }
-  #touch {
-    touch-action: none;
   }
 }
 body[data-view='race'] #toast {

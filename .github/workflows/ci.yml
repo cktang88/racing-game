@@ -31,3 +31,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run verify:build
+      - name: Check race instruments and touch gestures in Chrome
+        if: matrix.node == 24
+        env:
+          CHROMIUM: /usr/bin/google-chrome
+        run: npm run test:hud
