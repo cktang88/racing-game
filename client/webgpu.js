@@ -1,6 +1,8 @@
 import {
   AdditiveBlending,
   BackSide,
+  BlendMode,
+  MaterialBlending,
   DoubleSide,
   MeshBasicNodeMaterial,
   RenderPipeline,
@@ -9,6 +11,7 @@ import {
 } from 'three/webgpu'
 import {
   Fn,
+  float,
   cameraProjectionMatrix,
   cameraPosition,
   cameraViewMatrix,
@@ -26,6 +29,8 @@ import {
   positionViewDirection,
   renderOutput,
   sample,
+  screenSize,
+  uv,
   smoothstep,
   texture,
   uniform,
@@ -151,7 +156,11 @@ function spillMaterial(source) {
 // One extra RGBA8 attachment supplies view normals and a reflection mask.
 // Leave signs, particles and matte surfaces out of the ray march.
 const surfaceData = Fn(builder => {
-  if (!builder.geometry.hasAttribute('normal') || builder.material.transparent) return vec4(0.5, 0.5, 1, 0)
+  // Transparent billboards must leave the underlying material untouched.
+  // A zero-alpha fragment still writes the *entire* normals attachment
+  // unless that attachment opts into blending too.
+  if (builder.material.transparent) return vec4(0)
+  if (!builder.geometry.hasAttribute('normal')) return vec4(0.5, 0.5, 1, 0)
   const normal = packNormalToRGB(normalView)
   if (builder.material.roughness === undefined) return vec4(normal, 0)
   // Test the base material as well as the sampled grain. A rough tarmac
@@ -182,7 +191,7 @@ function forward(renderer, scene, camera, optical) {
 function lighting(renderer, scene, camera, sun, optical) {
   const pipeline = new RenderPipeline(renderer)
   const world = pass(scene, camera, { samples: 0 })
-  world.setMRT(mrt({ output, surface: surfaceData }))
+  world.setMRT(mrt({ output, surface: surfaceData }).setBlendMode('surface', new BlendMode(MaterialBlending)))
   world.getTexture('surface').type = UnsignedByteType
   const color = world.getTextureNode('output')
   const depth = world.getTextureNode('depth')
@@ -200,10 +209,34 @@ function lighting(renderer, scene, camera, sun, optical) {
     indirect.giIntensity.value = 3
     indirect.useScreenSpaceSampling.value = false
   }
-  const visibility = (bounce ? indirect.getAONode() : indirect.getTextureNode()).r
+  // A short depth-aware filter cleans up stochastic noise on flat panels
+  // without dragging black contact shadow across a bright chrome tip.
+  const occ = bounce ? indirect.getAONode() : indirect.getTextureNode()
+  const bounceLight = bounce && indirect.getGINode()
+  const filter = Fn(() => {
+    const read = p => vec4(bounce ? bounceLight.sample(p).rgb : vec3(0), occ.sample(p).r)
+    const center = uv()
+    const unit = depth.r.oneMinus().mul(0.068).max(0.00004)
+    const sum = read(center).mul(2).toVar()
+    const mass = float(2).toVar()
+    for (const [x, y] of [
+      [-1.72, 0.79],
+      [1.72, -0.79],
+      [0.79, 1.72],
+      [-0.79, -1.72]
+    ]) {
+      const tap = center.add(vec2(x, y).div(screenSize))
+      const delta = depth.sample(tap).r.sub(depth.r).div(unit)
+      const weight = delta.mul(delta).add(1).reciprocal()
+      mass.addAssign(weight)
+      sum.addAssign(read(tap).mul(weight))
+    }
+    return sum.div(mass)
+  })()
+  const visibility = filter.a
   const shaded = exposure(color, depth, optical).mul(mix(0.48, 1, visibility))
   const diffuse = bounce
-    ? indirect.getGINode().rgb.mul(color.rgb).mul(visibility.oneMinus().mul(4).clamp()).mul(0.42)
+    ? filter.rgb.mul(color.rgb).mul(visibility.oneMinus().mul(4).clamp()).mul(0.42)
     : vec3(0)
 
   const mirror = ssr(color, depth, normals, {
