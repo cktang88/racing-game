@@ -1,0 +1,47 @@
+# Chase camera review
+
+The driver now sees the landing earlier on the Lido coast. In the original chase view the car climbed into the route markers as it left the ramp at 826 m. At 850.74 m the roof still overlapped the chevrons. The revised view holds the car lower and opens a clear line of sight to the inside mud patch. At the next shortcut merge, the road stays put as steering changes from a local lane to the full roadway.
+
+## How to judge the view
+
+| Capture | What to watch |
+| --- | --- |
+| Lido, 826–867 m | Take the centre of the ramp. In Close with the raised chassis and Sky wing, the roof and wing should leave the far chevrons visible at the apex. In Chase the diffuser should stay in frame as the nose tips up. |
+| Lido, 1,210 m and Nami, 1,088 m | Keep a fixed line through the shortcut exit on Lido and the entrance on Nami. Watch the white line, distant buildings and the next ramp. A discontinuity here makes a straight pass look like a steering error. |
+| Caldera, 1,048 m | Two routes can be only a car width apart near a fork. Check nearby rivals in world space, including cars that have just changed road. |
+| Lido, first lap at 181 m | Hold left and accelerate through the cones. The loose cone can pass within 20 cm of the lens. The tyre stack, next ramp and passing lane must remain legible. |
+| Narrow phones | Compare Close, Chase and Wide with stock bodywork and a raised wing. Check the full chassis at the widest drift angle and the space over the roof. |
+| Reduced motion | Holding the car pose fixed, steering, launch, impact and boost should leave the lens and camera transform unchanged. |
+
+## Motion measurements
+
+The comparison used identical poses with the ramp rules from `52aa8b6` and the camera from `4584cc7`. Six deterministic steering and boost scripts completed two laps at 60 Hz on each circuit. Each lens saw 68,617 ticks. The desktop figures use 16∶9. An additional 390 × 844 pass covered all three lenses.
+
+| Measurement | Earlier camera | Revised camera |
+| --- | ---: | ---: |
+| Worst rotation at the shortcut coordinate change, all six roads and three presets | 8.18° | 0.29° |
+| Largest single-tick rotation while changing road, desktop Chase | 9.58° | 1.59° |
+| Largest single-tick horizontal shift of the driver, desktop Chase | 5.62% | 0.77% |
+| Median car width, desktop Chase | 26.52% | 26.46% |
+| Median distance from the top edge to the roof over jumps above 1.5 m, desktop Chase | 37.02% | 48.78% |
+| Clipped stock body bounds across 411,702 projections | 262 | 0 |
+
+The clipping check projected the conservative outline returned by `carOutline`. It excludes the boost trail, shield, particles, temporary suspension travel and HUD. A hard hop while boosting on Nami still moved the car vertically by 4.35% in one tick, up from a previous worst of 2.95%. That movement is concentrated at takeoff.
+
+The static scenery check cast 13 rays per view toward the roof, lights, wheels and body. Across 740,424 views there were no blocked centre rays. Launch rails and lighting occasionally crossed up to three peripheral rays. The updated ramp physics already removed the severe ramp intersections before changing the camera.
+
+A separate replay advanced actual rolling cones, bouncing barrels and split barricades. Before fading, 141 views blocked at least four of 13 points. After fading there were no such views when summing opacity along the sightlines. The worst residual geometric overlap was five rays and the highest weighted total was 2.76. These estimates measure obstruction at sample points. The screen area affected by each hit varies. The camera changes have no effect on steering, collisions, items, drafting or rank.
+
+## Framing references
+
+Publisher images and original links are indexed in [the gallery](modern-refs.json). The day and night HUD images in [The Crew Motorfest][2698940-01] and [its city race][2698940-02] show a car roughly 31% and 25% of the frame width. In [Need for Speed Heat][1222680-02], the yellow spoiler crosses the lower part of the road while the traffic ahead remains visible. These images informed the default and close presets. [Asphalt Legends][1815780-03] and [Screamer][2814990-04] show how to separate the rear silhouette from exhaust light. Their promotional angles are useful for lighting and body detail.
+
+## Regression checks
+
+Run `node --test test/chase-camera.test.js test/chase-visibility.test.js test/debris-camera.test.js` for both ends of every shortcut, actual jump trajectories, portrait framing, reduced motion, rival clearance, tumbling debris and respawn materials. Additional launch geometry and impact behaviour are covered by `test/launchers.test.js` and `test/impact-effects.test.js`.
+
+[2698940-01]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/ss_933b5c1de0571f4e0c26c39ca3a4f68a314b2e38.1920x1080.jpg?t=1791551745
+[2698940-02]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/404d4a443efc6ff31eab3902e932f836ee83ec94/ss_404d4a443efc6ff31eab3902e932f836ee83ec94.1920x1080.jpg?t=1791551745
+[1222680-02]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1222680/ss_6994870577a41882c458cd00d852d8092116c81c.1920x1080.jpg?t=1777414224
+[1815780-03]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/c7c127df23ae3eeec23fc8fbcc3e00cda47017c9/ss_c7c127df23ae3eeec23fc8fbcc3e00cda47017c9.1920x1080.jpg?t=1797347796
+[2814990-04]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2814990/73df4f6dcf6a14270488dbc904f5b3b2968bd2a1/ss_73df4f6dcf6a14270488dbc904f5b3b2968bd2a1.1920x1080.jpg?t=1790691364
