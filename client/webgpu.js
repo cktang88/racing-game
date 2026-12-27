@@ -1,0 +1,185 @@
+import {
+  AdditiveBlending, BackSide, DoubleSide, MeshBasicNodeMaterial, RenderPipeline,
+  UnsignedByteType, WebGPURenderer
+} from 'three/webgpu'
+import {
+  Fn, cameraProjectionMatrix, cameraViewMatrix, materialMetalness, materialRoughness,
+  mix, modelViewMatrix, mrt, normalView, output, packNormalToRGB, pass, positionLocal,
+  positionViewDirection, renderOutput, sample, smoothstep, texture, uniform, unpackRGBToNormal,
+  vec2, vec3, vec4
+} from 'three/tsl'
+import { ssgi } from 'three/addons/tsl/display/SSGINode.js'
+import { ssr } from 'three/addons/tsl/display/SSRNode.js'
+import { ao } from 'three/addons/tsl/display/GTAONode.js'
+import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+
+// Match the GLSL panorama without translating the horizon as the car moves.
+function skyMaterial(source) {
+  const sky = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false })
+  const direction = cameraViewMatrix.mul(vec4(positionLocal, 0))
+  sky.vertexNode = cameraProjectionMatrix.mul(vec4(direction.xyz, 1)).xyww
+  const clock = uniform(0).onFrameUpdate(() => source.uniforms.time.value)
+  const d = positionLocal.normalize()
+  const angle = d.x.atan(d.z.negate())
+  const uv = vec2(angle.mul(0.31831).add(0.91).fract(), d.y.clamp(-1, 1).asin().mul(0.81).add(0.469))
+  const water = smoothstep(0, 0.16, d.y.negate())
+  const swell = uv.yx.mul(vec2(570, 110)).add(clock.mul(0.92)).sin()
+  const ripple = swell.add(swell.yx.mul(8).add(uv.mul(490)).add(clock.mul(1.7)).sin())
+  sky.colorNode = texture(source.uniforms.pano.value, uv.add(ripple.mul(water).mul(0.00095)).clamp()).rgb
+  return sky
+}
+
+function shieldMaterial() {
+  const shield = new MeshBasicNodeMaterial({
+    transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending
+  })
+  shield.colorNode = vec3(0.08, 0.82, 1)
+  shield.opacityNode = positionViewDirection.dot(normalView).abs().oneMinus().pow(2).add(0.065)
+  return shield
+}
+
+// The exhaust mesh encodes five quads in position.z. Its car controller
+// continues updating these uniforms, including the fade on ramp landings.
+function spillMaterial(source) {
+  const mat = new MeshBasicNodeMaterial({
+    transparent: true, depthWrite: false, fog: false, side: DoubleSide,
+    blending: AdditiveBlending, forceSinglePass: true
+  })
+  const u = source.uniforms
+  const outlet = uniform(u.outlet.value)
+  const strength = uniform(1).onFrameUpdate(() => u.strength.value)
+  const roll = uniform(0).onFrameUpdate(() => u.roll.value)
+  const road = uniform(1).onFrameUpdate(() => u.road.value)
+  const axis = positionLocal.z
+  const local = positionLocal.xy
+  const floor = axis.equal(0)
+  const halo = axis.abs().equal(1)
+  const x = local.x.mul(1.33)
+  const patch = vec3(x, roll.mul(x).negate().add(0.027),
+    outlet.z.add(0.32).add(local.y.mul(strength.mul(0.63).add(0.9))))
+  const nozzle = vec3(axis.sign().mul(outlet.x), outlet.y, outlet.z)
+  const jet = vec3(local.x.mul(0.301), 0, local.y.mul(0.72).add(0.29).mul(strength))
+  const point = floor.select(patch, nozzle.add(halo.select(vec3(0, 0, 0.12), jet)))
+  const eye = modelViewMatrix.mul(vec4(point, 1))
+  const offset = halo.select(local.mul(vec2(0.47, 0.269)).mul(strength), vec2(0))
+  mat.vertexNode = cameraProjectionMatrix.mul(eye.add(vec4(offset, 0, 0)))
+  const core = local.dot(local).oneMinus().max(0).pow(2)
+  mat.colorNode = mix(vec3(0.012, 0.31, 1), vec3(0.14, 0.84, 1), core)
+  mat.opacityNode = floor.select(road.mul(0.27), halo.select(0.83, 0.6)).mul(strength).mul(core)
+  return mat
+}
+
+// One extra RGBA8 attachment supplies view normals and a reflection mask.
+// Leave signs, particles and matte surfaces out of the ray march.
+const surfaceData = Fn(builder => {
+  if (!builder.geometry.hasAttribute('normal') || builder.material.transparent) return vec4(0.5, 0.5, 1, 0)
+  const reflectivity = builder.material.roughness === undefined ? 0 :
+    materialRoughness.oneMinus().mul(materialMetalness.mul(0.6).add(0.4)).sub(0.04).max(0)
+  return vec4(packNormalToRGB(normalView), reflectivity)
+})()
+
+function lighting(renderer, scene, camera, sun) {
+  const pipeline = new RenderPipeline(renderer)
+  const world = pass(scene, camera, { samples: 0 })
+  world.setMRT(mrt({ output, surface: surfaceData }))
+  world.getTexture('surface').type = UnsignedByteType
+  const color = world.getTextureNode('output')
+  const depth = world.getTextureNode('depth')
+  const surface = world.getTextureNode('surface')
+  const normals = sample(uv => unpackRGBToNormal(surface.sample(uv).rgb))
+
+  // One stochastic horizon search computes both AO and diffuse bounce.
+  // Fixed sample directions avoid temporal shimmer during cuts and boosts.
+  const bounce = renderer.hasFeature('rg11b10ufloat-renderable')
+  const indirect = bounce ? ssgi(color, depth, normals, camera) : ao(depth, normals, camera)
+  indirect.useTemporalFiltering = false
+  indirect.radius.value = bounce ? 3.5 : 1.2
+  indirect.thickness.value = 0.5
+  if (bounce) {
+    indirect.giIntensity.value = 3
+    indirect.useScreenSpaceSampling.value = false
+  }
+  const visibility = (bounce ? indirect.getAONode() : indirect.getTextureNode()).r
+  const shaded = color.rgb.mul(mix(0.55, 1, visibility))
+  const diffuse = bounce
+    ? indirect.getGINode().rgb.mul(color.rgb).mul(visibility.oneMinus().mul(4).clamp()).mul(0.42)
+    : vec3(0)
+
+  const mirror = ssr(color, depth, normals, {
+    camera, metalnessNode: surface.a
+  })
+  mirror.maxDistance.value = 13
+  mirror.thickness.value = 0.24
+  mirror.maxLuminance.value = 2.5
+  const hit = mirror.getTextureNode()
+  const base = shaded.add(diffuse)
+  // SSR supplies radiance premultiplied by coverage. Retain the material's
+  // environment specular wherever the reflected ray misses the screen.
+  const reflected = base.add(hit.rgb.sub(base.mul(hit.a)).mul(surface.a).mul(0.46))
+  const rays = godrays(depth, camera, sun)
+  rays.density.value = 0.26
+  rays.maxDensity.value = 0.08
+  rays.distanceAttenuation.value = 0.85
+  const sunlight = vec3(1, 0.84, 0.57).mul(rays.getTextureNode().r)
+  // FXAA works on display-encoded colour, after the linear lighting blend.
+  pipeline.outputColorTransform = false
+  pipeline.outputNode = fxaa(renderOutput(vec4(reflected.add(sunlight), 1)))
+
+  return {
+    render: () => pipeline.render(),
+    adapt(scale) {
+      const high = scale >= 0.9
+      indirect.resolutionScale = high ? 0.5 : 0.35
+      if (bounce) {
+        indirect.sliceCount.value = high ? 2 : 1
+        indirect.stepCount.value = high ? 6 : 4
+      } else indirect.samples.value = high ? 12 : 8
+      mirror.resolutionScale = high ? 0.5 : 0.35
+      mirror.quality.value = high ? 0.4 : 0.23
+      rays.resolutionScale = high ? 0.35 : 0.25
+      rays.raymarchSteps.value = high ? 24 : 12
+    }
+  }
+}
+
+export async function createGPU(canvas) {
+  const renderer = new WebGPURenderer({ canvas, alpha: false, powerPreference: 'high-performance' })
+  await renderer.init()
+  if (!renderer.backend.isWebGPUBackend) {
+    renderer.dispose()
+    throw new Error('Native WebGPU unavailable')
+  }
+  const shield = shieldMaterial()
+  let effects, sun, quality = 1
+
+  function prepare(object) {
+    if (object.isDirectionalLight && object.castShadow) sun = object
+    const mat = object.material
+    if (!mat?.isShaderMaterial) return
+    if (mat.name === 'sky') object.material = skyMaterial(mat)
+    if (mat.name === 'shield') object.material = shield
+    if (mat.uniforms.outlet) object.material = spillMaterial(mat)
+  }
+
+  function render(scene, camera, _dt) {
+    // The starting grid and shield meshes are replaced between races.
+    scene.traverse(prepare)
+    // A direct first frame allocates the light's shadow map for GodraysNode.
+    if (!renderer.shadowMap.enabled || !sun?.shadow.map || quality <= 0.7) {
+      renderer.render(scene, camera)
+      return
+    }
+    if (!effects) {
+      effects = lighting(renderer, scene, camera, sun)
+      effects.adapt(quality)
+    }
+    effects.render()
+  }
+
+  function adapt(scale) {
+    quality = scale
+    effects?.adapt(scale)
+  }
+  return { renderer, render, adapt }
+}

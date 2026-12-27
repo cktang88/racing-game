@@ -1,3 +1,4 @@
+import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
 import * as T from 'three'
 import { sample, LENGTH } from '../shared/track.js'
 import { ITEMS } from '../shared/sim.js'
@@ -37,11 +38,38 @@ function makeCar(c,detailed) {
   const {color,power,chassis,aero,finishStyle,livery}=c
   const model=createCar(color,detailed,power,chassis,aero,finishStyle,livery)
   model.traverse(o=>{ if(o.isMesh && !o.material.transparent) o.castShadow=true })
+  const data=model.userData
+  data.chassis=suspension()
+  for(const wheel of data.wheels||[]){
+    wheel.userData.radius=wheel.position.y
+    wheel.userData.angle=0
+  }
   return model
 }
 
-export function createWorld(canvas) {
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+function animateChassis(model,c,p,dt){
+  const {chassis,cabin,wheels,rideHeight}=model.userData
+  if(!cabin)return
+  solveChassis(chassis,c,p.curvature,dt)
+  cabin.rotation.set(chassis.pitch,0,chassis.roll)
+  const hover=c.chassis==='hover'
+  cabin.position.y=(hover ? cabin.position.y : rideHeight)+chassis.heave
+  for(const wheel of wheels){
+    const {radius}=wheel.userData
+    const {x,z}=wheel.position
+    const {steering,omega,travel}=wheelMotion(chassis,c,x,z,radius)
+    wheel.userData.angle=(wheel.userData.angle-dt*omega)%(2*PI)
+    wheel.rotation.x=wheel.userData.angle
+    wheel.rotation.y=-steering
+    wheel.position.y=radius+travel
+  }
+}
+
+export function createWorld(canvas,gpu) {
+  const renderer=gpu?.renderer || new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+  const gl=gpu ? null : renderer.getContext()
+  const info=gl?.getExtension('WEBGL_debug_renderer_info')
+  const software=!!info && /SwiftShader|llvmpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(50,1,.12,720)
   const sun=new T.DirectionalLight(0xfff7e8,2.18)
   scene.add(new T.HemisphereLight(0xeeffff,0xd0bfaa,1.65),sun,sun.target)
@@ -51,17 +79,18 @@ export function createWorld(canvas) {
   sun.shadow.normalBias=.035
   sun.shadow.bias=-.00025
   renderer.shadowMap.type=T.PCFShadowMap
-  renderer.shadowMap.enabled=true
-  const time=buildCoast(scene)
+  renderer.shadowMap.enabled=!software
+  const time=buildCoast(scene,software)
   addScenery(scene)
   const game=new T.Group()
   scene.add(game)
 
-  let scale=1
+  let scale=1, driving=false, invalid=true, lastOrbit, lastEdit, lastMap
   function resize(){
+    invalid=true
     const w=innerWidth,h=innerHeight
     camera.aspect=w/h
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt(2450000/(w*h)))*scale)
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,Math.sqrt((software && driving?260000:2450000)/(w*h)))*scale)
     renderer.setSize(w,h,false)
   }
   resize()
@@ -72,6 +101,7 @@ export function createWorld(canvas) {
   const rings=Object.fromEntries(Object.entries(ITEMS).map(([k,v])=>[k,new T.MeshBasicMaterial({color:v.color})]))
   const bubble=new T.SphereGeometry(1,24,16)
   const shield=new T.ShaderMaterial({
+    name:"shield",
     transparent:true, depthWrite:false, blending:T.AdditiveBlending,
     vertexShader:`varying float edge;
       void main(){
@@ -86,6 +116,7 @@ export function createWorld(canvas) {
   let count=0, budget=0
   function customize(driver) {
     if(showcase){ scene.remove(showcase); showcase.userData.dispose() }
+    invalid=true
     showcase=makeCar(driver,true)
     scene.add(showcase)
   }
@@ -139,10 +170,10 @@ export function createWorld(canvas) {
     const a=orbit+.83+.055*sin(t*.26)
     showcase.rotation.set(p.pitch,-p.heading,0,'YXZ')
     showcase.userData.update(dt,0,0,false,false)
-    const dist=(editing?8.35:7.65)*Math.max(1,1.53/camera.aspect)
-    const d=dist/(narrow?1.33:1)
+    const d=editing?8.35:7.9
+    const widthFactor=Math.max(1,(narrow?1.18:1.57)/camera.aspect)
     camera.position.set(p.x+sin(a)*d,p.y+(editing?2.35:1.85)+.09*sin(t*.5),p.z+cos(a)*d)
-    camera.fov=38
+    camera.fov=360/PI*Math.atan(Math.tan(19*PI/180)*widthFactor)
     camera.lookAt(p.x,p.y+.73,p.z)
     camera.setViewOffset(innerWidth,innerHeight,narrow ? 0 : -.17*innerWidth,
       innerHeight*(narrow?(editing?.235:.03):-.06),innerWidth,innerHeight)
@@ -186,9 +217,10 @@ export function createWorld(canvas) {
       if(!model.visible) continue
       const p=sample(c.s,c.x)
       here(model,p,.035+c.lift)
-      const slip=c.steer*(c.drifting?.31:.106)*Math.min(c.v/18,1)
-      model.rotation.set(p.pitch+c.tilt,-p.heading-slip,c.steer*.024,'YXZ')
+      const slip=c.yaw
+      model.rotation.set(p.pitch+c.tilt,-p.heading-slip,0,'YXZ')
       model.userData.update(dt,c.v,c.steer,c.boosting,c.braking)
+      animateChassis(model,c,p,dt)
       model.userData.field.visible=c.shield>0
       model.userData.shadow.visible=c.lift<.3
       if(!mine && gap>1 && gap<56) {
@@ -233,19 +265,33 @@ export function createWorld(canvas) {
   }
 
   function render(dt,race,me,editing=false) {
+    if(driving!==!!race){
+      driving=!!race
+      budget=count=0
+      if(software) {scale=1; resize()}
+    }
+    // Software rasterizers can queue seconds of GPU work. In the garage only
+    // redraw when the camera, assets, or the selected vehicle have changed.
+    if(!race && software && !invalid && lastOrbit===orbit && lastEdit===editing && lastMap===scene.environment.version) return
+    lastOrbit=orbit
+    lastEdit=editing
+    lastMap=scene.environment.version
+    invalid=false
     time.value+=dt
     if(race) drive(race,me,time.value,dt)
     else garage(time.value,dt,editing)
     sun.target.position.copy(focus)
     sun.position.set(focus.x-28,focus.y+48,focus.z+26)
-    renderer.render(scene,camera)
+    if(gpu)gpu.render(scene,camera,dt)
+    else renderer.render(scene,camera)
+    if(software && !race)return
     // Adapt the GPU workload on sustained slow frames, keeping the HUD native.
     budget+=Math.min(dt,.1)
     if(++count===50){
       const target=budget>1.45 ? -.125 : budget<.91 ? .0625 : 0
       const next=Math.max(.6,Math.min(1,scale+target))
-      if(next!==scale) { scale=next; resize() }
-      renderer.shadowMap.enabled=scale>.7
+      if(next!==scale) { scale=next; resize(); gpu?.adapt(scale) }
+      renderer.shadowMap.enabled=!software && scale>.7
       count=budget=0
     }
   }

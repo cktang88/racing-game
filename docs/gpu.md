@@ -1,0 +1,38 @@
+# WebGPU lighting
+
+Turbolido normally chooses a renderer in [graphics.js](../client/graphics.js). Open `/?gpu=1` on localhost or HTTPS to request WebGPU on a supported adapter. Open `/?gpu=0` to compare the WebGL path. Check `document.body.dataset.renderer` in the developer console to see which renderer actually started. The WebGPU module loads dynamically so WebGL clients avoid its download.
+
+## Render passes
+
+[webgpu.js](../client/webgpu.js) uses Three.js r188 and its node shading language, TSL. The first frame initializes the directional light's shadow map. The subsequent lighting pipeline uses one geometry pass for HDR colour, depth and a packed RGBA8 buffer with view normals and a reflection weight.
+
+- **Ambient occlusion and bounced light.** SSGI samples the current frame around each visible point and returns both visibility and nearby reflected colour. This darkens crevices and transfers some colour between objects. Fixed sampling directions avoid relying on the previous frame during camera cuts and rapid passes. Adapters lacking the `rg11b10ufloat-renderable` feature use GTAO for occlusion and keep the panorama's indirect lighting.
+- **Specular reflections.** Standard and physical materials retain environment highlights. A reduced-resolution SSR trace adds the reflections of visible geometry to glossy surfaces. A roughness and metalness mask skips unlit graphics, matte materials and transparent effects. The mix accounts for hit coverage so the environment remains visible on misses.
+- **Sun rays.** A short volume march through the directional light's shadow map gives a warm cast to sunlit air. Capping the contribution preserves legibility of the road. The shafts depend on viewing direction and intervening geometry.
+- **Edges and effects.** FXAA runs after conversion to display colour. The panorama, shield rim and five exhaust glow quads have TSL materials. Standard car paint and scenery use their underlying Three.js materials since WebGL shader hooks do not run on WebGPU.
+
+## Adaptive cost
+
+The world changes the main drawing resolution with measured frame time. The following pass resolutions are fractions of the current width and height. Half resolution therefore means one quarter as many traced pixels.
+
+| Renderer scale | Indirect light | Reflections | Sun rays |
+| --- | --- | --- | --- |
+| 0.90–1.00 | 50%, 2 slices × 6 steps | 50%, quality 0.40 | 35%, 24 base steps |
+| Above 0.70 and below 0.90 | 35%, 1 slice × 4 steps | 35%, quality 0.23 | 25%, 12 base steps |
+| 0.70 or lower, or when shadows are off | Direct scene rendering with environment lighting | Environment only | Off |
+
+These are real-time approximations. Reflections and colour bounce can disappear at the edge of the frame or when their source is hidden. The shadow camera bounds the volume receiving light shafts. The renderer avoids previous-frame accumulation, so narrow reflections may shimmer on fast corners. The renderer has no effect on server physics or standings.
+
+## Review checklist
+
+1. Check a stationary garage orbit and a race on both renderer paths. Compare shoulder highlights, tyre contact, guardrail reflections and the legibility of pickup icons.
+2. Start a full grid, activate a shield and boost, then cross a ramp. Check that the shield rim and exhaust remain aligned with the cars.
+3. Resize between landscape and portrait, start another race, then inspect the browser console for shader or validation errors.
+4. Profile on the target hardware. Headless software rendering can verify shader compilation and images, but its timing does not predict a desktop GPU's frame rate.
+
+## Implementation references
+
+- Three.js r188 [SSGI example](https://github.com/mrdoob/three.js/blob/r188/examples/webgpu_postprocessing_ssgi.html), [SSGINode](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/SSGINode.js) and [GTAONode](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/GTAONode.js)
+- [SSRNode options and coverage](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/SSRNode.js)
+- [God rays example](https://github.com/mrdoob/three.js/blob/r188/examples/webgpu_postprocessing_godrays.html) and [GodraysNode](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/GodraysNode.js)
+- [Multiple render targets](https://github.com/mrdoob/three.js/blob/r188/src/nodes/core/MRTNode.js), [RenderPipeline](https://github.com/mrdoob/three.js/blob/r188/src/renderers/common/RenderPipeline.js) and [FXAA input colour space](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/FXAANode.js)

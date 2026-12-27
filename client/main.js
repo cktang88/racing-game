@@ -7,6 +7,7 @@ import '@fontsource/barlow-condensed/latin-900-italic.css'
 import '@fontsource/barlow-condensed/latin-900.css'
 import './style.css'
 import { createWorld } from './world.js'
+import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
 import { createHUD } from './hud.js'
 import { predictCar, ITEMS } from '../shared/sim.js'
@@ -41,8 +42,10 @@ function unlock(){
 document.addEventListener('pointerdown',unlock)
 document.addEventListener('keydown',unlock)
 document.addEventListener('visibilitychange',music)
+const gpu=await graphics($('scene'))
 const canvas=$('scene')
-const world=createWorld(canvas)
+const world=createWorld(canvas,gpu)
+document.body.dataset.renderer=gpu?"webgpu":"webgl"
 world.customize(driver)
 
 function toast(message){

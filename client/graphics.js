@@ -1,0 +1,20 @@
+// Keep the compute pipeline out of the initial WebGL bundle. Only select it
+// automatically on native desktop adapters with a full attachment budget.
+export async function graphics(canvas) {
+  const choice=new URLSearchParams(location.search).get('gpu')
+  if(choice==='0'||!navigator.gpu)return null
+  try{
+    const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'})
+    if(!adapter)return null
+    const software=adapter.info?.isFallbackAdapter || /swiftshader|llvmpipe/i.test(adapter.info?.description)
+    if(choice!=='1' && (software || !adapter.features.has('texture-compression-bc') ||
+        adapter.limits.maxColorAttachments<8 || navigator.hardwareConcurrency<6))return null
+    const {createGPU}=await import('./webgpu.js')
+    return await createGPU(canvas)
+  }catch(error){
+    console.warn('Using WebGL for this device.',error)
+    // A canvas can only acquire a single rendering context type.
+    canvas.replaceWith(canvas.cloneNode())
+    return null
+  }
+}
