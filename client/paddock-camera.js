@@ -8,14 +8,21 @@ export const paddockSpots = {
   nami: { s: 1135, lane: 0, height: 1.39, yaw: 0.927 }
 }
 
+// Ease into the parked shot once, leaving the lens perfectly stationary
+// for the subpixel exposures that follow. Progress is capped at 1.
+export function arrival(progress, dt, immediate) {
+  return immediate ? 1 : Math.min(1, progress + dt / 1.35)
+}
+
 // Shared by the title screen and starting grid. Fit a three-quarter view
 // of the actual build between the controls, including roof and wing options.
-export function aimPaddock(camera, car, spot, t, w, h) {
+export function aimPaddock(camera, car, spot, progress, w, h) {
+  const drift = (1 - progress) ** 2
   const tall = w / h <= 0.98
   const pose = {
-    yaw: spot.yaw + 0.064 * Math.sin(t * 0.26),
+    yaw: spot.yaw - 0.064 * drift,
     distance: 6.85,
-    height: spot.height + 0.075 * Math.sin(t * 0.5),
+    height: spot.height + 0.075 * drift,
     x: 0,
     y: 0.76,
     z: 0,

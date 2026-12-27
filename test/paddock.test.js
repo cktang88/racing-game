@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
-import { aimPaddock, paddockSpots } from '../client/paddock-camera.js'
+import { aimPaddock, arrival, paddockSpots } from '../client/paddock-camera.js'
 import { carOutline } from '../client/bay-camera.js'
 import { createCar } from '../client/car.js'
 import { AERO, CHASSIS } from '../shared/styles.js'
@@ -12,7 +12,7 @@ const noop = new Proxy({}, { get: () => () => noop })
 globalThis.document = { createElement: () => ({ getContext: () => noop }) }
 globalThis.Path2D = class {}
 
-// Include tall builds, the narrowest menus and both extremes of the orbit.
+// Include tall builds, the narrowest menus and the full arrival.
 // Project the local outline through the actual grid rotation at each venue.
 test('every paddock camera clears the logo, race choices and driver setup', () => {
   const camera = new PerspectiveCamera(50, 1, 0.12, 720)
@@ -37,7 +37,7 @@ test('every paddock camera clears the logo, race choices and driver setup', () =
             [1280, 720],
             [3440, 1440]
           ]) {
-            for (const t of [0, 6, 18]) {
+            for (const t of [0, 0.5, 1]) {
               aimPaddock(camera, car, spot, t, w, h)
               for (const v of carOutline(car)) {
                 p.copy(v).applyMatrix4(car.matrixWorld).project(camera)
@@ -55,4 +55,17 @@ test('every paddock camera clears the logo, race choices and driver setup', () =
         }
         car.userData.dispose()
       }
+})
+
+test('the title camera stops exactly at its mark and can skip the move entirely', () => {
+  for (const fps of [17, 60, 144]) {
+    let progress = 0
+    for (let i = 1; i <= fps * 3; i++) {
+      progress = arrival(progress, 1 / fps, false)
+      assert.ok(Math.abs(progress - Math.min(1, i / (fps * 1.35))) < 1e-12)
+      if (i > fps * 1.35) assert.equal(progress, 1)
+    }
+    assert.equal(arrival(0, 0, true), 1)
+    assert.equal(arrival(0.37, 0, true), 1)
+  }
 })

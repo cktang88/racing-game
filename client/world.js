@@ -11,7 +11,7 @@ import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
 import { stillPlate } from './still.js'
 import { carPortrait } from './car-portrait.js'
-import { aimPaddock, paddockSpots } from './paddock-camera.js'
+import { aimPaddock, arrival, paddockSpots } from './paddock-camera.js'
 import { createStudio } from './showroom.js'
 import { createStage } from './stage.js'
 import { weaponEffects } from './weapon-effects.js'
@@ -92,8 +92,12 @@ export function createWorld(canvas, gpu) {
   let hazards, weapons
   let studio
   const controls = { view: 'hero', zoom: 1, lift: 0, angle: 0 }
+  let progress = 0
   function select(id) {
-    if (id !== track.id) studio?.hide()
+    if (id !== track.id) {
+      progress = 0
+      studio?.hide()
+    }
     track = trackFor(id)
     stage.select(track)
     paintLight.select(track)
@@ -261,7 +265,8 @@ export function createWorld(canvas, gpu) {
     nitro = jolt = kick = 0
   }
 
-  function paddock(t, dt) {
+  function paddock(dt) {
+    progress = arrival(progress, dt, software || calm || quality === 'speed')
     game.visible = false
     showcase.visible = true
     const spot = paddockSpots[track.id]
@@ -269,7 +274,7 @@ export function createWorld(canvas, gpu) {
     here(showcase, p, 0.03)
     showcase.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
     showcase.userData.update(dt, 0, 0, false, false)
-    aimPaddock(camera, showcase, spot, calm ? 0 : t, innerWidth, innerHeight)
+    aimPaddock(camera, showcase, spot, progress, innerWidth, innerHeight)
     focus.set(p.x, p.y, p.z)
   }
 
@@ -413,7 +418,6 @@ export function createWorld(canvas, gpu) {
     } else film(scene, camera, optics, scale, output)
   }
   function render(dt, race, me, editing = false) {
-    if (!editing && lastEdit) photograph.reset(true)
     if (stage.pending && (!race || race.time === 0)) return false
     // Keep one frame in flight on software WebGL. A long queue can block
     // the main thread long enough to miss input and reconnect deadlines.
@@ -425,25 +429,26 @@ export function createWorld(canvas, gpu) {
       gl.deleteSync(pendingDraw)
       pendingDraw = null
     }
-    // Stop submitting when the editor has settled. Camera transitions and
-    // texture uploads call refresh. A live paddock still animates normally.
-    const still = !race && (software || editing || calm)
+    // Once the camera stops, refine the still image over a few frames.
+    // A texture completion, edit or resize invalidates all its exposures.
+    const still = !race && (editing || progress === 1)
     if (driving !== !!race || editing !== !!lastEdit) {
+      if (race || lastEdit) photograph.reset(true)
       if (!race) particles.reset()
+      progress = 0
       driving = !!race
       adapt(budget.reset(), software)
       invalid = true
     } else if (still && !invalid && lastMap === stage.revision) {
-      if (!editing) return
       const drawn = photograph.step(dt, quality, camera, output => {
         optics.update(camera, sun, null, track, null, calm, cars, null)
-        optics.night = optics.desert = optics.light.z = 0
+        if (editing) optics.night = optics.desert = optics.light.z = 0
         present(0, output)
       })
       if (drawn && software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       return drawn
-    } else if (!still) adapt(budget.frame(dt, true))
-    if (editing) photograph.reset()
+    } else if (race) adapt(budget.frame(dt, true))
+    if (!race) photograph.reset()
     let far = 0
     lastEdit = editing
     lastMap = stage.revision
@@ -472,7 +477,7 @@ export function createWorld(canvas, gpu) {
       controls.direct = false
     } else {
       if (race) drive(race, me, stage.elapsed, dt)
-      else paddock(stage.elapsed, dt)
+      else paddock(dt)
       stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
       paintLight.update(race ? cars : showcase, me?.s ?? paddockSpots[track.id].s)
     }
@@ -493,7 +498,12 @@ export function createWorld(canvas, gpu) {
     portrait() {
       return carPortrait(renderer, gpu, showcase, studio?.probe ?? scene.environment)
     },
-    photograph: photograph.request,
+    photograph() {
+      // Never satisfy a request on the first editor frame with a saved
+      // paddock plate or the previous paint, camera or canvas size.
+      if (!lastEdit || invalid) photograph.reset()
+      return photograph.request()
+    },
     drawComplete() {
       return !pendingDraw || gl.clientWaitSync(pendingDraw, 0, 0) !== gl.TIMEOUT_EXPIRED
     },
