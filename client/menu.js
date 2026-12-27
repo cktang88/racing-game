@@ -4,9 +4,10 @@ import { itemIcon } from './pickups.js'
 import { COLORS, ITEMS } from '../shared/sim.js'
 import { circuitPicker, circuitBar } from './circuit-picker.js'
 import { trackFor } from '../shared/track.js'
+import { CARS } from '../shared/models.js'
 import { icon } from './icons.js'
 
-export const models = { pack: 'Vespro GT', pursuit: 'Falco S', flow: 'Sirena R' }
+export const models = Object.fromEntries(Object.entries(CARS).map(([key, p]) => [key, p.name]))
 export const options = {
   model: models,
   chassis: CHASSIS,
@@ -63,7 +64,7 @@ export function home(driver) {
   </section>
   ${circuitBar(driver.track)}
   <aside class="spec">
-    <div>${arrow('model', -1)}<h2>${models[driver.model]}</h2>${arrow('model', 1)}</div>
+    <div>${arrow('model', -1)}<h2>${models[driver.model]}<small>${CARS[driver.model].advantage}</small></h2>${arrow('model', 1)}</div>
     ${equipped(driver)}
   </aside>`
 }
@@ -77,7 +78,7 @@ export function garage(driver) {
     ${key === 'model' ? equipped(driver) : ''}`
     )
     .join('')
-  main.innerHTML = `<section class="panel garage">${back}<h2>Garage</h2>${rows}
+  main.innerHTML = `<section class="panel garage">${back}<h2>Garage</h2><div class="car-note">${models[driver.model]} &nbsp; / &nbsp; ${CARS[driver.model].advantage}</div>${rows}
     <div class="paint"><label>Paint</label>${COLORS.map(
       color =>
         `<button style="--paint:${color}" data-color="${color}" class="swatch ${driver.color === color ? 'chosen' : ''}" aria-label="Paint ${color}"></button>`

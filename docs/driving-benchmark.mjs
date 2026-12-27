@@ -1,6 +1,7 @@
 // Run from the repository root with node docs/driving-benchmark.mjs
-import { createRace, stepRace, DT, POWERS } from '../shared/sim.js'
+import { createRace, stepRace, DT, POWERS, MODELS } from '../shared/sim.js'
 import { TRACKS, trackFor } from '../shared/track.js'
+const models = process.env.MATRIX === 'cars' ? MODELS : [null]
 const requested = process.env.CIRCUIT
 const selection = requested ? [trackFor(requested)] : Object.values(TRACKS)
 const powers = process.env.ROSTER === 'all' ? Object.keys(POWERS) : ['pack', 'flow', 'pursuit']
@@ -31,11 +32,12 @@ const profiles = {
   }
 }
 
-function run(track, profile, power, opponents = []) {
+function run(track, profile, power, model, opponents = []) {
   const controls = [profile, ...opponents]
   const players = controls.map((name, i) => ({
     id: 'p' + i,
     name,
+    model: i === 0 ? model : undefined,
     power: i === 0 ? power : Object.keys(POWERS)[i % 3]
   }))
   const race = createRace(players, track.id)
@@ -84,19 +86,21 @@ function run(track, profile, power, opponents = []) {
     (longest * DT).toFixed(1),
     passes,
     pickups,
-    hits
+    hits,
+    car.model
   ].join('\t')
 }
 
 for (const track of selection) {
-  console.log('circuit\tprofile\tpower\trank\tsec\tnear%\talone\tpasses\titems\thits')
-  for (const profile of Object.keys(profiles)) {
-    for (const power of powers) console.log(run(track, profile, power))
+  console.log('circuit\tprofile\tpower\trank\tsec\tnear%\talone\tpasses\titems\thits\tcar')
+  for (const profile of process.env.PROFILES?.split(',') ?? Object.keys(profiles)) {
+    for (const power of powers) for (const model of models) console.log(run(track, profile, power, model))
   }
 
+  if (models.length > 1) continue
   console.log('Eight scripted players, zero bots')
   const field = ['gas', 'boost', 'novice', 'novice', 'drift', 'drift', 'precision']
   for (const profile of new Set(field)) {
-    for (const power of powers) console.log(run(track, profile, power, field))
+    for (const power of powers) console.log(run(track, profile, power, null, field))
   }
 }

@@ -1,6 +1,7 @@
 // The factory settings match the three original cars. Drivers can equip
 // one trait on any build. The server computes every proximity and pass.
-export const MODELS = ['pack', 'pursuit', 'flow']
+import { MODELS } from './models.js'
+export { MODELS }
 export const POWERS = {
   pack: { name: 'Pack Leader', description: 'Gain speed within 12 m of a rival.', group: 'Pack' },
   pursuit: { name: 'Pursuit', description: 'Recharge faster when 8 m off the lead.', group: 'Pack' },

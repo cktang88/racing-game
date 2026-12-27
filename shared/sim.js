@@ -1,3 +1,4 @@
+import { CARS } from './models.js'
 import { traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
 import { resolveCars } from './contacts.js'
@@ -174,10 +175,11 @@ function jump(car, previous, dt, track) {
 export function predictCar(car, input = {}, dt = DT, context) {
   const track = trackFor(car.track)
   const { gap } = track
+  const setup = CARS[car.model] || CARS.pack
   const point = track.sample(car.s, 0, car.route)
   const k = point.curvature
   const steer = clamp(Number(input.steer) || 0, -1, 1)
-  car.steer += (steer - car.steer) * (1 - Math.exp(-16 * dt))
+  car.steer += (steer - car.steer) * (1 - Math.exp(-setup.response * dt))
   car.braking = !!input.brake
   for (const timer of ['hit', 'shield', 'turbo', 'immunity', 'railTime', 'crash', 'phase', 'oil']) {
     car[timer] = decay(car[timer] || 0, dt)
@@ -206,24 +208,24 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const pursuit = car.active && car.power === 'pursuit'
   const regen =
     3.2 + (car.drafting ? 5 : 0) + (pursuit ? 4.5 : 0) + (car.active && car.power === 'relay' ? 10 : 0)
-  const charge = car.drifting ? (flow ? 13 : 8) : 0
+  const charge = car.drifting ? (flow ? 13 : 8) + setup.driftCharge : 0
   car.boost = clamp(car.boost + ((useBoost ? -32 : regen) + charge) * dt, 0, 100)
 
-  const cruise = 50 + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : 0) + bonus
+  const cruise = setup.cruise + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : 0) + bonus
   const pace = car.bot ? (input.pace ?? 1) : 1
   const target =
     (cruise * pace * (bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1) +
       (car.boosting ? 15 : 0)) *
     (onRail ? 0.92 : 1) *
     (car.hit ? 0.78 : 1)
-  const acceleration = car.boosting ? 40 : 17
+  const acceleration = car.boosting ? setup.boostAcceleration : setup.acceleration
   const oldSpeed = car.v
   car.v = car.braking
     ? decay(car.v, 36 * dt)
     : car.v + clamp(target - car.v, (bog ? -38 : -25) * dt, acceleration * dt)
 
   // Shorten the line on the inside edge, bounded on tight corners.
-  traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip, routeGuide(car, track))
+  traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip, routeGuide(car, track))
   car.x += car.vx * dt
   const previous = car.s
   const crossing = advanceAlong(car, car.v * dt, track, point)
