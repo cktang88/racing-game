@@ -1,70 +1,39 @@
 import * as THREE from 'three'
-
-// Cross sections in metres. The centre of the floor is the origin, nose at -Z.
-const axles = [-1.405, 1.41]
-const radius = 0.366
-const body = [
-  // Z, half width, centre height, shoulder, belt line
-  [-2.315, 0.895, 0.452, 0.494, 0.348],
-  [-2.21, 0.963, 0.508, 0.586, 0.416],
-  [-1.96, 1.019, 0.568, 0.752, 0.527],
-  [-1.68, 1.039, 0.625, 0.868, 0.63],
-  [-1.4, 1.05, 0.675, 0.897, 0.681],
-  [-1.02, 1.007, 0.731, 0.828, 0.611],
-  [-0.68, 0.959, 0.756, 0.788, 0.57],
-  [-0.06, 0.933, 0.769, 0.793, 0.557],
-  [0.462, 0.961, 0.753, 0.848, 0.623],
-  [0.89, 1.049, 0.718, 0.974, 0.72],
-  [1.376, 1.088, 0.698, 1.029, 0.762],
-  [1.75, 1.071, 0.819, 0.975, 0.731],
-  [2.052, 1.024, 0.882, 0.939, 0.721],
-  [2.254, 0.988, 0.913, 0.929, 0.678]
-]
-
-function profile(rows, z) {
-  const i = Math.max(
-    0,
-    rows.findLastIndex(row => row[0] < z)
-  )
-  const a = rows[i],
-    b = rows[i + 1]
-  const prev = rows[i - 1] || a,
-    next = rows[i + 2] || b
-  const dz = b[0] - a[0],
-    t = (z - a[0]) / dz,
-    s = 1 - t
-  return a.slice(1).map((v, k) => {
-    const j = k + 1
-    const m = (dz * (b[j] - prev[j])) / (b[0] - prev[0])
-    const n = (dz * (next[j] - v)) / (next[0] - a[0])
-    return v * s * s * (1 + 2 * t) + b[j] * t * t * (1 + 2 * s) + s * t * (s * m - t * n)
-  })
-}
-
-const mix = THREE.MathUtils.lerp
-const tau = Math.PI * 2
-const range = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => mix(a, b, i / n))
-const deep = 0x10121a,
-  carbon = 0x292b33,
-  silver = 0xbbc6ce,
-  steel = 0x555a63
-const tire = 0x14151a,
-  black = 0x050508
+import {
+  bodyFor,
+  section,
+  doorPoint,
+  axles,
+  radius,
+  mix,
+  tau,
+  range,
+  profile,
+  loft,
+  deep,
+  carbon,
+  silver,
+  steel,
+  tire,
+  black
+} from './car-curves.js'
+import { outlet, rear, nose } from './car-fascia.js'
 
 // Accumulate an indexed mesh per finish. Rows share normals within a patch,
 // while seams, lips and machined edges get their own normal discontinuities.
 class Panels {
   batches = new Map()
 
-  constructor(power) {
-    this.power = power
+  constructor(modelId) {
+    this.modelId = modelId
+    this.body = bodyFor(modelId)
     this.stripes =
-      power === 'pack'
+      modelId === 'pack'
         ? [
             [0.019, 0.161],
             [0.184, 0.198]
           ]
-        : power === 'pursuit'
+        : modelId === 'pursuit'
           ? [[0, 0.25]]
           : [
               [0.119, 0.175],
@@ -89,6 +58,11 @@ class Panels {
         const n = points.length / 3
         points.push(...p)
         if (finish === 'trim') colors.push(rgb.r, rgb.g, rgb.b)
+        if (finish === 'lamp') {
+          const edge = stride > 2 && (i === 0 || i === stride - 1)
+          if (edge) colors.push(0.61, 0.45, 0.6)
+          else colors.push(1.11, 2.36, 1.16)
+        }
         if (finish === 'paint') {
           // Diffuse occlusion below the belt line, including the wheel wells.
           const shade = Math.min(1, 0.39 + p[1] * 0.84)
@@ -122,6 +96,23 @@ class Panels {
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
       if (colors.length) g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+      // Rings collapse to a point at the centre of the wheels and lamps.
+      // Compact these fans before upload to avoid zero-area triangles.
+      let count = 0
+      const ab = new THREE.Vector3()
+      const ac = new THREE.Vector3()
+      for (let i = 0; i < faces.length; i += 3) {
+        const a = faces[i] * 3,
+          b = faces[i + 1] * 3,
+          c = faces[i + 2] * 3
+        ab.set(points[b] - points[a], points[b + 1] - points[a + 1], points[b + 2] - points[a + 2])
+        ac.set(points[c] - points[a], points[c + 1] - points[a + 1], points[c + 2] - points[a + 2])
+        if (ab.cross(ac).lengthSq() < 1e-22) continue
+        faces[count++] = faces[i]
+        faces[count++] = faces[i + 1]
+        faces[count++] = faces[i + 2]
+      }
+      faces.length = count
       g.setIndex(faces)
       g.computeVertexNormals()
       if (lofts) g.userData.lofts = lofts
@@ -139,16 +130,11 @@ class Panels {
   }
 }
 
-function wheelOpening(z) {
-  const d = Math.min(...axles.map(a => Math.abs(z - a)))
-  if (d > 0.434) return 0.165
-  if (d > 0.405) return mix(radius, 0.165, (d - 0.405) / 0.029)
-  return radius + Math.sqrt(0.405 ** 2 - d * d)
-}
-
 // End the bonnet and rear deck in plan-view arcs. The sides are swept
 // inboard at the bottom, with a much sharper turn at the lamp corner.
-function wrapCorners(mesh) {
+function wrapCorners(mesh, model) {
+  const stern = model === 'flow' ? 0.18 : model === 'pursuit' ? 0.322 : 0.267
+  const bow = model === 'flow' ? 0.203 : model === 'pursuit' ? 0.31 : 0.328
   const pos = mesh.attributes.position
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
@@ -156,10 +142,19 @@ function wrapCorners(mesh) {
       z = pos.getZ(i)
     const f = THREE.MathUtils.smoothstep(Math.abs(z), 1.75, 2.35)
     const corner = f * Math.pow(Math.abs(x), 3.8)
-    pos.setZ(i, z - Math.sign(z) * corner * (z > 0 ? 0.267 : 0.328))
+    pos.setZ(i, z - Math.sign(z) * corner * (z > 0 ? stern : bow))
     pos.setX(i, x * (1 - 0.047 * f * Math.max(0, 0.8 - y)))
   }
   mesh.computeVertexNormals()
+  const normal = mesh.attributes.normal
+  const seam = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    if (Math.abs(pos.getX(i)) > 0.00001) continue
+    seam.set(0, normal.getY(i), normal.getZ(i))
+    if (seam.lengthSq() < 0.001) continue
+    seam.normalize()
+    normal.setXYZ(i, 0, seam.y, seam.z)
+  }
   // Equal tangent weighting across the dense arch samples keeps the sky
   // reflection continuous as the longitudinal station spacing changes.
   const a = new THREE.Vector3(),
@@ -184,79 +179,22 @@ function wrapCorners(mesh) {
   }
 }
 
-// Cubic loft through the rails. Endpoints are shared with adjoining patches.
-function loft(points, subdivisions) {
-  const out = []
-  for (let j = 0; j < points.length - 1; j++) {
-    const a = points[Math.max(0, j - 1)],
-      b = points[j],
-      c = points[j + 1],
-      d = points[Math.min(j + 2, points.length - 1)]
-    for (let step = 0; step < subdivisions; step++) {
-      const t = step / subdivisions
-      out.push(
-        b.map(
-          (v, i) =>
-            v +
-            0.5 *
-              t *
-              (c[i] - a[i] + t * (2 * a[i] - 5 * v + 4 * c[i] - d[i] + t * (3 * (v - c[i]) + d[i] - a[i])))
-        )
-      )
-    }
-  }
-  out.push(points.at(-1))
-  return out
-}
-
-function section(z, s, trike = false) {
-  const [w, center, peak, belt] = profile(body, z)
-  const bottom = trike && z > 0 ? 0.165 : wheelOpening(z)
-  const h = Math.max(belt, bottom + 0.032) + Math.max(0, 0.09 - Math.abs(belt - bottom - 0.032)) ** 2 / 0.36
-  const p = (u, y) => [s * w * u, y, z]
-  const gap = peak - center
-  const arc = [
-    p(0, center),
-    p(0.245, center - 0.005),
-    p(0.418, center - 0.013),
-    p(0.511, center + 0.08 * gap),
-    p(0.576, center + 0.285 * gap),
-    p(0.674, center + 0.63 * gap),
-    p(0.762, center + 0.91 * gap),
-    p(0.826, peak),
-    p(0.878, peak - 0.009),
-    p(0.934, mix(peak, h, 0.194)),
-    p(0.976, mix(peak, h, 0.454)),
-    p(0.996, mix(peak, h, 0.805)),
-    p(1, h)
-  ]
-  return { arc, w, h, bottom, z, s }
-}
-
-// Door waist folds inward toward an intake ahead of each rear wheel.
-function doorPoint({ s, w, z, h, bottom }, v, offset = 0) {
-  const trough = Math.sin(Math.PI * v) ** 2
-  const door = THREE.MathUtils.smoothstep(z, -1, -0.53) * (1 - THREE.MathUtils.smoothstep(z, 0.64, 1))
-  const hollow = 0.031 + 0.064 * THREE.MathUtils.smoothstep(z, -0.42, 0.76)
-  const pull = (0.083 * Math.max(0, 0.55 - bottom)) / 0.4
-  const x = w - v * pull - trough * door * hollow + 0.009 * Math.sin(v * Math.PI * 2)
-  return [s * (x + offset), mix(h, bottom, v), z]
-}
-
 function shell(m, side, detailed) {
-  const zs = range(detailed ? 94 : 34, -2.315, 2.254)
+  const zs = range(detailed ? 86 : 30, -2.315, 2.254)
   for (const a of axles)
     for (const d of [-0.435, -0.405, -0.384, -0.333, -0.23, 0, 0.23, 0.333, 0.384, 0.405, 0.435])
       zs.push(a + d)
   zs.sort((a, b) => a - b)
-  const sections = zs.filter((z, i) => !i || z - zs[i - 1] > 0.008).map(z => section(z, side, m.trike))
+  const sections = zs
+    .filter((z, i) => !i || z - zs[i - 1] > 0.008)
+    .map(z => section(z, side, m.body, m.trike))
   m.patch(
     'paint',
     sections.map(row => loft(row.arc, detailed ? 2 : 1)),
     carbon,
     true
   )
-  const layers = range(detailed ? 11 : 5)
+  const layers = range(detailed ? 9 : 5)
   m.patch(
     'paint',
     sections.map(row => layers.map(t => doorPoint(row, t))),
@@ -265,7 +203,13 @@ function shell(m, side, detailed) {
   )
   m.patch(
     'trim',
-    sections.map(row => [doorPoint(row, 1), doorPoint(row, 1, -0.375)]),
+    sections.map(row => {
+      const edge = doorPoint(row, 1)
+      // Keep the wheel lining beneath the bonnet on lower front sections.
+      const inner = doorPoint(row, 1, -0.375)
+      inner[1] = Math.min(inner[1], row.arc[0][1] - 0.058)
+      return [edge, inner]
+    }),
     black
   )
 
@@ -273,9 +217,9 @@ function shell(m, side, detailed) {
     if (m.trike && a > 0) continue
     m.patch(
       'trim',
-      [-0.453, 0.453].map(d => [
+      [-0.453, -0.31, 0.31, 0.453].map(d => [
         [side * 0.724, 0.159, a + d],
-        [side * 0.724, 0.748, a + d]
+        [side * 0.724, Math.min(0.748, profile(m.body, a + d)[1] - 0.021), a + d]
       ]),
       black
     )
@@ -283,7 +227,7 @@ function shell(m, side, detailed) {
     const arch = range(detailed ? 46 : 19, -0.508, Math.PI + 0.508)
     const edge = (q, r, pull) => {
       const z = a + r * Math.cos(q)
-      return [side * (profile(body, z)[0] + pull), radius + Math.sin(q) * r, z]
+      return [side * (profile(m.body, z)[0] + pull), radius + Math.sin(q) * r, z]
     }
     m.patch(
       'paint',
@@ -339,9 +283,9 @@ function shell(m, side, detailed) {
       )
     )
 
-  const path = range(22, -0.969, 0.969)
-  const door = (z, v, offset) => doorPoint(section(z, side, m.trike), v, offset)
-  const skirt = (z, w, h) => [side * (profile(body, z)[0] + w), h, z]
+  const path = range(detailed ? 18 : 10, -0.969, 0.969)
+  const door = (z, v, offset) => doorPoint(section(z, side, m.body, m.trike), v, offset)
+  const skirt = (z, w, h) => [side * (profile(m.body, z)[0] + w), h, z]
   m.patch(
     'weave',
     path.map(z => [
@@ -359,15 +303,35 @@ function shell(m, side, detailed) {
   )
 
   // Raised intake rim and a curved duct. Its base follows the inset door skin.
-  const intake = [
-    [0.09, 0.8, 0.81],
-    [0.26, 0.536, 0.821],
-    [0.475, 0.276, 0.789],
-    [0.684, 0.063, 0.683],
-    [0.807, 0.043, 0.485],
-    [0.851, 0.075, 0.231],
-    [0.86, 0.156, 0.16]
-  ]
+  const intake =
+    m.modelId === 'flow'
+      ? [
+          [-0.925, 0.176, 0.381],
+          [-0.904, 0.149, 0.514],
+          [-0.868, 0.134, 0.53],
+          [-0.806, 0.108, 0.347],
+          [-0.718, 0.097, 0.205],
+          [-0.645, 0.109, 0.112]
+        ]
+      : m.modelId === 'pursuit'
+        ? [
+            [0.129, 0.66, 0.672],
+            [0.305, 0.426, 0.691],
+            [0.554, 0.131, 0.787],
+            [0.69, 0.072, 0.819],
+            [0.78, 0.095, 0.802],
+            [0.846, 0.229, 0.706],
+            [0.864, 0.511, 0.516]
+          ]
+        : [
+            [0.09, 0.8, 0.81],
+            [0.26, 0.536, 0.821],
+            [0.475, 0.276, 0.789],
+            [0.684, 0.063, 0.683],
+            [0.807, 0.043, 0.485],
+            [0.851, 0.075, 0.231],
+            [0.86, 0.156, 0.16]
+          ]
   const aperture = loft(intake, detailed ? 5 : 2)
   const rim = aperture.map(([z, v1, v2]) => {
     const Pt = t => door(z, mix(v1, v2, t), 0.018)
@@ -375,9 +339,12 @@ function shell(m, side, detailed) {
       low = Pt(1)
     const raised = (pt, dy, dx) => [pt[0] + side * dx, pt[1] + dy, pt[2]]
     const f = Math.max(0, (v2 - v1) * 1.76)
-    const depth = (0.036 + 0.124 * z) * f
+    const depth =
+      m.modelId === 'pursuit'
+        ? (0.023 + 0.079 * z) * Math.min(f, 1.06)
+        : (m.modelId === 'flow' ? 0.047 : 0.036 + 0.124 * z) * f
     return {
-      wall: range(7).map(t => Pt(t)),
+      wall: range(detailed ? 7 : 4).map(t => Pt(t)),
       top: [
         raised(high, -0.014 * f, 0.018),
         raised(high, -0.008 * f, depth),
@@ -399,7 +366,7 @@ function shell(m, side, detailed) {
     black
   )
   m.patch(
-    'paint',
+    m.modelId === 'pursuit' ? 'weave' : 'paint',
     rim.map(r => r.top.slice(1))
   )
   m.patch(
@@ -416,6 +383,27 @@ function shell(m, side, detailed) {
     rim.map(r => r.foot.slice(2)),
     carbon
   )
+  if (m.modelId === 'pursuit') {
+    // A forward-swept guide vane stands clear of the shadowed intake.
+    m.patch(
+      'paint',
+      loft(
+        [
+          [0.157, 0.643, 0.015, 0],
+          [0.467, 0.492, 0.082, 0.76],
+          [0.748, 0.431, 0.089, 1],
+          [0.843, 0.431, 0.061, 0.86],
+          [0.864, 0.512, 0.014, 0]
+        ],
+        3
+      ).map(([z, v, d, f]) => [
+        door(z, v - 0.029 * f, d - 0.061),
+        door(z, v, d),
+        door(z, v + 0.032 * f, d - 0.004),
+        door(z, v + 0.041 * f, 0.003)
+      ])
+    )
+  }
   if (detailed) {
     for (let i = 1; i < 5; i++)
       m.patch(
@@ -435,10 +423,19 @@ function shell(m, side, detailed) {
           [-0.753, 0.811],
           [-0.592, 0.926],
           [-0.145, 0.926],
-          [0.072, 0.866],
-          [0.195, 0.613],
-          [0.332, 0.31],
-          [0.422, 0]
+          ...(m.modelId === 'flow'
+            ? [
+                [0.264, 0.925],
+                [0.401, 0.838],
+                [0.464, 0.382],
+                [0.488, 0]
+              ]
+            : [
+                [0.072, 0.866],
+                [0.195, 0.613],
+                [0.332, 0.31],
+                [0.422, 0]
+              ])
         ],
         6
       ).map(([z, v]) => [door(z, v, 0.006), door(z + 0.006, v, 0.006)]),
@@ -468,30 +465,31 @@ function shell(m, side, detailed) {
   }
   // Chamfered end plates turn the undertray up into each wheel well.
   for (const direction of [-1, 1]) {
-    const z0 = direction === 1 ? 1.858 : 1.887
-    m.patch(
-      'weave',
-      range(10, z0, direction === 1 ? 2.254 : 2.315).map(z => {
-        const at = direction * z
-        const w = profile(body, at)[0]
-        const lip = (z - z0) * 0.235
-        return [
-          [side * (w - 0.083), 0.211 + lip, at],
-          [side * (w + 0.003), 0.172 + lip, at],
-          [side * (w + 0.011), 0.126, at],
-          [side * (w - 0.226), 0.119, at]
-        ]
-      })
-    )
+    const z0 = direction === 1 ? 1.858 : 1.87
+    const endplate = range(detailed ? 10 : 6, z0, direction === 1 ? 2.254 : 2.315).map(z => {
+      const at = direction * z
+      const w = profile(m.body, at)[0]
+      const lip = (z - z0) * 0.235
+      return [
+        [side * (w - 0.132), 0.208 + lip * 0.59, at],
+        [side * (w - 0.014), 0.162 + lip * 0.59, at],
+        [side * (w + 0.009), 0.148 + lip * 0.24, at],
+        [side * (w + 0.012), 0.119, at],
+        [side * (w - 0.226), 0.111, at],
+        [side * (w - 0.132), 0.208 + lip * 0.59, at]
+      ]
+    })
+    m.patch('weave', endplate)
+    for (const edge of [endplate[0], endplate.at(-1)]) m.patch('trim', [edge, edge.map(() => edge[0])], deep)
   }
-  if (detailed) {
+  if (detailed && m.modelId !== 'flow') {
     const deck = (z, u, d) => {
-      const cross = section(z, side)
+      const cross = section(z, side, m.body)
       const heights = cross.arc.map(([x, y]) => [Math.abs(x) / cross.w, y])
       return [side * cross.w * u, profile(heights, u)[0] + d, z]
     }
-    for (const z of [1.369, 1.458, 1.547, 1.636]) {
-      const u = 0.671 + 0.044 * (z - 1.369)
+    for (const z of m.modelId === 'pursuit' ? [-1.614, -1.516, -1.418] : [1.369, 1.458, 1.547, 1.636]) {
+      const u = z < 0 ? 0.718 : 0.671 + 0.044 * (z - 1.369)
       m.patch(
         'trim',
         range(10, u, u + 0.15).map(t => {
@@ -525,33 +523,36 @@ const cabin = [
   [1.79, 0.836, 0.492, 0.766, 0.822]
 ]
 
-// An upright, broad-shouldered interceptor and a compact, low drift coupe.
+// The Falco's windscreen starts farther forward. Its roof runs into a narrow
+// spine. The Sirena carries the occupants farther aft under a taller roof.
 const interceptorCabin = [
-  [-1.31, 0.67, 0.633, 0.73, 0.676],
-  [-0.98, 0.8, 0.662, 0.791, 0.774],
-  [-0.55, 1.16, 0.652, 0.803, 0.789],
-  [-0.29, 1.28, 0.635, 0.814, 0.799],
-  [0.17, 1.305, 0.635, 0.814, 0.799],
-  [0.55, 1.303, 0.63, 0.815, 0.811],
-  [0.95, 1.227, 0.636, 0.821, 0.822],
-  [1.43, 0.959, 0.659, 0.84, 0.806],
-  [1.79, 0.83, 0.612, 0.85, 0.814]
+  [-1.49, 0.578, 0.534, 0.641, 0.575],
+  [-1.24, 0.726, 0.598, 0.718, 0.695],
+  [-0.955, 0.873, 0.639, 0.769, 0.735],
+  [-0.607, 1.052, 0.569, 0.78, 0.747],
+  [-0.29, 1.176, 0.497, 0.78, 0.747],
+  [0, 1.211, 0.451, 0.761, 0.765],
+  [0.334, 1.196, 0.419, 0.743, 0.777],
+  [0.728, 1.119, 0.398, 0.726, 0.795],
+  [1.149, 0.985, 0.423, 0.768, 0.805],
+  [1.605, 0.884, 0.451, 0.797, 0.791],
+  [1.86, 0.843, 0.458, 0.816, 0.83]
 ]
-
 const driftCabin = [
-  [-1.31, 0.67, 0.692, 0.727, 0.67],
-  [-0.97, 0.759, 0.615, 0.769, 0.748],
-  [-0.58, 0.938, 0.589, 0.767, 0.76],
-  [-0.21, 1.153, 0.549, 0.761, 0.771],
-  [0.15, 1.222, 0.539, 0.763, 0.78],
-  [0.54, 1.201, 0.53, 0.771, 0.79],
-  [0.89, 1.084, 0.534, 0.796, 0.814],
-  [1.25, 0.894, 0.56, 0.788, 0.806],
-  [1.79, 0.802, 0.58, 0.767, 0.811]
+  [-0.998, 0.774, 0.671, 0.744, 0.796],
+  [-0.78, 0.93, 0.664, 0.81, 0.817],
+  [-0.415, 1.193, 0.648, 0.834, 0.826],
+  [-0.171, 1.328, 0.619, 0.825, 0.842],
+  [0.147, 1.38, 0.591, 0.808, 0.853],
+  [0.48, 1.381, 0.563, 0.804, 0.867],
+  [0.78, 1.331, 0.536, 0.801, 0.889],
+  [1.126, 1.166, 0.509, 0.787, 0.904],
+  [1.435, 0.989, 0.523, 0.788, 0.917],
+  [1.59, 0.926, 0.554, 0.791, 0.919]
 ]
 
 // The hatch looks through to an engine tray. All the castings sit beneath the
-// same curved glass used for the outer surface, including the low drift coupe.
+// same curved glass used for the outer surface of the Vespro.
 function engineBay(m, s, shape, hatch, detailed) {
   const p = (x, z, drop) => [s * x, Math.min(1.054 - 0.152 * (z - 0.64), profile(shape, z)[0]) - drop, z]
   const rail = (x1, x2, z1, z2, h, mat, col) =>
@@ -666,8 +667,108 @@ function engineBay(m, s, shape, hatch, detailed) {
   }
 }
 
+// Black ceramic perimeter, demister traces and a central stop lamp on
+// the backlight of the front-engined coupe.
+function rearWindow(m, side, shape, hatch, detailed) {
+  m.patch(
+    'canopy',
+    hatch.map(row => loft(row.slice(0, 4), detailed ? 3 : 1))
+  )
+  const line = (z, drop) => {
+    const [h, w, , low] = profile(shape, z)
+    return range(detailed ? 9 : 4).map(t => [side * w * t, h + drop - (h - low) * 0.165 * t ** 3, z])
+  }
+  m.patch('trim', [line(1.408, 0.009), line(1.481, 0.009)], black)
+  if (detailed) {
+    for (const z of range(7, 0.903, 1.354))
+      m.patch('trim', [line(z, 0.006), line(z + 0.003, 0.006)], 0x34363b)
+  }
+  m.patch('lamp', [
+    [
+      [0, 1.006, 1.434],
+      [side * 0.196, 1.001, 1.434]
+    ],
+    [
+      [0, 0.99, 1.458],
+      [side * 0.19, 0.986, 1.458]
+    ]
+  ])
+}
+
+// On the interceptor, a central keel and swept aluminium vanes split
+// the roof into two pressure outlets between suspended flying buttresses.
+function coolingSpine(m, s, shape, hatch, detailed) {
+  m.patch(
+    'glass',
+    hatch.map(row => loft(row.slice(0, 4), detailed ? 3 : 1))
+  )
+  const point = (x, z, y) => {
+    const [height, w, , low] = profile(shape, z)
+    return [s * x, height + y - (height - low) * 0.165 * (x / w) ** 3, z]
+  }
+  const run = range(detailed ? 24 : 9, 0.328, 1.825)
+  m.patch(
+    'paint',
+    run.map(z => {
+      const x = mix(0.127, 0.041, (z - 0.328) / 1.497)
+      return [point(0, z, 0.026), point(x * 0.8, z, 0.024), point(x, z, 0.018), point(x, z, 0)]
+    })
+  )
+  for (const z of range(6, 0.494, 1.625)) {
+    const blade = range(detailed ? 9 : 4).map(t => {
+      const x = mix(0.124 - 0.052 * (z - 0.4), profile(shape, z)[1] * 0.984, t)
+      const d = z + 0.112 * (1 - t)
+      return [
+        point(x, d - 0.069, 0.003),
+        point(x, d + 0.007, 0.037),
+        point(x, d + 0.025, 0.034),
+        point(x, d + 0.017, 0.018)
+      ]
+    })
+    m.patch(
+      'weave',
+      blade.map(row => row.slice(0, 2))
+    )
+    m.patch(
+      'weave',
+      blade.map(row => row.slice(2))
+    )
+    m.patch(
+      'trim',
+      blade.map(row => row.slice(1, 3)),
+      steel
+    )
+  }
+  m.patch(
+    'paint',
+    loft(
+      [
+        [0.414, 1.136, 0.283, 0.024],
+        [0.498, 1.146, 0.488, 0.062],
+        [0.576, 1.12, 0.752, 0.073],
+        [0.659, 1.071, 1.064, 0.068],
+        [0.746, 1.013, 1.487, 0.08],
+        [0.812, 0.974, 1.781, 0.081]
+      ],
+      detailed ? 5 : 2
+    ).map(([x, y, z, w]) => [
+      [s * (x - w), y - 0.055, z],
+      [s * (x - w), y - 0.016, z],
+      [s * (x - w * 0.617), y, z],
+      [s * (x + w * 0.662), y - 0.004, z],
+      [s * (x + w), y - 0.023, z],
+      [s * (x + w), y - 0.064, z],
+      [s * (x - w), y - 0.055, z]
+    ])
+  )
+}
+
 function cockpit(m, side, detailed) {
-  const shape = m.power === 'flow' ? driftCabin : m.power === 'pursuit' ? interceptorCabin : cabin
+  const coupe = m.modelId === 'flow'
+  const jet = m.modelId === 'pursuit'
+  const shape = coupe ? driftCabin : jet ? interceptorCabin : cabin
+  const screenEnd = coupe ? -0.124 : jet ? -0.335 : -0.26
+  const hatchStart = coupe ? 0.72 : jet ? 0.324 : 0.54
   function cross(z) {
     const [h, w, base, low] = profile(shape, z)
     const bend = (h - low) * 0.165
@@ -682,16 +783,18 @@ function cockpit(m, side, detailed) {
       pt(base, low - 0.023)
     ]
   }
-  const windscreen = range(detailed ? 19 : 6, -1.31, -0.26).map(cross)
-  const roof = range(detailed ? 14 : 5, -0.26, 0.54).map(cross)
-  const hatch = range(detailed ? 19 : 6, 0.54, 1.79).map(cross)
+  const windscreen = range(detailed ? 19 : 7, shape[0][0], screenEnd).map(cross)
+  const roof = range(detailed ? 14 : 5, screenEnd, hatchStart).map(cross)
+  const hatch = range(detailed ? 19 : 7, hatchStart, shape.at(-1)[0]).map(cross)
   m.patch(
     'canopy',
-    windscreen.map(r => r.slice(0, 4))
+    windscreen.map(r => loft(r.slice(0, 4), detailed ? 3 : 1))
   )
-  engineBay(m, side, shape, hatch, detailed)
+  if (jet) coolingSpine(m, side, shape, hatch, detailed)
+  else if (coupe) rearWindow(m, side, shape, hatch, detailed)
+  else engineBay(m, side, shape, hatch, detailed)
   m.patch(
-    'paint',
+    jet ? 'weave' : 'paint',
     windscreen.map(r => r.slice(3, 5))
   )
   m.patch(
@@ -708,11 +811,11 @@ function cockpit(m, side, detailed) {
   }
   // The two surfaces share their window edge to eliminate depth fighting.
   const pillar = hatch.map(r => {
-    const cut = Math.min(1, (r[0][2] - 0.54) / 0.392)
+    const cut = Math.min(1, (r[0][2] - hatchStart) / (jet ? 0.312 : coupe ? 0.509 : 0.392))
     const point = r[4].map((x, i) => mix(x, r[6][i], cut))
     return [r[3], r[4], point]
   })
-  m.patch('paint', pillar)
+  m.patch(jet ? 'weave' : 'paint', pillar)
   const sideGlass = windscreen
     .slice(0, -1)
     .concat(roof)
@@ -737,6 +840,37 @@ function cockpit(m, side, detailed) {
     bead(0, 0.068, black)
     bead(0.068, 0.087, steel)
   }
+  if (coupe || detailed) {
+    const frame = (a, b, mat, tint) =>
+      m.patch(
+        mat,
+        range(detailed ? 8 : 3, a, b).map(z => {
+          const [, , , , p, q, r] = cross(z)
+          return [p, q, r].map(([x, y, z]) => [x + side * 0.006, y, z])
+        }),
+        tint
+      )
+    if (coupe) {
+      frame(0.445, 0.533, 'trim', black)
+      frame(0.517, 0.526, 'trim', steel)
+    } else if (jet) {
+      frame(0.208, 0.268, 'trim', deep)
+    } else {
+      frame(0.365, 0.397, 'trim', deep)
+    }
+    // Narrow brushed roof rail running around the coupe's black quarter glass.
+    if (coupe)
+      m.patch(
+        'trim',
+        windscreen
+          .slice(0, -1)
+          .concat(roof.slice(0, -1), hatch)
+          .map(row =>
+            [0, 0.42, 0.84].map(t => row[3].map((v, i) => mix(v, row[4][i], t) + (i === 1 ? 0.006 : 0)))
+          ),
+        steel
+      )
+  }
   // Side mirrors on short dark brackets.
   m.solid(
     'trim',
@@ -751,440 +885,131 @@ function cockpit(m, side, detailed) {
   )
   m.patch(
     'paint',
-    range(8, 0, Math.PI * 2).map(q => [
-      [side * 0.936, 0.924 + 0.042 * Math.sin(q), -0.687 + 0.082 * Math.cos(q)],
-      [side * 1.072, 0.93 + 0.057 * Math.sin(q), -0.706 + 0.102 * Math.cos(q)],
+    range(detailed ? 19 : 9, 0, Math.PI * 2).map(q => [
+      [side * 0.936, 0.924 + 0.042 * Math.sin(q), -0.687 + 0.062 * Math.cos(q)],
+      [side * 1.072, 0.93 + 0.057 * Math.sin(q), -0.706 + 0.089 * Math.cos(q)],
       [side * 1.121, 0.95 + 0.026 * Math.sin(q), -0.69 + 0.061 * Math.cos(q)],
       [side * 1.129, 0.955, -0.69]
     ])
   )
-  m.solid(
+  const mirrors = range(detailed ? 19 : 8, 0, tau).map(q => {
+    const c = Math.cos(q),
+      a = Math.sin(q)
+    return [
+      [1, -0.047],
+      [0.916, 0.002],
+      [0.783, 0.003],
+      [0.72, -0.003],
+      [0, -0.002]
+    ].map(([r, d]) => [
+      side * (1.028 + 0.097 * c * r),
+      0.93 + 0.048 * a * r + 0.01 * c * r,
+      -0.587 - 0.013 * c * r + d
+    ])
+  })
+  m.patch(
     'trim',
-    [
-      [0.956, 0.886, -0.612],
-      [0.976, 0.972, -0.612],
-      [1.105, 0.969, -0.612],
-      [1.103, 0.914, -0.612]
-    ].map(([x, y, z]) => [side * x, y, z]),
-    [0, 0, 0.009],
+    mirrors.map(r => r.slice(0, 4)),
+    deep
+  )
+  m.patch(
+    'trim',
+    mirrors.map(r => r.slice(3)),
     steel
   )
+  if (detailed)
+    m.patch(
+      'light',
+      range(8).map(t => {
+        const x = 0.984 + 0.123 * t
+        const y = 0.916 + 0.018 * t * t
+        const z = -0.781 - 0.018 * t + 0.035 * t ** 5
+        return [
+          [side * x, y, z],
+          [side * x, y + 0.006, z]
+        ]
+      })
+    )
 }
 
-function rear(m, s, detailed, deck) {
-  const p = (x, y, z) => [s * x, y, z]
-  const row = (x, a) => a.map(([h, z]) => p(x, h, z))
-  // Each station cuts vertically through the trailing edge, lens recess,
-  // painted waist, cooling outlet, lower valance, and diffuser.
-  const rails = [
-    // x, upper lip, bottom of lamp, throat, sill, diffuser, depth correction
-    [0, 0.844, 0.714, 0.647, 0.405, 0.293, 0],
-    [0.22, 0.847, 0.716, 0.65, 0.392, 0.29, 0.002],
-    [0.448, 0.852, 0.724, 0.662, 0.394, 0.275, 0.003],
-    [0.625, 0.869, 0.704, 0.642, 0.395, 0.227, 0.02],
-    [0.733, 0.881, 0.676, 0.604, 0.412, 0.213, 0.04],
-    [0.827, 0.871, 0.664, 0.578, 0.46, 0.22, 0.038],
-    [0.894, 0.848, 0.679, 0.561, 0.505, 0.225, 0.011],
-    [0.932, 0.799, 0.693, 0.549, 0.54, 0.26, -0.017],
-    [0.961, 0.731, 0.697, 0.533, 0.527, 0.265, -0.035],
-    [0.988, 0.681, 0.666, 0.529, 0.527, 0.276, -0.051]
-  ]
-  const slices = loft(rails, detailed ? 5 : 2)
-  const surface = slices.map(([x, top, mid, inlet, foot, base, d]) => {
-    const fade = 1 - THREE.MathUtils.smoothstep(x, 0.812, 0.988)
-    const l = 2.305 + d
-    const tip = row(x, [
-      [top + 0.042, l - 0.022],
-      [top + 0.029, l + 0.009],
-      [top + 0.012, l + 0.021],
-      [top, l + 0.016],
-      [top - 0.006, l - 0.012 * fade]
-    ])
-    const lens = row(x, [
-      [top - 0.006, l - 0.012 * fade],
-      [top - 0.018, l - 0.062 * fade],
-      [mid + 0.008, l - 0.075 * fade],
-      [mid, l - 0.033 * fade]
-    ])
-    const waist = row(x, [
-      [mid, l - 0.033 * fade],
-      [mid - 0.003, l - 0.006 * fade],
-      [mid - 0.014, l + 0.002 * fade],
-      [inlet + 0.016, l - 0.009 * fade],
-      [inlet, l - 0.031 * fade]
-    ])
-    const vent = row(x, [
-      [inlet, l - 0.031 * fade],
-      [inlet - 0.021 * fade, l - 0.11 * fade],
-      [inlet - 0.063 * fade, l - 0.17 * fade],
-      [foot + 0.042 * fade, l - 0.174 * fade],
-      [foot + 0.018 * fade, l - 0.111 * fade],
-      [foot, l - 0.057 * fade]
-    ])
-    const lower = row(x, [
-      [foot, l - 0.057 * fade],
-      [foot - 0.008, l - 0.024 * fade],
-      [foot - 0.027, l - 0.005 * fade],
-      [base + 0.047, l - 0.036 * fade],
-      [base, l - 0.085 * fade]
-    ])
-    const diffuser = row(x, [
-      [base, l - 0.085 * fade],
-      [base - 0.015, l - 0.11 * fade],
-      [0.179, l - 0.057 * fade],
-      [0.127, l + 0.054 * fade],
-      [0.102, l + 0.042 * fade],
-      [0.137, 2.075]
-    ])
-    return { tip, lens, waist, vent, lower, diffuser }
+function ducktail(m) {
+  const ribs = range(22, -1, 1).map(t => {
+    const x = 0.949 * t
+    const sweep = 0.241 * Math.abs(t) ** 3.8
+    const rise = t * t * 0.064
+    return [
+      [x, 0.842 + rise, 1.965 - sweep * 0.4],
+      [x, 0.906 + rise, 2.091 - sweep * 0.58],
+      [x, 0.952 + rise, 2.262 - sweep * 0.77],
+      [x, 1.001 + rise, 2.344 - sweep],
+      [x, 1.007 + rise, 2.363 - sweep],
+      [x, 0.988 + rise, 2.366 - sweep],
+      [x, 0.967 + rise, 2.356 - sweep],
+      [x, 0.935 + rise * 0.8, 2.307 - sweep],
+      [x, 0.85 + rise, 2.178 - sweep * 0.82],
+      [x, 0.842 + rise, 1.965 - sweep * 0.4]
+    ]
   })
-  // Roll the upper deck out into the spoiler lip.
-  const crown = loft(deck.arc, detailed ? 2 : 1)
   m.patch(
     'paint',
-    crown.map(([x, y, z]) => {
-      const u = Math.abs(x)
-      const [height, , , , , d] = profile(rails, Math.min(0.988, u))
-      return [
-        [x, y, z],
-        p(u, mix(y, height + 0.042, 0.45), mix(z, 2.283 + d, 0.61)),
-        p(u, height + 0.042, 2.283 + d)
-      ]
-    })
-  )
-  const patch = (kind, field, color) =>
-    m.patch(
-      kind,
-      surface.map(r => r[field]),
-      color
-    )
-  patch('paint', 'tip')
-  patch('glass', 'lens')
-  patch('paint', 'waist')
-  patch('trim', 'vent', black)
-  patch('paint', 'lower')
-  patch('weave', 'diffuser', deep)
-  // Turn the corners into the sill rather than ending in a vertical slab.
-  const outer = surface.at(-1)
-  const seam = ['tip', 'lens', 'waist', 'vent', 'lower', 'diffuser'].flatMap(k => outer[k])
-  m.patch(
-    'paint',
-    seam.map(v => [v, doorPoint(deck, THREE.MathUtils.clamp((deck.h - v[1]) / (deck.h - 0.165), 0, 1))])
+    ribs.map(row => row.slice(0, 4))
   )
   m.patch(
     'trim',
-    [
-      [p(0.888, 0.128, 1.842), p(0.973, 0.173, 1.875)],
-      [p(0.932, 0.101, 2.061), p(0.991, 0.225, 2.081)],
-      [p(0.986, 0.102, 2.25), p(0.994, 0.279, 2.261)]
-    ],
+    ribs.map(row => row.slice(3, 6)),
     deep
   )
   m.patch(
-    'trim',
-    [
-      [p(0.805, 0.134, 1.918), p(0.954, 0.171, 1.913)],
-      [p(0.979, 0.123, 2.175), p(0.993, 0.273, 2.234)],
-      [p(0.964, 0.096, 2.276), p(0.985, 0.25, 2.262)]
-    ],
-    carbon
+    'paint',
+    ribs.map(row => row.slice(5))
   )
+  for (const rib of [ribs[0], ribs.at(-1)]) m.patch('trim', [rib, rib.map(() => rib[0])], deep)
+}
 
-  // Independently formed LED guides, with a dark channel behind each lens.
-  const ribbon = (points, mat, depth, color) => {
-    const trail = loft(points, detailed ? 4 : 2)
-    if (mat === 'lamp')
-      m.patch(
-        'trim',
-        trail.map(([x, h, r]) => {
-          const z = 2.305 + profile(rails, x)[5] + depth
-          return [
-            p(x, h + r + 0.003, z - 0.066),
-            p(x, h + r, z - 0.005),
-            p(x, h - r, z - 0.005),
-            p(x, h - r - 0.003, z - 0.066)
-          ]
-        }),
-        black
-      )
-    m.patch(
-      mat,
-      trail.map(([x, h, r]) => {
-        const d = profile(rails, x)[5]
-        const z = 2.305 + d + depth
-        return [p(x, h + r, z - 0.008), p(x, h + 0.67 * r, z), p(x, h - 0.64 * r, z), p(x, h - r, z - 0.009)]
-      }),
-      color
-    )
-  }
-  if (m.power === 'pack') {
-    ribbon(
-      [
-        [0, 0.788, 0.008],
-        [0.31, 0.788, 0.009],
-        [0.49, 0.797, 0.014],
-        [0.702, 0.824, 0.019],
-        [0.844, 0.815, 0.018],
-        [0.911, 0.79, 0.012],
-        [0.936, 0.764, 0.004]
-      ],
-      'lamp',
-      -0.011
-    )
-    ribbon(
-      [
-        [0.461, 0.753, 0.002],
-        [0.578, 0.738, 0.009],
-        [0.729, 0.712, 0.014],
-        [0.825, 0.714, 0.015],
-        [0.902, 0.736, 0.01],
-        [0.936, 0.764, 0.006]
-      ],
-      'lamp',
-      -0.018
-    )
-    if (detailed)
-      for (let i = 0; i < 8; i++) {
-        const x = 0.575 + 0.032 * i
-        ribbon(
-          [
-            [x, 0.769, 0.002],
-            [x + 0.012, 0.762 - 0.003 * i, 0.006],
-            [x + 0.026, 0.753 - 0.003 * i, 0.004]
-          ],
-          'trim',
-          -0.036,
-          0x8c1921
-        )
-      }
-  } else if (m.power === 'pursuit') {
-    ribbon(
-      [
-        [0.05, 0.789, 0.008],
-        [0.42, 0.799, 0.012],
-        [0.782, 0.827, 0.016],
-        [0.929, 0.787, 0.009]
-      ],
-      'lamp',
-      -0.016
-    )
-    for (let i = 0; i < 5; i++) {
-      const x = 0.493 + i * 0.08
-      ribbon(
-        [
-          [x, 0.741, 0.005],
-          [x + 0.031, 0.762, 0.023],
-          [x + 0.063, 0.783, 0.005]
-        ],
-        'lamp',
-        -0.024
-      )
-    }
-  } else {
-    for (const x of [0.508, 0.764]) {
-      const hoop = (mat, r1, r2, col) =>
-        m.patch(
-          mat,
-          range(detailed ? 34 : 15, 0, tau).map(q =>
-            [r1, r2].map(r =>
-              p(x + Math.cos(q) * r, 0.78 + Math.sin(q) * r * 0.655, 2.29 + profile(rails, x)[5])
-            )
-          ),
-          col
-        )
-      hoop('trim', 0.124, 0.112, steel)
-      hoop('trim', 0.112, 0.098, deep)
-      hoop('lamp', 0.098, 0.071)
-      hoop('trim', 0.071, 0, deep)
-    }
-  }
-
-  // Radiator matrix sits at the back of a recessed, body-coloured opening.
-  for (let i = 0; i < (detailed ? 7 : 4); i++) {
-    const t = (i + 1) / (detailed ? 8 : 5)
-    m.patch(
-      'trim',
-      slices
-        .filter(a => a[0] < 0.91)
-        .map(([x, , , hi, lo, , d]) => {
-          const y = mix(lo, hi, t)
-          return row(x, [
-            [y, 2.166 + d],
-            [y + 0.006, 2.181 + d],
-            [y + 0.012, 2.169 + d]
-          ])
-        }),
-      carbon
-    )
-  }
-  if (detailed)
-    for (const x of range(24, 0.237, 0.89)) {
-      const [, , hi, lo, , d] = profile(rails, x)
-      m.patch(
-        'trim',
-        [
-          [p(x, hi - 0.031, 2.172 + d), p(x + 0.006, hi - 0.032, 2.173 + d)],
-          [p(x, lo + 0.025, 2.17 + d), p(x + 0.006, lo + 0.024, 2.171 + d)]
-        ],
-        deep
-      )
-    }
-  m.patch(
-    'trim',
-    [
-      [p(0, 0.621, 2.205), p(0.211, 0.621, 2.205)],
-      [p(0, 0.427, 2.219), p(0.243, 0.427, 2.219)]
-    ],
-    black
-  )
-  for (const x of [0.175, 0.333, 0.485, 0.886]) {
-    const z = 2.416 - 0.121 * x
-    m.solid(
-      'trim',
-      [p(x, 0.112, 2), p(x, 0.092, z - 0.045), p(x, 0.187, z), p(x, 0.288, 2.149)],
-      [s * 0.018, 0, 0],
-      deep
-    )
-  }
-  m.patch('lamp', [
-    [p(0, 0.219, 2.294), p(0.106, 0.219, 2.291)],
-    [p(0, 0.195, 2.308), p(0.091, 0.195, 2.304)]
-  ])
-  // A sculpted shroud turns up from the undertray around the exhausts.
+// Shallow, swept roof beacon. The lens has two segmented banks suspended
+// over soft rubber feet instead of a solid rectangular block.
+function interceptor(m, side, detailed) {
+  const pt = (x, y, z) => [side * x, 1.206 + y - 0.093 * x * x, z + 0.185 * x * x]
+  const xs = range(detailed ? 20 : 10, 0, 0.549)
   m.patch(
     'weave',
-    loft(
-      [
-        [0.296, 0.198, 0.106],
-        [0.413, 0.224, 0.104],
-        [0.502, 0.334, 0.095],
-        [0.563, 0.418, 0.09],
-        [0.671, 0.443, 0.09],
-        [0.812, 0.445, 0.093],
-        [0.914, 0.399, 0.099],
-        [0.994, 0.249, 0.123]
-      ],
-      detailed ? 5 : 2
-    ).map(([x, y, b]) =>
-      row(x, [
-        [y - 0.003, 2.257],
-        [y, 2.316],
-        [y - 0.019, 2.356],
-        [mix(y, b, 0.38), 2.372],
-        [b + 0.032, 2.34],
-        [b, 2.303],
-        [b + 0.01, 2.055]
-      ])
-    )
-  )
-  m.patch('lamp', [
-    [p(0.71, 0.424, 2.344), p(0.718, 0.413, 2.354)],
-    [p(0.832, 0.42, 2.337), p(0.826, 0.41, 2.352)]
-  ])
-  // Burnished rolled exhaust rims and heat-shielded surrounds.
-  for (const x of [0.637, 0.788]) {
-    const tube = (rings, tint) =>
-      m.patch(
-        'trim',
-        range(detailed ? 26 : 11, 0, tau).map(q =>
-          rings.map(([r, z]) => {
-            const u = x + Math.cos(q) * r
-            return p(
-              u,
-              0.294 + Math.sin(q) * r,
-              z + 0.023 + 0.012 * Math.sin(q) + 0.245 * (u ** 3.8 - x ** 3.8)
-            )
-          })
-        ),
-        tint
-      )
-    tube(
-      [
-        [0.092, 2.205],
-        [0.089, 2.32],
-        [0.081, 2.371],
-        [0.079, 2.372]
-      ],
-      black
-    )
-    tube(
-      [
-        [0.084, 2.315],
-        [0.078, 2.389]
-      ],
-      steel
-    )
-    tube(
-      [
-        [0.078, 2.389],
-        [0.074, 2.402],
-        [0.064, 2.402],
-        [0.062, 2.391]
-      ],
-      silver
-    )
-    tube(
-      [
-        [0.062, 2.391],
-        [0.055, 2.362],
-        [0, 2.347]
-      ],
-      black
-    )
-  }
-}
-
-function ducktail(m, s) {
-  const p = (x, y, z) => [s * x, y, z]
-  // A long, kicked-up tail in place of the GT wing.
-  m.patch(
-    'paint',
-    range(9).map(t => {
-      const x = t * 0.946,
-        z = t * t * 0.052,
-        y = t * t * 0.057
+    xs.map(x => {
+      const taper = THREE.MathUtils.smoothstep(x, 0.464, 0.549)
       return [
-        p(x, 0.878, 1.983),
-        p(x, 0.955 + y, 2.207 - z),
-        p(x, 1.005 + y, 2.351 - z),
-        p(x, 0.909, 2.277 - z)
+        pt(x, -0.001, -0.064 + taper * 0.081),
+        pt(x, 0.031, -0.057 + taper * 0.079),
+        pt(x, 0.087, -0.032 + taper * 0.061),
+        pt(x, 0.092, 0.031),
+        pt(x, 0.08, 0.123 - taper * 0.075),
+        pt(x, -0.001, 0.136 - taper * 0.075),
+        pt(x, -0.009, 0.109 - taper * 0.06),
+        pt(x, -0.001, -0.064 + taper * 0.081)
       ]
     })
-  )
-  m.patch(
-    'trim',
-    range(9).map(t => [
-      p(0.951 * t, 1.008 + t * t * 0.057, 2.357 - t * t * 0.052),
-      p(0.951 * t, 0.976 + t * t * 0.057, 2.341 - t * t * 0.052)
-    ]),
-    deep
   )
   m.solid(
     'trim',
-    [p(0.948, 0.88, 1.983), p(0.948, 1.061, 2.301), p(0.948, 0.904, 2.246)],
-    [s * 0.014, 0, 0],
-    deep
+    [pt(0.196, -0.089, -0.058), pt(0.196, 0.019, -0.027), pt(0.196, 0.019, 0.103), pt(0.196, -0.089, 0.118)],
+    [0.169 * side, 0, 0],
+    black
   )
-}
-function interceptor(m, s) {
-  const p = (x, y, z) => [s * x, y, z]
-  const bar = (mat, x1, x2, h1, h2, c) =>
-    m.solid(mat, [p(x1, h1, 0.005), p(x2, h1, 0.034), p(x2, h1, 0.184), p(x1, h1, 0.202)], [0, h2 - h1, 0], c)
-  bar('trim', 0.292, 0.383, 1.211, 1.331, deep)
-  bar('trim', 0, 0.532, 1.321, 1.347, black)
-  bar('trim', 0, 0.535, 1.429, 1.448, deep)
-  bar('trim', 0, 0.159, 1.347, 1.43, carbon)
-  bar(s < 0 ? 'lamp' : 'blue', 0.161, 0.52, 1.347, 1.43)
-  for (let i = 1; i < 6; i++) {
-    const x = 0.156 + 0.06 * i
-    m.patch(
-      'trim',
-      [
-        [p(x, 1.347, 0.207), p(x + 0.009, 1.347, 0.207)],
-        [p(x, 1.429, 0.207), p(x + 0.009, 1.429, 0.207)]
-      ],
-      deep
-    )
+  for (let i = 0; i < 6; i++) {
+    const start = 0.095 + 0.064 * i
+    for (const face of [-1, 1]) {
+      const point = (x, y, d) => pt(x, y, 0.038 + face * d)
+      m.patch(
+        side < 0 ? 'lamp' : 'blue',
+        [start, start + 0.006, start + 0.053, start + 0.059].map((x, j) => {
+          const f = j === 0 || j === 3 ? 0.005 : 0
+          return [
+            point(x, 0.012 + f, 0.084),
+            point(x, 0.016 + f, 0.102),
+            point(x, 0.048 - f, 0.099),
+            point(x, 0.056 - f, 0.075)
+          ]
+        })
+      )
+    }
   }
 }
 
@@ -1195,7 +1020,7 @@ function driftKit(m, s, detailed) {
     // Riveted overfenders.
     const arch = (q, r, offset) => {
       const at = z + Math.cos(q) * r
-      return p(profile(body, at)[0] + offset, radius + Math.sin(q) * r, at)
+      return p(profile(m.body, at)[0] + offset, radius + Math.sin(q) * r, at)
     }
     m.patch(
       'trim',
@@ -1216,21 +1041,32 @@ function driftKit(m, s, detailed) {
         )
       }
   }
-  for (let i = 0; i < 3; i++) {
-    const y = 0.272 + 0.066 * i
-    m.patch(
-      'trim',
-      [
-        [p(0.92, y, -2.297), p(0.908, y + 0.013, -2.295)],
-        [p(1.094, y + 0.057, -2.035), p(1.027, y + 0.073, -1.952)]
-      ],
-      black
-    )
+  for (const [y, span] of [
+    [0.263, 0.077],
+    [0.343, 0.055]
+  ]) {
+    const foil = range(detailed ? 10 : 5).map(t => {
+      const z = -2.296 + t * 0.351
+      const body = section(z, s, m.body)
+      const h = y + 0.072 * t * t
+      const root = doorPoint(body, (body.h - h) / (body.h - body.bottom))
+      const x = Math.abs(root[0])
+      const tip = x + span * t * (2 - t)
+      return [
+        p(x - 0.032, h + 0.007, z),
+        p(tip, h + 0.019 * t, z - 0.033 * t),
+        p(tip + 0.006, h + 0.011 * t, z - 0.029 * t),
+        p(x - 0.031, h - 0.007, z)
+      ]
+    })
+    m.patch('weave', foil)
+    const edge = foil.at(-1)
+    m.patch('trim', [edge, edge.map(() => edge[0])], deep)
   }
 }
 
 function wing(m, s) {
-  const big = m.power === 'flow'
+  const big = m.modelId === 'flow'
   const lift = big ? 0.207 : 0
   const p = (x, y, z) => [s * x * (big ? 1.13 : 1), y + (y > 1 ? lift : 0), z]
   for (const [z, d] of [
@@ -1322,169 +1158,9 @@ function wing(m, s) {
   }
 }
 
-function nose(m, s, detailed, front) {
-  const p = (x, y, z) => [x * s, y, z]
-  const top = loft(front.arc, detailed ? 2 : 1)
-  const sections = top.map(([u, y, z]) => {
-    const x = Math.abs(u)
-    const bend = THREE.MathUtils.smoothstep(x, 0.65, 0.895)
-    const nose = -2.381 + 0.066 * bend
-    const h = 0.365 - 0.057 * Math.sin(3.75 * x) ** 2
-    const low = 0.185 + 0.039 * x
-    const lip = [
-      [u, y, z],
-      p(x, y - 0.008, nose + 0.014),
-      p(x, y - 0.028, nose - 0.004),
-      p(x, h + 0.018, nose),
-      p(x, h, nose + 0.031)
-    ]
-    const mouth = [
-      lip[4],
-      p(x, h - 0.026, nose + 0.132),
-      p(x, low + 0.014, nose + 0.14),
-      p(x, low, nose + 0.015)
-    ]
-    const splitter = [
-      mouth[3],
-      p(x, 0.16, nose - 0.063),
-      p(x, 0.122, nose - 0.066),
-      p(x, 0.108, nose - 0.039),
-      p(x, 0.135, -2.033)
-    ]
-    return { lip, mouth, splitter }
-  })
-  m.patch(
-    'paint',
-    sections.map(v => v.lip)
-  )
-  m.patch(
-    'trim',
-    sections.map(v => v.mouth),
-    black
-  )
-  m.patch(
-    'weave',
-    sections.map(v => v.splitter)
-  )
-  for (const x of range(19, 0.011, 0.426)) {
-    const top = 0.349 - 0.057 * Math.sin(3.75 * x) ** 2
-    m.patch(
-      'trim',
-      [
-        [p(x, top, -2.273), p(x + 0.005, top, -2.263)],
-        [p(x, 0.201, -2.282), p(x + 0.005, 0.201, -2.27)]
-      ],
-      carbon
-    )
-  }
-  const outer = sections.at(-1)
-  m.patch(
-    'paint',
-    [...outer.lip, ...outer.mouth, ...outer.splitter].map(v => [
-      v,
-      doorPoint(front, THREE.MathUtils.clamp((front.h - v[1]) / (front.h - 0.165), 0, 1))
-    ])
-  )
-  const bar = (a, b) =>
-    m.patch(
-      'paint',
-      loft(
-        [
-          [a, 0.338, -2.331],
-          [a + 0.046, 0.296, -2.341],
-          [b, 0.178, -2.391]
-        ],
-        5
-      ).map(([x, h, z]) => [
-        p(x - 0.047, h, z + 0.089),
-        p(x - 0.028, h, z),
-        p(x + 0.019, h, z - 0.024),
-        p(x + 0.05, h, z + 0.067)
-      ])
-    )
-  bar(0.421, 0.541)
-  bar(0.82, 0.804)
-  for (let i = 0; i < 3; i++) {
-    const y = 0.254 + 0.036 * i
-    m.patch(
-      'trim',
-      [
-        [p(0.542, y, -2.278), p(0.548, y + 0.012, -2.302)],
-        [p(0.823, y + 0.029, -2.301), p(0.817, y + 0.045, -2.317)]
-      ],
-      carbon
-    )
-  }
-
-  // Trace the headlamp apertures along the rising, rounded wings.
-  const bonnet = (z, f, d) => {
-    const sec = section(z, s)
-    const curve = sec.arc.map(([x, y]) => [Math.abs(x) / sec.w, y])
-    return p(f * sec.w, profile(curve, f)[0] + d, z)
-  }
-  const lens = loft(
-    [
-      [-2.304, 0.492, 0.52],
-      [-2.284, 0.533, 0.741],
-      [-2.211, 0.689, 0.916],
-      [-2.091, 0.838, 0.945],
-      [-1.997, 0.912, 0.922]
-    ],
-    detailed ? 7 : 3
-  )
-  const housing = (a, b, l, mat, col) =>
-    m.patch(
-      mat,
-      lens.map(([z, v, w]) => range(5, a, b).map(t => bonnet(z, mix(v, w, t), l))),
-      col
-    )
-  housing(-0.06, 1.043, 0.011, 'trim', steel)
-  housing(0, 1, 0.016, 'glass')
-  housing(0.055, 0.242, 0.02, 'light')
-  housing(0.775, 0.942, 0.021, 'light')
-  const duct = loft(
-    [
-      [-1.979, 0.316, 0.325],
-      [-1.876, 0.274, 0.412],
-      [-1.739, 0.293, 0.449],
-      [-1.516, 0.412, 0.476],
-      [-1.463, 0.459, 0.461]
-    ],
-    5
-  )
-  m.patch(
-    'trim',
-    duct.map(([z, a, b]) => range(4, a, b).map(u => bonnet(z, u, 0.007))),
-    deep
-  )
-  m.patch(
-    'paint',
-    duct.map(([z, a]) => [bonnet(z, a, 0.01), bonnet(z, a - 0.021, 0.023), bonnet(z, a - 0.072, 0.002)])
-  )
-  if (detailed) {
-    for (let i = 0; i < 4; i++) {
-      const z = -1.856 + 0.071 * i
-      const a = 0.297 + i * 0.027
-      m.patch(
-        'trim',
-        [
-          [bonnet(z, a, 0.01), bonnet(z, 0.408 + i * 0.014, 0.01)],
-          [bonnet(z + 0.019, a + 0.016, 0.029), bonnet(z + 0.012, 0.402 + i * 0.014, 0.032)]
-        ],
-        steel
-      )
-    }
-    m.patch(
-      'trim',
-      range(28, -2.27, -1.123).map(z => [bonnet(z, 0.49, 0.003), bonnet(z, 0.496, 0.003)]),
-      carbon
-    )
-  }
-}
-
 // Build one wheel about local X. Its visible side faces +X.
-function wheel(power, center = false) {
-  const m = new Panels(power)
+function wheel(modelId, center = false) {
+  const m = new Panels(modelId)
   const polar = (x, r, a) => [x, Math.sin(a) * r, Math.cos(a) * r]
   const lathe = (section, color) =>
     m.patch(
@@ -1559,7 +1235,7 @@ function wheel(power, center = false) {
     ],
     carbon
   )
-  const spokes = power === 'flow' ? 5 : power === 'pursuit' ? 9 : 7
+  const spokes = modelId === 'flow' ? 5 : modelId === 'pursuit' ? 9 : 7
   for (let i = 0; i < spokes; i++) {
     const a = (i * tau) / spokes
     for (const sign of [-1, 1]) {
@@ -1577,7 +1253,7 @@ function wheel(power, center = false) {
       m.patch(
         'trim',
         spoke.map(([r, d, x, w]) => [polar(x, r, a + sign * d - w), polar(x + 0.004, r, a + sign * d + w)]),
-        power === 'flow' ? 0xffffff : power === 'pursuit' ? carbon : steel
+        modelId === 'flow' ? 0xffffff : modelId === 'pursuit' ? carbon : steel
       )
       m.patch(
         'trim',
@@ -2010,18 +1686,17 @@ function skyWing(m, s) {
 }
 
 const airfoils = new Map()
-function spoiler(aero, power) {
-  const id = aero === 'sport' ? power : aero
+function spoiler(aero, modelId) {
+  const id = aero === 'sport' ? modelId : aero
   if (!airfoils.has(id)) {
-    const m = new Panels(power)
-    for (const s of [-1, 1]) {
-      if (aero === 'fin') fins(m, s)
-      else if (aero === 'wing') skyWing(m, s)
-      else if (aero === 'sport') {
-        if (power === 'pursuit') ducktail(m, s)
-        else wing(m, s)
+    const m = new Panels(modelId)
+    if (aero === 'sport' && modelId === 'pursuit') ducktail(m)
+    else
+      for (const s of [-1, 1]) {
+        if (aero === 'fin') fins(m, s)
+        else if (aero === 'wing') skyWing(m, s)
+        else if (aero === 'sport') wing(m, s)
       }
-    }
     airfoils.set(id, m.geometry())
   }
   return airfoils.get(id)
@@ -2127,18 +1802,19 @@ function narrowTail(mesh) {
 const versions = new Map()
 const rims = new Map()
 const doors = new Map()
-function model(detailed, power, trike) {
-  const key = power + detailed + trike
+const decals = new Map()
+function model(detailed, modelId, trike) {
+  const key = modelId + detailed + trike
   if (versions.has(key)) return versions.get(key)
-  const m = new Panels(power)
+  const m = new Panels(modelId)
   m.trike = trike
   for (const s of [-1, 1]) {
     const skin = shell(m, s, detailed)
     cockpit(m, s, detailed)
     rear(m, s, detailed, skin.at(-1))
-    if (power === 'pursuit') interceptor(m, s)
+    if (modelId === 'pursuit') interceptor(m, s, detailed)
 
-    if (power === 'flow') driftKit(m, s, detailed)
+    if (modelId === 'flow') driftKit(m, s, detailed)
     nose(m, s, detailed, skin[0])
   }
   m.patch(
@@ -2155,14 +1831,14 @@ function model(detailed, power, trike) {
     ],
     black
   )
-  if (detailed && !rims.has(power)) rims.set(power, wheel(power))
+  if (detailed && !rims.has(modelId)) rims.set(modelId, wheel(modelId))
   const result = {
     body: m.geometry(),
-    wheel: rims.get(power),
-    center: trike && detailed ? wheel(power, true) : null
+    wheel: rims.get(modelId),
+    center: trike && detailed ? wheel(modelId, true) : null
   }
   for (const g of result.body.values()) {
-    wrapCorners(g)
+    wrapCorners(g, modelId)
     if (trike) narrowTail(g)
   }
   versions.set(key, result)
@@ -2240,7 +1916,8 @@ const canopy = reflectSky(standard(0x07121f, 0.72, 0.071), 1.24)
 const light = new THREE.MeshBasicMaterial({ color: 0xf2fcff, side: THREE.DoubleSide })
 const blue = new THREE.MeshBasicMaterial({ color: 0x0cb5ff, side: THREE.DoubleSide })
 const plane = new THREE.PlaneGeometry(1, 1)
-let contact, singleContact, badge, glow, jets
+let contact, singleContact, badge, glow
+const jets = new Map()
 function texture(draw, w = 512, h = 256) {
   const canvas = document.createElement('canvas')
   canvas.width = w
@@ -2251,8 +1928,7 @@ function texture(draw, w = 512, h = 256) {
   result.anisotropy = 4
   return result
 }
-// Door decals conform to the curved surface, with UVs mirrored on the left.
-function doorMark(decal) {
+function decalMaterial(decal) {
   const map = texture(
     ctx => {
       const dark = '#11141a'
@@ -2372,24 +2048,30 @@ function doorMark(decal) {
     960,
     384
   )
-  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.35, metalness: 0.09, alphaTest: 0.42 })
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.35, metalness: 0.09, alphaTest: 0.42 })
+}
+
+// Each body has its own door recess. Share one UV layout per model and
+// a single decal texture per design, independently of the car carrying it.
+function doorSkin(modelId) {
   return [-1, 1].map(s => {
     const g = new THREE.PlaneGeometry(0.866, 0.309, 19, 10)
     const pos = g.getAttribute('position')
     for (let i = 0; i < pos.count; i++) {
       const z = -0.307 - s * pos.getX(i),
         y = 0.398 + pos.getY(i)
-      const surface = section(z, s)
+      const surface = section(z, s, bodyFor(modelId))
       const v = Math.max(0, (surface.h - y) / (surface.h - surface.bottom))
       const coord = doorPoint(surface, v, 0.006)
       pos.setXYZ(i, coord[0], y, z)
     }
 
-    return new THREE.Mesh(g, material)
+    g.computeVertexNormals()
+    return g
   })
 }
 
-function addMarkings(car, trike, power, cabin, tail, livery, decal) {
+function addMarkings(car, trike, modelId, cabin, tail, livery, decal) {
   if (!contact) {
     const map = texture(ctx => {
       ctx.filter = 'blur(9px)'
@@ -2424,12 +2106,13 @@ function addMarkings(car, trike, power, cabin, tail, livery, decal) {
   car.add(shadow)
   car.userData.shadow = shadow
   if (decal === 'auto') {
-    const stock = power === 'pursuit' ? 'check' : power === 'flow' ? 'flow' : 'seven'
+    const stock = modelId === 'pursuit' ? 'check' : modelId === 'flow' ? 'flow' : 'seven'
     decal = livery === 'stock' || livery === 'sponsor' ? stock : 'none'
   }
   if (['seven', 'check', 'flow', 'spark', 'sun'].includes(decal)) {
-    if (!doors.has(decal)) doors.set(decal, doorMark(decal))
-    for (const mark of doors.get(decal)) cabin.add(mark.clone())
+    if (!decals.has(decal)) decals.set(decal, decalMaterial(decal))
+    if (!doors.has(modelId)) doors.set(modelId, doorSkin(modelId))
+    for (const skin of doors.get(modelId)) cabin.add(new THREE.Mesh(skin, decals.get(decal)))
   }
   if (!badge) {
     const map = texture(
@@ -2451,12 +2134,12 @@ function addMarkings(car, trike, power, cabin, tail, livery, decal) {
   }
   const plate = new THREE.Mesh(plane, badge)
   plate.scale.set(0.433, 0.134, 1)
-  plate.position.set(0, 0.526, 2.223)
+  plate.position.set(0, ...outlet[modelId].plate)
   tail.add(plate)
 }
 
 // Additive gradients keep the LEDs and turbo readable without a bloom pass.
-function makeJets() {
+function makeJets({ banks, width, height }) {
   const points = [],
     colors = [],
     faces = []
@@ -2467,12 +2150,12 @@ function makeJets() {
     [0.82, 0, 0x0063ff, 0]
   ]
   for (const s of [-1, 1])
-    for (const x of [0.637, 0.788]) {
+    for (const x of banks) {
       for (let i = 0; i <= 10; i++)
         section.forEach(([z, r, color, alpha], j) => {
           const a = (tau * i) / 10,
             n = points.length / 3
-          points.push(s * x + r * Math.cos(a), r * Math.sin(a), z)
+          points.push(s * x + width * r * Math.cos(a), height * r * Math.sin(a), z)
           colors.push(...new THREE.Color(color).toArray(), alpha)
           if (i && j) faces.push(n - 5, n - 4, n, n - 5, n, n - 1)
         })
@@ -2495,7 +2178,7 @@ function makeJets() {
 // The first pair of quads faces the eye, the second follows the jets. The
 // fifth quad stays at tyre height, even on the raised and hovering bodies.
 let spillGeometry
-function makeSpill(shadow, tail) {
+function makeSpill(shadow, tail, nozzle) {
   if (!spillGeometry) {
     const vertices = [],
       indices = []
@@ -2516,7 +2199,13 @@ function makeSpill(shadow, tail) {
     spillGeometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, 2.56), 2.25)
   }
   const uniforms = {
-    outlet: { value: new THREE.Vector3(0.7125 * tail.scale.x, 0, tail.position.z + 2.363 * tail.scale.z) },
+    outlet: {
+      value: new THREE.Vector3(
+        0.5 * (nozzle.banks[0] + nozzle.banks.at(-1)) * tail.scale.x,
+        0,
+        tail.position.z + nozzle.z * tail.scale.z
+      )
+    },
     strength: { value: 1 },
     road: { value: 1 },
     roll: { value: 0 }
@@ -2584,7 +2273,7 @@ function makeSpill(shadow, tail) {
     spill.visible = !!boosting
     ground = shadow.visible ? Math.min(1, ground + dt * 10) : 0
     if (!boosting) return
-    uniforms.outlet.value.y = tail.parent.position.y + tail.position.y + 0.294 * tail.scale.y
+    uniforms.outlet.value.y = tail.parent.position.y + tail.position.y + nozzle.y * tail.scale.y
     uniforms.strength.value = 0.64 + 0.36 * Math.min(1, speed / 41) + 0.035 * Math.sin(phase)
     uniforms.roll.value = roll
   }
@@ -2844,19 +2533,20 @@ function reflectedLight() {
 export function createCar(
   color,
   detailed = true,
-  power = 'pack',
+  modelId = 'pack',
   chassis = 'street',
   aero = 'sport',
   finish = 'gloss',
   livery = 'stock',
   decal = 'auto'
 ) {
+  if (modelId !== 'flow' && modelId !== 'pursuit') modelId = 'pack'
   const car = new THREE.Group()
   const trike = chassis === 'trike'
   const hover = chassis === 'hover'
-  const data = model(detailed, power, trike)
+  const data = model(detailed, modelId, trike)
   const frame = platform(chassis, detailed)
-  const lamp = new THREE.MeshBasicMaterial({ color: 0xff1327, side: THREE.DoubleSide })
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xff1327, side: THREE.DoubleSide, vertexColors: true })
   const materials = {
     paint: finishPaint(color, finish, detailed),
     trim,
@@ -2892,7 +2582,7 @@ export function createCar(
     }
   }
   assemble(cabin, data.body, true)
-  assemble(rearWing, spoiler(aero, power), true)
+  assemble(rearWing, spoiler(aero, modelId), true)
   assemble(hover ? cabin : car, frame.body)
   const wheels = []
   car.userData.cabin = cabin
@@ -2915,7 +2605,7 @@ export function createCar(
       wheels.push(mesh)
       car.add(mesh)
     }
-  addMarkings(car, trike, power, cabin, tail, livery, decal)
+  addMarkings(car, trike, modelId, cabin, tail, livery, decal)
   if (chassis === 'lift' || chassis === 'six') car.userData.shadow.scale.y = 3.37
   if (hover) {
     const ground = reflectedLight()
@@ -2925,12 +2615,13 @@ export function createCar(
     car.userData.shadow.add(ground)
   }
   const brakeGlow = makeGlow()
-  jets ??= makeJets()
-  const exhaust = jets.clone()
-  exhaust.position.set(0, 0.294, 2.363)
+  const nozzle = outlet[modelId]
+  if (!jets.has(modelId)) jets.set(modelId, makeJets(nozzle))
+  const exhaust = jets.get(modelId).clone()
+  exhaust.position.set(0, nozzle.y, nozzle.z)
   exhaust.visible = false
   tail.add(brakeGlow, exhaust)
-  const spill = makeSpill(car.userData.shadow, tail)
+  const spill = makeSpill(car.userData.shadow, tail, nozzle)
   car.add(spill)
   let phase = 0
   car.userData.setColor = hex => {
