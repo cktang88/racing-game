@@ -26,6 +26,7 @@ const server = await createServer({
       'three',
       'three/webgpu',
       'three/tsl',
+      'three/addons/geometries/RoundedBoxGeometry.js',
       ...['SSGI', 'GTAO', 'SSR', 'Godrays'].map(n => 'three/addons/tsl/display/' + n + 'Node.js')
     ]
   }
@@ -55,7 +56,12 @@ try {
     console.log(e.message)
   })
   const fallback = process.env.AO === '1'
-  const url = server.resolvedUrls.local[0] + 'sample.html?gpu=1' + (fallback ? '&ao=1' : '')
+  const circuit = process.env.CIRCUIT ?? 'lido'
+  const url =
+    server.resolvedUrls.local[0] +
+    'sample.html?gpu=1&circuit=' +
+    encodeURIComponent(circuit) +
+    (fallback ? '&ao=1' : '')
   await page.goto(url)
   await page.waitForFunction(() => window.renderSample !== undefined, null, { timeout: 60000 })
   for (const [n, q, name] of [
@@ -64,16 +70,20 @@ try {
     [65, 1, 'pack'],
     [68, 1, 'boost'],
     [40, 0.81, 'approach'],
-    [827, 1, 'jump'],
+    [440, 1, 'jump'],
     [60, 1, 'full'],
     [4, 0.6, 'low'],
     [1, 1, 'restart']
   ]) {
     if (name === 'low') await page.setViewportSize({ width: 390, height: 844 })
-    const sample = await page.evaluate(args => window.renderSample(...args), [n, q, name === 'restart'])
+    const sample = await page.evaluate(args => window.renderSample(...args), [n, q, name])
     console.log(name, sample)
+    if (name === 'jump') assert.ok(sample.height > 2.5, 'the car must be airborne in the jump sample')
     await page.waitForTimeout(500)
-    await page.screenshot({ path: directory + '/' + (fallback ? 'ao-' : '') + name + '.png' })
+    await page.screenshot({
+      path:
+        directory + '/' + (circuit === 'lido' ? '' : circuit + '-') + (fallback ? 'ao-' : '') + name + '.png'
+    })
     assert.deepEqual(errors, [])
   }
 } finally {

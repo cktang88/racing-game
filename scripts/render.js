@@ -10,6 +10,7 @@ import '../client/style.css'
 import { createWorld } from '../client/world.js'
 import { graphics } from '../client/graphics.js'
 import { createRace, stepRace } from '../shared/sim.js'
+import { trackFor } from '../shared/track.js'
 import { createHUD } from '../client/hud.js'
 import { home, tools } from '../client/menu.js'
 
@@ -31,7 +32,8 @@ if (location.search.includes('ao=1')) {
   gpu.renderer.hasFeature = f => f !== 'rg11b10ufloat-renderable' && hasFeature(f)
 }
 const world = createWorld(canvas, gpu)
-const race = createRace([{ id: 'me', name: 'Vita', color: '#ffad05', power: 'pack', decal: 'sun' }])
+const track = trackFor(new URLSearchParams(location.search).get('circuit'))
+const race = createRace([{ id: 'me', name: 'Vita', color: '#ffad05', power: 'pack', decal: 'sun' }], track.id)
 const me = race.cars[0]
 const hud = createHUD(el('hud'))
 world.customize(me)
@@ -39,9 +41,9 @@ world.setup(race, me.id)
 el('loading').hidden = true
 home(me)
 let ticks = 0
-window.renderSample = async (count, quality, rematch) => {
+window.renderSample = async (count, quality, mode) => {
   const driving = count > 0
-  if (rematch) world.setup(race, me.id)
+  if (mode === 'restart') world.setup(race, me.id)
   gpu.adapt(quality)
   document.body.dataset.view = driving ? 'race' : 'home'
   el('menu').hidden = el('wash').hidden = driving
@@ -50,7 +52,13 @@ window.renderSample = async (count, quality, rematch) => {
   if (driving) {
     for (let i = 0; i < count; i++) {
       ++ticks
-      stepRace(race, { me: { gas: true, boost: ticks > 90 && ticks < 185 } })
+      const ramp = track.ramps[0]
+      const steer =
+        me.s < 75 || me.s > ramp.s
+          ? 0
+          : Math.max(-1, Math.min(1, (ramp.x - me.x) * 0.46 + track.sample(me.s + 8).curvature * 26))
+      stepRace(race, { me: { gas: true, steer, boost: ticks > 90 && ticks < 185 } })
+      if (mode === 'jump' && me.air && me.lift > 2.5 && me.vy < 0) break
     }
     hud.update(race, me, ticks)
     world.render(1 / 60, race, me)
