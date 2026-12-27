@@ -461,6 +461,7 @@ export function createWorld(canvas, gpu) {
     lastEdit = editing
     lastMap = stage.revision
     invalid = false
+    if (!editing) studio?.hide()
     stage.hide(editing)
     if (editing) {
       game.visible = false
@@ -483,7 +484,6 @@ export function createWorld(canvas, gpu) {
       far = studio.draw(camera, showcase, controls, dt, calm)
       controls.direct = false
     } else {
-      studio?.hide()
       if (race) drive(race, me, stage.elapsed, dt)
       else paddock(stage.elapsed, dt)
       stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)

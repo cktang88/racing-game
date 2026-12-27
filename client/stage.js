@@ -11,14 +11,17 @@ import { wetReflections } from './wet-reflections.js'
 import { wetWeather } from './wet-weather.js'
 import { wetMirrors } from './wet-mirrors.js'
 
-function setEnvironment(scene, group, map) {
-  scene.environment = map
+// A slow network may finish a probe after the player has opened the
+// workshop. Only the visible circuit may change the scene environment.
+export function setEnvironment(scene, group, map = group.probe ?? group.environment) {
+  if (group.visible) scene.environment = map
   // Three.js takes intensity from the scene whenever material.envMap is null.
   // Use the same texture explicitly so smooth pools can reflect more sky
   // than the surrounding aggregate without also brightening the car paint.
   for (const mesh of group.children) {
     const m = mesh.material
     if (m?.name !== 'Standing water' && m?.name !== 'Wet asphalt') continue
+    if (m.envMap === map) continue
     m.envMap = map
     m.needsUpdate = true
   }
@@ -142,7 +145,9 @@ export function createStage(scene, skyLight, sun, software) {
     select,
     update,
     hide(value) {
+      if (group.visible === !value) return
       group.visible = !value
+      if (!value && !waiting) setEnvironment(scene, group)
     },
     reserveSigns(camera, occupied, width, height) {
       group.userData.reserveSigns(camera, occupied, width, height)

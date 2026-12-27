@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MeshStandardMaterial } from 'three'
+import { setEnvironment } from '../client/stage.js'
 import { localProbe, roadLight } from '../client/road-light.js'
 
 const stride = 384,
@@ -135,4 +136,28 @@ test('the opaque sampler agrees with the sRGB transfer function at every weight'
       }
     }
   }
+})
+
+test('a late wet road probe stays out of the workshop and takes over on return', () => {
+  const workshop = {},
+    panorama = {},
+    probe = {}
+  const scene = { environment: workshop }
+  const tiles = ['Wet asphalt', 'Standing water', 'Rail'].map(name => ({
+    material: new MeshStandardMaterial({ name })
+  }))
+  const group = { visible: false, children: tiles, environment: panorama, probe }
+  setEnvironment(scene, group)
+  assert.equal(scene.environment, workshop)
+  for (const t of tiles.slice(0, 2)) assert.equal(t.material.envMap, probe)
+  assert.equal(tiles[2].material.envMap, null)
+  const shader = tiles[0].material.version
+  group.visible = true
+  setEnvironment(scene, group)
+  assert.equal(scene.environment, probe)
+  assert.equal(tiles[0].material.version, shader)
+  delete group.probe
+  setEnvironment(scene, group)
+  assert.equal(scene.environment, panorama)
+  assert.equal(tiles[1].material.envMap, panorama)
 })
