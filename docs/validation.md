@@ -37,3 +37,14 @@ The reviewer forced a disconnect, paired keyboard and touch speed tests and insp
 - One local eight-driver test recorded 1,600 consecutive frame intervals with a 50.0 ms mean, 56.6 ms 95th percentile and 63.2 ms 99th percentile. JSON payloads averaged 66.3 kB/s per driver. `npm run test:network` measures one room on loopback. Internet latency, reverse proxy throughput and multi-room capacity are separate measurements.
 - The [sound review](audio-review.md) covers loudness, engine discontinuity, effect peaks and cue separation. The engine loop has a crossfade, and race music plays at a lower gain than menu music. A listening test on real phone speakers is still outstanding.
 - The production build and 33 automated tests passed. A non-root Docker run served the app, panorama, road map and music. Building inside the Cloud environment used its proxy CA as a temporary build secret for npm.
+
+### Timing under load
+
+A later run showed a 442.6 ms 99th percentile. The harness included eight extra arrivals when the server caught up. It now freezes each client's sample at 200 intervals and reports maximum event loop delay as well. Two repeat runs gave the following results.
+
+| Check | Mean | p95 | p99 | Longest gap | Max event loop delay | Missing snapshots |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First | 50.0 ms | 56.7 ms | 58.1 ms | 59.6 ms | 24.0 ms | 0 |
+| Second | 50.0 ms | 58.1 ms | 92.3 ms | 118.1 ms | 113.4 ms | 0 |
+
+The original long stall was intermittent and its cause remains unconfirmed. Both clients and server in this benchmark share a Node process. An event loop stall delays both. Local prediction is capped at 100 ms of snapshot age, so a long pause can be visible. Profile the intended host under realistic concurrent load before sizing a public deployment.
