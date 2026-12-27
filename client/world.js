@@ -245,6 +245,16 @@ export function createWorld(canvas,gpu) {
       particles.tick(c,model,dt)
       model.userData.field.visible=c.shield>0
       model.userData.shadow.visible=c.lift<.3
+      if(mine) {
+        // At the top of a jump we can be entirely above another car.
+        // Project our own silhouette so a name cannot cover the windscreen.
+        temp.copy(model.position)
+        temp.y+=.8+model.userData.rideHeight
+        temp.applyMatrix4(camera.matrixWorldInverse)
+        const u=.5*innerHeight*camera.projectionMatrix.elements[5]/Math.max(1,-temp.z-1.4)
+        temp.applyMatrix4(camera.projectionMatrix)
+        occupied.push({x:(temp.x+1)*innerWidth*.5,y:(1-temp.y)*innerHeight*.5,w:u*1.2,h:u*.96})
+      }
       if(!mine && gap>1 && gap<56) {
         temp.copy(model.position)
         temp.y+=2.05
