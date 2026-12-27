@@ -236,7 +236,7 @@ function controls(room, id, data, now) {
   }
 }
 
-export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
+export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
   const rooms = new Map()
   // Tokens stay on the private connection and never enter a race or lobby packet.
   const reservations = new Map()
@@ -369,9 +369,9 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
     onSocket?.(ws)
     ws.id = randomUUID().slice(0, 12)
     ws.token = randomUUID()
-    ws.alive = true
+    ws.unanswered = 0
     ws.on('pong', () => {
-      ws.alive = true
+      ws.unanswered = 0
     })
     ws.on('error', () => ws.terminate())
     ws.on('close', () => leave(ws, true))
@@ -478,9 +478,11 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
   }, 8)
   const keepalive = setInterval(() => {
     for (const ws of sockets.clients) {
-      if (!ws.alive) ws.terminate()
+      // One stalled network or event-loop turn can delay a good client’s
+      // reply. Require two unanswered probes before transferring a seat.
+      if (ws.unanswered >= 2) ws.terminate()
       else {
-        ws.alive = false
+        ws.unanswered++
         ws.ping()
       }
     }

@@ -394,6 +394,29 @@ test(
   }
 )
 
+test('missing a single pong keeps both the lobby seat and hosting rights', limit, async t => {
+  const { rooms, client } = await setup(t, { heartbeatMs: 375 })
+  const host = await client({ autoPong: false })
+  let sent = 0
+  host.ws.on('ping', data => {
+    if (++sent > 1) host.ws.pong(data)
+  })
+  host.send('create')
+  const { code } = await host.next('lobby')
+  const guest = await client()
+  guest.send('join', { code })
+  await guest.next('lobby')
+  await host.next('lobby')
+  const replies = on(host.ws, 'ping', { close: ['close'] })
+  for await (const _ of replies) if (sent >= 4) break
+  assert.ok(sent >= 4, 'host lost its seat after just one missed reply')
+  const room = rooms.get(code)
+  assert.equal(room.away.size, 0)
+  assert.equal([...room.members][0].id, host.id)
+  host.send('start')
+  assert.equal((await guest.next('grid')).race.cars[0].id, host.id)
+})
+
 test('a silent lobby host times out and guests see the reservation and its expiry', limit, async t => {
   const { rooms, client } = await setup(t, { heartbeatMs: 350 })
   const host = await client({ autoPong: false })

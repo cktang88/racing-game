@@ -39,7 +39,7 @@ race.example.com {
 }
 ```
 
-For other proxies, preserve the public `Host` including any nonstandard port. Forward HTTP/1.1 upgrades with the `Upgrade` and `Connection` headers on exactly `/race`. A 90-second idle timeout leaves room for the four-second heartbeat. Keep that path out of proxy caches. The production content policy allows the same-host socket, game modules, local worker, audio, fonts and inline styles.
+For other proxies, preserve the public `Host` including any nonstandard port. Forward HTTP/1.1 upgrades with the `Upgrade` and `Connection` headers on exactly `/race`. A 90-second idle timeout leaves room for a heartbeat every 2.5 seconds. Keep that path out of proxy caches. The production content policy allows the same-host socket, game modules, local worker, audio, fonts and inline styles.
 
 ## Operations and release checks
 
