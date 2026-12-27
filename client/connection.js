@@ -119,8 +119,14 @@ export function raceConnection({ open, receive, offline, now = () => performance
     }
     receive(data)
   }
+  let checkedAt = now()
   function poll(visible = true) {
     const t = now()
+    // During shader compilation, device sleep or a throttled background
+    // tab, a frame can already be queued ahead of its JS message callback.
+    // Give the transport a chance to answer a fresh probe on return.
+    if (t - checkedAt > 1200) last = Math.max(last, t - 800)
+    checkedAt = t
     if (!socket) {
       if (t < next) return
       const ws = (socket = open())
