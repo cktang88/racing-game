@@ -57,6 +57,7 @@ function controls(root) {
 
 function key(el) {
   const d = el.dataset
+  if (d.bay) return d.bay
   if (d.act)
     return (
       d.act + (el.classList.contains('val') ? '-value' : el.classList.contains('action') ? '-action' : '')
@@ -139,6 +140,7 @@ function initial(items, screen) {
 
 export function createGamepad({
   change = () => {},
+  look = () => {},
   start = () => {},
   back = () => {},
   wake = () => {},
@@ -160,7 +162,8 @@ export function createGamepad({
     cursor,
     lastDir = 0,
     repeatAt = 0,
-    retryAt = 0
+    retryAt = 0,
+    lastPoll = 0
   let feedback,
     nextPulse = 0,
     editing
@@ -291,7 +294,10 @@ export function createGamepad({
       const mask = buttons(pad, same ? previous : 0)
       const x = axis(pad.axes[0]),
         y = axis(pad.axes[1])
-      const busy = !!mask || Math.max(Math.abs(x), Math.abs(y)) > DEAD
+      const looking =
+        doc.body.dataset.view === 'garage' &&
+        Math.max(Math.abs(axis(pad.axes[2])), Math.abs(axis(pad.axes[3]))) > DEAD
+      const busy = !!mask || looking || Math.max(Math.abs(x), Math.abs(y)) > DEAD
       const neutral = known.has(i) && known.get(i) === pad.id
       if (busy) known.delete(i)
       else known.set(i, pad.id)
@@ -330,6 +336,8 @@ export function createGamepad({
   }
 
   function poll(time = performance.now()) {
+    const elapsed = Math.max(0, Math.min(time - lastPoll, 75)) / 1000
+    lastPoll = time
     const next = doc && !doc.hidden && doc.hasFocus?.() !== false && choose(time)
     if (!next) {
       if (current) {
@@ -402,6 +410,12 @@ export function createGamepad({
       return
     }
 
+    if (mode === 'garage' && !switched) {
+      const rx = steering(axis(next.pad.axes[2])),
+        ry = steering(axis(next.pad.axes[3]))
+      const zoom = Number(!!(held & RT)) - Number(!!(held & LT))
+      if (rx || ry || zoom) look(rx * elapsed * 3.3, ry * elapsed * 2.7, Math.exp(zoom * elapsed * 1.09))
+    }
     const dir = direction(held, dx, dy, lastDir)
     const action = pressed & (A | B | LB | RB | START)
     const step = dir && (dir !== lastDir || time >= repeatAt)

@@ -416,3 +416,32 @@ test('race hints follow the active controller, keyboard and disconnect', () => {
   step()
   assert.equal(pad.active, false)
 })
+
+test('right stick and triggers inspect a parked car without steering, including after a dialog', () => {
+  const calls = []
+  const { first, doc, dialog, changes, step, press } = fixture({ look: (...args) => calls.push(args) })
+  doc.body.dataset.view = 'garage'
+  step()
+  first.axes[2] = 0.88
+  first.axes[3] = -0.4
+  press(7)
+  assert.equal(calls.length, 1)
+  assert.ok(calls[0][0] > 0 && calls[0][1] < 0 && calls[0][2] > 1)
+  assert.equal(changes.length, 0)
+  dialog.open = true
+  step()
+  step()
+  assert.equal(calls.length, 1)
+  dialog.open = false
+  press()
+  press(6)
+  assert.ok(calls.at(-1)[2] < 1)
+  doc.body.dataset.view = 'race'
+  first.set()
+  step()
+  const before = calls.length
+  const state = press(7)
+  assert.equal(state.gas, true)
+  assert.equal(state.steer, 0)
+  assert.equal(calls.length, before)
+})
