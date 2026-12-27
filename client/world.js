@@ -2,6 +2,7 @@ import { tireEffects } from './effects.js'
 import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
 import * as T from 'three'
 import { trackFor } from '../shared/track.js'
+import { marks } from './pickups.js'
 import { ITEMS } from '../shared/sim.js'
 import { createCar } from './car.js'
 import { createStage } from './stage.js'
@@ -30,16 +31,9 @@ function icon(type) {
     c.stroke()
     c.shadowBlur = 0
     c.fillStyle = '#fff'
-    c.fill(
-      new Path2D(
-        {
-          bolt: 'M-9 -57 L-38 9 H-6 L-17 56 L41 -14 H9 L26 -57Z',
-          turbo: 'M-42 22 L0 -7 L42 22 V49 L0 22 L-42 49Z M-42 -22 L0 -51 L42 -22 V5 L0 -22 L-42 5Z',
-          mine: 'M-19 -27 L-8 -54 L5 -28 L35 -38 L28 -10 L57 6 L27 15 L28 46 L0 30 L-24 50 L-27 18 L-56 12 L-33 -9 L-43 -37Z',
-          shield: 'M-38 -32 L0 -50 L38 -32 Q39 24 0 51 Q-39 24 -38 -32 M-25 -23 Q-23 13 0 34 V-35Z'
-        }[type]
-      )
-    )
+    c.scale(4.48, 4.48)
+    c.translate(-12, -12)
+    c.fill(new Path2D(marks[type]), 'evenodd')
   })
   return new T.SpriteMaterial({ map, transparent: true, depthWrite: false })
 }

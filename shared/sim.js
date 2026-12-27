@@ -1,50 +1,28 @@
 import { traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
 import { resolveCars } from './contacts.js'
-import {
-  limitsAt,
-  pickupRows,
-  onBoundary,
-  makeObstacles,
-  contactCourse,
-  advanceAlong,
-  routeGuide
-} from './course.js'
+import { limitsAt, onBoundary, makeObstacles, contactCourse, advanceAlong, routeGuide } from './course.js'
 
 export const GRID = 8
 export const LAPS = 2
 export const DT = 1 / 60
 export const COLORS = ['#ffad05', '#f33936', '#00b9f2', '#ab62ff', '#e9eeef', '#8fd520', '#fe4185', '#1c283b']
-export const POWERS = {
-  pack: { name: 'Pack Leader', description: 'Gain speed near other racers.' },
-  pursuit: { name: 'Pursuit', description: 'Recharge boost faster when behind.' },
-  flow: { name: 'Flow', description: 'Earn stronger boosts from drifting.' }
-}
-export const ITEMS = {
-  bolt: { name: 'Bolt', color: '#ff4b47', description: 'Fire a tracking shot down your lane.' },
-  mine: { name: 'Mine', color: '#b66bff', description: 'Drop a trap behind you.' },
-  shield: { name: 'Shield', color: '#19dcff', description: 'Block one hit for 4 seconds.' },
-  turbo: { name: 'Turbo', color: '#ddff39', description: 'Get 1.6 seconds of free boost.' }
-}
+import {
+  modelFor,
+  powerFor,
+  MODELS,
+  recordEvent as emit,
+  surroundings,
+  drivingTrait,
+  onLanding
+} from './powers.js'
+import { LANES, makePickups, collect, advanceItems, useItems } from './items.js'
+export { MODELS, POWERS } from './powers.js'
+export { ITEMS } from './items.js'
 export const { pads: PADS, ramps: RAMPS, dirt: MUD } = TRACKS.lido
-export const MODELS = ['pack', 'pursuit', 'flow']
-
-const LANES = [-5.25, 0, 5.25]
 const PILOTS = ['Luca', 'Nova', 'Jett', 'Remi', 'Sol', 'Kira', 'Enzo', 'Aya']
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n))
 const decay = (n, dt) => Math.max(0, n - dt)
-function makePickups(track) {
-  const types = Object.keys(ITEMS)
-  const pickups = []
-  for (const [row, s] of pickupRows[track.id].entries()) {
-    LANES.forEach((x, lane) => {
-      const type = types[(row + lane * (row % 2 ? 3 : 1)) % types.length]
-      pickups.push({ id: pickups.length, s, x, type, cooldown: 0 })
-    })
-  }
-  return pickups
-}
-
 function standings(cars) {
   const sorted = [...cars].sort((a, b) => (a.finish ?? Infinity) - (b.finish ?? Infinity) || b.s - a.s)
   sorted.forEach((car, index) => {
@@ -64,12 +42,8 @@ export function createRace(players = [], trackId = 'lido') {
     decal: player.decal,
     name: player.name,
     color: player.color || COLORS[i],
-    model: MODELS.includes(player.model)
-      ? player.model
-      : MODELS.includes(player.power)
-        ? player.power
-        : 'pack',
-    power: Object.hasOwn(POWERS, player.power) ? player.power : 'pack',
+    model: modelFor(player),
+    power: powerFor(player),
     bot: false
   }))
   const paints = COLORS.filter(color => !pilots.some(p => p.color === color))
@@ -90,13 +64,25 @@ export function createRace(players = [], trackId = 'lido') {
       name: PILOTS[i],
       color: paints.shift(),
       model: MODELS[i % 3],
-      power: MODELS[i % 3],
+      power: ['pack', 'pursuit', 'vault', 'relay', 'flow', 'rebound', 'magnet', 'trail'][i],
       bot: true
     }
     return {
       ...pilot,
       track: track.id,
       route: 0,
+      stats: { passes: 0, pickups: 0, hits: 0, struck: 0, blocks: 0, jumps: 0, drifts: 0, cuts: 0, laps: [] },
+      powerTimer: 0,
+      powerCooldown: 0,
+      meter: 0,
+      passLap: 0,
+      ahead: 0,
+      passed: 0,
+      borrowed: false,
+      phase: 0,
+      oil: 0,
+      rampFlight: false,
+      hopFlight: false,
       crash: 0,
       scrape: 0,
       impactCooldown: 0,
@@ -146,24 +132,6 @@ export function createRace(players = [], trackId = 'lido') {
   }
 }
 
-function emit(race, type, car, item, attacker) {
-  race.events.push({ id: ++race.sequence, time: race.time, type, car: car.id, item, attacker })
-}
-
-function proximity(car, rivals, leader, track) {
-  let near = false
-  car.drafting = false
-  for (const other of rivals) {
-    if (other === car || car.route !== other.route || other.finish !== null) continue
-    const ds = track.gap(other.s - car.s) * (car.route ? track.sample(car.s, 0, car.route).rate : 1)
-    const dx = Math.abs(other.x - car.x)
-    if (ds * ds + dx * dx < 12 * 12) near = true
-    if (car.v > 14 && ds > 3 && ds < 45 && dx < 3.6) car.drafting = true
-  }
-  if (car.power === 'pack') car.active = near
-  if (car.power === 'pursuit') car.active = leader - car.s > 8
-}
-
 // Height and pitch are relative to the road. Use the same ballistic arc on
 // sloped sections, and ease the nose level just before the wheels touch down.
 function jump(car, previous, dt, track) {
@@ -188,6 +156,7 @@ function jump(car, previous, dt, track) {
     car.air = (car.vy + Math.sqrt(car.vy ** 2 + 2 * gravity * car.lift)) / gravity
     car.turbo = Math.max(car.turbo, 1.1)
     car.boosting = true
+    car.rampFlight = true
     return 'jump'
   }
   // Leaving a ramp sideways produces a short natural drop without turbo.
@@ -205,7 +174,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const steer = clamp(Number(input.steer) || 0, -1, 1)
   car.steer += (steer - car.steer) * (1 - Math.exp(-16 * dt))
   car.braking = !!input.brake
-  for (const timer of ['hit', 'shield', 'turbo', 'immunity', 'railTime', 'crash']) {
+  for (const timer of ['hit', 'shield', 'turbo', 'immunity', 'railTime', 'crash', 'phase', 'oil']) {
     car[timer] = decay(car[timer] || 0, dt)
   }
 
@@ -220,23 +189,25 @@ export function predictCar(car, input = {}, dt = DT, context) {
   }
   car.driftTime = car.drifting ? car.driftTime + dt : 0
 
-  const useBoost =
-    !car.turbo && !car.hit && !car.braking && input.boost && car.boost >= (car.boosting ? 0.01 : 6)
-  car.boosting = !!((useBoost || car.turbo) && !car.braking)
-  const pursuit = car.active && car.power === 'pursuit'
-  const regen = 3.2 + (car.drafting ? 5 : 0) + (pursuit ? 4.5 : 0)
-  const charge = car.drifting ? (flow ? 13 : 8) : 0
-  car.boost = clamp(car.boost + ((useBoost ? -32 : regen) + charge) * dt, 0, 100)
-
-  const cruise =
-    50 + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : 0) + (car.power === 'pack' && car.active ? 2.4 : 0)
-  const pace = car.bot ? (input.pace ?? 1) : 1
   car.muddy =
     !car.air &&
     !car.route &&
     track.dirt.some(p => Math.abs(gap(p.s - car.s)) < 9 && Math.abs(p.x - car.x) < 2.5)
+  const bog = car.muddy && car.power !== 'trail'
+  const bonus = drivingTrait(car, k, dt, context?.notify)
+  const useBoost =
+    !car.turbo && !car.hit && !car.braking && input.boost && car.boost >= (car.boosting ? 0.01 : 6)
+  car.boosting = !!((useBoost || car.turbo) && !car.braking)
+  const pursuit = car.active && car.power === 'pursuit'
+  const regen =
+    3.2 + (car.drafting ? 5 : 0) + (pursuit ? 4.5 : 0) + (car.active && car.power === 'relay' ? 10 : 0)
+  const charge = car.drifting ? (flow ? 13 : 8) : 0
+  car.boost = clamp(car.boost + ((useBoost ? -32 : regen) + charge) * dt, 0, 100)
+
+  const cruise = 50 + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : 0) + bonus
+  const pace = car.bot ? (input.pace ?? 1) : 1
   const target =
-    (cruise * pace * (car.muddy ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1) +
+    (cruise * pace * (bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1) +
       (car.boosting ? 15 : 0)) *
     (onRail ? 0.92 : 1) *
     (car.hit ? 0.78 : 1)
@@ -244,14 +215,16 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const oldSpeed = car.v
   car.v = car.braking
     ? decay(car.v, 36 * dt)
-    : car.v + clamp(target - car.v, (car.muddy ? -38 : -25) * dt, acceleration * dt)
+    : car.v + clamp(target - car.v, (bog ? -38 : -25) * dt, acceleration * dt)
 
   // Shorten the line on the inside edge, bounded on tight corners.
   traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip, routeGuide(car, track))
   car.x += car.vx * dt
   const previous = car.s
   const crossing = advanceAlong(car, car.v * dt, track, point)
+  const wasAir = car.air > 0
   const launched = jump(car, previous, dt, track)
+  if (wasAir && !car.air) onLanding(car, context?.notify)
   contactCourse(car, track, dt, context)
   if (crossing) return crossing
   if (launched) return launched
@@ -265,86 +238,6 @@ export function predictCar(car, input = {}, dt = DT, context) {
     return 'pad'
   }
   if (release) return 'drift'
-}
-
-function useItem(race, car) {
-  const type = car.item
-  car.item = null
-  emit(race, 'use', car, type)
-  if (type === 'turbo') car.turbo = 1.6
-  if (type === 'shield') car.shield = 4
-  if (type === 'mine' || type === 'bolt') {
-    const bolt = type === 'bolt'
-    race.projectiles.push({
-      id: ++race.sequence,
-      type,
-      owner: car.id,
-      route: car.route,
-      s: car.s + (bolt ? 2.8 : -3.5),
-      x: car.x,
-      v: bolt ? 102 : 0,
-      life: bolt ? 2.3 : 7
-    })
-  }
-}
-
-function collect(race, sorted) {
-  const { gap } = trackFor(race.track)
-  for (const car of sorted) {
-    if (car.route || car.item || car.air || car.finish !== null) continue
-    const pickup = race.pickups.find(
-      p => !p.cooldown && Math.abs(gap(p.s - car.s)) < 2.1 && Math.abs(p.x - car.x) < 1.85
-    )
-    if (pickup) {
-      pickup.cooldown = 0.55
-      car.item = pickup.type
-      emit(race, 'pickup', car, pickup.type)
-    }
-  }
-}
-
-function projectiles(race, dt) {
-  const track = trackFor(race.track),
-    { gap } = track
-  race.projectiles = race.projectiles.filter(p => {
-    p.life -= dt
-    if (p.life <= 0) return false
-    let closest = 95
-    let target = null
-    for (const car of race.cars) {
-      if (car.route !== (p.route || 0) || car.id === p.owner || car.air || car.finish !== null) continue
-      const ds = gap(car.s - p.s)
-      const dx = car.x - p.x
-      if (Math.abs(ds) < 2.5 && Math.abs(dx) < 1.65) {
-        // A second attack during hit recovery is absorbed. Never stun-lock.
-        if (car.immunity) return false
-        if (car.shield) {
-          car.shield = 0
-          car.immunity = 0.7
-          emit(race, 'block', car, p.type, p.owner)
-        } else {
-          car.v *= 0.73
-          car.long = -36
-          car.hit = 0.55
-          car.immunity = 1.55
-          car.turbo = 0
-          car.boosting = false
-          emit(race, 'hit', car, p.type, p.owner)
-        }
-        return false
-      }
-      if (ds > 0 && ds < closest && Math.abs(dx) < 5.5) {
-        closest = ds
-        target = car
-      }
-    }
-    if (p.type === 'bolt' && target) {
-      // Less lateral authority than a car so a late sidestep works.
-      p.x += clamp(target.x - p.x, -6 * dt, 6 * dt)
-    }
-    if (p.v) advanceAlong(p, p.v * dt, track)
-    return true
-  })
 }
 
 function botInput(race, car, i) {
@@ -369,7 +262,14 @@ function botInput(race, car, i) {
   }
   for (const p of race.projectiles) {
     const ds = gap(p.s - car.s)
-    if (i % 3 && p.type === 'mine' && ds > 0 && ds < 28 && Math.abs(p.x - aim) < 2) {
+    if (
+      i % 3 &&
+      (p.type === 'mine' || p.type === 'slick') &&
+      car.route === p.route &&
+      ds > 0 &&
+      ds < 28 &&
+      Math.abs(p.x - aim) < 2
+    ) {
       aim += p.x > 0 ? -3 : 3
     }
   }
@@ -425,20 +325,40 @@ export function stepRace(race, inputs = {}, dt = DT) {
   }
   const context = { obstacles, notify }
   const leader = Math.max(...cars.map(c => Math.min(c.s, END)))
-  for (const car of cars) proximity(car, cars, leader, track)
-  for (const [i, car] of cars.entries()) {
+  for (const car of cars) surroundings(car, cars, leader, track, dt, notify)
+  const requests = []
+  const controls = cars.map((car, i) => {
     const finished = car.finish !== null
     const input = finished
       ? { steer: clamp(-car.x * 0.2, -1, 1) }
       : car.bot
         ? botInput(race, car, i)
         : inputs[car.id] || {}
-    if (input.use && !car.using && car.item) useItem(race, car)
+    if (input.use && !car.using && car.item) requests.push({ car, item: car.item })
     car.using = !!input.use
+    return input
+  })
+  if (requests.length) useItems(race, requests, notify, track)
+  for (let i = 0; i < cars.length; i++) {
+    const car = cars[i],
+      input = controls[i]
+    const finished = car.finish !== null
     const previous = car.s
     car.previousS = previous
     const reward = predictCar(car, input, dt, context)
-    if (reward) emit(race, reward, car)
+    if (!finished && reward) {
+      emit(race, reward, car)
+      if (reward === 'jump') car.stats.jumps++
+      if (reward === 'drift') car.stats.drifts++
+      if (reward === 'merge') car.stats.cuts++
+    }
+    const next = (car.stats.laps.length + 1) * track.length
+    if (!finished && car.s >= next) {
+      const time = race.time - (dt * (car.s - next)) / Math.max(0.0001, car.s - previous)
+      const preceding = car.stats.laps.reduce((acc, n) => acc + n, 0)
+      car.stats.laps.push(time - preceding)
+      if (next < END) emit(race, 'lap', car)
+    }
     if (!finished && car.s >= END) {
       // Preserve sub-tick margins in close finishes.
       car.finish = race.time - (dt * (car.s - END)) / (car.s - previous)
@@ -446,6 +366,6 @@ export function stepRace(race, inputs = {}, dt = DT) {
     }
   }
   resolveCars(cars, dt, notify, limitsAt, track.length)
-  collect(race, standings(cars))
-  projectiles(race, dt)
+  collect(race, standings(cars), notify)
+  advanceItems(race, dt, notify)
 }

@@ -26,14 +26,14 @@ export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0) {
     c.steer * (c.drifting ? 6.7 : 10) - outward - guide + divider * (1 - Math.abs(c.steer) * 0.65)
   const slip = demand * speed - c.vx
   const frontWeight = clamp(0.5 - accel * 0.003, 0.4, 0.6)
-  const grip = c.muddy ? 0.56 : c.air ? 0.38 : 1.25 * surfaceGrip
+  const grip = c.air ? 0.38 : c.oil ? 0.31 : c.muddy && c.power !== 'trail' ? 0.56 : 1.25 * surfaceGrip
   const front = axle(slip, 68 * grip)
   const rear = axle(slip, c.drifting ? 38 : 60 * grip)
   const lateral = frontWeight * front + (1 - frontWeight) * rear
   c.vx += (lateral * (1 - Math.exp(-11 * dt))) / 11
   // Turning into a slide progressively breaks rear grip. Relax yaw with a
   // damped moment so releasing the button does not instantly snap straight.
-  const driftAngle = c.drifting ? c.steer * 0.32 : 0
+  const driftAngle = c.oil ? Math.sin((1.05 - c.oil) * 8) * c.oil * 0.21 : c.drifting ? c.steer * 0.32 : 0
   const target = Math.atan2(c.vx, Math.max(20, c.v)) + 0.04 * c.steer * speed + driftAngle
   const steps = Math.max(1, Math.ceil(dt * 60)),
     h = dt / steps

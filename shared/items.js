@@ -1,0 +1,233 @@
+import { advanceAlong, limitsAt, pickupRows } from './course.js'
+import { CUT_CENTER, trackFor } from './track.js'
+import { onAttack, onPickup, onUse, recordEvent as emit } from './powers.js'
+
+export const ITEMS = {
+  bolt: { name: 'Bolt', color: '#ff4b47', description: 'Fire a tracking shot. Dodge with a late sidestep.' },
+  mine: { name: 'Mine', color: '#c083ff', description: 'Leave a seven-second trap behind you.' },
+  shield: { name: 'Shield', color: '#19dcff', description: 'Block one hit in the next four seconds.' },
+  turbo: { name: 'Turbo', color: '#ddff39', description: 'Get 1.6 seconds of free boost.' },
+  volley: { name: 'Volley', color: '#ff8540', description: 'Fire three shots in a fan.' },
+  pulse: {
+    name: 'Pulse',
+    color: '#fc61b3',
+    description: 'Push rivals and destroy hostile shots within 16 m.'
+  },
+  slick: {
+    name: 'Oil slick',
+    color: '#a992ff',
+    description: 'Lay a wide patch of oil to make pursuers slide.'
+  },
+  hop: { name: 'High jump', color: '#ffc642', description: 'Jump over rivals and traps. Boost on landing.' },
+  siphon: {
+    name: 'Siphon',
+    color: '#59efad',
+    description: 'Steal up to 24 boost with a fast tracking dart.'
+  },
+  phase: {
+    name: 'Phase',
+    color: '#68afff',
+    description: 'Pass through cars, obstacles and shots for 2.7 s.'
+  },
+  wave: { name: 'Backfire', color: '#ff6893', description: 'Launch a wide disc backward at your pursuers.' },
+  cell: { name: 'Battery', color: '#6aff6c', description: 'Bank 42 boost to spend when you choose.' }
+}
+
+// All three choices are known in advance. No positions or random rolls.
+// Every row includes at least one way to gain speed or protect your line.
+const choices = [
+  ['bolt', 'shield', 'mine'],
+  ['turbo', 'volley', 'pulse'],
+  ['slick', 'hop', 'siphon'],
+  ['phase', 'wave', 'cell'],
+  ['mine', 'turbo', 'bolt'],
+  ['pulse', 'phase', 'volley'],
+  ['hop', 'siphon', 'shield'],
+  ['cell', 'wave', 'slick'],
+  ['volley', 'turbo', 'shield'],
+  ['bolt', 'hop', 'pulse']
+]
+export const LANES = [-5.25, 0, 5.25]
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+export function makePickups(track) {
+  const pickups = []
+  const offset = { lido: 0, caldera: 2, nami: 3 }[track.id]
+  for (const [row, s] of pickupRows[track.id].entries()) {
+    LANES.forEach((x, lane) => {
+      const type = choices[(row + offset) % choices.length][(lane + offset) % 3]
+      pickups.push({ id: pickups.length, s, x, type, cooldown: 0 })
+    })
+  }
+  return pickups
+}
+
+export function collect(race, sorted, notify) {
+  const { gap } = trackFor(race.track)
+  for (const car of sorted) {
+    if (car.route || car.item || car.air || car.finish !== null) continue
+    const reach = car.power === 'magnet' ? 2.8 : 1.85
+    let best = reach,
+      pickup = null
+    for (const p of race.pickups) {
+      if (p.cooldown || Math.abs(gap(p.s - car.s)) >= 2.1) continue
+      const d = Math.abs(p.x - car.x)
+      if (d < best) {
+        pickup = p
+        best = d
+      }
+    }
+    if (!pickup) continue
+    pickup.cooldown = 0.55
+    car.item = pickup.type
+    emit(race, 'pickup', car, pickup.type)
+    onPickup(car, notify)
+  }
+}
+
+function strike(race, car, owner, type, side, notify) {
+  if (car.immunity || car.phase || car.finish !== null) return
+  const attacker = race.cars.find(c => c.id === owner)
+  if (car.shield) {
+    car.shield = 0
+    car.immunity = 0.7
+    car.stats.blocks++
+    emit(race, 'block', car, type, owner)
+    return
+  }
+  const slick = type === 'slick',
+    siphon = type === 'siphon',
+    pulse = type === 'pulse'
+  if (siphon) {
+    const cost = Math.min(24, car.boost)
+    car.boost -= cost
+    if (attacker) attacker.boost = Math.min(100, attacker.boost + cost)
+  }
+  car.v *= siphon ? 0.93 : pulse || slick ? 0.86 : type === 'volley' || type === 'wave' ? 0.8 : 0.73
+  car.long = -36
+  car.hit = siphon ? 0.2 : slick ? 0.34 : 0.55
+  car.immunity = 1.55
+  car.turbo = 0
+  car.boosting = false
+  car.stats.struck++
+  if (pulse || slick) {
+    const d = Math.sign(side) || (car.x > 0 ? -1 : 1)
+    car.vx = clamp(car.vx + d * (slick ? 6 : 7.5), -15, 15)
+    car.yawRate += d * (slick ? 3.1 : 1.8)
+    if (slick) car.oil = 1.05
+  }
+  emit(race, 'hit', car, type, owner)
+  onAttack(attacker, notify)
+}
+const attacks = {
+  mine: { speed: 0, life: 7 },
+  slick: { speed: 0, life: 5.5 },
+  bolt: { speed: 102, life: 2.3, tracking: 6 },
+  siphon: { speed: 120, life: 1.9, tracking: 7.2 },
+  volley: { speed: 102, life: 1.7 },
+  wave: { speed: -40, life: 1.65 }
+}
+function launch(race, car, track, type, vx = 0) {
+  const { speed: v, life } = attacks[type]
+  const p = { id: ++race.sequence, type, owner: car.id, s: car.s, x: car.x, route: car.route, v, vx, life }
+  if (v > 0) advanceAlong(p, 2.8, track)
+  else back(p, 3.5, track)
+  race.projectiles.push(p)
+}
+function back(p, distance, track) {
+  p.s -= distance / (p.route ? track.sample(p.s, 0, p.route).rate : 1)
+  if (p.route) {
+    const cut = track.cuts[p.route - 1]
+    if (track.local(p.s) < cut.start) {
+      p.x += cut.side * CUT_CENTER
+      p.route = 0
+    }
+  }
+}
+
+function use(race, car, type, track, notify) {
+  car.item = null
+  emit(race, 'use', car, type)
+  switch (type) {
+    case 'turbo':
+      car.turbo = Math.min(2.9, car.turbo + 1.6)
+      break
+    case 'shield':
+      car.shield = 4
+      break
+    case 'cell':
+      car.boost = Math.min(100, car.boost + 42)
+      break
+    case 'phase':
+      car.phase = 2.7
+      break
+    case 'hop': {
+      // Re-launch from the current height if the button is hit just before
+      // a landing. Never let a chain of hops invalidate track clearance.
+      car.vy = Math.sqrt(Math.max(0, 2 * 22 * (3.25 - car.lift)))
+      car.air = (car.vy + Math.sqrt(car.vy ** 2 + 44 * car.lift)) / 22
+      car.hopFlight = true
+      break
+    }
+    case 'pulse': {
+      const scale = car.route ? track.sample(car.s, 0, car.route).rate : 1
+      const inside = p =>
+        p.route === car.route && (track.gap(p.s - car.s) * scale) ** 2 + (p.x - car.x) ** 2 < 16 * 16
+      race.projectiles = race.projectiles.filter(p => p.owner === car.id || !inside(p))
+      for (const rival of race.cars) {
+        if (rival !== car && inside(rival)) strike(race, rival, car.id, type, rival.x - car.x, notify)
+      }
+      break
+    }
+    case 'volley':
+      launch(race, car, track, type, -5.5)
+      launch(race, car, track, type, 5.5)
+      launch(race, car, track, type)
+      break
+    default:
+      launch(race, car, track, type)
+  }
+  onUse(race, car, type, notify, track)
+}
+
+// Resolve defensive choices on the same tick ahead of area attacks,
+// regardless of the player's grid slot.
+export function useItems(race, requests, notify, track) {
+  for (const use of requests) if (use.item !== 'pulse') useItem(use)
+  for (const use of requests) if (use.item === 'pulse') useItem(use)
+  function useItem({ car, item }) {
+    use(race, car, item, track, notify)
+  }
+}
+export function advanceItems(race, dt, notify) {
+  const track = trackFor(race.track)
+  race.projectiles = race.projectiles.filter(p => {
+    p.life -= dt
+    if (p.life <= 0) return false
+    let closest = 95,
+      target = null
+    const route = p.route || 0,
+      rate = route ? track.sample(p.s, 0, route).rate : 1
+    const radius = p.type === 'slick' ? 2.45 : p.type === 'wave' ? 2.7 : 1.65
+    const tracking = attacks[p.type].tracking
+    for (const car of race.cars) {
+      if (car.id === p.owner || car.route !== route || car.air || car.phase || car.finish !== null) continue
+      const ds = track.gap(car.s - p.s) * rate,
+        dx = car.x - p.x
+      if (Math.abs(ds) < (p.type === 'slick' ? 4.15 : 2.5) && Math.abs(dx) < radius) {
+        strike(race, car, p.owner, p.type, dx, notify)
+        return false
+      }
+      if (tracking && ds > 0 && ds < closest && Math.abs(dx) < 5.5) {
+        closest = ds
+        target = car
+      }
+    }
+    if (!p.v) return true
+    if (target) p.x += clamp(target.x - p.x, -tracking * dt, tracking * dt)
+    if (p.vx) p.x += p.vx * dt
+    if (p.v < 0) back(p, -p.v * dt, track)
+    else advanceAlong(p, p.v * dt, track)
+    const limits = limitsAt(p, track)
+    return p.x >= (limits?.left ?? -7.95) - 0.66 && p.x <= (limits?.right ?? 7.95) + 0.66
+  })
+}

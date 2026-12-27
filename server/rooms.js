@@ -98,6 +98,14 @@ function frame(room) {
       crash: round(c.crash),
       tireS: c.tireS ?? null,
       immunity: round(c.immunity),
+      phase: round(c.phase),
+      oil: round(c.oil),
+      meter: round(c.meter),
+      powerTimer: round(c.powerTimer),
+      powerCooldown: round(c.powerCooldown),
+      rampFlight: c.rampFlight,
+      hopFlight: c.hopFlight,
+      stats: done ? c.stats : undefined,
       x: round(c.x),
       v: round(c.v),
       vx: round(c.vx),
@@ -186,7 +194,7 @@ function controls(room, id, data, now) {
   }
 }
 
-export function connectRaces(server, { heartbeatMs = 4000 } = {}) {
+export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
   const rooms = new Map()
   // Tokens stay on the private connection and never enter a race or lobby packet.
   const reservations = new Map()
@@ -293,6 +301,7 @@ export function connectRaces(server, { heartbeatMs = 4000 } = {}) {
     joinLobby(room)
   }
   sockets.on('connection', ws => {
+    onSocket?.(ws)
     ws.id = randomUUID().slice(0, 12)
     ws.token = randomUUID()
     ws.alive = true

@@ -1,0 +1,309 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createRace, stepRace, DT, POWERS, ITEMS, MODELS } from '../shared/sim.js'
+import { TRACKS, CUT_CENTER, CUT_WIDTH } from '../shared/track.js'
+import { advanceAlong, limitsAt } from '../shared/course.js'
+import { drivingTrait, surroundings, onPickup, onLanding, onAttack } from '../shared/powers.js'
+
+function grid(powers, track = 'lido') {
+  const race = createRace(
+    powers.map((power, i) => ({ power, id: 'p' + i, model: 'pursuit' })),
+    track
+  )
+  race.cars.length = powers.length
+  race.cars.forEach((c, i) => Object.assign(c, { x: 0, s: i * 12, v: 45 }))
+  return race
+}
+const play = (race, count, inputs = {}) => {
+  for (let i = 0; i < count; i++) stepRace(race, inputs)
+}
+
+test('factory profiles still work and every car can equip every trait', () => {
+  assert.equal(Object.keys(POWERS).length, 15)
+  for (const model of MODELS) {
+    const factory = createRace([{ id: 'a', power: model }]).cars[0]
+    assert.equal(factory.model, model)
+    assert.equal(factory.power, model)
+    for (const power of Object.keys(POWERS)) {
+      const c = createRace([{ id: 'a', model, power }]).cars[0]
+      assert.equal(c.model, model)
+      assert.equal(c.power, power)
+    }
+  }
+})
+
+for (const track of Object.values(TRACKS)) {
+  test(track.name + ' offers all twelve pickups and avoids blind rows on split roads', () => {
+    const race = grid(['pack'], track.id)
+    assert.equal(Object.keys(ITEMS).length, 12)
+    assert.deepEqual(new Set(race.pickups.map(p => p.type)), new Set(Object.keys(ITEMS)))
+    assert.ok(race.pickups.length <= 31 && race.obstacles.length <= 31)
+    for (const p of race.pickups) assert.equal(track.branch(p.s), undefined)
+    for (const o of race.obstacles) {
+      assert.ok(o.s > 0 && o.s < track.length)
+      if (o.route) assert.equal(track.branch(o.s)?.route, o.route)
+      const bounds = limitsAt({ ...o, track: track.id }, track)
+      assert.ok(o.x - o.radius >= (bounds?.left ?? -7.95) - 1.05)
+      assert.ok(o.x + o.radius <= (bounds?.right ?? 7.95) + 1.05)
+    }
+  })
+  for (const cut of track.cuts)
+    test(track.name + ' / ' + cut.name + ' drives continuously through both splits and merges', () => {
+      for (const lap of [0, 1]) {
+        const s = lap * track.length + cut.start
+        const car = { route: 0, x: cut.side * CUT_CENTER, s: s - 0.15 }
+        const start = track.sample(car.s, car.x)
+        assert.equal(advanceAlong(car, 0.16, track), 'split')
+        assert.equal(car.route, cut.route)
+        assert.ok(Math.abs(car.x) < 1e-6)
+        const here = track.sample(car.s, car.x, car.route)
+        assert.ok(Math.hypot(here.x - start.x, here.z - start.z) < 0.2)
+        let travelled = 0
+        while (car.route && travelled < 300) {
+          advanceAlong(car, 0.2, track)
+          travelled += 0.2
+        }
+        assert.equal(car.route, 0)
+        assert.equal(car.x, cut.side * CUT_CENTER)
+        assert.ok(Math.abs(travelled - cut.length) < 0.42)
+        const stay = { route: 0, x: 0, s: s - 0.15 }
+        advanceAlong(stay, 0.16, track)
+        assert.equal(stay.route, 0)
+      }
+    })
+  test(track.name + ' finishes a full field and records exact lap splits', () => {
+    const race = createRace([], track.id)
+    for (let i = 0; i < 6600 && race.cars.some(c => !c.finish); i++) {
+      stepRace(race)
+      for (const c of race.cars) {
+        assert.ok(c.s >= c.previousS)
+        if (c.route) {
+          assert.ok(Math.abs(c.x) <= CUT_WIDTH - 1.04)
+          assert.equal(track.branch(c.s)?.route, c.route)
+        }
+        assert.ok(c.v >= 0 && c.v < 120)
+      }
+    }
+    assert.equal(new Set(race.cars.map(c => c.rank)).size, 8)
+    for (const c of race.cars) {
+      assert.ok(c.finish > 0)
+      assert.equal(c.stats.laps.length, 2)
+      assert.ok(Math.abs(c.stats.laps[0] + c.stats.laps[1] - c.finish) < 1e-6)
+    }
+    assert.ok(race.cars.some(c => c.stats.cuts > 0))
+  })
+}
+test('three copycats cannot duplicate a borrowed item, retain one slot and respect range', () => {
+  const race = grid(['mimic', 'mimic', 'mimic'])
+  const [a, b, c] = race.cars
+  a.item = 'mine'
+  stepRace(race, { p0: { use: true } })
+  assert.equal(b.item, 'mine')
+  assert.ok(b.borrowed)
+  assert.equal(c.item, null)
+  stepRace(race, { p1: { use: true } })
+  assert.equal(a.item, null)
+  assert.equal(c.item, null)
+  assert.equal(b.borrowed, false)
+  assert.equal(race.events.filter(e => e.type === 'power').length, 1)
+})
+
+test('Leapfrog requires full clearance and pays only once per rival per lap', () => {
+  const race = grid(['pass', 'pack'])
+  const [a, b] = race.cars
+  function sense() {
+    surroundings(a, race.cars, b.s, TRACKS.lido, DT)
+  }
+  a.s = 100
+  b.s = 104
+  sense()
+  a.s = 105
+  sense()
+  assert.equal(a.turbo, 0)
+  a.s = 109
+  sense()
+  assert.ok(a.turbo > 1)
+  a.turbo = 0
+  a.powerCooldown = 0
+  b.s = 116
+  sense()
+  a.s = 122
+  sense()
+  assert.equal(a.turbo, 0)
+  a.s = 1712
+  b.s = 1723
+  sense()
+  a.s = 1727
+  sense()
+  assert.ok(a.turbo > 0)
+})
+
+test('Slipstream, Slingshot and Live Wire work across lap seams but never through cut walls', () => {
+  const { length } = TRACKS.lido
+  const race = grid(['sling', 'relay', 'pack'])
+  const [a, b, c] = race.cars
+  Object.assign(a, { s: length - 14 })
+  Object.assign(b, { s: 3 })
+  Object.assign(c, { s: 15, boosting: true })
+  for (let i = 0; i < 62; i++) surroundings(a, race.cars, c.s, TRACKS.lido, DT)
+  surroundings(b, race.cars, c.s, TRACKS.lido, DT)
+  assert.equal(a.meter, 1)
+  assert.ok(b.active)
+  a.x = -5
+  surroundings(a, race.cars, c.s, TRACKS.lido, DT)
+  assert.ok(a.turbo > 1)
+  Object.assign(c, { s: 362, route: 1 })
+  b.s = 351
+  surroundings(b, race.cars, c.s, TRACKS.lido, DT)
+  assert.ok(!b.active && !b.drafting)
+})
+
+test('Skyhook pays only for a ramp landing, Mudlark drives through a patch', () => {
+  const race = grid(['vault'])
+  const [car] = race.cars
+  onLanding(car)
+  assert.equal(car.turbo, 0)
+  const ramp = TRACKS.lido.ramps[0]
+  Object.assign(car, { s: ramp.s - 5, x: ramp.x, v: 52 })
+  play(race, 10)
+  assert.ok(car.rampFlight)
+  while (car.air) stepRace(race)
+  assert.ok(car.turbo >= 1.3 && car.active && !car.rampFlight)
+  const through = power => {
+    const r = grid([power])
+    const [c] = r.cars
+    Object.assign(c, { s: 450, x: 4.5, v: 50 })
+    play(r, 30)
+    return c
+  }
+  const normal = through('pack'),
+    rough = through('trail')
+  assert.ok(rough.turbo > 0 && rough.v > normal.v + 6)
+})
+
+test('Apex and Tempo reward sustained clean driving and cut out on contact', () => {
+  for (const power of ['apex', 'clean']) {
+    const [c] = grid([power]).cars
+    c.x = 4
+    for (let i = 0; i < 250; i++) drivingTrait(c, 0.011, DT)
+    assert.ok(c.active)
+    c.crash = 0.2
+    assert.equal(drivingTrait(c, 0.011, DT), 0)
+    assert.ok(!c.active)
+  }
+})
+
+test('Ricochet, Sentinel, Bullseye and Lodestone give distinct and bounded rewards', () => {
+  const [bounce, guard, shot, magnet] = grid(['rebound', 'aegis', 'sting', 'magnet']).cars
+  bounce.hit = 0.2
+  drivingTrait(bounce, 0, DT)
+  assert.equal(bounce.turbo, 0)
+  bounce.hit = 0
+  drivingTrait(bounce, 0, DT)
+  assert.ok(bounce.turbo > 0)
+  onPickup(guard)
+  assert.equal(guard.shield, 0)
+  onPickup(guard)
+  assert.equal(guard.shield, 4)
+  onAttack(shot)
+  assert.ok(shot.boost > 60 && shot.turbo)
+  onPickup(magnet)
+  assert.equal(magnet.boost, 69)
+  const race = grid(['magnet'])
+  Object.assign(race.cars[0], { x: -2.91, s: 107 })
+  stepRace(race)
+  assert.equal(race.cars[0].item, 'bolt')
+})
+test('defensive actions on the same tick take precedence over a pulse from any grid slot', () => {
+  for (const reverse of [false, true]) {
+    const race = grid(['pack', 'pack'])
+    const [a, b] = race.cars
+    a.item = 'pulse'
+    b.item = 'shield'
+    race.projectiles.push({ id: 141, type: 'mine', s: 5, x: 2, owner: b.id, v: 0, life: 5, route: 0 })
+    if (reverse) race.cars.reverse()
+    stepRace(race, { p0: { use: true }, p1: { use: true } })
+    assert.equal(b.hit, 0)
+    assert.equal(b.shield, 0)
+    assert.equal(b.stats.blocks, 1)
+    assert.equal(race.projectiles.length, 0)
+  }
+})
+
+for (const item of ['volley', 'wave', 'siphon', 'slick', 'pulse']) {
+  test(item + ' has a visible owner and one registered strike', () => {
+    const race = grid(['pack', 'pack'])
+    const [a, b] = race.cars
+    a.item = item
+    if (item === 'wave' || item === 'slick') {
+      a.s = 16
+      b.s = 0
+    }
+    stepRace(race, { p0: { use: true } })
+    if (item === 'volley') assert.equal(race.projectiles.length, 3)
+    play(race, 21)
+    assert.equal(a.stats.hits, 1)
+    assert.equal(b.stats.struck, 1)
+    assert.ok(b.immunity > 0)
+    const hit = race.events.find(e => e.type === 'hit')
+    assert.equal(hit.item, item)
+    assert.equal(hit.attacker, a.id)
+    if (item === 'siphon') assert.ok(a.boost >= 84 && b.boost < 45)
+    if (item === 'slick') assert.ok(b.oil)
+  })
+}
+test('Phase lets a driver pass through traffic and a breakable prop, still respecting rails', () => {
+  const race = grid(['pack', 'pack'])
+  const [a, b] = race.cars
+  const prop = race.obstacles.find(p => p.type === 'break' && !p.route)
+  Object.assign(a, { s: prop.s - 7, x: prop.x, v: 72, item: 'phase' })
+  Object.assign(b, { s: prop.s + 2, x: prop.x, v: 0 })
+  play(race, 16, { p0: { use: true }, p1: { brake: true } })
+  assert.ok(a.s > b.s + 3)
+  assert.ok(a.phase > 0)
+  assert.equal(a.stats.struck, 0)
+  assert.equal(race.events.filter(e => e.car === a.id && e.source).length, 0)
+  play(race, 95, { p0: { steer: 1 } })
+  assert.ok(Math.abs(a.x) < 8)
+})
+test('jump clears a trap and pays on landing, battery stores a bounded charge', () => {
+  const race = grid(['pack'])
+  const [a] = race.cars
+  a.item = 'hop'
+  race.projectiles.push({ id: 23, owner: 'other', type: 'mine', x: 0, s: 22, route: 0, v: 0, life: 2 })
+  stepRace(race, { p0: { use: true } })
+  assert.ok(a.air > 0 && a.hopFlight)
+  play(race, 35)
+  assert.ok(a.lift > 2 && !a.hit)
+  play(race, 35)
+  assert.ok(a.air === 0 && a.turbo > 0)
+  a.item = 'cell'
+  stepRace(race, { p0: { use: true } })
+  assert.equal(a.boost, 100)
+})
+
+test('a driver can break a gate and the authority restores it after nine seconds', () => {
+  const race = grid(['pack'])
+  const gate = race.obstacles.find(p => p.type === 'break' && !p.route)
+  const [a] = race.cars
+  Object.assign(a, { x: gate.x, s: gate.s - 5, v: 56 })
+  play(race, 6)
+  assert.ok(gate.cooldown > 8.8)
+  const hits = race.events.filter(e => e.source === 'break')
+  assert.equal(hits.length, 1)
+  assert.equal(hits[0].other, gate.id)
+  play(race, 550)
+  assert.equal(gate.cooldown, 0)
+})
+
+test('shots and area attacks cannot reach traffic on another road at the same station', () => {
+  const race = grid(['pack', 'pack'])
+  const [a, b] = race.cars
+  Object.assign(a, { s: 338, item: 'pulse' })
+  Object.assign(b, { s: 343, route: 1 })
+  race.projectiles.push({ id: 13, type: 'bolt', route: 0, x: 0, s: b.s, owner: a.id, v: 102, life: 1 })
+  play(race, 3, { p0: { use: true } })
+  assert.equal(b.hit, 0)
+  assert.equal(b.stats.struck, 0)
+  assert.equal(race.projectiles.length, 1)
+})

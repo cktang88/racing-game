@@ -297,16 +297,17 @@ function bodyState(car, dt, limitsAt) {
 // Sequential passes let an impulse travel down a pile-up and resolve a car
 // pinned against a wall. Do not cache state between rooms or between steps.
 export function resolveCars(cars, dt, notify, limitsAt, length = LENGTH) {
-  for (const car of cars) if (car.impactCooldown > 0) car.impactCooldown = Math.max(0, car.impactCooldown - dt)
+  for (const car of cars)
+    if (car.impactCooldown > 0) car.impactCooldown = Math.max(0, car.impactCooldown - dt)
   const states = []
   for (let pass = 0; pass < 6; pass++) {
     let touching = false
     for (let i = 0; i < cars.length; i++) {
       const a = cars[i]
-      if (a.finish != null) continue
+      if (a.phase || a.finish != null) continue
       for (let j = i + 1; j < cars.length; j++) {
         const b = cars[j]
-        if (b.finish != null || (a.route || 0) !== (b.route || 0)) continue
+        if (b.phase || b.finish != null || (a.route || 0) !== (b.route || 0)) continue
         const longitudinal = b.s - a.s
         let ds = longitudinal - length * Math.round(longitudinal / length)
         if (a.route) {

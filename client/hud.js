@@ -3,15 +3,7 @@ import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import './hud.css'
 
-const icons = {
-  bolt: 'M14 1 3 14h7l-1 9 12-14h-8z',
-  shield: 'M12 1 3 5v6q1 8 9 12 8-4 9-12V5zm0 4 5.5 2.3V11q0 4-5.5 8z',
-  mine: 'M8 6 10 1 13 6 19 4 18 10 24 13 18 15 18 22 12 18 7 22 6 16 0 14 5 10 3 4Z',
-  turbo: 'M2 8 12 1l10 7v6L12 7 2 14zm0 10 10-7 10 7v6l-10-7-10 7z'
-}
-
-const itemIcon = name =>
-  `<svg aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${icons[name]}"/></svg>`
+import { itemIcon } from './pickups.js'
 const pad = n => String(n).padStart(2, '0')
 
 function clock(time) {
@@ -200,28 +192,32 @@ export function createHUD(root) {
     set(ui.energy, Math.round(me.boost) + '%')
     ui.bar.style.transform = 'scaleX(' + me.boost / 100 + ')'
 
-    const status = me.hit
-      ? 'Hit!'
-      : me.crash
-        ? 'Impact'
-        : me.muddy
-          ? current.surface === 'water'
-            ? 'Aquaplane'
-            : current.surface
-          : me.air
-            ? 'Airborne'
-            : me.drifting
-              ? me.driftTime >= 0.35
-                ? 'Drift charged'
-                : 'Drifting'
-              : me.shield
-                ? 'Shield ' + me.shield.toFixed(1) + 's'
-                : me.turbo
-                  ? 'Turbo'
-                  : me.drafting
-                    ? 'Slipstream'
-                    : ''
-    ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || me.muddy))
+    const status = me.phase
+      ? 'Phase ' + me.phase.toFixed(1) + 's'
+      : me.oil
+        ? 'Oil slick'
+        : me.hit
+          ? 'Hit!'
+          : me.crash
+            ? 'Impact'
+            : me.muddy
+              ? current.surface === 'water'
+                ? 'Aquaplane'
+                : current.surface
+              : me.air
+                ? 'Airborne'
+                : me.drifting
+                  ? me.driftTime >= 0.35
+                    ? 'Drift charged'
+                    : 'Drifting'
+                  : me.shield
+                    ? 'Shield ' + me.shield.toFixed(1) + 's'
+                    : me.turbo
+                      ? 'Turbo'
+                      : me.drafting
+                        ? 'Slipstream'
+                        : ''
+    ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || me.muddy || me.oil))
     set(ui.status, status)
     updateMap(race, me)
   }
