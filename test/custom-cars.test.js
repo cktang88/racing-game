@@ -220,3 +220,24 @@ test('the mirrored roof glass stays smooth after shaping the three-wheel tail', 
       car.userData.dispose()
     }
 })
+
+test('only gloss bodywork and the curved canopy pick up roadside glints on either renderer', t => {
+  canvas(t)
+  for (const full of [true, false]) {
+    for (const finish of ['gloss', 'matte', 'chrome', 'pearl']) {
+      const car = createCar('#e4c000', full, 'flow', 'street', 'sport', finish)
+      const [body, canopy, glass, hatch] = car.userData.polished
+      assert.equal(!!body.skyStrength, finish === 'gloss')
+      assert.ok(canopy.skyStrength > 1)
+      assert.equal(glass.skyStrength, undefined)
+      assert.equal(hatch.skyStrength, undefined)
+      for (const material of [body, canopy]) {
+        if (!material.skyStrength) continue
+        const shader = { fragmentShader: '#include <opaque_fragment>', uniforms: {} }
+        material.onBeforeCompile(shader)
+        assert.equal(shader.uniforms.skyStrength.value, material.skyStrength)
+      }
+      car.userData.dispose()
+    }
+  }
+})

@@ -46,6 +46,7 @@ import { ssgi } from 'three/addons/tsl/display/SSGINode.js'
 import { ssr } from 'three/addons/tsl/display/SSRNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
+import { finishReflection } from './coat.js'
 import { develop, exposure } from './film-nodes.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 
@@ -339,6 +340,7 @@ export async function createGPU(canvas) {
       }
       mat.opacityNode = integrated(0.025).sub(integrated(-0.025))
     }
+    if (mat?.skyStrength && !mat.outputNode) mat.outputNode = finishReflection(mat.skyStrength > 1)
     if (mat?.bayLighting && !mat.colorNode) {
       const light = texture(mat.bayLighting, attribute('uv2', 'vec2'))
       let tint = mix(vec3(1), light.rgb.mul(2.25), light.a)

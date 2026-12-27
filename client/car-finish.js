@@ -57,10 +57,12 @@ export function paintDetail(m, finish) {
   return m
 }
 
-// In WebGL, supplement the distant cubemap with low roadside highlights.
-// Their projected cells are fixed in world space. The material therefore
+// Supplement the circuit probe with low roadside highlights. WebGPU
+// uses the same material strength in coat.js. On both renderers,
+// the projected cells are fixed in world space. The material therefore
 // glints over distance even on a straight road with constant camera angles.
 export function reflectSky(material, strength) {
+  material.skyStrength = strength
   material.onBeforeCompile = shader => {
     shader.uniforms.skyStrength = { value: strength }
     shader.fragmentShader =
