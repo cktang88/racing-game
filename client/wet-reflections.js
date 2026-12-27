@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { CUT_WIDTH } from '../shared/track.js'
+import { CUT_WIDTH, CUT_CENTER } from '../shared/track.js'
 import { pool, wetGrain } from './wet-surface.js'
+import { neonSigns } from './wet-neon.js'
 import { outlet } from './car-fascia.js'
 import { uploadPrefix } from './wet-buffer.js'
 
@@ -33,13 +34,23 @@ function visible(r, m) {
 // Reuse the same road section through each light pass. The eye is projected
 // once per cross-section. A route has its own height and tangent at a fork.
 function surface(track) {
+  const period = track.length / Math.round(track.length / 18)
   const routes = [null, ...track.cuts].map(cut => {
     const start = cut?.start ?? 0
     const end = cut?.end ?? track.length
     const route = cut?.route ?? 0
+    // Follow ribbons.js through both expansion joints, including the
+    // spur's lateral lane offset and whole repeats of the road material.
+    const turns = cut ? (end - start) / period - Math.round((end - start - cut.length) / period) : 0
+    const origin = cut ? cut.side * CUT_CENTER : 0
     const rows = []
-    for (let s = start; s < end; s += 0.5) {
+    let travel = 0
+    for (let s = start; s <= (cut ? end : end - 0.5); s += 0.5) {
       const p = track.sample(s, 0, route)
+      if (route && rows.length) {
+        const prev = rows.at(-1)
+        travel += Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z)
+      }
       const left = route ? CUT_WIDTH : track.edge(s, -1)
       const right = route ? CUT_WIDTH : track.edge(s, 1)
       let film = 0,
@@ -54,6 +65,12 @@ function surface(track) {
           }
         }
       rows.push({
+        tex: 5 * (cut ? start / period + (s === end ? 1 : travel / cut.length) * turns : s / period),
+        origin,
+        wave: sin(s * 24.31) * 0.64 + cos(s * 48.125) * 0.36,
+        mx: 0,
+        my: 0,
+        mz: 0,
         x: p.x,
         y: p.y,
         z: p.z,
@@ -103,6 +120,12 @@ function surface(track) {
         r.ex = x * r.u + z * r.v
         r.ez = x * r.v - z * r.u
         r.eh = eye.y - r.y - r.ez * r.grade
+        // Reflect the eye through the tangent plane. Roadside lettering uses
+        // this position to cast a ray through each textured point below.
+        const h = (2 * r.eh) / (1 + r.grade * r.grade)
+        r.mx = eye.x + h * r.grade * r.v
+        r.my = eye.y - h
+        r.mz = eye.z - h * r.grade * r.u
         r.first = !connect
         connect = true
         active.push(r)
@@ -151,7 +174,7 @@ function highlights(group, maxVertices) {
   function begin() {
     vertices = indices = 0
   }
-  const taps = [-2.65, -1.22, -0.48, 0, 0.48, 1.22, 2.65]
+  const taps = [-3.2, -1.24, -0.43, 0, 0.43, 1.24, 3.2]
   function band(row, x, radius, c, power, falloff, link) {
     if (vertices + 7 > maxVertices) return
     for (let i = 0; i < 7; i++) {
@@ -160,10 +183,12 @@ function highlights(group, maxVertices) {
         wz = row.z + dx * row.v
       const water = row.film * clamp((pool.half - abs(dx - row.centre)) * 1.2)
       const offset = (dx - x) / radius
-      const intensity = power / (1 + falloff + offset * offset * (1 + 2 * water)) ** 2
+      // A narrow wet core sits inside the asphalt's wider, dimmer lobe.
+      const q = offset * offset * (1 + 2.3 * water)
+      const intensity = power * (0.82 / (1 + falloff + q) ** 2 + 0.18 / (1 + falloff + q * 0.29) ** 2)
       p.setXYZ(vertices, wx, row.y + 0.022, wz)
-      color.setXYZW(vertices, c.r, c.g, c.b, min(2.7, intensity * (1 + 0.52 * water)))
-      uv.setXY(vertices, wx * 0.186, wz * 0.186)
+      color.setXYZW(vertices, c.r, c.g, c.b, min(3.5, intensity * (1 + 0.71 * water)))
+      uv.setXY(vertices, (dx + row.origin) / 6 + 1.5, row.tex)
       if (link && i) {
         const k = vertices
         index.array[indices++] = k - 8
@@ -186,14 +211,15 @@ function highlights(group, maxVertices) {
   return { begin, band, end }
 }
 
-const red = new T.Color(0xff1632),
+const diode = new T.Color(0xc3e6ff),
+  red = new T.Color(0xff1632),
   jet = new T.Color(0x377dff)
 export function wetReflections(group, track, software) {
   const scan = surface(track)
   const streaks = highlights(group, software ? 17150 : 29400)
   const sources = []
   const ahead = new T.Vector3()
-  let eye, rows, limit
+  let eye, rows, limit, neon
   function source(p, color, size = 1, gain = 1) {
     sources.push({ x: p[0], y: p[1], z: p[2], color: new T.Color(color), size, gain })
   }
@@ -208,7 +234,7 @@ export function wetReflections(group, track, software) {
     const d = sqrt(d2)
     const facing = (ahead.x * dx + ahead.z * dz) / d
     if (facing < 0.21) return
-    const power = gain * (tail ? 0.88 : 0.71) * clamp((facing - 0.21) * 3.35) * clamp((limit - d) * 0.029)
+    const power = gain * (tail ? 1.26 : 0.51) * clamp((facing - 0.21) * 3.35) * clamp((limit - d) * 0.029)
     if (power < 0.02) return
     let link = false
     for (const r of rows) {
@@ -231,25 +257,56 @@ export function wetReflections(group, track, software) {
       const slope = d / (he + hl)
       const factor = 1 + slope * slope
       const blur = hl * fraction
-      const width = 0.063 + size * fraction * 0.326 + 0.048 * blur * sqrt(factor)
-      const len = min(tail ? 4.3 : 9, 0.36 + fraction * size * 0.57 + 0.164 * blur * factor)
+      const width =
+        0.044 + size * fraction * (tail ? 0.29 : 0.148) + (tail ? 0.024 : 0.016) * blur * sqrt(factor)
+      const len = min(tail ? 3.6 : 8.3, 0.53 + fraction * size * 0.46 + 0.119 * blur * factor)
       const along = len * len,
         across = width * width
       const variance = along * v * v + across * u * u
       const f = (cz * cz) / variance
-      if (f > 4) {
+      if (f > 3.8) {
         link = false
         continue
       }
       const center = cx - ((along - across) * u * v * cz) / variance
       const sigma = (width * len) / sqrt(variance)
-      if (center + 2.6 * sigma < r.l || center - 2.6 * sigma > r.r) {
+      if (center + 3.2 * sigma < r.l || center - 3.2 * sigma > r.r) {
         link = false
         continue
       }
       const a = power * clamp(hl * 2) * clamp(he * 1.5)
       streaks.band(r, center, sigma, c, a, f, link && !r.first)
       link = true
+    }
+  }
+  // Dipped beams share the road strips and grain. Aim the footprint with
+  // the body yaw in a slide. Fade at a crest, during flight and whenever
+  // the projected cone crosses a deck at the wrong height.
+  function beams(p, u, v, slope, scale) {
+    if (scale <= 0.01) return
+    for (let side = -1; side <= 1; side += 2) {
+      let connected = false
+      for (const r of rows) {
+        const nx = r.x - p.x,
+          nz = r.z - p.z
+        const facing = r.u * u + r.v * v
+        if (facing < 0.65 || nx * nx + nz * nz > 730) {
+          connected = false
+          continue
+        }
+        const x = (side * 0.71 - nx * u - nz * v) / facing
+        const d = nx * v - nz * u + x * (r.u * v - r.v * u) - 2.1
+        const width = (0.56 + 0.126 * d) / facing
+        if (d < 0 || d > 21 || x + width * 3.2 < r.l || x - width * 3.2 > r.r) {
+          connected = false
+          continue
+        }
+        const rise = r.y - p.y - slope * (d + 2.1)
+        const reach = clamp((21 - d) * 0.139) * clamp(d * 0.51)
+        const a = (scale * reach * clamp(1.23 - 0.88 * abs(rise))) / (1 + 0.014 * d * d)
+        streaks.band(r, x, width, diode, a, 0, connected && !r.first)
+        connected = true
+      }
     }
   }
   function tailLights(c, me) {
@@ -265,6 +322,14 @@ export function wetReflections(group, track, software) {
     const pitch = p.pitch + (c.tilt || 0)
     const cp = cos(pitch),
       sp = sin(pitch)
+    if (!c.air && gap >= -2)
+      beams(
+        p,
+        u,
+        v,
+        Math.tan(pitch),
+        clamp(1 - (c.lift || 0) * 1.6) * (c === me ? 0.34 : 0.1 * clamp((23 - gap) * 0.12))
+      )
     const datum = p.y + 0.035 + (c.lift || 0)
     const rear = trike ? 1.878 : 2.316,
       height = trike ? 1.147 : 0.765 + lift
@@ -304,9 +369,12 @@ export function wetReflections(group, track, software) {
       const fast = software || scale < 0.77
       limit = fast ? 85 : 106
       rows = scan(camera, me, !me ? 24 : fast ? 39 : 58)
+      // The district is built after the road, before the first stage tick.
+      if (neon === undefined) neon = neonSigns(group)
+      neon?.(rows, eye, ahead, fast)
       if (me && race) for (const car of race.cars) tailLights(car, me)
       for (const s of sources) project(s.x, s.y, s.z, s.color, s.size, s.gain)
-    }
+    } else neon?.(null)
     streaks.end()
   }
   return { source, update }

@@ -67,10 +67,10 @@ function roadGrain() {
         g = fine(u, v)
       const cover = 0.49 * m + 0.25 * f + 0.16 * g + 0.1 * random()
       const rough = 0.804 - 0.57 * cover - 0.092 * rut + 0.15 * random()
-      const sparkle = clamp((random() * 0.6 + m * 0.24 + f * 0.16 + g * 0.29 - 0.39) * 1.26)
+      const sparkle = clamp((random() * 0.45 + m * 0.21 + f * 0.29 + g * 0.37 - 0.49) * 2.08)
       pixels[k] = pixels[k + 2] = 255
       pixels[k + 1] = 255 * clamp(rough)
-      pixels[k + 3] = 255 * (0.043 + 0.957 * sparkle * (0.49 + 0.51 * sparkle))
+      pixels[k + 3] = 255 * (0.016 + 0.984 * sparkle * sparkle)
     }
   }
   return pixels
@@ -78,10 +78,25 @@ function roadGrain() {
 
 export function wetGrain(reflection = false) {
   roadPixels ??= roadGrain()
-  if (!reflection) return map(roadPixels, side, side)
+  if (!reflection) {
+    const tex = map(roadPixels, side, side)
+    tex.repeat.set(3, 5)
+    return tex
+  }
   const data = roadPixels.slice()
   for (let i = 1; i < data.length; i += 4) data[i] = 255
   return map(data, side, side)
+}
+
+// The same veins of open water that catch a lamp catch nearby lettering.
+// Both backends agree when sampling this coverage through the second UV.
+export function asphaltMask() {
+  roadPixels ??= roadGrain()
+  const data = roadPixels.slice()
+  for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = data[i + 3]
+  const mask = map(data, side, side)
+  mask.channel = 1
+  return mask
 }
 
 // The water follows a broad depression with shallower banks and two tracks

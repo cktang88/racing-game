@@ -30,7 +30,7 @@ function barriers(track) {
   const wet = track.id === 'nami',
     desert = track.id === 'caldera'
   const base = wet ? '#223042' : desert ? '#2a2e33' : '#e4e9eb'
-  const accent = wet ? '#32c9f8' : desert ? '#ffa631' : '#dc3932'
+  const accent = wet ? '#84a1b9' : desert ? '#ffa631' : '#dc3932'
   const outer = wet ? '#8493ac' : '#fcfcf0'
   const kerb = lit(
     texture(128, 512, (c, w, h) => {
@@ -52,7 +52,7 @@ function barriers(track) {
     }),
     wet ? 0.31 : 0.74,
     0.05,
-    wet ? 0.32 : 0.03
+    wet ? 0.042 : 0.03
   )
   const face = lit(
     texture(160, 1536, (c, w, h) => {
@@ -90,7 +90,7 @@ function barriers(track) {
     }),
     wet ? 0.36 : 0.64,
     0.08,
-    wet ? 0.28 : 0.06
+    wet ? 0.035 : 0.06
   )
   const metal = lit(
     texture(64, 512, (c, w, h) => {
@@ -138,6 +138,11 @@ function barriers(track) {
     0.89,
     0.01
   )
+  if (wet) {
+    kerb.name = 'Nami kerb'
+    face.name = 'Nami barrier'
+    metal.name = 'Nami guard rail'
+  }
   return { kerb, face, metal, skirt }
 }
 
@@ -146,7 +151,8 @@ export function buildDeck(track, strip, light, loader) {
   const { kerb, face, metal, skirt } = materials
   const asphalt = pavement(track, light, loader)
   const isNami = track.id === 'nami'
-  const trim = new T.MeshBasicMaterial({ color: isNami ? '#92faff' : '#f7e2c3', side: T.DoubleSide })
+  const trim = new T.MeshBasicMaterial({ color: isNami ? '#bfdfff' : '#f7e2c3', side: T.DoubleSide })
+  if (isNami) trim.name = 'Nami reflector'
   const inside = new T.MeshLambertMaterial({ color: '#303746', side: T.DoubleSide })
   const line = markJunctions(track, strip)
   for (const section of roadSections(track)) {

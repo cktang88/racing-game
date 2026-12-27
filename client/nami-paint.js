@@ -36,7 +36,62 @@ function grain(c, rand) {
   }
 }
 
+// Commercial towers get broad bands of glass. The illuminated ceiling
+// is continuous across several bays. Keep service floors nearly black
+// and leave cold monitor light in a few rooms after closing.
+function offices(c, rand) {
+  const palettes = [
+    ['#ffdeb0', '#eb914e', '#503030'],
+    ['#bbd9fb', '#6c81ba', '#1f2a43'],
+    ['#efefe2', '#98c8d7', '#25404f']
+  ]
+  for (let j = 0; j < 8; j++) {
+    const y = j * 64
+    const [ceiling, wall, shadow] = palettes[(j * 7 + Math.floor(rand() * 3)) % 3]
+    const deck = j === 2 || j === 6
+    const focus = rand() * 0.52 + 0.21
+    const blind = rand() > 0.46
+    let lit = false
+    gradient(c, 0, y, 1024, 64, ['#182335', '#28334b', '#172337', '#0d1424'])
+    for (let i = 0; i < 16; i++) {
+      const x = i * 64
+      if (!i || rand() > 0.43) lit = rand() < focus && !deck
+      if (deck) {
+        gradient(c, x, y + 4, 64, 49, ['#0a101b', '#212d45', '#293961'])
+        for (let k = 0; k < 7; k++) rect(c, '#111827', x, y + 4 + k * 7, 64, 4)
+        if (i % 5 === j % 4) rect(c, '#fff7bd', x + 18, y + 9, 29, 2)
+      } else {
+        const cool = rand() > 0.5 ? '#0f1c2a' : '#132039'
+        gradient(c, x, y + 3, 64, 54, lit ? [ceiling, wall, shadow] : [cool, '#111833', '#294069'])
+        if (lit) {
+          gradient(c, x, y + 6, 64, 16, [ceiling, wall])
+          rect(c, '#fffff6', x + 5, y + 7, 54, 4)
+          rect(c, '#fffff6', x + 12, y + 17, 42, 2)
+          rect(c, 'rgba(8,10,18,' + rand() * 0.47 + ')', x, y + 3, 64, 53)
+        } else if (rand() > 0.64) rect(c, '#79a2bc', x + 13, y + 38, 10, 3)
+        if (rand() > 0.5) rect(c, '#1017328f', x + 14 + rand() * 25, y + 11, 5, 44)
+        for (let k = 0; k < 3; k++) {
+          const u = x + rand() * 45
+          const h = 10 + rand() * 16
+          rect(c, '#102039b0', u, y + 56 - h, 11 + rand() * 9, h)
+          rect(c, '#121934c9', u - 2, y + 50, 21, 6)
+        }
+        const h = blind ? 11 + rand() * 17 : rand() * 8
+        rect(c, '#11172c73', x + 1, y + 3, 62, h)
+        for (let k = 5; k < h; k += 4) rect(c, '#111b315a', x + 1, y + k, 62, 2)
+      }
+      rect(c, '#071423', x, y + 1, 3, 56)
+      rect(c, '#3b4f6c', x + 3, y + 1, 1, 56)
+      rect(c, '#071423', x, y + 56, 64, 3)
+      rect(c, '#475d7a', x, y + 59, 64, 1)
+    }
+    const r = rand() * 730
+    gradient(c, r, y, 260, 56, ['#baddef00', '#c0d5ff1f', '#8cb5ef00'], true)
+  }
+}
+
 function city(c, rand) {
+  offices(c, rand)
   const palette = [
     ['#b5e9ff', '#51758f'],
     ['#fffadf', '#b4a582'],
@@ -44,9 +99,9 @@ function city(c, rand) {
     ['#ffe899', '#8e5139'],
     ['#84b6ef', '#31528c']
   ]
-  // 16 floors, 16 window bays. Corridors have mixed colour temperatures,
+  // The lower half holds eight floors of flats. Corridors have mixed colour temperatures,
   // drawn curtains, reflected ceiling strips, furniture and balcony rails.
-  for (let j = 0; j < 16; j++) {
+  for (let j = 8; j < 16; j++) {
     const tint = rand(),
       lit = rand() * 0.6 + 0.22
     const pick = () => palette[Math.floor(rand() * palette.length)]
@@ -291,9 +346,9 @@ function flare(c) {
   const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
   for (const [stop, color] of [
     [0, '#fff'],
-    [0.058, '#ffffffd2'],
-    [0.19, '#ffffff65'],
-    [0.49, '#ffffff1f'],
+    [0.039, '#ffffffab'],
+    [0.16, '#ffffff41'],
+    [0.42, '#ffffff16'],
     [1, '#ffffff00']
   ])
     g.addColorStop(stop, color)

@@ -9,37 +9,85 @@ const cyan = 0x62f0fd,
   pink = 0xff6088,
   warm = 0xffce81
 
-function glazing(b, rand, f, w, d, y, h, tint, sx, sy, light = 1) {
-  // Snap each facade to whole window bays. Two sides reflect more of the
-  // open sky, while the base darkens behind the neighbouring rooftops.
-  const u = Math.floor(rand() * 16) / 16,
-    v = Math.floor(rand() * 16) / 16
-  for (const side of [-1, 1]) {
-    const front = [u, v, u + Math.max(2, Math.round(w / sx)) / 16, v + Math.round(h / sy) / 16]
-    const end = [u, v, u + Math.max(2, Math.round(d / sx)) / 16, v + Math.round(h / sy) / 16]
-    const p = (x, v, z) => f(side * x, v, side * z)
-    const x = w / 2,
-      z = d / 2
-    b.face([p(-x, y, z), p(x, y, z), p(x, y + h, z), p(-x, y + h, z)], tint, 'city', front, 0.42, light)
-    b.face([p(x, y, z), p(x, y, -z), p(x, y + h, -z), p(x, y + h, z)], tint, 'city', end, 0.38, light * 0.64)
+// Eight corners on setback corporate towers. Protect the same footprint
+// as the old walls so the balconies and roofs stay outside the road.
+function wallRing(f, w, d, y, bevel) {
+  const x = w / 2,
+    z = d / 2
+  if (!bevel) return [f(-x, y, z), f(x, y, z), f(x, y, -z), f(-x, y, -z)]
+  return [
+    f(bevel - x, y, z),
+    f(x - bevel, y, z),
+    f(x, y, z - bevel),
+    f(x, y, bevel - z),
+    f(x - bevel, y, -z),
+    f(bevel - x, y, -z),
+    f(-x, y, bevel - z),
+    f(-x, y, z - bevel)
+  ]
+}
+
+function glazing(b, rand, f, w, d, y, h, tint, sx, sy, light = 1, style = -1, bevel = 0) {
+  const start = Math.floor(rand() * 16)
+  const seed = Math.floor(rand() * 8)
+  const floors = Math.max(1, Math.round(h / sy))
+  const office = style >= 0 && style % 4 !== 3
+  const row = office ? 8 : 0
+  const gain = office ? 1.16 : 1
+  // The window bands tile horizontally. Each vertical UV span must stay
+  // inside its half of the shared atlas. Snap to whole windows and vary
+  // bays between segments to break up the skyline at street level.
+  let lower = wallRing(f, w, d, y, bevel)
+  for (let j = 0; j < floors; ) {
+    const rows = Math.min(floors - j, style < 0 ? 8 : 5 + ((seed + j) % 4))
+    const v = (row + ((seed + j * 5) % (9 - rows))) / 16
+    const upper = wallRing(f, w, d, y + (h * (j + rows)) / floors, bevel)
+    for (let i = 0; i < lower.length; i++) {
+      const next = (i + 1) % lower.length
+      const a = lower[i],
+        c = lower[next]
+      const bays = Math.max(1, Math.round(Math.hypot(a[0] - c[0], a[2] - c[2]) / sx))
+      const u = ((start + i * 3 + j) % 16) / 16
+      const uv = [u, v, u + bays / 16, v + rows / 16]
+      const side = bevel ? [1, 0.72, 0.39, 0.51][i % 4] : i % 2 ? 0.46 : 1
+      const shade = side * (0.77 + 0.23 * Math.cos(style * 0.91 + i * 1.25 + j * 1.53))
+      const fade = 0.39 + (0.61 * j) / floors
+      b.face(
+        [a, c, upper[next], upper[i]],
+        tint,
+        'city',
+        uv,
+        fade / (fade + (0.61 * rows) / floors),
+        light * shade * gain * (fade + (0.61 * rows) / floors)
+      )
+    }
+    lower = upper
+    j += rows
   }
 }
 
 function skyscraper(b, rand, x, z, w, d, h, heading, style) {
   const { box, drum, cable, halo } = b
   const f = frame([x, 1.85, z], heading)
-  const tint = [0xb2d6fe, 0xf5f3ff, 0x86b8e4, 0xcecee7, 0x94d7f8][style % 5]
+  const tint = [0xbbddfd, 0xffe7c2, 0xffc496, 0xb6bbe7, 0x94d7f8][style % 5]
   const edge = [cyan, pink, warm, 0x5275ff][style % 4]
-  const sx = style % 3 === 0 ? 2.77 : 1.94
+  const sx = [2.52, 1.29, 1.74, 2.12, 1.48][style % 5]
+  const chamfered = style % 5 === 2 || style % 5 === 3
+  const bevel = () => (chamfered ? Math.min(w, d) * 0.19 : 0)
+  function course(y, thick, extra, color, finish = 'steel', gain = 1) {
+    if (!chamfered) return box(f(0, y, 0), w + extra, thick, d + extra, color, heading, finish, gain)
+    // join takes the outside in winding order opposite to the wall quads.
+    const ring = z => wallRing(f, w + extra, d + extra, z, bevel()).reverse()
+    b.join(ring(y - thick / 2), ring(y + thick / 2), color, finish, 0.8, true, gain)
+  }
   let level = 0
   const steps = style % 4 === 0 && h > 46 ? 3 : 1
   for (let i = 0; i < steps; i++) {
     const height = steps === 1 ? h : i === 0 ? h * 0.69 : h * 0.155
-    glazing(b, rand, f, w, d, level, height, tint, sx, 3.26, 0.93 + rand() * 0.55)
-    if (i === 0) box(f(0, 2.8, 0), w + 0.1, 5.9, d + 0.1, iron, heading)
-    for (let y = 11; y < height - 2; y += 16)
-      box(f(0, level + y, 0), w + 0.32, 1.21, d + 0.32, 0x25314b, heading)
-    if (style % 3 === 0) {
+    glazing(b, rand, f, w, d, level, height, tint, sx, 3.26, 0.93 + rand() * 0.55, style, bevel())
+    if (i === 0) course(2.8, 5.9, 0.1, iron)
+    for (let y = 11; y < height - 2; y += 16) course(level + y, style % 3 === 0 ? 1.3 : 0.62, 0.32, 0x25314b)
+    if (style % 3 === 0 && !chamfered) {
       for (const k of [-1, 1]) {
         box(f(k * w * 0.412, level + height * 0.5, 0), 1.15, height, d + 1, iron, heading)
         box(
@@ -55,15 +103,48 @@ function skyscraper(b, rand, x, z, w, d, h, heading, style) {
       }
     }
     level += height
-    box(f(0, level, 0.0), w + 0.24, 1.6, d + 0.24, 0x25364c, heading)
-    if (style % 2 === 0) box(f(0, level - 0.85, 0), w + 0.38, 0.46, d + 0.38, edge, heading, 'flat', 1.26)
-    w *= 0.78
-    d *= 0.74
+    course(level, 1.6, 0.24, 0x25364c)
+    if (style % 2 === 0) course(level - 0.85, 0.24, 0.38, edge, 'flat', 0.83)
+    if (i < steps - 1) {
+      w *= 0.78
+      d *= 0.74
+    }
   }
-  box(f(0, h + 2, 0), w, 4, d, shell, heading)
+  // Ventilated plant rooms, a stepped hotel crown and offset lift cores
+  // avoid a level roofline even on the shorter buildings by the quay.
+  if (style % 3 === 1) {
+    for (let i = 0; i < 3; i++) {
+      const width = w * (0.72 - i * 0.12),
+        depth = d * (0.68 - i * 0.11),
+        y = h + 2 + i * 3.3
+      box(f(i * 0.46, y, 0), width, 3.55, depth, iron, heading)
+      for (const side of [-1, 1]) {
+        const uv = [0, 0.8125, 0.625, 0.875]
+        b.panel(
+          f(i * 0.46, y + 0.32, 0.5 * side * (depth + 0.07)),
+          width - 0.38,
+          2.26,
+          heading + (side < 0 ? Math.PI : 0),
+          'city',
+          uv,
+          0xffddaa,
+          1.15,
+          0.61
+        )
+      }
+    }
+  } else {
+    const x = (style % 2 ? 0.16 : -0.13) * w
+    box(f(x, h + 1.8, 0), w * 0.54, 3.6, d * 0.63, 0x555e73, heading)
+    for (let k = 0; k < 2; k++) box(f(x, h + 1 + k * 1.22, 0), w * 0.56, 0.36, d * 0.65, iron, heading)
+    if (style % 4 === 0) {
+      box(f(0, h + 4.11, 0), w * 0.78, 0.47, d * 0.68, iron, heading)
+      box(f(0, h + 3.75, 0), w * 0.78, 0.17, d * 0.68, edge, heading, 'flat', 1.26)
+    }
+  }
   if (style % 3 === 2) drum(f(1, h + 4, 1), 1.4, 3.33, 1.4, iron, 8)
   if (style % 3 === 1) {
-    const mast = 9 + rand() * 12
+    const mast = 14 + rand() * 15
     cable(f(0, h + 4, 0), f(0, h + mast, 0), 0.44, 0xb9bec9)
     box(f(0, h + mast, 0), 0.58, 0.59, 0.58, 0xff5146, heading, 'pulse' + (style % 4), 2.2)
     halo(f(0, h + mast, 0), 4, 4, 0xff4e34, heading, 1)
@@ -159,18 +240,48 @@ function apartment(b, rng, p, heading, w, floors, id, business) {
       }
     }
   }
+  // The first floors carry wet awnings, recessed offices and running
+  // conduits. Their depth matters when the camera skims the inside rail.
+  if (id % 3 === 0) {
+    const x = 0.403 * w
+    box(f(x, h * 0.5, 5.92), 0.21, h, 0.26, 0x958479, heading)
+    for (let j = 0; j < floors; j++) box(f(x, 4.69 + j * 3.13, 5.92), 0.25, 0.16, 0.31, iron, heading)
+  } else if (id % 3 === 1) {
+    // Air conditioner installation on the exposed flank.
+    for (const side of [-1, 1]) {
+      const wall = w * 0.5 * side
+      box(f(wall, 2.7, 0.9), 0.89, 1.4, 2.24, 0x747f87, heading)
+      for (let i = 0; i < 5; i++)
+        box(f(wall + 0.46 * side, 2.22 + i * 0.23, 0.9), 0.06, 0.11, 1.87, iron, heading)
+    }
+  }
   rooftop(b, rng, f, heading, w, h)
   const shop = id % 4
   const sides = w > 13 ? 2 : 1
   for (let q = 0; q < sides; q++) {
     const x = ((q - (sides - 1) * 0.5) * w * 0.88) / sides
-    const k = ([2, 3, 1, 0][shop] + q) % 4
+    const k = ([2, 3, 1, 0][shop] + q + Math.floor(id / 5)) % 4
     const uv = tile([(k % 2) * 512, Math.floor(k / 2) * 512, 512, 512], 1024)
     panel(f(x, 1.84, 5.05), (w * 0.83) / sides, 3.55, heading, 'shop', uv, 0xffffff, 1.11)
   }
   box(f(0, 3.65, 5.91), w + 0.23, 0.33, 2.1, id % 3 === 0 ? copper : iron, heading)
   box(f(0, 3.45, 6.68), w * 0.96, 0.11, 0.1, color, heading, 'flat', 2)
   halo(f(0, 3.43, 6.92), w * 1.5, 5.2, color, heading, 0.61)
+  if (!business || id % 3 === 1) {
+    const half = w * 0.46
+    for (let j = 0; j < 8; j++) {
+      const x = half * (j * 0.25 - 0.875)
+      const width = half * 0.245
+      const fabric = j % 2 ? [0x723344, 0x2a535e, 0x3b455d][id % 3] : 0xdbcaaa
+      const top = 3.5
+      const edge = top - 0.42
+      const a = x - width * 0.5,
+        z = x + width * 0.5
+      b.face([f(a, edge, 7), f(z, edge, 7), f(z, top, 5.32), f(a, top, 5.32)], fabric)
+      b.face([f(a, edge - 0.19, 7), f(z, edge - 0.19, 7), f(z, edge, 7), f(a, edge, 7)], fabric)
+    }
+    for (const side of [-1, 1]) b.beam(f(half * side, 3.36, 5.16), f(half * side, 3.03, 7.05), 0.099, iron)
+  }
   if (!business) return
   const lit = id % 2 === 0 ? 'pulse' + (id % 4) : 'flat'
   const y0 = 6.14 + (id % 3) * 1.65
@@ -189,7 +300,7 @@ function apartment(b, rng, p, heading, w, floors, id, business) {
       bladeHeight - 0.13,
       side === 1 ? faceH : faceH + Math.PI,
       'signs',
-      signUV('blade' + (id % 8)),
+      signUV('blade' + ((id + Math.floor(id / 8) * 3) % 8)),
       0xffffff,
       1.06
     )

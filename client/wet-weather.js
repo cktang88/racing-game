@@ -4,7 +4,7 @@ import { uploadPrefix } from './wet-buffer.js'
 
 const { sin, cos, exp, min, max, sqrt, floor } = Math
 const wrap = x => x - floor(x)
-const count = 512
+const count = 768
 function particles() {
   const size = 80,
     w = 2 * size
@@ -18,7 +18,11 @@ function particles() {
       const ring =
         (exp(-1250 * (r - 0.71) ** 2) + 0.34 * exp(-1360 * (r - 0.58) ** 2)) * min(1, 0.2 + v * v * 2)
       const haze =
-        max(0, 1 - r * r) ** 2 * (0.74 + 0.16 * sin(u * 13 + sin(v * 23)) + 0.1 * cos(v * 18 + u * 5))
+        max(0, 1 - r * r) ** 2 *
+        (0.58 +
+          0.16 * sin(u * 13 + sin(v * 23)) +
+          0.1 * cos(v * 18 + u * 5) +
+          0.18 * sin(u * 57 - v * 37) * cos(v * 67))
       const bead = exp(-7 * r * r)
       for (let q = 0; q < 4; q++) {
         const k = 4 * (i + (q % 2) * size + (j + (q >> 1) * size) * w)
@@ -67,7 +71,7 @@ function batch(group) {
   mesh.name = 'Nami · Rain and spray'
   group.add(mesh)
   let n = 0
-  function quad(tile, alpha, x, y, z, a, b, c, d, e, f) {
+  function quad(tile, alpha, x, y, z, a, b, c, d, e, f, r = 255, green = 255, blue = 255) {
     if (n >= count || alpha < 0.006) return
     const k = n++ * 4
     const u = (tile % 2) * 0.5 + 0.021,
@@ -80,7 +84,12 @@ function batch(group) {
     position.setXYZ(k + 1, x + a - d, y + b - e, z + c - f)
     position.setXYZ(k + 2, x + a + d, y + b + e, z + c + f)
     position.setXYZ(k + 3, x - a + d, y - b + e, z - c + f)
-    for (let i = 0; i < 4; i++) color.array[(i + k) * 4 + 3] = alpha * 255
+    for (let i = k * 4; i < k * 4 + 16; i += 4) {
+      color.array[i] = r
+      color.array[i + 1] = green
+      color.array[i + 2] = blue
+      color.array[i + 3] = alpha * 255
+    }
   }
   return {
     quad,
@@ -161,9 +170,9 @@ export function wetWeather(group, track, software) {
       v = sin(a)
     const h = sin(p.pitch)
     const hover = c.chassis === 'hover'
-    const hit = c.muddy ? 1 : 0.34
+    const hit = c.muddy ? 1 : 0.39
     const load = hit * min(c.v / 46, 1)
-    const n = low ? 5 : 9
+    const n = low ? 6 : 13
     for (const wheel of axle.x) {
       const ox = p.x + u * wheel - v * axle.z,
         oy = p.y + 0.083 - h * axle.z,
@@ -172,26 +181,31 @@ export function wetWeather(group, track, software) {
         const side = Math.sign(wheel) || (i % 2 ? 1 : -1)
         // Give each driver a stable, different spray pattern.
         const k = i * 3 + (side > 0 ? 387 : 217) + slot * 51
-        const age = wrap(t * (3.4 + random[k]) + random[k + 1])
-        const rise = (0.33 + 0.48 * hit) * age
+        const age = wrap(t * (3.4 + random[k]) + random[k + 1] * 0.43 + i / n)
+        const rise = (0.43 + 0.65 * hit) * age * (0.56 + random[k + 1] * 0.76)
         const back = 0.15 + age * min(c.v * 0.084, 3.7)
         const across = side * (age * (hover ? 1.25 : 0.84) + 0.28 * random[k + 2])
         const x = ox + across * u - back * v,
           z = oz + across * v + back * u
         const y = oy + rise - back * h
-        const width = (hover ? 0.56 : 0.34) + age * 0.57 + 0.16 * hit
+        const width = (hover ? 0.56 : 0.29) + age * 0.71 + 0.21 * hit
+        const tint = 1 - age
+        const jet = c.boosting ? tint : 0
         quad(
           2,
-          (1 - age) * load * 0.24,
+          (1 - age) * load * (low ? 0.4 : 0.225),
           x,
           y,
           z,
           right.x * width,
           0,
           right.z * width,
-          -v * 0.48,
-          0.28 + width * 0.39,
-          u * 0.48
+          -v * 0.63,
+          0.19 + width * 0.51,
+          u * 0.63,
+          230 - 175 * jet,
+          235 - 143 * tint + 65 * jet,
+          255 - 126 * tint + 126 * jet
         )
         if (!hover && (i % 2 === 0 || hit === 1)) {
           const rx = x + side * random[k + 2] * u * hit,
