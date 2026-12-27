@@ -1,6 +1,6 @@
 # Turbolido driving review
 
-**Across 27 combinations of car, starter power and circuit, occasional steering averaged a finishing place of 3.7 on Sport. The driver spent 89% of the race near a rival.** Holding throttle and drift with that script earned 26 podiums in 27 runs. A driver adjusting the racing line every simulation tick won 18 runs. These are repeatable simulations. Human reaction time and enjoyment still need playtesting.
+**Across 27 combinations of car, starter power and circuit, occasional steering averaged a finishing place of 3.4 on Sport. The driver spent 95% of the race near a rival.** Holding throttle and drift with that script earned 26 podiums in 27 runs. A driver adjusting the racing line every simulation tick won 22 runs. These are repeatable simulations. Human reaction time and enjoyment still need playtesting.
 
 ## What changed
 
@@ -14,14 +14,14 @@ The [variable-input benchmark](driving-variation.mjs) covers four difficulty lev
 
 | Style | Mean place | Near a rival | Mean passes | Lap two pass | Longest isolation | Wall impacts |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Coarse steering | 4.2 | 86% | 8.7 | 22 / 27 | 22.1 s | 5.0 |
-| Same with full throttle | 3.3 | 92% | 10.4 | 27 / 27 | 18.0 s | 5.1 |
-| Long presses and errors | 4.5 | 82% | 8.9 | 21 / 27 | 18.1 s | 7.9 |
-| Brake into sharp bends | 5.1 | 87% | 8.4 | 24 / 27 | 37.9 s | 5.0 |
+| Coarse steering | 4.3 | 80% | 7.3 | 19 / 27 | 29.0 s | 6.4 |
+| Same with full throttle | 3.1 | 89% | 9.7 | 24 / 27 | 15.6 s | 5.8 |
+| Long presses and errors | 4.6 | 85% | 8.2 | 18 / 27 | 18.6 s | 8.1 |
+| Brake into sharp bends | 5.1 | 87% | 7.9 | 24 / 27 | 15.3 s | 6.1 |
 
-Extending the same check to eight steering sequences gives 288 Sport races. The driver spent 84.1% of the race nearby and passed another car on lap two in 235 runs. The longest isolation was 37.9 s. In 5 runs it lasted at least 25 s.
+Extending the same check to eight steering sequences gives 288 Sport races. The driver spent 84.2% of the race near a rival and passed another car on lap two in 225 runs. The longest isolation was 33.55 s. In 7 runs it lasted at least 25 s.
 
-Sol won 121 of those races, Enzo 97, Nova 56 and Remi 1. The scripted player won 13 and finished last in 2. These results describe the tested input sequences. They cannot estimate a new player's odds of winning.
+Sol won 123 of those races, Enzo 108, Nova 45 and Jett 1. The scripted player won 11 and finished last in 2. These results describe the tested input sequences. They cannot estimate a new player's odds of winning.
 
 A nearby rival is still racing on the same road within 25 m of progress, about half a second at cruising speed. Isolation counts continuous time without such a rival while outside first place. A driver who pulls clear in front does not count as isolated. Passes use the game's own full-car-length swing after the launch. Wall impacts count reported strikes, excluding scrapes.
 
@@ -33,20 +33,20 @@ Run the [standard benchmark](driving-benchmark.mjs) to reproduce [these 135 race
 
 | Inputs | Place | Time | Near a rival | Longest stretch alone | Passes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| No input | 6–8 | 57.0–74.4 s | 46–95% | 2.1–39.4 s | 4–7 |
-| Full throttle | 6–7 | 56.4–74.1 s | 85–100% | 0.0–5.3 s | 4–15 |
-| Occasional boost | 4–6 | 54.7–70.2 s | 47–98% | 1.2–30.9 s | 4–11 |
-| Short, frequent boosts | 5–6 | 55.3–72.9 s | 55–97% | 0.9–29.6 s | 5–8 |
-| Brake at the start | 6–8 | 58.3–75.3 s | 3–23% | 33.9–62.7 s | 0–2 |
-| Hold throttle and boost, tap item | 3–6 | 52.7–70.0 s | 29–99% | 0.5–25.1 s | 2–18 |
-| Always turn left | 8 | 63.1–85.0 s | 7–17% | 51.4–78.0 s | 0–1 |
-| Occasional steering and items | 2–4 | 52.7–69.3 s | 28–100% | 0.0–36.3 s | 2–21 |
-| Add throttle and drift | 1–4 | 50.7–67.6 s | 62–100% | 0.1–19.4 s | 6–21 |
-| Continuous line adjustments | 1–2 | 47.7–65.6 s | 8–95% | 1.8–45.3 s | 3–13 |
+| No input | 6–8 | 57.8–74.5 s | 33–99% | 0.8–29.1 s | 3–10 |
+| Full throttle | 5–8 | 56.3–73.6 s | 56–100% | 0.0–10.7 s | 3–10 |
+| Occasional boost | 5–7 | 54.0–71.2 s | 73–100% | 0.0–8.0 s | 3–26 |
+| Short, frequent boosts | 4–6 | 54.0–72.9 s | 71–100% | 0.0–15.4 s | 5–10 |
+| Brake at the start | 5–8 | 58.3–74.8 s | 3–40% | 27.7–62.9 s | 0–6 |
+| Hold throttle and boost, tap item | 2–5 | 52.8–69.3 s | 29–100% | 0.0–35.4 s | 2–18 |
+| Always turn left | 8 | 63.2–85.1 s | 7–17% | 51.4–78.1 s | 0–1 |
+| Occasional steering and items | 2–5 | 51.9–69.3 s | 83–100% | 0.0–5.3 s | 5–18 |
+| Add throttle and drift | 1–2 | 50.4–67.6 s | 42–100% | 0.0–28.7 s | 3–19 |
+| Continuous line adjustments | 1–2 | 47.4–65.8 s | 8–96% | 1.8–45.4 s | 3–12 |
 
-The other 45 runs model eight scripted drivers with no bots. Occasional steering and item use finished in places 3–6 and adding throttle and drift finished in places 1–4. This measures the shared simulation. It cannot measure connection quality or how a human lobby will react.
+The other 45 runs model eight scripted drivers with no bots. Occasional steering and item use finished in places 4–6 and adding throttle and drift finished in places 2–5. This measures the shared simulation. It cannot measure connection quality or how a human lobby will react.
 
-Fitting all 15 powers to all three cars on the three circuits gives 135 Sport races per control pattern. Holding throttle and boost and using an item every second without steering won 6 races. Occasional steering and timed items won 7. Continuous line adjustments with throttle, boost and drift won 99.
+Fitting all 15 powers to all three cars on the three circuits gives 135 Sport races per control pattern. Holding throttle and boost and using an item every second without steering won 6 races. Occasional steering and timed items won 6. Adding throttle and drift won 80. Continuous line adjustments with throttle, boost and drift won 105.
 
 The boost-only driver holds boost for a second every 5.5 seconds. The short-boost driver taps it for 44 ticks every four seconds. The late driver brakes for 2.5 seconds at the start. The occasional steering script checks every 400 ms, follows the boost-only timing and tries an item every 1.5 seconds. The final driver adjusts the line every tick, holds gas, boost and drift, and tries an item every 50 ticks.
 
@@ -54,7 +54,7 @@ The boost-only driver holds boost for a second every 5.5 seconds. The short-boos
 
 ```sh
 node docs/driving-benchmark.mjs
-MATRIX=cars ROSTER=all PROFILES=hold,novice,precision node docs/driving-benchmark.mjs
+MATRIX=cars ROSTER=all PROFILES=hold,novice,drift,precision node docs/driving-benchmark.mjs
 node docs/driving-variation.mjs
 LEVEL=sport SEEDS=1,2,3,4,5,6,7,8 node docs/driving-variation.mjs
 ```
