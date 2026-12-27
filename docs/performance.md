@@ -38,3 +38,23 @@ A paired run on December 27 measured median main-thread CPU per update of 0.961 
 The hardware title camera now eases into place over 1.35 s, then the same accumulator as the garage takes four exposures on Auto or eight on Ultra. Each uses a different subpixel projection and the stationary shadow map. The camera then holds the result. Speed, reduced motion and software rendering skip the opening move. Speed and software skip automatic exposures too. Resizing, selecting another circuit, changing paint or finishing a texture batch wakes the camera. Driving or leaving the editor releases the two RGBA8 colour targets. Input and lobby messages remain live throughout.
 
 Run `node scripts/idle.mjs` to count full scene submissions. This test drives the real scene using a counting renderer inside Chromium. A fixed sequence of 60 Hz callbacks in a single browser task isolates the camera from network completions. Before the change (`c529b24`), 600 idle callbacks submitted 600 frames. After it, the same callbacks submit zero. The 120 callbacks at entry submit 85 including the final four exposures. Repainting and resizing each submit five. Both builds submit all 60 requested driving frames. This measures work requested, without estimating device battery life or racing FPS.
+
+## Eight-car traffic and prediction
+
+The December 27 afternoon pass used `FRAMES=6 node scripts/performance.mjs` at 658 × 394 with Chromium 156 and the software WebGL path. The grid, poses, pickups and browser were held fixed. These are medians over six warmed samples.
+
+| Circuit | Triangles before, fc48b3b | After, 766e392 | Reduction | Draw calls before → after | Completed frame in ms before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Costa Lido | 329,413 | 247,938 | 24.7% | 256 → 243 | 1,971 → 1,490 |
+| Caldera Run | 428,367 | 346,892 | 19.0% | 277 → 264 | 4,451 → 3,501 |
+| Nami Crossing | 427,729 | 346,254 | 19.0% | 260 → 247 | 3,082 → 3,274 |
+
+Nami's completion time increased despite lower geometry counts. Total browser CPU per frame moved from 3,348 to 3,585 ms on Lido, 6,200 to 5,937 on Caldera and 4,983 to 5,328 on Nami. These runs shared four virtual CPUs. Hardware frame rates require measurements on a physical device.
+
+A wrapped opponent now shades the vinyl with the paint, including its accent, gloss and roughness. This removes overlapping geometry in the shadow and colour passes. In the Lido chase at 495 m, seven staged rivals and the full WebGL lighting path at 960 × 576 requested 560,172 triangles before the change, 483,064 with single-pass vinyl and 412,814 with the distance meshes as well. The start grid at this resolution kept its full geometry.
+
+[Meshoptimizer](https://github.com/zeux/meshoptimizer#simplification) generates index lists offline for the three body profiles, with separate trike tails. The [bake](../scripts/bake-distance.mjs) pins the door patches, protects boundaries in the paint, and weights vertex normals, tint and UVs. Its 14 mm error setting is an optimization target. The game switches the three most expensive surfaces below 30 projected pixels per metre at the near end of a car and restores them above 34. The player keeps the high-detail model. A missing or mismatched list keeps the regular rival model. Rebuild the optional 71,503-byte Brotli asset with `node scripts/bake-distance.mjs` after changing opponent geometry. Verify it with `node --test test/traffic.test.js`.
+
+For online play, the browser restores the exact fields defined by the [snapshot format](../shared/snapshot.js) before each forecast. A deterministic replay compared 40,863 forecasts from all circuits at 0, 66, 120 and 200 ms round trips. The last two groups included jitter, queueing and skipped packets. Serialized car state, projectile state and clock matched at each update in two runs with the execution order reversed.
+
+Run `node scripts/prediction-perf.mjs` on Node 22.19 or later to time the prediction thread. Supply two checkout roots to compare them and verify agreement during warm-up. Each block contains 900 updates, eight cars, a 120 ms round trip and every eighth snapshot skipped. The script alternates checkout order over nine blocks per circuit. Comparing 766e392 with 58796c0, median microseconds per update were 309 → 270 on Lido, 381 → 374 on Caldera and 576 → 406 on Nami. Block times overlap on this machine. Real sessions also incur networking, simulation, UI and rendering costs.
