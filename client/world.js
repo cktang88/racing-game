@@ -115,7 +115,7 @@ export function createWorld(canvas,gpu) {
       void main(){gl_FragColor=vec4(.08,.82,1.,.065+pow(edge,2.));}`
   })
   let showcase, orbit=0, cars=[], pickups=[], labels=[], nitro=0, jolt=0
-  let count=0, budget=0
+  let count=0, budget=0, pendingDraw=null
   function customize(driver) {
     if(showcase){ scene.remove(showcase); showcase.userData.dispose() }
     invalid=true
@@ -210,7 +210,25 @@ export function createWorld(canvas,gpu) {
     game.visible=true
     showcase.visible=false
     chase(me,dt,t)
-    const occupied=[]
+    // Give each collectible first claim on its screen space. Nearby rivals
+    // get the remaining slots ahead of cars farther down the road.
+    const occupied=[], candidates=[]
+    for(const p of race.pickups) {
+      const obj=pickups[p.id]
+      const d=signedGap(p.s-me.s)
+      obj.visible=d>0 && d<170 && !p.cooldown
+      if(!obj.visible) continue
+      obj.children[0].scale.setScalar(Math.min(3.1,(d+7)*Math.tan(camera.fov*PI/360)*.27))
+      obj.children[0].position.y=1.6+sin(t*3+p.id)*.16
+      if(d>90) continue
+      temp.copy(obj.position)
+      temp.y+=obj.children[0].position.y
+      temp.applyMatrix4(camera.matrixWorldInverse)
+      if(temp.z>=0) continue
+      const r=.25*innerHeight*obj.children[0].scale.x*camera.projectionMatrix.elements[5]/-temp.z
+      temp.applyMatrix4(camera.projectionMatrix)
+      occupied.push({x:(temp.x+1)*innerWidth*.5,y:(1-temp.y)*innerHeight*.5,w:r,h:r})
+    }
     for(let i=0;i<cars.length;i++){
       const c=race.cars[i], model=cars[i], label=labels[i]
       const gap=signedGap(c.s-me.s)
@@ -232,21 +250,23 @@ export function createWorld(canvas,gpu) {
         temp.y+=2.05
         temp.project(camera)
         const x=(temp.x+1)*innerWidth*.5, y=(1-temp.y)*innerHeight*.5-22
-        if(temp.z>1 || y<55 || occupied.some(o=>Math.abs(o.x-x)<83 && Math.abs(o.y-y)<27)) continue
-        occupied.push({x,y})
-        label.hidden=false
-        label.style.transform='translate('+x+'px,'+y+'px) translateX(-50%)'
-        label.style.opacity=Math.min(1,(56-gap)/14)
+        if(temp.z>1 || y<55 || y>innerHeight*.72 || x<0 || x>innerWidth) continue
+        candidates.push({x,y,gap,label})
       }
     }
-    particles.render(dt,camera)
-    for(const p of race.pickups) {
-      const obj=pickups[p.id]
-      const d=signedGap(p.s-me.s)
-      obj.visible=d>0 && d<170 && !p.cooldown
-      obj.children[0].scale.setScalar(Math.min(3.1,(d+7)*Math.tan(camera.fov*PI/360)*.27))
-      obj.children[0].position.y=1.6+sin(t*3+p.id)*.16
+    candidates.sort((a,b)=>a.gap-b.gap)
+    for(const {x,y,gap,label} of candidates){
+      const w=Math.min(70,14+label.textContent.length*4.6)
+      const center=Math.max(w+5,Math.min(innerWidth-w-5,x))
+      const middle=y+11
+      if(occupied.some(o=>Math.abs(o.x-center)<o.w+w+4 && Math.abs(o.y-middle)<o.h+14))continue
+      occupied.push({x:center,y:middle,w,h:12})
+      label.hidden=false
+      label.style.maxWidth=2*w+'px'
+      label.style.transform='translate('+center+'px,'+y+'px) translateX(-50%)'
+      label.style.opacity=Math.min(1,(56-gap)/14)
     }
+    particles.render(dt,camera)
     for(let i=0; i<Math.max(props.length,race.projectiles.length); i++){
       const shot=race.projectiles[i]
       if(!props[i]){
@@ -270,6 +290,13 @@ export function createWorld(canvas,gpu) {
   }
 
   function render(dt,race,me,editing=false) {
+    // Keep one frame in flight on software WebGL. A long queue can block
+    // the main thread long enough to miss input and reconnect deadlines.
+    if(pendingDraw){
+      if(gl.clientWaitSync(pendingDraw,0,0)===gl.TIMEOUT_EXPIRED) return
+      gl.deleteSync(pendingDraw)
+      pendingDraw=null
+    }
     if(driving!==!!race){
       if(!race)particles.reset()
       driving=!!race
@@ -291,6 +318,7 @@ export function createWorld(canvas,gpu) {
     if(gpu)gpu.render(scene,camera,dt)
     else renderer.render(scene,camera)
     if(software && !race)return
+    if(software)pendingDraw=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
     // Adapt the GPU workload on sustained slow frames, keeping the HUD native.
     budget+=Math.min(dt,.1)
     if(++count===50){

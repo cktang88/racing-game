@@ -14,7 +14,11 @@ const primary=(key,text,img='race')=>btn(key,icon(img)+'<span>'+text+'</span>'+i
 const main=el('menu')
 const dialog=el('modal')
 const powers=p=>`<div class="trait">${icon(p)}<b>${POWERS[p].name}</b>${POWERS[p].description}</div>`
-const time=t=>t==null?'—':Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0')
+function time(t) {
+  if(t==null)return 'DNF'
+  const ms=Math.round(t*1000)
+  return Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(3).padStart(6,'0')
+}
 
 export function tools(driver,playing,muted){
   el('tools').innerHTML=(playing?'':btn('name',icon('helmet')+'<span></span>'+icon('pencil'),'driver'))+
@@ -83,7 +87,7 @@ export function results(cars,id,host) {
     <h2>Finish order</h2>
     <ol>${rows.map(c=>`<li style="--paint:${c.color}" class="${c.id===id?'mine':''}">
      <strong>${c.rank}</strong> ${c.name} ${c.bot?'<b>AI</b>':id===c.id?'<b>You</b>':''} <small>${time(c.finish)}</small></li>`).join('')}</ol>
-    ${host===id?primary('again','Race again'):'<p>Waiting for host to restart</p>'}
+    ${host===id?primary('again','Rematch lobby'):'<p>Waiting for host to restart</p>'}
   </section>`
 }
 
@@ -92,7 +96,7 @@ export function modal(key,driver){
     name:`<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>`,
     exit:`<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${primary('leave','Leave','back')}${btn('close','Keep racing','action')}`,
     help:`<h2>How to race</h2>
-      <p>Your car accelerates automatically. Cut inside, slipstream behind a rival, then boost past.</p>
+      <p>Your car accelerates automatically. <span class="touch-note">Touch drivers have full throttle. Hold a direction, tap Item to fire or hold Boost to pass.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[['A / D','Steer'],['W / S','Push / brake'],['Shift','Boost'],['Space','Drift'],['E','Use pickup'],['Esc','Exit']].map(([k,v])=>`<div><kbd>${k}</kbd> ${v}</div>`).join('')}</div>
       <p>Arrow keys also work. Hold drift and steer into a bend, then release for a burst. Look for cyan boost strips and jump yellow ramps to clear mud.</p>
       ${Object.values(ITEMS).map(o=>`<p><b style="color:${o.color}">${o.name}</b> &nbsp;${o.description}</p>`).join('')}

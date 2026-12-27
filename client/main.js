@@ -14,18 +14,32 @@ import { predictCar, ITEMS } from '../shared/sim.js'
 import * as ui from './menu.js'
 
 const $=id=>document.getElementById(id)
-const profile=JSON.parse(localStorage.getItem('turbolido')||'{}')
-const driver={ name:profile.name || 'Player '+(10+Math.floor(Math.random()*90)), color:profile.color||'#ffad05' }
-for(const [key,o] of Object.entries(ui.options)){
-  driver[key]=Object.hasOwn(o,profile[key]) ? profile[key] : Object.keys(o)[0]
+function read(key){
+  try{return localStorage.getItem(key)}catch{return null}
 }
-const save=()=>localStorage.setItem('turbolido',JSON.stringify(driver))
+function write(key,value){
+  try{localStorage.setItem(key,value)}catch{/* Private browsing still permits a session. */}
+}
+let profile
+try{profile=JSON.parse(read('turbolido'))}catch{}
+profile ||= {}
+const driver={
+  name:typeof profile.name==='string' && profile.name.trim()? profile.name.slice(0,14) : 'Player '+(10+Math.floor(Math.random()*90)),
+  color:typeof profile.color==='string' && /^#[a-f0-9]{6}$/i.test(profile.color)?profile.color:'#ffad05'
+}
+for(const [key,o] of Object.entries(ui.options)){
+  driver[key]=typeof profile[key]==='string' && Object.hasOwn(o,profile[key]) ? profile[key] : Object.keys(o)[0]
+}
+const save=()=>write('turbolido',JSON.stringify(driver))
 save()
-let page='', id, host, room, waitUntil=0, race, me, socket, muted=localStorage.getItem('mute')==='yes'
+let page='', id, host, room, waitUntil=0, race, me, socket, muted=read('mute')==='yes'
 let lastFrame, received=0, countdown, lastEvent, finishPlayed, timer, unlocked=false
+let token,resuming=false,newToken
 const audio=createAudio(), hud=createHUD($('hud'))
 const tracks=[new Audio('/Lido-Days.mp3'),new Audio('/Sunbreak.mp3')]
-for(const track of tracks) { track.loop=true; track.volume=.33 }
+for(const track of tracks) track.loop=true
+tracks[0].volume=.33
+tracks[1].volume=.23
 function music(){
   audio.mute(muted)
   tracks.forEach((track,i)=>{
@@ -34,7 +48,7 @@ function music(){
   })
 }
 function unlock(){
-  if(unlocked) return
+  if(unlocked && tracks.some(t=>!t.paused)) return audio.unlock()
   unlocked=true
   audio.unlock()
   music()
@@ -56,6 +70,8 @@ function toast(message){
 }
 
 function show(view){
+  keys.clear()
+  $('pending').hidden=true
   const playing=view==='race'
   page=view
   document.body.dataset.view=view
@@ -80,6 +96,7 @@ function send(type,params){
   if(socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify({...params,type}))
 }
 function leave(){
+  resuming=false
   send('leave')
   room=null
   race=null
@@ -93,8 +110,11 @@ function connect(){
   ws.onclose=()=>{
     if(socket!==ws) return
     id=null
-    if(room) {leave();toast('Connection lost. Reconnecting…')}
-    setTimeout(connect,1300)
+    if(room && token) {
+      resuming=true
+      toast('Connection lost. Reconnecting…')
+    }
+    setTimeout(connect,650)
   }
 }
 connect()
@@ -104,10 +124,10 @@ function soundEvent(event){
   lastEvent=event.id
   if(event.attacker===id && event.type==='hit'){
     hud.message('Hit '+race.cars.find(c=>c.id===event.car).name)
-    audio.play('impact')
+    audio.play('confirm')
   }
   if(event.car!==id) return
-  const sounds={pickup:'pickup',hit:'impact',block:'shield',use:event.item==='shield'?'shield':'throw',finish:'finish',pad:'go',jump:'go',drift:'pickup'}
+  const sounds={pickup:'pickup',hit:'impact',block:'shield',use:event.item==='shield'?'shield':'throw',pad:'pad',jump:'jump',drift:'drift'}
   if(sounds[event.type]) audio.play(sounds[event.type])
   if(event.type==='hit') world.shake()
   const text={hit:'Hit!',block:'Blocked',pad:'Boost strip',jump:'Air boost',drift:'Drift boost',
@@ -117,8 +137,23 @@ function soundEvent(event){
 
 function receive(data){
   switch(data.type){
-    case 'hello': id=data.id; return
-    case 'error': return toast(data.message)
+    case 'hello':
+      id=data.id
+      if(resuming) {
+        newToken=data.token
+        send('resume',{token})
+      } else token=data.token
+      return
+    case 'restored':
+      id=data.id
+      host=data.host
+      token=data.token
+      resuming=false
+      toast('Back online')
+      return
+    case 'error':
+      if(resuming){token=newToken;leave()}
+      return toast(data.message)
     case 'host':
       host=data.id
       if(page==='results') ui.results(race.cars,id,host)
@@ -131,15 +166,19 @@ function receive(data){
       return
     case 'grid':
       if(!room)return
+      const continuing=page==='race'
       race=data.race
       me=race.cars.find(c=>c.id===id)
       lastEvent=0
       lastFrame=null
-      finishPlayed=false
-      countdown=3
+      finishPlayed=!!me.finish
+      countdown=race.time>0?0:3
+      received=performance.now()
       world.setup(race,id)
-      show('race')
-      audio.play('countdown')
+      if(!continuing)show('race')
+      else hud.reset()
+      if(countdown)audio.play('countdown')
+      send('input',input())
       return
     case 'frame': case 'results':
       if(!race || page!=='race') return
@@ -150,23 +189,25 @@ function receive(data){
       for(const event of data.events) soundEvent(event)
       if(data.type==='results'){
         data.cars.forEach((c,i)=>Object.assign(race.cars[i],c))
-        if(!finishPlayed) audio.play('finish')
+        if(me.finish && !finishPlayed) audio.play('finish')
         show('results')
       }
   }
 }
 
-const keys=new Set()
+const keys=new Map()
+const mobile=matchMedia('(pointer:coarse)')
 const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',
   ArrowDown:'brake',KeyS:'brake',Space:'drift',ShiftLeft:'boost',ShiftRight:'boost',KeyE:'use',Enter:'use'}
 function input(){
-  return {steer:Number(keys.has('right'))-Number(keys.has('left')),gas:keys.has('gas'),
-    brake:keys.has('brake'),drift:keys.has('drift'),boost:keys.has('boost')}
+  const held=new Set(keys.values())
+  return {steer:Number(held.has('right'))-Number(held.has('left')),gas:held.has('gas') || (mobile.matches && !held.has('brake')),
+    brake:held.has('brake'),drift:held.has('drift'),boost:held.has('boost')}
 }
-function press(key,down){
+function press(key,down,physical){
   if(!key) return
-  if(down) keys.add(key)
-  else keys.delete(key)
+  if(down) keys.set(physical,key)
+  else keys.delete(physical)
   if(page==='race')send('input',{...input(),use:down && key==='use'})
 }
 const touch=$('touch')
@@ -177,12 +218,18 @@ for(const [key,label] of Object.entries({left:'❮',right:'❯',brake:'Brake',dr
   b.onpointerdown=e=>{
     e.preventDefault()
     b.setPointerCapture(e.pointerId)
-    press(key,true)
+    press(key,true,e.pointerId)
   }
-  b.onlostpointercapture=()=>press(key,false)
+  b.onlostpointercapture=e=>press(key,false,e.pointerId)
   touch.append(b)
 }
-window.addEventListener('blur',()=>{keys.clear();press('gas',false)})
+function clearInputs(){
+  keys.clear()
+  if(page==='race')send('input',input())
+}
+setInterval(()=>{if(page==='race' && !resuming)send('input',input())},200)
+window.addEventListener('blur',clearInputs)
+document.addEventListener('visibilitychange',clearInputs)
 window.addEventListener('keydown',e=>{
   if($('modal').open || e.target.tagName==='INPUT')return
   if(e.code==='Escape'){
@@ -190,10 +237,10 @@ window.addEventListener('keydown',e=>{
     else leave()
   }else if(page==='race' && map[e.code]){
     e.preventDefault()
-    if(!e.repeat)press(map[e.code],true)
+    if(!e.repeat)press(map[e.code],true,e.code)
   }
 })
-window.addEventListener('keyup',e=>press(map[e.code],false))
+window.addEventListener('keyup',e=>press(map[e.code],false,e.code))
 
 function customize(key,value){
   driver[key]=value
@@ -212,7 +259,7 @@ document.addEventListener('click', async e=>{
   switch(action){
     case 'sound':
       muted=!muted
-      localStorage.setItem('mute',muted?'yes':'no')
+      write('mute',muted?'yes':'no')
       ui.tools(driver,page==='race',muted)
       music()
       break
@@ -249,6 +296,7 @@ document.addEventListener('submit',e=>{
     const name=$('alias').value.replace(/[^\p{L}\p{N}_ .-]/gu,'').trim()
     if(!name)return toast('Use a name with letters or numbers')
     driver.name=name
+    if(page==='lobby')send('rename',{name})
     save()
     $('modal').close()
     ui.tools(driver,false,muted)
@@ -297,6 +345,7 @@ function advance(now,dt){
         }
         if(Math.abs(c.s-s)<3)c.s=s+(c.s-s)*blend
         if(Math.abs(c.x-x)<1.3)c.x=x+(c.x-x)*blend
+        c.x=Math.max(-7.95,Math.min(7.95,c.x))
       }
     }
     race.projectiles=lastFrame.projectiles.map(p=>({...p,s:p.s+p.v*age}))
@@ -304,8 +353,13 @@ function advance(now,dt){
   }
   if(me.finish && !finishPlayed) {
     finishPlayed=true
-    hud.message('Finished · P'+me.rank)
+    audio.play('finish')
   }
+  const pending=$('pending')
+  pending.hidden=!me.finish && now-received<750
+  if(!pending.hidden)pending.textContent=now-received>=750
+    ? 'Waiting for server…'
+    : 'P'+me.rank+' • Finished • Results in '+Math.ceil(lastFrame?.remaining??0)+'s'
   hud.update(race,me,ticks)
   world.render(dt,race,me)
   audio.update(me.v,me.boosting,me.drifting)

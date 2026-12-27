@@ -1,4 +1,30 @@
-// All sounds use the Web Audio clock. Only unlock() needs a user gesture.
+// Overlap the recording's tail with its head, then resume just after that head.
+// 59.5 ms aligns the exhaust pulses in motor.mp3 at both 44.1 and 48 kHz.
+function joinMotorLoop(buffer) {
+  const frames = Math.min(Math.round(buffer.sampleRate * 0.0595), Math.floor(buffer.length / 2))
+  if (frames < 2) return 0
+  const tail = buffer.length - frames
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const data = buffer.getChannelData(channel)
+    for (let i = 0; i < frames; i++) {
+      const mix = 0.5 - 0.5 * Math.cos(Math.PI * i / (frames - 1))
+      data[tail + i] += (data[i] - data[tail + i]) * mix
+    }
+  }
+  return frames / buffer.sampleRate
+}
+
+// Leave ordinary levels alone. Soften stacked hits above 0.4 and reserve
+// headroom for the separate music element, which peaks at about 0.30.
+function effectsCurve() {
+  return Float32Array.from({ length: 2049 }, (_, i) => {
+    const x = i / 1024 - 1
+    const excess = Math.abs(x) - 0.4
+    return excess <= 0 ? x : Math.sign(x) * (0.4 + 0.2 * Math.tanh(excess / 0.2))
+  })
+}
+
+// All effects use the Web Audio clock. Only unlock() needs a user gesture.
 export function createAudio() {
   let ctx, master, noise, motor, wind, tires, exhaust, exhaustGain
   let muted = false, turbo = false, gear = 0
@@ -38,7 +64,9 @@ export function createAudio() {
       ctx = new Context()
       master = ctx.createGain()
       master.gain.value = 0
-      master.connect(ctx.destination)
+      const ceiling = ctx.createWaveShaper()
+      ceiling.curve = effectsCurve()
+      master.connect(ceiling).connect(ctx.destination)
       volume()
       document.addEventListener('visibilitychange', volume)
 
@@ -52,10 +80,12 @@ export function createAudio() {
       exhaustGain = ctx.createGain()
       exhaustGain.gain.value = 0
       exhaustGain.connect(master)
-      fetch('/motor.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
-        exhaust=ctx.createBufferSource()
-        exhaust.buffer=buffer
-        exhaust.loop=true
+      fetch('/motor.mp3').then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buffer => {
+        const loopStart = joinMotorLoop(buffer)
+        exhaust = ctx.createBufferSource()
+        exhaust.buffer = buffer
+        exhaust.loop = true
+        exhaust.loopStart = loopStart
         exhaust.connect(exhaustGain)
         exhaust.start()
       }).catch(()=>{})
@@ -89,6 +119,13 @@ export function createAudio() {
       case 'click': sweep('triangle', 820, 460, 0.06, 0.16); break
       case 'countdown': sweep('triangle', 520, 510, 0.24, 0.33); break
       case 'go': sweep('triangle', 1050, 1100, 0.55, 0.35); break
+      case 'pad': sweep('sine', 310, 1120, 0.3, 0.23); break
+      case 'jump': sweep('noise', 420, 2350, 0.47, 0.38); break
+      case 'drift': sweep('triangle', 290, 910, 0.23, 0.18); break
+      case 'confirm':
+        sweep('noise', 3000, 1500, 0.14, 0.38)
+        sweep('sine', 1040, 650, 0.12, 0.23)
+        break
       case 'pickup': sweep('sine', 620, 2350, 0.24, 0.32); break
       case 'shield': sweep('triangle', 220, 1250, 0.6, 0.29); break
       case 'throw':

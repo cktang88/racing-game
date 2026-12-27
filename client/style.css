@@ -22,7 +22,7 @@ h3{font-size:1.55em}
 #loading img{max-width:82vw}
 progress{height:5px;width:100%;accent-color:var(--hot)}
 #scene{pointer-events:auto}
-#tags span{position:absolute;top:0;left:0;background:#070f1ece;padding:3px 9px;border-left:3px solid var(--paint);font-weight:700;font-size:14px;white-space:nowrap}
+#tags span{overflow:hidden;text-overflow:ellipsis;position:absolute;top:0;left:0;background:#070f1ece;padding:3px 9px;border-left:3px solid var(--paint);font-weight:700;font-size:14px;white-space:nowrap}
 #wash{background:linear-gradient(90deg,#051322d6,#06132483 24%,transparent 54%),
   linear-gradient(0deg,#030917db,transparent 24%),linear-gradient(#07142a33,transparent 17%)}
 body:not([data-view=home]) #wash{background:linear-gradient(90deg,#041024fa,#081424c9 30%,transparent 70%),linear-gradient(0deg,#03091777,transparent 25%)}
@@ -162,4 +162,17 @@ kbd{display:inline-block;min-width:4.7em;padding:.25em .4em;border:1px solid #ff
   .spec .trait{display:none}
   .home{top:11%}
   nav{top:49vh;font-size:.87em}
+}
+#pending{position:fixed;top:26%;left:50%;translate:-50%;z-index:3;font:italic 900 clamp(20px,3vw,52px) var(--sport);text-align:center;text-transform:uppercase;background:#091929dd;border-left:.18em solid var(--hot);padding:.4em .8em}
+.touch-note{display:none}
+.panel{overflow-y:auto;touch-action:pan-y;padding:0 .75em;scrollbar-width:thin}
+body[data-view=lobby] .panel .action{position:sticky;bottom:0}
+@media(pointer:coarse){
+  .bindings{display:none}
+  .touch-note{display:inline}
+  #touch{touch-action:none}
+}
+@media(max-height:720px) and (orientation:portrait){
+  .spec .trait{display:flex;font-size:.77em}
+  .spec{gap:.25em}
 }
