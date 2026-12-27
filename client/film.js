@@ -45,21 +45,26 @@ const common = /* glsl */ `
 const lighting =
   common +
   /* glsl */ `
-  vec3 neighbour(vec2 d, float z){
-    float a=linearDepth(vUv+d), b=linearDepth(vUv-d);
-    return abs(a-z)<abs(b-z)? positionAt(vUv+d,a)-positionAt(vUv,z)
-                            : positionAt(vUv,z)-positionAt(vUv-d,b);
+  // A half-resolution pixel straddles four full-resolution texels. Always
+  // reconstruct at the depth texel centre, including the off-axis taps.
+  // Otherwise a steeply receding plane gives alternating occlusion bands.
+  vec2 snapToDepth(vec2 uv){ return (floor(uv/pixel)+0.5)*pixel; }
+  vec3 neighbour(vec2 center, vec2 d, float z) {
+    float a=linearDepth(center+d), b=linearDepth(center-d);
+    return abs(a-z)<abs(b-z)? positionAt(center+d,a)-positionAt(center,z)
+                            : positionAt(center,z)-positionAt(center-d,b);
   }
   float obscurance() {
-    float z=linearDepth(vUv);
+    vec2 center=snapToDepth(vUv);
+    float z=linearDepth(center);
     if (z>85.) return 1.;
-    vec3 p=positionAt(vUv,z);
-    vec3 n=normalize(cross(neighbour(vec2(pixel.x,0.),z),neighbour(vec2(0.,pixel.y),z)));
+    vec3 p=positionAt(center,z);
+    vec3 n=normalize(cross(neighbour(center,vec2(pixel.x,0.),z),neighbour(center,vec2(0.,pixel.y),z)));
     vec2 radius=min(vec2(.095), .89/(z*frustum.xy));
     vec2 direction=vec2(.574,.819);
     float occ=0.;
     for(int i=0;i<10;i++) {
-      vec2 uv = vUv+radius*direction*(.086+.091*float(i));
+      vec2 uv=snapToDepth(center+radius*direction*(.086+.091*float(i)));
       vec3 delta=positionAt(uv,linearDepth(uv))-p;
       float d2 = dot(delta,delta);
       float cosine=(dot(n,delta)-.022)*inversesqrt(d2+.0001);
@@ -97,7 +102,7 @@ const composite =
   uniform float shutter;
   uniform vec2 vanishing;
   uniform mat4 carFromView;
-  uniform vec4 rivals[7];
+  uniform vec4 rivals[7], devices[3];
 
   // The foreground lock is tested in vehicle metres using the scene's real
   // depth. Asphalt beside the doors retains its motion, including in a drift.
@@ -105,13 +110,26 @@ const composite =
     if(shutter<.01||depth>96.) return original;
     vec3 position=positionAt(vUv,depth);
     vec3 p=(carFromView*vec4(position,1.)).xyz;
-    if(abs(p.x)<1.63 && abs(p.z)<2.91 && p.y>-.005 && p.y<2.53) return original;
-    float speed=shutter;
+    // Feather the lock above the contact patch. A hard bounding box clips
+    // road grain and mud into a rectangle under the rear axle.
+    float body = (1.-smoothstep(1.40,1.66,abs(p.x))) * (1.-smoothstep(2.67,2.99,abs(p.z)))
+               * smoothstep(-.012,.086,p.y) * (1.-smoothstep(2.38,2.60,p.y));
+    if(body>.999) return original;
+    float speed=shutter*(1.-body);
     for(int i=0;i<7;i++){
-      vec3 offset=abs(rivals[i].xyz-position);
-      if(all(lessThan(offset,vec3(1.85,1.27,2.95))))speed*=rivals[i].w;
+      vec3 d=abs(rivals[i].xyz-position);
+      float rim=max(d.x/1.85,max(d.y/1.27,d.z/2.95));
+      speed*=mix(rivals[i].w,1.,smoothstep(.81,1.08,rim));
     }
-    vec2 delta=(vUv-vanishing)*min(.083,speed/max(3.5,depth));
+    for(int i=0;i<3;i++){
+      vec3 d=devices[i].xyz-position;
+      float r=devices[i].w;
+      speed*=mix(.14,1.,smoothstep(.54*r*r,1.22*r*r+.0001,dot(d,d)));
+    }
+    // Shorten the exposure on the racing line while keeping the rushing
+    // scenery at the periphery. A small unblurred fraction holds aggregate.
+    float lane=smoothstep(.075,.5,abs(vUv.x-.5));
+    vec2 delta=(vUv-vanishing)*min(mix(.023,.078,lane),speed/max(3.5,depth));
     if(dot(delta,delta)<pixel.x*pixel.x) return original;
     vec3 sum=original;
     #ifdef LIGHTWEIGHT
@@ -122,7 +140,7 @@ const composite =
         vec2 tap=delta*(.116*float(i));
         sum+=radiance(vUv+tap)+radiance(vUv-tap);
       }
-      return sum/9.;
+      return mix(original,sum/9.,.75+.25*lane);
     #endif
   }
   vec3 antialias(vec3 center) {
@@ -196,6 +214,7 @@ export function createFilm(renderer, software) {
     range: { value: null },
     pixel: { value: new Vector2() },
     rivals: { value: null },
+    devices: { value: null },
     carFromView: { value: null },
     vanishing: { value: null },
     shutter: { value: 0 },
@@ -231,7 +250,17 @@ export function createFilm(renderer, software) {
     renderer.render(scene, view)
     uniforms.pixel.value.set(1 / target.width, 1 / target.height)
     uniforms.frustum.value = lens.projection
-    for (const key of ['rivals', 'range', 'light', 'night', 'desert', 'carFromView', 'shutter', 'vanishing'])
+    for (const key of [
+      'rivals',
+      'devices',
+      'range',
+      'light',
+      'night',
+      'desert',
+      'carFromView',
+      'shutter',
+      'vanishing'
+    ])
       uniforms[key].value = lens[key]
     if (wide) {
       uniforms.illumination.value = null

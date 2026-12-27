@@ -7,6 +7,30 @@ export function lens() {
   const axis = new Vector3(),
     direction = new Vector3()
   const capture = {
+    // Centres and outer radii of the nearest item row in view space.
+    // A spherical falloff keeps the edges of spinning items legible.
+    devices: Array.from({ length: 3 }, () => new Vector4(0, 0, 100, 0)),
+    focusDevices(pickups, camera) {
+      for (const sphere of this.devices) sphere.set(0, 0, 100, 0)
+      for (const bay of pickups) {
+        if (!bay.visible) continue
+        const device = bay.children[0]
+        axis.copy(bay.position)
+        axis.y += device.position.y
+        axis.applyMatrix4(camera.matrixWorldInverse)
+        if (axis.z >= 0 || axis.z < -38) continue
+        let farthest = this.devices[0]
+        for (const s of this.devices) {
+          if (!s.w) {
+            farthest = s
+            break
+          }
+          if (s.z < farthest.z) farthest = s
+        }
+        if (farthest.w && farthest.z > axis.z) continue
+        farthest.set(axis.x, axis.y, axis.z, 1.53 * device.scale.x)
+      }
+    },
     rivals: Array.from({ length: 7 }, () => new Vector4(0, 0, 100, 0)),
     carFromView: new Matrix4(),
     projection: new Vector4(),

@@ -13,6 +13,7 @@ import {
   cameraPosition,
   cameraViewMatrix,
   materialMetalness,
+  materialReference,
   materialRoughness,
   mix,
   modelViewMatrix,
@@ -150,12 +151,32 @@ function spillMaterial(source) {
 // Leave signs, particles and matte surfaces out of the ray march.
 const surfaceData = Fn(builder => {
   if (!builder.geometry.hasAttribute('normal') || builder.material.transparent) return vec4(0.5, 0.5, 1, 0)
-  const reflectivity =
-    builder.material.roughness === undefined
-      ? 0
-      : materialRoughness.oneMinus().mul(materialMetalness.mul(0.6).add(0.4)).sub(0.04).max(0)
-  return vec4(packNormalToRGB(normalView), reflectivity)
+  const normal = packNormalToRGB(normalView)
+  if (builder.material.roughness === undefined) return vec4(normal, 0)
+  // Test the base material as well as the sampled grain. A rough tarmac
+  // scan contains smooth specks, which otherwise reflect an entire tail
+  // lamp onto isolated pebbles. Pass these as uniforms since Three shares
+  // shader variants between materials with different roughness values.
+  const base = materialReference('roughness', 'float')
+  const polish = smoothstep(0.55, 0.62, base)
+    .oneMinus()
+    .mul(smoothstep(0.19, 0.44, materialRoughness).oneMinus())
+  const reflectivity = materialRoughness.oneMinus().mul(materialMetalness.mul(0.59).add(0.36)).mul(polish)
+  return vec4(normal, reflectivity)
 })()
+
+// The speed tier retains the same display transform and highlights without
+// allocating normals, ray marching, shadow maps or a second scene render.
+function forward(renderer, scene, camera, optical) {
+  const pipeline = new RenderPipeline(renderer)
+  const world = pass(scene, camera, { samples: 0 })
+  const color = world.getTextureNode('output')
+  const depth = world.getTextureNode('depth')
+  const image = develop(exposure(color, depth, optical, true), color, optical)
+  pipeline.outputColorTransform = false
+  pipeline.outputNode = fxaa(renderOutput(vec4(image, 1)))
+  return pipeline
+}
 
 function lighting(renderer, scene, camera, sun, optical) {
   const pipeline = new RenderPipeline(renderer)
@@ -233,6 +254,7 @@ export async function createGPU(canvas) {
   }
   const shield = shieldMaterial()
   let effects,
+    fast,
     sun,
     quality = 1
 
@@ -248,8 +270,13 @@ export async function createGPU(canvas) {
   function render(scene, camera, _dt, optical) {
     // The starting grid and shield meshes are replaced between races.
     scene.traverse(prepare)
+    if (!renderer.shadowMap.enabled || quality <= 0.7) {
+      fast ??= forward(renderer, scene, camera, optical)
+      fast.render()
+      return
+    }
     // A direct first frame allocates the light's shadow map for GodraysNode.
-    if (!renderer.shadowMap.enabled || !sun?.shadow.map || quality <= 0.7) {
+    if (!sun?.shadow.map) {
       renderer.render(scene, camera)
       return
     }

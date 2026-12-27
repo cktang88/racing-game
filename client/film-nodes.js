@@ -15,7 +15,7 @@ import {
 
 // Keep the player sharp and let the road streak just past the tyres. TSL
 // fullscreen texture UVs are top down. Lens measures from the lower edge.
-export function exposure(source, depth, optical) {
+export function exposure(source, depth, optical, fast = false) {
   const near = uniform(optical.range)
   const projection = uniform(optical.projection)
   const local = uniform(optical.carFromView)
@@ -26,29 +26,40 @@ export function exposure(source, depth, optical) {
   const xy = vec2(sample.x, sample.y.oneMinus())
   const view = vec3(xy.mul(projection.xy).add(projection.zw), -1).mul(z)
   const pos = local.mul(vec4(view, 1)).xyz
-  const fixed = pos.x
-    .abs()
-    .lessThan(1.63)
-    .and(pos.z.abs().lessThan(2.91))
-    .and(pos.y.greaterThan(-0.005))
-    .and(pos.y.lessThan(2.53))
+  const fixed = smoothstep(1.4, 1.66, pos.x.abs())
+    .oneMinus()
+    .mul(smoothstep(2.67, 2.99, pos.z.abs()).oneMinus())
+    .mul(smoothstep(-0.012, 0.086, pos.y))
+    .mul(smoothstep(2.38, 2.6, pos.y).oneMinus())
+  const lane = smoothstep(0.075, 0.5, sample.x.sub(0.5).abs())
   const rivals = uniformArray(optical.rivals)
-  let amount = fixed.or(z.greaterThan(96)).select(0, shutter.div(z.max(3.5)).min(0.083))
+  const devices = uniformArray(optical.devices)
+  let amount = shutter.mul(fixed.oneMinus())
   for (let i = 0; i < 7; i++) {
     const rival = rivals.element(i)
-    const offset = rival.xyz.sub(view).abs()
-    const inside = offset.x.lessThan(1.85).and(offset.y.lessThan(1.27)).and(offset.z.lessThan(2.95))
-    amount = amount.mul(inside.select(rival.w, 1))
+    const d = rival.xyz
+      .sub(view)
+      .abs()
+      .div(vec3(1.85, 1.27, 2.95))
+    const rim = d.x.max(d.y).max(d.z)
+    amount = amount.mul(mix(rival.w, 1, smoothstep(0.81, 1.08, rim)))
   }
-  const velocity = xy.sub(focus).mul(vec2(1, -1)).mul(amount)
+  for (let i = 0; i < 3; i++) {
+    const device = devices.element(i)
+    const d = device.xyz.sub(view)
+    const rr = device.w.mul(device.w)
+    amount = amount.mul(mix(0.14, 1, smoothstep(rr.mul(0.54), rr.mul(1.22).add(0.0001), dot(d, d))))
+  }
+  const step = z.greaterThan(96).select(0, amount.div(z.max(3.5)).min(mix(0.023, 0.078, lane)))
+  const velocity = xy.sub(focus).mul(vec2(1, -1)).mul(step)
   return Fn(() => {
     const sum = source.rgb.toVar()
-    for (let j = 1; j <= 4; j++) {
-      const tap = velocity.mul(0.116 * j)
+    for (let j = 1; j <= (fast ? 1 : 4); j++) {
+      const tap = velocity.mul(fast ? 0.37 : 0.116 * j)
       sum.addAssign(source.sample(sample.add(tap)).rgb)
       sum.addAssign(source.sample(sample.sub(tap)).rgb)
     }
-    return sum.div(9)
+    return fast ? sum.div(3) : mix(source.rgb, sum.div(9), lane.mul(0.25).add(0.75))
   })()
 }
 

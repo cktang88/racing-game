@@ -325,6 +325,7 @@ export function createWorld(canvas, gpu) {
       temp.applyMatrix4(camera.projectionMatrix)
       occupied.push({ x: (temp.x + 1) * innerWidth * 0.5, y: (1 - temp.y) * innerHeight * 0.5, w: r, h: r })
     }
+    optics.focusDevices(pickups, camera)
     for (let i = 0; i < cars.length; i++) {
       const c = race.cars[i],
         model = cars[i],
