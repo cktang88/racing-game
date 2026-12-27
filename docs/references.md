@@ -37,13 +37,15 @@ The [source index](reference-urls.json) records the original links, including al
 
 ## Pavement material
 
-The road uses [Clean Asphalt by Dimitrios Savva](https://polyhaven.com/a/clean_asphalt), available from [Poly Haven under CC0](https://polyhaven.com/license). The shipped 1K WebPs are quality-93 encodings of the diffuse, OpenGL normal and packed ambient occlusion, roughness and metalness JPEGs from the [source manifest](https://api.polyhaven.com/files/clean_asphalt). Each tile spans 9 m of road. Runtime canvas compositing adds lane paint, skid marks and dark wheel paths before mip generation.
+Costa Lido and Caldera use [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane). Nami keeps [Clean Asphalt](https://polyhaven.com/a/clean_asphalt). Dimitrios Savva made both scans, available from [Poly Haven under CC0](https://polyhaven.com/license). The [dry-road material notes](pavement.md) cover the three source maps, projection, preparation and chase-camera checks.
+
+Nami uses quality-93 WebP encodings of the 1K diffuse, OpenGL normal and packed ambient occlusion, roughness and metalness JPEGs from the [Clean Asphalt source manifest](https://api.polyhaven.com/files/clean_asphalt). Each tile spans 9 m under the water film. Runtime canvas compositing adds lane paint, skid marks and dark wheel paths before mip generation.
 
 ### Loose surfaces
 
 The dry tracks have separate scanned surfaces. The sand on Caldera uses [Sandy Gravel 02 by Dario Barresi](https://polyhaven.com/a/sandy_gravel_02) and the mud on Costa Lido uses [Red Dirt Mud 01 by Rob Tuytel](https://polyhaven.com/a/red_dirt_mud_01). Both are [CC0](https://polyhaven.com/license). The 1K JPEGs come from the [sand](https://api.polyhaven.com/files/sandy_gravel_02) and [mud](https://api.polyhaven.com/files/red_dirt_mud_01) manifests. We kept the mud JPEGs at source quality and encoded the sand set as quality-93 WebP. Each material pairs a diffuse map with OpenGL normals and packed ambient occlusion, roughness and metalness. The simulation tests a 5 m by 18 m zone. The outer grains are loose scatter around it.
 
-The selection also considered [Muddy Tracks](https://polyhaven.com/a/muddy_tracks), [Red Sand](https://polyhaven.com/a/red_sand), [Gravelly Sand](https://polyhaven.com/a/gravelly_sand), [Asphalt Track](https://polyhaven.com/a/asphalt_track), [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane), [Asphalt 05](https://polyhaven.com/a/asphalt_05) and [Asphalt 07](https://polyhaven.com/a/asphalt_07). The wheel paths and raised shoulders are generated along the spline to line up with the actual road on slopes.
+The selection also considered [Muddy Tracks](https://polyhaven.com/a/muddy_tracks), [Red Sand](https://polyhaven.com/a/red_sand), [Gravelly Sand](https://polyhaven.com/a/gravelly_sand), [Asphalt Track](https://polyhaven.com/a/asphalt_track), [Asphalt 05](https://polyhaven.com/a/asphalt_05) and [Asphalt 07](https://polyhaven.com/a/asphalt_07). The wheel paths and raised shoulders are generated along the spline to line up with the actual road on slopes.
 
 ## Tyre wear and tyre marks
 

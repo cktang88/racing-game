@@ -8,7 +8,7 @@ function paintRoad(c, w, h, track) {
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const wet = track.id === 'nami',
     desert = track.id === 'caldera'
-  c.fillStyle = wet ? '#1b2230' : desert ? '#5a534f' : '#50545a'
+  c.fillStyle = wet ? '#1b2230' : desert ? '#57585e' : '#625e59'
   c.fillRect(0, 0, w, h)
   // Seams from successive resurfacing and different aggregate mixtures.
   for (let i = 0; i < 13; i++) {
@@ -22,8 +22,8 @@ function paintRoad(c, w, h, track) {
         r = w * 0.042
       const g = c.createLinearGradient(x - r, 0, x + r, 0)
       g.addColorStop(0, '#10142000')
-      g.addColorStop(0.45, '#10142037')
-      g.addColorStop(0.6, '#10142031')
+      g.addColorStop(0.45, wet ? '#10142037' : '#10142022')
+      g.addColorStop(0.6, wet ? '#10142031' : '#10142019')
       g.addColorStop(1, '#10142000')
       c.fillStyle = g
       c.fillRect(x - r, 0, r * 2, h)
@@ -57,7 +57,7 @@ function paintRoad(c, w, h, track) {
   }
   // Chipped paint, tar patches and fine longitudinal cracks. Leave subtle
   // enough that the chevrons for jump and boost pads always read first.
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < (wet ? 12 : 5); i++) {
     let x = rand() * w,
       y = rand() * h
     c.beginPath()
@@ -86,24 +86,29 @@ export function pavement(track, light) {
   const wet = track.id === 'nami'
   const loader = new T.TextureLoader()
   const map = texture(1536, 1536, (...params) => paintRoad(...params, track))
-  const size = map.image.width / 2
-  loader.load('/road/diff.webp', source => {
+  // High anisotropy leaves visible rows of motion samples at the
+  // screen edges. Keep the nearby stones and soften distant grit.
+  if (!wet) map.anisotropy = light ? 1 : 2
+  // Eight repeats across an 18 m carriageway put each dry scan at 2.25 m.
+  const tiles = wet ? 2 : 8
+  const size = map.image.width / tiles
+  loader.load(wet ? '/road/diff.webp' : '/road/aggregate.webp', source => {
     // Coat the lane markings and wheel paths with a tiled scan in UV space.
     const ctx = map.image.getContext('2d')
     ctx.save()
     ctx.globalCompositeOperation = 'overlay'
-    ctx.globalAlpha = wet ? 0.81 : 0.89
-    for (let i = 0; i < 2; i++)
-      for (let j = 0; j < 2; j++) ctx.drawImage(source.image, size * i, size * j, size, size)
+    ctx.globalAlpha = wet ? 0.81 : light ? 0.76 : 0.89
+    for (let i = 0; i < tiles; i++)
+      for (let j = 0; j < tiles; j++) ctx.drawImage(source.image, size * i, size * j, size, size)
     ctx.restore()
     map.needsUpdate = true
     source.dispose()
   })
   if (light && !wet) return roadWear(new T.MeshLambertMaterial({ map, vertexColors: true }), track, loader)
   function roadMap(file) {
-    const t = loader.load('/road/' + file + '.webp')
+    const t = loader.load('/road/' + (wet ? '' : 'aggregate-') + file + '.webp')
     t.wrapS = t.wrapT = T.RepeatWrapping
-    t.repeat.set(2, 2)
+    t.repeat.set(tiles, tiles)
     t.anisotropy = 4
     return t
   }
@@ -116,12 +121,12 @@ export function pavement(track, light) {
       roughnessMap: wet ? wetGrain() : arm,
       envMapIntensity: wet ? 0.74 : 0.8,
       metalness: wet ? 0.045 : 0.02,
-      // The G channel of the packed scan has mean roughness 0.66.
-      // Keep the dry surface broad enough to see paint in a low sun.
-      roughness: wet ? 0.55 : 0.95,
+      // The dry scan averages 0.83. Broaden the reflection toward the Lido
+      // lighthouse so the low sun leaves the paint and palm shadow visible.
+      roughness: wet ? 0.55 : track.id === 'caldera' ? 0.81 : 0.92,
       aoMap: arm,
       normalMap: roadMap('nor_gl'),
-      normalScale: new T.Vector2(1, 1).multiplyScalar(wet ? 1.35 : 1.42)
+      normalScale: new T.Vector2(1, 1).multiplyScalar(wet ? 1.35 : 1.38)
     }),
     track,
     loader

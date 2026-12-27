@@ -1,11 +1,11 @@
 // node scripts/bake-wear.mjs [lido ...]
 // Simulate laps of rubber deposition on the same splines the cars follow.
-// All per-tyre work happens offline. One RGB texture per circuit, R = polish,
+// All per-tyre work happens offline. One RGB texture per circuit, R = roughness,
 // G = albedo, B - G = shoulder material. The road also has a tiled PBR scan.
 import { chromium } from 'playwright-core'
 import { writeFile } from 'node:fs/promises'
 import { TRACKS, HALF_WIDTH, CUT_WIDTH } from '../shared/track.js'
-import { gridSlots } from '../shared/surfaces.js'
+import { gridSlots, LOOSE } from '../shared/surfaces.js'
 import { rearRubber } from '../client/impact-skids.js'
 import { wearAtlas } from '../client/wear.js'
 
@@ -148,34 +148,64 @@ function bake(track) {
         }
       }
     }
+    const damp = track.id === 'nami'
+    const desert = track.id === 'caldera'
     const first = branch ? start + 2 : start,
       last = branch ? end - 2 : end
     for (let y = max(0, floor(rowAt(start - 8))); y < min(height, rowAt(end + 8)); y++) {
       const s = metres(y)
       const weight = branch ? smooth(min(s - first, last - s) * 0.13) : 1
+      // The loose surface mesh lives on the main road. Give the loose
+      // bank a broken dark contact edge, even at grazing sun angles.
+      const bank = !damp && !branch && track.dirt.find(p => abs(track.gap(s - p.s)) < LOOSE.span + 6)
       const left = branch ? half : track.edge(s, -1),
         right = branch ? half : track.edge(s, 1)
       const shoulder = 1.37 + 0.66 * sin(s * 0.075) + 0.53 * noise(4, s * 0.37)
-      const damp = track.id === 'nami'
+      const drift = noise(41, s * 0.028)
+      const wash = noise(86, s * 0.045)
       const longitudinal = 0.095 * noise(3, s * 0.07) + 0.08 * noise(50, s * 0.018)
       for (let u = 0; u < width; u++) {
         const x = (u + 0.5) / perMetre - HALF_WIDTH
         const i = y * width + u
         const off = ((height - 1 - y) * width + u) * 4
         const t = min(left + x, right - x)
-        const chalk = smooth(1 - t / shoulder + noise(x * 2.5, s * 0.46) * 0.41) * 0.34
+        let chalk = smooth(1 - t / shoulder + noise(x * 2.5, s * 0.46) * 0.41) * 0.34
         const tread = 1 - exp(-rubber[i])
         const big = noise(x * 0.48, s * 0.13),
           small = noise(x * 5, s * 0.67)
-        const mottling =
+        let mottling =
           longitudinal +
           0.188 * big +
           0.09 * noise(x * 2, s * 0.3) +
           0.154 * small +
           0.145 * noise(x * 6, s * 2.5)
+        let finish = oil[i] + 0.22 * big + 0.092 * small
+        if (!damp) {
+          // Longitudinal joints in the paving, with fine windblown deposits
+          // spreading inward from the kerbs. Rubber breaks up both deposits.
+          const shift = x + drift * 0.52 + big * 0.48
+          const seams = noise(shift * 1.5, s * 0.064)
+          const grit = noise(x * 4.7, s * 2.1)
+          const reach = desert ? 3.2 + wash * 4 : 1.85 + wash * 2
+          const dust = smooth(1 - t / reach + big * 0.7 + grit * 0.24)
+          chalk += (desert ? 0.42 : 0.27) * dust * (1 - tread)
+          mottling += 0.18 * seams + 0.12 * big + 0.12 * grit + 0.13 * wash + chalk * 0.31
+          // Exposed aggregate has a broad lobe. Polished paving and sealed
+          // repairs catch low sunlight. Loose grit scatters it.
+          finish += 0.38 * seams + 0.34 * big + 0.12 * grit
+          if (bank) {
+            const side = max(0, abs(x - bank.x) - LOOSE.half)
+            const longitudinalGap = max(0, abs(track.gap(s - bank.s)) - LOOSE.span)
+            const edge = smooth(
+              1 - Math.hypot(side * 0.34, longitudinalGap * 0.21) + big * 0.52 + grit * 0.17
+            )
+            mottling -= edge * 0.34
+            finish += edge * 0.21
+            chalk *= 1 - edge
+          }
+        }
         const albedo = 0.67 + (mottling + pigment[i] - tread * (damp ? 0.33 : 0.575) + chalk * 0.13) * weight
-        const roughness =
-          0.72 + (oil[i] + 0.22 * big + 0.092 * small + chalk * 0.62 + tread * (damp ? 0.22 : 0.137)) * weight
+        const roughness = 0.72 + (finish + chalk * 0.62 + tread * (damp ? 0.22 : -0.053)) * weight
         image[off] = 255 * roughness
         image[off + 1] = 255 * albedo
         image[off + 2] = 255 * (albedo + weight * chalk * (0.6 + rand() * 0.8))
@@ -209,8 +239,10 @@ try {
   const page = await browser.newPage()
   for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(TRACKS)) {
     const source = Buffer.from(bake(TRACKS[id])).toString('base64')
+    // The extra dry-road contrast survives a coarser encode. Keep the
+    // original data precision in the wet film and reflections.
     const data = await page.evaluate(
-      ({ source, width, height }) => {
+      ({ source, width, height, quality }) => {
         const bytes = Uint8Array.fromBase64(source)
         const canvas = document.createElement('canvas')
         canvas.width = width
@@ -218,9 +250,9 @@ try {
         canvas
           .getContext('2d')
           .putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), width, height), 0, 0)
-        return canvas.toDataURL('image/webp', 0.82).split(',')[1]
+        return canvas.toDataURL('image/webp', quality).split(',')[1]
       },
-      { source, width, height }
+      { source, width, height, quality: id === 'nami' ? 0.82 : 0.77 }
     )
     const packed = Buffer.from(data, 'base64')
     await writeFile('public/road/' + id + '-wear.webp', packed)
