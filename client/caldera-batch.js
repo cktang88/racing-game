@@ -139,7 +139,16 @@ export class Batch {
 }
 
 const span = { earth: 174, rock: 154, fault: 154, brush: 92, talus: 93, skin: 114, umbra: 110 }
-const range = { earth: 390, brush: 125, talus: 135, skin: 147, timber: 255, umbra: 148, glow: 120 }
+const range = {
+  earth: 390,
+  brush: 125,
+  talus: 135,
+  skin: 147,
+  timber: 255,
+  strand: 255,
+  umbra: 148,
+  glow: 120
+}
 
 // Keep the horizon and tall landmarks. Cull fine ground cover, lamps
 // and local contact decals by their nearest extent, never the centroid.

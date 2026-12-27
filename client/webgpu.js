@@ -329,6 +329,16 @@ export async function createGPU(canvas) {
       sun.shadow.filterNode = sunVisibility
     }
     const mat = object.material
+    if (mat?.name === 'Telegraph wire' && !mat.opacityNode) {
+      // The integrated tent matches the WebGL fragment in overhead.js.
+      const rise = uv().x
+      const density = vec2(rise.dFdx(), rise.dFdy()).length().max(1e-5).reciprocal()
+      const integrated = edge => {
+        const t = rise.add(edge).mul(density).clamp(-1, 1)
+        return t.mul(t.abs().mul(-0.5).add(1)).add(0.5)
+      }
+      mat.opacityNode = integrated(0.025).sub(integrated(-0.025))
+    }
     if (mat?.bayLighting && !mat.colorNode) {
       const light = texture(mat.bayLighting, attribute('uv2', 'vec2'))
       let tint = mix(vec3(1), light.rgb.mul(2.25), light.a)

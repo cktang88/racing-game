@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { courseTextures } from './textures.js'
+import { wireMaterial } from './overhead.js'
 import { penumbra } from './caldera-light.js'
 
 export function randomSource(seed) {
@@ -247,6 +248,7 @@ export function calderaMaterials(group, software) {
     hardware,
     siding,
     timber,
+    strand: wireMaterial(),
     brush,
     skin,
     dust,

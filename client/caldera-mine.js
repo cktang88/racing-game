@@ -1,4 +1,5 @@
 import { windPump, hopperTrain } from './caldera-works.js'
+import { spanWire } from './overhead.js'
 import { randomSource } from './caldera-materials.js'
 
 const ash = 0x303238,
@@ -593,15 +594,7 @@ function telegraph({ track, batch, frame, ground }) {
         beam(m, f(x, 9.9), f(x, 10.62), 0.17, 0.17, steel)
         beam(m, f(x, 10.23), f(x, 10.5), 0.36, 0.36, 0x7dc2bd)
         if (!previous) continue
-        const start = previous(x, 10.57),
-          end = f(x, 10.57)
-        let last = start
-        for (let i = 1; i <= 4; i++) {
-          const t = i / 4
-          const q = start.map((u, j) => u + (end[j] - u) * t - (j === 1 ? 6 * t * (1 - t) : 0))
-          beam(m, last, q, 0.049, 0.05, ash)
-          last = q
-        }
+        spanWire(batch('strand', p.x, p.z), previous(x, 10.57), f(x, 10.57))
       }
       previous = f
     }

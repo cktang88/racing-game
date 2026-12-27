@@ -79,6 +79,12 @@ A second review compared fourteen matched views at 1,040 × 624 and 55 m/s in th
 
 The massive shelves at Eagle Ridge had the same proportions as small boulders. Limiting the depth of each undercut on large mesas keeps them from forming long knife edges. Across the exposed walls built by `escarpments`, the 99th percentile of the largest stretch fell from 182.7 to 26.8 metres per texture repeat. This measures the longest axis of a unit texture circle mapped to each triangle, before displacement. The inspection covered 92,868 wall triangles before and 99,968 after, excluding crown faces and arches.
 
+### Telegraph lines
+
+At the approach to the mine at 291 m and the switchback at 753 m the old cables broke up into dots. At a distance of 80 m each 50 mm cable occupies about a third of a pixel on an 870 × 522 buffer. A fragment centre can miss every sample even if the cable crosses the pixel.
+
+The [cable geometry and WebGL shader](../client/overhead.js) and the [WebGPU shader](../client/webgpu.js) use the same integrated triangular filter. Each of the eight curved sections spans a vertical strip. The fragment's height above the wire is interpolated in metres. Screen-space derivatives convert it to pixels. Subtracting the filter integral at the two edges preserves opacity through fractional pixel shifts. The strip tests depth against the pole and road but writes no depth, so empty space stays transparent to the postprocessing passes. The geometry now needs 16 triangles per strand between poles and one extra draw per visible cell. Inspect the wire over the distant plateau with the car at 752, 753, 754 and 754.7 m. [Tests](../test/overhead.test.js) check height at both insulators, sag, and filter coverage at eight apparent diameters.
+
 ### Clearance and performance
 
 A geometric check clipped opaque and alpha-tested triangles against 9,480 half-metre road prisms. The reserved corridor extended 10 m above the road, 9 m to either side of the main line even at forks, and 3.25 m to either side of the two cuts. The test enlarged each prism by the maximum displacement of the material under test. No intersections were found at three train and wind-pump times. Translucent lighting and atmospheric effects were excluded.
