@@ -1,0 +1,324 @@
+import '@fontsource/barlow/latin-500.css'
+import '@fontsource/barlow/latin-700.css'
+import '@fontsource/barlow/latin-900.css'
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/barlow-condensed/latin-700-italic.css'
+import '@fontsource/barlow-condensed/latin-900-italic.css'
+import '@fontsource/barlow-condensed/latin-900.css'
+import './style.css'
+import { createWorld } from './world.js'
+import { createAudio } from './audio.js'
+import { createHUD } from './hud.js'
+import { predictCar, ITEMS } from '../shared/sim.js'
+import * as ui from './menu.js'
+
+const $=id=>document.getElementById(id)
+const profile=JSON.parse(localStorage.getItem('turbolido')||'{}')
+const driver={ name:profile.name || 'Player '+(10+Math.floor(Math.random()*90)), color:profile.color||'#ffad05' }
+for(const [key,o] of Object.entries(ui.options)){
+  driver[key]=Object.hasOwn(o,profile[key]) ? profile[key] : Object.keys(o)[0]
+}
+const save=()=>localStorage.setItem('turbolido',JSON.stringify(driver))
+save()
+let page='', id, host, room, waitUntil=0, race, me, socket, muted=localStorage.getItem('mute')==='yes'
+let lastFrame, received=0, countdown, lastEvent, finishPlayed, timer, unlocked=false
+const audio=createAudio(), hud=createHUD($('hud'))
+const tracks=[new Audio('/Lido-Days.mp3'),new Audio('/Sunbreak.mp3')]
+for(const track of tracks) { track.loop=true; track.volume=.33 }
+function music(){
+  audio.mute(muted)
+  tracks.forEach((track,i)=>{
+    if(!muted && unlocked && !document.hidden && i===Number(page==='race')) track.play().catch(()=>{})
+    else track.pause()
+  })
+}
+function unlock(){
+  if(unlocked) return
+  unlocked=true
+  audio.unlock()
+  music()
+}
+document.addEventListener('pointerdown',unlock)
+document.addEventListener('keydown',unlock)
+document.addEventListener('visibilitychange',music)
+const canvas=$('scene')
+const world=createWorld(canvas)
+world.customize(driver)
+
+function toast(message){
+  clearTimeout(timer)
+  $('toast').hidden=false
+  $('toast').textContent=message
+  timer=setTimeout(()=>$('toast').hidden=true,3000)
+}
+
+function show(view){
+  const playing=view==='race'
+  page=view
+  document.body.dataset.view=view
+  if($('modal').open) $('modal').close()
+  for(const el of ['hud','touch','tags']) $(el).hidden=!playing
+  $('menu').hidden=playing
+  $('wash').hidden=playing
+  ui.tools(driver,playing,muted)
+  if(!playing){ hud.reset(); audio.stop() }
+  switch(view){
+    case 'home': world.rotate(); ui.home(driver); break
+    case 'garage': ui.garage(driver); break
+    case 'multi': ui.friends(location.hash.slice(1,6)); break
+    case 'lobby': ui.lobby(room,id); break
+    case 'results': ui.results(race.cars,id,host); break
+    case 'race': $('menu').replaceChildren(); tracks[1].currentTime=0; break
+  }
+  music()
+}
+
+function send(type,params){
+  if(socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify({...params,type}))
+}
+function leave(){
+  send('leave')
+  room=null
+  race=null
+  lastFrame=null
+  if(location.hash) history.replaceState(null,'',location.pathname)
+  show('home')
+}
+function connect(){
+  const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/race')
+  ws.onmessage=e=>receive(JSON.parse(e.data))
+  ws.onclose=()=>{
+    if(socket!==ws) return
+    id=null
+    if(room) {leave();toast('Connection lost. Reconnecting…')}
+    setTimeout(connect,1300)
+  }
+}
+connect()
+
+function soundEvent(event){
+  if(event.id<=lastEvent) return
+  lastEvent=event.id
+  if(event.attacker===id && event.type==='hit'){
+    hud.message('Hit '+race.cars.find(c=>c.id===event.car).name)
+    audio.play('impact')
+  }
+  if(event.car!==id) return
+  const sounds={pickup:'pickup',hit:'impact',block:'shield',use:event.item==='shield'?'shield':'throw',finish:'finish',pad:'go',jump:'go',drift:'pickup'}
+  if(sounds[event.type]) audio.play(sounds[event.type])
+  if(event.type==='hit') world.shake()
+  const text={hit:'Hit!',block:'Blocked',pad:'Boost strip',jump:'Air boost',drift:'Drift boost',
+    pickup:ITEMS[event.item]?.name,use:ITEMS[event.item]?.name}
+  if(text[event.type]) hud.message(text[event.type])
+}
+
+function receive(data){
+  switch(data.type){
+    case 'hello': id=data.id; return
+    case 'error': return toast(data.message)
+    case 'host':
+      host=data.id
+      if(page==='results') ui.results(race.cars,id,host)
+      return
+    case 'lobby':
+      room=data
+      host=room.players[0].id
+      waitUntil=performance.now()+data.wait*1000/60
+      show('lobby')
+      return
+    case 'grid':
+      if(!room)return
+      race=data.race
+      me=race.cars.find(c=>c.id===id)
+      lastEvent=0
+      lastFrame=null
+      finishPlayed=false
+      countdown=3
+      world.setup(race,id)
+      show('race')
+      audio.play('countdown')
+      return
+    case 'frame': case 'results':
+      if(!race || page!=='race') return
+      lastFrame=data
+      received=performance.now()
+      race.time=data.time
+      for(const p of race.pickups) p.cooldown=data.hidden&(1<<p.id)?1:0
+      for(const event of data.events) soundEvent(event)
+      if(data.type==='results'){
+        data.cars.forEach((c,i)=>Object.assign(race.cars[i],c))
+        if(!finishPlayed) audio.play('finish')
+        show('results')
+      }
+  }
+}
+
+const keys=new Set()
+const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',
+  ArrowDown:'brake',KeyS:'brake',Space:'drift',ShiftLeft:'boost',ShiftRight:'boost',KeyE:'use',Enter:'use'}
+function input(){
+  return {steer:Number(keys.has('right'))-Number(keys.has('left')),gas:keys.has('gas'),
+    brake:keys.has('brake'),drift:keys.has('drift'),boost:keys.has('boost')}
+}
+function press(key,down){
+  if(!key) return
+  if(down) keys.add(key)
+  else keys.delete(key)
+  if(page==='race')send('input',{...input(),use:down && key==='use'})
+}
+const touch=$('touch')
+for(const [key,label] of Object.entries({left:'❮',right:'❯',brake:'Brake',drift:'Drift',use:'Item',boost:'Boost'})){
+  const b=document.createElement('button')
+  b.textContent=label
+  b.className=key
+  b.onpointerdown=e=>{
+    e.preventDefault()
+    b.setPointerCapture(e.pointerId)
+    press(key,true)
+  }
+  b.onlostpointercapture=()=>press(key,false)
+  touch.append(b)
+}
+window.addEventListener('blur',()=>{keys.clear();press('gas',false)})
+window.addEventListener('keydown',e=>{
+  if($('modal').open || e.target.tagName==='INPUT')return
+  if(e.code==='Escape'){
+    if(page==='race')ui.modal('exit',driver)
+    else leave()
+  }else if(page==='race' && map[e.code]){
+    e.preventDefault()
+    if(!e.repeat)press(map[e.code],true)
+  }
+})
+window.addEventListener('keyup',e=>press(map[e.code],false))
+
+function customize(key,value){
+  driver[key]=value
+  save()
+  world.customize(driver)
+  if(page==='garage') ui.garage(driver)
+  else ui.home(driver)
+}
+document.addEventListener('click', async e=>{
+  const button=e.target.closest('button')
+  if(!button)return
+  if(button.dataset.color) return customize('color',button.dataset.color)
+  const action=button.dataset.act
+  if(!action)return
+  audio.play('click')
+  switch(action){
+    case 'sound':
+      muted=!muted
+      localStorage.setItem('mute',muted?'yes':'no')
+      ui.tools(driver,page==='race',muted)
+      music()
+      break
+    case 'screen':
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else document.documentElement.requestFullscreen?.().catch(()=>toast('Fullscreen unavailable'))
+      break
+    case 'exit': case 'name': case 'help': ui.modal(action,driver); break
+    case 'close': $('modal').close(); break
+    case 'home': case 'leave': leave(); break
+    case 'multi': case 'garage': show(action); break
+    case 'copy':
+      try { await navigator.clipboard.writeText(location.origin+location.pathname+'#'+room.code);toast('Invite link copied') }
+      catch{toast('Room code  '+room.code)}
+      break
+    case 'create': case 'quick':
+      if(!id) toast('Connecting to the race server…')
+      else send(action,driver)
+      break
+    case 'start': case 'again': send(action); break
+    default: {
+      const key=action.slice(0,-1), list=Object.keys(ui.options[key])
+      const step=action.endsWith('+')?1:-1
+      customize(key,list[(list.indexOf(driver[key])+step+list.length)%list.length])
+    }
+  }
+})
+document.addEventListener('submit',e=>{
+  e.preventDefault()
+  if(e.target.id==='join'){
+    if(!id) return toast('Connecting to the race server…')
+    send('join',{...driver,code:$('code').value.trim()})
+  }else if(e.target.id==='rename'){
+    const name=$('alias').value.replace(/[^\p{L}\p{N}_ .-]/gu,'').trim()
+    if(!name)return toast('Use a name with letters or numbers')
+    driver.name=name
+    save()
+    $('modal').close()
+    ui.tools(driver,false,muted)
+  }
+})
+document.addEventListener('change',e=>{if(e.target.id==='color')customize('color',e.target.value)})
+let drag=null
+canvas.onpointerdown=e=>{
+  if(page!=='garage') return
+  canvas.setPointerCapture(e.pointerId)
+  drag=e.clientX
+}
+canvas.onpointermove=e=>{
+  if(drag==null)return
+  world.rotate((e.clientX-drag)*.009)
+  drag=e.clientX
+}
+canvas.onlostpointercapture=()=>drag=null
+window.addEventListener('hashchange',()=>{if(location.hash && !room)show('multi')})
+
+// Project the last authoritative snapshot forward by at most 100 ms.
+// Filter small corrections in track coordinates, including across lap seams.
+function advance(now,dt){
+  let ticks=-180
+  if(lastFrame){
+    const age=Math.max(0,Math.min((now-received)*.001,.1))
+    ticks=lastFrame.ticks+age*60
+    const seconds=Math.max(0,Math.ceil(-ticks/60))
+    if(seconds<countdown){
+      audio.play(seconds?'countdown':'go')
+      countdown=seconds
+    }
+    const control=input()
+    const blend=1-Math.exp(-dt*24)
+    for(let i=0;i<race.cars.length;i++){
+      const c=race.cars[i], target=lastFrame.cars[i]
+      const x=c.x+c.vx*dt, s=c.s+c.v*dt
+      Object.assign(c,target)
+      if(ticks>0){
+        if(c===me && !c.finish){
+          const lead=age+.03
+          for(let t=0;t<lead;t+=1/60) predictCar(c,control,Math.min(lead-t,1/60))
+        }else{
+          c.s+=c.v*(age+.03)
+          c.x+=c.vx*(age+.03)
+        }
+        if(Math.abs(c.s-s)<3)c.s=s+(c.s-s)*blend
+        if(Math.abs(c.x-x)<1.3)c.x=x+(c.x-x)*blend
+      }
+    }
+    race.projectiles=lastFrame.projectiles.map(p=>({...p,s:p.s+p.v*age}))
+    race.time=lastFrame.time+age
+  }
+  if(me.finish && !finishPlayed) {
+    finishPlayed=true
+    hud.message('Finished · P'+me.rank)
+  }
+  hud.update(race,me,ticks)
+  world.render(dt,race,me)
+  audio.update(me.v,me.boosting,me.drifting)
+}
+
+let prev=performance.now()
+function frame(now){
+  const dt=Math.min((now-prev)/1000,.1)
+  prev=now
+  if(page==='race') advance(now,dt)
+  else{
+    if(page==='lobby' && room.quick) $('wait').textContent=Math.max(0,Math.ceil((waitUntil-now)/1000))
+    world.render(dt,null,null,page==='garage')
+  }
+  $('loading').hidden=true
+  requestAnimationFrame(frame)
+}
+show(location.hash.length===6?'multi':'home')
+requestAnimationFrame(frame)

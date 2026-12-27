@@ -21,7 +21,7 @@ function paintRoad(c,w,h) {
   const grain=Array.from({length:w},()=>rand()*6)
   for(let i=0; i<w*h; i++){
     const x=i%w, y=Math.floor(i/w)
-    const v=78+(rand()+rand()-1)*52 + grain[x]+4*Math.sin(x*.043+y*.007)+3*Math.sin(y*.14+x*.012)
+    const v=78+(rand()+rand()-1)*32 + grain[x]+4*Math.sin(x*.043+y*.007)+3*Math.sin(y*.14+x*.012)
     pixels.data[i*4]=v*.91
     pixels.data[i*4+1]=v*.95
     pixels.data[i*4+2]=v*1.03
@@ -216,7 +216,7 @@ function signs(scene) {
     for(let s=24;s<LENGTH-50;s+=6){
       if(sample(s).curvature*sign<.012) continue
       prop(arrow,s,-sign*10.6,2,2.35,2.1,.15,sign*.78)
-      prop(navy,s,-sign*10.6,1,.18,1.32,.18)
+      prop(navy,s,-sign*10.6,.32,.18,1.25,.18)
     }
     for(let s=0;s<LENGTH;s+=5) prop(silver,s,sign*9.83,.38,.19,.8,.24)
     prop(navy,0,10*sign,3.6,.95,7.2,1.35)

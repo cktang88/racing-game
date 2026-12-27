@@ -207,6 +207,7 @@ export function createWorld(canvas) {
       const obj=pickups[p.id]
       const d=signedGap(p.s-me.s)
       obj.visible=d>0 && d<170 && !p.cooldown
+      obj.children[0].scale.setScalar(Math.min(3.1,(d+7)*Math.tan(camera.fov*PI/360)*.27))
       obj.children[0].position.y=1.6+sin(t*3+p.id)*.16
     }
     for(let i=0; i<Math.max(props.length,race.projectiles.length); i++){
