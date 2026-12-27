@@ -6,8 +6,8 @@ import { seasideMaterials } from './lido-materials.js'
 import { landscape, limestone } from './lido-land.js'
 import { nursery, orchards, gardens } from './lido-plants.js'
 
-export function addScenery(group, track = TRACKS.lido) {
-  const b = batches(group, seasideMaterials(group))
+export function addScenery(group, track = TRACKS.lido, software) {
+  const b = batches(group, seasideMaterials(group, software))
   const land = landscape(b, track)
   const stone = limestone(b, track)
   const trees = nursery(b, track)

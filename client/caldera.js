@@ -753,8 +753,8 @@ function addScrub(batch, road, ground, track, shade) {
   colonies(track)
 }
 
-export function addCaldera(group, track) {
-  const materials = calderaMaterials(group)
+export function addCaldera(group, track, software) {
+  const materials = calderaMaterials(group, software)
   const { batch, build } = batches(group, materials)
   const road = roadField(track),
     ground = desertFloor(batch, road)

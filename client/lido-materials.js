@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-export function seasideMaterials(group) {
+export function seasideMaterials(group, software) {
   const loader = new T.TextureLoader()
   let pending = 0
   function loaded() {
@@ -20,18 +20,20 @@ export function seasideMaterials(group) {
   function rock(id) {
     const arm = map('arm' + id, false)
     const amount = id === '04' ? 1.55 : 1
-    return new T.MeshStandardMaterial({
+    const stone = {
       ...shared,
       map: map('stone' + id),
       normalMap: map('relief' + id, false),
       normalScale: new T.Vector2(0.78, 0.78),
-      roughnessMap: arm,
       aoMap: arm,
       aoMapIntensity: 0.86,
       displacementMap: map('depth' + id, false),
       displacementScale: amount,
       displacementBias: -amount * 0.57
-    })
+    }
+    return software
+      ? new T.MeshLambertMaterial(stone)
+      : new T.MeshStandardMaterial({ ...stone, roughnessMap: arm })
   }
   const crag = rock('04'),
     fault = rock('01')
@@ -66,13 +68,15 @@ export function seasideMaterials(group) {
       depthWrite: false,
       forceSinglePass: true
     }),
-    masonry: new T.MeshStandardMaterial({
-      ...shared,
-      map: map('wall'),
-      normalMap: map('brick', false),
-      normalScale: new T.Vector2(0.59, 0.59),
-      roughness: 0.93
-    }),
+    masonry: software
+      ? new T.MeshLambertMaterial({ ...shared, map: map('wall') })
+      : new T.MeshStandardMaterial({
+          ...shared,
+          map: map('wall'),
+          normalMap: map('brick', false),
+          normalScale: new T.Vector2(0.59, 0.59),
+          roughness: 0.93
+        }),
     grass: new T.MeshLambertMaterial({ ...shared, map: map('turf') }),
     trim: new T.MeshLambertMaterial({ ...shared }),
     bark: new T.MeshLambertMaterial({ ...shared, map: map('bark') }),

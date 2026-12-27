@@ -113,7 +113,7 @@ function lampHalo(c) {
 
 // The colours of the sedimentary beds and machinery are authored as
 // vertex tints. The scans supply granular colour changes, relief and wear.
-export function calderaMaterials(group) {
+export function calderaMaterials(group, software) {
   const loader = new T.TextureLoader()
   const base = { vertexColors: true, side: T.DoubleSide }
   let pending = 0
@@ -131,18 +131,24 @@ export function calderaMaterials(group) {
     return t
   }
   function surface(name, depth, roughness = 1, metalness = 0, height = 0) {
-    const arm = texture(name + '-arm')
-    const material = new T.MeshStandardMaterial({
+    // A software rasterizer spends most of its frame on the many
+    // overlapping layers of sandstone. Retain relief, self-occlusion
+    // and direct light, without a specular environment lookup per layer.
+    const arm = software && name === 'wash' ? null : texture(name + '-arm')
+    const options = {
       ...base,
       map: texture(name, true),
-      normalMap: texture(name + '-n'),
-      normalScale: new T.Vector2(depth, depth),
-      roughness,
-      metalness,
-      roughnessMap: arm,
       aoMap: arm,
       aoMapIntensity: 0.84
-    })
+    }
+    if (!software || name === 'ochre' || name === 'seam') {
+      options.normalMap = texture(name + '-n')
+      options.normalScale = new T.Vector2(depth, depth)
+    }
+    const material = software
+      ? new T.MeshLambertMaterial(options)
+      : new T.MeshStandardMaterial({ ...options, roughness, metalness, roughnessMap: arm })
+    if (software) material.color.setScalar(1.13)
     if (height) {
       material.displacementMap = texture(name + '-h')
       material.displacementScale = height

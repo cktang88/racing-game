@@ -89,7 +89,7 @@ export function createStage(scene, skyLight, sun, software) {
     reflections = night ? wetReflections(group, track, software) : null
     animate = night
       ? addNami(group, track, reflections.source)
-      : (desert ? addCaldera : addScenery)(group, track)
+      : (desert ? addCaldera : addScenery)(group, track, software)
     mirror = night ? wetMirrors(group, track) : null
     if (!software) setEnvironment(scene, group, group.environment)
     scene.environmentIntensity = group.environmentIntensity
