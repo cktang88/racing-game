@@ -67,6 +67,11 @@ test('Jett commits early to a ramp, Aya to a split, Sol to a drift', () => {
   assert.equal(reading('Remi', { s: 173 }).read().drift, false)
 })
 
+test('Jett saves boost for the approach when lined up with the ramp', () => {
+  assert.equal(reading('Jett', { s: 172, x: 3.2 }).read().boost, true)
+  assert.equal(reading('Jett', { s: 172, x: -3.2 }).read().boost, false)
+})
+
 test('Nova follows a draft and pulls out to pass. A car on a split is no target.', () => {
   const { car, race, read } = reading('Nova', { s: 150 })
   const opponent = { ...car, id: 'rival', s: 180, x: -3 }

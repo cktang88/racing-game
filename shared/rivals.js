@@ -149,7 +149,7 @@ const [luca, nova, jett, remi, sol, kira, enzo, aya] = RIVALS
 // No limit ever depends on position, elapsed race progress or human speed.
 const groups = {
   tour: { skill: 0, interval: 0.22, pace: [0.87, 0.87, 0.814, 0.862, 0.903, 0.789, 0.848, 0.782] },
-  sport: { skill: 1, interval: 0.155, pace: [0.95, 0.963, 0.854, 0.925, 0.923, 0.844, 0.951, 0.823] },
+  sport: { skill: 1, interval: 0.155, pace: [0.95, 0.963, 0.848, 0.925, 0.923, 0.844, 0.951, 0.823] },
   pro: { skill: 2, interval: 0.105, pace: [0.971, 0.972, 0.889, 0.935, 0.972, 0.85, 0.958, 0.846] },
   legend: { skill: 3, interval: 0.073, pace: [1, 0.99, 0.929, 0.958, 0.992, 0.855, 0.982, 0.862] }
 }
@@ -339,6 +339,16 @@ function avoid(race, car, track, driver, skill, lane, gap) {
   return { target: clamp(lane, (limits?.left ?? -EDGE) + 0.74, (limits?.right ?? EDGE) - 0.74), brake }
 }
 
+// Jett spends the last approach under boost once the jump is lined up.
+// The same landing reward is available to any driver with Skyhook.
+function rampAhead(car, track) {
+  if (car.route || car.air) return false
+  return track.ramps.some(ramp => {
+    const distance = track.gap(ramp.s - car.s)
+    return distance > 0 && distance < 52 && Math.abs(ramp.x - car.x) < 3.5
+  })
+}
+
 // Cached commands deliberately survive between readings, including a
 // late steering error. Entering a fork changes the coordinate frame, so
 // recalculate the steering target at that instant. A serialized race can
@@ -392,6 +402,7 @@ export function rivalInput(race, car, i, track, end) {
     (ace && skill > 0) ||
     slingshot ||
     (driver === enzo && car.power === 'magnet' && car.powerTimer > 0.2) ||
+    (driver === jett && skill > 0 && rampAhead(car, track)) ||
     sprint ||
     cycle < 0.88 + skill * 0.12
   const drift =
