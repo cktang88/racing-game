@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { brotliDecompressSync, gunzipSync } from 'node:zlib'
 import { once } from 'node:events'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
@@ -49,7 +50,8 @@ async function start(t, options) {
     const req = request({ host: '127.0.0.1', port, path, method, headers })
     req.end()
     const [res] = await once(req, 'response')
-    return { status: res.statusCode, headers: res.headers, body: (await buffer(res)).toString() }
+    const raw = await buffer(res)
+    return { status: res.statusCode, headers: res.headers, raw, body: raw.toString() }
   }
   return { get, port, close }
 }
@@ -233,3 +235,47 @@ test(
     assert.deepEqual(await exit, [0, null])
   }
 )
+
+test('release preparation negotiates compressed scripts and preserves ranged media', limit, async t => {
+  const { root } = fixture(t)
+  const source = 'console.log("Turbolido")\n'.repeat(500)
+  writeFileSync(join(root, script), source)
+  const { get } = await start(t, { root })
+  const tags = new Set()
+  for (const [accept, encoding, decode] of [
+    ['gzip, deflate, br', 'br', brotliDecompressSync],
+    ['br;q=0.33,gzip;q=1', 'gzip', gunzipSync],
+    ['Br;q=0, GZIP', 'gzip', gunzipSync],
+    ['*;q=0.7, gzip;q=0', 'br', brotliDecompressSync],
+    ['gzip;q=0.5, identity;q=0.8', undefined, b => b],
+    ['br;q=0, gzip;q=0', undefined, b => b]
+  ]) {
+    const headers = { 'Accept-Encoding': accept }
+    const result = await get(script, headers)
+    assert.equal(result.status, 200)
+    assert.equal(result.headers.vary, 'Accept-Encoding')
+    assert.equal(result.headers['content-encoding'], encoding)
+    assert.equal(decode(result.raw).toString(), source)
+    assert.equal((await get(script, { ...headers, 'If-None-Match': result.headers.etag })).status, 304)
+    tags.add(result.headers.etag)
+    const head = await get(script, headers, 'HEAD')
+    assert.equal(Number(head.headers['content-length']), result.raw.length)
+    assert.equal(head.headers['content-encoding'], encoding)
+    assert.equal(head.raw.length, 0)
+    const chunk = await get(script, { ...headers, Range: 'bytes=4-13' })
+    assert.equal(chunk.status, 206)
+    assert.deepEqual(chunk.raw, result.raw.subarray(4, 14))
+    const sound = await get('/motor.mp3', { ...headers, Range: 'bytes=5-' })
+    assert.equal(sound.body, '56789')
+    assert.equal(sound.headers['content-encoding'], undefined)
+  }
+  assert.equal(tags.size, 3)
+  assert.equal((await get(script, { 'Accept-Encoding': '*;q=0' })).status, 406)
+  assert.equal((await get('/motor.mp3', { 'Accept-Encoding': 'identity;q=0,br' })).status, 406)
+  const plain = await get(script)
+  assert.equal(plain.body, source)
+  assert.equal(
+    (await get(script, { 'Accept-Encoding': 'br', 'If-None-Match': plain.headers.etag })).status,
+    200
+  )
+})

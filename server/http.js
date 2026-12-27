@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { versions, selectVersion } from './encoding.js'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 
@@ -24,12 +24,11 @@ const mediaTypes = {
 const hashed = /^\/assets\/[^/]+-[\w-]{8}\.[a-z0-9]+$/i
 
 function asset(filename, url) {
-  const body = readFileSync(filename)
+  const type = mediaTypes[extname(filename).toLowerCase()] ?? 'application/octet-stream'
   return {
-    body,
+    variants: versions(readFileSync(filename), type),
     modified: statSync(filename).mtime.toUTCString(),
-    type: mediaTypes[extname(filename).toLowerCase()] ?? 'application/octet-stream',
-    etag: '"' + createHash('sha256').update(body).digest('base64url') + '"',
+    type,
     cache: hashed.test(url) ? 'public, max-age=31536000, immutable' : 'no-cache'
   }
 }
@@ -66,7 +65,12 @@ export function staticFiles(root) {
     }
     const file = files.get(url)
     if (!file) return reply(res, 404)
-    const { body, type, modified, etag, cache } = file
+    const { variants, type, modified, cache } = file
+    if (variants.size > 1) res.setHeader('Vary', 'Accept-Encoding')
+    const representation = selectVersion(variants, req.headers['accept-encoding'])
+    if (!representation) return reply(res, 406)
+    const { body, etag, encoding } = representation
+    if (encoding !== 'identity') res.setHeader('Content-Encoding', encoding)
     res.setHeader('Content-Type', type)
     res.setHeader('Cache-Control', cache)
     res.setHeader('ETag', etag)
@@ -86,6 +90,7 @@ export function staticFiles(root) {
       const [start, end] = range
       if (start > end) {
         res.setHeader('Content-Range', 'bytes */' + body.length)
+        res.removeHeader('Content-Encoding')
         return reply(res, 416)
       }
       res.setHeader('Content-Range', `bytes ${start}-${end}/${body.length}`)
