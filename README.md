@@ -77,10 +77,11 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
 | `npm run test:webgpu` | Headless Chromium render checks with SwiftShader, including lighting tiers and a portrait resize |
 | `node docs/driving-benchmark.mjs` | 45 driving comparisons with bots and scripted opponents |
+| `node docs/mixed-grid.mjs --summary` | Compare two driving styles with six bots. Set `GRID=8` for eight scripted drivers. |
 
 Both browser scripts use `/usr/bin/chromium` by default. Set `CHROMIUM` to override it. Set `RACE_URL` for a different local server in the multiplayer test. The WebGPU check starts its own Vite process. Set `AO=1` to exercise its GTAO fallback. Captures go under `artifacts/`.
 
-Read the [adversarial review](docs/validation.md), [driving results](docs/driving-review.md), [game and shader references](docs/references.md) and [vehicle design studies](docs/car-references.md).
+Read the [adversarial review](docs/validation.md), [driving results](docs/driving-review.md), [mixed-skill racing study](docs/mixed-grid.md), [game and shader references](docs/references.md) and [vehicle design studies](docs/car-references.md).
 
 ## Credits
 
