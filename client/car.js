@@ -1,7 +1,7 @@
 import { emblem } from './car-badges.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
 import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
-import { customiseRim, projectRim, rotor } from './car-rims.js'
+import { customiseRim, rotor } from './car-rims.js'
 import { afterburner, fire } from './afterburner.js'
 import { damper, swingarm, turbine, tandem } from './car-chassis.js'
 import { sport, endBlade, skyWing, wingGeometry } from './car-aero.js'
@@ -29,7 +29,7 @@ import {
 } from './car-curves.js'
 import { outlet, rear, nose, lensTint } from './car-fascia.js'
 import { interior, windscreenTrim } from './car-interior.js'
-import { buildWheel, wheelMaterial, wheelFinishes, calipers, Uprights } from './car-wheels.js'
+import { buildWheel, wheelMaterial, wheelFinishes, calipers, Uprights, WheelSet } from './car-wheels.js'
 
 // Accumulate an indexed mesh per finish. Rows share normals within a patch,
 // while seams, lips and machined edges get their own normal discontinuities.
@@ -1785,66 +1785,6 @@ function spoiler(aero, modelId, detailed, deck, frame) {
   return airfoils.get(id)
 }
 
-function bakeWheels(m, layout, style) {
-  for (const { sign, x, z, r, depth } of layout) {
-    const point = (dx, rad, a) => [x + sign * dx, r + rad * Math.sin(a), z + rad * Math.cos(a)]
-    const angles = range(22, 0, tau)
-    m.patch(
-      'trim',
-      angles.map(a => [
-        point(-depth, 0, a),
-        point(-depth, r, a),
-        point(-0.017, r, a),
-        point(0, 0.89 * r, a),
-        point(0, 0, a)
-      ]),
-      tire
-    )
-    face(point)
-    // A three-wheeler has a fully exposed rear face on both sides.
-    if (x * 2 === depth) face((dx, rad, a) => point(-depth - dx, rad, -a))
-    function face(point) {
-      m.rim(
-        angles.map(a => [point(0.003, 0.79 * r, a), point(0.003, 0.762 * r, a)]),
-        silver,
-        1
-      )
-      m.patch(
-        'trim',
-        angles.map(a => [point(0.003, 0.632 * r, a), point(0.003, 0.336 * r, a)]),
-        steel
-      )
-      m.patch(
-        'trim',
-        angles.map(a => [point(0.006, 0.075 * r, a), point(0.006, 0, a)]),
-        0xffb506
-      )
-      m.patch(
-        'trim',
-        range(7, -0.42, 0.42).map(a => [point(0.004, 0.632 * r, a), point(0.004, 0.42 * r, a)]),
-        0xcc1e10
-      )
-      if (style !== 'factory') {
-        projectRim(m, (q, a, dx) => point(dx, r * q, a), style)
-        return
-      }
-      for (const a of range(7, 0, tau).slice(1)) {
-        for (const d of [-1, 1]) {
-          m.rim(
-            [
-              [point(0.005, 0.102 * r, a - 0.188), point(0.005, 0.102 * r, a + 0.188)],
-              [point(0.008, 0.38 * r, a + d * 0.04 - 0.081), point(0.005, 0.38 * r, a + d * 0.04 + 0.081)],
-              [point(0.006, 0.768 * r, a + d * 0.175 - 0.043), point(0.005, 0.768 * r, a + d * 0.175 + 0.043)]
-            ],
-            0x89929a,
-            0.88
-          )
-        }
-      }
-    }
-  }
-}
-
 function tread() {
   const m = new Panels()
   for (const a of range(23, 0, tau).slice(1)) {
@@ -1864,7 +1804,7 @@ function tread() {
 
 const platforms = new Map()
 function platform(chassis, detailed, style) {
-  const key = chassis + detailed + (detailed && chassis !== 'hover' ? '' : style)
+  const key = chassis + detailed + (chassis === 'hover' ? style : '')
   if (platforms.has(key)) return platforms.get(key)
   const frame = new Panels(),
     layout = axleLayout(chassis)
@@ -1873,8 +1813,7 @@ function platform(chassis, detailed, style) {
     else suspension(frame, s, chassis, detailed)
   }
   const mounts = []
-  if (!detailed) bakeWheels(frame, layout, style)
-  else for (const axle of layout) mounts.push(calipers(frame, axle, chassis === 'trike' && axle.z > 0))
+  for (const axle of layout) mounts.push(calipers(frame, axle, chassis === 'trike' && axle.z > 0, !detailed))
   const parts = {
     layout,
     mounts,
@@ -1899,9 +1838,9 @@ function narrowTail(mesh) {
 
 const versions = new Map()
 const rims = new Map()
-function rimGeometry(modelId, single, style) {
-  const key = (style === 'factory' ? modelId : style) + single
-  if (!rims.has(key)) rims.set(key, buildWheel(new Panels(modelId), single, style))
+function rimGeometry(modelId, single, style, traffic = '') {
+  const key = (style === 'factory' ? modelId : style) + single + traffic
+  if (!rims.has(key)) rims.set(key, buildWheel(new Panels(modelId), single, style, traffic))
   return rims.get(key)
 }
 const doors = new Map()
@@ -2989,23 +2928,31 @@ export function createCar(
   car.userData.cabin = cabin
   car.userData.wheels = wheels
   car.userData.rideHeight = lift
-  if (detailed)
-    for (const { sign, x, z, r, depth } of frame.layout) {
-      const single = trike && z > 0
-      const mesh = new THREE.Mesh(rim(rimGeometry(modelId, single, wheelStyle)), wheelMaterial(trim, texture))
-      mesh.scale.set((sign * depth) / (single ? 0.62 : 0.31), r / radius, (sign * r) / radius)
-      mesh.position.set(x, r, z)
-      mesh.rotation.order = 'YXZ'
-      if (single) {
-        const inside = new THREE.Mesh(mesh.geometry, mesh.material)
-        inside.position.x = -0.62
-        inside.scale.x = inside.scale.z = -1
-        mesh.add(inside)
-      }
-      if (frame.tread) mesh.add(new THREE.Mesh(frame.tread, trim))
-      wheels.push(mesh)
-      car.add(mesh)
+  for (const { sign, x, z, r, depth } of frame.layout) {
+    const single = trike && z > 0
+    const mesh = detailed
+      ? new THREE.Mesh(rim(rimGeometry(modelId, single, wheelStyle)), wheelMaterial(trim, texture))
+      : new THREE.Object3D()
+    mesh.scale.set((sign * depth) / (single ? 0.62 : 0.31), r / radius, (sign * r) / radius)
+    mesh.position.set(x, r, z)
+    mesh.rotation.order = 'YXZ'
+    if (single && detailed) {
+      const inside = new THREE.Mesh(mesh.geometry, mesh.material)
+      inside.position.x = -0.62
+      inside.scale.x = inside.scale.z = -1
+      mesh.add(inside)
     }
+    if (frame.tread) mesh.add(new THREE.Mesh(frame.tread, trim))
+    wheels.push(mesh)
+    if (detailed) car.add(mesh)
+  }
+  if (!detailed && wheels.length) {
+    const gear = new WheelSet(wheels, trike, wheelMaterial(trim, texture), tier =>
+      rim(rimGeometry(modelId, false, wheelStyle, tier))
+    )
+    car.add(gear)
+    car.userData.runningGear = gear
+  }
   const sticker = addMarkings(
     car,
     chassis,
@@ -3055,6 +3002,7 @@ export function createCar(
     if (disposed) return
     disposed = true
     uprights?.dispose()
+    car.userData.runningGear?.dispose()
     for (const geometry of finishes.values()) geometry.dispose()
     if (accent !== 'factory') vinyl.dispose()
     if (livery !== 'stock') wraps.release(livery)

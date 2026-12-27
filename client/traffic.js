@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry } from 'three'
 
-// Only the largest surfaces switch topology. Wheel kits, tail lamps,
-// markings, glazing and custom spoilers keep all of their original detail.
+// The chassis and wheel sets have separate thresholds. Keep lights,
+// markings, glazing and custom spoilers at full detail throughout.
 export const parts = ['paint', 'trim', 'weave']
 export const partKey = (id, trike, name) => id + (trike ? '-trike-' : '-') + name
 
@@ -58,6 +58,7 @@ export function traffic(
     // of 14 mm projects to 0.42 px on approach to the switch. The two
     // thresholds keep minor camera and suspension motions from toggling it.
     car.userData.project = scale => {
+      car.userData.runningGear?.project(scale)
       if (!index || (distant ? scale <= 34 : scale >= 30)) return
       distant = !distant
       for (const { mesh, near, key } of changes) {

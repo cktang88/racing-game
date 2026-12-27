@@ -289,7 +289,7 @@ export function forge(m, polar, style, turned) {
 
 // The distant cars keep the same spoke count, centre disc and silhouette
 // within a single chassis draw. A small depth step clears the baked rotor.
-export function projectRim(m, at, style) {
+export function projectRim(m, at, style, near = false) {
   // Join the reduced spoke ends to the central cap and the barrel. At
   // overtaking distance a disconnected endpoint reads as a broken spoke.
   const ring = (n, inner, outer, tint, tone = 0, depth = 0.009) =>
@@ -305,13 +305,17 @@ export function projectRim(m, at, style) {
     ring(14, 0.406, 0.435, deep, 0, 0.012)
   }
   spokes(style, (a, stations) => {
-    const reduced =
-      style === 'lace'
+    const reduced = near
+      ? stations
+      : style === 'lace'
         ? [stations[0], stations[2], stations[4], stations.at(-1)]
         : [stations[0], stations[Math.floor(stations.length / 2)], stations.at(-1)]
     const rows = reduced.map(([r, , d, w], i) => {
       const q = i === reduced.length - 1 && style !== 'lace' ? 0.777 : r / radius
-      return [at(q, a + d - w, 0.005), at(q, a + d + w, 0.009)]
+      const x = near ? stations[i][1] : 0.005
+      return near
+        ? [at(q, a + d - w, x - 0.006), at(q, a + d - 0.32 * w, x + 0.002), at(q, a + d + w, x - 0.003)]
+        : [at(q, a + d - w, 0.005), at(q, a + d + w, 0.009)]
     })
     m.rim(rows, style === 'mono' ? bronze : style === 'lace' ? gold : silver, 0.88)
   })

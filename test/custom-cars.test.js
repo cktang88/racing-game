@@ -50,7 +50,7 @@ test('each wheel kit preserves axles and tyre size, including the single rear wh
       const types = new Set()
       for (const wheelStyle of Object.keys(WHEELS)) {
         const model = build({ wheelStyle }, full, chassis)
-        assert.deepEqual(positions(model), full ? expected : [])
+        assert.deepEqual(positions(model), expected)
         const bandMeshes = meshes(model, o => o.geometry.userData.rimBands)
         const g = bandMeshes[0].geometry
         types.add(g)
@@ -282,5 +282,72 @@ test('wrapped opponents draw their shell once and preserve paint, accent, print 
       assert.equal(disposed, 1)
     }
     car.userData.dispose()
+  }
+})
+
+test('a rival rolls and steers at both levels of detail, with one wheel submission and stationary calipers', t => {
+  canvas(t)
+  for (const [chassis, n] of [
+    ['street', 4],
+    ['six', 6],
+    ['trike', 3],
+    ['lift', 4]
+  ]) {
+    for (const wheelStyle of Object.keys(WHEELS)) {
+      const rival = build({ wheelStyle, rims: '#df6630' }, false, chassis)
+      const { runningGear: batch, wheels, dispose } = rival.userData
+      const [uprights] = meshes(rival, o => o.mounts)
+      assert.equal(wheels.length, n)
+      assert.equal(batch.count, chassis === 'trike' ? 4 : n)
+      assert.ok(batch.isInstancedMesh)
+      const far = batch.geometry
+      assert.ok(far.index.count / 3 < 650)
+      batch.project(78)
+      const near = batch.geometry
+      assert.notEqual(far, near)
+      assert.ok(near.index.count > far.index.count && near.index.count / 3 < 1800)
+      assert.equal(near.attributes.uv1.count, near.attributes.position.count)
+      assert.equal(far.attributes.uv1.count, far.attributes.position.count)
+      assert.ok(near.userData.rimBands.length)
+      batch.project(70)
+      assert.equal(batch.geometry, near)
+      rival.updateMatrixWorld()
+      const atRest = batch.instanceMatrix.array.slice()
+      rival.updateMatrixWorld()
+      const initial = batch.instanceMatrix.version
+      wheels[0].rotation.x = 1.41
+      rival.updateMatrixWorld()
+      assert.equal(batch.instanceMatrix.version, initial + 1)
+      assert.notDeepEqual(batch.instanceMatrix.array, atRest)
+      assert.equal(uprights.geometry, uprights.source)
+      const first = wheels[0]
+      first.rotation.y = 0.125
+      first.position.y += 0.043
+      rival.updateMatrixWorld()
+      assert.notEqual(uprights.geometry, uprights.source)
+      const a = uprights.geometry.attributes.position
+      assert.equal(a.updateRanges[0].start, uprights.mounts[0].start)
+      assert.equal(a.updateRanges[0].count, 18 * 3 * batch.count)
+      assert.ok(a.updateRanges[0].count <= a.array.length)
+      const start = uprights.mounts[0].start / 3
+      assert.ok(Math.abs(a.getY(start) - uprights.source.attributes.position.getY(start) - 0.043) < 0.000001)
+      const current = batch.instanceMatrix.array.slice()
+      batch.project(63)
+      assert.equal(batch.geometry, far)
+      rival.updateMatrixWorld()
+      assert.deepEqual(batch.instanceMatrix.array, current)
+      if (chassis === 'trike') {
+        assert.equal(current[2 * 16 + 12], -current[3 * 16 + 12])
+        assert.equal(current[2 * 16 + 13], current[3 * 16 + 13])
+        assert.equal(current[2 * 16 + 14], current[3 * 16 + 14])
+      }
+      const releases = []
+      for (const mesh of [batch, near, far, uprights.geometry])
+        mesh.addEventListener('dispose', () => releases.push(mesh))
+      dispose()
+      dispose()
+      assert.equal(releases.length, 4)
+      assert.equal(new Set(releases).size, 4)
+    }
   }
 })

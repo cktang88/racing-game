@@ -1,5 +1,5 @@
-import { Uint16BufferAttribute, Mesh, DynamicDrawUsage } from 'three'
-import { forge, bronze, gold } from './car-rims.js'
+import { Uint16BufferAttribute, Mesh, InstancedMesh, Matrix4, Sphere, Vector3 } from 'three'
+import { forge, bronze, gold, projectRim } from './car-rims.js'
 import { carbon, deep, steel, silver, black, radius, range, tau, mix } from './car-curves.js'
 
 // Wheel UV0 selects the metal/rubber response from the same lookup as
@@ -180,7 +180,7 @@ export function wheelMaterial(trim, texture) {
 // One rotating assembly per wheel. Profile rings are densest at the shoulder
 // and progressively cheaper closer to the axis. The dim inner barrel shows
 // through negative space between the machined spoke faces.
-export function buildWheel(m, single = false, style = 'factory') {
+export function buildWheel(m, single = false, style = 'factory', traffic = '') {
   const polar = (x, r, a) => [x, Math.sin(a) * r, Math.cos(a) * r]
   const rings = []
   const lathe = (rows, color, steps = 38, uv = '', tone = 0) => {
@@ -192,6 +192,94 @@ export function buildWheel(m, single = false, style = 'factory') {
       tone
     )
     rings.push({ offset, width: rows.length, steps, uv })
+  }
+  if (traffic) {
+    // The rear of a trike is made from two mirrored halves. The tread
+    // runs all the way to their joint. Use the same piece on every axle.
+    const near = traffic === 'near'
+    const n = near ? 36 : 20
+    lathe(
+      [
+        [-0.31, 0],
+        [-0.31, radius]
+      ],
+      rubber,
+      n
+    )
+    lathe(
+      [
+        [-0.31, radius],
+        [-0.031, radius]
+      ],
+      rubber,
+      n,
+      'tread'
+    )
+    lathe(
+      near
+        ? [
+            [-0.031, radius],
+            [-0.013, 0.355],
+            [0, 0.336],
+            [0, 0.294]
+          ]
+        : [
+            [-0.031, radius],
+            [0, 0.34],
+            [0, 0.294]
+          ],
+      rubber,
+      n,
+      'polar'
+    )
+    lathe(
+      [
+        [0, 0.294],
+        [0.003, 0.281]
+      ],
+      alloy,
+      n,
+      '',
+      0.97
+    )
+    lathe(
+      [
+        [0.003, 0.281],
+        [-0.105, 0.25],
+        [-0.108, 0]
+      ],
+      black,
+      n
+    )
+    lathe(
+      [
+        [-0.069, 0.245],
+        [-0.069, 0.084]
+      ],
+      style === 'factory' ? disc : smoked,
+      near ? 28 : 16,
+      'polar'
+    )
+    lathe(
+      [
+        [-0.075, 0.101],
+        [-0.007, 0.068],
+        [-0.004, 0]
+      ],
+      carbon,
+      near ? 16 : 9
+    )
+    lathe(
+      [
+        [0.002, 0.037],
+        [0.006, 0]
+      ],
+      lock,
+      near ? 12 : 7
+    )
+    if (style === 'factory') splitSpokes(m, polar, traffic)
+    else projectRim(m, (q, a, d) => polar(d, radius * q, a), style, near)
+    return finishWheel(m, rings)
   }
   if (!single)
     lathe(
@@ -338,6 +426,10 @@ export function buildWheel(m, single = false, style = 'factory') {
       0xffb506
     )
   }
+  return finishWheel(m, rings)
+}
+
+function finishWheel(m, rings) {
   const g = m.geometry().get('trim')
   const { position, normal } = g.attributes
   const channel = new Float32Array(position.count * 2)
@@ -384,7 +476,7 @@ export function buildWheel(m, single = false, style = 'factory') {
   return g
 }
 
-function splitSpokes(m, polar) {
+function splitSpokes(m, polar, traffic = '') {
   const drift = m.modelId === 'flow',
     jet = m.modelId === 'pursuit'
   const n = drift ? 5 : jet ? 9 : 7
@@ -414,6 +506,22 @@ function splitSpokes(m, polar) {
           p(1.14, -0.024)
         ]
       })
+      if (traffic) {
+        const near = traffic === 'near'
+        const rows = near ? arch : [arch[0], arch[2], arch[4]]
+        if (near)
+          m.rim(
+            rows.map(row => [row[1], row[3]]),
+            drift ? 0xadb6c1 : jet ? 0x222633 : 0x363c42,
+            0.61
+          )
+        m.rim(
+          rows.map(row => [row[near ? 3 : 1], row[5]]),
+          drift ? silver : jet ? steel : alloy,
+          near ? 1 : 0.82
+        )
+        continue
+      }
       m.patch(
         'trim',
         arch.map(row => row.slice(0, 2)),
@@ -440,7 +548,7 @@ function splitSpokes(m, polar) {
 
 // Calipers belong to the fixed uprights, never the spinning disc. Chassis
 // hardpoints keep both brake banks on the correct side of a trike wheel.
-export function calipers(m, { sign, x, z, r, depth }, single) {
+export function calipers(m, { sign, x, z, r, depth }, single, compact = false) {
   const start = m.batches.get('trim')?.points.length || 0
   const radial = r / radius
   const t = single ? depth / 0.62 : depth / 0.31
@@ -451,6 +559,14 @@ export function calipers(m, { sign, x, z, r, depth }, single) {
       r + radial * w * Math.sin(q),
       z + radial * w * Math.cos(q)
     ]
+    if (compact) {
+      m.patch(
+        'trim',
+        range(5, -0.589, 0.589).map(q => [at(q, 0.16, -0.036), at(q, 0.249, -0.035), at(q, 0.25, -0.082)]),
+        0xd31a0e
+      )
+      continue
+    }
     const angles = range(13, -0.589, 0.589)
     const rows = angles.map(q => {
       const u = q / 0.589
@@ -524,8 +640,6 @@ export class Uprights extends Mesh {
       mount.travel = travel
       if (this.geometry === this.source) {
         this.geometry = this.source.clone()
-        this.geometry.attributes.position.setUsage(DynamicDrawUsage)
-        this.geometry.attributes.normal.setUsage(DynamicDrawUsage)
         this.geometry.computeBoundingSphere()
         this.geometry.boundingSphere.radius += 0.18
       }
@@ -548,12 +662,65 @@ export class Uprights extends Mesh {
       changed = true
     }
     if (changed) {
-      this.geometry.attributes.position.needsUpdate = true
-      this.geometry.attributes.normal.needsUpdate = true
+      // The chassis shares the draw, but only these final rows move.
+      // Replace pending ranges if a car spent a frame outside the frustum.
+      const { start } = this.mounts[0]
+      const count = this.mounts.at(-1).end - start
+      for (const a of [this.geometry.attributes.position, this.geometry.attributes.normal]) {
+        a.clearUpdateRanges()
+        a.addUpdateRange(start, count)
+        a.needsUpdate = true
+      }
     }
   }
 
   dispose() {
     if (this.geometry !== this.source) this.geometry.dispose()
+  }
+}
+
+const flip = new Matrix4().makeScale(-1, 1, -1).setPosition(-0.62, 0, 0)
+const back = new Matrix4()
+
+// Local transforms use the same hub coordinates and suspension as the
+// player's car. One wheel draw per rival, including the wide rear trike tyre.
+export class WheelSet extends InstancedMesh {
+  constructor(wheels, trike, material, make) {
+    super(make('far'), material, wheels.length + Number(trike))
+    this.wheels = wheels
+    this.trike = trike
+    this.make = make
+    this.near = false
+    this.boundingSphere = new Sphere(new Vector3(0, 0.4, 0), 2.84)
+  }
+
+  project(scale) {
+    if (this.near ? scale >= 64 : scale <= 76) return
+    this.near = !this.near
+    this.geometry = this.make(this.near ? 'near' : 'far')
+  }
+
+  updateMatrixWorld(force) {
+    let changed = false
+    for (let i = 0; i < this.wheels.length; i++) {
+      const wheel = this.wheels[i]
+      const prev = wheel.userData
+      if (
+        prev.roll === wheel.rotation.x &&
+        prev.steer === wheel.rotation.y &&
+        prev.height === wheel.position.y
+      )
+        continue
+      prev.roll = wheel.rotation.x
+      prev.steer = wheel.rotation.y
+      prev.height = wheel.position.y
+      wheel.updateMatrix()
+      this.setMatrixAt(i, wheel.matrix)
+      if (this.trike && i === this.wheels.length - 1)
+        this.setMatrixAt(i + 1, back.multiplyMatrices(wheel.matrix, flip))
+      changed = true
+    }
+    if (changed) this.instanceMatrix.needsUpdate = true
+    super.updateMatrixWorld(force)
   }
 }
