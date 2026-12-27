@@ -59,7 +59,7 @@ driver.power =
   profile.model && typeof profile.power === 'string' && Object.hasOwn(POWERS, profile.power)
     ? profile.power
     : 'factory'
-const entry = () => ({ ...driver, power: powerFor(driver) })
+const entry = () => ({ ...driver, power: powerFor(driver), gridAck: true })
 const save = () => write('turbolido', JSON.stringify(driver))
 save()
 let page = '',
@@ -70,6 +70,9 @@ let page = '',
   race,
   me,
   muted = read('mute') === 'yes'
+let awaitingGrid = false,
+  submittedGrid = false,
+  sentReady = false
 let lastFrame,
   received = 0,
   countdown,
@@ -267,17 +270,20 @@ function receive(data) {
       lastEvent = race.sequence
       lastFrame = null
       finishPlayed = !!me.finish
-      countdown = race.time > 0 ? 0 : 3
+      awaitingGrid = !!data.waiting
+      submittedGrid = sentReady = false
+      countdown = awaitingGrid ? 4 : race.time > 0 ? 0 : 3
       received = performance.now()
       world.setup(race, id)
       if (!continuing) show('race')
       else hud.reset()
-      if (countdown) audio.play('countdown')
+      if (countdown === 3) audio.play('countdown')
       send('input', input())
       return
     case 'frame':
     case 'results':
       if (!race || page !== 'race') return
+      awaitingGrid = false
       lastFrame = data
       received = performance.now()
       race.time = data.time
@@ -499,6 +505,14 @@ window.addEventListener('hashchange', () => {
 // Filter small corrections in track coordinates, including across lap seams.
 function advance(now, dt) {
   let ticks = -180
+  if (awaitingGrid) {
+    $('pending').hidden = false
+    $('pending').textContent = sentReady ? 'Waiting for drivers…' : 'On the grid'
+    hud.update(race, me, null)
+    if (!submittedGrid) submittedGrid = world.render(dt, race, me) === true
+    else if (!sentReady && world.drawComplete()) sentReady = send('ready', { race: race.id })
+    return
+  }
   if (lastFrame) {
     const age = Math.max(0, Math.min((now - received) * 0.001, 0.1))
     ticks = lastFrame.ticks + age * 60

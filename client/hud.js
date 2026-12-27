@@ -166,7 +166,7 @@ export function createHUD(root) {
     if (set(ui.rank, me.rank)) pulse(ui.rank, 1.18)
     set(ui.lap, Math.min(LAPS, 1 + Math.floor(Math.max(0, me.s) / current.length)))
     set(ui.time, clock(me.finish ?? race.time))
-    const count = ticks < 0 ? Math.ceil(-ticks / 60) : ticks < 46 ? 'GO!' : ''
+    const count = ticks == null ? '' : ticks < 0 ? Math.ceil(-ticks / 60) : ticks < 46 ? 'GO!' : ''
     if (set(ui.count, count) && count) {
       ui.count.classList.toggle('rh-go', count === 'GO!')
       pulse(ui.count, 1.52, 390)

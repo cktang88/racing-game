@@ -63,6 +63,9 @@ function lobby(room) {
   })
 }
 
+function gridPacket(room) {
+  return { type: 'grid', race: room.race, waiting: room.awaiting.size }
+}
 function start(room) {
   const players = [...room.members].map(ws => ws.player)
   // A rematch can start while a driver is reconnecting.
@@ -72,9 +75,13 @@ function start(room) {
   for (const car of room.race.cars) if (room.away.has(car.id)) car.bot = true
   room.ticks = -180
   room.inputs = {}
-  room.phase = 'countdown'
+  // Opt-in clients acknowledge their first displayed grid before anyone
+  // starts. A sleeping tab cannot stall the countdown indefinitely.
+  room.awaiting = new Set([...room.members].filter(ws => ws.gridAck).map(ws => ws.id))
+  room.phase = room.awaiting.size ? 'loading' : 'countdown'
+  room.loadUntil = performance.now() + 9000
   room.deadline = 140
-  broadcast(room, { type: 'grid', race: room.race })
+  broadcast(room, gridPacket(room))
 }
 
 function joinLobby(room) {
@@ -150,6 +157,12 @@ function tick(room, now) {
     return
   }
   if (room.phase === 'done') return
+  if (room.phase === 'loading') {
+    if (room.awaiting.size && now < room.loadUntil) return
+    room.awaiting.clear()
+    room.phase = 'countdown'
+    broadcast(room, frame(room))
+  }
   room.ticks++
   for (const [id, input] of Object.entries(room.inputs)) {
     if (now >= input.expires) delete room.inputs[id]
@@ -212,8 +225,9 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
     active.delete(ws.token)
     ws.room = null
     room.members.delete(ws)
+    room.awaiting?.delete(ws.id)
     if (disconnected) {
-      const seat = { room, player: ws.player, expires: performance.now() + RESUME_MS }
+      const seat = { room, player: ws.player, gridAck: ws.gridAck, expires: performance.now() + RESUME_MS }
       reservations.set(ws.token, seat)
       room.away.set(ws.id, seat)
     }
@@ -255,14 +269,15 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
     }
     ws.id = player.id
     ws.player = player
+    ws.gridAck = seat.gridAck
     ws.room = room
     active.set(ws.token, ws)
     send(ws, { type: 'restored', id: ws.id, host: hostOf(room).id, token: ws.token })
     if (room.phase === 'lobby') return joinLobby(room)
     const driver = room.race.cars.find(c => c.id === ws.id)
     driver.bot = false
-    send(ws, { type: 'grid', race: room.race })
-    send(ws, frame(room))
+    send(ws, gridPacket(room))
+    if (room.phase !== 'loading') send(ws, frame(room))
   }
 
   function enter(ws, data) {
@@ -296,6 +311,7 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
       }
     }
     ws.player = profile(ws, data)
+    ws.gridAck = data.gridAck === true
     ws.room = room
     active.set(ws.token, ws)
     room.members.add(ws)
@@ -341,6 +357,10 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
         return
       }
       const host = hostOf(room) === ws
+      if (data.type === 'ready' && room.phase === 'loading' && room.race.id === data.race) {
+        room.awaiting.delete(ws.id)
+        return
+      }
       if (data.type === 'track' && host && !room.quick && room.phase === 'lobby') {
         if (trackFor(data.track).id !== data.track) return fail(ws, 'Unknown circuit.')
         if (data.track === room.track) return
@@ -361,7 +381,7 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
         room.inputs = {}
         lobby(room)
       }
-      if (data.type === 'input' && ['countdown', 'racing'].includes(room.phase)) {
+      if (data.type === 'input' && ['loading', 'countdown', 'racing'].includes(room.phase)) {
         controls(room, ws.id, data, now)
       }
     })

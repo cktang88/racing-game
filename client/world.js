@@ -385,7 +385,7 @@ export function createWorld(canvas, gpu) {
   }
 
   function render(dt, race, me, editing = false) {
-    if (stage.pending && !race) return false
+    if (stage.pending && (!race || race.time === 0)) return false
     // Keep one frame in flight on software WebGL. A long queue can block
     // the main thread long enough to miss input and reconnect deadlines.
     if (pendingDraw) {
@@ -419,7 +419,7 @@ export function createWorld(canvas, gpu) {
     invalid = false
     if (race) drive(race, me, stage.elapsed, dt)
     else garage(stage.elapsed, dt, editing)
-    stage.update(dt, focus, camera, race, me)
+    stage.update(dt, focus, camera, race, me, scale)
     if (gpu) gpu.render(scene, camera, dt)
     else renderer.render(scene, camera)
     if (software && !race) return
@@ -437,8 +437,12 @@ export function createWorld(canvas, gpu) {
       renderer.shadowMap.enabled = !software && scale > 0.7
       count = budget = 0
     }
+    return true
   }
   return {
+    drawComplete() {
+      return !pendingDraw || gl.clientWaitSync(pendingDraw, 0, 0) !== gl.TIMEOUT_EXPIRED
+    },
     customize,
     select,
     setup,
