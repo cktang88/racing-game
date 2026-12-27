@@ -5,6 +5,7 @@ import { MathUtils } from 'three'
 import {
   section,
   doorPoint,
+  deckRail,
   black,
   carbon,
   deep,
@@ -47,16 +48,80 @@ const rearRails = {
 // Local outlet centres after rounding the bumper corners. Turbo plumes and
 // light spill use these same positions, including on the shortened trike.
 export const outlet = {
-  pack: { banks: [0.637, 0.788], y: 0.294, z: 2.363, width: 1, height: 1, plate: [0.526, 2.223] },
+  pack: { banks: [0.521, 0.668], y: 0.363, z: 2.319, width: 1, height: 1, plate: [0.526, 2.223] },
   pursuit: { banks: [0.341], y: 0.532, z: 2.336, width: 1.79, height: 1.08, plate: [0.307, 2.314] },
-  flow: { banks: [0.734], y: 0.235, z: 2.338, width: 1.4, height: 1.4, plate: [0.503, 2.224] }
+  flow: { banks: [0.613], y: 0.305, z: 2.317, width: 1.4, height: 1.4, plate: [0.503, 2.224] }
+}
+
+export const lensTint = 0x530815
+// A hot light pipe behind a convex smoked lens. Both use existing batches.
+// The shoulders stay dark enough to distinguish the lit core under braking.
+function guide(m, rows, detailed) {
+  if (!detailed) {
+    m.patch('lamp', rows)
+    return
+  }
+  const offset = (p, d) => [p[0], p[1], p[2] + d]
+  const middle = (a, b) => a.map((v, i) => mix(v, b[i], 0.5))
+  m.patch(
+    'lamp',
+    rows.map(([a, b, c, d]) => [a, b, offset(middle(b, c), 0.003), c, d])
+  )
+  m.patch(
+    'canopy',
+    rows.map(([a, b, c, d]) => [offset(a, 0.004), offset(middle(b, c), 0.019), offset(d, 0.004)]),
+    lensTint
+  )
+}
+
+function frame(m, s, jet) {
+  const [h, z] = outlet[m.modelId].plate
+  const at = (x, y, d) => [s * x, h + y, z + d]
+  // Cast returns above and below the registration recess, with a light above.
+  for (const d of [-1, 1]) {
+    const chamfer = [
+      [0, 0],
+      [0.192, 0],
+      [0.21, 0.001],
+      [0.219, 0.006],
+      [0.225, 0.015]
+    ]
+    m.patch(
+      'trim',
+      chamfer.map(([x, c]) => [
+        at(x, (0.082 - c) * d, -0.033),
+        at(x, (0.078 - c) * d, 0.001),
+        at(x, (0.071 - c) * d, 0.004),
+        at(x, (0.065 - c) * d, -0.005)
+      ]),
+      deep
+    )
+  }
+  m.patch(
+    'trim',
+    [-1, 1].map(d => [
+      at(0.216, d * 0.067, 0.001),
+      at(0.223, d * 0.066, 0.002),
+      at(0.227, d * 0.064, -0.021)
+    ]),
+    deep
+  )
+  m.patch(
+    'trim',
+    [
+      [at(0.063, 0.078, 0.006), at(0.138, 0.078, 0.006)],
+      [at(0.066, 0.07, 0.009), at(0.13, 0.07, 0.009)]
+    ],
+    jet ? steel : 0xdcd7bc
+  )
 }
 
 // High central, double-skinned titanium outlets on Falco. The contrasting
 // rolled lip on Sirena wraps the lower slash-cut circular exhausts instead.
 function exhaust(m, p, jet, detailed) {
-  const { banks, y } = outlet[m.modelId]
-  const x = banks[0]
+  // Machine the castings in local coordinates before the bumper turns in.
+  const x = jet ? 0.341 : 0.734
+  const y = jet ? 0.532 : 0.235
   const lip = jet ? 2.348 : 2.402
   const shape = jet
     ? [
@@ -145,6 +210,20 @@ function exhaust(m, p, jet, detailed) {
     ],
     black
   )
+  if (jet && detailed) {
+    for (let i = 0; i < 4; i++) {
+      const u = x - 0.072 + 0.048 * i
+      const v = lip - 0.067
+      m.patch(
+        'trim',
+        [
+          [p(u, y - 0.044, v), p(u + 0.004, y - 0.044, v + 0.003)],
+          [p(u + 0.013, y + 0.044, v), p(u + 0.016, y + 0.044, v + 0.003)]
+        ],
+        0x29232b
+      )
+    }
+  }
   if (!jet && detailed) {
     for (const angle of range(20, 0, tau).slice(1)) {
       const spot = (r, a) => p(x + r * Math.cos(a), y + r * Math.sin(a), lip + 0.037 * Math.sin(a) - 0.018)
@@ -175,12 +254,13 @@ function interceptor(m, p, detailed) {
       }),
       0x370a13
     )
-    m.patch(
-      'lamp',
+    guide(
+      m,
       strip.map(([x, y, r]) => {
         const z = depth + sweep(x)
         return [p(x, y + r, z), p(x, y + r * 0.56, z + 0.008), p(x, y - r * 0.6, z + 0.009), p(x, y - r, z)]
-      })
+      }),
+      detailed
     )
   }
   blade(
@@ -283,12 +363,18 @@ function coupe(m, p, detailed) {
       ],
       0x630d15
     )
-    ring('lamp', [
-      [0.919, -0.011],
-      [0.888, 0],
-      [0.752, 0],
-      [0.682, -0.014]
-    ])
+    guide(
+      m,
+      angles.map(q =>
+        [
+          [0.919, -0.011],
+          [0.888, 0],
+          [0.752, 0],
+          [0.682, -0.014]
+        ].map(([r, d]) => at(q, r, d))
+      ),
+      detailed
+    )
     ring(
       'trim',
       [
@@ -298,16 +384,43 @@ function coupe(m, p, detailed) {
       ],
       0x350510
     )
-    ring(
-      'trim',
-      [
-        [0.296, -0.014],
-        [0.24, -0.009],
-        [0, -0.015]
-      ],
-      0x96303d
-    )
-    if (detailed) {
+    if (!detailed)
+      ring(
+        'trim',
+        [
+          [0.296, -0.014],
+          [0, -0.006]
+        ],
+        0x47111e
+      )
+    else {
+      ring(
+        'trim',
+        [
+          [0.296, -0.014],
+          [0.26, -0.009],
+          [0.206, -0.011]
+        ],
+        0x8c1223
+      )
+      ring(
+        'trim',
+        [
+          [0.206, -0.011],
+          [0.146, -0.009],
+          [0, -0.006]
+        ],
+        0x47111e
+      )
+      ring(
+        'trim',
+        [
+          [0.132, -0.008],
+          [0.094, -0.003],
+          [0, -0.004]
+        ],
+        0xdd3d3f
+      )
       for (const q of range(18, 0, tau).slice(1)) {
         m.patch(
           'trim',
@@ -422,7 +535,7 @@ export function rear(m, s, detailed, deck) {
     [0.961, 0.731, 0.697, 0.533, 0.527, 0.265, -0.035],
     [0.988, 0.681, 0.666, 0.529, 0.527, 0.276, -0.051]
   ]
-  const slices = loft(rails, detailed ? 5 : 2)
+  const slices = loft(rails, detailed ? 4 : 2)
   const surface = slices.map(([x, top, mid, inlet, foot, base, d]) => {
     const fade = 1 - MathUtils.smoothstep(x, 0.812, 0.988)
     const l = 2.305 + d
@@ -480,18 +593,15 @@ export function rear(m, s, detailed, deck) {
     return { tip, lens, waist, vent, lower, diffuser }
   })
   // Roll the upper deck out into the spoiler lip.
-  const crown = loft(deck.arc, detailed ? 2 : 1)
-  m.patch(
-    'paint',
-    crown.map(([x, y, z]) => {
-      const u = Math.abs(x)
-      const [height, , , , , d] = profile(rails, Math.min(0.988, u))
-      return [
-        [x, y, z],
-        p(u, mix(y, height + 0.042, 0.45), mix(z, 2.283 + d, 0.61)),
-        p(u, height + 0.042, 2.283 + d)
-      ]
-    })
+  const crown = deckRail(deck, detailed).map(([x, y, z]) => {
+    const u = Math.abs(x)
+    const [height, , , , , d] = profile(rails, Math.min(0.988, u))
+    return [[x, y, z], p(u, mix(y, height + 0.042, 0.45), mix(z, 2.283 + d, 0.61))]
+  })
+  m.patch('paint', crown)
+  m.bridge(
+    crown.map(row => row[1]),
+    surface.map(r => r.tip[0])
   )
   const patch = (kind, field, color) =>
     m.patch(
@@ -512,30 +622,12 @@ export function rear(m, s, detailed, deck) {
     'paint',
     seam.map(v => [v, doorPoint(deck, MathUtils.clamp((deck.h - v[1]) / (deck.h - 0.165), 0, 1))])
   )
-  m.patch(
-    'trim',
-    [
-      [p(0.888, 0.128, 1.842), p(0.973, 0.173, 1.875)],
-      [p(0.932, 0.101, 2.061), p(0.991, 0.225, 2.081)],
-      [p(0.986, 0.102, 2.25), p(0.994, 0.279, 2.261)]
-    ],
-    deep
-  )
-  m.patch(
-    'trim',
-    [
-      [p(0.805, 0.134, 1.918), p(0.954, 0.171, 1.913)],
-      [p(0.979, 0.123, 2.175), p(0.993, 0.273, 2.234)],
-      [p(0.964, 0.096, 2.276), p(0.985, 0.25, 2.262)]
-    ],
-    carbon
-  )
-
+  if (detailed) frame(m, s, jet)
   if (jet || coupe) return rearDetail(m, s, detailed)
 
   // Independently formed LED guides, with a dark channel behind each lens.
   const ribbon = (points, mat, depth, color) => {
-    const trail = loft(points, detailed ? 4 : 2)
+    const trail = loft(points, detailed && mat === 'lamp' ? 5 : 2)
     if (mat === 'lamp')
       m.patch(
         'trim',
@@ -550,15 +642,13 @@ export function rear(m, s, detailed, deck) {
         }),
         black
       )
-    m.patch(
-      mat,
-      trail.map(([x, h, r]) => {
-        const d = profile(rails, x)[5]
-        const z = 2.305 + d + depth
-        return [p(x, h + r, z - 0.008), p(x, h + 0.67 * r, z), p(x, h - 0.64 * r, z), p(x, h - r, z - 0.009)]
-      }),
-      color
-    )
+    const rows = trail.map(([x, h, r]) => {
+      const d = profile(rails, x)[5]
+      const z = 2.305 + d + depth
+      return [p(x, h + r, z - 0.008), p(x, h + 0.67 * r, z), p(x, h - 0.64 * r, z), p(x, h - r, z - 0.009)]
+    })
+    if (mat === 'lamp') guide(m, rows, detailed)
+    else m.patch(mat, rows, color)
   }
   ribbon(
     [
@@ -711,9 +801,17 @@ export function rear(m, s, detailed, deck) {
     tube(
       [
         [0.084, 2.315],
-        [0.078, 2.389]
+        [0.081, 2.352],
+        [0.08, 2.367]
       ],
       steel
+    )
+    tube(
+      [
+        [0.08, 2.367],
+        [0.078, 2.389]
+      ],
+      0x5c5876
     )
     tube(
       [
@@ -727,6 +825,13 @@ export function rear(m, s, detailed, deck) {
     tube(
       [
         [0.062, 2.391],
+        [0.059, 2.381]
+      ],
+      0x423836
+    )
+    tube(
+      [
+        [0.059, 2.381],
         [0.055, 2.362],
         [0, 2.347]
       ],
@@ -801,13 +906,15 @@ export function nose(m, s, detailed, front) {
     ]
     return { lip, mouth, apron, splitter }
   })
-  // A narrow rolled return beneath the hood closes the joint between
-  // the different station counts along the bumper and the fender.
+  m.bridge(
+    deckRail(front, detailed),
+    sections.map(r => r.lip[1])
+  )
   m.patch(
     'paint',
-    sections.map(({ lip }) => [lip[0], [lip[0][0], lip[0][1] - 0.039, -2.286]])
+    sections.map(r => r.lip.slice(1))
   )
-  for (const field of ['lip', 'apron', 'splitter'])
+  for (const field of ['apron', 'splitter'])
     m.patch(
       field === 'splitter' ? 'weave' : 'paint',
       sections.map(k => k[field])
@@ -878,10 +985,14 @@ export function nose(m, s, detailed, front) {
   }
 
   // Trace the headlamp apertures along the rising, rounded wings.
+  const crossSections = new Map()
   const bonnet = (z, f, d) => {
-    const sec = section(z, s, m.body)
-    const curve = sec.arc.map(([x, y]) => [Math.abs(x) / sec.w, y])
-    return p(f * sec.w, profile(curve, f)[0] + d, z)
+    if (!crossSections.has(z)) {
+      const sec = section(z, s, m.body)
+      crossSections.set(z, { w: sec.w, curve: sec.arc.map(([x, y]) => [Math.abs(x) / sec.w, y]) })
+    }
+    const { w, curve } = crossSections.get(z)
+    return p(f * w, profile(curve, f)[0] + d, z)
   }
   const lens = loft(
     coupe
@@ -909,16 +1020,37 @@ export function nose(m, s, detailed, front) {
             [-2.091, 0.838, 0.945],
             [-1.997, 0.912, 0.922]
           ],
-    detailed ? 6 : 3
+    detailed ? 5 : 3
   )
   const housing = (a, b, l, mat, col) =>
     m.patch(
       mat,
-      lens.map(([z, v, w]) => range(detailed ? 4 : 2, a, b).map(t => bonnet(z, mix(v, w, t), l))),
+      lens.map(([z, v, w]) =>
+        range(detailed ? (mat === 'light' ? 2 : 4) : 2, a, b).map(t => bonnet(z, mix(v, w, t), l))
+      ),
       col
     )
   housing(-0.06, 1.043, 0.011, 'trim', steel)
   housing(0, 1, 0.016, 'glass')
+  if (detailed) {
+    // The outer shield bulges over the projectors and lamp guides.
+    m.patch(
+      'canopy',
+      lens.map(([z, v, w]) =>
+        range(4).map(t => bonnet(z, mix(v, w, t), 0.026 + (coupe ? 0.035 : 0.009) * Math.sin(t * Math.PI)))
+      ),
+      lensTint
+    )
+    if (!jet && !coupe)
+      for (const z of [-2.259, -2.213, -2.166]) {
+        const [a, b] = profile(lens, z)
+        const strip = (t, d) => [
+          bonnet(z + d, mix(a, b, t), 0.026),
+          bonnet(z + d + 0.009, mix(a, b, t + 0.043), 0.029)
+        ]
+        m.patch('trim', [strip(0.281, -0.013), strip(0.677, 0.014)], silver)
+      }
+  }
   if (coupe) {
     housing(0.012, 0.111, 0.021, 'light')
     housing(0.885, 0.962, 0.023, 'light')

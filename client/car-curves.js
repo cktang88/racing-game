@@ -157,3 +157,10 @@ export function doorPoint({ s, w, z, h, bottom, shape }, v, offset = 0) {
   const x = w - v * pull - trough * door * hollow + 0.009 * Math.sin(v * Math.PI * 2)
   return [s * (x + offset), mix(h, bottom, v), z]
 }
+
+// The nearly flat centre of the bonnet needs fewer intermediate points
+// than the fenders. Use the same stations where the deck meets the tail.
+export function deckRail(row, detailed) {
+  if (!detailed) return row.arc
+  return loft(row.arc, 2).filter((_, i) => i !== 1 && i !== 3 && i !== 5)
+}

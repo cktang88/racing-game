@@ -1,0 +1,532 @@
+import { Uint16BufferAttribute, Mesh, DynamicDrawUsage } from 'three'
+import { carbon, deep, steel, silver, black, radius, range, tau, mix } from './car-curves.js'
+
+// Wheel UV0 selects the metal/rubber response from the same lookup as
+// the body. UV1 points at one shared atlas. Sidewall and rotor use polar
+// coordinates in the upper square, the tread unrolls along the lower strip.
+const center = 379
+const scale = 993
+const atlasSize = 1024
+const rubber = 0x36373b
+const disc = 0xb7b9bc
+const alloy = 0x717984
+const lock = 0xbcbdc2
+export const wheelFinishes = new Map([
+  [rubber, 1],
+  [disc, 4],
+  [alloy, 4],
+  [lock, 5]
+])
+
+function wheelAtlas(ctx) {
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, atlasSize, atlasSize)
+  ctx.save()
+  ctx.translate(center, center)
+  const arc = (r, w, c, a = 0, b = tau) => {
+    ctx.beginPath()
+    ctx.arc(0, 0, r, a, b)
+    ctx.strokeStyle = c
+    ctx.lineWidth = w
+    ctx.stroke()
+  }
+  const radial = (r, d, stops) => {
+    const g = ctx.createRadialGradient(0, 0, r, 0, 0, d)
+    stops.forEach(([u, c]) => g.addColorStop(u, c))
+    arc((r + d) * 0.5, d - r, g)
+  }
+  const text = (word, r, offset, step = 0.048, size = 17) => {
+    ctx.save()
+    ctx.rotate(offset - step * (word.length - 1) * 0.5)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = 'italic 900 ' + size + 'px Arial,sans-serif'
+    for (const letter of word) {
+      for (const [v, tint] of [
+        [1.4, '#282828'],
+        [-1.1, '#e5e5e5'],
+        [0, '#aaa']
+      ]) {
+        ctx.fillStyle = tint
+        ctx.fillText(letter, 0, -r + v)
+      }
+      ctx.rotate(step)
+    }
+    ctx.restore()
+  }
+  // Pressed lettering, casing shoulder bands and radial serrations.
+  radial(274, 375, [
+    [0, '#111'],
+    [0.18, '#444'],
+    [0.23, '#838383'],
+    [0.41, '#777'],
+    [0.76, '#939393'],
+    [0.93, '#444'],
+    [1, '#222']
+  ])
+  for (const r of [301, 308, 341, 346, 349]) {
+    arc(r, 1.6, '#323232')
+    arc(r + 1.2, 1.1, '#aaa')
+  }
+  for (let i = 0; i < 156; i++) {
+    const a = (i * tau) / 156
+    arc(355, 10, '#444', a, a + 0.007)
+    if (i % 3 === 0) arc(354, 14, '#222', a - 0.003, a + 0.012)
+    if (i % 13 === 0) arc(353, 5, '#999', a + 0.01, a + 0.019)
+  }
+  for (const a of [0, Math.PI]) {
+    text('VETTORE', 326, a, 0.068, 26)
+    text('R  •  CORSA', 326, a + 1.151, 0.041, 13)
+    text('ZR  /  RACING', 326, a - 1.048, 0.04, 12)
+    arc(322, 3, '#b6b6b6', a - 0.657, a - 0.335)
+    arc(328, 5, '#b6b6b6', a - 0.65, a - 0.347)
+    for (let n = 0; n < 3; n++) arc(326, 13, '#989898', a + 0.333 + 0.051 * n, a + 0.363 + 0.051 * n)
+    for (let n = 0; n < 57; n++)
+      arc(324, 9, '#454545', a + 2.05 + 0.00441 * n, a + 2.05 + 0.00441 * n + 0.002)
+  }
+  // Lathe marks on the friction face, dark bobbins and swept drillings.
+  radial(88, 249, [
+    [0, '#111'],
+    [0.054, '#222'],
+    [0.15, '#282828'],
+    [0.307, '#777'],
+    [0.437, '#eee'],
+    [0.841, '#eee'],
+    [0.932, '#aaa'],
+    [0.95, '#fff'],
+    [1, '#333']
+  ])
+  for (let i = 0; i < 85; i++) {
+    const color = Math.round(200 + 42 * Math.sin(i * 9.21))
+    arc(148 + i, 0.71, 'rgb(' + color + ',' + color + ',' + color + ')')
+  }
+  const dot = (d, r, c, x = 0) => {
+    ctx.beginPath()
+    ctx.arc(x, d, r, 0, tau)
+    ctx.fillStyle = c
+    ctx.fill()
+  }
+  for (let i = 0; i < 17; i++) {
+    ctx.save()
+    ctx.rotate((i * tau) / 17)
+    for (let k = 0; k < 6; k++) {
+      const d = 159 + k * 12
+      const x = 3 * k + 0.72 * k * k
+      dot(d, 4.9, '#fff', x)
+      dot(d - 1.3, 4.45, '#333', x)
+      dot(d - 1.3, 3.17, '#111', x)
+    }
+    dot(132, 9, '#121212')
+    dot(132, 7, '#ededed')
+    dot(130, 4.9, '#666')
+    dot(132, 2.2, '#111')
+    ctx.restore()
+  }
+  ctx.restore()
+  // Tread shoulder cuts and continuous draining grooves. Both ends match.
+  ctx.fillStyle = '#777'
+  ctx.fillRect(0, 769, 1024, 255)
+  for (let x = -64; x < 1060; x += 32) {
+    ctx.beginPath()
+    ctx.moveTo(x, 768)
+    ctx.lineTo(x + 13, 814)
+    ctx.lineTo(x + 17, 863)
+    ctx.moveTo(x + 12, 1024)
+    ctx.lineTo(x + 23, 956)
+    ctx.lineTo(x + 24, 942)
+    ctx.strokeStyle = '#303030'
+    ctx.lineWidth = 4
+    ctx.stroke()
+  }
+  for (let y of [820, 862, 925, 967]) {
+    ctx.fillStyle = '#242424'
+    ctx.fillRect(0, y, 1024, 11)
+    ctx.fillStyle = '#131313'
+    ctx.fillRect(0, y + 1, 1024, 6)
+    ctx.fillStyle = '#929292'
+    ctx.fillRect(0, y - 1, 1024, 1)
+  }
+}
+
+let hardware
+export function wheelMaterial(trim, texture) {
+  if (hardware) return hardware
+  const map = texture(wheelAtlas, atlasSize, atlasSize)
+  map.name = 'Rotors, sidewalls and tread'
+  map.channel = 1
+  hardware = trim.clone()
+  hardware.name = 'Forged wheel'
+  hardware.map = map
+  return hardware
+}
+
+// One rotating assembly per wheel. Profile rings are densest at the shoulder
+// and progressively cheaper closer to the axis. The dim inner barrel shows
+// through negative space between the machined spoke faces.
+export function buildWheel(m, single = false) {
+  const polar = (x, r, a) => [x, Math.sin(a) * r, Math.cos(a) * r]
+  const rings = []
+  const lathe = (rows, color, steps = 38, uv = '') => {
+    const offset = (m.batches.get('trim')?.points.length || 0) / 3
+    const angles = range(steps, 0, tau)
+    m.patch(
+      'trim',
+      angles.map(a => rows.map(([x, r]) => polar(x, r, a))),
+      color
+    )
+    rings.push({ offset, width: rows.length, steps, uv })
+  }
+  if (!single)
+    lathe(
+      [
+        [-0.31, 0],
+        [-0.31, 0.291],
+        [-0.302, 0.343],
+        [-0.276, radius]
+      ],
+      rubber,
+      20
+    )
+  lathe(
+    [
+      [single ? -0.31 : -0.276, radius],
+      [-0.051, radius],
+      [-0.029, 0.363]
+    ],
+    rubber,
+    41,
+    'tread'
+  )
+  lathe(
+    [
+      [-0.029, 0.363],
+      [-0.011, 0.353],
+      [-0.003, 0.341],
+      [0.001, 0.318],
+      [0, 0.301],
+      [-0.005, 0.289]
+    ],
+    rubber,
+    41,
+    'polar'
+  )
+  lathe(
+    [
+      [-0.01, 0.295],
+      [0.001, 0.294],
+      [0.001, 0.286],
+      [-0.012, 0.277],
+      [-0.1, 0.265],
+      [-0.118, 0]
+    ],
+    0x12141b,
+    32
+  )
+  lathe(
+    [
+      [0.001, 0.293],
+      [0.003, 0.289],
+      [0.001, 0.285]
+    ],
+    alloy,
+    32
+  )
+  lathe(
+    [
+      [-0.091, 0.243],
+      [-0.071, 0.247],
+      [-0.069, 0.233],
+      [-0.069, 0.107],
+      [-0.046, 0.092]
+    ],
+    disc,
+    32,
+    'polar'
+  )
+  lathe(
+    [
+      [-0.047, 0.103],
+      [-0.042, 0.089],
+      [-0.038, 0.054]
+    ],
+    carbon,
+    18
+  )
+  const drift = m.modelId === 'flow',
+    jet = m.modelId === 'pursuit'
+  const n = drift ? 5 : jet ? 9 : 7
+  for (let i = 0; i < n; i++) {
+    const a = (i * tau) / n
+    const wide = drift ? 1.26 : jet ? 0.79 : 1
+    for (const s of [-1, 1]) {
+      // Split-pair forged spokes, cut into a concave wheel centre. A small
+      // chamfer around each spoke makes the highlight move as it turns.
+      const arch = [
+        [0.05, -0.026, 0.139, 0.099],
+        [0.104, -0.008, 0.076, 0.078],
+        [0.197, 0.002, 0.072, 0.067],
+        [0.262, 0.003, 0.147, 0.057],
+        [0.284, -0.004, 0.184, 0.071]
+      ].map(([r, x, d, w]) => {
+        const twist = drift ? 0.381 * (r - 0.05) : jet ? 0.449 * (r - 0.05) : 0
+        const theta = a + twist + s * d * wide
+        const p = (t, h) => polar(x + h, r, theta + t * w * wide)
+        return [
+          p(-1.15, -0.025),
+          p(-1, -0.005),
+          p(-0.738, -0.001),
+          p(0.261, 0.002),
+          p(0.75, 0.002),
+          p(1, -0.004),
+          p(1.14, -0.024)
+        ]
+      })
+      m.patch(
+        'trim',
+        arch.map(row => row.slice(0, 2)),
+        deep
+      )
+      m.patch(
+        'trim',
+        arch.map(row => row.slice(1, 4)),
+        drift ? 0xadb6c1 : jet ? 0x222633 : 0x363c42
+      )
+      m.patch(
+        'trim',
+        arch.map(row => row.slice(3, 6)),
+        drift ? silver : jet ? steel : alloy
+      )
+      m.patch(
+        'trim',
+        arch.map(row => row.slice(5)),
+        deep
+      )
+    }
+  }
+  // Flush pentagonal mounting, recessed wheel nuts and a two-piece lock.
+  lathe(
+    [
+      [-0.045, 0.079],
+      [-0.009, 0.079],
+      [-0.002, 0.062],
+      [-0.003, 0]
+    ],
+    0x1e212a,
+    16
+  )
+  lathe(
+    [
+      [-0.001, 0.041],
+      [0.002, 0.037],
+      [0.002, 0.032]
+    ],
+    alloy,
+    15
+  )
+  lathe(
+    [
+      [0.001, 0.033],
+      [0.008, 0.03],
+      [0.01, 0]
+    ],
+    0x17191d,
+    15
+  )
+  for (let i = 0; i < 5; i++) {
+    const a = (i * tau) / 5,
+      cy = 0.055 * Math.sin(a),
+      cz = 0.055 * Math.cos(a)
+    const stud = (q, r, d) => [d, cy + r * Math.sin(q), cz + r * Math.cos(q)]
+    m.patch(
+      'trim',
+      range(6, 0, tau).map(q => [stud(q, 0.016, 0), stud(q, 0, 0)]),
+      black
+    )
+    m.patch(
+      'trim',
+      range(6, 0, tau).map(q => [stud(q, 0.011, 0.001), stud(q, 0.009, 0.007), stud(q, 0.005, 0.007)]),
+      lock
+    )
+  }
+  for (const s of [-1, 1]) {
+    m.patch(
+      'trim',
+      [
+        [
+          [0.011, 0, 0.022],
+          [0.011, 0, 0.006]
+        ],
+        [
+          [0.011, 0.019 * s, 0.003],
+          [0.011, 0.021 * s, -0.003]
+        ],
+        [
+          [0.011, 0.016 * s, -0.01],
+          [0.011, 0.018 * s, -0.014]
+        ]
+      ],
+      0xffb506
+    )
+  }
+  const g = m.geometry().get('trim')
+  const { position, normal } = g.attributes
+  const channel = new Float32Array(position.count * 2)
+  for (let i = 0; i < position.count; i++) {
+    channel[2 * i] = 0.86
+    channel[2 * i + 1] = 0.68
+  }
+  for (const { offset, width, steps, uv } of rings) {
+    // The first and last sample occupy the same point on opposite UV edges.
+    for (let j = 0; j < width; j++) {
+      const a = offset + j,
+        b = a + width * steps
+      const x = normal.getX(a) + normal.getX(b),
+        y = normal.getY(a) + normal.getY(b),
+        z = normal.getZ(a) + normal.getZ(b)
+      const h = Math.hypot(x, y, z) || 1
+      normal.setXYZ(a, x / h, y / h, z / h)
+      normal.setXYZ(b, x / h, y / h, z / h)
+    }
+    if (!uv) continue
+    for (let i = 0; i <= steps; i++)
+      for (let j = 0; j < width; j++) {
+        const id = offset + i * width + j
+        if (uv === 'polar') {
+          channel[id * 2] = (center - position.getZ(id) * scale) / atlasSize
+          channel[id * 2 + 1] = 1 - (center - position.getY(id) * scale) / atlasSize
+        } else {
+          channel[id * 2] = mix(0.006, 0.994, i / steps)
+          channel[id * 2 + 1] = mix(0.013, 0.234, 1 + position.getX(id) / 0.31)
+        }
+      }
+  }
+  g.setAttribute(
+    'uv1',
+    new Uint16BufferAttribute(
+      channel.map(v => Math.round(v * 65535)),
+      2,
+      true
+    )
+  )
+  return g
+}
+
+// Calipers belong to the fixed uprights, never the spinning disc. Chassis
+// hardpoints keep both brake banks on the correct side of a trike wheel.
+export function calipers(m, { sign, x, z, r, depth }, single) {
+  const start = m.batches.get('trim')?.points.length || 0
+  const radial = r / radius
+  const t = single ? depth / 0.62 : depth / 0.31
+  for (const direction of single ? [1, -1] : [sign]) {
+    const face = single ? x * direction : x
+    const at = (q, w, d) => [
+      face + t * direction * d,
+      r + radial * w * Math.sin(q),
+      z + radial * w * Math.cos(q)
+    ]
+    const angles = range(13, -0.589, 0.589)
+    const rows = angles.map(q => {
+      const u = q / 0.589
+      const v = 1 - u ** 6
+      const w = 0.196 - v * (0.041 + 0.004 * Math.cos(14 * q))
+      const h = 0.204 + v * (0.051 + 0.004 * Math.cos(14 * q))
+      const edge = Math.min(0.011, (h - w) * 0.32)
+      return [
+        at(q, w, -0.088),
+        at(q, w, -0.041),
+        at(q, w + edge, -0.035),
+        at(q, h - edge, -0.034),
+        at(q, h, -0.04),
+        at(q, h, -0.099)
+      ]
+    })
+    m.patch('trim', rows, 0xd31a0e)
+    for (const edge of [rows[0], rows.at(-1)]) m.patch('trim', [edge, edge.map(() => edge[0])], 0x6e130c)
+    for (const a of [-0.39, 0.39]) {
+      m.patch(
+        'trim',
+        range(8, 0, tau).map(q =>
+          [0.011, 0].map(k => at(a + k * Math.sin(q) * 4.8, 0.202 + k * Math.cos(q), -0.031))
+        ),
+        0x360f0e
+      )
+      m.patch(
+        'trim',
+        range(6, 0, tau).map(q =>
+          [0.006, 0].map(k => at(a + k * Math.sin(q) * 4.8, 0.202 + k * Math.cos(q), -0.03))
+        ),
+        silver
+      )
+    }
+    for (const a of [-0.148, -0.046, 0.056])
+      m.patch(
+        'trim',
+        [
+          [at(a, 0.189, -0.032), at(a + 0.052, 0.189, -0.032)],
+          [at(a + 0.051, 0.225, -0.032), at(a + 0.103, 0.225, -0.032)]
+        ],
+        silver
+      )
+  }
+  return { start, end: m.batches.get('trim').points.length, x, z, r }
+}
+
+const snorm = v => Math.round(Math.max(-32767, Math.min(32767, v)))
+
+// Keep all uprights in the existing chassis draw. The steering angle and
+// suspension travel apply after the wheel animation, before shadows. Roll
+// only affects the disc and rim. Parked cars share one immutable geometry.
+export class Uprights extends Mesh {
+  constructor(geometry, material, mounts, wheels) {
+    super(geometry, material)
+    this.source = geometry
+    this.wheels = wheels
+    this.mounts = mounts.map(mount => ({ ...mount, turn: 0, travel: 0 }))
+  }
+
+  updateMatrixWorld(force) {
+    super.updateMatrixWorld(force)
+    let changed = false
+    for (let i = 0; i < this.mounts.length; i++) {
+      const mount = this.mounts[i]
+      const wheel = this.wheels[i]
+      const turn = wheel.rotation.y
+      const travel = wheel.position.y - mount.r
+      if (turn === mount.turn && travel === mount.travel) continue
+      mount.turn = turn
+      mount.travel = travel
+      if (this.geometry === this.source) {
+        this.geometry = this.source.clone()
+        this.geometry.attributes.position.setUsage(DynamicDrawUsage)
+        this.geometry.attributes.normal.setUsage(DynamicDrawUsage)
+        this.geometry.computeBoundingSphere()
+        this.geometry.boundingSphere.radius += 0.18
+      }
+      const { start, end, x, z } = mount
+      const origin = this.source.attributes.position.array,
+        normal = this.source.attributes.normal.array
+      const p = this.geometry.attributes.position.array,
+        n = this.geometry.attributes.normal.array
+      const c = Math.cos(turn),
+        s = Math.sin(turn)
+      for (let j = start; j < end; j += 3) {
+        const u = origin[j] - x,
+          v = origin[j + 2] - z
+        p[j] = x + c * u + s * v
+        p[j + 1] = origin[j + 1] + travel
+        p[j + 2] = z - s * u + c * v
+        n[j] = snorm(c * normal[j] + s * normal[j + 2])
+        n[j + 2] = snorm(-s * normal[j] + c * normal[j + 2])
+      }
+      changed = true
+    }
+    if (changed) {
+      this.geometry.attributes.position.needsUpdate = true
+      this.geometry.attributes.normal.needsUpdate = true
+    }
+  }
+
+  dispose() {
+    if (this.geometry !== this.source) this.geometry.dispose()
+  }
+}

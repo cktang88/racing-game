@@ -1,3 +1,7 @@
+import { damper, swingarm, turbine } from './car-chassis.js'
+import { sport, endBlade, skyPlate } from './car-aero.js'
+import { reflectSky, paintDetail } from './car-finish.js'
+import { shadeCar } from './car-occlusion.js'
 import * as THREE from 'three'
 import {
   bodyFor,
@@ -10,6 +14,7 @@ import {
   range,
   profile,
   loft,
+  deckRail,
   deep,
   carbon,
   silver,
@@ -17,7 +22,9 @@ import {
   tire,
   black
 } from './car-curves.js'
-import { outlet, rear, nose } from './car-fascia.js'
+import { outlet, rear, nose, lensTint } from './car-fascia.js'
+import { interior, windscreenTrim } from './car-interior.js'
+import { buildWheel, wheelMaterial, wheelFinishes, calipers, Uprights } from './car-wheels.js'
 
 // Accumulate an indexed mesh per finish. Rows share normals within a patch,
 // while seams, lips and machined edges get their own normal discontinuities.
@@ -45,32 +52,71 @@ class Panels {
     if (!this.batches.has(finish)) {
       this.batches.set(finish, { points: [], colors: [], faces: [] })
     }
-    const { points, colors, faces } = this.batches.get(finish)
-    const rgb = new THREE.Color(color)
+    const batch = this.batches.get(finish)
+    const { points, colors, faces } = batch
+    const rgb = finish === 'trim' ? trimDye(color) : null
+    if (rgb) batch.uv ??= []
     const stride = rows[0].length
     if (smooth) {
-      const batch = this.batches.get(finish)
       batch.lofts ??= []
       batch.lofts.push({ offset: points.length / 3, width: stride, height: rows.length })
     }
     rows.forEach((row, j) =>
       row.forEach((p, i) => {
         const n = points.length / 3
-        points.push(...p)
-        if (finish === 'trim') colors.push(rgb.r, rgb.g, rgb.b)
+        points.push(p[0], p[1], p[2])
+        if (finish === 'trim') {
+          colors.push(rgb.r, rgb.g, rgb.b)
+          batch.uv.push(rgb.surface, 32768)
+        }
+        if (finish === 'canopy' && color === lensTint) colors.push(1, 0.43, 0.46, 0.224)
+        else if (finish === 'canopy') {
+          const [x, y, z] = p
+          const height = THREE.MathUtils.smoothstep(y, 0.773, 1.283)
+          const rim = THREE.MathUtils.smoothstep(Math.abs(x), 0.511, 0.781)
+          const rear = THREE.MathUtils.smoothstep(z, 0.64, 1.25)
+          const dim = 0.66 + 0.34 * height
+          colors.push(0.87 * dim, dim, 0.96, 0.834 + height * 0.081 + rim * 0.061 + rear * 0.068)
+        }
         if (finish === 'lamp') {
           const edge = stride > 2 && (i === 0 || i === stride - 1)
-          if (edge) colors.push(0.61, 0.45, 0.6)
-          else colors.push(1.11, 2.36, 1.16)
+          if (stride === 5) {
+            if (edge) colors.push(0.315, 0.195, 0.247)
+            else if (i === 2) colors.push(3.24, 10.12, 4.47)
+            else colors.push(1.29, 2.44, 1.11)
+          } else if (edge) colors.push(0.51, 0.364, 0.47)
+          else colors.push(1.12, 2.85, 1.177)
         }
         if (finish === 'paint') {
           // Diffuse occlusion below the belt line, including the wheel wells.
-          const shade = Math.min(1, 0.39 + p[1] * 0.84)
+          const shade = Math.min(1, 0.278 + p[1] * 0.995)
           colors.push(shade, shade, shade)
         }
         if (i && j) faces.push(n - stride - 1, n - stride, n, n - stride - 1, n, n - 1)
       })
     )
+  }
+
+  // Join two X-ordered edges with different station counts. Sharing their
+  // exact endpoints keeps the lip sealed even after plan-view deformation.
+  bridge(a, b) {
+    const { points, faces } = this.batches.get('paint')
+    const offset = points.length / 3
+    this.patch('paint', [a])
+    this.patch('paint', [b])
+    let i = 0,
+      j = 0
+    while (i < a.length - 1 || j < b.length - 1) {
+      const left = offset + i,
+        right = offset + a.length + j
+      if (j === b.length - 1 || (i < a.length - 1 && Math.abs(a[i + 1][0]) < Math.abs(b[j + 1][0]))) {
+        faces.push(left, right, left + 1)
+        i++
+      } else {
+        faces.push(left, right, right + 1)
+        j++
+      }
+    }
   }
 
   solid(finish, face, offset, color) {
@@ -90,12 +136,26 @@ class Panels {
       this.patch(finish, [ring.slice(1), ring.slice(1).map(() => ring[0])], color)
   }
 
-  geometry() {
+  // Factory stripes and black glass share a material. Append the optional
+  // indices so both variants can render in one draw with the same buffers.
+  appendStripes() {
+    const glass = this.batches.get('glass'),
+      stripe = this.batches.get('stock')
+    const start = glass.points.length / 3
+    for (const value of stripe.points) glass.points.push(value)
+    for (const id of stripe.faces) glass.faces.push(start + id)
+    this.batches.delete('stock')
+    return start
+  }
+
+  geometry(final = true) {
     const result = new Map()
-    for (const [finish, { points, colors, faces, lofts }] of this.batches) {
+    for (const [finish, { points, colors, faces, lofts, uv }] of this.batches) {
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-      if (colors.length) g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+      if (colors.length)
+        g.setAttribute('color', new THREE.Float32BufferAttribute(colors, finish === 'canopy' ? 4 : 3))
+      if (uv) g.setAttribute('uv', new THREE.Uint16BufferAttribute(uv, 2, true))
       // Rings collapse to a point at the centre of the wheels and lamps.
       // Compact these fans before upload to avoid zero-area triangles.
       let count = 0
@@ -114,7 +174,10 @@ class Panels {
       }
       faces.length = count
       g.setIndex(faces)
-      g.computeVertexNormals()
+      if (final) {
+        g.computeVertexNormals()
+        pack(g, finish)
+      }
       if (lofts) g.userData.lofts = lofts
       if (finish === 'paint') unwrap(g)
       if (finish === 'weave') {
@@ -130,20 +193,54 @@ class Panels {
   }
 }
 
+// The shared surfaces stop changing after shaping and ambient visibility.
+// Keep positions full precision so adjoining edges stay sealed. Normalized
+// 16-bit attributes retain dark trim gradients and small clearcoat glints.
+// Lamp emission exceeds one, so it keeps its floating-point colour channel.
+function pack(g, kind) {
+  const normal = g.attributes.normal.array
+  const signed = new Int16Array(normal.length)
+  for (let i = 0; i < normal.length; i++) signed[i] = Math.round(normal[i] * 32767)
+  g.setAttribute('normal', new THREE.BufferAttribute(signed, 3, true))
+  if (kind === 'lamp' || !g.attributes.color) return
+  const { array, itemSize } = g.attributes.color
+  const tint = new Uint16Array(array.length)
+  for (let i = 0; i < array.length; i++) tint[i] = Math.round(Math.min(1, array[i]) * 65535)
+  g.setAttribute('color', new THREE.BufferAttribute(tint, itemSize, true))
+}
+
 // End the bonnet and rear deck in plan-view arcs. The sides are swept
 // inboard at the bottom, with a much sharper turn at the lamp corner.
-function wrapCorners(mesh, model) {
+function wrapCorners(mesh, model, last = mesh.attributes.position.count) {
   const stern = model === 'flow' ? 0.18 : model === 'pursuit' ? 0.322 : 0.267
   const bow = model === 'flow' ? 0.203 : model === 'pursuit' ? 0.31 : 0.328
   const pos = mesh.attributes.position
-  for (let i = 0; i < pos.count; i++) {
+  const smooth = THREE.MathUtils.smoothstep
+  for (let i = 0; i < last; i++) {
     const x = pos.getX(i),
       y = pos.getY(i),
       z = pos.getZ(i)
     const f = THREE.MathUtils.smoothstep(Math.abs(z), 1.75, 2.35)
     const corner = f * Math.pow(Math.abs(x), 3.8)
-    pos.setZ(i, z - Math.sign(z) * corner * (z > 0 ? stern : bow))
-    pos.setX(i, x * (1 - 0.047 * f * Math.max(0, 0.8 - y)))
+    let depth = z - Math.sign(z) * corner * (z > 0 ? stern : bow)
+    let width = x * (1 - 0.047 * f * Math.max(0, 0.8 - y))
+    // Tuck the lower valance into the wheelhouse. Leave the painted shoulder
+    // full width and move each outlet as a unit with the surrounding shield.
+    if (z > 1.644 && y < 0.61) {
+      const side = Math.abs(x)
+      const roll = smooth(z, 1.71, 2.039)
+      const lower = 1 - smooth(y, 0.371, 0.591)
+      const corner = roll * smooth(side, 0.817, 1.063) * (1 - smooth(y, 0.181, 0.424))
+      const tip = roll * smooth(side, 0.284, 0.536) * lower
+      const base = roll * (1 - smooth(y, 0.116, 0.23))
+      const lip = smooth(z, 1.644, 1.797) * (1 - smooth(z, 2.033, 2.235)) * smooth(side, 0.577, 0.874)
+      const arch = 0.198 * (1 - smooth(y, 0.095, 0.61))
+      width -= Math.sign(x) * (0.101 * tip + 0.077 * corner)
+      depth -= 0.026 * tip
+      pos.setY(i, y + mix(0.069 * tip + 0.061 * corner + 0.028 * base, arch, lip))
+    }
+    pos.setZ(i, depth)
+    pos.setX(i, width)
   }
   mesh.computeVertexNormals()
   const normal = mesh.attributes.normal
@@ -180,7 +277,7 @@ function wrapCorners(mesh, model) {
 }
 
 function shell(m, side, detailed) {
-  const zs = range(detailed ? 86 : 30, -2.315, 2.254)
+  const zs = range(detailed ? 70 : 25, -2.315, 2.254)
   for (const a of axles)
     for (const d of [-0.435, -0.405, -0.384, -0.333, -0.23, 0, 0.23, 0.333, 0.384, 0.405, 0.435])
       zs.push(a + d)
@@ -190,11 +287,11 @@ function shell(m, side, detailed) {
     .map(z => section(z, side, m.body, m.trike))
   m.patch(
     'paint',
-    sections.map(row => loft(row.arc, detailed ? 2 : 1)),
+    sections.map(row => deckRail(row, detailed)),
     carbon,
     true
   )
-  const layers = range(detailed ? 9 : 5)
+  const layers = range(detailed ? 7 : 4)
   m.patch(
     'paint',
     sections.map(row => layers.map(t => doorPoint(row, t))),
@@ -224,7 +321,7 @@ function shell(m, side, detailed) {
       black
     )
     // A narrow rolled lip catches a travelling highlight around the tyre.
-    const arch = range(detailed ? 46 : 19, -0.508, Math.PI + 0.508)
+    const arch = range(detailed ? 38 : 15, -0.508, Math.PI + 0.508)
     const edge = (q, r, pull) => {
       const z = a + r * Math.cos(q)
       return [side * (profile(m.body, z)[0] + pull), radius + Math.sin(q) * r, z]
@@ -262,17 +359,6 @@ function shell(m, side, detailed) {
           black
         )
       }
-      m.patch(
-        'trim',
-        range(13, -0.58, 0.58).map(angle =>
-          [0.15, 0.236, 0.249].map(r => [
-            side * (a < 0 ? 1 : 1.023),
-            radius + r * Math.sin(angle),
-            a + r * Math.cos(angle)
-          ])
-        ),
-        0xd31a0e
-      )
     }
   }
   for (const [a, b] of m.stripes)
@@ -283,7 +369,7 @@ function shell(m, side, detailed) {
       )
     )
 
-  const path = range(detailed ? 18 : 10, -0.969, 0.969)
+  const path = range(detailed ? 18 : 8, -0.969, 0.969)
   const door = (z, v, offset) => doorPoint(section(z, side, m.body, m.trike), v, offset)
   const skirt = (z, w, h) => [side * (profile(m.body, z)[0] + w), h, z]
   m.patch(
@@ -302,6 +388,28 @@ function shell(m, side, detailed) {
     path.map(z => [skirt(z, 0.034, 0.131), skirt(z, 0.038, 0.145)])
   )
 
+  // Close each sill against the rubber wheel lining. The carbon panel's
+  // open ends otherwise show a triangular patch of brightly lit road.
+  for (const end of [-1, 1]) {
+    if (m.trike && end > 0) continue
+    const bridge = range(3).map(t => {
+      const z = end * (0.969 + t * 0.048)
+      return [
+        skirt(z, -0.166, 0.142),
+        skirt(z, 0.032 - 0.044 * t, 0.108 + 0.036 * t),
+        skirt(z, 0.034 - 0.031 * t, 0.136 + 0.038 * t),
+        skirt(z, -0.031, 0.239)
+      ]
+    })
+    m.patch('trim', bridge, deep)
+    m.patch(
+      'trim',
+      bridge.map(row => [row[0], row[3]]),
+      black
+    )
+    const rim = bridge.at(-1)
+    m.patch('trim', [rim, rim.map(() => rim[0])], black)
+  }
   // Raised intake rim and a curved duct. Its base follows the inset door skin.
   const intake =
     m.modelId === 'flow'
@@ -438,7 +546,7 @@ function shell(m, side, detailed) {
               ])
         ],
         6
-      ).map(([z, v]) => [door(z, v, 0.006), door(z + 0.006, v, 0.006)]),
+      ).map(([z, v]) => [door(z, v, 0.006), door(z + 0.0085, v, 0.006)]),
       deep
     )
     m.patch(
@@ -463,11 +571,11 @@ function shell(m, side, detailed) {
       silver
     )
   }
-  // Chamfered end plates turn the undertray up into each wheel well.
-  for (const direction of [-1, 1]) {
-    const z0 = direction === 1 ? 1.858 : 1.87
-    const endplate = range(detailed ? 10 : 6, z0, direction === 1 ? 2.254 : 2.315).map(z => {
-      const at = direction * z
+  // Chamfered plate returns the front tray into the wheel well.
+  {
+    const z0 = 1.87
+    const endplate = range(detailed ? 10 : 6, z0, 2.315).map(z => {
+      const at = -z
       const w = profile(m.body, at)[0]
       const lip = (z - z0) * 0.235
       return [
@@ -508,6 +616,98 @@ function shell(m, side, detailed) {
     }
   }
   return sections
+}
+
+// Continue the door shut lines up and over the shoulder. All of these
+// fittings follow the actual fender station, including the fuel filler.
+function fittings(m, s) {
+  const coupe = m.modelId === 'flow',
+    jet = m.modelId === 'pursuit'
+  const skin = (z, t, lift = 0) => {
+    const rail = deckRail(section(z, s, m.body, m.trike), true)
+    const k = t * (rail.length - 1)
+    const i = Math.min(rail.length - 2, Math.floor(k))
+    const a = rail[i],
+      b = rail[i + 1]
+    return [mix(a[0], b[0], k - i) + s * lift, mix(a[1], b[1], k - i) + lift, z]
+  }
+  for (const [z, run] of [
+    [-0.789, 0.092],
+    [coupe ? 0.488 : 0.422, coupe ? 0.033 : 0.169]
+  ]) {
+    const line = range(16).map(t => {
+      const d = z + run * t * t
+      return [
+        skin(d, 1 - (coupe ? 0.397 : 0.452) * t, 0.004),
+        skin(d + 0.008, 1 - (coupe ? 0.397 : 0.452) * t, 0.004)
+      ]
+    })
+    m.patch('trim', line, deep)
+  }
+  if (s < 0 || m.trike) return
+  const z0 = jet ? 1.857 : 1.801
+  const y0 = coupe ? 0.864 : jet ? 0.897 : 0.831
+  const radius = jet ? 0.06 : 0.071
+  const point = (q, r, d) => {
+    const y = y0 + r * Math.cos(q),
+      z = z0 + r * Math.sin(q)
+    const rail = deckRail(section(z, s, m.body), true)
+    let i = rail.length - 1
+    while (i > rail.length - 8 && rail[i - 1][1] < y) i--
+    const a = rail[i],
+      b = rail[i - 1]
+    const t = Math.min(1, Math.max(0, (y - a[1]) / (b[1] - a[1])))
+    return [mix(a[0], b[0], t) + d, y, z]
+  }
+  const rim = range(22, 0, tau).map(q => [
+    point(q, radius + 0.005, 0.005),
+    point(q, radius, 0.006),
+    point(q, radius - 0.001, 0.007),
+    point(q, radius - 0.003, 0.007)
+  ])
+  m.patch(
+    'trim',
+    rim.map(r => r.slice(0, 2)),
+    deep
+  )
+  m.patch(
+    'trim',
+    rim.map(r => r.slice(1)),
+    coupe ? steel : 0x494644
+  )
+  if (coupe) {
+    const shell = range(20, 0, tau).map(q => [
+      point(q, radius - 0.003, 0.008),
+      point(q, radius - 0.014, 0.012),
+      point(q, radius - 0.017, 0.012),
+      point(q, radius - 0.021, 0.008),
+      point(q, 0, 0.017)
+    ])
+    m.patch(
+      'trim',
+      shell.map(r => r.slice(0, 3)),
+      steel
+    )
+    m.patch(
+      'trim',
+      shell.map(r => r.slice(2)),
+      deep
+    )
+    m.patch(
+      'trim',
+      range(4, -0.246, 0.246).map(a => [
+        point(a + 0.7, radius * 0.566, 0.021),
+        point(Math.PI + 0.7 - a, radius * 0.566, 0.021)
+      ]),
+      steel
+    )
+    for (const a of range(6, 0, tau).slice(1))
+      m.patch(
+        'trim',
+        [-0.055, 0.055].map(d => [point(a + d, radius - 0.009, 0.015), point(a + d, radius - 0.014, 0.015)]),
+        silver
+      )
+  }
 }
 
 const cabin = [
@@ -592,7 +792,7 @@ function engineBay(m, s, shape, hatch, detailed) {
   // A pair of satin metal manifolds with longitudinal accent strips.
   m.patch(
     'trim',
-    range(16, 0.626, 1.376).map(z => {
+    range(detailed ? 12 : 8, 0.626, 1.376).map(z => {
       const t = Math.max(0, Math.sin(((z - 0.626) * Math.PI) / 0.75))
       return [
         [0.119, 0.136],
@@ -619,7 +819,7 @@ function engineBay(m, s, shape, hatch, detailed) {
     m.patch(
       'trim',
       pipe.map(([x, d]) =>
-        range(detailed ? 8 : 4, 0, Math.PI).map(t => p(x, z + 0.037 * Math.cos(t), d - 0.024 * Math.sin(t)))
+        range(detailed ? 7 : 4, 0, Math.PI).map(t => p(x, z + 0.037 * Math.cos(t), d - 0.024 * Math.sin(t)))
       ),
       steel
     )
@@ -783,13 +983,21 @@ function cockpit(m, side, detailed) {
       pt(base, low - 0.023)
     ]
   }
-  const windscreen = range(detailed ? 19 : 7, shape[0][0], screenEnd).map(cross)
-  const roof = range(detailed ? 14 : 5, screenEnd, hatchStart).map(cross)
-  const hatch = range(detailed ? 19 : 7, hatchStart, shape.at(-1)[0]).map(cross)
+  const windscreen = range(detailed ? 16 : 6, shape[0][0], screenEnd).map(cross)
+  const roof = range(detailed ? 11 : 4, screenEnd, hatchStart).map(cross)
+  const hatch = range(detailed ? 17 : 7, hatchStart, shape.at(-1)[0]).map(cross)
+  if (detailed)
+    m.patch(
+      'trim',
+      hatch.map(r => [r[3], r[3].map((v, i) => (i === 0 ? v - side * 0.012 : i === 1 ? v + 0.006 : v))]),
+      black
+    )
   m.patch(
     'canopy',
     windscreen.map(r => loft(r.slice(0, 4), detailed ? 3 : 1))
   )
+  if (side > 0) interior(m, shape, screenEnd, detailed)
+  windscreenTrim(m, side, windscreen, cross, screenEnd, detailed)
   if (jet) coolingSpine(m, side, shape, hatch, detailed)
   else if (coupe) rearWindow(m, side, shape, hatch, detailed)
   else engineBay(m, side, shape, hatch, detailed)
@@ -826,7 +1034,31 @@ function cockpit(m, side, detailed) {
     sideGlass.push([edge, edge.map((v, k) => mix(v, base[k], 0.57)), base])
     if (edge[1] <= base[1]) break
   }
-  m.patch('canopy', sideGlass)
+  m.patch('canopy', detailed ? sideGlass.map(row => loft(row, 2)) : sideGlass)
+  const belt = sideGlass
+    .filter(r => r[1][1] > r[2][1] + 0.012 && r[0][2] > shape[0][0] + 0.141)
+    .map(row => {
+      const [x, y, z] = row[2]
+      return [
+        [x - side * 0.047, y - 0.005, z],
+        [x - side * 0.006, y + 0.024, z],
+        [x + side * 0.007, y + 0.019, z],
+        [x + side * 0.006, y + 0.006, z]
+      ]
+    })
+  m.patch('trim', belt, black)
+  if (detailed)
+    m.patch(
+      'trim',
+      belt.map(row => {
+        const [x, y, z] = row[2]
+        return [
+          [x + side * 0.001, y, z],
+          [x + side * 0.0015, y - 0.005, z]
+        ]
+      }),
+      steel
+    )
   if (detailed) {
     // Thin rubber bead and a bright metal edge below the rain channel.
     const bead = (a, b, color) =>
@@ -932,7 +1164,7 @@ function cockpit(m, side, detailed) {
     )
 }
 
-function ducktail(m) {
+function ducktail(m, detailed) {
   const ribs = range(22, -1, 1).map(t => {
     const x = 0.949 * t
     const sweep = 0.241 * Math.abs(t) ** 3.8
@@ -959,10 +1191,44 @@ function ducktail(m) {
     ribs.map(row => row.slice(3, 6)),
     deep
   )
+  // The turned lip sits above a pressed alloy return with a dark gasket.
   m.patch(
     'paint',
-    ribs.map(row => row.slice(5))
+    ribs.map(row => row.slice(detailed ? 6 : 5))
   )
+  if (detailed) {
+    const returnEdge = ribs.map(row => {
+      const [x, y, z] = row[5],
+        [, h, d] = row[6]
+      return [
+        [x, y, z],
+        [x, mix(y, h, 0.32), z + 0.002],
+        [x, h + 0.003, d + 0.006],
+        [x, h, d]
+      ]
+    })
+    m.patch(
+      'trim',
+      returnEdge.map(row => row.slice(0, 2)),
+      steel
+    )
+    m.patch(
+      'trim',
+      returnEdge.map(row => row.slice(1)),
+      carbon
+    )
+    for (const i of [1, 5, 17, 21]) {
+      const [x, y, z] = returnEdge[i][2]
+      const cap = (r, d) =>
+        range(7, 0, tau).map(a => [
+          x + r * Math.sin(a),
+          y + 0.007 + r * Math.cos(a),
+          z + d - 0.39 * x * r * Math.sin(a)
+        ])
+      m.patch('trim', [cap(0.007, 0.005), cap(0, 0.005)], silver)
+      m.patch('trim', [cap(0.003, 0.006), cap(0, 0.006)], black)
+    }
+  }
   for (const rib of [ribs[0], ribs.at(-1)]) m.patch('trim', [rib, rib.map(() => rib[0])], deep)
 }
 
@@ -1024,7 +1290,7 @@ function driftKit(m, s, detailed) {
     }
     m.patch(
       'trim',
-      range(detailed ? 34 : 15, 0, Math.PI).map(q => [
+      range(detailed ? 34 : 15, z > 0 ? -0.327 : 0, Math.PI).map(q => [
         arch(q, 0.385, 0.041),
         arch(q, 0.419, 0.063),
         arch(q, 0.457, 0.045),
@@ -1065,264 +1331,6 @@ function driftKit(m, s, detailed) {
   }
 }
 
-function wing(m, s) {
-  const big = m.modelId === 'flow'
-  const lift = big ? 0.207 : 0
-  const p = (x, y, z) => [s * x * (big ? 1.13 : 1), y + (y > 1 ? lift : 0), z]
-  for (const [z, d] of [
-    [1.805, 0.04],
-    [2.053, 0.079]
-  ]) {
-    m.solid(
-      'trim',
-      [p(0.454, 0.85, z), p(0.454, 0.85, z + d), p(0.454, 1.134, 2.178), p(0.454, 1.134, 2.048)],
-      [s * 0.041, 0, 0],
-      deep
-    )
-  }
-  m.patch(
-    'weave',
-    range(10).map(t => {
-      const y = 1.132 + 0.038 * t * t,
-        z = 0.12 * t * t
-      return [
-        [1.935, 0.003],
-        [1.959, 0.022],
-        [2.074, 0.032],
-        [2.266, 0.079],
-        [2.279, 0.069],
-        [2.28, 0.038],
-        [2.047, -0.013],
-        [1.935, 0.003]
-      ].map(([d, h]) => p(t * 0.981, y + h, d - z))
-    }),
-    deep
-  )
-  m.patch(
-    'paint',
-    range(10).map(t => {
-      const y = 1.132 + 0.038 * t * t,
-        z = 0.12 * t * t
-      return [p(t * 0.981, y + 0.057, 2.281 - z), p(t * 0.981, y + 0.047, 2.282 - z)]
-    })
-  )
-  const fin = [
-    [1.847, 1.1],
-    [1.798, 1.197],
-    [1.862, 1.242],
-    [2.218, 1.288],
-    [2.219, 1.115],
-    [2.134, 1.074]
-  ]
-  m.solid(
-    'weave',
-    fin.map(([z, y]) => p(0.976, y, z)),
-    [s * 0.022, 0, 0],
-    deep
-  )
-  m.patch('paint', [
-    [p(1, 1.136, 1.827), p(1, 1.107, 1.842)],
-    [p(1, 1.26, 2.218), p(1, 1.19, 2.218)]
-  ])
-  m.patch('paint', [
-    [p(1, 1.101, 1.966), p(1, 1.092, 1.98)],
-    [p(1, 1.166, 2.218), p(1, 1.146, 2.218)]
-  ])
-  if (big) {
-    m.patch(
-      'trim',
-      [
-        [p(0, 1.18, 1.915), p(0, 1.238, 2.123)],
-        [p(0.979, 1.202, 1.85), p(0.979, 1.27, 2.124)]
-      ],
-      carbon
-    )
-    m.patch(
-      'trim',
-      [
-        [p(0, 1.238, 2.123), p(0, 1.231, 2.128)],
-        [p(0.979, 1.27, 2.124), p(0.979, 1.249, 2.129)]
-      ],
-      silver
-    )
-    for (const z of [1.971, 2.055, 2.139]) {
-      m.patch(
-        'trim',
-        [
-          [p(1.003, 1.118, z), p(1.003, 1.118, z + 0.037)],
-          [p(1.003, 1.231, z - 0.054), p(1.003, 1.231, z - 0.017)]
-        ],
-        0xefefef
-      )
-    }
-  }
-}
-
-// Build one wheel about local X. Its visible side faces +X.
-function wheel(modelId, center = false) {
-  const m = new Panels(modelId)
-  const polar = (x, r, a) => [x, Math.sin(a) * r, Math.cos(a) * r]
-  const lathe = (section, color) =>
-    m.patch(
-      'trim',
-      range(37, 0, tau).map(a => section.map(([x, r]) => polar(x, r, a))),
-      color
-    )
-  lathe(
-    [
-      ...(center
-        ? [[-0.31, radius]]
-        : [
-            [-0.31, 0],
-            [-0.31, 0.307],
-            [-0.304, 0.354]
-          ]),
-      [-0.276, radius],
-      [-0.043, radius],
-      [-0.016, 0.36],
-      [0, 0.328],
-      [0, 0.304],
-      [-0.009, 0.28]
-    ],
-    tire
-  )
-  lathe(
-    [
-      [-0.004, 0.297],
-      [0, 0.296],
-      [0, 0.284],
-      [-0.007, 0.28],
-      [-0.074, 0.275],
-      [-0.099, 0]
-    ],
-    deep
-  )
-  lathe(
-    [
-      [0.001, 0.288],
-      [0.001, 0.283]
-    ],
-    silver
-  )
-  lathe(
-    [
-      [-0.067, 0.239],
-      [-0.062, 0.236],
-      [-0.062, 0.128]
-    ],
-    steel
-  )
-  for (const x of [-0.24, -0.19, -0.127, -0.067])
-    lathe(
-      [
-        [x, radius + 0.001],
-        [x + 0.008, radius + 0.001]
-      ],
-      black
-    )
-  lathe(
-    [
-      [-0.001, 0.331],
-      [0.001, 0.328],
-      [0.001, 0.323]
-    ],
-    carbon
-  )
-  lathe(
-    [
-      [-0.059, 0.2],
-      [-0.059, 0.183]
-    ],
-    carbon
-  )
-  const spokes = modelId === 'flow' ? 5 : modelId === 'pursuit' ? 9 : 7
-  for (let i = 0; i < spokes; i++) {
-    const a = (i * tau) / spokes
-    for (const sign of [-1, 1]) {
-      const spoke = [
-        [0.04, 0, -0.037, 0.28],
-        [0.132, 0.024, -0.024, 0.105],
-        [0.213, 0.112, -0.006, 0.073],
-        [0.283, 0.185, -0.007, 0.059]
-      ]
-      m.patch(
-        'trim',
-        spoke.map(([r, d, x, w]) => [polar(x - 0.021, r, a + sign * d - w), polar(x, r, a + sign * d - w)]),
-        deep
-      )
-      m.patch(
-        'trim',
-        spoke.map(([r, d, x, w]) => [polar(x, r, a + sign * d - w), polar(x + 0.004, r, a + sign * d + w)]),
-        modelId === 'flow' ? 0xffffff : modelId === 'pursuit' ? carbon : steel
-      )
-      m.patch(
-        'trim',
-        spoke.map(([r, d, x, w]) => [
-          polar(x + 0.005, r, a + sign * d + w),
-          polar(x + 0.003, r, a + sign * d + w * 0.129)
-        ]),
-        silver
-      )
-    }
-    for (const offset of [0, 0.37, 0.67]) {
-      const angle = a + (offset * tau) / spokes
-      m.patch(
-        'trim',
-        [
-          [polar(-0.06, 0.211, angle), polar(-0.06, 0.211, angle + 0.035)],
-          [polar(-0.06, 0.22, angle), polar(-0.06, 0.22, angle + 0.035)]
-        ],
-        black
-      )
-    }
-  }
-  // Centre lock and polished bolt heads. Small changes in face angle
-  // let the spokes catch separate highlights as the wheel rotates.
-  for (const a of range(5, 0, tau).slice(1)) {
-    m.patch(
-      'trim',
-      range(6, 0, tau).map(q =>
-        [-0.014, -0.006].map(x => [
-          x,
-          0.054 * Math.sin(a) + 0.007 * Math.sin(q),
-          0.054 * Math.cos(a) + 0.007 * Math.cos(q)
-        ])
-      ),
-      silver
-    )
-    m.patch(
-      'trim',
-      range(9, a + 0.089, a + 0.374).map(q => [polar(0.003, 0.311, q), polar(0.003, 0.317, q)]),
-      steel
-    )
-  }
-  lathe(
-    [
-      [0.003, 0.024],
-      [0.008, 0.028],
-      [0.008, 0]
-    ],
-    0xffb506
-  )
-  lathe(
-    [
-      [-0.052, 0.074],
-      [-0.02, 0.069],
-      [-0.009, 0.05],
-      [-0.009, 0]
-    ],
-    deep
-  )
-  lathe(
-    [
-      [-0.009, 0.042],
-      [-0.008, 0.034]
-    ],
-    silver
-  )
-  return m.geometry().get('trim')
-}
-
 // Chassis parts share the same hard points. Wheel coordinates are in world
 // metres while the body floats above them on the raised and hover builds.
 function axleLayout(chassis) {
@@ -1338,7 +1346,7 @@ function axleLayout(chassis) {
     if (chassis === 'six') {
       pair(1.23, 0.702, 0.343, 0.254)
       pair(1.23, axles[1], 0.343, 0.254)
-    } else if (chassis !== 'trike') pair(1.062, axles[1])
+    } else if (chassis !== 'trike') pair(1.09, axles[1])
   }
   if (chassis === 'trike') layout.push({ sign: 1, x: 0.219, z: 2.05, r: 0.399, depth: 0.438 })
   return layout
@@ -1348,22 +1356,25 @@ function axleLayout(chassis) {
 function suspension(m, s, chassis, detailed) {
   const p = (x, y, z) => [s * x, y, z]
   if (chassis === 'trike') {
-    m.solid(
-      'trim',
-      [p(0.246, 0.307, 2.074), p(0.246, 0.38, 0.94), p(0.246, 0.59, 1.063), p(0.246, 0.473, 2.116)],
-      [s * 0.058, 0, 0],
-      deep
-    )
-    m.patch('paint', [
-      [p(0.31, 0.36, 2.041), p(0.31, 0.425, 2.092)],
-      [p(0.31, 0.51, 1.003), p(0.31, 0.56, 1.017)]
-    ])
-    m.solid(
-      'trim',
-      [p(0.271, 0.388, 1.94), p(0.271, 0.957, 1.625), p(0.271, 0.88, 1.44), p(0.271, 0.346, 1.788)],
-      [s * 0.014, 0, 0],
-      steel
-    )
+    if (detailed) swingarm(m, p)
+    else {
+      m.solid(
+        'trim',
+        [p(0.246, 0.307, 2.074), p(0.246, 0.38, 0.94), p(0.246, 0.59, 1.063), p(0.246, 0.473, 2.116)],
+        [s * 0.058, 0, 0],
+        deep
+      )
+      m.patch('paint', [
+        [p(0.31, 0.36, 2.041), p(0.31, 0.425, 2.092)],
+        [p(0.31, 0.51, 1.003), p(0.31, 0.56, 1.017)]
+      ])
+      m.solid(
+        'trim',
+        [p(0.271, 0.388, 1.94), p(0.271, 0.957, 1.625), p(0.271, 0.88, 1.44), p(0.271, 0.346, 1.788)],
+        [s * 0.014, 0, 0],
+        steel
+      )
+    }
     m.patch(
       'trim',
       range(18, 0.32, 2.51).map(q =>
@@ -1397,6 +1408,22 @@ function suspension(m, s, chassis, detailed) {
         'paint',
         range(17, 0.31, Math.PI - 0.31).map(q => [loop(q, 0.374, 1.252), loop(q, 0.393, 1.258)])
       )
+      if (detailed) {
+        m.patch(
+          'trim',
+          range(21, 0.171, Math.PI - 0.171).map(q => [loop(q, 0.366, 1.254), loop(q, 0.372, 1.253)]),
+          steel
+        )
+        for (const q of range(4, 0.388, Math.PI - 0.388))
+          m.patch(
+            'trim',
+            range(6, 0, tau).map(a => [
+              loop(q + Math.cos(a) * 0.024, 0.383 + 0.009 * Math.sin(a), 1.258),
+              loop(q, 0.383, 1.258)
+            ]),
+            steel
+          )
+      }
     }
     m.patch('paint', [
       [p(0.932, 0.562, 0.14), p(1.18, 0.415, 0.324)],
@@ -1457,18 +1484,7 @@ function suspension(m, s, chassis, detailed) {
         steel
       )
     }
-    if (detailed)
-      for (let i = 0; i < 6; i++) {
-        const y = 0.488 + i * 0.046
-        m.patch(
-          'trim',
-          [
-            [p(0.88, y, z - 0.08), p(0.88, y + 0.025, z - 0.08)],
-            [p(0.823, y + 0.024, z + 0.078), p(0.823, y + 0.046, z + 0.078)]
-          ],
-          0xff5737
-        )
-      }
+    if (detailed) damper(m, p, 0.793, 0.386, z, 0.81, z, 0.072)
   }
   m.patch(
     'trim',
@@ -1530,25 +1546,28 @@ function hoverPods(m, s, detailed) {
       [0.288, 1.184],
       [0.281, 1.179]
     ])
-    ring('paint', [
-      [0.148, 1.132],
-      [0.092, 1.21],
-      [0, 1.218]
-    ])
-    ring('blue', [
-      [0.082, 1.218],
-      [0.064, 1.219],
-      [0, 1.221]
-    ])
-    for (const a of range(12, 0, tau).slice(1)) {
-      m.patch(
-        'trim',
-        [
-          [at(0.136, a, 1.163), at(0.13, a + 0.168, 1.155)],
-          [at(0.278, a + 0.29, 1.169), at(0.278, a + 0.517, 1.141)]
-        ],
-        steel
-      )
+    if (detailed) turbine(m, at)
+    else {
+      ring('paint', [
+        [0.148, 1.132],
+        [0.092, 1.21],
+        [0, 1.218]
+      ])
+      ring('blue', [
+        [0.082, 1.218],
+        [0.064, 1.219],
+        [0, 1.221]
+      ])
+      for (const a of range(12, 0, tau).slice(1)) {
+        m.patch(
+          'trim',
+          [
+            [at(0.136, a, 1.163), at(0.13, a + 0.168, 1.155)],
+            [at(0.278, a + 0.29, 1.169), at(0.278, a + 0.517, 1.141)]
+          ],
+          steel
+        )
+      }
     }
     // Ground-facing jet vanes.
     m.patch(
@@ -1586,7 +1605,7 @@ function hoverPods(m, s, detailed) {
 }
 
 // Modular rear wings are shared by all paint and chassis combinations.
-function fins(m, s) {
+function fins(m, s, detailed) {
   const p = (z, y, d = 0) => [s * (0.803 + d + 0.245 * (y - 0.86)), y, z]
   const blade = [
     [0.921, 0.826],
@@ -1595,11 +1614,7 @@ function fins(m, s) {
     [2.273, 1.632],
     [2.228, 0.897]
   ]
-  m.solid(
-    'paint',
-    blade.map(([z, y]) => p(z, y)),
-    [s * 0.064, 0, 0]
-  )
+  endBlade(m, p, blade, detailed)
   m.patch(
     'trim',
     [
@@ -1626,7 +1641,7 @@ function fins(m, s) {
     deep
   )
 }
-function skyWing(m, s) {
+function skyWing(m, s, detailed) {
   const p = (x, y, z) => [x * s, y, z]
   for (const z of [1.566, 2.038]) {
     m.solid(
@@ -1657,17 +1672,7 @@ function skyWing(m, s) {
       }),
       deep
     )
-    m.solid(
-      'trim',
-      [
-        p(width, h - 0.025, 1.659),
-        p(width, h + 0.239, 1.791),
-        p(width, h + 0.277, 2.179),
-        p(width, h - 0.041, 2.146)
-      ],
-      [s * 0.023, 0, 0],
-      deep
-    )
+    skyPlate(m, p, width, h, detailed)
     for (let i = 0; i < 3; i++) {
       const z = 1.817 + 0.092 * i
       m.patch('paint', [
@@ -1686,16 +1691,16 @@ function skyWing(m, s) {
 }
 
 const airfoils = new Map()
-function spoiler(aero, modelId) {
-  const id = aero === 'sport' ? modelId : aero
+function spoiler(aero, modelId, detailed) {
+  const id = (aero === 'sport' ? modelId : aero) + detailed
   if (!airfoils.has(id)) {
     const m = new Panels(modelId)
-    if (aero === 'sport' && modelId === 'pursuit') ducktail(m)
+    if (aero === 'sport' && modelId === 'pursuit') ducktail(m, detailed)
     else
       for (const s of [-1, 1]) {
-        if (aero === 'fin') fins(m, s)
-        else if (aero === 'wing') skyWing(m, s)
-        else if (aero === 'sport') wing(m, s)
+        if (aero === 'fin') fins(m, s, detailed)
+        else if (aero === 'wing') skyWing(m, s, detailed)
+        else if (aero === 'sport') sport(m, s, detailed)
       }
     airfoils.set(id, m.geometry())
   }
@@ -1705,7 +1710,7 @@ function spoiler(aero, modelId) {
 function bakeWheels(m, layout) {
   for (const { sign, x, z, r, depth } of layout) {
     const point = (dx, rad, a) => [x + sign * dx, r + rad * Math.sin(a), z + rad * Math.cos(a)]
-    const angles = range(27, 0, tau)
+    const angles = range(22, 0, tau)
     m.patch(
       'trim',
       angles.map(a => [
@@ -1725,7 +1730,7 @@ function bakeWheels(m, layout) {
     m.patch(
       'trim',
       angles.map(a => [point(0.003, 0.632 * r, a), point(0.003, 0.336 * r, a)]),
-      carbon
+      steel
     )
     m.patch(
       'trim',
@@ -1780,8 +1785,15 @@ function platform(chassis, detailed) {
     if (chassis === 'hover') hoverPods(frame, s, detailed)
     else suspension(frame, s, chassis, detailed)
   }
+  const mounts = []
   if (!detailed) bakeWheels(frame, layout)
-  const parts = { layout, body: frame.geometry(), tread: chassis === 'lift' && detailed ? tread() : null }
+  else for (const axle of layout) mounts.push(calipers(frame, axle, chassis === 'trike' && axle.z > 0))
+  const parts = {
+    layout,
+    mounts,
+    body: frame.geometry(),
+    tread: chassis === 'lift' && detailed ? tread() : null
+  }
   platforms.set(key, parts)
   return parts
 }
@@ -1810,6 +1822,7 @@ function model(detailed, modelId, trike) {
   m.trike = trike
   for (const s of [-1, 1]) {
     const skin = shell(m, s, detailed)
+    if (detailed) fittings(m, s)
     cockpit(m, s, detailed)
     rear(m, s, detailed, skin.at(-1))
     if (modelId === 'pursuit') interceptor(m, s, detailed)
@@ -1831,16 +1844,83 @@ function model(detailed, modelId, trike) {
     ],
     black
   )
-  if (detailed && !rims.has(modelId)) rims.set(modelId, wheel(modelId))
+  if (detailed && !rims.has(modelId)) rims.set(modelId, buildWheel(new Panels(modelId)))
+  // These liners use final road-space coordinates to follow the return
+  // from the rear arch to the tucked-in diffuser on each side.
+  const linerStart = new Map([...m.batches].map(([name, batch]) => [name, batch.points.length / 3]))
+  if (!trike)
+    for (const s of [-1, 1]) {
+      const edges = loft(
+        [
+          [1.801, 0.997, 0.289],
+          [1.849, 0.961, 0.256],
+          [1.935, 0.914, 0.224],
+          [2.023, 0.859, 0.198],
+          [2.121, 0.818, 0.187],
+          [2.194, 0.74, 0.181],
+          [2.247, 0.685, 0.196]
+        ],
+        detailed ? 2 : 1
+      ).map(([z, x, y]) => [
+        [s * 0.38, 0.156, z],
+        [s * (x - 0.052), y, z],
+        [s * (x - 0.013), y + 0.011, z],
+        [s * x, y + 0.033, z],
+        [s * (x - 0.015), y + 0.102, z],
+        [s * (x - 0.062), y + 0.169, z]
+      ])
+      m.patch(
+        'trim',
+        edges.map(row => row.slice(0, 3)),
+        black
+      )
+      m.patch(
+        'weave',
+        edges.map(row => row.slice(2))
+      )
+      if (detailed)
+        for (const t of [0.43, 0.65]) {
+          m.patch(
+            'trim',
+            edges.slice(2, -1).map(row => {
+              const a = row[3],
+                b = row[4]
+              return [t, t + 0.11].map(v => [mix(a[0], b[0], v) + s * 0.002, mix(a[1], b[1], v), a[2]])
+            }),
+            deep
+          )
+        }
+      m.patch(
+        'trim',
+        edges.map(row => row.slice(1, 3).map(([x, y, z]) => [x, y - 0.0015, z])),
+        carbon
+      )
+      m.patch('trim', [edges[0], edges[0].map(() => edges[0][0])], black)
+      const cap = edges.at(-1).slice(1)
+      m.patch('weave', [cap, cap.map(([x, y, z]) => [x * 0.887, y * 0.61 + 0.069, z - 0.095])])
+    }
+  const stripeStart = m.appendStripes()
   const result = {
-    body: m.geometry(),
+    body: m.geometry(false),
     wheel: rims.get(modelId),
-    center: trike && detailed ? wheel(modelId, true) : null
+    center: trike && detailed ? buildWheel(new Panels(modelId), true) : null
   }
-  for (const g of result.body.values()) {
-    wrapCorners(g, modelId)
+  for (const [name, g] of result.body) {
+    wrapCorners(g, modelId, name === 'trim' || name === 'weave' ? linerStart.get(name) : undefined)
     if (trike) narrowTail(g)
   }
+  shadeCar(result.body, detailed)
+  for (const [kind, g] of result.body) pack(g, kind)
+  const stock = result.body.get('glass')
+  const glass = new THREE.BufferGeometry()
+  for (const [key, attribute] of Object.entries(stock.attributes)) glass.setAttribute(key, attribute)
+  glass.setIndex(stock.index)
+  glass.setDrawRange(
+    0,
+    stock.index.array.findIndex(i => i >= stripeStart)
+  )
+  result.body.set('stock', stock)
+  result.body.set('glass', glass)
   versions.set(key, result)
   return result
 }
@@ -1848,34 +1928,6 @@ function model(detailed, modelId, trike) {
 function standard(color, metalness, roughness, vertexColors = false) {
   return new THREE.MeshStandardMaterial({ color, metalness, roughness, vertexColors, side: THREE.DoubleSide })
 }
-// A sunlit sky band augments the low-dynamic-range panorama. Sample along
-// the world-space reflection ray so highlights travel with the camera.
-function reflectSky(material, strength) {
-  material.onBeforeCompile = shader => {
-    shader.uniforms.skyStrength = { value: strength }
-    shader.fragmentShader =
-      'uniform float skyStrength;\n' +
-      shader.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `vec3 sight = normalize(vViewPosition);
-       vec3 ray = transformDirectionByInverseViewMatrix(reflect(-sight, normal), viewMatrix);
-       float edge = 1.0 - clamp(dot(normal, sight), 0.0, 1.0);
-       float height = ray.y + 0.055 * ray.x * ray.z;
-       float horizon = smoothstep(0.021, 0.066, height) * (1.0 - smoothstep(0.098, 0.245, height));
-       float skylight = smoothstep(0.245, 0.58, height) * (1.0 - smoothstep(0.61, 0.99, height));
-       float clouds = 0.55 + 0.45 * smoothstep(-0.5, 0.8, ray.x - ray.z);
-       vec3 dye=diffuseColor.rgb/max(.12,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
-       if(skyStrength < 1.0) outgoingLight *= mix(vec3(.674),vec3(1.126),dye);
-       float reflected = smoothstep(.415,.468,height) * (1. - smoothstep(.47,.555,height));
-       if(skyStrength > 1.) outgoingLight+=vec3(.061,.139,.19)*reflected*clouds;
-       outgoingLight += skyStrength * (0.36 + edge * edge) * clouds *
-         (horizon * vec3(0.39, 0.47, 0.53) + skylight * vec3(0.076, 0.131, 0.186));
-       #include <opaque_fragment>`
-      )
-  }
-  return material
-}
-
 let weave
 function carbonFibre() {
   if (weave) return weave
@@ -1905,18 +1957,86 @@ function carbonFibre() {
   weave.map = map
   return weave
 }
-const trim = standard(0xffffff, 0.49, 0.44, true)
+// A nearest-sampled material lookup keeps rubber, leather, powder coat and
+// polished metal together in one draw per mesh. The same two PBR channels
+// drive the Three.js standard lighting path on WebGPU and WebGL.
+const trimTypes = [
+  [0.445, 0.34],
+  [0.842, 0.049],
+  [0.62, 0.084],
+  [0.481, 0.25],
+  [0.338, 0.694],
+  [0.239, 0.835],
+  [0.284, 0.16],
+  [0.134, 0.713]
+]
+const swatches = new Map()
+function trimDye(color) {
+  if (swatches.has(color)) return swatches.get(color)
+  const { r, g, b } = new THREE.Color(color)
+  const surface = Math.round((65535 * (trimLookup(color) + 0.5)) / trimTypes.length)
+  const dye = { r, g, b, surface }
+  swatches.set(color, dye)
+  return dye
+}
+function trimLookup(color) {
+  switch (color) {
+    case black:
+    case tire:
+      return 1
+    case deep:
+    case 0x11131b:
+    case 0x23252b:
+      return 2
+    case carbon:
+      return 3
+    case steel:
+    case 0x73757b:
+    case 0x91a1b2:
+    case 0x896760:
+      return 4
+    case silver:
+    case 0xffffff:
+    case 0xaab6bf:
+    case 0xcbd3d7:
+      return 5
+    case 0xc5c7c6:
+    case 0xd31a0e:
+    case 0xb32e1d:
+    case 0xffb506:
+      return 6
+    case 0x85abbd:
+      return 7
+    default:
+      return wheelFinishes.get(color) ?? 0
+  }
+}
+const trim = standard(0xffffff, 1, 1, true)
+const channels = new Uint8Array(
+  trimTypes.flatMap(([r, m]) => [255, Math.round(r * 255), Math.round(m * 255), 255])
+)
+const finishes = new THREE.DataTexture(channels, trimTypes.length, 1)
+finishes.name = 'Automotive hardware'
+finishes.needsUpdate = true
+trim.roughnessMap = trim.metalnessMap = finishes
 const hatch = reflectSky(standard(0x071324, 0.61, 0.206), 0.68)
 hatch.transparent = true
-hatch.opacity = 0.539
+hatch.opacity = 0.368
 hatch.depthWrite = false
 hatch.forceSinglePass = true
 const glass = standard(0x0e1521, 0.38, 0.1)
-const canopy = reflectSky(standard(0x07121f, 0.72, 0.071), 1.24)
+const canopy = reflectSky(standard(0x101f2f, 0.164, 0.068, true), 1.27)
+canopy.transparent = true
+canopy.opacity = 0.778
+canopy.depthWrite = false
+canopy.forceSinglePass = true
+canopy.envMapIntensity = 1.95
 const light = new THREE.MeshBasicMaterial({ color: 0xf2fcff, side: THREE.DoubleSide })
+light.color.multiplyScalar(1.4)
 const blue = new THREE.MeshBasicMaterial({ color: 0x0cb5ff, side: THREE.DoubleSide })
 const plane = new THREE.PlaneGeometry(1, 1)
-let contact, singleContact, badge, glow
+let badge, glow
+const shadows = new Map()
 const jets = new Map()
 function texture(draw, w = 512, h = 256) {
   const canvas = document.createElement('canvas')
@@ -2071,35 +2191,126 @@ function doorSkin(modelId) {
   })
 }
 
-function addMarkings(car, trike, modelId, cabin, tail, livery, decal) {
-  if (!contact) {
-    const map = texture(ctx => {
-      ctx.filter = 'blur(9px)'
-      ctx.fillStyle = 'black'
-      ctx.beginPath()
-      ctx.roundRect(50, 45, 412, 166, 39)
-      ctx.fill()
-      for (const x of [111, 355]) for (const y of [39, 197]) ctx.fillRect(x, y, 46, 21)
-    })
-    contact = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.92 })
+function registration(ctx) {
+  const rectangle = (x, y, w, h, r, tint) => {
+    ctx.fillStyle = tint
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, r)
+    ctx.fill()
   }
-  if (trike && !singleContact) {
-    const map = texture(ctx => {
-      ctx.filter = 'blur(12px)'
-      ctx.fillStyle = 'black'
-      ctx.beginPath()
-      ctx.moveTo(51, 43)
-      ctx.lineTo(275, 43)
-      ctx.lineTo(457, 95)
-      ctx.lineTo(457, 160)
-      ctx.lineTo(275, 212)
-      ctx.lineTo(51, 212)
+  const finish = stops => {
+    const g = ctx.createLinearGradient(0, 0, 36, 200)
+    for (const [u, c] of stops) g.addColorStop(u, c)
+    return g
+  }
+  ctx.fillStyle = '#0c0f16'
+  ctx.fillRect(0, 0, 640, 200)
+  rectangle(
+    3,
+    3,
+    634,
+    194,
+    18,
+    finish([
+      [0, '#e9eff0'],
+      [0.28, '#5a616d'],
+      [0.74, '#282b34'],
+      [0.96, '#bfc5c9'],
+      [1, '#45454a']
+    ])
+  )
+  rectangle(7, 8, 626, 183, 16, '#070916')
+  rectangle(
+    14,
+    15,
+    612,
+    169,
+    12,
+    finish([
+      [0, '#363d4a'],
+      [0.52, '#181d2c'],
+      [1, '#15181e']
+    ])
+  )
+  ctx.textAlign = 'center'
+  ctx.font = 'italic 900 105px "Barlow Condensed",Arial,sans-serif'
+  for (const [d, tint] of [
+    [4, '#070911'],
+    [0, '#f3f3eb']
+  ]) {
+    ctx.fillStyle = tint
+    ctx.fillText('TURBOLIDO', 315, 140 + d, 502)
+  }
+  ctx.font = '900 17px Arial,sans-serif'
+  ctx.fillStyle = '#c4c9d2'
+  ctx.fillText('W O R L D   R A C I N G   S E R I E S', 320, 44, 326)
+  for (const s of [-1, 1]) {
+    const x = 320 + s * 278
+    const screw = ctx.createRadialGradient(x - 3, 95, 1, x, 102, 13)
+    screw.addColorStop(0, '#f8fbff')
+    screw.addColorStop(0.5, '#8b9099')
+    screw.addColorStop(0.76, '#303540')
+    screw.addColorStop(1, '#060813')
+    rectangle(x - 12, 89, 24, 24, 12, screw)
+    rectangle(x - 4, 99, 8, 4, 1, '#111116')
+    rectangle(320 + s * 191 - 44, 36, 88, 4, 1, '#c5ccda')
+    rectangle(320 + s * 135 - 102, 161, 204, 3, 1, '#616977')
+  }
+  ctx.fillStyle = '#ffbf23'
+  for (let i = -1; i <= 1; i++) {
+    const x = 316 + i * 13
+    ctx.beginPath()
+    ctx.moveTo(x - 3, 169)
+    ctx.lineTo(x + 4, 156)
+    ctx.lineTo(x + 13, 156)
+    ctx.lineTo(x + 6, 169)
+    ctx.fill()
+  }
+}
+
+function contactPatch(chassis) {
+  if (shadows.has(chassis)) return shadows.get(chassis)
+  const width = chassis === 'six' || chassis === 'lift' ? 3.37 : 2.93
+  const map = texture(ctx => {
+    ctx.fillStyle = 'black'
+    ctx.filter = 'blur(12px)'
+    ctx.globalAlpha = chassis === 'hover' ? 0.69 : 0.74
+    ctx.beginPath()
+    if (chassis === 'trike') {
+      ctx.moveTo(46, 103)
+      ctx.lineTo(265, 51)
+      ctx.lineTo(454, 51)
+      ctx.lineTo(454, 205)
+      ctx.lineTo(265, 205)
+      ctx.lineTo(46, 153)
       ctx.closePath()
-      ctx.fill()
-    })
-    singleContact = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.78 })
-  }
-  const shadow = new THREE.Mesh(plane, trike ? singleContact : contact)
+    } else ctx.roundRect(55, 51, 402, 154, 45)
+    ctx.fill()
+    // The rotated shadow plane maps longitudinal distance to canvas X.
+    // Soft contact at each actual tyre anchors the body on the road.
+    ctx.filter = 'none'
+    ctx.globalAlpha = 1
+    for (const { x, z, r, sign, depth } of axleLayout(chassis)) {
+      ctx.save()
+      ctx.translate(256 - (z * 512) / 5.79, 128 + ((x - sign * depth * 0.5) * 256) / width)
+      ctx.scale((44 * r) / 0.366, ((depth * 256) / width) * 0.796)
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+      grad.addColorStop(0, '#000')
+      grad.addColorStop(0.318, '#000f')
+      grad.addColorStop(0.492, '#000c')
+      grad.addColorStop(0.718, '#0004')
+      grad.addColorStop(1, '#0000')
+      ctx.fillStyle = grad
+      ctx.fillRect(-1, -1, 2, 2)
+      ctx.restore()
+    }
+  })
+  const mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.969 })
+  shadows.set(chassis, mat)
+  return mat
+}
+function addMarkings(car, chassis, modelId, cabin, tail, livery, decal) {
+  const shadow = new THREE.Mesh(plane, contactPatch(chassis))
   shadow.scale.set(5.79, 2.93, 1)
   shadow.rotation.set(-Math.PI / 2, 0, Math.PI / 2)
   shadow.position.y = 0.012
@@ -2115,22 +2326,15 @@ function addMarkings(car, trike, modelId, cabin, tail, livery, decal) {
     for (const skin of doors.get(modelId)) cabin.add(new THREE.Mesh(skin, decals.get(decal)))
   }
   if (!badge) {
-    const map = texture(
-      ctx => {
-        ctx.fillStyle = '#16171d'
-        ctx.fillRect(0, 0, 512, 128)
-        ctx.fillStyle = '#a6abaf'
-        ctx.fillRect(12, 10, 488, 3)
-        ctx.fillRect(12, 115, 488, 3)
-        ctx.fillStyle = '#fafafa'
-        ctx.font = 'italic 900 78px Arial, sans-serif'
-        ctx.textAlign = 'center'
-        ctx.fillText('TURBOLIDO', 250, 90, 444)
-      },
-      512,
-      128
-    )
-    badge = new THREE.MeshBasicMaterial({ map })
+    const map = texture(registration, 640, 200)
+    badge = new THREE.MeshStandardMaterial({
+      map,
+      metalness: 0.137,
+      roughness: 0.314,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.286,
+      emissiveMap: map
+    })
   }
   const plate = new THREE.Mesh(plane, badge)
   plate.scale.set(0.433, 0.134, 1)
@@ -2306,37 +2510,50 @@ function makeGlow() {
 }
 
 function finishPaint(color, finish, detailed) {
-  if (finish === 'matte') return standard(color, 0.09, 0.93, true)
+  if (finish === 'matte') {
+    const m = standard(color, 0.11, 0.91, true)
+    if (detailed) paintDetail(m, finish)
+    return m
+  }
   if (finish === 'chrome') {
     const m = standard(color, 0.935, 0.075, true)
     m.envMapIntensity = 1.42
     return m
   }
   if (finish === 'pearl') {
-    const pearl = { color, metalness: 0.53, roughness: 0.17, vertexColors: true, side: THREE.DoubleSide }
+    const pearl = {
+      color,
+      metalness: detailed ? 0.68 : 0.51,
+      roughness: detailed ? 0.238 : 0.183,
+      vertexColors: true,
+      side: THREE.DoubleSide
+    }
     const m = detailed
       ? new THREE.MeshPhysicalMaterial({
           ...pearl,
-          iridescence: 0.94,
+          iridescence: 0.82,
           clearcoat: 1,
           clearcoatRoughness: 0.135
         })
       : new THREE.MeshStandardMaterial(pearl)
     m.color.lerp(new THREE.Color(0xdedcff), 0.19)
-    return m
+    return detailed ? paintDetail(m, finish) : m
   }
   if (!detailed) return reflectSky(standard(color, 0.31, 0.158, true), 0.75)
   return reflectSky(
-    new THREE.MeshPhysicalMaterial({
-      color,
-      metalness: 0.29,
-      roughness: 0.145,
-      clearcoat: 0.87,
-      clearcoatRoughness: 0.08,
-      vertexColors: true,
-      side: THREE.DoubleSide
-    }),
-    0.67
+    paintDetail(
+      new THREE.MeshPhysicalMaterial({
+        color,
+        metalness: 0.521,
+        roughness: 0.192,
+        clearcoat: 0.98,
+        clearcoatRoughness: 0.079,
+        vertexColors: true,
+        side: THREE.DoubleSide
+      }),
+      finish
+    ),
+    0.87
   )
 }
 
@@ -2546,7 +2763,7 @@ export function createCar(
   const hover = chassis === 'hover'
   const data = model(detailed, modelId, trike)
   const frame = platform(chassis, detailed)
-  const lamp = new THREE.MeshBasicMaterial({ color: 0xff1327, side: THREE.DoubleSide, vertexColors: true })
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xff1d2a, side: THREE.DoubleSide, vertexColors: true })
   const materials = {
     paint: finishPaint(color, finish, detailed),
     trim,
@@ -2572,40 +2789,45 @@ export function createCar(
     tail.scale.set(0.66, 0.565, 0.745)
     tail.position.set(0, 0.715, 0.153)
   }
+  const wheels = []
+  let uprights
   function assemble(target, parts, wrapped = false) {
     for (const [name, g] of parts) {
       if (name === 'stock' && livery !== 'stock') continue
-      target.add(new THREE.Mesh(g, materials[name]))
+      if (name === 'glass' && parts.has('stock') && livery === 'stock') continue
+      if (parts === frame.body && name === 'trim' && frame.mounts.length) {
+        uprights = new Uprights(g, trim, frame.mounts, wheels)
+        target.add(uprights)
+      } else target.add(new THREE.Mesh(g, materials[name]))
       if (name === 'paint' && wrapped && livery !== 'stock') {
         target.add(new THREE.Mesh(g, liveryMaterial(livery)))
       }
     }
   }
   assemble(cabin, data.body, true)
-  assemble(rearWing, spoiler(aero, modelId), true)
+  assemble(rearWing, spoiler(aero, modelId, detailed), true)
   assemble(hover ? cabin : car, frame.body)
-  const wheels = []
   car.userData.cabin = cabin
   car.userData.wheels = wheels
   car.userData.rideHeight = lift
   if (detailed)
     for (const { sign, x, z, r, depth } of frame.layout) {
       const single = trike && z > 0
-      const mesh = new THREE.Mesh(single ? data.center : data.wheel, trim)
-      mesh.scale.set((sign * depth) / (single ? 0.62 : 0.31), r / radius, r / radius)
+      const mesh = new THREE.Mesh(single ? data.center : data.wheel, wheelMaterial(trim, texture))
+      mesh.scale.set((sign * depth) / (single ? 0.62 : 0.31), r / radius, (sign * r) / radius)
       mesh.position.set(x, r, z)
       mesh.rotation.order = 'YXZ'
       if (single) {
-        const inside = new THREE.Mesh(data.center, trim)
+        const inside = new THREE.Mesh(data.center, wheelMaterial(trim, texture))
         inside.position.x = -0.62
-        inside.scale.x = -1
+        inside.scale.x = inside.scale.z = -1
         mesh.add(inside)
       }
       if (frame.tread) mesh.add(new THREE.Mesh(frame.tread, trim))
       wheels.push(mesh)
       car.add(mesh)
     }
-  addMarkings(car, trike, modelId, cabin, tail, livery, decal)
+  addMarkings(car, chassis, modelId, cabin, tail, livery, decal)
   if (chassis === 'lift' || chassis === 'six') car.userData.shadow.scale.y = 3.37
   if (hover) {
     const ground = reflectedLight()
@@ -2634,7 +2856,7 @@ export function createCar(
         wheel.rotation.x -= (speed * dt) / wheel.position.y
         if (wheel.position.z < 0) wheel.rotation.y = -steer * 0.23
       }
-    lamp.color.setHex(braking ? 0xff8269 : 0xff1327)
+    lamp.color.setHex(braking ? 0xff8269 : 0xff1d2a)
     brakeGlow.material.opacity = braking ? 0.83 : 0.24
     exhaust.visible = !!boosting
     phase += dt * 39
@@ -2643,6 +2865,7 @@ export function createCar(
     if (boosting) exhaust.scale.z = 0.95 + 0.13 * Math.sin(phase) + 0.1 * Math.cos(phase * 1.93)
   }
   car.userData.dispose = () => {
+    uprights?.dispose()
     materials.paint.dispose()
     lamp.dispose()
     brakeGlow.material.dispose()
