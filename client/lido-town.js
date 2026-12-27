@@ -1,7 +1,7 @@
 import { tau, frame, randomSource, NEAR, MID } from './lido-batch.js'
 import { isTown, exposed } from './lido-land.js'
 
-const { sin, cos, max, floor, round, hypot, PI } = Math
+const { sin, cos, max, min, floor, round, hypot, PI } = Math
 const white = 0xfff9e4,
   cream = 0xeee0c5,
   iron = 0x32383a
@@ -14,7 +14,7 @@ const uv = Array.from({ length: 64 }, (_, k) => {
   return [x + 0.0019, y + 0.0019, x + 0.1231, y + 0.1231]
 })
 
-function street(b, plants, random) {
+function street(b, plants, random, land, doors) {
   const { face, box, beam } = b
   const pick = a => a[floor(random() * a.length)]
   const stem = (f, x, y, z, w, h, d, c) => box(f(x, y, z), w, h, d, c, f.rotation, 'trim', MID)
@@ -153,22 +153,50 @@ function street(b, plants, random) {
     const trim = (x, y, z, w, h, d, c) => box(f(x, y, z), w, h, d, c, yaw)
     if (near) {
       // The street runs below the shop thresholds on the steepest plots.
-      // Stone landings, cheek walls and seven steps bridge that grade.
+      // Each flight meets its own patch of sloping ground.
       const landing = (x, y, z, l, h, r, c) => box(f(x, y, d + z), l, h, r, c, yaw, 'trim', MID)
       const t = shop ? w * 0.74 : 1.19
       const x = shop ? 0 : -w + (3 * w) / max(2, round(w * 0.691))
       landing(x, -0.26, 0.69, t * 2, 0.43, 1.51, cream)
-      for (let i = 0; i < 7; i++) {
-        const v = 1.61 + i * 0.34,
-          y = -0.34 - i * 0.19
-        landing(x, y, v, t * 2, 0.3, 0.36, i % 3 ? 0xcdbda5 : 0xd8c8ae)
+      const front = (u, z) => {
+        const p = f(x + u, 0, d + z)
+        return land.ground(p[0], p[2])
       }
+      const verge = min(front(-t, 3.82).d, front(t, 3.82).d)
+      const end = 3.82 + min(1.03, max(0, verge - 13.1))
+      const drop = max(1.45, origin[1] - front(0, end).y - 0.11)
+      const count = max(7, round(drop / 0.22))
+      const run = (end - 1.44) / count
+      const rise = (drop - 0.04) / count
+      doors.push({ p: f(x, 0, d), w: t, end, c: cos(yaw), s: sin(yaw) })
+      const step = (v, y, z, top, paint, shadow) =>
+        face(
+          [f(x - t, y, d + v), f(x + t, y, d + v), f(x + t, top, d + z), f(x - t, top, d + z)],
+          paint,
+          'trim',
+          null,
+          shadow,
+          1,
+          MID
+        )
+      for (let i = 0; i < count; i++) {
+        const v = 1.44 + i * run,
+          y = -0.04 - (i + 1) * rise
+        step(v, y, v, y + rise, 0xbbae97, 0.63)
+        step(v, y, v + run, y, i % 3 ? 0xd9cab5 : 0xede0c7, 0.66)
+      }
+      step(end, -drop - 1.1, end, -drop, cream, 0.38)
       for (const sign of [-1, 1]) {
         const q = x + sign * (t + 0.015)
         box(f(q, -0.92, d + 0.76), 0.29, 2.42, 1.69, 0xe1ceae, yaw, 'masonry', MID)
         landing(q, 0.36, 0.76, 0.37, 0.15, 1.81, white)
         face(
-          [f(q, -2.64, d + 0.94), f(q, -2.64, d + 4.11), f(q, -1.21, d + 4.11), f(q, -0.06, d + 0.94)],
+          [
+            f(q, -drop - 1.1, d + 0.94),
+            f(q, -drop - 1.1, d + end),
+            f(q, 0.12 - drop, d + end),
+            f(q, 0.12, d + 1.41)
+          ],
           cream,
           'masonry',
           [0, 0, 1.22, 0, 1.22, 0.62, 0, 1],
@@ -176,10 +204,10 @@ function street(b, plants, random) {
           0.94,
           MID
         )
-        beam(f(q, 0.3, d + 1.48), f(q, -0.99, d + 4.1), 0.108, 0.092, 0xf7e6c7, 6, 'trim', MID)
+        beam(f(q, 0.46, d + 1.44), f(q, 0.46 - drop, d + end), 0.108, 0.092, 0xf7e6c7, 6, 'trim', MID)
         for (let j = 1; j <= 4; j++) {
-          const z = d + 1.48 + j * 0.65,
-            y = 0.3 - j * 0.32
+          const z = d + 1.44 + (j * (end - 1.44)) / 4,
+            y = 0.46 - (j * drop) / 4
           beam(f(q, y - 0.62, z), f(q, y, z), 0.057, 0.057, 0x8a705a, 4, 'trim', MID)
         }
       }
@@ -362,8 +390,9 @@ function campanile(b, p, yaw, large) {
 
 export function terraces(b, track, land, plants) {
   const rand = randomSource(76743)
-  const villa = street(b, plants, rand)
-  const plots = []
+  const plots = [],
+    doors = []
+  const villa = street(b, plants, rand, land, doors)
   const occupied = (q, radius) =>
     plots.some(([x, z, r]) => (x - q.x) ** 2 + (z - q.z) ** 2 < (radius + r) ** 2)
   for (const [s, x, large] of [
@@ -407,5 +436,14 @@ export function terraces(b, track, land, plants) {
       }
     }
   }
-  return occupied
+  // Protect the exact footprint of each flight and its landing.
+  const blocksDoor = (q, margin) =>
+    doors.some(({ p, w, end, c, s }) => {
+      const x = q[0] - p[0],
+        z = q[2] - p[2]
+      const across = x * c + z * s,
+        depth = z * c - x * s
+      return Math.abs(across) < w + margin && depth > -margin && depth < end + margin
+    })
+  return { occupied, blocksDoor }
 }

@@ -11,9 +11,11 @@ export function addScenery(group, track = TRACKS.lido, software) {
   const land = landscape(b, track)
   const stone = limestone(b, track)
   const trees = nursery(b, track)
-  orchards(track, land, stone, trees)
-  const occupied = terraces(b, track, land, trees)
+  // Give the houses their own random sequence. Moving a planter on a
+  // balcony should leave the roadside crowns and their shadows alone.
+  const plots = terraces(b, track, land, nursery(b, track, 477))
+  orchards(track, land, stone, trees, plots)
   marina(b, track, stone, trees)
-  gardens(b, track, land, trees, occupied)
+  gardens(b, track, land, trees, plots)
   return b.finish(track)
 }

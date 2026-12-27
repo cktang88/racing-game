@@ -17,6 +17,45 @@ const quay = s =>
   s < 91 || s > 1410 || (s > 133 && s < 248) || (s > 541 && s < 764) || (s >= 1210 && s < 1350)
 const warm = 0xffedd3
 
+// Slabs run across the quay. The narrow verge at each fork stops
+// before the paving and sea rail. A single iron post spans two bays.
+function promenadeFloor({ sheet, beam, face }, inside, outside) {
+  const slab = (p, u, v, shade) => [p[0], p[1], p[2], u, v, shade]
+  const curb = (p, y) => [p[0], p[1] + y, p[2]]
+  const post = p => beam(curb(p, -0.03), curb(p, 1.09), 0.077, 0.055, 0x323f45, 4)
+  const wide = j => {
+    const p = inside[j],
+      q = outside[j]
+    return hypot(p[0] - q[0], p[2] - q[2]) > 5
+  }
+  for (let i = 0; i < inside.length - 1; i++) {
+    const a = inside[i],
+      d = inside[i + 1]
+    const b = outside[i],
+      c = outside[i + 1]
+    if (!wide(i) || !wide(i + 1)) {
+      face([a, b, c, d], 0xdfc6a4, 'trim', null, 0.84, 0.84)
+      continue
+    }
+    // Reuse the travertine strip on the shop atlas, clear of its gutters.
+    sheet(
+      [
+        [slab(a, 0.64, 0.136, 0.56), slab(b, 0.984, 0.136, 0.92)],
+        [slab(d, 0.64, 0.24, 0.56), slab(c, 0.984, 0.24, 0.92)]
+      ],
+      0xf8ebe0,
+      'walls'
+    )
+    const rail = (lo, hi, paint, shade) =>
+      face([curb(b, lo), curb(c, lo), curb(c, hi), curb(b, hi)], paint, 'trim', null, shade, 1)
+    rail(-0.025, 0.18, warm, 0.44)
+    rail(0.54, 0.574, 0x3c4746, 0.48)
+    rail(0.99, 1.075, 0x5c6365, 0.27)
+    if (i % 2 === 0 || !wide(i - 1)) post(b)
+    if (i + 2 < inside.length && !wide(i + 2)) post(c)
+  }
+}
+
 // Road-aligned verges meet a common height field in the interior. All houses
 // and trees ask the same field for their foundations, including at hairpins.
 export function landscape(b, track) {
@@ -121,7 +160,7 @@ export function landscape(b, track) {
     sheet([lines[0], lines[1]], 0xbdb79c)
     sheet([lines[1], lines[2]], 0xfff0de, 'masonry')
     sheet([lines[9], lines[3], lines[4], lines[5]], warm)
-    sheet([lines[6], lines[7]], 0xdfc6a4)
+    promenadeFloor(b, lines[6], lines[7])
     sheet([lines[7], lines[8]], 0xd7c4b2, 'masonry')
     const turf = []
     for (const x of [11.86, 14.5, 18.2, 23.6, 29.5]) {
@@ -169,6 +208,25 @@ function unwrap(rows, end) {
     for (let j = 0; j <= last; j++) {
       const length = rise[j] * 0.5 + (rise[max(0, j - 1)] + rise[min(last, j + 1)]) * 0.25
       row[j][4] = previous[j][4] + length / repeat
+    }
+  }
+}
+
+// An elevation projection streaks and doubles back at each overhang.
+// Unroll the rock along the actual slope. Keep the last column exactly
+// one circumference from the first, even over a deep fissure.
+function unwrapStack(rows, repeats, metres) {
+  const n = rows[0].length - 1
+  for (let j = 0; j <= n; j++) {
+    let v = 0.1 * sin((j * tau * 2) / n)
+    for (let i = 0; i < rows.length; i++) {
+      const p = rows[i][j]
+      if (i) {
+        const q = rows[i - 1][j]
+        v += hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) / metres
+      }
+      p[3] = (j * repeats) / n
+      p[4] = v
     }
   }
 }
@@ -239,6 +297,8 @@ export function limestone(b, track) {
     const f = frame(origin, yaw),
       key = random() * 100
     const n = close ? 14 : 25
+    const scale = close ? 9 : 13
+    const repeats = max(2, Math.round(((rx + rz) * 2.4) / scale))
     const profile = [
       [0, 1.22, 0.22],
       [0.025, 1.17, 0.41],
@@ -260,25 +320,30 @@ export function limestone(b, track) {
       for (let i = 0; i <= n; i++) {
         const a = (i * tau) / n
         const g = 0.91 + 0.1 * cos(a * 4 + key) + 0.082 * sin(a * 7 + 0.86 * t) + 0.064 * sin(a * 13 + key)
-        const w = r * (g + 0.046 * cos(a * 8 - t * 6 + key) + 0.024 * sin(a * 13 + t * 16))
+        const fault = clamp(0.85 * sin(a * 7 + t + key) + 0.73 * cos(a * 3 - t * 0.81) + 0.17)
+        const chip = 0.051 * cos(a * 8 - t * 5 + key) + 0.044 * sin(a * 11 + t * 8)
+        const w = r * (g + chip - 0.12 * fault * t)
+        const crest = close ? 0 : 0.14 * sin(5 * a + key + t) * min(1, r * 4)
         const y =
           h *
           t *
-          (0.98 + r * 0.191 * cos(a * 3 + key) + r * 0.113 * cos(a + key) + r * 0.055 * sin(a * 9 + t * 4))
+          (0.98 +
+            r * 0.191 * cos(a * 3 + key) +
+            r * 0.113 * cos(a + key) +
+            r * 0.055 * sin(a * 9 + t * 4) +
+            crest)
         const p = f(rx * (sin(a) * w + 0.31 * t * cos(key)), y, rz * (cos(a) * w + 0.07 * t))
         p[1] = max(-0.2, p[1])
-        if (!close && t > 0.86 && t < 1 && i % 2 === 0) {
-          ledges.push([p[0], p[1] - 0.92, p[2], false, true])
+        // Keep the summit clear. All its columns converge at one point.
+        if (!close && t >= 0.82 && r > 0.12 && i % 2 === 0) {
+          ledges.push([p[0], p[1] - 1.17, p[2], false, true])
         }
-        row.push([
-          ...p,
-          (i / n) * max(1, Math.round((rx + rz) * 0.148)),
-          y / (close ? 8 : 18) + 0.1 * sin(a * 2),
-          l
-        ])
+        const tone = p[1] < 1.2 ? 0x829e9f : fault > 0.56 ? 0x83959c : 0xc8d0d6
+        row.push([...p, 0, 0, l * (0.91 - 0.26 * fault + chip), tone])
       }
       rows.push(row)
     }
+    unwrapStack(rows, repeats, scale)
     sheet(rows, 0xd7dce5, close && h < 9 ? finish : 'islet')
     // Keep the line of breakers tied to the eroded outline at sea level.
     const wash = []
@@ -338,8 +403,8 @@ export function limestone(b, track) {
   arch([126, -1, -261], 0.72)
   for (const [p, rx, rz, h] of [
     [[68, -1, -299], 16, 23, 33],
-    [[514, -1, -105], 28, 17, 22],
-    [[522, -1, -58], 29, 31, 34],
+    [[514, -1, -105], 26, 17, 25],
+    [[522, -1, -58], 26, 28, 41],
     [[275, -1, 274], 33, 27, 43],
     [[244, -1, 288], 27, 25, 29]
   ]) {

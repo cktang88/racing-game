@@ -6,15 +6,16 @@ import { shadows } from './lido-shade.js'
 const { cos, sin, min, abs, floor } = Math
 const white = 0xffffea
 const sun = Math.atan2(LIDO_SUN[2], LIDO_SUN[0])
+const altitude = LIDO_SUN[1] / Math.hypot(LIDO_SUN[0], LIDO_SUN[2])
 const leafUV = Array.from({ length: 16 }, (_, i) => {
   const u = (i % 4) * 0.25,
     v = (3 - (i >> 2)) * 0.25
   return [u + 0.003, v + 0.003, u + 0.247, v + 0.247]
 })
 
-export function nursery(b, track) {
+export function nursery(b, track, seed = 90139) {
   const { face, sheet, beam } = b
-  const rand = randomSource(90139)
+  const rand = randomSource(seed)
   const pick = a => a[floor(rand() * a.length)]
   const { cast, contact } = shadows(b, track)
 
@@ -83,28 +84,30 @@ export function nursery(b, track) {
     }
   }
   function palm(p, h, yaw, s) {
+    // A curved stem with the weight of the growing crown pulling it back
+    // upright. The cross-section swells into the retained petiole bases.
     const scale = h / 10
-    const lean = scale * (0.23 + 2.03 * rand())
+    const lean = scale * (0.32 + 2.25 * rand())
     const rows = []
     function trunk(t) {
-      const w = lean * t * t
-      return [p[0] + w * cos(yaw) + 0.12 * sin(t * 5), p[1] + h * t, p[2] + w * sin(yaw) + 0.12 * sin(t * 3)]
+      const w = lean * t * t * (2.6 - 1.6 * t)
+      return [p[0] + w * cos(yaw) + 0.13 * sin(t * 5), p[1] + h * t, p[2] + w * sin(yaw) + 0.16 * sin(t * 3)]
     }
     const bark = pick([0xb99e7d, 0xd6bb96, 0xefdbc2, 0xe7c9a2])
-    for (let j = 0; j <= 12; j++) {
-      const t = j / 12
+    for (let j = 0; j <= 9; j++) {
+      const t = j / 9
       const [x, y, z] = trunk(t)
-      const r = (0.21 + 0.091 * (1 - t) + 0.13 * (1 - t) ** 8 + 0.18 * t ** 13) * (0.88 + scale * 0.16)
+      const r = (0.24 + 0.12 * (1 - t) + 0.17 * (1 - t) ** 8 + 0.28 * t ** 13) * (0.88 + scale * 0.16)
       const row = []
-      for (let i = 0; i <= 10; i++) {
-        const a = (tau * i) / 10
+      for (let i = 0; i <= 8; i++) {
+        const a = (tau * i) / 8
         row.push([
           x + sin(a) * r,
           y,
           z + cos(a) * r,
-          i / 10,
-          t * h * 0.61,
-          (j % 2 ? 0.82 : 1) * min(1, 0.54 + 3 * t)
+          i / 8,
+          t * h * 0.49,
+          min(1, 0.43 + 3 * t, 0.28 + 3.6 * (1 - t)) * (0.84 + 0.16 * cos(a + 3 * t))
         ])
       }
       rows.push(row)
@@ -113,44 +116,63 @@ export function nursery(b, track) {
     const head = trunk(1)
     const [cx, cy, cz] = head
     const n = 25 + floor(rand() * 8)
-    const wind = 0.12 + rand() * 0.54
+    const wind = 0.08 + rand() * 0.28
+    const spread = 0.11 * sin(cx + 0.63 * cz)
+    // Date palms open in a spiral. Old leaves hang close to the stem,
+    // broad blades arch outward and new spears stand almost upright.
     for (let i = 0; i < n; i++) {
       const t = i / n,
-        a = 2.39996 * i + yaw
-      const angle = cos(a - sun)
-      const size = (3.58 + 1.58 * rand()) * scale ** 0.63
-      const length = size * (1 - 0.76 * t ** 5) * (t < 0.13 ? 0.69 : 1)
-      const fall = (0.17 + 0.7 * rand()) * (1 - t)
-      const slope = 0.19 + 0.91 * t + 0.23 * rand()
-      const curve = 1.07 - 0.51 * t + fall * 0.67
-      const width = scale ** 0.4 * (0.48 + 0.32 * rand())
-      const tip = 0.75 + 0.24 * angle + 0.14 * rand()
-      const tile = t < 0.13 ? 10 : i % 3 ? 8 : 9
-      const color = t < 0.13 ? 0xc2b481 : pick([0xddd382, 0xb3d279, 0xe3d274, 0xc8dca3, 0xf2efb6])
+        a = 2.39996 * i + yaw,
+        dry = t < 0.13
+      const size = (4.48 + 1.41 * rand()) * scale ** 0.63
+      const length = size * (dry ? 0.54 : 1 - (0.56 + 0.65 * spread) * t ** 5)
+      const droop = 1.21 + 0.69 * rand()
+      const start = (dry ? -0.73 : 1.45 - 1.83 * (1 - t) ** 1.32) + 0.43 * (rand() - 0.5) - spread
+      const turn = droop * (dry ? 0.79 : 1 - 0.83 * t ** 3)
+      const width = scale ** 0.45 * (0.61 + 0.29 * rand()) * (dry ? 0.65 : 1 - 0.36 * t ** 5)
+      const twist = 0.58 * (rand() - 0.5)
+      const tile = dry ? 10 : i % 3 ? 8 : 9
+      const baseSin = sin(start),
+        baseCos = cos(start),
+        drift = wind * sin(a - sun)
+      const color = dry ? 0xb4a580 : pick([0xacd2ba, 0x95bcac, 0xd5c58e, 0xb4cfb3, 0xe5e6cd])
       const [u, v, U, V] = leafUV[tile]
       const lines = []
       for (let j = 0; j <= 5; j++) {
         const r = j / 5
-        const bend = r * r * wind
-        const along = length * r
-        const y = cy + size * (r * slope - curve * r * r) - 0.23 * (1 - t)
+        // Integrate a circular arc, then sweep it in the onshore wind.
+        const slope = start - turn * r
+        const rise = cos(slope),
+          drop = sin(slope)
+        const along = (length * (baseSin - drop)) / turn
+        const y = cy + (length * (rise - baseCos)) / turn + 0.58 * (t - 0.65)
+        const angle = a + r * r * drift
+        const facing = cos(angle - sun),
+          side = sin(angle - sun)
+        const forward = cos(angle),
+          lateral = sin(angle)
+        const roll = twist + 0.18 * sin(a + r * 3)
         const row = []
         for (let q = -1; q <= 1; q++) {
-          const x = cx + along * cos(a + bend) + width * q * sin(a)
-          const z = cz + along * sin(a + bend) - width * q * cos(a)
+          // Fold each blade along its central rib in the local tangent plane.
+          const fold = (0.44 * abs(q) + q * roll) * width
+          const radius = along + fold * drop
+          const lit = altitude * rise - facing * drop + side * (q * 0.57 + roll)
+          const light = (0.22 + 0.37 * t + 0.66 * Math.max(lit, 0)) * (0.43 + 0.75 * r)
           row.push([
-            x,
-            y - abs(q) * width * 0.34 + q * width * 0.24 * sin(4 * a + r * 2),
-            z,
+            cx + radius * forward + q * width * lateral,
+            y - fold * rise,
+            cz + radius * lateral - q * width * forward,
             mix(u, U, 0.5 + 0.5 * q),
             mix(V, v, r),
-            mix(0.48, tip + 0.27, r) * (0.52 + 0.53 * t) * (1 - 0.14 * q)
+            light
           ])
         }
         lines.push(row)
       }
       sheet(lines, color, 'leaf')
     }
+
     // Old broken frond bases form the deeper collar below the green crown.
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4
@@ -233,7 +255,7 @@ export function nursery(b, track) {
   return { foliage, bush, cypress, palm, pine, contact, ledge }
 }
 
-export function orchards(track, land, stone, n) {
+export function orchards(track, land, stone, n, { blocksDoor }) {
   const rand = randomSource(55203)
   const { palm, bush, cypress, pine, contact, foliage } = n
   for (const [x, y, z] of land.groves) {
@@ -241,39 +263,65 @@ export function orchards(track, land, stone, n) {
     foliage([x, y, z], w, w * 1.94, rand() < 0.5 ? 0 : 2, 2, 0.71 + rand() * 0.28)
   }
   for (const [x, y, z, high, offshore, s, offset, shelf] of stone.ledges) {
-    const r = offshore ? 2.76 + rand() * 1.36 : high ? 2.82 + rand() * 3.7 : 1.46 + rand() * 2.57
+    const r = offshore ? 1.93 + rand() * 1.86 : high ? 2.82 + rand() * 3.7 : 1.46 + rand() * 2.57
     foliage(
       [x, y, z],
       r,
-      r * ((offshore ? 0.41 : high ? 0.69 : 0.48) + 0.75 * rand()),
+      r * ((offshore ? 0.54 : high ? 0.69 : 0.48) + 0.75 * rand()),
       rand() < 0.7 ? 0 : 2,
       3,
-      0.79 + rand() * 0.19,
+      (offshore ? 0.58 : 0.79) + rand() * 0.19,
       0,
       offshore ? 'isletLeaf' : 'leaf'
     )
     if (high && rand() > 0.82) cypress([x, y - 0.3, z], 4 + rand() * 7)
     if (!high && !offshore && sin(0.431 * s + shelf) > 0.17) n.ledge(s, offset, shelf, r)
   }
+  // Walk both ways along the planter to the closest open position.
+  // Keep paired cypresses separated even near the wider stairs.
+  const trunks = []
+  function station(s, d) {
+    for (let i = 0; i <= 32; i++) {
+      const offset = Math.ceil(i / 2) * 0.96
+      const t = s + (i % 2 ? offset : -offset)
+      if (trunks.some(other => abs(other - t) < 1.75)) continue
+      if (blocksDoor(land.point(t, d), 1.35)) continue
+      trunks.push(t)
+      return t
+    }
+    return s
+  }
   for (let s = 0; s < track.length; s += 13 + rand() * 8) {
-    const level = land.point(s, 17.1)
-    const p = [level[0], level[1] - 0.33, level[2]]
+    let t = s
     if (isTown(s) && rand() < 0.5) {
-      cypress(p, 6.4 + 4 * rand())
-      cypress(land.point(s + 3.3, 16.7, -0.3), 4.7 + rand() * 5.4)
+      t = station(s, 17.1)
+      cypress(land.point(t, 17.1, -0.33), 6.4 + 4 * rand())
+      cypress(land.point(station(s + 3.3, 16.7), 16.7, -0.3), 4.7 + rand() * 5.4)
     } else if (exposed(s)) {
-      if (rand() < 0.57) cypress(land.point(s, 14.6, -0.23), 4.5 + rand() * 6.4)
+      if (rand() >= 0.57) continue
+      t = station(s, 14.6)
+      cypress(land.point(t, 14.6, -0.23), 4.5 + rand() * 6.4)
+      contact(land.point(t, 14.6), track.sample(t).heading, 1.9, 2.1)
+      continue
     } else if (rand() < 0.56) {
-      pine(p, 7 + rand() * 4.48, s)
-    } else palm(land.point(s, 15.67, -0.26), 7.8 + rand() * 4.7, track.sample(s).heading + 0.51 * sin(s), s)
-    contact(level, track.sample(s).heading, 3, 2.9)
+      t = station(s, 17.1)
+      pine(land.point(t, 17.1, -0.33), 7 + rand() * 4.48, t)
+    } else {
+      t = station(s, 15.67)
+      const heading = track.sample(t).heading
+      palm(land.point(t, 15.67, -0.26), 7.8 + rand() * 4.7, heading + 0.51 * sin(t), t)
+      contact(land.point(t, 15.67), heading, 3, 2.9)
+      continue
+    }
+    contact(land.point(t, 17.1), track.sample(t).heading, 3, 2.9)
   }
   for (let s = 0; s < track.length; s += 3.65 + rand() * 3.65) {
     const p = land.point(s, 13.73, -0.19)
     const h = track.sample(s).heading
     const tile = rand() < 0.15 && isTown(s) ? (rand() < 0.69 ? 5 : 7) : rand() < 0.78 ? 4 : 2
     if (rand() > 0.17) {
-      bush(p, 1.21 + rand() * 0.66, 0.85 + rand() * 1.57, tile)
+      const scale = blocksDoor(p, 1.4) ? 0.41 : 1
+      bush(p, (1.21 + rand() * 0.66) * scale, (0.85 + rand() * 1.57) * scale, tile)
       contact(land.point(s, 13.7), h, 2.6, 2.8)
     }
     if (rand() < 0.47) {
@@ -281,12 +329,12 @@ export function orchards(track, land, stone, n) {
       foliage(q, 1.32 + 0.54 * rand(), 1.79, rand() < 0.52 ? 12 : 4, 2, 0.96, MID)
     }
     for (let j = 0; j < 4; j++) {
-      const x = 12.2 + rand() * 0.6,
+      const x = 12.76 + rand() * 0.57,
         t = s + j
       foliage(
         land.point(t, x, -0.108),
-        0.57 + rand() * 0.68,
-        0.72 + rand() * 0.69,
+        0.49 + rand() * 0.49,
+        0.57 + rand() * 0.55,
         rand() < 0.27 ? 13 : rand() < 0.31 ? 6 : 11,
         2,
         0.94,
@@ -378,7 +426,7 @@ function citrusTerraces(b, track, land, n) {
 
 // Bougainvillea cascades over successive terraces. Fine privet and
 // jacaranda branches break up the heavier silhouettes near the road.
-export function gardens(b, track, land, n, occupied) {
+export function gardens(b, track, land, n, { occupied, blocksDoor }) {
   const rand = randomSource(71857)
   for (let s = 0; s < track.length; s += 2.86 + rand() * 2.7) {
     const town = isTown(s)
@@ -386,9 +434,15 @@ export function gardens(b, track, land, n, occupied) {
     const p = land.point(s, d, -0.23)
     const flower = town && rand() > 0.66
     const w = 1.58 + rand() * 0.82
-    n.foliage(p, w, 0.83 + rand() * 2.51, flower ? (rand() > 0.23 ? 5 : 7) : rand() < 0.42 ? 0 : 4, 3, 0.97)
-    if (town && rand() < 0.57)
-      n.bush(land.point(s + 0.68, 14.96, -0.11), 1.26, 0.84 + rand() * 0.74, rand() > 0.4 ? 4 : 12, MID)
+    const h = 0.83 + rand() * 2.51
+    const tile = flower ? (rand() > 0.23 ? 5 : 7) : rand() < 0.42 ? 0 : 4
+    if (!blocksDoor(p, w * 0.73)) n.foliage(p, w, h, tile, 3, 0.97)
+    if (town && rand() < 0.57) {
+      const q = land.point(s + 0.68, 14.96, -0.11)
+      const height = 0.84 + rand() * 0.74
+      const leaf = rand() > 0.4 ? 4 : 12
+      if (!blocksDoor(q, 1)) n.bush(q, 1.26, height, leaf, MID)
+    }
     if (town || rand() > 0.59) continue
     const q = land.point(s, 12.57, 0.17)
     const f = frame(q, track.sample(s).heading + Math.PI * 0.5)

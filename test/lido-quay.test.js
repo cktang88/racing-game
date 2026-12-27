@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { TRACKS } from '../shared/track.js'
+import { landscape, limestone } from '../client/lido-land.js'
+import { nursery, orchards } from '../client/lido-plants.js'
+import { marina } from '../client/lido-marina.js'
+import { terraces } from '../client/lido-town.js'
+
+test('the texture follows every closed sea stack over shelves and undercuts', () => {
+  let stacks = 0,
+    triangles = 0
+  function inspect(rows, _paint, material) {
+    if (!['islet', 'fault', 'crag'].includes(material)) return
+    const length = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    // Each stack has a closed base and converges at the summit.
+    if (length(rows[0][0], rows[0].at(-1)) > 1e-4 || length(rows.at(-1)[0], rows.at(-1)[1]) > 1e-4) return
+    stacks++
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]
+      const wrap = row.at(-1)[3] - row[0][3]
+      assert.ok(wrap > 0 && Math.abs(wrap - Math.round(wrap)) < 1e-6, 'integer repeat at seam')
+      assert.ok(Math.abs(row.at(-1)[4] - row[0][4]) < 1e-6, 'vertical seam')
+      if (!i) continue
+      for (let j = 0; j < row.length; j++) {
+        const a = rows[i - 1][j],
+          b = row[j]
+        // Both sides of each quad must climb monotonically in texture space,
+        // including where the rock folds back below an overhang.
+        assert.equal(a[3], b[3])
+        assert.ok(b[4] > a[4], 'inverted chart')
+        assert.ok(length(a, b) <= 14 * (b[4] - a[4]), 'stretched texture')
+        if (j) {
+          assert.ok(row[j][3] > row[j - 1][3])
+          triangles += 2
+        }
+      }
+    }
+  }
+  const sink = { sheet: inspect, face() {}, beam() {}, box() {} }
+  const stone = limestone(sink, TRACKS.lido)
+  marina(sink, TRACKS.lido, stone, { bush() {}, contact() {} })
+  assert.ok(stacks > 80 && triangles > 30000)
+})
+
+test('palm leaves reach the crown, bend under gravity and stay within the UV atlas', () => {
+  let leaves = 0,
+    high = 0,
+    low = 0
+  const sink = {
+    face() {},
+    sheet(rows, _paint, material) {
+      if (material !== 'leaf') return
+      leaves++
+      const base = rows[0][1],
+        tip = rows.at(-1)[1]
+      const delta = tip[1] - base[1]
+      if (delta > 2) high++
+      if (delta < -2) low++
+      assert.ok(Math.abs(base[1] - 10) < 0.5, 'leaf attached to the crown')
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i]
+        for (const p of row) {
+          assert.ok(p.every(Number.isFinite))
+          assert.ok(p[3] > 0 && p[3] < 0.75 && p[4] > 0.25 && p[4] < 0.5)
+          assert.ok(p[5] >= 0)
+        }
+        if (i) assert.ok(rows[i - 1][1][4] > row[1][4])
+      }
+    }
+  }
+  const track = TRACKS.lido
+  const p = track.sample(1412, -14.53)
+  nursery(sink, track).palm([p.x, 0, p.z], 10, p.heading + Math.PI, 1412)
+  assert.ok(leaves > 20 && high > 0 && low > 0, 'layered canopy')
+})
+
+test('shop landings and treads are clear of street trees', () => {
+  const track = TRACKS.lido
+  const roots = [],
+    surfaces = []
+  const plant = p => roots.push(p)
+  const plants = {
+    palm: plant,
+    cypress: plant,
+    contact() {},
+    bush() {},
+    pine: plant,
+    foliage() {},
+    ledge() {}
+  }
+  // Project each trunk onto the horizontal footprint in the shop's local
+  // frame. Include the flared foot and the initial lean of the tree.
+  function record(p, w, d, yaw) {
+    if (w >= 1.5 && d >= 0.17) surfaces.push([p, w, d, yaw])
+  }
+  function check(p, w, d, yaw) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw)
+    for (const [x, y, z] of roots) {
+      if (p[1] < y - 0.25 || p[1] > y + 3.5) continue
+      const dx = Math.abs((x - p[0]) * c + (z - p[2]) * s) - w * 0.5
+      const dz = Math.abs((z - p[2]) * c - (x - p[0]) * s) - d * 0.5
+      const gap = Math.hypot(Math.max(0, dx), Math.max(0, dz))
+      assert.ok(gap > 0.8, 'blocked shop access at ' + p.join(', '))
+    }
+  }
+  const sink = {
+    sheet() {},
+    beam() {},
+    box(p, w, h, d, color, yaw, material) {
+      if (material === 'trim') record(p, w, d, yaw)
+    },
+    face(points, color, material) {
+      if (material !== 'trim' || points.length !== 4 || !points.every(p => p[1] === points[0][1])) return
+      const [a, b, c, d] = points
+      const middle = a.map((x, i) => (x + c[i]) * 0.5)
+      const side = p => Math.hypot(p[0] - a[0], p[2] - a[2])
+      record(middle, side(b), side(d), Math.atan2(b[2] - a[2], b[0] - a[0]))
+    }
+  }
+  const land = landscape(sink, track)
+  const plots = terraces(sink, track, land, plants)
+  orchards(track, land, limestone(sink, track), plants, plots)
+  assert.ok(roots.length > 200 && surfaces.length > 300)
+  for (const surface of surfaces) check(...surface)
+})
