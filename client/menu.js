@@ -7,7 +7,6 @@ import { ITEMS } from '../shared/sim.js'
 import { circuitPicker, circuitBar } from './circuit-picker.js'
 import { trackFor } from '../shared/track.js'
 import { CARS } from '../shared/models.js'
-import { raceTime } from './records.js'
 import { recap, trophyRoom } from './recap.js'
 import { icon } from './icons.js'
 import { soloMenu, rivalGuide, standingsPanel, confirmNewSeries } from './solo-menu.js'
@@ -75,7 +74,7 @@ document.addEventListener('keydown', e => {
   if (
     !step ||
     !el('loading').hidden ||
-    !['home', 'solo', 'multi'].includes(view) ||
+    !['home', 'solo', 'multi', 'results'].includes(view) ||
     dialog.open ||
     e.defaultPrevented ||
     e.altKey ||
@@ -164,17 +163,24 @@ export function lobby(room, id) {
 export function results(cars, id, host, records, session) {
   const track = trackFor(cars[0].track)
   const rows = [...cars].sort((a, b) => a.rank - b.rank)
-  const self = cars.find(c => c.id === id)
-  main.innerHTML = `<div class="finish-layout"><section class="panel results">${back}
-    <h2>Finish order</h2><h3>${track.name}</h3>
-    <ol>${rows
-      .map(
-        c => `<li style="--paint:${c.color}" class="${c.id === id ? 'mine' : ''}">
-     <strong>${c.rank}</strong> <span>${c.name}</span> ${c.bot ? '<b>AI</b>' : id === c.id ? '<b>You</b>' : ''} <small>${c.finish != null ? raceTime(c.finish) : c.bot ? Math.ceil(Math.max(0, 2 * track.length - c.s)) + ' m left' : 'DNF'}</small></li>`
-      )
-      .join('')}</ol>
-    ${session ? (session.cup ? primary('standings', 'Series standings', 'cup') : primary('restart', 'Race again')) : host === id ? primary('again', 'Rematch lobby') : '<p>Waiting for host to restart</p>'}
-  </section>${recap(self, records[track.id])}</div>`
+  const me = rows.find(c => c.id === id)
+  const next = session
+    ? session.cup
+      ? primary('standings', 'Series standings', 'cup')
+      : primary('restart', 'Race again')
+    : host === id
+      ? primary('again', 'Rematch lobby')
+      : '<p>Waiting for <b></b> to restart</p>'
+  present(`<div class="finish-layout"><section class="results">
+    ${btn('home', icon('back') + (session ? 'Main menu' : 'Leave room'), 'back')}
+    ${recap(me, rows, track, records[track.id], session)}
+    <footer class="finish-action">${next}</footer>
+  </section></div>`)
+  main.querySelectorAll('.results li span').forEach((label, i) => {
+    label.textContent = rows[i].name
+  })
+  const waiting = main.querySelector('.finish-action b')
+  if (waiting) waiting.textContent = rows.find(c => c.id === host)?.name || 'the host'
 }
 
 export function modal(key, driver, room, records, setup, muted, session) {

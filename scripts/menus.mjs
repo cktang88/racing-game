@@ -78,7 +78,17 @@ try {
     const room = { track: 'caldera', code: 'ABCD2', players: roster }
     ui.tools(driver, false, false)
     const modal = document.getElementById('modal')
-    const cup = { rounds: [{}], order: ['lido', 'nami', 'caldera'], difficulty: 'legend' }
+    const results = roster.map((car, i) => ({
+      ...car,
+      color: i ? '#10111a' : car.color,
+      rank: i + 1,
+      finish: 55.005 + i * 0.3,
+      bot: i > 1,
+      stats: { laps: [29 + i * 0.3, 26.005], passes: 12, hits: 0, drifts: 14, jumps: 4, cuts: 3, blocks: 0 }
+    }))
+    const round = results.map(c => ({ rank: c.rank, time: c.finish }))
+    const cup = { rounds: [round], order: ['lido', 'caldera', 'nami'], difficulty: 'legend' }
+    const series = { cup: { ...cup, rounds: [round, round, round] }, race: { track: 'nami', cars: results } }
     const screens = {
       home: () => ui.home(driver),
       solo: () => ui.solo('nami', 'legend', cup, { legend: 4 }),
@@ -101,7 +111,13 @@ try {
       'garage-inspect': () => ui.garage(driver, { view: 'hero', full: true }),
       multi: () => ui.friends('', 'caldera'),
       lobby: () => ui.lobby(room, '0'),
-      'lobby-guest': () => ui.lobby(room, '6')
+      'lobby-guest': () => ui.lobby(room, '6'),
+      'results-series': () => ui.results(results, '0', '0', records, series),
+      'results-guest': () => ui.results(results, '1', '0', records),
+      'results-champion': () => {
+        ui.results(results, '0', '0', records, series)
+        ui.modal('standings', driver, null, records, settings, false, series)
+      }
     }
     for (const name of ['rivals', 'circuits', 'abilities', 'help', 'settings', 'name', 'pause']) {
       screens[name] = () =>
@@ -110,10 +126,11 @@ try {
     window.menuViews = Object.keys(screens)
     window.switchView = async name => {
       if (modal.open) modal.close()
+      document.body.dataset.motion = name.startsWith('results-') ? 'reduced' : 'full'
       document.body.dataset.view = name.split('-')[0]
       document.body.dataset.inspection = name === 'garage-inspect' ? 'full' : 'edit'
       screens[name]()
-      const panel = modal.open ? modal : document.querySelector('.panel')
+      const panel = modal.open ? modal : document.querySelector('.panel, .results')
       if (panel) panel.scrollTop = 0
       await document.fonts.ready
       const issues = []
@@ -139,6 +156,8 @@ try {
           'multi',
           'lobby',
           'lobby-guest',
+          'results-guest',
+          'results-series',
           'rivals',
           'circuits',
           'abilities'
@@ -174,6 +193,35 @@ try {
         const roster = owner.querySelector('.entrants ol').getBoundingClientRect()
         if (start.top < roster.bottom - 1 || start.bottom > innerHeight + 1)
           issues.push('start button obscures roster or extends off screen')
+      }
+      if (name.startsWith('results-') && !modal.open) {
+        const box = selector => document.querySelector(selector).getBoundingClientRect()
+        const overlaps = (a, b) =>
+          Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2
+        const order = box('.classification')
+        const stats = box('.recap')
+        if (
+          overlaps(box('.finish-action'), order) ||
+          overlaps(stats, order) ||
+          overlaps(box('#tools'), box('.results .back'))
+        )
+          issues.push('overlapping finish controls')
+        if (stats.right > innerWidth + 1 || box('.finish-action').bottom > innerHeight + 1)
+          issues.push('finish details outside viewport')
+        if (
+          owner.querySelectorAll('.race-stats div').length !== 6 ||
+          owner.querySelectorAll('li').length !== 8
+        )
+          issues.push('incomplete results')
+        const badge = owner.querySelector('.place img')
+        if (!badge?.src.endsWith(name === 'results-guest' ? '/awards/2.webp' : '/awards/1.webp'))
+          issues.push('wrong podium trophy')
+      }
+      if (name === 'results-champion') {
+        if (!modal.querySelector('.series-winner h2')?.textContent.includes('45 pts'))
+          issues.push('incorrect winner')
+        if (modal.scrollHeight > modal.clientHeight + 2) issues.push('standings exceed available height')
       }
       if (name === 'circuits') {
         const best = owner.querySelector('[data-track=nami] .best')

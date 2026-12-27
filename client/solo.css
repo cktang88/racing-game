@@ -207,6 +207,49 @@ dialog[data-screen='rivals'] {
   width: 1.8em;
   height: 1.8em;
 }
+dialog[data-screen='standings'] {
+  --foam: #98f6ff;
+  width: min(94vw, 46em);
+  padding: clamp(0.93em, 2.68vh, 2.3em);
+  font-size: clamp(14px, min(1.9vw, 2.35vh), 19px);
+}
+dialog[data-screen='standings'] > h2 {
+  padding-right: 1em;
+  margin-bottom: 0.35em;
+}
+.series-winner {
+  padding-right: 3em;
+  display: flex;
+  align-items: center;
+  margin: 0 0 0.86em;
+  border-left: 0.18em solid #ffcb56;
+  background: linear-gradient(100deg, #be873743, transparent 88%);
+}
+.series-winner img {
+  width: 6.9em;
+  height: auto;
+  margin: -0.5em 0.75em -0.42em 0;
+  filter: drop-shadow(0 0.3em 0.26em #071328af);
+}
+.series-winner h2 {
+  margin: 0;
+  font-size: 2.58em;
+}
+.series-winner span,
+.series-winner small {
+  text-transform: uppercase;
+  color: #ffdc86;
+  font: 700 max(11px, 0.39em) / 1 var(--sport);
+  letter-spacing: 0.08em;
+}
+.series-winner span {
+  display: block;
+  margin-bottom: 0.4em;
+}
+.series-winner small {
+  font-size: 0.51em;
+  letter-spacing: 0.02em;
+}
 dialog[data-screen='standings'] h3 {
   display: flex;
   justify-content: space-between;
@@ -236,8 +279,18 @@ dialog[data-screen='standings'] h3 {
   text-transform: uppercase;
   letter-spacing: 0.09em;
 }
+.series-table [data-medal]:nth-child(-n + 4) strong {
+  display: grid;
+  place-items: center;
+  width: 1.49em;
+  height: 1.23em;
+  transform: skew(-8deg);
+  background: linear-gradient(112deg, var(--glint), var(--medal) 64%);
+  color: #07172b;
+}
 .series-table span:nth-child(2) {
   text-align: left;
+  padding-left: 0.38em;
   font-weight: 700;
 }
 .series-table strong,
@@ -252,6 +305,69 @@ dialog[data-screen='standings'] p {
   font-size: 0.91em;
   color: #c4d8eb;
 }
+@media (max-height: 590px) and (min-aspect-ratio: 1/1) {
+  dialog[data-screen='standings'] {
+    font-size: clamp(12px, 2.6vh, 14px);
+    width: min(92vw, 62em);
+  }
+  dialog[data-screen='standings'][open] {
+    display: grid;
+    grid-template-columns: 1fr 1.48fr;
+    align-items: center;
+    column-gap: 1.63em;
+  }
+  dialog[data-screen='standings'] > h2 {
+    font-size: 2.2em;
+    padding: 0;
+  }
+  dialog[data-screen='standings'] .series-table {
+    grid-column: 2;
+    grid-row: 1/5;
+    margin-right: 3em;
+    gap: 0.18em;
+  }
+  .series-winner {
+    padding-right: 0;
+    margin-bottom: 0.3em;
+  }
+  .series-winner img {
+    width: 4.94em;
+    margin-right: 0.15em;
+  }
+  .series-winner span {
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+  .series-winner h2 {
+    font-size: 1.86em;
+  }
+  .series-winner small {
+    display: block;
+    font-size: 0.62em;
+  }
+  dialog[data-screen='standings'] h3 {
+    font-size: 1em;
+    letter-spacing: 0.04em;
+    flex-wrap: wrap;
+    column-gap: 0.55em;
+  }
+  dialog[data-screen='standings'] p {
+    font-size: max(11px, 0.9em);
+    margin: 0.45em 0;
+  }
+  dialog[data-screen='standings'] .action {
+    font-size: 1.29em;
+    gap: 0.44em;
+    padding-inline: 0.48em;
+  }
+  dialog[data-screen='standings'] .series-table > div {
+    padding: 0.21em 0.13em;
+  }
+  dialog[data-screen='standings'] .series-table strong,
+  dialog[data-screen='standings'] .series-table b {
+    font-size: 1.25em;
+  }
+}
 @media (max-height: 680px) and (min-width: 700px) {
   dialog[data-screen='rivals'] {
     font-size: clamp(14px, 2.4vh, 16px);
@@ -260,8 +376,34 @@ dialog[data-screen='standings'] p {
     width: 8em;
   }
 }
+@media (max-width: 590px) and (max-aspect-ratio: 99/100) {
+  .series-winner {
+    padding-right: 2.55em;
+  }
+  .series-winner img {
+    width: 5.31em;
+    margin-right: 0.31em;
+  }
+  .series-winner h2 {
+    font-size: 2.13em;
+  }
+  .series-winner span {
+    font-size: 12px;
+  }
+  dialog[data-screen='standings'] {
+    padding: 0.94em;
+  }
+  dialog[data-screen='standings'] .action {
+    font-size: 1.43em;
+  }
+  dialog[data-screen='standings'] h3 {
+    font-size: 1em;
+  }
+  dialog[data-screen='standings'] .series-table > div {
+    padding: 0.3em 0;
+  }
+}
 @media (max-width: 590px) {
-  dialog[data-screen='standings'],
   dialog[data-screen='rivals'] {
     font-size: clamp(13px, 3.7vw, 16px);
   }
@@ -300,14 +442,8 @@ dialog[data-screen='standings'] p {
     width: 1.16em;
     height: 1.16em;
   }
-  .series-table > div {
-    padding: 0.5em 0;
-  }
-  dialog[data-screen='standings'] h2,
+  dialog[data-screen='standings'] > h2,
   dialog[data-screen='rivals'] h2 {
     font-size: 2em;
-  }
-  dialog[data-screen='standings'] .action {
-    font-size: 1.45em;
   }
 }

@@ -3,29 +3,72 @@ import { TRACKS } from '../shared/track.js'
 import { POWERS } from '../shared/powers.js'
 import { CARS } from '../shared/models.js'
 import { icon } from './icons.js'
+import { LEVELS } from '../shared/rivals.js'
+import { raceHighlight } from './race-highlights.js'
 import './recap.css'
 
 const tally = (label, value) => `<div><small>${label}</small><strong>${value}</strong></div>`
-export function recap(me, record) {
+
+function classification(me, rows, track, session) {
+  const cup = session?.cup
+  const event = cup
+    ? 'Round ' + cup.rounds.length + ' / ' + cup.order.length
+    : session
+      ? LEVELS[session.difficulty].name
+      : 'Multiplayer'
+  const result = car =>
+    car.finish != null
+      ? raceTime(car.finish)
+      : car.bot
+        ? Math.ceil(Math.max(0, 2 * track.length - car.s)) + ' m left'
+        : 'DNF'
+  return `<section class="classification">
+    <header><h2>Finish order</h2><div>${track.name}<small>${event}</small></div></header>
+    <ol aria-label="Finish order">${rows
+      .map(
+        c => `<li style="--paint:${c.color}"
+        data-medal="${c.finish != null ? c.rank : 0}" class="${c === me ? 'mine' : ''}">
+      <strong>${c.rank}</strong><span></span>${c === me ? '<b>You</b>' : c.bot ? '<b>AI</b>' : ''}<small>${result(c)}</small></li>`
+      )
+      .join('')}
+    </ol>
+  </section>`
+}
+
+export function recap(me, rows, track, record, session) {
   const { stats, rank, finish } = me
-  const highlight = !finish ? 'Time expired' : rank === 1 ? 'Victory' : rank <= 3 ? 'Podium' : 'Race complete'
-  const laps = stats.laps.map((time, i) => tally('Lap ' + (i + 1), raceTime(time)))
-  return `<aside class="recap">
-    <div class="summary">
-      <div class="place"><b>${finish ? 'P' + rank : 'DNF'}</b><span>${highlight}</span></div>
-      <div class="sheet">
-       <div class="build">${CARS[me.model].name} ${icon(me.power)} ${POWERS[me.power].name}</div>
-       <div class="numbers lap-times">${laps.join('')}${record.best ? tally(record.improved ? 'New best' : 'Personal best', raceTime(record.best)) : ''}</div>
-       <div class="numbers race-stats">${[
-         tally('Passes', stats.passes),
-         tally('Hits', stats.hits),
-         tally('Drifts', stats.drifts),
-         tally('Jumps', stats.jumps),
-         tally('Cuts', stats.cuts),
-         tally('Blocks', stats.blocks)
-       ].join('')}</div>
-      </div>
+  const podium = finish != null && rank <= 3
+  const title =
+    finish == null
+      ? 'Time expired'
+      : rank === 1
+        ? 'Victory'
+        : rank === 2
+          ? 'Second place'
+          : rank === 3
+            ? 'Third place'
+            : 'Race complete'
+  return `<header class="finish-banner" data-medal="${podium ? rank : 0}">
+    <div class="place">${podium ? `<img alt="" width="280" height="240" src="/awards/${rank}.webp">` : ''}
+      <b>${finish == null ? 'DNF' : 'P' + rank}</b></div>
+    <div><h2>${title}</h2><strong>${raceHighlight(me, rows, record, track.length)}</strong></div>
+    ${finish == null ? '' : `<div class="own-time"><small>Race time</small>${raceTime(finish)}</div>`}
+  </header>
+  ${classification(me, rows, track, session)}
+  <aside class="recap sheet">
+    <div class="build"><b>${CARS[me.model].name}</b><span>${icon(me.power)} ${POWERS[me.power].name}</span></div>
+    <div class="numbers lap-times">
+      ${[0, 1].map(i => tally('Lap ' + (i + 1), stats.laps[i] ? raceTime(stats.laps[i]) : '—')).join('')}
+      ${tally(record.improved ? 'New best' : 'Personal best', record.best ? raceTime(record.best) : '—')}
     </div>
+    <div class="numbers race-stats">${[
+      tally('Passes', stats.passes),
+      tally('Hits', stats.hits),
+      tally('Drifts', stats.drifts),
+      tally('Jumps', stats.jumps),
+      tally('Cuts', stats.cuts),
+      tally('Blocks', stats.blocks)
+    ].join('')}</div>
   </aside>`
 }
 

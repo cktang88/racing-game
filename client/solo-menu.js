@@ -68,11 +68,19 @@ export function standingsPanel(cup, cars) {
   const rows = championshipOrder(cup)
   const done = cup.rounds.length === cup.order.length
   const self = rows.findIndex(row => !row.slot) + 1
-  const title = done ? (self === 1 ? 'Series champion' : 'Series complete') : 'Series standings'
   const circuit = cup.order[cup.rounds.length]
-  return `<h2>${title}</h2>
-    <h3>${LEVELS[cup.difficulty].name} &nbsp; / &nbsp; Round ${cup.rounds.length} of ${cup.order.length}
-      <span>Overall &nbsp; P${self}</span></h3>
+  const name = slot => (slot === 0 ? 'You' : RIVALS[slot].name)
+  const [winner] = rows
+  const heading = done
+    ? `<div class="series-winner">
+        <img src="/awards/1.webp" width="280" height="240" alt="">
+        <h2><span>Series champion</span>
+        ${name(winner.slot)} <small>${winner.points} pts</small></h2>
+      </div>`
+    : '<h2>Series standings</h2>'
+  return `${heading}
+    <h3><span>${LEVELS[cup.difficulty].name} · Round ${cup.rounds.length}/${cup.order.length}</span>
+      <span>Overall P${self}</span></h3>
     <div class="series-table">
       <div><span></span><span>Driver</span>${cup.order.map(id => `<span title="${trackFor(id).name}">${id.slice(0, 3)}</span>`).join('')}<span>Pts</span></div>
       ${rows
@@ -80,8 +88,8 @@ export function standingsPanel(cup, cars) {
           (
             { slot, points, results },
             i
-          ) => `<div class="${slot === 0 ? 'mine' : ''}" style="--paint:${cars[slot].color}">
-      <strong>${i + 1}</strong><span>${slot === 0 ? 'You' : RIVALS[slot].name}</span>
+          ) => `<div class="${slot === 0 ? 'mine' : ''}" data-medal="${i + 1}" style="--paint:${cars[slot].color}">
+      <strong>${i + 1}</strong><span>${name(slot)}</span>
       ${cup.order.map((_, j) => `<span>${results[j] ? (results[j].time === null ? 'DNF' : 'P' + results[j].rank) : '–'}</span>`).join('')}
       <b>${points}</b></div>`
         )
