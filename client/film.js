@@ -104,17 +104,18 @@ const composite =
   uniform mat4 carFromView;
   uniform vec4 rivals[7], devices[3];
 
+  vec3 antialias(vec3 center);
   // The foreground lock is tested in vehicle metres using the scene's real
   // depth. Asphalt beside the doors retains its motion, including in a drift.
   vec3 expose(vec3 original, float depth) {
-    if(shutter<.01||depth>96.) return original;
+    if(shutter<.01||depth>96.) return antialias(original);
     vec3 position=positionAt(vUv,depth);
     vec3 p=(carFromView*vec4(position,1.)).xyz;
     // Feather the lock above the contact patch. A hard bounding box clips
     // road grain and mud into a rectangle under the rear axle.
     float body = (1.-smoothstep(1.40,1.66,abs(p.x))) * (1.-smoothstep(2.67,2.99,abs(p.z)))
                * smoothstep(-.012,.086,p.y) * (1.-smoothstep(2.38,2.60,p.y));
-    if(body>.999) return original;
+    if(body>.999) return antialias(original);
     float speed=shutter*(1.-body);
     for(int i=0;i<7;i++){
       vec3 d=abs(rivals[i].xyz-position);
@@ -130,17 +131,33 @@ const composite =
     // scenery at the periphery. A small unblurred fraction holds aggregate.
     float lane=smoothstep(.075,.5,abs(vUv.x-.5));
     vec2 delta=(vUv-vanishing)*min(mix(.023,.078,lane),speed/max(3.5,depth));
-    if(dot(delta,delta)<pixel.x*pixel.x) return original;
-    vec3 sum=original;
+    vec2 travel=delta/pixel;
+    float distance2=dot(travel,travel);
+    if(distance2<1.) return antialias(original);
     #ifdef LIGHTWEIGHT
-      sum+=radiance(vUv+delta*.37)+radiance(vUv-delta*.37);
-      return sum/3.;
+      return (antialias(original)+radiance(vUv+delta*.37)+radiance(vUv-delta*.37))/3.;
     #else
-      for(int i=1; i<=4;i++){
-        vec2 tap=delta*(.116*float(i));
-        sum+=radiance(vUv+tap)+radiance(vUv-tap);
+      // Reuse the four diagonal edge reads as four more shutter samples
+      // on fast ground. A regular line of 13 taps keeps tiny stones from
+      // repeating as a row of bright dots.
+      vec3 sum;
+      if(distance2>144.) {
+        sum=original;
+        for(int i=1;i<=6;i++){
+          vec2 tap=delta*(.080*float(i));
+          sum+=radiance(vUv+tap)+radiance(vUv-tap);
+        }
+        sum/=13.;
+      } else {
+        original=antialias(original);
+        sum=original;
+        for(int i=1;i<=3;i++){
+          vec2 tap=delta*(.149*float(i));
+          sum+=radiance(vUv+tap)+radiance(vUv-tap);
+        }
+        sum/=7.;
       }
-      return mix(original,sum/9.,.75+.25*lane);
+      return mix(original,sum,.75+.25*lane);
     #endif
   }
   vec3 antialias(vec3 center) {
@@ -190,7 +207,7 @@ const composite =
   void main() {
     float depth=linearDepth(vUv);
     vec3 original=radiance(vUv);
-    vec3 base=background(expose(antialias(original),depth),depth);
+    vec3 base=background(expose(original,depth),depth);
     #ifndef LIGHTWEIGHT
       vec4 vis=texture2D(illumination,vUv);
       vec2 p=pixel*3.;

@@ -11,6 +11,12 @@ Turbolido normally chooses a renderer in [graphics.js](../client/graphics.js). O
 - **Sun rays.** A short volume march through the directional light's shadow map gives a warm cast to sunlit air. Capping the contribution preserves legibility of the road. The shafts depend on viewing direction and intervening geometry.
 - **Edges and effects.** FXAA runs after conversion to display colour. The panorama, shield rim and five exhaust glow quads have TSL materials. Standard car paint and scenery use their underlying Three.js materials since WebGL shader hooks do not run on WebGPU.
 
+## Capturing motion
+
+The shutter uses the chase camera’s vanishing point and depth. A volume around the car excludes its body, with smaller exposure corrections over nearby rivals and the three nearest items. Normal driving uses seven colour samples from one to twelve pixels of travel and thirteen beyond that. In WebGL, the long exposure reuses the budget for diagonal edge reads, since the streak already smooths small jagged edges. WebGPU keeps the display filter. The performance path uses a three-point shutter. Reduced motion switches it off.
+
+A WebGL comparison sampled the same HDR buffer three ways, using the previous shader, the new shader and a 63-point reference. We used 1184 × 710 frames at 55 m/s on Costa Lido, at 36, 190, 495, 748 and 1412 m, with traffic, a drift and a boost run among the views. The mean of 15 grayscale RMS errors in the lower corners and outer verge fell from 1.414 to 0.847 levels out of 255. In the centre rear window region it moved from 0.092 to 0.108. This is spatial error in still frames with a moving shutter. It does not measure temporal stability or frame rate.
+
 ## Adaptive cost
 
 The world changes the main drawing resolution with measured frame time. The following pass resolutions are fractions of the current width and height. Half resolution therefore means one quarter as many traced pixels.

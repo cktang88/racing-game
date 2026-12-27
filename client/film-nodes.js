@@ -74,14 +74,25 @@ export function exposure(source, depth, optical, fast = false) {
       }
       colour.assign(mix(source.rgb, sum.div(mass).mul(vec3(0.76, 0.79, 0.84)), weight))
     })
+    // Work in drawing-buffer pixels. Match the WebGL shutter at speed
+    // and skip the gather on the car, distant skyline and slow surfaces.
     If(shutter.greaterThan(0.01), () => {
-      const sum = source.rgb.toVar()
-      for (let j = 1; j <= (fast ? 1 : 4); j++) {
-        const tap = velocity.mul(fast ? 0.37 : 0.116 * j)
-        sum.addAssign(source.sample(sample.add(tap)).level(0).rgb)
-        sum.addAssign(source.sample(sample.sub(tap)).level(0).rgb)
+      const travel = velocity.mul(screenSize)
+      const distance2 = dot(travel, travel)
+      const expose = (pairs, spacing) => {
+        const sum = source.rgb.toVar()
+        for (let j = 1; j <= pairs; j++) {
+          const tap = velocity.mul(spacing * j)
+          sum.addAssign(source.sample(sample.add(tap)).level(0).rgb)
+          sum.addAssign(source.sample(sample.sub(tap)).level(0).rgb)
+        }
+        const mean = sum.div(1 + 2 * pairs)
+        colour.assign(fast ? mean : mix(source.rgb, mean, lane.mul(0.25).add(0.75)))
       }
-      colour.assign(fast ? sum.div(3) : mix(source.rgb, sum.div(9), lane.mul(0.25).add(0.75)))
+      If(distance2.greaterThanEqual(1), () => {
+        if (fast) expose(1, 0.37)
+        else If(distance2.greaterThan(144), () => expose(6, 0.08)).Else(() => expose(3, 0.149))
+      })
     })
     return colour
   })()
