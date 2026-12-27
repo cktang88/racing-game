@@ -2,7 +2,7 @@ import { range, mix, tau, carbon, deep, black, steel, silver, profile } from './
 
 // Sweep a bevel around the entire edge of an endplate. Fillets are tangent
 // to the adjoining edges. Both sides share the perimeter of the solid.
-function panel(m, at, points, x0, x1, finish, detailed) {
+function panel(m, at, points, x0, x1, finish, detailed, bevel = true) {
   const p = points.length
   const centre = points.reduce(([z, y], v) => [z + v[0] / p, y + v[1] / p], [0, 0])
   const loop = []
@@ -24,7 +24,8 @@ function panel(m, at, points, x0, x1, finish, detailed) {
   const inner = ring(x0, 0.064),
     outer = ring(x1, 0.064)
   const width = x1 - x0
-  m.patch(finish, [inner, ring(x0 + width * 0.31, 0), ring(x1 - width * 0.31, 0), outer], deep)
+  const wall = bevel ? [inner, ring(x0 + width * 0.31, 0), ring(x1 - width * 0.31, 0), outer] : [inner, outer]
+  m.patch(finish, wall, deep)
   for (const [x, edge] of [
     [x0, inner],
     [x1, outer]
@@ -235,22 +236,335 @@ export function endBlade(m, p, points, detailed) {
     m.patch('trim', edge, deep)
   }
 }
-export function skyPlate(m, p, width, h, detailed) {
-  panel(
-    m,
-    p,
-    [
-      [1.659, h - 0.025],
-      [1.791, h + 0.239],
-      [2.179, h + 0.277],
-      [2.146, h - 0.041]
-    ],
-    width,
-    width + 0.023,
-    'trim',
-    detailed
-  )
-  if (detailed) {
-    for (const z of [1.766, 2.113]) rivet(m, p, width + 0.025, h + 0.091, z, 0.017)
+
+// Read the final rear deck after the corners wrap and the trike tail
+// narrows. Interpolate only the last few rows in the mounting area.
+// Return height in wing-local coordinates.
+function seatHeight(deck, frame) {
+  const pos = deck.attributes.position
+  const { offset, width, height } = deck.userData.lofts.find(l => l.deck)
+  const scale = frame.scale,
+    shift = frame.position
+  return (x, z) => {
+    const across = x * scale.x,
+      along = z * scale.z + shift.z
+    let y0, z0
+    for (let row = height - 1; row >= 0; row--) {
+      const i = offset + row * width
+      let n = i + 1
+      while (n < i + width - 1 && Math.abs(pos.getX(n)) < across) n++
+      const x0 = Math.abs(pos.getX(n - 1))
+      const t = (across - x0) / (Math.abs(pos.getX(n)) - x0)
+      const y = mix(pos.getY(n - 1), pos.getY(n), t)
+      const d = mix(pos.getZ(n - 1), pos.getZ(n), t)
+      if (d <= along) {
+        const value = z0 == null ? y : mix(y, y0, (along - d) / (z0 - d))
+        return (value - shift.y) / scale.y
+      }
+      y0 = y
+      z0 = d
+    }
   }
+}
+
+// Turned socket pins, with a conical washer and recessed six-sided drive.
+// The shank goes through the entire adjustment plate.
+function pin(m, p, x, y, z, r, depth) {
+  const q = range(6, 0, tau)
+  const rings = q.map(a => {
+    const point = (u, d) => p(x + d, y + r * u * Math.sin(a), z + r * u * Math.cos(a))
+    return [
+      point(0.6, -depth),
+      point(0.6, 0),
+      point(1, -0.001),
+      point(1, 0.004),
+      point(0.78, 0.011),
+      point(0.36, 0.011),
+      point(0.36, 0.006),
+      point(0, 0.006)
+    ]
+  })
+  m.patch(
+    'trim',
+    rings.map(row => row.slice(0, 2)),
+    steel
+  )
+  m.patch(
+    'trim',
+    rings.map(row => row.slice(1, 4)),
+    carbon
+  )
+  m.patch(
+    'trim',
+    rings.map(row => row.slice(3, 6)),
+    silver
+  )
+  m.patch(
+    'trim',
+    rings.map(row => row.slice(5)),
+    black
+  )
+  m.patch(
+    'trim',
+    q.map(a => [p(x - depth, y + 0.6 * r * Math.sin(a), z + 0.6 * r * Math.cos(a)), p(x - depth, y, z)]),
+    steel
+  )
+}
+
+// A flared shoe follows the local crossfall. The lower return of the
+// rubber gasket is buried several millimetres in the boot.
+function shoe(m, p, seat, detailed) {
+  const outline = [
+    [-0.043, 1.799],
+    [0.043, 1.799],
+    [0.062, 1.842],
+    [0.062, 2.114],
+    [0.048, 2.155],
+    [-0.048, 2.155],
+    [-0.062, 2.114],
+    [-0.062, 1.842],
+    [-0.043, 1.799]
+  ]
+  const edge = outline.map(([d, z]) => {
+    const x = 0.571 + d,
+      y = seat(x, z)
+    const point = (u, h) => p(0.571 + d * u, y + h, 1.977 + (z - 1.977) * (0.75 + 0.25 * u))
+    return [point(1, -0.013), point(1, 0.008), point(0.951, 0.012), point(0.9, 0.025), point(0.84, 0.029)]
+  })
+  m.patch(
+    'trim',
+    edge.map(row => (detailed ? row.slice(0, 3) : [row[0], row[2]])),
+    black
+  )
+  m.patch(
+    'trim',
+    edge.map(row => (detailed ? row.slice(2) : [row[2], row[4]])),
+    steel
+  )
+  const top = edge.map(row => row[4])
+  const centre = p(0.571, seat(0.571, 1.977) + 0.031, 1.977)
+  m.patch('trim', [top, top.map(() => centre)], carbon)
+  if (detailed) {
+    const up = (y, x, z) => p(x, y, z)
+    for (const z of [1.84, 2.115]) pin(m, up, seat(0.612, z) + 0.029, 0.612, z, 0.013, 0.023)
+  }
+}
+
+function tower(m, p, seat, detailed) {
+  shoe(m, p, seat, detailed)
+  for (const [z0, z1, front] of [
+    [1.881, 1.871, true],
+    [2.065, 2.033, false]
+  ]) {
+    const base = seat(0.571, z0) + 0.018
+    const ribs = range(detailed ? 7 : 2).map(t => {
+      const y = mix(base, 1.524, t)
+      const z = mix(z0, z1, t) + (front ? 0.031 : 0.058) * Math.sin(Math.PI * t)
+      const x = mix(0.571, 0.784, t) + 0.017 * Math.sin(Math.PI * t)
+      const w = 0.013 + 0.011 * (t ** 4 + (1 - t) ** 4)
+      const chord = 0.027 + 0.021 * (t ** 4 + (1 - t) ** 4)
+      const a = (d, b) => p(x + w * d, y, z + chord * b)
+      return detailed
+        ? [
+            a(-0.42, -1),
+            a(0.42, -1),
+            a(0.94, -0.8),
+            a(1, 0.58),
+            a(0.67, 0.98),
+            a(0.33, 1),
+            a(-0.57, 1),
+            a(-1, 0.62),
+            a(-0.96, -0.67),
+            a(-0.42, -1)
+          ]
+        : [a(-1, -1), a(1, -1), a(1, 1), a(-1, 1), a(-1, -1)]
+    })
+    if (detailed) {
+      m.patch(
+        'trim',
+        ribs.map(r => r.slice(0, 3)),
+        carbon
+      )
+      m.patch(
+        'weave',
+        ribs.map(r => r.slice(2, 4))
+      )
+      m.patch(
+        'trim',
+        ribs.map(r => r.slice(3, 5)),
+        steel
+      )
+      m.patch(
+        'trim',
+        ribs.map(r => r.slice(4, 7)),
+        front ? carbon : 0x73757b
+      )
+      m.patch(
+        'trim',
+        ribs.map(r => r.slice(6)),
+        deep
+      )
+    } else m.patch('trim', ribs, carbon)
+  }
+  // One rigid yoke intersects both vanes. The larger forward socket
+  // carries the lower blade, the rear pin locates the upper flap.
+  const cheek = [
+    [1.807, 1.438],
+    [1.942, 1.458],
+    [2.085, 1.469],
+    [2.172, 1.672],
+    [2.161, 1.748],
+    [2.023, 1.734],
+    [1.891, 1.612]
+  ]
+  panel(m, p, cheek, 0.747, 0.817, 'trim', detailed, detailed)
+  if (!detailed) return
+  // A rear-facing keeper plate catches the light behind the two
+  // pivot points. Its folded edges wrap around the dark yoke.
+  const keeper = range(3).map(t => {
+    const z = mix(2.103, 2.159, t)
+    const y = mix(1.51, 1.64, t)
+    return [
+      p(0.749, y, z - 0.016),
+      p(0.749, y, z + 0.002),
+      p(0.756, y, z + 0.008),
+      p(0.808, y, z + 0.008),
+      p(0.815, y, z + 0.002),
+      p(0.815, y, z - 0.016)
+    ]
+  })
+  m.patch('trim', keeper, steel)
+  const latch = (z, y, x) => p(x, y, z)
+  for (const y of [1.532, 1.618]) rivet(m, latch, 2.11 + (y - 1.51) * 0.431, y, 0.782, 0.012)
+  pin(m, p, 0.817, 1.537, 1.924, 0.022, 0.074)
+  pin(m, p, 0.817, 1.707, 2.111, 0.022, 0.074)
+  for (const z of [2.078, 2.047]) {
+    const y = 1.639 - (2.078 - z) * 0.32
+    m.patch(
+      'trim',
+      range(6, 0, tau).map(a => [p(0.818, y + 0.009 * Math.sin(a), z + 0.009 * Math.cos(a)), p(0.818, y, z)]),
+      black
+    )
+  }
+}
+
+// Spanwise sweep and rise are common to both foils. At the tip the
+// sections extend into one shared endplate. Keep a clear slot between
+// pressure surfaces, even at the centre where the driver looks through.
+const span = 1.247
+function wingSection(t) {
+  const end = t ** 2
+  return (z, y) => [t * span, y + 0.106 * end, z - 0.103 * end]
+}
+function blades(m, detailed) {
+  // Use a continuous centre station so the reflection does not kink
+  // into a V at x=0. Split the normal across the trailing edge.
+  const sections = range(detailed ? 18 : 8, -1, 1).map(wingSection)
+  const skin = (profile, finish, dye) =>
+    m.patch(
+      finish,
+      sections.map(at => profile.map(([z, y]) => at(z, y))),
+      dye
+    )
+  const main = [
+    [2.149, 1.573],
+    [2.104, 1.556],
+    [1.979, 1.519],
+    [1.856, 1.504],
+    [1.793, 1.501],
+    [1.768, 1.491],
+    [1.766, 1.478],
+    [1.779, 1.468],
+    [1.825, 1.459],
+    [1.908, 1.464],
+    [2.011, 1.488],
+    [2.117, 1.528],
+    [2.151, 1.542]
+  ]
+  const flap = [
+    [2.317, 1.784],
+    [2.286, 1.771],
+    [2.199, 1.725],
+    [2.12, 1.674],
+    [2.071, 1.647],
+    [2.047, 1.638],
+    [2.032, 1.625],
+    [2.034, 1.616],
+    [2.059, 1.609],
+    [2.124, 1.625],
+    [2.213, 1.671],
+    [2.318, 1.734]
+  ]
+  const ribs = (profile, finish) => {
+    skin(
+      detailed ? profile : profile.filter((_, i) => i % 2 === 0 || i === profile.length - 1),
+      finish,
+      carbon
+    )
+  }
+  ribs(main, detailed ? 'weave' : 'trim')
+  skin([main.at(-1), [2.155, 1.55]], 'paint')
+  skin([[2.155, 1.55], [2.154, 1.571], main[0]], 'trim', steel)
+  ribs(flap, 'paint')
+  skin([flap.at(-1), [2.327, 1.741], [2.326, 1.775]], 'trim', deep)
+  skin([[2.326, 1.775], [2.326, 1.781], flap[0]], 'trim', steel)
+  const brake = range(detailed ? 6 : 4, -1 / 3, 1 / 3).map(t => {
+    const at = wingSection(t)
+    return [at(2.326, 1.74), at(2.33, 1.748), at(2.332, 1.757), at(2.331, 1.767), at(2.325, 1.775)]
+  })
+  m.patch('lamp', brake)
+}
+
+function sidePlate(m, p, detailed) {
+  const edge = [
+    [1.556, 1.589],
+    [1.69, 1.494],
+    [1.969, 1.49],
+    [2.155, 1.558],
+    [2.29, 1.863],
+    [2.27, 1.956],
+    [2.051, 1.925],
+    [1.767, 1.78]
+  ]
+  const x = span + 0.022
+  panel(m, p, edge, span - 0.009, x, detailed ? 'weave' : 'trim', detailed, detailed)
+  // Follow the angled upper edge with a tapered strip of bodywork.
+  const band = [
+    [1.644, 1.633, 1.598],
+    [1.775, 1.74, 1.666],
+    [2.052, 1.879, 1.837],
+    [2.219, 1.91, 1.889]
+  ]
+  m.patch(
+    'paint',
+    band.map(([z, high, low]) => [p(x + 0.002, high, z), p(x + 0.002, low, z)])
+  )
+  m.patch('paint', [
+    [p(x + 0.002, 1.545, 1.712), p(x + 0.002, 1.536, 1.759)],
+    [p(x + 0.002, 1.553, 1.88), p(x + 0.002, 1.539, 1.94)],
+    [p(x + 0.002, 1.691, 2.121), p(x + 0.002, 1.644, 2.136)]
+  ])
+  if (detailed) {
+    pin(m, p, x, 1.603, 1.875, 0.023, 0.056)
+    pin(m, p, x, 1.812, 2.115, 0.023, 0.058)
+  }
+}
+
+export function skyWing(m, detailed, deck, frame) {
+  const seat = seatHeight(deck, frame)
+  for (const s of [-1, 1]) {
+    const p = (x, y, z) => [s * x, y, z]
+    tower(m, p, seat, detailed)
+    sidePlate(m, p, detailed)
+  }
+  blades(m, detailed)
+  // Unroll the painted endplates in YZ. A top-down projection on
+  // vertical stripe faces collapses both the wrap and flake normals.
+  const parts = m.geometry()
+  const { uv, position } = parts.get('paint').attributes
+  for (let i = 0; i < uv.count; i++) {
+    const x = position.getX(i)
+    if (Math.abs(x) > span + 0.01) uv.setY(i, 0.5 - (Math.sign(x) * (span + 1.95 - position.getY(i))) / 4)
+  }
+  return parts
 }

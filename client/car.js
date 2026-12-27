@@ -4,7 +4,7 @@ import { printLivery, recolour, mirroredPrint } from './car-vinyl.js'
 import { customiseRim, projectRim, rotor } from './car-rims.js'
 import { afterburner, fire } from './afterburner.js'
 import { damper, swingarm, turbine, tandem } from './car-chassis.js'
-import { sport, endBlade, skyPlate } from './car-aero.js'
+import { sport, endBlade, skyWing } from './car-aero.js'
 import { reflectSky, paintDetail } from './car-finish.js'
 import { shadeCar } from './car-occlusion.js'
 import * as THREE from 'three'
@@ -312,6 +312,7 @@ function shell(m, side, detailed) {
     carbon,
     true
   )
+  m.batches.get('paint').lofts.at(-1).deck = side
   const layers = range(detailed ? 7 : 4)
   m.patch(
     'paint',
@@ -1764,65 +1765,22 @@ function fins(m, s, detailed) {
     deep
   )
 }
-function skyWing(m, s, detailed) {
-  const p = (x, y, z) => [x * s, y, z]
-  for (const z of [1.566, 2.038]) {
-    m.solid(
-      'trim',
-      [p(0.526, 0.825, z), p(0.526, 0.838, z + 0.105), p(0.826, 1.683, 2.128), p(0.8, 1.685, 1.984)],
-      [s * 0.048, 0, 0],
-      deep
-    )
-  }
-  for (const [width, h] of [
-    [1.206, 1.572],
-    [1.279, 1.724]
-  ]) {
-    m.patch(
-      h > 1.6 ? 'paint' : 'trim',
-      range(9).map(t => {
-        const y = h + 0.074 * t * t,
-          z = 2.043 - 0.179 * t
-        return [
-          [-0.161, 0.024],
-          [-0.148, 0.069],
-          [0.041, 0.078],
-          [0.264, 0.132],
-          [0.247, 0.063],
-          [0.113, 0.032],
-          [-0.161, 0.024]
-        ].map(([v, u]) => p(width * t, y + u, z + v))
-      }),
-      deep
-    )
-    skyPlate(m, p, width, h, detailed)
-    for (let i = 0; i < 3; i++) {
-      const z = 1.817 + 0.092 * i
-      m.patch('paint', [
-        [p(width + 0.026, h + 0.198, z), p(width + 0.026, h + 0.198, z + 0.053)],
-        [p(width + 0.026, h + 0.019, z - 0.084), p(width + 0.026, h + 0.019, z - 0.028)]
-      ])
-    }
-  }
-  m.patch(
-    'lamp',
-    range(10).map(t => [
-      p(t * 1.222, 1.822 + 0.074 * t * t, 2.308 - 0.179 * t),
-      p(t * 1.222, 1.851 + 0.074 * t * t, 2.314 - 0.179 * t)
-    ])
-  )
-}
 
 const airfoils = new Map()
-function spoiler(aero, modelId, detailed) {
-  const id = (aero === 'sport' ? modelId : aero) + detailed
+function spoiler(aero, modelId, detailed, deck, frame) {
+  // The sky wing has a deck-matched shoe. On trikes the rear shoulder
+  // narrows more than the blade, so it gets its own attachment geometry.
+  const id = aero === 'wing' ? deck : (aero === 'sport' ? modelId : aero) + detailed
   if (!airfoils.has(id)) {
     const m = new Panels(modelId)
+    if (aero === 'wing') {
+      airfoils.set(id, skyWing(m, detailed, deck, frame))
+      return airfoils.get(id)
+    }
     if (aero === 'sport' && modelId === 'pursuit') ducktail(m, detailed)
     else
       for (const s of [-1, 1]) {
         if (aero === 'fin') fins(m, s, detailed)
-        else if (aero === 'wing') skyWing(m, s, detailed)
         else if (aero === 'sport') sport(m, s, detailed)
       }
     airfoils.set(id, m.geometry())
@@ -3016,7 +2974,7 @@ export function createCar(
   }
   assemble(cabin, data.body, true)
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
-  assemble(rearWing, spoiler(aero, modelId, detailed), true)
+  assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing), true)
   assemble(hover ? cabin : car, frame.body)
   car.userData.cabin = cabin
   car.userData.wheels = wheels
