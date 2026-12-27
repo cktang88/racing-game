@@ -402,7 +402,7 @@ export function addScenery(scene) {
     const [x,,z] = point(s,-42-rand()*46)
     yacht(x,z,TAU*rand(),.8+rand()*.85)
   }
-  for (const [x,z,r] of [[184,-274,45],[513,-88,30],[235,256,55],[-168,-114,38]]) {
+  for (const [x,z,r] of [[184,-274,45],[513,-88,30],[235,256,55],[-191,-196,18]]) {
     for (let i=0; i<9; i++) {
       const o = rand()-.5
       mound([x+o*r*1.6,-4,z+rand()*18], r*.62, r*(1.42-Math.abs(o)*2), choose(stone), 7)

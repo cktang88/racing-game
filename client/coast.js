@@ -82,7 +82,7 @@ function addSea(scene) {
     void main() {
       vec3 d=normalize(dir);
       float a=atan(d.x,-d.z);
-      vec2 uv=vec2(fract(a*.159155+.545),.469+asin(d.y)*.48);
+      vec2 uv=vec2(fract(a*.31831+.91),.469+asin(clamp(d.y,-1.,1.))*.81);
       float water=smoothstep(.0,.16,-d.y);
       vec2 swell=sin(vec2(uv.y*570.,uv.x*110.)+time*.92);
       uv+=water*.00095*(swell+sin(swell.yx*8.+uv*490.+time*1.7));
@@ -194,7 +194,7 @@ function signs(scene) {
     c.font='italic 900 76px Arial'
     c.fillText('TURBOLIDO',25,90,440)
   })))
-  for(const s of [10,22,34,356,368,380,740,752,764,1120,1132,1144,1558,1570,1582]){
+  for(const s of [10,22,34,356,368,380,740,752,764,1120,1132,1144,1582]){
     for(const sign of [1,-1]){
       prop(navy,s,10*sign,3,.08,6,.08,0,-sign*.16)
       prop(pennants[s%3===1?1:0],s,sign*10.66,4.6,1.1,4.2,.05,-sign*.6,-sign*.16)

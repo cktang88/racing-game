@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto'
+import { CHASSIS, AERO, FINISH, LIVERY } from '../shared/styles.js'
 import { WebSocketServer } from 'ws'
 import { DT, GRID, COLORS, POWERS, createRace, stepRace } from '../shared/sim.js'
 
@@ -10,11 +11,14 @@ const send = (ws, packet) => {
 const fail = (ws, message) => send(ws, {type:'error', message})
 
 function profile(ws, data) {
+  const pick = (v,options) => typeof v === "string" && Object.hasOwn(options,v) ? v : Object.keys(options)[0]
   const name = (typeof data.name === 'string' ? data.name : '').replace(/[^\p{L}\p{N}_ .-]/gu, '').trim().slice(0, 14)
   return {
     id: ws.id, name: name || 'Racer',
     power: typeof data.power === 'string' && Object.hasOwn(POWERS, data.power) ? data.power : 'pack',
-    color: COLORS.includes(data.color) ? data.color : COLORS[0]
+    chassis:pick(data.chassis,CHASSIS), aero:pick(data.aero,AERO),
+    finishStyle:pick(data.finishStyle,FINISH), livery:pick(data.livery,LIVERY),
+    color: typeof data.color === 'string' && /^#[0-9a-f]{6}$/i.test(data.color) ? data.color : COLORS[0]
   }
 }
 
