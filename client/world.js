@@ -52,6 +52,7 @@ function animateChassis(model, c, p, dt) {
     const { radius } = wheel.userData
     const { x, z } = wheel.position
     const { steering, omega, travel } = wheelMotion(chassis, c, x, z, radius)
+    wheel.userData.omega = omega
     wheel.userData.angle = (wheel.userData.angle - dt * omega) % (2 * PI)
     wheel.rotation.x = wheel.userData.angle
     wheel.rotation.y = -steering

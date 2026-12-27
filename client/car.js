@@ -2936,6 +2936,7 @@ export function createCar(
     mesh.scale.set((sign * depth) / (single ? 0.62 : 0.31), r / radius, (sign * r) / radius)
     mesh.position.set(x, r, z)
     mesh.rotation.order = 'YXZ'
+    if (single) mesh.userData.opposite = depth
     if (single && detailed) {
       const inside = new THREE.Mesh(mesh.geometry, mesh.material)
       inside.position.x = -0.62

@@ -104,6 +104,7 @@ const composite =
   uniform mat4 carFromView;
   uniform mat4 rivalFromView[7];
   uniform vec4 devices[3];
+  uniform vec4 hubs[4], spin[4];
 
   vec3 antialias(vec3 center);
   // The foreground lock is tested in vehicle metres using the scene's real
@@ -135,6 +136,25 @@ const composite =
     // scenery at the periphery. A small unblurred fraction holds aggregate.
     float lane=smoothstep(.075,.5,abs(vUv.x-.5));
     vec2 delta=(vUv-vanishing)*min(mix(.023,.078,lane),speed/max(3.5,depth));
+    #ifndef LIGHTWEIGHT
+    // A spoke rotates in the plane normal to its axle. Project its
+    // instantaneous tangent through the same lens as the vehicle. Only
+    // affect the face of the rim, keeping arches and livery in focus.
+    if(depth<25.5){
+      for(int i=0;i<4;i++){
+        vec3 d=position-hubs[i].xyz;
+        float r=hubs[i].w;
+        if(dot(d,d)<r*r*.82){
+          float off=dot(d,spin[i].xyz);
+          float radial=dot(d,d)-off*off;
+          float k=(1.-smoothstep(.49*r*r,.72*r*r+.00001,radial))*
+                  (1.-smoothstep(.052,.112,abs(off)));
+          vec3 turn=cross(spin[i].xyz,d)*spin[i].w;
+          delta+=k*(turn.xy+position.xy*turn.z/depth)/(depth*frustum.xy);
+        }
+      }
+    }
+    #endif
     vec2 travel=delta/pixel;
     float distance2=dot(travel,travel);
     if(distance2<1.) return antialias(original);
@@ -254,6 +274,8 @@ export function createFilm(renderer, software) {
     pixel: { value: new Vector2() },
     rivalFromView: { value: null },
     devices: { value: null },
+    hubs: { value: null },
+    spin: { value: null },
     carFromView: { value: null },
     vanishing: { value: null },
     shutter: { value: 0 },
@@ -293,6 +315,8 @@ export function createFilm(renderer, software) {
     for (const key of [
       'rivalFromView',
       'devices',
+      'hubs',
+      'spin',
       'range',
       'light',
       'focusLimit',

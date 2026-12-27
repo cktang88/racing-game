@@ -6,7 +6,45 @@ import { Matrix4, Vector2, Vector3, Vector4 } from 'three'
 export function lens() {
   const axis = new Vector3(),
     direction = new Vector3()
+  const outward = new Vector3()
+  const relevance = new Float32Array(4)
   const capture = {
+    // In one pan only a few wheel faces span enough pixels to resolve their
+    // spokes. Pick the four most exposed using projected area and angle.
+    hubs: Array.from({ length: 4 }, () => new Vector4(0, 0, 100, 0)),
+    spin: Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0)),
+    wheels(camera, cars) {
+      relevance.fill(0)
+      for (const h of this.hubs) h.set(0, 0, 100, 0)
+      for (const model of cars) {
+        if (!model.visible || !model.userData.wheels?.length) continue
+        for (const wheel of model.userData.wheels) {
+          const { radius, omega, opposite } = wheel.userData
+          if (!(omega > 28)) continue
+          axis.copy(wheel.position).applyMatrix4(model.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+          if (axis.z > -0.5 || axis.z < -25) continue
+          const p = camera.projectionMatrix.elements
+          if ((Math.abs(axis.x) - radius) * p[0] > -axis.z || (Math.abs(axis.y) - radius) * p[5] > -axis.z)
+            continue
+          const { y } = wheel.rotation
+          outward
+            .set(Math.cos(y), 0, -Math.sin(y))
+            .transformDirection(model.matrixWorld)
+            .transformDirection(camera.matrixWorldInverse)
+          if (opposite && outward.dot(axis) > 0) axis.addScaledVector(outward, -opposite)
+          const distance = axis.length()
+          const cosine = -outward.dot(axis) / distance
+          if ((opposite ? Math.abs(cosine) : cosine * Math.sign(wheel.position.x)) < 0.13) continue
+          const score = (Math.abs(cosine) * radius * radius) / (axis.z * axis.z)
+          let slot = 0
+          for (let i = 1; i < 4; i++) if (relevance[i] < relevance[slot]) slot = i
+          if (score <= relevance[slot]) continue
+          relevance[slot] = score
+          this.hubs[slot].set(axis.x, axis.y, axis.z, radius)
+          this.spin[slot].set(outward.x, outward.y, outward.z, Math.min(0.54, (omega - 28) * 0.0045))
+        }
+      }
+    },
     // Centres and outer radii of the nearest item row in view space.
     // A spherical falloff keeps the edges of spinning items legible.
     devices: Array.from({ length: 3 }, () => new Vector4(0, 0, 100, 0)),
@@ -61,6 +99,7 @@ export function lens() {
         (1 - this.night) * Math.max(0, -direction.z)
       )
       this.shutter = 0
+      for (const hub of this.hubs) hub.w = 0
       if (!driver || !car) return
       car.updateWorldMatrix(true, false)
       this.carFromView.copy(car.matrixWorld).invert().multiply(camera.matrixWorld)
@@ -79,6 +118,7 @@ export function lens() {
       const z = Math.max(0.45, -axis.z)
       this.vanishing.set(0.5 + (p[0] * axis.x) / (2 * z), 0.5 + (p[5] * axis.y) / (2 * z))
       if (!calm) this.shutter = Math.min(0.98, Math.max(0, driver.v - 17) * (driver.boosting ? 0.016 : 0.01))
+      if (this.shutter > 0.01) this.wheels(camera, cars)
     }
   }
   return capture

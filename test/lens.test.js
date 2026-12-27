@@ -119,3 +119,46 @@ test('rival exposure recovers both exhausts and the high wing during a passing d
   update()
   assert.ok(capture.rivalFromView.every(m => m.elements[14] === 1000))
 })
+
+test('only visible moving wheel faces receive a tangential exposure, including either side of a trike', () => {
+  const { rival, view, capture, update } = fixture()
+  view.position.set(0, 1, 6)
+  view.lookAt(0, 1, 0)
+  const wheel = (x, z, omega = 129) => {
+    const p = new Group()
+    p.position.set(x, 0.37, z)
+    Object.assign(p.userData, { omega, radius: 0.37 })
+    return p
+  }
+  const rear = wheel(0.219, 2.05)
+  rear.userData.opposite = 0.438
+  const right = wheel(1, -1.405),
+    left = wheel(-1, -1.405)
+  const slow = wheel(1, 0, 14)
+  rival.userData.wheels = [rear, left, right, slow]
+  right.rotation.y = -0.2
+  for (const side of [-1, 1]) {
+    rival.position.set(3 * side, 0, 0)
+    update()
+    const visible = capture.hubs.filter(v => v.w)
+    assert.equal(visible.length, 2)
+    const [rim, front] = visible
+    assert.ok(Math.abs(rim.x - 2.781 * side) < 0.000001)
+    assert.ok(Math.abs(rim.z + 3.95) < 0.000001)
+    assert.equal(front.x, 2 * side)
+    assert.equal(capture.spin[0].x, 1)
+    assert.ok(capture.spin[0].w > 0.4 && capture.spin[0].w < 0.5)
+    assert.equal(capture.spin[1].z, side < 0 ? Math.sin(0.2) : 0)
+    update(true)
+    assert.ok(capture.hubs.every(h => !h.w))
+  }
+  for (const [x, z] of [
+    [3, -26],
+    [3, 11],
+    [24, 1]
+  ]) {
+    rival.position.set(x, 0, z)
+    update()
+    assert.ok(capture.hubs.every(h => !h.w))
+  }
+})

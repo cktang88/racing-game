@@ -37,6 +37,8 @@ export function exposure(source, depth, optical, fast = false) {
   const lane = smoothstep(0.075, 0.5, sample.x.sub(0.5).abs())
   const rivals = uniformArray(optical.rivalFromView, 'mat4')
   const devices = uniformArray(optical.devices)
+  const hubs = uniformArray(optical.hubs)
+  const spin = uniformArray(optical.spin)
   let amount = shutter.mul(fixed.oneMinus())
   for (let i = 0; i < 7; i++) {
     const q = rivals.element(i).mul(vec4(view, 1))
@@ -75,12 +77,35 @@ export function exposure(source, depth, optical, fast = false) {
     // Work in drawing-buffer pixels. Match the WebGL shutter at speed
     // and skip the gather on the car, distant skyline and slow surfaces.
     If(shutter.greaterThan(0.01), () => {
-      const travel = velocity.mul(screenSize)
+      const blur = velocity.toVar()
+      // Same tangent projection as the WebGL shutter. Texture coordinates
+      // in this path start at the top of the frame.
+      if (!fast)
+        If(z.lessThan(25.5), () => {
+          for (let i = 0; i < 4; i++) {
+            const hub = hubs.element(i),
+              rot = spin.element(i)
+            const d = view.sub(hub.xyz),
+              rr = hub.w.mul(hub.w)
+            const size = dot(d, d)
+            If(size.lessThan(rr.mul(0.82)), () => {
+              const off = dot(d, rot.xyz)
+              const radial = size.sub(off.mul(off))
+              const k = smoothstep(rr.mul(0.49), rr.mul(0.72).add(0.00001), radial)
+                .oneMinus()
+                .mul(smoothstep(0.052, 0.112, off.abs()).oneMinus())
+              const turn = rot.xyz.cross(d).mul(rot.w)
+              const tangent = turn.xy.add(view.xy.mul(turn.z).div(z)).div(projection.xy.mul(z))
+              blur.addAssign(tangent.mul(k).mul(vec2(1, -1)))
+            })
+          }
+        })
+      const travel = blur.mul(screenSize)
       const distance2 = dot(travel, travel)
       const expose = (pairs, spacing) => {
         const sum = source.rgb.toVar()
         for (let j = 1; j <= pairs; j++) {
-          const tap = velocity.mul(spacing * j)
+          const tap = blur.mul(spacing * j)
           sum.addAssign(source.sample(sample.add(tap)).level(0).rgb)
           sum.addAssign(source.sample(sample.sub(tap)).level(0).rgb)
         }
