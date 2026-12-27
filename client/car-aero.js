@@ -558,13 +558,21 @@ export function skyWing(m, detailed, deck, frame) {
     sidePlate(m, p, detailed)
   }
   blades(m, detailed)
+}
+
+// Sport and Sky both have painted strips outboard of the blade tips.
+export function wingGeometry(m, aero) {
+  const parts = m.geometry()
+  if (aero !== 'wing' && (aero !== 'sport' || m.modelId === 'pursuit')) return parts
+  const big = m.modelId === 'flow'
+  const width = aero === 'wing' ? span : 0.981 * (big ? 1.13 : 1)
+  const top = aero === 'wing' ? 1.95 : 1.288 + (big ? 0.207 : 0)
   // Unroll the painted endplates in YZ. A top-down projection on
   // vertical stripe faces collapses both the wrap and flake normals.
-  const parts = m.geometry()
   const { uv, position } = parts.get('paint').attributes
   for (let i = 0; i < uv.count; i++) {
     const x = position.getX(i)
-    if (Math.abs(x) > span + 0.01) uv.setY(i, 0.5 - (Math.sign(x) * (span + 1.95 - position.getY(i))) / 4)
+    if (Math.abs(x) > width + 0.01) uv.setY(i, 0.5 - (Math.sign(x) * (width + top - position.getY(i))) / 4)
   }
   return parts
 }

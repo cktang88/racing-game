@@ -55,7 +55,7 @@ test('both Sky wing shoes enter the actual deck after chassis transforms and sha
   assert.equal(cache.size, MODELS.length * 4)
 })
 
-test('each Sky wing yoke spans both foils, and the painted bands have non-collapsed UVs', () => {
+test('each Sky wing yoke spans both foils within the geometry budget', () => {
   const ray = new Raycaster()
   for (const detailed of [true, false]) {
     const car = build('pack', 'street', detailed)
@@ -103,13 +103,27 @@ test('each Sky wing yoke spans both foils, and the painted bands have non-collap
       assert.ok(slot.length === 4 && slot[1] - slot[2] > 0.035)
     }
     let tris = 0
-    for (const { geometry, material } of wing.children) {
-      const { position, uv } = geometry.attributes
+    for (const { geometry } of wing.children) {
+      const { position } = geometry.attributes
       const index = geometry.index.array
       tris += index.length / 3
       assert.ok(position.array.every(Number.isFinite))
       assert.ok(index.every(i => i < position.count))
-      if (!material.normalMap) continue
+    }
+    assert.ok(tris <= (detailed ? 4100 : 800))
+    assert.ok(wing.children.length <= (detailed ? 4 : 3))
+    car.userData.dispose()
+  }
+})
+
+test('the painted bands on Sport and Sky endplates retain two-dimensional UVs', () => {
+  for (const model of MODELS)
+    for (const aero of ['sport', 'wing']) {
+      const car = createCar('#aa1144', true, model, 'street', aero)
+      const wing = car.userData.cabin.children[0]
+      const { geometry } = wing.children.find(child => child.material.normalMap)
+      const { uv } = geometry.attributes
+      const index = geometry.index.array
       for (let n = 0; n < index.length; n += 3) {
         const a = index[n],
           b = index[n + 1],
@@ -119,9 +133,6 @@ test('each Sky wing yoke spans both foils, and the painted bands have non-collap
           (uv.getY(b) - uv.getY(a)) * (uv.getX(c) - uv.getX(a))
         assert.ok(Math.abs(area) > 1e-10)
       }
+      car.userData.dispose()
     }
-    assert.ok(tris <= (detailed ? 4100 : 800))
-    assert.ok(wing.children.length <= (detailed ? 4 : 3))
-    car.userData.dispose()
-  }
 })

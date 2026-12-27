@@ -4,7 +4,7 @@ import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.
 import { customiseRim, projectRim, rotor } from './car-rims.js'
 import { afterburner, fire } from './afterburner.js'
 import { damper, swingarm, turbine, tandem } from './car-chassis.js'
-import { sport, endBlade, skyWing } from './car-aero.js'
+import { sport, endBlade, skyWing, wingGeometry } from './car-aero.js'
 import { reflectSky, paintDetail } from './car-finish.js'
 import { shadeCar } from './car-occlusion.js'
 import * as THREE from 'three'
@@ -1773,17 +1773,14 @@ function spoiler(aero, modelId, detailed, deck, frame) {
   const id = aero === 'wing' ? deck : (aero === 'sport' ? modelId : aero) + detailed
   if (!airfoils.has(id)) {
     const m = new Panels(modelId)
-    if (aero === 'wing') {
-      airfoils.set(id, skyWing(m, detailed, deck, frame))
-      return airfoils.get(id)
-    }
-    if (aero === 'sport' && modelId === 'pursuit') ducktail(m, detailed)
+    if (aero === 'wing') skyWing(m, detailed, deck, frame)
+    else if (aero === 'sport' && modelId === 'pursuit') ducktail(m, detailed)
     else
       for (const s of [-1, 1]) {
         if (aero === 'fin') fins(m, s, detailed)
         else if (aero === 'sport') sport(m, s, detailed)
       }
-    airfoils.set(id, m.geometry())
+    airfoils.set(id, wingGeometry(m, aero))
   }
   return airfoils.get(id)
 }
