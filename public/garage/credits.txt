@@ -1,0 +1,22 @@
+Turbolido garage
+
+Poly Haven CC0 material scans. https://polyhaven.com/license
+Each set uses the diffuse, roughness / occlusion / metalness and OpenGL normal maps.
+Textures were resized where indicated and encoded as WebP with quality 91.
+
+floor 1024
+Hangar Concrete Floor, Dimitrios Savva
+https://polyhaven.com/a/hangar_concrete_floor
+https://api.polyhaven.com/files/hangar_concrete_floor
+
+wall 512
+Concrete Slab Wall 02, Amal Kumar
+https://polyhaven.com/a/concrete_slab_wall_02
+https://api.polyhaven.com/files/concrete_slab_wall_02
+
+cladding 512
+Corrugated Iron 02, Sergej Majboroda and Jenelle van Heerden
+https://polyhaven.com/a/corrugated_iron_02
+https://api.polyhaven.com/files/corrugated_iron_02
+
+All workshop geometry, fixtures, signs and paintwork were made for Turbolido.
