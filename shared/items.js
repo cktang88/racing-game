@@ -121,8 +121,8 @@ function strike(race, car, owner, type, side, notify) {
 const attacks = {
   mine: { speed: 0, life: 7 },
   slick: { speed: 0, life: 5.5 },
-  bolt: { speed: 102, life: 2.3, tracking: 6 },
-  siphon: { speed: 120, life: 1.9, tracking: 7.2 },
+  bolt: { speed: 102, life: 2.3, tracking: 6, coast: 10 },
+  siphon: { speed: 120, life: 1.9, tracking: 7.2, coast: 21 },
   volley: { speed: 102, life: 1.7 },
   wave: { speed: -40, life: 1.65 }
 }
@@ -198,36 +198,127 @@ export function useItems(race, requests, notify, track) {
     use(race, car, item, track, notify)
   }
 }
-export function advanceItems(race, dt, notify) {
-  const track = trackFor(race.track)
-  race.projectiles = race.projectiles.filter(p => {
-    p.life -= dt
-    if (p.life <= 0) return false
-    let closest = 95,
-      target = null
-    const route = p.route || 0,
-      rate = route ? track.sample(p.s, 0, route).rate : 1
+
+// Find the closest valid rival first. Even inside the final straight part of
+// flight they screen the cars ahead from guidance.
+function lockOn(p, cars, track, rate) {
+  let closest = 95,
+    target = null
+  for (const car of cars) {
+    if (car.id === p.owner || car.route !== (p.route ?? 0) || car.air || car.phase || car.finish != null)
+      continue
+    const ds = track.gap(car.s - p.s) * rate
+    if (ds > 0 && ds < closest && Math.abs(car.x - p.x) < 5.5) {
+      closest = ds
+      target = car
+    }
+  }
+  return target
+}
+
+function shotStep(p, cars, track, dt, race, notify) {
+  p.life -= dt
+  if (p.life <= 0) return false
+  const rate = p.route ? track.sample(p.s, 0, p.route).rate : 1
+  if (race) {
     const radius = p.type === 'slick' ? 2.45 : p.type === 'wave' ? 2.7 : 1.65
-    const tracking = attacks[p.type].tracking
-    for (const car of race.cars) {
-      if (car.id === p.owner || car.route !== route || car.air || car.phase || car.finish !== null) continue
+    for (const car of cars) {
+      if (car.id === p.owner || car.route !== (p.route ?? 0) || car.air || car.phase || car.finish != null)
+        continue
       const ds = track.gap(car.s - p.s) * rate,
         dx = car.x - p.x
       if (Math.abs(ds) < (p.type === 'slick' ? 4.15 : 2.5) && Math.abs(dx) < radius) {
         strike(race, car, p.owner, p.type, dx, notify)
         return false
       }
-      if (tracking && ds > 0 && ds < closest && Math.abs(dx) < 5.5) {
-        closest = ds
-        target = car
-      }
     }
-    if (!p.v) return true
-    if (target) p.x += clamp(target.x - p.x, -tracking * dt, tracking * dt)
-    if (p.vx) p.x += p.vx * dt
-    if (p.v < 0) back(p, -p.v * dt, track)
-    else advanceAlong(p, p.v * dt, track)
-    const limits = limitsAt(p, track)
-    return p.x >= (limits?.left ?? -7.95) - 0.66 && p.x <= (limits?.right ?? 7.95) + 0.66
-  })
+  }
+  if (!p.v) return true
+  const { tracking, coast } = attacks[p.type]
+  if (tracking) {
+    const target = lockOn(p, cars, track, rate)
+    if (target && track.gap(target.s - p.s) * rate > coast)
+      p.x += clamp(target.x - p.x, -tracking * dt, tracking * dt)
+  }
+  if (p.vx) p.x += p.vx * dt
+  if (p.v < 0) back(p, -p.v * dt, track)
+  else advanceAlong(p, p.v * dt, track)
+  const limits = limitsAt(p, track)
+  return p.x >= (limits?.left ?? -7.95) - 0.66 && p.x <= (limits?.right ?? 7.95) + 0.66
+}
+
+export function advanceItems(race, dt, notify) {
+  const track = trackFor(race.track)
+  race.projectiles = race.projectiles.filter(p => shotStep(p, race.cars, track, dt, race, notify))
+}
+
+// Extrapolate the same shot paths between authoritative frames. Guidance
+// sees moving cars at each physics step. Damage and blocks remain server-only.
+export function predictProjectiles(frame, cars, lead, track) {
+  const shots = frame.projectiles.map(p => ({ ...p }))
+  if (!shots.length || !(lead > 0)) return shots
+  const targets = shots.some(p => attacks[p.type].tracking)
+    ? frame.cars.map((c, i) => ({
+        id: cars[i].id,
+        route: c.route,
+        air: c.air,
+        phase: c.phase,
+        finish: c.finish
+      }))
+    : []
+  for (let t = 0; t < lead && shots.length; ) {
+    const dt = Math.min(1 / 60, lead - t)
+    t += dt
+    for (let i = 0; i < targets.length; i++) {
+      const start = frame.cars[i],
+        end = cars[i],
+        target = targets[i]
+      // Interpolating across a branch seam would drag the target across the
+      // barrier. Let the car switch roads at its projected fork crossing.
+      if (start.route !== end.route) {
+        target.s = start.s
+        target.x = start.x + start.vx * t
+        target.route = start.route
+        advanceAlong(target, start.v * t, track)
+      } else {
+        target.s = start.s + (end.s - start.s) * (t / lead)
+        target.x = start.x + (end.x - start.x) * (t / lead)
+      }
+      target.air = start.air > t
+      target.phase = start.phase > t
+    }
+    let kept = 0
+    for (const p of shots) if (shotStep(p, targets, track, dt)) shots[kept++] = p
+    shots.length = kept
+  }
+  return shots
+}
+
+export const THREAT_WINDOW = 1.25
+
+// Estimate time to the first contact plane in the same local road frame as
+// the simulation. A warning is conditional on holding the current line.
+export function rearThreatTime(p, me, cars, track) {
+  const closing = p.v - me.v
+  if (closing <= 0 || p.owner === me.id || (p.route ?? 0) !== me.route || me.finish != null) return Infinity
+  const rate = p.route ? track.sample(p.s, 0, p.route).rate : 1
+  const gap = track.gap(me.s - p.s) * rate
+  const eta = (gap - 2.5) / closing
+  if (
+    eta <= 0 ||
+    eta > THREAT_WINDOW ||
+    eta >= p.life ||
+    me.shield > eta ||
+    me.immunity > eta ||
+    me.phase > eta ||
+    me.air > eta
+  )
+    return Infinity
+  const { tracking, coast } = attacks[p.type]
+  let reach = 1.65
+  if (tracking) {
+    if (lockOn(p, cars, track, rate) !== me) return Infinity
+    reach += (tracking * Math.max(0, gap - coast)) / closing
+  }
+  return Math.abs(me.x - p.x - (p.vx || 0) * eta) < reach ? eta : Infinity
 }

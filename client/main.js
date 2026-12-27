@@ -11,6 +11,9 @@ import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
 import { createScore } from './score.js'
 import { createHUD } from './hud.js'
+import { createThreat } from './threat.js'
+import './threat.css'
+import { predictProjectiles } from '../shared/items.js'
 import { modelFor, powerFor, POWERS } from '../shared/powers.js'
 import { predictCar, ITEMS } from '../shared/sim.js'
 import { raceLink } from './race-link.js'
@@ -82,6 +85,7 @@ let lastFrame,
   unlocked = false
 const audio = createAudio(),
   hud = createHUD($('hud'))
+const threat = createThreat($('hud'))
 const score = createScore()
 const mix = { music: 0.85, effects: 0.88 }
 function music() {
@@ -126,6 +130,7 @@ function show(view) {
   ui.tools(driver, playing, muted)
   if (!playing) {
     hud.reset()
+    threat.reset()
     audio.stop()
   }
   switch (view) {
@@ -234,9 +239,9 @@ function soundEvent(event) {
   if (sounds[event.type]) audio.play(sounds[event.type])
   if (event.type === 'hit') world.shake()
   const text = {
-    hit: event.item === 'slick' ? 'Oil slick' : 'Hit!',
+    hit: (ITEMS[event.item]?.name ?? 'Weapon') + ' hit',
     power: POWERS[event.item]?.name,
-    block: 'Blocked',
+    block: (ITEMS[event.item]?.name ?? 'Attack') + ' blocked',
     pad: 'Boost strip',
     jump: 'Air boost',
     lap: 'Final lap',
@@ -290,6 +295,7 @@ function receive(data) {
       const continuing = page === 'race'
       race = data.race
       me = race.cars.find(c => c.id === id)
+      threat.reset()
       lastEvent = race.sequence
       lastFrame = null
       finishPlayed = !!me.finish
@@ -593,11 +599,7 @@ function advance(now, dt) {
         c.x = Math.max(limits?.left ?? -7.95, Math.min(limits?.right ?? 7.95, c.x))
       }
     }
-    race.projectiles = lastFrame.projectiles.map(p => {
-      const obj = { ...p }
-      if (p.v) advanceAlong(obj, p.v * age, track)
-      return obj
-    })
+    race.projectiles = predictProjectiles(lastFrame, race.cars, lead, track)
     race.time = lastFrame.time + age
   }
   if (me.finish && !finishPlayed) {
@@ -619,6 +621,7 @@ function advance(now, dt) {
       issue || 'P' + me.rank + ' • Finished • Results in ' + Math.ceil(lastFrame?.remaining ?? 0) + 's'
   }
   hud.update(race, me, ticks)
+  if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   world.render(dt, race, me)
   audio.update(me.v, me.boosting, me.drifting, me.scrape, me.crash)
 }

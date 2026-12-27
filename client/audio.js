@@ -131,6 +131,10 @@ export function createAudio() {
       case 'click':
         sweep('triangle', 820, 460, 0.06, 0.16)
         break
+      case 'warning':
+        sweep('triangle', 1440, 1020, 0.088, 0.26)
+        sweep('triangle', 1440, 1020, 0.088, 0.22, 0.11)
+        break
       case 'countdown':
         sweep('triangle', 520, 510, 0.24, 0.33)
         break

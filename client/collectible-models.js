@@ -423,10 +423,11 @@ export function animatePickup(object, type, t, index = 0) {
   const disc = type === 'mine',
     turn = type === 'wave'
   object.rotation.set(
-    disc ? 0.468 + 0.135 * cos(a) : turn ? -0.36 : -0.108 + 0.124 * cos(a),
+    disc ? 0.57 + 0.09 * cos(a) : turn ? -0.36 : -0.108 + 0.124 * cos(a),
     disc ? a * 0.667 : 0.49 * sin(a),
     (type === 'cell' ? 0.27 : type === 'hop' ? -0.074 : 0) + 0.083 * sin(a * 2.3),
-    'YXZ'
+    // Spin the mine in its own horizontal plane before tilting it toward the driver.
+    disc ? 'XYZ' : 'YXZ'
   )
   const coil = type === 'hop',
     orbit = disc || type === 'slick'

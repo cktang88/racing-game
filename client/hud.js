@@ -4,6 +4,20 @@ import { icon } from './icons.js'
 import './hud.css'
 
 import { itemIcon } from './pickups.js'
+const instruction = {
+  bolt: 'Lock on',
+  mine: 'Trap behind',
+  shield: 'Block · 4 s',
+  turbo: 'Boost · 1.6 s',
+  volley: 'Triple shot',
+  pulse: 'Repel · 16 m',
+  slick: 'Spill behind',
+  hop: 'Jump + boost',
+  siphon: 'Steal boost',
+  phase: 'Ghost · 2.7 s',
+  wave: 'Fire back',
+  cell: '+42 boost'
+}
 const pad = n => String(n).padStart(2, '0')
 
 function clock(time) {
@@ -82,7 +96,7 @@ export function createHUD(root) {
       </div>
     </div>
     <div data-part="item" class="rh-item" hidden>
-      <span data-part="itemIcon"></span><span data-part="itemName"></span><kbd>E</kbd>
+      <span data-part="itemIcon"></span><div class="rh-item-copy"><span data-part="itemName"></span><small data-part="instruction"></small></div><kbd>E</kbd>
     </div>
     <div class="rh-count" data-part="count"></div>
     <div class="rh-notice" aria-live="polite"><span data-part="notice"></span></div>
@@ -178,6 +192,7 @@ export function createHUD(root) {
       if (item) {
         ui.itemIcon.innerHTML = itemIcon(item)
         set(ui.itemName, ITEMS[item].name)
+        set(ui.instruction, instruction[item])
         ui.item.style.setProperty('--item', ITEMS[item].color)
         pulse(ui.item, 1.25)
       }

@@ -1,0 +1,60 @@
+/* A rear approach belongs below the car, clear of the line into the bend. */
+.rh-threat {
+  --warning: #ffbe4a;
+  position: absolute;
+  left: 50%;
+  bottom: var(--bottom);
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.48em;
+  padding: 0.32em 1.15em 0.44em;
+  font-size: 1.32em;
+  font-weight: 900;
+  letter-spacing: 0.045em;
+  white-space: nowrap;
+  background: linear-gradient(90deg, #361704df, #1b1311f5 25% 75%, #361704df);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.65em) 100%, 0.65em 100%);
+}
+.rh-threat i {
+  width: 0.87em;
+  height: 0.8em;
+  background: var(--warning);
+  clip-path: polygon(0 0, 50% 30%, 100% 0, 100% 35%, 50% 70%, 0 35%);
+}
+.rh-threat b {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.19em;
+  background: var(--warning);
+}
+.rh-threat.rh-imminent {
+  --warning: #fff7e4;
+  background: linear-gradient(90deg, #b12111e0, #bd2112 25% 75%, #b12111e0);
+}
+@media (pointer: coarse) {
+  .rh-threat {
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + clamp(46px, 10vh, 80px) + 8px);
+  }
+}
+/* A narrow portrait screen leaves too little room between map and boost.
+   Move into the sky, leaving the held item and race notices visible. */
+@media (max-width: 500px) and (orientation: portrait) {
+  .rh-threat {
+    top: max(25%, 154px);
+    bottom: auto;
+  }
+}
+/* In short landscape the touch buttons occupy the rear bumper. Give the
+   attack priority in the normal race notice slot until the danger passes. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 830px) {
+  .rh-threat {
+    top: max(21%, 76px);
+    bottom: auto;
+    translate: -50% -50%;
+  }
+  .rh-targeted .rh-notice {
+    visibility: hidden;
+  }
+}

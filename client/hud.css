@@ -145,6 +145,24 @@
   color: var(--item);
   filter: drop-shadow(0 0 0.3em color-mix(in srgb, var(--item) 48%, transparent));
 }
+.rh-item-copy {
+  display: grid;
+  gap: 0.15em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.rh-item-copy small {
+  color: var(--item);
+  font:
+    700 max(10px, 0.65em) / 1 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.095em;
+}
+@media (max-height: 490px) {
+  .rh-item-copy small {
+    display: none;
+  }
+}
 .rh-item kbd {
   margin-left: 0.3em;
 }
@@ -364,7 +382,7 @@
     top: calc(max(env(safe-area-inset-top), var(--inset-y)) + 62px);
   }
   .rh-notice {
-    top: max(21%, 128px);
+    top: max(21%, 137px);
     width: 80%;
   }
 }
