@@ -1,0 +1,102 @@
+import * as T from 'three'
+import { CUT_WIDTH, HALF_WIDTH } from '../shared/track.js'
+
+// Batch lane paint, shoulders and deck surfaces by material. Subdivide at
+// junctions so there are no triangles cutting straight across the forks.
+export function ribbons(scene, track) {
+  const batches = new Map()
+  function strip(
+    material,
+    x1,
+    x2,
+    h1 = 0,
+    h2 = h1,
+    start = 0,
+    end = track.length,
+    repeats = 1,
+    step = 1.5,
+    route = 0,
+    road = false
+  ) {
+    if (!batches.has(material)) batches.set(material, { pos: [], uv: [], index: [], color: [] })
+    const { pos, uv, index, color } = batches.get(material)
+    const n = Math.ceil((end - start) / step)
+    let previous = null,
+      travel = 0
+    const period = track.length / Math.round(track.length / 18)
+    for (let i = 0; i <= n; i++) {
+      const t = i / n,
+        s = start + (end - start) * t
+      const k = pos.length / 3
+      const p = track.sample(s, 0, route),
+        dx = Math.cos(p.heading),
+        dz = Math.sin(p.heading)
+      const l = typeof x1 === 'function' ? x1(s) : x1,
+        r = typeof x2 === 'function' ? x2(s) : x2
+      const hL = typeof h1 === 'function' ? h1(t, s) : h1,
+        hR = typeof h2 === 'function' ? h2(t, s) : h2
+      if (previous) travel += Math.hypot(p.x - previous.x, p.y - previous.y, p.z - previous.z)
+      previous = p
+      const across = road ? 6 : 1
+      for (let j = 0; j <= across; j++) {
+        const u = j / across,
+          x = l + (r - l) * u,
+          y = hL + (hR - hL) * u
+        pos.push(p.x + dx * x, p.y + y, p.z + dz * x)
+        if (road) {
+          // Constant texel density on both roads. Use the central lane
+          // of the same scan on a spur. Darken at kerbs and overhangs.
+          uv.push(x / 18 + 0.5, (route ? travel : s) / period)
+          const edge = Math.min(Math.abs(l - x), Math.abs(r - x))
+          let shade = 0.46 + 0.54 * Math.min(1, edge * (route ? 1 : 0.55))
+          if (track.id === 'nami' && s > 698 && s < 763)
+            shade *= 0.38 + 0.62 * Math.min(1, Math.max(0, Math.abs(s - 729) - 6) / 21)
+          if (track.id === 'caldera' && route === 1) shade *= 1 - 0.69 * Math.sin(t * Math.PI) ** 4
+          color.push(shade, shade, shade)
+        } else uv.push(u, t * repeats)
+        if (j < across && i < n) {
+          const a = k + j,
+            b = a + across + 1
+          index.push(a, a + 1, b, b, a + 1, b + 1)
+        }
+      }
+    }
+  }
+  function flush() {
+    for (const [material, { pos, uv, index, color }] of batches) {
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+      if (color.length) g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+      g.setIndex(index)
+      g.computeVertexNormals()
+      g.computeBoundingSphere()
+      const mesh = new T.Mesh(g, material)
+      mesh.receiveShadow = true
+      scene.add(mesh)
+    }
+    batches.clear()
+  }
+  return { strip, flush }
+}
+
+export function roadSections(track) {
+  const sections = []
+  let from = 0
+  for (const cut of track.cuts) {
+    sections.push({ start: from, end: cut.start, route: 0 })
+    sections.push({ start: cut.start, end: cut.end, route: 0, cut })
+    sections.push({ start: cut.start, end: cut.end, route: cut.route, cut })
+    from = cut.end
+  }
+  sections.push({ start: from, end: track.length, route: 0 })
+  for (const section of sections) {
+    const { route, cut } = section
+    section.edge = (side, offset = 0) => {
+      if (route) return side * (CUT_WIDTH + offset)
+      if (cut && cut.side === side) return s => side * (track.edge(s, side, cut) + offset)
+      return side * (HALF_WIDTH + offset)
+    }
+  }
+  return sections
+}
