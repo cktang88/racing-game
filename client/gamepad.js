@@ -159,6 +159,7 @@ function initial(items, screen) {
 
 export function createGamepad({
   change = () => {},
+  disconnected = () => {},
   look = () => {},
   start = () => {},
   back = () => {},
@@ -363,6 +364,7 @@ export function createGamepad({
       if (current) {
         const held = steer || drive || sentSteer
         clear()
+        disconnected()
         if (held) change(false)
       }
       return
@@ -377,6 +379,7 @@ export function createGamepad({
     const switched = mode !== context || !same
     if (switched) {
       release(true)
+      if (current && !same) disconnected()
       if ((context === 'multi' || context === 'lobby') && !mode?.startsWith(context + '/'))
         memory.delete(context)
       // An A press confirming Start must never boost, or confirm the next

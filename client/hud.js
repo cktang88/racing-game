@@ -137,7 +137,9 @@ export function createHUD(root) {
   const hud = root.querySelector('.race-hud')
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let hideNotice, power, item
-  let controllerHints = false
+  const touchMode = matchMedia('(pointer: coarse)')
+  let controllerHints = false,
+    tapHint = false
   function set(el, value) {
     if (el.textContent === String(value)) return false
     el.textContent = value
@@ -281,7 +283,9 @@ export function createHUD(root) {
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || me.muddy || me.oil))
     ui.status.classList.toggle('rh-slide', status === 'Drifting' || status === 'Drift charged')
     if (me.drifting) ui.status.style.setProperty('--charge', Math.min(1, me.driftTime / 0.35))
-    set(ui.status, status)
+    // Use the existing status window while the grid is stationary.
+    const cue = tapHint ? 'Tap Boost once' : controller ? 'X to drift' : touchMode.matches ? 'Drift for boost' : 'Space to drift'
+    set(ui.status, ticks != null && ticks < 0 ? cue : status)
     const near = blindSides(race.cars, me, current)
     if (near !== sides) {
       sides = near
@@ -313,10 +317,14 @@ export function createHUD(root) {
     hud.classList.remove('rh-boosting')
   }
   reset()
-  function boostLabel(caption) {
-    set(ui.boostAction, caption)
+  function boostLabel(caption, toggle = false, held = false) {
+    tapHint = toggle && !held
+    set(ui.boostAction, held ? 'Boost held' : caption)
     const boost = touch?.querySelector('.boost')
-    if (boost) set(boost, caption)
+    if (!boost) return
+    set(boost, caption)
+    if (toggle) boost.setAttribute('aria-pressed', String(held))
+    else boost.removeAttribute('aria-pressed')
   }
   return { update, message, reset, boostLabel }
 }

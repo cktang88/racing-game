@@ -11,7 +11,7 @@ import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
 import { createScore } from './score.js'
 import { createGamepad } from './gamepad.js'
-import { preferences, updatePreference, driveBindings, boostCaption } from './preferences.js'
+import { preferences, updatePreference, boostControl, boostCaption } from './preferences.js'
 import { createHUD } from './hud.js'
 import { touchButtons } from './touch.js'
 import { createThreat } from './threat.js'
@@ -96,6 +96,7 @@ const threat = createThreat($('hud'))
 const score = createScore()
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
 const settings = preferences(read('turbolido.settings'), motionPreference.matches)
+const boost = boostControl(settings, held => hud.boostLabel(boostCaption(settings), settings.tapBoost, held))
 function music() {
   if (loading.dataset.failed) return
   audio.mute(muted, settings.effects)
@@ -134,7 +135,8 @@ document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
 function applySettings(persist = true) {
   if (persist) write('turbolido.settings', JSON.stringify(settings))
   document.body.dataset.motion = settings.reducedMotion ? 'reduced' : 'full'
-  hud.boostLabel(boostCaption(settings))
+  boost.clear()
+  hud.boostLabel(boostCaption(settings), settings.tapBoost)
   world.configure(settings)
   music()
 }
@@ -172,6 +174,7 @@ function show(view) {
   if (view !== 'race' || page !== 'lobby') {
     releaseTouch()
     keys.clear()
+    boost.clear()
   }
   $('pending').hidden = true
   const playing = view === 'race'
@@ -232,6 +235,7 @@ function online() {
     offline(joined) {
       if (!joined) networkId = null
       if (solo) return
+      if (page === 'race') boost.clear(true)
       if (joined && page !== 'race') toast('Connection lost. Reconnecting…')
       else if (!joined) id = null
     }
@@ -479,6 +483,9 @@ const pad = createGamepad({
   change(use) {
     if (page === 'race') send('input', { ...input(), use })
   },
+  disconnected() {
+    if (boost.clear(true) && page === 'race') send('input', input())
+  },
   start: raceMenu,
   back: menuBack,
   look: (dx, dy, zoom) => {
@@ -491,27 +498,29 @@ const pad = createGamepad({
 
 function input() {
   const held = new Set(keys.values())
-  return driveBindings(
+  return boost.read(
     pad.mix({
       steer: Number(held.has('right')) - Number(held.has('left')),
       gas: held.has('gas') || (mobile.matches && !held.has('brake')),
       brake: held.has('brake'),
       drift: held.has('drift'),
       boost: held.has('boost')
-    }),
-    settings
+    })
   )
 }
-function press(key, down, physical) {
+function press(key, down, physical, canceled) {
   if (!key) return
   if (down) keys.set(physical, key)
   else keys.delete(physical)
+  if (canceled && key === 'boost') boost.clear(true)
   if (page === 'race') send('input', { ...input(), use: down && key === 'use' })
 }
 const releaseTouch = touchButtons($('touch'), boostCaption(settings), press)
+hud.boostLabel(boostCaption(settings), settings.tapBoost)
 function clearInputs() {
   releaseTouch()
   keys.clear()
+  boost.clear()
   pad.clear()
   if (page === 'race') send('input', input())
 }
@@ -529,6 +538,7 @@ window.addEventListener('keydown', e => {
     e.preventDefault()
     return
   }
+  if (e.repeat && settings.tapBoost && map[e.code] === 'boost') return
   if (e.code === 'Escape') {
     e.preventDefault()
     if (e.repeat) return

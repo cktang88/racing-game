@@ -3,7 +3,7 @@ const options = {
   camera: { chase: 'Chase', close: 'Low', wide: 'Wide' },
   reducedMotion: { false: 'Full', true: 'Reduced' },
   vibration: { true: 'On', false: 'Off' },
-  pairDrift: { false: 'Boost only', true: 'Boost + Drift' }
+  pairDrift: { false: 'Boost only', true: 'Hold both', tap: 'Tap both' }
 }
 const labels = {
   quality: 'Graphics',
@@ -30,6 +30,7 @@ export function preferences(raw, calm = false) {
     const value = data?.[key]
     settings[key] = typeof value === typeof fallback && Object.hasOwn(options[key], value) ? value : fallback
   }
+  settings.tapBoost = settings.pairDrift && data?.tapBoost === true
   return settings
 }
 
@@ -38,7 +39,10 @@ export function updatePreference(settings, key, value) {
     if (!Number.isFinite(Number(value))) return false
     settings[key] = level(Number(value) / 100, settings[key])
   } else if (Object.hasOwn(options, key) && Object.hasOwn(options[key], value)) {
-    settings[key] = typeof settings[key] === 'boolean' ? value === 'true' : value
+    if (key === 'pairDrift') {
+      settings.tapBoost = value === 'tap'
+      settings.pairDrift = settings.tapBoost || value === 'true'
+    } else settings[key] = typeof settings[key] === 'boolean' ? value === 'true' : value
   } else return false
   return true
 }
@@ -50,6 +54,36 @@ export function driveBindings(state, settings) {
   return state
 }
 
+// Read the merged buttons before applying Pair Drift. A held key, a
+// second finger or repeated prediction and network polls are one press.
+export function boostControl(settings, changed) {
+  let held = false,
+    pressed = false
+
+  function set(value) {
+    if (value === held) return
+    held = value
+    changed(held)
+  }
+  // A canceled pointer or disconnected controller may still share
+  // the button with a held key. Wait for release before accepting a tap.
+  function clear(keepPressed = false) {
+    const latched = held
+    if (!keepPressed) pressed = false
+    set(false)
+    return latched
+  }
+  function read(state) {
+    if (!settings.tapBoost) return driveBindings(state, settings)
+    if (state.boost && !pressed) set(!held)
+    pressed = state.boost
+    // Braking suspends both paired actions. An independent drift input
+    // remains available and the driver's next tap can cancel while braking.
+    return driveBindings({ ...state, boost: held && !state.brake }, settings)
+  }
+  return { read, clear }
+}
+
 export function boostCaption(settings) {
   return settings.pairDrift ? 'Boost + Drift' : 'Boost'
 }
@@ -59,11 +93,12 @@ export function preferencesPanel(values, muted, device, renderer) {
     const number = Math.round(values[key] * 100)
     return `<label class="level-setting"><b>${title}</b><input id="mix-${key}" aria-label="${title}" type="range" min="0" max="100" step="1" value="${number}" data-setting="${key}" style="--level:${number}%"><output for="mix-${key}">${number}%</output></label>`
   }
+  const selected = key => (key === 'pairDrift' && values.tapBoost ? 'tap' : String(values[key]))
   const selector = key => `<div class="select-setting" role="group" aria-label="${labels[key]}">
     <b>${labels[key]}</b><div>${Object.entries(options[key])
       .map(
         ([value, title]) =>
-          `<button data-setting="${key}" value="${value}" aria-pressed="${String(values[key]) === value}">${title}</button>`
+          `<button data-setting="${key}" value="${value}" aria-pressed="${selected(key) === value}">${title}</button>`
       )
       .join('')}</div></div>`
   return `<h2>Settings</h2><section class="race-settings">
@@ -74,7 +109,8 @@ export function preferencesPanel(values, muted, device, renderer) {
     <p>Reduced motion steadies the camera and disables speed blur. Maximum graphics can slow older devices.</p>
     <h3>Controls</h3>
     ${selector('pairDrift')}
-    <p>Boost + Drift binds both actions to Boost. Hold through a bend and straighten for a burst. Drift still works on its own.</p>
+    <p>Choose <b>Hold both</b> for Boost + Drift on one button. Turn to charge boost. Straighten for a burst.</p>
+    <p>With <b>Tap both</b>, tap Boost once to hold both actions. Tap again to release. Braking pauses them. The race menu releases them.</p>
     ${selector('vibration')}
     <p>Left stick or D-pad to steer. Hold RT to push, LT to brake. A boosts, X drifts and B or a bumper uses the pickup. Start opens the race menu.</p>
     <div class="setup-actions"><button data-act="defaults">Restore defaults</button><button data-act="close">Done</button></div>

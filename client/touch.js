@@ -10,12 +10,12 @@ export function touchButtons(root, boost, press) {
     boost
   }
   const held = new Map()
-  function release({ pointerId: id }) {
+  function release({ pointerId: id, type }) {
     const button = held.get(id)
     if (!button) return
     held.delete(id)
     if (![...held.values()].includes(button)) button.removeAttribute('data-pressed')
-    press(button.className, false, id)
+    press(button.className, false, id, type !== 'pointerup')
   }
   for (const [key, label] of Object.entries(controls)) {
     const b = document.createElement('button')

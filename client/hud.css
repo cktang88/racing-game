@@ -631,6 +631,12 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
     --pedal: #005d77ed;
     --light: #60ecff;
   }
+  #touch .boost[aria-pressed='true'] {
+    --pedal: #54efff;
+    --light: white;
+    color: #07172a;
+    text-shadow: none;
+  }
   #touch button[data-pressed] {
     --light: white;
     --pedal: #fff;

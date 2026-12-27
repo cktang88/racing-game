@@ -502,3 +502,23 @@ test('a clipped roster still visits every entrant between Copy link and Start ra
     press()
   }
 })
+
+test('disconnect and controller handoff release a latched action even with no button down', () => {
+  let resets = 0
+  const { devices, step, press } = fixture({ disconnected: () => resets++ })
+  press(0)
+  press()
+  const second = device('second')
+  devices.push(second)
+  step()
+  assert.equal(resets, 0)
+  second.set(0)
+  assert.equal(step().boost, true)
+  assert.equal(resets, 1)
+  second.set()
+  step()
+  devices.fill(null)
+  step()
+  step()
+  assert.equal(resets, 2)
+})

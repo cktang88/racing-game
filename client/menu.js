@@ -175,7 +175,7 @@ export function lobby(room, id, selected = id) {
       <ol class="book" aria-label="Drivers in this room">${drivers.join('')}</ol>
     </div>
     ${host ? primary('start', room.quick ? 'Start now' : 'Start race') : '<p class="standby">Waiting for the host to start</p>'}
-    <p class="grid-tip">Hold Boost and Drift together. Turn in, then straighten for a burst.</p>
+    <p class="grid-tip">Drift through bends to charge boost. Straighten for a burst.</p>
   </section><aside class="grid-power" aria-live="polite" ${count === 1 ? 'hidden' : ''}></aside>`)
   const list = main.querySelector('.entrants ol')
   list.querySelectorAll('button').forEach((button, i) => {
@@ -238,7 +238,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
       exit: () =>
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${btn('close', 'Keep racing', 'action hot')}${btn('settings', 'Settings', 'action')}${btn('leave', 'Leave race', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">
-      <p>Your car accelerates automatically. <span class="touch-note">Touch drivers have full throttle. Hold a direction, tap Item to fire or hold Boost to pass.</span> Cut inside, slipstream behind a rival, then boost past.</p>
+      <p>Your car accelerates automatically. <span class="touch-note">Touch drivers have full throttle. Hold a direction and tap Item to fire. Choose <b>Tap both</b> in Settings to free your thumb for items.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[
         ['A / D', 'Steer'],
         ['W / S', 'Push / brake'],
@@ -249,7 +249,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
       ]
         .map(([k, v]) => `<div><kbd>${k}</kbd> ${v}</div>`)
         .join('')}</div>
-      <p>Arrow keys also work. Hold Boost and Drift together. Turn into a bend, then straighten for a burst. To use one button, choose <b>Boost + Drift</b> in Settings.</p>
+      <p>Arrow keys also work. Turn into a bend with Drift to charge boost. Straighten when you see <b>Drift charged</b> for a burst. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
       <p>Follow cyan strips for speed. Take yellow ramps to clear mud and standing water.</p>
       <p>Gamepad controls use the left stick or D-pad to steer, RT to push and LT to brake. Press A for boost, X to drift and B or a bumper to fire.</p>
       ${Object.entries(ITEMS)

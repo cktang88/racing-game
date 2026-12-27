@@ -5,6 +5,7 @@ import {
   updatePreference,
   preferencesPanel,
   driveBindings,
+  boostControl,
   boostCaption
 } from '../client/preferences.js'
 import { frameBudget, sceneScale } from '../client/frame-budget.js'
@@ -124,4 +125,58 @@ test('ultra resolves multiple geometry samples within the pixel and adapter limi
       if (k > 1) assert.ok(k * k * w * h <= 4800000)
     }
   }
+})
+
+test('tap both is opt-in, persisted and leaves existing Boost bindings unchanged', () => {
+  assert.equal(preferences(null).tapBoost, false)
+  assert.equal(preferences('{"pairDrift":true}').tapBoost, false)
+  assert.equal(preferences('{"tapBoost":true}').tapBoost, false)
+  assert.equal(preferences('{"pairDrift":true,"tapBoost":"true"}').tapBoost, false)
+  const saved = preferences(null)
+  assert.ok(updatePreference(saved, 'pairDrift', 'tap'))
+  const settings = preferences(JSON.stringify(saved))
+  assert.equal(settings.tapBoost, true)
+  assert.equal(settings.pairDrift, true)
+  const html = preferencesPanel(settings, false, 'webgl', 'gpu')
+  assert.match(html, /value="tap" aria-pressed="true"/)
+  assert.match(html, /data-setting="pairDrift" value="true" aria-pressed="false"/)
+  for (const mode of ['true', 'false']) {
+    assert.ok(updatePreference(settings, 'pairDrift', mode))
+    assert.equal(settings.pairDrift, mode === 'true')
+    assert.equal(settings.tapBoost, false)
+  }
+})
+
+test('tap both tracks deliberate presses, pauses during braking and exactly matches held input', async () => {
+  const { createRace, stepRace } = await import('../shared/sim.js')
+  const make = () => createRace([{ id: 'me', model: 'flow', power: 'flow' }], 'lido')
+  const tap = make(),
+    manual = make()
+  for (const race of [tap, manual]) Object.assign(race.cars[0], { s: 124, v: 54, x: -1 })
+  const events = []
+  const settings = preferences('{"pairDrift":true,"tapBoost":true}')
+  const control = boostControl(settings, value => events.push(value))
+  for (let tick = 0; tick < 280; tick++) {
+    const boost = (tick >= 4 && tick < 9) || tick === 140 || tick === 154 || tick === 230
+    const brake = (tick >= 64 && tick < 73) || (tick >= 130 && tick < 151)
+    const drift = tick >= 220
+    const state = Object.freeze({ boost, brake, drift, steer: tick < 44 ? 0.73 : 0, gas: !brake })
+    if (tick === 200) assert.equal(control.clear(), true)
+    const on = ((tick >= 4 && tick < 140) || (tick >= 154 && tick < 200) || tick >= 230) && !brake
+    const expected = { ...state, boost: on, drift: drift || on }
+    for (let poll = 0; poll < 4; poll++) assert.deepEqual(control.read(state), expected)
+    stepRace(tap, { me: control.read(state) })
+    stepRace(manual, { me: expected })
+  }
+  control.clear()
+  assert.equal(control.clear(), false)
+  assert.deepEqual(events, [true, false, true, false, true, false])
+  const held = { boost: true }
+  assert.equal(control.read(held).boost, true)
+  control.clear(true)
+  assert.equal(control.read(held).boost, false)
+  assert.equal(control.read({ boost: false }).boost, false)
+  assert.equal(control.read(held).boost, true)
+  assert.deepEqual(tap.cars, manual.cars)
+  assert.ok(tap.cars[0].stats.drifts > 0)
 })

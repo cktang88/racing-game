@@ -18,7 +18,7 @@ A rear-view arcade racer for one to eight drivers. Run two laps of Costa Lido, a
 | Use the current pickup | E or Enter |
 | Leave race prompt | Esc |
 
-Hold **Boost and Drift** through a bend and straighten for a burst. Turn on **Settings → Controls → Boost + Drift** to send both commands with Shift, gamepad A or the touch Boost button. You can still drift without spending charge. Both bindings use the same racing rules.
+Turn into a bend with **Drift** to recharge. When **Drift charged** appears, straighten for a burst. In **Settings → Controls**, choose **Hold both** to pair Boost with Drift on Shift, gamepad A or the touch Boost button. **Tap both** keeps them held until the next tap so you can steer and use an item. Braking pauses both commands. Opening the race menu releases them. You can still drift separately without spending charge. Every binding uses the same racing rules.
 
 Touch controls support multiple fingers and use full throttle unless braking. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
 

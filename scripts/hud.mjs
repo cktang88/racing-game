@@ -218,11 +218,26 @@ function displays() {
     if (value('itemName') !== data.name || !el('itemIcon').querySelector('img') || !value('instruction'))
       errors.push(item)
   }
+  const button = document.querySelector('#touch .boost')
+  hud.boostLabel('Boost + Drift', true, true)
+  if (value('boostAction') !== 'Boost held' || button.getAttribute('aria-pressed') !== 'true')
+    errors.push('latched boost')
+  hud.boostLabel('Boost + Drift', true)
+  hud.update(race, me, -121)
+  if (value('status') !== 'Tap Boost once') errors.push('tap prompt')
+  if (value('boostAction') !== 'Boost + Drift' || button.getAttribute('aria-pressed') !== 'false')
+    errors.push('released boost')
   for (const action of ['Boost', 'Boost + Drift']) {
     hud.boostLabel(action)
+    if (button.hasAttribute('aria-pressed')) errors.push('stale boost state')
     if (value('boostAction') !== action || document.querySelector('#touch .boost').textContent !== action)
       errors.push('paired action')
   }
+  hud.update(race, me, -110, true)
+  if (value('status') !== 'X to drift') errors.push('controller drift prompt')
+  hud.update(race, me, -105)
+  const hint = matchMedia('(pointer: coarse)').matches ? 'Drift for boost' : 'Space to drift'
+  if (value('status') !== hint) errors.push('drift prompt')
   draw({ item: null })
   if (!el('item').hidden || document.querySelector('#touch[data-loaded]')) errors.push('empty pickup')
   for (const [power, data] of Object.entries(POWERS)) {
