@@ -2,8 +2,7 @@ import { tireEffects } from './effects.js'
 import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
 import * as T from 'three'
 import { trackFor } from '../shared/track.js'
-import { marks } from './pickups.js'
-import { ITEMS } from '../shared/sim.js'
+import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
 import { createStage } from './stage.js'
 import { weaponEffects } from './weapon-effects.js'
@@ -13,32 +12,6 @@ import { texture } from './textures.js'
 const PI = Math.PI,
   { sin, cos } = Math
 const here = (mesh, p, h = 0) => mesh.position.set(p.x, p.y + h, p.z)
-function icon(type) {
-  const color = ITEMS[type].color
-  const map = texture(256, 256, c => {
-    c.translate(128, 128)
-    c.fillStyle = '#0c2035'
-    c.strokeStyle = color
-    c.lineWidth = 11
-    c.shadowColor = color
-    c.shadowBlur = 15
-    c.beginPath()
-    c.moveTo(0, -106)
-    c.lineTo(106, 0)
-    c.lineTo(0, 106)
-    c.lineTo(-106, 0)
-    c.closePath()
-    c.fill()
-    c.stroke()
-    c.shadowBlur = 0
-    c.fillStyle = '#fff'
-    c.scale(4.48, 4.48)
-    c.translate(-12, -12)
-    c.fill(new Path2D(marks[type]), 'evenodd')
-  })
-  return new T.SpriteMaterial({ map, transparent: true, depthWrite: false })
-}
-
 function makeCar(c, detailed) {
   const { color, power, chassis, aero, finishStyle, livery, decal } = c
   const model = createCar(color, detailed, c.model ?? power, chassis, aero, finishStyle, livery, decal)
@@ -128,11 +101,7 @@ export function createWorld(canvas, gpu) {
   resize()
   window.addEventListener('resize', resize)
   const focus = new T.Vector3()
-  const shapes = Object.fromEntries(Object.keys(ITEMS).map(type => [type, icon(type)]))
-  const ring = new T.TorusGeometry(0.95, 0.07, 5, 32)
-  const rings = Object.fromEntries(
-    Object.entries(ITEMS).map(([k, v]) => [k, new T.MeshBasicMaterial({ color: v.color })])
-  )
+  const stands = collectibleStand()
   const bubble = new T.SphereGeometry(1, 24, 16)
   const shield = new T.ShaderMaterial({
     name: 'shield',
@@ -226,14 +195,7 @@ export function createWorld(canvas, gpu) {
       return model
     })
     pickups = race.pickups.map(p => {
-      const container = new T.Group()
-      here(container, sample(p.s, p.x))
-      const sprite = new T.Sprite(shapes[p.type])
-      sprite.scale.setScalar(3.1)
-      const halo = new T.Mesh(ring, rings[p.type])
-      halo.rotation.x = PI / 2
-      halo.position.y = 0.13
-      container.add(sprite, halo)
+      const container = stands.create(p, sample(p.s, p.x))
       game.add(container)
       return container
     })
@@ -312,14 +274,13 @@ export function createWorld(canvas, gpu) {
       const d = signedGap(p.s - me.s)
       obj.visible = d > 0 && d < 170 && !p.cooldown
       if (!obj.visible) continue
-      obj.children[0].scale.setScalar(Math.min(3.1, (d + 7) * Math.tan((camera.fov * PI) / 360) * 0.27))
-      obj.children[0].position.y = 1.6 + sin(t * 3 + p.id) * 0.16
+      const size = stands.update(obj, p, t, d, camera.fov, scale)
       if (d > 90) continue
       temp.copy(obj.position)
       temp.y += obj.children[0].position.y
       temp.applyMatrix4(camera.matrixWorldInverse)
       if (temp.z >= 0) continue
-      const r = (0.25 * innerHeight * obj.children[0].scale.x * camera.projectionMatrix.elements[5]) / -temp.z
+      const r = (0.598 * innerHeight * size * camera.projectionMatrix.elements[5]) / -temp.z
       temp.applyMatrix4(camera.projectionMatrix)
       occupied.push({ x: (temp.x + 1) * innerWidth * 0.5, y: (1 - temp.y) * innerHeight * 0.5, w: r, h: r })
     }

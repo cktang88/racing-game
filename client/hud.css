@@ -137,10 +137,11 @@
   border-left: 0.22em solid var(--item);
   box-shadow: 0 0.24em 0.65em #0813262e;
 }
-.rh-item svg {
-  width: 1.18em;
-  height: 1.18em;
-  margin-left: 0.32em;
+.rh-item img {
+  display: block;
+  width: 2.24em;
+  height: 2.24em;
+  margin: -0.42em 0 -0.42em 0.14em;
   color: var(--item);
   filter: drop-shadow(0 0 0.3em color-mix(in srgb, var(--item) 48%, transparent));
 }

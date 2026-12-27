@@ -673,6 +673,16 @@ function wave(body, light, pink) {
   ])
 }
 
+const shapes = { bolt, volley, siphon, mine, wave }
+// The road collectables show the same hardware at a larger presentation scale.
+export function projectileGeometry(type) {
+  const disc = type === 'mine' || type === 'wave'
+  const body = surface(disc),
+    light = surface(disc, true)
+  shapes[type](body, light, ITEMS[type].color)
+  return [body.geometry(), light.geometry()]
+}
+
 export function weaponModels(group) {
   const map = detailMap()
   const shell = new T.MeshStandardMaterial({
@@ -686,14 +696,11 @@ export function weaponModels(group) {
   const leds = new T.MeshBasicMaterial({ map, vertexColors: true, toneMapped: false })
   const batches = {}
   const meshes = []
-  for (const [type, make] of Object.entries({ bolt, volley, siphon, mine, wave })) {
-    const disc = type === 'mine' || type === 'wave'
-    const body = surface(disc),
-      light = surface(disc, true)
-    make(body, light, ITEMS[type].color)
+  for (const type of Object.keys(shapes)) {
     const pair = []
+    const [body, light] = projectileGeometry(type)
     for (const layer of [body, light]) {
-      const mesh = new T.InstancedMesh(layer.geometry(), layer === body ? shell : leds, 48)
+      const mesh = new T.InstancedMesh(layer, layer === body ? shell : leds, 48)
       mesh.name = ITEMS[type].name + (layer === body ? ' · shell' : ' · lights')
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       mesh.visible = mesh.frustumCulled = false

@@ -163,12 +163,13 @@ dialog[data-screen='abilities'] {
   align-items: center;
 }
 .book-item b,
-.book-item svg {
+.book-item img {
   color: var(--item);
 }
-.book-item svg {
-  flex: 0 0 1.8em;
-  height: 1.8em;
+.book-item img {
+  flex: 0 0 3em;
+  width: 3em;
+  height: 3em;
 }
 
 dialog[open]:is([data-screen='help'], [data-screen='abilities'], [data-screen='circuits']) {
