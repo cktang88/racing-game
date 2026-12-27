@@ -1,6 +1,6 @@
 // All sounds use the Web Audio clock. Only unlock() needs a user gesture.
 export function createAudio() {
-  let ctx, master, noise, motor, wind, tires
+  let ctx, master, noise, motor, wind, tires, exhaust, exhaustGain
   let muted = false, turbo = false, gear = 0
   const shiftAt = [13, 23, 34, 46, 60, 78]
 
@@ -47,6 +47,18 @@ export function createAudio() {
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
 
       // Uneven exhaust pulses with a strong fourth harmonic for the engine whine.
+      // The recording carries the exhaust texture. Keep a synthesized
+      // harmonic bed while the loop decodes or if the network is slow.
+      exhaustGain = ctx.createGain()
+      exhaustGain.gain.value = 0
+      exhaustGain.connect(master)
+      fetch('/motor.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
+        exhaust=ctx.createBufferSource()
+        exhaust.buffer=buffer
+        exhaust.loop=true
+        exhaust.connect(exhaustGain)
+        exhaust.start()
+      }).catch(()=>{})
       motor = voice('sine')
       const spectrum = Float32Array.of(0, 0.76, 0.51, 0.25, 0.93, 0.21, 0.18, 0.07, 0.39, 0.1, 0.09, 0, 0.17)
       motor.input.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(spectrum.length), spectrum))
@@ -103,7 +115,12 @@ export function createAudio() {
     const load = Math.min(1, speed / 58)
     const revs = Math.max(0, Math.min(1.12, speed / shiftAt[gear]))
     motor.pitch.setTargetAtTime(32 + revs * 91 + (boosting ? 12 : 0), now, 0.075)
-    motor.level.setTargetAtTime(0.095 + load * 0.09, now, 0.09)
+    if (exhaust) {
+      const rpm=gear===0?revs:.52+Math.max(0,revs-.58)*1.05
+      exhaust.playbackRate.setTargetAtTime(.44+rpm*.85+(boosting?.09:0),now,.07)
+      exhaustGain.gain.setTargetAtTime(.21+load*.34,now,.1)
+    }
+    motor.level.setTargetAtTime((0.095 + load * 0.09)*(exhaust?.46:1), now, 0.09)
     wind.pitch.setTargetAtTime(370 + load * 450 + (boosting ? 1150 : 0), now, 0.14)
     wind.level.setTargetAtTime(load * (boosting ? 0.26 : 0.095), now, 0.12)
     tires.pitch.setTargetAtTime(960 + load * 670 + Math.sin(now * 27) * 130, now, 0.025)
@@ -115,6 +132,7 @@ export function createAudio() {
   function stop() {
     if (!ctx) return
     for (const layer of [motor, wind, tires]) layer.level.setTargetAtTime(0, ctx.currentTime, 0.08)
+    exhaustGain.gain.setTargetAtTime(0,ctx.currentTime,.06)
     gear = 0
     turbo = false
   }

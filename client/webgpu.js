@@ -22,11 +22,14 @@ function skyMaterial(source) {
   const clock = uniform(0).onFrameUpdate(() => source.uniforms.time.value)
   const d = positionLocal.normalize()
   const angle = d.x.atan(d.z.negate())
-  const uv = vec2(angle.mul(0.31831).add(0.91).fract(), d.y.clamp(-1, 1).asin().mul(0.81).add(0.469))
+  const uv = vec2(angle.mul(0.31831).add(0.945).fract(), d.y.clamp(-1, 1).asin().mul(0.81).add(0.469))
   const water = smoothstep(0, 0.16, d.y.negate())
   const swell = uv.yx.mul(vec2(570, 110)).add(clock.mul(0.92)).sin()
   const ripple = swell.add(swell.yx.mul(8).add(uv.mul(490)).add(clock.mul(1.7)).sin())
-  sky.colorNode = texture(source.uniforms.pano.value, uv.add(ripple.mul(water).mul(0.00095)).clamp()).rgb
+  const base = uv.add(ripple.mul(water).mul(0.00095)).clamp().mul(vec2(0.94, 1))
+  const edge = texture(source.uniforms.pano.value, base.add(vec2(0.94,0))).level(0)
+  const main = texture(source.uniforms.pano.value, base).level(0)
+  sky.colorNode = mix(edge.rgb, main.rgb, smoothstep(0, 0.06, base.x))
   return sky
 }
 

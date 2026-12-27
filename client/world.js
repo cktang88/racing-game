@@ -1,3 +1,4 @@
+import { tireEffects } from './effects.js'
 import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
 import * as T from 'three'
 import { sample, LENGTH } from '../shared/track.js'
@@ -84,6 +85,7 @@ export function createWorld(canvas,gpu) {
   addScenery(scene)
   const game=new T.Group()
   scene.add(game)
+  const particles=tireEffects(scene)
 
   let scale=1, driving=false, invalid=true, lastOrbit, lastEdit, lastMap
   function resize(){
@@ -126,6 +128,7 @@ export function createWorld(canvas,gpu) {
   const tagLayer=document.getElementById('tags')
   function setup(race,id) {
     game.clear()
+    particles.reset()
     tagLayer.replaceChildren()
     for(const car of cars) car.userData.dispose()
     labels=[]
@@ -221,6 +224,7 @@ export function createWorld(canvas,gpu) {
       model.rotation.set(p.pitch+c.tilt,-p.heading-slip,0,'YXZ')
       model.userData.update(dt,c.v,c.steer,c.boosting,c.braking)
       animateChassis(model,c,p,dt)
+      particles.tick(c,model,dt)
       model.userData.field.visible=c.shield>0
       model.userData.shadow.visible=c.lift<.3
       if(!mine && gap>1 && gap<56) {
@@ -235,6 +239,7 @@ export function createWorld(canvas,gpu) {
         label.style.opacity=Math.min(1,(56-gap)/14)
       }
     }
+    particles.render(dt,camera)
     for(const p of race.pickups) {
       const obj=pickups[p.id]
       const d=signedGap(p.s-me.s)
@@ -266,6 +271,7 @@ export function createWorld(canvas,gpu) {
 
   function render(dt,race,me,editing=false) {
     if(driving!==!!race){
+      if(!race)particles.reset()
       driving=!!race
       budget=count=0
       if(software) {scale=1; resize()}

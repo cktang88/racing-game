@@ -24,8 +24,8 @@ function paintRoad(c,w,h) {
     const x=w*(lane+.052*wheel), r=w*.042
     const g=c.createLinearGradient(x-r,0,x+r,0)
     g.addColorStop(0,'#10142000')
-    g.addColorStop(.45,'#10142050')
-    g.addColorStop(.6,'#10142048')
+    g.addColorStop(.45,'#10142037')
+    g.addColorStop(.6,'#10142031')
     g.addColorStop(1,'#10142000')
     c.fillStyle=g
     c.fillRect(x-r,0,r*2,h)
@@ -84,11 +84,14 @@ function addSea(scene) {
     void main() {
       vec3 d=normalize(dir);
       float a=atan(d.x,-d.z);
-      vec2 uv=vec2(fract(a*.31831+.91),.469+asin(clamp(d.y,-1.,1.))*.81);
+      vec2 uv=vec2(fract(a*.31831+.945),.469+asin(clamp(d.y,-1.,1.))*.81);
       float water=smoothstep(.0,.16,-d.y);
       vec2 swell=sin(vec2(uv.y*570.,uv.x*110.)+time*.92);
       uv+=water*.00095*(swell+sin(swell.yx*8.+uv*490.+time*1.7));
-      vec3 c=texture2D(pano,clamp(uv,0.,1.)).rgb;
+      // Crossfade the ends of the panorama, including its mip derivative.
+      vec2 base=vec2(uv.x*.94,clamp(uv.y,0.,1.));
+      vec3 c=mix(textureLod(pano,base+vec2(.94,0.),0.).rgb,
+                 textureLod(pano,base,0.).rgb,smoothstep(0.,.06,base.x));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
