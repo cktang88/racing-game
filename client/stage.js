@@ -107,11 +107,12 @@ export function createStage(scene, skyLight, sun, software) {
     else if (desert) direction.fromArray(CALDERA_SUN)
     else direction.fromArray(LIDO_SUN)
   }
-  function update(dt, focus, camera, race, me, scale = 1) {
+  function update(dt, focus, camera, race, me, scale = 1, calm = false) {
     time.value += dt
     animate?.(time.value, dt, camera, scale)
     group.userData.signals(race?.gridTicks, camera, time.value)
     group.userData.gravel?.(camera)
+    group.userData.runway(time.value, calm)
     sun.target.position.copy(focus)
     sun.position.copy(direction).add(focus)
     if (reflections) {

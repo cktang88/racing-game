@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { launchers } from './launchers.js'
 import { gridSlots } from '../shared/surfaces.js'
 import { texture } from './textures.js'
 import { roadSections } from './ribbons.js'
@@ -208,68 +209,8 @@ export function buildDeck(track, strip, light) {
   check.map.repeat.x = 8
   strip(check, -8.54, 8.54, 0.025, 0.025, -0.6, 0.6)
 }
-function arrows(c, w, h, color) {
-  c.fillStyle = '#131b24'
-  c.fillRect(0, 0, w, h)
-  for (let i = 0; i < 2; i++) {
-    c.fillStyle = '#465064'
-    const x = i ? w - 33 : 0
-    c.fillRect(x, 0, 33, h)
-    c.fillStyle = '#b9c9ce'
-    c.fillRect(x + 12, 0, 9, h)
-    for (let j = 0; j < 12; j++) {
-      c.fillStyle = '#16191b'
-      c.fillRect(x, (j * h) / 12, 33, 5)
-      c.fillStyle = color
-      c.fillRect(x + 6, (j * h) / 12 + 14, 21, h / 12 - 20)
-    }
-  }
-  for (let i = 0; i < 3; i++) {
-    const y = (i * h) / 3
-    c.fillStyle = i === 0 ? '#ffffff' : color
-    c.beginPath()
-    c.moveTo(49, y + h * 0.145)
-    for (const p of [
-      [w / 2, y + 22],
-      [w - 49, y + h * 0.145],
-      [w - 49, y + h * 0.29],
-      [w / 2, y + h * 0.17],
-      [49, y + h * 0.29]
-    ])
-      c.lineTo(...p)
-    c.shadowColor = color
-    c.shadowBlur = 13
-    c.fill()
-    c.shadowBlur = 0
-  }
-  grain(c, w, h, 12500)
-}
-
 export function roadFeatures(track, strip, owner, light) {
-  const boost = flat(texture(384, 768, (c, w, h) => arrows(c, w, h, '#22edff')))
-  const ramp = flat(texture(384, 768, (c, w, h) => arrows(c, w, h, '#ffb627')))
-  const metal = lit(
-    texture(128, 512, (c, w, h) => {
-      c.fillStyle = '#273648'
-      c.fillRect(0, 0, w, h)
-      for (let i = 0; i < 12; i++) {
-        c.fillStyle = '#ffb73b'
-        c.beginPath()
-        c.moveTo(12, i * 44)
-        c.lineTo(w - 12, i * 44 + 25)
-        c.lineTo(w - 12, i * 44 + 42)
-        c.lineTo(12, i * 44 + 17)
-        c.fill()
-      }
-      grain(c, w, h, 3900)
-    })
-  )
-  for (const { s, x } of track.pads) strip(boost, x - 1.6, x + 1.6, 0.041, 0.041, s - 4, s + 4, 1, 0.78)
-  const climb = t => t * 1.7 + 0.04
-  for (const { s, x } of track.ramps) {
-    strip(ramp, x - 2.1, x + 2.1, climb, climb, s - 12, s, 1, 0.84)
-    for (const d of [-2.1, 2.1]) strip(metal, x + d, x + d, -0.02, climb, s - 12, s)
-  }
+  owner.userData.runway = launchers(owner, track, strip, light)
   if (track.id !== 'nami') {
     owner.userData.gravel = looseSurface(owner, track, light)
     return

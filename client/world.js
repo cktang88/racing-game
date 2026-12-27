@@ -420,7 +420,7 @@ export function createWorld(canvas, gpu) {
     invalid = false
     if (race) drive(race, me, stage.elapsed, dt)
     else garage(stage.elapsed, dt, editing)
-    stage.update(dt, focus, camera, race, me, scale)
+    stage.update(dt, focus, camera, race, me, scale, calm)
     optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race)
     if (gpu) gpu.render(scene, camera, dt, optics)
     else film(scene, camera, optics, scale)
