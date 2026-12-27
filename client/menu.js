@@ -201,14 +201,15 @@ export function modal(key, driver, room, records, setup, muted, session) {
       <div class="bindings">${[
         ['A / D', 'Steer'],
         ['W / S', 'Push / brake'],
-        ['Shift', 'Boost'],
+        ['Shift', setup?.pairDrift ? 'Boost + Drift' : 'Boost'],
         ['Space', 'Drift'],
         ['E', 'Use pickup'],
         ['Esc', 'Pause / menu']
       ]
         .map(([k, v]) => `<div><kbd>${k}</kbd> ${v}</div>`)
         .join('')}</div>
-      <p>Arrow keys also work. Hold drift and steer into a bend, then release for a burst. Look for cyan boost strips and jump yellow ramps to clear mud.</p>
+      <p>Arrow keys also work. Hold Boost and Drift together. Turn into a bend, then straighten for a burst. To use one button, choose <b>Boost + Drift</b> in Settings.</p>
+      <p>Follow cyan strips for speed. Take yellow ramps to clear mud and standing water.</p>
       <p>Gamepad controls use the left stick or D-pad to steer, RT to push and LT to brake. Press A for boost, X to drift and B or a bumper to fire.</p>
       ${Object.entries(ITEMS)
         .map(

@@ -18,6 +18,8 @@ A rear-view arcade racer for one to eight drivers. Run two laps of Costa Lido, a
 | Use the current pickup | E or Enter |
 | Leave race prompt | Esc |
 
+Hold **Boost and Drift** through a bend and straighten for a burst. Turn on **Settings → Controls → Boost + Drift** to send both commands with Shift, gamepad A or the touch Boost button. You can still drift without spending charge. Both bindings use the same racing rules.
+
 Touch controls support multiple fingers and use full throttle unless braking. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
 
 **First lap tip** — Move right for the first cyan boost strip. The first three pickups offer a forward bolt, a mine to drop behind you and a shield. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.

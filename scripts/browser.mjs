@@ -23,22 +23,31 @@ async function player(width, height) {
   p.on('console', msg => {
     if (msg.type() === 'error') errors.push(msg.text())
   })
-  p.link = await relay(url, msg => {
-    if (['grid', 'restored', 'results'].includes(msg.type)) console.log(width, msg.type, p.frames)
-    if (msg.type === 'error') errors.push(msg.message)
-    if (msg.type === 'restored') p.restored = msg.id
-    if (msg.type === 'lobby') p.lobby = msg.players
-    if (msg.type === 'grid') {
-      p.grid ??= msg.race.cars
-      p.currentGrid = msg.race.cars
+  p.link = await relay(
+    url,
+    msg => {
+      if (['grid', 'restored', 'results'].includes(msg.type)) console.log(width, msg.type, p.frames)
+      if (msg.type === 'error') errors.push(msg.message)
+      if (msg.type === 'restored') p.restored = msg.id
+      if (msg.type === 'lobby') p.lobby = msg.players
+      if (msg.type === 'grid') {
+        p.grid ??= msg.race.cars
+        p.currentGrid = msg.race.cars
+      }
+      if (msg.type === 'results') p.results = msg.cars
+      if (msg.type === 'frame') {
+        p.frames++
+        if (msg.cars.some(c => c.boosting && !c.bot)) p.boosted = true
+        if (msg.cars[1].steer > 0.4) p.turned = true
+      }
+    },
+    input => {
+      if (input.boost) {
+        if (input.drift) p.paired = true
+        else p.onlyBoost = true
+      }
     }
-    if (msg.type === 'results') p.results = msg.cars
-    if (msg.type === 'frame') {
-      p.frames++
-      if (msg.cars.some(c => c.boosting && !c.bot)) p.boosted = true
-      if (msg.cars[1].steer > 0.4) p.turned = true
-    }
-  })
+  )
   relays.push(p.link)
   p.frames = 0
   await p.goto(p.link.url, { waitUntil: 'domcontentloaded' })
@@ -65,6 +74,12 @@ try {
   await mkdir('artifacts', { recursive: true })
   const [a, b] = await Promise.all([player(960, 600), player(390, 844)])
   await Promise.all([shot(a, 'lobby-desktop'), shot(b, 'lobby-mobile')])
+  await act(b, 'settings')
+  const paired = b.locator('[data-setting="pairDrift"][value=true]')
+  await paired.click()
+  assert.equal(await paired.getAttribute('aria-pressed'), 'true')
+  await b.locator('.setup-actions [data-act="close"]').click()
+  assert.equal(await b.locator('#touch .boost').textContent(), 'Boost + Drift')
   await act(b, 'garage')
   await act(b, 'chassis+')
   await act(b, 'wheelStyle+')
@@ -125,6 +140,8 @@ try {
   await Promise.all([a.waitForSelector('.results'), b.waitForSelector('.results')])
   assert.deepEqual(a.results, b.results)
   assert.ok(a.boosted && b.turned)
+  assert.ok(a.onlyBoost && !a.paired, 'keyboard should send boost independently by default')
+  assert.ok(b.paired && !b.onlyBoost, 'paired touch control should send both inputs')
   assert.equal(await a.locator('.results li').count(), 8)
   assert.equal(await b.locator('.results li').count(), 8)
   for (const p of [a, b]) {

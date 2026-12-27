@@ -1,6 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { preferences, updatePreference, preferencesPanel } from '../client/preferences.js'
+import {
+  preferences,
+  updatePreference,
+  preferencesPanel,
+  driveBindings,
+  boostCaption
+} from '../client/preferences.js'
 import { frameBudget } from '../client/frame-budget.js'
 
 test('corrupt device settings fall back to OS motion and safe volume and display limits', () => {
@@ -60,4 +66,35 @@ test('adaptive quality needs sustained recovery and respects user caps', () => {
   budget.reset('ultra')
   window(0.1)
   assert.equal(result, 1)
+})
+
+test('paired boost does exactly what holding both buttons does on a bend', async () => {
+  const { createRace, stepRace } = await import('../shared/sim.js')
+  const setup = preferences('{}')
+  const held = { boost: true, gas: true, drift: false, steer: 0.7, use: false }
+  assert.equal(boostCaption(setup), 'Boost')
+  assert.equal(driveBindings(held, setup), held)
+  assert.equal(updatePreference(setup, 'pairDrift', 'true'), true)
+  assert.equal(updatePreference(setup, 'pairDrift', 'always'), false)
+  const settings = preferences(JSON.stringify(setup))
+  assert.equal(boostCaption(settings), 'Boost + Drift')
+  assert.equal(settings.pairDrift, true)
+  assert.equal(driveBindings({ boost: false, drift: true }, settings).drift, true)
+  const create = () => createRace([{ id: 'me', model: 'flow', power: 'flow' }], 'lido')
+  const macro = create(),
+    keys = create()
+  for (const race of [macro, keys]) Object.assign(race.cars[0], { s: 124, v: 54, x: -1 })
+  let sawDrift = false
+  for (let i = 0; i < 124; i++) {
+    const steer = i < 41 ? 0.72 : 0
+    const boosting = i < 85
+    const stick = { ...held, steer, boost: boosting }
+    stepRace(macro, { me: driveBindings(stick, settings) })
+    stepRace(keys, { me: { ...stick, drift: boosting } })
+    assert.equal(stick.drift, false)
+    sawDrift ||= macro.cars[0].drifting
+  }
+  assert.ok(sawDrift)
+  assert.deepEqual(macro.cars[0], keys.cars[0])
+  assert.equal(driveBindings({ boost: false, drift: false }, settings).drift, false)
 })

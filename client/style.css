@@ -436,6 +436,8 @@ kbd {
     margin-left: auto;
   }
   #touch .boost {
+    line-height: .98;
+    padding-inline: 0;
     background: #078daacc;
   }
   #touch .use {

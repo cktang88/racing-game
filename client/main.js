@@ -11,7 +11,7 @@ import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
 import { createScore } from './score.js'
 import { createGamepad } from './gamepad.js'
-import { preferences, updatePreference } from './preferences.js'
+import { preferences, updatePreference, driveBindings, boostCaption } from './preferences.js'
 import { createHUD } from './hud.js'
 import { createThreat } from './threat.js'
 import './threat.css'
@@ -130,6 +130,8 @@ document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
 function applySettings(persist = true) {
   if (persist) write('turbolido.settings', JSON.stringify(settings))
   document.body.dataset.motion = settings.reducedMotion ? 'reduced' : 'full'
+  const boost = $('touch').querySelector('.boost')
+  if (boost) boost.textContent = boostCaption(settings)
   world.configure(settings)
   music()
 }
@@ -482,13 +484,16 @@ const pad = createGamepad({
 
 function input() {
   const held = new Set(keys.values())
-  return pad.mix({
-    steer: Number(held.has('right')) - Number(held.has('left')),
-    gas: held.has('gas') || (mobile.matches && !held.has('brake')),
-    brake: held.has('brake'),
-    drift: held.has('drift'),
-    boost: held.has('boost')
-  })
+  return driveBindings(
+    pad.mix({
+      steer: Number(held.has('right')) - Number(held.has('left')),
+      gas: held.has('gas') || (mobile.matches && !held.has('brake')),
+      brake: held.has('brake'),
+      drift: held.has('drift'),
+      boost: held.has('boost')
+    }),
+    settings
+  )
 }
 function press(key, down, physical) {
   if (!key) return
@@ -503,7 +508,7 @@ for (const [key, label] of Object.entries({
   brake: 'Brake',
   drift: 'Drift',
   use: 'Item',
-  boost: 'Boost'
+  boost: boostCaption(settings)
 })) {
   const b = document.createElement('button')
   b.textContent = label

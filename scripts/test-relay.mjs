@@ -5,7 +5,7 @@ import { request as secureRequest } from 'node:https'
 import { WebSocketServer, WebSocket } from 'ws'
 import { readFrame } from '../shared/snapshot.js'
 
-export async function relay(target, onPacket) {
+export async function relay(target, onPacket, onInput) {
   const origin = new URL(target)
   const protocol = origin.protocol === 'https:' ? secureRequest : request
   const endpoint = new URL('/race', origin)
@@ -29,6 +29,10 @@ export async function relay(target, onPacket) {
     const upstream = new WebSocket(endpoint)
     const queue = []
     client.on('message', (data, binary) => {
+      if (onInput) {
+        const packet = JSON.parse(data)
+        if (packet.type === 'input') onInput(packet)
+      }
       if (upstream.readyState === 1) upstream.send(data, { binary })
       else if (upstream.readyState === 0) queue.push({ data, binary })
     })
