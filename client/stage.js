@@ -31,7 +31,7 @@ export function setEnvironment(scene, group, map = group.probe ?? group.environm
 // A room owns exactly one circuit at a time. Lifetime includes the lobby
 // and rematches. All geometry and generated maps are owned by this stage.
 function unload(group) {
-  const assets = new Set([group.environment, group.probe])
+  const assets = new Set([group.environment, group.probe, group.horizon])
   group.traverse(obj => {
     if (obj.isInstancedMesh) assets.add(obj)
     if (obj.geometry) assets.add(obj.geometry)
@@ -156,11 +156,15 @@ export function createStage(scene, skyLight, sun, software) {
     },
     get pending() {
       if (!delayUntil) delayUntil = performance.now() + 3200
-      return software && (waiting || !group.environment.image) && performance.now() < delayUntil
+      const pending = !group.environment.image || (group.horizon && !group.horizon.image)
+      return software && (waiting || !!pending) && performance.now() < delayUntil
     },
     get revision() {
       return (
-        (group.environment.version << 1) + (group.probe ? 1 : 0) + (group.userData.sceneryRevision || 0) * 8
+        (group.environment.version << 1) +
+        (group.probe ? 1 : 0) +
+        (group.horizon?.image ? 4 : 0) +
+        (group.userData.sceneryRevision || 0) * 8
       )
     },
     get elapsed() {

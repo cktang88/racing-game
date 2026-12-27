@@ -37,6 +37,12 @@ https://polyhaven.com/a/tree_small_02
 Jacaranda Tree, Rico Cilliers, Rob Tuytel (guidance)
 https://polyhaven.com/a/jacaranda_tree
 
+sky.webp and sky-env.webp
+Kloofendal 48d Partly Cloudy (Pure Sky), Greg Zaal (photography) and
+Jarod Guest (sky edits). The clouds are combined with the original town,
+generated island relief, ocean and lighting.
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+
 Original game art
 -----------------
 villaggio.webp holds shutter, shop, railing, tile, awning and clock art.

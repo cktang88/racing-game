@@ -48,7 +48,9 @@ try {
         await new Promise(resolve => workshop(room, resolve))
         env = pmrem.fromScene(scene, 0, 0.1, 110, { position: new T.Vector3(0, 1.02, 0), size: 256 })
       } else {
-        map = await new T.TextureLoader().loadAsync('/public/' + (id === 'lido' ? 'amalfi' : id) + '.webp')
+        map = await new T.TextureLoader().loadAsync(
+          '/public/' + (id === 'lido' ? 'lido/sky-env' : id) + '.webp'
+        )
         map.mapping = T.EquirectangularReflectionMapping
         map.colorSpace = T.SRGBColorSpace
         env = pmrem.fromEquirectangular(map)

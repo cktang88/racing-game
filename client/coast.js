@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { LIDO_SUN, CALDERA_SUN } from './daylight.js'
+import { LIDO_SUN, CALDERA_SUN, LIDO_LENS } from './daylight.js'
 import { ribbons } from './ribbons.js'
 import { signs } from './signs.js'
 import { buildDeck, roadFeatures } from './road-furniture.js'
@@ -7,12 +7,22 @@ import { buildDeck, roadFeatures } from './road-furniture.js'
 function horizon(scene, track) {
   const night = track.id === 'nami',
     desert = track.id === 'caldera'
-  const pano = new T.TextureLoader().load('/' + (night ? 'nami' : desert ? 'caldera' : 'amalfi') + '.webp')
-  pano.colorSpace = T.SRGBColorSpace
-  pano.mapping = T.EquirectangularReflectionMapping
-  scene.environment = pano
-  scene.environmentIntensity = night ? 1.4 : desert ? 1 : 0.8
+  const coast = track.id === 'lido'
+  const loader = new T.TextureLoader()
   const time = { value: 0 }
+  const pano = loader.load(coast ? '/lido/sky.webp' : '/' + track.id + '.webp')
+  pano.colorSpace = T.SRGBColorSpace
+  if (coast) {
+    pano.wrapS = T.RepeatWrapping
+    pano.minFilter = T.LinearFilter
+    pano.generateMipmaps = false
+    scene.horizon = pano
+  }
+  const env = coast ? loader.load('/lido/sky-env.webp') : pano
+  env.colorSpace = T.SRGBColorSpace
+  env.mapping = T.EquirectangularReflectionMapping
+  scene.environment = env
+  scene.environmentIntensity = night ? 1.4 : desert ? 1 : 0.8 * 1.64
   const sun = new T.Vector3().fromArray(desert ? CALDERA_SUN : LIDO_SUN).normalize()
   const sky = new T.Mesh(
     new T.SphereGeometry(800, 48, 20),
@@ -22,8 +32,11 @@ function horizon(scene, track) {
         pano: { value: pano },
         time,
         sea: { value: desert ? 0 : 1 },
-        offset: { value: desert ? 0.49 : night ? 0.469 : 0.52 },
-        elevation: { value: night || desert ? 0.81 : 1.037 },
+        offset: { value: night ? 0.469 : coast ? LIDO_LENS.offset : 0.49 },
+        elevation: { value: coast ? LIDO_LENS.elevation : 0.81 },
+        azimuth: { value: coast ? LIDO_LENS.azimuth : 0.31831 },
+        rotation: { value: coast ? LIDO_LENS.rotation : 0.945 },
+        full: { value: coast ? 1 : 0 },
         sun: { value: sun },
         day: { value: night ? 0 : 1 }
       },
@@ -38,20 +51,27 @@ function horizon(scene, track) {
     }`,
       fragmentShader: `
     uniform sampler2D pano;
-    uniform float time,sea,offset,day,elevation;
+    uniform float full;
+    uniform float time,sea,offset,day,elevation,azimuth,rotation;
     uniform vec3 sun;
     varying vec3 dir;
     void main() {
       vec3 d=normalize(dir);
       float a=atan(d.x,-d.z);
-      vec2 uv=vec2(fract(a*.31831+.945),offset+asin(clamp(d.y,-1.,1.))*elevation);
+      float h=asin(clamp(d.y,-1.,1.));
+      vec2 uv=vec2(fract(a*azimuth+rotation),offset+h*elevation);
       float water=sea*smoothstep(.0,.16,-d.y);
       vec2 swell=sin(vec2(uv.y*570.,uv.x*110.)+time*.92);
       uv+=water*.00095*(swell+sin(swell.yx*8.+uv*490.+time*1.7));
-      // Crossfade the ends of the panorama, including its mip derivative.
-      vec2 base=vec2(uv.x*.94,clamp(uv.y,0.,1.));
-      vec3 c=mix(textureLod(pano,base+vec2(.94,0.),0.).rgb,
-                 textureLod(pano,base,0.).rgb,smoothstep(0.,.06,base.x));
+      vec3 c;
+      if(full>.5){
+        c=textureLod(pano,uv,0.).rgb*1.64;
+      }else{
+        // Crossfade the ends of the panorama, including its mip derivative.
+        vec2 base=vec2(uv.x*.94,clamp(uv.y,0.,1.));
+        c=mix(textureLod(pano,base+vec2(.94,0.),0.).rgb,
+              textureLod(pano,base,0.).rgb,smoothstep(0.,.06,base.x));
+      }
       if(day>.5){
         // Push the distant shore through a warm marine layer.
         float glare=max(0.,dot(sun,d));

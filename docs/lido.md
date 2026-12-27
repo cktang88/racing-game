@@ -19,9 +19,23 @@ The visual benchmark used publisher galleries. These screenshots set targets for
 
 ## Materials and light
 
-[Texture credits and licences](../public/lido/credits.txt) cover the eight Poly Haven CC0 sources and the original artwork. The two limestone scans each use matched colour, tangent-space normal, packed occlusion and roughness, and displacement maps. Geometry carries the major faults, eroded shelves, arch opening and angled seams. Dark lower ledges and denser vegetation break up bright faces.
+[Texture credits and licences](../public/lido/credits.txt) cover the nine Poly Haven CC0 sources and the original artwork. The two limestone scans each use matched colour, tangent-space normal, packed occlusion and roughness, and displacement maps. Geometry carries the major faults, eroded shelves, arch opening and angled seams. Dark lower ledges and denser vegetation break up bright faces.
 
 The original atlases include shop signs, ironwork, patterned roof domes, painted shutters and individually shaded foliage. The palm trunks taper and lean. Their fronds follow bent strips with a central ridge. Umbrella pines have high forks under angled sprays of needles and leaves. These alpha-tested sprays are visible edge-on at some angles. Jacaranda and privet-sized leaves add finer detail along the lower branches.
+
+### Daylight and shore
+
+At the lighthouse, 1,412 m into the lap, the old harbour backdrop put a second sun to the right of the main light. It also repeated the same waterfront behind the Marina Cut sign near 1,015 m. The [reference register](sky-refs.json) covers 37 sky captures and 18 coastal views. Each entry records the original source, creator, URL of the studied image, and the position of its brightest sample as horizontal fraction and elevation in degrees. Only [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) supplies pixels for the new sky.
+
+The [sky bake](../scripts/bake-clouds.mjs) finds the bright disk in the 4K radiance capture and lowers the cloud bank around it. The brightest spot faces the same way as the sun, water reflection and shadow camera. The east shore faces the village. The west view is across a [2,816 × 2,816 height field](../scripts/coastal-range.mjs) with direct sunlight, terrain shadow and haze. Two samples per azimuth resolve the peaks. The camera sees one 4,096 × 1,408 WebP texture, cropped vertically around the horizon to save memory. There is no distant terrain mesh. A second 1,024 × 512 map supplies specular reflections, including a dark lower hemisphere for reflections below the waterline. Local probes add the actual road and buildings.
+
+To reproduce the sky, place the [4K HDR](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloofendal_48d_partly_cloudy_puresky_4k.hdr) in the current directory and run the commands below with ImageMagick 7 and Chromium installed. The game already contains the outputs. No downloads or authoring tools are required at play time.
+
+```sh
+node scripts/bake-clouds.mjs kloofendal_48d_partly_cloudy_puresky_4k.hdr
+node scripts/bake-light.mjs lido
+node scripts/bake-local-light.mjs lido
+```
 
 The road, sky and static scenery use one sun direction. During circuit selection a small orthographic depth field records occlusion from major terrain and building faces. It tints shaded vertices and projects broad patches of shade onto both routes. A second projection follows individual trunks and treetops over crests. The shadows approximate indirect light under canopies. They do not darken a car or item that passes underneath. Dynamic racer shadows remain a separate renderer feature.
 

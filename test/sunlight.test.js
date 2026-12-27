@@ -44,3 +44,18 @@ test('off-camera canopy casts on the road without drawing in the chase view', ()
   draw(true)
   assert.ok(!canopy.visible)
 })
+
+test('the cloud map goes around the circuit once and aligns with the daylight and glints', async () => {
+  const { LIDO_SUN, LIDO_LENS: lens } = await import('../client/daylight.js')
+  const [x, y, z] = LIDO_SUN
+  // Full-resolution image, in pixel coordinates from the source's top left.
+  const u = Math.atan2(x, -z) * lens.azimuth + lens.rotation
+  const h = Math.atan2(y, Math.hypot(x, z))
+  const v = 1 - lens.offset - h * lens.elevation
+  assert.ok(Math.abs(u * 4096 - 578.5) < 0.5)
+  assert.ok(Math.abs(v * 1408 - 888) < 0.5)
+  // Three's underlying equirectangular conversion must see the same
+  // bearing on the wet road and the directional light.
+  assert.ok(Math.abs(u - (0.5 + Math.atan2(z, x) / (2 * Math.PI))) < 1e-6)
+  assert.ok(Math.abs(lens.azimuth * 2 * Math.PI - 1) < 1e-6)
+})

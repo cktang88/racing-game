@@ -40,7 +40,7 @@ try {
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
     renderer.setSize(512, 512)
     scene.environment = await readProbe('lido')
-    scene.environmentIntensity = 0.9
+    scene.environmentIntensity = 0.9 * 1.64
     const key = new T.DirectionalLight(0xfffff2, 2.8),
       rim = new T.DirectionalLight(0x88c7ff, 3.6)
     key.position.set(-4, 7, 5)
