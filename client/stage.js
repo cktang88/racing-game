@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { LIDO_SUN, CALDERA_SUN } from './daylight.js'
 import { readProbe } from './probe.js'
 import { buildCourse } from './coast.js'
 import { addScenery } from './scenery.js'
@@ -96,19 +97,19 @@ export function createStage(scene, skyLight, sun, software) {
       scene.fog.density = group.fog.density
     } else scene.fog = group.fog
     scene.add(group)
-    skyLight.color.setHex(night ? 0x8fbaff : desert ? 0xffeee0 : 0xeeffff)
-    skyLight.groundColor.setHex(night ? 0x725886 : desert ? 0xb27c67 : 0xd0bfaa)
-    skyLight.intensity = night ? 1.49 : desert ? 1.63 : 1.65
-    sun.color.setHex(night ? 0xc6daff : desert ? 0xffd2a3 : 0xfff7e8)
-    sun.intensity = night ? 1.27 : desert ? 2.45 : 2.18
+    skyLight.color.setHex(night ? 0x8fbaff : desert ? 0xffeee0 : 0xc5dfff)
+    skyLight.groundColor.setHex(night ? 0x725886 : desert ? 0xb27c67 : 0xbb9896)
+    skyLight.intensity = night ? 1.49 : desert ? 1 : 0.88
+    sun.color.setHex(night ? 0xc6daff : desert ? 0xffca97 : 0xffe1bb)
+    sun.intensity = night ? 1.27 : desert ? 3.46 : 4.08
     sun.userData.shafts = night ? 0.05 : 1
     if (night) direction.set(-32, 42, -28)
-    else if (desert) direction.set(-32, 24, -28)
-    else direction.set(-28, 48, 26)
+    else if (desert) direction.fromArray(CALDERA_SUN)
+    else direction.fromArray(LIDO_SUN)
   }
   function update(dt, focus, camera, race, me, scale = 1) {
     time.value += dt
-    animate?.(time.value, dt)
+    animate?.(time.value, dt, camera, scale)
     sun.target.position.copy(focus)
     sun.position.copy(direction).add(focus)
     if (reflections) {

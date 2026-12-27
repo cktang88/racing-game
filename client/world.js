@@ -1,3 +1,5 @@
+import { lens } from './lens.js'
+import { createFilm } from './film.js'
 import { tireEffects } from './effects.js'
 import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
 import * as T from 'three'
@@ -50,21 +52,24 @@ export function createWorld(canvas, gpu) {
   const sample = (s, x, route) => track.sample(s, x, route)
   const signedGap = d => track.gap(d)
   const renderer =
-    gpu?.renderer || new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    gpu?.renderer || new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   const gl = gpu ? null : renderer.getContext()
   const info = gl?.getExtension('WEBGL_debug_renderer_info')
   const software =
     !!info && /SwiftShader|llvmpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+  const optics = lens()
+  const film = gpu ? null : createFilm(renderer, software)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(50, 1, 0.12, 720)
   const sun = new T.DirectionalLight(0xfff7e8, 2.18)
   const skyLight = new T.HemisphereLight()
   scene.add(skyLight, sun, sun.target)
   sun.castShadow = true
-  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.radius = 1.55
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 4, far: 120 })
-  sun.shadow.normalBias = 0.035
-  sun.shadow.bias = -0.00025
+  sun.shadow.normalBias = 0.024
+  sun.shadow.bias = -0.00012
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.enabled = !software
   const stage = createStage(scene, skyLight, sun, software)
@@ -238,20 +243,20 @@ export function createWorld(canvas, gpu) {
     const h = c.lift || 0
     const narrow = camera.aspect < 1.15
     camera.clearViewOffset()
-    camera.fov = (narrow ? 68 : 51) + c.v * 0.052 + nitro * 6
+    camera.fov = (narrow ? 68 : 50) + c.v * 0.043 + nitro * 5.5
     const p = sample(c.s, c.x, c.route)
     const u = sample(c.s + 8, c.x * 0.8, c.route)
-    const back = (narrow ? 8.6 : 7.25) + nitro * 0.36
+    const back = (narrow ? 8.6 : 6.52) + nitro * 0.38
     const angle = p.heading + Math.max(-0.09, Math.min(0.09, p.curvature * 3.7))
     kick *= Math.exp(-dt * 10)
     const shake = jolt * 0.15
     camera.position.set(
       p.x - sin(angle) * back + c.steer * 0.14 + kick * cos(angle) + shake * sin(t * 87),
-      p.y + 3.01 - back * p.pitch + 0.72 * h + shake * cos(t * 76),
+      p.y + (narrow ? 3.01 : 2.6) - back * p.pitch + 0.72 * h + shake * cos(t * 76),
       p.z + cos(angle) * back + kick * sin(angle)
     )
     const ahead = sample(c.s + 15, c.x * 0.74, c.route)
-    camera.lookAt(u.x, p.y + 0.36 + (ahead.y - p.y) * 0.57 + 0.5 * h, u.z)
+    camera.lookAt(u.x, p.y + (narrow ? 0.36 : 0.23) + (ahead.y - p.y) * 0.57 + 0.5 * h, u.z)
     camera.rotateZ(kick * 0.09 + c.steer * (c.drifting ? 0.032 : 0.011))
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -381,8 +386,9 @@ export function createWorld(canvas, gpu) {
     if (race) drive(race, me, stage.elapsed, dt)
     else garage(stage.elapsed, dt, editing)
     stage.update(dt, focus, camera, race, me, scale)
-    if (gpu) gpu.render(scene, camera, dt)
-    else renderer.render(scene, camera)
+    optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, false, cars, race)
+    if (gpu) gpu.render(scene, camera, dt, optics)
+    else film(scene, camera, optics, scale)
     if (software && !race) return
     if (software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     // Adapt the GPU workload on sustained slow frames, keeping the HUD native.

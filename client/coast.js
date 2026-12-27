@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { LIDO_SUN, CALDERA_SUN } from './daylight.js'
 import { ribbons } from './ribbons.js'
 import { signs } from './signs.js'
 import { buildDeck, roadFeatures } from './road-furniture.js'
@@ -12,6 +13,7 @@ function horizon(scene, track) {
   scene.environment = pano
   scene.environmentIntensity = night ? 1.4 : desert ? 1 : 0.8
   const time = { value: 0 }
+  const sun = new T.Vector3().fromArray(desert ? CALDERA_SUN : LIDO_SUN).normalize()
   const sky = new T.Mesh(
     new T.SphereGeometry(800, 48, 20),
     new T.ShaderMaterial({
@@ -20,7 +22,10 @@ function horizon(scene, track) {
         pano: { value: pano },
         time,
         sea: { value: desert ? 0 : 1 },
-        offset: { value: desert ? 0.49 : 0.469 }
+        offset: { value: desert ? 0.49 : night ? 0.469 : 0.52 },
+        elevation: { value: night || desert ? 0.81 : 1.037 },
+        sun: { value: sun },
+        day: { value: night ? 0 : 1 }
       },
       side: T.BackSide,
       depthWrite: false,
@@ -33,12 +38,13 @@ function horizon(scene, track) {
     }`,
       fragmentShader: `
     uniform sampler2D pano;
-    uniform float time,sea,offset;
+    uniform float time,sea,offset,day,elevation;
+    uniform vec3 sun;
     varying vec3 dir;
     void main() {
       vec3 d=normalize(dir);
       float a=atan(d.x,-d.z);
-      vec2 uv=vec2(fract(a*.31831+.945),offset+asin(clamp(d.y,-1.,1.))*.81);
+      vec2 uv=vec2(fract(a*.31831+.945),offset+asin(clamp(d.y,-1.,1.))*elevation);
       float water=sea*smoothstep(.0,.16,-d.y);
       vec2 swell=sin(vec2(uv.y*570.,uv.x*110.)+time*.92);
       uv+=water*.00095*(swell+sin(swell.yx*8.+uv*490.+time*1.7));
@@ -46,6 +52,29 @@ function horizon(scene, track) {
       vec2 base=vec2(uv.x*.94,clamp(uv.y,0.,1.));
       vec3 c=mix(textureLod(pano,base+vec2(.94,0.),0.).rgb,
                  textureLod(pano,base,0.).rgb,smoothstep(0.,.06,base.x));
+      if(day>.5){
+        // Push the distant shore through a warm marine layer.
+        float glare=max(0.,dot(sun,d));
+        float coast=1.-smoothstep(.02,.46,d.y);
+        float air=mix(.055,.323,coast)*mix(.72,1.,sea);
+        vec3 mist=mix(vec3(.33,.49,.62),vec3(.74,.54,.32),pow(glare,3.));
+        c=mix(c*vec3(.96,.91,.85),mist,air);
+        vec3 warmth=vec3(1.,.69,.36);
+        c+=warmth*(.115*pow(glare,6.)+.39*pow(glare,44.)+1.24*pow(glare,480.)+18.*pow(glare,12000.));
+        if(sea>.5&&d.y<-.012){
+          // Intersect the water plane. Break the sun path into flecks with
+          // two swell scales and preserve parallax as the car moves.
+          vec2 p=cameraPosition.xz-cameraPosition.y*d.xz/min(-.026,d.y);
+          vec2 swell=sin(p*vec2(.331,.606)+time*.85);
+          vec2 normal=swell*.027+.044*sin(p.yx*1.44+swell*1.85+time*1.2)+.016*sin(p*5.4+time*2.2);
+          vec3 wave=normalize(vec3(normal.x,1.,normal.y));
+          float spec=max(0.,dot(reflect(d,wave),sun));
+          float rim=pow(1.-clamp(-dot(wave,d),0.,1.),5.);
+          vec3 surface=mix(vec3(.009,.08,.117),c*vec3(.79,.86,.91),.21+.56*rim);
+          surface+=warmth*(.46*pow(spec,38.)+4.6*pow(spec,430.));
+          c=mix(c,surface,smoothstep(.012,.105,-d.y));
+        }
+      }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
@@ -55,8 +84,8 @@ function horizon(scene, track) {
   sky.renderOrder = 5
   scene.add(sky)
   scene.fog = new T.FogExp2(
-    night ? '#303d61' : desert ? '#f2b384' : '#d5edfc',
-    night ? 0.00455 : desert ? 0.0031 : 0.00445
+    night ? '#303d61' : desert ? '#f2b384' : '#bbcddb',
+    night ? 0.00455 : desert ? 0.00325 : 0.00565
   )
   return time
 }

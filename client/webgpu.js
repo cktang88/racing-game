@@ -10,6 +10,7 @@ import {
 import {
   Fn,
   cameraProjectionMatrix,
+  cameraPosition,
   cameraViewMatrix,
   materialMetalness,
   materialRoughness,
@@ -36,6 +37,7 @@ import { ssgi } from 'three/addons/tsl/display/SSGINode.js'
 import { ssr } from 'three/addons/tsl/display/SSRNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
+import { develop, exposure } from './film-nodes.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 
 // Match the GLSL panorama without translating the horizon as the car moves.
@@ -48,7 +50,7 @@ function skyMaterial(source) {
   const angle = d.x.atan(d.z.negate())
   const uv = vec2(
     angle.mul(0.31831).add(0.945).fract(),
-    d.y.clamp(-1, 1).asin().mul(0.81).add(source.uniforms.offset.value)
+    d.y.clamp(-1, 1).asin().mul(source.uniforms.elevation.value).add(source.uniforms.offset.value)
   )
   const water = smoothstep(0, 0.16, d.y.negate()).mul(source.uniforms.sea.value)
   const swell = uv.yx.mul(vec2(570, 110)).add(clock.mul(0.92)).sin()
@@ -56,7 +58,41 @@ function skyMaterial(source) {
   const base = uv.add(ripple.mul(water).mul(0.00095)).clamp().mul(vec2(0.94, 1))
   const edge = texture(source.uniforms.pano.value, base.add(vec2(0.94, 0))).level(0)
   const main = texture(source.uniforms.pano.value, base).level(0)
-  sky.colorNode = mix(edge.rgb, main.rgb, smoothstep(0, 0.06, base.x))
+  const panorama = mix(edge.rgb, main.rgb, smoothstep(0, 0.06, base.x))
+  sky.colorNode = panorama
+  if (source.uniforms.day.value) {
+    const sun = uniform(source.uniforms.sun.value)
+    const sunward = sun.dot(d).max(0)
+    const coast = smoothstep(0.02, 0.46, d.y).oneMinus()
+    const distance = mix(0.055, 0.323, coast).mul(source.uniforms.sea.value ? 1 : 0.72)
+    const mist = mix(vec3(0.33, 0.49, 0.62), vec3(0.74, 0.54, 0.32), sunward.pow(3))
+    const warmth = vec3(1, 0.69, 0.36)
+    const skyLight = sunward
+      .pow(6)
+      .mul(0.115)
+      .add(sunward.pow(44).mul(0.39))
+      .add(sunward.pow(480).mul(1.24))
+      .add(sunward.pow(12000).mul(18))
+    const aerial = mix(panorama.mul(vec3(0.96, 0.91, 0.85)), mist, distance).add(warmth.mul(skyLight))
+    sky.colorNode = aerial
+    if (source.uniforms.sea.value) {
+      const point = cameraPosition.xz.sub(d.xz.mul(cameraPosition.y).div(d.y.min(-0.026)))
+      const swell = point.mul(vec2(0.331, 0.606)).add(clock.mul(0.85)).sin()
+      const normal = swell
+        .mul(0.027)
+        .add(point.yx.mul(1.44).add(swell.mul(1.85)).add(clock.mul(1.2)).sin().mul(0.044))
+        .add(point.mul(5.4).add(clock.mul(2.2)).sin().mul(0.016))
+      const wave = vec3(normal.x, 1, normal.y).normalize()
+      const spec = d.reflect(wave).dot(sun).max(0)
+      const rim = wave.dot(d).negate().clamp().oneMinus().pow(5)
+      const surface = mix(
+        vec3(0.009, 0.08, 0.117),
+        aerial.mul(vec3(0.79, 0.86, 0.91)),
+        rim.mul(0.56).add(0.21)
+      ).add(warmth.mul(spec.pow(38).mul(0.46).add(spec.pow(430).mul(4.6))))
+      sky.colorNode = mix(aerial, surface, smoothstep(0.012, 0.105, d.y.negate()))
+    }
+  }
   return sky
 }
 
@@ -121,7 +157,7 @@ const surfaceData = Fn(builder => {
   return vec4(packNormalToRGB(normalView), reflectivity)
 })()
 
-function lighting(renderer, scene, camera, sun) {
+function lighting(renderer, scene, camera, sun, optical) {
   const pipeline = new RenderPipeline(renderer)
   const world = pass(scene, camera, { samples: 0 })
   world.setMRT(mrt({ output, surface: surfaceData }))
@@ -143,7 +179,7 @@ function lighting(renderer, scene, camera, sun) {
     indirect.useScreenSpaceSampling.value = false
   }
   const visibility = (bounce ? indirect.getAONode() : indirect.getTextureNode()).r
-  const shaded = color.rgb.mul(mix(0.55, 1, visibility))
+  const shaded = exposure(color, depth, optical).mul(mix(0.48, 1, visibility))
   const diffuse = bounce
     ? indirect.getGINode().rgb.mul(color.rgb).mul(visibility.oneMinus().mul(4).clamp()).mul(0.42)
     : vec3(0)
@@ -169,7 +205,7 @@ function lighting(renderer, scene, camera, sun) {
   const sunlight = lightTint.mul(rayStrength).mul(rays.getTextureNode().r)
   // FXAA works on display-encoded colour, after the linear lighting blend.
   pipeline.outputColorTransform = false
-  pipeline.outputNode = fxaa(renderOutput(vec4(reflected.add(sunlight), 1)))
+  pipeline.outputNode = fxaa(renderOutput(vec4(develop(reflected.add(sunlight), color, optical), 1)))
 
   return {
     render: () => pipeline.render(),
@@ -209,7 +245,7 @@ export async function createGPU(canvas) {
     if (mat.uniforms.outlet) object.material = spillMaterial(mat)
   }
 
-  function render(scene, camera, _dt) {
+  function render(scene, camera, _dt, optical) {
     // The starting grid and shield meshes are replaced between races.
     scene.traverse(prepare)
     // A direct first frame allocates the light's shadow map for GodraysNode.
@@ -218,7 +254,7 @@ export async function createGPU(canvas) {
       return
     }
     if (!effects) {
-      effects = lighting(renderer, scene, camera, sun)
+      effects = lighting(renderer, scene, camera, sun, optical)
       effects.adapt(quality)
     }
     effects.render()

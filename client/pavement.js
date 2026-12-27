@@ -90,7 +90,7 @@ export function pavement(track, light) {
     const ctx = map.image.getContext('2d')
     ctx.save()
     ctx.globalCompositeOperation = 'overlay'
-    ctx.globalAlpha = wet ? 0.77 : 0.43
+    ctx.globalAlpha = wet ? 0.77 : 0.69
     for (let i = 0; i < 2; i++)
       for (let j = 0; j < 2; j++) ctx.drawImage(source.image, size * i, size * j, size, size)
     ctx.restore()
@@ -113,9 +113,9 @@ export function pavement(track, light) {
     roughnessMap: wet ? wetGrain() : arm,
     envMapIntensity: wet ? 0.74 : 0.8,
     metalness: wet ? 0.045 : 0.02,
-    roughness: wet ? 0.55 : 0.88,
+    roughness: wet ? 0.55 : 0.71,
     aoMap: arm,
     normalMap: roadMap('nor_gl'),
-    normalScale: new T.Vector2(1, 1).multiplyScalar(wet ? 1.35 : 0.62)
+    normalScale: new T.Vector2(1, 1).multiplyScalar(wet ? 1.35 : 1.14)
   })
 }

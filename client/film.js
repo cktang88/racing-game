@@ -1,0 +1,245 @@
+import {
+  BufferGeometry,
+  BufferAttribute,
+  DepthTexture,
+  HalfFloatType,
+  Mesh,
+  OrthographicCamera,
+  Scene,
+  ShaderMaterial,
+  UnsignedByteType,
+  UnsignedIntType,
+  Vector2,
+  WebGLRenderTarget
+} from 'three'
+
+const vertexShader = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = position.xy * 0.5 + 0.5;
+    gl_Position = vec4(position.xy, 0., 1.);
+  }`
+
+const common = /* glsl */ `
+  varying vec2 vUv;
+  uniform sampler2D frame, zBuffer;
+  uniform vec4 frustum;
+  uniform vec3 light;
+  uniform vec2 pixel, range;
+  uniform float night, desert;
+  float linearDepth(vec2 uv) {
+    float z = texture2D(zBuffer,uv).r;
+    return (range.x * range.y) / (range.y + z * (range.x - range.y));
+  }
+  vec3 positionAt(vec2 uv, float depth) {
+    return vec3(uv * frustum.xy + frustum.zw, -1.) * depth;
+  }
+  float luma(vec3 c) { return dot(c, vec3(0.24, 0.65, 0.11)); }
+  vec3 radiance(vec2 uv) { return texture2D(frame, uv).rgb; }
+`
+
+// A single half-resolution pass packs wide-area incident light, shafts,
+// and visibility. Discontinuities beyond the sampling radius never cast
+// occlusion. The nearer of either neighbour gives a stable surface normal
+// at rail and rear-wing silhouettes.
+const lighting =
+  common +
+  /* glsl */ `
+  vec3 neighbour(vec2 d, float z){
+    float a=linearDepth(vUv+d), b=linearDepth(vUv-d);
+    return abs(a-z)<abs(b-z)? positionAt(vUv+d,a)-positionAt(vUv,z)
+                            : positionAt(vUv,z)-positionAt(vUv-d,b);
+  }
+  float obscurance() {
+    float z=linearDepth(vUv);
+    if (z>85.) return 1.;
+    vec3 p=positionAt(vUv,z);
+    vec3 n=normalize(cross(neighbour(vec2(pixel.x,0.),z),neighbour(vec2(0.,pixel.y),z)));
+    vec2 radius=min(vec2(.095), .89/(z*frustum.xy));
+    vec2 direction=vec2(.574,.819);
+    float occ=0.;
+    for(int i=0;i<10;i++) {
+      vec2 uv = vUv+radius*direction*(.086+.091*float(i));
+      vec3 delta=positionAt(uv,linearDepth(uv))-p;
+      float d2 = dot(delta,delta);
+      float cosine=(dot(n,delta)-.022)*inversesqrt(d2+.0001);
+      occ += max(cosine-.08,0.) * max(0.,1.-d2*.95);
+      direction=mat2(-.737,.675,-.675,-.737)*direction;
+    }
+    return 1.-min(.61,occ*.235)*(1.-smoothstep(32.,85.,z));
+  }
+  void main(){
+    vec3 glow=vec3(0.);
+    vec2 ray=(light.xy-vUv)*.034;
+    float scatter=0.;
+    vec2 d=vec2(.98,.20);
+    for(int i=0; i<10;i++){
+      vec2 uv=vUv+pixel*d*(float(i)*2.14+1.);
+      vec3 c=radiance(uv);
+      glow+=min(c,vec3(5.))*smoothstep(mix(.73,.35,night),1.25,max(max(c.r,c.g),c.b));
+      if(light.z>.29){
+        vec2 sampleAt=vUv+ray*float(i);
+        vec2 edge=abs(sampleAt-.5);
+        if(max(edge.x,edge.y)<.5)
+          scatter+=step(.99996,texture2D(zBuffer,sampleAt).r)*(1.-float(i)*.056);
+      }
+      d=mat2(-.737,.675,-.675,-.737)*d;
+    }
+    float dist=length((vUv-light.xy)*vec2(pixel.y/pixel.x,1.));
+    glow=glow*.1 + (vec3(1.0,.67,.35)*light.z*scatter) * (.042/(.10+dist*dist));
+    gl_FragColor=vec4(glow,obscurance());
+  }`
+
+const composite =
+  common +
+  /* glsl */ `
+  uniform sampler2D illumination;
+  uniform float shutter;
+  uniform vec2 vanishing;
+  uniform mat4 carFromView;
+  uniform vec4 rivals[7];
+
+  // The foreground lock is tested in vehicle metres using the scene's real
+  // depth. Asphalt beside the doors retains its motion, including in a drift.
+  vec3 expose(vec3 original, float depth) {
+    if(shutter<.01||depth>96.) return original;
+    vec3 position=positionAt(vUv,depth);
+    vec3 p=(carFromView*vec4(position,1.)).xyz;
+    if(abs(p.x)<1.63 && abs(p.z)<2.91 && p.y>-.005 && p.y<2.53) return original;
+    float speed=shutter;
+    for(int i=0;i<7;i++){
+      vec3 offset=abs(rivals[i].xyz-position);
+      if(all(lessThan(offset,vec3(1.85,1.27,2.95))))speed*=rivals[i].w;
+    }
+    vec2 delta=(vUv-vanishing)*min(.083,speed/max(3.5,depth));
+    if(dot(delta,delta)<pixel.x*pixel.x) return original;
+    vec3 sum=original;
+    #ifdef LIGHTWEIGHT
+      sum+=radiance(vUv+delta*.37)+radiance(vUv-delta*.37);
+      return sum/3.;
+    #else
+      for(int i=1; i<=4;i++){
+        vec2 tap=delta*(.116*float(i));
+        sum+=radiance(vUv+tap)+radiance(vUv-tap);
+      }
+      return sum/9.;
+    #endif
+  }
+  vec3 antialias(vec3 center) {
+    // Prefer a short edge-aligned reconstruction on the exposed surface.
+    vec2 p=pixel*.62;
+    vec3 nw=radiance(vUv+vec2(-p.x,p.y)), ne=radiance(vUv+p);
+    vec3 sw=radiance(vUv-p), se=radiance(vUv+vec2(p.x,-p.y));
+    vec4 b=sqrt(max(vec4(luma(nw),luma(ne),luma(sw),luma(se)),vec4(0.)));
+    float lo=min(min(b.x,b.y),min(b.z,b.w)), hi=max(max(b.x,b.y),max(b.z,b.w));
+    if(hi-lo<max(.059,hi*.16))return center;
+    vec2 across=vec2(b.y+b.w-b.x-b.z,b.x+b.y-b.z-b.w);
+    vec2 along=vec2(-across.y,across.x);
+    along*=pixel/(.07+max(abs(along.x),abs(along.y)));
+    return center*.46+.27*(radiance(vUv-along*.77)+radiance(vUv+along*.77));
+  }
+  vec3 develop(vec3 c) {
+    vec2 radius=vUv-.5;
+    float v=dot(radius,radius);
+    c*=1.-.84*v*v-.22*v;
+    c*=mix(vec3(1.015,1.01,1.037),vec3(1.06,.997,.958),desert);
+    c=max(c,vec3(0.));
+    // Curve in linear light. Preserve saturated factory paint below the
+    // shoulder and retain highlight colour in windows and luminous lamps.
+    vec3 x=c*(1.07+night*.13);
+    vec3 colour=x*(2.51*x+.055)/(x*(2.43*x+.63)+.16);
+    colour=mix(vec3(luma(colour)),colour,1.047);
+    colour+=vec3(.003,.005,.012) * (1.-smoothstep(.015,.14,luma(colour)));
+    return max(colour,vec3(0.));
+  }
+  void main() {
+    float depth=linearDepth(vUv);
+    vec3 original=radiance(vUv);
+    vec3 base=expose(antialias(original),depth);
+    #ifndef LIGHTWEIGHT
+      vec4 vis=texture2D(illumination,vUv);
+      vec2 p=pixel*3.;
+      vec4 spread=texture2D(illumination,vUv+p)+texture2D(illumination,vUv-p)
+                 +texture2D(illumination,vUv+vec2(p.x,-p.y))+texture2D(illumination,vUv+vec2(-p.x,p.y));
+      vec3 glare=(spread.rgb*.18+vis.rgb*.28);
+      float occlusion=mix(vis.a,spread.a*.25,.35);
+      base=base*mix(occlusion,1.,smoothstep(.56,1.1,luma(base)))+glare*(.132+night*.154);
+    #endif
+    gl_FragColor=vec4(develop(base),1.);
+    #include <colorspace_fragment>
+  }`
+
+// No MSAA on the window framebuffer. It only receives a single full-screen
+// triangle. Shared depth and HDR colour stay on the GPU throughout the pass.
+export function createFilm(renderer, software) {
+  const hdr =
+    renderer.extensions.has('EXT_color_buffer_float') ||
+    renderer.extensions.has('EXT_color_buffer_half_float')
+  const type = hdr ? HalfFloatType : UnsignedByteType
+  const target = new WebGLRenderTarget(1, 1, {
+    type,
+    samples: software ? 0 : Math.min(2, renderer.capabilities.maxSamples),
+    depthTexture: new DepthTexture(1, 1, UnsignedIntType)
+  })
+  const light = software ? null : new WebGLRenderTarget(1, 1, { type, depthBuffer: false })
+  const info = renderer.info
+  info.autoReset = false
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const mesh = new BufferGeometry()
+  mesh.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
+  const uniforms = {
+    frame: { value: target.texture },
+    zBuffer: { value: target.depthTexture },
+    illumination: { value: null },
+    frustum: { value: null },
+    light: { value: null },
+    range: { value: null },
+    pixel: { value: new Vector2() },
+    rivals: { value: null },
+    carFromView: { value: null },
+    vanishing: { value: null },
+    shutter: { value: 0 },
+    night: { value: 0 },
+    desert: { value: 0 }
+  }
+  const makePass = (fragmentShader, low = false) => {
+    const material = new ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms,
+      depthTest: false,
+      depthWrite: false,
+      defines: low ? { LIGHTWEIGHT: 1 } : {}
+    })
+    const scene = new Scene()
+    const triangle = new Mesh(mesh, material)
+    triangle.frustumCulled = false
+    scene.add(triangle)
+    return scene
+  }
+  const high = light ? makePass(composite) : null,
+    low = makePass(composite, true),
+    incident = light ? makePass(lighting) : null
+  const size = new Vector2()
+  return function render(scene, view, lens, scale) {
+    info.reset()
+    renderer.getDrawingBufferSize(size)
+    const wide = light && scale > 0.69
+    target.setSize(Math.max(1, size.x), Math.max(1, size.y))
+    if (wide) light.setSize(Math.max(1, Math.ceil(size.x / 2)), Math.max(1, Math.ceil(size.y / 2)))
+    renderer.setRenderTarget(target)
+    renderer.render(scene, view)
+    uniforms.pixel.value.set(1 / target.width, 1 / target.height)
+    uniforms.frustum.value = lens.projection
+    for (const key of ['rivals', 'range', 'light', 'night', 'desert', 'carFromView', 'shutter', 'vanishing'])
+      uniforms[key].value = lens[key]
+    if (wide) {
+      uniforms.illumination.value = null
+      renderer.setRenderTarget(light)
+      renderer.render(incident, camera)
+      uniforms.illumination.value = light.texture
+    }
+    renderer.setRenderTarget(null)
+    renderer.render(wide ? high : low, camera)
+  }
+}
