@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { indexCells } from './road-culling.js'
 import { groundLight } from './caldera-light.js'
 
 // Use linear colour and hard faces on steelwork, continuous normal strips
@@ -150,6 +151,23 @@ const range = {
   glow: 120
 }
 
+// The outer boxes group several landforms under one material. Inside
+// them, reject complete spans of triangle indices. Leave moving meshes
+// and shadow casters alone. A span outside the lens can still block sun.
+function sectors(m, label) {
+  const count = m.geometry.index.count
+  if (m.castShadow || count < 1240) return
+  const stride = (label === 'earth' ? 60 : label === 'skin' ? 384 : 132) * 3
+  const ends = []
+  for (let i = stride; i < count; i += stride) ends.push(i)
+  ends.push(count)
+  const { displacementMap, displacementBias, displacementScale } = m.material
+  const guard = displacementMap
+    ? Math.max(Math.abs(displacementBias), Math.abs(displacementScale + displacementBias))
+    : 0
+  return indexCells(m, ends, guard + 0.06)
+}
+
 // Keep the horizon and tall landmarks. Cull fine ground cover, lamps
 // and local contact decals by their nearest extent, never the centroid.
 export function batches(group, materials) {
@@ -178,24 +196,31 @@ export function batches(group, materials) {
         m.userData.mesa = true
       }
       m.userData.range = range[label] || 0
-      local.push(m)
+      local.push({ m, compact: sectors(m, label) })
     }
     tiles.clear()
     palette.clear()
     const frustum = new T.Frustum(),
       matrix = new T.Matrix4()
     return function cull(camera, scale = 1) {
-      if (!camera?.isPerspectiveCamera) return
+      if (!camera?.isPerspectiveCamera) {
+        for (const { m, compact } of local) {
+          compact?.(null)
+          m.visible = true
+        }
+        return
+      }
       camera.updateMatrixWorld()
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth)
       const factor = scale < 0.8 ? 0.72 : 1
-      for (const m of local) {
+      for (const { m, compact } of local) {
         const box = m.geometry.boundingBox
         const distance = m.userData.range
         m.visible =
           (!distance || box.distanceToPoint(camera.position) < distance * factor) &&
           (frustum.intersectsBox(box) || (m.castShadow && box.distanceToPoint(camera.position) < 72))
+        if (m.visible && compact) m.visible = compact(frustum)
         // In-scatter a cool sky colour on the mesas beyond the warm
         // wash. The sky itself supplies the final, sunlit haze.
         if (m.visible && m.userData.mesa) {

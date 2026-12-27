@@ -4,27 +4,59 @@ import { Box3, Frustum, Matrix4, Vector3 } from 'three'
 // fixed for smooth normals across cut boundaries and junctions. Only compact
 // complete cells of triangles into the front of the GPU's index buffer.
 // Their original order is preserved, including on transparent surfaces.
+// The optional guard covers vertex displacement after the CPU frustum test.
+export function indexCells(mesh, ends, margin = 0.06) {
+  const g = mesh.geometry
+  if (g.index.count < 640 || ends.length < 2) return
+  const source = g.index.array.slice()
+  const point = new Vector3()
+  const cells = []
+  let start = 0
+  for (const end of ends) {
+    const box = new Box3()
+    for (let j = start; j < end; j++)
+      box.expandByPoint(point.fromBufferAttribute(g.attributes.position, source[j]))
+    box.expandByScalar(margin)
+    cells.push({ box, indices: source.subarray(start, end), visible: true })
+    start = end
+  }
+  let count = source.length
+  return function compact(frustum) {
+    let changed = false
+    for (const cell of cells) {
+      const visible = !frustum || frustum.intersectsBox(cell.box)
+      if (visible !== cell.visible) {
+        changed = true
+        cell.visible = visible
+      }
+    }
+    if (!changed) return count > 0
+    const dest = g.index
+    count = 0
+    for (const { indices, visible } of cells)
+      if (visible) {
+        dest.array.set(indices, count)
+        count += indices.length
+      }
+    g.setDrawRange(0, count)
+    if (count) {
+      // Unlike DynamicDrawUsage, an unchanged attribute costs no
+      // additional writeBuffer on WebGPU.
+      dest.clearUpdateRanges()
+      dest.addUpdateRange(0, count)
+      dest.needsUpdate = true
+    }
+    return count > 0
+  }
+}
+
 export function roadVisibility() {
   const batches = []
   const frustum = new Frustum(),
-    projection = new Matrix4(),
-    point = new Vector3()
+    projection = new Matrix4()
   function register(mesh, ends) {
-    const g = mesh.geometry
-    const count = g.index.count
-    if (count < 640 || ends.length < 2) return
-    const source = g.index.array.slice()
-    const cells = []
-    let start = 0
-    for (const end of ends) {
-      const box = new Box3()
-      for (let j = start; j < end; j++)
-        box.expandByPoint(point.fromBufferAttribute(g.attributes.position, source[j]))
-      box.expandByScalar(0.06)
-      cells.push({ box, indices: source.subarray(start, end), visible: true })
-      start = end
-    }
-    batches.push({ mesh, cells })
+    const compact = indexCells(mesh, ends)
+    if (compact) batches.push({ mesh, compact })
   }
 
   function update(camera) {
@@ -35,34 +67,7 @@ export function roadVisibility() {
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       frustum.setFromProjectionMatrix(projection, camera.coordinateSystem, camera.reversedDepth)
     }
-    for (const { mesh, cells } of batches) {
-      let changed = false
-      for (const cell of cells) {
-        const visible = !cull || frustum.intersectsBox(cell.box)
-        if (visible !== cell.visible) {
-          changed = true
-          cell.visible = visible
-        }
-      }
-      if (!changed) continue
-      const g = mesh.geometry
-      const dest = g.index
-      let n = 0
-      for (const { indices, visible } of cells)
-        if (visible) {
-          dest.array.set(indices, n)
-          n += indices.length
-        }
-      mesh.visible = n > 0
-      g.setDrawRange(0, n)
-      if (n) {
-        // Unlike DynamicDrawUsage, an unchanged attribute costs no
-        // additional writeBuffer on WebGPU. Quads also keep writes aligned.
-        dest.clearUpdateRanges()
-        dest.addUpdateRange(0, n)
-        dest.needsUpdate = true
-      }
-    }
+    for (const { mesh, compact } of batches) mesh.visible = compact(cull ? frustum : null)
   }
   return { register, update }
 }
