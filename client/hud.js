@@ -1,4 +1,4 @@
-import { LENGTH, sample } from '../shared/track.js'
+import { trackFor } from '../shared/track.js'
 import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import './hud.css'
@@ -22,19 +22,36 @@ function clock(time) {
 }
 
 // Use world X/Z in the SVG. Racing toward negative Z points straight up.
-function mapSVG() {
+function mapSVG(track) {
+  const { sample, length: LENGTH, cuts, box } = track
+  const [left, top, right, bottom] = box
+  const span = Math.max(right - left, bottom - top) + 92
+  const view = [(left + right - span) / 2, (top + bottom - span) / 2, span, span].join(' ')
+  const flag = sample(0)
+  const forks = cuts
+    .map(c => {
+      const points = []
+      for (let s = c.start; s <= c.end; s += 2) {
+        const p = sample(s, 0, c.route)
+        points.push(Math.round(p.x) + ' ' + Math.round(p.z))
+      }
+      return 'M' + points.join('L')
+    })
+    .join('')
   let route = ''
   for (let s = 0; s < LENGTH; s += 8) {
     const { x, z } = sample(s)
     route += (s ? 'L' : 'M') + Math.round(x) + ' ' + Math.round(z)
   }
-  return `<svg class="rh-route" viewBox="-47 -266 536 532" aria-label="Circuit map">
+  return `<svg class="rh-route" viewBox="${view}" aria-label="Circuit map">
     <g fill="none" stroke-linejoin="round">
       <path d="${route}Z" stroke="#101724" stroke-opacity=".7" stroke-width="22"/>
       <path d="${route}Z" stroke="#fff" stroke-opacity=".94" stroke-width="11"/>
       <path data-part="course" d="${route}Z" stroke="var(--race-red)" stroke-width="11" pathLength="1"/>
+      <path d="${forks}" stroke="#112334" stroke-width="12"/>
+      <path d="${forks}" stroke="${track.id === 'nami' ? '#ff77c6' : '#bdff63'}" stroke-width="7"/>
     </g>
-    <g fill="#fff" transform="translate(-37 -22)">
+    <g fill="#fff" transform="translate(${flag.x - 37} ${flag.z - 22})">
       <path d="M0 0h25v24H0zM0 24h4v20H0z"/>
       <path fill="#17212a" d="M0 0h12v12H0zm12 12h13v12H12z"/>
     </g>
@@ -78,7 +95,8 @@ export function createHUD(root) {
     <div class="rh-count" data-part="count"></div>
     <div class="rh-notice" aria-live="polite"><span data-part="notice"></span></div>
     <div class="rh-left">
-      ${mapSVG()}
+      <div data-part="split" class="rh-split" hidden></div>
+      <div data-part="map"></div>
       <div class="rh-passive" data-part="passive"></div>
     </div>
     <div class="rh-right">
@@ -90,7 +108,7 @@ export function createHUD(root) {
   </div>`
 
   const ui = Object.fromEntries(Array.from(root.querySelectorAll('[data-part]'), el => [el.dataset.part, el]))
-  const dots = root.querySelectorAll('.rh-route circle')
+  let dots, current
   const hud = root.querySelector('.race-hud')
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let hideNotice, power, item
@@ -115,25 +133,46 @@ export function createHUD(root) {
   }
 
   function updateMap(race, me) {
+    const { sample, length: LENGTH } = current
+    const approaching =
+      me.route || me.finish
+        ? null
+        : current.cuts.find(c => {
+            const d = current.gap(c.start - me.s)
+            return d > 0 && d < 114
+          })
+    ui.split.hidden = !approaching
+    if (approaching) {
+      const d = Math.ceil(current.gap(approaching.start - me.s) / 5) * 5
+      const arrow = approaching.side < 0 ? '↰' : '↱'
+      set(ui.split, arrow + '  ' + approaching.name + '  ' + d + ' m')
+    }
     const lap = me.finish != null ? 1 : Math.max(0, (me.s % LENGTH) / LENGTH)
     ui.course.setAttribute('stroke-dasharray', lap + ' 1')
     let i = 0
     for (const car of race.cars) {
       if (car.id === me.id) continue
       const dot = dots[i++]
-      const p = sample(car.finish != null ? 0 : car.s, car.x)
+      const p = sample(car.finish != null ? 0 : car.s, car.x, car.route)
       dot.setAttribute('fill', car.color)
       dot.setAttribute('cx', p.x)
       dot.setAttribute('cy', p.z)
     }
-    const p = sample(me.finish != null ? 0 : me.s, me.x)
+    const p = sample(me.finish != null ? 0 : me.s, me.x, me.route)
     ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${(p.heading * 180) / Math.PI})`)
   }
 
   function update(race, me, ticks) {
+    if (current?.id !== race.track) {
+      current = trackFor(race.track)
+      ui.map.innerHTML = mapSVG(current)
+      ui.course = ui.map.querySelector('[data-part=course]')
+      ui.pointer = ui.map.querySelector('[data-part=pointer]')
+      dots = ui.map.querySelectorAll('circle')
+    }
     if (hud.hidden) hud.hidden = false
     if (set(ui.rank, me.rank)) pulse(ui.rank, 1.18)
-    set(ui.lap, Math.min(LAPS, 1 + Math.floor(Math.max(0, me.s) / LENGTH)))
+    set(ui.lap, Math.min(LAPS, 1 + Math.floor(Math.max(0, me.s) / current.length)))
     set(ui.time, clock(me.finish ?? race.time))
     const count = ticks < 0 ? Math.ceil(-ticks / 60) : ticks < 46 ? 'GO!' : ''
     if (set(ui.count, count) && count) {
@@ -163,22 +202,26 @@ export function createHUD(root) {
 
     const status = me.hit
       ? 'Hit!'
-      : me.muddy
-        ? 'Mud'
-        : me.air
-          ? 'Airborne'
-          : me.drifting
-            ? me.driftTime >= 0.35
-              ? 'Drift charged'
-              : 'Drifting'
-            : me.shield
-              ? 'Shield ' + me.shield.toFixed(1) + 's'
-              : me.turbo
-                ? 'Turbo'
-                : me.drafting
-                  ? 'Slipstream'
-                  : ''
-    ui.status.classList.toggle('rh-danger', !!(me.hit || me.muddy))
+      : me.crash
+        ? 'Impact'
+        : me.muddy
+          ? current.surface === 'water'
+            ? 'Aquaplane'
+            : current.surface
+          : me.air
+            ? 'Airborne'
+            : me.drifting
+              ? me.driftTime >= 0.35
+                ? 'Drift charged'
+                : 'Drifting'
+              : me.shield
+                ? 'Shield ' + me.shield.toFixed(1) + 's'
+                : me.turbo
+                  ? 'Turbo'
+                  : me.drafting
+                    ? 'Slipstream'
+                    : ''
+    ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || me.muddy))
     set(ui.status, status)
     updateMap(race, me)
   }

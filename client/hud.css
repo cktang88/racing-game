@@ -393,3 +393,19 @@
     top: 37%;
   }
 }
+.rh-split {
+  font-size: 1em;
+  color: #dbff98;
+  background: linear-gradient(108deg, #07121efa, #10283cc9 80%, transparent);
+  padding: 0.32em 1.3em 0.32em 0.62em;
+  border-left: 0.2em solid currentColor;
+  white-space: nowrap;
+  letter-spacing: 0.035em;
+}
+@media (max-height: 490px) and (pointer: coarse) {
+  .rh-split {
+    position: absolute;
+    top: -1.5em;
+    font-size: 0.95em;
+  }
+}
