@@ -83,6 +83,7 @@ h3 {
 }
 #loading {
   display: grid;
+  pointer-events: auto;
   place-content: center;
   gap: 24px;
   background: #0a1320;
@@ -517,9 +518,6 @@ body[data-view='race'] #toast {
   font: italic 900 clamp(18px, 2.4vw, 26px) var(--sport);
   text-transform: uppercase;
   letter-spacing: 0.035em;
-}
-#loading[data-failed] {
-  pointer-events: auto;
 }
 #loading p {
   font:

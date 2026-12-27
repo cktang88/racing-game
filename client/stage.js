@@ -3,6 +3,7 @@ import { addFans } from './trackside.js'
 import { filterShadow } from './tent-shadow.js'
 import { LIDO_SUN, CALDERA_SUN } from './daylight.js'
 import { readProbe } from './probe.js'
+import { courseStream } from './course-stream.js'
 import { buildCourse } from './coast.js'
 import { addScenery } from './scenery.js'
 import { addCaldera } from './caldera.js'
@@ -31,6 +32,7 @@ export function setEnvironment(scene, group, map = group.probe ?? group.environm
 // A room owns exactly one circuit at a time. Lifetime includes the lobby
 // and rematches. All geometry and generated maps are owned by this stage.
 function unload(group) {
+  group.courseStream?.close()
   const assets = new Set([group.environment, group.probe, group.horizon])
   group.traverse(obj => {
     if (obj.isInstancedMesh) assets.add(obj)
@@ -69,10 +71,11 @@ export function createStage(scene, skyLight, sun, software) {
       desert = track.id === 'caldera'
     group = new T.Group()
     group.name = track.name
+    group.courseStream = courseStream(group, track.id)
+    delayUntil = 0
     if (software) {
       const owner = group
       waiting = true
-      delayUntil = 0
       scene.environment = null
       readProbe(track.id)
         .then(probe => {
@@ -156,8 +159,7 @@ export function createStage(scene, skyLight, sun, software) {
     },
     get pending() {
       if (!delayUntil) delayUntil = performance.now() + 3200
-      const pending = !group.environment.image || (group.horizon && !group.horizon.image)
-      return software && (waiting || !!pending) && performance.now() < delayUntil
+      return (group.courseStream.pending || waiting) && performance.now() < delayUntil
     },
     get revision() {
       return (

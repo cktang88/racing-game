@@ -23,10 +23,12 @@ export function courseTextures(group) {
   return {
     load(url, paint) {
       pending++
-      return loader.load(
+      const stream = group.courseStream
+      const texture = loader.load(
         url,
         map => {
           try {
+            if (!paint) stream?.upgrade(map)
             paint?.(map)
           } finally {
             complete()
@@ -35,6 +37,9 @@ export function courseTextures(group) {
         undefined,
         complete
       )
+      // Canvas overlays already have a complete base coat.
+      if (!paint) stream?.watch(texture, url)
+      return texture
     }
   }
 }

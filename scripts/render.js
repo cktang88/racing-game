@@ -67,7 +67,11 @@ window.renderSample = async (count, quality, mode) => {
     }
     hud.update(race, me, ticks)
     world.render(1 / 60, race, me)
-  } else world.render(1 / 60)
+  } else
+    while (world.render(1 / 60) === false) {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      gpu.renderer.updateFrame(1 / 60)
+    }
   frame.src = canvas.toDataURL()
   if (frame.src.length < 60000) throw new Error('Empty WebGPU frame')
   await frame.decode()

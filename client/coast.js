@@ -9,7 +9,7 @@ function horizon(scene, track) {
   const night = track.id === 'nami',
     desert = track.id === 'caldera'
   const coast = track.id === 'lido'
-  const loader = new T.TextureLoader()
+  const loader = courseTextures(scene)
   const time = { value: 0 }
   const pano = loader.load(coast ? '/lido/sky.webp' : '/' + track.id + '.webp')
   pano.colorSpace = T.SRGBColorSpace

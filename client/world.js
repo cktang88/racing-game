@@ -379,7 +379,12 @@ export function createWorld(canvas, gpu) {
   function present(dt, output = null) {
     if (gpu) {
       if (output) renderer.setRenderTarget(output)
-      if (gpu.render(scene, camera, dt, optics, driving && quality === 'ultra') === false) invalid = true
+      if (gpu.render(scene, camera, dt, optics, driving && quality === 'ultra') === false) {
+        // WebGPU's first shadow pass has no film grade or glow. It can
+        // allocate render targets but cannot release the start screen.
+        invalid = true
+        return false
+      }
     } else film(scene, camera, optics, scale, output)
   }
   function render(dt, race, me, editing = false) {
@@ -452,7 +457,7 @@ export function createWorld(canvas, gpu) {
       optics.night = optics.desert = 0
       optics.light.z = 0
     }
-    present(dt)
+    if (present(dt) === false) return false
     if (software && !race && !editing) return
     if (software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
     return true

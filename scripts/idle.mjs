@@ -20,7 +20,8 @@ try {
     const { createWorld } = await import('/client/world.js')
     const { createRace } = await import('/shared/sim.js')
     const canvas = document.getElementById('scene')
-    let draws = 0
+    let draws = 0,
+      allocating = true
     const noop = () => {}
     const renderer = {
       domElement: canvas,
@@ -39,6 +40,10 @@ try {
       renderer,
       render() {
         draws++
+        if (draws === 1 && allocating) {
+          allocating = false
+          return false
+        }
       },
       adapt: noop,
       prepare: noop
@@ -51,7 +56,9 @@ try {
     const driver = { name: 'Vita', id: 'id', model: 'pack', power: 'pack', color: '#ffbb13', track: 'lido' }
     const race = createRace([driver], driver.track)
     world.customize(driver)
-    const intro = run(120)
+    while (world.render(1 / 60) === false) await new Promise(r => setTimeout(r, 20))
+    const first = draws
+    const intro = first + run(119)
     const idle = run(600)
     window.dispatchEvent(new Event('resize'))
     const resize = run(120)
@@ -64,10 +71,11 @@ try {
     const ultra = run(120)
     world.configure({ camera: 'chase', quality: 'speed', reducedMotion: false })
     const speed = run(120)
-    return { intro, idle, resize, paint, driving, returnHome, ultra, speed }
+    return { first, intro, idle, resize, paint, driving, returnHome, ultra, speed }
   })
   console.log(JSON.stringify(counts))
   assert.deepEqual(errors, [])
+  assert.equal(counts.first, 2)
   assert.equal(counts.idle, 0)
   assert.ok(counts.intro >= 85 && counts.intro <= 86)
   assert.equal(counts.intro, counts.returnHome)

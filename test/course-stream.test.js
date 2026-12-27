@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { test } from 'node:test'
+import { Group, Texture } from 'three'
+import { courseStream } from '../client/course-stream.js'
+
+const flush = () => new Promise(resolve => setImmediate(resolve))
+for (const id of ['lido', 'caldera', 'nami']) {
+  test(id + ' has lightweight horizon, pavement and scenery bundled together', () => {
+    const bytes = readFileSync(new URL('../public/first/' + id + '.json', import.meta.url))
+    const index = JSON.parse(bytes)
+    assert.ok(bytes.length < 300000)
+    assert.ok(index['/road/' + id + '-wear.webp'])
+    assert.ok(index[id === 'lido' ? '/lido/sky.webp' : '/' + id + '.webp'])
+    for (const [url, encoded] of Object.entries(index)) {
+      const file = new URL('../public' + url, import.meta.url)
+      assert.ok(existsSync(file), url)
+      const raw = Buffer.from(encoded, 'base64')
+      assert.equal(raw.toString('ascii', 0, 4), 'RIFF')
+      assert.equal(raw.toString('ascii', 8, 12), 'WEBP')
+      assert.equal(raw.length, raw.readUInt32LE(4) + 8)
+    }
+  })
+}
+test('sharp maps win a load race and the smaller upload is retired before changing dimensions', async () => {
+  const group = new Group()
+  const items = { wall: 'brick', dirt: 'earth', groves: 'pine' }
+  const stream = courseStream(
+    group,
+    'lido',
+    async () => items,
+    async label => ({ label })
+  )
+  const wall = new Texture(),
+    dirt = new Texture(),
+    leaf = new Texture()
+  let disposed = 0
+  for (const map of [wall, dirt, leaf]) map.addEventListener('dispose', () => disposed++)
+  stream.watch(wall, 'wall')
+  stream.watch(dirt, 'dirt')
+  stream.watch(leaf, 'groves')
+  assert.equal(stream.pending, true)
+  wall.image = { label: 'high resolution' }
+  stream.upgrade(wall)
+  await flush()
+  assert.equal(stream.pending, false)
+  assert.equal(wall.image.label, 'high resolution')
+  assert.equal(dirt.image.label, 'earth')
+  assert.equal(leaf.image.label, 'pine')
+  assert.equal(disposed, 0)
+  assert.equal(group.userData.sceneryRevision, 1)
+  dirt.image = { label: 'large' }
+  stream.upgrade(dirt)
+  assert.equal(disposed, 1)
+  assert.equal(group.userData.sceneryRevision, 2)
+  assert.equal(dirt.image.label, 'large')
+  assert.ok(dirt.pmremVersion > 0)
+})
+
+test('late starter images cannot overwrite a full texture or a different circuit', async () => {
+  const group = new Group()
+  let release
+  const waiting = new Promise(resolve => (release = resolve))
+  const stream = courseStream(
+    group,
+    'caldera',
+    async () => ({ rock: 'o', fault: 'v' }),
+    async () => waiting
+  )
+  const rock = new Texture(),
+    fault = new Texture()
+  stream.watch(rock, 'rock')
+  stream.watch(fault, 'fault')
+  await flush()
+  rock.image = { label: 'sharp' }
+  stream.upgrade(rock)
+  stream.close()
+  release({ label: 'low' })
+  await flush()
+  assert.equal(rock.image.label, 'sharp')
+  assert.equal(fault.image, null)
+  assert.equal(stream.pending, false)
+  assert.equal(group.userData.sceneryRevision, undefined)
+})
+
+test('an unavailable starter cannot prevent normal textures from drawing or hold a grid open', async t => {
+  let now = 35
+  t.mock.method(performance, 'now', () => now)
+  const stream = courseStream(new Group(), 'nami', async () => {
+    throw Error('offline')
+  })
+  const sky = new Texture(),
+    road = new Texture()
+  stream.watch(sky, 'sky')
+  stream.watch(road, 'road')
+  await flush()
+  assert.equal(stream.pending, true)
+  stream.upgrade(sky)
+  assert.equal(stream.pending, true)
+  now += 3300
+  assert.equal(stream.pending, false)
+  stream.upgrade(road)
+  assert.equal(stream.pending, false)
+})

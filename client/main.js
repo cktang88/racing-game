@@ -114,6 +114,8 @@ document.addEventListener('pointerdown', unlock)
 document.addEventListener('keydown', unlock)
 document.addEventListener('visibilitychange', music)
 const loading = $('loading')
+const menu = $('menu')
+menu.inert = $('tools').inert = true
 const starting = (step, label) =>
   loading.dispatchEvent(new CustomEvent('loadingstage', { detail: { step, label } }))
 starting(1, 'Starting graphics')
@@ -522,7 +524,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) unfocus()
 })
 window.addEventListener('keydown', e => {
-  if (loading.dataset.failed || $('modal').open || e.target.tagName === 'INPUT') return
+  if (!loading.hidden || $('modal').open || e.target.tagName === 'INPUT') return
   if (page === 'garage' && bay.keys(e)) {
     e.preventDefault()
     return
@@ -842,7 +844,7 @@ function frame(now) {
   }
 }
 function nextFrame(now) {
-  pad.poll(now)
+  if (loading.hidden) pad.poll(now)
   const dt = Math.min((now - prev) / 1000, 0.1)
   prev = now
   if (page === 'race') advance(now, dt)
@@ -854,7 +856,10 @@ function nextFrame(now) {
       return
     }
   }
-  loading.hidden = true
+  if (!loading.hidden && !loading.dataset.failed) {
+    menu.inert = $('tools').inert = false
+    loading.hidden = true
+  }
   requestAnimationFrame(frame)
 }
 show(location.hash.length === 6 ? 'multi' : 'home')
