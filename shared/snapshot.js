@@ -73,3 +73,52 @@ export function readFrame(frame) {
   plain.cars = frame.cars.map(unpack)
   return plain
 }
+
+// The browser restores these fields for *every* rendered frame, including
+// frames between packets. Named stores avoid enumerating and probing 43 keys
+// for each car. test/prediction.test.js checks this list against unpack().
+export function applySnapshot(car, state) {
+  car.item = state.item
+  car.finish = state.finish
+  car.tireS = state.tireS
+  car.bot = state.bot
+  car.boosting = state.boosting
+  car.drifting = state.drifting
+  car.braking = state.braking
+  car.drafting = state.drafting
+  car.active = state.active
+  car.onPad = state.onPad
+  car.muddy = state.muddy
+  car.rampFlight = state.rampFlight
+  car.hopFlight = state.hopFlight
+  car.s = state.s
+  car.x = state.x
+  car.v = state.v
+  car.vx = state.vx
+  car.yaw = state.yaw
+  car.yawRate = state.yawRate
+  car.lat = state.lat
+  car.long = state.long
+  car.steer = state.steer
+  car.boost = state.boost
+  car.rank = state.rank
+  car.route = state.route
+  car.scrape = state.scrape
+  car.crash = state.crash
+  car.immunity = state.immunity
+  car.hit = state.hit
+  car.turbo = state.turbo
+  car.shield = state.shield
+  car.driftTime = state.driftTime
+  car.railTime = state.railTime
+  car.phase = state.phase
+  car.oil = state.oil
+  car.meter = state.meter
+  car.powerTimer = state.powerTimer
+  car.powerCooldown = state.powerCooldown
+  car.vy = state.vy
+  car.lift = state.lift
+  car.tilt = state.tilt
+  car.air = state.air
+  car.wake = state.wake
+}

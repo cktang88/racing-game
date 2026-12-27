@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
-import { readFrame, compactFrame } from '../shared/snapshot.js'
+import { readFrame, compactFrame, applySnapshot } from '../shared/snapshot.js'
 import { raceClock, racePrediction } from '../client/prediction.js'
 
 const close = (a, b, tol = 0.00001) => assert.ok(Math.abs(a - b) < tol, a + ' and ' + b)
@@ -152,4 +152,21 @@ test('a stopped rival settles onto the true braking point after a short predicti
   Object.assign(packet.cars[1], { v: 0, vx: 0, braking: true, s: other.s - 1.7 })
   update(race, me, packet, {}, DT, 4, 0.04, 65)
   close(other.s, packet.cars[1].s)
+})
+
+test('every transmitted property restores from an independent snapshot without replacing the grid', () => {
+  const race = createRace(roster)
+  const row = frameFor(race).cars[0]
+  const car = race.cars[0]
+  for (let i = 0; i < 3; i++) {
+    const state = Object.fromEntries(
+      Object.entries(row).map(([key, value], j) => [
+        key,
+        i === 0 ? j + 1 : i === 1 ? (typeof value === 'boolean' ? j % 2 === 1 : j * -7) : value
+      ])
+    )
+    const expected = { ...car, ...state }
+    applySnapshot(car, Object.freeze(state))
+    assert.deepEqual(car, expected)
+  }
 })

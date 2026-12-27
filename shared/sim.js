@@ -147,10 +147,14 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const steer = clamp(Number(input.steer) || 0, -1, 1)
   car.steer += (steer - car.steer) * (1 - Math.exp(-setup.response * dt))
   car.braking = !!input.brake
-  for (const timer of ['hit', 'shield', 'turbo', 'immunity', 'railTime', 'crash', 'phase', 'oil']) {
-    car[timer] = decay(car[timer] || 0, dt)
-  }
-
+  car.hit = decay(car.hit || 0, dt)
+  car.shield = decay(car.shield || 0, dt)
+  car.turbo = decay(car.turbo || 0, dt)
+  car.immunity = decay(car.immunity || 0, dt)
+  car.railTime = decay(car.railTime || 0, dt)
+  car.crash = decay(car.crash || 0, dt)
+  car.phase = decay(car.phase || 0, dt)
+  car.oil = decay(car.oil || 0, dt)
   const onRail = onBoundary(car, track)
   car.drifting =
     !!input.drift && !onRail && !car.air && !car.hit && !car.braking && car.v > 22 && k * steer > 0.004

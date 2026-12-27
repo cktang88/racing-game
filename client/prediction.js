@@ -3,6 +3,7 @@ import { trackFor } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
 import { resolveCars, EDGE } from '../shared/contacts.js'
 import { predictProjectiles } from '../shared/items.js'
+import { applySnapshot } from '../shared/snapshot.js'
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 const horizon = 0.18
@@ -62,7 +63,7 @@ export function racePrediction() {
       p.from = c.s
       p.x = c.x + c.vx * elapsed
       if (moving) advanceAlong(p, c.v * elapsed, track)
-      Object.assign(c, frame.cars[i])
+      applySnapshot(c, frame.cars[i])
       const buttons = (controls[i] ??= { gas: true })
       buttons.steer = c.steer
       buttons.brake = c.braking
