@@ -170,3 +170,43 @@ dialog[data-screen='abilities'] {
   flex: 0 0 1.8em;
   height: 1.8em;
 }
+
+dialog[open]:is([data-screen='help'], [data-screen='abilities'], [data-screen='circuits']) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+:is(.book, .power-groups, .circuits) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff5e transparent;
+}
+.power-groups {
+  margin-inline: -0.3em;
+  padding: 0.3em;
+}
+.power-groups section {
+  min-height: max-content;
+}
+@media (max-width: 750px) {
+  .power-groups {
+    grid-auto-rows: max-content;
+  }
+}
+@media (max-height: 500px) {
+  .power-groups {
+    grid-auto-rows: max-content;
+    margin-block: 0.3em;
+  }
+  .power-title h2 {
+    font-size: 1.9em;
+  }
+  .power-title span {
+    font-size: 0.92em;
+  }
+  .factory {
+    padding: 0;
+  }
+}

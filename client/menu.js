@@ -141,7 +141,7 @@ export function modal(key, driver, room, records) {
         `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>`,
       exit: () =>
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${primary('leave', 'Leave', 'back')}${btn('close', 'Keep racing', 'action')}`,
-      help: () => `<h2>How to race</h2>
+      help: () => `<h2>How to race</h2><div class="book" tabindex="0">
       <p>Your car accelerates automatically. <span class="touch-note">Touch drivers have full throttle. Hold a direction, tap Item to fire or hold Boost to pass.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[
         ['A / D', 'Steer'],
@@ -160,8 +160,10 @@ export function modal(key, driver, room, records) {
             `<p class="book-item" style="--item:${o.color}">${itemIcon(k)}<span><b>${o.name}</b> ${o.description}</span></p>`
         )
         .join('')}
-      <p>Select the power under your car’s name to change how you earn speed. Quick race matches open drivers. Multiplayer starts a private room.</p>`
+      <p>Select the power under your car’s name to change how you earn speed. Quick race matches open drivers. Multiplayer starts a private room.</p></div>`
     }[key]()
+  dialog.setAttribute('aria-labelledby', 'modal-title')
+  dialog.querySelector('h2').id = 'modal-title'
   dialog.showModal()
   if (key === 'circuits' || key === 'abilities') dialog.querySelector('[aria-pressed=true]')?.focus()
   if (key === 'name') {
