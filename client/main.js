@@ -848,7 +848,7 @@ function failGraphics(reason) {
   clearInterval(localTimer)
   clearInterval(networkTimer)
   connection?.send('leave')
-  connection?.close?.()
+  connection?.close()
   score.sync(false, true, 0)
   audio.stop()
   loading.dispatchEvent(new CustomEvent('stalled', { detail: reason }))

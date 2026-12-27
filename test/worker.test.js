@@ -38,6 +38,11 @@ function fixture(t, { protocol = 'https:', failConstruction = false } = {}) {
     setInterval(callback, period) {
       assert.equal(period, 200)
       timer = callback
+      return callback
+    },
+    clearInterval(handle) {
+      assert.equal(handle, timer)
+      timer = undefined
     },
     postMessage(data) {
       queue.push(structuredClone(data))
@@ -75,7 +80,7 @@ function fixture(t, { protocol = 'https:', failConstruction = false } = {}) {
   function advance(ms) {
     while (ms >= 200) {
       now += 200
-      timer()
+      timer?.()
       ms -= 200
     }
     now += ms
@@ -309,4 +314,37 @@ test('a late first lobby and error arriving over the socket cannot settle a seco
   drain()
   assert.equal(packets.at(-1).message, 'Room not found')
   assert.equal(link.send('quick'), true)
+})
+
+test('closing a worker drains leave and suppresses queued packets, fallback and reconnects', t => {
+  const { link, worker, socket, sockets, packets, drain, join, advance } = fixture(t)
+  join()
+  socket.emit('frame', { ticks: 10 })
+  link.send('leave')
+  link.close()
+  link.close()
+  assert.equal(link.ready, false)
+  assert.equal(link.send('quick'), false)
+  assert.equal(socket.readyState, 3)
+  assert.equal(socket.sent.filter(p => p.type === 'leave').length, 1)
+  assert.equal(worker.terminated, undefined)
+  drain()
+  assert.equal(worker.terminated, true)
+  assert.equal(packets.at(-1).type, 'grid')
+  advance(12000)
+  link.poll(false)
+  assert.equal(sockets.length, 1)
+})
+
+test('the direct connection fallback closes cleanly even with a pending admission', t => {
+  const { link, socket, sockets } = fixture(t, { failConstruction: true })
+  socket.emit('hello', { id: 'first', token: 'private' })
+  link.send('join', { code: 'ABCDE' })
+  link.close()
+  link.close()
+  link.poll(true)
+  assert.equal(link.ready, false)
+  assert.equal(socket.sent.at(-1).type, 'leave')
+  assert.equal(socket.readyState, 3)
+  assert.equal(sockets.length, 1)
 })

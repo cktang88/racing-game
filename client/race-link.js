@@ -13,6 +13,7 @@ export function raceLink(options) {
 
   const { receive, offline } = options
   let local,
+    stopped = false,
     ready = false,
     roundTrip = 60,
     visible = true,
@@ -22,6 +23,7 @@ export function raceLink(options) {
     playerId
 
   function send(type, payload) {
+    if (stopped) return false
     if (local) {
       if (type === 'leave') joined = pending = false
       return local.send(type, payload)
@@ -40,6 +42,7 @@ export function raceLink(options) {
   }
 
   function poll(value = true) {
+    if (stopped) return
     if (local) return local.poll(value)
     if (visible === value) return
     visible = value
@@ -83,11 +86,31 @@ export function raceLink(options) {
       if (data.ack && Date.now() - data.receivedAt >= 750) return
       receive(packet)
     } finally {
-      if (data.ack) worker.postMessage({ kind: 'ack', ack: data.ack })
+      if (data.ack && !stopped) worker.postMessage({ kind: 'ack', ack: data.ack })
     }
   }
 
   const visibility = () => poll(!document.hidden)
+  function close() {
+    if (stopped) return
+    stopped = true
+    ready = joined = pending = false
+    globalThis.document?.removeEventListener('visibilitychange', visibility)
+    if (local) return local.close()
+    // A worker may still be loading or waiting on an unreachable socket.
+    // Give it time to deliver leave, then bound teardown even on failure.
+    const timeout = setTimeout(terminate, 2500)
+    function terminate() {
+      clearTimeout(timeout)
+      worker.onmessage = worker.onerror = worker.onmessageerror = null
+      worker.terminate()
+    }
+    worker.onmessage = ({ data }) => {
+      if (data.kind === 'closed') terminate()
+    }
+    worker.onerror = worker.onmessageerror = terminate
+    worker.postMessage({ kind: 'close' })
+  }
   function fallback(event) {
     event.preventDefault()
     worker.onmessage = worker.onerror = worker.onmessageerror = null
@@ -117,6 +140,7 @@ export function raceLink(options) {
   return {
     send,
     poll,
+    close,
     get ready() {
       return local ? local.ready : ready
     },

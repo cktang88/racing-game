@@ -750,3 +750,139 @@ test(
     assert.equal((await returned.next('frame')).wire, WIRE_VERSION)
   }
 )
+
+test('an abandoned seat can be surrendered before rejoining without displacing a live driver', limit, async t => {
+  const { host, friend, room, client } = await pair(t)
+  const replacement = await client()
+  replacement.send('leave', { token: friend.token })
+  await replacement.flush()
+  assert.equal(room.members.size, 2)
+  await friend.drop(room)
+  assert.equal((await host.next('lobby')).reserved, 1)
+  for (const token of ['not-a-ticket', null, host.token]) replacement.send('leave', { token })
+  host.send('leave', { token: friend.token })
+  await Promise.all([host.flush(), replacement.flush()])
+  assert.equal(room.members.size, 1)
+  assert.equal(room.away.size, 1)
+  replacement.send('leave', { token: friend.token })
+  replacement.send('leave', { token: friend.token })
+  replacement.send('join', { name: 'Jay', code: room.code })
+  const freed = await host.next('lobby')
+  assert.equal(freed.reserved, 0)
+  assert.equal(freed.players.length, 1)
+  const admitted = await replacement.next('lobby')
+  assert.deepEqual(admitted, await host.next('lobby'))
+  assert.equal(admitted.players.length, 2)
+  host.send('start')
+  const { race } = await host.next('grid')
+  assert.equal(race.cars.filter(c => c.name === 'Jay').length, 1)
+  assert.equal(race.cars.some(c => c.id === friend.id), false)
+  const late = await client()
+  late.send('resume', { token: friend.token })
+  assert.match((await late.next('error')).message, /unavailable/)
+})
+
+test('abandoning a last reserved seat removes its empty lobby', limit, async t => {
+  const { rooms, client } = await setup(t)
+  const owner = await client()
+  owner.send('create')
+  const { code } = await owner.next('lobby')
+  await owner.drop(rooms.get(code))
+  const next = await client()
+  next.send('leave', { token: owner.token })
+  await next.flush()
+  assert.equal(rooms.size, 0)
+})
+
+test('a delayed analog burst discards expired controls but retains the live message limit', limit, async t => {
+  const { host, friend, room } = await pair(t)
+  host.send('start')
+  await host.next('grid')
+  await friend.next('grid')
+  room.ticks = 0
+  await delay(1600)
+  assert.equal(room.phase, 'racing')
+  for (let i = 0; i < 145; i++) friend.send('input', { ticks: -120, use: true, brake: true })
+  friend.send('input', { ticks: room.ticks, gas: true })
+  await friend.flush()
+  const input = room.inputs[friend.id]
+  assert.ok(input.gas && !input.brake && !input.use)
+  assert.equal(room.members.size, 2)
+  const closed = once(friend.ws, 'close')
+  for (let i = 0; i < 121; i++) friend.send('input', { ticks: room.ticks, steer: 0.5 })
+  assert.equal((await closed)[0], 1008)
+})
+
+test('rematches rotate human lanes without changing host, identities or AI grid slots', limit, async t => {
+  const { host, friend, room, client } = await pair(t)
+  const drivers = [host, friend]
+  for (let i = 2; i < 4; i++) {
+    const extra = await client()
+    extra.send('join', { code: room.code, name: 'Driver ' + i })
+    drivers.push(extra)
+    for (const p of drivers) await p.next('lobby')
+  }
+  const slots = new Map(drivers.map(p => [p.id, new Set()]))
+  let initialBots
+  for (let round = 0; round < drivers.length; round++) {
+    host.send('start')
+    const grids = await Promise.all(drivers.map(p => p.next('grid')))
+    for (const grid of grids) assert.deepEqual(grid, grids[0])
+    const { cars } = grids[0].race
+    const bots = cars.filter(c => c.bot)
+    initialBots ??= bots
+    assert.deepEqual(bots, initialBots)
+    for (const player of drivers) {
+      const car = cars.find(c => c.id === player.id)
+      slots.get(player.id).add(car.s + '/' + car.x)
+    }
+    room.ticks = 0
+    room.deadline = 0
+    for (const p of drivers) await p.next('results')
+    host.send('again')
+    for (const p of drivers) assert.equal((await p.next('lobby')).players[0].id, host.id)
+  }
+  for (const entries of slots.values()) assert.equal(entries.size, drivers.length)
+  friend.send('leave')
+  await host.next('lobby')
+  host.send('start')
+  const { race } = await host.next('grid')
+  assert.equal(race.cars[0].id, host.id)
+  assert.equal(race.cars[0].x, 0)
+})
+
+test('a reserved driver rotates into the correct lane and retakes the same moving car', limit, async t => {
+  const { host, friend, room, restore } = await pair(t)
+  host.send('start')
+  const { race: first } = await host.next('grid')
+  await friend.next('grid')
+  room.ticks = 0
+  room.deadline = 0
+  await host.next('results')
+  await friend.next('results')
+  await friend.drop(room)
+  await host.next('host')
+  host.send('again')
+  await host.next('lobby')
+  host.send('start')
+  const { race } = await host.next('grid')
+  const standIn = race.cars.find(c => c.id === friend.id)
+  assert.equal(standIn.bot, true)
+  assert.equal(standIn.x, first.cars.find(c => c.id === host.id).x)
+  assert.equal(standIn.decal, 'sun')
+  assert.equal(standIn.power, 'pursuit')
+  const driver = room.race.cars.find(c => c.id === friend.id)
+  driver.stats.passes = 3
+  room.ticks = 0
+  while (!driver.intent || driver.v <= 0) await delay(10)
+  const back = await restore(friend, host.id)
+  const restored = (await back.next('grid')).race.cars.find(c => c.id === friend.id)
+  assert.ok(restored.v > 0)
+  assert.equal(restored.bot, false)
+  assert.equal(restored.decal, 'sun')
+  assert.equal(restored.stats.passes, 3)
+  back.send('input', { brake: true })
+  while (!driver.braking) await delay(10)
+  assert.equal(driver.intent, null)
+  assert.equal(room.race.cars.find(c => c.id === host.id).braking, false)
+})

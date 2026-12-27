@@ -163,3 +163,66 @@ test('a cancelled reply cannot satisfy the next join request or display a stale 
   assert.equal(messages.at(-1).message, 'Room not found')
   assert.ok(send('create'))
 })
+
+test('late heartbeats still measure high latency after the next probe has been sent', () => {
+  const { connection, a, advance } = fixture()
+  advance(1600)
+  const first = a.sent.at(-1)
+  advance(1600)
+  const second = a.sent.at(-1)
+  advance(250)
+  a.emit('pong', { at: first.at })
+  assert.ok(connection.roundTrip > 500)
+  advance(1350)
+  advance(250)
+  a.emit('pong', { at: second.at })
+  const high = connection.roundTrip
+  assert.ok(high > 750)
+  a.emit('pong', { at: first.at })
+  a.emit('pong', { at: second.at })
+  a.emit('pong', { at: 99999 })
+  assert.equal(connection.roundTrip, high)
+  // A new socket must not inherit outstanding probes from its predecessor.
+  const third = a.sent.at(-1)
+  a.close()
+  const fresh = advance(350)
+  fresh.emit('hello', { token: 'B', id: 'next' })
+  fresh.emit('pong', { at: third.at })
+  assert.equal(connection.roundTrip, high)
+  for (let i = 0; i < 5; i++) {
+    advance(1600)
+    const ping = fresh.sent.at(-1)
+    advance(65)
+    fresh.emit('pong', { at: ping.at })
+  }
+  assert.ok(connection.roundTrip < 300)
+})
+
+test('Back while offline releases all candidate reservations before entering a new room', () => {
+  const { send, a, advance } = fixture()
+  send('join', { code: 'ABCDE' })
+  a.emit('lobby')
+  a.close()
+  const b = advance(400)
+  b.emit('hello', { id: 'second', token: 'B' })
+  assert.deepEqual(b.sent.at(-1), { type: 'resume', token: 'A' })
+  b.close()
+  send('leave')
+  const c = advance(400)
+  c.emit('hello', { id: 'third', token: 'C' })
+  assert.deepEqual(c.sent, [
+    { type: 'leave', token: 'A' },
+    { type: 'leave', token: 'B' }
+  ])
+  // One more handoff before the cancellation reaches the server.
+  c.close()
+  const d = advance(400)
+  d.emit('hello', { id: 'fourth', token: 'D' })
+  assert.deepEqual(d.sent, c.sent)
+  assert.equal(send('join', { code: 'ABCDE' }), true)
+  d.emit('lobby')
+  d.close()
+  const e = advance(400)
+  e.emit('hello', { id: 'fifth', token: 'E' })
+  assert.deepEqual(e.sent, [{ type: 'resume', token: 'D' }])
+})

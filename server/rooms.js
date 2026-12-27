@@ -8,6 +8,8 @@ import { trackFor } from '../shared/track.js'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const RESUME_MS = 12000
 const INPUT_MS = 1500
+const MESSAGE_LIMIT = 120
+const MAX_STALE_BURST = (INPUT_MS / 1000) * MESSAGE_LIMIT
 const SNAPSHOT_BACKLOG = 16 * 1024
 const code = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('')
 const hostOf = room => room.members.values().next().value
@@ -73,11 +75,28 @@ function lobby(room) {
 function gridPacket(room) {
   return { type: 'grid', race: room.race, waiting: room.awaiting.size, code: room.code, quick: room.quick }
 }
+
+function rotateGrid(room, players) {
+  const ids = players.map(p => p.id)
+  const order = room.gridOrder
+  if (!order || order.length !== ids.length || ids.some(id => !order.includes(id))) {
+    room.gridOrder = ids
+    return
+  }
+  // Rotate only human starting positions. Keep the lobby, host and packet
+  // order intact, including drivers whose seats are temporarily under AI.
+  order.push(order.shift())
+  const cars = room.race.cars
+  const slots = cars.slice(0, ids.length).map(({ x, s, rank }) => ({ x, s, rank }))
+  for (let i = 0; i < ids.length; i++) Object.assign(cars[i], slots[order.indexOf(ids[i])])
+}
+
 function start(room) {
   const players = [...room.members].map(ws => ws.player)
   // A rematch can start while a driver is reconnecting.
   for (const seat of room.away.values()) players.push(seat.player)
   room.race = createRace(players, room.track)
+  rotateGrid(room, players)
   room.race.id = randomUUID()
   for (const car of room.race.cars) if (room.away.has(car.id)) car.bot = true
   room.ticks = -180
@@ -263,6 +282,13 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
     seat.room.away.delete(seat.player.id)
   }
 
+  function retire(token, seat) {
+    release(token, seat)
+    const { room } = seat
+    if (!seats(room)) rooms.delete(room.code)
+    else if (room.phase === 'lobby') lobby(room)
+  }
+
   function resume(ws, token, now) {
     const old = active.get(token)
     const seat = old ?? reservations.get(token)
@@ -350,25 +376,54 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
     ws.on('close', () => leave(ws, true))
     send(ws, { type: 'hello', id: ws.id, token: ws.token })
     let messages = 0,
-      resetAt = 0
+      resetAt = 0,
+      staleBudget = 0,
+      lastMessage = performance.now()
     ws.on('message', (raw, binary) => {
+      if (ws.readyState !== ws.OPEN) return
       const now = performance.now()
+      const room = ws.room
       if (now >= resetAt) {
+        // After an uplink stall TCP can deliver several seconds of old
+        // steering in a single read. Discard only expired driving inputs
+        // against a separate, bounded allowance after an observed gap.
+        const idle = now - lastMessage
+        staleBudget =
+          room?.phase === 'racing' && idle >= INPUT_MS
+            ? Math.min(MAX_STALE_BURST, Math.floor(((idle - 1000) * MESSAGE_LIMIT) / 1000))
+            : 0
         messages = 0
         resetAt = now + 1000
       }
-      if (++messages > 120) return ws.close(1008)
-      if (binary || ws.readyState !== ws.OPEN) return
+      lastMessage = now
       let data
-      try {
-        data = JSON.parse(raw)
-      } catch {
+      if (!binary) {
+        try {
+          data = JSON.parse(raw)
+        } catch {}
+      }
+      if (
+        staleBudget &&
+        room?.phase === 'racing' &&
+        data?.type === 'input' &&
+        Number.isSafeInteger(data.ticks) &&
+        data.ticks >= -180 &&
+        (room.ticks - data.ticks) * DT * 1000 >= INPUT_MS
+      ) {
+        staleBudget--
         return
       }
+      if (++messages > MESSAGE_LIMIT) return ws.close(1008)
       if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.type !== 'string') return
       if (data.type === 'ping' && Number.isFinite(data.at)) return send(ws, { type: 'pong', at: data.at })
-      if (data.type === 'leave') return leave(ws)
-      const room = ws.room
+      if (data.type === 'leave') {
+        if (data.token === undefined) return leave(ws)
+        // Only an unattached connection can surrender its old reservation.
+        // A live driver, an unknown ticket or a duplicate is never affected.
+        const seat = !room && reservations.get(data.token)
+        if (seat) retire(data.token, seat)
+        return
+      }
       if (data.type === 'resume') {
         if (room) return fail(ws, 'Already in a room.')
         return resume(ws, data.token, now)
@@ -412,9 +467,7 @@ export function connectRaces(server, { heartbeatMs = 4000, onSocket } = {}) {
     const now = performance.now()
     for (const [token, seat] of reservations) {
       if (now < seat.expires) continue
-      release(token, seat)
-      if (!seats(seat.room)) rooms.delete(seat.room.code)
-      else if (seat.room.phase === 'lobby') lobby(seat.room)
+      retire(token, seat)
     }
     next = Math.max(next, now - 150)
     while (next <= now) {

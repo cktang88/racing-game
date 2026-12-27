@@ -70,7 +70,12 @@ export function startRaceWorker(scope, now) {
   }
 
   scope.onmessage = ({ data }) => {
-    if (data.kind === 'ack') {
+    if (data.kind === 'close') {
+      scope.clearInterval(timer)
+      scope.onmessage = null
+      newest = undefined
+      connection.close(() => scope.postMessage({ kind: 'closed' }))
+    } else if (data.kind === 'ack') {
       if (data.ack === inFlight) {
         inFlight = 0
         flush()
@@ -94,7 +99,7 @@ export function startRaceWorker(scope, now) {
     }
   }
   post({ kind: 'state' })
-  scope.setInterval(poll, 200)
+  const timer = scope.setInterval(poll, 200)
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {

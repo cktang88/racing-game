@@ -4,6 +4,7 @@ import { readFrame, WIRE_VERSION } from '../shared/snapshot.js'
 // Keep credentials in memory only. No resume tokens in URLs or storage.
 export function raceConnection({ open, receive, offline, now = () => performance.now() }) {
   let socket = null,
+    stopped = false,
     pending = false,
     joined = false,
     live = false,
@@ -22,6 +23,10 @@ export function raceConnection({ open, receive, offline, now = () => performance
   // Replacement may die after the server accepts it but before "restored"
   // reaches the browser. Either the original or the new token can be valid.
   const candidates = []
+  const releases = new Set()
+  // A round trip can exceed the 1.6 s probe interval. Keep a few outstanding
+  // timestamps so a newer ping cannot hide sustained congestion.
+  const probes = []
   let attempt = 0
   const remember = value => {
     if (value && !candidates.includes(value)) candidates.push(value)
@@ -51,7 +56,15 @@ export function raceConnection({ open, receive, offline, now = () => performance
     return true
   }
   function send(type, data) {
+    if (stopped) return false
     if (type === 'leave') {
+      // Back is available during a handoff. No current socket may exist
+      // to deliver leave, so release the abandoned reservation on the next
+      // greeting, before a new join can compete with our own old seat.
+      if ((pending || joined) && (!ready || socket?.readyState !== 1)) {
+        for (const value of [ticket, offered, ...candidates]) if (value) releases.add(value)
+        while (releases.size > 8) releases.delete(releases.values().next().value)
+      }
       joined = pending = false
       entry++
       ticks = undefined
@@ -80,14 +93,22 @@ export function raceConnection({ open, receive, offline, now = () => performance
   function message(ws, data) {
     if (ws !== socket) return
     last = now()
+    // WebSocket is ordered. A reply after the greeting confirms delivery.
+    // Keep the tickets through a second drop before the first response.
+    if (data.type !== 'hello' && live) releases.clear()
     if (data.type === 'pong') {
-      if (data.at === probe) roundTrip += 0.28 * (Math.min(last - probe, 3500) - roundTrip)
+      const index = probes.indexOf(data.at)
+      if (index >= 0) {
+        probes.splice(0, index + 1)
+        roundTrip += 0.28 * (Math.min(last - data.at, 3500) - roundTrip)
+      }
       return
     }
     if (data.entry !== undefined && data.entry !== entry) return
     if (data.type === 'hello') {
       live = true
       delay = 300
+      for (const token of releases) write('leave', { token })
       if (joined && candidates.length) {
         offered = data.token
         freshId = data.id
@@ -136,6 +157,7 @@ export function raceConnection({ open, receive, offline, now = () => performance
   }
   let checkedAt = now()
   function poll(visible = true) {
+    if (stopped) return
     const t = now()
     // During shader compilation, device sleep or a throttled background
     // tab, a frame can already be queued ahead of its JS message callback.
@@ -145,6 +167,7 @@ export function raceConnection({ open, receive, offline, now = () => performance
     if (!socket) {
       if (t < next) return
       const ws = (socket = open())
+      probes.length = 0
       last = probe = t
       ws.onmessage = e => message(ws, JSON.parse(e.data))
       ws.onclose = () => {
@@ -155,13 +178,33 @@ export function raceConnection({ open, receive, offline, now = () => performance
     if (visible && t - last > (live ? 3800 : 5500)) return drop()
     if (live && t - probe >= 1600) {
       probe = t
-      write('ping', { at: t })
+      if (write('ping', { at: t })) {
+        probes.push(t)
+        if (probes.length > 3) probes.shift()
+      }
     }
+  }
+  function close(done = () => {}) {
+    if (stopped) return
+    stopped = true
+    if (joined || pending) write('leave')
+    const old = socket
+    socket = null
+    joined = pending = ready = live = false
+    ticket = offered = undefined
+    candidates.length = probes.length = 0
+    releases.clear()
+    if (!old || old.readyState === 3) return done()
+    // Wait for the close handshake before terminating a dedicated worker.
+    // WebSocket.close() drains the queued voluntary leave first.
+    old.onclose = done
+    old.close()
   }
   poll()
   return {
     send,
     poll,
+    close,
     get ready() {
       return ready
     },

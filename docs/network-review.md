@@ -10,10 +10,16 @@
 | A driver leaves after crossing the line | A completed human finish could gain an AI badge. | Only unfinished cars switch to AI when a driver leaves the heat. |
 | A guest falls behind the snapshot stream | The server could queue 64 KiB of updates in its WebSocket send buffer before skipping replaceable snapshots. | The queue threshold is 16 KiB per guest. Grids, host changes and results still go through. |
 | Drivers request different circuits | Matchmaking accepted any open room. | A quick race matches drivers who selected the same circuit. A private host can change tracks while the lobby is open. An invitation always uses the host's choice. |
+| A driver backs out during reconnection and rejoins immediately | The old seat was still reserved. Starting the race put two copies of the same guest on the grid. | The fresh connection surrenders its abandoned reservation before asking for a seat. Only a disconnected driver's matching ticket is accepted. |
+| An uplink stall releases several seconds of controller movement | A five-second pause triggered close code 1008 and transferred the host role. | After an observed stall, the server discards a bounded number of already expired inputs against unused capacity from the gap. Live traffic remains limited to 120 messages per second. |
+| A ping reply takes longer than the probe interval | With 925 ms of delay each way, the client continued reporting a 31 ms round trip. | The client recognizes replies to the three most recent outstanding probes. Delayed replies can raise the slow-connection warning. |
+| The same people run repeated heats | Each player always got the same lane, even when a particular slot consistently won with identical inputs. | Human starting slots rotate one position each rematch with the same roster. Lobby ownership, driver identity and fixed AI grid positions stay independent of the rotation. |
 
 ## Recovery and timing
 
-The browser needs the private token from its most recent successful connection. Only one transport owns a seat at a time. The replacement receives a fresh token, the complete grid and the latest authoritative state. If the original connection has already closed, the room keeps a 12-second reservation from the moment the server detected the loss. AI drives until the owner returns. An explicit Leave ends the reservation immediately. Server restarts discard all rooms.
+The browser keeps a private ticket in memory. Only one transport owns a seat at a time. The replacement receives a fresh ticket, the complete grid and the latest authoritative state. If the original connection has already closed, the room keeps a 12-second reservation from the moment the server detected the loss. AI drives until the owner returns. Reloading the tab discards the ticket. Server restarts discard all rooms.
+
+Leave releases a seat when delivered. If the driver backs out while offline, the next greeting lets the client send a ticketed leave before another join. The server ignores requests from an attached client, unknown tickets and tickets belonging to connected drivers. A tab that never reconnects leaves its seat to expire. On intentional shutdown the client stops polling and allows the socket to drain before terminating its network worker.
 
 The room server accepts controls without a tick on the first grid. Such controls expire based on arrival time. Echoing the integer tick of the latest state enables delayed-command rejection. A stalled sender can still experience a pause, particularly when its OS or network proxy has queued older data outside the WebSocket send buffer.
 
@@ -22,12 +28,13 @@ The room server accepts controls without a tick on the first grid. Such controls
 Run from the repository root with dependencies installed.
 
 ```sh
-node --test test/network.test.js
+node --test test/network.test.js test/connection.test.js test/worker.test.js
 npm run test:network
 RACE_SOAK=1 node --test test/network.test.js
 ```
 
 - The fast tests use real loopback sockets. Selected checks advance the server clock or set a short heartbeat. The send-buffer check substitutes a reported queue depth of 32 KiB for one receiver, then releases it to confirm that it receives a fresh snapshot and the same results as the host.
+- A local TCP relay exercised eight drivers at 0–650 ms of added round-trip latency. All eight could brake and stay connected. During a four-second pause in one UI, a single replaceable frame waited on that thread. A separate browser run drove two eight-player rooms through the production network worker. All connections closed without leaving a reservation.
 - An eight-client timing run observed 1,600 intervals, a 50.0 ms mean, a 57.2 ms 95th percentile and a 60.3 ms 99th percentile. The longest gap was 62.2 ms. Payloads averaged 66.3 kB/s per driver in that build. See the [previous timing runs](validation.md) for variability.
 - The optional full race delays controls by 10–115 ms, discards every fourth state at one guest, replaces a half-open host transport and reconnects a second guest after an abrupt disconnect. One driver holds the brake to exercise the 15-second finish grace. In the first run, the winner finished at 56.86 s and the clock stopped at 71.88 s. The guest ignored 374 snapshots. All eight recipients agreed on the complete results and returned to a fresh grid in the original room.
 
