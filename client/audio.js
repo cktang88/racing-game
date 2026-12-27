@@ -113,9 +113,9 @@ export function createAudio() {
     return ctx
   }
 
-  function sweep(type, from, to, duration, level) {
+  function sweep(type, from, to, duration, level, after = 0) {
     const { input, pitch, level: gain } = voice(type)
-    const now = ctx.currentTime
+    const now = ctx.currentTime + after
     pitch.setValueAtTime(from, now)
     pitch.exponentialRampToValueAtTime(to, now + duration)
     gain.setValueAtTime(0, now)
@@ -156,6 +156,57 @@ export function createAudio() {
       case 'shield':
         sweep('triangle', 220, 1250, 0.6, 0.29)
         break
+      case 'hop':
+        sweep('noise', 340, 1800, 0.55, 0.45)
+        sweep('sine', 90, 290, 0.32, 0.33)
+        break
+      case 'pulse':
+        sweep('noise', 1200, 80, 0.6, 0.56)
+        sweep('sine', 180, 42, 0.7, 0.65)
+        sweep('triangle', 530, 64, 0.46, 0.16, 0.04)
+        break
+      case 'phase':
+        sweep('noise', 650, 3800, 0.59, 0.29)
+        sweep('sine', 1650, 130, 0.65, 0.22)
+        sweep('sine', 1610, 118, 0.65, 0.2, 0.018)
+        break
+      case 'mine':
+        sweep('noise', 700, 280, 0.15, 0.55)
+        sweep('sine', 118, 68, 0.21, 0.44)
+        sweep('triangle', 936, 840, 0.12, 0.2, 0.13)
+        break
+      case 'siphon':
+        sweep('sine', 2000, 114, 0.35, 0.32)
+        sweep('noise', 3200, 310, 0.37, 0.35)
+        break
+      case 'slick':
+        sweep('noise', 5700, 240, 0.44, 0.44)
+        sweep('noise', 1710, 310, 0.36, 0.36, 0.12)
+        break
+      case 'volley':
+        for (let i = 0; i < 3; i++) {
+          sweep('noise', 5200 - i * 500, 300, 0.18, 0.32, 0.064 * i)
+          sweep('triangle', 385 - i * 32, 80, 0.18, 0.25, 0.064 * i)
+        }
+        break
+      case 'wave':
+        sweep('sine', 710, 185, 0.23, 0.26)
+        sweep('noise', 2200, 185, 0.36, 0.42)
+        sweep('sine', 720, 77, 0.23, 0.27, 0.09)
+        break
+      case 'cell':
+        sweep('sine', 740, 2250, 0.22, 0.28)
+        sweep('sine', 810, 2400, 0.39, 0.22, 0.12)
+        break
+      case 'turbo':
+        sweep('triangle', 179, 865, 0.55, 0.26)
+        sweep('noise', 300, 3200, 0.71, 0.49)
+        break
+      case 'trait':
+        sweep('triangle', 421, 920, 0.18, 0.16)
+        sweep('sine', 642, 1560, 0.26, 0.17, 0.065)
+        break
+      case 'bolt':
       case 'throw':
         sweep('noise', 4800, 550, 0.35, 0.45)
         sweep('triangle', 440, 55, 0.29, 0.33)

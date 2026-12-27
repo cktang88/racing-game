@@ -1,0 +1,172 @@
+button.trait {
+  font-weight: 500;
+  text-transform: none;
+  text-align: left;
+  line-height: 1.12;
+  min-height: 2.35em;
+  padding: 0.28em 0.55em 0.28em 0.75em;
+  background: #0b192cc7;
+  border-left: 2px solid var(--hot);
+}
+.trait svg:last-child {
+  color: white;
+  width: 1.03em;
+  margin-left: auto;
+}
+.trait b {
+  white-space: nowrap;
+}
+.garage button.trait {
+  min-height: 3.35em;
+}
+.trait:hover,
+.factory:hover {
+  background: #223852;
+}
+dialog[data-screen='abilities'] {
+  width: min(96vw, 1100px);
+  padding: 1.8em 2.5em 1.4em;
+  font-size: clamp(14px, min(1.38vw, 2.1vh), 19px);
+  background: linear-gradient(120deg, #10243bf7 0, #071525f7 54%, #071221fc 100%);
+}
+.power-title {
+  display: flex;
+  align-items: baseline;
+  gap: 1.3em;
+  flex-wrap: wrap;
+  padding-right: 3em;
+}
+.power-title h2 {
+  margin: 0;
+}
+.power-title span,
+.power-groups h3,
+.factory {
+  font: 700 1.12em var(--sport);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.power-title span {
+  color: #bbc8d9;
+}
+.power-groups {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.2em;
+  margin: 1em 0;
+  align-items: stretch;
+}
+.power-groups section {
+  display: grid;
+  grid-template-rows: auto repeat(5, 1fr);
+}
+.power-groups h3 {
+  margin: 0.6em 0 0.35em;
+  padding-bottom: 0.42em;
+  color: var(--accent);
+  border-bottom: 3px solid currentColor;
+}
+.ability {
+  border-bottom: 1px solid #ffffff38;
+  font-size: 1em;
+  padding: 0.78em 0.45em;
+  display: grid;
+  grid-template-columns: 2em auto;
+  gap: 0.78em;
+  position: relative;
+  text-align: left;
+  justify-content: start;
+  text-transform: none;
+  color: #cdd9e8;
+  line-height: 1.12;
+}
+.ability b {
+  display: block;
+  font: italic 900 1.35em/1 var(--sport);
+  color: white;
+  text-transform: uppercase;
+  margin-bottom: 0.18em;
+}
+.ability svg {
+  width: 100%;
+  height: auto;
+  color: var(--accent);
+}
+.ability[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--navy);
+}
+.ability[aria-pressed='true'] b,
+.ability[aria-pressed='true'] svg {
+  color: inherit;
+}
+.ability i {
+  position: absolute;
+  right: 0.6em;
+  top: 0.6em;
+  font-size: 1em;
+  font-style: normal;
+  font-weight: 900;
+}
+.ability[aria-pressed='false']:hover {
+  background: #ffffff14;
+}
+.factory {
+  gap: 0.7em;
+  margin-left: auto;
+  padding: 0.36em 0.6em;
+  background: #172b41;
+}
+.factory[aria-pressed='true'] svg {
+  color: #30e7ff;
+}
+@media (max-width: 750px) {
+  dialog[data-screen='abilities'] {
+    padding: 1.1em 1.4em 1.45em;
+    font-size: 15px;
+  }
+  .power-title {
+    gap: 0.35em;
+  }
+  .power-groups {
+    grid-template-columns: 1fr;
+    gap: 0.65em;
+    margin-top: 0.7em;
+  }
+  .ability {
+    padding: 0.65em 0.5em;
+  }
+  .factory {
+    font-size: 1em;
+  }
+}
+@media (max-height: 720px) and (min-width: 751px) {
+  .ability {
+    padding: 0.52em 0.5em;
+  }
+  dialog[data-screen='abilities'] {
+    padding: 1.1em 1.8em;
+  }
+}
+@media (max-width: 420px), (max-height: 720px) and (orientation: portrait) {
+  .spec button.trait {
+    font-size: 0.82em;
+    max-width: 94vw;
+  }
+  .spec button.trait span {
+    display: none;
+  }
+}
+.book-item {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+}
+.book-item b,
+.book-item svg {
+  color: var(--item);
+}
+.book-item svg {
+  flex: 0 0 1.8em;
+  height: 1.8em;
+}

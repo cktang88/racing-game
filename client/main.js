@@ -11,6 +11,7 @@ import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
 import { createScore } from './score.js'
 import { createHUD } from './hud.js'
+import { modelFor, powerFor, POWERS } from '../shared/powers.js'
 import { predictCar, ITEMS } from '../shared/sim.js'
 import { raceConnection } from './connection.js'
 import { trackFor } from '../shared/track.js'
@@ -50,6 +51,13 @@ for (const [key, o] of Object.entries(ui.options)) {
   driver[key] =
     typeof profile[key] === 'string' && Object.hasOwn(o, profile[key]) ? profile[key] : Object.keys(o)[0]
 }
+// v1 saves stored the car in the power field. Preserve those factory pairings.
+driver.model = modelFor(profile)
+driver.power =
+  profile.model && typeof profile.power === 'string' && Object.hasOwn(POWERS, profile.power)
+    ? profile.power
+    : 'factory'
+const entry = () => ({ ...driver, power: powerFor(driver) })
 const save = () => write('turbolido', JSON.stringify(driver))
 save()
 let page = '',
@@ -186,6 +194,10 @@ function soundEvent(event) {
     }
     return
   }
+  world.event?.(
+    event,
+    race.cars.find(c => c.id === event.car)
+  )
   if (event.attacker === id && event.type === 'hit') {
     hud.message('Hit ' + race.cars.find(c => c.id === event.car).name)
     audio.play('confirm')
@@ -195,7 +207,8 @@ function soundEvent(event) {
     pickup: 'pickup',
     hit: 'impact',
     block: 'shield',
-    use: event.item === 'shield' ? 'shield' : 'throw',
+    use: event.item,
+    power: 'trait',
     pad: 'pad',
     jump: 'jump',
     drift: 'drift'
@@ -203,7 +216,8 @@ function soundEvent(event) {
   if (sounds[event.type]) audio.play(sounds[event.type])
   if (event.type === 'hit') world.shake()
   const text = {
-    hit: 'Hit!',
+    hit: event.item === 'slick' ? 'Oil slick' : 'Hit!',
+    power: POWERS[event.item]?.name,
     block: 'Blocked',
     pad: 'Boost strip',
     jump: 'Air boost',
@@ -352,13 +366,20 @@ window.addEventListener('keyup', e => press(map[e.code], false, e.code))
 function customize(key, value) {
   driver[key] = value
   save()
-  world.customize(driver)
+  if (key !== 'power') world.customize(driver)
   if (page === 'garage') ui.garage(driver)
   else ui.home(driver)
 }
 document.addEventListener('click', async e => {
   const button = e.target.closest('button')
   if (!button) return
+  if (button.dataset.power) {
+    $('modal').close()
+    audio.play('click')
+    customize('power', button.dataset.power)
+    $('menu').querySelector('[data-act="abilities"]')?.focus({ preventScroll: true })
+    return
+  }
   if (button.dataset.track) {
     const selected = trackFor(button.dataset.track)
     $('modal').close()
@@ -391,6 +412,7 @@ document.addEventListener('click', async e => {
       break
     case 'exit':
     case 'name':
+    case 'abilities':
     case 'circuits':
     case 'help':
       ui.modal(action, driver, room)
@@ -417,7 +439,7 @@ document.addEventListener('click', async e => {
     case 'create':
     case 'quick':
       if (!connection.ready) toast('Connecting to the race server…')
-      else send(action, driver)
+      else send(action, entry())
       break
     case 'start':
     case 'again':
@@ -425,7 +447,8 @@ document.addEventListener('click', async e => {
       break
     default: {
       const key = action.slice(0, -1),
-        list = Object.keys(ui.options[key])
+        list = Object.keys(ui.options[key] || {})
+      if (!list.length) break
       const step = action.endsWith('+') ? 1 : -1
       customize(key, list[(list.indexOf(driver[key]) + step + list.length) % list.length])
     }
@@ -435,7 +458,7 @@ document.addEventListener('submit', e => {
   e.preventDefault()
   if (e.target.id === 'join') {
     if (!connection.ready) return toast('Connecting to the race server…')
-    send('join', { ...driver, code: $('code').value.trim() })
+    send('join', { ...entry(), code: $('code').value.trim() })
   } else if (e.target.id === 'rename') {
     const name = $('alias')
       .value.replace(/[^\p{L}\p{N}_ .-]/gu, '')

@@ -1,12 +1,14 @@
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL } from '../shared/styles.js'
-import { COLORS, POWERS, ITEMS } from '../shared/sim.js'
+import { equipped, abilities } from './abilities.js'
+import { itemIcon } from './pickups.js'
+import { COLORS, ITEMS } from '../shared/sim.js'
 import { circuitPicker, circuitBar } from './circuit-picker.js'
 import { trackFor } from '../shared/track.js'
 import { icon } from './icons.js'
 
 export const models = { pack: 'Vespro GT', pursuit: 'Falco S', flow: 'Sirena R' }
 export const options = {
-  power: models,
+  model: models,
   chassis: CHASSIS,
   aero: AERO,
   finishStyle: FINISH,
@@ -14,7 +16,7 @@ export const options = {
   decal: DECAL
 }
 const names = {
-  power: 'Car',
+  model: 'Car',
   chassis: 'Chassis',
   aero: 'Aero',
   finishStyle: 'Finish',
@@ -32,7 +34,6 @@ const primary = (key, text, img = 'race') =>
   btn(key, icon(img) + '<span>' + text + '</span>' + icon('go'), 'action hot')
 const main = el('menu')
 const dialog = el('modal')
-const powers = p => `<div class="trait">${icon(p)}<b>${POWERS[p].name}</b>${POWERS[p].description}</div>`
 function time(t) {
   if (t == null) return 'DNF'
   const ms = Math.round(t * 1000)
@@ -62,8 +63,8 @@ export function home(driver) {
   </section>
   ${circuitBar(driver.track)}
   <aside class="spec">
-    <div>${arrow('power', -1)}<h2>${models[driver.power]}</h2>${arrow('power', 1)}</div>
-    ${powers(driver.power)}
+    <div>${arrow('model', -1)}<h2>${models[driver.model]}</h2>${arrow('model', 1)}</div>
+    ${equipped(driver)}
   </aside>`
 }
 
@@ -73,7 +74,7 @@ export function garage(driver) {
       ([key, o]) => `
     <div class="option"><label>${names[key]}</label>${arrow(key, -1)}
     ${btn(key + '+', o[driver[key]], 'val')}${arrow(key, 1)}</div>
-    ${key === 'power' ? powers(driver.power) : ''}`
+    ${key === 'model' ? equipped(driver) : ''}`
     )
     .join('')
   main.innerHTML = `<section class="panel garage">${back}<h2>Garage</h2>${rows}
@@ -134,10 +135,13 @@ export function modal(key, driver, room, records) {
   dialog.innerHTML =
     square('close', 'Close') +
     {
-      circuits: circuitPicker(room?.track ?? driver.track, records),
-      name: `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>`,
-      exit: `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${primary('leave', 'Leave', 'back')}${btn('close', 'Keep racing', 'action')}`,
-      help: `<h2>How to race</h2>
+      abilities: () => abilities(driver, models[driver.model]),
+      circuits: () => circuitPicker(room?.track ?? driver.track, records),
+      name: () =>
+        `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>`,
+      exit: () =>
+        `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${primary('leave', 'Leave', 'back')}${btn('close', 'Keep racing', 'action')}`,
+      help: () => `<h2>How to race</h2>
       <p>Your car accelerates automatically. <span class="touch-note">Touch drivers have full throttle. Hold a direction, tap Item to fire or hold Boost to pass.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[
         ['A / D', 'Steer'],
@@ -150,13 +154,16 @@ export function modal(key, driver, room, records) {
         .map(([k, v]) => `<div><kbd>${k}</kbd> ${v}</div>`)
         .join('')}</div>
       <p>Arrow keys also work. Hold drift and steer into a bend, then release for a burst. Look for cyan boost strips and jump yellow ramps to clear mud.</p>
-      ${Object.values(ITEMS)
-        .map(o => `<p><b style="color:${o.color}">${o.name}</b> &nbsp;${o.description}</p>`)
+      ${Object.entries(ITEMS)
+        .map(
+          ([k, o]) =>
+            `<p class="book-item" style="--item:${o.color}">${itemIcon(k)}<span><b>${o.name}</b> ${o.description}</span></p>`
+        )
         .join('')}
-      <p>Pick a car in the garage for a different power. Quick race matches open drivers. Multiplayer starts a private room.</p>`
-    }[key]
+      <p>Select the power under your car’s name to change how you earn speed. Quick race matches open drivers. Multiplayer starts a private room.</p>`
+    }[key]()
   dialog.showModal()
-  if (key === 'circuits') dialog.querySelector('[aria-pressed=true]')?.focus()
+  if (key === 'circuits' || key === 'abilities') dialog.querySelector('[aria-pressed=true]')?.focus()
   if (key === 'name') {
     el('alias').value = driver.name
     el('alias').select()
