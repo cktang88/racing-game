@@ -400,21 +400,22 @@ export function marina(b, track, stone, n) {
   beacon(b, stone, n)
   promenade(b, track, n)
   const rand = randomSource(5893)
+  // Keep the sail silhouettes clear of the quay palms and daymark on approach.
   const places = []
   for (const [s, d, k] of [
     [91, 46, 1.31],
     [106, 77, 0.96],
-    [137, 51, 1.11],
-    [258, 56, 1.22],
+    [125, 53, 1.11],
+    [250, 51, 1.22],
     [395, 81, 1.05],
     [534, 57, 1.23],
-    [585, 41, 1.39],
-    [704, 77, 1.01],
+    [569, 57, 1.39],
+    [716, 94, 1.01],
     [951, 73, 1.3],
     [1023, 62, 1.41],
     [1242, 53, 1.26],
     [1371, 63, 1.19],
-    [1519, 49, 1.65]
+    [1535, 86, 1.65]
   ]) {
     const p = track.sample(s, -d)
     if (places.some(([x, z]) => hypot(p.x - x, p.z - z) < 25)) continue

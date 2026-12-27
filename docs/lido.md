@@ -50,7 +50,7 @@ The road, sky and static scenery use one sun direction. During circuit selection
 - **21–36 m, shop steps and café.** Eighteen tree roots sat inside stair or landing footprints along the course. Each shop now has steps fitted to the local slope. All 258 tree roots in the placement check clear the treads and landings by at least 1.39 m. Shorter plants reveal the stone coping. Across the road, canvas hangs in scallops under tilted parasols. Pale paving and a thin iron railing define the edge of the quay.
 - **262–314 m, Tideway.** Straight crossbeams stopped short of the sloping deck. The new segmental arches meet the road along its full curve between piers. Pale rims and darker soffits let a driver read the depth from either side of the fork.
 - **359–579 m, offshore stacks.** The surface appeared to turn into horizontal ribbons over the tops. Following the rock profile around the closed seam removes all 2,760 reversed triangles in the texture coordinates of 86 stacks. The [quay tests](../test/lido-quay.test.js) cover the seams, palm crowns and stair clearance.
-- **1,412–1,432 m, lighthouse bend.** The earlier palms collapsed into narrow downward spikes. The new fronds open in a spiral with upright spears, broad outer arcs and older, hanging leaves. At a distance, look for the daylight between crowns. The lighthouse has a flared gallery, deep reveals around its windows and a glazed lantern. A sailboat's jib and mainsail catch the light at different angles.
+- **1,412–1,432 m, lighthouse bend.** The earlier palms collapsed into narrow downward spikes. The new fronds open in a spiral with upright spears, broad outer arcs and older, hanging leaves. At a distance, look for the daylight between crowns. The lighthouse has a flared gallery, deep reveals around its windows and a glazed lantern. A sailboat's jib and mainsail catch the light at different angles. Masts are offset from nearby palm trunks on the principal approaches.
 
 ## Rendering checks
 
@@ -58,9 +58,9 @@ A camera sweep sampled the main line and both detours every 2 m for 916 position
 
 | Camera                           | Median draws | Median triangles | Peak draws | Peak triangles |
 | -------------------------------- | -----------: | ---------------: | ---------: | -------------: |
-| Landscape, 54°                   |           64 |           77,460 |        125 |        161,881 |
-| Landscape, 54° at reduced detail |           61 |           76,636 |        120 |        161,389 |
-| Portrait, 68°                    |           43 |           54,572 |         97 |        135,153 |
+| Landscape, 54°                   |           64 |           77,234 |        125 |        161,568 |
+| Landscape, 54° at reduced detail |           61 |           76,636 |        120 |        161,076 |
+| Portrait, 68°                    |           43 |           54,304 |         97 |        135,153 |
 
 The complete scene holds 244,809 triangles in 305 spatial batches and 17 local WebP textures totalling 2,177,328 bytes on disk. Railings, flower sprays and other fine details share two distance bands. A lower render scale shortens both bands. The geometry check also verified that each texture belongs to a material the stage releases on circuit changes.
 
