@@ -50,7 +50,7 @@ The [source register](../public/caldera/credits.txt) identifies each of the nine
 
 ## Rendering and alignment
 
-- Each sandstone profile follows column joints and mineral bands. Erosion, strata tilt, rake and exposed caps vary by outcrop. The two windows have continuously joined inner and outer faces. Separate UV charts cover the mesa crowns. Seams share normals.
+- Each sandstone profile follows column joints and mineral bands. Erosion, strata tilt, rake and exposed caps vary by outcrop. The two windows have continuously joined inner and outer faces. The rock texture follows distance around each wall and over its ledges. The projection across the crown is horizontal. A second UV set gives coincident vertices the same displacement sample and shared normal even where the colour projection changes. A [seam test](../test/sandstone.test.js) checks all four copies of the vertex at the start of the cap. An additional audit of wall, cap, arch and mine geometry checked 7,075 coincident vertex pairs. Each pair now has matching normals and displacement coordinates.
 - Three.js standard materials use regraded colour, tangent-space detail and roughness maps. Sparse displacement maps perturb rock geometry. The road-facing terrain follows the surfaces of the main ribbon and both cuts. Roots and foundations use the same triangle interpolation as the terrain mesh.
 - The stage sun projects rock, tunnel and trestle geometry into a temporary 896 × 896 depth field. A filtered sample tints nearby vertices and drives a depth-tested strip of shade across each road. A second, 1,536 × 1,536 ambient-occlusion map remains on the basin. Distant rock gradually picks up the cool sky colour. These approximations supplement the moving sun shadows available at higher quality.
 - Mill windows, steel tie plates, visible bolts, hanging cables, lamp cages and warm pools at the margin of the excavation make the mine line legible. Hoist wheels, the pump rotor and the paired train move on three independent rigid transforms. The hoppers repeat behind covered approaches.
@@ -65,13 +65,19 @@ The [source register](../public/caldera/credits.txt) identifies each of the nine
 | 206–301 m                  | The cut, lamp cages, hoist, mill and skyline should separate as the camera turns toward the portal.                               |
 | 318–367 m, mine route      | The warm light falls on the road edges and leaves the centre clear. The cyan conduit passes below the hanging cables.             |
 | 630–715 m                  | The dust column should rise beyond the crest. Check the transition between foreground fins and distant ridges.                    |
+| 731–821 m                  | Look between the telegraph poles at the distant flat-topped butte. The closer fins should move past it as the turn tightens.      |
 | 855–915 m                  | Check the moving hopper ribs, rail signal, loaded ore and the covered approaches at either end of the span.                       |
+| 989–1,074 m                | The road passes through a gap between narrow towers and the broad bench behind them. Inspect its cap from below.                  |
 | 1,115–1,163 m, ridge route | Look for exposed bridge footings at the inside of the turn and check the clearance to nearby sandstone.                           |
 | 1,289–1,358 m              | The rotating vanes and water tank need distinct silhouettes. An earlier placement cut the rotor off at the top of the chase view. |
 | 1,452–1,517 m              | Look through the second window toward the descending section and launch.                                                          |
 | 1,685–1,705 m              | The wide cap on the pedestal should read against the sky before the final viaduct.                                                |
 
 The review used a landscape chase view at a 54° vertical field of view with the camera 7.25 m back and 3.01 m above local grade. Nineteen matched views covered the original and updated scenery, including four narrower-lens studies of the portal, tank, trestle approach and shoulder. A fixed copy of the sky, road, cars and film effect isolated the changes to Caldera.
+
+A second review compared fourteen matched views at 1,040 × 624 and 55 m/s in the standard chase camera. At 753 m one pale wall was hiding the horizon. Groups of split fins, stepping down in height like [the Needles](https://www.nps.gov/cany/planyourvisit/needles.htm), reveal the distant butte as the car turns east. A low ridge masks the far edge of the basin below. The opening gives the player a single silhouette to follow, as in the Asphalt Legends desert study above.
+
+The massive shelves at Eagle Ridge had the same proportions as small boulders. Limiting the depth of each undercut on large mesas keeps them from forming long knife edges. Across the exposed walls built by `escarpments`, the 99th percentile of the largest stretch fell from 182.7 to 26.8 metres per texture repeat. This measures the longest axis of a unit texture circle mapped to each triangle, before displacement. The inspection covered 92,868 wall triangles before and 99,968 after, excluding crown faces and arches.
 
 ### Clearance and performance
 
@@ -81,8 +87,8 @@ The visibility check sampled 1,185 camera poses spaced 2 m apart across the main
 
 | Camera                 | Median draws | 95th percentile draws | Peak draws | Median triangles | 95th percentile triangles | Peak triangles |
 | ---------------------- | -----------: | --------------------: | ---------: | ---------------: | ------------------------: | -------------: |
-| 16 × 9, full detail    |           52 |                    67 |         78 |          107,747 |                   160,669 |        184,963 |
-| 16 × 9, reduced detail |           45 |                    59 |         66 |           98,279 |                   144,473 |        165,519 |
-| 9 × 16, full detail    |           38 |                    49 |         60 |           80,559 |                   118,837 |        146,804 |
+| 16 × 9, full detail    |           52 |                    67 |         78 |          112,682 |                   168,242 |        195,729 |
+| 16 × 9, reduced detail |           45 |                    60 |         66 |          103,242 |                   151,102 |        176,395 |
+| 9 × 16, full detail    |           38 |                    50 |         58 |           84,702 |                   127,960 |        154,542 |
 
-The busiest wide view was near 968 m. Up to 27,076 triangles are eligible for directional shadows before shadow-frustum rejection. These counts describe geometry load. Device performance also depends on pixel count, overdraw, shaders and startup costs.
+The busiest wide view was near 968 m. The revised scenery uses the same 31 textures. Geometry buffers grew from 18,682,682 to 19,510,144 bytes, including 568,968 bytes for the second set of rock UVs. Up to 27,076 triangles are eligible for directional shadows before shadow-frustum rejection. These counts describe geometry load. Device performance also depends on pixel count, overdraw, shaders and startup costs.

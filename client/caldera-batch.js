@@ -92,15 +92,34 @@ export class Batch {
     g.setIndex(new T.BufferAttribute(this.indices.slice(0, this.used), 1))
     if (!material.isMeshBasicMaterial) {
       g.computeVertexNormals()
-      const normal = g.getAttribute('normal'),
-        temp = new T.Vector3(),
+      const normal = g.getAttribute('normal')
+      const temp = new T.Vector3(),
         right = new T.Vector3()
+      const heightUV =
+        material.displacementMap && (label === 'rock' || label === 'fault')
+          ? g.getAttribute('uv').clone()
+          : null
+      if (heightUV) {
+        material.displacementMap.channel = 1
+        g.setAttribute('uv1', heightUV)
+      }
+      // The first vertex of a mesa crown can have three copies. Fold
+      // normals back towards the source, then broadcast the same normal
+      // and displacement UV to the whole chain. The cap keeps its own
+      // horizontal colour and detail chart without opening a sky crack.
+      for (let i = this.seams.length - 2; i >= 0; i -= 2) {
+        const a = this.seams[i],
+          b = this.seams[i + 1]
+        temp.fromBufferAttribute(normal, a).add(right.fromBufferAttribute(normal, b))
+        normal.setXYZ(a, temp.x, temp.y, temp.z)
+      }
       for (let i = 0; i < this.seams.length; i += 2) {
         const a = this.seams[i],
           b = this.seams[i + 1]
-        temp.fromBufferAttribute(normal, a).add(right.fromBufferAttribute(normal, b)).normalize()
+        temp.fromBufferAttribute(normal, a).normalize()
         normal.setXYZ(a, temp.x, temp.y, temp.z)
-        normal.setXYZ(b, temp.x, temp.y, temp.z)
+        normal.copyAt(b, normal, a)
+        if (heightUV) heightUV.copyAt(b, heightUV, a)
       }
     }
     g.computeBoundingSphere()

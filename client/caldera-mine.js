@@ -200,7 +200,9 @@ function adit({ track, frame, batch }) {
         ]) {
           const j = a[i] * 3
           const p = rock.positions.slice(j, j + 3)
-          b.push(rock.vertex(p, 0xe7945b, b === rim ? 0.94 : 0.64, p[2] / 14, p[1] / 10))
+          const vertex = rock.vertex(p, 0xe7945b, b === rim ? 0.94 : 0.64, p[2] / 14, p[1] / 10)
+          rock.seams.push(a[i], vertex)
+          b.push(vertex)
         }
       }
       rock.join(rim, jamb)

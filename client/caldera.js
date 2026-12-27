@@ -291,6 +291,52 @@ const caprock = [
 ]
 const tints = [0xecac83, 0xa36f65, 0xc38169, 0xc0896e, 0xb6614b, 0xd38d76, 0xdb875d]
 
+// Unroll each sandstone wall from the apron to the cap. Projecting Y
+// alone stretched a single repeat over entire horizontal shelves. Use
+// the mean circumference of all beds for U, then blend local and mean
+// climbs for V so one deep rain groove cannot drag all higher bands down.
+function wrapBeds(stone, start, segments, beds) {
+  const { positions, uvs } = stone
+  const stride = segments + 1
+  const run = new Float32Array(stride)
+  const rise = new Float32Array(stride)
+  const repeat = 14
+  function distance(i, j) {
+    const x = positions[i] - positions[j]
+    const y = positions[i + 1] - positions[j + 1]
+    const z = positions[i + 2] - positions[j + 2]
+    return Math.sqrt(x * x + y * y + z * z)
+  }
+  for (let row = 0; row < beds; row++) {
+    const first = start + stride * row
+    for (let i = 1; i <= segments; i++) {
+      const p = (first + i) * 3
+      run[i] += distance(p, p - 3)
+    }
+    if (!row) continue
+    let total = 0
+    for (let i = 0; i < segments; i++) {
+      const p = (first + i) * 3
+      rise[i] = distance(p, p - stride * 3)
+      total += rise[i]
+    }
+    rise[segments] = rise[0]
+    for (let i = 0; i <= segments; i++) {
+      const j = (first + i) * 2 + 1
+      const near = rise[i ? i - 1 : segments - 1] + rise[i === segments ? 1 : i + 1]
+      uvs[j] = uvs[j - 2 * stride] + (0.38 * rise[i] + 0.16 * near + (0.3 * total) / segments) / repeat
+    }
+  }
+  for (let i = 1; i <= segments; i++) run[i] += run[i - 1]
+  // An integer number of repeats gives the coincident seam identical
+  // displacement on both sides, even in a silhouette against the sky.
+  const tiles = Math.max(1, Math.round(run[segments] / (beds * repeat)))
+  for (let i = 0; i <= segments; i++) {
+    const u = (tiles * run[i]) / run[segments]
+    for (let row = 0; row < beds; row++) uvs[(start + stride * row + i) * 2] = u
+  }
+}
+
 function formationBuilder(batch, road, shade) {
   // Radii are maximum extents across the rotated local frame. The joint
   // displacement and apron taper are reduced at the edge of a road cut.
@@ -307,6 +353,9 @@ function formationBuilder(batch, road, shade) {
     const large = rx > 34 || rz > 44
     if (large) segments = Math.max(30, segments)
     else if (profile === bench) segments = Math.max(20, segments)
+    // Scale the depth of each undercut in metres. A ledge that works on
+    // a 15 m boulder used to become a paper-thin, 20 m overhang on a mesa.
+    const erosion = profile === bench ? Math.min(1, 27 / Math.max(rx, rz)) : 1
     const tint = tints[Math.floor(tints.length * rand())]
     const stone = batch(profile === bench && sin(x * 0.136 + z * 0.21) > 0.01 ? 'fault' : 'rock', x, z)
     const balancedRock = profile === caprock || profile === balanced
@@ -314,7 +363,6 @@ function formationBuilder(batch, road, shade) {
     shade(x, z, rx * 1.15, rz * 1.15, 0.76)
     const columns = []
     const squircle = k => Math.sign(k) * abs(k) ** intensity
-    let length = 0
     for (let i = 0; i < segments; i++) {
       const a = (TAU * (i + rand() * 0.55)) / segments
       const groove = rand() < 0.21
@@ -339,18 +387,13 @@ function formationBuilder(batch, road, shade) {
         wear: rand() * 0.92 + 0.27 * sin(6 * a + twist)
       })
     }
-    columns.push(columns[0])
-    for (let i = 1; i <= segments; i++) {
-      const a = columns[i - 1],
-        b = columns[i]
-      a.distance = length
-      length += hypot(b.dx - a.dx, b.dz - a.dz)
-    }
-    const repeats = Math.max(1, Math.round(length / 22))
+    const start = stone.count
     let last
     for (const [fraction, width, occlusion] of profile) {
       const row = []
       const h = fraction ** power
+      const taper = fraction < 0.61 ? 0.986 - 0.51 * fraction : 0.795 - 0.201 * fraction
+      const bedWidth = mix(taper, width, erosion)
       for (let i = 0; i < segments; i++) {
         const { a, dx, dz, ao, warp, wear, shear, stain } = columns[i]
         const dip =
@@ -360,8 +403,8 @@ function formationBuilder(batch, road, shade) {
         const y = base + (bed + dip) * raised
         const relief = 0.052 * sin(5 * a + 8 * h + phase) + 0.062 * cos(2 * a - h * 11 + twist)
         const bowl = 0.13 * wear * Math.max(0, cos(16 * h + twist + 2 * a))
-        const ledge = width * (1 + relief - bowl + 0.031 * (rand() - 0.5))
-        const chisel = (1 - occlusion) * 0.18 * shear
+        const ledge = bedWidth * (1 + relief - bowl + 0.031 * (rand() - 0.5))
+        const chisel = (1 - occlusion) * 0.18 * shear * erosion
         const r = ledge + chisel
         const rake = h * h * (balancedRock ? 0.045 : 0.054)
         const px = x + dx * r + rx * rake * cos(twist),
@@ -379,15 +422,15 @@ function formationBuilder(batch, road, shade) {
               ? 0xd6a989
               : tint
         const light = ao * mix(occlusion, 1, 0.21 * wear) * (0.9 + 0.19 * rand())
-        const u = (repeats * columns[i].distance) / length,
-          v = y / 15 + 0.09 * sin(a * 3 + phase) + 0.14 * sin(a + phase) + 0.037 * cos(5 * a + 3 * h)
-        row.push(stone.vertex([px, y, pz], color, light, u, v))
+        const v = last ? 0 : y / 14 + 0.09 * sin(a * 3 + phase) + 0.14 * sin(a + phase)
+        row.push(stone.vertex([px, y, pz], color, light, 0, v))
       }
       const i = row[0]
-      row.push(stone.repeat(i, repeats, stone.uvs[i * 2 + 1]))
+      row.push(stone.repeat(i, 0, stone.uvs[i * 2 + 1]))
       if (last) stone.join(row, last)
       last = row
     }
+    wrapBeds(stone, start, segments, profile.length)
     // Unwrap the exposed crown separately to preserve its grain as it
     // turns through ninety degrees from the upright sandstone beds.
     const center = stone.vertex([x, top + raised * 0.02, z], lidColor, 0.97, x / 15, z / 15)
@@ -410,16 +453,19 @@ function escarpments(mesa, track) {
     [155, -423, 102, 66, 49, 0.08],
     [328, -388, 152, 84, 111, 0.33],
     [487, -349, 142, 67, 83, -0.29],
-    [638, -53, 91, 170, 87, 0.18],
-    [495, 130, 87, 117, 77, -0.33],
+    // The high switchback looks over a dry basin. Two receding benches
+    // leave a glimpse of the valley floor through the freestanding fins.
+    [656, -108, 73, 82, 48, 0.33],
+    [706, 15, 98, 63, 64, -0.46],
+    [536, 141, 69, 103, 56, -0.47],
     [316, 371, 176, 91, 96, -0.08],
     [137, 347, 91, 75, 50, 0.25],
     [-140, 230, 97, 113, 86, 0.53],
     [-188, -49, 111, 130, 74, -0.17],
     [89, -143, 67, 92, 71, -0.18],
     [162, -197, 47, 68, 57, -0.22],
-    [182, -112, 39, 88, 80, 0.16],
-    [101, 44, 80, 115, 55, 0.07],
+    [182, -112, 37, 61, 60, 0.16],
+    [101, 44, 80, 66, 48, 0.07],
     [144, 123, 65, 44, 69, 0.05],
     [382, -143, 58, 40, 70, -0.28],
     [304, 4, 50, 39, 57, 0.09],
@@ -442,6 +488,10 @@ function escarpments(mesa, track) {
     [547, -203, 25, 111],
     [519, -186, 13, 85],
     [540, -190, 12, 83],
+    [576, -109, 25, 68],
+    [597, -60, 23, 91],
+    [587, -33, 15, 63],
+    [516, 77, 37, 70],
     [457, 44, 24, 96],
     [477, 40, 9, 105],
     [482, 64, 11, 79],
@@ -488,7 +538,19 @@ function escarpments(mesa, track) {
     [423, -244, 8, 62],
     [427, -249, 7, 72],
     [435, -258, 7, 53],
-    [439, -262, 6, 47]
+    [439, -262, 6, 47],
+    [540, -121, 17, 44],
+    [543, -103, 14, 51],
+    [535, -99, 9, 57],
+    [548, -87, 16, 59],
+    [557, -86, 10, 63],
+    [551, -61, 11, 42],
+    // A string of split fins around the outer bank of Eagle Ridge.
+    [222, -95, 12, 43],
+    [229, -127, 17, 76],
+    [232, -144, 12, 55],
+    [151, -4, 16, 49],
+    [158, -16, 13, 59]
   ])
     mesa(x, z, r, r * 0.82, h, 0.34, fin, 16)
   for (const [x, z, r, h] of [
@@ -812,7 +874,8 @@ export function addCaldera(group, track, software) {
   // The high switchbacks look down past the edge of the world. Low
   // terraces break up the far-plane line while leaving the sky mesas in view.
   mesa(480, 225, 67, 40, 35, 0.59, bench, 17)
-  mesa(519, -28, 57, 37, 32, 0.46, bench, 17)
+  mesa(519, -28, 43, 32, 28, 0.46, needle, 17)
+  mesa(613, 50, 68, 44, 25, 0.63, bench, 17)
   mesa(-61, 314, 56, 43, 26, -0.35, bench, 15)
   mesa(560, -266, 39, 58, 34, 0.09, bench, 15)
   mesa(458, 262, 40, 37, 39, -0.35, bench, 15)
