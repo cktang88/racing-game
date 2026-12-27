@@ -3,6 +3,7 @@ import { launchers } from './launchers.js'
 import { gridSlots } from '../shared/surfaces.js'
 import { texture } from './textures.js'
 import { roadSections } from './ribbons.js'
+import { markJunctions, medianBand } from './median.js'
 import { looseSurface } from './loose-surface.js'
 import { pavement } from './pavement.js'
 import { pool, standingWater } from './wet-surface.js'
@@ -147,7 +148,9 @@ export function buildDeck(track, strip, light, loader) {
   const isNami = track.id === 'nami'
   const trim = new T.MeshBasicMaterial({ color: isNami ? '#92faff' : '#f7e2c3', side: T.DoubleSide })
   const inside = new T.MeshLambertMaterial({ color: '#303746', side: T.DoubleSide })
-  for (const { start, end, route, edge, cut } of roadSections(track)) {
+  const line = markJunctions(track, strip)
+  for (const section of roadSections(track)) {
+    const { start, end, route, edge, cut, divider } = section
     const lido = track.id === 'lido' && !route
     const length = route ? cut.length : end - start
     const depth = lido ? -27 : -1.17
@@ -157,8 +160,16 @@ export function buildDeck(track, strip, light, loader) {
     if (!lido) mesh(inside, edge(-1, 0.53), edge(1, 0.53), depth, depth, 1, 2.4)
     for (const side of [-1, 1]) {
       const x = d => edge(side, d)
-      const taper = (route && cut.side === -side) || (!route && cut?.side === side)
-      const band = (mat, a, b, h1, h2, size) => mesh(mat, x(a), x(b), h1, h2, size)
+      const taper = divider(side)
+      const band = (mat, a, b, h1, h2, size) => {
+        if (!taper || mat === skirt) return mesh(mat, x(a), x(b), h1, h2, size)
+        const part = mat === kerb ? 'stripe' : mat === metal && h1 > 0.6 ? 'rail' : 'shoe'
+        medianBand(strip, section, mat, a, b, h1, h2, size, part)
+      }
+      if (taper) {
+        const inset = route ? -0.34 : -0.57
+        mesh(line, x(inset - 0.18), x(inset - 0.065), 0.023, 0.023, 5.66, 0.89)
+      }
       band(kerb, route ? -0.34 : -0.57, 0.025, 0.018, 0.07, 3.56)
       band(skirt, 0, lido ? 1.46 : 0.61, 0.029, 0.005)
       band(skirt, lido ? 1.46 : 0.61, lido ? 1.46 : 0.55, 0.005, depth, 10.5)

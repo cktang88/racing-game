@@ -48,7 +48,7 @@ const brand = 0xff4724
 
 // Concave sheet metal, tubular members and light sources are triangles in
 // two batches. Geometry local to the gantry gets culled as soon as we pass.
-function fabrication() {
+export function fabrication() {
   const position = [],
     color = []
   const point = (p, c) => {
@@ -129,13 +129,13 @@ export function raceColours(id) {
 }
 const hdr = (c, value = 2.1) => new T.Color(c).multiplyScalar(value)
 const move = (pts, side) => pts.map(([x, y]) => [x * side, y])
-const rectangle = (x, y, w, h) => [
+export const rectangle = (x, y, w, h) => [
   [x - w / 2, y - h / 2],
   [x + w / 2, y - h / 2],
   [x + w / 2, y + h / 2],
   [x - w / 2, y + h / 2]
 ]
-const disc = (x, y, r, n = 20) =>
+export const disc = (x, y, r, n = 20) =>
   Array.from({ length: n }, (_, i) => [
     x + r * Math.cos((2 * Math.PI * i) / n),
     y + r * Math.sin((2 * Math.PI * i) / n)

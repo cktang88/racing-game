@@ -116,7 +116,7 @@ export function buildCourse(group, light, track) {
   const { strip, flush } = ribbons(group, track)
   const loader = courseTextures(group)
   buildDeck(track, strip, light, loader)
-  signs(group, track, strip)
+  signs(group, track)
   roadFeatures(track, strip, group, light, loader)
   flush()
   return time

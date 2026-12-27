@@ -35,3 +35,16 @@ Inspect full frames and 200% crops of the road beside the rear tyres. Use the sa
 [1222680-02]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1222680/ss_6994870577a41882c458cd00d852d8092116c81c.1920x1080.jpg?t=1777414224
 [1815780-03]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/c7c127df23ae3eeec23fc8fbcc3e00cda47017c9/ss_c7c127df23ae3eeec23fc8fbcc3e00cda47017c9.1920x1080.jpg?t=1797347796
 [2698940-02]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/404d4a443efc6ff31eab3902e932f836ee83ec94/ss_404d4a443efc6ff31eab3902e932f836ee83ec94.1920x1080.jpg?t=1791551745
+
+## Split lanes and merge visibility
+
+A driver at 216 km/h travels 16 metres in 0.27 seconds. The advance board appears before the three shortcut arrows. A triangular patch of clipped paint replaces the last 16 m of the dashed lane line. Its two edges become the limits of the separate carriageways. At the merge the paint narrows over 12 m. The coloured arrow still marks the shorter lane. The new marks do not change which route the server picks.
+
+The median ends in a pair of low steel shoes. Its end stays under 25 mm tall for the first and last 2.6 m of each divider, giving the rear axle and diffuser room to cross as the car finishes a merge. The striped kerbs narrow to a point and the beam rolls down to the top of the concrete. The orange cushion sits farther back, on a bolted saddle at the grade of the main carriageway. It has four corrugated bays and a separate warning lamp. All six sit beyond the drivable surface, where the rails already handle contact.
+
+Each shortcut matches the transverse position and phase of the main lane's asphalt map at both ends. Between those joins, length follows the curved branch with a small stretch to take up the remaining fraction of a tile. The separate wear map stays in race-distance coordinates. Check with `node --test test/divider.test.js test/road-wear.test.js`.
+
+### Visual sources
+
+- [Gdańsk](https://commons.wikimedia.org/wiki/File:Gda%C5%84sk_Zaspa_-_road_junction_%28ubt%29.jpg) shows taper and wear. [Arkansas](https://commons.wikimedia.org/wiki/File:040i_ar_exit_241a.jpg) shows the white lines opening at a fork. [Connecticut](https://commons.wikimedia.org/wiki/File:Exit_Gore_in_Connecticut.png) shows nested hatching from far away.
+- [Verona interchange](https://commons.wikimedia.org/wiki/File:Crash_Cushion_System.png) shows the two reflective triangles and layered orange rails. [San Bruno](https://commons.wikimedia.org/wiki/File:Impact_attenuator%2C_San_Bruno_3.jpg) shows the ribs, top crossbars and anchors. [Sacrificial barrels](https://commons.wikimedia.org/wiki/File:FitchBarrels2008.jpg) and a [mobile unit](https://commons.wikimedia.org/wiki/File:Impact_Attenuator_In_Auckland.jpg) were also reviewed. These are references only. The model, lights and procedural paint are original.
