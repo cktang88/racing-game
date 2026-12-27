@@ -217,7 +217,11 @@ export function tandem(m, p, detailed) {
       const above = Math.max(0, Math.min(1, (z - front) / (rear - front)))
       const y = 0.343 + s * r - 0.103 * waist * (1 - closed) + 0.048 * shoulder * above * closed
       const tuck = Math.max(0, 0.56 - s) ** 2
-      return p(x - 0.088 * tuck, y, z + c * (r - 0.077 * tuck * Math.max(0, (r - 0.403) * 10)))
+      return p(
+        x - (1 - Math.max(0, Math.min(1, (x - 1.228) * 80))) * 0.088 * tuck,
+        y,
+        z + c * (r - 0.077 * tuck * Math.max(0, (r - 0.403) * 10))
+      )
     }
   const rows = stations.map(entry => {
     const at = rib(entry)
@@ -225,6 +229,7 @@ export function tandem(m, p, detailed) {
       at(0.929, 0.39),
       at(1.204, 0.382),
       at(1.242, 0.383),
+      at(1.251, 0.353),
       at(1.263, 0.392),
       at(1.265, 0.4),
       at(1.271, 0.402),
@@ -247,10 +252,11 @@ export function tandem(m, p, detailed) {
       tint
     )
   band(0, 3, 'trim', black)
-  band(3, 5, 'trim', carbon)
-  band(5, 6, 'trim', steel)
-  band(6, 7, 'trim', deep)
-  band(7, 15, 'paint')
+  band(3, 4, 'trim', deep)
+  band(4, 6, 'trim', carbon)
+  band(6, 7, 'trim', steel)
+  band(7, 8, 'trim', deep)
+  band(8, 16, 'paint')
   for (const row of [rows[0], rows.at(-1)]) {
     m.patch('trim', [row, row.map(() => row[0])], deep)
   }
@@ -289,8 +295,8 @@ export function tandem(m, p, detailed) {
   ]) {
     const relief = rows.slice(38 + start, 39 + end).map(row => {
       const at = (u, step) => {
-        const a = u < 0.5 ? row[8] : row[9],
-          b = u < 0.5 ? row[9] : row[10]
+        const a = u < 0.5 ? row[9] : row[10],
+          b = u < 0.5 ? row[10] : row[11]
         const v = u < 0.5 ? u * 2 : u * 2 - 1
         return p(Math.abs(mix(a[0], b[0], v)) + step, mix(a[1], b[1], v), a[2])
       }
