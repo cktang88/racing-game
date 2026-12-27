@@ -38,6 +38,7 @@ try {
 } catch {}
 profile ||= {}
 const driver = {
+  track: trackFor(profile.track).id,
   name:
     typeof profile.name === 'string' && profile.name.trim()
       ? profile.name.slice(0, 14)
@@ -123,7 +124,7 @@ function show(view) {
       ui.garage(driver)
       break
     case 'multi':
-      ui.friends(location.hash.slice(1, 6))
+      ui.friends(location.hash.slice(1, 6), driver.track)
       break
     case 'lobby':
       score.prepare(trackFor(room.track).soundtrack)
@@ -358,6 +359,21 @@ function customize(key, value) {
 document.addEventListener('click', async e => {
   const button = e.target.closest('button')
   if (!button) return
+  if (button.dataset.track) {
+    const selected = trackFor(button.dataset.track)
+    $('modal').close()
+    audio.play('click')
+    if (page === 'lobby') {
+      send('track', { track: selected.id })
+    } else {
+      driver.track = selected.id
+      save()
+      world.select(selected.id)
+      if (page === 'multi') ui.friends($('code').value, selected.id)
+      else ui.home(driver)
+    }
+    return
+  }
   if (button.dataset.color) return customize('color', button.dataset.color)
   const action = button.dataset.act
   if (!action) return
@@ -375,8 +391,9 @@ document.addEventListener('click', async e => {
       break
     case 'exit':
     case 'name':
+    case 'circuits':
     case 'help':
-      ui.modal(action, driver)
+      ui.modal(action, driver, room)
       break
     case 'close':
       $('modal').close()

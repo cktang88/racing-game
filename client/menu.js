@@ -1,5 +1,7 @@
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL } from '../shared/styles.js'
 import { COLORS, POWERS, ITEMS } from '../shared/sim.js'
+import { circuitPicker, circuitBar } from './circuit-picker.js'
+import { trackFor } from '../shared/track.js'
 import { icon } from './icons.js'
 
 export const models = { pack: 'Vespro GT', pursuit: 'Falco S', flow: 'Sirena R' }
@@ -51,14 +53,14 @@ export function home(driver) {
   main.innerHTML = `
   <section class="home">
     <h1><img src="/turbolido.svg" alt="Turbolido"></h1>
-    <div class="edition"><i></i> Riviera Racing <i></i></div>
+    <div class="edition"><i></i> World Racing Series <i></i></div>
     <nav>
       ${primary('quick', 'Quick race')}
       ${btn('multi', icon('users') + '<span>Multiplayer</span>' + icon('next'), 'action')}
       ${btn('garage', icon('garage') + '<span>Garage</span>' + icon('next'), 'action')}
     </nav>
   </section>
-  <div class="course"><span class="flag"></span><strong>Costa Lido</strong><em></em>2 laps <i>•</i> 8 racers</div>
+  ${circuitBar(driver.track)}
   <aside class="spec">
     <div>${arrow('power', -1)}<h2>${models[driver.power]}</h2>${arrow('power', 1)}</div>
     ${powers(driver.power)}
@@ -85,8 +87,9 @@ export function garage(driver) {
   <div class="orbit">${icon('rotate')} Drag to rotate</div>`
 }
 
-export function friends(code = '') {
+export function friends(code = '', track) {
   main.innerHTML = `<section class="panel">${back}<h2>Multiplayer</h2>
+    ${circuitBar(track)}
     ${primary('create', 'Create room', 'users')}
     <form id="join"><label for="code">Join a room</label>
       <div class="field"><input id="code" minlength="5" maxlength="5" required autocomplete="off" placeholder="Enter code" autocapitalize="characters">
@@ -99,35 +102,39 @@ export function lobby(room, id) {
   const host = id === room.players[0].id
   const drivers = room.players.map(
     p =>
-      `<li style="--paint:${p.color}">${p.name} ${id === p.id ? '<b>You</b>' : ''}<small>${models[p.power]}</small></li>`
+      `<li style="--paint:${p.color}">${p.name} ${id === p.id ? '<b>You</b>' : ''}<small>${models[p.model ?? p.power]}</small></li>`
   )
   main.innerHTML = `<section class="panel">${back}<h2>${room.quick ? 'Quick race' : 'Race room'}</h2>
+    ${circuitBar(room.track, host && !room.quick)}
     ${room.quick ? '<h3>Starting in <span id="wait"></span></h3>' : btn('copy', 'Code <b>' + room.code + '</b>' + icon('copy'), 'roomcode')}
     <ol>${drivers.join('')}</ol>
-    <p>${room.players.length} / 8 racers · Bots fill open spots</p>
+    <p>${room.players.length} / 8 racers ${room.reserved ? '· ' + room.reserved + ' reconnecting' : ''} · AI fills open spots</p>
     ${host ? primary('start', room.quick ? 'Start now' : 'Start race') : '<p>Waiting for the host to start</p>'}
     <p class="tip">Steer with A / D, boost with Shift and use a pickup with E. Hold Space into a turn to drift.</p>
   </section>`
 }
 
 export function results(cars, id, host) {
+  const track = trackFor(cars[0].track)
   const rows = [...cars].sort((a, b) => a.rank - b.rank)
   main.innerHTML = `<section class="panel results">${back}
-    <h2>Finish order</h2>
+    <h2>Finish order</h2><h3>${track.name}</h3>
     <ol>${rows
       .map(
         c => `<li style="--paint:${c.color}" class="${c.id === id ? 'mine' : ''}">
-     <strong>${c.rank}</strong> ${c.name} ${c.bot ? '<b>AI</b>' : id === c.id ? '<b>You</b>' : ''} <small>${time(c.finish)}</small></li>`
+     <strong>${c.rank}</strong> ${c.name} ${c.bot ? '<b>AI</b>' : id === c.id ? '<b>You</b>' : ''} <small>${c.finish != null ? time(c.finish) : c.bot ? Math.ceil(Math.max(0, 2 * track.length - c.s)) + ' m left' : 'DNF'}</small></li>`
       )
       .join('')}</ol>
     ${host === id ? primary('again', 'Rematch lobby') : '<p>Waiting for host to restart</p>'}
   </section>`
 }
 
-export function modal(key, driver) {
+export function modal(key, driver, room, records) {
+  dialog.dataset.screen = key
   dialog.innerHTML =
     square('close', 'Close') +
     {
+      circuits: circuitPicker(room?.track ?? driver.track, records),
       name: `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>`,
       exit: `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${primary('leave', 'Leave', 'back')}${btn('close', 'Keep racing', 'action')}`,
       help: `<h2>How to race</h2>
@@ -149,6 +156,7 @@ export function modal(key, driver) {
       <p>Pick a car in the garage for a different power. Quick race matches open drivers. Multiplayer starts a private room.</p>`
     }[key]
   dialog.showModal()
+  if (key === 'circuits') dialog.querySelector('[aria-pressed=true]')?.focus()
   if (key === 'name') {
     el('alias').value = driver.name
     el('alias').select()
