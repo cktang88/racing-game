@@ -194,7 +194,7 @@ function soundEvent(event) {
     }
     return
   }
-  world.event?.(
+  world.event(
     event,
     race.cars.find(c => c.id === event.car)
   )

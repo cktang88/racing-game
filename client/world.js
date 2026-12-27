@@ -6,6 +6,7 @@ import { marks } from './pickups.js'
 import { ITEMS } from '../shared/sim.js'
 import { createCar } from './car.js'
 import { createStage } from './stage.js'
+import { weaponEffects } from './weapon-effects.js'
 import { makeProps } from './obstacles.js'
 import { texture } from './textures.js'
 
@@ -94,7 +95,7 @@ export function createWorld(canvas, gpu) {
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.enabled = !software
   const stage = createStage(scene, skyLight, sun, software)
-  let hazards
+  let hazards, weapons
   function select(id) {
     track = trackFor(id)
     stage.select(track)
@@ -147,6 +148,29 @@ export function createWorld(canvas, gpu) {
     fragmentShader: `varying float edge;
       void main(){gl_FragColor=vec4(.08,.82,1.,.065+pow(edge,2.));}`
   })
+  const phase = new T.MeshBasicMaterial({
+    map: texture(512, 256, ctx => {
+      for (let row = 0; row < 24; row++) {
+        const y = 12 + 10 * row,
+          dy = Math.abs(y - 128)
+        const alpha = Math.max(0.0, 0.68 - dy * 0.0064)
+        for (let i = -1; i < 8; i++) {
+          const x = i * 64 + 29 * Math.cos((row * Math.PI) / 6)
+          const strip = ctx.createLinearGradient(x, y, x + 60, y)
+          strip.addColorStop(0, 'rgba(59,80,255,0)')
+          strip.addColorStop(0.75, `rgba(78,132,255,${alpha})`)
+          strip.addColorStop(1, `rgba(162,233,255,${alpha})`)
+          ctx.fillStyle = strip
+          ctx.fillRect(x, y, 60, row % 4 ? 1.35 : 3.3)
+        }
+      }
+    }),
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending
+  })
+  phase.forceSinglePass = true
   let showcase,
     orbit = 0,
     cars = [],
@@ -168,14 +192,13 @@ export function createWorld(canvas, gpu) {
     showcase = makeCar(driver, true)
     scene.add(showcase)
   }
-  const props = []
-  const ball = new T.IcosahedronGeometry(0.6, 1)
-  const shots = [new T.MeshBasicMaterial({ color: '#ff321c' }), new T.MeshBasicMaterial({ color: '#ae39ff' })]
   const tagLayer = document.getElementById('tags')
   function setup(race, id) {
     select(race.track)
     hazards?.dispose()
+    weapons?.dispose()
     game.clear()
+    weapons = weaponEffects(game, track)
     hazards = makeProps(game, track, race.obstacles)
     particles.reset()
     tagLayer.replaceChildren()
@@ -188,6 +211,12 @@ export function createWorld(canvas, gpu) {
       field.position.y = 0.77
       model.add(field)
       model.userData.field = field
+      const veil = new T.Mesh(bubble, phase)
+      veil.scale.set(1.48, 1.27, 2.79)
+      veil.position.y = 0.72 + model.userData.rideHeight
+      veil.visible = false
+      model.userData.veil = veil
+      model.add(veil)
       const label = document.createElement('span')
       label.textContent = c.name
       label.style.setProperty('--paint', c.color)
@@ -208,7 +237,6 @@ export function createWorld(canvas, gpu) {
       game.add(container)
       return container
     })
-    props.length = 0
     nitro = jolt = kick = 0
   }
 
@@ -273,6 +301,7 @@ export function createWorld(canvas, gpu) {
     game.visible = true
     showcase.visible = false
     chase(me, dt, t)
+    phase.map.offset.x = (-0.48 * t) % 1
     hazards.update(dt, race.obstacles, me)
     // Give each collectible first claim on its screen space. Nearby rivals
     // get the remaining slots ahead of cars farther down the road.
@@ -311,6 +340,7 @@ export function createWorld(canvas, gpu) {
       animateChassis(model, c, p, dt)
       particles.tick(c, model, dt)
       model.userData.field.visible = c.shield > 0
+      model.userData.veil.visible = c.phase > 0
       model.userData.shadow.visible = c.lift < 0.3
       if (mine) {
         // At the top of a jump we can be entirely above another car.
@@ -351,27 +381,7 @@ export function createWorld(canvas, gpu) {
       label.style.opacity = Math.min(1, (56 - gap) / 14)
     }
     particles.render(dt, camera)
-    for (let i = 0; i < Math.max(props.length, race.projectiles.length); i++) {
-      const shot = race.projectiles[i]
-      if (!props[i]) {
-        const mesh = new T.Mesh(ball, shots[0])
-        const halo = new T.Mesh(ring, rings.mine)
-        mesh.add(halo)
-        props.push(mesh)
-        game.add(mesh)
-      }
-      const mesh = props[i]
-      mesh.visible = !!shot
-      if (!shot) continue
-      const p = sample(shot.s, shot.x, shot.route),
-        bolt = shot.type === 'bolt'
-      here(mesh, p, bolt ? 0.93 : 0.48)
-      mesh.material = shots[bolt ? 0 : 1]
-      mesh.scale.set(1, bolt ? 0.85 : 0.57, bolt ? 2.12 : 1)
-      mesh.rotation.y = -p.heading
-      mesh.children[0].material = rings[shot.type]
-      mesh.children[0].rotation.x = bolt ? t * 5 : PI * 0.5
-    }
+    weapons.update(dt, t, race, me)
   }
 
   function render(dt, race, me, editing = false) {
@@ -409,7 +419,7 @@ export function createWorld(canvas, gpu) {
     invalid = false
     if (race) drive(race, me, stage.elapsed, dt)
     else garage(stage.elapsed, dt, editing)
-    stage.update(dt, focus)
+    stage.update(dt, focus, camera, race, me)
     if (gpu) gpu.render(scene, camera, dt)
     else renderer.render(scene, camera)
     if (software && !race) return
@@ -433,6 +443,9 @@ export function createWorld(canvas, gpu) {
     select,
     setup,
     render,
+    event(event, car) {
+      weapons?.event(event, car)
+    },
     impact(event, car, mine) {
       particles.impact(event, car)
       hazards?.impact(event, car)
