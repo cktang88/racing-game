@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DirectionalLight, Group, PerspectiveCamera, Vector3 } from 'three'
+import { DirectionalLight, Group, PerspectiveCamera, Vector3, Vector4 } from 'three'
 import { lens } from '../client/lens.js'
 
 function fixture() {
@@ -42,19 +42,19 @@ test('relative motion locks parallel cars and resets across track, visibility an
   update()
   const light = capture.light
   assert.ok(light.z > 0)
-  assert.equal(capture.rivals[0].w, 0)
+  assert.equal(capture.rivalFromView[0].elements[15], 0)
   const cruise = capture.shutter
   assert.ok(cruise > 0)
   race.cars[1].v = 27.5
   race.cars[0].boosting = true
   update(false, 'nami')
   assert.equal(light.z, 0)
-  assert.equal(capture.rivals[0].w, 0.5)
+  assert.equal(capture.rivalFromView[0].elements[15], 0.5)
   assert.ok(capture.shutter > cruise)
   rival.visible = false
   update(true)
   assert.equal(capture.shutter, 0)
-  assert.ok(capture.rivals.every(r => r.z > 0))
+  assert.ok(capture.rivalFromView.every(r => r.elements[14] === 1000))
   capture.update(view, sun, null, { id: 'lido' })
   assert.equal(capture.shutter, 0)
 })
@@ -86,4 +86,36 @@ test('only the three closest visible collectibles receive a motion lock', () => 
   }
   capture.focusDevices([], camera)
   assert.ok(capture.devices.every(p => p.w === 0))
+})
+
+test('rival exposure recovers both exhausts and the high wing during a passing drift', () => {
+  const { rival, view, race, capture, update } = fixture()
+  const rig = new Group()
+  rig.rotation.set(0.096, -0.38, 0.07)
+  rig.position.set(4, -2, 5)
+  rig.add(rival)
+  for (const yaw of [-0.42, 0, 0.37])
+    for (const pitch of [-0.21, 0.09, 0.29]) {
+      rival.rotation.set(pitch, yaw, 0.045, 'YXZ')
+      race.cars[1].v = 37
+      update()
+      const slot = capture.rivalFromView[0]
+      for (const [x, y, z] of [
+        [-0.92, 0.4, 2.19],
+        [0.92, 0.4, 2.19],
+        [1.18, 2.09, 1.78]
+      ]) {
+        const local = new Vector4(x, y, z, 1)
+        const point = local.clone().applyMatrix4(rival.matrixWorld).applyMatrix4(view.matrixWorldInverse)
+        const restored = point.applyMatrix4(slot)
+        assert.ok(Math.abs(restored.x - x) < 1e-9)
+        assert.ok(Math.abs(restored.y - y) < 1e-9)
+        assert.ok(Math.abs(restored.z - z) < 1e-9)
+        assert.ok(Math.abs(restored.w - 18 / 55) < 1e-9)
+      }
+    }
+  // A rival disappearing behind the camera cannot retain its previous pose.
+  rival.visible = false
+  update()
+  assert.ok(capture.rivalFromView.every(m => m.elements[14] === 1000))
 })

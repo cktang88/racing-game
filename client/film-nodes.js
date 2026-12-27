@@ -35,17 +35,15 @@ export function exposure(source, depth, optical, fast = false) {
     .mul(smoothstep(-0.012, 0.086, pos.y))
     .mul(smoothstep(2.38, 2.6, pos.y).oneMinus())
   const lane = smoothstep(0.075, 0.5, sample.x.sub(0.5).abs())
-  const rivals = uniformArray(optical.rivals)
+  const rivals = uniformArray(optical.rivalFromView, 'mat4')
   const devices = uniformArray(optical.devices)
   let amount = shutter.mul(fixed.oneMinus())
   for (let i = 0; i < 7; i++) {
-    const rival = rivals.element(i)
-    const d = rival.xyz
-      .sub(view)
-      .abs()
-      .div(vec3(1.85, 1.27, 2.95))
-    const rim = d.x.max(d.y).max(d.z)
-    amount = amount.mul(mix(rival.w, 1, smoothstep(0.81, 1.08, rim)))
+    const q = rivals.element(i).mul(vec4(view, 1))
+    const rim = q.x.abs().div(1.31).max(q.y.sub(1.24).abs().div(1.16)).max(q.z.abs().div(2.62))
+    const follow = smoothstep(0.99, 1.073, rim).oneMinus()
+    const streak = z.mul(0.0078).min(shutter.mul(0.24).mul(q.w))
+    amount = mix(amount, amount.min(streak), follow).toVar()
   }
   for (let i = 0; i < 3; i++) {
     const device = devices.element(i)

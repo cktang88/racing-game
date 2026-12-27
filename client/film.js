@@ -102,7 +102,8 @@ const composite =
   uniform float shutter;
   uniform vec2 vanishing;
   uniform mat4 carFromView;
-  uniform vec4 rivals[7], devices[3];
+  uniform mat4 rivalFromView[7];
+  uniform vec4 devices[3];
 
   vec3 antialias(vec3 center);
   // The foreground lock is tested in vehicle metres using the scene's real
@@ -118,9 +119,12 @@ const composite =
     if(body>.999) return antialias(original);
     float speed=shutter*(1.-body);
     for(int i=0;i<7;i++){
-      vec3 d=abs(rivals[i].xyz-position);
-      float rim=max(d.x/1.85,max(d.y/1.27,d.z/2.95));
-      speed*=mix(rivals[i].w,1.,smoothstep(.81,1.08,rim));
+      // The camera pans with the pack. Restrict the stronger roadside
+      // exposure to pixels outside each rival, even during opposite lock.
+      vec4 q=rivalFromView[i]*vec4(position,1.);
+      float rim=max(abs(q.x)/1.31,max(abs(q.y-1.24)/1.16,abs(q.z)/2.62));
+      float follow=1.-smoothstep(.99,1.073,rim);
+      speed=mix(speed,min(speed,min(.0078*depth,.24*q.w*shutter)),follow);
     }
     for(int i=0;i<3;i++){
       vec3 d=devices[i].xyz-position;
@@ -248,7 +252,7 @@ export function createFilm(renderer, software) {
     light: { value: null },
     range: { value: null },
     pixel: { value: new Vector2() },
-    rivals: { value: null },
+    rivalFromView: { value: null },
     devices: { value: null },
     carFromView: { value: null },
     vanishing: { value: null },
@@ -287,7 +291,7 @@ export function createFilm(renderer, software) {
     uniforms.pixel.value.set(1 / target.width, 1 / target.height)
     uniforms.frustum.value = lens.projection
     for (const key of [
-      'rivals',
+      'rivalFromView',
       'devices',
       'range',
       'light',

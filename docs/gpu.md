@@ -58,3 +58,11 @@ We compared the same seven frames through a coastal bend under the default displ
 The [Ultra budget](../client/frame-budget.js) allows up to 4.8 million pixels for the world pass. The game resolves directly into the drawing buffer through the existing filtered colour taps. A 1280 × 720 race uses a 2560 × 1440 world pass and a 1920 × 1080 race uses 2880 × 1620. Larger targets can step down to 1.25× or native resolution. Lens effects, AO, reflections, rays and interface pixels remain tied to the display buffer. Auto, Speed and the stationary accumulators retain their previous resolution. Expect extra fill and memory use in Ultra.
 
 For the comparison, see Three.js r188 [PassNode](https://github.com/mrdoob/three.js/blob/r188/src/nodes/display/PassNode.js), [TRAANode](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/TRAANode.js), [TAAUNode](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/TAAUNode.js) and [SMAANode](https://github.com/mrdoob/three.js/blob/r188/examples/jsm/tsl/display/SMAANode.js). Run `npm run test:webgpu` for a sequence including an Ultra race, a portrait resize, a restart and an isolated garage photograph.
+
+## Passing cars
+
+At 6.067 seconds in the replay from [the graphics check](../scripts/render.js), the yellow car enters Tideway at 64.30 m/s. Enzo is slowing down at 37.44 m/s, angled across the lane at about 14.5°. An axis-aligned box in view space let the left pair of tailpipes leave the motion lock while the right pair stayed legible.
+
+The film now transforms a visible point into each rival’s local coordinates. The box follows actual yaw, road pitch and lift, and feathers above the contact patch. The transform uses its last row for the speed difference, so its xyz output must be used without a perspective divide. Travelling side by side leaves the body sharp. A larger speed difference lets the paint blur slightly, with a maximum travel of 0.78% of the radius from the vanishing point. Full-strength motion resumes on the asphalt and scenery. This remains a depth-based exposure model. It does not reconstruct motion for transparent glass or reflections individually.
+
+Use `node --test test/lens.test.js` to verify the paired calculation, or inspect the Ultra image on Costa Lido with `npm run test:webgpu`. The real-race shutter is disabled by reduced motion.

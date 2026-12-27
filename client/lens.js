@@ -31,7 +31,9 @@ export function lens() {
         farthest.set(axis.x, axis.y, axis.z, 1.53 * device.scale.x)
       }
     },
-    rivals: Array.from({ length: 7 }, () => new Vector4(0, 0, 100, 0)),
+    // The bottom row carries relative speed instead of homogeneous w.
+    // This is an affine transform only. Never do a perspective divide.
+    rivalFromView: Array.from({ length: 7 }, () => new Matrix4().makeTranslation(0, 0, 1000)),
     carFromView: new Matrix4(),
     projection: new Vector4(),
     range: new Vector2(),
@@ -66,22 +68,13 @@ export function lens() {
       for (let i = 0; i < cars.length; i++) {
         const rival = cars[i]
         if (rival === car) continue
-        const slot = this.rivals[index++]
-        if (!rival.visible) {
-          slot.set(0, 0, 100, 0)
-          continue
-        }
-        axis.copy(rival.position)
-        axis.y += 0.91
-        axis.applyMatrix4(camera.matrixWorldInverse)
-        slot.set(
-          axis.x,
-          axis.y,
-          axis.z,
-          Math.min(1, Math.abs(driver.v - race.cars[i].v) / Math.max(1, driver.v))
-        )
+        if (!rival.visible) continue
+        rival.updateWorldMatrix(true, false)
+        const slot = this.rivalFromView[index++]
+        slot.copy(rival.matrixWorld).invert().multiply(camera.matrixWorld)
+        slot.elements[15] = Math.min(1, Math.abs(driver.v - race.cars[i].v) / Math.max(1, driver.v))
       }
-      while (index < 7) this.rivals[index++].set(0, 0, 100, 0)
+      while (index < 7) this.rivalFromView[index++].makeTranslation(0, 0, 1000)
       axis.set(0, 0, -1).transformDirection(car.matrixWorld).transformDirection(camera.matrixWorldInverse)
       const z = Math.max(0.45, -axis.z)
       this.vanishing.set(0.5 + (p[0] * axis.x) / (2 * z), 0.5 + (p[5] * axis.y) / (2 * z))
