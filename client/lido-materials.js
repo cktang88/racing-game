@@ -1,0 +1,92 @@
+import * as T from 'three'
+
+export function seasideMaterials(group) {
+  const loader = new T.TextureLoader()
+  let pending = 0
+  function loaded() {
+    pending--
+    if (pending === 0) group.userData.sceneryRevision = 1
+  }
+  function map(file, colour = true, repeat = true) {
+    pending++
+    const m = loader.load('/lido/' + file + '.webp', loaded, undefined, loaded)
+    m.name = 'Costa Lido / ' + file
+    if (colour) m.colorSpace = T.SRGBColorSpace
+    if (repeat) m.wrapS = m.wrapT = T.RepeatWrapping
+    m.anisotropy = 4
+    return m
+  }
+  const shared = { vertexColors: true, side: T.DoubleSide }
+  function rock(id) {
+    const arm = map('arm' + id, false)
+    const amount = id === '04' ? 1.55 : 1
+    return new T.MeshStandardMaterial({
+      ...shared,
+      map: map('stone' + id),
+      normalMap: map('relief' + id, false),
+      normalScale: new T.Vector2(0.78, 0.78),
+      roughnessMap: arm,
+      aoMap: arm,
+      aoMapIntensity: 0.86,
+      displacementMap: map('depth' + id, false),
+      displacementScale: amount,
+      displacementBias: -amount * 0.57
+    })
+  }
+  const crag = rock('04'),
+    fault = rock('01')
+  const islet = fault.clone()
+  islet.fog = false
+  const marineLight = 0x6b869a
+  islet.emissive.setHex(marineLight)
+  const foliage = map('groves', true, false)
+  const canopy = map('canopy', false, false)
+  const shadow = (opacity, color) =>
+    new T.MeshBasicMaterial({
+      ...shared,
+      map: canopy,
+      transparent: true,
+      opacity,
+      color,
+      depthWrite: false,
+      forceSinglePass: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    })
+  return {
+    crag,
+    fault,
+    islet,
+    surf: new T.MeshBasicMaterial({
+      ...shared,
+      map: map('surf'),
+      transparent: true,
+      opacity: 0.79,
+      depthWrite: false,
+      forceSinglePass: true
+    }),
+    masonry: new T.MeshStandardMaterial({
+      ...shared,
+      map: map('wall'),
+      normalMap: map('brick', false),
+      normalScale: new T.Vector2(0.59, 0.59),
+      roughness: 0.93
+    }),
+    grass: new T.MeshLambertMaterial({ ...shared, map: map('turf') }),
+    trim: new T.MeshLambertMaterial({ ...shared }),
+    bark: new T.MeshLambertMaterial({ ...shared, map: map('bark') }),
+    roof: new T.MeshLambertMaterial({ ...shared, map: map('roof') }),
+    walls: new T.MeshLambertMaterial({ ...shared, map: map('villaggio', true, false), alphaTest: 0.39 }),
+    leaf: new T.MeshBasicMaterial({ ...shared, map: foliage, alphaTest: 0.36 }),
+    isletLeaf: new T.MeshLambertMaterial({
+      ...shared,
+      map: foliage,
+      alphaTest: 0.36,
+      fog: false,
+      emissive: marineLight
+    }),
+    shade: shadow(0.61, 0x0a1021),
+    ground: shadow(0.87, 0x10111e)
+  }
+}

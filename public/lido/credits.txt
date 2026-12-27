@@ -1,0 +1,46 @@
+TURBOLIDO   /   Lido
+====================
+
+The following texture maps and leaf scans come from Poly Haven. All source
+assets listed here are CC0 1.0 Universal. Files have been processed for this
+game. No external connections are required.
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+stone01.webp, relief01.webp, depth01.webp, arm01.webp
+Marble Cliff 01, Amal Kumar
+https://polyhaven.com/a/marble_cliff_01
+
+stone04.webp, relief04.webp, depth04.webp, arm04.webp
+Marble Cliff 04, Amal Kumar
+https://polyhaven.com/a/marble_cliff_04
+
+roof.webp
+Clay Roof Tiles 02, Amal Kumar
+https://polyhaven.com/a/clay_roof_tiles_02
+
+wall.webp, brick.webp
+Rock Wall 04, Charlotte Baglioni (photography), Dario Barresi (processing)
+https://polyhaven.com/a/rock_wall_04
+
+turf.webp
+Aerial Grass Rock, Rob Tuytel
+https://polyhaven.com/a/aerial_grass_rock
+
+bark.webp
+Palm Tree Bark, Dimitrios Savva (photography), Rico Cilliers (processing)
+https://polyhaven.com/a/palm_tree_bark
+
+groves.webp, two leaf groups at lower right
+Tree Small 02, Rico Cilliers
+https://polyhaven.com/a/tree_small_02
+Jacaranda Tree, Rico Cilliers, Rob Tuytel (guidance)
+https://polyhaven.com/a/jacaranda_tree
+
+Original game art
+-----------------
+villaggio.webp holds shutter, shop, railing, tile, awning and clock art.
+The remaining groves.webp cells hold individually painted foliage clusters,
+cedar and palm leaves, flowers and grasses. The canopy.webp shadow stamps
+were baked from the original palm and foliage cells.
+surf.webp is an original tiled sea foam and shallow water wash.

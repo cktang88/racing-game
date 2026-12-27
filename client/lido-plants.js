@@ -1,0 +1,335 @@
+import { at, frame, tau, mix, randomSource, NEAR, MID } from './lido-batch.js'
+import { isTown, exposed } from './lido-land.js'
+import { LIDO_SUN } from './daylight.js'
+import { shadows } from './lido-shade.js'
+
+const { cos, sin, min, abs, floor } = Math
+const white = 0xffffea
+const sun = Math.atan2(LIDO_SUN[2], LIDO_SUN[0])
+const leafUV = Array.from({ length: 16 }, (_, i) => {
+  const u = (i % 4) * 0.25,
+    v = (3 - (i >> 2)) * 0.25
+  return [u + 0.003, v + 0.003, u + 0.247, v + 0.247]
+})
+
+export function nursery(b, track) {
+  const { face, sheet, beam } = b
+  const rand = randomSource(90139)
+  const pick = a => a[floor(rand() * a.length)]
+  const { cast, contact } = shadows(b, track)
+
+  // A volume of interleaved, tilted boughs. The most exposed tips take
+  // their colour from the sun side of the canopy.
+  function foliage(p, w, h, tile, layers = 3, shade = 1, detail = 0, finish = 'leaf') {
+    const yaw = rand() * tau
+    const tex = leafUV[tile]
+    const hue = tile === 2 ? 0xe4f6e9 : pick([0xd9d9b7, 0xecf8d2, 0xffffe3, 0xf1e7ba, 0xe4eccd])
+    for (let i = 0; i < layers; i++) {
+      const a = yaw + (i * Math.PI) / layers,
+        level = shade * (0.89 + 0.21 * rand())
+      const f = frame(p, a)
+      const lean = w * (rand() - 0.5) * 0.48
+      const base = w * (0.82 + 0.25 * rand())
+      const top = h * (0.87 + 0.23 * rand())
+      const angle = w * (rand() - 0.5) * 0.68
+      face(
+        [
+          f(-base, -0.085 * h, -angle),
+          f(base, -0.085 * h, -angle),
+          f(base + lean, top, angle),
+          f(-base + lean, top, angle)
+        ],
+        hue,
+        finish,
+        tex,
+        0.39 * level,
+        level,
+        detail
+      )
+    }
+  }
+  function bush(p, w, h, tile, detail = 0) {
+    foliage(p, w, h, tile, 3, 0.9, detail)
+    for (let j = 0; j < 3; j++) {
+      const a = j * 2.09 + rand()
+      foliage(
+        [p[0] + w * 0.53 * cos(a), p[1], p[2] + w * 0.53 * sin(a)],
+        w * 0.68,
+        h * (0.48 + 0.42 * rand()),
+        tile,
+        2,
+        0.79 + 0.24 * cos(a - sun),
+        detail
+      )
+    }
+  }
+  function cypress(p, h) {
+    const w = h * (0.088 + 0.04 * rand())
+    beam(p, [p[0], p[1] + h * 0.42, p[2]], 0.114, 0.068, 0x6b5140, 5)
+    foliage([p[0], p[1] + h * 0.11, p[2]], w, h * 0.97, 3, 4, 0.68)
+    for (let i = 0; i < 6; i++) {
+      const a = tau * i * 0.39,
+        t = (0.72 * i) / 6
+      const r = w * (1 - t)
+      foliage(
+        [p[0] + r * 0.58 * sin(a), p[1] + h * (t + 0.14), p[2] + r * 0.58 * cos(a)],
+        r * 0.54,
+        h * 0.34,
+        3,
+        2,
+        0.73 + 0.18 * cos(a - sun),
+        MID
+      )
+    }
+  }
+  function palm(p, h, yaw, s) {
+    const scale = h / 10
+    const lean = scale * (0.23 + 2.03 * rand())
+    const rows = []
+    function trunk(t) {
+      const w = lean * t * t
+      return [p[0] + w * cos(yaw) + 0.12 * sin(t * 5), p[1] + h * t, p[2] + w * sin(yaw) + 0.12 * sin(t * 3)]
+    }
+    const bark = pick([0xb99e7d, 0xd6bb96, 0xefdbc2, 0xe7c9a2])
+    for (let j = 0; j <= 12; j++) {
+      const t = j / 12
+      const [x, y, z] = trunk(t)
+      const r = (0.21 + 0.091 * (1 - t) + 0.13 * (1 - t) ** 8 + 0.18 * t ** 13) * (0.88 + scale * 0.16)
+      const row = []
+      for (let i = 0; i <= 10; i++) {
+        const a = (tau * i) / 10
+        row.push([
+          x + sin(a) * r,
+          y,
+          z + cos(a) * r,
+          i / 10,
+          t * h * 0.61,
+          (j % 2 ? 0.82 : 1) * min(1, 0.54 + 3 * t)
+        ])
+      }
+      rows.push(row)
+    }
+    sheet(rows, bark, 'bark')
+    const head = trunk(1)
+    const [cx, cy, cz] = head
+    const n = 25 + floor(rand() * 8)
+    const wind = 0.12 + rand() * 0.54
+    for (let i = 0; i < n; i++) {
+      const t = i / n,
+        a = 2.39996 * i + yaw
+      const angle = cos(a - sun)
+      const size = (3.58 + 1.58 * rand()) * scale ** 0.63
+      const length = size * (1 - 0.76 * t ** 5) * (t < 0.13 ? 0.69 : 1)
+      const fall = (0.17 + 0.7 * rand()) * (1 - t)
+      const slope = 0.19 + 0.91 * t + 0.23 * rand()
+      const curve = 1.07 - 0.51 * t + fall * 0.67
+      const width = scale ** 0.4 * (0.48 + 0.32 * rand())
+      const tip = 0.75 + 0.24 * angle + 0.14 * rand()
+      const tile = t < 0.13 ? 10 : i % 3 ? 8 : 9
+      const color = t < 0.13 ? 0xc2b481 : pick([0xddd382, 0xb3d279, 0xe3d274, 0xc8dca3, 0xf2efb6])
+      const [u, v, U, V] = leafUV[tile]
+      const lines = []
+      for (let j = 0; j <= 5; j++) {
+        const r = j / 5
+        const bend = r * r * wind
+        const along = length * r
+        const y = cy + size * (r * slope - curve * r * r) - 0.23 * (1 - t)
+        const row = []
+        for (let q = -1; q <= 1; q++) {
+          const x = cx + along * cos(a + bend) + width * q * sin(a)
+          const z = cz + along * sin(a + bend) - width * q * cos(a)
+          row.push([
+            x,
+            y - abs(q) * width * 0.34 + q * width * 0.24 * sin(4 * a + r * 2),
+            z,
+            mix(u, U, 0.5 + 0.5 * q),
+            mix(V, v, r),
+            mix(0.48, tip + 0.27, r) * (0.52 + 0.53 * t) * (1 - 0.14 * q)
+          ])
+        }
+        lines.push(row)
+      }
+      sheet(lines, color, 'leaf')
+    }
+    // Old broken frond bases form the deeper collar below the green crown.
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4
+      const f = frame([cx, cy - 0.32, cz], a)
+      face(
+        [f(-0.2, -0.18, 0.16), f(0.2, -0.18, 0.16), f(0.09, 0.26, 0.56), f(-0.08, 0.34, 0.48)],
+        0x785531,
+        'trim',
+        null,
+        0.47,
+        1,
+        NEAR
+      )
+    }
+    cast(p, head, s, 4 * scale ** 0.64, 0)
+  }
+
+  // Stone pines fork high above a clear trunk. Multiple crowns break up
+  // the broad parasol shape and cast separate patches of light underneath.
+  function pine(p, h, s) {
+    const r = h * 0.32
+    const yaw = rand() * tau
+    const f = frame(p, yaw)
+    const elbow = f(0.45 * sin(yaw), h * 0.31, h * 0.047 * cos(yaw * 2))
+    const tip = f(0.69 * sin(yaw * 2.17), h * 0.68, -0.61 * cos(yaw))
+    beam(p, elbow, 0.31, 0.22, 0x916644, 8, 'bark')
+    beam(elbow, tip, 0.235, 0.14, 0x906446, 7, 'bark')
+    const count = 5 + floor(rand() * 3)
+    for (let j = 0; j < count; j++) {
+      const a = j * 2.4
+      const length = r * (0.55 + 0.42 * rand())
+      const top = h * (0.58 + 0.19 * rand())
+      const end = f(cos(a) * length, top, sin(a) * length)
+      const fork = f(cos(a + 0.23) * length * 0.39, top * 0.73, sin(a + 0.23) * length * 0.39)
+      beam(elbow, fork, 0.14, 0.104, 0x514333, 5)
+      beam(fork, end, 0.113, 0.06, 0x64503c, 5)
+      const shade = 0.71 + 0.23 * cos(a + yaw - sun)
+      foliage(end, r * 0.67, h * (0.27 + 0.16 * rand()), 0, 3, shade)
+      for (let i = 0; i < 2; i++) {
+        const u = a + i * 1.9 + yaw
+        const tuft = [end[0] + cos(u) * r * 0.43, end[1] + 0.19 * h, end[2] + sin(u) * r * 0.43]
+        foliage(tuft, r * 0.43, h * 0.184, 1, 2, shade + 0.18, MID)
+        const joint = [end[0] + cos(u) * r * 0.34, end[1] - 0.055 * h, end[2] + sin(u) * r * 0.34]
+        beam(fork, joint, 0.066, 0.032, 0x6a5238, 4, 'trim', MID)
+        beam(joint, tuft, 0.034, 0.013, 0x644635, 4, 'trim', MID)
+        const spray = frame(joint, u)
+        // Thin compound leaves break up the underside in the near view.
+        face(
+          [spray(-0.68, 0), spray(0.91, -0.36), spray(0.96, 0.92, 0.28), spray(-0.73, 0.87, 0.28)],
+          white,
+          'leaf',
+          leafUV[15],
+          0.64,
+          0.91,
+          NEAR
+        )
+      }
+    }
+    foliage(tip, r * 0.88, h * 0.43, 0, 4, 0.92)
+    if (s !== undefined) cast(p, tip, s, r * 1.6, 1)
+  }
+  return { foliage, bush, cypress, palm, pine, contact }
+}
+
+export function orchards(track, land, stone, n) {
+  const rand = randomSource(55203)
+  const { palm, bush, cypress, pine, contact, foliage } = n
+  for (const [x, y, z] of land.groves) {
+    const w = 3.6 + rand() * 3.26
+    foliage([x, y, z], w, w * 1.94, rand() < 0.5 ? 0 : 2, 2, 0.71 + rand() * 0.28)
+  }
+  for (const [x, y, z, high, offshore] of stone.ledges) {
+    const r = offshore ? 2.76 + rand() * 1.36 : high ? 2.82 + rand() * 3.7 : 1.86 + rand() * 1.73
+    foliage(
+      [x, y, z],
+      r,
+      r * ((offshore ? 0.41 : 0.69) + 0.75 * rand()),
+      rand() < 0.7 ? 0 : 2,
+      3,
+      0.79 + rand() * 0.19,
+      0,
+      offshore ? 'isletLeaf' : 'leaf'
+    )
+    if (high && rand() > 0.82) cypress([x, y - 0.3, z], 4 + rand() * 7)
+  }
+  for (let s = 0; s < track.length; s += 13 + rand() * 8) {
+    const level = land.point(s, 17.1)
+    const p = [level[0], level[1] - 0.33, level[2]]
+    if (isTown(s) && rand() < 0.5) {
+      cypress(p, 6.4 + 4 * rand())
+      cypress(land.point(s + 3.3, 16.7, -0.3), 4.7 + rand() * 5.4)
+    } else if (exposed(s)) {
+      if (rand() < 0.57) cypress(land.point(s, 14.6, -0.23), 4.5 + rand() * 6.4)
+    } else if (rand() < 0.56) {
+      pine(p, 7 + rand() * 4.48, s)
+    } else palm(land.point(s, 15.67, -0.26), 7.8 + rand() * 4.7, track.sample(s).heading + 0.51 * sin(s), s)
+    contact(level, track.sample(s).heading, 3, 2.9)
+  }
+  for (let s = 0; s < track.length; s += 3.65 + rand() * 3.65) {
+    const p = land.point(s, 13.73, -0.19)
+    const h = track.sample(s).heading
+    const tile = rand() < 0.15 && isTown(s) ? (rand() < 0.69 ? 5 : 7) : rand() < 0.78 ? 4 : 2
+    if (rand() > 0.17) {
+      bush(p, 1.21 + rand() * 0.66, 0.85 + rand() * 1.57, tile)
+      contact(land.point(s, 13.7), h, 2.6, 2.8)
+    }
+    if (rand() < 0.47) {
+      const q = at(track, s, 11.68, land.shoulder(s) - 0.85)
+      foliage(q, 1.32 + 0.54 * rand(), 1.79, rand() < 0.52 ? 12 : 4, 2, 0.96, MID)
+    }
+    for (let j = 0; j < 4; j++) {
+      const x = 12.2 + rand() * 0.6,
+        t = s + j
+      foliage(
+        land.point(t, x, -0.108),
+        0.57 + rand() * 0.68,
+        0.72 + rand() * 0.69,
+        rand() < 0.27 ? 13 : rand() < 0.31 ? 6 : 11,
+        2,
+        0.94,
+        NEAR
+      )
+    }
+  }
+  // Alternate loose pairs and long views over open water.
+  for (const s of [
+    12, 34, 56, 84, 141, 171, 186, 195, 557, 578, 607, 620, 649, 697, 727, 736, 1248, 1274, 1323, 1336, 1428,
+    1467, 1475, 1519, 1554, 1580
+  ]) {
+    const p = track.sample(s)
+    palm(at(track, s, -14.53, -0.49), 6.5 + rand() * 5.79, p.heading + Math.PI + 0.71 * rand(), s)
+    contact(at(track, s, -14.53, -0.312), p.heading, 1.8, 2.1)
+    if (rand() > 0.41) bush(at(track, s + 1, -14.53, -0.48), 1.28, 1.27, rand() < 0.5 ? 4 : 5)
+  }
+}
+
+// Bougainvillea cascades over successive terraces. Fine privet and
+// jacaranda branches break up the heavier silhouettes near the road.
+export function gardens(b, track, land, n, occupied) {
+  const rand = randomSource(71857)
+  for (let s = 0; s < track.length; s += 2.86 + rand() * 2.7) {
+    const town = isTown(s)
+    const d = town ? 16.76 + rand() * 2.6 : 14.98 + rand() * 1.3
+    const p = land.point(s, d, -0.23)
+    const flower = town && rand() > 0.66
+    const w = 1.58 + rand() * 0.82
+    n.foliage(p, w, 0.83 + rand() * 2.51, flower ? (rand() > 0.23 ? 5 : 7) : rand() < 0.42 ? 0 : 4, 3, 0.97)
+    if (town && rand() < 0.57)
+      n.bush(land.point(s + 0.68, 14.96, -0.11), 1.26, 0.84 + rand() * 0.74, rand() > 0.4 ? 4 : 12, MID)
+    if (town || rand() > 0.59) continue
+    const q = land.point(s, 12.57, 0.17)
+    const f = frame(q, track.sample(s).heading + Math.PI * 0.5)
+    for (let j = 0; j < 4; j++) {
+      const x = (j - 2) * 0.48,
+        h = 0.46 + rand() * 0.43
+      b.face(
+        [f(x - 0.34, 0), f(x + 0.34, 0), f(x + 0.39, h, 0.28), f(x - 0.41, h + 0.04, 0.24)],
+        0xdff091,
+        'leaf',
+        j % 2 ? leafUV[15] : [0.547, 0.101, 0.684, 0.239],
+        0.68,
+        1,
+        NEAR
+      )
+    }
+  }
+  // Mixed orchard rows follow the grade in the empty space between
+  // foundations. Leave the lower windows of occupied plots visible.
+  for (let s = 0; s < track.length; s += 3.7 + rand() * 2.1) {
+    if (exposed(s)) continue
+    for (let d = 22; d < 61; d += 5.84) {
+      const q = track.sample(s + rand() * 3.37, d + rand() * 2.75)
+      if (occupied(q, 1.36)) continue
+      const g = land.ground(q.x, q.z)
+      if (g.d < d * 0.87) continue
+      const p = [q.x, g.y - 1.41, q.z]
+      const w = 2.51 + rand() * 1.88
+      if (rand() < 0.11) n.foliage(p, 1.19, 7.7 + 3.86 * rand(), 3, 3, 0.82)
+      else n.foliage(p, w, w * (1.25 + rand() * 0.86), rand() > 0.39 ? 0 : 2, 3, 0.78 + 0.24 * rand())
+    }
+  }
+}
