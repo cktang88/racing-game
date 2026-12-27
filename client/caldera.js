@@ -678,53 +678,72 @@ function addScrub(batch, road, ground, track, shade) {
       angle = rand() * TAU
     const place = frame({ x, z, y: ground(x, z) - 0.35, heading: angle })
     const lean = sin(x * 31 + z) * 0.056
-    function tube(nodes, radius) {
-      let last
-      for (const [u, v, r, bend] of nodes) {
+    function tube(nodes, radius, twist = 0) {
+      const sides = 24
+      const ca = cos(twist),
+        sa = sin(twist)
+      let last,
+        arc = 0
+      for (let j = 0; j < nodes.length; j++) {
+        const [u, v, r, bend] = nodes[j]
+        if (j > 0) arc += hypot(u - nodes[j - 1][0], v - nodes[j - 1][1])
         const row = [],
-          light = mix(0.38, 1.15, smooth(v * 1.45))
-        for (let i = 0; i < 16; i++) {
-          const a = (TAU * i) / 16,
-            rib = r * radius * (i % 2 ? 0.94 : 1.06),
-            q = cos(a) * rib
+          light = mix(0.53, 1.04, smooth(v * 1.45))
+        const tint = j === nodes.length - 1 ? 0xf7bd73 : j === 0 ? 0xc7a481 : 0xcaf8ff
+        const height = arc / (radius * 10.4)
+        for (let i = 0; i < sides; i++) {
+          const a = (TAU * i) / sides,
+            rib = r * radius * (i % 2 ? 1.06 : 0.935) * (1 + 0.036 * sin(a * 3 + v * 7)),
+            q = cos(a) * rib,
+            forward = u + cos(bend) * q,
+            side = sin(a) * rib
           const pos = place(
-            (u + v * lean + cos(bend) * q) * size,
+            (ca * forward - sa * side + v * lean) * size,
             (v - sin(bend) * q) * size,
-            sin(a) * rib * size
+            (sa * forward + ca * side) * size
           )
-          row.push(m.vertex(pos, i % 2 ? 0x779767 : 0x94b378, light, v * 0.6, i / 16))
+          row.push(m.vertex(pos, tint, light, i / 8, height))
         }
-        row.push(m.repeat(row[0], v * 0.6, 1))
+        row.push(m.repeat(row[0], sides / 8, height))
         if (last) m.join(last, row)
         last = row
       }
     }
+    const arc = sin(z * 0.72 + x) * 0.012
     tube(
       [
-        [0, 0, 0.79, 0],
-        [0, 0.53, 1, 0],
-        [0.015, 0.96, 0.92, 0],
-        [0.015, 0.989, 0.68, 0],
+        [0, 0, 0.75, 0],
+        [arc, 0.26, 0.91, 0],
+        [arc * 0.66, 0.53, 1, 0],
+        [0.015, 0.79, 0.91, 0],
+        [0.015, 0.95, 0.82, 0],
+        [0.015, 0.977, 0.7, 0],
+        [0.015, 0.993, 0.43, 0],
         [0.015, 1, 0.01, 0]
       ],
-      0.046
+      0.045
     )
     for (const sign of [-1, 1]) {
       const h = 0.27 + 0.31 * rand(),
-        u = sign * (0.16 + 0.044 * sin(x + z * sign)),
+        u = sign * (0.144 + 0.046 * sin(x + z * sign)),
         t = h + 0.16 + 0.24 * rand()
       if (sign < 0 && sin(7 * x + z) < -0.66) continue
+      const tip = u + 0.034 * sin(x * sign + z * 8)
       tube(
         [
-          [0, h, 0.86, (sign * PI) / 2],
-          [u * 0.51, h, 1, sign * 1.28],
-          [u * 0.84, h + 0.035, 1, sign * 0.81],
-          [u, h + 0.094, 1, sign * 0.19],
-          [u, t, 0.9, 0],
-          [u, t + 0.021, 0.7, 0],
-          [u, t + 0.032, 0.01, 0]
+          [0, h, 0.79, (sign * PI) / 2],
+          [u * 0.48, h, 0.95, sign * 1.52],
+          [u * 0.72, h + 0.013, 0.97, sign * 1.03],
+          [u * 0.89, h + 0.039, 1, sign * 0.62],
+          [u, h + 0.076, 1, sign * 0.17],
+          [mix(u, tip, 0.64), mix(h + 0.076, t, 0.55), 0.92, 0],
+          [tip, t, 0.8, 0],
+          [tip, t + 0.016, 0.65, 0],
+          [tip, t + 0.024, 0.39, 0],
+          [tip, t + 0.028, 0.01, 0]
         ],
-        0.032
+        0.03,
+        0.83 * sin(z * sign + x * 11)
       )
     }
   }

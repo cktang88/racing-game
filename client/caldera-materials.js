@@ -96,6 +96,65 @@ function markings(c, rand) {
   for (let j = 0; j < 180; j++) rect('#36181615', rand() * 1024, rand() * 1024, rand() * 18, rand() * 125)
 }
 
+// Four ribs per repeat. Separating the sun-bleached spines from their
+// dark clusters keeps the profile readable as the map filters down.
+function spines(c, rand) {
+  const { width: w, height: h } = c.canvas
+  const r = w / 4
+  for (let i = 0; i < 4; i++) {
+    const shade = c.createLinearGradient(i * r, 0, (i + 1) * r, 0)
+    for (const [u, color] of [
+      [0, '#354c50'],
+      [0.13, '#44695e'],
+      [0.32, '#92b084'],
+      [0.55, '#b0c692'],
+      [0.74, '#769579'],
+      [1, '#354c50']
+    ])
+      shade.addColorStop(u, color)
+    c.fillStyle = shade
+    c.fillRect(i * r, 0, r, h)
+  }
+  // Waxy skin, horizontal constrictions and small, dried scars.
+  for (let i = 0; i < 5600; i++) {
+    c.fillStyle = i % 3 ? '#19334229' : '#efefbe4a'
+    c.fillRect(rand() * w, rand() * h, 0.5 + rand() * 2, 2 + rand() * 8)
+  }
+  for (let i = 0; i < 24; i++) {
+    const x = rand() * w,
+      y = rand() * h
+    c.fillStyle = '#2d202475'
+    c.beginPath()
+    c.ellipse(x, y, rand() * 4 + 2, rand() * 13 + 1, rand() - 0.5, 0, 2 * Math.PI)
+    c.fill()
+  }
+  const line = (x, y, u, v, color, width) => {
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(u, v)
+    c.stroke()
+  }
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 24; j++) {
+      const x = (i + 0.48 + 0.07 * rand()) * r,
+        y = ((j + 0.37 + 0.25 * rand()) * h) / 24
+      line(x - 17, y - 3, x + 15, y + 3, '#23232047', 1.4)
+      c.beginPath()
+      c.ellipse(x, y + 2, 5, 7, 0, 0, 2 * Math.PI)
+      c.fillStyle = '#37201ebb'
+      c.fill()
+      for (let k = 0; k < 11; k++) {
+        const a = k * 2.4,
+          size = 4 + rand() * 10
+        line(x, y, x + size * Math.cos(a), y + 1.5 * size * Math.sin(a), k % 3 ? '#e8d08ee5' : '#fff5c8', 1.4)
+      }
+      c.fillStyle = '#f9d9a1'
+      c.fillRect(x - 2, y - 2, 4, 4)
+    }
+}
+
 function lampHalo(c) {
   const bloom = c.createRadialGradient(64, 64, 0, 64, 64, 64)
   for (const [r, a] of [
@@ -170,7 +229,9 @@ export function calderaMaterials(group, software) {
     transparent: true,
     depthWrite: false
   })
-  const skin = new T.MeshLambertMaterial({ ...base })
+  const ribs = canvasMap(256, 512, spines)
+  ribs.wrapS = ribs.wrapT = T.RepeatWrapping
+  const skin = new T.MeshLambertMaterial({ ...base, map: ribs })
   const print = new T.MeshBasicMaterial({ ...base, map: canvasMap(1024, 1024, markings) })
   const bulbs = new T.MeshBasicMaterial({ ...base, toneMapped: false })
   const glow = new T.MeshBasicMaterial({
