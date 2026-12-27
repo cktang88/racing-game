@@ -18,12 +18,27 @@ function street(b, plants, random) {
   const { face, box, beam } = b
   const pick = a => a[floor(random() * a.length)]
   const stem = (f, x, y, z, w, h, d, c) => box(f(x, y, z), w, h, d, c, f.rotation, 'trim', MID)
+  const facades = []
+  const terracotta = c => c === 0xeb926d || c === 0xe89882
   function townhouse(origin, yaw, w, d, floors, near, style) {
-    const f = frame(origin, yaw)
     const h = 3.39 * floors
-    const paint = pick(palette)
+    let paint = pick(palette)
+    let shutterShift = 0
+    // Houses across a terrace inherit the same grade. Alternate the roof
+    // line and stucco when a neighbouring frontage would repeat the motif.
+    if (!near)
+      for (const prev of facades) {
+        if (hypot(origin[0] - prev.x, origin[2] - prev.z) > 27) continue
+        if (paint !== prev.paint && !(terracotta(paint) && terracotta(prev.paint))) continue
+        paint = terracotta(paint) ? 0xe2f0d4 : 0xf1b780
+        shutterShift = 3
+        if (Math.abs(origin[1] + h - prev.eaves) < 5) origin[1] -= 2.25
+        break
+      }
+    facades.push({ x: origin[0], z: origin[2], paint, eaves: origin[1] + h })
+    const f = frame(origin, yaw)
     const roof = pick([0xffcfb2, 0xffead5, 0xfff9df, 0xcdb69c, 0xf5b59c])
-    const shutter = floor(random() * 8)
+    const shutter = (floor(random() * 8) + shutterShift) % 8
     const levels = floors > 2 && random() < 0.67
     const shop = near && random() < 0.58
     const theme = pick([60, 61, 62, 63])
@@ -176,8 +191,15 @@ function street(b, plants, random) {
         trim(0, h + 0.36, d * sign, w * 2, 0.69, 0.2, cream)
         trim(w * sign, h + 0.36, 0, 0.2, 0.69, d * 2, cream)
       }
-      trim(0.26, h + 0.83, -0.23, w, 1.48, d * 0.85, paint)
-      trim(0.26, h + 1.63, -0.23, w + 0.23, 0.16, d * 0.85 + 0.23, white)
+      if (shutterShift) {
+        // Open rooftop pergola with a warm canvas sunshade.
+        for (const x of [-1, 1])
+          for (const z of [-1, 1]) trim(x * w * 0.71, h + 1.27, z * d * 0.59, 0.15, 2.58, 0.15, iron)
+        trim(0, h + 2.57, 0, w * 1.59, 0.11, d * 1.33, 0xffe1aa)
+      } else {
+        trim(0.26, h + 0.83, -0.23, w, 1.48, d * 0.85, paint)
+        trim(0.26, h + 1.63, -0.23, w + 0.23, 0.16, d * 0.85 + 0.23, white)
+      }
     } else {
       const W = w + 0.38,
         D = d + 0.38,
