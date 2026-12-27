@@ -2,11 +2,11 @@
 
 **Hold Boost and Drift from the lights. Turn into a bend, then straighten for a burst.** The car can refill charge while drifting. Leave Boost held to spend available charge as you go. Save it for a specific pass by lifting off Boost. A long slide needs a real bend, speed and room to turn. A rail hit or braking can spoil the exit.
 
-In a two-player test, the newcomer spent almost 85% of the race near someone. The friend they started with was nearby for only 3% of the race. Six Sport bots filled the grid. We kept the steering policy, throttle and item attempts the same and varied how often the newcomer used Boost and Drift.
+In a two-player test, the newcomer spent 82% of the race near someone. The friend they started with was nearby for only 3% of the race. Six Sport bots filled the grid. We kept the steering policy, throttle and item attempts the same and varied how often the newcomer used Boost and Drift.
 
 ![Driver separation throughout two races on Caldera Run, with a closer view of the last 11 seconds](mixed-grid-caldera.svg)
 
-In this example, the newcomer picked up a Bolt at 54.40 seconds and hit the inside-line driver at 56.10. The two traded the lead again before a jump and an airborne Turbo. This pair appears under `caldera`, `pack`, seed 4 and rotation 0 in the raw results. This is one particularly eventful win.
+Here the newcomer’s Bolt hits at 53.65 seconds with 20.4 m to close. A second later they lead. The inside-line driver uses Turbo at 59.18, takes the ramp at 60.83 and pulls ahead at 61.95. They win by 0.299 seconds. This pair appears under `caldera`, `pack`, seed 4 and rotation 0 in the raw results. The lines show progress along the course, which can change order while cars are still alongside each other.
 
 ## Two human slots and six bots
 
@@ -14,15 +14,15 @@ Each row covers 36 two-lap races across three circuits, all three matching facto
 
 | Newcomer | Near friend | Side by side | Mean gap between friends | Newcomer wins | Inside-line wins |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Occasional boost | 2.95% | 0.00 s | 5.231 s | 0 | 36 |
-| Add boost at launch | 15.07% | 0.29 s | 4.284 s | 0 | 35 |
-| Hold Boost | 19.14% | 0.65 s | 3.748 s | 0 | 34 |
-| Hold Drift with occasional boost | 6.20% | 0.10 s | 3.340 s | 0 | 31 |
-| Alternate Drift on turns with Boost when centred | 21.71% | 0.52 s | 2.176 s | 3 | 32 |
-| Hold both | 68.08% | 3.06 s | 0.244 s | 13 | 22 |
-| Hold Drift and take breaks from Boost | 63.12% | 2.13 s | 0.405 s | 17 | 18 |
+| Occasional boost | 2.90% | 0.00 s | 5.018 s | 0 | 33 |
+| Add boost at launch | 16.20% | 0.48 s | 4.182 s | 0 | 32 |
+| Hold Boost | 19.70% | 0.53 s | 3.983 s | 0 | 31 |
+| Hold Drift with occasional boost | 9.54% | 0.19 s | 3.299 s | 0 | 30 |
+| Alternate Drift on turns with Boost when centred | 23.20% | 0.73 s | 2.222 s | 2 | 32 |
+| Hold both | 65.80% | 2.61 s | 0.410 s | 18 | 18 |
+| Hold Drift and take breaks from Boost | 65.70% | 2.44 s | 0.261 s | 15 | 21 |
 
-The two drivers finished within one second in 34 of the 36 races with both held. They spent at least one second alongside each other in 24. A bot won once. The inside-line driver averaged 53.85 seconds, down from 54.29 against the newcomer using occasional boost.
+With both held, the two drivers finished within a second of each other in 32 of the 36 races. They spent at least a second alongside each other in 27. One of them won every time. The inside-line driver averaged 53.81 seconds, down from 54.44 against the newcomer using occasional boost.
 
 The occasional boost starts after 1.5 seconds and lasts about 0.8 seconds every 6.3 seconds. The launch version also spends boost through the opening 110 ticks. The last row holds Boost for 2.75 seconds and releases it for 0.75 seconds. A repeating rhythm can do well against one racing line. The sample is too small to call a single rhythm optimal.
 
@@ -32,14 +32,16 @@ Each row covers 72 races. Six scripts vary their use of Drift and Boost while th
 
 | Driving pattern | Wins out of 72 | Gap to winner | Near an inside-line rival | Side by side | Starts with a lap-two pass |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Occasional boost | 0 | 6.71 s | 9.95% | 0.31 s | 291 |
-| Hold both | 17 | 0.94 s | 62.64% | 3.52 s | 393 |
-| Hold Drift and take breaks from Boost | 14 | 1.06 s | 57.23% | 2.99 s | 382 |
-| Hold both at full throttle | 22 | 0.59 s | 76.26% | 4.80 s | 408 |
+| Occasional boost | 0 | 6.66 s | 10.69% | 0.40 s | 316 |
+| Hold both | 18 | 1.05 s | 61.75% | 3.51 s | 390 |
+| Hold Drift and take breaks from Boost | 16 | 1.06 s | 58.40% | 3.01 s | 372 |
+| Hold both at full throttle | 35 | 0.54 s | 77.06% | 5.11 s | 411 |
 
-The long-press driver and the driver who brakes into sharp turns still won zero races with both held. They spent 45% and 48% of race time near an inside-line driver. Their average gaps to the winner were 1.51 and 1.68 seconds. Between them, these two drivers took last in 53 of the 72 races.
+The long-press driver and the driver who brakes into sharp turns still won zero races with both held at automatic cruise. They spent 41% and 48% of race time near an inside-line driver and averaged 1.90 and 1.80 seconds behind the winner. Between them they took last in 61 of the 72 races. At full throttle the gaps narrowed to 0.83 and 0.90 seconds. The second driver won three races, and the pair took last in 58.
 
-With both held, average rail impacts for the six drivers fell from 4.32 to 3.05 per start. Car impacts rose from 22.58 to 36.08 and hard impacts from all sources rose from 9.73 to 12.05. Watch how the pack feels on Caldera before tightening it any further. Keeping several buttons pressed while steering can be difficult on a phone or gamepad. [Xbox Accessibility Guideline 107](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107) covers both simultaneous buttons and toggles.
+With both held, average rail impacts for the six drivers fell from 4.69 to 3.32 per start. Car impacts rose from 22.69 to 36.99 and hard impacts from all sources rose from 10.12 to 11.91. Full throttle brought the six drivers closer still, with 45.08 car impacts and 14.20 hard impacts per start. This is a reason to test crowding as well as finish gaps.
+
+Keeping several buttons pressed while steering can be difficult on a phone or gamepad. [Xbox Accessibility Guideline 107](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/107) covers both simultaneous buttons and toggles.
 
 ## What informed the test
 
@@ -58,8 +60,9 @@ Run the [benchmark](mixed-grid.mjs) from the repository root.
 ```sh
 node docs/mixed-grid.mjs --summary
 GRID=8 node docs/mixed-grid.mjs --summary
+node docs/mixed-grid.mjs --trace > caldera.tsv
 ```
 
-Omit `--summary` for a TSV with one row per scripted human start. Near means a rival still racing on the same route within 25 m of progress. The columns `near%` and `expert%` give the share of a driver's race near any rival and near an inside-line driver, respectively. `sideSeconds` counts time alongside an inside-line driver after the opening three seconds. Both cars must be racing on the same route, moving at 15 m/s or more, outside Phase, less than half a car length apart in progress, within 5.2 m laterally and within 1.17 m vertically. It is a measure of proximity, independent of camera visibility. `lap2` uses the game’s pass counter. The impact totals exclude scrapes. `hard` counts reported impacts with strength at least 0.6.
+The third command exports every simulation tick for the two illustrated races. Finish times interpolate across the line within the final tick. Omit `--summary` from either of the first two commands for a TSV with one row per scripted human start. Near means a rival still racing on the same route within 25 m of progress. The columns `near%` and `expert%` give the share of a driver's race near any rival and near an inside-line driver, respectively. `sideSeconds` counts time alongside an inside-line driver after the opening three seconds. Both cars must be racing on the same route, moving at 15 m/s or more, outside Phase, less than half a car length apart in progress, within 5.2 m laterally and within 1.17 m vertically. It is a measure of proximity, independent of camera visibility. `lap2` uses the game’s pass counter. The impact totals exclude scrapes. `hard` counts reported impacts with strength at least 0.6.
 
 The full grid includes automatic cruise, long steering holds, the full-throttle newcomer, a regular steering correction every 24 ticks, braking on bends and a developing drifter. The last driver holds Drift in every test. The last row brings everyone up to full throttle. The [handling review](driving-review.md) and [rival profiles](rivals.md) cover solo races. These repeatable runs use the shared simulation without rendering or transport. They cannot measure human reaction time, dexterity or enjoyment.

@@ -4,7 +4,8 @@
 import { createRace, DT, MODELS, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 
-const full = process.env.GRID === '8'
+const trace = process.argv.includes('--trace')
+const full = !trace && process.env.GRID === '8'
 const profiles = full
   ? ['first', 'panic', 'mobile', 'novice', 'timid', 'drift', 'keys', 'pad']
   : ['mobile', 'keys']
@@ -58,7 +59,9 @@ function driver(name, seed, policy, track) {
     if (policy === 'bursts') boost = tick % 210 < 165
     if (policy === 'alternate') boost = !steer
     const drift =
-      policy === 'alternate' ? !!steer : name === 'drift' || ['drift', 'both', 'bursts', 'push'].includes(policy)
+      policy === 'alternate'
+        ? !!steer
+        : name === 'drift' || ['drift', 'both', 'bursts', 'push'].includes(policy)
     const gas = name === 'mobile' || name === 'drift' || policy === 'push'
     return { steer, gas, brake: tick < stop, boost, drift, use: tick % (regular ? 90 : 145) === 0 }
   }
@@ -94,6 +97,10 @@ function run(track, model, seed, rotation, policy) {
       if (!car.finish) commands[car.id] = drive(tick, car)
     }
     stepRace(race, commands)
+    if (trace) {
+      printTrace(policy, tick, race, people)
+      continue
+    }
     for (const row of sessions) {
       const { car } = row
       if (row.done) continue
@@ -133,6 +140,7 @@ function run(track, model, seed, rotation, policy) {
       }
     }
   }
+  if (trace) return
   const first = Math.min(...race.cars.map(car => car.finish ?? Infinity))
   for (const row of sessions) {
     const { car, ticks, slot } = row
@@ -171,9 +179,48 @@ function run(track, model, seed, rotation, policy) {
   }
 }
 
+// Emit the two exact Caldera runs in the chart. Finish stamps use
+// the interpolated line crossing. Events are tagged with the tick end.
+function printTrace(policy, tick, race, [a, b]) {
+  const events = race.events
+    .filter(e => e.time === race.time && (e.car === a.id || e.car === b.id))
+    .map(e => e.car.slice(-1) + '-' + e.type + '-' + [e.item, e.source, e.attacker].filter(Boolean).join('-'))
+  console.log(
+    [
+      policy,
+      tick + 1,
+      race.time,
+      a.s,
+      b.s,
+      a.x,
+      b.x,
+      a.lift,
+      b.lift,
+      a.route,
+      b.route,
+      a.phase,
+      b.phase,
+      a.rank,
+      b.rank,
+      a.finish ?? '',
+      b.finish ?? '',
+      a.boost,
+      a.driftTime,
+      a.v,
+      b.v,
+      events.join(',')
+    ].join('\t')
+  )
+}
+
 const summary = process.argv.includes('--summary')
 const totals = []
-if (summary) {
+if (trace) {
+  console.log(
+    'policy\ttick\tsec\ts1\ts2\tx1\tx2\ty1\ty2\troute1\troute2\tphase1\tphase2\trank1\trank2\tfinish1\tfinish2\tboost\tdrift\tv1\tv2\tevents'
+  )
+  for (const policy of ['timed', 'both']) run(TRACKS.caldera, 'pack', 4, 0, policy)
+} else if (summary) {
   const title = full ? 'to winner' : 'between pair'
   const columns = ['policy', 'starts', 'gap (s) ' + title, 'near expert %', 'side (s)']
   columns.push('starts with lap 2 pass', 'wins')
@@ -183,7 +230,7 @@ if (summary) {
     'policy\ttrack\tmodel\tseed\trotation\tslot\tstyle\trank\tsec\tloss\tnear%\texpert%\tlap2\tcars\twalls\thard\tsideSeconds'
   )
 }
-for (const policy of policies) {
+for (const policy of trace ? [] : policies) {
   totals.length = 0
   for (const track of Object.values(TRACKS)) {
     for (const model of MODELS) {
