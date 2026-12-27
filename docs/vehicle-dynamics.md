@@ -32,3 +32,20 @@ An airborne car can land on the ramp from above. If it passes the lip during a s
 The [road pose](../client/road-pose.js) rotates the car around the **road normal** during a slide. Pitch is calculated at the car’s lateral position. The inside of a bend covers less horizontal ground for the same rise. A shortcut supplies its own grade and curvature. At ramp entry the nose rises with the front tyres, then the back axle joins it. The shadow and exhaust light stay on the deck until takeoff. An airborne car keeps its directional shadow where enabled.
 
 An earlier transform lifted the car 35 mm above the centre line and applied yaw around a vertical axis. At 1,120 m on Nami’s Skyway, a 0.4 radian slide left the right front tyre 157 mm above the spline. A comparison of 190,224 tyre positions across all three courses brought mean absolute separation from 36.3 to 2.4 mm and the maximum from 157 to 22 mm. The check used a stock wheelbase, clear sections of asphalt, both shortcuts on each circuit, and all 15 inclined ramp decks. It compared the base of each tyre with the spline surface directly underneath. It excludes kerbs, mud, boost plates, the seams at ramp entry and landings, where suspension or a raised surface changes the result. The [regression tests](../test/road-pose.test.js) use an independent bisection along the centre line and check the ramp entrance separately. The [chase camera tests](../test/chase-camera.test.js) project points on the same car transform the game uses.
+
+### Wheel clearance during hops and launches
+
+At a standstill, the hop item points the velocity vector roughly 21° upward in one tick. The car centre has risen just 20 cm by then. Following that angle immediately drove the longer rear wheel of the trike through the road. The visible body now rotates into the flight angle as it gains height. Wheel droop reaches 48 mm after 12 cm of lift and recedes as the car comes down. Over 72 controlled hops at 870 m on the three circuits, the smallest tyre clearance in the first tick changed from −56.3 cm to +15.0 cm. The last airborne tick changed from −2.1 cm to +2.2 cm. Those measurements use the spline beneath each tyre. Mud relief, kerbs and tread detail can narrow the visible gap.
+
+A second check followed the wheelbase across the ramp lip. A street car has a rear axle 1.41 m behind the centre. On a trike that distance is 2.05 m. The visible body follows the incline until the rear tyre leaves the deck, then eases into flight. A rising car can receive up to 22 cm of visual lift to clear the steel edge. This correction leaves the server trajectory, impacts, items and launch rewards unchanged.
+
+To reproduce the sharpest example, start a Vespro GT trike at 490 m on Caldera, 3.8 m left of centre, at 15 m/s. Accelerate toward the 506 m launcher and fire a hop on the first tick that starts beyond 505.8 m. Inspect the back wheel from the side on ticks 43 and 44. The tyre should remain above the yellow arrow as the exhaust lights.
+
+| Launch type | Contacts measured | More than 25 mm below surface before | After |
+| --- | ---: | ---: | ---: |
+| Street | 6,364 | 244 | 0 |
+| Street with hop | 51,052 | 1,551 | 0 |
+| Trike | 4,773 | 413 | 0 |
+| Trike with hop | 38,289 | 3,053 | 0 |
+
+The comparison holds the speed, steering and item inputs fixed between `9641e0f` and `2a9e1ca`. Initial speeds were 15, 35, 55 and 65 m/s at four metres before each of the 15 ramps. The driver accelerated up the centre of the ramp. Eight additional runs per approach triggered the item 0, 1.5, 3, 6, 9, 10.5, 11.8 or 13 m past the foot. The check includes suspension travel and the 33 mm deck thickness. It excludes side rails and decorative geometry. Across all 100,478 wheel positions, worst penetration fell from 26.2 cm to 9.7 mm. The largest change in body pitch over one tick fell from 8.04° to 3.17°. The largest vertical step rose from 19.0 cm to 20.8 cm.
