@@ -17,17 +17,19 @@ export function texture(w,h,draw) {
 function paintRoad(c,w,h) {
   let seed=173
   const rand=()=> ((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  const pixels=c.createImageData(w,h)
-  const grain=Array.from({length:w},()=>rand()*6)
-  for(let i=0; i<w*h; i++){
-    const x=i%w, y=Math.floor(i/w)
-    const v=78+(rand()+rand()-1)*32 + grain[x]+4*Math.sin(x*.043+y*.007)+3*Math.sin(y*.14+x*.012)
-    pixels.data[i*4]=v*.91
-    pixels.data[i*4+1]=v*.95
-    pixels.data[i*4+2]=v*1.03
-    pixels.data[i*4+3]=255
+  c.fillStyle='#4b5058'
+  c.fillRect(0,0,w,h)
+  // Accumulated rubber on both wheel paths in each lane.
+  for(const lane of [.2,.5,.8]) for(const wheel of [-1,1]){
+    const x=w*(lane+.052*wheel), r=w*.042
+    const g=c.createLinearGradient(x-r,0,x+r,0)
+    g.addColorStop(0,'#10142000')
+    g.addColorStop(.45,'#10142050')
+    g.addColorStop(.6,'#10142048')
+    g.addColorStop(1,'#10142000')
+    c.fillStyle=g
+    c.fillRect(x-r,0,r*2,h)
   }
-  c.putImageData(pixels,0,0)
   for (let i=0; i<320; i++) {
     c.fillStyle='rgba(8,15,27,.07)'
     c.fillRect(rand()*w,rand()*h,rand()*4,rand()*500)
@@ -66,7 +68,7 @@ function addSea(scene) {
   scene.environmentIntensity=.8
   const time = {value:0}
   const sky = new T.Mesh(new T.SphereGeometry(800,48,20),new T.ShaderMaterial({
-    uniforms:{pano:{value:pano},time},
+    name:"sky",uniforms:{pano:{value:pano},time},
     side:T.BackSide,depthWrite:false,
     vertexShader:`
     varying vec3 dir;
@@ -204,17 +206,19 @@ function signs(scene) {
     const arrow=flat(texture(128,128,(c,w,h)=>{
       c.fillStyle='#182032'
       c.fillRect(0,0,w,h)
+      c.lineWidth=4
+      c.strokeStyle='#b8c6d5'; c.strokeRect(2,2,124,124)
       c.strokeStyle='#ffed42'
       c.lineWidth=32
       if(sign<0){ c.translate(w,0); c.scale(-1,1) }
       c.beginPath()
-      c.moveTo(33,-5)
+      c.moveTo(36,11)
       c.lineTo(92,64)
-      c.lineTo(33,133)
+      c.lineTo(36,117)
       c.stroke()
     }))
     for(let s=24;s<LENGTH-50;s+=6){
-      if(sample(s).curvature*sign<.012) continue
+      if((sample(s-8).curvature+sample(s).curvature+sample(s+8).curvature)*sign<.036) continue
       prop(arrow,s,-sign*10.6,2,2.35,2.1,.15,sign*.78)
       prop(navy,s,-sign*10.6,.32,.18,1.25,.18)
     }
@@ -244,9 +248,39 @@ function signs(scene) {
   }
 }
 
-export function buildCoast(scene) {
+function pavement(light) {
+  const loader=new T.TextureLoader()
+  const map=texture(1536,1536,paintRoad)
+  const size=map.image.width/2
+  loader.load('/road/diff.jpg',source=>{
+    // Coat the lane markings and wheel paths with a tiled scan in UV space.
+    const ctx=map.image.getContext('2d')
+    ctx.save()
+    ctx.globalCompositeOperation='overlay'
+    ctx.globalAlpha=.43
+    for(let i=0;i<2;i++)for(let j=0;j<2;j++)ctx.drawImage(source.image,size*i,size*j,size,size)
+    ctx.restore()
+    map.needsUpdate=true
+    source.dispose()
+  })
+  if(light)return new T.MeshLambertMaterial({map})
+  function roadMap(file) {
+    const t=loader.load('/road/'+file+'.jpg')
+    t.wrapS=t.wrapT=T.RepeatWrapping
+    t.repeat.set(2,2)
+    t.anisotropy=4
+    return t
+  }
+  const arm=roadMap('arm')
+  return new T.MeshStandardMaterial({
+    map,roughnessMap:arm,roughness:.88,aoMap:arm,
+    normalMap:roadMap('nor_gl'),normalScale:new T.Vector2(.58,.58)
+  })
+}
+
+export function buildCoast(scene,light=false) {
   const time=addSea(scene)
-  const asphalt=new T.MeshStandardMaterial({map:texture(1024,1024,paintRoad),roughness:.82})
+  const asphalt=pavement(light)
   strip(scene,asphalt,-9,9,0,0,0,LENGTH,89)
   const check=flat(texture(256,128,(c,w,h)=>{
     for(let i=0;i<4;i++)for(let j=0;j<2;j++){

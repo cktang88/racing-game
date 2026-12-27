@@ -32,3 +32,7 @@ The [source index](reference-urls.json) records the original links, including al
 [landmark]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_16181d2ac2bbe7701009628254d3b85659b46fbe.600x338.jpg?t=1780329689
 [shore]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/389140/ss_0a7f21ebe054e4a3e7f93990a4cd3f3ba0092aa5.600x338.jpg?t=1780329689
 [low]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328660/ss_ac6b43bb488664c12101dd0b7bf3b544b508abc1.600x338.jpg?t=1779987591
+
+## Pavement material
+
+The road uses [Clean Asphalt by Dimitrios Savva](https://polyhaven.com/a/clean_asphalt), available from [Poly Haven under CC0](https://polyhaven.com/license). The shipped 1K JPEGs are the diffuse, OpenGL normal and packed ambient occlusion, roughness and metalness maps from the [source manifest](https://api.polyhaven.com/files/clean_asphalt). Each tile spans 9 m of road. Runtime canvas compositing adds lane paint, skid marks and dark wheel paths before mip generation.
