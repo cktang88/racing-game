@@ -28,20 +28,21 @@ The grid ran 540 two-lap races. Each cell covers the three circuits, three handl
 
 | Level | Gas only | Boost only | Occasional steering | Add gas and drift | Continuous line |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Tour | 2.9 / 87% | 2.6 / 78% | 1.9 / 76% | 1.0 / 16% | 1.0 / 11% |
-| Sport | 6.1 / 84% | 5.3 / 73% | 3.7 / 88% | 1.9 / 97% | 1.2 / 70% |
-| Pro | 6.6 / 74% | 6.1 / 69% | 5.4 / 62% | 3.7 / 84% | 2.0 / 95% |
-| Legend | 6.9 / 71% | 6.5 / 61% | 6.0 / 64% | 4.5 / 72% | 2.4 / 97% |
+| Tour | 3.8 / 87% | 3.2 / 83% | 1.8 / 77% | 1.0 / 21% | 1.0 / 11% |
+| Sport | 6.5 / 85% | 5.4 / 79% | 3.7 / 89% | 1.4 / 92% | 1.4 / 54% |
+| Pro | 6.7 / 75% | 6.2 / 72% | 5.2 / 65% | 3.3 / 88% | 1.8 / 95% |
+| Legend | 7.0 / 72% | 6.4 / 62% | 6.0 / 64% | 4.4 / 78% | 2.2 / 95% |
 
 The boost-only script holds boost for one second every 5.5 seconds. The occasional steering script adds a steering decision every 400 ms and tries an item every 1.5 seconds. The next script holds gas and drift as well. The continuous driver adjusts the line every simulation tick, holds gas, boost and drift, and tries an item every 50 ticks.
 
-- **Tour** gave the occasional steering script 27 podiums and 3 wins. Both drifting scripts won every Tour race, often with a long breakaway.
-- **Sport** gave the same occasional steering script 8 podiums, including a win on Caldera. Adding gas and drift raised that to 25 podiums. The continuous driver won 23 times.
-- **Pro and Legend** kept the continuous driver close to another car for 95% and 97% of the race. It won 9 and 6 times respectively. The gas-only driver finished last 4 times in Pro and 4 times in Legend.
+- **Tour** gave the occasional steering driver 27 podiums in 27 runs. The continuous driver won 27 of 27.
+- **Sport** gave the occasional steering driver 9 podiums in 27 runs. The continuous driver won 18 of 27.
+- **Pro** gave the occasional steering driver 0 podiums in 27 runs. The continuous driver won 13 of 27.
+- **Legend** gave the occasional steering driver 0 podiums in 27 runs. The continuous driver won 8 of 27.
 
-Differences between the drivers also show up over whole races. Across the 135 Sport runs, Jett averaged 7.5 ramp launches, Sol 16.8 charged drift releases, Enzo 15.1 pickups and Aya 3.2 completed shortcuts. Sol took 31 of the 45 races at Costa Lido, while Enzo led the field with 19 wins on Caldera.
+Across 135 Sport runs, Jett averaged 7.3 ramp launches, Sol 16.7 charged drift releases, Enzo 15.0 pickups and Aya 3.2 completed shortcuts. Remi deployed 3.9 traps or rearward discs per race. Kira used 7.5 forward attacks or pulses.
 
-These scripts measure repeatable inputs. They cannot tell us how quickly a new player will recognise an attack or find a passing lane. Some drivers still spend long stretches alone. In Sport, the boost-only driver had a stretch of at least 25 seconds without a nearby rival in 4 of 27 runs. A missed start can also leave a driver chasing the pack.
+These scripts measure repeatable controls. A driver can still lose the field after a missed start or a hard hit. The Sport boost-only driver spent up to 30.9 seconds continuously outside first place without a nearby rival. See the [variable steering cases](driving-review.md) for less precise inputs.
 
 ## Reproduce the checks
 

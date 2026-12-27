@@ -1,47 +1,141 @@
-profile	power	rank	sec	near%	alone	passes	items	hits
-idle	pack	6	61.9	88	6.7	5	1	3
-idle	pursuit	6	61.9	85	6.4	5	1	3
-idle	flow	6	61.9	85	6.4	5	1	3
-gas	pack	5	61.0	90	5.1	9	1	5
-gas	pursuit	6	62.0	96	2.6	9	1	5
-gas	flow	6	62.0	96	2.6	9	1	5
-boost	pack	5	59.2	81	11.2	4	1	2
-boost	pursuit	5	59.6	96	1.4	8	1	4
-boost	flow	5	59.6	96	1.4	8	1	4
-short	pack	5	59.3	74	13.1	10	1	4
-short	pursuit	5	59.0	91	5.2	6	1	2
-short	flow	5	59.0	91	5.2	6	1	2
-late	pack	7	63.1	26	28.3	1	1	1
-late	pursuit	6	62.0	38	21.9	4	1	2
-late	flow	7	63.4	29	28.3	2	1	1
-hold	pack	1	55.7	94	3.1	12	10	0
-hold	pursuit	4	56.7	76	8.6	4	3	3
-hold	flow	5	60.0	51	26.6	4	9	3
-rail	pack	8	70.7	9	64.6	0	0	1
-rail	pursuit	8	70.9	8	65.0	0	0	1
-rail	flow	8	70.9	8	65.0	0	0	1
-novice	pack	3	56.3	100	0.1	11	6	4
-novice	pursuit	4	56.4	97	1.6	8	6	3
-novice	flow	4	56.4	97	1.6	8	6	3
-drift	pack	1	54.8	90	3.6	11	10	3
-drift	pursuit	2	55.1	87	3.8	9	11	2
-drift	flow	1	54.4	97	0.8	9	9	0
-precision	pack	1	55.0	13	39.0	3	5	3
-precision	pursuit	2	54.9	85	3.3	10	2	5
-precision	flow	1	53.3	64	12.4	5	4	4
+circuit	profile	power	rank	sec	near%	alone	passes	items	hits	car
+lido	idle	pack	6	63.1	91	2.1	7	1	11	pack
+lido	idle	flow	7	64.0	78	5.3	5	1	3	flow
+lido	idle	pursuit	7	63.9	82	4.5	5	1	6	pursuit
+lido	gas	pack	6	62.1	85	3.8	4	1	7	pack
+lido	gas	flow	6	62.3	97	1.1	8	1	6	flow
+lido	gas	pursuit	6	61.2	87	3.7	5	1	4	pursuit
+lido	boost	pack	6	59.8	77	7.9	5	1	4	pack
+lido	boost	flow	6	60.8	82	7.7	8	1	6	flow
+lido	boost	pursuit	5	61.0	98	1.2	8	1	4	pursuit
+lido	short	pack	5	60.6	97	0.9	8	1	8	pack
+lido	short	flow	6	59.9	70	14.7	5	1	3	flow
+lido	short	pursuit	5	60.5	58	22.2	7	1	6	pursuit
+lido	late	pack	8	64.5	3	62.7	0	1	3	pack
+lido	late	flow	8	64.4	3	62.6	0	1	3	flow
+lido	late	pursuit	8	63.0	3	61.2	0	1	3	pursuit
+lido	hold	pack	4	59.1	29	25.1	2	9	3	pack
+lido	hold	flow	5	57.8	65	18.4	5	11	2	flow
+lido	hold	pursuit	4	57.3	66	18.3	6	10	3	pursuit
+lido	rail	pack	8	68.9	9	63.0	0	0	0	pack
+lido	rail	flow	8	69.4	8	63.8	0	0	0	flow
+lido	rail	pursuit	8	68.8	9	62.6	0	0	1	pursuit
+lido	novice	pack	3	55.1	95	1.4	6	9	4	pack
+lido	novice	flow	4	57.3	28	36.3	4	13	2	flow
+lido	novice	pursuit	4	56.4	90	2.0	2	12	6	pursuit
+lido	drift	pack	1	53.7	99	0.2	6	13	2	pack
+lido	drift	flow	1	54.4	96	1.4	14	11	5	flow
+lido	drift	pursuit	1	54.5	100	0.1	12	9	3	pursuit
+lido	precision	pack	1	52.3	79	4.3	6	10	1	pack
+lido	precision	flow	1	51.3	57	16.2	4	10	1	flow
+lido	precision	pursuit	1	52.4	94	1.8	5	11	0	pursuit
 Eight scripted players, zero bots
-gas	pack	8	61.2	100	0.1	2	1	0
-gas	pursuit	8	63.2	100	0.2	1	1	0
-gas	flow	8	63.2	100	0.2	1	1	0
-boost	pack	7	57.2	100	0.1	6	1	0
-boost	pursuit	7	59.7	100	0.2	3	1	0
-boost	flow	7	59.8	100	0.2	3	1	0
-novice	pack	6	55.9	98	0.8	9	8	2
-novice	pursuit	5	56.5	100	0.2	8	9	0
-novice	flow	5	56.5	100	0.2	8	9	0
-drift	pack	1	52.3	100	0.0	18	9	0
-drift	pursuit	4	52.8	84	5.0	3	5	2
-drift	flow	4	54.4	72	15.1	10	8	5
-precision	pack	2	51.4	100	0.0	12	5	2
-precision	pursuit	3	51.6	100	0.0	14	4	1
-precision	flow	1	51.5	100	0.0	7	8	3
+lido	gas	pack	7	59.6	95	0.8	0	1	0	pack
+lido	gas	flow	7	62.8	99	0.1	0	1	0	flow
+lido	gas	pursuit	7	62.2	99	0.1	0	1	0	pursuit
+lido	boost	pack	7	56.8	99	0.3	2	1	0	pack
+lido	boost	flow	7	58.3	96	1.8	0	1	0	flow
+lido	boost	pursuit	7	59.5	97	0.9	1	1	0	pursuit
+lido	novice	pack	4	55.6	100	0.0	4	7	3	pack
+lido	novice	flow	6	56.0	65	17.8	2	12	1	flow
+lido	novice	pursuit	4	56.2	98	0.5	3	6	2	pursuit
+lido	drift	pack	1	51.9	94	2.0	10	7	2	pack
+lido	drift	flow	4	52.1	98	1.0	3	5	4	flow
+lido	drift	pursuit	4	52.5	76	3.9	3	10	3	pursuit
+lido	precision	pack	1	49.6	100	0.0	3	11	0	pack
+lido	precision	flow	1	50.0	100	0.0	8	4	2	flow
+lido	precision	pursuit	3	51.0	100	0.1	8	3	5	pursuit
+circuit	profile	power	rank	sec	near%	alone	passes	items	hits	car
+caldera	idle	pack	6	74.1	46	39.4	4	1	3	pack
+caldera	idle	flow	7	74.4	80	6.4	7	1	4	flow
+caldera	idle	pursuit	7	74.4	67	6.8	6	1	6	pursuit
+caldera	gas	pack	7	72.2	96	2.0	15	1	5	pack
+caldera	gas	flow	7	74.1	85	4.5	8	1	3	flow
+caldera	gas	pursuit	7	73.7	85	5.3	10	1	5	pursuit
+caldera	boost	pack	4	69.7	87	3.8	11	1	5	pack
+caldera	boost	flow	5	70.2	51	30.9	5	1	0	flow
+caldera	boost	pursuit	5	70.1	78	4.8	7	1	5	pursuit
+caldera	short	pack	6	71.8	78	4.0	8	1	5	pack
+caldera	short	flow	6	72.9	61	16.4	8	1	5	flow
+caldera	short	pursuit	6	71.9	56	29.6	5	1	6	pursuit
+caldera	late	pack	7	74.8	17	45.1	1	1	1	pack
+caldera	late	flow	7	75.3	18	48.4	2	1	2	flow
+caldera	late	pursuit	6	72.4	23	33.9	2	1	2	pursuit
+caldera	hold	pack	3	69.6	69	11.3	7	13	3	pack
+caldera	hold	flow	6	70.0	93	3.1	18	14	2	flow
+caldera	hold	pursuit	4	69.0	95	3.0	17	10	4	pursuit
+caldera	rail	pack	8	84.2	9	77.0	0	1	0	pack
+caldera	rail	flow	8	85.0	8	78.0	0	1	0	flow
+caldera	rail	pursuit	8	83.7	7	77.7	0	1	0	pursuit
+caldera	novice	pack	4	68.8	99	0.4	14	8	4	pack
+caldera	novice	flow	4	69.3	99	0.5	8	3	6	flow
+caldera	novice	pursuit	2	68.8	100	0.0	21	7	5	pursuit
+caldera	drift	pack	4	66.9	86	6.0	6	12	7	pack
+caldera	drift	flow	1	67.6	91	2.6	21	8	8	flow
+caldera	drift	pursuit	1	67.2	96	2.7	16	10	5	pursuit
+caldera	precision	pack	2	65.2	90	3.6	7	12	4	pack
+caldera	precision	flow	2	65.3	83	3.9	10	11	6	flow
+caldera	precision	pursuit	2	65.6	95	2.7	13	11	4	pursuit
+Eight scripted players, zero bots
+caldera	gas	pack	7	68.9	100	0.0	0	1	0	pack
+caldera	gas	flow	7	70.6	100	0.1	2	1	0	flow
+caldera	gas	pursuit	8	72.7	99	0.1	0	1	0	pursuit
+caldera	boost	pack	6	68.4	100	0.2	2	1	0	pack
+caldera	boost	flow	7	69.3	88	4.4	0	1	1	flow
+caldera	boost	pursuit	7	69.6	100	0.2	0	1	0	pursuit
+caldera	novice	pack	4	66.8	99	0.6	4	9	2	pack
+caldera	novice	flow	5	69.8	100	0.0	5	11	3	flow
+caldera	novice	pursuit	6	68.9	56	14.9	2	9	2	pursuit
+caldera	drift	pack	2	63.6	100	0.0	9	6	2	pack
+caldera	drift	flow	4	64.2	100	0.2	7	6	4	flow
+caldera	drift	pursuit	4	64.7	98	0.7	12	11	3	pursuit
+caldera	precision	pack	2	62.0	100	0.1	3	4	3	pack
+caldera	precision	flow	1	61.1	84	5.5	4	8	3	flow
+caldera	precision	pursuit	2	63.8	100	0.0	11	5	6	pursuit
+circuit	profile	power	rank	sec	near%	alone	passes	items	hits	car
+nami	idle	pack	7	57.0	95	2.7	6	1	6	pack
+nami	idle	flow	8	58.9	77	7.5	4	1	3	flow
+nami	idle	pursuit	7	58.9	85	2.9	5	1	4	pursuit
+nami	gas	pack	6	56.4	98	0.6	6	1	7	pack
+nami	gas	flow	7	56.4	99	0.4	6	1	5	flow
+nami	gas	pursuit	7	57.0	100	0.0	11	1	7	pursuit
+nami	boost	pack	4	54.7	47	16.2	4	1	3	pack
+nami	boost	flow	6	55.5	89	2.4	9	1	5	flow
+nami	boost	pursuit	5	55.2	84	7.8	8	1	3	pursuit
+nami	short	pack	5	55.5	97	0.9	7	1	7	pack
+nami	short	flow	6	55.5	96	1.9	8	1	4	flow
+nami	short	pursuit	5	55.3	55	17.0	5	1	4	pursuit
+nami	late	pack	8	60.0	3	58.3	0	1	2	pack
+nami	late	flow	8	59.7	3	58.0	0	1	2	flow
+nami	late	pursuit	8	58.3	9	52.7	0	1	2	pursuit
+nami	hold	pack	4	52.7	99	0.5	6	13	3	pack
+nami	hold	flow	4	53.9	86	3.3	10	15	4	flow
+nami	hold	pursuit	4	53.2	99	0.8	11	12	3	pursuit
+nami	rail	pack	8	64.0	12	56.3	1	1	0	pack
+nami	rail	flow	8	64.4	12	56.4	1	1	0	flow
+nami	rail	pursuit	8	63.1	17	51.4	1	1	0	pursuit
+nami	novice	pack	4	52.7	100	0.0	15	9	6	pack
+nami	novice	flow	4	52.7	100	0.1	13	7	2	flow
+nami	novice	pursuit	3	52.9	100	0.0	11	15	3	pursuit
+nami	drift	pack	1	51.4	85	4.6	6	13	4	pack
+nami	drift	flow	2	51.3	96	1.4	6	9	8	flow
+nami	drift	pursuit	1	50.7	62	19.4	7	13	2	pursuit
+nami	precision	pack	1	49.3	8	45.3	3	14	2	pack
+nami	precision	flow	1	47.7	13	41.4	3	14	2	flow
+nami	precision	pursuit	1	49.2	19	39.9	3	12	3	pursuit
+Eight scripted players, zero bots
+nami	gas	pack	7	54.8	89	3.7	0	1	0	pack
+nami	gas	flow	7	55.2	96	0.8	0	1	0	flow
+nami	gas	pursuit	7	55.3	88	4.8	0	1	0	pursuit
+nami	boost	pack	6	53.5	97	1.6	1	1	1	pack
+nami	boost	flow	6	53.8	100	0.0	3	1	0	flow
+nami	boost	pursuit	6	54.4	100	0.0	2	1	1	pursuit
+nami	novice	pack	3	49.2	100	0.2	5	10	1	pack
+nami	novice	flow	6	52.5	84	3.0	2	6	3	flow
+nami	novice	pursuit	4	52.0	86	3.6	3	11	2	pursuit
+nami	drift	pack	3	48.7	100	0.0	4	5	5	pack
+nami	drift	flow	4	49.3	95	2.2	4	2	3	flow
+nami	drift	pursuit	4	49.3	99	0.3	3	6	3	pursuit
+nami	precision	pack	1	46.6	97	1.2	5	7	2	pack
+nami	precision	flow	1	46.7	96	1.9	3	12	1	flow
+nami	precision	pursuit	2	46.5	100	0.1	5	4	3	pursuit
