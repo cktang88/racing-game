@@ -193,3 +193,50 @@ dialog[data-screen='circuits'] {
     padding: 0.8em;
   }
 }
+
+/* A long circuit name must not stretch the grid column containing all of
+   the race actions. In compact panels the full stats are in Choose circuit. */
+.panel:has(> .circuit-bar) {
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+}
+.panel > .circuit-bar {
+  min-width: 0;
+}
+@container (max-width: 24em) {
+  .panel > .circuit-bar {
+    gap: 0.6em;
+    padding-inline: 0.72em;
+  }
+  .panel > .circuit-bar small {
+    letter-spacing: 0.085em;
+  }
+  .panel > .circuit-bar .silhouette {
+    width: 2.75em;
+    flex: none;
+  }
+  .panel > .circuit-bar .circuit-info {
+    padding-left: 0.62em;
+  }
+}
+@container (max-width: 298px) {
+  .panel > .circuit-bar .circuit-info {
+    display: none;
+  }
+  .panel > .circuit-bar svg:last-child {
+    margin-left: auto;
+  }
+}
+@media (max-width: 380px) {
+  .home + .circuit-bar {
+    gap: 0.76em;
+    max-width: 94vw;
+    padding-inline: 0.75em;
+  }
+  .home + .circuit-bar .circuit-info {
+    padding-left: 0.72em;
+  }
+  .home + .circuit-bar small {
+    letter-spacing: 0.08em;
+  }
+}

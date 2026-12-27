@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "private": true,
-  "description": "Multiplayer arcade racing on the Riviera",
+  "description": "Arcade racing for up to eight drivers, with an offline three-circuit championship",
   "engines": {
     "node": ">=22.13"
   },
@@ -14,6 +14,8 @@
     "start": "node server/index.js",
     "test": "node --test test/*.test.js",
     "test:browser": "node scripts/browser.mjs",
+    "test:solo": "node scripts/solo.mjs",
+    "test:menus": "node scripts/menus.mjs",
     "test:webgpu": "node scripts/webgpu.mjs",
     "test:network": "node scripts/network.mjs"
   },

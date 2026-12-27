@@ -370,6 +370,7 @@ nav {
   margin-left: 1.5%;
 }
 .garage {
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.56em;
 }
 .option,
@@ -421,16 +422,23 @@ label {
   transform: translateX(-50%);
 }
 .paint {
-  gap: 0.22em;
+  display: grid;
+  grid-template-columns: 18% repeat(9, minmax(0, 1fr));
+  padding-right: 0.34em;
+  gap: 0.26em;
 }
 .paint label {
-  flex-basis: 19%;
+  padding-left: 0.62em;
+}
+.garage .option .val {
+  min-width: 0;
 }
 .swatch,
 #color {
   background: var(--paint);
   height: 1.62em;
-  width: 1.45em;
+  min-width: 0;
+  width: 100%;
   font-size: 1em;
   transform: skew(-10deg);
 }
@@ -696,9 +704,12 @@ kbd {
   .orbit {
     display: none;
   }
-  .swatch,
-  #color {
-    width: 7.65vw;
+  .paint label {
+    padding-left: 0.4em;
+  }
+  .garage .option label {
+    flex-basis: 26%;
+    padding-left: 0.72em;
   }
   .garage .trait {
     font-size: 0.8em;

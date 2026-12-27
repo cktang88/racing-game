@@ -1,0 +1,188 @@
+import { createRace, DT, GRID, stepRace } from '../shared/sim.js'
+import { TRACKS, trackFor } from '../shared/track.js'
+
+// Race indices are stable throughout the championship. A save contains only
+// order, timing and rank, never a finish packet, a name or an online ticket.
+export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]
+export const SOLO_ID = 'local'
+const circuits = Object.keys(TRACKS)
+
+export function championship(first, difficulty) {
+  const i = circuits.indexOf(trackFor(first).id)
+  return { order: circuits.slice(i).concat(circuits.slice(0, i)), difficulty, rounds: [] }
+}
+
+export function readCup(raw, levels) {
+  let data
+  try {
+    data = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!data || typeof data.difficulty !== 'string' || !Object.hasOwn(levels, data.difficulty)) return null
+  if (!Array.isArray(data.order) || !Array.isArray(data.rounds)) return null
+  const cup = championship(data.order[0], data.difficulty)
+  if (data.order.length !== circuits.length || !data.order.every((id, i) => id === cup.order[i])) return null
+  if (!data.rounds.length || data.rounds.length >= circuits.length) return null
+  for (const entries of data.rounds) {
+    if (
+      !Array.isArray(entries) ||
+      entries.length !== GRID ||
+      new Set(entries.map(s => s?.rank)).size !== GRID
+    )
+      return null
+    const round = []
+    for (const row of entries) {
+      if (!Number.isInteger(row?.rank) || row.rank < 1 || row.rank > GRID) return null
+      if (row.time !== null && (!Number.isFinite(row.time) || row.time <= 0 || row.time > 86400)) return null
+      round.push({ rank: row.rank, time: row.time })
+    }
+    cup.rounds.push(round)
+  }
+  return cup
+}
+
+export function finishRound(cup, race) {
+  if (!cup || race.track !== cup.order[cup.rounds.length] || !race.cars[0].finish) return false
+  cup.rounds.push(race.cars.map(car => ({ rank: car.rank, time: car.finish })))
+  return true
+}
+
+// Racing countback. Compare wins, then seconds, then thirds before using
+// elapsed time. Last race order settles even a tie to the timing precision.
+export function championshipOrder(cup) {
+  const grid = Array.from({ length: GRID }, (_, slot) => {
+    const results = cup.rounds.map(round => round[slot])
+    const places = Array(GRID).fill(0)
+    let points = 0,
+      time = 0
+    for (const result of results) {
+      places[result.rank - 1]++
+      if (result.time !== null) points += POINTS[result.rank - 1]
+      time += result.time ?? 86400
+    }
+    return { slot, results, points, places, time }
+  })
+  return grid.sort((a, b) => {
+    if (a.points !== b.points) return b.points - a.points
+    for (let i = 0; i < GRID; i++) if (a.places[i] !== b.places[i]) return b.places[i] - a.places[i]
+    return a.time - b.time || (a.results.at(-1)?.rank ?? 0) - (b.results.at(-1)?.rank ?? 0)
+  })
+}
+
+export function soloRace(entry, difficulty, cup = null) {
+  const circuit = cup ? cup.order[cup.rounds.length] : entry.track
+  const race = createRace([{ ...entry, id: SOLO_ID }], circuit, cup?.difficulty ?? difficulty)
+  race.id = 'solo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+  const me = race.cars[0]
+  let ticks = -180,
+    elapsed = 0,
+    shot = false,
+    paused = false,
+    settled = false,
+    replayTime = 0,
+    finishing
+  const controls = { [SOLO_ID]: {} }
+  return {
+    race,
+    me,
+    cup,
+    difficulty: cup?.difficulty ?? difficulty,
+    get ticks() {
+      return ticks
+    },
+    get paused() {
+      return paused
+    },
+    get complete() {
+      return settled
+    },
+    pause(value) {
+      paused = value
+      if (value) shot = false
+    },
+    fire() {
+      if (!paused && ticks >= 0 && !me.finish) shot = true
+    },
+    // No prediction, socket or wall-clock deadline in single player. A tab
+    // resuming after suspension cannot skip the start or simulate minutes of
+    // unsupervised driving. A short item tap survives until the next tick.
+    advance(seconds, input) {
+      if (paused || settled || !Number.isFinite(seconds) || seconds <= 0) return
+      const dt = Math.min(0.25, seconds)
+      elapsed += dt
+      const control = controls[SOLO_ID]
+      Object.assign(control, input)
+      while (elapsed + 1e-10 >= DT) {
+        elapsed -= DT
+        if (ticks++ < 0) continue
+        control.use = shot
+        shot = false
+        stepRace(race, controls)
+      }
+      if (!me.finish) return
+      // Keep the on-screen finish smooth. Resolve the rest of the field in
+      // a copy, in small batches, while the winner rolls past the flag.
+      finishing ??= structuredClone(race)
+      replayTime += dt
+      for (let i = 0; i < 60 && finishing.time < me.finish + 60 && finishing.cars.some(c => !c.finish); i++)
+        stepRace(finishing)
+      if (replayTime < 1.45 || (finishing.time < me.finish + 60 && finishing.cars.some(c => !c.finish)))
+        return
+      for (let i = 0; i < race.cars.length; i++) Object.assign(race.cars[i], finishing.cars[i])
+      finishRound(cup, race)
+      settled = true
+    }
+  }
+}
+
+export function soloProfile(read, write, levels) {
+  const preferred = read('turbolido.level')
+  let level = Object.hasOwn(levels, preferred) ? preferred : 'sport'
+  let saved = readCup(read('turbolido.series'), levels)
+  let raw
+  try {
+    raw = JSON.parse(read('turbolido.titles'))
+  } catch {}
+  const honours = {}
+  for (const name of Object.keys(levels)) {
+    const n = raw?.[name]
+    honours[name] = Number.isSafeInteger(n) && n > 0 && n < 1e9 ? n : 0
+  }
+  const settled = new WeakSet()
+  return {
+    get saved() {
+      return saved
+    },
+    get level() {
+      return level
+    },
+    honours,
+    choose(key) {
+      if (!Object.hasOwn(levels, key)) return
+      level = key
+      write('turbolido.level', key)
+    },
+    replace(first) {
+      saved = null
+      write('turbolido.series', '')
+      return championship(first, level)
+    },
+    save(session) {
+      if (!session.cup || !session.complete || settled.has(session)) return
+      settled.add(session)
+      const cup = session.cup
+      if (cup.rounds.length < cup.order.length) {
+        saved = cup
+        write('turbolido.series', JSON.stringify(cup))
+        return
+      }
+      saved = null
+      write('turbolido.series', '')
+      if (championshipOrder(cup)[0].slot === 0) {
+        honours[cup.difficulty]++
+        write('turbolido.titles', JSON.stringify(honours))
+      }
+    }
+  }
+}

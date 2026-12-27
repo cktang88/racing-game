@@ -1,0 +1,135 @@
+// Mount the production menu functions with the game's real fonts, icons and
+// CSS without building a 3D scene for every screen size.
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+
+const output = 'artifacts/menus'
+const widths = [
+  [320, 568],
+  [360, 640],
+  [390, 844],
+  [430, 932],
+  [568, 320],
+  [667, 375],
+  [844, 390],
+  [740, 720],
+  [960, 540],
+  [1024, 768],
+  [1280, 720],
+  [1440, 900],
+  [1920, 1080]
+]
+const server = await createServer({
+  configFile: false,
+  logLevel: 'error',
+  server: { host: '127.0.0.1', port: 0, hmr: false },
+  plugins: [
+    {
+      name: 'menu-layout-test',
+      enforce: 'pre',
+      transform(src, file) {
+        if (!file.endsWith('/client/main.js')) return
+        const start = src.indexOf('import { createWorld }')
+        assert.ok(start > 0, 'Load the same fonts as main')
+        return (
+          src.slice(0, start) +
+          "import * as ui from './menu.js';import {preferences} from './preferences.js';window.renderUI={ui,settings:preferences('')};document.querySelector('#loading').hidden=true"
+        )
+      }
+    }
+  ]
+})
+await server.listen()
+let browser
+try {
+  const errors = []
+  await mkdir(output, { recursive: true })
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    args: ['--disable-gpu']
+  })
+  const page = await browser.newPage()
+  page.on('pageerror', err => errors.push(err.message))
+  page.on('response', r => {
+    if (r.status() >= 400) errors.push(r.url() + ' ' + r.status())
+  })
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForFunction(() => window.renderUI)
+  await page.evaluate(async () => {
+    const { ui, settings } = window.renderUI
+    const driver = {
+      name: 'MMMMMMMMMMMMMM',
+      track: 'nami',
+      power: 'pursuit',
+      model: 'pursuit',
+      color: '#ffd320',
+      chassis: 'street',
+      aero: 'wing',
+      finishStyle: 'chrome',
+      livery: 'stripes',
+      decal: 'seven'
+    }
+    const roster = Array.from({ length: 8 }, (_, id) => ({ ...driver, id: String(id) }))
+    const records = Object.fromEntries(['lido', 'caldera', 'nami'].map(k => [k, { races: 0 }]))
+    const room = { track: 'caldera', code: 'ABCD2', players: roster }
+    ui.tools(driver, false, false)
+    const modal = document.getElementById('modal')
+    const cup = { rounds: [{}], order: ['lido', 'nami', 'caldera'], difficulty: 'legend' }
+    const screens = {
+      home: () => ui.home(driver),
+      solo: () => ui.solo('nami', 'legend', cup, { legend: 4 }),
+      garage: () => ui.garage(driver),
+      multi: () => ui.friends('', 'caldera'),
+      lobby: () => ui.lobby(room, '0')
+    }
+    for (const name of ['rivals', 'circuits', 'abilities', 'help', 'settings', 'name', 'pause']) {
+      screens[name] = () =>
+        ui.modal(name, driver, null, records, settings, false, { cup, race: { track: 'nami' } })
+    }
+    window.menuViews = Object.keys(screens)
+    window.switchView = async name => {
+      if (modal.open) modal.close()
+      document.body.dataset.view = name
+      screens[name]()
+      const panel = modal.open ? modal : document.querySelector('.panel')
+      if (panel) panel.scrollTop = 0
+      await document.fonts.ready
+      const issues = []
+      if (panel && panel.scrollWidth - panel.clientWidth > 1)
+        issues.push('horizontal overflow ' + (panel.scrollWidth - panel.clientWidth))
+      const owner = panel || document.getElementById('menu')
+      for (const b of owner.querySelectorAll('button,input,.action')) {
+        const box = b.getBoundingClientRect()
+        if (!box.height || !box.width) continue
+        if (box.left < -2 || box.right > innerWidth + 2)
+          issues.push('button ' + (b.dataset.act ?? b.className) + ' extends off screen')
+      }
+      return issues
+    }
+    // Request faces before measuring. Fonts load only when first used.
+    await Promise.all(
+      Array.from(document.fonts)
+        .filter(f => f.family.includes('Barlow'))
+        .map(f => f.load())
+    )
+  })
+  const views = await page.evaluate(() => window.menuViews)
+  for (const [width, height] of widths) {
+    await page.setViewportSize({ width, height })
+    for (const name of views) {
+      const issues = await page.evaluate(k => window.switchView(k), name)
+      if (issues.length) errors.push([width, height, name, ...issues].join(' '))
+      if ((process.env.CAPTURE_MENUS || '').split(',').includes(String(width)) || issues.length) {
+        await page.evaluate(async () => await Promise.all([...document.images].map(img => img.decode())))
+        await page.screenshot({ path: output + '/' + width + '-' + name + '.png' })
+      }
+    }
+  }
+  console.log(widths.length * views.length, 'layouts checked')
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  await server.close()
+}

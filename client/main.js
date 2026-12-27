@@ -23,6 +23,8 @@ import { trackFor } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
 import { readRecords, recordResult } from './records.js'
 import * as ui from './menu.js'
+import { soloRace, soloProfile, SOLO_ID } from './solo.js'
+import { LEVELS } from '../shared/rivals.js'
 
 const $ = id => document.getElementById(id)
 function read(key) {
@@ -39,6 +41,11 @@ function write(key, value) {
     /* Private browsing still permits a session. */
   }
 }
+const season = soloProfile(read, write, LEVELS)
+let solo = null,
+  networkId = null,
+  localTimer = null,
+  lastStep = 0
 const records = readRecords(read('turbolido.records'))
 let profile
 try {
@@ -49,7 +56,10 @@ const driver = {
   track: trackFor(profile.track).id,
   name:
     typeof profile.name === 'string' && profile.name.trim()
-      ? profile.name.slice(0, 14)
+      ? profile.name
+          .replace(/[^\p{L}\p{N}_ .-]/gu, '')
+          .trim()
+          .slice(0, 14) || 'Player'
       : 'Player ' + (10 + Math.floor(Math.random() * 90)),
   color:
     typeof profile.color === 'string' && /^#[a-f0-9]{6}$/i.test(profile.color) ? profile.color : '#ffad05'
@@ -138,8 +148,10 @@ function show(view) {
   for (const el of ['hud', 'touch', 'tags']) $(el).hidden = !playing
   $('menu').hidden = playing
   $('wash').hidden = playing
-  ui.tools(driver, playing, muted)
+  ui.tools(driver, playing, muted, !!solo)
   if (!playing) {
+    clearInterval(localTimer)
+    localTimer = null
     hud.reset()
     threat.reset()
     audio.stop()
@@ -153,7 +165,12 @@ function show(view) {
     case 'garage':
       ui.garage(driver)
       break
+    case 'solo':
+      world.select(driver.track)
+      ui.solo(driver.track, season.level, season.saved, season.honours)
+      break
     case 'multi':
+      online()
       ui.friends(location.hash.slice(1, 6), driver.track)
       break
     case 'lobby':
@@ -162,7 +179,7 @@ function show(view) {
       ui.lobby(room, id)
       break
     case 'results':
-      ui.results(race.cars, id, host, records)
+      ui.results(race.cars, id, host, records, solo)
       break
     case 'race':
       $('menu').replaceChildren()
@@ -172,18 +189,29 @@ function show(view) {
   music()
 }
 
-let requested
-const connection = raceLink({
-  open: () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/race'),
-  receive,
-  offline(joined) {
-    if (joined && page !== 'race') toast('Connection lost. Reconnecting…')
-    else if (!joined) id = null
+let requested, connection
+function online() {
+  return (connection ??= raceLink({
+    open: () =>
+      new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/race'),
+    receive,
+    offline(joined) {
+      if (!joined) networkId = null
+      if (solo) return
+      if (joined && page !== 'race') toast('Connection lost. Reconnecting…')
+      else if (!joined) id = null
+    }
+  }))
+}
+function send(type, payload) {
+  if (solo) {
+    if (type === 'input' && payload?.use) solo.fire()
+    return false
   }
-})
-const send = connection.send
+  return connection?.send(type, payload) ?? false
+}
 function enter(action, payload) {
-  if (connection.ready) {
+  if (online().ready) {
     requested = null
     send(action, payload)
     return
@@ -191,14 +219,18 @@ function enter(action, payload) {
   requested = { action, payload }
   toast('Connecting to the race server…')
 }
-function leave() {
+function leave(view = 'home') {
   requested = null
-  send('leave')
+  if (solo) {
+    solo = null
+    id = networkId
+  } else send('leave')
+  $('toast').hidden = true
   room = null
   race = null
   lastFrame = null
   if (location.hash) history.replaceState(null, '', location.pathname)
-  show('home')
+  show(view)
 }
 function soundEvent(event) {
   if (event.id <= lastEvent) return
@@ -270,7 +302,28 @@ function soundEvent(event) {
   if (text[event.type]) hud.message(text[event.type])
 }
 
+function openGrid(data) {
+  const continuing = page === 'race' && !solo
+  race = data.race
+  me = race.cars.find(c => c.id === id)
+  threat.reset()
+  lastEvent = race.sequence
+  lastFrame = null
+  finishPlayed = !!me.finish
+  awaitingGrid = !!data.waiting
+  submittedGrid = sentReady = false
+  countdown = awaitingGrid ? 4 : race.time > 0 ? 0 : 3
+  received = performance.now()
+  world.setup(race, id)
+  if (!continuing) show('race')
+  else hud.reset()
+  if (countdown === 3) audio.play('countdown')
+  send('input', input())
+}
+
 function receive(data) {
+  if (data.type === 'hello' || data.type === 'restored' || data.lost) networkId = data.id
+  if (solo) return
   switch (data.type) {
     case 'hello':
       id = data.id
@@ -292,7 +345,7 @@ function receive(data) {
       return toast(data.message)
     case 'host':
       host = data.id
-      if (page === 'results') ui.results(race.cars, id, host, records)
+      if (page === 'results') ui.results(race.cars, id, host, records, solo)
       return
     case 'lobby':
       room = data
@@ -309,22 +362,7 @@ function receive(data) {
       // A restored race can be the first reply to a join if the original
       // socket was lost before the lobby acknowledgement arrived.
       room ??= { code: data.code, quick: data.quick, track: data.race.track }
-      const continuing = page === 'race'
-      race = data.race
-      me = race.cars.find(c => c.id === id)
-      threat.reset()
-      lastEvent = race.sequence
-      lastFrame = null
-      finishPlayed = !!me.finish
-      awaitingGrid = !!data.waiting
-      submittedGrid = sentReady = false
-      countdown = awaitingGrid ? 4 : race.time > 0 ? 0 : 3
-      received = performance.now()
-      world.setup(race, id)
-      if (!continuing) show('race')
-      else hud.reset()
-      if (countdown === 3) audio.play('countdown')
-      send('input', input())
+      openGrid(data)
       return
     case 'frame':
     case 'results':
@@ -362,16 +400,53 @@ const map = {
   KeyE: 'use',
   Enter: 'use'
 }
+// Presenting a WebGL frame can stall animation callbacks for well over a
+// physics tick. Keep advancing the same fixed-step accumulator from a timer
+// and from paints. Monotonic timestamps mean a tick is never charged twice.
+function advanceSolo() {
+  if (!solo || solo.paused || awaitingGrid || page !== 'race') return
+  const now = performance.now()
+  solo.advance((now - lastStep) / 1000, input())
+  lastStep = now
+}
+function startSolo(cup = null) {
+  clearInterval(localTimer)
+  localTimer = null
+  const entryData = entry()
+  solo = soloRace(entryData, season.level, cup)
+  id = SOLO_ID
+  room = null
+  host = null
+  requested = null
+  $('toast').hidden = true
+  hud.reset()
+  openGrid({ race: solo.race, waiting: true })
+}
+
 function raceMenu() {
   clearInputs()
-  ui.modal('exit', driver, room, records)
+  if (solo) {
+    solo.pause(true)
+    audio.stop()
+    ui.modal('pause', driver, null, records, settings, muted, solo)
+  } else ui.modal('exit', driver, room, records)
+}
+$('modal').addEventListener('close', () => {
+  if (solo?.paused && !$('modal').open) {
+    solo.pause(false)
+    lastStep = prev = performance.now()
+  }
+})
+function unfocus() {
+  if (page === 'race' && solo && !solo.paused) raceMenu()
+  else clearInputs()
 }
 const pad = createGamepad({
   change(use) {
     if (page === 'race') send('input', { ...input(), use })
   },
   start: raceMenu,
-  back: leave,
+  back: () => leave(),
   wake: unlock,
   vibration: () => settings.vibration && !settings.reducedMotion
 })
@@ -418,11 +493,13 @@ function clearInputs() {
   if (page === 'race') send('input', input())
 }
 setInterval(() => {
-  connection.poll(!document.hidden)
-  if (page === 'race' && connection.ready) send('input', input())
+  connection?.poll(!document.hidden)
+  if (!solo && page === 'race' && connection?.ready) send('input', input())
 }, 200)
-window.addEventListener('blur', clearInputs)
-document.addEventListener('visibilitychange', clearInputs)
+window.addEventListener('blur', unfocus)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) unfocus()
+})
 window.addEventListener('keydown', e => {
   if ($('modal').open || e.target.tagName === 'INPUT') return
   if (e.code === 'Escape') {
@@ -496,8 +573,16 @@ document.addEventListener('click', async e => {
       save()
       world.select(selected.id)
       if (page === 'multi') ui.friends($('code').value, selected.id)
+      else if (page === 'solo') ui.solo(driver.track, season.level, season.saved, season.honours)
       else ui.home(driver)
     }
+    return
+  }
+  if (button.dataset.level) {
+    audio.play('click')
+    season.choose(button.dataset.level)
+    ui.solo(driver.track, season.level, season.saved, season.honours)
+    $('menu').querySelector('[data-level][aria-pressed=true]')?.focus({ preventScroll: true })
     return
   }
   if (button.dataset.color) return customize('color', button.dataset.color)
@@ -505,6 +590,32 @@ document.addEventListener('click', async e => {
   if (!action) return
   audio.play('click')
   switch (action) {
+    case 'solo':
+      show('solo')
+      break
+    case 'solo-home':
+      leave('solo')
+      break
+    case 'rivals':
+    case 'standings':
+      ui.modal(action, driver, room, records, settings, muted, solo)
+      break
+    case 'sprint':
+      startSolo()
+      break
+    case 'restart':
+      if (solo) startSolo(solo.cup)
+      break
+    case 'series':
+      if (season.saved) ui.modal('replaceSeries', driver, room, records, settings, muted, season.saved)
+      else startSolo(season.replace(driver.track))
+      break
+    case 'replace':
+      startSolo(season.replace(driver.track))
+      break
+    case 'continue':
+      if (season.saved) startSolo(season.saved)
+      break
     case 'sound':
       muted = !muted
       write('mute', muted ? 'yes' : 'no')
@@ -512,7 +623,7 @@ document.addEventListener('click', async e => {
         button.textContent = muted ? 'Muted · Unmute' : 'Mute all'
         button.setAttribute('aria-pressed', String(muted))
       }
-      ui.tools(driver, page === 'race', muted)
+      ui.tools(driver, page === 'race', muted, !!solo)
       music()
       break
     case 'screen':
@@ -602,22 +713,46 @@ canvas.onpointermove = e => {
 }
 canvas.onlostpointercapture = () => (drag = null)
 window.addEventListener('hashchange', () => {
-  if (location.hash && !room) show('multi')
+  if (location.hash && !room && !solo) show('multi')
 })
 
 // Project the last authoritative snapshot forward by at most 100 ms.
 // Filter small corrections in track coordinates, including across lap seams.
 function advance(now, dt) {
+  if (solo?.paused) return
   let ticks = -180
   if (awaitingGrid) {
     $('pending').hidden = false
     $('pending').textContent = sentReady ? 'Waiting for drivers…' : 'On the grid'
     hud.update(race, me, null)
     if (!submittedGrid) submittedGrid = world.render(dt, race, me) === true
-    else if (!sentReady && world.drawComplete()) sentReady = send('ready', { race: race.id })
+    else if (!sentReady && world.drawComplete()) {
+      if (solo) {
+        awaitingGrid = false
+        lastStep = performance.now()
+        localTimer = setInterval(advanceSolo, 1000 / 60)
+        countdown = 3
+        audio.play('countdown')
+      } else sentReady = send('ready', { race: race.id })
+    }
     return
   }
-  if (lastFrame) {
+  if (solo) {
+    advanceSolo()
+    ticks = solo.ticks
+    const seconds = Math.max(0, Math.ceil(-ticks / 60))
+    if (seconds < countdown) {
+      audio.play(seconds ? 'countdown' : 'go')
+      countdown = seconds
+    }
+    for (const event of race.events) soundEvent(event)
+    if (solo.complete) {
+      if (recordResult(records, race, me)) write('turbolido.records', JSON.stringify(records))
+      season.save(solo)
+      show('results')
+      return
+    }
+  } else if (lastFrame) {
     const age = Math.max(0, Math.min((now - received) * 0.001, 0.1))
     ticks = lastFrame.ticks + age * 60
     const seconds = Math.max(0, Math.ceil(-ticks / 60))
@@ -665,18 +800,23 @@ function advance(now, dt) {
     audio.play('finish')
   }
   const pending = $('pending')
-  const issue = !connection.ready
-    ? 'Reconnecting…'
-    : now - received >= 750
-      ? 'Waiting for server…'
-      : connection.roundTrip >= 750
-        ? 'Connection slow · Controls delayed'
-        : ''
+  const issue = solo
+    ? ''
+    : !connection.ready
+      ? 'Reconnecting…'
+      : now - received >= 750
+        ? 'Waiting for server…'
+        : connection.roundTrip >= 750
+          ? 'Connection slow · Controls delayed'
+          : ''
   pending.hidden = !me.finish && !issue
   if (!pending.hidden) {
     $('toast').hidden = true
     pending.textContent =
-      issue || 'P' + me.rank + ' • Finished • Results in ' + Math.ceil(lastFrame?.remaining ?? 0) + 's'
+      issue ||
+      (solo
+        ? 'P' + me.rank + ' • Finished'
+        : 'P' + me.rank + ' • Finished • Results in ' + Math.ceil(lastFrame?.remaining ?? 0) + 's')
   }
   race.gridTicks = ticks
   hud.update(race, me, ticks)

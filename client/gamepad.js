@@ -116,11 +116,14 @@ function initial(items, screen) {
     if (invite) return invite
   }
   const preferred = {
-    home: '[data-act="quick"]',
+    home: '[data-act="solo"], [data-act="quick"]',
+    solo: '[data-act="sprint"]',
+    standings: '.action',
+    pause: '[data-act=close].action',
     garage: '.option .val',
     multi: '[data-act="create"]',
     lobby: '[data-act="start"]',
-    results: '[data-act="again"]',
+    results: '[data-act="again"], [data-act="standings"], [data-act="restart"]',
     settings: 'input,select,button:not([data-act="close"])',
     name: '#alias',
     help: '.book',

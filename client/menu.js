@@ -8,6 +8,7 @@ import { CARS } from '../shared/models.js'
 import { raceTime } from './records.js'
 import { recap, trophyRoom } from './recap.js'
 import { icon } from './icons.js'
+import { soloMenu, rivalGuide, standingsPanel, confirmNewSeries } from './solo-menu.js'
 import { preferencesPanel } from './preferences.js'
 import './preferences.css'
 
@@ -39,12 +40,14 @@ const primary = (key, text, img = 'race') =>
   btn(key, icon(img) + '<span>' + text + '</span>' + icon('go'), 'action hot')
 const main = el('menu')
 const dialog = el('modal')
-export function tools(driver, playing, muted) {
+export function tools(driver, playing, muted, solo = false) {
   el('tools').innerHTML =
     (playing ? '' : btn('name', icon('helmet') + '<span></span>' + icon('pencil'), 'driver')) +
     square('sound', muted ? 'Enable sound' : 'Mute sound', muted ? 'mute' : 'volume') +
     (playing
-      ? square('exit', 'Leave race', 'close')
+      ? solo
+        ? square('exit', 'Pause race', 'pause')
+        : square('exit', 'Race menu', 'close')
       : square('settings', 'Settings') + square('help', 'How to play') + square('screen', 'Fullscreen'))
   if (!playing) el('tools').querySelector('span').textContent = driver.name
 }
@@ -55,7 +58,7 @@ export function home(driver) {
     <h1><img src="/turbolido.svg" alt="Turbolido"></h1>
     <div class="edition"><i></i> World Racing Series <i></i></div>
     <nav>
-      ${primary('quick', 'Quick race')}
+      ${primary('solo', 'Single player')}
       ${btn('multi', icon('users') + '<span>Multiplayer</span>' + icon('next'), 'action')}
       ${btn('garage', icon('garage') + '<span>Garage</span>' + icon('next'), 'action')}
     </nav>
@@ -65,6 +68,10 @@ export function home(driver) {
     <div>${arrow('model', -1)}<h2>${models[driver.model]}<small>${CARS[driver.model].advantage}</small></h2>${arrow('model', 1)}</div>
     ${equipped(driver)}
   </aside>`
+}
+
+export function solo(track, level, saved, honours) {
+  main.innerHTML = soloMenu(track, level, saved, honours)
 }
 
 export function garage(driver) {
@@ -90,7 +97,9 @@ export function garage(driver) {
 export function friends(code = '', track) {
   main.innerHTML = `<section class="panel">${back}<h2>Multiplayer</h2>
     ${circuitBar(track)}
-    ${primary('create', 'Create room', 'users')}
+    ${primary('quick', 'Quick race')}
+    <p>Race online on this circuit. Bots fill open spots.</p>
+    ${btn('create', icon('users') + '<span>Create room</span>' + icon('next'), 'action')}
     <form id="join"><label for="code">Join a room</label>
       <div class="field"><input id="code" minlength="5" maxlength="5" required autocomplete="off" placeholder="Enter code" autocapitalize="characters">
       <button aria-label="Join room" class="square">${icon('go')}</button></div>
@@ -114,7 +123,7 @@ export function lobby(room, id) {
   </section>`
 }
 
-export function results(cars, id, host, records) {
+export function results(cars, id, host, records, session) {
   const track = trackFor(cars[0].track)
   const rows = [...cars].sort((a, b) => a.rank - b.rank)
   const self = cars.find(c => c.id === id)
@@ -126,15 +135,21 @@ export function results(cars, id, host, records) {
      <strong>${c.rank}</strong> <span>${c.name}</span> ${c.bot ? '<b>AI</b>' : id === c.id ? '<b>You</b>' : ''} <small>${c.finish != null ? raceTime(c.finish) : c.bot ? Math.ceil(Math.max(0, 2 * track.length - c.s)) + ' m left' : 'DNF'}</small></li>`
       )
       .join('')}</ol>
-    ${host === id ? primary('again', 'Rematch lobby') : '<p>Waiting for host to restart</p>'}
+    ${session ? (session.cup ? primary('standings', 'Series standings', 'cup') : primary('restart', 'Race again')) : host === id ? primary('again', 'Rematch lobby') : '<p>Waiting for host to restart</p>'}
   </section>${recap(self, records[track.id])}</div>`
 }
 
-export function modal(key, driver, room, records, setup, muted) {
+export function modal(key, driver, room, records, setup, muted, session) {
   dialog.dataset.screen = key
   dialog.innerHTML =
     square('close', 'Close') +
     {
+      rivals: rivalGuide,
+      standings: () => standingsPanel(session.cup, session.race.cars),
+      replaceSeries: () => confirmNewSeries(session),
+      pause:
+        () => `<h2>Race paused</h2><p>${trackFor(session.race.track).name}${session.cup ? ' · Round ' + (session.cup.rounds.length + 1) + ' / ' + session.cup.order.length : ''}</p>
+        ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('restart', 'Restart race', 'action')}${btn('leave', 'Leave race', 'action')}`,
       settings: () =>
         preferencesPanel(setup, muted, document.body.dataset.renderer, document.body.dataset.adapter),
       abilities: () => abilities(driver, models[driver.model]),
@@ -151,7 +166,7 @@ export function modal(key, driver, room, records, setup, muted) {
         ['Shift', 'Boost'],
         ['Space', 'Drift'],
         ['E', 'Use pickup'],
-        ['Esc', 'Exit']
+        ['Esc', 'Pause / menu']
       ]
         .map(([k, v]) => `<div><kbd>${k}</kbd> ${v}</div>`)
         .join('')}</div>
@@ -164,7 +179,7 @@ export function modal(key, driver, room, records, setup, muted) {
         )
         .join('')}
       <p>Watch for a double chirp and a rear warning. Steer away as it turns red, or use a shield, a jump or a pulse.</p>
-      <p>Select the power under your car’s name to change how you earn speed. Quick race matches open drivers. Multiplayer starts a private room.</p></div>`
+      <p>Select the power under your car’s name to change how you earn speed. Single player lets you pause and choose rivals’ difficulty. In Multiplayer, Quick race matches open drivers and Create room starts a private race.</p></div>`
     }[key]()
   dialog.setAttribute('aria-labelledby', 'modal-title')
   dialog.querySelector('h2').id = 'modal-title'
