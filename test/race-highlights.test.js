@@ -35,6 +35,16 @@ test('the highlight can belong to the last driver and respects ties', () => {
   )
 })
 
+test('wide gaps praise real moves without claiming a category win on a tie', () => {
+  const me = driver(7, 75, { passes: 6, jumps: 4, laps: [37, 38] })
+  const other = driver(6, 71, { passes: 7, jumps: 4 })
+  assert.equal(highlight(me, [other]), '6 passes · 4 jumps')
+  me.stats.passes = 1
+  assert.equal(highlight(me, [other]), '4 jumps')
+  me.stats.jumps = 0
+  assert.equal(highlight(me, [other]), 'Best lap · 0:37.000')
+})
+
 test('a timed-out driver gets the remaining distance and unfinished rivals never count as a margin', () => {
   const me = { ...driver(1, null), s: 2883.6 }
   assert.equal(highlight(me, []), '117 m to the finish')

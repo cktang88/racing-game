@@ -39,6 +39,19 @@ export function raceHighlight(me, cars, record, length) {
   const [first, second] = stats.laps
   if (first - second >= 0.1) return 'Lap 2 · ' + gap(first, second) + ' quicker'
   if (rank === 1 && runner?.finish != null) return 'Won by ' + gap(runner.finish, finish)
-  if (next?.finish != null && finish > next.finish) return gap(finish, next.finish) + ' from P' + next.rank
+  // If the next finisher was well clear, highlight the driver's own run.
+  // Count real events without implying a record or an outright win.
+  const actions = [
+    ['passes', stats.passes],
+    ['blocks', stats.blocks],
+    ['drifts', stats.drifts],
+    ['hits', stats.hits],
+    ['shortcuts', stats.cuts],
+    ['jumps', stats.jumps]
+  ]
+    .filter(([, count]) => count >= 2)
+    .slice(0, 2)
+    .map(([label, count]) => count + ' ' + label)
+  if (actions.length) return actions.join(' · ')
   return Number.isFinite(lap) ? 'Best lap · ' + raceTime(lap) : 'Race complete'
 }
