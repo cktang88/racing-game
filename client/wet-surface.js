@@ -1,0 +1,171 @@
+import * as T from 'three'
+
+const { min, max, sin, cos, floor } = Math
+const clamp = t => min(1, max(0, t))
+
+// The film, its reflected buildings and the specular pass share one
+// footprint. The contact zone occupies the deeper 5 × 18 m centre.
+export const pool = { half: 2.76, span: 9.62, step: 0.51, orientation: s => (s % 3 ? -1 : 1) }
+
+let seed
+function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+  return seed / 4294967296
+}
+function noise(side) {
+  const values = new Float32Array(side * side)
+  for (let i = 0; i < values.length; i++) values[i] = random()
+  return (u, v) => {
+    const x = u * side,
+      y = v * side
+    const i = floor(x),
+      j = floor(y)
+    const ax = x - i,
+      ay = y - j
+    const fx = ax * ax * (3 - 2 * ax),
+      fy = ay * ay * (3 - 2 * ay)
+    const p = i % side,
+      q = (i + 1) % side,
+      a = (j % side) * side,
+      b = ((j + 1) % side) * side
+    return (
+      (1 - fy) * (values[p + a] * (1 - fx) + values[q + a] * fx) +
+      fy * (values[p + b] * (1 - fx) + values[q + b] * fx)
+    )
+  }
+}
+function map(data, w, h) {
+  const result = new T.DataTexture(data, w, h)
+  result.wrapS = result.wrapT = T.RepeatWrapping
+  result.magFilter = T.LinearFilter
+  result.minFilter = T.LinearMipmapLinearFilter
+  result.anisotropy = 4
+  result.generateMipmaps = result.needsUpdate = true
+  return result
+}
+
+// Low-frequency drainage and long tyre paths change the asphalt's gloss.
+// Finer aggregate in the alpha channel breaks up the light reflected on top.
+const side = 256
+let roadPixels
+function roadGrain() {
+  seed = 82147
+  const broad = noise(6),
+    medium = noise(24),
+    fine = noise(62)
+  const pixels = new Uint8Array(side * side * 4)
+  for (let x = 0; x < side; x++) {
+    const u = x / side
+    const centre = Math.abs(u - 0.5)
+    const lane = Math.min(centre, Math.abs(centre - 0.3))
+    const rut = clamp(1 - Math.abs(lane - 0.052) * 28)
+    for (let y = 0; y < side; y++) {
+      const v = y / side,
+        k = (x + side * y) * 4
+      const m = broad(u, v),
+        f = medium(u, v),
+        g = fine(u, v)
+      const cover = 0.49 * m + 0.25 * f + 0.16 * g + 0.1 * random()
+      const rough = 0.804 - 0.57 * cover - 0.092 * rut + 0.15 * random()
+      const sparkle = clamp((random() * 0.6 + m * 0.24 + f * 0.16 + g * 0.29 - 0.39) * 1.26)
+      pixels[k] = pixels[k + 2] = 255
+      pixels[k + 1] = 255 * clamp(rough)
+      pixels[k + 3] = 255 * (0.043 + 0.957 * sparkle * (0.49 + 0.51 * sparkle))
+    }
+  }
+  return pixels
+}
+
+export function wetGrain(reflection = false) {
+  roadPixels ??= roadGrain()
+  if (!reflection) return map(roadPixels, side, side)
+  const data = roadPixels.slice()
+  for (let i = 1; i < data.length; i += 4) data[i] = 255
+  return map(data, side, side)
+}
+
+// The water follows a broad depression with shallower banks and two tracks
+// where tyres have broken the film. Its perimeter has three scales of detail.
+const w = 192,
+  h = 480
+let puddlePixels
+function paintWater() {
+  seed = 5371
+  const pool = new Uint8Array(w * h * 4),
+    normal = new Uint8Array(w * h * 4)
+  const drifts = noise(6),
+    banks = noise(17),
+    grit = noise(57)
+  for (let y = 0; y < h; y++) {
+    const v = (y + 0.5) / h
+    const curve = 0.054 * sin(v * 14) + 0.015 * sin(v * 35)
+    const z = Math.abs(2 * v - 1)
+    const lane = 0.395 + 0.014 * cos(v * 13)
+    for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w,
+        k = (x + y * w) * 4
+      const dx = u * 2 - 1
+      const r = Math.abs(dx + curve)
+      const a = drifts(u, v * 2),
+        b = banks(u, v * 2),
+        g = grit(u, v * 2)
+      const irregular = 0.31 * (a - 0.5) + 0.16 * (b - 0.5) + 0.079 * (g - 0.5) + 0.04 * (random() - 0.5)
+      const track = clamp(1 - Math.abs(lane - Math.abs(dx)) * 12)
+      const edge = min(0.895 - r - 0.18 * z ** 4, 0.952 - z - 0.086 * r * r) - 0.082 * track + irregular
+      const depth = clamp((edge + 0.012) * 11)
+      const rim = clamp(1 - Math.abs(edge - 0.006) * 29)
+      const streak = track * (0.35 + 0.4 * grit(u, 0.22 * v) + 0.25 * random())
+      const wave = grit(u * 0.42, v) - 0.5
+      const tint = 1 + rim * 2.35 + wave * 0.26 + streak * 1.2
+      pool[k] = 4 * tint + rim * 68
+      pool[k + 1] = 24 * tint + rim * 69
+      pool[k + 2] = 44 * tint + rim * 63
+      const edgeFade = clamp(min(x, w - 1 - x, y, h - 1 - y) / 3)
+      pool[k + 3] = 255 * edgeFade * clamp((depth * 0.85 + rim * 0.47) * (1 - streak * 0.56))
+      const choppy = 1 + 1.1 * track + (1 - depth)
+      normal[k] = 128 + (b - 0.5) * choppy * 8
+      normal[k + 1] = 128 + choppy * (wave * 15 + 4 * (random() - 0.5))
+      normal[k + 2] = normal[k + 3] = 255
+    }
+  }
+  return { pool, normal }
+}
+
+export function standingWater() {
+  puddlePixels ??= paintWater()
+  const water = map(puddlePixels.pool, w, h)
+  const normal = map(puddlePixels.normal, w, h)
+  return new T.MeshStandardMaterial({
+    map: water,
+    emissiveMap: water,
+    emissive: 0x28476b,
+    normalMap: normal,
+    normalScale: new T.Vector2(0.37, 0.55),
+    roughness: 0.066,
+    metalness: 0.052,
+    envMapIntensity: 3.15,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    name: 'Standing water'
+  })
+}
+
+// An independent channel lets the reflection retain the facade UVs while
+// cropping its footprint to the same shoreline as the transparent film.
+export function shoreline() {
+  puddlePixels ??= paintWater()
+  const alpha = new Uint8Array(w * h * 4)
+  for (let i = 0; i < alpha.length; i += 4) {
+    // WebGL reads green. The WebGPU material node takes the first
+    // component of the sampled vector when converting it to opacity.
+    const coverage = puddlePixels.pool[i + 3]
+    alpha[i] = alpha[i + 1] = alpha[i + 2] = alpha[i + 3] = coverage
+  }
+  const mask = map(alpha, w, h)
+  mask.channel = 1
+  mask.wrapS = mask.wrapT = T.ClampToEdgeWrapping
+  return mask
+}

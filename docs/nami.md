@@ -42,3 +42,38 @@ These photographs informed the layout and construction details. The scenery, sho
 - A camera-frustum sweep covered 891 positions, including the two alternate routes, in 2 m steps. At 54° vertical field of view and 16∶9, the median view contained 31 scenery batches and 94,926 triangles. The complete uncropped scene has 42 batches and 150,324 triangles, counting all cabin instances. These numbers exclude the road, racers, sky and post-processing. The sweep measures geometry submitted after frustum culling, without estimating pixel cost.
 - During review I tested opaque scenery triangles against the road corridor at 0.5 m intervals, including both alternate routes. The check used the road heading and pitch, widths of 18 m and 6.5 m and clearance from 2 cm to 10 m above the deck. It caught diagonal stay cables grazing the upper corners at the bridge exit. Moving their anchor points outboard and shortening the final fan cleared the full corridor.
 - A software WebGL chase-camera check covered the loading quay, both detours, underpass, market, last jump and return straight. The checks isolate scenery and road placement. They do not measure native GPU racing performance or cover all HUD states.
+
+## Rain and reflections
+
+At speed the player needs two distinct cues. Damp tarmac stretches a distant lamp into a long, broken highlight. Deeper water in a slow zone reflects sharper silhouettes. The simulation still uses the same 5 m by 18 m contact rectangle for each of the eight slow zones. The shallows have irregular edges, with a film broken along two wheel paths.
+
+- The asphalt uses the road scan for relief and occlusion, plus a separate drainage and rubber pattern for roughness. Standing water gets a smoother normal map, a brighter reflection of the same sky and small expanding ripples.
+- For each visible lamp, sign or taillight, the renderer projects the reflected light onto the local road tangent. The relative heights of the light and camera place the reflection. Low angles stretch its footprint along the sight line. A grain mask in world coordinates leaves bright flecks on individual pieces of aggregate. Braking strengthens the red reflections.
+- The nearest puddles also reflect real window and sign geometry. The renderer clips the projected facades to the water, reuses the city artwork and bends each strip to the road. It approximates the reflection plane at the middle of a puddle. Reflections can shift slightly on a crest. Cars contribute their lights, and the WebGPU pipeline can contribute additional screen-space detail.
+- A single particle batch draws fine rain, wheel spray and rings from rain strikes. Relative speed changes the apparent direction of rain. Airborne cars stop shedding water from the road. A trike leaves one central trail, and hover pods push wider fans of mist outwards. The bridge and North Market flyover shelter the lower crossing.
+- WebGL and WebGPU share this implementation. Distant reflections, particle counts and mirror subdivisions scale down at lower rendering resolutions. No extra camera pass is required.
+
+### Reviewing the wet road
+
+| Chase camera                             | Problem                                                                                                  | Change                                                                                                                                                     |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 183 m, lined up with the left ramp       | The first pass washed out the road markings. The puddle was hard to spot on the approach.                | Darken the porous surface. Give the water a silver edge and let it pick up the pink horizon above the quay.                                                |
+| 184 m, looking past a group of four cars | The road stayed the same flat blue when a rival hit the brakes.                                          | Separate the two taillights. Move their reflections with body pitch, ride height and yaw. Use each car’s exhaust positions for the blue boost reflections. |
+| 904 m, 32° field of view                 | The blue rectangle looked painted on. The buildings on the outside of the bend disappeared in the water. | Break up the edge and project the actual windows and signs into the puddle. Check again at 914 m to see the sky and lamps take the buildings’ place.       |
+
+### Rendering cost
+
+I checked the geometry with eight racers at 595 camera positions, spaced every three metres on the main road and both detours. The camera used a 54° vertical field of view at 16∶9. The two main batches handle the highlights and the weather. A nearby puddle can add a batch of windows and a batch of signs.
+
+| Wet-weather geometry | Median triangles | 95th percentile |   Peak |
+| -------------------- | ---------------: | --------------: | -----: |
+| Full detail          |            9,960 |          15,549 | 17,218 |
+| Reduced detail       |            7,618 |          12,250 | 13,382 |
+
+These figures count the four dynamic meshes. They exclude the permanent road, scenery, cars and post-processing. Clipping the road rows to the camera before projecting lights, then sampling distant rows every metre, reduced the full-detail median from 15,547 triangles. A separate portrait sweep covered mixed chassis, jumps and boosts. A garage rotation checked 90 angles. Switching stages released all 24 geometry, material and texture resources referenced by the wet surfaces and effects exactly once.
+
+I checked the road from the chase camera on Chromium’s software WebGL and WebGPU backends. The first WebGPU close-up caught missing shop reflections. Its opacity node sampled the red channel, while the WebGL shader used green. The water mask now carries identical coverage in both. The captures verify appearance and shader compatibility. Frame rates on desktop and mobile GPUs still depend on the full racing scene.
+
+### Wet-weather references
+
+Sébastien Lagarde’s [photographs of wet streets](https://seblagarde.wordpress.com/2012/12/10/observe-rainy-world/) show the differences between [rough surfaces](https://seblagarde.wordpress.com/wp-content/uploads/2012/11/nightreflectionrough.png), [moving headlights](https://seblagarde.wordpress.com/wp-content/uploads/2012/11/nightreflection1.png) and [changes in viewing angle](https://seblagarde.wordpress.com/wp-content/uploads/2012/12/anisotropicreflection.png). His notes on [rain](https://seblagarde.wordpress.com/2012/12/27/water-drop-2a-dynamic-rain-and-its-effects/), [ripples](https://seblagarde.wordpress.com/2013/01/03/water-drop-2b-dynamic-rain-and-its-effects/), [wet materials](https://seblagarde.wordpress.com/2013/03/19/water-drop-3a-physically-based-wet-surfaces/), [surface controls](https://seblagarde.wordpress.com/2013/04/14/water-drop-3b-physically-based-wet-surfaces/) and [reflection techniques](https://seblagarde.wordpress.com/2013/09/08/water-drop-4a-reflecting-wet-world/) informed the material and camera tests. The procedural surfaces use original code and the road textures already in the game.

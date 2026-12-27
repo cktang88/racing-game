@@ -2,6 +2,7 @@ import * as T from 'three'
 import { texture } from './textures.js'
 import { roadSections } from './ribbons.js'
 import { pavement } from './pavement.js'
+import { pool, standingWater } from './wet-surface.js'
 
 function grain(c, w, h, n, salt = 1) {
   let seed = 38228 * salt
@@ -216,48 +217,30 @@ function arrows(c, w, h, color) {
 }
 
 function patches(track) {
-  const wet = track.id === 'nami',
-    sand = track.id === 'caldera'
+  if (track.id === 'nami') return standingWater()
+  const sand = track.id === 'caldera'
   let seed = 835973
   const rand = () => (seed = Math.imul(16807, seed) >>> 0) / 4294967296
-  const tones = wet
-    ? ['#689fc5', '#4074a1', '#617d9a', '#87c8d8']
-    : sand
-      ? ['#db9c5a', '#efb470', '#b37040', '#ce8653']
-      : ['#875435', '#764932', '#a66539', '#714329']
+  const tones = sand
+    ? ['#db9c5a', '#efb470', '#b37040', '#ce8653']
+    : ['#875435', '#764932', '#a66539', '#714329']
   const map = texture(384, 1024, (c, w, h) => {
     c.fillStyle = tones[0]
     c.fillRect(0, 0, w, h)
     for (let i = 0; i < 5300; i++) {
       c.fillStyle = tones[i % 4]
       c.beginPath()
-      c.ellipse(
-        rand() * w,
-        rand() * h,
-        1 + rand() * (wet ? 8 : 19),
-        1 + rand() * (wet ? 114 : 41),
-        0,
-        0,
-        Math.PI * 2
-      )
+      c.ellipse(rand() * w, rand() * h, 1 + rand() * 19, 1 + rand() * 41, 0, 0, Math.PI * 2)
       c.fill()
     }
     for (let j = 0; j < 2; j++) {
       const x = (0.28 + j * 0.41) * w
       for (let i = 0; i < 5; i++) {
-        c.fillStyle = wet ? '#72889b5c' : '#2c13162e'
+        c.fillStyle = '#2c13162e'
         c.fillRect(x - 10 + i * 7, 0, i === 3 ? 13 : 8, h)
       }
     }
-    if (wet) {
-      for (let i = 0; i < 70; i++) {
-        c.beginPath()
-        c.ellipse(rand() * w, rand() * h, rand() * 32 + 5, rand() * 10 + 2, 0, 0, Math.PI * 2)
-        c.strokeStyle = '#c6faffce'
-        c.lineWidth = 2
-        c.stroke()
-      }
-    } else grain(c, w, h, 22300)
+    grain(c, w, h, 22300)
     c.globalCompositeOperation = 'destination-out'
     for (let i = 0; i < 1800; i++) {
       c.beginPath()
@@ -273,9 +256,9 @@ function patches(track) {
       c.fill()
     }
   })
-  const mat = lit(map, wet ? 0.12 : sand ? 0.93 : 0.49, wet ? 0.25 : 0.02, wet ? 0.4 : 0.13)
+  const mat = lit(map, sand ? 0.93 : 0.49, 0.02, 0.13)
   mat.alphaTest = 0.43
-  mat.envMapIntensity = wet ? 2.4 : 0.87
+  mat.envMapIntensity = 0.87
   return mat
 }
 
@@ -305,5 +288,10 @@ export function roadFeatures(track, strip) {
     for (const d of [-2.1, 2.1]) strip(metal, x + d, x + d, -0.02, climb, s - 12, s)
   }
   const patch = patches(track)
-  for (const { s, x } of track.dirt) strip(patch, x - 2.5, x + 2.5, 0.034, 0.034, s - 9, s + 9, 1, 0.84)
+  for (const { s, x } of track.dirt) {
+    if (track.id === 'nami') {
+      const { half, span, step, orientation } = pool
+      strip(patch, x - half, x + half, 0.019, 0.019, s - span, s + span, orientation(s), step)
+    } else strip(patch, x - 2.5, x + 2.5, 0.034, 0.034, s - 9, s + 9, 1, 0.84)
+  }
 }

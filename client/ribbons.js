@@ -73,6 +73,7 @@ export function ribbons(scene, track) {
       g.computeBoundingSphere()
       const mesh = new T.Mesh(g, material)
       mesh.receiveShadow = true
+      if (material.name === 'Standing water') mesh.renderOrder = -6
       scene.add(mesh)
     }
     batches.clear()

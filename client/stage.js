@@ -4,6 +4,22 @@ import { buildCourse } from './coast.js'
 import { addScenery } from './scenery.js'
 import { addCaldera } from './caldera.js'
 import { addNami } from './nami.js'
+import { wetReflections } from './wet-reflections.js'
+import { wetWeather } from './wet-weather.js'
+import { wetMirrors } from './wet-mirrors.js'
+
+function setEnvironment(scene, group, map) {
+  scene.environment = map
+  // Three.js takes intensity from the scene whenever material.envMap is null.
+  // Use the same texture explicitly so smooth pools can reflect more sky
+  // than the surrounding aggregate without also brightening the car paint.
+  for (const mesh of group.children) {
+    const m = mesh.material
+    if (m?.name !== 'Standing water' && m?.name !== 'Wet asphalt') continue
+    m.envMap = map
+    m.needsUpdate = true
+  }
+}
 
 // A room owns exactly one circuit at a time. Lifetime includes the lobby
 // and rematches. All geometry and generated maps are owned by this stage.
@@ -31,6 +47,9 @@ export function createStage(scene, skyLight, sun, software) {
     group,
     time,
     animate,
+    reflections,
+    weather,
+    mirror,
     delayUntil = 0,
     waiting = false
   const direction = new T.Vector3()
@@ -53,18 +72,24 @@ export function createStage(scene, skyLight, sun, software) {
             probe.dispose()
             return
           }
-          owner.probe = scene.environment = probe
+          owner.probe = probe
+          setEnvironment(scene, group, probe)
           waiting = false
         })
         .catch(() => {
           if (group !== owner) return
-          scene.environment = group.environment
+          setEnvironment(scene, group, group.environment)
           waiting = false
         })
     }
     time = buildCourse(group, software, track)
-    animate = { lido: addScenery, caldera: addCaldera, nami: addNami }[track.id](group, track)
-    if (!software) scene.environment = group.environment
+    weather = night ? wetWeather(group, track, software) : null
+    reflections = night ? wetReflections(group, track, software) : null
+    animate = night
+      ? addNami(group, track, reflections.source)
+      : (desert ? addCaldera : addScenery)(group, track)
+    mirror = night ? wetMirrors(group, track) : null
+    if (!software) setEnvironment(scene, group, group.environment)
     scene.environmentIntensity = group.environmentIntensity
     if (scene.fog) {
       scene.fog.color.copy(group.fog.color)
@@ -81,11 +106,24 @@ export function createStage(scene, skyLight, sun, software) {
     else if (desert) direction.set(-32, 24, -28)
     else direction.set(-28, 48, 26)
   }
-  function update(dt, focus) {
+  function update(dt, focus, camera, race, me, scale = 1) {
     time.value += dt
     animate?.(time.value, dt)
     sun.target.position.copy(focus)
     sun.position.copy(direction).add(focus)
+    if (reflections) {
+      reflections.update(camera, race, me, scale)
+      weather.update(time.value, camera, race, me, scale)
+      mirror(time.value, camera, me, scale)
+      const garage = !race && camera
+      skyLight.intensity = garage ? 1.93 : 1.49
+      sun.intensity = garage ? 2.14 : 1.27
+      if (garage) {
+        sun.position.subVectors(camera.position, focus).multiplyScalar(5)
+        sun.position.y += 25
+        sun.position.add(focus)
+      }
+    }
   }
   return {
     select,

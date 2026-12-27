@@ -159,7 +159,7 @@ function mirrorBridge(b, track) {
     }
 }
 
-function lamps(b, track) {
+function lamps(b, track, source) {
   const { beam, drum, box, halo } = b
   b.zone('Harbour lights')
   for (const side of [-1, 1])
@@ -182,18 +182,34 @@ function lamps(b, track) {
       beam(f(x * 0.51, y + 0.78, 0), f(x, y + 0.78, 0), 0.28, 0x8998a9)
       box(f(x, y + 0.76, 0), 1.7, 0.29, 0.63, 0x4a5064, p.heading)
       box(f(x, y + 0.56, 0), 1.52, 0.17, 0.59, light, p.heading, 'flat', 3.2)
+      source?.(f(x, y + 0.56, 0), accent === amber ? 0xffb562 : 0x62caff, 1.33, 1.86)
       halo(f(x, y + 0.56, 0.38), 8, 8, accent, p.heading, 1.08)
       halo(f(x, y + 0.56, 0.4), 12, 1.2, light, p.heading, 1.15)
     }
 }
 
-export function addNami(group, track) {
+export function addNami(group, track, source) {
   const b = shipyard(group)
   const clear = clearance(track)
   const rand = seeded(2418)
   piers(b, track)
   mirrorBridge(b, track)
-  lamps(b, track)
+  lamps(b, track, source)
+  if (source) {
+    // Reuse the city lights' positions as the districts are built. Skip
+    // small beacons, lights at sea level and the lights on distant roofs.
+    const halo = b.halo
+    b.halo = (p, w, h, color, heading, gain = 1) => {
+      halo(p, w, h, color, heading, gain)
+      if (w >= 5 && p[1] > 6 && p[1] < 32)
+        source(p, color, Math.min(4.6, w * 0.29), h > 9 ? 1.28 : 0.83 * gain)
+    }
+    for (const station of [57, 162]) {
+      source(at(track, station, 0, 14), aqua, 5, 1.16)
+      for (const sign of [-1, 1])
+        source(at(track, station, sign * 10.9, 14), sign > 0 ? aqua : 0x8281ff, 1.42, 1.8)
+    }
+  }
   port(b, clear, rand)
   skyline(b, rand, clear)
   residential(b, track, rand, clear)
