@@ -1,0 +1,183 @@
+import * as T from 'three'
+import { groundLight } from './caldera-light.js'
+
+// Use linear colour and hard faces on steelwork, continuous normal strips
+// on the cliffs. One growable typed buffer per cell keeps the staging
+// footprint independent of the number of authored features on the route.
+const palette = new Map()
+export class Batch {
+  count = 0
+  used = 0
+  capacity = 0
+  seams = []
+  grow() {
+    this.capacity = this.capacity ? this.capacity * 2 : 128
+    const more = (old, stride, Type = Float32Array) => {
+      const next = new Type(this.capacity * stride)
+      if (old) next.set(old)
+      return next
+    }
+    this.positions = more(this.positions, 3)
+    this.colors = more(this.colors, 3)
+    this.uvs = more(this.uvs, 2)
+    this.indices = more(this.indices, 6, this.capacity <= 65535 ? Uint16Array : Uint32Array)
+  }
+  vertex(point, rgb, shade = 1, u = 0, v = 0) {
+    if (this.count === this.capacity) this.grow()
+    const i = this.count++,
+      p = i * 3
+    this.positions[p] = point[0]
+    this.positions[p + 1] = point[1]
+    this.positions[p + 2] = point[2]
+    this.uvs[i * 2] = u
+    this.uvs[i * 2 + 1] = v
+    let c = palette.get(rgb)
+    if (!c) {
+      c = new T.Color(rgb)
+      palette.set(rgb, c)
+    }
+    this.colors[p] = c.r * shade
+    this.colors[p + 1] = c.g * shade
+    this.colors[p + 2] = c.b * shade
+    return i
+  }
+  repeat(index, u, v) {
+    if (this.count === this.capacity) this.grow()
+    const i = this.count++,
+      p = index * 3
+    this.positions.copyWithin(i * 3, p, p + 3)
+    this.colors.copyWithin(i * 3, p, p + 3)
+    this.uvs[i * 2] = u
+    this.uvs[i * 2 + 1] = v
+    this.seams.push(index, i)
+    return i
+  }
+  triangle(a, b, c) {
+    this.indices[this.used++] = a
+    this.indices[this.used++] = b
+    this.indices[this.used++] = c
+  }
+  quad(a, b, c, d) {
+    this.triangle(a, b, c)
+    this.triangle(a, c, d)
+  }
+  join(a, b) {
+    for (let i = 1; i < a.length; i++) this.quad(a[i - 1], a[i], b[i], b[i - 1])
+  }
+  face(points, rgb, shade = 1, uv) {
+    const first = this.count
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i]
+      const u = uv ? uv[i * 2] : p[0] / 8 + p[2] / 7
+      const v = uv ? uv[i * 2 + 1] : p[1] / 6 + p[2] / 18
+      const index = this.vertex(p, rgb, Array.isArray(shade) ? shade[i] : shade, u, v)
+      if (i >= 2) this.triangle(first, index - 1, index)
+    }
+  }
+  build(group, material, label, cast) {
+    if (!this.used) return
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.BufferAttribute(this.positions.slice(0, this.count * 3), 3))
+    g.setAttribute('uv', new T.BufferAttribute(this.uvs.slice(0, this.count * 2), 2))
+    if (material.vertexColors)
+      g.setAttribute('color', new T.BufferAttribute(this.colors.slice(0, this.count * 3), 3))
+    if (material.aoMap?.channel === 1) {
+      const uv = new Float32Array(this.count * 2)
+      for (let i = 0, j = 0; i < this.count * 3; i += 3) {
+        uv[j++] = (this.positions[i] + 150) / 768
+        uv[j++] = (this.positions[i + 2] + 430) / 768
+      }
+      g.setAttribute('uv1', new T.BufferAttribute(uv, 2))
+    }
+    g.setIndex(new T.BufferAttribute(this.indices.slice(0, this.used), 1))
+    if (!material.isMeshBasicMaterial) {
+      g.computeVertexNormals()
+      const normal = g.getAttribute('normal'),
+        temp = new T.Vector3(),
+        right = new T.Vector3()
+      for (let i = 0; i < this.seams.length; i += 2) {
+        const a = this.seams[i],
+          b = this.seams[i + 1]
+        temp.fromBufferAttribute(normal, a).add(right.fromBufferAttribute(normal, b)).normalize()
+        normal.setXYZ(a, temp.x, temp.y, temp.z)
+        normal.setXYZ(b, temp.x, temp.y, temp.z)
+      }
+    }
+    g.computeBoundingSphere()
+    g.computeBoundingBox()
+    if (material.displacementMap) {
+      g.boundingSphere.radius += material.displacementScale
+      g.boundingBox.expandByScalar(material.displacementScale)
+    }
+    const mesh = new T.Mesh(g, material)
+    mesh.name = 'Caldera · ' + label
+    mesh.castShadow = cast
+    mesh.receiveShadow = !material.isMeshBasicMaterial
+    if (label === 'umbra') mesh.renderOrder = -2
+    group.add(mesh)
+    return mesh
+  }
+}
+
+const span = { earth: 174, rock: 154, fault: 154, brush: 92, talus: 93, skin: 114, umbra: 110 }
+const range = { earth: 390, brush: 125, talus: 135, skin: 147, timber: 255, umbra: 148, glow: 120 }
+
+// Keep the horizon and tall landmarks. Cull fine ground cover, lamps
+// and local contact decals by their nearest extent, never the centroid.
+export function batches(group, materials) {
+  const tiles = new Map()
+  function batch(label, x = 0, z = 0, cast = false) {
+    const width = span[label] || 229
+    const key =
+      label + '/' + Number(cast) + '/' + Math.floor((x + 115) / width) + '/' + Math.floor((z + 53) / width)
+    let tile = tiles.get(key)
+    if (!tile) {
+      tile = { label, cast, mesh: new Batch() }
+      tiles.set(key, tile)
+    }
+    return tile.mesh
+  }
+  function build(track) {
+    if (track) groundLight(tiles, batch, track)
+    const local = []
+    for (const { label, cast, mesh } of tiles.values()) {
+      const m = mesh.build(group, materials[label], label, cast)
+      if (!m || !track) continue
+      if (label === 'rock' || label === 'fault') {
+        m.material = m.material.clone()
+        m.material.emissive.setHex(0x425378)
+        m.material.emissiveIntensity = 0.014
+        m.userData.mesa = true
+      }
+      m.userData.range = range[label] || 0
+      local.push(m)
+    }
+    tiles.clear()
+    palette.clear()
+    const frustum = new T.Frustum(),
+      matrix = new T.Matrix4()
+    return function cull(camera, scale = 1) {
+      if (!camera?.isPerspectiveCamera) return
+      camera.updateMatrixWorld()
+      matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth)
+      const factor = scale < 0.8 ? 0.72 : 1
+      for (const m of local) {
+        const box = m.geometry.boundingBox
+        const distance = m.userData.range
+        m.visible =
+          (!distance || box.distanceToPoint(camera.position) < distance * factor) &&
+          (frustum.intersectsBox(box) || (m.castShadow && box.distanceToPoint(camera.position) < 72))
+        // In-scatter a cool sky colour on the mesas beyond the warm
+        // wash. The sky itself supplies the final, sunlit haze.
+        if (m.visible && m.userData.mesa) {
+          const d = box.distanceToPoint(camera.position)
+          const a = 1 - Math.exp(-d * d * 0.000033)
+          m.material.color.setRGB(1 - 0.59 * a, 1 - 0.39 * a, 1 - 0.16 * a)
+          m.material.emissiveIntensity = 0.014 + 1.17 * a
+        }
+      }
+    }
+  }
+  return { batch, build }
+}

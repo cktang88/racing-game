@@ -1,0 +1,50 @@
+TURBOLIDO / CALDERA RUN
+------------------------
+Surface and leaf samples adapted from Poly Haven.
+CC0 1.0 Universal (public domain dedication)
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The following texture sets were regraded, resized and encoded as WebP.
+Each stem can include albedo, a normal map (-n), packed ambient occlusion,
+roughness and metallic data (-arm), and terrain relief (-h). Scrub uses
+individual cropped, masked leaves mixed with original illustrations.
+
+ochre | Marble Cliff 03
+Amal Kumar
+https://polyhaven.com/a/marble_cliff_03
+
+seam | Dry Riverbed Rock
+Amal Kumar
+https://polyhaven.com/a/dry_riverbed_rock
+
+plate | Rock Face 03
+Dario Barresi (photography), Rico Cilliers (processing)
+https://polyhaven.com/a/rock_face_03
+
+wash | Dry Ground Rocks
+Rob Tuytel
+https://polyhaven.com/a/dry_ground_rocks
+
+oxide | Rusty Metal 02
+Rob Tuytel
+https://polyhaven.com/a/rusty_metal_02
+
+timber | Weathered Plank Siding
+Dimitrios Savva
+https://polyhaven.com/a/weathered_plank_siding
+
+siding | Worn Corrugated Iron
+Jenelle van Heerden (processing), Dimitrios Savva (photography)
+https://polyhaven.com/a/worn_corrugated_iron
+
+scrub | Shrub 02
+Rico Cilliers
+https://polyhaven.com/a/shrub_02
+
+scrub | Shrub 04
+Rico Cilliers
+https://polyhaven.com/a/shrub_04
+
+The wind, dust and exhaust atlas was generated for this circuit.
+No production textures are sampled from racing games or reference photos.

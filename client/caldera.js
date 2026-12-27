@@ -1,6 +1,10 @@
+import { basinAir } from './caldera-air.js'
+import { rockfall } from './caldera-scree.js'
+import { badlandsPlants } from './caldera-botany.js'
 import * as T from 'three'
 import { HALF_WIDTH, CUT_WIDTH } from '../shared/track.js'
 import { calderaMaterials, randomSource } from './caldera-materials.js'
+import { Batch, batches } from './caldera-batch.js'
 import { addMineworks } from './caldera-mine.js'
 
 const { sin, cos, abs, PI, hypot } = Math
@@ -17,179 +21,6 @@ function frame({ x, y, z, heading }, offset = 0) {
   const s = sin(heading + offset),
     c = cos(heading + offset)
   return (u, h, d = 0) => [x + c * u + s * d, y + h, z + s * u - c * d]
-}
-
-// The scenery uses a finite palette. Decode each sRGB swatch once rather
-// than running the colour-space conversion for every beam corner.
-const palette = new Map()
-class Batch {
-  positions = []
-  uvs = []
-  colors = []
-  indices = []
-  seams = []
-  vertex([x, y, z], rgb, shade = 1, u = 0, v = 0) {
-    const i = this.positions.length / 3
-    this.positions.push(x, y, z)
-    this.uvs.push(u, v)
-    let c = palette.get(rgb)
-    if (!c) {
-      c = new T.Color(rgb)
-      palette.set(rgb, c)
-    }
-    this.colors.push(c.r * shade, c.g * shade, c.b * shade)
-    return i
-  }
-  repeat(index, u, v) {
-    const i = this.positions.length / 3
-    const p = index * 3
-    this.positions.push(this.positions[p], this.positions[p + 1], this.positions[p + 2])
-    this.colors.push(this.colors[p], this.colors[p + 1], this.colors[p + 2])
-    this.uvs.push(u, v)
-    this.seams.push([index, i])
-    return i
-  }
-  quad(a, b, c, d) {
-    this.indices.push(a, b, c, a, c, d)
-  }
-  join(a, b) {
-    for (let i = 1; i < a.length; i++) this.quad(a[i - 1], a[i], b[i], b[i - 1])
-  }
-  face(points, rgb, shade = 1, uv) {
-    let first
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i]
-      const u = uv ? uv[i * 2] : p[0] / 8 + p[2] / 7
-      const v = uv ? uv[i * 2 + 1] : p[1] / 6 + p[2] / 18
-      const index = this.vertex(p, rgb, Array.isArray(shade) ? shade[i] : shade, u, v)
-      if (i === 0) first = index
-      if (i >= 2) this.indices.push(first, index - 1, index)
-    }
-  }
-  build(group, material, label, cast) {
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(this.uvs, 2))
-    g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3))
-    if (material.aoMap) {
-      const uv = new Float32Array((this.positions.length / 3) * 2)
-      for (let i = 0, j = 0; i < this.positions.length; i += 3) {
-        uv[j++] = (this.positions[i] + 150) / 768
-        uv[j++] = (this.positions[i + 2] + 430) / 768
-      }
-      g.setAttribute('uv1', new T.BufferAttribute(uv, 2))
-    }
-    g.setIndex(this.indices)
-    g.computeVertexNormals()
-    const normal = g.getAttribute('normal'),
-      temp = new T.Vector3(),
-      right = new T.Vector3()
-    for (const [a, b] of this.seams) {
-      temp.fromBufferAttribute(normal, a).add(right.fromBufferAttribute(normal, b)).normalize()
-      normal.setXYZ(a, temp.x, temp.y, temp.z)
-      normal.setXYZ(b, temp.x, temp.y, temp.z)
-    }
-    g.computeBoundingSphere()
-    const mesh = new T.Mesh(g, material)
-    mesh.name = 'Caldera · ' + label
-    mesh.castShadow = cast
-    mesh.receiveShadow = !material.isMeshBasicMaterial
-    group.add(mesh)
-  }
-}
-
-// Project the cliffs onto the basin along the stage sun (-32,24,-28).
-// A small CPU depth buffer is sufficient for the broad colour of bounced
-// light under the outcrops. Dispose it before the first rendered frame.
-// The moving shadow map still handles close bridge and arch silhouettes.
-function bakeCliffShade(tiles) {
-  const size = 640
-  const depth = new Float32Array(size * size).fill(-100)
-  const projectX = (x, y) => 0.58 * (x + (32 / 24) * y + 220)
-  const projectZ = (z, y) => 0.58 * (z + (28 / 24) * y + 500)
-  for (const { label, cast, mesh } of tiles.values()) {
-    if (label !== 'rock' || cast) continue
-    const p = mesh.positions,
-      ix = mesh.indices
-    for (let i = 0; i < ix.length; i += 3) {
-      const a = 3 * ix[i],
-        b = 3 * ix[i + 1],
-        c = 3 * ix[i + 2]
-      const h = p[a + 1],
-        hu = p[b + 1],
-        hv = p[c + 1]
-      const x = projectX(p[a], h),
-        z = projectZ(p[a + 2], h)
-      const xu = projectX(p[b], hu),
-        zu = projectZ(p[b + 2], hu)
-      const xv = projectX(p[c], hv),
-        zv = projectZ(p[c + 2], hv)
-      const ux = xu - x,
-        uz = zu - z,
-        vx = xv - x,
-        vz = zv - z
-      const det = ux * vz - uz * vx
-      if (abs(det) < 0.2) continue
-      const x0 = Math.max(0, Math.ceil(Math.min(x, xu, xv)))
-      const x1 = Math.min(size - 1, Math.max(x, xu, xv))
-      const z0 = Math.max(0, Math.ceil(Math.min(z, zu, zv)))
-      const z1 = Math.min(size - 1, Math.max(z, zu, zv))
-      for (let j = z0; j <= z1; j++) {
-        for (let k = x0; k <= x1; k++) {
-          const u = ((k - x) * vz - (j - z) * vx) / det
-          const v = ((j - z) * ux - (k - x) * uz) / det
-          if (u >= 0 && v >= 0 && u + v <= 1) {
-            const pos = k + size * j
-            depth[pos] = Math.max(depth[pos], h + (hu - h) * u + (hv - h) * v)
-          }
-        }
-      }
-    }
-  }
-  for (const { label, mesh } of tiles.values()) {
-    if (label !== 'rock' && label !== 'earth' && label !== 'brush' && label !== 'hardware') continue
-    const p = mesh.positions,
-      c = mesh.colors
-    for (let i = 0; i < p.length; i += 3) {
-      const y = p[i + 1],
-        u = Math.round(projectX(p[i], y)),
-        v = Math.round(projectZ(p[i + 2], y))
-      if (u < 1 || u >= size - 1 || v < 1 || v >= size - 1) continue
-      const k = u + v * size
-      let shade = 0
-      for (let j = k - size; j <= k + size; j += size) {
-        shade += clamp((depth[j] - y - 2.5) * 0.15)
-        shade += clamp((depth[j - 1] - y - 2.5) * 0.15)
-        shade += clamp((depth[j + 1] - y - 2.5) * 0.15)
-      }
-      shade /= 9
-      c[i] *= 1 - 0.55 * shade
-      c[i + 1] *= 1 - 0.47 * shade
-      c[i + 2] *= 1 - 0.16 * shade
-    }
-  }
-}
-
-// Cull whole neighborhoods. Group close shadow casters separately from
-// mesas, brush and desert floor so the latter skip the sun's depth pass.
-function batches(group, materials) {
-  const tiles = new Map()
-  function batch(label, x = 0, z = 0, cast = false) {
-    const width = label === 'rock' ? 178 : 238
-    const key =
-      label + '/' + Number(cast) + '/' + Math.floor((x + 110) / width) + '/' + Math.floor((z + 48) / width)
-    let tile = tiles.get(key)
-    if (!tile) {
-      tile = { label, cast, mesh: new Batch() }
-      tiles.set(key, tile)
-    }
-    return tile.mesh
-  }
-  function build(shade = false) {
-    if (shade) bakeCliffShade(tiles)
-    for (const { label, cast, mesh } of tiles.values()) mesh.build(group, materials[label], label, cast)
-  }
-  return { batch, build }
 }
 
 // Cache nearby samples of every ribbon including the separate elevations
@@ -278,10 +109,10 @@ function viaduct(s) {
 }
 
 function desertFloor(batch, road) {
-  const step = 6,
+  const step = 4,
     x0 = -119,
     z0 = -427,
-    n = 120
+    n = 180
   const edges = Array.from({ length: n + 1 }, (_, i) => i * step)
   for (let d = 10; d <= 640; d *= 2) {
     edges.unshift(edges[0] - d)
@@ -293,7 +124,7 @@ function desertFloor(batch, road) {
     const rolling = 5 * sin(0.036 * x + 0.013 * z) + 5 * sin(0.071 * z) + 2 * cos(0.14 * x - 0.059 * z)
     const dunes = 1.35 * (sin(x * 0.24 + z * 0.12) + cos(z * 0.18 - x * 0.039))
     const { d, near } = road(x, z)
-    const basin = 1 + rolling + dunes + rand()
+    const basin = 1 + rolling + dunes + 0.68 * rand()
     if (!near) return [basin, 1, d]
     // When both decks climb above the wash keep one common grade below.
     const y = near.y - (near.route === 2 ? 5 : 0)
@@ -301,16 +132,21 @@ function desertFloor(batch, road) {
     const relief = smooth((d - 2) / 18)
     const bank = y - 0.95 - bridge * (Math.max(0, y) * 0.66 + 3.5)
     const slope = mix(bank, basin, smooth((d - 3) / 42))
-    const sand = relief * (5 + 2.5 * cos(x * 0.113 - 0.082 * z) + 1.9 * rand())
-    const level = slope + sand - 0.65 * smooth((5.5 - d) / 6)
+    const alluvium = 0.41 * sin(x * 0.36 + z * 0.13) + 0.39 * cos(z * 0.47 - x * 0.19)
+    const sand =
+      relief * (1 - smooth((d - 32) / 16)) * (6 + 2.5 * cos(x * 0.113 - 0.082 * z) + 1.04 * rand() + alluvium)
+    const apron =
+      smooth((d - 4.1) / 5.7) *
+      smooth((21 - d) / 8) *
+      (1.17 + 0.86 * cos(0.13 * z - 0.19 * x) + 0.51 * alluvium)
+    const level = slope + sand + apron - 0.65 * smooth((5.5 - d) / 6)
     const occlusion =
       (0.49 + 0.51 * smooth((d + 1.5) / 8)) * (near.route === 1 && near.s > 302 && near.s < 398 ? 0.28 : 1)
     return [level, occlusion * (1 - 0.24 * bridge), d]
   }
-  // Share vertices across neighbouring cells, including the skirt at the
-  // horizon. One indexed surface keeps slope normals continuous at the seams.
-  const floor = batch('earth')
-  let last
+  // Keep the same continuous height and tint at sector edges. A fine
+  // central lattice slopes into progressively coarser outer washes.
+  const terrain = []
   for (const dz of edges) {
     const row = []
     for (const dx of edges) {
@@ -318,13 +154,30 @@ function desertFloor(batch, road) {
         z = z0 + dz
       const [y, ao, d] = height(x, z)
       if (dx >= 0 && dx <= n * step && dz >= 0 && dz <= n * step) elev[dx / step + ((n + 1) * dz) / step] = y
-      const grit = 0.91 + rand() * 0.13 + sin(0.11 * x - 0.15 * z) * 0.07
-      const tint = d < 9 ? 0xffc58b : d < 23 ? 0xf8b47b : 0xe89c6c
-      row.push(floor.vertex([x, y, z], tint, grit * ao, x / 8, z / 8))
+      const grit = 0.78 + 0.21 * rand() + 0.108 * sin(0.15 * x - 0.14 * z)
+      const tint = d < 7 ? 0xd7ae8e : d < 19 ? 0xe59f71 : d < 32 ? 0xdc926d : 0xb37669
+      row.push([[x, y, z], tint, grit * ao, x / 10, z / 10])
     }
-    if (last) floor.join(row, last)
-    last = row
+    terrain.push(row)
   }
+  const cells = edges.length - 1,
+    outer = (cells - n) / 2
+  const breaks = [0, outer]
+  for (let i = 30; i <= n; i += 30) breaks.push(i + outer)
+  breaks.push(cells)
+  for (let j = 1; j < breaks.length; j++)
+    for (let i = 1; i < breaks.length; i++) {
+      const left = breaks[i - 1],
+        top = breaks[j - 1]
+      const floor = batch('earth', x0 + edges[left], z0 + edges[top])
+      let last
+      for (let v = top; v <= breaks[j]; v++) {
+        const row = []
+        for (let u = left; u <= breaks[i]; u++) row.push(floor.vertex(...terrain[v][u]))
+        if (last) floor.join(row, last)
+        last = row
+      }
+    }
   // Ground props sit on the same two triangles used by the renderer.
   return (x, z) => {
     const gx = (x - x0) / step,
@@ -382,6 +235,22 @@ const needle = [
   [0.99, 0.38, 1],
   [1, 0.29, 1]
 ]
+// Slender fins weathered along vertical joints. The faces around
+// Eagle Ridge rise from the same buried slab at different heights.
+const fin = [
+  [0, 1, 0.44],
+  [0.28, 0.98, 0.66],
+  [0.42, 0.86, 0.71],
+  [0.49, 0.76, 0.43],
+  [0.52, 0.78, 0.85],
+  [0.69, 0.61, 0.95],
+  [0.72, 0.49, 0.53],
+  [0.74, 0.52, 0.89],
+  [0.85, 0.49, 0.87],
+  [0.92, 0.475, 1],
+  [0.974, 0.423, 0.89],
+  [1, 0.34, 1.03]
+]
 const balanced = [
   [0, 1, 0.49],
   [0.3, 0.75, 0.9],
@@ -392,8 +261,8 @@ const balanced = [
   [0.58, 0.46, 0.92],
   [0.62, 0.37, 0.58],
   [0.65, 0.46, 0.65],
-  [0.69, 0.38, 0.36],
-  [0.73, 0.39, 0.45],
+  [0.69, 0.42, 0.36],
+  [0.73, 0.43, 0.45],
   [0.76, 0.66, 0.58],
   [0.78, 0.69, 0.8],
   [0.85, 0.77, 0.84],
@@ -413,74 +282,105 @@ const caprock = [
   [0.72, 0.36, 0.33],
   [0.76, 0.41, 0.68],
   [0.79, 0.35, 0.41],
-  [0.83, 0.48, 0.31],
+  [0.83, 0.54, 0.31],
   [0.84, 0.71, 0.65],
   [0.89, 0.79, 0.79],
-  [0.94, 0.87, 0.96],
-  [0.98, 0.81, 1],
+  [0.94, 0.79, 0.96],
+  [0.98, 0.76, 1],
   [1, 0.73, 1]
 ]
-const tints = [0xf2a168, 0xde8153, 0xfba664, 0xf5af78, 0xda784e, 0xf1985f, 0xee955a]
+const tints = [0xecac83, 0xa36f65, 0xc38169, 0xc0896e, 0xb6614b, 0xd38d76, 0xdb875d]
 
 function formationBuilder(batch, road, shade) {
-  const rand = randomSource(74137)
   // Radii are maximum extents across the rotated local frame. The joint
   // displacement and apron taper are reduced at the edge of a road cut.
   return function mesa(x, z, rx, rz, top, angle = 0, profile = bench, segments = 21, base = -12) {
+    const rand = randomSource(74137 + Math.floor(x * 17436 + z * 26942))
     const mx = cos(angle),
       mz = sin(angle),
       raised = top - base
     const phase = rand() * TAU,
-      intensity = 0.63 + 0.22 * rand()
+      twist = rand() * TAU
+    const power = 0.85 + 0.35 * rand()
+    const tilt = 0.026 + 0.034 * rand()
+    const intensity = 0.56 + 0.28 * rand()
+    const large = rx > 34 || rz > 44
+    if (large) segments = Math.max(30, segments)
+    else if (profile === bench) segments = Math.max(20, segments)
     const tint = tints[Math.floor(tints.length * rand())]
-    const stone = batch('rock', x, z)
+    const stone = batch(profile === bench && sin(x * 0.136 + z * 0.21) > 0.01 ? 'fault' : 'rock', x, z)
+    const balancedRock = profile === caprock || profile === balanced
+    const lidColor = sin(x + z * 0.116) > 0.2 ? 0xe8c7ad : 0xe8ad84
     shade(x, z, rx * 1.15, rz * 1.15, 0.76)
     const columns = []
     const squircle = k => Math.sign(k) * abs(k) ** intensity
     let length = 0
     for (let i = 0; i < segments; i++) {
-      const a = (TAU * (i + rand() * 0.5)) / segments
-      const groove = rand() < 0.22
+      const a = (TAU * (i + rand() * 0.55)) / segments
+      const groove = rand() < 0.21
       const r =
-        0.96 + 0.07 * cos(3 * a + phase) + 0.055 * sin(7 * a - phase) - 0.09 * rand() - (groove ? 0.19 : 0)
+        0.958 + 0.093 * cos(3 * a + phase) + 0.072 * sin(7 * a - phase) - 0.054 * rand() - (groove ? 0.19 : 0)
       const u = rx * squircle(cos(a)) * r,
         v = rz * squircle(sin(a)) * r
       const dx = mx * u - mz * v,
         dz = mz * u + mx * v
       const { d, near } = road(x + dx, z + dz)
-      const shrink = near && d < 5 ? Math.min(0.55, (5 - d) / hypot(dx, dz)) : 0
-      const column = {
+      const shrink = near && d < 6 ? Math.min(0.61, (6 - d) / hypot(dx, dz)) : 0
+      // Pools and vertical runnels alternate along the same fracture line.
+      // One whole bed can be worn away at a wet corner of a mesa.
+      columns.push({
         a,
         dx: dx * (1 - shrink),
         dz: dz * (1 - shrink),
-        ao: (groove ? 0.49 : 0.91) + 0.15 * rand(),
-        warp: rand() * 0.018
-      }
-      columns.push(column)
+        ao: (groove ? 0.45 : 0.88) + 0.17 * rand(),
+        warp: 0.027 * (rand() - 0.5),
+        stain: sin(4 * a + phase) + 0.69 * sin(7 * a - twist),
+        shear: 0.5 * rand() + 0.49 * cos(3 * a - twist),
+        wear: rand() * 0.92 + 0.27 * sin(6 * a + twist)
+      })
     }
     columns.push(columns[0])
     for (let i = 1; i <= segments; i++) {
       const a = columns[i - 1],
         b = columns[i]
+      a.distance = length
       length += hypot(b.dx - a.dx, b.dz - a.dz)
     }
-    const repeats = Math.max(1, Math.round(length / 20))
+    const repeats = Math.max(1, Math.round(length / 22))
     let last
-    for (const [h, width, shade] of profile) {
+    for (const [fraction, width, occlusion] of profile) {
       const row = []
+      const h = fraction ** power
       for (let i = 0; i < segments; i++) {
-        const { a, dx, dz, ao, warp } = columns[i]
-        const ledge = 0.035 * sin(a + phase) + 0.013 * cos(3 * a + h * 3) + warp
-        const y = base + (h + ledge) * raised
-        const r = width * (1 + 0.025 * sin(5 * a + 8 * h + phase) + 0.04 * (rand() - 0.5))
-        const px = x + dx * r,
-          pz = z + dz * r
-        const crown = h >= 0.95,
-          root = h < 0.4
-        const color = crown ? 0xffbc83 : root ? 0xce7253 : h >= 0.68 && h < 0.78 ? 0xffca8f : tint
-        const light = ao * shade * (0.95 + 0.17 * rand())
-        const u = (repeats * i) / segments,
-          v = y / 10 + 0.05 * sin(a * 3 + phase) + 0.012 * sin(7 * a + h)
+        const { a, dx, dz, ao, warp, wear, shear, stain } = columns[i]
+        const dip =
+          (tilt * sin(a + phase) + 0.018 * cos(3 * a + h * 3) + warp) *
+          (balancedRock ? 0.53 : profile === fin ? 0.38 : 1)
+        const bed = h + (profile === fin ? 0.009 : 0.029) * sin(h * 6.38 + twist) * shear
+        const y = base + (bed + dip) * raised
+        const relief = 0.052 * sin(5 * a + 8 * h + phase) + 0.062 * cos(2 * a - h * 11 + twist)
+        const bowl = 0.13 * wear * Math.max(0, cos(16 * h + twist + 2 * a))
+        const ledge = width * (1 + relief - bowl + 0.031 * (rand() - 0.5))
+        const chisel = (1 - occlusion) * 0.18 * shear
+        const r = ledge + chisel
+        const rake = h * h * (balancedRock ? 0.045 : 0.054)
+        const px = x + dx * r + rx * rake * cos(twist),
+          pz = z + dz * r + rz * rake * sin(twist)
+        const layer = fraction > 0.955 || fraction === 0.78 || fraction === 0.84
+        const stripped = h < 0.43 || stain < -0.9
+        const packed = fraction < 0.71 && fraction > 0.62
+        const color = layer
+          ? lidColor
+          : stripped
+            ? stain < -0.9
+              ? 0x815a5e
+              : 0xb27868
+            : packed
+              ? 0xd6a989
+              : tint
+        const light = ao * mix(occlusion, 1, 0.21 * wear) * (0.9 + 0.19 * rand())
+        const u = (repeats * columns[i].distance) / length,
+          v = y / 15 + 0.09 * sin(a * 3 + phase) + 0.14 * sin(a + phase) + 0.037 * cos(5 * a + 3 * h)
         row.push(stone.vertex([px, y, pz], color, light, u, v))
       }
       const i = row[0]
@@ -488,8 +388,16 @@ function formationBuilder(batch, road, shade) {
       if (last) stone.join(row, last)
       last = row
     }
-    const center = stone.vertex([x, top + raised * 0.019, z], 0xffb877, 1, 0, 0)
-    for (let i = 1; i < last.length; i++) stone.indices.push(last[i], last[i - 1], center)
+    // Unwrap the exposed crown separately to preserve its grain as it
+    // turns through ninety degrees from the upright sandstone beds.
+    const center = stone.vertex([x, top + raised * 0.02, z], lidColor, 0.97, x / 15, z / 15)
+    let prev
+    for (const index of last) {
+      const j = index * 3
+      const i = stone.repeat(index, stone.positions[j] / 15, stone.positions[j + 2] / 15)
+      if (prev !== undefined) stone.triangle(i, prev, center)
+      prev = i
+    }
   }
 }
 
@@ -506,7 +414,7 @@ function escarpments(mesa, track) {
     [495, 130, 87, 117, 77, -0.33],
     [316, 371, 176, 91, 96, -0.08],
     [137, 347, 91, 75, 50, 0.25],
-    [-140, 230, 97, 113, 99, 0.53],
+    [-140, 230, 97, 113, 86, 0.53],
     [-188, -49, 111, 130, 74, -0.17],
     [89, -143, 67, 92, 71, -0.18],
     [162, -197, 47, 68, 57, -0.22],
@@ -550,9 +458,39 @@ function escarpments(mesa, track) {
     [143, -148, 14, 89],
     [128, -116, 13, 102],
     [32, 106, 16, 64],
-    [41, 118, 13, 78]
+    [41, 118, 13, 78],
+    [373, -247, 13, 51],
+    [387, -247, 7, 44],
+    [414, -137, 11, 55],
+    [403, -194, 8, 46],
+    [436, 61, 16, 79],
+    [416, 62, 12, 71],
+    [412, 77, 11, 62],
+    [438, 95, 17, 67],
+    [428, 115, 15, 68],
+    [460, 139, 20, 74],
+    [452, 154, 12, 60],
+    [234, 86, 13, 53],
+    [164, 42, 13, 47]
   ])
     mesa(x, z, r, r * 1.12, h, 0.12, needle, 17)
+  for (const [x, z, r, h] of [
+    [237, 72, 8, 48],
+    [241, 80, 8, 51],
+    [248, 91, 8, 52],
+    [220, 82, 7, 36],
+    [216, 77, 9, 44],
+    [225, 88, 8, 43],
+    [176, 38, 7, 46],
+    [170, 32, 5, 38],
+    [407, -246, 11, 54],
+    [409, -258, 9, 60],
+    [423, -244, 8, 62],
+    [427, -249, 7, 72],
+    [435, -258, 7, 53],
+    [439, -262, 6, 47]
+  ])
+    mesa(x, z, r, r * 0.82, h, 0.34, fin, 16)
   for (const [x, z, r, h] of [
     [58, -208, 19, 76],
     [316, -116, 14, 67],
@@ -634,11 +572,19 @@ function stoneSpan(batch, track, mesa, s, skew, scale) {
   const p = track.sample(s),
     place = frame(p, skew),
     stone = batch('rock', p.x, p.z, true)
-  const rings = 24
+  const rings = 36
   let last,
     previous,
     length = 0
-  for (const [x, b, t, width] of windowProfile) {
+  const sections = []
+  for (let i = 1; i < windowProfile.length; i++) {
+    const a = windowProfile[i - 1],
+      b = windowProfile[i]
+    sections.push(a)
+    sections.push(a.map((v, j) => (v + b[j]) * 0.5))
+  }
+  sections.push(windowProfile.at(-1))
+  for (const [x, b, t, width] of sections) {
     const u = x * scale,
       bottom = b * scale,
       top = t * scale
@@ -654,13 +600,28 @@ function stoneSpan(batch, track, mesa, s, skew, scale) {
     for (let i = 0; i < rings; i++) {
       const a = PI / 2 + (TAU * i) / rings
       const erode =
-        0.985 + 0.047 * cos(7 * a + u * 0.15) + 0.059 * sin(5 * a - u * 0.22) + 0.09 * (rand() - 0.5)
+        0.982 + 0.059 * cos(7 * a + u * 0.15) + 0.06 * sin(5 * a - u * 0.22) + 0.06 * (rand() - 0.5)
       const round = q => Math.sign(q) * abs(q) ** 0.72
-      const d = round(cos(a)) * width * erode + 2.6 * sin(0.15 * u)
-      const y = (top + bottom) * 0.5 + round(sin(a)) * erode * (top - bottom) * 0.5
+      const rib = 0.065 * sin(1.31 * u + sin(2 * a)) + 0.093 * cos(0.31 * u + cos(a))
+      const d = round(cos(a)) * width * (erode + rib) + 2.6 * sin(0.15 * u)
+      const y =
+        (top + bottom) * 0.5 +
+        round(sin(a)) * erode * (top - bottom) * 0.5 +
+        0.74 * sin(0.36 * u + sin(a)) +
+        0.46 * cos(0.68 * u + 3 * a)
       const offset = 2.1 * cos(0.115 * y) + sin(a * 3 + u * 0.4) * 0.44
-      const light = 0.43 + 0.59 * smooth((sin(a) + 0.89) * 1.12) + 0.13 * rand()
-      const rgb = sin(a) > 0.73 ? 0xffb46e : y < 8 ? 0xc06c43 : 0xf39258
+      const light = (0.34 + 0.66 * smooth((sin(a) + 0.85) * 1.13) + 0.13 * rand()) * (1 + 1.5 * rib)
+      const lip = sin((y + 1.36 * sin(0.21 * u)) * 0.71)
+      const rgb =
+        sin(a) > 0.73
+          ? 0xeaba97
+          : y < 8
+            ? 0xa9614c
+            : lip < -0.65
+              ? 0xba7157
+              : lip > 0.81
+                ? 0xd89e7a
+                : 0xdd8f6d
       if (i > 0) edge += hypot(y - prevY, d - prevD)
       const texV = mix((top - edge) / 10, 4 - (i * 8) / rings, 0.35 + 0.57 * smooth(-sin(a) * 1.5))
       row.push(stone.vertex(place(u + offset, y, d), rgb, light, texU, texV))
@@ -679,41 +640,12 @@ function stoneSpan(batch, track, mesa, s, skew, scale) {
 
 function addScrub(batch, road, ground, track, shade) {
   const rand = randomSource(412)
-  function plant(x, z, size, slot) {
-    const width = slot === 1 ? 0.64 : 0.5
-    size = Math.min(size, (road(x, z).d - 0.6) / (width + 0.07))
-    shade(x, z, size * 0.74, size * 0.74, 0.85)
-    const y = ground(x, z) - 0.04 * size,
-      brush = batch('brush', x, z)
-    const u = (slot % 2) * 0.5 + 0.003,
-      v = slot < 2 ? 0.503 : 0.003
-    const w = size * width
-    const h = size * (slot === 2 ? 0.74 : 1)
-    const angle = rand() * TAU
-    const brightness = 0.8 + 0.37 * rand()
-    for (let i = 0; i < (slot === 1 ? 3 : 2); i++) {
-      const a = angle + i * (slot === 1 ? PI / 3 : PI / 2)
-      const dx = w * cos(a),
-        dz = w * sin(a),
-        lean = 0.14 * size * (rand() - 0.5)
-      brush.face(
-        [
-          [x - dx, y - 0.1, z - dz],
-          [x + dx, y - 0.1, z + dz],
-          [x + dx + lean, y + h, z + dz],
-          [x - dx + lean, y + h, z - dz]
-        ],
-        0xffefd5,
-        [0.45, 0.45, brightness, brightness],
-        [u, v, u + 0.493, v, u + 0.493, v + 0.493, u, v + 0.493]
-      )
-    }
-  }
+  const { plant, colonies } = badlandsPlants(batch, road, ground, shade)
   function boulder(x, z, r) {
     r = Math.min(r, (road(x, z).d - 0.35) / 1.28)
     shade(x, z, r * 1.65, r * 1.35, 0.91)
     const y = ground(x, z) - r * 0.27
-    const rock = batch('rock', x, z)
+    const rock = batch('talus', x, z)
     const h = r * (0.6 + rand() * 0.7),
       phase = rand() * TAU
     const tone = rand() < 0.33 ? 0xbe7750 : 0xe29762
@@ -738,11 +670,11 @@ function addScrub(batch, road, ground, track, shade) {
     }
     rock.join(middle, bottom)
     rock.join(crown, middle)
-    for (let i = 2; i < 6; i++) rock.indices.push(lid[0], lid[i], lid[i - 1])
+    for (let i = 2; i < 6; i++) rock.triangle(lid[0], lid[i], lid[i - 1])
   }
   function cactus(x, z, size) {
     shade(x, z, size * 0.35, size * 0.35, 0.86)
-    const m = batch('rock', x, z),
+    const m = batch('skin', x, z),
       angle = rand() * TAU
     const place = frame({ x, z, y: ground(x, z) - 0.35, heading: angle })
     const lean = sin(x * 31 + z) * 0.056
@@ -751,8 +683,8 @@ function addScrub(batch, road, ground, track, shade) {
       for (const [u, v, r, bend] of nodes) {
         const row = [],
           light = mix(0.38, 1.15, smooth(v * 1.45))
-        for (let i = 0; i < 10; i++) {
-          const a = (TAU * i) / 10,
+        for (let i = 0; i < 16; i++) {
+          const a = (TAU * i) / 16,
             rib = r * radius * (i % 2 ? 0.94 : 1.06),
             q = cos(a) * rib
           const pos = place(
@@ -760,7 +692,7 @@ function addScrub(batch, road, ground, track, shade) {
             (v - sin(bend) * q) * size,
             sin(a) * rib * size
           )
-          row.push(m.vertex(pos, i % 2 ? 0x90a872 : 0x748f65, light, v * 0.6, i / 10))
+          row.push(m.vertex(pos, i % 2 ? 0x779767 : 0x94b378, light, v * 0.6, i / 16))
         }
         row.push(m.repeat(row[0], v * 0.6, 1))
         if (last) m.join(last, row)
@@ -818,10 +750,11 @@ function addScrub(batch, road, ground, track, shade) {
       else plant(x, z, r, rand() < 0.63 ? 2 : 3)
     }
   }
+  colonies(track)
 }
 
 export function addCaldera(group, track) {
-  const materials = calderaMaterials()
+  const materials = calderaMaterials(group)
   const { batch, build } = batches(group, materials)
   const road = roadField(track),
     ground = desertFloor(batch, road)
@@ -831,10 +764,13 @@ export function addCaldera(group, track) {
   stoneSpan(batch, track, mesa, 119, 0.12, 1.13)
   stoneSpan(batch, track, mesa, 1522, -0.14, 1)
   addScrub(batch, road, ground, track, shade)
+  rockfall(batch, track, road, ground, shade)
   const train = new T.Group()
   const hoist = new T.Group(),
     wheels = new Batch()
-  group.add(train, hoist)
+  const hub = new T.Group(),
+    rotor = new Batch()
+  group.add(train, hoist, hub)
   const cars = batches(train, materials)
   const footing = (x, z) => {
     shade(x, z, 2.1, 2.1, 0.77)
@@ -850,6 +786,8 @@ export function addCaldera(group, track) {
     train,
     cars: cars.batch,
     hoist,
+    hub,
+    rotor,
     wheels
   })
   // The high switchbacks look down past the edge of the world. Low
@@ -861,6 +799,12 @@ export function addCaldera(group, track) {
   mesa(458, 262, 40, 37, 39, -0.35, bench, 15)
   cars.build()
   wheels.build(hoist, materials.hardware, 'sheaves', false)
-  build(true)
-  return update
+  rotor.build(hub, materials.hardware, 'vanes', false)
+  const cull = build(track)
+  const air = basinAir(group, track, frame, ground, materials.dust)
+  return (time, dt, camera, scale) => {
+    update(time)
+    cull(camera, scale)
+    air(time, camera, scale)
+  }
 }

@@ -1,3 +1,4 @@
+import { windPump, hopperTrain } from './caldera-works.js'
 import { randomSource } from './caldera-materials.js'
 
 const ash = 0x303238,
@@ -32,7 +33,19 @@ function beam(mesh, a, b, width, depth, color) {
     end = ends(b)
   for (let j = 0; j < 4; j++) {
     const k = (j + 1) % 4
-    mesh.face([start[j], end[j], end[k], start[k]], color, j === 0 ? 0.57 : j === 2 ? 1 : 0.86)
+    const offset = (a[0] + a[1] + a[2]) * 0.057
+    const u = offset + len / 5,
+      v = offset + (j % 2 ? depth : width) / 5
+    mesh.face([start[j], end[j], end[k], start[k]], color, j === 0 ? 0.57 : j === 2 ? 1 : 0.86, [
+      offset,
+      offset,
+      u,
+      offset,
+      u,
+      v,
+      offset,
+      v
+    ])
   }
   mesh.face(start, color)
   mesh.face(end.reverse(), color)
@@ -85,7 +98,7 @@ function trusses({ track, frame, spans, batch, ground }) {
     for (let s = start; s < end; s += 15) {
       const p = track.sample(s, 0, route),
         here = frame(p)
-      const m = batch('hardware', p.x, p.z)
+      const m = batch('timber', p.x, p.z)
       const next = frame(track.sample(Math.min(s + 15, end), 0, route))
       const color = route ? ochre : iron
       beam(m, here(-width, -1.6), here(width, -1.6), 1.58, 1.36, steel)
@@ -113,10 +126,11 @@ function adit({ track, frame, batch }) {
   const cut = track.cuts[0]
   const pos = s => frame(cut.point(s, 0))
   const m = batch('hardware', 85, -280, true),
+    timber = batch('timber', 85, -280, true),
     rock = batch('rock', 85, -280, true)
-  const lamps = batch('bulbs'),
-    sign = batch('print'),
-    glow = batch('glow')
+  const lamps = batch('bulbs', 85, -280),
+    sign = batch('print', 85, -280),
+    glow = batch('glow', 85, -280)
   const haloUV = [0, 0, 1, 0, 1, 1, 0, 1]
   const rand = randomSource(216)
   const opening = [
@@ -166,7 +180,7 @@ function adit({ track, frame, batch }) {
       const daylight = Math.max(0, 1 - Math.min(s - start, end - s) / 16)
       const lamp = Math.max(0, cos(((s - start) * PI) / 4))
       const power = lamp * (y > 4 && y < 6 ? 0.87 : y < 10 ? 0.12 : 0.32)
-      const light = 0.105 + 0.44 * daylight + 0.059 * rand() + power
+      const light = 0.147 + 0.44 * daylight + 0.059 * rand() + power
       const insideTint = power > 0.15 ? 0xff9960 : daylight > 0.1 ? 0xb37c67 : 0x726674
       bore.push(
         rock.vertex(hf(x + (rand() - 0.5) * 0.44, y + rand() * 0.37), insideTint, light, s / 10, i * 0.26)
@@ -204,7 +218,7 @@ function adit({ track, frame, batch }) {
     const portal = s === start || s === end
     for (const side of [-1, 1]) {
       const sideBeam = (x, y, u, v, width, color) =>
-        beam(m, here(side * x, y), here(side * u, v), width, width, color)
+        beam(width > 0.3 ? timber : m, here(side * x, y), here(side * u, v), width, width, color)
       if (portal || s % 8 === 4) {
         sideBeam(5.08, -2, 5.08, 10.8, portal ? 0.68 : 0.42, portal ? ochre : 0x392d30)
         sideBeam(5, 8.8, 3.5, 10.8, 0.35, portal ? ash : 0x44353b)
@@ -217,8 +231,31 @@ function adit({ track, frame, batch }) {
           beam(m, here(side * 4.43, 4.58, z), here(side * 4.43, 5.06, z), 0.038, 0.046, ash)
         // One angled quad per lamp adds a soft pool of light without an
         // array of real-time shadow casters down the inside of the tunnel.
-        const corner = (a, b) => here(side * (4.36 + a * 0.9), 4.8 + 1.47 * b, -0.43 - a * 1.1)
-        glow.face([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], 0xffaf4e, 1.47, haloUV)
+        const corner = (a, b) => here(side * (4.33 + a * 0.75), 4.8 + 1.29 * b, -0.39 - a * 1.05)
+        glow.face([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], 0xffa959, 1.04, haloUV)
+        // The work lights graze the aggregate at the edge of the deck.
+        // Follow the actual grade, leaving a clean strip at the centre.
+        let prev
+        for (let row = 0; row <= 6; row++) {
+          const v = row / 6,
+            sample = pos(s + (v - 0.5) * 8.4)
+          const points = []
+          for (let column = 0; column <= 4; column++) {
+            const u = column / 4
+            points.push(glow.vertex(sample(side * u * 3.08, 0.019), 0xff974d, 0.293, 0.036 + 0.52 * u, v))
+          }
+          if (prev) glow.join(prev, points)
+          prev = points
+        }
+        if (!portal) {
+          for (const h of [3.51, 6.49]) {
+            beam(m, here(side * 4.84, h, -0.36), here(side * 4.84, h, 0.36), 0.25, 0.54, steel)
+            for (const z of [-0.22, 0.22]) {
+              beam(m, here(side * 4.62, h, z), here(side * 4.82, h, z), 0.14, 0.15, iron)
+            }
+          }
+          beam(m, here(side * 4.31, 8.57), here(side * 4.75, 7.74), 0.125, 0.115, ochre)
+        }
       }
       if (s < end) {
         for (const [y, r, color] of [
@@ -236,6 +273,12 @@ function adit({ track, frame, batch }) {
           beam(lamps, here(side * 4.59, 2.41, -0.54), here(side * 4.59, 2.41, 0.54), 0.055, 0.06, 0x75e5d7)
         for (const y of [1.95, 2.51]) sideBeam(4.67, y, 5.91, y, 0.14, 0x42353a)
         beam(m, here(side * 3.15, 11.1), next(side * 3.15, 11.1), 0.25, 0.3, ash)
+        const sag = s % 8 === 4 ? 0 : 0.38
+        for (let j = 0; j < 2; j++) {
+          const u = side * (3.73 + j * 0.25)
+          beam(m, here(u, 8.94 - sag), next(u, 8.56 + sag), 0.103, 0.093, j ? 0xab6436 : 0x27343c)
+        }
+        if (s % 8 === 4) beam(m, here(3.46 * side, 8.77), here(5.18 * side, 8.77), 0.13, 0.129, steel)
       }
     }
     if (portal || s % 8 === 4) {
@@ -278,13 +321,16 @@ export function addMineworks(context) {
   trusses(context)
   headframe(context)
   waterTank(context)
+  windPump(context, beam)
   telegraph(context)
   const moveTrain = railway(context)
-  const pivot = context.hoist
+  const pivot = context.hoist,
+    hub = context.hub
   return elapsed => {
     moveTrain(elapsed)
     // A short deceleration at each end of the winch's travel.
     pivot.rotation.z = 4.84 * sin(elapsed * 0.41)
+    hub.rotation.z = elapsed * 1.08 + 0.29 * sin(elapsed * 0.71)
   }
 }
 
@@ -295,8 +341,8 @@ function railway({ track, frame, batch, mesa, train, cars, ground }) {
     p = track.sample(station)
   const here = frame(p),
     m = batch('hardware', p.x, p.z, true)
-  const sign = batch('print'),
-    lights = batch('bulbs')
+  const sign = batch('print', p.x, p.z),
+    lights = batch('bulbs', p.x, p.z)
   const deck = 18
   const girder = (a, b, w, h, c) => beam(m, here(...a), here(...b), w, h, c)
   for (const side of [-1, 1]) {
@@ -373,27 +419,8 @@ function railway({ track, frame, batch, mesa, train, cars, ground }) {
   plate(sign, here, 2, 0, deck - 1.17, -2.32, 10, 2.39)
   // Paired hoppers repeat under the rock. The model moves as one group,
   // with no per-frame mesh creation or changes to individual cars.
-  const chassis = cars('hardware'),
-    letters = cars('print')
   const spacing = 10.2
-  for (let k = -7; k <= 7; k++) {
-    const x = k * spacing,
-      y = deck + 0.99
-    const color = k % 2 === 0 ? 0x90321d : 0xd58023
-    const bar = (a, b, w, h, c) => beam(chassis, here(...a), here(...b), w, h, c)
-    bar([x - 5.1, y, 0], [x + 5.1, y, 0], 2.68, 0.52, ash)
-    bar([x - 4.73, y + 1.88, 0], [x + 4.73, y + 1.88, 0], 3.34, 2.79, color)
-    bar([x - 4.83, y + 3.28, 0], [x + 4.83, y + 3.28, 0], 3.53, 0.18, iron)
-    bar([x - 4.43, y + 3.42, 0], [x + 4.43, y + 3.42, 0], 2.98, 0.21, ash)
-    for (const side of [-1, 1]) {
-      for (const off of [-4.4, -3.09, 3.09, 4.4]) {
-        bar([x + off, y + 0.4, side * 1.69], [x + off, y + 3.2, side * 1.69], 0.16, 0.14, iron)
-      }
-      for (const off of [-3.2, 3.2])
-        bar([x + off - 1.12, y - 0.33, side * 1.17], [x + off + 1.12, y - 0.33, side * 1.17], 0.4, 0.68, ash)
-    }
-    plate(letters, here, k % 2 === 0 ? 1 : 2, x, y + 2, -1.69, 5.75, 1.43)
-  }
+  hopperTrain({ cars }, here, deck, spacing, beam, plate)
   return t => {
     const travel = spacing - ((t * 10.3) % (spacing * 2))
     train.position.set(cos(p.heading) * travel, 0, sin(p.heading) * travel)
@@ -406,8 +433,9 @@ function headframe({ track, frame, batch, ground, hoist, wheels }) {
   const station = track.sample(330, -35)
   const f = frame(station, -0.35)
   const m = batch('hardware', station.x, station.z)
-  const letters = batch('print')
-  const lamps = batch('bulbs')
+  const siding = batch('siding', station.x, station.z)
+  const letters = batch('print', station.x, station.z)
+  const lamps = batch('bulbs', station.x, station.z)
   const bar = (a, b, w, h, c) => beam(m, f(...a), f(...b), w, h, c)
   for (const sign of [-1, 1]) {
     for (const side of [-1, 1]) {
@@ -471,7 +499,7 @@ function headframe({ track, frame, batch, ground, hoist, wheels }) {
   const building = (x, y, z, w, d) => {
     const point = (i, j, k) => b(x + i, j, z + k)
     const bar = (a, v, width, h, c) => beam(m, point(...a), point(...v), width, h, c)
-    bar([-w, 0, 0], [w, 0, 0], 2 * d, 2 * y, 0xaf4633)
+    beam(siding, point(-w, 0, 0), point(w, 0, 0), 2 * d, 2 * y, 0xd06549)
     for (const side of [-1, 1]) {
       bar([0, y + 2.6, 0], [side * (w + 0.69), y - 0.15, 0], d * 2 + 1.1, 0.43, steel)
       bar([side * w, y, -d], [side * w, y, d], 0.42, 0.65, iron)
@@ -556,7 +584,7 @@ function telegraph({ track, batch, frame, ground }) {
     for (let s = a; s <= b; s += 25) {
       const p = track.sample(s, 15.6 * side),
         f = frame(p)
-      const m = batch('hardware', p.x, p.z)
+      const m = batch('timber', p.x, p.z)
       beam(m, f(0, Math.min(-1, foundation(f, ground, 0))), f(0, 10.3), 0.39, 0.38, iron)
       beam(m, f(-2.64, 9.8), f(2.64, 9.8), 0.24, 0.28, ash)
       for (const x of [-2.32, -1.18, 2.32]) {
@@ -643,7 +671,7 @@ function waterTank({ track, batch, frame, ground }) {
     const h = 0.41 * i
     beam(m, f(4.5, h, -1.4), f(5.11, h, -1.4), 0.08, 0.09, ochre)
   }
-  const brand = batch('print')
+  const brand = batch('print', p.x, p.z)
   for (let i = 0; i < 10; i++) {
     const a = (i - 5) * 0.21,
       b = a + 0.21
