@@ -18,6 +18,7 @@ import { createThreat } from './threat.js'
 import './threat.css'
 import { predictProjectiles } from '../shared/items.js'
 import { garageControls } from './garage.js'
+import { gridPreview } from './grid-preview.js'
 import { readBuild } from './builds.js'
 import { powerFor, POWERS } from '../shared/powers.js'
 import { predictCar, ITEMS } from '../shared/sim.js'
@@ -138,6 +139,7 @@ function applySettings(persist = true) {
 applySettings(false)
 starting(3, 'Building ' + trackFor(driver.track).name)
 world.customize(driver)
+const preview = gridPreview(world, driver)
 starting(4, 'Lighting the grid')
 
 function toast(message) {
@@ -171,6 +173,7 @@ function show(view) {
   }
   $('pending').hidden = true
   const playing = view === 'race'
+  if (page === 'lobby' && view !== 'lobby') preview.close(playing ? race.track : driver.track)
   page = view
   document.body.dataset.view = view
   if ($('modal').open) $('modal').close()
@@ -205,8 +208,7 @@ function show(view) {
       break
     case 'lobby':
       score.prepare(trackFor(room.track).soundtrack)
-      world.select(room.track)
-      ui.lobby(room, id)
+      ui.lobby(room, id, preview.view(room, id))
       break
     case 'results':
       ui.results(race.cars, id, host, records, solo)
@@ -382,9 +384,8 @@ function receive(data) {
       host = room.players[0].id
       waitUntil = performance.now() + (data.wait * 1000) / 60
       if (page === 'lobby') {
-        world.select(room.track)
         score.prepare(trackFor(room.track).soundtrack)
-        ui.lobby(room, id)
+        ui.lobby(room, id, preview.view(room, id))
         if ($('modal').open && $('modal').dataset.screen === 'circuits' && id !== host) $('modal').close()
       } else show('lobby')
       return
@@ -533,6 +534,7 @@ window.addEventListener('keydown', e => {
     } else menuBack()
   } else if (
     page === 'lobby' &&
+    !e.defaultPrevented &&
     map[e.code] &&
     map[e.code] !== 'use' &&
     !(e.code === 'Space' && e.target.closest?.('button'))
@@ -575,6 +577,12 @@ document.addEventListener('click', async e => {
     for (const candidate of button.parentNode.children)
       candidate.setAttribute('aria-pressed', String(candidate === button))
     applySettings()
+    audio.play('click')
+    return
+  }
+  if (page === 'lobby' && button.dataset.entrant) {
+    const selected = preview.view(room, id, button.dataset.entrant)
+    ui.inspectEntrant(room, selected)
     audio.play('click')
     return
   }

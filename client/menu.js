@@ -7,6 +7,7 @@ import { ITEMS } from '../shared/sim.js'
 import { circuitPicker, circuitBar } from './circuit-picker.js'
 import { trackFor } from '../shared/track.js'
 import { CARS } from '../shared/models.js'
+import { POWERS, powerFor } from '../shared/powers.js'
 import { recap, trophyRoom } from './recap.js'
 import { icon } from './icons.js'
 import { soloMenu, rivalGuide, standingsPanel, confirmNewSeries } from './solo-menu.js'
@@ -74,7 +75,8 @@ document.addEventListener('keydown', e => {
   if (
     !step ||
     !el('loading').hidden ||
-    !['home', 'solo', 'multi', 'results'].includes(view) ||
+    (!['home', 'solo', 'multi', 'results'].includes(view) &&
+      !(view === 'lobby' && Math.abs(step) === 2 && e.target.matches?.('[data-entrant]'))) ||
     dialog.open ||
     e.defaultPrevented ||
     e.altKey ||
@@ -88,8 +90,9 @@ document.addEventListener('keydown', e => {
     return
   const items = controls(document.body)
   const next = items.includes(e.target) ? neighbor(items, e.target, step) : initial(items, view)
-  if (!next) return
+  if (!next && !e.target.dataset.entrant) return
   e.preventDefault()
+  if (!next) return
   next.focus({ preventScroll: true })
   next.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
 })
@@ -137,27 +140,59 @@ export function friends(code = '', track) {
   el('code').value = code
 }
 
-export function lobby(room, id) {
+export function inspectEntrant(room, selected) {
+  const driver = room.players.find(p => p.id === selected) ?? room.players[0]
+  const power = powerFor(driver)
+  const caption = main.querySelector('.grid-power')
+  caption.innerHTML = `<b></b>${icon(power)}<strong>${POWERS[power].name}</strong><span>${POWERS[power].description}</span>`
+  caption.querySelector('b').textContent = driver.name
+  for (const button of main.querySelectorAll('[data-entrant]'))
+    button.setAttribute('aria-pressed', String(button.dataset.entrant === driver.id))
+}
+
+export function lobby(room, id, selected = id) {
+  const previous = document.activeElement?.dataset.entrant
+  const scroll = main.querySelector('.entrants ol')?.scrollTop ?? 0
+  const count = room.players.length
+  const status = room.reserved
+    ? room.reserved + ' reconnecting'
+    : count < 8
+      ? 'AI fills open spots'
+      : 'Full grid'
   const host = id === room.players[0].id
   const drivers = room.players.map(
     (p, i) => `<li style="--paint:${p.color}" class="${id === p.id ? 'self' : ''}">
+    <button ${count === 1 ? 'disabled' : ''}>
     <strong>0${i + 1}</strong><span></span>${id === p.id ? '<b>You</b>' : ''}${i === 0 ? '<b>Host</b>' : ''}
-    <small>${models[p.model ?? p.power]}</small></li>`
+    <small>${models[p.model ?? p.power]}</small></button></li>`
   )
   present(`<section class="panel paddock race-room">
     <header>${back}<h2>${room.quick ? 'Quick race' : 'Race room'}</h2></header>
     ${circuitBar(room.track, host && !room.quick)}
     ${room.quick ? '<h3>Starting in <span id="wait"></span> s</h3>' : btn('copy', 'Code <b>' + room.code + '</b><span>Copy link</span>' + icon('copy'), 'roomcode')}
     <div class="entrants">
-      <p>${room.players.length} / 8 drivers ${room.reserved ? '· ' + room.reserved + ' reconnecting' : '· AI fills open spots'}</p>
-      <ol class="book" aria-label="Drivers in this room" tabindex="0">${drivers.join('')}</ol>
+      <p>${count} / 8 · ${status}${count > 1 ? '<b>Inspect cars</b>' : ''}</p>
+      <ol class="book" aria-label="Drivers in this room">${drivers.join('')}</ol>
     </div>
     ${host ? primary('start', room.quick ? 'Start now' : 'Start race') : '<p class="standby">Waiting for the host to start</p>'}
     <p class="grid-tip">Hold Boost and Drift together. Turn in, then straighten for a burst.</p>
-  </section>`)
-  main.querySelectorAll('li span').forEach((label, i) => {
-    label.textContent = room.players[i].name
+  </section><aside class="grid-power" aria-live="polite" ${count === 1 ? 'hidden' : ''}></aside>`)
+  const list = main.querySelector('.entrants ol')
+  list.querySelectorAll('button').forEach((button, i) => {
+    button.dataset.entrant = room.players[i].id
+    button.querySelector('span').textContent = room.players[i].name
   })
+  inspectEntrant(room, selected)
+  list.scrollTop = scroll
+  if (previous) {
+    const focus = [...list.querySelectorAll('button:enabled')].find(b => b.dataset.entrant === previous)
+    const next =
+      focus ??
+      list.querySelector('button[aria-pressed=true]:enabled') ??
+      main.querySelector('[data-act=start]')
+    next?.focus({ preventScroll: true })
+    next?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  }
 }
 
 export function results(cars, id, host, records, session) {

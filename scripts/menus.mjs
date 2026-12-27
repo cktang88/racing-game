@@ -111,7 +111,7 @@ try {
       'garage-inspect': () => ui.garage(driver, { view: 'hero', full: true }),
       multi: () => ui.friends('', 'caldera'),
       lobby: () => ui.lobby(room, '0'),
-      'lobby-guest': () => ui.lobby(room, '6'),
+      'lobby-guest': () => ui.lobby(room, '6', '0'),
       'results-series': () => ui.results(results, '0', '0', records, series),
       'results-guest': () => ui.results(results, '1', '0', records),
       'results-champion': () => {
@@ -187,6 +187,17 @@ try {
           const box = control.getBoundingClientRect()
           if (box.top < 0 || box.bottom > innerHeight) issues.push('home control outside screen')
         }
+      }
+      if (name === 'lobby' || name === 'lobby-guest') {
+        const caption = document.querySelector('.grid-power')
+        const selected = owner.querySelector('[data-entrant][aria-pressed="true"]')
+        if (selected?.dataset.entrant !== '0' || !caption.textContent.includes('Pursuit'))
+          issues.push('wrong car preview')
+        const info = caption.getBoundingClientRect(),
+          panel = owner.getBoundingClientRect()
+        if (info.left < panel.right - 1 && info.bottom > panel.top + 1)
+          issues.push('car preview overlaps controls')
+        if (owner.scrollHeight > owner.clientHeight + 2) issues.push('driver list pushes panel off screen')
       }
       if (name === 'lobby') {
         const start = owner.querySelector('[data-act="start"]').getBoundingClientRect()

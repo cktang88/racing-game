@@ -59,6 +59,7 @@ function controls(root) {
 
 function key(el) {
   const d = el.dataset
+  if (d.entrant) return d.entrant
   if (d.bay) return d.bay
   if (d.act)
     return (
@@ -71,6 +72,22 @@ function key(el) {
 // Favor controls aligned with the current row/column. Tiny center offsets
 // between skewed menu buttons must not turn a vertical list into a diagonal.
 function neighbor(items, from, direction) {
+  // On small screens the clipped roster extends behind Start race. Follow
+  // list order even when a hidden row shares the button's screen position.
+  if (Math.abs(direction) === 2) {
+    const rows = items.filter(item => item.dataset.entrant)
+    if (from.dataset.entrant) {
+      const next = rows[rows.indexOf(from) + Math.sign(direction)]
+      if (next) return next
+      return (
+        items.find(item => item.dataset.act === (direction > 0 ? 'start' : 'copy')) ??
+        (direction < 0 ? items.find(item => item.dataset.act === 'home') : undefined)
+      )
+    } else if (rows.length) {
+      if (direction < 0 && from.dataset.act === 'start') return rows.at(-1)
+      if (direction > 0 && from.dataset.act === 'copy') return rows[0]
+    }
+  }
   const [start, size, side, span] =
     Math.abs(direction) === 1 ? ['left', 'width', 'top', 'height'] : ['top', 'height', 'left', 'width']
   const a = from.getBoundingClientRect()
@@ -360,7 +377,8 @@ export function createGamepad({
     const switched = mode !== context || !same
     if (switched) {
       release(true)
-      if (context === 'multi' && !mode?.startsWith('multi/')) memory.delete(context)
+      if ((context === 'multi' || context === 'lobby') && !mode?.startsWith(context + '/'))
+        memory.delete(context)
       // An A press confirming Start must never boost, or confirm the next
       // dialog. The throttle trigger has no menu action, so it can pre-load.
       blocked = same ? previous : neutral ? 0 : mask

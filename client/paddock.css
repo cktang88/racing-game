@@ -399,17 +399,58 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
 .race-room h3 #wait {
   color: var(--foam);
 }
+.panel.race-room,
+.entrants {
+  display: flex;
+  flex-direction: column;
+}
+.panel.race-room > :not(.entrants),
+.entrants p {
+  flex-shrink: 0;
+}
+.entrants {
+  min-height: 0;
+}
 .entrants p {
   margin: 0 0 0.6em;
+  display: flex;
+  justify-content: space-between;
+}
+.entrants p b {
+  font: 700 1em var(--sport);
+  color: var(--foam);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .entrants ol {
   scrollbar-width: thin;
   scrollbar-color: #7792ae transparent;
   grid-auto-rows: max-content;
 }
-.entrants ol:focus-visible {
-  outline: 2px solid var(--foam);
-  outline-offset: 2px;
+.entrants button {
+  min-width: 0;
+  width: 100%;
+  text-transform: none;
+  color: inherit;
+  font: inherit;
+  gap: 0.54em;
+  padding: 0.255em 0.62em;
+}
+.entrants button:disabled {
+  cursor: default;
+}
+.entrants:not(:has([data-gamepad-focus])) button:enabled:hover,
+.entrants button:enabled:is(:focus-visible, [data-gamepad-focus]) {
+  /* Keep focus distinct even on the cyan preview row. */
+  outline: 2px solid currentColor !important;
+  outline-offset: -2px;
+}
+.entrants li:not(.self) button[aria-pressed='true'] {
+  color: #081326;
+  background: var(--foam);
+}
+.entrants li:not(.self) button[aria-pressed='true'] :is(strong, b, small) {
+  color: inherit;
 }
 .entrants li:nth-child(odd):not(.self) {
   background: #152e46d4;
@@ -427,8 +468,7 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
   }
 }
 .entrants li {
-  padding: 0.255em 0.62em;
-  gap: 0.58em;
+  padding: 0;
   font-weight: 700;
   min-width: 0;
   background: #0b1e38d4;
@@ -460,6 +500,63 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
 }
 .entrants .self :is(b, small, strong) {
   color: #26344a;
+}
+.grid-power {
+  position: fixed;
+  left: 69%;
+  bottom: 6vh;
+  transform: translateX(-50%);
+  background: linear-gradient(100deg, #06152bee, #0b2546e6);
+  font-size: var(--text);
+  width: max-content;
+  max-width: 49vw;
+  padding: 0.53em 1.15em;
+  border-left: 0.23em solid var(--foam);
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: 0.2em 0.6em;
+  white-space: nowrap;
+  text-align: center;
+}
+.grid-power b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-power strong {
+  font: italic 900 1.38em/1 var(--sport);
+  text-transform: uppercase;
+}
+.grid-power svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+.grid-power strong,
+.grid-power svg {
+  color: var(--foam);
+}
+.grid-power span {
+  font-size: max(12px, 0.88em);
+  color: #d5e3f4;
+  white-space: normal;
+  grid-column: 1/-1;
+}
+@media (max-height: 550px), (max-width: 750px), (max-aspect-ratio: 98/100) {
+  .grid-power span {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 98/100) {
+  .grid-power {
+    bottom: auto;
+    top: 35.3vh;
+    left: 50%;
+    max-width: 88vw;
+    height: 3.5vh;
+    padding: 0 0.95em;
+    font-size: clamp(11px, 1.61vh, 22px);
+  }
 }
 
 @media (min-aspect-ratio: 98/100) and (max-width: 1120px) {
@@ -588,7 +685,7 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
   .paddock .back {
     font-size: 12px;
   }
-  .race-room li {
+  .race-room li button {
     padding-block: 0.25em;
   }
   .online .action {
@@ -735,11 +832,8 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
   .online #join {
     margin-top: 1.05em;
   }
-  .race-room li {
-    padding-block: 0.18em;
-  }
-  .race-room .entrants ol {
-    max-height: calc(95vh - 17.3em);
+  .race-room li button {
+    padding: 0.18em 0.48em;
   }
   .race-room .roomcode b {
     font-size: 1.67em;
@@ -925,8 +1019,10 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
   .paddock .action.hot {
     font-size: 1.78em;
   }
-  .race-room .entrants ol {
-    max-height: calc(62vh - 19.25em);
+  .panel.race-room:has(.entrants button:enabled) {
+    --gutter: 0.56em;
+    top: 68.4%;
+    max-height: 58.4vh;
   }
 }
 @media (max-aspect-ratio: 98/100) and (max-height: 710px) {

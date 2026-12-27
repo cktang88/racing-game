@@ -100,6 +100,12 @@ try {
   await b.locator('#code').press('Enter')
   await a.waitForSelector('ol li:nth-child(2)')
   console.log('Joined from desktop and portrait clients')
+  await a.locator('li:nth-child(2) [data-entrant]').click()
+  assert.equal(
+    await a.locator('[data-entrant][aria-pressed=true]').getAttribute('data-entrant'),
+    a.lobby[1].id
+  )
+  await shot(a, 'test-inspect-guest')
   const touch = await b.context().newCDPSession(b)
   await act(a, 'start')
   await Promise.all([a.waitForSelector('#hud'), b.waitForSelector('#hud')])
@@ -153,9 +159,12 @@ try {
   await act(a, 'again')
   await b.waitForSelector('ol li:nth-child(2)')
   assert.equal(await b.locator('.roomcode b').textContent(), key)
+  await a.waitForSelector('.entrants .self [aria-pressed=true]')
+  await b.locator('li:first-child [data-entrant]').click()
   for (const p of [a, b]) verifyTrike(p.lobby, guest)
   await act(a, 'home')
   await b.waitForSelector('[data-act=start]')
+  assert.equal(await b.locator('[data-entrant][aria-pressed=true]').getAttribute('data-entrant'), guest)
   verifyTrike(b.lobby, guest)
   console.log('Verified results, rematch and host transfer', a.frames, b.frames)
   assert.deepEqual(errors, [])

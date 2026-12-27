@@ -446,7 +446,7 @@ test('right stick and triggers inspect a parked car without steering, including 
   assert.equal(calls.length, before)
 })
 
-test('scrolling the driver list to either end returns the D-pad to the room controls', () => {
+test('scrolling a guide to either end returns the D-pad to the surrounding controls', () => {
   const { doc, button, step, press } = fixture()
   doc.body.dataset.view = 'lobby'
   const roster = button('drivers', 0, 50)
@@ -477,4 +477,28 @@ test('scrolling the driver list to either end returns the D-pad to the room cont
   press()
   press(13)
   assert.equal(doc.activeElement, start)
+})
+
+test('a clipped roster still visits every entrant between Copy link and Start race', () => {
+  const { doc, button, step, press } = fixture()
+  doc.body.dataset.view = 'lobby'
+  const invite = button('copy', 0, 0)
+  const rows = Array.from({ length: 8 }, (_, i) => {
+    const row = button('driver', 0, (i + 1) * 40)
+    row.dataset.entrant = String(i)
+    return row
+  })
+  const start = button('start', 0, 200)
+  doc.items = [invite, ...rows, start]
+  step()
+  for (const row of [...rows].reverse().concat(invite)) {
+    press(12)
+    assert.equal(doc.activeElement, row)
+    press()
+  }
+  for (const row of [...rows, start]) {
+    press(13)
+    assert.equal(doc.activeElement, row)
+    press()
+  }
 })
