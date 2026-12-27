@@ -22,8 +22,17 @@ export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0) {
     c.route ? 2 : 5.9
   )
   const guide = Math.sign(c.x) * Math.max(0, Math.abs(c.x) - 3.5) * (1 - Math.abs(c.steer))
-  const demand =
-    c.steer * (c.drifting ? 6.7 : 10) - outward - guide + divider * (1 - Math.abs(c.steer) * 0.65)
+  // A progressive steering ratio near the shoulder cushions a long
+  // key press. Preserve some outward command even when cornering and
+  // guidance leave little room, and never damp a correction inward.
+  const turn = c.steer * (c.drifting ? 6.7 : 10)
+  const split = divider * (1 - Math.abs(c.steer) * 0.65)
+  let demand = turn - outward - guide + split
+  if (!c.route && Math.abs(c.x) > 5.1 && c.x * turn > 0 && c.x * demand > 0) {
+    const edge = Math.min(1, (Math.abs(c.x) - 5.1) / 2.45)
+    const taper = Math.min(edge * 0.6, 0.85 * (demand / turn))
+    demand = turn * (1 - taper) - outward - guide + split
+  }
   const slip = demand * speed - c.vx
   const frontWeight = clamp(0.5 - accel * 0.003, 0.4, 0.6)
   const grip = c.air ? 0.38 : c.oil ? 0.31 : c.muddy && c.power !== 'trail' ? 0.56 : 1.25 * surfaceGrip

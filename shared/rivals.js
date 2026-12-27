@@ -148,10 +148,10 @@ const [luca, nova, jett, remi, sol, kira, enzo, aya] = RIVALS
 // caps apply to cruising speed in grid order. All are at or below 100%.
 // No limit ever depends on position, elapsed race progress or human speed.
 const groups = {
-  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.87, 0.814, 0.862, 0.903, 0.789, 0.848, 0.782] },
-  sport: { skill: 1, interval: 0.155, pace: [0.95, 0.963, 0.848, 0.925, 0.923, 0.844, 0.951, 0.823] },
-  pro: { skill: 2, interval: 0.105, pace: [0.971, 0.972, 0.889, 0.935, 0.972, 0.85, 0.958, 0.846] },
-  legend: { skill: 3, interval: 0.073, pace: [1, 0.99, 0.929, 0.958, 0.992, 0.855, 0.982, 0.862] }
+  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.904, 0.813, 0.858, 0.874, 0.789, 0.874, 0.782] },
+  sport: { skill: 1, interval: 0.155, pace: [0.95, 0.953, 0.834, 0.934, 0.891, 0.849, 0.932, 0.839] },
+  pro: { skill: 2, interval: 0.105, pace: [0.971, 0.972, 0.889, 0.935, 0.956, 0.85, 0.958, 0.846] },
+  legend: { skill: 3, interval: 0.073, pace: [1, 0.99, 0.929, 0.958, 0.976, 0.855, 0.982, 0.862] }
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
