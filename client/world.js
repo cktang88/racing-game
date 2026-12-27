@@ -1,7 +1,7 @@
 import { tireEffects } from './effects.js'
 import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
 import * as T from 'three'
-import { sample, LENGTH } from '../shared/track.js'
+import { trackFor } from '../shared/track.js'
 import { ITEMS } from '../shared/sim.js'
 import { createCar } from './car.js'
 import { addScenery } from './scenery.js'
@@ -10,8 +10,6 @@ import { buildCoast, texture } from './coast.js'
 const PI = Math.PI,
   { sin, cos } = Math
 const here = (mesh, p, h = 0) => mesh.position.set(p.x, p.y + h, p.z)
-const signedGap = d => d - LENGTH * Math.round(d / LENGTH)
-
 function icon(type) {
   const color = ITEMS[type].color
   const map = texture(256, 256, c => {
@@ -47,7 +45,7 @@ function icon(type) {
 
 function makeCar(c, detailed) {
   const { color, power, chassis, aero, finishStyle, livery, decal } = c
-  const model = createCar(color, detailed, power, chassis, aero, finishStyle, livery, decal)
+  const model = createCar(color, detailed, c.model ?? power, chassis, aero, finishStyle, livery, decal)
   model.traverse(o => {
     if (o.isMesh && !o.material.transparent) o.castShadow = true
   })
@@ -79,6 +77,9 @@ function animateChassis(model, c, p, dt) {
 }
 
 export function createWorld(canvas, gpu) {
+  let track = trackFor('lido')
+  const sample = (s, x, route) => track.sample(s, x, route)
+  const signedGap = d => track.gap(d)
   const renderer =
     gpu?.renderer || new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const gl = gpu ? null : renderer.getContext()
@@ -147,6 +148,7 @@ export function createWorld(canvas, gpu) {
     pickups = [],
     labels = [],
     nitro = 0,
+    kick = 0,
     jolt = 0
   let count = 0,
     budget = 0,
@@ -165,6 +167,7 @@ export function createWorld(canvas, gpu) {
   const shots = [new T.MeshBasicMaterial({ color: '#ff321c' }), new T.MeshBasicMaterial({ color: '#ae39ff' })]
   const tagLayer = document.getElementById('tags')
   function setup(race, id) {
+    track = trackFor(race.track)
     game.clear()
     particles.reset()
     tagLayer.replaceChildren()
@@ -198,7 +201,7 @@ export function createWorld(canvas, gpu) {
       return container
     })
     props.length = 0
-    nitro = 0
+    nitro = jolt = kick = 0
   }
 
   function garage(t, dt, editing) {
@@ -238,19 +241,20 @@ export function createWorld(canvas, gpu) {
     const narrow = camera.aspect < 1.15
     camera.clearViewOffset()
     camera.fov = (narrow ? 68 : 51) + c.v * 0.052 + nitro * 6
-    const p = sample(c.s, c.x)
-    const u = sample(c.s + 8, c.x * 0.8)
+    const p = sample(c.s, c.x, c.route)
+    const u = sample(c.s + 8, c.x * 0.8, c.route)
     const back = (narrow ? 8.6 : 7.25) + nitro * 0.36
     const angle = p.heading + Math.max(-0.09, Math.min(0.09, p.curvature * 3.7))
-    const shake = jolt * 0.11
+    kick *= Math.exp(-dt * 10)
+    const shake = jolt * 0.15
     camera.position.set(
-      p.x - sin(angle) * back + c.steer * 0.14 + shake * sin(t * 87),
+      p.x - sin(angle) * back + c.steer * 0.14 + kick * cos(angle) + shake * sin(t * 87),
       p.y + 3.01 - back * p.pitch + 0.72 * h + shake * cos(t * 76),
-      p.z + cos(angle) * back
+      p.z + cos(angle) * back + kick * sin(angle)
     )
-    const ahead = sample(c.s + 15, c.x * 0.74)
+    const ahead = sample(c.s + 15, c.x * 0.74, c.route)
     camera.lookAt(u.x, p.y + 0.36 + (ahead.y - p.y) * 0.57 + 0.5 * h, u.z)
-    camera.rotateZ(c.steer * (c.drifting ? 0.032 : 0.011))
+    camera.rotateZ(kick * 0.09 + c.steer * (c.drifting ? 0.032 : 0.011))
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     focus.set(u.x, u.y, u.z)
@@ -290,7 +294,7 @@ export function createWorld(canvas, gpu) {
       label.hidden = true
       model.visible = gap > -5.2 && gap < 210
       if (!model.visible) continue
-      const p = sample(c.s, c.x)
+      const p = sample(c.s, c.x, c.route)
       here(model, p, 0.035 + c.lift)
       const slip = c.yaw
       model.rotation.set(p.pitch + c.tilt, -p.heading - slip, 0, 'YXZ')
@@ -350,7 +354,7 @@ export function createWorld(canvas, gpu) {
       const mesh = props[i]
       mesh.visible = !!shot
       if (!shot) continue
-      const p = sample(shot.s, shot.x),
+      const p = sample(shot.s, shot.x, shot.route),
         bolt = shot.type === 'bolt'
       here(mesh, p, bolt ? 0.93 : 0.48)
       mesh.material = shots[bolt ? 0 : 1]
@@ -420,11 +424,18 @@ export function createWorld(canvas, gpu) {
     customize,
     setup,
     render,
+    impact(event, car, mine) {
+      particles.impact(event, car)
+      if (mine && event.type === 'impact') {
+        jolt = Math.max(jolt, 0.54 * event.strength)
+        kick = event.side * event.strength * 0.31
+      }
+    },
     rotate(delta) {
       orbit = delta == null ? 0 : orbit + delta
     },
     shake() {
-      jolt = 0.48
+      ;((kick = 0), (jolt = 0.48))
     },
     stats: renderer.info
   }

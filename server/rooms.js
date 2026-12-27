@@ -319,6 +319,7 @@ export function connectRaces(server, { heartbeatMs = 4000 } = {}) {
         return
       }
       if (!data || typeof data !== 'object' || Array.isArray(data) || typeof data.type !== 'string') return
+      if (data.type === 'ping' && Number.isFinite(data.at)) return send(ws, { type: 'pong', at: data.at })
       if (data.type === 'leave') return leave(ws)
       const room = ws.room
       if (data.type === 'resume') {

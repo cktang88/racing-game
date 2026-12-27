@@ -11,6 +11,9 @@ import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
 import { createHUD } from './hud.js'
 import { predictCar, ITEMS } from '../shared/sim.js'
+import { raceConnection } from './connection.js'
+import { trackFor } from '../shared/track.js'
+import { advanceAlong, limitsAt } from '../shared/course.js'
 import * as ui from './menu.js'
 
 const $ = id => document.getElementById(id)
@@ -54,7 +57,6 @@ let page = '',
   waitUntil = 0,
   race,
   me,
-  socket,
   muted = read('mute') === 'yes'
 let lastFrame,
   received = 0,
@@ -63,9 +65,6 @@ let lastFrame,
   finishPlayed,
   timer,
   unlocked = false
-let token,
-  resuming = false,
-  newToken
 const audio = createAudio(),
   hud = createHUD($('hud'))
 const tracks = [new Audio('/Lido-Days.mp3'), new Audio('/Sunbreak.mp3')]
@@ -141,11 +140,16 @@ function show(view) {
   music()
 }
 
-function send(type, params) {
-  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ ...params, type }))
-}
+const connection = raceConnection({
+  open: () => new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/race'),
+  receive,
+  offline(joined) {
+    if (joined) toast('Connection lost. Reconnecting…')
+    else id = null
+  }
+})
+const send = connection.send
 function leave() {
-  resuming = false
   send('leave')
   room = null
   race = null
@@ -153,26 +157,33 @@ function leave() {
   if (location.hash) history.replaceState(null, '', location.pathname)
   show('home')
 }
-function connect() {
-  const ws = (socket = new WebSocket(
-    (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/race'
-  ))
-  ws.onmessage = e => receive(JSON.parse(e.data))
-  ws.onclose = () => {
-    if (socket !== ws) return
-    id = null
-    if (room && token) {
-      resuming = true
-      toast('Connection lost. Reconnecting…')
-    }
-    setTimeout(connect, 650)
-  }
-}
-connect()
-
 function soundEvent(event) {
   if (event.id <= lastEvent) return
   lastEvent = event.id
+  if (event.type === 'impact' || event.type === 'scrape') {
+    const car = race.cars.find(c => c.id === event.car)
+    if (!car) return
+    const track = trackFor(race.track)
+    const ds = track.gap(event.s - me.s)
+    if (Math.abs(ds) > 175) return
+    const mine = event.car === id
+    world.impact(event, car, mine)
+    if (mine) audio.impact(event)
+    else if (
+      Math.abs(ds) < 48 &&
+      event.other !== id &&
+      (event.source !== 'car' || !event.other || event.car < event.other)
+    ) {
+      const p = track.sample(event.s, event.x, event.route),
+        q = track.sample(me.s, me.x, me.route)
+      const dx = p.x - q.x,
+        dz = p.z - q.z
+      const pan = (dx * Math.cos(q.heading) + dz * Math.sin(q.heading)) / 14
+      const volume = 0.5 * Math.max(0, 1 - Math.hypot(dx, dz, p.y - q.y) / 48) ** 2
+      if (volume > 0.01) audio.impact(event, Math.max(-1, Math.min(1, pan)), volume)
+    }
+    return
+  }
   if (event.attacker === id && event.type === 'hit') {
     hud.message('Hit ' + race.cars.find(c => c.id === event.car).name)
     audio.play('confirm')
@@ -195,6 +206,7 @@ function soundEvent(event) {
     pad: 'Boost strip',
     jump: 'Air boost',
     drift: 'Drift boost',
+    split: trackFor(race.track).branch(event.s ?? me.s)?.name || 'Shortcut',
     pickup: ITEMS[event.item]?.name,
     use: ITEMS[event.item]?.name
   }
@@ -205,21 +217,15 @@ function receive(data) {
   switch (data.type) {
     case 'hello':
       id = data.id
-      if (resuming) {
-        newToken = data.token
-        send('resume', { token })
-      } else token = data.token
       return
     case 'restored':
       id = data.id
       host = data.host
-      token = data.token
-      resuming = false
       toast('Back online')
       return
     case 'error':
-      if (resuming) {
-        token = newToken
+      if (data.lost) {
+        id = data.id
         leave()
       }
       return toast(data.message)
@@ -238,7 +244,7 @@ function receive(data) {
       const continuing = page === 'race'
       race = data.race
       me = race.cars.find(c => c.id === id)
-      lastEvent = 0
+      lastEvent = race.sequence
       lastFrame = null
       finishPlayed = !!me.finish
       countdown = race.time > 0 ? 0 : 3
@@ -256,6 +262,7 @@ function receive(data) {
       received = performance.now()
       race.time = data.time
       for (const p of race.pickups) p.cooldown = data.hidden & (1 << p.id) ? 1 : 0
+      for (const p of race.obstacles) p.cooldown = data.cleared & (1 << p.id) ? 1 : 0
       for (const event of data.events) soundEvent(event)
       if (data.type === 'results') {
         data.cars.forEach((c, i) => Object.assign(race.cars[i], c))
@@ -323,7 +330,8 @@ function clearInputs() {
   if (page === 'race') send('input', input())
 }
 setInterval(() => {
-  if (page === 'race' && !resuming) send('input', input())
+  connection.poll(!document.hidden)
+  if (page === 'race' && connection.ready) send('input', input())
 }, 200)
 window.addEventListener('blur', clearInputs)
 document.addEventListener('visibilitychange', clearInputs)
@@ -390,7 +398,7 @@ document.addEventListener('click', async e => {
       break
     case 'create':
     case 'quick':
-      if (!id) toast('Connecting to the race server…')
+      if (!connection.ready) toast('Connecting to the race server…')
       else send(action, driver)
       break
     case 'start':
@@ -408,7 +416,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('submit', e => {
   e.preventDefault()
   if (e.target.id === 'join') {
-    if (!id) return toast('Connecting to the race server…')
+    if (!connection.ready) return toast('Connecting to the race server…')
     send('join', { ...driver, code: $('code').value.trim() })
   } else if (e.target.id === 'rename') {
     const name = $('alias')
@@ -453,28 +461,43 @@ function advance(now, dt) {
       audio.play(seconds ? 'countdown' : 'go')
       countdown = seconds
     }
+    const track = trackFor(race.track)
     const control = input()
+    const lead = age + Math.min(0.065, connection.roundTrip * 0.0005)
+    // A scratch copy lets a predicted collision clear a visible prop for
+    // the rest of this prediction without changing authoritative props.
+    const context = { obstacles: race.obstacles.map(p => ({ ...p })) }
     const blend = 1 - Math.exp(-dt * 24)
     for (let i = 0; i < race.cars.length; i++) {
       const c = race.cars[i],
         target = lastFrame.cars[i]
       const x = c.x + c.vx * dt,
-        s = c.s + c.v * dt
+        route = c.route,
+        s = c.s + (c.v * dt) / (route ? track.sample(c.s, 0, route).rate : 1)
       Object.assign(c, target)
       if (ticks > 0) {
         if (c === me && !c.finish) {
-          const lead = age + 0.03
-          for (let t = 0; t < lead; t += 1 / 60) predictCar(c, control, Math.min(lead - t, 1 / 60))
+          for (let t = 0; t < lead; t += 1 / 60) {
+            c.previousS = c.s
+            predictCar(c, control, Math.min(lead - t, 1 / 60), context)
+          }
         } else {
-          c.s += c.v * (age + 0.03)
-          c.x += c.vx * (age + 0.03)
+          advanceAlong(c, c.v * lead, track)
+          c.x += c.vx * lead
         }
-        if (Math.abs(c.s - s) < 3) c.s = s + (c.s - s) * blend
-        if (Math.abs(c.x - x) < 1.3) c.x = x + (c.x - x) * blend
-        c.x = Math.max(-7.95, Math.min(7.95, c.x))
+        if (route === c.route) {
+          if (Math.abs(c.s - s) < 3 && track.branch(s) === track.branch(c.s)) c.s = s + (c.s - s) * blend
+          if (Math.abs(c.x - x) < 1.3) c.x = x + (c.x - x) * blend
+        }
+        const limits = limitsAt(c, track)
+        c.x = Math.max(limits?.left ?? -7.95, Math.min(limits?.right ?? 7.95, c.x))
       }
     }
-    race.projectiles = lastFrame.projectiles.map(p => ({ ...p, s: p.s + p.v * age }))
+    race.projectiles = lastFrame.projectiles.map(p => {
+      const obj = { ...p }
+      if (p.v) advanceAlong(obj, p.v * age, track)
+      return obj
+    })
     race.time = lastFrame.time + age
   }
   if (me.finish && !finishPlayed) {
@@ -490,7 +513,7 @@ function advance(now, dt) {
         : 'P' + me.rank + ' • Finished • Results in ' + Math.ceil(lastFrame?.remaining ?? 0) + 's'
   hud.update(race, me, ticks)
   world.render(dt, race, me)
-  audio.update(me.v, me.boosting, me.drifting)
+  audio.update(me.v, me.boosting, me.drifting, me.scrape, me.crash)
 }
 
 let prev = performance.now()

@@ -1,6 +1,9 @@
 // Run from the repository root with node docs/driving-benchmark.mjs
 import { createRace, stepRace, DT, POWERS } from '../shared/sim.js'
-import { sample } from '../shared/track.js'
+import { TRACKS, trackFor } from '../shared/track.js'
+const requested = process.env.CIRCUIT
+const selection = requested ? [trackFor(requested)] : Object.values(TRACKS)
+const powers = process.env.ROSTER === 'all' ? Object.keys(POWERS) : ['pack', 'flow', 'pursuit']
 
 const profiles = {
   idle: () => ({}),
@@ -12,7 +15,7 @@ const profiles = {
   rail: () => ({ gas: true, steer: -1 }),
   novice(t, car, input) {
     if (t % 24 === 0) {
-      const k = sample(car.s + 14).curvature
+      const k = trackFor(car.track).sample(car.s + 14, 0, car.route).curvature
       input.steer = Math.abs(car.x) > 3 ? -Math.sign(car.x) : Math.abs(k) > 0.011 ? Math.sign(k) : 0
     }
     return { steer: input.steer, boost: t % 330 < 60, use: t % 90 === 0 }
@@ -22,20 +25,20 @@ const profiles = {
     return { ...command, gas: true, drift: true }
   },
   precision(t, car) {
-    const k = sample(car.s + 14).curvature
+    const k = trackFor(car.track).sample(car.s + 14, 0, car.route).curvature
     const line = Math.max(-4, Math.min(4, 315 * k))
     return { steer: k * 32 + 0.3 * (line - car.x), boost: true, gas: true, drift: true, use: t % 50 === 0 }
   }
 }
 
-function run(profile, power, opponents = []) {
+function run(track, profile, power, opponents = []) {
   const controls = [profile, ...opponents]
   const players = controls.map((name, i) => ({
     id: 'p' + i,
     name,
     power: i === 0 ? power : Object.keys(POWERS)[i % 3]
   }))
-  const race = createRace(players)
+  const race = createRace(players, track.id)
   const [car, ...field] = race.cars
   const sides = field.map(o => Math.sign(o.s - car.s))
   let ticks = 0,
@@ -46,7 +49,7 @@ function run(profile, power, opponents = []) {
     hits = 0,
     pickups = 0
   const inputs = {}
-  while (!car.finish && ticks < 90 / DT) {
+  while (!car.finish && ticks < 140 / DT) {
     for (const [i, player] of players.entries()) {
       inputs[player.id] = profiles[player.name](ticks, race.cars[i], inputs[player.id] || {})
     }
@@ -62,7 +65,7 @@ function run(profile, power, opponents = []) {
     field.forEach((other, i) => {
       if (other.finish !== null) return
       const gap = other.s - car.s
-      if (Math.abs(gap) <= 25) close = true
+      if (Math.abs(gap) <= 25 && car.route === other.route) close = true
       if (Math.abs(gap) < 2.35) return
       if (sides[i] > 0 && gap < 0) passes++
       sides[i] = Math.sign(gap)
@@ -72,10 +75,11 @@ function run(profile, power, opponents = []) {
     longest = Math.max(longest, alone)
   }
   return [
+    track.id,
     profile,
     power,
     car.rank,
-    car.finish.toFixed(1),
+    car.finish?.toFixed(1) ?? 'DNF',
     Math.round((near * 100) / ticks),
     (longest * DT).toFixed(1),
     passes,
@@ -84,13 +88,15 @@ function run(profile, power, opponents = []) {
   ].join('\t')
 }
 
-console.log('profile\tpower\trank\tsec\tnear%\talone\tpasses\titems\thits')
-for (const profile of Object.keys(profiles)) {
-  for (const power of Object.keys(POWERS)) console.log(run(profile, power))
-}
+for (const track of selection) {
+  console.log('circuit\tprofile\tpower\trank\tsec\tnear%\talone\tpasses\titems\thits')
+  for (const profile of Object.keys(profiles)) {
+    for (const power of powers) console.log(run(track, profile, power))
+  }
 
-console.log('Eight scripted players, zero bots')
-const field = ['gas', 'boost', 'novice', 'novice', 'drift', 'drift', 'precision']
-for (const profile of new Set(field)) {
-  for (const power of Object.keys(POWERS)) console.log(run(profile, power, field))
+  console.log('Eight scripted players, zero bots')
+  const field = ['gas', 'boost', 'novice', 'novice', 'drift', 'drift', 'precision']
+  for (const profile of new Set(field)) {
+    for (const power of powers) console.log(run(track, profile, power, field))
+  }
 }
