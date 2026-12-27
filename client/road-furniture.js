@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { gridSlots } from '../shared/surfaces.js'
 import { texture } from './textures.js'
 import { roadSections } from './ribbons.js'
 import { looseSurface } from './loose-surface.js'
@@ -167,6 +168,33 @@ export function buildDeck(track, strip, light) {
       if (isNami || taper) band(trim, 0.115, 0.115, 0.478, 0.526)
     }
   }
+  const booth = lit(
+    texture(256, 600, (c, w, h) => {
+      // A worn pair of stop bars. Their open sides keep lane markings visible.
+      c.fillStyle = '#edf2e8'
+      for (const i of [0, 1]) {
+        c.fillRect(5 + i * 233, 10, 13, 105)
+        c.fillRect(5 + i * 233, h - 114, 13, 103)
+        c.fillRect(5, 11 + i * (h - 35), w - 10, 13)
+        c.fillStyle = isNami ? '#76fcff' : '#ffdc76'
+        c.fillRect(5 + i * 233, 302, 13, 39)
+        c.fillStyle = '#edf2e8'
+      }
+      c.globalCompositeOperation = 'destination-out'
+      let seed = 713
+      const rand = () => (seed = Math.imul(16807, seed) >>> 0) / 4294967296
+      for (let i = 0; i < 5100; i++) {
+        c.globalAlpha = rand()
+        c.fillRect(rand() * w, rand() * h, rand() * 3, 1 + rand() * 6)
+      }
+    }),
+    isNami ? 0.44 : 0.77,
+    0.02,
+    0.17
+  )
+  booth.alphaTest = 0.31
+  for (const [x, d] of gridSlots(track))
+    strip(booth, x - 1.17, x + 1.17, 0.026, 0.026, -d - 2.86, -d + 2.86, 1, 0.68)
   const check = flat(
     texture(256, 128, (c, w, h) => {
       for (let i = 0; i < 4; i++)

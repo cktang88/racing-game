@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { LOOSE } from '../shared/surfaces.js'
 import { nearbyInstances } from './instances.js'
 
 // A layer of loose gravel surrounds a deeper 5 x 18 m strip. Shallow raised
@@ -8,7 +9,7 @@ const half = 3.19,
   across = 24,
   along = 46
 const clamp = v => Math.min(1, Math.max(0, v))
-const margin = (x, z) => Math.min(2.5 - Math.abs(x), 0.6 * (9 - Math.abs(z)))
+const margin = (x, z) => Math.min(LOOSE.half - Math.abs(x), 0.6 * (LOOSE.span - Math.abs(z)))
 
 export function footprint(random) {
   const w = 256,
@@ -22,7 +23,7 @@ export function footprint(random) {
     const bank = 0.075 * Math.sin(1.84 * z) + 0.076 * Math.cos(3.8 * z) + 0.043 * Math.sin(12 * z)
     for (let i = 0; i < w; i++) {
       const x = ((i / (w - 1)) * 2 - 1) * half
-      const r = 2.4 * (1 - ((x / 2.48) ** 4 + (z / 8.95) ** 4) ** 0.25)
+      const r = 2.4 * (1 - ((x / (LOOSE.half - 0.02)) ** 4 + (z / (LOOSE.span - 0.05)) ** 4) ** 0.25)
       const shoulder = clamp((Math.abs(z) - 5) * 0.27)
       const irregular =
         bank * Math.cos(x * 2.1 + z * 0.42) +

@@ -1,3 +1,4 @@
+import { JUMP, PAD, LOOSE, gridSlots } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { CARS } from './models.js'
 import { traction } from './vehicle.js'
@@ -43,19 +44,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport')
   // through the rest of the grid when their colours shift by one slot.
   const taken = new Set(pilots.map(p => String(p.color).toLowerCase()))
   const spare = COLORS.slice(0, pilots.length).filter(c => !taken.has(c))
-  // On Nami the front row starts closer to its preferred lanes, leaving
-  // room for a launch through the centre from the middle row.
-  const nami = track.id === 'nami'
-  const grid = [
-    [0, 12],
-    [-5, 12],
-    [5, 12],
-    [2.5, 19],
-    [-2.5, 19],
-    [nami ? 5 : -5, 5],
-    [nami ? -5 : 5, 5],
-    [nami ? 2.6 : 0, 5]
-  ]
+  const grid = gridSlots(track)
   const cars = grid.map(([x, distance], i) => {
     const { name, color, model, power, chassis, aero, finishStyle, livery, decal } = RIVALS[i]
     const pilot = pilots[i] ?? {
@@ -143,7 +132,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport')
 function jump(car, previous, dt, track) {
   const { gap } = track
   const gravity = 22
-  const slope = 1.7 / 12
+  const slope = JUMP.height / JUMP.run
   if (car.air > 0) {
     car.air = decay(car.air, dt)
     car.lift = car.air ? Math.max(0, car.lift + (car.vy - (gravity * dt) / 2) * dt) : 0
@@ -154,8 +143,14 @@ function jump(car, previous, dt, track) {
 
   for (const ramp of track.ramps) {
     const remaining = gap(ramp.s - car.s)
-    if (car.route || remaining > 12 || gap(ramp.s - previous) <= 0 || Math.abs(ramp.x - car.x) > 2.1) continue
-    car.lift = (12 - Math.max(0, remaining)) * slope
+    if (
+      car.route ||
+      remaining > JUMP.run ||
+      gap(ramp.s - previous) <= 0 ||
+      Math.abs(ramp.x - car.x) > JUMP.half
+    )
+      continue
+    car.lift = (JUMP.run - Math.max(0, remaining)) * slope
     car.tilt = Math.atan(slope)
     if (remaining > 0) return
     car.vy = clamp(car.v * slope, 7.2, 10.5)
@@ -199,7 +194,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   car.muddy =
     !car.air &&
     !car.route &&
-    track.dirt.some(p => Math.abs(gap(p.s - car.s)) < 9 && Math.abs(p.x - car.x) < 2.5)
+    track.dirt.some(p => Math.abs(gap(p.s - car.s)) < LOOSE.span && Math.abs(p.x - car.x) < LOOSE.half)
   const bog = car.muddy && car.power !== 'trail'
   const bonus = drivingTrait(car, k, dt, context?.notify)
   const useBoost =
@@ -237,7 +232,8 @@ export function predictCar(car, input = {}, dt = DT, context) {
   if (launched) return launched
   const wasOnPad = car.onPad
   car.onPad =
-    !car.route && track.pads.some(p => Math.abs(gap(p.s - car.s)) < 4 && Math.abs(p.x - car.x) < 1.6)
+    !car.route &&
+    track.pads.some(p => Math.abs(gap(p.s - car.s)) < PAD.span && Math.abs(p.x - car.x) < PAD.half)
   if (car.onPad && !wasOnPad && !car.air && car.finish === null) {
     car.turbo = Math.max(car.turbo, 1.1)
     car.boosting = true
