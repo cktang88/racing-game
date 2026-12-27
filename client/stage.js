@@ -114,6 +114,7 @@ export function createStage(scene, skyLight, sun, software) {
   function update(dt, focus, camera, race, me, scale = 1, calm = false) {
     time.value += dt
     animate?.(time.value, dt, camera, scale)
+    group.userData.cullRoad(camera)
     group.userData.signals(race?.gridTicks, camera, time.value)
     group.userData.gravel?.(camera)
     group.userData.runway(time.value, calm)

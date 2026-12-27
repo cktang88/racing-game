@@ -1,10 +1,13 @@
 import * as T from 'three'
+import { roadVisibility } from './road-culling.js'
 import { CUT_WIDTH, HALF_WIDTH, FORK_X } from '../shared/track.js'
 
 // Batch lane paint, shoulders and deck surfaces by material. Subdivide at
 // junctions so there are no triangles cutting straight across the forks.
 export function ribbons(scene, track) {
   const batches = new Map()
+  const visibility = roadVisibility()
+  scene.userData.cullRoad = visibility.update
   function strip(
     material,
     x1,
@@ -18,9 +21,10 @@ export function ribbons(scene, track) {
     route = 0,
     road = false
   ) {
-    if (!batches.has(material)) batches.set(material, { pos: [], uv: [], index: [], color: [] })
-    const { pos, uv, index, color } = batches.get(material)
+    if (!batches.has(material)) batches.set(material, { pos: [], uv: [], index: [], color: [], ends: [] })
+    const { pos, uv, index, color, ends } = batches.get(material)
     const n = Math.ceil((end - start) / step)
+    const interval = Math.max(1, Math.round(36 / step))
     let previous = null,
       travel = 0
     const period = track.length / Math.round(track.length / 18)
@@ -60,10 +64,11 @@ export function ribbons(scene, track) {
           index.push(a, a + 1, b, b, a + 1, b + 1)
         }
       }
+      if (i < n && (i === n - 1 || (i + 1) % interval === 0)) ends.push(index.length)
     }
   }
   function flush() {
-    for (const [material, { pos, uv, index, color }] of batches) {
+    for (const [material, { pos, uv, index, color, ends }] of batches) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
@@ -73,6 +78,7 @@ export function ribbons(scene, track) {
       g.computeBoundingSphere()
       const mesh = new T.Mesh(g, material)
       mesh.receiveShadow = true
+      visibility.register(mesh, ends)
       if (material.name === 'Standing water') mesh.renderOrder = -6
       scene.add(mesh)
     }
