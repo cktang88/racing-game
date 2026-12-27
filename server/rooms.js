@@ -10,10 +10,10 @@ const send = (ws, packet) => {
 const fail = (ws, message) => send(ws, {type:'error', message})
 
 function profile(ws, data) {
-  const name = String(data.name || '').replace(/[^\p{L}\p{N}_ .-]/gu, '').trim().slice(0, 14)
+  const name = (typeof data.name === 'string' ? data.name : '').replace(/[^\p{L}\p{N}_ .-]/gu, '').trim().slice(0, 14)
   return {
     id: ws.id, name: name || 'Racer',
-    power: Object.hasOwn(POWERS, data.power) ? data.power : 'pack',
+    power: typeof data.power === 'string' && Object.hasOwn(POWERS, data.power) ? data.power : 'pack',
     color: COLORS.includes(data.color) ? data.color : COLORS[0]
   }
 }
@@ -55,7 +55,7 @@ function frame(room) {
       boosting:c.boosting, drifting:c.drifting, braking:c.braking, drafting:c.drafting,
       active:c.active, item:c.item, shield:round(c.shield), hit:round(c.hit),
       turbo:round(c.turbo), driftTime:round(c.driftTime), rank:c.rank, finish:c.finish,
-      lift:round(c.lift), tilt:round(c.tilt), air:round(c.air), muddy:c.muddy
+      vy:round(c.vy), onPad:c.onPad, railTime:round(c.railTime), lift:round(c.lift), tilt:round(c.tilt), air:round(c.air), muddy:c.muddy
     })),
     hidden:race.pickups.reduce((mask,p) => p.cooldown ? mask | (1<<p.id) : mask,0),
     projectiles:race.projectiles, events:race.events.filter(e => race.time - e.time < 0.3)
@@ -113,7 +113,7 @@ export function connectRaces(server) {
   function enter(ws, data) {
     let room
     if (data.type === 'join') {
-      room = rooms.get(String(data.code).toUpperCase())
+      room = rooms.get(typeof data.code === 'string' ? data.code.toUpperCase() : '')
       if (!room) return fail(ws, 'Room not found. Check the code.')
       if (room.phase !== 'lobby') return fail(ws, 'This race has already started.')
       if (room.members.size >= GRID) return fail(ws, 'This grid is full.')
@@ -163,7 +163,7 @@ export function connectRaces(server) {
       }
       if (data.type === 'input' && ['countdown','racing'].includes(room.phase)) {
         room.inputs[ws.id] = {
-          steer: Math.max(-1,Math.min(1,Number(data.steer)||0)),
+          steer: Math.max(-1,Math.min(1,Number.isFinite(data.steer) ? data.steer : 0)),
           gas:!!data.gas, boost:!!data.boost, drift:!!data.drift, brake:!!data.brake,
           use:!!(data.use || room.inputs[ws.id]?.use)
         }

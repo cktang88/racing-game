@@ -115,6 +115,35 @@ function proximity(car, rivals, leader) {
   if (car.power === 'pursuit') car.active = leader - car.s > 8
 }
 
+// Height and pitch are relative to the road. Use the same ballistic arc on
+// sloped sections, and ease the nose level just before the wheels touch down.
+function jump(car, previous, dt) {
+  const gravity = 22
+  const slope = 1.7 / 12
+  if (car.air > 0) {
+    car.air = decay(car.air, dt)
+    car.lift = car.air ? Math.max(0, car.lift + (car.vy - gravity * dt / 2) * dt) : 0
+    car.vy = car.air ? car.vy - gravity * dt : 0
+    car.tilt = Math.atan2(car.vy, Math.max(30, car.v)) * Math.min(1, car.air * 7)
+    return
+  }
+
+  for (const ramp of RAMPS) {
+    const remaining = gap(ramp.s - car.s)
+    if (remaining > 12 || gap(ramp.s - previous) <= 0 || Math.abs(ramp.x - car.x) > 2.1) continue
+    car.lift = (12 - Math.max(0, remaining)) * slope
+    car.tilt = Math.atan(slope)
+    if (remaining > 0) return
+    car.vy = clamp(car.v * slope, 7.2, 10.5)
+    car.air = (car.vy + Math.sqrt(car.vy ** 2 + 2 * gravity * car.lift)) / gravity
+    car.turbo = Math.max(car.turbo, 1.1)
+    car.boosting = true
+    return 'jump'
+  }
+  // Leaving a ramp sideways produces a short natural drop without turbo.
+  if (car.lift > 0) car.air = Math.sqrt(2 * car.lift / gravity)
+}
+
 // Shared with client-side prediction. All car-specific timers use seconds.
 // Steering requests lateral speed. The road supplies the heading, leaving
 // players free to choose a line, counter outward slip and line up attacks.
@@ -128,7 +157,7 @@ export function predictCar(car, input = {}, dt = DT) {
   }
 
   const onRail = Math.abs(car.x) > EDGE - 0.1
-  car.drifting = !!input.drift && !onRail && !car.hit && !car.braking &&
+  car.drifting = !!input.drift && !onRail && !car.air && !car.hit && !car.braking &&
     car.v > 22 && k * steer > 0.004
   const flow = car.power === 'flow'
   if (flow) car.active = car.drifting
@@ -150,11 +179,12 @@ export function predictCar(car, input = {}, dt = DT) {
   const cruise = 50 + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : 0) +
     (car.power === 'pack' && car.active ? 2.4 : 0)
   const pace = car.bot ? (input.pace ?? 1) : 1
-  const target = (cruise * pace + (car.boosting ? 15 : 0)) *
+  car.muddy = !car.air && MUD.some(p => Math.abs(gap(p.s - car.s)) < 9 && Math.abs(p.x - car.x) < 2.5)
+  const target = (cruise * pace * (car.muddy ? 0.75 : 1) + (car.boosting ? 15 : 0)) *
     (onRail ? 0.92 : 1) * (car.hit ? 0.78 : 1)
   const acceleration = car.boosting ? 40 : 17
   car.v = car.braking ? decay(car.v, 36 * dt)
-    : car.v + clamp(target - car.v, -25 * dt, acceleration * dt)
+    : car.v + clamp(target - car.v, (car.muddy ? -38 : -25) * dt, acceleration * dt)
 
   // Shorten the line on the inside edge, bounded on tight corners.
   const slip = clamp(k * car.v * car.v * 0.125, -5.9, 5.9)
@@ -173,10 +203,13 @@ export function predictCar(car, input = {}, dt = DT) {
     car.railTime = 0.45
     car.driftTime = 0
   }
+  const previous = car.s
   car.s += car.v * dt / clamp(1 - k * car.x, 0.94, 1.06)
+  const launched = jump(car, previous, dt)
+  if (launched) return launched
   const wasOnPad = car.onPad
   car.onPad = PADS.some(p => Math.abs(gap(p.s - car.s)) < 4 && Math.abs(p.x - car.x) < 1.6)
-  if (car.onPad && !wasOnPad && car.finish === null) {
+  if (car.onPad && !wasOnPad && !car.air && car.finish === null) {
     car.turbo = Math.max(car.turbo, 1.1)
     car.boosting = true
     car.v = Math.max(60, car.v)
@@ -202,7 +235,7 @@ function useItem(race, car) {
 
 function collect(race, sorted) {
   for (const car of sorted) {
-    if (car.item || car.finish !== null) continue
+    if (car.item || car.air || car.finish !== null) continue
     const pickup = race.pickups.find(p => !p.cooldown &&
       Math.abs(gap(p.s - car.s)) < 2.1 && Math.abs(p.x - car.x) < 1.85)
     if (pickup) {
@@ -220,7 +253,7 @@ function projectiles(race, dt) {
     let closest = 95
     let target = null
     for (const car of race.cars) {
-      if (car.id === p.owner || car.finish !== null) continue
+      if (car.id === p.owner || car.air || car.finish !== null) continue
       const ds = gap(car.s - p.s)
       const dx = car.x - p.x
       if (Math.abs(ds) < 2.5 && Math.abs(dx) < 1.65) {
@@ -257,10 +290,10 @@ function projectiles(race, dt) {
 function bump(cars) {
   for (let i = 0; i < cars.length; i++) {
     const a = cars[i]
-    if (a.finish !== null) continue
+    if (a.air || a.finish !== null) continue
     for (let j = i + 1; j < cars.length; j++) {
       const b = cars[j]
-      if (b.finish !== null) continue
+      if (b.air || b.finish !== null) continue
       const ds = gap(b.s - a.s)
       const dx = b.x - a.x
       if (Math.abs(ds) >= 4.45 || Math.abs(dx) >= 2.08) continue

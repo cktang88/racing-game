@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  COLORS, DT, GRID, ITEMS, LAPS, MUD, PADS, RAMPS, createRace, predictCar, stepRace
+} from '../shared/sim.js'
+import { HALF_WIDTH, LENGTH } from '../shared/track.js'
+
+// Trim the rest of the grid to isolate specific interactions.
+function raceWith(...powers) {
+  const race = createRace(powers.map((power, i) => ({ power, id: 'p' + i, name: 'Player ' + i })))
+  race.cars.length = powers.length
+  return race
+}
+
+function advance(race, ticks, inputs) {
+  for (let i = 0; i < ticks; i++) stepRace(race, inputs)
+}
+
+test('bots fill unused slots and paints, pickup choices stay visible and repeatable', () => {
+  const race = createRace([{ id: 'human', name: 'Alex', color: COLORS[3], power: 'flow' }])
+  assert.equal(race.cars.length, GRID)
+  assert.equal(race.cars.filter(c => c.bot).length, GRID - 1)
+  assert.equal(new Set(race.cars.map(c => c.color)).size, GRID)
+  assert.deepEqual(race.pickups, createRace().pickups)
+  assert.deepEqual(new Set(race.pickups.map(p => p.type)), new Set(Object.keys(ITEMS)))
+  for (const s of new Set(race.pickups.map(p => p.s))) {
+    const row = race.pickups.filter(p => p.s === s)
+    assert.equal(new Set(row.map(p => p.type)).size, 3)
+    assert.equal(new Set(row.map(p => p.x)).size, 3)
+  }
+})
+
+test('auto throttle, bounded steering, braking and prediction use the same physics', () => {
+  const race = raceWith('pack')
+  const [car] = race.cars
+  const copy = { ...car }
+  for (let i = 0; i < 240; i++) {
+    const input = { steer: i > 120 ? 10 : 0 }
+    stepRace(race, { p0: input })
+    predictCar(copy, input)
+    for (const key of ['x', 's', 'v', 'vx', 'boost']) assert.equal(copy[key], car[key])
+    assert.ok(Math.abs(car.x) <= HALF_WIDTH - 1)
+  }
+  assert.ok(car.v > 35)
+  advance(race, 120, { p0: { brake: true } })
+  assert.equal(car.v, 0)
+})
+
+test('draft across the lap seam, gain pack speed and refill charge in pursuit', () => {
+  const race = raceWith('pack', 'pursuit')
+  const [a, b] = race.cars
+  Object.assign(a, { s: LENGTH - 4, x: 0, v: 50 })
+  Object.assign(b, { s: LENGTH + 6, x: 0, v: 50 })
+  stepRace(race)
+  assert.ok(a.drafting && a.active && a.v > 50)
+  assert.ok(!b.drafting && !b.active)
+  a.s = b.s + 16
+  b.x = -5
+  const before = b.boost
+  stepRace(race)
+  assert.ok(!a.active && !b.drafting && b.active)
+  assert.ok(b.boost - before > 6 * DT)
+})
+
+test('holding a drift into a bend earns a release boost, amplified by Flow', () => {
+  const run = power => {
+    const race = raceWith(power)
+    const [car] = race.cars
+    Object.assign(car, { s: 158, x: 0, v: 48 })
+    advance(race, 32, { p0: { steer: 1, drift: true } })
+    assert.ok(car.drifting)
+    stepRace(race)
+    assert.ok(car.turbo > 0 && car.boosting)
+    assert.equal(race.events.at(-1).type, 'drift')
+    return car
+  }
+  const normal = run('pack')
+  const flow = run('flow')
+  assert.ok(flow.turbo > normal.turbo && flow.boost > normal.boost)
+})
+
+test('a strip boosts once per crossing, including the next lap', () => {
+  const race = raceWith('pack')
+  const [car] = race.cars
+  const pad = PADS[0]
+  Object.assign(car, { s: LENGTH + pad.s - 5, x: pad.x, v: 40 })
+  advance(race, 14)
+  assert.equal(race.events.filter(e => e.type === 'pad').length, 1)
+  assert.ok(car.v >= 60 && car.boosting && car.turbo > 0)
+})
+
+test('a ramp launches cars over mud and mines, then lands them back on the road', () => {
+  const race = raceWith('pack')
+  const [car] = race.cars
+  const ramp = RAMPS[0]
+  Object.assign(car, { s: ramp.s - 13, x: ramp.x, v: 50 })
+  advance(race, 8)
+  assert.ok(car.lift > 0 && car.tilt > 0 && car.air === 0)
+  advance(race, 10)
+  assert.ok(car.air && car.turbo && car.lift > 1.7)
+  race.projectiles.push({ id: 84, owner: 'enemy', type: 'mine', s: car.s, x: car.x, v: 0, life: 3 })
+  for (let i = 0; i < 85; i++) {
+    stepRace(race)
+    assert.ok(!car.muddy && !car.hit)
+  }
+  assert.equal(car.lift, 0)
+  assert.equal(car.tilt, 0)
+  assert.equal(car.air, 0)
+  assert.equal(race.events.filter(e => e.type === 'jump').length, 1)
+})
+
+test('grounded cars bog down briefly on the muddy racing line', () => {
+  const race = raceWith('pack')
+  const [car] = race.cars
+  Object.assign(car, { s: MUD[1].s - 7, x: MUD[1].x, v: 50 })
+  advance(race, 12)
+  assert.ok(car.muddy && car.v < 45)
+  advance(race, 90)
+  assert.ok(!car.muddy && car.v >= 49)
+})
+
+test('lane choice awards the advertised item, holding use cannot consume a new one', () => {
+  const race = raceWith('pack')
+  const [car] = race.cars
+  const pickup = race.pickups.find(p => p.type === 'turbo')
+  Object.assign(car, { s: pickup.s, x: pickup.x })
+  advance(race, 5, { p0: { use: true } })
+  assert.equal(car.item, 'turbo')
+  assert.ok(pickup.cooldown > 0)
+  stepRace(race)
+  stepRace(race, { p0: { use: true } })
+  assert.ok(car.turbo > 1 && car.boosting)
+  assert.equal(car.item, null)
+})
+
+test('forward shot hits an opponent, or the shield if activated before impact', () => {
+  for (const shield of [false, true]) {
+    const race = raceWith('pack', 'pack')
+    const [shooter, target] = race.cars
+    Object.assign(shooter, { s: -10, x: 0, v: 45, item: 'bolt' })
+    Object.assign(target, { s: 10, x: 2.3, v: 45, item: shield ? 'shield' : null })
+    advance(race, 25, { p0: { use: true }, p1: { use: true } })
+    assert.equal(race.projectiles.length, 0)
+    assert.equal(target.shield, 0)
+    assert.equal(target.hit > 0, !shield)
+    const impact = race.events.at(-1)
+    assert.equal(impact.type, shield ? 'block' : 'hit')
+    assert.equal(impact.car, target.id)
+    assert.equal(impact.attacker, shooter.id)
+  }
+})
+
+test('mines drop behind the car and a second attack cannot chain-stun', () => {
+  const race = raceWith('pack', 'pack')
+  const [dropper, target] = race.cars
+  Object.assign(dropper, { s: 15, x: 0, v: 45, item: 'mine' })
+  Object.assign(target, { s: 2, x: 0, v: 45 })
+  stepRace(race, { p0: { use: true } })
+  const [mine] = race.projectiles
+  assert.ok(mine.s < dropper.s && mine.v === 0)
+  race.projectiles.push({ ...mine, id: ++race.sequence, s: mine.s + 4 })
+  advance(race, 20)
+  assert.equal(race.projectiles.length, 0)
+  assert.equal(race.events.filter(e => e.type === 'hit').length, 1)
+  assert.ok(target.hit && target.v > 0)
+})
+
+test('finish times resolve sub-tick margins and post-race driving cannot reorder the result', () => {
+  const race = raceWith('pack', 'pack')
+  const [fast, slow] = race.cars
+  race.time = 60
+  Object.assign(fast, { s: LENGTH * LAPS - 0.7, v: 60 })
+  Object.assign(slow, { s: LENGTH * LAPS - 0.2, v: 20 })
+  stepRace(race)
+  assert.ok(fast.s > slow.s && fast.finish > slow.finish)
+  assert.equal(slow.rank, 1)
+  const result = slow.finish
+  advance(race, 120)
+  assert.equal(slow.finish, result)
+  assert.equal(slow.rank, 1)
+})
+
+test('a full AI field completes two laps deterministically with passes and item use', () => {
+  const race = createRace()
+  const replay = createRace()
+  const seen = new Set()
+  let passes = 0
+  for (let i = 0; i < 90 / DT; i++) {
+    const ranks = race.cars.map(c => c.rank)
+    stepRace(race)
+    stepRace(replay)
+    for (const event of race.events) seen.add(event.type)
+    for (const [j, c] of race.cars.entries()) {
+      if (c.rank < ranks[j]) passes++
+      assert.ok(Math.abs(c.x) <= HALF_WIDTH - 1)
+      assert.ok(c.boost >= 0 && c.boost <= 100)
+    }
+    if (race.cars.every(c => c.finish !== null)) break
+  }
+  assert.ok(race.cars.every(c => c.finish > 0))
+  assert.ok(passes > GRID && seen.has('use') && seen.has('hit'))
+  assert.deepEqual(race, replay)
+})
+
