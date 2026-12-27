@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { texture } from './coast.js'
+import { impactParticles } from './impact-particles.js'
+import { rearRubber, skidMarks } from './impact-skids.js'
 
-// A pair of fixed pools handles all eight cars, with no per-particle draws.
+// Fixed pools handle all eight cars, with no per-particle draws.
 export function tireEffects(scene) {
   const stamp = texture(64, 64, c => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 31)
@@ -42,6 +44,7 @@ export function tireEffects(scene) {
         color,
         radius,
         life,
+        fresh: true,
         age: life
       })
     }
@@ -53,9 +56,12 @@ export function tireEffects(scene) {
         f.age -= dt
         if (f.age <= 0) continue
         const ratio = f.age / f.life
-        f.x += f.vx * dt
-        f.y += f.vy * dt
-        f.z += f.vz * dt
+        if (!f.fresh) {
+          f.x += f.vx * dt
+          f.y += f.vy * dt
+          f.z += f.vz * dt
+        }
+        f.fresh = false
         if (sparks) f.vy -= 14 * dt
         object.position.set(f.x, f.y, f.z)
         const r = f.radius * (sparks ? ratio : Math.sin(ratio * Math.PI))
@@ -76,19 +82,25 @@ export function tireEffects(scene) {
       reset() {
         for (const f of pool) f.age = 0
         mesh.count = 0
+        mesh.visible = false
       }
     }
   }
   const flashes = emitter(true, 120),
     mist = emitter(false, 90)
+  const contacts = impactParticles(scene, flashes, mist)
+  const marks = skidMarks(scene)
+  const hitCars = new Set()
   const point = new T.Vector3(),
     speed = new T.Vector3()
   const random = () => 2 * Math.random() - 1
   function tick(c, model, dt) {
-    if (!model.visible || c.air) return
-    const hit = c.hit > 0 && !model.userData.wasHit
-    model.userData.wasHit = c.hit > 0
-    if (hit) {
+    if (!model.visible) return
+    contacts.tick(c, model, dt)
+    marks.tick(c, model)
+    if (!(c.hit > 0)) hitCars.delete(c.id)
+    else if (!hitCars.has(c.id)) {
+      hitCars.add(c.id)
       point.copy(model.position)
       point.y += 0.67
       for (let i = 0; i < 23; i++) {
@@ -96,30 +108,34 @@ export function tireEffects(scene) {
         flashes.emit(point, speed, i % 2 ? '#ff8636' : '#fff2c4', 0.35 + Math.random() * 0.5, 0.45)
       }
     }
-    if (c.v < 9 || !(c.muddy || c.drifting || c.braking || c.railTime)) return
+    if (c.air || c.v < 9 || c.lift > 0 || !(c.muddy || c.drifting || c.braking || c.crash)) return
+    const tyres = rearRubber(c.chassis)
     const n = Math.floor(dt * 50 + Math.random())
     for (let i = 0; i < n; i++)
-      for (const side of [-1, 1]) {
+      for (const x of tyres.x) {
         point
-          .set(side * 0.94, 0.14, 1.5 - Math.random() * 0.46)
+          .set(x, 0.14, tyres.z + random() * 0.18)
           .applyQuaternion(model.quaternion)
           .add(model.position)
         speed.set(random(), 0.8 + Math.random(), random())
-        if (c.railTime && side * c.x > 7) {
-          flashes.emit(point, speed.multiplyScalar(3), '#ffb756', 0.26, 0.28)
-        } else if (c.drifting || c.braking || c.muddy) {
+        if (c.chassis !== 'hover' || c.muddy)
           mist.emit(point, speed, c.muddy ? '#885132' : '#e9efff', 1.1, 0.38)
-          if (c.driftTime > 0.35) flashes.emit(point, speed, '#41eaff', 0.43, 0.14)
-        }
+        if (c.driftTime > 0.35) flashes.emit(point, speed, '#41eaff', 0.43, 0.14)
       }
   }
   return {
     tick,
+    impact: contacts.impact,
     reset() {
+      contacts.reset()
+      marks.reset()
+      hitCars.clear()
       flashes.reset()
       mist.reset()
     },
     render(dt, camera) {
+      contacts.render(dt, camera)
+      marks.render(dt)
       flashes.draw(dt, camera)
       mist.draw(dt, camera)
     }

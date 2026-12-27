@@ -1,0 +1,382 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as T from 'three'
+import { impactParticles } from '../client/impact-particles.js'
+import { contactAudio } from '../client/impact-audio.js'
+import { contactClip } from '../client/impact-synthesis.js'
+import { skidMarks } from '../client/impact-skids.js'
+import { tireEffects } from '../client/effects.js'
+
+function rig() {
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera()
+  camera.position.set(5, 5, 39)
+  const model = new T.Group()
+  model.position.set(5, 2, 31)
+  const car = { id: 'a', v: 50, vx: 0, tilt: 0, yaw: 0, lift: 0, color: '#10a0ff', scrape: 0 }
+  const contact = { type: 'impact', source: 'rail', end: 1, side: 1, strength: 1, speed: 10, id: 1 }
+  const mist = {
+    count: 0,
+    emit() {
+      this.count++
+    }
+  }
+  const fx = impactParticles(scene, { emit() {} }, mist)
+  const sparks = scene.getObjectByName('Contact sparks')
+  const debris = scene.getObjectByName('Bodywork fragments')
+  function frame(dt = 1 / 60) {
+    fx.tick(car, model, dt)
+    fx.render(dt, camera)
+  }
+  return { scene, camera, model, car, contact, fx, sparks, debris, mist, frame }
+}
+
+function position(mesh, index) {
+  const matrix = new T.Matrix4()
+  mesh.getMatrixAt(index, matrix)
+  return new T.Vector3().setFromMatrixPosition(matrix)
+}
+
+test('airborne item damage flashes once and resets independently of road impacts', t => {
+  const previous = globalThis.document
+  t.after(() => {
+    if (previous === undefined) delete globalThis.document
+    else globalThis.document = previous
+  })
+  const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  const scene = new T.Scene()
+  const { car, camera, model } = rig()
+  const fx = tireEffects(scene)
+  car.air = 0.35
+  car.hit = 0.25
+  const flash = scene.children.find(mesh => mesh.material.blending === T.AdditiveBlending && !mesh.name)
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 2; j++) {
+      fx.tick(car, model, 1 / 60)
+      fx.render(1 / 60, camera)
+      assert.equal(flash.count, 23)
+      assert.equal(scene.getObjectByName('Contact sparks').count, 0)
+    }
+    fx.reset()
+    assert.ok(scene.children.every(mesh => !mesh.visible))
+  }
+})
+
+test('rubber follows the correct rear tyres up and around a sloping corner', () => {
+  for (const chassis of ['trike', 'lift', 'six', 'street', 'hover']) {
+    const { scene, car, model } = rig()
+    const marks = skidMarks(scene)
+    const mesh = scene.getObjectByName('Tyre marks')
+    car.chassis = chassis
+    car.crash = 0.38
+    model.rotation.set(0.1, 0, 0, 'YXZ')
+    for (let i = 0; i < 3; i++) {
+      car.yaw = i * 0.08
+      model.rotation.y = -car.yaw
+      model.position.z -= 1
+      model.position.y += Math.tan(0.1)
+      marks.tick(car, model)
+      marks.render(1 / 60)
+    }
+    assert.equal(mesh.visible, chassis !== 'hover')
+    if (chassis === 'hover') continue
+    const n = chassis === 'trike' ? 1 : 2
+    assert.equal(mesh.geometry.drawRange.count, 2 * n * 6)
+    const at = i => new T.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i)
+    for (let i = 0; i < n; i++) {
+      assert.ok(at(i * 4 + 3).equals(at((i + n) * 4)))
+      assert.ok(at(i * 4 + 2).equals(at((i + n) * 4 + 1)))
+      const x = (at(i * 4).x + at(i * 4 + 1).x) / 2 - 5
+      if (n === 1) assert.ok(Math.abs(x) < 1e-5)
+      else assert.ok(i === 0 ? x < -0.9 : x > 0.9)
+      const p = at(i * 4 + 2)
+      assert.ok(Math.abs(p.y - (2 - 0.016 + (31 - p.z) * Math.tan(0.1))) < 1e-5)
+    }
+    marks.render(1.5)
+    assert.equal(mesh.visible, false)
+  }
+})
+
+test('rubber strips do not bridge jumps, mud, teleports, culled frames or restarts', () => {
+  const { scene, car, model } = rig()
+  const marks = skidMarks(scene)
+  const mesh = scene.getObjectByName('Tyre marks')
+  car.braking = true
+  function frame(delta = 1) {
+    model.position.z -= delta
+    marks.tick(car, model)
+    marks.render(1 / 60)
+  }
+  frame()
+  for (const key of ['air', 'muddy', 'lift']) {
+    car[key] = 1
+    frame()
+    car[key] = 0
+    frame()
+    assert.equal(mesh.visible, false)
+  }
+  frame(18)
+  marks.render(1 / 60)
+  frame()
+  assert.equal(mesh.visible, false)
+  frame()
+  assert.equal(mesh.visible, true)
+  marks.reset()
+  frame()
+  assert.equal(mesh.visible, false)
+  assert.equal(mesh.geometry.drawRange.count, 0)
+  for (let i = 0; i < 220; i++) frame()
+  assert.equal(mesh.geometry.drawRange.count, 256 * 6)
+})
+
+test('contact particles start on the struck corner of a rotated, climbing car', () => {
+  for (const side of [-1, 1])
+    for (const end of [-1, 1]) {
+      const { car, model, frame, fx, contact, sparks, debris } = rig()
+      car.yaw = -0.28
+      model.rotation.set(0.13, -2.73 - car.yaw, 0, 'YXZ')
+      fx.impact({ ...contact, side, end }, car)
+      // Delayed event. The burst should still line up with the visible car.
+      model.position.z -= 4
+      frame(0.1)
+      for (const mesh of [sparks, debris]) {
+        assert.ok(mesh.count > 0)
+        for (let i = 0; i < mesh.count; i++) {
+          const local = position(mesh, i)
+            .sub(model.position)
+            .applyQuaternion(model.quaternion.clone().invert())
+          assert.ok(local.x * side > 0.95 && local.x * side < 1.22)
+          assert.ok(-local.z * end > 1.48 && -local.z * end < 1.88)
+          assert.ok(local.y > 0.25 && local.y < 0.55)
+        }
+      }
+      const origin = position(debris, 0)
+      model.position.x += 11
+      frame()
+      assert.ok(position(debris, 0).distanceTo(origin) < 1.2)
+    }
+})
+
+test('scrape emission follows signed contact intensity, speed and elapsed time', () => {
+  for (const hz of [30, 60, 120])
+    for (const speed of [0, 20, 50]) {
+      const { car, frame, sparks, debris } = rig()
+      Object.assign(car, { scrape: -0.8, v: speed })
+      for (let n = 0; n < hz / 10; n++) frame(1 / hz)
+      assert.equal(sparks.count, speed === 0 ? 0 : speed === 20 ? 8 : 16)
+      for (let i = 0; i < sparks.count; i++) assert.ok(position(sparks, i).x < 5)
+      assert.equal(debris.count, 0)
+      car.scrape = 0
+      car.railTime = 0.32
+      for (let n = 0; n < hz / 2; n++) frame(1 / hz)
+      assert.equal(sparks.visible, false)
+      car.air = 0.4
+      car.scrape = 1
+      frame()
+      assert.equal(sparks.count, 0)
+    }
+})
+
+test('heavy contacts scatter more debris and dust, plastics and tyres produce no metal shower', () => {
+  const light = rig(),
+    hard = rig()
+  light.fx.impact({ ...light.contact, source: 'car', strength: 0.17 }, light.car)
+  hard.fx.impact({ ...hard.contact, source: 'car' }, hard.car)
+  light.frame()
+  hard.frame()
+  assert.ok(hard.sparks.count > light.sparks.count)
+  assert.ok(hard.debris.count > light.debris.count)
+  assert.ok(hard.mist.count > light.mist.count)
+  for (const source of ['tire', 'barrel', 'break', 'cone']) {
+    const { fx, contact, car, frame, sparks, debris, mist } = rig()
+    fx.impact({ ...contact, source }, car)
+    frame()
+    assert.equal(sparks.count, 0)
+    assert.ok(debris.count > 0 && mist.count > 0)
+  }
+})
+
+test('a repeated snapshot, hidden car or rematch cannot replay old impacts', () => {
+  const { fx, contact, car, frame, camera, sparks, debris } = rig()
+  fx.impact(contact, car)
+  frame()
+  const count = sparks.count
+  fx.impact(contact, car)
+  frame()
+  assert.equal(sparks.count, count)
+  for (let i = 0; i < 60; i++) frame()
+  fx.impact(contact, car)
+  frame()
+  assert.equal(sparks.count, 0)
+  fx.impact({ ...contact, id: 2 }, car)
+  fx.render(1 / 60, camera)
+  frame()
+  assert.equal(sparks.count, 0)
+  fx.reset()
+  fx.impact(contact, car)
+  frame()
+  assert.equal(sparks.count, count)
+  fx.reset()
+  assert.equal(sparks.visible, false)
+  assert.equal(debris.visible, false)
+})
+
+test('eight cars can saturate both fixed pools with finite transforms', () => {
+  const { fx, contact, car, camera, model, sparks, debris, scene } = rig()
+  for (let tick = 0; tick < 15; tick++) {
+    for (let i = 0; i < 8; i++) {
+      const other = { ...car, id: 'car' + i, scrape: 1 }
+      fx.impact({ ...contact, id: tick, side: i % 2 ? 1 : -1 }, other)
+      fx.tick(other, model, 1 / 60)
+    }
+    fx.render(1 / 60, camera)
+    assert.ok(sparks.count <= 240)
+    assert.ok(debris.count <= 120)
+  }
+  assert.equal(scene.children.length, 2)
+  for (const mesh of [sparks, debris]) {
+    assert.equal(mesh.count, mesh.instanceMatrix.count)
+    assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+    assert.ok(mesh.instanceColor.array.every(Number.isFinite))
+  }
+})
+
+test('contact clips have distinct material responses, quiet tails and headroom', () => {
+  for (const rate of [44100, 48000]) {
+    const brightness = {}
+    for (const source of ['rail', 'scrape', 'car', 'cone', 'tire', 'barrel', 'break']) {
+      const clip = contactClip(source, rate)
+      assert.ok(clip.every(Number.isFinite))
+      assert.ok(Math.abs(clip[0]) < 1e-5 && Math.abs(clip.at(-1)) < 1e-5)
+      const peak = clip.reduce((p, x) => Math.max(p, Math.abs(x)), 0)
+      const rms = Math.sqrt(clip.reduce((sum, x) => sum + x * x, 0) / clip.length)
+      assert.ok(peak > 0.28 && peak < 0.9)
+      assert.ok(rms > 0.05 && rms < 0.25)
+      brightness[source] = clip.reduce((s, x, i) => (i ? s + Math.abs(x - clip[i - 1]) : 0), 0) / clip.length
+    }
+    assert.equal(new Set(Object.values(brightness)).size, 7)
+    assert.ok(brightness.rail > 2 * brightness.tire)
+    assert.ok(brightness.break > 2 * brightness.tire)
+  }
+})
+
+function audioRig(stereo = true) {
+  const sources = [],
+    pans = []
+  const param = () => ({
+    value: 0,
+    setTargetAtTime(x) {
+      this.value = x
+    }
+  })
+  const node = () => ({
+    connect(other) {
+      this.output = other
+      return other
+    },
+    disconnect() {
+      this.output = null
+    },
+    start() {
+      this.playing = true
+    },
+    stop() {
+      this.playing = false
+      this.onended?.()
+    }
+  })
+  const ctx = {
+    currentTime: 1,
+    sampleRate: 48000,
+    createBiquadFilter: () => ({ ...node(), frequency: param(), Q: param() }),
+    createBuffer: (n, length) => {
+      const data = new Float32Array(length)
+      return { getChannelData: () => data }
+    },
+    createGain: () => ({ ...node(), gain: param() }),
+    createBufferSource: () => {
+      const effect = { ...node(), playbackRate: param() }
+      sources.push(effect)
+      return effect
+    }
+  }
+  if (stereo)
+    ctx.createStereoPanner = () => {
+      const speaker = { ...node(), pan: param() }
+      pans.push(speaker)
+      return speaker
+    }
+  const fx = contactAudio(ctx, node(), {})
+  return { fx, sources, pans }
+}
+
+test('the worker transfers each material once and releases after the bank fills', async t => {
+  const before = { Worker: globalThis.Worker, self: globalThis.self }
+  t.after(() => {
+    for (const [key, value] of Object.entries(before)) {
+      if (value === undefined) delete globalThis[key]
+      else globalThis[key] = value
+    }
+  })
+  const shipped = new Map()
+  let released = false
+  globalThis.self = {}
+  await import('../client/impact-worker.js')
+  globalThis.Worker = class {
+    postMessage(rate) {
+      assert.equal(rate, 48000)
+      self.postMessage = (reply, transfer) => {
+        assert.equal(transfer[0], reply.clip.buffer)
+        const data = structuredClone(reply, { transfer })
+        shipped.set(data.kind, data.clip)
+        this.onmessage({ data })
+      }
+      self.onmessage({ data: rate })
+    }
+    terminate() {
+      released = true
+    }
+  }
+  const { fx, sources } = audioRig()
+  assert.ok(released)
+  assert.equal(shipped.size, 7)
+  for (const [source, samples] of shipped) {
+    fx.impact({ type: source === 'scrape' ? 'scrape' : 'impact', source, strength: 0.5 })
+    assert.deepEqual(sources.at(-1).buffer.getChannelData(0), samples)
+  }
+})
+
+test('a scrape pans with the barrier, follows speed and falls silent on release', () => {
+  const { fx, sources, pans } = audioRig()
+  const volume = sources[0].output.output.output.gain
+  fx.update(27, -0.7)
+  assert.ok(pans[0].pan.value < 0)
+  const slow = volume.value
+  fx.update(63, 0.7)
+  assert.ok(pans[0].pan.value > 0)
+  assert.ok(volume.value > slow && slow > 0)
+  fx.update(63, 0)
+  assert.equal(volume.value, 0)
+  fx.update(0, -1)
+  assert.equal(volume.value, 0)
+  assert.equal(sources.length, 1)
+})
+
+test('impact voices favour hard nearby crashes and release on stop with mono fallback', () => {
+  for (const stereo of [true, false]) {
+    const { fx, sources, pans } = audioRig(stereo)
+    const hit = { source: 'car', strength: 0.25, side: -1, speed: 12 }
+    for (let i = 0; i < 20; i++) fx.impact(hit)
+    assert.equal(sources.length, 9)
+    if (stereo) assert.ok(pans.at(-1).pan.value < 0)
+    const light = sources.at(-1).output.gain.value
+    fx.impact({ ...hit, strength: 1 }, 1)
+    assert.equal(sources.length, 10)
+    assert.equal(sources.filter(s => s.playing && !s.loop).length, 8)
+    assert.ok(sources.at(-1).output.gain.value > light)
+    if (stereo) assert.equal(pans.at(-1).pan.value, 1)
+    fx.stop()
+    assert.equal(sources.filter(s => s.playing && !s.loop).length, 0)
+  }
+})

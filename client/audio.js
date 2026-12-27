@@ -1,3 +1,5 @@
+import { contactAudio } from './impact-audio.js'
+
 // Overlap the recording's tail with its head, then resume just after that head.
 // 59.5 ms aligns the exhaust pulses in motor.mp3 at both 44.1 and 48 kHz.
 function joinMotorLoop(buffer) {
@@ -26,7 +28,7 @@ function effectsCurve() {
 
 // All effects use the Web Audio clock. Only unlock() needs a user gesture.
 export function createAudio() {
-  let ctx, master, noise, motor, wind, tires, exhaust, exhaustGain
+  let ctx, master, noise, motor, wind, tires, exhaust, exhaustGain, contacts
   let muted = false,
     turbo = false,
     gear = 0
@@ -34,6 +36,7 @@ export function createAudio() {
 
   function volume() {
     if (ctx) master.gain.setTargetAtTime(muted || document.hidden ? 0 : 0.7, ctx.currentTime, 0.02)
+    if (muted || document.hidden) contacts?.stop()
   }
 
   function source(type) {
@@ -75,6 +78,7 @@ export function createAudio() {
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
       const data = noise.getChannelData(0)
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+      contacts = contactAudio(ctx, master, noise)
 
       // Uneven exhaust pulses with a strong fourth harmonic for the engine whine.
       // The recording carries the exhaust texture. Keep a synthesized
@@ -165,9 +169,15 @@ export function createAudio() {
     }
   }
 
-  function update(speed, boosting, drifting) {
-    if (!ctx || muted) return
+  function impact(event, pan, gain) {
+    if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
+    contacts.impact(event, pan, gain)
+  }
+
+  function update(speed, boosting, drifting, scrape = 0, crash = 0) {
+    if (!ctx || muted || document.hidden) return
     const now = ctx.currentTime
+    contacts.update(speed, scrape)
     // Shift down later to prevent rapid oscillation near a gear boundary.
     while (gear < shiftAt.length - 1 && speed > shiftAt[gear]) gear++
     while (gear > 0 && speed < shiftAt[gear - 1] - 3) gear--
@@ -183,13 +193,15 @@ export function createAudio() {
     wind.pitch.setTargetAtTime(370 + load * 450 + (boosting ? 1150 : 0), now, 0.14)
     wind.level.setTargetAtTime(load * (boosting ? 0.26 : 0.095), now, 0.12)
     tires.pitch.setTargetAtTime(960 + load * 670 + Math.sin(now * 27) * 130, now, 0.025)
-    tires.level.setTargetAtTime(drifting ? load * 0.46 : 0, now, 0.05)
+    const skid = Math.max(drifting ? 0.46 : 0, Math.min(0.68, crash * 2.1))
+    tires.level.setTargetAtTime(load * skid, now, 0.05)
     if (boosting && !turbo) sweep('noise', 380, 3300, 0.63, 0.68)
     turbo = boosting
   }
 
   function stop() {
     if (!ctx) return
+    contacts.stop()
     for (const layer of [motor, wind, tires]) layer.level.setTargetAtTime(0, ctx.currentTime, 0.08)
     exhaustGain.gain.setTargetAtTime(0, ctx.currentTime, 0.06)
     gear = 0
@@ -199,6 +211,7 @@ export function createAudio() {
   return {
     unlock,
     play,
+    impact,
     update,
     stop,
     mute(value) {
