@@ -16,6 +16,7 @@ export function winningMargin(me, cars) {
 }
 
 export function raceHighlight(me, cars, record, length) {
+  if (me.assisted) return 'AI relay · No personal record'
   const { finish, rank, stats } = me
   if (finish == null) {
     const left = Math.ceil(Math.max(0, LAPS * length - me.s))

@@ -136,6 +136,15 @@ try {
           true
         ),
       'results-series': () => ui.results(results, '0', '0', records, series, true),
+      'results-relay': () =>
+        ui.results(
+          results.map((car, i) => (i ? car : { ...car, assisted: true })),
+          '0',
+          '0',
+          records,
+          null,
+          true
+        ),
       'results-guest': () => ui.results(results, '1', '0', records, null, true),
       'results-champion': () => {
         ui.results(results, '0', '0', records, series, true)
@@ -338,6 +347,15 @@ try {
             box('.finish-banner h2').right > box('.finish-banner').right
           )
             issues.push('margin outside the banner')
+        }
+        if (name === 'results-relay') {
+          const line = owner.querySelector('.finish-banner strong')
+          if (
+            !line.textContent.includes('AI relay') ||
+            line.scrollWidth > line.clientWidth + 1 ||
+            owner.querySelector('.lap-times').textContent.includes('New PB')
+          )
+            issues.push('unclear assisted result')
         }
         const badge = owner.querySelector('.place img')
         if (!badge?.src.endsWith(name === 'results-guest' ? '/awards/2.webp' : '/awards/1.webp'))

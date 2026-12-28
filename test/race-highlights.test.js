@@ -53,3 +53,10 @@ test('a timed-out driver gets the remaining distance and unfinished rivals never
   assert.equal(highlight(me, []), '117 m to the finish')
   assert.equal(highlight(driver(1, 60), [driver(2, null, { laps: [] })]), 'Best lap · 0:30.000')
 })
+
+test('a car with an AI stand-in explains why there is no personal record', () => {
+  assert.equal(
+    highlight({ ...driver(1, 211), assisted: true }, [driver(2, 211.003)], { improved: true }),
+    'AI relay · No personal record'
+  )
+})

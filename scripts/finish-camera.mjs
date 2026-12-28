@@ -101,6 +101,11 @@ try {
   await panel.waitFor({ state: 'visible', timeout: 23000 })
   assert.match(await label.textContent(), /Gia/)
   assert.ok(me.finish)
+  const filed = await page.evaluate(() => JSON.parse(localStorage.getItem('turbolido.records')).lido)
+  assert.equal(room.phase, 'racing')
+  assert.equal(filed.races, 1)
+  assert.equal(filed.best, me.finish)
+  assert.equal(filed.last, race.id)
   const count = inputs
   await image('flag')
   await page.keyboard.press('ArrowRight')

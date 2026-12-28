@@ -30,7 +30,7 @@ function classification(me, rows, track, session) {
       .map(
         c => `<li style="--paint:${c.color}"
         data-medal="${c.finish != null ? c.rank : 0}" class="${c === me ? 'mine' : ''}">
-      <strong>${c.rank}</strong><span></span>${c === me ? '<b>You</b>' : c.bot ? '<b>AI</b>' : ''}<small>${result(c)}</small></li>`
+      <strong>${c.rank}</strong><span></span>${c === me ? '<b>You</b>' : c.bot || c.assisted ? '<b>AI</b>' : ''}<small>${result(c)}</small></li>`
       )
       .join('')}
     </ol>
@@ -51,15 +51,17 @@ export function recap(me, rows, track, record, session) {
   const highlight = raceHighlight(me, rows, record, track.length)
   const margin = winningMargin(me, rows)
   const title =
-    finish == null
-      ? 'Time expired'
-      : rank === 1
-        ? 'Victory'
-        : rank === 2
-          ? 'Second place'
-          : rank === 3
-            ? 'Third place'
-            : 'Race complete'
+    me.assisted && finish != null
+      ? 'Team finish'
+      : finish == null
+        ? 'Time expired'
+        : rank === 1
+          ? 'Victory'
+          : rank === 2
+            ? 'Second place'
+            : rank === 3
+              ? 'Third place'
+              : 'Race complete'
   return `<header class="finish-banner" data-medal="${podium ? rank : 0}">
     <div class="place">${podium ? `<img alt="" width="280" height="240" src="${asset('/awards/' + rank + '.webp')}">` : ''}
       <b>${finish == null ? 'DNF' : 'P' + rank}</b></div>
@@ -71,7 +73,7 @@ export function recap(me, rows, track, record, session) {
     <div class="build"><b>${CARS[me.model].name}</b><span>${icon(me.power)} ${POWERS[me.power].name}</span></div>
     <div class="numbers lap-times">
       ${timing}
-      ${tally(record.improved ? 'New PB' : 'Best', record.best ? raceTime(record.best, 2) : '—')}
+      ${tally(record.improved && !me.assisted ? 'New PB' : 'Best', record.best ? raceTime(record.best, 2) : '—')}
     </div>
     <div class="numbers race-stats">${[
       tally('Passes', stats.passes),

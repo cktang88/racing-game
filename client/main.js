@@ -32,7 +32,7 @@ import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
 import { LAPS, RACE_LIMIT } from '../shared/tuning.js'
-import { raceTime, readRecords, recordResult } from './records.js'
+import { raceTime, timingLog } from './records.js'
 import * as ui from './menu.js'
 import { soloRace, soloProfile, SOLO_ID } from './solo.js'
 import { LEVELS } from '../shared/rivals.js'
@@ -55,7 +55,8 @@ let solo = null,
   networkId = null,
   localTimer = null,
   lastStep = 0
-let records = readRecords(read('turbolido.records'))
+const logbook = timingLog(read, write)
+let records = logbook.read()
 let profile
 try {
   profile = JSON.parse(read('turbolido'))
@@ -66,7 +67,7 @@ const driver = {
   name: playerName(profile.name) || 'Player ' + (10 + Math.floor(Math.random() * 90)),
   ...readBuild(profile)
 }
-const entry = () => ({ ...driver, power: powerFor(driver), gridAck: true })
+const entry = () => ({ ...driver, power: powerFor(driver), gridAck: true, receipts: true })
 const save = () => write('turbolido', JSON.stringify(driver))
 save()
 let page = '',
@@ -106,8 +107,14 @@ function showFlag() {
   }
   flag.draw(me, previousBest)
 }
+function fileResult(heat, car) {
+  const saved = logbook.score(heat, car)
+  if (!saved) return
+  records = saved.records
+  if (race?.id === heat.id) previousBest = saved.previous
+}
 function saveFinish() {
-  if (recordResult(records, race, me)) write('turbolido.records', JSON.stringify(records))
+  fileResult(race, me)
   if (solo?.complete) season.save(solo)
 }
 function completeHeat() {
@@ -471,8 +478,14 @@ function soundEvent(event) {
 function openGrid(data) {
   resetFinish()
   $('hud').hidden = $('touch').hidden = $('tags').hidden = false
-  previousBest = records[data.race.track].best
-  const continuing = page === 'race' && !solo
+  if (race?.id !== data.race.id) {
+    records = logbook.read()
+    previousBest = records[data.race.track].best
+  }
+  // A reconnect can span a return to the lobby and a new circuit. Close
+  // any previous race's dialog and load its replacement like a fresh grid.
+  const continuing = page === 'race' && !solo && race?.id === data.race.id
+  if (!solo) room.track = data.race.track
   race = data.race
   if (continuing && film?.race.id === race.id) film.record(race, true)
   else film = raceFilm(race)
@@ -530,6 +543,14 @@ function receive(data, queuedMs = 0) {
         if ($('modal').open && $('modal').dataset.screen === 'circuits' && id !== host) $('modal').close()
       } else show('lobby')
       return
+    case 'receipt':
+      // Sent before the first frame showing the flag. The server retains
+      // our last result if a host rematches while our seat is offline.
+      if (data.driver.id === id) {
+        if (race?.id === data.race) me.assisted = data.driver.assisted
+        fileResult({ id: data.race, track: data.track }, data.driver)
+      }
+      return
     case 'grid':
       // Rejoining the same completed heat sends grid + results again.
       // Retain the recording, current playhead and final classification.
@@ -574,6 +595,7 @@ function advanceSolo() {
 function startSolo(cup = null) {
   clearInterval(localTimer)
   localTimer = null
+  records = logbook.read()
   const entryData = entry()
   solo = soloRace(entryData, season.level, cup, (sample, force) => film.record(sample, force), records)
   id = SOLO_ID

@@ -43,6 +43,8 @@ Touch controls use full throttle unless braking. Slide one thumb from left to ri
 
 Each lap offers [eight rows of three pickups](docs/pickup-review.md). Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost.
 
+The server sends your official time at the flag. You can leave the room after your finish without losing it. If a substitute has to drive your car during the race, the room keeps your position and the result reads **AI relay**. That heat cannot change your personal records. A connection drop during the countdown or after the line has no effect on a clean record.
+
 ## Watch the pass
 
 Choose **Replay** on the results screen. Yellow marks indicate passes, swaps and the flag. Tall white marks show lap changes. Jump to a pass, switch sides and see who used boost, took the shortcut or got hit. The driver's power lights up when active. **Boost** draws from the tank and **Turbo** shows a free burn.
@@ -144,6 +146,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm run test:network` | Eight loopback drivers, frame intervals, missing snapshots and bandwidth |
 | `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
 | `npm run test:saves` | Download and reload a series on a running server, including denied browser storage. Add `-- --portable` after building solo to transfer into the offline edition. |
+| `npm run test:progress` | Lost focus, last-second interruptions and saving championship rounds across a reload |
 | `npm run test:finish` | End-of-race camera and replay on the production build, a real socket reconnect and rematch |
 | `npm run test:replay` | Five-lap solo replay, touch and controller controls, four screen sizes and unchanged championship scoring |
 | `npm run test:webgpu` | Headless Chromium render checks with SwiftShader, including lighting tiers and a portrait resize |

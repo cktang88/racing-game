@@ -55,3 +55,12 @@ test('the strip waits for the official time and never labels a tied millisecond 
   assert.equal(finishCaption({ ...me, rank: 3 }, null).title, 'Podium')
   assert.equal(finishCaption({ ...me, rank: 8 }, null).title, 'Finish')
 })
+
+test('AI relay keeps the official place and never advertises a personal win', () => {
+  assert.deepEqual(finishCaption({ finish: 201, rank: 1, assisted: true }, 210), {
+    position: 'P1',
+    title: 'Finish',
+    time: '3:21.000',
+    clock: 'AI relay'
+  })
+})

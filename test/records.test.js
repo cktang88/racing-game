@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { TRACKS } from '../shared/track.js'
 import { LAPS } from '../shared/tuning.js'
-import { readRecords, recordResult, raceTime } from '../client/records.js'
+import { readRecords, recordResult, raceTime, timingLog } from '../client/records.js'
 
 const completed = { rank: 1, finish: 63.75, stats: { laps: [32.5, 31.25], passes: 12 } }
 test('race and per-lap records survive a reload, a rematch and a replayed results packet', () => {
@@ -89,4 +89,53 @@ test('sub-millisecond gains retain full precision without announcing a tied cloc
   assert.equal(records.nami.best, 216.2229)
   run('h3', 216.2224)
   assert.equal(records.nami.improved, true)
+})
+
+test('two open drivers retain all records, even if results arrive in the middle of a rematch', () => {
+  const disk = new Map()
+  const open = () =>
+    timingLog(
+      k => disk.get(k),
+      (k, v) => disk.set(k, v)
+    )
+  const a = open(),
+    b = open()
+  const tracks = Object.keys(TRACKS)
+  const first = { id: 'a', track: tracks[0] }
+  const tie = { id: 'b', track: tracks[0] }
+  for (const track of tracks) a.score({ ...first, track, id: track === tracks[0] ? 'a' : track }, completed)
+  const next = b.score(tie, { ...completed, rank: 8, finish: null, stats: { laps: [] } })
+  assert.equal(next.previous, completed.finish)
+  assert.equal(a.score(first, completed), undefined)
+  assert.equal(b.score(tie, completed), undefined)
+  const records = open().read()
+  assert.deepEqual(
+    Object.values(records).map(r => r.races),
+    [2, 1, 1]
+  )
+  assert.ok(
+    Object.values(records).every(
+      r => r.best === completed.finish && r.lap === 31.25 && r.wins === 1 && r.passes === 12
+    )
+  )
+  const third = b.score({ id: '3', track: tracks[0] }, { ...completed, finish: 91 })
+  assert.equal(third.records[tracks[0]].improved, false)
+})
+test('a stand-in preserves the official position but cannot set personal records or replay as a human', () => {
+  let raw
+  const book = timingLog(
+    () => raw,
+    (_, v) => (raw = v)
+  )
+  const e = { track: 'lido', id: 'assisted' }
+  const { records } = book.score(e, { ...completed, assisted: true })
+  assert.deepEqual(records, readRecords(null))
+  assert.equal(book.score(e, completed), undefined)
+  assert.equal(raw, undefined)
+  book.score({ ...e, id: 'earned' }, completed)
+  const after = raw
+  const receipt = book.score({ ...e, id: '2' }, { ...completed, assisted: true, finish: 1 })
+  assert.equal(receipt.records.lido.improved, false)
+  assert.equal(raw, after)
+  assert.equal(book.read().lido.races, 1)
 })

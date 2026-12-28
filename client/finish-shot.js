@@ -39,12 +39,12 @@ export function finalRoll(race, me, now) {
 export function finishCaption(me, best) {
   if (me.finish == null) return null
   const faster = beatsClock(me.finish, best)
-  const title = me.rank === 1 ? 'Victory' : me.rank <= 3 ? 'Podium' : 'Finish'
+  const title = me.assisted ? 'Finish' : me.rank === 1 ? 'Victory' : me.rank <= 3 ? 'Podium' : 'Finish'
   return {
     position: 'P' + me.rank,
     title,
     time: raceTime(me.finish),
-    clock: faster ? 'Personal best' : 'Race time'
+    clock: me.assisted ? 'AI relay' : faster ? 'Personal best' : 'Race time'
   }
 }
 

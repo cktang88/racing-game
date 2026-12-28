@@ -52,7 +52,7 @@ export function beatsClock(finish, best) {
 // A closing packet may be replayed after a connection handoff.
 export function recordResult(records, race, driver) {
   const record = records[race.track]
-  if (!race.id || !record || record.last === race.id) return false
+  if (!race.id || !record || driver.assisted || record.last === race.id) return false
   record.last = race.id
   record.races++
   record.passes += count(driver.stats?.passes)
@@ -65,4 +65,28 @@ export function recordResult(records, race, driver) {
   }
   for (const lap of driver.stats?.laps ?? []) record.lap = faster(record.lap, clock(lap))
   return true
+}
+
+// The server can repeat a receipt on seat recovery, even after the host
+// moved on. A second tab may have written a different race between the
+// receipt and the results. Reread all three circuits before scoring and
+// remember recent IDs in this session as well as the latest ID on disk.
+export function timingLog(read, write) {
+  const key = 'turbolido.records'
+  const recent = new Set()
+  const load = () => readRecords(read(key))
+  return {
+    read: load,
+    score(heat, car) {
+      if (!heat.id || !Object.hasOwn(TRACKS, heat.track) || recent.has(heat.id)) return
+      if (recent.size >= 32) recent.delete(recent.values().next().value)
+      recent.add(heat.id)
+      const records = load()
+      const row = records[heat.track]
+      const previous = row.best
+      if (recordResult(records, heat, car)) write(key, JSON.stringify(records))
+      else if (car.assisted) row.improved = false
+      return { records, previous }
+    }
+  }
 }
