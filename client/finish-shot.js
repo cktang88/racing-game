@@ -69,7 +69,7 @@ export function crossing() {
       title.textContent = caption.title
       clock.textContent = caption.clock
       time.textContent = caption.time
-      panel.dataset.medal = me.rank <= 3 ? me.rank : 0
+      panel.dataset.place = me.rank
       panel.hidden = false
     }
   }

@@ -208,6 +208,14 @@ try {
   assert.equal(room.phase, 'done')
   assert.equal(await strip.locator('b').textContent(), 'P' + localCar.rank)
   assert.ok(localCar.rank > 1)
+  assert.ok(
+    await strip.evaluate(sign =>
+      [sign, sign.querySelector('b')].every(
+        layer => getComputedStyle(layer, '::before').backgroundImage !== 'none'
+      )
+    ),
+    'missing finish backing in the production cascade'
+  )
   const clock = await strip.locator('strong').textContent()
   await image('last')
   await page.locator('.results').waitFor()

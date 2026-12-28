@@ -162,6 +162,10 @@ function checkFinish(controller) {
   for (me.rank of [1, 2, 3, 8]) {
     flag.draw(me, 100)
     const sign = document.querySelector('.flag-time')
+    for (const layer of [sign, sign.querySelector('b')]) {
+      if (getComputedStyle(layer, '::before').backgroundImage === 'none')
+        errors.push(['finish contrast', me.rank])
+    }
     const r = sign.getBoundingClientRect()
     if (r.left < 0 || r.right > innerWidth || r.width === 0 || r.top < 0 || r.bottom > innerHeight * 0.45)
       errors.push(['flag cut off', r.x, r.y, r.width, r.height])

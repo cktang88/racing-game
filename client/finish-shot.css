@@ -106,15 +106,15 @@
 .flag-time strong {
   font: italic 900 1.95em/1 var(--sport);
 }
-.flag-time[data-medal='1'] {
+.flag-time[data-place='1'] {
   --glint: #fff7bb;
   --medal: #ffca47;
 }
-.flag-time[data-medal='2'] {
+.flag-time[data-place='2'] {
   --glint: #f3ffff;
   --medal: #c3ddf4;
 }
-.flag-time[data-medal='3'] {
+.flag-time[data-place='3'] {
   --glint: #fff0db;
   --medal: #ffa773;
 }
