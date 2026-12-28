@@ -22,16 +22,19 @@ function observe(socket) {
   observed = socket
   const write = socket.send.bind(socket)
   socket.send = (data, ...args) => {
+    // Match the counters to the start of the write, so an expensive
+    // send or parse cannot be charged to the preceding interval.
+    const loop = performance.eventLoopUtilization()
+    const cpu = process.threadCpuUsage?.()
     const at = performance.now()
     const result = write(data, ...args)
     const { type, ticks } = JSON.parse(data)
     if (type === 'frame' && ticks >= 0 && sent.length <= sample) {
-      const cpu = process.threadCpuUsage?.()
       sent.push({
         ticks,
         at,
         cpu: cpu && (cpu.user + cpu.system) / 1000,
-        loop: performance.eventLoopUtilization()
+        loop
       })
     }
     return result
