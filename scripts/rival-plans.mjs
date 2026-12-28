@@ -68,6 +68,7 @@ function run(track, plan, style, model, choice) {
         choice,
         power: me.power,
         rank: me.rank,
+        winner: race.cars.find(c => c.rank === 1 && c.finish)?.name ?? null,
         ticks: t,
         nearby: near,
         seconds: me.finish == null ? null : round(me.finish),

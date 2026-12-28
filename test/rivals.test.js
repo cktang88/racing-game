@@ -92,6 +92,20 @@ test('Jett uses a shorter run-up on a lap packed with jumps', () => {
   assert.equal(approach(TRACKS.caldera, 35), true)
 })
 
+test('on Tour Jett links wet strips but needs a lined-up jump to commit a reserve in the dust', () => {
+  const boost = (track, charge, distance = 35, offset = 0) => {
+    const { s, x } = track.ramps[0]
+    return reading('Jett', { s: s - distance, x: x + offset, boost: charge }, 'tour', track).read().boost
+  }
+  assert.equal(boost(TRACKS.nami, 36, 55, 4), true)
+  assert.equal(boost(TRACKS.nami, 35, 55, 4), false)
+  assert.equal(boost(TRACKS.caldera, 46), true)
+  assert.equal(boost(TRACKS.caldera, 45), false)
+  assert.equal(boost(TRACKS.caldera, 46, 35, 4), false)
+  assert.equal(boost(TRACKS.caldera, 46, 41), false)
+  assert.equal(boost(TRACKS.lido, 90), false)
+})
+
 test('Jett spends charge to catch a wake on the same road and banks it in the full draft', () => {
   const { car, race, read } = reading('Jett', { s: 95 })
   const rival = { ...car, id: 'rival', s: 158, route: 1 }

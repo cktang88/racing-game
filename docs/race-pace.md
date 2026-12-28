@@ -44,7 +44,7 @@ Each cell gives wins out of 45 starts against seven AI opponents, across three s
 | No controls | 0 | 0 | 0 | 0 |
 | Throttle, boost, drift and items without steering | 0 | 0 | 0 | 0 |
 | Late steering with drift held | 14 | 0 | 0 | 0 |
-| Frequent corrections without drift | 17 | 0 | 0 | 0 |
+| Frequent corrections without drift | 16 | 0 | 0 | 0 |
 | Attentive keyboard steering | 45 | 45 | 27 | 2 |
 | Smooth apex line | 45 | 45 | 26 | 4 |
 | Steer around traffic | 45 | 45 | 17 | 0 |

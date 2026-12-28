@@ -231,7 +231,10 @@ function chooseLane(race, track, car, driver, skill, aim, { front, lead }) {
   const { gap } = track
   let best = 0,
     lane = aim
-  const look = 43 + skill * 6
+  // Tour's test pilot picks a runway early on a slippery course. A
+  // late cut to the launch lane can scrub speed across standing water.
+  const wetRun = driver === jett && skill === 0 && track.grip < 1
+  const look = wetRun ? 62 : 43 + skill * 6
   const consider = (p, ds, value) => {
     const distance = Math.abs(p.x - car.x)
     const effort = distance * 0.42 + Math.abs(p.x - aim) * 0.26 + Math.max(0, distance - ds * 0.15 - 1.1)
@@ -252,7 +255,7 @@ function chooseLane(race, track, car, driver, skill, aim, { front, lead }) {
   for (const p of track.pads) {
     const ds = gap(p.s - car.s)
     if (ds > 0 && ds < look && !car.air)
-      consider(p, ds, (driver === nova || driver === remi ? 2.25 : 3.88) + 0.68 * skill)
+      consider(p, ds, (wetRun ? 6 : driver === nova || driver === remi ? 2.25 : 3.88) + 0.68 * skill)
   }
   for (const p of track.ramps) {
     const ds = gap(p.s - car.s)
@@ -347,15 +350,26 @@ function avoid(race, car, track, driver, skill, lane, gap) {
 
 // Jett spends the last approach under boost once the jump is lined up.
 // The same landing reward is available to any driver with Skyhook.
+const shortRun = track => track.length < 300 * track.ramps.length
 function rampAhead(car, track) {
   if (car.route || car.air) return false
   // Save charge for the next jump on routes averaging less than
   // 300 metres between ramps, such as Caldera's ten-jump lap.
-  const runUp = track.length < 300 * track.ramps.length ? 40 : 52
+  const runUp = shortRun(track) ? 40 : 52
   return track.ramps.some(ramp => {
     const distance = track.gap(ramp.s - car.s)
     return distance > 0 && distance < runUp && Math.abs(ramp.x - car.x) < 3.5
   })
+}
+
+function jettBoost(car, track, skill) {
+  // Link strips in the wet. With short run-ups on dry roads, save the
+  // reserve until a ramp is lined up or a distant tow is in reach.
+  if (skill === 0) {
+    if (track.grip < 1 && car.boost > 35) return true
+    if (!shortRun(track) || car.boost <= 45) return false
+  }
+  return (!car.drafting && car.wake > 0.5) || rampAhead(car, track)
 }
 
 export function rivalPace(difficulty, index) {
@@ -444,9 +458,7 @@ export function rivalInput(race, car, i, track, end) {
     (driver === nova &&
       ((skill >= 1 && car.boost > 45) || (skill === 0 && front > 32 && car.boost > 50 && bend < 0.005))) ||
     (driver === enzo && car.power === 'magnet' && (car.powerTimer > 0.2 || car.boost > 76)) ||
-    // Jett spends charge in a distant wake to catch the stronger draft.
-    // Once inside it, save the next burst for a clean ramp approach.
-    (driver === jett && skill > 0 && ((!car.drafting && car.wake > 0.5) || rampAhead(car, track))) ||
+    (driver === jett && jettBoost(car, track, skill)) ||
     sprint ||
     cycle < 0.88 + skill * 0.12
   const drift =
