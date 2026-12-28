@@ -52,6 +52,7 @@ export const specs = {
     shift: [20, 33, 48, 62, 74, 86],
     idle: 20,
     red: 139,
+    spool: 1.09,
     pipe: 1.1,
     trim: 0.99,
     bass: 2.4,
@@ -62,10 +63,34 @@ export const specs = {
     shift: [16, 27, 40, 53, 67, 80],
     idle: 17,
     red: 129,
+    spool: 0.94,
     pipe: 1,
     trim: 1.25,
     bass: 1.55,
     bite: 1.01
+  },
+  // Five cylinders, closer lower ratios and a heavier exhaust note.
+  estate: {
+    pulses: [1, 0.62, 0.9, 0.55, 0.77],
+    shift: [15, 26, 36, 46, 56, 66, 81],
+    idle: 14,
+    red: 115,
+    spool: 0.88,
+    pipe: 0.77,
+    trim: 1.13,
+    bass: 2.27,
+    bite: 1.39
+  },
+  // Direct drive. A weak second group of harmonics helps distinguish
+  // the motor from an impeller, even under wind and tyre noise.
+  volt: {
+    pulses: [1, 0.31, 0.64, 0.44],
+    idle: 38,
+    red: 209,
+    spool: 1.14,
+    trim: 0.88,
+    bass: 1.34,
+    bite: 2.26
   },
   hover: {
     pulses: [0.94, 0.26, 0.19, 0.33, 0.67, 0.54, 0.3],
@@ -78,7 +103,7 @@ export const specs = {
   }
 }
 export const motorType = c =>
-  c.chassis === 'hover' ? 'hover' : c.model === 'pursuit' || c.model === 'flow' ? c.model : 'pack'
+  c.chassis === 'hover' ? 'hover' : Object.hasOwn(specs, c.model) ? c.model : 'pack'
 
 function cycle(ctx, { pulses, bite, bass }) {
   const real = new Float32Array(81),
@@ -172,7 +197,8 @@ export function engineVoice(ctx, mix, layers, bank) {
   return (car, time, fresh, pitch = 0) => {
     const type = motorType(car),
       spec = bank[type],
-      hover = type === 'hover'
+      hover = type === 'hover',
+      electric = type === 'volt'
     if (type !== previous || fresh) {
       previous = type
       state.lastShift = -10
@@ -197,17 +223,26 @@ export function engineVoice(ctx, mix, layers, bank) {
         : Math.max(0.08, Math.min(1, 0.3 + 0.25 * moving + effort + (car.boosting ? 0.22 : 0)))
     const interrupter = state.shiftUp && t < 0.125 ? 1 - 0.63 * Math.sin((Math.PI * t) / 0.125) : 1
     const blip = !state.shiftUp && t < 0.115 ? Math.sin((Math.PI * t) / 0.115) * 0.09 : 0
-    const spool = hover ? (car.model === 'pursuit' ? 1.09 : car.model === 'flow' ? 0.94 : 1) : 1
+    const spool = hover ? (bank[car.model]?.spool ?? 1) : 1
     const normalized = rev + blip + 0.0064 * flex * ripple + (car.boosting ? 0.035 : 0)
     const rps = (spec.idle + (spec.red - spec.idle) * normalized) * spool
-    const release = hover
-      ? 0
-      : Math.min(1, Math.max(0, -effort * 2.5)) * 0.051 * (Math.sin(time * 61) + Math.sin(time * 106))
+    const release =
+      hover || electric
+        ? 0
+        : Math.min(1, Math.max(0, -effort * 2.5)) * 0.051 * (Math.sin(time * 61) + Math.sin(time * 106))
     const gate = (0.43 + 0.56 * load + release) * interrupter
-    const tau = hover ? 0.155 : 0.048
+    const tau = hover ? 0.155 : electric ? 0.09 : 0.048
     const balanced = 0.151 + 0.087 * moving + 0.034 * load
-    const punch = balanced * spec.trim * gate * (recording || hover ? 1 : 1.26)
+    const punch = balanced * spec.trim * gate * (recording || hover || electric ? 1 : 1.26)
     growl.set(rps * 0.5, punch, time, tau, fresh)
+    // A gearless motor whistles more distinctly under regeneration.
+    if (electric) {
+      const regen = car.braking ? moving : 0
+      drive.set(rps * (3.45 + 0.21 * load), 0.018 + 0.056 * load + 0.045 * regen, time, tau, fresh)
+      pressure.set(350 + rev * 2170, 0.042 * load + moving * (0.057 + 0.076 * regen), time, tau, fresh)
+      exhaust.gain.setTargetAtTime(0, time, 0.03)
+      return
+    }
     // Opposed impellers on a hover chassis replace the gear changes.
     const gearHz = hover ? rps * 2.97 : 295 + car.v * (type === 'pursuit' ? 17 : 13)
     const whine = hover ? 0.043 + 0.036 * load : 0.002 + 0.018 * moving * load

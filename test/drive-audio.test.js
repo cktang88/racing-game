@@ -4,6 +4,7 @@ import { createAudio } from '../client/audio.js'
 import { engineBank, engineVoice, gearbox, motorType } from '../client/drive-audio.js'
 import { localMotion, fieldVoice } from '../client/field-audio.js'
 import { createSoundstage } from '../client/soundstage.js'
+import { MODELS } from '../shared/models.js'
 import { TRACKS } from '../shared/track.js'
 
 const car = (id = 0) => ({
@@ -27,19 +28,31 @@ test('engine follows the drive model, independent of the trait, with a gearless 
   const me = car()
   me.power = 'flow'
   assert.equal(motorType(me), 'pack')
+  for (const model of MODELS) assert.equal(motorType({ ...me, model }), model)
   me.model = 'pursuit'
-  assert.equal(motorType(me), 'pursuit')
   me.chassis = 'hover'
   assert.equal(motorType(me), 'hover')
   const state = { gear: 0, lastShift: -1 }
   const values = Array.from({ length: 76 }, (_, v) => gearbox({ v }, bank.hover, state, v / 60, !v))
   assert.ok(values.every((v, i) => Number.isFinite(v) && (!i || v > values[i - 1])))
   assert.equal(state.gear, 0)
-  assert.equal(new Set(Object.values(bank).map(item => JSON.stringify(item.wave))).size, 4)
+  assert.equal(new Set(Object.values(bank).map(item => JSON.stringify(item.wave))).size, MODELS.length + 1)
+})
+
+test('Nivale direct drive reaches maximum revs without combustion shifts', () => {
+  const state = { gear: 0, lastShift: -1 }
+  let last = -1
+  for (let v = 0; v <= 78; v++) {
+    const rev = gearbox({ v }, bank.volt, state, v / 60, !v)
+    assert.ok(rev > last)
+    last = rev
+  }
+  assert.equal(last, 1)
+  assert.equal(state.lastShift, -1)
 })
 
 test('gears hold near a threshold and recover the correct ratio on a fresh high-speed snapshot', () => {
-  for (const spec of [bank.pack, bank.pursuit, bank.flow]) {
+  for (const spec of [bank.pack, bank.pursuit, bank.flow, bank.estate]) {
     const state = { gear: 0, lastShift: -1 }
     const sample = (v, t, fresh = false) => gearbox({ v }, spec, state, t, fresh)
     const threshold = spec.shift[0]
@@ -338,7 +351,7 @@ test('the first menu click works before warm-up and a late join initializes the 
 
 test('a grade changes load while keeping speed and gear, and contact releases in flight', t => {
   t.mock.method(globalThis, 'fetch', () => Promise.reject(new Error('Offline')))
-  function run(pitch, air = 0) {
+  function run(pitch, air = 0, model = 'pack') {
     const { ctx } = graph()
     const motors = []
     const layer = () => {
@@ -363,13 +376,15 @@ test('a grade changes load while keeping speed and gear, and contact releases in
       }
     }
     const engine = engineVoice(ctx, ctx.createGain(), layers, bank)
-    const me = Object.freeze({ ...car(), v: 52, air })
+    const me = Object.freeze({ ...car(), v: 52, air, model })
     engine(me, 0.8, true, pitch)
     return motors[0]
   }
-  const climb = run(0.12)
-  const coast = run(-0.12)
-  assert.equal(climb.pitch, coast.pitch)
-  assert.ok(climb.level > coast.level)
-  assert.equal(run(0.12, 1).level, run(-0.12, 1).level)
+  for (const model of MODELS) {
+    const climb = run(0.12, 0, model)
+    const coast = run(-0.12, 0, model)
+    assert.equal(climb.pitch, coast.pitch)
+    assert.ok(climb.level > coast.level)
+    assert.equal(run(0.12, 1, model).level, run(-0.12, 1, model).level)
+  }
 })
