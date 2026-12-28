@@ -1,0 +1,97 @@
+import { Group } from 'three'
+
+// A stable road transform owns the simulation, shields, airborne contact,
+// and light maps through both live racing and replay. Only one model is in
+// the scene at any time. Keep the other detached from renderer traversals.
+export function tracksideCar(compact, close = null) {
+  const car = new Group()
+  const data = car.userData
+  let active = compact
+  const base = compact.userData
+  car.add(compact)
+  data.rideHeight = base.rideHeight
+  data.chassis = base.chassis
+  data.polished = [...base.polished]
+  function link() {
+    const { cabin, wheels, shadow, update, updateLinkage } = active.userData
+    Object.assign(data, { cabin, wheels, shadow, update, updateLinkage })
+  }
+  link()
+  data.equip = model => {
+    close = model
+    data.polished.push(...model.userData.polished)
+  }
+  if (close) data.equip(close)
+
+  data.project = (pixels, subject, promoted, priority = true) => {
+    const next = close && (subject || promoted) ? close : compact
+    if (next !== active) {
+      const before = active.userData,
+        after = next.userData
+      for (let i = 0; i < after.wheels.length; i++)
+        after.wheels[i].userData.angle = before.wheels[i].userData.angle
+      Object.assign(after.motion, before.motion)
+      after.shadow.visible = before.shadow.visible
+      after.shadow.position.y = before.shadow.position.y
+      car.remove(active)
+      active = next
+      car.add(active)
+      link()
+    }
+    // A crowded close pack can reuse shortened index lists without
+    // losing the full running gear, lighting, finish or moving parts.
+    active.userData.project?.(subject ? Infinity : pixels, priority)
+  }
+  data.resetDetail = () => {
+    // A seek or director cut should look the same whichever car the
+    // previous camera happened to follow. Start both hysteresis bands
+    // at their normal initial values without changing wheel positions.
+    data.preferred = data.primary = false
+    compact.userData.project?.(36)
+    close?.userData.project?.(Infinity)
+  }
+  data.dispose = () => {
+    compact.userData.dispose()
+    close?.userData.dispose()
+  }
+  return car
+}
+
+// Give the nearest cars first access to dense meshes. In a close pack,
+// rank affects only the index threshold, never the glass or finish.
+// A wheel-to-wheel pass earns full indices regardless of rank.
+export function focusTraffic(cars, subject, camera, focalLength, quality, scale) {
+  const low = quality === 'speed' || scale < 0.7
+  const slots = quality === 'ultra' ? 2 : 1
+  const view = camera.matrixWorldInverse.elements,
+    clip = camera.projectionMatrix.elements
+  const choices = []
+  for (const car of cars) {
+    const data = car.userData
+    data.close = false
+    if (!car.visible || car === subject) continue
+    const { x, y, z } = car.position
+    const distance = -(view[2] * x + view[6] * y + view[10] * z + view[14])
+    const px = focalLength / Math.max(1, distance - 2.4)
+    data.pixels = px
+    const side = Math.abs(view[0] * x + view[4] * y + view[8] * z + view[12])
+    // Keep the incumbent while overtaking. Judge the size at the
+    // bumper, including a margin for the front wheel and tip of the wing.
+    if (data.preferred ? px < (low ? 39 : 31) : px < (low ? 52 : 41)) continue
+    if ((side - 2) * clip[0] > distance + 2) continue
+    data.score = (data.primary ? 1.38 : 1) / (Math.max(1, distance - 1.45) * (1 + 0.045 * side))
+    choices.push(car)
+  }
+  choices.sort((a, b) => b.userData.score - a.userData.score)
+  for (let i = 0; i < choices.length; i++) {
+    const data = choices[i].userData
+    data.close = data.pixels >= (data.preferred ? (low ? 42 : 34) : 57) || i < slots
+    data.primary = i < slots
+  }
+  for (const car of cars) {
+    const data = car.userData
+    data.preferred = data.close
+    if (!data.close) data.primary = false
+    if (car.visible) data.project(data.pixels, car === subject, data.close, data.primary)
+  }
+}

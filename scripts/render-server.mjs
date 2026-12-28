@@ -11,8 +11,25 @@ const imports = {
   three: '/node_modules/three/build/three.module.js',
   'three/addons/': '/node_modules/three/examples/jsm/'
 }
+// Workers do not inherit the HTML import map. Bundle this module once
+// on demand, as in production, to exercise the real preparation path.
+async function bundleRival() {
+  const { build } = await import('vite')
+  const out = await build({
+    configFile: false,
+    logLevel: 'error',
+    build: { write: false, minify: false, rolldownOptions: { input: 'client/rival-worker.js' } }
+  })
+  return out.output[0].code
+}
 export function previewServer() {
-  return createServer((req, res) => {
+  let rival
+  return createServer(async (req, res) => {
+    if (req.url === '/client/rival-worker.js') {
+      res.setHeader('Content-Type', 'text/javascript')
+      rival ??= bundleRival()
+      return res.end(await rival)
+    }
     if (req.url === '/') {
       res.setHeader('Content-Type', 'text/html')
       return res.end(`<!doctype html><link rel="icon" href="data:,"><script type="importmap">${JSON.stringify({ imports })}</script>

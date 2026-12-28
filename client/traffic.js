@@ -24,43 +24,50 @@ function reduced(g, entry) {
   const mesh = new BufferGeometry()
   for (const [name, a] of Object.entries(g.attributes)) mesh.setAttribute(name, a)
   mesh.setIndex(new BufferAttribute(list, 1))
+  mesh.boundingSphere = g.boundingSphere
   return mesh
 }
 
-// One optional request per page. Full geometry stays usable during
+// One optional request per family. Full geometry stays usable during
 // download or offline, and a shared body needs just one new index buffer.
-export function traffic(
-  load = async () => {
-    const response = await fetch(asset('/rivals/distance.bin'), { priority: 'low' })
+export function traffic(load, approach = false) {
+  async function download() {
+    const path = approach ? '/rivals/approach.bin' : '/rivals/distance.bin'
+    const response = await fetch(asset(path), { priority: 'low' })
     if (response.ok) return readTraffic(new Uint8Array(await response.arrayBuffer()))
   }
-) {
+  const lower = approach ? 78 : 30,
+    upper = approach ? 94 : 34
   const surfaces = new WeakMap()
   let index
   async function prepare() {
     try {
-      index = await load()
+      index = await (load || download)()
     } catch {
       /* Keep full detail. */
     }
   }
 
   function bind(car) {
-    if (!car.userData.shell) return
-    const { body, id, trike } = car.userData.shell
+    const source = approach ? car.userData.coachwork : car.userData.shell
+    if (!source) return
+    const { body, id, trike } = source
     const changes = []
     for (const name of parts) {
       const near = body.get(name)
-      const mesh = car.userData.cabin.children.find(o => o.geometry === near)
-      if (mesh) changes.push({ mesh, near, key: partKey(id, trike, name) })
+      // A full-detail car can have a second decal draw on the same
+      // painted surface. Move both meshes together to avoid z-fighting.
+      for (const mesh of car.userData.cabin.children)
+        if (mesh.geometry === near) changes.push({ mesh, near, key: partKey(id, trike, name) })
     }
     let distant = false
-    // Pixels per metre at the near end of a rival. A difference
-    // of 14 mm projects to 0.42 px on approach to the switch. The two
-    // thresholds keep minor camera and suspension motions from toggling it.
-    car.userData.project = scale => {
+    // A 14 mm target at 30 pixels/m or 6 mm at 78 pixels/m is under
+    // half a pixel. In a crowded pack, cars without priority can stretch
+    // to 147 pixels/m (0.88 px) before restoring every triangle.
+    car.userData.project = (scale, priority = true) => {
       car.userData.runningGear?.project(scale)
-      if (!index || (distant ? scale <= 34 : scale >= 30)) return
+      const crowded = approach && !priority
+      if (!index || (distant ? scale <= (crowded ? 147 : upper) : scale >= (crowded ? 112 : lower))) return
       distant = !distant
       for (const { mesh, near, key } of changes) {
         if (distant && !surfaces.has(near)) surfaces.set(near, reduced(near, index[key]))

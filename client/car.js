@@ -764,6 +764,19 @@ function model(detailed, modelId, trike) {
   return result
 }
 
+// The transfer is allowed to race a garage selection or the start of
+// a grid. Keep the first geometry installed for each shell so existing
+// meshes and the garage always share the same GPU buffers.
+export function cachedBody(id, trike, detailed, prepared) {
+  const key = id + detailed + trike
+  if (prepared && !versions.has(key)) versions.set(key, prepared)
+  return versions.get(key)
+}
+
+export function prepareBody(id, trike, detailed = true) {
+  return model(detailed, id, trike)
+}
+
 // The offline simplifier works from the same cached surfaces as the game.
 export function rivalBody(id, trike) {
   return model(false, id, trike).body
@@ -1241,7 +1254,7 @@ function addMarkings(car, chassis, modelId, cabin, tail, livery, decal, body, de
 // The first pair of quads faces the eye, the second follows the jets. The
 // fifth quad stays at tyre height, even on the raised and hovering bodies.
 let spillGeometry
-function makeSpill(shadow, tail, nozzle) {
+function makeSpill(shadow, tail, nozzle, motion) {
   if (!spillGeometry) {
     const vertices = [],
       indices = []
@@ -1333,14 +1346,13 @@ function makeSpill(shadow, tail, nozzle) {
     mat.dispose()
     if (spill.material !== mat) spill.material.dispose()
   }
-  let ground = 1
   spill.onBeforeRender = () => {
     // The world updates the contact shadow after physics for the current frame.
-    uniforms.road.value = shadow.visible ? ground : 0
+    uniforms.road.value = shadow.visible ? motion.ground : 0
   }
   spill.userData.update = (dt, speed, boosting, roll, phase) => {
     spill.visible = !!boosting
-    ground = shadow.visible ? Math.min(1, ground + dt * 10) : 0
+    motion.ground = shadow.visible ? Math.min(1, motion.ground + dt * 10) : 0
     if (!boosting) return
     uniforms.outlet.value.y = tail.parent.position.y + tail.position.y + nozzle.y * tail.scale.y
     uniforms.strength.value = 0.64 + 0.36 * Math.min(1, speed / 41) + 0.035 * Math.sin(phase)
@@ -1735,7 +1747,8 @@ export function createCar(
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
   assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing), true)
   assemble(hover ? cabin : car, frame.body)
-  if (!detailed) car.userData.shell = { body: data.body, id: modelId, trike }
+  if (detailed) car.userData.coachwork = { body: data.body, id: modelId, trike }
+  else car.userData.shell = { body: data.body, id: modelId, trike }
   car.userData.cabin = cabin
   car.userData.wheels = wheels
   car.userData.rideHeight = lift
@@ -1801,9 +1814,10 @@ export function createCar(
   if (nozzle.glow) brakeGlow.position.set(0, ...nozzle.glow)
   const exhaust = afterburner(nozzle)
   tail.add(brakeGlow, exhaust)
-  const spill = makeSpill(car.userData.shadow, tail, nozzle)
+  const motion = { phase: 0, ground: 1 }
+  car.userData.motion = motion
+  const spill = makeSpill(car.userData.shadow, tail, nozzle, motion)
   car.add(spill)
-  let phase = 0
   car.userData.setColor = hex => {
     materials.paint.color.set(hex)
     if (finish === 'pearl') materials.paint.color.lerp(new THREE.Color(0xdedcff), 0.19)
@@ -1817,7 +1831,7 @@ export function createCar(
       }
     lamp.color.setHex(braking ? 0xff8269 : 0xff1d2a)
     brakeGlow.material.opacity = braking ? 0.83 : 0.24
-    phase += dt * 39
+    const phase = (motion.phase += dt * 39)
     if (hover) cabin.position.y = lift + 0.034 * Math.sin(phase * 0.095)
     spill.userData.update(dt, speed, boosting, car.userData.roadPitch == null ? car.rotation.z : 0, phase)
     fire(exhaust, boosting, phase, speed)

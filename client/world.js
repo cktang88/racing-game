@@ -13,6 +13,9 @@ import { onCourse, trafficLaps } from './run-out.js'
 import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
 import { traffic } from './traffic.js'
+import { tracksideCar, focusTraffic } from './trackside-car.js'
+import { rivalQueue } from './rival-queue.js'
+import { RIVALS } from '../shared/rivals.js'
 import { stillPlate } from './still.js'
 import { carPortrait } from './car-portrait.js'
 import { aimPaddock, arrival, paddockSpots } from './paddock-camera.js'
@@ -117,7 +120,18 @@ export function createWorld(canvas, gpu) {
   const particles = tireEffects(scene)
 
   const pack = traffic()
+  const approach = traffic(undefined, true)
+  const queue = rivalQueue()
+  let generation = 0
   pack.prepare()
+  // Prepare the usual grid as the garage opens. Requests for duplicate
+  // body types, the local driver and later rematches share one cache.
+  function prepare() {
+    approach.prepare()
+    for (const full of [false, true]) for (const c of RIVALS) queue(c.model, c.chassis === 'trike', full)
+  }
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(prepare, { timeout: 500 })
+  else setTimeout(prepare, 0)
   const budget = frameBudget(software)
   let quality = 'auto',
     chaseView = 'chase',
@@ -258,9 +272,25 @@ export function createWorld(canvas, gpu) {
     tagLayer.replaceChildren()
     for (const car of cars) car.userData.dispose()
     labels = []
+    const grid = ++generation
     cars = race.cars.map(c => {
-      const model = makeCar(c, c.id === id)
-      pack.bind(model)
+      const compact = makeCar(c, false)
+      pack.bind(compact)
+      const model = tracksideCar(compact)
+      function equip() {
+        if (grid !== generation) return
+        const detail = makeCar(c, true)
+        approach.bind(detail)
+        model.userData.equip(detail)
+        // Invalidate the probe binding and a paused replay. If the
+        // callback was synchronous, setup has not installed this grid yet.
+        if (cars.includes(model)) {
+          cars = cars.slice()
+          invalid = true
+        }
+      }
+      if (c.id === id) equip()
+      else queue(c.model ?? c.power, c.chassis === 'trike', true, equip)
       addShield(model)
       const veil = new T.Mesh(bubble, phase)
       veil.scale.set(1.48, 1.27, 2.79)
@@ -302,6 +332,7 @@ export function createWorld(canvas, gpu) {
   function drive(race, me, t, dt) {
     if (onboard !== me) {
       onboard = me
+      for (const car of cars) car.userData.resetDetail()
       particles.reset()
       chase.reset()
     }
@@ -341,11 +372,9 @@ export function createWorld(canvas, gpu) {
     const focalLength = 0.5 * canvas.height * camera.projectionMatrix.elements[5]
     for (let i = 0; i < cars.length; i++) {
       const c = race.cars[i],
-        model = cars[i],
-        label = labels[i]
+        model = cars[i]
       const gap = signedGap(c.s - me.s)
-      const mine = me.id === c.id
-      label.hidden = true
+      labels[i].hidden = true
       model.visible = gap > -5.2 && gap < 210 && onCourse(c, me, track)
       if (!model.visible) continue
       const p = sample(c.s, c.x, c.route)
@@ -354,10 +383,18 @@ export function createWorld(canvas, gpu) {
         continue
       }
       alignToRoad(model, c, p, track, dt)
-      if (model.userData.project) {
-        temp.copy(model.position).applyMatrix4(camera.matrixWorldInverse)
-        model.userData.project(focalLength / Math.max(1, -temp.z - 2.4))
-      }
+      model.userData.sample = p
+      model.userData.gap = gap
+    }
+    focusTraffic(cars, cars[race.cars.indexOf(me)], camera, focalLength, quality, scale)
+    for (let i = 0; i < cars.length; i++) {
+      const model = cars[i]
+      if (!model.visible) continue
+      const c = race.cars[i],
+        label = labels[i]
+      const gap = model.userData.gap
+      const mine = me.id === c.id
+      const p = model.userData.sample
       model.userData.update(dt, c.v, c.steer, c.boosting, c.braking)
       animateChassis(model, c, p, dt)
       particles.tick(c, model, dt)

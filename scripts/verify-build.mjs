@@ -1,7 +1,7 @@
 // Exercise the exact code shipped in the browser's hashed production chunk.
 // Shared source tests alone do not exercise compression or tree shaking.
 import assert from 'node:assert/strict'
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as server from '../shared/sim.js'
@@ -9,7 +9,18 @@ import { RACE_LIMIT } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 
 const assets = resolve(process.argv[2] || 'dist', 'assets')
-const chunks = (await readdir(assets)).filter(name => /^race-engine-[\w-]+\.js$/.test(name))
+const files = await readdir(assets)
+// Missing level-of-detail data falls back to the complete body. Verify
+// both optimized families and the preparation worker reach the release.
+for (const name of ['approach', 'distance']) {
+  const relative = 'rivals/' + name + '.bin'
+  assert.ok(
+    (await readFile(resolve(assets, '..', relative))).equals(await readFile(resolve('public', relative))),
+    'Missing or stale ' + relative
+  )
+}
+assert.equal(files.filter(name => /^rival-worker-[\w-]+\.js$/.test(name)).length, 1, 'Missing rival worker')
+const chunks = files.filter(name => /^race-engine-[\w-]+\.js$/.test(name))
 assert.equal(chunks.length, 1, 'Expected one hashed entry for the browser simulation')
 const browser = await import(pathToFileURL(resolve(assets, chunks[0])))
 assert.deepEqual(browser.POWERS, server.POWERS)
