@@ -97,6 +97,9 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
       car.ahead &= ~flag
       if (car.s > 12 && car.finish === null) {
         car.stats.passes++
+        // The scorecard and replay must agree, even if the viewer misses
+        // the instant the two noses cross between network frames.
+        notify?.(car, { type: 'pass', target: other.id, rank: car.rank })
         if (car.power === 'pass' && !(car.passed & flag) && car.v > 28) {
           car.passed |= flag
           trigger(car, notify)

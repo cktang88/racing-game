@@ -1,7 +1,7 @@
 // Versioned, independent snapshots. No delta depends on a packet that a slow
 // socket might have skipped. Use full named properties for grid and results.
 export const WIRE_VERSION = 1
-const flags = [
+export const carFlags = [
   'bot',
   'boosting',
   'drifting',
@@ -16,7 +16,7 @@ const flags = [
   'boostHeld',
   'lifting'
 ]
-const values = [
+export const carValues = [
   's',
   'x',
   'v',
@@ -52,19 +52,19 @@ const values = [
 ]
 function pack(c) {
   let bits = 0
-  for (let i = 0; i < flags.length; i++) if (c[flags[i]]) bits |= 1 << i
+  for (let i = 0; i < carFlags.length; i++) if (c[carFlags[i]]) bits |= 1 << i
   const out = [bits, c.item, c.finish, c.tireS]
-  let count = values.length
-  while (count > 0 && c[values[count - 1]] === 0) count--
-  for (let i = 0; i < count; i++) out.push(c[values[i]])
+  let count = carValues.length
+  while (count > 0 && c[carValues[count - 1]] === 0) count--
+  for (let i = 0; i < count; i++) out.push(c[carValues[i]])
   return out
 }
 
 function unpack(row) {
   const [bits, item, finish, tireS] = row
   const car = { item, finish, tireS }
-  for (let i = 0; i < flags.length; i++) car[flags[i]] = !!(bits & (1 << i))
-  for (let i = 0; i < values.length; i++) car[values[i]] = row[i + 4] ?? 0
+  for (let i = 0; i < carFlags.length; i++) car[carFlags[i]] = !!(bits & (1 << i))
+  for (let i = 0; i < carValues.length; i++) car[carValues[i]] = row[i + 4] ?? 0
   return car
 }
 

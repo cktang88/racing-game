@@ -282,6 +282,7 @@ function leave(view = 'home') {
 function soundEvent(event) {
   if (event.id <= lastEvent) return
   lastEvent = event.id
+  if (event.type === 'pass') return
   if (event.type === 'impact' || event.type === 'scrape') {
     const car = race.cars.find(c => c.id === event.car)
     if (!car) return

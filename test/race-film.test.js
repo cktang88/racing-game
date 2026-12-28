@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { raceFilm } from '../client/race-film.js'
+import { soloRace } from '../client/solo.js'
+import { createRace, DT, stepRace } from '../shared/sim.js'
+import { carFlags, carValues, readFrame, compactFrame } from '../shared/snapshot.js'
+import { CUT_CENTER, TRACKS } from '../shared/track.js'
+import { RACE_LIMIT } from '../shared/tuning.js'
+
+const pair = [{ id: 'a', power: 'swap' }, { id: 'b' }]
+const close = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} vs ${b}`)
+
+test('server playback retains submitted poses, projectiles and masks, independent of local prediction', () => {
+  const grid = createRace(pair)
+  const film = raceFilm(grid)
+  const c = grid.cars[0]
+  const original = c.s
+  for (let n = 0; n < 6; n++) stepRace(grid)
+  Object.assign(c, { s: original + 2, x: 1.2, vx: 0.5, item: 'shield', tireS: 3.1, boosting: true })
+  const shot = { id: 88, type: 'bolt', x: 1, s: 6, route: 0, life: 1 }
+  const netFrame = () =>
+    readFrame(
+      compactFrame({
+        type: 'frame',
+        time: grid.time,
+        cars: grid.cars,
+        events: grid.events,
+        hidden: 1 << 22,
+        cleared: 4,
+        projectiles: [shot]
+      })
+    )
+  const frame = netFrame()
+  film.record(frame)
+  shot.s = 12
+  grid.time = 0.15
+  c.s += 3
+  c.item = null
+  film.record(netFrame())
+  shot.s = 70
+  c.s = 90
+  frame.cars[0].s = 99
+  const pose = film.read(0.1)
+  assert.equal(pose.cars[0].id, 'a')
+  assert.equal(pose.cars[0].item, 'shield')
+  assert.equal(pose.pickups[22].cooldown, 1)
+  assert.equal(pose.obstacles[2].cooldown, 1)
+  assert.equal(pose.obstacles[1].cooldown, 0)
+  for (const key of carFlags) assert.equal(pose.cars[0][key], c[key])
+  for (const key of carValues) close(pose.cars[0][key], key === 's' ? original + 2 : c[key])
+  close(pose.cars[0].tireS, 3.1)
+  close(film.read(0.125).projectiles[0].s, 9)
+  close(pose.cars[0].s, original + 3.5)
+  assert.equal(film.read(0.15).cars[0].item, null)
+  close(film.read(0.1).projectiles[0].s, 6)
+  assert.equal(film.read(-12).cars[0].tireS, null)
+  assert.equal(pose.projectiles.length, 0)
+  assert.equal(c.s, 90)
+})
+
+test('all nine shortcut entries and exits stay on the intended side of the divider at every sub-frame', () => {
+  for (const track of Object.values(TRACKS))
+    for (const cut of track.cuts) {
+      for (const entering of [true, false]) {
+        const grid = createRace(pair, track.id)
+        const c = grid.cars[0]
+        const station = (entering ? cut.start : cut.end) + 3 * track.length
+        const origin = cut.side * CUT_CENTER
+        const place = (s, inside) =>
+          Object.assign(c, { s, x: 0.45 + (inside ? 0 : origin), route: inside ? cut.route : 0 })
+        place(station - 1.5, !entering)
+        const film = raceFilm(grid)
+        grid.time = 0.05
+        place(station + 1.5, entering)
+        film.record(grid)
+        for (let i = 0; i <= 20; ++i) {
+          const car = film.read(i * 0.0025).cars[0]
+          close(car.s, station - 1.5 + (3 * i) / 20)
+          close(car.x + (car.route ? origin : 0), 0.45 + origin)
+          if (i !== 10) assert.equal(car.route, i > 10 === entering ? cut.route : 0)
+        }
+      }
+    }
+})
+
+test('a Shiftgate crossing cuts both positions and the scorecard awards one pass', () => {
+  const race = createRace(pair)
+  race.cars.length = 2
+  race.cars.forEach((car, i) => Object.assign(car, { x: 0, s: 17 + 18 * i, v: 50 }))
+  const film = raceFilm(race)
+  for (let i = 0; i < 90; i++) {
+    stepRace(race, i === 0 ? { a: { swap: true } } : {})
+    film.record(race)
+  }
+  const gate = film.events.find(e => e.type === 'gateCross')
+  assert.ok(gate)
+  for (let i = 0; i < 100; i++) {
+    const [a, b] = film.read(gate.time - 0.1 + 0.002 * i).cars
+    assert.ok(Math.abs(a.s - b.s) > 16)
+  }
+  const passes = film.events.filter(e => e.type === 'pass')
+  assert.equal(passes.length, 1)
+  assert.equal(passes[0].target, 'b')
+  assert.equal(passes[0].rank, 1)
+  assert.equal(race.cars[0].stats.passes, 1)
+  assert.equal(race.cars[1].stats.passes, 0)
+})
+
+test('missing packets cut out the gap and duplicate or reversed frames never double-score', () => {
+  const race = createRace()
+  race.time = 46.5
+  const film = raceFilm(race)
+  const post = (time, s, id) => {
+    race.time = time
+    race.cars[0].s = s
+    race.events.push({ id, time, type: 'pad', car: 'bot0' })
+    film.record(race)
+  }
+  post(46.55, 105, 1)
+  post(46.55, 106, 1)
+  post(46.5, 101, 1)
+  post(50, 290, 2)
+  post(50.05, 292, 3)
+  assert.deepEqual(film.gaps, [{ from: 46.55, to: 50 }])
+  assert.equal(film.events.length, 3)
+  assert.equal(film.read(45).time, 46.5)
+  assert.equal(film.read(46.55).cars[0].s, 105)
+  assert.equal(film.read(47.95).time, 50)
+  assert.equal(film.read(47.95).cars[0].s, 290)
+  assert.equal(film.read(99).time, 50.05)
+  const at = []
+  film.eachEvent(46.55, 50.05, e => at.push(e.time))
+  assert.deepEqual(at, [50, 50.05])
+})
+
+test('a full six-minute recording is bounded and seeking backward works over page boundaries', () => {
+  const race = createRace()
+  const film = raceFilm(race)
+  for (let i = 1; i <= RACE_LIMIT / DT + 500; i++) {
+    race.time = i * DT
+    race.cars[0].s = race.time * 40
+    film.record(race)
+  }
+  assert.equal(film.samples, RACE_LIMIT * 20 + 1)
+  assert.ok(film.carBytes < 9 * 1024 ** 2)
+  for (let t = RACE_LIMIT; t > 0; t -= 0.731) close(film.read(t).cars[0].s, t * 40)
+})
+
+test('solo records the other drivers through the last flag without counting run-out twice', () => {
+  let film
+  const session = soloRace({ track: 'caldera', model: 'volt' }, 'tour', null, (race, force) =>
+    film.record(race, force)
+  )
+  film = raceFilm(session.race)
+  const [me, ...others] = session.race.cars
+  const flag = 5 * TRACKS.caldera.length
+  for (const [i, c] of [me, ...others].entries()) {
+    c.s = flag - 8 - 30 * i
+    c.v = 54
+  }
+  for (let i = 0; i < 100 && !session.complete; i++) session.advance(0.25, { gas: true })
+  assert.ok(session.complete)
+  assert.ok(film.end > me.finish + 2)
+  const final = film.read(film.end)
+  const last = Math.max(...session.race.cars.map(c => c.finish))
+  assert.equal(film.events.filter(e => e.type === 'finish').length, 8)
+  assert.ok(film.end - last < DT)
+  for (const [i, c] of final.cars.entries()) {
+    const result = session.race.cars[i]
+    assert.equal(c.finish, result.finish)
+    assert.equal(c.rank, result.rank)
+    close(c.s, result.s)
+  }
+  assert.equal(film.read(me.finish - 0.002).cars[0].finish, null)
+  assert.equal(film.read(me.finish + 0.002).cars[0].finish, me.finish)
+})
