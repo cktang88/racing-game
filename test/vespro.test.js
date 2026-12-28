@@ -150,6 +150,7 @@ test('both rows of front optics stay clear of the surrounding paint at both deta
     const ray = new Raycaster(undefined, undefined, 0, 0.249)
     const point = new Vector3()
     const count = [0, 0]
+    const cover = car.userData.cabin.children.find(o => o.material === car.userData.polished[1])
     for (let i = 0; i < p.count; i++) {
       point.fromBufferAttribute(p, i)
       if (point.z > -1.79) continue
@@ -158,6 +159,11 @@ test('both rows of front optics stay clear of the surrounding paint at both deta
       ray.set(point.addScaledVector(forward, 0.25), forward.negate())
       const blocked = ray.intersectObject(body)[0]
       assert.ok(!blocked, [full, i, blocked?.distance, point.toArray()].join(' '))
+      if (full && lamp) {
+        const hit = ray.intersectObject(cover)[0]
+        const gap = 0.25 - hit?.distance
+        assert.ok(gap > 0.002 && gap < 0.048, [i, gap, point.toArray()].join(' '))
+      }
       count[+lamp]++
     }
     assert.ok(count[0] >= 24 && count[1] >= 100, count.join(' '))

@@ -400,10 +400,10 @@ export const pack = {
   trikeSpan: 0.668,
   spokes,
   printHeight: 0.535,
-  decal: 'seven',
+  decal: 'none',
   stripes: [
-    [0.019, 0.086],
-    [0.105, 0.115]
+    [0.092, 0.105],
+    [0.113, 0.118]
   ],
   outlet
 }

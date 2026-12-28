@@ -10,8 +10,8 @@ The [GT3 RS](https://www.porsche.com/international/models/911/911-gt3-rs/911-gt3
 
 | View | What to look for | Implementation |
 | --- | --- | --- |
-| [Low front view](https://a.storyblok.com/f/322327/1497x1053/915892625a/911-gt3-rs-front.png) | The bright area above each headlamp continues along the wheel arch. | A ring of body panels joins the actual fender to each lamp. The stacked beams, separate reflector and light guide sit inside a curved cover. |
-| [Bonnet from above](https://a.storyblok.com/f/322327/1700x1300/dbca0a4fd0/cz23v20ox0040-911-gt3-rs-front.jpg) | The vane and the shadow beneath it move apart as you raise the camera. | The bonnet has two openings with rolled lips, dark inner walls and separate angled vanes. |
+| [Low front view](https://a.storyblok.com/f/322327/1497x1053/915892625a/911-gt3-rs-front.png) | The bright area above each headlamp continues along the wheel arch. | A ring of body panels joins the actual fender to each lamp. A single stepped projector and four slim running lights sit behind each curved cover. |
+| [Bonnet from above](https://a.storyblok.com/f/322327/1700x1300/dbca0a4fd0/cz23v20ox0040-911-gt3-rs-front.jpg) | The vane and the shadow beneath it move apart as you raise the camera. | Each opening has an upturned carbon air guide, lower cross vanes and a recessed core. |
 | [Side elevation](https://a.storyblok.com/f/322327/2622x716/33e9e4883a/911-gt3-rs-side.png) | The roofline reaches the rear wing in one sweep. A flared arch catches a second highlight above each wheel. | A narrow cabin rises above a deep waist. The rear shoulders are 40 cm wider across than the door centres. |
 | [Bumper at racing height](https://a.storyblok.com/f/322327/1700x1300/1875d1c17e/cz23v20ox0007-911-gt3-rs-rear.jpg) | The dark part of the bumper gives the tail lamps and the painted deck distinct edges. | The light strip, cooling grille and lower diffuser occupy three different heights. |
 
