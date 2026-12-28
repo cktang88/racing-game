@@ -213,3 +213,55 @@ test('a forecast clears each prop once, without mutating it or leaking a clear a
     }
   }
 })
+
+test('a late countdown never flashes GO or starts the race clock before green', () => {
+  const race = raceAt(),
+    me = race.cars[0],
+    update = racePrediction()
+  const first = frameFor(race, -6)
+  const last = frameFor(race, -3)
+  const present = (frame, now, age) => update(race, me, frame, { gas: true }, DT, now, age, 120)
+  let ticks = -180
+  for (const [frame, now, age] of [
+    [first, 10, 0],
+    [first, 10.12, 0.12],
+    [last, 10.13, 0],
+    [last, 10.24, 0.11],
+    [last, 10.66, 0.53]
+  ]) {
+    const next = present(frame, now, age)
+    assert.ok(next >= ticks && next < 0)
+    assert.equal(race.time, 0)
+    assert.equal(me.s, 45)
+    ticks = next
+  }
+  assert.ok(present(frameFor(race, 0), 10.68, 0) >= 0)
+  assert.ok(present(frameFor(race, 3), 10.73, 0) > 0)
+  assert.ok(race.time > 0)
+})
+
+test('the displayed clock absorbs a late update and holds at most six ticks ahead', () => {
+  const race = raceAt(),
+    me = race.cars[0],
+    update = racePrediction()
+  let lastTime = 0
+  for (const [tick, now, age] of [
+    [60, 1, 0],
+    [60, 1.095, 0.095],
+    [63, 1.1, 0],
+    [66, 1.105, 0],
+    [69, 1.15, 0],
+    [69, 2, 0.85],
+    [69, 8, 6.85],
+    [480, 8.02, 0]
+  ]) {
+    const packet = frameFor(race, tick)
+    const shown = update(race, me, packet, {}, DT, now, age, 140)
+    assert.ok(shown >= tick && shown <= tick + 6)
+    assert.ok(race.time >= lastTime)
+    close(race.time, shown * DT)
+    lastTime = race.time
+  }
+  assert.ok(update(race, me, frameFor(race, -180), {}, DT, 20, 0, 140) < 0)
+  assert.equal(race.time, 0)
+})

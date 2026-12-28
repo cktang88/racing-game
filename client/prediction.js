@@ -39,20 +39,27 @@ export function racePrediction() {
   const past = [],
     controls = []
   const context = { obstacles: [], removed: 0 }
-  let lastFrame,
+  let displayed = -Infinity,
+    lastFrame,
     lastLead = 0
   return function update(race, me, frame, control, dt, now, age, roundTrip) {
     const { cars, obstacles } = race
     const track = trackFor(race.track)
     const lead = clock(frame.ticks, now, age, roundTrip)
-    const moving = frame.ticks + Math.min(0.1, age) * 60 > 0
+    // A late packet cannot rewind a countdown or lap clock. Wait for a
+    // confirmed green light before allowing the grid to roll or show GO.
+    // Reuse the filtered timestamp with no half-RTT forecast. Calling
+    // clock again for the same tick does not sample the offset twice.
+    const displayAge = clock(frame.ticks, now, age, 0)
+    const estimate = frame.ticks + Math.min(0.1, displayAge) / DT
+    const ticks = frame.ticks < 0 ? Math.min(-1, estimate) : estimate
+    displayed = frame.ticks < lastFrame?.ticks ? ticks : Math.max(displayed, ticks)
+    const moving = frame.ticks > 0 || (frame.ticks === 0 && age > 0)
+    race.time = Math.max(0, displayed) * DT
     const same = frame === lastFrame
     // At the limit hold this forecast instead of drifting indefinitely
     // towards, then backwards past, the same old snapshot.
-    if (same && lead === horizon && lastLead === horizon) {
-      race.time = frame.time + Math.min(age, 0.1)
-      return
-    }
+    if (same && lead === horizon && lastLead === horizon) return displayed
     const elapsed = same ? clamp(lead - lastLead, 0, dt) : dt
     lastFrame = frame
     lastLead = lead
@@ -119,6 +126,6 @@ export function racePrediction() {
       }
     }
     race.projectiles = predictProjectiles(frame, cars, moving ? lead : 0, track)
-    race.time = frame.time + Math.min(age, 0.1)
+    return displayed
   }
 }

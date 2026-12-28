@@ -843,13 +843,12 @@ function advance(now, dt) {
     }
   } else if (lastFrame) {
     const age = Math.max(0, (now - received) * 0.001)
-    ticks = lastFrame.ticks + Math.min(age, 0.1) * 60
+    ticks = predictField(race, me, lastFrame, input(), dt, now / 1000, age, connection.roundTrip)
     const seconds = Math.max(0, Math.ceil(-ticks / 60))
     if (seconds < countdown) {
       audio.play(seconds ? 'countdown' : 'go')
       countdown = seconds
     }
-    predictField(race, me, lastFrame, input(), dt, now / 1000, age, connection.roundTrip)
   }
   if (me.finish && !finishPlayed) {
     finishPlayed = true
