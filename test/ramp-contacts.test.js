@@ -12,7 +12,7 @@ const slope = JUMP.height / JUMP.run
 
 test('Caldera second lap at 942 m catches a raised edge without lifting 1.566 m in a tick', () => {
   const car = carAt(TRACKS.caldera, {
-    s: 2906.099303185593,
+    s: TRACKS.caldera.length + 942.099303185593,
     x: -1.4850978874046112,
     v: 57.4,
     vx: -1.4152824109411672,

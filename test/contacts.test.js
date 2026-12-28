@@ -8,6 +8,7 @@ import {
   resolveRail,
   resolveObstacle
 } from '../shared/contacts.js'
+import { LAPS } from '../shared/tuning.js'
 import { LENGTH, trackFor } from '../shared/track.js'
 
 const dt = 1 / 60
@@ -38,7 +39,7 @@ function resolve(a, b, length) {
 }
 
 test('a centred rear-end collision transfers momentum and never pushes a rival across the finish', () => {
-  const line = 2 * LENGTH
+  const line = LAPS * LENGTH
   const rear = driver('a', { s: line - 4.1, v: 70 }),
     lead = driver('b', { s: line - 0.1, v: 30 })
   const events = resolve(rear, lead)

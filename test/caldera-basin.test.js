@@ -12,15 +12,23 @@ test('the basin light map follows the mesh across world-space UV seams and ignor
     if (previous) globalThis.document = previous
     else delete globalThis.document
   })
-  let read = 0
-  const pixels = new Uint8Array(n * n * 4)
-  pixels[0] = 17
-  pixels[(n + 1) * 4] = 211
+  let offset = 0
   const ctx = {
-    drawImage() {},
-    getImageData() {
-      read++
-      return { data: pixels }
+    drawImage(image, x, y, w, h, dx, dy, dw, dh) {
+      assert.equal(y, offset)
+      assert.deepEqual([x, w, dx, dy, dw, dh], [0, n, 0, 0, n, h])
+      assert.ok(h > 0 && h <= 128)
+    },
+    getImageData(x, y, w, h) {
+      assert.deepEqual([x, y, w], [0, 0, n])
+      const data = new Uint8ClampedArray(w * h * 4)
+      if (offset === 0) {
+        data[0] = 17
+        data[(n + 1) * 4] = 211
+      }
+      offset += h
+      if (offset === n) data[data.length - 4] = 93
+      return { data }
     }
   }
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
@@ -33,7 +41,9 @@ test('the basin light map follows the mesh across world-space UV seams and ignor
   }
   const light = basinMap(loader)
   const file = await readFile(new URL('../public' + path, import.meta.url))
-  assert.equal(file.toString('ascii', 8, 12), 'WEBP')
+  assert.equal(file.toString('ascii', 8, 16), 'WEBPVP8 ')
+  assert.equal(file.readUInt16LE(26) & 0x3fff, n)
+  assert.equal(file.readUInt16LE(28) & 0x3fff, n)
   assert.equal(light.image.data.length, n * n)
   assert.equal(light.image.data[0], 255)
   const source = () => new T.Texture({ width: n, height: n })
@@ -49,7 +59,8 @@ test('the basin light map follows the mesh across world-space UV seams and ignor
   })
   callback(skipped)
   assert.equal(released, true)
-  assert.equal(read, 1)
+  assert.equal(offset, n)
+  assert.equal(light.image.data.at(-1), 93)
   assert.equal(late.image.data[0], 255)
   const face = new Batch()
   const { x, z, size } = basin

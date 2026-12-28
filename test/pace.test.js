@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CARS, MODELS } from '../shared/models.js'
-import { TUNE } from '../shared/tuning.js'
+import { RACE_LIMIT, TUNE } from '../shared/tuning.js'
 import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { surroundings } from '../shared/powers.js'
@@ -110,8 +110,21 @@ test('full throttle and boost alone cannot win the Sport set', () => {
   for (const track of Object.values(TRACKS)) {
     const race = createRace([{ id: 'me', model: 'pack' }], track.id, 'sport')
     const car = race.cars[0]
-    for (let t = 0; t < 7200 && !car.finish; t++)
+    for (let t = 0; t < RACE_LIMIT / DT && !car.finish; t++)
       stepRace(race, { me: { gas: true, boost: true, drift: true, use: t % 80 === 0 } })
     assert.ok(car.finish && car.rank > 1, track.name)
   }
+})
+
+test('even on Tour no factory setup wins a race by holding throttle, boost and drift without steering', () => {
+  for (const track of Object.values(TRACKS))
+    for (const model of MODELS) {
+      const race = createRace([{ id: 'me', model, power: 'factory' }], track.id, 'tour')
+      const car = race.cars[0]
+      for (let t = 0; t < RACE_LIMIT / DT && !car.finish; t++) {
+        stepRace(race, { me: { gas: true, boost: true, drift: true, use: t % 80 === 0 } })
+        if (race.cars.some(c => c !== car && c.finish)) break
+      }
+      assert.ok(race.cars.some(c => c !== car && c.rank === 1 && c.finish), track.name + ' ' + model)
+    }
 })

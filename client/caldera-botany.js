@@ -1,3 +1,4 @@
+import { thermal } from './caldera-geology.js'
 import { inBrine } from './caldera-salt.js'
 import { randomSource } from './caldera-materials.js'
 import { CALDERA_SUN } from './daylight.js'
@@ -88,7 +89,7 @@ export function badlandsPlants(batch, road, ground) {
   }
 
   function plant(x, z, height, slot) {
-    if (inBrine(x, z)) return
+    if (inBrine(x, z) || thermal(x, z)) return
     const edge = road(x, z).d
     const h = min(height, (edge - 0.4) / 0.92)
     if (h <= 0.2) return
@@ -144,6 +145,7 @@ export function badlandsPlants(batch, road, ground) {
     // Dense on the loose apron, sparse between washes. Low straw and
     // detached yucca rosettes fill the gaps down to individual stems.
     for (let s = 0; s < track.length; s += 1.96 + 3.26 * random()) {
+      if (s > 1774 && s < 2794) continue
       const sign = random() > 0.5 ? 1 : -1
       const base = 10.96 + random() * 7.75
       for (let i = 0; i < 10; i++) {

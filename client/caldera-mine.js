@@ -1,3 +1,5 @@
+import { rimCrossing } from './caldera-crossing.js'
+import { geothermal } from './caldera-thermal.js'
 import { refiningYard } from './caldera-salt.js'
 import { reclaimer } from './caldera-reclaimer.js'
 import { gallery } from './caldera-gallery.js'
@@ -75,8 +77,8 @@ function turnedShell(mesh, place, x, z, rings, slices = 24) {
 }
 
 function plate(mesh, place, slot, x, y, z, w, h) {
-  const top = 1 - slot * 0.25 - 0.002,
-    bottom = top - 0.246
+  const top = 1 - slot * 0.125 - 0.001,
+    bottom = top - 0.123
   mesh.face(
     [
       place(x - w / 2, y - h / 2, z),
@@ -383,6 +385,8 @@ function adit({ track, frame, batch }) {
 export function addMineworks(context) {
   adit(context)
   gallery(context, beam, plate)
+  geothermal(context, beam, plate, turnedShell)
+  rimCrossing(context, beam, plate)
   reclaimer(context, beam, turnedShell, plate)
   refiningYard(context, beam, turnedShell, plate)
   trusses(context)

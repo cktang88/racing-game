@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { LAPS } from '../shared/sim.js'
 
 const url = process.env.RACE_URL || 'http://127.0.0.1:3000'
 const browser = await chromium.launch({
@@ -86,12 +87,14 @@ try {
     await p.keyboard.down('Space')
     note('Round', i + 1)
     await photo('start-' + i)
-    await p.waitForFunction(() => document.querySelector('[data-part=lap]').textContent === '2', null, {
-      timeout: 450000
+    await p.waitForFunction(n => +document.querySelector('[data-part=lap]').textContent === n, LAPS, {
+      timeout: 1080000
     })
     await p.keyboard.press('e')
     await photo('lap-' + i)
     await p.waitForSelector('.results', { timeout: 450000 })
+    assert.equal(await p.locator('.split-time').count(), LAPS)
+    assert.ok(await p.locator('.split-time.quickest').count())
     for (const key of ['w', 'Shift', 'Space']) await p.keyboard.up(key)
     await photo('result-' + i)
     await act('standings')

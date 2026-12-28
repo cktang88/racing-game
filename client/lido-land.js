@@ -6,15 +6,39 @@ const bands = [
   [465, 531, 20],
   [797, 1020, 36],
   [1050, 1131, 21],
-  [1224, 1301, 15]
+  [1224, 1301, 15],
+  [1476, 1561, 23],
+  [1720, 1808, 34],
+  [1917, 2030, 31],
+  [2095, 2185, 27]
 ]
+// This fork sits on the inland side. Follow the outside of the raised
+// carriageway with the retaining wall and the same undisturbed hillside.
+function inland(track, s) {
+  const cut = track.branch(s)
+  if (!cut || cut.side < 0) return 0
+  return cut.offset * sin((Math.PI * (s - cut.start)) / (cut.end - cut.start)) ** 2
+}
+export const reserve = s => (s >= 1445 && s <= 2236) || (s >= 2418 && s <= 2640)
 const wave = (s, k) => sin(s * k) + 0.47 * cos(s * k * 1.94) + 0.23 * cos(s * k * 4.84)
 export function isTown(s) {
-  return (s > 19 && s < 267) || (s > 539 && s < 782) || (s > 1138 && s < 1210) || (s > 1311 && s < 1482)
+  return (
+    (s > 19 && s < 267) ||
+    (s > 539 && s < 782) ||
+    (s > 1138 && s < 1210) ||
+    (s > 1311 && s < 1412) ||
+    (s > 2286 && s < 2372) ||
+    (s > 2668 && s < 2760)
+  )
 }
 export const exposed = s => bands.some(([a, b]) => s > a - 9 && s < b + 9)
 const quay = s =>
-  s < 91 || s > 1410 || (s > 133 && s < 248) || (s > 541 && s < 764) || (s >= 1210 && s < 1350)
+  s < 91 ||
+  s > 2186 ||
+  (s > 1372 && s < 1461) ||
+  (s > 133 && s < 248) ||
+  (s > 541 && s < 764) ||
+  (s >= 1210 && s < 1350)
 const warm = 0xffedd3
 
 // Slabs run across the quay. The narrow verge at each fork stops
@@ -66,11 +90,39 @@ export function landscape(b, track) {
     const p = track.sample(s)
     road.push({ x: p.x, y: p.y, z: p.z, s, u: cos(p.heading), v: sin(p.heading) })
   }
+  // Every point in a cell must have a nearer road sample than the
+  // centre’s nearest plus its diagonal. Cull once for the whole cell.
+  const cells = new Map(),
+    span = 50
+  function candidates(x, z) {
+    const i = Math.floor(x / span),
+      j = Math.floor(z / span),
+      key = i * 100 + j
+    let list = cells.get(key)
+    if (!list) {
+      const cx = (i + 0.5) * span,
+        cz = (j + 0.5) * span
+      const distance = p => (p.x - cx) ** 2 + (p.z - cz) ** 2
+      let nearest = Infinity
+      for (const p of road) nearest = min(nearest, distance(p))
+      const limit = (Math.sqrt(nearest) + Math.SQRT2 * span) ** 2
+      list = road.filter(p => distance(p) <= limit)
+      cells.set(key, list)
+    }
+    return list
+  }
+  const setback = s => inland(track, s)
   function shoulder(s) {
     const t = track.local(s)
-    return 1.23 + 0.54 * sin((t * tau * 9) / track.length) + 0.39 * cos((t * tau * 18) / track.length)
+    return (
+      1.23 +
+      setback(s) * 0.24 +
+      0.54 * sin((t * tau * 9) / track.length) +
+      0.39 * cos((t * tau * 18) / track.length)
+    )
   }
   function height(x, z, d, y, s) {
+    d -= setback(s)
     const near = y + shoulder(s) + 0.065 * max(0, d - 12) + 0.33 * max(0, d - 18)
     const rise = (d - 18) * (0.52 + 0.12 * wave(x + 0.43 * z, 0.058) + 0.085 * wave(z - 0.39 * x, 0.051))
     const high = 14 + rise + 4.7 * wave(z + x * 0.73, 0.143)
@@ -79,7 +131,7 @@ export function landscape(b, track) {
   function ground(x, z) {
     let nearest,
       best = Infinity
-    for (const p of road) {
+    for (const p of candidates(x, z)) {
       const q = (p.x - x) ** 2 + (p.z - z) ** 2
       if (q < best) {
         best = q
@@ -88,7 +140,7 @@ export function landscape(b, track) {
     }
     const p = nearest
     const d = (x - p.x) * p.u + (z - p.z) * p.v
-    return { d, s: p.s, y: height(x, z, d, p.y, p.s) }
+    return { d: d - setback(p.s), s: p.s, y: height(x, z, d, p.y, p.s) }
   }
   function point(s, x, dy = 0) {
     const p = track.sample(s, x)
@@ -96,14 +148,14 @@ export function landscape(b, track) {
   }
   const groves = []
   let prev
-  for (let z = -231; z <= 237; z += 4.75) {
+  for (let z = -231; z <= 327; z += 4.75) {
     const row = []
     let span, stone
     function finishSpan() {
       if (span) sheet(span, stone ? 0xb3b3a2 : 0xd6e996, stone ? 'fault' : 'grass')
       span = null
     }
-    for (let x = -18; x <= 457; x += 4.75) {
+    for (let x = -469.25; x <= 457; x += 4.75) {
       const px = x + random() * 1.8,
         pz = z + random() * 1.8
       const { d, y } = ground(px, pz),
@@ -138,24 +190,26 @@ export function landscape(b, track) {
         h = shoulder(s)
       const e = track.edge(s, -1)
       const cut = track.branch(s)
-      const d = cut ? e + 1.73 : quay(s) ? 16.3 : 11.53
+      const coast = cut?.side < 0
+      const d = coast ? e + 1.73 : quay(s) ? 16.3 : 11.53
       const p = track.sample(s),
         across = cos(p.heading),
         depth = sin(p.heading)
       function push(k, x, y, u, v, l) {
         lines[k].push([p.x + across * x, p.y + y, p.z + depth * x, u, v, l])
       }
-      push(0, 10.2, -0.29, s * 0.4, 0, 0.43)
-      push(1, 11.84, -0.22, s * 0.4, 0, 0.42)
-      push(2, 11.84, h, s * 0.4, (h + 0.22) * 0.4, 0.99)
-      push(3, 11.71, h + 0.035, s * 0.4, 0, 0.5)
-      push(4, 11.71, h + 0.23, s * 0.4, 1, 0.92)
-      push(5, 12.24, h + 0.23, s * 0.4, 0, 1)
+      const shift = setback(s)
+      push(0, 10.2, -0.29 - min(1, shift), s * 0.4, 0, 0.43)
+      push(1, shift + 11.84, -0.22 - min(1, shift), s * 0.4, 0, 0.42)
+      push(2, shift + 11.84, h, s * 0.4, (h + 0.22) * 0.4, 0.99)
+      push(3, shift + 11.71, h + 0.035, s * 0.4, 0, 0.5)
+      push(4, shift + 11.71, h + 0.23, s * 0.4, 1, 0.92)
+      push(5, shift + 12.24, h + 0.23, s * 0.4, 0, 1)
       const lower = cut ? min(0, track.sample(s, 0, cut.route).y - p.y - 0.15) : 0
       push(6, -e - 1.15, lower - 0.28, s * 0.26, 0.18, 0.77)
       push(7, -d, lower - 0.37, s * 0.26, 1, 0.88)
       push(8, -d, -p.y - 1, s * 0.26, 1 - p.y * 0.26, 0.46)
-      push(9, 11.71, h - 0.11, s * 0.4, 1, 0.71)
+      push(9, shift + 11.71, h - 0.11, s * 0.4, 1, 0.71)
     }
     sheet([lines[0], lines[1]], 0xbdb79c)
     sheet([lines[1], lines[2]], 0xfff0de, 'masonry')
@@ -168,7 +222,7 @@ export function landscape(b, track) {
       for (let j = 0; j <= n; j++) {
         const s = mix(from, to, j / n)
         row.push([
-          ...point(s, x, x === 29.5 ? -2.6 : 0),
+          ...point(s, x + setback(s), x === 29.5 ? -2.6 : 0),
           s / 8,
           x / 8,
           0.56 + 0.27 * random() + 0.094 * cos(s * 0.6 + x)
@@ -178,7 +232,7 @@ export function landscape(b, track) {
     }
     sheet(turf, 0xb3e882, 'grass')
   }
-  return { ground, point, shoulder, groves }
+  return { ground, point, shoulder, groves, setback }
 }
 
 // A vertical projection folds back across flat shelves, then reverses
@@ -275,7 +329,7 @@ export function limestone(b, track) {
           dark + ledge * (1 + t * 1.2) + 0.46 * a + 0.91 * wave(s + 2.2 * t, 0.225) + 0.7 * (random() - 0.5)
         )
         const y = mix(0.55, t * rise + 2.2, side) + 0.28 * a + 0.62 * random() + slope * t
-        const p = at(track, s, x, y)
+        const p = at(track, s, x + inland(track, s), y + 0.25 * inland(track, s))
         // Dissolved mineral trails darken the joints. Keep the exposed
         // faces brighter than the narrow slots where water collects.
         const runoff = clamp(0.84 * wave(s + t * 2.8, 0.27) + 0.57 * wave(s + t * 6.7, 0.076) + 0.26)
@@ -283,8 +337,8 @@ export function limestone(b, track) {
         const light = level * (0.92 + 0.095 * a + 0.14 * random()) * (1 - 0.32 * runoff)
         rows[j].push([...p, 0, 0, light, tint])
         if ((j === 15 || j === 10 || j === 5) && side > 0.6 && random() < (j === 15 ? 0.95 : 0.57)) {
-          const q = at(track, s, x - 1.75, y - 0.93)
-          ledges.push([...q, j === 15, false, s, x, y])
+          const q = at(track, s, x + inland(track, s) - 1.75, y + 0.25 * inland(track, s) - 0.93)
+          ledges.push([...q, j === 15, false, s, x + inland(track, s), y + 0.25 * inland(track, s)])
         }
       }
     }
@@ -296,7 +350,9 @@ export function limestone(b, track) {
   function stack(origin, yaw, rx, rz, h, finish = 'fault', close = false) {
     const f = frame(origin, yaw),
       key = random() * 100
-    const n = close ? 14 : 25
+    // Small shelves occupy a few pixels from the racing line. Preserve
+    // the same silhouette seam and the dark waterline on all of them.
+    const n = close ? 14 : h < 28 ? 22 : 25
     const scale = close ? 9 : 13
     const repeats = max(2, Math.round(((rx + rz) * 2.4) / scale))
     const profile = [

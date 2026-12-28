@@ -1,4 +1,5 @@
 import { createRace, DT, GRID, stepRace } from '../shared/sim.js'
+import { RACE_LIMIT } from '../shared/tuning.js'
 import { TRACKS, trackFor } from '../shared/track.js'
 
 // Race indices are stable throughout the championship. A save contains only
@@ -130,10 +131,9 @@ export function soloRace(entry, difficulty, cup = null) {
       // a copy, in small batches, while the winner rolls past the flag.
       finishing ??= structuredClone(race)
       replayTime += dt
-      for (let i = 0; i < 60 && finishing.time < me.finish + 60 && finishing.cars.some(c => !c.finish); i++)
-        stepRace(finishing)
-      if (replayTime < 1.45 || (finishing.time < me.finish + 60 && finishing.cars.some(c => !c.finish)))
-        return
+      const pending = () => finishing.time < RACE_LIMIT && finishing.cars.some(c => !c.finish)
+      for (let i = 0; i < 96 && pending(); i++) stepRace(finishing)
+      if (replayTime < 1.45 || pending()) return
       for (let i = 0; i < race.cars.length; i++) Object.assign(race.cars[i], finishing.cars[i])
       finishRound(cup, race)
       settled = true

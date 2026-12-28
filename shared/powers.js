@@ -157,9 +157,15 @@ export function drivingTrait(car, k, dt, notify) {
       if (car.active) gain(car, TUNE.apexCharge * dt)
       return car.active ? TUNE.apex : 0
     case 'clean':
-      // A hit or loose patch interrupts the bonus and drains progress.
-      // A rail, hard crash or brake application ends the run.
-      if (clean && !car.muddy && car.v > 32) car.meter = Math.min(4, car.meter + dt)
+      // The banking can carry an unattended car through a corner. Tempo
+      // needs the driver to turn with it or keep a line inside the apex.
+      if (
+        clean &&
+        !car.muddy &&
+        car.v > 32 &&
+        (car.route || Math.abs(k) < 0.008 || k * car.x > 0.008 || k * car.steer > 0.0008)
+      )
+        car.meter = Math.min(4, car.meter + dt)
       else if (car.braking || car.railTime || car.crash || car.v <= 32) car.meter = 0
       else car.meter = Math.max(0, car.meter - dt * 3)
       car.active = car.meter === 4

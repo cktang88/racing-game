@@ -124,7 +124,9 @@ function makeCut(data, route, points) {
     const a = along(i - 1),
       p = line[i],
       b = along(i + 1)
-    p.heading = Math.atan2(b.x - a.x, a.z - b.z)
+    // Curb tips share an exact transverse line with the main road. A
+    // centred difference at either endpoint includes half a sample of bend.
+    if (i > 0 && i < n) p.heading = Math.atan2(b.x - a.x, a.z - b.z)
     p.pitch = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z))
     if (i) length += Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z)
     p.rate = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)

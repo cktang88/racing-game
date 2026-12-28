@@ -1,5 +1,7 @@
 // Metres, seconds and percentage points of boost. The simulation and
 // the driver's instruments share one source for all advertised rewards.
+export const LAPS = 5
+export const RACE_LIMIT = 360
 export const TUNE = {
   turbo: 2.65,
   pulse: 22,
@@ -12,7 +14,7 @@ export const TUNE = {
   reach: 2.8,
   pack: 3.1,
   pursuit: 5,
-  relay: 8,
+  relay: 10,
   apex: 7.3,
   apexCharge: 7,
   // Timed traits share one cooldown, HUD duration and tank reward.
@@ -25,7 +27,7 @@ export const TUNE = {
   sting: { seconds: 1.95, cooldown: 2.25, charge: 35, burst: true },
   aegis: { seconds: 4, cooldown: 1, charge: 33 },
   mimic: { seconds: 1.7, cooldown: 4.5, charge: 16 },
-  clean: 4.5,
+  clean: 3.95,
   driftCharge: 9,
   flowCharge: 20,
   flow: 1.8,

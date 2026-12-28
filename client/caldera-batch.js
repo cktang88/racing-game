@@ -137,18 +137,30 @@ export class Batch {
   }
 }
 
-const span = { earth: 174, rock: 154, fault: 154, brush: 92, talus: 93, skin: 114, umbra: 110 }
+const span = {
+  basalt: 129,
+  current: 177,
+  incandescent: 145,
+  earth: 174,
+  rock: 154,
+  fault: 154,
+  brush: 92,
+  talus: 93,
+  skin: 114,
+  umbra: 110
+}
 const range = {
-  earth: 390,
+  earth: 366,
   brush: 125,
   talus: 135,
   skin: 147,
   timber: 255,
   strand: 255,
   umbra: 148,
-  brine: 393,
-  bulbs: 268,
-  print: 372,
+  brine: 337,
+  incandescent: 349,
+  bulbs: 185,
+  print: 276,
   glow: 120
 }
 
@@ -173,13 +185,21 @@ function sectors(m, label) {
 // and local contact decals by their nearest extent, never the centroid.
 export function batches(group, materials) {
   const tiles = new Map()
-  function batch(label, x = 0, z = 0, cast = false) {
+  function batch(label, x = 0, z = 0, cast = false, limit = 0) {
     const width = span[label] || 229
     const key =
-      label + '/' + Number(cast) + '/' + Math.floor((x + 115) / width) + '/' + Math.floor((z + 53) / width)
+      label +
+      '/' +
+      Number(cast) +
+      '/' +
+      limit +
+      '/' +
+      Math.floor((x + 115) / width) +
+      '/' +
+      Math.floor((z + 53) / width)
     let tile = tiles.get(key)
     if (!tile) {
-      tile = { label, cast, mesh: new Batch() }
+      tile = { label, cast, limit, mesh: new Batch() }
       tiles.set(key, tile)
     }
     return tile.mesh
@@ -187,7 +207,7 @@ export function batches(group, materials) {
   function build(track) {
     if (track) groundLight(tiles, batch, track)
     const local = []
-    for (const { label, cast, mesh } of tiles.values()) {
+    for (const { label, cast, mesh, limit } of tiles.values()) {
       const m = mesh.build(group, materials[label], label, cast)
       if (!m || !track) continue
       if (label === 'rock' || label === 'fault') {
@@ -197,8 +217,8 @@ export function batches(group, materials) {
       // behind terrain. Keep the finer train, fixtures and lettering near
       // their supports. Tall skyline machines have no distance cutoff.
       const structure = cast && (label === 'hardware' || label === 'siding')
-      m.userData.range = structure ? 266 : range[label] || 0
-      m.userData.fixedRange = structure
+      m.userData.range = limit || (structure ? 266 : range[label] || 0)
+      m.userData.fixedRange = !!limit || structure
       local.push({ m, compact: sectors(m, label) })
     }
     tiles.clear()

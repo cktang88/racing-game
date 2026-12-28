@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws'
 import { modelFor, powerFor } from '../shared/powers.js'
 import { DT, GRID, LAPS, COLORS, createRace, stepRace } from '../shared/sim.js'
 import { WIRE_VERSION, compactFrame } from '../shared/snapshot.js'
+import { RACE_LIMIT } from '../shared/tuning.js'
 import { trackFor } from '../shared/track.js'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -12,8 +13,9 @@ const INPUT_MS = 1500
 const MESSAGE_LIMIT = 120
 const MAX_STALE_BURST = (INPUT_MS / 1000) * MESSAGE_LIMIT
 const SNAPSHOT_BACKLOG = 16 * 1024
-const FINISH_GRACE = 24
-const FIRST_LAP_GRACE = 15
+const FINISH_GRACE = 60
+const PARKED_GRACE = 15
+const STOPPED_AFTER = 12
 const code = () => Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('')
 const hostOf = room => room.members.values().next().value
 const seats = room => room.members.size + room.away.size
@@ -110,7 +112,8 @@ function start(room) {
   room.awaiting = new Set([...room.members].filter(ws => ws.gridAck).map(ws => ws.id))
   room.phase = room.awaiting.size ? 'loading' : 'countdown'
   room.loadUntil = performance.now() + 9000
-  room.deadline = 140
+  room.deadline = RACE_LIMIT
+  room.lastMoving = null
   broadcast(room, gridPacket(room))
 }
 
@@ -215,11 +218,20 @@ function tick(room, now) {
     const racing = car => !car.finish && (!car.bot || room.away.has(car.id))
     const winner = cars.find(car => car.rank === 1)
     if (winner.finish) {
-      // Give drivers on the final lap time to cross. A car still on the
-      // grid cannot keep the room open past the shorter window by itself.
-      // Both windows start at the same flag and can only count down.
-      const finalLap = cars.some(car => racing(car) && car.stats.laps.length === LAPS - 1)
-      const grace = finalLap ? FINISH_GRACE : FIRST_LAP_GRACE
+      // At most one minute from the flag for an active chaser in the
+      // final lap and a half. A parked driver gets the short window.
+      // Both windows count from the flag and can only get shorter.
+      const near = (LAPS - 1.5) * trackFor(room.track).length
+      room.lastMoving ??= new Float64Array(cars.length).fill(winner.finish)
+      let grace = PARKED_GRACE
+      // Update every car even if the first has already earned the full
+      // window. A later finisher may be the last one still moving.
+      for (let i = 0; i < cars.length; i++) {
+        const car = cars[i]
+        if (!racing(car) || car.s < near) continue
+        if (car.v >= 8) room.lastMoving[i] = time
+        if (time - room.lastMoving[i] < STOPPED_AFTER) grace = FINISH_GRACE
+      }
       room.deadline = Math.min(room.deadline, winner.finish + grace)
     }
     if (time >= room.deadline || !cars.some(racing)) {

@@ -1,3 +1,5 @@
+import { fireFields } from './caldera-fire.js'
+import { volcanicFloor, tephra, thermal } from './caldera-geology.js'
 import { evaporationPonds, saltFloor, inBrine } from './caldera-salt.js'
 import { basinAir } from './caldera-air.js'
 import { rockfall } from './caldera-scree.js'
@@ -25,7 +27,7 @@ function frame({ x, y, z, heading }, offset = 0) {
 }
 
 // Cache nearby samples of every ribbon including the separate elevations
-// and headings of the two cuts. Distances are to the edge, in metres.
+// and headings of each cut. Distances are to the edge, in metres.
 function roadField(track) {
   const bins = new Map()
   const key = (x, z) => Math.floor(x / 32) + 128 * Math.floor(z / 32)
@@ -67,7 +69,8 @@ function roadField(track) {
 const spans = [
   [553, 651],
   [1030, 1254],
-  [1745, 1848]
+  [1745, 1848],
+  [2592, 2695]
 ]
 function viaduct(s) {
   let amount = 0
@@ -77,22 +80,35 @@ function viaduct(s) {
 
 function desertFloor(batch, road) {
   const step = 4,
-    x0 = -119,
+    x0 = -479,
     z0 = -427,
-    n = 180
-  const edges = Array.from({ length: n + 1 }, (_, i) => i * step)
-  for (let d = 10; d <= 640; d *= 2) {
-    edges.unshift(edges[0] - d)
-    edges.push(edges.at(-1) + d)
+    nx = 270,
+    nz = 240
+  function axis(n) {
+    const edges = Array.from({ length: n + 1 }, (_, i) => i * step)
+    for (let d = 10; d <= 640; d *= 2) {
+      edges.unshift(edges[0] - d)
+      edges.push(edges.at(-1) + d)
+    }
+    // Keep cells at most 120 m wide so the frustum can reject a whole
+    // band of terrain before inspecting the underlying triangle ranges.
+    const cells = edges.length - 1,
+      outer = (cells - n) / 2
+    const breaks = [0, outer]
+    for (let i = 30; i <= n; i += 30) breaks.push(i + outer)
+    breaks.push(cells)
+    return [edges, breaks]
   }
-  const elev = new Float32Array((n + 1) * (n + 1)),
+  const [east, cols] = axis(nx),
+    [south, rows] = axis(nz)
+  const elev = new Float32Array((nx + 1) * (nz + 1)),
     rand = randomSource(1931)
   const height = (x, z) => {
     const rolling = 5 * sin(0.036 * x + 0.013 * z) + 5 * sin(0.071 * z) + 2 * cos(0.14 * x - 0.059 * z)
     const dunes = 1.35 * (sin(x * 0.24 + z * 0.12) + cos(z * 0.18 - x * 0.039))
     const { d, near } = road(x, z)
     const basin = 1 + rolling + dunes + 0.68 * rand()
-    if (!near) return [saltFloor(x, z, basin), 1, d]
+    if (!near) return [volcanicFloor(x, z, saltFloor(x, z, basin), d), 1, d]
     // When both decks climb above the wash keep one common grade below.
     const y = near.y - (near.route === 2 ? 5 : 0)
     const bridge = viaduct(near.s)
@@ -109,18 +125,19 @@ function desertFloor(batch, road) {
     const level = slope + sand + apron - 0.65 * smooth((5.5 - d) / 6)
     const occlusion =
       (0.49 + 0.51 * smooth((d + 1.5) / 8)) * (near.route === 1 && near.s > 302 && near.s < 398 ? 0.28 : 1)
-    return [saltFloor(x, z, level), occlusion * (1 - 0.24 * bridge), d]
+    return [volcanicFloor(x, z, saltFloor(x, z, level), d), occlusion * (1 - 0.24 * bridge), d]
   }
   // Keep the same continuous height and tint at sector edges. A fine
   // central lattice slopes into progressively coarser outer washes.
   const terrain = []
-  for (const dz of edges) {
+  for (const dz of south) {
     const row = []
-    for (const dx of edges) {
+    for (const dx of east) {
       const x = x0 + dx,
         z = z0 + dz
       const [y, ao, d] = height(x, z)
-      if (dx >= 0 && dx <= n * step && dz >= 0 && dz <= n * step) elev[dx / step + ((n + 1) * dz) / step] = y
+      if (dx >= 0 && dx <= nx * step && dz >= 0 && dz <= nz * step)
+        elev[dx / step + ((nx + 1) * dz) / step] = y
       const grit = 0.7 + 0.27 * rand() + 0.139 * sin(0.25 * x - 0.14 * z) + 0.127 * cos(0.45 * z - 0.18 * x)
       // A pale braided wash crosses under the first viaduct. The
       // alluvium fans out on the right before the ridge closes again.
@@ -141,24 +158,19 @@ function desertFloor(batch, road) {
             : d < 32
               ? 0xd78a5c
               : 0xaa7061
-      row.push([[x, y, z], tint, grit * ao, x / 6.8, z / 6.8])
+      row.push([[x, y, z], tephra(x, z, tint), grit * ao, x / 6.8, z / 6.8])
     }
     terrain.push(row)
   }
-  const cells = edges.length - 1,
-    outer = (cells - n) / 2
-  const breaks = [0, outer]
-  for (let i = 30; i <= n; i += 30) breaks.push(i + outer)
-  breaks.push(cells)
-  for (let j = 1; j < breaks.length; j++)
-    for (let i = 1; i < breaks.length; i++) {
-      const left = breaks[i - 1],
-        top = breaks[j - 1]
-      const floor = batch('earth', x0 + edges[left], z0 + edges[top])
+  for (let j = 1; j < rows.length; j++)
+    for (let i = 1; i < cols.length; i++) {
+      const left = cols[i - 1],
+        top = rows[j - 1]
+      const floor = batch('earth', x0 + east[left], z0 + south[top])
       let last
-      for (let v = top; v <= breaks[j]; v++) {
+      for (let v = top; v <= rows[j]; v++) {
         const row = []
-        for (let u = left; u <= breaks[i]; u++) row.push(floor.vertex(...terrain[v][u]))
+        for (let u = left; u <= cols[i]; u++) row.push(floor.vertex(...terrain[v][u]))
         if (last) floor.join(row, last)
         last = row
       }
@@ -171,12 +183,12 @@ function desertFloor(batch, road) {
       j = Math.floor(gz),
       u = gx - i,
       v = gz - j
-    if (i < 0 || i >= n || j < 0 || j >= n) return 0
-    const k = i + j * (n + 1),
+    if (i < 0 || i >= nx || j < 0 || j >= nz) return 0
+    const k = i + j * (nx + 1),
       a = elev[k],
       b = elev[k + 1],
-      c = elev[k + n + 1],
-      d = elev[k + n + 2]
+      c = elev[k + nx + 1],
+      d = elev[k + nx + 2]
     return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v)
   }
 }
@@ -448,8 +460,14 @@ function escarpments(mesa, track) {
     [536, 141, 69, 103, 56, -0.47],
     [323, 389, 132, 81, 43, -0.08],
     [147, 360, 79, 50, 62, 0.25],
-    [-163, 260, 88, 88, 41, 0.53],
-    [-188, -49, 111, 130, 74, -0.17],
+    [-172, -82, 111, 98, 74, -0.17],
+    [-361, -88, 126, 90, 81, 0.13],
+    [-511, 257, 118, 101, 72, -0.21],
+    [-267, 508, 141, 69, 87, 0.07],
+    [-59, 470, 107, 88, 51, 0.25],
+    // Low benches frame the long jump off the rim. Their tops line up
+    // immediately below the horizon of the sky panorama in chase view.
+    [53, 433, 115, 63, 57, -0.18],
     [89, -143, 67, 92, 71, -0.18],
     [162, -197, 47, 68, 57, -0.22],
     [178, -122, 34, 49, 41, 0.16],
@@ -484,6 +502,8 @@ function escarpments(mesa, track) {
     [485, 70, 13, 67],
     [126, 337, 20, 76],
     [111, 339, 14, 58],
+    [29, 388, 16, 72],
+    [5, 402, 12, 61],
     [394, 260, 27, 88],
     [397, 293, 15, 95],
     [429, 280, 12, 68],
@@ -542,7 +562,7 @@ function escarpments(mesa, track) {
   ]) {
     mesa(x, z, r, r * 0.87, h, -0.15, balanced, 24)
   }
-  mesa(-57, 165, 29, 34, 65, 0.24, caprock, 24)
+  mesa(-438, 382, 29, 34, 65, 0.24, caprock, 24)
   // Pinnacles taper into a broad talus cone. Each joint cluster shares
   // a low shelf and a common strike but erodes to uneven heights.
   for (const [x, z, axis, r, top] of [
@@ -550,8 +570,7 @@ function escarpments(mesa, track) {
     [307, 291, 0.23, 13, 74],
     [278, 314, -0.32, 17, 55],
     [365, 330, 0.15, 12, 63],
-    [-72, 265, -0.49, 17, 77],
-    [-81, 238, 0.35, 11, 48],
+    [-91, -146, -0.49, 17, 77],
     [285, 129, 0.4, 9, 72],
     [305, 151, 0.5, 10, 75],
     [324, -104, 0.22, 9, 71],
@@ -595,9 +614,7 @@ function escarpments(mesa, track) {
     [1307, 1410, 1, 42],
     [1410, 1461, -1, 23],
     [1532, 1661, -1, 39],
-    [1665, 1745, 1, 31],
-    [1831, 1905, -1, 25],
-    [1890, 1950, 1, 26]
+    [1665, 1745, 1, 31]
   ]) {
     for (let s = start; s <= end; s += 10 + 13 * rand()) {
       const rx = 10 + rand() * 14,
@@ -715,7 +732,7 @@ function addScrub(batch, road, ground, track) {
   const rand = randomSource(412)
   const { plant, colonies } = badlandsPlants(batch, road, ground)
   function boulder(x, z, r) {
-    if (inBrine(x, z)) return
+    if (inBrine(x, z) || thermal(x, z)) return
     r = Math.min(r, (road(x, z).d - 0.35) / 1.28)
     const y = ground(x, z) - r * 0.27
     const rock = batch('talus', x, z)
@@ -746,7 +763,7 @@ function addScrub(batch, road, ground, track) {
     for (let i = 2; i < 6; i++) rock.triangle(lid[0], lid[i], lid[i - 1])
   }
   function cactus(x, z, size) {
-    if (inBrine(x, z)) return
+    if (inBrine(x, z) || thermal(x, z)) return
     const m = batch('skin', x, z),
       angle = rand() * TAU
     const place = frame({ x, z, y: ground(x, z) - 0.35, heading: angle })
@@ -821,10 +838,11 @@ function addScrub(batch, road, ground, track) {
     }
   }
   for (let i = 0; i < 860; i++) {
-    const s = track.length * rand()
+    const s = rand() * (track.length - 1020)
+    const station = s > 1774 ? s + 1020 : s
     const spread = rand() < 0.6 ? 18 : 46
     const lateral = (rand() < 0.5 ? -1 : 1) * (12 + spread * rand() ** 2)
-    const p = track.sample(s, lateral)
+    const p = track.sample(station, lateral)
     const spot = road(p.x, p.z)
     if (spot.d < 3.2 || spot.near?.route === 1) continue
     const big = rand()
@@ -857,6 +875,7 @@ export function addCaldera(group, track, software) {
   addScrub(batch, road, ground, track)
   rockfall(batch, track, road, ground)
   evaporationPonds(batch)
+  const flow = fireFields({ batch, track, road, ground, frame, materials })
   const train = new T.Group()
   const rail = new T.Vector3().copy(track.sample(953))
   const hoist = new T.Group(),
@@ -888,7 +907,6 @@ export function addCaldera(group, track, software) {
   mesa(480, 225, 67, 40, 35, 0.59, bench, 17)
   mesa(519, -28, 43, 32, 28, 0.46, needle, 17)
   mesa(613, 50, 68, 44, 25, 0.63, bench, 17)
-  mesa(-61, 314, 56, 43, 26, -0.35, bench, 15)
   mesa(560, -266, 39, 58, 34, 0.09, bench, 15)
   mesa(458, 262, 40, 37, 39, -0.35, bench, 15)
   cars.build()
@@ -899,6 +917,7 @@ export function addCaldera(group, track, software) {
   const air = basinAir(group, track, frame, ground, materials.dust)
   return (time, dt, camera, scale) => {
     update(time)
+    flow(time)
     // Beyond the ridge neither the bridge nor its train is visible.
     // Panorama bakes supply no perspective camera and retain the train.
     train.visible = !camera?.isPerspectiveCamera || camera.position.distanceToSquared(rail) < 250 * 250

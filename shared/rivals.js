@@ -150,7 +150,7 @@ const [luca, nova, jett, remi, sol, kira, enzo, aya] = RIVALS
 // caps apply to cruising speed in grid order. All are at or below 100%.
 // No limit ever depends on position, elapsed race progress or human speed.
 const groups = {
-  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.904, 0.813, 0.858, 0.874, 0.789, 0.874, 0.782] },
+  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.87, 0.79, 0.89, 0.86, 0.82, 0.751, 0.766] },
   sport: { skill: 1, interval: 0.155, pace: [0.966, 0.966, 0.894, 0.928, 0.887, 0.849, 0.93, 0.895] },
   pro: { skill: 2, interval: 0.105, pace: [0.984, 0.991, 0.94, 0.96, 0.958, 0.909, 0.971, 0.93] },
   legend: { skill: 3, interval: 0.073, pace: [1, 1, 0.96, 0.975, 0.99, 0.92, 0.99, 0.935] }
@@ -282,7 +282,7 @@ function chooseLane(race, track, car, driver, skill, aim, { front, lead }) {
     if (ds <= 0 || ds > 65) continue
     const lap = Math.floor(car.s / track.length)
     // Aya commits at every fork. Remi and Kira split their bets, then
-    // switch to the other approach on the return lap.
+    // switch to the other approach on alternate laps.
     const alternate = (lap + cut.route) % 2
     const shortcut =
       driver === aya || (driver === remi && alternate === 0) || (driver === kira && alternate === 1)
@@ -346,7 +346,7 @@ function avoid(race, car, track, driver, skill, lane, gap) {
 function rampAhead(car, track) {
   if (car.route || car.air) return false
   // Save charge for the next jump on routes averaging less than
-  // 300 metres between ramps, such as Caldera's seven-jump lap.
+  // 300 metres between ramps, such as Caldera's ten-jump lap.
   const runUp = track.length < 300 * track.ramps.length ? 40 : 52
   return track.ramps.some(ramp => {
     const distance = track.gap(ramp.s - car.s)

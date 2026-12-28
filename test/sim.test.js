@@ -33,10 +33,13 @@ test('auto throttle, bounded steering, braking and prediction use the same physi
   const race = raceWith('pack')
   const [car] = race.cars
   const copy = { ...car }
+  // The outer tire stack meets this line. Forecast contact against an
+  // independent set of props, as the client does on a snapshot.
+  const context = { obstacles: structuredClone(race.obstacles), removed: 0 }
   for (let i = 0; i < 240; i++) {
     const input = { steer: i > 120 ? 10 : 0 }
     stepRace(race, { p0: input })
-    predictCar(copy, input)
+    predictCar(copy, input, DT, context)
     for (const key of ['x', 's', 'v', 'vx', 'boost']) assert.equal(copy[key], car[key])
     assert.ok(Math.abs(car.x) <= HALF_WIDTH - 1)
   }
@@ -213,12 +216,12 @@ test('an exact finish tie holds its order while a phased car rolls past on turbo
   assert.equal(a.rank, 2)
 })
 
-test('a full AI field completes two laps deterministically with passes and item use', () => {
+test('a full AI field completes the race deterministically with passes and item use', () => {
   const race = createRace()
   const replay = createRace()
   const seen = new Set()
   let passes = 0
-  for (let i = 0; i < 90 / DT; i++) {
+  for (let i = 0; i < 360 / DT; i++) {
     const ranks = race.cars.map(c => c.rank)
     stepRace(race)
     stepRace(replay)
@@ -230,7 +233,7 @@ test('a full AI field completes two laps deterministically with passes and item 
     }
     if (race.cars.every(c => c.finish !== null)) break
   }
-  assert.ok(race.cars.every(c => c.finish > 0))
+  assert.ok(race.cars.every(c => c.finish > 0 && c.stats.laps.length === LAPS))
   assert.ok(passes > GRID && seen.has('use') && seen.has('hit'))
   assert.deepEqual(race, replay)
 })
@@ -244,7 +247,7 @@ test('Tour keeps nearby rivals for new drivers learning the controls without ste
       const [player, ...bots] = race.cars
       let nearby = 0,
         ticks = 0
-      while (!player.finish && ticks < 90 / DT) {
+      while (!player.finish && ticks < 360 / DT) {
         stepRace(race, { human: { gas, boost: !gas && ticks % 330 < 60 } })
         ticks++
         if (bots.some(c => !c.finish && Math.abs(c.s - player.s) <= 25)) nearby++

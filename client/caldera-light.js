@@ -9,13 +9,13 @@ const clamp = x => max(0, min(1, x))
 // light under the outcrops. Dispose it before the first rendered frame.
 // The moving shadow map still handles close bridge and arch silhouettes.
 export function groundLight(tiles, batch, track) {
-  const size = 896
+  const size = 1088
   const depth = new Float32Array(size * size).fill(-100)
   const [sx, sy, sz] = CALDERA_SUN
-  const projectX = (x, y) => 0.86 * (x - (sx / sy) * y + 220)
+  const projectX = (x, y) => 0.86 * (x - (sx / sy) * y + 452)
   const projectZ = (z, y) => 0.86 * (z - (sz / sy) * y + 500)
   for (const { label, cast, mesh } of tiles.values()) {
-    if (label !== 'rock' && label !== 'fault' && !cast) continue
+    if (label !== 'rock' && label !== 'fault' && label !== 'basalt' && !cast) continue
     const p = mesh.positions,
       ix = mesh.indices
     for (let i = 0; i < mesh.used; i += 3) {
@@ -70,7 +70,15 @@ export function groundLight(tiles, batch, track) {
     return occluded / 12
   }
   for (const { label, mesh } of tiles.values()) {
-    if (label === 'earth' || label === 'print' || label === 'glow' || label === 'bulbs') continue
+    if (
+      label === 'incandescent' ||
+      label === 'current' ||
+      label === 'earth' ||
+      label === 'print' ||
+      label === 'glow' ||
+      label === 'bulbs'
+    )
+      continue
     const p = mesh.positions,
       c = mesh.colors
     const foliage = label === 'brush'

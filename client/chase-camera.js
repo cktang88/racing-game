@@ -58,17 +58,21 @@ export function chaseCamera(camera, focus) {
     camera.fov = tight === 1 ? degrees : 2 * atan(tangent) * RAD2DEG
     const p = track.sample(c.s, c.x, c.route)
     let x = c.x,
-      bend = p.curvature
+      bend = p.curvature,
+      shoulder = 1
     // A split uses a new lane origin. Carry the main track's framing
     // through the seam and settle into the narrower road over 18 metres.
     if (c.route) {
       const cut = track.cuts[c.route - 1],
         s = track.local(c.s)
-      const w = 1 - smoothstep(min(s - cut.start, cut.end - s), 0, 18)
-      if (w > 0) {
-        x += cut.side * CUT_CENTER * w
+      shoulder = 1 - smoothstep(min(s - cut.start, cut.end - s), 0, 18)
+      if (shoulder > 0) {
+        x += cut.side * CUT_CENTER * shoulder
         const main = track.sample(c.s)
-        bend += (main.curvature - bend) * w
+        bend += (main.curvature - bend) * shoulder
+        // A fork can head downhill at the same time as the parent road
+        // bends sharply. Blend both the grade and the boom correction.
+        p.pitch += (main.pitch - p.pitch) * shoulder
       }
     }
     const back =
@@ -91,11 +95,11 @@ export function chaseCamera(camera, focus) {
     const eyeZ = p.z + right * back
     // The rear boom can swing outside a guardrail even with all four
     // wheels inside. Keep its end inside the road under signs and flags.
-    if (!c.route && abs(x) > 3.1) {
+    if (shoulder && abs(x) > 3.1) {
       const near = track.sample(c.s - back)
       const lane = (eyeX - near.x) * cos(near.heading) + (eyeZ - near.z) * sin(near.heading)
       const outward = Math.sign(x) * (lane - x + slide)
-      if (outward > 0) slide -= Math.sign(x) * outward * smoothstep(abs(x), 3.1, 7.92)
+      if (outward > 0) slide -= Math.sign(x) * outward * smoothstep(abs(x), 3.1, 7.92) * shoulder
     }
     const height =
       2.6 - swing * 0.163 + portrait * 0.41 + distance * (distance > 0 ? 0.76 : 0.57) + rise * 1.22

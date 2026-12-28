@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { TRACKS } from '../shared/track.js'
+import { LAPS } from '../shared/tuning.js'
 import { readRecords, recordResult, raceTime } from '../client/records.js'
 
 const completed = { rank: 1, finish: 63.75, stats: { laps: [32.5, 31.25], passes: 12 } }
@@ -18,6 +20,7 @@ test('race and per-lap records survive a reload, a rematch and a replayed result
     )
   )
   assert.deepEqual(second.nami, {
+    layout: TRACKS.nami.length + 'x' + LAPS,
     races: 2,
     passes: 18,
     wins: 1,
@@ -29,6 +32,23 @@ test('race and per-lap records survive a reload, a rematch and a replayed result
   })
   assert.equal(second.lido.races, 0)
 })
+test('new lengths keep lifetime records without comparing against faster short courses', () => {
+  const records = readRecords(
+    JSON.stringify({ lido: { races: 23, wins: 12, best: 46.4, lap: 22, improved: true } })
+  )
+  assert.equal(records.lido.races, 23)
+  assert.equal(records.lido.best, null)
+  assert.equal(records.lido.lap, null)
+  assert.equal(records.lido.improved, false)
+  const driver = { rank: 1, finish: 235, stats: { laps: [52, 46, 46, 47, 44], passes: 12 } }
+  assert.ok(recordResult(records, { id: 'long', track: 'lido' }, driver))
+  const { lido } = readRecords(JSON.stringify(records))
+  assert.equal(lido.wins, 13)
+  assert.equal(lido.best, 235)
+  assert.equal(lido.lap, 44)
+  assert.ok(lido.improved)
+})
+
 test('an unfinished race can record one good lap but never a podium or a race record', () => {
   const records = readRecords('bad json')
   recordResult(

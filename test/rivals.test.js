@@ -295,7 +295,7 @@ test('a boost launch leaves room to move at every difficulty, including the cent
 test('moving from Tour to Legend tightens the front of the field without faster cars', () => {
   const grids = levels.map(level => createRace([], 'lido', level))
   for (const race of grids)
-    for (let tick = 0; tick < 6600 && race.cars.some(c => !c.finish); tick++) stepRace(race)
+    for (let tick = 0; tick < 360 / DT && race.cars.some(c => !c.finish); tick++) stepRace(race)
   const best = grids.map(r => Math.min(...r.cars.map(c => c.finish)))
   assert.ok(best[0] > best[3] + 2)
   for (const r of grids) {

@@ -2,6 +2,7 @@ import { relay } from './test-relay.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { RACE_LIMIT, LAPS } from '../shared/tuning.js'
 
 const url = process.env.RACE_URL || 'http://127.0.0.1:3000'
 const browser = await chromium.launch({
@@ -143,7 +144,7 @@ try {
   console.log('Driving', a.frames, b.frames)
   await a.keyboard.up('Shift')
   await a.keyboard.press('e')
-  await Promise.all([a.waitForSelector('.results'), b.waitForSelector('.results')])
+  await Promise.all([a, b].map(p => p.waitForSelector('.results', { timeout: (RACE_LIMIT + 45) * 1000 })))
   assert.deepEqual(a.results, b.results)
   assert.ok(a.boosted && b.turned)
   assert.ok(a.onlyBoost && !a.paired, 'keyboard should send boost independently by default')
@@ -153,6 +154,7 @@ try {
   for (const p of [a, b]) {
     assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('turbolido.records')).lido.races), 1)
     assert.equal(await p.locator('.race-stats div').count(), 6)
+    assert.equal(await p.locator('.lap-times > div').count(), LAPS + 1)
   }
   await shot(b, 'test-finish-mobile')
   await shot(a, 'test-finish')

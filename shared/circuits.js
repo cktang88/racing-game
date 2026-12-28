@@ -17,17 +17,37 @@ const lido = [
   [202, 17, 154],
   [144, 12, 217],
   [74, 9, 222],
-  [12, 11, 163],
+  [-10, 12, 216],
+  [-83, 22, 244],
+  [-141, 32, 299],
+  [-225, 44, 311],
+  [-270, 51, 241],
+  [-339, 57, 208],
+  [-406, 50, 215],
+  [-458, 40, 157],
+  [-429, 27, 68],
+  [-371, 18, 17],
+  [-283, 11, -24],
+  [-223, 8, 24],
+  [-235, 10, 98],
+  [-172, 11, 142],
+  [-85, 13, 152],
+  [-27, 16, 144],
   [-2, 14, 86]
 ]
 
 // Each strip is 8 m by 3.2 m. Mix late apexes with wider exit lines.
 const PADS = [
   { s: 66, x: 4.8 },
-  { s: 370, x: -4.4 },
+  { s: 370, x: 2.5 },
   { s: 661, x: -5.8 },
   { s: 1068, x: 4.7 },
-  { s: 1444, x: -5.1 }
+  { s: 1444, x: -5.1 },
+  { s: 1622, x: 5.1 },
+  { s: 1820, x: -4.7 },
+  { s: 2040, x: -2.7 },
+  { s: 2312, x: 3.3 },
+  { s: 2650, x: -4.6 }
 ]
 // s is the lip of each ramp and the centre of each mud patch. Three ramps
 // clear mud on the same line. The others leave room for a clean inside pass.
@@ -35,14 +55,24 @@ const RAMPS = [
   { s: 207, x: 3.8 },
   { s: 570, x: -4.6 },
   { s: 826, x: -1.2 },
-  { s: 1238, x: 4.4 }
+  { s: 1238, x: 4.4 },
+  { s: 1514, x: -4.6 },
+  { s: 1880, x: 2.3 },
+  { s: 2200, x: 4.2 },
+  { s: 2500, x: -3.7 }
 ]
 const MUD = [
   { s: 234, x: 3.8 },
   { s: 461, x: 4.5 },
   { s: 599, x: -4.8 },
   { s: 872, x: 4.6 },
-  { s: 1265, x: 4.5 }
+  { s: 1265, x: 4.5 },
+  { s: 1542, x: -4.6 },
+  { s: 1767, x: -1.6 },
+  { s: 1907, x: 2.3 },
+  { s: 2227, x: 4.2 },
+  { s: 2412, x: -3.1 },
+  { s: 2528, x: -3.7 }
 ]
 
 // Coordinates are x, elevation, z in metres. Route positions use distance
@@ -67,7 +97,16 @@ const caldera = [
   [302, 21, 215],
   [186, 14, 196],
   [80, 21, 222],
-  [9, 31, 171],
+  [-7, 22, 225],
+  [-111, 8, 309],
+  [-197, 9, 367],
+  [-261, 18, 328],
+  [-271, 32, 217],
+  [-333, 40, 132],
+  [-300, 45, 58],
+  [-194, 39, 75],
+  [-137, 29, 176],
+  [-71, 25, 180],
   [-8, 30, 91]
 ]
 const nami = [
@@ -89,7 +128,24 @@ const nami = [
   [-254, 15, 128],
   [-277, 16, 192],
   [-218, 19, 250],
-  [-94, 15, 236],
+  [-110, 16, 239],
+  [-64, 10, 300],
+  [-120, 7, 365],
+  [-217, 8, 371],
+  [-292, 14, 341],
+  [-347, 26, 385],
+  [-334, 35, 456],
+  [-249, 43, 500],
+  [-96, 47, 536],
+  [62, 41, 571],
+  [151, 33, 571],
+  [192, 22, 511],
+  [141, 12, 467],
+  [59, 10, 465],
+  [22, 8, 418],
+  [50, 12, 354],
+  [34, 16, 310],
+  [-13, 12, 266],
   [-22, 11, 199]
 ]
 
@@ -108,13 +164,14 @@ export const circuits = {
     surface: 'mud',
     grip: 1,
     knots: lido,
-    description: 'Surf the draft past terraced villas and cut across two sea bridges.',
+    description: 'Race through the old town, climb to the citadel and dive past the yachts.',
     pads: PADS,
     ramps: RAMPS,
     dirt: MUD,
     cuts: [
       { name: 'Tideway', start: 304, end: 414, side: -1, offset: 11, rise: 1.2 },
-      { name: 'Marina Cut', start: 1088, end: 1210, side: -1, offset: 13, rise: -2 }
+      { name: 'Marina Cut', start: 1088, end: 1210, side: -1, offset: 13, rise: -2 },
+      { name: 'Castello', start: 1966, end: 2158, side: 1, offset: 16, rise: 3.5 }
     ]
   },
   caldera: {
@@ -127,41 +184,55 @@ export const circuits = {
     surface: 'sand',
     grip: 1.07,
     knots: caldera,
-    description: 'Launch off the mesa, thread the sandstone arches and dive through the mine.',
+    description: 'Leap past the salt pans, cut through a mine and skirt the volcanic rim.',
     pads: [
       [65, -4.8],
       [178, 1.5],
       [398, -4],
-      [648, 4],
-      [804, 0],
+      [648, 1.5],
+      [812, 2.1],
       [1138, 4.4],
       [1327, -4.4],
-      [1612, 0],
-      [1858, 5]
+      [1612, 2.75],
+      [1858, 2.9],
+      [2042, -0.8],
+      [2348, 4.6],
+      [2578, -2.2],
+      [2695, 3.8]
     ].map(marker),
     ramps: [
       [130, 4.5],
-      [506, -3.8],
-      [746, 3],
+      [506, -2.4],
+      [746, -3.75],
       [944, -3.6],
       [1284, 4],
-      [1550, -4.1],
-      [1806, 0.2]
+      [1550, -1.45],
+      [1806, -3.1],
+      [2210, 0.4],
+      [2472, 3.8],
+      [2740, -5]
     ].map(marker),
     dirt: [
       [158, 4.5],
       [370, -1],
-      [534, -3.8],
-      [772, 3],
+      [534, -3.7],
+      [772, -3.75],
       [972, -3.6],
       [1172, 0],
       [1310, 4],
-      [1579, -4.1],
-      [1848, -5]
+      [1579, -3.1],
+      [1848, -5],
+      [2082, 2.1],
+      [2237, -1.8],
+      [2410, 5.8],
+      [2500, 3.8],
+      [2643, -1.7],
+      [2768, -5]
     ].map(marker),
     cuts: [
       { name: 'Red Vein Mine', start: 242, end: 458, side: 1, offset: 18, rise: -4 },
-      { name: 'Eagle Ridge', start: 1048, end: 1238, side: -1, offset: 10, rise: 5 }
+      { name: 'Eagle Ridge', start: 1048, end: 1238, side: -1, offset: 10, rise: 5 },
+      { name: 'Firebreak', start: 1950, end: 2140, side: 1, offset: 15, rise: -2.2 }
     ]
   },
   nami: {
@@ -174,7 +245,7 @@ export const circuits = {
     surface: 'water',
     grip: 0.88,
     knots: nami,
-    description: 'Slide under the flyover and take the inside alleys on a rain-slick figure eight.',
+    description: 'Slide under the flyover and chase the skyline across the harbour bridge.',
     pads: [
       [80, 0],
       [278, -5],
@@ -183,13 +254,23 @@ export const circuits = {
       [822, -4],
       [1016, 2],
       [1180, 5],
-      [1410, -3]
+      [1410, -3],
+      [1692, 2.6],
+      [1994, 4.9],
+      [2238, -3.1],
+      [2450, -5.1],
+      [2610, 4.7],
+      [2793, -3.8]
     ].map(marker),
     ramps: [
       [177, -3.8],
       [550, 3.6],
       [894, 0],
-      [1316, 4.5]
+      [1316, 4.5],
+      [1530, -3.8],
+      [1890, -4.7],
+      [2160, 4.6],
+      [2500, -3.9]
     ].map(marker),
     dirt: [
       [202, -3.8],
@@ -199,11 +280,20 @@ export const circuits = {
       [692, -4],
       [912, 0],
       [1058, 3.6],
-      [1342, 4.5]
+      [1342, 4.5],
+      [1557, -3.8],
+      [1792, 4.1],
+      [1918, -4.7],
+      [2060, 0],
+      [2187, 4.6],
+      [2335, 5.6],
+      [2527, -3.9],
+      [2675, 1.8]
     ].map(marker),
     cuts: [
       { name: 'Container Row', start: 326, end: 474, side: 1, offset: 12, rise: -2.2 },
-      { name: 'Skyway', start: 1088, end: 1226, side: -1, offset: 10, rise: 7.5 }
+      { name: 'Skyway', start: 1088, end: 1226, side: -1, offset: 10, rise: 7.5 },
+      { name: 'Slipway', start: 1602, end: 1810, side: -1, offset: 10, rise: 1.8 }
     ]
   }
 }

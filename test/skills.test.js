@@ -1,7 +1,7 @@
 import { RACE_ITEMS } from '../shared/items.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRace, stepRace, DT, POWERS, MODELS } from '../shared/sim.js'
+import { createRace, stepRace, DT, LAPS, POWERS, MODELS } from '../shared/sim.js'
 import { TRACKS, CUT_CENTER, CUT_WIDTH } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
 import { drivingTrait, surroundings, onPickup, onLanding, onAttack } from '../shared/powers.js'
@@ -36,13 +36,14 @@ test('factory profiles still work and every car can equip every trait', () => {
 })
 
 for (const track of Object.values(TRACKS)) {
-  test(track.name + ' offers six weapons in five separated rows, clear of the split roads', () => {
+  test(track.name + ' offers six weapons in eight separated rows, clear of the split roads', () => {
     const race = grid(['pack'], track.id)
     assert.equal(RACE_ITEMS.length, 6)
-    assert.equal(race.pickups.length, 15)
+    assert.equal(race.pickups.length, 24)
     assert.deepEqual(new Set(race.pickups.map(p => p.type)), new Set(RACE_ITEMS))
     const rows = [...new Set(race.pickups.map(p => p.s))]
-    assert.equal(rows.length, 5)
+    assert.equal(rows.length, 8)
+    for (const type of RACE_ITEMS) assert.equal(race.pickups.filter(p => p.type === type).length, 4)
     for (const s of rows) {
       const choices = race.pickups.filter(p => p.s === s).map(p => p.type)
       assert.equal(new Set(choices).size, 3)
@@ -62,7 +63,7 @@ for (const track of Object.values(TRACKS)) {
   })
   for (const cut of track.cuts)
     test(track.name + ' / ' + cut.name + ' drives continuously through both splits and merges', () => {
-      for (const lap of [0, 1]) {
+      for (const lap of [0, 1, LAPS - 1]) {
         const s = lap * track.length + cut.start
         const car = { route: 0, x: cut.side * CUT_CENTER, s: s - 0.15 }
         const start = track.sample(car.s, car.x)
@@ -86,7 +87,7 @@ for (const track of Object.values(TRACKS)) {
     })
   test(track.name + ' finishes a full field and records exact lap splits', () => {
     const race = createRace([], track.id)
-    for (let i = 0; i < 6600 && race.cars.some(c => !c.finish); i++) {
+    for (let i = 0; i < 360 / DT && race.cars.some(c => !c.finish); i++) {
       stepRace(race)
       for (const c of race.cars) {
         assert.ok(c.s >= c.previousS)
@@ -100,8 +101,8 @@ for (const track of Object.values(TRACKS)) {
     assert.equal(new Set(race.cars.map(c => c.rank)).size, 8)
     for (const c of race.cars) {
       assert.ok(c.finish > 0)
-      assert.equal(c.stats.laps.length, 2)
-      assert.ok(Math.abs(c.stats.laps[0] + c.stats.laps[1] - c.finish) < 1e-6)
+      assert.equal(c.stats.laps.length, LAPS)
+      assert.ok(Math.abs(c.stats.laps.reduce((acc, lap) => acc + lap, 0) - c.finish) < 1e-6)
     }
     assert.ok(race.cars.some(c => c.stats.cuts > 0))
   })
@@ -143,10 +144,10 @@ test('Leapfrog requires full clearance and pays only once per rival per lap', ()
   a.s = 122
   sense()
   assert.equal(a.turbo, 0)
-  a.s = 1712
-  b.s = 1723
+  a.s = TRACKS.lido.length + 110
+  b.s = TRACKS.lido.length + 121
   sense()
-  a.s = 1727
+  a.s = TRACKS.lido.length + 125
   sense()
   assert.ok(a.turbo > 0)
 })
@@ -204,6 +205,20 @@ test('Apex and Tempo reward sustained clean driving and cut out on contact', () 
     assert.equal(drivingTrait(c, 0.011, DT), 0)
     assert.ok(!c.active)
   }
+})
+
+test('Tempo rewards holding the inside or steering into a bend, even with a light touch', () => {
+  const [c] = grid(['clean']).cars
+  c.x = -3
+  c.steer = 0
+  for (let i = 0; i < 300; i++) drivingTrait(c, 0.011, DT)
+  assert.ok(!c.active)
+  c.steer = 0.1
+  for (let i = 0; i < 250; i++) drivingTrait(c, 0.011, DT)
+  assert.ok(c.active)
+  c.steer = -0.5
+  drivingTrait(c, 0.011, DT)
+  assert.ok(!c.active)
 })
 
 test('Ricochet, Sentinel, Bullseye and Lodestone give distinct and bounded rewards', () => {

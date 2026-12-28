@@ -74,7 +74,7 @@ try {
     }
     const roster = Array.from({ length: 8 }, (_, id) => ({ ...driver, id: String(id) }))
     const records = Object.fromEntries(['lido', 'caldera', 'nami'].map(k => [k, { races: 0 }]))
-    records.nami.best = 125.923
+    records.nami.best = 235.923
     const room = { track: 'caldera', code: 'ABCD2', players: roster }
     ui.tools(driver, false, false)
     const modal = document.getElementById('modal')
@@ -82,9 +82,9 @@ try {
       ...car,
       color: i ? '#10111a' : car.color,
       rank: i + 1,
-      finish: 55.005 + i * 0.3,
+      finish: 245.005 + i * 0.3,
       bot: i > 1,
-      stats: { laps: [29 + i * 0.3, 26.005], passes: 12, hits: 0, drifts: 14, jumps: 4, cuts: 3, blocks: 0 }
+      stats: { laps: [51 + i * 0.3, 49, 48.005, 49, 48], passes: 12, hits: 0, drifts: 14, jumps: 4, cuts: 3, blocks: 0 }
     }))
     const round = results.map(c => ({ rank: c.rank, time: c.finish }))
     const cup = { rounds: [round], order: ['lido', 'caldera', 'nami'], difficulty: 'legend' }
@@ -254,10 +254,17 @@ try {
         if (stats.right > innerWidth + 1 || box('.finish-action').bottom > innerHeight + 1)
           issues.push('finish details outside viewport')
         if (
+          owner.querySelectorAll('.lap-times div').length !== 6 ||
+          owner.querySelectorAll('.lap-times .quickest').length !== 1 ||
           owner.querySelectorAll('.race-stats div').length !== 6 ||
           owner.querySelectorAll('li').length !== 8
         )
           issues.push('incomplete results')
+        const cells = Array.from(owner.querySelectorAll('.lap-times div'))
+        for (const cell of cells) {
+          const time = cell.querySelector('strong')
+          if (time.scrollWidth > cell.clientWidth + 1) issues.push('split overflows ' + cell.textContent.trim())
+        }
         const badge = owner.querySelector('.place img')
         if (!badge?.src.endsWith(name === 'results-guest' ? '/awards/2.webp' : '/awards/1.webp'))
           issues.push('wrong podium trophy')
@@ -296,7 +303,7 @@ try {
       }
       if (name === 'circuits') {
         const best = owner.querySelector('[data-track=nami] .best')
-        if (!best?.textContent.includes('2:05.92')) issues.push('missing best time')
+        if (!best?.textContent.includes('3:55.92')) issues.push('missing best time')
         const cards = owner.querySelectorAll('[data-track]')
         for (const card of cards)
           if (card.scrollWidth - card.clientWidth > 1) issues.push('circuit details overflow')

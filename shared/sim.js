@@ -1,4 +1,4 @@
-import { TUNE, burst } from './tuning.js'
+import { LAPS, TUNE, burst } from './tuning.js'
 import { PAD, LOOSE, gridSlots } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
@@ -13,7 +13,7 @@ import { modelFor, powerFor, recordEvent as emit, surroundings, drivingTrait } f
 import { makePickups, collect, advanceItems, useItems } from './items.js'
 
 export const GRID = 8
-export const LAPS = 2
+export { LAPS }
 export const DT = 1 / 60
 export const COLORS = RIVALS.map(r => r.color)
 export { MODELS, POWERS } from './powers.js'
@@ -247,7 +247,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const cruise = setup.cruise + (input.gas ? TUNE.push : 0) + bonus - scrub
   const pace = car.bot ? (input.pace ?? 1) : 1
   const grip = bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
-  const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? TUNE.overdrive : 0) : 0
+  const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? (setup.overdrive ?? TUNE.overdrive) : 0) : 0
   const target =
     (cruise * pace * grip + throttle) * (onRail ? 0.75 : car.railTime ? 0.88 : 1) * (car.hit ? 0.78 : 1)
   // Spend the final frame of a free burn before charging the tank again.
@@ -342,7 +342,11 @@ export function stepRace(race, inputs = {}, dt = DT) {
       const time = race.time - (dt * (car.s - next)) / Math.max(0.0001, car.s - previous)
       const preceding = car.stats.laps.reduce((acc, n) => acc + n, 0)
       car.stats.laps.push(time - preceding)
-      if (next < END) emit(race, 'lap', car)
+      if (next < END) {
+        const split = emit(race, 'lap', car)
+        split.lap = car.stats.laps.length + 1
+        split.split = time - preceding
+      }
     }
     if (!finished && car.s >= END) {
       // Preserve sub-tick margins in close finishes.

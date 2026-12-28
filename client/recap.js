@@ -1,4 +1,5 @@
 import { raceTime } from './records.js'
+import { LAPS } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 import { POWERS } from '../shared/powers.js'
 import { CARS } from '../shared/models.js'
@@ -20,7 +21,7 @@ function classification(me, rows, track, session) {
     car.finish != null
       ? raceTime(car.finish)
       : car.bot
-        ? Math.ceil(Math.max(0, 2 * track.length - car.s)) + ' m left'
+        ? Math.ceil(Math.max(0, LAPS * track.length - car.s)) + ' m left'
         : 'DNF'
   return `<section class="classification">
     <header><h2>Finish order</h2><div>${track.name}<small>${event}</small></div></header>
@@ -37,6 +38,14 @@ function classification(me, rows, track, session) {
 
 export function recap(me, rows, track, record, session) {
   const { stats, rank, finish } = me
+  const bestLap = Math.min(...stats.laps)
+  const timing = Array.from({ length: LAPS }, (_, i) => {
+    const t = stats.laps[i]
+    const label = 'Lap ' + (i + 1)
+    if (!t) return tally(label, '—')
+    return `<div class="split-time${t === bestLap ? ' quickest' : ''}" title="${label} · ${raceTime(t)}">
+      <small>${label}</small><strong>${t.toFixed(2)}<i>s</i></strong></div>`
+  }).join('')
   const podium = finish != null && rank <= 3
   const title =
     finish == null
@@ -58,8 +67,8 @@ export function recap(me, rows, track, record, session) {
   <aside class="recap sheet">
     <div class="build"><b>${CARS[me.model].name}</b><span>${icon(me.power)} ${POWERS[me.power].name}</span></div>
     <div class="numbers lap-times">
-      ${[0, 1].map(i => tally('Lap ' + (i + 1), stats.laps[i] ? raceTime(stats.laps[i]) : '—')).join('')}
-      ${tally(record.improved ? 'New best' : 'Personal best', record.best ? raceTime(record.best) : '—')}
+      ${timing}
+      ${tally(record.improved ? 'New PB' : 'Best', record.best ? raceTime(record.best, 2) : '—')}
     </div>
     <div class="numbers race-stats">${[
       tally('Passes', stats.passes),

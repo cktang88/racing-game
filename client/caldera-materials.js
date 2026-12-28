@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { courseTextures } from './textures.js'
 import { wireMaterial } from './overhead.js'
-import { sandstone, basinShadow } from './caldera-sandstone.js'
+import { sandstone, basinShadow, hotCrust } from './caldera-sandstone.js'
 import { basinMap } from './caldera-basin.js'
 import { penumbra } from './caldera-light.js'
 
@@ -95,9 +95,33 @@ function markings(c, rand) {
         rect('#aba69d', x - 4, 256 * i + y - 5, 8, 5)
       }
   }
-  for (let j = 0; j < 10500; j++)
-    rect(rand() < 0.55 ? '#21111429' : '#ffffed1c', rand() * 1024, rand() * 1024, 1 + rand() * 5, rand() * 6)
-  for (let j = 0; j < 180; j++) rect('#36181615', rand() * 1024, rand() * 1024, rand() * 18, rand() * 125)
+  // The second plate sheet belongs to the geothermal relief works.
+  // Each triangle is the same red-vein symbol used on the rolling stock.
+  for (const [index, title, number, subtitle] of [
+    [4, 'CALDERA', '03', 'G E O T H E R M A L'],
+    [5, 'CINDER', '09', 'S T E A M    R E T U R N'],
+    [6, 'RIM', '12', 'V I A D U C T'],
+    [7, 'QUENCH', '04', 'C O O L I N G   W O R K S']
+  ]) {
+    c.save()
+    c.translate(0, 256 * index)
+    const warm = index % 2 === 0
+    rect(warm ? '#702215' : '#24424a', 0, 0, 1024, 256)
+    rect(cream, 0, 8, 1024, 6)
+    rect(cream, 0, 242, 1024, 6)
+    if (warm) stripe(0, 18, 73, 223)
+    else symbol(108, 127, 0.71)
+    const mid = warm ? 428 : 472
+    type(title, mid, 163, warm ? 662 : 566, 159, cream)
+    type(subtitle, mid, 218, warm ? 568 : 517, 41, yellow)
+    rect(cream, 788, 25, 215, 206)
+    type(number, 895, 188, 190, 163, slate)
+    for (const x of [800, 990]) for (const y of [38, 218]) rect('#251b26', x - 3, y - 3, 6, 6)
+    c.restore()
+  }
+  for (let j = 0; j < 18600; j++)
+    rect(rand() < 0.55 ? '#21111429' : '#ffffed1c', rand() * 1024, rand() * 2048, 1 + rand() * 5, rand() * 6)
+  for (let j = 0; j < 180; j++) rect('#36181615', rand() * 1024, rand() * 2048, rand() * 18, rand() * 125)
 }
 
 // Four ribs per repeat. Separating the sun-bleached spines from their
@@ -198,7 +222,7 @@ export function calderaMaterials(group, software) {
       aoMap: arm,
       aoMapIntensity: 0.84
     }
-    if (!software || name === 'ochre' || name === 'seam') {
+    if (!software || name === 'ochre' || name === 'seam' || name === 'basalt') {
       options.normalMap = texture(name + '-n')
       options.normalScale = new T.Vector2(depth, depth)
     }
@@ -216,12 +240,37 @@ export function calderaMaterials(group, software) {
   const rock = surface('ochre', 0.62, 1, 0, 1.04)
   const fault = surface('seam', 0.53, 1, 0, 1.22)
   const talus = surface('plate', 0.75, 0.98, 0, 0.17)
+  const basalt = surface('basalt', 0.92, 0.84)
   const earth = surface('wash', 0.83)
+  // One shared PBR crust. Each temperature field moves independently,
+  // including in the Lambert path. Only its small UV transform changes.
+  function hotRock(name, power) {
+    const options = {
+      ...base,
+      map: basalt.map,
+      normalMap: basalt.normalMap,
+      normalScale: new T.Vector2(0.74, 0.63),
+      emissiveMap: texture(name, true),
+      emissive: new T.Color(1, 0.56, 0.32),
+      emissiveIntensity: power
+    }
+    return software
+      ? new T.MeshLambertMaterial(options)
+      : new T.MeshStandardMaterial({ ...options, roughnessMap: basalt.roughnessMap, roughness: 0.69 })
+  }
+  const incandescent = hotRock('fissures', 1.58)
+  const current = hotRock('current', 1.84)
+  hotCrust(incandescent, false)
+  hotCrust(current, true)
   const beds = texture('strata')
   beds.flipY = false
   beds.anisotropy = 2
   sandstone(rock, beds)
   sandstone(fault, beds)
+  // The ungraded basalt sample is dark graphite, about 1.4% linear.
+  // Correct its warm bias and expose the fine joints in the shadow.
+  basalt.color.setRGB(6.65, 8.34, 12.4)
+  sandstone(basalt, beds)
   earth.aoMap = basinMap(loader)
   basinShadow(earth)
   // The mineral dye remains visible through shallow wind ripples.
@@ -251,7 +300,7 @@ export function calderaMaterials(group, software) {
   const ribs = canvasMap(256, 512, spines)
   ribs.wrapS = ribs.wrapT = T.RepeatWrapping
   const skin = new T.MeshLambertMaterial({ ...base, map: ribs })
-  const print = new T.MeshBasicMaterial({ ...base, map: canvasMap(1024, 1024, markings) })
+  const print = new T.MeshBasicMaterial({ ...base, map: canvasMap(1024, 2048, markings) })
   const bulbs = new T.MeshBasicMaterial({ ...base, toneMapped: false })
   const glow = new T.MeshBasicMaterial({
     ...base,
@@ -266,6 +315,9 @@ export function calderaMaterials(group, software) {
   return {
     rock,
     fault,
+    basalt,
+    incandescent,
+    current,
     talus,
     earth,
     brine,

@@ -1,4 +1,6 @@
 import {
+  attribute,
+  uniform,
   float,
   materialColor,
   mix,
@@ -17,6 +19,27 @@ import { CALDERA_SUN } from './daylight.js'
 // The same world-space bedding, ground occlusion and view-dependent
 // sandstone atmosphere used in caldera-sandstone.js.
 export function calderaNodes(material) {
+  if (material.magma) {
+    const { flowing } = material.magma
+    const offset = uniform(material.emissiveMap.offset)
+    const grain = uv()
+      .mul(flowing ? vec2(3, 2) : vec2(3, 4))
+      .add(offset.mul(flowing ? vec2(-1, 3) : vec2(-2, -1)))
+    const fine = texture(material.emissiveMap, grain).rgb
+    const shift = fine.rg.sub(vec2(0.41, 0.23)).mul(flowing ? 0.016 : 0.0068)
+    const heat = texture(material.emissiveMap, uv().add(offset).add(shift)).rgb
+    const intensity = attribute('color', 'vec3')
+      .r.mul(flowing ? 0.88 : 0.55)
+      .add(flowing ? 0.23 : 0.46)
+      .clamp(0.18, 1.19)
+    const light = heat.mul(fine.r.mul(0.43).add(0.64)).add(fine.mul(vec3(0.19, 0.071, 0.055)))
+    material.colorNode = materialColor
+    material.emissiveNode = light
+      .mul(intensity)
+      .mul(uniform(material.emissive))
+      .mul(material.emissiveIntensity)
+    return
+  }
   if (material.basinShadow) {
     const contact = texture(material.aoMap, uv(1)).r
     material.colorNode = materialColor.mul(vec4(mix(vec3(0.23, 0.33, 0.48), vec3(1), contact), 1))

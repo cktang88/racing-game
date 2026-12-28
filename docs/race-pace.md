@@ -9,6 +9,45 @@ A missed pad, a late apex and a collision should be visible in the next split. A
 - Enter a long straight on boost. A free burst from a pad, jump or Turbo carries extra speed and doesn't drain your manual reserve. Start a new manual burst with at least 17% charge. Keep the button down to use the rest.
 - The road supplies the base turn and softens sustained outward steering. Choosing a quicker line and keeping clear of the barriers stays in the driver's hands.
 
+## Five-lap races
+
+Run `node scripts/race-balance.mjs` from the project root for a 33-race check. Use `--full` to reproduce all 2,322 races. Add `--json` to print one finish order per line. To split a long run between processes, use `--full --matched-only` and `--full --bots-only`. The scripts send normal controls to the shared simulation at 60 Hz. The results describe those scripts. Human results will depend on driving, course knowledge and equipment.
+
+### Holding a lead
+
+The matched test runs eight drivers using the same steering strategy, with a different line, timing seed and 2–5 ticks of input delay per seat. It rotates all five models across all eight starting slots for six seeds, three tracks, three strategies and three power configurations. One set uses Sentinel, one uses the factory power, and one rotates the available powers. The suite contains 810 races.
+
+- The median winning time was **3:22.04**. The fastest was 3:02.46 and the slowest was 3:37.10.
+- The median gap was **25.57 m** between consecutive drivers. Every half second, the test measures progress along the course for each adjacent pair while the leader is between half a lap and four and a half laps. The distance includes progress from shortcuts. It is not a straight-line distance through the scenery.
+- The median winner held first for **77.23 s** without interruption during their longest spell in front. The average driver made 13.19 passes and spent 64.09% of the race within 25 m of another active car on the same route.
+- A matched-speed car in the next lane gets no automatic speed or extra tank charge from a driver 35 m ahead. A [separate test](../test/pace.test.js) holds them there for 30 seconds, accounting for lane radius on bends.
+
+| Circuit | Vespro GT | Falco S | Sirena R | Brina RS | Nivale E | Median winner |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Costa Lido | 46 | 62 | 48 | 53 | 61 | 3:16.3 |
+| Caldera Run | 55 | 45 | 76 | 47 | 47 | 3:22.6 |
+| Nami Crossing | 53 | 44 | 62 | 55 | 56 | 3:31.2 |
+| Wins in 810 races | 154 | 151 | 186 | 155 | 164 | 3:22.0 |
+
+Sirena won most often on Caldera with its frequent opportunities to drift. The two cars that won most at Costa Lido were Falco and Nivale. Factory powers and different driving styles change those rankings. See [the ramp and fork tests](lane-probes.md) for individual racing lines.
+
+### Difficulty and skill
+
+Each cell gives wins out of 45 starts against seven AI opponents, across three seeds, three circuits and all five factory combinations. The first two rows use fixed commands, so repeating the same start adds no new driving variation. The scripts further down the table differ in response time, steering, timing of boost and items, traffic avoidance and targeting of ramps. The [input generator](../scripts/drive-inputs.mjs) specifies every decision.
+
+| Strategy | Tour | Sport | Pro | Legend |
+| --- | ---: | ---: | ---: | ---: |
+| No controls | 0 | 0 | 0 | 0 |
+| Throttle, boost, drift and items without steering | 0 | 0 | 0 | 0 |
+| Late steering with drift held | 30 | 0 | 0 | 0 |
+| Frequent corrections without drift | 26 | 0 | 0 | 0 |
+| Attentive keyboard steering | 45 | 43 | 6 | 0 |
+| Smooth apex line | 45 | 38 | 8 | 0 |
+| Steer around traffic | 45 | 39 | 2 | 0 |
+| Attack pads and ramps, avoid traffic | 45 | 45 | 45 | 28 |
+
+In another 72 races the eight control strategies shared one grid, rotating starting positions. The pad and ramp strategy won 71. The traffic-avoidance strategy won once. Strong driving usually held the lead. Legend bots still won 17 of the most competitive solo races.
+
 ## The first change to the pace model
 
 Matched checkpoint against commit 385fd30. These are simulation results from the three original bodies before the revised pickup layout, further power and body work and a one-frame boost timer correction. They describe the effect of this tuning step. They don't predict a player's results.

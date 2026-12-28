@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { indexCells } from './road-culling.js'
 import { sunlight, shadeDeck } from './lido-light.js'
 
 // Shared distance bands keep small details in the same draw even
@@ -122,7 +123,13 @@ function builder(name, kind, material, detail, palette) {
     // casters to whole trunks, canopies and building envelopes.
     mesh.castShadow =
       !detail &&
-      (kind === 'bark' || kind === 'leaf' || kind === 'walls' || kind === 'roof' || kind === 'masonry')
+      (kind === 'bark' ||
+        kind === 'leaf' ||
+        kind === 'walls' ||
+        kind === 'roof' ||
+        kind === 'masonry' ||
+        kind === 'ashlar' ||
+        kind === 'canvas')
     group.add(mesh)
     return mesh
   }
@@ -135,13 +142,84 @@ function builder(name, kind, material, detail, palette) {
   return { kind, polygon, surface, build, cast, tint }
 }
 
+const horizon = {
+  trim: 294,
+  ground: 100,
+  shade: 182,
+  surf: 244,
+  bark: 344,
+  leaf: 375,
+  isletLeaf: 460,
+  pearl: 373,
+  glass: 375,
+  enamel: 405,
+  ashlar: 445
+}
+
+// A batch combines unrelated sources, e.g. a palm trunk and the
+// apartment shutters across the square. Group opaque triangles by
+// location once. Cells keep their vertex normals and shared UV charts.
+function orderOpaque(g) {
+  const size = 24
+  const lower = g.boundingBox.min
+  const upper = g.boundingBox.max
+  const cols = Math.floor((upper.x - lower.x) / size) + 1
+  const rows = Math.floor((upper.z - lower.z) / size) + 1
+  if (cols * rows < 2) return
+  const index = g.index.array
+  const positions = g.attributes.position.array
+  const n = index.length / 3
+  const cells = new Uint16Array(n)
+  const starts = new Uint32Array(cols * rows)
+  for (let i = 0; i < n; i++) {
+    const a = index[3 * i] * 3,
+      b = index[3 * i + 1] * 3,
+      c = index[3 * i + 2] * 3
+    const x = (positions[a] + positions[b] + positions[c]) / 3
+    const z = (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3
+    const j = Math.floor((x - lower.x) / size),
+      k = Math.floor((z - lower.z) / size)
+    // Reverse alternate rows to keep neighbours together at the ends.
+    const cell = k * cols + (k % 2 ? cols - j - 1 : j)
+    starts[cell] += 3
+    cells[i] = cell
+  }
+  let offset = 0
+  for (let i = 0; i < starts.length; i++) {
+    const n = starts[i]
+    starts[i] = offset
+    offset += n
+  }
+  const source = index.slice()
+  for (let i = 0; i < n; i++) {
+    const k = cells[i],
+      j = starts[k]
+    index[j] = source[3 * i]
+    index[j + 1] = source[3 * i + 1]
+    index[j + 2] = source[3 * i + 2]
+    starts[k] += 3
+  }
+}
+
+function sectors(mesh, kind) {
+  const g = mesh.geometry
+  if (g.index.count < 640) return null
+  if (!mesh.material.transparent) orderOpaque(g)
+  const stride = 3 * (kind === 'grass' ? 68 : kind === 'trim' ? 128 : 96)
+  const ends = []
+  for (let i = stride; i < g.index.count; i += stride) ends.push(i)
+  ends.push(g.index.count)
+  const material = mesh.material
+  return indexCells(mesh, ends, 0.08 + (material.displacementMap ? Math.abs(material.displacementScale) : 0))
+}
+
 export function batches(group, materials) {
   const tiles = new Map(),
     palette = new Map()
   const meshes = [],
     sea = []
   function batch(p, finish, detail) {
-    const span = detail ? 80 : 150
+    const span = detail ? 96 : 198
     const cell = finish + ' ' + Math.floor(p[0] / span) + ' ' + Math.floor(p[2] / span) + ' ' + detail
     let tile = tiles.get(cell)
     if (!tile) {
@@ -150,6 +228,116 @@ export function batches(group, materials) {
     }
     return tile
   }
+  // Moving objects share the drawing helpers and stage materials. Keep
+  // their vertices local so a crossing costs one matrix change per car.
+  const moving = []
+  function rig(name, finish, draw, pose) {
+    const body = builder(name, finish, materials[finish], 0, palette)
+    draw(primitives(() => body))
+    const mesh = body.build(group)
+    pose(mesh, 0)
+    moving.push((t, camera) => {
+      pose(mesh, t)
+      mesh.visible = !camera || mesh.position.distanceToSquared(camera.position) < 320 * 320
+    })
+  }
+  const b = primitives(batch)
+  function finish(track) {
+    {
+      const light = sunlight()
+      const casters = new Set(['walls', 'masonry', 'ashlar', 'canvas', 'roof', 'crag', 'fault', 'grass'])
+      const receivers = new Set([...casters, 'trim', 'bark', 'leaf'])
+      for (const tile of tiles.values()) if (casters.has(tile.kind)) tile.cast(light)
+      for (const tile of tiles.values()) {
+        if (receivers.has(tile.kind)) tile.tint(light, tile.kind === 'leaf' ? 0.44 : 0.33)
+      }
+      shadeDeck(b.sheet, track, light.cover)
+    }
+    for (const value of tiles.values()) {
+      const mesh = value.build(group)
+      if (mesh?.material === materials.islet || mesh?.material === materials.isletLeaf) {
+        if (sea.some(m => m.material === mesh.material)) mesh.material = mesh.material.clone()
+        sea.push(mesh)
+      }
+      if (mesh) {
+        const g = mesh.geometry
+        g.computeBoundingBox()
+        if (mesh.material.displacementMap) {
+          const margin = Math.abs(mesh.material.displacementScale)
+          g.boundingSphere.radius += margin
+          g.boundingBox.expandByScalar(margin)
+        }
+        const far = mesh.userData.range || horizon[value.kind] || 552
+        meshes.push({ mesh, far, compact: sectors(mesh, value.kind) })
+      }
+    }
+    tiles.clear()
+    palette.clear()
+    const frustum = new T.Frustum(),
+      projection = new T.Matrix4()
+    const current = {
+      eye: null,
+      radius: 0,
+      shadow: false,
+      seen: false,
+      intersectsBox(box) {
+        const d = box.distanceToPoint(this.eye)
+        if (d < this.radius && frustum.intersectsBox(box)) {
+          this.seen = true
+          return true
+        }
+        return this.shadow && d < 81
+      }
+    }
+    // Small details retire before the building silhouettes. The same
+    // indexed cells serve the shadow and colour passes in both renderers.
+    return function update(time, dt, camera, scale = 1, sunMap = false) {
+      for (const pose of moving) pose(time, camera)
+      materials.shade.opacity = sunMap ? 0.24 : 0.61
+      if (!camera) return
+      materials.surf.map.offset.x = 0.048 * time
+      materials.surf.opacity = 0.75 + 0.11 * sin(time * 2.48)
+      // A marine layer cools offshore rock gradually. Use each headland's
+      // centre to drive its diffuse tint and in-scatter as the view moves.
+      for (const m of sea) {
+        const d = m.geometry.boundingSphere.center.distanceTo(camera.position)
+        const haze = 1 - Math.exp(-d * d * 0.0000081)
+        m.material.color.setScalar(1 - haze)
+        m.material.emissiveIntensity = 0.035 + 1.43 * haze
+      }
+      // The stage root stays at the origin. Test the actual extent of each
+      // tile so long parapets behind the camera avoid a conservative draw.
+      if (camera.isPerspectiveCamera) {
+        camera.updateMatrixWorld()
+        projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        frustum.setFromProjectionMatrix(projection, camera.coordinateSystem, camera.reversedDepth)
+      }
+      current.eye = camera.position
+      for (const { mesh: m, compact, far } of meshes) {
+        const box = m.geometry.boundingBox
+        const d = box.distanceToPoint(camera.position)
+        const shadow = sunMap && m.castShadow && d < 81
+        const range = far * (scale < 0.8 && m.userData.range ? 0.68 : 1)
+        let seen = d < range && (!camera.isPerspectiveCamera || frustum.intersectsBox(box))
+        m.visible = seen || shadow
+        if (compact && m.visible) {
+          if (!camera.isPerspectiveCamera) compact(null)
+          else {
+            current.radius = range
+            current.shadow = shadow
+            current.seen = false
+            m.visible = compact(current)
+            seen = current.seen
+          }
+        }
+        m.layers.set(seen ? 0 : 1)
+      }
+    }
+  }
+  return { ...b, rig, finish }
+}
+
+function primitives(batch) {
   function face(points, color, finish = 'trim', tex, bottom = 1, top = 1, detail = 0) {
     batch(points[0], finish, detail).polygon(points, color, tex, bottom, top)
   }
@@ -200,71 +388,5 @@ export function batches(group, materials) {
     }
     sheet([row(p, r, 0, 0.59), row(q, t, d / 2, 1)], paint, finish, detail)
   }
-  function finish(track) {
-    {
-      const light = sunlight()
-      const casters = new Set(['walls', 'masonry', 'roof', 'crag', 'fault', 'grass'])
-      const receivers = new Set([...casters, 'trim', 'bark', 'leaf'])
-      for (const tile of tiles.values()) if (casters.has(tile.kind)) tile.cast(light)
-      for (const tile of tiles.values()) {
-        if (receivers.has(tile.kind)) tile.tint(light, tile.kind === 'leaf' ? 0.44 : 0.33)
-      }
-      shadeDeck(sheet, track, light.cover)
-    }
-    for (const value of tiles.values()) {
-      const mesh = value.build(group)
-      if (mesh?.material === materials.islet || mesh?.material === materials.isletLeaf) {
-        if (sea.some(m => m.material === mesh.material)) mesh.material = mesh.material.clone()
-        sea.push(mesh)
-      }
-      if (mesh) {
-        const g = mesh.geometry
-        g.computeBoundingBox()
-        if (mesh.material.displacementMap) {
-          const margin = Math.abs(mesh.material.displacementScale)
-          g.boundingSphere.radius += margin
-          g.boundingBox.expandByScalar(margin)
-        }
-        meshes.push(mesh)
-      }
-    }
-    tiles.clear()
-    palette.clear()
-    const frustum = new T.Frustum(),
-      projection = new T.Matrix4()
-    // Keep the silhouette. Only railings, close branches and ground cover
-    // depend on distance. Share these tests across both Three renderers.
-    return function update(time, dt, camera, scale = 1, sunMap = false) {
-      materials.shade.opacity = sunMap ? 0.24 : 0.61
-      if (!camera) return
-      materials.surf.map.offset.x = 0.048 * time
-      materials.surf.opacity = 0.75 + 0.11 * sin(time * 2.48)
-      // A marine layer cools offshore rock gradually. Use each headland's
-      // centre to drive its diffuse tint and in-scatter as the view moves.
-      for (const m of sea) {
-        const d = m.geometry.boundingSphere.center.distanceTo(camera.position)
-        const haze = 1 - Math.exp(-d * d * 0.000011)
-        m.material.color.setScalar(1 - haze)
-        m.material.emissiveIntensity = 0.035 + 1.35 * haze
-      }
-      // The stage root stays at the origin. Test the actual extent of each
-      // tile so long parapets behind the camera avoid a conservative draw.
-      if (camera.isPerspectiveCamera) {
-        camera.updateMatrixWorld()
-        projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-        frustum.setFromProjectionMatrix(projection, camera.coordinateSystem, camera.reversedDepth)
-      }
-      for (const m of meshes) {
-        const box = m.geometry.boundingBox,
-          range = m.userData.range
-        const seen =
-          (!range || box.distanceToPoint(camera.position) < range * (scale < 0.8 ? 0.68 : 1)) &&
-          (!camera.isPerspectiveCamera || frustum.intersectsBox(box))
-        const shade = sunMap && m.castShadow && box.distanceToPoint(camera.position) < 81
-        m.visible = seen || shade
-        m.layers.set(seen ? 0 : 1)
-      }
-    }
-  }
-  return { face, sheet, box, beam, finish }
+  return { face, sheet, box, beam }
 }

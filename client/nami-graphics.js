@@ -6,8 +6,16 @@ import { nightGlass } from './nami-nightglass.js'
 export function tile([x, y, w, h], size = 2048, height = size) {
   return [(x + 2) / size, 1 - (y + h - 2) / height, (x + w - 2) / size, 1 - (y + 2) / height]
 }
-export const signHeight = 2816
+export const signHeight = 3200
 export const boards = {
+  station: [0, 3072, 704, 128],
+  service: [704, 3072, 608, 128],
+  metro: [1312, 3072, 608, 128],
+  pier: [1920, 3072, 128, 128],
+  hibana: [0, 2816, 896, 256],
+  ferry: [896, 2816, 672, 256],
+  repair: [1568, 2816, 480, 128],
+  furnace: [1568, 2944, 480, 128],
   aquarium: [0, 2048, 1024, 512],
   tide: [1024, 2048, 832, 180],
   curtain: [1024, 2228, 832, 332],
@@ -265,4 +273,97 @@ export function signSheet(c, rand) {
   card('koi', () => koi(c))
   card('album', () => vinyl(c))
   nightGlass(card, rand, type)
+  card('ferry', () => {
+    rectangle(c, '#053750', 0, 0, 672, 256)
+    rectangle(c, '#207b89', 0, 8, 672, 8)
+    rectangle(c, '#70fff7', 0, 241, 672, 7)
+    circle(c, '#ffa047', 98, 92, 41)
+    for (let i = 0; i < 3; i++) {
+      const y = 104 + i * 29
+      path(
+        c,
+        '#4ff7ea',
+        'M28 ' +
+          y +
+          ' Q74 ' +
+          (y - 25) +
+          ' 113 ' +
+          (y + 9) +
+          ' T184 ' +
+          y +
+          'v16 Q149 ' +
+          (y + 55) +
+          ' 95 ' +
+          (y + 16) +
+          ' T28 ' +
+          (y + 18) +
+          'Z'
+      )
+    }
+    type(c, '青凪汽船', 424, 94, 115, '#d8ffff', 417)
+    type(c, 'A O N A G I   F E R R I E S', 424, 196, 35, '#ffcf8b', 431)
+  })
+  for (const [id, name, colour, text] of [
+    ['repair', '南港造船   08', '#e45d31', '#fff5dc'],
+    ['furnace', '東港製鉄   03', '#41162f', '#ffebc4']
+  ])
+    card(id, () => {
+      rectangle(c, colour, 0, 0, 480, 128)
+      for (const y of [4, 120]) rectangle(c, text, 4, y, 472, 4)
+      type(c, name, 240, 66, 86, text, 441)
+    })
+  const mint = '#45ffe5',
+    azure = '#0b2664',
+    railway = '#f63949',
+    glass = '#f3fff6'
+  const roundel = x => {
+    circle(c, railway, x, 64, 61)
+    circle(c, glass, x, 64, 47)
+    type(c, 'N', x, 44, 27, azure, 67)
+    type(c, '01', x, 75, 49, azure, 69)
+  }
+  card('pier', () => {
+    rectangle(c, glass, 0, 0, 128, 128)
+    roundel(64)
+  })
+  card('station', () => {
+    rectangle(c, glass, 0, 0, 704, 128)
+    roundel(73)
+    rectangle(c, railway, 158, 104, 538, 13)
+    type(c, '１号埠頭', 294, 55, 74, azure, 247)
+    type(c, 'PIER ONE', 569, 56, 46, azure, 234)
+  })
+  card('service', () => {
+    rectangle(c, '#071422', 0, 0, 608, 128)
+    type(c, '急行', 76, 38, 53, '#ff9043', 117)
+    type(c, '海洋館前', 308, 38, 52, mint, 217)
+    type(c, '23.19', 529, 38, 49, '#ff9043', 126)
+    rectangle(c, '#4f8680', 19, 71, 568, 3)
+    type(c, 'EXPRESS', 79, 101, 28, '#ff9043', 132)
+    type(c, 'AQUARIUM', 310, 101, 30, glass, 218)
+    type(c, 'NOW', 524, 101, 30, mint, 117)
+  })
+  card('metro', () => {
+    rectangle(c, azure, 0, 0, 608, 128)
+    circle(c, railway, 84, 63, 52)
+    line(c, glass, 9, 'M13 89 L58 34L103 89L147 34')
+    for (let i = 0; i < 3; i++) rectangle(c, glass, 7, 76 + i * 11, 41, 5)
+    type(c, '波浜急行', 382, 49, 68, glass, 349)
+    type(c, 'N A M I   E X P R E S S', 382, 101, 28, mint, 374)
+  })
+  card('hibana', () => {
+    rectangle(c, '#381e44', 0, 0, 896, 256)
+    rectangle(c, '#ff8545', 0, 7, 896, 7)
+    rectangle(c, '#ffb856', 0, 241, 896, 6)
+    c.save()
+    c.translate(130, 118)
+    for (let j = 0; j < 14; j++) {
+      c.rotate(Math.PI / 7)
+      line(c, j % 2 ? '#ffbb51' : '#fff2ad', 7, 'M0 22L0 71')
+      circle(c, '#ff8841', 0, 86, 6)
+    }
+    c.restore()
+    type(c, '火 花 大 橋', 543, 94, 128, '#fff4c4', 585)
+    type(c, 'H I B A N A   B R I D G E', 543, 201, 42, '#ffbc79', 578)
+  })
 }

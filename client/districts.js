@@ -11,7 +11,13 @@ const streets = {
     [1032, 'town'],
     [1227, 'quay'],
     [1346, 'regatta'],
-    [1534, 'grid']
+    [1410, 'cliff'],
+    [1610, 'regatta'],
+    [1745, 'town'],
+    [1940, 'cliff'],
+    [2180, 'quay'],
+    [2420, 'regatta'],
+    [2660, 'grid']
   ],
   caldera: [
     [0, 'grid'],
@@ -24,7 +30,14 @@ const streets = {
     [1406, 'ridge'],
     [1520, 'wash'],
     [1746, 'trestle'],
-    [1850, 'grid']
+    [1875, 'wash'],
+    [1950, 'works'],
+    [2142, 'ridge'],
+    [2302, 'salt'],
+    [2412, 'ridge'],
+    [2592, 'trestle'],
+    [2695, 'works'],
+    [2815, 'grid']
   ],
   nami: [
     [0, 'grid'],
@@ -35,13 +48,19 @@ const streets = {
     [960, 'avenue'],
     [1084, 'arcade'],
     [1234, 'wharf'],
-    [1384, 'grid']
+    [1430, 'containers'],
+    [1620, 'yard'],
+    [1810, 'skyway'],
+    [2300, 'underpass'],
+    [2500, 'wharf'],
+    [2664, 'arcade'],
+    [2790, 'grid']
   ]
 }
 const branches = {
-  lido: ['tide', 'pontoon'],
-  caldera: ['mine', 'highline'],
-  nami: ['containers', 'skyway']
+  lido: ['tide', 'pontoon', 'town'],
+  caldera: ['mine', 'highline', 'trestle'],
+  nami: ['containers', 'skyway', 'containers']
 }
 export const districts = {
   grid: { surface: 'asphalt', rail: 0 },

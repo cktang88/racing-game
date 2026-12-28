@@ -1,6 +1,6 @@
 # Costa Lido
 
-The course follows a high street above the water. The open shore stays on the driver's left. Stucco shops, stone pines and the first bell tower lead up to the rock arch. Above Tideway, the villas give way to bands of exposed limestone. The lower Marina Cut looks back toward the arcades carrying the town's next bend. A striped lighthouse and red-roofed shops mark the last stretch home.
+Costa Lido winds 2.79 km around two headlands. On the first, the driver passes through the waterfront market and under a pair of cable cars before choosing the Marina Cut. The lighthouse points toward a second headland. An aqueduct spans both the climb to the castle and the return alongside the hotel. Three shortcuts offer different angles on the coast.
 
 ## Art references
 
@@ -11,7 +11,7 @@ Real locations supplied material and construction references. The street plan, a
 - [Capri harbour][coast9], [its coastline][coast10] and [the Faraglioni][coast12] supplied scale cues for the rigging, limestone stacks and natural opening. Shopfronts, stairs and shaded terraces came from [Atrani][coast11], [Vernazza][coast14], [Castello Doria][coast13] and [Vernazza harbour][coast15].
 - [Villa Rufolo][coast16] and [Ravello's coastal view][coast17] informed the garden layers, hanging flowers and broad pine canopy above an open trunk.
 
-The [shoreline reference register](lido-refs.md) includes close views of palms, boats, lighthouses and viaducts. The visual benchmark used publisher galleries. These screenshots set targets for contrast, scale and legibility without providing any game assets.
+The [Castello reference register](lido-castello-refs.md) includes the masonry, harbour, aerial tramway and market studies. The [shoreline reference register](lido-refs.md) includes close views of palms, boats, lighthouses and viaducts. The visual benchmark used publisher galleries. These screenshots set targets for contrast, scale and legibility without providing any game assets.
 
 - [The Crew Motorfest][motorfest] makes the race line readable through [dense festival decoration][2698940-01]. In the [seaside chase][2698940-10], clear water and sky remain visible between the palms. Lido groups the palms along the quay in twos and threes, leaving the rock arch visible between them.
 - [Forza Horizon 6][forza] uses broken [woodland shadows][2483190-03] to separate nearby foliage from the road. The track gets canopy shadows on top of the broader shade cast by the terrain.
@@ -19,7 +19,7 @@ The [shoreline reference register](lido-refs.md) includes close views of palms, 
 
 ## Materials and light
 
-[Texture credits and licences](../public/lido/credits.txt) cover the nine Poly Haven CC0 sources and the original artwork. The two limestone scans each use matched colour, tangent-space normal, packed occlusion and roughness, and displacement maps. Geometry carries the major faults, eroded shelves, arch opening and angled seams. Dark lower ledges and denser vegetation break up bright faces.
+[Texture credits and licences](../public/lido/credits.txt) cover ten Poly Haven CC0 sources and the original artwork. The two limestone scans each use matched colour, tangent-space normal, packed occlusion and roughness, and displacement maps. Geometry carries the major faults, eroded shelves, arch opening and angled seams. Dark lower ledges and denser vegetation break up bright faces. A separate sandstone block scan supplies the aqueduct, gatehouses and hotel plinth. The full renderer uses its normal, roughness and occlusion maps. The software path uses the colour scan alone.
 
 The original atlases include shop signs, ironwork, patterned roof domes, painted shutters and individually shaded foliage. The palm trunks taper and lean. Their fronds follow bent strips with a central ridge. Umbrella pines have high forks under angled sprays of needles and leaves. These alpha-tested sprays are visible edge-on at some angles. Jacaranda and privet-sized leaves add finer detail along the lower branches.
 
@@ -33,40 +33,53 @@ To reproduce the sky, place the [4K HDR](https://dl.polyhaven.org/file/ph-assets
 
 ```sh
 node scripts/bake-clouds.mjs kloofendal_48d_partly_cloudy_puresky_4k.hdr
+node scripts/bake-starters.mjs
 node scripts/bake-light.mjs lido
 node scripts/bake-local-light.mjs lido
 ```
 
-The road, sky and static scenery use one sun direction. During circuit selection a small orthographic depth field records occlusion from major terrain and building faces. It tints shaded vertices and projects broad patches of shade onto both routes. A second projection follows individual trunks and treetops over crests. The shadows approximate indirect light under canopies. They do not darken a car or item that passes underneath. Dynamic racer shadows remain a separate renderer feature.
+The road, sky and static scenery use one sun direction. During circuit selection a small orthographic depth field records occlusion from major terrain and building faces. It tints shaded vertices and projects broad patches of shade onto the main road and the three shortcuts. A second projection follows individual trunks and treetops over crests. The shadows approximate indirect light under canopies. They do not darken a car or item that passes underneath. Dynamic racer shadows remain a separate renderer feature.
 
 ## Close review
 
 - **31 m, camera toward the shops.** One shutter pattern dominated entire blocks. Some front doors opened above the sloping verge. The shop atlas now combines shutters, window boxes, striped awnings and ironwork. Stone landings and steps meet the lower street. A stretched UV strip on the wall below the flowers needed a separate start coordinate.
 - **138 m, before the arch.** A pale rectangular church foundation met the hillside with no visible weight. Masonry plinths, columns and a garden now cover the transition. The first pass also put light grey vegetation above darker rock because the two materials used different fog. A single marine haze model now covers the stacks and their plants.
 - **285–341 m, ascent beside Tideway.** Drops of shade follow stained joints in the limestone. The rock above each shelf now meets an irregular fringe of plants. The [Atrani ravine][coast11] shows these shadowed seams and overlapping crowns.
-- **697–784 m, villas to the headland.** The projection used to fold back on the crest, stretching the stone into a striped wedge. The texture now follows the surface over the lip, with a shared horizontal scale across the profile. Across all 13,536 triangles in the five cliff strips, the number of inverted UV triangles fell from 2,092 to zero. [The regression test](../test/limestone.test.js) checks orientation and bounds texture stretch along both tangent directions.
+- **697–784 m, villas to the headland.** The projection used to fold back on the crest, stretching the stone into a striped wedge. The texture now follows the surface over the lip, with a shared horizontal scale across the profile. The nine cliff strips now contain 21,816 triangles with consistent UV orientation. [The regression test](../test/limestone.test.js) checks orientation and bounds texture stretch along both tangent directions.
 - **704 m, above the turn.** A bare slope exposed the coarse hillside mesh. An early zigzag wall exaggerated the problem. Following the contours keeps each citrus plot nearly level, with fieldstone between the crowns as in [Amalfi seen from the water][coast6]. These plots reuse the masonry and plant textures.
 - **Marina Cut.** The landward edge of the lower route briefly crossed the upper road's stone support. The top of the seawall now follows the lower of the two decks through a split.
-- **21–36 m, shop steps and café.** Eighteen tree roots sat inside stair or landing footprints along the course. Each shop now has steps fitted to the local slope. All 258 tree roots in the placement check clear the treads and landings by at least 1.39 m. Shorter plants reveal the stone coping. Across the road, canvas hangs in scallops under tilted parasols. Pale paving and a thin iron railing define the edge of the quay.
+- **21–36 m, shop steps and café.** Eighteen tree roots sat inside stair or landing footprints along the course. Each shop now has steps fitted to the local slope. The placement check reserves at least 0.8 m for each trunk beside those steps. Shorter plants reveal the stone coping. Across the road, canvas hangs in scallops under tilted parasols. Pale paving and a thin iron railing define the edge of the quay.
 - **262–314 m, Tideway.** Straight crossbeams stopped short of the sloping deck. The new segmental arches meet the road along its full curve between piers. Pale rims and darker soffits let a driver read the depth from either side of the fork.
-- **359–579 m, offshore stacks.** The surface appeared to turn into horizontal ribbons over the tops. Following the rock profile around the closed seam removes all 2,760 reversed triangles in the texture coordinates of 86 stacks. The [quay tests](../test/lido-quay.test.js) cover the seams, palm crowns and stair clearance.
+- **359–579 m, offshore stacks.** The surface appeared to turn into horizontal ribbons over the tops. The texture charts now follow the profile around a closed seam, including the 90 sea stacks checked on the original waterfront. The [quay tests](../test/lido-quay.test.js) cover the seams, palm crowns and stair clearance.
 - **1,412–1,432 m, lighthouse bend.** The earlier palms collapsed into narrow downward spikes. The new fronds open in a spiral with upright spears, broad outer arcs and older, hanging leaves. At a distance, look for the daylight between crowns. The lighthouse has a flared gallery, deep reveals around its windows and a glazed lantern. A sailboat's jib and mainsail catch the light at different angles. Masts are offset from nearby palm trunks on the principal approaches.
+
+## Districts and sightlines
+
+- **623–711 m, Mercato.** The stalls occupy gaps between the quay palms. Three garlands and five triangular shade sails pick out the corner. A driver can see the pad and the changing direction of the chevrons under the fabric.
+- **755–905 m, Funivia.** The wires should first appear against sky. From the launch ramp, the paired cabins cross the road at different heights. Each moves as one mesh on the same curve as its haul cable. The first set of cables dipped too low over the outside of the climb. Lifting the boarding platform and reducing sag gives the lowest point on each cabin more than 16 m of clearance in the road test.
+- **1,506 m and 2,554 m, aqueduct.** Look up from each side of the climb to see the same two tiers. Angled joints below the cap and a recessed ceiling reveal the thickness of each arch. The road and the jump ramp pass inside the same bay.
+- **1,834 m, high gate.** A round tower meets the slope in a flared footing, with darker stone and patches of scrub where it reaches the cliff. Look for amber lanterns under the soffit and daylight between the tree crowns beyond.
+- **1,966–2,158 m, Castello.** The upper road uses the smaller of two vaults. A lit sconce and carved bands define the pier between the lanes. An early version left its band unsupported and a crown sticking through the wall. The arches now meet the same stepped pier.
+- **2,150–2,345 m, harbour.** Three matching profiles flattened the waterline in the first pass. One boat now carries two swept masts and differently cut sails, and the nearer open stern has rails, folded umbrellas and deck chairs. The staging leaves the turn markers in front of the rigging.
+- **2,340–2,510 m, Bella Riva.** A patinated dome, a bowed portico and a red carpet pick out the waterfront hotel. The carpet follows the individual treads and risers. Hedges extend below the terrace to meet the ground.
+
+[District tests](../test/lido-castello.test.js) trace the vaults from across both lanes, check the market canopy height, sweep the tramway over a complete cycle and check the expanded sunlight field.
 
 ## Rendering checks
 
-A camera sweep sampled the main line and both detours every 2 m for 916 positions. Counts include scenery after frustum and distance checks. The road, signs, sky, drivers, HUD and post-processing have separate costs.
+A camera sweep sampled the main line and all three detours every 2 m for 1,609 positions. Counts include scenery after frustum and distance checks. The road, signs, sky, drivers, HUD and post-processing have separate costs.
 
 | Camera                           | Median draws | Median triangles | Peak draws | Peak triangles |
 | -------------------------------- | -----------: | ---------------: | ---------: | -------------: |
-| Landscape, 54°                   |           64 |           77,234 |        125 |        161,568 |
-| Landscape, 54° at reduced detail |           61 |           76,636 |        120 |        161,076 |
-| Portrait, 68°                    |           43 |           54,304 |         97 |        135,153 |
+| Landscape, 54°                   |           62 |           62,977 |        109 |        152,915 |
+| Landscape, 54° at reduced detail |           60 |           61,333 |        108 |        152,263 |
+| Portrait, 68°                    |           45 |           35,355 |         87 |        105,294 |
 
-The complete scene holds 244,809 triangles in 305 spatial batches and 17 local WebP textures totalling 2,177,328 bytes on disk. Railings, flower sprays and other fine details share two distance bands. A lower render scale shortens both bands. The geometry check also verified that each texture belongs to a material the stage releases on circuit changes.
+The full scenery holds 501,813 triangles in 418 meshes and 20 local WebP textures totalling 2,283,392 bytes on disk. Opaque triangles in large batches are grouped into 24 m cells at build time. Each frame the renderer compacts visible index ranges and preserves nearby off-camera shadow casters. It leaves transparent triangles in their original order. With sun shadows enabled the landscape sweep submits a median of 66,533 scenery triangles to the colour pass. Railings, flower sprays and other fine details share two distance bands. A lower render scale shortens both bands. The geometry check also verified that each texture belongs to a material the stage releases on circuit changes.
 
-A second sweep clipped opaque scenery triangles against the road corridor at 0.5 m intervals, including the narrower detours. The final pass covered 3,661 positions and found no intersections from 2 cm to 10 m above the deck from edge to edge on the main road and both detours. It followed the pitch at each sample and checked the base meshes before material displacement.
+A second sweep clipped opaque scenery triangles against the road corridor at 0.5 m intervals, including the narrower detours. The final pass covered 6,434 positions and found no intersections from 2 cm to 10 m above the deck from edge to edge on the main road and all three detours. It followed the pitch at each sample and checked the base meshes before material displacement.
 
-The visual review used Chromium's software rasterizers for both WebGL and WebGPU. The WebGPU test included the direct first frame and the subsequent screen-space lighting pipeline. The art comparisons used a frozen road, sky, car and camera so changes to those systems would not mask scenery defects. The camera sweeps measure scene complexity. Hardware frame rates and phone thermals still need measurements on real devices.
+The visual review used Chromium's software rasterizers. It included a fast preview for placing geometry and full race images for checking visibility under motion blur, shadows and glare. The camera sweeps measure scene complexity. Hardware frame rates and phone thermals still need measurements on real devices.
 
 ## Remaining limits
 

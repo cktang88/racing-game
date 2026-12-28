@@ -9,7 +9,7 @@ const ash = 0x242633,
   safety = 0xffaf38
 const { min, max, sin, cos, PI } = Math
 
-function outlet(mesh, a, b, radius, color, cap = false, n = 10) {
+export function outlet(mesh, a, b, radius, color, cap = false, n = 10) {
   const dx = b[0] - a[0],
     dz = b[2] - a[2]
   const length = Math.hypot(dx, dz)
@@ -45,7 +45,7 @@ function outlet(mesh, a, b, radius, color, cap = false, n = 10) {
 export function gallery({ track, frame, batch, ground }, beam, plate) {
   const steelwork = batch('hardware', 215, -10, true)
   const roof = batch('siding', 215, -10, true)
-  const trim = batch('hardware', 215, -10)
+  const trim = batch('hardware', 215, -10, false, 277)
   const paintwork = batch('print', 215, -10)
   const lights = batch('bulbs', 215, -10)
   const n = 13

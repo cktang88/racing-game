@@ -79,7 +79,7 @@ export const guide = {
   ],
   clean: [
     'Drive clean for 4 s',
-    'Keep above 115 km/h on clean pavement. Braking, a wall scrape or a crash breaks your streak.',
+    'Stay above 115 km/h and turn into bends. Braking, scraping or crashing breaks your streak.',
     maximum(TUNE.clean),
     'Top speed',
     '4 s',

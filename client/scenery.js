@@ -1,3 +1,9 @@
+import { funivia } from './lido-funivia.js'
+import { mercato } from './lido-mercato.js'
+import { palace } from './lido-palace.js'
+import { riviera } from './lido-riviera.js'
+import { regatta } from './lido-regatta.js'
+import { castello } from './lido-castello.js'
 import { marina } from './lido-marina.js'
 import { terraces } from './lido-town.js'
 import { TRACKS } from '../shared/track.js'
@@ -11,11 +17,17 @@ export function addScenery(group, track = TRACKS.lido, software) {
   const land = landscape(b, track)
   const stone = limestone(b, track)
   const trees = nursery(b, track)
+  castello(b, track, stone, nursery(b, track, 63912))
   // Give the houses their own random sequence. Moving a planter on a
   // balcony should leave the roadside crowns and their shadows alone.
   const plots = terraces(b, track, land, nursery(b, track, 477))
   orchards(track, land, stone, trees, plots)
   marina(b, track, stone, trees)
+  mercato(b, track, trees)
+  funivia(b, stone, nursery(b, track, 8793))
+  regatta(b, track)
+  riviera(b, track, land, stone, nursery(b, track, 46791))
+  palace(b, track, land, nursery(b, track, 65224))
   gardens(b, track, land, trees, plots)
   return b.finish(track)
 }

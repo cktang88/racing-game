@@ -1,3 +1,9 @@
+import { shipyardLights } from './nami-shipyard.js'
+import { foundry } from './nami-foundry.js'
+import { heavyLift } from './nami-lift.js'
+import { engineWorks } from './nami-power.js'
+import { packetTerminal } from './nami-ferries.js'
+import { southSpan } from './nami-span.js'
 import { steam } from './nami-steam.js'
 import { nightWheel, lanternTower, interchange } from './nami-landmarks.js'
 import { skyline, residential } from './nami-city.js'
@@ -55,13 +61,19 @@ function piers(b, track) {
         yard ? 0.16 : 0.36
       )
     }
-    box(f(0, top - 0.31, 0), route ? 5.7 : 12.4, 0.86, w * 1.11, 0x8891a7, h)
+    // The rising Slipway converges against the high shoulder. Keep
+    // the bearing and its two diagonal braces behind the guard rail.
+    const width = route === 3 ? 4.4 : route ? 5.7 : 12.4
+    box(f(0, top - 0.31, 0), width, 0.86, w * 1.11, 0x8891a7, h)
   }
   for (let s = 5; s < track.length; s += 24) {
     // Open the entire lower road beneath the figure-eight crossover.
-    if (s < 44 || s > 182) pier(s)
+    if ((s < 44 || s > 182) && (s < 1834 || s > 2292)) pier(s)
   }
-  for (const cut of track.cuts) for (let s = cut.start + 52; s < cut.end - 44; s += 26) pier(s, cut.route)
+  for (const cut of track.cuts) {
+    const spacing = cut.route === 3 ? 24 : 26
+    for (let s = cut.start + 52; s < cut.end - 44; s += spacing) pier(s, cut.route)
+  }
 }
 
 // Two high, open rhombi with twin fans of stays. The blue lips and painted
@@ -189,6 +201,8 @@ function lamps(b, track, source) {
     for (let s = 15; s < track.length; s += 32) {
       const cut = track.branch(s)
       if (cut?.side === side) continue
+      if (s > 1827 && s < 2300 && (Math.abs(s - 1932) < 13 || Math.abs(s - 2192) < 13 || s % 64 > 32))
+        continue
       if (s < 212 && (Math.abs(s - 57) < 10 || Math.abs(s - 162) < 10)) continue
       const p = track.sample(s, side * 10.42)
       const f = frame([p.x, p.y, p.z], p.heading)
@@ -238,7 +252,13 @@ export function addNami(group, track, source) {
   port(b, clear, rand)
   skyline(b, rand, clear)
   const sources = []
-  residential(b, track, rand, clear, sources)
+  residential(b, track, seeded(1806546111), clear, sources)
+  packetTerminal(b, sources)
+  shipyardLights(b, track, sources, bounce)
+  heavyLift(b)
+  engineWorks(b, sources)
+  const sparks = foundry(group, b, sources, bounce)
+  southSpan(b, track, bounce)
   lanternTower(b)
   interchange(b, clear)
   const move = nightWheel(group, b)
@@ -249,5 +269,6 @@ export function addNami(group, track, source) {
     move(t)
     lighting(t, camera)
     rise(t, camera)
+    sparks(t, camera)
   }
 }

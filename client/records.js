@@ -1,3 +1,4 @@
+import { LAPS } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 
 export function raceTime(seconds, precision = 3) {
@@ -10,7 +11,7 @@ export function raceTime(seconds, precision = 3) {
 }
 
 const count = n => (Number.isSafeInteger(n) && n > 0 ? Math.min(n, 1e8) : 0)
-const clock = n => (Number.isFinite(n) && n > 0 && n <= 180 ? n : null)
+const clock = n => (Number.isFinite(n) && n > 0 && n <= 86400 ? n : null)
 const faster = (a, b) => (a && b ? Math.min(a, b) : a || b)
 
 // Local records have no influence on the network simulation. Validate
@@ -23,15 +24,20 @@ export function readRecords(raw) {
   const records = {}
   for (const track of Object.keys(TRACKS)) {
     const r = entries?.[track]
+    // A new route or distance invalidates time trials. Preserve wins,
+    // podiums and passes won on earlier configurations of this circuit.
+    const layout = TRACKS[track].length + 'x' + LAPS
+    const current = r?.layout === layout
     records[track] = {
-      best: clock(r?.best),
-      lap: clock(r?.lap),
+      layout,
+      best: current ? clock(r.best) : null,
+      lap: current ? clock(r.lap) : null,
       races: count(r?.races),
       wins: count(r?.wins),
       podiums: count(r?.podiums),
       passes: count(r?.passes),
       last: typeof r?.last === 'string' ? r.last.slice(0, 64) : null,
-      improved: r?.improved === true
+      improved: current && r.improved === true
     }
   }
   return records

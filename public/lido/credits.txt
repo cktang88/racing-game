@@ -19,6 +19,10 @@ roof.webp
 Clay Roof Tiles 02, Amal Kumar
 https://polyhaven.com/a/clay_roof_tiles_02
 
+ashlar.webp, ashlar-normal.webp, ashlar-arm.webp
+White Sandstone Blocks 02, Rob Tuytel
+https://polyhaven.com/a/white_sandstone_blocks_02
+
 wall.webp, brick.webp
 Rock Wall 04, Charlotte Baglioni (photography), Dario Barresi (processing)
 https://polyhaven.com/a/rock_wall_04

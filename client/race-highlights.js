@@ -1,3 +1,4 @@
+import { LAPS } from '../shared/tuning.js'
 import { raceTime } from './records.js'
 
 // Report one concrete moment, including for drivers outside the top three.
@@ -10,7 +11,7 @@ const gap = (a, b) => {
 export function raceHighlight(me, cars, record, length) {
   const { finish, rank, stats } = me
   if (finish == null) {
-    const left = Math.ceil(Math.max(0, 2 * length - me.s))
+    const left = Math.ceil(Math.max(0, LAPS * length - me.s))
     return left ? left + ' m to the finish' : 'Race time expired'
   }
   const runner = cars.find(c => c.rank === 2)
@@ -36,8 +37,8 @@ export function raceHighlight(me, cars, record, length) {
     if (n > 0 && others.length && others.every(c => c.stats[key] < n))
       return 'Most ' + (key === 'cuts' ? 'shortcuts' : key) + ' · ' + n
   }
-  const [first, second] = stats.laps
-  if (first - second >= 0.1) return 'Lap 2 · ' + gap(first, second) + ' quicker'
+  const first = stats.laps[0]
+  if (first - lap >= 0.1) return 'Lap ' + (stats.laps.indexOf(lap) + 1) + ' · ' + gap(first, lap) + ' quicker'
   if (rank === 1 && runner?.finish != null) return 'Won by ' + gap(runner.finish, finish)
   // If the next finisher was well clear, highlight the driver's own run.
   // Count real events without implying a record or an outright win.

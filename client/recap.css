@@ -334,15 +334,8 @@ body[data-view='results'] #wash {
   font-size: max(10px, 0.84em);
   white-space: nowrap;
 }
-.recap .lap-times div {
-  border-left: 1px solid var(--rule);
-  padding-left: 0.85em;
-}
 .recap .lap-times div:last-child > * {
   color: var(--foam);
-}
-.recap .lap-times strong {
-  font-size: 1.41em;
 }
 .recap .race-stats {
   grid-column: 1/-1;
@@ -356,6 +349,30 @@ body[data-view='results'] #wash {
 }
 .recap .race-stats strong {
   font-size: 1.18em;
+}
+
+.recap .lap-times {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.38fr);
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+}
+.recap .lap-times div {
+  border-left: 1px solid var(--rule);
+  text-align: center;
+}
+.recap .lap-times strong {
+  font-size: 1.22em;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+.split-time i {
+  font: 700 0.75em var(--sport);
+  text-transform: lowercase;
+  margin-left: 0.06em;
+}
+.recap .lap-times .quickest > * {
+  color: #c7ff53;
 }
 
 body:not([data-motion='reduced']) .finish-banner {
@@ -477,9 +494,6 @@ body:not([data-motion='reduced']) .finish-banner {
     font-size: 0.95em;
     padding-inline: 0.6em;
   }
-  .recap .lap-times div {
-    padding-left: 0.58em;
-  }
   .recap .race-stats div {
     gap: 0.22em;
   }
@@ -515,12 +529,6 @@ body:not([data-motion='reduced']) .finish-banner {
   }
   .recap {
     grid-template-columns: 1fr 2.9fr;
-  }
-  .recap .lap-times div {
-    padding-left: 0.38em;
-  }
-  .recap .lap-times strong {
-    font-size: 1.33em;
   }
   .recap .build b {
     font-size: 1.13em;
@@ -645,9 +653,6 @@ body:not([data-motion='reduced']) .finish-banner {
     font-size: 0.96em;
     grid-template-columns: 1fr 2.91fr;
   }
-  .recap .lap-times div {
-    padding-left: 0.61em;
-  }
   .recap .build b {
     font-size: 1.26em;
   }
@@ -675,12 +680,6 @@ body:not([data-motion='reduced']) .finish-banner {
   }
 }
 @media (max-aspect-ratio: 98/100) and (max-height: 715px), (max-aspect-ratio: 98/100) and (max-width: 370px) {
-  .recap .lap-times div {
-    padding-left: 0.4em;
-  }
-  .recap .lap-times strong {
-    font-size: 1.24em;
-  }
   .recap .numbers small {
     font-size: 9px;
   }
@@ -734,6 +733,20 @@ body:not([data-motion='reduced']) .finish-banner {
   }
   .recap .race-stats strong {
     font-size: 1.15em;
+  }
+}
+@media (max-aspect-ratio: 98/100), (max-width: 705px) {
+  .recap {
+    grid-template-columns: 1fr 3.65fr;
+  }
+  .recap .lap-times strong {
+    font-size: max(11px, 1.08em);
+  }
+  .recap .lap-times .split-time i {
+    display: none;
+  }
+  .recap .lap-times .split-time small {
+    letter-spacing: 0.01em;
   }
 }
 @media (forced-colors: active) {

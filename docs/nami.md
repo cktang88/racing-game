@@ -24,7 +24,10 @@ These photographs informed the layout and construction details. The scenery, sho
 | 210–540 m           | The crane jibs mark the east quay. Container Row dives between stacks of ribbed freight boxes.                                                                         |
 | 540–770 m           | Market stalls give way to the water and a broad view under the bridge. The next flyover curves across the lower deck.                                                  |
 | 770–1080 m          | The koi and 波の音 (Sound of Waves) lead into the shopping street. The illustrated turntable for 深夜放送 (Late-night Broadcast) sits on the outside of the next bend. |
-| 1080–1496 m         | The raised Skyway looks back into the city. The observation wheel ahead of the last jump gives way to the starting portals.                                            |
+| 1080–1430 m | The raised Skyway looks back into the city. The exit drops toward the open quay. |
+| 1430–1810 m | Freight yards and the shipyard flank Slipway. Aim left for the shortcut. |
+| 1810–2300 m | Follow the suspended span between two illuminated towers. |
+| 2300–2943 m | The road ducks under the viaduct and swings back toward the observation wheel and starting portals. |
 
 ## Close-up review
 

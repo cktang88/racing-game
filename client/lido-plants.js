@@ -1,5 +1,5 @@
 import { at, frame, tau, mix, randomSource, NEAR, MID } from './lido-batch.js'
-import { isTown, exposed } from './lido-land.js'
+import { isTown, exposed, reserve } from './lido-land.js'
 import { LIDO_SUN } from './daylight.js'
 import { shadows } from './lido-shade.js'
 
@@ -292,6 +292,7 @@ export function orchards(track, land, stone, n, { blocksDoor }) {
     return s
   }
   for (let s = 0; s < track.length; s += 13 + rand() * 8) {
+    if (reserve(s)) continue
     let t = s
     if (isTown(s) && rand() < 0.5) {
       t = station(s, 17.1)
@@ -316,6 +317,7 @@ export function orchards(track, land, stone, n, { blocksDoor }) {
     contact(land.point(t, 17.1), track.sample(t).heading, 3, 2.9)
   }
   for (let s = 0; s < track.length; s += 3.65 + rand() * 3.65) {
+    if (reserve(s)) continue
     const p = land.point(s, 13.73, -0.19)
     const h = track.sample(s).heading
     const tile = rand() < 0.15 && isTown(s) ? (rand() < 0.69 ? 5 : 7) : rand() < 0.78 ? 4 : 2
@@ -345,7 +347,7 @@ export function orchards(track, land, stone, n, { blocksDoor }) {
   // Alternate loose pairs and long views over open water.
   for (const s of [
     12, 34, 56, 84, 141, 171, 186, 195, 557, 578, 607, 620, 649, 697, 727, 736, 1248, 1274, 1323, 1336, 1428,
-    1467, 1475, 1519, 1554, 1580
+    1455, 2248, 2258, 2333, 2365, 2446, 2473, 2582, 2613, 2621, 2685, 2707, 2743
   ]) {
     const p = track.sample(s)
     palm(at(track, s, -14.53, -0.49), 6.5 + rand() * 5.79, p.heading + Math.PI + 0.71 * rand(), s)
@@ -429,6 +431,7 @@ function citrusTerraces(b, track, land, n) {
 export function gardens(b, track, land, n, { occupied, blocksDoor }) {
   const rand = randomSource(71857)
   for (let s = 0; s < track.length; s += 2.86 + rand() * 2.7) {
+    if (reserve(s)) continue
     const town = isTown(s)
     const d = town ? 16.76 + rand() * 2.6 : 14.98 + rand() * 1.3
     const p = land.point(s, d, -0.23)
@@ -463,7 +466,7 @@ export function gardens(b, track, land, n, { occupied, blocksDoor }) {
   // Mixed orchard rows follow the grade in the empty space between
   // foundations. Leave the lower windows of occupied plots visible.
   for (let s = 0; s < track.length; s += 3.7 + rand() * 2.1) {
-    if (exposed(s)) continue
+    if (reserve(s) || exposed(s)) continue
     for (let d = 22; d < 61; d += 5.84) {
       const q = track.sample(s + rand() * 3.37, d + rand() * 2.75)
       if (occupied(q, 1.36)) continue

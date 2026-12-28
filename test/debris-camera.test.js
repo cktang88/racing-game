@@ -77,7 +77,8 @@ test('a full-lock run through the Lido chicane never puts launched debris inside
     crossed = false
   const point = new Vector3()
   for (let i = 0; i < 350; i++) {
-    stepRace(race, { driver: { steer: -1, gas: true } })
+    // Boost on the approach to carry the cone through the chase boom.
+    stepRace(race, { driver: { steer: -1, gas: true, boost: i >= 100 } })
     for (const e of race.events) {
       if (e.time !== race.time || e.type !== 'impact') continue
       const car = race.cars.find(c => c.id === e.car)

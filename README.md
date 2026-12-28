@@ -1,10 +1,18 @@
 # Turbolido
 
-A rear-view arcade racer for one to eight drivers. Run two laps of Costa Lido, a 1,599 m coastal circuit with blind crests, slipstream battles and three lanes of visible pickups. The inside line is shorter. Sometimes the ramp over the mud is quicker.
+A third-person arcade racer for one to eight drivers. Race five laps in about **3–6 minutes**. Line up an overtake, bank a drift, pick a visible reward or risk a faster route through a fork. Each car has its own handling, and you can change powers without changing cars.
+
+| Circuit | Lap | Ramps | Boost strips | Shortcuts, in race order |
+| --- | ---: | ---: | ---: | --- |
+| Costa Lido | 2.79 km | 8 | 10 | Tideway, Marina Cut, Castello |
+| Caldera Run | 2.91 km | 10 | 13 | Red Vein Mine, Eagle Ridge, Firebreak |
+| Nami Crossing | 2.94 km | 8 | 14 | Container Row, Skyway, Slipway |
 
 ![A slipstream pass during the opening sprint](docs/sprint.png)
 
 ## Drive
+
+**Single player** runs locally against seven rivals. Pick Tour, Sport, Pro or Legend. Try **Single race** to learn the roads, or start a **World series** to score points over all three circuits. Pause during a solo race or continue a saved series between rounds.
 
 **Quick race** waits up to five seconds for other drivers. Bots fill the remaining seats. The host can start immediately. **Multiplayer → Create room** opens a private lobby. Click the five-character code to copy an invite, or have friends enter the code on the same server. Invite links prefill the join field. A race already in progress is closed to new drivers.
 
@@ -27,9 +35,9 @@ Touch controls support multiple fingers and use full throttle unless braking. Th
 
 **Holding a lead** — Accelerate on exits and keep clear of the rail. To catch a car, tuck into its wake to build charge, then change lanes and spend it. A manual burst takes 17% charge to start. A pad or jump gives extra speed while saving your tank. [See the race tests](docs/race-pace.md).
 
-**First lap tip** — Move right for the first cyan boost strip. The first three pickups offer a forward bolt, a mine to drop behind you and a shield. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
+**First lap on Costa Lido** — Move right for the first cyan boost strip. The first three pickups offer a forward bolt, a mine to drop behind you and a shield. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
 
-Each lap offers [five rows of three pickups](docs/pickup-review.md). Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost.
+Each lap offers [eight rows of three pickups](docs/pickup-review.md). Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost.
 
 ## Pick a car
 
@@ -94,6 +102,8 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | Command | Coverage |
 | --- | --- |
 | `npm test` | Simulation, vehicle dynamics and live WebSocket tests |
+| `node scripts/race-balance.mjs --full` | [2,322 races](docs/race-pace.md) measuring lead time, passing and differences in skill. Omit `--full` for a short run |
+| `node scripts/lane-probe.mjs` | [78,350 attempts](docs/lane-probes.md) across ramps, joins and linked rewards |
 | `npm run test:network` | Eight loopback drivers, frame intervals, missing snapshots and bandwidth |
 | `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
 | `npm run test:webgpu` | Headless Chromium render checks with SwiftShader, including lighting tiers and a portrait resize |

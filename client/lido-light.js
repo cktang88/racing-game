@@ -2,8 +2,8 @@ import { LIDO_SUN } from './daylight.js'
 import { CUT_WIDTH } from '../shared/track.js'
 
 const { min, max, floor, ceil, hypot } = Math
-const width = 1024,
-  height = 512,
+const width = 1536,
+  height = 640,
   scale = 1.25
 const [sx, sy, sz] = LIDO_SUN
 const horizontal = hypot(sx, sz)
@@ -13,12 +13,12 @@ const x = sx / horizontal,
 
 // Coarse orthographic depth bake. The sun and scenery are fixed so the
 // field is needed only while building vertex colours. Coordinates are
-// measured from the centre of Lido's headland, in metres except U and V.
+// measured from the saddle between both headlands, in metres except U and V.
 export function sunlight() {
   const depth = new Float32Array(width * height).fill(-Infinity)
-  const U = (px, pz) => width * 0.5 + (pz * x - (px - 215) * z) * scale
-  const D = (px, pz) => (px - 215) * x + pz * z
-  const V = (py, d) => height * 0.5 + (py - d * slope) * scale
+  const U = (px, pz) => width * 0.5 + ((pz - 41) * x - px * z) * scale
+  const D = (px, pz) => px * x + (pz - 41) * z
+  const V = (py, d) => height * 0.5 + (py - 41 - d * slope) * scale
   function triangle(ax, ay, az, bx, by, bz, cx, cy, cz) {
     const ad = D(ax, az),
       bd = D(bx, bz),
@@ -100,7 +100,7 @@ export function sunlight() {
 }
 
 // Reuse the soft occlusion falloff in the lower right of the canopy
-// atlas for a continuous penumbra across the road and its two shortcuts.
+// atlas for a continuous penumbra across the road and its shortcuts.
 export function shadeDeck(sheet, track, cover) {
   function section(start, end, route) {
     const count = ceil((end - start) / 1.8),

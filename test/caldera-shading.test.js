@@ -23,9 +23,13 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
   })
 
   for (const software of [true, false]) {
-    const { rock, fault, earth, brine } = calderaMaterials(new T.Group(), software)
+    const { rock, fault, earth, brine, basalt, incandescent, current } = calderaMaterials(
+      new T.Group(),
+      software
+    )
     const { beds } = rock
     assert.equal(beds, fault.beds)
+    assert.equal(beds, basalt.beds)
     assert.equal(beds.colorSpace, T.NoColorSpace)
     assert.equal(beds.wrapS, T.RepeatWrapping)
     assert.equal(beds.wrapT, T.RepeatWrapping)
@@ -39,13 +43,28 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
     assert.equal(brine.normalMap, software ? rock.normalMap : earth.normalMap)
     assert.ok(brine.ior > 1.33 && brine.ior < 1.4)
     const library = software ? T.ShaderLib.lambert : T.ShaderLib.standard
-    for (const m of [rock, fault, earth, brine]) {
+    for (const m of [rock, fault, earth, brine, basalt, incandescent, current]) {
       const shader = { ...(m === brine ? T.ShaderLib.physical : library), uniforms: {} }
       filterShadow(m)
       m.onBeforeCompile(shader)
       assert.match(shader.fragmentShader, /roadVisibility/)
       calderaNodes(m)
       assert.ok(m.colorNode.isNode)
+      if (m === incandescent || m === current) {
+        assert.equal(m.magma.flowing, m === current)
+        assert.equal(m.map, basalt.map)
+        assert.equal(m.normalMap, basalt.normalMap)
+        assert.equal(m.emissiveMap.colorSpace, T.SRGBColorSpace)
+        assert.equal(m.emissiveMap.wrapS, T.RepeatWrapping)
+        assert.equal(m.emissiveMap.wrapT, T.RepeatWrapping)
+        assert.equal(m.emissiveMap.generateMipmaps, true)
+        const data = await readFile(new URL('../public' + sources.get(m.emissiveMap), import.meta.url))
+        assert.equal(data.toString('ascii', 8, 12), 'WEBP')
+        assert.match(shader.fragmentShader, /vec2 offset = vEmissiveMapUv - vMapUv/)
+        assert.match(shader.fragmentShader, /totalEmissiveRadiance \*= heat \* intensity/)
+        assert.ok(m.emissiveNode.isNode)
+        continue
+      }
       if (m === earth || m === brine) {
         assert.match(shader.fragmentShader, /texture2D\(aoMap,vAoMapUv\)/)
         assert.equal(m.fog, true)

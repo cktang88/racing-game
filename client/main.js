@@ -24,7 +24,7 @@ import { readBuild } from './builds.js'
 import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
-import { LAPS } from '../shared/sim.js'
+import { LAPS } from '../shared/tuning.js'
 import { raceTime, readRecords, recordResult } from './records.js'
 import * as ui from './menu.js'
 import { soloRace, soloProfile, SOLO_ID } from './solo.js'
@@ -357,7 +357,7 @@ function soundEvent(event) {
     power: 'trait',
     pad: 'pad',
     jump: 'jump',
-    lap: 'lap',
+    lap: event.lap === LAPS ? 'lap' : 'splitTime',
     drift: 'drift'
   }
   if (sounds[event.type]) audio.play(sounds[event.type])
@@ -371,11 +371,12 @@ function soundEvent(event) {
   const text = {
     pad: 'Boost strip',
     jump: 'Air boost',
-    lap: 'Final lap',
+    lap: event.lap === LAPS ? 'Final lap' : 'Lap ' + event.lap + ' / ' + LAPS,
     drift: 'Drift boost',
     split: trackFor(race.track).branch(event.s ?? me.s)?.name || 'Shortcut'
   }
-  if (text[event.type]) hud.message(text[event.type], null, null, event.type === 'lap' ? 6 : 1)
+  if (event.type === 'lap') hud.message(text.lap, raceTime(event.split), null, 6)
+  else if (text[event.type]) hud.message(text[event.type])
 }
 
 function openGrid(data) {

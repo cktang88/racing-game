@@ -94,7 +94,7 @@ test('changing circuits, pausing and releasing the controls never advance a cup 
     assert.equal(session.race.difficulty, 'tour')
     assert.equal(session.race.cars.length, GRID)
     assert.equal(finishRound(cup, session.race), false)
-    for (let k = 0; k < 1800 && !session.complete; k++)
+    for (let k = 0; k < 3650 && !session.complete; k++)
       session.advance(0.1, { gas: true, boost: true, use: false })
     assert.ok(session.complete)
     assert.ok(session.race.cars.every(c => c.finish > 0))

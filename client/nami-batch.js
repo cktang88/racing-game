@@ -172,12 +172,32 @@ export function shipyard(group) {
   const buckets = new Map()
   let district = 'Bay'
   const near = new Set()
+  const rigs = new Map()
   function zone(name, detail = false) {
     district = name
     if (detail) {
       near.add(name + ' steel')
       near.add(name + ' flat')
     }
+  }
+  // Build in local coordinates and transform once for the lighting bake.
+  // Keep both batches of each moving vehicle on the same longitudinal axis.
+  function motion(name, center, bearing, transform) {
+    zone(name)
+    const pivot = new T.Vector3(...center)
+    const axis = new T.Vector3(cos(bearing), 0, sin(bearing))
+    const pose = new T.Matrix4().makeRotationY(-bearing).setPosition(pivot)
+    const sample = { roll: 0, surge: 0, heave: 0 }
+    const animate = (mesh, t) => {
+      transform(sample, t)
+      mesh.quaternion.setFromAxisAngle(axis, sample.roll)
+      mesh.position.copy(pivot).applyQuaternion(mesh.quaternion).negate().add(pivot)
+      mesh.position.addScaledVector(axis, sample.surge)
+      mesh.position.y += sample.heave
+    }
+    const rig = { pose, animate }
+    rigs.set(name + ' steel', rig)
+    rigs.set(name + ' flat', rig)
   }
   function face(points, rgb, finish = 'steel', uv = full, shade = 1, intensity = 1) {
     const key = (finish === 'steel' || finish === 'flat' || finish === 'city' ? district + ' ' : '') + finish
@@ -292,12 +312,17 @@ export function shipyard(group) {
     )
   }
   function finish() {
+    const animated = []
     for (const [name, b] of buckets) {
       const mesh = new T.Mesh(b.build(), materials[b.finish])
       mesh.name = 'Nami · ' + name
       group.add(mesh)
       const n = mesh.geometry.index.count
-      if (n > 1200) {
+      const rig = rigs.get(name)
+      if (rig) {
+        mesh.geometry.applyMatrix4(rig.pose)
+        animated.push({ mesh, move: rig.animate })
+      } else if (n > 1200) {
         const ends = []
         for (let i = 360; i < n; i += 360) ends.push(i)
         ends.push(n)
@@ -307,6 +332,7 @@ export function shipyard(group) {
     }
     buckets.clear()
     return function update(elapsedSeconds, camera) {
+      for (const { mesh, move } of animated) move(mesh, elapsedSeconds)
       visible.update(camera)
       skyline.update(camera)
       for (let i = 0; i < waves.length; i++) {
@@ -316,5 +342,5 @@ export function shipyard(group) {
       sheets.reflection.offset.y = (elapsedSeconds * 0.11) % 1
     }
   }
-  return { zone, box, block, drum, join, beam, cable, face, panel, halo, reflect, finish }
+  return { zone, motion, box, block, drum, join, beam, cable, face, panel, halo, reflect, finish }
 }

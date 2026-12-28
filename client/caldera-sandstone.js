@@ -61,3 +61,28 @@ export function basinShadow(material) {
     )
   }
 }
+
+// Two moving spatial scales keep the crust coherent while hotter cracks
+// open and close. The fine layer also distorts the larger cooling plates.
+// UV x is constant across a vertical chute. Positive y runs up the slope.
+export function hotCrust(material, flowing) {
+  material.magma = { flowing }
+  material.customProgramCacheKey = () => (flowing ? 'caldera-falls' : 'caldera-lake')
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `
+    vec2 offset = vEmissiveMapUv - vMapUv;
+    vec2 grain = vMapUv * ${flowing ? 'vec2(3.,2.)' : 'vec2(3.,4.)'} +
+      offset * ${flowing ? 'vec2(-1.,3.)' : 'vec2(-2.,-1.)'};
+    vec3 fine = texture2D(emissiveMap,grain).rgb;
+    vec2 shift = (fine.rg-vec2(.41,.23))*${flowing ? '.016' : '.0068'};
+    vec3 heat = texture2D(emissiveMap, vEmissiveMapUv+shift).rgb;
+    float intensity = clamp(vColor.r * ${flowing ? '.88' : '.55'} + ${flowing ? '.23' : '.46'},.18,1.19);
+    // Fine channels retain a red seam as the broad channels cool.
+    heat = heat * (.64 + .43 * fine.r) + fine * vec3(.19,.071,.055);
+    totalEmissiveRadiance *= heat * intensity;
+   `
+    )
+  }
+}

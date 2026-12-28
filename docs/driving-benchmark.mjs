@@ -1,5 +1,6 @@
 // Run from the repository root with node docs/driving-benchmark.mjs
 import { createRace, stepRace, DT, POWERS, MODELS } from '../shared/sim.js'
+import { RACE_LIMIT } from '../shared/tuning.js'
 import { TRACKS, trackFor } from '../shared/track.js'
 const models = process.env.MATRIX === 'cars' ? MODELS : [null]
 const difficulty = process.env.LEVEL || 'sport'
@@ -52,7 +53,7 @@ function run(track, profile, power, model, opponents = []) {
     hits = 0,
     pickups = 0
   const inputs = {}
-  while (!car.finish && ticks < 140 / DT) {
+  while (!car.finish && ticks < RACE_LIMIT / DT) {
     for (const [i, player] of players.entries()) {
       inputs[player.id] = profiles[player.name](ticks, race.cars[i], inputs[player.id] || {})
     }

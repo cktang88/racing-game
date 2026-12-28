@@ -357,7 +357,7 @@ export async function createGPU(canvas) {
       sun.shadow.filterNode = sunVisibility
     }
     const mat = object.material
-    if ((mat?.beds || mat?.basinShadow) && !mat.colorNode) calderaNodes(mat)
+    if ((mat?.beds || mat?.basinShadow || mat?.magma) && !mat.colorNode) calderaNodes(mat)
     if (mat?.name === 'Telegraph wire' && !mat.opacityNode) {
       // The integrated tent matches the WebGL fragment in overhead.js.
       const rise = uv().x

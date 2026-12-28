@@ -415,7 +415,10 @@ export function marina(b, track, stone, n) {
     [1023, 62, 1.41],
     [1242, 53, 1.26],
     [1371, 63, 1.19],
-    [1535, 86, 1.65]
+    [1553, 86, 1.65],
+    [1694, 92, 1.41],
+    [1782, 105, 1.55],
+    [2163, 112, 1.48]
   ]) {
     const p = track.sample(s, -d)
     if (places.some(([x, z]) => hypot(p.x - x, p.z - z) < 25)) continue
@@ -514,11 +517,9 @@ function promenade(b, track, n) {
   for (const [colour, ...places] of [
     [0x167f91, 45, 51, 66, 73],
     [0xe66d41, 218, 225],
-    [0xe8a21b, 631, 638],
-    [0x137d83, 664, 672, 681],
     [0xd95542, 1291, 1298, 1305],
-    [0x24718f, 1437, 1445, 1453],
-    [0xffb847, 1496, 1504]
+    [0x24718f, 1437, 1445, 1451],
+    [0xffb847, 2326, 2320]
   ]) {
     for (const s of places) cafe(s, colour, 2.94 + 0.17 * cos(s))
   }

@@ -3,7 +3,7 @@ import { stage } from './nami-stage.js'
 import { moonLane } from './nami-moon.js'
 import { lanternCarp } from './nami-lantern.js'
 import { aquarium } from './nami-aquarium.js'
-import { at, frame } from './nami-batch.js'
+import { at, frame, seeded } from './nami-batch.js'
 import { signUV, tile } from './nami-graphics.js'
 
 const shell = 0x657290,
@@ -191,7 +191,9 @@ export function skyline(b, rand, clear) {
   block(-149, -105, 6, 3, 27, 79, 'Outer wharves')
   block(-334, 66, 3, 7, 28, 93, 'Outer wharves')
   block(-321, 262, 3, 5, 26, 57, 'Outer wharves')
-  block(-97, 322, 9, 2, 29, 67, 'South bank')
+  // The old warehouse island occupied the new shipping channel.
+  // Keep the lights and windows of the remaining city on their own seed.
+  rand = seeded(732530855)
   block(132, 233, 4, 3, 27, 99, 'South bank')
   block(94, 81, 4, 3, 26, 65, 'South bank')
   block(-115, 159, 3, 2, 26, 60, 'Canal')
@@ -407,7 +409,5 @@ export function residential(b, track, rand, clear, sources) {
   stage(b, track)
   b.zone('Pier town', true)
   market(b, track, sources)
-  add(1219, 1304, 1, true)
-  add(1320, 1387, -1, false)
-  add(1453, 1493, -1, true)
+  add(1219, 1236, 1, true)
 }

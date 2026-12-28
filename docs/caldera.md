@@ -1,6 +1,8 @@
 # Caldera Run
 
-A 1,964 m lap threads a fictional mining district. The first sandstone window frames the launch straight. A moving hoist, conveyor and lamps lead into Red Vein Mine. At the crest of the eastern wash a dust devil rises behind the telegraph line. A train of loaded hoppers crosses the highway before the second fork. After Eagle Ridge, a turning wind pump and patinated header tank mark the tightening bend. The second window opens onto the descent home.
+A 2.913 km lap threads a fictional mining district. The first sandstone window frames the launch straight. A moving hoist, conveyor and lamps lead into Red Vein Mine. At the crest of the eastern wash a dust devil rises behind the telegraph line. A train of loaded hoppers crosses the highway before the second fork. After Eagle Ridge, a turning wind pump and patinated header tank mark the tightening bend. The second window opens onto the salt works and a descent to the geothermal flats. Firebreak threads an open lava tube. The main road takes a longer turn below the steam plant. Both roads climb to the rim and head home through the red arch of the viaduct.
+
+The [district fieldwork](caldera-fieldwork.md) records the photographic studies, matching chase views and offline bake steps for the salt works, steamworks and volcanic rim.
 
 ## Field references
 
@@ -37,7 +39,7 @@ These photographic and geological studies informed the silhouettes, materials an
 
 ## Production textures
 
-The [source register](../public/caldera/credits.txt) identifies each of the nine [Poly Haven](https://polyhaven.com/license) CC0 sources and its creators. The 26 WebP files total just under 3 MiB. They load locally.
+The [source register](../public/caldera/credits.txt) identifies each of the ten [Poly Haven](https://polyhaven.com/license) CC0 sources and its creators. The 33 WebP files total 3.91 MiB. They load locally.
 
 | Surface                           | Inputs and treatment                                                                                                                                                                                                                                             |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -48,12 +50,14 @@ The [source register](../public/caldera/credits.txt) identifies each of the nine
 | Scrub                             | Individual masked leaves from [Shrub 02](https://polyhaven.com/a/shrub_02) and [Shrub 04](https://polyhaven.com/a/shrub_04) are mixed with original branch, grass, flower and cactus illustrations in a sixteen-cell atlas.                                      |
 | Air                               | A separate four-cell atlas of procedurally generated turbulent clouds is used for ore dust, stack exhaust and windblown grit.                                                                                                                                    |
 
+The basalt joints, collapsed tube and spillways share [Dark Rock](https://polyhaven.com/a/dark_rock). The fissures and waterfalls combine the same base relief with two moving samples of an original emission field. The lava plates shift slowly. The falling sheets use the distance travelled down the channel to stretch the flowing texture. Steam, dust and grit share an atlas.
+
 ## Rendering and alignment
 
 - Each sandstone profile follows column joints and mineral bands. Erosion, strata tilt, rake and exposed caps vary by outcrop. The two windows have continuously joined inner and outer faces. The rock texture follows distance around each wall and over its ledges. The projection across the crown is horizontal. A second UV set gives coincident vertices the same displacement sample and shared normal even where the colour projection changes. A [seam test](../test/sandstone.test.js) checks all four copies of the vertex at the start of the cap. An additional audit of wall, cap, arch and mine geometry checked 7,075 coincident vertex pairs. Each pair now has matching normals and displacement coordinates.
-- Three.js standard materials use regraded colour, tangent-space detail and roughness maps. Sparse displacement maps perturb rock geometry. The road-facing terrain follows the surfaces of the main ribbon and both cuts. Roots and foundations use the same triangle interpolation as the terrain mesh.
-- The stage sun projects rock, tunnel and trestle geometry into a temporary 896 × 896 depth field. A filtered sample tints nearby vertices and drives a depth-tested strip of shade across each road. A second, 1,536 × 1,536 ambient-occlusion map remains on the basin. Distant rock gradually picks up the cool sky colour. These approximations supplement the moving sun shadows available at higher quality.
-- Mill windows, steel tie plates, visible bolts, hanging cables, lamp cages and warm pools at the margin of the excavation make the mine line legible. Hoist wheels, the pump rotor and the paired train move on three independent rigid transforms. The hoppers repeat behind covered approaches.
+- Three.js standard materials use regraded colour, tangent-space detail and roughness maps. Sparse displacement maps perturb rock geometry. The road-facing terrain follows the surfaces of the main ribbon and all three cuts. Roots and foundations use the same triangle interpolation as the terrain mesh.
+- The stage sun projects rock, tunnel and trestle geometry into a temporary 1,088 × 1,088 depth field. A filtered sample tints nearby vertices and drives a depth-tested strip of shade across each road. The terrain and brine share a 3,072 × 3,072 single-channel bake of ambient and direct visibility. Distant rock gradually picks up the cool sky colour. These approximations supplement the moving sun shadows available at higher quality.
+- Mill windows, steel tie plates, visible bolts, hanging cables, lamp cages and warm pools at the margin of the excavation make the mine line legible. The hoist wheels, pump rotor, train and eleven-bucket reclaimer drum move independently. The hoppers repeat behind covered approaches.
 - The wind simulation updates one indexed mesh with a fixed capacity. It uses soft, depth-tested atlas quads. Fine grit and dust layers thin out at reduced resolution. The plumes are a visual effect and have no effect on grip or visibility in the simulation.
 - Bounds include the rock displacement allowance. The camera culls whole static cells. Smaller plants, loose stones, lamp halos and shadow strips also have distance limits. The stage owns every mesh and texture and can dispose of them at a circuit switch.
 
@@ -68,10 +72,18 @@ The [source register](../public/caldera/credits.txt) identifies each of the nine
 | 731–821 m                  | Look between the telegraph poles at the distant flat-topped butte. The closer fins should move past it as the turn tightens.      |
 | 855–915 m                  | Check the moving hopper ribs, rail signal, loaded ore and the covered approaches at either end of the span.                       |
 | 989–1,074 m                | The road passes through a gap between narrow towers and the broad bench behind them. Inspect its cap from below.                  |
+| 1,083–1,175 m, low road    | Inspect the louvred roof below Eagle Ridge, lamp housings and flanged supply lines.                                               |
 | 1,115–1,163 m, ridge route | Look for exposed bridge footings at the inside of the turn and check the clearance to nearby sandstone.                           |
 | 1,289–1,358 m              | The rotating vanes and water tank need distinct silhouettes. An earlier placement cut the rotor off at the top of the chase view. |
 | 1,452–1,517 m              | Look through the second window toward the descending section and launch.                                                          |
-| 1,685–1,705 m              | The wide cap on the pedestal should read against the sky before the final viaduct.                                                |
+| 1,530–1,640 m              | The reclaimer wheel should turn into the salt heap. Check the tire and barrel sightlines over the jump.                           |
+| 1,685–1,705 m              | The wide cap on the pedestal should read against the sky before the geothermal flats.                                             |
+| 1,788–1,921 m              | Plumes rise from the mineral pools on either side. The fork sign stays visible against the plant.                                 |
+| 1,975–2,097 m              | Compare the long turn along the steam main with the exposed daylight side of Firebreak.                                           |
+| 2,183–2,326 m              | The spillway and cooling terraces should separate in depth as the car leaves the ramp.                                            |
+| 2,416–2,556 m              | Inspect the cooling tower mouths against the sky. The asymmetric steel arch leads the eye down the rim.                           |
+| 2,592–2,695 m              | Inspect the hanger sockets, lamps on the cross frames and the sightline through the bend.                                         |
+| 2,710–2,815 m              | Look toward the final ramp past the pipe bridge and fan housings.                                                                 |
 
 The review used a landscape chase view at a 54° vertical field of view with the camera 7.25 m back and 3.01 m above local grade. Nineteen matched views covered the original and updated scenery, including four narrower-lens studies of the portal, tank, trestle approach and shoulder. A fixed copy of the sky, road, cars and film effect isolated the changes to Caldera.
 
@@ -87,14 +99,17 @@ The [cable geometry and WebGL shader](../client/overhead.js) and the [WebGPU sha
 
 ### Clearance and performance
 
-A geometric check clipped opaque and alpha-tested triangles against 9,480 half-metre road prisms. The reserved corridor extended 10 m above the road, 9 m to either side of the main line even at forks, and 3.25 m to either side of the two cuts. The test enlarged each prism by the maximum displacement of the material under test. No intersections were found at three train and wind-pump times. Translucent lighting and atmospheric effects were excluded.
+The geometry check clipped opaque and alpha-tested triangles against 14,034 half-metre road prisms. The corridor extended from 2 cm to 10 m above the road and 9 m either side of the main line, even at forks. The reserved distance was 3.25 m either side of each cut. Each prism grew by the maximum displacement of the material under test. No intersections were found across eight animation times. Translucent lighting and atmospheric effects were excluded.
 
-The visibility check sampled 1,185 camera poses spaced 2 m apart across the main line and both cuts. The figures include the moving hoppers, dust, projected shade and all other Caldera scenery. Road, cars, sky, post-processing and additional shadow passes are outside these counts.
+A second check placed the camera at 874,152 poses with combinations of three lens modes, three aspect ratios, alternating impact directions, two body profiles, three lateral positions, hops and ramp flights. Four visibility rays per pose reached the car centre, sides and wing through the fixed opaque scenery. The smallest measured overhead clearance was 1.88 m in the mine. The same check measured 2.51 m below the gallery, 3.89 m in Firebreak and 10.25 m under the new steel arch.
+
+The visibility check sampled 1,755 chase poses spaced 2 m apart across the main road and all three cuts. The figures include moving hoppers, airborne dust, projected shade and other Caldera scenery. They exclude the road, cars, sky, post-processing and additional shadow passes.
 
 | Camera                 | Median draws | 95th percentile draws | Peak draws | Median triangles | 95th percentile triangles | Peak triangles |
 | ---------------------- | -----------: | --------------------: | ---------: | ---------------: | ------------------------: | -------------: |
-| 16 × 9, full detail    |           52 |                    67 |         78 |          112,682 |                   168,242 |        195,729 |
-| 16 × 9, reduced detail |           45 |                    60 |         66 |          103,242 |                   151,102 |        176,395 |
-| 9 × 16, full detail    |           38 |                    50 |         58 |           84,702 |                   127,960 |        154,542 |
+| 16 × 9, full detail    |           54 |                    81 |         93 |           98,597 |                   176,267 |        194,221 |
+| 16 × 9, reduced detail |           46 |                    73 |         83 |           89,368 |                   157,136 |        180,791 |
+| 9 × 16, full detail    |           39 |                    57 |         72 |           64,446 |                   106,501 |        129,144 |
+| 9 × 16, reduced detail |           34 |                    52 |         66 |           57,583 |                    95,321 |        119,000 |
 
-The busiest wide view was near 968 m. The revised scenery uses the same 31 textures. Geometry buffers grew from 18,682,682 to 19,510,144 bytes, including 568,968 bytes for the second set of rock UVs. Up to 27,076 triangles are eligible for directional shadows before shadow-frustum rejection. These counts describe geometry load. Device performance also depends on pixel count, overdraw, shaders and startup costs.
+The busiest wide view was near 2,476 m. The scenery uses 37 textures. Geometry attribute and index buffers account for 29,756,210 bytes. Up to 30,798 triangles are eligible for directional shadows before shadow-frustum rejection. These counts describe geometry load. Device performance also depends on pixel count, overdraw, shaders and startup costs.

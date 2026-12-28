@@ -1,10 +1,11 @@
+import { coolingBank } from './caldera-quench.js'
 import { cuttingHead } from './caldera-reclaimer.js'
 import * as T from 'three'
 import { randomSource } from './caldera-materials.js'
 
 const { sin, cos, min, max } = Math
 const alpha = x => min(1, max(0, x))
-const capacity = 160
+const capacity = 288
 
 // A continuous wind blows west to east. Use a few layers at different
 // depths for parallax. Keep the racing line and the split signs visible.
@@ -43,8 +44,10 @@ export function basinAir(group, track, frame, ground, material) {
     [1582, 22],
     [1663, -20],
     [1716, 17],
-    [1853, 24],
-    [1920, -19]
+    [2195, -18],
+    [2274, 16],
+    [2405, -17],
+    [2802, 26]
   ]) {
     const p = track.sample(s, x)
     sources.push({ x: p.x, y: ground(p.x, p.z), z: p.z, phase: random(), size: random() * 0.42 + 0.81 })
@@ -204,6 +207,109 @@ export function basinAir(group, track, frame, ground, material) {
       )
     }
   }
+  // Geysers sustain a low column between eruptions. The jet retains its
+  // launch velocity until it atomises. Steam then drifts with the wind.
+  const vents = [
+    [-32, 273, 5.2, 18],
+    [-60, 317, 7.1, 33],
+    [-111, 355, 6.24, 11],
+    [-73, 221, 7.71, 9],
+    [-101, 249, 8.26, 25],
+    [-142, 281, 9.5, 12],
+    [-355, 148, 44.02, 14],
+    [-368, 107, 47.4, 27],
+    [-381, 96, 55, 13]
+  ]
+  const fumaroles = [
+    [-194, 61, 251, 27],
+    [-189, 9, 284, 34],
+    [-242, 76, 125, 43],
+    [-248, 30, 164, 26],
+    [-207, 30, 134, 14],
+    [-362, 39, 68, 29],
+    [-411, 98, 27, 44],
+    [-143, 12, 216, 16],
+    [-200, 30, 92, 18],
+    [-284, 30, 122, 11]
+  ]
+  function steam(t, light) {
+    // Steam hugs the flues before picking up the easterly wind.
+    const plumes = light ? 6 : 10
+    for (let n = 0; n < coolingBank.length; n++) {
+      const [x, z, y, , r] = coolingBank[n]
+      const visibility = alpha(1.25 - distance(x, z) / 147000)
+      if (!visibility) continue
+      for (let i = 0; i < plumes; i++) {
+        const phase = i * 3.8 + n * 1.27
+        const age = (i / plumes + n * 0.27 + t * 0.123) % 1
+        const drift = age * age * 32
+        const d = r * (0.94 + 0.68 * age)
+        const u = x + drift + sin(phase + t * 0.7) * 4.4
+        const v = z + cos(phase - t * 0.31) * 4
+        const a = visibility * alpha(age * 14) * (1 - age ** 1.37) * 0.55
+        puff(i, u, y + age * 38, v, d, d * 1.03, 0.26 * t + phase, 1.09, 1.13, 1.17, a)
+      }
+    }
+    const count = light ? 8 : 13
+    for (let n = 0; n < vents.length; n++) {
+      const [x, z, y, r] = vents[n]
+      const visibility = alpha(1.4 - distance(x, z) / 37500)
+      if (!visibility) continue
+      const rate = 0.97 + 0.12 * cos(18 * n)
+      for (let i = 0; i < count; i++) {
+        const phase = 5.41 * n + i * 1.68
+        const age = (i / count + 0.389 * t + n * 0.393) % 1
+        const moment = t - age / 0.389
+        const jet = 0.25 + 0.77 * alpha(0.27 + 1.59 * sin(moment * rate + n * 2.91))
+        const rise = r * jet * (2 * age - age * age)
+        const scale = 0.94 + r * 0.275 * age
+        const x0 = x + age * age * 7.4 + age * 1.37 * cos(phase + t * 0.68)
+        const z0 = z + age * (0.85 + 2.1 * sin(phase - 0.56 * t))
+        const cover = visibility * min(1, age * 21) * (1 - age * age)
+        puff(
+          i,
+          x0,
+          y + rise,
+          z0,
+          scale,
+          scale * (1 + 1.9 * jet * (1 - age)),
+          0.1 * phase * age,
+          1.26,
+          1.28,
+          1.25,
+          cover * 0.74
+        )
+      }
+    }
+    const layers = light ? 6 : 10
+    for (let n = 0; n < fumaroles.length; n++) {
+      const [x, y, z, r] = fumaroles[n]
+      const visibility = alpha(1.39 - distance(x, z) / (r > 35 ? 120000 : 55000))
+      if (!visibility) continue
+      for (let i = 0; i < layers; i++) {
+        const age = (i / layers + 0.147 * t + n * 0.29) % 1
+        const size = (0.19 + 0.29 * age) * r
+        const heat = (1 - age) ** 3
+        const power = 0.71 * visibility * alpha(age * 17) * (1 - age ** 1.74)
+        const a = 3.73 * n + i * 3.23
+        const u = x + size * age * (1.57 + 0.52 * sin(0.39 * t + a))
+        const v = z + size * (0.15 * age + 0.29 * cos(0.59 * t + a))
+        puff(
+          i,
+          u,
+          y + age * r,
+          v,
+          size,
+          size * 0.91,
+          0.24 * t + a,
+          2.9 * heat + 0.62,
+          0.49 * heat + 0.49,
+          0.42,
+          power
+        )
+      }
+    }
+  }
   return function animate(t, camera, scale = 1) {
     if (!camera) {
       mesh.visible = false
@@ -223,6 +329,7 @@ export function basinAir(group, track, frame, ground, material) {
     stack(high, 1, t)
     stack(low, 0.83, t + 3)
     saltDust(t)
+    steam(t, light)
     railDust(west, t)
     railDust(east, t + 0.88)
     for (const emitter of sources) {

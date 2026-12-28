@@ -1,5 +1,5 @@
 import { tau, frame, randomSource, NEAR, MID } from './lido-batch.js'
-import { isTown, exposed } from './lido-land.js'
+import { isTown, exposed, reserve } from './lido-land.js'
 
 const { sin, cos, max, min, floor, round, hypot, PI } = Math
 const white = 0xfff9e4,
@@ -8,11 +8,21 @@ const white = 0xfff9e4,
 const palette = [
   0xf0c895, 0xf8ceb5, 0xeb926d, 0xfff4d1, 0xf6d4a3, 0xe8ab68, 0xe89882, 0xfff9ea, 0xe9b7a8, 0xffeabc
 ]
+// Lemon ochre and coral along the market, cooler blue stucco at the marina.
+// Use one paint roll per house so the spacing and stairs stay deterministic.
+const mercato = [
+  0xefb355, 0xe27950, 0x87c4af, 0xffebbb, 0xdb6261, 0xeb855c, 0xe5a63f, 0xd3847a, 0xf49a65, 0x7cbdc3
+]
+const marina = [
+  0xbdd8de, 0xf8e7d4, 0x9abec9, 0xf4f9f5, 0xefc8ac, 0xffede1, 0x8fb8ca, 0xfffce2, 0xa8dddc, 0xf3c992
+]
 const uv = Array.from({ length: 64 }, (_, k) => {
   const x = (k % 8) / 8,
     y = (7 - (k >> 3)) / 8
   return [x + 0.0019, y + 0.0019, x + 0.1231, y + 0.1231]
 })
+
+export { uv as villaTiles }
 
 function street(b, plants, random, land, doors) {
   const { face, box, beam } = b
@@ -20,9 +30,9 @@ function street(b, plants, random, land, doors) {
   const stem = (f, x, y, z, w, h, d, c) => box(f(x, y, z), w, h, d, c, f.rotation, 'trim', MID)
   const facades = []
   const terracotta = c => c === 0xeb926d || c === 0xe89882
-  function townhouse(origin, yaw, w, d, floors, near, style) {
+  function townhouse(origin, yaw, w, d, floors, near, style, s) {
     const h = 3.39 * floors
-    let paint = pick(palette)
+    let paint = pick(s > 539 && s < 782 ? mercato : s > 1050 && s < 1293 ? marina : palette)
     let shutterShift = 0
     // Houses across a terrace inherit the same grade. Alternate the roof
     // line and stucco when a neighbouring frontage would repeat the motif.
@@ -408,7 +418,8 @@ export function terraces(b, track, land, plants) {
   for (const layer of [0, 1, 2, 3, 4]) {
     const offset = [23.44, 37, 52, 69, 84][layer]
     for (let s = 18; s < track.length; s += 10.59 + 4.76 * rand()) {
-      if (exposed(s) || rand() > (isTown(s) ? [0.86, 0.86, 0.84, 0.73, 0.51][layer] : 0.092)) continue
+      if (reserve(s) || exposed(s) || rand() > (isTown(s) ? [0.86, 0.86, 0.84, 0.73, 0.51][layer] : 0.092))
+        continue
       const d = offset + (rand() - 0.5) * 2.5
       const q = track.sample(s, d)
       const g = land.ground(q.x, q.z)
@@ -427,7 +438,8 @@ export function terraces(b, track, land, plants) {
         depth,
         2 + floor(rand() * (layer < 2 ? 2.94 : 3.25)),
         layer === 0,
-        rand() > 0.42 ? 1 : 0
+        rand() > 0.42 ? 1 : 0,
+        s
       )
       if (layer && rand() > 0.24) {
         const p = frame([q.x, y, q.z], yaw)

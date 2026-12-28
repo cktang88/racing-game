@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { LAPS } from '../shared/tuning.js'
 import { raceHighlight } from '../client/race-highlights.js'
 
 const driver = (rank, finish, stats = {}) => ({
@@ -27,6 +28,8 @@ test('the highlight can belong to the last driver and respects ties', () => {
   assert.equal(highlight(me, [other]), 'Most passes · 7')
   other.stats.passes = 7
   assert.equal(highlight(me, [other]), 'Lap 2 · 3.000 s quicker')
+  me.stats.laps = [45, 45, 44, 41, 42]
+  assert.equal(highlight(me, [other]), 'Lap 4 · 4.000 s quicker')
   me.stats.laps = [38, 29]
   assert.equal(highlight(me, [other]), 'Fastest lap · 0:29.000')
   assert.equal(
@@ -46,7 +49,7 @@ test('wide gaps praise real moves without claiming a category win on a tie', () 
 })
 
 test('a timed-out driver gets the remaining distance and unfinished rivals never count as a margin', () => {
-  const me = { ...driver(1, null), s: 2883.6 }
+  const me = { ...driver(1, null), s: 1500 * LAPS - 116.4 }
   assert.equal(highlight(me, []), '117 m to the finish')
   assert.equal(highlight(driver(1, 60), [driver(2, null, { laps: [] })]), 'Best lap · 0:30.000')
 })

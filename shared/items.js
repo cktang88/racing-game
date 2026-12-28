@@ -50,13 +50,16 @@ export const ITEMS = {
 // handlers for existing playback fixtures and the model inspection tools.
 export const RACE_ITEMS = ['bolt', 'mine', 'shield', 'turbo', 'pulse', 'hop']
 // Each row offers a line for attack and a way to escape. No roll or
-// position-based odds. The two Turbo lanes are separated by another row.
+// position-based odds. Every item appears four times, with Turbo on alternate rows.
 const choices = [
   ['bolt', 'shield', 'mine'],
   ['turbo', 'pulse', 'shield'],
   ['mine', 'bolt', 'hop'],
   ['pulse', 'shield', 'turbo'],
-  ['hop', 'mine', 'bolt']
+  ['hop', 'mine', 'bolt'],
+  ['pulse', 'turbo', 'hop'],
+  ['shield', 'bolt', 'mine'],
+  ['turbo', 'hop', 'pulse']
 ]
 export const LANES = [-5.25, 0, 5.25]
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))

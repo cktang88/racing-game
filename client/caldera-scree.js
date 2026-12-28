@@ -6,7 +6,7 @@ const tau = PI * 2
 // The talus fan sprawls away from the wall. A few tilted strata break
 // off in large slabs. Smaller, brighter chips collect at their lower toes.
 export function rockfall(batch, track, road, ground) {
-  function shard(x, z, r, angle, plate, rand) {
+  function shard(x, z, r, angle, plate, rand, cinder = false) {
     if (inBrine(x, z)) return
     const { d, near } = road(x, z)
     if (d < 1.9 || (near?.route === 1 && near.s > 302 && near.s < 394)) return
@@ -17,7 +17,17 @@ export function rockfall(batch, track, road, ground) {
       mz = sin(angle)
     const h = r * (plate ? 0.51 + 0.63 * rand() : 0.47 + 0.38 * rand())
     const roll = rand() * 0.55 - 0.27
-    const tone = rand() < 0.48 ? 0xbd8f76 : rand() < 0.63 ? 0x987a6d : 0xa57463
+    const tone = cinder
+      ? rand() < 0.46
+        ? 0x856c66
+        : rand() < 0.58
+          ? 0x574b53
+          : 0x624d51
+      : rand() < 0.48
+        ? 0xbd8f76
+        : rand() < 0.63
+          ? 0x987a6d
+          : 0xa57463
     const slices = plate ? 10 : 5
     const points = []
     for (let i = 0; i < slices; i++) {
@@ -92,8 +102,8 @@ export function rockfall(batch, track, road, ground) {
     [1625, 1],
     [1531, 1],
     [1711, 1],
-    [1889, -1],
-    [1933, 1]
+    [2830, -1],
+    [2878, -1]
   ]
   for (const [s, side] of fans) {
     const rand = randomSource(6157061 + side * s * 3253)
@@ -106,6 +116,34 @@ export function rockfall(batch, track, road, ground) {
         z = p.z + sin(theta) * u + cos(theta) * v
       const size = i < 5 ? 1.28 + 2.5 * rand() : 0.14 + rand() ** 1.48 * 1.35
       shard(x, z, size, theta + 0.83 * (rand() - 0.5), i < 5, rand)
+    }
+  }
+  // Spalls collect in the channels between ledges. Keep the springs
+  // and open views across the lava free of loose rubble.
+  for (const [s, side] of [
+    [1931, 1],
+    [2097, -1],
+    [2144, -1],
+    [2173, 1],
+    [2209, -1],
+    [2242, 1],
+    [2265, -1],
+    [2311, 1],
+    [2364, -1],
+    [2387, 1],
+    [2417, -1],
+    [2459, 1],
+    [2498, -1],
+    [2544, -1],
+    [2577, -1],
+    [2702, -1]
+  ]) {
+    const random = randomSource(54153 + side * s)
+    for (let i = 0; i < 28; i++) {
+      const p = track.sample(s + (random() - 0.5) * 22, side * (10.9 + 8 * random()))
+      const large = i < 5
+      const radius = large ? 1.24 + 1.33 * random() : 0.26 + random() ** 1.4 * 0.94
+      shard(p.x, p.z, radius, p.heading + side * (0.42 + random()), large, random, true)
     }
   }
   // Fallen fragments below the exposed jamb stop short of the

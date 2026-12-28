@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DT, createRace, stepRace } from '../shared/sim.js'
+import { DT, LAPS, createRace, stepRace } from '../shared/sim.js'
 import { GATE, gateTarget, incomingGate } from '../shared/shiftgate.js'
 import { TRACKS } from '../shared/track.js'
 import { compactFrame, readFrame } from '../shared/snapshot.js'
@@ -83,7 +83,7 @@ test('Shiftgate cannot steal a lap, cross a fork, reach a distant driver or skip
   }
   for (const [from, to] of [
     [track.length - 11, track.length + 7],
-    [track.length * 2 - 35, track.length * 2 - 16],
+    [track.length * LAPS - 35, track.length * LAPS - 16],
     [284, 302]
   ]) {
     const r = duel()
@@ -220,14 +220,14 @@ test('steering out of your own lock earns nothing from either side of the circui
 test('there is room to fight back before the finish even when a target accelerates during a lock', () => {
   const r = duel()
   const [a, b] = r.cars
-  a.stats.laps.push(28)
-  b.stats.laps.push(28)
-  r.time = 48
-  a.s = 2 * track.length - 146
+  a.stats.laps = Array(LAPS - 1).fill(42)
+  b.stats.laps = Array(LAPS - 1).fill(42)
+  r.time = LAPS * 42 - 3
+  a.s = LAPS * track.length - 146
   b.s = a.s + 16
   lock(r)
   run(r, ticks - 1)
-  b.s = 2 * track.length - 53
+  b.s = LAPS * track.length - 53
   a.s = b.s - 16
   run(r)
   assert.equal(r.events.at(-1).type, 'gateMiss')

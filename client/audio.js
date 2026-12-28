@@ -242,6 +242,9 @@ export function createAudio() {
         sweep('noise', 1800, 125, 0.44, 0.72)
         sweep('sine', 150, 38, 0.44, 0.56)
         break
+      case 'splitTime':
+        sweep('triangle', 1350, 940, 0.13, 0.31)
+        break
       case 'lap':
         // Two quick timing marks cut through the wind on the final lap.
         sweep('triangle', 1830, 830, 0.112, 0.33)

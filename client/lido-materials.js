@@ -30,6 +30,8 @@ export function seasideMaterials(group, software) {
       ? new T.MeshLambertMaterial(stone)
       : new T.MeshStandardMaterial({ ...stone, roughnessMap: arm })
   }
+  const sandstone = map('ashlar')
+  const block = software ? null : map('ashlar-arm', false)
   const crag = rock('04'),
     fault = rock('01')
   const islet = fault.clone()
@@ -63,6 +65,18 @@ export function seasideMaterials(group, software) {
       depthWrite: false,
       forceSinglePass: true
     }),
+    ashlar: software
+      ? new T.MeshLambertMaterial({ ...shared, map: sandstone })
+      : new T.MeshStandardMaterial({
+          ...shared,
+          map: sandstone,
+          normalMap: map('ashlar-normal', false),
+          normalScale: new T.Vector2(0.71, 0.71),
+          roughnessMap: block,
+          roughness: 0.95,
+          aoMap: block,
+          aoMapIntensity: 0.71
+        }),
     masonry: software
       ? new T.MeshLambertMaterial({ ...shared, map: map('wall') })
       : new T.MeshStandardMaterial({
@@ -73,6 +87,14 @@ export function seasideMaterials(group, software) {
           roughness: 0.93
         }),
     grass: new T.MeshLambertMaterial({ ...shared, map: map('turf') }),
+    pearl: software
+      ? new T.MeshLambertMaterial({ ...shared })
+      : new T.MeshStandardMaterial({ ...shared, roughness: 0.33, metalness: 0.16 }),
+    glass: software
+      ? new T.MeshLambertMaterial({ ...shared })
+      : new T.MeshStandardMaterial({ ...shared, roughness: 0.19, metalness: 0.69 }),
+    canvas: new T.MeshLambertMaterial({ ...shared, emissive: 0x43240b }),
+    enamel: new T.MeshBasicMaterial({ ...shared }),
     trim: new T.MeshLambertMaterial({ ...shared }),
     bark: new T.MeshLambertMaterial({ ...shared, map: map('bark') }),
     roof: new T.MeshLambertMaterial({ ...shared, map: map('roof') }),
