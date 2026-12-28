@@ -5,13 +5,16 @@ import { NAMI_LENS } from '../client/nami-horizon.js'
 import { shoreline } from '../scripts/nami-shore.mjs'
 import { TRACKS } from '../shared/track.js'
 
-const { radius, centerZ, water, buildings, sky, headroom } = NAMI_LENS
+const { radius, centerZ, water, buildings, sky, headroom, guard } = NAMI_LENS
 const asset = name => readFileSync(new URL('../public/' + name, import.meta.url))
 
 test('Nami streams an RGBA sky atlas and a separate full-sphere lighting map', () => {
   const starter = JSON.parse(asset('first/nami.json'))
   const visible = asset('nami.webp')
-  assert.ok(starter['/nami.webp'])
+  const first = Buffer.from(starter['/nami.webp'], 'base64')
+  const tinyHeight = first.readUIntLE(27, 3) + 1
+  assert.equal(first.toString('ascii', 12, 16), 'VP8X')
+  assert.ok(guard * tinyHeight >= 2 * (water + buildings + sky), 'reserve two starter texels')
   assert.equal(visible.toString('ascii', 12, 16), 'VP8X')
   assert.ok(visible[20] & 16, 'The foreground cutout needs alpha')
   assert.equal(visible.readUIntLE(24, 3) + 1, 4096)
@@ -26,6 +29,10 @@ test('Nami streams an RGBA sky atlas and a separate full-sphere lighting map', (
 test('the near and far shores differ and the bridge leads into a low opening', () => {
   const w = 4096
   const rgb = shoreline(w, buildings)
+  assert.ok(
+    !rgb.subarray(w * (buildings - guard - 1) * 3).some(Boolean),
+    'leave room above every tower for the atlas guard'
+  )
   function top(heading, margin = 0.4) {
     const origin = w * (heading / 360 + 0.25)
     const half = (w * margin) / 360

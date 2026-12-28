@@ -9,10 +9,13 @@ export const NAMI_LENS = {
   zenith: 0.68,
   water: 288,
   buildings: 480,
+  // Stop two starter texels below the sky. Bilinear filtering across
+  // the transparent edge would draw a false horizon on high views.
+  guard: 16,
   sky: 768
 }
 
-const { radius, centerZ, headroom, falloff, zenith, water, buildings, sky } = NAMI_LENS
+const { radius, centerZ, headroom, falloff, zenith, water, buildings, guard, sky } = NAMI_LENS
 
 // Duplicate the ray intersection in nami-horizon-nodes for WebGPU. The
 // stored RGB outside the cutout is undefined after compression.
@@ -42,7 +45,7 @@ export const bayShader = `
     vec2 swell=sin(ripple.yx*3.4+q*.077+time*1.58)+ripple;
     vec2 drift=smoothstep(0.,96.,-h)*swell;
     vec2 shore=vec2(.25+nearAngle*.159154943+drift.x*.00029,
-      clamp(row+sea-${water}.+drift.y*.42,.5,${water + buildings - 0.5})/${sky + water + buildings}.);
+      clamp(row+sea-${water}.+drift.y*.42,.5,${water + buildings - guard}.)/${sky + water + buildings}.);
     vec4 town=textureLod(pano,shore,0.);
     gl_FragColor=vec4(mix(back,town.rgb,town.a),1.);
     #include <colorspace_fragment>

@@ -2,7 +2,7 @@ import { cameraPosition, float, mix, smoothstep, texture, vec2, vec3 } from 'thr
 import { NAMI_LENS } from './nami-horizon.js'
 
 export function bayNodes(pano, d, time) {
-  const { radius, centerZ, headroom, falloff, zenith, water, buildings, sky } = NAMI_LENS
+  const { radius, centerZ, headroom, falloff, zenith, water, buildings, guard, sky } = NAMI_LENS
   const total = sky + water + buildings
   const len = d.xz.length().max(0.0001)
   const ray = d.xz.div(len)
@@ -38,7 +38,7 @@ export function bayNodes(pano, d, time) {
   const edge = row
     .add(sea)
     .add(drift.y.mul(0.42))
-    .clamp(0.5, water + buildings - 0.5)
+    .clamp(0.5, water + buildings - guard)
   const shore = vec2(angle(q).add(drift.x.mul(0.00029)), edge.div(total))
   const town = texture(pano, shore).level(0)
   return mix(far, town.rgb, town.a)
