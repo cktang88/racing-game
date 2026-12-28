@@ -107,17 +107,20 @@ docker run --rm -p 3000:3000 turbolido
 
 ### Deploy on Fly.io
 
-Install [flyctl](https://fly.io/docs/flyctl/install/) and run these commands from the repo root. The default region is Chicago (`ord`). Change `primary_region` in [fly.toml](fly.toml) to move closer to your players. If the app name is taken, change it in the config and commands.
+**[Play on Fly.io](https://racing-game.fly.dev/)** · [Check server health](https://racing-game.fly.dev/healthz)
+
+The existing Fly app is `racing-game` in Ashburn, Virginia (`iad`). To update it, install [flyctl](https://fly.io/docs/flyctl/install/) and run these commands from the repo root between races.
 
 ```sh
 fly auth login
-fly apps create turbolido-cktang88
 fly deploy --ha=false
 fly status
-curl -fsS https://turbolido-cktang88.fly.dev/healthz
+curl -fsS https://racing-game.fly.dev/healthz
 ```
 
-Share `https://turbolido-cktang88.fly.dev` when the check returns `ok`. Fly handles HTTPS and WebSockets. Keep **one Machine** so every room code reaches the same server. For updates run `fly deploy --ha=false` between races. Restarting clears live rooms. The Machine can stop when idle and starts on the next request, so the first visit may take a few extra seconds.
+Expect `ok` and one running Machine during play. Fly handles HTTPS and WebSockets. Keep **one Machine** so every room code reaches the same server. Restarting clears live rooms. The Machine can stop when idle and starts on the next request, so the first visit may take a few extra seconds.
+
+For a separate deployment, choose a unique app name, set it in [fly.toml](fly.toml) and run `fly apps create YOUR_APP_NAME` once before deploying. Use that name in the URL. If Fly regenerates the config, keep `http_service.internal_port` and `env.PORT` aligned at `3000`. A generated port of `8080` will send health checks and players to the wrong port.
 
 ### Race with friends
 

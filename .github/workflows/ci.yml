@@ -27,6 +27,16 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      - name: Check Fly routes to the game server
+        shell: python
+        run: |
+          import tomllib
+          with open("fly.toml", "rb") as file:
+              config = tomllib.load(file)
+          port = int(config["env"]["PORT"])
+          target = config["http_service"]["internal_port"]
+          if target != port:
+              raise SystemExit(f"Fly routes to {target}, but the game listens on {port}")
       - run: npm ci
       - run: npm test
       - run: npm run build
