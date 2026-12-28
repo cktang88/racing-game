@@ -37,7 +37,7 @@ Each lap offers [five rows of three pickups](docs/pickup-review.md). Choose a Bo
 | Falco S | Pursuit | Recharge boost faster when more than 8 m behind the leader. |
 | Sirena R | Flow | Earn extra charge and a longer burst on drift release. |
 
-**Shiftgate** is available on any car. Follow the next rival 7–28 m ahead on the same road. A cyan target appears when both cars are clear. Press Q, controller Y or the power badge and track their line for 0.8 s. The defender can dodge, shield or jump. The swap keeps both drivers' speed and inventory. The attacker gets 18 boost and a short exit burst. A broken lock can recover up to 15 boost after 0.2 s of tracking. A shield prevents that recovery. The final 56 m are protected. Successful swaps recharge in 12 s.
+**Shiftgate** is available on any car. Follow the next rival 7–28 m ahead on the same road. A cyan target appears when both cars are clear. Press Q, controller Y or the power badge and track their line for 0.8 s. The defender can dodge, shield or jump. The swap keeps both drivers' speed and inventory. The attacker gets 18 boost and a short exit burst. After 0.2 s of tracking you can recover up to 15 boost if the road gets blocked, another car cuts in or your target dodges clear of your starting lane or jumps. Breaking your own lock or hitting a shield pays nothing. The final 56 m are protected. Successful swaps recharge in 12 s.
 
 In **Garage**, drag the car to inspect it. Mix a street, trike, six-wheel, raised or hover chassis with fins, a high wing, sport aero or clean bodywork. Pick a paint colour, a gloss, chrome, matte or pearl finish, a wrap and a separate door sticker. The power changes how the car races. Cosmetic choices keep identical collision widths and grip.
 

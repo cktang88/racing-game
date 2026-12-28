@@ -115,15 +115,20 @@ export function incomingGate(race, car) {
 }
 
 function cancel(c, target, reason, notify) {
-  // Pay only sustained locks. An instant tap into a jump, braking
-  // deliberately out of range or baiting a shield pays nothing.
+  // Keep the launch lane in the perk's existing snapshot meter. Breaking
+  // alignment by steering away from a straight-running defender must not
+  // be a repeatable way to fill the tank.
   const held = Math.max(0, GATE.cast - c.powerTimer)
+  const clearedLane = Math.abs(target.x - c.meter) > GATE.evade
+  const interrupted = reason === 'blocked' || reason === 'screen'
+  const escaped = c.route === target.route && (clearedLane || target.air || target.lift)
   const gain =
-    viable(c) && !c.braking && held >= 0.2 - 1e-7 && reason !== 'shield'
+    viable(c) && !c.braking && held >= 0.2 - 1e-7 && reason !== 'shield' && (interrupted || escaped)
       ? Math.min(100 - c.boost, GATE.graze)
       : 0
   c.boost += gain
   c.gate = 0
+  c.meter = 0
   c.powerTimer = 0
   c.powerCooldown = GATE.retry
   notify(c, { type: 'gateMiss', target: target.id, reason, gain })
@@ -163,6 +168,7 @@ function resolve(race, c, track, notify) {
   target.onPad = pad
   c.intent = target.intent = null
   c.gate = 0
+  c.meter = 0
   c.powerTimer = 0
   c.powerCooldown = GATE.cooldown
   c.gateGuard = target.gateGuard = GATE.guard
@@ -182,6 +188,7 @@ export function stepGates(race, controls, track, notify) {
       const target = gateTarget(race, c, track)
       if (target) {
         c.gate = race.cars.indexOf(target) + 1
+        c.meter = c.x
         c.powerTimer = GATE.cast
         notify(c, { type: 'gateLock', target: target.id })
       }

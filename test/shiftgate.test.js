@@ -204,6 +204,19 @@ test('a lock cannot farm charge on immediate jumps, shields or brakes, and susta
   }
 })
 
+test('steering out of your own lock earns nothing from either side of the circuit', () => {
+  for (const side of [1, -1]) {
+    const r = duel()
+    const [a, b] = r.cars
+    a.x = b.x = 2.5 * side
+    lock(r)
+    assert.equal(a.meter, 2.5 * side)
+    run(r, ticks, { p0: { steer: -side } })
+    assert.equal(r.events.find(e => e.type === 'gateMiss')?.gain, 0)
+    assert.equal(a.meter, 0)
+  }
+})
+
 test('there is room to fight back before the finish even when a target accelerates during a lock', () => {
   const r = duel()
   const [a, b] = r.cars
