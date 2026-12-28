@@ -218,9 +218,9 @@ function apartment(b, rng, p, heading, w, floors, id, business) {
   const wall = [0xbac3d4, 0x7d8bac, 0x79869a, 0xc0aa9a, 0xaf9994][id % 5]
   const color = [cyan, warm, pink, warm][id % 4]
   // The walkway sits on a deep concrete quay, just below road height.
-  box(f(0, -p[1] / 2 - 0.43, 1.1), w + 0.08, p[1] + 0.86, 12.45, 0x465068, heading)
-  box(f(0, -0.31, 1.33), w + 0.19, 0.59, 12.81, 0x8794a4, heading)
-  box(f(0, 2.24, 0), w, 4.55, 10, wall, heading)
+  b.block(f(0, -p[1] / 2 - 0.43, 1.1), w + 0.08, p[1] + 0.86, 12.45, 0x465068, heading)
+  b.block(f(0, -0.31, 1.33), w + 0.19, 0.59, 12.81, 0x8794a4, heading)
+  b.block(f(0, 2.24, 0), w, 4.55, 10, wall, heading)
   glazing(b, rng, f, w, 10, 4.48, h - 4.47, id % 2 ? 0xfff3db : 0xbdd5ff, 3.14, 3.13, 1.07)
   for (const k of [-1, 1]) {
     box(f(k * w * 0.465, h / 2, 0), 0.61, h, 10.5, wall, heading)
@@ -391,17 +391,17 @@ export function residential(b, track, rand, clear) {
       s += (w + 1.66) / path
     }
   }
-  b.zone('Fish market')
+  b.zone('Fish market', true)
   add(557, 656, -1, true)
   add(564, 654, 1, false)
   add(661, 692, -1, true)
-  b.zone('Moon Lane')
+  b.zone('Moon Lane', true)
   add(780, 927, -1, true)
   add(978, 1082, -1, true)
   add(869, 1063, 1, true)
   billboard(b, at(track, 843, 22, 10.1), track.sample(843).heading + 0.77, 25, 'koi')
   billboard(b, at(track, 958, -22, 9.31), track.sample(958).heading - 0.73, 17, 'album')
-  b.zone('Pier town')
+  b.zone('Pier town', true)
   add(1082, 1186, 1, false)
   add(1219, 1304, 1, true)
   add(1320, 1387, -1, false)

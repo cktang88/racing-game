@@ -129,7 +129,11 @@ export function shipyard(group) {
   // The merged meshes run for hundreds of metres. Cull contiguous groups
   // of complete triangles, reusing the deck's in-place index compaction.
   // Keep captures from non-perspective probes on the full city.
-  const visible = roadVisibility()
+  // At 470 m the harbour fog transmits less than 0.1% of the light.
+  // Keep the skyline and elevated crossings at the camera's full depth.
+  // A fully fogged silhouette still masks the brighter panorama behind it.
+  const visible = roadVisibility(470)
+  const skyline = roadVisibility()
   const base = { vertexColors: true, side: T.DoubleSide }
   const lit = (map, options) => new T.MeshBasicMaterial({ ...base, map, ...options })
   const wash = map =>
@@ -166,8 +170,13 @@ export function shipyard(group) {
   const paint = new T.Color()
   const buckets = new Map()
   let district = 'Bay'
-  function zone(name) {
+  const near = new Set()
+  function zone(name, detail = false) {
     district = name
+    if (detail) {
+      near.add(name + ' steel')
+      near.add(name + ' flat')
+    }
   }
   function face(points, rgb, finish = 'steel', uv = full, shade = 1, intensity = 1) {
     const key = (finish === 'steel' || finish === 'flat' || finish === 'city' ? district + ' ' : '') + finish
@@ -198,6 +207,14 @@ export function shipyard(group) {
       z = d / 2
     const ring = y => [f(-x, y, -z), f(x, y, -z), f(x, y, z), f(-x, y, z)]
     join(ring(-h / 2), ring(h / 2), color, finish, finish === 'steel' ? 0.72 : 1, true, light)
+  }
+  // Keep the shells of the street buildings, including the quays they
+  // stand on, even when their shutters and signage fade into the fog.
+  function block(p, w, h, d, color, heading) {
+    const current = district
+    district = 'Street foundations'
+    box(p, w, h, d, color, heading)
+    district = current
   }
   function drum(p, r, h, top, color, sides = 12, finish = 'steel', light = 1) {
     const ring = (y, r) =>
@@ -283,12 +300,14 @@ export function shipyard(group) {
         const ends = []
         for (let i = 360; i < n; i += 360) ends.push(i)
         ends.push(n)
-        visible.register(mesh, ends)
+        const visibility = near.has(name) ? visible : skyline
+        visibility.register(mesh, ends)
       }
     }
     buckets.clear()
     return function update(elapsedSeconds, camera) {
       visible.update(camera)
+      skyline.update(camera)
       for (let i = 0; i < waves.length; i++) {
         const s = 0.5 + 0.5 * Math.cos(elapsedSeconds * 3.4 - (i * tau) / 4)
         waves[i].color.setScalar(0.27 + 1.36 * s * s)
@@ -296,5 +315,5 @@ export function shipyard(group) {
       sheets.reflection.offset.y = (elapsedSeconds * 0.11) % 1
     }
   }
-  return { zone, box, drum, join, beam, cable, face, panel, halo, reflect, finish }
+  return { zone, box, block, drum, join, beam, cable, face, panel, halo, reflect, finish }
 }

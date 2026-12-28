@@ -50,7 +50,7 @@ export function indexCells(mesh, ends, margin = 0.06) {
   }
 }
 
-export function roadVisibility() {
+export function roadVisibility(farDepth = Infinity) {
   const batches = []
   const frustum = new Frustum(),
     projection = new Matrix4()
@@ -66,6 +66,15 @@ export function roadVisibility() {
       camera.updateMatrixWorld()
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       frustum.setFromProjectionMatrix(projection, camera.coordinateSystem, camera.reversedDepth)
+      // Cap view-space depth, not distance. A city batch in thick fog
+      // can stop early without altering perspective precision, shadow
+      // cameras, or anyone else's matrices. Keep cells crossing the plane.
+      if (farDepth < camera.far) {
+        const plane = frustum.planes[4]
+        const e = camera.matrixWorld.elements,
+          n = plane.normal
+        plane.constant = farDepth - n.x * e[12] - n.y * e[13] - n.z * e[14]
+      }
     }
     for (const { mesh, compact } of batches) mesh.visible = compact(cull ? frustum : null)
   }
