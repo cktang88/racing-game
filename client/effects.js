@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { texture } from './textures.js'
 import { impactParticles } from './impact-particles.js'
+import { flightShadows } from './flight-shadow.js'
 import { gravel } from './gravel.js'
 import { rearRubber, skidMarks } from './impact-skids.js'
 
@@ -109,6 +110,7 @@ export function tireEffects(scene) {
     mist = emitter(false, 90)
   const contacts = impactParticles(scene, flashes, mist)
   const marks = skidMarks(scene)
+  const shadows = flightShadows(scene)
   const hitCars = new Set()
   const point = new T.Vector3(),
     speed = new T.Vector3()
@@ -117,6 +119,7 @@ export function tireEffects(scene) {
     if (!model.visible) return
     contacts.tick(c, model, dt)
     marks.tick(c, model)
+    if (c.air) shadows.tick(c)
     if (!(c.hit > 0)) hitCars.delete(c.id)
     else if (!hitCars.has(c.id)) {
       hitCars.add(c.id)
@@ -157,6 +160,7 @@ export function tireEffects(scene) {
       contacts.reset()
       debris.reset()
       marks.reset()
+      shadows.reset()
       hitCars.clear()
       flashes.reset()
       mist.reset()
@@ -165,6 +169,7 @@ export function tireEffects(scene) {
       contacts.render(dt, camera)
       debris.render(dt)
       marks.render(dt)
+      shadows.render()
       flashes.draw(dt, camera)
       mist.draw(dt, camera)
     }
