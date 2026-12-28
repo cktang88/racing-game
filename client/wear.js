@@ -16,20 +16,36 @@ export function verge(id) {
   return [0.62, 0.42, 0.11]
 }
 
+// A porous bed under the film returns less diffuse light. In thin
+// patches the substrate still breaks up the reflected highlight.
+const rain = `
+  float pool = texelRoughness.r;
+  diffuseColor.rgb *= 1. - waterLoss * pool;
+  float bed = texture2D(aoMap,vAoMapUv).g;
+  roughnessFactor *= mix(0.45 + 0.8 * bed,1.,pool);
+`
+
 // A single additional sample for colour, roughness and the bank of loose
 // material against each kerb. See the corresponding nodes in webgpu.js.
 export function roadWear(mat, track, loader, shared) {
   mat.wearMap = shared ?? loader.load('/road/' + track.id + '-wear.webp')
   mat.wearMap.anisotropy = 4
   mat.verge = verge(track.id)
-  mat.customProgramCacheKey = () => 'asphalt-wear'
+  const wet = track.id === 'nami' && !!mat.roughnessMap && !!mat.aoMap
+  if (wet) {
+    const deck = mat.userData.deck
+    mat.absorption = deck === 'steel' ? 0.06 : deck === 'brick' ? 0.38 : 0.27
+  }
+  mat.customProgramCacheKey = () => (wet ? 'asphalt-wear-rain' : 'asphalt-wear')
   mat.onBeforeCompile = shader => {
+    if (wet) shader.uniforms.waterLoss = { value: mat.absorption }
     shader.uniforms.wearMap = { value: mat.wearMap }
     shader.uniforms.verge = { value: mat.verge }
     shader.vertexShader =
       'attribute vec2 wearUV; varying vec2 vWearUV;\n' +
       shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvWearUV = wearUV;')
     shader.fragmentShader =
+      (wet ? 'uniform float waterLoss;\n' : '') +
       'uniform sampler2D wearMap; uniform vec3 verge; varying vec2 vWearUV;\n' +
       shader.fragmentShader
         .replace(
@@ -44,7 +60,8 @@ export function roadWear(mat, track, loader, shared) {
           '#include <roughnessmap_fragment>',
           `
         #include <roughnessmap_fragment>
-        roughnessFactor *= mix(1.,0.61 + 0.54*wear.r,wear.a);`
+        roughnessFactor *= mix(1.,0.61 + 0.54*wear.r,wear.a);
+        ${wet ? rain : ''}`
         )
   }
   return mat

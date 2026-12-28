@@ -1,4 +1,4 @@
-# Dry-road material and light
+# Road materials and light
 
 ## Rebuild the three tiles
 
@@ -12,7 +12,18 @@ convert asphalt_pit_lane_nor_gl_1k.jpg -resize 512x512 -quality 94 aggregate-nor
 
 Place the three outputs in `public/road`. The color layer has an intentional contrast adjustment. Its midtones modulate a painted canvas in overlay mode. The painted base sets the color of the binder, while the stones remain legible through mip filtering and motion blur. Leave the other two tiles in data space. The green channel encodes roughness. The red channel provides ambient occlusion.
 
-Eight tiles span 18 m on the straight. Each 2.25 m tile covers exactly 192 pixels on the 1536-pixel color canvas. The normal and occlusion tiles keep extra resolution for low viewing angles. The wet circuit uses the original projection and separate drainage map.
+Eight tiles span 18 m on the straight. Each 2.25 m tile covers exactly 192 pixels on the 1536-pixel color canvas. The normal and occlusion tiles keep extra resolution for low viewing angles. Nami uses the same projection for Clean Asphalt. Water collects over a much larger area, across all three lanes with two drainage patterns per 18 m of travel.
+
+## What the eye sees
+
+An exposed stone, a wet pore and a puddle can occupy the same patch of road. They return different amounts of sky, sun and headlight glare. In [these photographs](https://seblagarde.wordpress.com/2012/12/10/observe-rainy-world/), the bright reflection changes sharply at the edge of a puddle while the stone remains legible under a thin film.
+
+- **Exposed aggregate** uses [energy-preserving Oren–Nayar diffuse reflection](https://jcgt.org/published/0014/01/06/) on the physical materials. The scatter parameter varies between hardpan, road and metal. The GGX highlight has a separate roughness from the scan and tyre paths. Dry asphalt is a dielectric with a model index of 1.48 and about 3.75% normal-incidence reflectance. The [Filament material guide](https://google.github.io/filament/main/filament.html) describes these parameters.
+- **Wet pores** trap light. We approximate the loss of diffuse return with an absorption factor tied to water coverage. This term is stronger on brick than steel. The [wet-material study](https://graphics.ucsd.edu/~henrik/papers/rendering_wet_materials/) and [Sébastien Lagarde's notes](https://seblagarde.wordpress.com/2013/04/14/water-drop-3b-physically-based-wet-surfaces/) explain the real transport. The game uses a fitted response and does not trace rays inside stone.
+- **Open water** adds a smooth specular lobe in proportion to coverage. Three's clearcoat assumes a normal-incidence reflectance of 4%. Its strength here is 0.48 at full coverage, close to the 2% of air–water. Its angular falloff is an approximation. The substrate still breaks up reflections near the margins. Raised droplets, angular glints and projected neon share the same drainage data. Large pools have their own shallow banks.
+- **Light sources** include the sky, sun, headlights, shop signs and lamps. Asphalt itself has zero emission. The harbour bakes diffuse spill at the road vertices. A separate pass projects the narrow reflection onto the film. Fine variation at roughly seven millimetres breaks the reflection into many tiny highlights.
+
+These parameters are shared by [Three.js physical materials](https://threejs.org/docs/pages/MeshPhysicalMaterial.html) on WebGL and WebGPU. The software fallback uses a diffuse material on dry roads.
 
 ## Wear over a complete lap
 

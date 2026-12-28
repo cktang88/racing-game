@@ -406,8 +406,16 @@ export async function createGPU(canvas) {
         .max(0)
         .mul(vec3(...mat.verge))
       const tint = dust.add(wear.g.mul(1.39).add(0.17))
-      mat.colorNode = materialColor.mul(vec4(mix(vec3(1), tint, wear.a), 1))
-      mat.roughnessNode = materialRoughness.mul(mix(1, wear.r.mul(0.54).add(0.61), wear.a))
+      let albedo = materialColor.mul(vec4(mix(vec3(1), tint, wear.a), 1))
+      let gloss = materialRoughness.mul(mix(1, wear.r.mul(0.54).add(0.61), wear.a))
+      if (mat.absorption) {
+        const pool = texture(mat.roughnessMap).r
+        const bed = texture(mat.aoMap).g
+        albedo = vec4(albedo.rgb.mul(pool.mul(mat.absorption).oneMinus()), albedo.a)
+        gloss = gloss.mul(mix(bed.mul(0.8).add(0.45), 1, pool))
+      }
+      mat.colorNode = albedo
+      mat.roughnessNode = gloss
     }
     if (!mat?.isShaderMaterial) return
     if (mat.name === 'sky') object.material = skyMaterial(mat)

@@ -27,7 +27,7 @@ test('asphalt grain stays registered with the packed and normal maps on all thre
   })
   for (const track of Object.values(TRACKS)) {
     const wet = track.id === 'nami'
-    const repeat = wet ? 2 : 8
+    const repeat = 8
     for (const light of [true, false]) {
       stamps.clear()
       assets.clear()
@@ -44,6 +44,19 @@ test('asphalt grain stays registered with the packed and normal maps on all thre
         continue
       }
       assert.equal(assets.size, 4)
+      assert.ok(mat.isMeshPhysicalMaterial)
+      assert.equal(mat.metalness, 0)
+      assert.ok(mat.diffuseRoughness > 0 && mat.diffuseRoughness < mat.roughness)
+      assert.equal(mat.emissive.getHex(), 0)
+      if (wet) {
+        assert.ok(mat.clearcoat > 0)
+        assert.equal(mat.clearcoatMap, mat.roughnessMap)
+        assert.equal(mat.clearcoatRoughnessMap, mat.roughnessMap)
+        assert.deepEqual(mat.roughnessMap.repeat.toArray(), [1, 2])
+      } else {
+        assert.equal(mat.clearcoat, 0)
+        assert.equal(mat.absorption, undefined)
+      }
       assert.equal(mat.roughnessMap === mat.aoMap, !wet)
       for (const map of [mat.normalMap, mat.aoMap]) {
         assert.deepEqual(map.repeat.toArray(), [repeat, repeat])

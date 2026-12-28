@@ -80,3 +80,21 @@ test('Tread colour, roughness and sun filtering compile together on the fallback
     assert.match(shader.fragmentShader, /#define getShadow roadVisibility/)
   }
 })
+
+test('the wet film keeps the absorption and substrate response through sun filtering', () => {
+  let previous = 0
+  for (const deck of ['steel', 'asphalt', 'brick']) {
+    const mat = new T.MeshPhysicalMaterial({ roughnessMap: new T.Texture(), aoMap: new T.Texture() })
+    mat.userData.deck = deck
+    roadWear(mat, TRACKS.nami, { load: () => new T.Texture() })
+    filterShadow(mat)
+    const shader = { ...T.ShaderLib.physical, uniforms: {} }
+    mat.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.waterLoss.value, mat.absorption)
+    assert.ok(mat.absorption > previous && mat.absorption < 1)
+    assert.match(shader.fragmentShader, /float pool = texelRoughness.r/)
+    assert.match(shader.fragmentShader, /texture2D\(aoMap,vAoMapUv\).g/)
+    assert.match(shader.fragmentShader, /#define getShadow roadVisibility/)
+    previous = mat.absorption
+  }
+})

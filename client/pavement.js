@@ -89,8 +89,9 @@ export function pavement(track, light, loader = new T.TextureLoader()) {
   // High anisotropy leaves visible rows of motion samples at the
   // screen edges. Keep the nearby stones and soften distant grit.
   if (!wet) map.anisotropy = light ? 1 : 2
-  // Eight repeats across an 18 m carriageway put each dry scan at 2.25 m.
-  const tiles = wet ? 2 : 8
+  // At 18 m across, the two-metre scans fit eight times. The water
+  // uses its own much longer wavelength, independent of the stone scale.
+  const tiles = 8
   const size = map.image.width / tiles
   loader.load(wet ? '/road/diff.webp' : '/road/aggregate.webp', source => {
     // Coat the lane markings and wheel paths with a tiled scan in UV space.
@@ -113,14 +114,16 @@ export function pavement(track, light, loader = new T.TextureLoader()) {
     return t
   }
   const arm = roadMap('arm')
+  const surface = wet ? wetGrain() : arm
   return roadWear(
-    new T.MeshStandardMaterial({
+    new T.MeshPhysicalMaterial({
       name: wet ? 'Wet asphalt' : 'Asphalt',
       map,
       vertexColors: true,
-      roughnessMap: wet ? wetGrain() : arm,
+      roughnessMap: surface,
+      ...binder(wet, surface, 'asphalt'),
       envMapIntensity: wet ? 0.26 : track.id === 'caldera' ? 1.14 : 1,
-      metalness: wet ? 0.045 : 0.02,
+      metalness: 0,
       // The dry scan averages 0.83. Broaden the reflection toward the Lido
       // lighthouse so the low sun leaves the paint and palm shadow visible.
       roughness: wet ? 0.61 : track.id === 'caldera' ? 0.81 : 0.92,
@@ -131,6 +134,22 @@ export function pavement(track, light, loader = new T.TextureLoader()) {
     track,
     loader
   )
+}
+
+// The diffuse lobe describes the grain. A second, smoother interface
+// forms in local depressions. Use the water mask twice without another
+// texture, red for depth and green for the width of the reflected lights.
+function binder(wet, surface, deck) {
+  const scatter = deck === 'hardpan' ? 0.44 : deck === 'steel' ? 0.08 : 0.29
+  if (!wet) return { ior: 1.48, diffuseRoughness: scatter }
+  return {
+    ior: 1.39,
+    diffuseRoughness: scatter * 0.57,
+    clearcoat: 0.48,
+    clearcoatMap: surface,
+    clearcoatRoughness: 0.55,
+    clearcoatRoughnessMap: surface
+  }
 }
 
 // Each surface is one indexed batch. These are the measured tile counts
@@ -170,7 +189,8 @@ export function paving(track, light, loader) {
     if (light && !wet) mat = new T.MeshLambertMaterial(base)
     else {
       const packed = tile('orm')
-      mat = new T.MeshStandardMaterial({
+      mat = new T.MeshPhysicalMaterial({
+        ...binder(wet, ash.roughnessMap, name),
         ...base,
         name: wet ? 'Wet asphalt' : 'Road deck',
         roughness,
