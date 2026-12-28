@@ -72,6 +72,53 @@ export function itemBursts(track, colors, light) {
     }
     light.arc(c, 0.74 * a, r, 0.26 + 0.58 * f, 0.21)
   }
+  // Catch lights sweep along the driver’s flanks and meet the rear
+  // bodywork. Keep the colour on the near side of the wing, especially
+  // from a low chase camera. All strokes share the item light atlas.
+  function catchLights(c, t) {
+    const fade = sin(PI * t)
+    light.floor(c, 0.71 * fade, 2.47, 2.1, 1.13)
+    for (let side = -1; side <= 1; side += 2) {
+      for (let row = 0; row < 2; row++) {
+        const f = clamp((t - row * 0.12) * 1.14)
+        const a = sin(PI * f)
+        if (a < 0.005) continue
+        const start = Math.max(0, f - 0.46)
+        let x0, y0, z0
+        for (let i = 0; i <= 9; i++) {
+          const k = i / 9
+          const u = start + (f - start) * k
+          const x = side * (1.1 + 1.23 * sin(0.54 + 2.58 * u) + row * 0.16)
+          const y = 0.28 + 0.68 * u + 0.15 * row + 0.2 * sin(PI * (u + row * 0.28))
+          const z = -1.22 + 3.64 * sin(u * 1.55) - 0.23 * row
+          const width = (row ? 0.1 : 0.22) * (0.44 + 0.56 * k)
+          if (i)
+            light.segment(
+              c,
+              a * (k - 1 / 9),
+              a * k,
+              x0,
+              y0,
+              z0,
+              side * width,
+              width,
+              0,
+              x,
+              y,
+              z,
+              side * width,
+              width,
+              0
+            )
+          x0 = x
+          y0 = y
+          z0 = z
+        }
+        light.glow(c, a, x0, y0, z0, 0.84, 0.65, true)
+        light.glow(white, 0.86 * a, x0, y0, z0, 0.21, 0.19, true)
+      }
+    }
+  }
   function blast(c, t) {
     const fade = 1 - t * t
     const r = 1.52 + (TUNE.pulse - 1.52) * (1 - (1 - t) ** 2)
@@ -224,11 +271,12 @@ export function itemBursts(track, colors, light) {
     }
     if (siphon) transfer(b, race, t)
   }
-  function update(dt, race, me) {
+  function update(dt, race, me, calm) {
     for (const b of pending) {
       if (!b.life) continue
-      const t = b.age / b.life,
-        car = b.car
+      const car = b.car
+      const caught = b.type === 'pickup' && car === me && !calm
+      const t = b.age / (caught ? 0.54 : b.life)
       b.age += dt
       if (t >= 1) {
         if (b.land && car.air) {
@@ -249,8 +297,10 @@ export function itemBursts(track, colors, light) {
       if (d < -23 || d > 160) continue
       const q = track.sample(s, fixed ? b.x : car.x, fixed ? b.route : car.route)
       frame(q, fixed || b.item === 'hop' ? 0 : car.lift || 0, car.yaw || 0)
-      if (b.type === 'pickup') collect(b.color, t, false)
-      else if (b.type === 'use') launch(b, t)
+      if (b.type === 'pickup') {
+        collect(b.color, t, false)
+        if (caught) catchLights(b.color, t)
+      } else if (b.type === 'use') launch(b, t)
       else strike(b, t, race)
     }
   }

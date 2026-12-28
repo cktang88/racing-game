@@ -374,7 +374,7 @@ export function createWorld(canvas, gpu) {
       label.style.opacity = Math.min(1, (56 - gap) / 14)
     }
     particles.render(dt, camera)
-    weapons.update(dt, t, race, me)
+    weapons.update(dt, t, race, me, calm)
   }
 
   function present(dt, output = null) {

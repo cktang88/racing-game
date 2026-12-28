@@ -194,7 +194,7 @@ export function weaponEffects(group, track) {
     pose.updateMatrix()
     models.push(p.type, pose.matrix)
   }
-  function update(dt, time, race, me) {
+  function update(dt, time, race, me, calm) {
     frame++
     models.begin()
     oil.begin()
@@ -203,7 +203,7 @@ export function weaponEffects(group, track) {
       const d = track.gap(p.s - me.s)
       if (d >= -12 && d <= 200 && p.life > 0) draw(p, time)
     }
-    bursts.update(dt, race, me)
+    bursts.update(dt, race, me, calm)
     models.end()
     oil.end()
     light.end()
