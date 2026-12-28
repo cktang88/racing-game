@@ -194,9 +194,9 @@ function traffic(race, car, gap) {
 
 // Keep a useful weapon until a target is in reach. A patient driver will
 // wait for a better line, but a new row can be worth clearing the slot.
-function deploy(car, driver, skill, seen, wait) {
+function deploy(car, driver, skill, seen, wait, sight) {
   if (!car.item || car.hit || car.using || wait < 0.36 - 0.067 * skill) return false
-  const { front, lead, back, threat } = seen
+  const { front, back, threat } = seen
   const aggressive = driver === kira
   const patience = driver === remi || driver === kira ? 2.65 : 1.84
   if (wait >= patience) return true
@@ -204,8 +204,8 @@ function deploy(car, driver, skill, seen, wait) {
     case 'siphon':
     case 'bolt':
     case 'volley':
-      return (
-        front < (aggressive ? 76 : 60) && Math.abs(lead.x - car.x) < (aggressive ? 4.5 : 3.3) && !lead.air
+      return !!(
+        sight && sight.distance < (aggressive ? 76 : 60) && Math.abs(sight.offset) < (aggressive ? 4.5 : 3.3)
       )
     case 'wave':
       return back < (driver === remi ? 69 : 42)
@@ -379,6 +379,20 @@ export function rivalPace(difficulty, index) {
   return (groups[difficulty] ?? groups.sport).pace[index]
 }
 
+// One misread per stretch of driving, staggered across the field. Keep
+// the error in the same direction for several decisions so a driver runs
+// wide or turns in early, then corrects. No rank, player or global RNG.
+function misread(time, slot, plan, skill) {
+  if (time < 4) return 0
+  const period = 6.5 + skill * 1.3
+  const clock = time - 4 + slot * 1.77
+  let seed = Math.imul(Math.floor(clock / period) + 1, 0x45d9f3b) ^ Math.imul(slot + 8 * plan, 0x9e3779b1)
+  seed = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b)
+  const elapsed = clock % period - ((seed >>> 0) / 4294967296) * (period - 1.1)
+  if (elapsed < 0 || elapsed > 1.05 - skill * 0.14) return 0
+  return (seed & 1 ? 1 : -1) * (2.2 - skill * 0.29)
+}
+
 // Cached commands deliberately survive between readings, including a
 // late steering error. Entering a fork changes the coordinate frame, so
 // recalculate the steering target at that instant. A serialized race can
@@ -392,7 +406,13 @@ export function rivalInput(race, car, i, track, end) {
   // metres for closing speeds, passing distances and weapon ranges.
   const rate = car.route ? track.sample(car.s, 0, car.route).rate : 1
   const gap = car.route ? ds => track.gap(ds) * rate : track.gap
+  const error = misread(time, i, race.plan ?? 0, skill)
   const seen = traffic(race, car, gap)
+  // Decide on the last sighting, even if the opponent has since dodged.
+  // A shot still launches from the real car under the shared weapon rules.
+  const sight = seen.lead && !seen.lead.air
+    ? { distance: seen.front, offset: seen.lead.x - car.x + error }
+    : null
   const { front } = seen
   const lock = incomingGate(race, car)
   const warned = lock && lock.powerTimer < GATE.cast - (0.45 - skill * 0.08)
@@ -428,6 +448,7 @@ export function rivalInput(race, car, i, track, end) {
     if (car.x * side > 3.2) side = -side
     lane = clamp(car.x + side * 4.8, -5.5, 5.5)
   }
+  if (!car.route && !warned) lane += error
   const { target, brake: trafficBrake } = avoid(race, car, track, driver, skill, lane, gap)
   // Pro and Legend drivers read the road ahead. Use the same grip and
   // braking distance as a player, even when nobody else is in sight.
@@ -436,7 +457,7 @@ export function rivalInput(race, car, i, track, end) {
     const setup = CARS[car.model]
     const budget = cornerLimit(track, setup, car.route) * (car.drifting ? 1.18 : 1.04)
     for (let d = 8; d <= 68 && !brake; d += 10) {
-      const at = car.s + d / rate
+      const at = car.s + (d + error * 3) / rate
       const ahead = Math.abs(car.route ? track.sample(at, 0, car.route).curvature : track.bend(at))
       const entrySq = car.v * car.v - 2 * setup.brake * Math.max(0, d - car.v * interval * 0.5)
       if (entrySq <= 0) break
@@ -489,7 +510,8 @@ export function rivalInput(race, car, i, track, end) {
   // A newly collected copy of the same item needs its own reaction time.
   const acquired = prior && !prior.use && prior.item === car.item ? prior.acquired : time
   const command = {
-    until: time + interval * (0.91 + 0.028 * i),
+    until: time + interval * (0.91 + 0.028 * i) + Math.abs(error) * 0.055,
+    sight,
     route: car.route,
     item: car.item,
     acquired,
@@ -504,7 +526,7 @@ export function rivalInput(race, car, i, track, end) {
       (skill > 0 && driver === nova && bend < 0.01),
     boost: !brake && ((time < 1.55 && launch) || (car.v > 31 && spend)),
     drift: drift && (bend > 0.011 - skill * 0.002 || ace),
-    use: deploy(car, driver, skill, seen, time - acquired),
+    use: deploy(car, driver, skill, seen, time - acquired, prior?.route === car.route ? prior.sight : null),
     swap: car.power === 'swap' && !car.swapping && !!gateTarget(race, car, track)
   }
   car.intent = command

@@ -365,3 +365,30 @@ test('Remi changes the fork on a rematch and Aya still takes the rough path', ()
   assert.ok(turnIn('Aya', 1) > 0.6)
   assert.ok(turnIn('Aya', 0) > 0.6)
 })
+
+test('even Legend shoots on a stale sighting and can be baited into missing', () => {
+  const { race, car, read } = reading('Kira', { item: 'bolt' }, 'legend')
+  const target = { ...car, s: 164, x: 7, id: 'target' }
+  race.cars.push(target)
+  assert.equal(read().use, false)
+  race.time += 0.4
+  target.x = 0
+  assert.equal(read().use, false)
+  race.time += 0.1
+  target.x = -7
+  assert.equal(read().use, true)
+})
+
+test('even Legend sometimes holds a steering mistake across several decisions', () => {
+  const { race, car, read } = reading('Sol', { s: 40 }, 'legend')
+  let held = 0
+  for (let t = 5; t < 28; t += 0.2) {
+    race.time = t
+    car.intent = null
+    const command = read()
+    if (command.until - t > 0.13 && Math.abs(command.steer) > 0.22) held++
+    else held = 0
+    if (held >= 2) return
+  }
+  assert.fail('no sustained steering error')
+})

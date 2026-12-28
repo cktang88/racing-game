@@ -199,3 +199,16 @@ test('Nami hairpin rewards braking and rotating the car before the apex', () => 
   assert.ok(drift.ticks < slow.ticks && slow.ticks < flat.ticks)
   assert.ok(drift.ticks < burn.ticks)
 })
+
+test('no bot can exceed human pace even if a planner sends an oversized multiplier', () => {
+  for (const model of MODELS) {
+    const human = bench(model)
+    const bot = { ...human, bot: true }
+    for (let tick = 0; tick < 600; tick++) {
+      const input = { gas: true, boost: tick > 240, steer: Math.sin(tick / 45), drift: true }
+      predictCar(human, input)
+      predictCar(bot, { ...input, pace: 1.5 })
+      for (const key of ['s', 'x', 'v', 'boost']) assert.equal(bot[key], human[key], model + ' ' + key)
+    }
+  }
+})
