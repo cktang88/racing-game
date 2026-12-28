@@ -3,6 +3,7 @@ import { TUNE, driftBurst } from '../shared/tuning.js'
 import { texture } from './textures.js'
 import { impactParticles } from './impact-particles.js'
 import { flightShadows } from './flight-shadow.js'
+import { tyrePlumes } from './tyre-plume.js'
 import { gravel } from './gravel.js'
 import { rearRubber, skidMarks } from './impact-skids.js'
 
@@ -17,6 +18,7 @@ export function tireEffects(scene) {
     c.fillRect(0, 0, 64, 64)
   })
   const debris = gravel(scene)
+  const plumes = tyrePlumes(scene)
   const smoke = texture(128, 128, (c, w, h) => {
     let state = 374626
     const rand = () => (state = Math.imul(state, 16807) >>> 0) / 4294967296
@@ -139,8 +141,9 @@ export function tireEffects(scene) {
     // Nami's spray and water wakes already follow each contact patch.
     // Keep charge sparks in the wet without drawing dry smoke over them.
     const wet = c.track === 'nami'
-    const smoke = !wet && (c.chassis !== 'hover' || c.muddy)
-    if (!smoke && !charge) return
+    if (!wet && (c.chassis !== 'hover' || c.muddy)) plumes.trace(c, model, tyres, dt, calm)
+    const dirt = !wet && c.muddy
+    if (!dirt && !charge) return
     const n = Math.floor(dt * 50 + Math.random())
     for (let i = 0; i < n; i++)
       for (const x of tyres.x) {
@@ -148,15 +151,7 @@ export function tireEffects(scene) {
           .set(x, 0.14, tyres.z + random() * 0.18)
           .applyQuaternion(model.quaternion)
           .add(model.position)
-        if (smoke) {
-          const dirt = c.muddy
-          if (dirt) debris.emit(point, model, c, x)
-          const side = x ? Math.sign(x) : random()
-          speed.set(side * 1.8 + random(), 1.2 + Math.random() * 1.1, -c.v * (dirt ? 0.38 : 0.24))
-          speed.applyQuaternion(model.quaternion)
-          const color = !dirt ? '#e9efff' : c.track === 'caldera' ? '#e9b37b' : '#916044'
-          mist.emit(point, speed, color, dirt ? 2.72 : 1.38, dirt ? 0.54 : 0.37)
-        }
+        if (dirt) debris.emit(point, model, c, x)
         if (charge) {
           speed.set(0, 0.5, -c.v * 0.73).applyQuaternion(model.quaternion)
           flashes.emit(point, speed, charge === 1 ? '#ffc940' : '#41eaff', 0.35 + charge * 0.29, 0.097)
@@ -169,6 +164,7 @@ export function tireEffects(scene) {
     reset() {
       contacts.reset()
       debris.reset()
+      plumes.reset()
       marks.reset()
       shadows.reset()
       hitCars.clear()
@@ -178,6 +174,7 @@ export function tireEffects(scene) {
     render(dt, camera) {
       contacts.render(dt, camera)
       debris.render(dt)
+      plumes.render(dt, camera)
       marks.render(dt)
       shadows.render()
       flashes.draw(dt, camera)

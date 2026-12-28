@@ -19,6 +19,14 @@ I checked those stills for framing and traced the timing in `client/effects.js`,
 
 Impacts attach to the displayed car on the first visible frame. The effect then moves in world space with a fraction of the car's velocity. Spark streaks follow apparent motion relative to the chase camera. Fragments bounce off a local tangent approximation of the road. Cosmetic debris has no collision response against cars and leaves no permanent dents. Only the strongest queued contact for each visible car in a frame produces a burst. A reset clears the history so the next race can reuse event IDs.
 
+## Tyres at speed
+
+At 263 km/h the car covers 2.44 m in a frame at 30 Hz. Individual clouds emitted together each frame left regularly spaced white dots in the camera. The new [dry trail](../client/tyre-plume.js) follows each rear contact point. Two thin crossed strips spread and rise in the wake. Part of the forward motion carries over, so the smoke hangs in the air as the car leaves. A slide produces denser smoke than braking alone. Loose ground throws up a longer plume of coloured earth alongside the tumbling gravel.
+
+The trail ends at takeoff, a change of route or a discontinuity such as Shiftgate. Already suspended particles fade where they were released. A replay seek clears the history. Reduced motion roughly halves the density. On Nami the same driving inputs throw [water spray](nami.md#rain-and-reflections).
+
+[Tests](../test/tyre-plume.test.js) inspect each wheel layout at 20, 30, 60, 90, 120 and 144 Hz. A 72 m/s slide left a trail between 15 and 22 m long in all cases. One draw holds up to 27 samples for each of 16 wheels. Only the populated part of each buffer uploads.
+
 ## Cost and checks
 
 - Two [instanced meshes](https://threejs.org/docs/pages/InstancedMesh.html) cap active sparks at 240 and fragments at 120 across the field. An indexed [buffer geometry](https://threejs.org/docs/pages/BufferGeometry.html) holds 256 tyre segments. Each of these three draws disappears when empty. Dust and brief flashes reuse the existing pools.

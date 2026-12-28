@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Group, PerspectiveCamera } from 'three'
+import { tyrePlumes } from '../client/tyre-plume.js'
+import { rearRubber } from '../client/impact-skids.js'
+
+function rig(chassis = 'street', n = 1) {
+  const scene = new Group()
+  const smoke = tyrePlumes(scene)
+  const mesh = scene.getObjectByName('Tyre plumes')
+  const geom = mesh.geometry
+  const camera = new PerspectiveCamera()
+  const models = Array.from({ length: n }, (_, i) => {
+    const model = new Group()
+    model.position.x = i * 2.5
+    model.userData.gap = 0
+    model.userData.roadHeading = 0
+    return model
+  })
+  const cars = models.map((_, id) => ({
+    id,
+    chassis,
+    track: 'lido',
+    drifting: true,
+    s: 0,
+    v: 72,
+    vx: 0,
+    yaw: 0.21,
+    route: 0
+  }))
+  const count = () => (mesh.visible ? geom.drawRange.count / 12 : 0)
+  function frame(dt = 1 / 60, emit = true, calm = false) {
+    for (const [i, model] of models.entries()) {
+      const c = cars[i]
+      c.s += dt * c.v
+      model.position.z = -c.s
+      if (emit) smoke.trace(c, model, rearRubber(c.chassis), dt, calm)
+    }
+    camera.position.z = models[0].position.z + 10
+    camera.position.y = 3
+    smoke.render(dt, camera)
+    return count()
+  }
+  return { models, cars, mesh, geom, smoke, frame, count }
+}
+
+test('a dry slide follows the actual rear contact points at 20 to 144 Hz', () => {
+  for (const hz of [20, 30, 60, 90, 120, 144]) {
+    for (const chassis of ['street', 'trike', 'six', 'lift']) {
+      const { frame, geom, cars } = rig(chassis)
+      const tread = rearRubber(chassis)
+      let n
+      for (let i = 0; i < hz; i++) n = frame(1 / hz)
+      assert.ok(n >= 5 * tread.x.length)
+      const { position, color } = geom.attributes
+      const vertices = position.updateRanges[0].count / 3
+      const stride = vertices / tread.x.length
+      for (const [i, x] of tread.x.entries()) {
+        const k = stride * i
+        assert.ok(Math.abs((position.getX(k) + position.getX(k + 1)) / 2 - x) < 0.001)
+        assert.ok(Math.abs(position.getZ(k) + cars[0].s - tread.z) < 0.001)
+        assert.ok(color.getW(k) > 0)
+        const length = position.getZ(k + stride - 4) - position.getZ(k)
+        assert.ok(length > 15 && length < 22)
+      }
+    }
+  }
+})
+
+test('plumes release over a gap and never link a jump, teleport or detour to the last tyre pair', () => {
+  const { frame, geom, cars, smoke, count } = rig('trike')
+  assert.equal(frame(), 0)
+  assert.equal(frame(), 1)
+  assert.equal(frame(0), 1)
+  assert.equal(frame(0), 1)
+  assert.equal(frame(1 / 60, false), 1)
+  assert.equal(frame(), 1)
+  assert.equal(frame(), 2)
+  cars[0].s += 18
+  assert.equal(frame(), 2)
+  assert.equal(frame(), 3)
+  cars[0].route = 1
+  assert.equal(frame(), 3)
+  assert.equal(frame(), 4)
+  assert.equal(geom.drawRange.count, 4 * 12)
+  for (let i = 0; i < 27; i++) frame(1 / 60, false)
+  assert.equal(count(), 0)
+  frame()
+  assert.equal(frame(), 1)
+  smoke.reset()
+  assert.equal(count(), 0)
+  assert.equal(frame(), 0)
+})
+
+test('dust and smoke share a single bounded draw, with no distant plume or shared tyre history', () => {
+  const { frame, models, mesh, geom, cars } = rig('six', 8)
+  const { position, uv, color } = geom.attributes
+  const array = position.array
+  models[7].userData.gap = 68
+  for (const c of cars) {
+    c.track = 'caldera'
+    c.muddy = true
+  }
+  frame()
+  assert.equal(frame(), 14)
+  models[7].userData.gap = 4
+  for (let i = 0; i < 150; i++) frame(1 / 120)
+  assert.equal(mesh.material.forceSinglePass, true)
+  assert.equal(position.array, array)
+  const vertices = position.updateRanges[0].count / 3
+  assert.ok(geom.drawRange.count <= geom.index.count)
+  assert.ok(geom.index.array.slice(0, geom.drawRange.count).every(x => x < vertices))
+  for (const a of [position, uv, color]) {
+    assert.equal(a.updateRanges[0].count, vertices * a.itemSize)
+    assert.ok(a.array.every(Number.isFinite))
+  }
+  assert.ok(color.getX(0) > color.getZ(0))
+  const max = color.getW(0)
+  frame(1 / 30, true, true)
+  assert.ok(color.getW(0) < max * 0.6)
+})

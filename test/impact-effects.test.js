@@ -53,9 +53,11 @@ test('wheel spray replaces smoke on wet asphalt without hiding drift charge spar
   const { car, camera, model } = rig()
   const fx = tireEffects(scene)
   const haze = scene.children.find(mesh => mesh.material.blending === T.NormalBlending && !mesh.name)
+  const plume = scene.getObjectByName('Tyre plumes')
   const sparks = scene.getObjectByName('Contact sparks')
   Object.assign(car, { braking: true, track: 'nami', chassis: 'street' })
   function render() {
+    model.position.z -= car.v / 30
     fx.tick(car, model, 1 / 30)
     fx.render(1 / 30, camera)
   }
@@ -68,13 +70,16 @@ test('wheel spray replaces smoke on wet asphalt without hiding drift charge spar
   car.muddy = true
   render()
   assert.equal(haze.count, 0)
+  assert.equal(plume.visible, false)
   car.track = 'caldera'
   render()
-  assert.ok(haze.count >= 2)
+  render()
+  assert.ok(plume.visible)
   fx.reset()
   Object.assign(car, { muddy: false, track: 'lido' })
   render()
-  assert.ok(haze.count >= 2)
+  render()
+  assert.ok(plume.visible)
 })
 
 test('airborne item damage flashes once and resets independently of road impacts', t => {
