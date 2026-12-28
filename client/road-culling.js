@@ -17,33 +17,45 @@ export function indexCells(mesh, ends, margin = 0.06) {
     for (let j = start; j < end; j++)
       box.expandByPoint(point.fromBufferAttribute(g.attributes.position, source[j]))
     box.expandByScalar(margin)
-    cells.push({ box, indices: source.subarray(start, end), visible: true })
+    cells.push({ box, indices: source.subarray(start, end), offset: start })
     start = end
   }
-  let count = source.length
+  let previous = source.length
   return function compact(frustum) {
-    let changed = false
-    for (const cell of cells) {
-      const visible = !frustum || frustum.intersectsBox(cell.box)
-      if (visible !== cell.visible) {
-        changed = true
-        cell.visible = visible
-      }
-    }
-    if (!changed) return count > 0
     const dest = g.index
-    count = 0
-    for (const { indices, visible } of cells)
-      if (visible) {
-        dest.array.set(indices, count)
-        count += indices.length
+    let count = 0,
+      first = Infinity,
+      end = 0
+    for (const cell of cells) {
+      if (frustum && !frustum.intersectsBox(cell.box)) {
+        cell.offset = -1
+        continue
       }
-    g.setDrawRange(0, count)
-    if (count) {
-      // Unlike DynamicDrawUsage, an unchanged attribute costs no
-      // additional writeBuffer on WebGPU.
+      // Earlier changes need not move every visible cell. Two equal
+      // sections entering and leaving cancel their shift farther along.
+      const n = cell.indices.length
+      if (cell.offset !== count) {
+        dest.array.set(cell.indices, count)
+        cell.offset = count
+        first = Math.min(first, count)
+        end = count + n
+      }
+      count += n
+    }
+    if (previous !== count) {
+      g.setDrawRange(0, count)
+      previous = count
+    }
+    // Trimming the tail only changes the draw range. No buffer write.
+    if (end) {
+      // The renderer can skip a mesh or a whole frame. Carry forward
+      // any pending range until WebGL or WebGPU actually uploads it.
+      for (const range of dest.updateRanges) {
+        first = Math.min(first, range.start)
+        end = Math.max(end, range.start + range.count)
+      }
       dest.clearUpdateRanges()
-      dest.addUpdateRange(0, count)
+      dest.addUpdateRange(first, end - first)
       dest.needsUpdate = true
     }
     return count > 0
