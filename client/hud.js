@@ -222,7 +222,7 @@ export function createHUD(root, sound, activate) {
     ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${(p.heading * 180) / Math.PI})`)
   }
 
-  function update(race, me, ticks, controller = false, remaining = Infinity, frame) {
+  function update(race, me, ticks, controller = false, remaining = Infinity, frame, gas = false) {
     if (controllerHints !== controller) {
       controllerHints = controller
       hud.classList.toggle('rh-pad', controller)
@@ -353,13 +353,18 @@ export function createHUD(root, sound, activate) {
     ui.status.classList.toggle('rh-slide', status === 'Drifting' || status === 'Drift charged')
     if (me.drifting) ui.status.style.setProperty('--charge', Math.min(1, me.driftTime / 0.35))
     // Use the existing status window while the grid is stationary.
-    const cue = tapHint
-      ? 'Tap Boost once'
-      : controller
-        ? 'X to drift'
-        : touchMode.matches
-          ? 'Drift for boost'
-          : 'Space to drift'
+    const cue =
+      !touchMode.matches && !gas
+        ? controller
+          ? 'Hold RT for speed'
+          : 'Hold W for speed'
+        : tapHint
+          ? 'Tap Boost once'
+          : controller
+            ? 'X to drift'
+            : touchMode.matches
+              ? 'Drift for boost'
+              : 'Space to drift'
     set(ui.status, ticks != null && ticks < 0 ? cue : status)
     rear.update(race, me, current, frame)
     updateMap(race, me)

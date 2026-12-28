@@ -84,7 +84,15 @@ try {
       rank: i + 1,
       finish: 245.005 + i * 0.3,
       bot: i > 1,
-      stats: { laps: [51 + i * 0.3, 49, 48.005, 49, 48], passes: 12, hits: 0, drifts: 14, jumps: 4, cuts: 3, blocks: 0 }
+      stats: {
+        laps: [51 + i * 0.3, 49, 48.005, 49, 48],
+        passes: 12,
+        hits: 0,
+        drifts: 14,
+        jumps: 4,
+        cuts: 3,
+        blocks: 0
+      }
     }))
     const round = results.map(c => ({ rank: c.rank, time: c.finish }))
     const cup = { rounds: [round], order: ['lido', 'caldera', 'nami'], difficulty: 'legend' }
@@ -148,6 +156,12 @@ try {
       if (panel) panel.scrollTop = 0
       await document.fonts.ready
       const issues = []
+      if (modal.open) {
+        const close = modal.querySelector(':scope > [data-act="close"]')
+        const box = close.getBoundingClientRect()
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        if (!close.contains(hit)) issues.push('Close button covered by ' + hit?.tagName)
+      }
       if (panel && panel.scrollWidth - panel.clientWidth > 1)
         issues.push('horizontal overflow ' + (panel.scrollWidth - panel.clientWidth))
       const owner = panel || document.getElementById('menu')
@@ -278,7 +292,8 @@ try {
         const cells = Array.from(owner.querySelectorAll('.lap-times div'))
         for (const cell of cells) {
           const time = cell.querySelector('strong')
-          if (time.scrollWidth > cell.clientWidth + 1) issues.push('split overflows ' + cell.textContent.trim())
+          if (time.scrollWidth > cell.clientWidth + 1)
+            issues.push('split overflows ' + cell.textContent.trim())
         }
         if (name === 'results-clear') {
           const title = owner.querySelector('.finish-banner h2')

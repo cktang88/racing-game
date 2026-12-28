@@ -645,6 +645,7 @@ function customize(key, value) {
 }
 document.addEventListener('input', e => {
   const slider = e.target
+  if (slider.id === 'alias') slider.setCustomValidity('')
   if (slider.type !== 'range' || !updatePreference(settings, slider.dataset.setting, slider.value)) return
   write('turbolido.settings', JSON.stringify(settings))
   music()
@@ -817,7 +818,12 @@ document.addEventListener('submit', e => {
     const name = $('alias')
       .value.replace(/[^\p{L}\p{N}_ .-]/gu, '')
       .trim()
-    if (!name) return toast('Use a name with letters or numbers')
+    if (!name || !/[\p{L}\p{N}]/u.test(name)) {
+      const field = $('alias')
+      field.setCustomValidity('Include a letter or number in your name.')
+      field.reportValidity()
+      return
+    }
     driver.name = name
     if (page === 'lobby') send('rename', { name })
     save()
@@ -902,7 +908,7 @@ function advance(now, dt) {
   }
   race.gridTicks = ticks
   if (focus === me) {
-    hud.update(race, me, ticks, pad.active, remaining, solo ? null : lastFrame)
+    hud.update(race, me, ticks, pad.active, remaining, solo ? null : lastFrame, ticks < 0 && input().gas)
     if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   }
   world.render(dt, race, focus)

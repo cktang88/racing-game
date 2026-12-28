@@ -81,6 +81,7 @@ dialog[data-screen='circuits'] {
   box-shadow: 0 0.45em 2.9em #011027aa;
 }
 dialog[data-screen='circuits'] > .square {
+  z-index: 1;
   top: 1.35em;
   right: 1.75em;
 }

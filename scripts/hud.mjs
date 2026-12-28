@@ -348,6 +348,9 @@ function displays() {
     errors.push('latched boost')
   hud.boostLabel('Boost + Drift', true)
   hud.update(race, me, -121)
+  const touch = matchMedia('(pointer: coarse)').matches
+  if (value('status') !== (touch ? 'Tap Boost once' : 'Hold W for speed')) errors.push('grid prompt')
+  hud.update(race, me, -120, false, Infinity, null, true)
   if (value('status') !== 'Tap Boost once') errors.push('tap prompt')
   if (value('boostAction') !== 'Boost + Drift' || button.getAttribute('aria-pressed') !== 'false')
     errors.push('released boost')
@@ -358,8 +361,10 @@ function displays() {
       errors.push('paired action')
   }
   hud.update(race, me, -110, true)
+  if (value('status') !== (touch ? 'X to drift' : 'Hold RT for speed')) errors.push('grid throttle')
+  hud.update(race, me, -109, true, Infinity, null, true)
   if (value('status') !== 'X to drift') errors.push('controller drift prompt')
-  hud.update(race, me, -105)
+  hud.update(race, me, -105, false, Infinity, null, true)
   const hint = matchMedia('(pointer: coarse)').matches ? 'Drift for boost' : 'Space to drift'
   if (value('status') !== hint) errors.push('drift prompt')
   draw({ item: null })

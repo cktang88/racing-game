@@ -73,14 +73,18 @@ const direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }
 document.addEventListener('keydown', e => {
   const view = document.body.dataset.view
   const step = direction[e.key]
-  const powers = dialog.open && dialog.dataset.screen === 'abilities'
+  const picker =
+    dialog.open &&
+    ['abilities', 'circuits', 'pause', 'exit', 'replaceSeries', 'standings', 'rivals'].includes(
+      dialog.dataset.screen
+    )
   if (
     !step ||
     !el('loading').hidden ||
-    (!powers &&
-      !['home', 'solo', 'multi', 'results'].includes(view) &&
+    (!picker &&
+      !['home', 'solo', 'multi', 'results', 'garage'].includes(view) &&
       !(view === 'lobby' && Math.abs(step) === 2 && e.target.matches?.('[data-entrant]'))) ||
-    (dialog.open && !powers) ||
+    (dialog.open && !picker) ||
     e.defaultPrevented ||
     e.altKey ||
     e.ctrlKey ||
@@ -91,11 +95,11 @@ document.addEventListener('keydown', e => {
     !e.target.matches?.('body,button')
   )
     return
-  const items = controls(powers ? dialog : document.body)
+  const items = controls(picker ? dialog : document.body)
   const next = items.includes(e.target)
     ? neighbor(items, e.target, step)
-    : initial(items, powers ? 'abilities' : view)
-  if (!next && !powers && !e.target.dataset.entrant) return
+    : initial(items, picker ? dialog.dataset.screen : view)
+  if (!next && !picker && !e.target.dataset.entrant) return
   e.preventDefault()
   if (!next) return
   next.focus({ preventScroll: true })
@@ -234,7 +238,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
       replaceSeries: () => confirmNewSeries(session),
       pause:
         () => `<h2>Race paused</h2><p>${trackFor(session.race.track).name}${session.cup ? ' · Round ' + (session.cup.rounds.length + 1) + ' / ' + session.cup.order.length : ''}</p>
-        ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('restart', 'Restart race', 'action')}${btn('leave', 'Leave race', 'action')}`,
+        ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('help', 'How to race', 'action')}${btn('restart', 'Restart race', 'action')}${btn('leave', 'Leave race', 'action')}`,
       settings: () =>
         preferencesPanel(setup, muted, document.body.dataset.renderer, document.body.dataset.adapter),
       abilities: () => abilities(driver, models[driver.model]),
@@ -244,10 +248,10 @@ export function modal(key, driver, room, records, setup, muted, session) {
       exit: () =>
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${btn('close', 'Keep racing', 'action hot')}${btn('settings', 'Settings', 'action')}${btn('leave', 'Leave race', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">
-      <p>Your car accelerates automatically. <span class="touch-note">Touch drivers have full throttle. Hold a direction and tap Item to fire. Choose <b>Tap both</b> in Settings to free your thumb for items.</span> Cut inside, slipstream behind a rival, then boost past.</p>
+      <p>Your car accelerates automatically. Hold <b>W</b>, <b>↑</b> or <b>RT</b> for full throttle. <span class="touch-note">Touch drivers have full throttle. Hold a direction and tap Item to fire. Choose <b>Tap both</b> in Settings to free your thumb for items.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[
         ['A / D', 'Steer'],
-        ['W / S', 'Push / brake'],
+        ['W / S', 'Full throttle / brake'],
         ['Shift', setup?.pairDrift ? 'Boost + Drift' : 'Boost'],
         ['Space', 'Drift'],
         ['E', 'Use pickup'],
