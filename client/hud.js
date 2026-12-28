@@ -3,7 +3,8 @@ import { TUNE } from '../shared/tuning.js'
 import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import { itemIcon } from './pickups.js'
-import { blindSides, dial, revCounter } from './instruments.js'
+import { dial, revCounter } from './instruments.js'
+import { rearHUD } from './rear-hud.js'
 import './hud.css'
 const instruction = {
   bolt: 'Lock on',
@@ -133,9 +134,10 @@ export function createHUD(root) {
   const revs = revCounter()
   const touch = root.ownerDocument.getElementById('touch')
   const ui = Object.fromEntries(Array.from(root.querySelectorAll('[data-part]'), el => [el.dataset.part, el]))
-  let dots, current, sides
+  let dots, current
   let mapTime = -1
   const hud = root.querySelector('.race-hud')
+  const rear = rearHUD(hud)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let hideNotice, power, item
   const touchMode = matchMedia('(pointer: coarse)')
@@ -293,12 +295,7 @@ export function createHUD(root) {
           ? 'Drift for boost'
           : 'Space to drift'
     set(ui.status, ticks != null && ticks < 0 ? cue : status)
-    const near = blindSides(race.cars, me, current)
-    if (near !== sides) {
-      sides = near
-      ui.nearLeft.hidden = !(near & 1)
-      ui.nearRight.hidden = !(near & 2)
-    }
+    rear.update(race, me, current)
     updateMap(race, me)
   }
 
@@ -317,6 +314,7 @@ export function createHUD(root) {
     power = item = undefined
     mapTime = -1
     revs.reset()
+    rear.reset()
     touch?.removeAttribute('data-loaded')
     ui.item.hidden = true
     set(ui.count, '')

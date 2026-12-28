@@ -1,0 +1,151 @@
+/* Racing order and approach share the position stack. Distance is the
+   gap in race progress, measured between the centres of the cars. */
+.rh-gap {
+  --approach: #ffbd5d;
+  position: absolute;
+  isolation: isolate;
+  left: max(var(--inset-x), env(safe-area-inset-left));
+  top: calc(max(var(--inset-y), env(safe-area-inset-top)) + 4.15em);
+  display: flex;
+  align-items: center;
+  gap: 0.32em;
+  width: 16.45em;
+  height: 2.04em;
+  padding: 0 0.78em 0 0.45em;
+  white-space: nowrap;
+  color: white;
+  font-weight: 900;
+  text-shadow: 0 0.06em 0.18em #00152b;
+}
+.rh-gap::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  transform: skewX(-12deg);
+  background: linear-gradient(95deg, #03192de3, #001527d4 62%, #05132973);
+  border-left: 0.28em solid var(--race-cyan);
+}
+.rh-gap b {
+  color: #c7f7ff;
+  font-size: 1.075em;
+  letter-spacing: 0.025em;
+}
+.rh-gap strong {
+  font-size: 1.4em;
+  letter-spacing: 0.02em;
+}
+.rh-gap b,
+.rh-gap i,
+.rh-gap strong,
+.rh-gap em {
+  flex: none;
+}
+.rh-gap i {
+  display: grid;
+  place-items: center;
+  width: 1.24em;
+  height: 1.3em;
+  color: #cfedff;
+}
+.rh-gap i svg {
+  width: 1.28em;
+  height: 1.28em;
+}
+.rh-gap i[data-side='-1'] svg {
+  transform: rotate(50deg);
+}
+.rh-gap i[data-side='1'] svg {
+  transform: rotate(-50deg);
+}
+.rh-gap .rh-ahead {
+  transform: scaleY(-1);
+}
+.rh-gap span {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: auto;
+  font-size: 1.2em;
+  letter-spacing: 0.025em;
+  padding: 0 0.13em 0.1em 0.4em;
+  border-left: 0.27em solid var(--paint);
+  color: white;
+}
+.rh-gap em {
+  font-size: 1.075em;
+  color: #abf6ff;
+  letter-spacing: 0.03em;
+}
+.rh-gap em:empty {
+  display: none;
+}
+.rh-gap.rh-closing i,
+.rh-gap.rh-closing b,
+.rh-gap.rh-closing em {
+  color: var(--approach);
+}
+.rh-gap.rh-closing::before {
+  border-color: var(--approach);
+}
+.race-hud .rh-flank:not(.rh-near) {
+  background: linear-gradient(113deg, #fffad7 0 36%, #ffac25 41% 100%);
+  opacity: 0.96;
+  clip-path: polygon(88% 5%, 51% 48%, 99% 82%, 0 98%, 0 38%);
+}
+@media (max-width: 680px), (max-height: 540px) {
+  .rh-gap {
+    gap: 0.26em;
+    padding-right: 0.58em;
+    width: 15.75em;
+  }
+  .rh-gap b,
+  .rh-gap em {
+    font-size: 1.08em;
+  }
+}
+@media (max-width: 499px) and (min-height: 491px) {
+  .rh-gap {
+    top: calc(max(var(--inset-y), env(safe-area-inset-top)) + 4.1em);
+    height: 1.85em;
+  }
+}
+@media (max-width: 460px) and (max-height: 490px), (pointer: coarse) and (max-height: 490px) {
+  .race-hud.rh-targeted .rh-gap {
+    visibility: hidden;
+  }
+}
+@media (max-width: 460px) and (max-height: 490px) {
+  .race-hud .rh-gap {
+    visibility: hidden;
+  }
+}
+#hud:has(+ #pending:not([hidden])) .rh-gap {
+  visibility: hidden;
+}
+
+/* Short landscape views put attack warnings and race notices in the same
+   row. Preserve the interval and direction with a compact paint key. */
+@media (max-width: 610px) and (max-height: 490px), (min-width: 500px) and (max-width: 610px) {
+  .race-hud:has(.rh-notice span:not(:empty)) .rh-gap,
+  .race-hud.rh-targeted .rh-gap {
+    width: 11.4em;
+  }
+  .race-hud:has(.rh-notice span:not(:empty)) .rh-gap span,
+  .race-hud.rh-targeted .rh-gap span {
+    color: transparent;
+    text-shadow: none;
+    text-overflow: clip;
+    padding-left: 0;
+    max-width: 0;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 4/3) and (max-width: 650px) and (min-height: 491px) {
+  .race-hud .rh-flank {
+    left: 29vw;
+  }
+  .race-hud .rh-flank[data-part='nearRight'] {
+    left: auto;
+    right: 29vw;
+  }
+}

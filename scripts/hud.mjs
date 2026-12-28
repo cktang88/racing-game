@@ -12,8 +12,10 @@ const sizes = [
   [500, 640],
   [568, 320],
   [480, 320],
+  [502, 492],
   [526, 375],
   [560, 320],
+  [596, 569],
   [650, 500],
   [600, 700],
   [800, 500],
@@ -93,6 +95,7 @@ function setup() {
   race.time = 85.43
   for (const side of [1, -1])
     Object.assign(race.cars[side === 1 ? 1 : 2], { s: me.s - 2, x: me.x + side * 3 })
+  Object.assign(race.cars.find(c => c.rank === 7), { name: 'WMMMMMMMMMMMMM', boosting: true, s: me.s + 18 })
   const update = (mode = 'race', controller = false) => {
     $('pending').hidden = mode !== 'slow'
     $('pending').textContent = 'Connection slow · Controls delayed'
@@ -121,12 +124,14 @@ function inspect(touch) {
     update(mode, mode === 'pad')
     const visible = selector =>
       [...document.querySelectorAll(selector)].filter(el => el.checkVisibility({ visibilityProperty: true }))
+    if (mode === 'race' && innerWidth > 460 && !visible('.rh-gap').length) failures.push('race gap hidden')
+    if (mode === 'grid' && visible('.rh-gap').length) failures.push('grid gap visible')
     if (!!visible('.rh-threat').length !== (mode === 'alert')) failures.push(mode + ' rear approach state')
     if (visible('#touch button').length !== (touch ? 6 : 0)) failures.push(mode + ' pedal count')
     if (visible('.rh-flank').length !== (mode === 'grid' ? 0 : 2)) failures.push('blind side markers')
     const regions = []
     for (const el of visible(
-      '.rh-rank,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button'
+      '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button'
     )) {
       const name = el.id || el.dataset.part || el.classList[0] || el.parentNode.className
       const rect = el.getBoundingClientRect()

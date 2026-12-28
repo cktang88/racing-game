@@ -228,6 +228,18 @@ export function createWorld(canvas, gpu) {
     scene.add(showcase)
   }
   const tagLayer = document.getElementById('tags')
+  // Exclude the standings from world labels without reading layout in drive().
+  const standings = { x: 0, y: 0, w: 0, h: 0 }
+  const gapPanel = document.querySelector('.rh-gap')
+  if (gapPanel) {
+    const observer = new ResizeObserver(() => {
+      const { right, bottom } = gapPanel.getBoundingClientRect()
+      standings.x = standings.w = right / 2
+      standings.y = standings.h = bottom / 2
+    })
+    observer.observe(gapPanel)
+    observer.observe(tagLayer)
+  }
   function setup(race, id) {
     select(race.track)
     hazards?.dispose()
@@ -359,7 +371,10 @@ export function createWorld(canvas, gpu) {
         candidates.push({ x, y, gap, label })
       }
     }
-    if (candidates.length) stage.reserveSigns(camera, occupied, innerWidth, innerHeight)
+    if (candidates.length) {
+      if (standings.w) occupied.push(standings)
+      stage.reserveSigns(camera, occupied, innerWidth, innerHeight)
+    }
     candidates.sort((a, b) => a.gap - b.gap)
     for (const { x, y, gap, label } of candidates) {
       const w = Math.min(70, 14 + label.textContent.length * 4.6)
