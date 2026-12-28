@@ -38,6 +38,20 @@ test('gear display holds the ratio after a shift and resets on a new run', () =>
   assert.equal(ui.gear.textContent, '4')
 })
 
+test('direct drive stays in D even on the first frame after switching from a seven-speed', () => {
+  const dash = revCounter()
+  const ui = dialParts()
+  dash.update({ v: 73, model: 'estate' }, 12, ui)
+  assert.equal(ui.gear.textContent, '7')
+  dash.update({ v: 73, model: 'volt' }, 12.02, ui)
+  assert.equal(ui.gear.textContent, 'D')
+  dash.update({ v: 0, model: 'volt' }, 12.3, ui)
+  assert.equal(ui.gear.textContent, 'D')
+  assert.equal(ui.tick.transform, 'rotate(-112)')
+  dash.update({ v: 0, model: 'pack' }, 12.4, ui)
+  assert.equal(ui.gear.textContent, '1')
+})
+
 test('hover has a continuous gauge and no fictitious gear changes', () => {
   const dash = revCounter(),
     ui = dialParts()

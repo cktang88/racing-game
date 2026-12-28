@@ -19,7 +19,7 @@ export function revCounter() {
     lastTime = time
     const spec = specs[type]
     const rate = gearbox(car, spec, state, time, fresh)
-    const gear = type === 'hover' ? 'H' : String(1 + state.gear)
+    const gear = type === 'hover' ? 'H' : type === 'volt' ? 'D' : String(1 + state.gear)
     if (gear !== display.gear.textContent) display.gear.textContent = gear
     // The display covers idle to redline. It can update in steps smaller
     // than a screen pixel without rewriting the SVG on every tick.
