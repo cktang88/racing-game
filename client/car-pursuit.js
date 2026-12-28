@@ -359,7 +359,7 @@ function cove(m, s, fine) {
 
 // Deepen the same base colour under the rear clear coat. The break
 // in colour sits below the polished strip, independent of the wrap.
-function contrast(m, s) {
+function contrast(m, s, strip) {
   const { points, colors, lofts } = m.batches.get('paint')
   const start = lofts.find(l => l.deck === s).offset * 3
   for (let i = start; i < points.length; i += 3) {
@@ -368,7 +368,10 @@ function contrast(m, s) {
     if (z < -0.985) continue
     const threshold = y < 0.945 ? 0.087 + 0.565 * bend(y, 0.305, 0.872) : 0.67 - 0.384 * bend(y, 1.08, 1.235)
     const foot = bend(z, -1, -0.912) * (1 - bend(y, 0.278, 0.357 + 0.019 * z))
-    const dark = Math.max(foot, bend(z, threshold - 0.087, threshold + 0.066))
+    // Echo the primary colour around the lower edge of the radiator
+    // so it is visible in the chase camera with a clean deck.
+    const band = i >= strip.first && i < strip.end ? 1 - bend(abs(points[i]), 0.789, 0.956) : 0
+    const dark = Math.max(foot, bend(z, threshold - 0.087, threshold + 0.066)) * (1 - 0.96 * band)
     colors[i] *= 1 - 0.987 * dark
     colors[i + 1] *= 1 - 0.979 * dark
     colors[i + 2] *= 1 - 0.955 * dark
@@ -541,8 +544,8 @@ function body(m, s, fine, skin) {
   waist(m, s, fine)
   quarter(m, s, fine)
   face(m, s, fine, skin[0])
-  back(m, s, fine, skin.at(-1))
-  contrast(m, s)
+  const strip = back(m, s, fine, skin.at(-1))
+  contrast(m, s, strip)
 }
 
 export const pursuit = {

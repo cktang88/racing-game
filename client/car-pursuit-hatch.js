@@ -143,9 +143,26 @@ function shoulder(m, s, fine, edge, rows) {
     ]
   }
   const ribs = rows.map(panel)
+  // Roll both buttresses down into the rear deck. Turn the last
+  // normal through the seam instead of closing it with a flat end.
+  const last = ribs.at(-1)
+  const rail = [1.917, 1.965, 2.006, 2.052]
+  for (const z of rail) {
+    const u = bend(z, 1.833, 2.06)
+    ribs.push(
+      last.map(([x, y], i) => {
+        const v = i / 8
+        const w = Math.abs(x) + 0.049 * u * v
+        const floor = upper(s, w, z, fine, -0.015)[1]
+        return p(w, mix(y, floor, u) - 0.013 * u * (1 - v), z)
+      })
+    )
+  }
   m.patch('paint', ribs, carbon, true)
-  const end = ribs.at(-1)
-  fan(m, 'trim', end, shift(end[0], 0, -0.08, 0.014), deep)
+  const inner = ribs
+    .slice(-5)
+    .map(r => [r[0], shift(r[0], -0.009 * s, -0.009, 0.001), shift(r[0], -0.059 * s, -0.073, 0)])
+  m.patch('trim', inner, deep)
   // Turned filler on the left shoulder, tilted to follow the fixed
   // quarter alongside the driver's head. The radial rows share their
   // end points, down to the chamfer inside the black rubber seal.
