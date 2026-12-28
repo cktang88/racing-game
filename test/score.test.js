@@ -318,6 +318,14 @@ for (const [name, second, offset, bar] of [
     assert.ok(Math.abs(first.until - mid.at + mid.offset - mid.loopEnd) < 1e-8)
     score.sync(true, false, 0.7)
     assert.equal(mid.output.gain.at, first.until)
+    // The shot before the downbeat reads the last 85 ms of the incoming
+    // loop. A frame inside that splice must not schedule the final theme.
+    for (let i = -1; i <= 12; i++) {
+      ctx.currentTime = mid.at + i / 120
+      score.drive(0.39)
+    }
+    assert.equal(sources.length, 2)
+    assert.equal(mid.until, undefined)
     first.onended()
     ctx.currentTime = first.until + 43
     score.drive(0.55)

@@ -92,6 +92,15 @@ try {
           await stop
           player.drive(fraction)
           if (fraction === 0.2) await ready(2)
+          if (fraction === 0.39 && voices[1]) {
+            // Visit the actual 85 ms crossfade. Sampling only at lap
+            // milestones can miss a return scheduled one bar after entry.
+            const splice = ctx.suspend(voices[1].at + 0.04)
+            await ctx.resume()
+            await splice
+            player.drive(ctx.currentTime / secs)
+            if (voices.length !== 2) throw Error(name + ' cut the middle song during its opening beat')
+          }
           await ctx.resume()
         }
         const pcm = await render
@@ -124,6 +133,7 @@ try {
     console.log(JSON.stringify(result))
     assert.deepEqual(errors, [])
     assert.equal(result.voices.length, 3)
+    assert.ok(result.voices[2].at - result.voices[1].at > 0.3 * (process.env.TIME || 206))
     assert.ok(result.longest <= 2)
     assert.ok(result.peak < 0.38 && result.peak > 0.05)
     assert.ok(result.joins.every(j => j.silent < 3 && j.db > -36))

@@ -18,6 +18,7 @@ const sets = {
   Cinder: { middle: 'Heatline', bar: 1.6, returnAt: 44.8 },
   Nightshift: { middle: 'Afterimage', bar: 240 / 172, returnAt: (36 * 240) / 172 }
 }
+const preroll = 0.085
 const track = name => ({ name, offset: 0, run: 0 })
 const url = song => asset('/' + song.name + '.mp3')
 
@@ -207,7 +208,7 @@ export function createScore() {
       return
     }
     const replay = live?.song.name === song.name
-    const duration = downbeat ? 0.085 : live && !replay ? 0.24 : 0.033
+    const duration = downbeat ? preroll : live && !replay ? 0.24 : 0.033
     const output = ctx.createGain()
     output.gain.value = 0
     output.connect(ctx.destination)
@@ -335,11 +336,13 @@ export function createScore() {
       if (!middle.loop || middle.loop.intro) return
     }
     const now = ctx.currentTime
+    // The incoming middle song starts just before the end of its loop.
+    // Wait for the downbeat before checking whether that loop is over.
+    if (now <= live.began + (stint ? preroll : 0)) return
     const at = position(live, now)
     const minimum = stint ? 0.8 : 0.38
     const remaining = live.loop.end - at
     if (progress < minimum && remaining > 2 * set.bar) return
-    if (now < live.began) return
     // Choose the last complete bar if we're near the join. Otherwise
     // schedule the transition one musical bar ahead at most.
     const wait = Math.ceil((at + 0.14) / set.bar) * set.bar - at
