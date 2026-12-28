@@ -112,3 +112,28 @@ test('Flat pickup and boost lanes clear the nearest tire stack', () => {
     }
   }
 })
+
+test('the Caldera start offers a clean jump from any pickup and a second strip past the left edge', () => {
+  const track = TRACKS.caldera
+  const first = makePickups(track).slice(0, 3)
+  const jump = track.ramps[0]
+  const strip = track.pads[1]
+  assert.ok(first.every(p => p.s < jump.s && jump.s < strip.s))
+  for (const pickup of first) {
+    for (const model of drivers) {
+      for (const v of [47, 55, 65, 77, 84]) {
+        for (const dx of [-0.9, 0, 0.9]) {
+          for (const target of pickup.x <= 0 ? [jump, strip] : [jump]) {
+            const run = sequence(track, pickup, target, { model, v, dx })
+            const at = context(track, target.s, run) + ' from ' + pickup.type + ' at ' + dx + ' m'
+            assert.equal(run.pickup?.type, pickup.type, at)
+            assert.equal(run.air.length, Number(target === jump), at)
+            assert.equal(hits(run, strip.s), target === strip, at)
+            assert.equal(run.mud || run.rail, false, at)
+            assert.deepEqual(run.impacts, [], at)
+          }
+        }
+      }
+    }
+  }
+})

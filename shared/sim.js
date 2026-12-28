@@ -189,7 +189,15 @@ export function predictCar(car, input = {}, dt = DT, context) {
   car.oil = decay(car.oil || 0, dt)
   const onRail = onBoundary(car, track)
   car.drifting =
-    !!input.drift && !onRail && !car.air && !car.hit && !car.braking && car.v > 22 && k * steer > 0.004
+    !!input.drift &&
+    !onRail &&
+    !car.air &&
+    !car.hit &&
+    !car.braking &&
+    car.v > 22 &&
+    // A partial turn can hold a broad arc. Keep the original tight-turn
+    // threshold and straight cutoff. Releasing the stick ends the drift.
+    (k * steer > 0.004 || (Math.abs(k) > 0.004 && Math.sign(k) * steer >= 0.36))
   const flow = car.power === 'flow'
   if (flow) car.active = car.drifting
   const release =
