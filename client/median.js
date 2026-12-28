@@ -15,7 +15,7 @@ export function medianProfile(cut, s) {
   }
 }
 
-export function medianBand(strip, section, mat, a, b, h1, h2, size = 8, part) {
+export function medianBand(strip, section, mat, a, b, h1, h2, size = 8, part, panel, baseHeight = 0.54) {
   const { start, end, route, cut, edge } = section
   const side = route ? -cut.side : cut.side
   const repeat = Math.max(1, Math.round((route ? cut.length : end - start) / size))
@@ -34,10 +34,10 @@ export function medianBand(strip, section, mat, a, b, h1, h2, size = 8, part) {
     const { stripe, shoe, rail } = medianProfile(cut, s)
     if (part === 'stripe') return 0.009 + (h - 0.009) * stripe
     if (part === 'shoe') return 0.024 + (h - 0.024) * shoe
-    const y = 0.024 + (0.54 - 0.024) * shoe
-    return y + (h - 0.54) * rail
+    const y = 0.024 + (baseHeight - 0.024) * shoe
+    return y + (h - baseHeight) * rail
   }
-  strip(mat, left, right, height(h1), height(h2), start, end, repeat, 0.85, route)
+  strip(mat, left, right, height(h1), height(h2), start, end, repeat, 0.85, route, false, panel)
 }
 
 // Decal on the shared deck leading up to the route decision.

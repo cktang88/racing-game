@@ -21,7 +21,8 @@ export function ribbons(scene, track) {
     repeats = 1,
     step = 1.5,
     route = 0,
-    road = false
+    road = false,
+    panel
   ) {
     if (!batches.has(material))
       batches.set(material, { pos: [], uv: [], wear: [], index: [], color: [], ends: [] })
@@ -67,7 +68,7 @@ export function ribbons(scene, track) {
             shade *= 0.38 + 0.62 * Math.min(1, Math.max(0, Math.abs(s - 729) - 6) / 21)
           if (track.id === 'caldera' && route === 1) shade *= 1 - 0.69 * Math.sin(t * Math.PI) ** 4
           color.push(shade, shade, shade)
-        } else uv.push(u, t * repeats)
+        } else uv.push(panel ? panel[j] : u, t * repeats)
         if (j < across && i < n) {
           const a = k + j,
             b = a + across + 1

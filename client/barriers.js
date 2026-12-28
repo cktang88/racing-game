@@ -1,0 +1,122 @@
+// The same profiles drive the road ribbons and the supports. Local x grows
+// toward the verge. Wall heights are measured from the road deck in metres.
+import * as T from 'three'
+
+const grid = {
+  wall: 0.545,
+  top: 0.8,
+  leg: 0.17,
+  pitch: 4.7,
+  colour: 0xdde4ea,
+  lens: 0xffbd47
+}
+
+const profiles = {
+  lido: [
+    grid,
+    // Random rubble parapet with a flared limestone coping.
+    { wall: 0.71, top: 0.82, leg: 0.39, pitch: 6.25, colour: 0xddc8a2, lens: 0xffe795, coping: true },
+    // Painted steel at the water's edge. The gaps give a view of the boats.
+    { wall: 0.32, top: 0.91, leg: 0.18, pitch: 3.15, colour: 0xd9edf2, lens: 0xff6035, twin: true },
+    { wall: 0.455, top: 0.95, leg: 0.12, pitch: 2.5, colour: 0x24554c, lens: 0xffde85, twin: true }
+  ],
+  caldera: [
+    grid,
+    { wall: 0.62, top: 0.91, leg: 0.16, pitch: 3.55, colour: 0x755e54, lens: 0xffc045, beam: true },
+    { wall: 0.215, top: 0.735, leg: 0.13, pitch: 4.2, colour: 0xf0e8cf, lens: 0x62deda, cable: true },
+    { wall: 0.245, top: 0.835, leg: 0.19, pitch: 3.45, colour: 0x874932, lens: 0xffce7f, beam: true }
+  ],
+  nami: [
+    { ...grid, lens: 0xff3d7b },
+    { wall: 0.59, top: 0.83, leg: 0.22, pitch: 3.75, colour: 0xff6425, lens: 0xffc966, beam: true },
+    { wall: 0.41, top: 0.93, leg: 0.135, pitch: 2.85, colour: 0xc3e4ec, lens: 0x7cffff, twin: true },
+    { wall: 0.36, top: 0.85, leg: 0.185, pitch: 3.2, colour: 0xe52a51, lens: 0xff9eab, twin: true }
+  ]
+}
+
+export const railProfile = (track, rail) => profiles[track.id][rail]
+export const railPath = (id, component) => '/road/' + id + '-rail-' + component + '.webp'
+
+// The atlas runs parallel to the road and repeats along its entire height.
+// Keep ten to twelve texels of copied margin at each side for mip filtering.
+const panel = (kind, from, to) => [(kind * 320 + from) / 1280, (kind * 320 + to) / 1280]
+const panels = Array.from({ length: 4 }, (_, i) => ({
+  wall: panel(i, 12, 156),
+  kerb: panel(i, 178, 246),
+  cap: panel(i, 266, 310)
+}))
+export function crashRail(track, loader, light) {
+  const wet = track.id === 'nami'
+  const tile = part => {
+    const t = loader.load(railPath(track.id, part))
+    t.wrapT = T.RepeatWrapping
+    t.anisotropy = light ? 2 : 6
+    return t
+  }
+  const map = tile('diff')
+  map.colorSpace = T.SRGBColorSpace
+  const name = wet ? 'Nami barrier' : 'Crash rail'
+  const common = {
+    name,
+    map,
+    side: T.DoubleSide,
+    emissiveMap: map,
+    emissive: new T.Color().setScalar(wet ? 0.052 : 0.036)
+  }
+  if (light && !wet) return new T.MeshLambertMaterial(common)
+  const packed = tile('orm')
+  return new T.MeshStandardMaterial({
+    ...common,
+    metalness: 1,
+    roughness: wet ? 0.78 : 1,
+    aoMap: packed,
+    aoMapIntensity: 0.72,
+    roughnessMap: packed,
+    metalnessMap: packed,
+    normalMap: tile('normal'),
+    normalScale: new T.Vector2(0.83, 0.83)
+  })
+}
+
+// Each panel is submitted to one indexed mesh, including on shortcuts.
+// The retaining shoe and rail use independent tapers at the two junctions.
+export function railing(track, section, band, mat, trim, taper) {
+  const { rail, route } = section
+  const { wall, top, cable, coping, beam, twin } = railProfile(track, rail)
+  const skin = panels[rail]
+  const rib = (a, b, y, z, size = 5.7, type = 'rail') => band(mat, a, b, y, z, size, type, skin.cap)
+  band(mat, route ? -0.34 : -0.57, 0.025, 0.018, 0.07, 3.56, 'stripe', skin.kerb)
+  band(mat, 0.05, 0.115, 0.04, wall, 8.4, 'shoe', skin.wall)
+  rib(0.115, 0.51, wall, wall - 0.008, 4.2, 'shoe')
+  if (coping) {
+    rib(0.061, 0.058, wall - 0.02, top - 0.036, 3.15)
+    rib(0.058, 0.087, top - 0.036, top, 3.15)
+    rib(0.087, 0.519, top, top - 0.016, 3.15)
+  } else if (cable) {
+    for (const z of [wall + 0.15, wall + 0.315, top]) {
+      rib(0.275, 0.275, z - 0.035, z)
+      rib(0.275, 0.312, z, z - 0.01)
+    }
+  } else if (beam) {
+    // Double corrugation of a pressed steel W-beam. The folds are actual
+    // geometry so the two highlights move independently during a turn.
+    const low = Math.max(wall + 0.036, top - 0.332)
+    let x = 0.26
+    for (let i = 0; i < 4; i++) {
+      const next = i % 2 ? 0.26 : 0.103
+      rib(x, next, low + ((top - low) * i) / 4, low + ((top - low) * (i + 1)) / 4)
+      x = next
+    }
+    rib(x, 0.44, top, top - 0.022)
+  } else {
+    if (twin) {
+      const y = (wall + top) / 2
+      rib(0.235, 0.235, y - 0.05, y + 0.019)
+      rib(0.235, 0.303, y + 0.019, y + 0.011)
+    }
+    rib(0.235, 0.235, top - (twin ? 0.087 : 0.175), top - 0.02)
+    rib(0.235, 0.271, top - 0.02, top)
+    rib(0.271, 0.467, top, top - 0.013)
+  }
+  if (track.id === 'nami' || taper) band(trim, 0.083, 0.096, wall - 0.071, wall - 0.034, 8, 'shoe')
+}

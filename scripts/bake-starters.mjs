@@ -4,6 +4,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { tilesFor, scanPath } from '../client/districts.js'
+import { railPath } from '../client/barriers.js'
 import { previewServer } from './render-server.mjs'
 
 const server = previewServer()
@@ -27,6 +28,7 @@ try {
       for (const file of await readdir('public/road')) {
         if (file.startsWith('aggregate') || file.startsWith(loose + '-')) paths.push('/road/' + file)
       }
+    for (const component of ['diff', 'orm', 'normal']) paths.push(railPath(id, component))
     for (const tile of tilesFor(id))
       for (const part of ['diff', 'orm', 'normal']) paths.push(scanPath(tile, part))
     const maps = await page.evaluate(async paths => {

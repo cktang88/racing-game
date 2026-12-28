@@ -69,3 +69,17 @@ The decks use [CC0 scans from Poly Haven](https://polyhaven.com/license). Each r
 To rebuild them, use the asset identifiers in `client/districts.js` and get the JPEGs from `https://api.polyhaven.com/files/<asset>`. Save the three maps as `<asset>_Diffuse.jpg`, `<asset>_arm.jpg` and `<asset>_nor_gl.jpg` in one directory. Run `node scripts/bake-surfaces.mjs /path/to/directory` with ImageMagick 7, then `node scripts/bake-starters.mjs`.
 
 Each material has a single mesh per circuit. All three tile layers follow the distance travelled on that road, including the inside shortcuts. The unique tyre marks use race distance instead, so lighting and rubber stay in place over district boundaries. Nami retains the wet road film and the underlying drain pattern across surfaces.
+
+## Parapets, cables and crash beams
+
+All four profiles on a circuit use one indexed mesh for the coloured faces, coping, kerbs and rails. The bolts, shadows around panel edges, roughness, metal and bump relief live on registered strips. Separate silver and reflective posts use near-field instances. Cable, W-beam and double-rail gaps are open to the view beyond them. At a fork the anti-scrape shoe and upper rails lower at different rates to keep both bumpers clear.
+
+| Location | Roadside reference | Detail checked at speed |
+| --- | --- | --- |
+| Lido cliff | [Amalfi Drive](https://en.wikipedia.org/wiki/Amalfi_Drive) | Mortared stone retains the drop. Pale projecting coping keeps the line visible in shadow. |
+| Lido marina and market | [Balusters](https://en.wikipedia.org/wiki/Baluster), [painted tile](https://en.wikipedia.org/wiki/Azulejo) | Yacht-blue stripes and white twin rails give way to bronze caps and green floral bands. |
+| Caldera works | [Traffic barriers](https://en.wikipedia.org/wiki/Traffic_barrier), [ore transports](https://en.wikipedia.org/wiki/Open-pit_mining) | The two folds cast changing specular bands on the steel and the hazard paint sits below them. |
+| Caldera salt | [Bonneville Speedway](https://en.wikipedia.org/wiki/Bonneville_Speedway) | A white toe board and three low cables leave the pale horizon visible. |
+| Nami dry dock and expressway | [Port of Yokohama](https://en.wikipedia.org/wiki/Port_of_Yokohama), [Shuto Expressway](https://en.wikipedia.org/wiki/Shuto_Expressway) | Orange bumpers at the docks, cream wave inlay on the open viaduct and red lacquer in the shopping arcades all accept local light. |
+
+`node scripts/bake-rails.mjs` uses three CC0 scans already in the build. [Rock Wall 04](https://polyhaven.com/a/rock_wall_04) by Charlotte Baglioni and Dario Barresi, [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) by Rob Tuytel and [Chipped Concrete](https://polyhaven.com/a/chipped_concrete) by Amal Kumar supply the surface grain. Dimensions and motifs are drawn in the baker. After rebaking run `node scripts/bake-starters.mjs` so each circuit gets fresh fallback images.

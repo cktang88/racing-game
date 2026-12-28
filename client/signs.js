@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { sightlines } from './sightlines.js'
+import { railProfile } from './barriers.js'
+import { splitStreets } from './districts.js'
 import { texture } from './textures.js'
 import { medianProfile } from './median.js'
 import { attenuators } from './attenuators.js'
@@ -35,18 +37,28 @@ export function signs(scene, track) {
   }
   const legs = (mat, s, x, h, d, route) => prop(mat, s, x, h / 2, d, h, d, 0, 0, route)
   const navy = colorMat('#172334'),
-    silver = colorMat('#dde4ea')
-  const reflectors = new T.MeshBasicMaterial({ color: night ? '#ff3d7b' : '#ffbd47' })
-  for (const { edge, divider, cut, start, end, route } of roadSections(track)) {
+    uprights = colorMat('#ffffff')
+  const reflectors = new T.MeshBasicMaterial()
+  const steel = [],
+    lenses = []
+  for (const { rail, edge, divider, cut, start, end, route } of splitStreets(track, roadSections(track))) {
+    const { pitch, top, colour, lens, leg, coping } = railProfile(track, rail)
+    const post = new T.Color(colour)
+    const glow = new T.Color(lens).multiplyScalar(night ? 1.91 : 1.04)
+    const count = Math.ceil((end - start) / pitch)
     for (const side of [-1, 1]) {
-      const offset = edge(side, 0.36)
-      for (let s = start; s < end; s += 4.7) {
+      const offset = edge(side, coping ? 0.27 : 0.34)
+      for (let i = 0; i < count; i++) {
+        const s = start + ((end - start) * i) / count
         const median = divider(side)
         if (median && medianProfile(cut, s).rail < 0.96) continue
         const x = typeof offset === 'number' ? offset : offset(s)
-        const width = median ? Math.min(0.17, dividerRoom(cut, s) * 0.25) : 0.17
-        prop(silver, s, x, 0.395, width, 0.79, 0.17, 0, 0, route)
-        prop(reflectors, s, x, 0.78, width * 0.82, 0.09, 0.16, 0, 0, route)
+        const width = median ? Math.min(leg, dividerRoom(cut, s) * 0.25) : leg
+        const height = top + (coping ? 0.1 : 0.045)
+        prop(uprights, s, x, height / 2, width, height, leg, 0, 0, route)
+        steel.push(post)
+        prop(reflectors, s, x - 0.018 * side, height - 0.03, width * 1.05, 0.078, leg + 0.02, 0, 0, route)
+        lenses.push(glow)
       }
     }
   }
@@ -87,7 +99,9 @@ export function signs(scene, track) {
   }
   for (const [mat, matrices] of batches) {
     const mesh = new T.InstancedMesh(new T.BoxGeometry(), mat, matrices.length)
-    cull.push(nearbyInstances(mesh, matrices, mat === reflectors ? 158 : 245))
+    const tints = mat === reflectors ? lenses : mat === uprights ? steel : null
+    if (tints) mesh.setColorAt(0, tints[0])
+    cull.push(nearbyInstances(mesh, matrices, mat === reflectors ? 158 : 245, tints))
     mesh.castShadow = mat === navy
     scene.add(mesh)
   }
