@@ -5,7 +5,7 @@ import { LAPS } from '../shared/tuning.js'
 import { trackFor } from '../shared/track.js'
 import { createRace } from '../shared/sim.js'
 import { chaseCamera } from '../client/chase-camera.js'
-import { onCourse } from '../client/run-out.js'
+import { onCourse, trafficLaps } from '../client/run-out.js'
 import { wetReflections } from '../client/wet-reflections.js'
 import { wetMirrors } from '../client/wet-mirrors.js'
 import { wetWeather } from '../client/wet-weather.js'
@@ -58,4 +58,18 @@ test('a retired car on the next lap contributes no puddle image, tail streak, he
   rival.finish = null
   const pack = draw([me, rival])
   assert.ok(pack.every((n, i) => n > solo[i]))
+})
+
+test('lapping marks compare race distance, including both sides of the line and a replay focus change', () => {
+  for (const id of ['lido', 'caldera', 'nami']) {
+    const course = trackFor(id)
+    for (const metres of [-22, -3, 0, 0.4, 25, 55]) {
+      const focus = { s: course.length * 2 - 4 }
+      for (const delta of [-2, -1, 0, 1, 2]) {
+        const other = { s: focus.s + metres + delta * course.length }
+        assert.equal(trafficLaps(other, focus, course, course.gap(other.s - focus.s)), delta)
+        assert.equal(trafficLaps(focus, other, course, course.gap(focus.s - other.s)), -delta || 0)
+      }
+    }
+  }
 })

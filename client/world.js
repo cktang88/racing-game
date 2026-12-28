@@ -9,7 +9,7 @@ import { tireEffects } from './effects.js'
 import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
 import * as T from 'three'
 import { trackFor } from '../shared/track.js'
-import { onCourse } from './run-out.js'
+import { onCourse, trafficLaps } from './run-out.js'
 import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
 import { traffic } from './traffic.js'
@@ -371,7 +371,7 @@ export function createWorld(canvas, gpu) {
         const x = (temp.x + 1) * innerWidth * 0.5,
           y = (1 - temp.y) * innerHeight * 0.5 - 22
         if (temp.z > 1 || y < 55 || y > innerHeight * 0.72 || x < 0 || x > innerWidth) continue
-        candidates.push({ x, y, gap, label })
+        candidates.push({ x, y, gap, label, laps: trafficLaps(c, me, track, gap) })
       }
     }
     if (candidates.length) {
@@ -379,13 +379,17 @@ export function createWorld(canvas, gpu) {
       stage.reserveSigns(camera, occupied, innerWidth, innerHeight)
     }
     candidates.sort((a, b) => a.gap - b.gap)
-    for (const { x, y, gap, label } of candidates) {
-      const w = Math.min(70, 14 + label.textContent.length * 4.6)
+    for (const { x, y, gap, label, laps } of candidates) {
+      const w = Math.min(70, 14 + label.textContent.length * 4.6) + (laps ? 23 : 0)
       const center = Math.max(w + 5, Math.min(innerWidth - w - 5, x))
       const middle = y + 11
       if (occupied.some(o => Math.abs(o.x - center) < o.w + w + 4 && Math.abs(o.y - middle) < o.h + 14))
         continue
       occupied.push({ x: center, y: middle, w, h: 12 })
+      if (laps) {
+        const value = (laps < 0 ? '−' : '+') + Math.abs(laps) + (Math.abs(laps) === 1 ? ' LAP' : ' LAPS')
+        if (label.dataset.gap !== value) label.dataset.gap = value
+      } else if (label.hasAttribute('data-gap')) delete label.dataset.gap
       label.hidden = false
       label.style.maxWidth = 2 * w + 'px'
       label.style.transform = 'translate(' + center + 'px,' + y + 'px) translateX(-50%)'

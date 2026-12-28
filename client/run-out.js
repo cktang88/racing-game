@@ -7,3 +7,10 @@ export function onCourse(car, focus, track) {
   if (car.finish == null || car === focus || (car.id != null && car.id === focus.id)) return true
   return car.s - focus.s < 210 && car.s < track.length * LAPS + 150
 }
+
+// A driver just over the start line can be inches ahead, even on a
+// different displayed lap. Subtract the actual road gap before counting
+// circuits. This also works in reverse when watching a rival in replay.
+export function trafficLaps(car, focus, track, gap) {
+  return Math.round((car.s - focus.s - gap) / track.length) || 0
+}

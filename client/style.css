@@ -112,6 +112,16 @@ progress {
   font-size: 14px;
   white-space: nowrap;
 }
+#tags span[data-gap]::before {
+  content: attr(data-gap);
+  display: inline-block;
+  margin: -3px 7px -3px -9px;
+  padding: 0 6px;
+  background: #b9ebfa;
+  color: #0a192d;
+  font: italic 900 13px / 23px var(--sport);
+  letter-spacing: 0.02em;
+}
 #wash {
   background:
     linear-gradient(90deg, #051322d6, #06132483 24%, transparent 54%),
