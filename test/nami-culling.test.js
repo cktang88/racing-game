@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { shipyard } from '../client/nami-batch.js'
 
-test('Nami compacts district indices for both renderer conventions, retaining entire visible triangles', t => {
+function district(t) {
   const doc = globalThis.document
   const path = globalThis.Path2D
   t.after(() => {
@@ -16,7 +16,11 @@ test('Nami compacts district indices for both renderer conventions, retaining en
   globalThis.document = { createElement: () => ({ getContext: () => brush }) }
   globalThis.Path2D = class {}
   const scene = new T.Group()
-  const yard = shipyard(scene)
+  return { scene, yard: shipyard(scene) }
+}
+
+test('Nami compacts district indices for both renderer conventions, retaining entire visible triangles', t => {
+  const { scene, yard } = district(t)
   // End caps with an odd number of facets straddle consecutive cells.
   for (const side of [-1, 1]) {
     for (let i = 0; i < 44; i++) yard.drum([Math.sin(i) * 2, -1, side * (i + 10)], 0.24, 2, 0.18, 0xffffff, 7)
@@ -54,4 +58,35 @@ test('Nami compacts district indices for both renderer conventions, retaining en
   update(1.8)
   assert.equal(mesh.visible, true)
   assert.deepEqual(g.index.array, full)
+})
+
+test('Static districts share draws and keep independent visibility cells', t => {
+  const { scene, yard } = district(t)
+  for (const [name, x] of [
+    ['Nanko yards', 0],
+    ['Aonagi terminal', 200],
+    ['Nanko block lift', -200]
+  ]) {
+    yard.zone(name)
+    // 17 boxes span one complete cell and a partial second cell.
+    for (let i = 0; i < 17; i++) yard.box([x, 0, -21 - i], 1, 1, 1, 0xffffff)
+    yard.panel([x, 0, -20], 4, 3, 0, 'city', [0, 0, 1, 1])
+  }
+  const update = yard.finish()
+  const camera = new T.PerspectiveCamera(51, 16 / 9, 0.12, 720)
+  assert.equal(scene.children.length, 2)
+  const steel = scene.children.find(o => o.name.endsWith(' steel'))
+  const windows = scene.children.find(o => o.name.endsWith(' city'))
+  assert.equal(windows.geometry.attributes.position.count, 3 * 4)
+  assert.ok(steel.geometry.index.array instanceof Uint16Array)
+  for (const x of [0, -200, 200]) {
+    camera.position.x = x
+    update(1, camera)
+    const g = steel.geometry
+    assert.equal(g.drawRange.count, 17 * 36)
+    for (let i = 0; i < g.drawRange.count; i++)
+      assert.ok(Math.abs(g.attributes.position.getX(g.index.getX(i)) - x) <= 0.51)
+  }
+  update(1)
+  assert.equal(steel.geometry.drawRange.count, 3 * 17 * 36)
 })

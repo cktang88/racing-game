@@ -60,6 +60,8 @@ function makeBatch(finish) {
   let count = 0,
     indices = 0
   let pos, normal, tex, color, index
+  const breaks = []
+  let part
   const a = new T.Vector3(),
     ab = new T.Vector3(),
     ac = new T.Vector3()
@@ -76,7 +78,11 @@ function makeBatch(finish) {
     color = expand(color, 3)
     index = expand(index, 3, capacity > 65536 ? Uint32Array : Uint16Array)
   }
-  function polygon(points, paint, uv, shade) {
+  function polygon(points, paint, uv, shade, zone) {
+    if (zone !== part) {
+      if (indices) breaks.push(indices)
+      part = zone
+    }
     // The top index of a 16-bit buffer is reserved for primitive restart.
     if (count + points.length >= capacity) grow()
     // Separate vertices on each polygon keep steel corners sharp. One
@@ -119,11 +125,33 @@ function makeBatch(finish) {
     geometry.computeBoundingSphere()
     return geometry
   }
-  return { polygon, build, finish }
+  return { polygon, build, finish, breaks }
 }
 
-// Merge each district, splitting only where a whole area is likely to
-// disappear behind the camera. No per-lamp lights, materials or draw calls.
+// Pack static structures with shared surfaces into 16-bit index buffers.
+// Keep moving vehicles and quay occluders independent. Promenade holds
+// the three districts with the shorter draw distance.
+const groups = {
+  __proto__: null,
+  'Outer wharves': 'Skyline',
+  'South bank': 'Skyline',
+  Canal: 'Skyline',
+  'Mirror Bridge': 'North bank',
+  'Lantern Tower': 'North bank',
+  'Harbour wheel': 'North bank',
+  'North Market flyover': 'North bank',
+  Theatre: 'North bank',
+  'Nanko yards': 'Drydock',
+  'Nanko block lift': 'Drydock',
+  'Aonagi terminal': 'Drydock',
+  'Pier One': 'Drydock',
+  'East Port furnace': 'East Port',
+  'East Port steelworks': 'East Port',
+  'Moon Lane': 'Promenade',
+  'Pier town': 'Promenade',
+  'Star carp': 'Promenade'
+}
+
 export function shipyard(group) {
   const sheets = harborMaps()
   // The merged meshes run for hundreds of metres. Cull contiguous groups
@@ -175,9 +203,10 @@ export function shipyard(group) {
   const rigs = new Map()
   function zone(name, detail = false) {
     district = name
+    const batch = groups[name] ?? name
     if (detail) {
-      near.add(name + ' steel')
-      near.add(name + ' flat')
+      near.add(batch + ' steel')
+      near.add(batch + ' flat')
     }
   }
   // Build in local coordinates and transform once for the lighting bake.
@@ -200,14 +229,20 @@ export function shipyard(group) {
     rigs.set(name + ' flat', rig)
   }
   function face(points, rgb, finish = 'steel', uv = full, shade = 1, intensity = 1) {
-    const key = (finish === 'steel' || finish === 'flat' || finish === 'city' ? district + ' ' : '') + finish
+    const area =
+      finish === 'steel' || finish === 'flat'
+        ? (groups[district] ?? district)
+        : finish === 'city'
+          ? 'Windows'
+          : null
+    const key = area ? area + ' ' + finish : finish
     let data = buckets.get(key)
     if (!data) {
       data = makeBatch(finish)
       buckets.set(key, data)
     }
     paint.set(rgb).multiplyScalar(intensity)
-    data.polygon(points, paint, uv, shade)
+    data.polygon(points, paint, uv, shade, area ? district : null)
   }
   // The ring is clockwise from above in x/z space. Faces have separate
   // normals and slightly darker bottom edges to suggest contact shadows.
@@ -324,8 +359,12 @@ export function shipyard(group) {
         animated.push({ mesh, move: rig.animate })
       } else if (n > 1200) {
         const ends = []
-        for (let i = 360; i < n; i += 360) ends.push(i)
-        ends.push(n)
+        let start = 0
+        for (const end of [...b.breaks, n]) {
+          for (let i = start + 360; i < end; i += 360) ends.push(i)
+          ends.push(end)
+          start = end
+        }
         const visibility = near.has(name) ? visible : skyline
         visibility.register(mesh, ends)
       }

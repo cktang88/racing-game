@@ -87,7 +87,7 @@ node --test test/nami-lettering.test.js
 Run from the repository root with the game dependencies installed. The optional time in seconds selects the pose of the train, ferry and wheel for the clearance pass.
 
 ```sh
-node --test test/nami-*.test.js test/road-culling.test.js test/visibility-depth.test.js test/quay.test.js
+node --test test/nami-*.test.js test/index-uploads.test.js test/road-culling.test.js test/visibility-depth.test.js test/quay.test.js
 node scripts/nami-geometry.mjs 7
 ```
 
@@ -101,8 +101,12 @@ The final pass advances the camera at 62 m/s and takes a 16∶9 chase view every
 
 | Visible scenery | Median | 95th percentile |    Peak |
 | --------------- | -----: | --------------: | ------: |
-| Triangles       | 67,611 |         175,452 | 233,675 |
-| Batches         |     29 |              63 |      72 |
+| Triangles       | 67,611 |         175,405 | 233,675 |
+| Batches         |     21 |              36 |      39 |
+
+Static districts now share meshes where they use the same finish and viewing distance. The renderer keeps each district’s cell boundaries. The moving train, ferry and wheel cabins keep their own transforms and visibility checks. The shared index compactor moves only the cells whose visible offsets change, folds pending writes into a single range and trims hidden tails without another upload. The same sweep previously drew 29 batches at the median and 72 at the peak.
+
+With seven rivals staged on the road at 613 m, this reduced WebGL draws for the entire frame from 410 to 380. At 2402 m it cut 354 draws to 321. A separate check compared the visible index ranges of the scenery and wet asphalt against the actual contents of the GPU buffers at nine positions on both WebGL and WebGPU. All 36 runs matched. At 607 × 341 pixels, seven of the nine WebGL pairs were pixel-identical. The largest WebGPU change above three levels in any 8-bit channel affected 415 of 206,987 pixels, including highlights and a puff of tyre smoke. These are software-renderer checks.
 
 Clipping every district beyond 470 m punched small holes in the skyline. The renderer now keeps the silhouettes of buildings and bridges at full viewing distance. Only selected street details use the shorter range. Non-perspective capture cameras retain the full scene.
 
