@@ -1,7 +1,8 @@
 // A repeatable local transport check. No production server or existing rooms.
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { monitorEventLoopDelay } from 'node:perf_hooks'
+import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks'
+import { crc32 } from 'node:zlib'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { WebSocket } from 'ws'
 import { connectRaces } from '../server/rooms.js'
@@ -11,8 +12,36 @@ import assert from 'node:assert/strict'
 
 const sample = 200
 const isolated = process.argv.includes('--isolated')
+const probes = process.argv.includes('--probes')
+const roomFlag = process.argv.indexOf('--rooms')
+const rooms = roomFlag < 0 ? 1 : Number(process.argv[roomFlag + 1])
+assert(Number.isInteger(rooms) && rooms >= 1 && rooms <= 8, '--rooms needs a count from 1 to 8')
+assert(!probes || isolated, '--probes needs --isolated')
+const tracks = ['lido', 'nami', 'caldera']
 const server = isMainThread && createServer()
 const sent = []
+// A fixed amount of independent native work helps distinguish a slow
+// host from a costly frame. The probes add timer work on both loops.
+const checks = [],
+  gc = []
+let witness, observer
+if (probes) {
+  const bytes = Buffer.alloc(128 * 1024, 0x51)
+  const expected = crc32(bytes)
+  witness = setInterval(() => {
+    const at = performance.now()
+    const value = crc32(bytes)
+    checks.push([at, performance.now() - at])
+    assert.equal(value, expected)
+  }, 17).unref()
+  if (isMainThread) {
+    observer = new PerformanceObserver(batch => {
+      for (const entry of batch.getEntries()) gc.push([entry.startTime, entry.duration])
+    })
+    observer.observe({ entryTypes: ['gc'] })
+  }
+}
+
 let observed
 // Time one socket at both ends using the process-wide monotonic clock.
 // Keep this tap out of the default benchmark. Parsing the first socket's
@@ -55,6 +84,7 @@ async function probe(i) {
   const socket = new WebSocket('ws://127.0.0.1:' + port + '/race')
   sockets.push(socket)
   let id,
+    room,
     lastTime,
     lastTick,
     bytes = 0,
@@ -71,8 +101,15 @@ async function probe(i) {
       const m = JSON.parse(data)
       if (m.type === 'hello') {
         id = m.id
-        send(socket, { type: 'quick', name: 'Driver ' + i, wire: process.env.LEGACY ? '' : WIRE_VERSION })
+        const track = rooms > 1 ? tracks[Math.floor(i / GRID) % tracks.length] : undefined
+        send(socket, {
+          type: 'quick',
+          name: 'Driver ' + i,
+          track,
+          wire: process.env.LEGACY ? '' : WIRE_VERSION
+        })
       }
+      if (m.type === 'grid') room = m.code
       if (m.type === 'error') reject(Error(m.message))
       if (m.type !== 'frame' || m.ticks < 0) return
       if (!isMainThread) arrivals.push({ ticks: m.ticks, at })
@@ -94,18 +131,20 @@ async function probe(i) {
       }
       lastTime = now
       lastTick = m.ticks
-      if (intervals.length === sample) resolve({ id, intervals, arrivals, bytes, skipped })
+      if (intervals.length === sample) resolve({ id, room, intervals, arrivals, bytes, skipped })
     })
   })
 }
 
-function report({ stats, maxDelay }) {
+function report({ stats, maxDelay, checks: client }) {
   const times = stats.flatMap(x => x.intervals).sort((a, b) => a - b)
-  assert.equal(times.length, GRID * sample)
+  assert.equal(times.length, rooms * GRID * sample)
+  assert.equal(new Set(stats.map(s => s.room).filter(Boolean)).size, rooms)
   const total = times.reduce((a, b) => a + b)
   const kb = stats.reduce((sum, s) => sum + s.bytes, 0) / total
   const quantile = (q, rows = times) => rows[Math.ceil(rows.length * q) - 1].toFixed(1)
-  console.log(GRID, 'clients', times.length, 'intervals')
+  console.log(stats.length, 'clients', times.length, 'intervals')
+  if (rooms > 1) console.log(rooms, 'rooms')
   console.log(
     'Mean',
     (total / times.length).toFixed(1),
@@ -158,6 +197,27 @@ function report({ stats, maxDelay }) {
     delivery[index].toFixed(1),
     'ms'
   )
+  if (probes) {
+    const i = 1 + cadence.indexOf(Math.max(...cadence))
+    const start = sent[i - 1].at,
+      end = sent[i].at
+    const overlap = ([at, ms]) => Math.max(0, Math.min(end, at + ms) - Math.max(start, at))
+    const busy = gc.reduce((sum, event) => sum + overlap(event), 0)
+    console.log('Server GC overlapping longest sender interval', busy.toFixed(2), 'ms')
+    for (const [name, rows] of [
+      ['Server', checks],
+      ['Client', client]
+    ]) {
+      const all = rows
+        .filter(([at]) => at >= sent[0].at && at < sent.at(-1).at)
+        .map(([, ms]) => ms)
+        .sort((a, b) => a - b)
+      const during = rows.filter(overlap).map(([, ms]) => ms)
+      const median = all[Math.floor(all.length / 2)]?.toFixed(3) ?? 'no sample'
+      const peak = during.length ? Math.max(...during).toFixed(3) : 'no sample'
+      console.log(name, '128 KiB CRC in ms, race median', median, 'max during longest sender gap', peak)
+    }
+  }
   // A long wall interval need not be a long simulation step. On Node 22.19+
   // compare elapsed time with the CPU charged to the authority thread. The
   // rest includes polling, descheduling and any blocking calls.
@@ -191,7 +251,7 @@ function report({ stats, maxDelay }) {
 let worker
 try {
   if (isolated && server) {
-    worker = new Worker(new URL(import.meta.url), { workerData: port })
+    worker = new Worker(new URL(import.meta.url), { workerData: port, argv: process.argv.slice(2) })
     const result = await new Promise((resolve, reject) => {
       worker.once('message', resolve)
       worker.once('error', reject)
@@ -199,12 +259,14 @@ try {
     })
     report(result)
   } else {
-    const stats = await Promise.all(Array.from({ length: GRID }, (_, i) => probe(i)))
-    const result = { stats, maxDelay: loop.max / 1e6 }
+    const stats = await Promise.all(Array.from({ length: rooms * GRID }, (_, i) => probe(i)))
+    const result = { stats, maxDelay: loop.max / 1e6, checks }
     if (isMainThread) report(result)
     else parentPort.postMessage(result)
   }
 } finally {
+  clearInterval(witness)
+  observer?.disconnect()
   loop.disable()
   for (const socket of sockets) socket.terminate()
   if (worker) await worker.terminate()
