@@ -123,7 +123,7 @@ function joinLobby(room) {
 }
 
 // Static grid and pickup metadata are sent once at the start.
-function frame(room) {
+export function frame(room) {
   const { race, ticks } = room
   const round = n => Math.round(n * 1000) / 1000
   const done = room.phase === 'done'

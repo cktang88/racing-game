@@ -1,6 +1,6 @@
 // Versioned, independent snapshots. No delta depends on a packet that a slow
 // socket might have skipped. Use full named properties for grid and results.
-export const WIRE_VERSION = 1
+export const WIRE_VERSION = 2
 export const carFlags = [
   'bot',
   'boosting',
@@ -50,32 +50,173 @@ export const carValues = [
   'gate',
   'gateGuard'
 ]
+// The first ten numbers are always in motion. Fold rank (1–8) and
+// road (0–3) into the flags and omit idle timers and empty inventory.
+// All values retain the server's full precision, including the finish.
+const optional = carValues.slice(12)
+const hasItem = 1 << optional.length
+const hasTime = hasItem << 1
+const hasTire = hasTime << 1
+const rankShift = carFlags.length
+const roadShift = rankShift + 4
+
 function pack(c) {
-  let bits = 0
+  let bits = (c.rank << rankShift) | (c.route << roadShift)
   for (let i = 0; i < carFlags.length; i++) if (c[carFlags[i]]) bits |= 1 << i
-  const out = [bits, c.item, c.finish, c.tireS]
-  let count = carValues.length
-  while (count > 0 && c[carValues[count - 1]] === 0) count--
-  for (let i = 0; i < count; i++) out.push(c[carValues[i]])
+  const out = [bits, 0, c.s, c.x, c.v, c.vx, c.yaw, c.yawRate, c.lat, c.long, c.steer, c.boost]
+  let mask = 0
+  for (let i = 0; i < optional.length; i++) {
+    const value = c[optional[i]]
+    if (value) {
+      mask |= 1 << i
+      out.push(value)
+    }
+  }
+  if (c.item != null) {
+    mask |= hasItem
+    out.push(c.item)
+  }
+  if (c.finish != null) {
+    mask |= hasTime
+    out.push(c.finish)
+  }
+  if (c.tireS != null) {
+    mask |= hasTire
+    out.push(c.tireS)
+  }
+  out[1] = mask
   return out
 }
 
 function unpack(row) {
-  const [bits, item, finish, tireS] = row
-  const car = { item, finish, tireS }
-  for (let i = 0; i < carFlags.length; i++) car[carFlags[i]] = !!(bits & (1 << i))
-  for (let i = 0; i < carValues.length; i++) car[carValues[i]] = row[i + 4] ?? 0
+  const bits = row[0],
+    mask = row[1]
+  const car = {
+    s: row[2],
+    x: row[3],
+    v: row[4],
+    vx: row[5],
+    yaw: row[6],
+    yawRate: row[7],
+    lat: row[8],
+    long: row[9],
+    steer: row[10],
+    boost: row[11],
+    rank: (bits >>> rankShift) & 15,
+    route: bits >>> roadShift
+  }
+  // Keep named stores on the packet reader. Check every bit against
+  // the encoder in test/snapshot.test.js.
+  car.bot = !!(bits & (1 << 0))
+  car.boosting = !!(bits & (1 << 1))
+  car.drifting = !!(bits & (1 << 2))
+  car.braking = !!(bits & (1 << 3))
+  car.drafting = !!(bits & (1 << 4))
+  car.active = !!(bits & (1 << 5))
+  car.onPad = !!(bits & (1 << 6))
+  car.muddy = !!(bits & (1 << 7))
+  car.rampFlight = !!(bits & (1 << 8))
+  car.hopFlight = !!(bits & (1 << 9))
+  car.manualBurn = !!(bits & (1 << 10))
+  car.boostHeld = !!(bits & (1 << 11))
+  car.lifting = !!(bits & (1 << 12))
+  let index = 12
+  car.scrape = mask & (1 << 0) ? row[index++] : 0
+  car.crash = mask & (1 << 1) ? row[index++] : 0
+  car.immunity = mask & (1 << 2) ? row[index++] : 0
+  car.hit = mask & (1 << 3) ? row[index++] : 0
+  car.turbo = mask & (1 << 4) ? row[index++] : 0
+  car.shield = mask & (1 << 5) ? row[index++] : 0
+  car.driftTime = mask & (1 << 6) ? row[index++] : 0
+  car.railTime = mask & (1 << 7) ? row[index++] : 0
+  car.phase = mask & (1 << 8) ? row[index++] : 0
+  car.oil = mask & (1 << 9) ? row[index++] : 0
+  car.meter = mask & (1 << 10) ? row[index++] : 0
+  car.powerTimer = mask & (1 << 11) ? row[index++] : 0
+  car.powerCooldown = mask & (1 << 12) ? row[index++] : 0
+  car.vy = mask & (1 << 13) ? row[index++] : 0
+  car.lift = mask & (1 << 14) ? row[index++] : 0
+  car.tilt = mask & (1 << 15) ? row[index++] : 0
+  car.air = mask & (1 << 16) ? row[index++] : 0
+  car.wake = mask & (1 << 17) ? row[index++] : 0
+  car.gate = mask & (1 << 18) ? row[index++] : 0
+  car.gateGuard = mask & (1 << 19) ? row[index++] : 0
+  car.item = mask & hasItem ? row[index++] : null
+  car.finish = mask & hasTime ? row[index++] : null
+  car.tireS = mask & hasTire ? row[index] : null
   return car
 }
 
+// Repeated events keep their IDs and exact timestamps, even in a fresh
+// frame after a missed update. Leave unfamiliar shapes in named form.
+function fields(keys) {
+  const flags = new Map(keys.map((key, i) => [key, 1 << i]))
+  const index = bits => 31 - Math.clz32(bits & -bits)
+  return {
+    encode(record) {
+      let mask = 0
+      for (const key in record) {
+        const bit = flags.get(key)
+        if (!bit) return record
+        if (record[key] !== undefined) mask |= bit
+      }
+      const row = [mask]
+      for (let bits = mask; bits; bits &= bits - 1) row.push(record[keys[index(bits)]])
+      return row
+    },
+    decode(row) {
+      if (!Array.isArray(row)) return row
+      const record = {}
+      let at = 1
+      for (let bits = row[0]; bits; bits &= bits - 1) record[keys[index(bits)]] = row[at++]
+      return record
+    }
+  }
+}
+const shots = fields(['id', 'type', 'owner', 's', 'x', 'route', 'v', 'vx', 'life'])
+const events = fields([
+  'id',
+  'time',
+  'type',
+  'car',
+  'item',
+  'attacker',
+  's',
+  'x',
+  'route',
+  'lift',
+  'source',
+  'other',
+  'speed',
+  'strength',
+  'side',
+  'end',
+  'target',
+  'rank',
+  'gain',
+  'cost',
+  'cleared',
+  'burst',
+  'lap',
+  'split',
+  'reason',
+  'from',
+  'fromX'
+])
+
 export function compactFrame(frame) {
   if (frame.type !== 'frame') return frame
-  return { ...frame, wire: WIRE_VERSION, cars: frame.cars.map(pack) }
+  const out = { ...frame, wire: WIRE_VERSION, cars: frame.cars.map(pack) }
+  if (frame.projectiles?.length) out.projectiles = frame.projectiles.map(shots.encode)
+  if (frame.events?.length) out.events = frame.events.map(events.encode)
+  return out
 }
 export function readFrame(frame) {
   if (frame.wire !== WIRE_VERSION || frame.type !== 'frame') return frame
   const { wire, ...plain } = frame
   plain.cars = frame.cars.map(unpack)
+  if (frame.projectiles?.length) plain.projectiles = frame.projectiles.map(shots.decode)
+  if (frame.events?.length) plain.events = frame.events.map(events.decode)
   return plain
 }
 

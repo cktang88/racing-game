@@ -5,7 +5,7 @@ import { threadCpuUsage } from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { createRace, stepRace, DT } from '../shared/sim.js'
-import { compactFrame, readFrame } from '../shared/snapshot.js'
+import { compactFrame, readFrame, carValues } from '../shared/snapshot.js'
 import { TRACKS } from '../shared/track.js'
 
 const paths = process.argv.slice(2)
@@ -23,8 +23,9 @@ function packet(race, ticks) {
     time: race.time,
     projectiles: structuredClone(race.projectiles)
   })
-  for (const row of f.cars) for (let j = 4; j < row.length; j++) row[j] = Math.round(row[j] * 1000) / 1000
-  return readFrame(f)
+  const frame = readFrame(f)
+  for (const car of frame.cars) for (const key of carValues) car[key] = Math.round(car[key] * 1000) / 1000
+  return frame
 }
 
 function record(track) {

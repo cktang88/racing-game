@@ -142,3 +142,21 @@ Latest warmed scene sample in software WebGL, Chromium 156, 658 × 394, 12 expos
 | Nami Crossing | 236 | 295,907 | 11.25 | 636.2 |
 
 The server's median tick cost ranged from 15.78 to 24.43 µs across nine workloads. Client prediction measured 75.5–88.6 µs per frame at 120 ms round trip with every eighth packet omitted. A separate eight-client loopback run measured 50.0 ms mean interval, 75.6 ms p99 and a longest gap of 93.5 ms across 1,600 intervals. The shared-loop repeat had a 163.7 ms maximum. See `scripts/authority-perf.mjs`, `scripts/prediction-perf.mjs` and `npm run test:network -- --isolated`. Loopback timings exclude internet transit.
+
+## December 28 · 13:00 UTC · network packets and road lights
+
+Version 2 keeps the first ten quantities in each car’s pose, folds rank and route into the flags and skips inactive effects. Projectiles and repeated events keep every defined value, including attacker IDs and sub-tick timestamps. Unknown fields fall back to a complete object. Every frame decodes on its own. A client and server advertising different versions continue to exchange the full named JSON format. Grid, results and physics rules are unchanged.
+
+Run `node scripts/snapshot-perf.mjs /path/to/d59af5a .` for an equal-frame comparison. It takes two minutes of driving per circuit with eight AI drivers using full-length online IDs. All 7,200 decoded packets matched their named JSON sources. The wire data fell from 11,873,388 to 9,195,692 bytes, **22.55% less**. At 20 Hz this sample averaged 25.54 kB/s per driver receiving the field. These counts exclude transport headers. In the final paired run the median encoding time fell from 27.78 to 23.88 µs per frame. Decoding, including JSON parsing, fell from 39.43 to 15.00 µs with explicit field assignments. The [round-trip tests](../test/snapshot.test.js) exercise all 13 flag bits and all 20 optional effects against their field names.
+
+`node scripts/network.mjs --isolated` also ran eight real WebSockets on loopback, with a worker reading on a separate event loop. Each run checked 1,600 intervals with no skipped frames. The last three compact runs averaged 50.0 ms between updates and 28.9 kB/s per driver. Their individual 99th percentiles were 58.7, 56.7 and 60.0 ms. The longest single gap was 84.2 ms. In five earlier runs using version 1, maximum gaps varied from 86.6 to 405.6 ms and payloads from 40.1 to 44.4 kB/s. Large outliers occurred on both sender and receiver even without concurrent rendering. Only the equal-frame comparison isolates the change in data volume. The local timings cannot predict service quality over the internet.
+
+On the rainy circuit, retaining the edge of each clipped strip once and pairing closely stacked dim lanterns reduced the [peak reflection triangle count](nami.md#wet-weather-cost-on-the-extended-lap) by 28%. In a separate 12-frame scene check at 658 × 394 with Chromium 156 on software WebGL, the medians were as follows.
+
+| Course | Calls | Triangles | Submit ms | Synchronous completion ms |
+| --- | ---: | ---: | ---: | ---: |
+| Costa Lido | 231 | 266,470 | 16.30 | 581.90 |
+| Caldera Run | 256 | 360,056 | 10.75 | 820.35 |
+| Nami Crossing | 239 | 296,922 | 14.00 | 850.15 |
+
+This camera samples the opening field, outside the market. Synchronous completion includes the software rasterizer and forced GPU readback. Hardware frame times require a run on the target device.
