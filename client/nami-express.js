@@ -1,3 +1,4 @@
+import { shuttle, expressOrigin as origin } from './rail.js'
 import { frame } from './nami-batch.js'
 import { signUV } from './nami-graphics.js'
 
@@ -17,8 +18,7 @@ const melon = 0xf6b173,
   saffron = 0xff9842,
   amber = 0xffbd49
 const bearing = PI * 0.5
-const rise = 2.56
-const origin = [68, rise, 321]
+const rise = origin[1]
 const site = frame(origin, bearing)
 
 // Pier One, past the casting shop. The train straddles a concrete spine.
@@ -256,32 +256,6 @@ function station(b) {
     for (const s of [-1, 1])
       beam(g(x + w * s * 0.41, -4.44, 11.12), g(x + w * s * 0.41, -4.44, 5.51), 0.54, steel)
     halo(g(x, -3.61, 11.72), 18, 16, key === 'metro' ? sky : melon, bearing, 0.45)
-  }
-}
-
-const itinerary = [
-  [-36, 1.8, 6.1],
-  [13.71, 7.4, 5.2],
-  [41.5, 1.8, 5.2],
-  [13.71, 7.4, 6.1]
-]
-const cycle = itinerary.reduce((n, [, dwell, travel]) => n + dwell + travel, 0)
-function shuttle(car, t) {
-  let sec = (t + 7.47) % cycle
-  for (let i = 0; i < itinerary.length; i++) {
-    const [at, dwell, travel] = itinerary[i]
-    if (sec < dwell) {
-      car.surge = at
-      return
-    }
-    sec -= dwell
-    if (sec < travel) {
-      const next = itinerary[(i + 1) % itinerary.length][0]
-      const u = sec / travel
-      car.surge = at + (next - at) * (0.5 - 0.5 * cos(u * PI))
-      return
-    }
-    sec -= travel
   }
 }
 

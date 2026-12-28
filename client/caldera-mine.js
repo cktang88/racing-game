@@ -1,3 +1,4 @@
+import { oreLine, oreTravel } from './rail.js'
 import { rimCrossing } from './caldera-crossing.js'
 import { geothermal } from './caldera-thermal.js'
 import { refiningYard } from './caldera-salt.js'
@@ -410,13 +411,12 @@ export function addMineworks(context) {
 // Gilahina-style battered bents, with a separate deep girder for the
 // roadway span. A continuous ore train disappears inside both abutments.
 function railway({ track, frame, batch, mesa, train, cars, ground }) {
-  const station = 953,
-    p = track.sample(station)
+  const { station, deck, spacing } = oreLine
+  const p = track.sample(station)
   const here = frame(p),
     m = batch('hardware', p.x, p.z, true)
   const sign = batch('print', p.x, p.z),
     lights = batch('bulbs', p.x, p.z)
-  const deck = 18
   const girder = (a, b, w, h, c) => beam(m, here(...a), here(...b), w, h, c)
   for (const side of [-1, 1]) {
     const [x, y, z] = here(side * 77, 0)
@@ -492,10 +492,9 @@ function railway({ track, frame, batch, mesa, train, cars, ground }) {
   plate(sign, here, 2, 0, deck - 1.17, -2.32, 10, 2.39)
   // Paired hoppers repeat under the rock. The model moves as one group,
   // with no per-frame mesh creation or changes to individual cars.
-  const spacing = 10.2
   hopperTrain({ cars }, here, deck, spacing, beam, plate)
   return t => {
-    const travel = spacing - ((t * 10.3) % (spacing * 2))
+    const travel = oreTravel(t)
     train.position.set(cos(p.heading) * travel, 0, sin(p.heading) * travel)
   }
 }

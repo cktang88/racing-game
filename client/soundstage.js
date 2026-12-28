@@ -1,6 +1,7 @@
 import { trackFor } from '../shared/track.js'
 import { engineBank, engineVoice } from './drive-audio.js'
 import { roadVoice } from './road-audio.js'
+import { trackVoice } from './track-audio.js'
 import { fieldVoice } from './field-audio.js'
 
 // All continuous layers live for one AudioContext. Move the existing gain,
@@ -129,6 +130,7 @@ export function createSoundstage(ctx, master, noise) {
   const engine = engineVoice(ctx, dip, layers, bank)
   const road = roadVoice(ctx, dip, layers, noise)
   const field = fieldVoice(dip, layers, bank)
+  const location = trackVoice(ctx, dip, layers)
   const reflections = wallReturns(ctx, dip, output, layers)
   let raceRef,
     previous = -Infinity,
@@ -152,7 +154,7 @@ export function createSoundstage(ctx, master, noise) {
     g.setTargetAtTime(depth, t, 0.007)
     g.setTargetAtTime(1, release, 0.105)
   }
-  function update(me, race, now = performance.now()) {
+  function update(me, race, now = performance.now(), calm = false) {
     const t = ctx.currentTime
     const gap = now - previous
     const reset = !driving || race !== raceRef
@@ -175,6 +177,7 @@ export function createSoundstage(ctx, master, noise) {
     engine(me, t, fresh, point.pitch)
     road(me, t, fresh, track)
     field(me, race, t, fresh, point)
+    location(me, race, t, fresh, track, point, calm)
     reflections(me, t, fresh)
     const fire =
       me.boosting && !boosted && !me.air && !me.rampFlight && !me.finish && t - boostAt > 0.36 && !fresh
@@ -192,6 +195,7 @@ export function createSoundstage(ctx, master, noise) {
     dip.gain.cancelScheduledValues(t)
     dip.gain.setTargetAtTime(1, t, 0.045)
     road.stop()
+    location.stop()
     // Disconnect the silent graph on menus. A quick resume reuses the nodes.
     pending = setTimeout(() => {
       if (driving) return

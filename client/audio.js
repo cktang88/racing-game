@@ -35,7 +35,8 @@ const accents = {
 export function createAudio() {
   let cues, ctx, master, noise, stage, contacts
   let level = 0.88,
-    muted = false
+    muted = false,
+    calm = false
 
   function volume() {
     if (ctx) master.gain.setTargetAtTime(muted || document.hidden ? 0 : 0.7 * level, ctx.currentTime, 0.02)
@@ -266,7 +267,7 @@ export function createAudio() {
     if (!ctx || ctx.state !== 'running' || muted || document.hidden || level === 0) return
     if (!stage) warmStage()
     contacts.update(me.v, me.scrape)
-    if (stage.update(me, race, now)) play('boost')
+    if (stage.update(me, race, now, calm)) play('boost')
   }
 
   function stop() {
@@ -280,7 +281,8 @@ export function createAudio() {
     impact,
     update,
     stop,
-    mute(value, effectsLevel = 0.88) {
+    mute(value, effectsLevel = 0.88, reducedMotion = false) {
+      calm = reducedMotion
       level = effectsLevel
       muted = value
       volume()

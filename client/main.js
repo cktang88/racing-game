@@ -148,7 +148,7 @@ const settings = preferences(read('turbolido.settings'), motionPreference.matche
 const boost = boostControl(settings, held => hud.boostLabel(boostCaption(settings), settings.tapBoost, held))
 function music() {
   if (loading.dataset.failed) return
-  audio.mute(muted, settings.effects)
+  audio.mute(muted, settings.effects, settings.reducedMotion)
   if (unlocked) score.sync(page === 'race' || !!replay, muted, settings.music)
 }
 function unlock() {

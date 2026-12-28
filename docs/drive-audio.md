@@ -10,6 +10,18 @@ The displayed car, nearby cars and frame time feed the Web Audio graph through [
 - [Mix](../client/audio.js) keeps the cue bank, material contacts and continuous voices on the same soft-limited effects bus. An admitted cue can temporarily reduce the continuous layers. A finish softens the engine as the crowd comes forward. The score retains its separate volume control. The continuous graph disconnects after a stop and reuses its voice pool on resume.
 - [Action cues](../client/cue-bank.js) trim quiet lead-ins on timing-sensitive sounds. A 4 ms gain ramp softens the cut and a short emphasis on selected attacks draws the ear. The finish reserves one of fourteen decoded voices for the crowd. Its level eases down after 1.4 s for the results screen.
 
+## Hearing the course
+
+The display team above Lido, the ore train over Caldera and the shuttle into Nami have their own [positional sounds](../client/track-audio.js). Sound generated three original mechanical recordings. Each was folded to mono, filtered, levelled and crossed into a six-second loop. The three loops have 200 ms of audio at each end to protect the cut when resampling. `Flypast.mp3` is 269,516 bytes in total. It loads when the driving graph starts. If decoding fails, gameplay, other effects and the soundtrack continue.
+
+- On Costa Lido, the [formation](../client/formation.js) and the listener both move. Two iterations of travel time at 343 m/s put the roar behind the visible jets. Source and listener velocity change pitch as the jets cross the road. Reduced motion disables this pass.
+- On Caldera, the pair of bogies under each hopper excites the trestle twice. The point of strongest resonance is above the road at 953 m.
+- At Nami's elevated station the motor follows the [same acceleration and dwell times](../client/rail.js) as the two-car shuttle. The motor settles to a lower hum as the shuttle arrives.
+
+One loop plays close to a landmark. Moving out of range, switching tracks or seeking cuts the old source after a 60 ms fade. The closest approaches get a gain ceiling of 0.68. Broad midrange boosts between 480 and 1,450 Hz made the sounds easier to identify on the mono fold-down. They share the engine dip when a warning plays. The stronger of two trial settings made the station motor resemble an overtaking rival. The lower setting kept its position beside the platform.
+
+Run `node scripts/track-sound.mjs` to check a driver passing all three at 61 m/s in Chromium. The decoded loops at 44.1 and 48 kHz showed gaps of 0.0064–0.0108 full scale across the join. The left channel averaged 10.5 dB louder beside the jets and the right channel 8.4 dB louder at the station. The trestle registered within 1 dB between sides. The last second after disabling the display team was silent. The separate [motion checks](../test/track-audio.test.js) cover direction, throttle, distance across laps, axle timing and jumps.
+
 ## What changes under the tires
 
 The [surface profiles](../client/deck-audio.js) reuse the renderer's exact district and shortcut boundaries. Timber gets a rapid double knock, steel has a brighter metallic ring, and the basin's damaged road adds loose aggregate under the floor. An irregular set of five stereo impacts repeats at road speed. A delayed copy reaches the rear axle after the time it takes the front wheels to travel one wheelbase. No extra audio nodes come and go at the seams. Shoulder, loose terrain, flight and hover suppress joint strikes.
