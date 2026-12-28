@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { CARS, MODELS } from '../shared/models.js'
+import { TUNE } from '../shared/tuning.js'
+import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
+import { TRACKS } from '../shared/track.js'
+import { surroundings } from '../shared/powers.js'
+
+function bench(model = 'pack', power = 'aegis') {
+  const [car] = createRace([{ id: 'one', model, power }]).cars
+  return Object.assign(car, { x: 0, s: 30, v: CARS[model].cruise, boost: 100 })
+}
+
+// Re-sample the straight at 30 m so that the same path, curvature and
+// surface are available for long pulls on every model.
+function rolling(car, input, ticks = 1) {
+  let distance = 0
+  for (let i = 0; i < ticks; i++) {
+    car.s = 30
+    car.x = 0
+    predictCar(car, input)
+    distance += car.s - 30
+  }
+  return distance
+}
+
+test('an equal car cannot recapture a clean lead by cruising in the next lane', () => {
+  const a = bench(),
+    b = bench()
+  a.id = 'lead'
+  b.boost = 0
+  for (let i = 0; i < 30 / DT; i++) {
+    a.s = 65
+    b.s = 30
+    a.x = 1.4
+    b.x = -1.4
+    for (const car of [a, b]) {
+      surroundings(car, [b, a], a.s, TRACKS.lido, DT)
+      assert.equal(car.drafting, false)
+      assert.equal(car.wake, 0)
+      predictCar(car, { gas: true })
+    }
+    assert.equal(b.v, a.v)
+    // The two lanes at these stations have different corner radii.
+    for (const [car, from] of [
+      [a, 65],
+      [b, 30]
+    ]) {
+      const turn = 1 - TRACKS.lido.sample(from, 0, 0).curvature * car.x
+      assert.ok(Math.abs((car.s - from) * turn - a.v * DT) < 1e-8)
+    }
+  }
+  assert.ok(Math.abs(b.boost - 30 * TUNE.baseRecharge) < 1e-7)
+})
+
+test('an aligned tow earns charge, then the driver can pull out and spend it to pass', () => {
+  const a = bench(),
+    b = bench()
+  b.boost = 0
+  for (let i = 0; i < 180; i++) {
+    a.s = 50
+    b.s = 30
+    a.x = b.x = 0
+    surroundings(b, [a, b], 50, TRACKS.lido, DT)
+    assert.ok(b.drafting)
+    predictCar(b, {})
+    assert.equal(a.v, b.v)
+  }
+  assert.ok(b.boost >= 37)
+  b.x = -3
+  b.s = 30
+  surroundings(b, [a, b], 50, TRACKS.lido, DT)
+  assert.equal(b.wake, 0)
+  const passed = rolling(b, { boost: true }, 180) - rolling(a, {}, 180)
+  assert.ok(passed > 25)
+})
+
+test('manual boost lasts the specified tank time and requires enough charge to start again', () => {
+  for (const model of MODELS) {
+    const car = bench(model)
+    const ticks = Math.ceil(CARS[model].tank / DT)
+    rolling(car, { boost: true }, ticks - 1)
+    assert.ok(car.boosting && car.boost <= 0.55, model)
+    rolling(car, { boost: true }, 2)
+    assert.ok(!car.boosting && car.boost < TUNE.ignite)
+    car.turbo = 0.2
+    rolling(car, { boost: true }, 14)
+    assert.ok(!car.boosting)
+    car.boost = TUNE.ignite
+    rolling(car, { boost: true })
+    assert.ok(car.boosting)
+  }
+})
+
+test('a pad, jump or Turbo can outrun manual boost on the same car', () => {
+  for (const model of MODELS) {
+    for (const seconds of [TUNE.pad, TUNE.ramp, TUNE.turbo]) {
+      const manual = bench(model),
+        free = bench(model)
+      free.turbo = seconds
+      const ticks = Math.floor(seconds / DT)
+      const distance = rolling(free, { boost: true }, ticks) - rolling(manual, { boost: true }, ticks)
+      assert.ok(distance > 2.5, model + ' ' + seconds)
+      assert.ok(free.boost >= 99.9)
+    }
+  }
+})
+
+test('full throttle and boost alone cannot win the Sport set', () => {
+  for (const track of Object.values(TRACKS)) {
+    const race = createRace([{ id: 'me', model: 'pack' }], track.id, 'sport')
+    const car = race.cars[0]
+    for (let t = 0; t < 7200 && !car.finish; t++)
+      stepRace(race, { me: { gas: true, boost: true, drift: true, use: t % 80 === 0 } })
+    assert.ok(car.finish && car.rank > 1, track.name)
+  }
+})

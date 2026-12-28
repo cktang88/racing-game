@@ -22,6 +22,8 @@ Turn into a bend with **Drift** to recharge. When **Drift charged** appears, str
 
 Touch controls support multiple fingers and use full throttle unless braking. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
 
+**Holding a lead** — Accelerate on exits and keep clear of the rail. To catch a car, tuck into its wake to build charge, then change lanes and spend it. A manual burst takes 17% charge to start. A pad or jump gives extra speed while saving your tank. [See the race tests](docs/race-pace.md).
+
 **First lap tip** — Move right for the first cyan boost strip. The first three pickups offer a forward bolt, a mine to drop behind you and a shield. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
 
 ## Pick a car

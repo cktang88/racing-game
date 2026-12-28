@@ -1,3 +1,4 @@
+import { TUNE, burst } from './tuning.js'
 import { JUMP } from './surfaces.js'
 import { applyImpulse, reportContact } from './contacts.js'
 import { onLanding } from './powers.js'
@@ -138,7 +139,7 @@ export function stepHeight(car, previous, previousX, dt, track, notify) {
       if (remaining > 0) return
       car.vy = Math.max(7.2, Math.min(10.5, car.v * slope))
       car.air = (car.vy + Math.sqrt(car.vy ** 2 + 2 * gravity * car.lift)) / gravity
-      car.turbo = Math.max(car.turbo, 1.1)
+      burst(car, TUNE.ramp)
       car.boosting = true
       car.rampFlight = true
       return 'jump'

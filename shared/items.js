@@ -1,3 +1,4 @@
+import { TUNE } from './tuning.js'
 import { advanceAlong, limitsAt, pickupRows } from './course.js'
 import { CUT_CENTER, trackFor } from './track.js'
 import { onAttack, onPickup, onUse, recordEvent as emit } from './powers.js'
@@ -6,7 +7,7 @@ export const ITEMS = {
   bolt: { name: 'Bolt', color: '#ff4b47', description: 'Fire a tracking shot. Dodge with a late sidestep.' },
   mine: { name: 'Mine', color: '#c083ff', description: 'Leave a seven-second trap behind you.' },
   shield: { name: 'Shield', color: '#19dcff', description: 'Block one hit in the next four seconds.' },
-  turbo: { name: 'Turbo', color: '#ddff39', description: 'Get 1.6 seconds of free boost.' },
+  turbo: { name: 'Turbo', color: '#ddff39', description: `Get ${TUNE.turbo} seconds of free boost.` },
   volley: { name: 'Volley', color: '#ff8540', description: 'Fire three shots in a fan.' },
   pulse: {
     name: 'Pulse',
@@ -30,7 +31,11 @@ export const ITEMS = {
     description: 'Pass through cars, obstacles and shots for 2.7 s.'
   },
   wave: { name: 'Backfire', color: '#ff6893', description: 'Launch a wide disc backward at your pursuers.' },
-  cell: { name: 'Battery', color: '#6aff6c', description: 'Bank 42 boost to spend when you choose.' }
+  cell: {
+    name: 'Battery',
+    color: '#6aff6c',
+    description: `Bank ${TUNE.cell} boost to spend when you choose.`
+  }
 }
 
 // All three choices are known in advance. No positions or random rolls.
@@ -97,16 +102,18 @@ function strike(race, car, owner, type, side, notify) {
   const slick = type === 'slick',
     siphon = type === 'siphon',
     pulse = type === 'pulse'
+  const cost = siphon ? Math.min(24, car.boost) : 0
+  const gain = siphon && attacker ? Math.min(100 - attacker.boost, cost) : 0
   if (siphon) {
-    const cost = Math.min(24, car.boost)
     car.boost -= cost
-    if (attacker) attacker.boost = Math.min(100, attacker.boost + cost)
+    if (attacker) attacker.boost += gain
   }
   car.v *= siphon ? 0.93 : pulse || slick ? 0.86 : type === 'volley' || type === 'wave' ? 0.8 : 0.73
   car.long = -36
   car.hit = siphon ? 0.2 : slick ? 0.34 : 0.55
   car.immunity = 1.55
   car.turbo = 0
+  car.manualBurn = false
   car.boosting = false
   car.stats.struck++
   if (pulse || slick) {
@@ -115,7 +122,11 @@ function strike(race, car, owner, type, side, notify) {
     car.yawRate += d * (slick ? 3.1 : 1.8)
     if (slick) car.oil = 1.05
   }
-  emit(race, 'hit', car, type, owner)
+  const hit = emit(race, 'hit', car, type, owner)
+  if (siphon) {
+    hit.cost = cost
+    hit.gain = gain
+  }
   onAttack(attacker, notify)
 }
 const attacks = {
@@ -146,16 +157,17 @@ function back(p, distance, track) {
 
 function use(race, car, type, track, notify) {
   car.item = null
-  emit(race, 'use', car, type)
+  const used = emit(race, 'use', car, type)
   switch (type) {
     case 'turbo':
-      car.turbo = Math.min(2.9, car.turbo + 1.6)
+      car.turbo = Math.min(5, car.turbo + TUNE.turbo)
       break
     case 'shield':
       car.shield = 4
       break
     case 'cell':
-      car.boost = Math.min(100, car.boost + 42)
+      used.gain = Math.min(100 - car.boost, TUNE.cell)
+      car.boost += used.gain
       break
     case 'phase':
       car.phase = 2.7

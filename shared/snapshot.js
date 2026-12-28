@@ -11,7 +11,10 @@ const flags = [
   'onPad',
   'muddy',
   'rampFlight',
-  'hopFlight'
+  'hopFlight',
+  'manualBurn',
+  'boostHeld',
+  'lifting'
 ]
 const values = [
   's',
@@ -75,7 +78,7 @@ export function readFrame(frame) {
 }
 
 // The browser restores these fields for *every* rendered frame, including
-// frames between packets. Named stores avoid enumerating and probing 43 keys
+// frames between packets. Named stores avoid enumerating and probing the keys
 // for each car. test/prediction.test.js checks this list against unpack().
 export function applySnapshot(car, state) {
   car.item = state.item
@@ -91,6 +94,9 @@ export function applySnapshot(car, state) {
   car.muddy = state.muddy
   car.rampFlight = state.rampFlight
   car.hopFlight = state.hopFlight
+  car.manualBurn = state.manualBurn
+  car.boostHeld = state.boostHeld
+  car.lifting = state.lifting
   car.s = state.s
   car.x = state.x
   car.v = state.v

@@ -1,3 +1,4 @@
+import { CARS } from './models.js'
 // Road-frame handling model. The road tangent supplies the base rotation.
 // Tyres handle *relative* movement and yaw, keeping keyboard steering stable
 // even on a 35 m hairpin at speeds above 50 m/s.
@@ -13,7 +14,7 @@ function axle(slip, limit) {
   return u < 1 ? slip * 11 : Math.sign(slip) * limit * (0.89 + 0.11 / u)
 }
 
-export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0) {
+export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = CARS[c.model] || CARS.pack) {
   const speed = Math.min(1, c.v / 15)
   const curve = k * c.v * c.v
   const outward = clamp(
@@ -25,7 +26,7 @@ export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0) {
   // A progressive steering ratio near the shoulder cushions a long
   // key press. Preserve some outward command even when cornering and
   // guidance leave little room, and never damp a correction inward.
-  const turn = c.steer * (c.drifting ? 6.7 : 10)
+  const turn = c.steer * (c.drifting ? setup.driftTurn : setup.turn)
   const split = divider * (1 - Math.abs(c.steer) * 0.65)
   let demand = turn - outward - guide + split
   if (!c.route && Math.abs(c.x) > 5.1 && c.x * turn > 0 && c.x * demand > 0) {
@@ -42,7 +43,11 @@ export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0) {
   c.vx += (lateral * (1 - Math.exp(-11 * dt))) / 11
   // Turning into a slide progressively breaks rear grip. Relax yaw with a
   // damped moment so releasing the button does not instantly snap straight.
-  const driftAngle = c.oil ? Math.sin((1.05 - c.oil) * 8) * c.oil * 0.21 : c.drifting ? c.steer * 0.32 : 0
+  const driftAngle = c.oil
+    ? Math.sin((1.05 - c.oil) * 8) * c.oil * 0.21
+    : c.drifting
+      ? c.steer * setup.slide
+      : 0
   const target = Math.atan2(c.vx, Math.max(20, c.v)) + 0.04 * c.steer * speed + driftAngle
   const steps = Math.max(1, Math.ceil(dt * 60)),
     h = dt / steps

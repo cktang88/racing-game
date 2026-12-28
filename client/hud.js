@@ -1,4 +1,5 @@
 import { trackFor } from '../shared/track.js'
+import { TUNE } from '../shared/tuning.js'
 import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import { itemIcon } from './pickups.js'
@@ -8,7 +9,7 @@ const instruction = {
   bolt: 'Lock on',
   mine: 'Trap behind',
   shield: 'Block · 4 s',
-  turbo: 'Boost · 1.6 s',
+  turbo: `Boost · ${TUNE.turbo} s`,
   volley: 'Triple shot',
   pulse: 'Repel · 16 m',
   slick: 'Spill behind',
@@ -16,7 +17,7 @@ const instruction = {
   siphon: 'Steal boost',
   phase: 'Ghost · 2.7 s',
   wave: 'Fire back',
-  cell: '+42 boost'
+  cell: `+${TUNE.cell} boost`
 }
 const pad = n => String(n).padStart(2, '0')
 
@@ -284,7 +285,13 @@ export function createHUD(root) {
     ui.status.classList.toggle('rh-slide', status === 'Drifting' || status === 'Drift charged')
     if (me.drifting) ui.status.style.setProperty('--charge', Math.min(1, me.driftTime / 0.35))
     // Use the existing status window while the grid is stationary.
-    const cue = tapHint ? 'Tap Boost once' : controller ? 'X to drift' : touchMode.matches ? 'Drift for boost' : 'Space to drift'
+    const cue = tapHint
+      ? 'Tap Boost once'
+      : controller
+        ? 'X to drift'
+        : touchMode.matches
+          ? 'Drift for boost'
+          : 'Space to drift'
     set(ui.status, ticks != null && ticks < 0 ? cue : status)
     const near = blindSides(race.cars, me, current)
     if (near !== sides) {

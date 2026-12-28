@@ -1,3 +1,4 @@
+import { rivalPace } from '../shared/rivals.js'
 import { DT, predictCar } from '../shared/sim.js'
 import { trackFor } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
@@ -67,7 +68,9 @@ export function racePrediction() {
       const buttons = (controls[i] ??= { gas: true })
       buttons.steer = c.steer
       buttons.brake = c.braking
-      buttons.boost = c.boosting
+      buttons.gas = !c.lifting
+      buttons.pace = c.bot ? rivalPace(race.difficulty, i) : 1
+      buttons.boost = c.boostHeld
       buttons.drift = c.drifting
     }
 

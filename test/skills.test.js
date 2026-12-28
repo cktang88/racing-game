@@ -208,7 +208,7 @@ test('Ricochet, Sentinel, Bullseye and Lodestone give distinct and bounded rewar
   onAttack(shot)
   assert.ok(shot.boost > 60 && shot.turbo)
   onPickup(magnet)
-  assert.equal(magnet.boost, 69)
+  assert.equal(magnet.boost, 74)
   const race = grid(['magnet'])
   Object.assign(race.cars[0], { x: -2.91, s: 107 })
   stepRace(race)
@@ -308,21 +308,22 @@ test('shots and area attacks cannot reach traffic on another road at the same st
   assert.equal(race.projectiles.length, 1)
 })
 
-test('a widening slipstream rewards catching a rival without stacking, free charge or a rank rule', () => {
+test('a narrow slipstream rewards alignment without stacking or crossing lanes or dividers', () => {
   const { cars } = grid(['sling', 'pack', 'relay'])
   const [follower, target, other] = cars
   const measure = () => surroundings(follower, cars, 100, TRACKS.lido, DT)
   target.s = other.s = 60
   measure()
-  assert.equal(follower.wake, 3.5)
+  const far = follower.wake
+  assert.ok(far > 1 && far < 2)
   assert.equal(follower.drafting, false)
   assert.equal(follower.meter, 0)
-  follower.x = 5.5
+  follower.x = 1.5
   follower.bot = true
   follower.rank = 1
   measure()
-  assert.ok(follower.wake > 1 && follower.wake < 3)
-  follower.x = 7
+  assert.ok(follower.wake > 0 && follower.wake < far)
+  follower.x = 2.2
   measure()
   assert.equal(follower.wake, 0)
   follower.x = 0
@@ -334,6 +335,7 @@ test('a widening slipstream rewards catching a rival without stacking, free char
   target.s = 17
   measure()
   assert.ok(follower.drafting)
+  assert.equal(follower.wake, 10)
   assert.ok(follower.meter > 0)
   target.s = 89
   measure()
@@ -342,4 +344,28 @@ test('a widening slipstream rewards catching a rival without stacking, free char
   target.s = -18
   measure()
   assert.equal(follower.wake, 0)
+})
+
+test('pickup and power cues carry only charge that actually fits', () => {
+  const race = grid(['magnet', 'relay'])
+  const [a, b] = race.cars
+  a.boost = 88
+  a.item = 'cell'
+  stepRace(race, { p0: { use: true } })
+  assert.equal(race.events.find(e => e.type === 'use').gain, 12)
+  a.boost = 95
+  let event
+  onPickup(a, (_, e) => (event = e))
+  assert.equal(event.gain, 5)
+  assert.equal(a.boost, 100)
+  a.item = 'siphon'
+  b.boost = 42
+  stepRace(race)
+  stepRace(race, { p0: { use: true } })
+  play(race, 20)
+  const hit = race.events.find(e => e.type === 'hit')
+  assert.equal(hit.gain, 0)
+  assert.equal(hit.cost, 24)
+  assert.equal(a.boost, 100)
+  assert.ok(b.boost < 20)
 })

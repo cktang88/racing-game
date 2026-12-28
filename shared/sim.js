@@ -1,3 +1,4 @@
+import { TUNE, burst } from './tuning.js'
 import { PAD, LOOSE, gridSlots } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
@@ -99,6 +100,9 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport')
       steer: 0,
       boost: 60,
       boosting: false,
+      manualBurn: false,
+      boostHeld: false,
+      lifting: false,
       braking: false,
       drifting: false,
       drafting: false,
@@ -149,7 +153,11 @@ export function predictCar(car, input = {}, dt = DT, context) {
   car.braking = !!input.brake
   car.hit = decay(car.hit || 0, dt)
   car.shield = decay(car.shield || 0, dt)
-  car.turbo = decay(car.turbo || 0, dt)
+  // Only a held manual burn can finish a tank below ignition level.
+  // A pad, landing or drift must not count as that button being held.
+  const burning = car.manualBurn
+  car.lifting = !input.gas
+  car.boostHeld = !!input.boost
   car.immunity = decay(car.immunity || 0, dt)
   car.railTime = decay(car.railTime || 0, dt)
   car.crash = decay(car.crash || 0, dt)
@@ -160,11 +168,25 @@ export function predictCar(car, input = {}, dt = DT, context) {
     !!input.drift && !onRail && !car.air && !car.hit && !car.braking && car.v > 22 && k * steer > 0.004
   const flow = car.power === 'flow'
   if (flow) car.active = car.drifting
-  const release = !car.drifting && car.driftTime >= 0.35 && !onRail && !car.hit && !car.braking
+  const release =
+    !car.drifting &&
+    car.driftTime >= 0.35 &&
+    !onRail &&
+    !car.railTime &&
+    !car.crash &&
+    !car.hit &&
+    !car.braking &&
+    (car.route || Math.abs(car.x) < 6.35)
   if (release) {
-    car.turbo = Math.max(car.turbo, Math.min(0.7, 0.23 + car.driftTime * 0.3) * (flow ? 1.5 : 1))
+    // A continuous arc pays more than tapping at the charge threshold.
+    const bank = car.driftTime
+    const duration = Math.min(1.35, bank * (0.22 + 0.6 * Math.min(1, bank)))
+    burst(car, duration * (flow ? TUNE.flow : 1))
   }
-  car.driftTime = car.drifting ? car.driftTime + dt : 0
+  // A slide charges best from the inside half of a bend. Drifting
+  // against an outer barrier never earns more boost than a clean exit.
+  const quality = car.route ? 1 : clamp(0.71 + car.x * Math.sign(k) * 0.2, 0, 1)
+  car.driftTime = car.drifting && !car.railTime && !car.crash ? car.driftTime + quality * dt : 0
 
   car.muddy =
     !car.air &&
@@ -173,29 +195,51 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const bog = car.muddy && car.power !== 'trail'
   const bonus = drivingTrait(car, k, dt, context?.notify)
   const useBoost =
-    !car.turbo && !car.hit && !car.braking && input.boost && car.boost >= (car.boosting ? 0.01 : 6)
+    !car.turbo && !car.hit && !car.braking && input.boost && car.boost >= (burning ? 0.01 : TUNE.ignite)
+  car.manualBurn = !!useBoost
   car.boosting = !!((useBoost || car.turbo) && !car.braking)
-  const pursuit = car.active && car.power === 'pursuit'
-  const regen =
-    3.2 + (car.drafting ? 5 : 0) + (pursuit ? 4.5 : 0) + (car.active && car.power === 'relay' ? 10 : 0)
-  const charge = car.drifting ? (flow ? 13 : 8) + setup.driftCharge : 0
-  car.boost = clamp(car.boost + ((useBoost ? -32 : regen) + charge) * dt, 0, 100)
+  const recharge = car.active
+    ? car.power === 'pursuit'
+      ? TUNE.pursuit
+      : car.power === 'relay'
+        ? TUNE.relay
+        : 0
+    : 0
+  const wake = car.wake || 0
+  const charge = car.driftTime
+    ? ((flow ? TUNE.flowCharge : TUNE.driftCharge) + setup.driftCharge) * quality
+    : 0
+  // Harvest a partial charge during free thrust. With the button down,
+  // a well-aimed draft extends a burn without creating an endless loop.
+  const rate = useBoost
+    ? -100 / setup.tank + Math.min(10, recharge + wake * 0.35)
+    : car.turbo
+      ? recharge + charge * 0.3
+      : TUNE.baseRecharge + recharge + wake + charge
+  car.boost = clamp(car.boost + rate * dt, 0, 100)
 
-  const cruise = setup.cruise + (input.gas ? 1.5 : 0) + (car.drafting ? 5 : car.wake || 0) + bonus
+  // Top speed matters most on straights. The inside line is shorter
+  // and avoids running wide on the outer part of a tight turn.
+  const bend = clamp((Math.abs(k) - 0.006) / 0.013, 0, 1)
+  const wide = car.route ? 0 : clamp((-Math.sign(k) * car.x - 0.35) / 4.85, 0, 1)
+  const scrub = car.air ? 0 : bend * (setup.corner * (car.driftTime > 0.24 ? 0.86 : 1) + wide * 5.2)
+  const cruise = setup.cruise + (input.gas ? TUNE.push : 0) + bonus - scrub
   const pace = car.bot ? (input.pace ?? 1) : 1
+  const grip = bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
+  const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? TUNE.overdrive : 0) : 0
   const target =
-    (cruise * pace * (bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1) +
-      (car.boosting ? 15 : 0)) *
-    (onRail ? 0.92 : 1) *
-    (car.hit ? 0.78 : 1)
+    (cruise * pace * grip + throttle) * (onRail ? 0.75 : car.railTime ? 0.88 : 1) * (car.hit ? 0.78 : 1)
+  // Spend the final frame of a free burn before charging the tank again.
+  // Drop sub-nanosecond residue from non-integral timer subtraction.
+  car.turbo = car.turbo > dt + 1e-9 ? car.turbo - dt : 0
   const acceleration = car.boosting ? setup.boostAcceleration : setup.acceleration
   const oldSpeed = car.v
   car.v = car.braking
-    ? decay(car.v, 36 * dt)
-    : car.v + clamp(target - car.v, (bog ? -38 : -25) * dt, acceleration * dt)
+    ? decay(car.v, setup.brake * dt)
+    : car.v + clamp(target - car.v, (bog || onRail ? -42 : -20) * dt, acceleration * dt)
 
   // Shorten the line on the inside edge, bounded on tight corners.
-  traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip, routeGuide(car, track))
+  traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip, routeGuide(car, track), setup)
   const previousX = car.x
   car.x += car.vx * dt
   const previous = car.s
@@ -210,7 +254,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
     !car.route &&
     track.pads.some(p => Math.abs(gap(p.s - car.s)) < PAD.span && Math.abs(p.x - car.x) < PAD.half)
   if (car.onPad && !wasOnPad && !car.air && car.finish === null) {
-    car.turbo = Math.max(car.turbo, 1.1)
+    burst(car, TUNE.pad)
     car.boosting = true
     car.v = Math.max(60, car.v)
     return 'pad'

@@ -1,4 +1,6 @@
-# Turbolido driving review
+# Earlier Turbolido driving review
+
+> Historical benchmark. [Earning a lead](race-pace.md) describes the newer handling, boost and drafting rules. The following measurements and rules refer to the previous build.
 
 **Across 27 combinations of car, starter power and circuit, occasional steering averaged a finishing place of 3.4 on Sport. The driver spent 95% of the race near a rival.** Holding throttle and drift with that script earned 26 podiums in 27 runs. A driver adjusting the racing line every simulation tick won 22 runs. These are repeatable simulations. Human reaction time and enjoyment still need playtesting.
 

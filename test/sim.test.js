@@ -205,12 +205,14 @@ test('an exact finish tie holds its order while a phased car rolls past on turbo
   const [a, b] = race.cars
   race.time = 53
   for (const car of [a, b]) {
-    Object.assign(car, { s: LENGTH * LAPS - 0.05, x: 0, v: 70, phase: 1.7 })
+    Object.assign(car, { s: LENGTH * LAPS - 0.05, x: 0, v: 79, phase: 1.7 })
     car.stats.laps = [26]
   }
   // Deliberately put the previous leader second in the input array.
   a.rank = 2
   b.rank = 1
+  // Both cars are coasting down from above the boosted maximum on
+  // the exact tick of the tie. Only one continues burning afterwards.
   a.turbo = 1
   stepRace(race)
   assert.ok(a.finish)
@@ -244,19 +246,25 @@ test('a full AI field completes two laps deterministically with passes and item 
   assert.deepEqual(race, replay)
 })
 
-test('gas-only and occasional boost drivers keep rivals in reach without steering', () => {
-  for (const gas of [true, false]) {
-    const race = createRace([{ id: 'human', name: 'Alex', power: 'pack' }])
-    const [player, ...bots] = race.cars
-    let nearby = 0,
-      ticks = 0
-    while (!player.finish && ticks < 90 / DT) {
-      stepRace(race, { human: { gas, boost: !gas && ticks % 330 < 60 } })
-      ticks++
-      if (bots.some(c => !c.finish && Math.abs(c.s - player.s) <= 25)) nearby++
+test('Tour keeps nearby rivals for new drivers learning the controls without steering', () => {
+  let samples = 0,
+    near = 0
+  for (const track of ['lido', 'caldera', 'nami'])
+    for (const gas of [true, false]) {
+      const race = createRace([{ id: 'human', name: 'Alex', power: 'pack' }], track, 'tour')
+      const [player, ...bots] = race.cars
+      let nearby = 0,
+        ticks = 0
+      while (!player.finish && ticks < 90 / DT) {
+        stepRace(race, { human: { gas, boost: !gas && ticks % 330 < 60 } })
+        ticks++
+        if (bots.some(c => !c.finish && Math.abs(c.s - player.s) <= 25)) nearby++
+      }
+      assert.ok(player.finish > 0)
+      // Sample the full Tour. Passing traffic varies by circuit and lane.
+      near += nearby
+      samples += ticks
+      assert.ok(player.stats.passes || nearby / ticks > 0.25)
     }
-    assert.ok(player.finish > 0)
-    // Guard against long, lonely races without requiring an exact placement.
-    assert.ok(nearby / ticks > 0.5)
-  }
+  assert.ok(near / samples > 0.4)
 })

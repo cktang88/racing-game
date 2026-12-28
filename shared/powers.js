@@ -1,5 +1,6 @@
 // The factory settings match the three original cars. Drivers can equip
 // one trait on any build. The server computes every proximity and pass.
+import { TUNE, burst } from './tuning.js'
 import { MODELS } from './models.js'
 export { MODELS }
 export const POWERS = {
@@ -37,22 +38,29 @@ export function recordEvent(race, type, car, item, attacker) {
     event.route = car.route
   }
   race.events.push(event)
+  return event
 }
 
 function gain(car, n) {
-  car.boost = Math.min(100, car.boost + n)
+  const actual = Math.min(n, 100 - car.boost)
+  car.boost += actual
+  return actual
 }
 
-function trigger(car, seconds, lockout, notify) {
+function trigger(car, seconds, lockout, notify, gain) {
   if (car.powerCooldown > 0 || car.finish !== null) return false
   car.powerTimer = seconds
   car.powerCooldown = lockout
   car.active = true
-  notify?.(car, { type: 'power', item: car.power })
+  if (notify) {
+    const event = { type: 'power', item: car.power }
+    if (gain !== undefined) event.gain = gain
+    notify(car, event)
+  }
   return true
 }
 function thrust(car, seconds, charge = 0) {
-  car.turbo = Math.max(car.turbo, seconds)
+  burst(car, seconds)
   gain(car, charge)
 }
 
@@ -81,7 +89,7 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
         car.stats.passes++
         if (car.power === 'pass' && !(car.passed & flag) && car.v > 28) {
           car.passed |= flag
-          if (trigger(car, 1.05, 2.6, notify)) thrust(car, 1.05, 8)
+          if (trigger(car, 1.68, 2.6, notify)) thrust(car, 1.68, 11)
         }
       }
     }
@@ -91,15 +99,17 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
     const d2 = ds * ds + dx * dx
     if (d2 < 12 * 12) near = true
     if (d2 < 19 * 19 && other.boosting) live = true
-    // The wake fans out behind a moving pack. Catch a little air out on
-    // the shoulder, then tuck in close for the full draft and its charge.
-    // Two overlapping wakes cannot compound. Only the strongest counts.
-    if (car.v > 15 && ds > 8 && ds < 89) {
-      const width = 3.6 + ds * 0.052
-      const exposure = Math.min(1, (ds - 8) / 15, (89 - ds) / 28, (width - dx) / 2)
-      car.wake = Math.max(car.wake, 3.5 * exposure)
+    // Tuck in behind a moving car to recharge. There is no
+    // tow from an empty lane or a car passing on a jump.
+    if (car.v > 14 && other.v > 16 && ds > 4 && ds < 66 && Math.abs(car.lift - other.lift) < 1.1) {
+      const width = 1.36 + 0.009 * ds
+      const aligned = Math.min(1, Math.max(0, (width - dx) / 0.62))
+      if (aligned) {
+        const effect = Math.min(1, (ds - 4) / 4, (66 - ds) / 35) * aligned
+        car.wake = Math.max(car.wake, 10 * effect)
+        if (ds < 32 && aligned > 0.52) car.drafting = true
+      }
     }
-    if (car.v > 14 && ds > 3 && ds < 45 && dx < 3.6) car.drafting = true
   }
   if (car.power === 'pack') car.active = near
   if (car.power === 'pursuit') car.active = leader - car.s > 8
@@ -107,7 +117,7 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
   if (car.power === 'sling') {
     if (car.drafting && !car.hit && !car.braking) car.meter = Math.min(1, car.meter + dt)
     else {
-      if (car.meter >= 1 && car.v > 32 && !car.hit && trigger(car, 1.1, 3, notify)) thrust(car, 1.1)
+      if (car.meter >= 1 && car.v > 32 && !car.hit && trigger(car, 2.1, 3.4, notify)) thrust(car, 2.1)
       car.meter = 0
     }
   }
@@ -120,7 +130,7 @@ export function drivingTrait(car, k, dt, notify) {
   const clean = !car.hit && !car.crash && !car.braking && !car.railTime
   switch (car.power) {
     case 'pack':
-      return car.active ? 2.4 : 0
+      return car.active ? TUNE.pack : 0
     case 'pursuit':
       return 0
     case 'flow':
@@ -130,22 +140,22 @@ export function drivingTrait(car, k, dt, notify) {
       return car.active ? 0.9 : 0
     case 'apex':
       car.active = clean && !car.air && car.v > 24 && car.x * k > 0.024
-      return car.active ? 3.9 : 0
+      return car.active ? TUNE.apex : 0
     case 'clean':
       car.meter = clean && !car.muddy && car.v > 32 ? Math.min(4, car.meter + dt) : 0
       car.active = car.meter === 4
-      return car.active ? 2.35 : 0
+      return car.active ? TUNE.clean : 0
     case 'rebound':
       if (car.crash || car.hit) car.meter = 1
       else if (car.meter) {
-        if (trigger(car, 1, 5.8, notify)) thrust(car, 1, 10)
+        if (trigger(car, 1.72, 5.8, notify)) thrust(car, 1.72, 12)
         car.meter = 0
       }
       break
     case 'trail':
       if (car.muddy && car.v > 28) car.meter += dt
       else {
-        if (car.meter > 0.11 && trigger(car, 1, 2.2, notify)) thrust(car, 1, 6)
+        if (car.meter > 0.11 && trigger(car, 1.65, 2.2, notify)) thrust(car, 1.65, 9)
         car.meter = 0
       }
       car.active = car.muddy || car.powerTimer > 0
@@ -156,16 +166,16 @@ export function drivingTrait(car, k, dt, notify) {
 }
 
 export function onLanding(car, notify) {
-  if (car.power === 'vault' && car.rampFlight && trigger(car, 1.32, 1.6, notify)) thrust(car, 1.32, 12)
-  if (car.hopFlight) thrust(car, 0.75)
+  if (car.power === 'vault' && car.rampFlight && trigger(car, 1.95, 2, notify)) thrust(car, 1.95, 12)
+  if (car.hopFlight) thrust(car, 1.5)
   car.rampFlight = false
   car.hopFlight = false
 }
 export function onPickup(car, notify) {
   car.stats.pickups++
   if (car.power === 'magnet') {
-    gain(car, 9)
-    trigger(car, 0.68, 0.6, notify)
+    const actual = gain(car, TUNE.magnet)
+    trigger(car, 0.68, 0.6, notify, actual)
   }
   if (car.power === 'aegis') {
     car.meter = 1 - car.meter
@@ -176,7 +186,7 @@ export function onPickup(car, notify) {
 export function onAttack(attacker, notify) {
   if (!attacker || attacker.finish !== null) return
   attacker.stats.hits++
-  if (attacker.power === 'sting' && trigger(attacker, 1.22, 2.25, notify)) thrust(attacker, 1.22, 10)
+  if (attacker.power === 'sting' && trigger(attacker, 1.95, 2.25, notify)) thrust(attacker, 1.95, 12)
 }
 
 export function onUse(race, car, item, notify, track) {

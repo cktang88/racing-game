@@ -149,9 +149,9 @@ const [luca, nova, jett, remi, sol, kira, enzo, aya] = RIVALS
 // No limit ever depends on position, elapsed race progress or human speed.
 const groups = {
   tour: { skill: 0, interval: 0.22, pace: [0.87, 0.904, 0.813, 0.858, 0.874, 0.789, 0.874, 0.782] },
-  sport: { skill: 1, interval: 0.155, pace: [0.95, 0.953, 0.834, 0.934, 0.891, 0.849, 0.932, 0.839] },
-  pro: { skill: 2, interval: 0.105, pace: [0.971, 0.972, 0.889, 0.935, 0.956, 0.85, 0.958, 0.846] },
-  legend: { skill: 3, interval: 0.073, pace: [1, 0.99, 0.929, 0.958, 0.976, 0.855, 0.982, 0.862] }
+  sport: { skill: 1, interval: 0.155, pace: [0.966, 0.966, 0.894, 0.928, 0.887, 0.849, 0.93, 0.895] },
+  pro: { skill: 2, interval: 0.105, pace: [0.984, 0.991, 0.94, 0.96, 0.958, 0.909, 0.971, 0.93] },
+  legend: { skill: 3, interval: 0.073, pace: [1, 1, 0.96, 0.975, 0.99, 0.92, 0.99, 0.935] }
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
@@ -352,6 +352,10 @@ function rampAhead(car, track) {
   })
 }
 
+export function rivalPace(difficulty, index) {
+  return (groups[difficulty] ?? groups.sport).pace[index]
+}
+
 // Cached commands deliberately survive between readings, including a
 // late steering error. Entering a fork changes the coordinate frame, so
 // recalculate the steering target at that instant. A serialized race can
@@ -360,7 +364,7 @@ export function rivalInput(race, car, i, track, end) {
   const { time } = race
   const prior = car.intent
   if (prior && time < prior.until && car.route === prior.route) return prior
-  const { skill, interval, pace } = groups[race.difficulty]
+  const { skill, interval } = groups[race.difficulty]
   // Shortcut progress follows the main spline. Convert it to road
   // metres for closing speeds, passing distances and weapon ranges.
   const rate = car.route ? track.sample(car.s, 0, car.route).rate : 1
@@ -407,7 +411,7 @@ export function rivalInput(race, car, i, track, end) {
     (driver === enzo && car.power === 'magnet' && car.powerTimer > 0.2) ||
     // Jett spends charge in a distant wake to catch the stronger draft.
     // Once inside it, save the next burst for a clean ramp approach.
-    (driver === jett && skill > 0 && ((!car.drafting && car.wake > 1) || rampAhead(car, track))) ||
+    (driver === jett && skill > 0 && ((!car.drafting && car.wake > 0.5) || rampAhead(car, track))) ||
     sprint ||
     cycle < 0.88 + skill * 0.12
   const drift =
@@ -425,7 +429,7 @@ export function rivalInput(race, car, i, track, end) {
     acquired,
     steer,
     brake,
-    pace: pace[i],
+    pace: rivalPace(race.difficulty, i),
     gas: attacking || driver.holdsGas,
     boost: !brake && ((time < 1.55 && launch) || (car.v > 31 && spend)),
     drift: drift && (bend > 0.011 - skill * 0.002 || ace),

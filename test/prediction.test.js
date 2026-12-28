@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
+import { rivalPace } from '../shared/rivals.js'
 import { TRACKS } from '../shared/track.js'
 import { readFrame, compactFrame, applySnapshot } from '../shared/snapshot.js'
 import { raceClock, racePrediction } from '../client/prediction.js'
@@ -168,5 +169,21 @@ test('every transmitted property restores from an independent snapshot without r
     const expected = { ...car, ...state }
     applySnapshot(car, Object.freeze(state))
     assert.deepEqual(car, expected)
+  }
+})
+
+test('a remote lift, fixed Tour pace and an expiring free boost survive a compact packet', () => {
+  for (const bot of [false, true]) {
+    const race = raceAt(),
+      [me, other] = race.cars
+    race.difficulty = 'tour'
+    Object.assign(other, { bot, s: 33, v: 51.8, turbo: DT, lifting: true, boostHeld: false, boosting: true })
+    me.s = -40
+    const truth = { ...other }
+    for (let i = 0; i < 7; i++)
+      predictCar(truth, { gas: false, boost: false, pace: bot ? rivalPace('tour', 1) : 1 })
+    racePrediction()(race, me, frameFor(race), {}, DT, 3, DT * 7, 0)
+    for (const key of ['boost', 'turbo', 'v']) close(other[key], truth[key])
+    assert.equal(other.boosting, false)
   }
 })
