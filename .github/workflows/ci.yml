@@ -31,8 +31,12 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run verify:build
-      - name: Check race instruments and touch gestures in Chrome
+      - name: Check controls, instruments, multi-tab saves and rematches in Chrome
         if: matrix.node == 24
         env:
           CHROMIUM: /usr/bin/google-chrome
-        run: npm run test:hud
+        run: |
+          npm run test:hud
+          npm run test:keyboard
+          npm run test:progress
+          npm run test:rematch
