@@ -114,3 +114,21 @@ test('contact can keep the rear car short of the line on a split and the final l
     assert.ok(race.events.some(e => e.car === 'follow' && e.source === 'car'))
   }
 })
+
+test('a driver joins the run-out on the same tick as a photo finish', () => {
+  const track = TRACKS.nami
+  const race = duel(track)
+  const [winner, second] = race.cars
+  const end = track.length * LAPS
+  race.time = 216.316
+  Object.assign(winner, { s: end + 3.54, x: -2.059, v: 64.86, vx: 1.11, yaw: -0.166, finish: 216.264 })
+  Object.assign(second, { s: end - 0.985, x: 0.066, v: 71.43, vx: 5.74, yaw: 0.042 })
+  second.stats.laps = [42, 42, 42, 42]
+  stepRace(race, { follow: { gas: true, boost: true } })
+  assert.ok(second.finish > 216.316 && second.finish < 216.333)
+  assert.equal(winner.finish, 216.264)
+  assert.ok(winner.s >= end && second.s >= end)
+  assert.ok(carOverlap(winner, second, track.length) < 0.001)
+  assert.equal(second.rank, 2)
+  assert.equal(race.events.filter(e => e.source === 'car').length, 0)
+})

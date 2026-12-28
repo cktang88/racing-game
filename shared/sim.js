@@ -356,6 +356,7 @@ export function stepRace(race, inputs = {}, dt = DT) {
       if (reward === 'merge') car.stats.cuts++
     }
   }
+  let crossing = false
   // Settle bumper setbacks before interpolating a split or a photo finish.
   // A driver who falls short of the line must still be in the race.
   resolveCars(cars, dt, notify, limitsAt, track.length)
@@ -377,7 +378,14 @@ export function stepRace(race, inputs = {}, dt = DT) {
       // Preserve sub-tick margins in close finishes.
       car.finish = race.time - (dt * (car.s - END)) / (car.s - previous)
       emit(race, 'finish', car)
+      crossing = true
     }
+  }
+  // A newly scored driver now shares the run-out with earlier finishers.
+  // Resolve that group immediately, after freezing the sub-tick results.
+  if (crossing) {
+    const scored = cars.filter(c => c.finish != null)
+    if (scored.length > 1) resolveCars(scored, dt, null, limitsAt, track.length, END)
   }
   collect(race, standings(cars), notify)
   advanceItems(race, dt, notify)

@@ -6,7 +6,7 @@ Tests against fa25b18 exposed three ways a collision could feel wrong. A faster 
 
 | Probe                                                     | Earlier result                 | Contact solver                              |
 | --------------------------------------------------------- | ------------------------------ | ------------------------------------------- |
-| Rear car at 70, leader at 30, centres 4 m apart           | 66.8 and 30, still overlapping | 46.6 and 53.4, centres 4.45 m apart         |
+| Rear car at 70, leader at 30, centres 4 m apart           | 66.8 and 30, still overlapping | 46.6 and 53.4, centres 4.86 m apart         |
 | Side swipe, centres 1.8 m apart, lateral speeds +8 and −7 | +8 and −7                      | −0.775 and +1.775                           |
 | Right rail at 50, outward speed 1.4 or 10                 | Both took a fixed 9% loss      | 49.825 or 46.064 forward, 0 or −2.3 lateral |
 
@@ -14,11 +14,13 @@ The rail row isolates the response from throttle and tyre forces. The side swipe
 
 ## Physics and playability
 
-All cosmetic builds use a common 4.45 × 2.08 m rounded footprint with 34 cm corners and equal effective mass. The server checks distance on the current course loop, excluding drivers on other routes and finished drivers. A separation of 1.17 m in height clears another car. Coming down on a roof interrupts the fall while the cars separate.
+The Nami hairpin showed why race progress alone cannot determine physical contact. Two cars on its inside line at stations 575 and 579.451 m were only 2.97 m apart along the trailing car's heading. On the outside line the old test triggered while a visible gap remained. [The solver](../shared/contacts.js) now samples both centres, road heights and headings and projects them into a shared frame. Both shortcut thresholds stay solid while either car straddles the split or merge. Two cars on opposite sides of an established divider stay isolated.
+
+All five models use a common 4.86 × 2.30 m footprint with 31 cm rounded corners and equal effective mass. Ramps, hops and opposing jumps use a 1.72 m roof envelope that tapers over the bonnet and boot. A roof catches the descending car at the relative vertical speed of the two bodies. If both are airborne they share that speed. The upper car slides toward the nearer open lane. If the shortcut is fully blocked, it stays supported until the lower cars give it room.
 
 For a nearby pair the solver checks the axes of both rotated shells and their rounded corners. It estimates a common contact point halfway between the centres and includes yaw in closing speed. Opposing normal impulses transfer momentum, with restitution of 0.17 above 1.6 m/s. Tangential friction is limited to 22% of the normal impulse. Yaw inertia and limits on lateral speed and rotation keep glancing hits controllable. A crash never disables steering.
 
-Position correction runs separately. The trailing car can give up part of a tick of travel. On shortcuts its local road scale converts progress into physical metres for the pair and back into progress for the correction. The previous tick and most recent split or merge bound the setback. The solver never pushes the leader forward through a checkpoint. At a rail, any unused lateral correction is passed to the other car when space permits. Up to six passes carry an impact through a pack. At rest, overlapping drivers ease apart sideways.
+Position correction runs separately. The trailing car can give up part of a tick of travel. On shortcuts its local road scale converts progress into physical metres for the pair and back into progress for the correction. The previous tick and most recent split or merge bound the setback. The solver never pushes the leader forward through a checkpoint. At a rail, any unused lateral correction is passed to the other car when space permits. Up to sixteen passes carry an impact through a pack. At rest, overlapping drivers ease apart sideways. On each crossing tick the server checks the settled position before awarding a lap or a finish.
 
 Rails account for shell yaw and local wall slope. A sustained scrape produces a signed intensity for the renderer. Notification cooldowns suppress repeated impact sounds while the physics continues every tick. Anchored tyre stacks use a curved envelope extending out to the rail, so there is no passable gap behind them. They redirect the car inward and absorb up to 32% of its forward speed on first contact. Loose objects use circle tests against the rotated shell. Cones, barrels and barricades cause progressively larger losses. The server owns their removal and respawn.
 
@@ -32,11 +34,15 @@ The [finish test](../test/finish-shot.test.js) reproduces the close pair on both
 
 ## Verification and limitations
 
-Run `node --test test/contacts.test.js` for the repeatable contact suite, including 3,000 seeded pairs checked for kinetic energy gain in isolation.
+Run `node --test test/contact*.test.js test/roof-contacts.test.js test/prediction.test.js test/race-film.test.js test/chase-camera.test.js`. The tests cover 3,000 seeded impacts, both directions of nine forks, pinned landings, opposing hops, close finishes, a wide chase lens and 20 Hz recordings. [Rendered geometry checks](../test/contacts-world.test.js) cast opposing rays at the actual Nami bumpers and from the moving tyre tread onto the Caldera roof.
 
-During development, an additional local stress run used the original driving model with this solver, before later circuit and power changes. Eight races of eight drivers mixed bots with full-lock steering, no steering, synchronized weaving and seeded inputs. All 64 finished. Across 28,607 race updates no driver moved backwards. There were 21 pair observations with overlap deeper than 1 cm, peaking near 16 cm during synchronized driving. This was a diagnostic of the isolated model. Recheck full-race behaviour after changing the driving model.
+In multiplayer, [prediction](../client/prediction.js) preserves a common correction across touching cars. A driver cannot ease independently into another bumper. [Replay](../client/race-film.js) checks intermediate poses between clear recorded frames. Only the display poses move. Timestamps, wins and contact events belong to the original simulation.
 
-These are discrete contacts tuned for 60 Hz. Long steps can miss objects. Dense piles can retain temporary overlap because correction per step is bounded. The solver uses road coordinates, a height threshold and rigid shells. It approximates contact patches, body flex and the deformation of tyre stacks. Vehicle damage, multibody wheel collisions and full rollover dynamics are outside this model.
+Run `node scripts/contact-stress.mjs --full` for 144 eight-car heats, up to 265 seconds per heat. The script checks every pair after each simulation step. It also checks that only a Shiftgate exchange can move a driver backwards. The test uses the shorter of the vertical and horizontal separations for a roof contact.
+
+The first run after changing finish timing caught six frames over 1 cm. At Nami a car that had just crossed was already 20.32 cm inside a finisher on the same frame. A second pass restricted to scored cars removed that gap in coverage. On the same 1,971,030 simulation steps the largest remaining overlap measured 1.08 mm at a three-car squeeze in Caldera. These figures use the handling before the hairpin retune.
+
+The solver assumes the game's fixed 60 Hz step. The shared outline protects steering and collision fairness across liveries and chassis. A wide wheel, mirror or decorative wing can extend beyond it. A completely blocked road can keep a car on top of another. The model has no body deformation or rollover damage.
 
 ## References
 

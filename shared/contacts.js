@@ -453,21 +453,22 @@ function travelFloor(car, dt, rate) {
   return Math.min(car.s, floor)
 }
 
-function bodyState(car, dt, limitsAt) {
+function bodyState(car, dt, limitsAt, line) {
   const state = bounds(car, limitsAt?.(car))
   state.supported = false
   const step = 23 * dt
   state.minX = Math.max(state.left, car.x - step)
   state.maxX = Math.min(state.right, car.x + step)
-  state.minS = travelFloor(car, dt, metresPerUnit(car))
+  state.minS = Math.max(line, travelFloor(car, dt, metresPerUnit(car)))
   return state
 }
 
 // Sequential passes let an impulse travel down a pile-up and resolve a car
 // pinned against a wall. Do not cache state between rooms or between steps.
-export function resolveCars(cars, dt, notify, limitsAt, length = LENGTH) {
-  for (const car of cars)
-    if (car.impactCooldown > 0) car.impactCooldown = Math.max(0, car.impactCooldown - dt)
+export function resolveCars(cars, dt, notify, limitsAt, length = LENGTH, line = -Infinity) {
+  if (line === -Infinity)
+    for (const car of cars)
+      if (car.impactCooldown > 0) car.impactCooldown = Math.max(0, car.impactCooldown - dt)
   const states = []
   for (let pass = 0; pass < 16; pass++) {
     let touching = false
@@ -480,8 +481,8 @@ export function resolveCars(cars, dt, notify, limitsAt, length = LENGTH) {
         if (!contact || contact.depth < 1e-5) continue
         const { dx, ds, nx, ns, depth, scaleA, scaleB } = contact
         const report = a.finish != null ? null : notify
-        const aa = (states[i] ||= bodyState(a, dt, limitsAt))
-        const bb = (states[j] ||= bodyState(b, dt, limitsAt))
+        const aa = (states[i] ||= bodyState(a, dt, limitsAt, line))
+        const bb = (states[j] ||= bodyState(b, dt, limitsAt, line))
         if ((a.air || b.air) && roof(aa, bb, contact, cars, length, dt, report)) {
           constrain(aa, report)
           constrain(bb, report)
