@@ -137,3 +137,28 @@ test('the Caldera start offers a clean jump from any pickup and a second strip p
     }
   }
 })
+
+test('following the left pickup lane clears the barrel after the Caldera boost strip', () => {
+  const track = TRACKS.caldera
+  const [left] = makePickups(track)
+  const strip = track.pads[1]
+  for (const model of drivers) {
+    for (const v of [47, 55, 65, 77, 84]) {
+      for (const target of [left.x - 0.5, left.x, -5, -4.75, -4.5, strip.x]) {
+        const run = drive(track, {
+          model,
+          v,
+          x: left.x,
+          s: left.s - 14,
+          end: strip.s + 30,
+          aim: c => (c.s < left.s ? left.x : target)
+        })
+        const at = context(track, strip.s, run) + ' aiming for ' + target + ' m'
+        assert.equal(run.pickup?.type, left.type, at)
+        assert.equal(hits(run, strip.s), true, at)
+        assert.equal(run.mud || run.rail, false, at)
+        assert.deepEqual(run.impacts, [], at)
+      }
+    }
+  }
+})

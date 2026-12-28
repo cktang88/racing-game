@@ -46,7 +46,7 @@ const props = {
   caldera: [
     ['cone', 45, 7.3],
     ['cone', 51, 6.8],
-    ['barrel', 206, -6.4],
+    ['barrel', 206, -7.55],
     ['tire', 272, -7.45],
     ['break', 345, 1.6, 1],
     ['barrel', 411, -6.7],
