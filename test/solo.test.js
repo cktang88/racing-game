@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GRID, DT, createRace, stepRace } from '../shared/sim.js'
+import { RACE_LIMIT } from '../shared/tuning.js'
 import { LEVELS } from '../shared/rivals.js'
 import {
   championship,
@@ -129,4 +130,33 @@ test('a corrupt saved series is never used for results or difficulty', () => {
     assert.equal(read(bad), null)
   cup.rounds[0][4].time = '<b>1</b>'
   assert.equal(read(cup), null)
+})
+
+test('a stopped driver times out once, keeps splits and can continue a series with zero points', () => {
+  const load = garage()
+  const profile = load()
+  const cup = profile.replace('lido')
+  const solo = soloRace(driver, profile.level, cup)
+  for (let i = 0; i < 12; i++) solo.advance(0.25, {})
+  // Arrive two ticks short of the time limit, then pause.
+  solo.race.time = RACE_LIMIT - 2 * DT
+  solo.me.stats.laps.push(53.12)
+  solo.pause(true)
+  solo.advance(1, {})
+  solo.pause(false)
+  solo.advance(DT, { brake: true })
+  assert.equal(solo.complete, false)
+  assert.equal(finishRound(cup, solo.race), false)
+  solo.advance(0.25, { brake: true })
+  assert.equal(solo.complete, true)
+  assert.equal(solo.me.finish, null)
+  assert.equal(solo.race.time, RACE_LIMIT)
+  assert.deepEqual(solo.me.stats.laps, [53.12])
+  solo.advance(0.25, { gas: true })
+  assert.equal(cup.rounds.length, 1)
+  assert.equal(championshipOrder(cup).find(row => row.slot === 0).points, 0)
+  profile.save(solo)
+  const next = soloRace(driver, profile.level, load().saved)
+  assert.equal(next.race.track, 'caldera')
+  assert.equal(next.race.time, 0)
 })

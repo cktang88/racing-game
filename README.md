@@ -1,6 +1,6 @@
 # Turbolido
 
-A third-person arcade racer for one to eight drivers. Race five laps in about **3–6 minutes**. Line up an overtake, bank a drift, pick a visible reward or risk a faster route through a fork. Each car has its own handling, and you can change powers without changing cars.
+A third-person arcade racer for one to eight drivers. Race five laps in about **3–6 minutes**. The last 30 seconds show a countdown. The flag falls at six minutes at the latest, with zero championship points for an unfinished round. Line up an overtake, bank a drift, pick a visible reward or risk a faster route through a fork. Each car has its own handling, and you can change powers without changing cars.
 
 | Circuit | Lap | Ramps | Boost strips | Shortcuts, in race order |
 | --- | ---: | ---: | ---: | --- |

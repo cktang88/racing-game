@@ -24,7 +24,7 @@ import { readBuild } from './builds.js'
 import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
-import { LAPS } from '../shared/tuning.js'
+import { LAPS, RACE_LIMIT } from '../shared/tuning.js'
 import { raceTime, readRecords, recordResult } from './records.js'
 import * as ui from './menu.js'
 import { soloRace, soloProfile, SOLO_ID } from './solo.js'
@@ -865,7 +865,7 @@ function advance(now, dt) {
         : connection.roundTrip >= 750
           ? 'Connection slow · Controls delayed'
           : ''
-  const remaining = solo ? Infinity : (lastFrame?.remaining ?? Infinity)
+  const remaining = solo ? RACE_LIMIT - race.time : (lastFrame?.remaining ?? Infinity)
   const focus = solo ? me : director.update(race, me, remaining, pad.active)
   pending.hidden = (!me.finish || focus !== me) && !issue
   if (!pending.hidden) {

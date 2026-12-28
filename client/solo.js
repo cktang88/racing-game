@@ -44,7 +44,8 @@ export function readCup(raw, levels) {
 }
 
 export function finishRound(cup, race) {
-  if (!cup || race.track !== cup.order[cup.rounds.length] || !race.cars[0].finish) return false
+  if (!cup || race.track !== cup.order[cup.rounds.length]) return false
+  if (!race.cars[0].finish && race.time < RACE_LIMIT - 1e-7) return false
   cup.rounds.push(race.cars.map(car => ({ rank: car.rank, time: car.finish })))
   return true
 }
@@ -121,17 +122,29 @@ export function soloRace(entry, difficulty, cup = null) {
       while (elapsed + 1e-10 >= DT) {
         elapsed -= DT
         if (ticks++ < 0) continue
+        if (race.time >= RACE_LIMIT) break
         control.use = shot
         control.swap = shift
         shot = shift = false
         stepRace(race, controls)
+        // An unfinished heat scores zero points. Paused time and the
+        // countdown never consume the driver's six minutes of track time.
+        if (race.time >= RACE_LIMIT - 1e-7) {
+          race.time = RACE_LIMIT
+          if (!finishing) {
+            finishRound(cup, race)
+            settled = true
+            return
+          }
+          break
+        }
       }
       if (!me.finish) return
       // Keep the on-screen finish smooth. Resolve the rest of the field in
       // a copy, in small batches, while the winner rolls past the flag.
       finishing ??= structuredClone(race)
       replayTime += dt
-      const pending = () => finishing.time < RACE_LIMIT && finishing.cars.some(c => !c.finish)
+      const pending = () => finishing.time < RACE_LIMIT - 1e-7 && finishing.cars.some(c => !c.finish)
       for (let i = 0; i < 96 && pending(); i++) stepRace(finishing)
       if (replayTime < 1.45 || pending()) return
       for (let i = 0; i < race.cars.length; i++) Object.assign(race.cars[i], finishing.cars[i])
