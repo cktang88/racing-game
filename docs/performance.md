@@ -58,3 +58,19 @@ A wrapped opponent now shades the vinyl with the paint, including its accent, gl
 For online play, the browser restores the exact fields defined by the [snapshot format](../shared/snapshot.js) before each forecast. A deterministic replay compared 40,863 forecasts from all circuits at 0, 66, 120 and 200 ms round trips. The last two groups included jitter, queueing and skipped packets. Serialized car state, projectile state and clock matched at each update in two runs with the execution order reversed.
 
 Run `node scripts/prediction-perf.mjs` on Node 22.19 or later to time the prediction thread. Supply two checkout roots to compare them and verify agreement during warm-up. Each block contains 900 updates, eight cars, a 120 ms round trip and every eighth snapshot skipped. The script alternates checkout order over nine blocks per circuit. Comparing 766e392 with 58796c0, median microseconds per update were 309 → 270 on Lido, 381 → 374 on Caldera and 576 → 406 on Nami. Block times overlap on this machine. Real sessions also incur networking, simulation, UI and rendering costs.
+
+## December 28, first race pass
+
+The six-item layout leaves more road between pickup rows. At the standard 12-frame camera positions in Chromium 156 software WebGL at 658 × 394, the following medians compare 814473f with the first six-item layout.
+
+| Circuit | Draw calls before → after | Triangles before → after | Median completion in ms before → after |
+| --- | ---: | ---: | ---: |
+| Costa Lido | 249 → 249 | 250,794 → 250,794 | 739.7 → 721.1 |
+| Caldera Run | 270 → 258 | 337,200 → 317,798 | 1,232.0 → 943.5 |
+| Nami | 252 → 241 | 283,753 → 273,339 | 1,018.7 → 903.2 |
+
+The Lido test only sees the first row in both cases. CPU contention varied and Caldera consumed more browser CPU despite fewer submissions. These times include a forced wait on software rasterisation. They do not estimate hardware FPS.
+
+A profile of the eight-car browser forecast showed the cost of checking every roadside prop on every 60 Hz substep. The forecast now keeps one local list of nearby obstacles and uses the same obstacle ID bit field as the network packet for local clears. It resets that mask at the next forecast. The shared sampler also skips trigonometry for centreline queries.
+
+The warm-up equality checks in `scripts/prediction-perf.mjs` compared 2,700 updates in both orders. The new [obstacle regression](../test/prediction.test.js) checks a car hitting a cone directly in front of another car. Two separate runs per revision, each running its own recorded frames, measured median thread CPU per update across 18 blocks of 900 updates. Lido went from 221.8 to 194.2 µs, Caldera from 213.8 to 192.5 µs and Nami from 198.2 to 204.9 µs. Changes were small relative to run-to-run variation. The reduced allocations and overlap tests are reliable benefits. CPU timings remain workload dependent.

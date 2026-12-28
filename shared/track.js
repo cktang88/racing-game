@@ -86,9 +86,9 @@ function roadPoint(points, s, lateral = 0) {
   const f = u - i
   const heading = a.heading + f * angleDelta(a.heading, b.heading)
   return {
-    x: a.x + (b.x - a.x) * f + lateral * Math.cos(heading),
+    x: a.x + (b.x - a.x) * f + (lateral ? lateral * Math.cos(heading) : 0),
     y: a.y + (b.y - a.y) * f,
-    z: a.z + (b.z - a.z) * f + lateral * Math.sin(heading),
+    z: a.z + (b.z - a.z) * f + (lateral ? lateral * Math.sin(heading) : 0),
     heading,
     pitch: a.pitch + (b.pitch - a.pitch) * f,
     curvature: a.curvature + (b.curvature - a.curvature) * f
@@ -143,9 +143,9 @@ function makeCut(data, route, points) {
       b = line[i + 1]
     const heading = a.heading + angleDelta(a.heading, b.heading) * f
     return {
-      x: a.x + (b.x - a.x) * f + x * Math.cos(heading),
+      x: a.x + (b.x - a.x) * f + (x ? x * Math.cos(heading) : 0),
       y: a.y + (b.y - a.y) * f,
-      z: a.z + (b.z - a.z) * f + x * Math.sin(heading),
+      z: a.z + (b.z - a.z) * f + (x ? x * Math.sin(heading) : 0),
       heading,
       pitch: a.pitch + (b.pitch - a.pitch) * f,
       curvature: a.curvature + (b.curvature - a.curvature) * f,

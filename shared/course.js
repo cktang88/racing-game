@@ -156,11 +156,13 @@ export function contactCourse(car, track, dt, context) {
     if (prop.route !== car.route || prop.cooldown > 0) continue
     const ds = track.gap(prop.s - car.s)
     if (Math.abs(ds) > (car.route ? 8 : 4)) continue
+    if (context.removed && context.removed & (1 << prop.id)) continue
     if (
       resolveObstacle(car, prop, ds * (car.route ? track.sample(car.s, 0, car.route).rate : 1), notify, dt) &&
       prop.type !== 'tire'
     ) {
-      prop.cooldown = 9
+      if (context.removed === undefined) prop.cooldown = 9
+      else context.removed |= 1 << prop.id
     }
   }
 }

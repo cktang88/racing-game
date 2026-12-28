@@ -38,7 +38,7 @@ export function racePrediction() {
   const clock = raceClock()
   const past = [],
     controls = []
-  const context = { obstacles: [] }
+  const context = { obstacles: [], removed: 0 }
   let lastFrame,
     lastLead = 0
   return function update(race, me, frame, control, dt, now, age, roundTrip) {
@@ -76,8 +76,22 @@ export function racePrediction() {
 
     if (moving) {
       // Clearable props belong to this forecast only.
-      context.obstacles.length = obstacles.length
-      for (let i = 0; i < obstacles.length; i++) Object.assign((context.obstacles[i] ??= {}), obstacles[i])
+      // Across a forecast a prop cannot move. Even at 115 m/s and the
+      // shortest shortcut rate, a car covers less than 44 stations. Filter
+      // once, keeping a margin for overhangs, slope and contact displacement.
+      // Include every lane, since a car might cross a fork in the horizon.
+      const candidates = context.obstacles
+      candidates.length = 0
+      for (const prop of obstacles) {
+        if (prop.cooldown > 0) continue
+        for (const car of cars) {
+          if (Math.abs(track.gap(prop.s - car.s)) <= 64) {
+            candidates.push(prop)
+            break
+          }
+        }
+      }
+      context.removed = 0
       for (let t = 0; t < lead - 1e-7; t += DT) {
         const step = Math.min(lead - t, DT)
         for (let i = 0; i < cars.length; i++) {

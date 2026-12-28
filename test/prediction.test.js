@@ -187,3 +187,29 @@ test('a remote lift, fixed Tour pace and an expiring free boost survive a compac
     assert.equal(other.boosting, false)
   }
 })
+
+test('a forecast clears each prop once, without mutating it or leaking a clear across packets', () => {
+  for (const track of Object.values(TRACKS)) {
+    const race = createRace(
+      roster.map(d => ({ ...d, power: 'aegis' })),
+      track.id
+    )
+    race.cars.length = 2
+    const [me, other] = race.cars
+    const cone = race.obstacles.find(o => o.route === 0 && o.type === 'cone')
+    Object.assign(me, { s: cone.s - 2.4, x: cone.x, v: 56 })
+    Object.assign(other, { s: cone.s - 8.7, x: cone.x, v: 56 })
+    const shadow = structuredClone(race)
+    const initial = structuredClone(race.obstacles)
+    const update = racePrediction()
+    const packet = frameFor(race)
+    for (let i = 0; i < 9; i++) stepRace(shadow, { local: { gas: true }, rival: { gas: true } })
+    for (let frame = 0; frame < 2; frame++) {
+      update(race, me, packet, { gas: true }, DT, 5, 0.05, 200)
+      assert.ok(shadow.obstacles[cone.id].cooldown > 0)
+      assert.deepEqual(race.obstacles, initial)
+      for (const key of ['v', 'vx', 'yaw', 'hit'])
+        for (let i = 0; i < 2; i++) close(race.cars[i][key], shadow.cars[i][key], 0.001)
+    }
+  }
+})
