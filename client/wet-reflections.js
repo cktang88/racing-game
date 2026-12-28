@@ -177,29 +177,78 @@ function highlights(group, maxVertices) {
     vertices = indices = 0
   }
   const taps = [-3.2, -1.24, -0.43, 0, 0.43, 1.24, 3.2]
+  const widths = taps.map(t => t * t)
+  const positions = p.array,
+    coords = uv.array,
+    colours = color.array,
+    faces = index.array
+  let previousLeft = 0,
+    previousRight = 6,
+    previousStart = 0
+  function join(left, right) {
+    // Full-width rows can use the fixed stride without checking individual taps.
+    if (left === 0 && right === 6 && previousLeft === 0 && previousRight === 6) {
+      for (let i = 1; i < 7; i++) {
+        const k = vertices + i
+        faces[indices++] = k - 8
+        faces[indices++] = k - 7
+        faces[indices++] = k
+        faces[indices++] = k
+        faces[indices++] = k - 1
+        faces[indices++] = k - 8
+      }
+      return
+    }
+    // Advance independently on each row. A clipped edge can leave one
+    // real triangle beside a collapsed one. Keep the original diagonal.
+    let above = previousStart,
+      below = vertices
+    for (let i = min(left, previousLeft) + 1; i <= max(right, previousRight); i++) {
+      const a = above,
+        b = below
+      if (i > left && i <= right) below++
+      if (i > previousLeft && i <= previousRight) {
+        faces[indices++] = a
+        faces[indices++] = ++above
+        faces[indices++] = below
+      }
+      if (below !== b) {
+        faces[indices++] = below
+        faces[indices++] = b
+        faces[indices++] = a
+      }
+    }
+  }
   function band(row, x, radius, c, power, falloff, link) {
     if (vertices + 7 > maxVertices) return
-    for (let i = 0; i < 7; i++) {
+    const top = row.y + 0.022
+    const base = 1 + falloff
+    // Keep a single sample at each rail or frustum edge when several
+    // taps would otherwise collapse to that exact position.
+    let left = 0,
+      right = 6
+    while (left < 6 && x + radius * taps[left + 1] <= row.l) left++
+    while (right > left && x + radius * taps[right - 1] >= row.r) right--
+    if (link) join(left, right)
+    previousStart = vertices
+    previousLeft = left
+    previousRight = right
+    for (let i = left; i <= right; i++) {
       const dx = min(row.r, max(row.l, x + radius * taps[i]))
-      const wx = row.x + dx * row.u,
-        wz = row.z + dx * row.v
-      const water = row.film * clamp((pool.half - abs(dx - row.centre)) * 1.2)
-      const offset = (dx - x) / radius
+      const water = row.film ? row.film * clamp((pool.half - abs(dx - row.centre)) * 1.2) : 0
+      const edge = dx === row.l || dx === row.r
       // A narrow wet core sits inside the asphalt's wider, dimmer lobe.
-      const q = offset * offset * (1 + 2.3 * water)
-      const intensity = power * (0.82 / (1 + falloff + q) ** 2 + 0.18 / (1 + falloff + q * 0.29) ** 2)
-      p.setXYZ(vertices, wx, row.y + 0.022, wz)
-      color.setXYZW(vertices, c.r, c.g, c.b, min(3.5, intensity * (1 + 0.71 * water)))
-      uv.setXY(vertices, (dx + row.origin) / 6 + 1.5, row.tex)
-      if (link && i) {
-        const k = vertices
-        index.array[indices++] = k - 8
-        index.array[indices++] = k - 7
-        index.array[indices++] = k
-        index.array[indices++] = k
-        index.array[indices++] = k - 1
-        index.array[indices++] = k - 8
-      }
+      const q = (edge ? ((dx - x) / radius) ** 2 : widths[i]) * (1 + 2.3 * water)
+      const intensity = power * (0.82 / (base + q) ** 2 + 0.18 / (base + q * 0.29) ** 2)
+      positions[vertices * 3] = row.x + dx * row.u
+      positions[vertices * 3 + 1] = top
+      positions[vertices * 3 + 2] = row.z + dx * row.v
+      colours[vertices * 4] = c.r
+      colours[vertices * 4 + 1] = c.g
+      colours[vertices * 4 + 2] = c.b
+      colours[vertices * 4 + 3] = min(3.5, intensity * (1 + 0.71 * water))
+      coords[vertices * 2] = (dx + row.origin) / 6 + 1.5
+      coords[vertices * 2 + 1] = row.tex
       vertices++
     }
   }
@@ -218,17 +267,37 @@ const diode = new T.Color(0xc3e6ff),
   jet = new T.Color(0x377dff)
 export function wetReflections(group, track, software) {
   const scan = surface(track)
-  const streaks = highlights(group, software ? 17150 : 29400)
+  // Leave space for a full grid firing boost under the market lanterns.
+  const streaks = highlights(group, software ? 20480 : 29400)
   const sources = []
   const ahead = new T.Vector3()
   let eye, rows, limit, neon
   function source(p, color, size = 1, gain = 1) {
-    sources.push({ x: p[0], y: p[1], z: p[2], color: new T.Color(color), size, gain })
+    // Each pair of neighbouring paper lanterns in a vertical stack
+    // contributes one dim reflection at their shared centre. Never
+    // combine separate columns, different colours or brighter sources.
+    const prev = sources[sources.length - 1]
+    if (
+      gain < 0.5 &&
+      prev &&
+      !prev.paired &&
+      prev.gain === gain &&
+      prev.size === size &&
+      prev.x === p[0] &&
+      prev.z === p[2] &&
+      Math.abs(prev.y - p[1]) < size * 1.5 &&
+      prev.color.getHex() === color
+    ) {
+      prev.y = 0.5 * (prev.y + p[1])
+      prev.paired = true
+      return
+    }
+    sources.push({ x: p[0], y: p[1], z: p[2], color: new T.Color(color), size, gain, paired: false })
   }
   // For a level surface the mirror point divides the eye-to-lamp line
   // in proportion to their heights. At grazing angles the lobe stretches
   // along that line. Intersect the resulting ellipse with each road row.
-  function project(x, y, z, c, size, gain, tail = false) {
+  function project(x, y, z, c, size, gain, tail = false, paired = false) {
     const dx = x - eye.x,
       dz = z - eye.z,
       d2 = dx * dx + dz * dz
@@ -236,8 +305,10 @@ export function wetReflections(group, track, software) {
     const d = sqrt(d2)
     const facing = (ahead.x * dx + ahead.z * dz) / d
     if (facing < 0.21) return
-    const power = gain * (tail ? 1.26 : 0.51) * clamp((facing - 0.21) * 3.35) * clamp((limit - d) * 0.029)
+    let power = gain * (tail ? 1.26 : 0.51) * clamp((facing - 0.21) * 3.35) * clamp((limit - d) * 0.029)
     if (power < 0.02) return
+    // Preserve each lantern’s fade distance before adding both lights.
+    if (paired) power *= 2
     let link = false
     for (const r of rows) {
       const he = r.eh
@@ -376,7 +447,7 @@ export function wetReflections(group, track, software) {
       if (neon === undefined) neon = neonSigns(group)
       neon?.(rows, eye, ahead, fast)
       if (me && race) for (const car of race.cars) tailLights(car, me)
-      for (const s of sources) project(s.x, s.y, s.z, s.color, s.size, s.gain)
+      for (const s of sources) project(s.x, s.y, s.z, s.color, s.size, s.gain, false, s.paired)
     } else neon?.(null)
     streaks.end()
   }

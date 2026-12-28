@@ -135,6 +135,21 @@ A second review used seven matched chase views on the extended course. At 300 an
 
 The generated asphalt map is 256 × 256. Averaging each 16 × 16 block approximates the fourth mip level. The standard deviation of roughness rose from 0.071 to 0.124 there. Mean light coverage over the whole map stayed close to its earlier value, moving from 0.264 to 0.260. The [wet lighting tests](../test/nami-light.test.js) check that wetter and drier stone remain visible at that scale and that the wetter patches catch more light.
 
+### Wet-weather cost on the extended lap
+
+The updated check covers 1,275 chase poses on the main lap and all three detours. The driver travels at 54 m/s in an eight-car field. The camera advances at 60 Hz and samples geometry every 2.7 m. The seven dynamic batches cover lamp and vehicle highlights, lettering on the road, rain and spray, tyre wakes, and three kinds of pool reflections from signs, windows and traffic. The median pose draws four of them. The counts exclude permanent scenery, cars, the deck and post-processing.
+
+| Wet-weather geometry | Median triangles | 95th percentile |   Peak |
+| -------------------- | ---------------: | --------------: | -----: |
+| Full detail          |           10,923 |          19,749 | 30,349 |
+| Reduced detail       |            8,684 |          15,514 | 26,945 |
+
+The market float has 47 paper lanterns. Previously their overlapping glints filled the software renderer’s 17,150-vertex buffer at 18 of the 1,275 positions, dropping up to 5,551 vertices. Each pair of adjacent dim lanterns in a column now shares a reflected centre when both have the same colour, size and brightness. Pairing happens once when building the district. The original light sources still illuminate the scene individually. Each strip keeps only one sample where several taps meet a rail or the edge of the view. Keeping the half-metre spacing near the car avoided shimmer from a coarser trial.
+
+These changes cut the full-detail peak from 42,155 to 30,349 triangles. The software buffer now holds 20,480 vertices, an extra 159,840 bytes for the position, colour, UV and index arrays. The hardware limit stays at 29,400. A separate 4,824-pose stress test near the market varied the camera distance, screen shape, lane and spacing of eight boosting cars. The reduced-detail peak used 18,364 highlight vertices.
+
+The [reflection tests](../test/wet-reflections.test.js) check the area of clipped strips, lantern pairing and the market approach. The camera review also compared moving highlights against a version with enough storage for every individual lamp. Over three reduced-detail market approaches, the absolute difference summed across screen samples was under 0.9% of the reference luminance. This isolates projected light before grain, depth and post-processing.
+
 ### Wet-weather cost on the original lap
 
 These figures predate the extension to Hibana Bridge. The check included eight racers at 595 camera positions, spaced every three metres on the original road and its two detours. The camera used a 54° vertical field of view at 16∶9. The two main batches handle the highlights and the weather. A nearby puddle can add a batch of windows and a batch of signs.
