@@ -18,6 +18,7 @@ const sizes = [
   [596, 569],
   [650, 500],
   [600, 700],
+  [800, 450],
   [800, 500],
   [667, 375],
   [740, 720],
@@ -185,6 +186,15 @@ function inspect(touch) {
       failures.push(mode + ' rear approach state')
     if (visible('#touch button').length !== (touch ? 6 : 0)) failures.push(mode + ' pedal count')
     if (visible('.rh-flank').length !== (mode === 'grid' ? 0 : 2)) failures.push('blind side markers')
+    if (mode === 'race' && innerWidth >= 760 && innerWidth / innerHeight >= 1.7) {
+      // Projected car width scales with height on landscape screens.
+      for (const arrow of visible('.rh-flank')) {
+        const rect = arrow.getBoundingClientRect()
+        const inset = Math.min(rect.right, innerWidth - rect.left)
+        if (innerWidth / 2 - inset < innerHeight * 0.44)
+          failures.push('approach warning over the rear quarter')
+      }
+    }
     if (mode === 'gate') {
       const badge = document.querySelector('.rh-passive[role=button]')
       if (!badge) failures.push('missing Shiftgate trigger')

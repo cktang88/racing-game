@@ -495,11 +495,13 @@
   transform: scaleX(var(--charge));
   transform-origin: left;
 }
-/* A lit side marker sits just outside the rear quarter of the car. */
+/* Keep approach arrows outside a swinging rear quarter on bends.
+   Leave room for the map and tachometer on short screens. */
 .rh-flank {
   position: absolute;
   top: 69%;
-  left: 30vw;
+  --quarter: min(30vw, max(var(--inset-x) + 13.2em, 50vw - 54vh));
+  left: var(--quarter);
   width: clamp(14px, 1.35em, 24px);
   height: clamp(24px, 2.6em, 47px);
   background: linear-gradient(100deg, #fff 0 30%, #ff6e20 40%);
@@ -508,7 +510,7 @@
 }
 .rh-flank[data-part='nearRight'] {
   left: auto;
-  right: 30vw;
+  right: var(--quarter);
   transform: scaleX(-1);
 }
 @media (max-aspect-ratio: 4/3) {
