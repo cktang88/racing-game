@@ -36,6 +36,7 @@ Run from the repository root with dependencies installed.
 ```sh
 node --test test/network.test.js test/connection.test.js test/worker.test.js
 npm run test:network
+npm run test:network -- --isolated
 RACE_SOAK=1 node --test test/network.test.js
 ```
 
@@ -45,6 +46,12 @@ RACE_SOAK=1 node --test test/network.test.js
 - The optional full race delays controls by 10–115 ms, discards every fourth state at one guest, replaces a half-open host transport and reconnects a second guest after an abrupt disconnect. One driver holds the brake to exercise the finish deadline. On the five-lap layouts, the winner crossed at 250.23 s and the clock stopped at 280.35 s. The guest ignored 1,416 snapshots. All eight recipients agreed on the complete results and returned to a fresh grid in the original room.
 
 These tests exercise a single process on one host. Discarding snapshots at a client tests gameplay recovery. Actual WebSocket transport uses TCP, which retransmits lost packets and can delay later updates behind an earlier loss. Results on a busy remote host, cellular handoffs and cross-region latency still need field testing.
+
+### Distinguishing sender and receiver stalls
+
+The default timing command runs the room and clients on one event loop. With `--isolated`, the eight clients use a separate Node worker in the same process. Both modes check the green light and every third tick through 200 intervals. Add `LEGACY=1` to sample the older named-field payloads.
+
+The first four lines cover all clients, including JSON parsing and the occasional control send. In isolated mode, the extra lines measure the server event loop and one matched socket pair. The longest gap on that socket equals the sender interval plus the change in delivery delay. Sender timestamps are taken just before `ws.send` and client timestamps at the start of the message callback. Inspect both because the longest intervals at the sender and receiver can occur on different ticks. The tap parses one outgoing packet per snapshot and adds a little overhead. Both event loop monitors also include connection setup and countdown, outside the interval sample.
 
 ## Motion between server updates
 
