@@ -1,4 +1,6 @@
-# Falco S
+# Falco S first body study
+
+This records the earlier design. See the [current shape and references](coachwork.md#falco-s) for the lower roof, new engine shoulders and two-tone body.
 
 The Falco is the high-speed car. From behind, the identifying features are a narrow arched beacon, long engine glass and three illuminated blades inside each red lamp. The rear wing rises clear of the deck so the driver can still see the engine through that glass. The modelling changes preserve the existing wheelbase, collision envelope, acceleration and boost rules.
 

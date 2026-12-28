@@ -107,96 +107,116 @@ function cover(m, s, fine) {
   return { edge, rows }
 }
 
-function flyingBlade(m, s, fine, edge, rows) {
-  // A bridge runs out from the painted roof edge, leaving a slot of
-  // daylight and a second, lower air channel over the wheel arch.
+// A continuous haunch instead of a wing held clear of the rear glass.
+// The first station meets the rolled painted edge of the windshield.
+function shoulder(m, s, fine, edge, rows) {
   const p = point(s)
-  const rail = z => {
-    const [h, w] = profile(roof, z)
-    const spread = bend(z, 0.323, 1.649)
-    const heel = bend(z, 1.263, 1.774)
-    const x = w + 0.012 + 0.192 * spread + 0.19 * heel
-    const y = h - 0.048 + 0.092 * spread + 0.028 * heel
-    const a = (dx, dy) => p(x + dx, y + dy, z)
-    return [
-      a(-0.006, -0.048),
-      a(-0.004, -0.003),
-      a(0.008, 0.003),
-      a(0.034, 0.002),
-      a(0.072, -0.009),
-      a(0.096, -0.035),
-      a(0.087, -0.073),
-      a(0.064, -0.109),
-      a(0.03, -0.091),
-      a(-0.006, -0.048)
-    ]
-  }
-  const ribs = rows.map(rail)
-  m.patch(
-    'weave',
-    ribs.map(r => r.slice(0, 2))
-  )
-  m.patch(
-    'paint',
-    ribs.map(r => r.slice(1, 6)),
-    carbon,
-    true
-  )
-  m.patch(
-    'trim',
-    ribs.map(r => r.slice(5)),
-    deep
-  )
-  for (const r of [ribs[0], ribs.at(-1)]) fan(m, 'trim', r, r[8], black)
-  const base = rows.map(z => {
-    const [, w, b] = profile(roof, z)
-    const x = Math.max(w + 0.081, Math.min(b - 0.019, 0.663))
-    const ledge = upper(s, x, z, fine, 0.008)
-    const p0 = edge(z, 1.024, -0.003)
-    return [p0, [s * (w + 0.049), p0[1] - 0.018, z], ledge, [s * x, ledge[1] - 0.071, z]]
-  })
-  m.patch('weave', base)
-  if (fine) {
-    const sides = rows.slice(6).map(z => {
-      const [, w] = profile(roof, z)
-      return [upper(s, w + 0.032, z, fine, 0.005), upper(s, w + 0.071, z, fine, 0.008)]
-    })
-    m.patch('trim', sides, black)
-  }
-  // C-pillar rises out of the window sill. Its concave trailing edge is
-  // separate from the high rail to preserve the through opening at the tip.
-  const post = range(fine ? 10 : 4, 0.323, 0.887).map(z => {
+  const panel = z => {
     const [h, w, b, l] = profile(roof, z)
-    const f = bend(z, 0.413, 0.88)
-    const a = rail(z)
-    const base = p(b - 0.025 * f, l + 0.021 * f, z)
-    return [
-      a[5],
-      a[6],
-      p(mix(w + 0.142, b - 0.051, 0.523), mix(h - 0.11, l, 0.51), z),
-      base,
-      p(b - 0.082, l - 0.08, z)
-    ]
-  })
-  m.patch('weave', post)
-  const closure = post.at(-1)
-  fan(m, 'trim', closure, closure[4], black)
-  // Each louvre ends short of the outer blade so the dark duct remains open.
-  for (const z of fine ? [0.776, 0.94, 1.105, 1.27, 1.435, 1.6] : [0.823, 1.102, 1.381]) {
-    const rib = range(fine ? 4 : 1).map(t => {
-      const [h, w] = profile(roof, z)
-      const x = mix(w + 0.018, w + 0.147, t)
-      const y = h - 0.057 + 0.025 * t
-      const at = (d, k) => p(x, y + k, z + d - 0.056 * t)
-      return [at(0, 0.009), at(0.011, 0.011), at(0.067, -0.027), at(0.081, -0.046)]
-    })
-    m.patch('trim', rib, carbon)
-    if (fine)
-      m.patch(
-        'trim',
-        rib.map(r => [r[0], shift(r[1], 0, 0.002, 0)]),
-        steel
+    const shoulder = bend(z, 0.485, 1.46)
+    const d = Math.max(0.011, (h - l) * 0.126)
+    const dx = mix(0.101, 0.129, shoulder)
+    const screen = p(w + dx, h - 1.927 * d, z)
+    const x = b + 0.089 * shoulder
+    const sill = upper(s, x, z, fine, -0.013)
+    const base = p(x, mix(l - 0.021, sill[1], bend(z, 0.32, 0.638)), z)
+    const side = t =>
+      p(
+        mix(w + dx, x, t) + Math.max(0, screen[1] - base[1]) * 0.036 * sin(PI * t),
+        mix(screen[1], base[1], t),
+        z
       )
+    const late = bend(z, 0.71, 1.46)
+    const slide = upper(s, x - 0.09, z, fine, 0.021)
+    const ledge = (a, t) =>
+      a.map((c, i) => mix(c, mix(edge(z, 1.024)[i], slide[i], t) + (i === 1 ? 0.047 * sin(PI * t) : 0), late))
+    return [
+      edge(z, 1.024, -0.009),
+      ledge(p(w + 0.027, h - 1.133 * d, z), 0.117),
+      ledge(p(w + 0.057, h - 1.482 * d, z), 0.214),
+      ledge(screen, 0.353),
+      ledge(side(0.242), 0.521),
+      ledge(side(0.523), 0.715),
+      ledge(side(0.801), 0.922),
+      base,
+      p(x - 0.069, base[1] - 0.076, z)
+    ]
+  }
+  const ribs = rows.map(panel)
+  m.patch('paint', ribs, carbon, true)
+  const end = ribs.at(-1)
+  fan(m, 'trim', end, shift(end[0], 0, -0.08, 0.014), deep)
+  // Turned filler on the left shoulder, tilted to follow the fixed
+  // quarter alongside the driver's head. The radial rows share their
+  // end points, down to the chamfer inside the black rubber seal.
+  if (s < 0) {
+    const cap = (y, z, d) => {
+      const r = panel(z).slice(3, 8)
+      const i = Math.max(
+        1,
+        r.findIndex(a => y >= a[1])
+      )
+      const a = r[i - 1],
+        b = r[i]
+      const x = mix(-a[0], -b[0], (y - a[1]) / (b[1] - a[1]))
+      return p(x + d, y, z)
+    }
+    const rim = (r, d) =>
+      range(fine ? 32 : 12, 0, tau).map(a => cap(1.018 + 0.712 * r * sin(a), 0.444 + r * cos(a), d))
+    m.patch('trim', [rim(0.075, -0.018), rim(0.074, 0.009), rim(0.065, 0.011), rim(0.062, 0.007)], black)
+    m.patch('trim', [rim(0.065, 0.011), rim(0.058, 0.017), rim(0.053, 0.019), rim(0.049, 0.014)], titanium)
+    fan(m, 'trim', rim(0.049, 0.014), cap(1.018, 0.444, 0.013), deep)
+    if (fine) {
+      m.patch('trim', [rim(0.044, 0.016), rim(0.041, 0.018)], steel)
+      for (let i = 0; i < 6; i++) {
+        const q = (i * PI) / 3
+        const y = 1.018 + 0.041 * sin(q),
+          z = 0.444 + 0.057 * cos(q)
+        const ring = range(6, 0, tau).map(a => cap(y + 0.0025 * sin(a), z + 0.0037 * cos(a), 0.019))
+        fan(m, 'trim', ring, cap(y, z, 0.021), black)
+      }
+      const tab = [-0.018, -0.011, 0.011, 0.018].map(t =>
+        [-0.007, 0.007].map(h => cap(1.018 + 0.616 * t + h, 0.444 + 0.481 * t - 0.4 * h, 0.02))
+      )
+      m.patch('trim', tab, titanium)
+    }
+  }
+  // Cooling louvres punched into the rear buttresses. The blades
+  // run parallel to the deck so a highlight steps across the set.
+  if (fine) {
+    for (const z0 of [0.998, 1.092, 1.186, 1.28, 1.374]) {
+      const pieces = [0, 0.011, 0.062, 0.075].map(d => {
+        return [1.7, 2, 3, 4, 5, 5.411].map(i => {
+          const row = panel(z0 + d - 0.023 * (i - 2))
+          const a = row[Math.floor(i)],
+            b = row[Math.ceil(i)]
+          const v = a.map((q, j) => mix(q, b[j], i % 1))
+          return shift(v, s * 0.008, 0.009, 0)
+        })
+      })
+      const pocket = pieces.map(r => r.map(a => shift(a, -s * 0.033, -0.058, 0)))
+      m.patch('trim', pieces, black)
+      for (const i of [0, 3]) m.patch('trim', [pieces[i], pocket[i]], black)
+      for (const i of [0, 5])
+        m.patch(
+          'trim',
+          pieces.map((r, j) => [r[i], pocket[j][i]]),
+          black
+        )
+      const cowl = [-0.001, 0.003, 0.039, 0.057].map((k, j) =>
+        pieces[1].slice(1, 5).map((a, i) => {
+          const h = [0, 0.017, 0.011, -0.002][j] * (0.772 + 0.226 * sin((i * PI) / 3))
+          return shift(a, s * h * 0.621, h, k)
+        })
+      )
+      m.patch('weave', cowl)
+      for (const i of [0, 3])
+        m.patch(
+          'trim',
+          cowl.map(row => [row[i], shift(row[i], -0.016 * s, -0.029, 0)]),
+          deep
+        )
+    }
   }
 }
 
@@ -358,6 +378,6 @@ function block(m, s) {
 
 export function engine(m, s, fine) {
   const { edge, rows } = cover(m, s, fine)
-  flyingBlade(m, s, fine, edge, rows)
+  shoulder(m, s, fine, edge, rows)
   if (fine) block(m, s)
 }

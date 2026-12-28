@@ -144,13 +144,65 @@ test('the side intake stays open where the door curves back toward the rear whee
         [0.31, 0.363],
         [0.42, 0.344],
         [0.65, 0.527],
-        [0.699, 0.535]
+        [0.699, 0.535],
+        // The old skin used to show through the upper corner above
+        // the pressure rails. Check the full width and both corners.
+        [0.65, 0.681],
+        [0.634, 0.725],
+        [0.637, 0.764],
+        [0.681, 0.651],
+        [0.649, 0.592],
+        [0.588, 0.697],
+        [0.437, 0.459]
       ]) {
         ray.set(new Vector3(side * 1.5, y, z), new Vector3(-side, 0, 0))
         const panel = ray.intersectObject(paint, false)[0]
         const duct = ray.intersectObjects(grille, false)[0]
         assert.ok(panel && duct && panel.distance - duct.distance > 0.002, [side, z, y].join(' '))
       }
+    car.userData.dispose()
+  }
+})
+
+test('Falco roof rails turn around the haunch and leave the two side windows clear', () => {
+  const ray = new Raycaster()
+  for (const full of [true, false]) {
+    const car = build(full, 'street')
+    const { cabin } = car.userData
+    const { body } = car.userData.coachwork ?? car.userData.shell
+    const part = key => cabin.children.find(o => o.geometry === body.get(key))
+    const trim = part('trim'),
+      paint = part('paint'),
+      glass = part('canopy')
+    for (const s of [-1, 1]) {
+      const aim = (z, y) => ray.set(new Vector3(s * 1.5, y, z), new Vector3(-s, 0, 0))
+      for (const [z, y] of [
+        [0.68, 0.955],
+        [0.693, 1.035],
+        [0.649, 1.099],
+        [0.462, 1.156],
+        [0.545, 0.72],
+        [0.26, 0.445],
+        [-0.015, 0.353],
+        [-0.5, 0.312]
+      ]) {
+        aim(z, y)
+        const a = ray.intersectObject(trim, false)[0]
+        const b = ray.intersectObject(paint, false)[0]
+        const gap = b?.distance - a?.distance
+        assert.ok(gap > 0.012 && gap < 0.158, [s, full, z, y, gap].join(' '))
+      }
+      for (const z of [-0.24, -0.15, -0.001, 0.186, 0.285])
+        for (const y of [0.956, 0.998, 1.029, 1.066]) {
+          aim(z, y)
+          const pane = ray.intersectObject(glass, false)[0]
+          const lining = ray.intersectObjects([trim, paint], false)[0]
+          assert.ok(
+            pane && (!lining || lining.distance - pane.distance > 0.047),
+            [s, full, z, y, lining?.distance - pane?.distance].join(' ')
+          )
+        }
+    }
     car.userData.dispose()
   }
 })

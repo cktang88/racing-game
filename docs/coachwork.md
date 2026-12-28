@@ -28,3 +28,9 @@ The [Audi and ABT study sheet](brina-refs.md) pairs the reference angles with de
 The long bonnet and short rear deck put the cabin behind the front half of the car. A polished edge runs out of the vent behind the front wheel and along the door. The same line rises over each rear wheel before turning into the tail light. A clear band above the diffuser separates the pipes into pairs.
 
 The [Aston Martin study sheet](sirena-gt.md) shows the Vantage, One-77, Vanquish and Valour angles used to judge the grille, glass and stance. The [projector tests](../test/sirena-gt.test.js) measure the space under the lamp covers.
+
+## Falco S
+
+Trace the polished rail from the windscreen along the roof edge, around the intake and back under the door. It wraps a much smaller side window than the Brina's. From above, two clear panels reveal the five cylinders on each bank between the louvres.
+
+The [Tourbillon side elevation](https://bugatti-newsroom.imgix.net/c735f176dc1c4b68b45fe8fc969bb1fb/BUGATTI-World-Premiere-Presskit-Images-05.jpg) shows how the bright part of a two-tone body can end well ahead of the rear wheel. Compare the length of its side window with the [Chiron Sport](https://bugatti-newsroom.imgix.net/f7d6e4c7d5ba46ffabb73f1fe07ecafb/03_chiron-sport_legendes-du-ciel.jpg) and the path of the highlight in the [front three-quarter view](https://bugatti-newsroom.imgix.net/8a123aa409bf4d3885d54f3ebdbb98a8/BUGATTI-World-Premiere-Presskit-Images-01-1.jpg). The Falco takes the curve lower into the sill, with a row of vertical blades and a V10 behind a fixed quarter panel. [Section tests](../test/pursuit.test.js) trace rays through both windows and along the intake on both body meshes.
