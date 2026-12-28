@@ -54,8 +54,18 @@ try {
   assert.equal(page.url(), url + '?test=1&gpu=0#ABCDE')
   await check('Graphics unavailable')
   await page.setViewportSize({ width: 640, height: 360 })
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('#loading')?.hidden || document.querySelector('#menu')?.inert !== false) return
+      window.menuResources = performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname)
+      observer.disconnect()
+    })
+    observer.observe(document, { subtree: true, childList: true, attributes: true })
+  })
   await page.goto(url + '?gpu=0')
   await page.locator('#loading').waitFor({ state: 'hidden' })
+  const resources = await page.evaluate(() => window.menuResources)
+  assert.deepEqual(resources.filter(path => /^\/(first|road|lido|caldera|nami)\//.test(path)), [])
   assert.equal(await page.evaluate(() => document.body.dataset.renderer), 'webgl')
   await page.evaluate(() =>
     document.getElementById('scene').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()

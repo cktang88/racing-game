@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { skyMap } from './sky-map.js'
 import { bayShader } from './nami-horizon.js'
 import * as T from 'three'
@@ -105,12 +106,20 @@ function horizon(scene, track) {
 }
 
 export function buildCourse(group, light, track) {
+  return finishBuild(buildCourseSteps(group, light, track))
+}
+
+export function* buildCourseSteps(group, light, track) {
   const time = horizon(group, track)
   const { strip, flush } = ribbons(group, track)
   const loader = courseTextures(group)
+  yield
   buildDeck(track, strip, light, loader)
+  yield
   signs(group, track)
+  yield
   roadFeatures(track, strip, group, light, loader)
+  yield
   flush()
   return time
 }

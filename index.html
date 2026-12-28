@@ -8,13 +8,28 @@
   <link rel="icon" href="/icon.svg">
   <style>
     body{margin:0;background:#0a1320;color:white} [hidden]{display:none!important}
-    #loading{display:grid;inset:0;position:fixed;place-content:center;gap:18px;text-align:center;font:600 16px system-ui,sans-serif;background:#0a1320}
-    #loading img{width:min(380px,77vw);margin:auto}
-    #loading progress{width:100%;accent-color:#ff4525}
+    #grid-art{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+    #loading{position:fixed;inset:0;display:grid;align-content:space-between;justify-items:center;gap:12px;
+      padding:clamp(24px,8vh,100px) 5vw max(6vh,env(safe-area-inset-bottom));font:700 14px system-ui,sans-serif;
+      background:linear-gradient(#07152cec,transparent 45%,#040e2026 63%,#030b1af7);text-align:center;z-index:50}
+    #loading img{width:min(40vw,490px);min-width:240px}
+    #loading .series{display:block;font-size:clamp(10px,1.1vw,16px);letter-spacing:.42em;margin-top:8px;text-transform:uppercase}
+    .launch-meter{display:grid;gap:12px;justify-items:center;width:min(86vw,500px);text-transform:uppercase}
+    #loading progress{width:100%;height:6px;appearance:none;border:0;background:#91f4f933;accent-color:#ff4926;transform:skewX(-24deg)}
+    #loading progress::-webkit-progress-bar{background:transparent}
+    #loading progress::-webkit-progress-value{background:#ff4926}
+    #loading progress:indeterminate{background:linear-gradient(90deg,#ffffff38 30%,#ff4b24 30% 51%,#ffffff38 51%) 100% / 260%;animation:launch 1.25s linear infinite}
+    @keyframes launch{to{background-position:0%}}
+    @media(prefers-reduced-motion:reduce){#loading progress{animation:none!important}}
+    #loading[data-failed]{align-content:center;background:#081425;overflow:auto;padding:12px}
+    #loading[data-failed] .series{display:none}
+    #loading[data-failed] img{width:min(56vw,300px);min-width:0}
+    #loading[data-failed] p{text-transform:none}
     #loading a{color:white} #loading p{max-width:min(84vw,38ch);margin:auto}
   </style>
 </head>
 <body>
+  <img id="grid-art" src="/starting-grid.webp" fetchpriority="high" alt="">
   <canvas id="scene" aria-label="Turbolido 3D racing circuit"></canvas>
   <div id="tags" hidden></div>
   <div id="hud" hidden></div>
@@ -26,11 +41,13 @@
   <dialog id="modal"></dialog>
   <div id="toast" role="status" hidden></div>
   <div id="loading" role="status" aria-live="polite">
-    <img src="/turbolido.svg" width="380" alt="Turbolido">
+    <div><img src="/turbolido.svg" width="380" alt="Turbolido"><span class="series">World Racing Series</span></div>
+    <div class="launch-meter">
     <progress max="4" aria-label="Starting the game"></progress>
-    <strong>Loading the game</strong>
+    <strong>Preparing the paddock</strong>
     <p hidden></p>
     <nav hidden><a id="retry">Try again</a><a id="compatibility" hidden>Use WebGL</a></nav>
+    </div>
     <noscript>Enable JavaScript to race.</noscript>
   </div>
   <script src="/startup.js"></script>

@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { fireFields } from './caldera-fire.js'
 import { volcanicFloor, tephra, thermal } from './caldera-geology.js'
 import { evaporationPonds, saltFloor, inBrine } from './caldera-salt.js'
@@ -864,17 +865,25 @@ function addScrub(batch, road, ground, track) {
 }
 
 export function addCaldera(group, track, software) {
+  return finishBuild(addCalderaSteps(group, track, software))
+}
+
+export function* addCalderaSteps(group, track, software) {
   const materials = calderaMaterials(group, software)
   const { batch, build } = batches(group, materials)
   const road = roadField(track),
     ground = desertFloor(batch, road)
+  yield
   const mesa = formationBuilder(batch, road)
   escarpments(mesa, track)
   stoneSpan(batch, track, mesa, 119, 0.12, 1.13)
   stoneSpan(batch, track, mesa, 1522, -0.14, 1)
+  yield
   addScrub(batch, road, ground, track)
+  yield
   rockfall(batch, track, road, ground)
   evaporationPonds(batch)
+  yield
   const flow = fireFields({ batch, track, road, ground, frame, materials })
   const train = new T.Group()
   const rail = new T.Vector3().copy(track.sample(953))
@@ -886,6 +895,7 @@ export function addCaldera(group, track, software) {
     drums = new Batch()
   group.add(train, hoist, hub, head)
   const cars = batches(train, materials)
+  yield
   const update = addMineworks({
     track,
     batch,
@@ -909,10 +919,12 @@ export function addCaldera(group, track, software) {
   mesa(613, 50, 68, 44, 25, 0.63, bench, 17)
   mesa(560, -266, 39, 58, 34, 0.09, bench, 15)
   mesa(458, 262, 40, 37, 39, -0.35, bench, 15)
+  yield
   cars.build()
   wheels.build(hoist, materials.hardware, 'sheaves', false)
   rotor.build(hub, materials.hardware, 'vanes', false)
   drums.build(head, materials.hardware, 'buckets', false)
+  yield
   const cull = build(track)
   const air = basinAir(group, track, frame, ground, materials.dust)
   return (time, dt, camera, scale) => {

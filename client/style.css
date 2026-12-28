@@ -84,9 +84,7 @@ h3 {
 #loading {
   display: grid;
   pointer-events: auto;
-  place-content: center;
-  gap: 24px;
-  background: #0a1320;
+  gap: 16px;
 }
 #loading img {
   max-width: 82vw;
@@ -520,9 +518,18 @@ body[data-view='race'] #toast {
 #loading {
   font-family: var(--sport);
   z-index: 50;
-  background:
-    linear-gradient(121deg, transparent 38%, #0911241a 38% 58%, transparent 58%),
-    radial-gradient(ellipse at 65% 15%, #163249, #081421 56%, #040b14);
+}
+body:is([data-opening], [data-grid-loading]) #scene {
+  opacity: 0;
+}
+body:not([data-opening], [data-grid-loading], :has(#loading:not([hidden]))) #grid-art {
+  display: none;
+}
+body[data-grid-loading] #grid-art {
+  filter: brightness(0.52);
+}
+body[data-grid-loading] :is(#tags, #hud, #touch) {
+  visibility: hidden;
 }
 #loading strong {
   font: italic 900 clamp(18px, 2.4vw, 26px) var(--sport);

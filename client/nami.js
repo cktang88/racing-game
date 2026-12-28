@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { shipyardLights } from './nami-shipyard.js'
 import { foundry } from './nami-foundry.js'
 import { pierExpress } from './nami-express.js'
@@ -227,11 +228,16 @@ function lamps(b, track, source) {
 }
 
 export function addNami(group, track, source) {
+  return finishBuild(addNamiSteps(group, track, source))
+}
+
+export function* addNamiSteps(group, track, source) {
   const b = shipyard(group)
   const clear = clearance(track)
   const rand = seeded(2418)
   piers(b, track)
   mirrorBridge(b, track)
+  yield
   const spill = harbourLighting()
   const bounce = (p, color, size, gain, lamp = false) => {
     spill.add(p, color, size, gain, lamp)
@@ -250,22 +256,28 @@ export function addNami(group, track, source) {
     for (const sign of [-1, 1])
       bounce(at(track, station, sign * 10.9, 14), sign > 0 ? aqua : 0x8281ff, 1.42, 1.8)
   }
+  yield
   port(b, clear, rand)
   skyline(b, rand, clear)
   const sources = []
+  yield
   residential(b, track, seeded(1806546111), clear, sources)
+  yield
   packetTerminal(b, sources)
   shipyardLights(b, track, sources, bounce)
   heavyLift(b)
   pierExpress(b)
   engineWorks(b, sources)
+  yield
   const sparks = foundry(group, b, sources, bounce)
   southSpan(b, track, bounce)
   lanternTower(b)
   interchange(b, clear)
   const move = nightWheel(group, b)
+  yield
   const lighting = b.finish()
   const rise = steam(group, sources)
+  yield
   spill.bake(group)
   return (t, dt, camera) => {
     move(t)

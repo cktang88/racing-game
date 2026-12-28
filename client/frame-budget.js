@@ -13,13 +13,15 @@ export function frameBudget(software) {
     scale = quality === 'speed' ? 0.69 : 1
     return scale
   }
-  function frame(dt, submitted) {
+  function frame(dt, submitted, countdown = false) {
     if (quality === 'ultra') return 1
     waiting += Math.max(0, Math.min(0.1, dt))
     if (!submitted) return scale
     seconds += Math.min(0.18, waiting)
     waiting = 0
-    if (++count < (software ? 8 : 44)) return scale
+    // Calibrate on the stationary grid before the driver has to steer.
+    const sample = countdown ? (software ? 4 : 12) : software ? 8 : 44
+    if (++count < sample) return scale
     const average = seconds / count
     const floor = quality === 'speed' ? 0.55 : software ? 0.75 : 0.6
     const ceiling = quality === 'speed' ? 0.69 : 1

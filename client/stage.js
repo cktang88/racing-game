@@ -1,14 +1,15 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { addFans } from './trackside.js'
 import { filterShadow } from './tent-shadow.js'
 import { LIDO_SUN, CALDERA_SUN } from './daylight.js'
 import { readProbe } from './probe.js'
 import { courseStream } from './course-stream.js'
-import { buildCourse } from './coast.js'
-import { addScenery } from './scenery.js'
-import { addCaldera } from './caldera.js'
+import { buildCourseSteps } from './coast.js'
+import { addScenerySteps } from './scenery.js'
+import { addCalderaSteps } from './caldera.js'
 import { addQuay } from './nami-quay.js'
-import { addNami } from './nami.js'
+import { addNamiSteps } from './nami.js'
 import { wetReflections } from './wet-reflections.js'
 import { wetWeather } from './wet-weather.js'
 import { wetMirrors } from './wet-mirrors.js'
@@ -74,13 +75,15 @@ export function createStage(scene, skyLight, sun, software) {
     delayUntil = 0,
     waiting = false
   const direction = new T.Vector3()
-  function select(track) {
+  function* build(track) {
     if (active === track) return
     if (group) unload(group)
+    waiting = false
     active = track
     const night = track.id === 'nami',
       desert = track.id === 'caldera'
     group = new T.Group()
+    group.visible = false
     group.compactSky = compactSky
     group.name = track.name
     group.courseStream = courseStream(group, track.id)
@@ -105,16 +108,21 @@ export function createStage(scene, skyLight, sun, software) {
           waiting = false
         })
     }
-    time = buildCourse(group, software, track)
+    time = yield* buildCourseSteps(group, software, track)
+    yield
     weather = night ? wetWeather(group, track, software) : null
     reflections = night ? wetReflections(group, track, software) : null
-    animate = night
-      ? addNami(group, track, reflections.source)
-      : (desert ? addCaldera : addScenery)(group, track, software)
+    yield
+    animate = yield* night
+      ? addNamiSteps(group, track, reflections.source)
+      : (desert ? addCalderaSteps : addScenerySteps)(group, track, software)
+    yield
     if (night) addQuay(group)
+    yield
     fans = addFans(group, track)
     mirror = night ? wetMirrors(group, track) : null
-    if (!software) setEnvironment(scene, group, group.environment)
+    group.visible = true
+    if (!waiting) setEnvironment(scene, group)
     scene.environmentIntensity = group.environmentIntensity
     if (scene.fog) {
       scene.fog.color.copy(group.fog.color)
@@ -158,14 +166,17 @@ export function createStage(scene, skyLight, sun, software) {
     }
   }
   return {
-    select,
+    build,
+    select(track) {
+      finishBuild(build(track))
+    },
     graphics(quality) {
       compactSky = quality === 'speed' || (quality === 'auto' && software)
       if (!compactSky) group?.promoteSky?.()
     },
     update,
     hide(value) {
-      if (group.visible === !value) return
+      if (!group || group.visible === !value) return
       group.visible = !value
       if (!value && !waiting) setEnvironment(scene, group)
     },
@@ -177,6 +188,7 @@ export function createStage(scene, skyLight, sun, software) {
       return (group.courseStream.pending || waiting) && performance.now() < delayUntil
     },
     get revision() {
+      if (!group?.environment) return 0
       return (
         (group.environment.version << 1) +
         (group.probe ? 1 : 0) +

@@ -62,15 +62,15 @@ const css = files.get('.css').source
 assert.ok(!/url\(['"]?\//.test(css))
 let html = files.get('.html').source
 html = html.replace(/<script type="module"[^>]*><\/script>/, '').replace(/<link rel="stylesheet".+?>/, '')
-for (const name of ['icon.svg', 'turbolido.svg'])
-  html = html.replace('"/' + name + '"', '"' + data(mime['.svg'], await readFile('public/' + name)) + '"')
+for (const name of ['icon.svg', 'turbolido.svg', 'starting-grid.webp'])
+  html = html.replace('"/' + name + '"', '"' + data(mime[extname(name)], await readFile('public/' + name)) + '"')
 html = html.replace('</head>', () => '<style>' + css + '</style>\n</head>')
 const inline = (code, mode = '') =>
   '<script' + mode + '>' + code.replace(/<\/script/gi, '<\\/script') + '</script>'
 const blocks = []
 for (const path of (await readdir('public', { recursive: true })).sort()) {
   const type = mime[extname(path)]
-  if (!type) continue
+  if (!type || path === 'starting-grid.webp') continue
   const key = path.replaceAll('\\', '/')
   assert.match(key, /^[.a-zA-Z0-9_/-]+$/)
   const content = (await readFile('public/' + path)).toString('base64')

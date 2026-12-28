@@ -147,7 +147,7 @@ function start(room) {
   // starts. A sleeping tab cannot stall the countdown indefinitely.
   room.awaiting = new Set([...room.members].filter(ws => ws.gridAck).map(ws => ws.id))
   room.phase = room.awaiting.size ? 'loading' : 'countdown'
-  room.loadUntil = performance.now() + 9000
+  room.loadUntil = performance.now() + 15000
   room.deadline = RACE_LIMIT
   room.lastMoving = null
   broadcast(room, gridPacket(room))

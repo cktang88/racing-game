@@ -20,25 +20,22 @@ export function courseStream(group, id, read = starter, unpack = decode) {
   function refresh() {
     group.userData.sceneryRevision = (group.userData.sceneryRevision || 0) + 1
   }
-  async function start() {
-    const maps = await read(id)
-    if (!maps || closed) return
-    await Promise.all(
-      [...waiting].map(async ([texture, url]) => {
-        if (!maps[url]) return
-        const image = await unpack(maps[url])
-        if (closed || !waiting.delete(texture)) return
-        texture.image = image
-        texture.needsUpdate = true
-        if (!waiting.size || (deadline && performance.now() >= deadline)) refresh()
-      })
-    )
+  // Builders can register textures over several frames. A cached starter
+  // may already be available when a later district requests its maps.
+  const starterMaps = read(id).catch(() => null)
+  async function paint(texture, url) {
+    const maps = await starterMaps
+    if (closed || !maps?.[url] || !waiting.has(texture)) return
+    const image = await unpack(maps[url])
+    if (closed || !waiting.delete(texture)) return
+    texture.image = image
+    texture.needsUpdate = true
+    if (!waiting.size || (deadline && performance.now() >= deadline)) refresh()
   }
-  // Network and decoding errors leave the normal asset requests running.
-  start().catch(() => {})
   const stream = {
     watch(map, url) {
       waiting.set(map, url)
+      paint(map, url).catch(() => {})
     },
     upgrade(map) {
       if (closed || waiting.delete(map)) return

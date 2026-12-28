@@ -304,7 +304,19 @@ export function createFilm(renderer, software) {
     low = makePass(composite, true),
     incident = light ? makePass(lighting) : null
   const size = new Vector2()
-  return function render(scene, view, lens, scale, output = null) {
+  // Match the HDR target's colour space when compiling. Compiling against
+  // the window would create a different shader variant on the first draw.
+  render.compile = async (scene, view) => {
+    const previous = renderer.getRenderTarget()
+    renderer.setRenderTarget(target)
+    try {
+      return renderer.compileAsync(scene, view)
+    } finally {
+      renderer.setRenderTarget(previous)
+    }
+  }
+  return render
+  function render(scene, view, lens, scale, output = null) {
     info.reset()
     renderer.getDrawingBufferSize(size)
     const wide = light && scale > 0.69

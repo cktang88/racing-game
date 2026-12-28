@@ -90,6 +90,7 @@ let page = '',
   muted = read('mute') === 'yes'
 let awaitingGrid = false,
   submittedGrid = false,
+  warmFrames = 0,
   sentReady = false
 let predictField,
   lastFrame,
@@ -175,7 +176,7 @@ document.body.dataset.renderer = gpu ? 'webgpu' : 'webgl'
 starting(2, 'Preparing your car')
 let world
 try {
-  world = createWorld(canvas, gpu)
+  world = createWorld(canvas, gpu, true)
 } catch (error) {
   loading.dispatchEvent(new CustomEvent('stalled', { detail: 'graphics' }))
   throw error
@@ -194,10 +195,15 @@ function applySettings(key) {
 }
 applySettings(false)
 detectLayout(() => hud.keyboard(raceKeys(settings)))
-starting(3, 'Building ' + trackFor(driver.track).name)
-world.customize(driver)
+starting(3, 'Opening the paddock')
 const preview = gridPreview(world, driver)
-starting(4, 'Lighting the grid')
+let showcaseReady = false
+let introUntil = 0
+function prepareShowcase() {
+  if (showcaseReady) return
+  showcaseReady = true
+  world.customize(driver)
+}
 
 function toast(message) {
   clearTimeout(timer)
@@ -301,6 +307,10 @@ function show(view) {
     threat.reset()
     audio.stop()
   }
+  if (view !== 'home' && view !== 'multi') introUntil = 0
+  if (view === 'lobby' || view === 'garage') prepareShowcase()
+  if (view === 'race') document.body.dataset.gridLoading = 'true'
+  else delete document.body.dataset.gridLoading
   switch (view) {
     case 'home':
       world.select(driver.track)
@@ -520,9 +530,11 @@ function openGrid(data) {
   finishPlayed = !!me.finish
   awaitingGrid = !!data.waiting
   submittedGrid = sentReady = false
+  warmFrames = 0
   countdown = awaitingGrid ? 4 : race.time > 0 ? 0 : 3
   received = performance.now()
-  world.setup(race, id)
+  prepareShowcase()
+  world.setup(race, id, awaitingGrid)
   if (!continuing) show('race')
   else hud.reset()
   if (countdown === 3) audio.play('countdown')
@@ -1025,10 +1037,24 @@ function advance(now, dt) {
   let ticks = -180
   if (awaitingGrid) {
     $('pending').hidden = false
-    $('pending').textContent = sentReady ? 'Waiting for drivers…' : 'On the grid'
+    const label = sentReady
+      ? 'Waiting for drivers…'
+      : warmFrames || submittedGrid
+        ? 'On the grid'
+        : world.loadingLabel || 'Preparing cars'
+    if ($('pending').textContent !== label) $('pending').textContent = label
     hud.update(race, me, null, pad.active)
-    if (!submittedGrid) submittedGrid = world.render(dt, race, me) === true
-    else if (!sentReady && world.drawComplete()) {
+    if (!submittedGrid) {
+      submittedGrid = world.render(dt, race, me) === true
+    } else if (!sentReady && world.drawComplete()) {
+      delete document.body.dataset.gridLoading
+      delete document.body.dataset.opening
+      // Re-render the start after texture and material callbacks have run.
+      // No simulation time is spent on these frames.
+      if (++warmFrames < (world.software ? 2 : 3)) {
+        submittedGrid = false
+        return
+      }
       if (solo) {
         awaitingGrid = false
         lastStep = performance.now()
@@ -1091,7 +1117,10 @@ function advance(now, dt) {
     hud.update(race, me, ticks, pad.active, remaining, solo ? null : lastFrame, ticks < 0 && input().gas)
     if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   }
-  world.render(dt, race, focus)
+  if (world.render(dt, race, focus) !== false && document.body.dataset.gridLoading) {
+    delete document.body.dataset.gridLoading
+    delete document.body.dataset.opening
+  }
   audio.update(focus, race, now)
   score.drive(me.s / (trackFor(race.track).length * LAPS))
 }
@@ -1130,17 +1159,28 @@ function nextFrame(now) {
   else {
     if (page === 'lobby' && room.quick)
       $('wait').textContent = Math.max(0, Math.ceil((waitUntil - now) / 1000))
+    if (now < introUntil) {
+      requestAnimationFrame(frame)
+      return
+    }
+    prepareShowcase()
+    world.prepare?.()
     if (world.render(dt, null, null, page === 'garage') === false) {
       requestAnimationFrame(frame)
       return
     }
   }
-  if (!loading.hidden && !loading.dataset.failed) {
-    menu.inert = $('tools').inert = false
-    loading.hidden = true
-    if (files.transient) warnSave()
-  }
+  if (document.body.dataset.opening && page !== 'race') delete document.body.dataset.opening
   requestAnimationFrame(frame)
 }
 show(!embedded && location.hash.length === 6 ? 'multi' : 'home')
-requestAnimationFrame(frame)
+if (!loading.dataset.failed) {
+  starting(4, 'Ready')
+  document.body.dataset.opening = 'true'
+  menu.inert = $('tools').inert = false
+  loading.hidden = true
+  if (files.transient) warnSave()
+  // Give the menu a paint and a chance to navigate straight to the garage.
+  introUntil = performance.now() + 750
+  requestAnimationFrame(frame)
+}

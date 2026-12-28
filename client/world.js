@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { shieldFactory } from './shield.js'
 import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
@@ -71,7 +72,7 @@ function animateChassis(model, c, p, dt) {
   model.userData.updateLinkage?.()
 }
 
-export function createWorld(canvas, gpu) {
+export function createWorld(canvas, gpu, incremental = false) {
   let track = trackFor('lido')
   const sample = (s, x, route) => track.sample(s, x, route)
   const signedGap = d => track.gap(d)
@@ -107,15 +108,29 @@ export function createWorld(canvas, gpu) {
   let studio
   const controls = { view: 'hero', zoom: 1, lift: 0, angle: 0 }
   let progress = 0
+  let course, building
   function select(id) {
     if (id !== track.id) {
       progress = 0
       studio?.hide()
     }
     track = trackFor(id)
-    stage.select(track)
-    paintLight.select(track)
     invalid = true
+  }
+  function loadCourse() {
+    if (course === track && !building) return true
+    studio?.hide()
+    if (course !== track) {
+      course = track
+      building = stage.build(track)
+      paintLight.select(track)
+    }
+    if (incremental) {
+      if (!advanceBuild(building)) return false
+    } else finishBuild(building)
+    building = null
+    invalid = true
+    return true
   }
   const game = new T.Group()
   scene.add(game)
@@ -125,15 +140,25 @@ export function createWorld(canvas, gpu) {
   const approach = traffic(undefined, true)
   const queue = rivalQueue()
   let generation = 0
-  pack.prepare()
+  let prepared = false
   // Prepare the usual grid as the garage opens. Requests for duplicate
   // body types, the local driver and later rematches share one cache.
   function prepare() {
+    if (prepared) return
+    prepared = true
+    pack.prepare()
     approach.prepare()
     for (const full of [false, true]) for (const c of RIVALS) queue(c.model, c.chassis === 'trike', full)
   }
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(prepare, { timeout: 500 })
-  else setTimeout(prepare, 0)
+  // Keep offline renders synchronous. The game opts into cooperative
+  // builds so the browser can process input and paint between batches.
+  function advanceBuild(steps) {
+    const until = performance.now() + 6
+    do {
+      if (steps.next().done) return true
+    } while (performance.now() < until)
+    return false
+  }
   const budget = frameBudget(software)
   let quality = 'auto',
     chaseView = 'chase',
@@ -160,7 +185,7 @@ export function createWorld(canvas, gpu) {
   window.addEventListener('resize', resize)
   const focus = new T.Vector3()
   const chase = chaseCamera(camera, focus)
-  const stands = collectibleStand()
+  let stands
   const bubble = new T.SphereGeometry(1, 48, 32)
   const addShield = shieldFactory(bubble)
   const phase = new T.MeshBasicMaterial({
@@ -191,7 +216,8 @@ export function createWorld(canvas, gpu) {
     cars = [],
     pickups = [],
     labels = []
-  let pendingDraw = null
+  let pendingDraw = null,
+    gpuPending = false
   function adapt(next, force = false) {
     if (next === scale && !force) return
     scale = next
@@ -264,20 +290,59 @@ export function createWorld(canvas, gpu) {
     panels.forEach(panel => observer.observe(panel))
     observer.observe(tagLayer)
   }
-  function setup(race, id) {
-    onboard = null
+  let uploads, compiling
+  let assembling,
+    details = 0,
+    detailDeadline
+  function setup(race, id, wait = false) {
     select(race.track)
+    if (!incremental) loadCourse()
+    prepare()
+    generation++
+    details = 0
+    compiling = null
+    uploads = gl && wait ? warmGrid() : null
+    assembling = assemble(race, id, generation)
+    if (!wait) {
+      finishBuild(assembling)
+      assembling = null
+    }
+  }
+  function* warmGrid() {
+    // Upload each shared image once. This includes pickups and effects
+    // outside the camera, so crossing their draw distance costs less.
+    const images = new Set()
+    scene.traverse(object => {
+      const material = object.material
+      if (!material) return
+      for (const m of Array.isArray(material) ? material : [material]) {
+        for (const map of Object.values(m)) {
+          if (map?.isTexture && !map.isRenderTargetTexture && map.image && map.image.complete !== false && map.version) images.add(map)
+        }
+      }
+    })
+    for (const map of images) {
+      renderer.initTexture(map)
+      yield
+    }
+  }
+  function* assemble(race, id, grid) {
+    onboard = null
+    stands ??= collectibleStand()
+    yield
     hazards?.dispose()
     weapons?.dispose()
     game.clear()
     weapons = weaponEffects(game, track)
+    yield
     hazards = makeProps(game, track, race.obstacles)
     particles.reset()
     tagLayer.replaceChildren()
     for (const car of cars) car.userData.dispose()
     labels = []
-    const grid = ++generation
-    cars = race.cars.map(c => {
+    cars = []
+    for (const c of race.cars) {
+      yield
       const compact = makeCar(c, false)
       pack.bind(compact)
       const model = tracksideCar(compact)
@@ -294,7 +359,14 @@ export function createWorld(canvas, gpu) {
         }
       }
       if (c.id === id) equip()
-      else queue(c.model ?? c.power, c.chassis === 'trike', true, equip)
+      else {
+        details++
+        queue(c.model ?? c.power, c.chassis === 'trike', true, () => {
+          if (grid !== generation) return
+          details--
+          equip()
+        })
+      }
       addShield(model)
       const veil = new T.Mesh(bubble, phase)
       veil.scale.set(1.48, 1.27, 2.79)
@@ -308,8 +380,10 @@ export function createWorld(canvas, gpu) {
       tagLayer.append(label)
       labels.push(label)
       game.add(model)
-      return model
-    })
+      cars.push(model)
+    }
+    yield
+    detailDeadline = performance.now() + 1600
     pickups = race.pickups.map(p => {
       const container = stands.create(p, sample(p.s, p.x))
       game.add(container)
@@ -479,7 +553,32 @@ export function createWorld(canvas, gpu) {
     } else film(scene, camera, optics, scale, output)
   }
   function render(dt, race, me, editing = false, frameTime = dt) {
-    if (stage.pending && (!race || race.time === 0)) return false
+    if (!editing) {
+      if (!loadCourse()) return false
+      if (race && assembling) {
+        if (!advanceBuild(assembling)) return false
+        assembling = null
+      }
+      if ((!race || race.time === 0) && stage.pending) return false
+      if (incremental && race?.time === 0) {
+        if (details && performance.now() < detailDeadline) return false
+        if (uploads) {
+          if (!advanceBuild(uploads)) return false
+          uploads = null
+          // Prepare the hidden effects too. Fall back to normal compilation
+          // on drivers without working parallel compilation.
+          if (!software && renderer.extensions.has('KHR_parallel_shader_compile')) {
+            paintLight.update(cars, me.s)
+            const job = (compiling = { until: performance.now() + 2200 })
+            const done = () => {
+              if (compiling === job) compiling = null
+            }
+            film.compile(scene, camera).then(done, done)
+          }
+        }
+        if (compiling && performance.now() < compiling.until) return false
+      }
+    }
     // Keep one frame in flight on software WebGL. A long queue can block
     // the main thread long enough to miss input and reconnect deadlines.
     if (pendingDraw) {
@@ -508,7 +607,7 @@ export function createWorld(canvas, gpu) {
       })
       if (drawn && software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       return drawn
-    } else if (race) adapt(budget.frame(frameTime, true))
+    } else if (race) adapt(budget.frame(frameTime, true, race.gridTicks < 0))
     if (!race) photograph.reset()
     let far = 0
     lastEdit = editing
@@ -551,11 +650,28 @@ export function createWorld(canvas, gpu) {
     }
     if (present(dt) === false) return false
     if (software && !race && !editing) return
-    if (software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    // A submitted race frame can still be compiling pipelines. Wait on the
+    // actual GPU queue during grid preparation, never during live play.
+    if (software || (gl && race?.time === 0 && race.gridTicks == null))
+      pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    const device = gpu?.renderer.backend?.device
+    if (device && race?.time === 0 && race.gridTicks == null) {
+      gpuPending = true
+      const ready = () => {
+        gpuPending = false
+      }
+      device.queue.onSubmittedWorkDone().then(ready, ready)
+    }
     return true
   }
   return {
     software,
+    prepare,
+    get loadingLabel() {
+      if (course !== track || building) return 'Building ' + track.name
+      if (assembling || details) return 'Preparing cars'
+      return 'Lighting the grid'
+    },
     configure,
     portrait() {
       return carPortrait(renderer, gpu, showcase, studio?.probe ?? scene.environment)
@@ -567,7 +683,7 @@ export function createWorld(canvas, gpu) {
       return photograph.request()
     },
     drawComplete() {
-      return !pendingDraw || gl.clientWaitSync(pendingDraw, 0, 0) !== gl.TIMEOUT_EXPIRED
+      return !gpuPending && (!pendingDraw || gl.clientWaitSync(pendingDraw, 0, 0) !== gl.TIMEOUT_EXPIRED)
     },
     customize,
     select,

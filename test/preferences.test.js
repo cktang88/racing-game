@@ -180,3 +180,13 @@ test('tap both tracks deliberate presses, pauses during braking and exactly matc
   assert.deepEqual(tap.cars, manual.cars)
   assert.ok(tap.cars[0].stats.drifts > 0)
 })
+
+test('automatic resolution responds to slow frames during the starting countdown', () => {
+  const grid = frameBudget(false)
+  const race = frameBudget(false)
+  for (let i = 0; i < 11; i++) grid.frame(0.04, true, true)
+  assert.equal(grid.frame(0.04, true, true), 0.875)
+  for (let i = 0; i < 12; i++) assert.equal(race.frame(0.04, true), 1)
+  grid.reset('ultra')
+  for (let i = 0; i < 12; i++) assert.equal(grid.frame(0.04, true, true), 1)
+})
