@@ -61,6 +61,7 @@ const choices = [
   ['shield', 'bolt', 'mine'],
   ['turbo', 'hop', 'pulse']
 ]
+export const PICKUP_COOLDOWN = 0.38
 export const LANES = [-5.25, 0, 5.25]
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 export function makePickups(track) {
@@ -91,7 +92,7 @@ export function collect(race, sorted, notify) {
       }
     }
     if (!pickup) continue
-    pickup.cooldown = 0.38
+    pickup.cooldown = PICKUP_COOLDOWN
     car.item = pickup.type
     emit(race, 'pickup', car, pickup.type)
     onPickup(car, notify)

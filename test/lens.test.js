@@ -84,6 +84,13 @@ test('only the three closest visible collectibles receive a motion lock', () => 
     assert.equal(p.y, -0.8)
     assert.ok(p.w > 1 && p.w < 1.1)
   }
+  // A charging lamp has no airborne device to focus on.
+  items[6].children[0].visible = false
+  capture.focusDevices(items, camera)
+  assert.deepEqual(
+    capture.devices.map(p => p.z).sort((a, b) => a - b),
+    [-21, -17, -13]
+  )
   capture.focusDevices([], camera)
   assert.ok(capture.devices.every(p => p.w === 0))
 })

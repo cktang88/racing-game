@@ -79,6 +79,9 @@ test('pickup banks can straddle the lap seam until the last crossing', () => {
   assert.equal(inPlay(me, track, 50), true)
   me.s += track.length
   assert.equal(inPlay(me, track, 5), true)
+  assert.equal(inPlay(me, track, -0.51), true)
+  assert.equal(inPlay(me, track, -5.99), true)
+  assert.equal(inPlay(me, track, -6), false)
   assert.equal(inPlay(me, track, 10), false)
   assert.equal(inPlay(me, track, 50), false)
   me.finish = 199

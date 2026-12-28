@@ -59,3 +59,59 @@ test('the induction pad and rotating model follow each course without filling th
     }
   }
 })
+
+test('a spent rack relights at the end of cooldown and a missed Mine stays in shot after crossing', () => {
+  for (const bitmask of [false, true]) {
+    const stands = collectibleStand()
+    const p = TRACKS.nami.sample(994)
+    const item = { id: 1, type: 'mine', cooldown: 0 }
+    const rack = stands.create(item, p)
+    const [device, lamp, sparks] = rack.children
+    const other = stands.create({ ...item, id: 2 }, p)
+    function draw(t, gap, cooldown) {
+      item.cooldown = bitmask && cooldown ? 1 : cooldown
+      const size = stands.update(rack, item, t, gap, 73)
+      assert.equal(other.children[1].material.opacity, 1)
+      return size
+    }
+    assert.equal(draw(0, 27, 0.38), 0)
+    assert.ok(!device.visible && !sparks.visible)
+    assert.equal(lamp.material.opacity, 0)
+    assert.equal(draw(0.35, 5.41, 0.03), 0)
+    assert.ok(!device.visible && !sparks.visible)
+    assert.ok(lamp.material.opacity > 0.25 && lamp.material.opacity < 0.4)
+    const first = draw(0.39, 3.42, 0)
+    assert.ok(device.visible && !sparks.visible && first > 0 && first < 0.38)
+    assert.ok(lamp.material.opacity < 0.36)
+    const near = draw(0.45, -0.51, 0)
+    assert.ok(!sparks.visible)
+    const last = draw(0.51, -4, 0)
+    assert.ok(near > 0.25 && last > 0 && last < near / 3)
+    assert.ok(device.visible && lamp.material.opacity < 0.36)
+    assert.equal(draw(0.56, -6, 0), 0)
+    assert.equal(lamp.material.opacity, 0)
+    assert.ok(draw(50, 27, 0) > 1)
+  }
+})
+
+test('a pickup cannot pop back in behind the driver and a replay seek restores the correct state', () => {
+  const stands = collectibleStand()
+  const p = TRACKS.lido.sample(197)
+  const item = { id: 0, type: 'bolt', cooldown: 0 }
+  const rack = stands.create(item, p)
+  const [device, lamp] = rack.children
+  function draw(t, d, cooldown) {
+    item.cooldown = cooldown
+    return stands.update(rack, item, t, d, 66)
+  }
+  assert.ok(draw(10, 8, 0) > 0)
+  assert.equal(draw(10.1, 1.45, 0.38), 0)
+  assert.equal(draw(10.15, -0.51, 0.33), 0)
+  assert.equal(draw(10.5, -3, 0), 0)
+  assert.equal(device.visible, false)
+  assert.equal(lamp.material.opacity, 0)
+  stands.reset(rack)
+  assert.ok(draw(5, 1.45, 0) > 0)
+  assert.equal(device.visible, true)
+  assert.equal(lamp.material.opacity, 1)
+})

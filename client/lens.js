@@ -53,6 +53,7 @@ export function lens() {
       for (const bay of pickups) {
         if (!bay.visible) continue
         const device = bay.children[0]
+        if (!device.visible) continue
         axis.copy(bay.position)
         axis.y += device.position.y
         axis.applyMatrix4(camera.matrixWorldInverse)

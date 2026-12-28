@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { createCollectibleLibrary, animatePickup } from './collectible-models.js'
-import { ITEMS } from '../shared/items.js'
+import { ITEMS, PICKUP_COOLDOWN } from '../shared/items.js'
 
 const { PI, cos, sin } = Math
 // Rotating induction rails and scattered light are a single additive draw.
@@ -128,40 +128,89 @@ export function collectibleStand() {
   const models = createCollectibleLibrary()
   const rails = induction(),
     sparks = motes(),
-    finishes = {}
+    lamps = new Map()
   function create(item, p) {
     const { type } = item
-    const glow = (finishes[type] ??= new T.MeshBasicMaterial({
-      color: ITEMS[type].color,
-      vertexColors: true,
-      side: T.DoubleSide,
-      forceSinglePass: true,
-      toneMapped: false,
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending
-    }))
+    // Rematches can change the item assigned to a given lane. Reuse its
+    // glow material so each pad can dim independently at no extra draw.
+    let lamp = lamps.get(item.id)
+    if (!lamp) {
+      lamp = new T.MeshBasicMaterial({
+        vertexColors: true,
+        side: T.DoubleSide,
+        forceSinglePass: true,
+        toneMapped: false,
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending
+      })
+      lamps.set(item.id, lamp)
+    }
+    lamp.color.set(ITEMS[type].color)
     const bay = new T.Group()
     bay.position.set(p.x, p.y, p.z)
     bay.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
-    bay.add(models.create(type), new T.Mesh(rails, glow), new T.Mesh(sparks, glow))
+    bay.add(models.create(type), new T.Mesh(rails, lamp), new T.Mesh(sparks, lamp))
+    reset(bay)
     bay.name = 'Induction · ' + ITEMS[type].name
     return bay
   }
+  function reset(bay) {
+    bay.userData.emptySince = null
+    bay.userData.litSince = null
+    bay.userData.passed = false
+    bay.userData.afterglow = 0
+  }
   function update(bay, item, t, d, fov, scale = 1) {
     const [device, pad, dust] = bay.children
+    const state = bay.userData
+    bay.visible = true
+    if (d > 0) state.passed = false
+    // Live rooms and replays carry a bit per lane. Use the time since it
+    // went dark to animate the pad, never to predict a live item.
+    if (d <= 0 && !state.passed) state.afterglow = pad.material.opacity
+    if (item.cooldown) {
+      state.emptySince ??= t
+      state.litSince = null
+      if (d <= 0) state.passed = true
+    } else if (state.emptySince != null) {
+      state.emptySince = null
+      state.litSince = t
+      if (d <= 0) state.passed = true
+    }
+    const ease = T.MathUtils.smoothstep
+    const fade = ease(d, -6, -0.3) * (1 - ease(d, 143, 170))
+    const empty = state.emptySince != null || state.passed
+    const left = item.cooldown === 1 ? PICKUP_COOLDOWN - (t - state.emptySince) : item.cooldown
+    const charge = state.emptySince == null ? 1 : 1 - ease(left, 0, 0.22)
+    const ready = empty ? 0 : state.litSince == null ? 1 : ease(t - state.litSince, 0, 0.115)
+    const light = 0.34 * charge + 0.66 * ready
+    pad.material.opacity = fade * (state.passed ? Math.min(state.afterglow, light) : light)
+    pad.scale.y = 0.37 + 0.63 * ready
+    pad.scale.x = pad.scale.z = 0.55 + 0.45 * charge
+    pad.rotation.y = t * 1.81 + item.id
+    device.visible = !empty
+    if (empty) {
+      dust.visible = false
+      bay.visible = pad.material.opacity > 0.005
+      return 0
+    }
     // Limit the projected diameter to 13% of screen height at the bonnet.
-    // In the distance, preserve the silhouette until it leaves the draw range.
-    const size = Math.min(1.08 + Math.min(0.34, d * 0.004), (d + 7) * Math.tan((fov * PI) / 360) * 0.111)
+    // After the driver passes, drop it into the pad before it reaches the lens.
+    const size =
+      fade *
+      (0.37 + 0.63 * ready) *
+      Math.min(1.08 + Math.min(0.34, d * 0.004), (d + 7) * Math.tan((fov * PI) / 360) * 0.111)
     device.scale.setScalar(size)
     animatePickup(device, item.type, t, item.id)
-    pad.rotation.y = t * 1.81 + item.id
-    dust.visible = d < 58 && scale > 0.7
+    device.position.y *= fade * (0.55 + 0.45 * ready)
+    dust.visible = ready > 0.4 && d < 58 && scale > 0.7 && (d >= 0 || dust.visible)
     if (dust.visible) {
+      dust.scale.setScalar(ease(ready, 0.4, 1) * fade)
       dust.rotation.y = -t * 1.56 - item.id
       dust.position.y = 0.15 * sin(t * 4.33 + item.id)
     }
     return size
   }
-  return { create, update }
+  return { create, update, reset }
 }

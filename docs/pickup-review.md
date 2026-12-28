@@ -15,6 +15,12 @@ Eight rows on each circuit offer three visible choices. Each of the six items ap
 
 The 112 m/s Bolt test starts 16 m into Lido at 55 m/s. With full steering in either direction after 350 ms, the three original models escaped from 42 m to 70 m inclusive. With immediate steering, the first successful distance ranged from 16 to 22 m. Holding the centre line takes a hit. The test omits traffic and network delay. See [the moving threat test](../test/threat.test.js).
 
+### When a rival gets there first
+
+On Nami at 212 km/h the centre Bolt and right Mine once appeared at full intensity 3.42 m ahead. The driver collected the Bolt one video frame later. The Mine vanished after two frames, even though it was still in view.
+
+A spent pad now lights up gradually during the last 0.22 s of its 0.38 s cooldown. Only a ready item rises into view. In multiplayer and replays the light estimates the time since the lane went dark. The item itself waits for confirmation from the server or recording. If the driver passes the empty pad, a late reactivation cannot light up the item behind the car. Missed devices settle into their pads over the last six metres before they leave the shot. These changes affect the picture only. The server still uses the same time and reach for every driver.
+
 ## Earlier twelve-item review
 
 The following artwork and timing notes refer to the original race pool and its earlier handling model.

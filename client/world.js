@@ -335,6 +335,7 @@ export function createWorld(canvas, gpu) {
     if (onboard !== me.id) {
       onboard = me.id
       for (const car of cars) car.userData.resetDetail()
+      for (const obj of pickups) stands.reset(obj)
       particles.reset()
       chase.reset()
     }
@@ -367,10 +368,13 @@ export function createWorld(canvas, gpu) {
     for (const p of race.pickups) {
       const obj = pickups[p.id]
       const d = signedGap(p.s - me.s)
-      obj.visible = inPlay(me, track, d) && !p.cooldown
-      if (!obj.visible) continue
+      obj.visible = inPlay(me, track, d)
+      if (!obj.visible) {
+        if (obj.userData.emptySince != null || obj.userData.passed) stands.reset(obj)
+        continue
+      }
       const size = stands.update(obj, p, t, d, camera.fov, scale)
-      if (d > 90) continue
+      if (!size || d > 90) continue
       temp.copy(obj.position)
       temp.y += obj.children[0].position.y
       temp.applyMatrix4(camera.matrixWorldInverse)
