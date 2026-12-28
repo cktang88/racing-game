@@ -89,9 +89,9 @@ export function pavement(track, light, loader = new T.TextureLoader()) {
   // High anisotropy leaves visible rows of motion samples at the
   // screen edges. Keep the nearby stones and soften distant grit.
   if (!wet) map.anisotropy = light ? 1 : 2
-  // At 18 m across, the two-metre scans fit eight times. The water
-  // uses its own much longer wavelength, independent of the stone scale.
-  const tiles = 8
+  // A 4.5 m dry tile combines four variations of the same scan.
+  // The wet stone repeats at 2.25 m, independent of its water film.
+  const tiles = wet ? 8 : 4
   const size = map.image.width / tiles
   loader.load(wet ? '/road/diff.webp' : '/road/aggregate.webp', source => {
     // Coat the lane markings and wheel paths with a tiled scan in UV space.

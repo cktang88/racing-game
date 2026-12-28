@@ -13,7 +13,9 @@ node scripts/bake-starters.mjs
 
 The two colour layers use local contrast at the size of one stone and at the size of a small cluster. Their midtones modulate a painted canvas in overlay mode. The base sets the colour of the binder. The larger data maps remain linear. The green channel carries variations in roughness and the red channel carries ambient occlusion. The gradient of each scan's cavity map adds matching relief to the original normals. The baker renormalizes the vectors before encoding.
 
-Eight tiles span 18 m on the straight. Each 2.25 m tile covers exactly 192 pixels on the 1536-pixel color canvas. The normal and occlusion tiles keep extra resolution for low viewing angles. Nami uses the same projection for Clean Asphalt. Water collects over a much larger area, across all three lanes with two drainage patterns per 18 m of travel.
+On dry tracks a 4.5 m tile covers 384 pixels of the 1536-pixel colour canvas. The baker varies the spacing of stones over four copies of the scan. The offsets wrap on each edge and the tangent slopes follow the same change of coordinates. Removing much of the broad lean of the scan prevents regular bands in direct sun. Repairs and tyre paths follow the length of each circuit.
+
+Nami’s 2.25 m tile covers 192 pixels. Water collects over a much larger area, across all three lanes with two drainage patterns per 18 m of travel. All three tracks use 512-pixel normal and packed maps. The simulated grain covers about 11.7 mm per colour texel.
 
 ## What the eye sees
 

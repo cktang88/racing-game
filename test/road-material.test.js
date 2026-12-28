@@ -27,7 +27,7 @@ test('asphalt grain stays registered with the packed and normal maps on all thre
   })
   for (const track of Object.values(TRACKS)) {
     const wet = track.id === 'nami'
-    const repeat = 8
+    const repeat = wet ? 8 : 4
     for (const light of [true, false]) {
       stamps.clear()
       assets.clear()
@@ -66,6 +66,12 @@ test('asphalt grain stays registered with the packed and normal maps on all thre
       for (const url of assets) {
         const file = await readFile(new URL('../public' + url, import.meta.url))
         assert.equal(file.toString('ascii', 8, 12), 'WEBP')
+        if (url.endsWith('-wear.webp')) continue
+        const diffuse = url === (wet ? '/road/diff.webp' : '/road/aggregate.webp')
+        const side = diffuse ? size : 512
+        assert.equal(file.toString('ascii', 12, 16), 'VP8 ')
+        assert.equal(file.readUInt16LE(26), side, url)
+        assert.equal(file.readUInt16LE(28), side, url)
       }
     }
   }
