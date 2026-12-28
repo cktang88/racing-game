@@ -143,8 +143,23 @@ function shieldMaterial() {
     fog: false,
     blending: AdditiveBlending
   })
-  shield.colorNode = vec3(0.08, 0.82, 1)
-  shield.opacityNode = positionViewDirection.dot(normalView).abs().oneMinus().pow(2).add(0.065)
+  // Hexagonal cells span the same whole number of periods as the GLSL
+  // glass. Fade near the poles so the seam and pinched UVs stay hidden.
+  const edge = positionViewDirection.dot(normalView).abs().oneMinus().saturate()
+  const cell = vec2(1, 1.7320508)
+  const p = uv().mul(vec2(22, 8)).div(cell)
+  const a = p.fract().sub(0.5).mul(cell)
+  const b = p.add(0.5).fract().sub(0.5).mul(cell)
+  const q = a.dot(a).lessThan(b.dot(b)).select(a, b).abs()
+  const d = q.x.max(q.dot(vec2(0.5, 0.8660254)))
+  const grid = smoothstep(0.451, 0.493, d).mul(smoothstep(0.08, 0.36, uv().y.min(uv().y.oneMinus())))
+  shield.colorNode = mix(vec3(0.02, 0.48, 1), vec3(0.37, 1, 0.82), uv().y)
+  shield.opacityNode = edge
+    .pow(4.5)
+    .mul(0.68)
+    .add(0.004)
+    .add(grid.mul(0.24).add(0.025).mul(edge))
+    .add(grid.mul(0.021))
   return shield
 }
 

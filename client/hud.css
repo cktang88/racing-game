@@ -299,9 +299,9 @@
   margin-top: 0.24em;
 }
 .rh-passive.rh-active::before {
-  border-color: var(--race-cyan);
+  border-color: var(--signature, var(--race-cyan));
   background:
-    linear-gradient(90deg, var(--race-cyan) 0 2.25em, transparent 2.25em),
+    linear-gradient(90deg, var(--signature, var(--race-cyan)) 0 2.25em, transparent 2.25em),
     linear-gradient(94deg, #003e5a, #031a2afa 66%, #051928bd);
 }
 .rh-passive.rh-active b {
@@ -309,7 +309,7 @@
   filter: none;
 }
 .rh-passive.rh-active small {
-  color: var(--race-cyan);
+  color: var(--signature, var(--race-cyan));
   text-shadow: 0 0 0.5em #00c7f748;
 }
 .rh-passive i {
@@ -318,7 +318,7 @@
   bottom: 0;
   width: calc(100% - 0.38em);
   height: 0.16em;
-  background: var(--race-cyan);
+  background: var(--signature, var(--race-cyan));
   transform-origin: left;
 }
 .rh-split {

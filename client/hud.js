@@ -3,6 +3,7 @@ import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import { itemIcon } from './pickups.js'
 import { dial, revCounter } from './instruments.js'
+import { ink } from './power-ink.js'
 import { rearHUD } from './rear-hud.js'
 import './hud.css'
 import { ignition, instructions, itemCue, opportunity, powerCue, seconds, shiftCue } from './race-cues.js'
@@ -272,6 +273,7 @@ export function createHUD(root, sound, activate) {
     }
     if (power !== me.power) {
       power = me.power
+      ui.passive.style.setProperty('--signature', ink[power] || 'var(--race-cyan)')
       ui.ability.innerHTML = icon(POWERS[power] ? power : 'tune')
       if (power === 'swap') {
         switcher.tabIndex = 0

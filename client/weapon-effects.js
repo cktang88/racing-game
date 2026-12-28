@@ -3,6 +3,7 @@ import { ITEMS } from '../shared/items.js'
 import { weaponModels } from './weapon-models.js'
 import { lightField } from './weapon-light.js'
 import { oilPatches } from './weapon-oil.js'
+import { traitLights } from './trait-lights.js'
 import { shiftLights } from './shift-lights.js'
 import { itemBursts } from './weapon-bursts.js'
 
@@ -87,6 +88,7 @@ export function weaponEffects(group, track) {
   const oil = oilPatches(group, track)
   const bursts = itemBursts(track, colors, light)
   const gates = shiftLights(track, light)
+  const signatures = traitLights(track, light)
   function event(e, car) {
     gates.event(e, car)
     bursts.event(e, car)
@@ -200,7 +202,7 @@ export function weaponEffects(group, track) {
     pose.updateMatrix()
     models.push(p.type, pose.matrix)
   }
-  function update(dt, time, race, me, calm) {
+  function update(dt, time, race, me, calm, cars) {
     frame++
     models.begin()
     oil.begin()
@@ -211,6 +213,7 @@ export function weaponEffects(group, track) {
     }
     bursts.update(dt, race, me, calm)
     gates.update(dt, race, me, calm)
+    signatures(time, race, me, calm, cars)
     models.end()
     oil.end()
     light.end()

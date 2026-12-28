@@ -1,3 +1,4 @@
+import { shieldFactory } from './shield.js'
 import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
 import { roadLight } from './road-light.js'
@@ -139,21 +140,8 @@ export function createWorld(canvas, gpu) {
   const focus = new T.Vector3()
   const chase = chaseCamera(camera, focus)
   const stands = collectibleStand()
-  const bubble = new T.SphereGeometry(1, 24, 16)
-  const shield = new T.ShaderMaterial({
-    name: 'shield',
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    vertexShader: `varying float edge;
-      void main(){
-        vec4 v=modelViewMatrix*vec4(position,1.);
-        edge=1.-abs(dot(normalize(-v.xyz),normalize(normalMatrix*normal)));
-        gl_Position=projectionMatrix*v;
-      }`,
-    fragmentShader: `varying float edge;
-      void main(){gl_FragColor=vec4(.08,.82,1.,.065+pow(edge,2.));}`
-  })
+  const bubble = new T.SphereGeometry(1, 48, 32)
+  const addShield = shieldFactory(bubble)
   const phase = new T.MeshBasicMaterial({
     map: texture(512, 256, ctx => {
       for (let row = 0; row < 24; row++) {
@@ -254,11 +242,7 @@ export function createWorld(canvas, gpu) {
     cars = race.cars.map(c => {
       const model = makeCar(c, c.id === id)
       pack.bind(model)
-      const field = new T.Mesh(bubble, shield)
-      field.scale.set(1.6, 1.45, 2.8)
-      field.position.y = 0.77
-      model.add(field)
-      model.userData.field = field
+      addShield(model)
       const veil = new T.Mesh(bubble, phase)
       veil.scale.set(1.48, 1.27, 2.79)
       veil.position.y = 0.72 + model.userData.rideHeight
@@ -389,7 +373,7 @@ export function createWorld(canvas, gpu) {
       label.style.opacity = Math.min(1, (56 - gap) / 14)
     }
     particles.render(dt, camera)
-    weapons.update(dt, t, race, me, calm)
+    weapons.update(dt, t, race, me, calm, cars)
   }
 
   function present(dt, output = null) {
