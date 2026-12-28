@@ -25,7 +25,15 @@ function observe(socket) {
     const at = performance.now()
     const result = write(data, ...args)
     const { type, ticks } = JSON.parse(data)
-    if (type === 'frame' && ticks >= 0 && sent.length <= sample) sent.push({ ticks, at })
+    if (type === 'frame' && ticks >= 0 && sent.length <= sample) {
+      const cpu = process.threadCpuUsage?.()
+      sent.push({
+        ticks,
+        at,
+        cpu: cpu && (cpu.user + cpu.system) / 1000,
+        loop: performance.eventLoopUtilization()
+      })
+    }
     return result
   }
 }
@@ -147,6 +155,26 @@ function report({ stats, maxDelay }) {
     delivery[index].toFixed(1),
     'ms'
   )
+  // A long wall interval need not be a long simulation step. On Node 22.19+
+  // compare elapsed time with the CPU charged to the authority thread. The
+  // rest includes polling, descheduling and any blocking calls.
+  if (sent[index].cpu !== undefined) {
+    const i = 1 + cadence.indexOf(Math.max(...cadence))
+    const cpu = sent.slice(1).map((row, j) => row.cpu - sent[j].cpu)
+    const { idle } = performance.eventLoopUtilization(sent[i].loop, sent[i - 1].loop)
+    console.log(
+      'Longest sender interval at tick',
+      sent[i].ticks,
+      cadence[i - 1].toFixed(1),
+      'ms, of which main thread CPU',
+      cpu[i - 1].toFixed(2),
+      'ms, event loop idle',
+      idle.toFixed(1),
+      'ms, peak CPU in any interval',
+      Math.max(...cpu).toFixed(2),
+      'ms'
+    )
+  }
   for (const [label, rows] of [
     ['Sender intervals', cadence],
     ['Send to client callback', delivery]

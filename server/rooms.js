@@ -49,19 +49,28 @@ function profile(ws, data) {
   }
 }
 
+const textFrame = { binary: false }
+function encode(packet, shared) {
+  const text = JSON.stringify(packet)
+  return shared ? Buffer.from(text) : text
+}
 function broadcast(room, packet) {
   let json, compact
+  const snapshot = packet.type === 'frame'
+  // ws encodes a string for every recipient. Share the immutable UTF-8
+  // bytes in a busy room, keeping the text opcode expected by browsers.
+  const shared = snapshot && room.members.size >= 3
   for (const ws of room.members) {
     if (ws.readyState !== ws.OPEN) continue
     // A state snapshot supersedes older ones. Keep critical transitions,
     // including the final result, on the reliable path even under pressure.
-    if (packet.type === 'frame' && ws.bufferedAmount > SNAPSHOT_BACKLOG) continue
-    if (packet.type === 'frame' && ws.wire === WIRE_VERSION) {
-      compact ??= JSON.stringify(compactFrame(packet))
-      ws.send(compact)
+    if (snapshot && ws.bufferedAmount > SNAPSHOT_BACKLOG) continue
+    if (snapshot && ws.wire === WIRE_VERSION) {
+      compact ??= encode(compactFrame(packet), shared)
+      ws.send(compact, textFrame)
     } else {
-      json ??= JSON.stringify(packet)
-      ws.send(json)
+      json ??= encode(packet, shared)
+      ws.send(json, textFrame)
     }
   }
 }

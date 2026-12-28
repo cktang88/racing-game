@@ -27,6 +27,7 @@ async function setup(t, options) {
       do {
         const { value, done } = await packets.next()
         assert.ok(!done, 'Socket closed while waiting for ' + type)
+        assert.equal(value[1], false, 'browser WebSockets require text frames')
         packet = JSON.parse(value[0])
       } while (type && type !== 'frame' && packet.type === 'frame')
       if (type) assert.equal(packet.type, type)
@@ -938,7 +939,14 @@ test(
     const lobby = await guest.next('lobby')
     assert.equal(lobby.players[1].entry, 14)
     assert.deepEqual(await host.next('lobby'), lobby)
+    const twins = [await client(), await client()]
+    for (let i = 0; i < twins.length; i++) {
+      twins[i].send('join', { code, wire: i ? WIRE_VERSION : '', name: '港' + i })
+      const joined = await host.next('lobby')
+      for (const x of [guest, ...twins.slice(0, i + 1)]) assert.deepEqual(await x.next('lobby'), joined)
+    }
     host.send('start')
+    for (const x of twins) await x.next('grid')
     await guest.next('grid')
     await host.next('grid')
     const room = rooms.get(code)
@@ -956,6 +964,8 @@ test(
       const wide = await host.next('frame'),
         narrow = await guest.next('frame')
       assert.equal(narrow.wire, WIRE_VERSION)
+      assert.deepEqual(await twins[0].next('frame'), wide)
+      assert.deepEqual(await twins[1].next('frame'), narrow)
       assert.ok(JSON.stringify(narrow).length < JSON.stringify(wide).length * 0.45)
       assert.deepEqual(readFrame(narrow), wide)
     }

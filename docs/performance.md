@@ -160,3 +160,25 @@ On the rainy circuit, retaining the edge of each clipped strip once and pairing 
 | Nami Crossing | 239 | 296,922 | 14.00 | 850.15 |
 
 This camera samples the opening field, outside the market. Synchronous completion includes the software rasterizer and forced GPU readback. Hardware frame times require a run on the target device.
+
+## December 28 · 15:00 UTC · skies and room broadcasts
+
+[Compact panoramas](gpu.md#adaptive-cost) save **13.5–18 MiB** of resident sky texture storage and 172,978–431,860 WebP bytes per selected course. This keeps the full paint, lighting, reflection and road maps. Testing included both renderers and portrait close-ups. The small Nami atlas needed a two-starter-texel gap between the skyline lookup and the adjacent sky. Otherwise a horizontal band crossed the clouds high above the harbour.
+
+The 658 × 394 software WebGL sample in Chromium 156 gave these medians over 12 completed renders. Costa Lido includes the display team in development. The completion column includes a forced readback. No hardware frame rate follows from it.
+
+| Course | Calls | Triangles | Submit ms | Synchronous completion ms |
+| --- | ---: | ---: | ---: | ---: |
+| Costa Lido | 232 | 266,830 | 11.35 | 482.40 |
+| Caldera Run | 256 | 360,056 | 14.50 | 837.25 |
+| Nami Crossing | 239 | 296,922 | 11.80 | 658.15 |
+
+The nine simulation workloads took 15.54–28.84 µs per tick. Forecasting the field at a simulated 120 ms round trip took 83.4–97.1 µs per frame. Across three recordings of 7,200 frames, storing one replay frame took 16.08–17.10 µs and reading one took 7.93–8.70 µs.
+
+### Network stalls
+
+Three isolated loopback runs of 1,600 intervals each returned p99 gaps of 223.3, 155.6 and 76.5 ms. The worst gap was 297.3 ms. Every numbered snapshot arrived. The first two runs had maximum **sender** intervals of 269.7 and 176.6 ms. Repeating under the same conditions with timers around the race step and sends produced maximum client gaps of 57.0, 55.0 and 97.4 ms. A control experiment removed game processing, sent fixed text to the same eight sockets and still saw a maximum gap of 132.0 ms across four runs. The full simulation also contributed to overruns. Script timings on this host varied even between adjacent bursts. `node scripts/network.mjs --isolated` now reports main-thread CPU and idle time alongside the longest sender interval on supported Node versions.
+
+For rooms of at least three people, the server encodes each snapshot as UTF-8 once per negotiated format. Text opcodes, receipts, backpressure and private transmissions are preserved. `node scripts/fanout-perf.mjs 8` alternates 16 pairs of 600-snapshot bursts and checks every byte and opcode on eight real WebSockets. Median sender CPU µs per snapshot in four runs changed from 53.25 → 39.82, 57.61 → 46.65, 46.65 → 39.96 and 49.76 → 33.34. The shared buffer was faster in 58 of 64 pairs. Two sockets measured 13.02 → 13.33 and three 28.98 → 23.12, hence the threshold. This isolates encoding and socket submission. It cannot eliminate pauses elsewhere or predict internet transit.
+
+Across the next three real-time runs, all 4,800 intervals were accounted for. Mean intervals were 50.2, 50.0 and 50.0 ms. The 99th percentiles were 152.2, 132.5 and 165.4 ms. The single longest interval reached 350.8 ms, so the smaller send cost alone did **not** resolve the long gaps.
