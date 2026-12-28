@@ -198,3 +198,18 @@ The Nami asphalt scan went from 1,001,826 to 201,302 bytes. Two 512² data maps 
 The updated shader samples the packed bed once for occlusion, roughness and steel content. One sample of the drainage map supplies roughness, water coverage and both clearcoat inputs. The five Nami camera views at 108, 522, 545, 2355 and 2378 m were identical in paired 920 × 518 captures before and after sharing samples, separately on WebGL and WebGPU. Three alternating software trials per WebGL version gave median synchronous times of 666.60 and 663.10 ms. These ranges overlap. There is no reliable speed difference in that test. The automated fragment test checks for redundant reads.
 
 Nine simulation workloads used 14.45–26.87 μs per tick. Forecasting took 57.5–66.5 μs per frame at 120 ms simulated round trip. Three isolated tests with eight loopback clients accounted for all 4,800 intervals. The mean was 50.0 ms each time with p99 gaps of 95.3, 87.0 and 61.9 ms. The largest gap was 109.7 ms. The server sent 28.0–30.4 kB/s of JSON per player.
+
+## December 28 · 19:00 UTC · rival geometry
+
+The performance run started with the five models at [e6796f7](https://github.com/cktang88/racing-game/commit/e6796f7). This isolates packing from subsequent changes to body shapes. The two optional index files share the vertex buffers already in the garage. Larger wings and lamp cutouts increase their cost as well as that of the player car.
+
+| Mesh indices | Uncompressed bytes | Brotli bytes | Gzip bytes |
+| --- | ---: | ---: | ---: |
+| Distant, before | 128,517 | 29,991 | 31,681 |
+| Distant, repacked | 77,064 | 28,916 | 29,648 |
+| Approaching, before | 403,080 | 110,741 | 129,879 |
+| Approaching, repacked | 254,834 | 103,949 | 110,973 |
+
+We tested literal deltas, tables of frequent triangle patterns and repeated edges, then compared the representations returned by [the game server](../server/encoding.js). A 64-entry table plus 64 short edge codes saved 37.6% uncompressed, 5.6% with Brotli and 13.0% with gzip across both files. A larger table made the uncompressed file smaller again but cost more with both server encodings. Median decode times on the shared CPU over 100 samples were 0.95 ms for the smaller file and 3.26 ms for the larger one. Both decode once on load.
+
+Run `node scripts/bake-distance.mjs` to produce both files. Every single index from the simplifier must round-trip exactly. The two old files also decoded to byte-identical index arrays when repacked. The [loader](../client/traffic-data.js) checks the version, table, bounds and surface checksums. An unavailable asset or a stale surface leaves the original mesh in use. [Packing tests](../test/traffic-pack.test.js) include truncated tables, disconnected triangles, both ends of the 16-bit index range and invalid edge references.

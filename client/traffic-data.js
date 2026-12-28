@@ -1,7 +1,8 @@
-// A distant surface reuses all of its close-range vertex buffers. Nearby
-// triangle indices usually differ by only one or two rows of the same panel.
-// Store signed differences in a byte, or 255 and the exact 16-bit index.
-export const signature = 0x31494c54 // TLI1, little endian
+// Each triangle reuses a previous edge, repeats three common deltas
+// from this file’s signed-byte table, or gives three literal indices.
+export const signature = 0x32494c54 // TLI2, little endian
+export const patterns = 128
+export const sharedEdge = 192
 
 export function checksum(indices, seed = indices.length) {
   let hash = seed
@@ -13,8 +14,12 @@ export function readTraffic(data) {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
   if (view.getUint32(0, true) !== signature) throw Error('Unknown traffic format')
   const entries = Object.create(null)
-  let at = 4
-  const count = view.getUint8(at++)
+  const count = view.getUint8(4)
+  const tableLength = 3 * (sharedEdge - patterns)
+  const table = new Int8Array(data.buffer, data.byteOffset + 9, tableLength)
+  let at = 9 + tableLength
+  if (!count || at > data.length || checksum(data.subarray(9, at)) !== view.getUint32(5, true))
+    throw Error('Damaged traffic table')
   for (let i = 0; i < count; i++) {
     const n = view.getUint8(at++)
     const key = String.fromCharCode(...data.subarray(at, at + n))
@@ -23,18 +28,43 @@ export function readTraffic(data) {
     const hash = view.getUint32(at + 4, true)
     const size = view.getUint16(at + 8, true)
     at += 10
-    if (!n || key in entries || !size || size % 3 || at + size > data.length)
+    if (!n || key in entries || !size || size % 3 || at + size / 3 > data.length)
       throw Error('Invalid traffic surface')
     const indices = new Uint16Array(size)
-    let p = 0
-    for (let j = 0; j < size; j++) {
-      const d = view.getUint8(at++)
-      if (d === 255) {
-        p = view.getUint16(at, true)
+    let last = 0
+    function literal(code, max, p) {
+      if (code === max + 1) {
+        const index = view.getUint16(at, true)
         at += 2
-      } else p += (d >>> 1) ^ -(d & 1)
-      if (p < 0 || p > 65535) throw Error('Traffic index out of range')
-      indices[j] = p
+        return index
+      }
+      if (code === max) code += view.getUint8(at++)
+      return p + ((code >>> 1) ^ -(code & 1))
+    }
+    for (let j = 0; j < size; j += 3) {
+      const code = view.getUint8(at++)
+      let a, b, c
+      if (code >= sharedEdge) {
+        if (!j) throw Error('Missing traffic edge')
+        a = indices[j - 3]
+        b = last
+        const d = code - sharedEdge
+        c = b + ((d >>> 1) ^ -(d & 1))
+      } else if (code >= patterns) {
+        const k = (code - patterns) * 3
+        a = last + table[k]
+        b = a + table[k + 1]
+        c = b + table[k + 2]
+      } else {
+        a = literal(code, patterns - 2, last)
+        b = literal(view.getUint8(at++), 254, a)
+        c = literal(view.getUint8(at++), 254, b)
+      }
+      if ((a | b | c) >>> 16) throw Error('Traffic index out of range')
+      indices[j] = a
+      indices[j + 1] = b
+      indices[j + 2] = c
+      last = c
     }
     if (checksum(indices) !== hash) throw Error('Damaged traffic surface')
     entries[key] = { stamp, indices }

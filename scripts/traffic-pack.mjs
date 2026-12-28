@@ -1,0 +1,77 @@
+import { signature, checksum, patterns, sharedEdge } from '../client/traffic-data.js'
+
+const signed = d => (d << 1) ^ (d >> 31)
+// Most cells are two triangles [a,b,c] [a,c,d]. The second triangle
+// needs only the last step. Use the remaining short codes for common
+// triples of differences, learned per file rather than per model.
+function triangles(indices, emit) {
+  let last = 0
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2]
+    const edge = signed(c - b)
+    if (i && a === indices[i - 3] && b === last && edge < 256 - sharedEdge) {
+      emit(sharedEdge + edge, null, i)
+    } else {
+      const offsets = [a - last, b - a, c - b]
+      const key = offsets.every(x => x >= -128 && x <= 127) ? offsets.join(',') : null
+      emit(null, key, i)
+    }
+    last = c
+  }
+}
+
+export function packTraffic(surfaces) {
+  const entries = Object.entries(surfaces)
+  const counts = new Map()
+  for (const [, { indices }] of entries) {
+    if (!indices.length || indices.length % 3 || !(indices instanceof Uint16Array))
+      throw Error('Expected 16-bit triangles')
+    triangles(indices, (_, key) => {
+      if (key) counts.set(key, (counts.get(key) ?? 0) + 1)
+    })
+  }
+  const table = Buffer.alloc(3 * (sharedEdge - patterns))
+  const lookup = new Map()
+  const common = [...counts].sort((a, b) => b[1] - a[1]).slice(0, sharedEdge - patterns)
+  for (const [i, [key]] of common.entries()) {
+    lookup.set(key, patterns + i)
+    table.set(key.split(',').map(Number), i * 3)
+  }
+  const header = Buffer.alloc(9)
+  header.writeUInt32LE(signature)
+  header.writeUInt8(entries.length, 4)
+  header.writeUInt32LE(checksum(table), 5)
+  const chunks = [header, table]
+  for (const [key, { stamp, indices }] of entries) {
+    const row = Buffer.alloc(11 + key.length + indices.length * 3)
+    let at = row.writeUInt8(key.length)
+    at += row.write(key, at, 'ascii')
+    at = row.writeUInt32LE(stamp, at)
+    at = row.writeUInt32LE(checksum(indices), at)
+    at = row.writeUInt16LE(indices.length, at)
+    triangles(indices, (code, sequence, i) => {
+      const tag = code ?? lookup.get(sequence)
+      if (tag != null) {
+        row[at++] = tag
+        return
+      }
+      for (let j = i; j < i + 3; j++) {
+        const d = signed(indices[j] - (indices[j - 1] ?? 0))
+        // The second and third positions have no triangle opcodes.
+        const limit = (j === i ? patterns : 256) - 2
+        if (d < limit) row[at++] = d
+        else if (d < limit + 256) {
+          row[at++] = limit
+          row[at++] = d - limit
+        } else {
+          row[at++] = limit + 1
+          at = row.writeUInt16LE(indices[j], at)
+        }
+      }
+    })
+    chunks.push(row.subarray(0, at))
+  }
+  return Buffer.concat(chunks)
+}
