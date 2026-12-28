@@ -6,20 +6,48 @@ const slope = JUMP.height / JUMP.run
 const gravity = 22
 const deck = distance => Math.min(JUMP.height, Math.max(0, JUMP.run - distance) * slope)
 
-// The low end is driveable. Further up, the raised edge meets the tyre
-// and then the body. Ease the clearance out over the first six metres,
-// so a shallow miss doesn't hit a full-height wall at the foot.
+// Ease the tyres around the painted taper. A car already on a good
+// approach keeps its line. Project about a wheelbase into the deck so
+// that the end of the guide cannot steer a late correction back out.
+function approach(car, ramp, remaining, dt) {
+  const offset = car.x - ramp.x
+  const edge = Math.abs(offset) - JUMP.half
+  if (edge < -0.25 || edge > 2.05) return
+  const side = Math.sign(offset)
+  const outward = side * car.vx
+  const aim = edge + ((remaining - JUMP.run + 2.4) * outward) / Math.max(car.v, 13)
+  if (
+    (side * car.steer > 0.38 && edge > -0.04 && aim > -0.15) ||
+    aim > 0.29 ||
+    (aim > 0.146 && outward > 0.65)
+  )
+    glance(car, ramp, offset, remaining, dt)
+  else if (side * car.steer < 0.35 && aim > -0.53 && ((edge < 0.128 && outward < 0.28) || outward < -0.3)) {
+    const overlap = Math.max(0, edge + 0.22)
+    car.x -= side * Math.min(overlap, Math.min(7.8, car.v * 0.1) * dt)
+  }
+}
+
+// The low end is driveable. The rising edge meets the front tyre first.
+// A rotated car needs clearance for the protruding corner of the shell.
 function glance(car, ramp, offset, distance, dt, notify) {
   const side = Math.sign(offset) || 1
-  const reach = Math.max(0, Math.min(1, (JUMP.run - distance - 1.25) / 6))
-  const penetration = JUMP.half + reach * 1.04 - side * (car.x - ramp.x)
+  const reach = Math.max(0, Math.min(1, (JUMP.run - distance + JUMP.guide) / (JUMP.guide - 1.1)))
+  const width = 1.16 + 1.52 * Math.abs(Math.sin(car.yaw || 0))
+  const penetration = JUMP.half + reach * width - side * (car.x - ramp.x)
   if (penetration <= 0) return
+  if (distance >= JUMP.run - 1.3) {
+    car.x += side * Math.min(penetration, Math.min(12.8, car.v * 0.217) * dt)
+    return
+  }
   const closing = Math.max(0, -side * car.vx)
   // Account for this tick's motion, then ease out any existing overlap
   // (e.g. a car pushed against the edge by another driver).
-  car.x += side * Math.min(penetration, (closing + 16) * dt)
+  car.x += side * Math.min(penetration, (closing + (car.air && !car.hopFlight ? 13 : 16)) * dt)
   if (closing <= 0) return
-  const strike = closing > 3 && !car.railTime
+  // The low rub strip absorbs a glancing slide. Only rebound from
+  // a substantial lateral hit after the full-height edge begins.
+  const strike = closing > 5.2 && !car.railTime && distance < JUMP.run - 3.3 && car.lift < 0.33
   const bounce = closing * (strike ? 1.19 : 1)
   applyImpulse(car, side * bounce, -Math.min(car.v * 0.055, bounce * 0.19), -side, 0.55)
   car.driftTime = 0
@@ -55,10 +83,22 @@ export function stepHeight(car, previous, previousX, dt, track, notify) {
   if (!car.route)
     for (const ramp of track.ramps) {
       const remaining = gap(ramp.s - car.s)
-      if (remaining > JUMP.run || remaining < -2.2) continue
+      if (remaining > JUMP.run + JUMP.guide || remaining < -2.2) continue
+      if (remaining > JUMP.run) {
+        if (!flying && !oldHeight) approach(car, ramp, remaining, dt)
+        break
+      }
       const before = gap(ramp.s - previous)
       const height = deck(remaining)
-      if (flying && car.lift > height) break
+      if (flying && car.lift > height) {
+        // Deflect the tyre on the outer lip only while descending, once
+        // within the height of the 17 cm raised rub strip.
+        const edge = Math.abs(car.x - ramp.x) - JUMP.half
+        if (edge > 0 && remaining > 0 && !car.rampFlight && car.vy < 0 && car.lift - height < 0.19) {
+          car.x += Math.sign(car.x - ramp.x) * Math.min(Math.max(0, 1.18 - edge), 10 * dt)
+        }
+        break
+      }
       // With up to two metres of travel per tick, a hop may still clear
       // the end of the deck before falling through its plane. Only the
       // part of the trajectory that overlaps the ramp can touch it.
@@ -72,12 +112,20 @@ export function stepHeight(car, previous, previousX, dt, track, notify) {
       // Test the previous position too. A side impact can push a driver
       // almost 40 cm over the boundary between successive contact solves.
       const missed = !oldHeight && deck(before) > 0.17 && Math.abs(offset) > JUMP.half - 0.55
-      const fromAbove = flying && oldHeight >= deck(before) - 0.001
+      // A car sliding off carries its upward speed. Do not mistake
+      // that tangential flight for a second approach from above.
+      const fromAbove =
+        flying && oldHeight >= deck(before) - 0.001 && (oldSpeed <= 0 || car.hopFlight || before >= JUMP.run)
       const supported = flying ? fromAbove : !missed
       if (!(inside && supported && before > 0)) {
         const behindLip = before <= 0 && Math.abs(offset) < JUMP.half
-        if ((flying || !oldHeight) && height > 0.17 && !behindLip)
-          glance(car, ramp, offset, remaining, dt, notify)
+        if ((flying || !oldHeight) && !behindLip) glance(car, ramp, offset, remaining, dt, notify)
+        else if (!flying && oldHeight && before > 0 && oldHeight >= deck(before) - 0.035) {
+          // Preserve velocity along the deck including the shorter line
+          // on the inside of a turn. No minimum launch speed on a miss.
+          car.vy = dt > 0 ? Math.max(0, Math.min(10.5, ((before - remaining) * slope) / dt)) : 0
+          car.lift = oldHeight + car.vy * dt
+        }
         break
       }
 
@@ -99,6 +147,6 @@ export function stepHeight(car, previous, previousX, dt, track, notify) {
     if (!car.air) onLanding(car, notify)
   } else if (car.lift > 0) {
     // Leaving sideways produces a natural drop without a launch bonus.
-    car.air = Math.sqrt((2 * car.lift) / gravity)
+    car.air = (car.vy + Math.sqrt(car.vy ** 2 + 2 * gravity * car.lift)) / gravity
   }
 }

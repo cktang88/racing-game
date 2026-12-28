@@ -175,6 +175,56 @@ function sheets(glow) {
   return { quad, finish }
 }
 
+// Painted guides divide the narrow approach to the ramp from the lanes
+// either side. Leave the centre clear so the first raised chevron reads.
+function approach(point, side, width, steel) {
+  const path = (t, x, h) => point(side * (width + x), (t - 1) * JUMP.guide, h)
+  const span = t => 0.026 + 0.48 * t
+  const stripe = (a, b, lo, hi, h, ink) => {
+    steel.quad(path(a, lo(a), h), path(b, lo(b), h), path(b, hi(b), h), path(a, hi(a), h), ink)
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8,
+      b = (i + 1) / 8
+    stripe(
+      a,
+      b,
+      t => -0.08 - t * 0.12,
+      t => span(t) + 0.069,
+      0.021,
+      asphalt
+    )
+    stripe(
+      a,
+      b,
+      t => -0.06 - t * 0.12,
+      t => 0.015 - t * 0.12,
+      0.025,
+      i % 2 === 0 ? alloy : copper
+    )
+    stripe(
+      a,
+      b,
+      t => span(t) - 0.038,
+      t => span(t) + 0.046,
+      0.026,
+      copper
+    )
+    if (i < 1) continue
+    const l = a + 0.024,
+      r = b - 0.038
+    const left = t => -0.064 * t + 0.052
+    const right = t => span(t) - 0.076
+    steel.quad(
+      path(l, left(l), 0.026),
+      path(r, left(r), 0.026),
+      path(r + 0.042, right(r + 0.042), 0.026),
+      path(l + 0.042, right(l + 0.042), 0.026),
+      i % 2 === 0 ? copper : alloy
+    )
+  }
+}
+
 function accelerator(spec, jump, steel, light) {
   const { width: w, length: run, point, slope, rise } = spec
   const ink = jump ? copper : teal
@@ -183,6 +233,7 @@ function accelerator(spec, jump, steel, light) {
   const top = (x, z, h = 0) => slope(x, z, 0.035 + h)
   const steps = jump ? 14 : 10
   for (const side of [-1, 1]) {
+    if (jump) approach(point, side, w, steel)
     // Bevelled rub rail, slotted light bar, bolt heads and back plate.
     const outer = w * side,
       inner = (w - 0.32) * side

@@ -324,7 +324,7 @@ export function createWorld(canvas, gpu) {
         model.visible = false
         continue
       }
-      alignToRoad(model, c, p, track)
+      alignToRoad(model, c, p, track, dt)
       if (model.userData.project) {
         temp.copy(model.position).applyMatrix4(camera.matrixWorldInverse)
         model.userData.project(focalLength / Math.max(1, -temp.z - 2.4))

@@ -36,7 +36,7 @@ function riseOnDeck(d) {
   return Math.max(0, d) * slope + plate * clamp((d + 0.15) / 0.22)
 }
 
-export function alignToRoad(model, c, p, track) {
+export function alignToRoad(model, c, p, track, dt = 1 / 60) {
   const data = model.userData
   const ramp = c.lift > 0 && !c.air
   data.roadHeading = p.heading
@@ -50,14 +50,17 @@ export function alignToRoad(model, c, p, track) {
   if (!c.route && (c.air || c.lift < 0.4)) {
     for (const feature of track.ramps) {
       const d = JUMP.run - track.gap(feature.s - c.s)
-      if (d < -2.5 || d > JUMP.run + 10 || (d > 0 && !ramp && !c.air)) continue
+      if (d < -(c.air ? 4.8 : 2.5) || d > JUMP.run + 10) continue
       const edge = Math.abs(feature.x - c.x) - JUMP.half
-      if (edge > (c.air ? 1 : 0)) continue
+      // On a shallow side approach the inner front tyre can touch the
+      // first plate before the chassis reaches its driveable strip.
+      const straddle = !c.air && !ramp
+      if (straddle ? edge > 0.78 || d > 3 || (edge <= 0 && d > 0) : edge > (c.air ? 1 : 0)) continue
       const rate = Math.max(0.65, Math.cos(p.pitch) - p.curvature * c.x)
       const scale = Math.cos(c.yaw) / rate
       const nose = 1.405 * scale
       const tail = (c.chassis === 'trike' ? 2.05 : 1.41) * scale
-      if (d < -nose - 0.15) continue
+      if (d < -nose - (c.air ? 2.1 : 0.15)) continue
       // The single wheel trails the rear axle of the other chassis.
       const rear = riseOnDeck(d - tail)
       const grade = (riseOnDeck(d + nose) - rear) / (nose + tail)
@@ -70,8 +73,15 @@ export function alignToRoad(model, c, p, track) {
         const gap = c.lift + data.clearance - Math.min(deck, JUMP.height + plate)
         const beyond = JUMP.run + tail
         const side = 1 - MathUtils.smoothstep(edge, 0, 1)
-        const weight = side * (1 - MathUtils.smoothstep(d, beyond, beyond + 6))
-        pitch += (tangent - pitch) * weight * (1 - MathUtils.smoothstep(Math.abs(gap), 0, 1.2))
+        const skimming = c.vy < 0 && edge > 0 ? MathUtils.smoothstep(gap, -0.25, 0.035) : 1
+        const weight =
+          side *
+          skimming *
+          (1 - MathUtils.smoothstep(d, beyond, beyond + 6)) *
+          MathUtils.smoothstep(d + nose, -2.1, 0.08)
+        const landing = c.vy < 0 ? Math.min(-c.vy * 0.035, 0.36) : 0
+        pitch +=
+          (tangent - pitch) * weight * (1 - MathUtils.smoothstep(Math.abs(gap), landing, 1.2 + landing * 2.7))
         // A car dropping off the side or passing underneath the lip
         // must stay on its falling trajectory. Bound the support at
         // the largest single tick of travel up the slope plus droop.
@@ -81,12 +91,25 @@ export function alignToRoad(model, c, p, track) {
           data.clearance += weight * MathUtils.smoothstep(gap, -0.15, -0.07) * lift
         }
       } else {
-        data.clearance = 0.002 + deck - c.lift
-        pitch = tangent
+        const contact = straddle
+          ? (1 - MathUtils.smoothstep(edge, 0, 0.78)) * (1 - MathUtils.smoothstep(d, 1.14, 3))
+          : 1
+        data.clearance = 0.002 + (straddle && edge > 0 ? Math.min(0.142, deck) : deck - c.lift) * contact
+        pitch += (tangent - pitch) * contact
       }
       break
     }
   }
+  // A hop can reverse the vertical velocity while the car is already
+  // airborne. Let the nose follow over a few frames. Gate on continuous
+  // flight so a new network pose never inherits an unrelated old angle.
+  if (c.air && data.flight && Math.abs(c.s - data.station) < Math.max(1.8, 95 * dt)) {
+    const limit = (c.vy > 0 ? 3.25 : 4.4) * dt
+    pitch = data.roadPitch + MathUtils.clamp(pitch - data.roadPitch, data.tilt - limit, data.tilt + limit)
+  }
+  data.flight = c.air
+  data.station = c.s
+  data.tilt = pitch - data.roadPitch
   model.position.set(p.x, p.y + data.clearance + c.lift, p.z)
   // A drift rotates around the road normal. Rotating about world Y
   // instead raises one tyre off the surface and sinks the opposite tyre.

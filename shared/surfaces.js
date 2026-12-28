@@ -1,5 +1,5 @@
 // All sizes are metres. Height is relative to the grade under the feature.
-export const JUMP = { run: 12, half: 2.1, height: 1.7 }
+export const JUMP = { run: 12, half: 2.1, height: 1.7, guide: 6.5 }
 export const PAD = { half: 1.6, span: 4 }
 export const LOOSE = { half: 2.5, span: 9 }
 

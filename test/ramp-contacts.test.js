@@ -66,7 +66,7 @@ test('both flanks of every ramp deflect a strike, including a shove from another
       }
 })
 
-test('a clipped launch loses contact, drops under gravity and pays no Skyhook bonus', () => {
+test('a clipped launch carries the deck velocity, falls under gravity and pays no Skyhook bonus', () => {
   for (const track of Object.values(TRACKS))
     for (const ramp of track.ramps) {
       const car = carAt(track, {
@@ -77,12 +77,17 @@ test('a clipped launch loses contact, drops under gravity and pays no Skyhook bo
         lift: slope * 7,
         tilt: Math.atan(slope)
       })
+      const station = car.s
       predictCar(car, { steer: 1 })
       assert.ok(car.air > 0 && !car.rampFlight)
-      for (let i = 0; i < 50 && car.air; i++) {
-        const prior = car.lift
+      assert.ok(car.vy > 0 && Math.abs(car.vy - (slope * (car.s - station)) / DT) < 1e-5)
+      const start = car.lift
+      const speed = car.vy
+      for (let i = 1; i <= 72 && car.air; i++) {
         predictCar(car, {})
-        assert.ok(car.lift <= prior + 1e-5)
+        const t = i * DT
+        assert.ok(Math.abs(car.lift - Math.max(0, start + speed * t - 11 * t * t)) < 1e-5)
+        assert.ok(!car.rampFlight)
       }
       assert.equal(car.lift, 0)
       assert.equal(car.turbo, 0)
@@ -141,4 +146,79 @@ test('a car that lands just beyond the lip stays on its line', () => {
     assert.equal(c.air, 0)
     assert.equal(c.lift, 0)
   }
+})
+
+test('painted approach keeps a clean line, mirrors edge corrections and ignores a hop', () => {
+  for (const track of Object.values(TRACKS))
+    for (const ramp of track.ramps)
+      for (const dir of [-1, 1])
+        for (const hz of [30, 60, 120]) {
+          function step(offset, sideways = 0, airborne = false) {
+            const x = ramp.x + dir * offset
+            const s = ramp.s - JUMP.run - 2
+            const car = carAt(track, {
+              s,
+              x,
+              v: 60,
+              vx: sideways * dir,
+              ...(airborne ? { air: 0.3, vy: -1, lift: 1.2, hopFlight: true } : {})
+            })
+            const events = []
+            const result = stepHeight(car, s - 60 / hz, x - car.vx / hz, 1 / hz, track, (_, e) =>
+              events.push(e)
+            )
+            assert.equal(result, undefined)
+            assert.deepEqual(events, [])
+            assert.equal(car.vx, sideways * dir)
+            assert.equal(car.v, 60)
+            assert.equal(car.turbo, 0)
+            assert.equal(car.scrape, 0)
+            if (!airborne) assert.equal(car.lift, 0)
+            return dir * (car.x - x)
+          }
+          assert.ok(Math.abs(step(0)) < 1e-8)
+          assert.ok(Math.abs(step(4.2)) < 1e-8)
+          assert.ok(Math.abs(step(JUMP.half + 0.1, -2.75, true)) < 1e-8)
+          assert.ok(Math.abs(step(JUMP.half + 0.1, -2.75) * hz + 6) < 1e-8)
+          assert.ok(Math.abs(step(JUMP.half + 0.1, 3.5) * hz - 12.8) < 1e-8)
+        }
+})
+
+test('steering out to overtake on the first Lido corner overrides inward momentum', () => {
+  const track = TRACKS.lido,
+    ramp = track.ramps[0]
+  for (const offset of [2.2, 2.4]) {
+    const car = carAt(track, { power: 'pack', x: ramp.x + offset, s: ramp.s - 20, v: 72 })
+    while (car.s < ramp.s + 5) {
+      const steer = (ramp.x + 4 - car.x) * 0.52 + track.sample(car.s).curvature * 22
+      predictCar(car, { gas: true, steer })
+      assert.equal(car.air, 0)
+      assert.equal(car.lift, 0)
+    }
+    assert.ok(car.x > ramp.x + JUMP.half + 0.9)
+  }
+})
+
+test('the low side strip absorbs a glancing return toward the deck', () => {
+  for (const track of Object.values(TRACKS))
+    for (const ramp of track.ramps) {
+      for (const speed of [4, 9]) {
+        const car = carAt(track, {
+          s: ramp.s - 4,
+          x: ramp.x + JUMP.half + 1.11,
+          v: 41,
+          vx: -speed
+        })
+        const events = []
+        stepHeight(car, car.s - car.v * DT, car.x + speed * DT, DT, track, (_, event) => events.push(event))
+        assert.deepEqual(
+          events.map(e => e.type),
+          [speed === 4 ? 'scrape' : 'impact']
+        )
+        if (speed === 4) assert.equal(car.vx, 0)
+        else assert.ok(car.vx > 0)
+        assert.ok(car.v < 41 && car.v >= 41 * 0.945)
+        assert.ok(!car.lift && !car.air)
+      }
+    }
 })

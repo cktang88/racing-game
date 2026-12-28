@@ -183,3 +183,22 @@ test('firing a hop halfway up a ramp preserves wheel clearance and the launch an
     assert.ok(wheel.y - track.sample(s).y - rise > -0.023)
   }
 })
+
+test('a hop fired in mid-air turns a falling nose back up without snapping in one frame', () => {
+  const track = TRACKS.nami,
+    ramp = track.ramps[3]
+  const car = createRace([{ id: 'd', chassis: 'trike' }], track.id).cars[0]
+  for (const hz of [30, 60, 120]) {
+    const root = rig()
+    function update(ds, dx, lift, vy, air, tilt) {
+      Object.assign(car, { s: ramp.s + ds, x: ramp.x + dx, lift, vy, air, tilt, chassis: 'trike' })
+      alignToRoad(root, car, track.sample(car.s, car.x), track, 1 / hz)
+      return root.userData.tilt
+    }
+    const prev = update(1.045, 3.038, 1.364, -1.833, 0.279, -0.061)
+    assert.ok(prev < 0)
+    const next = update(1.544, 3.071, 1.513, 8.742, 0.941, 0.284)
+    assert.ok(next > prev && next - prev < 3.3 / hz)
+    assert.ok(update(30, 3.071, 1.513, 8.742, 0.941, 0.284) > 0.26)
+  }
+})
