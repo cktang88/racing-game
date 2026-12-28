@@ -1,0 +1,108 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Raycaster, Vector3 } from 'three'
+import { createCar } from '../client/car.js'
+
+const brush = new Proxy({}, { get: () => () => brush })
+globalThis.document = { createElement: () => ({ getContext: () => brush }) }
+
+function build(full) {
+  const car = createCar('#f59524', full, 'pack', 'street', 'sport')
+  car.userData.update(1 / 60, 0, 0, false, false)
+  car.updateMatrixWorld()
+  const { cabin, polished } = car.userData
+  const part = m => cabin.children.find(o => o.material === m)
+  return { car, body: part(polished[0]), rear: part(polished[3]) }
+}
+
+test('Vespro connects the swept rear window to the engine cover on both sides of the grille', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+  const height = (mesh, x, z) => {
+    ray.ray.origin.set(x, 2, z)
+    return ray.intersectObject(mesh)[0]?.point.y
+  }
+  for (const full of [true, false]) {
+    const { car, body, rear } = build(full)
+    const { wheels, runningGear } = car.userData
+    const rim = full ? wheels[0].geometry : runningGear.geometry
+    assert.ok(rim.userData.rimBands.length > 5)
+    for (const s of [-1, 1]) {
+      assert.ok(height(rear, s * 0.3, 1.45) > 1.04)
+      assert.ok(height(body, s * 0.87, -1.41) - height(body, 0, -1.41) > 0.21)
+      for (const dx of [0.531, 0.556, 0.58, 0.601, 0.626, 0.655]) {
+        let last
+        for (let i = 0; i <= 24; i++) {
+          const z = 1.64 + i * 0.01
+          const h = height(body, s * dx, z)
+          assert.ok(h > 0.909 && h < 1.05, [full, s, dx, z, h].join(' '))
+          if (last != null) assert.ok(Math.abs(h - last) < 0.012, [full, s, dx, z, h, last].join(' '))
+          last = h
+        }
+      }
+      // Low rear three-quarter camera. Looking through the old triangular
+      // opening reached the dash more than a metre behind the rear clip.
+      const eye = new Vector3(s * 3.4, 1.19, 5.5)
+      for (const x of [0.582, 0.597, 0.605, 0.613, 0.621]) {
+        const target = new Vector3(s * x, 0.951, 1.77)
+        ray.set(eye, target.sub(eye).normalize())
+        assert.ok(ray.intersectObject(body)[0]?.point.z > 1.7)
+      }
+      ray.ray.direction.set(0, -1, 0)
+    }
+    car.userData.dispose()
+  }
+})
+
+test('Vespro stop strip lies just under the rear glass and shares the main lamp circuit', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+  for (const full of [true, false]) {
+    const { car, rear } = build(full)
+    const lamp = car.userData.cabin.children.find(
+      o => o.material?.isMeshBasicMaterial && o.material.vertexColors && !o.material.transparent
+    )
+    const p = lamp.geometry.attributes.position
+    let checked = 0
+    for (let i = 0; i < p.count; i++) {
+      if (p.getZ(i) > 1 || Math.abs(p.getX(i)) < 0.001) continue
+      ray.ray.origin.set(p.getX(i), 2, p.getZ(i))
+      const d = ray.intersectObject(rear)[0]?.point.y - p.getY(i)
+      assert.ok(d > 0.0005 && d < 0.011, [full, i, d].join(' '))
+      checked++
+    }
+    assert.ok(checked >= 40)
+    const before = lamp.material.color.g
+    car.userData.update(1 / 60, 32, 0, false, true)
+    assert.ok(lamp.material.color.g > before)
+    car.userData.dispose()
+  }
+})
+
+test('both Vespro fenders share their reflection normals with the painted bumper', () => {
+  const v = new Vector3(),
+    n = new Vector3()
+  for (const full of [true, false]) {
+    const { car, body } = build(full)
+    const { position, normal } = body.geometry.attributes
+    const seam = new Map()
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i)
+      if (Math.abs(v.x) < 0.55 || v.y < 0.46 || v.z > -2.116) continue
+      const key = v.toArray().join(',')
+      if (!seam.has(key)) seam.set(key, [])
+      seam.get(key).push(i)
+    }
+    const matches = [0, 0]
+    for (const indices of seam.values()) {
+      if (indices.length < 2) continue
+      const i = indices[0]
+      // Left and right panels wind independently. The material is double sided.
+      n.fromBufferAttribute(normal, i)
+      for (const j of indices.slice(1)) {
+        assert.ok(Math.abs(n.dot(v.fromBufferAttribute(normal, j))) > 0.9998, [full, i, j].join(' '))
+        matches[+(position.getX(j) > 0)]++
+      }
+    }
+    assert.ok(Math.min(...matches) > 7, matches.join(' '))
+    car.userData.dispose()
+  }
+})

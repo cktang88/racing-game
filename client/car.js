@@ -106,9 +106,9 @@ class Panels {
     batch.rimBands.push([end - rows.length * rows[0].length * 3, end, tone])
   }
 
-  // Join two X-ordered edges with different station counts. Sharing their
+  // Join two ordered edges with different station counts. Sharing their
   // exact endpoints keeps the lip sealed even after plan-view deformation.
-  bridge(a, b) {
+  bridge(a, b, key = p => Math.abs(p[0])) {
     const { points, faces } = this.batches.get('paint')
     const offset = points.length / 3
     this.patch('paint', [a])
@@ -118,12 +118,41 @@ class Panels {
     while (i < a.length - 1 || j < b.length - 1) {
       const left = offset + i,
         right = offset + a.length + j
-      if (j === b.length - 1 || (i < a.length - 1 && Math.abs(a[i + 1][0]) < Math.abs(b[j + 1][0]))) {
+      if (j === b.length - 1 || (i < a.length - 1 && key(a[i + 1]) < key(b[j + 1]))) {
         faces.push(left, right, left + 1)
         i++
       } else {
         faces.push(left, right, right + 1)
         j++
+      }
+    }
+    return offset
+  }
+
+  // Adjacent strips can run in different directions. Match the reflection
+  // at selected edges without changing their winding, indices or UV seams.
+  stitch(original, copy) {
+    const joins = (this.joins ??= new Map())
+    if (!joins.has(original)) joins.set(original, [original])
+    joins.get(original).push(copy)
+  }
+
+  smoothRims(mesh) {
+    if (!this.joins) return
+    const { normal } = mesh.attributes
+    const sum = new THREE.Vector3(),
+      v = new THREE.Vector3()
+    for (const list of this.joins.values()) {
+      sum.set(0, 0, 0)
+      for (const i of list) {
+        v.fromBufferAttribute(normal, i)
+        sum.addScaledVector(v, v.dot(sum) < 0 ? -1 : 1)
+      }
+      if (sum.lengthSq() < 0.01) continue
+      sum.normalize()
+      for (const i of list) {
+        const sign = v.fromBufferAttribute(normal, i).dot(sum) < 0 ? -1 : 1
+        normal.setXYZ(i, sum.x * sign, sum.y * sign, sum.z * sign)
       }
     }
   }
@@ -340,7 +369,11 @@ function shell(m, side, detailed) {
     const arch = range(detailed ? 38 : 15, -0.508, Math.PI + 0.508)
     const edge = (q, r, pull) => {
       const z = a + r * Math.cos(q)
-      return [side * (profile(m.body, z)[0] + pull), radius + Math.sin(q) * r, z]
+      const y = radius + Math.sin(q) * r
+      // Roll the lip back into the sill below the axle instead of
+      // leaving a square end suspended beyond the lower wheelhouse.
+      const lower = 1 - THREE.MathUtils.smoothstep(y, 0.145, 0.407)
+      return [side * (profile(m.body, z)[0] + pull - lower * 0.103), y, z]
     }
     m.patch(
       'paint',
@@ -764,6 +797,7 @@ function model(detailed, modelId, trike) {
     if (trike) narrowTail(g)
     finishNormals(g)
   }
+  m.smoothRims(result.body.get('paint'))
   shadeCar(result.body, detailed)
   for (const [kind, g] of result.body) pack(g, kind)
   const stock = result.body.get('glass')

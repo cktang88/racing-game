@@ -131,15 +131,16 @@ function cabinGlass(m, s, detailed) {
         [z, z + 0.0025].map(t => sheet(cross(t)).map(([x, y, z]) => [x, y - 0.007, z])),
         0x3b332e
       )
-    const strip = range(5, 0, 0.293).map(x => {
-      const p = z => {
-        const [h, , , l] = profile(cabin, z)
-        return [s * x, h - 0.006 - 0.122 * (h - l) * 0.15 * (x / 0.293) ** 2, z]
-      }
-      return [p(0.723), p(0.747)]
-    })
-    m.patch('trim', strip, 0x571021)
   }
+  // The high stop light follows the curvature of the rear screen, just
+  // below its inner surface. It shares the brake circuit and lens colours.
+  const strip = range(detailed ? 10 : 4, 0, 0.289).map(x =>
+    [0.717, 0.724, 0.733, 0.742, 0.749].map(z => {
+      const [h, , , l] = profile(cabin, z)
+      return [s * x, h - 0.004 - 0.122 * (h - l) * 0.15 * (x / 0.293) ** 2, z]
+    })
+  )
+  m.patch('lamp', strip)
   // The B-post and swept quarter window lie on the same convex side
   // surface. A rising lower reveal brings the two together behind the door.
   const side = (z, t, d = 0) => {
@@ -164,11 +165,13 @@ function cabinGlass(m, s, detailed) {
     ...range(detailed ? 8 : 3, 1.27, 1.75).slice(1)
   ]
   const trim = cuts.filter(z => z >= -0.874 - 1e-6 && z <= 1.27 + 1e-6)
+  const endRail = sheet(flank.at(-1))
   for (const k of [0, 1]) {
     const span = cuts.map(z => {
       const [a, b] = edge(z)
       return range(detailed ? 4 : 2, k ? b : 0, k ? 1 : a).map(t => side(z, t))
     })
+    endRail.push(...span.at(-1).slice(1))
     m.patch('paint', span, carbon, true)
     m.patch(
       'trim',
@@ -210,9 +213,24 @@ function cabinGlass(m, s, detailed) {
       trim.map(z => [side(z, edge(z)[1] - 0.007, 0.011), side(z, edge(z)[1] + 0.01, 0.009)]),
       steel
     )
-  // Body-coloured cap below the grille, wrapping down into the fenders.
-  const endRail = sheet(flank.at(-1))
-  m.patch('paint', [endRail, endRail.map(([x, y, z]) => [x, y - 0.102, z + 0.031])])
+  // Both quarters continue from the last roof station into the return
+  // around the cooling grille. Bury the sweep inside the metal of the
+  // fender before its outside edge. Keep the shared side vertices exact.
+  const sill = endRail.map(([x]) => {
+    const t = smoothstep(abs(x), 0.47, 0.74)
+    return deck(s, abs(x) + 0.031 * t, 1.922 - 0.112 * t, -0.022)
+  })
+  const rail = range(detailed ? 5 : 2).map(t =>
+    endRail.map((a, j) => {
+      const [x, y, z] = blends(a, sill[j], t)
+      return [x, y + 0.005 * sin(t * PI), z]
+    })
+  )
+  m.patch('paint', rail, carbon, true)
+  m.patch(
+    'paint',
+    rail.map((r, i) => [r.at(-1), blends(cross(1.75)[8], sill.at(-1), i / (rail.length - 1))])
+  )
   for (const [a, b] of m.stripes)
     m.patch(
       'stock',
@@ -375,32 +393,49 @@ function headlamp(m, s, detailed) {
 }
 
 function join(m, last, rows, detailed) {
-  // Fan the last deck rail into the first bumper section. Match the
-  // shoulder height at the return to avoid a folded side in the wrap.
-  m.bridge(
-    deckRail(last, detailed),
+  // Keep the last vertical part of the fender in the side patch so
+  // the top edge can't fold back under the lamp covers.
+  const deck = deckRail(last, detailed)
+  const end = rows.at(-1)
+  const rear = last.z > 0
+  const cut = rear ? deck.findLastIndex(([x]) => abs(x) <= abs(end[0][0])) : deck.length - 1
+  const { lofts } = m.batches.get('paint')
+  const bumper = lofts.at(-1)
+  const first = patch => patch.offset + (rear ? patch.height - 1 : 0) * patch.width
+  const top = first(lofts.find(l => l.deck === last.s))
+  const door = first(lofts.find(l => l.door === last.s))
+  const cap = m.bridge(
+    deck.slice(0, cut + 1),
     rows.map(row => row[0])
   )
-  const end = rows.at(-1)
-  const rail = end.map(([, y]) => {
-    const parts = detailed ? 7 : 4
-    const t = MathUtils.clamp((last.h - y) / (last.h - last.bottom), 0, 1) * parts
-    const a = Math.min(parts - 1, Math.floor(t))
-    return blends(doorPoint(last, a / parts), doorPoint(last, (a + 1) / parts), t - a)
-  })
-  const roll = rail.map((v, i) => {
-    const [x, h, z] = blends(end[i], v, 0.605)
-    return [x + last.s * 0.007, h, z + Math.sign(z) * 0.005]
-  })
-  m.patch('paint', [end, roll, rail])
+  const side = deck.slice(cut)
+  for (const v of range(detailed ? 7 : 4).slice(1)) {
+    const p = doorPoint(last, v)
+    side.push(p)
+    if (p[1] <= end.at(-1)[1]) break
+  }
+  // The two sides have different sample counts. Connect in height order
+  // to use every actual body vertex after the plan-view taper.
+  const flank = m.bridge(end, side, p => -p[1])
+  // Tie the normals only at the rolled corners. Keep the sharp line
+  // running over the rear strip light and the lip of the air intakes.
+  for (let i = 0; i <= cut; i++) if (!rear || abs(deck[i][0]) > 0.8) m.stitch(top + i, cap + i)
+  for (let i = 0; i < rows.length; i++)
+    if (!rear || abs(rows[i][0][0]) > 0.8) m.stitch(bumper.offset + i * bumper.width, cap + cut + 1 + i)
+  for (let i = 0; i < end.length; i++)
+    m.stitch(bumper.offset + (bumper.height - 1) * bumper.width + i, flank + i)
+  const corner = deck.length - cut - 1
+  for (let i = 0; i < side.length; i++)
+    m.stitch(i <= corner ? top + cut + i : door + i - corner, flank + end.length + i)
+  m.stitch(top + deck.length - 1, door)
 }
 
 function front(m, s, detailed, row) {
-  const pt = (x, h, d) => [s * x, h, -2.348 + 0.032 * x * x - d]
+  const pt = (x, h, d) => [s * x, h, -2.348 + 0.032 * x * x - d - 0.051 * smoothstep(x, 0.525, 0.9)]
   const rows = range(detailed ? 25 : 12, 0, 0.899).map(x => {
     const a = smoothstep(x, 0.64, 0.895)
-    const h = 0.508 + 0.037 * smoothstep(x, 0.426, 0.761) - 0.108 * a
-    const p = (y, d) => pt(x, y, d - 0.014 * a)
+    const h = deck(s, x, -2.315)[1] - 0.016 - 0.031 * a
+    const p = (y, d) => pt(x - 0.051 * a * smoothstep(0.425 - y, 0, 0.27), y, mix(d, -0.006, a))
     return [
       p(h, -0.001 - 0.008 * a),
       p(h - 0.017, 0.003),
@@ -575,7 +610,28 @@ function engineCover(m, s, detailed) {
     deck(s, x, 2.116, -0.009)
   ])
   m.patch('paint', ledge)
-  m.patch('paint', [ledge.at(-1), ledge.at(-1).map(([x, y, z]) => deck(s, abs(x) + 0.017, z, -0.009))])
+  const edge = ledge.at(-1)
+  const arc = range(detailed ? 7 : 3).map(t =>
+    edge.map(([x, y, z], i) => {
+      const end = deck(s, abs(x) + [0.055, 0.109, 0.075, 0.053][i], z, -0.006)
+      const p = blends([x, y, z], end, t)
+      p[1] += sin(t * PI) * [0, 0.008, 0.004, 0][i]
+      return p
+    })
+  )
+  m.patch('paint', arc, carbon, true)
+  // Run the factory stripes under the opening lip. Use its actual
+  // break line so neither side of the crease clips the vinyl.
+  for (const [a, b] of m.stripes) {
+    const track = x => {
+      const screen = range(3, 1.634, 1.709).map(z => {
+        const [h, w, , l] = profile(cabin, z)
+        return [x * s, h - (0.122 * (h - l) * 0.15 * x) / (w * 0.534) + 0.003, z]
+      })
+      return [...screen, rake(x, -0.029, 0.007), rake(x, 0.06, 0.008)]
+    }
+    m.patch('stock', [track(a), track(b)])
+  }
   const cut = x => smoothstep(x, 0.454, 0.509)
   const grate = ribs.map(x => [
     rake(x, 0.036 + 0.107 * cut(x), 0.008),
@@ -619,17 +675,18 @@ function tail(m, s, detailed, row) {
   const centre = x => smoothstep(x, 0.378, 0.838)
   const lift = x => 0.025 * centre(x) - 0.043 * edge(x)
   const p = (x, h, d) => [s * x, h, 2.294 - 0.032 * edge(x) + d]
-  const spans = range(detailed ? 29 : 14, 0, 0.952)
+  const spans = [...range(detailed ? 25 : 12, 0, 0.858), ...range(detailed ? 6 : 3, 0.867, 0.925)]
   const rear = spans.map(x => {
     const e = edge(x),
       f = centre(x)
-    const a = (h, d) => p(x - 0.058 * e * smoothstep(0.577 - h, 0, 0.371), h, d - 0.007 * e)
+    const arc = smoothstep(x, 0.867, 0.928)
+    const a = (h, d) => p(x - 0.055 * e * smoothstep(0.63 - h, 0, 0.32), h, mix(d, 0.019, arc))
     const lamp = 0.79 + lift(x)
     const c = smoothstep(x, 0.232, 0.362)
     return [
-      a(0.887 - 0.05 * e, -0.027),
-      a(lamp + 0.055 - 0.009 * e, -0.008),
-      a(lamp + 0.043 - 0.013 * e, 0.004),
+      a(0.876 - 0.05 * e, -0.007 + 0.018 * e),
+      a(lamp + 0.049 - 0.012 * e, 0.001),
+      a(lamp + 0.039 - 0.013 * e, 0.005),
       a(lamp - 0.042, -0.014),
       a(lamp - 0.064 - 0.017 * f, -0.002),
       a(0.627 + 0.038 * f, 0.021 + 0.009 * c),
@@ -750,11 +807,11 @@ function tail(m, s, detailed, row) {
   const end = surround.at(-1)
   m.patch('trim', [end, end.map(() => end[0])], deep)
   // The lights taper to a single ribbon over the boot latch.
-  const paths = range(detailed ? 37 : 17, 0, 0.93)
+  const paths = range(detailed ? 37 : 17, 0, 0.914)
   const ray = (x, v, d) => {
     const g = smoothstep(x, 0.444, 0.754)
-    const f = 1 - 0.841 * smoothstep(x, 0.86, 0.931)
-    return p(x, 0.79 + lift(x) + v * (0.042 + 0.024 * g) * f, 0.018 + d - 0.017 * v * v + 0.005 * g)
+    const f = 1 - 0.908 * smoothstep(x, 0.838, 0.914)
+    return p(x, 0.79 + lift(x) + v * (0.042 + 0.024 * g) * f, 0.018 + d - 0.017 * v * v * f + 0.005 * g)
   }
   m.patch(
     'trim',
@@ -772,7 +829,7 @@ function tail(m, s, detailed, row) {
   )
   m.patch(
     'lamp',
-    range(detailed ? 17 : 7, 0.443, 0.925).map(x => {
+    range(detailed ? 17 : 7, 0.443, 0.899).map(x => {
       const g = smoothstep(x, 0.443, 0.732)
       return [-0.053, 0.017, 0.134].map(v => ray(x, v - 0.034 - 0.51 * g, 0.018))
     })
@@ -823,7 +880,7 @@ function tail(m, s, detailed, row) {
     const x = 0.719 + 0.149 * sin(a)
     const h = 0.499 + 0.017 * sin(a)
     const q = 0.017 * Math.max(0, 1 - sin(a) ** 8) ** 0.5
-    const pt = (v, d) => p(x + v * 0.005, h + q * v, 0.056 + d)
+    const pt = (v, d) => p(x + v * q * 0.27, h + q * v, 0.056 + d)
     return [
       pt(-1.27, -0.012),
       pt(-1.022, 0.002),
@@ -1010,10 +1067,11 @@ function aero(m, aero, detailed) {
   if (aero === 'clean') return
   for (const s of [-1, 1]) {
     const p = (x, h, z) => [s * x, h, z]
-    const tail = range(detailed ? 27 : 13, 0, 0.885).map(x => {
+    const tail = [...range(detailed ? 26 : 12, 0, 0.856), 0.87, 0.883, 0.891, 0.898].map(x => {
       const t = smoothstep(x, 0.546, 0.884)
+      const end = smoothstep(x, 0.859, 0.899)
       const z = 2.252 - 0.285 * x ** 3.6
-      const a = (h, q) => p(x, h + 0.026 * x * x - 0.138 * t, z + q)
+      const a = (h, q) => p(x, h + 0.026 * x * x - 0.138 * t - 0.078 * end, z + q - 0.058 * end)
       return [
         a(0.866, -0.305),
         a(0.926, -0.125),
