@@ -10,6 +10,9 @@ FFmpeg decoded the stereo MP3s at 48 kHz. These are file levels before playback 
 | Sunbreak.mp3 | 76.80 s | −12.1 LUFS | −0.8 dBTP |
 | Cinder.mp3 | 89.60 s | −13.4 LUFS | −3.2 dBTP |
 | Nightshift.mp3 | 89.30 s | −13.6 LUFS | −1.6 dBTP |
+| Spumante.mp3 | 115.20 s | −14.3 LUFS | −3.6 dBTP |
+| Heatline.mp3 | 102.40 s | −13.0 LUFS | −1.7 dBTP |
+| Afterimage.mp3 | 111.60 s | −12.7 LUFS | −3.3 dBTP |
 | motor.mp3 | 4.45 s | −15.9 LUFS | −7.9 dBTP |
 
 To repeat the measurement from the repository root, run the following command for each file.
@@ -26,7 +29,15 @@ ffmpeg -hide_banner -i public/Sunbreak.mp3 -af ebur128=peak=true -f null -
 
 ## Circuit score
 
-The original Sound recordings use 48 kHz stereo masters. Cinder uses percussion breaks and a guitar lead for Caldera Run. Nightshift uses a breakbeat with a saxophone section for Nami Crossing. On the port the opening starts at 11.16 seconds so the lead can accompany the second lap. The long-race loop plays the whole recording. FFmpeg encoded the original stereo WAVs to variable-rate MP3 with libmp3lame at quality 2.
+All seven original instrumentals total 10 minutes and 32.9 seconds. Sound produced the 48 kHz stereo masters. FFmpeg encoded the published files with libmp3lame at quality 2. The garage plays Lido Days. Each circuit has two recordings at a shared tempo.
+
+| Race | Launch | Middle stint | Reprise |
+| --- | --- | --- | --- |
+| Costa Lido | Sunbreak | Spumante, 150 BPM, Riviera house with clipped rhythm guitar | Synth lead at 25.60 s |
+| Caldera Run | Cinder | Heatline, 150 BPM, baritone surf guitar and brass over breakbeats | Guitar pickup at 44.80 s |
+| Nami Crossing | Nightshift, starting at 11.16 s | Afterimage, 172 BPM, liquid drum and bass with electric piano and horn | Saxophone at 50.23 s |
+
+At 18% distance the player starts loading the next recording. At 38% it switches on a bar line, returning to the opening theme's lead break at 80%. Both moves have a safety margin near the end of a record so longer drives can hear the change earlier. The score clock places an 85 ms overlap just before the downbeat. Volume changes respect that pending transition. Pausing the action or missing frames cannot leave a timer advancing race state. A slow or missing bonus download leaves the launch theme intact. Native media fallback plays the launch theme on repeat.
 
 [The score player](../client/score.js) starts after the first gesture using the same unlocked Web Audio context as the effects. A screen change crossfades menu and race over 240 ms. Restarting a race fades out and restarts the recording from its intended pickup. Hiding the tab, muting or setting Music to zero stops playback and preserves the playhead. If decoding is unavailable the native media player takes over, with one active track at a time. That fallback can still have a seek gap at a repeat.
 
@@ -40,14 +51,19 @@ The encoded files include 1,105 samples of leading delay at 48 kHz and between 4
 | Sunbreak | 76.80 s | 3.20 s | 6.40 s | 180,812 |
 | Cinder | 89.60 s | 6.40 s | 6.40 s | 173,612 |
 | Nightshift | 89.30 s | 22.32558 s | 5.581395 s from the pickup | 387,980 |
+| Spumante | 115.20 s | 3.20 s | Loaded during race | 108,140 |
+| Heatline | 102.40 s | 6.40 s | Loaded during race | 164,588 |
+| Afterimage | 111.60 s | 5.581395 s | Loaded during race | 155,756 |
 
 The first download can start playing before the whole file arrives. The player takes complete MP3 frames from that response and updates the Xing counts in a private copy. The first bars repeat if the remaining data stalls. Once the full master is ready, the cue stops at the same audio clock instant and position that the master begins. The player skips the cue when the circuit has already warmed up or a decoder declines it.
 
-After all four selections, the compressed cache holds 7.44 MiB. The player retains decoded stereo PCM for the menu and selected race, up to 50.4 MiB at 48 kHz plus transient cue, transition and decoder allocations. It serializes full decodes and skips superseded lobby selections. Replaying the same circuit reuses its audio. Returning to an evicted circuit decodes again from the compressed cache. Outputs above 48 kHz use a 48 kHz offline decoder when available.
+After visiting all three circuits and hearing the bonus tracks the compressed cache holds 15.28 MiB. The player releases menu PCM when loading the second track. Both Nami recordings together occupy 73.6 MiB of stereo PCM at 48 kHz, the largest pair. This excludes transient allocations during cue playback, decoding, switching circuits and returning to the menu. Only one full decode runs at a time. The player skips superseded lobby choices and prefers a 48 kHz offline decoder on devices with higher output rates.
 
 ### Playback verification
 
-A Chromium 156 AudioWorklet captured both output channels at 48 kHz through one full repeat of each track. The old native stream had produced 59 ms of digital silence on Lido Days and up to 174 ms in the circuit tests. Each new repeat had zero silent frames in the 200 ms around the seam, with silence defined as both channels below 0.000001 amplitude. A separate test delayed the rest of each response by 10.3 seconds. All four cue repeats and all four switches to the complete master had zero silent frames. The measured stereo handoffs matched the decoded originals within 0.000001 amplitude after compensating for nominal gain.
+Run `npm run test:score` to decode and render three 206-second drives in Chromium using the real score player and an OfflineAudioContext. Run `RATE=44100 TIME=277 npm run test:score` for a longer check with resampling. All twelve joins across these two runs had zero silent frames in the surrounding 200 ms. The loudest absolute sample over the six renders was 0.226 before adding game effects. The test checks both channels, the recording order and return to the opener. The progress samples deliberately arrive late so the loops see extra work.
+
+A Chromium 156 AudioWorklet captured both output channels at 48 kHz through one full repeat of each of the original four recordings. The old native stream had produced 59 ms of digital silence on Lido Days and up to 174 ms in the circuit tests. Each new repeat had zero silent frames in the 200 ms around the seam, with silence defined as both channels below 0.000001 amplitude. A separate test delayed the rest of each response by 10.3 seconds. All four cue repeats and all four switches to the complete master had zero silent frames. The measured stereo handoffs matched the decoded originals within 0.000001 amplitude after compensating for nominal gain.
 
 Run `node --test test/score.test.js` after changing a recording. Recheck its beat positions, encoder delay, Xing header, frame boundaries and pickup timing. For packet positions use `ffprobe -v error -of json -show_entries packet=pts_time,size,pos public/Sunbreak.mp3`.
 
@@ -55,7 +71,7 @@ The browser behavior is documented by MDN for [decoding](https://developer.mozil
 
 ## Remaining listening checks
 
-To match integrated levels, the nominal gains are 0.23 for Sunbreak, 0.267 for Cinder and 0.273 for Nightshift against 0.33 for Lido Days in the garage. The user volume multiplies these gains. Check pickup clarity on phone speakers during a crowded start.
+To match integrated levels, the nominal gains are 0.23 for Sunbreak, 0.267 for Cinder and 0.273 for Nightshift with 0.295 for Spumante, 0.255 for Heatline and 0.246 for Afterimage against 0.33 for Lido Days in the garage. The user volume multiplies these gains. Check pickup clarity on phone speakers during a crowded start.
 
 Verification covered decoded samples, curve bounds and mocked Web Audio cue selection, reset and mute. Physical iOS playback and the combined output on phone speakers still need a listening check.
 

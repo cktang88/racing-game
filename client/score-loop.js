@@ -6,7 +6,10 @@ export const masters = {
   'Lido-Days': { duration: 48, kick: 16, cue: 4, bytes: 105068, packets: 174 },
   Sunbreak: { duration: 76.8, kick: 3.2, cue: 6.4, bytes: 180812, packets: 274 },
   Cinder: { duration: 89.6, kick: 6.4, cue: 6.4, bytes: 173612, packets: 274 },
-  Nightshift: { duration: 89.3, kick: 22.32558, cue: 16.741395, bytes: 387980, packets: 705, pickup: 11.16 }
+  Nightshift: { duration: 89.3, kick: 22.32558, cue: 16.741395, bytes: 387980, packets: 705, pickup: 11.16 },
+  Spumante: { duration: 115.2, kick: 3.2, cue: 6.4, bytes: 108140, packets: 274 },
+  Heatline: { duration: 102.4, kick: 6.4, cue: 6.4, bytes: 164588, packets: 274 },
+  Afterimage: { duration: 111.6, kick: 5.581395, cue: 5.581395, bytes: 155756, packets: 240 }
 }
 
 // Hand decodeAudioData a whole, independently decodable MP3. Only the

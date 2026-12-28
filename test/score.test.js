@@ -288,3 +288,100 @@ test('the first bars loop across a stalled response, then hand over on the same 
   assert.equal(next.output, preview.output)
   assert.ok(Math.abs(next.offset - (next.at - preview.at - 8)) < 1e-8)
 })
+
+for (const [name, second, offset, bar] of [
+  ['Sunbreak', 'Spumante', 25.6, 1.6],
+  ['Cinder', 'Heatline', 44.8, 1.6],
+  ['Nightshift', 'Afterimage', (36 * 240) / 172, 240 / 172]
+])
+  test(name + ' hands the middle laps to ' + second + ' and brings back its lead on a bar', async t => {
+    const { score, ctx, calls, sources, requests } = setup(t)
+    score.unlock(ctx)
+    score.prepare(name)
+    score.sync(true, false, 1)
+    await tick()
+    const first = sources[0]
+    ctx.currentTime = first.at + 18
+    score.drive(0.1)
+    assert.equal(requests.length, 1)
+    score.drive(0.22)
+    await tick()
+    assert.deepEqual(calls, [name, second])
+    assert.equal(sources.length, 1)
+    ctx.currentTime += 50
+    score.drive(0.39)
+    const mid = sources[1]
+    const aligned = time =>
+      assert.ok(Math.abs(Math.round(time / bar) - time / bar) < 1e-6, time + ' seconds off grid')
+    assert.equal(mid.loopEnd, masters[second].duration)
+    aligned(first.until - first.at + first.offset)
+    assert.ok(Math.abs(first.until - mid.at + mid.offset - mid.loopEnd) < 1e-8)
+    score.sync(true, false, 0.7)
+    assert.equal(mid.output.gain.at, first.until)
+    first.onended()
+    ctx.currentTime = first.until + 43
+    score.drive(0.55)
+    assert.equal(sources.length, 2)
+    ctx.currentTime += 29
+    score.drive(0.8)
+    aligned(mid.until - first.until)
+    const back = sources[2]
+    assert.ok(Math.abs(mid.until - back.at + back.offset - offset) < 1e-8)
+    assert.equal(back.buffer, first.buffer)
+    mid.onended()
+    ctx.currentTime = mid.until + 20
+    score.drive(0.96)
+    score.drive(0.76)
+    assert.equal(sources.length, 3)
+    score.prepare(name)
+    score.sync(true, false, 1)
+    assert.equal(sources.at(-1).offset, masters[name].pickup ?? 0)
+    score.drive(0.3)
+    await tick()
+    assert.equal(calls.length, 3)
+    assert.equal(requests.length, 2)
+  })
+test('a delayed second recording never interrupts the theme when the race has moved on', async t => {
+  const { score, ctx, sources, media } = setup(t)
+  score.unlock(ctx)
+  score.prepare('Cinder')
+  score.sync(true, false, 1)
+  await tick()
+  let send
+  globalThis.fetch = () =>
+    new Promise(resolve => {
+      send = resolve
+    })
+  ctx.currentTime = 41
+  score.drive(0.39)
+  ctx.currentTime = 174
+  score.drive(0.81)
+  send(new Response('Heatline'))
+  await tick()
+  score.drive(0.88)
+  assert.equal(sources.length, 1)
+  assert.equal(sources[0].until, undefined)
+  assert.equal(media.length, 0)
+})
+test('the second song is optional when loading fails or the selected circuit changes', async t => {
+  const { score, ctx, sources, media, requests } = setup(t)
+  score.unlock(ctx)
+  score.prepare('Nightshift')
+  score.sync(true, false, 1)
+  await tick()
+  const original = globalThis.fetch
+  globalThis.fetch = async () => new Response('', { status: 404 })
+  ctx.currentTime = 31
+  score.drive(0.22)
+  await tick()
+  ctx.currentTime = 64
+  score.drive(0.42)
+  assert.equal(sources.length, 1)
+  assert.equal(media.length, 0)
+  globalThis.fetch = original
+  score.prepare('Cinder')
+  score.sync(true, false, 1)
+  await tick()
+  assert.equal(sources.at(-1).loopEnd, masters.Cinder.duration)
+  assert.equal(requests.at(-1), '/Cinder.mp3')
+})

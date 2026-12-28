@@ -24,6 +24,7 @@ import { readBuild } from './builds.js'
 import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
+import { LAPS } from '../shared/sim.js'
 import { raceTime, readRecords, recordResult } from './records.js'
 import * as ui from './menu.js'
 import { soloRace, soloProfile, SOLO_ID } from './solo.js'
@@ -880,6 +881,7 @@ function advance(now, dt) {
   }
   world.render(dt, race, focus)
   audio.update(focus, race, now)
+  score.drive(me.s / (trackFor(race.track).length * LAPS))
 }
 
 let prev = performance.now()

@@ -1,6 +1,22 @@
 import { cueBytes, masters, scoreLoop } from './score-loop.js'
 
-const levels = { 'Lido-Days': 0.33, Sunbreak: 0.23, Cinder: 0.267, Nightshift: 0.273 }
+const levels = {
+  'Lido-Days': 0.33,
+  Sunbreak: 0.23,
+  Cinder: 0.267,
+  Nightshift: 0.273,
+  Spumante: 0.295,
+  Heatline: 0.255,
+  Afterimage: 0.246
+}
+
+// A second instrumental takes the middle stint. On the last lap bring
+// back the circuit theme at its lead break. Each pair shares a tempo.
+const sets = {
+  Sunbreak: { middle: 'Spumante', bar: 1.6, returnAt: 25.6 },
+  Cinder: { middle: 'Heatline', bar: 1.6, returnAt: 44.8 },
+  Nightshift: { middle: 'Afterimage', bar: 240 / 172, returnAt: (36 * 240) / 172 }
+}
 const track = name => ({ name, offset: 0, run: 0 })
 const url = song => '/' + song.name + '.mp3'
 
@@ -61,10 +77,12 @@ function handoff(ctx, voice) {
 
 export function createScore() {
   const menu = track('Lido-Days')
-  // Only four assets can enter the compressed cache. Keep full PCM for
-  // the menu and the selected circuit. New race grids share the same PCM.
+  // Keep the compressed masters. During a race only the selected pair
+  // needs decoded PCM. Evict menu PCM while loading the middle stint.
   const files = new Map()
-  let ctx, decoder, race, live, tail, media
+  let ctx, decoder, race, live, tail, media, middle
+  let stint = 0,
+    progress = 0
   let unlocked = false,
     playing = false,
     restart = false,
@@ -72,7 +90,8 @@ export function createScore() {
   let decoding = Promise.resolve()
 
   const audible = () => unlocked && volume > 0 && !document.hidden
-  const desired = () => (playing && race ? race : menu)
+  const desired = () => (playing && race ? (stint === 1 ? middle : race) : menu)
+  const current = song => song === race || song === middle || (song === menu && !middle)
 
   async function intro(song, parts) {
     try {
@@ -117,9 +136,9 @@ export function createScore() {
       blob => {
         decoding = decoding.then(async () => {
           try {
-            if (!audible() || (song !== menu && song !== race)) return
+            if (!audible() || !current(song)) return
             const buffer = await decoder.decodeAudioData(await blob.arrayBuffer())
-            if (song !== menu && song !== race) return
+            if (!current(song)) return
             song.loop = scoreLoop(song.name, buffer)
           } catch {
             song.stream = blob
@@ -165,14 +184,29 @@ export function createScore() {
     source.stop(now + duration)
   }
 
-  function start(song, level) {
+  function start(song, level, downbeat) {
     if (live?.song === song && live.run === song.run) {
       if (live.loop !== song.loop) handoff(ctx, live)
-      if (live.to !== level) fade(live, level, ctx.currentTime, 0.042)
+      if (live.to !== level) {
+        const now = ctx.currentTime
+        // Changing volume before a scheduled bar must preserve both fades.
+        if (tail && now < live.began) {
+          const remaining = live.end - live.start
+          const g = tail.gain
+          g.cancelScheduledValues(now)
+          const oldLevel = levels[tail.song.name] * volume
+          g.setValueAtTime(tail.from, now)
+          g.linearRampToValueAtTime(oldLevel, Math.min(now + 0.042, live.began))
+          g.setValueAtTime(oldLevel, live.began)
+          g.linearRampToValueAtTime(0, live.end)
+          tail.from = oldLevel
+          fade(live, level, live.began, remaining)
+        } else fade(live, level, now, 0.042)
+      }
       return
     }
     const replay = live?.song.name === song.name
-    const duration = live && !replay ? 0.24 : 0.033
+    const duration = downbeat ? 0.085 : live && !replay ? 0.24 : 0.033
     const output = ctx.createGain()
     output.gain.value = 0
     output.connect(ctx.destination)
@@ -180,12 +214,12 @@ export function createScore() {
     // Attach large buffers before reading the clock. On busy devices the
     // browser can take several render quanta to acquire both channels.
     const source = connect(ctx, next)
-    const when = ctx.currentTime + 0.025
+    const when = Math.max(ctx.currentTime + 0.025, (downbeat || 0) - duration)
     end(duration, when)
     live = next
     const at = replay ? when + duration : when
     fade(live, level, at, duration)
-    play(live, source, at, song.offset)
+    play(live, source, at, downbeat ? (song.offset + song.loop.end - duration) % song.loop.end : song.offset)
   }
 
   // Native fallback for browsers without a usable Web Audio decoder.
@@ -265,16 +299,63 @@ export function createScore() {
     } else if (media?.audio.paused) refresh()
   }
   function prepare(name) {
-    if (!Object.hasOwn(levels, name) || name === menu.name) return
+    if (!Object.hasOwn(sets, name)) return
     restart = playing
     if (race?.name !== name) race = track(name)
     warm(race)
   }
+  // No timers or rank checks. The next bar comes from the current source's
+  // audio clock. A stalled download leaves that source playing seamlessly.
+  function drive(fraction) {
+    if (!playing || !race || !decoder || !audible() || media || !live) return
+    if (stint === 2) {
+      // Rebuild menu PCM only after the previous track's tail has ended.
+      if (!tail && !menu.loop && !menu.loading && !menu.stream && files.has(menu.name)) warm(menu)
+      return
+    }
+    progress = Math.max(progress, fraction)
+    if (progress < 0.18 || live.song !== desired() || live.loop.intro) return
+    const set = sets[race.name]
+    if (!middle) {
+      if (progress >= 0.76) {
+        stint = 2
+        return
+      }
+      middle = track(set.middle)
+      menu.loop = null
+    }
+    if (!stint) {
+      if (progress >= 0.78) {
+        stint = 2
+        middle = null
+        return
+      }
+      if (!middle.loading && !middle.loop && !middle.stream) warm(middle)
+      if (!middle.loop || middle.loop.intro) return
+    }
+    const now = ctx.currentTime
+    const at = position(live, now)
+    const minimum = stint ? 0.8 : 0.38
+    const remaining = live.loop.end - at
+    if (progress < minimum && remaining > 2 * set.bar) return
+    if (now < live.began) return
+    // Choose the last complete bar if we're near the join. Otherwise
+    // schedule the transition one musical bar ahead at most.
+    const wait = Math.ceil((at + 0.14) / set.bar) * set.bar - at
+    const next = stint ? race : middle
+    next.offset = stint ? set.returnAt : 0
+    stint++
+    start(next, levels[next.name] * volume, now + wait)
+    if (stint === 2) middle = null
+  }
   function sync(inRace, muted, musicVolume) {
     volume = muted ? 0 : musicVolume
-    if (inRace && race && (!playing || restart)) {
-      // The port's saxophone enters during lap two. The full recording
-      // remains in the loop on longer runs.
+    const reset = inRace && race && (!playing || restart)
+    if (!inRace || reset) {
+      stint = progress = 0
+      middle = null
+    }
+    if (reset) {
       race.offset = masters[race.name].pickup ?? 0
       race.run++
     }
@@ -283,5 +364,5 @@ export function createScore() {
     refresh()
     if (race && !playing) warm(race)
   }
-  return { unlock, prepare, sync }
+  return { unlock, prepare, sync, drive }
 }
