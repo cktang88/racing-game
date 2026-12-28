@@ -237,11 +237,10 @@ export function tail(m, s, fine, row) {
       recess = 1 - smoothstep(x, 0.303, 0.388)
     const z = face(x)
     const arc = smoothstep(x, 0.914, row.w)
-    const p = (h, d) => [
-      s * x,
-      h,
-      z + d * (1 - arc) + arc * (-0.002 - 0.071 * (1 - smoothstep(h, 0.244, 0.705)))
-    ]
+    const p = (h, d) => {
+      const roll = arc * (1 - smoothstep(h, 0.19, 0.599))
+      return [s * (x - 0.054 * roll), h, z + d * (1 - arc) - 0.002 * arc + 0.017 * roll]
+    }
     return [
       p(1.003 - 0.281 * arc, -0.009),
       p(0.982 - 0.27 * arc, 0.006),
@@ -271,22 +270,22 @@ export function tail(m, s, fine, row) {
     deckRail(row, fine),
     sections.map(r => r[0])
   )
+  // Zip the last section to the door rail in descending height order.
+  // Both borders use the exact same points as the neighbouring panels.
   const cap = sections.at(-1)
-  const seam = cap.map(([, y]) =>
-    doorPoint(row, Math.max(0, Math.min(1, (row.h - y) / (row.h - row.bottom))))
-  )
-  m.patch('paint', [cap.slice(0, 10), seam.slice(0, 10)])
-  m.patch('weave', [cap.slice(9), seam.slice(9)])
-  // The valance and the last door section have different vertical samples.
-  // A dark sleeve hides the join at grazing rear-quarter angles.
-  m.patch(
-    'trim',
-    seam.slice(6).map(([x, y, z]) => [
-      [x - s * 0.029, y, z - 0.092],
-      [x - s * 0.019, y, z + 0.025]
-    ]),
-    black
-  )
+  const seam = range(fine ? 7 : 4).map(t => doorPoint(row, t))
+  let i = 0,
+    j = 0
+  const edge = [[cap[i], seam[j]]]
+  let join
+  while (i < cap.length - 1 || j < seam.length - 1) {
+    if (j === seam.length - 1 || (i < cap.length - 1 && cap[i + 1][1] > seam[j + 1][1])) i++
+    else j++
+    if (i === 9) join = edge.length
+    edge.push([cap[i], seam[j]])
+  }
+  m.patch('paint', edge.slice(0, join + 1))
+  m.patch('weave', edge.slice(join))
   for (const [a, b] of m.stripes) {
     m.patch(
       'stock',
@@ -416,9 +415,10 @@ export function apron(m, fine) {
     // Raise the diffuser above the rear mudguard on the trike. The four
     // outlet lips stay in the same space as the hot jet emitters.
     const clearance = x => (m.trike ? 0.068 * (1 - smoothstep(x, 0.347, 0.426)) : 0)
-    const floor = range(fine ? 15 : 6, 0, 0.932).map(x => {
+    // Keep the outer channel inboard of the return below the belt.
+    const floor = range(fine ? 15 : 6, 0, 0.905).map(x => {
       const f = smoothstep(x, 0.32, 0.568),
-        end = smoothstep(x, 0.689, 0.932)
+        end = smoothstep(x, 0.689, 0.905)
       const p = (h, d) => [
         s * x,
         h + 0.024 * f + 0.023 * end + clearance(x),
@@ -487,25 +487,45 @@ export function apron(m, fine) {
           steel
         )
     }
+    // A low return joins the wheel opening to the swept lower valance.
     const lip = loft(
       [
-        [0.968, 0.164, 1.797],
-        [1.027, 0.162, 1.875],
-        [0.988, 0.177, 2.052],
-        [0.932, 0.19, 2.132],
-        [0.857, 0.209, 2.195],
-        [0.813, 0.237, 2.208]
+        [0.985, 0.159, 1.796],
+        [1.018, 0.145, 1.856],
+        [1.004, 0.141, 1.963],
+        [0.98, 0.137, 2.068],
+        [0.949, 0.135, 2.135],
+        [0.91, 0.133, 2.183],
+        [0.848, 0.134, 2.217],
+        [0.807, 0.148, 2.225]
       ],
-      fine ? 3 : 1
+      fine ? 2 : 1
+    ).map(([x, y, z]) => {
+      const t = smoothstep(z, 2.082, 2.224)
+      const p = (w, h) => [s * (x - w * (1 - 0.8 * t)), y + h, z - 0.85 * t * w]
+      return [
+        p(0.086, 0.018),
+        p(0.019, 0),
+        p(0, 0.006),
+        p(-0.002, 0.024),
+        p(0.011, 0.042),
+        p(0.096, 0.065),
+        p(0.086, 0.018)
+      ]
+    })
+    m.patch(
+      'weave',
+      lip.map(r => r.slice(0, 4))
+    )
+    m.patch(
+      'trim',
+      lip.map(r => r.slice(3, 6)),
+      deep
     )
     m.patch(
       'weave',
-      lip.map(([x, y, z]) => [
-        [s * (x - 0.09), y - 0.021, z],
-        [s * x, y, z],
-        [s * x, y + 0.019, z],
-        [s * (x - 0.043), y + 0.111, z]
-      ])
+      lip.map(r => r.slice(5))
     )
+    for (const end of [lip[0], lip.at(-1)]) m.patch('trim', [end, end.map(() => end[0])], deep)
   }
 }
