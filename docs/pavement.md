@@ -26,7 +26,17 @@ These parameters are shared by [Three.js physical materials](https://threejs.org
 
 ## Wear over a complete lap
 
-Run `node scripts/bake-wear.mjs lido caldera` after editing a dry spline or the source of the tyre paths. Add the circuit name `nami` when changing the wet track. The offline pass follows the contact widths, wheel spacing and launch grid. It adds broad abrasion, resurfacing bands and a deposit of grit that extends farther into Caldera than Costa Lido. Frequent tyre contact clears loose grit. Loose banks damp the adjacent road over the actual mud or sand footprint. The shader reads the same single packed texture for tint, roughness and shoulder dust on each renderer.
+Run `node scripts/bake-wear.mjs` after editing a spline, the dimensions of the wheels or the source of the tyre paths. Refresh `node scripts/bake-starters.mjs` afterward. Pass a list of track IDs after `bake-wear.mjs` to limit regeneration. The offline pass follows the contact widths, wheel spacing and launch grid. It adds broad abrasion, resurfacing bands and a deposit of grit that extends farther into Caldera than Costa Lido. Frequent tyre contact clears loose grit. Loose banks damp the adjacent road over the actual mud or sand footprint. The shader reads the same single packed texture for tint, roughness and shoulder dust on each renderer.
+
+The repair mask is derived from [Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01) by Rob Tuytel, [CC0](https://polyhaven.com/license). The scan spans 30 metres, enough to show tyre arcs and branching cracks between the stones. A narrow dark seam is sealed with a smoother bead of tar. Repaired bands have a darker edge with an irregular shoulder and a different age from the road. They are applied only to asphalt and follow the circuit's distance coordinates. The same patch appears on every lap. The mask lives in `scripts/source` and costs no runtime fetch or shader sample.
+
+To replace the source mask, get the original [4K diffuse JPEG](https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/aerial_asphalt_01/aerial_asphalt_01_diff_4k.jpg) and run the commands below. The source images are offline inputs. Browser builds use the baked WebPs.
+
+```sh
+python3 scripts/bake-joints.py /path/to/aerial_asphalt_01_diff_4k.jpg
+node scripts/bake-wear.mjs
+node scripts/bake-starters.mjs
+```
 
 ## Compare the chase camera
 

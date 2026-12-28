@@ -58,6 +58,7 @@ for (const track of Object.values(TRACKS)) {
       if (surface !== 'asphalt') {
         assert.ok(m.normalMap.repeat.equals(m.map.repeat))
         assert.ok(m.aoMap.repeat.equals(m.map.repeat))
+        assert.equal(m.metalnessMap, surface === 'steel' ? m.aoMap : null)
       }
       strip(m, edge(-1), edge(1), 0, 0, start, end, 1, 1.2, route, true)
     }

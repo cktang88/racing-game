@@ -41,6 +41,8 @@ Costa Lido and Caldera use [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pi
 
 Nami uses a 192-pixel colour tile and 512-pixel normal and occlusion–roughness maps derived from the 1K JPEGs in the [Clean Asphalt source manifest](https://api.polyhaven.com/files/clean_asphalt). Each tile spans 2.25 m under a separate water film. Runtime canvas compositing adds lane paint, skid marks and dark wheel paths before mip generation.
 
+[Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01) by Rob Tuytel is the CC0 source for the joint and tyre arc mask baked into each route's wear map. [Rebuild instructions and lighting studies](pavement.md#wear-over-a-complete-lap) include the source JPEG and exact processing steps.
+
 ### Loose surfaces
 
 The dry tracks have separate scanned surfaces. The sand on Caldera uses [Sandy Gravel 02 by Dario Barresi](https://polyhaven.com/a/sandy_gravel_02) and the mud on Costa Lido uses [Red Dirt Mud 01 by Rob Tuytel](https://polyhaven.com/a/red_dirt_mud_01). Both are [CC0](https://polyhaven.com/license). The 1K JPEGs come from the [sand](https://api.polyhaven.com/files/sandy_gravel_02) and [mud](https://api.polyhaven.com/files/red_dirt_mud_01) manifests. We kept the mud JPEGs at source quality and encoded the sand set as quality-93 WebP. Each material pairs a diffuse map with OpenGL normals and packed ambient occlusion, roughness and metalness. The simulation tests a 5 m by 18 m zone. The outer grains are loose scatter around it.

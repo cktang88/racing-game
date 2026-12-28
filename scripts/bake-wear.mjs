@@ -3,11 +3,12 @@
 // All per-tyre work happens offline. One RGB texture per circuit, R = roughness,
 // G = albedo, B - G = shoulder material. The road also has a tiled PBR scan.
 import { chromium } from 'playwright-core'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { TRACKS, HALF_WIDTH, CUT_WIDTH } from '../shared/track.js'
 import { gridSlots, LOOSE } from '../shared/surfaces.js'
 import { rearRubber } from '../client/impact-skids.js'
 import { wearAtlas } from '../client/wear.js'
+import { surfaceAt } from '../client/districts.js'
 
 const { sin, PI, abs, floor, min, max, exp } = Math
 const clamp = x => min(1, max(0, x))
@@ -16,7 +17,64 @@ const width = 320,
   height = 8192
 const perMetre = width / (2 * HALF_WIDTH)
 
-function bake(track) {
+// The 30 m survey is only used in the baker. Sample different sections
+// around the circuit, following the physical pitch of the source scan.
+// A hot seal occupies a shallow recess and wears smoother than the bed.
+function repairs(track, survey, noise, density, origin, pigment, oil) {
+  let seed = floor(track.length * 61)
+  const draw = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const strength = track.id === 'caldera' ? 1.04 : track.id === 'nami' ? 0.63 : 0.91
+  const count = Math.round(track.length / 24)
+  const section = track.length / count
+  const px = 512 / 30
+  const row = s => Math.round((s + origin) * density)
+  for (let j = 0; j < count; j++) {
+    const s0 = j * section
+    const side = draw() > 0.5 ? -1 : 1
+    const sweep = j % 5 === 2
+    const rung = draw() * 512
+    const offset = 369 + (draw() - 0.5) * 212
+    const skew = (draw() - 0.5) * 0.087
+    const intensity = strength * (0.61 + 0.67 * draw())
+    const breadth = 1.55 + 3.3 * draw()
+    const fresh = (draw() - 0.5) * 12
+    const reach = section * (0.12 + 0.77 * draw())
+    const shift = draw() * (section - reach)
+    const lay = (j % 4 ? -1 : 1) * (0.03 + 0.137 * draw())
+    for (let y = row(s0); y < row(s0 + section); y++) {
+      const s = (y + 0.5) / density - origin
+      if (surfaceAt(track, s, 0) !== 'asphalt') continue
+      const along = s - s0
+      const fade = smooth(min(along, section - along) / 2)
+      const wander = noise(64, s * 0.45) * 0.12 + noise(30, s * 0.17) * 0.17
+      const run = (along * px + rung) & 511
+      for (let u = 0; u < width; u++) {
+        const x = (u + 0.5) / perMetre - HALF_WIDTH
+        const across = (offset + px * (x * side + skew * along + wander)) & 511
+        // Preserve lengthwise cracks over the long axis of a wear texel.
+        // A transverse joint averages into the surrounding material.
+        let coverage = 0
+        for (let k = -3; k <= 3; k++) {
+          const q = (run + k) & 511
+          coverage += survey[sweep ? (across << 9) + q : (q << 9) + across]
+        }
+        const seal = clamp((coverage / (255 * 7) - 0.06) * 1.39) * intensity * fade
+        const i = y * width + u
+        const rough = noise(x * 5, s * 1.7)
+        const cross = abs(x - fresh + skew * along + 0.3 * wander + rough * 0.06)
+        const rim = min(breadth * 0.5 - cross, along - shift + rough * 0.15, shift + reach - along)
+        const band = smooth(0.5 + rim * 11)
+        const outline = smooth(1 - abs(rim) * 8.6) * fade * (0.6 + rough)
+        const age = band * lay * (1 + rough * 0.42)
+        const damage = (1 - 0.54 * band) * seal
+        pigment[i] += age - 0.38 * damage - outline * 0.25
+        oil[i] += 1.54 * age - 0.66 * damage - outline * 0.39
+      }
+    }
+  }
+}
+
+function bake(track, survey) {
   let seed = floor(track.length * 977)
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const atlas = wearAtlas(track)
@@ -148,6 +206,7 @@ function bake(track) {
         }
       }
     }
+    if (!branch) repairs(track, survey, noise, density, origin, pigment, oil)
     const damp = track.id === 'nami'
     const desert = track.id === 'caldera'
     const first = branch ? start + 2 : start,
@@ -205,7 +264,8 @@ function bake(track) {
           }
         }
         const albedo = 0.67 + (mottling + pigment[i] - tread * (damp ? 0.33 : 0.575) + chalk * 0.13) * weight
-        const roughness = 0.72 + (finish + chalk * 0.62 + tread * (damp ? 0.22 : -0.053)) * weight
+        const roughness =
+          0.72 + (finish + chalk * 0.62 + tread * (damp ? 0.18 : desert ? -0.23 : -0.43)) * weight
         image[off] = 255 * roughness
         image[off + 1] = 255 * albedo
         image[off + 2] = 255 * (albedo + weight * chalk * (0.6 + rand() * 0.8))
@@ -237,10 +297,22 @@ function bake(track) {
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
 try {
   const page = await browser.newPage()
+  const source = await readFile(new URL('./source/joints.webp', import.meta.url))
+  const data = await page.evaluate(async image => {
+    const img = new Image()
+    img.src = 'data:image/webp;base64,' + image
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = c.height = 512
+    const ctx = c.getContext('2d')
+    ctx.drawImage(img, 0, 0)
+    const pixels = ctx.getImageData(0, 0, 512, 512).data
+    return Uint8Array.from(pixels.filter((value, i) => !(i % 4))).toBase64()
+  }, source.toString('base64'))
+  const survey = Buffer.from(data, 'base64')
   for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(TRACKS)) {
-    const source = Buffer.from(bake(TRACKS[id])).toString('base64')
-    // The extra dry-road contrast survives a coarser encode. Keep the
-    // original data precision in the wet film and reflections.
+    const source = Buffer.from(bake(TRACKS[id], survey)).toString('base64')
+    // Allocate a little more precision to the smooth gradients in rain.
     const data = await page.evaluate(
       ({ source, width, height, quality }) => {
         const bytes = Uint8Array.fromBase64(source)
@@ -252,7 +324,7 @@ try {
           .putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), width, height), 0, 0)
         return canvas.toDataURL('image/webp', quality).split(',')[1]
       },
-      { source, width, height, quality: id === 'nami' ? 0.82 : 0.77 }
+      { source, width, height, quality: id === 'nami' ? 0.8 : 0.74 }
     )
     const packed = Buffer.from(data, 'base64')
     await writeFile('public/road/' + id + '-wear.webp', packed)
