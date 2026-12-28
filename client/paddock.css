@@ -370,6 +370,40 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
 .online .field .square:hover {
   background: var(--foam);
 }
+.invite-row {
+  display: flex;
+  gap: 0.45em;
+  container-type: inline-size;
+}
+.invite-row .bot-fill {
+  flex: none;
+  gap: 0.5em;
+  padding: 0 0.8em;
+  min-height: 2.4em;
+  font: 700 1em var(--sport);
+  background: #20344b;
+  color: white;
+  border-bottom: 3px solid #8899ad;
+}
+.invite-row .bot-fill[aria-checked='true'] {
+  border-color: var(--foam);
+}
+.bot-fill[aria-checked='true'] strong {
+  color: var(--foam);
+}
+.invite-row .bot-fill:hover {
+  background: #334966;
+}
+@container (width < 25em) {
+  .invite-row:has(.bot-fill) .roomcode span {
+    display: none;
+  }
+  .invite-row:has(.bot-fill) .roomcode {
+    justify-content: space-between;
+    padding-inline: 0.6em;
+    gap: 0.35em;
+  }
+}
 .race-room .roomcode {
   width: 100%;
   padding: 0.34em 1em;

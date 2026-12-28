@@ -174,12 +174,19 @@ export function lobby(room, id, selected = id) {
   const previous = document.activeElement?.dataset.entrant
   const scroll = main.querySelector('.entrants ol')?.scrollTop ?? 0
   const count = room.players.length
+  const host = id === room.players[0].id
+  const fill = room.fillBots !== false
+  const toggle =
+    host && !room.quick && typeof room.fillBots === 'boolean'
+      ? `<button class="bot-fill" data-act="fillBots" role="switch" aria-label="Fill empty seats with bots" aria-checked="${fill}">Bots <strong>${fill ? 'On' : 'Off'}</strong></button>`
+      : ''
   const status = room.reserved
     ? room.reserved + ' reconnecting'
-    : count < 8
-      ? 'AI fills open spots'
-      : 'Full grid'
-  const host = id === room.players[0].id
+    : !fill
+      ? 'Players only'
+      : count < 8
+        ? 'Bots fill open spots'
+        : 'Full grid'
   const drivers = room.players.map(
     (p, i) => `<li style="--paint:${p.color}" class="${id === p.id ? 'self' : ''}">
     <button ${count === 1 ? 'disabled' : ''}>
@@ -189,7 +196,7 @@ export function lobby(room, id, selected = id) {
   present(`<section class="panel paddock race-room">
     <header>${back}<h2>${room.quick ? 'Quick race' : 'Race room'}</h2></header>
     ${circuitBar(room.track, host && !room.quick)}
-    ${room.quick ? '<h3>Starting in <span id="wait"></span> s</h3>' : btn('copy', 'Code <b>' + room.code + '</b><span>Copy link</span>' + icon('copy'), 'roomcode')}
+    ${room.quick ? '<h3>Starting in <span id="wait"></span> s</h3>' : `<div class="invite-row">${btn('copy', 'Code <b>' + room.code + '</b><span>Copy link</span>' + icon('copy'), 'roomcode')}${toggle}</div>`}
     <div class="entrants">
       <p>${count} / 8 · ${status}${count > 1 ? '<b>Inspect cars</b>' : ''}</p>
       <ol class="book" aria-label="Drivers in this room">${drivers.join('')}</ol>

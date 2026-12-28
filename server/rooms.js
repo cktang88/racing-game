@@ -80,6 +80,7 @@ function lobby(room) {
     type: 'lobby',
     code: room.code,
     quick: room.quick,
+    fillBots: room.fillBots,
     track: room.track,
     players: [...room.members].map(ws => ws.player),
     reserved: room.away.size,
@@ -135,7 +136,7 @@ function start(room) {
   const players = [...room.members].map(ws => ws.player)
   // A rematch can start while a driver is reconnecting.
   for (const seat of room.away.values()) players.push(seat.player)
-  room.race = createRace(players, room.track, 'sport', room.heats++)
+  room.race = createRace(players, room.track, 'sport', room.heats++, room.fillBots)
   rotateGrid(room, players)
   room.race.id = randomUUID()
   room.substitutes = new Set()
@@ -438,6 +439,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
           away: new Map(),
           receipts: new Map(),
           quick,
+          fillBots: true,
           track,
           phase: 'lobby',
           heats: 0,
@@ -540,6 +542,11 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
       if (data.type === 'ready' && room.phase === 'loading' && room.race.id === data.race) {
         room.awaiting.delete(ws.id)
         return
+      }
+      if (data.type === 'fillBots' && host && !room.quick && room.phase === 'lobby') {
+        if (typeof data.enabled !== 'boolean' || data.enabled === room.fillBots) return
+        room.fillBots = data.enabled
+        return lobby(room)
       }
       if (data.type === 'track' && host && !room.quick && room.phase === 'lobby') {
         if (trackFor(data.track).id !== data.track) return fail(ws, 'Unknown circuit.')

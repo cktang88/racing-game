@@ -1409,3 +1409,50 @@ test('a handoff retires only earlier admissions across leave, retry and a lost n
     }
   }
 })
+
+test('only the private host can change bot fill between heats', limit, async t => {
+  const { host, friend, room } = await pair(t)
+  assert.equal(room.fillBots, true)
+  friend.send('fillBots', { enabled: false })
+  await friend.flush()
+  host.send('fillBots', { enabled: 'false' })
+  await host.flush()
+  assert.equal(room.fillBots, true)
+  host.send('fillBots', { enabled: false })
+  for (const driver of [host, friend]) assert.equal((await driver.next('lobby')).fillBots, false)
+  host.send('start')
+  for (const driver of [host, friend]) {
+    const { race } = await driver.next('grid')
+    assert.deepEqual(
+      race.cars.map(c => c.id),
+      [host.id, friend.id]
+    )
+    assert.deepEqual(
+      race.cars.map(c => c.rank),
+      [1, 2]
+    )
+    assert.ok(race.cars.every(c => !c.bot))
+  }
+  host.send('fillBots', { enabled: true })
+  await host.flush()
+  assert.equal(room.fillBots, false)
+  room.ticks = 0
+  room.deadline = 0
+  for (const driver of [host, friend]) assert.equal((await driver.next('results')).cars.length, 2)
+  host.send('again')
+  for (const driver of [host, friend]) assert.equal((await driver.next('lobby')).fillBots, false)
+  host.send('fillBots', { enabled: true })
+  assert.equal((await host.next('lobby')).fillBots, true)
+  host.send('start')
+  assert.equal((await host.next('grid')).race.cars.filter(c => c.bot).length, 6)
+})
+
+test('quick race always fills vacant seats', limit, async t => {
+  const { client } = await setup(t)
+  const host = await client()
+  host.send('quick')
+  assert.equal((await host.next('lobby')).fillBots, true)
+  host.send('fillBots', { enabled: false })
+  host.send('start')
+  assert.equal((await host.next('grid')).race.cars.length, GRID)
+})

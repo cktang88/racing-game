@@ -34,7 +34,7 @@ function standings(cars) {
   return sorted
 }
 
-export function createRace(players = [], trackId = 'lido', difficulty = 'sport', plan = 0) {
+export function createRace(players = [], trackId = 'lido', difficulty = 'sport', plan = 0, fillBots = true) {
   const track = trackFor(trackId)
   const pilots = players.slice(0, GRID).map((player, i) => ({
     id: player.id,
@@ -55,6 +55,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
   const taken = new Set(pilots.map(p => String(p.color).toLowerCase()))
   const spare = COLORS.slice(0, pilots.length).filter(c => !taken.has(c))
   const grid = gridSlots(track)
+  if (!fillBots) grid.length = pilots.length
   const cars = grid.map(([x, distance], i) => {
     const { name, color, model, power, chassis, aero, finishStyle, livery, decal } = RIVALS[i]
     const pilot = pilots[i] ?? {

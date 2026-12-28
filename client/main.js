@@ -970,6 +970,9 @@ document.addEventListener('click', async e => {
     case 'quick':
       enter(action, entry())
       break
+    case 'fillBots':
+      send('fillBots', { enabled: !room.fillBots })
+      break
     case 'start':
     case 'again':
       send(action)

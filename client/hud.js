@@ -2,7 +2,7 @@ import { brakeIndicator } from './braking.js'
 import { raceKeys } from './keyboard.js'
 import { trackFor } from '../shared/track.js'
 import { TUNE, driftBurst } from '../shared/tuning.js'
-import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
+import { ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import { instrumentIcons } from './pickups.js'
 import { dial, revCounter } from './instruments.js'
@@ -20,7 +20,7 @@ function clock(time) {
 }
 
 // Use world X/Z in the SVG. Racing toward negative Z points straight up.
-function mapSVG(track) {
+function mapSVG(track, size) {
   const { sample, length: LENGTH, cuts, box } = track
   const [left, top, right, bottom] = box
   const span = Math.max(right - left, bottom - top) + 106
@@ -54,7 +54,7 @@ function mapSVG(track) {
       <path fill="#17212a" d="M0 0h12v12H0zm12 12h13v12H12z"/>
     </g>
     <g stroke="#091831" stroke-width="5.5">
-      ${'<circle r="16"/>'.repeat(GRID - 1)}
+      ${'<circle r="16"/>'.repeat(size - 1)}
     </g>
     <g data-part="pointer" stroke-linejoin="round">
       <path d="M0-30 20 21 0 13-20 21Z" stroke="#051727" stroke-width="17"/>
@@ -83,7 +83,7 @@ export function createHUD(root, sound, activate) {
     <i class="rh-flank" data-part="nearLeft" aria-hidden="true" hidden></i>
     <i class="rh-flank" data-part="nearRight" aria-hidden="true" hidden></i>
     <div class="rh-rank" aria-label="Position, lap and time">
-      <span data-part="rank"></span><span class="rh-total">/${GRID}</span>
+      <span data-part="rank"></span><span class="rh-total" data-part="total"></span>
       <div class="rh-race">
         <div class="rh-lap">Lap <span data-part="lap"></span><span>/${LAPS}</span></div>
         <div class="rh-clock" data-part="clock">
@@ -234,12 +234,13 @@ export function createHUD(root, sound, activate) {
       hud.classList.toggle('rh-pad', controller)
       keyboard(keys)
     }
-    if (current?.id !== race.track) {
+    if (current?.id !== race.track || dots.length !== race.cars.length - 1) {
       current = trackFor(race.track)
       icons ??= instrumentIcons()
       mapTime = -1
       hud.style.setProperty('--shortcut', current.id === 'nami' ? '#ff99d1' : '#b0fa66')
-      ui.map.innerHTML = mapSVG(current)
+      set(ui.total, '/' + race.cars.length)
+      ui.map.innerHTML = mapSVG(current, race.cars.length)
       ui.course = ui.map.querySelector('[data-part=course]')
       ui.pointer = ui.map.querySelector('[data-part=pointer]')
       dots = ui.map.querySelectorAll('circle')

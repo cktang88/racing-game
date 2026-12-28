@@ -23,7 +23,7 @@ Open [localhost:3000](http://localhost:3000). For your first race, choose **Sing
 
 Open Settings to see the eight-character build ID. A screen showing two laps predates the current five-lap races. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
 
-For a private race, choose **Multiplayer → Create room** and share the five-character code with friends on the [same server](#race-with-friends). **Quick race** waits up to five seconds and fills open seats with bots.
+For a private race, choose **Multiplayer → Create room** and share the five-character code with friends on the [same server](#race-with-friends). Before starting, the host can switch **Bots** off beside the room code to race with just the invited players. The choice carries over to rematches. **Quick race** waits up to five seconds and fills open seats with bots.
 
 ## Drive
 

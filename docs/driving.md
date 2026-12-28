@@ -6,7 +6,7 @@
 
 **Single player** runs locally against seven rivals. Tour is the starting difficulty. Pick Sport, Pro or Legend for a faster field. Try **Single race** to learn the roads, or start a **World series** to score points over all three circuits. Pause during a solo race or continue a saved series between rounds. Restart for another try against the same rival tactics. Finish the race and return to that circuit for a fresh set of racing lines, fork choices and boost timings.
 
-**Quick race** waits up to five seconds for other drivers. Bots fill the remaining seats. The host can start immediately. **Multiplayer → Create room** opens a private lobby. Click the five-character code to copy an invite, or have friends enter the code on the same server. Invite links prefill the join field. A race already in progress is closed to new drivers.
+**Quick race** waits up to five seconds for other drivers. Bots fill the remaining seats. The host can start immediately. **Multiplayer → Create room** opens a private lobby. Click the five-character code to copy an invite, or have friends enter the code on the same server. Switch **Bots** off next to the code to leave unused seats empty. Only the host can change this in the lobby. The choice lasts for rematches. A disconnected driver still gets a temporary stand-in. Invite links prefill the join field. A race already in progress is closed to new drivers.
 
 | Action | Default keyboard |
 | --- | --- |

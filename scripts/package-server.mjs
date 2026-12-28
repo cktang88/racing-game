@@ -72,7 +72,7 @@ in each browser. A local firewall may require permission for Node.
 
 Choose Multiplayer, then Create room. Share the five-character code.
 Guests choose Multiplayer and enter the code. Start when everyone is in.
-Up to eight drivers can play. AI drivers fill the empty places.
+Up to eight drivers can play. In private rooms, the host can switch Bots off beside the room code.
 
 Keep the terminal running during play. Press Ctrl+C to stop the server.
 Stopping ends all rooms. PORT overrides the default port of 3000.
