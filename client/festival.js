@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { brakingZones } from './braking.js'
 import { nearbyInstances } from './instances.js'
 import { texture } from './textures.js'
 import { LAPS } from '../shared/tuning.js'
@@ -653,6 +654,7 @@ export function sails(scene, track) {
 // evaluated several car lengths ahead so the first board is visible on entry.
 export function chevrons(scene, track, mark) {
   const { arrow } = raceColours(track.id)
+  const zones = brakingZones(track)
   const frame = fabrication()
   const plate = (x, y) => [
     [-x + 0.17, -y],
@@ -687,13 +689,22 @@ export function chevrons(scene, track, mark) {
       )
         continue
       if (track.ramps.some(r => [17, 6, -5].some(offset => Math.abs(s - r.s + offset) < 2))) continue
-      const p = track.sample(s, -side * 10.31)
+      const station = s
+      s += turn > 0.052 ? 5.7 : 8.2
+      // Reserve a cabinet slot without shifting the spacing downstream.
+      if (
+        zones.some(z => {
+          const d = z.s - station
+          return z.side === side && (Math.abs(d - 60) < 4.8 || Math.abs(d - 30) < 5.4)
+        })
+      )
+        continue
+      const p = track.sample(station, -side * 10.31)
       const m = new T.Matrix4().makeRotationY(-p.heading + side * 0.87)
       m.setPosition(p.x, p.y + 1.64, p.z)
       positions.push(m)
       mounts.push(m)
       mark?.(m, 2.48, 1.32, 0, 0.08)
-      s += turn > 0.052 ? 5.7 : 8.2
     }
     if (!positions.length) continue
     const blade = (x, w, y, h, d) =>

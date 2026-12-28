@@ -1,3 +1,4 @@
+import { brakeIndicator } from './braking.js'
 import { raceKeys } from './keyboard.js'
 import { trackFor } from '../shared/track.js'
 import { TUNE, driftBurst } from '../shared/tuning.js'
@@ -112,6 +113,7 @@ export function createHUD(root, sound, activate) {
       <div data-part="status" class="rh-status"></div>
       <div class="rh-speed">
         ${dial()}
+        <div data-part="brakeCue" class="rh-braking" hidden></div>
         <b data-part="gear" aria-label="Gear"></b>
         <span data-part="speed"></span><small>km/h</small><em data-part="free" hidden></em>
       </div>
@@ -121,6 +123,7 @@ export function createHUD(root, sound, activate) {
   </div>`
 
   const revs = revCounter()
+  const brakes = brakeIndicator()
   const touch = root.ownerDocument.getElementById('touch')
   const ui = Object.fromEntries(Array.from(root.querySelectorAll('[data-part]'), el => [el.dataset.part, el]))
   let dots, current
@@ -321,6 +324,14 @@ export function createHUD(root, sound, activate) {
     const low = !free && !me.boosting && me.boost < ignition
     hud.classList.toggle('rh-low', low)
     revs.update(me, race.time, ui)
+    const warning = count ? 0 : brakes.update(current, me, race.time)
+    if (ui.brakeCue.hidden === !!warning) ui.brakeCue.hidden = !warning
+    if (warning) {
+      const urgent = Math.abs(warning) === 2
+      set(ui.brakeCue, urgent ? 'Brake' : 'Bend')
+      ui.brakeCue.classList.toggle('rh-brake-now', urgent)
+      ui.brakeCue.classList.toggle('rh-left-bend', warning < 0)
+    }
     hud.classList.toggle('rh-boosting', me.boosting)
     set(ui.speed, Math.round(me.v * 3.6))
     set(ui.energy, Math.floor(me.boost) + '%')
@@ -439,6 +450,8 @@ export function createHUD(root, sound, activate) {
     ui.free.hidden = true
     mapTime = -1
     revs.reset()
+    brakes.reset()
+    ui.brakeCue.hidden = true
     rear.reset()
     touch?.removeAttribute('data-loaded')
     ui.item.hidden = true

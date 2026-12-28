@@ -203,6 +203,8 @@ export function frame(room) {
       wake: round(c.wake),
       gate: c.gate,
       gateGuard: round(c.gateGuard),
+      understeer: round(c.understeer),
+      brakeLoad: round(c.brakeLoad),
       active: c.active,
       item: c.item,
       shield: round(c.shield),

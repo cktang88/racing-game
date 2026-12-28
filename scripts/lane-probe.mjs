@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRace, DT, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
+import { cornerLimit } from '../shared/vehicle.js'
 import { CARS } from '../shared/models.js'
 import { makePickups } from '../shared/items.js'
 
@@ -33,8 +34,29 @@ export function drive(track, { model, v, x, s, end, route = 0, aim, driftUntil =
   for (let i = 0; car.s < end; i++) {
     if (i > 900) throw Error(`Stalled at ${track.id} ${car.s}`)
     const target = aim(car)
-    controls.test.steer = target === null ? 0 : clamp((target - car.x - car.vx * 0.1) * 0.43)
+    const curve = car.route ? track.sample(car.s, 0, car.route).curvature : track.bend(car.s)
+    const tight = Math.abs(curve) > 0.013
+    const correction = !tight
+      ? 0
+      : clamp(
+          (curve * car.v * car.v * (car.route ? 0.004 : 0.012)) / (CARS[model].grip * track.grip),
+          -0.55,
+          0.55
+        )
+    controls.test.steer =
+      target === null ? 0 : clamp((target - car.x - car.vx * 0.1) * (tight ? 0.52 : 0.43) + correction)
     controls.test.drift = car.s < driftUntil
+    // Preserve each launch speed. Judge obstacle placement with a driver
+    // who brakes for the next bend and accelerates back out of it.
+    const setup = CARS[model]
+    const limit = cornerLimit(track, setup, car.route)
+    let safe = Infinity
+    for (let distance = 0; distance <= 80; distance += 4) {
+      const at = car.s + distance
+      const bend = car.route ? track.sample(at, 0, car.route).curvature : track.bend(at)
+      safe = Math.min(safe, (0.89 * limit) / Math.abs(bend) + 2 * setup.brake * distance * 0.86)
+    }
+    controls.test.brake = !car.air && car.v * car.v > safe
     const flying = car.air > 0
     stepRace(race, controls, DT)
     result.rail ||= car.railTime > 0
@@ -185,12 +207,18 @@ function sweep(track) {
     for (const direct of [true, false]) {
       for (const style of ['release', 'hold', 'center', 'pad']) {
         const profile = direct ? 'direct' : 'runup'
-        write({ profile, s, style }, sample(offsets, p => approach(track, ramp, { ...p, direct, style })))
+        write(
+          { profile, s, style },
+          sample(offsets, p => approach(track, ramp, { ...p, direct, style }))
+        )
       }
     }
     if (track.cuts.some(c => c.start > s && c.start <= s + 165)) {
       for (const style of ['cut', 'main'])
-        write({ profile: 'fork', s, style }, sample(offsets, p => approach(track, ramp, { ...p, style })))
+        write(
+          { profile: 'fork', s, style },
+          sample(offsets, p => approach(track, ramp, { ...p, style }))
+        )
     }
     const pad = track.pads.find(p => p.s > s && p.s < s + 108)
     for (const style of ['hold', 'center', 'pad', 'neutral']) {
@@ -229,17 +257,20 @@ function sweep(track) {
         if (hold && b.kind === 'pickup' && Math.abs(a.x - b.x) > 2.7) continue
         const runs = sample([-0.9, 0, 0.9], p => sequence(track, a, b, { ...p, hold }))
         const first = runs.filter(r => touched(r, a))
-        write({
-          profile: 'link',
-          s: a.s,
-          x: a.x,
-          to: b.s,
-          lane: b.x,
-          hold,
-          first: first.length,
-          both: first.filter(r => touched(r, b)).length,
-          late: first.filter(r => a.kind === 'jump' && r.landing > b.s + 2.1).length
-        }, runs)
+        write(
+          {
+            profile: 'link',
+            s: a.s,
+            x: a.x,
+            to: b.s,
+            lane: b.x,
+            hold,
+            first: first.length,
+            both: first.filter(r => touched(r, b)).length,
+            late: first.filter(r => a.kind === 'jump' && r.landing > b.s + 2.1).length
+          },
+          runs
+        )
       }
     }
   }

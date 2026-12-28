@@ -416,6 +416,56 @@
 .rh-free .rh-speed small {
   visibility: hidden;
 }
+
+.rh-braking {
+  --brake-light: #ffbf2c;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50%;
+  width: 4.1em;
+  padding-block: 0.075em 0.125em;
+  background: var(--brake-light);
+  color: #0a1623;
+  text-shadow: none;
+  font-size: max(11px, 1.09em);
+  line-height: 0.86;
+  letter-spacing: 0.065em;
+  transform: skewX(-12deg);
+  box-shadow:
+    0 0 0 0.09em #01101b,
+    0 0.04em 0.42em #0b1428c9;
+}
+.rh-brake-now {
+  --brake-light: #e33119;
+  color: white;
+}
+.rh-braking::before,
+.rh-braking::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 0.78em;
+  background: var(--brake-light);
+  clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 42% 50%);
+}
+.rh-braking::before {
+  left: calc(100% + 0.16em);
+}
+.rh-braking::after {
+  left: calc(100% + 0.77em);
+}
+.rh-left-bend::before,
+.rh-left-bend::after {
+  scale: -1 1;
+}
+.rh-left-bend::before {
+  left: -0.94em;
+}
+.rh-left-bend::after {
+  left: -1.55em;
+}
 .rh-meter {
   height: 0.72em;
   width: 100%;

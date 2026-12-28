@@ -40,6 +40,8 @@ For a private race, choose **Multiplayer → Create room** and share the five-ch
 
 On a touchscreen, slide one thumb to steer. The car uses full throttle until you brake. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
 
+**Tight turns.** Watch for the 60 m and 30 m boards. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
+
 **First overtake.** Catch the cyan strip on the right. At the first row, steer left for Bolt, centre for Shield or right for Mine. Take the yellow ramp over the mud. Tuck in behind another car to build charge, then pull alongside and spend it. Release a charged drift for a free burst.
 
 [See how to hold a lead](docs/race-pace.md) · [Learn the pickups](docs/pickup-review.md) · [Watch a pass from either car](docs/driving.md#watch-the-pass) · [Transfer a save](docs/driving.md#save-and-resume)
@@ -61,13 +63,13 @@ On a touchscreen, slide one thumb to steer. The car uses full throttle until you
 
 ## Pick a car
 
-| Model | 0–100 km/h | Top speed | On boost | Tank | Grip | Factory power |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Vespro GT | 1.12 s | 192 km/h | 264 km/h | 3.85 s | 100% | Pack Leader |
-| Falco S | 1.90 s | 211 km/h | 278 km/h | 3.48 s | 92% | Pursuit |
-| Sirena R | 1.50 s | 186 km/h | 261 km/h | 4.10 s | 112% | Flow |
-| Brina RS | 1.33 s | 195 km/h | 260 km/h | 4.60 s | 138% | Tempo |
-| Nivale E | 1.23 s | 200 km/h | 258 km/h | 5.85 s | 106% | Live Wire |
+| Model | 0–100 km/h | Cruise | Top speed | On boost | Tank | Grip | Factory power |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Vespro GT | 1.01 s | 183 km/h | 193 km/h | 266 km/h | 3.66 s | 103% | Pack Leader |
+| Falco S | 1.93 s | 216 km/h | 226 km/h | 289 km/h | 3.06 s | 93% | Pursuit |
+| Sirena R | 1.50 s | 159 km/h | 169 km/h | 257 km/h | 4.08 s | 115% | Flow |
+| Brina RS | 1.36 s | 170 km/h | 180 km/h | 248 km/h | 5.16 s | 138% | Tempo |
+| Nivale E | 1.17 s | 195 km/h | 205 km/h | 276 km/h | 6.12 s | 102% | Live Wire |
 
 These are the garage figures on level pavement. Tank time assumes continuous boost without recharging. **Garage → Build → Model → Compare** also shows steering, braking and drift.
 

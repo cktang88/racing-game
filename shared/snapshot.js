@@ -1,6 +1,6 @@
 // Versioned, independent snapshots. No delta depends on a packet that a slow
 // socket might have skipped. Use full named properties for grid and results.
-export const WIRE_VERSION = 2
+export const WIRE_VERSION = 3
 export const carFlags = [
   'bot',
   'boosting',
@@ -48,7 +48,9 @@ export const carValues = [
   'air',
   'wake',
   'gate',
-  'gateGuard'
+  'gateGuard',
+  'understeer',
+  'brakeLoad'
 ]
 // The first ten numbers are always in motion. Fold rank (1–8) and
 // road (0–3) into the flags and omit idle timers and empty inventory.
@@ -104,6 +106,8 @@ function pack(c) {
   effect(17, c.wake)
   effect(18, c.gate)
   effect(19, c.gateGuard)
+  effect(20, c.understeer)
+  effect(21, c.brakeLoad)
   if (c.item != null) {
     mask |= hasItem
     out.push(c.item)
@@ -173,6 +177,8 @@ function unpack(row) {
   car.wake = mask & (1 << 17) ? row[index++] : 0
   car.gate = mask & (1 << 18) ? row[index++] : 0
   car.gateGuard = mask & (1 << 19) ? row[index++] : 0
+  car.understeer = mask & (1 << 20) ? row[index++] : 0
+  car.brakeLoad = mask & (1 << 21) ? row[index++] : 0
   car.item = mask & hasItem ? row[index++] : null
   car.finish = mask & hasTime ? row[index++] : null
   car.tireS = mask & hasTire ? row[index] : null
@@ -304,4 +310,6 @@ export function applySnapshot(car, state) {
   car.wake = state.wake
   car.gate = state.gate
   car.gateGuard = state.gateGuard
+  car.understeer = state.understeer ?? 0
+  car.brakeLoad = state.brakeLoad ?? 0
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { brakeBoards } from './brake-boards.js'
 import { sightlines } from './sightlines.js'
 import { railProfile } from './barriers.js'
 import { splitStreets } from './districts.js'
@@ -16,7 +17,7 @@ export function signs(scene, track) {
   const night = track.id === 'nami'
   const { mark, reserve } = sightlines()
   scene.userData.reserveSigns = reserve
-  const cull = [chevrons(scene, track, mark)]
+  const cull = [chevrons(scene, track, mark), brakeBoards(scene, track, mark)]
   const signal = gantry(scene, track, mark),
     flags = sails(scene, track),
     salute = flagFall(scene, track, raceColours(track.id))

@@ -1,4 +1,6 @@
 import { incomingGate, gateTarget, GATE } from './shiftgate.js'
+import { CARS } from './models.js'
+import { cornerLimit } from './vehicle.js'
 import { TUNE } from './tuning.js'
 import { EDGE } from './contacts.js'
 import { limitsAt } from './course.js'
@@ -426,10 +428,24 @@ export function rivalInput(race, car, i, track, end) {
     if (car.x * side > 3.2) side = -side
     lane = clamp(car.x + side * 4.8, -5.5, 5.5)
   }
-  const { target, brake } = avoid(race, car, track, driver, skill, lane, gap)
+  const { target, brake: trafficBrake } = avoid(race, car, track, driver, skill, lane, gap)
+  // Pro and Legend drivers read the road ahead. Use the same grip and
+  // braking distance as a player, even when nobody else is in sight.
+  let brake = trafficBrake
+  if (attacking && !car.air && car.v > 38) {
+    const setup = CARS[car.model]
+    const budget = cornerLimit(track, setup, car.route) * (car.drifting ? 1.18 : 1.04)
+    for (let d = 8; d <= 68 && !brake; d += 10) {
+      const at = car.s + d / rate
+      const ahead = Math.abs(car.route ? track.sample(at, 0, car.route).curvature : track.bend(at))
+      const entrySq = car.v * car.v - 2 * setup.brake * Math.max(0, d - car.v * interval * 0.5)
+      if (entrySq <= 0) break
+      brake = ahead * entrySq > budget
+    }
+  }
   lane = target
   // Leave a lane through the grid while the front row gets up to speed.
-  if (car.s < 15 && driver === aya && track.id !== 'nami') lane = 2.8
+  if (car.s < 15 && driver === aya) lane = track.id === 'nami' ? 3.3 : 2.8
   if (car.s < 32 && driver === kira && track.id === 'nami') lane = 5.3
   if (car.s < 18) lane += 0.54 * (1 - Math.max(0, car.s / 18)) * (car.x - lane)
   const steer = clamp(

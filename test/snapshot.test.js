@@ -25,7 +25,7 @@ test('each flag and sparse value occupies its original wire bit by itself', () =
 test('compact packets restore each live effect and every precise finish independently', () => {
   const race = createRace([], 'nami')
   const room = { race, ticks: 200, phase: 'race', deadline: 360 }
-  assert.equal(WIRE_VERSION, 2)
+  assert.equal(WIRE_VERSION, 3)
   assert.ok(carFlags.length + 6 < 32 && carValues.length - 12 + 3 < 32)
   for (let i = 0; i < 48; i++) {
     for (const [n, c] of race.cars.entries()) {

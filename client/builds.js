@@ -92,6 +92,7 @@ export function handling(model) {
 // Compare the stock cars before powers, track conditions and slipstream.
 const metrics = [
   ['0–100 km/h', 's', c => 100 / 3.6 / c.acceleration, 2, true],
+  ['Cruise', 'km/h', c => c.cruise * 3.6],
   ['Top speed', 'km/h', c => (c.cruise + TUNE.push) * 3.6],
   ['On boost', 'km/h', c => (c.cruise + TUNE.push + c.pull) * 3.6],
   ['Full tank', 's', c => c.tank, 2],
@@ -100,6 +101,7 @@ const metrics = [
   ['Lane change', 'm/s', c => c.turn, 2],
   ['Drift angle', '°', c => (c.slide * 180) / Math.PI, 1],
   ['Drift charge', '%/s', c => c.driftCharge + TUNE.driftCharge, 1],
+  ['Boost pull', 'm/s²', c => c.boostAcceleration, 1],
   ['100–0 km/h', 's', c => 100 / 3.6 / c.brake, 2, true]
 ]
 // Leave room at the short end so that the active bar always has a tip.

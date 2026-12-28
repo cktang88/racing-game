@@ -14,8 +14,8 @@ export function gridSlots(track) {
     [5, 12],
     [2.5, 19],
     [-2.5, 19],
-    [nami ? 5 : -5, 5],
+    [nami ? 5.75 : -5, 5],
     [nami ? -5 : 5, 5],
-    [nami ? 2.6 : 0, 5]
+    [nami ? 3.25 : 0, 5]
   ]
 }

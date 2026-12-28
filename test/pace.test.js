@@ -150,3 +150,52 @@ test('the lifted wagon and Mudlark cannot clear Nami on held buttons on the open
     )
   }
 })
+
+test('each model has distinct sustained cruise, gas and boost speeds on the same straight', () => {
+  for (const input of [{}, { gas: true }, { gas: true, boost: true }]) {
+    const speeds = MODELS.map(model => {
+      const car = bench(model)
+      car.v = 0
+      rolling(car, input, input.boost ? 165 : 270)
+      const setup = CARS[model]
+      const expected = setup.cruise + (input.gas ? TUNE.push : 0) + (input.boost ? setup.pull : 0)
+      assert.ok(Math.abs(car.v - expected) < 0.01, model)
+      return car.v * 3.6
+    }).sort((a, b) => a - b)
+    for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] - speeds[i - 1] > (input.boost ? 8 : 10))
+  }
+})
+
+test('Nami hairpin rewards braking and rotating the car before the apex', () => {
+  function drive(braking, boost, rotate) {
+    const [car] = createRace([{ id: 'p', model: 'pack', power: 'pursuit' }], 'nami').cars
+    const apex = 577.5
+    Object.assign(car, { s: apex - 42, v: 53, x: 0, boost: 100 })
+    let peak = 0,
+      ticks = 0,
+      wall = false,
+      held = 0
+    while (car.s < apex + 51 && ticks++ < 300) {
+      const d = car.s - apex
+      const brake = braking && d >= -27 && held < 15
+      if (brake) held++
+      const drift = rotate && !brake && d >= -23 && d <= 8
+      predictCar(car, { steer: d >= -31 && d < 8 ? -1 : 0, gas: !brake, brake, drift, boost }, DT, {
+        obstacles: []
+      })
+      peak = Math.max(peak, car.understeer)
+      wall ||= car.railTime > 0
+    }
+    assert.ok(ticks < 300)
+    return { peak, ticks, wall }
+  }
+  const flat = drive(false, false, false),
+    burn = drive(false, true, false)
+  const slow = drive(true, false, false),
+    drift = drive(true, false, true)
+  assert.ok(flat.wall && burn.wall)
+  assert.ok(!slow.wall && !drift.wall)
+  assert.ok(drift.peak < flat.peak)
+  assert.ok(drift.ticks < slow.ticks && slow.ticks < flat.ticks)
+  assert.ok(drift.ticks < burn.ticks)
+})

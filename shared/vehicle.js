@@ -7,6 +7,11 @@ const relax = (x, target, rate, dt) => x + (target - x) * (1 - Math.exp(-rate * 
 export const WHEELBASE = 2.815
 const track = 1.84
 
+// Lateral acceleration budget in game units, shared with the braking cues.
+export function cornerLimit(track, setup, route) {
+  return 55 * track.grip ** 0.4 * setup.grip ** 0.24 * (route ? 1.24 : 1)
+}
+
 // Front and rear lateral force per kg, as a function of slip speed.
 // Build force linearly, then saturate and slide past peak grip.
 function axle(slip, limit) {
@@ -17,11 +22,9 @@ function axle(slip, limit) {
 export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = CARS[c.model] || CARS.pack) {
   const speed = Math.min(1, c.v / 15)
   const curve = k * c.v * c.v
-  const outward = clamp(
-    (curve * (c.route ? 0.035 : 0.125)) / surfaceGrip,
-    c.route ? -2 : -5.9,
-    c.route ? 2 : 5.9
-  )
+  const outward =
+    (c.understeer || 0) * (c.braking ? 6 : c.drifting ? 16.5 : 26) * (c.route ? 0.35 : 1) * Math.sign(k) +
+    clamp((curve * (c.route ? 0.035 : 0.125)) / surfaceGrip, c.route ? -2 : -5.9, c.route ? 2 : 5.9)
   const guide = Math.sign(c.x) * Math.max(0, Math.abs(c.x) - 3.5) * (1 - Math.abs(c.steer))
   // A progressive steering ratio near the shoulder cushions a long
   // key press. Preserve some outward command even when cornering and

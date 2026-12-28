@@ -72,7 +72,7 @@ try {
       await act(p, 'compare')
       const cars = p.locator('.bay-compare-choice span')
       assert.deepEqual(await cars.allTextContents(), ['Sirena R', 'Brina RS'])
-      assert.equal(await p.locator('.bay-duel').count(), 10)
+      assert.equal(await p.locator('.bay-duel').count(), 12)
       await act(p, 'against-prev')
       assert.deepEqual(await cars.allTextContents(), ['Falco S', 'Brina RS'])
       await p.locator('[data-act="model+"]').click()

@@ -5,7 +5,7 @@ import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
 import { stepGates } from './shiftgate.js'
 import { stepHeight } from './launch.js'
-import { traction } from './vehicle.js'
+import { cornerLimit, traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
 import { resolveCars } from './contacts.js'
 import { limitsAt, onBoundary, makeObstacles, contactCourse, advanceAlong, routeGuide } from './course.js'
@@ -93,6 +93,8 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
       stats: { passes: 0, pickups: 0, hits: 0, struck: 0, blocks: 0, jumps: 0, drifts: 0, cuts: 0, laps: [] },
       gate: 0,
       gateGuard: 0,
+      understeer: 0,
+      brakeLoad: 0,
       swapping: false,
       powerTimer: 0,
       powerCooldown: 0,
@@ -256,6 +258,24 @@ export function predictCar(car, input = {}, dt = DT, context) {
       : TUNE.baseRecharge + recharge + wake + charge
   car.boost = clamp(car.boost + rate * dt, 0, 100)
 
+  // Demand grows with speed squared. A brake tap loads the front tyres
+  // before turn-in, while a committed drift trades lateral control for grip.
+  const settled = clamp(car.driftTime * 5, 0, 1)
+  const gripLimit = cornerLimit(track, setup, car.route)
+  const braking = car.braking && !car.air
+  const easing = !input.gas && !car.boosting
+  const bias = (car.brakeLoad = clamp((car.brakeLoad || 0) + dt * (braking ? 6.5 : -2.9), 0, 1))
+  const limit = gripLimit * (1 + 0.19 * settled + 0.28 * bias + (easing ? 0.06 : 0))
+  const load = car.air ? 0 : (car.v * car.v * Math.abs(k)) / limit
+  // Saturated tyres run wide and scrub speed. Releasing the throttle
+  // frees grip sooner. Braking lets the driver recover fastest.
+  const slip = clamp((load - 1.03) * 1.76, 0, 1)
+  const understeer = (car.understeer = Math.max(
+    slip,
+    (car.understeer || 0) - dt * (braking ? 5.8 : easing ? 3 : 1.24)
+  ))
+  const spare = clamp((1.19 - load) * 3.1, 0, 1)
+  const overload = clamp((load - 1.54) / 0.72, 0, 1)
   // Top speed matters most on straights. The inside line is shorter
   // and avoids running wide on the outer part of a tight turn.
   const bend = clamp((Math.abs(k) - 0.006) / 0.013, 0, 1)
@@ -270,11 +290,17 @@ export function predictCar(car, input = {}, dt = DT, context) {
   // Spend the final frame of a free burn before charging the tank again.
   // Drop sub-nanosecond residue from non-integral timer subtraction.
   car.turbo = car.turbo > dt + 1e-9 ? car.turbo - dt : 0
-  const acceleration = car.boosting ? setup.boostAcceleration : setup.acceleration
+  const acceleration =
+    (car.boosting ? setup.boostAcceleration : setup.acceleration) * (1 - understeer) * spare
   const oldSpeed = car.v
   car.v = car.braking
     ? decay(car.v, setup.brake * dt)
-    : car.v + clamp(target - car.v, (bog || onRail ? -42 : -20) * dt, acceleration * dt)
+    : Math.max(
+        0,
+        car.v +
+          clamp(target - car.v, (bog || onRail ? -42 : -20) * dt, acceleration * dt) -
+          understeer * dt * (46 + 24 * overload)
+      )
 
   // Shorten the line on the inside edge, bounded on tight corners.
   traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip, routeGuide(car, track), setup)

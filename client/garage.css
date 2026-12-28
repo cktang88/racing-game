@@ -1305,8 +1305,9 @@ body[data-inspection='full'] .bay-view {
 }
 .comparing .bay-sheet {
   display: grid;
-  grid-template-rows: repeat(10, minmax(0, 1fr));
-  max-height: 22em;
+  grid-template-rows: repeat(12, minmax(1.12em, 1fr));
+  max-height: 25em;
+  overflow-y: auto;
 }
 .bay-duel span {
   text-align: center;

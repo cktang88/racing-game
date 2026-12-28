@@ -111,6 +111,7 @@ test('pinning a car compares the simulated values and treats short times as quic
     const find = label => rows.find(stat => stat.label === label)
     const c = CARS[model]
     assert.equal(+find('Top speed').value, Math.round((c.cruise + TUNE.push) * 3.6))
+    assert.equal(+find('Cruise').value, +handling(model).cruise)
     assert.equal(+find('Top speed').value, handling(model).top)
     assert.equal(+find('On boost').value, Math.round((c.cruise + TUNE.push + c.pull) * 3.6))
     assert.equal(+find('Full tank').value, c.tank)

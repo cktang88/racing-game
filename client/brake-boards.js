@@ -1,0 +1,98 @@
+import { Color, Matrix4, Vector2 } from 'three'
+import { fabrication, rectangle, disc } from './festival.js'
+import { nearbyInstances } from './instances.js'
+import { brakingZones } from './braking.js'
+
+// Cut aluminium numerals remain legible under bloom or coarse mip levels.
+const zero = [
+  [0.24, 1, 0.76, 1, 1, 0.84, 1, 0.16, 0.76, 0, 0.24, 0, 0, 0.16, 0, 0.84],
+  [0.35, 0.78, 0.35, 0.22, 0.42, 0.18, 0.58, 0.18, 0.65, 0.22, 0.65, 0.78, 0.58, 0.82, 0.42, 0.82]
+]
+const six = [
+  [
+    0.24, 1, 0.76, 1, 1, 0.84, 1, 0.71, 0.65, 0.71, 0.65, 0.78, 0.58, 0.82, 0.42, 0.82, 0.35, 0.78, 0.35, 0.6,
+    0.78, 0.6, 1, 0.47, 1, 0.16, 0.76, 0, 0.24, 0, 0, 0.16, 0, 0.84
+  ],
+  [0.35, 0.42, 0.35, 0.22, 0.42, 0.18, 0.58, 0.18, 0.65, 0.22, 0.65, 0.37, 0.58, 0.42]
+]
+const three = [
+  [
+    0, 1, 0.77, 1, 1, 0.85, 1, 0.6, 0.84, 0.51, 1, 0.42, 1, 0.15, 0.77, 0, 0, 0, 0, 0.19, 0.57, 0.19, 0.65,
+    0.24, 0.65, 0.36, 0.57, 0.41, 0.23, 0.41, 0.23, 0.6, 0.57, 0.6, 0.65, 0.65, 0.65, 0.76, 0.57, 0.81, 0,
+    0.81
+  ]
+]
+function digit(sheet, glyph, x) {
+  const shape = glyph.map(points => {
+    const ring = []
+    for (let i = 0; i < points.length; i += 2)
+      ring.push(new Vector2(x + (points[i] - 0.5) * 0.69, (points[i + 1] - 0.5) * 1.02 - 0.035))
+    return ring
+  })
+  sheet.plate(shape, 0.068, 0, 0x08111b)
+}
+const metal = 0x949eaa,
+  frame = 0x162334
+const lip = (x, y) => [
+  [-x + 0.1, -y],
+  [-x, -y + 0.1],
+  [-x, y - 0.1],
+  [-x + 0.1, y],
+  [x - 0.1, y],
+  [x, y - 0.1],
+  [x, -y + 0.1],
+  [x - 0.1, -y]
+]
+
+export function brakeBoards(scene, track, mark) {
+  const rack = fabrication()
+  rack.panel(lip(1.07, 0.88), 0, 0.15, metal, frame)
+  rack.panel(lip(1.034, 0.844), 0.025, 0.05, frame, metal)
+  for (const x of [-0.61, 0.61]) {
+    rack.panel(rectangle(x, -1.27, 0.102, 2.08), -0.124, 0.095, frame, metal)
+    rack.panel(rectangle(x, -0.955, 0.19, 0.145), -0.065, 0.218, metal)
+    for (const y of [-0.786, 0.79]) rack.panel(disc(x, y, 0.023, 6), 0.04, 0.03, metal)
+  }
+  const all = [],
+    updates = []
+  for (const d of [60, 30]) {
+    const plates = fabrication()
+    const night = track.id === 'nami'
+    const white = new Color(0xf4f8f7).multiplyScalar(night ? 0.56 : 1.08)
+    plates.panel(lip(0.97, 0.74), 0.042, 0, white)
+    const ink = new Color(d === 60 ? 0xffaa15 : 0xff3c18).multiplyScalar(night ? 1.32 : 1.3)
+    plates.panel(rectangle(0, 0.62, 1.88, 0.18), 0.062, 0, ink)
+    for (let i = 0; i < 7; i++) {
+      const x = -0.825 + i * 0.26
+      plates.panel(
+        [
+          [x - 0.083, -0.69],
+          [x + 0.08, -0.69],
+          [x + 0.15, -0.575],
+          [x - 0.013, -0.575]
+        ],
+        0.062,
+        0,
+        ink
+      )
+    }
+    digit(plates, d === 60 ? six : three, -0.41)
+    digit(plates, zero, 0.41)
+    const matrices = []
+    for (const { s, side } of brakingZones(track)) {
+      const p = track.sample(s - d, -side * 10.34)
+      const back = track.sample(s - d - 23)
+      const m = new Matrix4().makeRotationY(Math.atan2(back.x - p.x, back.z - p.z))
+      m.setPosition(p.x, p.y + 2.01, p.z)
+      matrices.push(m)
+      all.push(m)
+      mark?.(m, 2.14, 1.76, 0, 0.06)
+    }
+    if (matrices.length)
+      updates.push(nearbyInstances(plates.assemble(scene, 'Brake ' + d, true, matrices), matrices, 158))
+  }
+  if (all.length) updates.push(nearbyInstances(rack.assemble(scene, 'Brake mounts', false, all), all, 158))
+  return camera => {
+    for (const update of updates) update(camera)
+  }
+}

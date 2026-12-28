@@ -26,7 +26,9 @@ const dense = 12
 const optional = carValues.slice(dense)
 const tire = 1 << optional.length
 const maxWords = dense + optional.length + 1
-const tween = optional.map(key => ['vy', 'lift', 'tilt', 'air', 'wake', 'driftTime', 'meter'].includes(key))
+const tween = optional.map(key =>
+  ['vy', 'lift', 'tilt', 'air', 'wake', 'driftTime', 'meter', 'understeer', 'brakeLoad'].includes(key)
+)
 
 function store(a, i, c) {
   let bits = (items.indexOf(c.item) << itemShift) | (c.rank << rankShift) | (c.route << routeShift)

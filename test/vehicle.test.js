@@ -5,6 +5,7 @@ import test from 'node:test'
 import { WebSocket } from 'ws'
 import { connectRaces } from '../server/rooms.js'
 import { createRace, DT, predictCar, RAMPS } from '../shared/sim.js'
+import { CARS } from '../shared/models.js'
 import { sample } from '../shared/track.js'
 import { solveChassis, suspension, traction, wheelMotion } from '../shared/vehicle.js'
 
@@ -123,7 +124,7 @@ test('post-boost speed returns to auto cruise and braking slows the car faster',
     predictCar(brake, { brake: true })
     assert.ok(brake.v >= 0)
   }
-  close(coast.v, 50, 0.5)
+  close(coast.v, CARS[coast.model].cruise, 0.5)
   close(brake.v, 0)
   assert.ok(brake.s < coast.s)
 })
