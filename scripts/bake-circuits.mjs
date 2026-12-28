@@ -1,4 +1,7 @@
-// Photograph the three actual venues for the destination selector.
+// Photograph the game for the circuit and power selectors.
+// Run with --powers and optional circuit or power names to retake a plate.
+import { plates } from './power-plates.mjs'
+import { POWERS } from '../shared/powers.js'
 import { createServer } from 'node:http'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -65,11 +68,19 @@ const server = createServer((req, res) => {
   files(req, res, () => assets(req, res))
 })
 await new Promise(ready => server.listen(0, '127.0.0.1', ready))
-const dest = process.env.DEST || 'public/circuits'
+const powers = process.argv.includes('--powers')
+const filter = process.argv.slice(2).filter(arg => arg !== '--powers')
+const dest = process.env.DEST || (powers ? 'public/powers' : 'public/circuits')
+assert.deepEqual(
+  Object.values(plates)
+    .flatMap(group => Object.keys(group))
+    .sort(),
+  Object.keys(POWERS).sort()
+)
 await mkdir(dest, { recursive: true })
-const width = 864
+const width = powers ? 800 : 864
 const sample = 1.5
-const height = Math.round(width * 0.744)
+const height = Math.round(width * (powers ? 0.625 : 0.744))
 let browser
 try {
   browser = await chromium.launch({
@@ -77,7 +88,10 @@ try {
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
   })
   for (const [id, pose] of Object.entries(setups)) {
-    if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) continue
+    const shots = Object.entries(powers ? plates[id] : { [id]: pose }).filter(
+      ([name]) => !filter.length || filter.includes(id) || filter.includes(name)
+    )
+    if (!shots.length) continue
     const page = await browser.newPage()
     const errors = []
     page.on('console', m => {
@@ -86,7 +100,7 @@ try {
     page.on('pageerror', e => errors.push(e.message))
     await page.goto('http://127.0.0.1:' + server.address().port)
     await page.evaluate(
-      async ([id, w, h, scale]) => {
+      async ([id, w, h, scale, powers]) => {
         const T = await import('three')
         const { createStage } = await import('/client/stage.js')
         const { createFilm } = await import('/client/film.js')
@@ -96,6 +110,11 @@ try {
         const { trackFor } = await import('/shared/track.js')
         const { createRace } = await import('/shared/sim.js')
         const { createCar } = await import('/client/car.js')
+        const { weaponEffects } = await import('/client/weapon-effects.js')
+        const { shieldFactory } = await import('/client/shield.js')
+        const { TUNE } = await import('/shared/tuning.js')
+        const { collectibleStand } = await import('/client/collectibles.js')
+        const { alignToRoad } = await import('/client/road-pose.js')
         const track = trackFor(id)
         const renderer = new T.WebGLRenderer({ antialias: false })
         renderer.setSize(Math.ceil(w * scale), Math.ceil(h * scale), false)
@@ -121,7 +140,17 @@ try {
         const film = createFilm(renderer, false)
         const view = new T.PerspectiveCamera(45, w / h, 0.12, 720)
         const optics = lens()
-        const drivers = createRace([], id).cars
+        const { cars: drivers, pickups } = createRace([], id)
+        const effects = powers ? weaponEffects(scene, track) : null
+        const addShield = shieldFactory()
+        const stands = powers ? collectibleStand() : null
+        const bays = powers
+          ? pickups.map(p => {
+              const bay = stands.create(p, track.sample(p.s, p.x))
+              scene.add(bay)
+              return bay
+            })
+          : []
         const cars = drivers.map(c => {
           const car = createCar(
             c.color,
@@ -139,6 +168,7 @@ try {
             o.castShadow = o.receiveShadow = true
             filterShadow(o.material)
           })
+          addShield(car)
           scene.add(car)
           return car
         })
@@ -148,11 +178,12 @@ try {
         const ctx = thumb.getContext('2d')
         ctx.imageSmoothingQuality = 'high'
         await Promise.all([ready, probes.select(track)])
+        while (stage.pending) await new Promise(resolve => setTimeout(resolve, 12))
         const at = (s, lane, up) => {
           const p = track.sample(s, lane)
           return new T.Vector3(p.x, p.y + up, p.z)
         }
-        window.photograph = ([s, x, y, d, t, b, fov, roll, grid]) => {
+        window.photograph = ([s, x, y, d, t, b, fov, roll, grid], name) => {
           view.fov = fov
           view.updateProjectionMatrix()
           view.position.copy(at(s, x, y))
@@ -160,34 +191,85 @@ try {
           view.rotateZ(roll)
           view.updateMatrixWorld()
           for (const car of cars) car.visible = false
-          const field = grid.map(([s, x, i]) => {
+          const models = grid.map(row => cars[row[2]])
+          const field = grid.map(([s, x, i, state], n) => {
             const p = track.sample(s, x)
-            const c = drivers[i],
-              car = cars[i]
+            const car = cars[i]
             car.visible = true
-            car.position.set(p.x, p.y + 0.03, p.z)
-            car.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
-            car.userData.update(0.015, 51, 0, false, false)
-            return { ...c, s, x, v: 51 }
+            const hero = powers && n === 0
+            const turbo = hero && TUNE[name]?.burst ? 1.2 : 0
+            const c = {
+              ...drivers[i],
+              s,
+              x,
+              v: 57,
+              active: hero,
+              boosting: !!turbo,
+              turbo,
+              power: hero ? name : drivers[i].power,
+              powerTimer: hero ? 0.79 : 0,
+              ...state
+            }
+            alignToRoad(car, c, p, track)
+            car.userData.update(0.015, c.v, c.steer, c.boosting, false)
+            car.userData.field.visible = !!c.shield
+            for (const wheel of car.userData.wheels || []) {
+              wheel.userData.radius = wheel.position.y
+              wheel.userData.omega = c.v / wheel.userData.radius
+            }
+            return c
           })
           const focus = at(grid[0][0], 0, 0.6)
-          const race = { cars: field }
+          const me = field[0]
+          const race = { cars: field, pickups, projectiles: [] }
+          const time = 1.62
+          for (const bay of bays) bay.visible = false
+          if (powers)
+            for (const p of pickups) {
+              const ds = track.gap(p.s - me.s)
+              if (ds < 0 || ds > 92) continue
+              const bay = bays[p.id]
+              bay.visible = true
+              stands.update(bay, p, time, ds + 5, view.fov)
+            }
+          if (name === 'sting') effects.event({ type: 'hit', item: 'bolt', attacker: me.id }, field[1])
+          if (name === 'mimic') {
+            const other = field[1]
+            race.projectiles.push({
+              type: 'bolt',
+              id: 9,
+              life: 2.4,
+              s: other.s + 2.94,
+              x: other.x,
+              v: 96,
+              route: 0
+            })
+          }
+          // Let any previous strike fade, then expose just this play.
+          if (effects) {
+            effects.update(0.11, time, race, me, false, models)
+            effects.update(1, time, race, me, false, models)
+          }
           stage.update(0.019, focus, view, race, field[0], 1, false, true)
           probes.update(cars, grid[0][0])
-          optics.update(view, sun, null, track, null, false)
+          optics.focusDevices(bays, view)
+          optics.update(view, sun, powers ? models[0] : null, track, me, false, models, race)
+          if (powers) optics.shutter *= s > d ? 0.17 : 0.67
           film(scene, view, optics, 1)
           ctx.drawImage(renderer.domElement, 0, 0, w, h)
           return thumb.toDataURL('image/webp', 0.89).split(',')[1]
         }
       },
-      [id, width, height, sample]
+      [id, width, height, sample, powers]
     )
 
-    const pic = await page.evaluate(pose => window.photograph(pose), pose)
-    assert.ok(pic.length > 5000, id + ' rendered blank')
-    assert.deepEqual(errors, [])
-    await writeFile(dest + '/' + id + '.webp', Buffer.from(pic, 'base64'))
-    console.log(id, pic.length)
+    for (const [name, frame] of shots) {
+      const pic = await page.evaluate(([frame, name]) => window.photograph(frame, name), [frame, name])
+      assert.ok(pic.length > 5000, name + ' rendered blank')
+      assert.deepEqual(errors, [])
+      await writeFile(dest + '/' + name + '.webp', Buffer.from(pic, 'base64'))
+      console.log(name, pic.length)
+    }
     await page.close()
   }
 } finally {

@@ -9,6 +9,7 @@ export const TUNE = {
   hop: 1.85,
   cell: 58,
   magnet: 14,
+  reach: 2.8,
   pack: 3.1,
   pursuit: 5,
   relay: 8,

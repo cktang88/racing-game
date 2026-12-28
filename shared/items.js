@@ -76,7 +76,7 @@ export function collect(race, sorted, notify) {
   const { gap } = trackFor(race.track)
   for (const car of sorted) {
     if (car.route || car.item || car.air || car.finish !== null) continue
-    const reach = car.power === 'magnet' ? 2.8 : 1.85
+    const reach = car.power === 'magnet' ? TUNE.reach : 1.85
     let best = reach,
       pickup = null
     for (const p of race.pickups) {

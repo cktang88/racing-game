@@ -50,7 +50,7 @@ try {
     executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
     args: ['--disable-gpu']
   })
-  const page = await browser.newPage()
+  const page = await browser.newPage({ hasTouch: true })
   page.on('pageerror', err => errors.push(err.message))
   page.on('response', r => {
     if (r.status() >= 400) errors.push(r.url() + ' ' + r.status())
@@ -234,6 +234,33 @@ try {
           issues.push('incorrect winner')
         if (modal.scrollHeight > modal.clientHeight + 2) issues.push('standings exceed available height')
       }
+      if (name === 'abilities') {
+        const buttons = owner.querySelectorAll('.power-groups .ability')
+        const detail = owner.querySelector('.power-detail')
+        const menu = owner.querySelector('.power-groups')
+        const footer = owner.querySelector('.power-foot')
+        const active = document.activeElement
+        if (buttons.length !== 16) issues.push('wrong power count')
+        for (const button of buttons) {
+          const key = button.dataset.power
+          button.focus({ preventScroll: true })
+          if (
+            detail.dataset.id !== key ||
+            !detail.querySelector('img').src.endsWith('/powers/' + key + '.webp')
+          )
+            issues.push(key + ' power preview stale')
+          const bottom = footer.getBoundingClientRect().top
+          if (menu.getBoundingClientRect().bottom > bottom + 1) issues.push('power roster overlaps footer')
+          if (
+            detail.getBoundingClientRect().bottom > bottom + 1 ||
+            detail.scrollHeight - detail.clientHeight > 1 ||
+            detail.scrollWidth - detail.clientWidth > 1
+          )
+            issues.push(key + ' power panel overflow')
+          if (button.scrollWidth - button.clientWidth > 1) issues.push(key + ' name overflow')
+        }
+        active.focus({ preventScroll: true })
+      }
       if (name === 'circuits') {
         const best = owner.querySelector('[data-track=nami] .best')
         if (!best?.textContent.includes('2:05.92')) issues.push('missing best time')
@@ -262,6 +289,31 @@ try {
       }
     }
   }
+  // Touch needs a preview tap. Controller and keyboard selection dispatch
+  // immediately, even if a touch on another power preceded the press.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(async () => {
+    await window.switchView('abilities')
+    window.picks = []
+    document.addEventListener('click', e => {
+      const p = e.target.closest('[data-power]')
+      if (p) window.picks.push(p.dataset.power)
+    })
+  })
+  const gate = page.locator('.ability[data-power=swap]')
+  const profile = page.locator('.power-detail')
+  await gate.tap()
+  assert.equal(await profile.getAttribute('data-id'), 'swap')
+  assert.deepEqual(await page.evaluate(() => window.picks), [])
+  await gate.tap()
+  assert.deepEqual(await page.evaluate(() => window.picks), ['swap'])
+  await page.locator('.ability[data-power=pack]').tap()
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await profile.getAttribute('data-id'), 'relay')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await page.evaluate(() => window.picks), ['swap', 'relay'])
+  await page.locator('.ability[data-power=aegis]').hover()
+  assert.equal(await profile.getAttribute('data-id'), 'aegis')
   console.log(widths.length * views.length, 'layouts checked')
   assert.deepEqual(errors, [])
 } finally {

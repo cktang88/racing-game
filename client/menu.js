@@ -1,7 +1,7 @@
 import { models, titles } from './builds.js'
 import { garagePanel } from './garage-menu.js'
 export { options, models } from './builds.js'
-import { equipped, abilities } from './abilities.js'
+import { equipped, abilities, powerPreview } from './abilities.js'
 import { itemIcon } from './pickups.js'
 import { ITEMS, RACE_ITEMS } from '../shared/items.js'
 import { circuitPicker, circuitBar } from './circuit-picker.js'
@@ -72,12 +72,14 @@ const direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }
 document.addEventListener('keydown', e => {
   const view = document.body.dataset.view
   const step = direction[e.key]
+  const powers = dialog.open && dialog.dataset.screen === 'abilities'
   if (
     !step ||
     !el('loading').hidden ||
-    (!['home', 'solo', 'multi', 'results'].includes(view) &&
+    (!powers &&
+      !['home', 'solo', 'multi', 'results'].includes(view) &&
       !(view === 'lobby' && Math.abs(step) === 2 && e.target.matches?.('[data-entrant]'))) ||
-    dialog.open ||
+    (dialog.open && !powers) ||
     e.defaultPrevented ||
     e.altKey ||
     e.ctrlKey ||
@@ -88,9 +90,11 @@ document.addEventListener('keydown', e => {
     !e.target.matches?.('body,button')
   )
     return
-  const items = controls(document.body)
-  const next = items.includes(e.target) ? neighbor(items, e.target, step) : initial(items, view)
-  if (!next && !e.target.dataset.entrant) return
+  const items = controls(powers ? dialog : document.body)
+  const next = items.includes(e.target)
+    ? neighbor(items, e.target, step)
+    : initial(items, powers ? 'abilities' : view)
+  if (!next && !powers && !e.target.dataset.entrant) return
   e.preventDefault()
   if (!next) return
   next.focus({ preventScroll: true })
@@ -264,6 +268,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
     }[key]()
   dialog.setAttribute('aria-labelledby', 'modal-title')
   dialog.querySelector('h2').id = 'modal-title'
+  if (key === 'abilities') powerPreview(dialog)
   dialog.showModal()
   if (key === 'circuits' || key === 'abilities') dialog.querySelector('[aria-pressed=true]')?.focus()
   if (key === 'name') {

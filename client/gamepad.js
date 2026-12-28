@@ -73,6 +73,24 @@ function key(el) {
 // Favor controls aligned with the current row/column. Tiny center offsets
 // between skewed menu buttons must not turn a vertical list into a diagonal.
 function neighbor(items, from, direction) {
+  // The power roster can scroll behind a fixed footer. Follow the full
+  // grid, including rows that are hidden below the fold.
+  if (from.dataset.power || from.dataset.act === 'close') {
+    const roster = items.filter(el => el.dataset.power && !el.dataset.stock)
+    if (roster.length > 1) {
+      const reset = items.find(el => el.dataset.stock)
+      const close = items.find(el => el.dataset.act === 'close')
+      const cols = roster[0].offsetTop === roster[1].offsetTop ? 2 : 1
+      if (from === reset) return direction < 0 ? roster[roster.length - cols] : undefined
+      if (from === close) return direction === 2 || direction === -1 ? roster[cols - 1] : undefined
+      const n = roster.indexOf(from)
+      if (Math.abs(direction) === 1) {
+        if (cols === 1 || n % cols === (direction > 0 ? cols - 1 : 0)) return
+        return roster[n + direction]
+      }
+      return roster[n + Math.sign(direction) * cols] ?? (direction > 0 ? reset : close)
+    }
+  }
   // On small screens the clipped roster extends behind Start race. Follow
   // list order even when a hidden row shares the button's screen position.
   if (Math.abs(direction) === 2) {
