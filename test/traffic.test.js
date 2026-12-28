@@ -4,9 +4,10 @@ import test from 'node:test'
 import { MODELS } from '../shared/models.js'
 import { createCar, rivalBody } from '../client/car.js'
 import { traffic, partKey, parts, stamp } from '../client/traffic.js'
+import { readTraffic } from '../client/traffic-data.js'
 
-const source = readFileSync(new URL('../public/rivals/distance.json', import.meta.url))
-const entries = JSON.parse(source)
+const source = readFileSync(new URL('../public/rivals/distance.bin', import.meta.url))
+const entries = readTraffic(source)
 const brush = new Proxy({}, { get: () => () => brush })
 globalThis.document = { createElement: () => ({ getContext: () => brush }) }
 globalThis.Path2D = class {}
@@ -19,7 +20,7 @@ test('all distant variants match source topology and keep every door vertex, lam
   const grid = traffic(async () => entries)
   await grid.prepare()
   assert.equal(Object.keys(entries).length, parts.length * MODELS.length * 2)
-  assert.ok(source.length < MODELS.length * 127000)
+  assert.ok(source.length < MODELS.length * 28600)
   for (const id of MODELS)
     for (const trike of [false, true]) {
       const car = driver(id, trike)
@@ -46,7 +47,7 @@ test('all distant variants match source topology and keep every door vertex, lam
         )
         for (const [key, attr] of Object.entries(full.attributes)) assert.equal(attr, far.attributes[key])
         assert.ok(far.index.count % 3 === 0)
-        assert.deepEqual(Array.from(far.index.array), entry.indices)
+        assert.equal(far.index.array, entry.indices)
         const kept = new Set(far.index.array)
         for (const { door, offset, width, height } of full.userData.lofts || [])
           if (door) {
@@ -94,7 +95,9 @@ test('an unavailable, mismatched or truncated asset keeps the original geometry'
   for (const entry of [
     undefined,
     null,
-    { stamp: 0, indices: [1, 2, 3] },
+    { stamp: 0, indices: new Uint16Array([1, 2, 3]) },
+    { stamp: entries[id].stamp, indices: new Uint16Array([1, 2, 65535]) },
+    { stamp: entries[id].stamp, indices: new Uint16Array([0, 1]) },
     ...[[], [0, 1], [1, 1, 1.5], [1, 2, 90000], [-1, 0, 1]].map(indices => ({
       stamp: entries[id].stamp,
       indices
@@ -111,4 +114,15 @@ test('an unavailable, mismatched or truncated asset keeps the original geometry'
     assert.ok(car.userData.cabin.children.some(o => o.geometry === rivalBody('pack', false).get('paint')))
     car.userData.dispose()
   }
+})
+
+test('the traffic loader rejects partial transfers, corrupt deltas and unknown versions', () => {
+  for (const end of [0, 1, 4, 5, 7, 43, 128, 5000, source.length - 1])
+    assert.throws(() => readTraffic(source.subarray(0, end)))
+  for (const i of [0, 4, 69, 512, 1024, source.length - 1]) {
+    const copy = Buffer.from(source)
+    copy[i] ^= 1
+    assert.throws(() => readTraffic(copy))
+  }
+  assert.throws(() => readTraffic(Buffer.concat([source, Buffer.from([0])])))
 })

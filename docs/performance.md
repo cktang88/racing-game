@@ -99,3 +99,22 @@ Each number below is the average of two run medians, in microseconds of thread C
 | Extended Nami | 59.9 → 26.7 | 61.2 → 25.3 | 58.6 → 26.7 |
 
 Lido bots ran first every time and showed little change. The benefit appears once a mix of drivers has raced on the same server. These figures exclude networking, drawing and sound. Benchmark them separately before estimating frame rate or room capacity.
+
+## December 28 · 09:00 UTC · vehicle loading
+
+All five models now supply their own cabins, fascias, sills, wheels and aero. Removing the older shared vehicle definitions reduced the main production script from 1,340.69 to 1,302.60 kB before compression and from 492.47 to 477.76 kB with Vite’s gzip measurement. An exact comparison of all 200 combinations of model, chassis, aero and detail tier matched 7,132,277 vertices and 9,240,420 triangles across the test set. The comparison also covered appearance attributes, index buffers, draw ranges, transforms, paint colour and opacity.
+
+The distant opponent asset is now a sequence of short differences between vertex indices, with a full index on large jumps. Run `node scripts/bake-distance.mjs` after changing rival geometry. The baker decodes and compares all 30 lists against the original simplifier output before writing. Each list has a checksum and a source topology tag. The renderer keeps the close mesh during load and on failure.
+
+| Distance asset on the same five bodies | Identity | Gzip, level 6 | Brotli, quality 6 |
+| --- | ---: | ---: | ---: |
+| JSON | 580,857 B | 164,699 B | 118,931 B |
+| Packed, decoded directly into the index buffers | 126,847 B | 31,500 B | 29,840 B |
+
+Twelve warmed frames per course on Chromium 156 at 658 × 394 in software WebGL, using the same dense field as above. The median draw and triangle counts were identical before and after. Timing moved both ways on this host. This change targets loading time and memory.
+
+| Circuit | Calls | Triangles | Submit ms | Synchronous completion ms |
+| --- | ---: | ---: | ---: | ---: |
+| Costa Lido | 225.5 | 263,213 | 9.95 → 11.75 | 448.7 → 480.35 |
+| Caldera | 251 | 357,003 | 11.1 → 12.3 | 809.95 → 730.0 |
+| Nami | 242 | 291,808 | 16.35 → 11.75 | 708.3 → 698.5 |

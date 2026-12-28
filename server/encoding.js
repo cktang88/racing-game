@@ -17,7 +17,7 @@ export function versions(body, type) {
     const etag = '"' + createHash('sha256').update(buffer).digest('base64url') + '"'
     variants.set(encoding, { body: buffer, etag, encoding })
   }
-  if (body.length >= 900 && /^(?:text\/|application\/json|image\/svg)/.test(type)) {
+  if (body.length >= 900 && /^(?:text\/|application\/(?:json|octet-stream)|image\/svg)/.test(type)) {
     add('br', brotliCompressSync(body, brotli))
     add('gzip', gzipSync(body, { level: 6 }))
   }
