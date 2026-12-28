@@ -10,6 +10,7 @@ import { splitStreets } from '../client/districts.js'
 import { roadSections } from '../client/ribbons.js'
 import { MODELS } from '../shared/models.js'
 import { TRACKS } from '../shared/track.js'
+import { LAPS } from '../shared/tuning.js'
 
 const car = (id = 0) => ({
   id,
@@ -236,10 +237,7 @@ test('no landing after a stall or pause, including a browser without StereoPanne
   stage.stop()
 })
 
-test('a fast pass crosses the correct speaker once even if the two ranks flicker', () => {
-  const me = { ...car(), s: 75, v: 47 }
-  const other = { ...car(1), s: 71, x: 3, v: 64 }
-  const race = { track: 'lido', cars: [me, other] }
+function fieldProbe() {
   const motors = [],
     wakes = []
   function layer(list, node) {
@@ -271,6 +269,31 @@ test('a fast pass crosses the correct speaker once even if the two ranks flicker
     },
     bank
   )
+  return { field, motors, wakes }
+}
+
+test('a retired finisher cannot play a phantom engine and pass sound one lap later', () => {
+  const length = TRACKS.lido.length
+  const me = { ...car(), s: LAPS * length - 5, v: 47 }
+  const other = { ...car(1), s: me.s + 8, x: 3, v: 64, finish: 215 }
+  const race = { track: 'lido', cars: [me, other] }
+  const { field, motors, wakes } = fieldProbe()
+  field(me, race, 0, true)
+  assert.ok(motors[0].gain > 0 && wakes[0].gain > 0)
+  me.s -= length
+  field(me, race, 0.1, false)
+  assert.equal(motors[0].gain, 0)
+  assert.equal(wakes[0].gain, 0)
+  other.finish = null
+  field(me, race, 0.2, true)
+  assert.ok(motors[0].gain > 0 && wakes[0].gain > 0)
+})
+
+test('a fast pass crosses the correct speaker once even if the two ranks flicker', () => {
+  const me = { ...car(), s: 75, v: 47 }
+  const other = { ...car(1), s: 71, x: 3, v: 64 }
+  const race = { track: 'lido', cars: [me, other] }
+  const { field, motors, wakes } = fieldProbe()
   field(me, race, 0, true)
   const approach = motors[0].pitch
   assert.ok(motors[0].pan.value > 0.5)

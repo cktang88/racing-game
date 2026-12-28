@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { rearRubber } from './impact-skids.js'
 import { uploadPrefix } from './wet-buffer.js'
+import { onCourse } from './run-out.js'
 
 const { sin, cos, exp, min, max, sqrt, floor } = Math
 const wrap = x => x - floor(x)
@@ -160,7 +161,7 @@ export function wetWeather(group, track, software) {
     }
   }
   function tyres(c, me, t, low, slot) {
-    if (c.v < 9 || c.air || c.lift > 0.05) return
+    if (c.v < 9 || c.air || c.lift > 0.05 || !onCourse(c, me, track)) return
     const d = track.gap(c.s - me.s)
     if (d < -3 || d > (low ? 30 : 47)) return
     const p = track.sample(c.s, c.x, c.route)

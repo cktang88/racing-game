@@ -5,6 +5,7 @@ import { pool, wetGrain } from './wet-surface.js'
 import { neonSigns } from './wet-neon.js'
 import { exhaustFor, lampsFor } from './coachwork.js'
 import { uploadPrefix } from './wet-buffer.js'
+import { onCourse } from './run-out.js'
 
 const { sqrt, cos, sin, min, max, abs } = Math
 const clamp = t => min(1, max(0, t))
@@ -312,7 +313,7 @@ export function wetReflections(group, track, software) {
   }
   function tailLights(c, me) {
     const gap = track.gap(c.s - me.s)
-    if (gap < -5 || gap > 57) return
+    if (gap < -5 || gap > 57 || !onCourse(c, me, track)) return
     const p = track.sample(c.s, c.x, c.route)
     const angle = p.heading + (c.yaw || 0),
       u = cos(angle),

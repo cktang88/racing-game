@@ -1,5 +1,6 @@
 import { trackFor } from '../shared/track.js'
 import { gearbox, motorType } from './drive-audio.js'
+import { onCourse } from './run-out.js'
 
 const clamp = (n, a, b) => Math.max(a, Math.min(n, b))
 
@@ -100,7 +101,7 @@ export function fieldVoice(mix, layers, bank) {
     listener ??= track.sample(me.s, me.x, me.route)
     ranking.length = 0
     for (const car of race.cars) {
-      if (car.id === me.id || Math.abs(track.gap(car.s - me.s)) > 66) continue
+      if (car.id === me.id || !onCourse(car, me, track) || Math.abs(track.gap(car.s - me.s)) > 66) continue
       const pose = localMotion(track, listener, me, car)
       if (pose.distance >= 38 || Math.abs(pose.height) > 8) continue
       const strength = (1 - (pose.distance / 38) ** 2) / (1 + (pose.distance / 8.4) ** 1.8)

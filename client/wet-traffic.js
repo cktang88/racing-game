@@ -2,6 +2,7 @@ import { Color, MathUtils } from 'three'
 import { tail as trikeTail, taper, tailY, tailZ, tailX, aeroMount } from './trike.js'
 import { rearRubber } from './impact-skids.js'
 import { coachwork, exhaustFor, lampsFor } from './coachwork.js'
+import { onCourse } from './run-out.js'
 
 const { sin, cos, max, abs } = Math
 
@@ -198,7 +199,7 @@ export function reflectTraffic(track, layer, draw) {
   return function update(w, t, me, cars) {
     let n = 0
     for (const car of cars) {
-      if (car.route || car.phase > 0 || n === queue.length) continue
+      if (car.route || car.phase > 0 || n === queue.length || !onCourse(car, me, track)) continue
       const ds = track.gap(car.s - w.s)
       if (ds < -12 || ds > 30 || abs(car.x - w.lane) > 7.5) continue
       const distance = track.gap(car.s - me.s)
