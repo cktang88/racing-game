@@ -5,7 +5,8 @@ import { texture } from './textures.js'
 import { roadSections } from './ribbons.js'
 import { markJunctions, medianBand } from './median.js'
 import { looseSurface } from './loose-surface.js'
-import { pavement } from './pavement.js'
+import { paving } from './pavement.js'
+import { splitStreets } from './districts.js'
 import { pool, standingWater } from './wet-surface.js'
 
 function grain(c, w, h, n, salt = 1) {
@@ -149,20 +150,20 @@ function barriers(track) {
 export function buildDeck(track, strip, light, loader) {
   const materials = barriers(track)
   const { kerb, face, metal, skirt } = materials
-  const asphalt = pavement(track, light, loader)
+  const pavement = paving(track, light, loader)
   const isNami = track.id === 'nami'
   const trim = new T.MeshBasicMaterial({ color: isNami ? '#bfdfff' : '#f7e2c3', side: T.DoubleSide })
   if (isNami) trim.name = 'Nami reflector'
   const inside = new T.MeshLambertMaterial({ color: '#303746', side: T.DoubleSide })
   const line = markJunctions(track, strip)
-  for (const section of roadSections(track)) {
+  for (const section of splitStreets(track, roadSections(track))) {
     const { start, end, route, edge, cut, divider } = section
     const lido = track.id === 'lido' && !route
     const length = route ? cut.length : end - start
     const depth = lido ? -27 : -1.17
     const mesh = (mat, left, right, h1, h2, size = 8, step = 1.72, road = false) =>
       strip(mat, left, right, h1, h2, start, end, Math.max(1, Math.round(length / size)), step, route, road)
-    mesh(asphalt, edge(-1), edge(1), 0, 0, 18, 1.2, true)
+    mesh(pavement(section.surface), edge(-1), edge(1), 0, 0, 18, 1.2, true)
     if (!lido) mesh(inside, edge(-1, 0.53), edge(1, 0.53), depth, depth, 1, 2.4)
     for (const side of [-1, 1]) {
       const x = d => edge(side, d)

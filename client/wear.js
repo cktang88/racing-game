@@ -18,8 +18,8 @@ export function verge(id) {
 
 // A single additional sample for colour, roughness and the bank of loose
 // material against each kerb. See the corresponding nodes in webgpu.js.
-export function roadWear(mat, track, loader) {
-  mat.wearMap = loader.load('/road/' + track.id + '-wear.webp')
+export function roadWear(mat, track, loader, shared) {
+  mat.wearMap = shared ?? loader.load('/road/' + track.id + '-wear.webp')
   mat.wearMap.anisotropy = 4
   mat.verge = verge(track.id)
   mat.customProgramCacheKey = () => 'asphalt-wear'

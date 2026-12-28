@@ -1,0 +1,113 @@
+// Stations follow the race spline. Branches have their own deck all the
+// way between expansion joints. The renderer and tyre mixer use the same
+// boundaries, including where the last straight wraps around the grid.
+const streets = {
+  lido: [
+    [0, 'grid'],
+    [184, 'cliff'],
+    [438, 'quay'],
+    [644, 'town'],
+    [806, 'cliff'],
+    [1032, 'town'],
+    [1227, 'quay'],
+    [1346, 'regatta'],
+    [1534, 'grid']
+  ],
+  caldera: [
+    [0, 'grid'],
+    [184, 'works'],
+    [476, 'wash'],
+    [666, 'ridge'],
+    [832, 'ore'],
+    [1030, 'works'],
+    [1252, 'salt'],
+    [1406, 'ridge'],
+    [1520, 'wash'],
+    [1746, 'trestle'],
+    [1850, 'grid']
+  ],
+  nami: [
+    [0, 'grid'],
+    [203, 'yard'],
+    [502, 'avenue'],
+    [684, 'underpass'],
+    [786, 'arcade'],
+    [960, 'avenue'],
+    [1084, 'arcade'],
+    [1234, 'wharf'],
+    [1384, 'grid']
+  ]
+}
+const branches = {
+  lido: ['tide', 'pontoon'],
+  caldera: ['mine', 'highline'],
+  nami: ['containers', 'skyway']
+}
+export const districts = {
+  grid: { surface: 'asphalt', rail: 0 },
+  cliff: { surface: 'slab', rail: 1 },
+  quay: { surface: 'quayside', rail: 2 },
+  town: { surface: 'piazza', rail: 3 },
+  tide: { surface: 'pier', rail: 1 },
+  pontoon: { surface: 'pier', rail: 2 },
+  regatta: { surface: 'asphalt', rail: 2 },
+  works: { surface: 'foundry', rail: 1 },
+  wash: { surface: 'hardpan', rail: 3 },
+  ridge: { surface: 'asphalt', rail: 0 },
+  ore: { surface: 'foundry', rail: 1 },
+  mine: { surface: 'steel', rail: 1 },
+  highline: { surface: 'slab', rail: 2 },
+  salt: { surface: 'slab', rail: 2 },
+  trestle: { surface: 'steel', rail: 1 },
+  yard: { surface: 'dock', rail: 1 },
+  containers: { surface: 'steel', rail: 1 },
+  avenue: { surface: 'asphalt', rail: 2 },
+  underpass: { surface: 'steel', rail: 3 },
+  arcade: { surface: 'brick', rail: 3 },
+  skyway: { surface: 'sky', rail: 2 },
+  wharf: { surface: 'dock', rail: 1 }
+}
+export function district(id, s, route) {
+  if (route) return branches[id][route - 1]
+  const changes = streets[id]
+  let i = changes.length - 1
+  while (i > 0 && s < changes[i][0]) i--
+  return changes[i][1]
+}
+export function surfaceAt(track, s, route) {
+  return districts[district(track.id, track.local(s), route)].surface
+}
+export function splitStreets(track, sections) {
+  const intervals = []
+  for (const span of sections) {
+    let start = span.start
+    const add = end => {
+      const id = district(track.id, (start + end) / 2, span.route)
+      intervals.push({ ...span, start, end, id, ...districts[id] })
+      start = end
+    }
+    if (!span.route) for (const [s] of streets[track.id]) if (s > start && s < span.end) add(s)
+    add(span.end)
+  }
+  return intervals
+}
+
+// Tiled survey patches. Keep true scale on both the primary spline and
+// the shorter inner road. Three channels share exactly the same UVs.
+export const scans = {
+  slab: 'cracked_concrete_02',
+  piazza: 'patterned_cobblestone',
+  quayside: 'cobblestone_pavement',
+  pier: 'dark_wooden_planks',
+  steel: 'metal_plate_02',
+  hardpan: 'road_damaged_2',
+  foundry: 'hangar_concrete_floor',
+  dock: 'chipped_concrete',
+  brick: 'red_sandstone_pavement',
+  sky: 'dirty_concrete'
+}
+export function tilesFor(id) {
+  const names = [...streets[id].map(change => change[1]), ...branches[id]]
+  return [...new Set(names.map(key => districts[key].surface))].filter(tile => tile !== 'asphalt')
+}
+export const scanPath = (name, part) => '/road/sections/' + name + '-' + part + '.webp'

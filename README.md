@@ -100,4 +100,4 @@ Read the [adversarial review](docs/validation.md), [driving results](docs/drivin
 
 ## Credits
 
-The course, vehicles, instrument graphics and liveries were built for Turbolido. The [coastal panorama](docs/lido.md) combines our harbour, island height field and a CC0 sky by Greg Zaal and Jarod Guest. The Sound plugin generated *Lido Days*, *Sunbreak*, *Nightshift*, *Cinder* and the engine recording. [Road maps](docs/pavement.md) use CC0 scans by Dimitrios Savva. The client uses Three.js and Barlow / Barlow Condensed. [Third-party notices](public/third-party.txt).
+The course, vehicles, instrument graphics and liveries were built for Turbolido. The [coastal panorama](docs/lido.md) combines our harbour, island height field and a CC0 sky by Greg Zaal and Jarod Guest. The Sound plugin generated *Lido Days*, *Sunbreak*, *Nightshift*, *Cinder* and the engine recording. [Road maps](docs/pavement.md) use credited CC0 scans from Poly Haven. The client uses Three.js and Barlow / Barlow Condensed. [Third-party notices](public/third-party.txt).

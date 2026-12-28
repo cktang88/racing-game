@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { scanPath } from './districts.js'
 import { roadWear } from './wear.js'
 import { texture } from './textures.js'
 import { wetGrain } from './wet-surface.js'
@@ -130,4 +131,63 @@ export function pavement(track, light, loader = new T.TextureLoader()) {
     track,
     loader
   )
+}
+
+// Each surface is one indexed batch. These are the measured tile counts
+// per 18 m, colour multipliers in linear light, roughness, metalness and
+// tangent-space relief. Worn steel and ochre pavers reflect the same sky
+// as the wet lanes. The original tyre atlas spans every transition.
+const materials = {
+  slab: [7, [1.16, 1.34, 1.52], 0.73, 0.025, 0.86],
+  piazza: [5, [1.85, 1.53, 1.24], 0.77, 0.025, 0.8],
+  quayside: [6, [0.72, 0.85, 1.06], 0.75, 0.028, 1.34],
+  pier: [7, [1.66, 1.17, 0.84], 1.05, 0.06, 1.32],
+  hardpan: [6, [2.03, 1.94, 1.93], 0.99, 0.01, 0.88],
+  steel: [7, [0.95, 1.02, 1.1], 0.83, 0.53, 1.76],
+  foundry: [6, [1.61, 1.49, 1.42], 0.93, 0.14, 1.33],
+  dock: [5, [0.245, 0.273, 0.356], 0.87, 0.08, 0.77],
+  sky: [5, [0.19, 0.26, 0.41], 0.82, 0.08, 0.92],
+  brick: [5, [0.44, 0.31, 0.42], 0.84, 0.04, 0.93]
+}
+export function paving(track, light, loader) {
+  const wet = track.id === 'nami'
+  const ash = pavement(track, light, loader)
+  const table = new Map([['asphalt', ash]])
+  return function material(name) {
+    if (table.has(name)) return table.get(name)
+    const [repeat, albedo, roughness, metalness, relief] = materials[name]
+    function tile(part) {
+      const tex = loader.load(scanPath(name, part))
+      tex.wrapS = tex.wrapT = T.RepeatWrapping
+      tex.repeat.set(repeat, repeat)
+      tex.anisotropy = light ? 1 : 4
+      return tex
+    }
+    const map = tile('diff')
+    map.colorSpace = T.SRGBColorSpace
+    const base = { map, color: new T.Color(...albedo), vertexColors: true }
+    let mat
+    if (light && !wet) mat = new T.MeshLambertMaterial(base)
+    else {
+      const packed = tile('orm')
+      mat = new T.MeshStandardMaterial({
+        ...base,
+        name: wet ? 'Wet asphalt' : 'Road deck',
+        roughness,
+        metalness,
+        aoMap: packed,
+        aoMapIntensity: 0.75,
+        roughnessMap: wet ? ash.roughnessMap : packed,
+        normalMap: tile('normal'),
+        normalScale: new T.Vector2(relief, relief),
+        envMapIntensity: wet ? 0.29 : 0.77
+      })
+    }
+    if (wet && name === 'steel') mat.color.multiplyScalar(0.38)
+    if (track.id === 'caldera' && name === 'slab') mat.color.multiply(new T.Color(1.4, 1.41, 1.38))
+    mat.userData.deck = name
+    roadWear(mat, track, loader, ash.wearMap)
+    table.set(name, mat)
+    return mat
+  }
 }

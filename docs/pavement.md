@@ -48,3 +48,24 @@ Each shortcut matches the transverse position and phase of the main lane's aspha
 
 - [Gdańsk](https://commons.wikimedia.org/wiki/File:Gda%C5%84sk_Zaspa_-_road_junction_%28ubt%29.jpg) shows taper and wear. [Arkansas](https://commons.wikimedia.org/wiki/File:040i_ar_exit_241a.jpg) shows the white lines opening at a fork. [Connecticut](https://commons.wikimedia.org/wiki/File:Exit_Gore_in_Connecticut.png) shows nested hatching from far away.
 - [Verona interchange](https://commons.wikimedia.org/wiki/File:Crash_Cushion_System.png) shows the two reflective triangles and layered orange rails. [San Bruno](https://commons.wikimedia.org/wiki/File:Impact_attenuator%2C_San_Bruno_3.jpg) shows the ribs, top crossbars and anchors. [Sacrificial barrels](https://commons.wikimedia.org/wiki/File:FitchBarrels2008.jpg) and a [mobile unit](https://commons.wikimedia.org/wiki/File:Impact_Attenuator_In_Auckland.jpg) were also reviewed. These are references only. The model, lights and procedural paint are original.
+
+## Districts and alternate roads
+
+The decks use [CC0 scans from Poly Haven](https://polyhaven.com/license). Each row links to the source asset. The files in `public/road/sections` come from the 1K JPEG diffuse, arm and OpenGL normal maps.
+
+| Deck | Asset | Artist |
+| --- | --- | --- |
+| slab | [Cracked Concrete 02](https://polyhaven.com/a/cracked_concrete_02) | Charlotte Baglioni |
+| piazza | [Patterned Cobblestone](https://polyhaven.com/a/patterned_cobblestone) | Rob Tuytel |
+| quayside | [Cobblestone Pavement](https://polyhaven.com/a/cobblestone_pavement) | Charlotte Baglioni |
+| pier | [Dark Wooden Planks](https://polyhaven.com/a/dark_wooden_planks) | Amal Kumar |
+| steel | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) | Rob Tuytel |
+| hardpan | [Road Damaged 2](https://polyhaven.com/a/road_damaged_2) | Dimitrios Savva |
+| foundry | [Hangar Concrete Floor](https://polyhaven.com/a/hangar_concrete_floor) | Dimitrios Savva |
+| dock | [Chipped Concrete](https://polyhaven.com/a/chipped_concrete) | Amal Kumar |
+| brick | [Red Sandstone Pavement](https://polyhaven.com/a/red_sandstone_pavement) | Amal Kumar |
+| sky | [Dirty Concrete](https://polyhaven.com/a/dirty_concrete) | Rob Tuytel |
+
+To rebuild them, use the asset identifiers in `client/districts.js` and get the JPEGs from `https://api.polyhaven.com/files/<asset>`. Save the three maps as `<asset>_Diffuse.jpg`, `<asset>_arm.jpg` and `<asset>_nor_gl.jpg` in one directory. Run `node scripts/bake-surfaces.mjs /path/to/directory` with ImageMagick 7, then `node scripts/bake-starters.mjs`.
+
+Each material has a single mesh per circuit. All three tile layers follow the distance travelled on that road, including the inside shortcuts. The unique tyre marks use race distance instead, so lighting and rubber stay in place over district boundaries. Nami retains the wet road film and the underlying drain pattern across surfaces.
