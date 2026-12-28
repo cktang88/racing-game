@@ -211,20 +211,3 @@ export function kit(m, aero, detailed) {
     paddle(m, s, detailed, aero === 'fin')
   }
 }
-
-// Place the high wing above the roof instead of the short rear deck.
-// The trike has a shorter rear window and a tapered hatch.
-export function mount(frame, aero, trike) {
-  if (aero === 'wing') {
-    if (trike) {
-      frame.scale.set(0.72, 0.584, 0.543)
-      frame.position.set(0, 0.927, 0.281)
-    } else {
-      frame.scale.set(1, 0.724, 0.75)
-      frame.position.set(0, 0.766, 0.128)
-    }
-  } else if (trike) {
-    frame.scale.set(0.69, 0.565, 0.745)
-    frame.position.set(0, 0.715, 0.153)
-  }
-}

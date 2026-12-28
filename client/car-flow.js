@@ -524,12 +524,6 @@ export const flow = {
   stern: 0.131,
   square: true,
   body,
-  mount(frame, aero, trike) {
-    // Match the shortened tail exactly on the three-wheel conversion.
-    if (!trike) return
-    frame.scale.set(0.69, 0.565, 0.745)
-    frame.position.set(0, 0.715, 0.153)
-  },
   apron,
   spokes,
   aero: blades,

@@ -1,8 +1,9 @@
-import { Color } from 'three'
+import { Color, MathUtils } from 'three'
+import { tail as trikeTail, taper, tailY, tailZ, tailX, aeroMount } from './trike.js'
 import { rearRubber } from './impact-skids.js'
 import { coachwork, exhaustFor, lampsFor } from './coachwork.js'
 
-const { sin, cos, min, max, abs } = Math
+const { sin, cos, max, abs } = Math
 
 // At the angle of the chase camera, the mirror shows the undertray, sill,
 // wheel contact patches and the back of the car. Build those sections once
@@ -21,12 +22,12 @@ function vehicle(car) {
   const rise = high ? 0.31 : hover ? 0.289 : 0
   const body = coachwork[car.model] || coachwork.pack
   const [lampHeight, lampDepth] = lampsFor(car.model)
-  const rear = trike ? 0.153 + lampDepth * 0.745 : lampDepth
-  const lamp = trike ? 0.715 + lampHeight * 0.565 : lampHeight + rise
-  const half = trike ? 0.66 : 1
+  const rear = trike ? tailZ(lampDepth) : lampDepth
+  const lamp = trike ? tailY(lampHeight) : lampHeight + rise
+  const half = trike ? trikeTail.width : 1
   const coupe = car.model === 'flow'
   const interceptor = car.model === 'pursuit'
-  const tail = trike ? 0.795 : 0.184 + rise
+  const tail = trike ? tailY(0.15) : 0.184 + rise
   const edge = 0.926 * half
   const blade = car.aero === 'wing'
   const fin = car.aero === 'fin'
@@ -34,10 +35,17 @@ function vehicle(car) {
     const wing = body.shadowWing?.[car.aero]
     const height = wing?.[0] ?? (blade ? 1.91 : fin ? 1.39 : coupe ? 1.465 : 1.21)
     const span = wing?.[1] ?? (blade ? 1.247 : coupe ? 1.11 : 0.981)
-    const roofMount = body.mount != null
-    const h = trike ? (roofMount ? 0.715 + 0.565 * height : 0.495 + height * 0.77) : height + rise
-    const w = span * (trike ? (roofMount ? 0.69 : 0.793) : 1)
-    const z = rear - (wing ? wing[2] * (trike ? 0.745 : 1) : 0.153)
+    const mount = aeroMount(body, car.aero, trike)
+    // The wagon's high wing coordinates in shadowWing include its road mount.
+    const base = trike && body.roofWing && blade ? aeroMount(body, car.aero, false) : null
+    const h = trike
+      ? mount.rise + mount.height * ((height - (base?.rise ?? 0)) / (base?.height ?? 1))
+      : height + rise
+    const w = span * (trike ? mount.width : 1)
+    const depth = lampDepth - (wing?.[2] ?? 0.153)
+    const z = trike
+      ? mount.offset + mount.length * ((depth - (base?.offset ?? 0)) / (base?.length ?? 1))
+      : depth
     if (!fin) strip(pair(w, h - 0.095, z - 0.09), pair(w, h + 0.054, z + 0.08), 0.095)
     for (const sign of [-1, 1]) {
       const x = sign * w * (fin ? 0.94 : 0.46)
@@ -55,9 +63,10 @@ function vehicle(car) {
     }
   }
   if (body.roof) {
-    const crown = body.roof.reduce((a, b) => a[1] > b[1] ? a : b)
+    const crown = body.roof.reduce((a, b) => (a[1] > b[1] ? a : b))
     const [z, h, , w] = body.roof.at(-1)
-    const base = pair(w * half, trike ? 0.715 + h * 0.565 : h + rise, trike ? 0.153 + z * 0.745 : z)
+    const t = trike ? taper(z) : 0
+    const base = pair(tailX(w, t), MathUtils.lerp(h, tailY(h), t) + rise, trike ? tailZ(z) : z)
     strip(base, pair(crown[2], crown[1] + rise, crown[0]), 0.032)
   } else strip(pair(edge * 0.79, 0.96 + rise, 0.89), pair(0.57, 1.277 + rise, 0.35), 0.032)
   const shape = body.profile
@@ -65,12 +74,12 @@ function vehicle(car) {
     let prev
     for (const index of [0, 4, 7, shape.length - 4, shape.length - 1]) {
       const [z, w, , top] = shape[index]
-      const dz = trike && z > 0.6 ? z - (z - 0.6) * 0.255 : z
-      const ratio = trike ? min(1, max(0, (z - 0.49) / 1.461)) : 0
-      const x = side * w * (1 - 0.34 * ratio)
+      const dz = trike ? tailZ(z) : z
+      const t = trike ? taper(z) : 0
+      const x = side * tailX(w, t)
       const now = [
-        [x * 0.95, 0.183 + rise + 0.61 * ratio, dz],
-        [x, top + rise + 0.317 * ratio, dz]
+        [x * 0.95, MathUtils.lerp(0.183, tailY(0.183), t) + rise, dz],
+        [x, MathUtils.lerp(top, tailY(top), t) + rise, dz]
       ]
       if (prev) strip(prev, now, side > 0 ? 0.26 : 0.18)
       prev = now
@@ -100,8 +109,8 @@ function vehicle(car) {
     )
     for (const u of pipes.banks) {
       const d = u * side * half
-      const y = trike ? 0.715 + pipes.y * 0.565 : pipes.y + rise
-      const z = trike ? 0.153 + pipes.z * 0.745 : pipes.z
+      const y = trike ? tailY(pipes.y) : pipes.y + rise
+      const z = trike ? tailZ(pipes.z) : pipes.z
       const r = 0.059 * pipes.width * half
       strip(
         [

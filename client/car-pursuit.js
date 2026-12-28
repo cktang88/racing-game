@@ -592,11 +592,7 @@ export const pursuit = {
   printHeight: 0.404,
   decal: 'check',
   spokes: forged,
-  mount(assembly, _aero, trike) {
-    if (!trike) return
-    assembly.scale.set(0.66, 0.565, 0.745)
-    assembly.position.set(0, 0.715, 0.153)
-  },
+  trikeSpan: 0.66,
   shadowWing: { sport: [1.211, 0.984, 0.239], fin: [1.537, 1.013, 0.232] },
   outlet,
   body,

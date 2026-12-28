@@ -1113,13 +1113,6 @@ function fins(m, s, detailed) {
     }
 }
 
-function mount(frame, aero, trike) {
-  if (trike && aero !== 'wing') {
-    frame.scale.set(0.668, 0.565, 0.745)
-    frame.position.set(0, 0.715, 0.153)
-  }
-}
-
 function body(m, s, detailed, skin) {
   cabinGlass(m, s, detailed)
   sidePanels(m, s, detailed)
@@ -1137,7 +1130,7 @@ export const pack = {
   apron,
   body,
   aero,
-  mount,
+  trikeSpan: 0.668,
   spokes,
   printHeight: 0.535,
   decal: 'seven',

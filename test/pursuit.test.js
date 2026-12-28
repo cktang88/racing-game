@@ -79,7 +79,8 @@ test('Falco jets centre on recessed bores, the plate clears its lip and the wing
         // The outer edge of the central wheel's mudguard sits under
         // the diffuser. A fourth pair of fins here would cut into it.
         for (const x of [-0.174, 0.174])
-          for (const z of [1.84, 1.86, 1.88]) {
+          for (const local of [2.264, 2.291, 2.318]) {
+            const z = tail.localToWorld(new Vector3(0, 0, local)).z
             ray.set(new Vector3(x, 0.45, z), new Vector3(0, 1, 0))
             const body = ray.intersectObjects(shell, false)[0]
             const top = 0.399 + Math.sqrt(0.46 ** 2 - (z - 2.05) ** 2)

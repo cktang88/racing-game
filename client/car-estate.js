@@ -17,7 +17,7 @@ import {
 } from './car-curves.js'
 import { interior } from './car-interior.js'
 import { cinque } from './car-estate-wheel.js'
-import { kit, mount } from './car-estate-aero.js'
+import { kit } from './car-estate-aero.js'
 import { tail, outlet, apron } from './car-estate-tail.js'
 import { valance } from './car-estate-face.js'
 import { MathUtils } from 'three'
@@ -308,7 +308,7 @@ export const estate = {
   body,
   spokes: cinque,
   aero: kit,
-  mount,
+  roofWing: true,
   printHeight: 0.496,
   decal: 'seven',
   stripes: [

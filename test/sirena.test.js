@@ -92,12 +92,13 @@ test('all four Sirena boost jets exit inside rolled metal lips on standard and r
   for (const full of [true, false])
     for (const chassis of ['street', 'trike']) {
       const car = build(full, chassis)
-      const trike = chassis === 'trike'
+      const tail = car.getObjectByName('Afterburner').parent
       const shell = car.userData.cabin.children.filter(o => o.isMesh && !o.material.transparent)
       const depth = (x, h) => {
-        ray.ray.origin.set(trike ? 0.66 * x : x, trike ? 0.715 + 0.565 * h : h, 3)
-        const hit = ray.intersectObjects(shell, false)[0]?.point.z
-        return trike ? (hit - 0.153) / 0.745 : hit
+        ray.ray.origin.copy(tail.localToWorld(new Vector3(x, h, 3)))
+        const hit = ray.intersectObjects(shell, false)[0]
+        assert.ok(hit)
+        return tail.worldToLocal(hit.point).z
       }
       for (const side of [-1, 1])
         for (const bank of banks) {

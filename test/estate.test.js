@@ -101,20 +101,18 @@ test('wet traffic reflects the same nozzle centres as each car, including shorte
       jets.length = 0
       reflect(pond, 0, car, [car])
       const { banks, y, z } = exhaustFor(model)
-      const trike = chassis === 'trike'
-      const rise = chassis === 'lift' ? 0.31 : chassis === 'hover' ? 0.289 : 0
+      const rendered = createCar('#eeeeee', false, model, chassis, 'sport')
+      rendered.updateMatrixWorld()
+      const tail = rendered.getObjectByName('Afterburner').parent
       assert.equal(jets.length, banks.length * 2)
       for (const x of banks)
         for (const s of [-1, 1]) {
-          const q = new Vector3(
-            s * x * (trike ? 0.66 : 1),
-            trike ? 0.715 + 0.565 * y : y + rise,
-            trike ? 0.153 + 0.745 * z : z
-          )
+          const q = tail.localToWorld(new Vector3(s * x, y, z))
           assert.ok(
             jets.some(p => p.distanceTo(q) < 0.003),
             model + ' ' + chassis
           )
         }
+      rendered.userData.dispose()
     }
 })

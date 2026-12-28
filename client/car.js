@@ -1,3 +1,4 @@
+import { aeroMount, fitTail, taper, tailX, tailY, tailZ } from './trike.js'
 import { emblem } from './car-badges.js'
 import { coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
@@ -668,8 +669,8 @@ function narrowTail(mesh) {
     const x = pos.getX(i),
       y = pos.getY(i),
       z = pos.getZ(i)
-    const t = THREE.MathUtils.smoothstep(z, 0.49, 1.951)
-    pos.setXYZ(i, x * (1 - 0.34 * t), mix(y, 0.715 + 0.565 * y, t), z - Math.max(0, z - 0.6) * 0.255)
+    const t = taper(z)
+    pos.setXYZ(i, tailX(x, t), mix(y, tailY(y), t), tailZ(z))
   }
 }
 
@@ -1677,12 +1678,13 @@ export function createCar(
   car.add(cabin)
   cabin.position.y = lift
   cabin.add(rearWing, tail)
-  if (trike) {
-    rearWing.scale.set(0.793, 0.77, 0.745)
-    rearWing.position.set(0, 0.495, 0.153)
-    tail.scale.set(0.66, 0.565, 0.745)
-    tail.position.set(0, 0.715, 0.153)
+  if (trike) fitTail(tail)
+  const mount = aeroMount(coachwork[modelId], aero, trike)
+  if (mount) {
+    rearWing.scale.set(mount.width, mount.height, mount.length)
+    rearWing.position.set(0, mount.rise, mount.offset)
   }
+
   const wheels = []
   let uprights
   function assemble(target, parts, wrapped = false) {
@@ -1704,7 +1706,6 @@ export function createCar(
   }
   assemble(cabin, data.body, true)
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
-  coachwork[modelId].mount?.(rearWing, aero, trike)
   assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing), true)
   assemble(hover ? cabin : car, frame.body)
   if (!detailed) car.userData.shell = { body: data.body, id: modelId, trike }

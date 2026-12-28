@@ -1,3 +1,4 @@
+import { tail as trikeTail, tailY, tailZ } from './trike.js'
 import * as T from 'three'
 import { CUT_WIDTH, CUT_CENTER } from '../shared/track.js'
 import { pool, wetGrain } from './wet-surface.js'
@@ -332,10 +333,10 @@ export function wetReflections(group, track, software) {
       )
     const datum = p.y + 0.035 + (c.lift || 0)
     const [lamp, tail] = lampsFor(c.model)
-    const rear = trike ? 0.153 + tail * 0.745 : tail,
-      height = trike ? 0.715 + lamp * 0.565 : lamp + lift
+    const rear = trike ? tailZ(tail) : tail,
+      height = trike ? tailY(lamp) : lamp + lift
     const back = rear * cp + height * sp,
-      wide = trike ? 0.44 : 0.66
+      wide = 0.66 * (trike ? trikeTail.width : 1)
     const x = p.x - v * back,
       y = datum + height * cp - rear * sp,
       z = p.z + u * back
@@ -344,10 +345,10 @@ export function wetReflections(group, track, software) {
     }
     if (c.boosting) {
       const nozzle = exhaustFor(c.model)
-      const longitudinal = trike ? 0.153 + nozzle.z * 0.745 : nozzle.z
-      const vertical = trike ? 0.715 + nozzle.y * 0.565 : nozzle.y + lift
+      const longitudinal = trike ? tailZ(nozzle.z) : nozzle.z
+      const vertical = trike ? tailY(nozzle.y) : nozzle.y + lift
       const depth = longitudinal * cp + vertical * sp
-      const span = (nozzle.banks[0] + nozzle.banks.at(-1)) * (trike ? 0.33 : 0.5)
+      const span = (nozzle.banks[0] + nozzle.banks.at(-1)) * 0.5 * (trike ? trikeTail.width : 1)
       const h = datum + vertical * cp - longitudinal * sp
       for (let sign = -1; sign <= 1; sign += 2) {
         project(

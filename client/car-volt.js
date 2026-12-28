@@ -1316,6 +1316,8 @@ export const volt = {
     plate: [0.533, 2.302],
     glow: [0.82, 2.346]
   },
+  // The front of each fin seats on the sloping part of the trike taper.
+  trikeInset: { fin: 0.025 },
   decal: 'none',
   spokes: turbines,
   shadowWing: { sport: [1.123, 0.885, 0.166], fin: [1.483, 0.952, 0.268] },
