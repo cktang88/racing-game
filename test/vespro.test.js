@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Raycaster, Vector3 } from 'three'
 import { createCar } from '../client/car.js'
+import { exhaustFor } from '../client/coachwork.js'
 
 const brush = new Proxy({}, { get: () => () => brush })
 globalThis.document = { createElement: () => ({ getContext: () => brush }) }
@@ -204,8 +205,17 @@ test('both centre pipes have open throats and the two brake guides stay in front
         ray.ray.origin.set(s * x, y, 3)
         return ray.intersectObjects(rear, false)[0]?.point.z
       }
-      const lip = depth(0.112, 0.331)
-      assert.ok(lip > 2.365, [full, s, lip].join(' '))
+      for (const x of [0.845, 0.863, 0.882])
+        for (const y of [0.207, 0.251, 0.3]) {
+          ray.ray.origin.set(s * x, y, 3)
+          const beam = ray.intersectObjects(rear, false)[0]
+          assert.ok(
+            beam?.object && beam.object !== body && beam.point.z > 2.06,
+            [full, s, x, y, beam?.point.z].join(' ')
+          )
+        }
+      const lip = depth(0.112, 0.325)
+      assert.ok(Math.abs(lip - exhaustFor('pack').z) < 0.011, [full, s, lip].join(' '))
       for (const x of [0.094, 0.121, 0.139]) {
         const inner = depth(x, 0.252)
         assert.ok(lip - inner > 0.068, [s, x, lip, inner].join(' '))

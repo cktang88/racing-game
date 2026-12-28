@@ -21,9 +21,9 @@ const { PI, sin, cos, abs } = Math
 export const outlet = {
   banks: [0.112],
   y: 0.252,
-  z: 2.375,
-  width: 1.12,
-  height: 1.105,
+  z: 2.354,
+  width: 1.016,
+  height: 1.018,
   plate: [0.52, 2.326],
   glow: [0.803, 2.341]
 }
@@ -159,8 +159,8 @@ export function tail(m, s, detailed, row) {
       r.at(-1),
       t(h - 0.003, -0.006, 0.033),
       t(h - 0.017, -0.004, 0.036),
-      t(0.304 + 0.037 * f, -0.052, 0.048),
-      t(0.198 + 0.016 * f, -0.063, 0.052),
+      t(0.304 + 0.037 * f, -0.052 + 0.022 * e, 0.048),
+      t(0.198 + 0.016 * f, -0.063 + 0.027 * e, 0.052),
       t(0.139 + 0.022 * f, 0.01, 0.054),
       t(0.116 + 0.031 * f, -0.004, 0.062),
       t(0.147, -0.134, 0.062)
@@ -171,14 +171,21 @@ export function tail(m, s, detailed, row) {
   const fillet = range(detailed ? 6 : 3, 1 / 6, 1).map(u =>
     anchor.map((v, i) => {
       const [x, y, z] = blends(seam[i], v, u)
-      return [x + s * sin(u * PI) * 0.016, y, z + 0.006 * sin(u * PI)]
+      return [x + s * sin(u * PI) * 0.017, y, z + 0.019 * sin(u * PI)]
     })
   )
   const surround = [...bumper, ...fillet, ...range(detailed ? 14 : 7, 0.96, 0).map(corner)]
-  m.patch('weave', surround)
+  m.patch(
+    'weave',
+    surround.map(r => r.slice(0, 3))
+  )
+  m.patch(
+    'weave',
+    surround.map(r => r.slice(5))
+  )
   m.patch(
     'trim',
-    surround.map(r => r.slice(2, 6).map(([x, y, z]) => [x + s * 0.001 * edge(abs(x)), y, z + 0.001])),
+    surround.map(r => r.slice(2, 6)),
     deep
   )
   // Split airflow around a central pair of low exhausts. The shadow
@@ -262,7 +269,10 @@ export function tail(m, s, detailed, row) {
       p(0.149, 0.005)
     ]
   })
-  m.patch('weave', lip)
+  m.patch(
+    'weave',
+    lip.map(row => row.slice(0, 5))
+  )
   m.patch(
     'trim',
     lip.map(row => row.slice(4)),
@@ -463,36 +473,45 @@ function script(m) {
 export function apron(m, detailed) {
   for (const s of [-1, 1]) {
     const p = (x, h, z) => [s * x, h, z]
-    for (const x of [0.239, 0.374, 0.519, 0.664, 0.797]) {
-      const z = 2.377 - 0.263 * x ** 3.6
-      const y = 0.073 + 0.047 * x
+    // A curved edge finishes the tray. Three short fences each side
+    // emerge from the shadow below it, then tuck in at the road.
+    const rail = range(detailed ? 26 : 12, 0.204, 0.829).map(x => {
+      const a = MathUtils.smoothstep(x, 0.606, 0.846)
+      const h = 0.133 + 0.022 * x + 0.016 * a
+      const z = 2.354 - 0.248 * x ** 3.86
+      return [
+        p(x, h + 0.05, z - 0.056),
+        p(x, h + 0.018, z - 0.004),
+        p(x, h + 0.005, z + 0.001),
+        p(x, h - 0.009, z),
+        p(x, h - 0.013, z - 0.017),
+        p(x, h - 0.018, z - 0.145)
+      ]
+    })
+    m.patch('weave', rail)
+    for (const end of [rail[0], rail.at(-1)]) m.patch('trim', [end, end.map(() => end[0])], deep)
+    for (const x of [0.247, 0.469, 0.698]) {
+      const z = 2.352 - 0.252 * x ** 3.82
+      const y = 0.091 + 0.039 * x
       m.solid(
         'weave',
         [
-          p(x, 0.177, z - 0.24),
-          p(x, 0.118, z - 0.22),
-          p(x, y, z),
-          p(x, 0.181, z + 0.014),
-          p(x, 0.29, z - 0.041)
+          p(x, 0.227, z - 0.218),
+          p(x, 0.122, z - 0.24),
+          p(x, y, z - 0.151),
+          p(x, y + 0.006, z - 0.047),
+          p(x, 0.16, z + 0.016),
+          p(x, 0.202, z + 0.018),
+          p(x, 0.314, z - 0.025)
         ],
-        [s * 0.015, 0, 0]
+        [s * 0.012, 0, 0]
       )
-      if (detailed)
-        m.patch(
-          'trim',
-          [0, 0.015].map(u => [
-            p(x + u, y + 0.008, z + 0.002),
-            p(x + u, 0.181, z + 0.016),
-            p(x + u, 0.208, z + 0.001)
-          ]),
-          steel
-        )
     }
     const t = range(detailed ? 42 : 18, 0, tau)
     const pipe = (a, r, z) =>
       p(
-        outlet.banks[0] + r * 0.082 * cos(a),
-        outlet.y + r * 0.081 * sin(a),
+        outlet.banks[0] + r * 0.077 * cos(a),
+        outlet.y + r * 0.076 * sin(a),
         outlet.z + z - 0.004 * r * cos(a)
       )
     const shell = (col, knots) =>
@@ -502,19 +521,19 @@ export function apron(m, detailed) {
         col
       )
     shell(black, [
-      [1.351, -0.139],
-      [1.318, -0.071],
+      [1.427, -0.126],
+      [1.368, -0.048],
       [1.233, -0.051],
       [1.077, -0.059],
       [0, -0.114]
     ])
-    shell(steel, [
+    shell(0x34373c, [
       [1.079, -0.07],
       [1.066, -0.017],
       [1, -0.004],
       [0.927, -0.019]
     ])
-    shell(silver, [
+    shell(0x91a1b2, [
       [1.044, -0.009],
       [1.014, 0.003],
       [0.943, 0.005],

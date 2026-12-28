@@ -22,53 +22,84 @@ export function cooler(m, s, detailed, skin, door) {
       const y = j === top ? skin[i].h - 0.025 : mix(0.417, skin[i].bottom, (j - low) / (width - 1 - low))
       const p = door(z, y)
       const at = idx(i, j) * 3
-      panel.points.splice(at, 3, ...p)
+      for (let k = 0; k < 3; k++) panel.points[at + k] = p[k]
       const shade = Math.min(1, 0.278 + y * 0.995)
-      panel.colors.splice(at, 3, shade, shade, shade)
+      panel.colors.fill(shade, at, at + 3)
     }
   }
   const entries = []
-  const add = (i, j) => {
-    const id = idx(i, j)
-    const t = (skin[i].z - skin[start].z) / (skin[end].z - skin[start].z)
-    const a = 2 * t - 1,
-      b = 2 * (j - top) - 1
-    const u = a * Math.sqrt(1 - 0.382 * b * b)
-    const v = b * Math.sqrt(1 - 0.22 * a * a)
-    const y = 0.587 - 0.13 * v + 0.01 * u
-    const z = 0.821 - 0.044 * v + 0.078 * u - 0.008 * u * v
-    const q = panel.points.slice(id * 3, id * 3 + 3)
-    const q1 = door(mix(z, q[2], 0.6), mix(y, q[1], 0.6), 0.001)
-    const right = MathUtils.smoothstep(u, -1, 0.83)
-    const point = (k, d) => door(mix(z, 0.829, k), mix(y, 0.598, k), 0.011 + d)
-    const seat = point(0.068, -0.004)
-    const lip = [q, q1, point(-0.088, 0.0), point(-0.018, 0.004), seat]
+  const rail = (i, j) => panel.points.slice(idx(i, j) * 3, idx(i, j) * 3 + 3)
+  const add = (u0, v0, q, id) => {
+    const u = u0 * Math.sqrt(1 - 0.5 * v0 * v0)
+    const v = v0 * Math.sqrt(1 - 0.5 * u0 * u0)
+    const y = 0.587 - 0.139 * v + 0.008 * u
+    const z = 0.817 - 0.059 * v + (0.065 - 0.018 * v) * u
+    const point = (k, d) => door(mix(z, 0.824, k), mix(y, 0.589, k), d)
+    const feed = point(-0.11, 0.002)
+    const neck = blends(q, feed, 0.372)
+    neck[0] = mix(neck[0], door(neck[2], neck[1])[0], 0.822)
+    const rise = door(mix(z, q[2], 0.281), mix(y, q[1], 0.281), 0.002)
+    const seat = point(0.056, -0.005)
+    const lip = [q, neck, rise, feed, point(-0.032, 0.004), point(0.019, 0.0015), seat]
+    const right = MathUtils.smoothstep(u, -1, 0.73)
     const cut = [
       seat,
-      point(0.105, -0.011),
-      point(0.125, -0.029),
-      point(0.266, -0.045 - 0.044 * right),
-      point(0.478, -0.09 - 0.036 * right),
-      door(0.84, 0.61, -0.13)
+      point(0.084, -0.009),
+      point(0.115, -0.021),
+      point(0.233, -0.043 - 0.034 * right),
+      point(0.49, -0.092 - 0.037 * right),
+      door(0.826, 0.596, -0.133)
     ]
     entries.push({ id, lip, cut })
   }
-  for (let i = start; i <= end; i++) add(i, top)
-  for (let i = end; i >= start; i--) add(i, low)
-  add(start, top)
+  const side = (i, sign) => {
+    const n = detailed ? 17 : 6
+    const a = rail(i, top),
+      b = rail(i, low)
+    for (let k = 1; k < n; k++) {
+      const t = sign > 0 ? k / n : 1 - k / n
+      add(sign, t * 2 - 1, blends(a, b, t), null)
+    }
+  }
+  // Keep the perimeter on the exact triangles, using finer arcs
+  // around the oval. The turned rim inherits the door's normals.
+  const cross = j => {
+    const step = j === top ? 1 : -1
+    const first = j === top ? start : end
+    const count = detailed ? 4 : 3
+    for (let i = 0; i <= end - start; i++) {
+      const at = first + i * step
+      const endPoint = i === end - start
+      const a = rail(at, j),
+        b = endPoint ? a : rail(at + step, j)
+      for (let k = 0; k < (endPoint ? 1 : count); k++) {
+        const u = k / count
+        const t = (at + step * u - start) / (end - start)
+        add(t * 2 - 1, -step, blends(a, b, u), k === 0 ? idx(at, j) : null)
+      }
+    }
+  }
+  cross(top)
+  side(end, 1)
+  cross(low)
+  side(start, -1)
+  entries.push(entries[0])
   const first = panel.points.length / 3
   m.patch(
     'paint',
     entries.map(p => p.lip),
     carbon,
-    false
+    true
   )
-  entries.forEach(({ id }, i) => m.stitch(id, first + i * 5))
+  const cols = entries[0].lip.length
+  entries.forEach(({ id }, i) => {
+    if (id != null) m.stitch(id, first + i * cols)
+  })
   // Keep the shoulder highlight continuous over the door.
   const deck = panel.lofts.find(l => l.deck === s)
   for (let i = 0; i < skin.length; i++)
     if (skin[i].z >= -1.08 && skin[i].z <= 1.06) m.stitch(idx(i, 0), deck.offset + (i + 1) * deck.width - 1)
-  for (let i = 1; i < 5; i++) m.stitch(first + i, first + (entries.length - 1) * 5 + i)
+  for (let i = 1; i < cols; i++) m.stitch(first + i, first + (entries.length - 1) * cols + i)
   m.patch(
     'weave',
     entries.map(p => p.cut.slice(0, 2))
@@ -85,8 +116,8 @@ export function cooler(m, s, detailed, skin, door) {
   )
   if (!detailed) return
   const blade = range(9, -0.87, 0.87).map(t => {
-    const z = 0.841 + 0.054 * t,
-      y = 0.597 + 0.141 * t
+    const z = 0.837 + 0.061 * t,
+      y = 0.589 + 0.136 * t
     return [
       door(z - 0.009, y, -0.073),
       door(z, y, -0.023),
