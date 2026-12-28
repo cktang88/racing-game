@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { RACE_ITEMS } from '../shared/items.js'
 
 const sizes = [
   [320, 568],
@@ -120,7 +121,7 @@ function setup() {
     hud.message(grid ? '' : 'Hit MMMMMMMMMMMMMM')
   }
   document.body.dataset.motion = 'reduced'
-  update()
+  update('grid')
   window.raceTest = { hud, camera, race, me, update, lift, log, ITEMS, POWERS }
   document.body.offsetHeight
   return document.fonts.ready.then(() => true)
@@ -479,7 +480,34 @@ try {
     })
     await page.goto(server.resolvedUrls.local[0])
     await page.waitForFunction(() => window.modules)
+    const requests = []
+    page.on('request', req => {
+      const path = new URL(req.url()).pathname
+      if (path.startsWith('/items/')) requests.push(path)
+    })
     await page.evaluate(setup)
+    await page.waitForFunction(
+      n =>
+        performance.getEntriesByType('resource').filter(e => new URL(e.name).pathname.startsWith('/items/'))
+          .length >= n,
+      RACE_ITEMS.length
+    )
+    assert.deepEqual(requests.sort(), RACE_ITEMS.map(name => '/items/' + name + '.webp').sort())
+    // No task turn or network round trip between acquiring an item and seeing its art.
+    assert.deepEqual(
+      await page.evaluate(items => {
+        const { hud, race, me, update } = window.raceTest
+        const missing = items.filter(name => {
+          me.item = name
+          hud.update(race, me, 321)
+          const image = document.querySelector('[data-part=itemIcon] img')
+          return !(image?.src.endsWith('/' + name + '.webp') && image.complete && image.naturalWidth)
+        })
+        update()
+        return missing
+      }, RACE_ITEMS),
+      []
+    )
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height })
       const failures = await page.evaluate(inspect, hasTouch)

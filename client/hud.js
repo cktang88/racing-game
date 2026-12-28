@@ -1,7 +1,7 @@
 import { trackFor } from '../shared/track.js'
 import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
-import { itemIcon } from './pickups.js'
+import { instrumentIcons } from './pickups.js'
 import { dial, revCounter } from './instruments.js'
 import { ink } from './power-ink.js'
 import { rearHUD } from './rear-hud.js'
@@ -127,6 +127,7 @@ export function createHUD(root, sound, activate) {
   const rear = rearHUD(hud)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const trait = powerCue()
+  let icons
   // One large target where the power is already shown. Ordinary passive
   // traits never intercept a touch meant for steering or the pause button.
   const switcher = ui.passive
@@ -230,6 +231,7 @@ export function createHUD(root, sound, activate) {
     }
     if (current?.id !== race.track) {
       current = trackFor(race.track)
+      icons ??= instrumentIcons()
       mapTime = -1
       hud.style.setProperty('--shortcut', current.id === 'nami' ? '#ff99d1' : '#b0fa66')
       ui.map.innerHTML = mapSVG(current)
@@ -258,11 +260,12 @@ export function createHUD(root, sound, activate) {
       touch?.toggleAttribute('data-loaded', !!item)
       ui.item.hidden = !item
       if (item) {
-        ui.itemIcon.innerHTML = itemIcon(item)
+        const image = icons(item)
+        ui.itemIcon.replaceChildren(image)
         set(ui.itemName, ITEMS[item].name)
         ui.item.style.setProperty('--item', ITEMS[item].color)
         touch?.style.setProperty('--item', ITEMS[item].color)
-        touch?.style.setProperty('--token', `url('/items/${item}.webp')`)
+        touch?.style.setProperty('--token', `url('${image.src}')`)
         pulse(ui.itemIcon, 1.32, 360)
         pulse(ui.itemKey, 1.35, 340)
       }
