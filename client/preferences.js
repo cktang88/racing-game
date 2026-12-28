@@ -1,5 +1,7 @@
 import { keyboardPreferences } from './keyboard.js'
 
+const buildId = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'local'
+
 const options = {
   quality: { auto: 'Adaptive', speed: 'Performance', ultra: 'Maximum' },
   camera: { chase: 'Chase', close: 'Low', wide: 'Wide' },
@@ -116,7 +118,7 @@ export function preferencesPanel(values, muted, device, renderer) {
           `<button data-setting="${key}" value="${value}" aria-pressed="${selected(key) === value}">${title}</button>`
       )
       .join('')}</div></div>`
-  return `<h2>Settings</h2><section class="race-settings">
+  return `<h2>Settings <small class="build-id">Build ${buildId}</small></h2><section class="race-settings">
     <h3>Sound <button data-act="sound" class="toggle-mix" aria-pressed="${muted}">${muted ? 'Muted · Unmute' : 'Mute all'}</button></h3>
     ${slider('music', 'Music')}${slider('effects', 'Effects')}
     <h3>Presentation <small>${device === 'webgpu' ? 'WebGPU' : 'WebGL 2'}${renderer === 'cpu' ? ' · Software' : ''}</small></h3>

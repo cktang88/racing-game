@@ -42,7 +42,7 @@ const workers = {
 }
 const bundle = await build({
   configFile: false,
-  define: { __EMBEDDED__: 'true' },
+  define: { ...config.define, __EMBEDDED__: 'true' },
   plugins: [workers],
   build: {
     ...config.build,

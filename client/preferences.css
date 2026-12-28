@@ -7,6 +7,13 @@ dialog:is([data-screen='settings'], [data-screen='keyboard']) {
 dialog:is([data-screen='settings'], [data-screen='keyboard']) h2 {
   margin-bottom: 0;
 }
+.build-id {
+  float: right;
+  font: 600 max(12px, 0.38em) / 2 var(--sport);
+  color: #b7cde0;
+  letter-spacing: 0.06em;
+  text-transform: none;
+}
 .race-settings h3,
 .setup-actions,
 .select-setting,

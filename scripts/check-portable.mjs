@@ -4,6 +4,10 @@ import { chromium } from 'playwright-core'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { LAPS } from '../shared/tuning.js'
+import { TRACKS } from '../shared/track.js'
+import { sourceRevision } from './revision.mjs'
+
 const directory = resolve('artifacts/portable')
 const path = directory + '/Turbolido.html'
 const file = process.argv.includes('--file')
@@ -51,7 +55,13 @@ try {
   )
   assert.equal(await page.locator('#loading').isHidden(), true)
   assert.equal(await page.locator('[data-act=multi]').count(), 0)
+  const laps = LAPS + ' laps'
+  assert.ok((await page.locator('.circuit-info').first().textContent()).includes(laps))
   await capture('home')
+  await act('settings')
+  assert.equal(await page.locator('.build-id').textContent(), 'Build ' + sourceRevision().id)
+  await capture('settings')
+  await page.keyboard.press('Escape')
   await act('rivals')
   await capture('roster')
   await page.keyboard.press('Escape')
@@ -64,6 +74,14 @@ try {
   await capture('garage')
   await act('home')
   await act('circuits')
+  assert.equal(await page.locator('.circuit-stats').count(), Object.keys(TRACKS).length)
+  for (const t of Object.values(TRACKS)) {
+    const card = page.locator('[data-track="' + t.id + '"] .circuit-stats')
+    assert.equal(
+      await card.textContent(),
+      LAPS + ' laps · ' + ((LAPS * t.length) / 1000).toFixed(2) + ' km · ' + t.ramps.length + ' ramps'
+    )
+  }
   await capture('tracks')
   await page.locator('[data-track=nami]').click()
   await act('solo')
@@ -71,6 +89,7 @@ try {
   await page.keyboard.down('ArrowUp')
   await page.waitForFunction(() => +document.querySelector('[data-part=speed]').textContent > 110)
   await page.keyboard.up('ArrowUp')
+  assert.equal(await page.locator('.rh-lap').first().textContent(), 'Lap 1/' + LAPS)
   await capture('drive')
   await page.keyboard.press('Escape')
   await page.waitForSelector('#modal[open][data-screen=pause]')

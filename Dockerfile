@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html vite.config.js ./
-COPY scripts/verify-build.mjs ./scripts/
+COPY scripts/verify-build.mjs scripts/revision.mjs ./scripts/
 COPY client ./client
 COPY shared ./shared
 COPY public ./public

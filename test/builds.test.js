@@ -7,6 +7,7 @@ import {
   paintChips,
   readBuild,
   readPortrait,
+  portraitVersion,
   readSlots,
   sameBuild
 } from '../client/builds.js'
@@ -81,13 +82,15 @@ test('ranked handling differences and available colours are consistent with the 
 test('portraits must match a complete current slot and use bounded inline raster data', () => {
   const model = readBuild({ model: 'flow', wheelStyle: 'lace' })
   const image = 'data:image/webp;base64,' + 'abcu'.repeat(54)
-  const raw = JSON.stringify({ model, image })
+  const raw = JSON.stringify({ model, image, version: portraitVersion })
   assert.equal(readPortrait(raw, model), image)
   for (const input of [
     'null',
     0,
     [],
     null,
+    JSON.stringify({ model, image }),
+    JSON.stringify({ model, image, version: portraitVersion - 1 }),
     JSON.stringify({ model }),
     JSON.stringify({ image }),
     raw.replace('flow', 'pack'),

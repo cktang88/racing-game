@@ -57,7 +57,7 @@ export function circuitPicker(current, records = {}) {
         <span class="destination"><span>0${i + 1} &nbsp; / &nbsp; ${t.scene}</span>${selected ? '<b>Selected</b>' : ''}</span>
         <span class="circuit-title"><small>${t.style}</small>
           <strong>${t.name}</strong></span>
-        <span class="circuit-stats">${LAPS} × ${(t.length / 1000).toFixed(2)} km &nbsp; · &nbsp; ${t.ramps.length} ramps</span>
+        <span class="circuit-stats">${LAPS} laps · ${((LAPS * t.length) / 1000).toFixed(2)} km · ${t.ramps.length} ramps</span>
         ${outline(t)}
         <span class="circuit-description">${t.description}</span>
         <span class="shortcuts">

@@ -19,6 +19,10 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). For your first race, choose **Single player → Single race** on Costa Lido. **Tour** is a good starting field. Sport, Pro and Legend raise the pace. **World series** carries your points across all three circuits and saves between rounds.
 
+**Updating an older copy**
+
+Open Settings to see the eight-character build ID. A screen showing two laps predates the current five-lap races. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
+
 For a private race, choose **Multiplayer → Create room** and share the five-character code with friends on the [same server](#race-with-friends). **Quick race** waits up to five seconds and fills open seats with bots.
 
 ## Drive

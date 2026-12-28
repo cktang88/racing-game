@@ -1,4 +1,13 @@
-import { channels, options, readBuild, readSlots, sameBuild, readPortrait, models } from './builds.js'
+import {
+  channels,
+  options,
+  readBuild,
+  readSlots,
+  sameBuild,
+  readPortrait,
+  portraitVersion,
+  models
+} from './builds.js'
 import { initialGarage, lenses, tabs } from './garage-menu.js'
 
 // Only the editable build is stored or restored. Keep race identity, name,
@@ -15,7 +24,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     try {
       const picture = await world.portrait()
       if (model !== slots[i]) return
-      const raw = JSON.stringify({ model, image: picture })
+      const raw = JSON.stringify({ model, image: picture, version: portraitVersion })
       const image = readPortrait(raw, model)
       if (!image) return
       photos[i] = image
