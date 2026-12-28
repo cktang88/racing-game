@@ -53,25 +53,57 @@ export const carValues = [
 // The first ten numbers are always in motion. Fold rank (1–8) and
 // road (0–3) into the flags and omit idle timers and empty inventory.
 // All values retain the server's full precision, including the finish.
-const optional = carValues.slice(12)
-const hasItem = 1 << optional.length
+const hasItem = 1 << (carValues.length - 12)
 const hasTime = hasItem << 1
 const hasTire = hasTime << 1
 const rankShift = carFlags.length
 const roadShift = rankShift + 4
 
+// Named reads avoid probing the car object by 33 different strings per
+// row. The encoder and decoder use the same bit order as the field lists.
 function pack(c) {
   let bits = (c.rank << rankShift) | (c.route << roadShift)
-  for (let i = 0; i < carFlags.length; i++) if (c[carFlags[i]]) bits |= 1 << i
+  if (c.bot) bits |= 1 << 0
+  if (c.boosting) bits |= 1 << 1
+  if (c.drifting) bits |= 1 << 2
+  if (c.braking) bits |= 1 << 3
+  if (c.drafting) bits |= 1 << 4
+  if (c.active) bits |= 1 << 5
+  if (c.onPad) bits |= 1 << 6
+  if (c.muddy) bits |= 1 << 7
+  if (c.rampFlight) bits |= 1 << 8
+  if (c.hopFlight) bits |= 1 << 9
+  if (c.manualBurn) bits |= 1 << 10
+  if (c.boostHeld) bits |= 1 << 11
+  if (c.lifting) bits |= 1 << 12
   const out = [bits, 0, c.s, c.x, c.v, c.vx, c.yaw, c.yawRate, c.lat, c.long, c.steer, c.boost]
   let mask = 0
-  for (let i = 0; i < optional.length; i++) {
-    const value = c[optional[i]]
+  function effect(bit, value) {
     if (value) {
-      mask |= 1 << i
+      mask |= 1 << bit
       out.push(value)
     }
   }
+  effect(0, c.scrape)
+  effect(1, c.crash)
+  effect(2, c.immunity)
+  effect(3, c.hit)
+  effect(4, c.turbo)
+  effect(5, c.shield)
+  effect(6, c.driftTime)
+  effect(7, c.railTime)
+  effect(8, c.phase)
+  effect(9, c.oil)
+  effect(10, c.meter)
+  effect(11, c.powerTimer)
+  effect(12, c.powerCooldown)
+  effect(13, c.vy)
+  effect(14, c.lift)
+  effect(15, c.tilt)
+  effect(16, c.air)
+  effect(17, c.wake)
+  effect(18, c.gate)
+  effect(19, c.gateGuard)
   if (c.item != null) {
     mask |= hasItem
     out.push(c.item)

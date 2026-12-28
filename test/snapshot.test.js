@@ -5,6 +5,23 @@ import { frame } from '../server/rooms.js'
 import { WIRE_VERSION, compactFrame, readFrame, carFlags, carValues } from '../shared/snapshot.js'
 
 const send = packet => JSON.parse(JSON.stringify(packet))
+test('each flag and sparse value occupies its original wire bit by itself', () => {
+  const row = car => compactFrame({ type: 'frame', cars: [car] }).cars[0]
+  for (const [i, key] of carFlags.entries()) {
+    const bits = row({ [key]: true })
+    assert.equal(bits[0], 1 << i, key)
+    assert.equal(bits[1], 0)
+  }
+  const sparse = [...carValues.slice(12), 'item', 'finish', 'tireS']
+  for (const [i, key] of sparse.entries()) {
+    const value = key === 'item' ? 'turbo' : key === 'finish' || key === 'tireS' ? 0 : -0.125
+    const bits = row({ [key]: value })
+    assert.equal(bits[0], 0)
+    assert.equal(bits[1], 1 << i, key)
+    assert.deepEqual(bits.slice(12), [value], key)
+  }
+})
+
 test('compact packets restore each live effect and every precise finish independently', () => {
   const race = createRace([], 'nami')
   const room = { race, ticks: 200, phase: 'race', deadline: 360 }
