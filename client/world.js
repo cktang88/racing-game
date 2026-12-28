@@ -408,7 +408,7 @@ export function createWorld(canvas, gpu) {
       const p = model.userData.sample
       model.userData.update(dt, c.v, c.steer, c.boosting, c.braking)
       animateChassis(model, c, p, dt)
-      particles.tick(c, model, dt)
+      particles.tick(c, model, dt, calm)
       model.userData.field.visible = c.shield > 0
       model.userData.veil.visible = c.phase > 0
       if (mine) {

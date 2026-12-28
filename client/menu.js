@@ -307,7 +307,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
       ]
         .map(([k, v]) => `<div><kbd data-legend="${k}"></kbd> ${v}</div>`)
         .join('')}</div>
-      <p>Arrow keys also work. Enter fires your pickup. Use <b>Settings → Edit race keys</b> to change your keys. Turn into a bend with Drift to charge boost. Straighten when you see <b>Drift charged</b> for a burst. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
+      <p>Arrow keys also work. Enter fires your pickup. Use <b>Settings → Edit race keys</b> to change your keys. Turn into a bend with Drift to charge boost. Straighten at <b>Drift charged</b> for a burst or hold the inside line until the sparks turn gold for the longest boost. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
       <p>Follow cyan strips for speed. Take yellow ramps to clear mud and standing water.</p>
       <p>Equip <b>Shiftgate</b> to swap with the next rival. Stay 7–28 m behind on the same road. Press <b data-legend="swap"></b>, controller <b>Y</b> or tap the lit power badge. Stay aligned through the warning. Defend by changing lanes, shielding or jumping. The last 56 m are safe.</p>
       <p>Gamepad controls use the left stick or D-pad to steer, RT to push and LT to brake. Press A for boost, X to drift and B or a bumper to fire.</p>

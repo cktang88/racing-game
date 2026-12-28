@@ -4,7 +4,7 @@ import * as T from 'three'
 import { impactParticles } from '../client/impact-particles.js'
 import { contactAudio } from '../client/impact-audio.js'
 import { contactClip } from '../client/impact-synthesis.js'
-import { skidMarks } from '../client/impact-skids.js'
+import { skidMarks, rearRubber } from '../client/impact-skids.js'
 import { tireEffects } from '../client/effects.js'
 
 function rig() {
@@ -60,6 +60,33 @@ test('airborne item damage flashes once and resets independently of road impacts
     }
     fx.reset()
     assert.ok(scene.children.every(mesh => !mesh.visible))
+  }
+})
+
+test('slide sparks trail both rear tyres and the trike centre without a distant shower', () => {
+  const { camera, car, model, fx, sparks } = rig()
+  model.userData.gap = 34
+  fx.drift(car, model, 1 / 30, rearRubber('coupe'), 1)
+  fx.render(1 / 30, camera)
+  assert.equal(sparks.count, 0)
+  model.userData.gap = 0
+  for (const chassis of ['coupe', 'six', 'lift', 'trike', 'hover']) {
+    const tyres = rearRubber(chassis)
+    for (const charge of [0.12, 1]) {
+      fx.drift(car, model, 1 / 30, tyres, charge)
+      fx.render(1 / 30, camera)
+      assert.ok(sparks.count >= tyres.x.length && sparks.count % tyres.x.length === 0)
+      for (let i = 0; i < sparks.count; i++) {
+        const p = position(sparks, i).sub(model.position)
+        assert.ok(p.y > 0 && p.y < 0.3 && p.z >= tyres.z)
+        assert.ok(Math.abs(p.x) < 1.7)
+        if (tyres.x.length === 2) assert.equal(Math.sign(p.x), i % 2 ? 1 : -1)
+        const tint = new T.Color()
+        sparks.getColorAt(i, tint)
+        assert.equal(tint.r > tint.b, charge === 1)
+      }
+      fx.reset()
+    }
   }
 })
 

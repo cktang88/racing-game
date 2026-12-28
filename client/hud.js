@@ -1,5 +1,6 @@
 import { raceKeys } from './keyboard.js'
 import { trackFor } from '../shared/track.js'
+import { TUNE, driftBurst } from '../shared/tuning.js'
 import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import { instrumentIcons } from './pickups.js'
@@ -325,6 +326,14 @@ export function createHUD(root, sound, activate) {
     set(ui.energy, Math.floor(me.boost) + '%')
     ui.bar.style.transform = 'scaleX(' + me.boost / 100 + ')'
 
+    const stored = me.drifting ? driftBurst(me.driftTime) : 0
+    const slide = !me.drifting
+      ? ''
+      : me.driftTime < TUNE.driftReady
+        ? 'Drifting'
+        : stored >= TUNE.driftMax
+          ? 'Max drift'
+          : 'Drift charged'
     const status = me.phase
       ? 'Phase ' + seconds(me.phase)
       : me.oil
@@ -339,10 +348,8 @@ export function createHUD(root, sound, activate) {
                 : current.surface
               : me.air
                 ? 'Airborne'
-                : me.drifting
-                  ? me.driftTime >= 0.35
-                    ? 'Drift charged'
-                    : 'Drifting'
+                : slide
+                  ? slide
                   : me.shield
                     ? 'Shield ' + seconds(me.shield)
                     : low
@@ -351,8 +358,10 @@ export function createHUD(root, sound, activate) {
                         ? 'Slipstream'
                         : ''
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || me.muddy || me.oil))
-    ui.status.classList.toggle('rh-slide', status === 'Drifting' || status === 'Drift charged')
-    if (me.drifting) ui.status.style.setProperty('--charge', Math.min(1, me.driftTime / 0.35))
+    const showSlide = slide && status === slide
+    ui.status.classList.toggle('rh-slide', !!showSlide)
+    ui.status.classList.toggle('rh-max', status === 'Max drift')
+    if (showSlide) ui.status.style.setProperty('--charge', stored / TUNE.driftMax)
     // Use the existing status window while the grid is stationary.
     const cue =
       !touchMode.matches && !gas

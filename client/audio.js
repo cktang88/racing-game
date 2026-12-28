@@ -109,11 +109,11 @@ export function createAudio() {
     input.stop(now + duration)
   }
 
-  function play(event) {
+  function play(event, detail) {
     if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
-    const sound = cues.trigger(event)
+    const sound = cues.trigger(event, detail)
     if (sound === 'skip') return
-    stage?.duck(event)
+    if (event !== 'drift' || detail?.burst !== 0) stage?.duck(event)
     const mix = sound === 'layered' ? (accents[event] ?? 0.28) : 1
     const sweep = (type, from, to, duration, gain, delay = 0) =>
       tone(type, from, to, duration, gain * mix, delay)
@@ -159,9 +159,11 @@ export function createAudio() {
       case 'jump':
         sweep('noise', 420, 2350, 0.47, 0.38)
         break
-      case 'drift':
-        sweep('triangle', 290, 910, 0.23, 0.18)
+      case 'drift': {
+        const kick = Math.min(1, (detail?.burst ?? 0.85) / 1.35)
+        sweep('triangle', 245 + kick * 80, 625 + kick * 470, 0.13 + kick * 0.16, 0.085 + kick * 0.12)
         break
+      }
       case 'confirm':
         sweep('noise', 3000, 1500, 0.14, 0.38)
         sweep('sine', 1040, 650, 0.12, 0.23)

@@ -104,3 +104,9 @@ Three nearby cars share a fixed pool. In a grid of eight drivers, steady driving
 - [Fuse Games audio interview](https://www.asoundeffect.com/star-wars-galactic-racer-game-audio/) describes controlled pass effects and giving a hover landing weight. The design here uses independent engine and pressure synthesis.
 
 Only the written descriptions were consulted. The game ships no audio from those reference titles.
+
+## Hearing the difference between two corners
+
+A quick flick used to play exactly the same pin and flutter as a long clean arc. The server and solo simulation now report the seconds of thrust added at release. This takes account of Flow, an existing free burn and the cap. The replay stores the original award and turn direction. A quick release gives a short chirp, a stronger one raises the attack pitch and stretches the exhaust across the stereo field, and one second or more adds combustion. An existing burn that absorbs the new boost gets a quiet valve sound with no reward banner or rumble. Recent jumps and back-to-back releases leave more space in the mix.
+
+On a 48 kHz Sport run with boost and drift held, the five releases from 41.78 to 48.17 seconds at Nami gave 1.350, 1.104, 0.793, 1.095 and 0.175 s of extra boost. The last short burst follows the lap time signal by just 0.17 s. With the same music and gain as the location checks, the measured excerpts were −19.8, −19.8 and −19.7 LUFS at Lido, Caldera and Nami. The loudest true peak was −5.1 dBTP. This comparison uses an offline audio render without the HUD's additional passive ability cue.

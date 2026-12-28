@@ -164,6 +164,28 @@ function foreground(gain, event, name, time, volume) {
   return skip
 }
 
+// A small release has a quick valve chirp. More actual thrust lifts
+// the pin and stretches the exhaust. A near-simultaneous ramp takes
+// priority over a drift, particularly on the short bends at Nami.
+function release(detail, t, played) {
+  if (!Number.isFinite(detail?.burst)) return layers.drift
+  const seconds = Math.max(0, detail.burst)
+  const force = Math.min(1, seconds / 1.35)
+  const last = name => t - (played.get(name) ?? -Infinity)
+  const launch = Math.min(last('hop'), last('jump')) < 0.075
+  const scale = launch ? 0.58 : last('drift') < 1.4 ? 0.78 : 1
+  const pan = Math.sign(detail.side || 0) * 0.18
+  if (!seconds) return [['flutter', 0.13 * scale, 1.71, 0, pan]]
+  const parts = [
+    ['pin', (0.19 + force * 0.15) * scale, 0.73 + 0.29 * force, 0, -pan],
+    ['flutter', (0.35 + force * 0.18) * scale, 1.57 - 0.45 * force, 0, pan]
+  ]
+  if (seconds >= 1 && !launch) {
+    parts.push(['combustion', Math.min(0.32, 0.19 * seconds) * scale, 1.15, 0.055])
+  }
+  return parts
+}
+
 export function cueBank(ctx, master, load = () => fetch(asset('/Paddock.mp3'))) {
   let buffer
   const active = new Set()
@@ -178,7 +200,7 @@ export function cueBank(ctx, master, load = () => fetch(asset('/Paddock.mp3'))) 
       buffer = decoded
     })
     .catch(() => {})
-  function trigger(event) {
+  function trigger(event, detail) {
     const t = ctx.currentTime
     if (
       event === 'jump' ||
@@ -190,7 +212,7 @@ export function cueBank(ctx, master, load = () => fetch(asset('/Paddock.mp3'))) 
     )
       skipBoostUntil = t + 0.26
     if (event === 'boost' && t < skipBoostUntil) return 'skip'
-    const parts = layers[event]
+    const parts = event === 'drift' ? release(detail, t, played) : layers[event]
     if (!Array.isArray(parts)) return 'synth'
     if (t - (played.get(event) ?? -Infinity) < (event === 'boost' ? 0.65 : 0.048)) return 'skip'
     played.set(event, t)

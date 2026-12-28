@@ -279,7 +279,7 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
     } else {
       world.event(e, who)
       const sound = e.type === 'use' ? e.item : sounds[e.type]
-      if (sound && (who === car || (e.type === 'gateCross' && e.target === car.id))) audio.play(sound)
+      if (sound && (who === car || (e.type === 'gateCross' && e.target === car.id))) audio.play(sound, e)
     }
   }
   function draw(now, dt) {

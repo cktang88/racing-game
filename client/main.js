@@ -470,19 +470,28 @@ function soundEvent(event) {
     lap: event.lap === LAPS ? 'lap' : 'splitTime',
     drift: 'drift'
   }
-  if (sounds[event.type]) audio.play(sounds[event.type])
+  if (sounds[event.type]) audio.play(sounds[event.type], event)
   if (event.type === 'hit') {
     world.shake()
     pad.rumble(0.64, 155)
   }
-  if (event.type === 'pad' || event.type === 'drift') pad.rumble(0.24, 90)
+  if (event.type === 'pad') pad.rumble(0.24, 90)
+  if (event.type === 'drift') {
+    const thrust = Math.min(1, event.burst ?? 0.5)
+    if (thrust) pad.rumble(0.12 + 0.24 * thrust, Math.round(52 + 82 * thrust))
+  }
   if (event.type === 'pickup') pad.rumble(0.18, 55)
   if (event.type === 'use') pad.rumble(0.32, 72)
   const text = {
     pad: 'Boost strip',
     jump: 'Air boost',
     lap: event.lap === LAPS ? 'Final lap' : 'Lap ' + event.lap + ' / ' + LAPS,
-    drift: 'Drift boost',
+    drift:
+      event.burst == null
+        ? 'Drift boost'
+        : event.burst >= 0.01
+          ? `Drift +${Math.round(100 * event.burst) / 100} s`
+          : '',
     split: trackFor(race.track).branch(event.s ?? me.s)?.name || 'Shortcut'
   }
   if (event.type === 'lap') hud.message(text.lap, raceTime(event.split), null, 6)

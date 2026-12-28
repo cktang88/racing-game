@@ -73,12 +73,32 @@ test('holding a drift into a bend earns a release boost, amplified by Flow', () 
     assert.ok(car.drifting)
     stepRace(race)
     assert.ok(car.turbo > 0 && car.boosting)
-    assert.equal(race.events.at(-1).type, 'drift')
+    const event = race.events.at(-1)
+    assert.equal(event.type, 'drift')
+    assert.equal(event.side, 1)
+    assert.ok(Math.abs(event.burst - car.turbo - DT) < 0.00051)
     return car
   }
   const normal = run('pack')
   const flow = run('flow')
   assert.ok(flow.turbo > normal.turbo && flow.boost > normal.boost)
+})
+
+test('releases report only the time gained over an existing free burn', () => {
+  for (const [bank, previous, gained] of [
+    [0.35, 0, 0.151],
+    [1, 0.5, 0.43],
+    [3, 2.65, 0],
+    [3, 0, 1.35]
+  ]) {
+    const race = raceWith('pack')
+    Object.assign(race.cars[0], { s: 85, v: 55, driftTime: bank, turbo: previous, steer: -1 })
+    stepRace(race, { p0: { gas: true } })
+    const e = race.events.at(-1)
+    assert.equal(e.type, 'drift')
+    assert.equal(e.burst, gained)
+    assert.equal(e.side, -1)
+  }
 })
 
 test('a strip boosts once per crossing, including the next lap', () => {

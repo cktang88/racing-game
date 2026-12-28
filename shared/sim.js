@@ -1,4 +1,4 @@
-import { LAPS, TUNE, burst } from './tuning.js'
+import { LAPS, TUNE, burst, driftBurst } from './tuning.js'
 import { PAD, LOOSE, gridSlots } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
@@ -202,7 +202,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   if (flow) car.active = car.drifting
   const release =
     !car.drifting &&
-    car.driftTime >= 0.35 &&
+    car.driftTime >= TUNE.driftReady &&
     !onRail &&
     !car.railTime &&
     !car.crash &&
@@ -210,10 +210,10 @@ export function predictCar(car, input = {}, dt = DT, context) {
     !car.braking &&
     (car.route || Math.abs(car.x) < 6.35)
   if (release) {
-    // A continuous arc pays more than tapping at the charge threshold.
-    const bank = car.driftTime
-    const duration = Math.min(1.35, bank * (0.22 + 0.6 * Math.min(1, bank)))
-    burst(car, duration * (flow ? TUNE.flow : 1))
+    const before = car.turbo
+    burst(car, driftBurst(car.driftTime) * (flow ? TUNE.flow : 1))
+    // Capture this reward before a power, landing or timer can change it.
+    if (context?.notify) context.driftGain = car.turbo - before
   }
   // A slide charges best from the inside half of a bend. Drifting
   // against an outer barrier never earns more boost than a clean exit.
@@ -341,11 +341,16 @@ export function stepRace(race, inputs = {}, dt = DT) {
     const finished = car.finish !== null
     const previous = car.s
     car.previousS = previous
+    const turn = car.steer
     const reward = predictCar(car, input, dt, context)
     if (!finished && reward) {
-      emit(race, reward, car)
+      const event = emit(race, reward, car)
       if (reward === 'jump') car.stats.jumps++
-      if (reward === 'drift') car.stats.drifts++
+      if (reward === 'drift') {
+        car.stats.drifts++
+        event.burst = Math.round(context.driftGain * 1000) / 1000
+        event.side = Math.sign(turn)
+      }
       if (reward === 'merge') car.stats.cuts++
     }
     const next = (car.stats.laps.length + 1) * track.length

@@ -26,6 +26,7 @@ test('all twelve item cues use separate cuts or arrangements', () => {
 function context() {
   const sources = []
   const gains = []
+  const pans = []
   const node = () => ({
     connect() {},
     disconnect() {
@@ -52,7 +53,12 @@ function context() {
       gains.push(output.gain)
       return output
     },
-    createStereoPanner: node,
+    pans,
+    createStereoPanner() {
+      const panner = node()
+      pans.push(panner.pan)
+      return panner
+    },
     decodeAudioData: raw => raw,
     createBufferSource() {
       const source = {
@@ -165,4 +171,42 @@ test('a full field leaves room for spectator audio without exceeding the fourtee
   assert.ok(offset >= samples.stands[0] && duration > 5)
   assert.equal(bank.trigger('pickup'), 'synth')
   assert.equal(bank.trigger('warning'), 'synth')
+})
+
+test('drift pitch and stereo motion follow the delivered burst and turn direction', async () => {
+  const ctx = context()
+  const bank = cueBank(ctx, {}, load)
+  await bank.ready
+  bank.trigger('drift', { burst: 0.2, side: 1 })
+  assert.equal(ctx.sources.length, 2)
+  assert.ok(ctx.pans[0].value < 0 && ctx.pans[1].value > 0)
+  ctx.currentTime = 2
+  bank.trigger('drift', { burst: 1.35, side: -1 })
+  assert.equal(ctx.sources.length, 5)
+  assert.ok(ctx.pans[2].value > 0 && ctx.pans[3].value < 0)
+  assert.ok(ctx.sources[0].playbackRate.value < ctx.sources[2].playbackRate.value)
+  assert.ok(ctx.sources[1].playbackRate.value > ctx.sources[3].playbackRate.value)
+  assert.equal(ctx.sources[4].started[1], samples.combustion[0])
+  ctx.currentTime = 4
+  bank.trigger('drift', { burst: 0 })
+  assert.equal(ctx.sources.length, 6)
+  assert.ok(ctx.sources[5].started[1] >= samples.flutter[0])
+})
+
+test('a fast follow-up chirp leaves space for another release and for a launch', async () => {
+  const ctx = context()
+  const bank = cueBank(ctx, {}, load)
+  await bank.ready
+  const drift = { burst: 1.2 }
+  bank.trigger('drift', drift)
+  ctx.currentTime = 1.3
+  bank.trigger('drift', drift)
+  assert.ok(ctx.gains[3].value < ctx.gains[0].value)
+  ctx.currentTime = 3
+  bank.trigger('hop')
+  ctx.currentTime += 1 / 60
+  const voices = ctx.sources.length
+  bank.trigger('drift', drift)
+  assert.equal(ctx.sources.length - voices, 2)
+  assert.ok(ctx.gains[voices].value < ctx.gains[3].value)
 })

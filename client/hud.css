@@ -485,6 +485,14 @@
 .rh-status.rh-danger {
   color: #ffb096;
 }
+.rh-status.rh-max {
+  color: #ffe15a;
+}
+.rh-status.rh-slide {
+  width: 9.4em;
+  text-align: center;
+}
+.rh-status.rh-slide::before,
 .rh-status.rh-slide::after {
   content: '';
   position: absolute;
@@ -492,6 +500,9 @@
   bottom: 0;
   height: 0.16em;
   width: calc(100% - 1.66em);
+  background: #ebf7ff52;
+}
+.rh-status.rh-slide::after {
   background: currentColor;
   transform: scaleX(var(--charge));
   transform-origin: left;

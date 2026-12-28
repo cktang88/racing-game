@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { TUNE, driftBurst } from '../shared/tuning.js'
 import { texture } from './textures.js'
 import { impactParticles } from './impact-particles.js'
 import { flightShadows } from './flight-shadow.js'
@@ -115,7 +116,7 @@ export function tireEffects(scene) {
   const point = new T.Vector3(),
     speed = new T.Vector3()
   const random = () => 2 * Math.random() - 1
-  function tick(c, model, dt) {
+  function tick(c, model, dt, calm) {
     if (!model.visible) return
     contacts.tick(c, model, dt)
     marks.tick(c, model)
@@ -132,6 +133,9 @@ export function tireEffects(scene) {
     }
     if (c.air || c.v < 9 || c.lift > 0 || !(c.muddy || c.drifting || c.braking || c.crash)) return
     const tyres = rearRubber(c.chassis)
+    const charge =
+      !calm && !c.muddy && c.driftTime >= TUNE.driftReady ? driftBurst(c.driftTime) / TUNE.driftMax : 0
+    if (charge) contacts.drift(c, model, dt, tyres, charge)
     const n = Math.floor(dt * 50 + Math.random())
     for (let i = 0; i < n; i++)
       for (const x of tyres.x) {
@@ -149,8 +153,10 @@ export function tireEffects(scene) {
           const color = !c.muddy ? '#e9efff' : !dirt ? '#8cb9d2' : dust ? '#e9b37b' : '#916044'
           mist.emit(point, speed, color, dirt ? 2.72 : 1.38, dirt ? 0.54 : 0.37)
         }
-        speed.set(random(), 0.8 + Math.random(), random())
-        if (c.driftTime > 0.35) flashes.emit(point, speed, '#41eaff', 0.43, 0.14)
+        if (charge) {
+          speed.set(0, 0.5, -c.v * 0.73).applyQuaternion(model.quaternion)
+          flashes.emit(point, speed, charge === 1 ? '#ffc940' : '#41eaff', 0.35 + charge * 0.29, 0.097)
+        }
       }
   }
   return {

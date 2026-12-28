@@ -253,6 +253,42 @@ export function impactParticles(scene, flashes, mist) {
     }
   }
 
+  // Cast short streaks just beyond the contact patch, in road space.
+  // Emitting from the hub hides a charged slide behind the tyre at speed.
+  function drift(c, model, dt, tyres, charge) {
+    const gap = model.userData.gap ?? 0
+    if (gap > 26) return
+    frame(c, model)
+    const max = charge === 1
+    const rate = (48 + 25 * charge + (max ? 32 : 0)) * (Math.abs(gap) < 0.1 ? 1 : 0.35)
+    const count = Math.floor(Math.min(0.1, dt) * rate + Math.random())
+    for (let i = 0; i < count; i++) {
+      for (const x of tyres.x) {
+        const side = Math.sign(x) || (Math.random() > 0.5 ? 1 : -1)
+        point
+          .set(x + side * tyres.width * 0.43, 0.09, tyres.z + 0.16)
+          .applyQuaternion(model.quaternion)
+          .add(model.position)
+        velocity
+          .copy(carrier)
+          .multiplyScalar(0.66 + Math.random() * 0.22)
+          .addScaledVector(right, side * (0.5 + Math.random() * (2 + 3 * charge)))
+          .addScaledVector(normal, 0.55 + Math.random() * (1.15 + 1.85 * charge))
+        sparks.eject(
+          point,
+          velocity,
+          carrier,
+          normal,
+          base,
+          0.033 + Math.random() * 0.046,
+          0.11 + Math.random() * 0.092,
+          max ? 0xffcb45 : 0x30efff,
+          true
+        )
+      }
+    }
+  }
+
   function tick(c, model, dt) {
     const event = pending.get(c.id)
     const scrape = !c.air && c.v > 4 ? c.scrape || 0 : 0
@@ -279,6 +315,7 @@ export function impactParticles(scene, flashes, mist) {
 
   return {
     impact,
+    drift,
     tick,
     render(dt, camera) {
       pending.clear()
