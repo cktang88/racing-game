@@ -76,9 +76,11 @@ The decks use [CC0 scans from Poly Haven](https://polyhaven.com/license). Each r
 | brick | [Red Sandstone Pavement](https://polyhaven.com/a/red_sandstone_pavement) | Amal Kumar |
 | sky | [Dirty Concrete](https://polyhaven.com/a/dirty_concrete) | Rob Tuytel |
 
-To rebuild them, use the asset identifiers in `client/districts.js` and get the JPEGs from `https://api.polyhaven.com/files/<asset>`. Save the three maps as `<asset>_Diffuse.jpg`, `<asset>_arm.jpg` and `<asset>_nor_gl.jpg` in one directory. Run `node scripts/bake-surfaces.mjs /path/to/directory` with ImageMagick 7, then `node scripts/bake-starters.mjs`.
+To rebuild them, use the asset identifiers in `client/districts.js` and get the JPEGs from `https://api.polyhaven.com/files/<asset>`. Save the three maps as `<asset>_Diffuse.jpg`, `<asset>_arm.jpg` and `<asset>_nor_gl.jpg` in one directory. Run `node scripts/bake-surfaces.mjs /path/to/directory` with ImageMagick 7. Rebuild the barriers with `node scripts/bake-rails.mjs`, then refresh `node scripts/bake-starters.mjs`.
 
 Each material has a single mesh per circuit. All three tile layers follow the distance travelled on that road, including the inside shortcuts. The unique tyre marks use race distance instead, so lighting and rubber stay in place over district boundaries. Nami retains the wet road film and the underlying drain pattern across surfaces.
+
+The deck baker uses the same texture coordinates for the relief, roughness, colour and cavity of each detail. On Caldera's trestle, recessed fasteners have a polished rim, a dark head and a break in the reflection where two plates meet. Lido has chipped stone, pale saw cuts and weathered boards. On Nami, mortar interrupts the wet reflection in the arcade. The baker restores the average colour in linear light and centers the normal slopes before encoding. A stronger surface texture therefore leaves the weather and time of day consistent.
 
 ## Parapets, cables and crash beams
 
