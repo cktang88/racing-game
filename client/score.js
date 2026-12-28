@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import { cueBytes, masters, scoreLoop } from './score-loop.js'
 
 const levels = {
@@ -18,7 +19,7 @@ const sets = {
   Nightshift: { middle: 'Afterimage', bar: 240 / 172, returnAt: (36 * 240) / 172 }
 }
 const track = name => ({ name, offset: 0, run: 0 })
-const url = song => '/' + song.name + '.mp3'
+const url = song => asset('/' + song.name + '.mp3')
 
 // Anchor the envelope on the audio clock. An interrupted fade starts at
 // its current level, even when the display thread has missed frames.

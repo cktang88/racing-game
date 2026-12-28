@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import { LEVELS, RIVALS } from '../shared/rivals.js'
 import { championshipOrder, POINTS } from './solo.js'
 import { trackFor } from '../shared/track.js'
@@ -17,7 +18,7 @@ export function soloMenu(track, level, saved, honours) {
     ${circuitBar(track)}
     <button class="meet-rivals" data-act="rivals">
       <span><small>Starting grid</small>Meet the ${RIVALS.length - 1} AI rivals</span>
-      <span class="rival-photos">${[2, 5, 1].map(n => `<img src="/rivals/${n}.webp" alt="" width="360" height="154">`).join('')}</span>
+      <span class="rival-photos">${[2, 5, 1].map(n => `<img src="${asset('/rivals/' + n + '.webp')}" alt="" width="360" height="154">`).join('')}</span>
       ${icon('next')}
     </button>
     <div class="select-level">
@@ -56,7 +57,7 @@ export function rivalGuide() {
     .map(
       (driver, i) =>
         `<article style="--driver:${driver.color}">
-      <div class="rival-car"><span>0${i + 2}</span><img src="/rivals/${i + 1}.webp" alt="" width="360" height="154"></div>
+      <div class="rival-car"><span>0${i + 2}</span><img src="${asset('/rivals/' + (i + 1) + '.webp')}" alt="" width="360" height="154"></div>
       <div><strong>${driver.name}</strong><b>${driver.title}</b><p>${driver.description}</p></div>
       <span class="rival-trait">${icon(driver.power)} ${POWERS[driver.power].name}</span>
     </article>`
@@ -73,7 +74,7 @@ export function standingsPanel(cup, cars) {
   const [winner] = rows
   const heading = done
     ? `<div class="series-winner">
-        <img src="/awards/1.webp" width="280" height="240" alt="">
+        <img src="${asset('/awards/1.webp')}" width="280" height="240" alt="">
         <h2><span>Series champion</span>
         ${name(winner.slot)} <small>${winner.points} pts</small></h2>
       </div>`

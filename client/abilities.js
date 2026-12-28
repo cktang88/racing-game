@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import { POWERS, factoryPower, powerFor } from '../shared/powers.js'
 import { icon } from './icons.js'
 import { ink } from './power-ink.js'
@@ -19,7 +20,7 @@ function profile(id) {
   const [, text, value, label, second, extra] = guide[id]
   const wait = recovery(id)
   return `<div class="talent-frame">
-    <img alt="" width="800" height="500" src="/powers/${id}.webp" draggable="false">
+    <img alt="" width="800" height="500" src="${asset('/powers/' + id + '.webp')}" draggable="false">
     <span>${id === 'swap' ? 'Manual' : 'Automatic'}${wait ? ' · ' + wait + ' s cooldown' : ''}</span>
     <em aria-hidden="true">${number(id)}</em>
   </div>

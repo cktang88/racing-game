@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import * as T from 'three'
 
 export function texture(w, h, draw) {
@@ -25,7 +26,7 @@ export function courseTextures(group) {
       pending++
       const stream = group.courseStream
       const texture = loader.load(
-        url,
+        asset(url),
         map => {
           try {
             if (!paint) stream?.upgrade(map)

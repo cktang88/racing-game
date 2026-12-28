@@ -1,10 +1,11 @@
+import { asset } from './assets.js'
 import { CompressedCubeTexture, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three'
 
 // The generator serializes one row of six faces per roughness, in the
 // orientation used by WebGL cube uploads. A PNG keeps the sRGB bytes intact.
 export async function readProbe(id) {
   const img = new Image()
-  img.src = '/light/' + id + '.png'
+  img.src = asset('/light/' + id + '.png')
   await img.decode()
   const size = img.width / 6
   if (size !== 256 || img.height !== size * 2) throw new Error('Invalid lighting atlas')

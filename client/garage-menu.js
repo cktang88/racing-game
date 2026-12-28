@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import { CARS } from '../shared/models.js'
 import { powerFor, POWERS } from '../shared/powers.js'
 import { equipped } from './abilities.js'
@@ -28,7 +29,8 @@ export const initialGarage = () => ({
   confirm: -1
 })
 const number = n => String(n).padStart(2, '0')
-const thumb = (key, id) => `<img draggable="false" src="/parts/${key}-${id}.webp" alt="">`
+const thumb = (key, id) =>
+  `<img draggable="false" src="${asset('/parts/' + key + '-' + id + '.webp')}" alt="">`
 const button = (id, content, cls = '', props = '') =>
   `<button data-bay="${id}" class="${cls}" ${props}>${content}</button>`
 const pressed = (v, label = '') => `aria-pressed="${!!v}" ${label ? `aria-label="${label}"` : ''}`

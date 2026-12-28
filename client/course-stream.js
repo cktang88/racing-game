@@ -1,8 +1,9 @@
+import { asset } from './assets.js'
 // Carry the first mip of each road, building and horizon texture in a
 // single early response. Full maps still use Three's normal loader and
 // loading manager. On a warm cache no miniature needs to be decoded.
 async function starter(id) {
-  const response = await fetch('/first/' + id + '.json', { priority: 'high' })
+  const response = await fetch(asset('/first/' + id + '.json'), { priority: 'high' })
   if (response.ok) return response.json()
 }
 async function decode(data) {

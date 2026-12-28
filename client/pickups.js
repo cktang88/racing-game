@@ -1,6 +1,7 @@
+import { asset } from './assets.js'
 import { ITEMS, RACE_ITEMS } from '../shared/items.js'
 
-const path = name => '/items/' + name + '.webp'
+const path = name => asset('/items/' + name + '.webp')
 
 // Rendered from the in-game 3D assembly by scripts/bake-items.mjs.
 export const itemIcon = name =>

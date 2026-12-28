@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 // A single decoded stereo buffer. Every cut includes a short decay and
 // silence before the next cut so fractional playback rates stay isolated.
 export const samples = {
@@ -163,7 +164,7 @@ function foreground(gain, event, name, time, volume) {
   return skip
 }
 
-export function cueBank(ctx, master, load = () => fetch('/Paddock.mp3')) {
+export function cueBank(ctx, master, load = () => fetch(asset('/Paddock.mp3'))) {
   let buffer
   const active = new Set()
   const played = new Map()

@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 // The motor asset has a narrow 399 Hz whine. Cut that resonance once in
 // the decoded waveform, before the gearbox transposes it. Keep the stereo
 // image by equalising the channels independently.
@@ -161,7 +162,7 @@ export function engineVoice(ctx, mix, layers, bank) {
     rate = 0.43
   // The intake, pulse and gears remain audible while the recording loads.
   // Enter directly at the current speed if decoding finishes in motion.
-  fetch('/motor.mp3')
+  fetch(asset('/motor.mp3'))
     .then(response => response.arrayBuffer())
     .then(bytes => ctx.decodeAudioData(bytes))
     .then(buffer => {

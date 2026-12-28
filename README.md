@@ -80,6 +80,12 @@ Choose **Driver power** beside the car name or in the garage. Any car can equip 
 
 In **Garage**, drag the car to inspect it. Mix a street, trike, six-wheel, raised or hover chassis with fins, a high wing, sport aero or clean bodywork. Pick a paint colour, a gloss, chrome, matte or pearl finish, a wrap and a separate door sticker. Model and power affect the drive. Cosmetic choices keep identical collision widths and grip.
 
+## Offline edition
+
+Open `Turbolido.html` in a recent desktop browser. The file bundles the single-player game, including the series, garage, rivals, all three circuits, music and instant replays. No connection is needed. Keep the file at the same path and use the same browser profile to retain cars, records and championship progress. Some browsers restrict saves for local files. Multiplayer is in the server edition below.
+
+To build the offline file from source, run `npm ci` and `npm run build:solo`. The file appears under `artifacts/portable/Turbolido.html`. `npm run test:portable` checks the file in a disconnected browser with just the initial document served from memory. On a desktop that permits local navigation, add `-- --file` to check opening it directly.
+
 ## Run locally
 
 Use Node.js 22.13+ and npm. Node 24 was used for testing.
@@ -123,6 +129,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm test` | Simulation, vehicle dynamics and live WebSocket tests |
 | `node scripts/race-balance.mjs --full` | [2,322 races](docs/race-pace.md) measuring lead time, passing and differences in skill. Omit `--full` for a short run |
 | `node scripts/lane-probe.mjs` | [78,350 attempts](docs/lane-probes.md) across ramps, joins and linked rewards |
+| `npm run test:portable` | Embedded solo build, startup, garage, powers, circuits, drive and pause without network access |
 | `npm run test:network` | Eight loopback drivers, frame intervals, missing snapshots and bandwidth |
 | `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
 | `npm run test:finish` | End-of-race camera and replay on the production build, a real socket reconnect and rematch |

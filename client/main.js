@@ -1,3 +1,4 @@
+import { embedded } from './assets.js'
 import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow/latin-900.css'
@@ -828,7 +829,7 @@ document.addEventListener('change', e => {
   if (page === 'garage' && e.target.id === 'color') customize(e.target.dataset.tint, e.target.value)
 })
 window.addEventListener('hashchange', () => {
-  if (location.hash && !room && !solo) show('multi')
+  if (!embedded && location.hash && !room && !solo) show('multi')
 })
 
 // Present either the local simulation or a forecast of the latest server frame.
@@ -954,5 +955,5 @@ function nextFrame(now) {
   }
   requestAnimationFrame(frame)
 }
-show(location.hash.length === 6 ? 'multi' : 'home')
+show(!embedded && location.hash.length === 6 ? 'multi' : 'home')
 requestAnimationFrame(frame)

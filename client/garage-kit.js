@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { charts, lightSurface } from './garage-uv.js'
@@ -10,6 +11,7 @@ const tau = 2 * Math.PI
 export function fabrication(group, loaded) {
   const manager = new T.LoadingManager()
   manager.onLoad = loaded
+  manager.setURLModifier(asset)
   const loader = new T.TextureLoader(manager)
   const plain = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.71, metalness: 0.19 })
   const alloy = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.68 })

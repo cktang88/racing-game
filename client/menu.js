@@ -1,3 +1,4 @@
+import { asset, embedded } from './assets.js'
 import { models, titles } from './builds.js'
 import { garagePanel } from './garage-menu.js'
 export { options, models } from './builds.js'
@@ -103,10 +104,10 @@ document.addEventListener('keydown', e => {
 
 export function home(driver) {
   present(`<section class="home">
-    <h1><img src="/turbolido.svg" alt="Turbolido"><span class="edition">World Racing Series</span></h1>
+    <h1><img src="${asset('/turbolido.svg')}" alt="Turbolido"><span class="edition">World Racing Series</span></h1>
     <nav aria-label="Race modes and garage">
       ${mode('solo', 'Single player', 'Single race · World series', flags, true)}
-      ${mode('multi', 'Multiplayer', 'Quick race · Private rooms', helmets)}
+      ${embedded ? mode('rivals', 'Starting grid', 'Meet the seven rivals', helmets) : mode('multi', 'Multiplayer', 'Quick race · Private rooms', helmets)}
       ${mode('garage', 'Garage', 'Bodywork · Paint · Livery', garageMark)}
     </nav>
   </section>
@@ -265,7 +266,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
         )
         .join('')}
       <p>Watch for a double chirp and a rear warning. Steer away as it turns red, or use a shield, a jump or a pulse.</p>
-      <p>Select the power next to your car’s name to change how you earn speed. Single player lets you pause and choose rivals’ difficulty. In Multiplayer, Quick race matches open drivers and Create room starts a private race.</p></div>`
+      <p>Select the power next to your car’s name to change how you earn speed. Single player lets you pause and choose rivals’ difficulty.${embedded ? '' : ' In Multiplayer, Quick race matches open drivers and Create room starts a private race.'}</p></div>`
     }[key]()
   dialog.setAttribute('aria-labelledby', 'modal-title')
   dialog.querySelector('h2').id = 'modal-title'

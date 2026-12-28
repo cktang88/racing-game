@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import { raceTime } from './records.js'
 import { LAPS } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
@@ -58,7 +59,7 @@ export function recap(me, rows, track, record, session) {
             ? 'Third place'
             : 'Race complete'
   return `<header class="finish-banner" data-medal="${podium ? rank : 0}">
-    <div class="place">${podium ? `<img alt="" width="280" height="240" src="/awards/${rank}.webp">` : ''}
+    <div class="place">${podium ? `<img alt="" width="280" height="240" src="${asset('/awards/' + rank + '.webp')}">` : ''}
       <b>${finish == null ? 'DNF' : 'P' + rank}</b></div>
     <div><h2>${title}</h2><strong>${raceHighlight(me, rows, record, track.length)}</strong></div>
     ${finish == null ? '' : `<div class="own-time"><small>Race time</small>${raceTime(finish)}</div>`}

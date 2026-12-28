@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import { CompressedCubeTexture, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three'
 
 // Real surroundings captured from car height. Each 384 x 128 row contains
@@ -77,7 +78,7 @@ export function localProbe(pixels, length, opaque = false) {
 
 async function loadCircuit(track) {
   const image = new Image()
-  image.src = '/light/' + track.id + '-street.webp'
+  image.src = asset('/light/' + track.id + '-street.webp')
   await image.decode()
   if (image.width !== stride || image.height % rows) throw new Error('Invalid light map dimensions')
   const canvas = document.createElement('canvas')

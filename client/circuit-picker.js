@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import { LAPS } from '../shared/tuning.js'
 import { TRACKS, trackFor } from '../shared/track.js'
 import { raceTime } from './records.js'
@@ -33,7 +34,7 @@ function outline(track) {
 }
 
 function venue(t) {
-  return `style="--ice:${t.palette[0]};--pic:url('/circuits/${t.id}.webp')"`
+  return `style="--ice:${t.palette[0]};--pic:url('${asset('/circuits/' + t.id + '.webp')}')"`
 }
 
 export function circuitBar(id, editable = true) {

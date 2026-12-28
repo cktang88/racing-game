@@ -1,3 +1,4 @@
+import { asset } from './assets.js'
 import { BufferAttribute, BufferGeometry } from 'three'
 import { checksum, readTraffic } from './traffic-data.js'
 
@@ -30,7 +31,7 @@ function reduced(g, entry) {
 // download or offline, and a shared body needs just one new index buffer.
 export function traffic(
   load = async () => {
-    const response = await fetch('/rivals/distance.bin', { priority: 'low' })
+    const response = await fetch(asset('/rivals/distance.bin'), { priority: 'low' })
     if (response.ok) return readTraffic(new Uint8Array(await response.arrayBuffer()))
   }
 ) {
