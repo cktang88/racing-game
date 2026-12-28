@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "node --watch server/index.js --dev",
     "build": "vite build",
+    "build:server": "npm run build && npm run verify:build && node scripts/package-server.mjs",
+    "test:package": "node scripts/check-server-package.mjs",
     "build:solo": "node scripts/portable.mjs",
     "test:portable": "node scripts/check-portable.mjs",
     "verify:build": "node scripts/verify-build.mjs",

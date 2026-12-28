@@ -86,6 +86,12 @@ Open `Turbolido.html` in a recent desktop browser. The file bundles the single-p
 
 To build the offline file from source, run `npm ci` and `npm run build:solo`. The file appears under `artifacts/portable/Turbolido.html`. `npm run test:portable` checks the file in a disconnected browser with just the initial document served from memory. On a desktop that permits local navigation, add `-- --file` to check opening it directly.
 
+## Multiplayer package
+
+Unzip `Turbolido-server.zip` and run `node server/index.js` inside its Turbolido folder. Use Node.js 22.13 or newer. The ZIP contains the production client, server and required dependency. Open [localhost](http://localhost:3000) on this computer, or follow [Race with friends](#race-with-friends) below. For local-only access run `node server/index.js --local`.
+
+To build the ZIP from source run `npm ci` and `npm run build:server`. The result is `artifacts/release-server/Turbolido-server.zip`. `npm run test:package` extracts the ZIP in a temporary folder, serves the game, and starts two connected players on an eight-car grid.
+
 ## Run locally
 
 Use Node.js 22.13+ and npm. Node 24 was used for testing.

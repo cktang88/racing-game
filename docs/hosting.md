@@ -15,7 +15,9 @@ npm run build
 npm start
 ```
 
-The process listens on `0.0.0.0` and reads `PORT` from the environment. The default is 3000. The production server loads the built files into memory once, including about 16 MB of game assets in the reviewed build. Start a new process after changing `dist/`.
+The process listens on `0.0.0.0` and reads `PORT` from the environment. The default is 3000. For loopback only, use `npm start -- --local`. The production server loads the built files into memory once, including about 46 MB of game assets and additional compressed variants. Start a new process after changing `dist/`.
+
+`npm run build:server` also verifies browser and server simulations and creates `artifacts/release-server/Turbolido-server.zip`. The ZIP runs with Node alone. Keep `dist`, `server`, `shared` and `node_modules` together with `package.json`. Use `npm run test:package` to smoke-test the unpacked server independently of the checkout.
 
 To run the same service in Docker behind a local proxy, use the commands below.
 
@@ -30,7 +32,7 @@ The image builds the client, prunes development dependencies and runs Node as th
 
 Serve HTTPS through a reverse proxy and point the public hostname at it. The client selects `wss://` on HTTPS and `ws://` on plain HTTP. WebGPU and clipboard access require a secure context such as HTTPS or localhost. On a LAN, share the host's network address and expect WebGL on plain HTTP.
 
-The reviewed Vite build warned about two JavaScript chunks over 500 kB. Compression reduces each to about 200 kB. A minimal Caddy site handles compression, TLS and WebSocket upgrades. Substitute your hostname.
+The shared simulation and renderer load as separate chunks. In the December review, the main entry transferred about 521 kB with gzip. WebGPU added about 199 kB when requested. A minimal Caddy site handles compression, TLS and WebSocket upgrades. Substitute your hostname.
 
 ```caddyfile
 race.example.com {

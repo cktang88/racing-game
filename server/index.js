@@ -6,8 +6,12 @@ if (!/^\d{1,5}$/.test(value) || Number(value) > 65535) {
 }
 
 const { server, close } = await createService({ dev: process.argv.includes('--dev') })
-server.listen(Number(value), '0.0.0.0', () => {
-  console.log('Turbolido listening on port', server.address().port)
+const local = process.argv.includes('--local')
+server.listen(Number(value), local ? '127.0.0.1' : '0.0.0.0', () => {
+  const port = server.address().port
+  console.log('Turbolido listening on port', port)
+  console.log('Play at http://127.0.0.1:' + port + '/')
+  if (!local) console.log('For LAN play, share this computer’s network address and port with your friends.')
 })
 
 function stop(signal) {
