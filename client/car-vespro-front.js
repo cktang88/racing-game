@@ -413,7 +413,7 @@ function headlamp(m, s, detailed, skin) {
   }
   const core = range(detailed ? 14 : 7, -1, 1).map(t => {
     const p = (h, d) => base(0.041 * t, 0.021 + h - 0.021 * t * t, d - 0.0017 * t * t)
-    return [p(-0.056, 0.045), p(-0.036, 0.047), p(0.017, 0.048), p(0.047, 0.047)]
+    return [p(-0.056, 0.047), p(-0.036, 0.048), p(0.017, 0.049), p(0.047, 0.048)]
   })
   m.patch('light', core)
   m.patch(
@@ -707,7 +707,9 @@ export function front(m, s, detailed, skin) {
     'trim',
     range(32, -2.298, -1.155).map(z => {
       const x = profile(shell, z)[0] * 0.418 - 0.008 + 0.133 * smoothstep(z, -1.523, -1.14)
-      return [deck(s, x, z, 0.0045), deck(s, x + 0.006, z, 0.005)]
+      // Follow the rise of the flank over the rear corner of the bonnet.
+      const rise = 0.0018 * smoothstep(z, -1.563, -1.438)
+      return [deck(s, x, z, 0.0045 + rise), deck(s, x + 0.006, z, 0.005 + rise)]
     }),
     deep
   )

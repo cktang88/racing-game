@@ -76,7 +76,8 @@ function parcelShelf(m, s, hatch, detailed) {
   // The outer backstays sit just behind each shoulder.
   bar(m, mount, p(0.505, 0.931, 1.21), 0.022, 0x91a1b2, sides)
   bar(m, mount, p(0.533, 0.86, 0.536), 0.026, black, sides)
-  bar(m, mount, p(0, 1.318, 0.601), 0.022, black, sides)
+  // Leave room for the radius of the hoop under the descending roof.
+  bar(m, mount, p(0, 1.307, 0.601), 0.022, black, sides)
   // Recessed round grilles beside the central spine. Two contrasting
   // bevels read through the glass as the observer circles the car.
   const grille = (r, y) =>
@@ -401,9 +402,10 @@ export const pack = {
   spokes,
   printHeight: 0.535,
   decal: 'none',
+  // Keep the outboard pinstripe on the flat spine between the raised duct lips.
   stripes: [
-    [0.092, 0.105],
-    [0.113, 0.118]
+    [0.07, 0.083],
+    [0.091, 0.096]
   ],
   outlet
 }

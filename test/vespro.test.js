@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Raycaster, Vector3 } from 'three'
 import { createCar } from '../client/car.js'
-import { exhaustFor } from '../client/coachwork.js'
+import { coachwork, exhaustFor } from '../client/coachwork.js'
 
 const brush = new Proxy({}, { get: () => () => brush })
 globalThis.document = { createElement: () => ({ getContext: () => brush }) }
@@ -13,7 +13,9 @@ function build(full) {
   car.updateMatrixWorld()
   const { cabin, polished } = car.userData
   const part = m => cabin.children.find(o => o.material === m)
-  return { car, body: part(polished[0]), rear: part(polished[3]) }
+  const { body } = car.userData.coachwork ?? car.userData.shell
+  const panel = key => cabin.children.find(o => o.geometry === body.get(key))
+  return { car, body: part(polished[0]), rear: part(polished[3]), trim: panel('trim'), stock: panel('stock') }
 }
 
 test('Vespro connects the swept rear window to the engine cover on both sides of the grille', () => {
@@ -108,6 +110,41 @@ test('both Vespro fenders share their reflection normals with the painted bumper
   }
 })
 
+test('Vespro keeps its roll hoop under the roof and its pinstripes above the bonnet', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+  const height = (mesh, x, z) => {
+    ray.ray.origin.set(x, 2, z)
+    return ray.intersectObject(mesh)[0]?.point.y
+  }
+  for (const full of [true, false]) {
+    const { car, body, trim, stock } = build(full)
+    for (const s of [-1, 1]) {
+      // Just ahead of the high stop light, the roll bar used to poke through the roof.
+      const clearance = height(body, s * 0.003, 0.601) - height(trim, s * 0.003, 0.601)
+      assert.ok(clearance > 0.003 && clearance < 0.031, [full, s, clearance].join(' '))
+      // Sample the outer part of each stripe between the bonnet duct stations.
+      for (const [a, b] of coachwork.pack.stripes) {
+        const x = s * (a + 0.72 * (b - a))
+        for (const z of [-2.041, -2.021, -1.839, -1.663]) {
+          const gap = height(stock, x, z) - height(body, x, z)
+          assert.ok(gap > 0.0005 && gap < 0.006, [full, x, z, gap].join(' '))
+        }
+      }
+      // The panel gap sweeps outwards where the bonnet meets the windscreen.
+      if (full)
+        for (const [x, z] of [
+          [0.466, -1.405],
+          [0.482, -1.369],
+          [0.4995, -1.3336]
+        ]) {
+          const gap = height(trim, s * x, z) - height(body, s * x, z)
+          assert.ok(gap > 0.0005 && gap < 0.008, [s, x, z, gap].join(' '))
+        }
+    }
+    car.userData.dispose()
+  }
+})
+
 test('the rear screen reveals both bucket seats above a recessed parcel shelf', () => {
   const ray = new Raycaster()
   const eye = new Vector3(0, 2.437, 6)
@@ -141,25 +178,33 @@ test('the rear screen reveals both bucket seats above a recessed parcel shelf', 
   }
 })
 
-test('both rows of front optics stay clear of the surrounding paint at both detail levels', () => {
+test('both rows of front optics clear the paint and central projector trim at both detail levels', () => {
   for (const full of [false, true]) {
-    const { car, body } = build(full)
+    const { car, body, trim } = build(full)
     const light = car.userData.cabin.children.find(
       o => o.material?.isMeshBasicMaterial && !o.material.transparent && !o.material.vertexColors
     )
     const p = light.geometry.attributes.position
-    const ray = new Raycaster(undefined, undefined, 0, 0.249)
+    const ray = new Raycaster(undefined, undefined, 0, 0.24995)
     const point = new Vector3()
     const count = [0, 0]
+    let emitters = 0
     const cover = car.userData.cabin.children.find(o => o.material === car.userData.polished[1])
     for (let i = 0; i < p.count; i++) {
       point.fromBufferAttribute(p, i)
       if (point.z > -1.79) continue
       const lamp = point.y > 0.55
+      const projector =
+        lamp && Math.abs(Math.abs(point.x) - 0.744) < 0.045 && point.y > 0.73 && point.y < 0.792
       const forward = new Vector3(Math.sign(point.x) * 0.12, lamp ? 0.34 : 0.06, -1).normalize()
       ray.set(point.addScaledVector(forward, 0.25), forward.negate())
       const blocked = ray.intersectObject(body)[0]
       assert.ok(!blocked, [full, i, blocked?.distance, point.toArray()].join(' '))
+      // The brushed strip below the central projector must not cross the emitter.
+      if (projector) {
+        assert.ok(!ray.intersectObject(trim).length, [full, i].join(' '))
+        emitters++
+      }
       if (full && lamp) {
         const hit = ray.intersectObject(cover)[0]
         const gap = 0.25 - hit?.distance
@@ -167,6 +212,7 @@ test('both rows of front optics stay clear of the surrounding paint at both deta
       }
       count[+lamp]++
     }
+    assert.ok(emitters >= 60)
     assert.ok(count[0] >= 24 && count[1] >= 100, count.join(' '))
     car.userData.dispose()
   }
