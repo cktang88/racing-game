@@ -8,7 +8,7 @@ const alloy = 0x73757b
 
 // Cross sections perpendicular to the car's axes. Real thickness on the
 // restraints and cage matters through the coupe's large backlight.
-function bar(m, a, b, r, tint = steel, sides = 7) {
+export function bar(m, a, b, r, tint = steel, sides = 7) {
   const d = b.map((v, i) => v - a[i])
   const len = Math.hypot(...d)
   const [x, y, z] = d.map(c => c / len)
@@ -63,6 +63,41 @@ function seat(m, origin, tint, detailed) {
       rows.map(row => [at(row, s, 0.765, -0.006), at(row, s, 0.94, -0.006)]),
       tint
     )
+    const grommet = (t, r, d) =>
+      range(10, 0, tau).map(a => [
+        x + s * (0.068 + t * Math.cos(a)),
+        y - 0.089 + r * Math.sin(a),
+        z + 0.129 + d + 0.002 * Math.sin(a)
+      ])
+    if (m.modelId === 'pack') {
+      // The backs face the camera through the rear glass. Run the shoulder
+      // straps from the recessed belt guides down to the harness rail.
+      const span = detailed ? [0.11, 0.48, 0.827] : [0.11, 0.827]
+      m.patch(
+        'trim',
+        rows.map(row => span.map(t => at(row, s, t, 0.063))),
+        0x7186a0
+      )
+      const sling = [
+        [0.068, -0.088, 0.212],
+        [0.084, -0.108, 0.353],
+        [0.106, -0.155, 0.471]
+      ]
+      m.patch(
+        'trim',
+        sling.map(([u, h, d]) => [-0.025, 0.025].map(off => [x + s * (u + off), y + h, z + d])),
+        x < 0 ? 0xf09d23 : 0x788799
+      )
+      if (detailed) {
+        m.patch('trim', [grommet(0.054, 0.03, 0.067), grommet(0.049, 0.026, 0.082)], silver)
+        m.patch('trim', [grommet(0.049, 0.026, 0.082), grommet(0, 0, 0.079)], black)
+        m.patch(
+          'trim',
+          rows.map(r => [at(r, s, 0.827, 0.063), at(r, s, 0.894, 0.061)]),
+          alloy
+        )
+      }
+    }
     if (!detailed) continue
     m.patch(
       'trim',
@@ -75,12 +110,6 @@ function seat(m, origin, tint, detailed) {
       rows.map(r => [at(r, s, 0, -0.009), at(r, s, 0.46, -0.008), at(r, s, 0.619, -0.007)]),
       padding
     )
-    const grommet = (t, r, d) =>
-      range(10, 0, tau).map(a => [
-        x + s * (0.068 + t * Math.cos(a)),
-        y - 0.089 + r * Math.sin(a),
-        z + 0.129 + d + 0.002 * Math.sin(a)
-      ])
     m.patch('trim', [grommet(0.049, 0.026, 0), grommet(0.045, 0.022, -0.003)], alloy)
     m.patch('trim', [grommet(0.045, 0.022, -0.003), grommet(0, 0, -0.003)], black)
     if (x > 0)
@@ -125,7 +154,27 @@ function racer(m, origin, tint, detailed) {
     'glass',
     angles.map(a => [visor(a, -0.034), visor(a, 0.018, 0.006), visor(a, 0.056)])
   )
-  if (!detailed) return
+  if (!detailed) {
+    // Keep the silhouette connected on the simpler shell when looking
+    // through the open cabin from beside another car.
+    if (m.modelId === 'pack') {
+      m.patch(
+        'trim',
+        [
+          [-0.31, 0.18, 0.114],
+          [-0.17, 0.184, 0.11],
+          [-0.104, 0.087, 0.071]
+        ].map(([h, w, d]) => range(5, 0, tau).map(a => casing(a, w, d, h, 0.018))),
+        leather
+      )
+      for (const s of [-1, 1]) {
+        const elbow = point(s * 0.177, -0.248, -0.191)
+        bar(m, point(s * 0.11, -0.166, 0.015), elbow, 0.069, leather, 4)
+        bar(m, elbow, point(s * 0.127, -0.117, -0.43), 0.055, leather, 4)
+      }
+    }
+    return
+  }
   for (const [h, r, c] of [
     [0.051, 0.009, deep],
     [0.038, 0.004, 0x85abbd],
@@ -401,7 +450,7 @@ export function interior(m, shape, screenEnd, detailed) {
       bar(m, [0.38 * s, 1.221, 0.718], [-0.485 * s, 0.87, 1.101], 0.02, alloy)
       bar(m, [0.38 * s, 1.221, 0.718], [0.477 * s, 0.91, 1.217], 0.019, steel)
       if (detailed) bar(m, [0.377 * s, 1.219, 0.718], [0.316 * s, 1.195, 0.747], 0.026, tint)
-    } else {
+    } else if (m.modelId !== 'pack') {
       const z = jet ? 0.309 : 0.545
       const [h, w, b, l] = profile(shape, z)
       m.patch(

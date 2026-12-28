@@ -106,3 +106,36 @@ test('both Vespro fenders share their reflection normals with the painted bumper
     car.userData.dispose()
   }
 })
+
+test('the rear screen reveals both bucket seats above a recessed parcel shelf', () => {
+  const ray = new Raycaster()
+  const eye = new Vector3(0, 2.437, 6)
+  for (const full of [true, false]) {
+    const { car, rear, body } = build(full)
+    const opaque = car.userData.cabin.children.filter(o => o.isMesh && !o.material.transparent)
+    for (const s of [-1, 1]) {
+      // From the chase camera there must be a clear band between the
+      // harness rail and the stop strip, even on the rival shell.
+      let visible = 0
+      for (let i = 0; i < 6; i++) {
+        const target = new Vector3(s * 0.303, 1.09 + i * 0.02, 0.314)
+        ray.set(eye, target.sub(eye).normalize())
+        const glass = ray.intersectObject(rear)[0]
+        const seat = ray.intersectObjects(opaque, false)[0]
+        if (glass && seat && glass.distance < seat.distance && seat.point.z > 0.26 && seat.point.z < 0.36)
+          visible++
+      }
+      // A defroster filament may cross a sample.
+      assert.ok(visible >= 4, [full, s, visible].join(' '))
+      ray.set(new Vector3(s * 0.331, 2, 1.224), new Vector3(0, -1, 0))
+      const depth = ray.intersectObjects(opaque, false)[0].distance - ray.intersectObject(rear)[0].distance
+      assert.ok(depth > 0.15 && depth < 0.26, [full, s, depth].join(' '))
+      // From a low rear quarter, the inner sill must stay inside the paint.
+      const quarter = new Vector3(s * 2.47, 1.87, 4.53)
+      const target = new Vector3(s * 0.702, 0.993, 1.508)
+      ray.set(quarter, target.sub(quarter).normalize())
+      assert.ok(ray.intersectObjects(opaque, false)[0]?.object === body)
+    }
+    car.userData.dispose()
+  }
+})

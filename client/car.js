@@ -885,6 +885,11 @@ hatch.transparent = true
 hatch.opacity = 0.487
 hatch.depthWrite = false
 hatch.forceSinglePass = true
+// Vespro’s steep rear pane reflects the sky from the chase camera.
+// Use a lighter tint to retain the seats behind that reflection.
+const backlight = hatch.clone()
+backlight.opacity = 0.39
+backlight.envMapIntensity = 3.46
 const glass = standard(0x0e1521, 0.38, 0.1)
 const canopy = reflectSky(standard(0x0a1721, 0, 0.058, true), 1.27)
 canopy.transparent = true
@@ -1699,7 +1704,7 @@ export function createCar(
     trim,
     weave: carbonFibre(),
     canopy,
-    hatch,
+    hatch: modelId === 'pack' ? backlight : hatch,
     glass,
     stock: glass,
     lamp,
@@ -1708,7 +1713,7 @@ export function createCar(
   }
   const combined = !detailed && livery !== 'stock'
   const shellPaint = combined ? printedPanel(finishPaint(color, finish, false), vinyl) : materials.paint
-  car.userData.polished = [materials.paint, canopy, glass, hatch]
+  car.userData.polished = [materials.paint, canopy, glass, materials.hatch]
   if (combined) car.userData.polished.push(shellPaint)
   const cabin = new THREE.Group()
   const rearWing = new THREE.Group()

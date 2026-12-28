@@ -17,7 +17,7 @@ import {
   steel,
   carbon
 } from './car-curves.js'
-import { interior, windscreenTrim } from './car-interior.js'
+import { bar, interior, windscreenTrim } from './car-interior.js'
 
 const { smoothstep } = MathUtils
 const { PI, sin, cos, abs } = Math
@@ -78,6 +78,74 @@ const env = (z, s) => {
   ]
 }
 const blends = (p, q, t) => p.map((a, i) => mix(a, q[i], t))
+// Vespro has a low parcel shelf behind the two buckets. Keep the top
+// of the bulkhead below their shoulder line so the camera can see into
+// the cabin through the backlight.
+function parcelShelf(m, s, hatch, detailed) {
+  const p = (x, y, z) => [s * x, y, z]
+  const shelf = [
+    [0.538, 0.865, 0.679],
+    [0.642, 0.914, 0.655],
+    [0.816, 0.931, 0.623],
+    [1.018, 0.953, 0.568],
+    [1.417, 0.953, 0.534],
+    [1.535, 0.965, 0.534],
+    [1.634, 0.993, 0.544]
+  ]
+  const tray = shelf.map(([z, y, w]) => [
+    p(0, y, z),
+    p(0.155, y, z),
+    p(0.177, y - 0.014, z),
+    p(w - 0.04, y - 0.014, z),
+    p(w, y, z)
+  ])
+  m.patch('trim', tray, carbon)
+  const [a, b, c, d] = hatch.at(-1)
+  const lip = [a, blends(a, b, 0.5), b, c, d].map(([x, y, z]) => [x, y - 0.006, z])
+  m.patch('trim', [tray.at(-1), lip], black)
+
+  const edge = shelf.map(([z, y, w]) => {
+    const [, , sill, base] = profile(cabin, z)
+    return [p(w, y, z), p(sill - 0.04, base + 0.018, z)]
+  })
+  m.patch('trim', edge, black)
+  // The harness rail joins the sloping uprights below the eyelets.
+  const mount = p(0.452, 1.268, 0.601)
+  const sides = detailed ? 8 : 4
+  bar(m, p(0.498, 1.042, 0.565), p(0, 1.05, 0.565), 0.022, steel, sides)
+  // The outer backstays sit just behind each shoulder.
+  bar(m, mount, p(0.505, 0.931, 1.21), 0.022, 0x91a1b2, sides)
+  bar(m, mount, p(0.533, 0.86, 0.536), 0.026, black, sides)
+  bar(m, mount, p(0, 1.318, 0.601), 0.022, black, sides)
+  // Recessed round grilles beside the central spine. Two contrasting
+  // bevels read through the glass as the observer circles the car.
+  const grille = (r, y) =>
+    range(detailed ? 18 : 8, 0, tau).map(a => p(0.331 + r * cos(a), y, 1.224 + r * sin(a)))
+  if (!detailed) {
+    m.patch('trim', [grille(0.133, 0.944), grille(0, 0.945)], black)
+    return
+  }
+  m.patch('trim', [grille(0.139, 0.934), grille(0.132, 0.964), grille(0.114, 0.969)], 0x525865)
+  m.patch('trim', [grille(0.114, 0.969), grille(0.105, 0.96), grille(0, 0.96)], black)
+
+  m.patch('trim', [grille(0.119, 0.971), grille(0.114, 0.971)], 0x91a1b2)
+  for (let i = -3; i <= 3; i++) {
+    const z = 1.224 + i * 0.026,
+      x = Math.sqrt(0.0094 - (i * 0.026) ** 2)
+    m.patch(
+      'trim',
+      [z - 0.005, z + 0.005].map(t => [p(0.331 - x, 0.963, t), p(0.331 + x, 0.963, t)]),
+      carbon
+    )
+  }
+  // A brushed insert on the tie-down catches light near the lower rim.
+  const strip = range(5, 0.873, 1.401).map(z => {
+    const [y] = profile(shelf, z)
+    return [p(0.123, y + 0.002, z), p(0.14, y + 0.003, z)]
+  })
+  m.patch('trim', strip, steel)
+}
+
 function cabinGlass(m, s, detailed) {
   const end = -0.257,
     back = 0.675
@@ -93,18 +161,7 @@ function cabinGlass(m, s, detailed) {
   const flank = range(detailed ? 4 : 2, 1.634, 1.75).map(cross)
   m.patch('hatch', hatch.map(sheet))
   m.patch('paint', flank.map(sheet))
-  const shelf = hatch.map(row =>
-    sheet(row).map(([x, y, z]) => [x, y - 0.023 - 0.094 * Math.sin((z - back) * 3.06), z])
-  )
-  m.patch('trim', shelf, deep)
-  // Side reveal under the defroster. Seal the gap behind the quarter
-  // light before it reflects a bright body panel across the hatch.
-  for (const i of [0, -1]) m.patch('trim', [shelf.at(i), sheet(hatch.at(i))], black)
-  m.patch(
-    'trim',
-    shelf.map((r, i) => [r.at(-1), hatch[i][3]]),
-    black
-  )
+  parcelShelf(m, s, hatch, detailed)
   // The ceramic frit and very fine defroster wires sit under the glass.
   for (const [a, b] of [
     [back, back + 0.035],
@@ -119,7 +176,8 @@ function cabinGlass(m, s, detailed) {
     'trim',
     hatch.map(row => {
       const edge = row[3],
-        inner = blends(row[3], row[2], 0.257)
+        corner = 1 - smoothstep(Math.min(1.634 - edge[2], edge[2] - back), 0, 0.18),
+        inner = blends(row[3], row[2], 0.246 + 0.592 * corner * corner)
       return [edge, inner].map(([x, y, z]) => [x, y - 0.002, z])
     }),
     black
@@ -173,6 +231,22 @@ function cabinGlass(m, s, detailed) {
     })
     endRail.push(...span.at(-1).slice(1))
     m.patch('paint', span, carbon, true)
+    // Lined inner faces hide body colour through the far side of the cabin.
+    // Let the lower return taper into the sill below the quarter glass.
+    const liner = range(detailed ? 16 : 8, -0.983, 1.545).map(z => {
+      const [a, b] = edge(z)
+      const [x, y] = side(z, k, -0.019)
+      if (!k) return [[x - s * 0.043, y + 0.006, z], [x, y, z], side(z, a + 0.077, -0.018)]
+      const rise = 1 - smoothstep(z, 1.093, 1.327)
+      return [
+        side(z, b - 0.085, -0.018),
+        [x, y, z],
+        [x - s * 0.034, y + 0.054 * rise, z],
+        [x - s * 0.133, y + 0.017 * rise, z]
+      ]
+    })
+    m.patch('trim', liner, black)
+
     m.patch(
       'trim',
       trim.map(z => {
