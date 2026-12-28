@@ -279,7 +279,8 @@ test('an interrupted join may resume on a live grid before the first lobby reach
   advance(400)
   const replacement = sockets.at(-1)
   replacement.emit('hello', { id: 'other', token: 'next' })
-  assert.deepEqual(replacement.sent.at(-1), { type: 'resume', token: 'private' })
+  // A previous server version would ignore the admission number on Leave.
+  assert.deepEqual(replacement.sent, [{ type: 'resume', token: 'private' }])
   replacement.emit('restored', { id: 'first', host: 'peer', token: 'next' })
   replacement.emit('grid', { race: { id: 'race1' }, code: 'ABCDE' })
   replacement.emit('frame', { ticks: 615 })
@@ -347,4 +348,52 @@ test('the direct connection fallback closes cleanly even with a pending admissio
   assert.equal(socket.sent.at(-1).type, 'leave')
   assert.equal(socket.readyState, 3)
   assert.equal(sockets.length, 1)
+})
+
+test('Back and a new join survive a radio switch before the outgoing writes are delivered', t => {
+  const { socket, sockets, link, packets, drain, advance, join } = fixture(t)
+  join()
+  link.send('leave')
+  assert.ok(link.send('join', { code: 'ABCDE', name: 'Mia' }))
+  const request = socket.sent.at(-1)
+  // A final old frame is not proof the server saw Back.
+  socket.emit('frame', { ticks: 45 })
+  socket.close()
+  advance(400)
+  const replacement = sockets.at(-1)
+  replacement.emit('hello', { id: 'fresh', token: 'next', guardedLeave: true })
+  assert.deepEqual(replacement.sent, [
+    { type: 'leave', token: 'ticket1', before: request.entry },
+    { type: 'resume', token: 'ticket1' }
+  ])
+  // Neither write landed. A retry should settle only the most recent request.
+  replacement.emit('error', { message: 'Seat unavailable' })
+  drain()
+  assert.deepEqual(replacement.sent.at(-1), request)
+  assert.deepEqual(packets.at(-1), { type: 'hello', id: 'fresh' })
+  assert.equal(link.send('input', { gas: true }), false)
+  assert.equal(link.send('create'), false)
+  replacement.emit('error', { entry: request.entry, message: 'Room not found' })
+  drain()
+  assert.equal(packets.at(-1).message, 'Room not found')
+  assert.ok(link.send('quick'))
+})
+
+test('Back sent over a silently broken socket survives a second loss before confirmation', t => {
+  const { socket, sockets, link, packets, drain, advance, join } = fixture(t)
+  join()
+  link.send('leave')
+  socket.close()
+  advance(400)
+  const second = sockets.at(-1)
+  second.emit('hello', { id: 'second', token: 'next' })
+  second.close()
+  advance(400)
+  const third = sockets.at(-1)
+  third.emit('hello', { id: 'third', token: 'final' })
+  drain()
+  assert.deepEqual(second.sent, [{ type: 'leave', token: 'ticket1', before: 2 }])
+  assert.deepEqual(third.sent, second.sent)
+  assert.deepEqual(packets.at(-1), { type: 'hello', id: 'third' })
+  assert.ok(link.send('create'))
 })

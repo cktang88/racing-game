@@ -321,7 +321,9 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
   const rooms = new Map()
   // Tokens stay on the private connection and never enter a race or lobby packet.
   const reservations = new Map()
-  const active = new Map()
+  // Keep even idle sockets addressable until close. An old radio path can
+  // still deliver a buffered Join after its replacement has retried it.
+  const transports = new Map()
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 })
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/race') return
@@ -331,7 +333,6 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
   function leave(ws, disconnected = false) {
     const room = ws.room
     if (!room) return
-    active.delete(ws.token)
     ws.room = null
     room.members.delete(ws)
     room.awaiting?.delete(ws.id)
@@ -373,15 +374,15 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
   }
 
   function resume(ws, token, now) {
-    const old = active.get(token)
+    const old = transports.get(token)
     const seat = old ?? reservations.get(token)
-    if (!seat || (!old && now >= seat.expires)) return fail(ws, 'Seat unavailable. Join a new race.')
+    if (!seat?.room || (!old && now >= seat.expires)) return fail(ws, 'Seat unavailable. Join a new race.')
     const { room, player } = seat
     if (old) {
       // A radio handoff can leave the old socket half-open. Swap its slot
       // in place so the host and grid order stay stable. Detach it before
       // closing so its delayed close event cannot reserve a duplicate seat.
-      active.delete(token)
+      transports.delete(token)
       old.room = null
       room.members = new Set([...room.members].map(member => (member === old ? ws : member)))
       if (room.inputs) delete room.inputs[player.id]
@@ -396,7 +397,6 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     ws.entry = player.entry
     ws.wire = seat.wire
     ws.room = room
-    active.set(ws.token, ws)
     send(ws, { type: 'restored', id: ws.id, host: hostOf(room).id, token: ws.token })
     const receipt = room.receipts.get(ws.id)
     if (receipt) send(ws, receipt)
@@ -448,7 +448,6 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     ws.player = profile(ws, data)
     ws.gridAck = data.gridAck === true
     ws.room = room
-    active.set(ws.token, ws)
     room.members.add(ws)
     joinLobby(room)
   }
@@ -456,13 +455,17 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     onSocket?.(ws)
     ws.id = randomUUID().slice(0, 12)
     ws.token = randomUUID()
+    transports.set(ws.token, ws)
     ws.unanswered = 0
     ws.on('pong', () => {
       ws.unanswered = 0
     })
     ws.on('error', () => ws.terminate())
-    ws.on('close', () => leave(ws, true))
-    send(ws, { type: 'hello', id: ws.id, token: ws.token })
+    ws.on('close', () => {
+      transports.delete(ws.token)
+      leave(ws, true)
+    })
+    send(ws, { type: 'hello', id: ws.id, token: ws.token, guardedLeave: true })
     let messages = 0,
       resetAt = 0,
       staleBudget = 0,
@@ -506,10 +509,21 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
       if (data.type === 'ping' && Number.isFinite(data.at)) return send(ws, { type: 'pong', at: data.at })
       if (data.type === 'leave') {
         if (data.token === undefined) return leave(ws)
-        // Only an unattached connection can surrender its old reservation.
-        // A live driver, an unknown ticket or a duplicate is never affected.
-        const seat = !room && reservations.get(data.token)
-        if (seat) retire(data.token, seat)
+        if (room) return
+        // Plain tickets release reservations only. A handoff may also retire
+        // a half-open socket, but only before the requested admission. Its
+        // first lobby might have been lost after the new join succeeded.
+        const { token, before } = data
+        if (before !== undefined) {
+          if (!Number.isSafeInteger(before)) return
+          const old = transports.get(token)
+          if (old && old !== ws && (!old.room || old.entry < before)) {
+            leave(old)
+            old.terminate()
+          }
+        }
+        const seat = reservations.get(token)
+        if (seat && (before === undefined || seat.player.entry < before)) retire(token, seat)
         return
       }
       if (data.type === 'resume') {

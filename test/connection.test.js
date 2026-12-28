@@ -211,8 +211,8 @@ test('Back while offline releases all candidate reservations before entering a n
   const c = advance(400)
   c.emit('hello', { id: 'third', token: 'C' })
   assert.deepEqual(c.sent, [
-    { type: 'leave', token: 'A' },
-    { type: 'leave', token: 'B' }
+    { type: 'leave', token: 'A', before: 2 },
+    { type: 'leave', token: 'B', before: 2 }
   ])
   // One more handoff before the cancellation reaches the server.
   c.close()

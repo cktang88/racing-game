@@ -33,7 +33,8 @@ async function setup(t, options) {
       if (type) assert.equal(packet.type, type)
       return packet
     }
-    const { id, token } = await next('hello')
+    const { id, token, guardedLeave } = await next('hello')
+    assert.equal(guardedLeave, true)
     assert.match(token, /^[0-9a-f-]{36}$/)
     const send = (type, options) => ws.send(JSON.stringify({ ...options, type }))
     async function flush() {
@@ -1373,3 +1374,38 @@ test(
     assert.deepEqual(await host.next('results'), results)
   }
 )
+
+test('a handoff retires only earlier admissions across leave, retry and a lost new lobby', limit, async t => {
+  const { rooms, client } = await setup(t)
+  const host = await client()
+  host.send('create', { entry: 1 })
+  const { code } = await host.next('lobby')
+  const room = rooms.get(code)
+  const fresh = await client()
+  const retire = old => fresh.send('leave', { token: old.token, before: 3 })
+  // A half-open socket may have delivered neither, just Back, or both writes.
+  for (const delivered of [0, 1, 2]) {
+    const old = await client()
+    old.send('join', { code, entry: 1 })
+    await old.next('lobby')
+    if (delivered >= 1) old.send('leave')
+    if (delivered === 2) old.send('join', { code, entry: 3 })
+    await old.flush()
+    retire(old)
+    await fresh.flush()
+    assert.equal(room.members.size, delivered === 2 ? 2 : 1)
+    assert.equal(room.away.size, 0)
+    if (delivered === 2) {
+      await old.drop(room)
+      retire(old)
+      await fresh.flush()
+      assert.equal(room.away.size, 1)
+      fresh.send('resume', { token: old.token })
+      assert.equal((await fresh.next('restored')).id, old.id)
+      assert.equal((await fresh.next('lobby')).players[1].entry, 3)
+    } else {
+      // Neither old socket can deliver a buffered duplicate join later.
+      if (old.ws.readyState !== WebSocket.CLOSED) await once(old.ws, 'close')
+    }
+  }
+})

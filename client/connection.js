@@ -17,6 +17,7 @@ export function raceConnection({ open, receive, offline, now = () => performance
     ticks
   let ticket,
     offered,
+    leaving = false,
     freshId,
     id,
     entry = 0
@@ -32,15 +33,23 @@ export function raceConnection({ open, receive, offline, now = () => performance
     if (value && !candidates.includes(value)) candidates.push(value)
     if (candidates.length > 5) candidates.splice(1, 1)
   }
+  function release(value) {
+    if (value) releases.add(value)
+    while (releases.size > 8) releases.delete(releases.values().next().value)
+  }
   function drop() {
     const old = socket
     socket = null
     old?.close()
     const hadSession = ready
+    // OPEN only means leave was queued. A radio change can lose this write
+    // and the next join together, or deliver just one of them.
+    if (leaving || pending) release(ticket)
+    leaving = false
     // The server may have admitted the driver before a lost lobby reply.
     // Reuse the same seat even when the first response never arrived.
-    joined ||= pending
-    ready = live = pending = false
+    joined ||= !!pending
+    ready = live = false
     if (joined) {
       remember(ticket)
       remember(offered)
@@ -61,9 +70,9 @@ export function raceConnection({ open, receive, offline, now = () => performance
       // Back is available during a handoff. No current socket may exist
       // to deliver leave, so release the abandoned reservation on the next
       // greeting, before a new join can compete with our own old seat.
-      if ((pending || joined) && (!ready || socket?.readyState !== 1)) {
-        for (const value of [ticket, offered, ...candidates]) if (value) releases.add(value)
-        while (releases.size > 8) releases.delete(releases.values().next().value)
+      if (pending || joined) {
+        if (ready) leaving = true
+        else for (const value of [ticket, offered, ...candidates]) release(value)
       }
       joined = pending = false
       entry++
@@ -81,8 +90,8 @@ export function raceConnection({ open, receive, offline, now = () => performance
     } else if (!ready) return false
     if (['create', 'quick', 'join'].includes(type)) {
       if (pending || joined) return false
-      pending = true
       data = { ...data, entry: ++entry, wire: WIRE_VERSION }
+      pending = { type, data }
     }
     if (type === 'input') {
       if (!joined || socket.bufferedAmount > 8192) return false
@@ -108,7 +117,11 @@ export function raceConnection({ open, receive, offline, now = () => performance
     if (data.type === 'hello') {
       live = true
       delay = 300
-      for (const token of releases) write('leave', { token })
+      // A previous server release ignores 'before' and would surrender an
+      // accepted but unconfirmed join. Only send that guard when supported.
+      if (!pending || data.guardedLeave === true) {
+        for (const token of releases) write('leave', { token, before: entry })
+      }
       if (joined && candidates.length) {
         offered = data.token
         freshId = data.id
@@ -121,6 +134,7 @@ export function raceConnection({ open, receive, offline, now = () => performance
       ready = true
     } else if (data.type === 'restored') {
       if (!joined) return
+      pending = false
       candidates.length = 0
       ticket = data.token
       id = data.id
@@ -137,14 +151,23 @@ export function raceConnection({ open, receive, offline, now = () => performance
         offered = undefined
         joined = false
         ready = true
+        id = freshId
+        // No candidate owns the requested admission. Retry the exact intent
+        // only while its first lobby is unconfirmed, never an established seat.
+        if (pending) {
+          write(pending.type, pending.data)
+          return receive({ type: 'hello', id })
+        }
         data.lost = true
-        id = data.id = freshId
+        data.id = id
       }
+      leaving = false
       pending = false
     } else if (data.type === 'lobby') {
       if (!pending && !joined) return
       const member = data.players?.find(player => player.id === id)
       if (member?.entry !== undefined && member.entry !== entry) return
+      leaving = false
       joined = true
       pending = false
       ticks = undefined

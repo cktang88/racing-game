@@ -74,7 +74,12 @@ export function raceLink(options) {
       }
       const { packet } = data
       if (packet.type === 'hello' || packet.type === 'restored' || packet.lost) playerId = packet.id
-      if (packet.type === 'lobby' || packet.type === 'restored') {
+      if (packet.type === 'hello' && joined) {
+        // Resume found no confirmed seat. The worker is retrying admission
+        // on this new identity. Keep inputs and duplicate joins fenced.
+        joined = false
+        pending = true
+      } else if (packet.type === 'lobby' || packet.type === 'restored') {
         joined = true
         pending = false
       } else if (packet.type === 'error') {
