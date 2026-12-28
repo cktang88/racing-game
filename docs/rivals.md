@@ -30,9 +30,11 @@ After a race, the next heat on that circuit advances to one of eight plans. A re
 
 An early round of five-lap testing turned up an exploit. A Brina with Mudlark won on Nami in all eight plans with the wheel left straight. The combination could turn an accidental puddle crossing into a long burst. Aya, who has exactly this loadout, was ending many useful straights with boost in reserve. On Tour she now spends some of that reserve above 55%, attempts shorter controlled drifts and uses a fixed cruise limit of 85.7% of the car's regular pace. No player's speed changes in response.
 
-That change alone left Aya first in all 696 runs on Nami. Jett now reads the wet road earlier, links strips while the tank is above 35% and saves a 45% reserve for aligned jumps on the short run-ups in Caldera. Both drivers use ordinary boost inputs. In a repeat of the same Nami starts, Aya took 441 and Jett took 255. Caldera went to Aya 515 times, Jett 180 and Sol once. On Lido, where Jett kept the old strategy, Sol won 376, Jett 218, Aya 101 and Nova one.
+That change alone left Aya first in all 696 runs on Nami. Jett now reads the wet road earlier, links strips while the tank is above 35% and saves a 45% reserve for aligned jumps on the short run-ups in Caldera. Both drivers use ordinary boost inputs. In an earlier repeat of the same Nami starts, Aya took 441 and Jett took 255. Caldera went to Aya 515 times, Jett 180 and Sol once. On Lido, where Jett kept the old strategy, Sol won 376, Jett 218, Aya 101 and Nova one.
 
-The table covers 2,088 Tour races with one scripted car and seven AI opponents. The first two rows run the starter Vespro in all three circuits and eight plans. The other two try every car in each of those races. The last row selects each of the 16 individual powers, so it includes some repeats of the factory combinations. Proximity measures time within 25 metres of an active opponent in lap progress, including on parallel routes. A pass needs a swing of at least 4.7 metres.
+The new Skyhook landing reward changed the order of a close pack on Lido. A straight-running Nivale E with Pursuit blocked an attack, fired Pulse at two leaders and won the opening race by 0.324 seconds. Both leaders had spare boost. Jett now spends a nearly full tank above 90% on a long dry approach instead of leaving it unused. The repeat on Lido covered all 696 held-input combinations. None won. The closest came within 0.009 seconds. Changing item timing can change that outcome.
+
+The table below records the earlier 2,088 Tour races with one scripted car and seven AI opponents. The first two rows run the starter Vespro in all three circuits and eight plans. The other two try every car in each of those races. The last row selects each of the 16 individual powers, so it includes some repeats of the factory combinations. Proximity measures time within 25 metres of an active opponent in lap progress, including on parallel routes. A pass needs a swing of at least 4.7 metres.
 
 | Commands without steering | Runs | Wins | Mean place | Time near another car | Mean passes | Mean finish |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -41,7 +43,7 @@ The table covers 2,088 Tour races with one scripted car and seven AI opponents. 
 | Factory power, hold throttle, boost and drift, use items every 80 ticks | 120 | 0 | 4.68 | 27.45% | 8.29 | 4:11.40 |
 | Same controls, select each power | 1,920 | 0 | 4.61 | 25.79% | 7.97 | 4:11.39 |
 
-Steering still makes a difference on Tour. With imprecise corrections and no drifts, the novice script won 16 of 45 and reached 38 podiums. A late-steering script holding drift won 14 and made the podium 37 times. An attentive keyboard script won all 45. Each set uses the five factory cars, three tracks and three starting plans. See the [complete difficulty comparison](race-pace.md) for the other styles and levels. These are deterministic inputs. They cannot predict an individual player's results.
+Steering still makes a difference on Tour. With imprecise corrections and no drifts, the novice script won 14 of 45 and reached 39 podiums. A late-steering script holding drift won 14 and made the podium 37 times. An attentive keyboard script won all 45. Each set uses the five factory cars, three tracks and three starting plans. See the [complete difficulty comparison](race-pace.md) for the other styles and levels. These are deterministic inputs. They cannot predict an individual player's results.
 
 ## Reproduce the checks
 

@@ -17,23 +17,23 @@ Run `node scripts/race-balance.mjs` from the project root for a 33-race check. U
 
 The matched test runs eight drivers using the same steering strategy, with a different line, timing seed and 2–5 ticks of input delay per seat. It rotates all five models across all eight starting slots for six seeds, three tracks, three strategies and three power configurations. One set uses Sentinel, one uses the factory power, and one rotates the available powers. The suite contains 810 races.
 
-- The median winning time was **3:20.77**. The fastest was 3:02.42 and the slowest was 3:36.39.
-- The median gap was **25.72 m** between consecutive drivers. Every half second, the test measures progress along the course for each adjacent pair while the leader is between half a lap and four and a half laps. The distance includes progress from shortcuts. It is not a straight-line distance through the scenery.
-- The median winner held first for **83.78 s** without interruption during their longest spell in front. The average driver made 12.84 passes and spent 64.19% of the race within 25 m of another active car on the same route.
+- The median winning time was **3:20.90**. The fastest was 3:02.42 and the slowest was 3:36.39.
+- The median gap was **25.84 m** between consecutive drivers. Every half second, the test measures progress along the course for each adjacent pair while the leader is between half a lap and four and a half laps. The distance includes progress from shortcuts. A switchback can bring two cars close together on screen even when their gap along the road is large.
+- The median winner held first for **80.36 s** without interruption during their longest spell in front. The average driver made 12.84 passes and spent 64.10% of the race within 25 m of another active car on the same route.
 - A matched-speed car in the next lane gets no automatic speed or extra tank charge from a driver 35 m ahead. A [separate test](../test/pace.test.js) holds them there for 30 seconds, accounting for lane radius on bends.
 
 | Circuit | Vespro GT | Falco S | Sirena R | Brina RS | Nivale E | Median winner |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Costa Lido | 59 | 56 | 51 | 49 | 55 | 3:16.3 |
-| Caldera Run | 52 | 52 | 65 | 51 | 50 | 3:21.0 |
-| Nami Crossing | 48 | 28 | 57 | 66 | 71 | 3:31.0 |
-| Wins in 810 races | 159 | 136 | 173 | 166 | 176 | 3:20.8 |
+| Costa Lido | 61 | 56 | 52 | 49 | 52 | 3:16.3 |
+| Caldera Run | 52 | 51 | 65 | 56 | 46 | 3:21.1 |
+| Nami Crossing | 45 | 29 | 57 | 65 | 74 | 3:30.9 |
+| Wins in 810 races | 158 | 136 | 174 | 170 | 172 | 3:20.9 |
 
-The median winning margin was 0.83 seconds. The median gap from the winner to eighth was 6.07 seconds. Costa Lido gave Vespro and Falco their strongest results, while the longer Nami straights favoured Nivale. These margins use finish times rounded to hundredths in the JSON output. See [the ramp and fork tests](lane-probes.md) for individual racing lines.
+The median winning margin was 0.80 seconds. The median gap from the winner to eighth was 6.06 seconds. Costa Lido gave Vespro and Falco their strongest results, while the longer Nami straights favoured Nivale. These margins use finish times rounded to hundredths in the JSON output. See [the ramp and fork tests](lane-probes.md) for individual racing lines.
 
 ### Tuning the five cars
 
-Small speed differences add up over 14 km. After partial-stick drift entries became more consistent, Sirena won 220 races out of 810. Its free boost extended its already strong corner exit. I compared the extra speed from free bursts at 3.5, 3.12, 3.0 and 2.5 m/s. The first 405 matched races at each setting gave an initial comparison. The lowest value gave Sirena only 9% of wins. The 3.12 m/s setting kept the quick steering, drift reward, manual boost and tank size. It also kept Sirena ahead of the field on Caldera, where there are many drift exits. The complete repeat above includes the revised barrel position at 206 m on Caldera.
+Small speed differences add up over 14 km. After partial-stick drift entries became more consistent, Sirena won 220 races out of 810. Its free boost extended its already strong corner exit. I compared the extra speed from free bursts at 3.5, 3.12, 3.0 and 2.5 m/s. The first 405 matched races at each setting gave an initial comparison. The lowest value gave Sirena only 9% of wins. The 3.12 m/s setting kept the quick steering, drift reward, manual boost and tank size. It also kept Sirena ahead of the field on Caldera, where there are many drift exits. The repeat above includes the revised barrel position at 206 m on Caldera and the new Skyhook landing reward.
 
 ### Difficulty and skill
 
@@ -44,13 +44,13 @@ Each cell gives wins out of 45 starts against seven AI opponents, across three s
 | No controls | 0 | 0 | 0 | 0 |
 | Throttle, boost, drift and items without steering | 0 | 0 | 0 | 0 |
 | Late steering with drift held | 14 | 0 | 0 | 0 |
-| Frequent corrections without drift | 16 | 0 | 0 | 0 |
-| Attentive keyboard steering | 45 | 45 | 27 | 2 |
-| Smooth apex line | 45 | 45 | 26 | 4 |
-| Steer around traffic | 45 | 45 | 17 | 0 |
-| Attack pads and ramps, avoid traffic | 45 | 45 | 44 | 29 |
+| Frequent corrections without drift | 14 | 0 | 0 | 0 |
+| Attentive keyboard steering | 45 | 45 | 23 | 3 |
+| Smooth apex line | 45 | 44 | 23 | 2 |
+| Steer around traffic | 45 | 45 | 21 | 0 |
+| Attack pads and ramps, avoid traffic | 45 | 45 | 45 | 32 |
 
-In another 72 races the eight control strategies shared one grid, rotating starting positions. The pad and ramp strategy won 60. The smooth apex line took six wins, the keyboard driver four and traffic avoidance two. No other strategy won. Across the 1,440 solo tests, the fastest player time was 3:03.93 and the slowest was 5:05.01. All finished within the six-minute limit. In a live race, prolonged braking or stopping can lead to a DNF.
+In another 72 races the eight control strategies shared one grid, rotating starting positions. The pad and ramp strategy won 60. The smooth apex line took six wins, the keyboard driver four and traffic avoidance two. No other strategy won. Across the 1,440 solo tests, the fastest player time was 3:03.93 and the slowest was 5:04.47. All finished within the six-minute limit. In a live race, prolonged braking or stopping can lead to a DNF.
 
 The [Tour rematch test](rivals.md) also tries each power on every car, without steering, through all eight opening plans. The script uses the real throttle, boost, drift and pickup buttons. The Shiftgate power requires an extra action that this test never sends.
 

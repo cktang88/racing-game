@@ -104,6 +104,8 @@ test('on Tour Jett links wet strips but needs a lined-up jump to commit a reserv
   assert.equal(boost(TRACKS.caldera, 46, 35, 4), false)
   assert.equal(boost(TRACKS.caldera, 46, 41), false)
   assert.equal(boost(TRACKS.lido, 90), false)
+  assert.equal(boost(TRACKS.lido, 91), true)
+  assert.equal(boost(TRACKS.lido, 91, 55, 4), true)
 })
 
 test('Jett spends charge to catch a wake on the same road and banks it in the full draft', () => {

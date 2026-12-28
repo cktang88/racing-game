@@ -363,11 +363,12 @@ function rampAhead(car, track) {
 }
 
 function jettBoost(car, track, skill) {
-  // Link strips in the wet. With short run-ups on dry roads, save the
-  // reserve until a ramp is lined up or a distant tow is in reach.
+  // Link strips in the wet. On longer dry approaches, spend only a
+  // nearly full tank. Save a smaller reserve for tightly spaced jumps.
   if (skill === 0) {
     if (track.grip < 1 && car.boost > 35) return true
-    if (!shortRun(track) || car.boost <= 45) return false
+    if (!shortRun(track)) return car.boost > 90
+    if (car.boost <= 45) return false
   }
   return (!car.drafting && car.wake > 0.5) || rampAhead(car, track)
 }
