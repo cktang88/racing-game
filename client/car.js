@@ -373,8 +373,11 @@ function shell(m, side, detailed) {
     // A narrow rolled lip catches a travelling highlight around the tyre.
     const arch = range(detailed ? 38 : 15, -0.508, Math.PI + 0.508)
     const edge = (q, r, pull) => {
-      const z = a + r * Math.cos(q)
       const y = radius + Math.sin(q) * r
+      // Ease the lower return away from the steered tyre when a ramp
+      // unloads the wheel. Keep the crown and upper shoulder unchanged.
+      const end = a < 0 ? 0.016 * (1 - THREE.MathUtils.smoothstep(y, 0.175, 0.285)) : 0
+      const z = a + (r + end) * Math.cos(q)
       // Roll the lip back into the sill below the axle instead of
       // leaving a square end suspended beyond the lower wheelhouse.
       const lower = 1 - THREE.MathUtils.smoothstep(y, 0.145, 0.407)

@@ -7,6 +7,7 @@ import { lens } from './lens.js'
 import { createFilm } from './film.js'
 import { tireEffects } from './effects.js'
 import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
+import { bumpStops } from './body-travel.js'
 import * as T from 'three'
 import { trackFor } from '../shared/track.js'
 import { onCourse, trafficLaps, inPlay } from './run-out.js'
@@ -53,6 +54,7 @@ function animateChassis(model, c, p, dt) {
   const { chassis, cabin, wheels, rideHeight } = model.userData
   if (!cabin) return
   solveChassis(chassis, c, p.curvature, dt)
+  bumpStops(chassis, c)
   cabin.rotation.set(chassis.pitch, 0, chassis.roll)
   const hover = c.chassis === 'hover'
   cabin.position.y = (hover ? cabin.position.y : rideHeight) + chassis.heave
