@@ -1,6 +1,6 @@
 # Nami Crossing
 
-Nami Crossing is a fictional Japanese harbour. A higher road crosses the water on the northbound leg. Half a lap later the driver passes beneath that same bridge, swings through a crowded shopping street and returns along the opposite shore.
+Nami Crossing is a fictional Japanese harbour. From the start, Mizukagami Bridge overlooks the freight terminal. After a run past the aquarium, the road dives back under the bridge and enters the night market. A second crossing carries the race out over the shipping channel to the steelworks. The trip home follows the elevated railway past Pier One.
 
 ## Reference notebook
 
@@ -14,46 +14,95 @@ These photographs informed the layout and construction details. The scenery, sho
 | [Bremerhaven gantries](https://commons.wikimedia.org/wiki/File:Cranes_in_the_Port_of_Bremerhaven.jpg) and [quayside loading](https://commons.wikimedia.org/wiki/File:Container_ship_loading-700px.jpg)                                                                                                                                                     | A parked boom, striped truss, suspended spreader, cable stays and maintenance rails break up the crane silhouettes.                                                     |
 | [Dōtonbori from Tazaemonbashi](https://commons.wikimedia.org/wiki/File:Dotonbori_view_from_Tazaemonbashi_%28towards_east%29_2023-07-04.jpg), [Ebisu Bridge](https://commons.wikimedia.org/wiki/File:Osaka_Dotonbori_Ebisu_Bridge.jpg) and [the river at Namba](https://commons.wikimedia.org/wiki/File:Dotonburi_River_Namba_Japan_by_Don_Ramey_Logan.jpg) | Warm light close to the shopfronts, cooler glazing above them and a view down a strip of open water.                                                                    |
 | [Daylight sign structures](https://commons.wikimedia.org/wiki/File:Neon_signs_in_Dotombori%2C_24th_October_2014_%281%29.JPG) and [neon at street level](https://commons.wikimedia.org/wiki/File:Dotonbori_Neon_Sign%2C_Osaka_20190415_1.jpg)                                                                                                               | Project business names out from the building on metal brackets. Reserve the largest surfaces for two illustrated works, a leaping koi and a late-night radio poster.    |
-| [Minato Mirai at blue hour](https://commons.wikimedia.org/wiki/File:Minato_Mirai_In_Blue.jpg) and [Cosmo Clock at night](https://commons.wikimedia.org/wiki/File:Cosmo_Clock_21_at_night.jpg)                                                                                                                                                              | Look for the bright radial pattern from the elevated shortcut. At the exit it becomes a full wheel with moving cabins.                                                  |
+| [Minato Mirai at blue hour](https://commons.wikimedia.org/wiki/File:Minato_Mirai_In_Blue.jpg) and [Cosmo Clock at night](https://commons.wikimedia.org/wiki/File:Cosmo_Clock_21_at_night.jpg)                                                                                                                                                              | The bright spokes are visible from the elevated shortcut. On the return to Pier One the moving cabins come into view.                                                   |
+
+### Studies for the longer harbour route
+
+The [source index](nami-refs.json) lists 172 photographs grouped by subject and five publisher screenshots. The photographs link to their original file pages for authorship and licence details.
+
+- The [Kuroshio Sea tank](https://commons.wikimedia.org/wiki/File:2016-06-11_Kuroshio_Sea_Tank.jpg) gives a useful scale for fish against the viewing glass. The pale underside of a [manta ray at Kaiyukan](https://commons.wikimedia.org/wiki/File:Kaiyukan_manta_ray.jpg) picks up light high in the water. At Nami, a second tank gives the shield pickup a darker backdrop.
+- At [Chizu](https://commons.wikimedia.org/wiki/File:150425_Koinobori_Chizu_Tottori_pref_Japan01bs.jpg) the wind lifts the carp above the street. The curved ribs, split tail and overlapping scales of Nami’s lantern sculpture come from studies of [painted koinobori](https://commons.wikimedia.org/wiki/File:Tegakikoinobori.jpg) and the irregular patches of a [Kohaku koi](https://commons.wikimedia.org/wiki/File:Kohaku.jpg).
+- [Omoide Yokochō](https://commons.wikimedia.org/wiki/File:Omoide_Yokocho_%2853147853560%29.jpg), [Pontochō](https://commons.wikimedia.org/wiki/File:Pontocho_by_Wolfiewolf_in_Nabeyacho%2C_Kyoto.jpg) and a [yatai at night](https://commons.wikimedia.org/wiki/File:Yomise%28Yatai%29.JPG) show how much light comes from inside the stalls. The [Sensō-ji lantern](https://commons.wikimedia.org/wiki/File:Senso-ji_Kaminarimon_Laterne.jpg) informed the metal caps and stencilled faces of the market lanterns. The projecting signs of [Oakland’s Paramount](https://commons.wikimedia.org/wiki/File:Oakland_Paramount_Theatre_exterior%2C_1975.jpg) and [Radio City Music Hall](https://commons.wikimedia.org/wiki/File:Radio_City_Music_Hall_%2851395756913%29.jpg) inspired Hoshizora’s illuminated corner.
+- Compare the [Izumiotsu ferry ramp](https://commons.wikimedia.org/wiki/File:Hankyu_Ferry_-_Izumiotsu_Terminal_-_01.JPG), the open decks of the [Yamato](https://commons.wikimedia.org/wiki/File:Hankyu_Ferry_YAMATO.jpg) and the view back to [Ōsanbashi Pier](https://commons.wikimedia.org/wiki/File:Osanbashi_Pier_from_Sea.jpg). The road looks across a loading dock at the ferry’s windows, then drops to the level of a ship’s screws. The [Turku repair dock](https://commons.wikimedia.org/wiki/File:Viking_XPRS_Turku_Repair_Yard_Jan_2014.jpg), [propeller work at Dhaka](https://commons.wikimedia.org/wiki/File:Dhaka_Shipyard_-_welding_propellers.JPG) and a [container gantry](https://commons.wikimedia.org/wiki/File:Portainer_%28gantry_crane%29.jpg) informed the service ladders, keel supports and hoist tackle.
+- In the approaches to [Akashi Kaikyō](https://commons.wikimedia.org/wiki/File:Akashi-Kaikyo_Bridge_h008.jpg) and [Seto Ōhashi](https://commons.wikimedia.org/wiki/File:Seto-Ohashi_Bridge.jpg), the towers come into view well before the cables. The [Kurushima Kaikyō crossing](https://commons.wikimedia.org/wiki/File:Kurushimakaikyou_ohashi.jpg) shows how the second span recedes into the haze. Hibana’s two portals carry different lamps so the crest feels distinct from the approach.
+- The [Kimitsu works](https://commons.wikimedia.org/wiki/File:Nippon_Steel_Kimitsu_Works.jpg), [Westfalen cooling towers](https://commons.wikimedia.org/wiki/File:Power_station_Westfalen._Cooling_towers.jpg) and [Sagunto furnace](https://commons.wikimedia.org/wiki/File:Alto_Horno%2C_Puerto_de_Sagunto%2C_Espa%C3%B1a%2C_2015-01-04%2C_DD_91.JPG) informed the skyline. At road level the silhouettes of a [transfer ladle](https://commons.wikimedia.org/wiki/File:CopperLadleTransferingBlister.jpg) and [steel pouring from a furnace](https://commons.wikimedia.org/wiki/File:White-hot_steel_pours_like_water_from_a_35-ton_electric_furnace%2C_Allegheny_Ludlum_Steel_cropped.jpg) suggested where the orange glow would stop.
+- Compare the paired lights on the [Tokyo Monorail](https://commons.wikimedia.org/wiki/File:Tokyo-Monorail-Type10000_Haneda-Airport-Line.jpg) with the high glazing of the [Yurikamome](https://commons.wikimedia.org/wiki/File:Yurikamome_Series7300-7451F_Rainbow-Bridge.jpg). At the [Odaiba waterfront station](https://commons.wikimedia.org/wiki/File:Odaiba-kaihink%C5%8Den_Station_in_2008.jpg) and [Aomi platform](https://commons.wikimedia.org/wiki/File:Yurikamome-U10-Aomi-Station-platform.jpg) the windows, doors and edge stripes stay readable from outside. Pier One uses that rhythm across two linked carriages.
+
+The driving references separate the bright line of the road from the light of the city. Compare the wet bridge in [Japanese Drift Master](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1153410/3f63355fa3ecdb81544d9ad4feb1db4542c1e800/ss_3f63355fa3ecdb81544d9ad4feb1db4542c1e800.1920x1080.jpg?t=1795510428), the violet reflections in [Need for Speed Heat](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1222680/ss_720840b2cb26c38d0e4ad32085afb5f46b2bb6c6.1920x1080.jpg?t=1777414224), the landmarks in [Tokyo Xtreme Racer](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2634950/ac02b3c2b703c964d7e110253accd2eda50512e2/ss_ac02b3c2b703c964d7e110253accd2eda50512e2.1920x1080.jpg?t=1790326750), the clusters of lights in [Screamer](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2814990/e34327bf11244b019888c78ee29513ef7618a9a6/ss_e34327bf11244b019888c78ee29513ef7618a9a6.1920x1080.jpg?t=1790691364) and the reflected light in [Asphalt Legends](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/53951348e3a81fc6742bcedaca25a73bcae719ef/ss_53951348e3a81fc6742bcedaca25a73bcae719ef.1920x1080.jpg?t=1797347796).
 
 ## Reading the lap
 
-| Distance from start | Visual cue                                                                                                                                                             |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0–210 m             | The two portals of 水鏡大橋 (Mizukagami Bridge) and the copper lattice of Lantern Tower frame the first jump.                                                          |
-| 210–540 m           | The crane jibs mark the east quay. Container Row dives between stacks of ribbed freight boxes.                                                                         |
-| 540–770 m           | Market stalls give way to the water and a broad view under the bridge. The next flyover curves across the lower deck.                                                  |
-| 770–1080 m          | The koi and 波の音 (Sound of Waves) lead into the shopping street. The illustrated turntable for 深夜放送 (Late-night Broadcast) sits on the outside of the next bend. |
-| 1080–1430 m | The raised Skyway looks back into the city. The exit drops toward the open quay. |
-| 1430–1810 m | Freight yards and the shipyard flank Slipway. Aim left for the shortcut. |
-| 1810–2300 m | Follow the suspended span between two illuminated towers. |
-| 2300–2943 m | The road ducks under the viaduct and swings back toward the observation wheel and starting portals. |
+| Distance from start | Visual cue and racing line                                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0–210 m             | Two portals on Mizukagami Bridge and the copper lattice of Lantern Tower frame the first jump.                                                               |
+| 210–500 m           | The crane jibs mark the east quay. Turn right for Container Row at 326 m. The cut drops below the main carriageway between freight stacks.                   |
+| 500–680 m           | A ray tank and a wall of jellyfish mark the aquarium. The right-hand launch crosses the first gallery. A lower line keeps the next pickup row in view.       |
+| 680–862 m           | Pass under the first bridge. A giant illuminated carp marks the approach to the shopping street. A left-hand boost strip runs past the inns.                 |
+| 862–1088 m          | Aim between the curved Hoshizora marquee and the glowing theatre signs. The record sleeve at the radio club marks the turn towards the market.               |
+| 1088–1236 m         | The left-hand Skyway rises above the roofs of the food stalls. The right-hand road stays low, passing under a stepped bank of red lanterns.                  |
+| 1236–1420 m         | The horizon opens across the water to Aonagi Ferries. The launch on the right gives a view over the terminal.                                                |
+| 1420–1602 m         | Look for the ship’s exposed twin propellers and follow the red travelling gantries to the left-hand launch.                                                  |
+| 1602–1810 m         | Slipway climbs to the left of the floating crane. The main road takes a wider arc past the suspended cargo, with a boost strip near the outside.             |
+| 1810–2300 m         | Two illuminated arches frame the ascent and descent of Hibana Bridge. The ramp on the climb sits left of centre. The one beyond the crest sits to the right. |
+| 2300–2540 m         | Turn right towards the furnace. Beyond the cooling towers, the light of a steel pour fills the casting bay. Take the last jump on the left.                  |
+| 2540–2710 m         | The road weaves past the back of the yard. Watch for the outer tyre stack and the pickups at 2650 m as the elevated Nami Express pulls into Pier One.        |
+| 2710–2943 m         | The observation wheel reappears above the water. Follow the quay around to the timing line.                                                                  |
 
 ## Close-up review
 
-| Camera position                                   | Issue found during review                                                                                                                | Change                                                                                                                                                                      |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 387 m on Container Row, looking at the right wall | Stacked containers repeated the same large wordmarks across whole rows. The four identical loading booms made the terminal hard to read. | Alternate the painted containers with quieter hire boxes. Give them corner plates, rib wear and locking bars. Raise one crane's jib above the rest.                         |
-| 798 m, approaching the koi mural                  | The fish’s pale scales washed out around the nearest light.                                                                              | Lower the screen intensity and retain the darker outline around the eye and tail.                                                                                           |
-| 898–950 m, looking across both pavements          | Every business showed the same shelf of bottles below a sign at the same height.                                                         | Vary the mounting height and thickness of the projecting signs. Introduce rice-paper screens, open kitchens, record sleeves and a vending machine against a closed shutter. |
-| 1259 m, leaving the last row of shops             | The wheel spokes were thin enough to break into dots in the distance.                                                                    | Widen the lit outer rail and spokes and keep the cabins upright along the illuminated rim.                                                                                  |
+| Camera position              | Issue found during review                                                                                       | Change                                                                                                             |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 387 m, Container Row         | The whole stack repeated a large wordmark and all four cranes had the same silhouette.                          | Alternate quieter hire boxes with the painted ones. Add locking bars and raise one jib.                            |
+| 614 m, aquarium              | A blue shield disappeared into the bright tank behind it. The nearest support touched the edge of a red pickup. | Darken the second tank, place the jellyfish high in the frame and give the feet of the trusses a dark plinth.      |
+| 815–875 m, riverside inns    | The same window pattern and red lanterns repeated on both sides of the street.                                  | Vary the floor heights, stagger the eaves and darken individual rooms. Turn an awning around the exposed end wall. |
+| 963–1048 m, theatre district | At road height the cinema and club became blank walls. A gap under the entrance looked like open water.         | Extend the foundation, light the poster cases and recess the record shop doors.                                    |
+| 1094–1135 m, market          | Seen head-on, the lanterns merged into a bright screen.                                                         | Split the array into two levels, expose the truss work and light the steam above the food stalls.                  |
+| 1434–1535 m, graving dock    | Large flat faces under the hull and at the feet of each gantry obscured the scale of the yard.                  | Add hull markings, propeller work lights, diagonal bracing and service ladders.                                    |
+| 1690–1750 m, Slipway         | The suspended load read as a red sign against the sky.                                                          | Light the hoists, add metal ribs and stencil the handling arrows on the end.                                       |
+| 2361–2451 m, foundry         | Columns crossed the numbered sign. The stream of molten steel looked like an orange pipe.                       | Move the sign, tilt the ladle, taper the stream and send a shower of sparks across the floor.                      |
+| 2646–2678 m, Pier One        | The crest hid the train windows, and a pane extended beyond the cab in the side view.                           | Raise the guideway by 2.56 m, narrow the forward window and place straps and handrails against the lit glazing.    |
 
 ## Implementation and checks
 
 - The scene builds once per circuit selection. Geometry is grouped by district and material. Buildings have whole-window texture coordinates, darker lower floors and separate balconies, rails and rooftop equipment. Steel and corrugated cargo use standard PBR materials. Procedural maps use mipmaps and anisotropic filtering. Japanese typesetting uses the device's available CJK fonts.
 - Four shared light phases drive the chases on the bridge, crane beacons, advertising strips and observation wheel. One instanced mesh moves all 32 upright cabins. Lamp halos and rippled reflections are translucent geometry. They add no shadow passes or per-lamp point lights.
-- A camera-frustum sweep covered 891 positions, including the two alternate routes, in 2 m steps. At 54° vertical field of view and 16∶9, the median view contained 31 scenery batches and 94,926 triangles. The complete uncropped scene has 42 batches and 150,324 triangles, counting all cabin instances. These numbers exclude the road, racers, sky and post-processing. The sweep measures geometry submitted after frustum culling, without estimating pixel cost.
-- During review I tested opaque scenery triangles against the road corridor at 0.5 m intervals, including both alternate routes. The check used the road heading and pitch, widths of 18 m and 6.5 m and clearance from 2 cm to 10 m above the deck. It caught diagonal stay cables grazing the upper corners at the bridge exit. Moving their anchor points outboard and shortening the final fan cleared the full corridor.
-- A software WebGL chase-camera check covered the loading quay, both detours, underpass, market, last jump and return straight. The checks isolate scenery and road placement. They do not measure native GPU racing performance or cover all HUD states.
+
+The ferry rolls and drifts around its mooring. The Express moves between two depots. It calls at Pier One twice in each 41-second round trip. Each vehicle has one motion function shared by the steel, glazing and emissive panels. Reusing the same transform on every batch prevents the windows from sliding away from the body. A single instanced mesh handles the foundry sparks and another carries the steam over the market and cooling towers.
+
+### Repeating the checks
+
+Run from the repository root with the game dependencies installed. The optional time in seconds selects the pose of the train, ferry and wheel for the clearance pass.
+
+```sh
+node --test test/nami-*.test.js test/road-culling.test.js test/visibility-depth.test.js test/quay.test.js
+node scripts/nami-geometry.mjs 7
+```
+
+The check placed 6,873 road sections at half-metre intervals along the centreline and all three detours. Each section turns with the road and follows the local grade. It checks a corridor 18 m wide on the main road and 6.5 m wide on each branch, from 2 cm to 10 m above the pavement. At 7 seconds all 292,617 opaque triangles cleared the corridor.
+
+The chase-camera pass placed a 56 cm cube at the eye, in the centre and near both edges of each road. It exercised eight combinations of chassis, aero, boost and camera settings in portrait and landscape, including an extended airborne pose. At 164,952 camera positions, no opaque triangles touched the cube or crossed the ray from the eye to the driver. Separate chase renders covered the ramps, forks, standing water and pickup rows with barriers and weather enabled. The automated sweep tests scenery alone.
+
+### Scenery cost
+
+The final pass advances the camera at 62 m/s and takes a 16∶9 chase view every 2 m, including the shortcuts. The figures count visible geometry after culling in 1,719 positions. They exclude the sky, road, racers and post-processing. Pixel cost and frame rate depend on the device and the full scene.
+
+| Visible scenery | Median | 95th percentile |    Peak |
+| --------------- | -----: | --------------: | ------: |
+| Triangles       | 67,611 |         175,452 | 233,675 |
+| Batches         |     29 |              63 |      72 |
+
+Clipping every district beyond 470 m punched small holes in the skyline. The renderer now keeps the silhouettes of buildings and bridges at full viewing distance. Only selected street details use the shorter range. Non-perspective capture cameras retain the full scene.
+
+An earlier comparison during construction froze the camera and simulation at 502, 1103, 2402 and 2606 m and rendered each view twice, with a 720 m limit and with the shorter range enabled. Six of the eight pairs were identical. At 2402 m, the change saved 29,918 triangles on software WebGL and 29,198 on software WebGPU. Only 27 of 254,016 pixels on WebGL and 21 of 207,936 on WebGPU changed by more than three levels in any 8-bit colour channel, all in the distant skyline.
 
 ## Rain and reflections
 
-At speed the player needs two distinct cues. Damp tarmac stretches a distant lamp into a long, broken highlight. Deeper water in a slow zone reflects sharper silhouettes. The simulation still uses the same 5 m by 18 m contact rectangle for each of the eight slow zones. The shallows have irregular edges, with a film broken along two wheel paths.
+At speed the player needs two distinct cues. Damp tarmac stretches a distant lamp into a long, broken highlight. Deeper water in a slow zone reflects sharper silhouettes. The simulation uses a 5 m by 18 m contact rectangle for each of the 16 slow zones. The shallows have irregular edges, with a film broken along two wheel paths.
 
 - The asphalt uses the road scan for relief and occlusion, plus a separate drainage and rubber pattern for roughness. Standing water gets a smoother normal map, a brighter reflection of the same sky and small expanding ripples.
 - For each visible lamp, sign or taillight, the renderer projects the reflected light onto the local road tangent. The relative heights of the light and camera place the reflection. Low angles stretch its footprint along the sight line. A grain mask in world coordinates leaves bright flecks on individual pieces of aggregate. Braking strengthens the red reflections.
 - The nearest puddles also reflect real window and sign geometry. The renderer clips the projected facades to the water, reuses the city artwork and bends each strip to the road. It approximates the reflection plane at the middle of a puddle. Reflections can shift slightly on a crest. Cars contribute their lights, and the WebGPU pipeline can contribute additional screen-space detail.
-- A single particle batch draws fine rain, wheel spray and rings from rain strikes. Relative speed changes the apparent direction of rain. Airborne cars stop shedding water from the road. A trike leaves one central trail, and hover pods push wider fans of mist outwards. The bridge and North Market flyover shelter the lower crossing.
+- A single particle batch draws fine rain, wheel spray and rings from rain strikes. Relative speed changes the apparent direction of rain. Airborne cars stop shedding water from the road. A trike leaves one central trail, and hover pods push wider fans of mist outwards. The bridge and flyover shelter the lower crossing.
 - WebGL and WebGPU share this implementation. Distant reflections, particle counts and mirror subdivisions scale down at lower rendering resolutions. No extra camera pass is required.
 
 ### Reviewing the wet road
@@ -64,9 +113,9 @@ At speed the player needs two distinct cues. Damp tarmac stretches a distant lam
 | 184 m, looking past a group of four cars | The road stayed the same flat blue when a rival hit the brakes.                                          | Separate the two taillights. Move their reflections with body pitch, ride height and yaw. Use each car’s exhaust positions for the blue boost reflections. |
 | 904 m, 32° field of view                 | The blue rectangle looked painted on. The buildings on the outside of the bend disappeared in the water. | Break up the edge and project the actual windows and signs into the puddle. Check again at 914 m to see the sky and lamps take the buildings’ place.       |
 
-### Rendering cost
+### Wet-weather cost on the original lap
 
-I checked the geometry with eight racers at 595 camera positions, spaced every three metres on the main road and both detours. The camera used a 54° vertical field of view at 16∶9. The two main batches handle the highlights and the weather. A nearby puddle can add a batch of windows and a batch of signs.
+These figures predate the extension to Hibana Bridge. The check included eight racers at 595 camera positions, spaced every three metres on the original road and its two detours. The camera used a 54° vertical field of view at 16∶9. The two main batches handle the highlights and the weather. A nearby puddle can add a batch of windows and a batch of signs.
 
 | Wet-weather geometry | Median triangles | 95th percentile |   Peak |
 | -------------------- | ---------------: | --------------: | -----: |
@@ -93,4 +142,4 @@ python3 scripts/bake-quay.py
 node --test test/quay.test.js
 ```
 
-A clearance sweep found zero intrusions into the playable corridor at 3,564 samples. At eight 912 × 547 WebGL camera poses the change cost one draw call and 1,250 triangles per frame. A 1024 × 874 map costs 267,568 bytes in place of the initial 734,580. In the 391 m shortcut crop the average absolute channel change from that reduction was 2.11 on a 0–255 scale, measured where the initial change to the quay exceeded seven levels in any channel. The markings, concrete boundaries and plinth shadows remained visible in the driver view.
+The initial quay review on the shorter circuit found zero intrusions into the playable corridor at 3,564 samples. At eight 912 × 547 WebGL camera poses the change cost one draw call and 1,250 triangles per frame. A 1024 × 874 map costs 267,568 bytes in place of the initial 734,580. In the 391 m shortcut crop the average absolute channel change from that reduction was 2.11 on a 0–255 scale, measured where the initial change to the quay exceeded seven levels in any channel. The markings, concrete boundaries and plinth shadows remained visible in the driver view.
