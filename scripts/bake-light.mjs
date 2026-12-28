@@ -49,7 +49,7 @@ try {
         env = pmrem.fromScene(scene, 0, 0.1, 110, { position: new T.Vector3(0, 1.02, 0), size: 256 })
       } else {
         map = await new T.TextureLoader().loadAsync(
-          '/public/' + (id === 'lido' ? 'lido/sky-env' : id === 'nami' ? 'light/nami-sky' : id) + '.webp'
+          '/public/' + (id === 'lido' ? 'lido/sky-env' : 'light/' + id + '-sky') + '.webp'
         )
         map.mapping = T.EquirectangularReflectionMapping
         map.colorSpace = T.SRGBColorSpace

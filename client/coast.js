@@ -1,7 +1,7 @@
 import { skyMap } from './sky-map.js'
 import { bayShader } from './nami-horizon.js'
 import * as T from 'three'
-import { LIDO_SUN, CALDERA_SUN, LIDO_LENS } from './daylight.js'
+import { LIDO_SUN, CALDERA_SUN, LIDO_LENS, CALDERA_LENS } from './daylight.js'
 import { courseTextures } from './textures.js'
 import { ribbons } from './ribbons.js'
 import { signs } from './signs.js'
@@ -15,18 +15,17 @@ function horizon(scene, track) {
   const time = { value: 0 }
   const pano = skyMap(scene, loader, track.id, coast ? '/lido/sky.webp' : '/' + track.id + '.webp')
   pano.colorSpace = T.SRGBColorSpace
-  if (coast || night) {
-    pano.wrapS = T.RepeatWrapping
-    pano.minFilter = T.LinearFilter
-    pano.generateMipmaps = false
-    scene.horizon = pano
-  }
-  const env = coast ? loader.load('/lido/sky-env.webp') : night ? loader.load('/light/nami-sky.webp') : pano
+  pano.wrapS = T.RepeatWrapping
+  pano.minFilter = T.LinearFilter
+  pano.generateMipmaps = false
+  scene.horizon = pano
+  const env = loader.load(coast ? '/lido/sky-env.webp' : '/light/' + track.id + '-sky.webp')
   env.colorSpace = T.SRGBColorSpace
   env.mapping = T.EquirectangularReflectionMapping
   scene.environment = env
-  scene.environmentIntensity = night ? 1.4 : desert ? 1 : 0.8 * 1.64
+  scene.environmentIntensity = night ? 1.4 : (desert ? 1 : 0.8) * 1.64
   const sun = new T.Vector3().fromArray(desert ? CALDERA_SUN : LIDO_SUN).normalize()
+  const lens = desert ? CALDERA_LENS : LIDO_LENS
   const sky = new T.Mesh(
     new T.SphereGeometry(800, 48, 20),
     new T.ShaderMaterial({
@@ -35,11 +34,10 @@ function horizon(scene, track) {
         pano: { value: pano },
         time,
         sea: { value: desert ? 0 : 1 },
-        offset: { value: coast ? LIDO_LENS.offset : 0.49 },
-        elevation: { value: coast ? LIDO_LENS.elevation : 0.81 },
-        azimuth: { value: coast ? LIDO_LENS.azimuth : 0.31831 },
-        rotation: { value: coast ? LIDO_LENS.rotation : 0.945 },
-        full: { value: coast ? 1 : 0 },
+        offset: { value: lens.offset },
+        elevation: { value: lens.elevation },
+        azimuth: { value: lens.azimuth },
+        rotation: { value: lens.rotation },
         sun: { value: sun },
         day: { value: night ? 0 : 1 }
       },
@@ -56,7 +54,6 @@ function horizon(scene, track) {
         ? bayShader
         : `
     uniform sampler2D pano;
-    uniform float full;
     uniform float time,sea,offset,day,elevation,azimuth,rotation;
     uniform vec3 sun;
     varying vec3 dir;
@@ -68,15 +65,7 @@ function horizon(scene, track) {
       float water=sea*smoothstep(.0,.16,-d.y);
       vec2 swell=sin(vec2(uv.y*570.,uv.x*110.)+time*.92);
       uv+=water*.00095*(swell+sin(swell.yx*8.+uv*490.+time*1.7));
-      vec3 c;
-      if(full>.5){
-        c=textureLod(pano,uv,0.).rgb*1.64;
-      }else{
-        // Crossfade the ends of the panorama, including its mip derivative.
-        vec2 base=vec2(uv.x*.94,clamp(uv.y,0.,1.));
-        c=mix(textureLod(pano,base+vec2(.94,0.),0.).rgb,
-              textureLod(pano,base,0.).rgb,smoothstep(0.,.06,base.x));
-      }
+      vec3 c=textureLod(pano,uv,0.).rgb*1.64;
       if(day>.5){
         // Push the distant shore through a warm marine layer.
         float glare=max(0.,dot(sun,d));

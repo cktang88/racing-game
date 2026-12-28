@@ -22,7 +22,7 @@ try {
     const paths = wet
       ? ['/nami.webp', '/light/nami-sky.webp', '/light/east-quay.webp']
       : (await readdir('public/' + id)).filter(f => f.endsWith('.webp')).map(f => '/' + id + '/' + f)
-    if (id === 'caldera') paths.push('/caldera.webp')
+    if (id === 'caldera') paths.push('/caldera.webp', '/light/caldera-sky.webp')
     paths.push('/road/' + id + '-wear.webp', streetPaintPath(id))
     if (wet) paths.push('/road/arm.webp', '/road/diff.webp', '/road/nor_gl.webp')
     else

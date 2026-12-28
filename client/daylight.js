@@ -12,3 +12,12 @@ export const LIDO_LENS = {
   elevation: 4096 / (tau * 1408),
   offset: (0.5 * 4096) / (tau * 1408)
 }
+
+// Crop the lower floor of Caldera while retaining extra vertical detail
+// around the fins. Reflections use their own full-sphere projection.
+export const CALDERA_LENS = {
+  azimuth: 1 / tau,
+  rotation: 0.25,
+  elevation: 1 / 1.44,
+  offset: 0.314 / 1.44
+}

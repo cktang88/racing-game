@@ -95,15 +95,7 @@ function skyMaterial(source) {
   const swell = uv.yx.mul(vec2(570, 110)).add(clock.mul(0.92)).sin()
   const ripple = swell.add(swell.yx.mul(8).add(uv.mul(490)).add(clock.mul(1.7)).sin())
   const coord = uv.add(ripple.mul(water).mul(0.00095))
-  let panorama
-  if (source.uniforms.full.value) {
-    panorama = texture(source.uniforms.pano.value, coord).level(0).rgb.mul(1.64)
-  } else {
-    const base = coord.clamp().mul(vec2(0.94, 1))
-    const edge = texture(source.uniforms.pano.value, base.add(vec2(0.94, 0))).level(0)
-    const main = texture(source.uniforms.pano.value, base).level(0)
-    panorama = mix(edge.rgb, main.rgb, smoothstep(0, 0.06, base.x))
-  }
+  const panorama = texture(source.uniforms.pano.value, coord).level(0).rgb.mul(1.64)
   sky.colorNode = panorama
   if (source.uniforms.day.value) {
     const sun = uniform(source.uniforms.sun.value)

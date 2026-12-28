@@ -4,7 +4,7 @@ import { asset } from './assets.js'
 // Watch the original key, so a slow compact request still displays the
 // bundled sky. One texture remains bound to both rendering paths.
 export function skyMap(group, loader, id, path) {
-  if (!group.compactSky || id === 'caldera') return loader.load(path)
+  if (!group.compactSky) return loader.load(path)
   const stream = group.courseStream
   const map = new Texture()
   const images = new ImageLoader()

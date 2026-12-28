@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { statSync } from 'node:fs'
 
-const skies = { lido: 'lido/sky', nami: 'nami' }
+const skies = { lido: 'lido/sky', nami: 'nami', caldera: 'caldera' }
 for (const [id, path] of Object.entries(skies)) {
   const dest = 'public/light/' + id + '-horizon.webp'
   execFileSync('magick', [

@@ -25,7 +25,7 @@ function fixture(t, id = 'nami', compact = true) {
   return { group, map, pending, disposals: () => disposals }
 }
 
-for (const id of ['nami', 'lido']) {
+for (const id of ['nami', 'lido', 'caldera']) {
   test(id + ' uses the normal starter and promotes the compact map once', async t => {
     const { group, map, pending, disposals } = fixture(t, id)
     await flush()

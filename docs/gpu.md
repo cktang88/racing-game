@@ -19,7 +19,15 @@ A WebGL comparison sampled the same HDR buffer three ways, using the previous sh
 
 ## Adaptive cost
 
-Performance loads the 2048-pixel horizon on Costa Lido and Nami Crossing. Adaptive does the same when running under software WebGL. Both keep the lighting map and full resolution of the track surface and cars. Selecting Maximum replaces a smaller sky in the current view. Changing back applies the smaller image on the next circuit load. A slow or missing image falls back to the embedded starter until the requested file arrives. Run `node scripts/bake-sky-compact.mjs` after editing the master panoramas, then `npm run test:stream` to check the transition.
+Performance loads a 2,048-pixel panorama on each circuit. Adaptive does the same when running under software WebGL. Both keep the lighting map and full resolution of the track surface and cars. Selecting Maximum replaces a smaller sky in the current view. Changing back applies the smaller image on the next circuit load. A slow or missing image falls back to the embedded starter until the requested file arrives. Run `node scripts/bake-sky-compact.mjs` after editing the master panoramas, then `npm run test:stream` to check the transition.
+
+| Circuit       | Maximum       | Performance | WebP bytes saved at load | RGBA8 texture storage saved |
+| ------------- | ------------- | ----------- | -----------------------: | --------------------------: |
+| Costa Lido    | 4,096 × 1,408 | 2,048 × 704 |                  330,058 |                    16.5 MiB |
+| Nami Crossing | 4,096 × 1,536 | 2,048 × 768 |                  431,860 |                      18 MiB |
+| Caldera Run   | 4,096 × 1,152 | 2,048 × 576 |                  172,978 |                    13.5 MiB |
+
+The table covers the visible sky at mip zero. Each circuit has a single panorama with no generated mip chain. The starter and reflection images are the same at both settings. The portable build bundles both sizes so its benefit is lower texture storage when playing. The three smaller WebPs together add 670,042 bytes before base64 encoding.
 
 The world changes the main drawing resolution with measured frame time. The following pass resolutions are fractions of the current width and height. Half resolution therefore means one quarter as many traced pixels.
 
@@ -55,7 +63,7 @@ One 2,048 × 2,048 directional map covers a 48 m square near the driver. The cas
 
 Both renderers reconstruct a tent with four bilinear hardware depth comparisons. For a fractional offset `t` between texel centres, the one-dimensional weights of a shifted 1–2–1 kernel are `1−t, 2−t, 1+t, t`. The sum is four. Each adjacent pair evaluates with one linear sample, giving two positions per axis for a total of four comparisons and no per-pixel random rotation. See [the WebGL implementation](../client/tent-shadow.js), the matching TSL in [webgpu.js](../client/webgpu.js), and the related [discussion of bilinear PCF by Ignacio Castaño](https://www.ludicon.com/castano/blog/articles/shadow-mapping-summary-part-1/).
 
-When the quality budget disables directional shadows, the contact textures, course occlusion and captured environment remain. The [dry-road scan](pavement.md) averages 0.83 on its green roughness channel. Multipliers of 0.92 for Costa Lido and 0.81 for Caldera keep the road glint broad so tyre tracks survive low, direct sunlight. Costa Lido samples a single wrapped [sky texture](lido.md#daylight-and-shore) with its own lower-resolution reflection map. The additional local reflection probes remain separate from the general environment.
+When the quality budget disables directional shadows, the contact textures, course occlusion and captured environment remain. The [dry-road scan](pavement.md) averages 0.83 on its green roughness channel. Multipliers of 0.92 for Costa Lido and 0.81 for Caldera keep the road glint broad so tyre tracks survive low, direct sunlight. [Costa Lido](lido.md#daylight-and-shore) and [Caldera Run](caldera.md#eastern-fins-and-the-western-vent) each sample one wrapped sky texture with a separate lower-resolution reflection map. The additional local reflection probes remain separate from the general environment.
 
 ### Ultra in motion
 

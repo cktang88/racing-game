@@ -113,3 +113,27 @@ The visibility check sampled 1,755 chase poses spaced 2 m apart across the main 
 | 9 × 16, reduced detail |           34 |                    52 |         66 |           57,583 |                    95,321 |        119,000 |
 
 The busiest wide view was near 2,476 m. The scenery uses 37 textures. Geometry attribute and index buffers account for 29,756,210 bytes. Up to 30,798 triangles are eligible for directional shadows before shadow-frustum rejection. These counts describe geometry load. Device performance also depends on pixel count, overdraw, shaders and startup costs.
+
+## Eastern fins and the western vent
+
+On the rise at 700 m, look through the cut in the near wall. The cluster of narrow fins between 67° and 76° east of north returns at 2,420 m above the power plant. The teeth of the distant range stay below the rim of the cut. The slender rock at the centre has a darker face to the right. Check the pale dust funnel against blue sky at 585–640 m.
+
+Looking the other way, the conveyor crosses a smoking cone at 1,665 m. Its tip clears the crater as the car turns. At 1,700 m the vent sits to the left of the nearer orange waterfall, with the viaduct to the right. Narrow hot channels descend the broken rim on the far side of the gorge. They should stay dimmer than the nearby lava. The plume angles away from the bridge.
+
+The [terrain bake](../scripts/caldera-ridges.mjs) projects a 2,048² height field at 4.86 m spacing. It includes shadowing from the afternoon sun, strata, ash and the glowing channels. All four layers end up in one texture. The near walls, conveyor, lava falls and gameplay remain in the moving world. The smoke column in the distance, like the cloud deck, is stationary. The first version of this sky showed the same view twice per turn. The current daylight shader wraps once, reads the texture once and aligns the painted sun with the light used for road shadows. The [projection test](../test/caldera-horizon.test.js) fixes its position near pixel 469 × 490.
+
+[The Needles](https://www.nps.gov/cany/planyourvisit/needles.htm) informed the stepped fins, with contrasting shoulders from [Island in the Sky](https://www.nps.gov/cany/planyourvisit/islandinthesky.htm). The broken dark mouth and winding hot lines were studied against [Kīlauea](https://commons.wikimedia.org/wiki/File:Episode_4_of_Kilauea%27s_December_2024_eruption_2025-01-16.jpg), [Litli-Hrútur](https://commons.wikimedia.org/wiki/File:001_Volcano_eruption_of_Litli-Hr%C3%BAtur_in_Iceland_in_2023_Photo_by_Giles_Laurent.jpg) and [Krafla](https://commons.wikimedia.org/wiki/File:Lava_flow_at_Krafla%2C_1984.jpg). The mountain range is original. The cloud layer uses [Table Mountain 2 (Pure Sky)](https://polyhaven.com/a/table_mountain_2_puresky) by Greg Zaal and Jarod Guest ([CC0](https://polyhaven.com/license)).
+
+To regenerate the textures, save the [4K Radiance file](https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/table_mountain_2_puresky_4k.hdr) outside the game folder. Run from the project root with ImageMagick 7 and Chromium available.
+
+```sh
+node scripts/bake-caldera-sky.mjs /path/to/table_mountain_2_puresky_4k.hdr
+node scripts/bake-sky-compact.mjs
+node scripts/bake-starters.mjs
+node scripts/bake-light.mjs caldera
+node scripts/bake-local-light.mjs caldera
+node --test test/caldera-horizon.test.js test/sky-map.test.js
+npm run test:stream
+```
+
+The visible panorama spans about 18° below the horizon to 64.5° above it. The material environment is a separate 1,024 × 512 full sphere with a darker basin floor and a continuous upper cap. Changing panorama resolution leaves lighting, local reflections and road textures untouched.

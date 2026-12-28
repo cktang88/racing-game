@@ -39,7 +39,7 @@ try {
         }
         const scene = new T.Scene()
         const stage = createStage(scene, new T.HemisphereLight(), new T.DirectionalLight(), false)
-        if (id !== 'caldera') stage.graphics('speed')
+        stage.graphics('speed')
         window.finished = false
         T.DefaultLoadingManager.onLoad = () => (window.finished = true)
         stage.select(trackFor(id))
@@ -79,15 +79,13 @@ try {
       assert.deepEqual(full.empty, [])
       assert.deepEqual([...new Set(full.previews)], id === 'lido' ? [filename] : [])
       assert.ok(full.revision > preview.revision)
-      if (id !== 'caldera') {
-        assert.equal(full.sky, 2048)
-        await page.evaluate(() => window.maximum())
-        await page.waitForFunction(() => window.summary().sky === 4096, null, { timeout: 10000 })
-        const large = await page.evaluate(() => window.summary())
-        assert.ok(large.revision > full.revision)
-        assert.equal(large.discarded, full.discarded + 1)
-        assert.equal(large.environment, true)
-      }
+      assert.equal(full.sky, 2048)
+      await page.evaluate(() => window.maximum())
+      await page.waitForFunction(() => window.summary().sky === 4096, null, { timeout: 10000 })
+      const large = await page.evaluate(() => window.summary())
+      assert.ok(large.revision > full.revision)
+      assert.equal(large.discarded, full.discarded + 1)
+      assert.equal(large.environment, true)
       assert.deepEqual(errors, [])
       console.log(id, preview.count, 'ready before full downloads,', full.previews.length, 'fallbacks after')
     } finally {
