@@ -42,6 +42,25 @@ export function alignToRoad(model, c, p, track, dt = 1 / 60) {
   data.roadHeading = p.heading
   data.roadPitch = gradeAt(p, c.x)
   data.clearance = 0.002 + plateHeight(track, c)
+  // On a steep switchback the two axles straddle different gradients.
+  // Project the wheelbase onto the inside line in road coordinates. In a
+  // drift the leading tyre also sits on a different radius. The mean
+  // longitudinal × lateral offset of the four contact patches is
+  // (halfWheelbase² - halfTrack²) sin(yaw) cos(yaw).
+  if (!c.air && !c.lift && Math.abs(p.pitch) > 0.08) {
+    const radius = Math.max(0.65, Math.cos(p.pitch) - c.x * p.curvature)
+    const heading = Math.cos(c.yaw) * Math.cos(data.roadPitch)
+    const span = (1.407 * heading) / (radius * (p.rate ?? 1))
+    const front = track.sample(c.s + span, 0, c.route)
+    const rear = track.sample(c.s - span, 0, c.route)
+    const blend = MathUtils.smoothstep(Math.abs(p.pitch), 0.08, 0.14)
+    // A changing radius moves the contact stations forward or backward
+    // together. Correct the centre displacement of that pair.
+    const bend = ((front.curvature - rear.curvature) * c.x * span * Math.sin(p.pitch)) / (4 * radius)
+    const tilt = (1.15 * Math.sin(c.yaw) * heading * Math.sin(p.pitch) * p.curvature) / (radius * radius)
+    const correction = (front.y + rear.y) * 0.5 - p.y + tilt + bend - 0.002
+    data.clearance += correction * blend
+  }
   // A hop changes the velocity vector in one tick. Pitch the body
   // progressively as the rear wheel leaves the road. At 1.7 metres
   // the entire car is clear and a ramp launch keeps its deck angle.

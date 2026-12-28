@@ -64,6 +64,21 @@ test('wheels follow changes in grade while sliding on the inside and outside of 
   }
 })
 
+test('the extended inside line keeps all four patches against steep switchbacks', () => {
+  const root = rig()
+  for (const track of Object.values(TRACKS))
+    for (let s = 0; s < track.length; s++) {
+      const p = track.sample(s)
+      if (Math.abs(p.pitch) < 0.13 || Math.abs(p.curvature) < 0.015) continue
+      if (track.pads.some(p => Math.abs(s - p.s) < 7) || track.ramps.some(r => Math.abs(s - r.s) < 15))
+        continue
+      const x = Math.sign(p.curvature) * 7.6
+      if (Math.abs(x) > track.edge(s, Math.sign(x)) - 1.05) continue
+      for (const yaw of [-0.47, -0.23, 0, 0.23, 0.47])
+        check(root, track, { s, x, route: 0, yaw, lift: 0, air: 0, tilt: 0 }, null, 0.023)
+    }
+})
+
 test('front wheels climb first and the contact patch follows every raised deck until takeoff', () => {
   const root = rig()
   for (const track of Object.values(TRACKS))
