@@ -30,7 +30,10 @@ function makeCar(c, detailed) {
   const model = createCar(color, detailed, c.model ?? power, chassis, aero, finishStyle, livery, decal, c)
   model.traverse(o => {
     if (o.isMesh && !o.material.transparent) {
-      o.castShadow = o.receiveShadow = true
+      // Decals and vinyl sit on a solid panel. Let the panel write depth just
+      // once. The shadow pass also has no ink uniforms for a cutout wrap.
+      o.castShadow = !o.material.polygonOffset
+      o.receiveShadow = true
       filterShadow(o.material)
     }
   })

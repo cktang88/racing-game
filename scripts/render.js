@@ -113,3 +113,42 @@ window.photographBuild = async () => {
     URL.revokeObjectURL(photo)
   }
 }
+
+// The WebGPU shadow node for a cutout wrap used to read custom ink from
+// its temporary depth material. Exercise the shadow and reflection passes
+// and make sure a second build gets its own ink.
+window.inkSample = async (accent, simple) => {
+  world.configure({ camera: 'chase', reducedMotion: true, quality: 'ultra' })
+  world.customize({
+    ...me,
+    track: track.id,
+    color: '#202539',
+    model: simple ? 'pack' : 'estate',
+    chassis: simple ? 'street' : 'lift',
+    wheelStyle: simple ? 'factory' : 'lace',
+    rims: '#e5ba78',
+    aero: 'clean',
+    livery: simple ? 'stripes' : 'tide',
+    decal: simple ? 'none' : 'koi',
+    accent
+  })
+  world.inspect(simple ? 'hero' : 'wheel')
+  gpu.renderer.updateFrame(1 / 60)
+  world.render(1 / 60, null, null, true)
+  frame.src = canvas.toDataURL()
+  await frame.decode()
+  await device.queue.onSubmittedWorkDone()
+  const plate = document.createElement('canvas')
+  plate.width = 320
+  plate.height = 180
+  const ctx = plate.getContext('2d')
+  ctx.drawImage(frame, 0, 0, 320, 180)
+  const { data } = ctx.getImageData(0, 0, 320, 180)
+  let warm = 0,
+    cool = 0
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] - data[i + 2] > 70) warm++
+    if (data[i + 2] - data[i] > 70) cool++
+  }
+  return { warm, cool }
+}
