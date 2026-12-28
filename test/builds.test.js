@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   handling,
+  performanceSheet,
   options,
   paintChips,
   readBuild,
@@ -9,6 +10,8 @@ import {
   readSlots,
   sameBuild
 } from '../client/builds.js'
+import { CARS, MODELS } from '../shared/models.js'
+import { TUNE } from '../shared/tuning.js'
 import { powerFor } from '../shared/powers.js'
 
 test('build slots contain just the validated car and never affect race identity', () => {
@@ -97,4 +100,32 @@ test('portraits must match a complete current slot and use bounded inline raster
     assert.equal(readPortrait(input, model), null)
   }
   assert.equal(readPortrait(raw, null), null)
+})
+
+test('pinning a car compares the simulated values and treats short times as quicker', () => {
+  for (const model of MODELS) {
+    const rows = performanceSheet(model, 'volt')
+    const find = label => rows.find(stat => stat.label === label)
+    const c = CARS[model]
+    assert.equal(+find('Top speed').value, Math.round((c.cruise + TUNE.push) * 3.6))
+    assert.equal(+find('Top speed').value, handling(model).top)
+    assert.equal(+find('On boost').value, Math.round((c.cruise + TUNE.push + c.pull) * 3.6))
+    assert.equal(+find('Full tank').value, c.tank)
+    assert.equal(+find('Full tank').base, CARS.volt.tank)
+    assert.equal(+find('Steering').value, handling(model).response)
+    assert.equal(+find('0–100 km/h').value, +handling(model).sprint)
+    for (const row of rows) {
+      assert.ok(row.level >= 20 && row.level <= 100)
+      if (model === 'volt') assert.equal(row.level, row.mark)
+    }
+  }
+  for (const [model, label] of [
+    ['pack', '0–100 km/h'],
+    ['volt', 'Full tank'],
+    ['estate', 'Corner grip'],
+    ['pursuit', 'Top speed'],
+    ['flow', 'Drift charge'],
+    ['flow', 'Steering']
+  ])
+    assert.equal(performanceSheet(model).find(stat => stat.label === label).level, 100)
 })

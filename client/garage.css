@@ -1200,3 +1200,190 @@ body[data-inspection='full'] .bay-view {
   max-height: 97%;
   filter: drop-shadow(0 4px 3px #020711c4);
 }
+
+/* Compare stock cars at equal power and track conditions. */
+.bay-grid .bay-pin {
+  background: linear-gradient(120deg, #689db529, transparent);
+  border-color: var(--bay-ice);
+  color: var(--bay-ice);
+}
+.bay-grid .bay-pin:hover {
+  background-color: #123058;
+}
+.bay-pin svg {
+  height: 76%;
+  max-height: 2em;
+  width: auto;
+  margin: auto;
+}
+.bay-sheet {
+  margin: 0.43em 0.18em 0;
+  font: 700 max(12px, 0.9em) / 1.12 var(--sport);
+  letter-spacing: 0.022em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.bay-sheet div {
+  display: flex;
+  align-items: center;
+  gap: 0.56em;
+  min-height: 1.38em;
+}
+.bay-quick div span {
+  width: 5.65em;
+  color: #e6effa;
+}
+.bay-sheet b {
+  width: 4.55em;
+  text-align: right;
+  font-style: italic;
+  font-size: 1.09em;
+}
+.bay-sheet em {
+  color: var(--bay-muted);
+  font-size: max(10px, 0.76em);
+}
+.bay-sheet i {
+  flex: 1;
+  position: relative;
+  height: 0.42em;
+  transform: skewX(-16deg);
+  background: linear-gradient(90deg, #48cbd6, #a6faff var(--bar), #acc2d836 var(--bar));
+}
+/* The two scales point away from the name of a test. */
+.comparing .bay-heading i {
+  color: var(--bay-ice);
+}
+.comparing .bay-heading strong {
+  color: #ffae89;
+}
+.bay-compare-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.38em;
+}
+.bay-compare-choice {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  background: linear-gradient(145deg, #6a808c25, #0d2037ac);
+  border-bottom: 2px solid #ff713b;
+}
+.bay-compare-choice:last-child {
+  border-color: var(--bay-ice);
+  background: linear-gradient(145deg, #56788673, #193456af);
+}
+.bay-compare-choice span {
+  display: grid;
+  text-align: center;
+  text-transform: uppercase;
+  padding: 0.28em 0 0.39em;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  font: italic 900 1em var(--sport);
+}
+.bay-compare-choice .bay-arrow {
+  width: 1.46em;
+  padding: 0;
+}
+.bay-compare-choice img {
+  width: 100%;
+  height: min(8vh, 4em);
+  margin: auto;
+  object-fit: contain;
+}
+.bay-sheet .bay-duel {
+  min-height: 0;
+  gap: 0.4em;
+}
+.comparing .bay-scroll {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  align-content: start;
+}
+.comparing .bay-sheet {
+  display: grid;
+  grid-template-rows: repeat(10, minmax(0, 1fr));
+  max-height: 22em;
+}
+.bay-duel span {
+  text-align: center;
+  width: 7.5em;
+}
+.bay-duel i:first-of-type {
+  background: linear-gradient(-90deg, #ff572d, #ffad6e var(--bar), #acc2d836 var(--bar));
+}
+.bay-duel b {
+  width: 2.23em;
+  color: var(--bay-ice);
+}
+.bay-duel b:first-child {
+  text-align: left;
+  color: #ffae89;
+}
+.bay-duel:nth-child(even) {
+  background: linear-gradient(90deg, transparent, #97b9dc12, transparent);
+}
+.comparing .bay-scroll,
+.garage:has(.bay-quick) .bay-scroll {
+  container-type: size;
+}
+@container (height < 323px) {
+  .bay-compare-choice img {
+    height: 10cqh;
+  }
+  .bay-sheet .bay-duel {
+    font-size: max(11px, 0.96em);
+  }
+  .bay-sheet .bay-duel b {
+    line-height: 1;
+  }
+  .bay-quick div:nth-of-type(n + 5) {
+    display: none;
+  }
+}
+@container (height < 268px) {
+  .bay-compare-choice img,
+  .bay-quick div {
+    display: none;
+  }
+  .bay-compare-choice span {
+    font-size: max(11px, 0.9em);
+    padding: 0.51em 0;
+  }
+}
+@container (height < 204px) {
+  .bay-sheet .bay-duel {
+    font-size: 11px;
+    line-height: 1;
+  }
+  .bay-duel em {
+    font-size: 9px;
+  }
+  .bay-compare-choice span {
+    padding: 0.27em 0;
+  }
+}
+@container (width < 234px) {
+  .bay-compare-choice span {
+    font-size: 11px;
+  }
+  .bay-duel span {
+    width: 7.3em;
+  }
+  .bay-sheet .bay-duel {
+    gap: 0.23em;
+  }
+}
+.bay-sheet p {
+  margin: 0.45em 0 0.4em;
+  white-space: normal;
+  font:
+    500 1em/1.19 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+  color: #dde8f6;
+}

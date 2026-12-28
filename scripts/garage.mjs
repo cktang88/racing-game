@@ -63,6 +63,26 @@ try {
   await garage(p)
   assert.equal((await light).status(), 200)
   await shoot(p, '01-build')
+  await act(p, 'parts-model')
+  for (const model of ['pursuit', 'flow', 'estate', 'volt', 'pack']) {
+    await act(p, 'pick-model-' + model)
+    assert.equal((await body(p)).model, model)
+    if (model === 'estate') {
+      await shoot(p, '01-model')
+      await act(p, 'compare')
+      const cars = p.locator('.bay-compare-choice span')
+      assert.deepEqual(await cars.allTextContents(), ['Sirena R', 'Brina RS'])
+      assert.equal(await p.locator('.bay-duel').count(), 10)
+      await act(p, 'against-prev')
+      assert.deepEqual(await cars.allTextContents(), ['Falco S', 'Brina RS'])
+      await p.locator('[data-act="model+"]').click()
+      assert.deepEqual(await cars.allTextContents(), ['Falco S', 'Nivale E'])
+      await shoot(p, '01-specs')
+      await p.keyboard.press('Escape')
+      assert.equal(await p.locator('[data-bay="pick-model-volt"]').getAttribute('aria-pressed'), 'true')
+    }
+  }
+  await act(p, 'parts-close')
   await act(p, 'parts-chassis')
   await act(p, 'pick-chassis-six')
   await p.keyboard.press('Escape')

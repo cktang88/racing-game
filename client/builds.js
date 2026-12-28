@@ -1,6 +1,7 @@
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL, WHEELS, customColour, wheelOptions } from '../shared/styles.js'
 import { modelFor, POWERS } from '../shared/powers.js'
-import { CARS } from '../shared/models.js'
+import { CARS, MODELS } from '../shared/models.js'
+import { TUNE } from '../shared/tuning.js'
 
 export const models = Object.fromEntries(Object.entries(CARS).map(([key, car]) => [key, car.name]))
 export const options = {
@@ -82,9 +83,44 @@ export function handling(model) {
   return {
     sprint: (100 / 3.6 / spec.acceleration).toFixed(2),
     cruise: (spec.cruise * 3.6).toFixed(0),
+    top: Math.round((spec.cruise + TUNE.push) * 3.6),
     // Time to reach 90% of a step in steering input.
     response: Math.round((1000 * Math.log(10)) / spec.response)
   }
+}
+
+// Compare the stock cars before powers, track conditions and slipstream.
+const metrics = [
+  ['0–100 km/h', 's', c => 100 / 3.6 / c.acceleration, 2, true],
+  ['Top speed', 'km/h', c => (c.cruise + TUNE.push) * 3.6],
+  ['On boost', 'km/h', c => (c.cruise + TUNE.push + c.pull) * 3.6],
+  ['Full tank', 's', c => c.tank, 2],
+  ['Steering', 'ms', c => (1000 * Math.log(10)) / c.response, 0, true],
+  ['Corner grip', '%', c => c.grip * 100],
+  ['Lane change', 'm/s', c => c.turn, 2],
+  ['Drift angle', '°', c => (c.slide * 180) / Math.PI, 1],
+  ['Drift charge', '%/s', c => c.driftCharge + TUNE.driftCharge, 1],
+  ['100–0 km/h', 's', c => 100 / 3.6 / c.brake, 2, true]
+]
+// Leave room at the short end so that the active bar always has a tip.
+// Time-based scores put quicker responses to the right.
+export function performanceSheet(model, reference = model) {
+  return metrics.map(([label, unit, get, digits = 0, shorter = false]) => {
+    const rates = MODELS.map(id => get(CARS[id]))
+    const min = Math.min(...rates)
+    const max = Math.max(...rates)
+    const bar = n => Math.round(20 + 80 * ((shorter ? max - n : n - min) / (max - min || 1)))
+    const value = get(CARS[model])
+    const base = get(CARS[reference])
+    return {
+      label,
+      unit,
+      value: value.toFixed(digits),
+      base: base.toFixed(digits),
+      level: bar(value),
+      mark: bar(base)
+    }
+  })
 }
 
 // Photos are optional. Validate them independently of the builds so a full

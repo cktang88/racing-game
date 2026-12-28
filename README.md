@@ -36,6 +36,10 @@ Each lap offers [five rows of three pickups](docs/pickup-review.md). Choose a Bo
 | Vespro GT | Pack Leader | Stay within 12 m of another car for extra speed. |
 | Falco S | Pursuit | Recharge boost faster when more than 8 m behind the leader. |
 | Sirena R | Flow | Earn extra charge and a longer burst on drift release. |
+| Brina RS | Tempo | Use the wagon's high grip for clean corners and a higher speed limit. |
+| Nivale E | Live Wire | Drive near a boosting rival to refill the electric fastback's large tank. |
+
+**Garage → Build → Model → Compare** puts two stock cars side by side. The left arrows select a reference. The right arrows change your car. Longer bars indicate more speed, tank time, grip, slide or charge. For acceleration, steering and braking they indicate a quicker response. Top speed assumes full throttle on level pavement. Boost time assumes a full tank and no extra charge. The grip scale sets the Vespro GT at 100%.
 
 Choose **Driver power** beside the car name or in the garage. Any car can equip any of the 16 powers. Highlight one with your mouse, arrow keys or D-pad to see how to trigger it, what it pays and how long it takes to recharge. On a touchscreen, tap once to inspect and again to equip. **Factory** switches back to the model’s standard power.
 
@@ -45,7 +49,7 @@ Choose **Driver power** beside the car name or in the garage. Any car can equip 
 
 **Shiftgate** is available on any car. Follow the next rival 7–28 m ahead on the same road. A cyan target appears when both cars are clear. Press Q, controller Y or the power badge and track their line for 0.8 s. The defender can dodge, shield or jump. The swap keeps both drivers' speed and inventory. The attacker gets 18 boost and a short exit burst. After 0.2 s of tracking you can recover up to 15 boost if the road gets blocked, another car cuts in or your target dodges clear of your starting lane or jumps. Breaking your own lock or hitting a shield pays nothing. The final 56 m are protected. Successful swaps recharge in 12 s.
 
-In **Garage**, drag the car to inspect it. Mix a street, trike, six-wheel, raised or hover chassis with fins, a high wing, sport aero or clean bodywork. Pick a paint colour, a gloss, chrome, matte or pearl finish, a wrap and a separate door sticker. The power changes how the car races. Cosmetic choices keep identical collision widths and grip.
+In **Garage**, drag the car to inspect it. Mix a street, trike, six-wheel, raised or hover chassis with fins, a high wing, sport aero or clean bodywork. Pick a paint colour, a gloss, chrome, matte or pearl finish, a wrap and a separate door sticker. Model and power affect the drive. Cosmetic choices keep identical collision widths and grip.
 
 ## Run locally
 

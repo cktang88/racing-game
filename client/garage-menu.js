@@ -11,7 +11,8 @@ import {
   readBuild,
   readSlots,
   sameBuild,
-  handling
+  handling,
+  performanceSheet
 } from './builds.js'
 import './garage.css'
 
@@ -49,10 +50,10 @@ function row(driver, key) {
 }
 
 function stats(driver) {
-  const { sprint, cruise, response } = handling(driver.model)
+  const { sprint, top, response } = handling(driver.model)
   return `<div class="bay-stats">
   <span title="Time to 100 km/h at base acceleration"><small>0–100 km/h</small>${sprint} <i>s</i></span>
-  <span title="Cruising speed without input or boost"><small>Cruise</small>${cruise} <i>km/h</i></span>
+  <span title="Full throttle without boost"><small>Top speed</small>${top} <i>km/h</i></span>
   <span title="Time to reach 90% steering"><small>Steering</small>${response} <i>ms</i></span>
   </div>`
 }
@@ -75,6 +76,15 @@ function grid(driver, key) {
       pressed(driver[key] === id, labelFor(driver, key) + ' ' + name)
     )
   })
+  if (key === 'model')
+    buttons.push(
+      button(
+        'compare',
+        `<svg viewBox="0 0 32 22" aria-hidden="true"><path d="M2 6H23 M2 11H29 M2 16H16" stroke="currentColor" stroke-width="3"/><path d="M19 2V20" stroke="#fff" stroke-width="1.4"/></svg><span>Compare</span>`,
+        'bay-part bay-pin',
+        `aria-label="Compare ${models[driver.model]} with another car"`
+      )
+    )
   return `<div class="bay-grid grid-${key}" style="--columns:${n <= 4 ? n : 3}">${buttons.join('')}</div>`
 }
 function choices(items, key, prefix, cls) {
@@ -82,11 +92,54 @@ function choices(items, key, prefix, cls) {
     .map(([k, label]) => button(prefix + '-' + k, label, '', pressed(key === k)))
     .join('')}</div>`
 }
+const traits = {
+  pack: 'Launch hard. Get back up to speed fast after a hit.',
+  pursuit: 'Build a lead on straights. Cut deep into tight bends.',
+  flow: 'Change lanes fast. Refill the tank on long slides.',
+  estate: 'Brake late. Hold a tight line on loose ground.',
+  volt: 'Save a full tank for one long pass.'
+}
+
+function performance(model) {
+  return `<div class="bay-sheet bay-quick">
+    <p>${traits[model]}</p>
+    ${performanceSheet(model)
+      .slice(0, 6)
+      .map(
+        ({ label, unit, value, level }) =>
+          `<div><span>${label}</span><i aria-hidden="true" style="--bar:${level}%"></i><b>${value} <em>${unit}</em></b></div>`
+      )
+      .join('')}
+    </div>`
+}
+function comparison(model, pin) {
+  const select = (id, other) => {
+    const step = dir =>
+      other
+        ? button(
+            'against-' + dir,
+            icon(dir),
+            'bay-arrow',
+            `aria-label="${dir === 'next' ? 'Next' : 'Previous'} reference car"`
+          )
+        : arrow('model', dir === 'next' ? 1 : -1)
+    return `<div class="bay-compare-choice">${step('prev')}<span>${thumb('model', id)}${models[id]}</span>${step('next')}</div>`
+  }
+  return `<div class="bay-heading">${button('models', icon('back') + 'Models', 'bay-less')}<i><strong>Ref</strong> / Your car</i></div>
+    <div class="bay-compare-switch">${select(pin, true)}${select(model, false)}</div>
+    <div class="bay-sheet" aria-live="polite" aria-label="${models[pin]} against ${models[model]}">
+    ${performanceSheet(model, pin)
+      .map(
+        ({ label, unit, value, base, level, mark }) =>
+          `<div class="bay-duel"><b>${base}</b><i aria-hidden="true" style="--bar:${mark}%"></i><span>${label} <em>${unit}</em></span><i aria-hidden="true" style="--bar:${level}%"></i><b>${value}</b></div>`
+      )
+      .join('')}
+    </div>`
+}
 function parts(driver, key) {
   return `<div class="bay-heading">${button('parts-close', icon('back') + labelFor(driver, key), 'bay-less')}<i>${number(Object.keys(options[key]).length)} options</i></div>
     ${grid(driver, key)}
-    <div class="bay-caption"><b>${options[key][driver[key]]}</b>${key === 'model' ? CARS[driver.model].advantage : 'Cosmetic'}</div>
-    ${key === 'model' ? stats(driver) : ''}`
+    ${key === 'model' ? performance(driver.model) : `<div class="bay-caption"><b>${options[key][driver[key]]}</b>Cosmetic</div>`}`
 }
 function paint(driver, state) {
   const paints = driver.chassis === 'hover' ? { ...channels, rims: 'Fans' } : channels
@@ -156,12 +209,17 @@ export function garagePanel(data, state = initialGarage(), slots = readSlots(nul
   const cameras = cameraBar(state, driver.chassis === 'hover')
   if (state.full) return cameras
   const sections = {
-    body: () => (state.part ? parts(driver, state.part) : build(driver)),
+    body: () =>
+      state.compare
+        ? comparison(driver.model, state.pin)
+        : state.part
+          ? parts(driver, state.part)
+          : build(driver),
     paint: () => paint(driver, state),
     art: () => graphics(driver, state.art),
     slots: () => builds(driver, state, slots)
   }
-  const panel = `<section class="garage" data-tab="${state.tab}" aria-label="Garage">
+  const panel = `<section class="garage${state.compare ? ' comparing' : ''}" data-tab="${state.tab}" aria-label="Garage">
     <header class="bay-mast">
     <div class="bay-index">${icon('garage')}Garage<i></i>${number(Object.keys(models).indexOf(driver.model) + 1)} / ${number(Object.keys(models).length)}</div>
     <h2>${models[driver.model]}</h2>

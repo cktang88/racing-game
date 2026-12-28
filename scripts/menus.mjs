@@ -94,6 +94,9 @@ try {
       solo: () => ui.solo('nami', 'legend', cup, { legend: 4 }),
       'solo-new': () => ui.solo('caldera', 'tour', null, {}),
       garage: () => ui.garage(driver),
+      'garage-model': () => ui.garage(driver, { view: 'hero', tab: 'body', part: 'model', pin: 'pack' }),
+      'garage-compare': () =>
+        ui.garage(driver, { view: 'hero', tab: 'body', part: 'model', compare: true, pin: 'estate' }),
       'garage-paint': () =>
         ui.garage(
           { ...driver, color: '#cbfa22', accent: '#cc075d' },
@@ -177,6 +180,36 @@ try {
           if (!reached.has(item))
             issues.push('unreachable control ' + (item.dataset.act || item.id || item.outerHTML.slice(0, 80)))
         }
+      }
+      if (name === 'garage-model' || name === 'garage-compare') {
+        const items = controls(document.body)
+        const start = initial(items, 'garage')
+        const reached = new Set([start])
+        for (const item of reached)
+          for (const dir of [-1, 1, -2, 2]) {
+            const next = neighbor(items, item, dir)
+            if (next) reached.add(next)
+          }
+        for (const item of parts.querySelectorAll('button'))
+          if (!reached.has(item))
+            issues.push('No controller route to ' + (item.dataset.bay || item.dataset.act))
+        for (const row of parts.querySelectorAll('.bay-duel')) {
+          const box = row.getBoundingClientRect()
+          for (const el of row.children) {
+            const child = el.getBoundingClientRect()
+            if (
+              child.top < box.top - 1 ||
+              child.bottom > box.bottom + 1 ||
+              child.right > box.right + 1 ||
+              el.clientWidth + 1 < el.scrollWidth
+            ) {
+              issues.push(row.textContent + ' overflows ' + Math.ceil(child.height) + ' in ' + box.height)
+              break
+            }
+          }
+        }
+        if (parts.scrollHeight > parts.clientHeight + 1)
+          issues.push('Stats clipped by ' + (parts.scrollHeight - parts.clientHeight) + ' px')
       }
       if (name === 'home') {
         const modes = owner.querySelector('nav').getBoundingClientRect()

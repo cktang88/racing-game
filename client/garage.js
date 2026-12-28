@@ -70,7 +70,9 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       const target =
         next && !next.disabled
           ? next
-          : menu.querySelector('.bay-part[aria-pressed="true"],.bay-tabs [aria-pressed="true"],.bay-wide')
+          : (menu.querySelector('.bay-compare-choice [data-act="model+"]') ??
+            menu.querySelector('.bay-part[aria-pressed="true"]') ??
+            menu.querySelector('.bay-tabs [aria-pressed="true"],.bay-wide'))
       target?.focus({ preventScroll: true })
       if (target?.closest('.bay-scroll'))
         target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
@@ -85,6 +87,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     const prev = readBuild(driver),
       next = readBuild({ ...driver, ...data })
     if (sameBuild(prev, next)) return false
+    if (prev.model !== next.model && !state.compare) state.pin = prev.model
     if (remember) {
       if (undo.length === 36) undo.shift()
       undo.push(prev)
@@ -112,6 +115,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     state.confirm = -1
     switch (command) {
       case 'tab':
+        state.compare = false
         if (!Object.hasOwn(tabs, v)) return
         state.tab = v
         state.part = null
@@ -120,7 +124,24 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
         else if (v === 'paint') inspect(state.channel === 'rims' ? 'wheel' : 'hero')
         else if (state.view === 'wheel' || state.view === 'aero') inspect('hero')
         break
+      case 'compare': {
+        const list = Object.keys(models)
+        if (!state.pin || state.pin === driver.model) state.pin = list.find(id => id !== driver.model)
+        state.compare = true
+        resetScroll = true
+        break
+      }
+      case 'models':
+        state.compare = false
+        resetScroll = true
+        break
+      case 'against': {
+        const list = Object.keys(models)
+        state.pin = list[(list.indexOf(state.pin) + (v === 'next' ? 1 : -1) + list.length) % list.length]
+        break
+      }
       case 'parts':
+        state.pin = driver.model
         state.part = Object.hasOwn(options, v) ? v : null
         inspect(v === 'wheelStyle' ? 'wheel' : v === 'aero' ? 'aero' : v === 'chassis' ? 'side' : 'hero')
         resetScroll = true
@@ -192,6 +213,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
   function back() {
     if (state.full) action('photo')
     else if (state.confirm >= 0) action('cancel')
+    else if (state.compare) action('models')
     else if (state.part) action('parts-close')
     else return false
     return true
