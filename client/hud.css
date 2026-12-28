@@ -31,6 +31,7 @@
   display: none;
 }
 .race-hud kbd {
+  white-space: nowrap;
   min-width: 1.84em;
   display: inline-block;
   padding: 0.26em 0.52em;
@@ -823,14 +824,14 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
     font-size: 1em;
   }
 }
-@media (min-width: 370px) and (max-width: 520px) and (min-height: 670px) {
+@media (min-width: 370px) and (max-width: 499px) and (min-height: 670px) {
   .race-hud {
     font-size: 12px;
   }
 }
 @media (max-width: 650px) {
   .rh-item {
-    left: 55%;
+    left: 54%;
   }
   .rh-clock {
     min-width: 4.2em;

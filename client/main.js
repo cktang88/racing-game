@@ -11,6 +11,7 @@ import { createWorld } from './world.js'
 import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
 import { createScore } from './score.js'
+import { detectLayout, editKeyboard, keyboardMap, raceKeys } from './keyboard.js'
 import { createGamepad } from './gamepad.js'
 import { preferences, updatePreference, boostControl, boostCaption } from './preferences.js'
 import { createHUD } from './hud.js'
@@ -160,15 +161,19 @@ try {
   throw error
 }
 document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
+let map
 function applySettings(persist = true) {
   if (persist) write('turbolido.settings', JSON.stringify(settings))
   document.body.dataset.motion = settings.reducedMotion ? 'reduced' : 'full'
   boost.clear()
   hud.boostLabel(boostCaption(settings), settings.tapBoost)
+  map = keyboardMap(settings.keyboard)
+  hud.keyboard(raceKeys(settings))
   world.configure(settings)
   music()
 }
 applySettings(false)
+detectLayout(() => hud.keyboard(raceKeys(settings)))
 starting(3, 'Building ' + trackFor(driver.track).name)
 world.customize(driver)
 const preview = gridPreview(world, driver)
@@ -250,7 +255,8 @@ function show(view) {
   resetFinish()
   delete document.body.dataset.inspection
   requested = null
-  if (view !== 'race' || page !== 'lobby') {
+  // Only the start screens can carry a held throttle onto the grid.
+  if (view !== 'race' || !['lobby', 'solo', 'results'].includes(page)) {
     releaseTouch()
     keys.clear()
     boost.clear()
@@ -550,22 +556,6 @@ function receive(data, queuedMs = 0) {
 
 const keys = new Map()
 const mobile = matchMedia('(pointer:coarse)')
-const map = {
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowUp: 'gas',
-  KeyW: 'gas',
-  ArrowDown: 'brake',
-  KeyS: 'brake',
-  Space: 'drift',
-  ShiftLeft: 'boost',
-  ShiftRight: 'boost',
-  KeyE: 'use',
-  KeyQ: 'swap',
-  Enter: 'use'
-}
 // Presenting a WebGL frame can stall animation callbacks for well over a
 // physics tick. Keep advancing the same fixed-step accumulator from a timer
 // and from paints. Monotonic timestamps mean a tick is never charged twice.
@@ -669,12 +659,29 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) unfocus()
 })
 window.addEventListener('keydown', e => {
-  if (!loading.hidden || $('modal').open || e.target.tagName === 'INPUT') return
+  if (
+    !loading.hidden ||
+    $('modal').open ||
+    e.defaultPrevented ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    e.isComposing ||
+    e.target.isContentEditable ||
+    e.target.matches?.('input,textarea,select')
+  )
+    return
   if (page === 'garage' && bay.keys(e)) {
     e.preventDefault()
     return
   }
-  if (e.repeat && settings.tapBoost && map[e.code] === 'boost') return
+  // A held key can outlive a dialog, a rebind or a pause. Only a fresh
+  // press starts an action. This also keeps item and toggle taps singular.
+  const action = map[e.code]
+  if (e.repeat && action) {
+    if (page === 'race' || keys.has(e.code)) e.preventDefault()
+    return
+  }
   if (e.code === 'Escape') {
     e.preventDefault()
     if (e.repeat) return
@@ -682,31 +689,34 @@ window.addEventListener('keydown', e => {
       raceMenu()
     } else menuBack()
   } else if (
-    page === 'lobby' &&
-    !e.defaultPrevented &&
-    map[e.code] &&
-    map[e.code] !== 'swap' &&
-    map[e.code] !== 'use' &&
+    (page === 'lobby' ||
+      ((page === 'solo' || page === 'results') && action === 'gas' && e.code !== 'ArrowUp')) &&
+    action &&
+    action !== 'use' &&
+    action !== 'swap' &&
     !(e.code === 'Space' && e.target.closest?.('button'))
   ) {
     e.preventDefault()
-    press(map[e.code], true, e.code)
-  } else if (page === 'race' && director.active && ['left', 'right'].includes(map[e.code])) {
+    press(action, true, e.code)
+  } else if (page === 'race' && director.active && ['left', 'right'].includes(action)) {
     e.preventDefault()
-    if (!e.repeat) director.cycle(map[e.code] === 'left' ? -1 : 1)
-  } else if (page === 'race' && map[e.code]) {
+    director.cycle(action === 'left' ? -1 : 1)
+  } else if (page === 'race' && action) {
     if (
       e.target.closest?.('button') &&
-      ['Enter', 'Space'].includes(e.code) &&
+      ['Enter', 'NumpadEnter', 'Space'].includes(e.code) &&
       e.target.matches(':focus-visible')
     )
       return
     e.preventDefault()
-    if (!e.repeat || (map[e.code] !== 'use' && map[e.code] !== 'swap' && !keys.has(e.code)))
-      press(map[e.code], true, e.code)
+    // Both Shift keys (or E and Enter) can be down together. Keep their
+    // releases independent without sending a second item or swap edge.
+    if ((action === 'use' || action === 'swap') && [...keys.values()].includes(action))
+      keys.set(e.code, action)
+    else press(action, true, e.code)
   }
 })
-window.addEventListener('keyup', e => press(map[e.code], false, e.code))
+window.addEventListener('keyup', e => press(keys.get(e.code), false, e.code))
 
 function customize(key, value) {
   if (page === 'garage') return bay.edit(key, value)
@@ -848,7 +858,21 @@ document.addEventListener('click', async e => {
       applySettings()
       ui.modal('settings', driver, room, records, settings, muted)
       break
-    case 'settings':
+    case 'keyboard':
+      ui.modal(action, driver, room, records, settings, muted)
+      editKeyboard($('modal'), settings, () => {
+        clearInputs()
+        applySettings()
+        audio.play('click')
+      })
+      break
+    case 'settings': {
+      const returning = $('modal').open && $('modal').dataset.screen === 'keyboard'
+      if (page === 'lobby' || page === 'solo' || page === 'results') clearInputs()
+      ui.modal(action, driver, room, records, settings, muted)
+      if (returning) $('modal').querySelector('[data-act=keyboard]').focus()
+      break
+    }
     case 'name':
     case 'abilities':
     case 'circuits':

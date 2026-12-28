@@ -1,3 +1,5 @@
+import { keyboardPreferences } from './keyboard.js'
+
 const options = {
   quality: { auto: 'Adaptive', speed: 'Performance', ultra: 'Maximum' },
   camera: { chase: 'Chase', close: 'Low', wide: 'Wide' },
@@ -31,7 +33,7 @@ export function preferences(raw, calm = false) {
     settings[key] = typeof value === typeof fallback && Object.hasOwn(options[key], value) ? value : fallback
   }
   settings.tapBoost = settings.pairDrift && data?.tapBoost === true
-  return settings
+  return Object.assign(settings, keyboardPreferences(data))
 }
 
 export function updatePreference(settings, key, value) {
@@ -107,7 +109,7 @@ export function preferencesPanel(values, muted, device, renderer) {
     <h3>Presentation <small>${device === 'webgpu' ? 'WebGPU' : 'WebGL 2'}${renderer === 'cpu' ? ' · Software' : ''}</small></h3>
     ${selector('quality')}${selector('camera')}${selector('reducedMotion')}
     <p>Reduced motion steadies the camera and disables speed blur. Maximum graphics can slow older devices.</p>
-    <h3>Controls</h3>
+    <h3>Controls <button class="toggle-mix" data-act="keyboard">Edit race keys</button></h3>
     ${selector('pairDrift')}
     <p>Choose <b>Hold both</b> for Boost + Drift on one button. Turn to charge boost. Straighten for a burst.</p>
     <p>With <b>Tap both</b>, tap Boost once to hold both actions. Tap again to release. Braking pauses them. The race menu releases them.</p>

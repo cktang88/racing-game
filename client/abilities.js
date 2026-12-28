@@ -2,7 +2,7 @@ import { asset } from './assets.js'
 import { POWERS, factoryPower, powerFor } from '../shared/powers.js'
 import { icon } from './icons.js'
 import { ink } from './power-ink.js'
-import { guide, recovery } from './power-guide.js'
+import { guide, recovery, swapTip } from './power-guide.js'
 import './abilities.css'
 
 export function equipped(driver) {
@@ -59,8 +59,14 @@ export function abilities(driver, modelName) {
 // Listeners belong to this opening of the dialog. Keyboard, D-pad and
 // pointer hover all drive the same live profile. Touch has no hover, so
 // the first tap inspects the choice and a second tap equips it.
-export function powerPreview(dialog) {
+export function powerPreview(dialog, swap = 'Q') {
   const profilePanel = dialog.querySelector('.power-detail')
+  const showSwap = () => {
+    if (profilePanel.dataset.id !== 'swap') return
+    const paragraph = profilePanel.querySelector('p')
+    paragraph.textContent = swapTip(swap)
+  }
+  showSwap()
   const list = dialog.querySelector('.power-groups')
   const tip = dialog.querySelector('.power-tip')
   let armed, source
@@ -70,6 +76,7 @@ export function powerPreview(dialog) {
     profilePanel.dataset.id = key
     profilePanel.style.setProperty('--accent', ink[key])
     profilePanel.innerHTML = profile(key)
+    showSwap()
     list.querySelector('.preview')?.classList.remove('preview')
     list.querySelector(`[data-power="${key}"]`).classList.add('preview')
     if (armed !== key) {

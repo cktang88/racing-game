@@ -1,3 +1,4 @@
+import { raceKeys } from './keyboard.js'
 import { trackFor } from '../shared/track.js'
 import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
@@ -143,7 +144,7 @@ export function createHUD(root, sound, activate) {
     if (!e.detail) fireGate()
   })
   switcher.addEventListener('keydown', e => {
-    if (power === 'swap' && (e.code === 'Space' || e.code === 'Enter')) {
+    if (power === 'swap' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter')) {
       e.preventDefault()
       e.stopPropagation()
       if (!e.repeat) fireGate()
@@ -160,6 +161,7 @@ export function createHUD(root, sound, activate) {
     waveTime,
     waveHits
   const touchMode = matchMedia('(pointer: coarse)')
+  let keys = raceKeys()
   let controllerHints = false,
     tapHint = false
   function set(el, value) {
@@ -226,8 +228,7 @@ export function createHUD(root, sound, activate) {
     if (controllerHints !== controller) {
       controllerHints = controller
       hud.classList.toggle('rh-pad', controller)
-      set(ui.itemKey, controller ? 'B' : 'E')
-      set(ui.boostKey, controller ? 'A' : 'Shift')
+      keyboard(keys)
     }
     if (current?.id !== race.track) {
       current = trackFor(race.track)
@@ -290,7 +291,7 @@ export function createHUD(root, sound, activate) {
       set(ui.power, POWERS[power]?.name || 'Power')
     }
     const gate = power === 'swap'
-    const key = controller ? 'Y' : touchMode.matches ? 'Tap' : 'Q'
+    const key = controller ? 'Y' : touchMode.matches ? 'Tap' : keys.swap
     const ability = gate ? shiftCue(race, me, current, key) : trait.update(me, race.time, !count)
     if (gate) {
       const enabled = ability.active && !me.gate
@@ -357,14 +358,16 @@ export function createHUD(root, sound, activate) {
       !touchMode.matches && !gas
         ? controller
           ? 'Hold RT for speed'
-          : 'Hold W for speed'
+          : keys.gas.length > 1
+            ? `Hold ${keys.gas} to go`
+            : `Hold ${keys.gas} for speed`
         : tapHint
           ? 'Tap Boost once'
           : controller
             ? 'X to drift'
             : touchMode.matches
               ? 'Drift for boost'
-              : 'Space to drift'
+              : `${keys.drift} to drift`
     set(ui.status, ticks != null && ticks < 0 ? cue : status)
     rear.update(race, me, current, frame)
     updateMap(race, me)
@@ -444,5 +447,10 @@ export function createHUD(root, sound, activate) {
     if (toggle) boost.setAttribute('aria-pressed', String(held))
     else boost.removeAttribute('aria-pressed')
   }
-  return { update, message, reset, boostLabel, action }
+  function keyboard(labels = raceKeys()) {
+    keys = labels
+    set(ui.itemKey, controllerHints ? 'B' : keys.use)
+    set(ui.boostKey, controllerHints ? 'A' : keys.boost)
+  }
+  return { update, message, reset, boostLabel, action, keyboard }
 }

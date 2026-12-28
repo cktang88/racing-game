@@ -177,6 +177,7 @@ function initial(items, screen) {
     lobby: '[data-act="start"]',
     results: '[data-act="again"], [data-act="standings"], [data-act="restart"]',
     settings: 'input,select,button:not([data-act="close"])',
+    keyboard: '[data-bind]',
     name: '#alias',
     help: '.book',
     exit: '.action[data-act="close"]'

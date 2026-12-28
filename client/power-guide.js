@@ -8,6 +8,9 @@ const seconds = n => n + ' s'
 const charge = n => '+' + n + '%'
 const maximum = n => '+' + Math.round(3.6 * n) + ' km/h'
 const timed = ({ seconds: t, charge: n }) => [seconds(t), 'Free boost', charge(n), 'Tank']
+export function swapTip(key = 'Q') {
+  return `Follow the next car at ${GATE.min}–${GATE.range} m. Press ${key}, controller Y or tap the badge. Track them for ${GATE.cast} s to swap. A shield, jump or dodge can stop you.`
+}
 export const guide = {
   pack: [
     'Run beside a rival',
@@ -43,14 +46,7 @@ export const guide = {
     'Clear a rival at over 101 km/h. Use the burst to reach the next car. Each rival pays once per lap.',
     ...timed(TUNE.pass)
   ],
-  swap: [
-    'Trade places ahead',
-    `Follow the next car at ${GATE.min}–${GATE.range} m. Press Q, controller Y or tap the badge. Track them for ${GATE.cast} s to swap. A shield, jump or dodge can stop you.`,
-    seconds(GATE.exit),
-    'Exit boost',
-    charge(GATE.charge),
-    'Tank'
-  ],
+  swap: ['Trade places ahead', swapTip(), seconds(GATE.exit), 'Exit boost', charge(GATE.charge), 'Tank'],
   flow: [
     'Hold a drift',
     'Steer into a bend and hold drift. A tight arc builds charge. Release clear of the barrier to fire a longer burst.',

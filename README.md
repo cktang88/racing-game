@@ -16,7 +16,7 @@ A third-person arcade racer for one to eight drivers. Race five laps in about **
 
 **Quick race** waits up to five seconds for other drivers. Bots fill the remaining seats. The host can start immediately. **Multiplayer → Create room** opens a private lobby. Click the five-character code to copy an invite, or have friends enter the code on the same server. Invite links prefill the join field. A race already in progress is closed to new drivers.
 
-| Action | Keyboard |
+| Action | Default keyboard |
 | --- | --- |
 | Steer | A / D or ← / → |
 | Push past automatic cruising speed | W or ↑ |
@@ -27,7 +27,9 @@ A third-person arcade racer for one to eight drivers. Race five laps in about **
 | Activate Shiftgate when equipped | Q, controller Y or tap its badge |
 | Leave race prompt | Esc |
 
-Turn into a bend with **Drift** to recharge. When **Drift charged** appears, straighten for a burst. In **Settings → Controls**, choose **Hold both** to pair Boost with Drift on Shift, gamepad A or the touch Boost button. **Tap both** keeps them held until the next tap so you can steer and use an item. Braking pauses both commands. Opening the race menu releases them. You can still drift separately without spending charge. Every binding uses the same racing rules.
+In **Settings → Edit race keys**, select an action and press a letter, number, Space or Shift. Press a key twice to swap assignments. Esc cancels a change. Both Shift keys share one action. Arrow keys and Enter remain available. Your layout stays on this device. Garage and replay shortcuts stay the same.
+
+Turn into a bend with **Drift** to recharge. When **Drift charged** appears, straighten for a burst. In **Settings → Controls**, choose **Hold both** to pair Boost with Drift on the Boost key, gamepad A or the touch Boost button. **Tap both** keeps them held until the next tap so you can steer and use an item. Braking pauses both commands. Opening the race menu releases them. You can still drift separately without spending charge. Every binding uses the same racing rules.
 
 When you finish an online race early, the camera follows another driver. Use the left and right arrow keys, tap the arrows or press the controller bumpers to switch cars. Your place and time stay on the left. During the last 30 seconds of the room timer, any driver still racing sees a countdown marked **Left**.
 
@@ -138,6 +140,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `node scripts/race-balance.mjs --full` | [2,322 races](docs/race-pace.md) measuring lead time, passing and differences in skill. Omit `--full` for a short run |
 | `node scripts/lane-probe.mjs` | [78,350 attempts](docs/lane-probes.md) across ramps, joins and linked rewards |
 | `npm run test:portable` | Embedded solo build, startup, garage, powers, circuits, drive and pause without network access |
+| `npm run test:keyboard` | Keyboard editing, conflicts, saved bindings, solo controls and multiplayer inputs over loopback |
 | `npm run test:network` | Eight loopback drivers, frame intervals, missing snapshots and bandwidth |
 | `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
 | `npm run test:saves` | Download and reload a series on a running server, including denied browser storage. Add `-- --portable` after building solo to transfer into the offline edition. |

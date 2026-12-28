@@ -208,9 +208,10 @@ function checkFinish(controller) {
 }
 
 function inspect(touch) {
-  const { update } = window.raceTest
+  const { hud, update } = window.raceTest
   const failures = []
-  for (const mode of ['race', 'alert', 'gate', 'dodge', 'grid', 'slow', 'pad']) {
+  for (const mode of ['race', 'alert', 'gate', 'dodge', 'grid', 'slow', 'pad', 'custom']) {
+    if (mode === 'custom') hud.keyboard({ boost: 'Num 7', use: 'Space', gas: 'Shift', drift: 'L', swap: 'N' })
     update(mode, mode === 'pad')
     const visible = selector =>
       [...document.querySelectorAll(selector)].filter(el => el.checkVisibility({ visibilityProperty: true }))
@@ -262,6 +263,11 @@ function inspect(touch) {
       failures.push(mode + ' button hint count')
     if (mode === 'pad' && hints.map(el => el.textContent).join('') !== 'BA')
       failures.push('controller bindings')
+    if (mode === 'custom') {
+      if (!touch && hints.map(el => el.textContent).join('') !== 'SpaceNum 7')
+        failures.push('custom keyboard hints')
+      hud.keyboard()
+    }
   }
   if (touch)
     for (const el of visibleButtons()) {

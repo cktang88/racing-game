@@ -59,6 +59,7 @@ try {
   await page.waitForFunction(() => window.renderUI)
   await page.evaluate(async () => {
     const { ui, settings } = window.renderUI
+    const { editKeyboard } = await import('/client/keyboard.js')
     const { controls, initial, neighbor } = await import('/client/gamepad.js')
     const driver = {
       name: 'MMMMMMMMMMMMMM',
@@ -141,6 +142,10 @@ try {
         ui.modal('standings', driver, null, records, settings, false, series)
       }
     }
+    screens.keyboard = () => {
+      ui.modal('keyboard', driver, null, records, settings, false)
+      editKeyboard(modal, settings, () => {})
+    }
     for (const name of ['rivals', 'circuits', 'abilities', 'help', 'settings', 'name', 'pause']) {
       screens[name] = () =>
         ui.modal(name, driver, null, records, settings, false, { cup, race: { track: 'nami' } })
@@ -201,6 +206,8 @@ try {
           'results-series',
           'rivals',
           'restore',
+          'settings',
+          'keyboard',
           'name-load',
           'circuits',
           'abilities'
@@ -212,6 +219,7 @@ try {
         const reached = new Set(start ? [start] : [])
         for (const item of reached) {
           for (const dir of [-2, -1, 1, 2]) {
+            if (item.type === 'range' && Math.abs(dir) === 1) continue
             const next = neighbor(items, item, dir)
             if (next) reached.add(next)
           }
@@ -234,6 +242,7 @@ try {
         const reached = new Set([start])
         for (const item of reached)
           for (const dir of [-1, 1, -2, 2]) {
+            if (item.type === 'range' && Math.abs(dir) === 1) continue
             const next = neighbor(items, item, dir)
             if (next) reached.add(next)
           }
@@ -365,6 +374,10 @@ try {
           if (button.scrollWidth - button.clientWidth > 1) issues.push(key + ' name overflow')
         }
         active.focus({ preventScroll: true })
+      }
+      if (name === 'keyboard') {
+        for (const button of owner.querySelectorAll('[data-bind]'))
+          if (button.scrollWidth > button.clientWidth + 1) issues.push(button.id + ' keycap overflow')
       }
       if (name === 'circuits') {
         const best = owner.querySelector('[data-track=nami] .best')

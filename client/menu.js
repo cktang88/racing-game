@@ -1,3 +1,4 @@
+import { keyboardPanel, raceKeys } from './keyboard.js'
 import { asset, embedded } from './assets.js'
 import { models, titles } from './builds.js'
 import { garagePanel } from './garage-menu.js'
@@ -85,7 +86,7 @@ document.addEventListener('keydown', e => {
   const step = direction[e.key]
   const picker =
     dialog.open &&
-    ['abilities', 'circuits', 'pause', 'exit', 'replaceSeries', 'standings', 'rivals'].includes(
+    ['abilities', 'circuits', 'pause', 'exit', 'replaceSeries', 'standings', 'rivals', 'keyboard'].includes(
       dialog.dataset.screen
     )
   if (
@@ -285,6 +286,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
       pause:
         () => `<h2>Race paused</h2><p>${trackFor(session.race.track).name}${session.cup ? ' · Round ' + (session.cup.rounds.length + 1) + ' / ' + session.cup.order.length : ''}</p>
         ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('help', 'How to race', 'action')}${btn('restart', 'Restart race', 'action')}${btn('leave', 'Leave race', 'action')}`,
+      keyboard: keyboardPanel,
       settings: () =>
         preferencesPanel(setup, muted, document.body.dataset.renderer, document.body.dataset.adapter),
       abilities: () => abilities(driver, models[driver.model]),
@@ -294,20 +296,20 @@ export function modal(key, driver, room, records, setup, muted, session) {
       exit: () =>
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${btn('close', 'Keep racing', 'action hot')}${btn('settings', 'Settings', 'action')}${btn('leave', 'Leave race', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">
-      <p>Your car accelerates automatically. Hold <b>W</b>, <b>↑</b> or <b>RT</b> for full throttle. <span class="touch-note">Touch drivers have full throttle. Hold a direction and tap Item to fire. Choose <b>Tap both</b> in Settings to free your thumb for items.</span> Cut inside, slipstream behind a rival, then boost past.</p>
+      <p>Your car accelerates automatically. Hold <b data-legend="gas"></b>, <b>↑</b> or <b>RT</b> for full throttle. <span class="touch-note">Touch drivers have full throttle. Hold a direction and tap Item to fire. Choose <b>Tap both</b> in Settings to free your thumb for items.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[
-        ['A / D', 'Steer'],
-        ['W / S', 'Full throttle / brake'],
-        ['Shift', setup?.pairDrift ? 'Boost + Drift' : 'Boost'],
-        ['Space', 'Drift'],
-        ['E', 'Use pickup'],
-        ['Esc', 'Pause / menu']
+        ['left right', 'Steer'],
+        ['gas brake', 'Full throttle / brake'],
+        ['boost', setup?.pairDrift ? 'Boost + Drift' : 'Boost'],
+        ['drift', 'Drift'],
+        ['use', 'Use pickup'],
+        ['pause', 'Pause / menu']
       ]
-        .map(([k, v]) => `<div><kbd>${k}</kbd> ${v}</div>`)
+        .map(([k, v]) => `<div><kbd data-legend="${k}"></kbd> ${v}</div>`)
         .join('')}</div>
-      <p>Arrow keys also work. Turn into a bend with Drift to charge boost. Straighten when you see <b>Drift charged</b> for a burst. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
+      <p>Arrow keys also work. Enter fires your pickup. Use <b>Settings → Edit race keys</b> to change your keys. Turn into a bend with Drift to charge boost. Straighten when you see <b>Drift charged</b> for a burst. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
       <p>Follow cyan strips for speed. Take yellow ramps to clear mud and standing water.</p>
-      <p>Equip <b>Shiftgate</b> to swap with the next rival. Stay 7–28 m behind on the same road. Press <b>Q</b>, controller <b>Y</b> or tap the lit power badge. Stay aligned through the warning. Defend by changing lanes, shielding or jumping. The last 56 m are safe.</p>
+      <p>Equip <b>Shiftgate</b> to swap with the next rival. Stay 7–28 m behind on the same road. Press <b data-legend="swap"></b>, controller <b>Y</b> or tap the lit power badge. Stay aligned through the warning. Defend by changing lanes, shielding or jumping. The last 56 m are safe.</p>
       <p>Gamepad controls use the left stick or D-pad to steer, RT to push and LT to brake. Press A for boost, X to drift and B or a bumper to fire.</p>
       ${RACE_ITEMS.map(k => [k, ITEMS[k]])
         .map(
@@ -320,7 +322,15 @@ export function modal(key, driver, room, records, setup, muted, session) {
     }[key]()
   dialog.setAttribute('aria-labelledby', 'modal-title')
   dialog.querySelector('h2').id = 'modal-title'
-  if (key === 'abilities') powerPreview(dialog)
+  if (key === 'help') {
+    const keys = { ...raceKeys(setup), pause: 'Esc' }
+    for (const el of dialog.querySelectorAll('[data-legend]'))
+      el.textContent = el.dataset.legend
+        .split(' ')
+        .map(k => keys[k])
+        .join(' / ')
+  }
+  if (key === 'abilities') powerPreview(dialog, raceKeys(setup).swap)
   if (key === 'restore') dialog.querySelector('.driver-preview strong').textContent = session.driver.name
   if (!dialog.open) dialog.showModal()
   dialog.scrollTop = 0
