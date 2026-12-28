@@ -106,9 +106,12 @@ function showFlag() {
   }
   flag.draw(me, previousBest)
 }
-function completeHeat() {
+function saveFinish() {
   if (recordResult(records, race, me)) write('turbolido.records', JSON.stringify(records))
-  if (solo) season.save(solo)
+  if (solo?.complete) season.save(solo)
+}
+function completeHeat() {
+  saveFinish()
   if (me.finish && !finishPlayed) {
     finishPlayed = true
     clearInputs()
@@ -560,10 +563,13 @@ const mobile = matchMedia('(pointer:coarse)')
 // physics tick. Keep advancing the same fixed-step accumulator from a timer
 // and from paints. Monotonic timestamps mean a tick is never charged twice.
 function advanceSolo() {
-  if (!solo || solo.paused || awaitingGrid || page !== 'race') return
+  if (!solo || solo.paused || solo.complete || awaitingGrid || page !== 'race') return
   const now = performance.now()
+  const running = !me.finish
   solo.advance((now - lastStep) / 1000, input())
   lastStep = now
+  // A timer may reach the flag before the next paint or a pause click.
+  if ((running && me.finish) || solo.complete) saveFinish()
 }
 function startSolo(cup = null) {
   clearInterval(localTimer)
@@ -581,6 +587,10 @@ function startSolo(cup = null) {
 
 function raceMenu() {
   if (roll) return show('results')
+  if (solo && (me.finish || solo.complete)) {
+    solo.skipFinish()
+    return completeHeat()
+  }
   clearInputs()
   if (solo) {
     solo.pause(true)
@@ -655,6 +665,12 @@ const networkTimer = setInterval(() => {
   if (!solo && page === 'race' && connection?.ready) send('input', input())
 }, 200)
 window.addEventListener('blur', unfocus)
+window.addEventListener('pagehide', () => {
+  if (page === 'race' && solo && (me.finish || solo.complete)) {
+    solo.skipFinish()
+    saveFinish()
+  }
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) unfocus()
 })

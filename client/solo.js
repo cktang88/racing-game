@@ -91,6 +91,23 @@ export function soloRace(entry, difficulty, cup = null, capture, records) {
     replayTime = 0,
     finishing
   const controls = { [SOLO_ID]: {} }
+  // All cars keep racing in the official replay. Finish in small batches
+  // during the camera shot or finish the remaining ticks on an explicit
+  // skip or page exit. Neither path simulates past the six-minute limit.
+  function resolve(limit, showShot) {
+    if (settled || !me.finish) return
+    finishing ??= structuredClone(race)
+    const pending = () => finishing.time < RACE_LIMIT - 1e-7 && finishing.cars.some(c => !c.finish)
+    for (let i = 0; i < limit && pending(); i++) {
+      stepRace(finishing)
+      capture?.(finishing)
+    }
+    if (showShot || pending()) return
+    capture?.(finishing, true)
+    for (let i = 0; i < race.cars.length; i++) Object.assign(race.cars[i], finishing.cars[i])
+    finishRound(cup, race)
+    settled = true
+  }
   return {
     race,
     me,
@@ -105,7 +122,11 @@ export function soloRace(entry, difficulty, cup = null, capture, records) {
     get complete() {
       return settled
     },
+    skipFinish() {
+      resolve(Math.ceil(RACE_LIMIT / DT), false)
+    },
     pause(value) {
+      if (settled || me.finish) return
       paused = value
       if (value) shot = shift = false
     },
@@ -148,20 +169,8 @@ export function soloRace(entry, difficulty, cup = null, capture, records) {
         }
       }
       if (!me.finish) return
-      // Keep the on-screen finish smooth. Resolve the rest of the field in
-      // a copy, in small batches, while the winner rolls past the flag.
-      finishing ??= structuredClone(race)
       replayTime += dt
-      const pending = () => finishing.time < RACE_LIMIT - 1e-7 && finishing.cars.some(c => !c.finish)
-      for (let i = 0; i < 96 && pending(); i++) {
-        stepRace(finishing)
-        capture?.(finishing)
-      }
-      if ((replayTime < 1.45 && race.time < RACE_LIMIT) || pending()) return
-      capture?.(finishing, true)
-      for (let i = 0; i < race.cars.length; i++) Object.assign(race.cars[i], finishing.cars[i])
-      finishRound(cup, race)
-      settled = true
+      resolve(96, replayTime < 1.45 && race.time < RACE_LIMIT)
     }
   }
 }

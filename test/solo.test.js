@@ -202,3 +202,39 @@ test('a solo finish at the limit scores once and closes the clock without a froz
     assert.equal(samples.length, 1)
   }
 })
+
+test('skipping the victory shot settles the same rivals, series, and final film sample exactly once', () => {
+  function run(skip) {
+    const cup = championship(driver.track, 'tour')
+    let final = 0
+    const session = soloRace(driver, 'tour', cup, (_, end) => {
+      if (end) final++
+    })
+    session.skipFinish()
+    assert.equal(session.complete, false)
+    for (let i = 0; i < 12; i++) session.advance(0.25, {})
+    session.race.time = 231
+    for (const [j, c] of session.race.cars.entries()) {
+      Object.assign(c, { s: finishDistance - 0.42 - 93 * j, v: 54, x: j % 2 ? 2 : -2 })
+      c.stats.laps = Array(LAPS - 1).fill(46)
+    }
+    session.advance(DT, { gas: true })
+    assert.ok(session.me.finish)
+    session.pause(true)
+    assert.equal(session.paused, false)
+    assert.equal(session.complete, false)
+    if (skip) session.skipFinish()
+    else for (let i = 0; i < 500 && !session.complete; i++) session.advance(DT, {})
+    assert.equal(session.complete, true)
+    session.skipFinish()
+    session.advance(0.25, {})
+    session.pause(true)
+    assert.equal(session.paused, false)
+    assert.equal(final, 1)
+    assert.equal(cup.rounds.length, 1)
+    assert.ok(cup.rounds[0].every(row => row.time > 0))
+    return cup
+  }
+  const finishDistance = trackFor(driver.track).length * LAPS
+  assert.deepEqual(run(true), run(false))
+})

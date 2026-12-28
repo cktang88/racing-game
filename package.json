@@ -26,6 +26,7 @@
     "test:finish": "node scripts/finish-camera.mjs",
     "test:replay": "node scripts/replay.mjs",
     "test:hud": "node scripts/hud.mjs",
+    "test:progress": "node scripts/progress.mjs",
     "test:keyboard": "node scripts/keyboard.mjs",
     "test:menus": "node scripts/menus.mjs",
     "test:webgpu": "node scripts/webgpu.mjs",
