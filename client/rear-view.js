@@ -85,10 +85,10 @@ export function rearView(cars, me, track, incumbent, hold = false, linger = fals
 // Briefly identify the car that took the place even if it is hidden at
 // the merge. Side cues for another chaser remain live during the handoff.
 export function rearTracker() {
-  let last, current, rank, passed, changed
+  let last, current, rank, lastPlace, passed, changed
   function reset() {
     current = null
-    rank = undefined
+    lastPlace = rank = undefined
     last = passed = changed = -Infinity
   }
   reset()
@@ -98,8 +98,17 @@ export function rearTracker() {
       reset()
       return null
     }
-    if (now < last) reset()
-    if (me.rank === rank && now - last < 0.08) return current
+    // A new network frame may arrive a few ms behind the previous forecast.
+    if (now < last - 0.1) reset()
+    // The cars on either side of us may trade places while our own rank
+    // stays put. Never keep the previous leader or a finished driver.
+    if (
+      me.rank === rank &&
+      now - last < 0.08 &&
+      current?.driver.rank === lastPlace &&
+      current?.driver.finish == null
+    )
+      return current
     if (me.rank > rank) passed = now
     if (me.rank < rank) passed = -Infinity
     rank = me.rank
@@ -108,6 +117,7 @@ export function rearTracker() {
     // challengers trade speed. A confirmed rank change always wins.
     const next = rearView(race.cars, me, track, current?.driver.id, now - passed < 0.58, now - changed < 0.34)
     if (next?.driver.id !== current?.driver.id) changed = now
+    lastPlace = next?.driver.rank
     current = next
     return current
   }

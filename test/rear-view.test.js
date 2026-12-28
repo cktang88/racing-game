@@ -170,3 +170,33 @@ test('a brief boost release does not strobe the name, and a pass still takes pri
   back.s = 415.5
   assert.equal(read(5.51).kind, 'Ahead')
 })
+
+test('a new second place replaces the old name even while the lead remains intact', () => {
+  const me = car('me', 1)
+  const first = car('rival', 2, { s: 406 })
+  const faster = car('faster', 3, { s: 405 })
+  const tracker = rearTracker()
+  const read = time => tracker.update({ time, cars: [me, first, faster] }, me, track)
+  assert.equal(read(5).driver, first)
+  first.rank = 3
+  faster.rank = 2
+  faster.s = 408
+  assert.equal(read(5.025).driver, faster)
+  faster.finish = 5.028
+  assert.equal(read(5.03), null)
+})
+
+test('small clock corrections from a fresh network packet still confirm a pass', () => {
+  const me = car('me', 1)
+  const first = car('new leader', 2, { s: 414 })
+  const next = car('next', 3, { s: 412 })
+  const tracker = rearTracker()
+  const read = time => tracker.update({ time, cars: [me, first, next] }, me, track)
+  assert.equal(read(5).kind, 'Lead')
+  me.rank = 2
+  first.rank = 1
+  first.s = 416
+  assert.equal(read(4.993).kind, 'Ahead')
+  assert.equal(read(5.44).driver, first)
+  assert.equal(read(5.69).driver, next)
+})
