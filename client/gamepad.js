@@ -17,6 +17,15 @@ const UP = 1 << 12,
   RIGHT = 1 << 15
 const ITEM = B | LB | RB
 const DRIVE = A | X | LT | RT
+const gridMenus = new Set([
+  'lobby',
+  'solo',
+  'solo/replaceSeries',
+  'results',
+  'results/standings',
+  'race/pause'
+])
+const confirmations = new Set(['pause', 'exit', 'replaceSeries'])
 const DEAD = 0.16
 const STEER_STEP = 1000 / 30
 const axis = n => (Number.isFinite(n) ? Math.min(1, Math.max(-1, n)) : 0)
@@ -159,6 +168,7 @@ function initial(items, screen) {
     home: '[data-act="solo"], [data-act="quick"]',
     solo: '[data-act="sprint"]',
     standings: '.action',
+    replaceSeries: '[data-act="continue"]',
     replay: '[data-film=toggle]',
     pause: '[data-act=close].action',
     garage: '.option .val',
@@ -194,6 +204,7 @@ export function createGamepad({
     mode,
     previous = 0,
     blocked = 0,
+    triggerReady = false,
     stickBlocked = false,
     stickUsed = false
   let steer = 0,
@@ -286,7 +297,10 @@ export function createGamepad({
     const items = controls(root)
     if (!items.length) return
     const saved = memory.get(mode)
-    const active = items.includes(doc.activeElement) && doc.activeElement.dataset.act !== 'close'
+    const active =
+      (!confirmations.has(screen) || saved) &&
+      items.includes(doc.activeElement) &&
+      doc.activeElement.dataset.act !== 'close'
     const el = items.includes(cursor)
       ? cursor
       : active
@@ -375,6 +389,7 @@ export function createGamepad({
     current = mode = undefined
     known.clear()
     previous = blocked = 0
+    triggerReady = false
     stickBlocked = stickUsed = usingPad = false
   }
 
@@ -399,15 +414,21 @@ export function createGamepad({
     const context = dialog ? view + '/' + screen : view
     const moved = Math.max(Math.abs(x), Math.abs(y)) > DEAD
     const switched = mode !== context || !same
+    // A trigger held when a gamepad appears (or regains focus) must
+    // return to neutral before it can carry through a start menu.
+    triggerReady = !(mask & RT) || (same ? triggerReady : neutral)
     if (switched) {
       release(true)
       if (current && !same) disconnected()
       if ((context === 'multi' || context === 'lobby') && !mode?.startsWith(context + '/'))
         memory.delete(context)
+      // Always reopen on Resume or Keep racing, even when the previous
+      // selection was Leave, Restart, or an unsaved series replacement.
+      if (dialog && confirmations.has(screen)) memory.delete(context)
       // An A press confirming Start must never boost, or confirm the next
       // dialog. The throttle trigger has no menu action, so it can pre-load.
       blocked = same ? previous : neutral ? 0 : mask
-      if (same && mode === 'lobby' && context === 'race') blocked &= ~RT
+      if (same && triggerReady && gridMenus.has(mode) && context === 'race') blocked &= ~RT
       stickBlocked = same ? stickUsed : moved && !neutral
       if (!same) usingPad = false
       previous = 0

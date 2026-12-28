@@ -618,3 +618,87 @@ test('after finishing, bumpers cycle cameras once per press without triggering i
   press(9)
   assert.deepEqual(actions, ['start'])
 })
+
+test('a driver can preload the accelerator for every new heat without firing, braking or boosting', () => {
+  for (const [view, screen] of [
+    ['solo'],
+    ['solo', 'replaceSeries'],
+    ['lobby'],
+    ['results'],
+    ['results', 'standings'],
+    ['race', 'pause']
+  ]) {
+    const { doc, dialog, button, step, press, changes } = fixture()
+    doc.body.dataset.view = view
+    doc.items = [button('sprint', 0, 0)]
+    if (screen) {
+      dialog.dataset.screen = screen
+      dialog.items = [button('continue', 0, 0)]
+      dialog.open = true
+    }
+    step()
+    press(7)
+    press(0, 2, 3, 5, 6, 7)
+    doc.body.dataset.view = 'race'
+    dialog.open = false
+    assert.deepEqual(step(), { ...idle, gas: true }, view + '/' + screen)
+    assert.deepEqual(step(), { ...idle, gas: true })
+    assert.equal(changes.filter(c => c.use).length, 0)
+    press()
+    assert.equal(press(0, 7).boost, true)
+  }
+})
+
+test('preload never arms a stale trigger after focus loss or controller replacement', () => {
+  for (const blur of [true, false]) {
+    const { doc, step, press, devices } = fixture()
+    doc.body.dataset.view = 'solo'
+    step()
+    press(7)
+    if (blur) {
+      doc.focused = false
+      step()
+      doc.focused = true
+    } else {
+      devices[0] = device('replacement')
+      devices[0].set(7)
+    }
+    step()
+    doc.body.dataset.view = 'race'
+    assert.deepEqual(step(), idle)
+    devices[0].set()
+    step()
+    devices[0].set(7)
+    assert.deepEqual(step(), { ...idle, gas: true })
+  }
+})
+
+test('reopening a confirmation defaults to keeping the race, including after a stale DOM focus', () => {
+  for (const [screen, risky] of [
+    ['pause', 'leave'],
+    ['pause', 'restart'],
+    ['exit', 'leave'],
+    ['replaceSeries', 'replace']
+  ]) {
+    const { doc, dialog, button, step, press, actions } = fixture()
+    doc.body.dataset.view = screen === 'replaceSeries' ? 'solo' : 'race'
+    const keep = screen === 'replaceSeries' ? 'continue' : 'close'
+    const safe = button(keep, 0, 0),
+      danger = button(risky, 0, 60)
+    dialog.items = [safe, danger]
+    dialog.dataset.screen = screen
+    dialog.open = true
+    step()
+    press(13)
+    assert.equal(doc.activeElement, danger)
+    press()
+    press(1)
+    press()
+    assert.equal(dialog.open, false)
+    dialog.open = true
+    step()
+    assert.equal(doc.activeElement, safe)
+    press(0)
+    assert.deepEqual(actions, [keep])
+  }
+})
