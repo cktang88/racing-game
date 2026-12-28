@@ -1,5 +1,6 @@
 import { Color, MathUtils } from 'three'
 import { tail as trikeTail, taper, tailY, tailZ, tailX, aeroMount } from './trike.js'
+import { raised } from './lift-layout.js'
 import { rearRubber } from './impact-skids.js'
 import { coachwork, exhaustFor, lampsFor } from './coachwork.js'
 import { onCourse } from './run-out.js'
@@ -20,7 +21,7 @@ function vehicle(car) {
   const trike = car.chassis === 'trike'
   const high = car.chassis === 'lift'
   const hover = car.chassis === 'hover'
-  const rise = high ? 0.31 : hover ? 0.289 : 0
+  const rise = high ? raised.rise : hover ? 0.289 : 0
   const body = coachwork[car.model] || coachwork.pack
   const [lampHeight, lampDepth] = lampsFor(car.model)
   const rear = trike ? tailZ(lampDepth) : lampDepth
@@ -131,7 +132,7 @@ function vehicle(car) {
     const tires = rearRubber(car.chassis)
     for (const x of tires.x) {
       const width = tires.width * 0.56
-      const base = high ? 0.46 : 0.36
+      const base = high ? raised.radius : 0.36
       strip(
         [
           [x - width, 0.012, tires.z],

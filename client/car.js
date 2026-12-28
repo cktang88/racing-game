@@ -6,7 +6,12 @@ import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
 import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim, rotor } from './car-rims.js'
 import { afterburner, fire } from './afterburner.js'
-import { damper, swingarm, turbine, tandem } from './car-chassis.js'
+import { liftedBody } from './lift-liners.js'
+import { raised } from './lift-layout.js'
+import { trailWheel, trailBrake } from './lift-tyres.js'
+import { liftKit } from './car-lift.js'
+import { suspensionLinks } from './lift-suspension.js'
+import { swingarm, turbine, tandem } from './car-chassis.js'
 import { skyWing, wingGeometry } from './car-aero.js'
 import { reflectSky, paintDetail } from './car-finish.js'
 import { shadeCar } from './car-occlusion.js'
@@ -427,7 +432,10 @@ function axleLayout(chassis) {
   for (const sign of [-1, 1]) {
     const pair = (x, z, r = radius, depth = 0.31) => layout.push({ sign, x: sign * x, z, r, depth })
     if (chassis === 'lift') {
-      for (const z of axles) pair(1.246, z, 0.465, 0.39)
+      for (const z of axles) {
+        const wheel = z < 0 ? raised.front : raised.rear
+        pair(wheel.centre, z, raised.radius, wheel.width)
+      }
       continue
     }
     pair(1.038, axles[0])
@@ -440,7 +448,7 @@ function axleLayout(chassis) {
   return layout
 }
 
-// Angular skid plates, separate lower control arms and uprights.
+// Shared trike and tandem running gear.
 function suspension(m, s, chassis, detailed) {
   const p = (x, y, z) => [s * x, y, z]
   if (chassis === 'trike') {
@@ -513,65 +521,6 @@ function suspension(m, s, chassis, detailed) {
     return
   }
   if (chassis === 'six') return tandem(m, p, detailed)
-  if (chassis !== 'lift') return
-  m.solid(
-    'trim',
-    [p(0.834, 0.242, -1.862), p(0.834, 0.272, 1.911), p(0.834, 0.571, 1.973), p(0.834, 0.545, -1.924)],
-    [s * -0.796, 0, 0],
-    deep
-  )
-  m.solid(
-    'trim',
-    [p(0.741, 0.33, -0.9), p(1.073, 0.33, -0.704), p(1.103, 0.33, 0.602), p(0.721, 0.33, 0.87)],
-    [0, 0.077, 0],
-    carbon
-  )
-  for (const z of axles) {
-    m.patch(
-      'trim',
-      range(14, 0.05, Math.PI - 0.05).map(q =>
-        [
-          [1.23, 0.502],
-          [1.27, 0.503],
-          [1.28, 0.545],
-          [0.95, 0.578]
-        ].map(([x, r]) => p(x, 0.473 + Math.sin(q) * r, z + Math.cos(q) * r))
-      ),
-      deep
-    )
-    for (const dir of [-1, 1]) {
-      m.solid(
-        'trim',
-        [
-          p(0.4, 0.32, z + dir * 0.4),
-          p(0.95, 0.393, z),
-          p(0.97, 0.401, z + dir * 0.13),
-          p(0.521, 0.341, z + dir * 0.461)
-        ],
-        [0, 0.062, 0],
-        steel
-      )
-    }
-    if (detailed) damper(m, p, 0.793, 0.386, z, 0.81, z, 0.072)
-  }
-  m.patch(
-    'trim',
-    [
-      [p(0.004, 0.222, 1.93), p(0.004, 0.326, 2.171)],
-      [p(0.819, 0.247, 1.93), p(0.82, 0.329, 2.12)]
-    ],
-    steel
-  )
-  m.solid(
-    'trim',
-    [p(0.034, 0.314, 2.122), p(0.804, 0.334, 2.077), p(0.746, 0.477, 2.163), p(0.031, 0.493, 2.183)],
-    [0, 0, 0.039],
-    deep
-  )
-  m.patch('paint', [
-    [p(0.021, 0.385, 2.199), p(0.021, 0.428, 2.222)],
-    [p(0.782, 0.379, 2.144), p(0.74, 0.429, 2.18)]
-  ])
 }
 
 // Turbine nacelles occupy the wheel wells and extend into side-mounted nozzles.
@@ -689,23 +638,6 @@ function spoiler(aero, modelId, detailed, deck, frame) {
   return airfoils.get(id)
 }
 
-function tread() {
-  const m = new Panels()
-  for (const a of range(23, 0, tau).slice(1)) {
-    for (const i of [0, 1]) {
-      const p = (x, q) => [-0.147 * i - x, 0.376 * Math.sin(q + a), 0.376 * Math.cos(q + a)]
-      const d = i ? 0.047 : -0.048
-      m.solid(
-        'trim',
-        [p(0.015, 0), p(0.15, d), p(0.15, d + 0.139), p(0.015, 0.114)],
-        [0, -0.029 * Math.sin(a), -0.029 * Math.cos(a)],
-        carbon
-      )
-    }
-  }
-  return m.geometry().get('trim')
-}
-
 const platforms = new Map()
 function platform(chassis, detailed, style) {
   const key = chassis + detailed + (chassis === 'hover' ? style : '')
@@ -718,14 +650,20 @@ function platform(chassis, detailed, style) {
   }
   const mounts = []
   const trike = chassis === 'trike'
+  const lifted = chassis === 'lift'
   const hardware = trike ? new Panels() : frame
-  for (const axle of layout) mounts.push(calipers(hardware, axle, trike && axle.z > 0, !detailed))
+  for (const axle of layout)
+    mounts.push(
+      lifted
+        ? trailBrake(hardware, axle, calipers, !detailed)
+        : calipers(hardware, axle, trike && axle.z > 0, !detailed)
+    )
   const parts = {
     layout,
     mounts,
-    body: hardware.geometry(),
-    tread: chassis === 'lift' && detailed ? tread() : null
+    body: hardware.geometry()
   }
+  if (lifted) parts.raised = liftKit(Panels, detailed)
   if (trike) {
     const brace = new Panels(),
       strut = new Panels()
@@ -753,9 +691,12 @@ function narrowTail(mesh) {
 
 const versions = new Map()
 const rims = new Map()
-function rimGeometry(modelId, single, style, traffic = '') {
-  const key = (style === 'factory' ? modelId : style) + single + traffic
-  if (!rims.has(key)) rims.set(key, buildWheel(new Panels(modelId), single, style, traffic))
+function rimGeometry(modelId, single, style, traffic = '', lifted = false) {
+  const key = (style === 'factory' ? modelId : style) + single + traffic + lifted
+  if (!rims.has(key)) {
+    const wheel = buildWheel(new Panels(modelId), single, style, traffic)
+    rims.set(key, lifted ? trailWheel(wheel, new Panels(), traffic) : wheel)
+  }
   return rims.get(key)
 }
 const doors = new Map()
@@ -769,6 +710,7 @@ function model(detailed, modelId, trike) {
   for (const s of [-1, 1]) {
     shape.body(m, s, detailed, shell(m, s, detailed))
   }
+  const floorStart = m.batches.get('trim').points.length / 3
   m.patch(
     'trim',
     [
@@ -790,6 +732,8 @@ function model(detailed, modelId, trike) {
   shape.apron(m, detailed)
   const stripeStart = m.appendStripes()
   const result = {
+    // Lifted cars tuck the four corners of this sheet behind their liners.
+    floorStart,
     body: m.geometry(false)
   }
   for (const [name, g] of result.body) {
@@ -1235,7 +1179,10 @@ function contactPatch(chassis) {
     ctx.globalAlpha = 1
     for (const { x, z, r, sign, depth } of axleLayout(chassis)) {
       ctx.save()
-      ctx.translate(256 - (z * 512) / 5.79, 128 + ((x - sign * depth * 0.5) * 256) / width)
+      ctx.translate(
+        256 - (z * 512) / 5.79,
+        128 + ((chassis === 'lift' ? x : x - sign * depth * 0.5) * 256) / width
+      )
       ctx.scale((44 * r) / 0.366, ((depth * 256) / width) * 0.796)
       const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
       grad.addColorStop(0, '#000')
@@ -1267,7 +1214,7 @@ function addMarkings(car, chassis, modelId, cabin, tail, livery, decal, body, de
     // Animal heads stay nose-first on both doors. Numbers and labels
     // retain the usual reading direction from either side.
     const heading = decal === 'koi' ? 1 : decal === 'viper' ? -1 : 0
-    const key = modelId + detailed + heading
+    const key = modelId + detailed + heading + (chassis === 'lift')
     const print = decals.acquire(decal)
     if (!doors.has(key)) doors.set(key, doorSkin(body, heading, coachwork[modelId].printHeight))
     for (const skin of doors.get(key)) cabin.add(new THREE.Mesh(skin, print))
@@ -1720,7 +1667,9 @@ export function createCar(
   const car = new THREE.Group()
   const trike = chassis === 'trike'
   const hover = chassis === 'hover'
-  const data = model(detailed, modelId, trike)
+  const lifted = chassis === 'lift'
+  const standardBody = model(detailed, modelId, trike)
+  const data = lifted ? liftedBody(standardBody) : standardBody
   const { wheelStyle, rims: rimPaint, accent } = wheelOptions(options)
   const frame = platform(chassis, detailed, wheelStyle)
   const tintStock = livery === 'stock' && accent !== 'factory'
@@ -1752,7 +1701,7 @@ export function createCar(
   const cabin = new THREE.Group()
   const rearWing = new THREE.Group()
   const tail = new THREE.Group()
-  const lift = chassis === 'lift' ? 0.31 : hover ? 0.289 : 0
+  const lift = lifted ? raised.rise : hover ? 0.289 : 0
   car.add(cabin)
   cabin.position.y = lift
   cabin.add(rearWing, tail)
@@ -1793,7 +1742,10 @@ export function createCar(
   for (const { sign, x, z, r, depth } of frame.layout) {
     const single = trike && z > 0
     const mesh = detailed
-      ? new THREE.Mesh(rim(rimGeometry(modelId, single, wheelStyle)), wheelMaterial(trim, texture))
+      ? new THREE.Mesh(
+          rim(rimGeometry(modelId, single, wheelStyle, '', lifted)),
+          wheelMaterial(trim, texture)
+        )
       : new THREE.Object3D()
     mesh.scale.set((sign * depth) / (single ? 0.62 : 0.31), r / radius, (sign * r) / radius)
     mesh.position.set(x, r, z)
@@ -1805,9 +1757,13 @@ export function createCar(
       inside.scale.x = inside.scale.z = -1
       mesh.add(inside)
     }
-    if (frame.tread) mesh.add(new THREE.Mesh(frame.tread, trim))
     wheels.push(mesh)
     if (detailed) car.add(mesh)
+  }
+  const struts = lifted ? suspensionLinks(car, cabin, frame.raised, trim, wheels) : null
+  if (struts) {
+    assemble(struts.frame, frame.raised.skirt)
+    car.userData.updateLinkage = struts.update
   }
   const trailing = trike ? linkage(car, cabin, frame, trim, wheels) : null
   if (trailing) {
@@ -1816,7 +1772,7 @@ export function createCar(
   }
   if (!detailed && wheels.length) {
     const gear = new WheelSet(wheels, trike, wheelMaterial(trim, texture), tier =>
-      rim(rimGeometry(modelId, false, wheelStyle, tier))
+      rim(rimGeometry(modelId, false, wheelStyle, tier, lifted))
     )
     car.add(gear)
     car.userData.runningGear = gear
@@ -1872,6 +1828,7 @@ export function createCar(
     disposed = true
     uprights?.dispose()
     trailing?.dispose()
+    struts?.dispose()
     car.userData.runningGear?.dispose()
     for (const geometry of finishes.values()) geometry.dispose()
     if (accent !== 'factory') vinyl.dispose()

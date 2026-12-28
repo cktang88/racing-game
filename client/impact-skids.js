@@ -1,11 +1,17 @@
 import * as T from 'three'
+import { axles } from './car-curves.js'
+import { raised } from './lift-layout.js'
 
-// The wheel meshes in car.js are built from their outer sidewall inwards.
+// Most wheels extend inwards from the outer sidewall. Raised wheels pivot at their centres.
 // These are the rear contact patch centres and effective tread widths.
 const pair = { x: [-0.907, 0.907], z: 1.41, width: 0.265 }
 const layouts = {
   trike: { x: [0], z: 2.05, width: 0.37 },
-  lift: { x: [-1.051, 1.051], z: 1.41, width: 0.335 },
+  lift: {
+    x: [-raised.rear.centre, raised.rear.centre],
+    z: axles[1],
+    width: raised.rear.width * 0.86
+  },
   six: { x: [-1.103, 1.103], z: 1.41, width: 0.217 }
 }
 export const rearRubber = chassis => layouts[chassis] || pair
