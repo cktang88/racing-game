@@ -99,7 +99,7 @@ export function collect(race, sorted, notify) {
   }
 }
 
-function strike(race, car, owner, type, side, notify) {
+function strike(race, car, owner, type, side) {
   if (car.immunity || car.phase || car.finish !== null) return
   const attacker = race.cars.find(c => c.id === owner)
   if (car.shield) {
@@ -138,7 +138,7 @@ function strike(race, car, owner, type, side, notify) {
     hit.cost = cost
     hit.gain = gain
   }
-  onAttack(attacker, notify)
+  return attacker
 }
 const attacks = {
   mine: { speed: 0, life: TUNE.mine },
@@ -166,7 +166,7 @@ function back(p, distance, track) {
   }
 }
 
-function use(race, car, type, track, notify) {
+function use(race, car, type, track, pulses) {
   car.item = null
   const used = emit(race, 'use', car, type)
   switch (type) {
@@ -193,14 +193,8 @@ function use(race, car, type, track, notify) {
     }
     case 'pulse': {
       const scale = car.route ? track.sample(car.s, 0, car.route).rate : 1
-      const inside = p =>
-        p.route === car.route && (track.gap(p.s - car.s) * scale) ** 2 + (p.x - car.x) ** 2 < TUNE.pulse ** 2
-      const count = race.projectiles.length
-      race.projectiles = race.projectiles.filter(p => p.owner === car.id || !inside(p))
-      used.cleared = count - race.projectiles.length
-      for (const rival of race.cars) {
-        if (rival !== car && inside(rival)) strike(race, rival, car.id, type, rival.x - car.x, notify)
-      }
+      used.cleared = 0
+      pulses.push({ car, used, scale })
       break
     }
     case 'volley':
@@ -213,12 +207,50 @@ function use(race, car, type, track, notify) {
   }
 }
 
+// Overlapping Pulses strike a driver or clear a shot only once. The
+// nearest opposing caster owns that contact, including the shove direction.
+function resolvePulses(race, pulses, track, notify) {
+  function source(target, owner) {
+    let nearest = null
+    let distance = TUNE.pulse ** 2
+    for (const pulse of pulses) {
+      const { car, scale } = pulse
+      if (owner === car.id || target.route !== car.route) continue
+      const d = (track.gap(target.s - car.s) * scale) ** 2 + (target.x - car.x) ** 2
+      if (d < distance || (nearest && d === distance && car.id < nearest.car.id)) {
+        nearest = pulse
+        distance = d
+      }
+    }
+    return nearest
+  }
+
+  race.projectiles = race.projectiles.filter(shot => {
+    const pulse = source(shot, shot.owner)
+    if (pulse) pulse.used.cleared++
+    return !pulse
+  })
+  const hits = []
+  for (const rival of race.cars) {
+    const pulse = source(rival, rival.id)
+    if (!pulse) continue
+    const { car } = pulse
+    const attacker = strike(race, rival, car.id, 'pulse', rival.x - car.x)
+    if (attacker) hits.push(attacker)
+  }
+  // Apply earned Bullseye thrust after every return hit has cancelled
+  // old thrust. Multiple hits still count toward the scorecard.
+  for (const attacker of hits) onAttack(attacker, notify)
+}
+
 // Resolve defensive choices on the same tick ahead of area attacks,
 // regardless of the player's grid slot.
 export function useItems(race, requests, notify, track) {
   const originals = []
+  const pulses = []
   for (const use of requests) if (use.item !== 'pulse') useItem(use)
   for (const use of requests) if (use.item === 'pulse') useItem(use)
+  if (pulses.length) resolvePulses(race, pulses, track, notify)
   // All spenders now have an empty slot. A borrowed item still takes
   // effect, but cannot be copied again by anyone in the field.
   if (originals.length) onUse(race, originals, notify, track)
@@ -226,7 +258,7 @@ export function useItems(race, requests, notify, track) {
     const { car, item } = request
     if (!car.borrowed) originals.push(request)
     car.borrowed = false
-    use(race, car, item, track, notify)
+    use(race, car, item, track, pulses)
   }
 }
 
@@ -267,7 +299,8 @@ function shotStep(p, cars, track, dt, race, notify) {
       const ds = track.gap(car.s - p.s) * rate,
         dx = car.x - p.x
       if (Math.abs(ds) < (p.type === 'slick' ? 4.15 : 2.5) && Math.abs(dx) < radius) {
-        strike(race, car, p.owner, p.type, dx, notify)
+        const attacker = strike(race, car, p.owner, p.type, dx)
+        if (attacker) onAttack(attacker, notify)
         return false
       }
     }
