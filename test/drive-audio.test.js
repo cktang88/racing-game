@@ -3,7 +3,11 @@ import test from 'node:test'
 import { createAudio } from '../client/audio.js'
 import { engineBank, engineVoice, gearbox, motorType } from '../client/drive-audio.js'
 import { localMotion, fieldVoice } from '../client/field-audio.js'
-import { createSoundstage } from '../client/soundstage.js'
+import { createSoundstage, buildLayers } from '../client/soundstage.js'
+import { jointVoice, roadProfile, tyreProfiles } from '../client/deck-audio.js'
+import { WHEELBASE } from '../shared/vehicle.js'
+import { splitStreets } from '../client/districts.js'
+import { roadSections } from '../client/ribbons.js'
 import { MODELS } from '../shared/models.js'
 import { TRACKS } from '../shared/track.js'
 
@@ -387,4 +391,52 @@ test('a grade changes load while keeping speed and gear, and contact releases in
     assert.ok(climb.level > coast.level)
     assert.equal(run(0.12, 1, model).level, run(-0.12, 1, model).level)
   }
+})
+
+test('tyre profiles follow the rendered deck on later laps and the inside route', () => {
+  const found = new Set()
+  for (const track of Object.values(TRACKS)) {
+    for (const { route, start, end, surface } of splitStreets(track, roadSections(track))) {
+      const pose = { s: track.length + (start + end) / 2, route }
+      const profile = roadProfile(track, pose)
+      assert.ok(profile)
+      assert.equal(profile, tyreProfiles[surface])
+      found.add(profile)
+    }
+    assert.equal(roadProfile(track, { s: -1, route: 9 }), tyreProfiles.asphalt)
+  }
+  assert.deepEqual(found, new Set(Object.values(tyreProfiles)))
+})
+
+test('an axle pair crosses more joints per second at speed, with a shorter gap between wheels', () => {
+  const { ctx, noise, sources } = graph()
+  let rear, level
+  const layers = buildLayers(ctx, noise)
+  const makeGain = layers.gain
+  layers.gain = (...args) => {
+    const gain = makeGain(...args)
+    level ??= gain
+    return gain
+  }
+  const makeDelay = ctx.createDelay
+  ctx.createDelay = () => (rear = makeDelay())
+  const voice = jointVoice(ctx, ctx.createGain(), layers, noise)
+  assert.equal(sources.length, 1)
+  const loop = sources[0]
+  assert.ok(loop.loop)
+  const profile = tyreProfiles.steel
+  voice(profile, 27, 0.6, 0, true)
+  assert.equal(rear.delayTime.value, WHEELBASE / 27)
+  assert.equal(loop.playbackRate.value, 27 / (5 * profile.gap))
+  assert.equal(level.gain.value, profile.hit * 0.6)
+  voice(profile, 54, 1, 0.2, false)
+  assert.equal(rear.delayTime.value, WHEELBASE / 54)
+  assert.equal(loop.playbackRate.value, 54 / (5 * profile.gap))
+  voice(tyreProfiles.pier, 39, 1, 0.4, false)
+  assert.equal(rear.delayTime.value, WHEELBASE / 39)
+  voice(profile, 55, 0, 0.5, false)
+  assert.equal(level.gain.value, 0)
+  voice(tyreProfiles.asphalt, 55, 1, 0.6, false)
+  assert.equal(level.gain.value, 0)
+  assert.equal(sources.length, 1)
 })

@@ -22,6 +22,7 @@
     "test:hud": "node scripts/hud.mjs",
     "test:menus": "node scripts/menus.mjs",
     "test:webgpu": "node scripts/webgpu.mjs",
+    "test:road-sound": "node scripts/road-sound.mjs",
     "test:network": "node scripts/network.mjs",
     "perf": "node scripts/performance.mjs"
   },

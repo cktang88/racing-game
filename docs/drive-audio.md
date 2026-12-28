@@ -10,6 +10,26 @@ The displayed car, nearby cars and frame time feed the Web Audio graph through [
 - [Mix](../client/audio.js) keeps the cue bank, material contacts and continuous voices on the same soft-limited effects bus. An admitted cue can temporarily reduce the continuous layers. A finish softens the engine as the crowd comes forward. The score retains its separate volume control. The continuous graph disconnects after a stop and reuses its voice pool on resume.
 - [Action cues](../client/cue-bank.js) trim quiet lead-ins on timing-sensitive sounds. A 4 ms gain ramp softens the cut and a short emphasis on selected attacks draws the ear. The finish reserves one of fourteen decoded voices for the crowd. Its level eases down after 1.4 s for the results screen.
 
+## What changes under the tires
+
+The [surface profiles](../client/deck-audio.js) reuse the renderer's exact district and shortcut boundaries. Timber gets a rapid double knock, steel has a brighter metallic ring, and the basin's damaged road adds loose aggregate under the floor. An irregular set of five stereo impacts repeats at road speed. A delayed copy reaches the rear axle after the time it takes the front wheels to travel one wheelbase. No extra audio nodes come and go at the seams. Shoulder, loose terrain, flight and hover suppress joint strikes.
+
+Run `npm run test:road-sound` for two-second offline Chromium renders of each surface, including the shortcut decks, at 24, 54 and 77 m/s. These are 48 kHz measurements of the isolated road and wind bus with identical noise and control inputs. The check compares every deck to its own circuit's starting asphalt. Both hover and airborne renders matched their controls at the sample level.
+
+| Surface | RMS at 54 m/s, dBFS | Peak at 77 m/s, dBFS |
+| --- | ---: | ---: |
+| Asphalt | −34.9 | −20.9 |
+| Concrete slabs | −33.1 | −14.0 |
+| Wooden pier | −31.0 | −9.6 |
+| Quay stones | −31.6 | −12.1 |
+| Piazza cobbles | −31.3 | −12.5 |
+| Foundry floor | −32.0 | −11.1 |
+| Steel plates | −31.2 | −9.9 |
+| Broken hardpan | −29.8 | −13.7 |
+| Dock | −31.6 | −13.6 |
+| Brick | −32.1 | −14.7 |
+| Elevated road | −31.5 | −10.2 |
+
 ## Listening tests
 
 Use stereo headphones for the first two tests. Then repeat in mono to check that useful events survive a narrow playback system.

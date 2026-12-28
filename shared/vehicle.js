@@ -4,8 +4,8 @@ import { CARS } from './models.js'
 // even on a 35 m hairpin at speeds above 50 m/s.
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
 const relax = (x, target, rate, dt) => x + (target - x) * (1 - Math.exp(-rate * dt))
-const wheelbase = 2.815,
-  track = 1.84
+export const WHEELBASE = 2.815
+const track = 1.84
 
 // Front and rear lateral force per kg, as a function of slip speed.
 // Build force linearly, then saturate and slide past peak grip.
@@ -90,10 +90,10 @@ export function solveChassis(state, car, k, dt) {
   }
   const [fl, fr, rl, rr] = state.corners.map(c => c.height)
   state.roll = (fr + rr - fl - rl) / (2 * track)
-  state.pitch = (fl + fr - rl - rr) / (2 * wheelbase)
+  state.pitch = (fl + fr - rl - rr) / (2 * WHEELBASE)
   state.heave = (fl + fr + rl + rr) * 0.25
   const counter = car.yaw - Math.atan2(car.vx, Math.max(20, car.v))
-  state.steer = clamp(k * wheelbase + car.steer * 0.1 - counter * 1.15, -0.38, 0.38)
+  state.steer = clamp(k * WHEELBASE + car.steer * 0.1 - counter * 1.15, -0.38, 0.38)
   state.turnSpeed = k * car.v + car.yawRate
 }
 
@@ -101,7 +101,7 @@ export function wheelMotion(state, car, x, z, radius) {
   // Inside and outside wheels follow different radii. The angle of the
   // inside front wheel is larger, with countersteer on breakaway.
   const steering =
-    z < -0.65 ? Math.atan2(Math.tan(state.steer) * wheelbase, wheelbase - x * Math.tan(state.steer)) : 0
+    z < -0.65 ? Math.atan2(Math.tan(state.steer) * WHEELBASE, WHEELBASE - x * Math.tan(state.steer)) : 0
   const longitudinal = car.v - x * state.turnSpeed
   const lateral = car.vx - z * state.turnSpeed
   const speed = Math.hypot(longitudinal, lateral)

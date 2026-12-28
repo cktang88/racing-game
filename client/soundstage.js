@@ -5,7 +5,7 @@ import { fieldVoice } from './field-audio.js'
 
 // All continuous layers live for one AudioContext. Move the existing gain,
 // frequency and stereo parameters rather than spawning sources per frame.
-function buildLayers(ctx, noise) {
+export function buildLayers(ctx, noise) {
   function gain(out, volume = 0) {
     const node = ctx.createGain()
     node.gain.value = volume
@@ -170,9 +170,10 @@ export function createSoundstage(ctx, master, noise) {
     driving = true
     raceRef = race
     previous = now
-    const point = trackFor(race?.track || me.track).sample(me.s, me.x, me.route)
+    const track = trackFor(race?.track || me.track)
+    const point = track.sample(me.s, me.x, me.route)
     engine(me, t, fresh, point.pitch)
-    road(me, t, fresh)
+    road(me, t, fresh, track)
     field(me, race, t, fresh, point)
     reflections(me, t, fresh)
     const fire =

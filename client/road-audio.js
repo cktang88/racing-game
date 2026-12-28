@@ -1,3 +1,5 @@
+import { roadProfile, jointVoice, tyreProfiles } from './deck-audio.js'
+
 const unit = x => Math.max(0, Math.min(1, x))
 
 // The road wheels compress in two groups, then the struts rebound. Hover
@@ -89,6 +91,7 @@ export function roadVoice(ctx, mix, layers, noise) {
   const dirt = layers.gain(mix)
   const gravel = layers.source(0.02, stones(ctx, noise))
   gravel.connect(dirt)
+  const joints = jointVoice(ctx, mix, layers, noise)
   const slide = layers.pan(mix)
   const scrub = layers.band(slide, 4.5, 0.46)
   const squeal = layers.band(slide, 31, 0.57)
@@ -130,8 +133,9 @@ export function roadVoice(ctx, mix, layers, noise) {
     source.start(time)
     lastImpact = time
   }
-  function update(me, time, fresh) {
+  function update(me, time, fresh, track) {
     const hover = me.chassis === 'hover'
+    const tyres = hover ? tyreProfiles.asphalt : roadProfile(track, me)
     const wet = me.track === 'nami',
       sand = me.track === 'caldera'
     const speed = unit(me.v / 62),
@@ -164,8 +168,10 @@ export function roadVoice(ctx, mix, layers, noise) {
     const shoulder = !me.route && Math.abs(me.x || 0) > 7.48
     const tread = hover ? 0.16 : me.chassis === 'six' ? 1.15 : 1
     const bed = wet ? 0.33 : sand ? 0.29 : 0.56
-    const roadGain = ground * (looseSurface ? bed + entry * 0.42 : shoulder ? 0.34 : 0.171) * tread
-    road.set(Math.max(70, (shoulder ? 105 : 195) + speed * 155 - 115 * entry), roadGain, time, 0.022, fresh)
+    const roadGain = ground * (looseSurface ? bed + entry * 0.42 : shoulder ? 0.34 : tyres.roll) * tread
+    const tone = shoulder ? 105 : looseSurface ? 195 : tyres.hz
+    road.set(Math.max(70, tone + speed * 155 - 115 * entry), roadGain, time, 0.022, fresh)
+    joints(tyres, me.v, looseSurface || hover || shoulder ? 0 : ground * tread, time, fresh)
     const specks = 0.78 + 0.19 * Math.sin(time * 71) + 0.17 * Math.sin(time * 103)
     const gritLevel = wet ? 0.26 : sand ? 0.18 : 0.135
     const rough = looseSurface ? gritLevel * (specks + entry) : wet ? 0.045 : shoulder ? 0.069 : 0
@@ -178,7 +184,7 @@ export function roadVoice(ctx, mix, layers, noise) {
     )
     const rattle = wet ? 0.09 : sand ? 0.38 : 0.32
     dirt.gain.setTargetAtTime(
-      ground * tread * (looseSurface ? rattle * (1 + 0.57 * entry) : shoulder ? 0.115 : 0),
+      ground * tread * (looseSurface ? rattle * (1 + 0.57 * entry) : shoulder ? 0.115 : tyres.grit),
       time,
       0.017
     )
