@@ -1,3 +1,5 @@
+import { ShaderChunk } from 'three'
+
 // The first span follows the entire lap. Each branch has independent tyre
 // tracks, in race-distance coordinates, with a guard band for mip filtering.
 export function wearAtlas(track) {
@@ -21,9 +23,31 @@ export function verge(id) {
 const rain = `
   float pool = texelRoughness.r;
   diffuseColor.rgb *= 1. - waterLoss * pool;
-  float bed = texture2D(aoMap,vAoMapUv).g;
+  vec4 deckScan = texture2D(aoMap,vAoMapUv);
+  float bed = deckScan.g;
   roughnessFactor *= mix(0.45 + 0.8 * bed,1.,pool);
 `
+
+// All channels of each scan have the same UV transform, so a packed
+// map needs only one filtered lookup. Leave unrelated materials alone.
+// If a future Three revision changes a chunk, the default sampling in
+// that chunk remains valid.
+function shareSamples(src, wet) {
+  const extract = (name, key, channels) => {
+    src = src.replace('#include <' + name + '>', ShaderChunk[name].replace(key, channels))
+  }
+  const bed = wet ? 'deckScan' : 'texelRoughness'
+  extract('aomap_fragment', 'texture2D( aoMap, vAoMapUv )', bed)
+  extract('metalnessmap_fragment', 'texture2D( metalnessMap, vMetalnessMapUv )', bed)
+  if (wet) {
+    extract(
+      'lights_physical_fragment',
+      /texture2D\( clearcoat(?:Roughness)?Map, vClearcoat(?:Roughness)?MapUv \)/g,
+      'texelRoughness'
+    )
+  }
+  return src
+}
 
 // A single additional sample for colour, roughness and the bank of loose
 // material against each kerb. See the corresponding nodes in webgpu.js.
@@ -36,7 +60,8 @@ export function roadWear(mat, track, loader, shared) {
     const deck = mat.userData.deck
     mat.absorption = deck === 'steel' ? 0.06 : deck === 'brick' ? 0.38 : 0.27
   }
-  mat.customProgramCacheKey = () => (wet ? 'asphalt-wear-rain' : 'asphalt-wear')
+  const packed = mat.aoMap && (wet || mat.roughnessMap === mat.aoMap)
+  mat.customProgramCacheKey = () => (wet ? 'asphalt-wear-rain' : packed ? 'asphalt-wear-dry' : 'asphalt-wear')
   mat.onBeforeCompile = shader => {
     if (wet) shader.uniforms.waterLoss = { value: mat.absorption }
     shader.uniforms.wearMap = { value: mat.wearMap }
@@ -63,6 +88,7 @@ export function roadWear(mat, track, loader, shared) {
         roughnessFactor *= mix(1.,0.61 + 0.54*wear.r,wear.a);
         ${wet ? rain : ''}`
         )
+    if (packed) shader.fragmentShader = shareSamples(shader.fragmentShader, wet)
   }
   return mat
 }

@@ -93,8 +93,35 @@ test('the wet film keeps the absorption and substrate response through sun filte
     assert.equal(shader.uniforms.waterLoss.value, mat.absorption)
     assert.ok(mat.absorption > previous && mat.absorption < 1)
     assert.match(shader.fragmentShader, /float pool = texelRoughness.r/)
-    assert.match(shader.fragmentShader, /texture2D\(aoMap,vAoMapUv\).g/)
+    assert.match(shader.fragmentShader, /vec4 deckScan = texture2D\(aoMap,vAoMapUv\)/)
     assert.match(shader.fragmentShader, /#define getShadow roadVisibility/)
     previous = mat.absorption
+  }
+})
+
+test('pavement reads each packed surface once in the WebGL fragment', () => {
+  for (const track of [TRACKS.lido, TRACKS.nami]) {
+    const packed = new T.Texture()
+    const wet = track === TRACKS.nami
+    const film = wet ? new T.Texture() : packed
+    const mat = new T.MeshPhysicalMaterial({
+      aoMap: packed,
+      roughnessMap: film,
+      metalnessMap: packed,
+      clearcoat: wet ? 0.48 : 0,
+      clearcoatMap: wet ? film : null,
+      clearcoatRoughnessMap: wet ? film : null
+    })
+    roadWear(mat, track, { load: () => new T.Texture() })
+    const shader = { ...T.ShaderLib.physical, uniforms: {} }
+    mat.onBeforeCompile(shader)
+    const src = shader.fragmentShader
+    assert.match(src, /vec4 texelMetalness = (deckScan|texelRoughness);/)
+    assert.doesNotMatch(src, /texture2D\(\s*(metalnessMap|clearcoatMap|clearcoatRoughnessMap),/)
+    assert.equal(src.match(/texture2D\(\s*aoMap,/g)?.length ?? 0, wet ? 1 : 0)
+    if (wet) {
+      assert.match(src, /material.clearcoat \*= texelRoughness.x/)
+      assert.match(src, /material.clearcoatRoughness \*= texelRoughness.y/)
+    }
   }
 })

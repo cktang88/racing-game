@@ -407,15 +407,22 @@ export async function createGPU(canvas) {
         .mul(vec3(...mat.verge))
       const tint = dust.add(wear.g.mul(1.39).add(0.17))
       let albedo = materialColor.mul(vec4(mix(vec3(1), tint, wear.a), 1))
-      let gloss = materialRoughness.mul(mix(1, wear.r.mul(0.54).add(0.61), wear.a))
-      if (mat.absorption) {
-        const pool = texture(mat.roughnessMap).r
-        const bed = texture(mat.aoMap).g
-        albedo = vec4(albedo.rgb.mul(pool.mul(mat.absorption).oneMinus()), albedo.a)
-        gloss = gloss.mul(mix(bed.mul(0.8).add(0.45), 1, pool))
+      if (mat.roughnessMap && mat.aoMap) {
+        const bed = texture(mat.aoMap).toVar()
+        const film = mat.absorption ? texture(mat.roughnessMap).toVar() : bed
+        let rough = film.g.mul(materialReference('roughness', 'float'))
+        if (mat.absorption) {
+          albedo = vec4(albedo.rgb.mul(film.r.mul(mat.absorption).oneMinus()), albedo.a)
+          rough = rough.mul(mix(bed.g.mul(0.8).add(0.45), 1, film.r))
+          mat.clearcoatNode = film.r.mul(materialReference('clearcoat', 'float'))
+          mat.clearcoatRoughnessNode = film.g.mul(materialReference('clearcoatRoughness', 'float'))
+        }
+        mat.aoNode = bed.r.sub(1).mul(materialReference('aoMapIntensity', 'float')).add(1)
+        if (mat.metalnessMap === mat.aoMap)
+          mat.metalnessNode = bed.b.mul(materialReference('metalness', 'float'))
+        mat.roughnessNode = rough.mul(mix(1, wear.r.mul(0.54).add(0.61), wear.a))
       }
       mat.colorNode = albedo
-      mat.roughnessNode = gloss
     }
     if (!mat?.isShaderMaterial) return
     if (mat.name === 'sky') object.material = skyMaterial(mat)

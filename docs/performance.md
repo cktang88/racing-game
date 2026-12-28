@@ -182,3 +182,19 @@ Three isolated loopback runs of 1,600 intervals each returned p99 gaps of 223.3,
 For rooms of at least three people, the server encodes each snapshot as UTF-8 once per negotiated format. Text opcodes, receipts, backpressure and private transmissions are preserved. `node scripts/fanout-perf.mjs 8` alternates 16 pairs of 600-snapshot bursts and checks every byte and opcode on eight real WebSockets. Median sender CPU µs per snapshot in four runs changed from 53.25 → 39.82, 57.61 → 46.65, 46.65 → 39.96 and 49.76 → 33.34. The shared buffer was faster in 58 of 64 pairs. Two sockets measured 13.02 → 13.33 and three 28.98 → 23.12, hence the threshold. This isolates encoding and socket submission. It cannot eliminate pauses elsewhere or predict internet transit.
 
 Across the next three real-time runs, all 4,800 intervals were accounted for. Mean intervals were 50.2, 50.0 and 50.0 ms. The 99th percentiles were 152.2, 132.5 and 165.4 ms. The single longest interval reached 350.8 ms, so the smaller send cost alone did **not** resolve the long gaps.
+
+## December 28 · 17:00 UTC · road surfaces
+
+The three 658 × 394 software runs used the same Chromium 156, default adaptive setting and 12 timed frames per track. These are CPU rasterizer diagnostics with synchronous readback. They cannot establish how fast a phone or discrete GPU runs the game.
+
+| Circuit | Calls | Triangles | Submit ms | Synchronous completion ms |
+| --- | ---: | ---: | ---: | ---: |
+| Costa Lido | 231 | 267,292 | 9.35 | 381.05 |
+| Caldera Run | 256 | 360,878 | 11.15 | 688.65 |
+| Nami Crossing | 239 | 297,744 | 15.00 | 789.15 |
+
+The Nami asphalt scan went from 1,001,826 to 201,302 bytes. Two 512² data maps replace two 1024² maps. That saves 8 MiB of RGBA8 storage including mip levels. The colour tile is now 192², matching the canvas stamp. The ten district surfaces together grew by 71,926 encoded bytes and kept their texture dimensions. Each circuit loads only the materials it uses.
+
+The updated shader samples the packed bed once for occlusion, roughness and steel content. One sample of the drainage map supplies roughness, water coverage and both clearcoat inputs. The five Nami camera views at 108, 522, 545, 2355 and 2378 m were identical in paired 920 × 518 captures before and after sharing samples, separately on WebGL and WebGPU. Three alternating software trials per WebGL version gave median synchronous times of 666.60 and 663.10 ms. These ranges overlap. There is no reliable speed difference in that test. The automated fragment test checks for redundant reads.
+
+Nine simulation workloads used 14.45–26.87 μs per tick. Forecasting took 57.5–66.5 μs per frame at 120 ms simulated round trip. Three isolated tests with eight loopback clients accounted for all 4,800 intervals. The mean was 50.0 ms each time with p99 gaps of 95.3, 87.0 and 61.9 ms. The largest gap was 109.7 ms. The server sent 28.0–30.4 kB/s of JSON per player.
