@@ -125,6 +125,28 @@ test('even on Tour no factory setup wins a race by holding throttle, boost and d
         stepRace(race, { me: { gas: true, boost: true, drift: true, use: t % 80 === 0 } })
         if (race.cars.some(c => c !== car && c.finish)) break
       }
-      assert.ok(race.cars.some(c => c !== car && c.rank === 1 && c.finish), track.name + ' ' + model)
+      assert.ok(
+        race.cars.some(c => c !== car && c.rank === 1 && c.finish),
+        track.name + ' ' + model
+      )
     }
+})
+
+test('the lifted wagon and Mudlark cannot clear Nami on held buttons on the opening grid or a rematch', () => {
+  for (const plan of [0, 3, 7]) {
+    const race = createRace(
+      [{ id: 'me', model: 'estate', chassis: 'lift', power: 'trail' }],
+      'nami',
+      'tour',
+      plan
+    )
+    const car = race.cars[0]
+    for (let t = 0; t < RACE_LIMIT / DT && !race.cars.some(c => c.finish); t++) {
+      stepRace(race, { me: { gas: true, boost: true, drift: true, use: t % 80 === 0 } })
+    }
+    assert.ok(
+      race.cars.some(c => c !== car && c.rank === 1 && c.finish),
+      'plan ' + plan
+    )
+  }
 })

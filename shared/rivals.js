@@ -152,7 +152,7 @@ const [luca, nova, jett, remi, sol, kira, enzo, aya] = RIVALS
 const groups = {
   // Remi, Kira and Enzo stay within reach while newcomers learn the
   // controls. Nova, Jett, Sol and Aya still contest the front of the grid.
-  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.934, 0.819, 0.833, 0.855, 0.763, 0.733, 0.831] },
+  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.934, 0.819, 0.833, 0.855, 0.763, 0.733, 0.857] },
   sport: { skill: 1, interval: 0.155, pace: [0.966, 0.976, 0.862, 0.942, 0.895, 0.887, 0.934, 0.898] },
   pro: { skill: 2, interval: 0.105, pace: [0.984, 0.99, 0.911, 0.98, 0.941, 0.969, 0.957, 0.939] },
   legend: { skill: 3, interval: 0.073, pace: [1, 1, 0.948, 1, 0.976, 1, 0.986, 0.976] }
@@ -431,13 +431,15 @@ export function rivalInput(race, car, i, track, end) {
   // Kira attacks traffic and runs out a Ricochet recovery. Aya uses the
   // grip of a dirt line and carries that speed into a split. Remi uses
   // Live Wire at close range to set traps directly in front of a rival.
+  // On Tour, Aya keeps about half a tank for the rough road, then
+  // spends the surplus on the long approach instead of letting it fill.
   const spend =
     (attacking && driver !== remi) ||
     (ace && skill > 0) ||
     slingshot ||
     (driver === kira && (car.powerTimer > 0 || front < 60)) ||
     (driver === aya &&
-      (car.route !== 0 || car.muddy || car.powerTimer > 0 || (skill > 0 && car.boost > 47))) ||
+      (car.route !== 0 || car.muddy || car.powerTimer > 0 || car.boost > (skill > 0 ? 47 : 55))) ||
     (driver === remi && (car.active || seen.back < (attacking ? 62 : 28) || (attacking && car.boost > 52))) ||
     (driver === nova &&
       ((skill >= 1 && car.boost > 45) || (skill === 0 && front > 32 && car.boost > 50 && bend < 0.005))) ||
@@ -451,7 +453,7 @@ export function rivalInput(race, car, i, track, end) {
     ace ||
     (driver === nova && (car.drafting || cycle < 2.8)) ||
     (driver === kira && ((skill > 0 && front < 50) || cycle > 1.3)) ||
-    (driver === aya && (car.route !== 0 || (skill >= 1 && cycle < 2.2))) ||
+    (driver === aya && (car.route !== 0 || cycle < (skill >= 1 ? 2.2 : 1.5))) ||
     (driver === remi && (attacking || (skill > 0 && car.active) || cycle > 3)) ||
     pushHard ||
     (driver.holdsGas && cycle > 2)

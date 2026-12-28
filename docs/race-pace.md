@@ -43,14 +43,16 @@ Each cell gives wins out of 45 starts against seven AI opponents, across three s
 | --- | ---: | ---: | ---: | ---: |
 | No controls | 0 | 0 | 0 | 0 |
 | Throttle, boost, drift and items without steering | 0 | 0 | 0 | 0 |
-| Late steering with drift held | 20 | 0 | 0 | 0 |
-| Frequent corrections without drift | 25 | 0 | 0 | 0 |
+| Late steering with drift held | 14 | 0 | 0 | 0 |
+| Frequent corrections without drift | 17 | 0 | 0 | 0 |
 | Attentive keyboard steering | 45 | 45 | 27 | 2 |
 | Smooth apex line | 45 | 45 | 26 | 4 |
 | Steer around traffic | 45 | 45 | 17 | 0 |
 | Attack pads and ramps, avoid traffic | 45 | 45 | 44 | 29 |
 
 In another 72 races the eight control strategies shared one grid, rotating starting positions. The pad and ramp strategy won 60. The smooth apex line took six wins, the keyboard driver four and traffic avoidance two. No other strategy won. Across the 1,440 solo tests, the fastest player time was 3:03.93 and the slowest was 5:05.01. All finished within the six-minute limit. In a live race, prolonged braking or stopping can lead to a DNF.
+
+The [Tour rematch test](rivals.md) also tries each power on every car, without steering, through all eight opening plans. The script uses the real throttle, boost, drift and pickup buttons. The Shiftgate power requires an extra action that this test never sends.
 
 ## The first change to the pace model
 

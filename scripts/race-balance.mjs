@@ -7,6 +7,7 @@ import { RACE_LIMIT } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 import { driver, levels } from './drive-inputs.mjs'
 
+const tourOnly = process.argv.includes('--tour-only')
 const all = process.argv.includes('--full')
 const log = process.argv.includes('--json')
 const powerKeys = Object.keys(POWERS)
@@ -127,7 +128,7 @@ function field(seed, course, ai, styles, body) {
 }
 
 const circuits = Object.values(TRACKS)
-if (!process.argv.includes('--bots-only')) {
+if (!tourOnly && !process.argv.includes('--bots-only')) {
   for (const seed of all ? [70, 75, 78, 124, 637, 894] : [70])
     for (const [j, tr] of circuits.entries())
       for (const style of all ? ['hunter', 'keys', 'sprint'] : ['hunter'])
@@ -145,7 +146,7 @@ if (!process.argv.includes('--bots-only')) {
 if (!process.argv.includes('--matched-only')) {
   const seeds = all ? [1, 2, 3] : [1]
   const styles = all ? levels : ['straight', 'novice', 'hunter']
-  for (const ai of all ? ['tour', 'sport', 'pro', 'legend'] : ['tour', 'sport']) {
+  for (const ai of tourOnly ? ['tour'] : all ? ['tour', 'sport', 'pro', 'legend'] : ['tour', 'sport']) {
     const wins = Object.fromEntries(styles.map(s => [s, 0]))
     for (const seed of seeds)
       for (const tr of circuits)
@@ -156,7 +157,7 @@ if (!process.argv.includes('--matched-only')) {
           }
     out(ai, 'solo wins in', seeds.length * circuits.length * (all ? MODELS.length : 1), 'per style', wins)
   }
-  if (all) {
+  if (all && !tourOnly) {
     const first = {}
     for (const seed of seeds)
       for (const tr of circuits)

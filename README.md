@@ -144,7 +144,8 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm run test:finish` | End-of-race camera and replay on the production build, a real socket reconnect and rematch |
 | `npm run test:replay` | Five-lap solo replay, touch and controller controls, four screen sizes and unchanged championship scoring |
 | `npm run test:webgpu` | Headless Chromium render checks with SwiftShader, including lighting tiers and a portrait resize |
-| `node docs/driving-benchmark.mjs` | 45 driving comparisons with bots and scripted opponents |
+| `node scripts/race-balance.mjs --full` | Five-lap skill, difficulty, passing distances and lead duration across 2,322 scripted races |
+| `node scripts/rival-plans.mjs --full` | Try every power on every car over eight Tour rematches without steering |
 | `node docs/mixed-grid.mjs --summary` | Compare two driving styles with six bots. Set `GRID=8` for eight scripted drivers. |
 
 The browser scripts use `/usr/bin/chromium` by default. Set `CHROMIUM` to override it. Set `RACE_URL` for a different local server in the multiplayer test. The WebGPU check starts its own Vite process. Set `AO=1` to exercise its GTAO fallback. Captures go under `artifacts/`.
