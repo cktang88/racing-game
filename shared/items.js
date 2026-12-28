@@ -78,24 +78,36 @@ export function makePickups(track) {
 
 export function collect(race, sorted, notify) {
   const { gap } = trackFor(race.track)
-  for (const car of sorted) {
-    if (car.route || car.item || car.air || car.finish !== null) continue
-    const reach = car.power === 'magnet' ? TUNE.reach : 1.85
-    let best = reach,
-      pickup = null
-    for (const p of race.pickups) {
-      if (p.cooldown || Math.abs(gap(p.s - car.s)) >= 2.1) continue
-      const d = Math.abs(p.x - car.x)
-      if (d < best) {
-        pickup = p
-        best = d
+  for (let first = 0; first < sorted.length; ) {
+    let end = first + 1
+    while (end < sorted.length && sorted[end].s === sorted[first].s) end++
+    // Progress has priority. Among drivers exactly abreast, award the
+    // closest line first. A magnet can still reach an unclaimed lane.
+    do {
+      let winner = null,
+        pickup,
+        best = Infinity
+      for (let i = first; i < end; i++) {
+        const car = sorted[i]
+        if (car.route || car.item || car.air || car.finish !== null) continue
+        const reach = car.power === 'magnet' ? TUNE.reach : 1.85
+        for (const p of race.pickups) {
+          if (p.cooldown || Math.abs(gap(p.s - car.s)) >= 2.1) continue
+          const d = Math.abs(p.x - car.x)
+          if (d < reach && (d < best || (d === best && car.id < winner.id))) {
+            winner = car
+            pickup = p
+            best = d
+          }
+        }
       }
-    }
-    if (!pickup) continue
-    pickup.cooldown = PICKUP_COOLDOWN
-    car.item = pickup.type
-    emit(race, 'pickup', car, pickup.type)
-    onPickup(car, notify)
+      if (!winner) break
+      pickup.cooldown = PICKUP_COOLDOWN
+      winner.item = pickup.type
+      emit(race, 'pickup', winner, pickup.type)
+      onPickup(winner, notify)
+    } while (end > first + 1)
+    first = end
   }
 }
 
@@ -271,10 +283,16 @@ export function lockOn(p, cars, track, rate = 1) {
     if (car.id === p.owner || car.route !== (p.route ?? 0) || car.air || car.phase || car.finish != null)
       continue
     const ds = track.gap(car.s - p.s) * rate
-    if (ds > 0 && ds < closest && Math.abs(car.x - p.x) < 5.5) {
-      closest = ds
-      target = car
+    if (ds <= 0 || ds > closest) continue
+    const dx = Math.abs(car.x - p.x)
+    if (dx >= 5.5) continue
+    if (ds === closest) {
+      if (!target) continue
+      const other = Math.abs(target.x - p.x)
+      if (dx > other || (dx === other && car.id >= target.id)) continue
     }
+    closest = ds
+    target = car
   }
   return target
 }
@@ -288,21 +306,60 @@ function steeringReach(p, seconds) {
   return (launchTurn || 0) * initial + tracking * (seconds - initial)
 }
 
-function shotStep(p, cars, track, dt, race, notify) {
+// Estimate how long two bodies have overlapped on one axis. This
+// orders existing contacts only, without widening the hit box or pulling
+// an impact forward into a tick when a sidestep could still avoid it.
+function overlapTime(offset, speed, radius) {
+  if (!speed) return Infinity
+  return speed > 0 ? (radius + offset) / speed : (radius - offset) / -speed
+}
+
+function earlier(a, b) {
+  if (!b) return true
+  if (a.age !== b.age) return a.age > b.age
+  if (a.distance !== b.distance) return a.distance < b.distance
+  if (a.car !== b.car) return a.car.id < b.car.id
+  if (a.shot.owner !== b.shot.owner) return a.shot.owner < b.shot.owner
+  return a.shot.id < b.shot.id
+}
+
+function firstContact(p, cars, track, rate, dt) {
+  const radius = p.type === 'slick' ? 2.45 : p.type === 'wave' ? 2.7 : p.type === 'mine' ? 1.95 : 1.65
+  const length = p.type === 'slick' ? 4.15 : 2.5
+  const moving = p.life < attacks[p.type].life
+  let first
+  for (const car of cars) {
+    if (car.id === p.owner || car.route !== (p.route ?? 0) || car.air || car.phase || car.finish != null)
+      continue
+    const ds = track.gap(car.s - p.s) * rate
+    if (Math.abs(ds) >= length) continue
+    const dx = car.x - p.x
+    if (Math.abs(dx) >= radius) continue
+    // A newly launched shot has not moved yet. An older shot has
+    // travelled one step since the previous overlap check.
+    const speed = car.previousS == null ? car.v : ((car.s - car.previousS) * rate) / dt
+    const age = Math.min(
+      dt,
+      overlapTime(ds, speed - (moving ? p.v : 0), length),
+      overlapTime(dx, car.vx - (moving ? p.vx || 0 : 0), radius)
+    )
+    const hit = { car, shot: p, dx, age, distance: ds * ds + dx * dx }
+    if (earlier(hit, first)) first = hit
+  }
+  return first
+}
+
+function shotStep(p, cars, track, dt, contacts) {
   if (p.life <= dt) return false
   const rate = p.route ? track.sample(p.s, 0, p.route).rate : 1
-  if (race) {
-    const radius = p.type === 'slick' ? 2.45 : p.type === 'wave' ? 2.7 : p.type === 'mine' ? 1.95 : 1.65
-    for (const car of cars) {
-      if (car.id === p.owner || car.route !== (p.route ?? 0) || car.air || car.phase || car.finish != null)
-        continue
-      const ds = track.gap(car.s - p.s) * rate,
-        dx = car.x - p.x
-      if (Math.abs(ds) < (p.type === 'slick' ? 4.15 : 2.5) && Math.abs(dx) < radius) {
-        const attacker = strike(race, car, p.owner, p.type, dx)
-        if (attacker) onAttack(attacker, notify)
-        return false
-      }
+  if (contacts) {
+    const hit = firstContact(p, cars, track, rate, dt)
+    if (hit) {
+      // A shield or a first hit absorbs any later shot on this tick.
+      const index = contacts.findIndex(other => other.car === hit.car)
+      if (index < 0) contacts.push(hit)
+      else if (earlier(hit, contacts[index])) contacts[index] = hit
+      return false
     }
   }
   if (!p.v) {
@@ -326,8 +383,18 @@ function shotStep(p, cars, track, dt, race, notify) {
 }
 
 export function advanceItems(race, dt, notify) {
+  if (!race.projectiles.length) return
   const track = trackFor(race.track)
-  race.projectiles = race.projectiles.filter(p => shotStep(p, race.cars, track, dt, race, notify))
+  const contacts = []
+  race.projectiles = race.projectiles.filter(p => shotStep(p, race.cars, track, dt, contacts))
+  if (!contacts.length) return
+  const hits = []
+  for (const { car, shot, dx } of contacts) {
+    const attacker = strike(race, car, shot.owner, shot.type, dx)
+    if (attacker) hits.push(attacker)
+  }
+  // Resolve trades before paying either Bullseye, just as for Pulses.
+  for (const attacker of hits) onAttack(attacker, notify)
 }
 
 // Extrapolate the same shot paths between authoritative frames. Guidance
