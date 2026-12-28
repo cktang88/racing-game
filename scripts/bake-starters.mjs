@@ -20,7 +20,7 @@ try {
     const wet = id === 'nami'
     const loose = id === 'lido' ? 'mud' : 'sand'
     const paths = wet
-      ? ['/nami.webp', '/light/east-quay.webp']
+      ? ['/nami.webp', '/light/nami-sky.webp', '/light/east-quay.webp']
       : (await readdir('public/' + id)).filter(f => f.endsWith('.webp')).map(f => '/' + id + '/' + f)
     if (id === 'caldera') paths.push('/caldera.webp')
     paths.push('/road/' + id + '-wear.webp', streetPaintPath(id))

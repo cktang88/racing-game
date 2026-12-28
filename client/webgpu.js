@@ -47,6 +47,7 @@ import { ssr } from 'three/addons/tsl/display/SSRNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
 import { calderaNodes } from './caldera-nodes.js'
+import { bayNodes } from './nami-horizon-nodes.js'
 import { finishReflection } from './coat.js'
 import { sceneScale } from './frame-budget.js'
 import { develop, exposure } from './film-nodes.js'
@@ -73,13 +74,17 @@ const sunVisibility = Fn(({ depthTexture, shadowCoord, shadow }) => {
   return mix(1, visibility, smoothstep(0, 0.083, float(0.5).sub(edge.x.max(edge.y))))
 })
 
-// Match the GLSL panorama without translating the horizon as the car moves.
+// Match the GLSL sky and the independently projected waterfront in Nami.
 function skyMaterial(source) {
   const sky = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false })
   const direction = cameraViewMatrix.mul(vec4(positionLocal, 0))
   sky.vertexNode = cameraProjectionMatrix.mul(vec4(direction.xyz, 1)).xyww
   const clock = uniform(0).onFrameUpdate(() => source.uniforms.time.value)
   const d = positionLocal.normalize()
+  if (!source.uniforms.day.value) {
+    sky.colorNode = bayNodes(source.uniforms.pano.value, d, clock)
+    return sky
+  }
   const angle = d.x.atan(d.z.negate())
   const h = d.y.clamp(-1, 1).asin()
   const uv = vec2(

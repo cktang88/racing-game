@@ -1,3 +1,4 @@
+import { bayShader } from './nami-horizon.js'
 import * as T from 'three'
 import { LIDO_SUN, CALDERA_SUN, LIDO_LENS } from './daylight.js'
 import { courseTextures } from './textures.js'
@@ -13,13 +14,13 @@ function horizon(scene, track) {
   const time = { value: 0 }
   const pano = loader.load(coast ? '/lido/sky.webp' : '/' + track.id + '.webp')
   pano.colorSpace = T.SRGBColorSpace
-  if (coast) {
+  if (coast || night) {
     pano.wrapS = T.RepeatWrapping
     pano.minFilter = T.LinearFilter
     pano.generateMipmaps = false
     scene.horizon = pano
   }
-  const env = coast ? loader.load('/lido/sky-env.webp') : pano
+  const env = coast ? loader.load('/lido/sky-env.webp') : night ? loader.load('/light/nami-sky.webp') : pano
   env.colorSpace = T.SRGBColorSpace
   env.mapping = T.EquirectangularReflectionMapping
   scene.environment = env
@@ -33,7 +34,7 @@ function horizon(scene, track) {
         pano: { value: pano },
         time,
         sea: { value: desert ? 0 : 1 },
-        offset: { value: night ? 0.469 : coast ? LIDO_LENS.offset : 0.49 },
+        offset: { value: coast ? LIDO_LENS.offset : 0.49 },
         elevation: { value: coast ? LIDO_LENS.elevation : 0.81 },
         azimuth: { value: coast ? LIDO_LENS.azimuth : 0.31831 },
         rotation: { value: coast ? LIDO_LENS.rotation : 0.945 },
@@ -50,7 +51,9 @@ function horizon(scene, track) {
       gl_Position = projectionMatrix * vec4(mat3(viewMatrix)*position,1.);
       gl_Position.z = gl_Position.w;
     }`,
-      fragmentShader: `
+      fragmentShader: night
+        ? bayShader
+        : `
     uniform sampler2D pano;
     uniform float full;
     uniform float time,sea,offset,day,elevation,azimuth,rotation;

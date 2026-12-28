@@ -180,3 +180,27 @@ node --test test/quay.test.js
 ```
 
 The initial quay review on the shorter circuit found zero intrusions into the playable corridor at 3,564 samples. At eight 912 × 547 WebGL camera poses the change cost one draw call and 1,250 triangles per frame. A 1024 × 874 map costs 267,568 bytes in place of the initial 734,580. In the 391 m shortcut crop the average absolute channel change from that reduction was 2.11 on a 0–255 scale, measured where the initial change to the quay exceeded seven levels in any channel. The markings, concrete boundaries and plinth shadows remained visible in the driver view.
+
+## Across Hibana Bridge
+
+Just before the bridge, around 1,475 m, look through the crane legs at the three refinery stacks and the orange sheds on the far quay. Crossing the bridge from 1,945 to 2,211 m reveals a different shore. The turquoise observation deck moves to the left and the sail hotel opens to the right. The low buildings between them leave a clear approach to the foundry.
+
+[Minato Mirai](https://commons.wikimedia.org/wiki/File:Minato_Mirai_In_Blue.jpg) shows warm brick sheds at the waterline below entire floors of cool office glass. The outlines of [Kobe’s port](https://commons.wikimedia.org/wiki/File:Port_of_Kobe01s3780.jpg) informed the hotel’s curved terraces. In [Tokyo](https://commons.wikimedia.org/wiki/File:EitaiBridge_NightView.jpg) the bridge lamps leave long broken columns of colour on the river. For racing comparisons see [Screamer’s stacked skyline][nami-screamer] and [The Crew Motorfest’s dusk lighting][nami-crew]. The [source register](nami-shore-refs.json) lists the photographs and publisher frames we studied.
+
+The original view repeated every half turn. The [new bake](../scripts/bake-nami-sky.mjs) covers one complete turn with two layers in a single 4,096 × 1,536 atlas. The cloud texture comes from [Sunflowers Pure Sky](https://polyhaven.com/a/sunflowers_puresky), a CC0 photograph by Sergej Majboroda with sky edits by Jarod Guest. Three ranges of hills stay fixed against those clouds. The [buildings](../scripts/nami-shore.mjs), quay lights and broken reflections sit on a cylinder of radius 1,560 m centred on the bay. A ray from the camera meets the cylinder at a different point as the car climbs, so the buildings separate against the hills and the waterfront drops below the horizon. Reflections share a bearing with their sources. Animated ripples start below the waterline. Both renderers draw this in the original sky pass.
+
+The spire tips project 502 pixels apart through the recorded 1,168 × 657 chase camera at 1,945 m. By 2,211 m the separation reaches 641 pixels, with the taller spire just above the frame. Their angular separation on the racing line increases by more than 4.5°. Eleven paired WebGPU chase views retained the same draw calls and triangle counts. The atlas has no mip chain. It occupies 24 MiB at four bytes per pixel. A 1,024 × 512 spherical map covers the whole environment for vehicle reflections. The 56 local probes also see the new shore.
+
+To reproduce, download the [4K HDR][nami-hdr] and run these commands with ImageMagick 7 and Chromium installed. The game ships the outputs.
+
+```sh
+node scripts/bake-nami-sky.mjs sunflowers_puresky_4k.hdr
+node scripts/bake-starters.mjs
+node scripts/bake-light.mjs nami
+node scripts/bake-local-light.mjs nami
+node --test test/nami-horizon.test.js test/course-stream.test.js
+```
+
+[nami-hdr]: https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/sunflowers_puresky_4k.hdr
+[nami-screamer]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2814990/e81365f581f688d3608b5110d0b3766173629571/ss_e81365f581f688d3608b5110d0b3766173629571.1920x1080.jpg?t=1790691364
+[nami-crew]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/404d4a443efc6ff31eab3902e932f836ee83ec94/ss_404d4a443efc6ff31eab3902e932f836ee83ec94.1920x1080.jpg?t=1791551745
