@@ -46,6 +46,16 @@ def stone(wet):
     chip = normalized(grey - low(grey, 1.28))
     body = normalized(low(grey, 1.28) - low(grey, 8))
     mixed = (99 if wet else 109) + (22 if wet else 32) * chip + (10 if wet else 15) * body
+    if not wet:
+        # The pit lane contains a hooked seal and a narrow dark stitch.
+        # Keep their local grains but leave long repairs to the wear atlas.
+        y, x = np.mgrid[:192, :192]
+        hook = ((x - 71) / 24)**2 + ((y - 85 + 0.37 * (x - 71)) / 9)**2
+        stitch = ((x - 26) / 6.8)**2
+        weight = np.clip(1.37 - np.minimum(hook, stitch), 0, 1)
+        shifted = np.roll(mixed, (66, 44), axis=(0, 1))
+        target = 109 + (shifted - 109) * 0.83 + chip * 5
+        mixed += (target - mixed) * weight
     tint = [-1, 0, 2] if wet else [3.5, 0, -4]
     save("diff" if wet else "aggregate", mixed[:, :, None] + tint + (colour - grey[:, :, None]) * 0.32, 94)
 
