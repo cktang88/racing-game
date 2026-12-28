@@ -1,3 +1,4 @@
+import { sans, serif as mincho } from './nami-lettering.js'
 import { nightGlass } from './nami-nightglass.js'
 
 // Original sign shop for the harbour. All graphics are painted once at load.
@@ -50,12 +51,37 @@ for (let i = 0; i < tall.length; i++) boards['blade' + i] = [i * 256, 256, 256, 
 for (let i = 0; i < strips.length; i++) boards['shop' + i] = [i * 512, 1024, 512, 256]
 export const signUV = name => tile(boards[name], 2048, signHeight)
 
+// Paint synchronously so the first frame is complete on devices without
+// Japanese fonts. Share paths across blades, shutters, hulls and posters.
+const paths = new Map()
+// Advance on Noto CJK JP's 1000 units per em grid, including the two
+// space-separated bay numbers at the drydock and foundry.
+const advance = letter => (letter === ' ' ? 273 : /[0-9]/.test(letter) ? 590 : 1000)
+function lettering(c, text, x, y, size, width, serif) {
+  const face = serif ? mincho : sans
+  let units = 0
+  for (const letter of text) units += advance(letter)
+  c.save()
+  // Stroke extremes sit about 0.84 em above the baseline and 0.08 below it.
+  c.translate(x, y + size * 0.38)
+  c.scale(Math.min(size * 0.001, width / units), size * 0.001)
+  c.translate(-units * 0.5, 0)
+  for (const letter of text) {
+    if (letter !== ' ') {
+      const outline = face[letter]
+      if (!paths.has(outline)) paths.set(outline, new Path2D(outline))
+      c.fill(paths.get(outline))
+    }
+    c.translate(advance(letter), 0)
+  }
+  c.restore()
+}
+
 export function type(c, text, x, y, size, color, width, serif = false, weight = 900) {
-  const font = serif
-    ? '"Noto Serif CJK JP","Yu Mincho","Hiragino Mincho ProN",serif'
-    : '"Arial","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",Meiryo,sans-serif'
-  c.font = weight + ' ' + size + 'px ' + font
   c.fillStyle = color
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))
+    return lettering(c, text, x, y, size, width, serif)
+  c.font = weight + ' ' + size + 'px ' + (serif ? 'serif' : 'Arial,sans-serif')
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.fillText(text, x, y, width)

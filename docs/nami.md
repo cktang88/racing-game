@@ -64,10 +64,23 @@ The driving references separate the bright line of the road from the light of th
 
 ## Implementation and checks
 
-- The scene builds once per circuit selection. Geometry is grouped by district and material. Buildings have whole-window texture coordinates, darker lower floors and separate balconies, rails and rooftop equipment. Steel and corrugated cargo use standard PBR materials. Procedural maps use mipmaps and anisotropic filtering. Japanese typesetting uses the device's available CJK fonts.
+- The scene builds once per circuit selection. Geometry is grouped by district and material. Buildings have whole-window texture coordinates, darker lower floors and separate balconies, rails and rooftop equipment. Steel and corrugated cargo use standard PBR materials. Procedural maps use mipmaps and anisotropic filtering. The signs use local vector outlines for Japanese type.
 - Four shared light phases drive the chases on the bridge, crane beacons, advertising strips and observation wheel. One instanced mesh moves all 32 upright cabins. Lamp halos and rippled reflections are translucent geometry. They add no shadow passes or per-lamp point lights.
 
 The ferry rolls and drifts around its mooring. The Express moves between two depots. It calls at Pier One twice in each 41-second round trip. Each vehicle has one motion function shared by the steel, glazing and emissive panels. Reusing the same transform on every batch prevents the windows from sliding away from the body. A single instanced mesh handles the foundry sparks and another carries the steam over the market and cooling towers.
+
+### Sign lettering
+
+Nami’s shop, cargo and sign sheets are painted once per scene load. The painter draws Japanese labels from [92 local outlines](../client/nami-lettering.js), including two bay numbers. These render synchronously with the rest of the artwork. The small serif characters on the lanterns and the bold sans serif characters over the bridge use the original cubic curves at full resolution. The browser still typesets the Latin labels.
+
+The outlines come from [Noto Sans CJK JP Bold and Noto Serif CJK JP Bold](https://github.com/notofonts/noto-cjk). Adobe’s copyright notices and the SIL Open Font License 1.1 are in [the distribution notices](../public/third-party.txt). A Chromium check with no Japanese fonts installed reproduced the missing-character boxes in the earlier signs, then rendered all 92 outlines in the new sheets.
+
+To add text, extend `LETTERS` in [the export script](../scripts/bake-nami-type.py) for the relevant face. Regenerate with Python and `fonttools` installed. The original export uses the Debian `fonts-noto-cjk` collections from version `1:20240730+repack1-1`, with Sans 2.004 and Serif 2.003. Pass `--fonts` to select a different collection directory.
+
+```sh
+python3 scripts/bake-nami-type.py
+node --test test/nami-lettering.test.js
+```
 
 ### Repeating the checks
 
@@ -78,7 +91,7 @@ node --test test/nami-*.test.js test/road-culling.test.js test/visibility-depth.
 node scripts/nami-geometry.mjs 7
 ```
 
-The check placed 6,873 road sections at half-metre intervals along the centreline and all three detours. Each section turns with the road and follows the local grade. It checks a corridor 18 m wide on the main road and 6.5 m wide on each branch, from 2 cm to 10 m above the pavement. At 7 seconds all 292,617 opaque triangles cleared the corridor.
+The check placed 6,873 road sections at half-metre intervals along the centreline and all three detours. Each section turns with the road and follows the local grade. It checks a corridor 18 m wide on the main road and 6.5 m wide on each branch, from 2 cm to 10 m above the pavement. The 292,617 opaque triangles cleared the corridor at 0, 7, 15 and 31 seconds.
 
 The chase-camera pass placed a 56 cm cube at the eye, in the centre and near both edges of each road. It exercised eight combinations of chassis, aero, boost and camera settings in portrait and landscape, including an extended airborne pose. At 164,952 camera positions, no opaque triangles touched the cube or crossed the ray from the eye to the driver. Separate chase renders covered the ramps, forks, standing water and pickup rows with barriers and weather enabled. The automated sweep tests scenery alone.
 

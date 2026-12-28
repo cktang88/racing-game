@@ -26,6 +26,17 @@ Barlow and Barlow Condensed
 
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 
+Nami Crossing sign illustrations
+
+Japanese lettering drawn with Noto Sans CJK JP Bold 2.004
+© 2014–2021 Adobe (http://www.adobe.com/)
+
+Japanese lettering drawn with Noto Serif CJK JP Bold 2.003
+© 2017–2024 Adobe (http://www.adobe.com/)
+
+Original typefaces at https://github.com/notofonts/noto-cjk
+The game contains a subset of the outlines for its sign graphics.
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL
