@@ -19,7 +19,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       const image = readPortrait(raw, model)
       if (!image) return
       photos[i] = image
-      if (stored) write(previewKey(i), raw)
+      if (stored && sameBuild(readSlots(read(key))[i], model)) write(previewKey(i), raw)
       if (active() && state.tab === 'slots') {
         const thumb = document.querySelector('[data-bay="load-' + i + '"] img')
         if (thumb) thumb.src = image
@@ -27,6 +27,17 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     } catch {
       // Saving the car remains independent of its optional preview.
     }
+  }
+  function syncSlots(index) {
+    const latest = readSlots(read(key))
+    let changed = false
+    for (const [i, build] of latest.entries()) {
+      if ((!build && !slots[i]) || sameBuild(slots[i], build)) continue
+      if (i === index) changed = true
+      slots[i] = build
+      photos[i] = readPortrait(read(previewKey(i)), build)
+    }
+    return changed
   }
   let exporting = false
   async function download() {
@@ -93,7 +104,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       undo.push(prev)
     }
     Object.assign(driver, next)
-    save()
+    save(...Object.keys(next).filter(key => next[key] !== prev[key]))
     if (!sameBuild({ ...prev, power: next.power }, next)) world.customize(driver)
     return true
   }
@@ -172,6 +183,10 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       case 'save': {
         const i = Number(v)
         if (!Object.hasOwn(slots, i)) return
+        if (syncSlots(i)) {
+          toast('Slot ' + (i + 1) + ' changed in another tab. Review the new car.')
+          break
+        }
         if (slots[i] && confirm !== i) {
           state.confirm = i
           break
@@ -183,6 +198,10 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
         break
       }
       case 'load':
+        if (syncSlots(Number(v))) {
+          toast('This car changed in another tab. Review it before loading.')
+          break
+        }
         if (slots[Number(v)]) {
           change(slots[Number(v)])
           inspect('hero')
@@ -269,6 +288,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     get slots() {
       return slots
     },
+    syncSlots,
     replaceSlots(next) {
       undo.length = 0
       next.forEach((build, i) => {
@@ -277,6 +297,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       })
     },
     open() {
+      syncSlots()
       contacts.clear()
       undo.length = 0
       state = initialGarage()

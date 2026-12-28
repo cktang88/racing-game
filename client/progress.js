@@ -18,7 +18,9 @@ export function playerName(raw) {
 const format = 'turbolido-driver'
 export const saveLimit = 32 * 1024
 const optional = /^turbolido\.cars\.paint\.[0-3]$/
+const edition = 'turbolido.import'
 const progressKeys = new Set([
+  edition,
   'turbolido',
   'turbolido.cars',
   'turbolido.records',
@@ -32,13 +34,38 @@ const progressKeys = new Set([
 // driver field can be saved, even when a second change is much smaller.
 export function localFiles(storage = () => localStorage, changed = () => {}) {
   const pending = new Map()
-  function read(key) {
-    if (pending.has(key)) return pending.get(key)
+  const known = new Map()
+  const base = new Map()
+  let privateCopy = false
+  function peek(key) {
     try {
       return storage().getItem(key)
     } catch {
-      return null
+      return undefined
     }
+  }
+  // An imported driver is a separate history. Preserve a race already
+  // running in the older tab, but never write it over the new profile.
+  function isolate() {
+    const notify = !privateCopy && !pending.size
+    privateCopy = true
+    if (notify) changed(true)
+  }
+  function check() {
+    const current = peek(edition)
+    if (current === undefined) return
+    if (known.has(edition) && current !== known.get(edition)) isolate()
+    else known.set(edition, current)
+  }
+  check()
+  function read(key) {
+    if (progressKeys.has(key)) check()
+    if (pending.has(key)) return pending.get(key)
+    if (privateCopy && progressKeys.has(key)) return known.get(key) ?? null
+    const value = peek(key)
+    if (!progressKeys.has(key)) return value ?? null
+    if (value !== undefined) known.set(key, value)
+    return known.get(key) ?? null
   }
   function persist(items) {
     const disk = storage()
@@ -60,8 +87,22 @@ export function localFiles(storage = () => localStorage, changed = () => {}) {
     }
   }
   function update(items) {
+    check()
     const dirty = !!pending.size
-    for (const [key, value] of items) pending.set(key, value)
+    for (const [key, value] of items) {
+      if (!pending.has(key)) base.set(key, peek(key) ?? known.get(key) ?? null)
+      pending.set(key, value)
+    }
+    // A quota failure can hold a write across several edits. If the
+    // original values have changed in the meantime, offer this tab's
+    // complete save as an export instead of silently replacing new data.
+    if (!privateCopy && dirty) {
+      for (const [key, old] of base) {
+        const current = peek(key)
+        if (current !== undefined && current !== old && current !== pending.get(key)) isolate()
+      }
+    }
+    if (privateCopy) return false
     try {
       try {
         persist(pending)
@@ -71,6 +112,8 @@ export function localFiles(storage = () => localStorage, changed = () => {}) {
         for (let i = 0; i < 4; i++) storage().removeItem('turbolido.cars.paint.' + i)
         persist(pending)
       }
+      for (const [key, value] of pending) known.set(key, value)
+      base.clear()
       pending.clear()
     } catch {
       // A later change retries this entire save.
@@ -81,7 +124,10 @@ export function localFiles(storage = () => localStorage, changed = () => {}) {
   function write(key, value) {
     if (progressKeys.has(key)) return update([[key, value]])
     try {
-      if (optional.test(key) && pending.size) return false
+      if (optional.test(key)) {
+        check()
+        if (privateCopy || pending.size) return false
+      }
       storage().setItem(key, value)
       return true
     } catch {
@@ -91,20 +137,55 @@ export function localFiles(storage = () => localStorage, changed = () => {}) {
   return {
     read,
     write,
+    isolate,
+    check,
     get transient() {
-      return !!pending.size
+      return privateCopy || !!pending.size
+    },
+    get conflict() {
+      return privateCopy
     },
     restore(data) {
-      return update([
+      // An explicit load is the only action allowed to replace all fields.
+      const detached = privateCopy || !!pending.size
+      privateCopy = false
+      known.clear()
+      base.clear()
+      pending.clear()
+      check()
+      const saved = update([
         ['turbolido', JSON.stringify(data.driver)],
         ['turbolido.cars', JSON.stringify(data.slots)],
         ['turbolido.level', data.level],
         ['turbolido.series', data.series ? JSON.stringify(data.series) : ''],
         ['turbolido.titles', JSON.stringify(data.titles)],
-        ['turbolido.records', JSON.stringify(data.records)]
+        ['turbolido.records', JSON.stringify(data.records)],
+        [edition, Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)]
       ])
+      if (detached && saved) changed(false)
+      return saved
     }
   }
+}
+
+// Merge explicit edits with the current driver. Other tabs may be
+// choosing a circuit or editing a car while this one renames the driver.
+export function savedDriver(raw, fallback) {
+  let row
+  try {
+    row = JSON.parse(raw)
+  } catch {}
+  if (!row || typeof row !== 'object') return { ...fallback }
+  return {
+    name: playerName(row.name) || fallback.name,
+    track: typeof row.track === 'string' && Object.hasOwn(TRACKS, row.track) ? row.track : fallback.track,
+    ...readBuild(row)
+  }
+}
+export function writeEdits(files, driver, keys) {
+  const next = savedDriver(files.read('turbolido'), driver)
+  for (const k of keys) next[k] = driver[k]
+  return files.write('turbolido', JSON.stringify(next))
 }
 
 function times(records) {

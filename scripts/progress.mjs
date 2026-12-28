@@ -1,4 +1,4 @@
-// Exercise real event handlers, storage, solo timing and the worker. Put
+// Exercise real event handlers, storage and solo timing. Put
 // each car near the line so even the last-tick cases fit on a CI runner.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
@@ -7,6 +7,13 @@ import { raceTestServer } from './race-test-server.mjs'
 const server = await raceTestServer(`
   window.run = {
     get session(){return solo},
+    get storage(){return files},
+    timeout(){
+      while (solo.ticks < 0) solo.advance(.25,{})
+      race.time=RACE_LIMIT-1/60
+      lastStep=performance.now()-23
+      advanceSolo()
+    },
     approach(action,seconds) {
       // Count the lights down, then race from the last sector.
       while (solo.ticks < 0) solo.advance(.25,{})
@@ -56,12 +63,16 @@ async function start(p, action) {
   await p.waitForFunction(() => run.session?.ticks > -179 && !run.session.complete)
 }
 async function drive(p, action, seconds = 234) {
+  const before = (await disk(p)).records
   const state = await p.evaluate(([a, t]) => run.approach(a, t), [action, seconds])
   assert.ok(state.finish > seconds && state.finish < seconds + 0.02)
   if (action === 'flag') {
     assert.equal(state.complete, false)
     await p.locator('.flag-time').waitFor()
-    assert.equal((await disk(p)).records[state.track].best, state.finish)
+    assert.equal(
+      (await disk(p)).records[state.track].best,
+      Math.min(before?.[state.track]?.best ?? Infinity, state.finish)
+    )
     await p.keyboard.press('Escape')
   }
   if (action !== 'pagehide') {
@@ -78,6 +89,7 @@ try {
   })
   const context = await browser.newContext()
   const a = await open(context)
+  const b = await open(context)
   await act(a, 'solo')
   await start(a, 'series')
   await drive(a, 'flag')
@@ -103,6 +115,101 @@ try {
     ]
   )
   console.log('One championship preserved over Escape at the flag, pause before paint and page exit.')
+  await act(b, 'solo')
+  await start(b, 'sprint')
+  await b.evaluate(() => run.timeout())
+  await b.locator('.results').waitFor()
+  const after = await disk(b)
+  assert.equal(after.records.lido.best, saved.records.lido.best)
+  assert.equal(after.records.lido.lap, saved.records.lido.lap)
+  assert.deepEqual(
+    Object.values(after.records).map(r => [r.races, r.wins]),
+    [
+      [2, 1],
+      [1, 1],
+      [1, 1]
+    ]
+  )
+  assert.equal(after.titles.tour, 1)
+  await start(b, 'restart')
+  await drive(b, 'flag', 252)
+  assert.equal((await disk(b)).records.lido.improved, false)
+  assert.doesNotMatch(await b.locator('.results').textContent(), /New PB|New personal best/)
+  console.log(
+    'An older tab preserved a title, faster times and three circuit records after a DNF and rematch.'
+  )
+  await act(b, 'home')
+  await act(a, 'settings')
+  await act(b, 'settings')
+  await act(a, 'keyboard')
+  await a.locator('#key-gas').click()
+  await a.keyboard.press('KeyI')
+  await a.keyboard.press('Escape')
+  await b.locator('#mix-effects').evaluate(el => {
+    el.value = 23
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await b.keyboard.press('Escape')
+  const config = await b.evaluate(() => JSON.parse(localStorage.getItem('turbolido.settings')))
+  assert.equal(config.keyboard.gas, 'KeyI')
+  assert.equal(config.effects, 0.23)
+  await act(a, 'name')
+  await a.locator('#alias').fill('Nico')
+  await a.locator('#alias').press('Enter')
+  const edit = (p, name) => p.locator(`[data-bay="${name}"]`).click()
+  const slots = () => a.evaluate(() => JSON.parse(localStorage.getItem('turbolido.cars')))
+  await act(a, 'garage')
+  await act(b, 'garage')
+  await edit(a, 'tab-slots')
+  await edit(b, 'tab-paint')
+  await edit(b, 'dye-#00bc75')
+  await edit(b, 'tab-slots')
+  await edit(a, 'save-0')
+  await edit(b, 'save-1')
+  assert.equal((await slots())[0].color, '#ffad05')
+  assert.equal((await slots())[1].color, '#00bc75')
+  assert.equal(await a.evaluate(() => JSON.parse(localStorage.getItem('turbolido')).name), 'Nico')
+  await edit(b, 'save-0')
+  assert.equal(await b.locator('.bay-ask').count(), 1)
+  await edit(a, 'tab-paint')
+  await edit(a, 'dye-#bd6436')
+  await edit(a, 'tab-slots')
+  await edit(a, 'save-0')
+  await edit(a, 'save-0')
+  await edit(b, 'save-0')
+  assert.equal((await slots())[0].color, '#bd6436')
+  assert.equal(await b.locator('.bay-ask').count(), 0)
+  assert.ok((await b.locator('#toast').textContent()).includes('changed'))
+  await act(a, 'home')
+  await act(b, 'home')
+  console.log('Rebinding, mixing, renaming, painting and concurrent slot changes survived.')
+  await act(a, 'solo')
+  await act(b, 'solo')
+  await start(a, 'series')
+  await start(b, 'series')
+  await drive(a, 'beforePaint')
+  const theirs = (await disk(a)).series
+  assert.equal(theirs.rounds.length, 1)
+  await drive(b, 'beforePaint', 251)
+  assert.deepEqual((await disk(b)).series, theirs)
+  assert.equal(await b.evaluate(() => run.storage.conflict), true)
+  assert.equal(await b.locator('body').getAttribute('data-storage'), 'tab')
+  const local = await b.evaluate(() => JSON.parse(run.storage.read('turbolido.series')))
+  assert.equal(local.rounds.length, 1)
+  assert.ok(local.rounds[0][0].time > theirs.rounds[0][0].time)
+  await act(b, 'home')
+  await act(b, 'name')
+  const download = b.waitForEvent('download')
+  await act(b, 'export-save')
+  const stream = await (await download).createReadStream()
+  let text = ''
+  stream.setEncoding('utf8')
+  for await (const buf of stream) text += buf
+  assert.deepEqual(JSON.parse(text).series, local)
+  await a.reload()
+  await wait(a)
+  assert.deepEqual((await disk(a)).series, theirs)
+  console.log('A conflicting series stayed exportable in the second tab. The first survived reload.')
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

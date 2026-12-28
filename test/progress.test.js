@@ -183,3 +183,94 @@ test('reclaim only optional garage pictures on quota errors and keep a complete 
     }
   }
 })
+
+test('a driver imported in a different tab cannot inherit this tab’s edits, times or photographs', () => {
+  const disk = memory()
+  const left = localFiles(() => disk)
+  const first = importDriver(raw())
+  left.restore(first)
+  const events = []
+  const right = localFiles(
+    () => disk,
+    v => events.push(v)
+  )
+  for (const k of disk.entries.keys()) right.read(k)
+  const newer = importDriver(raw())
+  newer.driver.name = 'Juno'
+  newer.records.nami.races = 19
+  assert.equal(left.restore(newer), true)
+  assert.equal(right.read('turbolido.records'), JSON.stringify(first.records))
+  assert.equal(right.conflict, true)
+  assert.equal(right.write('turbolido', 'stale'), false)
+  assert.equal(right.write('turbolido.cars.paint.0', 'old photo'), false)
+  assert.equal(right.read('turbolido'), 'stale')
+  assert.equal(left.read('turbolido'), JSON.stringify(newer.driver))
+  assert.equal(JSON.parse(left.read('turbolido.records')).nami.races, 19)
+  assert.deepEqual(events, [true])
+  assert.equal(right.restore(first), true)
+  assert.deepEqual(events, [true, false])
+  assert.equal(localFiles(() => disk).read('turbolido'), JSON.stringify(first.driver))
+})
+test('a pending quota retry never overwrites another tab’s newer copy of the same key', () => {
+  const disk = memory()
+  const f = localFiles(() => disk)
+  const k = 'turbolido.records'
+  f.write(k, '1')
+  const save = disk.setItem
+  disk.setItem = () => {
+    throw new DOMException('full', 'QuotaExceededError')
+  }
+  assert.equal(f.write(k, '2'), false)
+  assert.equal(f.read(k), '2')
+  disk.setItem = save
+  disk.setItem(k, '3')
+  assert.equal(f.write('turbolido.level', 'pro'), false)
+  assert.equal(f.read(k), '2')
+  assert.equal(f.conflict, true)
+  assert.equal(disk.getItem(k), '3')
+  assert.equal(disk.getItem('turbolido.level'), null)
+})
+
+test('a championship final replayed in another tab keeps the first title and a separate local finish', () => {
+  const disk = memory()
+  const first = localFiles(() => disk),
+    second = localFiles(() => disk)
+  const row = Array.from({ length: GRID }, (_, i) => ({ rank: i + 1, time: 224 + i }))
+  const cup = championship('nami', 'pro')
+  cup.rounds.push(row, row)
+  first.write('turbolido.series', JSON.stringify(cup))
+  const season = s => soloProfile(s.read, s.write, LEVELS, s.isolate)
+  const a = season(first),
+    b = season(second)
+  const finish = (profile, time) => {
+    const cup = profile.saved
+    cup.rounds.push(row.map((r, i) => (i ? r : { ...r, time })))
+    profile.save({ cup, complete: true })
+  }
+  finish(a, 209)
+  assert.equal(season(first).honours.pro, 1)
+  finish(b, 206)
+  assert.equal(second.conflict, true)
+  assert.equal(season(first).honours.pro, 1)
+  assert.equal(season(second).honours.pro, 1)
+  assert.equal(season(first).saved, null)
+})
+test('a replacement or resume button cannot keep targeting a previous round', () => {
+  const disk = memory(),
+    first = localFiles(() => disk),
+    second = localFiles(() => disk)
+  const cup = championship('nami', 'legend')
+  const row = Array.from({ length: GRID }, (_, i) => ({ rank: i + 1, time: 224 + i }))
+  cup.rounds.push(row)
+  first.write('turbolido.series', JSON.stringify(cup))
+  const view = soloProfile(second.read, second.write, LEVELS, second.isolate)
+  assert.equal(view.refresh(), false)
+  cup.rounds.push(row)
+  first.write('turbolido.series', JSON.stringify(cup))
+  assert.equal(view.refresh(), true)
+  assert.equal(view.saved.rounds.length, 2)
+  assert.equal(view.refresh(), false)
+  first.write('turbolido.series', '')
+  assert.equal(view.refresh(), true)
+  assert.equal(view.saved, null)
+})

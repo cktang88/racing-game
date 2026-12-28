@@ -37,6 +37,8 @@ Touch controls use full throttle unless braking. Slide one thumb from left to ri
 
 **Move a save** — Choose the helmet by your name, then **Export save**. In another browser, on another device or in the offline edition, select the helmet on Home or Single player and choose **Load save**. Confirm the driver, car and next round before replacing your progress. This transfers the active build, four garage slots, circuit records, difficulty, titles and series. Pictures, controls, sound and connection details stay on the original device. An amber **!** means the browser could only keep progress in the current tab. Export before closing or reloading it.
 
+**Two tabs** — If you load a different driver or finish competing versions of a series, the older copy stays playable in its tab. Look for the amber **!** and export that copy before leaving. You can reload to pick up the save that reached local storage, or load the exported copy to keep playing that series. A garage slot changed elsewhere shows its updated car before you can replace it.
+
 **Holding a lead** — Accelerate on exits and keep clear of the rail. To catch a car, tuck into its wake to build charge, then change lanes and spend it. A manual burst takes 17% charge to start. A pad or jump gives extra speed while saving your tank. [See the race tests](docs/race-pace.md).
 
 **First lap on Costa Lido** — Move right for the first cyan boost strip. Take Bolt on the left, Shield in the middle or Mine on the right. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
@@ -148,7 +150,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
 | `npm run test:saves` | Download and reload a series on a running server, including denied browser storage. Add `-- --portable` after building solo to transfer into the offline edition. |
 | `npm run test:rematch` | Miss both lobbies in three races, recover steering and music, verify only the unassisted win counts |
-| `npm run test:progress` | Lost focus, last-second interruptions and saving championship rounds across a reload |
+| `npm run test:progress` | Interrupted finishes, concurrent records, garage edits and exporting a conflicting championship |
 | `npm run test:finish` | End-of-race camera and replay on the production build, a real socket reconnect and rematch |
 | `npm run test:replay` | Five-lap solo replay, touch and controller controls, four screen sizes and unchanged championship scoring |
 | `npm run test:webgpu` | Headless Chromium render checks with SwiftShader, including lighting tiers and a portrait resize |

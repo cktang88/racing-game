@@ -36,6 +36,19 @@ export function preferences(raw, calm = false) {
   return Object.assign(settings, keyboardPreferences(data))
 }
 
+export function savePreferences(files, settings, key) {
+  // A slider change should not roll back a keyboard edit in another tab.
+  // Keyboard legends and paired controls are each one logical selection.
+  const name = 'turbolido.settings'
+  const next = key ? preferences(files.read(name), settings.reducedMotion) : settings
+  if (key) {
+    next[key] = settings[key]
+    if (key === 'keyboard') next.keyCaps = settings.keyCaps
+    if (key === 'pairDrift') next.tapBoost = settings.tapBoost
+  }
+  return files.write(name, JSON.stringify(next))
+}
+
 export function updatePreference(settings, key, value) {
   if (key === 'music' || key === 'effects') {
     if (!Number.isFinite(Number(value))) return false

@@ -13,7 +13,7 @@ import { createAudio } from './audio.js'
 import { createScore } from './score.js'
 import { detectLayout, editKeyboard, keyboardMap, raceKeys } from './keyboard.js'
 import { createGamepad } from './gamepad.js'
-import { preferences, updatePreference, boostControl, boostCaption } from './preferences.js'
+import { preferences, savePreferences, updatePreference, boostControl, boostCaption } from './preferences.js'
 import { createHUD } from './hud.js'
 import { raceFilm } from './race-film.js'
 import { openReplay } from './replay.js'
@@ -27,7 +27,15 @@ import { racePrediction } from './prediction.js'
 import { garageControls } from './garage.js'
 import { gridPreview } from './grid-preview.js'
 import { readBuild } from './builds.js'
-import { localFiles, exportDriver, importDriver, saveLimit, playerName } from './progress.js'
+import {
+  localFiles,
+  savedDriver,
+  writeEdits,
+  exportDriver,
+  importDriver,
+  saveLimit,
+  playerName
+} from './progress.js'
 import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
@@ -46,30 +54,32 @@ function storageStatus(transient) {
     warnSave()
 }
 function warnSave() {
-  toast('This tab only. Export your save from Driver before closing.')
+  toast(
+    files.conflict
+      ? 'Another tab changed your save. Export this copy from Driver.'
+      : 'This tab only. Export your save from Driver before closing.'
+  )
 }
 const files = localFiles(undefined, storageStatus)
 const { read, write } = files
-let season = soloProfile(read, write, LEVELS)
+let season = soloProfile(read, write, LEVELS, files.isolate)
 let solo = null,
   networkId = null,
   localTimer = null,
   lastStep = 0
 const logbook = timingLog(read, write)
 let records = logbook.read()
-let profile
-try {
-  profile = JSON.parse(read('turbolido'))
-} catch {}
-profile ||= {}
-const driver = {
-  track: trackFor(profile.track).id,
-  name: playerName(profile.name) || 'Player ' + (10 + Math.floor(Math.random() * 90)),
-  ...readBuild(profile)
-}
+const driver = savedDriver(read('turbolido'), {
+  name: 'Player ' + (10 + Math.floor(Math.random() * 90)),
+  track: 'lido',
+  ...readBuild()
+})
 const entry = () => ({ ...driver, power: powerFor(driver), gridAck: true, receipts: true })
-const save = () => write('turbolido', JSON.stringify(driver))
-save()
+const save = (...keys) => writeEdits(files, driver, keys)
+save(...Object.keys(driver))
+window.addEventListener('storage', e => {
+  if (e.key === 'turbolido.import') files.check()
+})
 let page = '',
   id,
   host,
@@ -172,8 +182,8 @@ try {
 }
 document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
 let map
-function applySettings(persist = true) {
-  if (persist) write('turbolido.settings', JSON.stringify(settings))
+function applySettings(key) {
+  if (key !== false) savePreferences(files, settings, key)
   document.body.dataset.motion = settings.reducedMotion ? 'reduced' : 'full'
   boost.clear()
   hud.boostLabel(boostCaption(settings), settings.tapBoost)
@@ -210,11 +220,14 @@ const bay = garageControls({
 const canImport = () => page === 'home' || page === 'solo'
 let candidate
 function downloadSave() {
-  const text = exportDriver(driver, bay.slots, records, season)
+  const latest = savedDriver(read('turbolido'), driver)
+  const profile = soloProfile(read, write, LEVELS)
+  bay.syncSlots()
+  const text = exportDriver(latest, bay.slots, logbook.read(), profile)
   const link = document.createElement('a')
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   link.href = url
-  link.download = 'Turbolido-' + driver.name + '.json'
+  link.download = 'Turbolido-' + latest.name + '.json'
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
@@ -248,7 +261,7 @@ function restoreSave() {
   const saved = files.restore(candidate)
   Object.assign(driver, candidate.driver)
   records = candidate.records
-  season = soloProfile(read, write, LEVELS)
+  season = soloProfile(read, write, LEVELS, files.isolate)
   bay.replaceSlots(candidate.slots)
   candidate = null
   world.customize(driver)
@@ -298,6 +311,7 @@ function show(view) {
       bay.open()
       break
     case 'solo':
+      season.refresh()
       world.select(driver.track)
       score.prepare(trackFor(driver.track).soundtrack)
       ui.solo(driver.track, season.level, season.saved, season.honours)
@@ -759,7 +773,7 @@ window.addEventListener('keyup', e => press(keys.get(e.code), false, e.code))
 function customize(key, value) {
   if (page === 'garage') return bay.edit(key, value)
   driver[key] = value
-  save()
+  save(key)
   if (key !== 'power') world.customize(driver)
   ui.home(driver)
 }
@@ -767,7 +781,7 @@ document.addEventListener('input', e => {
   const slider = e.target
   if (slider.id === 'alias') slider.setCustomValidity('')
   if (slider.type !== 'range' || !updatePreference(settings, slider.dataset.setting, slider.value)) return
-  write('turbolido.settings', JSON.stringify(settings))
+  savePreferences(files, settings, slider.dataset.setting)
   music()
   slider.style.setProperty('--level', slider.value + '%')
   slider.nextElementSibling.value = slider.value + '%'
@@ -779,7 +793,7 @@ document.addEventListener('click', async e => {
   if (button.dataset.setting && updatePreference(settings, button.dataset.setting, button.value)) {
     for (const candidate of button.parentNode.children)
       candidate.setAttribute('aria-pressed', String(candidate === button))
-    applySettings()
+    applySettings(button.dataset.setting)
     audio.play('click')
     return
   }
@@ -804,7 +818,7 @@ document.addEventListener('click', async e => {
       send('track', { track: selected.id })
     } else {
       driver.track = selected.id
-      save()
+      save('track')
       world.select(selected.id)
       if (page === 'multi') ui.friends($('code').value, selected.id)
       else if (page === 'solo') {
@@ -856,14 +870,20 @@ document.addEventListener('click', async e => {
       if (solo) startSolo(solo.cup)
       break
     case 'series':
+      season.refresh()
       if (season.saved) ui.modal('replaceSeries', driver, room, records, settings, muted, season.saved)
       else startSolo(season.replace(driver.track))
       break
     case 'replace':
-      startSolo(season.replace(driver.track))
-      break
     case 'continue':
-      if (season.saved) startSolo(season.saved)
+      if (season.refresh()) {
+        // The confirmation belonged to an older round. Show the new series
+        // before accepting another replace or continue command.
+        if (solo) leave('solo')
+        else show('solo')
+        toast('Series updated in another tab. Check the next round.')
+      } else if (action === 'replace') startSolo(season.replace(driver.track))
+      else if (season.saved) startSolo(season.saved)
       break
     case 'sound':
       muted = !muted
@@ -900,7 +920,7 @@ document.addEventListener('click', async e => {
       ui.modal(action, driver, room, records, settings, muted)
       editKeyboard($('modal'), settings, () => {
         clearInputs()
-        applySettings()
+        applySettings('keyboard')
         audio.play('click')
       })
       break
@@ -915,6 +935,7 @@ document.addEventListener('click', async e => {
     case 'abilities':
     case 'circuits':
     case 'help':
+      if (action === 'name' || action === 'circuits') records = logbook.read()
       ui.modal(action, driver, room, records, settings, muted)
       break
     case 'close':
@@ -967,7 +988,7 @@ document.addEventListener('submit', e => {
     }
     driver.name = name
     if (page === 'lobby') send('rename', { name })
-    save()
+    save('name')
     $('modal').close()
     ui.tools(driver, false, muted)
   }

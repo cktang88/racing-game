@@ -175,18 +175,28 @@ export function soloRace(entry, difficulty, cup = null, capture, records) {
   }
 }
 
-export function soloProfile(read, write, levels) {
+export function soloProfile(read, write, levels, isolate = () => {}) {
   const preferred = read('turbolido.level')
   let level = Object.hasOwn(levels, preferred) ? preferred : 'tour'
-  let saved = readCup(read('turbolido.series'), levels)
-  let raw
-  try {
-    raw = JSON.parse(read('turbolido.titles'))
-  } catch {}
+  const series = 'turbolido.series'
+  let baseline = read(series)
+  let saved = readCup(baseline, levels)
   const honours = {}
-  for (const name of Object.keys(levels)) {
-    const n = raw?.[name]
-    honours[name] = Number.isSafeInteger(n) && n > 0 && n < 1e9 ? n : 0
+  function refreshTitles() {
+    let raw
+    try {
+      raw = JSON.parse(read('turbolido.titles'))
+    } catch {}
+    for (const name of Object.keys(levels)) {
+      const n = raw?.[name]
+      honours[name] = Number.isSafeInteger(n) && n > 0 && n < 1e9 ? n : 0
+    }
+  }
+  refreshTitles()
+  function store(cup) {
+    saved = cup
+    baseline = cup ? JSON.stringify(cup) : ''
+    write(series, baseline)
   }
   const settled = new WeakSet()
   return {
@@ -197,27 +207,35 @@ export function soloProfile(read, write, levels) {
       return level
     },
     honours,
+    // Refresh in the paddock. A race that is already under way owns
+    // its copy of the series until its final points have been scored.
+    refresh() {
+      refreshTitles()
+      const current = read(series)
+      if (current === baseline) return false
+      const before = saved
+      baseline = current
+      saved = readCup(current, levels)
+      return !!(saved || before)
+    },
     choose(key) {
       if (!Object.hasOwn(levels, key)) return
       level = key
       write('turbolido.level', key)
     },
     replace(first) {
-      saved = null
-      write('turbolido.series', '')
+      store(null)
       return championship(first, level)
     },
     save(session) {
       if (!session.cup || !session.complete || settled.has(session)) return
       settled.add(session)
       const cup = session.cup
-      if (cup.rounds.length < cup.order.length) {
-        saved = cup
-        write('turbolido.series', JSON.stringify(cup))
-        return
-      }
-      saved = null
-      write('turbolido.series', '')
+      // An older tab must not retire a different series, replace a newer
+      // round, or win a second title by replaying the same final heat.
+      if (read(series) !== baseline) isolate()
+      if (cup.rounds.length < cup.order.length) return store(cup)
+      store(null)
       if (championshipOrder(cup)[0].slot === 0) {
         honours[cup.difficulty]++
         write('turbolido.titles', JSON.stringify(honours))
