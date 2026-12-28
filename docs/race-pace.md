@@ -31,6 +31,19 @@ The matched test runs eight drivers using the same steering strategy, with a dif
 
 The median winning margin was 0.80 seconds. The median gap from the winner to eighth was 6.06 seconds. Costa Lido gave Vespro and Falco their strongest results, while the longer Nami straights favoured Nivale. These margins use finish times rounded to hundredths in the JSON output. See [the ramp and fork tests](lane-probes.md) for individual racing lines.
 
+### Can a rival simply take the lead back?
+
+In a separate sample of 192 starts all eight seats aimed for ramps and boost strips and tried to avoid traffic. One car used Skyhook, the other seven rotated powers. The set combined 120 starts covering all five bodies in each slot on each track and 72 more with three body rotations. Each row shows how often the car first over the timing line **at that lap** won the race.
+
+| Circuit | Starts | Lap 1 | Lap 2 | Lap 3 | Lap 4 | Lap 4 lead over one second |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Costa Lido | 64 | 49 | 54 | 59 | 63 | 41 / 41 |
+| Caldera Run | 64 | 39 | 50 | 52 | 54 | 36 / 36 |
+| Nami Crossing | 64 | 32 | 41 | 45 | 51 | 34 / 34 |
+| Total | 192 | 120 | 145 | 156 | 168 | 111 / 111 |
+
+When the leader entered the final lap less than a quarter of a second clear, only seven of 20 held on. Larger margins can also be lost. In a follow-up on Caldera with seven rivals hunting items, a Vespro carried a 1.17 s lead into the final lap. After a barrel strike at 3:10.117 it still led by 32 m. A Bolt hit it at 3:14.067, dropping its speed from 64.8 to 32.7 m/s in four tenths. It lost first at 3:14.850. The Brina took eight ramps that lap, finishing in 3:21.151 to the Vespro's 3:21.546.
+
 ### Tuning the five cars
 
 Small speed differences add up over 14 km. After partial-stick drift entries became more consistent, Sirena won 220 races out of 810. Its free boost extended its already strong corner exit. I compared the extra speed from free bursts at 3.5, 3.12, 3.0 and 2.5 m/s. The first 405 matched races at each setting gave an initial comparison. The lowest value gave Sirena only 9% of wins. The 3.12 m/s setting kept the quick steering, drift reward, manual boost and tank size. It also kept Sirena ahead of the field on Caldera, where there are many drift exits. The repeat above includes the revised barrel position at 206 m on Caldera and the new Skyhook landing reward.

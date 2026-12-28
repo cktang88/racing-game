@@ -30,18 +30,22 @@ After a race, the next heat on that circuit advances to one of eight plans. A re
 
 An early round of five-lap testing turned up an exploit. A Brina with Mudlark won on Nami in all eight plans with the wheel left straight. The combination could turn an accidental puddle crossing into a long burst. Aya, who has exactly this loadout, was ending many useful straights with boost in reserve. On Tour she now spends some of that reserve above 55%, attempts shorter controlled drifts and uses a fixed cruise limit of 85.7% of the car's regular pace. No player's speed changes in response.
 
-That change alone left Aya first in all 696 runs on Nami. Jett now reads the wet road earlier, links strips while the tank is above 35% and saves a 45% reserve for aligned jumps on the short run-ups in Caldera. Both drivers use ordinary boost inputs. In an earlier repeat of the same Nami starts, Aya took 441 and Jett took 255. Caldera went to Aya 515 times, Jett 180 and Sol once. On Lido, where Jett kept the old strategy, Sol won 376, Jett 218, Aya 101 and Nova one.
+That change alone left Aya first in all 696 runs on Nami. Jett now reads the wet road earlier, links strips while the tank is above 35% and saves a 45% reserve for aligned jumps on the short run-ups in Caldera. Both drivers use ordinary boost inputs. Their results depend on the skill and loadout of the rest of the field.
 
 The new Skyhook landing reward changed the order of a close pack on Lido. A straight-running Nivale E with Pursuit blocked an attack, fired Pulse at two leaders and won the opening race by 0.324 seconds. Both leaders had spare boost. Jett now spends a nearly full tank above 90% on a long dry approach instead of leaving it unused. The repeat on Lido covered all 696 held-input combinations. None won. The closest came within 0.009 seconds. Changing item timing can change that outcome.
 
-The table below records the earlier 2,088 Tour races with one scripted car and seven AI opponents. The first two rows run the starter Vespro in all three circuits and eight plans. The other two try every car in each of those races. The last row selects each of the 16 individual powers, so it includes some repeats of the factory combinations. Proximity measures time within 25 metres of an active opponent in lap progress, including on parallel routes. A pass needs a swing of at least 4.7 metres.
+To test that result with different timing, the two Pursuit builds (Nivale and Brina) ran each of the eight Lido plans with twelve item policies. This included never firing, holding the button, firing every 80 ticks, moving that key press by one tick, using different cadences and watching for an opportunity in traffic. These cases overlap the regular suite. Two of 192 won before the change and none won after it.
+
+The table covers 2,088 Tour races with one scripted car and seven AI opponents. The first two rows run the starter Vespro in all three circuits and eight plans. The other two try every car in each of those races. The last row selects each of the 16 individual powers, so it includes some repeats of the factory combinations. Proximity measures time within 25 metres of an active opponent in lap progress, including on parallel routes. A pass needs a swing of at least 4.7 metres.
 
 | Commands without steering | Runs | Wins | Mean place | Time near another car | Mean passes | Mean finish |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Gas | 24 | 0 | 6.63 | 43.37% | 13.42 | 4:32.53 |
-| One second of boost every 5.5 seconds, coast otherwise | 24 | 0 | 6.88 | 49.35% | 16.58 | 4:32.35 |
-| Factory power, hold throttle, boost and drift, use items every 80 ticks | 120 | 0 | 4.68 | 27.45% | 8.29 | 4:11.40 |
-| Same controls, select each power | 1,920 | 0 | 4.61 | 25.79% | 7.97 | 4:11.39 |
+| Gas | 24 | 0 | 6.46 | 37.98% | 12.00 | 4:32.81 |
+| One second of boost every 5.5 seconds, coast otherwise | 24 | 0 | 6.42 | 46.19% | 14.96 | 4:32.49 |
+| Factory power, hold throttle, boost and drift, use items every 80 ticks | 120 | 0 | 4.69 | 27.03% | 7.97 | 4:11.59 |
+| Same controls, select each power | 1,920 | 0 | 4.61 | 26.35% | 8.21 | 4:11.47 |
+
+The held-input runs favour the bot that knows how to pick through mud. Aya won 668 of the 696 starts on Nami, with the other 28 going to Jett. On Caldera Aya took 620, Jett 66, Sol seven and Nova three. On Lido Sol won 428, Jett 185 and Aya 83. The closest run had Aya take High Jump at 3:48.317, land under boost and pass a Brina RS from 12 m behind. The Brina started a burn at about 3:50.4 and nearly retook the lead. Aya crossed at 3:51.172 and Brina at 3:51.181.
 
 Steering still makes a difference on Tour. With imprecise corrections and no drifts, the novice script won 14 of 45 and reached 39 podiums. A late-steering script holding drift won 14 and made the podium 37 times. An attentive keyboard script won all 45. Each set uses the five factory cars, three tracks and three starting plans. See the [complete difficulty comparison](race-pace.md) for the other styles and levels. These are deterministic inputs. They cannot predict an individual player's results.
 
