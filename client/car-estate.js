@@ -16,7 +16,7 @@ import {
   tau
 } from './car-curves.js'
 import { interior } from './car-interior.js'
-import { cinque } from './car-estate-wheel.js'
+import { dieci } from './car-estate-wheel.js'
 import { kit } from './car-estate-aero.js'
 import { tail, outlet, apron } from './car-estate-tail.js'
 import { valance } from './car-estate-face.js'
@@ -31,39 +31,40 @@ const panels = [
   [-2.315, 0.948, 0.749, 0.752, 0.592],
   [-2.202, 0.986, 0.774, 0.795, 0.678],
   [-1.961, 1.014, 0.807, 0.875, 0.747],
-  [-1.748, 1.053, 0.832, 0.941, 0.799],
-  [-1.435, 1.06, 0.861, 0.962, 0.837],
-  [-1.145, 1.049, 0.881, 0.955, 0.831],
-  [-0.966, 1.014, 0.897, 0.941, 0.828],
-  [-0.692, 0.991, 0.907, 0.932, 0.819],
-  [-0.131, 0.98, 0.915, 0.942, 0.824],
-  [0.429, 0.986, 0.929, 0.966, 0.841],
-  [0.737, 1.01, 0.936, 0.997, 0.85],
-  [0.982, 1.055, 0.946, 1.034, 0.865],
-  [1.352, 1.068, 0.964, 1.063, 0.882],
-  [1.723, 1.061, 0.987, 1.061, 0.888],
-  [1.952, 1.031, 1.006, 1.043, 0.874],
-  [2.118, 1.011, 1.012, 1.025, 0.85],
-  [2.254, 0.991, 1.01, 1.013, 0.774]
+  [-1.748, 1.048, 0.826, 0.916, 0.808],
+  [-1.435, 1.053, 0.848, 0.927, 0.841],
+  [-1.145, 1.045, 0.872, 0.937, 0.845],
+  [-0.966, 1.014, 0.897, 0.946, 0.848],
+  [-0.692, 0.978, 0.907, 0.957, 0.851],
+  [-0.131, 0.971, 0.915, 0.969, 0.853],
+  [0.429, 0.979, 0.929, 0.98, 0.86],
+  [0.737, 1.014, 0.936, 0.997, 0.871],
+  [0.982, 1.064, 0.946, 1.017, 0.882],
+  [1.352, 1.086, 0.964, 1.037, 0.891],
+  [1.723, 1.078, 0.987, 1.042, 0.898],
+  [1.952, 1.052, 1.006, 1.039, 0.897],
+  [2.118, 1.026, 1.011, 1.027, 0.904],
+  [2.254, 0.991, 0.991, 0.998, 0.923]
 ]
-panels.doorRelief = 0.237
+panels.doorRelief = 0.502
+panels.blade = true
 
 const cabin = [
   // Station, crown, roof edge, sill width and height
-  [-1.219, 0.854, 0.762, 0.869, 0.904],
-  [-1.062, 0.978, 0.765, 0.885, 0.926],
-  [-0.864, 1.121, 0.753, 0.891, 0.931],
-  [-0.568, 1.312, 0.729, 0.889, 0.938],
-  [-0.349, 1.422, 0.713, 0.888, 0.945],
-  [-0.18, 1.467, 0.718, 0.888, 0.952],
-  [0.154, 1.489, 0.721, 0.891, 0.959],
-  [0.633, 1.49, 0.727, 0.899, 0.98],
-  [1.162, 1.477, 0.738, 0.917, 1.027],
-  [1.479, 1.463, 0.736, 0.918, 1.053],
-  [1.679, 1.433, 0.725, 0.913, 1.062],
-  [1.812, 1.389, 0.716, 0.903, 1.063],
-  [2.02, 1.207, 0.714, 0.882, 1.048],
-  [2.16, 1.062, 0.716, 0.849, 1.022],
+  [-1.219, 0.862, 0.77, 0.869, 0.904],
+  [-1.062, 0.979, 0.768, 0.889, 0.928],
+  [-0.864, 1.109, 0.75, 0.89, 0.959],
+  [-0.568, 1.286, 0.719, 0.887, 0.969],
+  [-0.349, 1.397, 0.702, 0.883, 0.974],
+  [-0.18, 1.442, 0.7, 0.883, 0.979],
+  [0.154, 1.465, 0.706, 0.885, 0.986],
+  [0.633, 1.466, 0.71, 0.899, 1.004],
+  [1.162, 1.453, 0.709, 0.908, 1.033],
+  [1.479, 1.439, 0.706, 0.91, 1.047],
+  [1.679, 1.404, 0.7, 0.902, 1.053],
+  [1.812, 1.349, 0.695, 0.895, 1.054],
+  [2.02, 1.194, 0.697, 0.876, 1.042],
+  [2.16, 1.073, 0.704, 0.849, 1.022],
   [2.235, 0.992, 0.72, 0.815, 0.969]
 ]
 const screenEnd = -0.238,
@@ -132,8 +133,8 @@ function greenhouse(m, s, detailed) {
   // The D pillar leans forward more than the hatch. Each side pane meets
   // its painted pillar on a shared curve, including in the distant mesh.
   const state = t => {
-    const a = -0.276 - 0.651 * t - 0.066 * t * t
-    const b = 1.452 + 0.414 * t + 0.054 * sin(t * PI)
+    const a = -0.186 - 0.746 * t - 0.092 * t * t
+    const b = 1.271 + 0.636 * t + 0.068 * sin(t * PI)
     return [a, b]
   }
   const glassPt = (z, t, d = 0) => windowPoint(z, s, t, d)
@@ -172,8 +173,8 @@ function greenhouse(m, s, detailed) {
     )
   }
   mullion(t => state(t)[0] + 0.019, 0.02)
-  mullion(t => 0.124 + 0.029 * t, 0.061)
-  mullion(t => 0.987 - 0.067 * t, 0.047)
+  mullion(t => 0.178 - 0.047 * t, 0.051)
+  mullion(t => 0.809 + 0.27 * t, 0.041)
   mullion(t => state(t)[1] - 0.028, 0.028)
   const rails = range(detailed ? 29 : 12)
   const edge = (t, u, out = 0) => glassPt(mix(...state(t), u), t, out)
@@ -243,9 +244,9 @@ function greenhouse(m, s, detailed) {
     }),
     deep
   )
-  roofRail(m, s, detailed)
+  roofChannel(m, s, detailed)
+  sail(m, s, state, detailed)
   if (detailed) {
-    vent(m, s, state)
     sweepers(m, s)
   }
 }
@@ -300,16 +301,16 @@ export const estate = {
   profile: panels,
   roof: cabin,
   // For wet reflections each aero option gives height, half span and distance forward of the lamps.
-  shadowWing: { wing: [2.147, 1.247, 0.53], fin: [1.821, 1, 0.29], sport: [1.52, 0.817, 0.29] },
-  bow: 0.189,
-  stern: 0.181,
+  shadowWing: { wing: [2.147, 1.247, 0.53], fin: [1.8, 0.975, 0.262], sport: [1.485, 0.793, 0.281] },
+  bow: 0.207,
+  stern: 0.164,
   square: true,
   apron,
   body,
-  spokes: cinque,
+  spokes: dieci,
   aero: kit,
   roofWing: true,
-  printHeight: 0.496,
+  printHeight: 0.525,
   decal: 'seven',
   stripes: [
     [0.141, 0.207],
@@ -326,23 +327,106 @@ function shoulder(s, z, x, d = 0.004) {
   return [s * x, profile(shape, min(x, row.w))[0] + d, z]
 }
 
+function fender(m, s, detailed, skin) {
+  // A deep wing outlet behind each front tyre. Trace the door skin so
+  // the carbon inlet frame wraps the flare without crossing the seam.
+  const frame = loft(
+    [
+      [-1.036, 0.693, -0.906, 0.722],
+      [-1.021, 0.676, -0.902, 0.705],
+      [-0.99, 0.592, -0.9, 0.631],
+      [-0.952, 0.518, -0.895, 0.532],
+      [-0.937, 0.5, -0.894, 0.499]
+    ],
+    detailed ? 3 : 1
+  )
+  const at = (z, y, d) => {
+    const { h, bottom } = section(z, s, panels)
+    return skin(z, (h - y) / (h - bottom), d)
+  }
+  const grid = frame.map(([a, b, c, d]) => {
+    const p = (t, u) => at(mix(a, c, t), mix(b, d, t), u)
+    return [
+      p(-0.04, -0.015),
+      p(0, 0.043),
+      p(0.11, 0.048),
+      p(0.24, 0.044),
+      p(0.71, 0.033),
+      p(0.83, 0.023),
+      p(0.93, 0.02),
+      p(1, 0.002),
+      p(1.03, -0.007)
+    ]
+  })
+  const layer = (finish, a, b, tint) =>
+    m.patch(
+      finish,
+      grid.map(row => row.slice(a, b + 1)),
+      tint
+    )
+  layer('weave', 0, 2)
+  layer('trim', 2, 3, steel)
+  layer('trim', 3, 5, black)
+  layer('glass', 5, 8)
+  for (const end of [grid[0], grid.at(-1)]) m.patch('weave', [end, end.map(() => end[0])])
+  if (!detailed) return
+  const badge = range(7, -1.016, -0.904).map(z => {
+    const y = 0.643 + 0.173 * (z + 1.016)
+    return [at(z, y - 0.02, 0.018), at(z, y - 0.013, 0.053), at(z, y + 0.014, 0.054), at(z, y + 0.019, 0.013)]
+  })
+  m.patch('weave', badge)
+  // A pair of angled strokes and two inset rings carry the V8 badge.
+  const stroke = (z, y, depth) => {
+    const station = -0.954 - s * (z + 0.977)
+    return at(station, 0.643 + 0.173 * (station + 1.016) + y, depth + 0.008)
+  }
+  m.patch(
+    'trim',
+    [
+      [stroke(-0.998, 0.009, 0.049), stroke(-0.992, 0.009, 0.049)],
+      [stroke(-0.985, -0.012, 0.049), stroke(-0.982, -0.012, 0.049)],
+      [stroke(-0.975, 0.009, 0.049), stroke(-0.969, 0.009, 0.049)]
+    ],
+    silver
+  )
+  for (const y of [-0.006, 0.005])
+    m.patch(
+      'trim',
+      range(8, 0, tau).map(a =>
+        [0.008, 0.004].map(r => stroke(-0.957 + 1.27 * r * cos(a), y + r * sin(a), 0.05))
+      ),
+      silver
+    )
+}
+
 function flanks(m, s, detailed) {
   const side = z => section(z, s, panels, m.trike)
   const skin = (z, v, d) => doorPoint(side(z), v, d)
-  const path = range(detailed ? 21 : 8, -0.977, 0.973)
+  // Concave lower door under a sharp return. The factory stripe
+  // follows the rocker blade and turns upward at the cooling inlet.
+  const path = range(detailed ? 28 : 12, -0.973, 0.963)
   const sill = path.map(z => {
-    const power = smoothstep(z, 0.343, 0.972)
+    const power = smoothstep(z, 0.607, 0.952)
+    const front = 1 - smoothstep(z, -0.969, -0.612)
+    const taper = smoothstep(z, -0.917, 0.759)
     const w = profile(panels, z)[0]
     const p = (dx, y) => [(w + dx) * s, y, z]
+    const fold = 0.824 + 0.019 * front - 0.028 * taper - 0.121 * power
+    const rise = 0.011 * front + 0.016 * taper + 0.065 * power
+    const press = 0.013 + taper * 0.009
     return [
-      skin(z, 0.799 - 0.176 * power, -0.006),
-      skin(z, 0.853 - 0.163 * power, 0.018),
-      p(-0.036, 0.208 + 0.119 * power),
-      p(0.002, 0.175 + 0.034 * power),
-      p(0.015, 0.168 + 0.029 * power),
-      p(0.018, 0.137),
-      p(0.007, 0.12),
-      p(-0.108, 0.117),
+      skin(z, fold - 0.044, -0.012),
+      skin(z, fold - 0.011, 0.002),
+      skin(z, fold + 0.002, 0.016),
+      skin(z, fold + 0.036, press),
+      p(-0.032, 0.217 + rise),
+      p(-0.003, 0.183 + rise * 0.82),
+      p(0.012, 0.162 + rise * 0.23),
+      p(0.031, 0.144 + rise * 0.21),
+      p(0.049, 0.133 + rise * 0.18),
+      p(0.051, 0.112),
+      p(0.042, 0.101),
+      p(-0.108, 0.112),
       p(-0.16, 0.155),
       skin(z, 0.831, 0)
     ]
@@ -353,18 +437,22 @@ function flanks(m, s, detailed) {
       sill.map(row => row.slice(i, j + 1)),
       c
     )
-  band('paint', 0, 2)
-  band('weave', 2, 4)
-  band('trim', 4, 5, steel)
-  band('weave', 5, 9)
-  for (const row of [sill[0], sill.at(-1)]) m.patch('trim', [row, row.map(() => row[8])], black)
+  band('paint', 0, 3)
+  band('paint', 3, 5)
+  band('weave', 5, 7)
+  band('trim', 7, 8, steel)
+  band('weave', 8, 13)
+  for (const row of [sill[0], sill.at(-1)]) m.patch('trim', [row, row.map(() => row[10])], black)
   m.patch(
     'stock',
-    path.map(z => {
-      const f = smoothstep(z, 0.343, 0.972)
-      return [skin(z, 0.824 - f * 0.176, 0.013), skin(z, 0.841 - f * 0.164, 0.021)]
-    })
+    sill.map(row =>
+      [3, 4].map(i => {
+        const [x, y, z] = row[i]
+        return [x + s * 0.003, y + 0.001, z]
+      })
+    )
   )
+  fender(m, s, detailed, skin)
   // The liner turns above the tyre at full compression. Its inside
   // wall shades the underside of the flared shoulder at steering lock.
   for (const axle of [-1.405, 1.41]) {
@@ -465,14 +553,6 @@ function flanks(m, s, detailed) {
     ])
     m.patch('trim', run, deep)
   }
-  m.patch(
-    'trim',
-    path.slice(1, -1).map(z => {
-      const f = smoothstep(z, 0.343, 0.972)
-      return [skin(z, 0.799 - 0.176 * f, 0.015), skin(z, 0.807 - 0.176 * f, 0.016)]
-    }),
-    deep
-  )
   // Recessed grips with brushed pulls and gasketed surrounds.
   for (const z of [-0.034, 0.748]) {
     const recess = range(16, -1, 1).map(t => {
@@ -498,50 +578,67 @@ function flanks(m, s, detailed) {
     )
     for (const row of [handle[0], handle.at(-1)]) m.patch('trim', [row, row.map(() => row[0])], steel)
   }
-  // The outer wing has a raised return that breaks clear of the rolled
-  // wheel lip. The drop from the belt is smaller at the back axle.
+  // The shoulder runs straight across the wheel crown before folding
+  // into the door. Split the rolled outer edge off the broad top face
+  // so the hard line catches a highlight while the body turns.
   for (const axle of [-1.405, 1.41]) {
     if (m.trike && axle > 0) continue
     const sweep = loft(
       [
-        [-0.477, 0.201, 0.949],
-        [-0.469, 0.374, 0.974],
-        [-0.431, 0.576, 0.995],
-        [-0.281, 0.737, 1.005],
-        [-0.125, 0.795, 1.014],
-        [0.127, 0.795, 1.014],
-        [0.291, 0.727, 1.003],
-        [0.438, 0.551, 0.995],
-        [0.457, 0.367, 0.976],
-        [0.48, 0.208, 0.942]
+        [-0.486, 0.192, -0.097, 0.044],
+        [-0.46, 0.348, -0.014, 0.075],
+        [-0.448, 0.536, 0.014, 0.095],
+        [-0.362, 0.682, 0.027, 0.098],
+        [-0.221, 0.778, 0.035, 0.096],
+        [-0.11, 0.813, 0.038, 0.078],
+        [0.117, 0.813, 0.038, 0.078],
+        [0.221, 0.779, 0.033, 0.082],
+        [0.374, 0.657, 0.026, 0.096],
+        [0.442, 0.531, 0.016, 0.09],
+        [0.46, 0.342, -0.015, 0.081],
+        [0.484, 0.191, -0.091, 0.052]
       ],
-      4
+      3
     )
-    const shoulder = sweep.map(([u, h, d]) => {
-      const z = axle + u,
-        w = profile(panels, z)[0]
-      const dir = Math.sign(u)
-      const point = (pull, rise, shift) => [s * (w * d + pull), h + rise, z + dir * shift]
+    const shell = sweep.map(([u, y, dx, r]) => {
+      const dz = Math.sign(u) * (1 - smoothstep(y, 0.4, 0.781))
+      const dy = smoothstep(y, 0.37, 0.77)
+      const at = (d, shift) => {
+        const z = axle + u + dz * shift
+        const w = profile(panels, z)[0]
+        return [s * (w + dx + d), y + dy * shift, z]
+      }
       return [
-        point(-0.042, 0.03, 0.029),
-        point(0.005, 0.021, 0.018),
-        point(0.01, -0.003, -0.005),
-        point(-0.012, -0.028, -0.033)
+        at(-0.083, r),
+        at(-0.044, r * 0.63),
+        at(-0.011, 0.018),
+        at(0, 0.004),
+        at(0.001, -0.003),
+        at(-0.013, -0.02),
+        at(-0.051, -0.026)
       ]
     })
-    m.patch('paint', shoulder)
+    m.patch(
+      'paint',
+      shell.map(row => row.slice(0, 4))
+    )
+    m.patch(
+      'paint',
+      shell.map(row => row.slice(3))
+    )
+    for (const end of [shell[0], shell.at(-1)]) m.patch('paint', [end, end.map(() => end[1])])
   }
   if (s > 0 && !m.trike) {
     const door = range(29, 0, tau)
-    const cap = (t, h, d) => skin(1.944 + 0.077 * h * cos(t), 0.14 + 0.106 * h * sin(t), d)
+    const cap = (t, h, d) => skin(1.943 + 0.068 * h * cos(t), 0.196 + 0.093 * h * sin(t), d)
     m.patch(
       'trim',
-      door.map(t => [cap(t, 1.047, 0.003), cap(t, 0.972, 0.008)]),
+      door.map(t => [cap(t, 1.059, 0.011), cap(t, 0.954, 0.011)]),
       deep
     )
     m.patch(
       'paint',
-      door.map(t => [cap(t, 0.972, 0.008), cap(t, 0.903, 0.01), cap(t, 0.4, 0.006), cap(t, 0, 0.005)])
+      door.map(t => [cap(t, 0.954, 0.011), cap(t, 0.89, 0.009), cap(t, 0.4, 0.009), cap(t, 0, 0.01)])
     )
   }
 }
@@ -570,9 +667,9 @@ function mirrors(m, s, detailed) {
   const at = (a, u, d) => {
     const t = cos(a),
       b = sin(a)
-    const x = 1.08 + 0.129 * u * t
+    const x = 1.08 + 0.132 * u * t
     const z = -0.651 + d + 0.055 * u * t
-    const y = 1.018 + 0.065 * u * b * (1 + 0.157 * t) + 0.007 * u * t
+    const y = 1.023 + 0.071 * u * b * (1 + 0.094 * t) + 0.009 * u * t
     return pt(x, y, z)
   }
   const bands = (kind, parts, c) =>
@@ -581,7 +678,7 @@ function mirrors(m, s, detailed) {
       angles.map(a => parts.map(([u, d]) => at(a, u, d))),
       c
     )
-  bands('paint', [
+  bands('weave', [
     [0, -0.149],
     [0.51, -0.138],
     [0.86, -0.109],
@@ -675,106 +772,98 @@ function bonnet(m, s, detailed) {
   }
 }
 
-// Satin aluminium bridge over a shadowed channel. Three rubber isolators
-// follow the local roof crown and carry the extrusion at the roof pillars.
-function roofRail(m, s, detailed) {
+// Flush roof channels replace luggage rails. The small blade antenna
+// straddles the central rib ahead of the spoiler.
+function roofChannel(m, s, detailed) {
   const p = (z, x, h) => crown(z, s, x / profile(cabin, z)[1], h)
-  const stations = loft(
+  const stations = range(detailed ? 22 : 8, -0.232, 1.728)
+  const seams = stations.map(z => {
+    const x = 0.614 + 0.019 * smoothstep(z, -0.17, 1.422)
+    return [
+      p(z, x - 0.018, -0.001),
+      p(z, x - 0.011, 0.004),
+      p(z, x, 0.006),
+      p(z, x + 0.022, 0.005),
+      p(z, x + 0.028, 0.003),
+      p(z, x + 0.03, -0.004)
+    ]
+  })
+  m.patch(
+    'trim',
+    seams.map(row => row.slice(0, 3)),
+    deep
+  )
+  m.patch(
+    'trim',
+    seams.map(row => row.slice(2, 4)),
+    carbon
+  )
+  m.patch(
+    'trim',
+    seams.map(row => row.slice(3)),
+    steel
+  )
+
+  const base = loft(
     [
-      [-0.102, 0.531, 0.004],
-      [-0.059, 0.532, 0.023],
-      [0.047, 0.536, 0.064],
-      [0.123, 0.538, 0.071],
-      [0.816, 0.544, 0.072],
-      [1.291, 0.547, 0.073],
-      [1.391, 0.548, 0.053],
-      [1.469, 0.547, 0.003]
+      [1.027, 0, 0.002],
+      [1.093, 0.036, 0.018],
+      [1.151, 0.042, 0.049],
+      [1.22, 0.039, 0.077],
+      [1.251, 0.034, 0.08],
+      [1.261, 0.033, 0.073],
+      [1.28, 0.027, 0.024],
+      [1.288, 0, 0.004]
     ],
     detailed ? 2 : 1
   )
-  const bar = stations.map(([z, x, h]) => [
-    p(z, x - 0.023, h - 0.03),
-    p(z, x - 0.024, h - 0.013),
-    p(z, x - 0.018, h),
-    p(z, x + 0.011, h + 0.002),
-    p(z, x + 0.023, h - 0.004),
-    p(z, x + 0.026, h - 0.025),
-    p(z, x + 0.019, h - 0.036),
-    p(z, x - 0.023, h - 0.03)
+  const fin = base.map(([z, x, h]) => [
+    p(z, 0, h),
+    p(z, x * 0.34, h * 0.91),
+    p(z, x * 0.52, h * 0.28),
+    p(z, x * 0.91, 0.011),
+    p(z, x, 0.006),
+    p(z, x, -0.003)
   ])
   m.patch(
-    'trim',
-    bar.map(row => row.slice(0, 6)),
-    silver
-  )
-  m.patch(
-    'glass',
-    bar.map(row => row.slice(5))
+    'paint',
+    fin.map(r => r.slice(0, 5))
   )
   m.patch(
     'trim',
-    stations.map(([z, x]) => [p(z, x - 0.041, 0.003), p(z, x + 0.036, 0.003)]),
-    deep
+    fin.map(r => r.slice(4)),
+    black
   )
-  if (detailed)
-    m.patch(
-      'trim',
-      stations.map(([z, x, h]) => [p(z, x + 0.023, h - 0.005), p(z, x + 0.026, h - 0.015)]),
-      alloy
-    )
-  const mounts = [
-    [-0.097, 0.164, 0.067],
-    [0.749, 0.874, 0.079],
-    [1.263, 1.458, 0.066]
-  ]
-  for (const [a, b, y] of mounts) {
-    const block = range(detailed ? 4 : 2).map(t => {
-      const z = mix(a, b, t)
-      const x = 0.532 + 0.017 * smoothstep(z, -0.06, 1.614)
-      const u =
-        y *
-        (a < 0 ? smoothstep(z, -0.123, 0.06) : a > 1 ? 1 - smoothstep(z, 1.337, 1.461) : 1) *
-        (0.425 + 0.353 * sin(t * PI))
-      return [
-        p(z, x - 0.042, -0.008),
-        p(z, x - 0.036, u * 0.61),
-        p(z, x - 0.019, u),
-        p(z, x + 0.022, u),
-        p(z, x + 0.036, u * 0.671),
-        p(z, x + 0.044, -0.007)
-      ]
-    })
-    m.patch('trim', block, deep)
-    for (const r of [block[0], block.at(-1)]) m.patch('trim', [r, r.map(() => r[0])], black)
-  }
 }
 
-function vent(m, s, state) {
-  // Three shingled extraction slots behind the quarter window. Their
-  // leading edges follow the D-pillar rather than the station axis.
-  const at = (t, u, d) => windowPoint(state(t)[1] + u, s, t, d)
-  for (let i = 0; i < 3; i++) {
-    const w = 0.083 + i * 0.069
-    const vent = range(10, 0.215 + i * 0.034, 0.668 + i * 0.035).map(t => {
-      const k = sin(PI * smoothstep(t, 0.212 + i * 0.034, 0.672 + i * 0.035))
-      const f = w + 0.057 * t * t
-      return [
-        at(t, f - 0.026 * k, 0.002),
-        at(t, f - 0.014 * k, 0.011),
-        at(t, f + 0.006 * k, 0.017),
-        at(t, f + 0.019 * k, 0.004)
-      ]
-    })
-    m.patch(
-      'trim',
-      vent.map(r => r.slice(0, 3)),
-      black
-    )
-    m.patch(
-      'weave',
-      vent.map(r => r.slice(2))
-    )
-  }
+function sail(m, s, state, detailed) {
+  const diagonal = range(detailed ? 17 : 7, 0.023, 0.883).map(t => {
+    const z = state(t)[1] + 0.011 + 0.053 * sin(PI * t)
+    const at = (u, d) => windowPoint(z + u, s, t, d)
+    const w = 0.076 - 0.051 * t
+    return [at(-0.021, -0.004), at(0, 0.006), at(0.015, 0.011), at(w, 0.011), at(w + 0.006, 0.001)]
+  })
+  m.patch(
+    'trim',
+    diagonal.map(r => r.slice(0, 3)),
+    deep
+  )
+  m.patch(
+    'stock',
+    diagonal.map(r => r.slice(2))
+  )
+  const hatch = range(detailed ? 13 : 5, 0.063, 0.913).map(t => {
+    const z = 1.71 + 0.378 * t + 0.019 * t * t
+    const tip = 0.025 + 0.09 * smoothstep(t, 0.25, 0.81)
+    const at = (u, d) => windowPoint(z + u, s, t, d)
+    return [at(-0.011, -0.005), at(0, 0.011), at(0.012, 0.018), at(tip, 0.013), at(tip + 0.014, 0.002)]
+  })
+  m.patch('glass', hatch)
+  m.patch(
+    'trim',
+    hatch.map(r => r.slice(1, 3)),
+    carbon
+  )
 }
 
 function sweepers(m, s) {

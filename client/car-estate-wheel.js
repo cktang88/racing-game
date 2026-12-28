@@ -1,105 +1,90 @@
-// The five anchors match the five lugs in the common hub. Each long
-// blade has a diamond-cut face and a return to the polished outer rim.
-// The taper runs the same way around each wheel, including on the trike.
-import { deep, steel, silver, tau } from './car-curves.js'
+// Ten bifurcated graphite spokes, with two roots for each hub bolt.
+// The turned face and satin shoulders both take custom rim colours.
+// Keep the machined lip and the warm finish on the fasteners distinct.
+import { deep, steel, carbon, tau, range } from './car-curves.js'
 
-export function cinque(m, polar, traffic) {
+export function dieci(m, polar, traffic) {
   const near = traffic === 'near'
-  for (let i = 0; i < 5; i++) {
-    const a = ((i + 0.5) * tau) / 5
-    const primary = [
-      [0.051, -0.023, -0.009, 0.245],
-      [0.078, -0.012, 0.019, 0.292],
-      [0.109, -0.006, 0.055, 0.206],
-      [0.189, 0.004, 0.121, 0.119],
-      [0.249, 0.006, 0.225, 0.135],
-      [0.284, 0.001, 0.278, 0.175]
-    ]
-    const branch = [
-      [0.058, -0.021, -0.106, 0.258],
-      [0.083, -0.012, -0.153, 0.221],
-      [0.15, 0.002, -0.211, 0.107],
-      [0.208, 0.002, -0.204, 0.088],
-      [0.266, 0.003, -0.153, 0.066],
-      [0.284, -0.002, -0.123, 0.082]
-    ]
-    for (const path of [primary, branch]) {
-      const main = path === primary
-      const rows = path.map(([r, x, turn, w]) => {
-        const at = (angle, h) => polar(x + h, r, a + turn + w * angle)
+  // Radius, face depth, branch centre and half width in radians.
+  const sections = [
+    [0.066, -0.019, 0.078, 0.081],
+    [0.101, 0.001, 0.076, 0.074],
+    [0.161, 0.008, 0.105, 0.047],
+    [0.246, 0.008, 0.142, 0.034],
+    [0.281, 0.004, 0.151, 0.041],
+    [0.29, 0.001, 0.152, 0.045]
+  ]
+  const profile = traffic && !near ? [sections[0], sections[1], sections[4]] : sections
+  for (let i = 0; i < 10; i++) {
+    const a = ((i + 0.5) * tau) / 10
+    for (const side of [-1, 1]) {
+      const blade = profile.map(([r, depth, angle, width]) => {
+        const p = (u, d) => polar(depth + d, r, a + side * (angle + width * u))
         return [
-          at(-1.092, -0.031),
-          at(-1, -0.005),
-          at(-0.886, -0.001),
-          at(main ? -0.354 : 0.04, 0.001),
-          at(main ? -0.142 : 0.218, 0.003),
-          at(0.844, 0.001),
-          at(1, -0.003),
-          at(1.085, -0.032)
+          p(-1.07, -0.025),
+          p(-1, -0.003),
+          p(-0.73, 0.001),
+          p(0.49, 0.0035),
+          p(0.73, 0.0035),
+          p(1, -0.024)
         ]
       })
-      if (traffic) {
-        const spoke = near ? rows : [rows[0], rows[3], rows[5]]
-        if (near)
-          m.rim(
-            spoke.map(r => [r[1], r[3]]),
-            main ? steel : silver,
-            main ? 0.434 : 1
-          )
+      const stripe = (i, finish, tint) =>
         m.rim(
-          spoke.map(r => [r[near ? 3 : 1], r[6]]),
-          main ? silver : steel,
-          main ? 1 : 0.712
+          blade.map(row => row.slice(i, i + 2)),
+          finish,
+          tint
         )
+      if (traffic) {
+        m.rim(
+          blade.map(r => [r[1], r[near ? 3 : 4]]),
+          0x35373d,
+          0.77
+        )
+        if (near) stripe(3, 0x91a1b2, 1)
         continue
       }
       m.patch(
         'trim',
-        rows.map(r => r.slice(0, 2)),
+        blade.map(r => r.slice(0, 2)),
         deep
       )
-      m.rim(
-        rows.map(r => r.slice(1, 4)),
-        main ? steel : silver,
-        main ? 0.521 : 1
-      )
-      m.rim(
-        rows.map(r => r.slice(3, 6)),
-        main ? silver : steel,
-        main ? 1 : 0.754
-      )
-      m.rim(
-        rows.map(r => r.slice(5, 7)),
-        0x91a1b2,
-        0.85
-      )
-      m.patch(
-        'trim',
-        rows.map(r => r.slice(6)),
-        deep
-      )
-      if (main) {
-        m.patch(
-          'trim',
-          path
-            .slice(2)
-            .map(([r, x, turn, w]) => [-0.077, 0.034].map(t => polar(x + 0.004, r, a + turn + w * t))),
-          deep
-        )
-      }
+      stripe(1, steel, 0.55)
+      stripe(2, 0x34373c, 0.81)
+      stripe(3, 0x91a1b2, 1)
+      stripe(4, carbon, 0.53)
     }
-    if (!traffic) {
-      const rim = [
-        [0.248, 0.244, 0.002],
-        [0.257, 0.306, 0.005],
-        [0.27, 0.388, 0.006],
-        [0.283, 0.429, 0.004]
+  }
+  if (traffic) return
+  // Dark barrel edge. The turned strip overhangs the rolled
+  // standard rim but leaves the tyre sidewall and grooves exposed.
+  const turned = range(44, 0, tau).map(a => [
+    polar(-0.01, 0.271, a),
+    polar(0.004, 0.276, a),
+    polar(0.006, 0.289, a),
+    polar(0.005, 0.295, a),
+    polar(-0.002, 0.296, a)
+  ])
+  m.rim(
+    turned.map(r => r.slice(0, 3)),
+    carbon,
+    0.55
+  )
+  m.rim(
+    turned.map(r => r.slice(2)),
+    0x202229,
+    0.71
+  )
+  for (let i = 0; i < 5; i++) {
+    const a = (i * tau) / 5
+    const q = range(6, 0, tau).map(t => {
+      const point = (r, x) => [
+        x,
+        0.055 * Math.sin(a) + r * Math.cos(t),
+        0.055 * Math.cos(a) + r * Math.sin(t)
       ]
-      m.rim(
-        rim.map(([r, t, x]) => [polar(x, r, a + t), polar(x, r, a + t + 0.097)]),
-        silver,
-        1
-      )
-    }
+      return [point(0.011, 0.002), point(0.01, 0.009), point(0.005, 0.009)]
+    })
+    m.patch('trim', q, 0xb07e47)
   }
 }

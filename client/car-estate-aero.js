@@ -4,137 +4,150 @@ import { deep, black, carbon, steel, silver, mix, range, loft, tau } from './car
 const { smoothstep } = MathUtils
 const { sin, cos } = Math
 
-// A bonded shoe over the top of the hatch carries the vented roof
-// spoiler. The lip clears the upper edge of the backlight.
+// The spoiler grows out of the roof and wraps around the D pillar.
+// A central lower bridge carries the stop lamp. Each raised outer
+// blade spans an open slot between the bridge and the carbon end cap.
 function visor(m, s, detailed, fin) {
-  const p = (x, y, z) => [s * x, y, z]
-  const arc = (x, up, z) => p(x, 1.464 - 0.075 * x * x + up, z - 0.031 * x * x)
-  const span = fin ? 0.833 : 0.815
-  const slots = range(detailed ? 13 : 5, 0, span)
-  const blade = slots.map(x => {
-    const tip = smoothstep(x, 0.475, span)
-    const edge = smoothstep(x, 0.701, span)
-    const w = 0.081 * tip - 0.019 * edge
-    const at = (h, z) => arc(x, h + 0.021 * edge, z + w)
+  const span = fin ? 0.827 : 0.793
+  const blade = (x, lift, z) => [s * x, 1.432 - 0.075 * x * x + lift, z - 0.046 * x * x]
+  const xs = range(detailed ? 22 : 9, 0, span)
+  const base = xs.map(x => {
+    const angle = smoothstep(x, 0.417, span)
+    const arc = smoothstep(x, 0.621, span)
+    const delta = 0.018 * angle - 0.046 * arc
+    const at = (h, z) => blade(x, h + delta, z + 0.046 * angle)
     return [
-      at(0.021, 1.726),
-      at(0.034, 1.747),
-      at(0.041, 1.789),
-      at(0.052, 1.93),
-      at(0.078, 2.009),
-      at(0.077, 2.026),
-      at(0.041, 2.027),
-      at(0.015, 2.021),
-      at(0.006, 2.002),
-      at(-0.007, 1.923),
-      at(-0.011, 1.847),
-      at(-0.003, 1.761),
-      at(0.021, 1.726)
+      at(-0.044, 1.48),
+      at(0.003, 1.543),
+      at(0.016, 1.686),
+      at(0.017, 1.884),
+      at(0.018, 1.961),
+      at(0.013, 1.985),
+      at(-0.002, 1.988),
+      at(-0.035, 1.972),
+      at(-0.052, 1.927),
+      at(-0.063, 1.808),
+      at(-0.062, 1.641),
+      at(-0.044, 1.48)
     ]
   })
-  m.patch(
-    'paint',
-    blade.map(r => r.slice(0, 5))
-  )
-  m.patch(
-    'weave',
-    blade.map(r => r.slice(4, 6))
-  )
-  m.patch(
-    'weave',
-    blade.map(r => r.slice(6, 9))
-  )
-  m.patch(
-    'trim',
-    blade.map(r => r.slice(8)),
-    deep
-  )
+  const strip = (finish, a, b, tint) =>
+    m.patch(
+      finish,
+      base.map(r => r.slice(a, b + 1)),
+      tint
+    )
+  strip('paint', 0, 3)
+  strip('weave', 3, 5)
+  strip('trim', 5, 7, carbon)
+  strip('weave', 7, 11)
+  const cap = base.at(-1)
+  m.patch('weave', [cap, cap.map(() => cap[3])])
+
+  // The centre guide is recessed below the chamfered trailing edge.
+  const brake = range(detailed ? 17 : 5, 0, 0.343)
   m.patch(
     'trim',
-    blade.map(r => r.slice(5, 7)),
-    carbon
+    brake.map(x => [
+      blade(x, 0.016, 1.983),
+      blade(x, 0.011, 1.994),
+      blade(x, -0.021, 1.994),
+      blade(x, -0.031, 1.982)
+    ]),
+    black
   )
-  const plate = blade.at(-1)
-  m.patch('weave', [plate, plate.map(() => plate[2])])
-  const outer = range(detailed ? 8 : 3, 0.494, 0.724)
-  const uprights = outer.map(x => {
-    const heel = smoothstep(x, 0.503, 0.593)
-    const toe = smoothstep(x, 0.657, 0.722)
-    const at = (h, z) => arc(x, h, z)
-    return [
-      at(-0.046, 1.591 + 0.051 * heel),
-      at(0.003, 1.661 + 0.042 * heel),
-      at(0.025, 1.784 + 0.069 * heel),
-      at(0.017, 1.938 + 0.067 * heel),
-      at(-0.056, 1.919 + 0.054 * heel),
-      at(-0.138 - 0.021 * toe, 1.813),
-      at(-0.107 - 0.023 * toe, 1.703),
-      at(-0.046, 1.591 + 0.051 * heel)
-    ]
-  })
-  m.patch(
-    'paint',
-    uprights.map(r => r.slice(0, 4))
-  )
-  m.patch(
-    'weave',
-    uprights.map(r => r.slice(3))
-  )
-  for (const row of [uprights[0], uprights.at(-1)]) m.patch('trim', [row, row.map(() => row[2])], carbon)
-  if (detailed) {
-    // Raised edge across the leading lip of the boot and two bridge
-    // vanes under the centre of the spoiler.
-    for (const x of [0.182, 0.339]) {
-      const web = [
-        arc(x, -0.051, 1.677),
-        arc(x, 0.017, 1.79),
-        arc(x, 0.003, 1.89),
-        arc(x, -0.1, 1.802),
-        arc(x, -0.081, 1.699)
-      ]
-      m.solid('weave', web, [s * 0.016, 0, 0])
-    }
-    const rim = range(16, 0, 0.689).map(x => [
-      arc(x, -0.061, 1.621),
-      arc(x, -0.023, 1.642),
-      arc(x, -0.021, 1.667),
-      arc(x, -0.08, 1.697)
-    ])
-    m.patch('trim', rim, deep)
-  }
-  const led = range(detailed ? 8 : 4, 0, 0.407).map(x => {
-    const at = (h, d) => arc(x, h + 0.0015 * smoothstep(x, 0.353, 0.402), 2.029 + d)
-    return [at(0.018, -0.002), at(0.028, 0.003), at(0.06, 0.003), at(0.066, -0.002)]
-  })
-  m.patch('trim', led, black)
   m.patch(
     'lamp',
-    range(detailed ? 10 : 4, 0, 0.391).map(x => {
-      const w = 1 - 0.64 * smoothstep(x, 0.342, 0.391)
-      return [-1, -0.51, 0, 0.51, 1].map(t => arc(x, 0.041 + 0.012 * w * t, 2.035 - 0.002 * t * t))
+    brake.map(x => {
+      const width = 0.011 * (1 - 0.716 * smoothstep(x, 0.314, 0.343))
+      return [-1, -0.55, 0, 0.55, 1].map(t => blade(x, -0.005 + t * width, 1.998 - 0.002 * t * t))
     })
   )
-  if (!detailed) return
-  // Repeating red, vermilion and aluminium witness bars on the wing.
-  for (let i = 0; i < 3; i++) {
-    const x = 0.456 + 0.036 * i
-    const marker = (x, h) => arc(x, h, 2.031 + 0.081 * smoothstep(x, 0.475, span))
-    m.patch(
-      'trim',
-      [
-        [marker(x, 0.018), marker(x + 0.022, 0.018)],
-        [marker(x + 0.026, 0.068), marker(x + 0.049, 0.068)]
-      ],
-      [0xd31a0e, 0xb32e1d, silver][i]
-    )
+  // Two short piers are the only solid material between the foils.
+  const at = (x, y, z) => {
+    const sweep = smoothstep(x, 0.279, span)
+    const toe = smoothstep(x, 0.683, span)
+    return blade(x, y + 0.018 * sweep - 0.025 * toe, z + 0.091 * sweep)
   }
+  const spanwise = range(detailed ? 11 : 5, 0.278, span)
+  const bladeProfile = spanwise.map(x => [
+    at(x, 0.036, 1.719),
+    at(x, 0.061, 1.78),
+    at(x, 0.071, 1.854),
+    at(x, 0.076, 1.977),
+    at(x, 0.071, 1.991),
+    at(x, 0.059, 1.994),
+    at(x, 0.048, 1.987),
+    at(x, 0.041, 1.906),
+    at(x, 0.033, 1.745),
+    at(x, 0.036, 1.719)
+  ])
+  m.patch(
+    'weave',
+    bladeProfile.map(r => r.slice(0, 4))
+  )
+  m.patch(
+    'trim',
+    bladeProfile.map(r => r.slice(3, 6)),
+    carbon
+  )
+  m.patch(
+    'weave',
+    bladeProfile.map(r => r.slice(5))
+  )
+  for (const end of [bladeProfile[0], bladeProfile.at(-1)]) m.patch('weave', [end, end.map(() => end[0])])
+  for (const [a, b] of [
+    [0.278, 0.357],
+    [span - 0.081, span]
+  ]) {
+    const pier = range(detailed ? 4 : 2, a, b).map(x => [
+      at(x, -0.052, 1.612),
+      at(x, 0.02, 1.676),
+      at(x, 0.058, 1.776),
+      at(x, 0.053, 1.941),
+      at(x, 0.041, 1.982),
+      at(x, -0.026, 1.968),
+      at(x, -0.064, 1.903),
+      at(x, -0.089, 1.788),
+      at(x, -0.052, 1.612)
+    ])
+    m.patch(
+      'paint',
+      pier.map(r => r.slice(0, 3))
+    )
+    m.patch(
+      'weave',
+      pier.map(r => r.slice(2))
+    )
+    for (const end of [pier[0], pier.at(-1)]) m.patch('trim', [end, end.map(() => end[2])], deep)
+  }
+  // Diagonal support follows the change in pitch behind the roof bow.
+  const shoulder = range(detailed ? 5 : 2, 0.602, 0.747).map(x => [
+    blade(x, -0.111, 1.518),
+    blade(x, -0.009, 1.516),
+    blade(x, 0.02, 1.768),
+    blade(x, -0.016, 1.936),
+    blade(x, -0.119, 1.922),
+    blade(x, -0.173, 1.853),
+    blade(x, -0.121, 1.678),
+    blade(x, -0.111, 1.518)
+  ])
+  m.patch(
+    'paint',
+    shoulder.map(r => r.slice(0, 3))
+  )
+  m.patch(
+    'weave',
+    shoulder.map(r => r.slice(2))
+  )
+  for (const end of [shoulder[0], shoulder.at(-1)]) m.patch('trim', [end, end.map(() => end[2])], deep)
 }
 
 function paddle(m, s, detailed, fin) {
   // The side faces are cast carbon with a polished toe. The long option
   // carries swept stabilisers, lit from the rear and pierced by two bolts.
   const angle = fin ? 0.416 : 0.259
-  const point = (z, y, w) => [s * (0.73 + 0.136 * (z - 1.519) + angle * (y - 1.45) + w), y, z]
+  const point = (z, y, w) => [s * (0.705 + 0.148 * (z - 1.519) + angle * (y - 1.45) + w), y - 0.027, z]
   const outline = fin
     ? [
         [1.451, 1.39],
@@ -151,17 +164,17 @@ function paddle(m, s, detailed, fin) {
         [1.451, 1.39]
       ]
     : [
-        [1.651, 1.376],
-        [1.693, 1.414],
+        [1.51, 1.39],
+        [1.55, 1.438],
         [1.828, 1.463],
-        [1.984, 1.53],
-        [2.063, 1.568],
-        [2.088, 1.557],
-        [2.095, 1.492],
-        [2.067, 1.424],
+        [1.984, 1.492],
+        [2.032, 1.51],
+        [2.061, 1.506],
+        [2.062, 1.48],
+        [2.012, 1.421],
         [1.831, 1.352],
-        [1.707, 1.348],
-        [1.651, 1.376]
+        [1.643, 1.34],
+        [1.51, 1.39]
       ]
   const loop = detailed ? loft(outline, 3) : outline
   const center = [fin ? 1.963 : 1.899, fin ? 1.502 : 1.434]
@@ -195,7 +208,7 @@ function paddle(m, s, detailed, fin) {
     const qs = range(10, 0, tau)
     for (const [z, y] of [
       [1.799, 1.407],
-      [2.015, 1.478]
+      [1.999, 1.471]
     ]) {
       const dial = (r, w) => qs.map(t => point(z + r * cos(t), y + r * sin(t), w))
       m.patch('trim', [dial(0.018, 0.003), dial(0.016, 0.021), dial(0.014, 0.024), dial(0.009, 0.023)], steel)

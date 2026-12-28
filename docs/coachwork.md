@@ -16,3 +16,9 @@ The [GT3 RS](https://www.porsche.com/international/models/911/911-gt3-rs/911-gt3
 | [Bumper at racing height](https://a.storyblok.com/f/322327/1700x1300/1875d1c17e/cz23v20ox0007-911-gt3-rs-rear.jpg) | The dark part of the bumper gives the tail lamps and the painted deck distinct edges. | The light strip, cooling grille and lower diffuser occupy three different heights. |
 
 The first lamp trial cut across the bottom of both lenses. The next exposed a crease where two painted surfaces crossed. The [finished front skin](../client/car-vespro-front.js) removes the original cells under each opening, uses the perimeter points again and shares normals across the joint. [Ray tests](../test/vespro.test.js) cover both levels of detail, including the ducts, lights, glass, rear seats and connection to the engine cover.
+
+## Brina RS
+
+Follow the crease from the front wing over both door handles. On the way past you can pick out a vent in the wing, its V8 bridge, a projecting sill and a second shoulder over the rear wheel. The view from behind shows why the roofline stays high. Two vanes sit over the glass on separate struts with daylight under both, and a red stop lamp spans the middle.
+
+The [Audi and ABT study sheet](brina-refs.md) pairs the reference angles with details to check on the [body](../client/car-estate.js), [roof](../client/car-estate-aero.js) and [tail](../client/car-estate-tail.js). [Geometry tests](../test/brina.test.js) check the spoiler slots, rolled exhaust tips and wheel hardware.
