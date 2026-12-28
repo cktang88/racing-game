@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { signSheet, type } from './nami-graphics.js'
+import { signHeight, signSheet, type } from './nami-graphics.js'
 
 function sheet(w, h, draw, repeat = false) {
   const canvas = document.createElement('canvas')
@@ -374,7 +374,7 @@ export function harborMaps() {
     grain: sheet(256, 256, grain, true),
     cargo: sheet(2048, 1024, cargo),
     city: sheet(1024, 1024, city, true),
-    signs: sheet(2048, 2048, signSheet),
+    signs: sheet(2048, signHeight, signSheet),
     shop: sheet(1024, 1024, shop),
     flare: sheet(128, 128, flare),
     reflection: sheet(128, 256, reflection, true)

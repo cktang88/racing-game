@@ -1,3 +1,4 @@
+import { steam } from './nami-steam.js'
 import { nightWheel, lanternTower, interchange } from './nami-landmarks.js'
 import { skyline, residential } from './nami-city.js'
 import { onQuay, quay } from './nami-quay.js'
@@ -236,14 +237,17 @@ export function addNami(group, track, source) {
   }
   port(b, clear, rand)
   skyline(b, rand, clear)
-  residential(b, track, rand, clear)
+  const sources = []
+  residential(b, track, rand, clear, sources)
   lanternTower(b)
   interchange(b, clear)
   const move = nightWheel(group, b)
   const lighting = b.finish()
+  const rise = steam(group, sources)
   spill.bake(group)
   return (t, dt, camera) => {
     move(t)
     lighting(t, camera)
+    rise(t, camera)
   }
 }

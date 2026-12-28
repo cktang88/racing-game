@@ -18,7 +18,7 @@ addNami(scene, track, (p, color, radius, gain) => {
   if (onQuay(p[0], p[2], -10)) lights.push([...p, color, radius, gain])
 })
 for (const mesh of scene.children) {
-  if (!/Viaduct steel|East quay steel|cargo|Harbour lights steel/.test(mesh.name)) continue
+  if (!/Viaduct steel|East quay steel|Aquarium steel|cargo|Harbour lights steel/.test(mesh.name)) continue
   const pos = mesh.geometry.attributes.position
   const indices = mesh.geometry.index.array
   for (let i = 0; i < indices.length; i += 3) {

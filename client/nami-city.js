@@ -1,3 +1,8 @@
+import { market } from './nami-market.js'
+import { stage } from './nami-stage.js'
+import { moonLane } from './nami-moon.js'
+import { lanternCarp } from './nami-lantern.js'
+import { aquarium } from './nami-aquarium.js'
 import { at, frame } from './nami-batch.js'
 import { signUV, tile } from './nami-graphics.js'
 
@@ -365,7 +370,7 @@ export function billboard(b, p, heading, w, design) {
   halo(f(0, 0.28, 0.68), w * 1.32, h * 1.64, light, heading, 0.29)
 }
 
-export function residential(b, track, rand, clear) {
+export function residential(b, track, rand, clear, sources) {
   let id = 0
   const add = (start, end, side, shop, route = 0) => {
     let lastWire,
@@ -391,18 +396,17 @@ export function residential(b, track, rand, clear) {
       s += (w + 1.66) / path
     }
   }
-  b.zone('Fish market', true)
-  add(557, 656, -1, true)
-  add(564, 654, 1, false)
-  add(661, 692, -1, true)
+  aquarium(b, track)
   b.zone('Moon Lane', true)
-  add(780, 927, -1, true)
-  add(978, 1082, -1, true)
-  add(869, 1063, 1, true)
-  billboard(b, at(track, 843, 22, 10.1), track.sample(843).heading + 0.77, 25, 'koi')
-  billboard(b, at(track, 958, -22, 9.31), track.sample(958).heading - 0.73, 17, 'album')
+  add(780, 824, -1, true)
+  moonLane(b, track)
+  add(920, 942, -1, true)
+  add(1024, 1070, -1, false)
+  add(916, 995, 1, true)
+  lanternCarp(b, track)
+  stage(b, track)
   b.zone('Pier town', true)
-  add(1082, 1186, 1, false)
+  market(b, track, sources)
   add(1219, 1304, 1, true)
   add(1320, 1387, -1, false)
   add(1453, 1493, -1, true)

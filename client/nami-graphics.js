@@ -1,10 +1,21 @@
+import { nightGlass } from './nami-nightglass.js'
+
 // Original sign shop for the harbour. All graphics are painted once at load.
 // Atlas rectangles use top-left pixel coordinates. The small UV insets guard
 // against bleed when the view is oblique and the sampler uses a coarse mip.
 export function tile([x, y, w, h], size = 2048, height = size) {
   return [(x + 2) / size, 1 - (y + h - 2) / height, (x + w - 2) / size, 1 - (y + 2) / height]
 }
+export const signHeight = 2816
 export const boards = {
+  aquarium: [0, 2048, 1024, 512],
+  tide: [1024, 2048, 832, 180],
+  curtain: [1024, 2228, 832, 332],
+  lantern: [1856, 2048, 192, 288],
+  playbill: [1856, 2336, 192, 224],
+  lightwell: [0, 2560, 1024, 256],
+  shoji: [1024, 2560, 512, 256],
+  noren: [1536, 2560, 512, 256],
   bridge: [0, 0, 1024, 256],
   port: [1024, 0, 512, 256],
   market: [1536, 0, 512, 256],
@@ -29,7 +40,7 @@ const strips = [
 ]
 for (let i = 0; i < tall.length; i++) boards['blade' + i] = [i * 256, 256, 256, 768]
 for (let i = 0; i < strips.length; i++) boards['shop' + i] = [i * 512, 1024, 512, 256]
-export const signUV = name => tile(boards[name])
+export const signUV = name => tile(boards[name], 2048, signHeight)
 
 export function type(c, text, x, y, size, color, width, serif = false, weight = 900) {
   const font = serif
@@ -178,7 +189,7 @@ function vinyl(c) {
   type(c, 'FM  84.7', 368, 649, 110, '#fffbe4', 565)
   type(c, 'MIDNIGHT  •  NAMI RADIO', 370, 733, 37, '#ffbadd', 681)
 }
-export function signSheet(c) {
+export function signSheet(c, rand) {
   function card(name, draw) {
     const [x, y, w, h] = boards[name]
     c.save()
@@ -186,7 +197,7 @@ export function signSheet(c) {
     c.beginPath()
     c.rect(0, 0, w, h)
     c.clip()
-    draw()
+    draw(c)
     // Fine pixel rows and a glass highlight remain visible near the bridge.
     const gloss = c.createLinearGradient(0, 0, 0, h)
     gloss.addColorStop(0, '#ffffff24')
@@ -253,4 +264,5 @@ export function signSheet(c) {
   )
   card('koi', () => koi(c))
   card('album', () => vinyl(c))
+  nightGlass(card, rand, type)
 }

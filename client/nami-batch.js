@@ -157,6 +157,7 @@ export function shipyard(group) {
     flat: lit(null),
     city: lit(sheets.city),
     signs: lit(sheets.signs),
+    paper: lit(sheets.signs),
     shop: lit(sheets.shop),
     flare: wash(sheets.flare),
     reflection: wash(sheets.reflection)
