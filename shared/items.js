@@ -211,15 +211,21 @@ function use(race, car, type, track, notify) {
     default:
       launch(race, car, track, type)
   }
-  onUse(race, car, type, notify, track)
 }
 
 // Resolve defensive choices on the same tick ahead of area attacks,
 // regardless of the player's grid slot.
 export function useItems(race, requests, notify, track) {
+  const originals = []
   for (const use of requests) if (use.item !== 'pulse') useItem(use)
   for (const use of requests) if (use.item === 'pulse') useItem(use)
-  function useItem({ car, item }) {
+  // All spenders now have an empty slot. A borrowed item still takes
+  // effect, but cannot be copied again by anyone in the field.
+  if (originals.length) onUse(race, originals, notify, track)
+  function useItem(request) {
+    const { car, item } = request
+    if (!car.borrowed) originals.push(request)
+    car.borrowed = false
     use(race, car, item, track, notify)
   }
 }

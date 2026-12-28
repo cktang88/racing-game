@@ -231,26 +231,27 @@ export function onAttack(attacker, notify) {
   if (attacker.power === 'sting') trigger(attacker, notify)
 }
 
-export function onUse(race, car, item, notify, track) {
-  if (car.borrowed) {
-    car.borrowed = false
-    return
-  }
-  // A copied item cannot be copied again by the original driver or a third car.
+export function onUse(race, originals, notify, track) {
   for (const rival of race.cars) {
-    if (
-      rival.power !== 'mimic' ||
-      rival === car ||
-      rival.item ||
-      rival.route !== car.route ||
-      rival.finish !== null
-    )
-      continue
-    const ds = track.gap(rival.s - car.s) * (car.route ? track.sample(car.s, 0, car.route).rate : 1)
-    if (ds * ds + (rival.x - car.x) ** 2 <= 20 ** 2 && trigger(rival, notify)) {
-      rival.item = item
+    if (rival.power !== 'mimic' || rival.item || rival.finish !== null || rival.powerCooldown > 0) continue
+    // One copy per driver, from the nearest source. Break exact ties by
+    // immutable driver ID so a rematch or lobby order cannot pick the item.
+    let best = null
+    let nearest = 20 ** 2
+    for (const request of originals) {
+      const { car } = request
+      if (car === rival || car.route !== rival.route) continue
+      const ds = track.gap(rival.s - car.s) * (car.route ? track.sample(car.s, 0, car.route).rate : 1)
+      const distance = ds * ds + (rival.x - car.x) ** 2
+      if (distance < nearest || (distance === nearest && (!best || car.id < best.car.id))) {
+        best = request
+        nearest = distance
+      }
+    }
+    if (best && trigger(rival, notify)) {
+      rival.item = best.item
       rival.borrowed = true
-      recordEvent(race, 'pickup', rival, item)
+      recordEvent(race, 'pickup', rival, best.item)
     }
   }
 }

@@ -92,7 +92,7 @@ test('Copycat, Sentinel and Skyhook report only the earned charge that fits', ()
     me.boost = 96
     const events = []
     const notify = (_, e) => events.push(e)
-    if (power === 'mimic') onUse(race, other, 'pulse', notify, TRACKS.lido)
+    if (power === 'mimic') onUse(race, [{ car: other, item: 'pulse' }], notify, TRACKS.lido)
     if (power === 'aegis') {
       onPickup(me, notify)
       onPickup(me, notify)
