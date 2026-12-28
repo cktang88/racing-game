@@ -150,7 +150,9 @@ const [luca, nova, jett, remi, sol, kira, enzo, aya] = RIVALS
 // caps apply to cruising speed in grid order. All are at or below 100%.
 // No limit ever depends on position, elapsed race progress or human speed.
 const groups = {
-  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.934, 0.819, 0.936, 0.855, 0.881, 0.858, 0.831] },
+  // Remi, Kira and Enzo stay within reach while newcomers learn the
+  // controls. Nova, Jett, Sol and Aya still contest the front of the grid.
+  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.934, 0.819, 0.833, 0.855, 0.763, 0.733, 0.831] },
   sport: { skill: 1, interval: 0.155, pace: [0.966, 0.976, 0.862, 0.942, 0.895, 0.887, 0.934, 0.898] },
   pro: { skill: 2, interval: 0.105, pace: [0.984, 0.99, 0.911, 0.98, 0.941, 0.969, 0.957, 0.939] },
   legend: { skill: 3, interval: 0.073, pace: [1, 1, 0.948, 1, 0.976, 1, 0.986, 0.976] }
