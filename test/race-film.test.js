@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { ITEMS } from '../shared/items.js'
 import { raceFilm } from '../client/race-film.js'
 import { soloRace } from '../client/solo.js'
 import { createRace, DT, stepRace } from '../shared/sim.js'
@@ -146,7 +147,7 @@ test('a full six-minute recording is bounded and seeking backward works over pag
     film.record(race)
   }
   assert.equal(film.samples, RACE_LIMIT * 20 + 1)
-  assert.ok(film.carBytes < 9 * 1024 ** 2)
+  assert.ok(film.carBytes < 3 * 1024 ** 2)
   for (let t = RACE_LIMIT; t > 0; t -= 0.731) close(film.read(t).cars[0].s, t * 40)
 })
 
@@ -225,4 +226,52 @@ test('the same clock drives animated landmarks on the grid, live and after a rep
   film.record(race)
   assert.equal(sceneTime(race, 37, 1 / 60), sceneTime(film.read(36.25), 301, 1 / 30))
   assert.equal(sceneTime(film.read(0), 312, 1 / 30), 3)
+})
+
+test('packed flags, items and all simultaneous effects survive arbitrary seeks across page boundaries', () => {
+  assert.deepEqual(carValues.slice(0, 12), [
+    's',
+    'x',
+    'v',
+    'vx',
+    'yaw',
+    'yawRate',
+    'lat',
+    'long',
+    'steer',
+    'boost',
+    'rank',
+    'route'
+  ])
+  assert.ok(carFlags.length + 10 <= 24)
+  assert.ok(carValues.length - 12 + 1 <= 24)
+  assert.ok(Object.keys(ITEMS).length < 16)
+  for (const track of Object.values(TRACKS)) assert.ok(track.cuts.every(c => c.route <= 3))
+  const race = createRace([], 'lido')
+  const film = raceFilm(race)
+  const names = [null, ...Object.keys(ITEMS)]
+  const apply = (c, t, n) => {
+    const index = t * 8 + n
+    c.item = names[index % names.length]
+    c.rank = 8 - n
+    for (const [k, name] of carFlags.entries()) c[name] = t % 3 === 0 || (index & (1 << k)) !== 0
+    for (const [k, name] of carValues.slice(12).entries())
+      c[name] = t % 3 === 0 || (index + n * k) % 5 === 0 ? (index + k) / 4 : 0
+    c.tireS = n % 3 === 0 ? 0 : n % 3 === 1 ? null : -t
+  }
+  for (let t = 1; t <= 500; ++t) {
+    race.time = t / 20
+    race.cars.forEach((c, n) => apply(c, t, n))
+    film.record(race)
+  }
+  for (let j = 0; j < 500; ++j) {
+    const t = 1 + ((j * 117) % 500)
+    const cars = film.read(t / 20).cars
+    for (let n = 0; n < 8; ++n) {
+      const expected = {}
+      apply(expected, t, n)
+      for (const key of Object.keys(expected))
+        assert.equal(cars[n][key], expected[key], key + ' at ' + t + ' / ' + n)
+    }
+  }
 })

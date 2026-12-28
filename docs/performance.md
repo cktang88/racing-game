@@ -118,3 +118,27 @@ Twelve warmed frames per course on Chromium 156 at 658 × 394 in software WebGL,
 | Costa Lido | 225.5 | 263,213 | 9.95 → 11.75 | 448.7 → 480.35 |
 | Caldera | 251 | 357,003 | 11.1 → 12.3 | 809.95 → 730.0 |
 | Nami | 242 | 291,808 | 16.35 → 11.75 | 708.3 → 698.5 |
+
+## December 28 · 11:00 UTC · replay, road uploads and Nami
+
+Each 20 Hz replay frame stores every car independently. One word holds the 13 flags, item, rank and branch, another word marks active effects. The ten continuous values stay at their previous precision. The storage pages are 32 KiB. An arbitrary jump reads only two frames. The table measures car data only, excluding the recording's event list, projectiles, frame directory and JavaScript objects.
+
+Run `node scripts/film-perf.mjs /path/to/bf3f326 .` on Node 22.19 or newer to compare with the prior format. Each circuit runs to the six-minute limit, including the cars rolling out after their finishes. All 64,803 comparisons at 60 Hz agreed on car states, items on the road, obstacles and projectiles. Event histories also matched. Seven alternating warmed blocks reported these median main-thread costs per eight-car snapshot or interpolated frame.
+
+| Course | Car bytes before → after | Record µs | Replay µs |
+| --- | ---: | ---: | ---: |
+| Costa Lido | 8,171,520 → 3,080,192 | 16.63 → 16.09 | 9.61 → 6.82 |
+| Caldera Run | 8,171,520 → 3,145,728 | 16.07 → 15.55 | 9.58 → 6.85 |
+| Nami Crossing | 8,171,520 → 3,112,960 | 18.49 → 16.11 | 10.34 → 7.56 |
+
+The scenery and road cullers now keep the unchanged part of an index buffer on the GPU. Complete camera traces reduced road index transfers by 48.6% on Lido, 43.0% on Caldera and 42.0% on Nami. Scenery saved 42.9%, 45.0% and 18.7% respectively. Nami also groups matching surfaces across districts. In a separate nine-position harbour test with seven nearby opponents, total index writes went from 9,974,664 to 9,078,216 bytes on WebGL and 15,905,512 to 14,658,880 on WebGPU. The latter includes initial creation. All 16,829,484 indices read back from active ranges matched the corresponding CPU data. Image differences were concentrated in lamps, bridge trim, brake smoke and signs.
+
+Latest warmed scene sample in software WebGL, Chromium 156, 658 × 394, 12 exposures. The camera, ramps and wheels have also changed since 09:00. These numbers characterize the current scene. The index comparisons above use matched geometry.
+
+| Course | Calls | Triangles | Submit ms | Synchronous completion ms |
+| --- | ---: | ---: | ---: | ---: |
+| Costa Lido | 229 | 265,498 | 8.90 | 378.7 |
+| Caldera Run | 254 | 359,084 | 11.05 | 727.7 |
+| Nami Crossing | 236 | 295,907 | 11.25 | 636.2 |
+
+The server's median tick cost ranged from 15.78 to 24.43 µs across nine workloads. Client prediction measured 75.5–88.6 µs per frame at 120 ms round trip with every eighth packet omitted. A separate eight-client loopback run measured 50.0 ms mean interval, 75.6 ms p99 and a longest gap of 93.5 ms across 1,600 intervals. The shared-loop repeat had a 163.7 ms maximum. See `scripts/authority-perf.mjs`, `scripts/prediction-perf.mjs` and `npm run test:network -- --isolated`. Loopback timings exclude internet transit.

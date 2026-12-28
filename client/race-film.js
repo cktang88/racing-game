@@ -3,46 +3,58 @@ import { ITEMS } from '../shared/items.js'
 import { CUT_CENTER, trackFor } from '../shared/track.js'
 import { RACE_LIMIT } from '../shared/tuning.js'
 
-// The client keeps just this heat, in memory. Use the same channels as
-// network snapshots. A two-minute head start after reconnect needs no
-// dummy frames, and an eight-car, six-minute race uses <9 MiB of car data.
-const pageSize = 128
-const stride = 3 + carValues.length
+// One heat in memory. Each frame is independently seekable, even after
+// a connection interruption. Pages contain whole frames, so a six-minute
+// grid never needs a large contiguous allocation or a growing buffer copy.
+const pageSize = 8192 // 32 KiB
 const items = [null, ...Object.keys(ITEMS)]
 const period = 1 / 20
 const eps = 1e-7
 const interpolate = (a, b, u) => a + (b - a) * u
-const smooth = new Set([
-  'v',
-  'vx',
-  'yaw',
-  'yawRate',
-  'lat',
-  'long',
-  'steer',
-  'boost',
-  'vy',
-  'lift',
-  'tilt',
-  'air',
-  'wake',
-  'driftTime',
-  'meter'
-])
-const tween = carValues.map(key => smooth.has(key))
-const slot = key => 3 + carValues.indexOf(key)
-const station = slot('s')
-const lane = slot('x')
-const route = slot('route')
-const rank = slot('rank')
+// A typical car has 10 continuous values and just two active effects.
+// A 23-bit tag (13 flags, 4 item, 4 rank, 2 route) fits exactly in a
+// float. A second mask describes which optional values follow the pose.
+// Keep all original float precision and store finish times separately.
+const itemShift = carFlags.length
+const rankShift = itemShift + 4
+const routeShift = rankShift + 4
+// rank + route move from the dense prefix into the tag. Header words
+// take their place, keeping the prefix length unchanged.
+const dense = 12
+const optional = carValues.slice(dense)
+const tire = 1 << optional.length
+const maxWords = dense + optional.length + 1
+const tween = optional.map(key => ['vy', 'lift', 'tilt', 'air', 'wake', 'driftTime', 'meter'].includes(key))
 
-function store(target, i, c) {
-  let bits = 0
+function store(a, i, c) {
+  let bits = (items.indexOf(c.item) << itemShift) | (c.rank << rankShift) | (c.route << routeShift)
   for (let j = 0; j < carFlags.length; ++j) if (c[carFlags[j]]) bits |= 1 << j
-  target[i] = bits
-  target[i + 1] = items.indexOf(c.item)
-  target[i + 2] = c.tireS ?? NaN
-  for (let j = 0; j < carValues.length; ++j) target[i + 3 + j] = c[carValues[j]]
+  a[i] = bits
+  a[i + 2] = c.s
+  a[i + 3] = c.x
+  a[i + 4] = c.v
+  a[i + 5] = c.vx
+  a[i + 6] = c.yaw
+  a[i + 7] = c.yawRate
+  a[i + 8] = c.lat
+  a[i + 9] = c.long
+  a[i + 10] = c.steer
+  a[i + 11] = c.boost
+  let mask = 0,
+    at = i + dense
+  for (let k = 0; k < optional.length; k++) {
+    const v = c[optional[k]]
+    if (v !== 0) {
+      mask |= 1 << k
+      a[at++] = v
+    }
+  }
+  if (c.tireS != null) {
+    mask |= tire
+    a[at++] = c.tireS
+  }
+  a[i + 1] = mask
+  return at
 }
 
 // The side road and the through lane use different lateral origins.
@@ -61,15 +73,44 @@ function position(out, track, s, x, r, nextS, nextX, nextR, u) {
   out.x = mainX - (out.route ? origin : 0)
 }
 
-function restore(c, track, a, i, b, j, u) {
-  for (let k = 0; k < carFlags.length; ++k) c[carFlags[k]] = !!(a[i] & (1 << k))
-  c.item = items[a[i + 1]] ?? null
-  c.tireS = Number.isNaN(a[i + 2]) ? null : a[i + 2]
-  for (let k = 0; k < carValues.length; ++k) {
-    const v = a[i + 3 + k]
-    c[carValues[k]] = tween[k] ? interpolate(v, b[j + 3 + k], u) : v
+function restore(c, track, a, i, b, j, u, crossing) {
+  const bits = a[i],
+    next = b[j]
+  for (let k = 0; k < carFlags.length; ++k) c[carFlags[k]] = !!(bits & (1 << k))
+  c.item = items[(bits >> itemShift) & 15] ?? null
+  c.rank = ((crossing ? next : bits) >> rankShift) & 15
+  position(c, track, a[i + 2], a[i + 3], bits >> routeShift, b[j + 2], b[j + 3], next >> routeShift, u)
+  c.v = interpolate(a[i + 4], b[j + 4], u)
+  c.vx = interpolate(a[i + 5], b[j + 5], u)
+  c.yaw = interpolate(a[i + 6], b[j + 6], u)
+  c.yawRate = interpolate(a[i + 7], b[j + 7], u)
+  c.lat = interpolate(a[i + 8], b[j + 8], u)
+  c.long = interpolate(a[i + 9], b[j + 9], u)
+  c.steer = interpolate(a[i + 10], b[j + 10], u)
+  c.boost = interpolate(a[i + 11], b[j + 11], u)
+  const before = a[i + 1],
+    after = b[j + 1]
+  i += dense
+  j += dense
+  for (let k = 0; k < optional.length; k++) {
+    const flag = 1 << k
+    const v = before & flag ? a[i++] : 0
+    const w = after & flag ? b[j++] : 0
+    c[optional[k]] = tween[k] ? interpolate(v, w, u) : v
   }
-  position(c, track, a[i + station], a[i + lane], a[i + route], b[j + station], b[j + lane], b[j + route], u)
+  c.tireS = before & tire ? a[i] : null
+}
+
+// Count payload words without searching for a terminator. Each bit in
+// the mask denotes one stored float, including a possible zero tireS.
+function following(page, i) {
+  let mask = page[i + 1]
+  i += dense
+  while (mask) {
+    mask &= mask - 1
+    i++
+  }
+  return i
 }
 
 function mask(list) {
@@ -95,7 +136,7 @@ export function raceFilm(grid) {
   race.events = []
   race.projectiles = []
   const track = trackFor(grid.track)
-  const width = stride * grid.cars.length
+  const width = maxWords * grid.cars.length
   const finishes = []
   const frames = [],
     events = [],
@@ -103,15 +144,21 @@ export function raceFilm(grid) {
   const start = grid.time
   const carIndex = id => race.cars.findIndex(c => c.id === id)
   let page,
+    cursor = pageSize,
+    bytes = 0,
     lastId = 0,
     end = -Infinity
   function record(frame, force = false) {
     const time = Math.min(RACE_LIMIT, frame.time)
     if (time <= end + eps || (!force && time < end + period - eps)) return
-    const offset = (frames.length % pageSize) * width
-    if (!offset) page = new Float32Array(width * pageSize)
+    if (cursor + width > pageSize) {
+      page = new Float32Array(pageSize)
+      bytes += page.byteLength
+      cursor = 0
+    }
+    const offset = cursor
     for (let i = 0; i < frame.cars.length; ++i) {
-      store(page, offset + i * stride, frame.cars[i])
+      cursor = store(page, cursor, frame.cars[i])
       if (frame.cars[i].finish != null) finishes[i] = frame.cars[i].finish
     }
     if (frames.length && time - end > 0.32) gaps.push({ from: end, to: time })
@@ -164,15 +211,16 @@ export function raceFilm(grid) {
     // Switch the classification as a unit as soon as a car crosses. Two
     // drivers can finish a few milliseconds apart inside one 50 ms sample.
     const crossing = finishes.some(t => t > left.time + eps && t <= time + eps)
+    let i = left.offset,
+      j = right.offset
     for (let n = 0; n < race.cars.length; ++n) {
-      const i = left.offset + n * stride,
-        j = right.offset + n * stride
       const swap = right.swaps & (1 << n)
       const c = race.cars[n]
-      restore(c, track, a, i, b, j, swap ? 0 : u)
+      restore(c, track, a, i, b, j, swap ? 0 : u, crossing)
       // Keep the official sub-tick result precise enough for photo finishes.
       c.finish = finishes[n] <= time + eps ? finishes[n] : null
-      if (crossing) c.rank = b[j + rank]
+      i = following(a, i)
+      j = following(b, j)
     }
     for (const p of race.pickups) p.cooldown = left.hidden & (1 << p.id) ? 1 : 0
     for (const p of race.obstacles) p.cooldown = left.cleared & (1 << p.id) ? 1 : 0
@@ -203,7 +251,7 @@ export function raceFilm(grid) {
       return frames.length
     },
     get carBytes() {
-      return Math.ceil(frames.length / pageSize) * page.byteLength
+      return bytes
     }
   }
 }
