@@ -186,6 +186,24 @@ function release(detail, t, played) {
   return parts
 }
 
+// Some field recordings arrive strongly biased toward one microphone.
+// Pull just those cuts inward once, before any voices share the buffer.
+// The mid channel (and therefore a mono fold-down) stays untouched.
+function centre(decoded) {
+  if (decoded.numberOfChannels !== 2) return
+  const left = decoded.getChannelData(0)
+  const right = decoded.getChannelData(1)
+  for (const [name, width] of Object.entries({ catch: 0.22, reverse: 0.22, arc: 0.35, combustion: 0.55 })) {
+    const [start, length] = samples[name]
+    const end = Math.min(left.length, Math.round((start + length) * decoded.sampleRate))
+    for (let i = Math.round(start * decoded.sampleRate); i < end; i++) {
+      const cross = (left[i] - right[i]) * 0.5 * (1 - width)
+      left[i] -= cross
+      right[i] += cross
+    }
+  }
+}
+
 export function cueBank(ctx, master, load = () => fetch(asset('/Paddock.mp3'))) {
   let buffer
   const active = new Set()
@@ -197,6 +215,7 @@ export function cueBank(ctx, master, load = () => fetch(asset('/Paddock.mp3'))) 
     .then(r => r.arrayBuffer())
     .then(raw => ctx.decodeAudioData(raw))
     .then(decoded => {
+      centre(decoded)
       buffer = decoded
     })
     .catch(() => {})

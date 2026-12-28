@@ -288,6 +288,37 @@ test('contact clips have distinct material responses, quiet tails and headroom',
   }
 })
 
+// Two Butterworth sections approximate the passband of a small speaker.
+// Compare the first strike and rebound to the original full-range signal.
+function biquad(data, rate, hz, highpass) {
+  const k = Math.tan((Math.PI * hz) / rate)
+  const norm = 1 / (1 + Math.SQRT2 * k + k * k)
+  const b0 = highpass ? norm : k * k * norm
+  const b1 = highpass ? -2 * b0 : 2 * b0
+  const a1 = 2 * (k * k - 1) * norm
+  const a2 = (1 - Math.SQRT2 * k + k * k) * norm
+  let z1 = 0,
+    z2 = 0
+  return Float64Array.from(data, x => {
+    const y = b0 * x + z1
+    z1 = b1 * x - a1 * y + z2
+    z2 = b0 * x - a2 * y
+    return y
+  })
+}
+
+test('tire and barrel strikes retain a midrange knock on small speakers', () => {
+  const energy = data => data.reduce((sum, x) => sum + x * x, 0)
+  for (const rate of [44100, 48000]) {
+    for (const material of ['tire', 'barrel']) {
+      const signal = contactClip(material, rate).subarray(0, Math.round(rate * 0.15))
+      const band = biquad(biquad(signal, rate, 340, true), rate, 5800, false)
+      const retained = 10 * Math.log10(energy(band) / energy(signal))
+      assert.ok(retained > -11.8, material + ' ' + rate + ' Hz ' + retained + ' dB')
+    }
+  }
+})
+
 function audioRig(stereo = true) {
   const sources = [],
     pans = []

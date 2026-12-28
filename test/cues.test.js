@@ -210,3 +210,21 @@ test('a fast follow-up chirp leaves space for another release and for a launch',
   assert.equal(ctx.sources.length - voices, 2)
   assert.ok(ctx.gains[voices].value < ctx.gains[3].value)
 })
+
+test('off-centre cuts survive one missing speaker without changing the mono mix or adjacent cues', async () => {
+  for (const sampleRate of [44100, 48000]) {
+    const channels = [new Float32Array(sampleRate * 8).fill(0.08), new Float32Array(sampleRate * 8).fill(0.9)]
+    const ctx = context()
+    ctx.decodeAudioData = () => ({ numberOfChannels: 2, sampleRate, getChannelData: i => channels[i] })
+    const bank = cueBank(ctx, {}, load)
+    await bank.ready
+    for (const [name, [start]] of Object.entries(samples)) {
+      const index = Math.round((start + 0.03) * sampleRate)
+      if (index >= channels[0].length) continue
+      const [left, right] = channels.map(c => c[index])
+      assert.ok(Math.abs(left + right - 0.98) < 1e-6)
+      if (['catch', 'reverse', 'arc', 'combustion'].includes(name)) assert.ok(left > 0.25)
+      else assert.ok(left < 0.09)
+    }
+  }
+})

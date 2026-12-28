@@ -44,7 +44,7 @@ const surfaces = {
     length: 0.34,
     body: 57,
     ring: 156,
-    grit: 0.18,
+    grit: 0.31,
     hits: [
       [0, 1],
       [0.096, 0.39]
@@ -112,10 +112,13 @@ export function contactClip(kind, rate) {
   const rubber = kind === 'tire'
   const thump = mode(body, rubber ? 0.075 : kind === 'barrel' ? 0.09 : 0.048)
   const clang = mode(ring, kind === 'rail' ? 0.095 : 0.031)
-  const rattle = mode(ring * 2.73, 0.018)
+  // Carry the rubber slap and hollow barrel through small speakers.
+  // Keep the low thump and the timing of each rebound.
+  const rattle = mode(ring * 2.73, rubber ? 0.023 : 0.018)
+  const rattleGain = rubber ? 0.31 : kind === 'barrel' ? 0.34 : grit * 0.15
   const dry = Math.exp(-1 / (rate * 0.009))
   const press = Math.exp(-1 / (rate * 0.037))
-  const soften = 1 - Math.exp((-2 * Math.PI * (rubber ? 680 : 3800)) / rate)
+  const soften = 1 - Math.exp((-2 * Math.PI * (rubber ? 1520 : 3800)) / rate)
   const bass = 1 - Math.exp((-2 * Math.PI * 315) / rate)
   let index = 0,
     punch = 0,
@@ -137,7 +140,7 @@ export function contactClip(kind, rate) {
     const gritLevel = grit * (crack * 1.35 + punch * 0.57)
     const rasp = (outer - core) * gritLevel + core * punch * 1.42
     const response =
-      thump(force) * (0.66 - 0.46 * grit) + clang(force) * (0.09 + 0.13 * grit) + rattle(force) * grit * 0.15
+      thump(force) * (0.66 - 0.46 * grit) + clang(force) * (0.09 + 0.13 * grit) + rattle(force) * rattleGain
     const signal = rasp + response
     const envelope = Math.min(1, i / (rate * 0.0006), (samples.length - 1 - i) / (rate * 0.009))
     samples[i] = (envelope * signal) / (0.72 + Math.abs(signal))
