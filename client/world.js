@@ -198,6 +198,7 @@ export function createWorld(canvas, gpu) {
     resize()
   }
   function configure(options) {
+    stage.graphics(options.quality)
     chaseView = options.camera
     calm = options.reducedMotion
     if (quality !== options.quality) {

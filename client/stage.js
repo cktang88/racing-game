@@ -43,6 +43,7 @@ export function setEnvironment(scene, group, map = group.probe ?? group.environm
 // and rematches. All geometry and generated maps are owned by this stage.
 function unload(group) {
   group.courseStream?.close()
+  group.promoteSky = undefined
   const assets = new Set([group.environment, group.probe, group.horizon])
   group.traverse(obj => {
     if (obj.isInstancedMesh) assets.add(obj)
@@ -62,6 +63,7 @@ function unload(group) {
 // Light placement and fog are tied to each sky's horizon. Reuse the same
 // light objects across selections so the WebGPU deferred passes stay valid.
 export function createStage(scene, skyLight, sun, software) {
+  let compactSky = software
   let active,
     group,
     time,
@@ -80,6 +82,7 @@ export function createStage(scene, skyLight, sun, software) {
     const night = track.id === 'nami',
       desert = track.id === 'caldera'
     group = new T.Group()
+    group.compactSky = compactSky
     group.name = track.name
     group.courseStream = courseStream(group, track.id)
     delayUntil = 0
@@ -157,6 +160,10 @@ export function createStage(scene, skyLight, sun, software) {
   }
   return {
     select,
+    graphics(quality) {
+      compactSky = quality === 'speed' || (quality === 'auto' && software)
+      if (!compactSky) group?.promoteSky?.()
+    },
     update,
     hide(value) {
       if (group.visible === !value) return

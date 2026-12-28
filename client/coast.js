@@ -1,3 +1,4 @@
+import { skyMap } from './sky-map.js'
 import { bayShader } from './nami-horizon.js'
 import * as T from 'three'
 import { LIDO_SUN, CALDERA_SUN, LIDO_LENS } from './daylight.js'
@@ -12,7 +13,7 @@ function horizon(scene, track) {
   const coast = track.id === 'lido'
   const loader = courseTextures(scene)
   const time = { value: 0 }
-  const pano = loader.load(coast ? '/lido/sky.webp' : '/' + track.id + '.webp')
+  const pano = skyMap(scene, loader, track.id, coast ? '/lido/sky.webp' : '/' + track.id + '.webp')
   pano.colorSpace = T.SRGBColorSpace
   if (coast || night) {
     pano.wrapS = T.RepeatWrapping

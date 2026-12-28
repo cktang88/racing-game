@@ -16,11 +16,14 @@ try {
     let release
     const gate = new Promise(done => (release = done))
     const filename = '/lido/villaggio.webp'
-    await page.route(/\/(road|caldera|lido|light)\/[^?]+\.(webp|jpg|png)$|\/(nami|caldera)\.webp$/, async route => {
-      await gate
-      if (route.request().url().endsWith(filename)) await route.abort()
-      else await route.continue()
-    })
+    await page.route(
+      /\/(road|caldera|lido|light)\/[^?]+\.(webp|jpg|png)$|\/(nami|caldera)\.webp$/,
+      async route => {
+        await gate
+        if (route.request().url().endsWith(filename)) await route.abort()
+        else await route.continue()
+      }
+    )
     try {
       await page.goto('http://127.0.0.1:' + server.address().port)
       const preview = await page.evaluate(async id => {
@@ -36,6 +39,7 @@ try {
         }
         const scene = new T.Scene()
         const stage = createStage(scene, new T.HemisphereLight(), new T.DirectionalLight(), false)
+        if (id !== 'caldera') stage.graphics('speed')
         window.finished = false
         T.DefaultLoadingManager.onLoad = () => (window.finished = true)
         stage.select(trackFor(id))
@@ -48,9 +52,17 @@ try {
             for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) used.add(u.value)
           }
         })
+        if (group.compactSky) maps.push([group.horizon, '/light/' + id + '-horizon.webp'])
+        const environment = group.environment
+        let discarded = 0
+        group.horizon?.addEventListener('dispose', () => discarded++)
+        window.maximum = () => stage.graphics('ultra')
         const visible = maps.filter(([map]) => used.has(map))
         window.summary = () => ({
           count: visible.length,
+          sky: group.horizon?.image?.naturalWidth,
+          environment: group.environment === environment,
+          discarded,
           empty: visible.filter(([t]) => !t.image?.naturalWidth).map(([, url]) => url),
           previews: visible.filter(([t]) => t.image?.src.startsWith('data:')).map(([, url]) => url),
           revision: stage.revision
@@ -67,6 +79,15 @@ try {
       assert.deepEqual(full.empty, [])
       assert.deepEqual([...new Set(full.previews)], id === 'lido' ? [filename] : [])
       assert.ok(full.revision > preview.revision)
+      if (id !== 'caldera') {
+        assert.equal(full.sky, 2048)
+        await page.evaluate(() => window.maximum())
+        await page.waitForFunction(() => window.summary().sky === 4096, null, { timeout: 10000 })
+        const large = await page.evaluate(() => window.summary())
+        assert.ok(large.revision > full.revision)
+        assert.equal(large.discarded, full.discarded + 1)
+        assert.equal(large.environment, true)
+      }
       assert.deepEqual(errors, [])
       console.log(id, preview.count, 'ready before full downloads,', full.previews.length, 'fallbacks after')
     } finally {

@@ -19,6 +19,8 @@ A WebGL comparison sampled the same HDR buffer three ways, using the previous sh
 
 ## Adaptive cost
 
+Performance loads the 2048-pixel horizon on Costa Lido and Nami Crossing. Adaptive does the same when running under software WebGL. Both keep the lighting map and full resolution of the track surface and cars. Selecting Maximum replaces a smaller sky in the current view. Changing back applies the smaller image on the next circuit load. A slow or missing image falls back to the embedded starter until the requested file arrives. Run `node scripts/bake-sky-compact.mjs` after editing the master panoramas, then `npm run test:stream` to check the transition.
+
 The world changes the main drawing resolution with measured frame time. The following pass resolutions are fractions of the current width and height. Half resolution therefore means one quarter as many traced pixels.
 
 | Renderer scale | Indirect light | Reflections | Sun rays |
