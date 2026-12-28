@@ -265,3 +265,70 @@ test('the displayed clock absorbs a late update and holds at most six ticks ahea
   assert.ok(update(race, me, frameFor(race, -180), {}, DT, 20, 0, 140) < 0)
   assert.equal(race.time, 0)
 })
+
+test('recent steering, boost and brake affect this frame without rewriting past driving', () => {
+  const race = raceAt(),
+    me = race.cars[0],
+    packet = frameFor(race, 30),
+    update = racePrediction()
+  const original = structuredClone(packet)
+  // The same input object is mutated between paints. A reference retained
+  // by the predictor would turn the whole forecast into a boost or brake.
+  const buttons = { gas: true, steer: 0, boost: false, brake: false }
+  const truth = { ...me }
+  for (let i = 0; i < 6; i++) predictCar(truth, buttons)
+  update(race, me, packet, buttons, DT, 4, 0, 200)
+  close(me.v, truth.v)
+  Object.assign(buttons, { steer: 1, boost: true })
+  predictCar(truth, buttons)
+  update(race, me, packet, buttons, DT, 4 + DT, DT, 200)
+  assert.ok(me.boosting && me.steer > 0 && me.v > original.cars[0].v)
+  for (const key of ['v', 'boost', 'steer', 'yaw', 'vx']) close(me[key], truth[key])
+  Object.assign(buttons, { steer: -1, boost: false, brake: true })
+  predictCar(truth, buttons)
+  update(race, me, packet, buttons, DT, 4 + 2 * DT, 2 * DT, 200)
+  assert.ok(!me.boosting && me.braking && me.steer < 0)
+  for (const key of ['v', 'boost', 'steer', 'yaw', 'vx']) close(me[key], truth[key])
+  assert.deepEqual(packet, original)
+})
+
+test('a wrapped control buffer and a new grid both discard stale steering', () => {
+  const race = raceAt(),
+    me = race.cars[0],
+    update = racePrediction(),
+    neutral = frameFor(race, 30)
+  // Exercise changing analog values faster than the simulation frequency.
+  for (let i = 0; i < 500; i++) {
+    const ticks = 30 + 3 * Math.floor(i / 12)
+    const packet = { ...neutral, ticks, time: ticks * DT }
+    const steer = i < 350 ? Math.sin(i) : -1
+    update(race, me, packet, { gas: true, steer }, DT / 4, 4 + (i * DT) / 4, ((i % 12) * DT) / 4, 200)
+  }
+  assert.ok(me.steer < -0.75)
+  const keys = { gas: true, steer: 1 }
+  update(race, me, neutral, keys, DT, 6.1, 0, 200)
+  const truth = { ...raceAt().cars[0] }
+  for (let i = 0; i < 6; i++) predictCar(truth, keys)
+  close(me.steer, truth.steer)
+  update(race, me, neutral, { gas: true, steer: -1 }, DT, 11, 0, 200)
+  assert.ok(me.steer < -0.75)
+})
+
+test('a late crash correction within three metres of the visible pose avoids a rewind', () => {
+  const update = racePrediction(),
+    race = raceAt(),
+    [me, other] = race.cars
+  other.v = 72
+  const frame = frameFor(race, 30)
+  Object.assign(frame.cars[1], { s: other.s - 2.2, v: 42 })
+  const before = other.s
+  // At 72 m/s the extrapolated position would add 1.2 m. The discrepancy
+  // from the last rendered pose is only 2.2 m, small enough to coast.
+  update(race, me, frame, {}, DT, 3, 0, 0)
+  assert.ok(other.s >= before && other.s < before + 0.5)
+  close(other.v, 42)
+  const stale = frameFor(race, 33)
+  stale.cars[1].s = other.s - 5
+  update(race, me, stale, {}, DT, 3.05, 0, 0)
+  close(other.s, stale.cars[1].s)
+})

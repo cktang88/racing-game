@@ -8,6 +8,7 @@ import { applySnapshot } from '../shared/snapshot.js'
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 const horizon = 0.18
+const oneWay = roundTrip => Math.min(0.1, roundTrip * 0.0005)
 
 // Estimate when the server's tick zero would have arrived. Filter jitter
 // using only distinct snapshots. Queuing on the UI thread is local delay,
@@ -26,8 +27,7 @@ export function raceClock() {
       stamp = ticks
     }
     // Limit the work and the distance we can be wrong during a stall.
-    const travel = Math.min(0.1, roundTrip * 0.0005)
-    return clamp(now - offset - sent + travel, 0, horizon)
+    return clamp(now - offset - sent + oneWay(roundTrip), 0, horizon)
   }
 }
 
@@ -39,12 +39,27 @@ export function racePrediction() {
   const past = [],
     controls = []
   const context = { obstacles: [], removed: 0 }
-  let displayed = -Infinity,
+  // The driver can change direction several times before a snapshot.
+  // Keep just the controls needed to replay that short window. Copy the
+  // live buttons since callers may reuse the same object on every paint.
+  const samples = []
+  const capacity = 96 // covers 180 ms plus 100 ms uplink even at 300 Hz
+  let count = 0,
+    displayed = -Infinity,
     lastFrame,
     lastLead = 0
   return function update(race, me, frame, control, dt, now, age, roundTrip) {
     const { cars, obstacles } = race
     const track = trackFor(race.track)
+    const prior = count ? samples[(count - 1) % capacity].time : now
+    if (frame.ticks < lastFrame?.ticks || now < prior || now - prior > horizon) count = 0
+    const sample = (samples[count++ % capacity] ??= {})
+    sample.time = now
+    sample.steer = control.steer
+    sample.gas = control.gas
+    sample.brake = control.brake
+    sample.boost = control.boost
+    sample.drift = control.drift
     const lead = clock(frame.ticks, now, age, roundTrip)
     // A late packet cannot rewind a countdown or lap clock. Wait for a
     // confirmed green light before allowing the grid to roll or show GO.
@@ -99,12 +114,23 @@ export function racePrediction() {
         }
       }
       context.removed = 0
+      const travel = oneWay(roundTrip)
+      let index = count - 1
+      const oldest = Math.max(0, count - capacity)
+      while (index > oldest && samples[index % capacity].time > now - lead - travel) index--
       for (let t = 0; t < lead - 1e-7; t += DT) {
         const step = Math.min(lead - t, DT)
+        // Give a new press the last step immediately. For older steps
+        // include progressively more uplink delay, up to half the RTT.
+        // Half a tick of tolerance keeps fractional steps responsive.
+        const ago = Math.max(0, lead - t - step - DT / 2)
+        const when = now - ago - Math.min(ago, travel)
+        while (index + 1 < count && samples[(index + 1) % capacity].time <= when + 1e-6) index++
+        const local = samples[index % capacity]
         for (let i = 0; i < cars.length; i++) {
           const c = cars[i]
           c.previousS = c.s
-          predictCar(c, c === me && !c.finish ? control : controls[i], step, context)
+          predictCar(c, c === me && !c.finish ? local : controls[i], step, context)
         }
         resolveCars(cars, step, null, limitsAt, track.length)
       }
@@ -115,9 +141,10 @@ export function racePrediction() {
         // The local x origin shifts at the fork. Never smooth across the
         // divider, and snap immediately on an unambiguously stale view.
         if (p.route !== c.route || c.v < 4) continue
-        if (Math.abs(c.s - p.s) < 3 && track.branch(p.s) === track.branch(c.s)) {
-          // Briefly coast to absorb an overestimate. A large or cross-road
-          // correction must still reach the new server position immediately.
+        // For a backwards correction measure from the last visible pose.
+        // At high speed the next expected position can be a metre ahead.
+        // Snap on large errors or a road change, otherwise briefly coast.
+        if (c.s > p.from - 3 && c.s < p.s + 3 && track.branch(p.s) === track.branch(c.s)) {
           c.s = Math.max(p.from, p.s + (c.s - p.s) * blend)
         }
         if (Math.abs(c.x - p.x) < 1.3) c.x = p.x + (c.x - p.x) * blend

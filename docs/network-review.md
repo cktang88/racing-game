@@ -73,3 +73,22 @@ The jitter cases also added 0–12 or 0–16 ms of main thread queuing. Delays w
 On December 28 the local eight-driver probe collected all 1,600 intervals in each of six runs. In the first three without our graphics jobs, the longest gaps were 115.4, 406.3 and 160.0 ms. Three more with a diagnostic timer reached 135.1, 61.8 and 91.5 ms. The earlier 412.3 ms gap under rendering load therefore cannot be attributed solely to those jobs. None of these loopback timings measures a home network.
 
 The [deadline timer comparison](room-clock.md) uses a separate series with sender timestamps. It improved normal pacing. A repeat in this checkout with the revised timer showed 50.0 ms mean, 55.0 ms p95, 145.4 ms p99, 199.2 ms maximum and 38.1 kB/s per driver. A single capped server tick cannot prevent a late wake-up on its host or at a client.
+
+## Predicting changes of direction
+
+Holding the newest steering angle, brake or boost for the whole forecast let a single press rewrite up to 180 ms of prior travel. With a 120 ms round trip, an example Sirena R could jump to 90% steering on its first frame. Replaying sampled driver controls over that window starts with 32%, the same response as one local simulation tick. The newest input takes effect on the final forecast step. Earlier steps use the driver's recent controls, accounting for up to half the measured round trip. The server still applies controls as they arrive, resolves hits, records finish times and assigns ranks.
+
+A deterministic replay used each of the three tracks, Vespro GT, Sirena R and Brina RS, and two control scripts. The scripts used either digital steering or continuous analog steering, plus drift, boost and brake. Each 32-second run included one driver and seven Sport rivals. Both forecasts received the same snapshots. The test sampled 34,002 rendered frames per condition at 60 Hz. The speed and yaw columns give the 99th percentile of absolute changes from one frame to the next. They include genuine impacts and other correct changes in motion.
+
+| Modelled round trip | Mean driver position error | Speed change (km/h) | Yaw change |
+| --- | ---: | ---: | ---: |
+| 0 ms | 2.3 → 2.3 cm | 6.18 → 4.37 | 2.24° → 2.23° |
+| 66 ms | 4.6 → 2.7 cm | 11.20 → 4.92 | 3.25° → 2.21° |
+| 120 ms, ±36 ms, 12.5% skipped updates | 47.5 → 38.4 cm | 20.83 → 7.20 | 6.61° → 2.38° |
+| 200 ms, ±53 ms, 15% skipped updates | 90.5 → 69.5 cm | 24.10 → 9.58 | 8.76° → 2.85° |
+
+The last two cases included up to 12 or 16 ms of UI queuing. Uplink jitter was 75% of the listed downlink jitter. The test used ordered messages and a fixed nominal RTT estimate. It isolates the forecast from actual browser performance and internet conditions. Large corrections still happen after long stalls or route changes. The clock and start signal wait for a nonnegative server tick, and the visible timer holds up to 100 ms beyond the last snapshot.
+
+In the 120 ms and 200 ms cases, the local car appeared out of order relative to the simulation in 240 → 157 and 326 → 205 frames respectively. The test compares the rendered car's position among all eight vehicles with the simulation at the same instant. The on-screen rank still comes from the most recent server update and may briefly trail a visible pass. A late crash correction under three metres now coasts from the last visible pose when both positions are on the same road.
+
+A deliberately lopsided 220 ms link, with 72.5% of transmission time on the uplink, left over two metres of mean position error. A forecast based on half the round trip cannot reliably recover asymmetric delays. Very late packets can still freeze the field until the next snapshot.
