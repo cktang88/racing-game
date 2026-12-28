@@ -136,7 +136,7 @@ export function createStage(scene, skyLight, sun, software) {
     animate?.(time.value, dt, camera, scale, sunMap)
     fans(time.value, camera, scale, calm, sunMap)
     group.userData.cullRoad(camera)
-    group.userData.signals(race?.gridTicks, camera, time.value, me)
+    group.userData.signals(race?.gridTicks, camera, time.value, me, race?.time, calm)
     group.userData.gravel?.(camera)
     group.userData.runway(time.value, calm)
     sun.target.position.copy(focus)

@@ -5,7 +5,8 @@ import { splitStreets } from './districts.js'
 import { texture } from './textures.js'
 import { medianProfile } from './median.js'
 import { attenuators } from './attenuators.js'
-import { gantry, sails, chevrons } from './festival.js'
+import { gantry, sails, chevrons, raceColours } from './festival.js'
+import { flagFall } from './flag-fall.js'
 import { nearbyInstances } from './instances.js'
 import { dividerRoom, roadSections } from './ribbons.js'
 const flat = map => new T.MeshBasicMaterial({ map, side: T.DoubleSide })
@@ -17,9 +18,11 @@ export function signs(scene, track) {
   scene.userData.reserveSigns = reserve
   const cull = [chevrons(scene, track, mark)]
   const signal = gantry(scene, track, mark),
-    flags = sails(scene, track)
-  scene.userData.signals = (ticks, camera, time, me) => {
+    flags = sails(scene, track),
+    salute = flagFall(scene, track, raceColours(track.id))
+  scene.userData.signals = (ticks, camera, time, me, raceTime, calm) => {
     signal(ticks, camera, me)
+    salute(me, raceTime, calm)
     flags(time, camera)
     for (const update of cull) update(camera)
   }
