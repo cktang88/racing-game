@@ -5,6 +5,7 @@ import { readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as server from '../shared/sim.js'
+import { RACE_LIMIT } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 
 const assets = resolve(process.argv[2] || 'dist', 'assets')
@@ -13,6 +14,8 @@ assert.equal(chunks.length, 1, 'Expected one hashed entry for the browser simula
 const browser = await import(pathToFileURL(resolve(assets, chunks[0])))
 assert.deepEqual(browser.POWERS, server.POWERS)
 assert.deepEqual(browser.ITEMS, server.ITEMS)
+assert.equal(browser.LAPS, server.LAPS)
+assert.equal(browser.DT, server.DT)
 const items = Object.keys(server.ITEMS)
 const copyCheck = (a, b, track, tick) => {
   // Stop at the divergent tick and identify the exact object, so a CI failure
@@ -31,8 +34,12 @@ for (const track of Object.keys(TRACKS)) {
   const a = browser.createRace(roster, track, 'tour'),
     b = server.createRace(roster, track, 'tour')
   copyCheck(a, b, track, -1)
-  for (let t = 0; t < 1800; t++) {
-    if (t % 90 === 0) {
+  const budget = Math.ceil(RACE_LIMIT / server.DT)
+  let ticks = 0
+  for (let t = 0; t < budget; t++) {
+    // Exercise dormant actions in the opening thirty seconds. After
+    // that, collect and spend only the six items on the actual course.
+    if (t < 1800 && t % 90 === 0) {
       const type = items[(t / 90) % items.length]
       for (const race of [a, b]) race.cars[1].item = type
     }
@@ -42,10 +49,19 @@ for (const track of Object.keys(TRACKS)) {
     }
     server.stepRace(b, controls)
     browser.stepRace(a, controls)
-    if (t % 15 === 0 || t === 1799) copyCheck(a, b, track, t)
+    if (t % 15 === 0 || a.events.some(e => e.type === 'finish' || e.type === 'lap')) copyCheck(a, b, track, t)
     for (const event of a.events) if (event.type === 'use') fired.add(event.item)
+    ticks = t + 1
+    if (a.cars.every(c => c.finish !== null)) break
   }
-  console.log(track, '· 1,800 ticks matched the server')
+  copyCheck(a, b, track, ticks - 1)
+  for (const car of a.cars) {
+    assert.ok(car.finish !== null, track + ' driver ' + car.id + ' did not finish')
+    assert.equal(car.stats.laps.length, server.LAPS)
+    const total = car.stats.laps.reduce((sum, time) => sum + time, 0)
+    assert.ok(Math.abs(total - car.finish) < 1e-8, 'Split times should sum to the finish time')
+  }
+  console.log(track, '·', ticks, 'ticks matched the server through all', server.LAPS, 'laps')
 }
 assert.deepEqual(fired, new Set(items))
 console.log('Verified all', items.length, 'pickup actions in', chunks[0])
