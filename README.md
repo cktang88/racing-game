@@ -105,6 +105,20 @@ docker build -t turbolido .
 docker run --rm -p 3000:3000 turbolido
 ```
 
+### Deploy on Fly.io
+
+Install [flyctl](https://fly.io/docs/flyctl/install/) and run these commands from the repo root. The default region is Chicago (`ord`). Change `primary_region` in [fly.toml](fly.toml) to move closer to your players. If the app name is taken, change it in the config and commands.
+
+```sh
+fly auth login
+fly apps create turbolido-cktang88
+fly deploy --ha=false
+fly status
+curl -fsS https://turbolido-cktang88.fly.dev/healthz
+```
+
+Share `https://turbolido-cktang88.fly.dev` when the check returns `ok`. Fly handles HTTPS and WebSockets. Keep **one Machine** so every room code reaches the same server. For updates run `fly deploy --ha=false` between races. Restarting clears live rooms. The Machine can stop when idle and starts on the next request, so the first visit may take a few extra seconds.
+
 ### Race with friends
 
 The server listens on `0.0.0.0` and reads `PORT`, defaulting to `3000`. Other devices on the same network can open `http://<host-LAN-address>:3000` when the firewall allows it. Open this address on the host too so that copied invites work on the other devices.

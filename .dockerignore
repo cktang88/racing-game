@@ -4,6 +4,7 @@
 !index.html
 !vite.config.js
 !scripts/verify-build.mjs
+!scripts/revision.mjs
 !client
 !client/**
 !public
