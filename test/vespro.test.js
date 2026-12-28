@@ -186,3 +186,39 @@ test('a pair of recessed ducts flank the unbroken bonnet spine', () => {
     car.userData.dispose()
   }
 })
+
+test('both centre pipes have open throats and the two brake guides stay in front of the boot', () => {
+  for (const full of [true, false]) {
+    const { car, body } = build(full)
+    const rear = car.userData.cabin.children.filter(o => o.isMesh && !o.material.transparent)
+    const lamp = rear.find(o => o.material.isMeshBasicMaterial && o.material.vertexColors)
+    const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -1))
+    for (const s of [-1, 1]) {
+      const depth = (x, y) => {
+        ray.ray.origin.set(s * x, y, 3)
+        return ray.intersectObjects(rear, false)[0]?.point.z
+      }
+      const lip = depth(0.112, 0.331)
+      assert.ok(lip > 2.365, [full, s, lip].join(' '))
+      for (const x of [0.094, 0.121, 0.139]) {
+        const inner = depth(x, 0.252)
+        assert.ok(lip - inner > 0.068, [s, x, lip, inner].join(' '))
+      }
+      for (const [x, y] of [
+        [0.18, 0.818],
+        [0.412, 0.818],
+        [0.632, 0.811],
+        [0.764, 0.807],
+        [0.831, 0.799],
+        [0.632, 0.765],
+        [0.764, 0.756]
+      ]) {
+        ray.ray.origin.set(s * x, y, 3)
+        const led = ray.intersectObject(lamp)[0]?.point.z
+        const cover = ray.intersectObject(body)[0]?.point.z
+        assert.ok(led > cover, [full, x, y, led, cover].join(' '))
+      }
+    }
+    car.userData.dispose()
+  }
+})

@@ -19,13 +19,13 @@ import { cabin, shell, blends, deck, join } from './car-vespro-shape.js'
 const { smoothstep } = MathUtils
 const { PI, sin, cos, abs } = Math
 export const outlet = {
-  banks: [0.563],
-  y: 0.266,
-  z: 2.341,
-  width: 1.46,
-  height: 1.006,
+  banks: [0.112],
+  y: 0.252,
+  z: 2.375,
+  width: 1.12,
+  height: 1.105,
   plate: [0.52, 2.326],
-  glow: [0.78, 2.341]
+  glow: [0.803, 2.341]
 }
 
 function engineCover(m, s, detailed) {
@@ -105,7 +105,7 @@ export function tail(m, s, detailed, row) {
   engineCover(m, s, detailed)
   const edge = x => smoothstep(x, 0.762, 0.96)
   const centre = x => smoothstep(x, 0.378, 0.838)
-  const lift = x => 0.025 * centre(x) - 0.043 * edge(x)
+  const lift = x => 0.014 - 0.01 * centre(x) - 0.027 * edge(x)
   const p = (x, h, d) => [s * x, h, 2.294 - 0.032 * edge(x) + d]
   const spans = [...range(detailed ? 25 : 12, 0, 0.858), ...range(detailed ? 6 : 3, 0.867, 0.925)]
   const rear = spans.map(x => {
@@ -120,12 +120,12 @@ export function tail(m, s, detailed, row) {
       a(lamp + 0.049 - 0.012 * e, 0.001),
       a(lamp + 0.039 - 0.013 * e, 0.005),
       a(lamp - 0.042, -0.014),
-      a(lamp - 0.064 - 0.017 * f, -0.002),
-      a(0.627 + 0.038 * f, 0.021 + 0.009 * c),
-      a(0.579 + 0.042 * f, 0.019 + 0.031 * c),
-      a(0.496 + 0.049 * f, 0.016 + 0.036 * c),
-      a(0.433 + 0.047 * f, 0.026 + 0.018 * c),
-      a(0.409 + 0.042 * f, 0.028 + 0.009 * c),
+      a(lamp - 0.08 - 0.002 * f, -0.002),
+      a(0.644 + 0.012 * f, 0.033 + 0.015 * c),
+      a(0.611 + 0.009 * f, 0.018 + 0.018 * c),
+      a(0.554 + 0.01 * f, 0.008 + 0.013 * c),
+      a(0.453 + 0.026 * f, 0.008 + 0.019 * c),
+      a(0.424 + 0.032 * f, 0.017 + 0.012 * c),
       a(0.39 + 0.033 * f, -0.018)
     ]
   })
@@ -135,7 +135,7 @@ export function tail(m, s, detailed, row) {
   // the same section samples on both sides of the bumper joint.
   function corner(u) {
     const r = section(1.854 + 0.4 * u, s, shell, m.trike)
-    const h = 0.211 + 0.209 * smoothstep(u, 0.03, 1.019)
+    const h = 0.227 + 0.197 * smoothstep(u, 0.03, 1.019)
     const point = (q, d = 0) => doorPoint(r, (r.h - q) / (r.h - r.bottom), d)
     return [
       point(h + 0.005, -0.021),
@@ -152,16 +152,16 @@ export function tail(m, s, detailed, row) {
     const x = spans[i],
       f = centre(x),
       e = edge(x)
-    const h = 0.408 + 0.035 * f
+    const h = 0.416 + 0.029 * f
     const z = 0.029 + 0.006 * smoothstep(x, 0.226, 0.351)
     const t = (y, d, w) => p(x - w * e, y, z + d - 0.008 * e)
     return [
       r.at(-1),
       t(h - 0.003, -0.006, 0.033),
       t(h - 0.017, -0.004, 0.036),
-      t(0.302 + 0.041 * f, -0.022, 0.048),
-      t(0.21 + 0.021 * f, -0.018, 0.052),
-      t(0.156 + 0.019 * f, 0.001, 0.054),
+      t(0.304 + 0.037 * f, -0.052, 0.048),
+      t(0.198 + 0.016 * f, -0.063, 0.052),
+      t(0.139 + 0.022 * f, 0.01, 0.054),
       t(0.116 + 0.031 * f, -0.004, 0.062),
       t(0.147, -0.134, 0.062)
     ]
@@ -181,69 +181,118 @@ export function tail(m, s, detailed, row) {
     surround.map(r => r.slice(2, 6).map(([x, y, z]) => [x + s * 0.001 * edge(abs(x)), y, z + 0.001])),
     deep
   )
-  const brakeVent = range(detailed ? 16 : 6, 0, 0.379)
-  const grille = (x, h, d) => {
-    const e = smoothstep(x, 0.298, 0.382)
-    return p(x, h + 0.018 * e, 0.033 + d - 0.011 * e)
-  }
-  const bars = brakeVent.map(x => {
-    const e = smoothstep(x, 0.296, 0.379)
+  // Split airflow around a central pair of low exhausts. The shadow
+  // beneath the painted brow sweeps back around the plate and flares
+  // across a pair of pressure outlets at the corners of the bumper.
+  const valance = range(detailed ? 28 : 12, 0, 0.822)
+  const vee = x => smoothstep(x, 0.223, 0.342)
+  const cap = x => smoothstep(x, 0.704, 0.839)
+  const channel = (x, h, d = 0) => p(x, h, 0.031 + 0.008 * vee(x) + d - 0.009 * cap(x))
+  const recess = valance.map(x => {
+    const b = vee(x),
+      e = cap(x),
+      t = centre(x)
+    const pt = (h, d) => channel(x, h, d)
     return [
-      [0.378, 0.001],
-      [0.369, 0.003],
-      [0.351, -0.009],
-      [0.256 + 0.041 * e, -0.008],
-      [0.233 + 0.048 * e, 0.003],
-      [0.228 + 0.05 * e, -0.003]
-    ].map(([h, d]) => grille(x, h, d))
+      pt(0.637 + 0.012 * t - 0.037 * e, -0.02),
+      pt(0.625 + 0.013 * t - 0.048 * e, 0.007),
+      pt(0.609 + 0.012 * t - 0.041 * e, 0.005),
+      pt(0.592 + 0.005 * t - 0.042 * e, -0.006 - 0.002 * b),
+      pt(0.473 + 0.012 * t + 0.029 * e, -0.007),
+      pt(0.426 + 0.025 * t + 0.032 * e, 0.006),
+      pt(0.415 + 0.023 * t + 0.026 * e, 0.004),
+      pt(0.411 + 0.019 * t + 0.017 * e, -0.033)
+    ]
   })
-  m.patch('trim', bars, black)
+  m.patch('trim', recess, deep)
   m.patch(
     'weave',
-    bars.map(r => r.slice(0, 2))
+    recess.map(r => r.slice(0, 3))
   )
   m.patch(
     'weave',
-    bars.map(r => r.slice(4))
+    recess.map(r => r.slice(5))
   )
-  if (detailed) {
-    for (const x of range(14, 0.013, 0.359)) {
-      const t = smoothstep(x, 0.296, 0.385)
+  const endcap = recess.at(-1)
+  m.patch('weave', [endcap, endcap.map(([x, y, z]) => [x + s * 0.016, y, z - 0.044])])
+  const vents = range(detailed ? 19 : 8, 0.28, 0.816)
+  const opening = vents.map(x => {
+    const turn = 1 - smoothstep(x, 0.281, 0.403),
+      e = cap(x)
+    const a = (y, d) => channel(x, y, d)
+    return [
+      a(0.55 - 0.036 * turn - 0.016 * e, 0.002),
+      a(0.542 - 0.036 * turn - 0.02 * e, 0.01),
+      a(0.528 - 0.031 * turn - 0.022 * e, 0.004),
+      a(0.461 + 0.023 * turn + 0.031 * e, 0.001),
+      a(0.446 + 0.023 * turn + 0.029 * e, 0.01),
+      a(0.432 + 0.03 * turn + 0.03 * e, -0.019)
+    ]
+  })
+  m.patch('trim', opening, black)
+  m.patch(
+    'weave',
+    opening.map(r => r.slice(0, 2))
+  )
+  if (detailed)
+    for (const x of range(19, 0.321, 0.783)) {
+      const tip = 1 - smoothstep(x, 0.298, 0.411) + cap(x)
       m.patch(
         'trim',
-        [0.254 + 0.036 * t, 0.359].map(h => [
-          grille(x - 0.003, h, -0.008),
-          grille(x, h, -0.001),
-          grille(x + 0.003, h, 0.001),
-          grille(x + 0.005, h, -0.007)
+        [0.464 + 0.012 * tip, 0.531 - 0.029 * tip].map(h => [
+          channel(x - 0.004, h, 0.002),
+          channel(x, h, 0.005),
+          channel(x + 0.005, h, 0.003)
         ]),
         carbon
       )
     }
-    for (const h of [0.299, 0.334])
-      m.patch(
-        'trim',
-        brakeVent.map(x => [grille(x, h, -0.004), grille(x, h + 0.004, 0.002)]),
-        carbon
-      )
-  }
-  // A shallow black plinth hides the edge of the fog light.
+  const lip = range(detailed ? 22 : 10, 0.231, 0.83).map(x => {
+    const t = smoothstep(x, 0.22, 0.446),
+      e = cap(x)
+    const p = (h, d) => channel(x, h + 0.024 * t + 0.022 * e, d - 0.024 * e)
+    return [
+      p(0.358, -0.05),
+      p(0.352, 0.009),
+      p(0.341, 0.014),
+      p(0.318, 0.013),
+      p(0.293, 0.006),
+      p(0.214, -0.033),
+      p(0.179, -0.028),
+      p(0.149, 0.005)
+    ]
+  })
+  m.patch('weave', lip)
   m.patch(
     'trim',
-    [
-      [p(0, 0.174, 0.031), p(0.094, 0.174, 0.031), p(0.107, 0.189, 0.02)],
-      [p(0, 0.224, 0.034), p(0.094, 0.224, 0.034), p(0.106, 0.22, 0.026)]
-    ],
+    lip.map(row => row.slice(4)),
     black
   )
+  for (const r of [lip[0], lip.at(-1)]) m.patch('trim', [r, r.map(() => r[0])], black)
+  for (const t of [0, 1]) {
+    const fins = range(detailed ? 14 : 5, 0.251, 0.788).map(x => {
+      const h = 0.194 + 0.073 * t + 0.013 * smoothstep(x, 0.233, 0.453)
+      return [
+        channel(x, h, -0.04),
+        channel(x, h + 0.008, 0.001),
+        channel(x, h + 0.016, 0.002),
+        channel(x, h + 0.02, -0.035)
+      ]
+    })
+    m.patch('trim', fins, carbon)
+  }
   const end = surround.at(-1)
   m.patch('trim', [end, end.map(() => end[0])], deep)
-  // The lights taper to a single ribbon over the boot latch.
+  // Single light guide with recessed lower blades in the corners.
   const paths = range(detailed ? 37 : 17, 0, 0.914)
   const ray = (x, v, d) => {
     const g = smoothstep(x, 0.444, 0.754)
-    const f = 1 - 0.908 * smoothstep(x, 0.838, 0.914)
-    return p(x, 0.79 + lift(x) + v * (0.042 + 0.024 * g) * f, 0.018 + d - 0.017 * v * v * f + 0.005 * g)
+    const f = 1 - 0.51 * smoothstep(x, 0.868, 0.914)
+    return p(
+      x,
+      0.79 + lift(x) + v * (0.044 + 0.009 * g) * f - 0.015 * g,
+      0.023 + d - 0.014 * v * v * f + 0.005 * g
+    )
   }
   m.patch(
     'trim',
@@ -253,48 +302,50 @@ export function tail(m, s, detailed, row) {
   m.patch(
     'trim',
     paths.map(x => [-0.866, -0.521, 0.482, 0.896].map(v => ray(x, v, 0.011))),
-    0x430414
+    0x270512
   )
   m.patch(
     'lamp',
-    paths.map(x => [-0.17, -0.08, 0.04, 0.174, 0.246].map(v => ray(x, v + 0.109 * centre(x), 0.016)))
+    paths.map(x => [-0.17, -0.08, 0.04, 0.174, 0.246].map(v => ray(x, v + 0.291 + 0.204 * centre(x), 0.017)))
   )
   m.patch(
     'lamp',
-    range(detailed ? 17 : 7, 0.443, 0.899).map(x => {
-      const g = smoothstep(x, 0.443, 0.732)
-      return [-0.053, 0.017, 0.134].map(v => ray(x, v - 0.034 - 0.51 * g, 0.018))
+    range(detailed ? 21 : 8, 0.468, 0.876).map(x => {
+      const e = smoothstep(x, 0.778, 0.877)
+      return [-0.132, -0.045, 0.138].map(v => ray(x, v - 0.481 + 0.058 * centre(x) + 0.36 * e * e, 0.016))
     })
   )
   if (detailed) {
-    for (const x of range(15, 0.602, 0.868)) {
-      const row = range(3).map(t => [0, 0.009].map(u => ray(x + u + 0.019 * t, 0.074 - 0.562 * t, 0.02)))
-      m.patch('trim', row, 0x922623)
+    for (const x of range(7, 0.508, 0.83)) {
+      const row = range(5).map(t => [0, 0.007].map(u => ray(x + u - 0.009 * t, 0.12 - 0.764 * t, 0.014)))
+      m.patch('trim', row, 0x661321)
     }
     m.patch(
       'canopy',
-      paths.map(x => [-0.96, -0.763, 0.019, 0.66, 0.986].map(v => ray(x, v, 0.026 - 0.014 * v * v))),
+      paths.map(x =>
+        [-1, -0.856, -0.61, -0.219, 0.18, 0.58, 0.8, 0.996].map(v => ray(x, v, 0.036 - 0.008 * v * v))
+      ),
       lensTint
     )
     // Two tiny registration lamps under a curved boot shut line.
     m.patch(
       'trim',
       range(14, 0, 0.737).map(x => [
-        p(x, 0.652 + 0.038 * centre(x), 0.022 + 0.0095 * smoothstep(x, 0.232, 0.362)),
-        p(x, 0.659 + 0.038 * centre(x), 0.021 + 0.0095 * smoothstep(x, 0.232, 0.362))
+        p(x, 0.65 + 0.012 * centre(x), 0.033 + 0.015 * smoothstep(x, 0.232, 0.362)),
+        p(x, 0.655 + 0.012 * centre(x), 0.032 + 0.015 * smoothstep(x, 0.232, 0.362))
       ]),
       deep
     )
     m.patch(
       'light',
-      [0.131, 0.176].map(x => [p(x, 0.606, 0.025), p(x, 0.614, 0.023)])
+      [0.131, 0.176].map(x => [p(x, 0.606, 0.04), p(x, 0.614, 0.041)])
     )
     // Countersunk fittings and inset parking sensors below the lamp band.
     for (const [x, y, d, r] of [
       [0.212, 0.454, 0.031, 0.005],
       [0.212, 0.587, 0.03, 0.005],
-      [0.361, 0.557, 0.052, 0.012],
-      [0.856, 0.597, 0.053, 0.011]
+      [0.361, 0.571, 0.041, 0.012],
+      [0.751, 0.572, 0.043, 0.011]
     ]) {
       const ring = (v, q) => range(10, 0, tau).map(a => p(x + r * v * cos(a), y + r * v * sin(a), d + q))
       m.patch('trim', [ring(1.11, 0.001), ring(0.791, 0.004), ring(0, 0.002)], steel)
@@ -309,10 +360,10 @@ export function tail(m, s, detailed, row) {
   )
   const reflector = range(detailed ? 16 : 8, -PI * 0.5, PI * 0.5)
   const bezels = reflector.map(a => {
-    const x = 0.719 + 0.149 * sin(a)
-    const h = 0.499 + 0.017 * sin(a)
-    const q = 0.017 * Math.max(0, 1 - sin(a) ** 8) ** 0.5
-    const pt = (v, d) => p(x + v * q * 0.27, h + q * v, 0.056 + d)
+    const x = 0.642 + 0.112 * sin(a)
+    const h = 0.493 + 0.004 * sin(a)
+    const q = 0.024 * Math.max(0, 1 - sin(a) ** 8) ** 0.5
+    const pt = (v, d) => p(x + v * q * 0.27, h + q * v, 0.053 + d)
     return [
       pt(-1.27, -0.012),
       pt(-1.022, 0.002),
@@ -386,7 +437,7 @@ function script(m) {
     const point = ([a, b]) => {
       const x = (i - 2.5) * 0.099 + 0.06 * (a - 0.5)
       const h = 0.683 + 0.028 * b + 0.012 * x * x
-      return [x, h, 2.318 - 0.036 * x * x - 0.017 * b * 0.15]
+      return [x, h, 2.322 - 0.006 * x * x - 0.009 * b]
     }
     for (let j = 1; j < letter.length; j++) {
       if (!letter[j] || !letter[j - 1]) continue
@@ -394,7 +445,7 @@ function script(m) {
         b = point(letter[j])
       const u = a[0] - b[0],
         v = a[1] - b[1],
-        r = 0.0024 / Math.hypot(u, v)
+        r = 0.0034 / Math.hypot(u, v)
       m.patch(
         'trim',
         [a, b].map(([x, y, z]) => [
@@ -412,9 +463,9 @@ function script(m) {
 export function apron(m, detailed) {
   for (const s of [-1, 1]) {
     const p = (x, h, z) => [s * x, h, z]
-    for (const x of [0.119, 0.254, 0.366]) {
-      const z = 2.34 - 0.124 * x
-      const y = 0.089 + 0.046 * x
+    for (const x of [0.239, 0.374, 0.519, 0.664, 0.797]) {
+      const z = 2.377 - 0.263 * x ** 3.6
+      const y = 0.073 + 0.047 * x
       m.solid(
         'weave',
         [
@@ -422,7 +473,7 @@ export function apron(m, detailed) {
           p(x, 0.118, z - 0.22),
           p(x, y, z),
           p(x, 0.181, z + 0.014),
-          p(x, 0.254, z - 0.028)
+          p(x, 0.29, z - 0.041)
         ],
         [s * 0.015, 0, 0]
       )
@@ -437,13 +488,13 @@ export function apron(m, detailed) {
           steel
         )
     }
-    m.patch(
-      'lamp',
-      [0, 0.084].map(x => [p(x, 0.186, 2.33), p(x, 0.196, 2.333), p(x, 0.206, 2.331)])
-    )
-    const t = range(detailed ? 32 : 14, 0, tau)
+    const t = range(detailed ? 42 : 18, 0, tau)
     const pipe = (a, r, z) =>
-      p(outlet.banks[0] + r * 0.118 * cos(a), outlet.y + r * 0.079 * sin(a), outlet.z + z - 0.02 * r * cos(a))
+      p(
+        outlet.banks[0] + r * 0.082 * cos(a),
+        outlet.y + r * 0.081 * sin(a),
+        outlet.z + z - 0.004 * r * cos(a)
+      )
     const shell = (col, knots) =>
       m.patch(
         'trim',
@@ -451,11 +502,11 @@ export function apron(m, detailed) {
         col
       )
     shell(black, [
-      [1.341, -0.136],
-      [1.304, -0.042],
-      [1.193, -0.024],
-      [1.077, -0.031],
-      [0, -0.039]
+      [1.351, -0.139],
+      [1.318, -0.071],
+      [1.233, -0.051],
+      [1.077, -0.059],
+      [0, -0.114]
     ])
     shell(steel, [
       [1.079, -0.07],
@@ -473,11 +524,11 @@ export function apron(m, detailed) {
       [0.933, -0.001],
       [0.887, -0.019],
       [0.807, -0.033],
-      [0.733, -0.041],
-      [0, -0.039]
+      [0.705, -0.082],
+      [0, -0.114]
     ])
     if (detailed) {
-      shell(carbon, [
+      shell(0x896760, [
         [0.864, -0.026],
         [0.83, -0.024],
         [0.806, -0.032]

@@ -572,74 +572,68 @@ function mirrors(m, s, detailed) {
   }
 }
 
-// Five paddle spokes with a milled cheek, crescent-shaped shoulders
-// on the outer rim and dark recessed webs toward the hub.
+// Seven forged forks. Join the two arms on a broad root, cut an
+// elongated window above it and roll the lips into the alloy barrel.
+// Depth is measured from the wheel face. Leave the red caliper clear.
 function spokes(m, polar, traffic) {
   const dense = !traffic
-  for (let i = 0; i < 5; i++) {
-    const rotation = (i * tau) / 5
-    const path = [
-      [0.05, -0.025, 0.025, 0.44],
-      [0.083, -0.012, 0.023, 0.405],
-      [0.128, 0.003, 0.057, 0.268],
-      [0.185, 0.006, 0.109, 0.189],
-      [0.24, 0.003, 0.169, 0.18],
-      [0.272, -0.001, 0.184, 0.232],
-      [0.284, -0.007, 0.184, 0.276]
-    ]
-    const rows = (dense ? loft(path, 2) : traffic === 'near' ? path : [path[0], path[3], path.at(-1)]).map(
-      ([r, x, t, w]) => {
-        const p = (q, z) => polar(x + z, r, rotation + t + w * q)
+  const near = traffic === 'near'
+  const die = [
+    // radius, depth, inner and outer limits in radians
+    [0.055, -0.009, 0, 0.408],
+    [0.079, -0.001, 0, 0.321],
+    [0.111, 0.004, 0, 0.213],
+    [0.121, 0.006, 0.025, 0.198],
+    [0.143, 0.007, 0.064, 0.189],
+    [0.204, 0.009, 0.099, 0.211],
+    [0.263, 0.004, 0.135, 0.22],
+    [0.274, 0, 0.121, 0.234],
+    [0.283, -0.004, 0.104, 0.268]
+  ]
+  const rail = dense ? die : (near ? [0, 2, 4, 6, 8] : [0, 2, 8]).map(i => die[i])
+  for (let i = 0; i < 7; i++)
+    for (const s of [-1, 1]) {
+      const a = (i * tau) / 7 + Math.PI / 14
+      const profile = rail.map(([r, x, l, h]) => {
+        const p = (u, v) => polar(x + v, r, a + s * mix(l, h, u))
         return [
-          p(-1.114, -0.026),
-          p(-1, -0.005),
-          p(-0.918, 0.001),
-          p(-0.56, 0.003),
-          p(0.61, 0.002),
-          p(0.945, 0),
+          p(l ? -0.136 : 0, -0.024),
+          p(0, -0.0031),
+          p(l ? 0.142 : 0, 0),
+          p(0.343, 0.0013),
+          p(0.849, 0.00037),
           p(1, -0.003),
-          p(1.082, -0.026)
+          p(1.281, -0.022)
         ]
-      }
-    )
-    if (dense) {
-      m.rim(
-        rows.map(r => r.slice(0, 2)),
-        deep,
-        0.18
-      )
-      m.rim(
-        rows.map(r => r.slice(1, 4)),
-        silver,
-        1.1
-      )
-      m.rim(
-        rows.map(r => r.slice(3, 5)),
-        0x353e49,
-        0.5
-      )
-      m.rim(
-        rows.map(r => r.slice(4, 7)),
-        0x8e9eaa,
-        0.83
-      )
-      m.rim(
-        rows.map(r => r.slice(6)),
-        deep,
-        0.18
-      )
-    } else {
-      if (traffic === 'near')
+      })
+      const face = (ids, col, tone) =>
         m.rim(
-          rows.map(r => [r[1], r[3]]),
-          silver,
-          1.11
+          profile.map(row => ids.map(j => row[j])),
+          col,
+          tone
         )
-      m.rim(
-        rows.map(r => [r[traffic === 'near' ? 3 : 1], r[6]]),
-        0x555b66,
-        0.72
-      )
+      if (dense) face([0, 1], 0x24211e, 0.21)
+      if (dense || near) face(dense ? [1, 2, 3] : [1, 3], 0xffefce, 1.22)
+      face(dense ? [3, 4, 5] : near ? [3, 5] : [1, 5], 0xa38b69, 0.82)
+      if (dense) face([5, 6], 0x4a413b, 0.29)
     }
-  }
+  if (!dense) return
+  const band = range(56, 0, tau)
+  m.rim(
+    band.map(a => [polar(0.0028, 0.287, a), polar(0.0037, 0.283, a), polar(-0.0034, 0.278, a)]),
+    0xc1a273,
+    1.01
+  )
+  // A separate stepped centre collar keeps its engraved brass rim
+  // under the optional wheel tint.
+  m.patch(
+    'trim',
+    range(24, 0, tau).map(a => [
+      polar(0.0021, 0.0412, a),
+      polar(0.0044, 0.039, a),
+      polar(0.0044, 0.035, a),
+      polar(0.001, 0.032, a)
+    ]),
+    0xe2ad4d
+  )
 }
