@@ -899,19 +899,6 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
     margin-left: 0;
   }
 }
-@media (max-width: 460px) and (max-height: 490px) {
-  .rh-item {
-    left: 1.95em;
-    translate: 0;
-    top: 61px;
-  }
-  .rh-notice {
-    left: auto;
-    right: 2%;
-    translate: 0 -50%;
-    max-width: 54%;
-  }
-}
 @media (max-height: 665px) and (max-width: 500px) and (pointer: coarse) {
   body[data-view='race'],
   .race-hud {
@@ -971,6 +958,52 @@ body[data-view='race'] #pending {
   body[data-view='race'] #pending {
     top: max(19%, 75px);
     translate: -50% -50%;
+  }
+}
+
+/* In very small landscape windows reserve both lower corners for the
+   route and dial. A warning takes the message slot beside the item. */
+@media (max-width: 500px) and (max-height: 490px) {
+  .rh-flank {
+    left: 138px;
+  }
+  .rh-flank[data-part='nearRight'] {
+    right: 138px;
+  }
+}
+@media (max-width: 460px) and (max-height: 490px) {
+  .rh-item {
+    left: 0.9em;
+    translate: 0;
+    top: 61px;
+  }
+  .rh-notice,
+  .race-hud .rh-threat,
+  body[data-view='race'] #pending {
+    top: 78px;
+    left: auto;
+    right: 2.4vw;
+    translate: 0 -50%;
+    max-width: min(54vw, 100vw - 208px);
+  }
+  .race-hud .rh-threat {
+    font-size: clamp(10px, 3.15vw, 14px);
+    padding-inline: 0.86em;
+  }
+  body[data-view='race'] #pending {
+    top: 85px;
+    font-size: 14px;
+    line-height: 1.1;
+    padding: 0.18em 0.55em;
+  }
+}
+@media (max-width: 380px) and (max-height: 490px) {
+  .rh-flank {
+    left: 127px;
+    top: 39%;
+  }
+  .rh-flank[data-part='nearRight'] {
+    right: 127px;
   }
 }
 
