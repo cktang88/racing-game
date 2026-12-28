@@ -1,5 +1,6 @@
 import { shipyardLights } from './nami-shipyard.js'
 import { foundry } from './nami-foundry.js'
+import { pierExpress } from './nami-express.js'
 import { heavyLift } from './nami-lift.js'
 import { engineWorks } from './nami-power.js'
 import { packetTerminal } from './nami-ferries.js'
@@ -256,6 +257,7 @@ export function addNami(group, track, source) {
   packetTerminal(b, sources)
   shipyardLights(b, track, sources, bounce)
   heavyLift(b)
+  pierExpress(b)
   engineWorks(b, sources)
   const sparks = foundry(group, b, sources, bounce)
   southSpan(b, track, bounce)
