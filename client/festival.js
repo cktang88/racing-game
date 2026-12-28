@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { nearbyInstances } from './instances.js'
 import { texture } from './textures.js'
+import { LAPS } from '../shared/tuning.js'
+import { crossingNumber, timingBoard } from './timing-board.js'
 
 // Hand-cut paths shared by the raised letters over the line and the fabric prints.
 // X is measured from the unskewed left edge. Y increases from top to bottom.
@@ -117,7 +119,16 @@ export function fabrication() {
     owner.add(mesh)
     return mesh
   }
-  return { panel, plate, rod, quad, assemble }
+  return {
+    panel,
+    plate,
+    rod,
+    quad,
+    assemble,
+    get count() {
+      return position.length / 3
+    }
+  }
 }
 
 export function raceColours(id) {
@@ -150,6 +161,7 @@ export function gantry(scene, track, mark) {
   scene.add(root)
   root.updateMatrix()
   mark?.(root.matrix, 7.16, 0.97, 5.17, 1.19)
+  mark?.(root.matrix, 10, 1.39, 6.5, 1.31)
   const frame = fabrication(),
     lights = fabrication()
   const { red, cool } = raceColours(track.id)
@@ -401,11 +413,7 @@ export function gantry(scene, track, mark) {
       hdr(cool, 2.8)
     )
   }
-  for (const [i, letter] of outlines.entries()) {
-    const shape = letter.map(ring => ring.map(v => new T.Vector2(v.x * 0.01725, 6.5 + v.y * 0.01725)))
-    frame.plate(shape, 1.3, 0.19, aluminium, steel)
-    lights.plate(shape, 1.31, 0, hdr(i < 5 ? 0xfaffff : red, i < 5 ? 1.55 : 2.55))
-  }
+  const clock = timingBoard(root, fabrication(), letters, cool)
   frame.panel(
     [
       [-3.58, 5.63],
@@ -449,21 +457,40 @@ export function gantry(scene, track, mark) {
   }
   lamps.name = 'Start lights'
   root.add(lamps)
-  frame.assemble(root, 'Timing bridge', false)
-  lights.assemble(root, 'Marquee', true)
+  const permanent = [frame.count, lights.count]
+  for (const [i, letter] of outlines.entries()) {
+    const shape = letter.map(ring => ring.map(v => new T.Vector2(v.x * 0.01725, 6.5 + v.y * 0.01725)))
+    frame.plate(shape, 1.3, 0.19, aluminium, steel)
+    lights.plate(shape, 1.31, 0, hdr(i < 5 ? 0xfaffff : red, i < 5 ? 1.55 : 2.55))
+  }
+  const bridge = [frame.assemble(root, 'Timing bridge', false), lights.assemble(root, 'Marquee', true)]
   const off = hdr(0x211e2a, 1),
     on = hdr(0xff230b, 4),
     go = hdr(0x28ff99, 3.5),
-    finish = hdr(0xffffeb, 2.2)
-  let shown
-  return (ticks, cam) => {
+    white = hdr(0xffffeb, 2.2),
+    amber = hdr(0xffb10c, 3.2),
+    stripe = hdr(cool, 2.1)
+  let shown, lastCrossing
+  return (ticks, cam, car) => {
     root.visible = cam.position.distanceToSquared(root.position) < 330 * 330
     const state =
       ticks == null ? -1 : ticks >= 240 ? 4 : ticks >= 0 ? 3 : Math.max(0, 3 - Math.ceil(-ticks / 60))
-    if (shown === state) return
+    const crossing = crossingNumber(ticks, car, track.length)
+    if (shown === state && lastCrossing === crossing) return
     shown = state
-    for (let i = 0; i < 6; i++)
-      lamps.setColorAt(i, state === 3 ? go : state === 4 ? finish : Math.min(i, 5 - i) <= state ? on : off)
+    lastCrossing = crossing
+    clock(crossing)
+    bridge.forEach((mesh, i) => mesh.geometry.setDrawRange(0, crossing ? permanent[i] : Infinity))
+    for (let i = 0; i < 6; i++) {
+      let tint = Math.min(i, 5 - i) <= state ? on : off
+      if (state === 3) tint = go
+      if (state === 4) {
+        tint = white
+        if (crossing === LAPS - 1) tint = amber
+        if (crossing === LAPS && i % 2) tint = stripe
+      }
+      lamps.setColorAt(i, tint)
+    }
     lamps.instanceColor.needsUpdate = true
   }
 }

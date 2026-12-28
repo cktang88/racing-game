@@ -131,3 +131,59 @@ test('only visible racing signs claim nameplate space in wide and upright chase 
     assert.equal(visible.length, 1)
   }
 })
+
+test('timing bridge follows each driver through the flag, a replay seek and a fresh grid', t => {
+  const brush = new Proxy({}, { get: () => () => brush })
+  const old = globalThis.document
+  globalThis.document = { createElement: () => ({ getContext: () => brush }) }
+  t.after(() => {
+    if (old) globalThis.document = old
+    else delete globalThis.document
+  })
+  for (const track of Object.values(TRACKS)) {
+    const root = new T.Group()
+    const { mark, reserve } = sightlines()
+    const signal = gantry(root, track, mark)
+    const board = root.getObjectByName('Lap indicator')
+    const bridge = root.getObjectByName('Timing bridge')
+    const light = root.getObjectByName('Start lights')
+    const p = track.sample(-30),
+      target = track.sample(0)
+    const camera = new T.PerspectiveCamera(62, 16 / 9, 0.1, 340)
+    camera.position.set(p.x, p.y + 2.5, p.z)
+    camera.lookAt(target.x, target.y + 2.5, target.z)
+    camera.updateMatrixWorld()
+    const occupied = []
+    reserve(camera, occupied, 1280, 720)
+    assert.equal(occupied.length, 2)
+    const colour = new T.Color()
+    const ranges = new Set()
+    for (const [n, message] of [
+      [1, 'LAP 02'],
+      [2, 'LAP 03'],
+      [3, 'LAP 04'],
+      [4, 'FINAL LAP'],
+      [5, 'FINISH']
+    ]) {
+      for (const d of [-150, -0.01, 0, 0.02, 100]) {
+        signal(9000, camera, { s: n * track.length + d })
+        assert.equal(board.visible, true)
+        assert.equal(board.userData.legend, message)
+        assert.ok(bridge.geometry.drawRange.count < bridge.geometry.attributes.position.count)
+        const { start, count } = board.geometry.drawRange
+        assert.ok(count > 0 && start + count <= board.geometry.attributes.position.count)
+        ranges.add(start)
+        light.getColorAt(0, colour)
+        assert.equal(colour.b < 0.1, n === 4)
+      }
+    }
+    assert.equal(ranges.size, 5)
+    signal(9000, camera, { s: 2 * track.length - 3 })
+    assert.equal(board.userData.legend, 'LAP 03')
+    for (const ticks of [240, 120, 0, -180, null]) {
+      signal(ticks, camera, { s: ticks === 240 ? 120 : track.length * 5 })
+      assert.equal(board.visible, false)
+      assert.equal(bridge.geometry.drawRange.count, Infinity)
+    }
+  }
+})

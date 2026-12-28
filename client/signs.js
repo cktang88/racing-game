@@ -18,8 +18,8 @@ export function signs(scene, track) {
   const cull = [chevrons(scene, track, mark)]
   const signal = gantry(scene, track, mark),
     flags = sails(scene, track)
-  scene.userData.signals = (ticks, camera, time) => {
-    signal(ticks, camera)
+  scene.userData.signals = (ticks, camera, time, me) => {
+    signal(ticks, camera, me)
     flags(time, camera)
     for (const update of cull) update(camera)
   }
