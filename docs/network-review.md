@@ -23,6 +23,14 @@ Leave releases a seat when delivered. If the driver backs out while offline, the
 
 The room server accepts controls without a tick on the first grid. Such controls expire based on arrival time. Echoing the integer tick of the latest state enables delayed-command rejection. A stalled sender can still experience a pause, particularly when its OS or network proxy has queued older data outside the WebSocket send buffer.
 
+## Individual results
+
+Set `receipts: true` on `create`, `quick` or `join` to receive a private `receipt` after the server settles all crossings on a tick. The receipt precedes the next snapshot or classification. An unfinished driver receives one at the room deadline with `finish: null`. The packet includes the race ID, circuit and the driver's official ID, rank, finish time, counters and `assisted` flag. Other seats continue seeing the shared classification.
+
+Each seat retains its latest receipt until the next result, voluntary departure or reservation expiry. On recovery the server sends it immediately after `restored` and before the lobby or grid. A client can receive the same result after a rematch has begun. Match by race ID and circuit, and count each race only once.
+
+A stand-in must drive at least one live physics tick to mark a human car as assisted. The flag survives a return to human control and appears on that heat's full grid and results. Countdown, buffer handoff between ticks and disconnecting after a finish leave a clean drive intact.
+
 ## The final lap
 
 The online room runs for at most six minutes from green. When the winner crosses, drivers who have reached the last lap and a half have up to 60 seconds to finish. The server allows at most 15 seconds from the flag when every remaining driver is further back or has spent 12 seconds below 8 m/s. The deadline can shorten as people finish or stop. A disconnected driver's seat counts until the reservation lapses. The room ends once all human seats have finished. Solo lets the player keep driving.

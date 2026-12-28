@@ -97,6 +97,31 @@ function rotateGrid(room, players) {
   for (let i = 0; i < ids.length; i++) Object.assign(cars[i], slots[order.indexOf(ids[i])])
 }
 
+// Opt-in seats keep their latest official result through a reconnect, even
+// when the host has already started another heat. Neither the public lobby
+// nor the grid contains this cache. Snapshot the counters at the flag.
+function scoreSeat(room, car) {
+  const { race, receipts } = room
+  const { id, rank, finish, stats } = car
+  const previous = receipts.get(id)
+  if (previous === undefined || previous?.race === race.id) return
+  const packet = {
+    type: 'receipt',
+    race: race.id,
+    track: race.track,
+    driver: { id, rank, finish, stats: structuredClone(stats), assisted: car.assisted === true }
+  }
+  receipts.set(id, packet)
+  for (const member of room.members) {
+    if (member.id === id) return send(member, packet)
+  }
+}
+
+function substitute(room, car) {
+  car.bot = true
+  if (!car.assisted) room.substitutes.add(car)
+}
+
 function start(room) {
   const players = [...room.members].map(ws => ws.player)
   // A rematch can start while a driver is reconnecting.
@@ -104,7 +129,8 @@ function start(room) {
   room.race = createRace(players, room.track, 'sport', room.heats++)
   rotateGrid(room, players)
   room.race.id = randomUUID()
-  for (const car of room.race.cars) if (room.away.has(car.id)) car.bot = true
+  room.substitutes = new Set()
+  for (const car of room.race.cars) if (room.away.has(car.id)) substitute(room, car)
   room.ticks = -180
   room.inputs = {}
   // Opt-in clients acknowledge their first displayed grid before anyone
@@ -150,6 +176,7 @@ export function frame(room) {
       boostHeld: c.boostHeld,
       lifting: c.lifting,
       stats: done ? c.stats : undefined,
+      assisted: done ? c.assisted : undefined,
       x: round(c.x),
       v: round(c.v),
       vx: round(c.vx),
@@ -208,6 +235,12 @@ function tick(room, now) {
   }
   if (room.ticks > 0) {
     room.phase = 'racing'
+    // A handoff during loading or between ticks need not cost a record.
+    // Mark only a stand-in about to drive its first live step.
+    if (room.substitutes.size) {
+      for (const car of room.substitutes) if (car.bot && car.finish == null) car.assisted = true
+      room.substitutes.clear()
+    }
     stepRace(room.race, room.inputs)
     for (const input of Object.values(room.inputs)) {
       input.use = false
@@ -228,6 +261,8 @@ function tick(room, now) {
       // window. A later finisher may be the last one still moving.
       for (let i = 0; i < cars.length; i++) {
         const car = cars[i]
+        // stepRace has resolved all same-tick finishes, including ties.
+        if (car.finish != null && room.receipts.size) scoreSeat(room, car)
         if (!racing(car) || car.s < near) continue
         if (car.v >= 8) room.lastMoving[i] = time
         if (time - room.lastMoving[i] < STOPPED_AFTER) grace = FINISH_GRACE
@@ -236,7 +271,10 @@ function tick(room, now) {
     }
     if (time >= room.deadline || !cars.some(racing)) {
       room.phase = 'done'
-      for (const car of cars) if (room.away.has(car.id)) car.bot = false
+      for (const car of cars) {
+        if (car.finish == null && room.receipts.size) scoreSeat(room, car)
+        if (room.away.has(car.id)) car.bot = false
+      }
       broadcast(room, frame(room))
       return
     }
@@ -298,7 +336,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
       }
       reservations.set(ws.token, seat)
       room.away.set(ws.id, seat)
-    }
+    } else room.receipts.delete(ws.id)
     if (!seats(room)) {
       rooms.delete(room.code)
       return
@@ -306,7 +344,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     if (room.phase === 'lobby') lobby(room)
     else {
       const driver = room.race.cars.find(c => c.id === ws.id)
-      if (driver && driver.finish === null && room.phase !== 'done') driver.bot = true
+      if (driver && driver.finish === null && room.phase !== 'done') substitute(room, driver)
       delete room.inputs[ws.id]
       if (room.members.size) broadcast(room, { type: 'host', id: hostOf(room).id })
     }
@@ -320,6 +358,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
   function retire(token, seat) {
     release(token, seat)
     const { room } = seat
+    room.receipts.delete(seat.player.id)
     if (!seats(room)) rooms.delete(room.code)
     else if (room.phase === 'lobby') lobby(room)
   }
@@ -350,6 +389,8 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     ws.room = room
     active.set(ws.token, ws)
     send(ws, { type: 'restored', id: ws.id, host: hostOf(room).id, token: ws.token })
+    const receipt = room.receipts.get(ws.id)
+    if (receipt) send(ws, receipt)
     if (room.phase === 'lobby') return joinLobby(room)
     const driver = room.race.cars.find(c => c.id === ws.id)
     driver.bot = false
@@ -384,6 +425,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
           code: key,
           members: new Set(),
           away: new Map(),
+          receipts: new Map(),
           quick,
           track,
           phase: 'lobby',
@@ -393,6 +435,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
         rooms.set(key, room)
       }
     }
+    if (data.receipts === true) room.receipts.set(ws.id, null)
     ws.player = profile(ws, data)
     ws.gridAck = data.gridAck === true
     ws.room = room

@@ -58,15 +58,16 @@ async function setup(t, options) {
   return { rooms, client, restore }
 }
 
-async function pair(t) {
+async function pair(t, hostReceipts, guestReceipts) {
   const api = await setup(t)
   const host = await api.client(),
     friend = await api.client()
-  host.send('create', { name: 'Eva' })
+  host.send('create', { name: 'Eva', receipts: hostReceipts })
   const { code } = await host.next('lobby')
   friend.send('join', {
     code: code.toLowerCase(),
     name: 'Jay',
+    receipts: guestReceipts,
     power: 'pursuit',
     decal: 'sun',
     wheelStyle: 'sabre',
@@ -1147,5 +1148,218 @@ test(
       }
     }
     assert.ok(warned && crossed)
+  }
+)
+
+// Stage the last straight just before a snapshot tick.
+function finalStraight(room, distances) {
+  room.ticks = 232 * 60 - 1
+  room.race.time = room.ticks / 60
+  for (const [i, distance] of distances.entries()) {
+    const car = room.race.cars[i]
+    Object.assign(car, { s: LENGTH * LAPS - distance, v: 51, x: i * 6 - 3, route: 0 })
+    car.stats.laps = Array(LAPS - 1).fill(46)
+  }
+}
+
+function receipt(room, car) {
+  const { id, rank, finish, stats } = car
+  return {
+    type: 'receipt',
+    race: room.race.id,
+    track: room.race.track,
+    driver: { id, rank, finish, stats, assisted: car.assisted === true }
+  }
+}
+
+test('an early finisher receives one private receipt before the first finish frame', limit, async t => {
+  const { host, friend, room, restore } = await pair(t, true)
+  host.send('start')
+  const grid = await host.next('grid')
+  assert.deepEqual(await friend.next('grid'), grid)
+  const [winner] = room.race.cars
+  winner.stats.passes = 5
+  finalStraight(room, [0.12, 350])
+  let packet
+  do {
+    packet = await host.next()
+  } while (packet.type === 'frame' && !packet.cars[0].finish)
+  assert.deepEqual(packet, receipt(room, winner))
+  assert.equal(packet.driver.assisted, false)
+  assert.equal(packet.driver.stats.laps.length, LAPS)
+  const flag = await winningFrame(host)
+  assert.equal(flag.cars[0].finish, packet.driver.finish)
+  assert.equal('stats' in flag.cars[0], false)
+  assert.deepEqual(await winningFrame(friend), flag)
+  // A disconnected spectator never becomes an assisted finisher. A return
+  // to a new socket replays the frozen counters before the current grid.
+  await host.drop(room)
+  await friend.next('host')
+  winner.stats.passes++
+  const back = await restore(host, friend.id)
+  assert.deepEqual(await back.next(), packet)
+  assert.equal((await back.next('grid')).race.cars[0].assisted, undefined)
+  room.deadline = 0
+  const results = await friend.next('results')
+  assert.deepEqual(await back.next('results'), results)
+  assert.equal(results.cars[0].assisted, undefined)
+  back.send('leave')
+  await back.flush()
+  assert.equal(room.receipts.size, 0)
+})
+
+test('same-tick finishes respect the order at the line and keep each receipt private', limit, async t => {
+  const { host, friend, room } = await pair(t, true, true)
+  host.send('start')
+  await host.next('grid')
+  await friend.next('grid')
+  const [a, b] = room.race.cars
+  // The friend crosses first, even though the host is integrated first.
+  finalStraight(room, [0.55, 0.05])
+  const [first, second] = await Promise.all([friend.next('receipt'), host.next('receipt')])
+  assert.deepEqual(first, receipt(room, b))
+  assert.deepEqual(second, receipt(room, a))
+  assert.equal(first.driver.rank, 1)
+  assert.equal(second.driver.rank, 2)
+  assert.ok(first.driver.finish < second.driver.finish)
+  assert.deepEqual(await host.next('results'), await friend.next('results'))
+  host.send('again')
+  await host.next('lobby')
+  await friend.next('lobby')
+  host.send('start')
+  await host.next('grid')
+  await friend.next('grid')
+  // An exact tie uses the official rank entering the line.
+  const [front, rear] = room.race.cars
+  finalStraight(room, [0, 0])
+  front.rank = 2
+  rear.rank = 1
+  const tiedHost = await host.next('receipt')
+  const tiedGuest = await friend.next('receipt')
+  assert.equal(tiedHost.driver.finish, tiedGuest.driver.finish)
+  assert.equal(tiedGuest.driver.rank, 1)
+  assert.equal(tiedHost.driver.rank, 2)
+  assert.notEqual(tiedHost.race, second.race)
+  assert.deepEqual(await host.next('results'), await friend.next('results'))
+})
+
+test(
+  'quick-race DNF receipts use final rank and strict opt-in even on a half-open takeover',
+  limit,
+  async t => {
+    const { client, restore, rooms } = await setup(t)
+    const a = await client(),
+      b = await client()
+    const { WIRE_VERSION } = await import('../shared/snapshot.js')
+    a.send('quick', { receipts: true, wire: WIRE_VERSION })
+    const { code } = await a.next('lobby')
+    const room = rooms.get(code)
+    const receiver = [...room.members].find(peer => peer.id === a.id)
+    // The snapshot queue is full. Results and receipts must still go through.
+    Object.defineProperty(receiver, 'bufferedAmount', { get: () => 32 * 1024 })
+    b.send('quick', { receipts: 'true' })
+    assert.deepEqual(await a.next('lobby'), await b.next('lobby'))
+    a.send('start')
+    await a.next('grid')
+    await b.next('grid')
+    room.ticks = 0
+    room.deadline = 0
+    const packet = await a.next('receipt')
+    const results = await a.next('results')
+    assert.deepEqual(packet, receipt(room, room.race.cars[0]))
+    assert.equal(packet.driver.finish, null)
+    assert.equal(packet.driver.rank, results.cars[0].rank)
+    assert.deepEqual(await b.next('results'), results)
+    const switched = await restore(a)
+    assert.deepEqual(await switched.next(), packet)
+    await switched.next('grid')
+    assert.deepEqual(await switched.next(), results)
+  }
+)
+
+test(
+  'a reserved finish survives the next lobby and grid with the original track and assisted flag',
+  limit,
+  async t => {
+    const { host, friend, room, restore } = await pair(t, false, true)
+    host.send('start')
+    await host.next('grid')
+    await friend.next('grid')
+    await friend.drop(room)
+    await host.next('host')
+    const [leader, guest] = room.race.cars
+    finalStraight(room, [0.1, 0.3])
+    const results = await host.next('results')
+    assert.equal(results.cars[0].assisted, undefined)
+    assert.equal(results.cars[1].assisted, true)
+    assert.equal(results.cars[1].bot, false)
+    const official = receipt(room, guest)
+    assert.ok(leader.finish)
+    host.send('again')
+    assert.equal((await host.next('lobby')).reserved, 1)
+    const back = await restore(friend, host.id)
+    assert.deepEqual(await back.next(), official)
+    const list = await back.next('lobby')
+    assert.deepEqual(await host.next('lobby'), list)
+    assert.ok(!JSON.stringify(list).includes('receipt'))
+    await back.drop(room)
+    await host.next('lobby')
+    host.send('track', { track: 'nami' })
+    await host.next('lobby')
+    host.send('start')
+    const grid = await host.next('grid')
+    assert.equal(grid.race.track, 'nami')
+    assert.notEqual(grid.race.id, official.race)
+    const returned = await restore(back, host.id)
+    assert.deepEqual(await returned.next(), official)
+    const replay = await returned.next('grid')
+    assert.equal(replay.race.id, grid.race.id)
+    assert.equal(replay.race.cars[1].bot, false)
+    assert.equal(replay.race.cars[1].assisted, undefined)
+    room.ticks = 0
+    room.deadline = 0
+    const next = await returned.next('receipt')
+    assert.equal(next.race, grid.race.id)
+    assert.equal(next.driver.assisted, false)
+    assert.equal(next.driver.finish, null)
+    assert.deepEqual(await host.next('results'), await returned.next('results'))
+    await returned.drop(room)
+    await host.next('host')
+    room.away.get(friend.id).expires = 0
+    while (room.away.size) await delay(10)
+    assert.equal(room.receipts.size, 0)
+  }
+)
+
+test(
+  'an active substitute marks a restored grid and the final receipt, never a live frame',
+  limit,
+  async t => {
+    const { host, friend, room, restore } = await pair(t, true, true)
+    host.send('start')
+    await host.next('grid')
+    await friend.next('grid')
+    await friend.drop(room)
+    await host.next('host')
+    room.ticks = 0
+    let frame
+    do {
+      frame = await host.next('frame')
+    } while (frame.ticks < 3)
+    assert.equal(frame.cars[1].bot, true)
+    assert.equal('assisted' in frame.cars[1], false)
+    const back = await restore(friend, host.id)
+    const grid = await back.next()
+    assert.equal(grid.type, 'grid')
+    assert.equal(grid.race.cars[1].assisted, true)
+    assert.equal(grid.race.cars[1].bot, false)
+    assert.equal('assisted' in (await back.next('frame')).cars[1], false)
+    finalStraight(room, [0.1, 0.2])
+    const mine = await back.next('receipt')
+    assert.equal(mine.driver.assisted, true)
+    assert.equal((await host.next('receipt')).driver.assisted, false)
+    const results = await back.next('results')
+    assert.equal(results.cars[1].assisted, true)
+    assert.deepEqual(await host.next('results'), results)
   }
 )
