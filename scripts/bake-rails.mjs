@@ -131,6 +131,98 @@ async function render(id) {
       g.addColorStop(fraction, c)
     rect(x, 0, l, h, g)
   }
+  // A cast drain sits inside the verge rather than across the painted lane.
+  // The strip covers 59.5 cm across its 68 texels, 3.56 m along its 1536.
+  // Scale the heads and fasteners to be round when viewed on the road.
+  function gutter(panel) {
+    const stone = !desert && panel === 1
+    const steel = desert && panel !== 2
+    const y = [756, 114, 1024, 468][panel]
+    const saved = seed
+    seed += 6083 * panel
+    const shade = diffuse.createLinearGradient(203, 0, 246, 0)
+    shade.addColorStop(0, '#16112200')
+    shade.addColorStop(0.58, '#17102419')
+    shade.addColorStop(0.84, '#0b0e1c6b')
+    shade.addColorStop(1, '#090819dd')
+    rect(203, 0, 43, h, shade)
+    rect(178, 0, 3.5, h, '#171421be', 62)
+    rect(181.5, 0, 2, h, '#fcf7ce99', 177)
+    rect(243, 0, 3, h, '#130f16ad', 46)
+    for (let j = 0; j < h; j += panel ? 384 : 512) {
+      // A chipped arris along the face and a soft occluded joint behind.
+      const k = j + 18
+      rect(182, k - 6, 62, 4, '#e1e2cb9d', 166)
+      rect(178, k, 68, 9, '#10111dc9', 53)
+      rect(178, k + 9, 68, 9, '#211a1956', 92)
+      rect(181, k + 18, 62, 5, '#c8b1936c', 138)
+      for (let d = 0; d < 9; d++) {
+        const x = 180 + rand() * 53
+        const depth = 3 + rand() * 16
+        path('#38231b5c', 96, [
+          [x, k],
+          [x + 4, k - depth],
+          [x + 7, k + 8]
+        ])
+      }
+    }
+    // Scraped paint, silt and deposits where the wall meets the coping.
+    for (let j = 0; j < 218; j++) {
+      const x = j % 3 ? 181 + rand() ** 2 * 18 : 243 - rand() ** 2 * 22
+      const t = rand() * h
+      const tint = rand() < 0.59 ? '#2b201f5b' : desert ? '#d889494b' : '#eedbb86e'
+      rect(x, t, 0.55 + rand() * 2.7, 2.3 + rand() ** 2 * 41, tint, 108)
+    }
+    for (let j = 0; j < 7; j++) {
+      const a = 221 + rand() * 17
+      const b = 50 + rand() * (h - 100)
+      const color = desert ? '#ce7f4150' : stone ? '#6b603c69' : '#62623f66'
+      path(color, null, [
+        [246, b - 98],
+        [a + 4, b - 27],
+        [a, b + 26],
+        [242, b + 142],
+        [246, b + 144]
+      ])
+    }
+    // Industrial blocks get a recessed tie-down. The promenade and stone
+    // town get slotted storm drains with a warm rim and dark, rough recesses.
+    const lid = steel && panel !== 1
+    rough = 131
+    rect(201, y, 41, 244, '#2c2629ad', 89)
+    rect(203, y + 5, 37, 226, '#171b23', 37, false)
+    rect(205, y + 12, 33, 211, stone ? '#947762' : '#726c65', 126, true)
+    rect(205, y + 12, 1.8, 209, '#e5dbbf', 177, true)
+    rect(207, y + 12, 31, 6, '#c9c5ab', 168, true)
+    rect(237, y + 18, 2, 209, '#272635', 81, true)
+    if (lid) {
+      rect(209, y + 27, 24, 183, '#40363a', 90, true)
+      rect(211, y + 38, 20, 161, '#986339', 131, true)
+      rect(215, y + 64, 12, 101, '#1b1920', 40, false)
+      rect(210, y + 102, 22, 29, '#9a958a', 164, true)
+      rect(211, y + 102, 20, 8, '#efe4bb', 187, true)
+    } else {
+      for (let j = 0; j < 7; j++) {
+        const b = y + 41 + j * 24
+        rect(209, b, 25, 16, '#1d1920', 55, false)
+        rect(210, b + 1, 9, 10, '#080812', 25, false)
+        rect(222, b + 1, 11, 10, '#080812', 25, false)
+        rect(209, b + 16, 26, 4, '#bdb69f', 157, true)
+      }
+      rect(220, y + 32, 2, 173, '#938577', 147, true)
+    }
+    for (const x of [210, 233])
+      for (const t of [y + 28, y + 208]) {
+        for (const c of contexts) {
+          c.save()
+          c.translate(x, t)
+          c.scale(1, 3.78)
+        }
+        bolt(0, 0, 1.63)
+        for (const c of contexts) c.restore()
+      }
+    seed = saved
+  }
   const parts = [
     [12, 156],
     [178, 246],
@@ -314,6 +406,7 @@ async function render(id) {
     }
     rect(178, 0, 3, h, '#090c355b', 94)
     rect(232, 0, 16, h, '#201d314a', 102)
+    if (!wet) gutter(i)
     metal = !stoneWall
     rough = stoneWall ? 198 : 95
     material(266, 44, cap, 'overlay', stoneWall ? cement : bronze, 256, worn ? 0.64 : 0.18)
