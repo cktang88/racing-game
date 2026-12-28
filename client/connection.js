@@ -92,6 +92,10 @@ export function raceConnection({ open, receive, offline, now = () => performance
       if (pending || joined) return false
       data = { ...data, entry: ++entry, wire: WIRE_VERSION }
       pending = { type, data }
+      // CLOSING can precede onclose. Keep the accepted request in the
+      // normal seat recovery path even if the write never reached TCP.
+      if (!write(type, data)) drop()
+      return true
     }
     if (type === 'input') {
       if (!joined || socket.bufferedAmount > 8192) return false

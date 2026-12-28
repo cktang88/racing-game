@@ -57,7 +57,7 @@ export function raceLink(options) {
       ready = data.ready
       roundTrip = data.roundTrip
       if (data.kind === 'offline') {
-        pending = false
+        // The worker retains any admission accepted before this callback.
         joined = data.joined
         return offline(joined)
       }

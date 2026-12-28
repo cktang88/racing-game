@@ -397,3 +397,69 @@ test('Back sent over a silently broken socket survives a second loss before conf
   assert.deepEqual(packets.at(-1), { type: 'hello', id: 'third' })
   assert.ok(link.send('create'))
 })
+
+test('a join accepted by the UI before the offline callback reaches the next socket exactly once', t => {
+  const { socket, sockets, link, advance, drain } = fixture(t)
+  socket.emit('hello', { id: 'first', token: 'old' })
+  drain()
+  socket.close()
+  // The worker is offline. The UI still sees the previous greeting.
+  assert.equal(link.ready, true)
+  assert.ok(link.send('join', { code: 'ABCDE' }))
+  drain()
+  assert.equal(link.ready, false)
+  advance(400)
+  const next = sockets.at(-1)
+  next.emit('hello', { id: 'new', token: 'fresh' })
+  drain()
+  assert.equal(link.send('create'), false)
+  assert.equal(next.sent.length, 1)
+  assert.equal(next.sent[0].type, 'join')
+  assert.equal(next.sent[0].code, 'ABCDE')
+  next.emit('lobby', { players: [{ id: 'new', entry: next.sent[0].entry }] })
+  drain()
+  assert.ok(link.send('input', { gas: true }))
+})
+
+test('Back cancels an admission made against stale UI readiness', t => {
+  const { socket, sockets, link, advance, drain, join } = fixture(t)
+  join()
+  socket.close()
+  link.send('leave')
+  assert.ok(link.send('join', { code: 'ABCDE' }))
+  link.send('leave')
+  assert.ok(link.send('create', { name: 'Mia' }))
+  advance(400)
+  const next = sockets.at(-1)
+  next.emit('hello', { id: 'new', token: 'fresh' })
+  drain()
+  assert.deepEqual(
+    next.sent.map(p => p.type),
+    ['leave', 'create']
+  )
+  assert.equal(next.sent[1].name, 'Mia')
+})
+
+test('a closing transport keeps an accepted click pending until retry', t => {
+  const { socket, sockets, link, advance, drain } = fixture(t)
+  socket.emit('hello', { id: 'first', token: 'old' })
+  drain()
+  socket.readyState = 2
+  assert.ok(link.send('quick'))
+  drain()
+  assert.equal(link.ready, false)
+  socket.onclose()
+  advance(400)
+  const next = sockets.at(-1)
+  next.emit('hello', { id: 'new', token: 'fresh', guardedLeave: true })
+  next.emit('error', { message: 'No seat to resume' })
+  drain()
+  assert.equal(link.send('quick'), false)
+  assert.deepEqual(
+    next.sent.map(p => p.type),
+    ['leave', 'resume', 'quick']
+  )
+  next.emit('lobby', { players: [{ id: 'new', entry: next.sent.at(-1).entry }] })
+  drain()
+  assert.ok(link.send('input', { gas: true }))
+})

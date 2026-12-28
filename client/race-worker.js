@@ -20,6 +20,7 @@ export function startRaceWorker(scope, now) {
     serial = 0,
     inFlight = 0,
     newest,
+    admission,
     playerId,
     lastReady,
     lastRoundTrip
@@ -59,6 +60,10 @@ export function startRaceWorker(scope, now) {
       newest = undefined
     }
     if (packet.type === 'hello' || packet.type === 'restored' || packet.lost) playerId = packet.id
+    if (packet.type === 'hello' && admission) {
+      connection.send(admission.type, admission.payload)
+      admission = undefined
+    }
     // The networking thread keeps sole ownership of private resume tickets.
     if (packet.token !== undefined) delete packet.token
     post({ kind: 'packet', packet })
@@ -86,14 +91,17 @@ export function startRaceWorker(scope, now) {
     } else if (data.kind === 'send') {
       if (data.type === 'leave') {
         generation = data.generation
-        newest = undefined
+        admission = newest = undefined
         connection.send('leave')
         // Leaving may race the first greeting or a completed reconnect.
         post({ kind: 'state', playerId })
       } else if (generation === data.generation) {
         const accepted = connection.send(data.type, data.payload)
         if (!accepted && ['join', 'create', 'quick'].includes(data.type)) {
-          post({ kind: 'rejected' })
+          // A click can reach us while the offline callback is still queued
+          // for the UI. Hold only that admission until hello or Back.
+          if (!connection.ready) admission = data
+          else post({ kind: 'rejected' })
         }
       }
     }
