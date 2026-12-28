@@ -45,6 +45,8 @@ The table covers 2,088 Tour races with one scripted car and seven AI opponents. 
 | Factory power, hold throttle, boost and drift, use items every 80 ticks | 120 | 0 | 4.69 | 27.03% | 7.97 | 4:11.59 |
 | Same controls, select each power | 1,920 | 0 | 4.61 | 26.35% | 8.21 | 4:11.47 |
 
+Without steering, drivers still made the podium in 161 of 2,088 starts. The median gap to the winner was 21.77 seconds. Ten finished within 1.5 seconds, all in a Brina RS. Eight of those ten had Pursuit. One driver on Caldera placed fourth despite finishing only 1.427 seconds behind first.
+
 The held-input runs favour the bot that knows how to pick through mud. Aya won 668 of the 696 starts on Nami, with the other 28 going to Jett. On Caldera Aya took 620, Jett 66, Sol seven and Nova three. On Lido Sol won 428, Jett 185 and Aya 83. The closest run had Aya take High Jump at 3:48.317, land under boost and pass a Brina RS from 12 m behind. The Brina started a burn at about 3:50.4 and nearly retook the lead. Aya crossed at 3:51.172 and Brina at 3:51.181.
 
 Steering still makes a difference on Tour. With imprecise corrections and no drifts, the novice script won 14 of 45 and reached 39 podiums. A late-steering script holding drift won 14 and made the podium 37 times. An attentive keyboard script won all 45. Each set uses the five factory cars, three tracks and three starting plans. See the [complete difficulty comparison](race-pace.md) for the other styles and levels. These are deterministic inputs. They cannot predict an individual player's results.
@@ -53,6 +55,7 @@ Steering still makes a difference on Tour. With imprecise corrections and no dri
 
 - `node --test test/rivals.test.js test/pace.test.js` checks loadouts, reaction delay, overtaking, pickup priorities, defence, reconnects, the grid launch and steering-free attempts.
 - `node scripts/rival-plans.mjs` runs the first three rows. Add `--full` for all four or `--json` for one result per line.
+- `node scripts/final-lap.mjs --tour` tries twelve item policies with two Pursuit builds and eight Lido plans. Add `--json` to see each gap.
 - `node scripts/race-balance.mjs --full --tour-only` exercises eight control styles in 360 races. Omit `--tour-only` to include Sport, Pro, Legend and the multiplayer grid tests.
 
 ## Design references

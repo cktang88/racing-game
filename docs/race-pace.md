@@ -42,7 +42,9 @@ In a separate sample of 192 starts all eight seats aimed for ramps and boost str
 | Nami Crossing | 64 | 32 | 41 | 45 | 51 | 34 / 34 |
 | Total | 192 | 120 | 145 | 156 | 168 | 111 / 111 |
 
-When the leader entered the final lap less than a quarter of a second clear, only seven of 20 held on. Larger margins can also be lost. In a follow-up on Caldera with seven rivals hunting items, a Vespro carried a 1.17 s lead into the final lap. After a barrel strike at 3:10.117 it still led by 32 m. A Bolt hit it at 3:14.067, dropping its speed from 64.8 to 32.7 m/s in four tenths. It lost first at 3:14.850. The Brina took eight ramps that lap, finishing in 3:21.151 to the Vespro's 3:21.546.
+Run `node scripts/final-lap.mjs` for all 192 starts. Add `--json` for every driver's split times and position. With `--stress` the last 72 starts are repeated under four changes of tactics. Of 165 leaders with a gap over one second, 164 held it. Across the original 192 starts, 1,512 of 1,536 cars completed at least one pass. Of the 24 that didn't, 21 won from the front.
+
+When the leader entered the final lap at most a quarter of a second clear, only seven of 20 held on. Larger margins can also be lost. In a follow-up on Caldera with seven rivals hunting items, a Vespro carried a 1.17 s lead into the final lap. After a barrel strike at 3:10.117 it still led by 32 m. A Bolt hit it at 3:14.067, dropping its speed from 64.8 to 32.7 m/s in four tenths. It lost first at 3:14.850. The Brina took eight ramps that lap, finishing in 3:21.151 to the Vespro's 3:21.546.
 
 ### Tuning the five cars
 
