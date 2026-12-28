@@ -145,11 +145,24 @@ try {
       screens[name] = () =>
         ui.modal(name, driver, null, records, settings, false, { cup, race: { track: 'nami' } })
     }
+    screens['name-load'] = () => {
+      document.body.dataset.storage = 'tab'
+      document.body.dataset.view = 'home'
+      ui.modal('name', driver, null, records, settings, false)
+    }
+    screens.restore = () =>
+      ui.modal('restore', driver, null, records, settings, false, {
+        driver,
+        slots: [null, driver, null, null],
+        records,
+        series: cup
+      })
     window.menuViews = Object.keys(screens)
     window.switchView = async name => {
       if (modal.open) modal.close()
       document.body.dataset.motion = name.startsWith('results-') ? 'reduced' : 'full'
       document.body.dataset.view = name.split('-')[0]
+      document.body.dataset.storage = name === 'solo' ? 'tab' : 'local'
       document.body.dataset.inspection = name === 'garage-inspect' ? 'full' : 'edit'
       screens[name]()
       const panel = modal.open ? modal : document.querySelector('.panel, .results')
@@ -187,6 +200,8 @@ try {
           'results-guest',
           'results-series',
           'rivals',
+          'restore',
+          'name-load',
           'circuits',
           'abilities'
         ].includes(name)
@@ -206,6 +221,13 @@ try {
             issues.push('unreachable control ' + (item.dataset.act || item.id || item.outerHTML.slice(0, 80)))
         }
       }
+      if (
+        name === 'restore' &&
+        innerWidth >= 520 &&
+        innerHeight >= 320 &&
+        modal.scrollHeight > modal.clientHeight + 1
+      )
+        issues.push('save confirmation needs scrolling')
       if (name === 'garage-model' || name === 'garage-compare') {
         const items = controls(document.body)
         const start = initial(items, 'garage')

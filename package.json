@@ -22,6 +22,7 @@
     "test:browser": "node scripts/browser.mjs",
     "test:solo": "node scripts/solo.mjs",
     "test:garage": "node scripts/garage.mjs",
+    "test:saves": "node scripts/saves.mjs",
     "test:finish": "node scripts/finish-camera.mjs",
     "test:replay": "node scripts/replay.mjs",
     "test:hud": "node scripts/hud.mjs",

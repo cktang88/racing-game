@@ -42,7 +42,7 @@ export function soloMenu(track, level, saved, honours) {
       saved
         ? `<button class="resume-series" data-act="continue">
       <span>Continue · ${LEVELS[saved.difficulty].name} · Round ${saved.rounds.length + 1} / ${saved.order.length}
-      <b>${trackFor(next).name}</b></span>${icon('go')}</button>`
+      <b>${trackFor(next).name} <em class="transient-series">This tab only</em></b></span>${icon('go')}</button>`
         : ''
     }
     </div>

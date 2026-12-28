@@ -25,7 +25,7 @@ const gridMenus = new Set([
   'results/standings',
   'race/pause'
 ])
-const confirmations = new Set(['pause', 'exit', 'replaceSeries'])
+const confirmations = new Set(['pause', 'exit', 'replaceSeries', 'restore'])
 const DEAD = 0.16
 const STEER_STEP = 1000 / 30
 const axis = n => (Number.isFinite(n) ? Math.min(1, Math.max(-1, n)) : 0)
@@ -169,6 +169,7 @@ function initial(items, screen) {
     solo: '[data-act="sprint"]',
     standings: '.action',
     replaceSeries: '[data-act="continue"]',
+    restore: '.action[data-act="close"]',
     replay: '[data-film=toggle]',
     pause: '[data-act=close].action',
     garage: '.option .val',

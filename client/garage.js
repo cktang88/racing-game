@@ -266,6 +266,16 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     edit,
     back,
     keys,
+    get slots() {
+      return slots
+    },
+    replaceSlots(next) {
+      undo.length = 0
+      next.forEach((build, i) => {
+        slots[i] = build
+        photos[i] = readPortrait(read(previewKey(i)), build)
+      })
+    },
     open() {
       contacts.clear()
       undo.length = 0

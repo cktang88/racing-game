@@ -99,5 +99,5 @@ export function trophyRoom(records) {
       }
     </article>`
     })
-    .join('')}<p>Saved on this device</p></div>`
+    .join('')}</div>`
 }

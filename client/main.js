@@ -24,6 +24,7 @@ import { racePrediction } from './prediction.js'
 import { garageControls } from './garage.js'
 import { gridPreview } from './grid-preview.js'
 import { readBuild } from './builds.js'
+import { localFiles, exportDriver, importDriver, saveLimit, playerName } from './progress.js'
 import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
@@ -34,28 +35,24 @@ import { soloRace, soloProfile, SOLO_ID } from './solo.js'
 import { LEVELS } from '../shared/rivals.js'
 
 const $ = id => document.getElementById(id)
-function read(key) {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
+function storageStatus(transient) {
+  document.body.dataset.storage = transient ? 'tab' : 'local'
+  const label = document.querySelector('#tools .driver')
+  if (label) ui.saveStatus(label)
+  if (transient && $('loading').hidden && !$('modal').open && document.body.dataset.view !== 'race')
+    warnSave()
 }
-function write(key, value) {
-  try {
-    localStorage.setItem(key, value)
-    return true
-  } catch {
-    // Private browsing can still keep a build for this session.
-    return false
-  }
+function warnSave() {
+  toast('This tab only. Export your save from Driver before closing.')
 }
-const season = soloProfile(read, write, LEVELS)
+const files = localFiles(undefined, storageStatus)
+const { read, write } = files
+let season = soloProfile(read, write, LEVELS)
 let solo = null,
   networkId = null,
   localTimer = null,
   lastStep = 0
-const records = readRecords(read('turbolido.records'))
+let records = readRecords(read('turbolido.records'))
 let profile
 try {
   profile = JSON.parse(read('turbolido'))
@@ -63,13 +60,7 @@ try {
 profile ||= {}
 const driver = {
   track: trackFor(profile.track).id,
-  name:
-    typeof profile.name === 'string' && profile.name.trim()
-      ? profile.name
-          .replace(/[^\p{L}\p{N}_ .-]/gu, '')
-          .trim()
-          .slice(0, 14) || 'Player'
-      : 'Player ' + (10 + Math.floor(Math.random() * 90)),
+  name: playerName(profile.name) || 'Player ' + (10 + Math.floor(Math.random() * 90)),
   ...readBuild(profile)
 }
 const entry = () => ({ ...driver, power: powerFor(driver), gridAck: true })
@@ -170,6 +161,54 @@ const bay = garageControls({
   draw: ui.garage,
   active: () => page === 'garage' && !$('modal').open
 })
+const canImport = () => page === 'home' || page === 'solo'
+let candidate
+function downloadSave() {
+  const text = exportDriver(driver, bay.slots, records, season)
+  const link = document.createElement('a')
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  link.href = url
+  link.download = 'Turbolido-' + driver.name + '.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
+async function inspectSave(field) {
+  const file = field.files?.[0]
+  if (!file || !canImport()) return
+  field.value = ''
+  const button = $('load-save')
+  const message = $('save-error')
+  message.textContent = ''
+  button.disabled = true
+  let parsed
+  try {
+    parsed = file.size <= saveLimit && importDriver(await file.text())
+  } catch {
+    // File was moved or the picker was closed before the read finished.
+  }
+  if (!field.isConnected || !$('modal').open || !canImport()) return
+  button.disabled = false
+  if (!parsed) {
+    message.textContent = 'Choose a valid Turbolido save (.json). Your progress is unchanged.'
+    message.scrollIntoView({ block: 'nearest' })
+    button.focus({ preventScroll: true })
+    return
+  }
+  candidate = parsed
+  ui.modal('restore', driver, room, records, settings, muted, candidate)
+}
+function restoreSave() {
+  if (!candidate || !canImport() || !$('modal').open || $('modal').dataset.screen !== 'restore') return
+  const saved = files.restore(candidate)
+  Object.assign(driver, candidate.driver)
+  records = candidate.records
+  season = soloProfile(read, write, LEVELS)
+  bay.replaceSlots(candidate.slots)
+  candidate = null
+  world.customize(driver)
+  show(page)
+  toast(saved ? driver.name + ' · Save loaded' : 'Save loaded for this tab only')
+}
 function menuBack() {
   if (page !== 'garage' || !bay.back()) leave()
 }
@@ -226,6 +265,7 @@ function show(view) {
       break
     case 'results':
       ui.results(race.cars, id, host, records, solo, film?.samples > 1)
+      if (files.transient) warnSave()
       break
     case 'race':
       $('menu').replaceChildren()
@@ -528,6 +568,7 @@ function raceMenu() {
   } else ui.modal('exit', driver, room, records)
 }
 $('modal').addEventListener('close', () => {
+  if (!$('modal').open) candidate = null
   if (solo?.paused && !$('modal').open) {
     solo.pause(false)
     lastStep = prev = performance.now()
@@ -762,6 +803,15 @@ document.addEventListener('click', async e => {
     case 'exit':
       raceMenu()
       break
+    case 'export-save':
+      downloadSave()
+      break
+    case 'load-save':
+      if (canImport()) $('save-file')?.click()
+      break
+    case 'restore':
+      restoreSave()
+      break
     case 'defaults':
       Object.assign(settings, preferences(null, motionPreference.matches))
       applySettings()
@@ -815,10 +865,8 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'join') {
     enter('join', { ...entry(), code: $('code').value.trim() })
   } else if (e.target.id === 'rename') {
-    const name = $('alias')
-      .value.replace(/[^\p{L}\p{N}_ .-]/gu, '')
-      .trim()
-    if (!name || !/[\p{L}\p{N}]/u.test(name)) {
+    const name = playerName($('alias').value)
+    if (!name) {
       const field = $('alias')
       field.setCustomValidity('Include a letter or number in your name.')
       field.reportValidity()
@@ -832,6 +880,7 @@ document.addEventListener('submit', e => {
   }
 })
 document.addEventListener('change', e => {
+  if (e.target.id === 'save-file') inspectSave(e.target)
   if (page === 'garage' && e.target.id === 'color') customize(e.target.dataset.tint, e.target.value)
 })
 window.addEventListener('hashchange', () => {
@@ -958,6 +1007,7 @@ function nextFrame(now) {
   if (!loading.hidden && !loading.dataset.failed) {
     menu.inert = $('tools').inert = false
     loading.hidden = true
+    if (files.transient) warnSave()
   }
   requestAnimationFrame(frame)
 }

@@ -447,3 +447,13 @@ dialog[data-screen='standings'] p {
     font-size: 2em;
   }
 }
+.transient-series {
+  display: none;
+}
+body[data-storage='tab'] .transient-series {
+  display: inline;
+  color: #ffca54;
+  letter-spacing: 0.03em;
+  margin-left: 0.4em;
+  font-size: 0.8em;
+}

@@ -28,6 +28,13 @@ const primary = (key, text, img = 'race') =>
   btn(key, icon(img) + '<span>' + text + '</span>' + icon('go'), 'action hot')
 const main = el('menu')
 const dialog = el('modal')
+export function saveStatus(label) {
+  const transient = document.body.dataset.storage === 'tab'
+  label.title = transient
+    ? 'Driver · Progress in this tab only. Export your save.'
+    : 'Driver · Name, records and saves'
+  label.setAttribute('aria-label', label.title + ' · ' + label.querySelector('span').textContent)
+}
 export function tools(driver, playing, muted, solo = false) {
   el('tools').innerHTML =
     (playing ? '' : btn('name', icon('helmet') + '<span></span>' + icon('pencil'), 'driver')) +
@@ -37,7 +44,10 @@ export function tools(driver, playing, muted, solo = false) {
         ? square('exit', 'Pause race', 'pause')
         : square('exit', 'Race menu', 'close')
       : square('settings', 'Settings') + square('help', 'How to play') + square('screen', 'Fullscreen'))
-  if (!playing) el('tools').querySelector('span').textContent = driver.name
+  if (!playing) {
+    el('tools').querySelector('span').textContent = driver.name
+    saveStatus(el('tools').querySelector('.driver'))
+  }
 }
 
 // Solid pictograms keep the three main choices legible on small screens.
@@ -228,6 +238,41 @@ export function results(cars, id, host, records, session, replay = false) {
   if (waiting) waiting.textContent = rows.find(c => c.id === host)?.name || 'the host'
 }
 
+function savePanel() {
+  const allow = ['solo', 'home'].includes(document.body.dataset.view)
+  const status =
+    document.body.dataset.storage === 'tab'
+      ? '<strong>This tab only</strong> · Export before closing.'
+      : 'Saved in this browser'
+  return `<div class="driver-files">
+    <p>${status}</p>
+    <div>
+      <button data-act="export-save">${icon('export')} Export save</button>
+      ${
+        allow
+          ? `<button data-act="load-save" id="load-save">${icon('import')} Load save</button>
+      <input id="save-file" aria-label="Load save" type="file" accept=".json,application/json" hidden>`
+          : ''
+      }
+    </div>
+    <small role="alert" id="save-error"></small>
+    ${allow ? '' : '<small>Load a save from Home or Single player.</small>'}
+  </div>`
+}
+function confirmRestore(save) {
+  const races = Object.values(save.records).reduce((sum, r) => sum + r.races, 0)
+  const cup = save.series
+  const round = cup && cup.rounds.length
+  return `<h2>Load save?</h2>
+    <div class="driver-preview">
+      <strong></strong>
+      <span>${CARS[save.driver.model].name} · ${races} ${races === 1 ? 'race' : 'races'} · ${save.slots.filter(Boolean).length} / 4 slots</span>
+      <b>${cup ? 'Round ' + (round + 1) + ' · ' + trackFor(cup.order[round]).name : 'No series in progress'}</b>
+    </div>
+    <p>This replaces your driver, garage, records, titles and series. Controls and sound settings stay on this device.</p>
+    <div class="restore-actions">${primary('close', 'Keep current', 'back')}
+    ${btn('restore', icon('import') + '<span>Replace save</span>' + icon('go'), 'action')}</div>`
+}
 export function modal(key, driver, room, records, setup, muted, session) {
   dialog.dataset.screen = key
   dialog.innerHTML =
@@ -236,6 +281,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
       rivals: rivalGuide,
       standings: () => standingsPanel(session.cup, session.race.cars),
       replaceSeries: () => confirmNewSeries(session),
+      restore: () => confirmRestore(session),
       pause:
         () => `<h2>Race paused</h2><p>${trackFor(session.race.track).name}${session.cup ? ' · Round ' + (session.cup.rounds.length + 1) + ' / ' + session.cup.order.length : ''}</p>
         ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('help', 'How to race', 'action')}${btn('restart', 'Restart race', 'action')}${btn('leave', 'Leave race', 'action')}`,
@@ -244,7 +290,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
       abilities: () => abilities(driver, models[driver.model]),
       circuits: () => circuitPicker(room?.track ?? driver.track, records),
       name: () =>
-        `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>${trophyRoom(records)}`,
+        `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>${savePanel()}${trophyRoom(records)}`,
       exit: () =>
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${btn('close', 'Keep racing', 'action hot')}${btn('settings', 'Settings', 'action')}${btn('leave', 'Leave race', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">
@@ -275,7 +321,10 @@ export function modal(key, driver, room, records, setup, muted, session) {
   dialog.setAttribute('aria-labelledby', 'modal-title')
   dialog.querySelector('h2').id = 'modal-title'
   if (key === 'abilities') powerPreview(dialog)
-  dialog.showModal()
+  if (key === 'restore') dialog.querySelector('.driver-preview strong').textContent = session.driver.name
+  if (!dialog.open) dialog.showModal()
+  dialog.scrollTop = 0
+  if (key === 'restore') dialog.querySelector('.action[data-act="close"]').focus({ preventScroll: true })
   if (key === 'circuits' || key === 'abilities') dialog.querySelector('[aria-pressed=true]')?.focus()
   if (key === 'name') {
     el('alias').value = driver.name
