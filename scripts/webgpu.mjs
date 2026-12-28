@@ -79,6 +79,8 @@ try {
     if (name === 'low') await page.setViewportSize({ width: 390, height: 844 })
     const sample = await page.evaluate(args => window.renderSample(...args), [n, q, name])
     console.log(name, sample)
+    assert.ok(Number.isInteger(sample.calls) && sample.calls > 0, name + ' submitted no draws')
+    assert.ok(sample.triangles > 0, name + ' submitted no triangles')
     if (name === 'jump') assert.ok(sample.height > 2.5, 'the car must be airborne in the jump sample')
     await page.waitForTimeout(500)
     await page.screenshot({

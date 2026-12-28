@@ -77,7 +77,10 @@ window.renderSample = async (count, quality, mode) => {
   await frame.decode()
   await device.queue.onSubmittedWorkDone()
   await document.fonts.ready
-  return { calls: world.stats.render.calls, ticks, quality, item: me.item, height: me.lift }
+  // WebGPU render.calls accumulates render() invocations across frames.
+  // updateFrame() resets the per-frame draw and triangle counters.
+  const { drawCalls, triangles } = world.stats.render
+  return { calls: drawCalls, triangles, ticks, quality, item: me.item, height: me.lift }
 }
 
 // Test both render targets, including readback of the unpreserved surface.

@@ -29,6 +29,10 @@ The world changes the main drawing resolution with measured frame time. The foll
 
 These are real-time approximations. Reflections and colour bounce can disappear at the edge of the frame or when their source is hidden. The shadow camera bounds the volume receiving light shafts. The renderer avoids previous-frame accumulation, so narrow reflections may shimmer on fast corners. The renderer has no effect on server physics or standings.
 
+### Reading the WebGPU sample report
+
+Run `npm run test:webgpu` to capture the garage and race sequence. Use `CIRCUIT=nami npm run test:webgpu` for the harbour. Each sample reports `calls` and `triangles` for the captured frame, including shadow and post-processing draws. These fields correspond to `renderer.info.render.drawCalls` and `renderer.info.render.triangles` in [Three.js r188](https://github.com/mrdoob/three.js/blob/r188/src/renderers/common/Info.js). Earlier reports used `render.calls`, which accumulates render invocations since startup. Repeat old captures before comparing draw counts.
+
 ## Review checklist
 
 1. Check a stationary garage orbit and a race on both renderer paths. Compare shoulder highlights, tyre contact, guardrail reflections and the legibility of pickup icons.
