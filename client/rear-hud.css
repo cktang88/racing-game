@@ -1,5 +1,4 @@
-/* Racing order and approach share the position stack. Distance is the
-   gap in race progress, measured between the centres of the cars. */
+/* Race order and sector timing share the position stack. */
 .rh-gap {
   --approach: #ffbd5d;
   position: absolute;
@@ -87,6 +86,43 @@
 }
 .rh-gap.rh-closing::before {
   border-color: var(--approach);
+}
+.rh-gap[data-sector] {
+  --split: #c7f7ff;
+  gap: 0.5em;
+}
+.rh-gap[data-sector='gain'] {
+  --split: #bdff55;
+}
+.rh-gap[data-sector='loss'] {
+  --split: #ffc05d;
+}
+.rh-gap[data-sector]::before {
+  border-color: var(--split);
+  background: linear-gradient(95deg, #041b31f2, #07213be8 75%, #061a33bd);
+}
+.rh-gap[data-sector] i,
+.rh-gap[data-sector] span {
+  display: none;
+}
+.rh-gap[data-sector] strong {
+  color: var(--split);
+}
+.rh-gap[data-sector] em {
+  margin-left: auto;
+  color: white;
+}
+@media (max-width: 610px) and (max-height: 490px), (min-width: 500px) and (max-width: 610px) {
+  .rh-gap[data-sector] {
+    gap: 0.23em;
+  }
+  .rh-gap[data-sector] b,
+  .rh-gap[data-sector] em {
+    font-size: 0.9em;
+  }
+  .rh-gap[data-sector] strong {
+    font-size: 1.12em;
+  }
 }
 .race-hud .rh-flank:not(.rh-near) {
   background: linear-gradient(113deg, #fffad7 0 36%, #ffac25 41% 100%);

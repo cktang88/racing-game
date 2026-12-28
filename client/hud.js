@@ -222,7 +222,7 @@ export function createHUD(root, sound, activate) {
     ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${(p.heading * 180) / Math.PI})`)
   }
 
-  function update(race, me, ticks, controller = false, remaining = Infinity) {
+  function update(race, me, ticks, controller = false, remaining = Infinity, frame) {
     if (controllerHints !== controller) {
       controllerHints = controller
       hud.classList.toggle('rh-pad', controller)
@@ -361,7 +361,7 @@ export function createHUD(root, sound, activate) {
           ? 'Drift for boost'
           : 'Space to drift'
     set(ui.status, ticks != null && ticks < 0 ? cue : status)
-    rear.update(race, me, current)
+    rear.update(race, me, current, frame)
     updateMap(race, me)
   }
 

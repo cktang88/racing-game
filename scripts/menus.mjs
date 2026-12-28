@@ -115,6 +115,17 @@ try {
       multi: () => ui.friends('', 'caldera'),
       lobby: () => ui.lobby(room, '0'),
       'lobby-guest': () => ui.lobby(room, '6', '0'),
+      'results-clear': () =>
+        ui.results(
+          results.map((car, i) =>
+            i ? car : { ...car, finish: 204.58, stats: { ...car.stats, laps: [43, 41, 40.275, 40, 40.305] } }
+          ),
+          '0',
+          '0',
+          records,
+          { difficulty: 'tour' },
+          true
+        ),
       'results-series': () => ui.results(results, '0', '0', records, series, true),
       'results-guest': () => ui.results(results, '1', '0', records, null, true),
       'results-champion': () => {
@@ -268,6 +279,19 @@ try {
         for (const cell of cells) {
           const time = cell.querySelector('strong')
           if (time.scrollWidth > cell.clientWidth + 1) issues.push('split overflows ' + cell.textContent.trim())
+        }
+        if (name === 'results-clear') {
+          const title = owner.querySelector('.finish-banner h2')
+          if (
+            !title.textContent.includes('by 40.725 s') ||
+            !owner.querySelector('.finish-banner strong').textContent.includes('Fastest lap')
+          )
+            issues.push('race margin or highlight missing')
+          if (
+            overlaps(box('.finish-banner h2'), box('.own-time')) ||
+            box('.finish-banner h2').right > box('.finish-banner').right
+          )
+            issues.push('margin outside the banner')
         }
         const badge = owner.querySelector('.place img')
         if (!badge?.src.endsWith(name === 'results-guest' ? '/awards/2.webp' : '/awards/1.webp'))

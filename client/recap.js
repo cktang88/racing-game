@@ -6,7 +6,7 @@ import { POWERS } from '../shared/powers.js'
 import { CARS } from '../shared/models.js'
 import { icon } from './icons.js'
 import { LEVELS } from '../shared/rivals.js'
-import { raceHighlight } from './race-highlights.js'
+import { raceHighlight, winningMargin } from './race-highlights.js'
 import './recap.css'
 
 const tally = (label, value) => `<div><small>${label}</small><strong>${value}</strong></div>`
@@ -48,6 +48,8 @@ export function recap(me, rows, track, record, session) {
       <small>${label}</small><strong>${t.toFixed(2)}<i>s</i></strong></div>`
   }).join('')
   const podium = finish != null && rank <= 3
+  const highlight = raceHighlight(me, rows, record, track.length)
+  const margin = winningMargin(me, rows)
   const title =
     finish == null
       ? 'Time expired'
@@ -61,7 +63,7 @@ export function recap(me, rows, track, record, session) {
   return `<header class="finish-banner" data-medal="${podium ? rank : 0}">
     <div class="place">${podium ? `<img alt="" width="280" height="240" src="${asset('/awards/' + rank + '.webp')}">` : ''}
       <b>${finish == null ? 'DNF' : 'P' + rank}</b></div>
-    <div><h2>${title}</h2><strong>${raceHighlight(me, rows, record, track.length)}</strong></div>
+    <div><h2>${title}${margin ? '<small> by ' + margin + '</small>' : ''}</h2><strong>${highlight}</strong></div>
     ${finish == null ? '' : `<div class="own-time"><small>Race time</small>${raceTime(finish)}</div>`}
   </header>
   ${classification(me, rows, track, session)}

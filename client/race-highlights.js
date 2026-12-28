@@ -8,6 +8,13 @@ const gap = (a, b) => {
   return ms > 0 ? (ms / 1000).toFixed(3) + ' s' : null
 }
 
+export function winningMargin(me, cars) {
+  if (me.rank !== 1 || me.finish == null) return null
+  const runner = cars.find(c => c.rank === 2)
+  // Photo finishes and very close calls already own the highlight.
+  return runner?.finish != null && runner.finish - me.finish > 1 ? gap(runner.finish, me.finish) : null
+}
+
 export function raceHighlight(me, cars, record, length) {
   const { finish, rank, stats } = me
   if (finish == null) {
@@ -39,7 +46,6 @@ export function raceHighlight(me, cars, record, length) {
   }
   const first = stats.laps[0]
   if (first - lap >= 0.1) return 'Lap ' + (stats.laps.indexOf(lap) + 1) + ' · ' + gap(first, lap) + ' quicker'
-  if (rank === 1 && runner?.finish != null) return 'Won by ' + gap(runner.finish, finish)
   // If the next finisher was well clear, highlight the driver's own run.
   // Count real events without implying a record or an outright win.
   const actions = [

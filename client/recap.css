@@ -141,6 +141,12 @@ body[data-view='results'] #wash {
   line-height: 0.96;
   white-space: nowrap;
 }
+.finish-banner h2 small {
+  margin-left: 0.45em;
+  color: var(--glint);
+  font-size: max(12px, 0.61em);
+  letter-spacing: 0.015em;
+}
 .finish-banner strong,
 .own-time small {
   display: block;

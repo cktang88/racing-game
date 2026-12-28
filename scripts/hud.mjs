@@ -264,6 +264,48 @@ function inspect(touch) {
   return failures
 }
 
+// Forecast and server intentionally disagree. A predicted lead of 260 m
+// cannot become an authoritative interval. Rank, name and bumper cues stay live.
+function leaderChecks() {
+  const { hud } = window.raceTest
+  const { createRace } = window.modules
+  const race = createRace([{ id: 'id', name: 'Driver' }], 'lido')
+  const [me, rival] = race.cars
+  const panel = document.querySelector('.rh-gap')
+  const errors = []
+  function present(s, t, gap = 180) {
+    for (const [i, car] of race.cars.entries()) {
+      car.rank = i + 1
+      car.s = s - (i ? gap + 8 * i : 0)
+      car.v = 60
+    }
+    const frame = { time: t, cars: race.cars.map((c, i) => ({ ...c, s: i ? s - gap : s })) }
+    rival.s = s - (gap < 100 ? gap : 260)
+    race.time = t + 0.06
+    hud.update(race, me, 100, false, 300, frame)
+  }
+  function check(expected) {
+    const reading = panel.querySelector('strong').textContent
+    if (reading !== expected || panel.hidden) errors.push(expected + ' got ' + reading)
+  }
+  hud.reset()
+  for (let i = 0; i <= 750; i++) present(i * 6, i / 10)
+  check('0.00 s')
+  if (panel.dataset.sector !== 'level' || !panel.querySelector('em').textContent.includes('Lap 1'))
+    errors.push('previous sector missing')
+  panel.closest('.race-hud').classList.add('rh-targeted')
+  present(4500, 75)
+  check('3.0 s')
+  panel.closest('.race-hud').classList.remove('rh-targeted')
+  present(4506, 75.1, 9)
+  check('9 m')
+  hud.reset()
+  present(4512, 75.2)
+  check('260 m')
+  hud.reset()
+  return errors
+}
+
 async function motion(page) {
   for (const [system, setting, visible] of [
     ['reduce', 'full', false],
@@ -548,6 +590,7 @@ try {
       assert.equal(await page.locator('.rh-passive[role=button]').count(), 0)
     }
     await motion(page)
+    assert.deepEqual(await page.evaluate(leaderChecks), [])
     await page.close()
   }
   assert.deepEqual(errors, [])

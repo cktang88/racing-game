@@ -902,7 +902,7 @@ function advance(now, dt) {
   }
   race.gridTicks = ticks
   if (focus === me) {
-    hud.update(race, me, ticks, pad.active, remaining)
+    hud.update(race, me, ticks, pad.active, remaining, solo ? null : lastFrame)
     if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   }
   world.render(dt, race, focus)
