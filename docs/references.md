@@ -37,6 +37,8 @@ The [source index](reference-urls.json) records the original links, including al
 
 ## Pavement material
 
+[Road photographs, optics papers, scan files and nine racing references](pavement-sources.md) cover diffuse scattering, specular highlights and the different behaviour of water on porous asphalt and steel.
+
 Costa Lido and Caldera use [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane). Nami keeps [Clean Asphalt](https://polyhaven.com/a/clean_asphalt). Dimitrios Savva made both scans, available from [Poly Haven under CC0](https://polyhaven.com/license). The [road material notes](pavement.md) cover the three source maps, projection, preparation and chase-camera checks.
 
 Nami uses a 192-pixel colour tile and 512-pixel normal and occlusion–roughness maps derived from the 1K JPEGs in the [Clean Asphalt source manifest](https://api.polyhaven.com/files/clean_asphalt). Each tile spans 2.25 m under a separate water film. Runtime canvas compositing adds lane paint, skid marks and dark wheel paths before mip generation.

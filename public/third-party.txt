@@ -132,6 +132,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 Road textures from Poly Haven, CC0
 https://polyhaven.com/license
 
+https://polyhaven.com/a/asphalt_pit_lane — Dimitrios Savva
+https://polyhaven.com/a/clean_asphalt — Dimitrios Savva
+https://polyhaven.com/a/aerial_asphalt_01 — Rob Tuytel
+https://polyhaven.com/a/red_dirt_mud_01 — Rob Tuytel
+https://polyhaven.com/a/sandy_gravel_02 — Dario Barresi
+https://polyhaven.com/a/rock_wall_04 — Charlotte Baglioni and Dario Barresi
 https://polyhaven.com/a/cracked_concrete_02 — Charlotte Baglioni
 https://polyhaven.com/a/patterned_cobblestone — Rob Tuytel
 https://polyhaven.com/a/cobblestone_pavement — Charlotte Baglioni

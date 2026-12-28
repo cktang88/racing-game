@@ -1,5 +1,7 @@
 # Road materials and light
 
+[See the reference photographs and lighting studies](pavement-sources.md) for the materials, sun paths and wet street reflections used in the review.
+
 ## Rebuild the six tiles
 
 Get the 1K JPEGs for `Diffuse`, `arm` and `nor_gl` from the [Asphalt Pit Lane manifest](https://api.polyhaven.com/files/asphalt_pit_lane) and [Clean Asphalt manifest](https://api.polyhaven.com/files/clean_asphalt). [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane) and [Clean Asphalt](https://polyhaven.com/a/clean_asphalt) are by Dimitrios Savva, [CC0](https://polyhaven.com/license). Preserve the original filenames. With Python 3, Pillow, NumPy and SciPy installed, run these commands from the repository root.
