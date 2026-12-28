@@ -50,7 +50,8 @@ export function ribbons(scene, track) {
         hR = typeof h2 === 'function' ? h2(t, s) : h2
       if (previous) travel += Math.hypot(p.x - previous.x, p.y - previous.y, p.z - previous.z)
       previous = p
-      const across = road ? 6 : 1
+      // Sample across wide road lettering so it follows the deck through bends.
+      const across = road || panel?.length === 4 ? 6 : 1
       for (let j = 0; j <= across; j++) {
         const u = j / across,
           x = l + (r - l) * u,
@@ -68,7 +69,10 @@ export function ribbons(scene, track) {
             shade *= 0.38 + 0.62 * Math.min(1, Math.max(0, Math.abs(s - 729) - 6) / 21)
           if (track.id === 'caldera' && route === 1) shade *= 1 - 0.69 * Math.sin(t * Math.PI) ** 4
           color.push(shade, shade, shade)
-        } else uv.push(panel ? panel[j] : u, t * repeats)
+        } else if (panel) {
+          const v = panel.length > 2 ? panel[2] + (panel[3] - panel[2]) * t : t * repeats
+          uv.push(panel[0] + (panel[1] - panel[0]) * u, v)
+        } else uv.push(u, t * repeats)
         if (j < across && i < n) {
           const a = k + j,
             b = a + across + 1
@@ -91,6 +95,7 @@ export function ribbons(scene, track) {
       const mesh = new T.Mesh(g, material)
       mesh.receiveShadow = true
       visibility.register(mesh, ends)
+      if (material.userData.painted) mesh.renderOrder = -7
       if (material.name === 'Standing water') mesh.renderOrder = -6
       scene.add(mesh)
     }

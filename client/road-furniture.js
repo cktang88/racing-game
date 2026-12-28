@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { launchers } from './launchers.js'
+import { streetMarkings } from './street-paint.js'
 import { crashRail, railProfile, railing } from './barriers.js'
 import { gridSlots } from '../shared/surfaces.js'
 import { texture } from './textures.js'
@@ -63,6 +64,7 @@ export function buildDeck(track, strip, light, loader) {
   const skirt = foundation(track)
   const barriers = crashRail(track, loader, light)
   const pavement = paving(track, light, loader)
+  const markings = streetMarkings(track, strip, loader)
   const isNami = track.id === 'nami'
   const trim = new T.MeshBasicMaterial({ color: isNami ? '#bfdfff' : '#f7e2c3', side: T.DoubleSide })
   if (isNami) trim.name = 'Nami reflector'
@@ -88,6 +90,7 @@ export function buildDeck(track, strip, light, loader) {
         road,
         panel
       )
+    markings(section)
     mesh(pavement(section.surface), edge(-1), edge(1), 0, 0, 18, 1.2, true)
     if (!lido) mesh(inside, edge(-1, 0.53), edge(1, 0.53), depth, depth, 1, 2.4)
     for (const side of [-1, 1]) {

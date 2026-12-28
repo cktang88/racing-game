@@ -24,7 +24,11 @@ export function harbourLighting() {
   function shade(mesh) {
     const m = mesh.material
     const road = m?.name === 'Wet asphalt'
-    const rail = m?.name === 'Nami barrier' || m?.name === 'Nami kerb' || m?.name === 'Nami guard rail'
+    const rail =
+      m?.name === 'Nami markings' ||
+      m?.name === 'Nami barrier' ||
+      m?.name === 'Nami kerb' ||
+      m?.name === 'Nami guard rail'
     const trim = m?.name === 'Nami reflector'
     const steel = mesh.name.endsWith(' steel') && mesh.name.startsWith('Nami · ')
     if (!road && !rail && !trim && !steel) return

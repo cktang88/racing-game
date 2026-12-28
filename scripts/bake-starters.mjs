@@ -4,6 +4,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { tilesFor, scanPath } from '../client/districts.js'
+import { streetPaintPath } from '../client/street-paint.js'
 import { railPath } from '../client/barriers.js'
 import { previewServer } from './render-server.mjs'
 
@@ -22,7 +23,7 @@ try {
       ? ['/nami.webp', '/light/east-quay.webp']
       : (await readdir('public/' + id)).filter(f => f.endsWith('.webp')).map(f => '/' + id + '/' + f)
     if (id === 'caldera') paths.push('/caldera.webp')
-    paths.push('/road/' + id + '-wear.webp')
+    paths.push('/road/' + id + '-wear.webp', streetPaintPath(id))
     if (wet) paths.push('/road/arm.webp', '/road/diff.webp', '/road/nor_gl.webp')
     else
       for (const file of await readdir('public/road')) {
