@@ -34,3 +34,9 @@ The [Aston Martin study sheet](sirena-gt.md) shows the Vantage, One-77, Vanquish
 Trace the polished rail from the windscreen along the roof edge, around the intake and back under the door. It wraps a much smaller side window than the Brina's. From above, two clear panels reveal the five cylinders on each bank between the louvres.
 
 The [Tourbillon side elevation](https://bugatti-newsroom.imgix.net/c735f176dc1c4b68b45fe8fc969bb1fb/BUGATTI-World-Premiere-Presskit-Images-05.jpg) shows how the bright part of a two-tone body can end well ahead of the rear wheel. Compare the length of its side window with the [Chiron Sport](https://bugatti-newsroom.imgix.net/f7d6e4c7d5ba46ffabb73f1fe07ecafb/03_chiron-sport_legendes-du-ciel.jpg) and the path of the highlight in the [front three-quarter view](https://bugatti-newsroom.imgix.net/8a123aa409bf4d3885d54f3ebdbb98a8/BUGATTI-World-Premiere-Presskit-Images-01-1.jpg). The Falco takes the curve lower into the sill, with a row of vertical blades and a V10 behind a fixed quarter panel. [Section tests](../test/pursuit.test.js) trace rays through both windows and along the intake on both body meshes.
+
+## Nivale E
+
+A low beltline runs through four flush handles on the electric saloon. Look through the two banks of curved front lights for four small projectors on each side. Eight swept blades sit in each wheel. The small boot lip follows the slope of the rear glass, with separate raised flaps on the Sport build.
+
+The [Nivale study sheet](nivale-gt.md) pairs the reference angles from Xiaomi, Porsche, Lotus and Lucid with the parts they informed. The [light tests](../test/nivale-gt.test.js) check the clearance of each row of optics and the way the brake lights fit into the rear quarters.

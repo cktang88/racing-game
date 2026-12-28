@@ -1,68 +1,47 @@
-import { black, carbon, silver, tau } from './car-curves.js'
+import { black, silver, steel, tau } from './car-curves.js'
 
-// Five turbine vanes. A satin bevel winds out from each lug and forks
-// around a triangular relief, framed by a polished outer arc. Traffic
-// keeps the same negative space at substantially lower resolution.
+// Eight deep-dish vanes rise from the recessed hub to form a broken
+// aero disc. A vent is left behind each polished leading edge so the
+// rotor and caliper remain visible. Use the same dye on the metal and
+// its bevels, leaving the intake and carbon inserts dark.
 export function turbines(m, polar, traffic) {
-  const stations = [
-    // Radius, depth, twist, leading edge, shoulder, relief, trailing edge
-    [0.058, -0.023, -0.068, -0.483, -0.163, 0.139, 0.411],
-    [0.114, -0.009, -0.018, -0.253, 0.037, 0.079, 0.25],
-    [0.189, 0.002, 0.124, -0.233, -0.04, 0.057, 0.215],
-    [0.23, 0.005, 0.194, -0.246, -0.102, 0.116, 0.271],
-    [0.266, 0.005, 0.234, -0.387, -0.148, 0.246, 0.393],
-    [0.283, -0.001, 0.253, -0.414, -0.127, 0.329, 0.527]
+  const far = traffic && traffic !== 'near'
+  const sections = [
+    // Radius, depth, leading and trailing angles, silver share
+    [0.067, -0.021, -0.316, 0.104, 0.712],
+    [0.093, -0.012, -0.254, 0.094, 0.614],
+    [0.137, 0.001, -0.196, 0.125, 0.415],
+    [0.172, 0.006, -0.122, 0.316, 0.378],
+    [0.220, 0.009, -0.042, 0.575, 0.425],
+    [0.264, 0.007, 0.031, 0.749, 0.533],
+    [0.286, 0.001, 0.064, 0.832, 0.811]
   ]
-  const graphite = 0x282d3a
-  for (let i = 0; i < 5; i++) {
-    const a = (i * tau) / 5
-    const strip = stations.map(([r, x, d, left, u, v, right]) => {
-      const at = (t, h) => polar(x + h, r, a + d + t)
+  const ribs = far ? [sections[0], sections[3], sections[6]] : sections
+  for (let i = 0; i < 8; i++) {
+    const a = i * tau / 8
+    const face = ribs.map(([r, d, lo, hi, f]) => {
+      const p = (u, h) => polar(d + h, r, a + lo + (hi - lo) * u)
       return [
-        at(left - 0.014, -0.031),
-        at(left, -0.005),
-        at(left + 0.024, 0.001),
-        at(u - 0.024, 0.002),
-        at(u, -0.002),
-        at(u + 0.006, -0.014),
-        at(v - 0.008, -0.017),
-        at(v, -0.004),
-        at(v + 0.019, 0.003),
-        at(right - 0.022, 0.001),
-        at(right, -0.003),
-        at(right + 0.02, -0.026)
+        p(-0.022, -0.025), p(0, -0.006),
+        p(0.039, -0.001), p(0.126, 0.002),
+        p(f - 0.043, 0.004), p(f, 0.001),
+        p(f + 0.031, -0.005), p(0.893, -0.007),
+        p(0.966, -0.009), p(1, -0.023)
       ]
     })
-    const rows = traffic && traffic !== 'near' ? [strip[0], strip[2], strip[5]] : strip
-    const band = (indices, color, tone) =>
-      m.rim(
-        rows.map(row => indices.map(k => row[k])),
-        color,
-        tone
-      )
+    const band = (ids, colour, tone) => m.rim(face.map(row => ids.map(i => row[i])), colour, tone)
     if (traffic) {
-      band([1, 4], silver, 1)
-      if (traffic === 'near') {
-        band([4, 7], graphite, 0.32)
-        band([7, 10], 0x8894a1, 0.73)
-      }
+      band([1, 5], silver, 1)
+      band([5, 9], 0x34373c, 0.22)
       continue
     }
     band([0, 1], black)
-    band([1, 2], 0x8c98aa, 0.72)
-    band([2, 3], silver, 1)
-    band([3, 4], 0x8492a0, 0.72)
-    band([4, 5, 6, 7], carbon, 0.27)
-    band([7, 8], silver, 0.88)
-    band([8, 9, 10], graphite, 0.43)
-    band([10, 11], black)
-    // A second isolated arc picks out the outer edge of each turbine.
-    const wing = Array.from({ length: 7 }, (_, j) => {
-      const v = j / 6,
-        theta = a + 0.125 + 0.406 * v
-      const at = (x, r) => polar(x, r, theta)
-      return [at(0.003, 0.263), at(0.008, 0.272), at(0.007, 0.281), at(-0.001, 0.288)]
-    })
-    m.rim(wing, 0xaab6bf, 0.96)
+    band([1, 2], steel, 0.7)
+    band([2, 3], 0xcbd3d7, 1.06)
+    band([3, 4], silver, 0.96)
+    band([4, 5], 0x91a1b2, 0.76)
+    band([5, 6, 7], 0x34373c, 0.22)
+    band([7, 8], steel, 0.51)
+    band([8, 9], black)
   }
 }

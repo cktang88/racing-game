@@ -25,7 +25,7 @@ const oxblood = 0x510816
 export const outlet = {
   banks: [0.512, 0.691],
   y: 0.313,
-  z: 2.318,
+  z: 2.294,
   width: 1.007,
   height: 1.012,
   plate: [0.596, 2.292],
@@ -274,8 +274,8 @@ function rearMarks(m, s, detailed) {
   )
   for (const x of [0.348, 0.752]) {
     const circle = (r, d) => range(13, 0, tau).map(t => p(x + r * cos(t), 0.463 + r * sin(t), d))
-    m.patch('trim', [circle(0.017, 0.021), circle(0.016, 0.032), circle(0.012, 0.032)], carbon)
-    m.patch('trim', [circle(0.012, 0.032), circle(0, 0.032)], steel)
+    m.patch('trim', [circle(0.013, 0.021), circle(0.011, 0.032), circle(0.009, 0.032)], carbon)
+    m.patch('trim', [circle(0.009, 0.032), circle(0, 0.032)], steel)
   }
 }
 
@@ -650,10 +650,10 @@ function badge(m, s) {
 // chassis space. The plume outlet and rolled lip share the same centre.
 function exhaust(m, s, x, detailed) {
   const { y, z } = outlet
-  const angles = range(detailed ? 26 : 12, 0, tau)
+  const angles = range(detailed ? 32 : 12, 0, tau)
   const at = (a, r, d) => {
-    const u = 0.081 * r * cos(a),
-      v = 0.081 * r * sin(a)
+    const u = 0.068 * r * cos(a),
+      v = 0.068 * r * sin(a)
     return [s * (x + u), y + v, z + d + 0.151 * v - 0.12 * u]
   }
   const wall = (finish, steps, c) =>
@@ -662,88 +662,154 @@ function exhaust(m, s, x, detailed) {
       angles.map(a => steps.map(([r, d]) => at(a, r, d))),
       c
     )
+  // Thin rolled lip in a larger carbon sleeve. The warm heat tint
+  // stops short of the polished edge. The bore stays dark on boost.
   wall(
     'weave',
     detailed
       ? [
-          [1.08, -0.151],
-          [1.089, -0.077],
-          [1.087, -0.075]
+          [1.176, -0.113],
+          [1.185, -0.067],
+          [1.186, -0.018],
+          [1.162, -0.009],
+          [1.119, -0.009],
+          [1.064, -0.021],
+          [1.044, -0.067]
         ]
       : [
-          [1.08, -0.14],
-          [1.087, -0.075]
+          [1.169, -0.113],
+          [1.186, -0.017],
+          [1.151, -0.009],
+          [1.056, -0.022]
         ]
   )
   if (detailed) {
     wall(
       'trim',
       [
-        [1.087, -0.075],
-        [1.048, -0.025]
-      ],
-      0x435580
-    )
-    wall(
-      'trim',
-      [
-        [1.048, -0.025],
+        [1.122, -0.009],
+        [1.086, -0.012],
         [1.043, -0.01]
       ],
       0x896760
     )
-  }
-  wall(
-    'trim',
-    detailed
-      ? [
-          [1.043, -0.01],
-          [1.014, 0],
-          [0.964, 0],
-          [0.919, -0.006]
-        ]
-      : [
-          [1.087, -0.075],
-          [1.016, 0],
-          [0.919, -0.006]
-        ],
-    detailed ? 0xaab6bf : 0x91a1b2
-  )
-  if (detailed) {
     wall(
       'trim',
       [
-        [0.919, -0.006],
-        [0.88, -0.017]
+        [1.043, -0.01],
+        [1.016, -0.003],
+        [1.001, 0]
+      ],
+      steel
+    )
+    wall(
+      'trim',
+      [
+        [1.001, 0],
+        [0.963, -0.001],
+        [0.949, -0.003]
+      ],
+      0x91a1b2
+    )
+    wall(
+      'trim',
+      [
+        [0.949, -0.003],
+        [0.918, -0.006],
+        [0.89, -0.014],
+        [0.883, -0.023]
       ],
       carbon
     )
     wall(
       'trim',
       [
-        [0.88, -0.017],
-        [0.849, -0.015],
-        [0.829, -0.02]
+        [0.899, -0.014],
+        [0.876, -0.017],
+        [0.868, -0.022]
       ],
       steel
     )
-    for (const a of range(20, 0, tau).slice(1)) {
+    for (const a of range(22, 0, tau).slice(1))
       m.patch(
         'trim',
-        [a - 0.047, a + 0.047].map(t => [at(t, 0.894, -0.014), at(t, 0.918, -0.007)]),
+        [a - 0.052, a + 0.052].map(t => [at(t, 0.906, -0.012), at(t, 0.931, -0.005)]),
         deep
       )
-    }
-  }
+  } else
+    wall(
+      'trim',
+      [
+        [1.059, -0.025],
+        [1.012, 0],
+        [0.921, -0.004]
+      ],
+      steel
+    )
   wall(
     'trim',
     [
-      [detailed ? 0.829 : 0.919, detailed ? -0.02 : -0.006],
-      [0.776, -0.071],
-      [0, -0.079]
+      [detailed ? 0.871 : 0.926, detailed ? -0.021 : -0.004],
+      [0.834, -0.049],
+      [0.797, -0.072],
+      [0, -0.084]
     ],
     black
   )
+}
+
+function shield(m, s, detailed) {
+  // One pressed surround lets the two sleeves sit clear of the tray.
+  // The top rolls under the bumper. The bottom of the oval leans back
+  // onto the carbon diffuser, with a narrow machined return.
+  const [a, b] = outlet.banks
+  const center = (a + b) / 2
+  const arc = []
+  const ring = detailed ? 14 : 6
+  for (const [x, start] of [
+    [b, -0.25],
+    [a, 0.25]
+  ])
+    for (const t of range(ring, start, start + 0.5)) {
+      const u = cos(t * tau),
+        v = sin(t * tau)
+      const p = (r, d) => {
+        const w = x + u * r
+        return [s * w, outlet.y + r * v, outlet.z + d - 0.12 * (w - center) - 0.148 * v * r]
+      }
+      arc.push([
+        p(0.119, -0.067),
+        p(0.11, -0.014),
+        p(0.106, -0.008),
+        p(0.103, -0.006),
+        p(0.101, -0.008),
+        p(0.096, -0.02),
+        p(0.093, -0.095)
+      ])
+    }
+  arc.push(arc[0])
+  if (detailed) {
+    m.patch(
+      'weave',
+      arc.map(r => r.slice(0, 3))
+    )
+    m.patch(
+      'trim',
+      arc.map(r => r.slice(2, 4)),
+      steel
+    )
+    m.patch(
+      'trim',
+      arc.map(r => r.slice(3)),
+      deep
+    )
+  } else
+    m.patch(
+      'weave',
+      arc.map(r => [r[0], r[2], r[5], r[6]])
+    )
+  const back = arc.map(r => r.at(-1))
+  m.patch('trim', [back, back.map(() => [s * center, outlet.y, outlet.z - 0.108])], black)
 }
 
 function tray(m, s, detailed) {
@@ -753,7 +819,7 @@ function tray(m, s, detailed) {
     const rise = smoothstep(x, 0.266, 0.433)
     const z = 2.37 - 0.04 * rise - 0.044 * edge
     const at = (y, d) => [s * x, y, z + d]
-    const h = 0.177 + 0.029 * rise + 0.011 * edge
+    const h = 0.182 + 0.001 * rise + 0.006 * edge
     return [
       at(0.333 + 0.094 * rise, -0.174),
       at(0.282, -0.156),
@@ -786,17 +852,17 @@ function tray(m, s, detailed) {
   )
   m.patch('weave', [profile.at(-1), profile.at(-1).map(() => profile.at(-1)[0])])
 
-  for (const x of [0.105, 0.286, 0.389]) {
-    const t = smoothstep(x, 0.298, 0.403)
-    const at = (k, y, z) => [s * (x + 0.013 * t * k), y, z]
+  for (const x of [0.093, 0.269, 0.361]) {
+    const t = smoothstep(x, 0.259, 0.359)
+    const at = (k, y, z) => [s * (x + 0.022 * t * k), y, z]
     const fin = [
       at(0, 0.186, 2.069),
-      at(0, 0.323 + 0.054 * t, 2.257),
-      at(0.09, 0.308 + 0.066 * t, 2.316 - 0.017 * t),
-      at(0.64, 0.179 + 0.041 * t, 2.389 - 0.043 * t),
-      at(1, 0.117 + 0.031 * t, 2.407 - 0.043 * t),
-      at(1, 0.105 + 0.018 * t, 2.378 - 0.042 * t),
-      at(1, 0.1 + 0.013 * t, 2.281),
+      at(0, 0.291 + 0.039 * t, 2.229),
+      at(0.09, 0.298 + 0.047 * t, 2.29 - 0.017 * t),
+      at(0.64, 0.192 + 0.036 * t, 2.359 - 0.049 * t),
+      at(1, 0.141 + 0.031 * t, 2.378 - 0.048 * t),
+      at(1, 0.128 + 0.021 * t, 2.36 - 0.049 * t),
+      at(1, 0.126 + 0.02 * t, 2.283),
       at(0, 0.147, 2.026)
     ]
     if (detailed) m.solid('weave', fin, [s * 0.015, 0, 0])
@@ -809,7 +875,7 @@ function tray(m, s, detailed) {
       m.patch(
         'trim',
         [fin.slice(2, 6), fin.slice(2, 6).map(([a, b, c]) => [a + s * 0.015, b + 0.001, c + 0.002])],
-        steel
+        carbon
       )
   }
 }
@@ -818,9 +884,9 @@ function tray(m, s, detailed) {
 // They turn inboard with the top edge of the exhaust frame.
 function reflector(m, s, detailed) {
   const rows = range(detailed ? 8 : 4).map(t => {
-    const x = 0.869 - 0.042 * t + 0.012 * sin(t * Math.PI)
+    const x = 0.879 - 0.046 * t + 0.005 * sin(t * Math.PI)
     const y = 0.189 + t * 0.213
-    const z = 2.243 + 0.032 * t - 0.014 * sin(t * Math.PI)
+    const z = 2.246 + 0.032 * t - 0.012 * sin(t * Math.PI)
     const k = 1 - 0.61 * smoothstep(t, 0.739, 1) - 0.197 * (1 - smoothstep(t, 0, 0.217))
     const at = (w, d) => {
       const dx = w * k
@@ -833,9 +899,9 @@ function reflector(m, s, detailed) {
       at(-0.024, 0.003),
       at(-0.019, -0.004),
       at(-0.013, -0.007),
-      at(-0.011, 0.003),
-      at(0.005, 0.004),
-      at(0.011, 0.001),
+      at(-0.008, 0.003),
+      at(0.004, 0.004),
+      at(0.009, 0.001),
       at(0.013, -0.007),
       at(0.034, -0.009),
       at(0.039, 0.004),
@@ -852,7 +918,9 @@ function reflector(m, s, detailed) {
   band('weave', 0, 2)
   band('trim', 2, 3, steel)
   band('trim', 3, 5, black)
-  band('trim', 5, 9, 0xd31a0e)
+  band('trim', 5, 6, oxblood)
+  band('trim', 6, 8, 0xd31a0e)
+  band('trim', 8, 9, oxblood)
   band('trim', 9, 11, deep)
   band('weave', 11, 13)
   for (const end of [rows[0], rows.at(-1)]) m.patch('trim', [end, end.map(() => end[0])], carbon)
@@ -1045,6 +1113,7 @@ export function apron(m, detailed) {
     bumperDuct(m, s, detailed)
     quarterApron(m, s, detailed)
     reflector(m, s, detailed)
+    shield(m, s, detailed)
     for (const x of outlet.banks) exhaust(m, s, x, detailed)
   }
 }

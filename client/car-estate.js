@@ -28,9 +28,9 @@ const alloy = 0x91a1b2
 
 const panels = [
   // Station, width, bonnet or deck, shoulder, door waist.
-  [-2.315, 0.948, 0.749, 0.752, 0.592],
-  [-2.202, 0.986, 0.774, 0.795, 0.678],
-  [-1.961, 1.014, 0.807, 0.875, 0.747],
+  [-2.315, 0.989, 0.749, 0.79, 0.746],
+  [-2.202, 1.007, 0.774, 0.821, 0.757],
+  [-1.961, 1.024, 0.807, 0.875, 0.765],
   [-1.748, 1.048, 0.826, 0.916, 0.808],
   [-1.435, 1.053, 0.848, 0.927, 0.841],
   [-1.145, 1.045, 0.872, 0.937, 0.845],
@@ -251,50 +251,12 @@ function greenhouse(m, s, detailed) {
   }
 }
 
-function deckCap(m, row, skin, detailed) {
-  const edge = deckRail(row, detailed)
-  m.bridge(
-    edge,
-    skin.map(r => r[0])
-  )
-  const side = skin.at(-1)
-  const w = side.length - 1
-  m.patch('paint', [side, side.map((p, i) => doorPoint(row, i / w))])
-}
-function face(m, s, detailed, row) {
-  const points = range(detailed ? 28 : 13, 0, 0.943)
-  const ribs = points.map(x => {
-    const edge = smoothstep(x, 0.79, 0.943)
-    const z = -2.311 - 0.002 * (1 - x * x) + 0.009 * edge
-    const at = (h, d) => [s * x, h, z + d]
-    return [
-      at(0.743 - 0.15 * edge, 0.004),
-      at(0.72 - 0.144 * edge, -0.001),
-      at(0.634 - 0.088 * edge, 0.002),
-      at(0.521, -0.004),
-      at(0.327, 0.006),
-      at(0.184, -0.008),
-      at(0.151, -0.009),
-      at(0.113, 0.102)
-    ]
-  })
-  m.patch(
-    'paint',
-    ribs.map(r => r.slice(0, 6))
-  )
-  m.patch(
-    'weave',
-    ribs.map(r => r.slice(5))
-  )
-  deckCap(m, row, ribs, detailed)
-  valance(m, s, detailed)
-}
 function body(m, s, detailed, skin) {
   greenhouse(m, s, detailed)
   flanks(m, s, detailed)
   mirrors(m, s, detailed)
   bonnet(m, s, detailed)
-  face(m, s, detailed, skin[0])
+  valance(m, s, detailed, skin[0])
   tail(m, s, detailed, skin.at(-1))
 }
 export const estate = {
@@ -719,13 +681,21 @@ function bonnet(m, s, detailed) {
     const t = smoothstep(z, -2.315, -1.058)
     const x = 0.469 + 0.236 * t
     return [
-      shoulder(s, z, x - 0.039, 0.001),
+      shoulder(s, z, x - 0.044, -0.005),
       shoulder(s, z, x - 0.015, 0.012),
       shoulder(s, z, x, 0.012),
       shoulder(s, z, x + 0.008, 0.007),
       shoulder(s, z, x + 0.029, -0.005)
     ]
   })
+  // Bring the two shut lines together at a flush leading corner.
+  lip.unshift([
+    [s * 0.429, 0.735, -2.324],
+    [s * 0.451, 0.739, -2.324],
+    [s * 0.464, 0.741, -2.324],
+    [s * 0.472, 0.74, -2.324],
+    [s * 0.482, 0.737, -2.324]
+  ])
   m.patch(
     'paint',
     lip.map(r => r.slice(0, 3))
@@ -739,37 +709,83 @@ function bonnet(m, s, detailed) {
     'paint',
     lip.map(r => r.slice(3))
   )
-  // Deep reverse louvres in pairs. The gap between the carbon blades
-  // shows the dark extractor below the bonnet.
-  const vent = loft(
+  // Recessed slots in a carbon extractor. Taper the edges down
+  // to the paint at both ends, leaving a low spine between the slots
+  // and the bonnet crease.
+  const edge = loft(
     [
-      [-1.831, 0.314, 0.337],
-      [-1.784, 0.305, 0.532],
-      [-1.707, 0.318, 0.556],
-      [-1.412, 0.363, 0.612],
-      [-1.348, 0.523, 0.61],
-      [-1.342, 0.596, 0.604]
+      [-1.863, 0.361, 0.483, 0.005],
+      [-1.835, 0.318, 0.532, 0.013],
+      [-1.776, 0.315, 0.547, 0.016],
+      [-1.466, 0.361, 0.614, 0.02],
+      [-1.332, 0.426, 0.643, 0.013],
+      [-1.298, 0.463, 0.607, 0.009]
     ],
-    detailed ? 4 : 2
+    detailed ? 2 : 1
   )
+  const tray = edge.map(([z, left, right, h]) => {
+    const p = (t, d) => shoulder(s, z, mix(left, right, t), d)
+    return [
+      p(0, -0.003),
+      p(0.013, h - 0.005),
+      p(0.045, h - 0.002),
+      p(0.087, h),
+      p(0.104, 0.009),
+      p(0.202, 0.009),
+      p(0.373, 0.009),
+      p(0.5, 0.009),
+      p(0.703, 0.009),
+      p(0.878, 0.009),
+      p(0.89, h),
+      p(0.954, h - 0.002),
+      p(0.982, h - 0.005),
+      p(1, -0.003)
+    ]
+  })
   m.patch(
     'trim',
-    vent.map(([z, a, b]) => range(detailed ? 5 : 3, a, b).map(x => shoulder(s, z, x, 0.006))),
+    tray.map(r => r.slice(3, 11)),
     black
   )
-  for (const [i, z] of [-1.743, -1.674, -1.605, -1.536, -1.467].entries()) {
-    const at = (u, d, y) => shoulder(s, z + d + u * 0.011, 0.324 + 0.011 * i + 0.222 * u, y)
+  for (const start of [0, 10]) {
+    const rail = tray.map(r => r.slice(start, start + 4))
+    m.patch('weave', rail)
+  }
+  for (const row of [tray[0], tray.at(-1)])
+    m.patch('trim', [row, row.map(([x, y, z]) => [x, y - 0.016, z])], deep)
+  for (const z of [-1.756, -1.67, -1.584, -1.498]) {
+    const grid = range(detailed ? 7 : 3).map(t => {
+      const p = (d, h) => {
+        const station = z + d + 0.008 * t
+        const [left, right] = profile(edge, station)
+        return shoulder(s, station, mix(left, right, 0.079 + 0.819 * t), h)
+      }
+      const h = 0.014 + 0.009 * 4 * t * (1 - t)
+      return [p(-0.033, 0.007), p(0.017, h - 0.002), p(0.021, h), p(0.025, h - 0.002), p(0.027, 0.007)]
+    })
     m.patch(
       'weave',
-      range(detailed ? 7 : 3).map(u => [at(u, -0.025, 0.006), at(u, 0.022, 0.035), at(u, 0.024, 0.028)])
+      grid.map(r => r.slice(0, 3))
     )
     if (detailed)
       m.patch(
         'trim',
-        range(7).map(u => [at(u, 0.024, 0.03), at(u, 0.029, 0.029)]),
+        grid.map(r => r.slice(2, 4)),
         steel
       )
+    m.patch(
+      'trim',
+      grid.map(r => r.slice(detailed ? 3 : 2)),
+      deep
+    )
   }
+  const end = edge.at(-1)[0]
+  const caps = range(detailed ? 5 : 2, -1.441, end).map(z => {
+    const [left, right, lift] = profile(edge, z)
+    return range(detailed ? 7 : 3, 0.061, 0.94).map(t => shoulder(s, z, mix(left, right, t), lift))
+  })
+  m.patch('weave', caps)
+  m.patch('trim', [caps[0], caps[0].map(([x, y, z]) => [x, y - 0.013, z + 0.007])], deep)
 }
 
 // Flush roof channels replace luggage rails. The small blade antenna
