@@ -17,7 +17,9 @@ export function indexCells(mesh, ends, margin = 0.06) {
     for (let j = start; j < end; j++)
       box.expandByPoint(point.fromBufferAttribute(g.attributes.position, source[j]))
     box.expandByScalar(margin)
-    cells.push({ box, indices: source.subarray(start, end), offset: start })
+    // Keep the immutable length beside the offset so an unchanged cell
+    // needs no access to its typed array during the visibility scan.
+    cells.push({ box, indices: source.subarray(start, end), offset: start, size: end - start })
     start = end
   }
   let previous = source.length
@@ -33,7 +35,7 @@ export function indexCells(mesh, ends, margin = 0.06) {
       }
       // Earlier changes need not move every visible cell. Two equal
       // sections entering and leaving cancel their shift farther along.
-      const n = cell.indices.length
+      const n = cell.size
       if (cell.offset !== count) {
         dest.array.set(cell.indices, count)
         cell.offset = count
