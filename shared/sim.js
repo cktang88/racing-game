@@ -162,6 +162,12 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
   }
 }
 
+// Hold a side-by-side finish instead of steering both cars to the same
+// spot. Near the rail, ease the steering inwards during the run-out.
+export function coastSteer(x) {
+  return -Math.sign(x) * Math.max(0, Math.abs(x) - 3.8) * 0.18
+}
+
 // Shared with client-side prediction. All car-specific timers use seconds.
 // Steering requests lateral speed. The road supplies the heading, leaving
 // players free to choose a line, counter outward slip and line up attacks.
@@ -171,7 +177,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const setup = CARS[car.model] || CARS.pack
   const point = car.route ? track.sample(car.s, 0, car.route) : null
   const k = point ? point.curvature : track.bend(car.s)
-  const steer = clamp(Number(input.steer) || 0, -1, 1)
+  const steer = car.finish == null ? clamp(Number(input.steer) || 0, -1, 1) : coastSteer(car.x)
   car.steer += (steer - car.steer) * (1 - Math.exp(-setup.response * dt))
   car.braking = !!input.brake
   if (car.gateGuard) car.gateGuard = decay(car.gateGuard, dt)
@@ -323,11 +329,7 @@ export function stepRace(race, inputs = {}, dt = DT) {
   const controls = cars.map((car, i) => {
     const finished = car.finish !== null
     if (!car.bot && car.intent) car.intent = null
-    const input = finished
-      ? { steer: clamp(-car.x * 0.2, -1, 1) }
-      : car.bot
-        ? rivalInput(race, car, i, track, END)
-        : inputs[car.id] || {}
+    const input = finished ? {} : car.bot ? rivalInput(race, car, i, track, END) : inputs[car.id] || {}
     if (car.power === 'swap') gates = true
     if (input.use && !car.using && car.item) requests.push({ car, item: car.item })
     car.using = !!input.use

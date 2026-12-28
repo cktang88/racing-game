@@ -304,12 +304,15 @@ export function resolveCars(cars, dt, notify, limitsAt, length = LENGTH) {
     let touching = false
     for (let i = 0; i < cars.length; i++) {
       const a = cars[i]
-      if (a.phase || a.finish != null) continue
+      if (a.phase) continue
+      const finished = a.finish != null
       for (let j = i + 1; j < cars.length; j++) {
         const b = cars[j]
-        if (b.phase || b.finish != null || (a.route || 0) !== (b.route || 0)) continue
+        // Finishers still have solid bodies for the camera. Keep them
+        // isolated from live racers, including anyone a lap behind.
+        if (b.phase || (b.finish != null) !== finished || (a.route || 0) !== (b.route || 0)) continue
         const longitudinal = b.s - a.s
-        let ds = longitudinal - length * Math.round(longitudinal / length)
+        let ds = finished ? longitudinal : longitudinal - length * Math.round(longitudinal / length)
         if (a.route) {
           // Sample the trailing driver for symmetry under entry reordering.
           const rear = ds > 0 ? i : j
@@ -325,11 +328,12 @@ export function resolveCars(cars, dt, notify, limitsAt, length = LENGTH) {
         if (!contact || contact.depth < 1e-6) continue
         touching = true
         const { nx, ns, depth } = contact
-        if ((a.air || b.air) && depth > 0.03) roof(a, b, dx, ds, dt, notify)
-        respond(a, b, dx, ds, nx, ns, notify)
+        const report = finished ? null : notify
+        if ((a.air || b.air) && depth > 0.03) roof(a, b, dx, ds, dt, report)
+        respond(a, b, dx, ds, nx, ns, report)
         separate(aa, bb, nx, ns, depth)
-        constrain(aa, notify)
-        constrain(bb, notify)
+        constrain(aa, report)
+        constrain(bb, report)
       }
     }
     if (!touching) break

@@ -181,7 +181,9 @@ test('wall response scales with incidence speed and cancels a charged drift', ()
   assert.ok(brush.car.v > 49 && brush.car.v > glance.car.v && glance.car.v > slam.car.v)
   assert.ok(slam.car.v > 40 && slam.car.vx < 0 && slam.car.lat < 0)
   assert.ok(!brush.car.crash && !glance.car.crash && slam.car.crash > 0)
-  assert.ok(brush.contact.strength < glance.contact.strength && glance.contact.strength < slam.contact.strength)
+  assert.ok(
+    brush.contact.strength < glance.contact.strength && glance.contact.strength < slam.contact.strength
+  )
 })
 
 test('holding a wall gives continuous signed scrape without firing a crash every frame', () => {
@@ -396,5 +398,21 @@ test('a contact cannot rewind a split, merge or previous simulation tick', () =>
     const b = driver('b', { s: s + 3, route })
     resolve(a, b)
     close(a.s, s)
+  }
+})
+
+test('cars already scored make silent contact with each other, isolated from all unfinished drivers', () => {
+  const first = driver('a', { finish: 185, x: 0, vx: 3 })
+  const next = driver('b', { finish: 185.01, x: 2, vx: -3 })
+  assert.deepEqual(resolve(first, next), [])
+  close(next.x - first.x, 2.08)
+  assert.ok(first.vx < next.vx)
+  const lapDown = driver('c', { x: next.x, s: next.s - LENGTH })
+  const rival = driver('d', { x: next.x, s: next.s })
+  const retired = driver('e', { x: next.x, s: next.s + LENGTH, finish: 90 })
+  for (const other of [lapDown, rival, retired]) {
+    const pair = structuredClone([next, other])
+    assert.deepEqual(resolve(next, other), [])
+    assert.deepEqual([next, other], pair)
   }
 })

@@ -22,6 +22,14 @@ Position correction runs separately. The trailing car can give up part of a tick
 
 Rails account for shell yaw and local wall slope. A sustained scrape produces a signed intensity for the renderer. Notification cooldowns suppress repeated impact sounds while the physics continues every tick. Anchored tyre stacks use a curved envelope extending out to the rail, so there is no passable gap behind them. They redirect the car inward and absorb up to 32% of its forward speed on first contact. Loose objects use circle tests against the rotated shell. Cones, barrels and barricades cause progressively larger losses. The server owns their removal and respawn.
 
+## Through the finish line
+
+During a recorded 33 ms finish on Costa Lido, both drivers steered back to the centre after crossing. Within a second the trailing car was passing through the winner. Three of four close finishes showed visible overlap in a camera projection check.
+
+Cars now ease off the rail and keep their lanes through the shot. Two finishers still exchange impulses and separate, with no new score or item events. Their positions use the full race distance to avoid a second collision with a retired driver a lap away. A driver still racing never touches a finisher. The short camera shot at room closure runs the same contact solver on a copy of the field.
+
+The [finish test](../test/finish-shot.test.js) reproduces the close pair on both paths. It checks the result while the second car’s residual boost carries it ahead after the flag. [Contact isolation](../test/contacts.test.js) covers unfinished, lapped and retired cars.
+
 ## Verification and limitations
 
 Run `node --test test/contacts.test.js` for the repeatable contact suite, including 3,000 seeded pairs checked for kinetic energy gain in isolation.

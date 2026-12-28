@@ -1,4 +1,7 @@
-import { predictCar, DT } from '../shared/sim.js'
+import { predictCar, coastSteer, DT } from '../shared/sim.js'
+import { resolveCars } from '../shared/contacts.js'
+import { limitsAt } from '../shared/course.js'
+import { trackFor } from '../shared/track.js'
 import { raceTime, beatsClock } from './records.js'
 
 // The room closes the instant its final human finishes. Give that car the
@@ -12,6 +15,7 @@ export function finalRoll(race, me, now) {
   const end = me.finish + seconds
   const created = race.time
   const steering = { steer: 0 }
+  const length = trackFor(race.track).length
   return {
     view,
     driver,
@@ -20,13 +24,11 @@ export function finalRoll(race, me, now) {
       if (target >= end) return false
       while (view.time + DT <= target) {
         for (const car of view.cars) {
-          // Ease away from a wall. A close pair keeps its two lanes.
-          steering.steer = Math.max(
-            -1,
-            Math.min(1, -Math.sign(car.x) * Math.max(0, Math.abs(car.x) - 3.8) * 0.18)
-          )
+          car.previousS = car.s
+          steering.steer = coastSteer(car.x)
           predictCar(car, steering, DT)
         }
+        resolveCars(view.cars, DT, null, limitsAt, length)
         view.time += DT
       }
       return true

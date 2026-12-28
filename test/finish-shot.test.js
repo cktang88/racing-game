@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createRace, DT, LAPS } from '../shared/sim.js'
+import { createRace, stepRace, DT, LAPS } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { finishCaption, finalRoll } from '../client/finish-shot.js'
 
@@ -63,4 +63,51 @@ test('AI relay keeps the official place and never advertises a personal win', ()
     time: '3:21.000',
     clock: 'AI relay'
   })
+})
+
+test('a 33 ms Lido win stays side by side as the second car carries its turbo past the line', () => {
+  // Approximate poses from the two frames after a fifth-lap finish.
+  const race = createRace([
+    { id: 'red', model: 'volt', power: 'pack' },
+    { id: 'blue', model: 'pack', power: 'magnet' }
+  ])
+  race.cars.length = 2
+  race.time = 195.3
+  const [a, b] = race.cars
+  const end = TRACKS.lido.length * LAPS
+  Object.assign(a, {
+    finish: 195.259,
+    rank: 1,
+    s: end + 3.28,
+    v: 80,
+    x: -1.44,
+    vx: -3.5,
+    steer: -0.21,
+    turbo: 0.25
+  })
+  Object.assign(b, {
+    finish: 195.293,
+    rank: 2,
+    s: end + 0.54,
+    v: 76,
+    x: -4.03,
+    vx: -6.3,
+    steer: -0.5,
+    turbo: 0.9
+  })
+  const roll = finalRoll(race, a, 0)
+  for (let i = 1; i <= 81; i++) {
+    stepRace(race)
+    assert.ok(roll.advance((i + 0.01) * 1000 * DT))
+    for (const {
+      cars: [winner, runner]
+    } of [race, roll.view]) {
+      if (Math.abs(winner.s - runner.s) < 3.75) assert.ok(winner.x - runner.x > 2)
+      assert.equal(winner.rank, 1)
+      assert.equal(winner.finish, 195.259)
+      assert.equal(runner.finish, 195.293)
+    }
+  }
+  assert.ok(a.s < b.s)
+  assert.equal(race.events.length, 0)
 })
