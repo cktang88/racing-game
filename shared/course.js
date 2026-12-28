@@ -1,6 +1,6 @@
 // Shared layout for the renderer, driver prediction, AI and the authority.
 import { CUT_CENTER, CUT_WIDTH, FORK_X, trackFor } from './track.js'
-import { EDGE, resolveObstacle, resolveRail } from './contacts.js'
+import { CAR_WIDTH, EDGE, resolveObstacle, resolveRail } from './contacts.js'
 
 // Each approach offers three visible choices before a racing decision.
 // Keep rows clear of landings and the narrow part of either fork.
@@ -118,13 +118,13 @@ export function makeObstacles(track) {
   })
 }
 
-const cutLimits = { left: 1.05 - CUT_WIDTH, right: CUT_WIDTH - 1.05 }
+const cutLimits = { left: CAR_WIDTH / 2 - CUT_WIDTH, right: CUT_WIDTH - CAR_WIDTH / 2 }
 export function limitsAt(car, track = trackFor(car.track)) {
   if (car.route) return cutLimits
   const cut = track.branch(car.s)
   if (!cut) return
   const { side } = cut
-  const bound = side * (track.edge(car.s, side, cut) - 1.05)
+  const bound = side * (track.edge(car.s, side, cut) - CAR_WIDTH / 2)
   const slope = side * (track.edge(car.s + 0.5, side, cut) - track.edge(car.s - 0.5, side, cut))
   return side > 0 ? { right: bound, rightSlope: slope } : { left: bound, leftSlope: slope }
 }

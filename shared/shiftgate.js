@@ -1,6 +1,6 @@
 import { JUMP, LOOSE } from './surfaces.js'
 import { CUT_WIDTH } from './track.js'
-import { EDGE } from './contacts.js'
+import { CAR_WIDTH, EDGE, carContact } from './contacts.js'
 import { LAPS, TUNE, burst } from './tuning.js'
 
 // The player sends a press, never a target or destination. The lock stays
@@ -47,7 +47,7 @@ function clearSpot(race, c, other, track) {
   const { x, s, route } = c
   const ds = rateAt(c, track)
   const at = track.local(s)
-  const limit = route ? CUT_WIDTH - 1.05 : EDGE
+  const limit = route ? CUT_WIDTH - CAR_WIDTH / 2 : EDGE
   if (Math.abs(x) > limit - 0.3 || Math.abs(x + other.vx * 0.13) > limit) return false
   const fork = track.branch(s)
   if (fork) {
@@ -73,8 +73,11 @@ function clearSpot(race, c, other, track) {
     const z = track.gap(p.s - s) * ds
     if (z > -15 && z < 18 && Math.abs(p.x - x) < 3.2) return false
   }
+  const arriving = { ...other, x, s, route }
   for (const p of race.cars) {
-    if (p === c || p === other || p.finish != null || p.route !== route) continue
+    if (p === c || p === other || p.finish != null) continue
+    if (carContact(arriving, p, track.length)) return false
+    if (p.route !== route) continue
     if (Math.abs(track.gap(p.s - s) * ds) < 5.6 && Math.abs(p.x - x) < 2.8) return false
   }
   return true

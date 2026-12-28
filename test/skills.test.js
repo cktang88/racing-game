@@ -1,3 +1,4 @@
+import { EDGE, CAR_WIDTH } from '../shared/contacts.js'
 import { RACE_ITEMS } from '../shared/items.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -57,8 +58,8 @@ for (const track of Object.values(TRACKS)) {
       assert.ok(o.s > 0 && o.s < track.length)
       if (o.route) assert.equal(track.branch(o.s)?.route, o.route)
       const bounds = limitsAt({ ...o, track: track.id }, track)
-      assert.ok(o.x - o.radius >= (bounds?.left ?? -7.95) - 1.05)
-      assert.ok(o.x + o.radius <= (bounds?.right ?? 7.95) + 1.05)
+      assert.ok(o.x - o.radius >= (bounds?.left ?? -EDGE) - CAR_WIDTH / 2)
+      assert.ok(o.x + o.radius <= (bounds?.right ?? EDGE) + CAR_WIDTH / 2)
     }
   })
   for (const cut of track.cuts)

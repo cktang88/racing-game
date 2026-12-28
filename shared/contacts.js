@@ -1,13 +1,17 @@
 // Collision coordinates in metres. +x points right, +s points forward and
 // +yaw turns the nose to the right. All cosmetic shells share this footprint.
-import { HALF_WIDTH, LENGTH, trackFor } from './track.js'
+import { HALF_WIDTH, LENGTH, angleDelta, trackFor } from './track.js'
 
-export const EDGE = HALF_WIDTH - 1.05
-const RADIUS = 0.34
-const WIDTH = 1.04 - RADIUS
-const NOSE = 2.225 - RADIUS
+export const CAR_WIDTH = 2.3
+export const EDGE = HALF_WIDTH - CAR_WIDTH / 2
+export const CAR_LENGTH = 4.86
+const RADIUS = 0.31
+const WIDTH = CAR_WIDTH / 2 - RADIUS
+const NOSE = CAR_LENGTH / 2 - RADIUS
 const DIAMETER = 2 * (Math.hypot(WIDTH, NOSE) + RADIUS)
-const HEIGHT = 1.17
+// Physical roof height plus clearance for an unloaded tyre and nose-down
+// pitch. Wings, large wheels and raised body kits never change the rules.
+export const HEIGHT = 1.72
 // Equal masses cancel from the impulse equations. The yaw term is the
 // inverse moment per unit mass, reduced for tyre scrub and steering assist.
 const INVERSE_MOMENT = 0.31
@@ -160,6 +164,91 @@ function overlap(a, b, dx, ds) {
   return { nx, ns, depth: 2 * RADIUS - distance }
 }
 
+// A car can straddle a fork before its centre changes coordinates. Keep the
+// two carriageways isolated once both centres have passed the split.
+function sharedRoad(a, b, track) {
+  if ((a.route || 0) === (b.route || 0)) return true
+  if (!track || (a.route && b.route)) return false
+  const cut = track.cuts[(a.route || b.route) - 1]
+  if (!cut) return false
+  const side = track.local((a.route ? a : b).s)
+  const main = track.local((a.route ? b : a).s)
+  return side >= cut.start && side <= cut.end && (main < cut.start || main >= cut.end)
+}
+
+// Metres of actual body travel for a station along this lane. advanceAlong
+// limits the *race progress* advantage of cutting inside. That limit must
+// never stretch an inner hairpin or shrink an outer one for contact.
+function wheelPath(p, x) {
+  return (p.rate ?? 1) * Math.hypot(Math.cos(p.pitch) - p.curvature * x, Math.sin(p.pitch))
+}
+
+function axes(car, turn) {
+  return { car, cos: Math.cos(car.yaw + turn), sin: Math.sin(car.yaw + turn) }
+}
+
+// Use the same centre points as alignToRoad. Resolve in the mean road frame
+// so neither car is privileged and the heading wraps cleanly at ±pi. No
+// track is needed to run the contact equations on a straight test bench.
+function patch(a, b, ds, track) {
+  let dx = b.x - a.x,
+    half = 0,
+    scaleA = 1,
+    scaleB = 1
+  if (track) {
+    const p = track.sample(a.s, a.x, a.route)
+    const q = track.sample(b.s, b.x, b.route)
+    half = angleDelta(p.heading, q.heading) * 0.5
+    const heading = p.heading + half
+    const sin = Math.sin(heading),
+      cos = Math.cos(heading)
+    const x = q.x - p.x,
+      z = q.z - p.z
+    dx = x * cos + z * sin
+    const forward = x * sin - z * cos
+    ds = Math.sign(forward) * Math.hypot(forward, q.y - p.y)
+    if (dx * dx + ds * ds >= DIAMETER * DIAMETER) return null
+    scaleA = wheelPath(p, a.x)
+    scaleB = wheelPath(q, b.x)
+  }
+  const hit = overlap(axes(a, -half), axes(b, half), dx, ds)
+  if (!hit) return null
+  hit.dx = dx
+  hit.ds = ds
+  hit.scaleA = scaleA
+  hit.scaleB = scaleB
+  return hit
+}
+
+// Forward offset of the upper car from the lower one. A rear tyre
+// traverses the bonnet earlier than a front tyre clears the boot.
+function roofHeight(forward) {
+  if (forward > 1.7) return HEIGHT - Math.min(0.82, (forward - 1.7) * 0.28)
+  if (forward < -3.15) return HEIGHT - Math.min(0.58, (-forward - 3.15) * 0.35)
+  return HEIGHT
+}
+
+// All circuits have at least 0.62 metres per station on the main road and
+// 0.49 in cuts. Keep a margin for curvature at split and merge points.
+export function carContact(a, b, length = LENGTH) {
+  if (a.phase || b.phase || (a.finish != null) !== (b.finish != null)) return null
+  const delta = b.s - a.s
+  const ds = a.finish != null ? delta : delta - length * Math.round(delta / length)
+  if (Math.abs(ds) > (a.route || b.route ? 13 : 10)) return null
+  if (Math.abs(b.lift - a.lift) >= HEIGHT) return null
+  const track = a.track || b.track ? trackFor(a.track || b.track) : null
+  if (!sharedRoad(a, b, track)) return null
+  if ((a.route || 0) === (b.route || 0) && Math.abs(a.x - b.x) > DIAMETER + 0.45) return null
+  const hit = patch(a, b, ds, track)
+  if (!hit) return null
+  hit.height = roofHeight(a.lift > b.lift ? -hit.ds : hit.ds)
+  return Math.abs(b.lift - a.lift) < hit.height ? hit : null
+}
+
+export function carOverlap(a, b, length = LENGTH) {
+  return carContact(a, b, length)?.depth ?? 0
+}
+
 // The midpoint of the contact patch is a good approximation for the two
 // equal-size cars. Relative velocity includes the movement of the corners.
 function respond(a, b, dx, ds, nx, ns, notify) {
@@ -200,50 +289,117 @@ function respond(a, b, dx, ds, nx, ns, notify) {
   })
 }
 
-// A wheel landing on a roof loses its downward velocity. Restart the
-// remaining drop from that height, giving the horizontal solver time to
-// separate both cars before the upper one reaches the road.
-function roof(a, b, dx, ds, dt, notify) {
-  const top = a.lift > b.lift ? a : b
-  const bottom = top === a ? b : a
-  const speed = -top.vy
-  if (!top.air || bottom.air || bottom.lift > 0 || !(speed > 0)) return
-  if (top.lift + speed * dt < HEIGHT - 0.001) return
-  top.lift = HEIGHT - 1e-4
-  top.vy = 0
-  top.air = Math.sqrt((2 * top.lift) / 22)
-  top.tilt = 0
-  if (speed < 3) return
-  const strength = Math.min(0.8, speed / 16)
-  const type = 'impact',
-    source = 'car'
-  reportContact(a, notify, {
-    type,
-    source,
-    other: b.id,
-    speed,
-    strength,
-    side: contactSign(dx / 2),
-    end: contactSign(ds / 2)
-  })
-  reportContact(b, notify, {
-    type,
-    source,
-    other: a.id,
-    speed,
-    strength,
-    side: contactSign(-dx / 2),
-    end: contactSign(-ds / 2)
-  })
+// Stop a wheel coming down onto a roof, even if the lower car is climbing
+// a launcher or using a hop. Match vertical speeds on a moving support.
+// Two airborne cars share vertical momentum. Do not turn the lower driver's
+// hop into a second free launch for the car already above them.
+function support(car, height, speed) {
+  car.lift = height
+  car.vy = speed
+  car.air = (speed + Math.sqrt(speed * speed + 44 * height)) / 22
+  car.tilt = 0
+}
+
+// Locate the nearest edge of the roofs under the tyres. At a barrier
+// measure the free space from the lower car, so the sliding direction
+// cannot flip back and forth as the upper one approaches that barrier.
+function slideOff(high, low, dx, cars, length, dt) {
+  const top = high.car
+  const bottom = low.car
+  let left = dx - CAR_WIDTH
+  let right = dx + CAR_WIDTH
+  for (const other of cars) {
+    if (other === top || other === bottom || Math.abs(other.lift - bottom.lift) > 0.35) continue
+    const hit = carContact(top, other, length)
+    if (!hit) continue
+    left = Math.min(left, hit.dx - CAR_WIDTH)
+    right = Math.max(right, hit.dx + CAR_WIDTH)
+  }
+  const spareLeft = top.x + left - high.left
+  const spareRight = high.right - top.x - right
+  // In a two-wide jam a third car cannot fit against either wall. Hold
+  // its weight above the other two until they separate longitudinally.
+  if (high.right - high.left < CAR_WIDTH * 2 && right - left > CAR_WIDTH * 2.5) {
+    top.vx = 0
+    return
+  }
+  const away = Math.sign(-left - right) || Math.sign(top.vx) || (top.id < bottom.id ? 1 : -1)
+  // A small shortage can be shared when neither side is wide enough.
+  // Keep sliding the same way through small changes of road heading.
+  const margin = spareRight - spareLeft
+  const pinned = Math.min(spareLeft, spareRight) < 0
+  const side = pinned && Math.abs(margin) > 0.42 ? Math.sign(margin) : away
+  top.vx = side * Math.max(5, side * top.vx)
+  const before = top.x
+  top.x = clamp(before + side * 6 * dt, high.minX, high.maxX)
+  // Two cars fit the shortcut, but neither can fit between a centred
+  // rival and the wall. Transfer only the missing travel to the lower car.
+  const residue = 6 * dt - side * (top.x - before)
+  if (residue > 1e-6) bottom.x = clamp(bottom.x - side * residue, low.minX, low.maxX)
+}
+
+function roof(aa, bb, hit, cars, length, dt, notify) {
+  const { dx, ds, height } = hit
+  const a = aa.car
+  const b = bb.car
+  const high = a.lift > b.lift ? aa : bb
+  const low = high === aa ? bb : aa
+  const top = high.car
+  const bottom = low.car
+  const rise = bottom.air ? bottom.vy || 0 : bottom.lift ? bottom.v * Math.tan(bottom.tilt || 0) : 0
+  const speed = rise - (top.vy || 0)
+  const gap = top.lift - bottom.lift
+  const forward = top === a ? -ds : ds
+  // The next part of the roof may be higher. Test the previous height
+  // at the previous relative station so a fast pass can climb the ramp.
+  const previous = roofHeight(forward - (top.v - bottom.v) * dt)
+  if (!top.air || speed < -0.001 || gap + speed * dt < previous - 0.035) return false
+  let vertical = rise
+  if (bottom.air) {
+    vertical = rise - speed * 0.5
+    support(bottom, bottom.lift, vertical)
+  }
+  // A sideways move changes the station of contact on the bonnet in a
+  // bend. Resample after the move and do not slide a second time when a
+  // neighbouring pair moves the support during another solver pass.
+  if (!high.supported) slideOff(high, low, top === a ? dx : -dx, cars, length, dt)
+  high.supported = true
+  const clearance = carContact(top, bottom, length)?.height ?? height
+  support(top, bottom.lift + Math.max(height, clearance) + 1e-5, vertical)
+  if (speed >= 3) {
+    const strength = Math.min(0.8, speed / 16)
+    const type = 'impact',
+      source = 'car'
+    reportContact(a, notify, {
+      type,
+      source,
+      other: b.id,
+      speed,
+      strength,
+      side: contactSign(dx / 2),
+      end: contactSign(ds / 2)
+    })
+    reportContact(b, notify, {
+      type,
+      source,
+      other: a.id,
+      speed,
+      strength,
+      side: contactSign(-dx / 2),
+      end: contactSign(-ds / 2)
+    })
+  }
+  return true
 }
 
 // Position correction is independent of the velocity impulse. Never push
 // the front car over a checkpoint or the finish. The trailing car may give
 // up at most one step of travel. Transfer a pinned car's share inward.
-function separate(a, b, nx, ns, depth) {
+function separate(a, b, nx, ns, depth, scaleA, scaleB, pass) {
   const rear = ns > 0 ? a : b
-  const setback = Math.min(depth * Math.abs(ns), (rear.car.s - rear.minS) * rear.rate)
-  rear.car.s -= setback / rear.rate
+  const scale = ns > 0 ? scaleA : scaleB
+  const setback = Math.min(depth * Math.abs(ns), (rear.car.s - rear.minS) * scale)
+  rear.car.s -= setback / scale
   let dx = nx * depth
   const left = depth - setback * Math.abs(ns)
   if (Math.abs(nx) > 0.45) {
@@ -254,9 +410,22 @@ function separate(a, b, nx, ns, depth) {
     const direction = Math.sign(b.car.x - a.car.x) || (a.car.id < b.car.id ? 1 : -1)
     dx = direction * Math.min(0.07, left)
   }
-  const moveA = clamp(-dx * 0.5, a.minX - a.car.x, a.maxX - a.car.x)
-  const moveB = clamp(dx + moveA, b.minX - b.car.x, b.maxX - b.car.x)
-  a.car.x = clamp(a.car.x + moveB - dx, a.minX, a.maxX)
+  // A barrier can move a whole flank farther than the normal limit when
+  // a lane narrows. Redistribute that extra displacement into clear road
+  // after resolving ordinary contacts and only while the cars still touch.
+  const trapped = pass >= 2 && (a.car.previousS != null || b.car.previousS != null)
+  if (trapped && Math.abs(nx) < 0.45 && left > 0.0001 && rear.car.s <= rear.minS + 0.0001) {
+    const direction =
+      Math.abs(nx) > 0.02 ? Math.sign(nx) : Math.sign(b.car.x - a.car.x) || (a.car.id < b.car.id ? 1 : -1)
+    dx = direction * Math.min(0.19, left / Math.max(0.05, Math.abs(nx)))
+  }
+  const loA = trapped ? a.left : a.minX,
+    hiA = trapped ? a.right : a.maxX
+  const loB = trapped ? b.left : b.minX,
+    hiB = trapped ? b.right : b.maxX
+  const moveA = clamp(-dx * 0.5, loA - a.car.x, hiA - a.car.x)
+  const moveB = clamp(dx + moveA, loB - b.car.x, hiB - b.car.x)
+  a.car.x = clamp(a.car.x + moveB - dx, loA, hiA)
   b.car.x += moveB
 }
 
@@ -266,7 +435,6 @@ function constrain(body, notify) {
 }
 
 // A metre on a shortcut can represent several metres of race progress.
-// Keep the scale fixed for this solve so each pass measures the same gap.
 function metresPerUnit(car) {
   return car.route ? (trackFor(car.track).sample(car.s, 0, car.route).rate ?? 1) : 1
 }
@@ -274,7 +442,8 @@ function metresPerUnit(car) {
 function travelFloor(car, dt, rate) {
   const track = trackFor(car.track)
   const at = track.local(car.s)
-  let floor = Math.max(car.s - (car.v * dt * 0.94) / rate, car.previousS ?? -Infinity)
+  // previousS includes the actual inside-line and shortcut adjustments.
+  let floor = car.previousS ?? car.s - (car.v * dt) / rate
   // The coordinates on either side of a split or merge differ. Never undo
   // that transition by pushing a driver back into the previous segment.
   for (const cut of track.cuts) {
@@ -286,11 +455,11 @@ function travelFloor(car, dt, rate) {
 
 function bodyState(car, dt, limitsAt) {
   const state = bounds(car, limitsAt?.(car))
+  state.supported = false
   const step = 23 * dt
   state.minX = Math.max(state.left, car.x - step)
   state.maxX = Math.min(state.right, car.x + step)
-  state.rate = metresPerUnit(car)
-  state.minS = travelFloor(car, dt, state.rate)
+  state.minS = travelFloor(car, dt, metresPerUnit(car))
   return state
 }
 
@@ -300,40 +469,34 @@ export function resolveCars(cars, dt, notify, limitsAt, length = LENGTH) {
   for (const car of cars)
     if (car.impactCooldown > 0) car.impactCooldown = Math.max(0, car.impactCooldown - dt)
   const states = []
-  for (let pass = 0; pass < 6; pass++) {
+  for (let pass = 0; pass < 16; pass++) {
     let touching = false
     for (let i = 0; i < cars.length; i++) {
       const a = cars[i]
       if (a.phase) continue
-      const finished = a.finish != null
       for (let j = i + 1; j < cars.length; j++) {
         const b = cars[j]
-        // Finishers still have solid bodies for the camera. Keep them
-        // isolated from live racers, including anyone a lap behind.
-        if (b.phase || (b.finish != null) !== finished || (a.route || 0) !== (b.route || 0)) continue
-        const longitudinal = b.s - a.s
-        let ds = finished ? longitudinal : longitudinal - length * Math.round(longitudinal / length)
-        if (a.route) {
-          // Sample the trailing driver for symmetry under entry reordering.
-          const rear = ds > 0 ? i : j
-          const state = (states[rear] ||= bodyState(cars[rear], dt, limitsAt))
-          ds *= state.rate
-        }
-        if (Math.abs(ds) >= DIAMETER || Math.abs(b.lift - a.lift) >= HEIGHT) continue
-        const dx = b.x - a.x
-        if (dx * dx + ds * ds >= DIAMETER * DIAMETER) continue
+        const contact = carContact(a, b, length)
+        if (!contact || contact.depth < 1e-5) continue
+        const { dx, ds, nx, ns, depth, scaleA, scaleB } = contact
+        const report = a.finish != null ? null : notify
         const aa = (states[i] ||= bodyState(a, dt, limitsAt))
         const bb = (states[j] ||= bodyState(b, dt, limitsAt))
-        const contact = overlap(aa, bb, dx, ds)
-        if (!contact || contact.depth < 1e-6) continue
-        touching = true
-        const { nx, ns, depth } = contact
-        const report = finished ? null : notify
-        if ((a.air || b.air) && depth > 0.03) roof(a, b, dx, ds, dt, report)
+        if ((a.air || b.air) && roof(aa, bb, contact, cars, length, dt, report)) {
+          constrain(aa, report)
+          constrain(bb, report)
+          touching = true
+          continue
+        }
         respond(a, b, dx, ds, nx, ns, report)
-        separate(aa, bb, nx, ns, depth)
+        const ax = a.x,
+          as = a.s,
+          bx = b.x,
+          bs = b.s
+        separate(aa, bb, nx, ns, depth, scaleA, scaleB, pass)
         constrain(aa, report)
         constrain(bb, report)
+        if (pass < 2 || a.x !== ax || a.s !== as || b.x !== bx || b.s !== bs) touching = true
       }
     }
     if (!touching) break

@@ -1,3 +1,4 @@
+import { CAR_WIDTH, EDGE } from './contacts.js'
 import { TUNE, burst } from './tuning.js'
 import { advanceAlong, limitsAt, pickupRows } from './course.js'
 import { CUT_CENTER, trackFor } from './track.js'
@@ -379,7 +380,10 @@ function shotStep(p, cars, track, dt, contacts) {
   if (p.v < 0) back(p, -p.v * dt, track)
   else advanceAlong(p, p.v * dt, track)
   const limits = limitsAt(p, track)
-  return p.x >= (limits?.left ?? -7.95) - 0.66 && p.x <= (limits?.right ?? 7.95) + 0.66
+  return (
+    p.x >= (limits?.left ?? -EDGE) - (CAR_WIDTH / 2 - 0.39) &&
+    p.x <= (limits?.right ?? EDGE) + (CAR_WIDTH / 2 - 0.39)
+  )
 }
 
 export function advanceItems(race, dt, notify) {

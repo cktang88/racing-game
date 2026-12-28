@@ -2,6 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   EDGE,
+  CAR_WIDTH,
+  CAR_LENGTH,
+  HEIGHT,
+  carContact,
+  carOverlap,
   applyImpulse,
   reportContact,
   resolveCars,
@@ -54,7 +59,7 @@ test('a centred rear-end collision transfers momentum and never pushes a rival a
   close(rear.v + lead.v, 100)
   assert.ok(rear.v > 40 && rear.v < lead.v)
   close(lead.s, line - 0.1)
-  close(lead.s - rear.s, 4.45)
+  close(lead.s - rear.s, CAR_LENGTH)
   for (const car of [lead, rear]) {
     assert.ok(car.crash > 0 && car.crash <= 0.45 && car.finish === null)
     assert.equal(car.x, 0)
@@ -65,12 +70,12 @@ test('a centred rear-end collision transfers momentum and never pushes a rival a
 
 test('a boost-speed impact with a stopped vehicle clears the bumpers within one step of travel', () => {
   const rear = driver('a', { v: 75 }),
-    lead = driver('b', { s: 3.3, v: 0 })
+    lead = driver('b', { s: CAR_LENGTH - 1.15, v: 0 })
   resolve(rear, lead)
   assert.ok(rear.v > 0 && lead.v > rear.v)
-  close(lead.s - rear.s, 4.45)
+  close(lead.s - rear.s, CAR_LENGTH)
   assert.ok(rear.s >= -75 * dt)
-  assert.equal(lead.s, 3.3)
+  assert.equal(lead.s, CAR_LENGTH - 1.15)
 })
 
 test('off-centre hits kick the chassis and mirror left to right', () => {
@@ -98,7 +103,7 @@ test('a side strike reverses closing speed and reduces relative sliding by frict
   assert.ok(a.vx < b.vx && a.lat < 0 && b.lat > 0)
   close(a.vx + b.vx, 1)
   close(a.v + b.v, 98)
-  close(b.x - a.x, 2.08)
+  close(b.x - a.x, CAR_WIDTH)
   assert.ok(Math.abs(a.v - b.v) < 2)
   assert.equal(left.speed, 15)
   assert.equal(left.end, 0)
@@ -118,14 +123,14 @@ test('a glancing rub sounds once and separating cars get no velocity kick', () =
   assert.deepEqual(resolve(c, d), [])
   assert.equal(c.vx, -7)
   assert.equal(d.vx, 8)
-  close(d.x - c.x, 2.08)
+  close(d.x - c.x, CAR_WIDTH)
 })
 
 test('a rounded corner gives clearance and a sideways drifting nose can still clip a rival', () => {
   const a = driver('a', { v: 62 }),
-    b = driver('b', { x: 2.04, s: 4.4 })
+    b = driver('b', { x: CAR_WIDTH - 0.04, s: CAR_LENGTH - 0.05 })
   assert.deepEqual(resolve(a, b), [])
-  assert.equal(b.x, 2.04)
+  assert.equal(b.x, CAR_WIDTH - 0.04)
   const lateral = driver('c', { x: 2.4, s: 1.8, vx: -7 })
   assert.deepEqual(resolve(a, lateral), [])
   a.yaw = 0.4
@@ -156,7 +161,7 @@ test('route and finish isolation survive the lap seam of a custom circuit', () =
   assert.deepEqual(resolve(a, b), [])
   assert.equal(resolve(a, b, length).length, 2)
   assert.ok(a.s <= length - 2 && b.s === 2.2)
-  close(b.s + length - a.s, 4.45)
+  close(b.s + length - a.s, CAR_LENGTH)
 })
 
 test('wall response scales with incidence speed and cancels a charged drift', () => {
@@ -230,7 +235,7 @@ test('sloped walls use approach speed relative to the barrier and account for fr
   assert.ok(rotated.x < EDGE - 0.45 && rotated.yawRate < 0)
   const sideways = driver('crosswise', { x: EDGE - 1.1, yaw: Math.PI / 2, vx: 6 })
   resolveRail(sideways, dt)
-  close(sideways.x, EDGE - (2.225 - 1.04))
+  close(sideways.x, EDGE - (CAR_LENGTH - CAR_WIDTH) / 2)
 })
 
 test('rail pinning passes the unavailable share of correction to the inner car', () => {
@@ -238,7 +243,7 @@ test('rail pinning passes the unavailable share of correction to the inner car',
     b = driver('b', { x: 4.8 })
   resolveCars([a, b], dt, null, () => ({ left: -6, right: 4.8 }))
   close(b.x, 4.8)
-  close(b.x - a.x, 2.08)
+  close(b.x - a.x, CAR_WIDTH)
   assert.ok(b.vx <= 0 && a.vx < 9)
 })
 
@@ -297,14 +302,15 @@ test('seeded contact sweep keeps kinetic energy bounded over rotated and offset 
 })
 
 test('a car descending onto a roof arrests its drop and separates before the road', () => {
-  const high = driver('high', { air: 0.09, lift: 1.02, vy: -10, x: EDGE })
+  const high = driver('high', { air: 0.14, lift: HEIGHT - 0.13, vy: -10, x: EDGE })
   const low = driver('low', { x: EDGE })
   const contacts = resolve(high, low)
   assert.ok(high.lift > 1.1 && high.air > 0.25)
   assert.equal(high.vy, 0)
   assert.equal(contacts.length, 2)
   assert.equal(contacts[0].speed, 10)
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 15; i++) {
+    high.x += high.vx * dt
     high.lift += (high.vy - 11 * dt) * dt
     high.vy -= 22 * dt
     high.air -= dt
@@ -379,8 +385,13 @@ test('branch contact gaps and setbacks are measured in physical metres on either
     assert.ok(b.s - a.s > 4.7)
     const events = lap ? resolve(b, a, track.length) : resolve(a, b, track.length)
     assert.equal(events.length, 2)
-    close((s - a.s) * rate, 0.35)
-    close((b.s - a.s) * rate, 4.45)
+    assert.ok((s - a.s) * rate > 0.7 && (s - a.s) * rate < 0.95)
+    assert.ok(carOverlap(a, b, track.length) < 1e-4)
+    const p = track.sample(a.s, a.x, a.route),
+      q = track.sample(b.s, b.x, b.route)
+    const metres = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z)
+    assert.ok(metres >= CAR_LENGTH - 0.005 && metres < CAR_LENGTH + 0.15)
+    assert.ok(carContact({ ...a, s: a.s + 0.02 }, b, track.length))
   }
 })
 
@@ -405,7 +416,7 @@ test('cars already scored make silent contact with each other, isolated from all
   const first = driver('a', { finish: 185, x: 0, vx: 3 })
   const next = driver('b', { finish: 185.01, x: 2, vx: -3 })
   assert.deepEqual(resolve(first, next), [])
-  close(next.x - first.x, 2.08)
+  close(next.x - first.x, CAR_WIDTH)
   assert.ok(first.vx < next.vx)
   const lapDown = driver('c', { x: next.x, s: next.s - LENGTH })
   const rival = driver('d', { x: next.x, s: next.s })

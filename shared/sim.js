@@ -355,8 +355,15 @@ export function stepRace(race, inputs = {}, dt = DT) {
       }
       if (reward === 'merge') car.stats.cuts++
     }
+  }
+  // Settle bumper setbacks before interpolating a split or a photo finish.
+  // A driver who falls short of the line must still be in the race.
+  resolveCars(cars, dt, notify, limitsAt, track.length)
+  for (const car of cars) {
+    if (car.finish != null) continue
+    const previous = car.previousS
     const next = (car.stats.laps.length + 1) * track.length
-    if (!finished && car.s >= next) {
+    if (car.s >= next) {
       const time = race.time - (dt * (car.s - next)) / Math.max(0.0001, car.s - previous)
       const preceding = car.stats.laps.reduce((acc, n) => acc + n, 0)
       car.stats.laps.push(time - preceding)
@@ -366,13 +373,12 @@ export function stepRace(race, inputs = {}, dt = DT) {
         split.split = time - preceding
       }
     }
-    if (!finished && car.s >= END) {
+    if (car.s >= END) {
       // Preserve sub-tick margins in close finishes.
       car.finish = race.time - (dt * (car.s - END)) / (car.s - previous)
       emit(race, 'finish', car)
     }
   }
-  resolveCars(cars, dt, notify, limitsAt, track.length)
   collect(race, standings(cars), notify)
   advanceItems(race, dt, notify)
 }
