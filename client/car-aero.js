@@ -48,35 +48,56 @@ function rivet(m, at, x, y, z, size) {
   )
 }
 
-// Read the final rear deck after the corners wrap and the trike tail
-// narrows. Interpolate only the last few rows in the mounting area.
-// Return height in wing-local coordinates.
+// Fit the gasket to the highest painted triangle at each fastening.
+// Sloping pillars, engine covers and roof rails can overlap the deck,
+// especially after the trike taper. Preselect the triangles under one
+// shoe in chassis space. Both sides use the same mirrored body.
 function seatHeight(deck, frame) {
-  const pos = deck.attributes.position
-  const { lofts } = deck.userData
-  // A long roof carries the supports above the rear window.
-  const { offset, width, height } = lofts.find(l => l.roofSeat) ?? lofts.find(l => l.deck)
+  const p = deck.attributes.position.array
+  const index = deck.index.array
   const scale = frame.scale,
     shift = frame.position
+  const x0 = 0.508 * scale.x,
+    x1 = 0.634 * scale.x
+  const z0 = 1.798 * scale.z + shift.z,
+    z1 = 2.156 * scale.z + shift.z
+  const faces = []
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i] * 3,
+      b = index[i + 1] * 3,
+      c = index[i + 2] * 3
+    if (
+      Math.max(p[a + 2], p[b + 2], p[c + 2]) < z0 ||
+      Math.min(p[a + 2], p[b + 2], p[c + 2]) > z1 ||
+      Math.max(p[a], p[b], p[c]) < x0 ||
+      Math.min(p[a], p[b], p[c]) > x1
+    )
+      continue
+    faces.push(a, b, c)
+  }
   return (x, z) => {
     const across = x * scale.x,
       along = z * scale.z + shift.z
-    let y0, z0
-    for (let row = height - 1; row >= 0; row--) {
-      const i = offset + row * width
-      let n = i + 1
-      while (n < i + width - 1 && Math.abs(pos.getX(n)) < across) n++
-      const x0 = Math.abs(pos.getX(n - 1))
-      const t = (across - x0) / (Math.abs(pos.getX(n)) - x0)
-      const y = mix(pos.getY(n - 1), pos.getY(n), t)
-      const d = mix(pos.getZ(n - 1), pos.getZ(n), t)
-      if (d <= along) {
-        const value = z0 == null ? y : mix(y, y0, (along - d) / (z0 - d))
-        return (value - shift.y) / scale.y
-      }
-      y0 = y
-      z0 = d
+    let height = -Infinity
+    for (let i = 0; i < faces.length; i += 3) {
+      const a = faces[i],
+        b = faces[i + 1],
+        c = faces[i + 2]
+      const bx = p[b] - p[a],
+        bz = p[b + 2] - p[a + 2],
+        cx = p[c] - p[a],
+        cz = p[c + 2] - p[a + 2]
+      const det = bx * cz - bz * cx
+      if (Math.abs(det) < 1e-12) continue
+      const dx = across - p[a],
+        dz = along - p[a + 2]
+      const u = (dx * cz - dz * cx) / det,
+        v = (dz * bx - dx * bz) / det
+      if (u < -1e-6 || v < -1e-6 || u + v > 1.000001) continue
+      height = Math.max(height, p[a + 1] * (1 - u - v) + p[b + 1] * u + p[c + 1] * v)
     }
+    if (!Number.isFinite(height)) throw new Error('Wing mounting point outside body')
+    return (height - shift.y) / scale.y
   }
 }
 

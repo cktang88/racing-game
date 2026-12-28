@@ -32,23 +32,29 @@ test('both Sky wing shoes enter the actual deck after chassis transforms and sha
           assert.ok(!Array.from(cache.values()).includes(geometry))
           cache.set(shell.geometry, geometry)
           for (const side of [-1, 1])
-            for (const z of [1.799, 2.155]) {
-              // The corners of the lower gasket are 13 mm below the skin
-              // in wing space. Sample the final triangles independently.
-              const pos = geometry.attributes.position
-              const x = side * (0.571 + (z < 2 ? 0.043 : 0.048))
-              let base = Infinity
-              for (let i = 0; i < pos.count; i++) {
-                if (Math.abs(pos.getX(i) - x) < 1e-5 && Math.abs(pos.getZ(i) - z) < 1e-5)
-                  base = Math.min(base, pos.getY(i))
+            for (const [z, width] of [
+              [1.799, 0.043],
+              [1.842, 0.062],
+              [2.114, 0.062],
+              [2.155, 0.048]
+            ])
+              for (const dir of [-1, 1]) {
+                // The corners of the lower gasket are 13 mm below the skin
+                // in wing space. Sample the final triangles independently.
+                const pos = geometry.attributes.position
+                const x = side * (0.571 + width * dir)
+                let base = Infinity
+                for (let i = 0; i < pos.count; i++) {
+                  if (Math.abs(pos.getX(i) - x) < 1e-5 && Math.abs(pos.getZ(i) - z) < 1e-5)
+                    base = Math.min(base, pos.getY(i))
+                }
+                assert.ok(Number.isFinite(base))
+                ray.set(wing.localToWorld(new Vector3(x, 2, z)), new Vector3(0, -1, 0))
+                const hit = ray.intersectObject(shell)[0]
+                assert.ok(hit)
+                const depth = wing.worldToLocal(hit.point).y - base
+                assert.ok(Math.abs(depth - 0.013) < 0.0001, [model, chassis, x, z, depth].join(' '))
               }
-              assert.ok(Number.isFinite(base))
-              ray.set(wing.localToWorld(new Vector3(x, 2, z)), new Vector3(0, -1, 0))
-              const hit = ray.intersectObject(shell)[0]
-              assert.ok(hit)
-              const depth = wing.worldToLocal(hit.point).y - base
-              assert.ok(depth > 0.008 && depth < 0.018, [model, chassis, side, z, depth].join(' '))
-            }
         }
         car.userData.dispose()
       }
