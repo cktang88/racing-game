@@ -23,42 +23,43 @@ const { smoothstep } = MathUtils
 const { PI, sin, cos, abs } = Math
 const shell = [
   // station, half width, spine, fender crown, waist
-  [-2.315, 0.903, 0.522, 0.543, 0.432],
-  [-2.24, 0.936, 0.555, 0.625, 0.479],
-  [-2.06, 0.988, 0.594, 0.774, 0.555],
-  [-1.88, 1.025, 0.643, 0.876, 0.612],
-  [-1.654, 1.046, 0.686, 0.94, 0.674],
-  [-1.415, 1.055, 0.724, 0.955, 0.71],
-  [-1.12, 1.031, 0.768, 0.918, 0.72],
-  [-0.827, 0.979, 0.789, 0.847, 0.719],
-  [-0.443, 0.945, 0.806, 0.842, 0.706],
-  [0.028, 0.935, 0.827, 0.85, 0.71],
-  [0.462, 0.964, 0.833, 0.876, 0.727],
-  [0.874, 1.045, 0.836, 0.943, 0.76],
-  [1.25, 1.082, 0.856, 0.998, 0.791],
-  [1.461, 1.084, 0.883, 1.011, 0.799],
-  [1.745, 1.066, 0.924, 0.986, 0.784],
-  [1.959, 1.04, 0.914, 0.953, 0.742],
-  [2.137, 0.99, 0.895, 0.919, 0.696],
-  [2.254, 0.945, 0.88, 0.88, 0.648]
+  [-2.315, 0.892, 0.568, 0.625, 0.498],
+  [-2.24, 0.941, 0.583, 0.664, 0.528],
+  [-2.06, 0.991, 0.607, 0.787, 0.598],
+  [-1.88, 1.025, 0.623, 0.916, 0.641],
+  [-1.654, 1.049, 0.661, 0.966, 0.699],
+  [-1.415, 1.055, 0.702, 0.974, 0.728],
+  [-1.12, 1.028, 0.745, 0.926, 0.723],
+  [-0.827, 0.969, 0.783, 0.841, 0.707],
+  [-0.443, 0.921, 0.799, 0.824, 0.691],
+  [0.028, 0.909, 0.811, 0.823, 0.695],
+  [0.462, 0.941, 0.819, 0.864, 0.725],
+  [0.874, 1.05, 0.838, 0.967, 0.789],
+  [1.22, 1.101, 0.855, 1.044, 0.845],
+  [1.454, 1.109, 0.879, 1.057, 0.853],
+  [1.745, 1.088, 0.919, 1.022, 0.816],
+  [1.959, 1.053, 0.909, 0.978, 0.769],
+  [2.137, 1.008, 0.895, 0.941, 0.707],
+  [2.254, 0.957, 0.88, 0.89, 0.651]
 ]
-shell.doorRelief = 0.24
+shell.doorRelief = 0.475
 
 const cabin = [
-  // roof height, width across glass, sill width and sill height
-  [-1.219, 0.744, 0.584, 0.727, 0.763],
-  [-1.101, 0.819, 0.614, 0.79, 0.798],
-  [-0.83, 1.016, 0.643, 0.806, 0.836],
-  [-0.55, 1.207, 0.62, 0.807, 0.841],
-  [-0.307, 1.326, 0.592, 0.796, 0.846],
-  [-0.124, 1.378, 0.574, 0.787, 0.852],
-  [0.14, 1.403, 0.562, 0.794, 0.853],
-  [0.4, 1.389, 0.554, 0.797, 0.855],
-  [0.629, 1.352, 0.55, 0.786, 0.874],
-  [0.906, 1.279, 0.551, 0.777, 0.9],
-  [1.2, 1.17, 0.554, 0.758, 0.934],
-  [1.472, 1.069, 0.561, 0.754, 0.95],
-  [1.64, 1.016, 0.551, 0.747, 0.95],
+  // The crown sits ahead of the B-pillar. A long unbroken return runs
+  // through the backlight into the raised quarters around the flat six.
+  [-1.219, 0.744, 0.574, 0.721, 0.749],
+  [-1.101, 0.818, 0.601, 0.783, 0.802],
+  [-0.83, 1.018, 0.632, 0.799, 0.825],
+  [-0.55, 1.213, 0.611, 0.793, 0.828],
+  [-0.307, 1.33, 0.587, 0.786, 0.825],
+  [-0.124, 1.378, 0.563, 0.787, 0.828],
+  [0.102, 1.391, 0.55, 0.792, 0.83],
+  [0.393, 1.368, 0.539, 0.786, 0.84],
+  [0.629, 1.332, 0.529, 0.766, 0.861],
+  [0.906, 1.265, 0.524, 0.748, 0.887],
+  [1.2, 1.17, 0.529, 0.73, 0.916],
+  [1.472, 1.068, 0.544, 0.729, 0.945],
+  [1.64, 1.016, 0.545, 0.73, 0.95],
   [1.75, 0.974, 0.555, 0.74, 0.925]
 ]
 const env = (z, s) => {
@@ -211,8 +212,8 @@ function cabinGlass(m, s, detailed) {
   const edge = z => {
     const nose = 1 - smoothstep(z, -0.91, -0.248)
     const end = smoothstep(z, 0.28, 1.253)
-    const top = 0.174 + 0.27 * nose + 0.272 * end * end
-    const lo = 0.958 - 0.13 * nose - 0.42 * end
+    const top = 0.153 + 0.29 * nose + 0.26 * end * end
+    const lo = 0.969 - 0.095 * nose - 0.459 * end ** 1.53
     const tip =
       1 - Math.min(1, Math.sqrt(Math.max(0, (z + 0.874) * 7)), Math.sqrt(Math.max(0, (1.27 - z) * 7.5)))
     return [mix(top, (lo + top) * 0.5, tip), mix(lo, (lo + top) * 0.5, tip)]
@@ -266,14 +267,14 @@ function cabinGlass(m, s, detailed) {
     trim.map(z => range(detailed ? 5 : 3, ...edge(z)).map(t => side(z, t)))
   )
   for (const [a, b, col] of [
-    [0.408, 0.495, black],
-    [0.504, 0.534, deep]
+    [0.379, 0.441, black],
+    [0.445, 0.478, deep]
   ]) {
     m.patch(
       'trim',
       [a, b].map(d =>
         range(detailed ? 6 : 3).map(t => {
-          const z = d + 0.06 * t
+          const z = d + 0.072 * t
           return side(z, mix(...edge(z), t), 0.009)
         })
       ),
@@ -326,27 +327,169 @@ function deck(s, x, z, lift = 0) {
   ]
 }
 
-function headlamp(m, s, detailed) {
-  const theta = range(detailed ? 42 : 16, 0, tau)
-  const base = (x, r, d = 0) => [
-    s * (0.74 + x + 0.018 * r),
-    0.72 + 0.114 * r + 0.305 * x + d * 0.656,
-    -2.136 + 0.138 * r - d * 0.755 + 0.138 * x
+// Remove rectangular cells while retaining the original indices around
+// the opening. Their adjoining fillets and painted seams can then use
+// exactly the same positions and normals as the rest of the body.
+function inset(m, offset, width, front, back, inner, outer) {
+  const panel = m.batches.get('paint')
+  const faces = panel.faces
+  let length = 0
+  for (let i = 0; i < faces.length; i += 3) {
+    const k = faces[i] - offset
+    if (k >= front * width && k < back * width && k % width >= inner && k % width < outer) continue
+    faces[length++] = faces[i]
+    faces[length++] = faces[i + 1]
+    faces[length++] = faces[i + 2]
+  }
+  faces.length = length
+}
+
+function extraction(m, s, detailed, skin) {
+  const panel = m.batches.get('paint')
+  const { offset, width } = panel.lofts.find(p => p.deck === s)
+  const front = skin.findLastIndex(r => r.z <= -2.081),
+    back = skin.findIndex(r => r.z >= -1.482)
+  inset(m, offset, width, front, back, 0, 2)
+  const border = [
+    ...[0, 1, 2].map(i => front * width + i),
+    ...range(back - front - 1, front + 1, back).map(i => Math.round(i) * width + 2),
+    ...[1, 0].map(i => back * width + i),
+    ...range(back - front - 1, back - 1, front).map(i => Math.round(i) * width)
+  ].map(n => offset + n)
+  const shape = [
+    [-2.027, 0.162, 0.185],
+    [-2.016, 0.15, 0.268],
+    [-1.944, 0.155, 0.34],
+    [-1.895, 0.159, 0.358],
+    [-1.606, 0.203, 0.382],
+    [-1.561, 0.228, 0.369],
+    [-1.543, 0.266, 0.321]
   ]
-  const point = (t, w, d) => base(0.151 * w * cos(t), w * sin(t), d)
-  const collar = theta.map(t => {
-    const [x, , z] = point(t, 1.21, 0)
-    const lip = point(t, 1.02, 0.002)
-    const seam = deck(s, abs(x), Math.max(-2.315, z), -0.007)
+  const samples = skin.slice(front, back + 1).map(r => r.z)
+  const remap = z => mix(shape[0][0], shape.at(-1)[0], (z - samples[0]) / (samples.at(-1) - samples[0]))
+  const turn = (z, lo, v = 0) => {
+    const [a, b] = profile(shape, z)
+    const x = mix(a, b, lo)
+    return deck(s, x, z, v)
+  }
+  const rim = [
+    ...[0, 0.5, 1].map(t => turn(-2.027, t)),
+    ...samples.slice(1).map(z => turn(remap(z), 1)),
+    ...[0.5, 0].map(t => turn(-1.543, t)),
+    ...samples
+      .slice(0, -1)
+      .reverse()
+      .map(z => turn(remap(z), 0))
+  ]
+  const start = panel.points.length / 3
+  const opening = rim.map(([x, h, z], i) => {
+    const a = panel.points.slice(3 * border[i], 3 * border[i] + 3)
+    const b = [x, h, z]
+    const t = smoothstep(z, -1.982, -1.645)
+    const seat = (f, v) => [mix(x, s * 0.251, f), h + v, mix(z, -1.77, f)]
+    // Roll the opening up into a small Gurney at its back edge.
     return [
-      seam,
-      blends(blends(seam, lip, 0.585), point(t, 1.166, 0), 0.36),
-      lip,
-      point(t, 0.976, 0.014),
-      point(t, 0.933, 0.012)
+      a,
+      blends(a, b, 0.581),
+      seat(-0.057, 0.006 + 0.012 * t),
+      seat(0, 0.003 + 0.014 * t),
+      seat(0.054, -0.003 + 0.011 * t)
     ]
   })
+  m.patch('paint', opening, carbon, true)
+  const cols = opening[0].length
+  for (let i = 0; i < border.length; i++) m.stitch(border[i], start + i * cols)
+  const ramp = opening.map((a, i) => {
+    const [x, h, z] = rim[i]
+    const q = smoothstep(z, -2.028, -1.665)
+    const floor = (k, y) => [mix(x, 0.253 * s, k), h + y - q * 0.061, mix(z, -1.775, k)]
+    return [
+      a.at(-1),
+      floor(0.071, 0.012),
+      floor(0.142, -0.031),
+      floor(0.255, -0.073),
+      [s * 0.252, 0.49, -1.763]
+    ]
+  })
+  m.patch('trim', ramp, black)
+  m.patch(
+    'weave',
+    ramp.map(r => r.slice(0, 2))
+  )
+  for (const z of detailed ? [-1.921, -1.838, -1.755, -1.672] : [-1.867, -1.71]) {
+    m.patch(
+      'trim',
+      range(detailed ? 6 : 2, 0.112, 0.903).map(t => [
+        turn(z - 0.022, t, -0.068),
+        turn(z, t, -0.014),
+        turn(z + 0.007, t, -0.013),
+        turn(z + 0.012, t, -0.079)
+      ]),
+      carbon
+    )
+  }
+}
+
+function headlamp(m, s, detailed, skin) {
+  const theta = range(detailed ? 48 : 20, 0, tau)
+  const base = (x, r, d = 0) => [
+    s * (0.744 + x + 0.01 * r),
+    0.759 + 0.139 * r + 0.147 * x + d * 0.487,
+    -2.143 + 0.116 * r - d * 0.882 - 0.21 * x
+  ]
+  const point = (t, w, d) => base(0.153 * w * cos(t), w * sin(t), d)
+  // Pull the fender skin up to the lens seat. A collar laid over the
+  // bonnet shows a hard line around the pod and hides the lower rim at
+  // shallow angles. Retain every boundary vertex, even on distant cars.
+  const panel = m.batches.get('paint')
+  const { offset, width } = panel.lofts.find(p => p.deck === s)
+  const end = skin.findIndex(r => r.z >= -1.575)
+  const left = 2,
+    right = width - 2
+  const boundary = [
+    ...range(right - left, left, right),
+    ...range(end - 1, 1, end).map(i => i * width + right),
+    ...range(right - left - 1, right - 1, left).map(k => end * width + k),
+    ...range(end - 2, end - 1, 1).map(i => i * width + left),
+    left
+  ].map(n => offset + Math.round(n))
+  inset(m, offset, width, 0, end, left, right)
+  const contour = boundary.map(i => panel.points.slice(3 * i, 3 * i + 3))
+  const angle = contour.map(([x, y, z]) => {
+    const dx = abs(x) - 0.744
+    return Math.atan2(0.78 * (y - 0.759) + 0.625 * (z + 2.143) + 0.05 * dx, dx)
+  })
+  for (let i = 1; i < angle.length; i++) if (angle[i] < angle[i - 1] - PI) angle[i] += tau
+  // Even out the densely sampled corners before the final circular rim.
+  const n = angle.length - 1
+  const stops = detailed ? [0, 0.147, 0.315, 0.505, 0.684, 0.828, 0.932, 1] : [0, 0.38, 0.72, 0.9, 1]
+  const collar = contour.map((a, i) => {
+    const t = [-2, -1, 0, 1, 2].reduce(
+      (v, j) => v + ((angle[(i + j + n) % n] + tau * Math.floor((i + j) / n)) * (3 - abs(j))) / 9,
+      0
+    )
+    const lip = point(t, 1.024, 0.002)
+    const b = blends(a, lip, 0.347)
+    const across = smoothstep(abs(a[0]), 0.46, 0.74)
+    b[1] = mix(a[1] + 0.017, deck(s, abs(b[0]), b[2])[1], across)
+    const c = point(t, 1.127, -0.044)
+    const q = smoothstep(sin(t), 0.03, 0.87)
+    c[1] = mix(c[1], lip[1] + 0.027, q)
+    c[2] += q * 0.092
+    const rows = stops.map(u => {
+      const r = blends(a, b, u),
+        k = blends(b, c, u),
+        v = blends(c, lip, u)
+      return blends(blends(r, k, u), blends(k, v, u), u)
+    })
+    return [...rows, point(t, 0.976, 0.014), point(t, 0.933, 0.012)]
+  })
+  collar[n] = collar[0]
+  const start = panel.points.length / 3
+  const stride = collar[0].length
   m.patch('paint', collar, carbon, true)
+  for (let i = 0; i <= n; i++) m.stitch(boundary[i], start + i * stride)
+  for (let i = 1; i < stride; i++) m.stitch(start + i, start + n * stride + i)
   const strip = (kind, rings, col) =>
     m.patch(
       kind,
@@ -376,8 +519,8 @@ function headlamp(m, s, detailed) {
   )
   strip('light', [
     [0.864, 0.024],
-    [0.795, 0.023],
-    [0.786, 0.02]
+    [0.823, 0.023],
+    [0.817, 0.02]
   ])
   if (!detailed) {
     strip('glass', [
@@ -395,71 +538,126 @@ function headlamp(m, s, detailed) {
     ],
     steel
   )
-  // Three separate projector optics with domed glass, a cut-off shield
-  // and a cool pinprick reflected near the top of each lens.
-  for (const [x0, u, r] of [
-    [0, 0.252, 0.057],
-    [-0.054, -0.281, 0.031],
-    [0.054, -0.281, 0.031]
-  ]) {
-    const lens = (t, a, h) => base(x0 + r * a * cos(t), u + (r * a * sin(t)) / 0.151, h)
-    const rim = (f, arc, c) =>
+  // A pair of matrix projectors behind a convex cover. The lower
+  // field is a ribbed reflector. A short metal brow shades each cell.
+  for (const y of [-1, 1]) {
+    const cell = (a, r, d) => {
+      const x = cos(a),
+        u = sin(a)
+      return base(
+        0.069 * r * Math.sign(x) * abs(x) ** 0.654,
+        0.293 * y + 0.231 * r * Math.sign(u) * abs(u) ** 0.653,
+        d
+      )
+    }
+    const lens = (f, rings, col) =>
       m.patch(
         f,
-        range(14, 0, tau).map(t => arc.map(([a, h]) => lens(t, a, h))),
-        c
+        range(24, 0, tau).map(a => rings.map(([r, d]) => cell(a, r, d))),
+        col
       )
-    rim(
+    lens(
       'trim',
       [
-        [1, 0.011],
-        [0.95, 0.028],
-        [0.88, 0.034],
-        [0.761, 0.031]
+        [1.17, 0.01],
+        [1.13, 0.022],
+        [1.06, 0.031],
+        [0.923, 0.033],
+        [0.85, 0.023]
       ],
       steel
     )
-    rim(
+    lens(
       'trim',
       [
-        [0.889, 0.035],
-        [0.789, 0.035]
+        [1.02, 0.034],
+        [0.941, 0.035]
       ],
       silver
     )
-    rim('glass', [
-      [0.806, 0.031],
-      [0.56, 0.044],
-      [0, 0.05]
+    lens('glass', [
+      [0.917, 0.028],
+      [0.76, 0.039],
+      [0.49, 0.049],
+      [0, 0.052]
     ])
-    if (!x0)
-      rim('light', [
-        [0.565, 0.045],
-        [0.478, 0.049]
-      ])
-    rim('light', [
-      [0.327, 0.052],
-      [0.263, 0.054],
-      [0, 0.056]
+    lens('light', [
+      [0.492, 0.051],
+      [0.315, 0.053]
     ])
-  }
-  for (const u of [-1, 1]) {
-    const angle = u > 0 ? 0 : PI
     m.patch(
       'light',
-      range(6, angle - 0.261, angle + 0.261).map(t => [point(t, 0.592, 0.025), point(t, 0.689, 0.026)])
+      range(8, -0.034, 0.034).map(x => {
+        const p = u => base(x, 0.293 * y + u, 0.054 - 0.003 * (x / 0.034) ** 2)
+        return [p(-0.015), p(0.015)]
+      })
+    )
+    m.patch(
+      'trim',
+      range(8, 0.19, PI - 0.19).map(a => [cell(a, 1.08, 0.034), cell(a, 0.927, 0.04), cell(a, 0.9, 0.034)]),
+      0x91a1b2
+    )
+    for (const u of [-1, 1]) {
+      const x0 = 0.089 * u
+      const at = (a, r, d) => base(x0 + r * 0.015 * cos(a), y * 0.264 + r * 0.106 * sin(a), d)
+      const ring = (part, outline, col) =>
+        m.patch(
+          part,
+          range(10, 0, tau).map(a => outline.map(([r, d]) => at(a, r, d))),
+          col
+        )
+      ring(
+        'trim',
+        [
+          [1.285, 0.012],
+          [1.14, 0.024],
+          [0.888, 0.028],
+          [0, 0.021]
+        ],
+        steel
+      )
+      ring('light', [
+        [0.723, 0.029],
+        [0.448, 0.031],
+        [0, 0.032]
+      ])
+    }
+  }
+  const face = (x, t, d) => base(x, t - 0.626 + 0.066 * (x / 0.054) ** 2, d)
+  m.patch(
+    'trim',
+    range(12, -0.058, 0.058).map(x => [
+      face(x, -0.086, 0.016),
+      face(x, -0.069, 0.025),
+      face(x, 0.028, 0.03),
+      face(x, 0.032, 0.02)
+    ]),
+    0x91a1b2
+  )
+  for (const x of range(13, -0.052, 0.052)) {
+    m.patch(
+      'trim',
+      [x - 0.002, x + 0.002].map(x => [face(x, -0.058, 0.027), face(x, 0.022, 0.031)]),
+      silver
     )
   }
-  m.patch(
-    'light',
-    range(24, 0.41, PI - 0.412).map(t => [point(t, 0.722, 0.029), point(t, 0.751, 0.028)])
-  )
+  for (const a of [-0.18, PI + 0.18]) {
+    m.patch(
+      'trim',
+      range(5, a - 0.076, a + 0.076).map(t => [
+        point(t, 0.69, 0.014),
+        point(t, 0.712, 0.024),
+        point(t, 0.785, 0.017)
+      ]),
+      steel
+    )
+  }
   strip(
     'canopy',
     [
       [0.909, 0.024],
-      [0.661, 0.046],
-      [0.4, 0.059],
+      [0.661, 0.05],
+      [0.4, 0.062],
       [0, 0.064]
     ],
     lensTint
@@ -504,27 +702,75 @@ function join(m, last, rows, detailed) {
   m.stitch(top + deck.length - 1, door)
 }
 
-function front(m, s, detailed, row) {
+function front(m, s, detailed, skin) {
+  const row = skin[0]
   const pt = (x, h, d) => [s * x, h, -2.348 + 0.032 * x * x - d - 0.051 * smoothstep(x, 0.525, 0.9)]
-  const rows = range(detailed ? 25 : 12, 0, 0.899).map(x => {
-    const a = smoothstep(x, 0.64, 0.895)
-    const h = deck(s, x, -2.315)[1] - 0.016 - 0.031 * a
-    const p = (y, d) => pt(x - 0.051 * a * smoothstep(0.425 - y, 0, 0.27), y, mix(d, -0.006, a))
+  const span = range(detailed ? 24 : 12, 0, 0.759)
+  const rises = x => smoothstep(x, 0.411, 0.74)
+  const rows = [...span, 0.781, 0.804, 0.827, 0.845, 0.861, 0.878, 0.887].map(x => {
+    const a = smoothstep(x, 0.621, 0.894)
+    const h = deck(s, x, -2.315)[1] - 0.012 - 0.006 * a
+    const nose = smoothstep(x, 0.759, 0.9)
+    const eyebrow = 0.361 + 0.058 * rises(x) - 0.074 * nose
+    const low = 0.155 + 0.007 * rises(x)
+    const at = (y, d, wide) =>
+      pt(
+        x + wide * rises(x) * (1 - nose) - 0.005 * nose * smoothstep(0.423 - y, 0, 0.277),
+        y,
+        mix(d, -0.009, nose)
+      )
+    const p = (y, d = 0) => at(y, d, 0)
+    const side = 1 - smoothstep(x, 0.759, 0.794)
     return [
-      p(h, -0.001 - 0.008 * a),
-      p(h - 0.017, 0.003),
-      p(h - 0.038, 0.008),
-      p(0.352, 0.009),
-      p(0.313, -0.019),
-      p(0.209, -0.028),
-      p(0.173, 0.004),
-      p(0.145, 0.009)
+      p(h, -0.001 - 0.004 * a),
+      p(mix(h, eyebrow, 0.169), 0.014),
+      p(mix(h, eyebrow, 0.476), 0.026),
+      p(mix(h, eyebrow, 0.822), 0.026),
+      p(mix(h, eyebrow, 0.944), 0.018),
+      p(eyebrow, 0.01 - 0.01 * side),
+      at(eyebrow - 0.017, 0.006 - 0.051 * side, 0.009),
+      at(low + 0.028, 0.014 - 0.059 * side, 0.051),
+      at(low + 0.009, 0.015 - 0.022 * side, 0.056),
+      at(low, 0.014, 0.061),
+      at(0.14, 0.025, 0.059)
     ]
   })
+  const start = m.batches.get('paint').points.length / 3
   m.patch('paint', rows, carbon, true)
+  // One continuous rolled opening. The dark returns start on the exact
+  // underside of the painted bumper. Leave the ends attached to the wing.
+  const lipIndex = span.length - 1
+  inset(m, start, rows[0].length, 0, lipIndex, 5, 9)
   join(m, row, rows, detailed)
+  const opening = rows.slice(0, span.length)
+  const funnel = opening.map((row, i) => {
+    const x = span[i],
+      t = rises(x)
+    const p = (w, h, d) => pt(x + w * t, h, d)
+    return [
+      row[5],
+      p(0, 0.33 + 0.056 * t, -0.019),
+      p(0.009, 0.301 + 0.054 * t, -0.064),
+      p(0.023, 0.22 + 0.03 * t, -0.078),
+      p(0.042, 0.18 + 0.011 * t, -0.049),
+      p(0.054, 0.166 + 0.006 * t, -0.018),
+      row[9]
+    ]
+  })
+  m.patch('trim', funnel, black)
+  m.patch(
+    'weave',
+    funnel.map(r => r.slice(0, 2))
+  )
+  m.patch(
+    'weave',
+    funnel.map(r => r.slice(5))
+  )
+  const side = rows[lipIndex].slice(5, 10)
+  const returnEdge = funnel.at(-1)
+  m.patch('trim', [[side[0], side[1], side[1], side[2], side[2], side[3], side[4]], returnEdge], deep)
   const lipFront = rows.map(r => {
-    const x = abs(r[0][0])
+    const x = abs(r.at(-1)[0])
     const e = smoothstep(x, 0.41, 0.76)
     return [
       r.at(-1),
@@ -548,97 +794,132 @@ function front(m, s, detailed, row) {
   )
   m.patch('weave', [...lipFront, ...cheek, ...lip])
   m.patch('weave', [lip.at(-1), lip.at(-1).map(() => lip.at(-1)[0])])
-  // Central intercooler with twin support posts and a rolled edge.
-  const grille = range(detailed ? 17 : 7, 0, 0.461).map(x => {
-    const a = smoothstep(x, 0.392, 0.463)
-    const p = (h, d) => pt(x, h, d)
-    return [
-      p(0.361 - 0.021 * a, 0.006),
-      p(0.35 - 0.022 * a, 0.021),
-      p(0.336 - 0.024 * a, 0.023),
-      p(0.326 - 0.024 * a, 0.012),
-      p(0.196 + 0.011 * a, -0.003),
-      p(0.172 + 0.016 * a, 0.013),
-      p(0.159 + 0.006 * a, 0.017)
-    ]
-  })
-  m.patch('trim', grille, black)
-  m.patch(
-    'trim',
-    grille.map(r => r.slice(1, 3)),
-    carbon
-  )
-  m.patch(
-    'trim',
-    grille.map(r => r.slice(5)),
-    carbon
-  )
-  m.patch('trim', [grille.at(-1), grille.at(-1).map(([, h]) => pt(0.473, h, -0.027))], deep)
-  if (detailed) {
-    for (const h of [0.209, 0.245, 0.28, 0.313])
-      m.patch(
-        'trim',
-        range(5, 0, 0.452).map(x => [pt(x, h - 0.012, 0.005), pt(x, h, 0.012), pt(x, h + 0.006, 0.003)]),
-        deep
-      )
-    for (const x of [0.293, 0.403])
-      m.patch(
-        'trim',
-        [0.184, 0.335].map(y => [pt(x, y, 0.005), pt(x + 0.013, y, 0.015), pt(x + 0.024, y, 0.009)]),
-        carbon
-      )
-  }
-  const outline = loft(
+  // A radiused centre frame tapers at the upper corners, leaving
+  // room on each end for deep sculpted brake ducts.
+  const corners = loft(
     [
-      [0.495, 0.21],
-      [0.534, 0.342],
-      [0.572, 0.393],
-      [0.776, 0.407],
-      [0.838, 0.383],
-      [0.862, 0.326],
-      [0.847, 0.198],
-      [0.784, 0.182],
-      [0.605, 0.176],
-      [0.51, 0.184],
-      [0.495, 0.21]
+      [0, 0.325],
+      [0.224, 0.322],
+      [0.451, 0.327],
+      [0.49, 0.317],
+      [0.506, 0.287],
+      [0.522, 0.211],
+      [0.512, 0.186],
+      [0.471, 0.167],
+      [0.352, 0.164],
+      [0.195, 0.16],
+      [0, 0.159]
     ],
     detailed ? 4 : 1
   )
-  const rim = (scale, d) => outline.map(([x, h]) => pt(mix(0.685, x, scale), mix(0.29, h, scale), d))
-  m.patch('paint', [rim(1.157, -0.025), rim(1.057, 0.012), rim(0.988, 0.029)])
-  m.patch('trim', [rim(1, 0.028), rim(0.91, 0.03), rim(0.852, 0.012), rim(0, 0.011)], black)
-  for (const y of [0.222, 0.269, 0.319]) {
+  const surround = corners.map(([x, y]) => {
+    const arc = (r, d) => pt(x * r, 0.241 + (y - 0.241) * r, d)
+    return [
+      arc(1.101, -0.064),
+      arc(1.072, -0.011),
+      arc(1.045, 0.012),
+      arc(1.011, 0.013),
+      arc(0.974, 0.005),
+      arc(0.912, -0.045),
+      arc(0.87, -0.048)
+    ]
+  })
+  m.patch('weave', surround)
+  m.patch(
+    'trim',
+    surround.map(r => r.slice(3)),
+    deep
+  )
+  m.patch(
+    'trim',
+    surround.map(r => [r.at(-1), pt(0, 0.241, -0.052)]),
+    black
+  )
+  if (detailed) {
+    for (const y of [0.197, 0.222, 0.247, 0.272, 0.297]) {
+      const line = range(35, 0, 0.454)
+      const p = (x, off) => pt(x, y + off + (Math.round((x * 35) / 0.454) % 2 ? 0.007 : -0.008), -0.029)
+      m.patch(
+        'trim',
+        line.map(x => [p(x, -0.0024), p(x, 0.0024)]),
+        steel
+      )
+    }
+    for (const x of [0.216, 0.432])
+      m.patch(
+        'trim',
+        [0.18, 0.309].map(y => [
+          pt(x - 0.013, y, -0.041),
+          pt(x, y, -0.015),
+          pt(x + 0.009, y, -0.013),
+          pt(x + 0.012, y, -0.04)
+        ]),
+        carbon
+      )
+  }
+  const cornersX = range(detailed ? 12 : 6, 0.498, 0.768)
+  const guide = x => {
+    const t = smoothstep(x, 0.498, 0.768)
+    const p = (h, d = 0) => pt(x, 0.341 + 0.046 * t + h, d)
+    return [
+      p(0.029, -0.035),
+      p(0.032, 0.021),
+      p(0.022, 0.027),
+      p(-0.014, 0.026),
+      p(-0.018, 0.022),
+      p(-0.032, -0.049)
+    ]
+  }
+  m.patch('trim', cornersX.map(guide), black)
+  m.patch(
+    'weave',
+    cornersX.map(x => guide(x).slice(0, 3))
+  )
+  m.patch(
+    'light',
+    cornersX.map(x => {
+      const h = 0.343 + 0.046 * smoothstep(x, 0.498, 0.768)
+      return [pt(x, h, 0.027), pt(x, h + 0.009, 0.028)]
+    })
+  )
+  for (const y of [0.17, 0.225, 0.279]) {
     m.patch(
       'trim',
-      range(detailed ? 7 : 3, 0.533, 0.84).map(x => {
-        const h = y + 0.018 * smoothstep(x, 0.543, 0.838)
-        return [pt(x, h - 0.013, 0.008), pt(x, h, 0.038), pt(x, h + 0.006, 0.037), pt(x, h + 0.008, 0.01)]
+      range(detailed ? 8 : 3, 0.49, 0.797).map(x => {
+        const t = smoothstep(x, 0.49, 0.797)
+        const p = (u, d) => pt(x + 0.012 - 0.026 * t, u + y + 0.008 * t + 0.021 * t * t, d)
+        return [p(-0.004, -0.057), p(-0.008, -0.013), p(0.003, -0.009), p(0.009, -0.056)]
       }),
       carbon
     )
   }
-  if (detailed)
-    m.patch(
-      'light',
-      range(10, 0.57, 0.814).map(x => {
-        const h = 0.361 + 0.012 * smoothstep(x, 0.567, 0.81)
-        return [pt(x, h, 0.027), pt(x, h + 0.009, 0.026)]
-      })
-    )
-  headlamp(m, s, detailed)
+  const outer = range(detailed ? 9 : 4).map(t => {
+    const p = (w, d) => pt(0.757 + 0.058 * t + w, 0.414 - 0.251 * t, d - 0.007 * t)
+    return [
+      p(-0.015, -0.049),
+      p(-0.016, 0.008),
+      p(-0.012, 0.024),
+      p(0.011, 0.025),
+      p(0.019, 0.011),
+      p(0.022, -0.05)
+    ]
+  })
+  m.patch('weave', outer)
+  for (const r of [outer[0], outer.at(-1)]) m.patch('trim', [r, r.map(() => r[0])], black)
+  headlamp(m, s, detailed, skin)
+  extraction(m, s, detailed, skin)
   if (!detailed) return
   m.patch(
     'trim',
     range(32, -2.298, -1.155).map(z => {
-      const t = smoothstep(z, -2.298, -1.18)
-      const x = 0.462 - 0.038 * sin(PI * t) + 0.124 * t
-      return [deck(s, x, z, 0.004), deck(s, x + 0.006, z, 0.005)]
+      const x = profile(shell, z)[0] * 0.418 - 0.008 + 0.133 * smoothstep(z, -1.523, -1.14)
+      return [deck(s, x, z, 0.0045), deck(s, x + 0.006, z, 0.005)]
     }),
     deep
   )
   m.patch(
     'trim',
-    range(12, 0, 0.462).map(x => [deck(s, x, -2.297, 0.005), deck(s, x, -2.303, 0.005)]),
+    range(12, 0, 0.377).map(x => [deck(s, x, -2.297, 0.005), deck(s, x, -2.303, 0.005)]),
     deep
   )
   const sigil = (x, z, h) => deck(s, x, z, h)
@@ -1249,14 +1530,14 @@ function body(m, s, detailed, skin) {
   cabinGlass(m, s, detailed)
   sidePanels(m, s, detailed)
   mirrors(m, s, detailed)
-  front(m, s, detailed, skin[0])
+  front(m, s, detailed, skin)
   tail(m, s, detailed, skin.at(-1))
 }
 export const pack = {
   profile: shell,
   roof: cabin,
-  stern: 0.308,
-  bow: 0.3,
+  stern: 0.253,
+  bow: 0.252,
   square: true,
   shadowWing: { wing: [1.95, 1.247, 0.311], fin: [1.506, 1.031, 0.052], sport: [1.045, 0.884, 0.075] },
   apron,
@@ -1267,8 +1548,8 @@ export const pack = {
   printHeight: 0.535,
   decal: 'seven',
   stripes: [
-    [0.019, 0.143],
-    [0.166, 0.182]
+    [0.019, 0.086],
+    [0.105, 0.115]
   ],
   outlet
 }

@@ -1,0 +1,18 @@
+# Reading the cars in motion
+
+Each build starts from its own sections in metres, then fits the same six-wheel, trike, raised, hover or road hardware. The [photo register](coachwork-refs.json) lists the source pages and photographs used for the shape studies. The cars, badges and parts in the game are original. The reference images belong to their respective photographers and manufacturers and are separate from the playable files.
+
+## Vespro GT
+
+Look along the door from a low front corner. The front wing dips at the A-pillar, the roof crests ahead of the seats and the rear wheel sits under the widest point. Compare the light along the [993 front wing](https://commons.wikimedia.org/wiki/File:Porsche_911_Turbo_S_%281998%29_in_the_Porsche-Museum_%282009%29_1X7A0365.jpg), the [rear quarters](https://commons.wikimedia.org/wiki/File:1996_Porsche_993_Targa_Tiptronic_in_T%C3%BCrkis_Metallic%2C_rear_right.jpg) and the way the [992 glass](https://commons.wikimedia.org/wiki/File:2019_Porsche_911_Carrera_S_S-A_3.0_Rear.jpg) runs down into the engine lid. In the chase camera the peaks over the rear wheels bracket the engine cover.
+
+The [GT3 RS](https://www.porsche.com/international/models/911/911-gt3-rs/911-gt3-rs/) was particularly useful for checking surface depth.
+
+| View | What to look for | Implementation |
+| --- | --- | --- |
+| [Low front view](https://a.storyblok.com/f/322327/1497x1053/915892625a/911-gt3-rs-front.png) | The bright area above each headlamp continues along the wheel arch. | A ring of body panels joins the actual fender to each lamp. The stacked beams, separate reflector and light guide sit inside a curved cover. |
+| [Bonnet from above](https://a.storyblok.com/f/322327/1700x1300/dbca0a4fd0/cz23v20ox0040-911-gt3-rs-front.jpg) | The vane and the shadow beneath it move apart as you raise the camera. | The bonnet has two openings with rolled lips, dark inner walls and separate angled vanes. |
+| [Side elevation](https://a.storyblok.com/f/322327/2622x716/33e9e4883a/911-gt3-rs-side.png) | The roofline reaches the rear wing in one sweep. A flared arch catches a second highlight above each wheel. | A narrow cabin rises above a deep waist. The rear shoulders are 40 cm wider across than the door centres. |
+| [Bumper at racing height](https://a.storyblok.com/f/322327/1700x1300/1875d1c17e/cz23v20ox0007-911-gt3-rs-rear.jpg) | The dark part of the bumper gives the tail lamps and the painted deck distinct edges. | The light strip, cooling grille and lower diffuser occupy three different heights. |
+
+The first lamp trial cut across the bottom of both lenses. The next exposed a crease where two painted surfaces crossed. The [finished skin](../client/car-vespro.js) removes the original cells under each opening, uses the perimeter points again and shares normals across the joint. [Ray tests](../test/vespro.test.js) cover both levels of detail, including the ducts, lights, glass, rear seats and connection to the engine cover.

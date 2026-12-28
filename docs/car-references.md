@@ -10,6 +10,8 @@ The cars use original cross sections, body panels, wheels, graphics and lighting
 | [Pagani Huayra Roadster BC](https://www.pagani.com/huayra-roadster-bc/) | The engine photograph shows paired castings, narrow machined edges, curved pipes and dark cavities between the banks. The plan view shows the engine bay narrowing toward the cockpit. | Two banks of intake runners, ribbed covers, a central plenum and a dark bulkhead sit beneath a curved transparent hatch. |
 | [Lamborghini Revuelto](https://www.lamborghini.com/en-en/models/revuelto-models/revuelto) | The orange car in the overhead photograph has high contrast between the side channel, the fender and the curved roof. | The side duct and its raised painted rim follow separate rails. Highlights change with the direction of the view. |
 
+[See the coachwork studies](coachwork.md) for the vehicle sections, original model details, photographed views and comparisons from the current garage.
+
 ## Specific views
 
 - [296 GTB rear three-quarter, silver bodywork in daylight](https://cdn.ferrari.com/cms/network/media/img/resize/60d0c76e738a69223b979fc1-ferrari-296-gtb-assetto-fiorano-cover-focus?width=1080)

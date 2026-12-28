@@ -139,3 +139,50 @@ test('the rear screen reveals both bucket seats above a recessed parcel shelf', 
     car.userData.dispose()
   }
 })
+
+test('both rows of front optics stay clear of the surrounding paint at both detail levels', () => {
+  for (const full of [false, true]) {
+    const { car, body } = build(full)
+    const light = car.userData.cabin.children.find(
+      o => o.material?.isMeshBasicMaterial && !o.material.transparent && !o.material.vertexColors
+    )
+    const p = light.geometry.attributes.position
+    const ray = new Raycaster(undefined, undefined, 0, 0.249)
+    const point = new Vector3()
+    const count = [0, 0]
+    for (let i = 0; i < p.count; i++) {
+      point.fromBufferAttribute(p, i)
+      if (point.z > -1.79) continue
+      const lamp = point.y > 0.55
+      const forward = new Vector3(Math.sign(point.x) * 0.12, lamp ? 0.34 : 0.06, -1).normalize()
+      ray.set(point.addScaledVector(forward, 0.25), forward.negate())
+      const blocked = ray.intersectObject(body)[0]
+      assert.ok(!blocked, [full, i, blocked?.distance, point.toArray()].join(' '))
+      count[+lamp]++
+    }
+    assert.ok(count[0] >= 24 && count[1] >= 100, count.join(' '))
+    car.userData.dispose()
+  }
+})
+
+test('a pair of recessed ducts flank the unbroken bonnet spine', () => {
+  const down = new Vector3(0, -1, 0)
+  const ray = new Raycaster(undefined, down)
+  for (const full of [false, true]) {
+    const { car, body } = build(full)
+    const opaque = car.userData.cabin.children.filter(o => o.isMesh && !o.material.transparent)
+    for (const z of [-1.88, -1.78, -1.676]) {
+      ray.ray.origin.set(0, 2, z)
+      const hood = ray.intersectObject(body)[0].point.y
+      for (const s of [-1, 1]) {
+        ray.ray.origin.set(s * 0.268, 2, z)
+        const top = ray.intersectObjects(opaque, false)[0]
+        assert.ok(
+          top.object !== body && top.point.y > hood - 0.17 && top.point.y < hood - 0.006,
+          [full, z, hood, top.point.y].join(' ')
+        )
+      }
+    }
+    car.userData.dispose()
+  }
+})
