@@ -1,4 +1,5 @@
 import {
+  lensTint,
   black,
   carbon,
   deep,
@@ -14,7 +15,6 @@ import {
   tau
 } from './car-curves.js'
 import { interior, windscreenTrim } from './car-interior.js'
-import { lensTint } from './car-fascia.js'
 import { turbines } from './car-volt-wheels.js'
 
 const { sin, cos, sqrt, PI, abs, max, min } = Math
@@ -1317,7 +1317,6 @@ export const volt = {
     glow: [0.82, 2.346]
   },
   decal: 'none',
-  sills: true,
   spokes: turbines,
   shadowWing: { sport: [1.123, 0.885, 0.166], fin: [1.483, 0.952, 0.268] },
   apron,

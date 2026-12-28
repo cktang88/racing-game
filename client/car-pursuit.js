@@ -581,7 +581,6 @@ function body(m, s, fine, skin) {
 export const pursuit = {
   profile: panels,
   roof,
-  sills: true,
   square: true,
   apron,
   bow: 0.249,

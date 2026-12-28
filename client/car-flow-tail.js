@@ -2,6 +2,7 @@
 // into the quarter-panel extractors above a central four-port exhaust.
 import { MathUtils } from 'three'
 import {
+  lensTint,
   black,
   carbon,
   deep,
@@ -14,7 +15,6 @@ import {
   steel,
   tau
 } from './car-curves.js'
-import { lensTint } from './car-fascia.js'
 const { smoothstep } = MathUtils
 const { sin, cos, PI } = Math
 const burgundy = 0x530b17,

@@ -2,6 +2,7 @@
 // and a cooling grille cut across the slope of the rear engine cover.
 import { MathUtils } from 'three'
 import {
+  lensTint,
   profile,
   range,
   tau,
@@ -17,7 +18,6 @@ import {
   carbon
 } from './car-curves.js'
 import { interior, windscreenTrim } from './car-interior.js'
-import { lensTint } from './car-fascia.js'
 
 const { smoothstep } = MathUtils
 const { PI, sin, cos, abs } = Math
@@ -1139,7 +1139,6 @@ export const pack = {
   aero,
   mount,
   spokes,
-  sills: true,
   printHeight: 0.535,
   decal: 'seven',
   stripes: [

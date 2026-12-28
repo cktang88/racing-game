@@ -2,6 +2,7 @@
 // the boot sill. The lamp outer halves stay with the fenders as it opens.
 import { MathUtils } from 'three'
 import {
+  lensTint,
   section,
   deckRail,
   doorPoint,
@@ -15,7 +16,6 @@ import {
   loft,
   tau
 } from './car-curves.js'
-import { lensTint } from './car-fascia.js'
 import { crest } from './car-estate-face.js'
 
 const { smoothstep } = MathUtils

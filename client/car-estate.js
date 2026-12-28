@@ -309,7 +309,6 @@ export const estate = {
   spokes: cinque,
   aero: kit,
   mount,
-  sills: true,
   printHeight: 0.496,
   decal: 'seven',
   stripes: [

@@ -277,7 +277,7 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
       lock,
       near ? 12 : 7
     )
-    if (style === 'factory') splitSpokes(m, polar, traffic)
+    if (style === 'factory') m.spokes(m, polar, traffic)
     else projectRim(m, (q, a, d) => polar(d, radius * q, a), style, near)
     return finishWheel(m, rings)
   }
@@ -360,7 +360,7 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
     18
   )
   if (style !== 'factory') forge(m, polar, style, lathe)
-  else splitSpokes(m, polar)
+  else m.spokes(m, polar)
   // Flush pentagonal mounting, recessed wheel nuts and a two-piece lock.
   lathe(
     [
@@ -474,77 +474,6 @@ function finishWheel(m, rings) {
     )
   )
   return g
-}
-
-function splitSpokes(m, polar, traffic = '') {
-  if (m.spokes) return m.spokes(m, polar, traffic)
-  const drift = m.modelId === 'flow',
-    jet = m.modelId === 'pursuit'
-  const n = drift ? 5 : jet ? 9 : 7
-  for (let i = 0; i < n; i++) {
-    const a = (i * tau) / n
-    const wide = drift ? 1.26 : jet ? 0.79 : 1
-    for (const s of [-1, 1]) {
-      // Split-pair forged spokes, cut into a concave wheel centre. A small
-      // chamfer around each spoke makes the highlight move as it turns.
-      const arch = [
-        [0.05, -0.026, 0.139, 0.099],
-        [0.104, -0.008, 0.076, 0.078],
-        [0.197, 0.002, 0.072, 0.067],
-        [0.262, 0.003, 0.147, 0.057],
-        [0.284, -0.004, 0.184, 0.071]
-      ].map(([r, x, d, w]) => {
-        const twist = drift ? 0.381 * (r - 0.05) : jet ? 0.449 * (r - 0.05) : 0
-        const theta = a + twist + s * d * wide
-        const p = (t, h) => polar(x + h, r, theta + t * w * wide)
-        return [
-          p(-1.15, -0.025),
-          p(-1, -0.005),
-          p(-0.738, -0.001),
-          p(0.261, 0.002),
-          p(0.75, 0.002),
-          p(1, -0.004),
-          p(1.14, -0.024)
-        ]
-      })
-      if (traffic) {
-        const near = traffic === 'near'
-        const rows = near ? arch : [arch[0], arch[2], arch[4]]
-        if (near)
-          m.rim(
-            rows.map(row => [row[1], row[3]]),
-            drift ? 0xadb6c1 : jet ? 0x222633 : 0x363c42,
-            0.61
-          )
-        m.rim(
-          rows.map(row => [row[near ? 3 : 1], row[5]]),
-          drift ? silver : jet ? steel : alloy,
-          near ? 1 : 0.82
-        )
-        continue
-      }
-      m.patch(
-        'trim',
-        arch.map(row => row.slice(0, 2)),
-        deep
-      )
-      m.rim(
-        arch.map(row => row.slice(1, 4)),
-        drift ? 0xadb6c1 : jet ? 0x222633 : 0x363c42,
-        0.61
-      )
-      m.rim(
-        arch.map(row => row.slice(3, 6)),
-        drift ? silver : jet ? steel : alloy,
-        1
-      )
-      m.patch(
-        'trim',
-        arch.map(row => row.slice(5)),
-        deep
-      )
-    }
-  }
 }
 
 // Calipers belong to the fixed uprights, never the spinning disc. Chassis

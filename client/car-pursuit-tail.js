@@ -1,7 +1,19 @@
 // A suspended trailing edge hangs over the exhaust tunnel. The lamps,
 // lower ducts and the returns of the rear arches follow the same sweep.
-import { black, carbon, steel, silver, deep, profile, range, deckRail, loft, tau, mix } from './car-curves.js'
-import { lensTint } from './car-fascia.js'
+import {
+  lensTint,
+  black,
+  carbon,
+  steel,
+  silver,
+  deep,
+  profile,
+  range,
+  deckRail,
+  loft,
+  tau,
+  mix
+} from './car-curves.js'
 import { point, rounded, fan, blend, bend, shift, emblem } from './car-pursuit-panels.js'
 
 const titanium = 0x91a1b2

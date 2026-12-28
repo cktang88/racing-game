@@ -534,7 +534,6 @@ export const flow = {
   spokes,
   aero: blades,
   outlet,
-  sills: true,
   printHeight: 0.482,
   decal: 'flow',
   stripes: [
