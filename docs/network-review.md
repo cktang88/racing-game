@@ -60,3 +60,9 @@ A repeatable simulation sampled one two-lap Sport race per circuit, one scripted
 | 200 ms, ±53 ms jitter, 15% skips | 221.1 → 72.1 cm | 68.5 → 8.8 cm | 861 → 3 |
 
 The jitter cases also added 0–12 or 0–16 ms of main thread queuing. Delays were rounded to the nearest tick and messages remained in order. Skips mean intentionally omitted state updates. Height is measured above road grade on ticks when either adjacent frame has a raised car in the simulation or forecast. A backwards step is any decrease in displayed race progress. A large mismatch or a change of road can still force an immediate correction. The [unit tests](../test/prediction.test.js) cover a delayed countdown, a hop, a ramp, each fork, an impact, a braking rival, a six-second network interruption and recovery.
+
+## Five-lap build and room clock
+
+On December 28 the local eight-driver probe collected all 1,600 intervals in each of six runs. In the first three without our graphics jobs, the longest gaps were 115.4, 406.3 and 160.0 ms. Three more with a diagnostic timer reached 135.1, 61.8 and 91.5 ms. The earlier 412.3 ms gap under rendering load therefore cannot be attributed solely to those jobs. None of these loopback timings measures a home network.
+
+The [deadline timer comparison](room-clock.md) uses a separate series with sender timestamps. It improved normal pacing. A repeat in this checkout with the revised timer showed 50.0 ms mean, 55.0 ms p95, 145.4 ms p99, 199.2 ms maximum and 38.1 kB/s per driver. A single capped server tick cannot prevent a late wake-up on its host or at a client.

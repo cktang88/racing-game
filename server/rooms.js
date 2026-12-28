@@ -498,7 +498,10 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     })
   })
   let next = performance.now()
-  const timer = setInterval(() => {
+  // Schedule each callback against the next 60 Hz deadline. Polling
+  // every 8 ms added up to half a tick to the start of each step.
+  let timer = setTimeout(advance, 8)
+  function advance() {
     const now = performance.now()
     for (const [token, seat] of reservations) {
       if (now < seat.expires) continue
@@ -509,7 +512,10 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
       for (const room of rooms.values()) tick(room, now)
       next += DT * 1000
     }
-  }, 8)
+    // Account for the cost of this step. After a long stall let sockets
+    // deliver queued controls before processing the next batch of ticks.
+    timer = setTimeout(advance, Math.max(1, Math.ceil(next - performance.now())))
+  }
   const keepalive = setInterval(() => {
     for (const ws of sockets.clients) {
       // One stalled network or event-loop turn can delay a good client’s
@@ -522,7 +528,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     }
   }, heartbeatMs)
   server.on('close', () => {
-    clearInterval(timer)
+    clearTimeout(timer)
     clearInterval(keepalive)
     sockets.close()
   })
