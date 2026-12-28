@@ -176,7 +176,11 @@ export function wetWeather(group, track, software) {
     const grade = h * cos(c.yaw || 0)
     tracks.trace(slot, c, p, axle, u, v, grade, roll, t, low)
     const hover = c.chassis === 'hover'
-    const hit = c.muddy ? 1 : 0.54
+    // Water trails the velocity vector while the car rotates into a slide.
+    // The slip angle in the tyre frame fans the spray away from the tail.
+    const slip = sin((c.yaw || 0) - Math.atan2(c.vx || 0, c.v))
+    const shear = min(1, Math.abs(slip) * 3.5)
+    const hit = c.muddy ? 1 : 0.54 + 0.22 * shear + (c.braking ? 0.11 : 0)
     const load = hit * min(c.v / 46, 1)
     const n = low ? 6 : 13
     const own = c === me
@@ -192,7 +196,8 @@ export function wetWeather(group, track, software) {
         const age = wrap(t * (3.38 + slot * 0.091) + (i + 0.68 * random[k + 1]) / n + 0.17 * side)
         const rise = (0.45 + 0.66 * hit) * age * (0.51 + random[k + 1] * 0.83)
         const back = 0.12 + age * min(c.v * 0.094, own ? 3.5 : 4.4)
-        const across = side * (age * (hover ? 1.25 : 0.77) + 0.17 * random[k + 2])
+        const across =
+          back * slip + side * (age * (hover ? 1.25 : 0.77 + 0.32 * shear) + 0.17 * random[k + 2])
         const x = ox + across * u - back * v,
           z = oz + across * v + back * u
         const y = oy + rise - back * grade - across * roll
@@ -219,7 +224,7 @@ export function wetWeather(group, track, software) {
         // throw from each shoulder. Keep the centre of the view clear.
         if (!hover && i % 3 === 0) {
           const q = age * 1.7 + 0.26
-          const spread = side * (0.14 + q * (0.11 + 0.42 * random[k + 1]))
+          const spread = q * slip + side * (0.14 + q * (0.11 + 0.42 * random[k + 1] + 0.23 * shear))
           const lift = (0.08 + 0.22 * hit + 0.24 * random[k + 2]) * q * (1 - age)
           const s = side * (0.054 + 0.095 * random[k])
           const r = low ? 0.055 : 0.037

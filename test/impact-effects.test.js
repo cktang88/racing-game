@@ -37,7 +37,7 @@ function position(mesh, index) {
   return new T.Vector3().setFromMatrixPosition(matrix)
 }
 
-test('airborne item damage flashes once and resets independently of road impacts', t => {
+function mockCanvas(t) {
   const previous = globalThis.document
   t.after(() => {
     if (previous === undefined) delete globalThis.document
@@ -45,6 +45,40 @@ test('airborne item damage flashes once and resets independently of road impacts
   })
   const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+}
+
+test('wheel spray replaces smoke on wet asphalt without hiding drift charge sparks', t => {
+  mockCanvas(t)
+  const scene = new T.Scene()
+  const { car, camera, model } = rig()
+  const fx = tireEffects(scene)
+  const haze = scene.children.find(mesh => mesh.material.blending === T.NormalBlending && !mesh.name)
+  const sparks = scene.getObjectByName('Contact sparks')
+  Object.assign(car, { braking: true, track: 'nami', chassis: 'street' })
+  function render() {
+    fx.tick(car, model, 1 / 30)
+    fx.render(1 / 30, camera)
+  }
+  render()
+  assert.equal(haze.count, 0)
+  Object.assign(car, { drifting: true, driftTime: 3 })
+  render()
+  assert.equal(haze.count, 0)
+  assert.ok(sparks.count >= 2)
+  car.muddy = true
+  render()
+  assert.equal(haze.count, 0)
+  car.track = 'caldera'
+  render()
+  assert.ok(haze.count >= 2)
+  fx.reset()
+  Object.assign(car, { muddy: false, track: 'lido' })
+  render()
+  assert.ok(haze.count >= 2)
+})
+
+test('airborne item damage flashes once and resets independently of road impacts', t => {
+  mockCanvas(t)
   const scene = new T.Scene()
   const { car, camera, model } = rig()
   const fx = tireEffects(scene)

@@ -136,6 +136,11 @@ export function tireEffects(scene) {
     const charge =
       !calm && !c.muddy && c.driftTime >= TUNE.driftReady ? driftBurst(c.driftTime) / TUNE.driftMax : 0
     if (charge) contacts.drift(c, model, dt, tyres, charge)
+    // Nami's spray and water wakes already follow each contact patch.
+    // Keep charge sparks in the wet without drawing dry smoke over them.
+    const wet = c.track === 'nami'
+    const smoke = !wet && (c.chassis !== 'hover' || c.muddy)
+    if (!smoke && !charge) return
     const n = Math.floor(dt * 50 + Math.random())
     for (let i = 0; i < n; i++)
       for (const x of tyres.x) {
@@ -143,14 +148,13 @@ export function tireEffects(scene) {
           .set(x, 0.14, tyres.z + random() * 0.18)
           .applyQuaternion(model.quaternion)
           .add(model.position)
-        const dirt = c.muddy && c.track !== 'nami'
-        if (dirt) debris.emit(point, model, c, x)
-        const dust = c.track === 'caldera'
-        if (c.chassis !== 'hover' || c.muddy) {
+        if (smoke) {
+          const dirt = c.muddy
+          if (dirt) debris.emit(point, model, c, x)
           const side = x ? Math.sign(x) : random()
           speed.set(side * 1.8 + random(), 1.2 + Math.random() * 1.1, -c.v * (dirt ? 0.38 : 0.24))
           speed.applyQuaternion(model.quaternion)
-          const color = !c.muddy ? '#e9efff' : !dirt ? '#8cb9d2' : dust ? '#e9b37b' : '#916044'
+          const color = !dirt ? '#e9efff' : c.track === 'caldera' ? '#e9b37b' : '#916044'
           mist.emit(point, speed, color, dirt ? 2.72 : 1.38, dirt ? 0.54 : 0.37)
         }
         if (charge) {

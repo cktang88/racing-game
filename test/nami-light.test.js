@@ -285,3 +285,33 @@ test('rain spray catches boost light, then stops emitting at takeoff', () => {
   car.air = 1
   assert.equal(tint(), 0)
 })
+
+test('spray spreads down the path of travel when the tail steps out', () => {
+  const group = new T.Group()
+  const rain = wetWeather(group, straight, false)
+  const c = { v: 52, s: 15, x: 0, yaw: 0, chassis: 'street' }
+  const mesh = group.getObjectByName('Nami · Rain and spray')
+  // Tile 2 is the continuous wake behind both wheels, independent of the
+  // streaks, droplets and individual rain impacts in the same draw.
+  function wake(vx, braking = false) {
+    Object.assign(c, { vx, braking })
+    rain.update(1.7, view(), { cars: [c] }, c, 1)
+    const { position, color, uv } = mesh.geometry.attributes
+    let alpha = 0,
+      lateral = 0
+    for (let i = 0; i < (mesh.geometry.drawRange.count / 6) * 4; i += 4) {
+      if (uv.getX(i) > 0.5 || uv.getY(i) < 0.5) continue
+      const a = color.getW(i)
+      alpha += a
+      lateral += (a * (position.getX(i) + position.getX(i + 2))) / 2
+    }
+    return { alpha, x: lateral / alpha }
+  }
+  const straightLine = wake(0)
+  const right = wake(13)
+  const left = wake(-13)
+  assert.ok(right.x < straightLine.x - 0.15)
+  assert.ok(left.x > straightLine.x + 0.15)
+  assert.ok(right.alpha > straightLine.alpha)
+  assert.ok(wake(0, true).alpha > straightLine.alpha)
+})
