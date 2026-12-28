@@ -73,6 +73,40 @@ test('the same patches of asphalt accept glints and sign reflections on both ren
   assert.ok(lo < 10 && hi > 245)
 })
 
+test('wet and porous stone stay distinct after four mip levels', () => {
+  const { data, width, height } = wetGrain().image
+  const block = 16
+  const samples = (width * height) / block ** 2
+  let wet = 0,
+    dry = 0,
+    gloss = 0,
+    matte = 0
+  for (let y = 0; y < height; y += block)
+    for (let x = 0; x < width; x += block) {
+      let roughness = 0,
+        glint = 0
+      for (let i = y; i < y + block; i++)
+        for (let j = x; j < x + block; j++) {
+          const k = 4 * (i * width + j)
+          roughness += data[k + 1]
+          glint += data[k + 3]
+        }
+      roughness /= block ** 2 * 255
+      if (roughness < 0.42) {
+        wet++
+        gloss += glint
+      } else if (roughness > 0.68) {
+        dry++
+        matte += glint
+      }
+    }
+  // Wet patches catch the lamps. Keep both kinds large enough to read
+  // on the approach, but leave a range of intermediate roughnesses.
+  assert.ok(wet > 0.12 * samples && dry > 0.12 * samples)
+  assert.ok(wet + dry < 0.85 * samples)
+  assert.ok(gloss / wet > 2 * (matte / dry))
+})
+
 test('a reflected shop sign follows the eye, stays in its atlas tile and releases stale geometry', () => {
   const group = new T.Group()
   const wet = wetReflections(group, straight, false)

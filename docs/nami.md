@@ -114,12 +114,13 @@ An earlier comparison during construction froze the camera and simulation at 502
 
 ## Rain and reflections
 
-At speed the player needs two distinct cues. Damp tarmac stretches a distant lamp into a long, broken highlight. Deeper water in a slow zone reflects sharper silhouettes. The simulation uses a 5 m by 18 m contact rectangle for each of the 16 slow zones. The shallows have irregular edges, with a film broken along two wheel paths.
+At speed the player needs two distinct cues. Damp tarmac stretches a distant lamp into a long, broken highlight. Deeper water in a slow zone reflects sharper silhouettes. The simulation uses a 5 m by 18 m contact rectangle for each of the 16 slow zones. The shallows have a broken silver rim. Two tyre grooves cut through the edge, leaving enough sky reflection to read the water at speed. The brighter rim follows the existing grip zones.
 
-- The asphalt uses the road scan for relief and occlusion, plus a separate drainage and rubber pattern for roughness. Standing water gets a smoother normal map, a brighter reflection of the same sky and small expanding ripples.
+- The asphalt uses the road scan for relief and occlusion. A six-metre tile adds two wheel paths 1.8 m apart. Diagonal noise breaks up the damp patches so they do not form stripes across long straights. Broad variations in roughness survive texture filtering while fine grit breaks up the brightest glints.
+- Standing water gets a smoother normal map, a brighter reflection of the same sky and small expanding ripples. The revised textures reuse the existing maps and memory. There is no extra material pass.
 - For each visible lamp, sign or taillight, the renderer projects the reflected light onto the local road tangent. The relative heights of the light and camera place the reflection. Low angles stretch its footprint along the sight line. A grain mask in world coordinates leaves bright flecks on individual pieces of aggregate. Braking strengthens the red reflections.
 - The nearest puddles also reflect real window and sign geometry. The renderer clips the projected facades to the water, reuses the city artwork and bends each strip to the road. It approximates the reflection plane at the middle of a puddle. Reflections can shift slightly on a crest. Cars contribute their lights, and the WebGPU pipeline can contribute additional screen-space detail.
-- A single particle batch draws fine rain, wheel spray and rings from rain strikes. Relative speed changes the apparent direction of rain. Airborne cars stop shedding water from the road. A trike leaves one central trail, and hover pods push wider fans of mist outwards. The bridge and flyover shelter the lower crossing.
+- A single particle batch draws fine rain, wheel spray and rings from rain strikes. Relative speed changes the apparent direction of rain. Airborne cars stop shedding water from the road. A separate batch draws the short wake from each rear tyre. A trike leaves one central trail, and hover pods push wider fans of mist outwards without leaving tyre grooves. The bridge and flyover shelter the lower crossing.
 - WebGL and WebGPU share this implementation. Distant reflections, particle counts and mirror subdivisions scale down at lower rendering resolutions. No extra camera pass is required.
 
 ### Reviewing the wet road
@@ -129,6 +130,10 @@ At speed the player needs two distinct cues. Damp tarmac stretches a distant lam
 | 183 m, lined up with the left ramp       | The first pass washed out the road markings. The puddle was hard to spot on the approach.                | Darken the porous surface. Give the water a silver edge and let it pick up the pink horizon above the quay.                                                |
 | 184 m, looking past a group of four cars | The road stayed the same flat blue when a rival hit the brakes.                                          | Separate the two taillights. Move their reflections with body pitch, ride height and yaw. Use each car’s exhaust positions for the blue boost reflections. |
 | 904 m, 32° field of view                 | The blue rectangle looked painted on. The buildings on the outside of the bend disappeared in the water. | Break up the edge and project the actual windows and signs into the puddle. Check again at 914 m to see the sky and lamps take the buildings’ place.       |
+
+A second review used seven matched chase views on the extended course. At 300 and 481 m, the lip separates the standing water from the crane lights. At 613, 1945 and 2667 m the gaps in the red reflections make it easier to see the tyre wakes. At 901 and 2047 m the first material trial formed dark bands across the road. Turning the broad pattern diagonally broke up those bands and restored the sharp highlights.
+
+The generated asphalt map is 256 × 256. Averaging each 16 × 16 block approximates the fourth mip level. The standard deviation of roughness rose from 0.071 to 0.124 there. Mean light coverage over the whole map stayed close to its earlier value, moving from 0.264 to 0.260. The [wet lighting tests](../test/nami-light.test.js) check that wetter and drier stone remain visible at that scale and that the wetter patches catch more light.
 
 ### Wet-weather cost on the original lap
 

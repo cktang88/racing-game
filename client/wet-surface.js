@@ -50,27 +50,35 @@ const side = 256
 let roadPixels
 function roadGrain() {
   seed = 82147
-  const broad = noise(6),
+  const broad = noise(5),
     medium = noise(24),
     fine = noise(62)
   const pixels = new Uint8Array(side * side * 4)
   for (let x = 0; x < side; x++) {
     const u = x / side
     const centre = Math.abs(u - 0.5)
-    const lane = Math.min(centre, Math.abs(centre - 0.3))
-    const rut = clamp(1 - Math.abs(lane - 0.052) * 28)
     for (let y = 0; y < side; y++) {
       const v = y / side,
         k = (x + side * y) * 4
-      const m = broad(u, v),
+      // Diagonal sampling avoids transverse bands on long straights.
+      const m = broad(u + v, 1 + v - u),
         f = medium(u, v),
         g = fine(u, v)
-      const cover = 0.49 * m + 0.25 * f + 0.16 * g + 0.1 * random()
-      const rough = 0.804 - 0.57 * cover - 0.092 * rut + 0.15 * random()
+      // At six metres per tile, the shallow wheel paths are 1.8 m apart.
+      // Break their edges with grit so they never become lane markings.
+      const line = Math.abs(centre - 0.15 + (m - 0.5) * 0.057)
+      const rut = clamp(1 - line * 22) * (0.38 + f)
+      // Individual flecks blend away in the distance. Group them into
+      // irregular islands whose edges survive filtering at racing speed.
+      const cover = 0.57 * m + 0.29 * f + 0.07 * g + 0.07 * random()
+      const w = clamp((cover + 0.024 * rut - 0.431) * 4.8)
+      const wet = w * w * (3 - 2 * w)
+      const rough = 0.716 - 0.325 * wet - 0.076 * rut + 0.17 * (random() - 0.5)
       const sparkle = clamp((random() * 0.45 + m * 0.21 + f * 0.29 + g * 0.37 - 0.49) * 2.08)
       pixels[k] = pixels[k + 2] = 255
       pixels[k + 1] = 255 * clamp(rough)
-      pixels[k + 3] = 255 * (0.016 + 0.984 * sparkle * sparkle)
+      pixels[k + 3] =
+        255 * clamp(0.016 + 0.52 * sparkle * sparkle + wet * (0.084 + 0.112 * g + 0.258 * sparkle ** 3))
     }
   }
   return pixels
@@ -128,19 +136,21 @@ function paintWater() {
       const track = clamp(1 - Math.abs(lane - Math.abs(dx)) * 12)
       const edge = min(0.891 - r - 0.217 * z ** 4, 0.966 - z - 0.089 * r * r) - 0.082 * track + irregular
       const depth = clamp((edge + 0.024) * 8.6)
-      const rim = clamp(1 - Math.abs(edge - 0.006) * 29)
+      // A low silver lip at the transition into standing water is visible
+      // from the preceding turn. The immersed tyre grooves cut through it.
+      const rim = clamp(1 - Math.abs(edge - 0.029) * 12) * (0.67 + 0.66 * g) * (1 - 0.58 * track)
       const streak = track * (0.35 + 0.4 * grit(u, 0.22 * v) + 0.25 * random())
       const wave = grit(u * 0.42, v) - 0.5
       // Far-field reflection comes from the sky. Keep a little suspended
       // silt in the water and expose individual stones on shallow banks.
       const stones = clamp((0.43 - irregular - g) * 2.4) * clamp(1.3 - edge * 2.4)
       const tint = 1 + wave * 0.34 + streak * 1.17 + stones * 1.21
-      pool[k] = 14 * tint + rim * 64
-      pool[k + 1] = 17 * tint + rim * 68
-      pool[k + 2] = 21 * tint + rim * 74
+      pool[k] = 14 * tint + rim * 117
+      pool[k + 1] = 17 * tint + rim * 129
+      pool[k + 2] = 21 * tint + rim * 143
       const edgeFade = clamp(min(x, w - 1 - x, y, h - 1 - y) / 5)
       pool[k + 3] =
-        255 * edgeFade * clamp((depth * 0.94 + rim * 0.43) * (1 - streak * 0.64) * (1 - stones * 0.64))
+        255 * edgeFade * clamp((depth * 0.94 + rim * 0.69) * (1 - streak * 0.64) * (1 - stones * 0.64))
       const choppy = 1 + 1.4 * track + (1 - depth) + stones * 1.8
       normal[k] = 128 + (b - 0.5) * choppy * 8
       normal[k + 1] = 128 + choppy * (wave * 15 + 4 * (random() - 0.5))
