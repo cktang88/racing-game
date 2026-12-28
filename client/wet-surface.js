@@ -44,41 +44,45 @@ function map(data, w, h) {
   return result
 }
 
-// Low-frequency drainage and long tyre paths change the asphalt's gloss.
-// Finer aggregate in the alpha channel breaks up the light reflected on top.
-const side = 256
+// A continuous film spans all three traffic lanes.
+// The point lights and the painted signs sample the same wet patches.
+// The red channel is water coverage, green is roughness and alpha is
+// broken specular coverage for the local light projections.
+const columns = 512,
+  rows = 256
+export const filmRepeat = 2
 let roadPixels
 function roadGrain() {
   seed = 82147
-  const broad = noise(5),
-    medium = noise(24),
-    fine = noise(62)
-  const pixels = new Uint8Array(side * side * 4)
-  for (let x = 0; x < side; x++) {
-    const u = x / side
-    const centre = Math.abs(u - 0.5)
-    for (let y = 0; y < side; y++) {
-      const v = y / side,
-        k = (x + side * y) * 4
-      // Diagonal sampling avoids transverse bands on long straights.
-      const m = broad(u + v, 1 + v - u),
-        f = medium(u, v),
-        g = fine(u, v)
-      // At six metres per tile, the shallow wheel paths are 1.8 m apart.
-      // Break their edges with grit so they never become lane markings.
-      const line = Math.abs(centre - 0.15 + (m - 0.5) * 0.057)
-      const rut = clamp(1 - line * 22) * (0.38 + f)
-      // Individual flecks blend away in the distance. Group them into
-      // irregular islands whose edges survive filtering at racing speed.
-      const cover = 0.57 * m + 0.29 * f + 0.07 * g + 0.07 * random()
-      const w = clamp((cover + 0.024 * rut - 0.431) * 4.8)
+  const slope = noise(5),
+    wash = noise(11),
+    grit = noise(42),
+    chips = noise(137)
+  const pixels = new Uint8Array(columns * rows * 4)
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < columns; x++) {
+      const u = x / columns,
+        v = y / rows,
+        k = (x + y * columns) * 4
+      const b = slope(u, v),
+        f = grit(u, v),
+        h = chips(u, v)
+      const a = wash(u + 0.14 * b + 0.007 * f, v + 0.071 * b + 0.021 * f)
+      // Match the paired paths in paintRoad. Keep the edge irregular
+      // as the water gathers along the compressed part of the lane.
+      const lane = Math.abs(u - 0.5)
+      const line = Math.abs(min(lane, Math.abs(lane - 0.3)) - 0.052 + (b - 0.5) * 0.021 + (f - 0.5) * 0.008)
+      const rut = clamp(1 - line * 57) * (0.48 + 0.9 * a)
+      const cover = 0.24 * b + 0.52 * a + 0.17 * f + 0.07 * h
+      const w = clamp((cover + 0.038 * rut - 0.454) * 7.2)
       const wet = w * w * (3 - 2 * w)
-      const rough = 0.716 - 0.325 * wet - 0.076 * rut + 0.17 * (random() - 0.5)
-      const sparkle = clamp((random() * 0.45 + m * 0.21 + f * 0.29 + g * 0.37 - 0.49) * 2.08)
-      pixels[k] = pixels[k + 2] = 255
+      const rough = 0.735 - 0.37 * wet - 0.074 * rut + 0.113 * (random() - 0.5)
+      const sparkle = clamp((random() * 0.16 + h * 0.48 + f * 0.17 - 0.1805) * 1.9)
+      pixels[k] = 255 * clamp(0.045 + 0.75 * wet + 0.16 * h + 0.09 * rut)
       pixels[k + 1] = 255 * clamp(rough)
+      pixels[k + 2] = 255
       pixels[k + 3] =
-        255 * clamp(0.016 + 0.52 * sparkle * sparkle + wet * (0.084 + 0.112 * g + 0.258 * sparkle ** 3))
+        255 * clamp(0.014 + 0.465 * sparkle * sparkle + wet * (0.065 + 0.104 * h + 0.419 * sparkle ** 3))
     }
   }
   return pixels
@@ -87,13 +91,29 @@ function roadGrain() {
 export function wetGrain(reflection = false) {
   roadPixels ??= roadGrain()
   if (!reflection) {
-    const tex = map(roadPixels, side, side)
-    tex.repeat.set(3, 5)
+    const tex = map(roadPixels, columns, rows)
+    tex.repeat.set(1, filmRepeat)
     return tex
   }
   const data = roadPixels.slice()
-  for (let i = 1; i < data.length; i += 4) data[i] = 255
-  return map(data, side, side)
+  for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = 255
+  return map(data, columns, rows)
+}
+
+// Seven-millimetre flecks break a bright reflection into aggregate.
+// Whole turns close at both UV seams. Rotate to keep them off the
+// coarser square grid used to describe the depth of the film.
+export function wetFlecks() {
+  seed = 58427
+  const data = new Uint8Array(128 * 128 * 4)
+  for (let i = 0; i < data.length; i += 4) {
+    const k = Math.round(255 * (1 - 0.99 * random() ** 3.5))
+    data[i] = data[i + 1] = data[i + 2] = data[i + 3] = k
+  }
+  const tex = map(data, 128, 128)
+  tex.matrixAutoUpdate = false
+  tex.matrix.set(16, 6, 0, -12, 8, 0, 0, 0, 1)
+  return tex
 }
 
 // The same veins of open water that catch a lamp catch nearby lettering.
@@ -102,7 +122,7 @@ export function asphaltMask() {
   roadPixels ??= roadGrain()
   const data = roadPixels.slice()
   for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = data[i + 3]
-  const mask = map(data, side, side)
+  const mask = map(data, columns, rows)
   mask.channel = 1
   return mask
 }

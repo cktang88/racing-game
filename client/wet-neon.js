@@ -117,7 +117,7 @@ export function neonSigns(group) {
         p.u + p.du * max(-w, min(w, px + jitter * 0.44)),
         p.v + p.dv * max(0, min(top - bottom, py - bottom + jitter))
       )
-      mask.setXY(count, (t + r.origin) / 6 + 1.5, r.tex)
+      mask.setXY(count, (t + r.origin) / 18 + 0.5, r.tex)
       const edge = min(
         1,
         0.08 + min(((w - Math.abs(px)) * 8) / w, (min(py - bottom, top - py) * 13) / (top - bottom))

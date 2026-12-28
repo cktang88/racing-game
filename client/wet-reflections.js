@@ -1,7 +1,7 @@
 import { tail as trikeTail, tailY, tailZ } from './trike.js'
 import * as T from 'three'
 import { CUT_WIDTH, CUT_CENTER } from '../shared/track.js'
-import { pool, wetGrain } from './wet-surface.js'
+import { pool, wetGrain, wetFlecks, filmRepeat } from './wet-surface.js'
 import { neonSigns } from './wet-neon.js'
 import { exhaustFor, lampsFor } from './coachwork.js'
 import { uploadPrefix } from './wet-buffer.js'
@@ -67,7 +67,7 @@ function surface(track) {
           }
         }
       rows.push({
-        tex: 5 * (cut ? start / period + (s === end ? 1 : travel / cut.length) * turns : s / period),
+        tex: filmRepeat * (cut ? start / period + (s === end ? 1 : travel / cut.length) * turns : s / period),
         origin,
         wave: sin(s * 24.31) * 0.64 + cos(s * 48.125) * 0.36,
         mx: 0,
@@ -157,6 +157,9 @@ function highlights(group, maxVertices) {
   g.setIndex(index)
   const material = new T.MeshBasicMaterial({
     map: wetGrain(true),
+    alphaMap: wetFlecks(),
+    // Restore average brightness after the fleck coverage of 0.78.
+    opacity: 1.282,
     transparent: true,
     vertexColors: true,
     depthWrite: false,
@@ -239,7 +242,7 @@ function highlights(group, maxVertices) {
       const edge = dx === row.l || dx === row.r
       // A narrow wet core sits inside the asphalt's wider, dimmer lobe.
       const q = (edge ? ((dx - x) / radius) ** 2 : widths[i]) * (1 + 2.3 * water)
-      const intensity = power * (0.82 / (base + q) ** 2 + 0.18 / (base + q * 0.29) ** 2)
+      const intensity = power * (1.36 / (base + q * 1.55) ** 2 + 0.145 / (base + q * 0.34) ** 2)
       positions[vertices * 3] = row.x + dx * row.u
       positions[vertices * 3 + 1] = top
       positions[vertices * 3 + 2] = row.z + dx * row.v
@@ -247,7 +250,7 @@ function highlights(group, maxVertices) {
       colours[vertices * 4 + 1] = c.g
       colours[vertices * 4 + 2] = c.b
       colours[vertices * 4 + 3] = min(3.5, intensity * (1 + 0.71 * water))
-      coords[vertices * 2] = (dx + row.origin) / 6 + 1.5
+      coords[vertices * 2] = (dx + row.origin) / 18 + 0.5
       coords[vertices * 2 + 1] = row.tex
       vertices++
     }

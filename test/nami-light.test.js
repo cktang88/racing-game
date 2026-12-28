@@ -60,7 +60,7 @@ test('the same patches of asphalt accept glints and sign reflections on both ren
   const lamp = wetGrain(true)
   const art = asphaltMask()
   assert.equal(art.channel, 1)
-  assert.deepEqual(road.repeat.toArray(), [3, 5])
+  assert.deepEqual(road.repeat.toArray(), [1, 2])
   let lo = 255,
     hi = 0
   for (let i = 0; i < art.image.data.length; i += 4) {
@@ -71,6 +71,51 @@ test('the same patches of asphalt accept glints and sign reflections on both ren
     hi = Math.max(hi, a)
   }
   assert.ok(lo < 10 && hi > 245)
+})
+
+test('fine wet aggregate winds seamlessly in both directions and preserves average lamp energy', () => {
+  const group = new T.Group()
+  wetReflections(group, TRACKS.nami, false)
+  const m = group.getObjectByName('Nami · Wet reflections').material
+  const { data, width, height } = m.alphaMap.image
+  const basis = (u, v) => new T.Vector2(u, v).applyMatrix3(m.alphaMap.matrix)
+  const x = basis(1, 0),
+    z = basis(0, 1)
+  assert.equal(x.dot(z), 0)
+  for (const n of [...x.toArray(), ...z.toArray()]) assert.ok(Number.isInteger(n))
+  assert.ok(Math.abs(x.length() / 18 - z.length() / 9) < 0.01)
+  assert.ok(m.alphaMap.generateMipmaps && x.length() * width > 1800)
+  let sum = 0
+  for (let i = 0; i < data.length; i += 4) {
+    sum += data[i]
+    assert.equal(data[i], data[i + 1])
+  }
+  assert.ok(Math.abs((sum / (width * height * 255)) * m.opacity - 1) < 0.01)
+})
+
+test('lamp streaks do not repeat in every lane or on the old three-metre diagonal', () => {
+  const { data, width, height } = wetGrain().image
+  const channel = (i, j, component) => data[4 * ((i % width) + width * (j % height)) + component] / 255
+  for (const [dx, dz] of [
+    [6, 0],
+    [3, 1.8],
+    [0, 3.6]
+  ]) {
+    for (const component of [1, 3]) {
+      let error = 0
+      for (let j = 0; j < height; j++)
+        for (let i = 0; i < width; i++) {
+          const value = channel(i, j, component)
+          const offset = channel(
+            i + Math.round((dx * width) / 18),
+            j + Math.round((dz * height) / 9),
+            component
+          )
+          error += Math.abs(value - offset)
+        }
+      assert.ok(error / (width * height) > 0.11)
+    }
+  }
 })
 
 test('wet and porous stone stay distinct after four mip levels', () => {
@@ -202,7 +247,7 @@ test('light strips use the paved lane on both shortcuts, including the offset sc
         wz = position.getZ(i)
       if (Math.hypot(wx - p.x, wz - p.z) > 9) continue
       // Locate the cross-section in physical space before comparing UVs.
-      // Three repeats span the deck. A shortcut samples the outer lane.
+      // A single film spans the deck. The shortcut takes its outer lane.
       for (let j = 0; j < pavement.position.count; j += 7) {
         const a = pavement.position.getX(j),
           b = pavement.position.getZ(j)
@@ -212,8 +257,8 @@ test('light strips use the paved lane on both shortcuts, including the offset sc
         if (t < 0 || t > 1 || Math.hypot(a + t * u - wx, b + t * v - wz) > 0.001) continue
         const left = pavement.uv.getX(j),
           right = pavement.uv.getX(j + 6)
-        assert.ok(Math.abs(uv.getX(i) - 3 * (left + t * (right - left))) < 0.0001)
-        assert.ok(Math.abs(uv.getY(i) - 5 * pavement.uv.getY(j)) < 0.0001)
+        assert.ok(Math.abs(uv.getX(i) - (left + t * (right - left))) < 0.0001)
+        assert.ok(Math.abs(uv.getY(i) - 2 * pavement.uv.getY(j)) < 0.0001)
         inspected++
         break
       }
