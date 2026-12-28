@@ -1,5 +1,7 @@
 # Sirena R vehicle study
 
+This page records an earlier design. See the [current Sirena R](sirena-gt.md) for the revised silhouette, twin pairs of exhausts and lamp layout.
+
 The front-engine drift coupe has two features a rival can recognise at speed. Seen head-on, the light guides trace the rising fenders outside a vented bonnet. Seen from behind, four angled red hooks sit over a central group of four exhaust tips. The low factory spoiler leaves the backlight visible. The long Sky wing, swept fins and clean deck each keep a different silhouette.
 
 ## What the comparison changed

@@ -22,3 +22,9 @@ The first lamp trial cut across the bottom of both lenses. The next exposed a cr
 Follow the crease from the front wing over both door handles. On the way past you can pick out a vent in the wing, its V8 bridge, a projecting sill and a second shoulder over the rear wheel. The view from behind shows why the roofline stays high. Two vanes sit over the glass on separate struts with daylight under both, and a red stop lamp spans the middle.
 
 The [Audi and ABT study sheet](brina-refs.md) pairs the reference angles with details to check on the [body](../client/car-estate.js), [roof](../client/car-estate-aero.js) and [tail](../client/car-estate-tail.js). [Geometry tests](../test/brina.test.js) check the spoiler slots, rolled exhaust tips and wheel hardware.
+
+## Sirena R
+
+The long bonnet and short rear deck put the cabin behind the front half of the car. A polished edge runs out of the vent behind the front wheel and along the door. The same line rises over each rear wheel before turning into the tail light. A clear band above the diffuser separates the pipes into pairs.
+
+The [Aston Martin study sheet](sirena-gt.md) shows the Vantage, One-77, Vanquish and Valour angles used to judge the grille, glass and stance. The [projector tests](../test/sirena-gt.test.js) measure the space under the lamp covers.
