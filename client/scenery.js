@@ -1,3 +1,4 @@
+import { airShow } from './lido-air.js'
 import { funivia } from './lido-funivia.js'
 import { mercato } from './lido-mercato.js'
 import { palace } from './lido-palace.js'
@@ -29,5 +30,6 @@ export function addScenery(group, track = TRACKS.lido, software) {
   riviera(b, track, land, stone, nursery(b, track, 46791))
   palace(b, track, land, nursery(b, track, 65224))
   gardens(b, track, land, trees, plots)
+  airShow(group, b)
   return b.finish(track)
 }

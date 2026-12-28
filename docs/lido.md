@@ -65,6 +65,12 @@ The road, sky and static scenery use one sun direction. During circuit selection
 
 [District tests](../test/lido-castello.test.js) trace the vaults from across both lanes, check the market canopy height, sweep the tramway over a complete cycle and check the expanded sunlight field.
 
+## Faro over the bay
+
+The three [display aircraft](lido-refs.md#the-air-display-over-the-bay) sweep past the launch straight and climb over the limestone stacks. A second pass crosses the water off Castello. The team follows the race clock on a 47-second cycle. Its timing shifts against each successive lap. The cockpit glazing, wing tips, inlets, fins and stripes of all three aircraft share one draw. One more draws the three smoke ribbons. Each sample follows an earlier exhaust position with wind, turbulence and a fade determined by time and distance. A replay can seek directly into a pass. The paddock and reduced motion mode omit it.
+
+To check clearance I sampled all three fuselage centres every 10 ms against 377,590 triangles of high ground, plantings and structures. The nearest approach on the east side was 7.64 m from the lower wing aircraft to a tree on the far side of a stack. Earlier pitch-up increased that to 11.60 m. The nearest western stack was 20.37 m away. Each half span is about 5.5 m. The [formation tests](../test/lido-air.test.js) check the velocity, repeat period, trail position, smoke opacity and the distance from the route where the aircraft appear.
+
 ## Rendering checks
 
 A camera sweep sampled the main line and all three detours every 2 m for 1,609 positions. Counts include scenery after frustum and distance checks. The road, signs, sky, drivers, HUD and post-processing have separate costs.

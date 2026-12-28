@@ -1,6 +1,6 @@
 # Costa Lido reference register
 
-These 78 links record the visual study for [Costa Lido](lido.md). The first six lead to publisher captures. The rest open Wikimedia Commons pages with the source, artist and licence for each image. All new geometry and vertex colours are original. The [material credits](../public/lido/credits.txt) cover assets included with the game.
+The first 78 links record the original visual study for [Costa Lido](lido.md). The first six lead to publisher captures. The next 72 open Wikimedia Commons pages with the source, artist and licence for each image. All new geometry and vertex colours are original. The [material credits](../public/lido/credits.txt) cover assets included with the game.
 
 ## Race framing
 
@@ -63,3 +63,24 @@ Look under the roads, especially at Zoagli and Furore. The dark underside of a s
 - [Zoagli](https://commons.wikimedia.org/wiki/File:Zoagli%2C_Italy.jpg)
 - [Vietri sul Mare 1](https://commons.wikimedia.org/wiki/File:Vietri_sul_Mare%2C_Italia%2C_2023-03-26%2C_DD_36.jpg) · [Vietri sul Mare 2](https://commons.wikimedia.org/wiki/File:Vietri_sul_Mare_pos_SA.gif) · [Vietri sul Mare 3](https://commons.wikimedia.org/wiki/File:Clarkson_Frederick_Stanfield_%281793-1867%29_-_A_View_of_Vietri_in_the_Gulf_of_Salerno_-_WA1999.54_-_Ashmolean_Museum.jpg)
 - [Santa Margherita Ligure 1](https://commons.wikimedia.org/wiki/File:Santa_Margherita_Ligure%2C_Italy.jpg) · [Santa Margherita Ligure 2](https://commons.wikimedia.org/wiki/File:Santa_Margherita-Castello.jpg) · [Santa Margherita Ligure 3](https://commons.wikimedia.org/wiki/File:Imperiale_Palace_Hotel_in_Santa_Margherita_Ligure%2C_Italy.jpg)
+
+## The air display over the bay
+
+The screen test pairs the sea horizon in [The Crew Motorfest](https://store.steampowered.com/app/2698940/) image 08 with a [formation study](https://en.wikipedia.org/wiki/Frecce_Tricolori). For the silhouettes, compare the tandem glass, tapered wing and tip pods on the [MB-339](https://en.wikipedia.org/wiki/Aermacchi_MB-339) with the higher intakes and curved spine of an [L-39](https://en.wikipedia.org/wiki/Aero_L-39_Albatros). The [Patrouille de France](https://en.wikipedia.org/wiki/Patrouille_de_France) photos show the tight bright stream behind each exhaust opening into a broken, wider trail. The racing colours, geometry and smoke are original.
+
+- [Aermacchi MB-339 Freccia Tricolore](https://commons.wikimedia.org/wiki/File:Aermacchi_MB-339_Freccia_Tricolore.jpg)
+- [FrecceTricolori01](https://commons.wikimedia.org/wiki/File:FrecceTricolori01.jpg)
+- [Aermacchi MB-339A 3-view line drawing](https://commons.wikimedia.org/wiki/File:Aermacchi_MB-339A_3-view_line_drawing.png)
+- [MB339 - RIAT 2008 (2674540983)](https://commons.wikimedia.org/wiki/File:MB339_-_RIAT_2008_%282674540983%29.jpg)
+- [Frecce Tricolori Aermacchi MB-339PAN MM54514 Royal International Air Tattoo 2025 01](https://commons.wikimedia.org/wiki/File:Frecce_Tricolori_Aermacchi_MB-339PAN_MM54514_Royal_International_Air_Tattoo_2025_01.jpg)
+- [Al Fursan - 2016 Marrakech Airshow (8)](https://commons.wikimedia.org/wiki/File:Al_Fursan_-_2016_Marrakech_Airshow_%288%29.jpg)
+- [Rus aerobatic Aero L-39s demonstration at 2015 MAKS](https://commons.wikimedia.org/wiki/File:Rus_aerobatic_Aero_L-39s_demonstration_at_2015_MAKS.jpg)
+- [24 L-39 (N-757SF) Violated Reno Air Race 2014 photo Don Ramey Logan](https://commons.wikimedia.org/wiki/File:24_L-39_%28N-757SF%29_Violated_Reno_Air_Race_2014_photo_Don_Ramey_Logan.jpg)
+- [66 L-39 Albatros VH IJC True Blue Reno Air Races 2014 photo Don Ramey Logan](https://commons.wikimedia.org/wiki/File:66_L-39_Albatros_VH_IJC_True_Blue_Reno_Air_Races_2014_photo_Don_Ramey_Logan.jpg)
+- [Breitling L-39 Albatros at Fairford RIAT 10July2014 arp](https://commons.wikimedia.org/wiki/File:Breitling_L-39_Albatros_at_Fairford_RIAT_10July2014_arp.jpg)
+- [Frecce Tricolori Aermacchi MB-339PAN Formation Royal International Air Tattoo 2025 02](https://commons.wikimedia.org/wiki/File:Frecce_Tricolori_Aermacchi_MB-339PAN_Formation_Royal_International_Air_Tattoo_2025_02.jpg)
+- [Frecce Tricolori 2022](https://commons.wikimedia.org/wiki/File:Frecce_Tricolori_2022.jpg)
+- [Aeronautica Militare Frecce tricolori Firenze 2018 MG 1588 24](https://commons.wikimedia.org/wiki/File:Aeronautica_Militare_Frecce_tricolori_Firenze_2018_MG_1588_24.gif)
+- [Patrouille de france diamant](https://commons.wikimedia.org/wiki/File:Patrouille_de_france_diamant.jpg)
+- [BastilleDay PatrouilleDeFrance (pixinn.net)](https://commons.wikimedia.org/wiki/File:BastilleDay_PatrouilleDeFrance_%28pixinn.net%29.jpg)
+- [Patrouille de France - RIAT 2015](https://commons.wikimedia.org/wiki/File:Patrouille_de_France_-_RIAT_2015.jpg)

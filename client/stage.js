@@ -136,7 +136,7 @@ export function createStage(scene, skyLight, sun, software) {
     else direction.fromArray(LIDO_SUN)
   }
   function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {
-    animate?.(time.value, dt, camera, scale, sunMap)
+    animate?.(time.value, dt, camera, scale, sunMap, !!race && !calm)
     fans(time.value, camera, scale, calm, sunMap)
     group.userData.cullRoad(camera)
     group.userData.signals(race?.gridTicks, camera, time.value, me, race?.time, calm)

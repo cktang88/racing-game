@@ -231,14 +231,15 @@ export function batches(group, materials) {
   // Moving objects share the drawing helpers and stage materials. Keep
   // their vertices local so a crossing costs one matrix change per car.
   const moving = []
-  function rig(name, finish, draw, pose) {
+  function rig(name, finish, draw, pose, range = 320) {
     const body = builder(name, finish, materials[finish], 0, palette)
     draw(primitives(() => body))
     const mesh = body.build(group)
-    pose(mesh, 0)
-    moving.push((t, camera) => {
-      pose(mesh, t)
-      mesh.visible = !camera || mesh.position.distanceToSquared(camera.position) < 320 * 320
+    mesh.visible = pose(mesh, 0, null, false) !== false
+    moving.push((t, camera, live) => {
+      const ready = pose(mesh, t, camera, live)
+      mesh.visible =
+        ready !== false && (!camera || mesh.position.distanceToSquared(camera.position) < range * range)
     })
   }
   const b = primitives(batch)
@@ -291,8 +292,8 @@ export function batches(group, materials) {
     }
     // Small details retire before the building silhouettes. The same
     // indexed cells serve the shadow and colour passes in both renderers.
-    return function update(time, dt, camera, scale = 1, sunMap = false) {
-      for (const pose of moving) pose(time, camera)
+    return function update(time, dt, camera, scale = 1, sunMap = false, live = false) {
+      for (const pose of moving) pose(time, camera, live)
       materials.shade.opacity = sunMap ? 0.24 : 0.61
       if (!camera) return
       materials.surf.map.offset.x = 0.048 * time
