@@ -70,9 +70,25 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport')
       decal,
       bot: true
     }
+    // Keep one object layout for every driver. The same physics loop
+    // visits local, remote and bot cars 60 times per second.
     return {
-      ...pilot,
+      id: pilot.id,
+      name: pilot.name,
+      color: pilot.color,
+      model: pilot.model,
+      power: pilot.power,
+      chassis: pilot.chassis,
+      aero: pilot.aero,
+      livery: pilot.livery,
+      decal: pilot.decal,
+      finishStyle: pilot.finishStyle,
+      accent: pilot.accent,
+      rims: pilot.rims,
+      wheelStyle: pilot.wheelStyle,
+      bot: pilot.bot,
       track: track.id,
+      rank: 0,
       route: 0,
       stats: { passes: 0, pickups: 0, hits: 0, struck: 0, blocks: 0, jumps: 0, drifts: 0, cuts: 0, laps: [] },
       gate: 0,
@@ -150,8 +166,8 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const track = trackFor(car.track)
   const { gap } = track
   const setup = CARS[car.model] || CARS.pack
-  const point = track.sample(car.s, 0, car.route)
-  const k = point.curvature
+  const point = car.route ? track.sample(car.s, 0, car.route) : null
+  const k = point ? point.curvature : track.bend(car.s)
   const steer = clamp(Number(input.steer) || 0, -1, 1)
   car.steer += (steer - car.steer) * (1 - Math.exp(-setup.response * dt))
   car.braking = !!input.brake
@@ -248,7 +264,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const previousX = car.x
   car.x += car.vx * dt
   const previous = car.s
-  const crossing = advanceAlong(car, car.v * dt, track, point)
+  const crossing = advanceAlong(car, car.v * dt, track, k, point?.rate)
   car.scrape = 0
   const launched = stepHeight(car, previous, previousX, dt, track, context?.notify)
   contactCourse(car, track, dt, context)

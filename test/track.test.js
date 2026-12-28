@@ -24,6 +24,17 @@ for (const track of Object.values(TRACKS)) {
     assert.deepEqual(sample(0), sample(2 * length))
     assert.equal(track.gap(2 * length - 6), -6)
   })
+  test(name + ' uses exactly the same bend for driving and full road samples', () => {
+    for (let lap = -1; lap < 6; lap++) {
+      for (const d of [-0.001, 0, 0.001, 0.5]) {
+        const s = lap * length + d
+        assert.equal(track.bend(s), sample(s).curvature)
+      }
+    }
+    for (let s = -0.2 * length; s < length * 5; s += 0.127195) {
+      assert.equal(track.bend(s), sample(s).curvature)
+    }
+  })
   for (const cut of cuts)
     test(name + ' / ' + cut.name + ' saves distance without jumps in position or direction', () => {
       for (const s of [cut.start, cut.end]) {

@@ -160,6 +160,15 @@ function makeTrack(config) {
   const cuts = config.cuts.map((cut, i) => makeCut(cut, i + 1, points))
   const local = s => mod(s, length)
   const gap = d => signedDistance(d, length)
+  // A car needs just the curvature before it moves. Mirror the exact
+  // half-metre interpolation in roadPoint, including wraparound rounding.
+  const curvature = new Float64Array(points.length + 1)
+  for (let i = 0; i <= points.length; i++) curvature[i] = points[i % points.length].curvature
+  function bend(s) {
+    const u = local(s) * 2
+    const i = Math.floor(u)
+    return curvature[i] + (curvature[i + 1] - curvature[i]) * (u - i)
+  }
   const sample = (s, x = 0, route = 0) =>
     route && cuts[route - 1] ? cuts[route - 1].point(local(s), x) : roadPoint(points, s, x)
   function branch(s) {
@@ -174,7 +183,7 @@ function makeTrack(config) {
     (a, p) => [Math.min(a[0], p.x), Math.min(a[1], p.z), Math.max(a[2], p.x), Math.max(a[3], p.z)],
     [Infinity, Infinity, -Infinity, -Infinity]
   )
-  return { ...config, cuts, length, sample, local, gap, branch, edge, box }
+  return { ...config, cuts, length, sample, bend, local, gap, branch, edge, box }
 }
 export const TRACKS = Object.fromEntries(
   Object.entries(circuits).map(([id, config]) => [id, makeTrack(config)])

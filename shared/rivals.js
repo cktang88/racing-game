@@ -377,7 +377,8 @@ export function rivalInput(race, car, i, track, end) {
   const warned = lock && lock.powerTimer < GATE.cast - (0.45 - skill * 0.08)
   if (warned) seen.threat = true
   const driver = RIVALS[i]
-  const turn = track.sample(car.s + 12 + skill, 0, car.route).curvature
+  const aimAt = car.s + 12 + skill
+  const turn = car.route ? track.sample(aimAt, 0, car.route).curvature : track.bend(aimAt)
   const bend = Math.abs(turn)
   const ace = driver === sol
   const attacking = skill >= 2 && driver !== kira && driver !== aya

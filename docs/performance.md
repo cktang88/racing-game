@@ -74,3 +74,28 @@ The Lido test only sees the first row in both cases. CPU contention varied and C
 A profile of the eight-car browser forecast showed the cost of checking every roadside prop on every 60 Hz substep. The forecast now keeps one local list of nearby obstacles and uses the same obstacle ID bit field as the network packet for local clears. It resets that mask at the next forecast. The shared sampler also skips trigonometry for centreline queries.
 
 The warm-up equality checks in `scripts/prediction-perf.mjs` compared 2,700 updates in both orders. The new [obstacle regression](../test/prediction.test.js) checks a car hitting a cone directly in front of another car. Two separate runs per revision, each running its own recorded frames, measured median thread CPU per update across 18 blocks of 900 updates. Lido went from 221.8 to 194.2 µs, Caldera from 213.8 to 192.5 µs and Nami from 198.2 to 204.9 µs. Changes were small relative to run-to-run variation. The reduced allocations and overlap tests are reliable benefits. CPU timings remain workload dependent.
+
+## December 28 · 07:00 UTC · simulation
+
+Each car now starts with the same set of fields and property order, including optional paint, wheel and rank fields. Previously the all-bot warmup was fast, then the mixed grids took substantially more thread time. Profiles showed the same physics paths being optimised repeatedly. The main road also stores a contiguous double-precision curvature strip (16 bytes per metre plus an end sample). The simulation reads only this value when it already knows position, yaw and distance. Cut roads still use the full sample and their own distance scale.
+
+Use Node 22.19+ or 24.2+ for `threadCpuUsage`. From the game root, compare two checkouts with **identical race rules**.
+
+```sh
+BLOCKS=11 TICKS=1500 node scripts/authority-perf.mjs ../before .
+```
+
+The script first compares the entire race state at block boundaries, including times, ranks, wheel motion, items and collisions. It ignores absent optional cosmetic fields on bots. Then it runs each checkout in its own process, alternating the order. Mixing two modules at one timed call site made even two identical copies of the game look different in the first experiment.
+
+Each number below is the average of two run medians, in microseconds of thread CPU per 60 Hz tick. Each run used two warmup blocks followed by eleven measured blocks of 1,500 updates. Node 24.22.3 on a shared Linux host. All 117 state comparisons covering 175,500 ticks matched in **each** comparison.
+
+| Layout | Eight bots | One player and seven bots | Eight player inputs |
+| --- | ---: | ---: | ---: |
+| Costa Lido | 23.5 → 22.8 | 48.9 → 18.8 | 46.5 → 21.4 |
+| Caldera | 51.9 → 24.2 | 51.7 → 21.3 | 51.9 → 20.7 |
+| Nami | 51.9 → 20.0 | 52.6 → 21.3 | 57.4 → 22.7 |
+| Extended Lido | 32.1 → 32.6 | 57.2 → 24.6 | 58.4 → 26.4 |
+| Extended Caldera | 62.7 → 35.7 | 62.5 → 26.7 | 62.6 → 23.3 |
+| Extended Nami | 59.9 → 26.7 | 61.2 → 25.3 | 58.6 → 26.7 |
+
+Lido bots ran first every time and showed little change. The benefit appears once a mix of drivers has raced on the same server. These figures exclude networking, drawing and sound. Benchmark them separately before estimating frame rate or room capacity.

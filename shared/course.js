@@ -103,12 +103,18 @@ export function limitsAt(car, track = trackFor(car.track)) {
 
 // Route coordinates change at the painted gore. Aiming a metre to either
 // side commits to that road. The transition itself preserves world x.
-export function advanceAlong(body, distance, track, point) {
+export function advanceAlong(body, distance, track, curvature, rate) {
   const route = body.route || 0,
     previous = body.s
-  const p = point ?? track.sample(body.s, 0, route)
-  const turn = Math.max(0.94, Math.min(1.06, 1 - p.curvature * body.x))
-  body.s += distance / ((p.rate ?? 1) * turn)
+  if (curvature == null) {
+    if (route) {
+      const p = track.sample(body.s, 0, route)
+      curvature = p.curvature
+      rate = p.rate
+    } else curvature = track.bend(body.s)
+  }
+  const turn = Math.max(0.94, Math.min(1.06, 1 - curvature * body.x))
+  body.s += distance / ((rate ?? 1) * turn)
   if (route) {
     const cut = track.cuts[route - 1]
     if (track.gap(cut.end - body.s) <= 0) {
