@@ -1,3 +1,4 @@
+import { crossmember, linkage, shock } from './trike-suspension.js'
 import { aeroMount, fitTail, taper, tailX, tailY, tailZ } from './trike.js'
 import { emblem } from './car-badges.js'
 import { coachwork, exhaustFor } from './coachwork.js'
@@ -422,12 +423,44 @@ function suspension(m, s, chassis, detailed) {
         [p(0.31, 0.36, 2.041), p(0.31, 0.425, 2.092)],
         [p(0.31, 0.51, 1.003), p(0.31, 0.56, 1.017)]
       ])
-      m.solid(
+    }
+    // The paired stays sit outside the tyre and end in the rolled
+    // fender edge. The inner support stays clear of the brake bank.
+    for (const q of [1.34, 2.158]) {
+      const brace = (r, d, x) =>
+        p(x, 0.399 + Math.sin(q) * r + Math.cos(q) * d, 2.05 + Math.cos(q) * r - Math.sin(q) * d)
+      const points = [
+        [0.035, 0.041, 0.294],
+        [0.125, 0.021, 0.284],
+        [0.34, 0.015, 0.255],
+        [0.431, 0.027, 0.239]
+      ]
+      m.patch(
         'trim',
-        [p(0.271, 0.388, 1.94), p(0.271, 0.957, 1.625), p(0.271, 0.88, 1.44), p(0.271, 0.346, 1.788)],
-        [s * 0.014, 0, 0],
-        steel
+        points.map(([r, d, x]) => [
+          brace(r, -d, x - 0.007),
+          brace(r, -d, x + 0.01),
+          brace(r, d, x + 0.01),
+          brace(r, d, x - 0.007),
+          brace(r, -d, x - 0.007)
+        ]),
+        carbon
       )
+      if (detailed) {
+        m.patch(
+          'trim',
+          points.map(([r, d, x]) => [brace(r, -d * 0.81, x + 0.011), brace(r, -d * 0.28, x + 0.011)]),
+          steel
+        )
+        m.patch(
+          'trim',
+          range(10, 0, tau).map(a => {
+            const tip = (x, r) => brace(0.427 + r * Math.sin(a), r * Math.cos(a), x)
+            return [tip(0.227, 0.023), tip(0.251, 0.023), tip(0.255, 0.016), tip(0.255, 0)]
+          }),
+          silver
+        )
+      }
     }
     m.patch(
       'trim',
@@ -651,12 +684,23 @@ function platform(chassis, detailed, style) {
     else suspension(frame, s, chassis, detailed)
   }
   const mounts = []
-  for (const axle of layout) mounts.push(calipers(frame, axle, chassis === 'trike' && axle.z > 0, !detailed))
+  const trike = chassis === 'trike'
+  const hardware = trike ? new Panels() : frame
+  for (const axle of layout) mounts.push(calipers(hardware, axle, trike && axle.z > 0, !detailed))
   const parts = {
     layout,
     mounts,
-    body: frame.geometry(),
+    body: hardware.geometry(),
     tread: chassis === 'lift' && detailed ? tread() : null
+  }
+  if (trike) {
+    const brace = new Panels(),
+      strut = new Panels()
+    crossmember(brace, detailed)
+    shock(strut, detailed)
+    parts.brace = brace.geometry().get('trim')
+    parts.shocks = strut.geometry().get('trim')
+    parts.arm = frame.geometry()
   }
   platforms.set(key, parts)
   return parts
@@ -1731,6 +1775,11 @@ export function createCar(
     wheels.push(mesh)
     if (detailed) car.add(mesh)
   }
+  const trailing = trike ? linkage(car, cabin, frame, trim, wheels) : null
+  if (trailing) {
+    assemble(trailing.arm, frame.arm)
+    car.userData.updateLinkage = trailing.update
+  }
   if (!detailed && wheels.length) {
     const gear = new WheelSet(wheels, trike, wheelMaterial(trim, texture), tier =>
       rim(rimGeometry(modelId, false, wheelStyle, tier))
@@ -1788,6 +1837,7 @@ export function createCar(
     if (disposed) return
     disposed = true
     uprights?.dispose()
+    trailing?.dispose()
     car.userData.runningGear?.dispose()
     for (const geometry of finishes.values()) geometry.dispose()
     if (accent !== 'factory') vinyl.dispose()

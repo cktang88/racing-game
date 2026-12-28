@@ -60,6 +60,7 @@ function animateChassis(model, c, p, dt) {
     wheel.rotation.y = -steering
     wheel.position.y = radius + travel
   }
+  model.userData.updateLinkage?.()
 }
 
 export function createWorld(canvas, gpu) {

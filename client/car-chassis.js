@@ -3,7 +3,7 @@
 import { range, tau, mix, loft, deep, carbon, steel, silver, black } from './car-curves.js'
 
 // A coil-over between two suspension hard points in the same vertical plane.
-export function damper(m, p, x, y, z, topY, topZ, width) {
+export function damper(m, p, x, y, z, topY, topZ, width, exposed = false) {
   const dy = topY - y,
     dz = topZ - z
   const length = Math.hypot(dy, dz)
@@ -14,9 +14,23 @@ export function damper(m, p, x, y, z, topY, topZ, width) {
   const ring = (t, r, d, k, c) =>
     m.patch(
       'trim',
-      range(8, 0, tau).map(b => [point(t, b, r * width), point(t + d, b, k * width)]),
+      range(exposed ? 14 : 8, 0, tau).map(b => [point(t, b, r * width), point(t + d, b, k * width)]),
       c
     )
+  if (exposed) {
+    ring(0.006, 0.788, 0.079, 0.788, deep)
+    ring(0.075, 0.788, 0.038, 1.148, steel)
+    ring(0.88, 1.212, 0.041, 0.718, steel)
+    ring(0.907, 0.719, 0.065, 0.72, deep)
+    ring(0.97, 0.72, 0.03, 0.51, steel)
+    ring(0.038, 0.727, 0.407, 0.727, deep)
+    ring(0.443, 0.727, 0.018, 0.594, steel)
+    ring(0.47, 0.635, 0.044, 0.635, carbon)
+    for (const t of [0.093, 0.841]) {
+      ring(t, 1.25, 0.031, 1.25, steel)
+      ring(t + 0.031, 1.25, 0.013, 0.744, 0xb27d3a)
+    }
+  }
   ring(0, 0.52, 0.5, 0.52, steel)
   ring(0.5, 0.31, 0.5, 0.31, silver)
   for (const t of [0.111, 0.87]) {
@@ -25,12 +39,12 @@ export function damper(m, p, x, y, z, topY, topZ, width) {
   }
   m.patch(
     'trim',
-    range(36).map(t =>
-      range(4, 0, tau).map(a =>
+    range(exposed ? 92 : 36).map(t =>
+      range(exposed ? 7 : 4, 0, tau).map(a =>
         point(
-          0.16 + 0.706 * t + (Math.sin(a) * 0.166 * width) / length,
-          tau * t * 4,
-          width * (0.896 + 0.166 * Math.cos(a))
+          0.16 + 0.706 * t + (Math.sin(a) * (exposed ? 0.196 : 0.166) * width) / length,
+          tau * t * (exposed ? 5 : 4),
+          width * (0.896 + (exposed ? 0.196 : 0.166) * Math.cos(a))
         )
       )
     ),
@@ -101,7 +115,6 @@ export function swingarm(m, p) {
       [0.24, 0.027]
     ])
   }
-  damper(m, p, 0.291, 0.41, 1.804, 0.966, 1.447, 0.055)
   m.patch(
     'trim',
     range(23, 0.33, 2.49).map(a => [
