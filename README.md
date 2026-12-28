@@ -72,7 +72,7 @@ Drag the timeline or use the buttons on touchscreens. On a controller, move focu
 
 Choose **Driver power** beside the car name or in the garage. Any car can equip any of the 16 powers. Highlight one with your mouse, arrow keys or D-pad to see how to trigger it, what it pays and how long it takes to recharge. On a touchscreen, tap once to inspect and again to equip. **Factory** switches back to the model’s standard power.
 
-- For a clean run, **Tempo** raises top speed by 16 km/h after four clean seconds. **Apex** rewards cutting inside with up to 26 km/h and seven points of boost per second.
+- For a clean run, **Tempo** raises top speed by 14 km/h after four clean seconds. **Apex** rewards cutting inside with up to 26 km/h and seven points of boost per second.
 - In traffic, **Slingshot** turns a one-second draft into 2.1 s of free boost as you pull out. **Live Wire** steals a ride on the closest rival’s boost trail without draining their tank.
 - For contact, **Sentinel** grants a shield every second pickup. **Bullseye** rewards hitting a rival with a 1.95 s burst and up to 35 boost.
 
