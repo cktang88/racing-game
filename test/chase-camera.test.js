@@ -4,7 +4,7 @@ import { Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { alignToRoad } from '../client/road-pose.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { CUT_CENTER, TRACKS } from '../shared/track.js'
-import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
+import { createRace, DT, predictCar, stepRace, LAPS } from '../shared/sim.js'
 
 const views = ['chase', 'close', 'wide']
 const aspects = [16 / 9, 390 / 844, 1 / 3]
@@ -19,8 +19,8 @@ function fixture(track, aspect = 16 / 9, view = 'chase') {
     ...rig,
     camera,
     focus,
-    update(c, calm = false, ticks = 330) {
-      rig.aim(track, c, DT, ticks * DT, ticks, calm, view)
+    update(c, calm = false, ticks = 330, time = ticks * DT) {
+      rig.aim(track, c, DT, time, ticks, calm, view)
       const p = track.sample(c.s, c.x, c.route)
       alignToRoad(root, c, p, track)
     },
@@ -328,4 +328,74 @@ test('redrawing a paused replay preserves the shot and the next moving frame', (
     live.update(c)
     compare()
   }
+})
+
+test('the finishing shot stays behind the axle, between the rails and clear of the tyres', () => {
+  for (const track of tracks) {
+    const car = createRace([], track.id).cars[0]
+    for (const view of views)
+      for (const raised of [false, true])
+        for (const v of [55, 80])
+          for (const x of [-7.92, -4.5, 0, 4.5, 7.92]) {
+            Object.assign(car, {
+              v,
+              x,
+              finish: 220,
+              chassis: raised ? 'lift' : 'street',
+              aero: raised ? 'wing' : 'sport'
+            })
+            const { camera, update, project } = fixture(track, 16 / 9, view)
+            const direction = camera.quaternion.clone()
+            let fov
+            for (let i = 0; i <= 105; i++) {
+              car.s = track.length * LAPS + i * v * DT
+              update(car, false, 13200 + i, 220 + i * DT)
+              const label = `${track.id} ${view} at ${x} m, ${v} m/s, tick ${i}`
+              if (!i) fov = camera.fov
+              else assert.ok(direction.angleTo(camera.quaternion) < 0.05, label + ' jump')
+              direction.copy(camera.quaternion)
+              const p = track.sample(car.s - 6)
+              const eye = camera.position
+              const lane = (eye.x - p.x) * Math.cos(p.heading) + (eye.z - p.z) * Math.sin(p.heading)
+              assert.ok(Math.abs(lane) < 8.55, label + ' rail ' + lane)
+              const plate = project(0, raised ? 1 : 0.72, 2.08)
+              assert.ok(
+                plate.y > -0.85 && plate.y < 0.15 && Math.abs(plate.x) < 0.4,
+                label + ' plate ' + plate.toArray()
+              )
+              for (const side of [-1, 1]) {
+                const tyre = project(side * 0.96, 0.05, 1.56)
+                const wing = project(side * 1.15, raised ? 2.34 : 1.24, 1.95)
+                assert.ok(tyre.y > -0.999 && Math.abs(tyre.x) < 1, label + ' tyre ' + tyre.toArray())
+                assert.ok(wing.y < 0.5 && Math.abs(wing.x) < 1, label + ' wing ' + wing.toArray())
+              }
+            }
+            assert.ok(camera.fov < fov - 3)
+          }
+  }
+})
+
+test('crossing timing alone never moves the live, portrait or reduced-motion camera', () => {
+  const track = TRACKS.lido
+  const car = Object.assign(createRace([], track.id).cars[0], { v: 55, x: 3.2 })
+  for (const view of views)
+    for (const [aspect, calm] of [
+      [16 / 9, false],
+      [16 / 9, true],
+      [390 / 844, false]
+    ]) {
+      const pre = fixture(track, aspect, view),
+        after = fixture(track, aspect, view)
+      for (let i = 0; i <= 90; i++) {
+        car.s = track.length * LAPS + i * car.v * DT
+        const t = 220 + i * DT
+        pre.update({ ...car, finish: null }, calm, 13200 + i, t)
+        after.update({ ...car, finish: 220 }, calm, 13200 + i, t)
+        const fixed = calm || aspect < 1 || i <= 3
+        if (fixed || i === 90) {
+          assert.equal(pre.camera.matrixWorld.equals(after.camera.matrixWorld), fixed)
+          assert.equal(pre.camera.projectionMatrix.equals(after.camera.projectionMatrix), fixed)
+        }
+      }
+    }
 })

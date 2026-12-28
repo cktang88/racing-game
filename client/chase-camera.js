@@ -1,9 +1,33 @@
 import { MathUtils, Vector3 } from 'three'
 import { CUT_CENTER } from '../shared/track.js'
 import { JUMP } from '../shared/surfaces.js'
+import { onCourse } from './run-out.js'
 
 const { sin, cos, exp, atan, atan2, tan, abs, min, max } = Math
 const { clamp, smoothstep, DEG2RAD, RAD2DEG } = MathUtils
+
+// Space for the right rear quarter shot. Include traffic approaching
+// from behind the normal draw cutoff so a passing wing never forces
+// an abrupt correction. A car on the far side can stay in the shot.
+function finishRoom(track, me, field) {
+  let space = 1
+  for (const other of field) {
+    if (other === me || other.id === me.id || !onCourse(other, me, track)) continue
+    const gap = track.gap(other.s - me.s)
+    if (gap <= -19 || gap >= 10) continue
+    const dx = other.x - me.x
+    space = min(
+      space,
+      max(
+        smoothstep(-gap, 6, 19),
+        smoothstep(gap, -0.5, 10),
+        smoothstep(-dx, 0, 2.85),
+        smoothstep(dx, 3.15, 6.9)
+      )
+    )
+  }
+  return space
+}
 
 export function chaseCamera(camera, focus) {
   let nitro = 0,
@@ -34,7 +58,7 @@ export function chaseCamera(camera, focus) {
     }
     pulse = side * strength * 0.28
   }
-  function aim(track, c, dt, _time, ticks, calm, view) {
+  function aim(track, c, dt, raceTime, ticks, calm, view, field) {
     const launch = calm || ticks == null ? 0 : 1 - smoothstep(ticks, 0, 64)
     nitro += ((c.boosting ? 1 : 0) - nitro) * (1 - exp(-dt * 8))
     // Solve the kick under a decaying impulse over the frame. The same
@@ -79,8 +103,16 @@ export function chaseCamera(camera, focus) {
     const rollRoom = calm ? 0 : smoothstep(abs(c.yaw || 0), 0.13, 0.46)
     const swing = chase * (1 - 0.22 * rise - 0.12 * rollRoom - 0.66 * smoothstep(h, 0.12, 2.45))
     const drive = calm ? 0 : (1 - launch) * smoothstep(c.v, 8, 36)
+    // Let the flag clear the roof before swinging down beside the tail.
+    // Key the shot to official time for a stable paused replay. The entire
+    // sequence stays behind the car. Keep the tall phone and calm framing.
+    const flag =
+      calm || c.finish == null || c.route ? 0 : (1 - portrait) * smoothstep(raceTime - c.finish, 0.05, 1.42)
+    const clear = flag && field ? finishRoom(track, c, field) : 1
+    const reveal = flag * (1 - 0.77 * rollRoom) * (1 - 0.75 * smoothstep(h, 0.12, 2))
     const degrees =
-      50 +
+      50 -
+      reveal * 3.8 +
       portrait * (18 + 3 * drive) +
       (calm ? 2 : speed * 0.043) +
       nitro * (5.5 - chase * 2.25 - low * 2.5) +
@@ -108,6 +140,7 @@ export function chaseCamera(camera, focus) {
     }
     const back =
       6.52 -
+      reveal * 0.29 -
       swing * (0.52 + nitro * 0.24) -
       low * (0.25 + nitro * 0.23) * (1 - smoothstep(h, 0.05, 1.6)) +
       portrait * 2.08 +
@@ -121,7 +154,7 @@ export function chaseCamera(camera, focus) {
     const angle = p.heading + clamp(bend * 3.7, -0.09, 0.09)
     const right = cos(angle),
       along = sin(angle)
-    let slide = sway
+    let slide = sway + reveal * (0.13 + 1.73 * clear)
     const eyeX = p.x - along * back
     const eyeZ = p.z + right * back
     // The rear boom can swing outside a guardrail even with all four
@@ -133,11 +166,16 @@ export function chaseCamera(camera, focus) {
       if (outward > 0) slide -= Math.sign(x) * outward * smoothstep(abs(x), 3.1, 7.92) * shoulder
     }
     const height =
-      2.6 - swing * 0.163 + portrait * 0.41 + distance * (distance > 0 ? 0.76 : 0.57) + rise * 1.22
+      2.6 -
+      swing * 0.163 +
+      portrait * 0.41 +
+      distance * (distance > 0 ? 0.76 : 0.57) +
+      rise * 1.22 -
+      reveal * (distance < 0 ? 0.34 : 0.63) * (0.38 + clear * 0.62)
     const y = p.y + height - back * p.pitch + (0.85 + 0.14 * rise) * h + shake * sin(age * 43)
     camera.position.set(eyeX + right * slide, y, eyeZ + along * slide)
     const lane = -x * (0.0105 - 0.004 * portrait)
-    let yaw = angle - atan2(slide - sway * 0.32, back) + lane
+    let yaw = angle - atan2(slide - sway * 0.32, back - 1.26 * reveal) + lane * (1 - 0.85 * flag)
     // Let the eyes lead the car by about half a second at speed. Turn
     // the lens in place so that bends never swing the boom into signs.
     // Blend the aim point across both ends of a shortcut with the boom.
@@ -162,7 +200,7 @@ export function chaseCamera(camera, focus) {
       pan = (limit * Math.tanh((0.36 * offset + lane + slip) / limit) - lane - slip) * drive
     }
     ahead = ahead === undefined ? pan : ahead + (pan - ahead) * (1 - exp(-dt * 15))
-    yaw += ahead
+    yaw += ahead * (1 - 0.9 * flag)
     // Carry turn rate through small kinks without dragging behind a
     // steady corner. A large position correction starts a clean shot.
     if (azimuth !== undefined && dt > 0 && !calm) {
@@ -191,6 +229,7 @@ export function chaseCamera(camera, focus) {
     // as the nose pitches up. A low view keeps a lower horizon.
     const frame =
       0.674 -
+      reveal * 0.038 -
       chase * (0.011 + 0.009 * rollRoom + 0.012 * rise) -
       0.067 * portrait +
       (distance < 0 ? -0.054 + 0.04 * portrait : 0) +

@@ -2,6 +2,12 @@
 
 The driver now sees the landing earlier on the Lido coast. In the original chase view the car climbed into the route markers as it left the ramp at 826 m. At 850.74 m the roof still overlapped the chevrons. The revised view holds the car lower and opens a clear line of sight to the inside mud patch. At the next shortcut merge, the road stays put as steering changes from a local lane to the full roadway.
 
+## The chequered flag
+
+The rear quarter shot waits for an official finish time. Over the next 1.42 seconds the default lens narrows by 3.8 degrees, moves down 63 cm and slides up to 1.86 m to the right. A rival in that lane reduces the movement, including a car approaching from behind or on a different lap. The camera keeps its regular view on tall phones and with reduced motion. Replay uses the race clock, so pausing a crossing also pauses the camera.
+
+The first test on Costa Lido caught a wing filling the screen when a rival passed 2.5 m to the right and 3.5 m behind. With the lane check, the rival's hood stays in the lower right corner and the player's roof, lamps and tyres stay visible. The [lane checks](../test/chase-visibility.test.js) cover the moving pass and the [projection checks](../test/chase-camera.test.js) cover 19,080 positions across all three circuits, three lenses, two speeds, five lanes and two ride heights.
+
 ## How to judge the view
 
 | Capture | What to watch |

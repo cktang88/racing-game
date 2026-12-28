@@ -339,7 +339,16 @@ export function createWorld(canvas, gpu) {
     }
     game.visible = true
     showcase.visible = false
-    chase.aim(track, me, dt, t, race.gridTicks ?? (me.s < 0 ? -180 : null), calm, chaseView)
+    chase.aim(
+      track,
+      me,
+      dt,
+      race.time,
+      race.gridTicks ?? (me.s < 0 ? -180 : null),
+      calm,
+      chaseView,
+      race.cars
+    )
     // Leave room above the replay timeline for the tyres and exhaust.
     // Chase clears the offset before the next shot. Keep tall phones'
     // existing headroom and reserve more of a shallow landscape view.
