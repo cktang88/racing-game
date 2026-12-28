@@ -1,12 +1,12 @@
 # How the cars handle
 
-The goals are a quick response to one key, a controllable slide and immediate recovery from an impact. A full race lasts about a minute. We use the road tangent to handle the basic arc of the turn and simulate the forces of changing a line relative to that arc. This lets players approach a 35 m corner at 180 km/h and fight for a pickup with one hand free.
+The goals are a quick response to one key, a controllable slide and immediate recovery from an impact. A five-lap race lasts about three to six minutes. We use the road tangent to handle the basic arc of the turn and simulate the forces of changing a line relative to that arc. This lets players approach a 35 m corner at 180 km/h and fight for a pickup with one hand free.
 
 ## Simulation references and decisions
 
 | Source | What it models | Decision here |
 | --- | --- | --- |
-| [iRacing's V7 tire model](https://www.iracing.com/physics-modeling-ntm-v7-info-plus/) | Detailed behavior of tread rubber and the forces that develop at the track surface | Keep progressive breakaway and grip recovery. Skip temperature history during a one-minute heat. |
+| [iRacing's V7 tire model](https://www.iracing.com/physics-modeling-ntm-v7-info-plus/) | Detailed behavior of tread rubber and the forces that develop at the track surface | Keep progressive breakaway and grip recovery. Each race starts with fresh tyres. Grip depends on slip and road conditions. |
 | [Assetto Corsa](https://store.steampowered.com/app/244210/) and [Competizione](https://store.steampowered.com/app/805550/) | Grip, suspension, driver aids, wear and track conditions | Weight transfer moves the body. Mud reduces attainable lateral force and speed. Every starter gets fresh tyres. |
 | [BeamNG.drive](https://www.beamng.com/game/) and [Wreckfest](https://store.steampowered.com/app/228380/) | Deformable vehicles and damage | Short contact impulses and separating forces keep passing lanes open. Repairs and permanent mechanical damage would prolong a novice's first mistake. |
 | [NVIDIA PhysX vehicles](https://archive.docs.nvidia.com/gameworks/content/gameworkslibrary/physx/guide/Manual/Vehicles.html) | Sprung masses, per-wheel contact, slip, steering geometry | Use four virtual load points and rolling radii. Sample the known track and ramp profiles analytically. All cosmetic wheel counts share the same collision and grip rules. |
@@ -25,7 +25,7 @@ This arcade model omits a free rigid-body chassis, tyre temperature, clutch, dif
 
 The [launch solver](../shared/launch.js) follows the 12 m incline up to the 1.7 m lip. In the 6.5 m painted taper, the solver projects a car's lateral motion one wheelbase onto the deck. A slight miss when moving in can catch the ramp. Steering out to pass takes priority, even with some inward momentum on a bend. A centred car, a clear outside line and a jump over the taper retain their paths. The first 17 cm of rise are forgiving enough to drive onto from the side. Beyond that point a missed approach rubs against the raised edge. Side clearance also depends on yaw so the front corner can make contact first. An inward strike transfers a lateral impulse and a small speed loss, and interrupts a drift. Driving off the side carries the vertical speed gained along the incline into a ballistic arc. Only crossing the lip grants the minimum jump speed, launch boost and eligibility for a Skyhook landing.
 
-An airborne car can land on the ramp from above. If it passes the lip during a step, the solver evaluates height and lateral position at the crossing. Falling through deck height after clearing the lip leaves the flight intact. The [regression suite](../test/ramp-contacts.test.js) includes the second-lap Caldera scrape at 942 m that once raised the body 1.566 m in a single tick, both sides of all fifteen launchers, and a compact multiplayer snapshot.
+An airborne car can land on the ramp from above. If it passes the lip during a step, the solver evaluates height and lateral position at the crossing. Falling through deck height after clearing the lip leaves the flight intact. The [regression suite](../test/ramp-contacts.test.js) includes the second-lap Caldera scrape at 942 m that once raised the body 1.566 m in a single tick, both sides of the 26 launchers, and a compact multiplayer snapshot.
 
 ## Tyre contact in the chase view
 
@@ -52,7 +52,7 @@ The comparison holds the speed, steering and item inputs fixed between `9641e0f`
 
 ### Steering past a launch
 
-I tested both sides of all fifteen launchers from 20 m before the lip, at 18, 35, 48, 61 and 72 m/s. Each scripted car started 2.2, 2.4 or 2.6 m off the ramp centre. The steering command at each tick was 0.52 times lateral error plus 22 times track curvature. The baseline used the solver at `95a5fbb`. Each row is a separate group of 450 runs.
+The first layout had fifteen launchers. I tested both sides of each one from 20 m before the lip, at 18, 35, 48, 61 and 72 m/s. Each scripted car started 2.2, 2.4 or 2.6 m off the ramp centre. The steering command at each tick was 0.52 times lateral error plus 22 times track curvature. The baseline used the solver at `95a5fbb`. Each row is a separate group of 450 runs.
 
 | Aim from ramp centre | Baseline launches | Revised launches | Baseline runs with impact | Revised runs with impact |
 | --- | ---: | ---: | ---: | ---: |

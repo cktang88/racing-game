@@ -17,9 +17,9 @@ The image numbers match the [publisher gallery index](modern-refs.json). They ar
 
 ## Regression checks
 
-Run `node scripts/hud.mjs` with the same Chromium setup as `scripts/menus.mjs`. The script mounts the production interface with its fonts and icons, without a graphics context. It exercises 26 viewport sizes with and without touch, plus portrait and landscape safe-area insets. It checks notices against threats, timing, long pickup names, 44 px targets, edges of the touch hit boxes, controller bindings, both motion preferences, all 12 pickups and all 15 passive powers.
+Run `node scripts/hud.mjs` with the same Chromium setup as `scripts/menus.mjs`. The script mounts the production interface with its fonts and icons, without a graphics context. It exercises 29 viewport sizes with and without touch, plus portrait and landscape safe-area insets. It checks notices against threats, timing, long pickup names, 44 px targets, edges of the touch hit boxes, controller bindings, both motion preferences, the six current pickups, the older item fixtures and the 16 selectable powers.
 
-The gesture checks send real browser touch events for steering plus boost, release, cancellation, interruption and two pointers sharing a steering button. Run `node --test test/instruments.test.js test/drive-audio.test.js test/threat.test.js` for the motor, side markers and incoming attacks. A browser emulation pass leaves physical phone ergonomics, controller hardware and screen-reader narration for device testing.
+The gesture checks send real browser touch events for steering plus boost, release, cancellation, interruption, a thumb crossing from one steering arrow to the other and two pointers sharing a steering button. Run `node --test test/instruments.test.js test/drive-audio.test.js test/threat.test.js` for the motor, side markers and incoming attacks. A browser emulation pass leaves physical phone ergonomics, controller hardware and screen-reader narration for device testing.
 
 [crew]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/ss_933b5c1de0571f4e0c26c39ca3a4f68a314b2e38.1920x1080.jpg?t=1791551745
 [night]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2698940/404d4a443efc6ff31eab3902e932f836ee83ec94/ss_404d4a443efc6ff31eab3902e932f836ee83ec94.1920x1080.jpg?t=1791551745

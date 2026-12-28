@@ -31,11 +31,11 @@ Turn into a bend with **Drift** to recharge. When **Drift charged** appears, str
 
 When you finish an online race early, the camera follows another driver. Use the left and right arrow keys, tap the arrows or press the controller bumpers to switch cars. Your place and time stay on the left. During the last 30 seconds of the room timer, any driver still racing sees a countdown marked **Left**.
 
-Touch controls support multiple fingers and use full throttle unless braking. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
+Touch controls use full throttle unless braking. Slide one thumb from left to right to change direction while your other thumb holds boost. Sliding onto a pedal keeps the steering input and leaves the pedal alone. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
 
 **Holding a lead** — Accelerate on exits and keep clear of the rail. To catch a car, tuck into its wake to build charge, then change lanes and spend it. A manual burst takes 17% charge to start. A pad or jump gives extra speed while saving your tank. [See the race tests](docs/race-pace.md).
 
-**First lap on Costa Lido** — Move right for the first cyan boost strip. The first three pickups offer a forward bolt, a mine to drop behind you and a shield. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
+**First lap on Costa Lido** — Move right for the first cyan boost strip. Take Bolt on the left, Shield in the middle or Mine on the right. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
 
 Each lap offers [eight rows of three pickups](docs/pickup-review.md). Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost.
 
@@ -137,4 +137,4 @@ Read the [adversarial review](docs/validation.md), [driving results](docs/drivin
 
 ## Credits
 
-The course, vehicles, instrument graphics and liveries were built for Turbolido. The [coastal panorama](docs/lido.md) combines our harbour, island height field and a CC0 sky by Greg Zaal and Jarod Guest. The Sound plugin generated *Lido Days*, *Sunbreak*, *Nightshift*, *Cinder* and the engine recording. [Road maps](docs/pavement.md) use credited CC0 scans from Poly Haven. The client uses Three.js and Barlow / Barlow Condensed. [Third-party notices](public/third-party.txt).
+The course, vehicles, instrument graphics and liveries were built for Turbolido. The [coastal panorama](docs/lido.md) combines our harbour, island height field and a CC0 sky by Greg Zaal and Jarod Guest. The Sound plugin generated the engine recording and [seven original instrumentals](docs/audio-review.md). The garage plays *Lido Days*. Costa Lido pairs *Sunbreak* with *Spumante*, Caldera pairs *Cinder* with *Heatline* and Nami pairs *Nightshift* with *Afterimage*. [Road maps](docs/pavement.md) use credited CC0 scans from Poly Haven. The client uses Three.js and Barlow / Barlow Condensed. [Third-party notices](public/third-party.txt).
