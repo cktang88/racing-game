@@ -21,11 +21,17 @@ export { sceneTime }
 export function setEnvironment(scene, group, map = group.probe ?? group.environment) {
   if (group.visible) scene.environment = map
   // Three.js takes intensity from the scene whenever material.envMap is null.
-  // Use the same texture explicitly so smooth pools can reflect more sky
-  // than the surrounding aggregate without also brightening the car paint.
+  // Bind the same probe explicitly so paving, standing water and steel
+  // can set their own response independently of paint and scenery.
   for (const mesh of group.children) {
     const m = mesh.material
-    if (m?.name !== 'Standing water' && m?.name !== 'Wet asphalt') continue
+    if (
+      m?.name !== 'Standing water' &&
+      m?.name !== 'Wet asphalt' &&
+      m?.name !== 'Asphalt' &&
+      m?.name !== 'Road deck'
+    )
+      continue
     if (m.envMap === map) continue
     m.envMap = map
     m.needsUpdate = true

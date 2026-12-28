@@ -53,7 +53,11 @@ export function exposure(source, depth, optical, fast = false) {
     const rr = device.w.mul(device.w)
     amount = amount.mul(mix(0.14, 1, smoothstep(rr.mul(0.54), rr.mul(1.22).add(0.0001), dot(d, d))))
   }
-  const step = z.greaterThan(96).select(0, amount.div(z.max(3.5)).min(mix(0.023, 0.078, lane)))
+  const road = smoothstep(0.09, 0.42, pos.y.abs())
+    .oneMinus()
+    .mul(smoothstep(12, 22, z).oneMinus())
+  const cap = mix(0.023, mix(0.078, 0.052, road), lane)
+  const step = z.greaterThan(96).select(0, amount.div(z.max(3.5)).min(cap))
   const velocity = xy.sub(focus).mul(vec2(1, -1)).mul(step)
   return Fn(() => {
     const colour = source.rgb.toVar()
@@ -110,7 +114,9 @@ export function exposure(source, depth, optical, fast = false) {
           sum.addAssign(source.sample(sample.sub(tap)).level(0).rgb)
         }
         const mean = sum.div(1 + 2 * pairs)
-        colour.assign(fast ? mean : mix(source.rgb, mean, lane.mul(0.25).add(0.75)))
+        colour.assign(
+          fast ? mean : mix(source.rgb, mean, mix(lane.mul(0.25).add(0.75), lane.mul(0.125).add(0.68), road))
+        )
       }
       If(distance2.greaterThanEqual(1), () => {
         if (fast) expose(1, 0.37)

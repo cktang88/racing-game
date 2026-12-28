@@ -135,7 +135,9 @@ const composite =
     // Shorten the exposure on the racing line while keeping the rushing
     // scenery at the periphery. A small unblurred fraction holds aggregate.
     float lane=smoothstep(.075,.5,abs(vUv.x-.5));
-    vec2 delta=(vUv-vanishing)*min(mix(.023,.078,lane),speed/max(3.5,depth));
+    float road=(1.-smoothstep(.09,.42,abs(p.y)))*(1.-smoothstep(12.,22.,depth));
+    float cap=mix(.023,mix(.078,.052,road),lane);
+    vec2 delta=(vUv-vanishing)*min(cap,speed/max(3.5,depth));
     #ifndef LIGHTWEIGHT
     // A spoke rotates in the plane normal to its axle. Project its
     // instantaneous tangent through the same lens as the vehicle. Only
@@ -181,7 +183,7 @@ const composite =
         }
         sum/=7.;
       }
-      return mix(original,sum,.75+.25*lane);
+      return mix(original,sum,mix(.75+.25*lane,.68+.125*lane,road));
     #endif
   }
   vec3 antialias(vec3 center) {

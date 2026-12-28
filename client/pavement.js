@@ -119,7 +119,7 @@ export function pavement(track, light, loader = new T.TextureLoader()) {
       map,
       vertexColors: true,
       roughnessMap: wet ? wetGrain() : arm,
-      envMapIntensity: wet ? 0.26 : 0.8,
+      envMapIntensity: wet ? 0.26 : track.id === 'caldera' ? 1.14 : 1,
       metalness: wet ? 0.045 : 0.02,
       // The dry scan averages 0.83. Broaden the reflection toward the Lido
       // lighthouse so the low sun leaves the paint and palm shadow visible.
@@ -180,7 +180,7 @@ export function paving(track, light, loader) {
         roughnessMap: wet ? ash.roughnessMap : packed,
         normalMap: tile('normal'),
         normalScale: new T.Vector2(relief, relief),
-        envMapIntensity: wet ? 0.29 : 0.77
+        envMapIntensity: wet ? 0.29 : track.id === 'caldera' ? 1.14 : 1
       })
     }
     if (wet && name === 'steel') mat.color.multiplyScalar(0.38)

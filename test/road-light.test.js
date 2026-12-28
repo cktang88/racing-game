@@ -138,19 +138,19 @@ test('the opaque sampler agrees with the sRGB transfer function at every weight'
   }
 })
 
-test('a late wet road probe stays out of the workshop and takes over on return', () => {
+test('a late road probe stays out of the workshop and takes over on return', () => {
   const workshop = {},
     panorama = {},
     probe = {}
   const scene = { environment: workshop }
-  const tiles = ['Wet asphalt', 'Standing water', 'Rail'].map(name => ({
+  const tiles = ['Wet asphalt', 'Standing water', 'Asphalt', 'Road deck', 'Rail'].map(name => ({
     material: new MeshStandardMaterial({ name })
   }))
   const group = { visible: false, children: tiles, environment: panorama, probe }
   setEnvironment(scene, group)
   assert.equal(scene.environment, workshop)
-  for (const t of tiles.slice(0, 2)) assert.equal(t.material.envMap, probe)
-  assert.equal(tiles[2].material.envMap, null)
+  for (const t of tiles.slice(0, 4)) assert.equal(t.material.envMap, probe)
+  assert.equal(tiles[4].material.envMap, null)
   const shader = tiles[0].material.version
   group.visible = true
   setEnvironment(scene, group)
