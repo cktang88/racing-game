@@ -147,6 +147,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm run test:network` | Eight loopback drivers, frame intervals, missing snapshots and bandwidth |
 | `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
 | `npm run test:saves` | Download and reload a series on a running server, including denied browser storage. Add `-- --portable` after building solo to transfer into the offline edition. |
+| `npm run test:rematch` | Miss both lobbies in three races, recover steering and music, verify only the unassisted win counts |
 | `npm run test:progress` | Lost focus, last-second interruptions and saving championship rounds across a reload |
 | `npm run test:finish` | End-of-race camera and replay on the production build, a real socket reconnect and rematch |
 | `npm run test:replay` | Five-lap solo replay, touch and controller controls, four screen sizes and unchanged championship scoring |

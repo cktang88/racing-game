@@ -1,0 +1,132 @@
+// A guest can miss the lobby while the host starts another heat.
+// Use the real worker, server and keyboard, shortening only the laps.
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
+import { chromium } from 'playwright-core'
+import { WebSocket } from 'ws'
+import { connectRaces } from '../server/rooms.js'
+import { trackFor } from '../shared/track.js'
+import { LAPS } from '../shared/tuning.js'
+import { raceTestServer } from './race-test-server.mjs'
+
+const server = await raceTestServer(`
+  const realPrepare = score.prepare
+  const scoreHeat = logbook.score
+  const relays = []
+  score.prepare = song => { window.theme = song; realPrepare(song) }
+  logbook.score = (heat, car) => {
+    if (car.assisted) relays.push(heat.track)
+    return scoreHeat(heat, car)
+  }
+  window.grid = () => ({
+    track: race?.track, circuit: room?.track, theme: window.theme, dialog: $('modal').open,
+    relays, steering: input().steer, finishes: Object.values(records).map(r => r.races)
+  })
+`)
+const rooms = connectRaces(server.httpServer)
+await server.listen()
+const url = server.resolvedUrls.local[0]
+const host = new WebSocket(url.replace('http:', 'ws:') + 'race')
+const send = (type, track) => host.send(JSON.stringify({ type, track }))
+async function until(check) {
+  const end = performance.now() + 8000
+  while (!check()) {
+    if (performance.now() > end) throw Error('Timeout waiting for ' + check)
+    await delay(15)
+  }
+}
+function stage(room, distance) {
+  const { race } = room
+  race.time = 225
+  room.ticks = 225 * 60
+  for (const [i, car] of race.cars.slice(0, 2).entries()) {
+    Object.assign(car, { s: LAPS * trackFor(race.track).length - (i ? 0.1 : distance), x: i ? 3 : -3, v: 53 })
+    car.stats.laps = Array(LAPS - 1).fill(45)
+  }
+}
+let browser
+try {
+  await once(host, 'message')
+  send('create')
+  await until(() => rooms.size === 1)
+  const [room] = rooms.values()
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    args: ['--disable-gpu']
+  })
+  const p = await browser.newPage()
+  const errors = []
+  p.on('pageerror', e => errors.push(e.message))
+  await p.addInitScript(() => localStorage.setItem('mute', 'yes'))
+  await p.goto(url + '#' + room.code)
+  await p.locator('#code').press('Enter')
+  await until(() => room.members.size === 2)
+  const id = [...room.members][1].id
+  const guest = () => [...room.members].find(m => m.id === id)
+  const kb = p.keyboard
+  send('start')
+  await until(() => room.phase === 'racing')
+  for (const next of ['nami', 'caldera']) {
+    if (next === 'nami') {
+      await kb.press('Escape')
+      await p.locator('[data-act="settings"]:visible').click()
+      await p.locator('#modal[data-screen="settings"]').waitFor()
+    } else {
+      await kb.down('ArrowLeft')
+      await until(() => room.inputs[id]?.steer === -1)
+    }
+    const old = guest()
+    await p.context().setOffline(true)
+    old.terminate()
+    await until(() => room.away.has(id))
+    stage(room, 0.4)
+    await until(() => room.phase === 'done')
+    assert.equal(room.race.cars[1].assisted, true)
+    send('again')
+    send('track', next)
+    send('start')
+    await until(() => room.race?.track === next)
+    await p.context().setOffline(false)
+    await p.waitForFunction(track => grid().track === track, next)
+    if (next === 'caldera') await kb.down('ArrowLeft') // OS auto-repeat of the old hold
+    assert.deepEqual(await p.evaluate(() => grid()), {
+      track: next,
+      circuit: next,
+      theme: trackFor(next).soundtrack,
+      dialog: false,
+      relays: next === 'nami' ? ['lido'] : ['lido', 'nami'],
+      steering: 0,
+      finishes: [0, 0, 0]
+    })
+    await until(() => room.inputs[id]?.steer === 0)
+    if (next === 'caldera') await kb.up('ArrowLeft')
+    await kb.down('ArrowRight')
+    await until(() => room.inputs[id]?.steer === 1)
+    await kb.up('ArrowRight')
+    await until(() => room.phase === 'racing')
+  }
+
+  // The guest crosses before the host and recovers again as a spectator.
+  stage(room, 1800)
+  await until(() => room.race.cars[1].finish)
+  await p.waitForFunction(() => grid().finishes[1] === 1)
+  guest().terminate()
+  await until(() => room.away.has(id))
+  await until(guest)
+  room.deadline = 0
+  await p.locator('.results').waitFor()
+  const records = await p.evaluate(() => JSON.parse(localStorage.getItem('turbolido.records')))
+  assert.deepEqual(
+    Object.values(records).map(r => r.races),
+    [0, 1, 0]
+  )
+  assert.equal(records.caldera.best, room.race.cars[1].finish)
+  assert.equal(records.caldera.wins, 1)
+  assert.deepEqual(errors, [])
+  console.log('Two rematches recovered with fresh controls and music. Only the human win counted.')
+} finally {
+  host.terminate()
+  await browser?.close()
+  await server.close()
+}
