@@ -146,6 +146,9 @@ const range = {
   timber: 255,
   strand: 255,
   umbra: 148,
+  brine: 393,
+  bulbs: 268,
+  print: 372,
   glow: 120
 }
 
@@ -190,7 +193,12 @@ export function batches(group, materials) {
       if (label === 'rock' || label === 'fault') {
         m.userData.mesa = true
       }
-      m.userData.range = range[label] || 0
+      // Steelwork inside the mine and on the two crossings disappears
+      // behind terrain. Keep the finer train, fixtures and lettering near
+      // their supports. Tall skyline machines have no distance cutoff.
+      const structure = cast && (label === 'hardware' || label === 'siding')
+      m.userData.range = structure ? 266 : range[label] || 0
+      m.userData.fixedRange = structure
       local.push({ m, compact: sectors(m, label) })
     }
     tiles.clear()
@@ -213,7 +221,8 @@ export function batches(group, materials) {
         const box = m.geometry.boundingBox
         const distance = m.userData.range
         m.visible =
-          (!distance || box.distanceToPoint(camera.position) < distance * factor) &&
+          (!distance ||
+            box.distanceToPoint(camera.position) < distance * (m.userData.fixedRange ? 1 : factor)) &&
           (frustum.intersectsBox(box) || (m.castShadow && box.distanceToPoint(camera.position) < 72))
         if (m.visible && compact) m.visible = compact(frustum)
       }

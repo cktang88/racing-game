@@ -23,7 +23,7 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
   })
 
   for (const software of [true, false]) {
-    const { rock, fault, earth } = calderaMaterials(new T.Group(), software)
+    const { rock, fault, earth, brine } = calderaMaterials(new T.Group(), software)
     const { beds } = rock
     assert.equal(beds, fault.beds)
     assert.equal(beds.colorSpace, T.NoColorSpace)
@@ -35,15 +35,18 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
 
     assert.equal(earth.aoMap.channel, 1)
     assert.equal(earth.aoMap.format, T.RedFormat)
+    assert.equal(brine.aoMap, earth.aoMap)
+    assert.equal(brine.normalMap, software ? rock.normalMap : earth.normalMap)
+    assert.ok(brine.ior > 1.33 && brine.ior < 1.4)
     const library = software ? T.ShaderLib.lambert : T.ShaderLib.standard
-    for (const m of [rock, fault, earth]) {
-      const shader = { ...library, uniforms: {} }
+    for (const m of [rock, fault, earth, brine]) {
+      const shader = { ...(m === brine ? T.ShaderLib.physical : library), uniforms: {} }
       filterShadow(m)
       m.onBeforeCompile(shader)
       assert.match(shader.fragmentShader, /roadVisibility/)
       calderaNodes(m)
       assert.ok(m.colorNode.isNode)
-      if (m === earth) {
+      if (m === earth || m === brine) {
         assert.match(shader.fragmentShader, /texture2D\(aoMap,vAoMapUv\)/)
         assert.equal(m.fog, true)
         continue

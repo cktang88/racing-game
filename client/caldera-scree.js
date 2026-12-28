@@ -1,3 +1,4 @@
+import { inBrine } from './caldera-salt.js'
 import { randomSource } from './caldera-materials.js'
 const { cos, sin, PI, min } = Math
 const tau = PI * 2
@@ -6,6 +7,7 @@ const tau = PI * 2
 // off in large slabs. Smaller, brighter chips collect at their lower toes.
 export function rockfall(batch, track, road, ground) {
   function shard(x, z, r, angle, plate, rand) {
+    if (inBrine(x, z)) return
     const { d, near } = road(x, z)
     if (d < 1.9 || (near?.route === 1 && near.s > 302 && near.s < 394)) return
     r = min(r, (d - 0.75) * 0.64)

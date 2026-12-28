@@ -1,3 +1,4 @@
+import { inBrine } from './caldera-salt.js'
 import { randomSource } from './caldera-materials.js'
 import { CALDERA_SUN } from './daylight.js'
 const { sin, cos, PI, min } = Math
@@ -87,6 +88,7 @@ export function badlandsPlants(batch, road, ground) {
   }
 
   function plant(x, z, height, slot) {
+    if (inBrine(x, z)) return
     const edge = road(x, z).d
     const h = min(height, (edge - 0.4) / 0.92)
     if (h <= 0.2) return

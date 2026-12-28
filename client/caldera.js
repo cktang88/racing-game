@@ -1,3 +1,4 @@
+import { evaporationPonds, saltFloor, inBrine } from './caldera-salt.js'
 import { basinAir } from './caldera-air.js'
 import { rockfall } from './caldera-scree.js'
 import { badlandsPlants } from './caldera-botany.js'
@@ -91,7 +92,7 @@ function desertFloor(batch, road) {
     const dunes = 1.35 * (sin(x * 0.24 + z * 0.12) + cos(z * 0.18 - x * 0.039))
     const { d, near } = road(x, z)
     const basin = 1 + rolling + dunes + 0.68 * rand()
-    if (!near) return [basin, 1, d]
+    if (!near) return [saltFloor(x, z, basin), 1, d]
     // When both decks climb above the wash keep one common grade below.
     const y = near.y - (near.route === 2 ? 5 : 0)
     const bridge = viaduct(near.s)
@@ -108,7 +109,7 @@ function desertFloor(batch, road) {
     const level = slope + sand + apron - 0.65 * smooth((5.5 - d) / 6)
     const occlusion =
       (0.49 + 0.51 * smooth((d + 1.5) / 8)) * (near.route === 1 && near.s > 302 && near.s < 398 ? 0.28 : 1)
-    return [level, occlusion * (1 - 0.24 * bridge), d]
+    return [saltFloor(x, z, level), occlusion * (1 - 0.24 * bridge), d]
   }
   // Keep the same continuous height and tint at sector edges. A fine
   // central lattice slopes into progressively coarser outer washes.
@@ -121,7 +122,25 @@ function desertFloor(batch, road) {
       const [y, ao, d] = height(x, z)
       if (dx >= 0 && dx <= n * step && dz >= 0 && dz <= n * step) elev[dx / step + ((n + 1) * dz) / step] = y
       const grit = 0.7 + 0.27 * rand() + 0.139 * sin(0.25 * x - 0.14 * z) + 0.127 * cos(0.45 * z - 0.18 * x)
-      const tint = d < 7 ? 0xd2ae90 : d < 19 ? 0xdfa979 : d < 32 ? 0xd78a5c : 0xaa7061
+      // A pale braided wash crosses under the first viaduct. The
+      // alluvium fans out on the right before the ridge closes again.
+      const pale =
+        z > -272 &&
+        z < -133 &&
+        x > 166 &&
+        x < 353 &&
+        abs(z + 208 - 20 * sin(x * 0.021 + 1.8)) < 22 + 8 * sin(x * 0.12)
+      const tint = pale
+        ? d < 17
+          ? 0xffdbb1
+          : 0xffd5a3
+        : d < 7
+          ? 0xd2ae90
+          : d < 19
+            ? 0xdfa979
+            : d < 32
+              ? 0xd78a5c
+              : 0xaa7061
       row.push([[x, y, z], tint, grit * ao, x / 6.8, z / 6.8])
     }
     terrain.push(row)
@@ -428,16 +447,15 @@ function escarpments(mesa, track) {
     [706, 15, 98, 63, 64, -0.46],
     [536, 141, 69, 103, 56, -0.47],
     [323, 389, 132, 81, 43, -0.08],
-    [137, 347, 91, 75, 50, 0.25],
+    [147, 360, 79, 50, 62, 0.25],
     [-163, 260, 88, 88, 41, 0.53],
     [-188, -49, 111, 130, 74, -0.17],
     [89, -143, 67, 92, 71, -0.18],
     [162, -197, 47, 68, 57, -0.22],
     [178, -122, 34, 49, 41, 0.16],
     [102, 43, 71, 54, 38, -0.11],
-    [136, 123, 54, 39, 42, 0.05],
+    [119, 129, 36, 25, 36, 0.05],
     [382, -143, 58, 40, 70, -0.28],
-    [304, 4, 50, 39, 57, 0.09],
     [293, 151, 37, 32, 63, -0.32],
     [402, 240, 55, 41, 64, 0.15]
   ])
@@ -464,12 +482,11 @@ function escarpments(mesa, track) {
     [462, 44, 17, 78],
     [477, 40, 10, 86],
     [485, 70, 13, 67],
+    [126, 337, 20, 76],
+    [111, 339, 14, 58],
     [394, 260, 27, 88],
     [397, 293, 15, 95],
     [429, 280, 12, 68],
-    [192, 270, 20, 84],
-    [177, 280, 14, 68],
-    [161, 292, 11, 51],
     [111, 28, 33, 117],
     [79, 22, 19, 92],
     [61, 44, 20, 85],
@@ -489,17 +506,13 @@ function escarpments(mesa, track) {
     [428, 115, 15, 68],
     [460, 139, 20, 74],
     [452, 154, 12, 60],
-    [234, 86, 13, 53],
     [164, 42, 13, 47]
   ])
     mesa(x, z, r, r * 1.12, h, 0.12, needle, 17)
   for (const [x, z, r, h] of [
-    [237, 72, 8, 48],
-    [241, 80, 8, 51],
-    [248, 91, 8, 52],
-    [220, 82, 7, 36],
-    [216, 77, 9, 44],
-    [225, 88, 8, 43],
+    [265, 92, 8, 43],
+    [263, 98, 8, 49],
+    [260, 106, 8, 52],
     [176, 38, 7, 46],
     [170, 32, 5, 38],
     [407, -246, 11, 54],
@@ -534,8 +547,6 @@ function escarpments(mesa, track) {
   // a low shelf and a common strike but erodes to uneven heights.
   for (const [x, z, axis, r, top] of [
     [121, 104, -0.48, 12, 74],
-    [172, 123, 0.19, 11, 59],
-    [189, 85, -0.12, 7, 47],
     [307, 291, 0.23, 13, 74],
     [278, 314, -0.32, 17, 55],
     [365, 330, 0.15, 12, 63],
@@ -592,17 +603,10 @@ function escarpments(mesa, track) {
       const rx = 10 + rand() * 14,
         rz = 10 + rand() * 8
       const p = track.sample(s, side * (15 + rx + 6 * rand()))
-      mesa(
-        p.x,
-        p.z,
-        rx,
-        rz,
-        p.y + rise * (0.47 + 0.74 * rand()),
-        p.heading,
-        rand() < 0.42 ? needle : bench,
-        15,
-        -5
-      )
+      const top = p.y + rise * (0.47 + 0.74 * rand())
+      const profile = rand() < 0.42 ? needle : bench
+      if (start === 1232 || start === 1532) continue
+      mesa(p.x, p.z, rx, rz, top, p.heading, profile, 15, -5)
     }
   }
 }
@@ -711,6 +715,7 @@ function addScrub(batch, road, ground, track) {
   const rand = randomSource(412)
   const { plant, colonies } = badlandsPlants(batch, road, ground)
   function boulder(x, z, r) {
+    if (inBrine(x, z)) return
     r = Math.min(r, (road(x, z).d - 0.35) / 1.28)
     const y = ground(x, z) - r * 0.27
     const rock = batch('talus', x, z)
@@ -741,6 +746,7 @@ function addScrub(batch, road, ground, track) {
     for (let i = 2; i < 6; i++) rock.triangle(lid[0], lid[i], lid[i - 1])
   }
   function cactus(x, z, size) {
+    if (inBrine(x, z)) return
     const m = batch('skin', x, z),
       angle = rand() * TAU
     const place = frame({ x, z, y: ground(x, z) - 0.35, heading: angle })
@@ -850,12 +856,16 @@ export function addCaldera(group, track, software) {
   stoneSpan(batch, track, mesa, 1522, -0.14, 1)
   addScrub(batch, road, ground, track)
   rockfall(batch, track, road, ground)
+  evaporationPonds(batch)
   const train = new T.Group()
+  const rail = new T.Vector3().copy(track.sample(953))
   const hoist = new T.Group(),
     wheels = new Batch()
   const hub = new T.Group(),
     rotor = new Batch()
-  group.add(train, hoist, hub)
+  const head = new T.Group(),
+    drums = new Batch()
+  group.add(train, hoist, hub, head)
   const cars = batches(train, materials)
   const update = addMineworks({
     track,
@@ -869,6 +879,8 @@ export function addCaldera(group, track, software) {
     hoist,
     hub,
     rotor,
+    head,
+    drums,
     wheels
   })
   // The high switchbacks look down past the edge of the world. Low
@@ -882,10 +894,14 @@ export function addCaldera(group, track, software) {
   cars.build()
   wheels.build(hoist, materials.hardware, 'sheaves', false)
   rotor.build(hub, materials.hardware, 'vanes', false)
+  drums.build(head, materials.hardware, 'buckets', false)
   const cull = build(track)
   const air = basinAir(group, track, frame, ground, materials.dust)
   return (time, dt, camera, scale) => {
     update(time)
+    // Beyond the ridge neither the bridge nor its train is visible.
+    // Panorama bakes supply no perspective camera and retain the train.
+    train.visible = !camera?.isPerspectiveCamera || camera.position.distanceToSquared(rail) < 250 * 250
     cull(camera, scale)
     air(time, camera, scale)
   }

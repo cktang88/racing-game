@@ -1,3 +1,6 @@
+import { refiningYard } from './caldera-salt.js'
+import { reclaimer } from './caldera-reclaimer.js'
+import { gallery } from './caldera-gallery.js'
 import { windPump, hopperTrain } from './caldera-works.js'
 import { spanWire } from './overhead.js'
 import { randomSource } from './caldera-materials.js'
@@ -263,21 +266,28 @@ function adit({ track, frame, batch }) {
       next = pos(s + 4)
     const portal = s === start || s === end
     for (const side of [-1, 1]) {
+      // At the inside of the portal the long portrait boom swings
+      // wider than the lamp cage. Recess the first two bays into the wall.
+      const setback = d => (side < 0 ? Math.min(0.68, Math.max(0, (328 - d) * 0.055)) : 0)
+      const shift = setback(s),
+        following = setback(s + 4)
+      const place = (x, h, d) => here(x + shift * side, h, d)
+      const after = (x, h, d) => next(x + following * side, h, d)
       const sideBeam = (x, y, u, v, width, color) =>
-        beam(width > 0.3 ? timber : m, here(side * x, y), here(side * u, v), width, width, color)
+        beam(width > 0.3 ? timber : m, place(side * x, y), place(side * u, v), width, width, color)
       if (portal || s % 8 === 4) {
         sideBeam(5.08, -2, 5.08, 10.8, portal ? 0.68 : 0.42, portal ? ochre : 0x392d30)
         sideBeam(5, 8.8, 3.5, 10.8, 0.35, portal ? ash : 0x44353b)
         sideBeam(5.08, -1.2, 5.08, 1.53, 0.71, ash)
         sideBeam(5.08, 1.56, 5.08, 1.76, 0.72, ochre)
-        beam(m, here(side * 4.98, 4.78, -0.34), here(side * 4.98, 4.78, 0.41), 0.79, 0.62, ash)
-        beam(m, here(side * 4.82, 5.12, -0.47), here(side * 4.82, 5.12, 0.5), 0.97, 0.12, 0x7b563b)
-        beam(lamps, here(side * 4.53, 4.81, -0.35), here(side * 4.53, 4.81, 0.35), 0.14, 0.35, 0xffefd2)
+        beam(m, place(side * 4.98, 4.78, -0.34), place(side * 4.98, 4.78, 0.41), 0.79, 0.62, ash)
+        beam(m, place(side * 4.82, 5.12, -0.47), place(side * 4.82, 5.12, 0.5), 0.97, 0.12, 0x7b563b)
+        beam(lamps, place(side * 4.53, 4.81, -0.35), place(side * 4.53, 4.81, 0.35), 0.14, 0.35, 0xffefd2)
         for (const z of [-0.23, 0, 0.23])
-          beam(m, here(side * 4.43, 4.58, z), here(side * 4.43, 5.06, z), 0.038, 0.046, ash)
+          beam(m, place(side * 4.43, 4.58, z), place(side * 4.43, 5.06, z), 0.038, 0.046, ash)
         // One angled quad per lamp adds a soft pool of light without an
         // array of real-time shadow casters down the inside of the tunnel.
-        const corner = (a, b) => here(side * (4.33 + a * 0.75), 4.8 + 1.29 * b, -0.39 - a * 1.05)
+        const corner = (a, b) => place(side * (4.33 + a * 0.75), 4.8 + 1.29 * b, -0.39 - a * 1.05)
         glow.face([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], 0xffa959, 1.04, haloUV)
         // The work lights graze the aggregate at the edge of the deck.
         // Follow the actual grade, leaving a clean strip at the centre.
@@ -295,12 +305,12 @@ function adit({ track, frame, batch }) {
         }
         if (!portal) {
           for (const h of [3.51, 6.49]) {
-            beam(m, here(side * 4.84, h, -0.36), here(side * 4.84, h, 0.36), 0.25, 0.54, steel)
+            beam(m, place(side * 4.84, h, -0.36), place(side * 4.84, h, 0.36), 0.25, 0.54, steel)
             for (const z of [-0.22, 0.22]) {
-              beam(m, here(side * 4.62, h, z), here(side * 4.82, h, z), 0.14, 0.15, iron)
+              beam(m, place(side * 4.62, h, z), place(side * 4.82, h, z), 0.14, 0.15, iron)
             }
           }
-          beam(m, here(side * 4.31, 8.57), here(side * 4.75, 7.74), 0.125, 0.115, ochre)
+          beam(m, place(side * 4.31, 8.57), place(side * 4.75, 7.74), 0.125, 0.115, ochre)
         }
       }
       if (s < end) {
@@ -310,25 +320,33 @@ function adit({ track, frame, batch }) {
           [8.7, 0.12, ash],
           [9, 0.19, steel]
         ]) {
-          beam(m, here(side * 4.7, y), next(side * 4.7, y), r, r, color)
+          beam(m, place(side * 4.7, y), after(side * 4.7, y), r, r, color)
         }
-        beam(m, here(side * 4.54, 1.11), next(side * 4.54, 1.11), 0.17, 0.27, ash)
-        beam(lamps, here(side * 4.43, 1.12), next(side * 4.43, 1.12), 0.07, 0.084, 0xffa628)
+        beam(m, place(side * 4.54, 1.11), after(side * 4.54, 1.11), 0.17, 0.27, ash)
+        beam(lamps, place(side * 4.43, 1.12), after(side * 4.43, 1.12), 0.07, 0.084, 0xffa628)
         sideBeam(4.62, 1.82, 4.62, 2.61, 0.12, ash)
         if (!portal)
-          beam(lamps, here(side * 4.59, 2.41, -0.54), here(side * 4.59, 2.41, 0.54), 0.055, 0.06, 0x75e5d7)
+          beam(lamps, place(side * 4.59, 2.41, -0.54), place(side * 4.59, 2.41, 0.54), 0.055, 0.06, 0x75e5d7)
         for (const y of [1.95, 2.51]) sideBeam(4.67, y, 5.91, y, 0.14, 0x42353a)
-        beam(m, here(side * 3.15, 11.1), next(side * 3.15, 11.1), 0.25, 0.3, ash)
+        beam(m, place(side * 3.15, 11.1), after(side * 3.15, 11.1), 0.25, 0.3, ash)
         const sag = s % 8 === 4 ? 0 : 0.38
         for (let j = 0; j < 2; j++) {
-          const u = side * (3.73 + j * 0.25)
-          beam(m, here(u, 8.94 - sag), next(u, 8.56 + sag), 0.103, 0.093, j ? 0xab6436 : 0x27343c)
+          const u = side * (3.73 + j * 0.25 + shift * 1.55)
+          beam(
+            m,
+            here(u, 8.94 - sag),
+            next(u + side * (following - shift) * 1.55, 8.56 + sag),
+            0.103,
+            0.093,
+            j ? 0xab6436 : 0x27343c
+          )
         }
-        if (s % 8 === 4) beam(m, here(3.46 * side, 8.77), here(5.18 * side, 8.77), 0.13, 0.129, steel)
+        if (s % 8 === 4)
+          beam(m, here((3.46 + 1.65 * shift) * side, 8.77), place(5.18 * side, 8.77), 0.13, 0.129, steel)
       }
     }
     if (portal || s % 8 === 4) {
-      beam(m, here(-5.52, 10.97), here(5.52, 10.97), 0.85, 0.59, portal ? ochre : ash)
+      beam(m, here(s < 320 ? -6.15 : -5.52, 10.97), here(5.52, 10.97), 0.85, 0.59, portal ? ochre : ash)
       beam(lamps, here(-2.25, 10.58), here(2.25, 10.58), 0.24, 0.13, 0xffe2b2)
       glow.face(
         [
@@ -364,6 +382,9 @@ function adit({ track, frame, batch }) {
 
 export function addMineworks(context) {
   adit(context)
+  gallery(context, beam, plate)
+  reclaimer(context, beam, turnedShell, plate)
+  refiningYard(context, beam, turnedShell, plate)
   trusses(context)
   headframe(context)
   waterTank(context)
@@ -371,9 +392,11 @@ export function addMineworks(context) {
   telegraph(context)
   const moveTrain = railway(context)
   const pivot = context.hoist,
+    cutter = context.head,
     hub = context.hub
   return elapsed => {
     moveTrain(elapsed)
+    cutter.rotation.z = 0.73 * elapsed + 0.023 * sin(elapsed * 4.52)
     // A short deceleration at each end of the winch's travel.
     pivot.rotation.z = 4.84 * sin(elapsed * 0.41)
     hub.rotation.z = elapsed * 1.08 + 0.29 * sin(elapsed * 0.71)
@@ -624,7 +647,7 @@ function telegraph({ track, batch, frame, ground }) {
     [165, 516, -1],
     [753, 908, -1],
     [1305, 1450, 1],
-    [1545, 1740, -1]
+    [1545, 1740, 1]
   ]) {
     let previous
     for (let s = a; s <= b; s += 25) {

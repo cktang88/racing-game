@@ -45,7 +45,7 @@ def load():
             xy = np.array([1-part[:, 7], part[:, 6]]) * np.array(tile.shape)[:, None] - .5
             h = ndimage.map_coordinates(tile, xy, order=1, mode="grid-wrap") / 255
             part[:, :3] += part[:, 3:6]*(h*layer['scale']+layer['bias'])[:, None]
-        if name.endswith("earth"):
+        if name.endswith(("earth", "brine")):
             earth.append(part)
         opaque.append(part[:, :3])
     assert at == len(data)

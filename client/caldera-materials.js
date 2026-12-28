@@ -224,6 +224,20 @@ export function calderaMaterials(group, software) {
   sandstone(fault, beds)
   earth.aoMap = basinMap(loader)
   basinShadow(earth)
+  // The mineral dye remains visible through shallow wind ripples.
+  // Suppress glancing glare from the bright desert environment. The
+  // baked visibility map carries the same bridge shadows as the banks.
+  const brine = new T.MeshPhysicalMaterial({
+    ...base,
+    ior: 1.37,
+    specularIntensity: 0.23,
+    roughness: 0.18,
+    normalMap: earth.normalMap ?? rock.normalMap,
+    normalScale: new T.Vector2(0.19, 0.12),
+    aoMap: earth.aoMap,
+    aoMapIntensity: 0.61
+  })
+  basinShadow(brine)
   const hardware = surface('oxide', 0.43, 0.79, 0.36)
   const siding = surface('siding', 0.65, 0.79, 0.34)
   const timber = surface('timber', 0.53)
@@ -254,6 +268,7 @@ export function calderaMaterials(group, software) {
     fault,
     talus,
     earth,
+    brine,
     hardware,
     siding,
     timber,

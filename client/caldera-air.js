@@ -1,3 +1,4 @@
+import { cuttingHead } from './caldera-reclaimer.js'
 import * as T from 'three'
 import { randomSource } from './caldera-materials.js'
 
@@ -10,6 +11,7 @@ const capacity = 160
 // The same atlas supplies exhaust, shoulder grit and the dust devil.
 export function basinAir(group, track, frame, ground, material) {
   const sources = []
+  const bucket = cuttingHead(frame)
   const random = randomSource(91214)
   const mill = frame(track.sample(390, -37), -0.55)
   const high = mill(18, 38.4, 4),
@@ -179,6 +181,29 @@ export function basinAir(group, track, frame, ground, material) {
       )
     }
   }
+  // A plume of white dust marks the active cutting face on the stockpile.
+  // The cutter rotates around its centre. The contact patch stays fixed.
+  function saltDust(t) {
+    const power = alpha(1.26 - distance(bucket[0], bucket[2]) / 28000)
+    if (!power) return
+    for (let i = 0; i < 12; i++) {
+      const age = (i / 12 + t * 0.34) % 1
+      const size = 2.4 + 4.3 * age
+      puff(
+        i,
+        bucket[0] + 4.9 + age * 9,
+        bucket[1] - 4.45 + 8 * age,
+        bucket[2] + 1.62 + sin(i + t) * 1.7,
+        size,
+        size * 0.86,
+        i - t * 0.47,
+        0.94,
+        0.88,
+        0.75,
+        0.57 * power * (1 - age) * alpha(age * 12)
+      )
+    }
+  }
   return function animate(t, camera, scale = 1) {
     if (!camera) {
       mesh.visible = false
@@ -197,6 +222,7 @@ export function basinAir(group, track, frame, ground, material) {
     dustDevil(t, light)
     stack(high, 1, t)
     stack(low, 0.83, t + 3)
+    saltDust(t)
     railDust(west, t)
     railDust(east, t + 0.88)
     for (const emitter of sources) {
