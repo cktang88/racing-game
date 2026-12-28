@@ -1,16 +1,15 @@
 # Road materials and light
 
-## Rebuild the three tiles
+## Rebuild the six tiles
 
-Get the 1K JPEGs for `Diffuse`, `arm` and `nor_gl` from the [Asphalt Pit Lane manifest](https://api.polyhaven.com/files/asphalt_pit_lane). The [original two-metre scan](https://polyhaven.com/a/asphalt_pit_lane) is by Dimitrios Savva, [CC0](https://polyhaven.com/license). With ImageMagick 6 and the original filenames, run these commands from a directory containing the JPEGs.
+Get the 1K JPEGs for `Diffuse`, `arm` and `nor_gl` from the [Asphalt Pit Lane manifest](https://api.polyhaven.com/files/asphalt_pit_lane) and [Clean Asphalt manifest](https://api.polyhaven.com/files/clean_asphalt). [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane) and [Clean Asphalt](https://polyhaven.com/a/clean_asphalt) are by Dimitrios Savva, [CC0](https://polyhaven.com/license). Preserve the original filenames. With Python 3, Pillow, NumPy and SciPy installed, run these commands from the repository root.
 
 ```sh
-convert asphalt_pit_lane_diff_1k.jpg -resize 192x192 -modulate 100,12,100 -channel RGB -evaluate Subtract 16.5% -evaluate Multiply 6.2 -quality 94 aggregate.webp
-convert asphalt_pit_lane_arm_1k.jpg -resize 512x512 -quality 93 aggregate-arm.webp
-convert asphalt_pit_lane_nor_gl_1k.jpg -resize 512x512 -quality 94 aggregate-nor_gl.webp
+python3 scripts/bake-asphalt.py path/to/scans
+node scripts/bake-starters.mjs
 ```
 
-Place the three outputs in `public/road`. The color layer has an intentional contrast adjustment. Its midtones modulate a painted canvas in overlay mode. The painted base sets the color of the binder, while the stones remain legible through mip filtering and motion blur. Leave the other two tiles in data space. The green channel encodes roughness. The red channel provides ambient occlusion.
+The two colour layers use local contrast at the size of one stone and at the size of a small cluster. Their midtones modulate a painted canvas in overlay mode. The base sets the colour of the binder. The larger data maps remain linear. The green channel carries variations in roughness and the red channel carries ambient occlusion. The gradient of each scan's cavity map adds matching relief to the original normals. The baker renormalizes the vectors before encoding.
 
 Eight tiles span 18 m on the straight. Each 2.25 m tile covers exactly 192 pixels on the 1536-pixel color canvas. The normal and occlusion tiles keep extra resolution for low viewing angles. Nami uses the same projection for Clean Asphalt. Water collects over a much larger area, across all three lanes with two drainage patterns per 18 m of travel.
 
