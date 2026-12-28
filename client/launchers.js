@@ -175,53 +175,34 @@ function sheets(glow) {
   return { quad, finish }
 }
 
-// Painted guides divide the narrow approach to the ramp from the lanes
-// either side. Leave the centre clear so the first raised chevron reads.
-function approach(point, side, width, steel) {
-  const path = (t, x, h) => point(side * (width + x), (t - 1) * JUMP.guide, h)
-  const span = t => 0.026 + 0.48 * t
-  const stripe = (a, b, lo, hi, h, ink) => {
-    steel.quad(path(a, lo(a), h), path(b, lo(b), h), path(b, hi(b), h), path(a, hi(a), h), ink)
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8,
-      b = (i + 1) / 8
-    stripe(
-      a,
-      b,
-      t => -0.08 - t * 0.12,
-      t => span(t) + 0.069,
-      0.021,
-      asphalt
-    )
-    stripe(
-      a,
-      b,
-      t => -0.06 - t * 0.12,
-      t => 0.015 - t * 0.12,
-      0.025,
-      i % 2 === 0 ? alloy : copper
-    )
-    stripe(
-      a,
-      b,
-      t => span(t) - 0.038,
-      t => span(t) + 0.046,
-      0.026,
-      copper
-    )
-    if (i < 1) continue
-    const l = a + 0.024,
-      r = b - 0.038
-    const left = t => -0.064 * t + 0.052
-    const right = t => span(t) - 0.076
-    steel.quad(
-      path(l, left(l), 0.026),
-      path(r, left(r), 0.026),
-      path(r + 0.042, right(r + 0.042), 0.026),
-      path(l + 0.042, right(l + 0.042), 0.026),
-      i % 2 === 0 ? copper : alloy
-    )
+// Recessed in the approach, each pair of amber studs points into the
+// driveable channel. Phase them with the deck lighting, so the sweep
+// continues into the ramp in a single draw. Leave the line itself clear.
+function approach(point, side, width, steel, light) {
+  const amber = new T.Color(0xff8b09).multiplyScalar(1.58)
+  const warm = new T.Color(0xffda6c).multiplyScalar(2.27)
+  const count = 4
+  for (let i = 0; i < count; i++) {
+    const t = i / (count - 1)
+    const start = JUMP.guide * (i / count - 1)
+    const half = 0.225 + 0.085 * t
+    const center = width + 0.285 - 0.25 * t
+    const phase = (start + 0.85) / JUMP.run
+    // Point the tips slightly towards the centre of the run.
+    const at = (d, z, h) => point(side * (center + half * d - z * 0.039), start + z, h)
+    for (const wing of [-1, 1]) {
+      const strip = (layer, ink, y, edge, a, b) => {
+        const corner = edge * wing
+        const rise = 0.51 * edge
+        layer.quad(at(corner, a, y), at(0, a + rise, y), at(0, b + rise, y), at(corner, b, y), ink, phase)
+      }
+      strip(steel, asphalt, 0.019, 1.15, 0.018, 0.932)
+      strip(steel, anodized, 0.023, 1.08, 0.105, 0.846)
+      strip(steel, black, 0.026, 1.02, 0.183, 0.763)
+      strip(light, amber, 0.029, 0.876, 0.267, 0.658)
+      strip(light, warm, 0.032, 0.879, 0.584, 0.675)
+      strip(steel, alloy, 0.026, 0.86, 0.752, 0.808)
+    }
   }
 }
 
@@ -233,7 +214,7 @@ function accelerator(spec, jump, steel, light) {
   const top = (x, z, h = 0) => slope(x, z, 0.035 + h)
   const steps = jump ? 14 : 10
   for (const side of [-1, 1]) {
-    if (jump) approach(point, side, w, steel)
+    if (jump) approach(point, side, w, steel, light)
     // Bevelled rub rail, slotted light bar, bolt heads and back plate.
     const outer = w * side,
       inner = (w - 0.32) * side

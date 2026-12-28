@@ -77,6 +77,28 @@ test('a single sweep lights all jump rails and each vertex has a finite road pos
     const tick = launchers(group, track, strip, false)
     flush()
     const lamp = group.getObjectByName('Runway lighting')
+    // Probe the actual light mesh against the physics guide. Every pair
+    // must sit 2–5 cm above the banking, with an open path down the centre.
+    const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 0.1)
+    for (const feature of track.ramps) {
+      const { point, width } = mechanism(track, feature, true)
+      for (let i = 0; i < 4; i++) {
+        const z = JUMP.guide * (i / 4 - 1) + 0.86
+        const hit = x => {
+          ray.ray.origin.fromArray(point(x, z, 0.056))
+          return ray.intersectObject(lamp)[0]
+        }
+        assert.ok(!hit(0))
+        for (const s of [-1, 1]) {
+          const p = hit(s * (width + 0.27 - 0.25 * (i / 3)))
+          assert.ok(
+            p && p.distance > 0.006 && p.distance < 0.036,
+            [track.id, feature.s, i, s, p?.distance].join(' ')
+          )
+          assert.ok(p.uv.y < 0)
+        }
+      }
+    }
     tick(0.16, false)
     const v = lamp.material.map.offset.y
     tick(0.23, false)
