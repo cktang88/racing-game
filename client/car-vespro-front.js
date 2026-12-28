@@ -15,27 +15,10 @@ import {
   steel,
   carbon
 } from './car-curves.js'
-import { shell, blends, deck, join } from './car-vespro-shape.js'
+import { shell, blends, deck, join, inset } from './car-vespro-shape.js'
 
 const { smoothstep } = MathUtils
 const { PI, sin, cos, abs } = Math
-// Remove rectangular cells while retaining the original indices around
-// the opening. Their adjoining fillets and painted seams can then use
-// exactly the same positions and normals as the rest of the body.
-function inset(m, offset, width, front, back, inner, outer) {
-  const panel = m.batches.get('paint')
-  const faces = panel.faces
-  let length = 0
-  for (let i = 0; i < faces.length; i += 3) {
-    const k = faces[i] - offset
-    if (k >= front * width && k < back * width && k % width >= inner && k % width < outer) continue
-    faces[length++] = faces[i]
-    faces[length++] = faces[i + 1]
-    faces[length++] = faces[i + 2]
-  }
-  faces.length = length
-}
-
 function extraction(m, s, detailed, skin) {
   const panel = m.batches.get('paint')
   const { offset, width } = panel.lofts.find(p => p.deck === s)

@@ -14,6 +14,7 @@ import {
   steel,
   carbon
 } from './car-curves.js'
+import { cooler, deflector } from './car-vespro-side.js'
 import { cabin, shell, blends, deck } from './car-vespro-shape.js'
 import { bar, interior, windscreenTrim } from './car-interior.js'
 import { front } from './car-vespro-front.js'
@@ -381,7 +382,7 @@ function fins(m, s, detailed) {
 
 function body(m, s, detailed, skin) {
   cabinGlass(m, s, detailed)
-  sidePanels(m, s, detailed)
+  sidePanels(m, s, detailed, skin)
   mirrors(m, s, detailed)
   front(m, s, detailed, skin)
   tail(m, s, detailed, skin.at(-1))
@@ -407,12 +408,14 @@ export const pack = {
   outlet
 }
 
-function sidePanels(m, s, detailed) {
+function sidePanels(m, s, detailed, skin) {
   const edge = z => section(z, s, shell, m.trike)
   const door = (z, h, out = 0) => {
     const r = edge(z)
     return doorPoint(r, (r.h - h) / (r.h - r.bottom), out)
   }
+  cooler(m, s, detailed, skin, door)
+  deflector(m, s, detailed, door)
   const path = range(detailed ? 26 : 11, -0.982, 0.991)
   const sill = path.map(z => {
     const w = profile(shell, z)[0],
@@ -447,29 +450,29 @@ function sidePanels(m, s, detailed) {
   // The shut line runs over the shoulder, drops through the rolled
   // crease, rounds the rocker, and returns beside the quarter window.
   for (const [z, b] of [
-    [-0.769, -0.839],
-    [0.58, 0.657]
+    [-0.761, -0.821],
+    [0.549, 0.586]
   ]) {
     const w = profile(cabin, z)[2]
-    const top = range(detailed ? 14 : 6, w - 0.007, 0.998)
-    m.patch(
-      'trim',
-      top.map(x =>
-        [-0.003, 0.003].map(d => {
-          const s0 = z + ((b - z) * (x - w)) / (0.998 - w) + d
-          return deck(s, x * edge(s0).w, s0, 0.004)
-        })
-      ),
-      deep
+    const top = [...range(detailed ? 14 : 6, w - 0.007, 0.979), 0.988, 0.996, 0.99997]
+    const ridge = top.map(x =>
+      [-0.003, 0.003].map(d => {
+        const at = mix(z, b, (x - w) / (1 - w)) + d
+        const turn = smoothstep(x, 0.941, 0.99999)
+        const o = deck(s, x * edge(at).w, at, 0.004 * (1 - turn))
+        o[0] += s * 0.007 * turn
+        return o
+      })
     )
+    m.patch('trim', ridge, deep)
     const seam = range(detailed ? 14 : 5)
     m.patch(
       'trim',
       seam.map(t =>
         [-0.003, 0.003].map(d => {
           const at =
-            b + d + Math.sign(z) * 0.036 * sin(t * Math.PI) - smoothstep(t, 0.7, 1) * Math.sign(z) * 0.052
-          return door(at, mix(edge(at).h + 0.038, 0.235, t), 0.006)
+            b + d + Math.sign(z) * 0.024 * sin(t * Math.PI) - smoothstep(t, 0.7, 1) * Math.sign(z) * 0.052
+          return door(at, mix(edge(at).h + 0.0007, 0.235, t), 0.007 + (b > 0 ? 0.003 : 0.002) * sin(t * PI))
         })
       ),
       deep
@@ -477,7 +480,7 @@ function sidePanels(m, s, detailed) {
   }
   m.patch(
     'trim',
-    range(detailed ? 17 : 8, -0.785, 0.61).map(z => [door(z, 0.236, 0.008), door(z, 0.229, 0.008)]),
+    range(detailed ? 17 : 8, -0.769, 0.536).map(z => [door(z, 0.236, 0.008), door(z, 0.229, 0.008)]),
     deep
   )
   const grip = (z, y, d) => door(0.382 + z, 0.671 + y, d)
@@ -496,11 +499,6 @@ function sidePanels(m, s, detailed) {
     )
     m.patch('trim', fuel, deep)
   }
-  const shield = range(10, -0.918, -0.732).map(z => {
-    const h = smoothstep(z, -0.925, -0.721)
-    return [0.008, 0.014].map(x => door(z, 0.35 + 0.032 * h + x, 0.004))
-  })
-  m.patch('trim', shield, silver)
   // Small dry-sump warning plaque and a channel in the leading sill.
   const logo = range(6, -0.704, -0.583)
   m.patch(

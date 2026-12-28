@@ -99,7 +99,8 @@ export function doorPoint({ s, w, z, h, bottom, shape }, v, offset = 0) {
   const depth = shape.doorRelief ?? 1
   const hollow = depth * (0.031 + 0.064 * MathUtils.smoothstep(z, -0.42, 0.76))
   const pull = (0.083 * Math.max(0, 0.55 - bottom)) / 0.4
-  const x = w - v * pull - trough * door * hollow + 0.009 * Math.sin(v * Math.PI * 2)
+  const x =
+    w - v * pull - trough * door * hollow + 0.009 * Math.sin(v * Math.PI * 2) + (shape.flute?.(z, v) ?? 0)
   return [s * (x + offset), mix(h, bottom, v), z]
 }
 

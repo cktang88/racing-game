@@ -20,7 +20,15 @@ export const wheelFinishes = new Map([
   [gold, 4],
   [bronze, 4],
   [alloy, 4],
-  [lock, 5]
+  [lock, 5],
+  // Brushed magnesium and turned highlights on the GT and V8 wheels.
+  // These should still reflect like metal after the player repaints them.
+  [0xa38b69, 4],
+  [0xffefce, 5],
+  [0xc1a273, 4],
+  [0xe2ad4d, 5],
+  [0x34373c, 4],
+  [0x35373d, 4]
 ])
 
 function wheelAtlas(ctx) {

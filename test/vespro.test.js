@@ -222,3 +222,30 @@ test('both centre pipes have open throats and the two brake guides stay in front
     car.userData.dispose()
   }
 })
+
+test('both side scoops reveal the intercooler guide, with continuous paint on each lip', () => {
+  const ray = new Raycaster()
+  for (const full of [true, false]) {
+    const { car, body } = build(full)
+    const opaque = car.userData.cabin.children.filter(o => o.isMesh && !o.material.transparent)
+    for (const s of [-1, 1]) {
+      ray.ray.direction.set(-s, 0, 0)
+      for (const h of [0.516, 0.587, 0.661]) {
+        const z = 0.821 + 0.339 * (h - 0.587)
+        const sample = offset => {
+          ray.ray.origin.set(2 * s, h, z + offset)
+          return ray.intersectObjects(opaque, false)[0]
+        }
+        const ahead = sample(-0.104),
+          behind = sample(0.103)
+        assert.ok(ahead?.object === body && behind?.object === body, [full, h, z, s, 'perimeter'].join(' '))
+        for (const offset of [-0.025, 0, 0.018]) {
+          const scoop = sample(offset)
+          const dx = scoop?.distance - (ahead.distance + behind.distance) * 0.5
+          assert.ok(scoop?.object !== body && dx > 0.003 && dx < 0.235, [full, s, h, z, offset, dx].join(' '))
+        }
+      }
+    }
+    car.userData.dispose()
+  }
+})

@@ -1,4 +1,5 @@
 // Body stations and shared fender-to-bumper joints for Vespro GT.
+import { MathUtils } from 'three'
 import { profile, range, mix, section, doorPoint, deckRail } from './car-curves.js'
 const { abs } = Math
 export const shell = [
@@ -22,7 +23,19 @@ export const shell = [
   [2.137, 1.008, 0.895, 0.941, 0.707],
   [2.254, 0.957, 0.88, 0.89, 0.651]
 ]
-shell.doorRelief = 0.475
+shell.doorRelief = 0.694
+// Crease along the top edge of the door recess. Fade away over both
+// wheel openings and through the intake before the rear shoulder.
+shell.flute = (z, v) => {
+  if (v <= 0 || v >= 0.69 || z <= -1.136 || z >= 0.824) return 0
+  const ramp = MathUtils.smoothstep
+  return (
+    ramp(z, -1.136, -0.883) *
+    (1 - ramp(z, 0.421, 0.824)) *
+    (0.018 * ramp(v, 0, 0.137) * (1 - ramp(v, 0.137, 0.313)) -
+      0.011 * ramp(v, 0.199, 0.315) * (1 - ramp(v, 0.315, 0.69)))
+  )
+}
 
 export const cabin = [
   // The crown sits ahead of the B-pillar. A long unbroken return runs
@@ -93,4 +106,21 @@ export function join(m, last, rows, detailed) {
   for (let i = 0; i < side.length; i++)
     m.stitch(i <= corner ? top + cut + i : door + i - corner, flank + end.length + i)
   m.stitch(top + deck.length - 1, door)
+}
+
+// Remove rectangular cells while retaining the original indices around
+// the opening. Their adjoining fillets and painted seams can then use
+// exactly the same positions and normals as the rest of the body.
+export function inset(m, offset, width, front, back, inner, outer) {
+  const panel = m.batches.get('paint')
+  const faces = panel.faces
+  let length = 0
+  for (let i = 0; i < faces.length; i += 3) {
+    const k = faces[i] - offset
+    if (k >= front * width && k < back * width && k % width >= inner && k % width < outer) continue
+    faces[length++] = faces[i]
+    faces[length++] = faces[i + 1]
+    faces[length++] = faces[i + 2]
+  }
+  faces.length = length
 }
