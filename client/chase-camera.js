@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import { CUT_CENTER } from '../shared/track.js'
+import { JUMP } from '../shared/surfaces.js'
 
 const { sin, cos, exp, atan, atan2, tan, abs, min, max } = Math
 const { clamp, smoothstep, DEG2RAD, RAD2DEG } = MathUtils
@@ -8,24 +9,52 @@ export function chaseCamera(camera, focus) {
   let nitro = 0,
     kick = 0,
     pulse = 0,
-    jolt = 0
+    jolt = 0,
+    age = 0,
+    ahead,
+    azimuth,
+    yawRate = 0,
+    room,
+    speed,
+    cross,
+    riseSpeed,
+    lean = 0
   const driver = new Vector3()
   const rival = new Vector3()
   function reset() {
-    nitro = jolt = kick = pulse = 0
+    nitro = age = jolt = kick = pulse = lean = 0
+    cross = riseSpeed = speed = ahead = room = azimuth = undefined
+    yawRate = 0
   }
   function impact(strength, side) {
-    jolt = max(jolt, 0.54 * strength)
-    pulse = side * strength * 0.26
+    if (strength * 0.54 >= jolt) {
+      jolt = strength * 0.54
+      age = 0
+    }
+    pulse = side * strength * 0.28
   }
-  function aim(track, c, dt, t, ticks, calm, view) {
+  function aim(track, c, dt, _time, ticks, calm, view) {
     const launch = calm || ticks == null ? 0 : 1 - smoothstep(ticks, 0, 64)
     nitro += ((c.boosting ? 1 : 0) - nitro) * (1 - exp(-dt * 8))
-    // Ease into a hit, then let it decay independently of frame rate.
+    // Solve the kick under a decaying impulse over the frame. The same
+    // collision has the same displacement at 30, 60 and 120 Hz. Start the
+    // shake at contact so a hit never begins at a random maximum.
     jolt = max(jolt - dt, 0)
-    kick += (pulse - kick) * (1 - exp(-dt * 32))
-    pulse *= exp(-dt * 10)
+    age += dt
+    const quick = exp(-dt * 32),
+      slow = exp(-dt * 10)
+    kick = kick * quick + pulse * (32 / 22) * (slow - quick)
+    pulse *= slow
     if (calm) reset()
+    // Use the same short response for steering, overspeed and the light
+    // trails. The film reads the eased velocities in the road frame.
+    const follow = 1 - exp(-dt * 22)
+    speed = speed === undefined ? c.v : speed + (c.v - speed) * follow
+    lean += ((calm ? 0 : c.steer) - lean) * follow
+    const ascent = c.air ? (c.vy ?? 0) : c.lift ? c.v * tan(c.tilt || 0) : 0
+    const lateral = c.vx || 0
+    cross = cross === undefined ? lateral : cross + (lateral - cross) * follow
+    riseSpeed = riseSpeed === undefined ? ascent : riseSpeed + (ascent - riseSpeed) * follow
     // Back away from the grid to show the front row and starting lights.
     const distance = view === 'wide' ? 1 : view === 'close' ? -1 : 0
     const h = c.lift || 0
@@ -48,10 +77,11 @@ export function chaseCamera(camera, focus) {
     const low = distance < 0 ? moving : 0
     const rollRoom = calm ? 0 : smoothstep(abs(c.yaw || 0), 0.13, 0.46)
     const swing = chase * (1 - 0.22 * rise - 0.12 * rollRoom - 0.66 * smoothstep(h, 0.12, 2.45))
+    const drive = calm ? 0 : (1 - launch) * smoothstep(c.v, 8, 36)
     const degrees =
       50 +
-      portrait * 18 +
-      (calm ? 2 : c.v * 0.043) +
+      portrait * (18 + 3 * drive) +
+      (calm ? 2 : speed * 0.043) +
       nitro * (5.5 - chase * 2.25 - low * 2.5) +
       distance * 1.6
     const tangent = tan(degrees * DEG2RAD * 0.5) * tight ** 0.76
@@ -85,8 +115,8 @@ export function chaseCamera(camera, focus) {
       distance * (distance > 0 ? 1.32 : 0.42) +
       rise +
       min(1.6, (tight - 1) * 2.5)
-    const shake = jolt * 0.104
-    const sway = kick + shake * sin(t * 87) + (calm ? 0 : c.steer * 0.11)
+    const shake = jolt * 0.095
+    const sway = kick + shake * sin(age * 55) + (calm ? 0 : lean * 0.11)
     const angle = p.heading + clamp(bend * 3.7, -0.09, 0.09)
     const right = cos(angle),
       along = sin(angle)
@@ -103,9 +133,55 @@ export function chaseCamera(camera, focus) {
     }
     const height =
       2.6 - swing * 0.163 + portrait * 0.41 + distance * (distance > 0 ? 0.76 : 0.57) + rise * 1.22
-    const y = p.y + height - back * p.pitch + (0.85 + 0.14 * rise) * h + shake * cos(t * 76)
+    const y = p.y + height - back * p.pitch + (0.85 + 0.14 * rise) * h + shake * sin(age * 43)
     camera.position.set(eyeX + right * slide, y, eyeZ + along * slide)
-    const yaw = angle - atan2(slide - sway * 0.32, back) - x * (0.0105 - 0.004 * portrait)
+    const lane = -x * (0.0105 - 0.004 * portrait)
+    let yaw = angle - atan2(slide - sway * 0.32, back) + lane
+    // Let the eyes lead the car by about half a second at speed. Turn
+    // the lens in place so that bends never swing the boom into signs.
+    // Blend the aim point across both ends of a shortcut with the boom.
+    let pan = 0
+    if (drive > 0) {
+      const station = c.s + 38
+      const point = track.sample(station, 0, c.route)
+      if (c.route && shoulder > 0) {
+        const road = track.sample(station)
+        point.x += (road.x - point.x) * shoulder
+        point.z += (road.z - point.z) * shoulder
+      }
+      const dx = point.x - camera.position.x,
+        dz = point.z - camera.position.z,
+        r = cos(yaw),
+        f = sin(yaw)
+      const offset = atan2(dx * r + dz * f, dx * f - dz * r)
+      // A sideways car already fills more of the frame. Share one soft
+      // limit between the lane, the sideways rear axle and the look ahead.
+      const limit = 0.126 - portrait * 0.05
+      const slip = (c.yaw || 0) * 0.135
+      pan = (limit * Math.tanh((0.36 * offset + lane + slip) / limit) - lane - slip) * drive
+    }
+    ahead = ahead === undefined ? pan : ahead + (pan - ahead) * (1 - exp(-dt * 15))
+    yaw += ahead
+    // Carry turn rate through small kinks without dragging behind a
+    // steady corner. A large position correction starts a clean shot.
+    if (azimuth !== undefined && dt > 0 && !calm) {
+      const expected = azimuth + yawRate * dt
+      const error = atan2(sin(yaw - expected), cos(yaw - expected))
+      const gain = 1 - exp(-dt * 24)
+      if (abs(error) < 0.14) {
+        const correction = clamp(error, -0.03, 0.03) * (1 - gain) ** 2
+        // A delayed turn would drag the tail across the screen on
+        // packet corrections. Orbit around the rear axle by the same
+        // amount, yielding to the guardrail and the contact impulse.
+        const orbit = (1 - smoothstep(abs(x), 3.1, 7.92)) * (1 - smoothstep(jolt, 0, 0.2))
+        const drift = correction * (back - 1.65) * orbit
+        camera.position.x += right * drift
+        camera.position.z += along * drift
+        yaw -= correction
+        yawRate += (error * gain * gain) / dt
+      } else yawRate = 0
+    }
+    azimuth = yaw
     // Hold the rear in the lower part of the frame on crests, ramps,
     // jumps and sharp changes in grade. Leave room beneath the diffuser
     // as the nose pitches up. A low view keeps a lower horizon.
@@ -116,13 +192,24 @@ export function chaseCamera(camera, focus) {
       (distance < 0 ? -0.054 + 0.04 * portrait : 0) +
       rise * (0.067 - 0.048 * portrait)
     const zoom = tangent * 2
-    const room = min(0.018 + 0.082 * h, max(0, tilt) * 0.25)
+    let target = min(0.018 + 0.082 * h, max(0, tilt) * 0.25)
+    // Begin making room as the front tyres climb the deck. Waiting for
+    // lift at the centre of the chassis crops the long tail of a trike.
+    if (drive && !c.air && !c.route) {
+      for (const ramp of track.ramps) {
+        const entry = track.gap(ramp.s - c.s) - JUMP.run
+        if (entry > 10 || entry < -5) continue
+        const edge = abs(ramp.x - c.x) - JUMP.half
+        const approaching = (1 - smoothstep(entry, 0, 10)) * smoothstep(entry, -5, -1)
+        target = max(target, 0.041 * drive * approaching * (1 - smoothstep(edge, 0.08, 1.52)))
+      }
+    }
+    room = room === undefined ? target : room + (target - room) * follow
     const q = frame + launch * 0.016 - nitro * (0.023 - 0.011 * portrait) - room * (1 - 0.67 * portrait)
     const anchor = height - 0.805 - (back - 1.65) * p.pitch - 0.095 * h
     const pitch = atan2(-anchor, back - 1.65) + atan((q - 0.5) * zoom)
     camera.lookAt(camera.position.x + sin(yaw), y + tan(pitch), camera.position.z - cos(yaw))
-    if (!calm)
-      camera.rotateZ(kick * 0.09 + c.steer * (0.011 + 0.021 * smoothstep(abs(c.yaw || 0), 0.09, 0.31)))
+    if (!calm) camera.rotateZ(kick * 0.09 + lean * (0.011 + 0.021 * smoothstep(abs(c.yaw || 0), 0.09, 0.31)))
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     driver.set(p.x, p.y + h + 0.865, p.z).applyMatrix4(camera.matrixWorldInverse)
@@ -143,5 +230,22 @@ export function chaseCamera(camera, focus) {
     // cars passing beside us and the space under a clean jump visible.
     return abs(y) < 1.25 && abs(x) < 1.45 + 0.3 * min(y, 0)
   }
-  return { aim, reset, impact, obscures }
+  return {
+    aim,
+    reset,
+    impact,
+    obscures,
+    get thrust() {
+      return nitro
+    },
+    get lateralSpeed() {
+      return cross
+    },
+    get verticalSpeed() {
+      return riseSpeed
+    },
+    get forwardSpeed() {
+      return speed
+    }
+  }
 }

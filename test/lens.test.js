@@ -162,3 +162,32 @@ test('only visible moving wheel faces receive a tangential exposure, including e
     assert.ok(capture.hubs.every(h => !h.w))
   }
 })
+
+test('the shutter follows road velocity throughout a drift, including a rising deck', () => {
+  const { capture, view, sun, car, rival, race } = fixture()
+  const driver = race.cars[0],
+    track = { id: 'nami' }
+  view.position.set(0, 0, 0)
+  view.rotation.set(0, 0, 0)
+  car.rotation.set(0.19, -0.43, 0.11)
+  car.userData.roadHeading = 0
+  car.userData.roadPitch = 0
+  const motion = { thrust: 0, lateralSpeed: 0, verticalSpeed: 0, forwardSpeed: 50 }
+  const update = () => capture.update(view, sun, car, track, driver, false, [car, rival], race, motion)
+  update()
+  assert.equal(capture.vanishing.x, 0.5)
+  assert.equal(capture.vanishing.y, 0.5)
+  const base = capture.shutter
+  motion.lateralSpeed = -7
+  motion.verticalSpeed = 5
+  motion.thrust = 0.5
+  driver.boosting = true
+  update()
+  const { x, y } = capture.vanishing
+  assert.ok(x < 0.5 && y > 0.5)
+  assert.ok(Math.abs(capture.shutter - base * 1.3) < 1e-9)
+  car.rotation.set(-0.07, 0.21, 0.02)
+  update()
+  assert.equal(capture.vanishing.x, x)
+  assert.equal(capture.vanishing.y, y)
+})

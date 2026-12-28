@@ -178,3 +178,120 @@ test('a full boost keeps the car prominent without reversing the order of the re
     }
   }
 })
+
+test('a portrait camera previews the next bend while holding the car in frame', () => {
+  for (const [track, s, x, metres] of [
+    [TRACKS.nami, 551, -2, 37],
+    [TRACKS.nami, 2591, 0, 38],
+    [TRACKS.caldera, 1309, 0, 41],
+    [TRACKS.lido, 1677, 0, 44]
+  ]) {
+    const c = Object.assign(createRace([], track.id).cars[0], {
+      s,
+      x,
+      v: 65,
+      yaw: 0.16,
+      steer: 0.65,
+      chassis: 'street',
+      aero: 'sport'
+    })
+    const { update, camera, project } = fixture(track, 390 / 844)
+    for (let i = 0; i < 48; i++) update(c)
+    const point = track.sample(s + metres)
+    const next = new Vector3(point.x, point.y + 0.6, point.z).project(camera)
+    assert.ok(Math.abs(next.x) < 0.9, track.id + ' at ' + s)
+    assert.ok(Math.abs(project(0, 0.8, 0).x) < 0.24)
+    for (const side of [-1, 1]) assert.ok(Math.abs(project(side * 1.15, 0.7, 2.3).x) < 0.95)
+  }
+})
+
+test('a hop landing on a steep deck does not snap the horizon', () => {
+  const track = TRACKS.caldera
+  const c = Object.assign(createRace([], track.id).cars[0], {
+    s: 935.85,
+    x: -3.7,
+    v: 59,
+    air: 0.06,
+    lift: 0.61,
+    tilt: -0.07,
+    vy: -9.85
+  })
+  const { update, camera } = fixture(track)
+  for (let i = 0; i < 20; i++) update(c)
+  const before = camera.quaternion.clone()
+  Object.assign(c, { lift: 0.55, tilt: 0.141, air: 0, vy: 0 })
+  update(c)
+  assert.ok(before.angleTo(camera.quaternion) < Math.PI / 180)
+})
+
+test('the same impact has the same displacement after 100 ms at three frame rates', () => {
+  const track = TRACKS.lido
+  const c = Object.assign(createRace([], track.id).cars[0], { s: 480, x: 0, v: 65 })
+  function impact(fps, start) {
+    const { aim, impact, camera } = fixture(track)
+    aim(track, c, 1 / fps, start, 330, false, 'chase')
+    const resting = camera.position.clone()
+    impact(0.95, -1)
+    for (let i = 1; i <= fps / 10; i++) aim(track, c, 1 / fps, start + i / fps, 330, false, 'chase')
+    return camera.position.clone().sub(resting)
+  }
+  const low = impact(30, 2)
+  assert.ok(low.length() > 0.08)
+  assert.ok(low.distanceTo(impact(60, 4)) < 1e-7)
+  assert.ok(low.distanceTo(impact(120, 8)) < 1e-7)
+})
+
+test('a boost and impact cannot bleed into the next spectator shot or reduced motion', () => {
+  const track = TRACKS.nami
+  const c = Object.assign(createRace([], track.id).cars[0], {
+    s: 551,
+    x: -2,
+    v: 65,
+    yaw: 0.29,
+    steer: 1,
+    boosting: true
+  })
+  const a = fixture(track),
+    b = fixture(track)
+  for (let i = 0; i < 60; i++) a.update(c)
+  a.impact(0.8, -1)
+  a.update(c)
+  Object.assign(c, { s: 703, x: 3, v: 44, yaw: 0, steer: 0, boosting: false })
+  a.reset()
+  a.update(c)
+  b.update(c)
+  assert.ok(a.camera.matrixWorld.equals(b.camera.matrixWorld))
+  assert.ok(a.camera.projectionMatrix.equals(b.camera.projectionMatrix))
+  a.impact(0.6, 1)
+  a.update({ ...c, boosting: true, yaw: 0.3, steer: -1 })
+  a.update(c, true)
+  b.update(c, true)
+  assert.ok(a.camera.matrixWorld.equals(b.camera.matrixWorld))
+  assert.ok(a.camera.projectionMatrix.equals(b.camera.projectionMatrix))
+})
+
+test('a corrected pose mid-bend keeps the rear axle stable on a tall phone', () => {
+  const track = TRACKS.nami
+  const car = Object.assign(createRace([], track.id).cars[0], {
+    s: 2561,
+    x: 0,
+    v: 60,
+    yaw: 0,
+    steer: 0,
+    chassis: 'street',
+    aero: 'sport'
+  })
+  const { update, project } = fixture(track, 390 / 844)
+  for (; car.s < 2591; car.s++) update(car)
+  update(car)
+  const plate = () => project(0, 0.72, 2.08).x * 0.5
+  let last = plate()
+  // At 60 m/s the next update advances 1 metre and corrects a 4 m error.
+  for (const step of [5, 1, 1]) {
+    car.s += step
+    update(car)
+    const next = plate()
+    assert.ok(Math.abs(next - last) < 0.02)
+    last = next
+  }
+})

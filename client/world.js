@@ -465,7 +465,7 @@ export function createWorld(canvas, gpu) {
       stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
       paintLight.update(race ? cars : showcase, me?.s ?? paddockSpots[track.id].s)
     }
-    optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race)
+    optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race, chase)
     optics.focusLimit = far
     if (editing) {
       optics.night = optics.desert = 0

@@ -1,7 +1,7 @@
 import { Matrix4, Vector2, Vector3, Vector4 } from 'three'
 
 // All dimensions are in metres. The projection includes the garage camera's
-// off-centre crop. The chase shutter follows the nose of the nearest vehicle,
+// off-centre crop. The chase shutter follows the velocity of the driver,
 // independent of frame rate or packet arrival time.
 export function lens() {
   const axis = new Vector3(),
@@ -82,7 +82,7 @@ export function lens() {
     focusLimit: 0,
     night: 0,
     desert: 0,
-    update(camera, sun, car, track, driver, calm, cars, race) {
+    update(camera, sun, car, track, driver, calm, cars, race, rig) {
       camera.updateMatrixWorld()
       const p = camera.projectionMatrix.elements
       this.projection.set(2 / p[0], 2 / p[5], (p[8] - 1) / p[0], (p[9] - 1) / p[5])
@@ -114,10 +114,31 @@ export function lens() {
         slot.elements[15] = Math.min(1, Math.abs(driver.v - race.cars[i].v) / Math.max(1, driver.v))
       }
       while (index < 7) this.rivalFromView[index++].makeTranslation(0, 0, 1000)
-      axis.set(0, 0, -1).transformDirection(car.matrixWorld).transformDirection(camera.matrixWorldInverse)
+      // During countersteer the body can point across the path of
+      // travel. Use the road tangent and lateral velocity for the
+      // projection, plus the vertical speed relative to the grade.
+      const { roadHeading, roadPitch } = car.userData
+      const thrust = rig?.thrust ?? (driver.boosting ? 1 : 0)
+      if (!calm && roadHeading !== undefined && roadPitch !== undefined && driver.v > 1) {
+        const right = Math.cos(roadHeading),
+          forward = Math.sin(roadHeading),
+          along = driver.v * Math.cos(roadPitch),
+          rise = rig?.verticalSpeed ?? driver.vy ?? 0,
+          drift = rig?.lateralSpeed ?? driver.vx ?? 0
+        axis.set(
+          forward * along + right * drift,
+          driver.v * Math.sin(roadPitch) + rise,
+          -right * along + forward * drift
+        )
+      } else axis.set(0, 0, -1).transformDirection(car.matrixWorld)
+      axis.transformDirection(camera.matrixWorldInverse)
       const z = Math.max(0.45, -axis.z)
       this.vanishing.set(0.5 + (p[0] * axis.x) / (2 * z), 0.5 + (p[5] * axis.y) / (2 * z))
-      if (!calm) this.shutter = Math.min(0.98, Math.max(0, driver.v - 17) * (driver.boosting ? 0.016 : 0.01))
+      if (!calm)
+        this.shutter = Math.min(
+          0.98,
+          Math.max(0, (rig?.forwardSpeed ?? driver.v) - 17) * (0.01 + 0.006 * thrust)
+        )
       if (this.shutter > 0.01) this.wheels(camera, cars)
     }
   }
