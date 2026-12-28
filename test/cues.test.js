@@ -110,7 +110,18 @@ test('cold cache and unavailable recordings leave synthesized timing cues active
 })
 
 test('foreground splices use a short ramp and preserve the end of each sampled cut', async () => {
-  for (const event of ['jump', 'hop', 'drift', 'shield', 'lap', 'pickup', 'finish']) {
+  for (const event of [
+    'jump',
+    'hop',
+    'drift',
+    'shield',
+    'lap',
+    'pickup',
+    'passive',
+    'trait',
+    'parry',
+    'finish'
+  ]) {
     const ctx = context()
     const bank = cueBank(ctx, {}, load)
     await bank.ready

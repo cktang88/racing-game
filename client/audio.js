@@ -18,7 +18,12 @@ const accents = {
   go: 0.92,
   countdown: 0.92,
   finish: 0.48,
-  pickup: 0.65,
+  pickup: 0.79,
+  trait: 0.59,
+  passive: 0.71,
+  blocked: 0.69,
+  parry: 0.76,
+  confirm: 0.65,
   shield: 0.74,
   lap: 0.89,
   jump: 0.47,
@@ -140,6 +145,18 @@ export function createAudio() {
       case 'confirm':
         sweep('noise', 3000, 1500, 0.14, 0.38)
         sweep('sine', 1040, 650, 0.12, 0.23)
+        break
+      case 'blocked':
+        sweep('triangle', 790, 180, 0.19, 0.23)
+        sweep('noise', 2400, 540, 0.21, 0.28)
+        break
+      case 'parry':
+        sweep('noise', 3800, 620, 0.17, 0.29)
+        sweep('triangle', 370, 1750, 0.37, 0.29, 0.036)
+        break
+      case 'passive':
+        sweep('triangle', 440, 1280, 0.19, 0.17)
+        sweep('noise', 810, 2800, 0.22, 0.28)
         break
       case 'pickup':
         sweep('sine', 620, 2350, 0.24, 0.32)

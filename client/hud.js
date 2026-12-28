@@ -1,25 +1,11 @@
 import { trackFor } from '../shared/track.js'
-import { TUNE } from '../shared/tuning.js'
 import { GRID, ITEMS, LAPS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import { itemIcon } from './pickups.js'
 import { dial, revCounter } from './instruments.js'
 import { rearHUD } from './rear-hud.js'
 import './hud.css'
-const instruction = {
-  bolt: 'Lock on',
-  mine: 'Trap behind',
-  shield: `Parry · ${TUNE.shield} s`,
-  turbo: `Boost · ${TUNE.turbo} s`,
-  volley: 'Triple shot',
-  pulse: `Repel · ${TUNE.pulse} m`,
-  slick: 'Spill behind',
-  hop: 'Jump + boost',
-  siphon: 'Steal boost',
-  phase: 'Ghost · 2.7 s',
-  wave: 'Fire back',
-  cell: `+${TUNE.cell} boost`
-}
+import { ignition, instructions, itemCue, opportunity, powerCue, seconds } from './race-cues.js'
 const pad = n => String(n).padStart(2, '0')
 
 function clock(time) {
@@ -87,7 +73,7 @@ function speedLines() {
   </svg>`
 }
 
-export function createHUD(root) {
+export function createHUD(root, sound) {
   root.innerHTML = `<div class="race-hud">
     ${speedLines()}
     <i class="rh-flank" data-part="nearLeft" aria-hidden="true" hidden></i>
@@ -103,10 +89,10 @@ export function createHUD(root) {
       </div>
     </div>
     <div data-part="item" class="rh-item" hidden>
-      <span data-part="itemIcon"></span><div class="rh-item-copy" aria-live="polite" aria-atomic="true"><span data-part="itemName"></span><small data-part="instruction"></small></div><kbd data-part="itemKey">E</kbd>
+      <span data-part="itemIcon"></span><div class="rh-item-copy"><span data-part="itemName" aria-live="polite" aria-atomic="true"></span><small data-part="instruction"></small></div><kbd data-part="itemKey">E</kbd>
     </div>
     <div class="rh-count" data-part="count"></div>
-    <div class="rh-notice" aria-live="polite"><span data-part="notice"></span></div>
+    <div class="rh-notice" aria-live="polite" aria-atomic="true"><span data-part="notice"></span></div>
     <div class="rh-left">
       <div data-part="split" class="rh-split" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21h-5v-9H9l4 4-3 3L0 9l10-9 3 3-4 4h12Z"/></svg>
@@ -115,7 +101,7 @@ export function createHUD(root) {
       <div data-part="map"></div>
       <div class="rh-passive" data-part="passive">
         <b data-part="ability"></b>
-        <span data-part="power"></span>
+        <div><span data-part="power"></span><small data-part="effect"></small></div>
         <i data-part="ready"></i>
       </div>
     </div>
@@ -124,9 +110,9 @@ export function createHUD(root) {
       <div class="rh-speed">
         ${dial()}
         <b data-part="gear" aria-label="Gear"></b>
-        <span data-part="speed"></span><small>km/h</small>
+        <span data-part="speed"></span><small>km/h</small><em data-part="free" hidden></em>
       </div>
-      <div class="rh-meter"><div data-part="bar"></div></div>
+      <div class="rh-meter" style="--ignite:${ignition}%"><div class="rh-bank"><div data-part="bar"></div></div></div>
       <div class="rh-boost"><kbd data-part="boostKey">Shift</kbd><b data-part="boostAction">Boost</b><span data-part="energy"></span></div>
     </div>
   </div>`
@@ -139,7 +125,17 @@ export function createHUD(root) {
   const hud = root.querySelector('.race-hud')
   const rear = rearHUD(hud)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
-  let hideNotice, power, item
+  const trait = powerCue()
+  let hideNotice,
+    power,
+    item,
+    scanned,
+    caught,
+    announced = 0,
+    priority = 0
+  let lastPower = -Infinity,
+    waveTime,
+    waveHits
   const touchMode = matchMedia('(pointer: coarse)')
   let controllerHints = false,
     tapHint = false
@@ -229,37 +225,64 @@ export function createHUD(root) {
       pulse(ui.count, 1.28, 320)
     }
 
-    if (item !== me.item) {
+    // Rapid use and re-collection can leave the same item on two
+    // consecutive snapshots. Re-arm its catch even when the id matches.
+    if (item !== me.item || caught) {
+      caught = false
       item = me.item
+      scanned = undefined
       touch?.toggleAttribute('data-loaded', !!item)
       ui.item.hidden = !item
       if (item) {
         ui.itemIcon.innerHTML = itemIcon(item)
         set(ui.itemName, ITEMS[item].name)
-        set(ui.instruction, instruction[item])
         ui.item.style.setProperty('--item', ITEMS[item].color)
-        if (ui.notice.textContent === ITEMS[item].name) message('')
-        pulse(ui.itemIcon, 1.24)
+        touch?.style.setProperty('--item', ITEMS[item].color)
+        touch?.style.setProperty('--token', `url('/items/${item}.webp')`)
+        pulse(ui.itemIcon, 1.32, 360)
+        pulse(ui.itemKey, 1.35, 340)
       }
+    }
+    if (item && scanned !== Math.floor(race.time * 10)) {
+      scanned = Math.floor(race.time * 10)
+      const target = opportunity(me, race, current)
+      ui.item.classList.toggle('rh-aim', !!target)
+      set(ui.instruction, target || instructions[item])
     }
     if (power !== me.power) {
       power = me.power
-      ui.ability.innerHTML = icon(power)
-      set(ui.power, POWERS[power].name)
+      ui.ability.innerHTML = icon(POWERS[power] ? power : 'tune')
+      set(ui.power, POWERS[power]?.name || 'Power')
     }
-    ui.passive.classList.toggle('rh-active', me.active)
-    // These three abilities charge according to their authoritative meter.
-    const stored =
-      power === 'clean' ? me.meter / 4 : power === 'sling' ? me.meter : power === 'aegis' ? me.meter * 0.5 : 0
-    ui.ready.style.transform = 'scaleX(' + (me.active ? 1 : stored) + ')'
+    const ability = trait.update(me, race.time, !count)
+    ui.passive.classList.toggle('rh-active', ability.active)
+    set(ui.effect, ability.label)
+    ui.ready.style.transform = 'scaleX(' + ability.fraction + ')'
+    if (ability.cue) {
+      pulse(ui.passive, 1.12, 310)
+      sound?.('passive')
+      if (race.time - lastPower > 10 || power === 'sling') {
+        message(ability.notice, ui.power.textContent, null, 2)
+        lastPower = race.time
+      }
+    }
+
+    const free = me.turbo > 1e-6
+    if (ui.free.hidden === free) {
+      ui.free.hidden = !free
+      hud.classList.toggle('rh-free', free)
+    }
+    if (free) set(ui.free, 'Free boost ' + seconds(me.turbo))
+    const low = !free && !me.boosting && me.boost < ignition
+    hud.classList.toggle('rh-low', low)
     revs.update(me, race.time, ui)
     hud.classList.toggle('rh-boosting', me.boosting)
     set(ui.speed, Math.round(me.v * 3.6))
-    set(ui.energy, Math.round(me.boost) + '%')
+    set(ui.energy, Math.floor(me.boost) + '%')
     ui.bar.style.transform = 'scaleX(' + me.boost / 100 + ')'
 
     const status = me.phase
-      ? 'Phase ' + me.phase.toFixed(1) + 's'
+      ? 'Phase ' + seconds(me.phase)
       : me.oil
         ? 'Oil slick'
         : me.hit
@@ -277,9 +300,9 @@ export function createHUD(root) {
                     ? 'Drift charged'
                     : 'Drifting'
                   : me.shield
-                    ? 'Shield ' + me.shield.toFixed(1) + 's'
-                    : me.turbo
-                      ? 'Turbo'
+                    ? 'Shield ' + seconds(me.shield)
+                    : low
+                      ? 'Ready at ' + ignition + '%'
                       : me.drafting || me.wake > 1
                         ? 'Slipstream'
                         : ''
@@ -299,19 +322,61 @@ export function createHUD(root) {
     updateMap(race, me)
   }
 
-  function message(text) {
+  function message(text, source, color, weight = 1) {
+    // Keep a hit visible through a Bullseye reward or a drift on the
+    // same frame. Never queue stale notifications.
+    const now = performance.now()
+    if (text && weight < priority && now - announced < 690) return
+    priority = weight
+    announced = now
     clearTimeout(hideNotice)
-    set(ui.notice, text)
+    ui.notice.textContent = ''
+    ui.notice.style.setProperty('--notice', color || 'var(--race-cyan)')
     if (text) {
-      pulse(ui.notice, 0.85)
-      hideNotice = setTimeout(() => set(ui.notice, ''), 1250)
+      if (source) {
+        const title = document.createElement('b')
+        title.textContent = source
+        ui.notice.append(title)
+      }
+      const result = document.createElement('strong')
+      result.textContent = text
+      ui.notice.append(result)
+      pulse(ui.notice, 0.87)
+      hideNotice = setTimeout(() => {
+        ui.notice.textContent = ''
+      }, 1320)
     }
+  }
+
+  function action(event, rival, attacker) {
+    if (event.type === 'pickup') {
+      caught = true
+      return
+    }
+    if (event.type === 'power') {
+      trait.award(event)
+      pulse(ui.passive, 1.12, 310)
+    }
+    // An area pulse can connect with several cars on one server tick.
+    // A block on the same tick must not obscure a confirmed hit.
+    const pulseHit = rival && event.item === 'pulse' && event.type === 'hit'
+    if (pulseHit) {
+      waveHits = waveTime === event.time ? waveHits + 1 : 1
+      waveTime = event.time
+    }
+    const details = itemCue(event, rival, pulseHit ? waveHits : 1, attacker)
+    if (details) message(details.text, details.source, details.color, details.priority)
   }
 
   function reset() {
     hud.hidden = true
     message('')
     power = item = undefined
+    trait.reset()
+    waveTime = lastPower = -Infinity
+    waveHits = 0
+    caught = false
+    ui.free.hidden = true
     mapTime = -1
     revs.reset()
     rear.reset()
@@ -319,7 +384,7 @@ export function createHUD(root) {
     ui.item.hidden = true
     set(ui.count, '')
     set(ui.status, '')
-    hud.classList.remove('rh-boosting')
+    hud.classList.remove('rh-boosting', 'rh-low', 'rh-free')
   }
   reset()
   function boostLabel(caption, toggle = false, held = false) {
@@ -331,5 +396,5 @@ export function createHUD(root) {
     if (toggle) boost.setAttribute('aria-pressed', String(held))
     else boost.removeAttribute('aria-pressed')
   }
-  return { update, message, reset, boostLabel }
+  return { update, message, reset, boostLabel, action }
 }

@@ -20,8 +20,7 @@ import { racePrediction } from './prediction.js'
 import { garageControls } from './garage.js'
 import { gridPreview } from './grid-preview.js'
 import { readBuild } from './builds.js'
-import { powerFor, POWERS } from '../shared/powers.js'
-import { ITEMS } from '../shared/sim.js'
+import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
 import { readRecords, recordResult } from './records.js'
@@ -91,7 +90,7 @@ let predictField,
   timer,
   unlocked = false
 const audio = createAudio(),
-  hud = createHUD($('hud'))
+  hud = createHUD($('hud'), audio.play)
 const threat = createThreat($('hud'))
 const score = createScore()
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
@@ -303,15 +302,17 @@ function soundEvent(event) {
     event,
     race.cars.find(c => c.id === event.car)
   )
-  if (event.attacker === id && event.type === 'hit') {
-    hud.message('Hit ' + race.cars.find(c => c.id === event.car).name)
-    audio.play('confirm')
+  if (event.attacker === id && (event.type === 'hit' || event.type === 'block')) {
+    hud.action(event, race.cars.find(c => c.id === event.car)?.name || 'Rival')
+    audio.play(event.type === 'hit' ? 'confirm' : 'blocked')
   }
   if (event.car !== id) return
+  const attacker = event.attacker && race.cars.find(c => c.id === event.attacker)?.name
+  hud.action(event, null, attacker)
   const sounds = {
     pickup: 'pickup',
     hit: 'impact',
-    block: 'shield',
+    block: 'parry',
     use: event.item,
     power: 'trait',
     pad: 'pad',
@@ -325,19 +326,16 @@ function soundEvent(event) {
     pad.rumble(0.64, 155)
   }
   if (event.type === 'pad' || event.type === 'drift') pad.rumble(0.24, 90)
+  if (event.type === 'pickup') pad.rumble(0.18, 55)
+  if (event.type === 'use') pad.rumble(0.32, 72)
   const text = {
-    hit: (ITEMS[event.item]?.name ?? 'Weapon') + ' hit',
-    power: POWERS[event.item]?.name,
-    block: (ITEMS[event.item]?.name ?? 'Attack') + ' blocked',
     pad: 'Boost strip',
     jump: 'Air boost',
     lap: 'Final lap',
     drift: 'Drift boost',
-    split: trackFor(race.track).branch(event.s ?? me.s)?.name || 'Shortcut',
-    pickup: ITEMS[event.item]?.name,
-    use: ITEMS[event.item]?.name
+    split: trackFor(race.track).branch(event.s ?? me.s)?.name || 'Shortcut'
   }
-  if (text[event.type]) hud.message(text[event.type])
+  if (text[event.type]) hud.message(text[event.type], null, null, event.type === 'lap' ? 6 : 1)
 }
 
 function openGrid(data) {

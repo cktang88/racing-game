@@ -77,9 +77,13 @@ const dips = {
   jump: [0.66, 0.14],
   drift: [0.7, 0.105],
   hop: [0.7, 0.16],
-  pickup: [0.74, 0.093],
+  pickup: [0.64, 0.114],
+  passive: [0.79, 0.094],
+  trait: [0.72, 0.12],
+  parry: [0.66, 0.13],
+  blocked: [0.81, 0.093],
   shield: [0.68, 0.13],
-  confirm: [0.81, 0.075]
+  confirm: [0.72, 0.084]
 }
 
 // A truck-width shaft at 308–392 m on the Red Vein route. The first

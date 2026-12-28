@@ -214,6 +214,7 @@ function displays() {
   const errors = []
   const el = part => document.querySelector('[data-part=' + part + ']')
   const value = part => el(part).textContent
+  const original = { ...me }
   const draw = changes => {
     Object.assign(me, changes)
     hud.update(race, me, 234)
@@ -257,6 +258,30 @@ function displays() {
   if (value('status') !== 'Impact') errors.push('impact')
   draw({ crash: 0, item: 'bolt' })
   if (!document.querySelector('#touch[data-loaded]')) errors.push('pickup loaded')
+  hud.message('')
+  draw({ item: 'shield', turbo: 2.54, drifting: true, driftTime: 0.7 })
+  if (value('status') !== 'Drift charged' || el('free').hidden || !value('free').includes('2.6 s'))
+    errors.push('free boost hidden while drifting')
+  hud.action({ type: 'use', item: 'shield' })
+  if (!value('notice').includes('Block to boost')) errors.push('shield cue')
+  hud.action({ type: 'block', item: 'bolt' })
+  if (!value('notice').includes('Parry boost')) errors.push('parry cue')
+  hud.action({ type: 'hit', item: 'pulse', time: 101 }, 'Kira')
+  hud.action({ type: 'hit', item: 'pulse', time: 101 }, 'Kai')
+  hud.action({ type: 'power', item: 'sting', gain: 5 })
+  hud.message('Drift boost')
+  if (!value('notice').includes('Hit 2 rivals')) errors.push('multi-hit reward overwritten')
+  draw({ turbo: 0, drifting: false, boost: 0, boosting: false, shield: 0 })
+  if (!el('free').hidden || !value('status').startsWith('Ready at')) errors.push('spent tank')
+  draw({ power: 'pack', active: false })
+  const idle = value('effect')
+  draw({ active: true })
+  if (!idle || !value('effect').includes('km/h') || !el('passive').classList.contains('rh-active'))
+    errors.push('proximity effect')
+  hud.reset()
+  if (!el('item').hidden || value('notice') || document.querySelector('#touch[data-loaded]'))
+    errors.push('stale rewards')
+  Object.assign(me, original)
   return errors
 }
 

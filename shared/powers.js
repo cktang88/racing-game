@@ -1,33 +1,36 @@
-// The factory settings match the three original cars. Drivers can equip
-// one trait on any build. The server computes every proximity and pass.
+// Any driver can swap their factory trait for a different one.
+// The server computes proximity and verifies passes.
 import { TUNE, burst } from './tuning.js'
-import { MODELS } from './models.js'
+import { CARS, MODELS } from './models.js'
 export { MODELS }
 export const POWERS = {
   pack: { name: 'Pack Leader', description: 'Gain speed within 12 m of a rival.', group: 'Pack' },
   pursuit: { name: 'Pursuit', description: 'Recharge faster when 8 m off the lead.', group: 'Pack' },
-  flow: { name: 'Flow', description: 'Get longer boosts from drifting.', group: 'Line' },
+  flow: { name: 'Flow', description: 'Drift for longer boosts and more charge.', group: 'Line' },
   vault: { name: 'Skyhook', description: 'Land a ramp jump for an extra burst.', group: 'Line' },
   trail: { name: 'Mudlark', description: 'Keep grip on rough patches and boost out.', group: 'Line' },
-  relay: { name: 'Live Wire', description: 'Recharge near rivals using boost.', group: 'Pack' },
-  apex: { name: 'Apex', description: 'Gain speed on the inside of bends.', group: 'Line' },
+  relay: { name: 'Live Wire', description: 'Get closer to boosting rivals for more charge.', group: 'Pack' },
+  apex: { name: 'Apex', description: 'Hold the inside line for speed and charge.', group: 'Line' },
   pass: { name: 'Leapfrog', description: 'Boost after passing a new rival each lap.', group: 'Pack' },
   rebound: { name: 'Ricochet', description: 'Spring back after a hit or a hard crash.', group: 'Contact' },
   magnet: { name: 'Lodestone', description: 'Attract pickups and gain charge from them.', group: 'Contact' },
-  mimic: { name: 'Copycat', description: 'Copy a nearby item use into an empty slot.', group: 'Contact' },
+  mimic: { name: 'Copycat', description: 'Copy nearby items into a free slot and charge.', group: 'Contact' },
   clean: { name: 'Tempo', description: 'Gain speed after four clean seconds.', group: 'Line' },
   sling: { name: 'Slingshot', description: 'Draft for a second, then pull out to boost.', group: 'Pack' },
-  aegis: { name: 'Sentinel', description: 'Raise a shield every second pickup.', group: 'Contact' },
+  aegis: { name: 'Sentinel', description: 'Gain a shield and charge every second pickup.', group: 'Contact' },
   sting: { name: 'Bullseye', description: 'Land an attack for a boost and charge.', group: 'Contact' }
 }
 
 export function modelFor(player) {
   return MODELS.includes(player.model) ? player.model : MODELS.includes(player.power) ? player.power : 'pack'
 }
+export function factoryPower(model) {
+  return CARS[model]?.factory ?? model
+}
 export function powerFor(player) {
   return typeof player.power === 'string' && Object.hasOwn(POWERS, player.power)
     ? player.power
-    : modelFor(player)
+    : factoryPower(modelFor(player))
 }
 
 export function recordEvent(race, type, car, item, attacker) {
@@ -47,27 +50,29 @@ function gain(car, n) {
   return actual
 }
 
-function trigger(car, seconds, lockout, notify, gain) {
+// Reward each timed trigger once, including when several targets are hit.
+// Show the amount that fits after accounting for existing charge and thrust.
+const lodestone = { seconds: 0.68, cooldown: 0.6, charge: TUNE.magnet }
+function trigger(car, notify, reward = TUNE[car.power]) {
   if (car.powerCooldown > 0 || car.finish !== null) return false
-  car.powerTimer = seconds
-  car.powerCooldown = lockout
+  car.powerTimer = reward.seconds
+  car.powerCooldown = reward.cooldown
   car.active = true
+  const before = car.turbo
+  if (reward.burst) burst(car, reward.seconds)
+  const actual = gain(car, reward.charge)
   if (notify) {
-    const event = { type: 'power', item: car.power }
-    if (gain !== undefined) event.gain = gain
+    const event = { type: 'power', item: car.power, gain: actual }
+    if (reward.burst) event.burst = car.turbo - before
     notify(car, event)
   }
   return true
-}
-function thrust(car, seconds, charge = 0) {
-  burst(car, seconds)
-  gain(car, charge)
 }
 
 export function surroundings(car, rivals, leader, track, dt, notify) {
   const scale = car.route ? track.sample(car.s, 0, car.route).rate : 1
   let near = false,
-    live = false
+    live = 0
   car.drafting = false
   car.wake = 0
   const lap = Math.max(0, Math.floor(car.s / track.length))
@@ -89,7 +94,7 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
         car.stats.passes++
         if (car.power === 'pass' && !(car.passed & flag) && car.v > 28) {
           car.passed |= flag
-          if (trigger(car, 1.68, 2.6, notify)) thrust(car, 1.68, 11)
+          trigger(car, notify)
         }
       }
     }
@@ -98,7 +103,7 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
       dx = Math.abs(other.x - car.x)
     const d2 = ds * ds + dx * dx
     if (d2 < 12 * 12) near = true
-    if (d2 < 19 * 19 && other.boosting) live = true
+    if (d2 < 19 * 19 && other.boosting) live = Math.max(live, 1 - d2 / (19 * 19))
     // Tuck in behind a moving car to recharge. There is no
     // tow from an empty lane or a car passing on a jump.
     if (car.v > 14 && other.v > 16 && ds > 4 && ds < 66 && Math.abs(car.lift - other.lift) < 1.1) {
@@ -113,11 +118,15 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
   }
   if (car.power === 'pack') car.active = near
   if (car.power === 'pursuit') car.active = leader - car.s > 8
-  if (car.power === 'relay') car.active = live
+  if (car.power === 'relay') {
+    // Only the closest boosting rival counts. A closer line means more charge.
+    car.active = live > 0
+    car.meter = live
+  }
   if (car.power === 'sling') {
     if (car.drafting && !car.hit && !car.braking) car.meter = Math.min(1, car.meter + dt)
     else {
-      if (car.meter >= 1 && car.v > 32 && !car.hit && trigger(car, 2.1, 3.4, notify)) thrust(car, 2.1)
+      if (car.meter >= 1 && car.v > 32 && !car.hit) trigger(car, notify)
       car.meter = 0
     }
   }
@@ -137,25 +146,30 @@ export function drivingTrait(car, k, dt, notify) {
       car.active = car.drifting
       return 0
     case 'relay':
-      return car.active ? 0.9 : 0
+      return 0
     case 'apex':
       car.active = clean && !car.air && car.v > 24 && car.x * k > 0.024
+      if (car.active) gain(car, TUNE.apexCharge * dt)
       return car.active ? TUNE.apex : 0
     case 'clean':
-      car.meter = clean && !car.muddy && car.v > 32 ? Math.min(4, car.meter + dt) : 0
+      // A hit or loose patch interrupts the bonus and drains progress.
+      // A rail, hard crash or brake application ends the run.
+      if (clean && !car.muddy && car.v > 32) car.meter = Math.min(4, car.meter + dt)
+      else if (car.braking || car.railTime || car.crash || car.v <= 32) car.meter = 0
+      else car.meter = Math.max(0, car.meter - dt * 3)
       car.active = car.meter === 4
       return car.active ? TUNE.clean : 0
     case 'rebound':
       if (car.crash || car.hit) car.meter = 1
       else if (car.meter) {
-        if (trigger(car, 1.72, 5.8, notify)) thrust(car, 1.72, 12)
+        trigger(car, notify)
         car.meter = 0
       }
       break
     case 'trail':
       if (car.muddy && car.v > 28) car.meter += dt
       else {
-        if (car.meter > 0.11 && trigger(car, 1.65, 2.2, notify)) thrust(car, 1.65, 9)
+        if (car.meter > 0.11) trigger(car, notify)
         car.meter = 0
       }
       car.active = car.muddy || car.powerTimer > 0
@@ -166,27 +180,24 @@ export function drivingTrait(car, k, dt, notify) {
 }
 
 export function onLanding(car, notify) {
-  if (car.power === 'vault' && car.rampFlight && trigger(car, 1.95, 2, notify)) thrust(car, 1.95, 12)
-  if (car.hopFlight) thrust(car, TUNE.hop)
+  if (car.power === 'vault' && car.rampFlight) trigger(car, notify)
+  if (car.hopFlight) burst(car, TUNE.hop)
   car.rampFlight = false
   car.hopFlight = false
 }
 export function onPickup(car, notify) {
   car.stats.pickups++
-  if (car.power === 'magnet') {
-    const actual = gain(car, TUNE.magnet)
-    trigger(car, 0.68, 0.6, notify, actual)
-  }
+  if (car.power === 'magnet') trigger(car, notify, lodestone)
   if (car.power === 'aegis') {
     car.meter = 1 - car.meter
-    if (!car.meter && trigger(car, 4, 1, notify)) car.shield = Math.max(car.shield, 4)
+    if (!car.meter && trigger(car, notify)) car.shield = Math.max(car.shield, TUNE.aegis.seconds)
   }
 }
 
 export function onAttack(attacker, notify) {
   if (!attacker || attacker.finish !== null) return
   attacker.stats.hits++
-  if (attacker.power === 'sting' && trigger(attacker, 1.95, 2.25, notify)) thrust(attacker, 1.95, 12)
+  if (attacker.power === 'sting') trigger(attacker, notify)
 }
 
 export function onUse(race, car, item, notify, track) {
@@ -205,7 +216,7 @@ export function onUse(race, car, item, notify, track) {
     )
       continue
     const ds = track.gap(rival.s - car.s) * (car.route ? track.sample(car.s, 0, car.route).rate : 1)
-    if (ds * ds + (rival.x - car.x) ** 2 <= 20 ** 2 && trigger(rival, 1.7, 4.5, notify)) {
+    if (ds * ds + (rival.x - car.x) ** 2 <= 20 ** 2 && trigger(rival, notify)) {
       rival.item = item
       rival.borrowed = true
       recordEvent(race, 'pickup', rival, item)

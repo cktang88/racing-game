@@ -42,10 +42,18 @@ export const layers = {
     ['flutter', 0.49, 1.3]
   ],
   confirm: [
-    ['pin', 0.45, 1.22],
-    ['arc', 0.22, 1.69]
+    ['pin', 0.55, 1.22],
+    ['arc', 0.31, 1.69]
   ],
-  pickup: [['catch', 0.48, 1.18]],
+  blocked: [
+    ['pin', 0.4, 0.76],
+    ['arc', 0.27, 0.9, 0.022]
+  ],
+  parry: [
+    ['arc', 0.37, 1.46],
+    ['halo', 0.51, 1.09, 0.032]
+  ],
+  pickup: [['catch', 0.54, 1.18]],
   shield: [
     ['halo', 0.56, 0.88],
     ['arc', 0.24, 1.3, 0.031]
@@ -92,7 +100,11 @@ export const layers = {
     ['combustion', 0.43, 1.08],
     ['reverse', 0.46, 1.01]
   ],
-  trait: [['halo', 0.32, 1.66]],
+  trait: [['halo', 0.4, 1.66]],
+  passive: [
+    ['pin', 0.32, 1.34],
+    ['halo', 0.37, 1.92, 0.024]
+  ],
   bolt: [
     ['arc', 0.43, 1.08],
     ['spit', 0.39, 1.15, 0.015]
@@ -126,6 +138,9 @@ const transients = {
   shield: { halo: [0.118, 1.36] },
   lap: { air: [0.105, 1.12], halo: [0.11, 1] },
   pickup: { catch: [0.014, 1.36] },
+  trait: { halo: [0.112, 1.29] },
+  passive: { halo: [0.112, 1.2] },
+  parry: { halo: [0.107, 1.28] },
   finish: { stands: [0.074, 1] }
 }
 

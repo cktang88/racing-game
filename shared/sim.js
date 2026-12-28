@@ -202,7 +202,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
     ? car.power === 'pursuit'
       ? TUNE.pursuit
       : car.power === 'relay'
-        ? TUNE.relay
+        ? car.meter * TUNE.relay
         : 0
     : 0
   const wake = car.wake || 0
