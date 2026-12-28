@@ -389,7 +389,10 @@ export function rivalInput(race, car, i, track, end) {
   // A rematch lets drivers try different lines and reserve their boost
   // for a different section. Keep the grid launch stable. The offsets
   // are fixed before the lights and never depend on running order.
-  const plan = car.s > 90 ? ((race.plan ?? 0) * (2 * i + 1)) % 8 : 0
+  // Tour opens with the two early rear-group boost windows staggered,
+  // so a first drive sees more passing while the controls are unfamiliar.
+  const heat = (race.plan ?? 0) + (skill === 0 ? 2 : 0)
+  const plan = car.s > 90 ? (heat * (2 * i + 1)) % 8 : 0
   const clock = time * 0.8 + i + (plan * Math.PI) / 4
   // A slow lane correction leaves natural openings. Better drivers
   // hold a tighter line through the same bend.

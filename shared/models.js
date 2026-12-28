@@ -44,6 +44,7 @@ export const CARS = {
     cruise: 48.86,
     brake: 47,
     pull: 20.8,
+    overdrive: 3.12,
     tank: 4.1,
     grip: 1.12,
     corner: 0.45,
