@@ -332,3 +332,74 @@ test('a late crash correction within three metres of the visible pose avoids a r
   update(race, me, stale, {}, DT, 3.05, 0, 0)
   close(other.s, stale.cars[1].s)
 })
+
+test('a sender pause and a queued early frame do not rewind the race or cause a second freeze', () => {
+  const truth = raceAt(),
+    keys = { gas: true, steer: 0 },
+    packets = []
+  truth.cars[0].v = 71
+  truth.cars[0].rank = 2
+  truth.cars[1].rank = 1
+  truth.cars[0].turbo = 2
+  for (let tick = 0; tick <= 54; tick++) {
+    if (tick) stepRace(truth, { local: keys, rival: keys })
+    if (tick % 3 === 0) packets.push(frameFor(truth, 600 + tick))
+  }
+  // The server holds 250 ms before sending, makes up 150 ms and sends
+  // four frames together. Sometimes the first frame reaches the UI one
+  // paint before the worker can post the latest on acknowledgement.
+  for (const queued of [false, true]) {
+    const race = raceAt(),
+      me = race.cars[0],
+      update = racePrediction()
+    let lastTime = 0
+    for (let tick = 0; tick <= 60; tick++) {
+      const next = tick < 18 ? 0 : queued && tick === 18 ? 1 : Math.floor((tick - 6) / 3)
+      const packet = packets[next]
+      const sent = next ? Math.max(18, next * 3 + 6) : 0
+      const s = me.s
+      update(race, me, packet, keys, DT, 4 + tick * DT, (tick - sent) * DT, 120)
+      assert.ok(race.time >= lastTime)
+      assert.equal(me.rank, packet.cars[0].rank)
+      lastTime = race.time
+      if (tick < 18) continue
+      assert.ok(me.s >= s, 'oldest catch-up packet moved the camera backwards')
+      assert.ok(me.s - s < 3.7, 'camera jumped several frames at once')
+      if (tick > 21) assert.ok(me.s - s > 0.5, 'second freeze')
+    }
+    const expected = truth.cars[0].s + truth.cars[0].v * 0.06
+    assert.ok(Math.abs(me.s - expected) < 0.5)
+  }
+})
+
+test('a post-stall pass, gate and finish use the full fresh forecast and exact classification', () => {
+  const keys = { gas: true, steer: 1 }
+  for (const change of ['pass', 'gate', 'finish', 'battle', 'lapping']) {
+    const race = raceAt(),
+      [me, rival] = race.cars,
+      update = racePrediction()
+    Object.assign(me, { v: 71, rank: 2 })
+    rival.rank = 1
+    const packet = frameFor(race, 60)
+    for (let i = 0; i < 18; i++) update(race, me, packet, keys, DT, 6 + i * DT, i * DT, 120)
+    const before = me.s
+    const fresh = frameFor(raceAt(), 72)
+    const [a, b] = fresh.cars
+    Object.assign(a, { rank: 2, v: 71, s: before + 6 })
+    Object.assign(b, { rank: 1, v: 69, s: a.s + 27 })
+    if (change === 'pass') {
+      a.rank = 1
+      b.rank = 2
+      b.s = a.s - 20
+    } else if (change === 'finish') a.finish = 1.2
+    else if (change === 'gate') a.gateGuard = b.gateGuard = 2.5
+    else Object.assign(b, { s: a.s + (change === 'lapping' ? TRACKS.lido.length : 0) + 0.6, x: 5 })
+    const truth = raceAt()
+    racePrediction()(truth, truth.cars[0], fresh, keys, DT, 6.3, 0, 120)
+    update(race, me, fresh, keys, DT, 6.3, 0, 120)
+    close(me.s, truth.cars[0].s)
+    close(me.v, truth.cars[0].v)
+    assert.equal(me.rank, a.rank)
+    assert.equal(me.finish, a.finish)
+  }
+})

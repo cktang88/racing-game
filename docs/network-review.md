@@ -100,3 +100,22 @@ The last two cases included up to 12 or 16 ms of UI queuing. Uplink jitter was 7
 In the 120 ms and 200 ms cases, the local car appeared out of order relative to the simulation in 240 → 157 and 326 → 205 frames respectively. The test compares the rendered car's position among all eight vehicles with the simulation at the same instant. The on-screen rank still comes from the most recent server update and may briefly trail a visible pass. A late crash correction under three metres now coasts from the last visible pose when both positions are on the same road.
 
 A deliberately lopsided 220 ms link, with 72.5% of transmission time on the uplink, left over two metres of mean position error. A forecast based on half the round trip cannot reliably recover asymmetric delays. Very late packets can still freeze the field until the next snapshot.
+
+## Recovering after a sender pause
+
+If the host stalls, it advances at most 150 ms in a burst and resumes its 60 Hz schedule. The browser can get the first old snapshot one paint before the newest one. Two things made that visible. The clock filter took many snapshots to adapt to a change in the server schedule, and applying a late sample could send the forecast backwards. The client now resets its offset estimate when it moves by more than 90 ms and prevents that estimate from rewinding forecast time. It restores the normal prediction lead over a few paints after a gap. The last received packet still applies immediately. Cars within nine stations of the driver, a position change, damage, Shiftgate, a finish or a long UI stall bypass the extra easing. The forecast still stops at 180 ms.
+
+Run `node scripts/stall-replay.mjs /path/to/4912917 .` with both checkouts available. Each predictor receives the same independent v2 packets. This deterministic test steps the full engine, the packet encoder and decoder, and the chase camera. It measures camera motion in world coordinates without drawing any pixels or making real connections.
+
+The first set of 175 simulated sender stalls spans all circuits, eight driving scenarios, 10–320 ms round trips and 180–400 ms gaps between arrivals. For each case, take the largest camera displacement between paints, then average these maxima. A rewind is a step backwards by more than 5 cm. A hold is a paint with at most 1 mm of forward travel while the car is moving faster than 20 m/s. The hold column averages total time at those paints per case, including any rewinds.
+
+| Paint rate | Cases | Peak camera step (m) | Hold (ms) | Rewinds |
+| --- | ---: | ---: | ---: | ---: |
+| 30 Hz | 56 | 7.59 → 5.00 | 166.1 → 150.0 | 10 → 0 |
+| 60 Hz | 59 | 5.69 → 3.08 | 155.4 → 124.6 | 7 → 0 |
+| 120 Hz | 60 | 5.77 → 1.97 | 263.9 → 139.4 | 13 → 0 |
+| All | 175 | 6.33 → 3.31 | 196.0 → 137.8 | 30 → 0 |
+
+The second set of 256 cases varied paint times. Sender stalls with a direct update (`sender`) gave 9.58 → 4.15 m. When the old packet was visible first (`ack`), the same metric was 5.96 → 4.34 m. A downstream stall leaves the host racing while the browser waits. Those corrections can still be large. The measurement was 10.79 → 10.36 m with a direct update (`wire`) and 13.50 → 11.34 m with the older frame first (`burst`). Across this second set, rewinds fell from 33 to zero. Long gaps can still freeze the client.
+
+The cost of easing the recovery is a little more lag in the displayed pose. A separate replay of keyboard and analog steering with three models on all three courses used 34,002 paints per setting. At 120 ms round trip, ±36 ms jitter and 12.5% omitted updates, the mean driver error was 36.74 → 37.14 cm. At 200 ms, ±53 ms and 15% omitted updates it was 73.80 → 76.45 cm. The number of paints where the driver's visible order disagreed with the live simulation stayed at 123 and 235 respectively. Finish times and ranks remain authoritative.

@@ -19,7 +19,10 @@ export function raceClock() {
     const sent = ticks * DT
     if (ticks !== stamp) {
       const sample = now - age - sent
-      if (offset == null || ticks < stamp || Math.abs(sample - offset) > 0.2) offset = sample
+      // A late server tick can reset the room deadline. Beyond half the
+      // forecast window, a slow correction can keep each fresh
+      // forecast at the limit for another second.
+      if (offset == null || ticks < stamp || Math.abs(sample - offset) > horizon / 2) offset = sample
       else {
         const weight = Math.min(1, (0.12 * (ticks - stamp)) / 3)
         offset += weight * clamp(sample - offset, -0.05, 0.05)
@@ -47,7 +50,9 @@ export function racePrediction() {
   let count = 0,
     displayed = -Infinity,
     lastFrame,
-    lastLead = 0
+    lastLead = 0,
+    received = 0,
+    recoverUntil = -Infinity
   return function update(race, me, frame, control, dt, now, age, roundTrip) {
     const { cars, obstacles } = race
     const track = trackFor(race.track)
@@ -60,7 +65,39 @@ export function racePrediction() {
     sample.brake = control.brake
     sample.boost = control.boost
     sample.drift = control.drift
-    const lead = clock(frame.ticks, now, age, roundTrip)
+    const target = clock(frame.ticks, now, age, roundTrip)
+    // A worker can release one old packet before its newest one. The
+    // forecast must not go backwards just because its time origin moved.
+    const gap = lastFrame ? (frame.ticks - lastFrame.ticks) * DT : -1
+    const floor = lastLead - gap
+    let lead = gap >= 0 ? Math.max(target, floor) : target
+    if (frame !== lastFrame) {
+      const at = now - age
+      if (gap >= 0 && at - received > 0.16) recoverUntil = now + 0.125
+      received = at
+    }
+    // After a late burst, restore the usual forecast over a few paints.
+    // Always apply the entire latest packet and give a new input at
+    // least one physics step when available. Keep close fights, impacts,
+    // grid changes and long sleeps on the normal timeline.
+    if (now < recoverUntil) {
+      const driver = frame.cars[cars.indexOf(me)]
+      if (
+        !driver ||
+        gap < 0 ||
+        gap > 0.2 ||
+        now - prior > 0.1 ||
+        frame.ticks <= 0 ||
+        driver.rank !== me.rank ||
+        driver.gateGuard ||
+        driver.finish != null ||
+        driver.crash ||
+        driver.hit ||
+        frame.cars.some(c => c !== driver && Math.abs(track.gap(c.s - driver.s)) < 9)
+      ) {
+        recoverUntil = -Infinity
+      } else lead = Math.min(lead, Math.max(DT, floor + 2 * dt))
+    }
     // A late packet cannot rewind a countdown or lap clock. Wait for a
     // confirmed green light before allowing the grid to roll or show GO.
     // Reuse the filtered timestamp with no half-RTT forecast. Calling
