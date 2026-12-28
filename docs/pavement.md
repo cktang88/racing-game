@@ -17,6 +17,8 @@ On dry tracks a 4.5 m tile covers 384 pixels of the 1536-pixel colour canvas. Th
 
 Nami’s 2.25 m tile covers 192 pixels. Water collects over a much larger area, across all three lanes with two drainage patterns per 18 m of travel. All three tracks use 512-pixel normal and packed maps. The simulated grain covers about 11.7 mm per colour texel.
 
+[See the road before and after the material changes](validation.md#asphalt-under-a-moving-car).
+
 ## What the eye sees
 
 An exposed stone, a wet pore and a puddle can occupy the same patch of road. They return different amounts of sky, sun and headlight glare. In [these photographs](https://seblagarde.wordpress.com/2012/12/10/observe-rainy-world/), the bright reflection changes sharply at the edge of a puddle while the stone remains legible under a thin film.

@@ -2,9 +2,26 @@
 
 These findings come from agent reviews, close-ups, code inspection and repeatable tests. The comparison images and technical sources are listed in the [reference notes](references.md), [source index](reference-urls.json) and [car studies](car-references.md). No external playtest panel was involved.
 
-## Visual checks
+## Asphalt under a moving car
 
-The following are real Three.js renders with the in-game HUD, captured at specific simulation ticks by `npm run test:webgpu`. The harness selects the Riviera door sticker, advances the state between stills and lets Chromium composite the interface. The screenshots show composition and legibility. They cannot measure input lag or motion smoothness.
+Both columns use the same circuit positions, lighting and camera. The left column shows the earlier material. The right shows the updated surface, including its response to light. Each sample takes 320 × 148 pixels from a 920 × 518 WebGL frame and enlarges them 2× without smoothing. These are diagnostic camera captures with the HUD hidden. See [the race views](../README.md#circuits) to judge the same surfaces from the driver’s perspective.
+
+![Coastal lane paint and the Caldera wheel track before and after the asphalt pass](racing/daylight.webp)
+
+- **Costa Lido at 108 m, top.** At 198 km/h the original lane paint stretched into a white stripe on a smooth base. The new line has a chipped edge and the exposed stones still catch the sky. The bright left side and cool shadow share a continuous road texture.
+- **Caldera at 1,425 m, bottom.** Look beneath the shadow of the rear corner. Fine grit, repairs and a smoother tyre path break up the broad red wash. The similar marks that repeated every few car lengths came from one strong feature in the source scan.
+
+![Nami reflected lights, exposed grit and recessed fixings before and after the surface pass](racing/after-rain.webp)
+
+- **Nami at 545 m, top.** The bright reflection on the avenue previously covered most of the road. The bands now follow the water, with a darker path through the reflection. The car is moving at 198 km/h.
+- **Nami at 522 m, middle.** A stationary close-up shows the change in scale. Dark flecks are aggregate exposed through the film. Light strips come from the harbour lamps. The asphalt itself emits no light.
+- **Nami at 2,378 m, bottom.** In another stationary view, the reflection runs over metal plates. Look for the circular fasteners near the upper third and where the highlight stops at the seams.
+
+[Road photographs and rendering studies](pavement-sources.md) · [Materials and bake recipes](pavement.md) · [Shader timings](performance.md#december-28--1700-utc--road-surfaces)
+
+## Earlier visual checks
+
+These are earlier Three.js renders with the in-game HUD, captured at specific simulation ticks by `npm run test:webgpu`. The harness selected the Riviera door sticker, advanced the state between stills and let Chromium composite the interface. They record the original composition review. The current build uses different car bodies, road surfaces and race displays.
 
 | Original criticism | Comparison | Change and evidence |
 | --- | --- | --- |
@@ -18,8 +35,8 @@ The following are real Three.js renders with the in-game HUD, captured at specif
 
 ## Handling and balance
 
-- **Could a minimal-input driver stay close?** In 45 deterministic comparisons, a driver with occasional steering, boost and item use finished third or fourth against bots, spending 97–100% of the run within 25 m of a rival. The same script finished fifth or sixth against seven mixed input profiles. More disciplined drifting and line choice still improved results. See [all runs](driving-results.tsv) and [method](driving-review.md).
-- **Can a player win by holding controls?** One held-input profile won a bot matchup. Repeating the tactic in each starting slot for each power yielded fourth through sixth against seven scripted opponents. Sustained steering into a rail can still cost a large gap. There is no guaranteed placement.
+- **Can an attentive driver build a lead?** In 810 matched races the median gap between adjacent drivers was 25.84 m. Winners held first continuously for a median of 80.36 s in their longest spell in front. In a separate 192 starts, all 111 drivers who began the last lap more than a second clear won. The [stress run](race-pace.md) found an exception after a collision and a Bolt hit.
+- **Can a player win by holding controls?** Zero wins and 161 podiums in [2,088 steering-free Tour races](rivals.md). In the [solo comparison](race-pace.md#difficulty-and-skill), an attentive keyboard script won 45 of 45 on Tour. The driver who targeted pads and ramps won 32 of 45 on Legend. These are scripted inputs. A real driver’s results will vary.
 - **Do extra wheels confer extra grip?** Cosmetic variants share four suspension load points in the visual model and common grip and collision rules on the server. [Physics research and limits](vehicle-dynamics.md) describe what is simulated.
 
 ## Multiplayer and controls
@@ -33,12 +50,12 @@ The reviewer forced a disconnect, paired keyboard and touch speed tests and insp
 ## Graphics, audio and performance
 
 - The lighting check exercised WebGPU at high, medium and direct rendering settings, including GTAO fallback, portrait resize and rebuilding the field. The WebGL client rendered the two-player browser run. Headless Chromium used software GPU drivers. The [graphics guide](gpu.md) covers the real-time approximations. Device-specific frame rates remain unmeasured.
-- The renderer batches scenery by material and region, reuses car geometry, pools particles, adapts drawing resolution and caps outstanding work on software WebGL. The WebGPU module downloads separately. Its approximately 193 kB compressed size still triggers Vite's 500 kB uncompressed chunk warning.
-- One local eight-driver test recorded 1,600 consecutive frame intervals with a 50.0 ms mean, 56.6 ms 95th percentile and 63.2 ms 99th percentile. JSON payloads averaged 66.3 kB/s per driver. `npm run test:network` measures one room on loopback. Internet latency, reverse proxy throughput and multi-room capacity are separate measurements.
+- The renderer batches scenery by material and region, reuses car geometry, pools particles, adapts drawing resolution and caps outstanding work on software WebGL. The WebGPU module downloads separately.
+- The [version 2 packet comparison](performance.md#december-28--1300-utc--network-packets-and-road-lights) checked the decoded contents of 7,200 snapshots. Three isolated runs on loopback averaged 50.0 ms between updates and 28.9 kB/s per driver. Use `node scripts/network.mjs --isolated` to keep the clients on a different event loop from the server. See the [network review](network-review.md) for disconnects, jitter and remaining limits.
 - The [sound review](audio-review.md) covers loudness, engine discontinuity, effect peaks and cue separation. The engine loop has a crossfade, and race music plays at a lower gain than menu music. A listening test on real phone speakers is still outstanding.
-- The production build and 33 automated tests passed. A non-root Docker run served the app, panorama, road map and music. Building inside the Cloud environment used its proxy CA as a temporary build secret for npm.
+- A non-root Docker run served the app, panorama, road map and music. Building inside the Cloud environment used its proxy CA as a temporary build secret for npm.
 
-### Timing under load
+### Earlier timing tests under load
 
 A later run showed a 442.6 ms 99th percentile. The harness included eight extra arrivals when the server caught up. It now freezes each client's sample at 200 intervals and reports maximum event loop delay as well. Two repeat runs gave the following results.
 
