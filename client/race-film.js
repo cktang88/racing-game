@@ -1,3 +1,5 @@
+import { carContact, EDGE } from '../shared/contacts.js'
+import { limitsAt } from '../shared/course.js'
 import { carFlags, carValues } from '../shared/snapshot.js'
 import { ITEMS } from '../shared/items.js'
 import { CUT_CENTER, trackFor } from '../shared/track.js'
@@ -130,6 +132,94 @@ function after(list, time) {
   return low
 }
 
+// Only bridge a gap when both original samples have clearance.
+// Cache the decoded endpoints only for the affected cars.
+function endpoints(span, track, left, right, finish) {
+  if (span.frame === left) return
+  span.frame = left
+  const a = left.page,
+    b = right.page
+  restore(span.from, track, a, span.left, a, span.left, 0, false)
+  restore(span.to, track, b, span.right, b, span.right, 0, false)
+  span.from.finish = span.to.finish = finish
+}
+
+function clear(a, b, track) {
+  if (a.phase || b.phase) return false
+  return (carContact(a, b, track.length)?.depth ?? 0) < 0.004
+}
+
+// A replay interpolates the whole grid every 50 ms or across a skipped
+// snapshot. The straight line between two legal poses can cut a corner
+// through another car. Project only those intermediate poses. No second
+// impact, ranking change or alteration to either recorded endpoint.
+function keepClear(cars, track, spans, left, right) {
+  for (let pass = 0; pass < 6; ++pass) {
+    let changed = false
+    for (let i = 0; i < cars.length; ++i) {
+      const a = cars[i]
+      for (let j = i + 1; j < cars.length; ++j) {
+        const b = cars[j]
+        const hit = carContact(a, b, track.length)
+        if (!hit || hit.depth < 0.001) continue
+        const sa = spans[i],
+          sb = spans[j]
+        if (sa.skip || sb.skip) continue
+        endpoints(sa, track, left, right, a.finish)
+        endpoints(sb, track, left, right, b.finish)
+        if (!clear(sa.from, sb.from, track) || !clear(sa.to, sb.to, track)) continue
+        changed = true
+        let { nx, ns, depth, scaleA, scaleB } = hit
+
+        // A roof landing may miss by millimetres vertically. Hold the
+        // tyres above it until clear instead of moving both cars sideways.
+        const high = a.lift > b.lift ? a : b
+        const low = high === a ? b : a
+        const clearance = low.lift + hit.height
+        if (high.air && clearance - high.lift < Math.min(0.25, depth)) {
+          high.lift = clearance + 0.00001
+          continue
+        }
+        // Deep inside a rounded corner the nearest face can abruptly
+        // change from side to rear. Blend toward the line between
+        // centres, weighting by the roughly 2:1 car length to width.
+        if (depth > 0.12) {
+          const length = Math.hypot(hit.dx, hit.ds * 0.5)
+          if (length > 1.3) {
+            const mix = Math.min(1, (depth - 0.12) / 0.24)
+            const x = nx * (1 - mix) + (mix * hit.dx) / length
+            const s = ns * (1 - mix) + (mix * hit.ds * 0.5) / length
+            const unit = Math.hypot(x, s)
+            if (unit > 0.001) {
+              nx = x / unit
+              ns = s / unit
+            }
+          }
+        }
+        const da = slide(a, spans[i], track, -nx, -ns, depth * 0.5, scaleA)
+        const db = slide(b, spans[j], track, nx, ns, depth - da, scaleB)
+        if (depth - da - db > 0.001) slide(a, spans[i], track, -nx, -ns, depth - da - db, scaleA)
+      }
+    }
+    if (!changed) break
+  }
+}
+
+// Share the gap, transferring a pinned driver's share inward. Keep each
+// station within its sample interval and on the right side of a fork.
+function slide(c, span, track, nx, ns, depth, scale) {
+  let s = Math.min(span.to.s, Math.max(span.from.s, c.s + (depth * ns) / scale))
+  if (track.branch(s) !== track.branch(c.s)) s = c.s
+  const along = (s - c.s) * ns * scale
+  c.s = s
+  const limits = limitsAt(c, track)
+  const dx = Math.abs(nx) > 0.5 ? (depth - along) / nx : depth * nx
+  const x = Math.max(limits?.left ?? -EDGE, Math.min(limits?.right ?? EDGE, c.x + dx))
+  const side = (x - c.x) * nx
+  c.x = x
+  return along + side
+}
+
 export function raceFilm(grid) {
   const race = structuredClone(grid)
   race.replay = true
@@ -137,6 +227,10 @@ export function raceFilm(grid) {
   race.projectiles = []
   const track = trackFor(grid.track)
   const width = maxWords * grid.cars.length
+  const interval = race.cars.map(c => ({
+    from: { track: track.id, id: c.id },
+    to: { track: track.id, id: c.id }
+  }))
   const finishes = []
   const frames = [],
     events = [],
@@ -219,9 +313,14 @@ export function raceFilm(grid) {
       restore(c, track, a, i, b, j, swap ? 0 : u, crossing)
       // Keep the official sub-tick result precise enough for photo finishes.
       c.finish = finishes[n] <= time + eps ? finishes[n] : null
+      const span = interval[n]
+      span.left = i
+      span.right = j
+      span.skip = swap || (finishes[n] > left.time + eps && finishes[n] <= right.time + eps)
       i = following(a, i)
       j = following(b, j)
     }
+    if (u > eps) keepClear(race.cars, track, interval, left, right)
     for (const p of race.pickups) p.cooldown = left.hidden & (1 << p.id) ? 1 : 0
     for (const p of race.obstacles) p.cooldown = left.cleared & (1 << p.id) ? 1 : 0
     const shots = race.projectiles

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { carOverlap, HEIGHT } from '../shared/contacts.js'
 import { ITEMS } from '../shared/items.js'
 import { raceFilm } from '../client/race-film.js'
 import { soloRace } from '../client/solo.js'
@@ -274,4 +275,56 @@ test('packed flags, items and all simultaneous effects survive arbitrary seeks a
         assert.equal(cars[n][key], expected[key], key + ' at ' + t + ' / ' + n)
     }
   }
+})
+
+test('a replay skims a rear corner without cutting through it or changing either sample', () => {
+  const race = createRace(pair)
+  race.cars.length = 2
+  const [a, b] = race.cars
+  Object.assign(a, { s: 45, x: 0, v: 70 })
+  Object.assign(b, { s: 50.1, x: 1.2, v: 46 })
+  const film = raceFilm(race)
+  race.time = 0.1
+  Object.assign(a, { s: 52, x: -1 })
+  Object.assign(b, { s: 54.7, x: 1.5 })
+  film.record(race)
+  let last = 0
+  for (let i = 0; i <= 20; ++i) {
+    const t = (0.1 * i) / 20
+    const [p, q] = film.read(t).cars
+    assert.ok(carOverlap(p, q) < 0.002, 'replay at ' + t)
+    assert.ok(Math.abs(p.x - last) < 0.14, 'rear corner jumped sideways')
+    last = p.x
+    assert.ok(p.s >= 45 && p.s <= 52)
+    assert.ok(q.s >= 50.099 && q.s <= 54.701)
+    assert.equal(p.v, 70)
+    assert.equal(q.v, 46)
+  }
+  const mid = structuredClone(film.read(0.05).cars)
+  close(film.read(0.1).cars[1].s, 54.7)
+  close(film.read(0.1).cars[0].x, -1)
+  close(film.read(0).cars[0].s, 45)
+  close(film.read(0).cars[1].x, 1.2)
+  assert.deepEqual(film.read(0.05, true).cars, mid)
+  assert.equal(film.events.length, 0)
+})
+
+test('a replay follows a roof until clear without jolting either car sideways', () => {
+  const race = createRace(pair)
+  race.cars.length = 2
+  const [a, b] = race.cars
+  Object.assign(a, { s: 45, x: 0, v: 60 })
+  Object.assign(b, { s: 45, x: 1.65, v: 60, air: 0.4, lift: HEIGHT + 0.00001 })
+  const film = raceFilm(race)
+  race.time = 0.05
+  a.s = b.s = 48
+  b.x = 2.45
+  b.lift = HEIGHT - 0.015
+  film.record(race)
+  const [p, q] = film.read(0.025).cars
+  close(p.x, 0)
+  close(q.x, 2.05)
+  close(q.s, 46.5)
+  assert.ok(carOverlap(p, q) < 0.002)
+  close(film.read(0.05).cars[1].lift, b.lift)
 })

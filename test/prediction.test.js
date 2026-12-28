@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
 import { rivalPace } from '../shared/rivals.js'
-import { TRACKS } from '../shared/track.js'
+import { carOverlap } from '../shared/contacts.js'
+import { CUT_CENTER, TRACKS } from '../shared/track.js'
 import { readFrame, compactFrame, applySnapshot } from '../shared/snapshot.js'
 import { raceClock, racePrediction } from '../client/prediction.js'
 
@@ -122,6 +123,7 @@ test('the prediction step resolves a pending impact without fabricating hits or 
   assert.ok(me.v < 64 && other.v > 38)
   close(me.v, truth.cars[0].v)
   close(other.v, truth.cars[1].v)
+  assert.ok(carOverlap(me, other) <= carOverlap(...truth.cars) + 0.002)
   assert.deepEqual(race.events, [])
   assert.equal(me.stats.hits, 0)
   assert.equal(frame.cars[0].v, 66)
@@ -402,4 +404,71 @@ test('a post-stall pass, gate and finish use the full fresh forecast and exact c
     assert.equal(me.rank, a.rank)
     assert.equal(me.finish, a.finish)
   }
+})
+
+test('a fresh pack correction preserves solved spacing without rewinding the chase camera', () => {
+  const race = createRace(roster)
+  race.obstacles = []
+  race.cars.length = 3
+  const [me, other, third] = race.cars
+  for (const [i, car] of race.cars.entries()) Object.assign(car, { x: 0, s: 45 + 5 * i, v: 48 })
+  const frame = frameFor(race)
+  // A late braking update. Returning only the rear pair to their
+  // solved spacing would put the middle car inside the front one.
+  Object.assign(me, { s: 47.25, v: 112 })
+  Object.assign(other, { s: 52.25, v: 26 })
+  Object.assign(third, { s: 57.25, v: 36 })
+  const before = me.s
+  racePrediction()(race, me, frame, {}, DT, 3, 0, 0)
+  assert.ok(me.s >= before)
+  close(other.s - me.s, 5)
+  close(third.s - other.s, 5)
+  for (const [i, car] of race.cars.entries()) {
+    close(car.v, frame.cars[i].v)
+    assert.equal(car.rank, frame.cars[i].rank)
+  }
+})
+
+test('a shared impact correction cannot carry a solved car past a divider', () => {
+  for (const track of Object.values(TRACKS))
+    for (const cut of track.cuts) {
+      const race = raceAt(track.id)
+      const [me, other] = race.cars
+      Object.assign(me, { x: cut.side * CUT_CENTER, s: cut.start - 5.4, v: 110 })
+      Object.assign(other, { x: cut.side * CUT_CENTER, s: cut.start - 0.02, v: 19 })
+      const frame = frameFor(race)
+      me.s -= 0.4
+      other.s -= 0.7
+      racePrediction()(race, me, frame, {}, DT, 3, 0, 0)
+      close(me.s, frame.cars[0].s)
+      close(other.s, frame.cars[1].s)
+      assert.equal(other.route, 0)
+      assert.ok(other.s < cut.start)
+    }
+})
+
+test('a hop landing clears a rival when the tyres start dropping below the roof', () => {
+  const truth = createRace(
+    [
+      { id: 'local', model: 'estate', power: 'trail' },
+      { id: 'rival', model: 'estate', power: 'trail' }
+    ],
+    'caldera'
+  )
+  truth.cars.length = 2
+  Object.assign(truth.cars[0], { s: 14, x: 0, v: 74.5, item: 'hop' })
+  Object.assign(truth.cars[1], { s: 34, x: 0.6, v: 54.7 })
+  const race = structuredClone(truth),
+    update = racePrediction()
+  const keys = { gas: true, boost: true, steer: 0 }
+  let frame,
+    touched = false
+  for (let tick = 0; tick < 90; tick++) {
+    if (tick) stepRace(truth, { local: { ...keys, use: tick === 1 }, rival: { gas: true } })
+    if (tick % 3 === 0) frame = frameFor(truth, tick)
+    update(race, race.cars[0], frame, keys, DT, 5 + tick * DT, (tick % 3) * DT, 0)
+    if (truth.events.some(e => e.source === 'car')) touched = true
+    assert.ok(carOverlap(...race.cars) <= carOverlap(...truth.cars) + 0.002, 'landing at tick ' + tick)
+  }
+  assert.ok(touched)
 })

@@ -2,7 +2,7 @@ import { rivalPace } from '../shared/rivals.js'
 import { DT, predictCar } from '../shared/sim.js'
 import { trackFor } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
-import { resolveCars, EDGE } from '../shared/contacts.js'
+import { resolveCars, carOverlap, EDGE } from '../shared/contacts.js'
 import { predictProjectiles } from '../shared/items.js'
 import { applySnapshot } from '../shared/snapshot.js'
 
@@ -32,6 +32,70 @@ export function raceClock() {
     // Limit the work and the distance we can be wrong during a stall.
     return clamp(now - offset - sent + oneWay(roundTrip), 0, horizon)
   }
+}
+
+// The smoothing of a whole pack can keep a shared longitudinal offset.
+// A late impact then need not rewind the camera. Stay on the same road
+// and never slide a solved pose into the taper of a divider.
+function packOffset(cars, past, group, track) {
+  let sum = 0,
+    count = 0,
+    floor = -Infinity
+  for (let i = 0; i < cars.length; i++) {
+    if (!(group & (1 << i))) continue
+    const c = cars[i],
+      p = past[i]
+    if (c.route || p.fixed) return 0
+    sum += c.s - p.s
+    floor = Math.max(floor, Math.min(c.s, p.from) - p.s)
+    count++
+  }
+  const offset = Math.max(floor, sum / count)
+  for (let i = 0; i < cars.length; i++) {
+    if (!(group & (1 << i))) continue
+    const p = past[i]
+    const s = p.s + offset
+    const cut = track.branch(s)
+    if (cut !== track.branch(p.s)) return 0
+    if (cut) {
+      const limits = limitsAt({ s }, track)
+      if (p.x < limits.left || p.x > limits.right) return 0
+    }
+  }
+  return offset
+}
+
+// Easing each driver independently can put a nose back inside a bumper,
+// or undo the sideways clearance after a landing. Restore relative spacing
+// without running another impulse or changing speeds, controls or events.
+function preserveContacts(cars, past, track) {
+  let changed
+  do {
+    changed = false
+    for (let i = 0; i < cars.length; ++i) {
+      const a = past[i]
+      for (let j = i + 1; j < cars.length; ++j) {
+        const b = past[j]
+        if (a.group === b.group && a.fixed) continue
+        const depth = carOverlap(cars[i], cars[j], track.length)
+        if (depth < 0.002 || depth <= carOverlap(a, b, track.length) + 0.002) continue
+
+        // Recheck after each pass for third cars. Every correction either
+        // joins two groups or locks one (a bend changed a shifted gap).
+        const group = a.group | b.group
+        const offset = a.group === b.group ? 0 : packOffset(cars, past, group, track)
+        for (let k = 0; k < cars.length; ++k) {
+          if (!(group & (1 << k))) continue
+          const p = past[k]
+          p.group = group
+          p.fixed = offset === 0
+          cars[k].s = p.s + offset
+          cars[k].x = p.x
+        }
+        changed = true
+      }
+    }
+  } while (changed)
 }
 
 // The server sends 20 states/s. Rebuild the pose of the *whole* field
@@ -175,19 +239,33 @@ export function racePrediction() {
       for (let i = 0; i < cars.length; i++) {
         const c = cars[i],
           p = past[i]
+        const expectedS = p.s,
+          expectedX = p.x
+        p.fixed = p.route !== c.route || c.v < 4
+        p.s = c.s
+        p.x = c.x
+        p.yaw = c.yaw
+        p.lift = c.lift
+        p.phase = c.phase
+        p.finish = c.finish
+        p.track = c.track
+        p.route = c.route
+        p.id = c.id
+        p.group = 1 << i
         // The local x origin shifts at the fork. Never smooth across the
         // divider, and snap immediately on an unambiguously stale view.
-        if (p.route !== c.route || c.v < 4) continue
+        if (p.fixed) continue
         // For a backwards correction measure from the last visible pose.
         // At high speed the next expected position can be a metre ahead.
         // Snap on large errors or a road change, otherwise briefly coast.
-        if (c.s > p.from - 3 && c.s < p.s + 3 && track.branch(p.s) === track.branch(c.s)) {
-          c.s = Math.max(p.from, p.s + (c.s - p.s) * blend)
+        if (c.s > p.from - 3 && c.s < expectedS + 3 && track.branch(expectedS) === track.branch(c.s)) {
+          c.s = Math.max(p.from, expectedS + (c.s - expectedS) * blend)
         }
-        if (Math.abs(c.x - p.x) < 1.3) c.x = p.x + (c.x - p.x) * blend
+        if (Math.abs(c.x - expectedX) < 1.3) c.x = expectedX + (c.x - expectedX) * blend
         const limits = limitsAt(c, track)
         c.x = clamp(c.x, limits?.left ?? -EDGE, limits?.right ?? EDGE)
       }
+      preserveContacts(cars, past, track)
     }
     race.projectiles = predictProjectiles(frame, cars, moving ? lead : 0, track)
     return displayed
