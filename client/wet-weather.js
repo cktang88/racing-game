@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { rearRubber } from './impact-skids.js'
 import { uploadPrefix } from './wet-buffer.js'
+import { wetTracks } from './wet-tracks.js'
 import { onCourse } from './run-out.js'
 
 const { sin, cos, exp, min, max, sqrt, floor } = Math
@@ -107,6 +108,7 @@ function batch(group) {
 }
 
 export function wetWeather(group, track, software) {
+  const tracks = wetTracks(group)
   const spray = batch(group),
     quad = spray.quad
   const forward = new T.Vector3(),
@@ -169,45 +171,72 @@ export function wetWeather(group, track, software) {
     const a = p.heading + (c.yaw || 0),
       u = cos(a),
       v = sin(a)
-    const h = sin(p.pitch)
+    const h = sin(p.pitch) / max(0.65, cos(p.pitch) - (p.curvature || 0) * c.x)
+    const roll = h * sin(c.yaw || 0)
+    const grade = h * cos(c.yaw || 0)
+    tracks.trace(slot, c, p, axle, u, v, grade, roll, t, low)
     const hover = c.chassis === 'hover'
-    const hit = c.muddy ? 1 : 0.39
+    const hit = c.muddy ? 1 : 0.54
     const load = hit * min(c.v / 46, 1)
     const n = low ? 6 : 13
+    const own = c === me
+    const energy = own ? 1.39 : c.muddy ? 0.8 : 0.89
     for (const wheel of axle.x) {
       const ox = p.x + u * wheel - v * axle.z,
-        oy = p.y + 0.083 - h * axle.z,
+        oy = p.y + 0.078 - grade * axle.z - roll * wheel,
         oz = p.z + v * wheel + u * axle.z
       for (let i = 0; i < n; i++) {
         const side = Math.sign(wheel) || (i % 2 ? 1 : -1)
         // Give each driver a stable, different spray pattern.
         const k = i * 3 + (side > 0 ? 387 : 217) + slot * 51
-        const age = wrap(t * (3.4 + random[k]) + random[k + 1] * 0.43 + i / n)
-        const rise = (0.43 + 0.65 * hit) * age * (0.56 + random[k + 1] * 0.76)
-        const back = 0.15 + age * min(c.v * 0.084, 3.7)
-        const across = side * (age * (hover ? 1.25 : 0.84) + 0.28 * random[k + 2])
+        const age = wrap(t * (3.38 + slot * 0.091) + (i + 0.68 * random[k + 1]) / n + 0.17 * side)
+        const rise = (0.45 + 0.66 * hit) * age * (0.51 + random[k + 1] * 0.83)
+        const back = 0.12 + age * min(c.v * 0.094, own ? 3.5 : 4.4)
+        const across = side * (age * (hover ? 1.25 : 0.77) + 0.17 * random[k + 2])
         const x = ox + across * u - back * v,
           z = oz + across * v + back * u
-        const y = oy + rise - back * h
-        const width = (hover ? 0.56 : 0.29) + age * 0.71 + 0.21 * hit
-        const tint = 1 - age
+        const y = oy + rise - back * grade - across * roll
+        const width = (hover ? 0.56 : 0.27) + age * 0.66 + 0.21 * hit
+        const tint = (1 - age) * min(1, age * 13)
         const jet = c.boosting ? tint : 0
         quad(
           2,
-          (1 - age) * load * (low ? 0.4 : 0.225),
+          tint * load * energy * (low ? 0.66 : 0.35),
           x,
           y,
           z,
           right.x * width,
           0,
           right.z * width,
-          -v * 0.63,
-          0.19 + width * 0.51,
-          u * 0.63,
-          230 - 175 * jet,
-          235 - 143 * tint + 65 * jet,
-          255 - 126 * tint + 126 * jet
+          -v * 0.17,
+          0.16 + width * 0.58,
+          u * 0.17,
+          245 - 43 * age - 163 * jet,
+          238 - 65 * tint + 49 * jet,
+          255 - 72 * tint + 72 * jet
         )
+        // A separate narrow stream of bright droplets catches the lateral
+        // throw from each shoulder. Keep the centre of the view clear.
+        if (!hover && i % 3 === 0) {
+          const q = age * 1.7 + 0.26
+          const spread = side * (0.14 + q * (0.11 + 0.42 * random[k + 1]))
+          const lift = (0.08 + 0.22 * hit + 0.24 * random[k + 2]) * q * (1 - age)
+          const s = side * (0.054 + 0.095 * random[k])
+          const r = low ? 0.055 : 0.037
+          quad(
+            0,
+            tint * load * (low ? 0.91 : 0.6),
+            ox + spread * u - q * v,
+            oy + lift - q * grade - spread * roll,
+            oz + spread * v + q * u,
+            right.x * r,
+            0,
+            right.z * r,
+            s * u - 0.19 * v,
+            0.09 - age * 0.16,
+            s * v + 0.19 * u
+          )
+        }
         if (!hover && (i % 2 === 0 || hit === 1)) {
           const rx = x + side * random[k + 2] * u * hit,
             rz = z + side * random[k + 2] * v * hit
@@ -280,6 +309,7 @@ export function wetWeather(group, track, software) {
   }
   function update(t, camera, race, me, scale) {
     spray.begin()
+    tracks.begin()
     if (me && camera && race) {
       const low = software || scale < 0.82
       camera.getWorldDirection(forward)
@@ -289,6 +319,7 @@ export function wetWeather(group, track, software) {
       shower(t, camera, me, low)
     }
     spray.end()
+    tracks.end()
   }
   return { update }
 }
