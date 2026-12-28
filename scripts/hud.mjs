@@ -371,7 +371,14 @@ async function gestures(page) {
       return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }
     })
   )
-  const send = (type, touchPoints = []) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const send = async (type, touchPoints = []) => {
+    await touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+    // Chromium can coalesce moves until the next frame.
+    if (type === 'touchMove')
+      await page.evaluate(
+        () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      )
+  }
   const down = () =>
     page.locator('#touch [data-pressed]').evaluateAll(buttons => buttons.map(el => el.className))
   const log = () =>
@@ -397,6 +404,55 @@ async function gestures(page) {
     assert.deepEqual(await down(), [])
     assert.deepEqual(await log(), end === 'pause' ? [] : ['boost-', 'right-'])
   }
+  // Steer across the seam with the same thumb while holding boost. The
+  // other controls must never follow the thumb onto an unrelated pedal.
+  const centre = name =>
+    page.locator('#touch .' + name).evaluate(button => {
+      const r = button.getBoundingClientRect()
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: 0 }
+    })
+  const left = await centre('left')
+  const brake = await centre('brake')
+  const [right, boost] = points
+  for (const end of ['touchEnd', 'touchCancel', 'pause']) {
+    await send('touchStart', [left, boost])
+    assert.deepEqual(await log(), ['boost+', 'left+'])
+    await send('touchMove', [right, boost])
+    assert.deepEqual(await down(), ['right', 'boost'])
+    const held = await page.evaluate(() => window.raceTest.log[0]?.[2])
+    assert.deepEqual(await log(), ['right+'])
+    await send('touchMove', [brake, boost])
+    assert.deepEqual(await log(), [])
+    await send('touchMove', [left, boost])
+    assert.deepEqual(await down(), ['left', 'boost'])
+    assert.equal(await page.evaluate(() => window.raceTest.log[0]?.[2]), held)
+    assert.deepEqual(await log(), ['left+'])
+    await send('touchMove', [right, boost])
+    assert.deepEqual(await log(), ['right+'])
+    if (end === 'pause') await page.evaluate(() => window.raceTest.lift())
+    await send(end === 'pause' ? 'touchEnd' : end)
+    assert.deepEqual(await down(), [])
+    assert.deepEqual(await log(), end === 'pause' ? [] : ['boost-', 'right-'])
+  }
+  // Crossing onto an occupied arrow leaves both presses live. Wiggles
+  // at the seam and motion onto steering from a pedal don't steer.
+  const other = { ...right, id: 2 }
+  const seam = { ...left, x: (left.x + right.x) / 2 + 3 }
+  await send('touchStart', [left, other])
+  assert.deepEqual(await log(), ['left+', 'right+'])
+  await send('touchMove', [seam, other])
+  assert.deepEqual(await log(), [])
+  await send('touchMove', [right, other])
+  assert.deepEqual(await log(), ['right+'])
+  await send('touchEnd', [right])
+  assert.deepEqual(await down(), ['right'])
+  assert.deepEqual(await log(), ['right-'])
+  await send('touchEnd')
+  assert.deepEqual(await log(), ['right-'])
+  await send('touchStart', [brake])
+  await send('touchMove', [left])
+  await send('touchEnd')
+  assert.deepEqual(await log(), ['brake+', 'brake-'])
   // Releasing a second finger on one steering pad must leave the first held.
   await send('touchStart', [points[0], { ...points[0], x: points[0].x + 8, id: 2 }])
   assert.deepEqual(await log(), ['right+', 'right+'])
@@ -443,8 +499,13 @@ try {
         if (failures.length) errors.push([width, height, 'safe area', ...failures])
       }
       await session.send('Emulation.setSafeAreaInsetsOverride', { insets: {} })
-      await page.setViewportSize({ width: 390, height: 844 })
-      await gestures(page)
+      for (const [width, height] of [
+        [844, 390],
+        [390, 844]
+      ]) {
+        await page.setViewportSize({ width, height })
+        await gestures(page)
+      }
       await page.evaluate(() => {
         const { race, me, update } = window.raceTest
         Object.assign(me, { s: 18, x: 0, rank: 2 })

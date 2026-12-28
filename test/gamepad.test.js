@@ -136,6 +136,47 @@ test('one pickup per press across B and shoulders and rate-limited analog update
   assert.equal(changes.at(-1).steer, 0)
 })
 
+test('short gamepad steering corrections can borrow one send without losing neutral', () => {
+  for (const dpad of [false, true]) {
+    const { first, step, changes } = fixture()
+    function steer(value, ms) {
+      if (dpad) first.set(...(value ? [value > 0 ? 15 : 14] : []))
+      else first.axes[0] = value
+      assert.equal(step(ms).steer, value)
+    }
+    steer(1, 17)
+    steer(0, 51)
+    steer(1, 16)
+    steer(-1, 17)
+    steer(0, 16)
+    assert.deepEqual(
+      changes.map(c => c.steer),
+      [1, 0, 1, -1, 0]
+    )
+  }
+})
+
+test('rounded RAF timestamps preserve 30 Hz analog updates and neutral chatter stays bounded', () => {
+  const { first, step, changes } = fixture()
+  let previous = 0
+  for (let i = 1; i <= 120; i++) {
+    const t = Math.round((1000 * i) / 6) / 10
+    first.axes[0] = 0.6 + (i % 4) * 0.05
+    step(t - previous)
+    previous = t
+  }
+  assert.ok(changes.length >= 59 && changes.length <= 61)
+  first.axes[0] = 0
+  step(100)
+  changes.length = 0
+  for (let i = 0; i < 500; i++) {
+    first.axes[0] = i % 2 ? 0 : i % 4 ? 1 : -1
+    step(2)
+  }
+  assert.ok(changes.length <= 62)
+  assert.equal(changes.at(-1).steer, 0)
+})
+
 test('blur, disconnect and reconnect cannot strand inputs or repeat held actions', () => {
   const { pad, first, devices, changes, doc, press, step } = fixture()
   press(0, 1, 14)

@@ -18,6 +18,7 @@ const UP = 1 << 12,
 const ITEM = B | LB | RB
 const DRIVE = A | X | LT | RT
 const DEAD = 0.16
+const STEER_STEP = 1000 / 30
 const axis = n => (Number.isFinite(n) ? Math.min(1, Math.max(-1, n)) : 0)
 
 function steering(x) {
@@ -198,7 +199,7 @@ export function createGamepad({
   let steer = 0,
     drive = 0,
     sentSteer = 0,
-    lastSent = -Infinity
+    nextSteer = -Infinity
   let usingPad = false,
     cursor,
     lastDir = 0,
@@ -363,7 +364,7 @@ export function createGamepad({
   function release(notify) {
     const held = steer || drive || sentSteer
     steer = drive = sentSteer = lastDir = 0
-    lastSent = -Infinity
+    nextSteer = -Infinity
     stopVibration()
     unmark()
     if (held && notify) change(false)
@@ -448,11 +449,16 @@ export function createGamepad({
       drive = held & DRIVE
       const swap = !!(pressed & Y)
       const use = !!(pressed & ITEM) && !(old & ITEM)
-      // Keep local prediction smooth at high refresh rates. Analog jitter
-      // alone must never saturate the server's per-socket message budget.
-      if (use || swap || changed || (steer !== sentSteer && (!steer || time - lastSent >= 1000 / 30))) {
+      // Poll for local prediction every frame. A deliberate start or
+      // reversal can borrow the next 30 Hz send, so a brief correction
+      // reaches the server before the driver's thumb returns to centre.
+      // Half a millisecond accommodates rounded animation timestamps.
+      const edge = Math.abs(steer) >= 0.0625 && steer * sentSteer <= 0
+      const due = time + 0.5 + (edge ? STEER_STEP : 0) >= nextSteer
+      if (use || swap || changed || (steer !== sentSteer && (!steer || due))) {
+        if (steer && steer !== sentSteer)
+          nextSteer = Math.min(time + STEER_STEP * 2, Math.max(time, nextSteer) + STEER_STEP)
         sentSteer = steer
-        lastSent = time
         change(use, swap)
       }
       return
