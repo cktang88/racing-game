@@ -260,7 +260,9 @@ function send(type, payload) {
     if (type === 'input' && payload?.swap) solo.swap()
     return false
   }
-  return connection?.send(type, payload) ?? false
+  const sent = connection?.send(type, payload) ?? false
+  if (sent && type === 'input') pad.inputSent()
+  return sent
 }
 function enter(action, payload) {
   if (online().ready) {

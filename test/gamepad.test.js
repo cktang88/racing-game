@@ -156,6 +156,25 @@ test('short gamepad steering corrections can borrow one send without losing neut
   }
 })
 
+test('a heartbeat carrying a partial stick sample cannot strand the recovered steering', () => {
+  const { pad, first, step, changes } = fixture()
+  first.axes[0] = 1
+  step(16.7)
+  first.axes[0] = 0.7
+  assert.equal(step(16.6).steer, 0.59375)
+  assert.equal(changes.length, 1)
+  // The network timer transmitted that sample independently of poll.
+  pad.inputSent()
+  first.axes[0] = 1
+  step(16.7)
+  assert.deepEqual(
+    changes.map(c => c.steer),
+    [1, 1]
+  )
+  step(16.7)
+  assert.equal(changes.length, 2)
+})
+
 test('rounded RAF timestamps preserve 30 Hz analog updates and neutral chatter stays bounded', () => {
   const { first, step, changes } = fixture()
   let previous = 0

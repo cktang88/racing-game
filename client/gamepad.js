@@ -523,6 +523,12 @@ export function createGamepad({
   return {
     poll,
     mix,
+    // Heartbeats and key or touch changes can send the latest sample
+    // between analog callbacks. Compare against that sample on the next
+    // poll, even when steering has returned to its earlier value.
+    inputSent() {
+      sentSteer = steer
+    },
     clear,
     rumble,
     get active() {
