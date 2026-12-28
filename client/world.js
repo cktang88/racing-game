@@ -221,16 +221,30 @@ export function createWorld(canvas, gpu) {
     scene.add(showcase)
   }
   const tagLayer = document.getElementById('tags')
-  // Exclude the standings from world labels without reading layout in drive().
-  const standings = { x: 0, y: 0, w: 0, h: 0 }
-  const gapPanel = document.querySelector('.rh-gap')
-  if (gapPanel) {
+  // Read HUD bounds only when the instruments resize. Reserve the full
+  // extent of a notice through its pulse, even in short landscape views.
+  const instruments = []
+  const panels = document.querySelectorAll('.rh-gap,.rh-notice > span,.rh-count,.rh-item,.rh-threat,#pending')
+  if (panels.length) {
     const observer = new ResizeObserver(() => {
-      const { right, bottom } = gapPanel.getBoundingClientRect()
-      standings.x = standings.w = right / 2
-      standings.y = standings.h = bottom / 2
+      instruments.length = 0
+      for (const panel of panels) {
+        const { left, top, right, bottom, width, height } = panel.getBoundingClientRect()
+        if (!width || !height || getComputedStyle(panel).visibility === 'hidden') continue
+        if (panel.classList.contains('rh-gap')) {
+          instruments.push({ x: right / 2, y: bottom / 2, w: right / 2, h: bottom / 2 })
+        } else {
+          const pad = panel.classList.contains('rh-item') ? 14 : 0
+          instruments.push({
+            x: left + width / 2,
+            y: top + height / 2,
+            w: Math.max(width, panel.offsetWidth) / 2 + pad,
+            h: Math.max(height, panel.offsetHeight) / 2 + pad
+          })
+        }
+      }
     })
-    observer.observe(gapPanel)
+    panels.forEach(panel => observer.observe(panel))
     observer.observe(tagLayer)
   }
   function setup(race, id) {
@@ -375,7 +389,7 @@ export function createWorld(canvas, gpu) {
       }
     }
     if (candidates.length) {
-      if (standings.w) occupied.push(standings)
+      occupied.push(...instruments)
       stage.reserveSigns(camera, occupied, innerWidth, innerHeight)
     }
     candidates.sort((a, b) => a.gap - b.gap)
