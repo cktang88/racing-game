@@ -156,7 +156,7 @@ function strike(race, car, owner, type, side) {
 const attacks = {
   mine: { speed: 0, life: TUNE.mine },
   slick: { speed: 0, life: 5.5 },
-  bolt: { speed: 112, life: 2.5, tracking: 5.3, coast: 15.5, launchTurn: 14.6, launchTime: 0.08 },
+  bolt: { speed: 112, life: 2.5, tracking: 5.3, coast: 13.6, launchTurn: 14.6, launchTime: 0.08 },
   siphon: { speed: 120, life: 1.9, tracking: 7.2, coast: 21 },
   volley: { speed: 102, life: 1.7 },
   wave: { speed: -40, life: 1.65 }

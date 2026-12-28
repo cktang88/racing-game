@@ -69,7 +69,7 @@ export const CARS = {
     grip: 1.38,
     corner: 0.4,
     response: 18,
-    turn: 9.72,
+    turn: 10.45,
     driftTurn: 7.22,
     slide: 0.19,
     driftCharge: 0.8,
