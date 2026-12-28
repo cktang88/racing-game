@@ -103,7 +103,7 @@ export const guide = {
     'Keep your item slot empty. When a rival uses an original pickup within 20 m, get a copy to fire back.',
     '20 m',
     'Range',
-    charge(TUNE.mimic),
+    charge(TUNE.mimic.charge),
     'Tank'
   ],
   aegis: [

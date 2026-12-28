@@ -22,10 +22,10 @@ test('every driver power has one photograph, two benefits and a matching cooldow
     const image = await readFile(new URL('../public/powers/' + id + '.webp', import.meta.url))
     assert.equal(image.toString('ascii', 8, 12), 'WEBP', id)
     assert.ok(image.length > 12000 && image.length < 160000, id)
-    if (TUNE[id]?.burst) {
-      assert.equal(row[2], TUNE[id].seconds + ' s')
-      assert.equal(row[4], '+' + TUNE[id].charge + '%')
-    }
+    assert.doesNotMatch(row.join(' '), /\[object |undefined|NaN|Infinity/, id)
+    if (TUNE[id]?.burst) assert.equal(row[2], TUNE[id].seconds + ' s')
+    if (TUNE[id]?.charge !== undefined) assert.equal(row[4], '+' + TUNE[id].charge + '%', id)
+    if (id === 'swap') assert.equal(row[4], '+' + GATE.charge + '%')
     assert.equal(recovery(id), id === 'swap' ? GATE.cooldown : TUNE[id]?.cooldown)
   }
 })
