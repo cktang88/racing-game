@@ -12,13 +12,23 @@ Run the targeted regressions with `node --test test/line-choice.test.js test/rou
 | Runup | Line up 52 m before the lip, then release steering, hold the lane, return to center or aim at a pad | 13,000 | 0 |
 | Fork | Choose a road after the ramp and steer for the split | 1,750 | 0 |
 | Flat | Hold one of five lane centers through the approach or try seven positions with steering released | 14,300 | 228 |
-| Link | Attempt to connect pairs of features within 165 m, even across the entire road | 29,550 | 401 |
-| Merge | Leave either road on five steering plans, including a deliberate early crossing into the divider | 6,750 | 297 |
-| Total | Across all three tracks | 78,350 | 926 |
+| Link | Attempt to connect pairs of features within 165 m, even across the entire road | 29,550 | 428 |
+| Merge | Leave either road on five steering plans, including a deliberate early crossing into the divider | 6,750 | 286 |
+| Total | Across all three tracks | 78,350 | 942 |
 
-All 926 severe contacts in this pass were rail or ramp-side impacts. None involved a tire stack, cone, barrel or breakable board. Across the three groups aimed at ramps, 25,634 of 27,750 attempts launched. An offset can miss the deck, a car can brush a rail, and a driver can fail to reach the intended reward without a crash. The links include implausible transitions to expose those limits. For example, targeting the rightmost item at 859 m after the left jump at 746 m on Caldera reached it in 6 of 75 attempts. Both other choices worked in 75 of 75 each.
+All 942 severe contacts in this pass involved a rail. None involved a tire stack, cone, barrel or breakable board. Across the three groups aimed at ramps, 25,586 of 27,750 attempts launched. An offset can miss the deck, a car can brush a rail, and a driver can fail to reach the intended reward without a crash. The links include implausible transitions to expose those limits. For example, targeting the rightmost item at 859 m after the left jump at 746 m on Caldera reached it in 6 of 75 attempts. Both other choices worked in 75 of 75 each.
 
-The flat trials include starts next to a taper. In 198 of the 228 severe flat contacts the test started on the far left of Costa Lido at 1,186 m, in the narrowing approach to the Marina Cut rejoin. All 297 severe merge contacts came from steering across an active divider. The four other merge policies, including steering release and following the taper, had no severe contact. Opponents, packet loss and missed button presses are outside this isolated test.
+The flat trials include starts next to a taper. In 198 of the 228 severe flat contacts the test started on the far left of Costa Lido at 1,186 m, in the narrowing approach to the Marina Cut rejoin. All 286 severe merge contacts came from steering across an active divider. The four other merge policies, including steering release and following the taper, had no severe contact. Opponents, packet loss and missed button presses are outside this isolated test.
+
+## Caldera opening
+
+The left pickup offers High Jump, the centre lane a Mine and the right lane a Bolt. From the row at 94 m all three lines can reach the ramp at 144 m. Keeping left instead lets the car catch the boost strip at 194 m. At 206 m the barrel sits on the far shoulder. Straight steering from the left pickup no longer sends a car into the barrel.
+
+| Line through the opening | Successful trials |
+| --- | ---: |
+| Launch from any of the three lanes, clear the sand, avoid contact | 225 of 225 |
+| Aim for the second strip from the left or middle, stay on the ground | 150 of 150 |
+| Stay left and track one of six lines through and beyond the strip | 150 of 150 |
 
 ## Changes that removed bad landings
 

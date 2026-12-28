@@ -22,9 +22,10 @@ const server = await createServer({
           source +
           `
 import {driver as testInputs} from '../scripts/drive-inputs.mjs'
-import {replayCuts} from './replay-cuts.js'
+import {replayCuts,liveCut} from './replay-cuts.js'
 window.completeHeat = () => {
-  const inputs = testInputs('keys',trackFor(solo.race.track),211)
+  const track = solo.race.track
+  const inputs = testInputs('keys',trackFor(track),track==='nami'?211:3)
   for(let i=0; i<23000 && !solo.complete; i++) {
     const command = inputs(i,solo.me,solo.race)
     if(command.use)solo.fire()
@@ -32,12 +33,19 @@ window.completeHeat = () => {
   }
   if(!solo.complete)throw Error('Did not finish the heat')
   awaitingGrid=false
+  // Show an actual pass for first, with a clean lead-in on both cameras.
+  // Prefer a late pass that gives replay seeking several laps to cover.
+  const {cuts} = replayCuts(film,id)
+  const passes = cuts.filter(e=>e.type==='pass' && liveCut(cuts,e.time-.3)?.source===e.source)
+  const moment = passes.findLast(e=>e.source.car===id && e.source.rank===1 &&
+    liveCut(replayCuts(film,e.other).cuts,e.time-.3)?.source===e.source)
+    ?? passes.findLast(e=>e.source.car===id && e.source.rank===1) ?? passes.at(-1)
   return {
     passes:me.stats.passes,
     events:film.events.filter(e=>e.car===id && e.type==='pass').length,
     duration:film.end,bytes:film.carBytes,
     finish:me.finish,
-    moment:replayCuts(film,id).cuts.findLast(e=>e.type==='pass')?.time
+    moment:moment?.time,title:moment?.text
   }
 }
 window.heatState = () => JSON.stringify(race.cars)
