@@ -136,12 +136,12 @@ test('Remi holds a trap for a close tail, while Kira fires on a distant target',
   }
 })
 
-test('Kira and Enzo swap lanes when an attack and a battery swap sides', () => {
+test('Kira and Enzo swap lanes when a Bolt and Turbo swap sides', () => {
   for (const side of [-1, 1]) {
     for (const name of ['Kira', 'Enzo']) {
       const { read, race } = reading(name, { s: 95 })
       race.pickups = [
-        { s: 130, x: side * 5.25, type: 'cell' },
+        { s: 130, x: side * 5.25, type: 'turbo' },
         { s: 130, x: -side * 5.25, type: 'bolt' }
       ]
       assert.equal(Math.sign(read().steer), name === 'Enzo' ? side : -side)
@@ -165,14 +165,14 @@ test('a shield reacts only to an incoming hostile shot on the same route', () =>
   }
 })
 
-test('Pulse waits until the shot enters its sixteen metre radius', () => {
+test('Pulse waits until the shot enters its 22 m radius', () => {
   const { car, race, read } = reading('Luca', { item: 'pulse' })
   read()
-  const bolt = { owner: 'other', route: 0, x: 0, s: car.s - 20, v: 102 }
+  const bolt = { owner: 'other', route: 0, x: 0, s: car.s - 23, v: 112 }
   race.projectiles.push(bolt)
   race.time += 0.6
   assert.equal(read().use, false)
-  bolt.s = car.s - 12
+  bolt.s = car.s - 21
   race.time += 0.3
   assert.equal(read().use, true)
 })

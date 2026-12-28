@@ -1,18 +1,7 @@
 import assert from 'node:assert/strict'
+import { RACE_ITEMS } from '../shared/items.js'
 import test from 'node:test'
-import {
-  COLORS,
-  DT,
-  GRID,
-  ITEMS,
-  LAPS,
-  MUD,
-  PADS,
-  RAMPS,
-  createRace,
-  predictCar,
-  stepRace
-} from '../shared/sim.js'
+import { COLORS, DT, GRID, LAPS, MUD, PADS, RAMPS, createRace, predictCar, stepRace } from '../shared/sim.js'
 import { HALF_WIDTH, LENGTH } from '../shared/track.js'
 
 // Trim the rest of the grid to isolate specific interactions.
@@ -32,7 +21,7 @@ test('bots fill unused slots and paints, pickup choices stay visible and repeata
   assert.equal(race.cars.filter(c => c.bot).length, GRID - 1)
   assert.equal(new Set(race.cars.map(c => c.color)).size, GRID)
   assert.deepEqual(race.pickups, createRace().pickups)
-  assert.deepEqual(new Set(race.pickups.map(p => p.type)), new Set(Object.keys(ITEMS)))
+  assert.deepEqual(new Set(race.pickups.map(p => p.type)), new Set(RACE_ITEMS))
   for (const s of new Set(race.pickups.map(p => p.s))) {
     const row = race.pickups.filter(p => p.s === s)
     assert.equal(new Set(row.map(p => p.type)).size, 3)

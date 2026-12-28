@@ -1,6 +1,6 @@
 # Turbolido
 
-A rear-view arcade racer for one to eight drivers. Run two laps of Costa Lido, a 1,603 m coastal circuit with blind crests, slipstream battles and three lanes of visible pickups. The inside line is shorter. Sometimes the ramp over the mud is quicker.
+A rear-view arcade racer for one to eight drivers. Run two laps of Costa Lido, a 1,599 m coastal circuit with blind crests, slipstream battles and three lanes of visible pickups. The inside line is shorter. Sometimes the ramp over the mud is quicker.
 
 ![A slipstream pass during the opening sprint](docs/sprint.png)
 
@@ -25,6 +25,8 @@ Touch controls support multiple fingers and use full throttle unless braking. Th
 **Holding a lead** — Accelerate on exits and keep clear of the rail. To catch a car, tuck into its wake to build charge, then change lanes and spend it. A manual burst takes 17% charge to start. A pad or jump gives extra speed while saving your tank. [See the race tests](docs/race-pace.md).
 
 **First lap tip** — Move right for the first cyan boost strip. The first three pickups offer a forward bolt, a mine to drop behind you and a shield. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
+
+Each lap offers [five rows of three pickups](docs/pickup-review.md). Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost.
 
 ## Pick a car
 

@@ -1,10 +1,11 @@
+import { TUNE } from './tuning.js'
 import { EDGE } from './contacts.js'
 import { limitsAt } from './course.js'
 import { CUT_CENTER } from './track.js'
 
 export const LEVELS = {
   tour: { name: 'Tour', description: 'Room to learn. Rivals ease off and leave wider openings.' },
-  sport: { name: 'Sport', description: 'A close pack with seven different ways to pass.' },
+  sport: { name: 'Sport', description: 'Seven racing styles. Clean exits give you an edge.' },
   pro: { name: 'Pro', description: 'Sharper lines, quicker reactions and well-timed attacks.' },
   legend: { name: 'Legend', description: 'Veterans fight for the apex and pounce on every gap.' }
 }
@@ -26,7 +27,7 @@ export const RIVALS = [
     decal: 'seven',
     offset: 0,
     holdsGas: true,
-    preferred: ['pulse', 'phase']
+    preferred: ['pulse', 'shield']
   },
   {
     name: 'Nova',
@@ -42,7 +43,7 @@ export const RIVALS = [
     decal: 'check',
     offset: 0,
     holdsGas: false,
-    preferred: ['turbo', 'siphon']
+    preferred: ['turbo', 'bolt']
   },
   {
     name: 'Jett',
@@ -74,7 +75,7 @@ export const RIVALS = [
     decal: 'flow',
     offset: -0.9,
     holdsGas: false,
-    preferred: ['slick', 'mine', 'wave']
+    preferred: ['mine', 'shield']
   },
   {
     name: 'Sol',
@@ -106,7 +107,7 @@ export const RIVALS = [
     decal: 'none',
     offset: 1,
     holdsGas: false,
-    preferred: ['pulse', 'volley', 'bolt']
+    preferred: ['pulse', 'bolt']
   },
   {
     name: 'Enzo',
@@ -122,7 +123,7 @@ export const RIVALS = [
     decal: 'seven',
     offset: -2.3,
     holdsGas: true,
-    preferred: ['cell', 'turbo', 'siphon']
+    preferred: ['turbo', 'hop']
   },
   {
     name: 'Aya',
@@ -138,7 +139,7 @@ export const RIVALS = [
     decal: 'check',
     offset: 1.6,
     holdsGas: false,
-    preferred: ['phase', 'wave']
+    preferred: ['shield', 'hop']
   }
 ]
 
@@ -167,7 +168,7 @@ function traffic(race, car, gap) {
   for (const other of race.cars) {
     if (other === car || car.route !== other.route || other.finish !== null || other.phase) continue
     const ds = gap(other.s - car.s)
-    if (Math.abs(ds) < 14 && ds * ds + (other.x - car.x) ** 2 < 16 ** 2) pulse = true
+    if (ds * ds + (other.x - car.x) ** 2 < TUNE.pulse ** 2) pulse = true
     if (ds > 0 && ds < front) {
       front = ds
       lead = other
@@ -180,7 +181,7 @@ function traffic(race, car, gap) {
     const ds = gap(p.s - car.s)
     if (ds * closing > 0 && Math.abs(ds) < Math.abs(closing) * 0.68) {
       threat = true
-      if (ds * ds + (p.x - car.x) ** 2 < 16 ** 2) pulse = true
+      if (ds * ds + (p.x - car.x) ** 2 < TUNE.pulse ** 2) pulse = true
     }
   }
   return { front, lead, back, threat, pulse }

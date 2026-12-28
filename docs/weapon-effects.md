@@ -13,7 +13,7 @@ The projectile must be recognisable from behind a car, at the edge of a bend and
 
 Pickups draw sparks in towards the receiving car. Battery lifts a column of green streaks on both sides. Turbo fires twin yellow streaks from the rear. High jump throws a gold wash down to the deck, then sends out another when the car touches down. Shield and Phase get short activation rings. The car renderer handles the sustained protective effects. A shield block flashes cyan while a successful hit throws sparks in the attack colour.
 
-Pulse expands to a 16 m radius from the position supplied by the server. The animation lasts 390 ms. The game resolves the effect immediately, so there is no secondary hit when the visible edge crosses a car. All these cues are cosmetic. They never change speed, steering, inventory, collision volumes or the outcome of a hit.
+Pulse expands to a 22 m radius from the position supplied by the server. The animation lasts 390 ms. The game resolves the effect immediately, so there is no secondary hit when the visible edge crosses a car. All these cues are cosmetic. They never change speed, steering, inventory, collision volumes or the outcome of a hit.
 
 ## Rendering and lifetime
 

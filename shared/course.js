@@ -5,9 +5,9 @@ import { EDGE, resolveObstacle, resolveRail } from './contacts.js'
 // Each approach offers three visible choices before a racing decision.
 // Keep rows clear of landings and the narrow part of either fork.
 export const pickupRows = {
-  lido: [108, 269, 439, 525, 692, 787, 942, 1037, 1336, 1520],
-  caldera: [94, 214, 476, 620, 717, 859, 1021, 1258, 1420, 1687],
-  nami: [55, 148, 274, 505, 630, 777, 856, 996, 1272, 1411]
+  lido: [108, 439, 787, 1037, 1336],
+  caldera: [94, 476, 859, 1258, 1687],
+  nami: [55, 274, 630, 996, 1272]
 }
 
 const sizes = { cone: [0.35, 0.84], barrel: [0.53, 1.1], tire: [1.12, 1.45], break: [1.21, 1.1] }

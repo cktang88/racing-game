@@ -1,5 +1,24 @@
 # Reading pickups and defending against shots
 
+## Six-item race
+
+Five rows on each circuit offer three visible choices. All rows have at least one attack, plus either a speed reward, a jump or a defense. No roll depends on position. The slot reopens for the next driver after 0.38 seconds. Each circuit uses the same pool in a different sequence.
+
+| Pickup | Play |
+| --- | --- |
+| Bolt | Aim within 5.5 m of the target's lane. A fast initial turn lasts 80 ms, then the fins lose authority. The last 13.6 m are straight. |
+| Mine | Drop a 10-second trap on your pursuer's line, 3.5 m behind you. |
+| Shield | Block one attack in six seconds and turn the impact into 1.45 s of boost. |
+| Turbo | Get 2.65 seconds of full free boost. |
+| Pulse | Repel nearby drivers and clear hostile shots within 22 m on the same road. |
+| High jump | Clear a rival or trap. Get 1.85 seconds of boost on landing. |
+
+The 112 m/s Bolt test starts 16 m into Lido at 55 m/s. With full steering in either direction after 350 ms, the three original models escaped from 42 m to 70 m inclusive. With immediate steering, the first successful distance ranged from 16 to 22 m. Holding the centre line takes a hit. The test omits traffic and network delay. See [the moving threat test](../test/threat.test.js).
+
+## Earlier twelve-item review
+
+The following artwork and timing notes refer to the original race pool and its earlier handling model.
+
 At 55 m/s a driver covers 47 m in 0.85 seconds. In a straight-line probe at that initial speed, full steering from the centre took 0.47–0.50 seconds to reach an adjacent pickup's collection radius. At 12 m the driver has only 0.22 seconds left. The useful test of a silhouette is the one near the start of that decision.
 
 ## Art and interface

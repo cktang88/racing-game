@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { TUNE } from '../shared/tuning.js'
 
 const { sin, cos, PI } = Math
 const TAU = 2 * PI
@@ -73,7 +74,7 @@ export function itemBursts(track, colors, light) {
   }
   function blast(c, t) {
     const fade = 1 - t * t
-    const r = 1.52 + 14.48 * (1 - (1 - t) ** 2)
+    const r = 1.52 + (TUNE.pulse - 1.52) * (1 - (1 - t) ** 2)
     light.arc(c, fade, r, 0.21, 0.42 + 0.38 * t)
     light.arc(c, fade * 0.61, r - 0.53, 0.24, 0.53, 0, TAU, 0.94)
     light.arc(c, fade * 0.72, r * 0.78, 0.09, 0.25)

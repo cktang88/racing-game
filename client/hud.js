@@ -8,10 +8,10 @@ import './hud.css'
 const instruction = {
   bolt: 'Lock on',
   mine: 'Trap behind',
-  shield: 'Block · 4 s',
+  shield: `Parry · ${TUNE.shield} s`,
   turbo: `Boost · ${TUNE.turbo} s`,
   volley: 'Triple shot',
-  pulse: 'Repel · 16 m',
+  pulse: `Repel · ${TUNE.pulse} m`,
   slick: 'Spill behind',
   hop: 'Jump + boost',
   siphon: 'Steal boost',

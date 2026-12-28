@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { trackFor, TRACKS } from '../shared/track.js'
-import { DT, createRace, predictCar } from '../shared/sim.js'
+import { DT, createRace, predictCar, MODELS } from '../shared/sim.js'
 import { advanceItems, predictProjectiles, rearThreatTime } from '../shared/items.js'
 import { closestThreat, threatCue } from '../client/threat.js'
 import { animatePickup } from '../client/collectible-models.js'
@@ -170,4 +170,20 @@ test('mine spin keeps the lit upper face tilted toward the rear camera throughou
     up.set(0, 1, 0).applyQuaternion(mine.quaternion)
     assert.ok(up.z > 0.38)
   }
+})
+
+test('an incoming Bolt at speed permits either dodge after a 350 ms reaction', () => {
+  for (const model of MODELS)
+    for (const steer of [-1, 0, 1]) {
+      const { race, me } = setup(model)
+      const p = shot('bolt', 43, { v: 112, life: 2.5 })
+      race.projectiles = [p]
+      assert.ok(closestThreat(race, me))
+      for (let t = 0; t < 80 && p.s <= me.s + 2.5 && !me.hit; t++) {
+        me.previousS = me.s
+        predictCar(me, { gas: true, steer: t >= 21 ? steer : 0 }, DT, { obstacles: [] })
+        advanceItems(race, DT)
+      }
+      assert.equal(!!me.hit, steer === 0, model + ' steering ' + steer)
+    }
 })

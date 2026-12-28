@@ -1,6 +1,7 @@
+import { RACE_ITEMS } from '../shared/items.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRace, stepRace, DT, POWERS, ITEMS, MODELS } from '../shared/sim.js'
+import { createRace, stepRace, DT, POWERS, MODELS } from '../shared/sim.js'
 import { TRACKS, CUT_CENTER, CUT_WIDTH } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
 import { drivingTrait, surroundings, onPickup, onLanding, onAttack } from '../shared/powers.js'
@@ -33,11 +34,21 @@ test('factory profiles still work and every car can equip every trait', () => {
 })
 
 for (const track of Object.values(TRACKS)) {
-  test(track.name + ' offers all twelve pickups and avoids blind rows on split roads', () => {
+  test(track.name + ' offers six weapons in five separated rows, clear of the split roads', () => {
     const race = grid(['pack'], track.id)
-    assert.equal(Object.keys(ITEMS).length, 12)
-    assert.deepEqual(new Set(race.pickups.map(p => p.type)), new Set(Object.keys(ITEMS)))
-    assert.ok(race.pickups.length <= 31 && race.obstacles.length <= 31)
+    assert.equal(RACE_ITEMS.length, 6)
+    assert.equal(race.pickups.length, 15)
+    assert.deepEqual(new Set(race.pickups.map(p => p.type)), new Set(RACE_ITEMS))
+    const rows = [...new Set(race.pickups.map(p => p.s))]
+    assert.equal(rows.length, 5)
+    for (const s of rows) {
+      const choices = race.pickups.filter(p => p.s === s).map(p => p.type)
+      assert.equal(new Set(choices).size, 3)
+      assert.ok(choices.some(type => ['turbo', 'shield', 'hop'].includes(type)))
+      assert.ok(choices.some(type => ['bolt', 'mine', 'pulse'].includes(type)))
+      for (const other of rows) if (s !== other) assert.ok(Math.abs(track.gap(other - s)) >= 210)
+    }
+    assert.ok(race.obstacles.length <= 31)
     for (const p of race.pickups) assert.equal(track.branch(p.s), undefined)
     for (const o of race.obstacles) {
       assert.ok(o.s > 0 && o.s < track.length)
@@ -368,4 +379,54 @@ test('pickup and power cues carry only charge that actually fits', () => {
   assert.equal(hit.cost, 24)
   assert.equal(a.boost, 100)
   assert.ok(b.boost < 20)
+})
+
+test('parrying a shot earns a free burn once and keeps the manual reserve', () => {
+  const race = grid(['pack', 'flow'])
+  const [attacker, guard] = race.cars
+  attacker.item = 'bolt'
+  Object.assign(guard, { item: 'shield', boost: 70 })
+  play(race, 22, { p0: { use: true }, p1: { use: true } })
+  assert.equal(guard.stats.blocks, 1)
+  assert.ok(guard.turbo > 1 && guard.boosting && guard.boost >= 70)
+  assert.equal(guard.shield, 0)
+  assert.equal(attacker.stats.hits, 0)
+})
+
+test('Bolt can be evaded after tracking stops and a close escape gives no hit credit', () => {
+  const race = grid(['pack', 'flow'])
+  const [attacker, other] = race.cars
+  // The victim has begun a lane change as the bolt clears its tracking radius.
+  Object.assign(other, { s: 20, x: 1.27, vx: 8, v: 55 })
+  race.projectiles.push({ id: 1, owner: attacker.id, route: 0, x: 0, s: 10.5, v: 112, life: 2, type: 'bolt' })
+  play(race, 20, { p1: { steer: 1 } })
+  assert.equal(other.stats.struck, 0)
+  assert.equal(attacker.stats.hits, 0)
+})
+
+test('a Pulse clears hostile mines in a 22 m disc on the same road and leaves remote lanes alone', () => {
+  const race = grid(['pack', 'pack', 'pack'])
+  const [driver, inRange, outside] = race.cars
+  Object.assign(driver, { s: 80, item: 'pulse' })
+  inRange.s = 101
+  outside.s = 104
+  for (const s of [58.1, 56])
+    race.projectiles.push({
+      id: ++race.sequence,
+      type: 'mine',
+      route: 0,
+      x: 0,
+      s,
+      owner: outside.id,
+      v: 0,
+      life: 5
+    })
+  play(race, 1, { p0: { use: true } })
+  assert.equal(race.events.find(e => e.type === 'use').cleared, 1)
+  assert.equal(inRange.stats.struck, 1)
+  assert.equal(outside.stats.struck, 0)
+  assert.deepEqual(
+    race.projectiles.map(p => p.s),
+    [56]
+  )
 })

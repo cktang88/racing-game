@@ -2,6 +2,11 @@
 // the driver's instruments share one source for all advertised rewards.
 export const TUNE = {
   turbo: 2.65,
+  pulse: 22,
+  mine: 10,
+  shield: 6,
+  parry: 1.45,
+  hop: 1.85,
   cell: 58,
   magnet: 14,
   pack: 3.8,

@@ -167,7 +167,7 @@ export function drivingTrait(car, k, dt, notify) {
 
 export function onLanding(car, notify) {
   if (car.power === 'vault' && car.rampFlight && trigger(car, 1.95, 2, notify)) thrust(car, 1.95, 12)
-  if (car.hopFlight) thrust(car, 1.5)
+  if (car.hopFlight) thrust(car, TUNE.hop)
   car.rampFlight = false
   car.hopFlight = false
 }

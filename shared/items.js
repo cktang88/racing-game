@@ -1,25 +1,33 @@
-import { TUNE } from './tuning.js'
+import { TUNE, burst } from './tuning.js'
 import { advanceAlong, limitsAt, pickupRows } from './course.js'
 import { CUT_CENTER, trackFor } from './track.js'
 import { onAttack, onPickup, onUse, recordEvent as emit } from './powers.js'
 
 export const ITEMS = {
   bolt: { name: 'Bolt', color: '#ff4b47', description: 'Fire a tracking shot. Dodge with a late sidestep.' },
-  mine: { name: 'Mine', color: '#c083ff', description: 'Leave a seven-second trap behind you.' },
-  shield: { name: 'Shield', color: '#19dcff', description: 'Block one hit in the next four seconds.' },
+  mine: { name: 'Mine', color: '#c083ff', description: `Drop a trap that lasts ${TUNE.mine} seconds.` },
+  shield: {
+    name: 'Shield',
+    color: '#19dcff',
+    description: `Block a hit for ${TUNE.shield} s. A block gives ${TUNE.parry} s of boost.`
+  },
   turbo: { name: 'Turbo', color: '#ddff39', description: `Get ${TUNE.turbo} seconds of free boost.` },
   volley: { name: 'Volley', color: '#ff8540', description: 'Fire three shots in a fan.' },
   pulse: {
     name: 'Pulse',
     color: '#fc61b3',
-    description: 'Push rivals and destroy hostile shots within 16 m.'
+    description: `Repel rivals and destroy enemy shots within ${TUNE.pulse} m.`
   },
   slick: {
     name: 'Oil slick',
     color: '#a992ff',
     description: 'Lay a wide patch of oil to make pursuers slide.'
   },
-  hop: { name: 'High jump', color: '#ffc642', description: 'Jump over rivals and traps. Boost on landing.' },
+  hop: {
+    name: 'High jump',
+    color: '#ffc642',
+    description: `Clear cars and traps. Land for ${TUNE.hop} s of boost.`
+  },
   siphon: {
     name: 'Siphon',
     color: '#59efad',
@@ -38,19 +46,17 @@ export const ITEMS = {
   }
 }
 
-// All three choices are known in advance. No positions or random rolls.
-// Every row includes at least one way to gain speed or protect your line.
+// Only these six can be acquired on the track. Keep the older action
+// handlers for existing playback fixtures and the model inspection tools.
+export const RACE_ITEMS = ['bolt', 'mine', 'shield', 'turbo', 'pulse', 'hop']
+// Each row offers a line for attack and a way to escape. No roll or
+// position-based odds. The two Turbo lanes are separated by another row.
 const choices = [
   ['bolt', 'shield', 'mine'],
-  ['turbo', 'volley', 'pulse'],
-  ['slick', 'hop', 'siphon'],
-  ['phase', 'wave', 'cell'],
-  ['mine', 'turbo', 'bolt'],
-  ['pulse', 'phase', 'volley'],
-  ['hop', 'siphon', 'shield'],
-  ['cell', 'wave', 'slick'],
-  ['volley', 'turbo', 'shield'],
-  ['bolt', 'hop', 'pulse']
+  ['turbo', 'pulse', 'shield'],
+  ['mine', 'bolt', 'hop'],
+  ['pulse', 'shield', 'turbo'],
+  ['hop', 'mine', 'bolt']
 ]
 export const LANES = [-5.25, 0, 5.25]
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
@@ -82,7 +88,7 @@ export function collect(race, sorted, notify) {
       }
     }
     if (!pickup) continue
-    pickup.cooldown = 0.55
+    pickup.cooldown = 0.38
     car.item = pickup.type
     emit(race, 'pickup', car, pickup.type)
     onPickup(car, notify)
@@ -95,6 +101,7 @@ function strike(race, car, owner, type, side, notify) {
   if (car.shield) {
     car.shield = 0
     car.immunity = 0.7
+    burst(car, TUNE.parry)
     car.stats.blocks++
     emit(race, 'block', car, type, owner)
     return
@@ -108,9 +115,9 @@ function strike(race, car, owner, type, side, notify) {
     car.boost -= cost
     if (attacker) attacker.boost += gain
   }
-  car.v *= siphon ? 0.93 : pulse || slick ? 0.86 : type === 'volley' || type === 'wave' ? 0.8 : 0.73
+  car.v *= siphon ? 0.93 : slick ? 0.86 : pulse || type === 'volley' || type === 'wave' ? 0.8 : 0.69
   car.long = -36
-  car.hit = siphon ? 0.2 : slick ? 0.34 : 0.55
+  car.hit = siphon ? 0.2 : slick ? 0.34 : type === 'mine' || type === 'bolt' ? 0.72 : 0.55
   car.immunity = 1.55
   car.turbo = 0
   car.manualBurn = false
@@ -118,7 +125,7 @@ function strike(race, car, owner, type, side, notify) {
   car.stats.struck++
   if (pulse || slick) {
     const d = Math.sign(side) || (car.x > 0 ? -1 : 1)
-    car.vx = clamp(car.vx + d * (slick ? 6 : 7.5), -15, 15)
+    car.vx = clamp(car.vx + d * (slick ? 6 : 9), -15, 15)
     car.yawRate += d * (slick ? 3.1 : 1.8)
     if (slick) car.oil = 1.05
   }
@@ -130,9 +137,9 @@ function strike(race, car, owner, type, side, notify) {
   onAttack(attacker, notify)
 }
 const attacks = {
-  mine: { speed: 0, life: 7 },
+  mine: { speed: 0, life: TUNE.mine },
   slick: { speed: 0, life: 5.5 },
-  bolt: { speed: 102, life: 2.3, tracking: 6, coast: 10 },
+  bolt: { speed: 112, life: 2.5, tracking: 5.3, coast: 13.6, launchTurn: 14.6, launchTime: 0.08 },
   siphon: { speed: 120, life: 1.9, tracking: 7.2, coast: 21 },
   volley: { speed: 102, life: 1.7 },
   wave: { speed: -40, life: 1.65 }
@@ -163,7 +170,7 @@ function use(race, car, type, track, notify) {
       car.turbo = Math.min(5, car.turbo + TUNE.turbo)
       break
     case 'shield':
-      car.shield = 4
+      car.shield = TUNE.shield
       break
     case 'cell':
       used.gain = Math.min(100 - car.boost, TUNE.cell)
@@ -183,8 +190,10 @@ function use(race, car, type, track, notify) {
     case 'pulse': {
       const scale = car.route ? track.sample(car.s, 0, car.route).rate : 1
       const inside = p =>
-        p.route === car.route && (track.gap(p.s - car.s) * scale) ** 2 + (p.x - car.x) ** 2 < 16 * 16
+        p.route === car.route && (track.gap(p.s - car.s) * scale) ** 2 + (p.x - car.x) ** 2 < TUNE.pulse ** 2
+      const count = race.projectiles.length
       race.projectiles = race.projectiles.filter(p => p.owner === car.id || !inside(p))
+      used.cleared = count - race.projectiles.length
       for (const rival of race.cars) {
         if (rival !== car && inside(rival)) strike(race, rival, car.id, type, rival.x - car.x, notify)
       }
@@ -213,7 +222,7 @@ export function useItems(race, requests, notify, track) {
 
 // Find the closest valid rival first. Even inside the final straight part of
 // flight they screen the cars ahead from guidance.
-function lockOn(p, cars, track, rate) {
+export function lockOn(p, cars, track, rate = 1) {
   let closest = 95,
     target = null
   for (const car of cars) {
@@ -228,12 +237,20 @@ function lockOn(p, cars, track, rate) {
   return target
 }
 
+// A short launch correction lets a good aim take hold. Brake the fins
+// after that initial flick, then coast through the final stretch. Integrate
+// the same two rates for the warning, partial network steps and race ticks.
+function steeringReach(p, seconds) {
+  const { tracking, life, launchTurn, launchTime } = attacks[p.type]
+  const initial = launchTime ? clamp(p.life - life + launchTime, 0, seconds) : 0
+  return (launchTurn || 0) * initial + tracking * (seconds - initial)
+}
+
 function shotStep(p, cars, track, dt, race, notify) {
-  p.life -= dt
-  if (p.life <= 0) return false
+  if (p.life <= dt) return false
   const rate = p.route ? track.sample(p.s, 0, p.route).rate : 1
   if (race) {
-    const radius = p.type === 'slick' ? 2.45 : p.type === 'wave' ? 2.7 : 1.65
+    const radius = p.type === 'slick' ? 2.45 : p.type === 'wave' ? 2.7 : p.type === 'mine' ? 1.95 : 1.65
     for (const car of cars) {
       if (car.id === p.owner || car.route !== (p.route ?? 0) || car.air || car.phase || car.finish != null)
         continue
@@ -245,13 +262,19 @@ function shotStep(p, cars, track, dt, race, notify) {
       }
     }
   }
-  if (!p.v) return true
+  if (!p.v) {
+    p.life -= dt
+    return true
+  }
   const { tracking, coast } = attacks[p.type]
   if (tracking) {
     const target = lockOn(p, cars, track, rate)
-    if (target && track.gap(target.s - p.s) * rate > coast)
-      p.x += clamp(target.x - p.x, -tracking * dt, tracking * dt)
+    if (target && track.gap(target.s - p.s) * rate > coast) {
+      const reach = steeringReach(p, dt)
+      p.x += clamp(target.x - p.x, -reach, reach)
+    }
   }
+  p.life -= dt
   if (p.vx) p.x += p.vx * dt
   if (p.v < 0) back(p, -p.v * dt, track)
   else advanceAlong(p, p.v * dt, track)
@@ -330,7 +353,7 @@ export function rearThreatTime(p, me, cars, track) {
   let reach = 1.65
   if (tracking) {
     if (lockOn(p, cars, track, rate) !== me) return Infinity
-    reach += (tracking * Math.max(0, gap - coast)) / closing
+    reach += steeringReach(p, Math.max(0, gap - coast) / closing)
   }
   return Math.abs(me.x - p.x - (p.vx || 0) * eta) < reach ? eta : Infinity
 }

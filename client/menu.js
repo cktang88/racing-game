@@ -3,7 +3,7 @@ import { garagePanel } from './garage-menu.js'
 export { options, models } from './builds.js'
 import { equipped, abilities } from './abilities.js'
 import { itemIcon } from './pickups.js'
-import { ITEMS } from '../shared/sim.js'
+import { ITEMS, RACE_ITEMS } from '../shared/items.js'
 import { circuitPicker, circuitBar } from './circuit-picker.js'
 import { trackFor } from '../shared/track.js'
 import { CARS } from '../shared/models.js'
@@ -252,7 +252,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
       <p>Arrow keys also work. Turn into a bend with Drift to charge boost. Straighten when you see <b>Drift charged</b> for a burst. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
       <p>Follow cyan strips for speed. Take yellow ramps to clear mud and standing water.</p>
       <p>Gamepad controls use the left stick or D-pad to steer, RT to push and LT to brake. Press A for boost, X to drift and B or a bumper to fire.</p>
-      ${Object.entries(ITEMS)
+      ${RACE_ITEMS.map(k => [k, ITEMS[k]])
         .map(
           ([k, o]) =>
             `<p class="book-item" style="--item:${o.color}">${itemIcon(k)}<span><b>${o.name}</b> ${o.description}</span></p>`
