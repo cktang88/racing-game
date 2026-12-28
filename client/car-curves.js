@@ -127,7 +127,7 @@ export function section(z, s, shape, trike = false) {
   const h = Math.max(belt, bottom + 0.032) + Math.max(0, 0.09 - Math.abs(belt - bottom - 0.032)) ** 2 / 0.36
   const p = (u, y) => [s * w * u, y, z]
   const gap = peak - center
-  const blade = shape === interceptorBody
+  const blade = shape.blade || shape === interceptorBody
   const flat = shape === driftBody
   const arc = [
     p(0, center),

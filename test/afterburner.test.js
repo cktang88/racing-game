@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { afterburner, fire } from '../client/afterburner.js'
-import { outlet } from '../client/car-fascia.js'
+import { exhaustFor } from '../client/coachwork.js'
+import { MODELS } from '../shared/models.js'
 import { Vector3 } from 'three'
 
 test('exhaust stays anchored to every pipe while the wake moves', () => {
-  for (const nozzle of Object.values(outlet)) {
+  for (const nozzle of MODELS.map(exhaustFor)) {
     const mesh = afterburner(nozzle)
     const other = afterburner(nozzle)
     assert.equal(mesh.geometry, other.geometry)
