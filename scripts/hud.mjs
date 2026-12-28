@@ -52,13 +52,15 @@ const server = await createServer({
           `
         import {createHUD} from './hud.js'
         import {finishCamera} from './finish-camera.js'
+        import {crossing} from './finish-shot.js'
+        import './finish-shot.css'
         import {createThreat} from './threat.js'
         import './threat.css'
         import {boostCaption} from './preferences.js'
         import {touchButtons} from './touch.js'
         import {tools} from './menu.js'
         import {createRace,ITEMS,POWERS} from '../shared/sim.js'
-        window.modules={finishCamera,createHUD,createThreat,touchButtons,tools,createRace,boostCaption,ITEMS,POWERS}`
+        window.modules={crossing,finishCamera,createHUD,createThreat,touchButtons,tools,createRace,boostCaption,ITEMS,POWERS}`
         )
       }
     }
@@ -122,7 +124,18 @@ function setup() {
   }
   document.body.dataset.motion = 'reduced'
   update('grid')
-  window.raceTest = { hud, camera, race, me, update, lift, log, ITEMS, POWERS }
+  window.raceTest = {
+    hud,
+    camera,
+    flag: window.modules.crossing(),
+    race,
+    me,
+    update,
+    lift,
+    log,
+    ITEMS,
+    POWERS
+  }
   document.body.offsetHeight
   return document.fonts.ready.then(() => true)
 }
@@ -135,6 +148,26 @@ function checkFinish(controller) {
   if (document.querySelector('[data-part=time]').textContent !== '29 s') errors.push('missing time limit')
   hud.update(race, me, 852, controller, 35.9)
   if (document.querySelector('[data-part=time]').textContent.endsWith('s')) errors.push('stale time limit')
+  const { flag } = window.raceTest
+  const rank = me.rank
+  const tools = document.getElementById('tools').getBoundingClientRect()
+  me.finish = race.time - 0.03
+  camera.update(race, me, 29, controller)
+  for (me.rank of [1, 2, 3, 8]) {
+    flag.draw(me, 100)
+    const sign = document.querySelector('.flag-time')
+    const r = sign.getBoundingClientRect()
+    if (r.left < 0 || r.right > innerWidth || r.width === 0 || r.top < 0 || r.bottom > innerHeight * 0.45)
+      errors.push(['flag cut off', r.x, r.y, r.width, r.height])
+    if (r.right > tools.left && r.top < tools.bottom && r.left < tools.right && r.bottom > tools.top)
+      errors.push(['flag over tools', r.right, tools.left, r.top, tools.bottom])
+    if (!sign.textContent.includes('Personal best') || !sign.textContent.includes('P' + me.rank))
+      errors.push('flag text')
+    if (!document.getElementById('hud').hidden || !document.getElementById('touch').hidden)
+      errors.push('live controls on the finish shot')
+    flag.hide()
+  }
+  me.rank = rank
   me.finish = race.time - 4
   const name = race.cars[1].name
   race.cars[1].name = 'WMMMMMMMMMMMMM'

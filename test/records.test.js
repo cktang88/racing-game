@@ -79,3 +79,14 @@ test('show the next minute at a rounded photo finish', () => {
   assert.equal(raceTime(119.999, 2), '2:00.00')
   assert.equal(raceTime(null), 'DNF')
 })
+
+test('sub-millisecond gains retain full precision without announcing a tied clock as a new PB', () => {
+  const records = readRecords(null)
+  const run = (id, finish) => recordResult(records, { id, track: 'nami' }, { ...completed, finish })
+  run('h1', 216.2234)
+  run('h2', 216.2229)
+  assert.equal(records.nami.improved, false)
+  assert.equal(records.nami.best, 216.2229)
+  run('h3', 216.2224)
+  assert.equal(records.nami.improved, true)
+})

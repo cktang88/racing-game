@@ -1,0 +1,165 @@
+/* The flag replaces the instruments and leaves the car and both adjoining
+   lanes exposed. Use the same timing colours as the classification. */
+.flag-time {
+  --medal: #66f8fd;
+  --glint: #ffffff;
+  position: fixed;
+  top: max(10.4vh, env(safe-area-inset-top), 58px);
+  left: 50%;
+  transform: translateX(-50%) skewX(-11deg);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  color: #fff;
+  isolation: isolate;
+  pointer-events: none;
+  font: italic 900 clamp(10px, min(2.7vw, 2.42vh), 31px) / 1 var(--sport);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  filter: drop-shadow(0.2em 0.25em 0.28em #00102045);
+}
+.flag-time::before {
+  content: '';
+  position: absolute;
+  inset: 0.54em -1.14em 0.54em -0.58em;
+  z-index: -2;
+  background: linear-gradient(
+    90deg,
+    transparent 0.16em,
+    var(--medal) 0.16em 0.31em,
+    transparent 0.31em 0.58em,
+    #07172afa 0.58em,
+    #05142afc calc(100% - 1.2em),
+    var(--medal) calc(100% - 1.2em) calc(100% - 0.92em),
+    transparent calc(100% - 0.92em) calc(100% - 0.7em),
+    var(--medal) calc(100% - 0.7em) calc(100% - 0.36em),
+    transparent calc(100% - 0.36em) calc(100% - 0.2em),
+    var(--medal) calc(100% - 0.2em)
+  );
+}
+.flag-time::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 5.75em;
+  top: 0.54em;
+  bottom: 0.54em;
+  width: 8.25em;
+  opacity: 0.22;
+  background: conic-gradient(from 90deg, #a2c6ee77 25%, transparent 0 50%, #a2c6ee77 0 75%, transparent 0)
+    left top/1.18em 1.18em;
+  mask-image: linear-gradient(90deg, black, transparent);
+}
+.flag-time b,
+.flag-time span,
+.flag-time div {
+  transform: skewX(11deg);
+}
+.flag-time b {
+  color: #07172b;
+  font-size: 4.48em;
+  position: relative;
+  width: 1.38em;
+  text-align: center;
+  letter-spacing: -0.045em;
+  padding: 0.08em 0.1em 0.12em 0;
+}
+.flag-time b::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(-11deg);
+  background: linear-gradient(
+    166deg,
+    var(--glint) 0 8%,
+    var(--medal) 42% 83%,
+    color-mix(in srgb, var(--medal) 76%, #be4867) 84%
+  );
+  box-shadow: 0.08em 0 0.2em #080d1933;
+}
+.flag-time span {
+  display: block;
+  font-size: 2.84em;
+  letter-spacing: -0.028em;
+  padding: 0 0.54em 0 0.42em;
+}
+.flag-time div {
+  position: relative;
+  display: grid;
+  padding: 0.22em 1.34em 0.22em 1.18em;
+  gap: 0.055em;
+}
+.flag-time div::before {
+  content: '';
+  position: absolute;
+  inset: 0.32em auto 0.32em 0;
+  transform: skewX(-11deg);
+  width: 1px;
+  background: #84adca80;
+}
+.flag-time small {
+  font: 700 1em/1 var(--sport);
+  letter-spacing: 0.13em;
+  color: var(--medal);
+}
+.flag-time strong {
+  font: italic 900 1.95em/1 var(--sport);
+}
+.flag-time[data-medal='1'] {
+  --glint: #fff7bb;
+  --medal: #ffca47;
+}
+.flag-time[data-medal='2'] {
+  --glint: #f3ffff;
+  --medal: #c3ddf4;
+}
+.flag-time[data-medal='3'] {
+  --glint: #fff0db;
+  --medal: #ffa773;
+}
+@media (max-height: 480px) {
+  .flag-time {
+    top: max(5.5vh, env(safe-area-inset-top));
+    font-size: clamp(9px, min(2.4vw, 3vh), 13px);
+  }
+}
+@media (max-width: 520px) {
+  .flag-time {
+    top: max(12.5vh, 54px, env(safe-area-inset-top));
+    font-size: clamp(9px, 2.97vw, 14px);
+  }
+  .flag-time span {
+    font-size: 2.56em;
+  }
+  .flag-time small {
+    font-size: 1.06em;
+    letter-spacing: 0.05em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body[data-motion='full'] .flag-time {
+    animation: flag-entry 0.31s cubic-bezier(0.16, 0.9, 0.28, 1) both;
+  }
+  body[data-motion='full'] .flag-time b {
+    animation: flag-rank 0.35s cubic-bezier(0.2, 0.83, 0.3, 1.24) both;
+  }
+}
+@keyframes flag-entry {
+  from {
+    opacity: 0;
+    translate: -2.9em 0;
+  }
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+@keyframes flag-rank {
+  from {
+    scale: 1.35;
+  }
+  to {
+    scale: 1;
+  }
+}

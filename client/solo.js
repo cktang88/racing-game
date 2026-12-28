@@ -138,6 +138,8 @@ export function soloRace(entry, difficulty, cup = null, capture, records) {
         if (race.time >= RACE_LIMIT - 1e-7) {
           race.time = RACE_LIMIT
           if (!finishing) {
+            // This may be a valid last-tick crossing. Leave any remaining
+            // camera motion to the presentation layer at the deadline.
             finishRound(cup, race)
             settled = true
             return
@@ -155,7 +157,7 @@ export function soloRace(entry, difficulty, cup = null, capture, records) {
         stepRace(finishing)
         capture?.(finishing)
       }
-      if (replayTime < 1.45 || pending()) return
+      if ((replayTime < 1.45 && race.time < RACE_LIMIT) || pending()) return
       capture?.(finishing, true)
       for (let i = 0; i < race.cars.length; i++) Object.assign(race.cars[i], finishing.cars[i])
       finishRound(cup, race)

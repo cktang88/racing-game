@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GRID, DT, createRace, stepRace } from '../shared/sim.js'
-import { RACE_LIMIT } from '../shared/tuning.js'
+import { trackFor } from '../shared/track.js'
+import { RACE_LIMIT, LAPS } from '../shared/tuning.js'
 import { LEVELS } from '../shared/rivals.js'
 import {
   championship,
@@ -176,4 +177,28 @@ test('new solo profiles start on Tour, keep difficulty choices and rotate per ci
   assert.equal(fresh().race.plan, 1)
   const cup = championship('lido', 'legend')
   assert.equal(soloRace(driver, 'tour', cup, null, records).race.plan, 5)
+})
+
+test('a solo finish at the limit scores once and closes the clock without a frozen 1.45 second wait', () => {
+  for (const ticks of [1, 23, 79]) {
+    const cup = championship(driver.track, 'tour')
+    const samples = []
+    const solo = soloRace(driver, 'tour', cup, (race, last) => {
+      if (last) samples.push(race.time)
+    })
+    for (let i = 0; i < 12; i++) solo.advance(0.25, {})
+    solo.race.time = RACE_LIMIT - ticks * DT
+    Object.assign(solo.me, { s: trackFor(driver.track).length * LAPS - 0.4, v: 55, x: 0 })
+    solo.me.stats.laps = Array(LAPS - 1).fill(60)
+    for (let i = 0; i < ticks; i++) solo.advance(DT, { gas: true })
+    assert.equal(solo.complete, true)
+    assert.equal(solo.race.time, RACE_LIMIT)
+    assert.ok(solo.me.finish < RACE_LIMIT && solo.me.finish > RACE_LIMIT - ticks * DT)
+    assert.equal(cup.rounds[0][0].time, solo.me.finish)
+    assert.ok(solo.race.cars.slice(1).every(r => r.finish == null))
+    assert.ok(samples.length === 1 && Math.abs(samples[0] - RACE_LIMIT) < 1e-6)
+    solo.advance(0.25, { gas: true })
+    assert.equal(cup.rounds.length, 1)
+    assert.equal(samples.length, 1)
+  }
 })

@@ -14,3 +14,9 @@ export function onCourse(car, focus, track) {
 export function trafficLaps(car, focus, track, gap) {
   return Math.round((car.s - focus.s - gap) / track.length) || 0
 }
+
+// A rack around the next bend may belong to the next lap. A finisher
+// and anyone on their final straight cannot collect beyond the flag.
+export function inPlay(focus, track, gap) {
+  return gap > 0 && gap < 170 && focus.finish == null && focus.s + gap < track.length * LAPS
+}

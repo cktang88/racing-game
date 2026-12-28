@@ -53,7 +53,7 @@ try {
       .locator('[data-act="' + key + '"]')
       .first()
       .click()
-  const image = name => page.screenshot({ path: 'artifacts/finish/' + name + '.png' })
+  const image = name => page.screenshot({ path: 'artifacts/finish/' + name + '.png', animations: 'disabled' })
   await page.goto(link.url, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('#loading', { state: 'hidden' })
   await act('multi')
@@ -92,6 +92,11 @@ try {
   }
   console.log('Timing the flag on', race.track, elapsed)
   const panel = page.locator('.finish-cam')
+  const strip = page.locator('.flag-time')
+  await strip.waitFor({ state: 'visible' })
+  assert.equal(await strip.locator('b').textContent(), 'P1')
+  assert.equal(await strip.locator('span').textContent(), 'Victory')
+  await image('winner')
   const label = panel.locator('strong')
   await panel.waitFor({ state: 'visible', timeout: 23000 })
   assert.match(await label.textContent(), /Gia/)
@@ -187,6 +192,29 @@ try {
   assert.equal(await page.locator('#touch').evaluate(el => el.hidden), false)
   assert.deepEqual(errors, [])
   console.log('Camera, results, rematch and driving inputs verified.')
+  const lastRace = room.race
+  const rematchStart = performance.now()
+  while (room.phase !== 'racing' && performance.now() - rematchStart < 45000) await page.waitForTimeout(50)
+  assert.equal(room.phase, 'racing')
+  const localCar = lastRace.cars.find(c => c.id === me.id)
+  lastRace.time = elapsed
+  room.ticks = Math.floor(elapsed * 60)
+  for (const [i, c] of lastRace.cars.entries()) {
+    c.stats.laps = Array(LAPS - 1).fill(length / 64)
+    const last = c === localCar
+    Object.assign(c, { s: LAPS * length - (last ? 58 : 5 + i * 6), v: 60, x: last ? -4.2 : 3.5 })
+  }
+  await strip.waitFor({ state: 'visible' })
+  assert.equal(room.phase, 'done')
+  assert.equal(await strip.locator('b').textContent(), 'P' + localCar.rank)
+  assert.ok(localCar.rank > 1)
+  const clock = await strip.locator('strong').textContent()
+  await image('last')
+  await page.locator('.results').waitFor()
+  assert.equal(await page.locator('.classification li.mine small').textContent(), clock)
+  assert.equal(await strip.isHidden(), true)
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('turbolido.records')).lido.races), 2)
+  console.log('Final driver saw the flag and kept the same official time, position and record.')
 } finally {
   if (errors.length) console.log(errors.slice(0, 4))
   await browser?.close()

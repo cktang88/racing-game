@@ -17,6 +17,8 @@ import { createHUD } from './hud.js'
 import { raceFilm } from './race-film.js'
 import { openReplay } from './replay.js'
 import { finishCamera } from './finish-camera.js'
+import { finalRoll, crossing } from './finish-shot.js'
+import './finish-shot.css'
 import { touchButtons } from './touch.js'
 import { createThreat } from './threat.js'
 import './threat.css'
@@ -89,6 +91,35 @@ const audio = createAudio(),
   hud = createHUD($('hud'), audio.play, activateGate)
 const threat = createThreat($('hud'))
 const director = finishCamera($('hud'), $('touch'))
+const flag = crossing()
+let roll, previousBest
+function resetFinish() {
+  roll = null
+  flag.hide()
+  director.reset()
+}
+function showFlag() {
+  for (const key of ['pending', 'toast', 'hud', 'touch', 'tags']) {
+    const el = $(key)
+    if (!el.hidden) el.hidden = true
+  }
+  flag.draw(me, previousBest)
+}
+function completeHeat() {
+  if (recordResult(records, race, me)) write('turbolido.records', JSON.stringify(records))
+  if (solo) season.save(solo)
+  if (me.finish && !finishPlayed) {
+    finishPlayed = true
+    clearInputs()
+    audio.play('finish')
+  }
+  // A local race normally runs through its finish. Close its timing
+  // at the six minute limit even when we crossed on the very last tick.
+  // A rematch can arrive early. Any scene change discards the shot.
+  if (!solo || race.time >= RACE_LIMIT) roll = finalRoll(race, me, performance.now())
+  if (roll) showFlag()
+  else show('results')
+}
 const score = createScore()
 let film, replay
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
@@ -216,7 +247,7 @@ function menuBack() {
 function show(view) {
   replay?.close()
   if (view !== 'race' && view !== 'results') film = null
-  director.reset()
+  resetFinish()
   delete document.body.dataset.inspection
   requested = null
   if (view !== 'race' || page !== 'lobby') {
@@ -429,8 +460,9 @@ function soundEvent(event) {
 }
 
 function openGrid(data) {
-  director.reset()
-  $('hud').hidden = $('touch').hidden = false
+  resetFinish()
+  $('hud').hidden = $('touch').hidden = $('tags').hidden = false
+  previousBest = records[data.race.track].best
   const continuing = page === 'race' && !solo
   race = data.race
   if (continuing && film?.race.id === race.id) film.record(race, true)
@@ -492,7 +524,7 @@ function receive(data, queuedMs = 0) {
     case 'grid':
       // Rejoining the same completed heat sends grid + results again.
       // Retain the recording, current playhead and final classification.
-      if (page === 'results' && race?.id === data.race.id) return
+      if ((page === 'results' || roll) && race?.id === data.race.id) return
       // A restored race can be the first reply to a join if the original
       // socket was lost before the lobby acknowledgement arrived.
       room ??= { code: data.code, quick: data.quick, track: data.race.track }
@@ -500,7 +532,7 @@ function receive(data, queuedMs = 0) {
       return
     case 'frame':
     case 'results':
-      if (!race || page !== 'race') return
+      if (!race || page !== 'race' || roll) return
       awaitingGrid = false
       film.record(data, data.type === 'results')
       lastFrame = data
@@ -511,9 +543,7 @@ function receive(data, queuedMs = 0) {
       for (const event of data.events) soundEvent(event)
       if (data.type === 'results') {
         data.cars.forEach((c, i) => Object.assign(race.cars[i], c))
-        if (recordResult(records, race, me)) write('turbolido.records', JSON.stringify(records))
-        if (me.finish && !finishPlayed) audio.play('finish')
-        show('results')
+        completeHeat()
       }
   }
 }
@@ -560,6 +590,7 @@ function startSolo(cup = null) {
 }
 
 function raceMenu() {
+  if (roll) return show('results')
   clearInputs()
   if (solo) {
     solo.pause(true)
@@ -889,6 +920,12 @@ window.addEventListener('hashchange', () => {
 
 // Present either the local simulation or a forecast of the latest server frame.
 function advance(now, dt) {
+  if (roll) {
+    if (!roll.advance(now)) return show('results')
+    world.render(dt, roll.view, roll.driver)
+    audio.update(roll.driver, roll.view, now)
+    return
+  }
   if (solo?.paused) return
   let ticks = -180
   if (awaitingGrid) {
@@ -916,12 +953,7 @@ function advance(now, dt) {
       countdown = seconds
     }
     for (const event of race.events) soundEvent(event)
-    if (solo.complete) {
-      if (recordResult(records, race, me)) write('turbolido.records', JSON.stringify(records))
-      season.save(solo)
-      show('results')
-      return
-    }
+    if (solo.complete) return completeHeat()
   } else if (lastFrame) {
     const age = Math.max(0, (now - received) * 0.001)
     ticks = predictField(race, me, lastFrame, input(), dt, now / 1000, age, connection.roundTrip)
@@ -948,15 +980,19 @@ function advance(now, dt) {
           : ''
   const remaining = solo ? RACE_LIMIT - race.time : (lastFrame?.remaining ?? Infinity)
   const focus = solo ? me : director.update(race, me, remaining, pad.active)
-  pending.hidden = (!me.finish || focus !== me) && !issue
-  if (!pending.hidden) {
-    $('toast').hidden = true
-    pending.textContent =
-      issue ||
-      (solo ? 'P' + me.rank + ' • Finished' : 'P' + me.rank + ' • Finished • ' + raceTime(me.finish, 2))
+  const atFlag = me.finish != null && focus === me
+  if (atFlag && !issue) showFlag()
+  else {
+    flag.hide()
+    if ($('tags').hidden) $('tags').hidden = false
+    if (pending.hidden === !!issue) pending.hidden = !issue
+    if (issue) {
+      $('toast').hidden = true
+      if (pending.textContent !== issue) pending.textContent = issue
+    }
   }
   race.gridTicks = ticks
-  if (focus === me) {
+  if (focus === me && !atFlag) {
     hud.update(race, me, ticks, pad.active, remaining, solo ? null : lastFrame, ticks < 0 && input().gas)
     if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   }

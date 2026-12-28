@@ -78,7 +78,7 @@ export function finishCamera(hud, touch) {
     update(race, me, remaining, controller) {
       const focus = camera.follow(race, me, remaining)
       const watching = focus !== me
-      if (hud.hidden !== watching) hud.hidden = watching
+      if (hud.hidden !== !!me.finish) hud.hidden = !!me.finish
       if (touch.hidden !== !!me.finish) touch.hidden = !!me.finish
       if (panel.hidden === watching) panel.hidden = !watching
       if (!watching) return me

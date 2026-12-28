@@ -43,6 +43,12 @@ export function readRecords(raw) {
   return records
 }
 
+// Preserve full precision for scoring. Award the displayed improvement
+// only when the new clock is visibly faster at millisecond precision.
+export function beatsClock(finish, best) {
+  return finish > 0 && best > 0 && Math.round(finish * 1000) < Math.round(best * 1000)
+}
+
 // A closing packet may be replayed after a connection handoff.
 export function recordResult(records, race, driver) {
   const record = records[race.track]
@@ -51,7 +57,7 @@ export function recordResult(records, race, driver) {
   record.races++
   record.passes += count(driver.stats?.passes)
   const finish = clock(driver.finish)
-  record.improved = !!(finish && (!record.best || finish < record.best))
+  record.improved = !!(finish && (!record.best || beatsClock(finish, record.best)))
   if (finish) {
     record.best = faster(record.best, finish)
     if (driver.rank === 1) record.wins++

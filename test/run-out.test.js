@@ -5,7 +5,7 @@ import { LAPS } from '../shared/tuning.js'
 import { trackFor } from '../shared/track.js'
 import { createRace } from '../shared/sim.js'
 import { chaseCamera } from '../client/chase-camera.js'
-import { onCourse, trafficLaps } from '../client/run-out.js'
+import { onCourse, trafficLaps, inPlay } from '../client/run-out.js'
 import { wetReflections } from '../client/wet-reflections.js'
 import { wetMirrors } from '../client/wet-mirrors.js'
 import { wetWeather } from '../client/wet-weather.js'
@@ -72,4 +72,15 @@ test('lapping marks compare race distance, including both sides of the line and 
       }
     }
   }
+})
+
+test('pickup banks can straddle the lap seam until the last crossing', () => {
+  const me = { s: end - track.length - 10, finish: null }
+  assert.equal(inPlay(me, track, 50), true)
+  me.s += track.length
+  assert.equal(inPlay(me, track, 5), true)
+  assert.equal(inPlay(me, track, 10), false)
+  assert.equal(inPlay(me, track, 50), false)
+  me.finish = 199
+  assert.equal(inPlay(me, track, 1), false)
 })

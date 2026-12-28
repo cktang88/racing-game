@@ -9,7 +9,7 @@ import { tireEffects } from './effects.js'
 import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
 import * as T from 'three'
 import { trackFor } from '../shared/track.js'
-import { onCourse, trafficLaps } from './run-out.js'
+import { onCourse, trafficLaps, inPlay } from './run-out.js'
 import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
 import { traffic } from './traffic.js'
@@ -262,6 +262,7 @@ export function createWorld(canvas, gpu) {
     observer.observe(tagLayer)
   }
   function setup(race, id) {
+    onboard = null
     select(race.track)
     hazards?.dispose()
     weapons?.dispose()
@@ -330,8 +331,8 @@ export function createWorld(canvas, gpu) {
   const temp = new T.Vector3()
   let onboard
   function drive(race, me, t, dt) {
-    if (onboard !== me) {
-      onboard = me
+    if (onboard !== me.id) {
+      onboard = me.id
       for (const car of cars) car.userData.resetDetail()
       particles.reset()
       chase.reset()
@@ -356,7 +357,7 @@ export function createWorld(canvas, gpu) {
     for (const p of race.pickups) {
       const obj = pickups[p.id]
       const d = signedGap(p.s - me.s)
-      obj.visible = d > 0 && d < 170 && !p.cooldown
+      obj.visible = inPlay(me, track, d) && !p.cooldown
       if (!obj.visible) continue
       const size = stands.update(obj, p, t, d, camera.fov, scale)
       if (d > 90) continue
@@ -415,7 +416,7 @@ export function createWorld(canvas, gpu) {
           h: u * 0.96
         })
       }
-      if (!mine && gap > 1 && gap < 56) {
+      if (!mine && gap > 1 && gap < 56 && !tagLayer.hidden) {
         temp.copy(model.position)
         temp.y += 2.05
         temp.project(camera)
