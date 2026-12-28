@@ -5,7 +5,7 @@
 import { chromium } from 'playwright-core'
 import { readFile, writeFile } from 'node:fs/promises'
 import { TRACKS, HALF_WIDTH, CUT_WIDTH } from '../shared/track.js'
-import { gridSlots, LOOSE } from '../shared/surfaces.js'
+import { gridSlots, JUMP, LOOSE } from '../shared/surfaces.js'
 import { rearRubber } from '../client/impact-skids.js'
 import { wearAtlas } from '../client/wear.js'
 import { surfaceAt } from '../client/districts.js'
@@ -185,6 +185,22 @@ function bake(track, survey) {
         }
         deposit(from, to, path, load, lap % 7 === 6 ? 'lift' : 'street')
       }
+    }
+    // At the first Caldera ramp the three lines out of the pickup row
+    // converge towards the jump. Keep later repairs and grit unchanged.
+    if (!branch && track.id === 'caldera') {
+      const { x, s } = track.ramps[0]
+      const to = s - JUMP.run
+      const snapshot = seed
+      for (const [offset, settle, ink] of [
+        [-2.5, -0.13, 0.43],
+        [1.7, 0.12, 0.33],
+        [0.7, 0.04, 0.37]
+      ]) {
+        const line = (_, f) => x + offset * (1 - smooth(f * 1.13)) + settle + 0.05 * sin(PI * f * 3 + offset)
+        deposit(to - 40, to, line, ink)
+      }
+      seed = snapshot
     }
     // Darker sealed cuts and small patches interrupt the old tarmac.
     for (let i = 0; i < (end - start) / 7; i++) {
