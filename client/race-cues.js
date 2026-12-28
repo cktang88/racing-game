@@ -1,7 +1,7 @@
 import { GATE, gateTarget } from '../shared/shiftgate.js'
 import { advanceAlong } from '../shared/course.js'
 import { ITEMS, lockOn } from '../shared/items.js'
-import { POWERS } from '../shared/powers.js'
+import { linedUp, POWERS } from '../shared/powers.js'
 import { TUNE } from '../shared/tuning.js'
 
 // The held item tells you what the button will do. The response names
@@ -140,7 +140,7 @@ function hint(car) {
   if (car.power === 'aegis' && car.meter) return 'One more item'
   if (car.power === 'sling' && car.meter) return 'Keep drafting'
   if (car.power === 'clean' && car.meter) return 'Keep clean ' + seconds(4 - car.meter)
-  if (car.power === 'vault' && car.rampFlight) return 'Boost on landing'
+  if (car.power === 'vault' && car.rampFlight) return linedUp(car) ? 'Hold the line' : 'Straighten up'
   if (car.power === 'rebound' && car.meter) return 'Boost on recovery'
   if (car.power === 'mimic' && !car.item) return 'Stay near rivals'
   return tips[car.power] || 'Ready'
@@ -221,7 +221,9 @@ export function itemCue(event, rival, hits = 1, attacker) {
   const { type, item, gain, cost, cleared } = event
   const info = item === 'swap' ? { name: 'Shiftgate', color: '#bd9bff' } : ITEMS[item]
   if (type === 'power') {
-    return { source: POWERS[item]?.name ?? 'Power', text: perkText(event), priority: 2 }
+    const source =
+      item === 'vault' && event.source === 'straight' ? 'Clean landing' : (POWERS[item]?.name ?? 'Power')
+    return { source, text: perkText(event), priority: 2 }
   }
   if (!info) return
   const { name: source, color } = info

@@ -23,7 +23,7 @@ export const TUNE = {
   sling: { seconds: 2.1, cooldown: 3.4, charge: 7, burst: true },
   rebound: { seconds: 1.6, cooldown: 7.5, charge: 10, burst: true },
   trail: { seconds: 1.65, cooldown: 2.2, charge: 17, burst: true },
-  vault: { seconds: 1.95, cooldown: 2, charge: 12, burst: true },
+  vault: { seconds: 1.3, straight: 1.75, cooldown: 2, charge: 8, burst: true },
   sting: { seconds: 1.95, cooldown: 2.25, charge: 35, burst: true },
   aegis: { seconds: 4, cooldown: 1, charge: 33 },
   mimic: { seconds: 1.7, cooldown: 4.5, charge: 16 },

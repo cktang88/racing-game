@@ -7,7 +7,7 @@ export const POWERS = {
   pack: { name: 'Pack Leader', description: 'Gain speed within 12 m of a rival.', group: 'Pack' },
   pursuit: { name: 'Pursuit', description: 'Recharge faster when 8 m off the lead.', group: 'Pack' },
   flow: { name: 'Flow', description: 'Drift for longer boosts and more charge.', group: 'Line' },
-  vault: { name: 'Skyhook', description: 'Land a ramp jump for an extra burst.', group: 'Line' },
+  vault: { name: 'Skyhook', description: 'Land a ramp jump. Touch down straight for a longer burst.', group: 'Line' },
   trail: { name: 'Mudlark', description: 'Keep grip on rough patches and boost out.', group: 'Line' },
   relay: { name: 'Live Wire', description: 'Get closer to boosting rivals for more charge.', group: 'Pack' },
   apex: { name: 'Apex', description: 'Hold the inside line for speed and charge.', group: 'Line' },
@@ -69,6 +69,7 @@ function trigger(car, notify, reward = TUNE[car.power]) {
   if (notify) {
     const event = { type: 'power', item: car.power, gain: actual }
     if (reward.burst) event.burst = car.turbo - before
+    if (reward === straightLanding) event.source = 'straight'
     notify(car, event)
   }
   return true
@@ -193,8 +194,24 @@ export function drivingTrait(car, k, dt, notify) {
   return 0
 }
 
+// Road-relative yaw is in radians. Both heading and travel have to line
+// up at touchdown. Releasing the wheel while sliding sideways is too late.
+const straightLanding = { ...TUNE.vault, seconds: TUNE.vault.straight }
+export function linedUp(car) {
+  return (
+    !car.hit &&
+    !car.crash &&
+    !car.railTime &&
+    !car.braking &&
+    Math.abs(car.vx) < 2.8 &&
+    Math.abs(car.yaw) < 0.07
+  )
+}
+
 export function onLanding(car, notify) {
-  if (car.power === 'vault' && car.rampFlight) trigger(car, notify)
+  if (car.power === 'vault' && car.rampFlight) {
+    trigger(car, notify, linedUp(car) ? straightLanding : TUNE.vault)
+  }
   if (car.hopFlight) burst(car, TUNE.hop)
   car.rampFlight = false
   car.hopFlight = false

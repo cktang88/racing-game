@@ -80,6 +80,7 @@ Choose **Driver power** beside the car name or in the garage. Any car can equip 
 
 - For a clean run, **Tempo** raises top speed by 14 km/h after four clean seconds. **Apex** rewards cutting inside with up to 26 km/h and seven points of boost per second.
 - In traffic, **Slingshot** turns a one-second draft into 2.1 s of free boost as you pull out. **Live Wire** steals a ride on the closest rival’s boost trail without draining their tank.
+- For ramps, **Skyhook** adds up to 8 boost and a 1.30 s burst on landing. Aim the car down the road and settle the sideways slide before the wheels touch to stretch the burst to 1.75 s.
 - For contact, **Sentinel** grants a shield every second pickup. **Bullseye** rewards hitting a rival with a 1.95 s burst and up to 35 boost.
 
 **Shiftgate** is available on any car. Follow the next rival 7–28 m ahead on the same road. A cyan target appears when both cars are clear. Press Q, controller Y or the power badge and track their line for 0.8 s. The defender can dodge, shield or jump. The swap keeps both drivers' speed and inventory. The attacker gets 18 boost and a short exit burst. After 0.2 s of tracking you can recover up to 15 boost if the road gets blocked, another car cuts in or your target dodges clear of your starting lane or jumps. Breaking your own lock or hitting a shield pays nothing. The final 56 m are protected. Successful swaps recharge in 12 s.

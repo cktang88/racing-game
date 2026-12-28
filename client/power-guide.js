@@ -65,7 +65,7 @@ export const guide = {
   ],
   vault: [
     'Land a ramp jump',
-    'Take the ramp and line up a straight landing. Touching down adds a second burst to your launch.',
+    `Land a ramp jump for a second burst. Straighten out before touchdown to stretch it to ${seconds(TUNE.vault.straight)}.`,
     ...timed(TUNE.vault)
   ],
   trail: [
