@@ -477,6 +477,7 @@ function finishWheel(m, rings) {
 }
 
 function splitSpokes(m, polar, traffic = '') {
+  if (m.spokes) return m.spokes(m, polar, traffic)
   const drift = m.modelId === 'flow',
     jet = m.modelId === 'pursuit'
   const n = drift ? 5 : jet ? 9 : 7

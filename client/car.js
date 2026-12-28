@@ -1,4 +1,5 @@
 import { emblem } from './car-badges.js'
+import { coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
 import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim, rotor } from './car-rims.js'
@@ -27,7 +28,7 @@ import {
   tire,
   black
 } from './car-curves.js'
-import { outlet, rear, nose, lensTint } from './car-fascia.js'
+import { rear, nose, lensTint } from './car-fascia.js'
 import { interior, windscreenTrim } from './car-interior.js'
 import { buildWheel, wheelMaterial, wheelFinishes, calipers, Uprights, WheelSet } from './car-wheels.js'
 
@@ -38,6 +39,13 @@ class Panels {
 
   constructor(modelId) {
     this.modelId = modelId
+    const shape = coachwork[modelId]
+    if (shape) {
+      this.body = shape.profile
+      this.stripes = shape.stripes
+      this.spokes = shape.spokes
+      return
+    }
     this.body = bodyFor(modelId)
     this.stripes =
       modelId === 'pack'
@@ -229,8 +237,9 @@ function pack(g, kind) {
 // End the bonnet and rear deck in plan-view arcs. The sides are swept
 // inboard at the bottom, with a much sharper turn at the lamp corner.
 function wrapCorners(mesh, model, last = mesh.attributes.position.count) {
-  const stern = model === 'flow' ? 0.18 : model === 'pursuit' ? 0.322 : 0.267
-  const bow = model === 'flow' ? 0.203 : model === 'pursuit' ? 0.31 : 0.328
+  const shape = coachwork[model]
+  const stern = shape?.stern ?? (model === 'flow' ? 0.18 : model === 'pursuit' ? 0.322 : 0.267)
+  const bow = shape?.bow ?? (model === 'flow' ? 0.203 : model === 'pursuit' ? 0.31 : 0.328)
   const pos = mesh.attributes.position
   const smooth = THREE.MathUtils.smoothstep
   for (let i = 0; i < last; i++) {
@@ -243,7 +252,8 @@ function wrapCorners(mesh, model, last = mesh.attributes.position.count) {
     let width = x * (1 - 0.047 * f * Math.max(0, 0.8 - y))
     // Tuck the lower valance into the wheelhouse. Leave the painted shoulder
     // full width and move each outlet as a unit with the surrounding shield.
-    if (z > 1.644 && y < 0.61) {
+    // The estate has a square tail with its own final-space apron.
+    if (z > 1.644 && y < 0.61 && !shape?.square) {
       const side = Math.abs(x)
       const roll = smooth(z, 1.71, 2.039)
       const lower = 1 - smooth(y, 0.371, 0.591)
@@ -392,6 +402,7 @@ function shell(m, side, detailed) {
       )
     )
 
+  if (coachwork[m.modelId]?.sills) return sections
   const path = range(detailed ? 18 : 8, -0.969, 0.969)
   const door = (z, v, offset) => doorPoint(section(z, side, m.body, m.trike), v, offset)
   const skirt = (z, w, h) => [side * (profile(m.body, z)[0] + w), h, z]
@@ -433,6 +444,8 @@ function shell(m, side, detailed) {
     const rim = bridge.at(-1)
     m.patch('trim', [rim, rim.map(() => rim[0])], black)
   }
+  if (coachwork[m.modelId]) return sections
+
   // Raised intake rim and a curved duct. Its base follows the inset door skin.
   const intake =
     m.modelId === 'flow'
@@ -1770,10 +1783,12 @@ const airfoils = new Map()
 function spoiler(aero, modelId, detailed, deck, frame) {
   // The sky wing has a deck-matched shoe. On trikes the rear shoulder
   // narrows more than the blade, so it gets its own attachment geometry.
-  const id = aero === 'wing' ? deck : (aero === 'sport' ? modelId : aero) + detailed
+  const shape = coachwork[modelId]
+  const id = aero === 'wing' ? deck : (shape || aero === 'sport' ? modelId + aero : aero) + detailed
   if (!airfoils.has(id)) {
     const m = new Panels(modelId)
     if (aero === 'wing') skyWing(m, detailed, deck, frame)
+    else if (shape?.aero) shape.aero(m, aero, detailed)
     else if (aero === 'sport' && modelId === 'pursuit') ducktail(m, detailed)
     else
       for (const s of [-1, 1]) {
@@ -1850,8 +1865,13 @@ function model(detailed, modelId, trike) {
   if (versions.has(key)) return versions.get(key)
   const m = new Panels(modelId)
   m.trike = trike
+  const shape = coachwork[modelId]
   for (const s of [-1, 1]) {
     const skin = shell(m, s, detailed)
+    if (shape) {
+      shape.body(m, s, detailed, skin)
+      continue
+    }
     if (detailed) fittings(m, s)
     cockpit(m, s, detailed)
     rear(m, s, detailed, skin.at(-1))
@@ -1877,7 +1897,9 @@ function model(detailed, modelId, trike) {
   // These liners use final road-space coordinates to follow the return
   // from the rear arch to the tucked-in diffuser on each side.
   const linerStart = new Map([...m.batches].map(([name, batch]) => [name, batch.points.length / 3]))
-  if (!trike)
+  // An individual apron emits only trim and weave in those same coordinates.
+  if (shape?.apron) shape.apron(m, detailed)
+  else if (!trike)
     for (const s of [-1, 1]) {
       const edges = loft(
         [
@@ -2226,7 +2248,7 @@ function decalMaterial(decal) {
 // Project onto the very same triangles as the recessed door. Sampling the
 // analytic curve afresh clips the vinyl through the coarser opponent mesh.
 // The 2 mm stand-off and a depth bias clear the wrap at grazing angles.
-function doorSkin(source, heading) {
+function doorSkin(source, heading, center = 0.398) {
   const points = source.getAttribute('position')
   return source.userData.lofts
     .filter(l => l.door)
@@ -2244,7 +2266,7 @@ function doorSkin(source, heading) {
           y = points.getY(k),
           z = points.getZ(k)
         vertices.push(x + 0.002 * side, y, z)
-        uv.push(0.5 - ((heading || side) * (z + 0.307)) / 0.866, 0.5 + (y - 0.398) / 0.309)
+        uv.push(0.5 - ((heading || side) * (z + 0.307)) / 0.866, 0.5 + (y - center) / 0.309)
         return index
       }
       for (let row = 1; row < height; row++) {
@@ -2254,7 +2276,7 @@ function doorSkin(source, heading) {
           const i = start + column
           if (
             Math.min(points.getY(i - 1), points.getY(i - 1 - width)) < 0.24 ||
-            Math.max(points.getY(i), points.getY(i - width)) > 0.56
+            Math.max(points.getY(i), points.getY(i - width)) > center + 0.162
           )
             continue
           const a = vertex(i - width - 1),
@@ -2399,7 +2421,8 @@ function addMarkings(car, chassis, modelId, cabin, tail, livery, decal, body, de
   car.add(shadow)
   car.userData.shadow = shadow
   if (decal === 'auto') {
-    const stock = modelId === 'pursuit' ? 'check' : modelId === 'flow' ? 'flow' : 'seven'
+    const stock =
+      coachwork[modelId]?.decal ?? (modelId === 'pursuit' ? 'check' : modelId === 'flow' ? 'flow' : 'seven')
     decal = livery === 'stock' || livery === 'sponsor' ? stock : 'none'
   }
   if (decal !== 'none') {
@@ -2408,7 +2431,7 @@ function addMarkings(car, chassis, modelId, cabin, tail, livery, decal, body, de
     const heading = decal === 'koi' ? 1 : decal === 'viper' ? -1 : 0
     const key = modelId + detailed + heading
     const print = decals.acquire(decal)
-    if (!doors.has(key)) doors.set(key, doorSkin(body, heading))
+    if (!doors.has(key)) doors.set(key, doorSkin(body, heading, coachwork[modelId]?.printHeight))
     for (const skin of doors.get(key)) cabin.add(new THREE.Mesh(skin, print))
   }
   if (!badge) {
@@ -2424,7 +2447,7 @@ function addMarkings(car, chassis, modelId, cabin, tail, livery, decal, body, de
   }
   const plate = new THREE.Mesh(plane, badge)
   plate.scale.set(0.433, 0.134, 1)
-  plate.position.set(0, ...outlet[modelId].plate)
+  plate.position.set(0, ...exhaustFor(modelId).plate)
   tail.add(plate)
   return decal
 }
@@ -2853,7 +2876,7 @@ export function createCar(
   decal = 'auto',
   options = {}
 ) {
-  if (modelId !== 'flow' && modelId !== 'pursuit') modelId = 'pack'
+  if (modelId !== 'flow' && modelId !== 'pursuit' && !coachwork[modelId]) modelId = 'pack'
   if (typeof livery !== 'string' || !Object.hasOwn(LIVERY, livery)) livery = 'stock'
   if (typeof decal !== 'string' || !Object.hasOwn(DECAL, decal)) decal = 'auto'
   const car = new THREE.Group()
@@ -2922,6 +2945,7 @@ export function createCar(
   }
   assemble(cabin, data.body, true)
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
+  coachwork[modelId]?.mount?.(rearWing, aero, trike)
   assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing), true)
   assemble(hover ? cabin : car, frame.body)
   if (!detailed) car.userData.shell = { body: data.body, id: modelId, trike }
@@ -2974,7 +2998,8 @@ export function createCar(
     car.userData.shadow.add(ground)
   }
   const brakeGlow = makeGlow()
-  const nozzle = outlet[modelId]
+  const nozzle = exhaustFor(modelId)
+  if (nozzle.glow) brakeGlow.position.set(0, ...nozzle.glow)
   const exhaust = afterburner(nozzle)
   tail.add(brakeGlow, exhaust)
   const spill = makeSpill(car.userData.shadow, tail, nozzle)

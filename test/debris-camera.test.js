@@ -68,6 +68,9 @@ test('a cone launched into the lens fades independently and returns to its share
 
 test('a full-lock run through the Lido chicane never puts launched debris inside the lens', t => {
   const { race, me, scene, props } = fixture(t)
+  // Run this line alone. A faster rival reaching the cones first can
+  // scatter them completely clear of the camera under test.
+  race.cars = [me]
   const camera = new PerspectiveCamera(50, 16 / 9, 0.12, 720)
   const rig = chaseCamera(camera, new Vector3())
   let faded = false,

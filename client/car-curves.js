@@ -151,7 +151,7 @@ export function section(z, s, shape, trike = false) {
 export function doorPoint({ s, w, z, h, bottom, shape }, v, offset = 0) {
   const trough = Math.sin(Math.PI * v) ** 2
   const door = MathUtils.smoothstep(z, -1, -0.53) * (1 - MathUtils.smoothstep(z, 0.64, 1))
-  const depth = shape === driftBody ? 0.32 : shape === interceptorBody ? 1.21 : 1
+  const depth = shape.doorRelief ?? (shape === driftBody ? 0.32 : shape === interceptorBody ? 1.21 : 1)
   const hollow = depth * (0.031 + 0.064 * MathUtils.smoothstep(z, -0.42, 0.76))
   const pull = (0.083 * Math.max(0, 0.55 - bottom)) / 0.4
   const x = w - v * pull - trough * door * hollow + 0.009 * Math.sin(v * Math.PI * 2)

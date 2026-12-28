@@ -163,7 +163,7 @@ export function garagePanel(data, state = initialGarage(), slots = readSlots(nul
   }
   const panel = `<section class="garage" data-tab="${state.tab}" aria-label="Garage">
     <header class="bay-mast">
-    <div class="bay-index">${icon('garage')}Garage<i></i>${number(Object.keys(models).indexOf(driver.model) + 1)} / 03</div>
+    <div class="bay-index">${icon('garage')}Garage<i></i>${number(Object.keys(models).indexOf(driver.model) + 1)} / ${number(Object.keys(models).length)}</div>
     <h2>${models[driver.model]}</h2>
     <p>${CARS[driver.model].advantage}</p>
     </header>

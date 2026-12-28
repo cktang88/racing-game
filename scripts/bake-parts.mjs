@@ -88,7 +88,13 @@ try {
             : field === 'livery'
               ? '#1695db'
               : field === 'model'
-                ? '#ff670c'
+                ? {
+                    pack: '#ff670c',
+                    pursuit: '#dc1c29',
+                    flow: '#139aba',
+                    volt: '#a18ff3',
+                    estate: '#418af7'
+                  }[d.model]
                 : '#bacee0'
         const car = createCar(col, true, d.model, d.chassis, d.aero, d.finishStyle, d.livery, d.decal, d)
         car.userData.update(0, 0, 0, false, false)

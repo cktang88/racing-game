@@ -1,7 +1,7 @@
 import { Color } from 'three'
 import { bodyFor } from './car-curves.js'
 import { rearRubber } from './impact-skids.js'
-import { outlet } from './car-fascia.js'
+import { coachwork, exhaustFor, lampsFor } from './coachwork.js'
 
 const { sin, cos, min, max, abs } = Math
 
@@ -20,8 +20,10 @@ function vehicle(car) {
   const high = car.chassis === 'lift'
   const hover = car.chassis === 'hover'
   const rise = high ? 0.31 : hover ? 0.289 : 0
-  const rear = trike ? 1.878 : 2.316
-  const lamp = trike ? 1.147 : 0.765 + rise
+  const body = coachwork[car.model]
+  const [lampHeight, lampDepth] = lampsFor(car.model)
+  const rear = trike ? 0.153 + lampDepth * 0.745 : lampDepth
+  const lamp = trike ? 0.715 + lampHeight * 0.565 : lampHeight + rise
   const half = trike ? 0.66 : 1
   const coupe = car.model === 'flow'
   const interceptor = car.model === 'pursuit'
@@ -30,9 +32,13 @@ function vehicle(car) {
   const blade = car.aero === 'wing'
   const fin = car.aero === 'fin'
   if (car.aero !== 'clean') {
-    const h = (blade ? 1.91 : fin ? 1.39 : coupe ? 1.465 : 1.21) * (trike ? 0.77 : 1) + (trike ? 0.495 : rise)
-    const w = (blade ? 1.247 : coupe ? 1.11 : 0.981) * (trike ? 0.793 : 1)
-    const z = rear - 0.153
+    const wing = body?.shadowWing?.[car.aero]
+    const height = wing?.[0] ?? (blade ? 1.91 : fin ? 1.39 : coupe ? 1.465 : 1.21)
+    const span = wing?.[1] ?? (blade ? 1.247 : coupe ? 1.11 : 0.981)
+    const roofMount = body?.mount != null
+    const h = trike ? (roofMount ? 0.715 + 0.565 * height : 0.495 + height * 0.77) : height + rise
+    const w = span * (trike ? (roofMount ? 0.69 : 0.793) : 1)
+    const z = rear - (wing ? wing[2] * (trike ? 0.745 : 1) : 0.153)
     if (!fin) strip(pair(w, h - 0.095, z - 0.09), pair(w, h + 0.054, z + 0.08), 0.095)
     for (const sign of [-1, 1]) {
       const x = sign * w * (fin ? 0.94 : 0.46)
@@ -49,8 +55,13 @@ function vehicle(car) {
       )
     }
   }
-  strip(pair(edge * 0.79, 0.96 + rise, 0.89), pair(0.57, 1.277 + rise, 0.35), 0.032)
-  const shape = bodyFor(car.model)
+  if (body?.roof) {
+    const crown = body.roof.reduce((a, b) => a[1] > b[1] ? a : b)
+    const [z, h, , w] = body.roof.at(-1)
+    const base = pair(w * half, trike ? 0.715 + h * 0.565 : h + rise, trike ? 0.153 + z * 0.745 : z)
+    strip(base, pair(crown[2], crown[1] + rise, crown[0]), 0.032)
+  } else strip(pair(edge * 0.79, 0.96 + rise, 0.89), pair(0.57, 1.277 + rise, 0.35), 0.032)
+  const shape = body?.profile ?? bodyFor(car.model)
   for (const side of [-1, 1]) {
     let prev
     for (const index of [0, 4, 7, shape.length - 4, shape.length - 1]) {
@@ -72,7 +83,7 @@ function vehicle(car) {
   strip(sill, bumper, 0.024)
   strip(bumper, pair(edge * 1.04, lamp - 0.066, rear), interceptor ? 0.045 : 0.167)
   strip(pair(edge * 1.04, lamp - 0.066, rear), pair(edge * 0.94, lamp + 0.157, rear - 0.069), 0.37)
-  const pipes = outlet[car.model] ?? outlet.pack
+  const pipes = exhaustFor(car.model)
   for (const side of [-1, 1]) {
     const x = side * edge
     const a = interceptor ? 0.25 : coupe ? 0.36 : 0.12
@@ -91,14 +102,16 @@ function vehicle(car) {
     for (const u of pipes.banks) {
       const d = u * side * half
       const y = trike ? 0.715 + pipes.y * 0.565 : pipes.y + rise
+      const z = trike ? 0.153 + pipes.z * 0.745 : pipes.z
+      const r = 0.059 * pipes.width * half
       strip(
         [
-          [d - 0.059, y - 0.054, rear],
-          [d + 0.059, y - 0.054, rear]
+          [d - r, y - 0.054, z],
+          [d + r, y - 0.054, z]
         ],
         [
-          [d - 0.059, y + 0.052, rear],
-          [d + 0.059, y + 0.052, rear]
+          [d - r, y + 0.052, z],
+          [d + r, y + 0.052, z]
         ],
         0,
         2

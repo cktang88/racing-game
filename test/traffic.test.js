@@ -19,7 +19,7 @@ test('all distant variants match source topology and keep every door vertex, lam
   const grid = traffic(async () => entries)
   await grid.prepare()
   assert.equal(Object.keys(entries).length, parts.length * MODELS.length * 2)
-  assert.ok(source.length < 380000)
+  assert.ok(source.length < MODELS.length * 127000)
   for (const id of MODELS)
     for (const trike of [false, true]) {
       const car = driver(id, trike)

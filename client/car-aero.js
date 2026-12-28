@@ -242,7 +242,9 @@ export function endBlade(m, p, points, detailed) {
 // Return height in wing-local coordinates.
 function seatHeight(deck, frame) {
   const pos = deck.attributes.position
-  const { offset, width, height } = deck.userData.lofts.find(l => l.deck)
+  const { lofts } = deck.userData
+  // A long roof carries the supports above the rear window.
+  const { offset, width, height } = lofts.find(l => l.roofSeat) ?? lofts.find(l => l.deck)
   const scale = frame.scale,
     shift = frame.position
   return (x, z) => {

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { CUT_WIDTH, CUT_CENTER } from '../shared/track.js'
 import { pool, wetGrain } from './wet-surface.js'
 import { neonSigns } from './wet-neon.js'
-import { outlet } from './car-fascia.js'
+import { exhaustFor, lampsFor } from './coachwork.js'
 import { uploadPrefix } from './wet-buffer.js'
 
 const { sqrt, cos, sin, min, max, abs } = Math
@@ -331,8 +331,9 @@ export function wetReflections(group, track, software) {
         clamp(1 - (c.lift || 0) * 1.6) * (c === me ? 0.34 : 0.1 * clamp((23 - gap) * 0.12))
       )
     const datum = p.y + 0.035 + (c.lift || 0)
-    const rear = trike ? 1.878 : 2.316,
-      height = trike ? 1.147 : 0.765 + lift
+    const [lamp, tail] = lampsFor(c.model)
+    const rear = trike ? 0.153 + tail * 0.745 : tail,
+      height = trike ? 0.715 + lamp * 0.565 : lamp + lift
     const back = rear * cp + height * sp,
       wide = trike ? 0.44 : 0.66
     const x = p.x - v * back,
@@ -342,7 +343,7 @@ export function wetReflections(group, track, software) {
       project(x + wide * u * sign, y, z + wide * v * sign, red, 0.41, c.braking ? 2.36 : 1.6, true)
     }
     if (c.boosting) {
-      const nozzle = outlet[c.model] ?? outlet.pack
+      const nozzle = exhaustFor(c.model)
       const longitudinal = trike ? 0.153 + nozzle.z * 0.745 : nozzle.z
       const vertical = trike ? 0.715 + nozzle.y * 0.565 : nozzle.y + lift
       const depth = longitudinal * cp + vertical * sp

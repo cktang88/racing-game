@@ -21,6 +21,7 @@ test('difficulty is a race-wide preset and a missing or invalid choice uses Spor
 test('the crew runs legal player builds and only changes a paint already claimed by a driver', () => {
   const plain = createRace()
   assert.equal(RIVALS.length, GRID)
+  assert.deepEqual(new Set(RIVALS.map(r => r.model)), new Set(MODELS))
   assert.equal(new Set(RIVALS.map(r => r.name)).size, GRID)
   assert.equal(new Set(RIVALS.map(r => r.title)).size, GRID)
   for (const [i, r] of RIVALS.entries()) {
@@ -28,7 +29,7 @@ test('the crew runs legal player builds and only changes a paint already claimed
     assert.equal(car.id, 'bot' + i)
     assert.ok(car.bot)
     assert.equal(car.name, r.name)
-    assert.equal(car.model, MODELS[i % 3])
+    assert.equal(car.model, r.model)
     assert.equal(car.color, r.color)
     for (const [key, pool] of Object.entries({
       chassis: CHASSIS,

@@ -1,7 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL, wheelOptions } from '../shared/styles.js'
 import { WebSocketServer } from 'ws'
-import { DT, GRID, LAPS, COLORS, MODELS, POWERS, createRace, stepRace } from '../shared/sim.js'
+import { modelFor, powerFor } from '../shared/powers.js'
+import { DT, GRID, LAPS, COLORS, createRace, stepRace } from '../shared/sim.js'
 import { WIRE_VERSION, compactFrame } from '../shared/snapshot.js'
 import { trackFor } from '../shared/track.js'
 
@@ -34,8 +35,8 @@ function profile(ws, data) {
     id: ws.id,
     entry: ws.entry,
     name: driverName(data.name) || 'Racer',
-    model: MODELS.includes(data.model) ? data.model : MODELS.includes(data.power) ? data.power : 'pack',
-    power: typeof data.power === 'string' && Object.hasOwn(POWERS, data.power) ? data.power : 'pack',
+    model: modelFor(data),
+    power: powerFor(data),
     chassis: pick(data.chassis, CHASSIS),
     aero: pick(data.aero, AERO),
     finishStyle: pick(data.finishStyle, FINISH),
