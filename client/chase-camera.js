@@ -265,6 +265,34 @@ export function chaseCamera(camera, focus) {
   function obscures(p, c, gap) {
     if (gap >= -0.5) return false
     rival.set(p.x, p.y + c.lift + 0.965, p.z).applyMatrix4(camera.matrixWorldInverse)
+    // The end of a phone or wide boom can be more than ten metres
+    // behind the driver. Retain the nose of a passing car until it
+    // leaves the frame, including the shorter line inside a bend.
+    const raised = c.chassis === 'lift' || c.chassis === 'hover' ? 0.34 : 0
+    const wing = c.aero === 'wing' ? 0.56 : 0
+    if (gap <= -5.2) {
+      const clip = camera.projectionMatrix.elements
+      const depth = -rival.z
+      if (depth < -2.8 || abs(rival.x) * clip[0] > depth + 2.7 + 1.55 * clip[0]) return true
+      // In clip space the bottom edge is y = -w. Allow for the
+      // forward reach of the bonnet and the taller, shorter cabin.
+      const bottom = (1 - clip[9]) * depth + rival.y * clip[5]
+      const lip = 2.66 + clip[5] * (raised + 2.5 * abs(c.tilt || 0))
+      const roof = 1.14 + clip[5] * (0.79 + raised + wing)
+      if (bottom < -max(lip, roof)) return true
+    }
+
+    // A rival in mid-air may cross the boom even as its own centre is
+    // behind the eye. Test in its local frame before dividing by depth.
+    const rx = camera.position.x - p.x,
+      rz = camera.position.z - p.z
+    if (rx * rx + rz * rz < 10) {
+      const heading = p.heading + (c.yaw || 0)
+      const side = rx * cos(heading) + rz * sin(heading)
+      const ahead = rx * sin(heading) - rz * cos(heading)
+      const up = camera.position.y - p.y - c.lift - ahead * ((p.pitch || 0) + (c.tilt || 0))
+      if (abs(side) < 1.36 && abs(ahead) < 2.76 && up > -0.24 && up < 1.78 + raised + wing) return true
+    }
     const ratio = rival.z / driver.z
     if (ratio <= 0 || ratio >= 1) return false
     const x = rival.x - driver.x * ratio

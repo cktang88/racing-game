@@ -399,3 +399,40 @@ test('crossing timing alone never moves the live, portrait or reduced-motion cam
       }
     }
 })
+
+test('a wide phone lens keeps the overtaking bonnet visible through a tight bend', () => {
+  const track = TRACKS.nami
+  const view = fixture(track, 390 / 844, 'wide')
+  const [me, other] = createRace([], track.id).cars
+  Object.assign(me, { x: -6.8, s: 575, v: 54, chassis: 'street', aero: 'clean' })
+  Object.assign(other, { x: -4.4, v: 54, chassis: 'street', aero: 'clean' })
+  for (let i = 0; i < 20; i++) view.update(me)
+  for (const gap of [-5.21, -7.4, -10.5, -18]) {
+    other.s = me.s + gap
+    const p = track.sample(other.s, other.x)
+    const root = new Object3D()
+    alignToRoad(root, other, p, track)
+    const nose = new Vector3(-0.6, 0.67, -2.2)
+      .applyQuaternion(root.quaternion)
+      .add(root.position)
+      .project(view.camera)
+    if (gap > -18)
+      assert.ok(Math.abs(nose.x) < 1 && Math.abs(nose.y) < 1 && Math.abs(nose.z) < 1, 'bonnet at ' + gap)
+    assert.equal(view.obscures(p, other, gap), gap === -18)
+  }
+})
+
+test('a car flying through the boom cannot surround the eye even with its centre behind the lens', () => {
+  const track = TRACKS.lido
+  const view = fixture(track)
+  const [me, other] = createRace([], track.id).cars
+  Object.assign(me, { x: 0, s: 47, v: 54, chassis: 'street', aero: 'clean' })
+  Object.assign(other, { x: 0, s: me.s - 7.9, v: 54, chassis: 'street', aero: 'clean', lift: 1.8, air: 0.4 })
+  for (let i = 0; i < 20; i++) view.update(me)
+  const p = track.sample(other.s, other.x)
+  const root = new Object3D()
+  alignToRoad(root, other, p, track)
+  const eye = root.worldToLocal(view.camera.position.clone())
+  assert.ok(Math.abs(eye.x) < 1 && Math.abs(eye.z) < 2 && eye.y > 0.1 && eye.y < 1.4)
+  assert.ok(view.obscures(p, other, -7.9))
+})

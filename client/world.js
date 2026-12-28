@@ -392,7 +392,7 @@ export function createWorld(canvas, gpu) {
         model = cars[i]
       const gap = signedGap(c.s - me.s)
       labels[i].hidden = true
-      model.visible = gap > -5.2 && gap < 210 && onCourse(c, me, track)
+      model.visible = gap > -20 && gap < 210 && onCourse(c, me, track)
       if (!model.visible) continue
       const p = sample(c.s, c.x, c.route)
       if (chase.obscures(p, c, gap)) {
