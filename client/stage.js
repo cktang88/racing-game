@@ -13,6 +13,16 @@ import { wetReflections } from './wet-reflections.js'
 import { wetWeather } from './wet-weather.js'
 import { wetMirrors } from './wet-mirrors.js'
 
+// Keep moving scenery, road lights and rotating items in phase on every
+// client and on a second viewing. Only the paddock runs on a free clock.
+// Count the lights in from zero, so none of the looping UVs or trains
+// need to wrap a negative timestamp before the start.
+export function sceneTime(race, elapsed, dt) {
+  if (!race) return elapsed + dt
+  if (!race.time) return 3 + Math.max(-180, Math.min(0, race.gridTicks ?? -180)) / 60
+  return 3 + race.time
+}
+
 // A slow network may finish a probe after the player has opened the
 // workshop. Only the visible circuit may change the scene environment.
 export function setEnvironment(scene, group, map = group.probe ?? group.environment) {
@@ -123,9 +133,6 @@ export function createStage(scene, skyLight, sun, software) {
     else direction.fromArray(LIDO_SUN)
   }
   function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {
-    // Replay transport can jump or run in half time. A second look at
-    // the same pass should put the ferry and train in the same position.
-    time.value = race?.replay ? race.time : time.value + dt
     animate?.(time.value, dt, camera, scale, sunMap)
     fans(time.value, camera, scale, calm, sunMap)
     group.userData.cullRoad(camera)
@@ -171,7 +178,8 @@ export function createStage(scene, skyLight, sun, software) {
         (group.userData.sceneryRevision || 0) * 8
       )
     },
-    get elapsed() {
+    tick(race, dt) {
+      time.value = sceneTime(race, time.value, dt)
       return time.value
     }
   }

@@ -136,6 +136,30 @@ try {
   await page.keyboard.press('Space')
   assert.match(await button('toggle').getAttribute('title'), /Play/)
   assert.equal(await name(), 'Riviera')
+  if (summary.duration > summary.finish + 2.5) {
+    await setTime(summary.finish + 0.21)
+    assert.equal(await name(), 'Riviera')
+    assert.equal(await page.locator('.film-telemetry > div:first-child small').textContent(), 'Finished')
+    await setTime(summary.finish + 2.5)
+    assert.notEqual(await name(), 'Riviera')
+    await button('next').focus()
+    await setTime(summary.duration)
+    if (await button('next').isDisabled()) {
+      assert.ok(
+        await button('toggle').evaluate(el => el === document.activeElement),
+        'driver focus lost at flag'
+      )
+      await page.keyboard.press('KeyD')
+    }
+    await setTime(summary.finish - 1.2)
+    assert.equal(await name(), 'Riviera')
+  }
+  await page.locator('.film-track input').focus()
+  await page.keyboard.press('End')
+  assert.ok(Math.abs((await now()) - summary.duration) < 1e-5)
+  await page.keyboard.press('Space')
+  assert.ok((await now()) < 6, 'End must restart in a single press')
+  await page.keyboard.press('Space')
   await setTime(summary.moment - 0.3)
   const instant = await now()
   const t = summary.moment - 0.3
@@ -147,6 +171,10 @@ try {
   await photo('reverse')
   await page.keyboard.press('KeyV')
   assert.equal(await name(), 'Riviera')
+  await button('other').focus()
+  await setTime(summary.duration)
+  assert.ok(await button('toggle').evaluate(el => el === document.activeElement), 'opponent focus lost')
+  await setTime(t)
   await page.keyboard.press('Shift+ArrowLeft')
   assert.ok(Math.abs((await now()) - (t - 0.05)) < 0.002)
   await button('later').click()

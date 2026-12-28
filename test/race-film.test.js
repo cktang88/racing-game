@@ -130,6 +130,8 @@ test('missing packets cut out the gap and duplicate or reversed frames never dou
   assert.equal(film.read(47.95).time, 50)
   assert.equal(film.read(47.95).cars[0].s, 290)
   assert.equal(film.read(99).time, 50.05)
+  assert.equal(film.read(film.end - 3e-13).time, film.end)
+  assert.equal(film.read(film.start + 3e-13).time, film.start)
   const at = []
   film.eachEvent(46.55, 50.05, e => at.push(e.time))
   assert.deepEqual(at, [50, 50.05])
@@ -209,4 +211,18 @@ test('a photo finish changes both ranks at the first crossing, before the next n
       [1, b.finish]
     ])
   }
+})
+
+test('the same clock drives animated landmarks on the grid, live and after a replay cut', async () => {
+  const { sceneTime } = await import('../client/stage.js')
+  assert.equal(sceneTime(null, 12.25, 0.25), 12.5)
+  assert.equal(sceneTime({ time: 0 }, 12.5, 0.1), 0)
+  assert.equal(sceneTime({ time: 0, gridTicks: -60 }, 12.75, 0.1), 2)
+  assert.equal(sceneTime({ time: 0, gridTicks: 0 }, 0.5, 0.1), 3)
+  const race = createRace()
+  const film = raceFilm(race)
+  race.time = 36.25
+  film.record(race)
+  assert.equal(sceneTime(race, 37, 1 / 60), sceneTime(film.read(36.25), 301, 1 / 30))
+  assert.equal(sceneTime(film.read(0), 312, 1 / 30), 3)
 })

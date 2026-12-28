@@ -142,6 +142,10 @@ export function raceFilm(grid) {
   }
   function read(seconds, backward = false) {
     let time = Math.max(start, Math.min(end, seconds))
+    // Range controls round their string value to fewer decimal places.
+    // End and Home must land on the actual endpoints, even while paused.
+    if (time >= end - eps) time = end
+    else if (time <= start + eps) time = start
     const index = after(frames, time)
     let left = frames[index - 1]
     let right = frames[index] ?? left

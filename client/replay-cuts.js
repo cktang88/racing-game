@@ -104,6 +104,29 @@ export function replayCuts(film, id, pinned) {
   return { cuts, laps }
 }
 
+// Leave the finish in shot for the run-out, then watch the first driver
+// still racing. The viewer's chosen driver stays pinned when rewinding.
+const runOut = 1.75
+export function replayDriver(field, choice, time) {
+  if (choice.finish == null || time - choice.finish < runOut) return choice
+  let leader, last
+  for (const car of field) {
+    if (car.finish == null) {
+      if (!leader || car.rank < leader.rank) leader = car
+    } else if (!last || car.finish > last.finish) last = car
+  }
+  return leader ?? last
+}
+
+export function driverStep(field, current, time, step) {
+  let i = field.indexOf(current)
+  do {
+    i = (i + step + field.length) % field.length
+    const car = field[i]
+    if (car === current || replayDriver(field, car, time) === car) return car
+  } while (true)
+}
+
 export function drivingState(c) {
   if (c.finish != null) return 'Finished'
   if (c.hit) return 'Hit'

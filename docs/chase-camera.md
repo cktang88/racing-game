@@ -44,6 +44,24 @@ An initial shorter boom cut off the largest wing setup in 27 of 68,617 simulated
 
 The trial covered six steering scripts on the three circuits, six envelopes combining all 60 body, chassis and spoiler builds, two aspect ratios (1.32 and 1.778) and all three cameras. None of the 2,470,212 projected outlines crossed a screen edge. A separate 341,442 projections at launchers kept the outline inside the screen. The sweeps check geometric framing. They cannot measure whether another driver or the HUD hides an apex.
 
+## Turn preview and paused replays
+
+The lens looks 38 m ahead and shares its pan limit with the rear axle. At Nami’s aquarium, 551.9 m into the lap, the point reached 600 ms later moved from 27 pixels outside the left edge to 29 pixels inside on a 390 × 844 phone. During a drift, edge blur follows travel even when the nose points away from the exit. The offset car in [Japanese Drift Master][1153410-04] and the signs through smoke in [CarX Street][1114150-01] helped judge those sightlines.
+
+Five drivers on three circuits produced 39,100 identical 60 Hz poses for the camera at `60b7cdf0` and the revision in `8b3decd`. The comparison scores 36,506 samples after the first two seconds and before the last 60 m. Plate shifts are absolute changes per tick as a percentage of the corresponding screen dimension.
+
+| Chase measurement | Earlier | Revised |
+| --- | ---: | ---: |
+| 390 × 844 samples with the projected line 600 ms ahead outside the horizontal frame | 1,341 | 431 |
+| 16∶9 angular acceleration at p99 | 0.528°/tick² | 0.242°/tick² |
+| 16∶9 horizontal plate shift at p99 | 0.70% | 0.81% |
+| 16∶9 vertical plate shift at p99 | 1.09% | 1.02% |
+| 16∶9 largest vertical plate shift | 4.59% | 4.85% |
+
+The steadier horizon costs a little lateral movement. All 4,222,800 outline projections stayed in frame across 100 builds grouped into six envelopes, six aspect ratios and three presets. The projection does not measure occlusion. Reduced Motion traces matched the baseline on desktop and phone.
+
+A paused replay can redraw with zero elapsed time after a resize or texture load. Across 3,915 paused redraws per aspect ratio, dropping the last turn correction moved the phone camera up to 11.4 cm and 0.77°. Reapplying it without advancing the filter kept the paused and next moving frames within 0.00001° of uninterrupted playback on both screens. Run `node --test test/chase-camera.test.js test/lens.test.js` for framing, replay, impact and shutter checks.
+
 ## Regression checks
 
 Run `node --test test/chase-camera.test.js test/chase-visibility.test.js test/debris-camera.test.js` for both ends of every shortcut, actual jump trajectories, portrait framing, reduced motion, rival clearance, tumbling debris and respawn materials. Additional launch geometry and impact behaviour are covered by `test/launchers.test.js` and `test/impact-effects.test.js`.
@@ -53,3 +71,6 @@ Run `node --test test/chase-camera.test.js test/chase-visibility.test.js test/de
 [1222680-02]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1222680/ss_6994870577a41882c458cd00d852d8092116c81c.1920x1080.jpg?t=1777414224
 [1815780-03]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/c7c127df23ae3eeec23fc8fbcc3e00cda47017c9/ss_c7c127df23ae3eeec23fc8fbcc3e00cda47017c9.1920x1080.jpg?t=1797347796
 [2814990-04]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2814990/73df4f6dcf6a14270488dbc904f5b3b2968bd2a1/ss_73df4f6dcf6a14270488dbc904f5b3b2968bd2a1.1920x1080.jpg?t=1790691364
+
+[1153410-04]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1153410/f24971a878cfd4f337d55a6e5608e52bafcc2198/ss_f24971a878cfd4f337d55a6e5608e52bafcc2198.1920x1080.jpg?t=1795510428
+[1114150-01]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1114150/ss_aeca664e5f2ca98825effbdeb2fc8e7b54309f7b.1920x1080.jpg?t=1797509763

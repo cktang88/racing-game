@@ -295,3 +295,37 @@ test('a corrected pose mid-bend keeps the rear axle stable on a tall phone', () 
     last = next
   }
 })
+
+test('redrawing a paused replay preserves the shot and the next moving frame', () => {
+  const track = TRACKS.nami
+  const c = Object.assign(createRace([], track.id).cars[0], {
+    x: 0,
+    v: 60,
+    yaw: 0.21,
+    steer: 0.6,
+    boosting: true,
+    chassis: 'street',
+    aero: 'sport'
+  })
+  for (const aspect of aspects) {
+    const live = fixture(track, aspect)
+    const replay = fixture(track, aspect)
+    for (let i = 0; i <= 30; i++) {
+      c.s = 2561 + i
+      live.update(c)
+      replay.update(c)
+    }
+    function compare() {
+      assert.ok(replay.camera.position.distanceTo(live.camera.position) < 1e-8)
+      assert.ok(1 - Math.abs(replay.camera.quaternion.dot(live.camera.quaternion)) < 1e-10)
+    }
+    for (let i = 0; i < 5; i++) {
+      replay.aim(track, c, 0, 5.5, 330, false, 'chase')
+      compare()
+    }
+    c.s++
+    replay.update(c)
+    live.update(c)
+    compare()
+  }
+})

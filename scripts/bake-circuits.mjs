@@ -250,6 +250,7 @@ try {
             effects.update(0.11, time, race, me, false, models)
             effects.update(1, time, race, me, false, models)
           }
+          stage.tick(null, 0.019)
           stage.update(0.019, focus, view, race, field[0], 1, false, true)
           probes.update(cars, grid[0][0])
           optics.focusDevices(bays, view)

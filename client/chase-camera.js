@@ -14,6 +14,7 @@ export function chaseCamera(camera, focus) {
     ahead,
     azimuth,
     yawRate = 0,
+    correction = 0,
     room,
     speed,
     cross,
@@ -24,7 +25,7 @@ export function chaseCamera(camera, focus) {
   function reset() {
     nitro = age = jolt = kick = pulse = lean = 0
     cross = riseSpeed = speed = ahead = room = azimuth = undefined
-    yawRate = 0
+    yawRate = correction = 0
   }
   function impact(strength, side) {
     if (strength * 0.54 >= jolt) {
@@ -169,17 +170,20 @@ export function chaseCamera(camera, focus) {
       const error = atan2(sin(yaw - expected), cos(yaw - expected))
       const gain = 1 - exp(-dt * 24)
       if (abs(error) < 0.14) {
-        const correction = clamp(error, -0.03, 0.03) * (1 - gain) ** 2
-        // A delayed turn would drag the tail across the screen on
-        // packet corrections. Orbit around the rear axle by the same
-        // amount, yielding to the guardrail and the contact impulse.
-        const orbit = (1 - smoothstep(abs(x), 3.1, 7.92)) * (1 - smoothstep(jolt, 0, 0.2))
-        const drift = correction * (back - 1.65) * orbit
-        camera.position.x += right * drift
-        camera.position.z += along * drift
-        yaw -= correction
+        correction = clamp(error, -0.03, 0.03) * (1 - gain) ** 2
         yawRate += (error * gain * gain) / dt
-      } else yawRate = 0
+      } else yawRate = correction = 0
+    }
+    // A paused replay may redraw after a texture load or a resize.
+    // Reapply the last correction without advancing the turn filter.
+    if (correction) {
+      // Orbit around the rear axle so a delayed turn does not drag the
+      // tail across the screen. Give way to the guardrail and impacts.
+      const orbit = (1 - smoothstep(abs(x), 3.1, 7.92)) * (1 - smoothstep(jolt, 0, 0.2))
+      const drift = correction * (back - 1.65) * orbit
+      camera.position.x += right * drift
+      camera.position.z += along * drift
+      yaw -= correction
     }
     azimuth = yaw
     // Hold the rear in the lower part of the frame on crests, ramps,

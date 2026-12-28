@@ -1,6 +1,14 @@
 import { icon } from './icons.js'
 import { raceTime } from './records.js'
-import { approach, nextCut, replayCuts, drivingState, liveCut } from './replay-cuts.js'
+import {
+  approach,
+  nextCut,
+  replayCuts,
+  drivingState,
+  liveCut,
+  replayDriver,
+  driverStep
+} from './replay-cuts.js'
 import { POWERS } from '../shared/powers.js'
 import { ITEMS } from '../shared/items.js'
 import { LAPS } from '../shared/tuning.js'
@@ -71,7 +79,8 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
   const field = [...race.cars]
   const lifecycle = new AbortController()
   const { signal } = lifecycle
-  let car,
+  let choice = field.find(c => c.id === me),
+    car,
     cuts,
     selected,
     subject,
@@ -81,6 +90,7 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
   let dirty = true,
     jump = true,
     dragging = false,
+    pointerTime,
     skipped = -Infinity
   dialog.dataset.screen = 'replay'
   dialog.setAttribute('aria-labelledby', 'modal-title')
@@ -89,6 +99,8 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
   const ctrl = name => get('[data-film="' + name + '"]')
   const scrub = get('input')
   const buttons = {
+    prev: ctrl('prev'),
+    next: ctrl('next'),
     earlier: ctrl('earlier'),
     later: ctrl('later'),
     other: ctrl('other'),
@@ -121,6 +133,10 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
     if (until) mark.style.width = percent(film.start + until - t)
     ticksLayer.append(mark)
   }
+  function keepFocus(first, second) {
+    if (document.activeElement === first || document.activeElement === second)
+      buttons.toggle.focus({ preventScroll: true })
+  }
   function follow(c, pinned) {
     car = c
     driver.textContent = car.name
@@ -132,11 +148,22 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
     for (const e of cuts) tick(e.time, e.weight >= 7 ? 'film-pass' : 'film-moment')
     for (const e of marks.laps) tick(e.time, 'film-split')
     for (const gap of film.gaps) tick(gap.from, 'film-gap', gap.to)
+    if (!cuts.length) keepFocus(buttons.earlier, buttons.later)
     buttons.earlier.disabled = buttons.later.disabled = !cuts.length
     selected = null
     jump = dirty = true
   }
+  function focus() {
+    const target = replayDriver(field, choice, time)
+    if (target !== car) follow(target)
+  }
   function instruments() {
+    const alone = driverStep(field, car, time, 1) === car
+    if (buttons.next.disabled !== alone) {
+      if (alone) keepFocus(buttons.prev, buttons.next)
+      buttons.prev.disabled = buttons.next.disabled = alone
+    }
+    const out = car.finish == null && time >= film.end
     const text = raceTime(time, 1)
     label(clock, text)
     if (!dragging) scrub.value = time
@@ -145,19 +172,23 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
     label(lap, 'Lap ' + Math.min(LAPS, 1 + Math.floor(Math.max(0, car.s) / track.length)) + ' / ' + LAPS)
     label(rank, 'P' + car.rank)
     label(pace, String(Math.round(car.v * 3.6)))
-    label(state, drivingState(car))
+    label(state, out ? 'DNF' : drivingState(car))
     label(
       weapon,
-      car.finish != null ? raceTime(car.finish) : car.item ? 'Held · ' + ITEMS[car.item].name : ''
+      car.finish != null ? raceTime(car.finish) : !out && car.item ? 'Held · ' + ITEMS[car.item].name : ''
     )
     trait.classList.toggle('lit', car.active)
     charge.style.transform = 'scaleX(' + Math.max(0, car.boost / 100) + ')'
     label(tank, 'Boost ' + Math.round(car.boost) + '%')
-    const cue = liveCut(cuts, time, selected)
+    const cue = !out && liveCut(cuts, time, selected)
     const next = !cue && cuts.find(e => e.time > time + 0.035)
     const missing = !selected && time - skipped >= 0 && time - skipped < 1.25
     subject = cue?.other && !missing ? field.find(c => c.id === cue.other) : null
-    buttons.other.hidden = !subject
+    if (subject && replayDriver(field, subject, time) !== subject) subject = null
+    if (buttons.other.hidden !== !subject) {
+      if (!subject) keepFocus(buttons.other)
+      buttons.other.hidden = !subject
+    }
     if (subject) label(other, subject.name)
     label(scene, missing ? 'Replay' : cue ? raceTime(cue.time, 1) : next ? 'Up next' : 'Replay')
     label(
@@ -168,12 +199,21 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
           ? cue.text
           : next
             ? raceTime(next.time, 1) + ' · ' + next.text
-            : 'Finish line'
+            : out
+              ? 'Time expired'
+              : car.finish != null
+                ? 'Finish line'
+                : 'On board'
     )
   }
   function seek(to) {
     const target = Math.max(film.start, Math.min(film.end, to))
-    time = film.read(target, target < time).time
+    // Compare consecutive pointer positions, never the snapped time at
+    // the far edge of a gap. A slow drag would otherwise alternate ends.
+    const previous = dragging ? pointerTime : time
+    pointerTime = target
+    time = film.read(target, target < previous).time
+    focus()
     skipped = Math.abs(time - target) > 0.001 ? time : -Infinity
     selected = null
     dirty = jump = true
@@ -190,14 +230,17 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
     toggle.setAttribute('aria-label', toggle.title)
   }
   function control(action) {
+    if (buttons[action]?.disabled) return
     switch (action) {
       case 'prev':
       case 'next':
-        follow(field[(field.indexOf(car) + (action === 'prev' ? -1 : 1) + field.length) % field.length])
+        choice = driverStep(field, car, time, action === 'prev' ? -1 : 1)
+        focus()
         break
       case 'other':
         if (subject) {
           const cue = liveCut(cuts, time, selected)
+          choice = subject
           follow(subject, cue.source)
           selected = cuts.find(e => e.source === cue.source)
         }
@@ -206,6 +249,7 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
       case 'later': {
         const mark = nextCut(cuts, time, action === 'earlier' ? -1 : 1, selected)
         if (mark) {
+          choice = car
           const gap = film.gaps.findLast(g => g.to <= mark.time && g.to > mark.time - approach)
           seek(gap ? gap.to : mark.time - approach)
           selected = mark
@@ -242,7 +286,10 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
     if (!dirty && (!moving || dragging) && !world.stale) return
     const before = time
     const elapsed = moving && !dragging && !jump ? dt * rates[rate] : 0
-    time = film.read(time + elapsed).time
+    if (elapsed) {
+      time = film.read(time + elapsed).time
+      focus()
+    }
     if (time - before > elapsed + 0.001) {
       skipped = time
       jump = true
@@ -303,6 +350,7 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
   scrub.addEventListener(
     'pointerdown',
     e => {
+      pointerTime = time
       dragging = true
       audio.stop()
       scrub.setPointerCapture(e.pointerId)
@@ -335,7 +383,6 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
   document.body.dataset.replay = 'open'
   film.read(film.end)
   field.sort((a, b) => a.rank - b.rank)
-  follow(race.cars.find(c => c.id === me))
   seek(film.start)
   dialog.showModal()
   buttons.toggle.focus({ preventScroll: true })

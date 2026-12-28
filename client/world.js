@@ -294,6 +294,14 @@ export function createWorld(canvas, gpu) {
     game.visible = true
     showcase.visible = false
     chase.aim(track, me, dt, t, race.gridTicks ?? (me.s < 0 ? -180 : null), calm, chaseView)
+    // Leave room above the replay timeline for the tyres and exhaust.
+    // Chase clears the offset before the next shot. Keep tall phones'
+    // existing headroom and reserve more of a shallow landscape view.
+    if (race.replay) {
+      const inset = T.MathUtils.clamp(68 / innerHeight, 0.066, 0.139)
+      const lift = T.MathUtils.smoothstep(camera.aspect, 0.7, 1.35) * inset
+      if (lift) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * lift, innerWidth, innerHeight)
+    }
     phase.map.offset.x = (-0.48 * t) % 1
     hazards.update(dt, race.obstacles, me, camera.position)
     // Give each collectible first claim on its screen space. Nearby rivals
@@ -460,7 +468,8 @@ export function createWorld(canvas, gpu) {
       far = studio.draw(camera, showcase, controls, dt, calm)
       controls.direct = false
     } else {
-      if (race) drive(race, me, race.replay ? race.time : stage.elapsed, dt)
+      const time = stage.tick(race, dt)
+      if (race) drive(race, me, time, dt)
       else paddock(dt)
       stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
       paintLight.update(race ? cars : showcase, me?.s ?? paddockSpots[track.id].s)

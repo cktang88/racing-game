@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { nextCut, replayCuts, drivingState, liveCut } from '../client/replay-cuts.js'
+import {
+  nextCut,
+  replayCuts,
+  drivingState,
+  liveCut,
+  replayDriver,
+  driverStep
+} from '../client/replay-cuts.js'
 import { createRace } from '../shared/sim.js'
 
 function recording(events) {
@@ -92,4 +99,27 @@ test('a selected pass stays on the same pair across a nearby incident and two po
   assert.equal(liveCut(cuts, 7.01, pinned).other, 'a')
   const original = replayCuts(film, 'a', pinned.source)
   assert.equal(original.cuts.find(c => c.source === first.source).other, 'b')
+})
+
+test('watch a photo finish through the flag and follow the leader still racing after the run-out', () => {
+  const [a, b, c, d] = [
+    { finish: 183, rank: 1 },
+    { finish: 183.085, rank: 2 },
+    { finish: null, rank: 4 },
+    { finish: null, rank: 3 }
+  ]
+  const field = [a, b, c, d]
+  assert.equal(replayDriver(field, a, 184.7), a)
+  assert.equal(replayDriver(field, a, 185), d)
+  assert.equal(driverStep(field, d, 185, 1), c)
+  assert.equal(driverStep(field, c, 185, -1), d)
+  assert.equal(replayDriver(field, a, 183.33), a, 'rewinding restores the original choice')
+  d.finish = 212.25
+  assert.equal(replayDriver(field, a, 212.32), c)
+  assert.equal(driverStep(field, c, 212.32, 1), d)
+  assert.equal(driverStep(field, c, 218.51, 1), c)
+  c.finish = 221
+  assert.equal(replayDriver(field, a, 221.03), c)
+  assert.equal(driverStep(field, c, 221.03, -1), c)
+  assert.equal(replayDriver(field, c, 226), c)
 })

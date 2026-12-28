@@ -54,6 +54,8 @@ Choose **Replay** on the results screen. Yellow marks indicate passes, swaps and
 | Cycle 1×, 2× and 0.5× | R |
 | Return to results | Esc |
 
+Once your car crosses the line, the camera holds the finish for 1.75 seconds. It follows the drivers still racing and returns to your chosen driver if you rewind.
+
 Drag the timeline or use the buttons on touchscreens. On a controller, move focus with the D-pad or bumpers, press A to select and B to return. A rematch takes everyone back to the lobby. The browser keeps one race in memory and releases it when you leave results. Replays use the server's positions online. A striped interval means the connection dropped long enough to skip part of the footage.
 
 ## Pick a car
