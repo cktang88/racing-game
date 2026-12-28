@@ -72,9 +72,14 @@ export function championshipOrder(cup) {
   })
 }
 
-export function soloRace(entry, difficulty, cup = null, capture) {
+export function soloRace(entry, difficulty, cup = null, capture, records) {
   const circuit = cup ? cup.order[cup.rounds.length] : entry.track
-  const race = createRace([{ ...entry, id: SOLO_ID }], circuit, cup?.difficulty ?? difficulty)
+  const race = createRace(
+    [{ ...entry, id: SOLO_ID }],
+    circuit,
+    cup?.difficulty ?? difficulty,
+    records?.[circuit]?.races
+  )
   race.id = 'solo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
   const me = race.cars[0]
   let ticks = -180,
@@ -161,7 +166,7 @@ export function soloRace(entry, difficulty, cup = null, capture) {
 
 export function soloProfile(read, write, levels) {
   const preferred = read('turbolido.level')
-  let level = Object.hasOwn(levels, preferred) ? preferred : 'sport'
+  let level = Object.hasOwn(levels, preferred) ? preferred : 'tour'
   let saved = readCup(read('turbolido.series'), levels)
   let raw
   try {

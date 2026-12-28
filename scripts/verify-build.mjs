@@ -22,7 +22,7 @@ const copyCheck = (a, b, track, tick) => {
   // does not print two entire courses into its log.
   for (let i = 0; i < a.cars.length; i++)
     assert.deepEqual(a.cars[i], b.cars[i], track + ' tick ' + tick + ' driver ' + i)
-  for (const key of ['pickups', 'obstacles', 'events', 'projectiles', 'time', 'sequence'])
+  for (const key of ['pickups', 'obstacles', 'events', 'projectiles', 'time', 'sequence', 'plan'])
     assert.deepEqual(a[key], b[key], track + ' tick ' + tick + ' ' + key)
 }
 const fired = new Set()
@@ -31,8 +31,9 @@ for (const track of Object.keys(TRACKS)) {
     { id: 'one', power: 'mimic', model: 'pack' },
     { id: 'two', power: 'rebound', model: 'flow' }
   ]
-  const a = browser.createRace(roster, track, 'tour'),
-    b = server.createRace(roster, track, 'tour')
+  const plan = Object.keys(TRACKS).indexOf(track) * 3
+  const a = browser.createRace(roster, track, 'tour', plan),
+    b = server.createRace(roster, track, 'tour', plan)
   copyCheck(a, b, track, -1)
   const budget = Math.ceil(RACE_LIMIT / server.DT)
   let ticks = 0

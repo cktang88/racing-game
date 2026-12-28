@@ -34,7 +34,7 @@ function standings(cars) {
   return sorted
 }
 
-export function createRace(players = [], trackId = 'lido', difficulty = 'sport') {
+export function createRace(players = [], trackId = 'lido', difficulty = 'sport', plan = 0) {
   const track = trackFor(trackId)
   const pilots = players.slice(0, GRID).map((player, i) => ({
     id: player.id,
@@ -148,6 +148,9 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport')
   standings(cars)
   return {
     track: track.id,
+    // Eight repeatable opponent strategies. A restart repeats the same
+    // race. A new heat can change when rivals boost and which fork they take.
+    plan: Number.isSafeInteger(plan) ? plan & 7 : 0,
     difficulty: typeof difficulty === 'string' && Object.hasOwn(LEVELS, difficulty) ? difficulty : 'sport',
     time: 0,
     cars,

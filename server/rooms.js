@@ -101,7 +101,7 @@ function start(room) {
   const players = [...room.members].map(ws => ws.player)
   // A rematch can start while a driver is reconnecting.
   for (const seat of room.away.values()) players.push(seat.player)
-  room.race = createRace(players, room.track)
+  room.race = createRace(players, room.track, 'sport', room.heats++)
   rotateGrid(room, players)
   room.race.id = randomUUID()
   for (const car of room.race.cars) if (room.away.has(car.id)) car.bot = true
@@ -387,6 +387,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
           quick,
           track,
           phase: 'lobby',
+          heats: 0,
           wait: quick ? 300 : null
         }
         rooms.set(key, room)

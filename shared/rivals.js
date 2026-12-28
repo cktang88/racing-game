@@ -5,8 +5,8 @@ import { limitsAt } from './course.js'
 import { CUT_CENTER } from './track.js'
 
 export const LEVELS = {
-  tour: { name: 'Tour', description: 'Room to learn. Rivals ease off and leave wider openings.' },
-  sport: { name: 'Sport', description: 'Seven racing styles. Clean exits give you an edge.' },
+  tour: { name: 'Tour', description: 'Room to learn. Aim for ramps and steer into turns.' },
+  sport: { name: 'Sport', description: 'Hold a clean line. Save boost for the exits.' },
   pro: { name: 'Pro', description: 'Sharper lines, quicker reactions and well-timed attacks.' },
   legend: { name: 'Legend', description: 'Veterans fight for the apex and pounce on every gap.' }
 }
@@ -150,10 +150,10 @@ const [luca, nova, jett, remi, sol, kira, enzo, aya] = RIVALS
 // caps apply to cruising speed in grid order. All are at or below 100%.
 // No limit ever depends on position, elapsed race progress or human speed.
 const groups = {
-  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.87, 0.79, 0.89, 0.86, 0.82, 0.751, 0.766] },
-  sport: { skill: 1, interval: 0.155, pace: [0.966, 0.966, 0.894, 0.928, 0.887, 0.849, 0.93, 0.895] },
-  pro: { skill: 2, interval: 0.105, pace: [0.984, 0.991, 0.94, 0.96, 0.958, 0.909, 0.971, 0.93] },
-  legend: { skill: 3, interval: 0.073, pace: [1, 1, 0.96, 0.975, 0.99, 0.92, 0.99, 0.935] }
+  tour: { skill: 0, interval: 0.22, pace: [0.87, 0.934, 0.819, 0.936, 0.855, 0.881, 0.858, 0.831] },
+  sport: { skill: 1, interval: 0.155, pace: [0.966, 0.976, 0.862, 0.942, 0.895, 0.887, 0.934, 0.898] },
+  pro: { skill: 2, interval: 0.105, pace: [0.984, 0.99, 0.911, 0.98, 0.941, 0.969, 0.957, 0.939] },
+  legend: { skill: 3, interval: 0.073, pace: [1, 1, 0.948, 1, 0.976, 1, 0.986, 0.976] }
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
@@ -283,9 +283,11 @@ function chooseLane(race, track, car, driver, skill, aim, { front, lead }) {
     const lap = Math.floor(car.s / track.length)
     // Aya commits at every fork. Remi and Kira split their bets, then
     // switch to the other approach on alternate laps.
-    const alternate = (lap + cut.route) % 2
+    const alternate = (lap + cut.route + (race.plan ?? 0)) % 2
     const shortcut =
-      driver === aya || (driver === remi && alternate === 0) || (driver === kira && alternate === 1)
+      driver === aya ||
+      (driver === remi && alternate === 0) ||
+      (driver === kira && front < 44 && alternate === 1)
     if (shortcut) lane = CUT_CENTER * cut.side
   }
   return lane
@@ -381,8 +383,12 @@ export function rivalInput(race, car, i, track, end) {
   const turn = car.route ? track.sample(aimAt, 0, car.route).curvature : track.bend(aimAt)
   const bend = Math.abs(turn)
   const ace = driver === sol
-  const attacking = skill >= 2 && driver !== kira && driver !== aya
-  const clock = time * 0.8 + i
+  const attacking = skill >= 2
+  // A rematch lets drivers try different lines and reserve their boost
+  // for a different section. Keep the grid launch stable. The offsets
+  // are fixed before the lights and never depend on running order.
+  const plan = car.s > 90 ? ((race.plan ?? 0) * (2 * i + 1)) % 8 : 0
+  const clock = time * 0.8 + i + (plan * Math.PI) / 4
   // A slow lane correction leaves natural openings. Better drivers
   // hold a tighter line through the same bend.
   const offset = driver.offset + Math.sin(clock) * 1.7
@@ -412,16 +418,25 @@ export function rivalInput(race, car, i, track, end) {
     1
   )
   // Stagger attempts so rivals do not all dump the same boost at once.
-  const cycle = (time + i * 1.7) % 5
+  const cycle = (time + i * 1.7 + plan * 0.625) % 5
   const slingshot = driver === nova && front < 16 && front > 2
   const sprint = car.s > end - 130
   const pushHard = attacking && driver !== remi && driver !== jett
   const launch = driver === enzo || driver === aya || (ace && skill > 0) || pushHard
+  // Kira attacks traffic and runs out a Ricochet recovery. Aya uses the
+  // grip of a dirt line and carries that speed into a split. Remi uses
+  // Live Wire at close range to set traps directly in front of a rival.
   const spend =
     (attacking && driver !== remi) ||
     (ace && skill > 0) ||
     slingshot ||
-    (driver === enzo && car.power === 'magnet' && car.powerTimer > 0.2) ||
+    (driver === kira && (car.powerTimer > 0 || front < 60)) ||
+    (driver === aya &&
+      (car.route !== 0 || car.muddy || car.powerTimer > 0 || (skill > 0 && car.boost > 47))) ||
+    (driver === remi && (car.active || seen.back < (attacking ? 62 : 28) || (attacking && car.boost > 52))) ||
+    (driver === nova &&
+      ((skill >= 1 && car.boost > 45) || (skill === 0 && front > 32 && car.boost > 50 && bend < 0.005))) ||
+    (driver === enzo && car.power === 'magnet' && (car.powerTimer > 0.2 || car.boost > 76)) ||
     // Jett spends charge in a distant wake to catch the stronger draft.
     // Once inside it, save the next burst for a clean ramp approach.
     (driver === jett && skill > 0 && ((!car.drafting && car.wake > 0.5) || rampAhead(car, track))) ||
@@ -429,10 +444,12 @@ export function rivalInput(race, car, i, track, end) {
     cycle < 0.88 + skill * 0.12
   const drift =
     ace ||
-    (driver === nova && skill > 0 && car.drafting) ||
+    (driver === nova && (car.drafting || cycle < 2.8)) ||
+    (driver === kira && ((skill > 0 && front < 50) || cycle > 1.3)) ||
+    (driver === aya && (car.route !== 0 || (skill >= 1 && cycle < 2.2))) ||
+    (driver === remi && (attacking || (skill > 0 && car.active) || cycle > 3)) ||
     pushHard ||
-    (driver.holdsGas && cycle > 2) ||
-    (attacking && driver === remi && cycle > 3.8)
+    (driver.holdsGas && cycle > 2)
   // A newly collected copy of the same item needs its own reaction time.
   const acquired = prior && !prior.use && prior.item === car.item ? prior.acquired : time
   const command = {
@@ -443,7 +460,12 @@ export function rivalInput(race, car, i, track, end) {
     steer,
     brake,
     pace: rivalPace(race.difficulty, i),
-    gas: attacking || driver.holdsGas,
+    gas:
+      attacking ||
+      driver.holdsGas ||
+      driver === kira ||
+      driver === aya ||
+      (skill > 0 && driver === nova && bend < 0.01),
     boost: !brake && ((time < 1.55 && launch) || (car.v > 31 && spend)),
     drift: drift && (bend > 0.011 - skill * 0.002 || ace),
     use: deploy(car, driver, skill, seen, time - acquired),

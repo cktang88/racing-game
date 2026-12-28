@@ -35,8 +35,8 @@ const totals = {
 
 // Half a lap of clear air after the lights and half a lap before the flag.
 // Distances are progress along the main spline, including on shortcuts.
-function run(course, players, ai, group) {
-  const race = createRace(players, course.id, ai)
+function run(course, players, ai, group, plan = 0) {
+  const race = createRace(players, course.id, ai, plan)
   const commands = {},
     lead = new Uint32Array(GRID),
     best = new Uint32Array(GRID),
@@ -121,7 +121,7 @@ function field(seed, course, ai, styles, body) {
       solo ? 0 : 2 + ((seed + i * 3) % 4)
     )
   }))
-  const score = run(course, players, ai, solo ? 'solo' : 'mixed')
+  const score = run(course, players, ai, solo ? 'solo' : 'mixed', seed - 1)
   json({ seed, track: course.id, difficulty: ai, body, score: solo ? [score[0]] : score })
   return score
 }

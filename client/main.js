@@ -506,7 +506,7 @@ function startSolo(cup = null) {
   clearInterval(localTimer)
   localTimer = null
   const entryData = entry()
-  solo = soloRace(entryData, season.level, cup, (sample, force) => film.record(sample, force))
+  solo = soloRace(entryData, season.level, cup, (sample, force) => film.record(sample, force), records)
   id = SOLO_ID
   room = null
   host = null

@@ -65,7 +65,16 @@ test('Jett commits early to a ramp, Aya to a split, Sol to a drift', () => {
   assert.ok(reading('Jett', { s: 132 }).read().steer > 0.8)
   assert.ok(reading('Aya', { s: 255 }).read().steer < -0.6)
   assert.equal(reading('Sol', { s: 173 }).read().drift, true)
-  assert.equal(reading('Remi', { s: 173 }).read().drift, false)
+  // Remi now drifts when close enough to a boosting car to trigger
+  // Live Wire and during part of each regular boost cycle.
+  const planned = reading('Remi', { s: 173 })
+  assert.equal(planned.read().drift, true)
+  const between = reading('Remi', { s: 173 })
+  between.race.time = 1
+  assert.equal(between.read().drift, false)
+  const relay = reading('Remi', { s: 173, active: true })
+  relay.race.time = 1
+  assert.equal(relay.read().drift, true)
 })
 
 test('Jett saves boost for the approach when lined up with the ramp', () => {
@@ -302,4 +311,41 @@ test('moving from Tour to Legend tightens the front of the field without faster 
     assert.equal(new Set(r.cars.map(c => c.rank)).size, GRID)
     assert.ok(r.cars.every(c => c.finish > 0 && c.stats.laps.length === LAPS))
   }
+})
+
+test('all eight rival plans leave the launch, vehicle setup, difficulty and item choices alone', () => {
+  const track = TRACKS.caldera
+  const plans = new Set()
+  for (let plan = 0; plan < 8; plan++) {
+    const race = createRace([], track.id, 'tour', plan)
+    const fresh = createRace([], track.id, 'tour')
+    assert.deepEqual(race.cars, fresh.cars)
+    assert.deepEqual(race.pickups, fresh.pickups)
+    for (let n = 0; n < 85; n++) {
+      stepRace(race)
+      stepRace(fresh)
+    }
+    assert.deepEqual(race.cars, fresh.cars)
+    const copy = structuredClone(race)
+    for (let n = 0; n < 360; n++) {
+      stepRace(race)
+      stepRace(copy)
+    }
+    assert.deepEqual(race, copy)
+    for (const [i, c] of race.cars.entries()) assert.equal(c.intent.pace, fresh.cars[i].intent.pace)
+    plans.add(race.cars.map(c => c.x.toFixed(2)).join(','))
+  }
+  assert.equal(plans.size, 8)
+})
+
+test('Remi changes the fork on a rematch and Aya still takes the rough path', () => {
+  const track = TRACKS.lido
+  const turnIn = (name, plan) => {
+    const { race, read } = reading(name, { s: track.cuts[0].start - 40 })
+    race.plan = plan
+    return read().steer * track.cuts[0].side
+  }
+  assert.ok(turnIn('Remi', 1) > turnIn('Remi', 0) + 0.3)
+  assert.ok(turnIn('Aya', 1) > 0.6)
+  assert.ok(turnIn('Aya', 0) > 0.6)
 })

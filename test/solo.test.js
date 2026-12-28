@@ -160,3 +160,20 @@ test('a stopped driver times out once, keeps splits and can continue a series wi
   assert.equal(next.race.track, 'caldera')
   assert.equal(next.race.time, 0)
 })
+
+test('new solo profiles start on Tour, keep difficulty choices and rotate per circuit only after a result', () => {
+  const profile = garage()
+  assert.equal(profile().level, 'tour')
+  profile().choose('pro')
+  assert.equal(profile().level, 'pro')
+  const records = { nami: { races: 0 }, lido: { races: 13 } }
+  const fresh = () => soloRace(driver, 'pro', null, null, records)
+  assert.equal(fresh().race.plan, 0)
+  const restart = fresh()
+  assert.equal(restart.race.plan, 0)
+  records.nami.races++
+  assert.equal(restart.race.plan, 0)
+  assert.equal(fresh().race.plan, 1)
+  const cup = championship('lido', 'legend')
+  assert.equal(soloRace(driver, 'tour', cup, null, records).race.plan, 5)
+})
