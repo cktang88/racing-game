@@ -158,6 +158,7 @@ function initial(items, screen) {
     home: '[data-act="solo"], [data-act="quick"]',
     solo: '[data-act="sprint"]',
     standings: '.action',
+    replay: '[data-film=toggle]',
     pause: '[data-act=close].action',
     garage: '.option .val',
     multi: '[data-act="create"]',

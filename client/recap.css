@@ -569,7 +569,7 @@ body:not([data-motion='reduced']) .finish-banner {
   body[data-view='results'] #wash {
     background: linear-gradient(#051226af, transparent 25% 31%, #071731d9 43%, #031022 72%);
   }
-  body[data-view='results'] #scene {
+  body[data-view='results']:not([data-replay]) #scene {
     transform: translateY(-9%);
   }
   .finish-layout {

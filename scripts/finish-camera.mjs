@@ -83,9 +83,12 @@ try {
   const elapsed = (LAPS * length) / 64
   race.time = elapsed
   room.ticks = Math.floor(elapsed * 60)
+  // Give both guests the final sector and another lap. At race speed
+  // this leaves room for a real touch gesture, GPU readback and reconnect
+  // before they reach the flag, even with a software renderer.
   for (const [i, car] of [me, first, second].entries()) {
-    Object.assign(car, { s: LAPS * length - [18, 830, 1020][i], x: i - 1, v: 58 })
-    car.stats.laps = Array(LAPS - 1).fill(length / 64)
+    Object.assign(car, { s: LAPS * length - [18, length + 810, length + 1060][i], x: i - 1, v: 58 })
+    car.stats.laps = Array(i ? LAPS - 2 : LAPS - 1).fill(length / 64)
   }
   console.log('Timing the flag on', race.track, elapsed)
   const panel = page.locator('.finish-cam')
@@ -120,6 +123,7 @@ try {
   )
   console.log('Cycled both directions and restored finished seat')
   first.s = LAPS * length - 0.1
+  first.stats.laps = Array(LAPS - 1).fill(length / 64)
   await page.waitForFunction(
     () => document.querySelector('.finish-cam strong').textContent.includes('Sal'),
     null,
@@ -127,8 +131,44 @@ try {
   )
   await image('next')
   second.s = LAPS * length - 0.1
+  second.stats.laps = Array(LAPS - 1).fill(length / 64)
   await page.waitForSelector('.results', { timeout: 18000 })
   assert.equal(await panel.isHidden(), true)
+  const commands = inputs
+  await act('replay')
+  const review = page.locator('dialog[data-screen=replay]')
+  await review.waitFor()
+  const follow = review.locator('.film-driver strong')
+  const local = await follow.textContent()
+  await page.keyboard.press('Space')
+  await review.locator('[data-film=next]').tap()
+  assert.equal(await follow.textContent(), 'Gia')
+  await page.keyboard.press('KeyD')
+  assert.equal(await follow.textContent(), 'Sal')
+  await page.keyboard.press('KeyR')
+  await page.keyboard.press('KeyR')
+  assert.equal(await review.locator('[data-film=rate]').textContent(), '0.5×')
+  await review.locator('input').focus()
+  await page.keyboard.press('End')
+  await page.waitForFunction(() => document.querySelector('.film-telemetry small').textContent === 'Finished')
+  await image('replay-guest')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('body:not([data-replay]) .results')
+  await act('replay')
+  assert.equal(await follow.textContent(), local)
+  assert.equal(commands, inputs, 'replay sent live race input')
+  await page.keyboard.press('Space')
+  const playhead = () => review.locator('input').inputValue()
+  const before = await playhead()
+  restored = undefined
+  link.disconnect()
+  const end = performance.now() + 16000
+  while (!restored && performance.now() < end) await page.waitForTimeout(100)
+  assert.equal(restored, me.id)
+  await page.waitForTimeout(700)
+  assert.ok(await review.isVisible(), 'reconnect closed an active replay')
+  assert.equal(await playhead(), before)
+  assert.equal(inputs, commands, 'reconnect sent inputs from a finished seat')
   // A true disconnect transfers hosting rights. Have the current host
   // request the rematch, including when the original seat was restored.
   const owner = room.members.values().next().value
@@ -136,6 +176,7 @@ try {
   const command = type => (guest ? guest.send(JSON.stringify({ type })) : act(type))
   await command('again')
   await page.waitForSelector('.roomcode')
+  assert.ok(await review.isHidden(), 'the replay survived a rematch')
   await command('start')
   await page.waitForSelector('#hud')
   await page.keyboard.down('ArrowRight')

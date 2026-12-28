@@ -127,5 +127,12 @@ export function shiftLights(track, light) {
       if (other) flash(other, t, true)
     }
   }
-  return { event, update }
+  function reset() {
+    for (const flash of flashes) {
+      flash.age = 1
+      flash.car = null
+    }
+    cursor = 0
+  }
+  return { event, update, reset }
 }

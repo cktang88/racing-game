@@ -223,5 +223,11 @@ export function weaponEffects(group, track) {
     oil.dispose()
     light.dispose()
   }
-  return { event, update, dispose }
+  function reset() {
+    // Do not draw a ribbon from the old frame after a seek.
+    frame++
+    bursts.reset()
+    gates.reset()
+  }
+  return { event, update, reset, dispose }
 }

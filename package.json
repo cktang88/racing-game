@@ -19,6 +19,7 @@
     "test:solo": "node scripts/solo.mjs",
     "test:garage": "node scripts/garage.mjs",
     "test:finish": "node scripts/finish-camera.mjs",
+    "test:replay": "node scripts/replay.mjs",
     "test:hud": "node scripts/hud.mjs",
     "test:menus": "node scripts/menus.mjs",
     "test:webgpu": "node scripts/webgpu.mjs",

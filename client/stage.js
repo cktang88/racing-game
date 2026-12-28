@@ -123,7 +123,9 @@ export function createStage(scene, skyLight, sun, software) {
     else direction.fromArray(LIDO_SUN)
   }
   function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {
-    time.value += dt
+    // Replay transport can jump or run in half time. A second look at
+    // the same pass should put the ferry and train in the same position.
+    time.value = race?.replay ? race.time : time.value + dt
     animate?.(time.value, dt, camera, scale, sunMap)
     fans(time.value, camera, scale, calm, sunMap)
     group.userData.cullRoad(camera)

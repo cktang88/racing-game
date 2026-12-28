@@ -401,13 +401,13 @@ export function createWorld(canvas, gpu) {
       }
     } else film(scene, camera, optics, scale, output)
   }
-  function render(dt, race, me, editing = false) {
+  function render(dt, race, me, editing = false, frameTime = dt) {
     if (stage.pending && (!race || race.time === 0)) return false
     // Keep one frame in flight on software WebGL. A long queue can block
     // the main thread long enough to miss input and reconnect deadlines.
     if (pendingDraw) {
       if (gl.clientWaitSync(pendingDraw, 0, 0) === gl.TIMEOUT_EXPIRED) {
-        budget.frame(dt, false)
+        budget.frame(frameTime, false)
         return
       }
       gl.deleteSync(pendingDraw)
@@ -431,7 +431,7 @@ export function createWorld(canvas, gpu) {
       })
       if (drawn && software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       return drawn
-    } else if (race) adapt(budget.frame(dt, true))
+    } else if (race) adapt(budget.frame(frameTime, true))
     if (!race) photograph.reset()
     let far = 0
     lastEdit = editing
@@ -460,7 +460,7 @@ export function createWorld(canvas, gpu) {
       far = studio.draw(camera, showcase, controls, dt, calm)
       controls.direct = false
     } else {
-      if (race) drive(race, me, stage.elapsed, dt)
+      if (race) drive(race, me, race.replay ? race.time : stage.elapsed, dt)
       else paddock(dt)
       stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
       paintLight.update(race ? cars : showcase, me?.s ?? paddockSpots[track.id].s)
@@ -495,6 +495,24 @@ export function createWorld(canvas, gpu) {
     select,
     setup,
     render,
+    // Keep the track, car meshes and GPU programs. Only the driver's
+    // position, moving suspension and temporary effects jump on a seek.
+    rewind() {
+      onboard = null
+      particles.reset()
+      chase.reset()
+      hazards?.reset()
+      weapons?.reset()
+      for (const car of cars) {
+        const data = car.userData
+        data.flight = false
+        data.chassis = suspension()
+        for (const wheel of data.wheels ?? []) wheel.userData.angle = 0
+      }
+    },
+    get stale() {
+      return invalid || lastMap !== stage.revision
+    },
     event(event, car) {
       weapons?.event(event, car)
     },

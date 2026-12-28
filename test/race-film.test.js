@@ -5,7 +5,7 @@ import { soloRace } from '../client/solo.js'
 import { createRace, DT, stepRace } from '../shared/sim.js'
 import { carFlags, carValues, readFrame, compactFrame } from '../shared/snapshot.js'
 import { CUT_CENTER, TRACKS } from '../shared/track.js'
-import { RACE_LIMIT } from '../shared/tuning.js'
+import { LAPS, RACE_LIMIT } from '../shared/tuning.js'
 
 const pair = [{ id: 'a', power: 'swap' }, { id: 'b' }]
 const close = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} vs ${b}`)
@@ -119,12 +119,14 @@ test('missing packets cut out the gap and duplicate or reversed frames never dou
   post(46.55, 105, 1)
   post(46.55, 106, 1)
   post(46.5, 101, 1)
+  race.events.push({ time: 49.9, id: 1.5, car: 'bot0', type: 'pass' })
   post(50, 290, 2)
   post(50.05, 292, 3)
   assert.deepEqual(film.gaps, [{ from: 46.55, to: 50 }])
   assert.equal(film.events.length, 3)
   assert.equal(film.read(45).time, 46.5)
   assert.equal(film.read(46.55).cars[0].s, 105)
+  assert.equal(film.read(47.95, true).time, 46.55)
   assert.equal(film.read(47.95).time, 50)
   assert.equal(film.read(47.95).cars[0].s, 290)
   assert.equal(film.read(99).time, 50.05)
@@ -153,7 +155,7 @@ test('solo records the other drivers through the last flag without counting run-
   )
   film = raceFilm(session.race)
   const [me, ...others] = session.race.cars
-  const flag = 5 * TRACKS.caldera.length
+  const flag = LAPS * TRACKS.caldera.length
   for (const [i, c] of [me, ...others].entries()) {
     c.s = flag - 8 - 30 * i
     c.v = 54
@@ -173,4 +175,38 @@ test('solo records the other drivers through the last flag without counting run-
   }
   assert.equal(film.read(me.finish - 0.002).cars[0].finish, null)
   assert.equal(film.read(me.finish + 0.002).cars[0].finish, me.finish)
+})
+
+test('a photo finish changes both ranks at the first crossing, before the next network sample', () => {
+  const live = createRace(pair, 'nami')
+  live.time = 245
+  const line = LAPS * TRACKS.nami.length
+  const [a, b] = live.cars
+  Object.assign(a, { x: 3, s: line - 0.43, v: 30, rank: 1 })
+  Object.assign(b, { x: -3, s: line - 0.5, v: 77, rank: 2 })
+  const film = raceFilm(live)
+  for (let i = 0; i < 6; i++) {
+    stepRace(live)
+    film.record(live)
+  }
+  assert.ok(a.finish - b.finish > 0 && a.finish - b.finish < 0.01)
+  const positions = t =>
+    film
+      .read(t)
+      .cars.slice(0, 2)
+      .map(c => [c.rank, c.finish])
+  assert.deepEqual(positions(245), [
+    [1, null],
+    [2, null]
+  ])
+  assert.deepEqual(positions(b.finish), [
+    [2, null],
+    [1, b.finish]
+  ])
+  for (const t of [a.finish, 245 + DT, 245.04999, 245.05]) {
+    assert.deepEqual(positions(t), [
+      [2, a.finish],
+      [1, b.finish]
+    ])
+  }
 })

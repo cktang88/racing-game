@@ -13,6 +13,8 @@ import { createScore } from './score.js'
 import { createGamepad } from './gamepad.js'
 import { preferences, updatePreference, boostControl, boostCaption } from './preferences.js'
 import { createHUD } from './hud.js'
+import { raceFilm } from './race-film.js'
+import { openReplay } from './replay.js'
 import { finishCamera } from './finish-camera.js'
 import { touchButtons } from './touch.js'
 import { createThreat } from './threat.js'
@@ -96,13 +98,14 @@ const audio = createAudio(),
 const threat = createThreat($('hud'))
 const director = finishCamera($('hud'), $('touch'))
 const score = createScore()
+let film, replay
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
 const settings = preferences(read('turbolido.settings'), motionPreference.matches)
 const boost = boostControl(settings, held => hud.boostLabel(boostCaption(settings), settings.tapBoost, held))
 function music() {
   if (loading.dataset.failed) return
   audio.mute(muted, settings.effects)
-  if (unlocked) score.sync(page === 'race', muted, settings.music)
+  if (unlocked) score.sync(page === 'race' || !!replay, muted, settings.music)
 }
 function unlock() {
   if (loading.dataset.failed) return
@@ -171,6 +174,8 @@ function menuBack() {
 }
 
 function show(view) {
+  replay?.close()
+  if (view !== 'race' && view !== 'results') film = null
   director.reset()
   delete document.body.dataset.inspection
   requested = null
@@ -219,7 +224,7 @@ function show(view) {
       ui.lobby(room, id, preview.view(room, id))
       break
     case 'results':
-      ui.results(race.cars, id, host, records, solo)
+      ui.results(race.cars, id, host, records, solo, film?.samples > 1)
       break
     case 'race':
       $('menu').replaceChildren()
@@ -385,6 +390,8 @@ function openGrid(data) {
   $('hud').hidden = $('touch').hidden = false
   const continuing = page === 'race' && !solo
   race = data.race
+  if (continuing && film?.race.id === race.id) film.record(race, true)
+  else film = raceFilm(race)
   me = race.cars.find(c => c.id === id)
   threat.reset()
   lastEvent = race.sequence
@@ -416,6 +423,7 @@ function receive(data, queuedMs = 0) {
     case 'restored':
       id = data.id
       host = data.host
+      if (page === 'results') ui.results(race.cars, id, host, records, solo, film?.samples > 1)
       if (page !== 'race') toast('Back online')
       return
     case 'error':
@@ -426,7 +434,7 @@ function receive(data, queuedMs = 0) {
       return toast(data.message)
     case 'host':
       host = data.id
-      if (page === 'results') ui.results(race.cars, id, host, records, solo)
+      if (page === 'results') ui.results(race.cars, id, host, records, solo, film?.samples > 1)
       return
     case 'lobby':
       room = data
@@ -439,6 +447,9 @@ function receive(data, queuedMs = 0) {
       } else show('lobby')
       return
     case 'grid':
+      // Rejoining the same completed heat sends grid + results again.
+      // Retain the recording, current playhead and final classification.
+      if (page === 'results' && race?.id === data.race.id) return
       // A restored race can be the first reply to a join if the original
       // socket was lost before the lobby acknowledgement arrived.
       room ??= { code: data.code, quick: data.quick, track: data.race.track }
@@ -448,6 +459,7 @@ function receive(data, queuedMs = 0) {
     case 'results':
       if (!race || page !== 'race') return
       awaitingGrid = false
+      film.record(data, data.type === 'results')
       lastFrame = data
       received = performance.now() - queuedMs
       race.time = data.time
@@ -494,7 +506,7 @@ function startSolo(cup = null) {
   clearInterval(localTimer)
   localTimer = null
   const entryData = entry()
-  solo = soloRace(entryData, season.level, cup)
+  solo = soloRace(entryData, season.level, cup, (sample, force) => film.record(sample, force))
   id = SOLO_ID
   room = null
   host = null
@@ -702,6 +714,16 @@ document.addEventListener('click', async e => {
     case 'rivals':
     case 'standings':
       ui.modal(action, driver, room, records, settings, muted, solo)
+      break
+    case 'replay':
+      if (page === 'results' && !replay && film?.samples > 1) {
+        score.prepare(trackFor(race.track).soundtrack)
+        replay = openReplay($('modal'), film, id, world, audio, () => {
+          replay = null
+          music()
+        })
+        music()
+      }
       break
     case 'sprint':
       startSolo()
@@ -915,6 +937,7 @@ function nextFrame(now) {
   const dt = Math.min((now - prev) / 1000, 0.1)
   prev = now
   if (page === 'race') advance(now, dt)
+  else if (replay) replay.draw(now, dt)
   else {
     if (page === 'lobby' && room.quick)
       $('wait').textContent = Math.max(0, Math.ceil((waitUntil - now) / 1000))

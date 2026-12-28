@@ -34,6 +34,7 @@ const slot = key => 3 + carValues.indexOf(key)
 const station = slot('s')
 const lane = slot('x')
 const route = slot('route')
+const rank = slot('rank')
 
 function store(target, i, c) {
   let bits = 0
@@ -90,6 +91,7 @@ function after(list, time) {
 
 export function raceFilm(grid) {
   const race = structuredClone(grid)
+  race.replay = true
   race.events = []
   race.projectiles = []
   const track = trackFor(grid.track)
@@ -113,10 +115,12 @@ export function raceFilm(grid) {
       if (frame.cars[i].finish != null) finishes[i] = frame.cars[i].finish
     }
     if (frames.length && time - end > 0.32) gaps.push({ from: end, to: time })
+    const gap = gaps.at(-1)
     let swaps = 0
     for (const event of frame.events) {
       if (event.id <= lastId || event.time < start - eps) continue
       lastId = event.id
+      if (gap && event.time > gap.from + eps && event.time < gap.to - eps) continue
       events.push({ ...event })
       if (event.type === 'gateCross') swaps |= (1 << carIndex(event.car)) | (1 << carIndex(event.target))
     }
@@ -136,15 +140,16 @@ export function raceFilm(grid) {
     for (let i = after(events, from); i < events.length && events[i].time <= to + eps; i++)
       callback(events[i])
   }
-  function read(seconds) {
+  function read(seconds, backward = false) {
     let time = Math.max(start, Math.min(end, seconds))
     const index = after(frames, time)
     let left = frames[index - 1]
-    const right = frames[index] ?? left
+    let right = frames[index] ?? left
     if (right.time - left.time > 0.32 && time > left.time + eps) {
       // A socket interruption is a cut. No car is shown traversing a
       // guessed path through a divider or through another driver.
-      left = right
+      if (backward) right = left
+      else left = right
       time = right.time
     }
     const u = left === right ? 0 : Math.max(0, (time - left.time) / (right.time - left.time))
@@ -152,6 +157,9 @@ export function raceFilm(grid) {
       b = right.page
     race.time = time
     race.gridTicks = Math.round(time * 60)
+    // Switch the classification as a unit as soon as a car crosses. Two
+    // drivers can finish a few milliseconds apart inside one 50 ms sample.
+    const crossing = finishes.some(t => t > left.time + eps && t <= time + eps)
     for (let n = 0; n < race.cars.length; ++n) {
       const i = left.offset + n * stride,
         j = right.offset + n * stride
@@ -160,6 +168,7 @@ export function raceFilm(grid) {
       restore(c, track, a, i, b, j, swap ? 0 : u)
       // Keep the official sub-tick result precise enough for photo finishes.
       c.finish = finishes[n] <= time + eps ? finishes[n] : null
+      if (crossing) c.rank = b[j + rank]
     }
     for (const p of race.pickups) p.cooldown = left.hidden & (1 << p.id) ? 1 : 0
     for (const p of race.obstacles) p.cooldown = left.cleared & (1 << p.id) ? 1 : 0

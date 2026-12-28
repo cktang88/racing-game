@@ -304,5 +304,12 @@ export function itemBursts(track, colors, light) {
       else strike(b, t, race)
     }
   }
-  return { event, update }
+  function reset() {
+    for (const b of pending) {
+      b.life = 0
+      b.car = null
+    }
+    next = 0
+  }
+  return { event, update, reset }
 }

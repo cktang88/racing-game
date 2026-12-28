@@ -39,6 +39,23 @@ Touch controls support multiple fingers and use full throttle unless braking. Th
 
 Each lap offers [eight rows of three pickups](docs/pickup-review.md). Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost.
 
+## Watch the pass
+
+Choose **Replay** on the results screen. Yellow marks indicate passes, swaps and the flag. Tall white marks show lap changes. Jump to a pass, switch sides and see who used boost, took the shortcut or got hit. The driver's power lights up when active. **Boost** draws from the tank and **Turbo** shows a free burn.
+
+| Action | Keyboard |
+| --- | --- |
+| Play or pause | Space |
+| Previous or next highlight | J / L |
+| Switch sides of a pass | V |
+| Previous or next car in finish order | A / D |
+| Back or forward five seconds | ← / → |
+| Step 50 ms | Shift + ← / → |
+| Cycle 1×, 2× and 0.5× | R |
+| Return to results | Esc |
+
+Drag the timeline or use the buttons on touchscreens. On a controller, move focus with the D-pad or bumpers, press A to select and B to return. A rematch takes everyone back to the lobby. The browser keeps one race in memory and releases it when you leave results. Replays use the server's positions online. A striped interval means the connection dropped long enough to skip part of the footage.
+
 ## Pick a car
 
 | Model | Power | When to use it |
@@ -106,11 +123,13 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `node scripts/lane-probe.mjs` | [78,350 attempts](docs/lane-probes.md) across ramps, joins and linked rewards |
 | `npm run test:network` | Eight loopback drivers, frame intervals, missing snapshots and bandwidth |
 | `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
+| `npm run test:finish` | End-of-race camera and replay on the production build, a real socket reconnect and rematch |
+| `npm run test:replay` | Five-lap solo replay, touch and controller controls, four screen sizes and unchanged championship scoring |
 | `npm run test:webgpu` | Headless Chromium render checks with SwiftShader, including lighting tiers and a portrait resize |
 | `node docs/driving-benchmark.mjs` | 45 driving comparisons with bots and scripted opponents |
 | `node docs/mixed-grid.mjs --summary` | Compare two driving styles with six bots. Set `GRID=8` for eight scripted drivers. |
 
-Both browser scripts use `/usr/bin/chromium` by default. Set `CHROMIUM` to override it. Set `RACE_URL` for a different local server in the multiplayer test. The WebGPU check starts its own Vite process. Set `AO=1` to exercise its GTAO fallback. Captures go under `artifacts/`.
+The browser scripts use `/usr/bin/chromium` by default. Set `CHROMIUM` to override it. Set `RACE_URL` for a different local server in the multiplayer test. The WebGPU check starts its own Vite process. Set `AO=1` to exercise its GTAO fallback. Captures go under `artifacts/`.
 
 Read the [adversarial review](docs/validation.md), [driving results](docs/driving-review.md), [mixed-skill racing study](docs/mixed-grid.md), [game and shader references](docs/references.md) and [vehicle design studies](docs/car-references.md).
 

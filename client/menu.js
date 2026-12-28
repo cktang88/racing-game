@@ -199,7 +199,7 @@ export function lobby(room, id, selected = id) {
   }
 }
 
-export function results(cars, id, host, records, session) {
+export function results(cars, id, host, records, session, replay = false) {
   const track = trackFor(cars[0].track)
   const rows = [...cars].sort((a, b) => a.rank - b.rank)
   const me = rows.find(c => c.id === id)
@@ -212,6 +212,7 @@ export function results(cars, id, host, records, session) {
       : '<p>Waiting for <b></b> to restart</p>'
   present(`<div class="finish-layout"><section class="results">
     ${btn('home', icon('back') + (session ? 'Main menu' : 'Leave room'), 'back')}
+    ${replay ? btn('replay', icon('replay') + 'Replay', 'view-replay') : ''}
     ${recap(me, rows, track, records[track.id], session)}
     <footer class="finish-action">${next}</footer>
   </section></div>`)

@@ -35,7 +35,7 @@ const server = await createServer({
         assert.ok(start > 0, 'Load the same fonts as main')
         return (
           src.slice(0, start) +
-          "import * as ui from './menu.js';import {preferences} from './preferences.js';window.renderUI={ui,settings:preferences('')};document.querySelector('#loading').hidden=true"
+          "import './replay.css';import * as ui from './menu.js';import {preferences} from './preferences.js';window.renderUI={ui,settings:preferences('')};document.querySelector('#loading').hidden=true"
         )
       }
     }
@@ -115,10 +115,10 @@ try {
       multi: () => ui.friends('', 'caldera'),
       lobby: () => ui.lobby(room, '0'),
       'lobby-guest': () => ui.lobby(room, '6', '0'),
-      'results-series': () => ui.results(results, '0', '0', records, series),
-      'results-guest': () => ui.results(results, '1', '0', records),
+      'results-series': () => ui.results(results, '0', '0', records, series, true),
+      'results-guest': () => ui.results(results, '1', '0', records, null, true),
       'results-champion': () => {
-        ui.results(results, '0', '0', records, series)
+        ui.results(results, '0', '0', records, series, true)
         ui.modal('standings', driver, null, records, settings, false, series)
       }
     }
@@ -248,7 +248,11 @@ try {
         if (
           overlaps(box('.finish-action'), order) ||
           overlaps(stats, order) ||
-          overlaps(box('#tools'), box('.results .back'))
+          overlaps(box('#tools'), box('.results .back')) ||
+          overlaps(box('.view-replay'), box('#tools')) ||
+          overlaps(box('.view-replay'), box('.results .back')) ||
+          overlaps(box('.view-replay'), order) ||
+          overlaps(box('.view-replay'), box('.finish-banner'))
         )
           issues.push('overlapping finish controls')
         if (stats.right > innerWidth + 1 || box('.finish-action').bottom > innerHeight + 1)

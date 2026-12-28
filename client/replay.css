@@ -1,0 +1,513 @@
+/* In the results grid, this sits beside the back button on wide
+   displays. On phones the top strip belongs to player settings. */
+.results .view-replay {
+  grid-area: 1 / 1;
+  justify-self: end;
+  align-self: center;
+  background: linear-gradient(105deg, #0b233fff, #0e2544bf);
+  color: var(--foam);
+  border-inline: 3px solid var(--foam);
+  transform: skewX(-10deg);
+  gap: 0.45em;
+  height: 90%;
+  min-height: 28px;
+  padding: 0 1em;
+  font: 900 max(12px, 1.1em) / 1 var(--sport);
+  letter-spacing: 0.055em;
+}
+.view-replay svg {
+  transform: skewX(10deg);
+}
+.results .view-replay:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--foam);
+}
+@media (max-aspect-ratio: 98/100) {
+  .results .view-replay {
+    grid-area: 3 / 1;
+    justify-self: start;
+    align-self: end;
+    height: 2.3em;
+    margin: 0 0 0.45em 0.25em;
+    padding: 0 0.67em;
+    font-size: max(12px, 1em);
+  }
+}
+body[data-replay] :is(#wash, #tools, #menu) {
+  visibility: hidden;
+}
+dialog[data-screen='replay']::backdrop {
+  backdrop-filter: none;
+  background: transparent;
+}
+dialog[data-screen='replay'] {
+  --side: 4vw;
+  --strip: #051428e8;
+  --broadcast: #9cf7ff;
+  --pace: #eeff41;
+  --left: max(var(--side), env(safe-area-inset-left));
+  --right: max(var(--side), env(safe-area-inset-right));
+  --top: max(3.8vh, env(safe-area-inset-top));
+  --key: clamp(38px, 2.82em, 76px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  color: white;
+  background: linear-gradient(180deg, #031225ce, transparent 28%, transparent 66%, #010f2070 79%, #020b1bf5);
+  border: none;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  user-select: none;
+  touch-action: manipulation;
+  font: 700 clamp(14px, min(1.37vw, 2.16vh), 30px) / 1 var(--sport);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+dialog[data-screen='replay'] [hidden] {
+  display: none;
+}
+dialog[data-screen='replay'] button {
+  min-width: var(--key);
+  height: var(--key);
+  font: 700 1em/1 var(--sport);
+  letter-spacing: 0.04em;
+  gap: 0.48em;
+  background: var(--strip);
+}
+dialog[data-screen='replay'] button:is(:hover, :focus-visible):enabled {
+  background-color: var(--broadcast);
+  color: #051425;
+}
+dialog[data-screen='replay'] button:disabled {
+  opacity: 0.4;
+}
+.film-head,
+.film-subject,
+.film-telemetry,
+.film-deck {
+  position: absolute;
+  left: var(--left);
+}
+.film-head {
+  top: var(--top);
+  display: flex;
+  gap: 1em;
+  align-items: center;
+}
+.film-head button {
+  padding: 0 1em;
+  transform: skew(-9deg);
+}
+.film-head button svg {
+  transform: skew(9deg);
+}
+dialog .film-head h2 {
+  font: 900 italic 1.45em/1 var(--sport);
+  letter-spacing: 0.025em;
+  text-shadow: 0 2px 4px #0009;
+}
+.film-head h2:before {
+  content: '';
+  display: inline-block;
+  margin-right: 0.36em;
+  transform: skew(-10deg);
+  background: var(--hot);
+  width: 0.37em;
+  height: 0.77em;
+}
+.film-lap {
+  font: italic 700 1.1em/1 var(--sport);
+  letter-spacing: 0.035em;
+  padding-left: 0.86em;
+  border-left: 1px solid #ffffffad;
+  text-shadow: 0 2px 5px #000;
+}
+.film-subject {
+  top: calc(var(--top) + var(--key) + 0.65em);
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  transform: skewX(-9deg);
+}
+dialog .film-subject button {
+  height: auto;
+}
+.film-subject svg {
+  transform: skew(9deg);
+}
+.film-driver {
+  display: flex;
+  align-items: center;
+  gap: 0.85em;
+  padding: 0.55em 1em 0.55em 0.7em;
+  min-height: var(--key);
+  min-width: 11em;
+  border-left: 0.4em solid var(--paint);
+  background: var(--strip);
+}
+.film-driver b {
+  font: 900 2em/0.88 var(--sport);
+  color: var(--broadcast);
+}
+.film-driver > div {
+  padding-left: 0.84em;
+  border-left: 1px solid #ecfdff61;
+  display: grid;
+  gap: 0.33em;
+}
+.film-driver strong,
+.film-scene strong,
+.film-scene button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.film-driver strong {
+  font-weight: 900;
+  font-size: 1.26em;
+  max-width: 12em;
+}
+.film-driver small {
+  letter-spacing: 0.064em;
+  color: #c2d3e5;
+  font-size: 0.86em;
+}
+.film-driver small.lit {
+  color: var(--pace);
+}
+.film-driver small.lit:before {
+  content: '▰ ';
+}
+.film-telemetry {
+  top: var(--top);
+  left: auto;
+  right: var(--right);
+  text-align: right;
+  transform: skew(-9deg);
+}
+.film-telemetry > div:first-child {
+  padding: 0.42em 0.7em;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4em;
+  background: var(--strip);
+  border-right: 0.27em solid var(--broadcast);
+}
+.film-telemetry small {
+  color: var(--broadcast);
+  font-size: 0.97em;
+  letter-spacing: 0.066em;
+  margin-right: 0.45em;
+}
+.film-telemetry b {
+  font: 900 2.34em/0.88 var(--sport);
+  min-width: 1.5em;
+}
+.film-telemetry em {
+  font: 700 0.86em/1 var(--sport);
+  align-self: end;
+}
+.film-energy {
+  position: relative;
+  background: var(--strip);
+  overflow: hidden;
+  margin-top: 2px;
+  height: 1.6em;
+}
+.film-energy i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #047ba97d, #00bee9a3);
+  border-bottom: 0.23em solid var(--broadcast);
+  transform-origin: left center;
+}
+.film-energy span {
+  position: relative;
+  display: block;
+  font: 900 0.91em/1.55 var(--sport);
+  letter-spacing: 0.09em;
+  padding-inline: 0.78em;
+}
+.film-telemetry .film-item:not(:empty) {
+  display: inline-block;
+  color: var(--pace);
+  background: var(--strip);
+  margin: 2px 0 0;
+  padding: 0.42em 0.75em;
+}
+.film-deck {
+  right: var(--right);
+  bottom: max(3.5vh, env(safe-area-inset-bottom));
+}
+.film-scene {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  height: var(--key);
+  transform: skew(-9deg);
+}
+.film-scene > div {
+  display: grid;
+  align-content: center;
+  gap: 0.13em;
+  padding: 0 0.95em;
+  background: var(--strip);
+  border-left: 0.31em solid var(--pace);
+  min-width: 0;
+}
+.film-scene > div span {
+  font-size: 0.84em;
+  letter-spacing: 0.055em;
+  color: var(--pace);
+}
+.film-scene strong {
+  font-size: 1.15em;
+}
+dialog .film-scene button {
+  padding-inline: 0.7em;
+  max-width: 14em;
+  color: var(--broadcast);
+}
+.film-track {
+  position: relative;
+  height: 2.25em;
+  margin: 0.08em 0;
+}
+.film-track input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  touch-action: none;
+  background: none;
+}
+.film-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 9px;
+  height: 1.45em;
+  box-shadow:
+    0 0 0 1.5px #172633b5,
+    0 0 14px #fff6;
+  background: white;
+  transform: skew(-8deg);
+}
+.film-track input::-moz-range-thumb {
+  border: none;
+  width: 9px;
+  height: 1.45em;
+  box-shadow: 0 0 0 1.5px #172633b5;
+  background: white;
+}
+.film-ticks {
+  position: absolute;
+  left: 4.5px;
+  right: 4.5px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: max(4px, 0.23em);
+  background: linear-gradient(to right, var(--broadcast) var(--played), #91a2bb99 var(--played));
+}
+.film-ticks i {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%) skew(-9deg);
+}
+.film-moment {
+  height: 0.45em;
+  width: 2px;
+  background: #f6ffff;
+}
+.film-pass {
+  height: 0.73em;
+  width: 3px;
+  background: var(--pace);
+  box-shadow: 0 0 2px #000;
+}
+.film-split {
+  height: 1.18em;
+  width: 3px;
+  background: white;
+  box-shadow: 0 0 0 1px #111f;
+}
+.film-ticks .film-gap {
+  height: 100%;
+  background: repeating-linear-gradient(120deg, #102134 0 3px, #ff7c4b 3px 6px);
+  transform: translateY(-50%);
+}
+.film-controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.film-controls > div:first-child {
+  display: flex;
+  gap: 3px;
+  transform: skew(-9deg);
+}
+.film-controls button svg {
+  transform: skew(9deg);
+  fill: currentColor;
+}
+dialog .film-controls button[data-film='toggle'] {
+  background: var(--broadcast);
+  color: #071428;
+}
+dialog .film-controls button[data-film='rate'] {
+  width: 3.3em;
+}
+dialog .film-controls button[data-film='toggle']:hover {
+  background: white;
+}
+.film-circuit {
+  font: italic 900 1.33em/1 var(--sport);
+  letter-spacing: 0.06em;
+  color: #dfecff;
+}
+.film-clock {
+  text-align: right;
+  font: italic 700 1.22em/1 var(--sport);
+  white-space: nowrap;
+  color: #adbbcf;
+}
+.film-clock b {
+  color: white;
+  font-size: 1.48em;
+  margin-right: 0.17em;
+}
+@media (max-width: 730px), (max-height: 480px) {
+  dialog[data-screen='replay'] {
+    --side: 3.5vw;
+    --key: 36px;
+    --top: max(3.1vh, env(safe-area-inset-top));
+    font-size: 13px;
+  }
+  .film-driver {
+    min-width: 0;
+    gap: 0.55em;
+    padding: 0.4em 0.67em 0.4em 0.55em;
+  }
+  .film-driver > div {
+    padding-left: 0.55em;
+  }
+  .film-driver strong {
+    max-width: 9em;
+  }
+  .film-controls {
+    display: flex;
+    justify-content: space-between;
+  }
+  .film-circuit {
+    display: none;
+  }
+  .film-clock {
+    font-size: 1.12em;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .film-head {
+    gap: 0.74em;
+  }
+  .film-subject {
+    top: calc(var(--top) + var(--key) + 0.3em);
+  }
+  .film-track {
+    height: 1.78em;
+  }
+  .film-deck {
+    bottom: max(2.2vh, env(safe-area-inset-bottom));
+  }
+  .film-scene {
+    font-size: 12px;
+  }
+  .film-energy {
+    height: 1.48em;
+  }
+}
+@media (max-width: 540px) {
+  .film-head {
+    gap: 0.65em;
+  }
+  .film-head button {
+    padding: 0 0.52em;
+  }
+  dialog .film-head h2 {
+    font-size: 1.19em;
+  }
+  .film-lap {
+    border: none;
+    padding: 0;
+    position: absolute;
+    left: 0.25em;
+    top: calc(var(--key) * 2 + 2em);
+  }
+  .film-subject {
+    top: calc(var(--top) + var(--key) + 0.72em);
+  }
+  .film-telemetry > div:first-child {
+    flex-wrap: wrap;
+    width: 7.4em;
+    column-gap: 0.26em;
+  }
+  .film-telemetry small {
+    font-size: 0.85em;
+    margin: 0;
+    width: 100%;
+  }
+  .film-telemetry b {
+    font-size: 2em;
+  }
+  .film-telemetry .film-item:not(:empty) {
+    width: auto;
+  }
+  .film-driver strong {
+    max-width: min(23vw, 8em);
+  }
+  .film-scene {
+    max-width: 100%;
+  }
+  .film-scene button span {
+    max-width: 23vw;
+  }
+  .film-clock {
+    font-size: 1.02em;
+  }
+  .film-clock b {
+    font-size: 1.36em;
+  }
+  .film-track {
+    height: 3.1em;
+  }
+  .film-controls > div:first-child {
+    gap: 2px;
+  }
+}
+@media (max-width: 370px) {
+  dialog[data-screen='replay'] {
+    --key: 33px;
+    font-size: 12px;
+  }
+  .film-driver strong {
+    max-width: 19vw;
+  }
+  .film-driver small {
+    font-size: 0.77em;
+    letter-spacing: 0;
+  }
+  .film-driver {
+    gap: 0.42em;
+    padding-inline: 0.4em;
+  }
+  .film-telemetry > div:first-child {
+    width: 7.1em;
+  }
+  .film-subject {
+    gap: 1px;
+  }
+}
