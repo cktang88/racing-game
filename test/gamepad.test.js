@@ -535,3 +535,26 @@ test('Y requests a single swap without firing an item and can be pressed with B'
     [true, true]
   ])
 })
+
+test('after finishing, bumpers cycle cameras once per press without triggering items', () => {
+  const cameras = []
+  const { press, changes, actions } = fixture({
+    watch(step) {
+      cameras.push(step)
+      return true
+    }
+  })
+  press(4)
+  press(4)
+  press()
+  press(5)
+  press()
+  press(15)
+  press()
+  press(14)
+  press()
+  assert.deepEqual(cameras, [-1, 1, 1, -1])
+  assert.equal(changes.filter(c => c.use).length, 0)
+  press(9)
+  assert.deepEqual(actions, ['start'])
+})

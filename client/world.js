@@ -9,6 +9,7 @@ import { tireEffects } from './effects.js'
 import { suspension, solveChassis, wheelMotion } from '../shared/vehicle.js'
 import * as T from 'three'
 import { trackFor } from '../shared/track.js'
+import { LAPS } from '../shared/sim.js'
 import { collectibleStand } from './collectibles.js'
 import { createCar } from './car.js'
 import { traffic } from './traffic.js'
@@ -279,7 +280,13 @@ export function createWorld(canvas, gpu) {
   }
 
   const temp = new T.Vector3()
+  let onboard
   function drive(race, me, t, dt) {
+    if (onboard !== me) {
+      onboard = me
+      particles.reset()
+      chase.reset()
+    }
     game.visible = true
     showcase.visible = false
     chase.aim(track, me, dt, t, race.gridTicks ?? (me.s < 0 ? -180 : null), calm, chaseView)
@@ -313,7 +320,10 @@ export function createWorld(canvas, gpu) {
       const gap = signedGap(c.s - me.s)
       const mine = me.id === c.id
       label.hidden = true
-      model.visible = gap > -5.2 && gap < 210
+      // Keep a close finish in view through the flag, then retire the
+      // run-out car before it can lap a chaser as a non-colliding ghost.
+      const visible = c.finish == null || mine || (c.s - me.s < 210 && c.s < track.length * LAPS + 150)
+      model.visible = visible && gap > -5.2 && gap < 210
       if (!model.visible) continue
       const p = sample(c.s, c.x, c.route)
       if (chase.obscures(p, c, gap)) {

@@ -13,6 +13,7 @@ import { createScore } from './score.js'
 import { createGamepad } from './gamepad.js'
 import { preferences, updatePreference, boostControl, boostCaption } from './preferences.js'
 import { createHUD } from './hud.js'
+import { finishCamera } from './finish-camera.js'
 import { touchButtons } from './touch.js'
 import { createThreat } from './threat.js'
 import './threat.css'
@@ -23,7 +24,7 @@ import { readBuild } from './builds.js'
 import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
-import { readRecords, recordResult } from './records.js'
+import { raceTime, readRecords, recordResult } from './records.js'
 import * as ui from './menu.js'
 import { soloRace, soloProfile, SOLO_ID } from './solo.js'
 import { LEVELS } from '../shared/rivals.js'
@@ -92,6 +93,7 @@ let predictField,
 const audio = createAudio(),
   hud = createHUD($('hud'), audio.play, activateGate)
 const threat = createThreat($('hud'))
+const director = finishCamera($('hud'), $('touch'))
 const score = createScore()
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
 const settings = preferences(read('turbolido.settings'), motionPreference.matches)
@@ -168,6 +170,7 @@ function menuBack() {
 }
 
 function show(view) {
+  director.reset()
   delete document.body.dataset.inspection
   requested = null
   if (view !== 'race' || page !== 'lobby') {
@@ -245,6 +248,7 @@ function activateGate() {
     send('input', { ...input(), swap: true })
 }
 function send(type, payload) {
+  if (type === 'input' && me?.finish) return false
   if (solo) {
     if (type === 'input' && payload?.use) solo.fire()
     if (type === 'input' && payload?.swap) solo.swap()
@@ -281,20 +285,21 @@ function soundEvent(event) {
     const car = race.cars.find(c => c.id === event.car)
     if (!car) return
     const track = trackFor(race.track)
-    const ds = track.gap(event.s - me.s)
+    const focus = director.subject ?? me
+    const ds = track.gap(event.s - focus.s)
     if (Math.abs(ds) > 175) return
-    const mine = event.car === id
+    const mine = event.car === focus.id
     world.impact(event, car, mine)
     if (mine) {
       audio.impact(event)
-      pad.rumble(event.strength ?? 0.22, event.type === 'impact' ? 150 : 55)
+      if (focus === me) pad.rumble(event.strength ?? 0.22, event.type === 'impact' ? 150 : 55)
     } else if (
       Math.abs(ds) < 48 &&
-      event.other !== id &&
+      event.other !== focus.id &&
       (event.source !== 'car' || !event.other || event.car < event.other)
     ) {
       const p = track.sample(event.s, event.x, event.route),
-        q = track.sample(me.s, me.x, me.route)
+        q = track.sample(focus.s, focus.x, focus.route)
       const dx = p.x - q.x,
         dz = p.z - q.z
       const pan = (dx * Math.cos(q.heading) + dz * Math.sin(q.heading)) / 14
@@ -373,6 +378,8 @@ function soundEvent(event) {
 }
 
 function openGrid(data) {
+  director.reset()
+  $('hud').hidden = $('touch').hidden = false
   const continuing = page === 'race' && !solo
   race = data.race
   me = race.cars.find(c => c.id === id)
@@ -519,6 +526,11 @@ const pad = createGamepad({
   disconnected() {
     if (boost.clear(true) && page === 'race') send('input', input())
   },
+  watch(step) {
+    if (!director.active) return false
+    director.cycle(step)
+    return true
+  },
   start: raceMenu,
   back: menuBack,
   look: (dx, dy, zoom) => {
@@ -530,6 +542,7 @@ const pad = createGamepad({
 })
 
 function input() {
+  if (me?.finish) return {}
   const held = new Set(keys.values())
   return boost.read(
     pad.mix({
@@ -588,6 +601,9 @@ window.addEventListener('keydown', e => {
   ) {
     e.preventDefault()
     press(map[e.code], true, e.code)
+  } else if (page === 'race' && director.active && ['left', 'right'].includes(map[e.code])) {
+    e.preventDefault()
+    if (!e.repeat) director.cycle(map[e.code] === 'left' ? -1 : 1)
   } else if (page === 'race' && map[e.code]) {
     if (
       e.target.closest?.('button') &&
@@ -835,6 +851,7 @@ function advance(now, dt) {
   }
   if (me.finish && !finishPlayed) {
     finishPlayed = true
+    clearInputs()
     audio.play('finish')
   }
   const pending = $('pending')
@@ -847,20 +864,22 @@ function advance(now, dt) {
         : connection.roundTrip >= 750
           ? 'Connection slow · Controls delayed'
           : ''
-  pending.hidden = !me.finish && !issue
+  const remaining = solo ? Infinity : (lastFrame?.remaining ?? Infinity)
+  const focus = solo ? me : director.update(race, me, remaining, pad.active)
+  pending.hidden = (!me.finish || focus !== me) && !issue
   if (!pending.hidden) {
     $('toast').hidden = true
     pending.textContent =
       issue ||
-      (solo
-        ? 'P' + me.rank + ' • Finished'
-        : 'P' + me.rank + ' • Finished • Results in ' + Math.ceil(lastFrame?.remaining ?? 0) + 's')
+      (solo ? 'P' + me.rank + ' • Finished' : 'P' + me.rank + ' • Finished • ' + raceTime(me.finish, 2))
   }
   race.gridTicks = ticks
-  hud.update(race, me, ticks, pad.active)
-  if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
-  world.render(dt, race, me)
-  audio.update(me, race, now)
+  if (focus === me) {
+    hud.update(race, me, ticks, pad.active, remaining)
+    if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
+  }
+  world.render(dt, race, focus)
+  audio.update(focus, race, now)
 }
 
 let prev = performance.now()

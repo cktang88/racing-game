@@ -998,3 +998,160 @@ body[data-view='race'] #pending {
   border-right: 0.2em solid #bdfbff;
   background: linear-gradient(98deg, #cbb4ff 2.38em, #411aa6 2.4em, #251550fa 90%);
 }
+
+/* Live broadcast strip for drivers who have taken the chequered flag. */
+.finish-cam {
+  --paint: var(--race-cyan);
+  font: italic 900 clamp(14px, min(1.65vw, 2.6vh), 26px) / 1.02 var(--sport);
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  white-space: nowrap;
+  position: fixed;
+  z-index: 2;
+  bottom: max(5vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  filter: drop-shadow(0 0.35em 0.65em #01091287);
+}
+.finish-cam > div {
+  background: linear-gradient(105deg, #041022f2, #0c1f34f2);
+  transform: skewX(-9deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.62em 1.1em;
+}
+.finish-cam > div > * {
+  transform: skewX(9deg);
+}
+.finish-cam .fc-result {
+  background: linear-gradient(105deg, #ff5223, #f13619);
+  gap: 0.7em;
+}
+.fc-result b {
+  font-size: 2em;
+}
+.finish-cam small {
+  display: block;
+  letter-spacing: 0.105em;
+  font:
+    700 max(10px, 0.61em) / 1.44 Barlow,
+    sans-serif;
+  color: #c8d4e1;
+}
+.fc-result small {
+  color: white;
+}
+.finish-cam span {
+  font-size: 1.26em;
+}
+.finish-cam .fc-view {
+  text-align: center;
+  padding: 0;
+  box-shadow: inset 0 -0.19em var(--paint);
+  background: #010f20eb;
+}
+.fc-view > div {
+  width: 11.4em;
+}
+.fc-view strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+  padding: 0 0.18em;
+}
+.fc-view button {
+  font: inherit;
+  height: 100%;
+  width: max(2.65em, 44px);
+  flex-shrink: 0;
+  min-height: 44px;
+  color: #68edf4;
+}
+.fc-view button:hover {
+  color: white;
+}
+.fc-view button:disabled {
+  visibility: hidden;
+}
+.fc-pad button svg {
+  display: none;
+}
+.fc-pad button::after {
+  content: 'LB';
+  font-size: 0.84em;
+}
+.fc-pad button:last-child::after {
+  content: 'RB';
+}
+.finish-cam .fc-distance,
+.finish-cam .fc-limit {
+  flex-direction: column;
+  min-width: 6em;
+}
+.finish-cam .fc-limit {
+  color: #7df4fd;
+  border-left: 1px solid #6b8aab80;
+}
+.rh-clock.rh-limit {
+  color: #ffca67;
+}
+.rh-clock.rh-limit svg {
+  display: none;
+}
+.rh-clock.rh-limit::before {
+  content: 'Left';
+  font-size: 0.8em;
+  letter-spacing: 0.04em;
+}
+@media (max-width: 660px) {
+  .finish-cam .fc-distance {
+    display: none;
+  }
+  .finish-cam > div {
+    padding-inline: 0.6em;
+  }
+  .finish-cam .fc-limit {
+    min-width: 5em;
+  }
+}
+@media (max-width: 485px) {
+  .finish-cam {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    bottom: max(3vh, env(safe-area-inset-bottom));
+  }
+  .finish-cam .fc-view {
+    grid-column: 1/-1;
+    grid-row: 2;
+    min-height: 3.5em;
+  }
+  .finish-cam .fc-result,
+  .finish-cam .fc-limit {
+    flex-direction: row;
+    gap: 0.75em;
+    padding: 0.42em 0.5em;
+  }
+  .finish-cam small {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+  .finish-cam .fc-limit small {
+    max-width: 3.5em;
+    white-space: normal;
+    line-height: 1.03;
+    text-align: right;
+  }
+  .finish-cam .fc-result > div {
+    display: flex;
+    flex-direction: column;
+  }
+}
+@media (max-height: 420px) {
+  .finish-cam {
+    bottom: max(2.2vh, env(safe-area-inset-bottom));
+  }
+}

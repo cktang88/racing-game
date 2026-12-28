@@ -179,6 +179,7 @@ function initial(items, screen) {
 export function createGamepad({
   change = () => {},
   disconnected = () => {},
+  watch = () => false,
   look = () => {},
   start = () => {},
   back = () => {},
@@ -439,6 +440,8 @@ export function createGamepad({
         usingPad = true
         return
       }
+      // Once across the flag, the bumpers and D-pad select an onboard camera.
+      if (pressed & (LB | RB | LEFT | RIGHT) && watch(pressed & (RB | RIGHT) ? 1 : -1)) return
       steer = held & (LEFT | RIGHT) ? !!(held & RIGHT) - !!(held & LEFT) : steering(dx)
       const changed = drive !== (held & DRIVE)
       drive = held & DRIVE

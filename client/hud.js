@@ -83,7 +83,7 @@ export function createHUD(root, sound, activate) {
       <span data-part="rank"></span><span class="rh-total">/${GRID}</span>
       <div class="rh-race">
         <div class="rh-lap">Lap <span data-part="lap"></span><span>/${LAPS}</span></div>
-        <div class="rh-clock">
+        <div class="rh-clock" data-part="clock">
           <svg viewBox="0 0 20 20" aria-label="Elapsed time"><path d="M7 1h6M10 7v4l3 2M15 6l2-2"/><circle cx="10" cy="11" r="7"/></svg>
           <span data-part="time"></span>
         </div>
@@ -221,7 +221,7 @@ export function createHUD(root, sound, activate) {
     ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${(p.heading * 180) / Math.PI})`)
   }
 
-  function update(race, me, ticks, controller = false) {
+  function update(race, me, ticks, controller = false, remaining = Infinity) {
     if (controllerHints !== controller) {
       controllerHints = controller
       hud.classList.toggle('rh-pad', controller)
@@ -240,7 +240,9 @@ export function createHUD(root, sound, activate) {
     if (hud.hidden) hud.hidden = false
     if (set(ui.rank, me.rank)) pulse(ui.rank, 1.12)
     set(ui.lap, Math.min(LAPS, 1 + Math.floor(Math.max(0, me.s) / current.length)))
-    set(ui.time, clock(me.finish ?? race.time))
+    const limit = me.finish == null && remaining <= 30 && ticks > 0
+    ui.clock.classList.toggle('rh-limit', limit)
+    set(ui.time, limit ? Math.ceil(remaining) + ' s' : clock(me.finish ?? race.time))
     const count = ticks == null ? '' : ticks < 0 ? Math.ceil(-ticks / 60) : ticks < 46 ? 'GO!' : ''
     if (set(ui.count, count) && count) {
       ui.count.classList.toggle('rh-go', count === 'GO!')

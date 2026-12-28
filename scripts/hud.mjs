@@ -49,13 +49,14 @@ const server = await createServer({
           src.slice(0, start) +
           `
         import {createHUD} from './hud.js'
+        import {finishCamera} from './finish-camera.js'
         import {createThreat} from './threat.js'
         import './threat.css'
         import {boostCaption} from './preferences.js'
         import {touchButtons} from './touch.js'
         import {tools} from './menu.js'
         import {createRace,ITEMS,POWERS} from '../shared/sim.js'
-        window.modules={createHUD,createThreat,touchButtons,tools,createRace,boostCaption,ITEMS,POWERS}`
+        window.modules={finishCamera,createHUD,createThreat,touchButtons,tools,createRace,boostCaption,ITEMS,POWERS}`
         )
       }
     }
@@ -71,6 +72,7 @@ function setup() {
   for (const id of ['hud', 'touch']) $(id).hidden = false
   const hud = createHUD($('hud'), null, () => (window.gateTaps = (window.gateTaps || 0) + 1))
   const threat = createThreat($('hud'))
+  const camera = window.modules.finishCamera($('hud'), $('touch'))
   const settings = { pairDrift: true }
   hud.boostLabel(boostCaption(settings))
   const log = []
@@ -118,9 +120,56 @@ function setup() {
   }
   document.body.dataset.motion = 'reduced'
   update()
-  window.raceTest = { hud, race, me, update, lift, log, ITEMS, POWERS }
+  window.raceTest = { hud, camera, race, me, update, lift, log, ITEMS, POWERS }
   document.body.offsetHeight
   return document.fonts.ready.then(() => true)
+}
+
+function checkFinish(controller) {
+  const { race, me, camera, hud } = window.raceTest
+  const errors = []
+  const panel = document.querySelector('.finish-cam')
+  hud.update(race, me, 850, controller, 28.2)
+  if (document.querySelector('[data-part=time]').textContent !== '29 s') errors.push('missing time limit')
+  hud.update(race, me, 852, controller, 35.9)
+  if (document.querySelector('[data-part=time]').textContent.endsWith('s')) errors.push('stale time limit')
+  me.finish = race.time - 4
+  const name = race.cars[1].name
+  race.cars[1].name = 'WMMMMMMMMMMMMM'
+  const focus = camera.update(race, me, 31.4, controller)
+  const box = panel.getBoundingClientRect()
+  if (
+    focus === me ||
+    box.width === 0 ||
+    box.left < 0 ||
+    box.right > innerWidth ||
+    box.bottom > innerHeight ||
+    !document.getElementById('touch').hidden ||
+    !document.getElementById('hud').hidden
+  )
+    errors.push('finish overlay width ' + box.width)
+  if (!panel.querySelector('.fc-limit').textContent.includes('32 s')) errors.push('no deadline')
+  const next = panel.querySelector('button:last-child')
+  const hit = next.getBoundingClientRect()
+  if (
+    hit.width < 43.9 ||
+    hit.height < 43.9 ||
+    !next.contains(document.elementFromPoint(hit.x + hit.width / 2, hit.y + hit.height / 2))
+  )
+    errors.push(['next camera button', hit.width, hit.height])
+  next.click()
+  if (focus === camera.update(race, me, 31, controller)) errors.push('camera did not cycle')
+  race.cars[1].name = name
+  me.finish = null
+  camera.reset()
+  if (
+    camera.update(race, me, 300, controller) !== me ||
+    !panel.hidden ||
+    document.getElementById('hud').hidden ||
+    document.getElementById('touch').hidden
+  )
+    errors.push('wrong camera after rematch')
+  return errors
 }
 
 function inspect(touch) {
@@ -368,6 +417,7 @@ try {
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height })
       const failures = await page.evaluate(inspect, hasTouch)
+      failures.push(...(await page.evaluate(checkFinish, !hasTouch)))
       if (failures.length) errors.push([width, height, hasTouch, ...failures])
     }
     assert.deepEqual(await page.evaluate(displays), [])

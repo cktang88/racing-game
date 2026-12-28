@@ -21,6 +21,8 @@ A rear-view arcade racer for one to eight drivers. Run two laps of Costa Lido, a
 
 Turn into a bend with **Drift** to recharge. When **Drift charged** appears, straighten for a burst. In **Settings → Controls**, choose **Hold both** to pair Boost with Drift on Shift, gamepad A or the touch Boost button. **Tap both** keeps them held until the next tap so you can steer and use an item. Braking pauses both commands. Opening the race menu releases them. You can still drift separately without spending charge. Every binding uses the same racing rules.
 
+When you finish an online race early, the camera follows another driver. Use the left and right arrow keys, tap the arrows or press the controller bumpers to switch cars. Your place and time stay on the left. During the last 30 seconds of the room timer, any driver still racing sees a countdown marked **Left**.
+
 Touch controls support multiple fingers and use full throttle unless braking. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
 
 **Holding a lead** — Accelerate on exits and keep clear of the rail. To catch a car, tuck into its wake to build charge, then change lanes and spend it. A manual burst takes 17% charge to start. A pad or jump gives extra speed while saving your tank. [See the race tests](docs/race-pace.md).
