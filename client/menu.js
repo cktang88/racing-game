@@ -251,6 +251,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
         .join('')}</div>
       <p>Arrow keys also work. Turn into a bend with Drift to charge boost. Straighten when you see <b>Drift charged</b> for a burst. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
       <p>Follow cyan strips for speed. Take yellow ramps to clear mud and standing water.</p>
+      <p>Equip <b>Shiftgate</b> to swap with the next rival. Stay 7–28 m behind on the same road. Press <b>Q</b>, controller <b>Y</b> or tap the lit power badge. Stay aligned through the warning. Defend by changing lanes, shielding or jumping. The last 56 m are safe.</p>
       <p>Gamepad controls use the left stick or D-pad to steer, RT to push and LT to brake. Press A for boost, X to drift and B or a bumper to fire.</p>
       ${RACE_ITEMS.map(k => [k, ITEMS[k]])
         .map(

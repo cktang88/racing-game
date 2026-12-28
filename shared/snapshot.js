@@ -46,7 +46,9 @@ const values = [
   'lift',
   'tilt',
   'air',
-  'wake'
+  'wake',
+  'gate',
+  'gateGuard'
 ]
 function pack(c) {
   let bits = 0
@@ -127,4 +129,6 @@ export function applySnapshot(car, state) {
   car.tilt = state.tilt
   car.air = state.air
   car.wake = state.wake
+  car.gate = state.gate
+  car.gateGuard = state.gateGuard
 }

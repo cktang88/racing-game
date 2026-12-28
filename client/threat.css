@@ -57,3 +57,8 @@
     translate: 0 -50%;
   }
 }
+
+.rh-threat.rh-gate-threat:not(.rh-imminent) {
+  --warning: #94ffef;
+  background: linear-gradient(100deg, #482192ef, #4e1e85fa 38% 68%, #26328ff2);
+}

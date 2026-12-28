@@ -69,7 +69,7 @@ function setup() {
   const $ = id => document.getElementById(id)
   for (const id of ['loading', 'menu', 'wash']) $(id).hidden = true
   for (const id of ['hud', 'touch']) $(id).hidden = false
-  const hud = createHUD($('hud'))
+  const hud = createHUD($('hud'), null, () => (window.gateTaps = (window.gateTaps || 0) + 1))
   const threat = createThreat($('hud'))
   const settings = { pairDrift: true }
   hud.boostLabel(boostCaption(settings))
@@ -95,11 +95,17 @@ function setup() {
   race.time = 85.43
   for (const side of [1, -1])
     Object.assign(race.cars[side === 1 ? 1 : 2], { s: me.s - 2, x: me.x + side * 3 })
-  Object.assign(race.cars.find(c => c.rank === 7), { name: 'WMMMMMMMMMMMMM', boosting: true, s: me.s + 18 })
+  Object.assign(
+    race.cars.find(c => c.rank === 7),
+    { name: 'WMMMMMMMMMMMMM', boosting: true, s: me.s + 18 }
+  )
   const update = (mode = 'race', controller = false) => {
     $('pending').hidden = mode !== 'slow'
     $('pending').textContent = 'Connection slow · Controls delayed'
     const grid = mode === 'grid'
+    me.power = mode === 'gate' ? 'swap' : 'pack'
+    race.cars[1].gate = mode === 'dodge' ? 1 : 0
+    race.cars[1].powerTimer = mode === 'dodge' ? 0.45 : 0
     me.v = grid ? 0 : 56
     me.item = grid ? null : 'hop'
     race.projectiles =
@@ -120,15 +126,25 @@ function setup() {
 function inspect(touch) {
   const { update } = window.raceTest
   const failures = []
-  for (const mode of ['race', 'alert', 'grid', 'slow', 'pad']) {
+  for (const mode of ['race', 'alert', 'gate', 'dodge', 'grid', 'slow', 'pad']) {
     update(mode, mode === 'pad')
     const visible = selector =>
       [...document.querySelectorAll(selector)].filter(el => el.checkVisibility({ visibilityProperty: true }))
     if (mode === 'race' && innerWidth > 460 && !visible('.rh-gap').length) failures.push('race gap hidden')
     if (mode === 'grid' && visible('.rh-gap').length) failures.push('grid gap visible')
-    if (!!visible('.rh-threat').length !== (mode === 'alert')) failures.push(mode + ' rear approach state')
+    if (!!visible('.rh-threat').length !== (mode === 'alert' || mode === 'dodge'))
+      failures.push(mode + ' rear approach state')
     if (visible('#touch button').length !== (touch ? 6 : 0)) failures.push(mode + ' pedal count')
     if (visible('.rh-flank').length !== (mode === 'grid' ? 0 : 2)) failures.push('blind side markers')
+    if (mode === 'gate') {
+      const badge = document.querySelector('.rh-passive[role=button]')
+      if (!badge) failures.push('missing Shiftgate trigger')
+      else {
+        const r = badge.getBoundingClientRect()
+        for (const y of [r.bottom - 43, r.bottom - 2])
+          if (!badge.contains(document.elementFromPoint(r.left + 27, y))) failures.push('gate badge blocked')
+      }
+    }
     const regions = []
     for (const el of visible(
       '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button'
@@ -369,6 +385,18 @@ try {
       await session.send('Emulation.setSafeAreaInsetsOverride', { insets: {} })
       await page.setViewportSize({ width: 390, height: 844 })
       await gestures(page)
+      await page.evaluate(() => {
+        const { race, me, update } = window.raceTest
+        Object.assign(me, { s: 18, x: 0, rank: 2 })
+        for (const car of race.cars.slice(2)) car.s = -120
+        Object.assign(race.cars[1], { s: 34, x: 0, v: 50, rank: 1 })
+        update('gate')
+      })
+      assert.equal(await page.locator('.rh-passive').getAttribute('aria-disabled'), 'false')
+      await page.locator('.rh-passive').tap({ timeout: 3000 })
+      assert.equal(await page.evaluate(() => window.gateTaps), 1)
+      await page.evaluate(() => window.raceTest.update('race'))
+      assert.equal(await page.locator('.rh-passive[role=button]').count(), 0)
     }
     await motion(page)
     await page.close()

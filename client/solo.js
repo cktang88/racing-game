@@ -78,6 +78,7 @@ export function soloRace(entry, difficulty, cup = null) {
   let ticks = -180,
     elapsed = 0,
     shot = false,
+    shift = false,
     paused = false,
     settled = false,
     replayTime = 0,
@@ -99,7 +100,10 @@ export function soloRace(entry, difficulty, cup = null) {
     },
     pause(value) {
       paused = value
-      if (value) shot = false
+      if (value) shot = shift = false
+    },
+    swap() {
+      if (!paused && ticks >= 0 && !me.finish) shift = true
     },
     fire() {
       if (!paused && ticks >= 0 && !me.finish) shot = true
@@ -117,7 +121,8 @@ export function soloRace(entry, difficulty, cup = null) {
         elapsed -= DT
         if (ticks++ < 0) continue
         control.use = shot
-        shot = false
+        control.swap = shift
+        shot = shift = false
         stepRace(race, controls)
       }
       if (!me.finish) return

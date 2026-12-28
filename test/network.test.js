@@ -1062,3 +1062,47 @@ test('a reserved driver rotates into the correct lane and retakes the same movin
   assert.equal(driver.intent, null)
   assert.equal(room.race.cars.find(c => c.id === host.id).braking, false)
 })
+
+test(
+  'only a valid Shiftgate press can move racers and compact clients see the warning and exchange',
+  limit,
+  async t => {
+    const { readFrame, WIRE_VERSION } = await import('../shared/snapshot.js')
+    const { client, rooms } = await setup(t)
+    const host = await client(),
+      guest = await client()
+    host.send('create', { name: 'Flux', power: 'swap' })
+    const { code } = await host.next('lobby')
+    guest.send('join', { code, name: 'Arno', power: 'flow', wire: WIRE_VERSION })
+    await guest.next('lobby')
+    await host.next('lobby')
+    host.send('start')
+    await guest.next('grid')
+    await host.next('grid')
+    const room = rooms.get(code)
+    room.ticks = 0
+    const [a, b] = room.race.cars
+    room.race.cars.length = 2
+    for (const [i, car] of room.race.cars.entries()) Object.assign(car, { s: 12 + 18 * i, x: 0, v: 50 })
+    await host.next('frame')
+    host.send('input', { swap: 1, gate: 99, target: 'spoof', s: 500 })
+    await host.flush()
+    assert.equal(a.gate, 0)
+    assert.ok(a.s < b.s)
+    host.send('input', { swap: true, target: 'spoof', s: 500 })
+    host.send('input', { swap: false })
+    let warned = false,
+      crossed = false
+    for (let i = 0; i < 35 && !crossed; i++) {
+      const frame = readFrame(await guest.next('frame'))
+      const [from, to] = frame.cars
+      if (from.gate === 2 && from.powerTimer > 0 && from.s < to.s) warned = true
+      if (frame.events.find(e => e.type === 'gateCross' && e.car === host.id && e.target === guest.id)) {
+        crossed = true
+        assert.ok(from.s > to.s && from.s < 180)
+        assert.ok(from.gateGuard > 0 && to.gateGuard > 0)
+      }
+    }
+    assert.ok(warned && crossed)
+  }
+)

@@ -161,6 +161,8 @@ function frame(room) {
       braking: c.braking,
       drafting: c.drafting,
       wake: round(c.wake),
+      gate: c.gate,
+      gateGuard: round(c.gateGuard),
       active: c.active,
       item: c.item,
       shield: round(c.shield),
@@ -203,7 +205,10 @@ function tick(room, now) {
   if (room.ticks > 0) {
     room.phase = 'racing'
     stepRace(room.race, room.inputs)
-    for (const input of Object.values(room.inputs)) input.use = false
+    for (const input of Object.values(room.inputs)) {
+      input.use = false
+      input.swap = false
+    }
     const { time, cars } = room.race
     // Reserved seats keep racing while their temporary driver is in control.
     const racing = car => !car.finish && (!car.bot || room.away.has(car.id))
@@ -246,6 +251,8 @@ function controls(room, id, data, now) {
     boost: data.boost === true,
     drift: data.drift === true,
     brake: data.brake === true,
+    swap:
+      room.phase === 'racing' && (data.swap === true || (previous?.expires > now && previous.swap === true)),
     use: data.use === true || (previous?.expires > now && previous.use === true)
   }
 }

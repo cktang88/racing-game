@@ -1,4 +1,5 @@
 import { ITEMS, THREAT_WINDOW, rearThreatTime } from '../shared/items.js'
+import { GATE, incomingGate } from '../shared/shiftgate.js'
 import { trackFor } from '../shared/track.js'
 
 export function closestThreat(race, me, current) {
@@ -58,8 +59,19 @@ export function createThreat(root) {
   }
   function update(race, me, now, blocked = false) {
     const threat = !blocked && closestThreat(race, me, current)
+    const lock = !blocked && !me.finish && incomingGate(race, me)
     current = threat?.shot?.id
-    show(!!threat)
+    show(!!threat || !!lock)
+    if (lock && (!threat || threat.eta >= lock.powerTimer)) {
+      const label =
+        me.item === 'shield' ? 'Swap · Shield' : me.item === 'hop' ? 'Swap · Jump' : 'Swap · Dodge'
+      if (text.textContent !== label) text.textContent = label
+      panel.classList.add('rh-gate-threat')
+      panel.classList.toggle('rh-imminent', lock.powerTimer < 0.36)
+      meter.style.transform = 'scaleX(' + Math.min(1, lock.powerTimer / GATE.cast) + ')'
+      return false
+    }
+    panel.classList.remove('rh-gate-threat')
     if (!threat) return false
     const { shot, eta } = threat
     const label = ITEMS[shot.type].name + ' behind'

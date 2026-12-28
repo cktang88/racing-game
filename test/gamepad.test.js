@@ -522,3 +522,16 @@ test('disconnect and controller handoff release a latched action even with no bu
   step()
   assert.equal(resets, 2)
 })
+
+test('Y requests a single swap without firing an item and can be pressed with B', () => {
+  const actions = []
+  const { press } = fixture({ change: (use, swap) => actions.push([use, swap]) })
+  press(3)
+  press(3)
+  press()
+  press(3, 1)
+  assert.deepEqual(actions, [
+    [false, true],
+    [true, true]
+  ])
+})

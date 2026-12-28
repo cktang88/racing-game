@@ -1,3 +1,4 @@
+import { GATE, gateTarget } from '../shared/shiftgate.js'
 import { advanceAlong } from '../shared/course.js'
 import { ITEMS, lockOn } from '../shared/items.js'
 import { POWERS } from '../shared/powers.js'
@@ -76,6 +77,7 @@ const tips = {
   clean: '4 s clean driving',
   sling: 'Draft for 1 s',
   aegis: 'Collect two items',
+  swap: 'Follow at 7–28 m',
   sting: 'Hit a rival'
 }
 const speed = n => '+' + Math.round(3.6 * n) + ' km/h max'
@@ -86,6 +88,23 @@ const continuous = {
   flow: '×' + TUNE.flow + ' drift boost',
   apex: speed(TUNE.apex),
   clean: speed(TUNE.clean)
+}
+
+export function shiftCue(race, me, track, key) {
+  if (me.gate)
+    return {
+      active: true,
+      fraction: Math.min(1, me.powerTimer / GATE.cast),
+      label: 'Hold line · ' + seconds(me.powerTimer)
+    }
+  if (me.powerCooldown > 0)
+    return {
+      active: false,
+      fraction: 1 - Math.min(1, me.powerCooldown / GATE.cooldown),
+      label: 'Ready in ' + seconds(me.powerCooldown)
+    }
+  const target = gateTarget(race, me, track)
+  return { active: !!target, fraction: target ? 1 : 0, label: target ? key + ' · ' + target.name : tips.swap }
 }
 
 export const ignition = TUNE.ignite
@@ -200,7 +219,7 @@ function perkText({ item, gain, burst }) {
 
 export function itemCue(event, rival, hits = 1, attacker) {
   const { type, item, gain, cost, cleared } = event
-  const info = ITEMS[item]
+  const info = item === 'swap' ? { name: 'Shiftgate', color: '#bd9bff' } : ITEMS[item]
   if (type === 'power') {
     return { source: POWERS[item]?.name ?? 'Power', text: perkText(event), priority: 2 }
   }

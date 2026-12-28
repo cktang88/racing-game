@@ -3,6 +3,7 @@ import { PAD, LOOSE, gridSlots } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
+import { stepGates } from './shiftgate.js'
 import { stepHeight } from './launch.js'
 import { traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
@@ -74,6 +75,9 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport')
       track: track.id,
       route: 0,
       stats: { passes: 0, pickups: 0, hits: 0, struck: 0, blocks: 0, jumps: 0, drifts: 0, cuts: 0, laps: [] },
+      gate: 0,
+      gateGuard: 0,
+      swapping: false,
       powerTimer: 0,
       powerCooldown: 0,
       meter: 0,
@@ -151,6 +155,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const steer = clamp(Number(input.steer) || 0, -1, 1)
   car.steer += (steer - car.steer) * (1 - Math.exp(-setup.response * dt))
   car.braking = !!input.brake
+  if (car.gateGuard) car.gateGuard = decay(car.gateGuard, dt)
   car.hit = decay(car.hit || 0, dt)
   car.shield = decay(car.shield || 0, dt)
   // Only a held manual burn can finish a tank below ignition level.
@@ -287,6 +292,7 @@ export function stepRace(race, inputs = {}, dt = DT) {
   const leader = Math.max(...cars.map(c => Math.min(c.s, END)))
   for (const car of cars) surroundings(car, cars, leader, track, dt, notify)
   const requests = []
+  let gates = false
   const controls = cars.map((car, i) => {
     const finished = car.finish !== null
     if (!car.bot && car.intent) car.intent = null
@@ -295,11 +301,13 @@ export function stepRace(race, inputs = {}, dt = DT) {
       : car.bot
         ? rivalInput(race, car, i, track, END)
         : inputs[car.id] || {}
+    if (car.power === 'swap') gates = true
     if (input.use && !car.using && car.item) requests.push({ car, item: car.item })
     car.using = !!input.use
     return input
   })
   if (requests.length) useItems(race, requests, notify, track)
+  if (gates) stepGates(race, controls, track, notify)
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i],
       input = controls[i]

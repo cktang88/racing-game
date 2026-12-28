@@ -5,7 +5,7 @@ import { itemIcon } from './pickups.js'
 import { dial, revCounter } from './instruments.js'
 import { rearHUD } from './rear-hud.js'
 import './hud.css'
-import { ignition, instructions, itemCue, opportunity, powerCue, seconds } from './race-cues.js'
+import { ignition, instructions, itemCue, opportunity, powerCue, seconds, shiftCue } from './race-cues.js'
 const pad = n => String(n).padStart(2, '0')
 
 function clock(time) {
@@ -73,7 +73,7 @@ function speedLines() {
   </svg>`
 }
 
-export function createHUD(root, sound) {
+export function createHUD(root, sound, activate) {
   root.innerHTML = `<div class="race-hud">
     ${speedLines()}
     <i class="rh-flank" data-part="nearLeft" aria-hidden="true" hidden></i>
@@ -126,6 +126,27 @@ export function createHUD(root, sound) {
   const rear = rearHUD(hud)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const trait = powerCue()
+  // One large target where the power is already shown. Ordinary passive
+  // traits never intercept a touch meant for steering or the pause button.
+  const switcher = ui.passive
+  function fireGate() {
+    if (power === 'swap' && switcher.getAttribute('aria-disabled') === 'false') activate?.()
+  }
+  switcher.addEventListener('pointerdown', e => {
+    if (power !== 'swap' || e.button !== 0) return
+    e.preventDefault()
+    fireGate()
+  })
+  switcher.addEventListener('click', e => {
+    if (!e.detail) fireGate()
+  })
+  switcher.addEventListener('keydown', e => {
+    if (power === 'swap' && (e.code === 'Space' || e.code === 'Enter')) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (!e.repeat) fireGate()
+    }
+  })
   let hideNotice,
     power,
     item,
@@ -252,9 +273,24 @@ export function createHUD(root, sound) {
     if (power !== me.power) {
       power = me.power
       ui.ability.innerHTML = icon(POWERS[power] ? power : 'tune')
+      if (power === 'swap') {
+        switcher.tabIndex = 0
+        switcher.setAttribute('role', 'button')
+        switcher.setAttribute('aria-label', 'Activate Shiftgate')
+      } else {
+        for (const k of ['role', 'tabindex', 'aria-label', 'aria-disabled']) switcher.removeAttribute(k)
+      }
       set(ui.power, POWERS[power]?.name || 'Power')
     }
-    const ability = trait.update(me, race.time, !count)
+    const gate = power === 'swap'
+    const key = controller ? 'Y' : touchMode.matches ? 'Tap' : 'Q'
+    const ability = gate ? shiftCue(race, me, current, key) : trait.update(me, race.time, !count)
+    if (gate) {
+      const enabled = ability.active && !me.gate
+      if (switcher.getAttribute('aria-disabled') !== String(!enabled))
+        switcher.setAttribute('aria-disabled', String(!enabled))
+      set(ui.power, enabled ? 'Swap now' : 'Shiftgate')
+    }
     ui.passive.classList.toggle('rh-active', ability.active)
     set(ui.effect, ability.label)
     ui.ready.style.transform = 'scaleX(' + ability.fraction + ')'

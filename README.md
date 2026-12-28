@@ -16,6 +16,7 @@ A rear-view arcade racer for one to eight drivers. Run two laps of Costa Lido, a
 | Drift into a bend | Hold Space and steer, then release once charged |
 | Spend boost | Hold Shift |
 | Use the current pickup | E or Enter |
+| Activate Shiftgate when equipped | Q, controller Y or tap its badge |
 | Leave race prompt | Esc |
 
 Turn into a bend with **Drift** to recharge. When **Drift charged** appears, straighten for a burst. In **Settings → Controls**, choose **Hold both** to pair Boost with Drift on Shift, gamepad A or the touch Boost button. **Tap both** keeps them held until the next tap so you can steer and use an item. Braking pauses both commands. Opening the race menu releases them. You can still drift separately without spending charge. Every binding uses the same racing rules.
@@ -35,6 +36,8 @@ Each lap offers [five rows of three pickups](docs/pickup-review.md). Choose a Bo
 | Vespro GT | Pack Leader | Stay within 12 m of another car for extra speed. |
 | Falco S | Pursuit | Recharge boost faster when more than 8 m behind the leader. |
 | Sirena R | Flow | Earn extra charge and a longer burst on drift release. |
+
+**Shiftgate** is available on any car. Follow the next rival 7–28 m ahead on the same road. A cyan target appears when both cars are clear. Press Q, controller Y or the power badge and track their line for 0.8 s. The defender can dodge, shield or jump. The swap keeps both drivers' speed and inventory. The attacker gets 18 boost and a short exit burst. A broken lock can recover up to 15 boost after 0.2 s of tracking. A shield prevents that recovery. The final 56 m are protected. Successful swaps recharge in 12 s.
 
 In **Garage**, drag the car to inspect it. Mix a street, trike, six-wheel, raised or hover chassis with fins, a high wing, sport aero or clean bodywork. Pick a paint colour, a gloss, chrome, matte or pearl finish, a wrap and a separate door sticker. The power changes how the car races. Cosmetic choices keep identical collision widths and grip.
 

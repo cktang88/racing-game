@@ -1,3 +1,4 @@
+import { incomingGate, gateTarget, GATE } from './shiftgate.js'
 import { TUNE } from './tuning.js'
 import { EDGE } from './contacts.js'
 import { limitsAt } from './course.js'
@@ -372,6 +373,9 @@ export function rivalInput(race, car, i, track, end) {
   const gap = car.route ? ds => track.gap(ds) * rate : track.gap
   const seen = traffic(race, car, gap)
   const { front } = seen
+  const lock = incomingGate(race, car)
+  const warned = lock && lock.powerTimer < GATE.cast - (0.45 - skill * 0.08)
+  if (warned) seen.threat = true
   const driver = RIVALS[i]
   const turn = track.sample(car.s + 12 + skill, 0, car.route).curvature
   const bend = Math.abs(turn)
@@ -387,6 +391,13 @@ export function rivalInput(race, car, i, track, end) {
   else {
     const aim = line + offset * (ace ? 0.07 : 0.94 - 0.27 * skill)
     lane = chooseLane(race, track, car, driver, skill, aim, seen)
+  }
+  // React to the same warning a player sees. Experienced rivals
+  // sacrifice the ideal line for a dodge if there's room to do so.
+  if (warned && skill >= 2 && !car.route && !car.shield && !track.branch(car.s + 20)) {
+    let side = Math.sign(car.x - lock.x) || (car.x > 0 ? -1 : 1)
+    if (car.x * side > 3.2) side = -side
+    lane = clamp(car.x + side * 4.8, -5.5, 5.5)
   }
   const { target, brake } = avoid(race, car, track, driver, skill, lane, gap)
   lane = target
@@ -434,7 +445,8 @@ export function rivalInput(race, car, i, track, end) {
     gas: attacking || driver.holdsGas,
     boost: !brake && ((time < 1.55 && launch) || (car.v > 31 && spend)),
     drift: drift && (bend > 0.011 - skill * 0.002 || ace),
-    use: deploy(car, driver, skill, seen, time - acquired)
+    use: deploy(car, driver, skill, seen, time - acquired),
+    swap: car.power === 'swap' && !car.swapping && !!gateTarget(race, car, track)
   }
   car.intent = command
   return command

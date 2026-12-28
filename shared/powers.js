@@ -18,6 +18,11 @@ export const POWERS = {
   clean: { name: 'Tempo', description: 'Gain speed after four clean seconds.', group: 'Line' },
   sling: { name: 'Slingshot', description: 'Draft for a second, then pull out to boost.', group: 'Pack' },
   aegis: { name: 'Sentinel', description: 'Gain a shield and charge every second pickup.', group: 'Contact' },
+  swap: {
+    name: 'Shiftgate',
+    description: 'Swap with the next car 7–28 m ahead. Stay aligned.',
+    group: 'Contact'
+  },
   sting: { name: 'Bullseye', description: 'Land an attack for a boost and charge.', group: 'Contact' }
 }
 

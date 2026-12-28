@@ -3,6 +3,7 @@ import { ITEMS } from '../shared/items.js'
 import { weaponModels } from './weapon-models.js'
 import { lightField } from './weapon-light.js'
 import { oilPatches } from './weapon-oil.js'
+import { shiftLights } from './shift-lights.js'
 import { itemBursts } from './weapon-bursts.js'
 
 const { sin, cos, PI } = Math
@@ -85,6 +86,11 @@ export function weaponEffects(group, track) {
   const light = lightField(group)
   const oil = oilPatches(group, track)
   const bursts = itemBursts(track, colors, light)
+  const gates = shiftLights(track, light)
+  function event(e, car) {
+    gates.event(e, car)
+    bursts.event(e, car)
+  }
   const flights = Array.from({ length: 48 }, flight)
   const pose = new T.Object3D()
   let frame = 0
@@ -204,6 +210,7 @@ export function weaponEffects(group, track) {
       if (d >= -12 && d <= 200 && p.life > 0) draw(p, time)
     }
     bursts.update(dt, race, me, calm)
+    gates.update(dt, race, me, calm)
     models.end()
     oil.end()
     light.end()
@@ -213,5 +220,5 @@ export function weaponEffects(group, track) {
     oil.dispose()
     light.dispose()
   }
-  return { event: bursts.event, update, dispose }
+  return { event, update, dispose }
 }

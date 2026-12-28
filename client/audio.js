@@ -123,6 +123,25 @@ export function createAudio() {
       case 'click':
         sweep('triangle', 820, 460, 0.06, 0.16)
         break
+      case 'gateAlert':
+      case 'gateWind': {
+        const warn = event === 'gateAlert'
+        sweep('noise', 340, 3350, 0.74, 0.19)
+        sweep('sine', 162, 621, 0.79, 0.12)
+        sweep('triangle', 157, 635, 0.79, 0.075)
+        if (warn) for (let i = 0; i < 3; i++) sweep('triangle', 1590, 860, 0.12, 0.235, i * 0.157)
+        break
+      }
+      case 'gateMiss':
+        sweep('noise', 2610, 240, 0.175, 0.23)
+        sweep('sine', 380, 110, 0.26, 0.135)
+        break
+      case 'gateCross':
+        sweep('noise', 4800, 320, 0.4, 0.49)
+        sweep('sine', 238, 49, 0.46, 0.4)
+        sweep('triangle', 1240, 93, 0.19, 0.2)
+        sweep('sine', 540, 1860, 0.33, 0.07, 0.115)
+        break
       case 'warning':
         sweep('triangle', 1440, 1020, 0.088, 0.26)
         sweep('triangle', 1440, 1020, 0.088, 0.22, 0.11)

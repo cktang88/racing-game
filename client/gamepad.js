@@ -5,6 +5,7 @@
 const A = 1 << 0,
   B = 1 << 1,
   X = 1 << 2,
+  Y = 1 << 3,
   LB = 1 << 4,
   RB = 1 << 5
 const LT = 1 << 6,
@@ -423,13 +424,14 @@ export function createGamepad({
       steer = held & (LEFT | RIGHT) ? !!(held & RIGHT) - !!(held & LEFT) : steering(dx)
       const changed = drive !== (held & DRIVE)
       drive = held & DRIVE
+      const swap = !!(pressed & Y)
       const use = !!(pressed & ITEM) && !(old & ITEM)
       // Keep local prediction smooth at high refresh rates. Analog jitter
       // alone must never saturate the server's per-socket message budget.
-      if (use || changed || (steer !== sentSteer && (!steer || time - lastSent >= 1000 / 30))) {
+      if (use || swap || changed || (steer !== sentSteer && (!steer || time - lastSent >= 1000 / 30))) {
         sentSteer = steer
         lastSent = time
-        change(use)
+        change(use, swap)
       }
       return
     }

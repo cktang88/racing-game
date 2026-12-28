@@ -90,7 +90,7 @@ let predictField,
   timer,
   unlocked = false
 const audio = createAudio(),
-  hud = createHUD($('hud'), audio.play)
+  hud = createHUD($('hud'), audio.play, activateGate)
 const threat = createThreat($('hud'))
 const score = createScore()
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)')
@@ -240,9 +240,14 @@ function online() {
     }
   }))
 }
+function activateGate() {
+  if (page === 'race' && me?.power === 'swap' && !me.finish && !$('modal').open)
+    send('input', { ...input(), swap: true })
+}
 function send(type, payload) {
   if (solo) {
     if (type === 'input' && payload?.use) solo.fire()
+    if (type === 'input' && payload?.swap) solo.swap()
     return false
   }
   return connection?.send(type, payload) ?? false
@@ -302,6 +307,35 @@ function soundEvent(event) {
     event,
     race.cars.find(c => c.id === event.car)
   )
+  if (event.type === 'gateLock' || event.type === 'gateCross' || event.type === 'gateMiss') {
+    const mine = event.car === id
+    if (!mine && event.target !== id) return
+    const opponent = race.cars.find(c => c.id === (mine ? event.target : event.car))
+    if (event.type === 'gateLock') {
+      audio.play(mine ? 'gateWind' : 'gateAlert')
+      pad.rumble(mine ? 0.2 : 0.41, 105)
+    } else if (event.type === 'gateCross') {
+      const charge = mine && event.gain > 0.5 ? ' +' + Math.round(event.gain) + '%' : ''
+      hud.message(
+        mine ? 'Passed ' + opponent.name : 'Swapped by ' + opponent.name,
+        'Shiftgate' + charge,
+        '#cea5ff',
+        5
+      )
+      audio.play('gateCross')
+      pad.rumble(0.48, 135)
+    } else if (event.reason !== 'shield') {
+      const gain = mine && event.gain > 0.5 ? ' +' + Math.round(event.gain) + '%' : ''
+      hud.message(
+        mine ? (event.reason === 'blocked' ? 'Road blocked' : 'Lock broken') : 'Evaded',
+        'Shiftgate' + gain,
+        '#cea5ff',
+        4
+      )
+      audio.play('gateMiss')
+    }
+    return
+  }
   if (event.attacker === id && (event.type === 'hit' || event.type === 'block')) {
     hud.action(event, race.cars.find(c => c.id === event.car)?.name || 'Rival')
     audio.play(event.type === 'hit' ? 'confirm' : 'blocked')
@@ -434,6 +468,7 @@ const map = {
   ShiftLeft: 'boost',
   ShiftRight: 'boost',
   KeyE: 'use',
+  KeyQ: 'swap',
   Enter: 'use'
 }
 // Presenting a WebGL frame can stall animation callbacks for well over a
@@ -478,8 +513,8 @@ function unfocus() {
   else clearInputs()
 }
 const pad = createGamepad({
-  change(use) {
-    if (page === 'race') send('input', { ...input(), use })
+  change(use, swap) {
+    if (page === 'race') send('input', { ...input(), use, swap })
   },
   disconnected() {
     if (boost.clear(true) && page === 'race') send('input', input())
@@ -511,7 +546,7 @@ function press(key, down, physical, canceled) {
   if (down) keys.set(physical, key)
   else keys.delete(physical)
   if (canceled && key === 'boost') boost.clear(true)
-  if (page === 'race') send('input', { ...input(), use: down && key === 'use' })
+  if (page === 'race') send('input', { ...input(), use: down && key === 'use', swap: down && key === 'swap' })
 }
 const releaseTouch = touchButtons($('touch'), boostCaption(settings), press)
 hud.boostLabel(boostCaption(settings), settings.tapBoost)
@@ -547,6 +582,7 @@ window.addEventListener('keydown', e => {
     page === 'lobby' &&
     !e.defaultPrevented &&
     map[e.code] &&
+    map[e.code] !== 'swap' &&
     map[e.code] !== 'use' &&
     !(e.code === 'Space' && e.target.closest?.('button'))
   ) {
@@ -560,7 +596,8 @@ window.addEventListener('keydown', e => {
     )
       return
     e.preventDefault()
-    if (!e.repeat || (map[e.code] !== 'use' && !keys.has(e.code))) press(map[e.code], true, e.code)
+    if (!e.repeat || (map[e.code] !== 'use' && map[e.code] !== 'swap' && !keys.has(e.code)))
+      press(map[e.code], true, e.code)
   }
 })
 window.addEventListener('keyup', e => press(map[e.code], false, e.code))

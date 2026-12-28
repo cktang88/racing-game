@@ -970,3 +970,31 @@ body[data-view='race'] #pending {
     translate: -50% -50%;
   }
 }
+
+/* A live Shiftgate doubles as the touch trigger. Expand upward into
+   the map's passive margin, leaving the steering targets unobstructed. */
+.rh-passive[role='button'] {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+  --race-cyan: #c4a7ff;
+}
+.rh-passive[role='button']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: max(100%, 44px);
+}
+.rh-passive[role='button']:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.rh-passive[role='button'] small {
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rh-passive[role='button'][aria-disabled='false']::before {
+  border-right: 0.2em solid #bdfbff;
+  background: linear-gradient(98deg, #cbb4ff 2.38em, #411aa6 2.4em, #251550fa 90%);
+}
