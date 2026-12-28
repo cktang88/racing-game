@@ -472,3 +472,15 @@ test('a hop landing clears a rival when the tyres start dropping below the roof'
   }
   assert.ok(touched)
 })
+
+test('finished rivals coast without the last held controls or a difficulty cap', () => {
+  const race = raceAt()
+  const [me, other] = race.cars
+  race.difficulty = 'tour'
+  me.s = -40
+  Object.assign(other, { bot: true, finish: 210, s: 33, v: 50, lifting: false, boostHeld: true, boost: 80 })
+  const truth = { ...other }
+  for (let i = 0; i < 7; i++) predictCar(truth, {})
+  racePrediction()(race, me, frameFor(race), {}, DT, 3, DT * 7, 0)
+  for (const key of ['boost', 'v']) close(other[key], truth[key])
+})

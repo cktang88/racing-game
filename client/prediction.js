@@ -190,11 +190,11 @@ export function racePrediction() {
       applySnapshot(c, frame.cars[i])
       const buttons = (controls[i] ??= { gas: true })
       buttons.steer = c.steer
-      buttons.brake = c.braking
-      buttons.gas = !c.lifting
-      buttons.pace = c.bot ? rivalPace(race.difficulty, i) : 1
-      buttons.boost = c.boostHeld
-      buttons.drift = c.drifting
+      buttons.brake = !c.finish && c.braking
+      buttons.gas = !c.finish && !c.lifting
+      buttons.pace = c.bot && c.finish == null ? rivalPace(race.difficulty, i) : 1
+      buttons.boost = !c.finish && c.boostHeld
+      buttons.drift = !c.finish && c.drifting
     }
 
     if (moving) {
