@@ -14,7 +14,7 @@ test('Via Imperia crosses fifty metres above the Circus floor', () => {
   assert.ok(Math.abs(Math.cos(upper.heading - lower.heading)) < 0.1)
 })
 
-test('Via Imperia architecture leaves the race line and every shortcut clear', t => {
+test('Via Imperia keeps the race line, shortcuts and landmark sightlines clear', t => {
   t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
   const group = new T.Group()
   const update = addDelta(group, track, true)
@@ -66,4 +66,26 @@ test('Via Imperia architecture leaves the race line and every shortcut clear', t
   const tiber = group.children.find(m => m.name.includes('stream'))
   update(3, 1 / 60, null)
   assert.ok(tiber.material.normalMap.offset.x > 0)
+
+  // Look across the valley from the return straight. The roof, column
+  // and podium must all survive distance culling, even on small screens.
+  const driver = track.sample(5600)
+  const temple = track.sample(4100, 65)
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  camera.position.set(driver.x, driver.y + 4, driver.z)
+  camera.lookAt(temple.x, 94, temple.z)
+  update(3, 1 / 60, camera, 0.7)
+  for (const y of [80, 94, 110]) {
+    const target = new T.Vector3(
+      temple.x + 23.52 * Math.sin(temple.heading),
+      y,
+      temple.z - 23.52 * Math.cos(temple.heading)
+    )
+    const distance = target.distanceTo(camera.position)
+    ray.set(camera.position, target.sub(camera.position).normalize())
+    ray.near = distance - 6
+    ray.far = distance + 6
+    const skyline = solid.filter(m => m.visible && ray.ray.intersectsBox(m.geometry.boundingBox))
+    assert.ok(ray.intersectObjects(skyline, false).length, 'missing temple stone at y=' + y)
+  }
 })

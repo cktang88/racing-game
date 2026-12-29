@@ -645,14 +645,24 @@ function* temple(b, track) {
   const yaw = p.heading + PI / 2
   const f = frame([p.x, 78, p.z], yaw)
   const box = (x, y, z, w, h, d, c, kind = 'ashlar') => b.box(f(x, y, z), w, h, d, c, yaw, kind)
+  // From the opposite bank the roof used to outlast the columns. Keep a
+  // simple silhouette inside the carved stone, all on one distance band.
+  const skyline = 1260
+  b.box(f(0, -8), 54.6, 25.6, 60.4, travertine, yaw, 'ashlar', skyline)
+  b.box(f(0, 17.4, -4), 34.6, 25.5, 31.6, 0xb18362, yaw, 'ashlar', skyline)
+  b.box(f(0, 31.6), 52.6, 3.7, 54.7, limestone, yaw, 'ashlar', skyline)
+  function peristyle(x, z) {
+    b.beam(f(x, 4.6, z), f(x, 30, z), 1.5, 1.17, limestone, 5, 'ashlar', skyline)
+    column(b, f, yaw, x, 5, z, 25, 1.67, true)
+  }
   box(0, -8, 0, 55, 24, 61, travertine)
   for (let i = 0; i < 8; i++) box(0, 4.15 - i * 0.61, 29 + i * 1.45, 46, 0.67, 3.32, limestone)
   box(0, 4.51, 0, 55.6, 1.21, 61.14, limestone)
   box(0, 17.42, -4, 35, 24.82, 32, 0xcf996a, 'masonry')
   box(0, 14, 12.26, 12, 18, 0.6, iron, 'trim')
   for (const s of sides) {
-    for (let j = 0; j < 8; j++) column(b, f, yaw, (j - 3.5) * 6.72, 5, 25 * s, 25, 1.67, true)
-    for (let j = -3; j <= 3; j++) column(b, f, yaw, 23.52 * s, 5, j * 6.25, 25, 1.67, true)
+    for (let j = 0; j < 8; j++) peristyle((j - 3.5) * 6.72, 25 * s)
+    for (let j = -3; j <= 3; j++) peristyle(23.52 * s, j * 6.25)
     box(s * 6.5, 14.1, 12.61, 1.33, 18.21, 1, travertine)
     for (let j = 0; j < 6; j++) box(s * 2.91, 6.87 + 2.89 * j, 12.72, 5.19, 2.46, 0.37, 0x745038, 'trim')
     yield
@@ -682,6 +692,24 @@ function* temple(b, track) {
   box(0, 32.11, 0, 53, 1.51, 55, 0xb88a5e)
   box(0, 33.17, 0, 54.79, 0.72, 56.21, limestone)
   for (const s of sides) {
+    b.face(
+      [f(-26, 33.32, 27 * s), f(26, 33.32, 27 * s), f(0, 41.8, 27 * s)],
+      travertine,
+      'ashlar',
+      null,
+      1,
+      1,
+      skyline
+    )
+    b.face(
+      [f(26.2 * s, 33.35, -27), f(26.2 * s, 33.35, 27), f(0, 41.8, 27), f(0, 41.8, -27)],
+      0xd76a48,
+      'ashlar',
+      null,
+      1,
+      1,
+      skyline
+    )
     b.face([f(-27, 33.43, 27.61 * s), f(27, 33.43, 27.61 * s), f(0, 42, 27.61 * s)], travertine, 'ashlar')
     b.face(
       [f(27.66 * s, 33.5, -28), f(27.66 * s, 33.5, 28), f(0, 42.2, 28), f(0, 42.2, -28)],
