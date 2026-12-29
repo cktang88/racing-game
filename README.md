@@ -2,11 +2,13 @@
 
 **1–8 drivers · Six circuits · 2–4 laps · Three.js**
 
-![A shielded Falco S vaults two cars above the Tideway fork on Costa Lido](docs/racing/tideway.webp)
+[![Three stunt planes cross the high bridge at sunset on Spire Pass](docs/racing/field/spire-flight.webp)](#a-lap-in-pictures)
 
 Jump the pack above the coast, thread a six-wheeler through a canyon or drift through Nami’s lantern market after rain. Pick your car, fit one of **16 driver powers** and race seven rivals alone or with friends. The same 60 Hz simulation runs the solo championship and the multiplayer server.
 
-[Drive](#drive) · [Circuits](#circuits) · [Garage](#pick-a-car) · [Offline](#offline-edition) · [Host a room](#race-with-friends) · [Driver’s guide](docs/driving.md) · [Stone, glass and tyre effects](docs/stone-review.md) · [Bot races](docs/bots.md)
+[Drive](#drive) · [Circuits](#circuits) · [Photos](#a-lap-in-pictures) · [Garage](#pick-a-car) · [Offline](#offline-edition) · [Host a room](#race-with-friends) · [Driver’s guide](docs/driving.md) · [Stone, glass and tyre effects](docs/stone-review.md) · [Bot races](docs/bots.md)
+
+**The flypast waits for you.** Take the Spire bridge seven seconds behind a friend and you’ll still catch the planes crossing your bonnet. Your approach sets off the [trackside events](docs/course-action.md) and their stereo sound on your own device. Another driver can’t set them off for you or hear yours. Once the action starts, it keeps moving even if you brake. The debris is harmless. Choose **Settings → Motion → Reduced** for a quieter lap.
 
 ## Run locally
 
@@ -71,6 +73,26 @@ On a [touchscreen](docs/mobile-controls.md), **touch the left half anywhere** to
 | [Via Imperia](docs/via-imperia.md) | 2 × 6.110 km | 17 | 27 | ← Lion Gate · Cistern → · Appian Way → |
 | [Bellfort Vale](docs/bellfort.md) | 3 × 4.070 km | 13 | 19 | Guild Row → · Millrace → · Belfry → |
 
+### A lap in pictures
+
+These shots come from the game’s chase camera. Open any one for a larger view.
+
+| Spire Pass | Via Imperia |
+| :--- | :--- |
+| [![Monarch butterflies catch shafts of sunlight over the redwood trail](docs/racing/field/spire-grove.webp)](docs/racing/field/spire-grove.webp) | [![Water arches between the bronze dolphins on Via Imperia’s aqueduct](docs/racing/field/imperial-fountain.webp)](docs/racing/field/imperial-fountain.webp) |
+| Listen for gravel under the tyres as monarchs lift through the redwoods. Duck into Fir Hollow for a softer forest floor. Above the treeline, follow three smoke trails across the bridge and look for condors by the lighthouse. | Pass the guard on the way out of the Circus. Three bronze dolphins send water over the aqueduct in sequence. Look for starlings over the temple and rose petals on the home straight. |
+| **Bellfort Vale** | **Nami Crossing** |
+| [![Doves fly under the stained glass and vaulted roof of the abbey](docs/racing/field/abbey-flight.webp)](docs/racing/field/abbey-flight.webp) | [![Two fireworks open above the wet road and illuminated bridge at Nami](docs/racing/field/nami-shells.webp)](docs/racing/field/nami-shells.webp) |
+| Dodge a volley as [the castle walls fall](docs/racing/field/siege.mp4), cut through windblown chaff by the mill and race a flock of doves through the abbey as three bells ring. | Follow the fireworks from the starting bridge to the harbour. A seven-beat salute runs along the next span. At the steelworks, sparks skip across wet pavement. |
+| **Costa Lido** | **Caldera Run** |
+| [![A turquoise breaker spills over the seawall beside the waterfront houses](docs/racing/field/lido-crest.webp)](docs/racing/field/lido-crest.webp) | [![Steam escapes from the two valves beside the cooling towers](docs/racing/field/caldera-vent.webp)](docs/racing/field/caldera-vent.webp) |
+| Hug the seawall as a breaker curls over it. Watch the foam drain off the coping and the gulls scatter. Another wave catches you on the return leg. | Two blasts throw sandstone into the canyon. Around the cooling towers, follow the steam main to two valves that open a beat apart. |
+
+<details>
+<summary>More race photos and driving tips</summary>
+
+![A shielded Falco S vaults two cars above the Tideway fork on Costa Lido](docs/racing/tideway.webp)
+
 [![Bellfort Vale, inside the gatehouse](public/circuits/vale.webp)](docs/bellfort.md)
 
 **Bellfort Vale** climbs through a fortified market town in southern France. Drive under a volley as the [castle walls break apart](docs/racing/field/siege.mp4), then race through a vaulted abbey. Pass the first wagon on the left and the last one on the right. [Track guide and chase footage](docs/bellfort.md) · [Six-circuit visual review](docs/visual-critique.md)
@@ -84,6 +106,8 @@ On a [touchscreen](docs/mobile-controls.md), **touch the left half anywhere** to
 | :---: | :---: |
 | [![The Brina RS launches over a rival on the desert trestle](docs/racing/canyon.webp)](docs/racing/canyon.webp) | [![The Sirena R passes a rival on wet asphalt under the market lanterns](docs/racing/market.webp)](docs/racing/market.webp) |
 | With **Skyhook**, straighten the car before landing to extend the free boost. | With **Flow**, hold a slide until **Max drift** for up to 2.44 seconds of boost. |
+
+</details>
 
 [Compare the road surfaces at 2×](docs/validation.md#asphalt-under-a-moving-car) · [Asphalt photographs and lighting studies](docs/pavement-sources.md)
 
