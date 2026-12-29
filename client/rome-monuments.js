@@ -14,7 +14,7 @@ const limestone = 0xfff5dd,
 const hues = [0xf9e3bb, 0xfdd5a5, 0xf0ccaa, 0xf5dbb1, 0xffdfb5]
 
 // One atlas for the standards, carved lettering and the distant upper
-// galleries. Individual spectators at the pit wall are animated separately.
+// galleries. Keep each silhouette inside one row to avoid bleeding across stairs.
 export function romanFabric() {
   const map = texture(1024, 1024, c => {
     const rng = randomSource(8935)
@@ -71,35 +71,57 @@ export function romanFabric() {
     c.font = 'bold 24px Georgia,serif'
     c.fillText('S E N A T V S   P O P V L V S Q V E   R O M A N V S', 512, 969)
     for (let j = 0; j < 5; j++) {
-      const y = 48 + j * 146
+      const y = 34 + j * 146
       for (let i = 0; i < 15; i++) {
-        const x = 526 + i * 34 + rng() * 9
-        if (rng() < 0.18) continue
+        const x = 530 + i * 33.6 + rng() * 5
+        if (rng() < 0.12) continue
         c.save()
-        c.translate(x, y + rng() * 23)
-        c.rotate((rng() - 0.5) * 0.19)
-        c.fillStyle = ['#e4c899', '#ca3d1a', '#38718a', '#e8e0c9', '#c59753', '#be8f72', '#85372b'][
+        c.translate(x, y + rng() * 14)
+        c.rotate((rng() - 0.5) * 0.18)
+        const tunic = ['#e4c899', '#b3361e', '#38718a', '#e8e0c9', '#c59753', '#be8f72', '#85372b'][
           Math.floor(7 * rng())
         ]
-        c.beginPath()
-        c.ellipse(0, 45, 18, 39, 0, 0, tau)
-        c.fill()
-        c.fillStyle = rng() > 0.5 ? '#c98e65' : '#844d32'
-        c.beginPath()
-        c.ellipse(0, 1, 11, 15, 0, 0, tau)
-        c.fill()
-        c.fillStyle = '#412723'
-        c.beginPath()
-        c.arc(0, -4, 12, PI, tau)
-        c.fill()
-        c.strokeStyle = '#523a35'
-        c.lineWidth = 9
-        for (const s of sides) {
+        const hair = ['#261814', '#59372b', '#4d2d1b', '#aa7443'][Math.floor(rng() * 4)]
+        const skin = ['#c99367', '#e6ad84', '#88533c', '#af6a4c'][Math.floor(rng() * 4)]
+        const limb = (paint, width, x0, y0, x1, y1) => {
+          c.strokeStyle = paint
+          c.lineWidth = width
           c.beginPath()
-          c.moveTo(8 * s, 65)
-          c.lineTo(11 * s, 106)
+          c.moveTo(x0, y0)
+          c.lineTo(x1, y1)
           c.stroke()
         }
+        c.lineCap = 'round'
+        for (const s of sides) {
+          const raised = rng() > 0.61
+          const hand = raised ? -22 : 53
+          limb(skin, 6, 14 * s, raised ? 9 : 27, 19 * s, hand)
+          limb(tunic, 10, 8 * s, 17, 15 * s, raised ? 9 : 29)
+          limb('#684e43', 7, 6 * s, 62, 9 * s, 95)
+          limb('#31201e', 5, 7 * s, 95, 13 * s, 95)
+        }
+        c.fillStyle = tunic
+        c.beginPath()
+        c.moveTo(-12, 11)
+        c.lineTo(12, 11)
+        c.lineTo(16, 69)
+        c.lineTo(-16, 69)
+        c.fill()
+        limb('#35211880', 4, -9, 17, -11, 65)
+        limb('#39221e85', 4, -12, 39, 12, 39)
+        limb('#fff4d789', 5, 9, 14, -7, 37)
+        limb('#fff4d766', 3, 7, 43, 9, 65)
+        c.fillStyle = skin
+        c.beginPath()
+        c.ellipse(0, 1, 8, 11, 0, 0, tau)
+        c.fill()
+        c.fillStyle = hair
+        c.beginPath()
+        c.arc(0, -3, 9, PI, tau)
+        c.fill()
+        if (rng() > 0.5) limb(hair, 5, -6, -4, -7, 8)
+        limb('#281b1b90', 2, -5, 0, 4, 0)
+        limb('#653f33', 1.7, -2, 6, 1, 6)
         c.restore()
       }
     }
@@ -276,12 +298,39 @@ function* arena(b, software) {
     const w = Math.hypot(q[2] - p[2], q[0] - p[0])
     const center = [(p[0] + q[0]) / 2, 18.2, (p[2] + q[2]) / 2]
     const { f, arch } = masonry(b, center, yaw)
-    const box = (x, y, z, width, h, d, paint, kind = 'ashlar', lod = 0) =>
-      b.box(f(x, y, z), width, h, d, paint, yaw, kind, lod)
+    // Keep the masonry courses level as the facade sweeps around the oval.
+    const box = (x, y, z, width, h, d, paint, kind = 'ashlar', lod = 0) => {
+      if (kind !== 'ashlar') return b.box(f(x, y, z), width, h, d, paint, yaw, kind, lod)
+      const half = width / 2,
+        depth = d / 2
+      const ring = dy => [
+        f(x - half, y + dy, z - depth),
+        f(x + half, y + dy, z - depth),
+        f(x + half, y + dy, z + depth),
+        f(x - half, y + dy, z + depth)
+      ]
+      const lo = ring(-h / 2),
+        hi = ring(h / 2)
+      for (let k = 0; k < 4; k++) {
+        const l = (k + 1) % 4
+        b.face(
+          [lo[l], lo[k], hi[k], hi[l]],
+          paint,
+          kind,
+          [0, 0, (k % 2 ? d : width) * 0.22, h * 0.22],
+          0.74,
+          1,
+          lod
+        )
+      }
+      b.face(hi.reverse(), paint, kind, [0, 0, width * 0.22, d * 0.22], 1, 1, lod)
+      b.face(lo, paint, kind, [0, 0, width * 0.22, d * 0.22], 0.53, 0.53, lod)
+    }
     const levels = i < 9 || i > 35 ? 3 : 2
     box(0, -5, -4, w + 1, 16, 17, travertine)
     const innerFloor = levels === 2 ? 22 : 30
-    box(0, innerFloor * 0.5, -16, w * 0.92, innerFloor, 4, 0x9d725a, 'masonry')
+    for (const side of sides) box(side * w * 0.33, innerFloor * 0.5, -16, w * 0.26, innerFloor, 4, travertine)
+    box(0, innerFloor - 1.42, -16, w * 0.42, 2.86, 4, travertine)
     box(0, innerFloor, -16, w * 0.96, 0.8, 4.8, 0xe1b897)
     for (let j = 0; j < levels; j++) {
       const y = 3 + j * 12.2
@@ -295,7 +344,9 @@ function* arena(b, software) {
         box(s * (w * 0.5 + r) * 0.5, y + 1.01, 0, w * 0.5 - r + 0.34, 2.1, 4.48, 0xbc9372, 'ashlar')
       }
       const x = w * 0.5
-      b.beam(f(x, y, 2), f(x, y + 11.3, 2), 0.63, 0.5, limestone, 8, 'trim')
+      b.beam(f(x, y, 2), f(x, y + 11.3, 2), 0.63, 0.5, 0xd0ab86, 10, 'ashlar')
+      b.beam(f(x, y + 9.71, 2), f(x, y + 10.62, 2), 0.49, 0.86, 0xd6b284, 10, 'trim', 162)
+      b.beam(f(x, y + 2, 2), f(x, y + 2.31, 2), 0.78, 0.63, 0xc9a67a, 10, 'trim', 162)
       box(x, y + 10.98, 2, 1.55, 0.83, 1.54, travertine, 'trim')
       box(x, y + 1.01, 2, 1.71, 2.1, 1.77, 0xddc297)
       box(0, y + 11.48, 0, w + 0.42, 0.38, 4.8, shade, 'trim')

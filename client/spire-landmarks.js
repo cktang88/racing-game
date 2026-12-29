@@ -41,14 +41,14 @@ function timberline(b, ground, tree, rng, software) {
     }
     rows.push(row)
   }
-  b.sheet(rows, 0xffd2a6, 'bark')
+  b.sheet(rows, 0xb4cec1, 'bark')
   // Independent whorls fan outward above a clear bole. The half-atlas
   // contains a complete branch fan, so the centre line stays on the trunk.
   const count = 15
   for (let j = 0; j < count; j++) {
     const a = j * 2.39996 + x
     const t = j / count
-    const top = foot + h * (0.62 + 0.38 * t)
+    const top = foot + h * (0.59 + 0.41 * t + 0.035 * sin(x + j * 3.28))
     const width = (5.4 + rng() * 4) * (1 - 0.39 * t)
     const reach = 2.7 + width * 0.89
     const c = cos(a),
@@ -56,12 +56,27 @@ function timberline(b, ground, tree, rng, software) {
     const u = Math.floor(rng() * 4) * 0.25
     if (software && j % 3 === 1) continue
     const f = (dx, dy, dz) => [x + bend * (0.62 + 0.38 * t) + dx * c - dz * s, top + dy, z + dx * s + dz * c]
-    const low = f(width, -reach, 1.7)
+    // A second crown straddles each branch, softening the cut edge of
+    // its outer fan without changing the trunk layout between quality tiers.
+    const dx = width * 0.48,
+      dz = 0.71,
+      topOffset = reach * (0.19 - 0.21 * t)
+    const tuft = (d, y) => f(dx + d * 0.24, y + topOffset, dz + d)
+    const k = width * 0.52
+    b.face(
+      [tuft(-k, -reach * 1.17), tuft(k, -reach * 1.17), tuft(k, 0), tuft(-k, 0)],
+      0xb4cda7,
+      'leaf',
+      [u + 0.004, 0.139, u + 0.246, 0.996],
+      0.56 + 0.25 * t,
+      1.31
+    )
+    const low = f(width, -reach * 1.07, 1.7)
     b.face(
       [f(0, -reach, 0), low, f(width, 0, 1.7), f(0, 0, 0)],
       0xd3e8cb,
       'leaf',
-      [u + 0.125, 0.19, u + 0.249, 0.998],
+      [u + 0.125, 0.07, u + 0.248, 0.998],
       0.55 + t * 0.42,
       1.22
     )
@@ -71,7 +86,7 @@ function timberline(b, ground, tree, rng, software) {
         f(width * 0.75, -reach * 0.8, 1.35),
         0.32,
         0.05,
-        0xfac592,
+        0xafbfae,
         5,
         'bark',
         135
