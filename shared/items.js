@@ -126,16 +126,19 @@ function strike(race, car, owner, type, side) {
   const slick = type === 'slick',
     siphon = type === 'siphon',
     pulse = type === 'pulse'
-  const cost = siphon ? Math.min(24, car.boost) : 0
+  const relief = car.relief || 0
+  const penalty = 1 - relief
+  const cost = siphon ? Math.min(24, car.boost) * penalty : 0
   const gain = siphon && attacker ? Math.min(100 - attacker.boost, cost) : 0
   if (siphon) {
     car.boost -= cost
     if (attacker) attacker.boost += gain
   }
   const heavy = type === 'bolt' || type === 'mine'
-  car.v *= heavy ? 0.6 : pulse ? 0.55 : siphon ? 0.93 : slick ? 0.86 : 0.8
+  const retained = heavy ? 0.6 : pulse ? 0.55 : siphon ? 0.93 : slick ? 0.86 : 0.8
+  car.v *= retained + (1 - retained) * relief
   car.long = -36
-  car.hit = heavy ? 1 : pulse ? 1.2 : siphon ? 0.2 : slick ? 0.34 : 0.55
+  car.hit = (heavy ? 1 : pulse ? 1.2 : siphon ? 0.2 : slick ? 0.34 : 0.55) * penalty
   car.immunity = 1.55
   car.turbo = 0
   car.manualBurn = false
@@ -143,9 +146,9 @@ function strike(race, car, owner, type, side) {
   car.stats.struck++
   if (pulse || slick) {
     const d = Math.sign(side) || (car.x > 0 ? -1 : 1)
-    car.vx = clamp(car.vx + d * (slick ? 6 : 12), -15, 15)
-    car.yawRate += d * (slick ? 3.1 : 1.8)
-    if (slick) car.oil = 1.05
+    car.vx = clamp(car.vx + d * (slick ? 6 : 12) * penalty, -15, 15)
+    car.yawRate += d * (slick ? 3.1 : 1.8) * penalty
+    if (slick) car.oil = 1.05 * penalty
   }
   const hit = emit(race, 'hit', car, type, owner)
   if (siphon) {

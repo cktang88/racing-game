@@ -128,6 +128,9 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
       lifting: false,
       braking: false,
       drifting: false,
+      autoDrift: false,
+      deficit: 0,
+      relief: 0,
       drafting: false,
       wake: 0,
       active: false,
@@ -171,9 +174,21 @@ export function coastSteer(x) {
   return -Math.sign(x) * Math.max(0, Math.abs(x) - 3.8) * 0.18
 }
 
-function gapWeight(distance, full) {
-  const t = clamp((distance - 12) / (full - 12), 0, 1)
+function gapWeight(distance, full, start = 12) {
+  const t = clamp((distance - start) / (full - start), 0, 1)
   return t * t * (3 - 2 * t)
+}
+
+// Freeze the field before handling any hits or moving any car. Prediction
+// derives these same values from positions, including across the lap seam.
+export function updateDeficits(cars, end) {
+  let front = -Infinity
+  for (const car of cars) front = Math.max(front, car.finish != null ? end : Math.min(car.s, end))
+  for (const car of cars) {
+    car.deficit = car.finish != null ? 0 : Math.max(0, front - car.s)
+    car.relief = 0.5 * gapWeight(car.deficit, 500, 400)
+  }
+  return front
 }
 
 // Sample unwrapped race progress before moving anyone. The same rule applies
@@ -227,7 +242,9 @@ function lineTrim(car, track, k, steer, setup, recovery) {
   const error = target - projected
   const correction = Math.sign(error) * clamp((Math.abs(error) - 0.3) / 2, 0, 1)
   const strength = clamp((Math.abs(k) - 0.0015) / 0.004, 0, 1)
-  return 0.2 * recovery * strength * correction
+  const normal = 0.2 * recovery
+  const extra = gapWeight(car.deficit || 0, 1000, 500)
+  return (normal + (0.5 - normal) * extra) * strength * correction
 }
 
 // Reserve the extra speed for sections where the tyres have room for it.
@@ -284,8 +301,11 @@ export function predictCar(car, input = {}, dt = DT, context) {
   // releasing Drift still cashes out immediately, including on keyboard.
   const intoBend = Math.sign(k) * steer
   const sliding = car.drifting
+  // A manual press takes ownership of an assisted slide. Releasing it
+  // always pays out, even while steering into the same bend.
+  const automatic = !input.drift && car.deficit >= 1000 && (!sliding || car.autoDrift)
   car.drifting =
-    !!input.drift &&
+    !!(input.drift || automatic) &&
     !onRail &&
     !car.air &&
     !car.hit &&
@@ -293,6 +313,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
     car.v >= (sliding ? 14 : 16) &&
     Math.abs(k) >= (sliding ? 0.0015 : TUNE.driftCurve) &&
     (intoBend >= (sliding ? 0.10 : 0.24) || k * steer > 0.004)
+  car.autoDrift = car.drifting && automatic
   const flow = car.power === 'flow'
   if (flow) car.active = car.drifting
   const release =
@@ -383,7 +404,9 @@ export function predictCar(car, input = {}, dt = DT, context) {
   // Grinding sheds momentum faster than a brush. Only part of boost
   // reaches the road until the driver steers clear of the rail.
   const railScale = grinding ? 0.49 : onRail ? 0.67 : car.railTime ? 0.88 : 1
-  const base = (cruise * pace * grip + throttle * (grinding ? 0.5 : 1)) * railScale * (car.hit ? 0.78 : 1)
+  const relief = car.relief || 0
+  const penalized = (cruise * pace * grip + throttle * (grinding ? 0.5 : 1)) * railScale * (car.hit ? 0.78 : 1)
+  const base = penalized + relief * (cruise * pace + throttle - penalized)
   const room = recovery && !braking && !coast ? recoveryRoom(track, car, base, gripLimit, k, point?.rate) : 0
   const target = base * (1 + 0.2 * recovery * room)
   // Keep the initial pull out of a slow corner, then blend away only
@@ -396,7 +419,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const acceleration =
     (car.boosting ? setup.boostAcceleration : setup.acceleration) * accelerationScale * (1 - understeer) * spare
   const oldSpeed = car.v
-  const drag = grinding ? 62 : bog || onRail ? 42 : coast ? 6 + car.v * 0.14 : 20
+  const drag = grinding ? 62 - 42 * relief : bog || onRail ? 42 - 22 * relief : coast ? 6 + car.v * 0.14 : 20
   car.v = car.braking
     ? decay(car.v, setup.brake * dt)
     : Math.max(
@@ -408,7 +431,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
 
   // Shorten the line on the inside edge, bounded on tight corners.
   traction(
-    car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip * (gravel ? 0.84 : 1),
+    car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip * (gravel ? 0.84 + 0.16 * relief : 1),
     steer ? routeGuide(car, track) : 0, setup, lineTrim(car, track, k, steer, setup, recovery)
   )
   const previousX = car.x
@@ -456,7 +479,7 @@ export function stepRace(race, inputs = {}, dt = DT) {
     })
   }
   const context = { obstacles, notify }
-  const leader = Math.max(...cars.map(c => Math.min(c.s, END)))
+  const leader = updateDeficits(cars, END)
   for (const car of cars) surroundings(car, cars, leader, track, dt, notify)
   const requests = []
   let gates = false

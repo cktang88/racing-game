@@ -1,5 +1,6 @@
+import { lapsFor } from '../shared/tuning.js'
 import { rivalPace } from '../shared/rivals.js'
-import { DT, predictCar, recoveryFactors } from '../shared/sim.js'
+import { DT, predictCar, recoveryFactors, updateDeficits } from '../shared/sim.js'
 import { trackFor } from '../shared/track.js'
 import { advanceAlong, limitsAt, moveGates } from '../shared/course.js'
 import { resolveCars, carOverlap, EDGE } from '../shared/contacts.js'
@@ -196,7 +197,7 @@ export function racePrediction() {
       buttons.gas = !c.finish && !c.lifting
       buttons.pace = c.bot && c.finish == null ? rivalPace(race.difficulty, i, track.id) : 1
       buttons.boost = !c.finish && c.boostHeld
-      buttons.drift = !c.finish && c.drifting
+      buttons.drift = !c.finish && c.drifting && !c.autoDrift
     }
 
     if (moving) {
@@ -231,6 +232,7 @@ export function racePrediction() {
         while (index + 1 < count && samples[(index + 1) % capacity].time <= when + 1e-6) index++
         moveGates(candidates, frame.ticks * DT + t + step)
         const local = samples[index % capacity]
+        updateDeficits(cars, track.length * lapsFor(track))
         recoveryFactors(cars, factors)
         for (let i = 0; i < cars.length; i++) {
           const c = cars[i]

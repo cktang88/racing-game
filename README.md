@@ -25,6 +25,8 @@ Open Settings to see the eight-character build ID. The three short circuits run 
 
 For a private race, choose **Multiplayer → Create room** and share the five-character code with friends on the [same server](#race-with-friends). Choose **Edit car** to change your model, power, paint or parts without leaving the room. Changes sync as you edit. Select **Back to room** to return to the grid. Before starting, the host can switch **Bots** off beside the room code to race with just the invited players. The choice carries over to rematches. **Quick race** waits up to five seconds and fills open seats with bots.
 
+After a multiplayer race, the host can bring the group back to the **Rematch lobby** and select **Change circuit**. Everyone keeps their seat and car. This also works after Quick race. The next race waits for the host to start it.
+
 ## Drive
 
 | Action | Keyboard | Controller |

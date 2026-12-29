@@ -52,7 +52,9 @@ export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = 
   }
   const slip = (demand * speed - c.vx) * (1 - free) - free * curve / 11
   const frontWeight = clamp(0.5 - accel * 0.003, 0.4, 0.6)
-  const grip = c.air ? 0.38 : c.oil ? 0.31 : c.muddy && c.power !== 'trail' ? 0.56 : 1.25 * surfaceGrip
+  const dry = 1.25 * surfaceGrip
+  const road = c.oil ? 0.31 : c.muddy && c.power !== 'trail' ? 0.56 : dry
+  const grip = c.air ? 0.38 : road + (dry - road) * (c.relief || 0)
   const front = axle(slip, 68 * grip)
   const rear = axle(slip, c.drifting ? 38 : 60 * grip)
   const lateral = frontWeight * front + (1 - frontWeight) * rear

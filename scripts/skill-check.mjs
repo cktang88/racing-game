@@ -13,6 +13,7 @@ const source = await readFile(url, 'utf8')
 const assignment = 'context.recovery = factors[i]'
 assert.equal(source.split(assignment).length, 2)
 const control = source.replace(assignment, 'context.recovery = 0')
+  .replace('const leader = updateDeficits(cars, END)', 'const leader = Math.max(...cars.map(c => Math.min(c.s, END)))')
   .replaceAll("from './", "from '" + new URL('.', url).href)
 const { stepRace: unassisted } = await import('data:text/javascript,' + encodeURIComponent(control))
 const size = Number(process.argv[3] ?? 2)

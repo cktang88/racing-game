@@ -58,6 +58,8 @@ export const carValues = [
 const hasItem = 1 << (carValues.length - 12)
 const hasTime = hasItem << 1
 const hasTire = hasTime << 1
+// Boolean only. Leave packed rank, route and the sparse payload offsets unchanged.
+const assistedSlide = hasTire << 1
 const rankShift = carFlags.length
 const roadShift = rankShift + 4
 
@@ -79,7 +81,7 @@ function pack(c) {
   if (c.boostHeld) bits |= 1 << 11
   if (c.lifting) bits |= 1 << 12
   const out = [bits, 0, c.s, c.x, c.v, c.vx, c.yaw, c.yawRate, c.lat, c.long, c.steer, c.boost]
-  let mask = 0
+  let mask = c.autoDrift ? assistedSlide : 0
   function effect(bit, value) {
     if (value) {
       mask |= 1 << bit
@@ -146,6 +148,7 @@ function unpack(row) {
   car.bot = !!(bits & (1 << 0))
   car.boosting = !!(bits & (1 << 1))
   car.drifting = !!(bits & (1 << 2))
+  car.autoDrift = !!(mask & assistedSlide)
   car.braking = !!(bits & (1 << 3))
   car.drafting = !!(bits & (1 << 4))
   car.active = !!(bits & (1 << 5))
@@ -268,6 +271,7 @@ export function applySnapshot(car, state) {
   car.bot = state.bot
   car.boosting = state.boosting
   car.drifting = state.drifting
+  car.autoDrift = state.autoDrift ?? false
   car.braking = state.braking
   car.drafting = state.drafting
   car.active = state.active

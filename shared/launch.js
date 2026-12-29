@@ -51,7 +51,7 @@ function glance(car, ramp, offset, distance, dt, notify) {
   // a substantial lateral hit after the full-height edge begins.
   const strike = closing > 5.2 && !car.railTime && distance < JUMP.run - 3.3 && car.lift < 0.33
   const bounce = closing * (strike ? 1.19 : 1)
-  applyImpulse(car, side * bounce, -Math.min(car.v * 0.055, bounce * 0.19), -side, 0.55)
+  applyImpulse(car, side * bounce, -Math.min(car.v * 0.055, bounce * 0.19) * (1 - (car.relief || 0)), -side, 0.55)
   car.driftTime = 0
   car.drifting = false
   const rub = Math.min(1, car.v / 48) * Math.min(1, 0.2 + closing * 0.64)

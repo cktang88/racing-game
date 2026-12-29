@@ -520,3 +520,35 @@ test('a distant trailing player gets the same recovery in prediction and live ph
   racePrediction()(race, me, frameFor(race), buttons, DT, 3, DT * 5, 0)
   for (const key of ['v', 'vx', 'steer', 'yaw']) close(me[key], truth.cars[0][key])
 })
+
+test('compact forecasts preserve an assisted slide, manual takeover and early payout', () => {
+  const race = raceAt()
+  const [me, leader] = race.cars
+  Object.assign(leader, { s: 1300, rank: 1 })
+  Object.assign(me, { s: 158, x: 0, steer: 0.5, v: 34, rank: 2, drifting: true, autoDrift: true, driftTime: 0.4 })
+  for (const drift of [false, true, false]) {
+    const command = { gas: true, steer: 0.5, drift }
+    const frame = frameFor(race)
+    assert.equal(frame.cars[0].autoDrift, me.autoDrift)
+    const truth = structuredClone(race)
+    stepRace(truth, { local: command })
+    racePrediction()(race, me, frame, command, DT, 3, DT, 0)
+    for (const key of ['vx', 'v', 'driftTime', 'turbo']) close(me[key], truth.cars[0][key])
+    assert.equal(me.autoDrift, truth.cars[0].autoDrift)
+    assert.equal(me.drifting, truth.cars[0].drifting)
+  }
+  assert.ok(me.turbo > 0 && !me.drifting)
+})
+
+test('a wall strike receives the same relief in a forecast as on the server', () => {
+  const race = raceAt()
+  const [me, leader] = race.cars
+  Object.assign(leader, { s: 650, rank: 1 })
+  Object.assign(me, { s: 30, x: 7.84, vx: 16, rank: 2 })
+  const gas = { gas: true }
+  const truth = structuredClone(race)
+  for (let i = 0; i < 3; i++) stepRace(truth, { local: gas })
+  racePrediction()(race, me, frameFor(race), gas, DT, 3, 3 * DT, 0)
+  for (const key of ['v', 'vx', 'crash', 'railTime']) close(me[key], truth.cars[0][key])
+  assert.ok(me.crash > 0)
+})

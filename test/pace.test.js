@@ -342,7 +342,7 @@ test('a player and a bot five metres apart can both chase a distant leader', () 
   assert.deepEqual(recoveryFactors(grid, []), [0, 0, 0])
 })
 
-test('maximum recovery trims a committed turn by at most twenty percent in either direction', () => {
+test('the standard recovery allowance trims a committed turn by at most twenty percent', () => {
   const track = TRACKS.lido
   for (const direction of [-1, 1]) {
     const car = { ...bench(), s: 158, x: -6.5 * direction, v: 36, steer: 0.35 }

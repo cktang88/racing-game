@@ -201,6 +201,7 @@ export function frame(room) {
       bot: c.bot,
       boosting: c.boosting,
       drifting: c.drifting,
+      autoDrift: c.autoDrift,
       braking: c.braking,
       drafting: c.drafting,
       wake: round(c.wake),

@@ -34,7 +34,7 @@ export function applyImpulse(car, dvx, dv, x = 0, forward = 0) {
 export function reportContact(car, notify, contact) {
   const hard = contact.type === 'impact' && contact.strength >= 0.6
   const firstCrash = hard && !car.crash
-  if (hard) car.crash = Math.max(car.crash || 0, 0.15 + 0.3 * contact.strength)
+  if (hard) car.crash = Math.max(car.crash || 0, (0.15 + 0.3 * contact.strength) * (1 - (car.relief || 0)))
   if (!notify || (car.impactCooldown > 0 && !firstCrash)) return
   car.impactCooldown = contact.type === 'scrape' ? 0.34 : 0.19
   notify(car, contact)
@@ -89,7 +89,8 @@ function wall(body, side, notify) {
   // Preserve a light brush and charge this loss just once per strike.
   const severity = clamp((closing - 2.3) / 10, 0, 1)
   const crush = striking ? Math.max(0, tangent - 18) * 0.28 * severity : 0
-  const friction = clamp(tangent, -normal * 0.32, normal * (striking ? 0.32 : 0.16) + crush)
+  const friction =
+    clamp(tangent, -normal * 0.32, normal * (striking ? 0.32 : 0.16) + crush) * (1 - (car.relief || 0))
   applyImpulse(car, -nx * normal - slope * inv * friction, -ns * normal - inv * friction, side, lever)
   const sliding = Math.min(1, Math.abs(tangent) / 48)
   car.scrape = side * sliding * Math.min(1, 0.2 + closing * 0.64)
@@ -275,6 +276,13 @@ function respond(a, b, dx, ds, nx, ns, notify) {
   const longitudinal = ns * normal + nx * friction
   applyImpulse(a, -lateral, -longitudinal, x, forward)
   applyImpulse(b, lateral, longitudinal, -x, -forward)
+  // Soften the recoil without pushing the other driver harder or letting
+  // the trailing car close through its bumper on the next solver pass.
+  const slower = longitudinal > 0 ? a : b
+  if (slower.relief) {
+    const other = slower === a ? b : a
+    slower.v += Math.min(Math.abs(longitudinal) * slower.relief, Math.max(0, other.v - slower.v))
+  }
 
   if (closing < 1.6 && (Math.abs(sliding) < 4 || closing < 0.25)) return
   const striking = closing >= 1.6
@@ -536,9 +544,10 @@ function stack(car, obstacle, ds, notify, dt) {
   } else car.x -= side * delta
 
   const strike = first && closing > 0.5
-  const kick = strike ? Math.min(12, 0.26 * closing) : 0
+  const scale = 1 - (car.relief || 0)
+  const kick = strike ? Math.min(12, 0.26 * closing) * scale : 0
   const lateral = -side * Math.max(0, car.vx * side + kick)
-  const loss = strike ? Math.min(car.v * 0.48, closing * (0.2 + 0.28 * approach)) : 0
+  const loss = strike ? Math.min(car.v * 0.48, closing * (0.2 + 0.28 * approach)) * scale : 0
   applyImpulse(car, lateral, -loss, side, Math.min(1.7, ds))
   if (!strike) return false
   car.tireS = tireS
@@ -578,7 +587,7 @@ export function resolveObstacle(car, obstacle, ds, notify, dt = 1 / 60) {
   // A centre strike breaks the full panel. Catching the last slat with
   // a wing mirror sheds less momentum and should not spin the car.
   const overlap = clamp(1 - Math.abs(x) / (RADIUS + obstacle.radius), 0, 1)
-  const scale = obstacle.type === 'cone' ? 0.055 : obstacle.type === 'barrel' ? 0.24 : 0.36
+  const scale = (obstacle.type === 'cone' ? 0.055 : obstacle.type === 'barrel' ? 0.24 : 0.36) * (1 - (car.relief || 0))
   const loss = car.v * scale * (0.24 + 0.76 * overlap)
   const kick = Math.min(4, speed * scale * 0.24)
   applyImpulse(car, -side * kick, -loss, clamp(dx, -1, 1), clamp(ds, -2, 2))
