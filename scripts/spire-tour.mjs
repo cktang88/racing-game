@@ -1,5 +1,6 @@
 // OUT=/tmp/spire-before node scripts/spire-tour.mjs [stations in metres]
 // TRACK=delta OUT=/tmp/delta-after node scripts/spire-tour.mjs
+// TRACK=vale OUT=/tmp/siege node scripts/spire-tour.mjs 820 945 1080
 // Render the same centre-line chase shots at 40 m/s, including the full WebGL
 // film and shadows. A fixed race pose avoids driver changes moving the camera.
 import { copyFile, mkdir, writeFile } from 'node:fs/promises'
@@ -8,12 +9,13 @@ import { previewServer } from './render-server.mjs'
 
 // Source photos stay on Commons. Write their links alongside each review sheet.
 const id = process.env.TRACK || 'spire'
-if (id !== 'spire' && id !== 'delta') throw new Error('Expected TRACK=spire or TRACK=delta')
-const stations = process.argv.slice(2).map(Number)
-if (!stations.length && id === 'delta')
-  stations.push(45, 315, 520, 830, 1140, 1460, 1790, 2100, 2430, 2800, 3330, 3750, 4200, 4520, 4911, 5270)
-if (!stations.length)
-  stations.push(50, 550, 1110, 1610, 1930, 2130, 2415, 2480, 2610, 2945, 3065, 3160, 3260, 3410, 3900)
+const tours = {
+  spire: [50, 550, 1110, 1610, 1930, 2130, 2415, 2480, 2610, 2945, 3065, 3160, 3260, 3410, 3900],
+  delta: [10, 95, 555, 960, 1320, 1670, 1820, 2260, 2690, 2980, 3400, 4040, 4690, 5100, 6010],
+  vale: [50, 280, 565, 780, 895, 945, 1010, 1240, 1490, 1880, 2230, 2540, 2975, 3390, 3834]
+}
+if (!Object.hasOwn(tours, id)) throw new Error('Expected TRACK=spire, TRACK=delta or TRACK=vale')
+const stations = process.argv.length > 2 ? process.argv.slice(2).map(Number) : tours[id]
 if (!stations.every(s => Number.isFinite(s) && s >= 0))
   throw new Error('Expected nonnegative road stations in metres')
 const server = previewServer()
