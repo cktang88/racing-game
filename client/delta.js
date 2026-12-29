@@ -424,27 +424,43 @@ function villa(b, center, yaw, rng, floors, detailed) {
     d = 4.1 + rng() * 2
   const style = randomSource(1 + floor(abs(center[0] * 77 + center[2] * 4562)))
   const rise = 3.28 + style() * 0.67
+  const profile = style()
+  if (floors > 2 && profile < 0.25) floors--
   const levels = Array.from({ length: floors + 1 }, (_, k) => (k ? 3.71 + (k - 1) * rise : 0))
   const h = levels[floors]
+  const roofHeight = 1.41 + style() * 1.34
+  const ridge = w - 3.7 * style()
+  const terrace = profile > 0.69
   const stucco = [0xffd49f, 0xf5e3b8, 0xe29969, 0xebc78c, 0xffedae][floor(5 * rng())]
-  const roof = rng() > 0.5 ? 0xffb999 : 0xffdfb1
+  const roof = rng() > 0.5 ? 0xfba791 : 0xffe5be
   box(f(0, -4), 2 * w, 8, 2 * d, stucco, yaw, 'masonry')
   box(f(0, -1.9), 2 * w + 0.57, 4.27, 2 * d + 0.48, 0xe1c99e, yaw, 'ashlar')
-  box(f(0, h - 0.19), 2 * w + 0.42, 0.42, 2 * d + 0.36, marble, yaw)
+  box(f(0, h - 0.13), 2 * w + 0.42, 0.27, 2 * d + 0.36, 0xd4a682, yaw, 'ashlar')
   for (const side of [-1, 1]) {
-    const low = side * (d + 0.57)
-    face(
-      [f(-w - 0.4, h, low), f(w + 0.4, h, low), f(w - 2.4, h + 2.35), f(-w + 2.4, h + 2.35)],
-      roof,
-      'roof',
-      [0, 0, w / 2, d / 3]
-    )
-    face(
-      [f(side * (w + 0.4), h, -d - 0.57), f(side * (w + 0.4), h, d + 0.57), f(side * (w - 2.4), h + 2.35)],
-      roof,
-      'roof',
-      [0, 0, d / 2, 0, d / 4, 1]
-    )
+    if (terrace) {
+      box(f(0, h + 0.4, d * side), 2 * w + 0.34, 0.82, 0.38, stucco, yaw, 'masonry')
+      box(f(w * side, h + 0.4), 0.38, 0.82, 2 * d, stucco, yaw, 'masonry')
+    } else {
+      const low = side * (d + 0.57)
+      face(
+        [f(-w - 0.4, h, low), f(w + 0.4, h, low), f(ridge, h + roofHeight), f(-ridge, h + roofHeight)],
+        roof,
+        'roof',
+        [0, 0, w / 2, d / 3],
+        0.8,
+        1
+      )
+      face(
+        [
+          f(side * (w + 0.4), h, -d - 0.57),
+          f(side * (w + 0.4), h, d + 0.57),
+          f(side * ridge, h + roofHeight)
+        ],
+        roof,
+        'roof',
+        [0, 0, d / 2, 0, d / 4, 1]
+      )
+    }
     face(
       [f(side * w, 0, -d), f(side * w, 0, d), f(side * w, h, d), f(side * w, h, -d)],
       stucco,
@@ -454,6 +470,38 @@ function villa(b, center, yaw, rng, floors, detailed) {
       0.97
     )
     insulaWall(b, f, w, d, levels, stucco, side, detailed && side === 1, style)
+  }
+  // A stair head and a shaded roof terrace break up the silhouette of
+  // taller insulae. The set-back room also reads from the valley below.
+  if (terrace) {
+    const x = (style() - 0.5) * w
+    box(f(x, h + 1.46, -1), 5.6, 2.94, 4.8, stucco, yaw, 'masonry')
+    box(f(x, h + 2.97, -1), 6.2, 0.34, 5.5, roof, yaw, 'roof')
+    face(
+      [f(x - 0.6, h, 1.41), f(x + 0.6, h, 1.41), f(x + 0.6, h + 2.24, 1.41), f(x - 0.6, h + 2.24, 1.41)],
+      0x43352e
+    )
+    if (detailed) {
+      for (let i = -1; i <= 1; i++) {
+        const u = i * 2.71 + x
+        beam(f(u, h, d - 0.42), f(u, h + 2.62, d - 0.42), 0.077, 0.066, 0x63452f)
+      }
+      face(
+        [
+          f(x - 2.79, h + 2.62, d - 0.47),
+          f(x + 2.79, h + 2.62, d - 0.47),
+          f(x + 2.79, h + 2.94, 1.5),
+          f(x - 2.79, h + 2.94, 1.5)
+        ],
+        0xe5ba82,
+        'canvas'
+      )
+    }
+  } else if (detailed) {
+    beam(f(-ridge, h + roofHeight), f(ridge, h + roofHeight), 0.15, 0.15, 0xc47754, 6, 'roof')
+    for (const side of [-1, 1]) {
+      beam(f(side * ridge, h + roofHeight), f(side * (w + 0.4), h, d + 0.57), 0.13, 0.13, 0xc47754, 6, 'roof')
+    }
   }
   if (!detailed) return
   // Roof tiles sit proud of the gable. Recessed shutters, vents and
