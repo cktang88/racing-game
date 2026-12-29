@@ -315,17 +315,120 @@ function* causeways(b, track) {
   }
 }
 
+// Ostia's insulae have shallow relieving arches over deep windows.
+// Build each recess into the wall so the returning jamb
+// remains visible from the steep angle of the chase camera.
+function insulaWall(b, f, w, d, levels, stucco, side, detailed, style) {
+  const bays = floor(w * 0.58 + style() * 0.95)
+  const pitch = (2 * w) / bays
+  const wood = [0x734533, 0x87482e, 0x674838, 0x774022][floor(style() * 4)]
+  const phase = style()
+  const arches = style() < 0.66
+  const p = (x, y, z = 0) => f(x, y, side * (d + z))
+  function panel(x, right, y, top, dye, bottom, light) {
+    b.face(
+      [p(x, y), p(right, y), p(right, top), p(x, top)],
+      dye,
+      'masonry',
+      [phase + x * 0.28, y * 0.63, phase + right * 0.28, top * 0.63],
+      bottom,
+      light
+    )
+  }
+  for (let k = 0; k < levels.length - 1; k++) {
+    const y = levels[k],
+      top = levels[k + 1]
+    const sill = y + (k ? 1.06 : 0.21)
+    const head = top - (k ? 1.02 : 0.78)
+    const r = k ? 0.46 + style() * 0.28 : pitch * 0.32
+    const tone = k ? stucco : 0xf9bc87
+    const surface = 0.82 + style() * 0.21
+    if (k) panel(-w, w, y, sill, tone, 0.83, 0.96)
+    panel(-w, w, head, top, tone, surface, k + 2 === levels.length ? 0.41 : 0.92)
+    let left = -w
+    for (let j = 0; j < bays; j++) {
+      const x = -w + (j + 0.5) * pitch
+      const edge = x - r
+      panel(left, edge, sill, head, tone, k ? 0.87 : 0.49, surface)
+      left = x + r
+      const inset = detailed ? (k ? -0.49 : -0.86) : 0
+      const closed = k && style() < 0.27
+      const base = [p(edge, sill, inset), p(left, sill, inset), p(left, head, inset), p(edge, head, inset)]
+      // Backing belongs to the full-range wall batch, so distant houses
+      // keep dark openings after the near shutters have culled.
+      b.face(base, closed ? 0xa0704a : 0x543c2b, 'masonry', null, 0.87, 0.31)
+      if (!detailed) continue
+      const rim = [p(edge, sill), p(left, sill), p(left, head), p(edge, head)]
+      for (let i = 0; i < 4; i++) {
+        const n = (i + 1) % 4
+        b.face([base[i], base[n], rim[n], rim[i]], tone, 'masonry', null, 0.09, i === 2 ? 0.29 : 0.78)
+      }
+      if (!k) continue
+      const sillEdge = r + 0.16
+      b.face(
+        [
+          p(x - sillEdge, sill - 0.12, 0.14),
+          p(x + sillEdge, sill - 0.12, 0.14),
+          p(x + sillEdge, sill, 0.14),
+          p(x - sillEdge, sill, 0.14)
+        ],
+        0xe1b997,
+        'trim',
+        null,
+        0.53,
+        1,
+        MID
+      )
+      if (arches) {
+        const rows = []
+        for (let i = -3; i <= 3; i++) {
+          const t = i / 3
+          const y = head + 0.36 * (1 - t * t)
+          rows.push([
+            [...p(x + t * (r + 0.21), y, 0.05), t, 0, 0.44],
+            [...p(x + t * (r + 0.33), y + 0.22, 0.07), t, 0.65, 1]
+          ])
+        }
+        b.sheet(rows, 0xe39968, 'ashlar', MID)
+      }
+      for (const sign of [-1, 1]) {
+        const u = x + sign * r
+        const angle = closed ? PI : 0.19 + style() ** 2 * 1.89
+        const end = u + sign * r * cos(angle),
+          z = r * sin(angle) + 0.08
+        const point = (t, y, offset = 0) => p(mix(u, end, t), y, mix(0.08, z, t) + offset)
+        const plank = (a, h, dye, offset) =>
+          b.face(
+            [point(0, a, offset), point(1, a, offset), point(1, h, offset), point(0, h, offset)],
+            dye,
+            'trim',
+            null,
+            0.94,
+            0.61,
+            MID
+          )
+        plank(sill, head, wood, 0)
+        for (const h of [sill + 0.21, head - 0.35]) plank(h, h + 0.11, 0x492b1f, 0.034)
+      }
+    }
+    panel(left, w, sill, head, tone, 0.79, surface)
+  }
+}
+
 // Limewashed insulae and courtyard farms. The street-facing shop bay
 // sits behind a tiled loggia; the roof ridges run along the street.
 function villa(b, center, yaw, rng, floors, detailed) {
   const { box, face, beam } = b
   const f = frame(center, yaw)
   const w = 5.8 + 3 * rng(),
-    h = 3.71 * floors,
     d = 4.1 + rng() * 2
+  const style = randomSource(1 + floor(abs(center[0] * 77 + center[2] * 4562)))
+  const rise = 3.28 + style() * 0.67
+  const levels = Array.from({ length: floors + 1 }, (_, k) => (k ? 3.71 + (k - 1) * rise : 0))
+  const h = levels[floors]
   const stucco = [0xffd49f, 0xf5e3b8, 0xe29969, 0xebc78c, 0xffedae][floor(5 * rng())]
   const roof = rng() > 0.5 ? 0xffb999 : 0xffdfb1
-  box(f(0, h / 2 - 4), 2 * w, h + 8, 2 * d, stucco, yaw, 'masonry')
+  box(f(0, -4), 2 * w, 8, 2 * d, stucco, yaw, 'masonry')
   box(f(0, -1.9), 2 * w + 0.57, 4.27, 2 * d + 0.48, 0xe1c99e, yaw, 'ashlar')
   box(f(0, h - 0.19), 2 * w + 0.42, 0.42, 2 * d + 0.36, marble, yaw)
   for (const side of [-1, 1]) {
@@ -342,30 +445,15 @@ function villa(b, center, yaw, rng, floors, detailed) {
       'roof',
       [0, 0, d / 2, 0, d / 4, 1]
     )
-    box(f(0, 1.06, side * (d + 0.04)), w * 2, 1.45, 0.18, brick, yaw)
-    for (let j = -2; j <= 2; j++) {
-      const x = j * w * 0.38
-      for (let k = 0; k < floors; k++) {
-        const y = 3.71 * k + (k ? 1.87 : 1.51)
-        box(f(x, y, side * (d + 0.14)), k ? 1.18 : 1.96, k ? 1.76 : 2.94, 0.18, 0x302119, yaw)
-        if (!detailed) continue
-        box(
-          f(x, y + (k ? 0.96 : 1.54), side * (d + 0.22)),
-          k ? 1.53 : 2.15,
-          0.17,
-          0.39,
-          marble,
-          yaw,
-          'trim',
-          MID
-        )
-        if (k) {
-          box(f(x, y - 0.93, side * (d + 0.23)), 1.51, 0.22, 0.45, marble, yaw, 'trim', MID)
-          for (const edge of [-1, 1])
-            box(f(x + edge * 0.77, y, side * (d + 0.24)), 0.46, 1.73, 0.13, 0x683624, yaw, 'trim', MID)
-        }
-      }
-    }
+    face(
+      [f(side * w, 0, -d), f(side * w, 0, d), f(side * w, h, d), f(side * w, h, -d)],
+      stucco,
+      'masonry',
+      [0, 0, 0.56 * d, h * 0.61],
+      0.63,
+      0.97
+    )
+    insulaWall(b, f, w, d, levels, stucco, side, detailed && side === 1, style)
   }
   if (!detailed) return
   // Roof tiles sit proud of the gable. Recessed shutters, vents and
@@ -373,7 +461,7 @@ function villa(b, center, yaw, rng, floors, detailed) {
   for (const side of [-1, 1]) {
     const x = side * (w + 0.07)
     for (let k = 0; k < floors; k++) {
-      const y = k * 3.71 + 1.97
+      const y = levels[k] + 1.97
       for (const j of [-1, 1]) {
         const z = j * d * 0.48
         box(f(x, y, z), 0.32, 1.39, 1.12, 0x372920, yaw, 'trim', MID)
