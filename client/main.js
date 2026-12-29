@@ -1054,6 +1054,8 @@ document.addEventListener('submit', e => {
       return
     }
     driver.name = name
+    if (page === 'lobby') preview.view(room, id)
+    else world.customize(driver)
     if (page === 'lobby' || (page === 'garage' && room)) send('rename', { name })
     save('name')
     $('modal').close()
