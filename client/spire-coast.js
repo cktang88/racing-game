@@ -54,7 +54,7 @@ export function shore(track) {
 // Each stack, breaker and wall panel gets its own visibility cell.
 export function spireSheets() {
   const xyz = [], uv = [], rgb = [], indices = [], ends = []
-  function strip(rows) {
+  function strip(rows, extend = false) {
     const n = rows[0].length
     for (let j = 0; j < rows.length; j++) {
       for (let i = 0; i < n; i++) {
@@ -66,7 +66,8 @@ export function spireSheets() {
         if (i && j) indices.push(k - n - 1, k - 1, k, k - n - 1, k, k - n)
       }
     }
-    ends.push(indices.length)
+    if (extend) ends[ends.length - 1] = indices.length
+    else ends.push(indices.length)
   }
   function* finish(group, visibility, name, material) {
     const geo = new T.BufferGeometry()
@@ -113,38 +114,121 @@ export function spireSheets() {
   return { strip, finish }
 }
 
-// Long tilted strata eroded into narrow stacks, broader at the waterline.
-// Adjacent spurs share a strike direction but fracture independently.
-function outcrop(stone, surf, random, x, z, rx, rz, h, strike) {
-  const phase = random() * 9, c = cos(strike), s = sin(strike)
-  const n = h > 28 ? 44 : h > 9 ? 23 : 12
-  const repeats = max(1, Math.round((rx + rz) * Math.PI / 17))
-  const rock = [], wash = [[], []]
+// Short wind-pruned crowns collect on the broadest ledges. Interpolate
+// along a real mesh edge so that their roots follow the fractured ridge.
+function copse(brush, row, below, crest, seed) {
+  let planted = false
+  for (let i = 1; i <= (row.length - 1) / (crest ? 2 : 1); i++) {
+    const [x, y, z] = row[i - 1],
+      [xx, yy, zz] = row[i]
+    const [bx, by, bz] = below[i]
+    const length = hypot(xx - x, zz - z)
+    if (!crest && abs(by - yy) > 1.35 * hypot(bx - xx, bz - zz)) continue
+    if (abs(yy - y) > length || sin(x * 0.14 + z * 0.24) + seed() < -0.12) continue
+    for (let d = seed() * 3; d < length; d += 1.1 + 2.7 * seed()) {
+      const a = d / length
+      const px = blend(x, xx, a),
+        pz = blend(z, zz, a),
+        py = blend(y, yy, a)
+      const h = (2.1 + seed() ** 2 * 5.2) * (crest ? 0.8 : 0.95)
+      const w = h * (0.32 + 0.27 * seed())
+      const shift = h * seed() * 0.28
+      const tone = 0.26 + 0.62 * seed()
+      const u = Math.floor(seed() * 3) * 0.25
+      const yaw = seed() * Math.PI
+      for (const angle of [yaw, yaw + Math.PI * 0.5]) {
+        const dx = cos(angle) * w,
+          dz = sin(angle) * w
+        brush.strip(
+          [
+            [
+              [px - dx, py - h * 0.32, pz - dz, u + 0.003, 0, 0.15],
+              [px + dx, py - h * 0.32, pz + dz, u + 0.247, 0, 0.15]
+            ],
+            [
+              [px - dx + shift, py + h, pz - dz, u + 0.003, 1, tone, tone, tone * 0.6],
+              [px + dx + shift, py + h, pz + dz, u + 0.247, 1, tone, tone, tone * 0.6]
+            ]
+          ],
+          planted
+        )
+        // Cull a whole stand at once instead of each crossed card.
+        planted = true
+      }
+    }
+  }
+}
+
+// The windward faces break off in slabs. Keep a long, tilted crest
+// above the wash, with narrow offshore teeth and broad wooded points.
+function outcrop(stone, surf, brush, random, x, z, rx, rz, h, strike) {
+  const phase = random() * 9,
+    c = cos(strike),
+    s = sin(strike)
+  const point = clamp((rx - 20) / 36)
+  const n = h > 28 ? 48 : h > 9 ? 24 : 10
+  const repeats = max(1, Math.round(((rx + rz) * Math.PI) / 17))
+  const backbone = 0.23 + 0.35 * point + 0.11 * sin(phase * 4.7)
+  const lean = 0.28 * cos(phase) * (1 - point * 0.63)
+  const tilt = cos(phase * 2.1) * 0.33 + point * 0.17
+  const seed = randomSource(32768 + Math.floor(phase * 1777))
+  const rock = [],
+    wash = [[], []]
   for (const [t, width, light] of [
-    [0, 1, 0.24], [0.06, 0.97, 0.42], [0.11, 0.9, 0.64], [0.22, 0.8, 0.61],
-    [0.37, 0.72, 0.81], [0.48, 0.69, 0.57], [0.52, 0.7, 0.82],
-    [0.76, 0.55, 0.93], [0.91, 0.41, 0.88], [0.97, 0.26, 1.13], [1, 0, 1.22]
+    [0, 1, 0.15],
+    [0.05, 0.96, 0.32],
+    [0.1, 0.94, 0.68],
+    [0.22, 0.83, 0.53],
+    [0.33, 0.73, 0.86],
+    [0.39, 0.64, 0.48],
+    [0.44, 0.67, 0.74],
+    [0.68, 0.6, 0.95],
+    [0.82, 0.41, 0.75],
+    [0.91, 0.23, 1.07],
+    [1, 0, 1.29]
   ]) {
     const row = []
     for (let i = 0; i <= n; i++) {
-      const a = Math.PI * 2 * (i % n) / n
-      const ribs = 0.15 * sin(a * 5 + phase + t) + 0.09 * sin(a * 9 - phase + t * 2)
-      const split = 0.06 * cos(a * 16 + phase + t * 8)
+      const a = (Math.PI * 2 * (i % n)) / n
+      // Use the same q along both sides of the final row to close the
+      // ridgeline, even where a joint cuts into the summit.
+      const q = cos(a)
+      const joint = abs(sin(q * (4 + sin(phase)) + phase * 3)) ** 0.54
+      const ribs = 0.2 * sin(a * 5 + phase + t) + 0.085 * sin(a * 9 - phase + t * 2)
+      const split = 0.055 * cos(a * 16 + phase + t * 8)
       const radius = width * (1 + ribs + split)
-      const u = rx * (cos(a) * radius + t * 0.31)
-      const v = rz * (sin(a) * radius - t * 0.11)
-      const px = x + u * c - v * s, pz = z + u * s + v * c
-      const y = t * h * (1 + width * (0.37 * cos(a + phase) + ribs + split))
-      const shade = light * (0.9 + 1.34 * ribs + split + 0.1 * sin(3 * a - phase))
-      row.push([px, y, pz, i * repeats / n, y / 15, shade * 0.63, shade * 0.64, shade * 0.73])
+      const u = rx * (q * (radius + backbone * (1 - width)) + t * lean)
+      const v = rz * (sin(a) * radius - t * 0.13)
+      const px = x + u * c - v * s,
+        pz = z + u * s + v * c
+      const ridge =
+        0.79 +
+        0.19 * joint +
+        tilt * q +
+        0.052 * sin(17 * q + phase * 2) -
+        point * (0.15 * q * q + 0.11 * sin(q * 2 + phase))
+      const y = t * h * max(0.07, ridge + width * (0.25 * sin(a) + ribs + split))
+      const shade = light * (0.57 + joint * 0.34 + ribs + 2 * split)
+      const turf = point * clamp(4.4 * (t - 0.58) + 2.5 * ribs + 0.3 * sin(6 * a - phase))
+      row.push([
+        px,
+        y,
+        pz,
+        (i * repeats) / n,
+        (y + v * 0.42) / 14,
+        shade * (0.37 - 0.22 * turf),
+        shade * (0.4 - 0.15 * turf),
+        shade * (0.49 - 0.4 * turf)
+      ])
       if (t === 0) {
         const distance = hypot(px - x, pz - z)
         for (const edge of [0, 1]) {
-          const k = 1 + (edge - 0.23) * (4.2 + min(8, h * 0.085) + 1.2 * cos(a * 3)) / distance
-          wash[edge].push([x + (px - x) * k, 0.08, z + (pz - z) * k, i * repeats / n, edge, 1.2])
+          const k = 1 + ((edge - 0.23) * (4.2 + min(8, h * 0.085) + 1.2 * cos(a * 3))) / distance
+          wash[edge].push([x + (px - x) * k, 0.08, z + (pz - z) * k, (i * repeats) / n, edge, 1.2])
         }
       }
     }
+    if (point > 0.5 && t >= 0.68) copse(brush, row, rock.at(-1), t === 1, seed)
     rock.push(row)
   }
   stone.strip(rock)
@@ -152,7 +236,7 @@ function outcrop(stone, surf, random, x, z, rx, rz, h, strike) {
 }
 
 export function* spireCoast(group, track, visibility, software) {
-  const stone = spireSheets(), surf = spireSheets(), masonry = spireSheets()
+  const stone = spireSheets(), surf = spireSheets(), masonry = spireSheets(), brush = spireSheets()
   const random = randomSource(32651)
   const loader = courseTextures(group)
   function image(file, colour = true) {
@@ -179,21 +263,22 @@ export function* spireCoast(group, track, visibility, software) {
   // Frame the sun between opposing headlands. The nearest cluster
   // reappears from above as the car descends around the first hairpin.
   for (const [x, z, rx, rz, h, angle] of [
-    [-232, -510, 102, 59, 137, -0.43], [-305, -465, 77, 36, 87, -0.48],
+    [-232, -510, 116, 61, 126, -0.43], [-305, -465, 77, 36, 77, -0.48],
     [-388, -435, 26, 16, 68, -0.5], [-408, -412, 19, 13, 34, -0.5],
     [-499, -324, 23, 13, 56, -0.66], [-514, -333, 14, 7, 39, -0.66],
-    [-605, -209, 61, 42, 105, -0.56], [-570, -241, 41, 22, 72, -0.62],
+    [-608, -206, 83, 43, 73, 1.12], [-570, -241, 46, 26, 48, -0.62],
     [-547, -109, 11, 8, 24, -0.74], [-577, -126, 20, 10, 42, -0.89],
     [-472, -26, 13, 7, 23, 0.67], [-436, 2, 8, 6, 11, 0.39],
-    [-574, 41, 38, 17, 64, -0.58], [-529, 32, 21, 15, 33, -0.58],
-    [-686, 226, 101, 66, 131, 0.62], [-595, 263, 74, 40, 86, 0.5],
-    [-535, 298, 34, 24, 64, 0.5], [-447, 304, 17, 8, 34, -0.11],
-    [-306, 380, 36, 14, 41, 0.29], [-225, 389, 44, 30, 55, 0.23]
+    [-574, 41, 38, 17, 45, -0.58], [-529, 32, 21, 15, 27, -0.58],
+    [-672, 193, 121, 65, 66, 0.76], [-595, 263, 83, 41, 62, 0.29],
+    [-535, 298, 39, 24, 42, 0.5], [-447, 304, 17, 8, 27, -0.11],
+    [-306, 380, 36, 14, 41, 0.29], [-225, 389, 44, 30, 55, 0.23],
+    [-711, 131, 63, 31, 69, 1.06]
   ]) {
-    outcrop(stone, surf, random, x, z, rx, rz, h, angle)
+    outcrop(stone, surf, brush, random, x, z, rx, rz, h, angle)
     for (let i = 0; i < 7; i++) {
       const a = random() * Math.PI * 2, k = random() * 0.32 + 0.09
-      outcrop(stone, surf, random, x + rx * cos(a) * 1.22, z + rz * sin(a) * 1.22, rx * k, rz * k, h * k, angle)
+      outcrop(stone, surf, brush, random, x + rx * cos(a) * 1.22, z + rz * sin(a) * 1.22, rx * k, rz * k, h * k, angle)
     }
     yield
   }
@@ -222,6 +307,7 @@ export function* spireCoast(group, track, visibility, software) {
   }
   yield* stone.finish(group, visibility, 'Pacific sea stacks', cliffs)
   yield
+  yield* brush.finish(group, visibility, 'Sheltered coves', group.getObjectByName('Spire · subalpine firs').material)
   yield* surf.finish(group, visibility, 'Shoal breakers', foam)
   yield* masonry.finish(group, visibility, 'Sea wall', wall)
   return time => {

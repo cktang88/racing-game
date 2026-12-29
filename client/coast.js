@@ -137,7 +137,7 @@ function horizon(scene, track) {
     night ? '#252f46' : desert ? '#a9b1ba' : '#849aac',
     night ? 0.00435 : desert ? 0.00252 : 0.00308
   )
-  if (track.id === 'spire') scene.fog = new T.FogExp2('#ad9997', 0.00192)
+  if (track.id === 'spire') scene.fog = new T.FogExp2('#858692', 0.00174)
   if (track.id === 'delta') scene.fog = new T.FogExp2('#9aa9b2', 0.00245)
   if (track.id === 'vale') scene.fog = new T.FogExp2('#939ea9', 0.00247)
   return time

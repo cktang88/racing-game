@@ -45,6 +45,13 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     assert.ok(trees.length && boughs.length)
     const atlas = trees[0].material.map
     assert.ok(boughs.every(m => m.material.map === atlas))
+    const coves = group.getObjectByName('Spire · Sheltered coves')
+    assert.equal(coves.material.map, atlas)
+    const stacks = group.getObjectByName('Spire · Pacific sea stacks')
+    for (const attr of [coves.geometry.attributes.position, stacks.geometry.attributes.position]) {
+      assert.ok(attr.array.every(Number.isFinite))
+      for (let i = 0; i < attr.count; i++) assert.ok(attr.getY(i) >= 0)
+    }
     let fans = 0
     for (const mesh of [...trees, ...boughs]) {
       const { uv } = mesh.geometry.attributes
