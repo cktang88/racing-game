@@ -13,7 +13,10 @@ test('guards and spectators turn without sliding either sandal on the tribune', 
   const leg = new T.Matrix4(),
     base = new T.Matrix4()
   const p = new T.Vector3()
-  for (const [at, first] of [[90, 52], [4093, 4055]]) {
+  for (const [at, first] of [
+    [90, 52],
+    [4093, 4055]
+  ]) {
     for (const speed of [24, 40, 80]) {
       const stance = []
       for (let s = first; s <= at + 6; s++) {
@@ -190,8 +193,10 @@ test('Meridian heads keep their neck joint, actor and atlas tile across a distan
       assert.ok(head.material.alphaTest > 0 && head.material.alphaTest < 0.5)
       const uv = head.geometry.attributes.uv
       for (let i = 0; i < uv.count; i++) {
-        assert.ok(Math.floor(4 * Math.min(0.999999, uv.getX(i))) === slot % 4 ||
-          Math.abs(uv.getX(i) - (slot % 4 + 1) / 4) < 0.0001)
+        assert.ok(
+          Math.floor(4 * Math.min(0.999999, uv.getX(i))) === slot % 4 ||
+            Math.abs(uv.getX(i) - ((slot % 4) + 1) / 4) < 0.0001
+        )
       }
       actors.add(slot)
       if (scale < 0.8) assert.ok(head.geometry.index.count <= 188 * 3)
@@ -210,4 +215,48 @@ test('Meridian heads keep their neck joint, actor and atlas tile across a distan
     assert.deepEqual(read(s, 1), full)
   }
   assert.equal(actors.size, 8)
+})
+
+test('a resting shield meets the step and both ends of its supporting arm follow the brace', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, false)
+  const [guards, shields, , , , steps] = group.children
+  const hands = group.getObjectByName('Via · shield hands')
+  const arms = group.getObjectByName('Via · shield arms')
+  const { position } = shields.geometry.attributes
+  const point = new T.Vector3()
+  const joint = new T.Vector3()
+  const torso = new T.Matrix4()
+  const shield = new T.Matrix4()
+  const matrix = new T.Matrix4()
+  for (const [station, from] of [
+    [90, 48],
+    [1724, 1682],
+    [6026, 5984]
+  ]) {
+    for (const calm of [true, false]) {
+      for (let s = from; s <= station; s++) {
+        draw(4.3 + s / 47, { s }, 1, calm)
+        assert.equal(guards.count, hands.count)
+        assert.equal(shields.count, arms.count)
+        guards.getMatrixAt(0, torso)
+        shields.getMatrixAt(0, shield)
+        hands.getMatrixAt(0, matrix)
+        assert.ok(matrix.equals(shield))
+        arms.getMatrixAt(0, matrix)
+        joint.set(0.133, 0.555, -0.107).applyMatrix4(shield)
+        assert.ok(joint.distanceTo(point.set(0, 1, 0).applyMatrix4(matrix)) < 0.0002)
+        joint.set(0.24, 1.39, 0).applyMatrix4(torso)
+        assert.ok(joint.distanceTo(point.set(0, 0, 0).applyMatrix4(matrix)) < 0.0002)
+        steps.getMatrixAt(1, matrix)
+        const floor = matrix.elements[13] + matrix.elements[5] / 2
+        let contact = Infinity
+        for (let k = 0; k < position.count; k++)
+          contact = Math.min(contact, point.fromBufferAttribute(position, k).applyMatrix4(shield).y - floor)
+        if (calm || s === from) assert.ok(Math.abs(contact) < 0.001, 'shield hovers ' + contact)
+        if (!calm && s === station) assert.ok(contact > 0.055)
+        assert.ok(contact >= -0.001 && contact < 0.108)
+      }
+    }
+  }
 })

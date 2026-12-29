@@ -76,6 +76,30 @@ function tailor() {
       faces.push(j, k, j + 1, k, k + 1, j + 1)
     }
   }
+  // Sweep through successive cross sections on the local limb axis.
+  // The second radius is the depth, so the palm can turn over a rim.
+  function limb(a, b, rows, n = 8, c = 0xffffff) {
+    const p = new T.Vector3(...a)
+    const dir = new T.Vector3(...b).sub(p)
+    const axis = dir.clone().normalize()
+    const side = new T.Vector3(0, 0, 1).cross(axis).normalize()
+    const depth = axis.clone().cross(side)
+    const point = new T.Vector3()
+    for (let j = 0; j < rows.length; j++) {
+      const [t, w, d, shade] = rows[j]
+      for (let i = 0; i < n; i++) {
+        const angle = i * ((2 * PI) / n)
+        point
+          .copy(p)
+          .addScaledVector(dir, t)
+          .addScaledVector(side, w * cos(angle))
+          .addScaledVector(depth, d * sin(angle))
+        const u = vertex(point.x, point.y, point.z, c, shade * (0.93 + 0.07 * sin(angle)))
+        const v = i === n - 1 ? u - n + 1 : u + 1
+        if (j) faces.push(u - n, v - n, u, v - n, v, u)
+      }
+    }
+  }
   // Pose the mesh built so far before stitching it to the fixed costume.
   function pivot(origin, angles, breadth = 1) {
     const point = new T.Vector3(),
@@ -104,7 +128,7 @@ function tailor() {
     geom.computeVertexNormals()
     return geom
   }
-  return { rings, ball, bar, pivot, finish, vertex, faces }
+  return { rings, ball, bar, limb, pivot, finish, vertex, faces }
 }
 
 function guard(braced, shortCrest) {
@@ -204,21 +228,7 @@ function guard(braced, shortCrest) {
         4
       )
     }
-    bar([x, 1.34, 0], [side * 0.301, 1.148, 0.074], 0.07, 0.048, complexions[1])
-    bar(
-      [side * 0.301, 1.148, 0.074],
-      [side * 0.343, side > 0 ? 0.98 : 1.32, 0.226],
-      0.052,
-      0.036,
-      complexions[1]
-    )
-    ball(side * 0.343, side > 0 ? 0.98 : 1.32, 0.216, 0.045, 0.059, 0.04, complexions[1], 6)
   }
-  for (let j = 0; j < 4; j++) {
-    const y = 1.29 + 0.021 * j
-    bar([-0.375, y, 0.23], [-0.319, y + 0.004, 0.248], 0.014, 0.009, complexions[1], 5)
-  }
-  bar([-0.318, 1.316, 0.238], [-0.339, 1.357, 0.255], 0.018, 0.014, complexions[1], 5)
   // Helmet brow, cheekpieces, flared neck guard and arched horsehair brush.
   rings(
     0,
@@ -263,6 +273,127 @@ function guard(braced, shortCrest) {
 
 export function legionary() {
   return blend(guard(false, false), [guard(true, false), guard(false, true)])
+}
+
+const forearm = [
+  [-0.1, 0.027, 0.031, 0.74],
+  [0.02, 0.049, 0.048, 0.86],
+  [0.2, 0.054, 0.051, 1],
+  [0.5, 0.044, 0.042, 1.04],
+  [0.82, 0.03, 0.034, 1],
+  [0.93, 0.028, 0.035, 0.88],
+  [1.06, 0.031, 0.034, 0.9]
+]
+const muscle = [
+  [0.13, 0.065, 0.061, 0.33],
+  [0.44, 0.068, 0.065, 0.6],
+  [0.64, 0.061, 0.056, 1.02],
+  [0.87, 0.05, 0.048, 0.94],
+  [1.03, 0.046, 0.047, 0.82],
+  [1.11, 0.023, 0.024, 0.79]
+]
+
+// Skin is white at rest. Instance colour comes from the corresponding
+// Meridian actor rather than the dye on the sleeve.
+export function pilumGrip() {
+  const { limb, ball, finish } = tailor()
+  const elbow = [-0.317, 1.134, 0.055]
+  limb([-0.233, 1.397, 0], elbow, muscle)
+  limb(elbow, [-0.355, 1.284, 0.211], forearm)
+  ball(-0.365, 1.32, 0.211, 0.037, 0.056, 0.034, 0xffffff)
+  for (let j = 0; j < 4; j++) {
+    const y = 1.29 + 0.021 * j
+    const x = -0.38 - 0.004 * sin(j)
+    limb(
+      [x, y, 0.218],
+      [-0.317, y + 0.009, 0.251],
+      [
+        [0, 0.011, 0.011, 0.69],
+        [0.43, 0.012, 0.013, 1.1],
+        [0.78, 0.011, 0.011, 0.96],
+        [1, 0.007, 0.007, 0.74]
+      ],
+      5
+    )
+    limb(
+      [-0.327, y + 0.008, 0.25],
+      [-0.319, y + 0.004, 0.221],
+      [
+        [0, 0.011, 0.011, 1],
+        [0.67, 0.01, 0.009, 0.87],
+        [1, 0.002, 0.002, 0.62]
+      ],
+      5
+    )
+  }
+  limb(
+    [-0.346, 1.314, 0.19],
+    [-0.332, 1.355, 0.259],
+    [
+      [0, 0.021, 0.018, 0.68],
+      [0.5, 0.019, 0.018, 1],
+      [0.8, 0.014, 0.013, 0.98],
+      [1, 0.003, 0.005, 0.73]
+    ],
+    6
+  )
+  return finish()
+}
+
+export function upperArm() {
+  const { limb, finish } = tailor()
+  limb([0, 0, 0], [0, 1, 0], muscle)
+  return finish()
+}
+
+export const elbowJoint = [0.133, 0.555, -0.107]
+export function shieldGrip() {
+  const { limb, ball, finish } = tailor()
+  const wrist = [-0.091, 0.553, -0.044]
+  limb(elbowJoint, wrist, forearm)
+  ball(...elbowJoint, 0.051, 0.049, 0.05, 0xffffff)
+  // The wrist is pronated. The ball of the hand presses against the
+  // binding, with four unequal fingers curled over the painted face.
+  ball(-0.132, 0.536, -0.015, 0.061, 0.028, 0.049, 0xffffff)
+  limb(
+    [-0.119, 0.538, -0.04],
+    [-0.197, 0.502, -0.071],
+    [
+      [0, 0.024, 0.017, 0.72],
+      [0.55, 0.014, 0.015, 0.93],
+      [0.88, 0.012, 0.012, 0.79],
+      [1, 0.003, 0.003, 0.63]
+    ],
+    6
+  )
+  for (let i = 0; i < 4; i++) {
+    const x = -0.175 + 0.021 * i
+    const knuckle = [x, 0.519, 0.029 - 0.96 * x * x]
+    const tip = x - 0.024 + 0.006 * i
+    limb(
+      [x + 0.03, 0.545, -0.017],
+      knuckle,
+      [
+        [0, 0.013, 0.012, 0.86],
+        [0.61, 0.012, 0.014, 1.1],
+        [1.12, 0.011, 0.009, 0.97]
+      ],
+      5
+    )
+    limb(
+      knuckle,
+      [tip, 0.443 + 0.006 * (i - 1) ** 2, 0.019 - 0.96 * tip * tip],
+      [
+        [-0.12, 0.011, 0.009, 0.94],
+        [0.35, 0.01, 0.012, 1.03],
+        [0.69, 0.0095, 0.01, 0.92],
+        [0.88, 0.009, 0.009, 1.05],
+        [1, 0.002, 0.003, 0.64]
+      ],
+      6
+    )
+  }
+  return finish()
 }
 
 export function scutum() {

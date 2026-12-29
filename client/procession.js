@@ -1,7 +1,18 @@
 import * as T from 'three'
-import { legionary, scutum, senator, leg, salutingArm } from './roman-costume.js'
+import {
+  legionary,
+  scutum,
+  senator,
+  leg,
+  salutingArm,
+  upperArm,
+  shieldGrip,
+  elbowJoint,
+  pilumGrip
+} from './roman-costume.js'
 import { randomSource } from './lido-batch.js'
 import { processionFaces } from './procession-faces.js'
+import { skinTones } from './faces.js'
 
 const { sin, cos } = Math
 const { smoothstep } = T.MathUtils
@@ -25,6 +36,7 @@ const ranks = [
 const wool = [0xfff9ee, 0xd2a975, 0xf9ecd4, 0xc4cfc5, 0xecba95, 0xeae4d9, 0xd18c7f, 0xffe4b8]
 const legion = [3, 2, 1, 4, 1, 3, 2, 4]
 const citizens = [0, 5, 3, 7, 2, 6, 0, 3]
+const hands = skinTones.map(tone => new T.Color(tone))
 function spectator(random, i, profile) {
   return {
     morphTargetInfluences: [Math.max(0, -profile), Math.max(0, profile)],
@@ -79,6 +91,43 @@ export function procession(group, track, software) {
   )
   const spots = []
   const portrait = processionFaces(group, pool, software)
+  const skin = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.84 })
+  const grip = pool('shield hands', shieldGrip(), 24, skin)
+  const biceps = pool('shield arms', upperArm(), 24, skin)
+  const spear = pool('spear grips', pilumGrip(), 24, skin)
+  const rim = []
+  const lip = shields.geometry.attributes.position
+  for (let i = 0; i < lip.count; i++) {
+    if (lip.getY(i) < -0.48) rim.push(new T.Vector3().fromBufferAttribute(lip, i))
+  }
+  const shoulder = new T.Vector3(),
+    limb = new T.Vector3(),
+    axis = new T.Vector3(0, 1, 0)
+  const elbow = new T.Vector3(...elbowJoint)
+  function carryShield(y, height, lift, actor, shade) {
+    // Find the lowest point *after* the torso has turned. During the
+    // salute each shield lifts from that contact on the step.
+    matrix.multiplyMatrices(root.matrix, part.matrix)
+    const m = matrix.elements
+    let bottom = Infinity
+    for (const p of rim) bottom = Math.min(bottom, p.x * m[1] + p.y * m[5] + p.z * m[9])
+    m[13] = y - bottom + height * lift
+    shields.setMatrixAt(shields.count, matrix)
+    shields.setColorAt(shields.count++, tint.setScalar(shade))
+    grip.setMatrixAt(grip.count, matrix)
+    grip.setColorAt(grip.count++, tint.multiply(hands[actor]))
+    // Anchor the forearm to the binding, then fit the upper arm between
+    // the elbow and the moving sleeve. All measurements are world space.
+    shoulder.set(0.24, 1.39, 0).applyMatrix4(root.matrix)
+    limb.copy(elbow).applyMatrix4(matrix).sub(shoulder)
+    part.position.copy(shoulder)
+    part.scale.set(height, limb.length(), height)
+    part.quaternion.setFromUnitVectors(axis, limb.normalize())
+    part.updateMatrix()
+    biceps.setMatrixAt(biceps.count, part.matrix)
+    biceps.setColorAt(biceps.count++, tint)
+    part.scale.set(1, 1, 1)
+  }
   for (const [start, side, n, spacing, civil] of ranks) {
     const random = randomSource(start * 7919 + 211)
     const face = randomSource(start * 34733)
@@ -139,7 +188,7 @@ export function procession(group, track, software) {
         part.scale.set(2.78, 0.175, spacing * 1.08)
         pose(steps, 0, 0.587, 0, 0, 0, 0, 0.79 + 0.1 * cos(s))
         part.scale.set(1, 1, 1)
-        if (ds > (compact ? 46 : 84) || (compact && (i % 2 || ds < -9))) continue
+        if (ds > (compact ? 38 : 84) || (compact && (i % 2 || ds < -9))) continue
         const { phase, height } = civil || spot
         const t = calm ? 0 : time
         const distance = ds + (civil ? civil.lead - civil.along : phase)
@@ -148,7 +197,9 @@ export function procession(group, track, software) {
         const shift = side * (civil ? civil.depth : -0.14 + 0.09 * sin(phase))
         const along = civil ? civil.along : 0.13 * cos(2 * phase)
         const brace = 0.04 * pace + 0.14 * retreat
-        const lean = civil ? -0.057 + 0.019 * pace + (0.094 + 0.036 * civil.gesture) * retreat : -0.061 + brace
+        const lean = civil
+          ? -0.057 + 0.019 * pace + (0.094 + 0.036 * civil.gesture) * retreat
+          : -0.061 + brace
         const shade = 0.8 + 0.18 * sin(phase)
         root.position.set(p.x + x * shift - z * along, p.y + 0.6745, p.z + z * shift + x * along)
         const follow = calm ? 0 : 1 - smoothstep(distance, -12, 32)
@@ -227,16 +278,11 @@ export function procession(group, track, software) {
           bearing.morphTargetInfluences[0] = 0.18 + 0.13 * sin(phase) + 0.64 * salute + 0.04 * pace
           bearing.morphTargetInfluences[1] = i === 0 ? 0 : 0.82 + 0.17 * cos(phase * 4)
           guards.setMorphAt(guards.count - 1, bearing)
-          pose(
-            shields,
-            0.318 - 0.098 * retreat,
-            0.788 + 0.061 * pace + 0.12 * retreat,
-            0.322 + 0.05 * retreat,
-            -0.08 - 0.31 * retreat,
-            0.07 * phase,
-            -brace,
-            shade
-          )
+          pose(spear, 0, 0, 0, 0, 0, 0, shade, hands[actor])
+          part.position.set(0.226 + 0.016 * sin(phase) - 0.04 * retreat, 0.54, 0.372 + 0.027 * retreat)
+          part.rotation.set(-0.088 - 0.073 * retreat, 0.053 * phase, 0.031 * sin(phase) - 0.045 * retreat)
+          part.updateMatrix()
+          carryShield(p.y + 0.6745, height, (0.078 + 0.015 * pace) * retreat, actor, shade)
         }
       }
     }
