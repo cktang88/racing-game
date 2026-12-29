@@ -191,7 +191,10 @@ export function recoveryFactors(cars, factors) {
     // A close fight at the back should not strand both drivers.
     const field = gapWeight(front - car.s, 350)
     const local = gapWeight(ahead.s - car.s, 140)
-    factors[i] = ((car.rank - 1) / (cars.length - 1)) * (0.7 * field + 0.3 * local)
+    // Fade the rank component near the leader so trading places at
+    // the front never switches a speed bonus on and off mid-pass.
+    const position = ((car.rank - 1) / (cars.length - 1)) * gapWeight(front - car.s, 50)
+    factors[i] = (80 * field + 15 * position + 5 * local) / 100
   }
   return factors
 }

@@ -23,7 +23,7 @@
 
 Steer into bends. The game estimates a racing line from the shape of the road ahead. While you turn into a corner, it can ease the turn if you’re about to cut too far inside or tighten it if you’re running wide. It leaves the steering alone when you release the controls, countersteer or choose a fork.
 
-Catch-up assistance scales with position and a weighted gap. The leader’s distance ahead counts for 70% and the gap to the next driver for 30%. This lets two trailing drivers catch up together. Assistance starts after the first 80 m. Both contributions fade to zero within 12 m. The leader contribution reaches full strength at 350 m and the next-driver contribution at 140 m. In last place, that means up to 15% more acceleration and full-throttle top speed, plus up to 12% steering correction. The leader and bots get no bonus.
+Catch-up assistance scales with position and a weighted gap. Distance behind the leader counts for 80%, position for 15% and the gap to the next driver for 5%. This lets two trailing drivers catch up together. Assistance starts after the first 80 m. The position contribution ramps up between 12 and 50 m behind the leader. Each distance contribution fades to zero within 12 m of that driver. The leader contribution reaches full strength at 350 m and the next-driver contribution at 140 m. In last place, that means up to 15% more acceleration and full-throttle top speed, plus up to 12% steering correction. The leader and bots get no bonus.
 
 On a standard controller, steer with the left stick or D-pad. Hold RT to accelerate and LT to brake. Boost with A, drift with X and use an item with B or either bumper. Start opens the race menu.
 
