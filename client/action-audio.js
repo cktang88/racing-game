@@ -1,5 +1,5 @@
 import { trackFor } from '../shared/track.js'
-import { bellStrokes, cues, driverShow, hibanaBeats, slideBeats } from './course-cues.js'
+import { bellStrokes, blastBeats, cues, driverShow, hibanaBeats, slideBeats } from './course-cues.js'
 import { sceneTime } from './scene-time.js'
 
 // Ages in scenery seconds. Wait for each fall of stone as the race advances,
@@ -8,7 +8,7 @@ const beats = {
   breach: [-0.84, -0.39, 0, 0.17, 0.42, 0.82, 1.19],
   bells: bellStrokes,
   harvest: [0.22, 0.81, 1.22, 1.48, 1.82],
-  blast: [0, 0.17, 0.51, 1.02],
+  blast: blastBeats,
   slide: slideBeats,
   // The bridge and quay fireworks share four flash times in harbour-show.
   shells: [0.43, 0.86, 1.48, 2.12],
@@ -48,8 +48,17 @@ function strike(tone, kind, n, side, site, distance) {
       tone('sine', 125 * bend, 38, 0.65, 0.26 * gain, 0.014, bank * 0.68)
       tone('noise', 4350 * bend, 1230, 0.46, 0.28 * gain, 0.079, bank, 0.035)
     }
-  } else if (kind === 'blast' || kind === 'breach') {
-    if (n === (kind === 'blast' ? 0 : 2)) {
+  } else if (kind === 'blast') {
+    // Short reports travel along the quarry shelf. The lower roll under
+    // each one is strongest beside the second or third release.
+    const range = Math.hypot(distance + n * 4, 18)
+    const bank = side * (0.27 + 11 / range)
+    const gain = Math.min(1, 81 / range) * (site === n - 1 ? 1 : 0.77)
+    tone('noise', 2870 * bend, 162, 0.4, 0.57 * gain, 0, bank)
+    tone('sine', 125 * bend, 34, 0.83, 0.28 * gain, 0.019, bank * 0.52)
+    tone('noise', 507, 87, 1.15, 0.41 * gain, 0.056, bank, 0.076)
+  } else if (kind === 'breach') {
+    if (n === 2) {
       tone('noise', 2870 * bend, 93, 0.82, 0.57, 0, pan)
       tone('sine', 128 * bend, 32, 1.19, 0.32, 0.012, pan * 0.4)
       tone('noise', 408, 71, 1.42, 0.54, 0.03, pan, 0.09)

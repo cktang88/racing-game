@@ -6,6 +6,7 @@ export const fountainStation = 2265
 export const monarchGrove = 496
 export const bellStrokes = [0.63, 0.96, 1.22, 2.14, 2.26, 2.43]
 export const slideBeats = [0.06, 0.59, 1.51, 1.83, 2.17, 2.58]
+export const blastBeats = [0, 0.17, 0.51, 1.02]
 export const cues = {
   vale: [
     ['breach', 944, 1040, 1],
