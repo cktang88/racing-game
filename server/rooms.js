@@ -81,6 +81,7 @@ function lobby(room) {
     type: 'lobby',
     code: room.code,
     quick: room.quick,
+    rematch: room.heats > 0,
     fillBots: room.fillBots,
     track: room.track,
     players: [...room.members].map(ws => ws.player),
@@ -572,7 +573,10 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
       if (data.type === 'start' && host && room.phase === 'lobby') start(room)
       if (data.type === 'again' && host && room.phase === 'done') {
         room.phase = 'lobby'
-        room.wait = room.quick ? 300 : null
+        // Matchmaking promises new entrants a specific circuit. Keep the
+        // returning group together while the host chooses the next one.
+        room.quick = false
+        room.wait = null
         room.race = null
         room.inputs = {}
         lobby(room)

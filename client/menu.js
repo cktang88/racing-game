@@ -194,8 +194,8 @@ export function lobby(room, id, selected = id) {
     <small>${models[p.model ?? p.power]}</small></button></li>`
   )
   present(`<section class="panel paddock race-room">
-    <header>${back}<h2>${room.quick ? 'Quick race' : 'Race room'}</h2></header>
-    ${circuitBar(room.track, host && !room.quick)}
+    <header>${back}<h2>${room.rematch ? 'Rematch lobby' : room.quick ? 'Quick race' : 'Race room'}</h2></header>
+    ${circuitBar(room.track, host && !room.quick, room.rematch)}
     ${room.quick ? '<h3>Starting in <span id="wait"></span> s</h3>' : `<div class="invite-row">${btn('copy', 'Code <b>' + room.code + '</b><span>Copy link</span>' + icon('copy'), 'roomcode')}${toggle}</div>`}
     <div class="entrants">
       <p>${count} / 8 · ${status}${btn('garage', icon('garage') + 'Edit car', 'edit-car')}</p>
@@ -232,7 +232,7 @@ export function results(cars, id, host, records, session, replay = false) {
       : primary('restart', 'Race again')
     : host === id
       ? primary('again', 'Rematch lobby')
-      : '<p>Waiting for <b></b> to restart</p>'
+      : '<p>Waiting for <b></b> to open the lobby</p>'
   present(`<div class="finish-layout"><section class="results">
     ${btn('home', icon('back') + (session ? 'Main menu' : 'Leave room'), 'back')}
     ${replay ? btn('replay', icon('replay') + 'Replay', 'view-replay') : ''}

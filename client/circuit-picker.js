@@ -37,12 +37,12 @@ function venue(t) {
   return `style="--ice:${t.palette[0]};--pic:url('${asset('/circuits/' + t.id + '.webp')}')"`
 }
 
-export function circuitBar(id, editable = true) {
+export function circuitBar(id, editable = true, rematch = false) {
   const track = trackFor(id)
   const tag = editable ? 'button' : 'div'
   return `<${tag} class="circuit-bar" ${venue(track)} ${editable ? 'data-act="circuits" aria-label="Choose circuit, ' + track.name + '"' : ''}>
     <span class="route">${outline(track)}</span>
-    <span><small>${editable ? 'Select circuit' : 'Circuit'}</small><strong>${track.name}</strong></span>
+    <span><small>${editable ? (rematch ? 'Change circuit' : 'Select circuit') : (rematch ? 'Next circuit' : 'Circuit')}</small><strong>${track.name}</strong></span>
     <span class="circuit-info">${lapsFor(track)} laps<br>3–6 min</span>
     ${editable ? icon('next') : ''}
   </${tag}>`
