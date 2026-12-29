@@ -255,8 +255,12 @@ test('recovery scales with rank and blended gap and never drives an idle car', (
     duel[1].s = duel[0].s - gap
     assert.ok(Math.abs(recoveryFactors(duel, [])[1] - expected) < 1e-10)
   }
-  last.bot = true
-  assert.equal(recoveryFactors(cars, factors)[7], 0)
+  // A relay can take over in any place without changing anyone's allowance.
+  const expected = [...factors]
+  for (const car of cars) {
+    car.bot = true
+    assert.deepEqual(recoveryFactors(cars, factors), expected)
+  }
   for (const model of MODELS) {
     const base = bench(model)
     const aided = { ...base }
@@ -319,10 +323,10 @@ test('line assistance eases an overshoot and helps a wide turn without touching 
   }
 })
 
-test('two drivers five metres apart can both chase a distant leader', () => {
+test('a player and a bot five metres apart can both chase a distant leader', () => {
   const leader = { ...bench(), rank: 1, s: 1500 }
   const second = { ...bench(), rank: 2, s: 1005 }
-  const third = { ...bench(), rank: 3, s: 1000 }
+  const third = { ...bench(), rank: 3, s: 1000, bot: true }
   const grid = [third, leader, second]
   assert.deepEqual(recoveryFactors(grid, []), [1, 0, 0.925])
   leader.s = 1495

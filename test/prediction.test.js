@@ -190,6 +190,30 @@ test('a remote lift, fixed Tour pace and an expiring free boost survive a compac
   }
 })
 
+test('a trailing bot gets the same recovery in a compact forecast and a server step', () => {
+  for (const difficulty of ['tour', 'legend']) {
+    const race = raceAt()
+    race.difficulty = difficulty
+    const [me, other] = race.cars
+    Object.assign(me, { rank: 1, s: 550 })
+    Object.assign(other, { rank: 2, s: 30, v: 10, bot: true, power: 'aegis' })
+    // Keep a known decision across the 50 ms between server snapshots.
+    const intent = { until: 1, route: 0, steer: 0, gas: true, partial: true, pace: rivalPace(difficulty, 1) }
+    const truth = structuredClone(race)
+    truth.cars[1].intent = intent
+    const unaided = { ...other }
+    const gas = { gas: true }
+    for (let i = 0; i < 3; i++) {
+      stepRace(truth, { local: gas })
+      predictCar(unaided, intent)
+    }
+    const start = other.v
+    racePrediction()(race, me, frameFor(race), gas, DT, 3, 3 * DT, 0)
+    close(other.v, truth.cars[1].v)
+    close(other.v - start, (unaided.v - start) * 1.15)
+  }
+})
+
 test('a forecast clears each prop once, without mutating it or leaking a clear across packets', () => {
   for (const track of Object.values(TRACKS)) {
     const race = createRace(

@@ -176,15 +176,15 @@ function gapWeight(distance, full) {
   return t * t * (3 - 2 * t)
 }
 
-// Sample unwrapped race progress before moving anyone. A finished leader's
-// camera run-out must never increase the gap for the remaining drivers.
+// Sample unwrapped race progress before moving anyone. The same rule applies
+// across driver changes. A finished leader's camera run-out cannot widen gaps.
 export function recoveryFactors(cars, factors) {
   const leader = cars.find(c => c.rank === 1)
   const front = leader?.finish != null ? trackFor(leader.track).length * lapsFor(leader.track) : leader?.s
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i]
     factors[i] = 0
-    if (car.bot || car.finish != null || car.rank <= 1 || front < 80 || cars.length < 2) continue
+    if (car.finish != null || car.rank <= 1 || front < 80 || cars.length < 2) continue
     let ahead
     for (const other of cars) if (other.rank === car.rank - 1) ahead = other
     if (!leader || !ahead) continue
