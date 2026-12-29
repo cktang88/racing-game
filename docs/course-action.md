@@ -2,6 +2,23 @@
 
 [Open the full chase gallery](racing/field/course-action.jpg) · [Real-world references](course-action-references.md) · [Roman costume studies](roman-procession.md) · [Car lighting comparisons](performance.md#car-shadows-at-reduced-resolution)
 
+## Your own pass
+
+Each player gets a separate run through the scenery. If someone reaches a bridge first, the fireworks on their screen leave yours ready to launch. The renderer and sound mixer read the same local clock. A camera cut to a rival cannot pass control of the show to their car. Race positions, collisions and ordinary engine sounds still work as usual. Choose **Settings → Motion → Reduced** to keep the walls and crowd still and silence the scripted events.
+
+The [current chase gallery](../README.md#a-lap-in-pictures) shows one highlight per circuit. These additional frames show what to look for at the next corner.
+
+| On approach | In the car |
+| --- | --- |
+| [Spire, 488 m](racing/field/spire-grove.webp) and [2,034 m](racing/field/spire-flight.webp) | Monarchs rise through sunbeams on the redwood trail. Three aircraft cross at the high bridge. Their engines pan with the planes. |
+| [Via, 2,226 m](racing/field/imperial-fountain.webp) | Alternating spouts throw water into bowls on the opposite parapet. Sunlight catches a narrow rainbow in the spray from certain angles. |
+| [Bellfort, 3,558 m](racing/field/abbey-flight.webp) | Wind carries chaff from the mill earlier in the lap. At the abbey, watch the three clappers swing as the doves lift. |
+| [Nami, 93 m](racing/field/nami-shells.webp) | Two shells bloom on the opening straight. Listen for seven separate reports on the later bridge. |
+| [Lido, 654 m](racing/field/lido-crest.webp) | The crest curls, throws spray over the wall and drains in streams. There’s a second break on the return leg. |
+| [Caldera, 2,000 m](racing/field/caldera-vent.webp) | The two flanged release valves open in succession. The wind carries the jets away from the pipe. |
+
+## Earlier camera studies
+
 ![Six rows of three chase shots, in circuit order below](racing/field/course-action.jpg)
 
 | Top to bottom | What to watch | Camera stations in metres |
@@ -13,7 +30,7 @@
 | Caldera Run | A blast lifts blocks of sandstone. The dark centre breaks up into a trail of dust. Farther up the road steam escapes from the main. | 620, 654, 2013 |
 | Costa Lido | Surf clears the breakwater, gulls lift off in front of the car and another swell hits beside the promenade. | 663, 1241, 2510 |
 
-The gallery uses the game renderer at 40 m/s. [Watch the Bellfort breach](racing/field/siege.mp4) in a short silent clip driven with simulated steering and throttle inputs. The initial high-speed recording showed the car passing the wall before impact. The incoming volley now launches earlier for a faster approach. The [cue list](../client/course-cues.js) has 21 triggers across the six circuits, including five separate breakable sections at Bellfort. Each driver sees the action on approach. Race time drives the motion and stereo sound once a sequence starts, so a stone keeps falling if you brake. The scattering debris and pedestrians are scenery. They cannot take a position away from another driver or block the track. Reduced motion keeps the walls and spectators still and silences these effects.
+The gallery uses the game renderer at 40 m/s. [Watch the Bellfort breach](racing/field/siege.mp4) in a short silent clip driven with simulated steering and throttle inputs. The initial high-speed recording showed the car passing the wall before impact. The incoming volley now launches earlier for a faster approach. The [cue list](../client/course-cues.js) includes five separate breakable sections at Bellfort. Race time drives the motion and stereo sound once a sequence starts, so a stone keeps falling if you brake. The scattering debris and pedestrians are scenery. They cannot take a position away from another driver or block the track.
 
 ## What changed after the photo review
 
@@ -28,10 +45,11 @@ The upper crop at 615 m shows [Spire's redwood branches](spire-detail.md#redwood
 Run the following from the repository root with Chromium installed. The first command makes individual frames at fixed distances. The second drives a simulated race with steering and throttle inputs. The third measures a phone-sized eight-car workload.
 
 ```sh
-TRACK=delta OUT=/tmp/rome node scripts/spire-tour.mjs 76 1712 2235 3990
+HD=1 TRACK=spire OUT=/tmp/redwoods node scripts/spire-tour.mjs 488 2034
+TRACK=delta OUT=/tmp/rome node scripts/spire-tour.mjs 76 1712 2226 3990
 FRAMES=29 OUT=/tmp/gate node scripts/course-film.mjs vale 988
 PHONE=1 STATION=550 FRAMES=14 node scripts/performance.mjs spire
-node --test test/{course-action,action-audio,car-sun,flock,harbour-show}.test.js
+node --test test/{course-action,driver-show,action-audio,car-sun,flock,harbour-show}.test.js
 ```
 
 With Chromium 156 and SwiftShader at 749 × 346, the 14-frame runs at Spire 550 m and Bellfort 2,540 m submitted medians of 377,332 and 410,987 triangles respectively. At 86 m in the Circus, a four-frame check with eight cars submitted a median of 405 draws and 468,893 triangles for the entire frame. These are software renderer measurements. They do not predict frame rates on phone hardware. The reduced-detail Roman procession uses at most six batches. A one-metre sweep of Via Imperia peaked at 40,363 procession triangles before additional rendering passes.
