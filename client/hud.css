@@ -413,10 +413,23 @@
   padding: 0 0.8em 0.06em;
   font-size: max(10px, 1.08em);
 }
+.rh-armed .rh-speed small,
 .rh-free .rh-speed small {
   visibility: hidden;
 }
 
+.rh-armed .rh-speed em[data-part="boostReady"] {
+  background: linear-gradient(103deg, transparent 5%, #4bf1ff 5% 94%, transparent 94%);
+  font-size: max(11px, 1.2em);
+  letter-spacing: 0.045em;
+  filter: drop-shadow(0 0 0.3em #00bcff99);
+}
+.rh-armed .rh-bank div {
+  background: #61f6ff;
+}
+.rh-armed .rh-meter {
+  box-shadow: 0 0 0.58em #00daff99;
+}
 .rh-braking {
   --brake-light: #ffbf2c;
   position: absolute;
@@ -535,20 +548,30 @@
 .rh-status.rh-danger {
   color: #ffb096;
 }
-.rh-status.rh-max {
-  color: #ffe15a;
-}
 .rh-status.rh-slide {
-  width: 9.4em;
+  width: 8.55em;
   text-align: center;
+  font-weight: 900;
+  font-size: 1.16em;
+  padding-block: 0.3em 0.46em;
+  background: linear-gradient(105deg, transparent 5%, #041525f5 5% 95%, transparent 95%);
+  color: #6bfbff;
+}
+.rh-status.rh-charged {
+  background: linear-gradient(105deg, transparent 5%, #4bf1ff 5% 95%, transparent 95%);
+  color: #041525;
+  text-shadow: none;
+}
+.rh-status.rh-max {
+  background: linear-gradient(105deg, transparent 5%, #ffe15a 5% 95%, transparent 95%);
 }
 .rh-status.rh-slide::before,
 .rh-status.rh-slide::after {
   content: '';
   position: absolute;
   left: 0.83em;
-  bottom: 0;
-  height: 0.16em;
+  bottom: 0.12em;
+  height: 0.23em;
   width: calc(100% - 1.66em);
   background: #ebf7ff52;
 }
@@ -845,6 +868,7 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
     --pedal: #005d77ed;
     --light: #60ecff;
   }
+  #touch[data-armed] .boost,
   #touch .boost[aria-pressed='true'] {
     --pedal: #54efff;
     --light: white;

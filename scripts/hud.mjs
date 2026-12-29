@@ -412,9 +412,9 @@ function displays() {
   hud.update(race, me, -110, true)
   if (value('status') !== 'Hold RT for speed') errors.push('grid throttle')
   hud.update(race, me, -109, true, Infinity, null, true)
-  if (value('status') !== 'X to drift') errors.push('controller drift prompt')
+  if (value('status') !== 'Turn + hold X') errors.push('controller drift prompt')
   hud.update(race, me, -105, false, Infinity, null, true)
-  const hint = matchMedia('(pointer: coarse)').matches ? 'Drift for boost' : 'Space to drift'
+  const hint = matchMedia('(pointer: coarse)').matches ? 'Turn + Drift' : 'Turn + Space'
   if (value('status') !== hint) errors.push('drift prompt')
   draw({ item: null })
   if (!el('item').hidden || document.querySelector('#touch[data-loaded]')) errors.push('empty pickup')
@@ -422,10 +422,10 @@ function displays() {
     draw({ power })
     if (value('power') !== data.name || !el('ability').querySelector('svg')) errors.push(power)
   }
-  draw({ active: false, power: 'clean', meter: 2, drifting: true, driftTime: 0.34 })
+  draw({ active: false, power: 'clean', meter: 2, drifting: true, driftTime: 0.27 })
   if (value('status') !== 'Drifting' || el('ready').style.transform !== 'scaleX(0.5)') errors.push('charge')
-  draw({ driftTime: 0.35 })
-  if (value('status') !== 'Drift charged') errors.push('release')
+  draw({ driftTime: 0.28 })
+  if (value('status') !== 'Drift ready') errors.push('release')
   const charge = () => Number(el('status').style.getPropertyValue('--charge'))
   const ready = charge()
   draw({ driftTime: 1 })
@@ -438,7 +438,7 @@ function displays() {
   if (!document.querySelector('#touch[data-loaded]')) errors.push('pickup loaded')
   hud.message('')
   draw({ item: 'shield', turbo: 2.54, drifting: true, driftTime: 0.7 })
-  if (value('status') !== 'Drift charged' || el('free').hidden || !value('free').includes('2.6 s'))
+  if (value('status') !== 'Drift ready' || el('free').hidden || !value('free').includes('2.6 s'))
     errors.push('free boost hidden while drifting')
   hud.action({ type: 'use', item: 'shield' })
   if (!value('notice').includes('Block to boost')) errors.push('shield cue')
@@ -451,6 +451,20 @@ function displays() {
   if (!value('notice').includes('Hit 2 rivals')) errors.push('multi-hit reward overwritten')
   draw({ turbo: 0, drifting: false, boost: 0, boosting: false, shield: 0 })
   if (!el('free').hidden || !value('status').startsWith('Ready at')) errors.push('spent tank')
+  draw({ boost: 16.9 })
+  if (!el('boostReady').hidden) errors.push('boost below ignition')
+  draw({ boost: 17 })
+  if (el('boostReady').hidden || !document.querySelector('#touch[data-armed]')) errors.push('boost ready')
+  for (const key of ['hit', 'braking', 'turbo', 'boosting']) {
+    draw({ [key]: 1 })
+    if (!el('boostReady').hidden) errors.push('ready during ' + key)
+    draw({ [key]: 0 })
+  }
+  for (const [v, hint] of [[10, 'Reach 58 km/h'], [50, 'Turn into bend']]) {
+    me.v = v
+    hud.update(race, me, 234, false, Infinity, null, true, true)
+    if (value('status') !== hint) errors.push('drift coaching ' + hint)
+  }
   draw({ power: 'pack', active: false })
   const idle = value('effect')
   draw({ active: true })

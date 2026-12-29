@@ -116,6 +116,7 @@ export function createHUD(root, sound, activate) {
         <div data-part="brakeCue" class="rh-braking" hidden></div>
         <b data-part="gear" aria-label="Gear"></b>
         <span data-part="speed"></span><small>km/h</small><em data-part="free" hidden></em>
+        <em data-part="boostReady" hidden>Boost ready</em>
       </div>
       <div class="rh-meter" style="--ignite:${ignition}%"><div class="rh-bank"><div data-part="bar"></div></div></div>
       <div class="rh-boost"><kbd data-part="boostKey">Shift</kbd><b data-part="boostAction">Boost</b><span data-part="energy"></span></div>
@@ -228,7 +229,7 @@ export function createHUD(root, sound, activate) {
     ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${(p.heading * 180) / Math.PI})`)
   }
 
-  function update(race, me, ticks, controller = false, remaining = Infinity, frame, gas = false) {
+  function update(race, me, ticks, controller = false, remaining = Infinity, frame, gas = false, driftRequested = false) {
     if (controllerHints !== controller) {
       controllerHints = controller
       hud.classList.toggle('rh-pad', controller)
@@ -323,6 +324,13 @@ export function createHUD(root, sound, activate) {
     }
     if (free) set(ui.free, 'Free boost ' + seconds(me.turbo))
     const low = !free && !me.boosting && me.boost < ignition
+    const ready = ticks > 0 && me.finish == null && !free && !me.boosting && !me.hit && !me.braking && me.boost >= ignition
+    if (ui.boostReady.hidden === ready) {
+      ui.boostReady.hidden = !ready
+      hud.classList.toggle('rh-armed', ready)
+      touch?.toggleAttribute('data-armed', ready)
+      if (ready) pulse(ui.boostReady, 1.16, 280)
+    }
     hud.classList.toggle('rh-low', low)
     revs.update(me, race.time, ui)
     const warning = count ? 0 : brakes.update(current, me, race.time)
@@ -345,7 +353,10 @@ export function createHUD(root, sound, activate) {
         ? 'Drifting'
         : stored >= TUNE.driftMax
           ? 'Max drift'
-          : 'Drift charged'
+          : 'Drift ready'
+    const coaching = driftRequested && !me.drifting && ticks > 0
+      ? me.braking ? 'Ease off brake' : me.v < 16 ? 'Reach 58 km/h' : 'Turn into bend'
+      : ''
     const status = me.phase
       ? 'Phase ' + seconds(me.phase)
       : me.oil
@@ -360,8 +371,8 @@ export function createHUD(root, sound, activate) {
                 : current.surface
               : me.air
                 ? 'Airborne'
-                : slide
-                  ? slide
+                : slide || coaching
+                  ? slide || coaching
                   : me.shield
                     ? 'Shield ' + seconds(me.shield)
                     : low
@@ -372,6 +383,8 @@ export function createHUD(root, sound, activate) {
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || me.muddy || me.oil))
     const showSlide = slide && status === slide
     ui.status.classList.toggle('rh-slide', !!showSlide)
+    ui.status.classList.toggle('rh-charged', !!showSlide && me.driftTime >= TUNE.driftReady)
+    if (showSlide && ui.status.textContent !== slide) pulse(ui.status, 0.92)
     ui.status.classList.toggle('rh-max', status === 'Max drift')
     if (showSlide) ui.status.style.setProperty('--charge', stored / TUNE.driftMax)
     // Use the existing status window while the grid is stationary.
@@ -385,10 +398,10 @@ export function createHUD(root, sound, activate) {
         : tapHint
           ? 'Tap Boost once'
           : controller
-            ? 'X to drift'
+            ? 'Turn + hold X'
             : touchMode.matches
-              ? 'Drift for boost'
-              : `${keys.drift} to drift`
+              ? 'Turn + Drift'
+              : `Turn + ${keys.drift}`
     set(ui.status, ticks != null && ticks < 0 ? cue : status)
     rear.update(race, me, current, frame)
     updateMap(race, me)
@@ -449,6 +462,8 @@ export function createHUD(root, sound, activate) {
     waveHits = 0
     caught = false
     ui.free.hidden = true
+    ui.boostReady.hidden = true
+    touch?.removeAttribute('data-armed')
     mapTime = -1
     revs.reset()
     brakes.reset()
@@ -458,7 +473,7 @@ export function createHUD(root, sound, activate) {
     ui.item.hidden = true
     set(ui.count, '')
     set(ui.status, '')
-    hud.classList.remove('rh-boosting', 'rh-low', 'rh-free')
+    hud.classList.remove('rh-armed', 'rh-boosting', 'rh-low', 'rh-free')
   }
   reset()
   function boostLabel(caption, toggle = false, held = false) {

@@ -700,10 +700,11 @@ const pad = createGamepad({
   vibration: () => settings.vibration && !settings.reducedMotion
 })
 
+let driftRequested = false
 function input() {
   if (me?.finish) return {}
   const held = new Set(keys.values())
-  return boost.read(
+  const controls = boost.read(
     pad.mix({
       steer: Number(held.has('right')) - Number(held.has('left')),
       gas: held.has('gas'),
@@ -712,6 +713,8 @@ function input() {
       boost: held.has('boost')
     })
   )
+  driftRequested = controls.drift
+  return controls
 }
 function press(key, down, physical, canceled) {
   if (!key) return
@@ -1129,7 +1132,7 @@ function advance(now, dt) {
   }
   race.gridTicks = ticks
   if (focus === me && !atFlag) {
-    hud.update(race, me, ticks, pad.active, remaining, solo ? null : lastFrame, ticks < 0 && input().gas)
+    hud.update(race, me, ticks, pad.active, remaining, solo ? null : lastFrame, ticks < 0 && input().gas, driftRequested)
     if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   }
   if (world.render(dt, race, focus) !== false && document.body.dataset.gridLoading) {
