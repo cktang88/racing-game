@@ -31,7 +31,10 @@ function standard(b, f, yaw, w, h) {
 }
 
 function tower(b, pos, radius, h, type, software) {
-  const n = software ? 18 : 30
+  // Keep the paired gate towers round in silhouette even on the light path.
+  const hero = radius === 7.5 || radius === 3.8
+  const n = hero ? (software ? 36 : 48) : software ? 18 : 30
+  const seed = pos[0] * 0.81 + pos[2] * 0.67
   const f = frame(pos, 0)
   // Use cumulative arc length for level courses around the whole cylinder.
   const shell = (rings, paint, finish = 'ashlar') => {
@@ -39,7 +42,17 @@ function tower(b, pos, radius, h, type, software) {
       rings.map(([y, r, q]) =>
         Array.from({ length: n + 1 }, (_, i) => {
           const a = (i * tau) / n
-          return [...f(sin(a) * r, y, cos(a) * r), (i * Math.round(radius * 1.34)) / n, y * 0.216, q]
+          // Mineral stains run vertically below the coping. Vary the UV
+          // origin between towers while keeping the final column seamless.
+          const stain = sin(a * 7 + seed) * sin(a * 5 + y * 0.14) + 0.35 * cos(13 * a - seed)
+          const wash = 0.91 + 0.11 * stain
+          return [
+            ...f(sin(a) * r, y, cos(a) * r),
+            (i * Math.round(radius * 1.34)) / n + (seed % 1),
+            y * 0.216,
+            q * wash,
+            y < 1 && finish === 'ashlar' ? 0xbaac83 : paint
+          ]
         })
       ),
       paint,
@@ -47,22 +60,27 @@ function tower(b, pos, radius, h, type, software) {
     )
   }
   const r = radius
+  // Short bridge turrets have only one storey. Their batter must end
+  // below the corbels or the return course folds back through the wall.
+  const base = Math.min(5, (h - 4) * 0.57)
   shell(
     [
-      [-43, r + 1, 0.32],
-      [0, r + 1, 0.54],
-      [5, r, 0.84],
-      [h - 6, r, 1],
-      [h - 4, r, 0.48]
+      [-43, r + 1, 0.3],
+      [0, r + 1, 0.42],
+      [base * 0.52, r + 0.48, 0.77],
+      [base, r, 0.55],
+      [base + 0.58, r, 0.85],
+      [h - 4 - Math.min(1.6, (h - 4 - base) * 0.4), r, 1],
+      [h - 4, r, 0.41]
     ],
     stone
   )
   shell(
     [
-      [4.9, r, 0.48],
-      [5.06, r + 0.18, 0.6],
-      [5.4, r + 0.18, 1],
-      [5.54, r, 1]
+      [base - 0.12, r, 0.4],
+      [base + 0.02, r + 0.2, 0.57],
+      [base + 0.22, r + 0.2, 0.92],
+      [base + 0.37, r, 1]
     ],
     chalk
   )
@@ -83,15 +101,46 @@ function tower(b, pos, radius, h, type, software) {
     const a = (tau * i) / 12
     const front = (rad, y, x = 0) => f(rad * sin(a) + x * cos(a), y, rad * cos(a) - x * sin(a))
     const yaw = -a
-    b.box(front(eave - 0.15, h - 1.79), 0.56, timber ? 0.38 : 1.47, 0.12, dark, yaw)
+    if (hero) {
+      // Splayed jambs and a stepped pointed hood. The dark throat lies
+      // behind the surround, so grazing views reveal the depth of the cut.
+      const opening = (w, y, depth, light) =>
+        [
+          [-w, -0.65],
+          [-w, 0.41],
+          [-w * 0.68, 0.61],
+          [0, 0.83],
+          [w * 0.68, 0.61],
+          [w, 0.41],
+          [w, -0.65]
+        ].map(([x, t]) => [...front(eave + depth, h - 1.8 + t * y, x), x, t, light])
+      const throat = opening(0.19, 0.93, -0.11, 0.75)
+      b.face(throat, 0x1e1920)
+      b.sheet(
+        [
+          throat,
+          opening(0.31, 1, 0.03, 0.52),
+          opening(0.43, 1.21, 0.07, 1),
+          opening(0.49, 1.25, -0.21, 0.52)
+        ],
+        chalk
+      )
+      b.box(front(eave + 0.01, h - 2.52), 1.02, 0.15, 0.42, stone, yaw, 'ashlar')
+      b.box(front(eave - 0.08, h - 2.68), 0.86, 0.17, 0.22, 0x9e805e, yaw)
+    } else b.box(front(eave - 0.15, h - 1.79), 0.56, timber ? 0.38 : 1.47, 0.12, dark, yaw)
     if (timber) {
       b.box(front(eave - 0.14, h - 1.63, 1.11), 0.21, 3.22, 0.28, oak, yaw)
       b.beam(front(r - 0.1, h - 5.6), front(eave - 0.12, h - 3.57), 0.18, 0.18, oak)
     } else {
-      b.box(front(eave - 0.15, h - 2.58), 0.8, 0.14, 0.29, sandstone, yaw)
+      if (!hero) b.box(front(eave - 0.15, h - 2.58), 0.8, 0.14, 0.29, sandstone, yaw)
       b.box(front(r + 0.13, h - 4.16), 0.48, 0.98, 0.48, sandstone, yaw)
     }
     for (let y = 8 + 2.2 * (i % 2); y < h - 6; y += 7) {
+      if (hero) {
+        b.box(front(r - 0.07, y - 0.82), 0.63, 0.18, 0.51, sandstone, yaw, 'ashlar')
+        for (const side of [-1, 1]) b.box(front(r, y, side * 0.17), 0.12, 1.48, 0.26, 0xc8ae8c, yaw, 'ashlar')
+        b.box(front(r, y + 0.79), 0.57, 0.15, 0.32, chalk, yaw, 'ashlar')
+      }
       b.box(front(r, y), 0.19, 1.39, 0.1, dark, yaw)
       if (!software) b.box(front(r, y + 0.19), 0.67, 0.14, 0.11, dark, yaw, 'trim', 118)
     }
@@ -121,6 +170,22 @@ function tower(b, pos, radius, h, type, software) {
     type === 'tile' ? 0xffd7af : 0x6380a0,
     type === 'tile' ? 'roof' : 'ashlar'
   )
+  if (hero) {
+    // Overlapping slate courses catch the rim light at the eaves.
+    for (const t of [0.08, 0.27, 0.54, 0.78]) {
+      const y = h + 1.3 + t * (top - h - 1.3)
+      const rad = (eave - 0.67) * (1 - t) + 0.14 * t
+      shell(
+        [
+          [y - 0.13, rad + 0.05, 0.34],
+          [y, rad + 0.16, 0.61],
+          [y + 0.14, rad - 0.08, 1]
+        ],
+        0x607081,
+        'trim'
+      )
+    }
+  }
   b.beam(f(0, top - 0.8), f(0, top + 2.62), 0.25, 0.05, brass)
   b.beam(f(0, top + 0.64), f(0, top + 1.11), 0.34, 0.1, brass)
   if (r > 6) {
@@ -172,6 +237,22 @@ function portal(b, track, station, secondary, software) {
         a * 0.22,
         h * 0.22
       ])
+      // Moulded archivolt and shadow beneath the outer drip course.
+      const arc = (scale, dy, d, light) =>
+        [
+          [a, y],
+          [c, t]
+        ].map(([x, level]) => [...f(scale * x, level + dy, side * d), x, level, light])
+      b.sheet([arc(1, 0, 5, 0.45), arc(1, 0, 5.18, 0.84)], sandstone)
+      b.sheet(
+        [
+          arc(1.09, 1.04, 5.18, 0.43),
+          arc(1.094, 1.08, 5.46, 0.53),
+          arc(1.11, 1.32, 5.46, 1),
+          arc(1.115, 1.4, 4.99, 0.77)
+        ],
+        chalk
+      )
       const edge = side * 5.18
       b.face(
         [f(a, y, edge), f(c, t, edge), f(c * 1.09, t + 1.04, edge), f(a * 1.09, y + 1.04, edge)],
@@ -184,16 +265,37 @@ function portal(b, track, station, secondary, software) {
     const x = i * 2.45
     block(x, h + 1.06, 4.6, 1.45, 1.57, 1.26, stone)
     block(x, h + 1.89, 4.6, 1.62, 0.17, 1.36, chalk)
+    block(x, h - 0.34, 5.14, 0.85, 0.66, 0.85, sandstone)
+    block(x, h - 0.76, 5.08, 0.57, 0.26, 0.54, chalk)
     if (Math.abs(i) >= 2) block(x, h - 1.28, 5.01, 0.24, 1.68, 0.14, dark, 'trim')
   }
   for (const side of [-1, 1]) {
     const x = side * 19.8
     block(14 * side, -6, 0, 4.4, 34, 10, stone)
+    // Stepped springers pick up the weight of the outer archivolt.
+    for (const z of [-5, 5]) {
+      block(12.69 * side, 3.73, z, 1.98, 13.8, 1.23, 0xd0b99a)
+      block(12.69 * side, 10.81, z, 2.34, 0.4, 1.58, chalk)
+      block(12.69 * side, 10.46, z, 2.12, 0.27, 1.43, sandstone)
+      block(12.69 * side, 0, z, 2.4, 4.8, 1.72, 0xae956d)
+      block(12.69 * side, 2.44, z, 2.47, 0.28, 1.79, sandstone)
+    }
     tower(b, f(x, 0, 0), 7.5, h + (secondary ? 2 : 8), secondary ? 'open' : 'cone', software)
     standard(b, frame(f(x, h + 1, 7.91), p.heading), p.heading, 3.35, 10.6)
-    // Chain stays along the two edges of the approach.
+    // Only the drawbridge uses stays. The descent has a fixed stone deck.
+    if (secondary) continue
+    // The approach turrets project inward to 12 m. Keep the stay inside
+    // that line and land it on a socket clear of the driving surface.
+    block(10.65 * side, -1.5, 26.44, 1.25, 5.32, 1.38, stone)
+    block(10.65 * side, 1.13, 26.44, 1.44, 0.26, 1.55, iron, 'trim')
+    block(11.45 * side, 15, 5.18, 0.8, 0.85, 0.48, iron, 'trim')
     for (let i = 0; i < 16; i++) {
-      const point = k => f(side * (13.29 - k * 0.12), 15 - 0.87 * k - 1.24 * sin((k * PI) / 16), 5 + k * 1.34)
+      const point = k =>
+        f(
+          side * (11.45 - k * 0.05 - 0.38 * sin((k * PI) / 16)),
+          15 - 0.87 * k - 1.24 * sin((k * PI) / 16),
+          5 + k * 1.34
+        )
       b.beam(point(i), point(i + 1), 0.12, 0.12, iron)
     }
   }
@@ -218,10 +320,25 @@ function curtain(b, a, c, h, software, step = 3.6) {
     b.sheet(
       [
         [-62, 0.38],
-        [0, 0.58],
-        [h, 0.92]
+        [0, 0.39],
+        [h * 0.56, 0.82],
+        [h, 0.62]
       ].map(([y, shade]) => [0, 1].map(t => [...p(t, y, d), t * w * 0.23, y * 0.23, shade])),
       stone,
+      'ashlar'
+    )
+  }
+  // Cap on both faces, following the slope rather than a row of
+  // level boxes. Use the same stone material as the wall beneath.
+  for (const side of [-1, 1]) {
+    b.sheet(
+      [
+        [h - 0.23, 1.23, 0.38],
+        [h - 0.14, 1.41, 0.54],
+        [h + 0.09, 1.41, 1],
+        [h + 0.11, 1.19, 1]
+      ].map(([y, d, q]) => [0, 1].map(t => [...p(t, y, side * d), t * w * 0.23, y * 0.23, q])),
+      chalk,
       'ashlar'
     )
   }
@@ -229,7 +346,11 @@ function curtain(b, a, c, h, software, step = 3.6) {
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n
     b.box(p(t, h + 0.7, 0), (w / n) * 0.57, 1.41, 2.45, stone, yaw, 'ashlar')
-    if (!software) b.box(p(t, h + 1.45, 0), (w / n) * 0.57 + 0.14, 0.16, 2.61, chalk, yaw, 'trim', 165)
+    if (!software || h < 2) b.box(p(t, h + 1.45, 0), (w / n) * 0.57 + 0.14, 0.16, 2.61, chalk, yaw, 'ashlar')
+    if (h < 2 && i % 2 === 1) {
+      b.box(p(t, h - 1, 0), 0.85, 1.94, 3.09, sandstone, yaw, 'ashlar')
+      b.box(p(t, h - 0.18, 0), 1.03, 0.17, 3.24, chalk, yaw, 'ashlar')
+    }
     if (i % 4 === 0 && h > 6) b.box(p(t, h - 3.5, 0), 1.35, 7, 3.3, sandstone, yaw, 'ashlar')
   }
 }
