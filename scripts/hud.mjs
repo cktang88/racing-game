@@ -89,7 +89,15 @@ function setup() {
   const settings = { pairDrift: true }
   hud.boostLabel(boostCaption(settings))
   const log = []
-  const lift = touchButtons($('touch'), boostCaption(settings), (...a) => log.push(a))
+  window.steering = 0
+  const lift = touchButtons(
+    $('touch'),
+    boostCaption(settings),
+    (...a) => log.push(a),
+    value => {
+      window.steering = value
+    }
+  )
   document.body.dataset.view = 'race'
   const player = { name: 'Test', id: 'id', model: 'pack', power: 'pack', color: '#ffad05' }
   tools(player, true, false, true)
@@ -232,7 +240,7 @@ function inspect(touch) {
     if (mode === 'grid' && visible('.rh-gap').length) failures.push('grid gap visible')
     if (!!visible('.rh-threat').length !== (mode === 'alert' || mode === 'dodge'))
       failures.push(mode + ' rear approach state')
-    if (visible('#touch button').length !== (touch ? 7 : 0)) failures.push(mode + ' pedal count')
+    if (visible('#touch button').length !== (touch ? 6 : 0)) failures.push(mode + ' pedal count')
     if (visible('.rh-flank').length !== (mode === 'grid' ? 0 : 2)) failures.push('blind side markers')
     if (mode === 'race' && innerWidth >= 760 && innerWidth / innerHeight >= 1.7) {
       // Projected car width scales with height on landscape screens.
@@ -464,7 +472,10 @@ function displays() {
     if (!el('boostReady').hidden) errors.push('ready during ' + key)
     draw({ [key]: 0 })
   }
-  for (const [v, hint] of [[10, 'Reach 58 km/h'], [50, 'Turn into bend']]) {
+  for (const [v, hint] of [
+    [10, 'Reach 58 km/h'],
+    [50, 'Turn into bend']
+  ]) {
     me.v = v
     hud.update(race, me, 234, false, Infinity, null, true, true)
     if (value('status') !== hint) errors.push('drift coaching ' + hint)
@@ -482,16 +493,10 @@ function displays() {
 }
 
 async function gestures(page) {
-  for (const name of ['Steer left', 'Steer right', 'Brake', 'Drift', 'Item', 'Boost + Drift']) {
+  for (const name of ['Steering joystick', 'Brake', 'Drift', 'Item', 'Boost + Drift']) {
     assert.equal(await page.getByRole('button', { name, exact: true }).count(), 1, 'control name for ' + name)
   }
   const touch = await page.context().newCDPSession(page)
-  const points = await page.locator('#touch .right, #touch .boost').evaluateAll(buttons =>
-    buttons.map((button, id) => {
-      const r = button.getBoundingClientRect()
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }
-    })
-  )
   const send = async (type, touchPoints = []) => {
     await touch.send('Input.dispatchTouchEvent', { type, touchPoints })
     // Chromium can coalesce moves and releases until the next frame.
@@ -509,100 +514,86 @@ async function gestures(page) {
         .map(([k, on]) => k + (on ? '+' : '-'))
         .sort()
     )
+  const centre = async (name, id = 1) => {
+    const r = await page.locator('#touch .' + name).boundingBox()
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }
+  }
+  const middle = await centre('stick', 0)
+  const radius = (await page.locator('#touch .stick').boundingBox()).width * 0.34
+  const at = (x, y = 0) => ({ ...middle, x: middle.x + x * radius, y: middle.y + y })
+  const steer = () => page.evaluate(() => window.steering)
+  const gas = await centre('gas')
+  const drift = await centre('drift')
+  const boost = await centre('boost')
+  const item = await centre('use')
+  const brake = await centre('brake', 0)
+
   for (const end of ['touchEnd', 'touchCancel', 'pause']) {
-    await send('touchStart', points)
-    assert.deepEqual(await down(), ['right', 'boost'])
-    assert.ok(
-      await page.evaluate(() =>
-        [...document.querySelectorAll('#touch [data-pressed]')].every(
-          el => getComputedStyle(el, '::before').backgroundColor === 'rgb(255, 255, 255)'
-        )
-      )
-    )
-    assert.deepEqual(await log(), ['boost+', 'right+'])
+    await send('touchStart', [middle, boost])
+    assert.equal(await steer(), 0)
+    await send('touchMove', [at(0.06, -16), boost])
+    assert.equal(await steer(), 0)
+    await send('touchMove', [at(0.55), boost])
+    const partial = await steer()
+    assert.ok(partial > 0.3 && partial < 0.55)
+    await send('touchMove', [at(-0.55), boost])
+    assert.ok(Math.abs((await steer()) + partial) < 0.04)
+    await send('touchMove', [at(1.8, -105), boost])
+    assert.equal(await steer(), 1)
+    assert.deepEqual(await down(), ['stick', 'boost'])
+    assert.deepEqual(await log(), ['boost+'])
+    await send('touchMove', [middle, boost])
+    assert.equal(await steer(), 0)
+    await send('touchMove', [at(-1.1), boost])
+    assert.equal(await steer(), -1)
     if (end === 'pause') await page.evaluate(() => window.raceTest.lift())
     await send(end === 'pause' ? 'touchEnd' : end)
     assert.deepEqual(await down(), [])
-    assert.deepEqual(await log(), end === 'pause' ? [] : ['boost-', 'right-'])
+    assert.equal(await steer(), 0)
+    assert.deepEqual(await log(), end === 'pause' ? [] : ['boost-'])
   }
-  // Steer across the seam with the same thumb while holding boost. The
-  // other controls must never follow the thumb onto an unrelated pedal.
-  const centre = name =>
-    page.locator('#touch .' + name).evaluate(button => {
-      const r = button.getBoundingClientRect()
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2, id: 0 }
-    })
-  const left = await centre('left')
-  const brake = await centre('brake')
-  const [right, boost] = points
-  const gas = { ...(await centre('gas')), id: 1 }
-  const drift = { ...(await centre('drift')), id: 1 }
-  const item = { ...(await centre('use')), id: 1 }
-  // Two thumbs can steer, accelerate and drift simultaneously. Returning
-  // to gas releases only the drift. Passing the item never fires it.
-  await send('touchStart', [left, gas])
-  assert.deepEqual(await log(), ['gas+', 'left+'])
-  await send('touchMove', [left, drift])
+  // One thumb can change its steering angle while the other slides from
+  // the gas to drift or boost. Crossing an unrelated item never fires it.
+  await send('touchStart', [at(-1.1), gas])
+  assert.deepEqual(await log(), ['gas+'])
+  await send('touchMove', [at(-1.1), drift])
   assert.deepEqual(await log(), ['drift+'])
-  assert.deepEqual(await down(), ['left', 'drift', 'gas'])
-  await send('touchMove', [right, item])
-  assert.deepEqual(await log(), ['right+'])
-  await send('touchMove', [right, gas])
+  assert.deepEqual(await down(), ['stick', 'drift', 'gas'])
+  await send('touchMove', [at(0.6), item])
+  assert.deepEqual(await log(), [])
+  assert.ok((await steer()) > 0.4)
+  await send('touchMove', [at(1.1), gas])
   assert.deepEqual(await log(), ['drift-'])
-  assert.deepEqual(await down(), ['right', 'gas'])
-  await send('touchMove', [right, boost])
+  await send('touchMove', [at(1.1), boost])
   assert.deepEqual(await log(), ['boost+'])
   await send('touchCancel')
-  assert.deepEqual(await log(), ['boost-', 'gas-', 'right-'])
+  assert.deepEqual(await log(), ['boost-', 'gas-'])
+  assert.equal(await steer(), 0)
   assert.deepEqual(await down(), [])
-  for (const end of ['touchEnd', 'touchCancel', 'pause']) {
-    await send('touchStart', [left, boost])
-    assert.deepEqual(await log(), ['boost+', 'left+'])
-    await send('touchMove', [right, boost])
-    assert.deepEqual(await down(), ['right', 'boost'])
-    const held = await page.evaluate(() => window.raceTest.log[0]?.[2])
-    assert.deepEqual(await log(), ['right+'])
-    await send('touchMove', [brake, boost])
-    assert.deepEqual(await log(), [])
-    await send('touchMove', [left, boost])
-    assert.deepEqual(await down(), ['left', 'boost'])
-    assert.equal(await page.evaluate(() => window.raceTest.log[0]?.[2]), held)
-    assert.deepEqual(await log(), ['left+'])
-    await send('touchMove', [right, boost])
-    assert.deepEqual(await log(), ['right+'])
-    if (end === 'pause') await page.evaluate(() => window.raceTest.lift())
-    await send(end === 'pause' ? 'touchEnd' : end)
-    assert.deepEqual(await down(), [])
-    assert.deepEqual(await log(), end === 'pause' ? [] : ['boost-', 'right-'])
-  }
-  // Crossing onto an occupied arrow leaves both presses live. Wiggles
-  // at the seam and motion onto steering from a pedal don't steer.
-  const other = { ...right, id: 2 }
-  const seam = { ...left, x: (left.x + right.x) / 2 + 3 }
+
+  // A second finger on the pad cannot steal ownership. A pedal dragged
+  // across the steering zone must also leave steering alone.
+  const left = at(-1.1),
+    other = { ...at(1.1), id: 2 }
   await send('touchStart', [left, other])
-  assert.deepEqual(await log(), ['left+', 'right+'])
-  await send('touchMove', [seam, other])
-  assert.deepEqual(await log(), [])
-  await send('touchMove', [right, other])
-  assert.deepEqual(await log(), ['right+'])
-  await send('touchEnd', [right])
-  assert.deepEqual(await down(), ['right'])
-  assert.deepEqual(await log(), ['right-'])
+  assert.equal(await steer(), -1)
+  await send('touchEnd', [other])
+  assert.equal(await steer(), -1)
   await send('touchEnd')
-  assert.deepEqual(await log(), ['right-'])
+  assert.equal(await steer(), 0)
   await send('touchStart', [brake])
   await send('touchMove', [left])
+  assert.equal(await steer(), 0)
   await send('touchEnd')
   assert.deepEqual(await log(), ['brake+', 'brake-'])
-  // Releasing a second finger on one steering pad must leave the first held.
-  await send('touchStart', [points[0], { ...points[0], x: points[0].x + 8, id: 2 }])
-  assert.deepEqual(await log(), ['right+', 'right+'])
-  await send('touchEnd', [points[0]])
-  assert.deepEqual(await down(), ['right'])
-  assert.deepEqual(await log(), ['right-'])
+  await send('touchStart', [gas, { ...gas, x: gas.x + 8, id: 2 }])
+  assert.deepEqual(await log(), ['gas+', 'gas+'])
+  await send('touchEnd', [gas])
+  assert.deepEqual(await down(), ['gas'])
+  assert.deepEqual(await log(), ['gas-'])
   await send('touchEnd')
   assert.deepEqual(await down(), [])
-  assert.deepEqual(await log(), ['right-'])
+  assert.deepEqual(await log(), ['gas-'])
 }
 
 let browser

@@ -1,5 +1,5 @@
 // A guest can miss the lobby while the host starts another heat.
-// Use the real worker, server and keyboard, shortening only the laps.
+// Use the real worker, server, joystick and keyboard, shortening only the laps.
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -59,7 +59,7 @@ try {
     executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
     args: ['--disable-gpu']
   })
-  const p = await browser.newPage()
+  const p = await browser.newPage({ hasTouch: true })
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   await p.addInitScript(() => localStorage.setItem('mute', 'yes'))
@@ -89,6 +89,25 @@ try {
   assert.equal(room.members.size, 2)
   send('start')
   await until(() => room.phase === 'racing')
+  // Follow the analog input all the way to the server, including a fast
+  // reversal and release while the previous move might still be queued.
+  const touch = await p.context().newCDPSession(p)
+  const box = await p.locator('#touch .stick').boundingBox()
+  const steer = (type, x) =>
+    touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: x == null ? [] : [{ id: 1, x: box.x + box.width * x, y: box.y + box.height / 2 }]
+    })
+  await steer('touchStart', 0.5)
+  await steer('touchMove', 0.68)
+  await until(() => room.inputs[id]?.steer > 0.2 && room.inputs[id].steer < 0.6)
+  await steer('touchMove', 0.08)
+  await until(() => room.inputs[id]?.steer === -1)
+  await steer('touchMove', 0.72)
+  await steer('touchEnd')
+  await until(() => room.inputs[id]?.steer === 0)
+  await delay(90)
+  assert.equal(room.inputs[id].steer, 0)
   for (const next of ['nami', 'caldera']) {
     if (next === 'nami') {
       await kb.press('Escape')

@@ -780,7 +780,7 @@ function input() {
   const held = new Set(keys.values())
   const controls = boost.read(
     pad.mix({
-      steer: Number(held.has('right')) - Number(held.has('left')),
+      steer: Number(held.has('right')) - Number(held.has('left')) || touchSteer,
       gas: held.has('gas'),
       brake: held.has('brake'),
       drift: held.has('drift'),
@@ -798,7 +798,26 @@ function press(key, down, physical, canceled) {
   if (canceled && key === 'boost') boost.clear(true)
   if (page === 'race') send('input', { ...input(), use: down && key === 'use', swap: down && key === 'swap' })
 }
-const releaseTouch = touchButtons($('touch'), boostCaption(settings), press)
+// Prediction and solo simulation always read the latest stick position.
+// Coalesce motion for the server. Release goes out immediately even if
+// a high-refresh display generated several moves between network ticks.
+let touchSteer = 0,
+  lastSteerSend = -Infinity,
+  steerTimer
+function publishStick() {
+  steerTimer = undefined
+  if (page !== 'race' || solo) return
+  lastSteerSend = performance.now()
+  send('input', input())
+}
+const releaseTouch = touchButtons($('touch'), boostCaption(settings), press, value => {
+  touchSteer = value
+  if (!value) clearTimeout(steerTimer)
+  else if (steerTimer != null || page !== 'race' || solo) return
+  const delay = lastSteerSend + 1000 / 30 - performance.now()
+  if (value && delay > 0) steerTimer = setTimeout(publishStick, delay)
+  else publishStick()
+})
 hud.boostLabel(boostCaption(settings), settings.tapBoost)
 function clearInputs() {
   releaseTouch()

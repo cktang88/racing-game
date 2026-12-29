@@ -119,10 +119,14 @@ try {
     verifyTrike(p.grid, guest)
   }
   const shift = a.keyboard.down('Shift')
-  const fingers = await b.locator('#touch .right, #touch .boost').evaluateAll(buttons =>
+  const fingers = await b.locator('#touch .stick, #touch .boost').evaluateAll(buttons =>
     buttons.map((button, id) => {
       const rect = button.getBoundingClientRect()
-      return { id, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+      return {
+        id,
+        x: rect.x + rect.width * (button.classList.contains('stick') ? 0.78 : 0.5),
+        y: rect.y + rect.height / 2
+      }
     })
   )
   assert.equal(fingers.length, 2)

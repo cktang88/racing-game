@@ -50,15 +50,22 @@ async function drive(width, height, touch) {
     if (!touch)
       return p.keyboard[down ? 'down' : 'up']({ gas: 'w', right: 'd', drift: 'Space', boost: 'Shift' }[key])
     const id = key === 'right' ? 1 : 2
-    const button = p.locator('#touch .' + key)
+    const button = p.locator('#touch .' + (key === 'right' ? 'stick' : key))
     const box = await button.boundingBox()
     assert.ok(box && box.width > 0 && box.height > 0, key + ' is missing')
-    const x = box.x + box.width / 2,
+    const x = box.x + box.width * (key === 'right' ? 0.78 : 0.5),
       y = box.y + box.height / 2
     assert.ok(
       await button.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x, y)), [x, y]),
       key + ' is covered'
     )
+    if (key === 'right' && down) {
+      points[id] = { x: box.x + box.width / 2, y, id }
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: Object.values(points)
+      })
+    }
     const type = down ? (points[id] ? 'touchMove' : 'touchStart') : 'touchEnd'
     const lifted = points[id]
     if (down) points[id] = { x, y, id }

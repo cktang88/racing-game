@@ -307,7 +307,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${btn('close', 'Keep racing', 'action hot')}${btn('settings', 'Settings', 'action')}${btn('leave', 'Leave race', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">
       ${['solo', 'home'].includes(document.body.dataset.view) ? primary('training', 'Start drift tutorial', 'flow') : ''}
-      <p>Hold <b data-legend="gas"></b>, <b>↑</b> or <b>RT</b> to accelerate. Release to coast. Steer through bends. <span class="touch-note">Steer with your left thumb. Hold Gas and slide onto Drift or Boost without lifting. Slide back to Gas to release. Tap Item to fire.</span> Cut inside, slipstream behind a rival, then boost past.</p>
+      <p>Hold <b data-legend="gas"></b>, <b>↑</b> or <b>RT</b> to accelerate. Release to coast. Steer through bends. <span class="touch-note">Drag the left stick to steer. Move it farther for a tighter turn. Lift to straighten. Hold Gas and slide onto Drift or Boost without lifting. Slide back to Gas to release. Tap Item to fire.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[
         ['left right', 'Steer'],
         ['gas brake', 'Full throttle / brake'],

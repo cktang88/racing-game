@@ -2,6 +2,8 @@
 // https://www.w3.org/TR/gamepad/#dfn-standard-gamepad
 // https://developer.mozilla.org/en-US/docs/Web/API/Navigator/getGamepads
 // https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator/playEffect
+import { stickAxis } from './steering-stick.js'
+
 const A = 1 << 0,
   B = 1 << 1,
   X = 1 << 2,
@@ -30,10 +32,7 @@ const DEAD = 0.16
 const STEER_STEP = 1000 / 30
 const axis = n => (Number.isFinite(n) ? Math.min(1, Math.max(-1, n)) : 0)
 
-function steering(x) {
-  const t = Math.max(0, (Math.abs(x) - DEAD) / (1 - DEAD))
-  return (Math.sign(x) * Math.round(t * (0.78 + 0.22 * t) * 64)) / 64 || 0
-}
+const steering = x => stickAxis(x, DEAD)
 
 function buttons(pad, previous) {
   let mask = 0

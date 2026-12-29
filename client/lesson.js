@@ -2,7 +2,7 @@ import { icon } from './icons.js'
 import './lesson.css'
 
 const phases = ['gas', 'steer', 'drift', 'release', 'boost']
-const pedals = { gas: 'Gas', right: 'Right', left: 'Left', drift: 'Drift', boost: 'Boost' }
+const pedals = { gas: 'Gas', right: 'Stick →', left: 'Stick ←', drift: 'Drift', boost: 'Boost' }
 const pad = { gas: 'RT', right: 'LS →', left: 'LS ←', drift: 'X', boost: 'A' }
 
 // The input list follows the order of the manoeuvre. The last key is
@@ -14,7 +14,11 @@ function prompt(state, touch, tap, paired) {
     case 'gas':
       return ['Hold the gas', 'Build speed for the first bend.', ['gas']]
     case 'steer':
-      return ['Turn ' + direction, 'Stay on the gas and hold the turn.', ['gas', direction]]
+      return [
+        'Turn ' + direction,
+        touch ? 'Hold Gas. Push the stick ' + direction + '.' : 'Stay on the gas and hold the turn.',
+        ['gas', direction]
+      ]
     case 'drift':
       return [
         'Hold Drift',
@@ -28,7 +32,7 @@ function prompt(state, touch, tap, paired) {
         paired && tap
           ? 'Straighten up and tap Boost again.'
           : touch
-            ? 'Let go of the turn. Slide back to Gas.'
+            ? 'Release the stick. Slide back to Gas.'
             : 'Let go of the turn and the drift together.',
         [direction, drift],
         true
@@ -129,7 +133,9 @@ export function createLessonOverlay() {
       for (const command of commands) {
         const key = document.createElement('kbd')
         key.textContent = bindings[command]
-        const button = touch ? document.querySelector('#touch .' + command) : null
+        const button = touch
+          ? document.querySelector('#touch .' + (command === direction ? 'stick' : command))
+          : null
         controls.push({ command, key, button, release })
         keys.append(key)
       }
