@@ -260,10 +260,10 @@ export function scutum() {
 }
 
 export function senator() {
-  const { head, rings, ball, bar, finish } = tailor()
+  const { head, rings, ball, bar, vertex, faces, finish } = tailor()
   head(0)
-  for (let i = 0; i < 21; i++) {
-    const a = (i * 2 * PI) / 21
+  for (let i = 0; i < 13; i++) {
+    const a = (i * 2 * PI) / 13
     ball(
       0.068 * sin(a),
       1.729 + 0.038 * cos(a) + 0.011 * sin(4 * a),
@@ -276,62 +276,92 @@ export function senator() {
     )
   }
   ball(0, 1.785, 0, 0.082, 0.058, 0.102, 0x756962, 10)
-  const fold = (a, j, i) => [
-    1 + 0.04 * sin(a * 7 + j * 0.27),
-    0.057 * sin(4 * a) - 0.085 * cos(a + 0.36),
-    i % 2 ? 1 : 0.65
-  ]
+  // Stitch the falling edge as one panel. The pin sits on the shoulder,
+  // then the weight of the cloth gathers towards the opposite hip.
+  const edge = (t, u) => {
+    const fall = sin(t * PI * 0.5)
+    const pleat = sin(3 * PI * u + 0.47 * t)
+    return [
+      0.212 - 0.092 * fall + (u - 0.5) * (0.12 + 0.093 * fall),
+      1.475 - 0.94 * t + (0.032 * pleat + 0.07 * (u - 1)) * t,
+      0.092 + 0.144 * (1 - (1 - t) ** 7) + 0.017 * pleat
+    ]
+  }
+  const fold = (a, j, i) => {
+    const hem = Math.max(0, 1 - 0.31 * Math.max(j - 1, 0))
+    const wrinkle = sin(a * 8 + j * 0.25) + 0.4 * cos(5 * a + j * 0.37)
+    return [
+      1 + 0.045 * wrinkle,
+      (0.032 * sin(4 * a) - 0.049 * cos(a + 0.29)) * hem,
+      0.86 + 0.12 * wrinkle + (i % 2 ? 0.04 : -0.04)
+    ]
+  }
   rings(
     0,
     0,
     [
-      [0.208, 0.288, 0.244, ivory],
-      [0.56, 0.255, 0.218, ivory],
-      [1.14, 0.206, 0.159, ivory],
-      [1.481, 0.286, 0.176, ivory],
-      [1.555, 0.085, 0.093, ivory]
+      [0.203, 0.291, 0.245, ivory, 0.56],
+      [0.222, 0.289, 0.247, ivory],
+      [0.56, 0.264, 0.221, ivory],
+      [0.95, 0.232, 0.18, ivory],
+      [1.19, 0.208, 0.158, ivory, 0.61],
+      [1.385, 0.246, 0.157, ivory],
+      [1.459, 0.246, 0.138, ivory],
+      [1.517, 0.121, 0.104, ivory],
+      [1.553, 0.073, 0.087, ivory, 0.69]
     ],
-    36,
+    32,
     fold
   )
   for (let i = 0; i < 4; i++) {
-    const y = 1.12 + i * 0.08
+    const y = 1.045 + i * 0.064
     rings(
       0,
       0,
       [
-        [y, 0.249, 0.184, i === 0 ? purple : ivory, 0.61],
-        [y + 0.055, 0.267, 0.209, i === 0 ? purple : ivory],
-        [y + 0.11, 0.248, 0.19, ivory]
+        [y, 0.24, 0.179, i === 0 ? purple : ivory, 0.43],
+        [y + 0.038, 0.268, 0.208, i === 0 ? purple : ivory],
+        [y + 0.092, 0.234, 0.181, ivory, 0.88]
       ],
-      22,
-      a => [1, 0.193 * sin(a) - 0.178 * cos(a + 0.32) ** 2, 1]
+      24,
+      a => [1, 0.208 * sin(a) - (0.232 - 0.038 * i) * cos(a + 0.26) ** 2, 1]
     )
   }
-  for (let j = 0; j < 12; j++) {
-    const point = t => [
-      t * 0.433 - 0.211,
-      1.041 + 0.403 * t - 0.046 * sin(t * PI),
-      0.108 + 0.119 * sin(PI * t)
-    ]
-    bar(point(j / 12), point((j + 1) / 12), 0.029, 0.031, purple)
+  for (let j = 0; j <= 9; j++) {
+    for (let i = 0; i <= 8; i++) {
+      const [x, y, z] = edge(j / 9, i / 8)
+      const v = vertex(x, y, z, i === 1 || i === 2 ? purple : ivory, 0.87 + 0.12 * sin(i * 1.19))
+      if (i && j) faces.push(v - 10, v - 1, v, v - 10, v, v - 9)
+    }
   }
-  bar([0.207, 1.548, 0], [0.163, 0.516, 0.205], 0.087, 0.063, ivory, 10)
-  bar([0.22, 1.545, 0.082], [0.17, 0.498, 0.27], 0.034, 0.021, purple)
-  ball(0.217, 1.469, 0.124, 0.035, 0.035, 0.013, gold)
-  bar([0.222, 1.428, 0], [0.285, 1.104, 0.081], 0.088, 0.066, ivory)
-  bar([0.285, 1.104, 0.081], [0.094, 1.232, 0.2], 0.054, 0.039, complexions[0])
-  ball(0.094, 1.232, 0.2, 0.066, 0.046, 0.047, complexions[0])
+  ball(0.202, 1.449, 0.151, 0.034, 0.034, 0.016, gold)
+  ball(0.205, 1.397, 0, 0.093, 0.081, 0.09, ivory, 6)
+  bar([0.215, 1.403, 0], [0.28, 1.104, 0.088], 0.088, 0.068, ivory)
+  ball(0.28, 1.104, 0.088, 0.067, 0.064, 0.06, ivory, 6)
+  bar([0.28, 1.104, 0.088], [0.121, 1.181, 0.26], 0.051, 0.036, complexions[0])
+  ball(0.111, 1.185, 0.26, 0.046, 0.041, 0.035, complexions[0], 6)
+  for (let j = 0; j < 4; j++) {
+    const y = 1.158 + 0.019 * j
+    bar([0.114, y, 0.276], [0.048 - 0.007 * j, y + 0.011, 0.262], 0.015, 0.008, complexions[0], 5)
+  }
+  bar([0.133, 1.197, 0.26], [0.096, 1.236, 0.273], 0.02, 0.013, complexions[0], 5)
   return finish()
 }
 
 export function salutingArm() {
   const { bar, ball, finish } = tailor()
+  ball(0, 0, 0, 0.095, 0.083, 0.094, ivory, 6)
   bar([0, 0, 0], [-0.29, 0.05, 0.061], 0.096, 0.079, ivory)
   ball(-0.29, 0.05, 0.061, 0.065, 0.074, 0.069, ivory)
   bar([-0.29, 0.05, 0.061], [-0.31, 0.304, 0.134], 0.055, 0.036, complexions[0])
-  ball(-0.31, 0.344, 0.141, 0.049, 0.081, 0.031, complexions[0])
-  ball(-0.27, 0.351, 0.153, 0.019, 0.042, 0.019, complexions[0])
+  ball(-0.31, 0.335, 0.141, 0.046, 0.064, 0.029, complexions[0])
+  ball(-0.267, 0.352, 0.16, 0.018, 0.043, 0.016, complexions[0], 6)
+  for (let i = 0; i < 4; i++) {
+    const d = i - 1.5
+    const x = -0.312 + 0.018 * d
+    const h = 0.447 - 0.007 * (i - 2) ** 2
+    bar([x, 0.358, 0.14], [x + 0.009 * d, h, 0.151], 0.012, 0.006, complexions[0], 5)
+  }
   return finish()
 }
 
