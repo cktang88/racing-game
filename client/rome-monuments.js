@@ -670,6 +670,61 @@ function* triumph(b, track) {
   }
 }
 
+function templeSteps(b, f, box) {
+  // Continue the podium into a paved forecourt. Keep the dark contact
+  // line on each riser visible from the side, below the projecting lip.
+  box(0, -2.96, 41.8, 55.6, 6.04, 23.2, 0xd9be99)
+  const width = 20.85
+  for (let i = 0; i < 15; i++) {
+    const z = 30.6 + i * 0.8
+    const y = 5.115 - i * 0.337
+    const step = (dy, dz) => sides.map(d => f(d * width, y + dy, z + dz))
+    const [a, c] = step(-0.337, 0)
+    const [l, r] = step(-0.073, 0)
+    const [u, v] = step(0, 0.043)
+    b.face([a, c, r, l], 0xd0ad90, 'carving', null, 0.28, 0.84)
+    b.face([l, r, v, u], limestone, 'carving', null, 0.64, 1)
+    const [back, edge] = step(0, i ? -0.8 : -0.03)
+    b.face([u, v, edge, back], travertine, 'ashlar', null, 1, 0.4)
+  }
+  for (const side of sides) {
+    // Sloping cheek walls terminate in square pedestals.
+    const pier = (u, y, z) => f((22 + u) * side, y, z)
+    for (const k of sides) {
+      const x = 1.2 * k
+      b.face(
+        [pier(x, 0, 30.2), pier(x, 0, 43.1), pier(x, 0.83, 43.1), pier(x, 6.21, 30.2)],
+        travertine,
+        'ashlar',
+        null,
+        0.42,
+        0.85
+      )
+      b.face(
+        [pier(x, 0.77, 43.1), pier(x, 6.15, 30.2), pier(1.38 * k, 6.4, 30.2), pier(1.38 * k, 1.02, 43.1)],
+        limestone,
+        'carving',
+        null,
+        0.61,
+        1
+      )
+    }
+    b.face(
+      [pier(-1.38, 1.02, 43.1), pier(1.38, 1.02, 43.1), pier(1.38, 6.4, 30.2), pier(-1.38, 6.4, 30.2)],
+      limestone,
+      'carving'
+    )
+    for (const [z, y] of [
+      [30.14, 7.18],
+      [43.22, 2.13]
+    ]) {
+      box(side * 22, y / 2, z, 2.98, y, 2.94, travertine)
+      box(side * 22, y - 0.51, z, 3.1, 0.16, 3.07, 0x986e52, 'carving')
+      box(side * 22, y - 0.13, z, 3.38, 0.37, 3.35, limestone, 'carving')
+    }
+  }
+}
+
 function* temple(b, track) {
   const p = track.sample(4100, 65)
   const yaw = p.heading + PI / 2
@@ -686,7 +741,7 @@ function* temple(b, track) {
     column(b, f, yaw, x, 5, z, 25, 1.67, true, true)
   }
   box(0, -8, 0, 55, 24, 61, travertine)
-  for (let i = 0; i < 8; i++) box(0, 4.15 - i * 0.61, 29 + i * 1.45, 46, 0.67, 3.32, limestone)
+  templeSteps(b, f, box)
   box(0, 4.51, 0, 55.6, 1.21, 61.14, limestone)
   box(0, 17.42, -4, 35, 24.82, 32, 0xcf996a, 'masonry')
   box(0, 14, 12.26, 12, 18, 0.6, iron, 'trim')
