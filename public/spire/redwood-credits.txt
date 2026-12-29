@@ -3,4 +3,11 @@ Metasequoia Bark by Charlotte Baglioni, Poly Haven, CC0 1.0
 https://polyhaven.com/a/metasequoia_bark
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Albedo and OpenGL normal maps resized to 512 px and encoded as WebP.
+Source JPEGs
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metasequoia_bark/metasequoia_bark_diff_1k.jpg
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metasequoia_bark/metasequoia_bark_ao_1k.jpg
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metasequoia_bark/metasequoia_bark_disp_1k.jpg
+https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metasequoia_bark/metasequoia_bark_nor_gl_1k.jpg
+
+Colour, ambient occlusion, displacement and OpenGL normals combined
+into a 512 px WebP pair. Rebuild with scripts/bake-redwood.py.
