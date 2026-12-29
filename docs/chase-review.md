@@ -32,6 +32,18 @@ The temple at 2,980 m almost disappears in haze. At 4,040 m the driver sees rows
 
 The fifteen views used 176–303 draws per frame. The starting straight at 10 m had the most draws and the summit at 4,040 m the most triangles (564,365). The stand geometry and crowd make the start a good candidate for a separate frame-time test.
 
+## Bellfort Vale
+
+[Siege paintings, trebuchet and Sainte-Chapelle references](racing/tour/vale-sources.md)
+
+[![Bellfort’s siege encampment, castle and abbey at twelve camera stations](racing/tour/vale-after.jpg)](racing/tour/vale-after.jpg)
+
+**Bellfort Vale · B−.** At 670 m the opposing camp colours help separate the two sides of the road. At 770 m the long arm and timber braces are legible against the sky, much like the Castelnaud photograph. The fire above the gate is easiest to see at 831 m. The identical smoke plumes and empty camp stand out in a still image. The market has very little sign of the siege.
+
+At 3,510 m the top of the rose window is already above the frame. The ribbed ceiling and both banks of glass frame the racing line from 3,555 m. The repeated flat colours are much simpler than the illustrated windows at Sainte-Chapelle. At 3,690 m there is a clear sightline past the breakable panel to the left turn at the exit.
+
+The twelve frames used 97–166 draws. The 1,395 m gate exit submitted 660,587 triangles. These snapshots cannot show the timing of the volleys.
+
 ## Repeat the review
 
 Run from the repository root with Chromium installed. Set `CHROMIUM` to its executable path if needed. Each command writes individual frames, a contact sheet and the corresponding list of photo sources. The last example selects only the three stations named on the command line.
@@ -39,6 +51,6 @@ Run from the repository root with Chromium installed. Set `CHROMIUM` to its exec
 ```sh
 OUT=/tmp/pass node scripts/spire-tour.mjs
 TRACK=delta OUT=/tmp/rome node scripts/spire-tour.mjs
-TRACK=vale OUT=/tmp/bellfort node scripts/spire-tour.mjs
+TRACK=vale OUT=/tmp/bellfort node scripts/spire-tour.mjs 670 770 831 924 1040 1395 3510 3555 3590 3630 3690 3730
 OUT=/tmp/coast node scripts/spire-tour.mjs 2415 2480 3160
 ```

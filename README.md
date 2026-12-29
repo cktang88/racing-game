@@ -21,7 +21,7 @@ Open [localhost:3000](http://localhost:3000). For your first race, choose **Sing
 
 **Updating an older copy**
 
-Open Settings to see the eight-character build ID. The three short circuits run four laps, Spire Pass and Bellfort Vale run three and Delta Crown runs two. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
+Open Settings to see the eight-character build ID. The three short circuits run four laps, Spire Pass and Bellfort Vale run three and Via Imperia runs two. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
 
 For a private race, choose **Multiplayer → Create room** and share the five-character code with friends on the [same server](#race-with-friends). Choose **Edit car** to change your model, power, paint or parts without leaving the room. Changes sync as you edit. Select **Back to room** to return to the grid. Before starting, the host can switch **Bots** off beside the room code to race with just the invited players. The choice carries over to rematches. **Quick race** waits up to five seconds and fills open seats with bots.
 
@@ -52,7 +52,7 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 
 ## Circuits
 
-[Compare nine scenery close-ups and photo studies](docs/close-ups.md) · [Delta Crown balance retest](docs/delta-balance.md)
+[Compare scenery close-ups and photo studies](docs/close-ups.md) · [Chase camera gallery](docs/chase-review.md) · [Via Imperia balance retest](docs/delta-balance.md)
 
 | Circuit | Laps × length | Ramps | Boost strips | Shortcuts in race order |
 | --- | ---: | ---: | ---: | --- |
@@ -60,17 +60,17 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 | [Caldera Run](docs/caldera.md) | 4 × 2.91 km | 10 | 13 | Red Vein Mine → · ← Eagle Ridge · Firebreak → |
 | [Nami Crossing](docs/nami.md) | 4 × 2.94 km | 8 | 14 | Container Row → · ← Skyway · ← Slipway |
 | [Spire Pass](docs/circuit-studies.md#spire-pass) | 3 × 4.215 km | 12 | 18 | Fir Hollow → · Raptor → · ← Ice Chute |
-| [Delta Crown](docs/circuit-studies.md#delta-crown) | 2 × 5.528 km | 15 | 25 | ← Gull Arch · Low Tide → · ← Spillway |
+| [Via Imperia](docs/via-imperia.md) | 2 × 6.110 km | 17 | 27 | ← Lion Gate · Cistern → · Appian Way → |
 | [Bellfort Vale](docs/bellfort.md) | 3 × 4.070 km | 13 | 19 | Guild Row → · Millrace → · Belfry → |
 
 [![Bellfort Vale, inside the gatehouse](public/circuits/vale.webp)](docs/bellfort.md)
 
-**Bellfort Vale** climbs through a fortified market town in southern France. Watch for the turning windmill before the farm bend. Pass the first wagon on the left and the last one on the right. [Track guide and chase footage](docs/bellfort.md) · [Six-circuit visual review](docs/visual-critique.md)
+**Bellfort Vale** climbs through a fortified market town in southern France. Race under trebuchet fire and through a vaulted abbey. Pass the first wagon on the left and the last one on the right. [Track guide and chase footage](docs/bellfort.md) · [Six-circuit visual review](docs/visual-critique.md)
 
-| Spire Pass | Delta Crown |
+| Spire Pass | Via Imperia |
 | :---: | :---: |
-| ![Spire Pass on the mountain crossing](public/circuits/spire.webp) | ![Delta Crown above the tidal islands](public/circuits/delta.webp) |
-| Watch the road double back overhead, then climb 134 m to take the high line. | Climb past the turbines and dive into the locks. Watch the amber lights for moving gates. |
+| ![Spire Pass above the ocean at sunset](public/circuits/spire.webp) | ![Via Imperia inside the Circus Maximus](public/circuits/delta.webp) |
+| Climb through redwoods onto the sunset coast, then slide through 450 m of loose dirt. | Race on basalt past Augustus, launch from the aqueduct and finish in the Circus Maximus. |
 
 | Caldera Run | Nami Crossing |
 | :---: | :---: |

@@ -217,3 +217,9 @@ Run `node scripts/bake-distance.mjs` to produce both files. Every single index f
 After the first Vespro body change the two files totalled 339,255 bytes. Across the three test scenes the player car added 6,504 triangles and zero draw calls. The 658 × 394 software run submitted 231, 256 and 239 calls per frame. Median submission times were 12.0, 14.3 and 15.0 ms. The shared SwiftShader adapter took 526–1,306 ms to finish a frame. Use the native GPU run for frame-rate comparisons.
 
 Nine shared-CPU simulation cases used 22.34–47.45 μs per tick. The prediction test took 93.3–102.1 μs per frame. Three loopback runs with eight clients averaged 50.0–50.2 ms between updates, with 95th percentiles of 56.5–60.3 ms. The 99th percentile reached 98.6 ms in the busiest run. These were concurrent with other QA and do not measure internet latency.
+
+## Interacting with the garage during loading
+
+Run `RACE_URL=http://127.0.0.1:3891 node scripts/responsive.mjs` against a production server at that address. The test opens the garage, opens model selection and selects three different cars while sampling keyboard input. The preview worker builds cars away from the UI thread. Scene construction yields between batches, GPU work waits for the previous upload and menu rendering backs off during active input.
+
+In a 960 × 540 headless Chromium software-rendering run, 95th percentile key delay during interaction dropped from 4,084 to 288 ms and the peak from 4,833 to 384 ms. The revised run captured 35 samples and completed all five actions. A 533 ms main-thread task still occurred. This measures input latency on one machine. Rendering the next frame and finishing the initial load can each take longer.

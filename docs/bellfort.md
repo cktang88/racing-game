@@ -1,6 +1,8 @@
 # Bellfort Vale · Occitania, 1380
 
-Three laps of 4,069.5 m wind from the market to the high keep and back through the wheat fields. A full lap offers 13 ramps, 19 boost strips and ten pickup rows. Ten scripted races with all five cars averaged 3m 17s. See the [driving trials](track-judge.md) for the control methods and finishing order.
+Three laps of 4,069.5 m wind from the market to the high keep and back through the wheat fields. A full lap offers 13 ramps, 19 boost strips and ten pickup rows. [Siege and abbey studies](racing/tour/vale-sources.md) · [Chase gallery](chase-review.md#bellfort-vale)
+
+In an earlier build, ten scripted races with all five cars averaged 3m 17s. See the [driving trials](track-judge.md) for the control methods and finishing order.
 
 | Gatehouse · 999 m | Mill · 2,192 m |
 | --- | --- |
@@ -12,7 +14,7 @@ Three laps of 4,069.5 m wind from the market to the high keep and back through t
 
 - **Guild Row, 196–435 m.** Move right before the first fork. The lane dips four metres below the main route. Watch for merging traffic as the houses open up.
 - **Millrace, 1,820–2,070 m.** The right fork drops six metres. Watch the mill sails for the next bend. The ramp is on the right, with a broad dirt shoulder inside the turn. Keep left as the hay cart rolls across the right lane at 2,580 m.
-- **Belfry, 3,350–3,570 m.** Take the raised right fork before the last market turn. The second wagon moves on the left at 3,870 m. Hold the right half of the road to pass it cleanly.
+- **Belfry, 3,350–3,570 m.** Take the raised right fork before the last market turn. Follow the stained-glass arcade from 3,580 to 3,712 m. The second wagon moves on the left at 3,898 m. Hold the right half of the road to pass it cleanly.
 
 ## Camera tests
 
