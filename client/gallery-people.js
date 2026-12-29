@@ -275,7 +275,9 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
     const offset = mesh.count
     for (let i = 0; i < 4; i++) {
       const p = corners[i]
-      const st = segment >= 0 ? uv(3, (segment + (i === 0 || i === 3 ? 0 : 1)) / 4, i < 2 ? 1 : 0) : plain
+      const t = (segment + (i === 0 || i === 3 ? 0 : 1)) / 4
+      const st =
+        segment < 0 ? plain : palette ? uv(1, 0.37 + t * 0.26, i < 2 ? 1 : 0) : uv(3, t, i < 2 ? 1 : 0)
       point(...apply(rig[0], matrixSize, ...p), ...apply(rig[1], matrixSize, ...p), tone, 1, st)
     }
     for (const target of [near, middle, far]) surface([0, 1, 2, 0, 2, 3], offset, mirror, target)
@@ -296,17 +298,24 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
     panel(-0.026, 0.055, 0.009, 0.013, 0.015, grey)
     return
   }
-  const pole = glow ? new T.Color(pick(team)).multiplyScalar(4) : grey
+  const pole = glow ? new T.Color(pick(team)).multiplyScalar(4) : palette ? under : grey
   const edge = (j, y) => [0.011 * sin(PI * j * 0.5), y, 0.011 * cos(PI * j * 0.5)]
   for (let i = 0; i < 4; i++) {
     const high = glow ? 0.45 : 0.62
     quad([edge(i, -0.08), edge(i + 1, -0.08), edge(i + 1, high), edge(i, high)], pole)
   }
   if (glow) return
-  const flag = palette ? new T.Color(pick(palette)) : rand() < 0.37 ? white : new T.Color(pick(team))
-  const tip = (j, h) => [j * 0.095, h - 0.013 * j, 0.036 * sin(j * 1.62 + phase)]
+  // The raised hand is on negative X in bind space. Fly the cloth
+  // outward into the space at the edge of this supporter's group.
+  const flag = palette || rand() < 0.37 ? white : new T.Color(pick(team))
+  const tip = (j, h) => [-j * 0.095, h - 0.013 * j, 0.036 * (sin(j * 1.62 + phase) - sin(phase))]
   for (let k = 0; k < 4; k++)
     quad([tip(k, 0.36), tip(k + 1, 0.36), tip(k + 1, 0.61), tip(k, 0.61)], flag, flag === white ? k : -1)
+  if (palette) {
+    const gold = new T.Color(0xcf9f47)
+    quad([tip(4, 0.36), tip(5.18, 0.36), tip(4.88, 0.4), tip(4, 0.485)], gold)
+    quad([tip(4, 0.485), tip(4.88, 0.57), tip(5.18, 0.61), tip(4, 0.61)], gold)
+  }
 }
 
 export function* crowdSteps(stand, id, material, cast) {

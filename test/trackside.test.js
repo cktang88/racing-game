@@ -114,6 +114,8 @@ test('small groups leave room for the stairs, paired conversations and viewing t
         )
         const neighbours = row.filter(p => ['talk', 'listen'].includes(p.pose))
         assert.equal(neighbours.length, 2)
+        assert.equal(row.filter(p => p.pose === 'flag').length, 1)
+        assert.ok(row.every((p, i) => p.pose === 'watch' || row[i - 1]?.pose !== p.pose))
         assert.ok(neighbours[0].gaze > 1 && neighbours[1].gaze < -1)
         assert.ok(row.every(p => ['talk', 'listen'].includes(p.pose) || p.gaze * side > 0))
         if (period) assert.ok(row.every(p => p.pose !== 'phone'))
