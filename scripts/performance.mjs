@@ -8,6 +8,10 @@ const server = previewServer()
 const samples = Number(process.env.FRAMES || 12)
 assert(Number.isInteger(samples) && samples >= 3)
 const software = process.env.NATIVE !== '1'
+// PHONE=1 STATION=2540 FRAMES=24 node scripts/performance.mjs vale
+const phone = process.env.PHONE === '1'
+const station = process.env.STATION == null ? null : Number(process.env.STATION)
+assert(station == null || (Number.isFinite(station) && station >= 0))
 const circuits = process.argv.length > 2 ? process.argv.slice(2) : ['lido', 'caldera', 'nami']
 function median(a) {
   const values = a.toSorted((a, b) => a - b)
@@ -28,13 +32,21 @@ try {
   }
   for (const id of circuits) {
     const errors = []
-    const page = await browser.newPage({ viewport: { width: 1024, height: 614 } })
+    const page = await browser.newPage(phone
+      ? { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+      : { viewport: { width: 1024, height: 614 } })
     page.on('pageerror', err => errors.push(err.message))
     page.on('console', m => {
       if (m.type() === 'error') errors.push(m.text())
     })
     await page.goto('http://127.0.0.1:' + server.address().port)
-    const info = await page.evaluate(async id => {
+    const info = await page.evaluate(async ({ id, station, phone }) => {
+      if (phone) {
+        const meta = document.createElement('meta')
+        meta.name = 'viewport'
+        meta.content = 'width=device-width,initial-scale=1'
+        document.head.appendChild(meta)
+      }
       const { createWorld } = await import('/client/world.js')
       const { createRace } = await import('/shared/sim.js')
       const driver = { name: 'Lido', id: 'id', track: id, model: 'pack', power: 'pack' }
@@ -47,7 +59,7 @@ try {
       const debug = gl.getExtension('WEBGL_debug_renderer_info')
       const pixel = new Uint8Array(4)
       const next = () => new Promise(resolve => requestAnimationFrame(resolve))
-      const grid = race.pickups[0].s - 20
+      const grid = station ?? (race.pickups[0].s - 20)
       window.sample = async n => {
         const frames = []
         for (let i = 0; i < n; i++) {
@@ -68,11 +80,14 @@ try {
       }
       await window.sample(4)
       return {
+        station: grid,
+        viewport: [innerWidth, innerHeight],
+        cars: race.cars.length,
         driver: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : 'masked',
         software: world.software,
         size: [canvas.width, canvas.height]
       }
-    }, id)
+    }, { id, station, phone })
     if (software) assert(info.software, 'The software run must use a software driver')
     const c0 = await cpu()
     const frames = await page.evaluate(n => window.sample(n), samples)

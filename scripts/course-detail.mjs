@@ -6,12 +6,19 @@ import { previewServer } from './render-server.mjs'
 
 // [subject, camera station, lane, height, target station, lane, height, vertical FOV]
 const views = {
+  lido: [
+    ['grove', 610, 3, 2, 637, 17, 4, 28]
+  ],
   spire: [
+    ['wood', 550, -4, 2.4, 582, -18, 7, 31],
     ['fir', 51, 5, 2.1, 96, 23, 6, 29],
     ['bridge', 1954, -3, 2.3, 2000, 0, 14, 38],
     ['pass', 2680, -3, 3, 2740, -14, 9, 34]
   ],
   vale: [
+    ['fruit', 2579, 4, 2, 2607, 17, 2.4, 20],
+    ['oak', 2540, -4, 2, 2590, -45, 5, 23],
+    ['gate', 945, 0, 2.7, 995, 0, 10, 25],
     ['setts', 3596, -2, 1.38, 3599, -1.7, 0, 39],
     ['glass', 3596, 2, 3, 3607, 11, 5, 49],
     ['market', 3834, 3, 2.5, 3860, 14, 5, 26],
@@ -19,6 +26,9 @@ const views = {
     ['keep', 1000, 4, 2.6, 1040, 13, 15, 34]
   ],
   delta: [
+    ['appia', 3400, -3, 2, 3445, -15, 6, 27],
+    ['verge', 3400, 4, 2, 3430, 20, 5, 25],
+    ['pines', 550, 4, 2.6, 594, 17, 7, 29],
     ['basalt', 540, -1.4, 1.38, 543, -1.5, 0, 39],
     ['spill', 6006, 1.2, 2.7, 6011, 0, 0, 48],
     ['arena', 1340, -4, 3, 1410, -76, 23, 36],
@@ -84,7 +94,7 @@ try {
       }
     }, [id, !!process.env.LIGHT])
     for (const pose of views[id]) {
-      if (process.env.SUBJECT && pose[0] !== process.env.SUBJECT) continue
+      if (process.env.SUBJECT && !process.env.SUBJECT.split(',').includes(pose[0])) continue
       const [data, calls, triangles] = await page.evaluate(p => window.capture(p), pose)
       if (errors.length) throw new Error(errors.join('\n'))
       await writeFile(out + '/' + id + '-' + pose[0] + '.jpg', Buffer.from(data, 'base64'))
