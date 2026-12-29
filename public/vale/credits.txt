@@ -1,0 +1,10 @@
+Bellfort Vale
+Limestone render, limestone.webp and limestone-normal.webp
+Charlotte Baglioni, Plaster Stone Wall 01
+https://polyhaven.com/a/plaster_stone_wall_01
+CC0 1.0 Universal, https://polyhaven.com/license
+Source maps from Poly Haven at 1K. Diffuse resized to 768², OpenGL normal
+resized to 512². Both encoded as WebP for use with the Three.js renderer.
+
+The shared ashlar, foliage, roof tiles and field scans are credited in
+/lido/credits.txt.

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { hamlet, villageBatch } from './hamlet.js'
 import { citadel } from './citadel.js'
 import { courseTextures } from './textures.js'
+import { roadVisibility } from './road-culling.js'
 import { randomSource } from './lido-batch.js'
 
 const { sin, cos, min, max, floor, hypot } = Math
@@ -53,25 +54,59 @@ export function* valeGround(group, track, software) {
     indices = [],
     shades = []
   const shadow = new Float32Array(position.count)
+  const branches = []
+  const rows = []
+  const growth = randomSource(6218)
   function crown(x, y, z, size, tile, near) {
-    const u = tile * 0.25 + 0.003,
-      v = 0.754,
-      tilt = rand() * 3
-    // Stagger the crown lobes so their centres don't meet at one seam.
-    const planes = near ? 3 : 2
-    for (let n = 0; n < planes; n++) {
-      const i = positions.length / 3,
-        a = tilt + (n * Math.PI) / planes
-      const dx = cos(a) * size * 0.5,
-        dz = sin(a) * size * 0.5
-      const cx = x + (near ? dz * 0.36 : 0)
-      const cz = z - (near ? dx * 0.36 : 0)
-      const top = y + size * (near ? 0.91 + 0.085 * cos(3 * n + tilt) : 1)
-      positions.push(cx - dx, y, cz - dz, cx + dx, y, cz + dz, cx + dx, top, cz + dz, cx - dx, top, cz - dz)
-      tex.push(u, v, u + 0.244, v, u + 0.244, v + 0.242, u, v + 0.242)
-      indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
-      shades.push(0.18, 0.21, 0.16, 0.18, 0.21, 0.16, 0.91, 0.95, 0.7, 0.91, 0.95, 0.7)
+    const tilt = rand() * 3
+    const reach = size * (0.84 + growth() * 0.46)
+    const hue = 0.72 + growth() * 0.34
+    function leaf(a, cx, base, cz, width, height, species, energy) {
+      const u = species * 0.25 + 0.003,
+        v = 0.754
+      const dx = cos(a) * width * 0.5,
+        dz = sin(a) * width * 0.5
+      const first = positions.length / 3
+      const steps = near ? 2 : 1
+      for (let q = 0; q <= steps; q++) {
+        const t = q / steps,
+          across = 2 * t - 1
+        // Curve each leafy bough independently. Its sunward end is
+        // lighter, with dark occluded inner leaves around the fork.
+        const bend = 0.44 * (1 - across * across)
+        const xx = cx + dx * across + dz * bend,
+          zz = cz + dz * across - dx * bend
+        const c = hue * energy * (1 - 0.21 * across * cos(a - 0.89))
+        positions.push(xx, base, zz, xx - dz * 0.24, base + height, zz + dx * 0.24)
+        tex.push(u + 0.244 * t, v, u + 0.244 * t, v + 0.242)
+        shades.push(0.12 * c, 0.15 * c, 0.15 * c, 0.96 * c, c, 0.77 * c)
+        if (q) {
+          const i = first + 2 * q
+          indices.push(i - 2, i, i + 1, i - 2, i + 1, i - 1)
+        }
+      }
     }
+    if (!near) {
+      for (let n = 0; n < 2; n++)
+        leaf(tilt + (n * Math.PI) / 2, x, y - size * 0.18, z, reach, size * 0.92, tile, 0.88)
+      return
+    }
+    // The downy oak has a low fork and a broad crown with slivers
+    // of sky between its drooping outer limbs.
+    const fork = [x + size * 0.057 * cos(tilt), y + size * 0.34, z + size * 0.057 * sin(tilt)]
+    branches.push([[x, y - size * 0.19, z], fork, size * 0.045, size * 0.024])
+    for (let n = 0; n < 5; n++) {
+      const a = tilt + n * 2.39996
+      const radius = reach * (0.16 + growth() * 0.15)
+      const cx = x + radius * cos(a),
+        cz = z + radius * sin(a)
+      const base = y + size * (0.19 + growth() * 0.18)
+      const light = 0.73 - 0.25 * cos(a - 0.89)
+      leaf(a + Math.PI / 2, cx, base, cz, reach * 0.64, size * (0.44 + growth() * 0.22), tile, light)
+      if (n < 3) branches.push([fork, [cx, base + 0.18 * size, cz], size * 0.024, size * 0.007])
+    }
+    for (let k = 0; k < 2; k++)
+      leaf(tilt + (k * Math.PI) / 2, x, y + size * 0.49, z, reach * 0.64, size * 0.53, tile, 1.05)
   }
   for (let j = 0; j < nz; j++) {
     for (let i = j * nx; i < (j + 1) * nx; i++) {
@@ -93,6 +128,8 @@ export function* valeGround(group, track, software) {
       const base =
         12 +
         ridge +
+        T.MathUtils.smoothstep(d, 22, 50) *
+          (4.3 * sin(x * 0.076 + z * 0.08) + 2.7 * sin(z * 0.21 - x * 0.086) + 1.6 * sin(z * 0.38 + x * 0.49)) +
         5 * sin(x * 0.025) +
         4 * cos(z * 0.036 + x * 0.009) +
         far *
@@ -116,18 +153,20 @@ export function* valeGround(group, track, software) {
       const rock = T.MathUtils.smoothstep(h, 56, 128)
       tint.lerp(slate, rock * (0.55 + 0.21 * sin(x * 0.065 + z * 0.139))).multiplyScalar(1 - 0.28 * rock)
       color.setXYZ(i, tint.r, tint.g, tint.b)
-      if (d > 28 && !crops && h < 119 && rand() < (software ? 0.31 : 0.18) && hypot(x - 130, z) < 750) {
+      if (d > 28 && !crops && h < 143 && rand() < (software ? 0.31 : 0.18) && hypot(x - 130, z) < 750) {
         const size = 7 + rand() * 10
-        crown(x, h - size * 0.17, z, size, floor(rand() * 4), d < 75)
+        crown(x, h, z, size, floor(rand() * 4), d < 62)
         // Store the strongest canopy occlusion. Overlapping crowns must
         // leave some indirect light on the forest floor.
-        for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
-          const k = i + dz * nx + dx
-          const r = ((dx - 0.45) ** 2 + (dz - 0.55) ** 2) * step ** 2 / (size * size)
-          shadow[k] = max(shadow[k], 0.58 * max(0, 1 - 1.6 * r) ** 2)
-        }
+        for (let dz = -2; dz <= 2; dz++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const k = i + dz * nx + dx
+            const r = (((dx - 0.45) ** 2 + (dz - 0.55) ** 2) * step ** 2) / (size * size)
+            shadow[k] = max(shadow[k], 0.58 * max(0, 1 - 1.6 * r) ** 2)
+          }
       }
     }
+    if (indices.length && rows[rows.length - 1] !== indices.length) rows.push(indices.length)
     if (j % 32 === 0) yield
   }
   for (let i = 0; i < shadow.length; i++) {
@@ -154,15 +193,28 @@ export function* valeGround(group, track, software) {
   )
   grove.name = 'Bellfort · oak groves'
   group.add(grove)
+  // Compact contiguous rows using the road's index buffer path. Keep
+  // normals shared across tiles and preserve a single draw for each layer.
+  const visibility = roadVisibility()
+  const ends = []
+  for (let i = 0; i < g.index.count; i += 6 * 32) ends.push(min(i + 6 * 32, g.index.count))
+  visibility.register(earth, ends)
+  visibility.register(grove, rows)
+  return { branches, visibility }
 }
 
 export function* addValeSteps(group, track, software) {
-  yield* valeGround(group, track, software)
+  const { branches, visibility } = yield* valeGround(group, track, software)
   const b = villageBatch(group, software)
   yield
+  for (const [root, tip, r, t] of branches) b.beam(root, tip, r, t, 0x775c43, 5, 'bark')
   hamlet(group, track, software, b)
   yield
   citadel(group, track, software, b)
   yield
-  return b.finish(track)
+  const animate = b.finish(track)
+  return (time, dt, camera, scale, sunMap, live) => {
+    visibility.update(camera)
+    animate(time, dt, camera, scale, sunMap, live)
+  }
 }

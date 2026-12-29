@@ -115,7 +115,8 @@ function tower(b, pos, radius, h, type, software) {
           [w, -0.65]
         ].map(([x, t]) => [...front(eave + depth, h - 1.8 + t * y, x), x, t, light])
       const throat = opening(0.19, 0.93, -0.11, 0.75)
-      b.face(throat, 0x1e1920)
+      b.face(throat, 0x3f4248, 'trim', null, 0.29, 0.66)
+      b.beam(front(eave - 0.07, h - 2.34), front(eave - 0.07, h - 1.26), 0.026, 0.026, iron, 4, 'trim', 105)
       b.sheet(
         [
           throat,
@@ -145,7 +146,24 @@ function tower(b, pos, radius, h, type, software) {
       if (!software) b.box(front(r, y + 0.19), 0.67, 0.14, 0.11, dark, yaw, 'trim', 118)
     }
     if (type === 'open') {
-      b.box(front(eave - 0.54, h + 0.69), r * 0.3, 1.46, 1.05, stone, yaw, 'ashlar')
+      // Orient the courses in the merlon's own frame. Projection from
+      // world X collapses its texture at some angles around the turret.
+      const base = front(eave - 0.54, h + 0.69)
+      for (let k = 0; k < 4; k++) {
+        const g = frame(base, yaw + (k * PI) / 2)
+        const w = k % 2 ? 0.525 : r * 0.15,
+          d = k % 2 ? r * 0.15 : 0.525
+        const offset = i * 0.27 + k * 0.14
+        b.face(
+          [g(-w, -0.73, d), g(w, -0.73, d), g(w, 0.73, d), g(-w, 0.73, d)],
+          stone,
+          'ashlar',
+          [offset, 0, offset + w * 0.44, 0.32],
+          0.53,
+          0.9
+        )
+      }
+      b.box(front(eave - 0.54, h + 1.44), r * 0.3 + 0.11, 0.16, 1.18, sandstone, yaw, 'trim')
     }
   }
   if (type === 'open') {
@@ -256,7 +274,11 @@ function portal(b, track, station, secondary, software) {
       const edge = side * 5.18
       b.face(
         [f(a, y, edge), f(c, t, edge), f(c * 1.09, t + 1.04, edge), f(a * 1.09, y + 1.04, edge)],
-        i % 2 ? chalk : sandstone
+        i % 2 ? stone : sandstone,
+        'ashlar',
+        [0.15 * i, 0, 0.15 * i + 0.2, 0.24],
+        0.76,
+        0.95
       )
     }
   }
