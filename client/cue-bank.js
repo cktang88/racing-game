@@ -1,3 +1,4 @@
+import { TUNE } from '../shared/tuning.js'
 import { asset } from './assets.js'
 // A single decoded stereo buffer. Every cut includes a short decay and
 // silence before the next cut so fractional playback rates stay isolated.
@@ -170,7 +171,7 @@ function foreground(gain, event, name, time, volume) {
 function release(detail, t, played) {
   if (!Number.isFinite(detail?.burst)) return layers.drift
   const seconds = Math.max(0, detail.burst)
-  const force = Math.min(1, seconds / 1.35)
+  const force = Math.min(1, seconds / TUNE.driftMax)
   const last = name => t - (played.get(name) ?? -Infinity)
   const launch = Math.min(last('hop'), last('jump')) < 0.075
   const scale = launch ? 0.58 : last('drift') < 1.4 ? 0.78 : 1

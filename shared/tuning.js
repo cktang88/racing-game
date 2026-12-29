@@ -31,7 +31,7 @@ export const TUNE = {
   clean: 3.95,
   driftCharge: 9,
   driftReady: 0.28,
-  driftMax: 1.35,
+  driftMax: 1.65,
   flowCharge: 16,
   flow: 1.48,
   ignite: 17,
@@ -44,7 +44,8 @@ export const TUNE = {
 
 // Holding a clean arc continues to build up the free burn after ignition.
 export function driftBurst(bank) {
-  return Math.min(TUNE.driftMax, bank * 0.82 + Math.min(0.18, bank * 0.65))
+  const base = bank * 0.82 + Math.min(0.18, bank * 0.65)
+  return Math.min(TUNE.driftMax, base + Math.max(0, bank - 1.25) * 0.45)
 }
 
 // Part of a free burst survives the next reward. Preserve a long

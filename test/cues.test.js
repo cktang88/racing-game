@@ -181,7 +181,7 @@ test('drift pitch and stereo motion follow the delivered burst and turn directio
   assert.equal(ctx.sources.length, 2)
   assert.ok(ctx.pans[0].value < 0 && ctx.pans[1].value > 0)
   ctx.currentTime = 2
-  bank.trigger('drift', { burst: 1.35, side: -1 })
+  bank.trigger('drift', { burst: 1.65, side: -1 })
   assert.equal(ctx.sources.length, 5)
   assert.ok(ctx.pans[2].value > 0 && ctx.pans[3].value < 0)
   assert.ok(ctx.sources[0].playbackRate.value < ctx.sources[2].playbackRate.value)

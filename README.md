@@ -59,7 +59,7 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 | Caldera Run | Nami Crossing |
 | :---: | :---: |
 | [![The Brina RS launches over a rival on the desert trestle](docs/racing/canyon.webp)](docs/racing/canyon.webp) | [![The Sirena R passes a rival on wet asphalt under the market lanterns](docs/racing/market.webp)](docs/racing/market.webp) |
-| With **Skyhook**, straighten the car before landing to extend the free boost. | With **Flow**, hold a slide until the sparks turn gold for about 2 seconds of boost. |
+| With **Skyhook**, straighten the car before landing to extend the free boost. | With **Flow**, hold a slide until the sparks turn gold for up to 2.44 seconds of boost. |
 
 [Compare the road surfaces at 2×](docs/validation.md#asphalt-under-a-moving-car) · [Asphalt photographs and lighting studies](docs/pavement-sources.md)
 

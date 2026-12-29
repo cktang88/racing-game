@@ -1,3 +1,4 @@
+import { TUNE } from '../shared/tuning.js'
 import { cueBank } from './cue-bank.js'
 import { contactAudio } from './impact-audio.js'
 import { createSoundstage } from './soundstage.js'
@@ -160,7 +161,7 @@ export function createAudio() {
         sweep('noise', 420, 2350, 0.47, 0.38)
         break
       case 'drift': {
-        const kick = Math.min(1, (detail?.burst ?? 0.85) / 1.35)
+        const kick = Math.min(1, (detail?.burst ?? 0.85) / TUNE.driftMax)
         sweep('triangle', 245 + kick * 80, 625 + kick * 470, 0.13 + kick * 0.16, 0.085 + kick * 0.12)
         break
       }

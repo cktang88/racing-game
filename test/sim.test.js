@@ -89,7 +89,7 @@ test('releases report only the time gained over an existing free burn', () => {
     [0.35, 0, 0.467],
     [1, 0.5, 0.61],
     [3, 2.65, 0],
-    [3, 0, 1.35]
+    [3, 0, 1.65]
   ]) {
     const race = raceWith('pack')
     Object.assign(race.cars[0], { s: 85, v: 55, driftTime: bank, turbo: previous, steer: -1 })
