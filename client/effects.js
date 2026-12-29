@@ -20,7 +20,7 @@ export function tireEffects(scene, compact = false) {
     c.fillRect(0, 0, 64, 64)
   })
   const debris = gravel(scene)
-  const plumes = tyrePlumes(scene)
+  const plumes = tyrePlumes(scene, compact)
   const smoke = texture(128, 128, (c, w, h) => {
     let state = 374626
     const rand = () => (state = Math.imul(state, 16807) >>> 0) / 4294967296

@@ -3,6 +3,7 @@ import { surfaceAt } from './districts.js'
 import { trackFor } from '../shared/track.js'
 import * as T from 'three'
 import { uploadPrefix } from './wet-buffer.js'
+import { tyreGrit } from './tyre-grit.js'
 
 const { min, max, sin, cos, abs } = Math
 const { smoothstep } = T.MathUtils
@@ -153,7 +154,8 @@ const forward = new T.Vector3(),
 // Two crossing, translucent strips share the last contact points of each
 // tyre. One catches the light across the lane, one forms the rising edge.
 // Detached segments keep dispersing in place after a driver lifts off.
-export function tyrePlumes(scene) {
+export function tyrePlumes(scene, compact = false) {
+  const grit = tyreGrit(scene, compact)
   const trails = new Map()
   const g = new T.BufferGeometry()
   const capacity = wheels * steps * 8
@@ -227,6 +229,9 @@ export function tyrePlumes(scene) {
         time + dt - prev.time < 0.15
       trail.last = frame
       trail.route = c.route
+      if (joined && dirt && !calm && c.chassis !== 'hover') {
+        grit.cast(trail, prev, contact, c, right, forward, Math.sign(x), len, dt, dirt, energy, gap)
+      } else trail.phase = 0
       // Keep the head attached at high refresh rates. Move the most
       // recent sample until it is far enough from its anchor to keep.
       const anchor = trail.rows[(trail.next + steps - 2) % steps]
@@ -418,6 +423,7 @@ export function tyrePlumes(scene) {
   return {
     trace,
     render(dt, camera) {
+      grit.render(dt, camera)
       time += dt
       if (dt > 0) frame++
       vertices = indices = 0
@@ -441,6 +447,7 @@ export function tyrePlumes(scene) {
       }
     },
     reset() {
+      grit.reset()
       trails.clear()
       frame = 0
       time = 0

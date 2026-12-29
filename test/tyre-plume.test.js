@@ -7,9 +7,10 @@ import { TRACKS } from '../shared/track.js'
 import { surfaceAt } from '../client/districts.js'
 import { tyreProfiles, roadProfile } from '../client/deck-audio.js'
 
-function rig(chassis = 'street', n = 1) {
+function rig(chassis = 'street', n = 1, compact = false) {
   const scene = new Group()
-  const smoke = tyrePlumes(scene)
+  const smoke = tyrePlumes(scene, compact)
+  const grit = scene.getObjectByName('Tyre grit')
   const mesh = scene.getObjectByName('Tyre plumes')
   const geom = mesh.geometry
   const camera = new PerspectiveCamera()
@@ -44,7 +45,7 @@ function rig(chassis = 'street', n = 1) {
     smoke.render(dt, camera)
     return count()
   }
-  return { models, cars, mesh, geom, smoke, frame, count }
+  return { models, cars, mesh, geom, smoke, frame, count, grit }
 }
 
 test('a dry slide follows the actual rear contact points at 20 to 144 Hz', () => {
@@ -226,4 +227,51 @@ test('loose jets stay above the road as they fan into detached dust', () => {
     }
   }
   assert.ok(geom.drawRange.count > 0)
+})
+
+test('airborne grains leave the contact path at sub-frame times with repeatable gravity', () => {
+  function flight(hz, compact) {
+    const { cars, frame, grit, smoke } = rig('trike', 1, compact)
+    Object.assign(cars[0], { s: 755 - 48 / hz, v: 48, yaw: 0 })
+    for (let i = 0; i <= hz / 10; i++) frame(1 / hz)
+    assert.ok(grit.visible)
+    const {
+      drawRange,
+      attributes: { position, color }
+    } = grit.geometry
+    const n = drawRange.count
+    assert.equal(position.updateRanges[0].count, n * 3)
+    assert.equal(color.updateRanges[0].count, n * 4)
+    const vertices = position.array.slice(0, n * 3)
+    assert.ok(vertices.every(Number.isFinite))
+    assert.ok(position.getY(0) > 0.1)
+    assert.ok(position.getZ(n - 3) < position.getZ(0))
+    smoke.reset()
+    assert.equal(grit.visible, false)
+    return vertices
+  }
+  const thirty = flight(30)
+  const high = flight(120)
+  assert.equal(high.length, thirty.length)
+  assert.ok(thirty.every((x, i) => Math.abs(x - high[i]) < 0.0001))
+  assert.ok(flight(60, true).length < thirty.length * 0.56)
+})
+
+test('sand spray is bounded for a pack, settles after lift and respects quiet surfaces', () => {
+  const { cars, frame, grit, smoke } = rig('six', 8, true)
+  for (const c of cars) Object.assign(c, { s: 750, v: 59, boosting: true })
+  for (let i = 0; i < 18; i++) frame()
+  assert.ok(grit.visible)
+  assert.ok(grit.geometry.drawRange.count <= grit.geometry.attributes.position.count)
+  assert.ok(grit.geometry.drawRange.count > 300)
+  for (const c of cars) c.air = true
+  for (let i = 0; i < 32; i++) frame()
+  assert.equal(grit.visible, false)
+  for (const changes of [{ track: 'nami' }, { chassis: 'hover' }, { lift: 1 }, { s: 38 }, { calm: true }]) {
+    smoke.reset()
+    for (const c of cars)
+      Object.assign(c, { air: false, track: 'lido', chassis: 'street', lift: 0, s: 745, ...changes })
+    for (let j = 0; j < 10; j++) frame(1 / 60, true, changes.calm)
+    assert.equal(grit.visible, false)
+  }
 })
