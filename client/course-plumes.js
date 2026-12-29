@@ -3,6 +3,7 @@ import { texture } from './textures.js'
 import { lidoBreakers } from './lido-breakers.js'
 import { fountainJets } from './aqueduct-show.js'
 import { randomSource } from './lido-batch.js'
+import { steamShow } from './caldera-steam.js'
 
 const { sin, cos, min, max, PI } = Math
 
@@ -73,6 +74,7 @@ export function coursePlumes(group, track, software) {
     water ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial({ flatShading: true }),
     track.id === 'delta' ? 756 : 420
   )
+  const steam = track.id === 'caldera' && steamShow(group, track, software, clouds.material.map)
   const jets = track.id === 'delta' && fountainJets(group, track, software, stone, clouds)
   const petals =
     track.id === 'delta' &&
@@ -87,6 +89,7 @@ export function coursePlumes(group, track, software) {
   }
   return (kind, station, side, age, camera, scale) => {
     if (jets) jets.mesh.visible = false
+    if (steam) steam.mesh.visible = false
     for (const mesh of cones) mesh.visible = false
     if (!kind || !camera || !['blast', 'slide', 'steam', 'spill', 'petals'].includes(kind)) return
     const p = track.sample(station)
@@ -119,23 +122,7 @@ export function coursePlumes(group, track, software) {
         draw(petals, i % 9 === 0 ? 0xffdfa9 : i % 3 ? 0xda1235 : 0xfe6552, 1.17)
       }
     } else if (kind === 'steam') {
-      // Stagger two pressure releases along the elevated insulated main.
-      for (let i = 0; i < (compact ? 52 : 116); i++) {
-        const [a, b, c, d, e] = table[i]
-        const t = age - a * 1.65 - (i % 2) * 0.42
-        if (t <= 0) continue
-        const u = min(1, t * 1.37)
-        const size = (0.61 + u * (4 + 6 * d)) * min(1, 5 - age, max(0, 3.7 - t))
-        mist(
-          size,
-          side * (14.8 - 8 * u + u * (c - 0.5) * 5),
-          3.6 + u * (5 + 6 * b) + t * 1.6,
-          (i % 2 ? 10 : -8) + t * 3 + (e - 0.5) * size,
-          0xf4f7ff,
-          0.83 + e * 0.68,
-          d * 6 + t
-        )
-      }
+      steam.draw(age, camera, compact)
     } else if (kind === 'spill') {
       jets.draw(age, camera, compact)
     } else {

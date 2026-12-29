@@ -6,7 +6,6 @@ const iron = 0x473e3d,
   amber = 0xffac30,
   zinc = 0xc5d0cf,
   steel = 0x586b75
-const bend = 1.19
 const radius = 0.79
 const flare = 0.94
 const throat = -13.27
@@ -19,7 +18,11 @@ export function saddles(start, end) {
   return Array.from({ length: count + 1 }, (_, i) => start + (i * (end - start)) / count)
 }
 export const reliefMain = saddles(1968, 2090)
-export const vents = [9, 14].map(bay => ({
+export const vents = [
+  [9, 0.8],
+  [14, 0.55]
+].map(([bay, bend]) => ({
+  bend,
   station: reliefMain[bay],
   x: throat + radius * sin(bend) + flare * cos(bend),
   y: takeoff + radius * (1 - cos(bend)) + flare * sin(bend),
@@ -27,7 +30,7 @@ export const vents = [9, 14].map(bay => ({
   dy: sin(bend)
 }))
 
-function elbow(mesh, place) {
+function elbow(mesh, place, bend) {
   let last
   function rim(turn, distance, r, color, shade = 1) {
     const row = []
@@ -74,7 +77,7 @@ function spring(mesh, place, x) {
   }
 }
 
-export function reliefValve(mesh, place, x, beam, turnedShell) {
+export function reliefValve(mesh, place, x, beam, turnedShell, bend) {
   const bar = (a, b, w, h, c) => beam(mesh, place(...a), place(...b), w, h, c)
   turnedShell(
     mesh,
@@ -116,7 +119,7 @@ export function reliefValve(mesh, place, x, beam, turnedShell) {
   outlet(mesh, place(x, takeoff), place(throat, takeoff), 0.322, blued, false, 12)
   outlet(mesh, place(x + 0.76, takeoff), place(x + 1.02, takeoff), 0.485, zinc, true, 12)
   outlet(mesh, place(x + 0.84, takeoff), place(x + 0.92, takeoff), 0.493, iron, false, 12)
-  elbow(mesh, place)
+  elbow(mesh, place, bend)
 
   // Open service deck, toe board and access ladder. Keep the rail well
   // behind the road barrier and brace both corners back to the saddle.

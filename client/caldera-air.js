@@ -51,6 +51,7 @@ export function basinAir(group, track, frame, ground, material) {
     const p = track.sample(s, x)
     sources.push({ x: p.x, y: ground(p.x, p.z), z: p.z, phase: random(), size: random() * 0.42 + 0.81 })
   }
+  group.userData.calderaDust = material.map
   const { begin, distance, puff, finish } = cloudSheet(group, 'Caldera · wind', 288, material)
   function stack(source, scale, t) {
     const opacity = alpha(1.42 - distance(source[0], source[2]) / 89000)

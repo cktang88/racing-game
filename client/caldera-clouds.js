@@ -54,12 +54,13 @@ export function cloudSheet(group, name, capacity, material) {
       vz = height * (upZ * c - rightZ * s)
     const k = cursor++ * 4
     // A puff keeps its shape when another source enters or leaves range.
-    const u = (variant % 2) * 0.5,
-      v = ((variant >> 1) % 2) * 0.5
+    const size = variant === null ? 1 : 0.5
+    const u = variant === null ? 0 : (variant % 2) * 0.5,
+      v = variant === null ? 0 : ((variant >> 1) % 2) * 0.5
     uv.setXY(k, u, v)
-    uv.setXY(k + 1, u + 0.5, v)
-    uv.setXY(k + 2, u + 0.5, v + 0.5)
-    uv.setXY(k + 3, u, v + 0.5)
+    uv.setXY(k + 1, u + size, v)
+    uv.setXY(k + 2, u + size, v + size)
+    uv.setXY(k + 3, u, v + size)
     positions.setXYZ(k, x - ux - vx, y - uy - vy, z - uz - vz)
     positions.setXYZ(k + 1, x + ux - vx, y + uy - vy, z + uz - vz)
     positions.setXYZ(k + 2, x + ux + vx, y + uy + vy, z + uz + vz)
