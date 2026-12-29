@@ -254,7 +254,7 @@ test('recovery scales with rank and next-car gap and never drives an idle car', 
         predictCar(car, { gas: true }, DT, { obstacles: [], recovery: Number(car === aided) })
       }
     }
-    assert.ok(Math.abs(aided.v / base.v - 1.03) < 1e-6)
+    assert.ok(Math.abs(aided.v / base.v - 1.15) < 1e-6)
     for (const steer of [0, 0.45]) {
       const a = Object.assign(bench(model), { v: 36, s: 158, turbo: 2 })
       const b = { ...a }

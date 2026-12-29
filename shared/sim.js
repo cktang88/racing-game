@@ -300,7 +300,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const wide = car.route ? 0 : clamp((-Math.sign(k) * car.x - 0.35) / 4.85, 0, 1)
   const scrub = car.air ? 0 : bend * (setup.corner * (car.driftTime > 0.24 ? 0.86 : 1) + wide * 5.2)
   const recovery = context?.recovery || 0
-  const cruise = (setup.cruise + (input.gas ? TUNE.push : 0)) * (1 + (input.gas ? 0.03 * recovery : 0)) + bonus - scrub
+  const cruise = (setup.cruise + (input.gas ? TUNE.push : 0)) * (1 + (input.gas ? 0.15 * recovery : 0)) + bonus - scrub
   const pace = car.bot ? clamp(input.pace ?? 1, 0, 1) : 1
   const grip = bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
   const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? (setup.overdrive ?? TUNE.overdrive) : 0) : 0
