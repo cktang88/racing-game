@@ -245,7 +245,7 @@ try {
         if (take) trail(me.s)
         paint.update(model, me.s)
         if (shadow === 'road' || (phone && !shadow)) projectSun(track, [model], [me], false, paint.exposure)
-        optics.update(camera, sun, model, track, me, !!detail, [model], race, rig)
+        optics.update(camera, sun, model, track, me, calm || !!detail, [model], race, rig)
         optics.focusDevices(bays, camera)
         film(scene, camera, optics, 1)
         const x = (i % cols) * width,
