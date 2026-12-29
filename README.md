@@ -1,6 +1,6 @@
 # Turbolido
 
-**1–8 drivers · Five circuits · 2–4 laps · Three.js**
+**1–8 drivers · Six circuits · 2–4 laps · Three.js**
 
 ![A shielded Falco S vaults two cars above the Tideway fork on Costa Lido](docs/racing/tideway.webp)
 
@@ -17,11 +17,11 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). For your first race, choose **Single player → Single race** on Costa Lido. **Tour** is a good starting field. Sport, Pro and Legend raise the pace. **World series** carries your points across all five circuits and saves between rounds.
+Open [localhost:3000](http://localhost:3000). For your first race, choose **Single player → Single race** on Costa Lido. **Tour** is a good starting field. Sport, Pro and Legend raise the pace. **World series** carries your points across all six circuits and saves between rounds.
 
 **Updating an older copy**
 
-Open Settings to see the eight-character build ID. The three short circuits run four laps, Spire Pass runs three and Delta Crown runs two. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
+Open Settings to see the eight-character build ID. The three short circuits run four laps, Spire Pass and Bellfort Vale run three and Delta Crown runs two. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
 
 For a private race, choose **Multiplayer → Create room** and share the five-character code with friends on the [same server](#race-with-friends). Choose **Edit car** to change your model, power, paint or parts without leaving the room. Changes sync as you edit. Select **Back to room** to return to the grid. Before starting, the host can switch **Bots** off beside the room code to race with just the invited players. The choice carries over to rematches. **Quick race** waits up to five seconds and fills open seats with bots.
 
@@ -59,6 +59,11 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 | [Nami Crossing](docs/nami.md) | 4 × 2.94 km | 8 | 14 | Container Row → · ← Skyway · ← Slipway |
 | [Spire Pass](docs/circuit-studies.md#spire-pass) | 3 × 4.215 km | 12 | 18 | Fir Hollow → · Raptor → · ← Ice Chute |
 | [Delta Crown](docs/circuit-studies.md#delta-crown) | 2 × 5.528 km | 15 | 25 | ← Gull Arch · Low Tide → · ← Spillway |
+| [Bellfort Vale](docs/bellfort.md) | 3 × 4.070 km | 13 | 19 | Guild Row → · Millrace → · Belfry → |
+
+[![Bellfort Vale, inside the gatehouse](public/circuits/vale.webp)](docs/bellfort.md)
+
+**Bellfort Vale** climbs through a fortified market town in southern France. Watch for the turning windmill before the farm bend. Pass the first wagon on the left and the last one on the right. [Track guide and chase footage](docs/bellfort.md) · [Six-circuit visual review](docs/visual-critique.md)
 
 | Spire Pass | Delta Crown |
 | :---: | :---: |
@@ -92,7 +97,7 @@ These are the garage figures on level pavement. Tank time assumes continuous boo
 
 ## Offline edition
 
-Open `Turbolido.html` in a recent desktop browser. The file bundles the single-player game, including the series, garage, rivals, all five circuits, music and instant replays. No connection is needed. Keep the file at the same path and use the same browser profile to retain cars, records and championship progress. Some browsers restrict saves for local files. Multiplayer is in the server edition below.
+Open `Turbolido.html` in a recent desktop browser. The file bundles the single-player game, including the series, garage, rivals, all six circuits, music and instant replays. No connection is needed. Keep the file at the same path and use the same browser profile to retain cars, records and championship progress. Some browsers restrict saves for local files. Multiplayer is in the server edition below.
 
 To build the offline file from source, run `npm ci` and `npm run build:solo`. The file appears under `artifacts/portable/Turbolido.html`. `npm run test:portable` checks the file in a disconnected browser with just the initial document served from memory. On a desktop that permits local navigation, add `-- --file` to check opening it directly.
 

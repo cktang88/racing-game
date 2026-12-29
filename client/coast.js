@@ -29,6 +29,9 @@ function horizon(scene, track) {
   scene.environmentIntensity = night ? 1.4 : (desert ? 1 : 0.8) * 1.64
   const sun = new T.Vector3().fromArray(desert ? CALDERA_SUN : LIDO_SUN).normalize()
   const lens = desert ? CALDERA_LENS : LIDO_LENS
+  // The coastal chart contains buildings up to v=0.32. Use only its
+  // cloud layer above the inland ridge in both graphics backends.
+  const inland = track.id === 'spire' || track.id === 'vale'
   const sky = new T.Mesh(
     new T.SphereGeometry(800, 48, 20),
     new T.ShaderMaterial({
@@ -36,10 +39,10 @@ function horizon(scene, track) {
       uniforms: {
         pano: { value: pano },
         time,
-        inland: { value: track.id === 'spire' || track.id === 'vale' ? 1 : 0 },
-        sea: { value: desert || track.id === 'spire' || track.id === 'vale' ? 0 : 1 },
-        offset: { value: lens.offset },
-        elevation: { value: lens.elevation },
+        inland: { value: inland ? 1 : 0 },
+        sea: { value: desert || inland ? 0 : 1 },
+        offset: { value: inland ? 0.335 : lens.offset },
+        elevation: { value: inland ? (1 - 0.335) * 2 / Math.PI : lens.elevation },
         azimuth: { value: lens.azimuth },
         rotation: { value: lens.rotation },
         sun: { value: sun },
