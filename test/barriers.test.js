@@ -26,6 +26,18 @@ for (const track of Object.values(TRACKS)) {
     const { strip, flush } = ribbons(group, track)
     buildDeck(track, strip, false, loader)
     flush()
+    const trail = group.children.filter(m => m.material.name === 'Weathered timber')
+    assert.equal(trail.length, Number(track.id === 'spire' || track.id === 'lido'))
+    if (trail.length) {
+      const { position, uv } = trail[0].geometry.attributes
+      assert.ok(uv.count > 200 && uv.count === position.count)
+      assert.ok(position.array.every(Number.isFinite))
+      assert.equal(trail[0].material.map.wrapT, T.RepeatWrapping)
+      const kit = JSON.parse(
+        await readFile(new URL('../public/first/' + courseKit(track.id) + '.json', import.meta.url))
+      )
+      assert.ok(kit['/road/timber.webp'] && kit['/road/timber-n.webp'])
+    }
     if (track.id === 'vale') {
       t.mock.method(T.TextureLoader.prototype, 'load', loader.load)
       const walls = group.children.filter(m => m.material.name === 'Bellfort retaining wall')
@@ -80,7 +92,7 @@ for (const track of Object.values(TRACKS)) {
     const sections = splitStreets(track, roadSections(track)).filter(s => s.cut)
     for (const section of sections) {
       const { start, end, cut, route, rail } = section
-      const { wall, top } = railProfile(track, rail)
+      const { wall, top } = railProfile(track, rail, section.id)
       let pieces = 0
       const check = (material, x1, x2, left, right) => {
         pieces++

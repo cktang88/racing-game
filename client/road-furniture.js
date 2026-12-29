@@ -3,7 +3,7 @@ import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { launcherSteps } from './launchers.js'
 import { streetMarkings } from './street-paint.js'
-import { crashRail, railProfile, railing } from './barriers.js'
+import { crashRail, railProfile, railing, trailTimber } from './barriers.js'
 import { HALF_WIDTH } from '../shared/track.js'
 import { gridSlots, shoulders, shoulderWidth } from '../shared/surfaces.js'
 import { textureSteps } from './textures.js'
@@ -97,7 +97,7 @@ export function buildDeck(track, strip, light, loader) {
   return finishBuild(buildDeckSteps(track, strip, light, loader))
 }
 
-export function* buildDeckSteps(track, strip, light, loader) {
+export function* buildDeckSteps(track, strip, light, loader, timber = trailTimber(track, loader, light)) {
   const skirt = yield* foundation(track, loader, light)
   yield
   const barriers = crashRail(track, loader, light)
@@ -162,18 +162,22 @@ export function* buildDeckSteps(track, strip, light, loader) {
     for (const side of [-1, 1]) {
       const x = d => edge(side, d)
       const taper = divider(side)
-      const band = (mat, a, b, h1, h2, size, part, panel) => {
-        if (!taper || mat === skirt) return mesh(mat, x(a), x(b), h1, h2, size, 1.72, false, panel)
-        const { wall } = railProfile(track, section.rail)
-        medianBand(strip, section, mat, a, b, h1, h2, size, part, panel, wall)
+      const profile = railProfile(track, section.rail, section.id)
+      const band = (mat, a, b, h1, h2, size, part, panel, step = 1.72) => {
+        if (!taper || mat === skirt) return mesh(mat, x(a), x(b), h1, h2, size, step, false, panel)
+        medianBand(strip, section, mat, a, b, h1, h2, size, part, panel, profile.wall)
       }
       if (taper) {
         const inset = route ? -0.34 : -0.57
         mesh(line, x(inset - 0.18), x(inset - 0.065), 0.023, 0.023, 5.66, 0.89)
       }
-      band(skirt, 0, lido ? 1.46 : 0.61, 0.029, 0.005)
-      band(skirt, lido ? 1.46 : 0.61, lido ? 1.46 : 0.55, 0.005, depth, 10.5)
-      railing(track, section, band, barriers, trim, taper)
+      const width = lido ? 1.46 : 0.61
+      if (profile.wood) {
+        const shoulder = pavement(profile.rope ? 'beach' : 'forest')
+        mesh(shoulder, x(0), x(width), 0.004, -0.15, 18, 1.2, true)
+      } else band(skirt, 0, width, 0.029, 0.005)
+      band(skirt, width, lido ? width : 0.55, profile.wood ? -0.15 : 0.005, depth, 10.5)
+      railing(track, section, band, barriers, trim, taper, timber)
     }
     yield
   }

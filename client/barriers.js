@@ -42,8 +42,49 @@ const heritage = [
   { ...profiles.lido[3], wall: 0.81, coping: true, colour: 0x937458, lens: 0xd4a85a, pitch: 5 }
 ]
 const historic = id => id === 'vale' || id === 'delta'
-export const railProfile = (track, rail) =>
-  (historic(track.id) ? heritage : profiles[courseKit(track.id)])[rail]
+const logging = {
+  wall: 0.22,
+  top: 0.81,
+  leg: 0.225,
+  pitch: 4.25,
+  colour: 0xb1a493,
+  lens: 0xe6c496,
+  wood: true
+}
+const cove = {
+  wall: 0.16,
+  top: 0.71,
+  leg: 0.154,
+  pitch: 4.12,
+  colour: 0xffedcf,
+  wood: true,
+  rope: true
+}
+export function railProfile(track, rail, district) {
+  if (district === 'logging' || district === 'hollow') return logging
+  if (district === 'cove') return cove
+  return (historic(track.id) ? heritage : profiles[courseKit(track.id)])[rail]
+}
+
+export function trailTimber(track, loader, light) {
+  if (track.id !== 'spire' && track.id !== 'lido') return null
+  function map(file) {
+    const tex = loader.load('/road/' + file + '.webp')
+    tex.wrapS = tex.wrapT = T.RepeatWrapping
+    tex.anisotropy = light ? 2 : 6
+    return tex
+  }
+  const albedo = map('timber')
+  albedo.colorSpace = T.SRGBColorSpace
+  const common = { name: 'Weathered timber', side: T.DoubleSide, map: albedo }
+  return light
+    ? new T.MeshLambertMaterial(common)
+    : new T.MeshStandardMaterial({
+        ...common,
+        roughness: 0.92,
+        normalMap: map('timber-n')
+      })
+}
 export const railPath = (id, component) =>
   '/road/' + (historic(id) ? 'heritage' : courseKit(id)) + '-rail-' + component + '.webp'
 
@@ -91,9 +132,46 @@ export function crashRail(track, loader, light) {
 
 // Each panel is submitted to one indexed mesh, including on shortcuts.
 // The retaining shoe and rail use independent tapers at the two junctions.
-export function railing(track, section, band, mat, trim, taper) {
+export function railing(track, section, band, mat, trim, taper, timber) {
   const { rail, route } = section
-  const { wall, top, cable, coping, beam, twin } = railProfile(track, rail)
+  const { wall, top, cable, coping, beam, twin, wood, rope, pitch } = railProfile(track, rail, section.id)
+  if (wood) {
+    if (rope) {
+      // A beach fence sags from one pile to the next. Six samples per
+      // span put both ends of every catenary on the posts.
+      const spans = Math.ceil((section.end - section.start) / pitch)
+      const step = (section.end - section.start) / (6 * spans)
+      const edge = h => t => {
+        const u = (t * spans) % 1
+        return h - 0.53 * u * (1 - u)
+      }
+      for (const y of [0.36, top - 0.044]) {
+        band(timber, 0.308, 0.344, edge(y), edge(y + 0.033), 0.41, 'rail', [0.05, 0.28], step)
+        band(timber, 0.344, 0.373, edge(y + 0.033), edge(y), 0.41, 'rail', [0.28, 0.48], step)
+      }
+      return
+    }
+    // A single peeled timber on the forest road. Wrap the grain all the
+    // way around the beam without a kerb or a metal sill below it.
+    const beam = [
+      [0.037, 0.53],
+      [0.019, 0.61],
+      [0.033, 0.72],
+      [0.091, 0.78],
+      [0.183, 0.78],
+      [0.234, 0.71],
+      [0.234, 0.53],
+      [0.16, 0.47],
+      [0.079, 0.47],
+      [0.037, 0.53]
+    ]
+    for (let i = 1; i < beam.length; i++) {
+      const [a, y] = beam[i - 1],
+        [b, z] = beam[i]
+      band(timber, a, b, y, z, 1.37, 'rail', [(i - 1) / 9, i / 9])
+    }
+    return
+  }
   const skin = panels[rail]
   const rib = (a, b, y, z, size = 5.7, type = 'rail') => band(mat, a, b, y, z, size, type, skin.cap)
   band(mat, route ? -0.34 : -0.57, 0.025, 0.018, 0.07, 3.56, 'stripe', skin.kerb)

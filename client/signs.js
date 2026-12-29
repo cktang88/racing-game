@@ -17,7 +17,7 @@ export function signs(scene, track) {
   return finishBuild(signSteps(scene, track))
 }
 
-export function* signSteps(scene, track) {
+export function* signSteps(scene, track, timber) {
   const { sample } = track
   const night = track.id === 'nami'
   const { mark, reserve } = sightlines()
@@ -55,22 +55,51 @@ export function* signSteps(scene, track) {
     uprights = colorMat('#ffffff')
   const reflectors = new T.MeshBasicMaterial()
   const steel = [],
+    wood = [],
     lenses = []
-  for (const { rail, edge, divider, cut, start, end, route } of splitStreets(track, roadSections(track))) {
+  for (const { rail, id, edge, divider, cut, start, end, route } of splitStreets(
+    track,
+    roadSections(track)
+  )) {
     yield
-    const { pitch, top, colour, lens, leg, coping } = railProfile(track, rail)
+    const profile = railProfile(track, rail, id)
+    const { pitch, top, colour, lens, leg, coping } = profile
     const post = new T.Color(colour)
     const glow = new T.Color(lens).multiplyScalar(night ? 1.91 : 1.04)
     const count = Math.ceil((end - start) / pitch)
     for (const side of [-1, 1]) {
       const offset = edge(side, coping ? 0.27 : 0.34)
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < count + (profile.rope ? 1 : 0); i++) {
         const s = start + ((end - start) * i) / count
         const median = divider(side)
         if (median && medianProfile(cut, s).rail < 0.96) continue
         const x = typeof offset === 'number' ? offset : offset(s)
         const width = median ? Math.min(leg, dividerRoom(cut, s) * 0.25) : leg
         const height = top + (coping ? 0.1 : 0.045)
+        if (profile.wood) {
+          const phase = s * 3.71 + side
+          const h = height + 0.047 * Math.sin(phase) + 0.061
+          const foot = median ? 0.018 : -0.45
+          const material = timber || uprights
+          prop(
+            material,
+            s,
+            x,
+            (h + foot) / 2,
+            width,
+            h - foot,
+            leg,
+            0.14 * Math.sin(phase * 1.3),
+            0.033 * Math.cos(phase),
+            route
+          )
+          const tone = post.clone().multiplyScalar(0.84 + 0.16 * Math.cos(2.42 * s))
+          ;(timber ? wood : steel).push(tone)
+          if (profile.rope || i % 4 || median) continue
+          prop(reflectors, s, x - side * 0.12, h - 0.053, 0.026, 0.048, 0.106, 0, 0, route)
+          lenses.push(glow)
+          continue
+        }
         prop(uprights, s, x, height / 2, width, height, leg, 0, 0, route)
         steel.push(post)
         prop(reflectors, s, x - 0.018 * side, height - 0.03, width * 1.05, 0.078, leg + 0.02, 0, 0, route)
@@ -115,11 +144,13 @@ export function* signSteps(scene, track) {
     legs(navy, at + 0.18, 9.63 * side, 7.55, 0.32)
   }
   for (const [mat, matrices] of batches) {
-    const mesh = new T.InstancedMesh(new T.BoxGeometry(), mat, matrices.length)
-    const tints = mat === reflectors ? lenses : mat === uprights ? steel : null
+    const shape = mat === timber ? new T.CylinderGeometry(0.47, 0.53, 1, 9) : new T.BoxGeometry()
+    const mesh = new T.InstancedMesh(shape, mat, matrices.length)
+    const tints = mat === reflectors ? lenses : mat === uprights ? steel : mat === timber ? wood : null
     if (tints) mesh.setColorAt(0, tints[0])
     cull.push(nearbyInstances(mesh, matrices, mat === reflectors ? 158 : 245, tints))
-    mesh.castShadow = mat === navy
+    mesh.castShadow = mat === navy || mat === timber
+    mesh.receiveShadow = mat === timber
     scene.add(mesh)
   }
 }

@@ -25,6 +25,7 @@ try {
       : (await readdir('public/' + id)).filter(f => f.endsWith('.webp')).map(f => '/' + id + '/' + f)
     if (id === 'caldera') paths.push('/caldera.webp', '/light/caldera-sky.webp')
     paths.push('/road/' + id + '-wear.webp', streetPaintPath(id))
+    if (!wet) paths.push('/road/timber.webp', '/road/timber-n.webp')
     if (id === 'lido') {
       paths.push('/spire/redwood.webp', streetPaintPath('delta'), '/road/vale-wear.webp', '/road/delta-wear.webp')
       for (const folder of ['vale', 'rome'])
@@ -57,7 +58,7 @@ try {
           image.src = url
           await image.decode()
           const sky = /sky|sunset|^\/(caldera|nami)\.webp/.test(url)
-          const small = /basalt-|arena-|beach-|delta-paint|heritage-rail|rome\//.test(url) ||
+          const small = /basalt-|arena-|beach-|delta-paint|heritage-rail|road\/timber|rome\//.test(url) ||
             (id === 'lido' && /-orm\.webp$/.test(url))
           const limit = small
             ? 64
@@ -75,7 +76,10 @@ try {
                     ? 160
                     : 96
           // The full-turn ranges need enough height for the alpha skyline.
-          const scale = Math.min(1, (url.endsWith('/ranges.webp') ? 256 : limit) / Math.max(image.width, image.height))
+          // The reflection probe has no visible sky detail on the starter.
+          const probe = url === '/lido/sky-env.webp'
+          const edge = probe || url.endsWith('/ranges.webp') ? 256 : limit
+          const scale = Math.min(1, edge / Math.max(image.width, image.height))
           tile.width = Math.round(image.width * scale)
           tile.height = Math.round(image.height * scale)
           ctx.imageSmoothingQuality = 'high'

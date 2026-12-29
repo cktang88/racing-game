@@ -8,6 +8,7 @@ import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN, LIDO_LENS, CALDERA_LENS, INLAND_STRIP
 import { courseTextures } from './textures.js'
 import { ribbons } from './ribbons.js'
 import { signSteps } from './signs.js'
+import { trailTimber } from './barriers.js'
 import { buildDeckSteps, roadFeatureSteps } from './road-furniture.js'
 
 function horizon(scene, track, waves) {
@@ -159,9 +160,10 @@ export function* buildCourseSteps(group, light, track) {
     waves.value = yield* waveChart()
     yield
   }
-  const pavement = yield* buildDeckSteps(track, strip, light, loader)
+  const timber = trailTimber(track, loader, light)
+  const pavement = yield* buildDeckSteps(track, strip, light, loader, timber)
   yield
-  yield* signSteps(group, track)
+  yield* signSteps(group, track, timber)
   yield
   yield* roadFeatureSteps(track, strip, group, light, loader, pavement)
   yield
