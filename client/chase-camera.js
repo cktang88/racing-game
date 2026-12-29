@@ -34,6 +34,7 @@ export function chaseCamera(camera, focus) {
     kick = 0,
     pulse = 0,
     jolt = 0,
+    thump = 0,
     age = 0,
     ahead,
     azimuth,
@@ -47,16 +48,24 @@ export function chaseCamera(camera, focus) {
   const driver = new Vector3()
   const rival = new Vector3()
   function reset() {
-    nitro = age = jolt = kick = pulse = lean = 0
+    nitro = age = thump = jolt = kick = pulse = lean = 0
     cross = riseSpeed = speed = ahead = room = azimuth = undefined
     yawRate = correction = 0
   }
-  function impact(strength, side) {
-    if (strength * 0.54 >= jolt) {
-      jolt = strength * 0.54
-      age = 0
-    }
-    pulse = side * strength * 0.28
+  function impact(strength, side = 0, source) {
+    const raw = clamp(strength || 0, 0, 1)
+    if (!raw) return
+    // Cones give way. Solid scenery needs a readable bump even on a
+    // glancing blow, while ordinary panel contact scales with impulse.
+    let intensity = raw
+    if (source === 'cone') intensity = min(0.26, 0.12 + raw * 0.65)
+    else if (source && source !== 'car') intensity = min(1, 0.24 + raw * 0.82)
+    if (source && thump && age < 0.13 && intensity <= thump + 0.08) return
+    if (intensity * 0.54 < jolt) return
+    jolt = intensity * 0.54
+    thump = source ? intensity : 0
+    age = 0
+    pulse = side * intensity * 0.28
   }
   function aim(track, c, dt, raceTime, ticks, calm, view, field) {
     const launch = calm || ticks == null ? 0 : 1 - smoothstep(ticks, 0, 64)
@@ -149,7 +158,10 @@ export function chaseCamera(camera, focus) {
       distance * (distance > 0 ? 1.32 : 0.42) +
       rise +
       min(1.6, (tight - 1) * 2.5)
-    const shake = jolt * 0.095
+    // A short pitch oscillation still reads when the rail limits sway.
+    // Settle before the next contact and leave steady grinding to the audio.
+    const nod = thump && age < 0.31 ? thump * 0.013 * sin(age * 44) * (1 - age / 0.31) ** 2 : 0
+    const shake = jolt * 0.095 * (thump ? 1 - smoothstep(age, 0.1, 0.31) : 1)
     const sway = kick + shake * sin(age * 55) + (calm ? 0 : lean * 0.11)
     const angle = p.heading + clamp(bend * 3.7, -0.09, 0.09)
     const right = cos(angle),
@@ -250,7 +262,7 @@ export function chaseCamera(camera, focus) {
     room = room === undefined ? target : room + (target - room) * follow
     const q = frame + launch * 0.016 - nitro * (0.023 - 0.011 * portrait) - room * (1 - 0.67 * portrait)
     const anchor = height - 0.805 - (back - 1.65) * p.pitch - 0.095 * h
-    const pitch = atan2(-anchor, back - 1.65) + atan((q - 0.5) * zoom)
+    const pitch = atan2(-anchor, back - 1.65) + atan((q - 0.5) * zoom) + nod
     camera.lookAt(camera.position.x + sin(yaw), y + tan(pitch), camera.position.z - cos(yaw))
     if (!calm) camera.rotateZ(kick * 0.09 + lean * (0.011 + 0.021 * smoothstep(abs(c.yaw || 0), 0.09, 0.31)))
     camera.updateProjectionMatrix()

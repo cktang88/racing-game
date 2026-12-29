@@ -773,7 +773,7 @@ export function createWorld(canvas, gpu, incremental = false) {
     impact(event, car, mine) {
       particles.impact(event, car)
       hazards?.impact(event, car)
-      if (mine && event.type === 'impact') chase.impact(event.strength, event.side)
+      if (mine && event.type === 'impact') chase.impact(event.strength, event.side, event.source)
     },
     rotate(delta, elevation = 0) {
       if (delta == null) {

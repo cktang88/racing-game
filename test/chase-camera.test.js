@@ -437,3 +437,34 @@ test('a car flying through the boom cannot surround the eye even with its centre
   assert.ok(Math.abs(eye.x) < 1 && Math.abs(eye.z) < 2 && eye.y > 0.1 && eye.y < 1.4)
   assert.ok(view.obscures(p, other, -7.9))
 })
+
+test('contact is visible against either rail, scales with the obstacle and settles during a grind', () => {
+  const track = TRACKS.lido
+  for (const side of [-1, 1]) {
+    const c = Object.assign(createRace([], track.id).cars[0], { s: 30, x: side * 7.85, v: 45, grind: side })
+    function displacement(source, strength, repeat = false, calm = false) {
+      const a = fixture(track), b = fixture(track)
+      a.update(c, calm)
+      b.update(c, calm)
+      a.impact(strength, side, source)
+      let peak = 0
+      for (let i = 1; i <= 36; i++) {
+        if (repeat && i <= 6) a.impact(strength, side, source)
+        a.update(c, calm)
+        b.update(c, calm)
+        const dy = Math.abs(a.project(0, 0.8, 0).y - b.project(0, 0.8, 0).y) / 2
+        peak = Math.max(peak, dy)
+        if (i * DT > 0.34) assert.ok(dy < 0.001)
+      }
+      return peak
+    }
+    const rail = displacement('rail', 0.8)
+    const barrier = displacement('break', 0.35)
+    const cone = displacement('cone', 0.35)
+    assert.ok(rail > 0.005 && rail < 0.025)
+    assert.ok(barrier > 0.0025 && barrier < rail)
+    assert.ok(cone > 0 && cone < 0.005 && cone < barrier)
+    assert.equal(displacement('rail', 0.8, true), rail)
+    assert.equal(displacement('rail', 0.8, false, true), 0)
+  }
+})
