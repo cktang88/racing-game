@@ -1287,3 +1287,101 @@ body[data-view='race'] #pending {
     bottom: max(2.2vh, env(safe-area-inset-bottom));
   }
 }
+
+/* Use the road just behind the rear bumper for a live gauge. Reuse the
+   dashboard status on narrow screens where that space holds the pedals. */
+.rh-readout {
+  display: contents;
+}
+.rh-readout > span,
+.rh-readout > small {
+  display: none;
+}
+.rh-drift-tip .rh-status {
+  color: #fff;
+  background: linear-gradient(102deg, transparent 4%, #05304bfa 4% 96%, transparent 96%);
+}
+@media (min-width: 600px) and (min-height: 430px) {
+  .rh-sliding, .rh-drift-tip {
+    --glow: #63f4ff;
+    position: fixed;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .82em;
+    bottom: var(--bottom);
+    left: 50%;
+    translate: -50%;
+    padding: .49em 1.15em .67em;
+    white-space: nowrap;
+    font-size: clamp(13px, min(1.43vw, 2.32vh), 30px);
+    letter-spacing: .025em;
+    background: linear-gradient(115deg,#0a233afb,#061624ed 64%, #0b2e44f2);
+    clip-path: polygon(.54em 0,100% 0,calc(100% - .54em) 100%,0 100%);
+  }
+  .rh-sliding.rh-capped {
+    --glow: #ffe15a;
+  }
+  .rh-targeted :is(.rh-sliding,.rh-drift-tip) {
+    bottom: calc(var(--bottom) + 2.8em);
+  }
+  .rh-drift-tip {
+    border-left: .74em solid var(--glow);
+    padding-block: .36em;
+  }
+  .race-hud :is(.rh-drift-tip, .rh-sliding) .rh-status {
+    padding: 0;
+    background: none;
+    color: var(--glow);
+    width: auto;
+    font-weight: 900;
+    font-size: 1.18em;
+    letter-spacing: .03em;
+  }
+  .rh-sliding .rh-status::before,
+  .rh-sliding .rh-status::after { content: none; }
+  .rh-sliding::before,
+  .rh-sliding::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: .32em;
+    background: linear-gradient(to right, #ffffff45 var(--threshold), #fff var(--threshold) calc(var(--threshold) + 2px), #ffffff45 0);
+  }
+  .rh-sliding::after {
+    background: var(--glow);
+    transform-origin: left;
+    transform: scaleX(var(--charge));
+  }
+  .rh-sliding > span,
+  .rh-sliding > small {
+    display: block;
+    font-size: 1em;
+  }
+  .rh-sliding > small {
+    border-left: 1px solid #fff6;
+    padding-left: .74em;
+    color: #ceebf6;
+  }
+}
+@media (max-width: 900px) {
+  .rh-sliding > small { display: none; }
+}
+@media (min-width: 960px) and (min-height: 540px) {
+  .rh-right {
+    right: max(var(--inset-x),env(safe-area-inset-right),50vw - 89vh);
+    font-size: clamp(14px, min(1.6vw, 2.48vh), 33px);
+    gap: .55em;
+  }
+  .rh-boost {
+    padding: .16em .25em;
+    background: linear-gradient(90deg, #041729b8, #04172977);
+    gap: .35em;
+  }
+  .rh-speed em {
+    padding-block: 0.065em 0.1em;
+  }
+  .rh-boost b { letter-spacing: .015em; }
+}

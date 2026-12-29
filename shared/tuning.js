@@ -36,6 +36,8 @@ export const TUNE = {
   clean: 3.555,
   driftCharge: 9,
   driftReady: 0.28,
+  driftCurve: 0.0028,
+  driftWidth: 6.35,
   driftMax: 1.65,
   flowCharge: 16,
   flow: 1.48,
@@ -55,6 +57,9 @@ export function driftBurst(bank) {
 
 // Part of a free burst survives the next reward. Preserve a long
 // remaining timer when crossing a short feature.
+export function burstTime(remaining, seconds) {
+  return Math.max(remaining, Math.min(4, remaining * 0.22 + seconds))
+}
 export function burst(car, seconds) {
-  car.turbo = Math.max(car.turbo, Math.min(4, car.turbo * 0.22 + seconds))
+  car.turbo = burstTime(car.turbo, seconds)
 }

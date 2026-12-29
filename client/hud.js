@@ -1,3 +1,4 @@
+import { driftCoach, driftReward } from './drift-coach.js'
 import { brakeIndicator } from './braking.js'
 import { raceKeys } from './keyboard.js'
 import { trackFor } from '../shared/track.js'
@@ -110,7 +111,10 @@ export function createHUD(root, sound, activate) {
       </div>
     </div>
     <div class="rh-right">
-      <div data-part="status" class="rh-status"></div>
+      <div class="rh-readout" data-part="readout" style="--threshold:${100 * driftBurst(TUNE.driftReady) / TUNE.driftMax}%">
+        <div data-part="status" class="rh-status"></div>
+        <span data-part="reward" hidden></span><small data-part="tank" hidden></small>
+      </div>
       <div class="rh-speed">
         ${dial()}
         <div data-part="brakeCue" class="rh-braking" hidden></div>
@@ -125,6 +129,7 @@ export function createHUD(root, sound, activate) {
 
   const revs = revCounter()
   const brakes = brakeIndicator()
+  const coach = driftCoach()
   const touch = root.ownerDocument.getElementById('touch')
   const ui = Object.fromEntries(Array.from(root.querySelectorAll('[data-part]'), el => [el.dataset.part, el]))
   let dots, current
@@ -382,6 +387,18 @@ export function createHUD(root, sound, activate) {
                         : ''
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || (me.muddy && me.power !== 'trail') || me.oil))
     const showSlide = slide && status === slide
+    const tip = ticks > 0 && coach.update(current, me, race.time) && !driftRequested && !count &&
+      !me.phase && !me.oil && !me.muddy && Math.abs(warning) !== 2
+    const live = !!showSlide && !count && ticks > 0 && me.finish == null && !me.railTime
+    ui.readout.classList.toggle('rh-sliding', live)
+    ui.readout.classList.toggle('rh-drift-tip', !!tip)
+    ui.readout.classList.toggle('rh-capped', live && stored >= TUNE.driftMax)
+    if (ui.reward.hidden === live) ui.reward.hidden = ui.tank.hidden = !live
+    if (live) {
+      set(ui.reward, driftReward(me))
+      set(ui.tank, 'Tank ' + Math.floor(me.boost) + '%')
+      ui.readout.style.setProperty('--charge', stored / TUNE.driftMax)
+    }
     ui.status.classList.toggle('rh-slide', !!showSlide)
     ui.status.classList.toggle('rh-charged', !!showSlide && me.driftTime >= TUNE.driftReady)
     if (showSlide && ui.status.textContent !== slide) pulse(ui.status, 0.92)
@@ -402,7 +419,9 @@ export function createHUD(root, sound, activate) {
             : touchMode.matches
               ? 'Turn + Drift'
               : `Turn + ${keys.drift}`
-    set(ui.status, ticks != null && ticks < 0 ? cue : status)
+    const driftKey = controller ? 'X' : touchMode.matches ? 'Drift' : keys.drift
+    const prompt = touchMode.matches && !controller ? 'Turn + hold Drift' : 'Hold ' + driftKey + ' to drift'
+    set(ui.status, ticks != null && ticks < 0 ? cue : tip ? prompt : status)
     rear.update(race, me, current, frame)
     updateMap(race, me)
   }
@@ -467,6 +486,9 @@ export function createHUD(root, sound, activate) {
     mapTime = -1
     revs.reset()
     brakes.reset()
+    coach.reset()
+    ui.reward.hidden = ui.tank.hidden = true
+    ui.readout.classList.remove('rh-sliding', 'rh-capped', 'rh-drift-tip')
     ui.brakeCue.hidden = true
     rear.reset()
     touch?.removeAttribute('data-loaded')

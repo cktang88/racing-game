@@ -291,7 +291,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
     !car.hit &&
     !car.braking &&
     car.v >= (sliding ? 14 : 16) &&
-    Math.abs(k) >= (sliding ? 0.0015 : 0.0028) &&
+    Math.abs(k) >= (sliding ? 0.0015 : TUNE.driftCurve) &&
     (intoBend >= (sliding ? 0.10 : 0.24) || k * steer > 0.004)
   const flow = car.power === 'flow'
   if (flow) car.active = car.drifting
@@ -303,7 +303,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
     !car.crash &&
     !car.hit &&
     !car.braking &&
-    (car.route || Math.abs(car.x) < 6.35)
+    (car.route || Math.abs(car.x) < TUNE.driftWidth)
   if (release) {
     const before = car.turbo
     burst(car, driftBurst(car.driftTime) * (flow ? TUNE.flow : 1))
