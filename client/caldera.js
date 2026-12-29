@@ -10,6 +10,7 @@ import { HALF_WIDTH, CUT_WIDTH } from '../shared/track.js'
 import { calderaMaterialSteps, randomSource } from './caldera-materials.js'
 import { Batch, batches } from './caldera-batch.js'
 import { addMineworks } from './caldera-mine.js'
+import { stands } from './gallery-sites.js'
 
 const { sin, cos, abs, PI, hypot } = Math
 const TAU = 2 * PI
@@ -785,6 +786,31 @@ function stoneSpan(batch, track, mesa, s, skew, scale) {
   }
 }
 
+// Leave the two timber galleries a clear footprint. Generate any rejected
+// clumps into a scratch batch so their seeded choices still advance, keeping
+// the rest of the valley identical when a stand moves.
+function* shoulders(batch, road, ground, track) {
+  const margin = 2.4 // allow for the crown radius of a shrub or a slab
+  const halfLength = 6.23 + margin,
+    halfDepth = 1.57 + margin
+  const plots = stands.caldera.map(([s, side]) => {
+    const p = track.sample(s, side * 13.1)
+    return { x: p.x, z: p.z, u: cos(p.heading), v: sin(p.heading) }
+  })
+  const rejected = new Batch()
+  const scatter = (label, x, z) => {
+    for (const p of plots) {
+      const dx = x - p.x,
+        dz = z - p.z
+      if (abs(dx * p.u + dz * p.v) < halfDepth && abs(dx * p.v - dz * p.u) < halfLength) return rejected
+    }
+    return batch(label, x, z)
+  }
+  yield* addScrub(scatter, road, ground, track)
+  yield
+  yield* rockfall(scatter, track, road, ground)
+}
+
 function* addScrub(batch, road, ground, track) {
   const rand = randomSource(412)
   const { plant, colonies } = badlandsPlants(batch, road, ground)
@@ -939,9 +965,7 @@ export function* addCalderaSteps(group, track, software) {
   yield
   stoneSpan(batch, track, mesa, 1522, -0.14, 1)
   yield
-  yield* addScrub(batch, road, ground, track)
-  yield
-  yield* rockfall(batch, track, road, ground)
+  yield* shoulders(batch, road, ground, track)
   yield
   evaporationPonds(batch)
   yield
