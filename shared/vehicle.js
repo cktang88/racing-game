@@ -19,7 +19,7 @@ function axle(slip, limit) {
   return u < 1 ? slip * 11 : Math.sign(slip) * limit * (0.89 + 0.11 / u)
 }
 
-export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = CARS[c.model] || CARS.pack, recovery = 0) {
+export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = CARS[c.model] || CARS.pack, trim = 0) {
   const speed = Math.min(1, c.v / 15)
   const curve = k * c.v * c.v
   const outward =
@@ -31,7 +31,7 @@ export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = 
   // A progressive steering ratio near the shoulder cushions a long
   // key press. Preserve some outward command even when cornering and
   // guidance leave little room, and never damp a correction inward.
-  const turn = c.steer * (c.drifting ? setup.driftTurn : setup.turn) * (1 + 0.12 * recovery)
+  const turn = c.steer * (c.drifting ? setup.driftTurn : setup.turn) * (1 + trim)
   const split = divider * (1 - Math.abs(c.steer) * 0.65)
   let demand = turn - outward + split
   if (!c.route && Math.abs(c.x) > 5.1 && c.x * turn > 0 && c.x * demand > 0) {

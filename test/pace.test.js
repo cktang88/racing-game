@@ -286,3 +286,22 @@ test('normal and boosted acceleration scale together without spending extra char
     }
   }
 })
+
+test('line assistance eases an overshoot and helps a wide turn without touching countersteer', () => {
+  for (const [track, left, right] of [['lido', 695, 150], ['caldera', 570, 690], ['nami', 555, 175]]) {
+    for (const side of [-1, 1]) {
+      for (const model of MODELS) {
+        const car = { ...bench(model), track, s: side < 0 ? left : right, v: 36, steer: side * 0.6 }
+        const drive = (x, vx, recovery, steer = side * 0.6) => {
+          const c = { ...car, x: x * side, vx: vx * side }
+          predictCar(c, { steer }, DT, { obstacles: [], recovery })
+          return side * c.vx
+        }
+        assert.ok(drive(-3, 0, 1) > drive(-3, 0, 0))
+        assert.ok(drive(3, 5, 1) < drive(3, 5, 0))
+        assert.ok(drive(3, 5, 1) > 0)
+        for (const steer of [0, -side]) assert.equal(drive(3, 5, 1, steer), drive(3, 5, 0, steer))
+      }
+    }
+  }
+})

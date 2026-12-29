@@ -187,6 +187,29 @@ export function recoveryFactors(cars, factors) {
   return factors
 }
 
+// Approximate an outside–apex–outside line from curvature around the
+// lookahead point. Compare the line to where this steering input is
+// already taking the car. Trim the driver's turn without reversing it.
+function lineTrim(car, track, k, steer, setup, recovery) {
+  if (!recovery || steer * k <= 0 || car.steer * steer <= 0 || car.route || car.air || car.hit || car.oil)
+    return 0
+  const look = clamp(car.v * 0.38, 8, 30)
+  const at = car.s + look
+  if (track.branch(car.s) || track.branch(at) || track.branch(at + 16)) return 0
+  const bend = track.bend(at)
+  if (bend * steer <= 0) return 0
+  const side = Math.sign(steer)
+  const before = Math.max(0, side * track.bend(at - 32))
+  const after = Math.max(0, side * track.bend(at + 32))
+  const target = clamp(520 * Math.abs(bend) - 155 * (before + after), -2.5, 4)
+  const turn = car.steer * (car.drifting ? setup.driftTurn : setup.turn)
+  const projected = side * (car.x + 0.16 * car.vx + 0.22 * turn)
+  const error = target - projected
+  const correction = Math.sign(error) * clamp((Math.abs(error) - 0.3) / 2, 0, 1)
+  const strength = clamp((Math.abs(k) - 0.0015) / 0.004, 0, 1)
+  return 0.12 * recovery * strength * correction
+}
+
 // Shared with client-side prediction. All car-specific timers use seconds.
 export function predictCar(car, input = {}, dt = DT, context) {
   const track = trackFor(car.track)
@@ -324,8 +347,10 @@ export function predictCar(car, input = {}, dt = DT, context) {
       )
 
   // Shorten the line on the inside edge, bounded on tight corners.
-  traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip,
-    steer ? routeGuide(car, track) : 0, setup, steer * k > 0 ? recovery : 0)
+  traction(
+    car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip,
+    steer ? routeGuide(car, track) : 0, setup, lineTrim(car, track, k, steer, setup, recovery)
+  )
   const previousX = car.x
   car.x += car.vx * dt
   const previous = car.s
