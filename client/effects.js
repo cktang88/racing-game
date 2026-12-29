@@ -1,11 +1,9 @@
-import { onGravel } from '../shared/surfaces.js'
-import { trackFor } from '../shared/track.js'
 import * as T from 'three'
 import { TUNE, driftBurst } from '../shared/tuning.js'
 import { texture } from './textures.js'
 import { impactParticles } from './impact-particles.js'
 import { flightShadows } from './flight-shadow.js'
-import { tyrePlumes } from './tyre-plume.js'
+import { looseSurface, tyrePlumes } from './tyre-plume.js'
 import { gravel } from './gravel.js'
 import { rearRubber, skidMarks } from './impact-skids.js'
 
@@ -135,20 +133,19 @@ export function tireEffects(scene) {
         flashes.emit(point, speed, i % 2 ? '#ff8636' : '#fff2c4', 0.35 + Math.random() * 0.5, 0.45)
       }
     }
-    const road = trackFor(c.track)
-    const loose = c.muddy || onGravel(road, c.s, c.route) ||
-      (road.id === 'delta' && (road.local(c.s) < 316 || road.local(c.s) >= 6010))
+    const loose = looseSurface(c)
     if (c.air || c.v < 9 || c.lift > 0 || !(loose || c.drifting || c.braking || c.crash)) return
     const tyres = rearRubber(c.chassis)
     const charge =
-      !calm && !c.muddy && c.driftTime >= TUNE.driftReady ? driftBurst(c.driftTime) / TUNE.driftMax : 0
+      !calm && c.drifting && !c.muddy && c.driftTime >= TUNE.driftReady
+        ? driftBurst(c.driftTime) / TUNE.driftMax
+        : 0
     if (charge) contacts.drift(c, model, dt, tyres, charge)
     // Nami's spray and water wakes already follow each contact patch.
     // Keep charge sparks in the wet without drawing dry smoke over them.
     const wet = c.track === 'nami'
     if (!wet && (c.chassis !== 'hover' || loose)) plumes.trace(c, model, tyres, dt, calm, loose)
-    const dirt = !wet && loose
-    if (!dirt && !charge) return
+    if (wet || !loose || calm) return
     const n = Math.floor(dt * 50 + Math.random())
     for (let i = 0; i < n; i++)
       for (const x of tyres.x) {
@@ -156,11 +153,7 @@ export function tireEffects(scene) {
           .set(x, 0.14, tyres.z + random() * 0.18)
           .applyQuaternion(model.quaternion)
           .add(model.position)
-        if (dirt) debris.emit(point, model, c, x)
-        if (charge) {
-          speed.set(0, 0.5, -c.v * 0.73).applyQuaternion(model.quaternion)
-          flashes.emit(point, speed, charge === 1 ? '#ffc940' : '#41eaff', 0.35 + charge * 0.29, 0.097)
-        }
+        debris.emit(point, model, c, x, loose)
       }
   }
   return {

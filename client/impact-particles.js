@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { uploadPrefix } from './wet-buffer.js'
 
 const clamp = T.MathUtils.clamp
 const signed = () => 2 * Math.random() - 1
@@ -11,7 +12,22 @@ const palettes = {
   car: [0x161d23, 0x454c54, 0xacb7be, 0xe4edf2]
 }
 
-// White-hot head, copper trail. The long axis will follow apparent velocity.
+// A thin-film palette in linear light. Neighbouring particles sample
+// neighbouring wavelengths, with a warm core opening into cool fringes.
+// The two wheels differ slightly, so the result reads as a glinting fan.
+const interference = [
+  0xffbb4c, 0xff6040, 0xec368c, 0xa45eff, 0x496cff, 0x34deff, 0x44fdb2, 0xffdf75, 0xffbb4c
+].map(hex => new T.Color(hex))
+const ice = new T.Color(0x37dbff),
+  gold = new T.Color(0xffac31)
+function iridescence(out, shift) {
+  const u = (shift - Math.floor(shift)) * (interference.length - 1)
+  const i = Math.floor(u)
+  return out.lerpColors(interference[i], interference[i + 1], u - i)
+}
+
+// Neutral white heads preserve the spectrum of a charged slide. Apply
+// the copper tint of impact debris in the particle colour instead.
 function sparkMap() {
   const canvas = new Uint8Array(16 * 64 * 4)
   for (let y = 0; y < 64; y++) {
@@ -21,8 +37,8 @@ function sparkMap() {
       const i = (y * 16 + x) * 4
       const d = Math.abs(x - 7.5) / (2 + 5 * t)
       canvas[i] = 255
-      canvas[i + 1] = 58 + t * 185
-      canvas[i + 2] = t ** 3 * 176
+      canvas[i + 1] = 255
+      canvas[i + 2] = 255
       canvas[i + 3] = Math.round(255 * Math.exp(-3 * d * d) * t * falloff)
     }
   }
@@ -49,6 +65,7 @@ function particlePool(scene, count, hot) {
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.setColorAt(0, new T.Color())
   mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+  const upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
   mesh.frustumCulled = false
   mesh.visible = false
   mesh.count = 0
@@ -62,7 +79,19 @@ function particlePool(scene, count, hot) {
     color: new T.Color()
   }))
   let head = 0
-  function eject(point, velocity, carrier, normal, base, size, life, color, trail = false) {
+  function eject(
+    point,
+    velocity,
+    carrier,
+    normal,
+    base,
+    size,
+    life,
+    color,
+    trail = false,
+    spectrum = 0,
+    shift = 0
+  ) {
     const f = pool[head]
     head = (head + 1) % count
     f.remaining = f.life = life
@@ -71,6 +100,8 @@ function particlePool(scene, count, hot) {
     f.velocity.copy(velocity)
     f.carrier.copy(carrier)
     f.color.set(color)
+    f.spectrum = spectrum
+    f.shift = shift
     f.size = size
     f.phase = Math.random() * 6.28
     f.spin = signed() * 33
@@ -85,7 +116,8 @@ function particlePool(scene, count, hot) {
   const across = new T.Vector3()
   const matrix = new T.Matrix4()
   const chunk = new T.Object3D()
-  const color = new T.Color()
+  const color = new T.Color(),
+    glint = new T.Color()
   function draw(dt, camera) {
     mesh.count = 0
     for (const f of pool) {
@@ -125,10 +157,18 @@ function particlePool(scene, count, hot) {
         if (speed < 0.01) tangent.set(0, 1, 0)
         tangent.normalize()
         across.crossVectors(tangent, eye).normalize()
+        if (f.spectrum) {
+          // Cool through adjacent colours over the short flight. Advancing
+          // by age, rather than render frame, avoids random colour flicker.
+          const phase = f.shift + (1 - ratio) * 0.37 + (0.13 * eye.dot(v)) / (v.length() || 1)
+          color.lerp(iridescence(glint, phase), f.spectrum)
+        }
         across.multiplyScalar(f.size * (0.45 + 0.55 * ratio))
-        tangent.multiplyScalar(clamp(speed * 0.028, f.size * 2, 0.72))
+        tangent.multiplyScalar(
+          clamp(speed * (0.028 + f.spectrum * 0.004), f.size * 2, 0.72 + f.spectrum * 0.22)
+        )
         matrix.makeBasis(across, tangent, eye).setPosition(p)
-        color.multiplyScalar(2.6 * Math.min(1, 2 * ratio))
+        color.multiplyScalar((2.6 + 1.7 * f.spectrum) * Math.min(1, 2 * ratio))
         mesh.setMatrixAt(mesh.count, matrix)
       } else {
         const angle = f.phase + (f.life - f.remaining) * f.spin
@@ -142,10 +182,7 @@ function particlePool(scene, count, hot) {
       mesh.setColorAt(mesh.count++, color)
     }
     mesh.visible = mesh.count > 0
-    if (mesh.visible) {
-      mesh.instanceMatrix.needsUpdate = true
-      mesh.instanceColor.needsUpdate = true
-    }
+    if (mesh.visible) upload(mesh.count)
   }
   function reset() {
     for (const f of pool) f.life = 0
@@ -160,7 +197,8 @@ export function impactParticles(scene, flashes, mist) {
   const fragments = particlePool(scene, 120, false)
   const pending = new Map(),
     previous = new Map(),
-    carry = new Map()
+    carry = new Map(),
+    spray = new Map()
   const point = new T.Vector3(),
     velocity = new T.Vector3(),
     carrier = new T.Vector3()
@@ -233,7 +271,7 @@ export function impactParticles(scene, flashes, mist) {
           base,
           width,
           0.13 + Math.random() * 0.2,
-          i % 5 === 0 ? 0xff9c50 : 0xfff3cc,
+          i % 5 === 0 ? 0xff8532 : 0xffcc88,
           rubbing
         )
         if (i === 0) flashes.emit(point, velocity, '#ffb042', 0.24 + energy * 0.31, 0.11)
@@ -253,15 +291,33 @@ export function impactParticles(scene, flashes, mist) {
     }
   }
 
-  // Cast short streaks just beyond the contact patch, in road space.
-  // Emitting from the hub hides a charged slide behind the tyre at speed.
+  const heatTint = new T.Color()
+  // The burst fraction also drives the HUD. Light the tyres at the first
+  // spendable charge, turn amber midway through and split the spectrum
+  // just before the bar fills. Keep the slide in the contact spark batch.
   function drift(c, model, dt, tyres, charge) {
-    const gap = model.userData.gap ?? 0
-    if (gap > 26) return
+    const gap = Math.abs(model.userData.gap ?? 0)
+    if (gap > 26 || !(charge > 0 && dt > 0)) return
     frame(c, model)
-    const max = charge === 1
-    const rate = (48 + 25 * charge + (max ? 32 : 0)) * (Math.abs(gap) < 0.1 ? 1 : 0.35)
-    const count = Math.floor(Math.min(0.1, dt) * rate + Math.random())
+    const local = gap < 0.1
+    const heat = T.MathUtils.smoothstep(charge, 0.24, 1)
+    const spectrum = T.MathUtils.smoothstep(charge, 0.76, 1)
+    const rate = (45 + 83 * heat + 60 * spectrum) * (local ? 1 : 0.21)
+    let state = spray.get(c.id)
+    if (!state) {
+      state = { fraction: 0, phase: 0, glow: 0 }
+      spray.set(c.id, state)
+    }
+    const step = Math.min(dt, 0.1)
+    const total = state.fraction + step * rate
+    state.fraction = total % 1
+    state.phase = (state.phase + step * 0.92) % 1
+    // Keep the glow cadence independent of the spark count and display
+    // frequency. A 120 Hz screen must not build twice the light of a 60 Hz one.
+    const pulse = state.glow + step * 45
+    state.glow = pulse % 1
+    const count = Math.floor(total)
+    heatTint.copy(ice).lerp(gold, T.MathUtils.smoothstep(charge, 0.46, 0.69))
     for (let i = 0; i < count; i++) {
       for (const x of tyres.x) {
         const side = Math.sign(x) || (Math.random() > 0.5 ? 1 : -1)
@@ -269,21 +325,33 @@ export function impactParticles(scene, flashes, mist) {
           .set(x + side * tyres.width * 0.43, 0.09, tyres.z + 0.16)
           .applyQuaternion(model.quaternion)
           .add(model.position)
+        const hue = state.phase + side * 0.094
+        if (!i && local && pulse >= 1) {
+          // Leave the glow at the moving contact patch. A negative-Z kick
+          // would shoot this light forward, underneath the body.
+          velocity.copy(carrier).multiplyScalar(0.75)
+          flashes.emit(point, velocity, charge > 0.58 ? '#ffbb57' : '#41eaff', 0.42 + heat * 0.41, 0.068)
+        }
+        // Sample across the whole fan so each frame contains multiple
+        // wavelengths, even at low frame rates.
+        const fan = (i + Math.random()) / count
         velocity
           .copy(carrier)
-          .multiplyScalar(0.66 + Math.random() * 0.22)
-          .addScaledVector(right, side * (0.5 + Math.random() * (2 + 3 * charge)))
-          .addScaledVector(normal, 0.55 + Math.random() * (1.15 + 1.85 * charge))
+          .multiplyScalar(0.65 - heat * 0.17 + Math.random() * 0.23)
+          .addScaledVector(right, side * (0.53 + fan * (2.14 + 5.5 * heat)))
+          .addScaledVector(normal, 0.5 + Math.random() * (1.45 + 2.84 * heat))
         sparks.eject(
           point,
           velocity,
           carrier,
           normal,
           base,
-          0.033 + Math.random() * 0.046,
-          0.11 + Math.random() * 0.092,
-          max ? 0xffcb45 : 0x30efff,
-          true
+          (0.043 + Math.random() * 0.041) * (1 + 0.47 * heat),
+          0.113 + 0.066 * heat + Math.random() * 0.093,
+          heatTint,
+          true,
+          spectrum,
+          hue + side * 0.38 * fan + signed() * 0.043
         )
       }
     }
@@ -325,6 +393,7 @@ export function impactParticles(scene, flashes, mist) {
     reset() {
       pending.clear()
       carry.clear()
+      spray.clear()
       previous.clear()
       sparks.reset()
       fragments.reset()

@@ -111,7 +111,7 @@ test('slide sparks trail both rear tyres and the trike centre without a distant 
   model.userData.gap = 0
   for (const chassis of ['coupe', 'six', 'lift', 'trike', 'hover']) {
     const tyres = rearRubber(chassis)
-    for (const charge of [0.12, 1]) {
+    for (const charge of [0.25, 0.73, 1]) {
       fx.drift(car, model, 1 / 30, tyres, charge)
       fx.render(1 / 30, camera)
       assert.ok(sparks.count >= tyres.x.length && sparks.count % tyres.x.length === 0)
@@ -122,10 +122,76 @@ test('slide sparks trail both rear tyres and the trike centre without a distant 
         if (tyres.x.length === 2) assert.equal(Math.sign(p.x), i % 2 ? 1 : -1)
         const tint = new T.Color()
         sparks.getColorAt(i, tint)
-        assert.equal(tint.r > tint.b, charge === 1)
+        if (charge < 1) assert.equal(tint.r > tint.b, charge > 0.5)
       }
       fx.reset()
     }
+  }
+})
+
+test('the same slide heats from ice through amber to a denser spectral fan at every refresh rate', t => {
+  let seed = 71809
+  t.mock.method(Math, 'random', () => (seed = (seed * 16807) % 2147483647) / 2147483647)
+  const counts = []
+  for (const hz of [30, 60, 120]) {
+    const { car, model, camera, fx, sparks } = rig()
+    const dt = 1 / hz
+    const samples = []
+    for (const charge of [0.25, 0.72, 1]) {
+      fx.reset()
+      const channels = new Set()
+      for (let step = 0; step < hz / 10; step++) {
+        model.position.z -= car.v * dt
+        fx.drift(car, model, dt, rearRubber('coupe'), charge)
+        fx.render(dt, camera)
+        for (let i = 0; i < sparks.count; i++) {
+          const tint = new T.Color()
+          sparks.getColorAt(i, tint)
+          const channelsRGB = [tint.r, tint.g, tint.b]
+          channels.add(channelsRGB.indexOf(Math.max(...channelsRGB)))
+        }
+      }
+      if (charge === 1) assert.equal(channels.size, 3)
+      else assert.deepEqual([...channels], charge < 0.5 ? [2] : [0])
+      samples.push(sparks.count)
+      fx.render(0.35, camera)
+      assert.equal(sparks.count, 0)
+    }
+    assert.ok(samples[0] < samples[1] && samples[1] < samples[2])
+    counts.push(samples)
+  }
+  assert.deepEqual(counts[0], counts[1])
+  assert.deepEqual(counts[1], counts[2])
+})
+
+test('reduced motion, unbanked, dirty and interrupted slides do not light the tyres', t => {
+  mockCanvas(t)
+  const scene = new T.Scene()
+  const { car, model, camera } = rig()
+  const fx = tireEffects(scene)
+  const sparks = scene.getObjectByName('Contact sparks')
+  for (const overrides of [
+    { calm: true },
+    { drifting: false },
+    { driftTime: 0.27 },
+    { air: 0.2 },
+    { muddy: true },
+    {}
+  ]) {
+    const player = {
+      ...car,
+      track: 'lido',
+      chassis: 'street',
+      s: 30,
+      x: 0,
+      drifting: true,
+      driftTime: 2,
+      ...overrides
+    }
+    fx.tick(player, model, 1 / 30, player.calm)
+    fx.render(1 / 30, camera)
+    assert.equal(sparks.visible, !Object.keys(overrides).length)
+    fx.reset()
   }
 })
 
