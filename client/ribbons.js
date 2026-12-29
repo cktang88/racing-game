@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { wearAtlas } from './wear.js'
 import { roadVisibility } from './road-culling.js'
@@ -83,6 +84,10 @@ export function ribbons(scene, track) {
     }
   }
   function flush() {
+    return finishBuild(flushSteps())
+  }
+
+  function* flushSteps() {
     for (const [material, { pos, uv, wear, index, color, ends }] of batches) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
@@ -98,10 +103,11 @@ export function ribbons(scene, track) {
       if (material.userData.painted) mesh.renderOrder = -7
       if (material.name === 'Standing water') mesh.renderOrder = -6
       scene.add(mesh)
+      yield
     }
     batches.clear()
   }
-  return { strip, flush }
+  return { strip, flush, flushSteps }
 }
 
 // Both crash barriers must fit between the two driving surfaces, even

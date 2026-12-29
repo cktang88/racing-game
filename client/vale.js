@@ -1,6 +1,6 @@
 import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
-import { hamlet, villageBatch } from './hamlet.js'
+import { hamletSteps, villageBatch } from './hamlet.js'
 import { citadel } from './citadel.js'
 import { courseTextures } from './textures.js'
 import { roadVisibility } from './road-culling.js'
@@ -163,7 +163,7 @@ export function* valeGround(group, track, software) {
       }
     }
     if (indices.length && rows[rows.length - 1] !== indices.length) rows.push(indices.length)
-    if (j % 32 === 0) yield
+    if (j % 8 === 0) yield
   }
   for (let i = 0; i < shadow.length; i++) {
     if (!shadow[i]) continue
@@ -204,11 +204,11 @@ export function* addValeSteps(group, track, software) {
   const b = villageBatch(group, software)
   yield
   for (const [root, tip, r, t] of branches) b.beam(root, tip, r, t, 0x775c43, 5, 'bark')
-  hamlet(group, track, software, b)
+  yield* hamletSteps(group, track, software, b)
   yield
   citadel(group, track, software, b)
   yield
-  const animate = b.finish(track)
+  const animate = yield* b.finishSteps(track)
   return (time, dt, camera, scale, sunMap, live) => {
     visibility.update(camera)
     animate(time, dt, camera, scale, sunMap, live)

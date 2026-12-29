@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { indexCells } from './road-culling.js'
 import { sunlight, shadeDeck } from './lido-light.js'
@@ -244,17 +245,29 @@ export function batches(group, materials) {
   }
   const b = primitives(batch)
   function finish(track) {
+    return finishBuild(finishSteps(track))
+  }
+
+  function* finishSteps(track) {
     {
       const light = sunlight()
       const casters = new Set(['walls', 'masonry', 'ashlar', 'canvas', 'roof', 'crag', 'fault', 'grass'])
       const receivers = new Set([...casters, 'trim', 'bark', 'leaf'])
-      for (const tile of tiles.values()) if (casters.has(tile.kind)) tile.cast(light)
+      let n = 0
       for (const tile of tiles.values()) {
+        if (casters.has(tile.kind)) tile.cast(light)
+        if (++n % 16 === 0) yield
+      }
+      for (const tile of tiles.values()) {
+        if (++n % 16 === 0) yield
         if (receivers.has(tile.kind)) tile.tint(light, tile.kind === 'leaf' ? 0.44 : 0.33)
       }
+      yield
       shadeDeck(b.sheet, track, light.cover)
     }
+    let count = 0
     for (const value of tiles.values()) {
+      if (count++ % 4 === 0) yield
       const mesh = value.build(group)
       if (mesh?.material === materials.islet || mesh?.material === materials.isletLeaf) {
         if (sea.some(m => m.material === mesh.material)) mesh.material = mesh.material.clone()
@@ -335,7 +348,7 @@ export function batches(group, materials) {
       }
     }
   }
-  return { ...b, rig, finish }
+  return { ...b, rig, finish, finishSteps }
 }
 
 function primitives(batch) {

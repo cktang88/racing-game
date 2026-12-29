@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { brakeBoards } from './brake-boards.js'
 import { sightlines } from './sightlines.js'
@@ -13,20 +14,28 @@ import { dividerRoom, roadSections } from './ribbons.js'
 const flat = map => new T.MeshBasicMaterial({ map, side: T.DoubleSide })
 const colorMat = color => new T.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0.2 })
 export function signs(scene, track) {
+  return finishBuild(signSteps(scene, track))
+}
+
+export function* signSteps(scene, track) {
   const { sample } = track
   const night = track.id === 'nami'
   const { mark, reserve } = sightlines()
   scene.userData.reserveSigns = reserve
   const cull = [chevrons(scene, track, mark), brakeBoards(scene, track, mark)]
-  const signal = gantry(scene, track, mark),
-    flags = sails(scene, track),
-    salute = flagFall(scene, track, raceColours(track.id))
+  yield
+  const signal = gantry(scene, track, mark)
+  yield
+  const flags = sails(scene, track)
+  yield
+  const salute = flagFall(scene, track, raceColours(track.id))
   scene.userData.signals = (ticks, camera, time, me, raceTime, calm) => {
     signal(ticks, camera, me)
     salute(me, raceTime, calm)
     flags(time, camera)
     for (const update of cull) update(camera)
   }
+    yield
   const batches = new Map()
   function prop(mat, s, x, h, w, y, d, yaw = 0, lean = 0, route = 0) {
     const p = sample(s, x, route),
@@ -46,6 +55,7 @@ export function signs(scene, track) {
   const steel = [],
     lenses = []
   for (const { rail, edge, divider, cut, start, end, route } of splitStreets(track, roadSections(track))) {
+    yield
     const { pitch, top, colour, lens, leg, coping } = railProfile(track, rail)
     const post = new T.Color(colour)
     const glow = new T.Color(lens).multiplyScalar(night ? 1.91 : 1.04)
@@ -70,6 +80,7 @@ export function signs(scene, track) {
   // sign includes a legible destination and the actual distance saved.
   cull.push(attenuators(scene, track))
   for (const cut of track.cuts) {
+    yield
     const { side, start, end, name, length } = cut
     const sign = flat(
       texture(1024, 320, (c, w, h) => {

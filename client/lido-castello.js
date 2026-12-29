@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { villaTiles } from './lido-town.js'
 import { at, frame, tau, MID } from './lido-batch.js'
 
@@ -718,8 +719,15 @@ function ramparts(b, track) {
 }
 
 export function castello(b, track, stone, n) {
+  return finishBuild(castelloSteps(b, track, stone, n))
+}
+
+export function* castelloSteps(b, track, stone, n) {
   aqueduct(b, track, stone, n)
+  yield
   gate(b, track, stone, n, 1834, false)
+  yield
   gate(b, track, stone, n, 2059, true)
+  yield
   ramparts(b, track)
 }

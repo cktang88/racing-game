@@ -6,8 +6,8 @@ import * as T from 'three'
 import { LIDO_SUN, CALDERA_SUN, LIDO_LENS, CALDERA_LENS } from './daylight.js'
 import { courseTextures } from './textures.js'
 import { ribbons } from './ribbons.js'
-import { signs } from './signs.js'
-import { buildDeck, roadFeatures } from './road-furniture.js'
+import { signSteps } from './signs.js'
+import { buildDeckSteps, roadFeatureSteps } from './road-furniture.js'
 
 function horizon(scene, track) {
   const id = track.id === 'spire' ? 'lido' : courseKit(track.id)
@@ -128,15 +128,15 @@ export function buildCourse(group, light, track) {
 
 export function* buildCourseSteps(group, light, track) {
   const time = horizon(group, track)
-  const { strip, flush } = ribbons(group, track)
+  const { strip, flushSteps } = ribbons(group, track)
   const loader = courseTextures(group)
   yield
-  buildDeck(track, strip, light, loader)
+  yield* buildDeckSteps(track, strip, light, loader)
   yield
-  signs(group, track)
+  yield* signSteps(group, track)
   yield
-  roadFeatures(track, strip, group, light, loader)
+  yield* roadFeatureSteps(track, strip, group, light, loader)
   yield
-  flush()
+  yield* flushSteps()
   return time
 }

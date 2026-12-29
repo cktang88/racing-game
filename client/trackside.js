@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { raceColours } from './festival.js'
@@ -730,6 +731,10 @@ const stands = {
 }
 
 export function addFans(group, track) {
+  return finishBuild(addFanSteps(group, track))
+}
+
+export function* addFanSteps(group, track) {
   const map = prints(track.id)
   const spec = { map, vertexColors: true, side: T.DoubleSide }
   const materials = [
@@ -737,7 +742,11 @@ export function addFans(group, track) {
     new T.MeshStandardMaterial({ ...spec, roughness: 0.85 }),
     track.id === 'nami' && new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   ]
-  const galleries = stands[track.id].map(([s, side], i) => pavilion(group, track, s, side, i, materials))
+  const galleries = []
+  for (const [i, [s, side]] of stands[track.id].entries()) {
+    yield
+    galleries.push(pavilion(group, track, s, side, i, materials))
+  }
   const frustum = new T.Frustum(),
     matrix = new T.Matrix4()
   return function animate(time, camera, scale, calm, sunMap = false) {

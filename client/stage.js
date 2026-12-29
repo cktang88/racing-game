@@ -4,7 +4,7 @@ import { addDeltaSteps } from './delta.js'
 import { courseKit } from './course-kit.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
-import { addFans } from './trackside.js'
+import { addFanSteps } from './trackside.js'
 import { filterShadow } from './tent-shadow.js'
 import { LIDO_SUN, CALDERA_SUN } from './daylight.js'
 import { readProbe } from './probe.js'
@@ -126,7 +126,8 @@ export function createStage(scene, skyLight, sun, software) {
     yield
     if (night) addQuay(group)
     yield
-    fans = addFans(group, track)
+    fans = yield* addFanSteps(group, track)
+    yield
     mirror = night ? wetMirrors(group, track) : null
     group.visible = true
     if (!waiting) setEnvironment(scene, group)

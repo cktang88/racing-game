@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { at, frame, randomSource, clamp, mix, tau } from './lido-batch.js'
 
 const { sin, cos, min, max, abs, ceil, hypot } = Math
@@ -83,6 +84,10 @@ function promenadeFloor({ sheet, beam, face }, inside, outside) {
 // Road-aligned verges meet a common height field in the interior. All houses
 // and trees ask the same field for their foundations, including at hairpins.
 export function landscape(b, track) {
+  return finishBuild(landscapeSteps(b, track))
+}
+
+export function* landscapeSteps(b, track) {
   const random = randomSource(8790)
   const { sheet } = b
   const road = []
@@ -149,6 +154,7 @@ export function landscape(b, track) {
   const groves = []
   let prev
   for (let z = -231; z <= 327; z += 4.75) {
+    yield
     const row = []
     let span, stone
     function finishSpan() {
@@ -181,6 +187,7 @@ export function landscape(b, track) {
   // beside the street, then rises sharply into the inland terraces.
   const chunks = ceil(track.length / 48)
   for (let i = 0; i < chunks; i++) {
+    yield
     const from = (i * track.length) / chunks,
       to = ((i + 1) * track.length) / chunks
     const n = 20
@@ -288,10 +295,15 @@ function unwrapStack(rows, repeats, metres) {
 // Continuous beds of exposed rock. Each terrace folds independently into
 // the cliff, with longer vertical faults than the shallow limestone seams.
 export function limestone(b, track) {
+  return finishBuild(limestoneSteps(b, track))
+}
+
+export function* limestoneSteps(b, track) {
   const random = randomSource(741)
   const { sheet } = b
   const ledges = []
   for (const [start, end, h] of bands) {
+    yield
     const n = ceil((end - start) / 1.65)
     const stacks = [
       [-0.23, 17, 0.26],
@@ -480,6 +492,7 @@ export function limestone(b, track) {
     }
   }
   for (let s = 275; s < 1490; s += 8 + random() * 18) {
+    yield
     if (quay(s) || track.branch(s)) continue
     const p = at(track, s, -21 - random() * 6)
     const h = p[1]

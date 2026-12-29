@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { harborMaps } from './nami-paint.js'
 import { roadVisibility } from './road-culling.js'
@@ -347,8 +348,13 @@ export function shipyard(group) {
     )
   }
   function finish() {
+    return finishBuild(finishSteps())
+  }
+
+  function* finishSteps() {
     const animated = []
     for (const [name, b] of buckets) {
+      yield
       const mesh = new T.Mesh(b.build(), materials[b.finish])
       mesh.name = 'Nami · ' + name
       group.add(mesh)
@@ -381,5 +387,5 @@ export function shipyard(group) {
       sheets.reflection.offset.y = (elapsedSeconds * 0.11) % 1
     }
   }
-  return { zone, motion, box, block, drum, join, beam, cable, face, panel, halo, reflect, finish }
+  return { zone, motion, box, block, drum, join, beam, cable, face, panel, halo, reflect, finish, finishSteps }
 }

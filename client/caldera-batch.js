@@ -1,7 +1,8 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { indexCells } from './road-culling.js'
 import { basin } from './caldera-basin.js'
-import { groundLight } from './caldera-light.js'
+import { groundLightSteps } from './caldera-light.js'
 
 // Use linear colour and hard faces on steelwork, continuous normal strips
 // on the cliffs. One growable typed buffer per cell keeps the staging
@@ -205,9 +206,14 @@ export function batches(group, materials) {
     return tile.mesh
   }
   function build(track) {
-    if (track) groundLight(tiles, batch, track)
+    return finishBuild(buildSteps(track))
+  }
+
+  function* buildSteps(track) {
+    if (track) yield* groundLightSteps(tiles, batch, track)
     const local = []
     for (const { label, cast, mesh, limit } of tiles.values()) {
+      yield
       const m = mesh.build(group, materials[label], label, cast)
       if (!m || !track) continue
       if (label === 'rock' || label === 'fault') {
@@ -248,5 +254,5 @@ export function batches(group, materials) {
       }
     }
   }
-  return { batch, build }
+  return { batch, build, buildSteps }
 }

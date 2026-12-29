@@ -518,5 +518,5 @@ export function* addDeltaSteps(group, track, software) {
   yield* turbines(b)
   yield* locks(b, track)
   yield
-  return b.finish(track)
+  return yield* b.finishSteps(track)
 }

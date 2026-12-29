@@ -79,7 +79,7 @@ function viaduct(s) {
   return amount
 }
 
-function desertFloor(batch, road) {
+function* desertFloor(batch, road) {
   const step = 4,
     x0 = -479,
     z0 = -427,
@@ -162,9 +162,11 @@ function desertFloor(batch, road) {
       row.push([[x, y, z], tephra(x, z, tint), grit * ao, x / 6.8, z / 6.8])
     }
     terrain.push(row)
+    if (terrain.length % 8 === 0) yield
   }
   for (let j = 1; j < rows.length; j++)
     for (let i = 1; i < cols.length; i++) {
+      yield
       const left = cols[i - 1],
         top = rows[j - 1]
       const floor = batch('earth', x0 + east[left], z0 + south[top])
@@ -736,7 +738,7 @@ function stoneSpan(batch, track, mesa, s, skew, scale) {
   }
 }
 
-function addScrub(batch, road, ground, track) {
+function* addScrub(batch, road, ground, track) {
   const rand = randomSource(412)
   const { plant, colonies } = badlandsPlants(batch, road, ground)
   function boulder(x, z, r) {
@@ -846,6 +848,7 @@ function addScrub(batch, road, ground, track) {
     }
   }
   for (let i = 0; i < 860; i++) {
+    if (i % 32 === 0) yield
     const s = rand() * (track.length - 1020)
     const station = s > 1774 ? s + 1020 : s
     const spread = rand() < 0.6 ? 18 : 46
@@ -877,16 +880,18 @@ export function addCaldera(group, track, software) {
 
 export function* addCalderaSteps(group, track, software) {
   const materials = calderaMaterials(group, software)
-  const { batch, build } = batches(group, materials)
-  const road = roadField(track),
-    ground = desertFloor(batch, road)
+  const { batch, buildSteps } = batches(group, materials)
+  const road = roadField(track)
+  yield
+  const ground = yield* desertFloor(batch, road)
   yield
   const mesa = formationBuilder(batch, road)
   escarpments(mesa, track)
+  yield
   stoneSpan(batch, track, mesa, 119, 0.12, 1.13)
   stoneSpan(batch, track, mesa, 1522, -0.14, 1)
   yield
-  addScrub(batch, road, ground, track)
+  yield* addScrub(batch, road, ground, track)
   yield
   rockfall(batch, track, road, ground)
   evaporationPonds(batch)
@@ -932,7 +937,7 @@ export function* addCalderaSteps(group, track, software) {
   rotor.build(hub, materials.hardware, 'vanes', false)
   drums.build(head, materials.hardware, 'buckets', false)
   yield
-  const cull = build(track)
+  const cull = yield* buildSteps(track)
   const air = basinAir(group, track, frame, ground, materials.dust)
   return (time, dt, camera, scale) => {
     update(time)

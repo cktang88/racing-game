@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
 import { batches, frame, randomSource, tau, MID } from './lido-batch.js'
@@ -576,7 +577,7 @@ function contactPainter(group) {
   }
 }
 
-function orchard(b, track, software, shade, houses) {
+function* orchard(b, track, software, shade, houses) {
   const rng = randomSource(39060)
   const { bush, foliage, cypress } = nursery(b, track, 1422)
   // Small productive plots divided by narrow lanes and windbreaks.
@@ -597,6 +598,7 @@ function orchard(b, track, software, shade, houses) {
     [3351, -1, 4],
     [3539, -1, 6]
   ]) {
+    yield
     const variety = rng() < 0.42 ? 2 : rng() < 0.5 ? 4 : 0
     for (let i = 0; i < count; i++) {
       const s = start + i * 6.1 + rng() * 2.7
@@ -621,9 +623,11 @@ function orchard(b, track, software, shade, houses) {
       if (i % 3 === 0) bush(f(1, -2, 2), 1.7, 2.2, rng() < 0.82 ? 1 : 5)
     }
   }
+  let patch = 0
   // Dense meadow at the fence foot, broken by the cart paths.
   for (const side of [-1, 1]) {
     for (let s = side < 0 ? 1700 : 2090; s < 3100; s += 1.36 + rng() * 1.15) {
+      if (++patch % 32 === 0) yield
       if (s % 155 < 32 || Math.abs(s - 2580) < 8) continue
       const p = track.sample(s, side * (12.87 + rng() * 1.64))
       const wheat = sin(s * 0.029 + side) > 0.12
@@ -708,6 +712,10 @@ function farmyard(b, track, random, shade) {
 }
 
 export function hamlet(group, track, software, batch) {
+  return finishBuild(hamletSteps(group, track, software, batch))
+}
+
+export function* hamletSteps(group, track, software, batch) {
   const b = batch || villageBatch(group, software)
   const random = randomSource(8729)
   const shade = contactPainter(group)
@@ -722,11 +730,13 @@ export function hamlet(group, track, software, batch) {
       houses.push({ side, s })
       shade(p, 10, 0.89)
       house(b, p, side, random, false, random() < 0.44)
+      if (houses.length % 4 === 0) yield
     }
   }
   farmyard(b, track, random, shade)
-  orchard(b, track, software, shade, houses)
+  yield
+  yield* orchard(b, track, software, shade, houses)
   const terrain = group.getObjectByName('Bellfort · strip fields')
   if (terrain) terrain.geometry.attributes.color.needsUpdate = true
-  if (!batch) return b.finish(track)
+  if (!batch) return yield* b.finishSteps(track)
 }

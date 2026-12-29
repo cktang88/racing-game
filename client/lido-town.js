@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { tau, frame, randomSource, NEAR, MID } from './lido-batch.js'
 import { isTown, exposed, reserve } from './lido-land.js'
 
@@ -399,6 +400,10 @@ function campanile(b, p, yaw, large) {
 }
 
 export function terraces(b, track, land, plants) {
+  return finishBuild(terraceSteps(b, track, land, plants))
+}
+
+export function* terraceSteps(b, track, land, plants) {
   const rand = randomSource(76743)
   const plots = [],
     doors = []
@@ -429,6 +434,7 @@ export function terraces(b, track, land, plants) {
       const r = hypot(w, depth) * 0.84
       if (occupied(q, r)) continue
       plots.push([q.x, q.z, r])
+      if (plots.length % 4 === 0) yield
       const y = g.y + layer * 0.95 + rand() * 0.91
       const yaw = q.heading + PI * 0.5 + (rand() - 0.5) * (layer ? 0.45 : 0.24)
       villa(

@@ -1,4 +1,4 @@
-import { finishBuild } from './build-steps.js'
+import { advanceBuild, finishBuild } from './build-steps.js'
 import { shieldFactory } from './shield.js'
 import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
@@ -109,7 +109,7 @@ export function createWorld(canvas, gpu, incremental = false) {
   let studio
   const controls = { view: 'hero', zoom: 1, lift: 0, angle: 0 }
   let progress = 0
-  let course, building
+  let course, building, menuUploads
   function select(id) {
     if (id !== track.id) {
       progress = 0
@@ -124,12 +124,14 @@ export function createWorld(canvas, gpu, incremental = false) {
     if (course !== track) {
       course = track
       building = stage.build(track)
+      menuUploads = null
       paintLight.select(track)
     }
     if (incremental) {
       if (!advanceBuild(building)) return false
     } else finishBuild(building)
     building = null
+    if (incremental && gl) menuUploads = warmGrid()
     invalid = true
     return true
   }
@@ -150,15 +152,6 @@ export function createWorld(canvas, gpu, incremental = false) {
     pack.prepare()
     approach.prepare()
     for (const full of [false, true]) for (const c of RIVALS) queue(c.model, c.chassis === 'trike', full)
-  }
-  // Keep offline renders synchronous. The game opts into cooperative
-  // builds so the browser can process input and paint between batches.
-  function advanceBuild(steps) {
-    const until = performance.now() + 6
-    do {
-      if (steps.next().done) return true
-    } while (performance.now() < until)
-    return false
   }
   const budget = frameBudget(software)
   let quality = 'auto',
@@ -582,6 +575,14 @@ export function createWorld(canvas, gpu, incremental = false) {
         assembling = null
       }
       if ((!race || race.time === 0) && stage.pending) return false
+      // Keep menu uploads interruptible too. Starting a race replaces
+      // this iterator with the complete grid, including its effects.
+      if (race) menuUploads = null
+      else if (menuUploads) {
+        if (!advanceBuild(menuUploads)) return false
+        menuUploads = null
+        return false
+      }
       if (incremental && race?.time === 0) {
         if (details && performance.now() < detailDeadline) return false
         if (uploads) {
@@ -678,7 +679,6 @@ export function createWorld(canvas, gpu, incremental = false) {
       optics.light.z = 0
     }
     if (present(dt) === false) return false
-    if (software && !race && !editing) return
     // A submitted race frame can still be compiling pipelines. Wait on the
     // actual GPU queue during grid preparation, never during live play.
     if (software || (gl && race?.time === 0 && race.gridTicks == null))

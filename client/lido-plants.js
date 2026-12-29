@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { at, frame, tau, mix, randomSource, NEAR, MID } from './lido-batch.js'
 import { isTown, exposed, reserve } from './lido-land.js'
 import { LIDO_SUN } from './daylight.js'
@@ -255,14 +256,21 @@ export function nursery(b, track, seed = 90139) {
   return { foliage, bush, cypress, palm, pine, contact, ledge }
 }
 
-export function orchards(track, land, stone, n, { blocksDoor }) {
+export function orchards(track, land, stone, n, plots) {
+  return finishBuild(orchardSteps(track, land, stone, n, plots))
+}
+
+export function* orchardSteps(track, land, stone, n, { blocksDoor }) {
+  let count = 0
   const rand = randomSource(55203)
   const { palm, bush, cypress, pine, contact, foliage } = n
   for (const [x, y, z] of land.groves) {
+    if (++count % 16 === 0) yield
     const w = 3.6 + rand() * 3.26
     foliage([x, y, z], w, w * 1.94, rand() < 0.5 ? 0 : 2, 2, 0.71 + rand() * 0.28)
   }
   for (const [x, y, z, high, offshore, s, offset, shelf] of stone.ledges) {
+    if (++count % 16 === 0) yield
     const r = offshore ? 1.93 + rand() * 1.86 : high ? 2.82 + rand() * 3.7 : 1.46 + rand() * 2.57
     foliage(
       [x, y, z],
@@ -292,6 +300,7 @@ export function orchards(track, land, stone, n, { blocksDoor }) {
     return s
   }
   for (let s = 0; s < track.length; s += 13 + rand() * 8) {
+    if (++count % 16 === 0) yield
     if (reserve(s)) continue
     let t = s
     if (isTown(s) && rand() < 0.5) {
@@ -317,6 +326,7 @@ export function orchards(track, land, stone, n, { blocksDoor }) {
     contact(land.point(t, 17.1), track.sample(t).heading, 3, 2.9)
   }
   for (let s = 0; s < track.length; s += 3.65 + rand() * 3.65) {
+    if (++count % 16 === 0) yield
     if (reserve(s)) continue
     const p = land.point(s, 13.73, -0.19)
     const h = track.sample(s).heading

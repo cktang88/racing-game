@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { CUT_WIDTH } from '../shared/track.js'
 import { CALDERA_SUN } from './daylight.js'
@@ -9,12 +10,17 @@ const clamp = x => max(0, min(1, x))
 // light under the outcrops. Dispose it before the first rendered frame.
 // The moving shadow map still handles close bridge and arch silhouettes.
 export function groundLight(tiles, batch, track) {
+  return finishBuild(groundLightSteps(tiles, batch, track))
+}
+
+export function* groundLightSteps(tiles, batch, track) {
   const size = 1088
   const depth = new Float32Array(size * size).fill(-100)
   const [sx, sy, sz] = CALDERA_SUN
   const projectX = (x, y) => 0.86 * (x - (sx / sy) * y + 452)
   const projectZ = (z, y) => 0.86 * (z - (sz / sy) * y + 500)
   for (const { label, cast, mesh } of tiles.values()) {
+    yield
     if (label !== 'rock' && label !== 'fault' && label !== 'basalt' && !cast) continue
     const p = mesh.positions,
       ix = mesh.indices
@@ -70,6 +76,7 @@ export function groundLight(tiles, batch, track) {
     return occluded / 12
   }
   for (const { label, mesh } of tiles.values()) {
+    yield
     if (
       label === 'incandescent' ||
       label === 'current' ||

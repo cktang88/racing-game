@@ -1,6 +1,7 @@
+import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
 import * as T from 'three'
-import { launchers } from './launchers.js'
+import { launcherSteps } from './launchers.js'
 import { streetMarkings } from './street-paint.js'
 import { crashRail, railProfile, railing } from './barriers.js'
 import { HALF_WIDTH } from '../shared/track.js'
@@ -8,7 +9,7 @@ import { gridSlots, shoulders, shoulderWidth } from '../shared/surfaces.js'
 import { texture } from './textures.js'
 import { roadSections } from './ribbons.js'
 import { markJunctions, medianBand } from './median.js'
-import { looseSurface } from './loose-surface.js'
+import { looseSurfaceSteps } from './loose-surface.js'
 import { paving } from './pavement.js'
 import { splitStreets } from './districts.js'
 import { pool, standingWater } from './wet-surface.js'
@@ -63,15 +64,23 @@ function foundation(track) {
 }
 
 export function buildDeck(track, strip, light, loader) {
+  return finishBuild(buildDeckSteps(track, strip, light, loader))
+}
+
+export function* buildDeckSteps(track, strip, light, loader) {
   const skirt = foundation(track)
+  yield
   const barriers = crashRail(track, loader, light)
   const pavement = paving(track, light, loader)
+  yield
   const markings = streetMarkings(track, strip, loader)
+  yield
   const isNami = track.id === 'nami'
   const trim = new T.MeshBasicMaterial({ color: isNami ? '#bfdfff' : '#f7e2c3', side: T.DoubleSide })
   if (isNami) trim.name = 'Nami reflector'
   const inside = new T.MeshLambertMaterial({ color: '#303746', side: T.DoubleSide })
   const line = markJunctions(track, strip)
+  yield
   for (const section of splitStreets(track, roadSections(track))) {
     const { start, end, route, edge, cut, divider } = section
     const lido = track.id === 'lido' && !route
@@ -122,6 +131,7 @@ export function buildDeck(track, strip, light, loader) {
       band(skirt, lido ? 1.46 : 0.61, lido ? 1.46 : 0.55, 0.005, depth, 10.5)
       railing(track, section, band, barriers, trim, taper)
     }
+    yield
   }
   const booth = lit(
     texture(256, 600, (c, w, h) => {
@@ -189,9 +199,14 @@ export function shoulderStrips(track, strip, material, width, length) {
 }
 
 export function roadFeatures(track, strip, owner, light, loader) {
-  owner.userData.runway = launchers(owner, track, strip, light)
+  return finishBuild(roadFeatureSteps(track, strip, owner, light, loader))
+}
+
+export function* roadFeatureSteps(track, strip, owner, light, loader) {
+  owner.userData.runway = yield* launcherSteps(owner, track, strip, light)
+  yield
   if (track.id !== 'nami') {
-    owner.userData.gravel = looseSurface(owner, track, light, loader, (mat, width, length) =>
+    owner.userData.gravel = yield* looseSurfaceSteps(owner, track, light, loader, (mat, width, length) =>
       shoulderStrips(track, strip, mat, width, length)
     )
     return

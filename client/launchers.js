@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { JUMP, PAD } from '../shared/surfaces.js'
 import { texture } from './textures.js'
@@ -380,6 +381,10 @@ function wash(c, w, h) {
 }
 
 export function launchers(owner, track, strip, light) {
+  return finishBuild(launcherSteps(owner, track, strip, light))
+}
+
+export function* launcherSteps(owner, track, strip, light) {
   const steel = sheets(false),
     lights = sheets(true)
   const tread = deckPlate()
@@ -433,12 +438,14 @@ export function launchers(owner, track, strip, light) {
         0.6
       )
       accelerator(spec, jump, steel, lights)
+      yield
     }
   }
   const shell = light
     ? new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
     : new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, metalness: 0.47, roughness: 0.39 })
   steel.finish(owner, 'Launch rails', shell)
+  yield
   const pulse = chaseTexture(),
     led = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true, map: pulse })
   lights.finish(owner, 'Runway lighting', led)

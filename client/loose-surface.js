@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { LOOSE } from '../shared/surfaces.js'
@@ -13,6 +14,10 @@ const clamp = v => Math.min(1, Math.max(0, v))
 const margin = (x, z) => Math.min(LOOSE.half - Math.abs(x), 0.6 * (LOOSE.span - Math.abs(z)))
 
 export function footprint(random) {
+  return finishBuild(footprintSteps(random))
+}
+
+export function* footprintSteps(random) {
   const w = 256,
     h = 768,
     data = new Uint8Array(w * h * 4),
@@ -20,6 +25,7 @@ export function footprint(random) {
   // Combine a windward ridge, meandering erosion and scattered loose pieces.
   // Use the same alpha at every texture resolution on both rendering paths.
   for (let j = 0; j < h; j++) {
+    if (j % 32 === 0) yield
     const z = ((j / (h - 1)) * 2 - 1) * span
     const bank = 0.075 * Math.sin(1.84 * z) + 0.076 * Math.cos(3.8 * z) + 0.043 * Math.sin(12 * z)
     for (let i = 0; i < w; i++) {
@@ -135,10 +141,15 @@ export function rutMesh(track, random) {
 }
 
 export function looseSurface(owner, track, light, loader, verge) {
+  return finishBuild(looseSurfaceSteps(owner, track, light, loader, verge))
+}
+
+export function* looseSurfaceSteps(owner, track, light, loader, verge) {
   let seed = 194755
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   const sand = courseKit(track.id) === 'caldera'
-  const { coverage, scatter } = footprint(random)
+  const { coverage, scatter } = yield* footprintSteps(random)
+  yield
   const ground = rutMesh(track, random)
   const mesh = new T.Mesh(ground, looseMaterial(sand, light, coverage, loader))
   mesh.receiveShadow = true

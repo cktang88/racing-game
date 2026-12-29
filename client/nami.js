@@ -21,7 +21,7 @@ const aqua = 0x5eeaff,
 const silver = 0xb4c8e1,
   ink = 0x26334b
 
-function piers(b, track) {
+function* piers(b, track) {
   b.zone('Viaduct')
   const { box, beam, halo, reflect } = b
   function pier(s, route = 0) {
@@ -69,6 +69,7 @@ function piers(b, track) {
     box(f(0, top - 0.31, 0), width, 0.86, w * 1.11, 0x8891a7, h)
   }
   for (let s = 5; s < track.length; s += 24) {
+    if ((s - 5) % 192 === 0) yield
     // Open the entire lower road beneath the figure-eight crossover.
     if ((s < 44 || s > 182) && (s < 1834 || s > 2292)) pier(s)
   }
@@ -233,9 +234,11 @@ export function addNami(group, track, source) {
 
 export function* addNamiSteps(group, track, source) {
   const b = shipyard(group)
+  yield
   const clear = clearance(track)
   const rand = seeded(2418)
-  piers(b, track)
+  yield* piers(b, track)
+  yield
   mirrorBridge(b, track)
   yield
   const spill = harbourLighting()
@@ -258,24 +261,29 @@ export function* addNamiSteps(group, track, source) {
   }
   yield
   port(b, clear, rand)
+  yield
   skyline(b, rand, clear)
   const sources = []
   yield
   residential(b, track, seeded(1806546111), clear, sources)
   yield
   packetTerminal(b, sources)
+  yield
   shipyardLights(b, track, sources, bounce)
   heavyLift(b)
+  yield
   pierExpress(b)
   engineWorks(b, sources)
   yield
   const sparks = foundry(group, b, sources, bounce)
+  yield
   southSpan(b, track, bounce)
   lanternTower(b)
+  yield
   interchange(b, clear)
   const move = nightWheel(group, b)
   yield
-  const lighting = b.finish()
+  const lighting = yield* b.finishSteps()
   const rise = steam(group, sources)
   yield
   spill.bake(group)
