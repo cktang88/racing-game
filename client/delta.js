@@ -80,7 +80,14 @@ function* campagna(b, track, software) {
       let y = mix(grade - 2.2, base, clamp((d - 7) / 49))
       y = mix(18, y, clamp((podium(x, z) - 1) * 4))
       y = mix(10.7, y, clamp((hypot(x - 490, z + 424) - 51) / 32))
-      y = mix(76.7, y, clamp((temple(x, z) - 42) / 35))
+      // Keep the summit level beneath the temple. The shoulders spread
+      // along the existing folds instead of outlining a circular cone.
+      const distance = temple(x, z)
+      if (distance < 114) {
+        const spur = 49 + 9 * sin(z * 0.038 + x * 0.022) + 6 * folds
+        const t = clamp((distance - 42) / spur)
+        y = mix(76.7, y, t * t * (3 - 2 * t))
+      }
       if (circus(x, z)) y = 11.35
       if (!circus(x, z) || x < 16) y = min(ceiling, y)
       const shore = bank(x, z)
@@ -785,7 +792,56 @@ function limb(b, path, widths, sides, tint) {
   b.sheet(rows, tint, 'bark')
 }
 
+function* templeGardens(b, track, land, crowded) {
+  const p = track.sample(4100, 65)
+  const yaw = p.heading + PI / 2
+  const f = frame([p.x, 78, p.z], yaw)
+  const { foliage } = nursery(b, track, 8614)
+  const rng = randomSource(4076)
+  // A low retaining course turns the corners below the temple podium.
+  // Leave the paved forecourt and the procession in front of it open.
+  const wall = (u, v, w, d) => {
+    b.box(f(u, -7.2, v), w, 13.8, d, 0xbf956d, yaw, 'ashlar', far)
+    b.box(f(u, -0.29, v), w + 0.38, 0.38, d + 0.38, marble, yaw, 'ashlar', far)
+  }
+  wall(0, -33, 65, 6)
+  for (const side of [-1, 1]) {
+    wall(side * 30, 0, 5, 59.24)
+    for (const [u, v, height] of [
+      [38, -28, 18],
+      [36, -17, 13],
+      [39, 19, 15],
+      [36, 24, 11]
+    ]) {
+      const [x, , z] = f(side * u, 0, v + side * rng() * 5)
+      const h = height + 3 * rng()
+      foliage([x, land.ground(x, z) - 0.7, z], h * 0.123, h, 3, 3, 0.84, far)
+    }
+    for (let i = 0; i < 35; i++) {
+      const [x, , z] = f(side * (30 + 5 * rng()), 0, 29 + 24 * rng())
+      const h = 2.6 + rng() * 4.8
+      foliage([x, land.ground(x, z) - 0.43, z], h * 0.68, h, i % 3 ? 2 : 4, 3, 0.67)
+    }
+    yield
+  }
+  // Keep broken bands of holm oak visible on the far face of the hill
+  // from the river crossing, past the normal roadside foliage cutoff.
+  for (let i = 0; i < 78; i++) {
+    if (i % 12 === 0) yield
+    const a = -1.92 + rng() * 3.84
+    const r = 45 + 42 * rng()
+    if (sin(a * 7) + cos(r * 0.32 + 1.3 * a) < -0.75) continue
+    for (let j = 0; j < 4; j++) {
+      const [x, , z] = f(r * sin(a) + 15 * (rng() - 0.5), 0, -r * cos(a) + 11 * (rng() - 0.5))
+      if (land.inspect(x, z).d < 8 || crowded(x, z, 11) || temple(x, z) < 43) continue
+      const h = 5.5 + 7.5 * rng()
+      foliage([x, land.ground(x, z) - 1.27, z], h * 0.72, h, j % 2 ? 0 : 2, 2, 0.45 + 0.35 * rng(), far)
+    }
+  }
+}
+
 function* groves(b, track, land, crowded, software) {
+  yield* templeGardens(b, track, land, crowded)
   const { ground, inspect } = land
   const { foliage, bush, cypress } = nursery(b, track, 91961)
   // Dark core and overlapping side shoots break up the circular texture
