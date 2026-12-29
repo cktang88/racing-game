@@ -41,7 +41,9 @@ try {
         const T = await import('three')
         const { createStage } = await import('/client/stage.js')
         const { trackFor } = await import('/shared/track.js')
+        const { probeStations } = await import('/client/probe-stations.js')
         const track = trackFor(id)
+        const stations = probeStations(id, track.length, count)
         const renderer = new T.WebGLRenderer({ antialias: false })
         const gl = renderer.getContext()
         const sky = new T.HemisphereLight(),
@@ -89,7 +91,7 @@ try {
           return render(root, camera)
         }
         for (let i = 0; i < count; i++) {
-          const s = (track.length * i) / count,
+          const s = stations ? stations[i] : (track.length * i) / count,
             p = track.sample(s)
           car = { s, x: 0, v: 0, route: 0 }
           position.set(p.x, p.y + 1.13, p.z)

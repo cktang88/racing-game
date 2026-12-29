@@ -1,3 +1,4 @@
+import { probeStations } from './probe-stations.js'
 import { courseKit } from './course-kit.js'
 import { asset } from './assets.js'
 import { CompressedCubeTexture, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three'
@@ -22,7 +23,7 @@ const srgb = Uint8Array.from({ length: 4096 }, (_, i) => {
 // the hottest loop. Share all 65 weights across cars and circuit changes.
 const lut = Array.from({ length: 65 }, (_, i) => Uint32Array.from(linear, v => i * v))
 
-export function localProbe(pixels, length, opaque = false) {
+export function localProbe(pixels, length, opaque = false, id) {
   const count = pixels.length / (area * 4)
   if (!Number.isInteger(count) || count < 2 || !(length > 0)) throw new Error('Invalid circuit light map')
   const levels = []
@@ -42,12 +43,20 @@ export function localProbe(pixels, length, opaque = false) {
   texture.name = 'Circuit reflections'
   texture.colorSpace = SRGBColorSpace
   texture.isPMREMTexture = true
+  const stations = probeStations(id, length, count)
+  function position(distance) {
+    if (!stations) return (distance * count) / length
+    const s = ((distance % length) + length) % length
+    let i = 0
+    while (i + 1 < count && stations[i + 1] <= s) i++
+    return i + (s - stations[i]) / ((stations[i + 1] ?? length) - stations[i])
+  }
   let previous = -1
   function update(distance) {
     // Quantize movement to 1/64 of the distance between probes. A stationary
     // grid or menu therefore doesn't upload a texture on every frame.
     const cycle = count * 64
-    const u = ((Math.round((distance * cycle) / length) % cycle) + cycle) % cycle
+    const u = ((Math.round(position(distance) * 64) % cycle) + cycle) % cycle
     if (u === previous) return false
     previous = u
     const first = Math.floor(u / 64)
@@ -88,7 +97,7 @@ async function loadCircuit(track) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   ctx.drawImage(image, 0, 0)
   // bake-local-light writes opaque texels on every face, including the small mips.
-  return localProbe(ctx.getImageData(0, 0, canvas.width, canvas.height).data, track.length, true)
+  return localProbe(ctx.getImageData(0, 0, canvas.width, canvas.height).data, track.length, true, track.id)
 }
 
 export function roadLight(refresh, load = loadCircuit) {
@@ -118,7 +127,8 @@ export function roadLight(refresh, load = loadCircuit) {
       if (!brightness.has(material)) brightness.set(material, material.envMapIntensity)
       // The bake leaves headroom for sun glare and signs in the compressed
       // atlas. Restore the light scale when attaching it to physical paint.
-      const gain = studio || !track ? 2.97 : track.id === 'nami' ? 3.65 : courseKit(track.id) === 'caldera' ? 2.19 : 1.95
+      const gain =
+        studio || !track ? 2.97 : track.id === 'nami' ? 3.65 : courseKit(track.id) === 'caldera' ? 2.19 : 1.95
       const texture = studio ?? probe?.texture ?? null
       if (material.envMap === texture) continue
       material.envMap = texture

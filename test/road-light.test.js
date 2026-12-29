@@ -161,3 +161,22 @@ test('a late road probe stays out of the workshop and takes over on return', () 
   assert.equal(scene.environment, panorama)
   assert.equal(tiles[1].material.envMap, panorama)
 })
+
+test('Bellfort paint catches the window light inside both portals and stays continuous across laps', () => {
+  const count = 29
+  const length = 4069.5
+  const data = new Uint8Array(pixels * count)
+  for (let i = 0; i < count; i++) data.fill(i * 8, i * pixels, (i + 1) * pixels)
+  const probe = localProbe(data, length, true, 'vale')
+  const sample = s => {
+    probe.update(s)
+    return probe.texture.image[0].mipmaps[0].data[0]
+  }
+  for (const [index, s] of [3574, 3590, 3650, 3704, 3718].entries()) {
+    assert.equal(sample(s), (22 + index) * 8)
+    assert.equal(sample(s + length), sample(s))
+    assert.equal(sample(s - length), sample(s))
+  }
+  assert.ok(sample(3630) > sample(3590) && sample(3630) < sample(3650))
+  assert.equal(sample(0), sample(length))
+})
