@@ -1,6 +1,22 @@
 # Earning a lead
 
-A missed pad, a late apex and a collision should be visible in the next split. A player can let the road carry the basic turn and still has to find a fast line. The Tour grid leaves room to learn that line. The faster grids take more opportunities to attack. The grid has no variable pace handicap.
+## Manual driving and catch-up assistance
+
+Run `node scripts/skill-check.mjs` for 360 five-lap head-to-head simulations. Use `JSON_RESULTS=1` for individual results. Each matchup runs on three tracks with five matched factory builds, two steering seeds and both starting orders. Both entrants use player slots, so either can receive assistance. The control run removes all recovery effects together. All drivers finished within six minutes.
+
+| Opponent | Skilled wins with help enabled | Median lead | Skilled wins with help disabled | Median lead |
+| --- | ---: | ---: | ---: | ---: |
+| Error-prone | 60/60 | 14.84 s | 60/60 | 33.18 s |
+| Novice | 60/60 | 12.05 s | 60/60 | 30.35 s |
+| Competent keyboard | 46/60 | 0.35 s | 47/60 | 1.39 s |
+
+The skilled script uses analog steering, aims for ramps and pads, and avoids obstacles. The weaker scripts react slowly and introduce steering errors. The keyboard script uses quicker digital steering, drift and boost. The median lead is the opponent’s finish time minus the skilled driver’s, including losses.
+
+Caldera was the exception against the competent keyboard driver. The skilled script won 9/20 there with help enabled and 12/20 with it disabled. These are scripted comparisons with limited seeds, not estimates of human win rates.
+
+## Historical benchmark before manual driving
+
+The remaining figures predate the current throttle, steering and recovery rules.
 
 ## Getting more from the car
 
