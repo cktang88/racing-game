@@ -131,7 +131,11 @@ export function tide(sheet, sea) {
       wave[3 * i + 1] = v
       wave[3 * i + 2] = (rows[2][i][8] - 0.42) / 0.55
     }
-    strips.push({ start, n, bounds: bounds.expandByScalar(1.25), wave })
+    strips.push({
+      start, n, wave, bounds: bounds.expandByScalar(1.25),
+      vertices: { start: 3 * start, count: 0 },
+      colors: { start: 4 * start, count: 0 }
+    })
     start += n * rows.length
     sheet.strip(rows)
   }
@@ -151,14 +155,26 @@ export function tide(sheet, sea) {
       rgba[4 * index + 3] = opacity
     }
     return (time, frustum) => {
-      let first = Infinity,
+      let block,
         end = 0
       for (const cell of strips) {
         if (cell.last === time || (frustum && !frustum.intersectsBox(cell.bounds))) continue
         const { start, n, wave } = cell
         cell.last = time
-        first = min(first, start)
+        // Reuse each span's descriptors. Join small gaps, but skip whole
+        // hidden headlands between a visible island and a stretch of coast.
+        if (!block) {
+          position.clearUpdateRanges()
+          color.clearUpdateRanges()
+        }
+        if (!block || start > end + 240) {
+          block = cell
+          position.updateRanges.push(block.vertices)
+          color.updateRanges.push(block.colors)
+        }
         end = start + n * 4
+        block.vertices.count = 3 * (end - block.start)
+        block.colors.count = 4 * (end - block.start)
         for (let i = 0; i < n; i++) {
           const u = wave[3 * i],
             v = wave[3 * i + 1],
@@ -178,11 +194,7 @@ export function tide(sheet, sea) {
           reach(top + 3 * n, base, 0.71 + 0.39 * approach, 0.067 + 0.38 * approach * open, 0.058 + run)
         }
       }
-      if (end <= first) return
-      position.clearUpdateRanges()
-      color.clearUpdateRanges()
-      position.addUpdateRange(3 * first, 3 * (end - first))
-      color.addUpdateRange(4 * first, 4 * (end - first))
+      if (!block) return
       position.needsUpdate = color.needsUpdate = true
       material.map.offset.x = (time * 0.036) % 1
     }

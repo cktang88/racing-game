@@ -84,3 +84,28 @@ test('the incoming swell lifts and drains at a stack, with exact seeks and no in
   assert.deepEqual(position.array, first)
   assert.deepEqual(color.array, tint)
 })
+
+test('visible offshore cells do not upload a distant, hidden headland between them', () => {
+  const group = new T.Group()
+  const sea = finishBuild(swellProfile(SPIRE_WIND))
+  const surf = tide(spireSheets(true), sea)
+  function island(x, n) {
+    const base = Array.from({ length: n }, (_, i) =>
+      [x + 6 * Math.cos(i), 0, 6 * Math.sin(i), i / n]
+    )
+    stackWash(surf, [base, base.map(([a, , b]) => [a, 2, b])], x, 0, 26)
+  }
+  island(-180, 16)
+  island(0, 88)
+  island(180, 16)
+  const material = new T.MeshBasicMaterial({ map: new T.Texture() })
+  const draw = finishBuild(surf.finish(group, { *registerSteps() {} }, 'test', material))
+  const { position, color } = group.children[0].geometry.attributes
+  draw(0, { intersectsBox: box => box.max.x < -100 || box.min.x > 100 })
+  for (const attr of [position, color]) {
+    const ranges = attr.updateRanges
+    assert.equal(ranges.length, 2)
+    assert.ok(ranges[0].start + ranges[0].count < ranges[1].start)
+    assert.ok(ranges[0].count + ranges[1].count < attr.array.length / 3)
+  }
+})
