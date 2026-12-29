@@ -2,6 +2,7 @@
 // sound run in race seconds even when the driver brakes. Nothing here
 // modifies a vehicle, the collision map or the multiplayer timeline.
 export const abbeyGate = 3580
+export const fountainStation = 2265
 export const bellStrokes = [0.63, 0.96, 1.22, 2.14, 2.26, 2.43]
 export const cues = {
   vale: [
@@ -36,7 +37,7 @@ export const cues = {
   ],
   delta: [
     ['petals', 48, 128, 1],
-    ['spill', 2176, 2260, -1],
+    ['spill', 2133, fountainStation, -1, 2.32],
     ['starlings', 3940, 4020, 1],
     ['petals', 5960, 6040, -1]
   ]

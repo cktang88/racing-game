@@ -40,7 +40,8 @@ export function* courseActionSteps(group, track, software) {
       age
     if (ages)
       for (let i = 0; i < ages.length; i++) {
-        if (ages[i] < 0 || ages[i] >= 5) continue
+        // Allow the trailing jet to reach its catch basin and settle.
+        if (ages[i] < 0 || ages[i] >= (list[i][0] === 'spill' ? 7 : 5)) continue
         ;[kind, , station, side] = list[i]
         age = ages[i]
       }

@@ -1,7 +1,7 @@
 import { at, frame, tau } from './lido-batch.js'
+import { fountainStation } from './course-cues.js'
 
 const { cos, sin, hypot } = Math
-export const fountainStation = 2265
 // Local X runs from the spout to the opposite basin, whichever side
 // of the road the fountain sits on. Y is height above this cross-section.
 export const nozzle = { x: -10.4, y: 3.14 }

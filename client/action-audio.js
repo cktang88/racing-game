@@ -14,7 +14,7 @@ const beats = {
   shells: [0.43, 0.86, 1.48, 2.12],
   foundry: [0.09, 0.25, 0.47, 1.19],
   surf: [0.32, 0.74, 1.18, 1.72],
-  spill: [0.32, 0.74, 1.18, 1.72],
+  spill: [0, 0.2, 0.46, 1.37, 2.22, 2.7, 2.79, 3.57, 4.35],
   steam: [0.12, 0.54, 1.16],
   petals: [1.3],
   condors: [1.15, 1.51],
@@ -86,8 +86,14 @@ function strike(tone, kind, n, side, site) {
   } else if (kind === 'steam') {
     tone('noise', 6900 * bend, 1760, 1.24, 0.3, 0, pan, 0.095)
     tone('noise', 1410, 430, 1.13, 0.23, 0, pan, 0.14)
-  } else if (kind === 'surf' || kind === 'spill') {
-    tone('noise', (n < 2 ? 980 : 640) * bend, 114, 1.37, kind === 'surf' ? 0.5 : 0.35, 0, pan, 0.21)
+  } else if (kind === 'spill') {
+    // Alternating bronze outlets send the water into the opposite
+    // basins. Broader low impacts lag the narrow hiss by a full arc.
+    const bank = pan * [1, -1, 1, 0, -1, 1, -1, 0.6, -0.4][n]
+    tone('noise', (n < 3 ? 2320 : 1130) * bend, 235, 1.37, n < 4 ? 0.26 : 0.33, 0, bank, 0.13)
+    tone('noise', 4320 * bend, 1860, 1.08, 0.11, 0.04, bank, 0.09)
+  } else if (kind === 'surf') {
+    tone('noise', (n < 2 ? 980 : 640) * bend, 114, 1.37, 0.5, 0, pan, 0.21)
     tone('noise', 3350 * bend, 1300, 0.98, 0.16, 0.04, pan, 0.17)
   } else {
     // Brief pressure beats and feather flutter. Leave the engine in front.

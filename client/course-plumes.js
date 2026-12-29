@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { texture } from './textures.js'
+import { fountainJets } from './aqueduct-show.js'
 import { randomSource } from './lido-batch.js'
 
 const { sin, cos, min, max, PI } = Math
@@ -68,8 +69,9 @@ export function coursePlumes(group, track, software) {
     water ? 'spray' : 'rockfall',
     new T.IcosahedronGeometry(1),
     water ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial({ flatShading: true }),
-    420
+    track.id === 'delta' ? 756 : 420
   )
+  const jets = track.id === 'delta' && fountainJets(group, track, software, stone, clouds)
   const petals =
     track.id === 'delta' &&
     batch('rose festival', rose(), new T.MeshLambertMaterial({ side: T.DoubleSide }), 520)
@@ -82,6 +84,7 @@ export function coursePlumes(group, track, software) {
     mesh.setColorAt(mesh.count++, colour.setHex(c).multiplyScalar(k))
   }
   return (kind, station, side, age, camera, scale) => {
+    if (jets) jets.mesh.visible = false
     for (const mesh of cones) mesh.visible = false
     if (!kind || !camera || !['blast', 'slide', 'steam', 'surf', 'spill', 'petals'].includes(kind)) return
     const p = track.sample(station)
@@ -132,37 +135,7 @@ export function coursePlumes(group, track, software) {
         )
       }
     } else if (kind === 'spill') {
-      // Three separate arcing jets spill out of the aqueduct channel.
-      // The faster outer sheet breaks into droplets and a low mist.
-      for (let i = 0; i < (compact ? 198 : 420); i++) {
-        const [a, b, c, d, e] = table[i]
-        const stream = i % 3
-        const t = age - 2.06 * b - stream * 0.14
-        if (t < 0 || t > 1.63) continue
-        const v = 13 + stream * 1.8 + c * 1.96
-        const y = 0.44 + t * (v - 11.8 * t)
-        if (y < -0.1) continue
-        const z = (stream - 1) * 11 + (a - 0.5) * (1.45 + t * t * 2.6)
-        const velocity = 4.15 + c * 1.46
-        set(side * (16.6 - velocity * t), y, z)
-        pose.rotation.set(0, 0, Math.atan2(side * velocity, v - 23.6 * t))
-        pose.scale.set(0.053 + 0.094 * d, (0.27 + 0.49 * e) * min(1, 1.86 - t), 0.112)
-        draw(stone, c > 0.55 ? 0xe2fbff : 0x7bc3d4, 0.68 + e * 0.79)
-      }
-      for (let i = 0; i < (compact ? 38 : 76); i++) {
-        const [a, b, c, d, e] = table[i]
-        const t = age - b * 2 - (i % 3) * 0.14
-        if (t < 0.36 || t > 2.3) continue
-        mist(
-          (1.5 + 4 * e) * min(1, (t - 0.36) * 2, 2.3 - t),
-          side * (15.4 - min(t, 1.35) * 4.24),
-          0.6 + 1.56 * d + max(0, sin((t - 0.16) * PI * 0.95)) * 3.22,
-          ((i % 3) - 1) * 11 + (a - 0.5) * 5,
-          c < 0.41 ? 0x6ba6be : 0xe6f8ff,
-          0.58 + c,
-          4 * d + t
-        )
-      }
+      jets.draw(age, camera, compact)
     } else if (water) {
       // Water leaves the lip in successive lobes. A dense, blue-grey
       // base gives way to a sparse sunlit fringe and blowing spindrift.
