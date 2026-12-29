@@ -360,9 +360,18 @@ function viaduct(group, track, ground) {
     return new T.Vector3(p.x, p.y + dy, p.z)
   }
   function support(s, route, offset) {
-    const a = at(s, -offset, -1.35, route),
-      b = at(s, offset, -1.35, route)
-    beam(a, b, 1.4, 2.5, steel)
+    // The cap is horizontal. Align its 1.4 m section vertically even as
+    // the track turns. A shortest-arc rotation rolls the 2.5 m face up
+    // through the pavement at oblique headings (e.g. the 551 m pier).
+    const a = at(s, -offset, -1.64, route),
+      b = at(s, offset, -1.64, route)
+    dir.subVectors(b, a)
+    const span = dir.length()
+    dir.normalize()
+    const cap = new T.Matrix4().makeBasis(up, dir, new T.Vector3().crossVectors(up, dir))
+    cap.scale(new T.Vector3(1.4, span, 2.5))
+    cap.setPosition(new T.Vector3().lerpVectors(a, b, 0.5))
+    members.push([cap, steel])
     for (const point of [a, b]) {
       const foot = point.clone()
       foot.y = ground(foot.x, foot.z) - 4
