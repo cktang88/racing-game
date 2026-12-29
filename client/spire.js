@@ -83,6 +83,25 @@ function relief(x, z) {
   return h + (12 + 0.125 * h) * ridges + 0.09 * h * sin(x * 0.029 + 0.67 * cos(z * 0.042))
 }
 
+// Keep the persistent terrain sampler separate from the temporary build
+// arrays used while baking hillside shadows and charting the mesh.
+function terrainHeight(heights, radius, step, size) {
+  // Interpolate the actual grid triangles, including the diagonal split,
+  // so roots and foundations never hover above a sloping hillside.
+  return (x, z) => {
+    const u = (x + radius) / step,
+      v = (z + radius) / step
+    const k = floor(u) + size * floor(v),
+      a = u % 1,
+      b = v % 1
+    return (
+      heights[k + 1] * min(a, 1 - b) +
+      heights[k + size] * min(1 - a, b) +
+      (a + b < 1 ? heights[k] * (1 - a - b) : heights[k + size + 1] * (a + b - 1))
+    )
+  }
+}
+
 function* massif(group, rock, contour, software, visibility, coast) {
   const step = software ? 6.25 : 4
   const radius = 800,
@@ -142,22 +161,12 @@ function* massif(group, rock, contour, software, visibility, coast) {
   ground.setAttribute('color', color)
   ground.computeVertexNormals()
 
-  // Interpolate the actual grid triangles, including the diagonal split,
-  // so roots and foundations never hover above a sloping hillside.
-  const height = (x, z) => {
-    const u = (x + radius) / step,
-      v = (z + radius) / step
-    const k = floor(u) + size * floor(v),
-      a = u % 1,
-      b = v % 1
-    return (
-      heights[k + 1] * min(a, 1 - b) +
-      heights[k + size] * min(1 - a, b) +
-      (a + b < 1 ? heights[k] * (1 - a - b) : heights[k + size + 1] * (a + b - 1))
-    )
-  }
+  const height = terrainHeight(heights, radius, step, size)
 
-  function shadeRoots(x, z, h) {
+  function tint(k, factor) {
+    color.setXYZ(k, color.getX(k) * factor, color.getY(k) * factor, color.getZ(k) * factor)
+  }
+  function shadeRoots(x, z, h, sink = tint, weight = 0.62) {
     const u = (x + radius) / step,
       v = (z + radius) / step
     const reach = (h * 0.45) / step
@@ -165,8 +174,8 @@ function* massif(group, rock, contour, software, visibility, coast) {
       for (let i = floor(u - reach); i <= u + reach; i++) {
         const k = j * size + i
         const r = ((i - u - reach * 0.21) ** 2 + (j - v - reach * 0.24) ** 2) / (reach * reach)
-        const factor = 1 - 0.62 * max(0, 1 - r) ** 2
-        color.setXYZ(k, color.getX(k) * factor, color.getY(k) * factor, color.getZ(k) * factor)
+        const factor = 1 - weight * max(0, 1 - r) ** 2
+        sink(k, factor)
       }
     }
   }
@@ -229,6 +238,17 @@ function* massif(group, rock, contour, software, visibility, coast) {
   mesh.receiveShadow = true
   group.add(mesh)
   visibility.register(mesh, ends)
+  // Landmark trees are planted after the cliff charts are split.
+  // Darken all copies of each vertex, including chart seams.
+  const paint = g.attributes.color
+  function darkenRock(k, factor) {
+    for (let axis = 0; axis < 3; axis++) {
+      const j = remap[k * 3 + axis] - 1
+      if (j < 0) continue
+      paint.setXYZ(j, paint.getX(j) * factor, paint.getY(j) * factor, paint.getZ(j) * factor)
+    }
+  }
+  height.shadeRoots = (x, z, h) => shadeRoots(x, z, h, darkenRock, 0.94)
   return { height, faceTrees }
 }
 
@@ -258,7 +278,7 @@ function* woodland(group, ground, contour, software, shadeRoots) {
   const map = courseTextures(group).load('/spire/firs.webp')
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 2
-  const wood = new T.MeshBasicMaterial({ map, side: T.DoubleSide, vertexColors: true, alphaTest: 0.34 })
+  const wood = new T.MeshBasicMaterial({ map, side: T.DoubleSide, vertexColors: true, alphaTest: 0.43 })
   // Rotate only the roadside crowns around their vertical axes. Looking
   // along a static third plane used to leave a vertical line in the canopy.
   const patches = []
@@ -268,11 +288,14 @@ function* woodland(group, ground, contour, software, shadeRoots) {
       tex = [],
       rgb = [],
       indices = []
+    // Keep all mutable crowns in one prefix so distant static planes
+    // never need to be uploaded a second time.
+    grove.sort((a, b) => b.close - a.close)
     for (const { x, y, z, h, close } of grove) {
       const yaw = random() * Math.PI,
-        width = h * (0.22 + 0.108 * random())
-      const u = floor(random() * 4) * 0.25
-      const sun = 0.54 + 0.54 * random() + 0.14 * sin(z * 0.18 + x * 0.06)
+        width = h * (0.224 + 0.119 * random())
+      const u = floor(random() * 3) * 0.25
+      const sun = 0.41 + 0.62 * random() + 0.19 * sin(z * 0.18 + x * 0.06)
       const lean = (random() - 0.5) * h * 0.09
       if (close) near.push({ i: pos.length / 3, x, z, width, lean })
       const count = close ? 1 : 2
@@ -298,7 +321,7 @@ function* woodland(group, ground, contour, software, shadeRoots) {
           z - dz
         )
         tex.push(u + 0.002, 0, u + 0.248, 0, u + 0.248, 1, u + 0.002, 1)
-        rgb.push(0.19, 0.2, 0.18, 0.19, 0.2, 0.18, sun, sun, sun * 0.84, sun, sun, sun * 0.84)
+        rgb.push(0.19, 0.2, 0.18, 0.19, 0.2, 0.18, sun, sun * 0.94, sun * 0.84, sun, sun * 0.94, sun * 0.84)
         indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
       }
     }
@@ -314,7 +337,9 @@ function* woodland(group, ground, contour, software, shadeRoots) {
       g.computeBoundingSphere()
       g.boundingSphere.radius += 12
       const attribute = g.attributes.position
-      attribute.setUsage(T.DynamicDrawUsage)
+      // StreamDrawUsage accepts frequent writes on WebGL while Three's
+      // WebGPU backend still checks the version before uploading again.
+      attribute.setUsage(T.StreamDrawUsage)
       patches.push({ near, attribute, last: new T.Vector3(Infinity, 0, Infinity) })
     }
   }
@@ -336,7 +361,11 @@ function* woodland(group, ground, contour, software, shadeRoots) {
         changed = true
       }
       last.copy(camera)
-      if (changed) attribute.needsUpdate = true
+      if (changed) {
+        attribute.clearUpdateRanges()
+        attribute.addUpdateRange(0, near.length * 12)
+        attribute.needsUpdate = true
+      }
     }
   }
 }

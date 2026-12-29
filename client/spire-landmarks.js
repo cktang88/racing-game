@@ -14,108 +14,98 @@ const both = [-1, 1]
 function timberline(b, ground, tree, rng, software) {
   const { x, z, y } = tree
   const foot = ground(x, z) - 3
+  ground.shadeRoots(x, z, 25)
   const h = max(37, y - foot + 19) + rng() * 20
-  const r = 1.06 + rng() * 1.17
+  const r = 0.82 + rng() * 1.03
   const bend = rng() * 2 - 1
   const rows = []
   const n = software ? 10 : 16
   for (const [rise, width, ao] of [
-    [0, 1.53, 0.23],
-    [0.14, 1, 1],
-    [0.46, 0.78, 0.93],
+    [0, 1.67, 0.09],
+    [0.12, 1.03, 0.45],
+    [0.46, 0.78, 0.99],
     [0.75, 0.5, 0.68],
     [0.97, 0.07, 0.4]
   ]) {
     const row = []
     for (let i = 0; i <= n; i++) {
       const a = (tau * i) / n
-      const radius = r * width * (1 + 0.12 * sin(a * 5 + z) + 0.04 * cos(3 * a + rise))
+      const radius = r * width * (1 + 0.082 * sin(a * 5 + z) + 0.033 * cos(3 * a + rise))
       // Each buttress meets the actual cliff face on its downhill side.
       const px = x + sin(a) * radius + bend * rise
       const pz = z + cos(a) * radius
       const py = rise === 0 ? min(foot, ground(px, pz) - 1.8) : foot + rise * h
-      row.push([px, py, pz, (i * 3) / n, (py - foot) / 7, ao * (0.81 + 0.18 * cos(a * 5 + z))])
+      const groove = 0.83 + 0.19 * sin(5 * a + z) + 0.15 * cos(7 * a + x)
+      const u = (i * Math.round(2.5 * r)) / n + x * 0.3
+      row.push([px, py, pz, u, (py - foot) / 4.3 + sin(z), ao * groove])
     }
     rows.push(row)
   }
-  b.sheet(rows, 0xacb7b4, 'bark')
-  // Juvenile firs, interleaved in the same cutout batch. Anchor the
-  // understory to the slope even when the deck is on a retaining wall.
-  for (let j = 0; j < (software ? 4 : 7); j++) {
-    const a = x + 2.4 * j
-    const px = x + cos(a) * 4.2,
-      pz = z + sin(a) * 4.2
-    const py = ground(px, pz)
-    const size = 2.8 + 1.9 * sin(z + j * 4.1)
-    if (py < 1 || py > y + 6) continue
-    const u = (j % 4) * 0.25
-    for (const yaw of [a, a + Math.PI / 2]) {
-      const dx = cos(yaw) * size * 0.55,
-        dz = sin(yaw) * size * 0.55
+  b.sheet(rows, 0xa0d5fb, 'bark')
+  // A redwood carries long lateral boughs, with sparse broken limbs
+  // below the live crown. Each elevation occupies the last column of
+  // the shared forest atlas. Its branch starts at the left midpoint.
+  function fan(f, width, depth, tile, light, tilt, colour) {
+    const tip = width * tilt
+    const v = 0.5 * tile
+    for (const [dy, dz] of [[depth, depth * 0.28], [-depth * 0.42, depth * 0.93]]) {
       b.face(
-        [
-          [px - dx, py - 0.75, pz - dz],
-          [px + dx, py - 0.75, pz + dz],
-          [px + dx, py + size, pz + dz],
-          [px - dx, py + size, pz - dz]
-        ],
-        0xc7c994,
+        [f(0, -dy, -dz), f(width, tip - dy, -dz), f(width, tip + dy, dz), f(0, dy, dz)],
+        colour,
         'leaf',
-        [u + 0.005, 0.12, u + 0.245, 0.93],
-        0.16,
-        0.83
+        [0.751, v + 0.003, 0.999, v + 0.497],
+        light * 0.49,
+        light
       )
     }
   }
-  // Independent whorls fan outward above a clear bole. The half-atlas
-  // contains a complete branch fan, so the centre line stays on the trunk.
+  // Juvenile evergreens grow in the shelter of the buttress. Map
+  // full silhouettes here so the stems enter the soil at the centre.
+  // Follow a contour across the slope, never up the sheer rock face.
+  for (let j = 0; j < (software ? 3 : 5); j++) {
+    const a = x + 2.4 * j
+    const w = 1.98 + 0.62 * sin(z + j * 4.1)
+    const px = x + cos(a) * (r + 0.87)
+    const pz = z + sin(a) * (r + 0.87)
+    const py = ground(px, pz)
+    if (py < 1 || py > foot + 4.7 || py < foot - 0.75) continue
+    const dx = ground(px + 1, pz) - ground(px - 1, pz)
+    const dz = ground(px, pz + 1) - ground(px, pz - 1)
+    const yaw = Math.atan2(-dx, dz)
+    const h = 1.46 + 0.78 * cos(a * 4)
+    const u = (j % 3) * 0.25
+    for (const angle of [yaw - 0.42, yaw + 0.53]) {
+      const f = frame([px, py - 0.83, pz], angle)
+      b.face(
+        [f(-w, 0), f(w, 0), f(w, h + 1), f(-w, h + 1)],
+        0xc2d3b3,
+        'leaf',
+        [u + 0.002, 0, u + 0.248, 1],
+        0.07,
+        1.12
+      )
+    }
+  }
   const count = 15
   for (let j = 0; j < count; j++) {
     const a = j * 2.39996 + x
     const t = j / count
-    const top = foot + h * (0.49 + 0.51 * t + 0.035 * sin(x + j * 3.28))
-    const width = (5.4 + rng() * 4) * (1 - 0.39 * t)
-    const reach = 2.7 + width * 0.89
-    const c = cos(a),
-      s = sin(a)
-    const u = Math.floor(rng() * 4) * 0.25
+    const rise = 0.25 + 0.72 * t + 0.045 * sin(x + j * 3.28)
+    const length = 5.8 + rng() * 6.3
+    const tile = Math.floor(rng() * 2)
     if (software && j % 3 === 1) continue
-    const f = (dx, dy, dz) => [x + bend * (0.62 + 0.38 * t) + dx * c - dz * s, top + dy, z + dx * s + dz * c]
-    // A second crown straddles each branch, softening the cut edge of
-    // its outer fan without changing the trunk layout between quality tiers.
-    const dx = width * 0.48,
-      dz = 0.71,
-      topOffset = reach * (0.19 - 0.21 * t)
-    const tuft = (d, y) => f(dx + d * 0.24, y + topOffset, dz + d)
-    const k = width * 0.52
-    b.face(
-      [tuft(-k, -reach * 1.17), tuft(k, -reach * 1.17), tuft(k, 0), tuft(-k, 0)],
-      0xb4cda7,
-      'leaf',
-      [u + 0.004, 0.139, u + 0.246, 0.996],
-      0.56 + 0.25 * t,
-      1.31
-    )
-    const low = f(width, -reach * 1.07, 1.7)
-    b.face(
-      [f(0, -reach, 0), low, f(width, 0, 1.7), f(0, 0, 0)],
-      0xd3e8cb,
-      'leaf',
-      [u + 0.125, 0.07, u + 0.248, 0.998],
-      0.55 + t * 0.42,
-      1.22
-    )
-    if (j < 7)
-      b.beam(
-        f(0, -reach * 0.59, 0),
-        f(width * 0.71, -reach * 0.58, 1.11),
-        0.32,
-        0.05,
-        0xafbfae,
-        5,
-        'bark',
-        135
-      )
+    const f = frame([x + bend * rise, foot + h * rise, z], a)
+    const width = length * min(1, 0.39 + t * 2.8, 2.92 - 2.55 * t)
+    const tilt = 0.32 * t - 0.34 + 0.29 * sin(z + j)
+    const light = 0.63 + 0.54 * t - 0.29 * cos(a - 0.42)
+    const colour = sin(a * 2.4) > 0 ? 0xbccdbf : 0xe6e3ac
+    fan(f, width, width * (0.36 + 0.18 * t + 0.14 * sin(4 * a)), tile, light, tilt, colour)
+    if (j < 7) {
+      // Leave irregular stubs where shaded limbs have broken off.
+      const d = r + 0.42 + sin(x + j) * 0.36
+      const py = -h * 0.109
+      b.beam(f(0, py, 0), f(d, py + 0.66 * sin(j * x), 0.46), 0.16, 0.045, 0xbec5bc, 5, 'bark', 135)
+    }
   }
 }
 
@@ -342,7 +332,7 @@ export function* addLandmarkSteps(group, track, software) {
         new T.MeshBasicMaterial({
           ...common,
           map: group.getObjectByName('Spire · subalpine firs')?.material.map || map('spire/firs'),
-          alphaTest: 0.35
+          alphaTest: 0.28
         })
       ),
       surf: { map: { offset: {} } },
@@ -379,5 +369,6 @@ export function* addLandmarkSteps(group, track, software) {
       yield
     }
   }
+  delete ground.shadeRoots
   return yield* b.finishSteps(track)
 }
