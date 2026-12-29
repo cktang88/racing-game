@@ -16,3 +16,13 @@ These references informed the scenery. The control stations and wind farm are fi
 Run `OUT=/tmp/delta-detail node scripts/course-detail.mjs delta` with Chromium installed. Inspect the lock at 4,911 m, the rotors at 3,330 m and the lighthouse approach at 520 m. These are fixed views. The exercise does not measure frame rate.
 
 The new scenery uses the existing concrete, stone, grass and foliage maps. The interactive builder yields between batches of piers, individual islands, turbines and pairs of stations. Fine grilles, rails and shrub layers retire at shorter distances. The extended pier range costs extra draws where other parts of the loop are visible across the water.
+
+## Second photographic review
+
+The [independent review](photo-verdict.md) found flat window panes, blades that disappeared edge-on and a straight cliff lip in the three close-ups. Repeating those camera poses exposed the following changes.
+
+- **Lock.** A separate layer of glass now sits in front of the operator’s desk. The radio, screens, chair backs and warm strip lights sit at different depths in the cabin. Tapered streaks run from the vent slots and concrete joints.
+- **Rotor.** The old hub was a truncated cone. A rounded spinner now separates the three pitch bearings. Twelve samples around each closed blade section keep the thick root visible as the thin edge rotates into view. The red tips still read against pale clouds.
+- **Lighthouse.** Gullies break up the island silhouette. Lower scrub hangs across the exposed chalk on the lip, with a lighter band of soil and turf at its edge.
+
+At 800 × 450 the grilles and light fittings can still alias without antialiasing. These stills also leave open the question of frame rate on mobile hardware.

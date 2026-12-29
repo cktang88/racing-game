@@ -46,7 +46,18 @@ function materials(group, software) {
         }),
     canvas: lambert({ emissive: 0x200b02 }),
     pearl: coating({ metalness: 0.22, roughness: 0.36 }),
-    glass: coating({ metalness: 0.72, roughness: 0.15 }),
+    // A single layer over the equipment bay. The rear wall occludes
+    // the other cabins so transparent panes never sort through each other.
+    glass: new T.MeshStandardMaterial({
+      ...shared,
+      transparent: true,
+      opacity: 0.37,
+      depthWrite: false,
+      forceSinglePass: true,
+      metalness: 0.28,
+      roughness: 0.13,
+      envMapIntensity: 1.16
+    }),
     enamel: new T.MeshBasicMaterial(shared),
     crag: lambert({ map: map('stone04'), normalMap: software ? null : map('relief04', false) }),
     grass: lambert({ map: map('turf') }),
@@ -130,8 +141,8 @@ function* islands(b, software, track) {
   const scrub = randomSource(7439)
   const rand = randomSource(28364)
   const island = (x, z, radius, height) => {
-    const rings = Array.from({ length: 11 }, () => [])
-    const n = software ? 48 : 80
+    const rings = Array.from({ length: 12 }, () => [])
+    const n = software ? 56 : 96
     const phase = rand() * tau
     for (let i = 0; i <= n; i++) {
       const a = (tau * i) / n
@@ -148,17 +159,29 @@ function* islands(b, software, track) {
       // Correlated grooves carry the erosion vertically across courses.
       const fault = Math.max(0, sin(15 * a + phase) + 0.56 * cos(31 * a)) ** 2
       const wall = r * (0.77 - 0.032 * fault + 0.028 * cos(6 * a))
-      const cap = r * (0.655 + 0.045 * sin(13 * a))
+      // Exposed spurs alternate with narrow V-shaped gullies. Grass
+      // hangs farther over the sheltered edge of each gully.
+      const inlet = Math.max(0, cos(7 * a - phase) + 0.32 * cos(19 * a)) ** 2
+      const cap = r * (0.699 + 0.046 * sin(13 * a) - 0.053 * inlet)
+      const toe = 0.027 + 0.073 * Math.max(0, sin(17 * a + phase))
+      const lip = h * (1 - 0.099 * inlet + 0.038 * sin(12 * a + phase))
       const level = 0.98 - fault * 0.21
       put(2, r, -0.42, 0, 0.26)
       put(3, r * 0.94, h * 0.09, h * 0.012, 0.47)
       put(4, wall + r * 0.063, h * 0.26, h * 0.034, level * 0.83)
       put(5, wall, h * 0.37, h * 0.05, level * 0.48)
       put(6, wall + r * 0.024, h * 0.42, h * 0.055, level * 0.64)
-      put(7, cap + r * 0.03, h * 0.92, h * 0.13, level)
-      put(8, cap, h, h * 0.14, level * 0.93)
-      put(9, r * 0.54, height, h * 0.14 + 1, 0.68)
-      put(10, 0, height, h * 0.14 + radius * 0.1, 0.94)
+      put(7, cap + r * 0.015, lip * (1 - toe), lip * 0.13, level * 0.71)
+      put(8, cap + r * 0.026, lip, lip * 0.14, level * 0.86)
+      // Roll the turf over each joint so the topsoil retains a rim of
+      // light even when the face underneath it is in shadow.
+      put(9, cap + r * 0.011, lip + 0.47 + toe * 6, lip * 0.14 + 0.13, level * 1.53)
+      if (i < n && sin(11 * a - phase) > 0.18) {
+        const ledge = [x + cos(a) * (cap + r * 0.024), lip - 0.64, z + sin(a) * (cap + r * 0.024)]
+        foliage(ledge, 1.7 + 1.3 * cos(a * 4) ** 2, 1.5 + sin(a * 3) ** 2, 4, 2, 0.89)
+      }
+      put(10, r * 0.54, height, h * 0.14 + 1, 1.12)
+      put(11, 0, height, h * 0.14 + radius * 0.1, 0.94)
       if (i < n && scrub() < 0.68) {
         const radius = r * (0.24 + scrub() * 0.26)
         const pos = [x + radius * cos(a), height - 0.4, z + radius * sin(a)]
@@ -176,7 +199,7 @@ function* islands(b, software, track) {
     }
     b.sheet(rings.slice(0, 2), 0xd7f9ff, 'surf')
     b.sheet(rings.slice(2, 9), 0xb7baae, 'crag')
-    b.sheet(rings.slice(8), 0x9ab261, 'grass')
+    b.sheet(rings.slice(8), 0xc4cc89, 'grass')
   }
   for (const p of [
     [-531, -425, 74, 68],
@@ -256,7 +279,21 @@ function* turbines(b) {
     b.beam(f(0, h - 3.9), f(0, h - 2), 1.86, 1.84, steel, 20, 'pearl')
     b.box(f(0, h, -2), 4.4, 4.8, 12, ivory, yaw, 'pearl')
     b.box(f(0, h + 2.6, -6), 0.9, 0.6, 1.1, 0xff4028, yaw, 'enamel')
-    b.beam(f(0, h, 3), f(0, h, 8), 3, 0.65, ivory, 18, 'pearl')
+    // Spinner seen nearly end-on from the service bend. Use tangent
+    // rings to retain a rounded nose all the way through a revolution.
+    b.beam(f(0, h, 3.8), f(0, h, 4.46), 2.36, 2.36, steel, 24, 'pearl')
+    const rows = []
+    for (let k = 0; k <= 8; k++) {
+      const a = -0.39 + (1.96 * k) / 8
+      const r = 3.16 * cos(a)
+      rows.push(
+        Array.from({ length: 25 }, (_, i) => {
+          const j = (tau * i) / 24
+          return [...f(r * sin(j), h + r * cos(j), 5.57 + 3.93 * sin(a)), i / 24, k / 8, 0.81 + 0.17 * cos(j)]
+        })
+      )
+    }
+    b.sheet(rows, ivory, 'pearl')
     b.box(f(0, h, -8.1), 3.95, 3.3, 0.3, steel, yaw, 'pearl')
     for (const side of [-1, 1]) {
       b.box(f(2.23 * side, h, -5.4), 0.11, 1.97, 3.74, 0x415261, yaw, 'pearl')
@@ -274,27 +311,31 @@ function* turbines(b) {
         for (let i = 0; i < 3; i++) {
           const a = (tau * i) / 3
           const point = (u, v, w) => [u * cos(a) - v * sin(a), u * sin(a) + v * cos(a), w, u, v]
-          const section = (v, u, width, t) => [
-            point(u - width, v, -t),
-            point(u - 0.44 * width, v, 0.62 * t),
-            point(u + width, v, t),
-            point(u, v, 1.46 * t),
-            point(u - 0.9 * width, v, t),
-            point(u - width, v, -t)
-          ]
-          const tip = section(39, 2, 0.69, 0.19)
-          rotor.sheet([section(1, 0, 1.1, 0.93), section(4, 0, 1.2, 0.84)], 0x566776)
+          // Round pitch bearing and a thick root transitioning into a
+          // twisted airfoil. A closed profile keeps a visible leading edge
+          // from the service road, where the blade is almost edge-on.
+          const section = (v, u, width, t, twist) =>
+            Array.from({ length: 13 }, (_, k) => {
+              const angle = (tau * k) / 12
+              const w = width * cos(angle),
+                depth = t * sin(angle) * (1 - 0.24 * cos(angle))
+              return point(u + w * cos(twist) - depth * sin(twist), v, w * sin(twist) + depth * cos(twist))
+            })
+          const root = section(3.68, 0, 1.62, 1.39, 0.44)
+          const tip = section(38, 2, 1.09, 0.44, 0.09)
+          rotor.sheet([section(2.15, 0, 1.73, 1.6, 0.44), root], 0x435967)
           rotor.sheet(
             [
-              section(4, 0, 1.2, 0.84),
-              section(9, -0.8, 2.4, 0.63),
-              section(24, 0, 1.6, 0.42),
-              section(34, 1.2, 1, 0.26),
+              root,
+              section(5.9, 0, 1.66, 1.38, 0.45),
+              section(11, -0.8, 2.59, 1.18, 0.42),
+              section(24, 0, 1.97, 0.83, 0.28),
+              section(34, 1.2, 1.38, 0.62, 0.13),
               tip
             ],
-            0xacbdca
+            0xa6b4bd
           )
-          rotor.sheet([tip, section(43, 3, 0.12, 0.06)], signal)
+          rotor.sheet([tip, section(43, 3, 0.34, 0.19, 0.03)], signal)
         }
       },
       (mesh, time) => {
@@ -324,6 +365,13 @@ function* locks(b, track) {
       const control = side === (index % 2 ? 1 : -1)
       box(x, 2.5 - p.y / 2, 0, 5.4, p.y + 6, 8, 0xb0aba1, 'masonry')
       box(x, 5.4, 0, 6.1, 0.56, 8.5, 0xd5cdbb, 'masonry')
+      // A rusting drainage pipe under the front edge of the catwalk.
+      beam([x - 2.55, 5.73, 3.37], [x + 2.55, 5.73, 3.37], 0.083, 0xa96632, MID)
+      for (const sign of [-1, 1]) {
+        beam([x + sign * 2.55, 5.73, 3.37], [x + sign * 2.55, 8.94, 3.37], 0.073, 0xaa7951, MID)
+        for (const y of [5.87, 7.11, 8.83])
+          beam([x + sign * 2.55, y, 3.37], [x + sign * 2.55, y + 0.107, 3.37], 0.099, zinc, MID)
+      }
       box(x, 8.3, 0, 4.6, 5.8, 5.8, paint, 'canvas', 0, 0.34)
       // Folded steel sheet joints, door jambs and hazard stencil panel.
       for (let i = -6; i <= 6; i++) box(x + i * 0.35, 8.32, 2.91, 0.033, 5.42, 0.046, 0x667677, 'trim', MID)
@@ -353,6 +401,25 @@ function* locks(b, track) {
       box(x, 7.8, 2.93, 3.22, 2.58, 0.12, steel)
       for (let j = 0; j < 10; j++) box(x, 6.78 + j * 0.23, 3.05, 3.04, 0.085, 0.18, zinc, 'trim', MID)
       box(x, 4.87, 4.07, 4.12, 0.14, 0.09, signal)
+      // Stains collect along the steel joints, under the grille and on
+      // the chipped concrete beneath the projecting lip of the platform.
+      const grime = randomSource(s + side * 11)
+      for (let i = 0; i < 27; i++) {
+        const u = x + grime() * 3.18 - 1.59,
+          w = 0.026 + grime() ** 2 * 0.081
+        const top = i < 12 ? 6.56 : 4.75
+        const bottom = top - (i < 12 ? 0.36 : 1.97) * (0.31 + grime())
+        const d = i < 12 ? 2.953 : 4.024
+        b.face(
+          [f(u, bottom, d), f(u + 0.003, bottom, d), f(u + w, top, d), f(u - 0.023, top, d)],
+          i < 12 ? 0xcbb694 : 0x796651,
+          'trim',
+          null,
+          0.87,
+          0.54,
+          MID
+        )
+      }
       for (const d of [-1, 1]) {
         box(x + d * 1.75, 4.88, 4.17, 0.38, 0.19, 0.25, 0xffc78b, 'enamel')
         box(x + d * 1.6, 2.55, 4.06, 0.081, 4.06, 0.15, zinc, 'trim', MID)
@@ -362,7 +429,30 @@ function* locks(b, track) {
       for (let i = 0; i < 12; i++)
         box(x, 0.32 + i * 0.38, 4.23, 1.04, 0.084, 0.09, i < 3 ? zinc : 0xe8b547, 'trim', MID)
       if (control) {
-        box(x, 13.58, 0, 5.9, 3.5, 6.4, 0x486576, 'glass')
+        // Recess the operator's desk behind the glazing so the monitor,
+        // chair and sunshades move relative to the mullions at speed.
+        box(x, 13.58, -3.12, 5.9, 3.5, 0.16, 0x536773)
+        for (const sign of [-1, 1]) box(x + sign * 2.87, 13.58, 0, 0.16, 3.5, 6.4, 0x536773)
+        box(x, 14.97, 0, 5.92, 0.12, 6.26, 0x9da39b)
+        for (const sign of [-1, 1]) {
+          box(x + sign * 1.33, 14.89, 0.98, 1.76, 0.077, 0.26, 0xffdfb7, 'enamel', MID)
+          box(x + sign * 1.33, 14.89, -1.44, 1.76, 0.077, 0.26, 0xf2c492, 'enamel', MID)
+        }
+        box(x, 13.13, 2.17, 5.31, 0.18, 1.37, 0x303e42)
+        for (const u of [-1.73, -0.6, 1.92]) {
+          box(x + u, 13.42, 2.31, 0.082, 0.51, 0.11, steel)
+          box(x + u, 13.69, 2.31, 0.86, 0.51, 0.13, 0x111f24)
+          box(x + u, 13.69, 2.39, 0.42, 0.27, 0.06, steel, 'trim', MID)
+        }
+        box(x + 0.56, 13.34, 2.65, 0.58, 0.25, 0.32, 0x202c32)
+        beam([x + 0.65, 13.41, 2.65], [x + 0.65, 13.95, 2.65], 0.028, steel, MID)
+        for (const u of [-1.2, 0.89]) {
+          box(x + u, 13.42, 0.96, 0.77, 1.08, 0.22, 0x151f24)
+          box(x + u, 14.03, 0.96, 0.53, 0.25, 0.18, 0x223439)
+        }
+        for (const y of [13.26, 13.63, 14]) {
+          box(x, y, -2.98, 5.59, 0.22, 0.21, 0x213c48, 'trim', MID)
+        }
         for (let i = 0; i < 4; i++) {
           const left = x - 2.92 + i * 1.46
           b.face(
