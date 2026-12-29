@@ -231,7 +231,8 @@ function bake(track, survey) {
     for (let y = max(0, floor(rowAt(start - 8))); y < min(height, rowAt(end + 8)); y++) {
       const s = metres(y)
       const deck = surfaceAt(track, s, route)
-      const earth = deck === 'arena' || deck === 'hardpan'
+      const loose = deck === 'forest' || deck === 'gravel' || deck === 'beach'
+      const earth = loose || deck === 'arena' || deck === 'hardpan'
       const stone = deck === 'basalt' || deck === 'piazza' || deck === 'quayside'
       // Curvature and low-frequency wander carry the paired wheel paths
       // across paving changes as the lane bends through an apex.
@@ -263,12 +264,12 @@ function bake(track, survey) {
           0.09 * noise(x * 2, s * 0.3) +
           0.154 * small +
           0.145 * noise(x * 6, s * 2.5)
-        let finish = oil[i] + 0.22 * big + 0.092 * small
+        let finish = (loose ? 0 : oil[i]) + 0.22 * big + 0.092 * small
         if (!damp) {
           // Longitudinal joints in the paving, with fine windblown deposits
           // spreading inward from the kerbs. Rubber breaks up both deposits.
           const shift = x + drift * 0.52 + big * 0.48
-          const seams = noise(shift * 1.5, s * 0.064)
+          const seams = loose ? 0 : noise(shift * 1.5, s * 0.064)
           const grit = noise(x * 4.7, s * 2.1)
           const reach = desert ? 3.2 + wash * 4 : 1.85 + wash * 2
           const dust = smooth(1 - t / reach + big * 0.7 + grit * 0.24)
@@ -295,7 +296,7 @@ function bake(track, survey) {
         const pass = noise(121 + lane, s * 0.062)
         const center = lane * pitch + bend * 0.84 + wander * 0.92 + pass * 0.22
         const path = abs(x - center + big * 0.12)
-        const dx = abs(path - (earth ? 0.78 : 0.87))
+        const dx = abs(path - (earth ? 0.78 : 0.87) + (loose ? 0.077 * small : 0))
         const weightAtWheel = 0.72 + 0.44 * pass + 0.28 * noise(67 + lane, s * 0.19) + 0.18 * small
         const sweep = smooth(1 - dx / (earth ? 0.45 : 0.73)) * weightAtWheel
         const rut = smooth(1 - dx / (earth ? 0.21 : 0.28)) * weightAtWheel
@@ -307,6 +308,15 @@ function bake(track, survey) {
           mottling += 0.28 * big + 0.17 * wash + (earth ? 0.12 : 0.04) * banked
           mottling -= (earth ? 0.26 : 0.16) * sweep + (earth ? 0.12 : 0.05) * rut
           finish += (earth ? -0.24 : -0.42) * sweep + 0.19 * big
+          if (loose) {
+            // Compressed sand darkens inside the wheel path. Broken
+            // shoulders of dry grains catch light on either side.
+            const ridge = banked * clamp(0.5 + 0.81 * small + 0.46 * big)
+            const wet = deck === 'beach' ? 1 : 0.55
+            mottling += 0.19 * ridge - (0.1 + 0.11 * wet) * rut
+            finish += 0.27 * ridge - 0.14 * wet * rut
+            chalk *= deck === 'forest' ? 0.43 : 0.65
+          }
         } else if (damp) {
           // The tyre displaces water. The compacted bed shows through in
           // the track while the edges retain a thin glossy bead.
@@ -317,7 +327,8 @@ function bake(track, survey) {
           finish += 0.14 * wash - 0.32 * sweep
         }
         chalk *= 1 - 0.83 * sweep
-        const albedo = 0.67 + (mottling + pigment[i] - tread * (damp ? 0.33 : 0.33 + 0.08 * Math.sin(s * 0.082 + x * 0.37)) + chalk * 0.13) * weight
+        const ink = loose ? 0.18 : damp ? 0.33 : 0.33 + 0.08 * Math.sin(s * 0.082 + x * 0.37)
+        const albedo = 0.67 + (mottling + (loose ? 0 : pigment[i]) - tread * ink + chalk * 0.13) * weight
         const roughness =
           0.72 + (finish + chalk * 0.62 + tread * (damp ? 0.18 : desert ? -0.21 : -0.28)) * weight
         image[off] = 255 * roughness
