@@ -12,7 +12,7 @@ export const instructions = {
   shield: 'Block · ' + TUNE.shield + ' s',
   turbo: 'Boost · ' + TUNE.turbo + ' s',
   volley: 'Triple shot',
-  pulse: 'Repel · ' + TUNE.pulse + ' m',
+  pulse: 'Slow · ' + TUNE.pulse + ' m',
   slick: 'Spill behind',
   hop: 'Land +' + TUNE.hop + ' s',
   siphon: 'Steal boost',

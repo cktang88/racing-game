@@ -10,7 +10,7 @@ Eight rows on each circuit offer three visible choices. Each of the six items ap
 | Mine | Drop a 15-second trap with a 2.35 m lateral reach and the same impact as Bolt on your pursuer's line, 3.5 m behind you. |
 | Shield | Block one attack in ten seconds and turn the impact into 2 s of boost. |
 | Turbo | Get 2.65 seconds of full free boost. |
-| Pulse | Push rivals sideways, cut their speed by 30% and clear hostile shots within 36 m on the same road. Get a 0.85 s burst even on an empty road. |
+| Pulse | Push rivals sideways, cut their speed by 45% and slow them for 1.2 seconds and clear hostile shots within 36 m on the same road. Get a 0.85 s burst even on an empty road. |
 | High jump | Clear a rival or trap. Get 2.15 seconds of boost on landing. |
 
 The [moving threat test](../test/threat.test.js) fires a Bolt from 43 m behind each model. Drivers can dodge in either direction after a 350 ms reaction time. Holding the centre line takes a hit.

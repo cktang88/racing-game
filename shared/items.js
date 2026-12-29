@@ -17,7 +17,7 @@ export const ITEMS = {
   pulse: {
     name: 'Pulse',
     color: '#fc61b3',
-    description: `Blast rivals and shots within ${TUNE.pulse} m. Boost for ${TUNE.pulseBurst} s.`
+    description: `Slow rivals for 1.2 s and clear shots within ${TUNE.pulse} m. Boost for ${TUNE.pulseBurst} s.`
   },
   slick: {
     name: 'Oil slick',
@@ -133,9 +133,9 @@ function strike(race, car, owner, type, side) {
     if (attacker) attacker.boost += gain
   }
   const heavy = type === 'bolt' || type === 'mine'
-  car.v *= heavy ? 0.6 : pulse ? 0.7 : siphon ? 0.93 : slick ? 0.86 : 0.8
+  car.v *= heavy ? 0.6 : pulse ? 0.55 : siphon ? 0.93 : slick ? 0.86 : 0.8
   car.long = -36
-  car.hit = heavy ? 1 : pulse ? 0.8 : siphon ? 0.2 : slick ? 0.34 : 0.55
+  car.hit = heavy ? 1 : pulse ? 1.2 : siphon ? 0.2 : slick ? 0.34 : 0.55
   car.immunity = 1.55
   car.turbo = 0
   car.manualBurn = false

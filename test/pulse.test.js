@@ -142,8 +142,23 @@ test('Pulse gives thrust on an empty road and disrupts a rival beyond the old ra
     assert.equal(a.turbo, TUNE.pulseBurst - DT)
     assert.ok(a.boosting)
     if (distance === 32) {
-      assert.ok(b.v < 36 && b.vx > 5 && b.hit > 0.75)
+      assert.ok(b.v < 29 && b.vx > 5 && b.hit > 1.15)
       assert.equal(b.turbo, 0)
     } else assert.ok(b.boosting && !b.hit)
   }
+})
+
+test('Pulse holds a driver below normal speed for one second and then releases boost', () => {
+  const { race, a, b } = grid('ab', {
+    a: { power: 'pack' },
+    b: { s: 75, item: null, model: 'pack', boost: 100 }
+  })
+  for (let tick = 0; tick < 75; tick++) {
+    b.s = 30
+    b.x = 0
+    a.s = 5
+    stepRace(race, { a: { use: tick === 0 }, b: { gas: true, boost: true } })
+    if (tick < 60) assert.ok(b.v < 43 && b.hit && !b.boosting)
+  }
+  assert.ok(!b.hit && b.boosting && b.v > 43)
 })
