@@ -132,6 +132,12 @@ export function district(id, s, route) {
 export function surfaceAt(track, s, route) {
   return districts[district(track.id, track.local(s), route)].surface
 }
+// Loose shoulders can begin before a change of terrain. The damp sand
+// left by the surf starts on the last paving stones above the cove.
+export function shoulderBed(track, [start, end]) {
+  if (track.id === 'lido' && surfaceAt(track, end - 0.01) === 'beach') return 'beach'
+  if (track.id === 'spire' && surfaceAt(track, start) === 'gravel') return 'forest'
+}
 export function splitStreets(track, sections) {
   const intervals = []
   for (const span of sections) {

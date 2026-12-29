@@ -140,9 +140,12 @@ test('loose materials follow painted road transitions, shoulders, routes and the
   assert.equal(at('caldera', 1900), 'hardpan')
   assert.equal(at('spire', 3200), 'hardpan')
   assert.equal(at('spire', 3200, 0, false, 3), null)
+  assert.equal(at('spire', 485, 7, true), 'earth')
+  assert.equal(at('spire', 431, -2.6, true), 'earth')
   assert.equal(at('nami', 912, 0, true), null)
   for (const lap of [0, TRACKS.lido.length]) {
     assert.equal(at('lido', lap + 713.9), null)
+    assert.equal(at('lido', lap + 700, -8, true), 'beach')
     assert.equal(at('lido', lap + 714), 'beach')
     assert.equal(at('lido', lap + 724, -8, true), 'beach')
     assert.equal(at('lido', lap + 857.9), 'beach')

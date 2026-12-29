@@ -9,6 +9,33 @@ import { TUNE } from '../shared/tuning.js'
 import { drivingTrait } from '../shared/powers.js'
 import { ribbons } from '../client/ribbons.js'
 import { shoulderStrips } from '../client/road-furniture.js'
+import { shoulderBed } from '../client/districts.js'
+
+test('the grove and cove banks carry local scans and turn the loose edge toward traffic', () => {
+  for (const [track, name] of [[TRACKS.spire, 'forest'], [TRACKS.lido, 'beach']]) {
+    const surface = new T.MeshStandardMaterial()
+    surface.userData.deck = name
+    surface.wearMap = new T.Texture()
+    let seen = 0
+    const capture = (mat, left, right, low, high, start, end, repeats, step, route, road, panel) => {
+      if (!road) return
+      const span = shoulders[track.id].find(([s]) => s === start)
+      assert.equal(shoulderBed(track, span), name)
+      assert.equal(mat.userData.deck, name)
+      assert.equal(mat.wearMap, surface.wearMap)
+      assert.equal(mat.alphaMap.channel, 1)
+      const { data, width, height } = mat.alphaMap.image
+      for (let i = 0; i < height; i++) {
+        assert.equal(data[4 * i * width + 1], 255)
+        assert.ok(data[4 * (i * width + width - 1) + 1] < 30)
+      }
+      assert.equal(panel[span[2] < 0 ? 1 : 0], 1)
+      seen++
+    }
+    shoulderStrips(track, capture, new T.MeshStandardMaterial(), 6.38, 23.2, null, () => surface)
+    assert.equal(seen, track.id === 'spire' ? 2 : 1)
+  }
+})
 
 for (const track of Object.values(TRACKS)) {
   test(track.name + ' shoulder mesh follows the grip boundary and avoids forks', () => {

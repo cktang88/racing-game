@@ -3,6 +3,7 @@ import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { LOOSE } from '../shared/surfaces.js'
 import { nearbyInstances } from './instances.js'
+import { scanPath, surfaceAt } from './districts.js'
 
 // A layer of loose gravel surrounds a deeper 5 x 18 m strip. Shallow raised
 // banks follow the local road and still read as the same hazard on a crest.
@@ -64,10 +65,13 @@ export function* footprintSteps(random) {
 
 // Normal, occlusion and roughness samples are from the same real material
 // as the albedo. Repeat those tiles independently of the larger silhouette.
-function looseMaterial(sand, light, mask, loader) {
+function looseMaterial(sand, light, mask, loader, loam) {
   const kind = sand ? 'sand' : 'mud'
   function load(type) {
-    const map = loader.load('/road/' + kind + '-' + type + (sand ? '.webp' : '.jpg'))
+    const channel = { diffuse: 'diff', nor_gl: 'normal', arm: 'orm' }
+    const map = loader.load(
+      loam ? scanPath('forest', channel[type]) : '/road/' + kind + '-' + type + (sand ? '.webp' : '.jpg')
+    )
     map.wrapS = map.wrapT = T.RepeatWrapping
     map.repeat.set((half * 2) / 3, (span * 2) / 3)
     map.anisotropy = 6
@@ -76,9 +80,11 @@ function looseMaterial(sand, light, mask, loader) {
   const map = load('diffuse')
   map.colorSpace = T.SRGBColorSpace
   const settings = {
-    name: sand ? 'Loose gravel' : 'Wet ruts',
+    name: loam ? 'Forest ruts' : sand ? 'Loose gravel' : 'Wet ruts',
     map,
-    color: new T.Color(sand ? 0xffe3ca : 0xffe7dc).multiplyScalar(sand ? 1.24 : 1.12),
+    color: loam
+      ? new T.Color(1.57, 1.26, 0.95)
+      : new T.Color(sand ? 0xffe3ca : 0xffe7dc).multiplyScalar(sand ? 1.24 : 1.12),
     alphaMap: mask,
     alphaTest: 0.43,
     vertexColors: true
@@ -92,17 +98,17 @@ function looseMaterial(sand, light, mask, loader) {
     aoMap: packed,
     aoMapIntensity: 0.86,
     roughnessMap: packed,
-    roughness: sand ? 0.97 : 0.53,
+    roughness: sand ? 0.97 : loam ? 0.88 : 0.53,
     metalness: 0
   })
 }
 
-export function rutMesh(track, random) {
+export function rutMesh(track, random, patches = track.dirt) {
   const coord = [],
     uv = [],
     index = [],
     colour = []
-  for (const { s, x } of track.dirt) {
+  for (const { s, x } of patches) {
     const phase = random() * Math.PI * 2
     const flip = s % 2 === 0
     for (let j = 0; j <= along; j++) {
@@ -144,31 +150,18 @@ export function looseSurface(owner, track, light, loader, verge) {
   return finishBuild(looseSurfaceSteps(owner, track, light, loader, verge))
 }
 
-export function* looseSurfaceSteps(owner, track, light, loader, verge) {
-  let seed = 194755
-  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
-  const sand = courseKit(track.id) === 'caldera'
-  const { coverage, scatter } = yield* footprintSteps(random)
-  yield
-  const ground = rutMesh(track, random)
-  const mesh = new T.Mesh(ground, looseMaterial(sand, light, coverage, loader))
+function rutBeds(owner, track, random, patches, material, scatter, tint) {
+  const ground = rutMesh(track, random, patches)
+  const mesh = new T.Mesh(ground, material)
   mesh.receiveShadow = true
-  // Share the loaded albedo, normals and roughness with the continuous verge.
-  // Its outline comes from the road mesh instead of the isolated rut mask.
-  const shoulder = mesh.material.clone()
-  shoulder.name = 'Loose shoulder'
-  shoulder.alphaMap = null
-  shoulder.alphaTest = 0
-  shoulder.vertexColors = false
-  verge(shoulder, half * 2, span * 2)
-  // A thin apron of dust and two fading tire paths extend past the
-  // opaque clumps. Placing them under the clumps avoids double darkening.
+  // The thin lip shares the ruts' culling and footprint. Draw it just
+  // below the opaque grains to keep the centre from darkening twice.
   const lip = new T.Mesh(
     ground,
     new T.MeshLambertMaterial({
-      map: mesh.material.map,
+      map: material.map,
       vertexColors: true,
-      color: sand ? 0xffdcb1 : 0xdab18a,
+      color: tint,
       alphaMap: scatter,
       transparent: true,
       depthWrite: false
@@ -177,10 +170,41 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
   lip.position.y = -0.008
   lip.receiveShadow = true
   owner.add(mesh, lip)
-  // One contiguous block per patch. Its opaque ruts and translucent lip
-  // share a geometry, so compact them once and switch both draws together.
-  const ends = track.dirt.map((_, i) => (i + 1) * across * along * 6)
+  const ends = patches.map((_, i) => (i + 1) * across * along * 6)
   owner.userData.registerRoad?.(mesh, ends, 0.08, lip)
+}
+
+export function* looseSurfaceSteps(owner, track, light, loader, verge) {
+  let seed = 194755
+  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
+  const sand = courseKit(track.id) === 'caldera'
+  const { coverage, scatter } = yield* footprintSteps(random)
+  yield
+  const forest = s => track.id === 'spire' && surfaceAt(track, s) === 'gravel'
+  const ordinary = track.dirt.filter(p => !forest(p.s))
+  const main = looseMaterial(sand, light, coverage, loader)
+  rutBeds(owner, track, random, ordinary, main, scatter, sand ? 0xffdcb1 : 0xdab18a)
+  if (ordinary.length < track.dirt.length) {
+    yield
+    const soil = looseMaterial(false, light, coverage, loader, true)
+    rutBeds(
+      owner,
+      track,
+      random,
+      track.dirt.filter(p => forest(p.s)),
+      soil,
+      scatter,
+      0xcfb891
+    )
+  }
+  // Share the loaded albedo, normals and roughness with the continuous verge.
+  // Its outline comes from the road mesh instead of the isolated rut mask.
+  const shoulder = main.clone()
+  shoulder.name = 'Loose shoulder'
+  shoulder.alphaMap = null
+  shoulder.alphaTest = 0
+  shoulder.vertexColors = false
+  verge(shoulder, half * 2, span * 2)
   const pebbles = [],
     tints = [],
     stone = new T.Object3D()
@@ -197,7 +221,7 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
       stone.rotation.set(random() * 0.4, random() * Math.PI, random() * 0.46)
       stone.updateMatrix()
       pebbles.push(stone.matrix.clone())
-      const tint = new T.Color(sand ? 0xdd9155 : 0x92542f)
+      const tint = new T.Color(forest(s) ? 0x897466 : sand ? 0xdd9155 : 0x92542f)
       tints.push(tint.multiplyScalar(0.33 + random() * 0.8))
     }
   }

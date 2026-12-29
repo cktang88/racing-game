@@ -1,5 +1,5 @@
-import { onGravel, onShoulder } from '../shared/surfaces.js'
-import { surfaceAt } from './districts.js'
+import { onGravel, onShoulder, shoulders } from '../shared/surfaces.js'
+import { surfaceAt, shoulderBed } from './districts.js'
 import { trackFor } from '../shared/track.js'
 import * as T from 'three'
 import { uploadPrefix } from './wet-buffer.js'
@@ -90,7 +90,7 @@ export function looseSurface(car, road = trackFor(car.track)) {
       const cut = road.cuts[car.route - 1]
       return s >= cut.start && s < cut.end ? 'earth' : null
     }
-    if (bed === 'gravel' && !car.muddy) return 'gravel'
+    if (bed === 'gravel') return car.muddy ? 'earth' : 'gravel'
   }
   if (car.route) return null
   if (car.muddy) {
@@ -100,7 +100,13 @@ export function looseSurface(car, road = trackFor(car.track)) {
       if (s >= 3580 && s < 3678) return null
     }
     if (road.id === 'caldera' || road.id === 'spire') return 'sand'
-    if (car.x && onShoulder(road, car.s, car.x)) return 'earth'
+    if (car.x && onShoulder(road, car.s, car.x)) {
+      const s = road.local(car.s)
+      for (const span of shoulders[road.id]) {
+        if (span[0] < s && span[1] > s && span[2] === Math.sign(car.x))
+          return shoulderBed(road, span) === 'beach' ? 'beach' : 'earth'
+      }
+    }
     return 'mud'
   }
   if (onGravel(road, car.s, car.route)) return 'shale'

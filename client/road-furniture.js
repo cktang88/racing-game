@@ -10,9 +10,9 @@ import { textureSteps } from './textures.js'
 import { roadSections } from './ribbons.js'
 import { junctionSteps, medianBand } from './median.js'
 import { looseSurfaceSteps } from './loose-surface.js'
-import { stoneJoins } from './stone-joins.js'
+import { spillMaterial, stoneJoins } from './stone-joins.js'
 import { paving, pavingSteps } from './pavement.js'
-import { splitStreets } from './districts.js'
+import { shoulderBed, splitStreets } from './districts.js'
 import { pool, standingWater } from './wet-surface.js'
 
 function* grain(c, w, h, n, salt = 1) {
@@ -235,7 +235,8 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
 }
 // Keep the inner lip on the exact physics contour, including lap-local
 // tapers. Segment long banks so UVs stay at the same scale as the ruts.
-export function shoulderStrips(track, strip, material, width, length, inlay) {
+export function shoulderStrips(track, strip, material, width, length, inlay, pavement) {
+  let bank
   for (const span of shoulders[track.id]) {
     const [start, end, side] = span
     const depth = Math.max(span[3], span[4], span[5])
@@ -249,6 +250,15 @@ export function shoulderStrips(track, strip, material, width, length, inlay) {
       continue
     }
     const wet = track.id === 'nami'
+    const bed = pavement && shoulderBed(track, span)
+    if (bed) {
+      bank ??= spillMaterial(track, pavement(bed), true)
+      const repeat = Math.max(1, Math.round((end - start) / 15.8))
+      const raised = (_, s) => 0.041 + 0.008 * Math.sin(s * 3.7)
+      const panel = side < 0 ? [0, 1, 0, repeat] : [1, 0, 0, repeat]
+      strip(bank, left, right, raised, raised, start, end, 1, 0.48, 0, true, panel)
+      continue
+    }
     const n = Math.ceil((end - start) / length)
     for (let i = 0; i < n; i++) {
       const a = start + ((end - start) * i) / n
@@ -281,7 +291,7 @@ export function* roadFeatureSteps(track, strip, owner, light, loader, pavement) 
       inlay.roughness = 0.59
     }
     owner.userData.gravel = yield* looseSurfaceSteps(owner, track, light, loader, (mat, width, length) =>
-      shoulderStrips(track, strip, mat, width, length, inlay)
+      shoulderStrips(track, strip, mat, width, length, inlay, pavement)
     )
     return
   }
