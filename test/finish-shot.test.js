@@ -66,7 +66,7 @@ test('AI relay keeps the official place and never advertises a personal win', ()
 })
 
 test('a 33 ms Lido win stays side by side as the second car carries its turbo past the line', () => {
-  // Approximate poses from the two frames after a fifth-lap finish.
+  // Approximate poses from the two frames after a final-lap finish.
   const race = createRace([
     { id: 'red', model: 'volt', power: 'pack' },
     { id: 'blue', model: 'pack', power: 'magnet' }
@@ -78,8 +78,8 @@ test('a 33 ms Lido win stays side by side as the second car carries its turbo pa
   Object.assign(a, {
     finish: 195.259,
     rank: 1,
-    s: end + 3.28,
-    v: 80,
+    s: end + 2.952,
+    v: 72,
     x: -1.44,
     vx: -3.5,
     steer: -0.21,
@@ -88,8 +88,8 @@ test('a 33 ms Lido win stays side by side as the second car carries its turbo pa
   Object.assign(b, {
     finish: 195.293,
     rank: 2,
-    s: end + 0.54,
-    v: 76,
+    s: end + 0.486,
+    v: 68.4,
     x: -4.03,
     vx: -6.3,
     steer: -0.5,

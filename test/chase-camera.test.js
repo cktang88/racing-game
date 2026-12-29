@@ -64,7 +64,7 @@ test('takeoff, flight and landing keep the rear in view with stock trim and a ra
         Object.assign(car, {
           s: ramp.s - 19,
           x: ramp.x,
-          v: 52,
+          v: 46.8,
           chassis: raised ? 'lift' : 'street',
           aero: raised ? 'wing' : 'sport'
         })

@@ -99,11 +99,11 @@ for (const event of ['a ramp landing', 'a hop', 'opposing hops']) {
     const { a, b, tick, impacts } = duel(
       t,
       'caldera',
-      { s: ramp ? 130 : 14, x: ramp ? -0.6 : 0, v: 74.5, item: ramp ? null : 'hop' },
+      { s: ramp ? 130 : 14, x: ramp ? -0.6 : 0, v: ramp ? 67.05 : 74.5, item: ramp ? null : 'hop' },
       {
-        s: ramp ? 156.7 : opposed ? 32.5 : 34,
+        s: ramp ? 154 : opposed ? 32.5 : 34,
         x: ramp ? -1.2 : 0.6,
-        v: ramp ? 39 : 54.7,
+        v: ramp ? 35.1 : 54.7,
         item: opposed ? 'hop' : null
       }
     )
