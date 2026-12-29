@@ -3,6 +3,8 @@
 // writes rail, blue, violet and rainbow frames plus a 2×2 comparison to
 // /tmp/nami-particles (or OUT). Pick a station away from ramps or forks.
 // HD=1 for 1600 × 900 detail crops.
+// SPEED=72 for a boosted pace in m/s, CALM=1 for the reduced-motion view.
+// PHONE=1 for the smaller software scenery pools at 640 × 360.
 // SIEGE_DETAIL=1 on vale uses inspection lenses at 1035 and 1071 m.
 // SIEGE_BASELINE=1 restores only the two launch and breach modules from c1fb021.
 // SHADOW=road or SHADOW=contact to compare lightweight car shadows.
@@ -17,6 +19,8 @@ import { previewServer } from './render-server.mjs'
 
 // Source photos stay on Commons. Write their links alongside each review sheet.
 const id = process.env.TRACK || 'spire'
+const speed = Number(process.env.SPEED ?? 40)
+if (!(speed > 0 && speed <= 88)) throw new Error('Expected a speed in (0, 88] m/s')
 const tours = {
   lido: [110, 635, 1220],
   caldera: [140, 640, 1240],
@@ -69,7 +73,7 @@ try {
   }
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.evaluate(
-    async ({ id, stations, hd, shadow, siege, takes }) => {
+    async ({ id, stations, hd, phone, calm, speed, shadow, siege, takes }) => {
       const { createFilm } = await import('/client/film.js')
       const { lens } = await import('/client/lens.js')
       const { carSun } = await import('/client/car-sun.js')
@@ -90,11 +94,11 @@ try {
       const race = createRace([{ id: 'me', model: 'pack', power: 'pack' }], id, 'tour', 0, false)
       const me = race.cars[0]
       me.x = 0
-      me.v = 40
+      me.v = speed
       const paint = roadLight(() => {})
       await paint.select(track)
       const r = new T.WebGLRenderer({ antialias: false })
-      r.setSize(hd ? 1600 : 800, hd ? 900 : 450)
+      r.setSize(phone ? 640 : hd ? 1600 : 800, phone ? 360 : hd ? 900 : 450)
       const film = createFilm(r, false),
         optics = lens()
       const scene = new T.Scene(),
@@ -110,8 +114,8 @@ try {
       sun.shadow.bias = -0.00012
       r.shadowMap.type = T.PCFShadowMap
       const projectSun = carSun(scene, sun, sky)
-      r.shadowMap.enabled = shadow !== 'contact' && shadow !== 'road'
-      const stage = createStage(scene, sky, sun, false)
+      r.shadowMap.enabled = !phone && shadow !== 'contact' && shadow !== 'road'
+      const stage = createStage(scene, sky, sun, phone)
       const ready = new Promise((ok, fail) => {
         T.DefaultLoadingManager.onLoad = ok
         T.DefaultLoadingManager.onError = u => fail(new Error(u))
@@ -205,7 +209,7 @@ try {
         race.time = me.s / me.v
         const t = stage.tick(race, 5 * DT)
         rig.reset()
-        rig.aim(track, me, DT, race.time, 1000, false, 'chase')
+        rig.aim(track, me, DT, race.time, 1000, calm, 'chase')
         const detail = siege && (me.s === 1035 || me.s === 1071)
         if (detail) {
           // A fixed broadside inspection lens, locked to the original
@@ -236,11 +240,11 @@ try {
           bay.visible = inPlay(me, track, ds)
           if (bay.visible) stands.update(bay, p, t, ds, camera.fov, 1)
         }
-        stage.update(5 * DT, focus, camera, race, me, 1, false, r.shadowMap.enabled)
+        stage.update(5 * DT, focus, camera, race, me, phone ? 0.7 : 1, calm, r.shadowMap.enabled)
 
         if (take) trail(me.s)
         paint.update(model, me.s)
-        if (shadow === 'road') projectSun(track, [model], [me], false, paint.exposure)
+        if (shadow === 'road' || (phone && !shadow)) projectSun(track, [model], [me], false, paint.exposure)
         optics.update(camera, sun, model, track, me, !!detail, [model], race, rig)
         optics.focusDevices(bays, camera)
         film(scene, camera, optics, 1)
@@ -251,7 +255,8 @@ try {
           ? track.name + ' · ' + me.s + ' m · ' + take.name.toUpperCase() +
             (take.bank ? ' · ' + take.bank.toFixed(2) + ' s drift' : ' grind')
           : me.s + ' m' + (detail ? ' (inspection)' : '')
-        ctx.fillText(label, x + 8, y + height + 18)
+        ctx.fillText(label + (speed !== 40 ? ' · ' + speed + ' m/s' : '') +
+          (phone ? ' · phone' : '') + (calm ? ' · reduced motion' : ''), x + 8, y + height + 18)
         return [
           r.domElement.toDataURL('image/jpeg', hd ? 0.99 : 0.95).split(',')[1],
           r.info.render.calls,
@@ -263,6 +268,9 @@ try {
     {
       id,
       stations,
+      speed,
+      calm: process.env.CALM === '1',
+      phone: process.env.PHONE === '1',
       hd: process.env.HD === '1',
       shadow: process.env.SHADOW,
       takes: particles ? takes : null,
