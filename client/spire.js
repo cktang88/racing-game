@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { courseTextures, texture } from './textures.js'
+import { roadVisibility } from './road-culling.js'
+import { courseTextures } from './textures.js'
 import { finishBuild } from './build-steps.js'
 
 const { sin, cos, min, max, floor, hypot, abs, exp } = Math
@@ -28,48 +29,62 @@ function contours(track) {
   for (const cut of track.cuts)
     for (let s = cut.start; s < cut.end; s += 4) add(track.sample(s, 0, cut.route), 4, false)
   return (x, z) => {
-    let ceiling = Infinity, nearest = Infinity, grade = 0, shadow = 0
+    let ceiling = Infinity,
+      nearest = Infinity,
+      grade = 0,
+      shadow = 0
     const entries = bins.get(key(x, z))
-    if (entries) for (const p of entries) {
-      const dx = p.x - x, dz = p.z - z
-      if (dx * dx + dz * dz > 2304) continue
-      const d = Math.sqrt(dx * dx + dz * dz) - p.width
-      shadow = max(shadow, saturate(1 - (d + 2) / 12) * (p.high ? 0.38 : 1))
-      if (p.high) continue
-      if (d < nearest) {
-        nearest = d
-        grade = p.y
+    if (entries)
+      for (const p of entries) {
+        const dx = p.x - x,
+          dz = p.z - z
+        if (dx * dx + dz * dz > 2304) continue
+        const d = Math.sqrt(dx * dx + dz * dz) - p.width
+        shadow = max(shadow, saturate(1 - (d + 2) / 12) * (p.high ? 0.38 : 1))
+        if (p.high) continue
+        if (d < nearest) {
+          nearest = d
+          grade = p.y
+        }
+        ceiling = min(ceiling, p.y - 2.8 + max(0, d - 7) * 2.2)
       }
-      ceiling = min(ceiling, p.y - 2.8 + max(0, d - 7) * 2.2)
-    }
     return { ceiling, nearest, grade, shadow }
   }
 }
 
 const crags = [
-  [318, -205, 318, 86, 102], [350, -179, 218, 98, 90],
-  [-334, 179, 87, 97, 92], [-346, -178, 104, 111, 105],
-  [-136, 90, 76, 94, 153], [271, 80, 151, 155, 143],
-  [-86, -427, 202, 190, 141], [511, 229, 168, 132, 152]
+  [318, -205, 318, 86, 102],
+  [350, -179, 218, 98, 90],
+  [-334, 179, 87, 97, 92],
+  [-346, -178, 104, 111, 105],
+  [-136, 90, 76, 94, 153],
+  [271, 80, 151, 155, 143],
+  [-86, -427, 202, 190, 141],
+  [511, 229, 168, 132, 152]
 ]
 
 function relief(x, z) {
   let h = 4
   for (const [cx, cz, height, rx, rz] of crags) {
-    const dx = (x - cx) / rx, dz = (z - cz) / rz
+    const dx = (x - cx) / rx,
+      dz = (z - cz) / rz
     h += height * exp(-1.38 * (dx * dx + dz * dz))
   }
   const radius = hypot(x, z * 1.14)
   const range = saturate((radius - 446) / 256)
   h += range * (190 + 85 * sin(x * 0.023 + 10 * cos(z * 0.008)) + 38 * sin(z * 0.062))
-  const ridges = 0.32 * sin(x * 0.061) * cos(z * 0.083) + 0.19 * cos(z * 0.14 + 0.083 * x)
-    + 0.13 * sin(x * 0.36 + z * 0.17) + 0.1 * cos(z * 0.57 - x * 0.65)
+  const ridges =
+    0.32 * sin(x * 0.061) * cos(z * 0.083) +
+    0.19 * cos(z * 0.14 + 0.083 * x) +
+    0.13 * sin(x * 0.36 + z * 0.17) +
+    0.1 * cos(z * 0.57 - x * 0.65)
   return h + (12 + 0.21 * h) * ridges
 }
 
-function* massif(group, rock, contour, software) {
-  const step = software ? 8 : 5
-  const radius = 800, size = 2 * radius / step + 1
+function* massif(group, rock, contour, software, visibility) {
+  const step = software ? 6.25 : 4
+  const radius = 800,
+    size = (2 * radius) / step + 1
   const heights = new Float32Array(size * size)
   const shade = new Float32Array(size * size)
   for (let j = 0; j < size; j++) {
@@ -87,101 +102,230 @@ function* massif(group, rock, contour, software) {
   }
   const ground = new T.PlaneGeometry(1600, 1600, size - 1, size - 1)
   ground.rotateX(-Math.PI / 2)
-  const { position, uv } = ground.attributes
+  const { position } = ground.attributes
   const color = new T.BufferAttribute(new Float32Array(position.count * 3), 3)
-  const rgb = new T.Color(), snow = new T.Color(0xd9ebff), grass = new T.Color(0x659544)
+  const rgb = new T.Color(),
+    snow = new T.Color(0xbacde2),
+    grass = new T.Color(0x749248)
+  const horizons = [1, 2, 4, 8, 16, 29, 48]
   for (let i = 0; i < position.count; i++) {
     const h = heights[i]
     position.setY(i, h)
-    const x = position.getX(i), z = position.getZ(i)
-    uv.setXY(i, (x + h * 0.52) / 25, (z + h * 0.81) / 25)
-    const slope = hypot(heights[i + 1] - heights[i - 1], heights[i + size] - heights[i - size]) / step / 2 || 0
+    const x = position.getX(i),
+      z = position.getZ(i)
+    const slope =
+      hypot(heights[i + 1] - heights[i - 1], heights[i + size] - heights[i - size]) / step / 2 || 0
     const cover = saturate((h - 117 + 8 * sin(x * 0.21) + 7 * cos(z * 0.24)) / 38 - slope * 0.26)
-    rgb.set(0x909094).lerp(grass, saturate(1.38 - slope * 1.6)).lerp(snow, cover)
+    // The low sun lights the north-west faces. Trace a coarse horizon
+    // so the gullies stay cool even when dynamic shadows are disabled.
+    let obstruction = 0
+    const column = i % size
+    for (const k of horizons) {
+      const dx = Math.round(k * 0.81)
+      if (column < dx || i < k * size) break
+      obstruction = max(obstruction, (heights[i - k * size - dx] - h) / (k * step) - 0.32)
+    }
+    const shelter = saturate(obstruction * 1.55)
+    rgb
+      .set(0x8d9699)
+      .lerp(grass, saturate(1.38 - slope * 1.6))
+      .lerp(snow, cover)
     rgb.multiplyScalar(shade[i] * (1.48 + 0.17 * sin(x * 0.15 + z * 0.084) + cover * 0.84))
-    color.setXYZ(i, rgb.r, rgb.g, rgb.b)
+    rgb.multiplyScalar(1 - 0.59 * shelter)
+    color.setXYZ(i, rgb.r * (1 - 0.15 * shelter), rgb.g, rgb.b * (1 + 0.15 * shelter))
   }
   ground.setAttribute('color', color)
   ground.computeVertexNormals()
-  const mesh = new T.Mesh(ground, rock)
+
+  // Interpolate the actual grid triangles, including the diagonal split,
+  // so roots and foundations never hover above a sloping hillside.
+  const height = (x, z) => {
+    const u = (x + radius) / step,
+      v = (z + radius) / step
+    const k = floor(u) + size * floor(v),
+      a = u % 1,
+      b = v % 1
+    return (
+      heights[k + 1] * min(a, 1 - b) +
+      heights[k + size] * min(1 - a, b) +
+      (a + b < 1 ? heights[k] * (1 - a - b) : heights[k + size + 1] * (a + b - 1))
+    )
+  }
+
+  function shadeRoots(x, z, h) {
+    const u = (x + radius) / step,
+      v = (z + radius) / step
+    const reach = (h * 0.45) / step
+    for (let j = floor(v - reach); j <= v + reach; j++) {
+      for (let i = floor(u - reach); i <= u + reach; i++) {
+        const k = j * size + i
+        const r = ((i - u - reach * 0.21) ** 2 + (j - v - reach * 0.24) ** 2) / (reach * reach)
+        const factor = 1 - 0.62 * max(0, 1 - r) ** 2
+        color.setXYZ(k, color.getX(k) * factor, color.getY(k) * factor, color.getZ(k) * factor)
+      }
+    }
+  }
+  const faceTrees = yield* woodland(group, height, contour, software, shadeRoots)
+
+  // Project by dominant axis per triangle. Prevent UV collapse on steep
+  // cuts while sharing vertices, shading and normals across chart seams.
+  const pos = [],
+    normals = [],
+    colours = [],
+    tex = [],
+    indices = [],
+    ends = []
+  const remap = new Int32Array(position.count * 3)
+  const normal = ground.attributes.normal
+  function vertex(i, axis) {
+    const key = i * 3 + axis
+    if (!remap[key]) {
+      remap[key] = pos.length / 3 + 1
+      const x = position.getX(i),
+        z = position.getZ(i),
+        y = heights[i]
+      pos.push(x, y, z)
+      normals.push(normal.getX(i), normal.getY(i), normal.getZ(i))
+      colours.push(color.getX(i), color.getY(i), color.getZ(i))
+      tex.push((axis === 1 ? z : x) / 19, (axis ? y : z) / 19)
+    }
+    indices.push(remap[key] - 1)
+  }
+  const last = size - 1
+  for (let row = 0; row < last; row += 16) {
+    for (let col = 0; col < last; col += 16) {
+      for (let j = row; j < min(row + 16, last); j++) {
+        for (let i = col; i < min(col + 16, last); i++) {
+          const k = j * size + i
+          const dx = abs(heights[k + 1] - heights[k]) + abs(heights[k + size + 1] - heights[k + size])
+          const dz = abs(heights[k + size] - heights[k]) + abs(heights[k + size + 1] - heights[k + 1])
+          const axis = max(dx, dz) < step * 2 ? 0 : dx > dz ? 1 : 2
+          vertex(k, axis)
+          vertex(k + size, axis)
+          vertex(k + 1, axis)
+          vertex(k + size, axis)
+          vertex(k + size + 1, axis)
+          vertex(k + 1, axis)
+        }
+      }
+      ends.push(indices.length)
+    }
+    if (row % 64 === 0) yield
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
+  g.setIndex(indices)
+  const mesh = new T.Mesh(g, rock)
   mesh.name = 'Spire · north face'
   mesh.receiveShadow = true
   group.add(mesh)
-  // Interpolate the actual grid triangles, including the diagonal split,
-  // so roots and foundations never hover above a sloping hillside.
-  return (x, z) => {
-    const u = (x + radius) / step, v = (z + radius) / step
-    const k = floor(u) + size * floor(v), a = u % 1, b = v % 1
-    return heights[k + 1] * min(a, 1 - b) + heights[k + size] * min(1 - a, b) +
-      (a + b < 1 ? heights[k] * (1 - a - b) : heights[k + size + 1] * (a + b - 1))
-  }
+  visibility.register(mesh, ends)
+  return { height, faceTrees }
 }
 
-// A needled spruce silhouette has alternating whorls and an open lower
-// crown. Two intersecting cards per tree give depth from either approach.
-function spruce() {
-  const random = generator(154)
-  return texture(256, 512, c => {
-    c.fillStyle = '#514439'
-    c.fillRect(124, 128, 8, 384)
-    c.lineCap = 'round'
-    for (let i = 0; i < 176; i++) {
-      const level = i / 176, y = 426 - 416 * level
-      const width = (1 - level) ** 0.75 * (42 + random() * 76) * (i % 2 ? 1 : -1)
-      const sag = 0.33 * abs(width) - 5
-      c.strokeStyle = ['#164032', '#275840', '#1b493a', '#427456', '#548566'][i % 5]
-      c.lineWidth = 5
-      c.beginPath()
-      c.moveTo(128, y)
-      c.lineTo(128 + width, y + sag)
-      c.stroke()
-      c.beginPath()
-      c.lineWidth = 1.9
-      for (let j = 0; j < 85; j++) {
-        const f = random()
-        const x = 128 + width * f, py = y + sag * f
-        c.moveTo(x, py)
-        c.lineTo(x + Math.sign(width) * random() * 12, py + (random() - 0.4) * (9 + 27 * (1 - level)))
-      }
-      c.stroke()
-    }
-  })
-}
-
-function* woodland(group, ground, contour, software) {
+function* woodland(group, ground, contour, software, shadeRoots) {
   const random = generator(874)
   const trees = new Map()
-  for (let i = 0; i < (software ? 6100 : 16300); i++) {
-    const x = (random() - 0.5) * 1190, z = (random() - 0.5) * 978
+  for (let i = 0; i < (software ? 9200 : 16400); i++) {
+    if (i % 1024 === 0) yield
+    const x = (random() - 0.5) * 1190,
+      z = (random() - 0.5) * 978
     const y = ground(x, z)
-    if (y > 112 || y < 3 || abs(ground(x + 2, z) - y) > 2.8 || contour(x, z).nearest < 7) continue
-    const h = 6 + 16 * random()
+    const d = contour(x, z).nearest
+    const fringe = sin(z * 0.088 + cos(x * 0.046)) + cos(x * 0.108)
+    if (y > 110 + 12 * fringe || y < 3 || abs(ground(x + 2, z) - y) > 2.8 || d < 7 || fringe < -1.3) continue
+    const h = (5 + 17 * random()) * (1 - 0.36 * saturate((y - 74) / 42))
     const key = floor(x / 183) + 32 * floor(z / 183)
     if (!trees.has(key)) trees.set(key, [])
-    trees.get(key).push({ x, y, z, h })
-    if (i % 512 === 0) yield
+    trees.get(key).push({ x, y, z, h, close: d < 38 })
+    shadeRoots(x, z, h)
   }
-  const wood = new T.MeshLambertMaterial({ map: spruce(), side: T.DoubleSide, alphaTest: 0.4 })
-  const plane = new T.PlaneGeometry()
-  const instance = new T.Object3D(), rgb = new T.Color()
+  const map = courseTextures(group).load('/spire/firs.webp')
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 2
+  const wood = new T.MeshBasicMaterial({ map, side: T.DoubleSide, vertexColors: true, alphaTest: 0.34 })
+  // Rotate only the roadside crowns around their vertical axes. Looking
+  // along a static third plane used to leave a vertical line in the canopy.
+  const patches = []
   for (const grove of trees.values()) {
-    const forest = new T.InstancedMesh(plane, wood, grove.length * 2)
-    forest.name = 'Spire · subalpine firs'
-    forest.receiveShadow = true
-    let n = 0
-    for (const { x, y, z, h } of grove) {
-      instance.position.set(x, y - 0.56 + h / 2, z)
-      instance.scale.set(h * 0.5, h, 1)
-      instance.rotation.y = random() * Math.PI
-      rgb.setHSL(0.21, 0.45, 0.63 + 0.37 * random())
-      for (let side = 0; side < 2; side++) {
-        instance.rotation.y += Math.PI / 2
-        instance.updateMatrix()
-        forest.setMatrixAt(n, instance.matrix)
-        forest.setColorAt(n++, rgb)
+    const pos = [],
+      near = [],
+      tex = [],
+      rgb = [],
+      indices = []
+    for (const { x, y, z, h, close } of grove) {
+      const yaw = random() * Math.PI,
+        width = h * (0.22 + 0.108 * random())
+      const u = floor(random() * 4) * 0.25
+      const sun = 0.74 + 0.57 * random()
+      const lean = (random() - 0.5) * h * 0.09
+      if (close) near.push({ i: pos.length / 3, x, z, width, lean })
+      const count = close ? 1 : 2
+      for (let n = 0; n < count; n++) {
+        const angle = yaw + (n * Math.PI) / count
+        const dx = cos(angle) * width,
+          dz = sin(angle) * width
+        const i = pos.length / 3
+        const foot = y - max(1.2, h * 0.14),
+          top = y + h - 0.53
+        pos.push(
+          x - dx,
+          foot,
+          z - dz,
+          x + dx,
+          foot,
+          z + dz,
+          x + dx + lean,
+          top,
+          z + dz,
+          x - dx + lean,
+          top,
+          z - dz
+        )
+        tex.push(u + 0.002, 0, u + 0.248, 0, u + 0.248, 1, u + 0.002, 1)
+        rgb.push(0.34, 0.41, 0.39, 0.34, 0.41, 0.39, sun, sun, sun * 0.96, sun, sun, sun * 0.96)
+        indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
       }
     }
-    group.add(forest)
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    g.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
+    g.setIndex(indices)
+    const mesh = new T.Mesh(g, wood)
+    mesh.name = 'Spire · subalpine firs'
+    group.add(mesh)
+    if (near.length) {
+      g.computeBoundingSphere()
+      g.boundingSphere.radius += 12
+      const attribute = g.attributes.position
+      attribute.setUsage(T.DynamicDrawUsage)
+      patches.push({ near, attribute, last: new T.Vector3(Infinity, 0, Infinity) })
+    }
+  }
+  return camera => {
+    for (const { near, attribute, last } of patches) {
+      if (last.distanceToSquared(camera) < 0.09) continue
+      let changed = false
+      for (const { i, x, z, width, lean } of near) {
+        const dx = camera.x - x,
+          dz = camera.z - z
+        if (dx * dx + dz * dz > 320 * 320 && Number.isFinite(last.x)) continue
+        const scale = width / max(0.01, hypot(dx, dz))
+        const a = dz * scale,
+          b = dx * scale
+        attribute.setX(i, x - a).setZ(i, z + b)
+        attribute.setX(i + 1, x + a).setZ(i + 1, z - b)
+        attribute.setX(i + 2, x + a + lean).setZ(i + 2, z - b)
+        attribute.setX(i + 3, x - a + lean).setZ(i + 3, z + b)
+        changed = true
+      }
+      last.copy(camera)
+      if (changed) attribute.needsUpdate = true
+    }
   }
 }
 
@@ -189,8 +333,11 @@ function* woodland(group, ground, contour, software) {
 // clear. A pair of tapered girders supports each of the curved approaches.
 function viaduct(group, track, ground) {
   const members = []
-  const up = new T.Vector3(0, 1, 0), dir = new T.Vector3()
-  const steel = 0x315560, enamel = 0xcd4930, concrete = 0xbab9aa
+  const up = new T.Vector3(0, 1, 0),
+    dir = new T.Vector3()
+  const steel = 0x315560,
+    enamel = 0xcd4930,
+    concrete = 0xbab9aa
   function beam(a, b, width, depth, color) {
     const part = new T.Object3D()
     part.position.lerpVectors(a, b, 0.5)
@@ -205,7 +352,8 @@ function viaduct(group, track, ground) {
     return new T.Vector3(p.x, p.y + dy, p.z)
   }
   function support(s, route, offset) {
-    const a = at(s, -offset, -1.35, route), b = at(s, offset, -1.35, route)
+    const a = at(s, -offset, -1.35, route),
+      b = at(s, offset, -1.35, route)
     beam(a, b, 1.4, 2.5, steel)
     for (const point of [a, b]) {
       const foot = point.clone()
@@ -223,34 +371,84 @@ function viaduct(group, track, ground) {
     for (let s = cut.start + 25; s < cut.end; s += 33) support(s, cut.route, 1.65)
   }
   for (const s of [2000, 2198]) {
+    const axis = at(s + 1, 0, 0).sub(at(s - 1, 0, 0))
+    axis.y = 0
+    axis.normalize()
     support(s, 0, 8)
     for (const side of [-1, 1]) {
       beam(at(s, side * 8, -2), at(s, side * 11.6, 0), 3, 3, steel)
       beam(at(s, side * 11.6, -1), at(s, side * 7, 59), 2.15, 3, enamel)
+      // External flanges, segmented seams and caps on the tapered pylon.
+      const post = (y, dx, dz) =>
+        at(s, side * (11.6 - ((y + 1) * 4.6) / 60 + dx), y).addScaledVector(axis, dz)
+      for (const face of [-1, 1]) {
+        for (const dx of [-0.86, 0.86]) {
+          beam(post(0, dx, 1.56 * face), post(59, dx, 1.56 * face), 0.22, 0.24, 0xd84c2e)
+        }
+        beam(post(1, 0, 1.52 * face), post(58, 0, 1.52 * face), 0.36, 0.12, 0x6c2820)
+        for (let y = 3; y < 59; y += 4.6) {
+          beam(post(y, -1, 1.67 * face), post(y, 1, 1.67 * face), 0.14, 0.13, 0x802c23)
+        }
+      }
+      for (const [y, w, d, c] of [
+        [1.6, 2.8, 3.9, steel],
+        [2.1, 2.5, 3.56, enamel],
+        [59, 2.6, 3.7, steel],
+        [59.4, 1.96, 2.89, enamel]
+      ]) {
+        beam(post(y, 0, 0), post(y + 0.32, 0, 0), w, d, c)
+      }
       for (const sign of [-1, 1]) {
         for (let k = 1; k <= 8; k++) {
           const anchor = s + sign * k * 11
-          beam(at(s, side * (7 + 0.24 * (8 - k)), 30 + k * 3.3), at(anchor, side * 10.2, -1), 0.23, 0.23, 0xffead1)
+          beam(
+            at(s, side * (7 + 0.24 * (8 - k)), 30 + k * 3.3),
+            at(anchor, side * 10.2, -1),
+            0.23,
+            0.23,
+            0xffead1
+          )
+          const boot = at(anchor, side * 10.2, -1)
+          const end = at(s, side * (7 + 0.24 * (8 - k)), 30 + k * 3.3)
+          beam(boot, boot.clone().lerp(end, 0.066), 0.48, 0.48, 0x28363d)
+          beam(boot.clone().lerp(end, 0.064), boot.clone().lerp(end, 0.072), 0.54, 0.54, 0xe3ad48)
           beam(at(anchor, side * 8.4, -1), at(anchor, side * 10.4, -1), 1.2, 1.4, steel)
         }
       }
     }
     for (const y of [17, 53, 57]) {
-      const w = 11.6 - (y + 1) * 4.6 / 60
+      const w = 11.6 - ((y + 1) * 4.6) / 60
       for (const dy of [-1.35, 1.35]) beam(at(s, -w, y + dy), at(s, w, y + dy), 0.42, 1.8, enamel)
       for (let j = 0; j < 8; j++) {
-        const x = w * (j / 4 - 1), dy = j % 2 ? 1.35 : -1.35
+        const x = w * (j / 4 - 1),
+          dy = j % 2 ? 1.35 : -1.35
         beam(at(s, x, y - dy), at(s, x + w / 4, y + dy), 0.38, 0.88, 0x842c21)
       }
-      for (const side of [-1, 1]) beam(at(s, side * w, y - 1.62), at(s, side * w, y + 1.62), 2.38, 3.18, 0x992a1b)
+      for (const side of [-1, 1])
+        beam(at(s, side * w, y - 1.62), at(s, side * w, y + 1.62), 2.38, 3.18, 0x992a1b)
     }
   }
   for (let s = 1840; s < 2240; s += 8)
     for (const side of [-1, 1]) {
       beam(at(s, side * 7, -2.1), at(s + 8, side * 7, -2.1), 1.7, 2.3, steel)
+      beam(at(s, side * 9, -2.35), at(s + 8, side * 9, -2.35), 0.38, 0.56, 0x75271a)
+      beam(at(s, side * 9, -2.35), at(s, side * 9, -0.5), 0.44, 0.6, enamel)
+      beam(at(s, side * 9, -2.35), at(s + 8, side * 9, -0.5), 0.26, 0.35, steel)
       beam(at(s, side * 9, -1.1), at(s + 8, side * 9, -1.1), 1, 1, enamel)
     }
-  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ roughness: 0.66, metalness: 0.19 }), members.length)
+  const profile = new T.BoxGeometry()
+  const normals = profile.attributes.normal
+  const pigment = new T.BufferAttribute(new Float32Array(normals.count * 3), 3)
+  for (let i = 0; i < pigment.count; i++) {
+    const f = normals.getY(i) < 0 ? 0.44 : normals.getX(i) ? 0.71 : 1
+    pigment.setXYZ(i, f, f, f)
+  }
+  profile.setAttribute('color', pigment)
+  const mesh = new T.InstancedMesh(
+    profile,
+    new T.MeshStandardMaterial({ roughness: 0.56, metalness: 0.24, vertexColors: true }),
+    members.length
+  )
   mesh.name = 'Spire · high crossing'
   mesh.castShadow = mesh.receiveShadow = true
   members.forEach(([matrix, color], i) => {
@@ -267,23 +465,27 @@ export function addSpire(group, track, software) {
 export function* addSpireSteps(group, track, software) {
   const loader = courseTextures(group)
   function map(file, colour = true) {
-    const tex = loader.load('/lido/' + file + '.webp')
+    const tex = loader.load('/caldera/' + file + '.webp')
     if (colour) tex.colorSpace = T.SRGBColorSpace
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = 4
     return tex
   }
   const rock = new T.MeshStandardMaterial({
-    map: map('stone01'),
-    normalMap: software ? null : map('relief01', false),
+    map: map('plate'),
+    normalMap: software ? null : map('plate-n', false),
     vertexColors: true,
     roughness: 0.95
   })
   const contour = contours(track)
   yield
-  const ground = yield* massif(group, rock, contour, software)
+  const visibility = roadVisibility()
+  const { height: ground, faceTrees } = yield* massif(group, rock, contour, software, visibility)
   yield
   viaduct(group, track, ground)
   yield
-  yield* woodland(group, ground, contour, software)
+  return (_time, _dt, camera) => {
+    visibility.update(camera)
+    if (camera?.position) faceTrees(camera.position)
+  }
 }
