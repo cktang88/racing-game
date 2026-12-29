@@ -106,8 +106,27 @@ function strike(tone, kind, n, side, site) {
     tone('noise', (n < 3 ? 2320 : 1130) * bend, 235, 1.37, n < 4 ? 0.26 : 0.33, 0, bank, 0.13)
     tone('noise', 4320 * bend, 1860, 1.08, 0.11, 0.04, bank, 0.09)
   } else if (kind === 'surf') {
-    tone('noise', (n < 2 ? 980 : 640) * bend, 114, 1.37, 0.5, 0, pan, 0.21)
-    tone('noise', 3350 * bend, 1300, 0.98, 0.16, 0.04, pan, 0.17)
+    // The lip folds out at sea. The impact then drives a thinner sheet
+    // over the coping, and the wash runs back out under the rail.
+    const bank = side * [0.86, 0.75, 0.65, 0.24][n]
+    const spray = side * [0.78, 0.7, 0.47, 0.24][n]
+    tone(
+      'noise',
+      [1020, 1180, 658, 1530][n] * bend,
+      n === 3 ? 360 : 114,
+      n === 2 ? 1.48 : 1.12,
+      [0.25, 0.34, 0.48, 0.22][n],
+      0,
+      bank,
+      n === 2 ? 0.046 : 0.21
+    )
+    tone('noise', (n === 3 ? 5420 : 3350) * bend, 1300, n === 3 ? 1.54 : 0.98, 0.16, 0.04, spray, 0.17)
+    if (n === 2) {
+      tone('noise', 263 * bend, 63, 0.63, 0.32, 0, bank, 0.018)
+      tone('sine', 97 * bend, 36, 0.45, 0.13, 0.012, bank * 0.71, 0.03)
+    } else if (n === 3) {
+      tone('noise', 3910, 887, 1.83, 0.073, 0.071, side * 0.61, 0.43)
+    }
   } else {
     // Brief pressure beats and feather flutter. Leave the engine in front.
     const hz = kind === 'condors' ? 650 : kind === 'petals' ? 3400 : 2060

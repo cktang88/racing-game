@@ -97,3 +97,23 @@ test('a seek, pause, camera switch, replay or reduced motion never dumps missed 
   audio(null)
   assert.equal(stops(), count)
 })
+
+test('each Lido crest hits the wall and washes towards the near lane', () => {
+  for (const [kind, trigger] of cues.lido) {
+    if (kind !== 'surf') continue
+    const { tick } = fixture('lido')
+    const hits = []
+    for (let i = 0; i <= 200; i++) {
+      const notes = tick(trigger + 0.4 * i, 16 + i * 0.01)
+      if (notes.length) hits.push([i, notes])
+    }
+    assert.equal(hits.length, 4)
+    for (const [i, [t]] of hits.entries()) assert.ok(Math.abs(t - [32, 74, 118, 172][i]) <= 1)
+    assert.deepEqual(
+      hits.map(([, notes]) => notes[0][6]),
+      [-0.86, -0.75, -0.65, -0.24]
+    )
+    assert.ok(hits[2][1].some(n => n[0] === 'sine' && n[2] < 40))
+    assert.ok(hits[3][1].some(n => n[0] === 'noise' && n[3] > 1.6))
+  }
+})
