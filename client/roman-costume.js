@@ -134,9 +134,10 @@ function tailor() {
   return { rings, ball, bar, head, pivot, finish, vertex, faces }
 }
 
-export function legionary() {
-  const { rings, ball, bar, head, vertex, faces, finish } = tailor()
+function guard(braced, shortCrest) {
+  const { rings, ball, bar, head, pivot, vertex, faces, finish } = tailor()
   head(1)
+  if (shortCrest) pivot(new T.Vector3(0, 1.585, 0), new T.Euler(0.028, -0.098, 0), 1.06)
   const folds = (a, j, i) => [1 + 0.037 * (i % 2), 0.013 * sin(5 * a), i % 2 ? 0.73 : 1]
   rings(
     0,
@@ -268,21 +269,29 @@ export function legionary() {
     bar([s * 0.076, 1.742, 0.068], [s * 0.054, 1.619, 0.09], 0.005, 0.006, bronze, 5)
     ball(s * 0.068, 1.65, 0.092, 0.009, 0.009, 0.007, gold, 4)
   }
+  const brush = shortCrest ? 0.12 : 1
   for (let i = -10; i <= 10; i++) {
     const a = i * 0.135
     bar(
       [0, 1.727 + 0.117 * cos(a), 0.104 * sin(a)],
-      [0, 1.727 + 0.256 * cos(a), 0.246 * sin(a)],
+      [0, 1.727 + (0.117 + 0.139 * brush) * cos(a), (0.104 + 0.142 * brush) * sin(a)],
       0.013,
-      0.021,
+      0.014 + 0.007 * brush,
       i % 3 ? red : 0xc23523,
       5
     )
   }
-  bar([-0.344, 0.04, 0.226], [-0.344, 2.16, 0.226], 0.019, 0.014, leather)
-  bar([-0.344, 2.16, 0.226], [-0.344, 2.62, 0.226], 0.012, 0.009, iron)
-  bar([-0.344, 2.62, 0.226], [-0.344, 2.81, 0.226], 0.035, 0, iron, 4)
+  // The shaft rotates about the hand as the line comes to attention.
+  const angle = braced ? -0.14 : 0.32
+  const spear = y => [-0.344, 1.32 + (y - 1.32) * cos(angle), 0.226 + (y - 1.32) * sin(angle)]
+  bar(spear(0.04), spear(2.16), 0.019, 0.014, leather)
+  bar(spear(2.16), spear(2.62), 0.012, 0.009, iron)
+  bar(spear(2.62), spear(2.81), 0.035, 0, iron, 4)
   return finish()
+}
+
+export function legionary() {
+  return blend(guard(false, false), [guard(true, false), guard(false, true)])
 }
 
 export function scutum() {

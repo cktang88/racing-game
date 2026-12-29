@@ -99,6 +99,7 @@ export function procession(group, track, software) {
     part = new T.Object3D(),
     matrix = new T.Matrix4(),
     reach = { morphTargetInfluences: [0] },
+    bearing = { morphTargetInfluences: [0, 0] },
     tint = new T.Color()
   function pose(mesh, x, y, z, rx, ry, rz, shade, dye) {
     part.position.set(x, y, z)
@@ -199,7 +200,13 @@ export function procession(group, track, software) {
           const stretch = welcome ? 0.53 + 0.42 * sin(3 * phase) : 0.54 + 0.42 * wave
           reach.morphTargetInfluences[0] = calm || held ? 0 : stretch * (1 - smoothstep(distance, 3, 33))
           arms.setMorphAt(arms.count - 1, reach)
-        } else
+        } else {
+          // A ripple through the spears leads the sidestep and shield brace.
+          // Keep the officer's tall brush fixed through the movement.
+          const salute = calm ? 0 : 1 - smoothstep(distance, 15, 39)
+          bearing.morphTargetInfluences[0] = 0.18 + 0.13 * sin(phase) + 0.64 * salute + 0.04 * pace
+          bearing.morphTargetInfluences[1] = i === 0 ? 0 : 0.82 + 0.17 * cos(phase * 4)
+          guards.setMorphAt(guards.count - 1, bearing)
           pose(
             shields,
             0.318 - 0.098 * retreat,
@@ -210,6 +217,7 @@ export function procession(group, track, software) {
             -brace,
             shade
           )
+        }
       }
     }
     for (const mesh of pools) {

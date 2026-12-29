@@ -56,19 +56,18 @@ test('temple spectators stand at varied depths and react independently on replay
   assert.equal(reach.morphTargetInfluences[0], 0)
 })
 
-test('the nearest shield bindings and hands stay outside the shoulder during a pass', () => {
+test('the nearest spears, shield bindings and hands stay outside the shoulder during a pass', () => {
   const group = new T.Group(),
     draw = procession(group, track, false)
-  const [, shields, , hands] = group.children
+  const [guards, shields, , hands] = group.children
+  const cast = [guards, shields, hands].map(mesh => [mesh, new T.Mesh(mesh.geometry, mesh.material)])
   const pose = new T.Matrix4(),
-    offset = new T.Vector3(),
-    reach = { morphTargetInfluences: [0] },
     v = new T.Vector3()
   for (const station of [110, 1740, 4110, 6040]) {
     for (let d = -69; d <= 29; d += 3) {
       const s = station + d
       draw(s / 40, { s }, 1, false)
-      for (const mesh of [shields, hands]) {
+      for (const [mesh, shape] of cast) {
         for (let i = 0; i < mesh.count; i++) {
           mesh.getMatrixAt(i, pose)
           const p = new T.Vector3().setFromMatrixPosition(pose)
@@ -83,20 +82,35 @@ test('the nearest shield bindings and hands stay outside the shoulder during a p
           const side = Math.sign((p.x - r.x) * x + (p.z - r.z) * z)
           const edge = track.edge(at, side)
           const position = mesh.geometry.attributes.position
-          if (mesh === hands) hands.getMorphAt(i, reach)
+          if (mesh.morphTexture) mesh.getMorphAt(i, shape)
           for (let k = 0; k < position.count; k++) {
-            v.fromBufferAttribute(position, k)
-            if (mesh === hands) {
-              offset.fromBufferAttribute(hands.geometry.morphAttributes.position[0], k)
-              v.addScaledVector(offset, reach.morphTargetInfluences[0])
-            }
-            v.applyMatrix4(pose)
+            shape.getVertexPosition(k, v).applyMatrix4(pose)
             assert.ok(((v.x - r.x) * x + (v.z - r.z) * z) * side > edge)
           }
         }
       }
     }
   }
+})
+
+test('the spear salute travels down each rank and stays still in calm mode', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, false)
+  const guards = group.children[0]
+  const sample = (s, i, calm = false) => {
+    const guard = { morphTargetInfluences: [0, 0] }
+    draw(s / 54, { s }, 1, calm)
+    guards.getMorphAt(i, guard)
+    return guard.morphTargetInfluences
+  }
+  const before = sample(45, 0)
+  const lead = sample(70, 0)
+  const following = sample(70, 7)
+  assert.ok(lead[0] > before[0] + 0.3)
+  assert.ok(lead[0] > following[0] + 0.18)
+  assert.equal(before[1], lead[1])
+  assert.ok(following[1] > lead[1] + 0.5)
+  assert.deepEqual(sample(45, 0, true), sample(84, 0, true))
 })
 
 test('portrait shapes follow their owners when the cast is culled and restored', () => {
