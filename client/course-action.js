@@ -13,11 +13,15 @@ export function* courseActionSteps(group, track, software) {
   const list = cues[track.id]
   const clock = cueClock(track)
   const people = track.id === 'delta' && procession(group, track, software)
-  const harbour = track.id === 'nami' && harbourShow(group, track, software)
+  const displays = []
+  if (track.id === 'nami') displays.push(harbourShow(group, track, software))
+  if (track.id === 'spire') {
+    if (group.userData.beacon) displays.push(group.userData.beacon)
+  }
   yield
-  const birds = flock(group, track, software)
+  displays.push(flock(group, track, software))
   yield
-  const plume = coursePlumes(group, track, software)
+  displays.push(coursePlumes(group, track, software))
   return (time, me, camera, scale, calm) => {
     if (people) people(time, me, scale, calm)
     if (calm) me = null
@@ -32,8 +36,6 @@ export function* courseActionSteps(group, track, software) {
         ;[kind, , station, side] = list[i]
         age = ages[i]
       }
-    if (harbour) harbour(kind, station, side, age, camera, scale)
-    birds(kind, station, side, age, camera, scale)
-    plume(kind, station, side, age, camera, scale)
+    for (const draw of displays) draw(kind, station, side, age, camera, scale)
   }
 }

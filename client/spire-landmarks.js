@@ -3,6 +3,7 @@ import { batches, frame, randomSource, tau } from './lido-batch.js'
 import { courseTextures } from './textures.js'
 import { SPIRE_SUN } from './daylight.js'
 import { leafEdges } from './leaf-edges.js'
+import { stationBeacon } from './spire-beacon.js'
 
 const { sin, cos, max, min } = Math
 const iron = 0x283438,
@@ -283,6 +284,7 @@ function lightStation(b, track, ground) {
   ring(25.79, 2.79, orange, 1.86, 0.19)
   ring(27.64, 0.37, brass, 0.6, 0.25)
   ring(28.2, 0.1, iron, 1.65, 0.02)
+  return new T.Vector3().fromArray(f(0, 24.15))
 }
 
 function* mine(b, track, ground) {
@@ -413,7 +415,8 @@ export function* addLandmarkSteps(group, track, software) {
     },
     SPIRE_SUN
   )
-  lightStation(b, track, ground)
+  const optic = lightStation(b, track, ground)
+  group.userData.beacon = stationBeacon(group, track, b.materials.lamp, optic)
   yield
   yield* mine(b, track, ground)
   const rng = randomSource(92413)
