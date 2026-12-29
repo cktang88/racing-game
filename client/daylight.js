@@ -13,6 +13,10 @@ export const LIDO_LENS = {
   offset: (0.5 * 4096) / (tau * 1408)
 }
 
+// Inland ridges share the clouds' bearing but occupy a much narrower
+// vertical band. The bottom 28 pixels extend below the level horizon.
+export const INLAND_STRIP = { width: 4096, height: 192, horizon: 28 }
+
 // Crop the lower floor of Caldera while retaining extra vertical detail
 // around the fins. Reflections use their own full-sphere projection.
 export const CALDERA_LENS = {

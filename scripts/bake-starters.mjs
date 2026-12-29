@@ -69,7 +69,8 @@ try {
                   : /-diffuse|east-quay/.test(url)
                     ? 160
                     : 96
-          const scale = Math.min(1, limit / Math.max(image.width, image.height))
+          // The full-turn ranges need enough height for the alpha skyline.
+          const scale = Math.min(1, (url.endsWith('/ranges.webp') ? 256 : limit) / Math.max(image.width, image.height))
           tile.width = Math.round(image.width * scale)
           tile.height = Math.round(image.height * scale)
           ctx.imageSmoothingQuality = 'high'
