@@ -89,13 +89,17 @@ function horizon(scene, track) {
           c=textureLod(pano,uv,0.).rgb*1.23;
           c+=warmth*(.17*pow(glare,11.)+.62*pow(glare,128.)+1.3*pow(glare,1500.)+10.*smoothstep(.99977,.99988,glare));
         }
-        if(inland>.5 && d.y<.18){
-          // Hide the marine horizon below two distant layers of foothills.
-          float ridge=.101+.023*sin(11.*a)+.014*cos(23.*a)+.006*sin(69.*a)+.003*cos(158.*a);
-          float depth=ridge-d.y;
-          vec3 foothills=mix(vec3(.36,.49,.61),mist,.45);
-          foothills=mix(foothills,vec3(.16,.25,.35),smoothstep(.03,.14,depth+.028*sin(38.*a)));
-          c=mix(c,foothills,smoothstep(-.008,.012,depth));
+        if(inland>.5 && d.y<.26){
+          // Reproject the rocky western part of the Lido panorama.
+          // The triangular sweep joins at the ends of the range and
+          // never exposes the town or the sea. Fade back into the sky
+          // above the peaks, keeping the original world-space sun.
+          float sweep=abs(2.*fract(a*.47746483+.75)-1.);
+          vec2 ridgeUV=vec2(.704+.24*sweep,.243+max(0.,d.y)*.71);
+          vec3 ridge=textureLod(pano,ridgeUV,0.).rgb;
+          vec3 land=mix(ridge*vec3(1.31,1.31,1.37),mist,.34);
+          land=mix(mist,land,smoothstep(-.012,.067,d.y));
+          c=mix(land,c,smoothstep(.105,.26,d.y));
         }
         if(sea>.5&&d.y<0.){
           // Intersect the water plane. Break the sun path into flecks with
@@ -126,7 +130,7 @@ function horizon(scene, track) {
     night ? 0.00455 : desert ? 0.00286 : 0.00362
   )
   if (track.id === 'spire') scene.fog = new T.FogExp2('#c7aca2', 0.00208)
-  if (track.id === 'delta') scene.fog = new T.FogExp2('#edc59f', 0.00217)
+  if (track.id === 'delta') scene.fog = new T.FogExp2('#adbbbe', 0.00223)
   if (track.id === 'vale') scene.fog = new T.FogExp2('#b0babe', 0.00215)
   return time
 }
