@@ -51,6 +51,12 @@ export function villageBatch(group, software) {
         color: new T.Color(2.12, 1.96, 2.24)
       }),
       painted: new T.MeshLambertMaterial({ ...common, map: vitrail }),
+      gilding: new T.MeshStandardMaterial({
+        ...common,
+        metalness: 0.62,
+        roughness: 0.34,
+        envMapIntensity: 0.72
+      }),
       caustic: new T.MeshBasicMaterial({
         ...common,
         map: map('caustic'),

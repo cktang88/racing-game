@@ -3,8 +3,8 @@ import { at, tau, frame } from './lido-batch.js'
 const stone = 0xdbc5a5,
   limestone = 0xffecc6,
   lead = 0x231e34
-const gold = 0xf5b959
-const bronze = 0x97521d
+const gold = 0xe7a969
+const bronze = 0x936143
 const glass = [0xffe3cd, 0xe6e4ff, 0xffebff, 0xe3eeff, 0xfff2da, 0xd7ecfa]
 
 // Place the window slightly forward of the portal on the approach side.
@@ -93,31 +93,54 @@ function portal(b, track, s, dir) {
 
 // Unpierced lower arcade, set back behind the sill. Each pair of
 // pointed lights shares a gilded mullion over a painted star ground.
-function blindArcade(b, p, z) {
+function blindArcade(b, p, z, seed) {
   for (const sign of [-1, 1]) {
+    const shade = 0.63 + 0.32 * Math.sin(seed * 2.35 + sign * 1.19)
     const q = (x, y, d = 0.36) => p(z + 0.735 * sign + x, y, d)
     b.face(
       [q(-0.735, 0.59), q(0.735, 0.59), q(0.735, 3.11), q(-0.735, 3.11)],
       0xf2d8bd,
       'painted',
-      [0.68, 0.02, 0.794, 0.327]
+      [0.68, 0.02, 0.794, 0.327],
+      shade * 0.49,
+      shade
     )
     const moulding = (t, r, d) => q(t * r, 2.11 + (1 - Math.abs(t) * 0.33 - t * t * 0.67) * r * 1.27, d)
     const edge = (r, d, l) => Array.from({ length: 7 }, (_, j) => [...moulding(j / 3 - 1, r, d), 0, 0, l])
     b.sheet(
       [
-        edge(0.55, 0.42, 0.41),
+        edge(0.575, 0.42, 0.24),
         edge(0.59, 0.6, 1),
-        edge(0.65, 0.64, 0.67),
-        edge(0.72, 0.54, 1),
-        edge(0.73, 0.39, 0.24)
+        edge(0.622, 0.64, 1.25),
+        edge(0.672, 0.54, 0.23),
+        edge(0.713, 0.57, 0.82),
+        edge(0.73, 0.39, 0.13)
       ],
-      gold,
-      'trim'
+      0xd19968,
+      'gilding'
     )
-    for (const x of [-0.64, 0.64]) {
-      b.beam(q(x, 0.64, 0.51), q(x, 2.15, 0.51), 0.111, 0.089, gold, 5)
-      b.beam(q(x, 1.97, 0.51), q(x, 2.11, 0.51), 0.122, 0.168, gold, 5)
+    for (const x of [-0.63, 0.63]) {
+      // Bells, shafts and flared bases share one turned profile. Tarnish
+      // pools against the sill and the edge of the capital catches light.
+      // Omit the back faces against the wall.
+      const ring = (y, r, l) =>
+        Array.from({ length: 5 }, (_, k) => {
+          const angle = (tau * (k - 2)) / 6
+          return [...q(x + r * Math.sin(angle), y, 0.52 + r * Math.cos(angle)), 0, 0, l]
+        })
+      b.sheet(
+        [
+          ring(0.61, 0.117, 0.11),
+          ring(0.8, 0.108, 0.79),
+          ring(0.85, 0.073, 0.46),
+          ring(1.92, 0.062, shade),
+          ring(1.98, 0.084, 0.21),
+          ring(2.084, 0.146, 1.32),
+          ring(2.15, 0.117, 0.38)
+        ],
+        0xc98f5a,
+        'gilding'
+      )
     }
     b.face(
       [q(-0.25, 2.15, 0.43), q(0.25, 2.15, 0.43), q(0.25, 2.65, 0.43), q(-0.25, 2.65, 0.43)],
@@ -126,7 +149,8 @@ function blindArcade(b, p, z) {
       [0.003, 0.064, 0.081, 0.188]
     )
   }
-  for (const h of [0.63, 3]) b.beam(p(z - 1.62, h, 0.58), p(z + 1.62, h, 0.58), 0.095, 0.095, gold, 6)
+  for (const h of [0.63, 3])
+    b.beam(p(z - 1.62, h, 0.58), p(z + 1.62, h, 0.58), 0.063, 0.063, bronze, 6, 'gilding')
 }
 
 // Follow the turn station by station so the vault clears both shoulders.
@@ -150,9 +174,17 @@ export function* abbey(track, b) {
       const p = (z, y, inset = 0) => at(track, s + z, side * (pier - inset), y)
       b.beam(p(0, -9), p(0, 10), 1.1, 0.85, stone, 10, 'walls')
       for (const z of [-0.48, 0, 0.48])
-        b.beam(p(z, 0, 0.79), p(z, 10, 0.79), 0.24, 0.18, z === 0 ? bronze : gold, 7)
+        b.beam(p(z, 0, 0.79), p(z, 10, 0.79), 0.24, 0.18, z === 0 ? 0x593530 : bronze, 7, 'gilding')
       for (const h of [0.71, 3.28, 9.6, 10])
-        b.beam(p(0, h - 0.15), p(0, h + 0.15), 1.32, 1.32, h < 1 ? limestone : gold, 10)
+        b.beam(
+          p(0, h - 0.15),
+          p(0, h + 0.15),
+          1.32,
+          1.32,
+          h < 1 ? 0xb39178 : gold,
+          10,
+          h < 1 ? 'ashlar' : 'gilding'
+        )
       if (i === bays) continue
       // Subdivide the masonry with the road, keeping off the glass even on the tight exit curve.
       b.sheet(
@@ -164,7 +196,7 @@ export function* abbey(track, b) {
       )
       for (let lane = 0; lane < 3; lane++) {
         const z = 2.5 + lane * 3.5
-        blindArcade(b, p, z)
+        blindArcade(b, p, z, i * 3 + lane + side)
         const tile = (i * 5 + lane * (i % 2 ? 3 : 1) + (side > 0 ? 1 : 2)) % 4
         const tone = glass[(i + lane + 3 * tile) % glass.length]
         const crown = u => 9.62 - 0.38 * Math.abs(u) - 1.33 * u * u
@@ -190,13 +222,13 @@ export function* abbey(track, b) {
         for (let k = -4; k < 4; k++) {
           const u = k / 4,
             v = u + 0.25
-          b.beam(pane(u, 1, 0.58), pane(v, 1, 0.58), 0.151, 0.151, gold)
+          b.beam(pane(u, 1, 0.58), pane(v, 1, 0.58), 0.151, 0.151, gold, 6, 'gilding')
           b.face([pane(u, 1, 0.34), pane(v, 1, 0.34), pane(v, 1, 0.58), pane(u, 1, 0.58)], 0xb19981, 'ashlar')
         }
         for (const u of [-1, 1]) {
           b.face([pane(u, 0), pane(u, 1), pane(u, 1, 0.58), pane(u, 0, 0.58)], 0xaa957a, 'ashlar')
-          b.beam(pane(u, 0, 0.58), pane(u, 1, 0.58), 0.142, 0.119, bronze)
-          b.beam(pane(u, 0, 0.74), pane(u, 1, 0.74), 0.05, 0.05, gold, 4, 'trim', 90)
+          b.beam(pane(u, 0, 0.58), pane(u, 1, 0.58), 0.142, 0.119, bronze, 6, 'gilding')
+          b.beam(pane(u, 0, 0.74), pane(u, 1, 0.74), 0.04, 0.04, gold, 4, 'gilding')
         }
         b.beam(pane(-1, 0, 0.41), pane(1, 0, 0.41), 0.24, 0.24, limestone, 6, 'ashlar')
         b.beam(pane(0, 0, 0.386), pane(0, 1, 0.386), 0.044, 0.044, lead, 4)
@@ -206,7 +238,7 @@ export function* abbey(track, b) {
       const u = j / 8,
         v = (j + 1) / 8
       b.beam(arch(s, u), arch(s, v), 0.47, 0.47, bronze, 8)
-      b.beam(arch(s, u, 0.42), arch(s, v, 0.42), 0.132, 0.132, gold, 6)
+      b.beam(arch(s, u, 0.42), arch(s, v, 0.42), 0.132, 0.132, gold, 6, 'gilding')
       if (i === bays) continue
       // Painted stars radiate from the keystone in each vaulted bay.
       const uv = t => 0.671 + 0.322 * ((t + 1) % 1)
@@ -219,7 +251,7 @@ export function* abbey(track, b) {
       ])
       for (const dir of [-1, 1]) {
         const rib = t => arch(s + (span * (1 + dir * t)) / 2, t)
-        b.beam(rib(u), rib(v), 0.22, 0.22, gold, 8)
+        b.beam(rib(u), rib(v), 0.22, 0.22, gold, 8, 'gilding')
       }
     }
     // Diffuse streaks from the sun-facing windows spread across the floor
