@@ -140,11 +140,11 @@ export function* buildCourseSteps(group, light, track) {
   const { strip, flushSteps } = ribbons(group, track)
   const loader = courseTextures(group)
   yield
-  yield* buildDeckSteps(track, strip, light, loader)
+  const pavement = yield* buildDeckSteps(track, strip, light, loader)
   yield
   yield* signSteps(group, track)
   yield
-  yield* roadFeatureSteps(track, strip, group, light, loader)
+  yield* roadFeatureSteps(track, strip, group, light, loader, pavement)
   yield
   yield* flushSteps()
   return time

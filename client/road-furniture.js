@@ -10,6 +10,7 @@ import { texture } from './textures.js'
 import { roadSections } from './ribbons.js'
 import { markJunctions, medianBand } from './median.js'
 import { looseSurfaceSteps } from './loose-surface.js'
+import { stoneJoins } from './stone-joins.js'
 import { paving } from './pavement.js'
 import { splitStreets } from './districts.js'
 import { pool, standingWater } from './wet-surface.js'
@@ -73,6 +74,7 @@ export function* buildDeckSteps(track, strip, light, loader) {
   const barriers = crashRail(track, loader, light)
   const pavement = paving(track, light, loader)
   yield
+  const join = stoneJoins(track, strip, pavement, barriers)
   const markings = streetMarkings(track, strip, loader)
   yield
   const isNami = track.id === 'nami'
@@ -122,6 +124,7 @@ export function* buildDeckSteps(track, strip, light, loader) {
       for (const x of [-8, -4, 0, 4, 8]) mesh(skirt, x - 0.22, x + 0.22, -0.13, -0.13)
       continue
     }
+    join?.(section)
     markings(section)
     mesh(pavement(section.surface, section.id === 'haul'), edge(-1), edge(1), 0, 0, 18, 1.2, true)
     if (!lido) mesh(inside, edge(-1, 0.53), edge(1, 0.53), depth, depth, 1, 2.4)
@@ -182,10 +185,11 @@ export function* buildDeckSteps(track, strip, light, loader) {
   )
   check.map.repeat.x = 8
   strip(check, -8.54, 8.54, 0.025, 0.025, -0.6, 0.6)
+  return pavement
 }
 // Keep the inner lip on the exact physics contour, including lap-local
 // tapers. Segment long banks so UVs stay at the same scale as the ruts.
-export function shoulderStrips(track, strip, material, width, length) {
+export function shoulderStrips(track, strip, material, width, length, inlay) {
   for (const span of shoulders[track.id]) {
     const [start, end, side] = span
     const depth = Math.max(span[3], span[4], span[5])
@@ -193,6 +197,11 @@ export function shoulderStrips(track, strip, material, width, length) {
     const outer = side * HALF_WIDTH
     const left = side < 0 ? outer : inner
     const right = side < 0 ? inner : outer
+    if (inlay && start === 3580 && track.id === 'vale') {
+      // Slippery polished setts in the cloister follow the exact shoulder.
+      strip(inlay, left, right, .039, .039, start, end, 1, .55, 0, true)
+      continue
+    }
     const wet = track.id === 'nami'
     const n = Math.ceil((end - start) / length)
     for (let i = 0; i < n; i++) {
@@ -212,12 +221,20 @@ export function roadFeatures(track, strip, owner, light, loader) {
   return finishBuild(roadFeatureSteps(track, strip, owner, light, loader))
 }
 
-export function* roadFeatureSteps(track, strip, owner, light, loader) {
+export function* roadFeatureSteps(track, strip, owner, light, loader, pavement) {
   owner.userData.runway = yield* launcherSteps(owner, track, strip, light)
   yield
   if (track.id !== 'nami') {
+    let inlay
+    if (track.id === 'vale') {
+      const stone = (pavement || paving(track, light, loader))('piazza')
+      inlay = stone.clone()
+      inlay.name = 'Polished cloister border'
+      inlay.color.multiply(new T.Color(0x927c6f))
+      inlay.roughness = .59
+    }
     owner.userData.gravel = yield* looseSurfaceSteps(owner, track, light, loader, (mat, width, length) =>
-      shoulderStrips(track, strip, mat, width, length)
+      shoulderStrips(track, strip, mat, width, length, inlay)
     )
     return
   }

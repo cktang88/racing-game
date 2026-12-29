@@ -26,8 +26,8 @@ export function ribbons(scene, track) {
     panel
   ) {
     if (!batches.has(material))
-      batches.set(material, { pos: [], uv: [], wear: [], index: [], color: [], ends: [] })
-    const { pos, uv, wear, index, color, ends } = batches.get(material)
+      batches.set(material, { pos: [], uv: [], mask: [], wear: [], index: [], color: [], ends: [] })
+    const { pos, uv, mask, wear, index, color, ends } = batches.get(material)
     const n = Math.ceil((end - start) / step)
     const interval = Math.max(1, Math.round(36 / step))
     let previous = null,
@@ -52,7 +52,7 @@ export function ribbons(scene, track) {
       if (previous) travel += Math.hypot(p.x - previous.x, p.y - previous.y, p.z - previous.z)
       previous = p
       // Sample across wide road lettering so it follows the deck through bends.
-      const across = road || panel?.length === 4 ? 6 : 1
+      const across = road || panel?.length >= 4 ? 6 : 1
       for (let j = 0; j <= across; j++) {
         const u = j / across,
           x = l + (r - l) * u,
@@ -63,6 +63,8 @@ export function ribbons(scene, track) {
             (x + cutOrigin) / 18 + 0.5,
             cut ? start / period + (i === n ? 1 : travel / cut.length) * cutPeriod : s / period
           )
+          if (material.userData.spill)
+            mask.push(panel[0] + (panel[1] - panel[0]) * u, panel[2] + (panel[3] - panel[2]) * t)
           wear.push(x / 18 + 0.5, (atlas.strips[route].origin + s) / atlas.length)
           const edge = Math.min(Math.abs(l - x), Math.abs(r - x))
           let shade = 0.46 + 0.54 * Math.min(1, edge * (route ? 1 : 0.55))
@@ -72,7 +74,8 @@ export function ribbons(scene, track) {
           color.push(shade, shade, shade)
         } else if (panel) {
           const v = panel.length > 2 ? panel[2] + (panel[3] - panel[2]) * t : t * repeats
-          uv.push(panel[0] + (panel[1] - panel[0]) * u, v)
+          if (panel[4]) uv.push(panel[0] + (panel[1] - panel[0]) * t, panel[2] + (panel[3] - panel[2]) * u)
+          else uv.push(panel[0] + (panel[1] - panel[0]) * u, v)
         } else uv.push(u, t * repeats)
         if (j < across && i < n) {
           const a = k + j,
@@ -88,10 +91,11 @@ export function ribbons(scene, track) {
   }
 
   function* flushSteps() {
-    for (const [material, { pos, uv, wear, index, color, ends }] of batches) {
+    for (const [material, { pos, uv, mask, wear, index, color, ends }] of batches) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+      if (mask.length) g.setAttribute('uv1', new T.Float32BufferAttribute(mask, 2))
       if (wear.length) g.setAttribute('wearUV', new T.Float32BufferAttribute(wear, 2))
       if (color.length) g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
       g.setIndex(index)

@@ -23,7 +23,16 @@ for (const part of ['diff', 'normal', 'orm']) {
         b = (u + kind * 157) % h
       const source = (b * h + a) * 3,
         k = (y * w + x) * 3
-      const dark = wall ? 0.56 + 0.44 * Math.min(1, u / 110) : cap ? 1 : 0.76
+      // Salt-darkened joints under the cap and splash marks at tyre
+      // height. Phase wraps seamlessly along the length of each rail.
+      const t = (y / h) * Math.PI * 2
+      const rough = Math.sin(17 * t) * 0.35 + Math.cos(39 * t) * 0.25 + Math.sin(3 * t) * 0.4
+      const grime = Math.max(0, 1 - u / (86 + rough * 57))
+      const dark = wall
+        ? 0.94 - 0.57 * grime - 0.2 * Math.exp(-((167 - u) / 14))
+        : cap
+          ? 0.9 + rough * 0.08
+          : 0.71
       const tint = [
         [0.96, 0.81, 0.62],
         [0.94, 0.91, 0.87],

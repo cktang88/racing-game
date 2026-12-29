@@ -560,6 +560,9 @@ function* groves(b, track, land, blocks, software) {
       const t = a + 0.15 + seed() * 0.31
       const elbow = f(0.55 + r * 0.43 * cos(t), y * 0.84, 0.33 + r * 0.43 * sin(t))
       const top = f(0.57 + r * cos(a), y + h * 0.087, 0.39 + r * sin(a))
+      // Resolve the separate lobes of the crown on the road instead
+      // of stamping one solid shadow for the whole umbrella.
+      if (j % 2 === 0) cast(null, top, s, radius * 0.49, 1)
       const paint = 0x72553f
       b.beam(stem[2 + (j % 2)], elbow, 0.19, 0.122, paint, 6, 'bark')
       b.beam(elbow, top, 0.126, 0.053, paint, 5, 'bark')
@@ -585,7 +588,7 @@ function* groves(b, track, land, blocks, software) {
       }
     }
     foliage(f(0.72, h * 0.663, 0.48), radius * 0.88, 0.321 * h, 0, 4, 0.89)
-    cast(p, stem[4], s, radius * 1.13, 1)
+    cast(p, stem[4], s, radius * 0.88, 1)
   }
   const rng = randomSource(2879)
   const crowded = (x, z, distance) => blocks.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < distance ** 2)
@@ -605,11 +608,37 @@ function* groves(b, track, land, blocks, software) {
       const h = 11 + rng() * 10
       if ((s > 5100 || s < 930) && rng() < 0.38) pine(root, h, s)
       else if (rng() < 0.62) cypress(root, h * 0.8)
-      else foliage(root, 4.1, h * 0.61, 2, 4)
+      else {
+        foliage(root, 4.1, h * 0.61, 2, 4)
+        if (near) cast(null, [p.x, root[1] + h * 0.44, p.z], s, 3.8, 1)
+      }
       for (let j = 0; j < 4; j++) {
         const q = track.sample(s + j * 2.2, side * (12.8 + rng() * 2.4))
         if (inspect(q.x, q.z).d < 2.2) continue
         bush([q.x, ground(q.x, q.z) - 0.35, q.z], 1.64, 2.3 + rng() * 2.4, j % 2 ? 5 : 7, MID)
+      }
+      yield
+    }
+  }
+  // Wild thyme and grass break the long top edge of the roadside
+  // stone. Keep this independent of the landmark planting sequence.
+  const verge = randomSource(43321)
+  const low = nursery(b, track, 33118)
+  for (const side of [-1, 1]) {
+    for (let s = 344; s < 5800; s += 4 + verge() * 6) {
+      if (s > 817 && s < 5360) continue
+      for (let i = 0; i < 4; i++) {
+        const d = s + i * 0.63
+        const x = side * (track.edge(d, side) + 0.69 + verge() * 0.43)
+        low.foliage(
+          at(track, d, x, -0.22),
+          0.41 + verge() * 0.27,
+          0.57 + verge() * 0.94,
+          i % 2 ? 4 : 7,
+          3,
+          0.81,
+          MID
+        )
       }
       yield
     }

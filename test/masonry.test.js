@@ -17,3 +17,38 @@ test('stone courses remain level and one tile spans three metres through a full 
     assert.ok(Math.abs(Math.hypot(roof[4] - roof[2], roof[5] - roof[3]) - 5 / 3) < 1e-9)
   }
 })
+
+import * as T from 'three'
+import { TRACKS } from '../shared/track.js'
+import { splitStreets } from '../client/districts.js'
+import { paving } from '../client/pavement.js'
+import { stoneJoins } from '../client/stone-joins.js'
+import { roadSections, ribbons } from '../client/ribbons.js'
+
+for (const track of [TRACKS.delta, TRACKS.vale]) {
+  test(track.name + ' joins stone and earth without stretching the scan or its wear map', () => {
+    const group = new T.Group()
+    const { strip, flush } = ribbons(group, track)
+    const pave = paving(track, false, { load: () => new T.Texture() })
+    const join = stoneJoins(track, strip, pave, new T.MeshStandardMaterial())
+    for (const section of splitStreets(track, roadSections(track))) {
+      assert.ok(['basalt', 'piazza', 'quayside', 'pier', 'arena'].includes(section.surface))
+      join(section)
+    }
+    flush()
+    const sand = pave('arena')
+    const { geometry, material } = group.children.find(m => m.material.userData.spill)
+    for (const key of ['map', 'normalMap', 'aoMap', 'roughnessMap', 'wearMap']) {
+      assert.ok(sand[key])
+      assert.equal(material[key], sand[key])
+    }
+    assert.equal(material.alphaMap.channel, 1)
+    const { uv1, uv, wearUV } = geometry.attributes
+    assert.equal(uv1.count, uv.count)
+    assert.equal(wearUV.count, uv.count)
+    assert.equal(Math.min(...uv1.array), 0)
+    assert.equal(Math.max(...uv1.array), 1)
+    assert.ok(uv.array.every(Number.isFinite))
+    assert.ok(group.children.some(m => m.material.name === 'Stone sill'))
+  })
+}

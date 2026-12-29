@@ -269,7 +269,7 @@ export function* abbey(track, b) {
           for (let k = 0; k <= 6; k++) {
             const u = k / 6
             row.push([
-              ...at(track, s + 0.84 + 9.58 * u + 3.74 * v, x, 0.032),
+              ...at(track, s + 0.84 + 9.58 * u + 3.74 * v, x, 0.066),
               u,
               v,
               intensity * (0.66 + 0.34 * Math.sin(12.45 * u + 5.35 * v + 2.43 * i))

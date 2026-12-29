@@ -61,7 +61,7 @@ export function villageBatch(group, software) {
         ...common,
         map: map('caustic'),
         transparent: true,
-        opacity: 0.43,
+        opacity: 0.74,
         depthWrite: false,
         forceSinglePass: true,
         blending: T.AdditiveBlending,
