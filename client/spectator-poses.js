@@ -7,30 +7,23 @@ export function audience(rand, side, front, period) {
   for (let k = groups.length; k; k--) {
     const count = groups.splice(Math.floor(rand() * k), 1)[0]
     const speaker = k === 2 ? Math.floor(rand() * (count - 1)) : -2
-    const supporter = Math.floor(rand() * count)
+    const supporter = rand() < 0.5 ? 0 : count - 1
     const direction = side * (0.24 + rand() * 0.54)
     const depth = (front ? -0.64 : -1.98) + 0.18 * (rand() - 0.5)
     for (let j = 0; j < count; j++) {
       const partner = j === speaker ? 1 : j === speaker + 1 ? -1 : 0
-      const pose = partner
-        ? 'talk'
-        : j === supporter
-          ? k % 2
-            ? 'flag'
-            : 'wave'
-          : front && (j === 0 || rand() < 0.27)
-            ? 'lean'
-            : rand() < 0.3
-              ? 'clap'
-              : !period && rand() < 0.37
-                ? 'phone'
-                : rand() < 0.21
-                  ? 'shade'
-                  : 'watch'
+      let pose = 'watch'
+      if (partner) pose = partner > 0 ? 'talk' : 'listen'
+      else if (j === supporter) pose = k === (front ? 3 : 1) ? 'flag' : 'wave'
+      else if (front && (j === 0 || rand() < 0.27)) pose = 'lean'
+      else if (rand() < 0.34) pose = 'clap'
+      else if (!period && rand() < 0.3) pose = 'phone'
+      else if (rand() < 0.19) pose = 'shade'
+      const raisedSide = pose === 'flag' || pose === 'wave' ? (j === 0 ? -1 : 1) : 0
       const z = pose === 'lean' ? -0.365 : depth + 0.41 * (rand() - 0.5)
       const turn = partner ? partner * 0.75 : pose === 'lean' ? 0 : direction * (0.1 + rand() * 0.85)
       const gaze = partner ? partner * 1.23 : direction + 0.43 * (rand() - 0.5)
-      seats.push({ x, z, turn, gaze, pose })
+      seats.push({ x, z, turn, gaze, pose, raisedSide })
       x += j === count - 1 ? 1.25 + rand() * 0.52 : 0.58 + rand() * 0.163
     }
   }

@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { readGallery } from '../client/gallery-data.js'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { audience } from '../client/spectator-poses.js'
 import { addFans } from '../client/trackside.js'
 
 test('galleries keep spectators off the road and animate only in view', t => {
+  const data = readFileSync(new URL('../public/people/gallery.bin', import.meta.url))
+  const cast = readGallery(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength))
   const lettering = []
   const brush = new Proxy(
     {},
@@ -21,14 +25,14 @@ test('galleries keep spectators off the road and animate only in view', t => {
   for (const track of Object.values(TRACKS)) {
     lettering.length = 0
     const root = new T.Group()
-    const update = addFans(root, track)
+    const update = addFans(root, track, cast)
     assert.equal(lettering[0], track.name.toUpperCase())
     let draws = 0,
       triangles = 0
     root.traverse(m => {
       if (!m.isMesh) return
       draws++
-      triangles += m.geometry.index.count / 3
+      triangles += Math.min(m.geometry.drawRange.count, m.geometry.index.count) / 3
       assert.ok(Number.isFinite(m.geometry.boundingSphere.radius), m.name)
     })
     assert.ok(draws <= 6 && triangles <= 15000, track.id)
@@ -59,7 +63,13 @@ test('galleries keep spectators off the road and animate only in view', t => {
       }
       assert.notDeepEqual(pose(0, false), pose(0.2, false))
       assert.ok(stand.visible && crowd.visible)
+      assert.equal(crowd.geometry.drawRange.start, 0)
+      assert.ok(crowd.geometry.drawRange.count / 3 < 36000)
       assert.deepEqual(pose(0.3, true), pose(1.2, true))
+      look(60)
+      update(1.5, cam, 1, false)
+      assert.equal(crowd.geometry.drawRange.start, crowd.geometry.userData.ranges[2][0])
+      assert.ok(stand.visible && crowd.visible)
       look(132)
       update(2, cam, 1, false)
       assert.ok(stand.visible && !crowd.visible)
@@ -83,10 +93,10 @@ test('small groups leave room for the stairs, paired conversations and viewing t
         assert.ok(
           row.every(p => Math.abs(p.x) < 5 && p.z < (front ? -0.33 : -1.47) && p.z > (front ? -1.2 : -2.5))
         )
-        const neighbours = row.filter(p => p.pose === 'talk')
+        const neighbours = row.filter(p => ['talk', 'listen'].includes(p.pose))
         assert.equal(neighbours.length, 2)
         assert.ok(neighbours[0].gaze > 1 && neighbours[1].gaze < -1)
-        assert.ok(row.every(p => p.pose === 'talk' || p.gaze * side > 0))
+        assert.ok(row.every(p => ['talk', 'listen'].includes(p.pose) || p.gaze * side > 0))
         if (period) assert.ok(row.every(p => p.pose !== 'phone'))
       }
 })
