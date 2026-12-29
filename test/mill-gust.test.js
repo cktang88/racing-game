@@ -4,11 +4,48 @@ import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { mill } from '../client/vale-mill.js'
 import { harvest } from '../client/mill-gust.js'
-import { cues } from '../client/course-cues.js'
+import { cues, cueClock } from '../client/course-cues.js'
+import { brakingZones } from '../client/braking.js'
+import { chaseCamera } from '../client/chase-camera.js'
+import { createRace } from '../shared/sim.js'
 
 const track = TRACKS.vale
 const [kind, , site, side] = cues.vale.find(c => c[0] === 'harvest')
 const point = track.sample(site)
+
+test('the gust opens a sightline to the 30 m board through the mill bend', () => {
+  const { s, side: direction } = brakingZones(track).find(zone => zone.s > site)
+  const rack = new T.Vector3().copy(track.sample(s - 30, -direction * 10.34))
+  rack.y += 2.01
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  const rig = chaseCamera(camera, new T.Vector3())
+  const group = new T.Group(), gust = harvest(group, track, false)
+  const me = createRace([{ id: 'me' }], 'vale', 'tour', 0, false).cars[0]
+  const sample = new T.Vector3(), board = new T.Vector3()
+  const [straw] = group.children
+  me.x = 0
+  for (const v of [28, 40, 75]) {
+    const clock = cueClock(track, [cues.vale.find(c => c[0] === 'harvest')])
+    me.v = v
+    rig.reset()
+    for (let i = 0; i < 180; i++) {
+      me.s = site - 130 + i * v / 30
+      if (me.s >= s - 32) break
+      rig.aim(track, me, 1 / 30, i / 30, 1000, false, 'chase')
+      gust(kind, site, side, clock(me, i / 30)[0], camera, 1)
+      if (!straw.visible) continue
+      board.copy(rack).applyMatrix4(camera.matrixWorldInverse)
+      let overlap = 0
+      for (let k = 0; k < straw.count; k++) {
+        sample.fromArray(straw.instanceMatrix.array, k * 16 + 12).applyMatrix4(camera.matrixWorldInverse)
+        if (sample.z < board.z || sample.z >= 0) continue
+        sample.multiplyScalar(board.z / sample.z).sub(board)
+        if (Math.abs(sample.x) < 1.07 && Math.abs(sample.y) < 0.88) overlap++
+      }
+      assert.equal(overlap, 0, 'straw over the 30 m board at ' + me.s)
+    }
+  }
+})
 
 test('mill gust follows the grade from left to right and fades clear of a close lens', () => {
   for (const software of [false, true]) {

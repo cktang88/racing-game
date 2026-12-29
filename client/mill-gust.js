@@ -51,11 +51,11 @@ export function harvest(group, track, software) {
     const upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
     return { mesh, upload, limit }
   }
-  const grain = make(hull(), software ? 540 : 1480, false)
+  const grain = make(hull(), software ? 540 : 1090, false)
   const dust = make(haze(), software ? 16 : 39, true)
   const layers = [dust, grain]
   const rand = randomSource(7162)
-  const palette = [0xc68638, 0xffd461, 0xffe195, 0xffbc4c, 0xffefb7]
+  const palette = [0xb17a40, 0xda9e49, 0xf4d496, 0xbd8839, 0xffe7ab]
   const seeds = Array.from({ length: grain.limit }, (_, i) => {
     const gust = i % 3
     return {
@@ -99,7 +99,11 @@ export function harvest(group, track, software) {
         const spin = lift * radius
         const x = side * (16.8 - speed * t * (1 - 0.079 * t)) + spin * cos(turn)
         const z = lane + 2.1 * t + spin * sin(roll + t * 1.73)
-        const y = 0.92 + lift * (3.2 + 0.59 * sin(roll)) + spin * sin(turn) - 0.61 * t * t
+        // Wind lifts over the retaining walls. Flatten the roll over
+        // the carriageway so the driver can read the brake boards.
+        const rise = smoothstep(x, -10, -2) * (1 - smoothstep(x, 13, 19))
+        const y = 0.92 + lift * (3.2 + 0.59 * sin(roll)) + spin * (1 - 0.54 * rise) * sin(turn)
+          + (1.83 + 0.94 * smoothstep(t, 1.42, 1.91)) * rise - 0.4 * t * t
         if (y <= 0.13) continue
         body.position.set(p.x + c * x + s * z, p.y + p.pitch * z + y, p.z + s * x - c * z)
         const d = body.position.distanceToSquared(camera.position)
