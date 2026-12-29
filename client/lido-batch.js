@@ -25,9 +25,37 @@ export function at(track, s, x = 0, y = 0, route = 0) {
   return [p.x, p.y + y, p.z]
 }
 
+// Keep lime joints level as a façade turns. Project onto an orthonormal
+// basis in the face plane, with a common world anchor for neighbouring
+// coplanar polygons. Authored atlas coordinates always take precedence.
+export function masonryChart(points) {
+  let nx = 0,
+    ny = 0,
+    nz = 0
+  let last = points.at(-1)
+  for (const p of points) {
+    nx += (last[1] - p[1]) * (last[2] + p[2])
+    ny += (last[2] - p[2]) * (last[0] + p[0])
+    nz += (last[0] - p[0]) * (last[1] + p[1])
+    last = p
+  }
+  const h = hypot(nx, nz)
+  const length = hypot(h, ny)
+  const flat = h < 1e-6 * length || !length
+  const sign = (Math.abs(nz) > h * 1e-6 ? nz : nx) < 0 ? -1 : 1
+  const ux = flat ? 1 : (sign * nz) / h
+  const uz = flat ? 0 : (-sign * nx) / h
+  const vx = flat ? 0 : (-ny * nx) / (h * length)
+  const vy = flat ? 0 : h / length
+  const vz = flat ? 1 : (-ny * nz) / (h * length)
+  const chart = []
+  for (const [x, y, z] of points) chart.push((ux * x + uz * z) / 3, (vx * x + vy * y + vz * z) / 3)
+  return chart
+}
+
 // Preserve an uninterrupted UV chart across each carved cliff or plant.
 // Flat architectural faces use separate vertices for their hard normals.
-function builder(name, kind, material, detail, palette) {
+function builder(name, kind, material, detail, palette, metric) {
   let positions,
     colors,
     uv,
@@ -78,6 +106,7 @@ function builder(name, kind, material, detail, palette) {
   function polygon(points, paint, tex, base, top) {
     const start = vertices
     paintColour(paint)
+    if (!tex && metric && material.map) tex = masonryChart(points)
     for (let j = 0; j < points.length; j++) {
       const p = points[j]
       const u = tex
@@ -214,7 +243,7 @@ function sectors(mesh, kind) {
   return indexCells(mesh, ends, 0.08 + (material.displacementMap ? Math.abs(material.displacementScale) : 0))
 }
 
-export function batches(group, materials, sun) {
+export function batches(group, materials, sun, metric = false) {
   const tiles = new Map(),
     palette = new Map()
   const meshes = [],
@@ -224,7 +253,7 @@ export function batches(group, materials, sun) {
     const cell = finish + ' ' + Math.floor(p[0] / span) + ' ' + Math.floor(p[2] / span) + ' ' + detail
     let tile = tiles.get(cell)
     if (!tile) {
-      tile = builder(cell, finish, materials[finish], detail, palette)
+      tile = builder(cell, finish, materials[finish], detail, palette, metric)
       tiles.set(cell, tile)
     }
     return tile
@@ -233,8 +262,8 @@ export function batches(group, materials, sun) {
   // their vertices local so a crossing costs one matrix change per car.
   const moving = []
   function rig(name, finish, draw, pose, range = 320) {
-    const body = builder(name, finish, materials[finish], 0, palette)
-    draw(primitives(() => body))
+    const body = builder(name, finish, materials[finish], 0, palette, metric)
+    draw(primitives(() => body, metric))
     const mesh = body.build(group)
     mesh.visible = pose(mesh, 0, null, false) !== false
     moving.push((t, camera, live) => {
@@ -243,7 +272,7 @@ export function batches(group, materials, sun) {
         ready !== false && (!camera || mesh.position.distanceToSquared(camera.position) < range * range)
     })
   }
-  const b = primitives(batch)
+  const b = primitives(batch, metric)
   function finish(track) {
     return finishBuild(finishSteps(track))
   }
@@ -351,7 +380,7 @@ export function batches(group, materials, sun) {
   return { ...b, rig, finish, finishSteps }
 }
 
-function primitives(batch) {
+function primitives(batch, metric) {
   function face(points, color, finish = 'trim', tex, bottom = 1, top = 1, detail = 0) {
     batch(points[0], finish, detail).polygon(points, color, tex, bottom, top)
   }
@@ -384,6 +413,9 @@ function primitives(batch) {
     if (d < 0.005) return
     const a = s ? z / s : 1,
       b = s ? -x / s : 0
+    // A closed shaft needs a whole number of repeats around the seam.
+    // Use mean polygon perimeter so wide towers keep their stone scale.
+    const turns = metric ? Math.max(1, Math.round((n * sin(Math.PI / n) * (r + t)) / 3)) : 1
     function row(o, width, v, level) {
       const line = []
       for (let i = 0; i <= n; i++) {
@@ -393,14 +425,14 @@ function primitives(batch) {
           o[0] + a * u + ((b * y) / d) * w,
           o[1] + (s / d) * w,
           o[2] + b * u - ((a * y) / d) * w,
-          i / n,
+          (i * turns) / n,
           v,
           level
         ])
       }
       return line
     }
-    sheet([row(p, r, 0, 0.59), row(q, t, d / 2, 1)], paint, finish, detail)
+    sheet([row(p, r, 0, 0.59), row(q, t, d / (metric ? 3 : 2), 1)], paint, finish, detail)
   }
   return { face, sheet, box, beam }
 }
