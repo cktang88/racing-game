@@ -184,17 +184,20 @@ export function recoveryFactors(cars, factors) {
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i]
     factors[i] = 0
-    if (car.bot || car.finish != null || car.rank <= 1 || car.s < 80 || cars.length < 2) continue
+    if (car.bot || car.finish != null || car.rank <= 1 || front < 80 || cars.length < 2) continue
     let ahead
     for (const other of cars) if (other.rank === car.rank - 1) ahead = other
-    if (!leader || !ahead || ahead.finish != null) continue
+    if (!leader || !ahead) continue
     // A close fight at the back should not strand both drivers.
     const field = gapWeight(front - car.s, 350)
-    const local = gapWeight(ahead.s - car.s, 140)
+    const local = gapWeight((ahead.finish != null ? front : ahead.s) - car.s, 140)
     // Fade the rank component near the leader so trading places at
     // the front never switches a speed bonus on and off mid-pass.
     const position = ((car.rank - 1) / (cars.length - 1)) * gapWeight(front - car.s, 50)
-    factors[i] = (80 * field + 15 * position + 5 * local) / 100
+    const weighted = (80 * field + 15 * position + 5 * local) / 100
+    // Ease distant groups to full recovery regardless of their internal order.
+    const t = clamp((front - car.s - 500) / 1000, 0, 1)
+    factors[i] = weighted + (1 - weighted) * t * t * (3 - 2 * t)
   }
   return factors
 }
@@ -337,12 +340,12 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const recovery = context?.recovery || 0
   const speedScale = 1 + 0.2 * recovery
   const accelerationScale = 1 + 0.15 * recovery
-  const cruise = (input.gas ? (setup.cruise + TUNE.push) * speedScale : setup.cruise) + bonus - scrub
+  const cruise = setup.cruise + (input.gas ? TUNE.push : 0) + bonus - scrub
   const pace = car.bot ? clamp(input.pace ?? 1, 0, 1) : 1
   const grip = bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
   const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? (setup.overdrive ?? TUNE.overdrive) : 0) : 0
   const target =
-    (cruise * pace * grip + throttle) * (onRail ? 0.75 : car.railTime ? 0.88 : 1) * (car.hit ? 0.78 : 1)
+    (cruise * pace * grip + throttle) * speedScale * (onRail ? 0.67 : car.railTime ? 0.88 : 1) * (car.hit ? 0.78 : 1)
   // Spend the final frame of a free burn before charging the tank again.
   // Drop sub-nanosecond residue from non-integral timer subtraction.
   car.turbo = car.turbo > dt + 1e-9 ? car.turbo - dt : 0

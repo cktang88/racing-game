@@ -233,7 +233,7 @@ test('parked players stay still through every grid launch with no controls', () 
 })
 
 test('recovery scales with rank and blended gap and never drives an idle car', () => {
-  const cars = Array.from({ length: 8 }, (_, i) => ({ ...bench(), rank: i + 1, s: 3500 - 400 * i }))
+  const cars = Array.from({ length: 8 }, (_, i) => ({ ...bench(), rank: i + 1, s: 1300 - 150 * i }))
   const factors = recoveryFactors(cars, [])
   assert.equal(factors[0], 0)
   assert.equal(factors[7], 1)
@@ -333,5 +333,32 @@ test('maximum recovery trims a committed turn by at most twenty percent in eithe
     expected.v = car.v
     traction(expected, track.bend(158), accel, DT, track.grip * setup.grip, 0, setup, direction * 0.2)
     assert.ok(Math.abs(car.vx - expected.vx) < 1e-9)
+  }
+})
+
+test('distant groups keep full recovery through a leader finish, including boost-only and Turbo', () => {
+  const leader = { ...bench(), rank: 1, s: 3000 }
+  const pair = [1, 0].map((s, i) => ({ ...bench(), s, rank: i + 2 }))
+  assert.deepEqual(recoveryFactors([leader, ...pair], []), [0, 1, 1])
+  leader.finish = 210
+  pair[0].finish = 245
+  assert.deepEqual(recoveryFactors([leader, ...pair], []), [0, 0, 1])
+  for (const model of MODELS) {
+    for (const gas of [false, true]) {
+      for (const turbo of [0, 4]) {
+        const base = { ...bench(model), turbo }
+        const aided = { ...base }
+        for (let i = 0; i < 90; i++) {
+          for (const car of [base, aided]) {
+            car.s = 30
+            car.x = 0
+            car.boost = 100
+            predictCar(car, { gas, boost: true }, DT, { obstacles: [], recovery: Number(car === aided) })
+          }
+        }
+        assert.ok(base.boosting && aided.boosting)
+        assert.ok(Math.abs(aided.v / base.v - 1.2) < 1e-6, model)
+      }
+    }
   }
 })
