@@ -1,4 +1,5 @@
 import { abbey } from './abbey.js'
+import { gardens, wallVine } from './vale-gardens.js'
 import { finishBuild } from './build-steps.js'
 import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
@@ -488,6 +489,8 @@ function house(b, p, side, random, farm, shop) {
     // Approaching racers see the end wall before they see the shop.
     const endYaw = yaw - (s * PI) / 2
     const end = frame(f(s * (half + 0.16), 0), endYaw)
+    if (!farm && s === side && style < 0.48)
+      wallVine(b, end, -s * 3.32, h * (0.72 - 0.18 * style))
     if (!hip) {
       b.box(end(0, h + 0.58), 0.51, 0.88, 0.09, shadow, endYaw)
       b.box(end(0, h + 0.09, 0.12), 0.9, 0.13, 0.29, ivory, endYaw, 'trim', MID)
@@ -929,6 +932,7 @@ export function* hamletSteps(group, track, software, batch) {
       yield
     }
   }
+  yield* gardens(b, track, houses, shade)
   yield* abbey(track, b)
   yield* farmyard(b, track, random, shade)
   yield
