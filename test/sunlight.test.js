@@ -1,3 +1,5 @@
+import { alignShadow } from '../client/sun-grid.js'
+import { LIDO_SUN, CALDERA_SUN, SPIRE_SUN } from '../client/daylight.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -58,4 +60,35 @@ test('the cloud map goes around the circuit once and aligns with the daylight an
   // bearing on the wet road and the directional light.
   assert.ok(Math.abs(u - (0.5 + Math.atan2(z, x) / (2 * Math.PI))) < 1e-6)
   assert.ok(Math.abs(lens.azimuth * 2 * Math.PI - 1) < 1e-6)
+})
+
+test('the sun follows the car in whole shadow pixels without rotating', () => {
+  const sun = new T.DirectionalLight()
+  const { camera, mapSize } = sun.shadow
+  mapSize.set(2048, 1024)
+  Object.assign(camera, { left: -24, right: 24, bottom: -15, top: 15, zoom: 1.25 })
+  camera.updateProjectionMatrix()
+  for (const source of [LIDO_SUN, CALDERA_SUN, SPIRE_SUN, [-32, 42, -28]]) {
+    const direction = new T.Vector3(...source)
+    const focus = new T.Vector3(584.315, 14.212, -311.655)
+    const project = () => {
+      const original = focus.clone()
+      alignShadow(sun, focus, direction)
+      assert.deepEqual(focus, original)
+      assert.ok(sun.target.position.distanceTo(focus) < 0.016)
+      assert.ok(sun.position.clone().sub(sun.target.position).distanceTo(direction) < 1e-9)
+      sun.updateMatrixWorld()
+      sun.target.updateMatrixWorld()
+      sun.shadow.updateMatrices(sun)
+      return new T.Vector3(581, 12, -309).applyMatrix4(sun.shadow.matrix)
+    }
+    const start = project()
+    for (const step of [0.002, 0.021, 1.37]) {
+      focus.x += step
+      focus.y += step * 0.29
+      const delta = project().sub(start)
+      for (const pixels of [delta.x * mapSize.x, delta.y * mapSize.y])
+        assert.ok(Math.abs(pixels - Math.round(pixels)) < 1e-6)
+    }
+  }
 })

@@ -1,3 +1,4 @@
+import { alignShadow } from './sun-grid.js'
 import { addValeSteps } from './vale.js'
 import { addLandmarkSteps } from './spire-landmarks.js'
 import { addSpireSteps } from './spire.js'
@@ -177,8 +178,11 @@ export function createStage(scene, skyLight, sun, software) {
     group.userData.signals(race?.gridTicks, camera, time.value, me, race?.time, calm)
     group.userData.gravel?.(camera)
     group.userData.runway(time.value, calm)
-    sun.target.position.copy(focus)
-    sun.position.copy(direction).add(focus)
+    if (race && sunMap && sun.castShadow) alignShadow(sun, focus, direction)
+    else {
+      sun.target.position.copy(focus)
+      sun.position.copy(direction).add(focus)
+    }
     if (reflections) {
       reflections.update(camera, race, me, scale)
       weather.update(time.value, camera, race, me, scale, calm)
