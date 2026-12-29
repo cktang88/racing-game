@@ -23,34 +23,46 @@ export function gridSlots(track) {
 }
 
 // Main road only. Distances in metres, side -1 left / +1 right.
-// Leave room outside the usual pickup lanes to use as a passing line.
+// Widths at one quarter, halfway and three quarters along each bank.
+// The ends meet the wall. Keep the passing lanes clear at pickup rows.
 export const shoulders = {
   lido: [
-    [498, 554, 1, 3.3], [673, 765, -1, 3.5], [1290, 1358, 1, 3.2],
-    [1692, 1742, 1, 3.3], [2270, 2368, 1, 3.4], [2552, 2630, -1, 3.2]
+    [498, 554, 1, 3.7, 6.3, 2.6], [673, 765, -1, 6.7, 4.8, 5.6],
+    [1290, 1358, 1, 5.8, 3.5, 2.3], [1692, 1742, 1, 2.1, 3.6, 5.1],
+    [2270, 2368, 1, 4.6, 3.2, 7.1], [2552, 2630, -1, 5.2, 3, 4.3]
   ],
   caldera: [
-    [478, 610, 1, 3.5], [1258, 1318, -1, 3.2], [1400, 1480, -1, 3.3],
-    [1526, 1622, -1, 3.5], [1640, 1710, 1, 3.4], [1878, 1936, -1, 3.3],
-    [2304, 2376, -1, 3.2], [2462, 2550, -1, 3.5]
+    [478, 610, 1, 4.8, 7.2, 3.7], [1258, 1318, -1, 5.3, 6.6, 2.8],
+    [1400, 1480, -1, 2.9, 5.4, 6.9], [1526, 1622, -1, 3.8, 5.1, 6.4],
+    [1640, 1710, 1, 6.5, 3.6, 2.2], [1878, 1936, -1, 4.1, 5.6, 3.1],
+    [2304, 2376, -1, 5.7, 4.3, 6.2], [2462, 2550, -1, 3.1, 6.9, 4.7]
   ],
   nami: [
-    [208, 259, -1, 3.4], [590, 660, -1, 3.2], [967, 1050, -1, 3.3],
-    [1242, 1300, 1, 3.5], [1448, 1510, -1, 3.4], [2548, 2625, -1, 3.3]
+    [208, 259, -1, 4.8, 3.5, 2.2], [590, 660, -1, 2.8, 6.3, 3.2],
+    [967, 1050, -1, 2.3, 3.4, 5.7], [1242, 1300, 1, 5.1, 3.1, 4.6],
+    [1448, 1510, -1, 5.9, 4, 2.1], [2548, 2625, -1, 3.3, 6.6, 4.1]
   ]
 }
 
-// The same taper and windblown edge drive tyre contact and the deck mesh.
-export function shoulderWidth([start, end, , width], s) {
-  const t = Math.max(0, Math.min(1, (s - start) / 13, (end - s) / 13))
-  return t * t * (3 - 2 * t) * (width + 0.12 * Math.sin(s * 0.51) + 0.055 * Math.sin(s * 1.7))
+export function shoulderWidth(span, s) {
+  if (s <= span[0] || s >= span[1]) return 0
+  const u = 4 * (s - span[0]) / (span[1] - span[0])
+  const i = Math.floor(u)
+  const t = u - i
+  const a = i === 0 ? 0 : span[i + 2]
+  const b = i === 3 ? 0 : span[i + 3]
+  const width = a + (b - a) * t * t * (3 - 2 * t)
+  return width * (1 + 0.018 * Math.sin(s * 0.51) + 0.009 * Math.sin(s * 1.7))
+}
+
+export function shoulderInset(track, s, side) {
+  for (const span of shoulders[track.id]) {
+    if (span[2] === side && s > span[0] && s < span[1]) return shoulderWidth(span, s)
+  }
+  return 0
 }
 
 export function onShoulder(track, s, x) {
-  if (Math.abs(x) < HALF_WIDTH - 3.75) return false
-  const at = track.local(s)
-  for (const span of shoulders[track.id]) {
-    if (at > span[0] && at < span[1] && x * span[2] > HALF_WIDTH - shoulderWidth(span, at)) return true
-  }
-  return false
+  const inset = shoulderInset(track, track.local(s), Math.sign(x))
+  return inset > 0 && Math.abs(x) > HALF_WIDTH - inset
 }

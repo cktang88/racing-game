@@ -4,6 +4,7 @@ import * as T from 'three'
 import { TRACKS, HALF_WIDTH } from '../shared/track.js'
 import { shoulders, shoulderWidth, onShoulder } from '../shared/surfaces.js'
 import { createRace, predictCar, DT } from '../shared/sim.js'
+import { makePickups } from '../shared/items.js'
 import { TUNE } from '../shared/tuning.js'
 import { drivingTrait } from '../shared/powers.js'
 import { ribbons } from '../client/ribbons.js'
@@ -11,6 +12,7 @@ import { shoulderStrips } from '../client/road-furniture.js'
 
 for (const track of Object.values(TRACKS)) {
   test(track.name + ' shoulder mesh follows the grip boundary and avoids forks', () => {
+    for (const { s, x } of makePickups(track)) assert.ok(!onShoulder(track, s, x), s)
     const group = new T.Group()
     const { strip, flush } = ribbons(group, track)
     const material = new T.MeshStandardMaterial()
@@ -24,6 +26,8 @@ for (const track of Object.values(TRACKS)) {
       const [start, end, side] = span
       assert.equal(shoulderWidth(span, start), 0)
       assert.equal(shoulderWidth(span, end), 0)
+      const widths = [1, 2, 3].map(k => shoulderWidth(span, start + k * (end - start) / 4))
+      assert.ok(Math.max(...widths) > 4.5 && Math.max(...widths) - Math.min(...widths) > 1)
       const n = Math.ceil((end - start) / 23.2)
       for (let i = 0; i < n; i++) {
         const a = start + (end - start) * i / n
@@ -57,7 +61,7 @@ for (const track of Object.values(TRACKS)) {
         }
       }
       assert.ok(trail.v > normal.v, start)
-      Object.assign(trail, { s, x: side * 3.5 })
+      Object.assign(trail, { s, x: start === 1526 ? 3.5 : 0 })
       predictCar(trail, { gas: true }, DT, { obstacles: [] })
       assert.ok(!trail.muddy && trail.turbo >= TUNE.trail.seconds - DT, start)
     }

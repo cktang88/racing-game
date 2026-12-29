@@ -155,7 +155,8 @@ export function buildDeck(track, strip, light, loader) {
 // tapers. Segment long banks so UVs stay at the same scale as the ruts.
 export function shoulderStrips(track, strip, material, width, length) {
   for (const span of shoulders[track.id]) {
-    const [start, end, side, depth] = span
+    const [start, end, side] = span
+    const depth = Math.max(span[3], span[4], span[5])
     const inner = s => side * (HALF_WIDTH - shoulderWidth(span, s))
     const outer = side * HALF_WIDTH
     const left = side < 0 ? outer : inner

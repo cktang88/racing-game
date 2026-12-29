@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { pickupRows } from '../shared/course.js'
-import { JUMP, LOOSE, PAD } from '../shared/surfaces.js'
+import { JUMP, LOOSE, PAD, shoulderInset } from '../shared/surfaces.js'
 
 export const streetPaintPath = id => '/road/' + id + '-paint.webp'
 
@@ -149,9 +149,14 @@ export function streetMarkings(track, strip, loader) {
       if (divider(side)) continue
       // The local X direction goes from the outer line into the lane.
       const w = route ? Math.min(0.42, width) : width
+      const boundary = offset => {
+        const x = edge(side, -offset)
+        if (route || cut) return x
+        return s => x - side * Math.max(0, shoulderInset(track, s, side) - from + 0.06)
+      }
       decal(
-        edge(side, -from),
-        edge(side, -from - w),
+        boundary(from),
+        boundary(from + w),
         start,
         end,
         Math.max(1, Math.round(length / every)),
