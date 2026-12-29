@@ -24,13 +24,21 @@ test('Spire breakers close at the stack seam, with a darker sheltered side and t
 
 test('the moving shoreline shares all vertices between adjacent culling cells', () => {
   const samples = []
+  const cliffs = []
   const sheet = { strip: rows => samples.push(rows) }
+  const stone = { strip: rows => cliffs.push(rows) }
   const track = { sample: (z, x) => ({ x, z, heading: 0 }) }
   const ground = (x, z) => Math.max(0, 36 + Math.sin(z * 0.12) * 2 - x)
-  const draw = rockyShore(sheet, track, ground)
+  const draw = rockyShore(sheet, track, ground, stone)
   draw(2440)
   draw(2472)
   for (let j = 0; j < samples[0].length; j++) {
     assert.deepEqual(samples[0][j].at(-1), samples[1][j][0])
+    assert.deepEqual(cliffs[0][j].at(-1), cliffs[1][j][0])
+    for (const [x, y, z] of cliffs[0][j]) {
+      assert.ok(y >= 0)
+      if (j === 0) assert.ok(y <= ground(x, z))
+      if (j === 4) assert.equal(ground(x, z), 0)
+    }
   }
 })

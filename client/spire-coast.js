@@ -279,7 +279,7 @@ export function* spireCoast(group, track, visibility, software) {
     yield
   }
   const ground = group.userData.spireGround
-  const wash = rockyShore(surf, track, ground)
+  const wash = rockyShore(surf, track, ground, stone)
   for (let start = 2310; start < 3590; start += 32) {
     const panels = [[], [], [], []]
     for (let i = 0; i <= 16; i++) {

@@ -37,7 +37,33 @@ export function stackWash(sheet, rock, x, z, h) {
   strip(sheet, samples)
 }
 
-export function rockyShore(sheet, track, ground) {
+// Break up the square edges of the height grid with low jointed shelves.
+// The landward edge is buried in the actual cliff and the seaward edge
+// becomes the contact line for the surf, including across cell joins.
+function shelf(rows, p, ox, oz, s, ground) {
+  const { x, z, dx, dz } = p
+  const cut = (ox - x) * dx + (oz - z) * dz
+  const fault = sin(s * 0.58 + 0.92 * sin(s * 0.13))
+  const chip = cos(s * 2.17 + 1.26 * cos(s * 0.9))
+  const reach = max(0.36, cut + 2.25 + 0.87 * fault + 0.54 * chip)
+  const h = 0.73 + 0.19 * reach + 0.42 * fault + 0.29 * chip
+  function point(row, d, y, tone) {
+    const q = [
+      x + dx * d, max(0, y), z + dz * d, s / 8.6, (y + d * 0.73) / 8.6,
+      tone * 0.74, tone * 0.78, tone * 0.83
+    ]
+    rows[row].push(q)
+    return q
+  }
+  point(0, -3.1, ground(x - dx * 3.1, z - dz * 3.1) - 0.24, 0.21)
+  point(1, -0.76 + 0.34 * chip, h * (1.06 + 0.35 * fault), 0.41 + 0.13 * chip)
+  point(2, reach * 0.65, h * 0.93, 0.29 + 0.09 * fault)
+  const lip = point(3, reach * 0.92, h * 0.71, 0.131)
+  const edge = point(4, reach, 0.014, 0.059)
+  return { x: edge[0], z: edge[2], lip }
+}
+
+export function rockyShore(sheet, track, ground, stone) {
   const cache = new Map()
   function edge(s) {
     if (cache.has(s)) return cache.get(s)
@@ -56,19 +82,18 @@ export function rockyShore(sheet, track, ground) {
     const { x, z, heading } = track.sample(s, toe)
     const dx = cos(heading),
       dz = sin(heading)
-    const a = x - 1.4 * dx,
-      b = z - 1.4 * dz
-    const sample = { x, z, dx, dz, u: s / 17, lip: [a, ground(a, b), b] }
+    const sample = { x, z, dx, dz, u: s / 17 }
     cache.set(s, sample)
     return sample
   }
   return start => {
     const samples = []
+    const ledges = [[], [], [], [], []]
     for (let i = 0; i <= 16; i++) {
       const s = start + i * 2
       const p = edge(s)
-      // The undercut follows the rocks. Only the outer wash averages
-      // over adjacent ledges so it can flow round a point or into a bay.
+      // The outer wash averages over adjacent ledges so it can flow
+      // round a point or into a bay.
       let ox = 0,
         oz = 0
       for (let j = -3; j <= 3; j++) {
@@ -77,9 +102,11 @@ export function rockyShore(sheet, track, ground) {
         ox += q.x * w
         oz += q.z * w
       }
+      const contact = shelf(ledges, p, ox, oz, s, ground)
       const span = 8.6 + 1.82 * sin(s * 0.21) + 0.66 * cos(s * 0.98)
-      samples.push({ ...p, ox, oz, span })
+      samples.push({ ...p, ...contact, ox: (ox + contact.x) / 2, oz: (oz + contact.z) / 2, span })
     }
+    stone.strip(ledges)
     strip(sheet, samples)
   }
 }
