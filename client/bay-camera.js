@@ -6,7 +6,7 @@ const presets = {
   hero: [-0.973, 6.748, 1.457, 0.828, 0, 0],
   nose: [-2.393, 6.684, 1.251, 0.756, 0, -0.15],
   side: [-Math.PI / 2, 6.743, 1.02, 0.795, 0, 0],
-  aero: [0.427, 4.875, 1.642, 1.112, 0, 1.123],
+  aero: [0.12, 4.25, 1.24, 0.88, 0, 1.12],
   wheel: [1.201, 3.758, 0.784, 0.568, 0.718, 1.252],
   roof: [0, 0.685, 4.127, 0.623, 0, 0]
 }
@@ -53,10 +53,10 @@ export function carOutline(car) {
 export function bayLayout(w, h, full = false) {
   const tall = w / h < 0.98
   if (full) return { cx: 0.5, cy: 0.5, width: 0.88, heightLimit: 0.758 }
-  if (tall) return { cx: 0.5, cy: 0.251, width: 0.92, heightLimit: 0.334 }
+  if (tall) return { cx: 0.5, cy: 0.212, width: 0.92, heightLimit: 0.25 }
   // Keep the same control width as --bay-panel in garage.css.
-  const panel = clamp(Math.min(500, Math.max(232, 0.32 * w)) / w, 0.27, 0.43)
-  return { cx: (1 + panel) * 0.5, cy: 0.495, width: 1 - panel - 0.062, heightLimit: 0.656 }
+  const panel = clamp(Math.min(550, Math.max(300, 0.34 * w)) / w, 0.27, 0.43)
+  return { cx: (1 + panel) * 0.5, cy: 0.415, width: 1 - panel - 0.062, heightLimit: 0.53 }
 }
 export function bayPose({ view = 'hero', zoom = 1, angle = 0, lift = 0, full = false }, w, h) {
   const [yaw, d, height, y, x, z] = presets[view] || presets.hero

@@ -98,8 +98,9 @@ const metrics = [
   ['Steering', 'ms', c => (1000 * Math.log(10)) / c.response, 0, true],
   ['Corner grip', '%', c => c.grip * 100],
   ['Lane change', 'm/s', c => c.turn, 2],
+  ['Drift turn', 'm/s', c => c.driftTurn, 2],
   ['Drift angle', '°', c => (c.slide * 180) / Math.PI, 1],
-  ['Drift charge', '%/s', c => c.driftCharge + TUNE.driftCharge, 1],
+  ['Drift charge', '%/s', c => c.driftCharge + TUNE.driftCharge, 2],
   ['Boost pull', 'm/s²', c => c.boostAcceleration, 1],
   ['100–0 km/h', 's', c => 100 / 3.6 / c.brake, 2, true]
 ]
@@ -119,6 +120,7 @@ export function performanceSheet(model, reference = model) {
       value: value.toFixed(digits),
       base: base.toFixed(digits),
       level: bar(value),
+      rank: 1 + rates.filter(n => (shorter ? n < value : n > value)).length,
       mark: bar(base)
     }
   })
@@ -137,4 +139,22 @@ export function readPortrait(raw, build) {
   } catch {
     return null
   }
+}
+
+// These six readings fit the smallest garage. Use the same measurements
+// and directions as the full comparison, including lower-is-better times.
+const overview = {
+  '0–100 km/h': 'Full throttle from a standing start',
+  'Top speed': 'Full throttle on level pavement',
+  'On boost': 'Top speed with manual boost',
+  'Corner grip': 'Tyre grip relative to the neutral 100% rating',
+  Steering: 'Time to reach 90% steering input. Lower is quicker',
+  'Drift charge': 'Tank charge from a clean inside drift, excluding passive recharge and powers'
+}
+export function stockStats(model) {
+  const sheet = performanceSheet(model)
+  return Object.entries(overview).map(([label, hint]) => ({
+    ...sheet.find(row => row.label === label),
+    hint
+  }))
 }

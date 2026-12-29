@@ -40,7 +40,7 @@ For a private race, choose **Multiplayer → Create room** and share the five-ch
 
 On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release to coast and steer through every turn. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
 
-**Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the bar above the speedometer. Release Drift or straighten at **Drift ready** for a free burst. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% tank charge when manual boost is available.
+**Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% tank charge when manual boost is available.
 
 **Tight turns.** Watch for the 60 m and 30 m boards. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
@@ -91,9 +91,9 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 
 The Falco S has the highest straight-line speed. Enter a fast bend under power and it loses up to 22% of its steering. Brake before turn-in or commit to a drift.
 
-These are the garage figures on level pavement. Tank time assumes continuous boost without recharging. **Garage → Build → Model → Compare** also shows steering, braking and drift.
+These are the garage figures on level pavement. Tank time assumes continuous boost without recharging. **Garage → Model** shows grip, steering response and drift charge beside straight-line performance. Sirena R has 115% grip and leads the field in steering response (92 ms) and drift charge (15.25% of a tank per second before powers). Select **Compare** for all 12 measurements.
 
-**Change the build.** Mix street, trike, six-wheel, raised or hover chassis with wings, fins, wheels, paint, finishes, wraps and stickers. Save four builds. Bodywork changes the look. The model sets the handling.
+**Change the build.** Pick a part along the bottom of the [garage](docs/garage-studies.md) to frame it in the camera. Select **Tail** to see your driver name on the plate. Mix street, trike, six-wheel, raised or hover chassis with wings, fins, wheels, paint, finishes, wraps and stickers. Save four builds. Bodywork changes the look. The model sets the handling.
 
 **Change the strategy.** Select **Driver power** to put any power on any model. Pack Leader rewards staying within 12 m of a rival. Tempo pays for four clean seconds. With Shiftgate, line up 7–28 m behind the next driver, press Q and track them for 0.8 seconds to trade places. They can dodge, jump or shield. The final 56 m are protected. [Read about powers and counterplay](docs/driving.md#pick-a-car).
 

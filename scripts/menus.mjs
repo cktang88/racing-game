@@ -22,6 +22,7 @@ const widths = [
   [1920, 1080]
 ]
 const server = await createServer({
+  cacheDir: 'artifacts/menus/cache',
   configFile: false,
   logLevel: 'error',
   server: { host: '127.0.0.1', port: 0, hmr: false },
@@ -59,6 +60,8 @@ try {
   await page.waitForFunction(() => window.renderUI)
   await page.evaluate(async () => {
     const { ui, settings } = window.renderUI
+    const { TRACKS } = await import('/shared/track.js')
+    const { lapsFor } = await import('/shared/tuning.js')
     const { editKeyboard } = await import('/client/keyboard.js')
     const { controls, initial, neighbor } = await import('/client/gamepad.js')
     const driver = {
@@ -74,7 +77,7 @@ try {
       decal: 'seven'
     }
     const roster = Array.from({ length: 8 }, (_, id) => ({ ...driver, id: String(id) }))
-    const records = Object.fromEntries(['lido', 'caldera', 'nami'].map(k => [k, { races: 0 }]))
+    const records = Object.fromEntries(Object.keys(TRACKS).map(k => [k, { races: 0 }]))
     records.nami.best = 235.923
     const room = { track: 'caldera', code: 'ABCD2', players: roster }
     ui.tools(driver, false, false)
@@ -103,21 +106,19 @@ try {
       solo: () => ui.solo('nami', 'legend', cup, { legend: 4 }),
       'solo-new': () => ui.solo('caldera', 'tour', null, {}),
       garage: () => ui.garage(driver),
-      'garage-model': () => ui.garage(driver, { view: 'hero', tab: 'body', part: 'model', pin: 'pack' }),
+      'garage-model': () => ui.garage(driver, { view: 'hero', tool: 'model', pin: 'pack' }),
       'garage-compare': () =>
-        ui.garage(driver, { view: 'hero', tab: 'body', part: 'model', compare: true, pin: 'estate' }),
+        ui.garage(driver, { view: 'hero', tool: 'model', compare: true, pin: 'estate' }),
+      'garage-color': () => ui.garage(driver, { view: 'hero', tool: 'color' }),
       'garage-paint': () =>
-        ui.garage(
-          { ...driver, color: '#cbfa22', accent: '#cc075d' },
-          { view: 'hero', tab: 'paint', channel: 'accent' }
-        ),
-      'garage-livery': () => ui.garage(driver, { view: 'roof', tab: 'art', art: 'livery' }),
-      'garage-decal': () => ui.garage(driver, { view: 'side', tab: 'art', art: 'decal' }),
-      'garage-wheels': () => ui.garage(driver, { view: 'wheel', tab: 'body', part: 'wheelStyle' }),
+        ui.garage({ ...driver, color: '#cbfa22', accent: '#cc075d' }, { view: 'hero', tool: 'accent' }),
+      'garage-livery': () => ui.garage(driver, { view: 'roof', tool: 'livery' }),
+      'garage-decal': () => ui.garage(driver, { view: 'side', tool: 'decal' }),
+      'garage-wheels': () => ui.garage(driver, { view: 'wheel', tool: 'wheelStyle' }),
       'garage-slots': () =>
         ui.garage(
           driver,
-          { view: 'hero', tab: 'slots', confirm: 0 },
+          { view: 'hero', tool: 'slots', confirm: 0 },
           Array(4).fill({ ...driver, model: 'pack', chassis: 'six', power: 'rebound' })
         ),
       'garage-inspect': () => ui.garage(driver, { view: 'hero', full: true }),
@@ -127,7 +128,7 @@ try {
       'results-clear': () =>
         ui.results(
           results.map((car, i) =>
-            i ? car : { ...car, finish: 204.58, stats: { ...car.stats, laps: [43, 41, 40.275, 40, 40.305] } }
+            i ? car : { ...car, finish: 164.58, stats: { ...car.stats, laps: [43, 41, 40.275, 40.305] } }
           ),
           '0',
           '0',
@@ -245,6 +246,15 @@ try {
         modal.scrollHeight > modal.clientHeight + 1
       )
         issues.push('save confirmation needs scrolling')
+      if (parts) {
+        const tools = document.querySelectorAll('.bay-tools button')
+        if (tools.length !== 10) issues.push('missing garage tools')
+        for (const el of tools) {
+          const box = el.getBoundingClientRect()
+          if (!el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)))
+            issues.push('blocked tool ' + el.dataset.bay)
+        }
+      }
       if (name === 'garage-model' || name === 'garage-compare') {
         const items = controls(document.body)
         const start = initial(items, 'garage')
@@ -323,7 +333,7 @@ try {
         if (stats.right > innerWidth + 1 || box('.finish-action').bottom > innerHeight + 1)
           issues.push('finish details outside viewport')
         if (
-          owner.querySelectorAll('.lap-times div').length !== 6 ||
+          owner.querySelectorAll('.lap-times div').length !== lapsFor('nami') + 1 ||
           owner.querySelectorAll('.lap-times .quickest').length !== 1 ||
           owner.querySelectorAll('.race-stats div').length !== 6 ||
           owner.querySelectorAll('li').length !== 8
@@ -338,7 +348,7 @@ try {
         if (name === 'results-clear') {
           const title = owner.querySelector('.finish-banner h2')
           if (
-            !title.textContent.includes('by 40.725 s') ||
+            !title.textContent.includes('by 32.725 s') ||
             !owner.querySelector('.finish-banner strong').textContent.includes('Fastest lap')
           )
             issues.push('race margin or highlight missing')

@@ -142,7 +142,7 @@ try {
   await tab.keyboard.press('Escape')
   await act(tab, 'home')
   await act(tab, 'garage')
-  await tab.locator('[data-bay="tab-slots"]').click()
+  await tab.locator('[data-bay="tool-slots"]').click()
   await tab.locator('[data-bay="load-1"]').click()
   await act(tab, 'name')
   assert.equal(await tab.locator('#load-save').count(), 0)

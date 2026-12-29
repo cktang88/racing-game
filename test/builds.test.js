@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   handling,
   performanceSheet,
+  stockStats,
   options,
   paintChips,
   readBuild,
@@ -132,4 +133,23 @@ test('pinning a car compares the simulated values and treats short times as quic
     ['flow', 'Steering']
   ])
     assert.equal(performanceSheet(model).find(stat => stat.label === label).level, 100)
+})
+
+test('the model picker shows both straight-line and cornering strengths before driver powers', () => {
+  for (const id of MODELS) {
+    const rows = stockStats(id)
+    assert.equal(rows.length, 6)
+    assert.equal(performanceSheet(id).length, 12)
+    const stat = label => rows.find(row => row.label === label)
+    assert.equal(+stat('Corner grip').value, Math.round(CARS[id].grip * 100))
+    assert.equal(+stat('Steering').value, handling(id).response)
+    assert.equal(+stat('Drift charge').value, TUNE.driftCharge + CARS[id].driftCharge)
+    assert.ok(rows.every(row => row.hint && row.rank >= 1 && row.rank <= MODELS.length))
+  }
+  const sirena = stockStats('flow')
+  assert.deepEqual(
+    sirena.filter(row => row.rank === 1).map(row => row.label),
+    ['Steering', 'Drift charge']
+  )
+  assert.equal(sirena.find(row => row.label === 'Corner grip').rank, 2)
 })

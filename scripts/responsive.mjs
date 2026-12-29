@@ -78,7 +78,7 @@ try {
   const locatorMs = []
   try {
     await page.waitForTimeout(Number(process.env.HOME_MS ?? 1350))
-    for (const key of ['garage', 'parts-model', 'pick-model-volt', 'pick-model-flow', 'pick-model-estate']) {
+    for (const key of ['garage', 'tool-model', 'pick-model-volt', 'pick-model-flow', 'pick-model-estate']) {
       const element = page.locator(key === 'garage' ? '[data-act=garage]' : '[data-bay="' + key + '"]')
       const start = performance.now()
       if (process.env.DEBUG_UI) console.error(key, new Date().toISOString())

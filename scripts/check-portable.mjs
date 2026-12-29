@@ -69,7 +69,7 @@ try {
   await capture('powers')
   await page.keyboard.press('Escape')
   await act('garage')
-  await page.locator('[data-bay=parts-model]').click()
+  await page.locator('[data-bay=tool-model]').click()
   await page.locator('[data-bay=pick-model-estate]').click()
   await capture('garage')
   await act('home')
@@ -79,7 +79,12 @@ try {
     const card = page.locator('[data-track="' + t.id + '"] .circuit-stats')
     assert.equal(
       await card.textContent(),
-      lapsFor(t) + ' laps · ' + ((lapsFor(t) * t.length) / 1000).toFixed(2) + ' km · ' + t.ramps.length + ' ramps'
+      lapsFor(t) +
+        ' laps · ' +
+        ((lapsFor(t) * t.length) / 1000).toFixed(2) +
+        ' km · ' +
+        t.ramps.length +
+        ' ramps'
     )
   }
   await capture('tracks')

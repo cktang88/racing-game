@@ -1,14 +1,5 @@
-import {
-  channels,
-  options,
-  readBuild,
-  readSlots,
-  sameBuild,
-  readPortrait,
-  portraitVersion,
-  models
-} from './builds.js'
-import { initialGarage, lenses, tabs } from './garage-menu.js'
+import { options, readBuild, readSlots, sameBuild, readPortrait, portraitVersion, models } from './builds.js'
+import { initialGarage, lenses, tools } from './garage-menu.js'
 
 // Only the editable build is stored or restored. Keep race identity, name,
 // selected circuit and any in-progress solo championship outside these slots.
@@ -29,7 +20,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       if (!image) return
       photos[i] = image
       if (stored && sameBuild(readSlots(read(key))[i], model)) write(previewKey(i), raw)
-      if (active() && state.tab === 'slots') {
+      if (active() && state.tool === 'slots') {
         const thumb = document.querySelector('[data-bay="load-' + i + '"] img')
         if (thumb) thumb.src = image
       }
@@ -92,7 +83,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
           ? next
           : (menu.querySelector('.bay-compare-choice [data-act="model+"]') ??
             menu.querySelector('.bay-part[aria-pressed="true"]') ??
-            menu.querySelector('.bay-tabs [aria-pressed="true"],.bay-wide'))
+            menu.querySelector('.bay-tools [aria-pressed="true"],.bay-wide'))
       target?.focus({ preventScroll: true })
       if (target?.closest('.bay-scroll'))
         target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
@@ -119,12 +110,6 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
   }
   function edit(k, v) {
     change({ [k]: v })
-    if (k === 'wheelStyle' && state.view !== 'wheel') inspect('wheel')
-    if (k === 'decal' || k === 'livery') {
-      if (state.art !== k) inspect(k === 'decal' ? 'side' : 'hero')
-      state.art = k
-    }
-    if (k === 'chassis' && state.view === 'wheel') inspect('hero')
     state.confirm = -1
     refresh()
   }
@@ -134,15 +119,12 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     const confirm = state.confirm
     state.confirm = -1
     switch (command) {
-      case 'tab':
+      case 'tool':
+        if (!Object.hasOwn(tools, v)) return
+        state.tool = v
         state.compare = false
-        if (!Object.hasOwn(tabs, v)) return
-        state.tab = v
-        state.part = null
         resetScroll = true
-        if (v === 'art') inspect(state.art === 'decal' ? 'side' : 'hero')
-        else if (v === 'paint') inspect(state.channel === 'rims' ? 'wheel' : 'hero')
-        else if (state.view === 'wheel' || state.view === 'aero') inspect('hero')
+        inspect(tools[v][1])
         break
       case 'compare': {
         const list = Object.keys(models)
@@ -160,32 +142,13 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
         state.pin = list[(list.indexOf(state.pin) + (v === 'next' ? 1 : -1) + list.length) % list.length]
         break
       }
-      case 'parts':
-        state.pin = driver.model
-        state.part = Object.hasOwn(options, v) ? v : null
-        inspect(v === 'wheelStyle' ? 'wheel' : v === 'aero' ? 'aero' : v === 'chassis' ? 'side' : 'hero')
-        resetScroll = true
-        break
-      case 'show':
-      case 'art':
-        if (v !== 'decal' && v !== 'livery') return
-        state.art = v
-        inspect(v === 'decal' ? 'side' : 'hero')
-        resetScroll = true
-        break
-      case 'channel':
-        if (!Object.hasOwn(channels, v)) return
-        state.channel = v
-        if (v === 'rims') inspect('wheel')
-        else if (state.view === 'wheel') inspect('hero')
-        break
       case 'pick':
         if (Object.hasOwn(options, v) && Object.hasOwn(options[v], opt)) return edit(v, opt)
         return
       case 'dye':
-        return edit(state.channel, v)
+        return edit(state.tool, v)
       case 'default':
-        return edit(state.channel, 'factory')
+        return edit(state.tool, 'factory')
       case 'undo':
         if (undo.length) change(undo.pop(), false)
         break
@@ -242,7 +205,6 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     if (state.full) action('photo')
     else if (state.confirm >= 0) action('cancel')
     else if (state.compare) action('models')
-    else if (state.part) action('parts-close')
     else return false
     return true
   }

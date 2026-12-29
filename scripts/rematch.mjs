@@ -41,7 +41,11 @@ function stage(room, distance) {
   race.time = 225
   room.ticks = 225 * 60
   for (const [i, car] of race.cars.slice(0, 2).entries()) {
-    Object.assign(car, { s: lapsFor(race.track) * trackFor(race.track).length - (i ? 0.1 : distance), x: i ? 3 : -3, v: 53 })
+    Object.assign(car, {
+      s: lapsFor(race.track) * trackFor(race.track).length - (i ? 0.1 : distance),
+      x: i ? 3 : -3,
+      v: 53
+    })
     car.stats.laps = Array(lapsFor(race.track) - 1).fill(45)
   }
 }
@@ -68,7 +72,7 @@ try {
   const edit = p.locator('.edit-car')
   await edit.click()
   const first = guest().player.model
-  await p.locator('[data-act="model+"]').click()
+  await p.locator('.grid-model [aria-pressed=false]').first().click()
   await until(() => guest().player.model !== first)
   send('track', 'caldera')
   await p.waitForFunction(() => window.grid().circuit === 'caldera')

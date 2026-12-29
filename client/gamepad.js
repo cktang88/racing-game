@@ -105,16 +105,19 @@ function neighbor(items, from, direction) {
   // list order even when a hidden row shares the button's screen position.
   if (Math.abs(direction) === 2) {
     const rows = items.filter(item => item.dataset.entrant)
+    const edit = rows.length && items.find(item => item.dataset.act === 'garage')
+    if (edit && from === edit && direction > 0) return rows[0]
     if (from.dataset.entrant) {
       const next = rows[rows.indexOf(from) + Math.sign(direction)]
       if (next) return next
+      if (edit && direction < 0) return edit
       return (
         items.find(item => item.dataset.act === (direction > 0 ? 'start' : 'copy')) ??
         (direction < 0 ? items.find(item => item.dataset.act === 'home') : undefined)
       )
     } else if (rows.length) {
       if (direction < 0 && from.dataset.act === 'start') return rows.at(-1)
-      if (direction > 0 && from.dataset.act === 'copy') return rows[0]
+      if (direction > 0 && from.dataset.act === 'copy') return edit || rows[0]
     }
   }
   const [start, size, side, span] =
@@ -172,7 +175,7 @@ function initial(items, screen) {
     restore: '.action[data-act="close"]',
     replay: '[data-film=toggle]',
     pause: '[data-act=close].action',
-    garage: '.option .val',
+    garage: '.bay-part[aria-pressed="true"],.bay-tools [aria-pressed="true"]',
     multi: '[data-act="create"]',
     lobby: '[data-act="start"]',
     results: '[data-act="again"], [data-act="standings"], [data-act="restart"]',
