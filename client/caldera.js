@@ -3,7 +3,7 @@ import { fireFields } from './caldera-fire.js'
 import { volcanicFloor, tephra, thermal } from './caldera-geology.js'
 import { evaporationPonds, saltFloor, inBrine } from './caldera-salt.js'
 import { basinAir } from './caldera-air.js'
-import { rockfall } from './caldera-scree.js'
+import { rockfall, shoulderSpalls } from './caldera-scree.js'
 import { badlandsPlants } from './caldera-botany.js'
 import * as T from 'three'
 import { HALF_WIDTH, CUT_WIDTH } from '../shared/track.js'
@@ -919,6 +919,7 @@ function* addScrub(batch, road, ground, track) {
     }
   }
   yield* colonies(track)
+  yield* shoulderSpalls({ batch, track, road, ground, plant, shoulderFill })
 }
 
 export function addCaldera(group, track, software) {

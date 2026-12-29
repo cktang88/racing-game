@@ -1,3 +1,4 @@
+import { HALF_WIDTH } from '../shared/track.js'
 import { inBrine } from './caldera-salt.js'
 import { randomSource } from './caldera-materials.js'
 const { cos, sin, PI, min } = Math
@@ -155,5 +156,72 @@ export function* rockfall(batch, track, road, ground) {
     const p = track.sample(276 + sorted() * 31, 5.8 + sorted() * 5.9, 1)
     const r = i < 8 ? 1.05 + sorted() * 0.47 : 0.14 + 0.79 * sorted() ** 1.7
     shard(p.x, p.z, r, p.heading + sorted() * 0.67, i < 12, sorted)
+  }
+}
+
+// Short fingers of loose gravel run downhill from the broken road cuts.
+// One split ridge gives each small stone six exposed faces. Sample the
+// terrain at the rim so even the downhill side is buried in the bank.
+export function* shoulderSpalls({ batch, track, road, ground, plant, shoulderFill }) {
+  const sand = [0xcc784e, 0xd9925c, 0xe7b281, 0xab7157, 0xe19b70]
+  const slag = [0x705655, 0x775e5e, 0xa78878, 0x534a53, 0x916e5f]
+  const random = randomSource(374181)
+  function stone({ x, z }, radius, angle, tone) {
+    const mesh = batch('talus', x, z)
+    const mx = cos(angle) * radius,
+      mz = sin(angle) * radius
+    const h = radius * (0.53 + 0.45 * random())
+    function point(u, v, y, light) {
+      const a = x + mx * u - mz * v,
+        b = z + mz * u + mx * v
+      return mesh.vertex([a, ground(a, b) + y, b], tone, light, a * 0.39, b * 0.39)
+    }
+    const depth = -0.11 - 0.16 * radius
+    const a = point(-1, -0.26, depth, 0.29)
+    const b = point(-0.58, 0.48, depth, 0.36)
+    const c = point(0.94, 0.36, depth, 0.27)
+    const d = point(0.57, -0.57, depth, 0.23)
+    const e = point(-0.47, -0.03, h * (0.52 + random() * 0.55), 1.07)
+    const f = point(0.28, 0.09, h * (0.74 + random() * 0.26), 0.94)
+    mesh.triangle(a, b, e)
+    mesh.quad(b, c, f, e)
+    mesh.triangle(c, d, f)
+    if (radius < 1) mesh.quad(d, a, e, f)
+    else {
+      const g = point(-0.04, -0.23, h * 0.87, 1.16)
+      mesh.triangle(d, a, g)
+      mesh.triangle(a, e, g)
+      mesh.triangle(e, f, g)
+      mesh.triangle(f, d, g)
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (let s = random() * 12; s < track.length; s += 9 + random() * 22) {
+      if (shoulderFill(s, side, track) < 0.9) continue
+      yield
+      const palette = s > 1880 && s < 2710 ? slag : sand
+      const skew = (random() - 0.5) * 1.8
+      const count = 7 + Math.floor(random() * 10)
+      for (let i = 0; i < count; i++) {
+        const large = i < 4
+        const d = large ? 3.2 + random() * 3.8 : 1.55 + random() ** 1.4 * 3.8
+        const p = track.sample(s + d * skew + (random() - 0.5) * (large ? 6 : 12), side * (HALF_WIDTH + d))
+        if (inBrine(p.x, p.z) || p.y - ground(p.x, p.z) > 1.2) continue
+        const edge = road(p.x, p.z)
+        if (edge.near?.route || edge.d < 1.32) continue
+        const r = large ? 1.06 + random() * 1.41 : 0.23 + random() ** 2 * 0.73
+        stone(
+          p,
+          min(r, edge.d - 0.95),
+          p.heading + skew + random() * 1.3,
+          palette[Math.floor(random() * palette.length)]
+        )
+        if (i % 3 === 0) {
+          const u = p.x + sin(p.heading) * r
+          const v = p.z - cos(p.heading) * r
+          if (road(u, v).d > 2.3) plant(u, v, 1.45 + 0.86 * random(), 2)
+        }
+      }
+    }
   }
 }
