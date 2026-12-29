@@ -1,3 +1,4 @@
+import { abbey } from './abbey.js'
 import { finishBuild } from './build-steps.js'
 import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
@@ -39,6 +40,7 @@ export function villageBatch(group, software) {
   }
   const leaves = group.getObjectByName('Bellfort · oak groves')?.material.map || map('groves')
   return batches(group, {
+    jewel: new T.MeshBasicMaterial(common),
     leaf: leafEdges(new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.44 })),
     ashlar: stone('ashlar', 'ashlar-normal'),
     masonry: stone('wall', 'brick'),
@@ -722,7 +724,7 @@ export function* hamletSteps(group, track, software, batch) {
   const houses = []
   for (const side of [-1, 1]) {
     for (let s = 17; s < track.length - 12; s += 14.5 + random() * 3) {
-      if (s > 650 && s < 3200) continue
+      if ((s > 650 && s < 3200) || (s > 3565 && s < 3727)) continue
       if (Math.abs(track.gap(s - (side > 0 ? 36 : 4000))) < 37) continue
       if (track.cuts.some(c => side === c.side && s > c.start - 27 && s < c.end + 24)) continue
       if (Math.abs(track.bend(s)) > 0.016 || random() < 0.12) continue
@@ -733,6 +735,7 @@ export function* hamletSteps(group, track, software, batch) {
       if (houses.length % 4 === 0) yield
     }
   }
+  yield* abbey(track, b)
   farmyard(b, track, random, shade)
   yield
   yield* orchard(b, track, software, shade, houses)

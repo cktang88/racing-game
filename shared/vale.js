@@ -59,7 +59,7 @@ export const vale = {
   surface: 'mud',
   grip: 1.01,
   knots,
-  description: 'Climb through the gatehouse, descend to the wheat fields and dodge wagons on the way home.',
+  description: 'Duck under trebuchet fire, storm the castle gates and race through a stained-glass arcade.',
   pads: [
     [58, 4.4], [310, -3.9], [503, -4.4], [784, 4.1], [956, -3],
     [1104, 4.4], [1346, 3.9], [1558, -4], [1722, 4.6],
