@@ -117,7 +117,7 @@ export function* quarrySteps(track, ground, software) {
       const color = new T.Color(random() < 0.46 ? 0xc7a88a : 0x967c6e).multiplyScalar(0.37 + 0.92 * random())
       pieces.push({ origin, hit, rest, r, h, w, start, flight, bounce, yaw, spin, color })
     }
-    sites.set(station, { row, pieces, center: track.sample(station) })
+    sites.set(station, { row, pieces, side, center: track.sample(station) })
   }
   return sites
 }

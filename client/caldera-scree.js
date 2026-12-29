@@ -6,7 +6,7 @@ const tau = PI * 2
 
 // The talus fan sprawls away from the wall. A few tilted strata break
 // off in large slabs. Smaller, brighter chips collect at their lower toes.
-export function* rockfall(batch, track, road, ground) {
+export function* rockfall(batch, track, road, ground, quarries = []) {
   function shard(x, z, r, angle, plate, rand, cinder = false) {
     if (inBrine(x, z)) return
     const { d, near } = road(x, z)
@@ -118,6 +118,21 @@ export function* rockfall(batch, track, road, ground) {
         z = p.z + sin(theta) * u + cos(theta) * v
       const size = i < 5 ? 1.28 + 2.5 * rand() : 0.14 + rand() ** 1.48 * 1.35
       shard(x, z, size, theta + 0.83 * (rand() - 0.5), i < 5, rand)
+    }
+  }
+  // Keep the broken ledges on the graded shelf under each charge.
+  // A broad scatter here would leave slabs overhanging the deep wash.
+  for (const [station, { row, side }] of quarries) {
+    const random = randomSource(44133 + station)
+    for (const drill of row) {
+      yield
+      for (let i = 0; i < 11; i++) {
+        const x = i === 0 ? drill.x : drill.x - 5.8 * random()
+        const s = drill.s + (random() - 0.5) * 5.3
+        const p = track.sample(s, side * x)
+        const radius = i === 0 ? 1.72 + random() * 0.65 : 0.21 + 0.86 * random() ** 2
+        shard(p.x, p.z, radius, p.heading + 0.43 * (random() - 0.5), i === 0, random)
+      }
     }
   }
   // Spalls collect in the channels between ledges. Keep the springs

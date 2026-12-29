@@ -790,7 +790,7 @@ function stoneSpan(batch, track, mesa, s, skew, scale) {
 // Leave the two timber galleries a clear footprint. Generate any rejected
 // clumps into a scratch batch so their seeded choices still advance, keeping
 // the rest of the valley identical when a stand moves.
-function* shoulders(batch, road, ground, track) {
+function* shoulders(batch, road, ground, track, quarries) {
   const margin = 2.4 // allow for the crown radius of a shrub or a slab
   const halfLength = 6.23 + margin,
     halfDepth = 1.57 + margin
@@ -799,7 +799,12 @@ function* shoulders(batch, road, ground, track) {
     return { x: p.x, z: p.z, u: cos(p.heading), v: sin(p.heading) }
   })
   const rejected = new Batch()
+  const drills = [...quarries.values()].flatMap(site => site.row.map(hole => hole.p))
   const scatter = (label, x, z) => {
+    // The working shelves are bare rock. Keep scrub silhouettes out of
+    // the powder front while preserving the established rock scatter.
+    if (label === 'brush' || label === 'timber')
+      for (const p of drills) if ((p.x - x) ** 2 + (p.z - z) ** 2 < 6.2 ** 2) return rejected
     for (const p of plots) {
       const dx = x - p.x,
         dz = z - p.z
@@ -809,7 +814,7 @@ function* shoulders(batch, road, ground, track) {
   }
   yield* addScrub(scatter, road, ground, track)
   yield
-  yield* rockfall(scatter, track, road, ground)
+  yield* rockfall(scatter, track, road, ground, quarries)
 }
 
 function* addScrub(batch, road, ground, track) {
@@ -967,7 +972,7 @@ export function* addCalderaSteps(group, track, software) {
   yield
   stoneSpan(batch, track, mesa, 1522, -0.14, 1)
   yield
-  yield* shoulders(batch, road, ground, track)
+  yield* shoulders(batch, road, ground, track, group.userData.quarries)
   yield
   evaporationPonds(batch)
   yield
