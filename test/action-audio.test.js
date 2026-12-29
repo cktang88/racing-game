@@ -1,0 +1,99 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { actionAudio } from '../client/action-audio.js'
+import { cues } from '../client/course-cues.js'
+import { TRACKS } from '../shared/track.js'
+
+function fixture(track) {
+  let tails = 0
+  const events = []
+  const me = { id: 'driver', s: 0 }
+  const race = { track }
+  const audio = actionAudio(
+    (...args) => events.push(args),
+    () => tails++
+  )
+  function tick(s, time, calm = false) {
+    me.s = s
+    race.time = time
+    audio(me, race, calm)
+    return events.splice(0)
+  }
+  return { tick, audio, race, me, stops: () => tails }
+}
+
+test('every course encounter has bounded stereo effects on both laps', () => {
+  for (const [id, list] of Object.entries(cues)) {
+    for (const [kind, trigger] of list) {
+      const { tick } = fixture(id)
+      let previous
+      for (let lap = 0; lap < 2; lap++) {
+        const mix = []
+        for (let f = -120; f < 180; f++) {
+          const sounds = tick(lap * TRACKS[id].length + trigger + (f * 40) / 60, 20 + lap * 100 + f / 60)
+          for (const [type, from, to, seconds, level, delay, pan, attack = 0.008] of sounds) {
+            assert.ok(['sine', 'triangle', 'noise'].includes(type))
+            assert.ok(from > 0 && to > 0 && from < 9000 && to < 9000)
+            assert.ok(seconds > attack && seconds < 2)
+            assert.ok(level > 0 && level < 0.6)
+            assert.ok(delay >= 0 && delay < 0.1)
+            assert.ok(Math.abs(pan) <= 1)
+          }
+          mix.push(...sounds)
+        }
+        assert.ok(mix.length >= 1, kind)
+        if (previous) assert.equal(mix.length, previous.length, kind)
+        previous = mix
+      }
+    }
+  }
+})
+
+test('a passing shell whistles across the car, then the breach falls while the driver brakes', () => {
+  const { tick } = fixture('vale')
+  const notes = []
+  for (let f = 0; f < 180; f++) {
+    const t = f / 60
+    for (const args of tick(884, 10 + t)) notes.push({ t, args })
+  }
+  const whistles = notes.filter(({ args }) => args[0] === 'sine' && args[1] > 800)
+  assert.equal(whistles.length, 2)
+  assert.ok(whistles[0].args[6] < 0 && whistles[1].args[6] > 0)
+  const boom = notes.find(({ args }) => args[2] === 32)
+  assert.ok(Math.abs(boom.t - 1.5) < 0.02)
+  assert.ok(notes.some(({ t, args }) => t > 2.5 && args[0] === 'noise'))
+})
+
+test('harbour reports follow all four flashes on the scenery clock', () => {
+  const { tick } = fixture('nami')
+  const reports = []
+  for (let f = 0; f < 180; f++) {
+    const age = f / 60
+    if (tick(42 + 40 * age, 1 + age).some(([type]) => type === 'sine')) reports.push(age)
+  }
+  assert.equal(reports.length, 4)
+  for (const [n, t] of [0.43, 0.86, 1.48, 2.12].entries()) assert.ok(Math.abs(reports[n] - t) < 0.02)
+})
+
+test('a seek, pause, camera switch, replay or reduced motion never dumps missed beats', () => {
+  const { tick, audio, me, race, stops } = fixture('caldera')
+  assert.deepEqual(tick(580, 1), [])
+  assert.ok(tick(588, 1.2).length)
+  assert.deepEqual(tick(588, 1.2), [])
+  assert.deepEqual(tick(583, 1.1), [])
+  assert.deepEqual(tick(588, 1.2), [])
+  assert.deepEqual(tick(1210, 2), [])
+  me.id = 'other'
+  assert.deepEqual(tick(1217, 2.18), [])
+  assert.deepEqual(tick(1228, 2.5, true), [])
+  race.replay = true
+  assert.deepEqual(tick(1229, 2.56), [])
+  assert.deepEqual(tick(1252, 3.05), [])
+  race.replay = false
+  assert.deepEqual(tick(1252, 3.06), [])
+  audio(null)
+  const count = stops()
+  assert.ok(count >= 4)
+  audio(null)
+  assert.equal(stops(), count)
+})

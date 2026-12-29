@@ -1,4 +1,5 @@
 import { TUNE } from '../shared/tuning.js'
+import { actionAudio } from './action-audio.js'
 import { cueBank } from './cue-bank.js'
 import { contactAudio } from './impact-audio.js'
 import { createSoundstage } from './soundstage.js'
@@ -59,11 +60,16 @@ export function createAudio() {
     return { input: osc, output: osc }
   }
 
-  function voice(type) {
+  function voice(type, pan) {
     const { input, output } = source(type)
     const gain = ctx.createGain()
     gain.gain.value = 0
-    output.connect(gain).connect(master)
+    output.connect(gain)
+    if (pan && ctx.createStereoPanner) {
+      const node = ctx.createStereoPanner()
+      node.pan.value = pan
+      gain.connect(node).connect(master)
+    } else gain.connect(master)
     return { input, output, level: gain.gain, pitch: output.frequency }
   }
 
@@ -98,17 +104,33 @@ export function createAudio() {
     return ctx
   }
 
-  function tone(type, from, to, duration, level, after = 0) {
-    const { input, pitch, level: gain } = voice(type)
+  function tone(type, from, to, duration, level, after = 0, pan = 0, attack = 0.008) {
+    const { input, pitch, level: gain } = voice(type, pan)
     const now = ctx.currentTime + after
     pitch.setValueAtTime(from, now)
     pitch.exponentialRampToValueAtTime(to, now + duration)
     gain.setValueAtTime(0, now)
-    gain.linearRampToValueAtTime(level, now + 0.008)
+    gain.linearRampToValueAtTime(level, now + attack)
     gain.exponentialRampToValueAtTime(0.0001, now + duration)
     input.start(now)
     input.stop(now + duration)
+    return input
   }
+
+  // Cut only the scenery tails on a camera change or seek. Do not silence
+  // the engine, countdown or a pickup that shares the same audio clock.
+  const tails = new Set()
+  const action = actionAudio(
+    (...args) => {
+      const source = tone(...args)
+      tails.add(source)
+      source.onended = () => tails.delete(source)
+    },
+    () => {
+      for (const source of tails) source.stop()
+      tails.clear()
+    }
+  )
 
   function play(event, detail) {
     if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
@@ -269,11 +291,13 @@ export function createAudio() {
   function update(me, race, now) {
     if (!ctx || ctx.state !== 'running' || muted || document.hidden || level === 0) return
     if (!stage) warmStage()
+    action(me, race, calm)
     contacts.update(me.v, me.scrape)
     if (stage.update(me, race, now, calm)) play('boost')
   }
 
   function stop() {
+    action(null)
     contacts?.stop()
     stage?.stop()
   }
@@ -285,6 +309,7 @@ export function createAudio() {
     update,
     stop,
     mute(value, effectsLevel = 0.88, reducedMotion = false) {
+      if (reducedMotion) action(null)
       calm = reducedMotion
       level = effectsLevel
       muted = value

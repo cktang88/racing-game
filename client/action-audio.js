@@ -1,0 +1,108 @@
+import { trackFor } from '../shared/track.js'
+import { cues, cueClock } from './course-cues.js'
+import { sceneTime } from './scene-time.js'
+
+// Ages in scenery seconds. Wait for each fall of stone as the race advances,
+// rather than queuing a fixed volley on the audio clock through slow motion.
+const beats = {
+  breach: [-0.84, -0.39, 0, 0.17, 0.42, 0.82, 1.19],
+  blast: [0, 0.17, 0.51, 1.02],
+  slide: [0.15, 0.86, 1.67, 1.91, 2.23, 2.51],
+  // The bridge and quay fireworks share four flash times in harbour-show.
+  shells: [0.43, 0.86, 1.48, 2.12],
+  foundry: [0.09, 0.25, 0.47, 1.19],
+  surf: [0.32, 0.74, 1.18, 1.72],
+  spill: [0.32, 0.74, 1.18, 1.72],
+  steam: [0.12, 0.54, 1.16],
+  petals: [1.3],
+  condors: [1.15, 1.51],
+  gulls: [0.98, 1.25, 1.59],
+  starlings: [1.1, 1.29, 1.53, 1.71]
+}
+
+function strike(tone, kind, n, side, site) {
+  const pan = side * 0.55
+  const bend = 1 + 0.07 * Math.sin(site * 7 + n * 2)
+  if (kind === 'breach' && n < 2) {
+    // Wind rush leads the falling whistle across the cockpit.
+    const from = n ? 0.12 : -0.7
+    tone('noise', 1900, 440, 0.72, 0.31, 0, side * from, 0.13)
+    tone('sine', (n ? 990 : 1620) * bend, n ? 355 : 830, 0.54, n ? 0.061 : 0.033, 0, side * from, 0.1)
+  } else if (kind === 'blast' || kind === 'breach' || kind === 'slide') {
+    if (kind === 'slide' && n < 2) {
+      tone('noise', 630, 140, 1.25, 0.46, 0, pan, 0.18)
+    } else if (n === (kind === 'blast' ? 0 : 2)) {
+      tone('noise', 2870 * bend, 93, 0.82, 0.57, 0, pan)
+      tone('sine', 128 * bend, 32, 1.19, 0.32, 0.012, pan * 0.4)
+      tone('noise', 408, 71, 1.42, 0.54, 0.03, pan, 0.09)
+    } else {
+      // Stagger the low knock, chips and gravel off the wall.
+      tone('triangle', 147 * bend, 55, 0.33, 0.14, 0, pan)
+      tone('noise', 1530 * bend, 270, 0.51, 0.41, 0, pan)
+      tone('noise', 3950 * bend, 1310, 0.12, 0.21, 0.063, pan * 0.7)
+    }
+  } else if (kind === 'shells') {
+    const bank = n % 2 ? -pan : pan
+    tone('noise', 2580, 137, 0.43, 0.32, 0, bank)
+    tone('sine', 111 * bend, 42, 0.6, 0.18, 0.012, bank)
+    tone('noise', 5120, 1400, 0.24, 0.12, 0.081, bank)
+  } else if (kind === 'foundry') {
+    tone('noise', 4900 * bend, 990, 0.62, 0.21, 0, pan, 0.036)
+    tone('triangle', 811 * bend, 345, 0.12, 0.057, 0, pan)
+  } else if (kind === 'steam') {
+    tone('noise', 6900 * bend, 1760, 1.24, 0.3, 0, pan, 0.095)
+    tone('noise', 1410, 430, 1.13, 0.23, 0, pan, 0.14)
+  } else if (kind === 'surf' || kind === 'spill') {
+    tone('noise', (n < 2 ? 980 : 640) * bend, 114, 1.37, kind === 'surf' ? 0.5 : 0.35, 0, pan, 0.21)
+    tone('noise', 3350 * bend, 1300, 0.98, 0.16, 0.04, pan, 0.17)
+  } else {
+    // Brief pressure beats and feather flutter. Leave the engine in front.
+    const hz = kind === 'condors' ? 650 : kind === 'petals' ? 3400 : 2060
+    tone('noise', hz * bend, hz * 0.26, 0.58, kind === 'condors' ? 0.35 : 0.17, 0, pan * (1 - n * 0.8), 0.058)
+  }
+}
+
+export function actionAudio(tone, silence) {
+  let track, clock, driver, previous, last, lap, high
+  return (me, race, calm) => {
+    if (!me || !race?.time || calm || race.replay) {
+      if (track) silence()
+      track = null
+      return
+    }
+    const next = trackFor(race.track)
+    const time = sceneTime(race, 0, 0)
+    const s = next.local(me.s)
+    const currentLap = Math.floor(me.s / next.length)
+    const fresh = next !== track || me.id !== driver || currentLap !== lap
+    const reset = fresh || time < previous || time - previous > 0.5 || Math.abs(s - last) > 55
+    const list = cues[next.id]
+    if (reset) {
+      if (track) silence()
+      if (fresh) high = new Float64Array(list.length).fill(-Infinity)
+      track = next
+      driver = me.id
+      lap = currentLap
+      clock = cueClock(track)
+    }
+    previous = time
+    last = s
+    const ages = clock(me, time)
+    for (let i = 0; i < list.length; i++) {
+      const age = ages[i]
+      // Keep the furthest heard position through network corrections.
+      if (age <= high[i]) continue
+      const cue = list[i]
+      const times = beats[cue[0]]
+      if (!reset && times && age >= times[0] && high[i] < times.at(-1)) {
+        // Catch at most one beat per site on a late frame.
+        for (let n = times.length - 1; n >= 0 && times[n] > high[i]; n--) {
+          if (age < times[n]) continue
+          if (age - times[n] < 0.18) strike(tone, cue[0], n, cue[3], i)
+          break
+        }
+      }
+      high[i] = age
+    }
+  }
+}
