@@ -153,8 +153,7 @@ const groups = {
   'Star carp': 'Promenade'
 }
 
-export function shipyard(group) {
-  const sheets = harborMaps()
+export function shipyard(group, sheets = harborMaps()) {
   // The merged meshes run for hundreds of metres. Cull contiguous groups
   // of complete triangles, reusing the deck's in-place index compaction.
   // Keep captures from non-perspective probes on the full city.
@@ -363,16 +362,16 @@ export function shipyard(group) {
       if (rig) {
         mesh.geometry.applyMatrix4(rig.pose)
         animated.push({ mesh, move: rig.animate })
-      } else if (n > 1200) {
+      } else if (n > 640) {
         const ends = []
         let start = 0
         for (const end of [...b.breaks, n]) {
-          for (let i = start + 360; i < end; i += 360) ends.push(i)
+          for (let i = start + 144; i < end; i += 144) ends.push(i)
           ends.push(end)
           start = end
         }
         const visibility = near.has(name) ? visible : skyline
-        visibility.register(mesh, ends)
+        yield* visibility.registerSteps(mesh, ends)
       }
     }
     buckets.clear()
