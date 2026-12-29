@@ -116,11 +116,28 @@ const props = {
   ]
 }
 
+// Retractable work gates. Local race time, including after a replay seek,
+// determines their position. Even fully extended one half stays open.
+const gates = {
+  nami: [[2280, -1, 5.8]],
+  delta: [[2010, 1, 7.2], [4970, -1, 6.4]]
+}
+export function moveGates(obstacles, time) {
+  for (const p of obstacles) {
+    if (p.period) p.x = p.side * (3.95 + 3.35 * Math.cos(2 * Math.PI * time / p.period))
+  }
+}
+
 export function makeObstacles(track) {
-  return props[track.id].map(([type, s, x, route = 0], id) => {
+  const obstacles = props[track.id].map(([type, s, x, route = 0], id) => {
     const [radius, height] = sizes[type]
     return { id, type, s, x, route, radius, height, cooldown: 0 }
   })
+  for (const [s, side, period] of gates[track.id] || []) {
+    const [radius, height] = sizes.break
+    obstacles.push({ id: obstacles.length, type: 'break', s, x: side * 7.3, route: 0, radius, height, cooldown: 0, side, period })
+  }
+  return obstacles
 }
 
 const cutLimits = { left: CAR_WIDTH / 2 - CUT_WIDTH, right: CUT_WIDTH - CAR_WIDTH / 2 }

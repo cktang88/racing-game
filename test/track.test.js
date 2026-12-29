@@ -5,7 +5,7 @@ const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
 
 test('track keys from untrusted clients select only playable circuits', () => {
   for (const key of ['constructor', '__proto__', null, 'no', {}]) assert.equal(trackFor(key), TRACKS.lido)
-  assert.equal(new Set(Object.values(TRACKS).map(t => t.length)).size, 3)
+  assert.equal(new Set(Object.values(TRACKS).map(t => t.length)).size, 5)
 })
 
 for (const track of Object.values(TRACKS)) {

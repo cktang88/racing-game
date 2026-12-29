@@ -1,6 +1,6 @@
 import { cooldownMask, restoreCooldowns } from '../shared/cooldowns.js'
 import { carContact, EDGE } from '../shared/contacts.js'
-import { limitsAt } from '../shared/course.js'
+import { limitsAt, moveGates } from '../shared/course.js'
 import { carFlags, carValues } from '../shared/snapshot.js'
 import { ITEMS } from '../shared/items.js'
 import { CUT_CENTER, trackFor } from '../shared/track.js'
@@ -298,6 +298,7 @@ export function raceFilm(grid) {
     const a = left.page,
       b = right.page
     race.time = time
+    moveGates(race.obstacles, time)
     race.gridTicks = Math.round(time * 60)
     // Switch the classification as a unit as soon as a car crosses. Two
     // drivers can finish a few milliseconds apart inside one 50 ms sample.

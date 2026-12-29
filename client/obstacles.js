@@ -268,9 +268,32 @@ export function makeProps(group, track, obstacles) {
   const plane = new T.PlaneGeometry().rotateX(-Math.PI / 2)
   const models = buildModels()
   const position = sightLines(track)
+  // Amber guide lights delineate the sweep. A pair of lamps rides on
+  // the slats so the lateral motion reads against both sea and wet road.
+  const lights = new T.MeshBasicMaterial({ color: new T.Color(3.8, 1.3, 0.04) })
+  const bulb = new T.SphereGeometry(0.086, 8, 6)
   const slots = obstacles.map(prop => {
     const shade = (shadows[prop.type] ||= makeOcclusion(prop.type))
     const slot = place(prop, track, models, surfaces.material, plane, shade)
+    if (prop.period) {
+      const start = track.sample(prop.s)
+      const guide = new T.Group()
+      guide.position.set(start.x, start.y + 0.05, start.z)
+      guide.rotation.copy(slot.root.rotation)
+      for (let i = 0; i < 9; i++) {
+        const dot = new T.Mesh(bulb, lights)
+        dot.position.set(prop.side * (0.5 + i * 0.97), 0, 0.54)
+        dot.scale.set(1.8, 0.38, 0.8)
+        guide.add(dot)
+      }
+      group.add(guide)
+      slot.guide = guide
+      for (const side of [-1, 1]) {
+        const beacon = new T.Mesh(bulb, lights)
+        beacon.position.set(side * 0.94, 1.15 - slot.model.pivot, 0.07)
+        slot.main.add(beacon)
+      }
+    }
     slot.main.name = prop.type
     group.add(slot.root)
     return slot
@@ -289,7 +312,13 @@ export function makeProps(group, track, obstacles) {
     for (let i = 0; i < slots.length; i++) {
       const slot = slots[i],
         p = obstacles[i]
+      if (slot.guide && slot.age < 0) {
+        const q = track.sample(p.s, p.x)
+        slot.root.position.set(q.x, q.y + 0.012, q.z)
+        slot.root.updateMatrix()
+      }
       const d = eye.distanceToSquared(slot.root.position)
+      if (slot.guide) slot.guide.visible = d < 130 ** 2 && !p.cooldown
       const gone = p.cooldown > 0
       if (p.type === 'tire') {
         const touching =
@@ -333,6 +362,7 @@ export function makeProps(group, track, obstacles) {
   function dispose() {
     for (const slot of slots) {
       for (const part of slot.parts) part.faded?.dispose()
+      slot.guide?.removeFromParent()
       slot.root.removeFromParent()
     }
     for (const m of Object.values(models)) {
@@ -345,6 +375,8 @@ export function makeProps(group, track, obstacles) {
       shade.map.dispose()
       shade.dispose()
     }
+    bulb.dispose()
+    lights.dispose()
     plane.dispose()
   }
   return { update, impact, reset, dispose }

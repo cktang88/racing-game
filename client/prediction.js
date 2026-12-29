@@ -1,7 +1,7 @@
 import { rivalPace } from '../shared/rivals.js'
 import { DT, predictCar, recoveryFactors } from '../shared/sim.js'
 import { trackFor } from '../shared/track.js'
-import { advanceAlong, limitsAt } from '../shared/course.js'
+import { advanceAlong, limitsAt, moveGates } from '../shared/course.js'
 import { resolveCars, carOverlap, EDGE } from '../shared/contacts.js'
 import { predictProjectiles } from '../shared/items.js'
 import { applySnapshot } from '../shared/snapshot.js'
@@ -201,7 +201,7 @@ export function racePrediction() {
 
     if (moving) {
       // Clearable props belong to this forecast only.
-      // Across a forecast a prop cannot move. Even at 115 m/s and the
+      // Gate motion is lateral only. Even at 115 m/s and the
       // shortest shortcut rate, a car covers less than 44 stations. Filter
       // once, keeping a margin for overhangs, slope and contact displacement.
       // Include every lane, since a car might cross a fork in the horizon.
@@ -229,6 +229,7 @@ export function racePrediction() {
         const ago = Math.max(0, lead - t - step - DT / 2)
         const when = now - ago - Math.min(ago, travel)
         while (index + 1 < count && samples[(index + 1) % capacity].time <= when + 1e-6) index++
+        moveGates(candidates, frame.ticks * DT + t + step)
         const local = samples[index % capacity]
         recoveryFactors(cars, factors)
         for (let i = 0; i < cars.length; i++) {
@@ -271,6 +272,7 @@ export function racePrediction() {
       }
       preserveContacts(cars, past, track)
     }
+    moveGates(obstacles, Math.max(0, frame.ticks * DT + (moving ? lead : 0)))
     race.projectiles = predictProjectiles(frame, cars, moving ? lead : 0, track)
     return displayed
   }

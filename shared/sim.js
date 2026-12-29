@@ -8,7 +8,7 @@ import { RAMP_RUB_TIME, stepHeight } from './launch.js'
 import { cornerLimit, steeringDemand, traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
 import { RAIL_HEIGHT, resolveCars } from './contacts.js'
-import { limitsAt, onBoundary, makeObstacles, contactCourse, advanceAlong, routeGuide } from './course.js'
+import { limitsAt, onBoundary, moveGates, makeObstacles, contactCourse, advanceAlong, routeGuide } from './course.js'
 import { modelFor, powerFor, recordEvent as emit, surroundings, drivingTrait } from './powers.js'
 import { makePickups, collect, advanceItems, useItems } from './items.js'
 
@@ -356,7 +356,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const accelerationScale = 1 + 0.15 * recovery
   const cruise = setup.cruise + (input.gas ? TUNE.push : 0) + bonus - scrub
   const pace = car.bot ? clamp(input.pace ?? 1, 0, 1) : 1
-  const grip = bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
+  const grip = bog ? (track.surface === 'sand' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
   const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? (setup.overdrive ?? TUNE.overdrive) : 0) : 0
   // Grinding sheds momentum faster than a brush. Only part of boost
   // reaches the road until the driver steers clear of the rail.
@@ -412,6 +412,7 @@ export function stepRace(race, inputs = {}, dt = DT) {
   for (const p of race.pickups) p.cooldown = decay(p.cooldown, dt)
   const { cars, obstacles } = race
   for (const p of obstacles) p.cooldown = decay(p.cooldown, dt)
+  moveGates(obstacles, race.time)
   const track = trackFor(race.track)
   const END = track.length * lapsFor(track)
   const notify = (car, event) => {
