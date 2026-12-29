@@ -53,14 +53,25 @@ function contours(track) {
         if (dx * dx + dz * dz > 2304) continue
         const d = Math.sqrt(dx * dx + dz * dz) - p.width
         shadow = max(shadow, saturate(1 - (d + 2) / 12) * (p.high ? 0.38 : 1))
-        if (p.high) continue
+        if (p.high) {
+          // Leave the crossing open even above a spire of exposed rock.
+          ceiling = min(ceiling, p.y - 8.5 + max(0, d - 5) * 2.4)
+          continue
+        }
         if (d < nearest) {
           nearest = d
           grade = p.y
           bank = dx * p.rightX + dz * p.rightZ > 0 ? p.bank : 0
         }
+        // The wide planting terrace follows the outer edge of the
+        // lower bend. The inner edge backs onto the summit switchback.
+        // Carrying the terrace across both decks cut the rock away
+        // under the higher road and stretched its soil down the cliff.
+        const outer = dx * p.rightX + dz * p.rightZ > 0
+        const shelf = outer ? max(bench, 10 * p.bank) : 0
         const run = max(0, d - 7)
-        ceiling = min(ceiling, p.y - 2.8 + run * 0.24 + max(0, run - bench) * 1.96)
+        const rise = 1.96 + (outer ? 0 : 1.52 * grove)
+        ceiling = min(ceiling, p.y - 2.8 + run * 0.24 + max(0, run - shelf) * rise)
       }
     return { ceiling, nearest, grade, shadow, bank }
   }
@@ -69,6 +80,8 @@ function contours(track) {
 const crags = [
   [296, -212, 205, 73, 76],
   [357, -175, 184, 69, 67],
+  [213, -194, 142, 97, 129],
+  [375, -237, 89, 129, 93],
   [-334, 179, 87, 97, 92],
   [-346, -178, 104, 111, 105],
   [-136, 90, 76, 94, 153],
@@ -128,9 +141,9 @@ function relief(x, z, field) {
   // the sun's horizontal frame so both flanks still enclose the grove,
   // leaving room for tree crowns on the valley floor.
   const reach = (x - 232) * west + (z + 332) * north
-  if (reach > 60) {
+  if (reach > 6) {
     const cross = abs((z + 332) * west - (x - 232) * north + 12 * field(0.009 * u, 0.006 * v))
-    const valley = T.MathUtils.smoothstep(reach, 60, 114) * (1 - T.MathUtils.smoothstep(cross, 40, 151))
+    const valley = T.MathUtils.smoothstep(reach, 6, 36) * (1 - T.MathUtils.smoothstep(cross, 40, 151))
     const bed = 11 + reach * 0.081 + block * 6 + 2 * detail + 0.0028 * cross * cross
     h += min(0, bed - h) * valley
   }
@@ -171,8 +184,8 @@ function* massif(group, rock, contour, software, visibility, coast) {
       const index = j * size + i
       const base = relief(x, z, field)
       const { ceiling, nearest, grade, shadow, bank } = contour(x, z)
-      const influence = saturate((36 - nearest) / 32)
-      const reliefY = base + max(0, grade - 4 - base) * influence * influence
+      const influence = saturate((37 - nearest) / 30)
+      const reliefY = base + max(0, grade - 4 - base) * influence * influence * (3 - 2 * influence)
       heights[index] = min(ceiling, coast(x, z, reliefY, nearest, grade))
       if (bank) {
         // A raised, irregular bed on the uphill side of Fir Hollow

@@ -57,6 +57,12 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
         }
       }
     }
+    // The shoulder above the redwood entrance used to be a curtain of
+    // dirt 50 m deep, visible even from the opposite side of the valley.
+    for (let s = 1210; s <= 1350; s += 2) {
+      const shoulder = track.sample(s, -15)
+      assert.ok(ground(shoulder.x, shoulder.z) > shoulder.y - 6, 'rock supports switchback at ' + s)
+    }
     for (let s = 530; s < 812; s += 2) {
       const bank = track.sample(s, -24)
       assert.ok(Math.abs(ground(bank.x, bank.z) - bank.y) < 5, 'planting bench at ' + s)
