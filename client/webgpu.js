@@ -369,12 +369,20 @@ export async function createGPU(canvas) {
     sun,
     quality = 1
 
+  // Node graphs are material state. Revisit changes, and keep per-object
+  // shader replacements (sky, shields and outlets) outside this cache.
+  const prepared = new WeakMap()
   function prepare(object) {
     if (object.isDirectionalLight && object.castShadow) {
       sun = object
       sun.shadow.filterNode = sunVisibility
     }
     const mat = object.material
+    if (!mat || Array.isArray(mat)) return
+    if (!mat.isShaderMaterial) {
+      if (prepared.get(mat) === mat.version) return
+      prepared.set(mat, mat.version)
+    }
     // BumpMapNode defaults differential samples to UV0, the trim lookup.
     // Keep wheel relief on the rotor and sidewall atlas instead.
     if (mat?.bumpMap?.channel === 1 && !mat.normalNode)

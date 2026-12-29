@@ -13,7 +13,30 @@ export function advanceBuild(steps) {
   const until = performance.now() + 6
   const scheduling = globalThis.navigator?.scheduling
   do {
-    if (steps.next().done) return true
+    const step = steps.next()
+    if (step.done) return true
+    if (step.value === endFrame) return false
   } while (performance.now() < until && !scheduling?.isInputPending?.())
   return false
+}
+
+// GPU uploads enqueue work much faster than it runs. Let the browser present
+// even when command submission alone hasn't exhausted the CPU budget.
+export const endFrame = Symbol('endFrame')
+
+// Walk even hidden objects, in Three's traversal order. Builders must not
+// reparent children in the visitor.
+export function* visitSteps(root, visit) {
+  const stack = [root]
+  let remaining = 96
+  while (stack.length) {
+    const object = stack.pop()
+    visit(object)
+    const children = object.children
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i])
+    if (!--remaining) {
+      remaining = 96
+      yield
+    }
+  }
 }

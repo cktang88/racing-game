@@ -5,7 +5,7 @@ import { addLandmarkSteps } from './spire-landmarks.js'
 import { addSpireSteps } from './spire.js'
 import { addDeltaSteps } from './delta.js'
 import { courseKit } from './course-kit.js'
-import { finishBuild } from './build-steps.js'
+import { finishBuild, visitSteps } from './build-steps.js'
 import * as T from 'three'
 import { addFanSteps } from './trackside.js'
 import { filterShadow } from './tent-shadow.js'
@@ -48,11 +48,12 @@ export function setEnvironment(scene, group, map = group.probe ?? group.environm
 
 // A room owns exactly one circuit at a time. Lifetime includes the lobby
 // and rematches. All geometry and generated maps are owned by this stage.
-function unload(group) {
+function* unload(group) {
+  group.removeFromParent()
   group.courseStream?.close()
   group.promoteSky = undefined
   const assets = new Set([group.environment, group.probe, group.horizon])
-  group.traverse(obj => {
+  yield* visitSteps(group, obj => {
     if (obj.isInstancedMesh) assets.add(obj)
     if (obj.geometry) assets.add(obj.geometry)
     const list = Array.isArray(obj.material) ? obj.material : [obj.material]
@@ -63,15 +64,19 @@ function unload(group) {
       for (const u of Object.values(mat.uniforms ?? {})) if (u?.value?.isTexture) assets.add(u.value)
     }
   })
-  group.removeFromParent()
-  for (const value of assets) value?.dispose?.()
+  let n = 0
+  for (const value of assets) {
+    value?.dispose?.()
+    if (++n % 32 === 0) yield
+  }
 }
 
 // Light placement and fog are tied to each sky's horizon. Reuse the same
 // light objects across selections so the WebGPU deferred passes stay valid.
 export function createStage(scene, skyLight, sun, software) {
   let compactSky = software
-  let active,
+  let retiring,
+    active,
     group,
     time,
     animate,
@@ -85,7 +90,17 @@ export function createStage(scene, skyLight, sun, software) {
   const direction = new T.Vector3()
   function* build(track) {
     if (active === track) return
-    if (group) unload(group)
+    // A new selection may replace a suspended builder. Detach immediately
+    // and finish the same cleanup before starting another circuit.
+    if (group) {
+      retiring = unload(group)
+      active = group = null
+      scene.environment = null
+    }
+    if (retiring) {
+      while (!retiring.next().done) yield
+      retiring = null
+    }
     waiting = false
     active = track
     const night = track.id === 'nami',
@@ -119,7 +134,7 @@ export function createStage(scene, skyLight, sun, software) {
     time = yield* buildCourseSteps(group, software, track)
     yield
     weather = night ? wetWeather(group, track, software) : null
-    if(night) yield
+    if (night) yield
     reflections = night ? wetReflections(group, track, software) : null
     yield
     if (track.id === 'delta') animate = yield* addDeltaSteps(group, track, software)
@@ -148,7 +163,7 @@ export function createStage(scene, skyLight, sun, software) {
       scene.fog.density = group.fog.density
     } else scene.fog = group.fog
     const filtered = new Set()
-    group.traverse(o => {
+    yield* visitSteps(group, o => {
       if (o.receiveShadow) filterShadow(o.material)
       // The CPU renderer emulates anisotropic fetches by hand. Keep the
       // normal mip chain and bilinear taps there. Real GPUs retain the

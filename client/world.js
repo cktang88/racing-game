@@ -1,3 +1,4 @@
+import { gridWarmer } from './warm-grid.js'
 import { advanceBuild, finishBuild } from './build-steps.js'
 import { shieldFactory } from './shield.js'
 import { alignToRoad } from './road-pose.js'
@@ -84,6 +85,7 @@ export function createWorld(canvas, gpu, incremental = false) {
   const renderer =
     gpu?.renderer || new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   const gl = gpu ? null : renderer.getContext()
+  const warmGrid = gridWarmer(renderer)
   const info = gl?.getExtension('WEBGL_debug_renderer_info')
   const software =
     !!info && /SwiftShader|llvmpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
@@ -135,9 +137,9 @@ export function createWorld(canvas, gpu, incremental = false) {
       if (!advanceBuild(building)) return false
     } else finishBuild(building)
     building = null
-    if (incremental && gl) menuUploads = warmGrid()
+    if (incremental && gl) menuUploads = warmGrid(scene)
     invalid = true
-    return true
+    return !incremental
   }
   const game = new T.Group()
   scene.add(game)
@@ -169,6 +171,7 @@ export function createWorld(canvas, gpu, incremental = false) {
     invalid = true,
     lastEdit,
     lastMap
+  let bufferWidth, bufferHeight, bufferRatio
   function resize() {
     invalid = true
     const w = innerWidth,
@@ -181,8 +184,13 @@ export function createWorld(canvas, gpu, incremental = false) {
       software && !driving
         ? 1
         : Math.max(scale, Math.min(1, Math.sqrt(MIN_SCENE_PIXELS / Math.max(1, w * h)) / ideal))
-    renderer.setPixelRatio(ideal * factor)
-    renderer.setSize(w, h, false)
+    // Updating the ratio separately also reallocates the old canvas size.
+    const ratio = ideal * factor
+    if (w === bufferWidth && h === bufferHeight && ratio === bufferRatio) return
+    renderer.setDrawingBufferSize(w, h, ratio)
+    bufferWidth = w
+    bufferHeight = h
+    bufferRatio = ratio
   }
   resize()
   window.addEventListener('resize', resize)
@@ -337,29 +345,11 @@ export function createWorld(canvas, gpu, incremental = false) {
     generation++
     details = 0
     compiling = null
-    uploads = gl && wait ? warmGrid() : null
+    uploads = gl && wait ? warmGrid(scene) : null
     assembling = assemble(race, id, generation)
     if (!wait) {
       finishBuild(assembling)
       assembling = null
-    }
-  }
-  function* warmGrid() {
-    // Upload each shared image once. This includes pickups and effects
-    // outside the camera, so crossing their draw distance costs less.
-    const images = new Set()
-    scene.traverse(object => {
-      const material = object.material
-      if (!material) return
-      for (const m of Array.isArray(material) ? material : [material]) {
-        for (const map of Object.values(m)) {
-          if (map?.isTexture && !map.isRenderTargetTexture && map.image && map.image.complete !== false && map.version) images.add(map)
-        }
-      }
-    })
-    for (const map of images) {
-      renderer.initTexture(map)
-      yield
     }
   }
   function* assemble(race, id, grid) {
@@ -596,6 +586,7 @@ export function createWorld(canvas, gpu, incremental = false) {
       if (race && assembling) {
         if (!advanceBuild(assembling)) return false
         assembling = null
+        if (incremental) return false
       }
       if ((!race || race.time === 0) && stage.pending) return false
       // Keep menu uploads interruptible too. Starting a race replaces
