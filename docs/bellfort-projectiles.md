@@ -1,6 +1,6 @@
 # Bellfort projectile inspection
 
-Left shows the siege effects from `c1fb021`. Right shows the revised stone and fire at the same position and instant. Both use the game’s WebGL scene, materials and lighting. The two inspection cameras disable chase motion blur.
+Left shows the siege effects from `c1fb021`. Right shows the revised stone and fire in `bccea86` at the same position and instant. Both use the game’s WebGL scene, materials and lighting. The two inspection cameras disable chase motion blur.
 
 ![The incoming projectile and the first fragments of the wall, original on the left](racing/field/stone.jpg)
 
