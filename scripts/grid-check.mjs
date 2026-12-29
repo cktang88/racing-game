@@ -1,0 +1,48 @@
+// node scripts/grid-check.mjs [rotations per style] [track]
+import assert from 'node:assert/strict'
+import { createRace, stepRace, MODELS, DT } from '../shared/sim.js'
+import { TRACKS } from '../shared/track.js'
+import { RACE_LIMIT } from '../shared/tuning.js'
+import { driver } from './drive-inputs.mjs'
+
+const rounds = Number(process.argv[2] || 2)
+assert.ok(Number.isInteger(rounds) && rounds > 0)
+const n = MODELS.length
+for (const track of process.argv[3] ? [TRACKS[process.argv[3]]] : Object.values(TRACKS)) {
+  const rows = []
+  for (const style of ['hunter', 'keys']) {
+    for (let seed = 1; seed <= rounds; seed++) {
+      for (let rotation = 0; rotation < n; rotation++) {
+        // Every car gets every seat and that seat's driver seed. Change
+        // neighbours between blocks, retaining identical rules for all seats.
+        const players = MODELS.map((_, seat) => ({
+          id: 'p' + seat, model: MODELS[(seat * (1 + (seed - 1) % (n - 1)) + rotation) % n],
+          power: 'factory'
+        }))
+        const race = createRace(players, track.id, 'sport', 0, false)
+        assert.equal(race.cars.length, n)
+        const controls = players.map((_, seat) => driver(style, track, seed * 101 + seat))
+        const inputs = {}
+        for (let tick = 0; tick < RACE_LIMIT / DT && race.cars.some(c => !c.finish); tick++) {
+          race.cars.forEach((car, i) => { inputs[car.id] = controls[i](tick, car, race) })
+          stepRace(race, inputs)
+        }
+        for (const car of race.cars) {
+          assert.ok(car.finish && !car.bot)
+          rows.push({ style, seed, rotation, seat: car.id, model: car.model, rank: car.rank,
+            time: car.finish, gap: car.finish - Math.min(...race.cars.map(c => c.finish)), drifts: car.stats.drifts })
+        }
+      }
+    }
+  }
+  if (process.env.JSON_RESULTS) console.log(JSON.stringify({ track: track.id, rows }))
+  else {
+    console.log(track.name)
+    console.table(MODELS.map(model => {
+      const runs = rows.filter(r => r.model === model)
+      const mean = key => (runs.reduce((sum, r) => sum + r[key], 0) / runs.length).toFixed(2)
+      return { model, races: runs.length, wins: runs.filter(r => r.rank === 1).length,
+        rank: mean('rank'), seconds: mean('time'), gap: mean('gap'), drifts: mean('drifts') }
+    }))
+  }
+}
