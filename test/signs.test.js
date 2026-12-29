@@ -161,9 +161,8 @@ test('timing bridge follows each driver through the flag, a replay seek and a fr
     for (const [n, message] of [
       [1, 'LAP 02'],
       [2, 'LAP 03'],
-      [3, 'LAP 04'],
-      [4, 'FINAL LAP'],
-      [5, 'FINISH']
+      [3, 'FINAL LAP'],
+      [4, 'FINISH']
     ]) {
       for (const d of [-150, -0.01, 0, 0.02, 100]) {
         signal(9000, camera, { s: n * track.length + d })
@@ -174,14 +173,14 @@ test('timing bridge follows each driver through the flag, a replay seek and a fr
         assert.ok(count > 0 && start + count <= board.geometry.attributes.position.count)
         ranges.add(start)
         light.getColorAt(0, colour)
-        assert.equal(colour.b < 0.1, n === 4)
+        assert.equal(colour.b < 0.1, n === 3)
       }
     }
-    assert.equal(ranges.size, 5)
+    assert.equal(ranges.size, 4)
     signal(9000, camera, { s: 2 * track.length - 3 })
     assert.equal(board.userData.legend, 'LAP 03')
     for (const ticks of [240, 120, 0, -180, null]) {
-      signal(ticks, camera, { s: ticks === 240 ? 120 : track.length * 5 })
+      signal(ticks, camera, { s: ticks === 240 ? 120 : track.length * 4 })
       assert.equal(board.visible, false)
       assert.equal(bridge.geometry.drawRange.count, Infinity)
     }
