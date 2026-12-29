@@ -22,8 +22,8 @@ test('a host leaving restores the local car without switching the room circuit',
   const { preview, calls } = setup()
   assert.equal(preview.view(room, 'own'), 'own')
   assert.equal(preview.view(room, 'own', 'host'), 'host')
-  // A rename, repeat tap or position change needs no new geometry.
-  preview.view({ ...room, players: [local, { ...friend, name: 'Mira' }] }, 'own')
+  // A repeat tap or position change needs no new geometry.
+  preview.view({ ...room, players: [local, friend] }, 'own')
   preview.view(room, 'own', 'host')
   const next = { ...room, track: 'caldera' }
   preview.view(next, 'own')
@@ -52,4 +52,26 @@ test('an inspected car updates when its driver changes paint without leaving', (
   preview.view({ ...room, players: [edited, local] }, 'own')
   assert.equal(calls.length, 2)
   assert.deepEqual(calls.at(-1), { ...edited, track: room.track })
+})
+
+test('a parked plate follows only the driver being inspected and retains the room circuit', () => {
+  const calls = []
+  const mine = { ...local, name: 'Ben' }
+  const preview = gridPreview({ select() {}, customize: driver => calls.push(driver) }, mine)
+  preview.view(room, 'own')
+  mine.name = 'Milo'
+  preview.view(room, 'own')
+  assert.deepEqual(calls, [{ ...mine, track: room.track }])
+  preview.view(room, 'own', 'host')
+  mine.name = 'Ria'
+  preview.view(room, 'own')
+  assert.equal(calls.length, 2)
+  const renamed = { ...friend, name: 'Mira' }
+  const changed = { ...room, players: [mine, renamed] }
+  preview.view(changed, 'own')
+  preview.view(changed, 'own')
+  assert.equal(calls.length, 3)
+  assert.deepEqual(calls.at(-1), { ...renamed, track: room.track })
+  preview.view(changed, 'own', 'own')
+  assert.deepEqual(calls.at(-1), { ...mine, track: room.track })
 })

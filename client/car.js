@@ -904,7 +904,7 @@ const light = new THREE.MeshBasicMaterial({ color: 0xf2fcff, side: THREE.DoubleS
 light.color.multiplyScalar(1.4)
 const blue = new THREE.MeshBasicMaterial({ color: 0x0cb5ff, side: THREE.DoubleSide })
 const plane = new THREE.PlaneGeometry(1, 1)
-let badge, glow
+let glow
 const shadows = new Map()
 function texture(draw, w = 512, h = 256) {
   const canvas = document.createElement('canvas')
@@ -1099,7 +1099,7 @@ function doorSkin(source, heading, center = 0.398) {
     })
 }
 
-function registration(ctx) {
+function registration(ctx, name) {
   const rectangle = (x, y, w, h, r, tint) => {
     ctx.fillStyle = tint
     ctx.beginPath()
@@ -1141,14 +1141,26 @@ function registration(ctx) {
     ])
   )
   ctx.textAlign = 'center'
-  ctx.font = 'italic 900 105px "Barlow Condensed",Arial,sans-serif'
+  // Keep the driver's exact case and script. Use the real ink bounds so
+  // descenders and fallback glyphs stay clear of the border and screws.
+  ctx.font = '900 116px "Barlow Condensed",Arial,sans-serif'
+  const metrics = ctx.measureText(name)
+  const rise = metrics.actualBoundingBoxAscent
+  const drop = metrics.actualBoundingBoxDescent
+  const height = rise + drop
+  const scale = height > 96 ? 96 / height : 1
+  ctx.save()
+  ctx.translate(320, 100)
+  ctx.scale(1, scale)
+  const baseline = height > 0 ? (rise - drop) / 2 : 40
   for (const [d, tint] of [
     [4, '#070911'],
     [0, '#f3f3eb']
   ]) {
     ctx.fillStyle = tint
-    ctx.fillText('TURBOLIDO', 315, 140 + d, 502)
+    ctx.fillText(name, 0, baseline + d, 508)
   }
+  ctx.restore()
   ctx.font = '900 17px Arial,sans-serif'
   ctx.fillStyle = '#c4c9d2'
   ctx.fillText('W O R L D   R A C I N G   S E R I E S', 320, 44, 326)
@@ -1220,7 +1232,40 @@ function contactPatch(chassis) {
   shadows.set(chassis, mat)
   return mat
 }
-function addMarkings(car, chassis, modelId, cabin, tail, livery, decal, body, detailed) {
+// Share one plate across both levels of detail, the parked car and any
+// matching drivers. Renaming swaps a material, never the whole shell.
+const registrations = printCache(name => {
+  const map = texture(ctx => registration(ctx, name), 640, 200)
+  return new THREE.MeshStandardMaterial({
+    map,
+    metalness: 0.137,
+    roughness: 0.314,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.286,
+    emissiveMap: map
+  })
+})
+
+function fitPlate(car, tail, modelId, name) {
+  const label = value => value?.trim() || 'TURBOLIDO'
+  let current = label(name)
+  const plate = new THREE.Mesh(plane, registrations.acquire(current))
+  plate.name = 'Driver plate'
+  plate.scale.set(0.433, 0.134, 1)
+  plate.position.set(0, ...exhaustFor(modelId).plate)
+  tail.add(plate)
+  car.userData.setDriverName = value => {
+    const next = label(value)
+    if (next === current) return
+    plate.material = registrations.acquire(next)
+    registrations.release(current)
+    current = next
+    return plate.material
+  }
+  return () => registrations.release(current)
+}
+
+function addMarkings(car, chassis, modelId, cabin, livery, decal, body, detailed) {
   const shadow = new THREE.Mesh(plane, contactPatch(chassis))
   shadow.scale.set(5.79, 2.93, 1)
   shadow.rotation.set(-Math.PI / 2, 0, Math.PI / 2)
@@ -1240,21 +1285,6 @@ function addMarkings(car, chassis, modelId, cabin, tail, livery, decal, body, de
     if (!doors.has(key)) doors.set(key, doorSkin(body, heading, coachwork[modelId].printHeight))
     for (const skin of doors.get(key)) cabin.add(new THREE.Mesh(skin, print))
   }
-  if (!badge) {
-    const map = texture(registration, 640, 200)
-    badge = new THREE.MeshStandardMaterial({
-      map,
-      metalness: 0.137,
-      roughness: 0.314,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.286,
-      emissiveMap: map
-    })
-  }
-  const plate = new THREE.Mesh(plane, badge)
-  plate.scale.set(0.433, 0.134, 1)
-  plate.position.set(0, ...exhaustFor(modelId).plate)
-  tail.add(plate)
   return decal
 }
 
@@ -1798,17 +1828,8 @@ export function createCar(
     car.add(gear)
     car.userData.runningGear = gear
   }
-  const sticker = addMarkings(
-    car,
-    chassis,
-    modelId,
-    cabin,
-    tail,
-    livery,
-    decal,
-    data.body.get('paint'),
-    detailed
-  )
+  const releasePlate = fitPlate(car, tail, modelId, options.name)
+  const sticker = addMarkings(car, chassis, modelId, cabin, livery, decal, data.body.get('paint'), detailed)
   if (chassis === 'lift' || chassis === 'six') car.userData.shadow.scale.y = 3.37
   if (hover) {
     const ground = reflectedLight()
@@ -1856,6 +1877,7 @@ export function createCar(
     if (accent !== 'factory') vinyl.dispose()
     if (livery !== 'stock') wraps.release(livery)
     if (sticker !== 'none') decals.release(sticker)
+    releasePlate()
     if (combined) shellPaint.dispose()
     materials.paint.dispose()
     lamp.dispose()

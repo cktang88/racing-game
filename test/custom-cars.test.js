@@ -8,8 +8,8 @@ import { filterShadow } from '../client/tent-shadow.js'
 
 // These checks exercise Three.js material ownership, mesh construction and
 // UV projection. The browser tests exercise the real canvas and shaders.
-function canvas(t) {
-  const context = new Proxy({}, { get: () => () => context })
+function canvas(t, overrides = {}) {
+  const context = new Proxy(overrides, { get: (o, key) => o[key] ?? (() => context) })
   const old = { document: globalThis.document, Path2D: globalThis.Path2D }
   globalThis.document = { createElement: () => ({ getContext: () => context }) }
   globalThis.Path2D = class {}
@@ -350,4 +350,44 @@ test('a rival rolls and steers at both levels of detail, with one wheel submissi
       assert.equal(new Set(releases).size, 4)
     }
   }
+})
+
+test('plates fit the full driver name and survive renames and traffic detail changes', t => {
+  const prints = []
+  canvas(t, {
+    measureText: () => ({ actualBoundingBoxAscent: 97, actualBoundingBoxDescent: 13 }),
+    fillText: (...args) => prints.push(args)
+  })
+  const name = 'Éclair_42.XYZ9'
+  const local = build({ name })
+  const rival = build({ name }, false)
+  const other = build({ name: '晨星' })
+  const plate = car => car.getObjectByName('Driver plate')
+  const first = plate(local).material
+  assert.equal(plate(rival).material, first)
+  assert.notEqual(plate(other).material, first)
+  assert.equal(first.map, first.emissiveMap)
+  assert.deepEqual(
+    prints.filter(([text]) => text === name),
+    [
+      [name, 0, 46, 508],
+      [name, 0, 42, 508]
+    ]
+  )
+  assert.equal(prints.filter(([text]) => text === '晨星').length, 2)
+
+  let released = 0
+  for (const resource of [first, first.map]) resource.addEventListener('dispose', () => released++)
+  const shell = local.userData.cabin
+  local.userData.setDriverName('晨星')
+  assert.equal(plate(local).material, plate(other).material)
+  assert.equal(plate(rival).material, first)
+  assert.equal(local.userData.cabin, shell)
+  local.userData.setDriverName('Éclair')
+  other.userData.dispose()
+  assert.equal(released, 0)
+  rival.userData.dispose()
+  rival.userData.dispose()
+  local.userData.dispose()
+  assert.equal(released, 2)
 })

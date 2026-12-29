@@ -232,7 +232,7 @@ export function createWorld(canvas, gpu, incremental = false) {
   }
   function customize(driver) {
     select(driver.track)
-    // Body colour does not affect the geometry, vinyl masks or trim.
+    // Body colour and driver name do not affect geometry, vinyl masks or trim.
     const next = [
       driver.model ?? driver.power,
       driver.chassis,
@@ -246,6 +246,7 @@ export function createWorld(canvas, gpu, incremental = false) {
     ].join('/')
     if (showcase && signature === next) {
       selection = null
+      filterShadow(showcase.userData.setDriverName(driver.name))
       showcase.userData.setColor(driver.color)
       showcase.userData.coat = driver.color
       return
@@ -255,6 +256,7 @@ export function createWorld(canvas, gpu, incremental = false) {
     // may warm the cache but can never install a stale car.
     if (selection?.signature === next) {
       selection.driver.color = driver.color
+      selection.driver.name = driver.name
       return
     }
     const job = { driver: { ...driver }, signature: next, ready: false, until: performance.now() + 2500 }
