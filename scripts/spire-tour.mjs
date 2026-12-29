@@ -1,4 +1,7 @@
 // OUT=/tmp/spire-before node scripts/spire-tour.mjs [stations in metres]
+// PARTICLES=1 TRACK=nami node scripts/spire-tour.mjs [station, default 555]
+// writes rail, blue, amber and rainbow frames plus a 2×2 comparison to
+// /tmp/nami-particles (or OUT). Pick a station away from ramps or forks.
 // HD=1 for 1600 × 900 detail crops.
 // SIEGE_DETAIL=1 on vale uses inspection lenses at 1035 and 1071 m.
 // SIEGE_BASELINE=1 restores only the two launch and breach modules from c1fb021.
@@ -23,12 +26,22 @@ const tours = {
   vale: [50, 280, 565, 780, 895, 945, 1010, 1240, 1490, 1880, 2230, 2540, 2975, 3390, 3834]
 }
 if (!Object.hasOwn(tours, id)) throw new Error('Unknown track ' + id)
-const stations = process.argv.length > 2 ? process.argv.slice(2).map(Number) : tours[id]
+const particles = process.env.PARTICLES === '1'
+const takes = [
+  { name: 'rail', bank: 0 },
+  { name: 'blue', bank: 0.45 },
+  { name: 'amber', bank: 1.1 },
+  { name: 'rainbow', bank: 1.7 }
+]
+if (particles && process.argv.length > 3) throw new Error('PARTICLES=1 expects a single station')
+const stations = particles
+  ? takes.map(() => Number(process.argv[2] ?? 555))
+  : process.argv.length > 2 ? process.argv.slice(2).map(Number) : tours[id]
 if (!stations.every(s => Number.isFinite(s) && s >= 0))
   throw new Error('Expected nonnegative road stations in metres')
 const server = previewServer()
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-const out = process.env.OUT || '/tmp/' + id + '-tour'
+const out = process.env.OUT || '/tmp/' + id + (particles ? '-particles' : '-tour')
 await mkdir(out, { recursive: true })
 const sources = ['spire', 'delta', 'vale'].includes(id)
   ? 'racing/tour/' + id + '-sources.md'
@@ -56,7 +69,7 @@ try {
   }
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.evaluate(
-    async ({ id, stations, hd, shadow, siege }) => {
+    async ({ id, stations, hd, shadow, siege, takes }) => {
       const { createFilm } = await import('/client/film.js')
       const { lens } = await import('/client/lens.js')
       const { carSun } = await import('/client/car-sun.js')
@@ -123,6 +136,7 @@ try {
         filterShadow(mesh.material)
       })
       scene.add(model)
+      const fx = takes && (await import('/client/effects.js')).tireEffects(scene)
       const props = makeProps(scene, track, race.obstacles)
       const stands = collectibleStand()
       const bays = race.pickups.map(p => {
@@ -138,16 +152,46 @@ try {
 
       const wall = siege && (await import('/client/breach.js')).siegePanels(track)[1]
       const sheet = document.createElement('canvas')
-      const cols = Math.min(stations.length, 3)
-      sheet.width = cols * 480
-      sheet.height = Math.ceil(stations.length / cols) * 296
+      const cols = takes ? 2 : Math.min(stations.length, 3)
+      const width = takes ? 800 : 480
+      const height = width * 9 / 16
+      sheet.width = cols * width
+      sheet.height = Math.ceil(stations.length / cols) * (height + 26)
       const ctx = sheet.getContext('2d')
       ctx.fillStyle = '#101315'
       ctx.fillRect(0, 0, sheet.width, sheet.height)
       ctx.fillStyle = '#fff'
       ctx.font = '15px monospace'
+      function trail(station) {
+        // Build the trail without rendering 19 extra scenes. Hold charge
+        // constant to isolate each tier. Only seed the particle simulation.
+        const random = Math.random
+        let seed = 73017
+        fx.reset()
+        try {
+          Math.random = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+          for (let j = 19; j >= 0; j--) {
+            me.s = station - j * me.v * DT
+            alignToRoad(model, me, track.sample(me.s, me.x), track, DT)
+            fx.tick(me, model, DT, false)
+            fx.render(DT, camera)
+          }
+        } finally {
+          Math.random = random
+          me.s = station
+        }
+      }
       window.shot = i => {
         me.s = stations[i]
+        const take = takes?.[i]
+        if (take) {
+          me.steer = -0.72
+          me.driftTime = take.bank
+          me.drifting = take.bank > 0
+          me.grind = me.drifting ? 0 : -1
+          me.x = me.grind ? 1.35 - track.edge(me.s, -1) : 0
+          me.yaw = me.grind ? -0.035 : -0.265
+        }
         // Fixed stations skip the simulation step that normally lifts the
         // wheels onto a ramp. Set the pose before aiming the chase lens.
         me.lift = me.tilt = 0
@@ -194,15 +238,20 @@ try {
         }
         stage.update(5 * DT, focus, camera, race, me, 1, false, r.shadowMap.enabled)
 
+        if (take) trail(me.s)
         paint.update(model, me.s)
         if (shadow === 'road') projectSun(track, [model], [me], false, paint.exposure)
         optics.update(camera, sun, model, track, me, !!detail, [model], race, rig)
         optics.focusDevices(bays, camera)
         film(scene, camera, optics, 1)
-        const x = (i % cols) * 480,
-          y = Math.floor(i / cols) * 296
-        ctx.drawImage(r.domElement, x, y, 480, 270)
-        ctx.fillText(me.s + ' m' + (detail ? ' (inspection)' : ''), x + 8, y + 288)
+        const x = (i % cols) * width,
+          y = Math.floor(i / cols) * (height + 26)
+        ctx.drawImage(r.domElement, x, y, width, height)
+        const label = take
+          ? track.name + ' · ' + me.s + ' m · ' + take.name.toUpperCase() +
+            (take.bank ? ' · ' + take.bank.toFixed(2) + ' s drift' : ' grind')
+          : me.s + ' m' + (detail ? ' (inspection)' : '')
+        ctx.fillText(label, x + 8, y + height + 18)
         return [
           r.domElement.toDataURL('image/jpeg', hd ? 0.99 : 0.95).split(',')[1],
           r.info.render.calls,
@@ -216,14 +265,16 @@ try {
       stations,
       hd: process.env.HD === '1',
       shadow: process.env.SHADOW,
-      siege: id === 'vale' && process.env.SIEGE_DETAIL === '1'
+      takes: particles ? takes : null,
+      siege: !particles && id === 'vale' && process.env.SIEGE_DETAIL === '1'
     }
   )
   for (const [i, s] of stations.entries()) {
     const [data, calls, tris] = await page.evaluate(i => window.shot(i), i)
     if (errors.length) throw new Error(errors.join('\n'))
-    await writeFile(out + '/' + String(s).padStart(4, '0') + '.jpg', Buffer.from(data, 'base64'))
-    console.log(s, calls, tris)
+    const name = particles ? takes[i].name : String(s).padStart(4, '0')
+    await writeFile(out + '/' + name + '.jpg', Buffer.from(data, 'base64'))
+    console.log(particles ? name : s, calls, tris)
   }
   await writeFile(out + '/tour.jpg', Buffer.from(await page.evaluate(() => window.sheet()), 'base64'))
 } finally {
