@@ -4,6 +4,7 @@ import { texture } from './textures.js'
 import { impactParticles } from './impact-particles.js'
 import { flightShadows } from './flight-shadow.js'
 import { looseSurface, tyrePlumes } from './tyre-plume.js'
+import { uploadPrefix } from './wet-buffer.js'
 import { gravel } from './gravel.js'
 import { rearRubber, skidMarks } from './impact-skids.js'
 
@@ -51,53 +52,52 @@ export function tireEffects(scene) {
     mesh.count = 0
     mesh.frustumCulled = false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.setColorAt(0, tint)
+    const upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
     scene.add(mesh)
-    const pool = Array.from({ length: size }, () => ({ age: 0 }))
+    const pool = Array.from({ length: size }, () => ({ age: 0, color: new T.Color() }))
     let index = 0
-    function emit(p, v, color, radius, life) {
+    function emit(p, v, color, radius, life, offset) {
       const obj = pool[index]
       index = (index + 1) % size
-      Object.assign(obj, {
-        x: p.x,
-        y: p.y,
-        z: p.z,
-        vx: v.x,
-        vy: v.y,
-        vz: v.z,
-        color,
-        radius,
-        life,
-        fresh: true,
-        age: life
-      })
+      obj.color.set(color)
+      obj.x = p.x
+      obj.y = p.y
+      obj.z = p.z
+      obj.vx = v.x
+      obj.vy = v.y
+      obj.vz = v.z
+      obj.offset = offset
+      obj.radius = radius
+      obj.life = obj.age = life
+      obj.fresh = true
     }
     function draw(dt, camera) {
       object.quaternion.copy(camera.quaternion)
       mesh.count = 0
       for (const f of pool) {
         if (f.age <= 0) continue
-        f.age -= dt
+        // Continuous tyre light can be born partway through a frame.
+        // One-off impacts still begin exactly at the displayed pose.
+        const step = f.fresh ? (f.offset ?? 0) : dt
+        f.age -= f.offset ?? dt
+        f.offset = undefined
         if (f.age <= 0) continue
         const ratio = f.age / f.life
-        if (!f.fresh) {
-          f.x += f.vx * dt
-          f.y += f.vy * dt
-          f.z += f.vz * dt
-        }
+        f.x += f.vx * step
+        f.y += f.vy * step
+        f.z += f.vz * step
         f.fresh = false
-        if (sparks) f.vy -= 14 * dt
+        if (sparks) f.vy -= 14 * step
         object.position.set(f.x, f.y, f.z)
         const r = f.radius * (sparks ? ratio : Math.sin(ratio * Math.PI))
         object.scale.set(r, r * (sparks ? 1.6 : 1), 1)
         object.updateMatrix()
         mesh.setMatrixAt(mesh.count, object.matrix)
-        mesh.setColorAt(mesh.count++, tint.set(f.color))
+        mesh.setColorAt(mesh.count++, f.color)
       }
       mesh.visible = mesh.count > 0
-      if (mesh.visible) {
-        mesh.instanceMatrix.needsUpdate = true
-        mesh.instanceColor.needsUpdate = true
-      }
+      if (mesh.visible) upload(mesh.count)
     }
     return {
       emit,

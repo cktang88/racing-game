@@ -164,6 +164,46 @@ test('the same slide heats from ice through amber to a denser spectral fan at ev
   assert.deepEqual(counts[1], counts[2])
 })
 
+test('a full drift carries hot flecks, long streaks and two distinct wheel lights at any refresh', t => {
+  mockCanvas(t)
+  let seed
+  t.mock.method(Math, 'random', () => (seed = (seed * 16807) % 2147483647) / 2147483647)
+  const samples = []
+  for (const hz of [30, 60, 120]) {
+    seed = 509
+    const { car, model, camera } = rig()
+    const scene = new T.Scene()
+    const fx = tireEffects(scene)
+    const sparks = scene.getObjectByName('Contact sparks')
+    const glow = scene.children.find(m => !m.name && m.material.blending === T.AdditiveBlending)
+    const count = scene.children.length
+    Object.assign(car, { track: 'nami', chassis: 'street', driftTime: 1.6, drifting: true })
+    for (let i = 0; i < hz / 10; i++) {
+      model.position.z -= car.v / hz
+      fx.tick(car, model, 1 / hz)
+      fx.render(1 / hz, camera)
+    }
+    const lengths = []
+    const m = new T.Matrix4()
+    for (let i = 0; i < sparks.count; i++) {
+      sparks.getMatrixAt(i, m)
+      lengths.push(new T.Vector3().setFromMatrixColumn(m, 1).length())
+    }
+    assert.ok(Math.min(...lengths) < 0.19 && Math.max(...lengths) > 0.64)
+    assert.equal(scene.children.length, count)
+    assert.ok(glow.count >= 4)
+    const left = new T.Color()
+    const right = new T.Color()
+    glow.getColorAt(0, left)
+    glow.getColorAt(1, right)
+    assert.ok(!left.equals(right))
+    assert.equal(glow.instanceMatrix.updateRanges[0].count, glow.count * 16)
+    samples.push([sparks.count, glow.count, left.getHex(), right.getHex()])
+  }
+  assert.deepEqual(samples[0], samples[1])
+  assert.deepEqual(samples[1], samples[2])
+})
+
 test('reduced motion, unbanked, dirty and interrupted slides do not light the tyres', t => {
   mockCanvas(t)
   const scene = new T.Scene()
