@@ -1,6 +1,7 @@
 import { quenchWorks } from './caldera-quench.js'
 import { outlet } from './caldera-gallery.js'
-const { min, ceil } = Math
+import { reliefMain, reliefValve, saddles, vents } from './caldera-valves.js'
+const { min } = Math
 const ash = 0x242933,
   dark = 0x413b3b,
   iron = 0x7b483d,
@@ -16,15 +17,14 @@ const room = (x, z, y, heading) => ({ x, y, z, heading })
 // A pressure header follows the long way around the lava tube. Each
 // loop gives the insulated steam main room to expand. The low return
 // stays continuous on sliding shoes beneath the tall pipe.
-function steamMain({ track, batch, frame, ground }, beam, plate, turnedShell, range, side) {
-  const [s0, s1] = range
-  const n = ceil((s1 - s0) / 6.6)
-  const p = track.sample((s0 + s1) / 2, side * 14)
+function steamMain({ track, batch, frame, ground }, beam, plate, turnedShell, line, side) {
+  const n = line.length - 1
+  const p = track.sample((line[0] + line[n]) / 2, side * 14)
   const steel = batch('hardware', p.x, p.z, false, side === 1 ? 287 : 331)
   const marks = batch('print', p.x, p.z)
   let previous
   for (let i = 0; i <= n; i++) {
-    const s = s0 + (i * (s1 - s0)) / n
+    const s = line[i]
     const here = frame(track.sample(s))
     const x = 14.8 * side
     const [u, h, v] = here(x, 0)
@@ -35,6 +35,7 @@ function steamMain({ track, batch, frame, ground }, beam, plate, turnedShell, ra
     beam(steel, here(x - 1.03, 1.28), here(x + 1.03, 1.28), 1.27, 0.24, ash)
     for (const dx of [-1.1, 1.1]) beam(steel, here(x + dx, 1.25), here(x + dx, 2.47), 0.45, 0.24, iron)
     beam(steel, here(x - 1.37, 2.48), here(x + 1.37, 2.48), 0.69, 0.29, rust)
+    if (vents.some(v => v.station === s)) reliefValve(steel, here, x, beam, turnedShell)
     if (previous) {
       outlet(steel, previous(x, 1.77), here(x, 1.77), 0.36, blue)
       outlet(steel, previous(x - 0.82 * side, 1.61), here(x - 0.82 * side, 1.61), 0.136, orange)
@@ -244,8 +245,8 @@ function turbineYard({ batch, frame }, beam, plate, turnedShell) {
 }
 
 export function geothermal(context, beam, plate, turnedShell) {
-  steamMain(context, beam, plate, turnedShell, [1968, 2090], -1)
+  steamMain(context, beam, plate, turnedShell, reliefMain, -1)
   turbineYard(context, beam, plate, turnedShell)
-  steamMain(context, beam, plate, turnedShell, [2709, 2807], 1)
+  steamMain(context, beam, plate, turnedShell, saddles(2709, 2807), 1)
   quenchWorks(context, beam, plate, turnedShell)
 }
