@@ -61,8 +61,8 @@ function contours(track) {
 }
 
 const crags = [
-  [318, -205, 318, 86, 102],
-  [350, -179, 218, 98, 90],
+  [296, -212, 205, 73, 76],
+  [357, -175, 184, 69, 67],
   [-334, 179, 87, 97, 92],
   [-346, -178, 104, 111, 105],
   [-136, 90, 76, 94, 153],
@@ -71,7 +71,30 @@ const crags = [
   [511, 229, 168, 132, 152]
 ]
 
-function relief(x, z) {
+// A small lattice, evaluated only while baking the terrain. Sampling
+// world coordinates keeps the same ridgelines on both grid resolutions.
+function rockField() {
+  const random = generator(48231)
+  const field = new Float32Array(256 * 256)
+  for (let i = 0; i < field.length; i++) field[i] = random() * 2 - 1
+  return (x, z) => {
+    const i = floor(x),
+      j = floor(z)
+    const l = i & 255,
+      r = (i + 1) & 255,
+      lo = (j & 255) * 256,
+      hi = ((j + 1) & 255) * 256
+    const tx = x - i,
+      tz = z - j,
+      u = tx * tx * (3 - 2 * tx),
+      v = tz * tz * (3 - 2 * tz)
+    const a = field[lo + l] * (1 - u) + field[lo + r] * u
+    const b = field[hi + l] * (1 - u) + field[hi + r] * u
+    return a * (1 - v) + b * v
+  }
+}
+
+function relief(x, z, field) {
   let h = 4
   for (const ridge of crags) {
     const dx = (x - ridge[0]) / ridge[3],
@@ -79,14 +102,18 @@ function relief(x, z) {
     h += ridge[2] * exp(-1.38 * (dx * dx + dz * dz))
   }
   const radius = hypot(x, z * 1.14)
-  const range = saturate((radius - 446) / 256)
-  h += range * (190 + 85 * sin(x * 0.023 + 10 * cos(z * 0.008)) + 38 * sin(z * 0.062))
-  const ridges =
-    0.32 * sin(x * 0.061) * cos(z * 0.083) +
-    0.19 * cos(z * 0.14 + 0.083 * x) +
-    0.13 * sin(x * 0.36 + z * 0.17) +
-    0.1 * cos(z * 0.57 - x * 0.65)
-  return h + (12 + 0.125 * h) * ridges + 0.09 * h * sin(x * 0.029 + 0.67 * cos(z * 0.042))
+  const range = T.MathUtils.smoothstep(radius, 416, 698)
+  // Bend the fault lines around broad shoulders. Steeper cuts follow
+  // the same strike, interrupted by shorter, oblique fracture planes.
+  const u = x + 43 * field(0.0085 * x, 0.009 * z)
+  const v = z + 34 * field(0.012 * z + 59, 0.009 * x)
+  const ridge = abs(field(0.008 * u + 0.004 * v, 0.013 * v - 0.007 * u))
+  h += range * (231 + 116 * field(u * 0.0056, v * 0.006) - 144 * ridge)
+  h -= 0.33 * max(0, h - 205)
+  const block = field(0.028 * u - 0.017 * v, 0.015 * v + 0.008 * u)
+  const joint = abs(field(0.044 * x + 0.02 * v, 0.024 * v - 0.014 * x))
+  const detail = field(0.097 * x, 0.086 * z)
+  return h + (8 + 0.135 * h) * (block + 0.63 * joint + 0.25 * detail - 0.21)
 }
 
 // Keep the persistent terrain sampler separate from the temporary build
@@ -114,12 +141,14 @@ function* massif(group, rock, contour, software, visibility, coast) {
     size = (2 * radius) / step + 1
   const heights = new Float32Array(size * size)
   const shade = new Float32Array(size * size)
+  const field = rockField()
+  const last = size - 1
   for (let j = 0; j < size; j++) {
     const z = j * step - radius
     for (let i = 0; i < size; i++) {
       const x = i * step - radius
       const index = j * size + i
-      const base = relief(x, z)
+      const base = relief(x, z, field)
       const { ceiling, nearest, grade, shadow } = contour(x, z)
       const influence = saturate((36 - nearest) / 32)
       const reliefY = base + max(0, grade - 4 - base) * influence * influence
@@ -127,6 +156,24 @@ function* massif(group, rock, contour, software, visibility, coast) {
       shade[index] = 1 - shadow * 0.57
     }
     if (j % 4 === 0) yield
+  }
+  // The road cut only samples the closest 48 m. Carry its shoulders
+  // into the high rock in both directions so the outer sample cannot
+  // form a vertical curtain. Leave the sea shelves below the road alone.
+  for (const sign of [1, -1]) {
+    for (let j = 1; j <= last; j++) {
+      const row = sign > 0 ? j : last - j
+      for (let i = 1; i <= last; i++) {
+        const col = sign > 0 ? i : last - i
+        const k = row * size + col
+        if (col * step - radius < -130) continue
+        const neighbour = min(heights[k - sign], heights[k - sign * size])
+        if (heights[k] <= neighbour + 2 * step) continue
+        const rise = step * (3.06 + field(0.027 * col * step, 0.025 * row * step))
+        heights[k] = min(heights[k], neighbour + rise)
+      }
+      if (j % 32 === 0) yield
+    }
   }
   // Match the two triangles of Three's grid at each sample. Their
   // cross products simplify to height differences on a uniform grid.
@@ -139,7 +186,6 @@ function* massif(group, rock, contour, software, visibility, coast) {
     normals[offset + 1] += area
     normals[offset + 2] += nz
   }
-  const last = size - 1
   for (let j = 0; j < last; j++) {
     for (let i = j * size; i < j * size + last; i++) {
       const b = i + size,
@@ -177,7 +223,10 @@ function* massif(group, rock, contour, software, visibility, coast) {
       z = floor(i / size) * step - radius
     const slope =
       hypot(heights[i + 1] - heights[i - 1], heights[i + size] - heights[i - size]) / step / 2 || 0
-    const cover = saturate((h - 117 + 8 * sin(x * 0.21) + 7 * cos(z * 0.24)) / 38 - slope * 0.26)
+    // Remnants of late snow collect on high ledges. Keep the dark
+    // stone visible on abrupt slopes, even on the tallest peaks.
+    const strata = field(0.09 * x + 0.032 * z, 0.087 * h - 0.018 * z)
+    const cover = saturate((h - 179 + 19 * strata) / 68) * saturate(1.67 - 0.76 * slope)
     // The low sun lights the north-west faces. Trace a coarse horizon
     // so the gullies stay cool even when dynamic shadows are disabled.
     let obstruction = 0
@@ -191,11 +240,18 @@ function* massif(group, rock, contour, software, visibility, coast) {
       .copy(granite)
       .lerp(grass, saturate(1.38 - slope * 1.6))
       .lerp(snow, cover)
-    rgb.multiplyScalar(shade[i] * (1.48 + 0.17 * sin(x * 0.15 + z * 0.084) + cover * 0.84))
+    const pocket =
+      column > 1 && column < last - 1 && i > 2 * size && i < heights.length - 2 * size
+        ? saturate(
+            (heights[i - 2] + heights[i + 2] + heights[i - 2 * size] + heights[i + 2 * size] - 4 * h) /
+              (7 * step)
+          )
+        : 0
+    rgb.multiplyScalar(shade[i] * (1.24 + 0.32 * strata + cover * 0.48) * (1 - 0.59 * pocket))
     // Broken olive seams follow pockets of moisture in the rock.
-    const crease = sin(x * 0.17 - z * 0.095 + 0.08 * h) + cos(z * 0.135 + x * 0.061)
-    const moss = saturate((1.19 * shelter + crease * 0.7 - 0.63) * 1.08) * (1 - cover)
-    rgb.lerp(grass, moss * 0.35).multiplyScalar((1 - 0.59 * shelter) * (1 - 0.58 * moss))
+    const crease = field(0.04 * x, 0.035 * z) + 0.49 * strata
+    const moss = saturate(1.1 * shelter + crease + 0.73 * pocket - 0.36) * (1 - cover)
+    rgb.lerp(grass, moss * 0.52).multiplyScalar((1 - 0.66 * shelter) * (1 - 0.56 * moss))
     color.setXYZ(i, rgb.r * (1 - 0.15 * shelter), rgb.g, rgb.b * (1 + 0.15 * shelter))
   }
 

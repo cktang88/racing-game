@@ -6,7 +6,7 @@ import { addSpire } from '../client/spire.js'
 import { addLandmarkSteps } from '../client/spire-landmarks.js'
 import { finishBuild } from '../client/build-steps.js'
 
-test('Spire shares its branch atlas and uploads only the roadside tree positions', t => {
+test('Spire keeps the summit clear of the track and streams only roadside tree positions', t => {
   t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
   const track = TRACKS.spire
   for (const software of [true, false]) {
@@ -14,6 +14,24 @@ test('Spire shares its branch atlas and uploads only the roadside tree positions
     const update = addSpire(group, track, software)
     finishBuild(addLandmarkSteps(group, track, software))
     const ground = group.userData.spireGround
+    // Check the transition from the road cut to the high peak behind it.
+    const step = software ? 6.25 : 4
+    for (let x = 200; x < 425; x += step) {
+      for (let z = -300; z < -100; z += step) {
+        const h = ground(x, z)
+        const rise = Math.max(Math.abs(h - ground(x + step, z)), Math.abs(h - ground(x, z + step)))
+        assert.ok(rise < 4.1 * step, 'continuous slope at ' + x + ', ' + z)
+      }
+    }
+    for (const road of [{ start: 0, end: track.length, route: 0 }, ...track.cuts]) {
+      const half = road.route ? 4 : 9
+      for (let s = road.start; s < road.end; s += 2) {
+        for (const x of [-half, 0, half]) {
+          const p = track.sample(s, x, road.route)
+          assert.ok(ground(p.x, p.z) < p.y - 2, 'clear road at ' + s)
+        }
+      }
+    }
     for (let s = 530; s < 812; s += 2) {
       const bank = track.sample(s, -24)
       assert.ok(Math.abs(ground(bank.x, bank.z) - bank.y) < 5, 'planting bench at ' + s)
