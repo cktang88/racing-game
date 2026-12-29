@@ -17,7 +17,8 @@ For each sequence, look at the approach, peak and exit in a continuous drive. At
 ## Caldera Run
 
 - [Honkanummi rubble][30] ([preview][30p]) and [road cut][31] ([preview][31p]). The pile has scattered blocks poking through a low moving cloud of pale dust. From the road, keep enough of the continuous quarry face visible to judge the scale of the break.
-- [Kīlauea lava fountain][33] ([preview][33p]). The narrow orange column fans into a much wider, darker top. Let isolated arcs fall across the smoke and keep the base bright through the haze.
+- [Krafla][50] ([preview][50p]) and [Nesjavellir][51] ([preview][51p]). At the geothermal plant a narrow, dense white jet spreads into an irregular cloud. Sunlight catches one edge while grey pockets separate the overlapping billows. Check the steam over the pipe on the left at 2,013 m.
+- Early colour study for an unused variation. [Kīlauea lava fountain][33] ([preview][33p]). The narrow orange column fans into a much wider, darker top. Let isolated arcs fall across the smoke and keep the base bright through the haze.
 
 ## Spire Pass
 
@@ -106,3 +107,9 @@ See also [tree and masonry close-ups](field-judge.md) and [Bellfort’s historic
 
 [8]: https://commons.wikimedia.org/wiki/File:Blasting_of_a_chimney_at_the_former_Henninger_Brewery_in_Frankfurt_am_Main%2C_Germany.jpg
 [8p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Blasting_of_a_chimney_at_the_former_Henninger_Brewery_in_Frankfurt_am_Main%2C_Germany.jpg/960px-Blasting_of_a_chimney_at_the_former_Henninger_Brewery_in_Frankfurt_am_Main%2C_Germany.jpg
+
+[50]: https://commons.wikimedia.org/wiki/File:Krafla_geothermal_power_station_wiki.jpg
+[50p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Krafla_geothermal_power_station_wiki.jpg/330px-Krafla_geothermal_power_station_wiki.jpg
+
+[51]: https://commons.wikimedia.org/wiki/File:NesjavellirPowerPlant_edit2.jpg
+[51p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/NesjavellirPowerPlant_edit2.jpg/330px-NesjavellirPowerPlant_edit2.jpg
