@@ -2,6 +2,7 @@ import * as T from 'three'
 import { courseTextures, texture } from './textures.js'
 import { frame, tau, randomSource } from './lido-batch.js'
 import { masonry } from './lido-castello.js'
+import { circusBays, terraces } from './rome-circus.js'
 
 const { cos, sin, PI } = Math
 const sides = [-1, 1]
@@ -86,11 +87,9 @@ function coffers(b, f, x, y, r, d, count, across) {
   b.sheet(panels, 0xdfbb93, 'frieze', 230)
 }
 
-// One atlas for the standards, carved lettering and the distant upper
-// galleries. Keep each silhouette inside one row to avoid bleeding across stairs.
+// Standards and the carved lettering above the triumphal arch.
 export function romanFabric() {
   const map = texture(1024, 1024, c => {
-    const rng = randomSource(8935)
     c.fillStyle = '#8c1723'
     c.fillRect(0, 0, 512, 760)
     c.strokeStyle = '#efb955'
@@ -143,61 +142,6 @@ export function romanFabric() {
     c.fillText('VIA  ·  IMPERIA', 512, 918)
     c.font = 'bold 24px Georgia,serif'
     c.fillText('S E N A T V S   P O P V L V S Q V E   R O M A N V S', 512, 969)
-    for (let j = 0; j < 5; j++) {
-      const y = 34 + j * 146
-      for (let i = 0; i < 15; i++) {
-        const x = 530 + i * 33.6 + rng() * 5
-        if (rng() < 0.12) continue
-        c.save()
-        c.translate(x, y + rng() * 14)
-        c.rotate((rng() - 0.5) * 0.18)
-        const tunic = ['#e4c899', '#b3361e', '#38718a', '#e8e0c9', '#c59753', '#be8f72', '#85372b'][
-          Math.floor(7 * rng())
-        ]
-        const hair = ['#261814', '#59372b', '#4d2d1b', '#aa7443'][Math.floor(rng() * 4)]
-        const skin = ['#c99367', '#e6ad84', '#88533c', '#af6a4c'][Math.floor(rng() * 4)]
-        const limb = (paint, width, x0, y0, x1, y1) => {
-          c.strokeStyle = paint
-          c.lineWidth = width
-          c.beginPath()
-          c.moveTo(x0, y0)
-          c.lineTo(x1, y1)
-          c.stroke()
-        }
-        c.lineCap = 'round'
-        for (const s of sides) {
-          const raised = rng() > 0.61
-          const hand = raised ? -22 : 53
-          limb(skin, 6, 14 * s, raised ? 9 : 27, 19 * s, hand)
-          limb(tunic, 10, 8 * s, 17, 15 * s, raised ? 9 : 29)
-          limb('#684e43', 7, 6 * s, 62, 9 * s, 95)
-          limb('#31201e', 5, 7 * s, 95, 13 * s, 95)
-        }
-        c.fillStyle = tunic
-        c.beginPath()
-        c.moveTo(-12, 11)
-        c.lineTo(12, 11)
-        c.lineTo(16, 69)
-        c.lineTo(-16, 69)
-        c.fill()
-        limb('#35211880', 4, -9, 17, -11, 65)
-        limb('#39221e85', 4, -12, 39, 12, 39)
-        limb('#fff4d789', 5, 9, 14, -7, 37)
-        limb('#fff4d766', 3, 7, 43, 9, 65)
-        c.fillStyle = skin
-        c.beginPath()
-        c.ellipse(0, 1, 8, 11, 0, 0, tau)
-        c.fill()
-        c.fillStyle = hair
-        c.beginPath()
-        c.arc(0, -3, 9, PI, tau)
-        c.fill()
-        if (rng() > 0.5) limb(hair, 5, -6, -4, -7, 8)
-        limb('#281b1b90', 2, -5, 0, 4, 0)
-        limb('#653f33', 1.7, -2, 6, 1, 6)
-        c.restore()
-      }
-    }
   })
   return new T.MeshLambertMaterial({ map, alphaTest: 0.37, vertexColors: true, side: T.DoubleSide })
 }
@@ -328,84 +272,61 @@ function column(b, f, yaw, x, y, z, h, r, detail = false, attic = false) {
 // for sunlight at stair aisles and for the elevated crossing at 160 m.
 function* circus(b, software) {
   const rng = randomSource(331)
-  for (const side of sides) {
+  const levels = terraces(software)
+  for (const { side, start: a, origin } of circusBays()) {
     const yaw = (side * PI) / 2
-    for (let a = -56; a < 300; a += 12) {
-      if (a >= 136 && a < 184) continue
-      const f = frame([side === 1 ? 46 : -18.8, 11.5, -a - 6], yaw)
-      const box = (y, z, w, h, d, col, kind = 'ashlar') => b.box(f(0, y, z), w, h, d, col, yaw, kind)
-      box(0.35, -13, 12, 6, 27, travertine)
-      box(3.31, 0.52, 12, 0.56, 0.72, limestone, 'trim')
-      ribbon(b, f, 0, 1.99, 0.54, 12, 1.03, 2)
-      for (const x of [-6, -2, 2]) {
-        b.box(f(x, 1.44, 0.66), 0.59, 3.12, 0.52, travertine, yaw, 'ashlar', 167)
-        b.box(f(x, 2.82, 0.66), 0.82, 0.3, 0.73, limestone, yaw, 'trim', 167)
-      }
-      const steps = software ? 7 : 10
-      const dy = 10 / steps,
-        dz = 17 / steps
-      for (let i = 0; i < steps; i++) {
-        const y = 3.44 + i * dy,
-          z = -i * dz
-        box(y + dy * 0.5, z - dz * 0.5, 12, dy, dz, travertine)
-      }
-      b.face([f(-6, 3.6, -1), f(6, 3.6, -1), f(6, 13, -18), f(-6, 13, -18)], 0x916d53, 'ashlar')
-      for (const s of sides) {
-        b.face([f(6 * s, 3, -17.2), f(6 * s, 3, 0.04), f(6 * s, 13.47, -17.2)], limestone, 'ashlar')
-        b.beam(f(5.82 * s, 3.46, 0), f(5.82 * s, 13.42, -17), 0.29, 0.29, limestone)
-      }
-      // One upright silhouette row per terrace. Alternating rows face the
-      // approach slightly so the near aisle doesn't collapse edge-on.
-      for (let j = 0; j < steps; j++) {
-        const y = 3.37 + (j + 1) * dy,
-          z = -(j + 0.65) * dz,
-          v = 0.997 - ((j % 5) * 146) / 1024
-        for (const side of sides) {
-          const x = side * 5.47
-          const delta = side * 0.39
-          b.face(
-            [f(x, y, z - delta), f(0, y, z), f(0, y + 2.36, z), f(x, y + 2.36, z - delta)],
-            0xffffff,
-            'roman',
-            [side === 1 ? 0.755 : 0.501, v - 0.139, side === 1 ? 0.996 : 0.75, v],
-            0.5,
-            1,
-            249
-          )
-        }
-      }
-      box(8, -21.82, 12, 11, 9.8, 0xddb58c)
-      box(13.58, -21.7, 12, 0.62, 10.42, limestone)
-      box(16.76, -26.1, 12, 7, 0.85, 0xb67b53, 'masonry')
-      for (const x of [-4, 0, 4]) column(b, f, yaw, x, 13.74, -17.65, 6.39, 0.43)
-      box(20.51, -21.57, 12, 0.89, 10.19, limestone)
-      box(21.14, -21.57, 12, 0.38, 10.91, 0xbf5134, 'roof')
-      if (rng() > 0.2) {
-        const rows = []
-        for (let i = 0; i <= 5; i++) {
-          const u = i / 5
-          rows.push(
-            [-5.95, 0, 5.95].map(x => [
-              ...f(x, 21.47 - u * 4.61 - sin(u * PI) * 1.23 - (x ? 0 : 0.43), -17.27 + u * 15),
-              x * 0.15,
-              u,
-              0.8 + 0.2 * sin(u * PI)
-            ])
-          )
-        }
-        b.sheet(rows, ((a + 56) / 12) % 3 ? oxblood : limestone, 'canvas')
-        for (const s of sides) {
-          b.beam(f(s * 5.87, 14, -17.44), f(s * 5.87, 25, -17.44), 0.15, 0.108, iron)
-          b.beam(f(s * 5.87, 25, -17.44), f(s * 5.87, 16.84, -2.27), 0.05, 0.05, shade)
-        }
-      }
-      if ((a + 56) % 36 === 0) {
-        b.beam(f(0, 0, 1), f(0, 12.34, 1), 0.134, 0.079, iron)
-        b.beam(f(0, 11.7, 1), f(0, 12.76, 1), 0.31, 0.01, gold)
-        standard(b, f, 0, 11.57, 1.1, 3.6, 6)
-      }
-      yield
+    const f = frame(origin, yaw)
+    const box = (y, z, w, h, d, col, kind = 'ashlar') => b.box(f(0, y, z), w, h, d, col, yaw, kind)
+    box(0.35, -13, 12, 6, 27, travertine)
+    box(3.31, 0.52, 12, 0.56, 0.72, limestone, 'trim')
+    ribbon(b, f, 0, 1.99, 0.54, 12, 1.03, 2)
+    for (const x of [-6, -2, 2]) {
+      b.box(f(x, 1.44, 0.66), 0.59, 3.12, 0.52, travertine, yaw, 'ashlar', 167)
+      b.box(f(x, 2.82, 0.66), 0.82, 0.3, 0.73, limestone, yaw, 'trim', 167)
     }
+    let back = 0,
+      floor = 3.44
+    for (const { height, depth } of levels) {
+      box((floor + height) / 2, -(back + depth) / 2, 12, height - floor, depth - back, travertine)
+      back = depth
+      floor = height
+    }
+    b.face([f(-6, 3.6, -1), f(6, 3.6, -1), f(6, 13, -18), f(-6, 13, -18)], 0x916d53, 'ashlar')
+    for (const s of sides) {
+      b.face([f(6 * s, 3, -17.2), f(6 * s, 3, 0.04), f(6 * s, 13.47, -17.2)], limestone, 'ashlar')
+      b.beam(f(5.82 * s, 3.46, 0), f(5.82 * s, 13.42, -17), 0.29, 0.29, limestone)
+    }
+    box(8, -21.82, 12, 11, 9.8, 0xddb58c)
+    box(13.58, -21.7, 12, 0.62, 10.42, limestone)
+    box(16.76, -26.1, 12, 7, 0.85, 0xb67b53, 'masonry')
+    for (const x of [-4, 0, 4]) column(b, f, yaw, x, 13.74, -17.65, 6.39, 0.43)
+    box(20.51, -21.57, 12, 0.89, 10.19, limestone)
+    box(21.14, -21.57, 12, 0.38, 10.91, 0xbf5134, 'roof')
+    if (rng() > 0.2) {
+      const rows = []
+      for (let i = 0; i <= 5; i++) {
+        const u = i / 5
+        rows.push(
+          [-5.95, 0, 5.95].map(x => [
+            ...f(x, 21.47 - u * 4.61 - sin(u * PI) * 1.23 - (x ? 0 : 0.43), -17.27 + u * 15),
+            x * 0.15,
+            u,
+            0.8 + 0.2 * sin(u * PI)
+          ])
+        )
+      }
+      b.sheet(rows, ((a + 56) / 12) % 3 ? oxblood : limestone, 'canvas')
+      for (const s of sides) {
+        b.beam(f(s * 5.87, 14, -17.44), f(s * 5.87, 25, -17.44), 0.15, 0.108, iron)
+        b.beam(f(s * 5.87, 25, -17.44), f(s * 5.87, 16.84, -2.27), 0.05, 0.05, shade)
+      }
+    }
+    if ((a + 56) % 36 === 0) {
+      b.beam(f(0, 0, 1), f(0, 12.34, 1), 0.134, 0.079, iron)
+      b.beam(f(0, 11.7, 1), f(0, 12.76, 1), 0.31, 0.01, gold)
+      standard(b, f, 0, 11.57, 1.1, 3.6, 6)
+    }
+    yield
   }
 }
 

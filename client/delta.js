@@ -9,6 +9,7 @@ import { finishBuild } from './build-steps.js'
 import { nursery } from './lido-plants.js'
 import { shadows } from './lido-shade.js'
 import { seasideMaterials } from './lido-materials.js'
+import { circusSeats } from './rome-circus.js'
 import { monuments, romanFabric, romanSand, romanStone, relief } from './rome-monuments.js'
 
 const { sin, cos, hypot, abs, min, max, floor, PI } = Math
@@ -1307,11 +1308,15 @@ export function* addDeltaSteps(group, track, software) {
   yield* monuments(b, track, software)
   const crowded = yield* settlements(b, track, land, software)
   yield* groves(b, track, land, crowded, software)
-  const render = yield* b.finishSteps(track)
+  let crowd
+  const render = yield* b.finishSteps(track, function* (light) {
+    crowd = yield* circusSeats(group, track, software, light)
+  })
   const { visibility } = land
-  return (time, dt, camera, scale, sun, live) => {
+  return (time, dt, camera, scale, sun, live, me) => {
     tide(time)
     visibility.update(camera)
     render(time, dt, camera, scale, sun, live)
+    crowd(time, camera, scale, live, me)
   }
 }
