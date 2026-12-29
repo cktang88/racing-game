@@ -145,20 +145,20 @@ export function createStage(scene, skyLight, sun, software) {
       if (o.receiveShadow) filterShadow(o.material)
     })
     scene.add(group)
-    skyLight.color.setHex(night ? 0x8fbaff : desert ? 0xffeee0 : 0xc5dfff)
-    skyLight.groundColor.setHex(night ? 0x725886 : desert ? 0xb27c67 : 0xbb9896)
-    skyLight.intensity = night ? 1.49 : desert ? 1 : 0.88
-    sun.color.setHex(night ? 0xc6daff : desert ? 0xffca97 : 0xffe1bb)
-    sun.intensity = night ? 1.27 : desert ? 3.46 : 4.08
+    skyLight.color.setHex(night ? 0x8fbaff : desert ? 0xeef6ff : 0xcde4ff)
+    skyLight.groundColor.setHex(night ? 0x725886 : desert ? 0xa87e66 : 0xae9885)
+    skyLight.intensity = night ? 1.49 : desert ? 0.86 : 0.74
+    sun.color.setHex(night ? 0xc6daff : desert ? 0xffdfb9 : 0xffebd2)
+    sun.intensity = night ? 1.27 : desert ? 4.04 : 4.79
     if (track.id === 'spire') {
       sun.color.setHex(0xffba7f)
-      sun.intensity = 4.25
+      sun.intensity = 4.85
       skyLight.color.setHex(0xbad2e7)
       skyLight.groundColor.setHex(0xab9185)
       skyLight.intensity = 1.24
     } else if (track.id === 'delta') {
-      sun.color.setHex(0xffcb8a)
-      skyLight.groundColor.setHex(0xc9a889)
+      sun.color.setHex(0xffdfb7)
+      skyLight.groundColor.setHex(0xb69c83)
     }
     sun.userData.shafts = night ? 0.05 : 1
     if (night) direction.set(-32, 42, -28)

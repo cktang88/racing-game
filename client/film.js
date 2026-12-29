@@ -216,19 +216,23 @@ const composite =
     }
     return mix(base,sum/mass*vec3(.76,.79,.84),weight);
   }
+  // Match film-nodes.js. Use the daylight profile only outdoors.
+  float daylight() { return (1.-night) * step(focusLimit,0.); }
   vec3 develop(vec3 c) {
     vec2 radius=vUv-.5;
-    float v=dot(radius,radius);
+    float v=dot(radius,radius), sunlit=daylight();
     c*=1.-.84*v*v-.22*v;
-    c*=mix(vec3(1.015,1.01,1.037),vec3(1.06,.997,.958),desert);
-    c=max(c,vec3(0.));
-    // Curve in linear light. Preserve saturated factory paint below the
-    // shoulder and retain highlight colour in windows and luminous lamps.
-    vec3 x=c*(1.07+night*.13);
-    vec3 colour=x*(2.51*x+.055)/(x*(2.43*x+.63)+.16);
-    colour=mix(vec3(luma(colour)),colour,1.047);
-    colour+=vec3(.003,.005,.012) * (1.-smoothstep(.015,.14,luma(colour)));
-    return max(colour,vec3(0.));
+    vec3 balance=mix(vec3(1.015,1.01,1.037),vec3(1.06,.997,.958),desert);
+    // White balance the sky fill and hold some headroom for sunlit stone.
+    vec3 x=max(c,vec3(0.))*balance*(1.07+night*.13-.17*sunlit);
+    vec3 film=x*(2.51*x+.055)/(x*(2.43*x+.63)+.16);
+    // A small crosstalk in the highlights lets clearcoat and lamps
+    // approach white gradually without clipping individual channels.
+    float y=luma(film);
+    float colourWeight=1.047-sunlit*(.085+.095*smoothstep(.49,.97,y));
+    vec3 colour=mix(vec3(y),film,colourWeight);
+    vec3 toe=mix(vec3(.003,.005,.012),vec3(.0016,.0023,.0034),sunlit);
+    return max(colour+toe*(1.-smoothstep(.015,.14,y)),vec3(0.));
   }
   void main() {
     float depth=linearDepth(vUv);
@@ -241,7 +245,7 @@ const composite =
                  +texture2D(illumination,vUv+vec2(p.x,-p.y))+texture2D(illumination,vUv+vec2(-p.x,p.y));
       vec3 glare=(spread.rgb*.18+vis.rgb*.28);
       float occlusion=mix(vis.a,spread.a*.25,.35);
-      base=base*mix(occlusion,1.,smoothstep(.56,1.1,luma(base)))+glare*(.132+night*.154);
+      base=base*mix(occlusion,1.,smoothstep(.56,1.1,luma(base)))+glare*(.132+night*.154-.067*daylight());
     #endif
     gl_FragColor=vec4(develop(base),1.);
     // Both the display and the optional still buffer expect sRGB values.

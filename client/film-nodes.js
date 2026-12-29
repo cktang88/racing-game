@@ -154,15 +154,18 @@ export function develop(c, source, optical) {
       for (const y of [-3, 3]) sum.addAssign(low.sample(uv().add(vec2(x, y).div(screenSize))).rgb.mul(0.18))
     return sum
   })()
-  const glare = spread.mul(night.mul(0.154).add(0.132))
+  // The photo booth and wet streets use their original exposure and glare.
+  const daylight = uniform(0).onFrameUpdate(() => optical.focusLimit > 0 || optical.night ? 0 : 1)
+  const glare = spread.mul(night.mul(0.154).add(0.132).sub(daylight.mul(0.067)))
   const rgb = c
     .add(glare)
     .mul(vignette.mul(-0.84).sub(0.22).mul(vignette).add(1))
     .mul(mix(vec3(1.015, 1.01, 1.037), vec3(1.06, 0.997, 0.958), desert))
-  const x = rgb.max(0).mul(night.mul(0.13).add(1.07))
+  const x = rgb.max(0).mul(night.mul(0.13).add(1.07).sub(daylight.mul(0.17)))
   const film = x.mul(x.mul(2.51).add(0.055)).div(x.mul(x.mul(2.43).add(0.63)).add(0.16))
-  const colour = mix(vec3(dot(film, luma)), film, 1.047)
-  return colour
-    .add(vec3(0.003, 0.005, 0.012).mul(smoothstep(0.015, 0.14, dot(colour, luma)).oneMinus()))
-    .max(0)
+  const y = dot(film, luma)
+  const colourWeight = float(1.047).sub(daylight.mul(smoothstep(0.49, 0.97, y).mul(0.095).add(0.085)))
+  const colour = mix(vec3(y), film, colourWeight)
+  const toe = mix(vec3(0.003, 0.005, 0.012), vec3(0.0016, 0.0023, 0.0034), daylight)
+  return colour.add(toe.mul(smoothstep(0.015, 0.14, y).oneMinus())).max(0)
 }
