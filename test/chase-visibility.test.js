@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { chaseCamera } from '../client/chase-camera.js'
 import { CUT_CENTER, TRACKS } from '../shared/track.js'
-import { createRace, DT, LAPS } from '../shared/sim.js'
+import { lapsFor } from '../shared/tuning.js'
+import { createRace, DT } from '../shared/sim.js'
 
 function scene(track, car, view = 'chase') {
   const rig = chaseCamera(new PerspectiveCamera(51, 16 / 9, 0.12, 720), new Vector3())
@@ -37,7 +38,7 @@ test('the two coordinate systems at a shortcut share one physical sightline', ()
 test('after the flag a rival wing can pass down the right without crossing the lens', () => {
   for (const track of Object.values(TRACKS))
     for (const view of ['chase', 'wide', 'close']) {
-      const s = track.length * LAPS + 78
+      const s = track.length * lapsFor(track) + 78
       const car = Object.assign(createRace([], track.id).cars[0], { s, x: 0, v: 55, finish: 220 })
       const camera = new PerspectiveCamera(51, 16 / 9, 0.12, 720)
       const rig = chaseCamera(camera, new Vector3())
@@ -68,8 +69,8 @@ test('a rival overtaking during the finishing shot does not snap the horizon', (
       const rig = chaseCamera(camera, new Vector3())
       const previous = camera.quaternion.clone()
       for (let i = 0; i <= 110; i++) {
-        car.s = track.length * LAPS + car.v * i * DT
-        other.s = track.length * LAPS + gap + other.v * i * DT
+        car.s = track.length * lapsFor(track) + car.v * i * DT
+        other.s = track.length * lapsFor(track) + gap + other.v * i * DT
         rig.aim(track, car, DT, 220 + i * DT, 13200 + i, false, 'chase', [car, other])
         if (i) assert.ok(previous.angleTo(camera.quaternion) < 0.05, track.id + ' at ' + i)
         previous.copy(camera.quaternion)

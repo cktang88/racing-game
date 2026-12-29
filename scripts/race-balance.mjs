@@ -2,8 +2,8 @@
 // Scripts generate ordinary buttons only. Race order, handling, inventory,
 // collision responses and results come from the same code as a live room.
 import assert from 'node:assert/strict'
-import { createRace, stepRace, GRID, DT, MODELS, POWERS, LAPS } from '../shared/sim.js'
-import { RACE_LIMIT } from '../shared/tuning.js'
+import { createRace, stepRace, GRID, DT, MODELS, POWERS } from '../shared/sim.js'
+import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 import { driver, levels } from './drive-inputs.mjs'
 
@@ -51,7 +51,7 @@ function run(course, players, ai, group, plan = 0) {
     t++
     if (group === 'matched' && t % 30 === 0) {
       const ranked = race.cars.toSorted((a, b) => a.rank - b.rank)
-      if (ranked[0].s > 0.5 * course.length && ranked[0].s < (LAPS - 0.5) * course.length)
+      if (ranked[0].s > 0.5 * course.length && ranked[0].s < (lapsFor(course) - 0.5) * course.length)
         for (let i = 1; i < ranked.length; i++) gaps.push(ranked[i - 1].s - ranked[i].s)
     }
     if (group === 'matched')

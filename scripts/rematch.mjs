@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core'
 import { WebSocket } from 'ws'
 import { connectRaces } from '../server/rooms.js'
 import { trackFor } from '../shared/track.js'
-import { LAPS } from '../shared/tuning.js'
+import { lapsFor } from '../shared/tuning.js'
 import { raceTestServer } from './race-test-server.mjs'
 
 const server = await raceTestServer(`
@@ -41,8 +41,8 @@ function stage(room, distance) {
   race.time = 225
   room.ticks = 225 * 60
   for (const [i, car] of race.cars.slice(0, 2).entries()) {
-    Object.assign(car, { s: LAPS * trackFor(race.track).length - (i ? 0.1 : distance), x: i ? 3 : -3, v: 53 })
-    car.stats.laps = Array(LAPS - 1).fill(45)
+    Object.assign(car, { s: lapsFor(race.track) * trackFor(race.track).length - (i ? 0.1 : distance), x: i ? 3 : -3, v: 53 })
+    car.stats.laps = Array(lapsFor(race.track) - 1).fill(45)
   }
 }
 let browser

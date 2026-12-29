@@ -2,7 +2,7 @@ import * as T from 'three'
 import { brakingZones } from './braking.js'
 import { nearbyInstances } from './instances.js'
 import { texture } from './textures.js'
-import { LAPS } from '../shared/tuning.js'
+import { lapsFor } from '../shared/tuning.js'
 import { crossingNumber, timingBoard } from './timing-board.js'
 
 // Hand-cut paths shared by the raised letters over the line and the fabric prints.
@@ -414,7 +414,8 @@ export function gantry(scene, track, mark) {
       hdr(cool, 2.8)
     )
   }
-  const clock = timingBoard(root, fabrication(), letters, cool)
+  const laps = lapsFor(track)
+  const clock = timingBoard(root, fabrication(), letters, cool, laps)
   frame.panel(
     [
       [-3.58, 5.63],
@@ -476,7 +477,7 @@ export function gantry(scene, track, mark) {
     root.visible = cam.position.distanceToSquared(root.position) < 330 * 330
     const state =
       ticks == null ? -1 : ticks >= 240 ? 4 : ticks >= 0 ? 3 : Math.max(0, 3 - Math.ceil(-ticks / 60))
-    const crossing = crossingNumber(ticks, car, track.length)
+    const crossing = crossingNumber(ticks, car, track.length, laps)
     if (shown === state && lastCrossing === crossing) return
     shown = state
     lastCrossing = crossing
@@ -487,8 +488,8 @@ export function gantry(scene, track, mark) {
       if (state === 3) tint = go
       if (state === 4) {
         tint = white
-        if (crossing === LAPS - 1) tint = amber
-        if (crossing === LAPS && i % 2) tint = stripe
+        if (crossing === laps - 1) tint = amber
+        if (crossing === laps && i % 2) tint = stripe
       }
       lamps.setColorAt(i, tint)
     }

@@ -1,6 +1,6 @@
 import { asset } from './assets.js'
 import { raceTime } from './records.js'
-import { LAPS } from '../shared/tuning.js'
+import { lapsFor } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 import { POWERS } from '../shared/powers.js'
 import { CARS } from '../shared/models.js'
@@ -22,7 +22,7 @@ function classification(me, rows, track, session) {
     car.finish != null
       ? raceTime(car.finish)
       : car.bot
-        ? Math.ceil(Math.max(0, LAPS * track.length - car.s)) + ' m left'
+        ? Math.ceil(Math.max(0, lapsFor(track) * track.length - car.s)) + ' m left'
         : 'DNF'
   return `<section class="classification">
     <header><h2>Finish order</h2><div>${track.name}<small>${event}</small></div></header>
@@ -40,7 +40,7 @@ function classification(me, rows, track, session) {
 export function recap(me, rows, track, record, session) {
   const { stats, rank, finish } = me
   const bestLap = Math.min(...stats.laps)
-  const timing = Array.from({ length: LAPS }, (_, i) => {
+  const timing = Array.from({ length: lapsFor(track) }, (_, i) => {
     const t = stats.laps[i]
     const label = 'Lap ' + (i + 1)
     if (!t) return tally(label, '—')
@@ -48,7 +48,7 @@ export function recap(me, rows, track, record, session) {
       <small>${label}</small><strong>${t.toFixed(2)}<i>s</i></strong></div>`
   }).join('')
   const podium = finish != null && rank <= 3
-  const highlight = raceHighlight(me, rows, record, track.length)
+  const highlight = raceHighlight(me, rows, record, track.length, lapsFor(track))
   const margin = winningMargin(me, rows)
   const title =
     me.assisted && finish != null
@@ -71,7 +71,7 @@ export function recap(me, rows, track, record, session) {
   ${classification(me, rows, track, session)}
   <aside class="recap sheet">
     <div class="build"><b>${CARS[me.model].name}</b><span>${icon(me.power)} ${POWERS[me.power].name}</span></div>
-    <div class="numbers lap-times">
+    <div class="numbers lap-times" style="--laps:${lapsFor(track)}">
       ${timing}
       ${tally(record.improved && !me.assisted ? 'New PB' : 'Best', record.best ? raceTime(record.best, 2) : '—')}
     </div>

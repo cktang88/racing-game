@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { lapsFor } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 import { chevrons, gantry, sails } from '../client/festival.js'
 import { sightlines } from '../client/sightlines.js'
@@ -158,12 +159,10 @@ test('timing bridge follows each driver through the flag, a replay seek and a fr
     assert.equal(occupied.length, 2)
     const colour = new T.Color()
     const ranges = new Set()
-    for (const [n, message] of [
-      [1, 'LAP 02'],
-      [2, 'LAP 03'],
-      [3, 'FINAL LAP'],
-      [4, 'FINISH']
-    ]) {
+    const laps = lapsFor(track)
+    const messages = ['LAP 02', 'LAP 03'].slice(0, laps - 2).concat('FINAL LAP', 'FINISH')
+    for (let n = 1; n <= laps; n++) {
+      const message = messages[n - 1]
       for (const d of [-150, -0.01, 0, 0.02, 100]) {
         signal(9000, camera, { s: n * track.length + d })
         assert.equal(board.visible, true)
@@ -173,14 +172,14 @@ test('timing bridge follows each driver through the flag, a replay seek and a fr
         assert.ok(count > 0 && start + count <= board.geometry.attributes.position.count)
         ranges.add(start)
         light.getColorAt(0, colour)
-        assert.equal(colour.b < 0.1, n === 3)
+        assert.equal(colour.b < 0.1, n === laps - 1)
       }
     }
-    assert.equal(ranges.size, 4)
+    assert.equal(ranges.size, laps)
     signal(9000, camera, { s: 2 * track.length - 3 })
-    assert.equal(board.userData.legend, 'LAP 03')
+    assert.equal(board.userData.legend, messages[1])
     for (const ticks of [240, 120, 0, -180, null]) {
-      signal(ticks, camera, { s: ticks === 240 ? 120 : track.length * 4 })
+      signal(ticks, camera, { s: ticks === 240 ? 120 : track.length * laps })
       assert.equal(board.visible, false)
       assert.equal(bridge.geometry.drawRange.count, Infinity)
     }

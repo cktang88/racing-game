@@ -88,8 +88,8 @@ test('changing circuits, pausing and releasing the controls never advance a cup 
   const start = load()
   start.choose('tour')
   let cup = start.replace('caldera')
-  assert.deepEqual(cup.order, ['caldera', 'nami', 'lido'])
-  for (let i = 0; i < 3; i++) {
+  assert.deepEqual(cup.order, ['caldera', 'nami', 'spire', 'delta', 'lido'])
+  for (let i = 0; i < cup.order.length; i++) {
     const profile = load()
     const session = soloRace(driver, profile.level, cup)
     assert.equal(session.race.track, cup.order[i])
@@ -109,7 +109,7 @@ test('changing circuits, pausing and releasing the controls never advance a cup 
     assert.equal(cup.rounds.length, i + 1)
     profile.save(session)
     profile.save(session)
-    if (i < 2) {
+    if (i + 1 < cup.order.length) {
       cup = load().saved
       assert.equal(cup.rounds.length, i + 1)
     } else {
@@ -117,6 +117,27 @@ test('changing circuits, pausing and releasing the controls never advance a cup 
       assert.equal(load().honours.tour, Number(championshipOrder(cup)[0].slot === 0))
     }
   }
+})
+
+test('a three-circuit championship resumes the original order and awards its title after three rounds', () => {
+  const previous = {
+    order: ['caldera', 'nami', 'lido'],
+    difficulty: 'tour',
+    rounds: [heat([1, 2, 3, 4, 5, 6, 7, 8]), heat([1, 2, 3, 4, 5, 6, 7, 8])]
+  }
+  const cup = readCup(JSON.stringify(previous), LEVELS)
+  assert.deepEqual(cup, previous)
+  const profile = garage()()
+  const session = soloRace(driver, 'tour', cup)
+  assert.equal(session.race.track, 'lido')
+  for (let i = 0; i < 12; i++) session.advance(0.25, {})
+  session.race.time = RACE_LIMIT - DT
+  session.advance(0.25, {})
+  assert.equal(session.complete, true)
+  assert.equal(cup.rounds.length, 3)
+  profile.save(session)
+  assert.equal(profile.saved, null)
+  assert.equal(profile.honours.tour, 1)
 })
 
 test('a corrupt saved series is never used for results or difficulty', () => {

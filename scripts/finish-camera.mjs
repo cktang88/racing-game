@@ -10,7 +10,7 @@ import { WebSocket } from 'ws'
 import { staticFiles, securityHeaders } from '../server/http.js'
 import { connectRaces } from '../server/rooms.js'
 import { trackFor } from '../shared/track.js'
-import { LAPS } from '../shared/sim.js'
+import { lapsFor } from '../shared/tuning.js'
 import { relay } from './test-relay.mjs'
 
 const files = staticFiles(resolve(process.argv[2] ?? 'dist'))
@@ -79,16 +79,17 @@ try {
   assert.equal(room.phase, 'racing')
   const race = room.race
   const [me, first, second] = race.cars
+  const laps = lapsFor(race.track)
   const length = trackFor(race.track).length
-  const elapsed = (LAPS * length) / 64
+  const elapsed = (laps * length) / 64
   race.time = elapsed
   room.ticks = Math.floor(elapsed * 60)
   // Give both guests the final sector and another lap. At race speed
   // this leaves room for a real touch gesture, GPU readback and reconnect
   // before they reach the flag, even with a software renderer.
   for (const [i, car] of [me, first, second].entries()) {
-    Object.assign(car, { s: LAPS * length - [18, length + 810, length + 1060][i], x: i - 1, v: 58 })
-    car.stats.laps = Array(i ? LAPS - 2 : LAPS - 1).fill(length / 64)
+    Object.assign(car, { s: laps * length - [18, length + 810, length + 1060][i], x: i - 1, v: 58 })
+    car.stats.laps = Array(i ? laps - 2 : laps - 1).fill(length / 64)
   }
   console.log('Timing the flag on', race.track, elapsed)
   const panel = page.locator('.finish-cam')
@@ -132,16 +133,16 @@ try {
     { timeout: 10000 }
   )
   console.log('Cycled both directions and restored finished seat')
-  first.s = LAPS * length - 0.1
-  first.stats.laps = Array(LAPS - 1).fill(length / 64)
+  first.s = laps * length - 0.1
+  first.stats.laps = Array(laps - 1).fill(length / 64)
   await page.waitForFunction(
     () => document.querySelector('.finish-cam strong').textContent.includes('Sal'),
     null,
     { timeout: 10000 }
   )
   await image('next')
-  second.s = LAPS * length - 0.1
-  second.stats.laps = Array(LAPS - 1).fill(length / 64)
+  second.s = laps * length - 0.1
+  second.stats.laps = Array(laps - 1).fill(length / 64)
   await page.waitForSelector('.results', { timeout: 18000 })
   assert.equal(await panel.isHidden(), true)
   const commands = inputs
@@ -205,9 +206,9 @@ try {
   lastRace.time = elapsed
   room.ticks = Math.floor(elapsed * 60)
   for (const [i, c] of lastRace.cars.entries()) {
-    c.stats.laps = Array(LAPS - 1).fill(length / 64)
+    c.stats.laps = Array(laps - 1).fill(length / 64)
     const last = c === localCar
-    Object.assign(c, { s: LAPS * length - (last ? 58 : 5 + i * 6), v: 60, x: last ? -4.2 : 3.5 })
+    Object.assign(c, { s: laps * length - (last ? 58 : 5 + i * 6), v: 60, x: last ? -4.2 : 3.5 })
   }
   await strip.waitFor({ state: 'visible' })
   assert.equal(room.phase, 'done')

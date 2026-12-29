@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createRace, stepRace, DT, LAPS } from '../shared/sim.js'
+import { lapsFor } from '../shared/tuning.js'
+import { createRace, stepRace, DT } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { finishCaption, finalRoll } from '../client/finish-shot.js'
 
@@ -9,7 +10,7 @@ test('the final human gets a moving run-out on every circuit without changing of
     const race = createRace([{ name: 'Finn', id: 'f', power: 'trail' }], course.id)
     const me = race.cars[0],
       other = race.cars[1],
-      end = course.length * LAPS
+      end = course.length * lapsFor(course)
     Object.assign(me, { finish: 203.41, v: 61, s: end + 1, x: 1.8, rank: 3 })
     Object.assign(other, { finish: null, v: 60, s: end - 1, x: -1.8, rank: 4 })
     race.time = 203.422
@@ -74,7 +75,7 @@ test('a 33 ms Lido win stays side by side as the second car carries its turbo pa
   race.cars.length = 2
   race.time = 195.3
   const [a, b] = race.cars
-  const end = TRACKS.lido.length * LAPS
+  const end = TRACKS.lido.length * lapsFor(TRACKS.lido)
   Object.assign(a, {
     finish: 195.259,
     rank: 1,

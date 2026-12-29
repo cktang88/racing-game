@@ -2,9 +2,9 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL, wheelOptions } from '../shared/styles.js'
 import { WebSocketServer } from 'ws'
 import { modelFor, powerFor } from '../shared/powers.js'
-import { DT, GRID, LAPS, COLORS, createRace, stepRace } from '../shared/sim.js'
+import { DT, GRID, COLORS, createRace, stepRace } from '../shared/sim.js'
 import { WIRE_VERSION, compactFrame } from '../shared/snapshot.js'
-import { RACE_LIMIT } from '../shared/tuning.js'
+import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
 import { trackFor } from '../shared/track.js'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -266,7 +266,7 @@ function tick(room, now) {
       // At most one minute from the flag for an active chaser in the
       // final lap and a half. A parked driver gets the short window.
       // Both windows count from the flag and can only get shorter.
-      const near = (LAPS - 1.5) * trackFor(room.track).length
+      const near = (lapsFor(room.track) - 1.5) * trackFor(room.track).length
       room.lastMoving ??= new Float64Array(cars.length).fill(winner.finish)
       let grace = PARKED_GRACE
       // Update every car even if the first has already earned the full

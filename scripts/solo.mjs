@@ -1,7 +1,8 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
-import { LAPS } from '../shared/sim.js'
+import { lapsFor } from '../shared/tuning.js'
+import { TRACKS } from '../shared/track.js'
 
 const url = process.env.RACE_URL || 'http://127.0.0.1:3000'
 const browser = await chromium.launch({
@@ -71,7 +72,9 @@ try {
   await act('restart')
   note('Paused and restarted')
   assert.equal(await series(), null)
-  for (let i = 0; i < 3; i++) {
+  const order = Object.keys(TRACKS)
+  for (const [i, id] of order.entries()) {
+    const laps = lapsFor(id)
     if (i === 1) {
       await p.reload()
       await ready()
@@ -82,20 +85,20 @@ try {
       await p.keyboard.press('Escape')
       await act('continue')
     }
-    if (i === 2) await act('continue')
+    if (i >= 2) await act('continue')
     await p.keyboard.down('w')
     await p.waitForFunction(() => document.querySelector('[data-part=speed]').textContent > 80)
     await p.keyboard.down('Shift')
     await p.keyboard.down('Space')
     note('Round', i + 1)
     await photo('start-' + i)
-    await p.waitForFunction(n => +document.querySelector('[data-part=lap]').textContent === n, LAPS, {
+    await p.waitForFunction(n => +document.querySelector('[data-part=lap]').textContent === n, laps, {
       timeout: 1080000
     })
     await p.keyboard.press('e')
     await photo('lap-' + i)
     await p.waitForSelector('.results', { timeout: 450000 })
-    assert.equal(await p.locator('.split-time').count(), LAPS)
+    assert.equal(await p.locator('.split-time').count(), laps)
     assert.ok(await p.locator('.split-time.quickest').count())
     for (const key of ['w', 'Shift', 'Space']) await p.keyboard.up(key)
     await photo('result-' + i)
@@ -103,7 +106,7 @@ try {
     await p.waitForSelector('.series-table')
     assert.equal(await p.locator('.series-table>div').count(), 9)
     await photo('table-' + i)
-    if (i < 2) assert.equal((await series())?.rounds.length, i + 1)
+    if (i + 1 < order.length) assert.equal((await series())?.rounds.length, i + 1)
     else assert.equal(await series(), null)
     note('Round completed', i + 1)
   }
@@ -112,7 +115,7 @@ try {
   const records = await p.evaluate(() => JSON.parse(localStorage.getItem('turbolido.records')))
   for (const result of Object.values(records)) assert.equal(result.races, 1)
   assert.deepEqual(errors, [])
-  note('Title table, reload, 3 race records and no race socket verified')
+  note('Title table, reload, all race records and no race socket verified')
 } finally {
   await browser.close()
 }

@@ -1,6 +1,7 @@
 // Exercise real event handlers, storage and solo timing. Put
 // each car near the line so even the last-tick cases fit on a CI runner.
 import assert from 'node:assert/strict'
+import { TRACKS } from '../shared/track.js'
 import { chromium } from 'playwright-core'
 import { raceTestServer } from './race-test-server.mjs'
 
@@ -18,10 +19,11 @@ const server = await raceTestServer(`
       // Count the lights down, then race from the last sector.
       while (solo.ticks < 0) solo.advance(.25,{})
       race.time = seconds
-      const line = LAPS * trackFor(race.track).length
+      const laps = lapsFor(race.track)
+      const line = laps * trackFor(race.track).length
       for (const [j,c] of race.cars.entries()) {
         Object.assign(c,{s:line - .3 - 37*j, x: j%2 ? 2 : -2, v:54})
-        c.stats.laps=Array(LAPS-1).fill(seconds/LAPS)
+        c.stats.laps=Array(laps-1).fill(seconds/laps)
       }
       lastStep=performance.now()-21
       advanceSolo()
@@ -94,10 +96,13 @@ try {
   await start(a, 'series')
   await drive(a, 'flag')
   assert.equal((await disk(a)).series.rounds.length, 1)
-  await act(a, 'standings')
-  await start(a, 'continue')
-  await drive(a, 'beforePaint')
-  assert.equal((await disk(a)).series.rounds.length, 2)
+  const tracks = Object.keys(TRACKS)
+  for (let n = 2; n < tracks.length; n++) {
+    await act(a, 'standings')
+    await start(a, 'continue')
+    await drive(a, 'beforePaint')
+    assert.equal((await disk(a)).series.rounds.length, n)
+  }
   await act(a, 'standings')
   await start(a, 'continue')
   await drive(a, 'pagehide')
@@ -108,11 +113,7 @@ try {
   assert.equal(saved.titles.tour, 1)
   assert.deepEqual(
     Object.values(saved.records).map(r => [r.races, r.wins]),
-    [
-      [1, 1],
-      [1, 1],
-      [1, 1]
-    ]
+    tracks.map(() => [1, 1])
   )
   console.log('One championship preserved over Escape at the flag, pause before paint and page exit.')
   await act(b, 'solo')
@@ -124,11 +125,7 @@ try {
   assert.equal(after.records.lido.lap, saved.records.lido.lap)
   assert.deepEqual(
     Object.values(after.records).map(r => [r.races, r.wins]),
-    [
-      [2, 1],
-      [1, 1],
-      [1, 1]
-    ]
+    tracks.map(id => [id === 'lido' ? 2 : 1, 1])
   )
   assert.equal(after.titles.tour, 1)
   await start(b, 'restart')
@@ -136,7 +133,7 @@ try {
   assert.equal((await disk(b)).records.lido.improved, false)
   assert.doesNotMatch(await b.locator('.results').textContent(), /New PB|New personal best/)
   console.log(
-    'An older tab preserved a title, faster times and three circuit records after a DNF and rematch.'
+    'An older tab preserved a title, faster times and all circuit records after a DNF and rematch.'
   )
   await act(b, 'home')
   await act(a, 'settings')

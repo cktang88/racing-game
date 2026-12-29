@@ -39,7 +39,7 @@ import {
 import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
 import { trackFor } from '../shared/track.js'
-import { LAPS, RACE_LIMIT } from '../shared/tuning.js'
+import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
 import { raceTime, timingLog } from './records.js'
 import * as ui from './menu.js'
 import { soloRace, soloProfile, SOLO_ID } from './solo.js'
@@ -473,6 +473,7 @@ function soundEvent(event) {
     audio.play(event.type === 'hit' ? 'confirm' : 'blocked')
   }
   if (event.car !== id) return
+  const laps = lapsFor(race.track)
   const attacker = event.attacker && race.cars.find(c => c.id === event.attacker)?.name
   hud.action(event, null, attacker)
   const sounds = {
@@ -483,7 +484,7 @@ function soundEvent(event) {
     power: 'trait',
     pad: 'pad',
     jump: 'jump',
-    lap: event.lap === LAPS ? 'lap' : 'splitTime',
+    lap: event.lap === laps ? 'lap' : 'splitTime',
     drift: 'drift'
   }
   if (sounds[event.type]) audio.play(sounds[event.type], event)
@@ -501,7 +502,7 @@ function soundEvent(event) {
   const text = {
     pad: 'Boost strip',
     jump: 'Air boost',
-    lap: event.lap === LAPS ? 'Final lap' : 'Lap ' + event.lap + ' / ' + LAPS,
+    lap: event.lap === laps ? 'Final lap' : 'Lap ' + event.lap + ' / ' + laps,
     drift:
       event.burst == null
         ? 'Drift boost'
@@ -1140,7 +1141,7 @@ function advance(now, dt) {
     delete document.body.dataset.opening
   }
   audio.update(focus, race, now)
-  score.drive(me.s / (trackFor(race.track).length * LAPS))
+  score.drive(me.s / (trackFor(race.track).length * lapsFor(race.track)))
 }
 
 let prev = performance.now()

@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { LAPS } from '../shared/tuning.js'
+import { LAPS, lapsFor } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 import { sourceRevision } from './revision.mjs'
 
@@ -79,7 +79,7 @@ try {
     const card = page.locator('[data-track="' + t.id + '"] .circuit-stats')
     assert.equal(
       await card.textContent(),
-      LAPS + ' laps · ' + ((LAPS * t.length) / 1000).toFixed(2) + ' km · ' + t.ramps.length + ' ramps'
+      lapsFor(t) + ' laps · ' + ((lapsFor(t) * t.length) / 1000).toFixed(2) + ' km · ' + t.ramps.length + ' ramps'
     )
   }
   await capture('tracks')

@@ -1,5 +1,5 @@
 import { asset } from './assets.js'
-import { LAPS } from '../shared/tuning.js'
+import { lapsFor } from '../shared/tuning.js'
 import { TRACKS, trackFor } from '../shared/track.js'
 import { raceTime } from './records.js'
 import { icon } from './icons.js'
@@ -43,7 +43,7 @@ export function circuitBar(id, editable = true) {
   return `<${tag} class="circuit-bar" ${venue(track)} ${editable ? 'data-act="circuits" aria-label="Choose circuit, ' + track.name + '"' : ''}>
     <span class="route">${outline(track)}</span>
     <span><small>${editable ? 'Select circuit' : 'Circuit'}</small><strong>${track.name}</strong></span>
-    <span class="circuit-info">${LAPS} laps<br>3–6 min</span>
+    <span class="circuit-info">${lapsFor(track)} laps<br>3–6 min</span>
     ${editable ? icon('next') : ''}
   </${tag}>`
 }
@@ -57,7 +57,7 @@ export function circuitPicker(current, records = {}) {
         <span class="destination"><span>0${i + 1} &nbsp; / &nbsp; ${t.scene}</span>${selected ? '<b>Selected</b>' : ''}</span>
         <span class="circuit-title"><small>${t.style}</small>
           <strong>${t.name}</strong></span>
-        <span class="circuit-stats">${LAPS} laps · ${((LAPS * t.length) / 1000).toFixed(2)} km · ${t.ramps.length} ramps</span>
+        <span class="circuit-stats">${lapsFor(t)} laps · ${((lapsFor(t) * t.length) / 1000).toFixed(2)} km · ${t.ramps.length} ramps</span>
         ${outline(t)}
         <span class="circuit-description">${t.description}</span>
         <span class="shortcuts">

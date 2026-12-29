@@ -15,11 +15,11 @@ export function winningMargin(me, cars) {
   return runner?.finish != null && runner.finish - me.finish > 1 ? gap(runner.finish, me.finish) : null
 }
 
-export function raceHighlight(me, cars, record, length) {
+export function raceHighlight(me, cars, record, length, laps = LAPS) {
   if (me.assisted) return 'AI relay · No personal record'
   const { finish, rank, stats } = me
   if (finish == null) {
-    const left = Math.ceil(Math.max(0, LAPS * length - me.s))
+    const left = Math.ceil(Math.max(0, laps * length - me.s))
     return left ? left + ' m to the finish' : 'Race time expired'
   }
   const runner = cars.find(c => c.rank === 2)

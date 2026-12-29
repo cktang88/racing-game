@@ -1,4 +1,4 @@
-import { LAPS, TUNE, burst, driftBurst } from './tuning.js'
+import { LAPS, lapsFor, TUNE, burst, driftBurst } from './tuning.js'
 import { PAD, LOOSE, gridSlots, onShoulder } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
@@ -180,7 +180,7 @@ function gapWeight(distance, full) {
 // camera run-out must never increase the gap for the remaining drivers.
 export function recoveryFactors(cars, factors) {
   const leader = cars.find(c => c.rank === 1)
-  const front = leader?.finish != null ? trackFor(leader.track).length * LAPS : leader?.s
+  const front = leader?.finish != null ? trackFor(leader.track).length * lapsFor(leader.track) : leader?.s
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i]
     factors[i] = 0
@@ -413,7 +413,7 @@ export function stepRace(race, inputs = {}, dt = DT) {
   const { cars, obstacles } = race
   for (const p of obstacles) p.cooldown = decay(p.cooldown, dt)
   const track = trackFor(race.track)
-  const END = track.length * LAPS
+  const END = track.length * lapsFor(track)
   const notify = (car, event) => {
     if (car.finish !== null) return
     race.events.push({

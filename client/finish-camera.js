@@ -1,7 +1,7 @@
 // Keep the player's authoritative car attached to prediction and scoring.
 // Only the camera, local mix and broadcast strip follow another driver.
 import { raceTime } from './records.js'
-import { LAPS } from '../shared/sim.js'
+import { lapsFor } from '../shared/tuning.js'
 import { trackFor } from '../shared/track.js'
 import { icon } from './icons.js'
 
@@ -85,7 +85,7 @@ export function finishCamera(hud, touch) {
       draw(rank, 'P' + me.rank)
       draw(time, raceTime(me.finish, 2))
       draw(driver, 'P' + focus.rank + ' · ' + focus.name)
-      draw(distance, Math.max(0, Math.ceil(LAPS * trackFor(race.track).length - focus.s)) + ' m')
+      draw(distance, Math.max(0, Math.ceil(lapsFor(race.track) * trackFor(race.track).length - focus.s)) + ' m')
       draw(limit, Math.max(0, Math.ceil(remaining)) + ' s')
       const single = !race.cars.some(c => c !== focus && c.finish == null)
       if (previous.disabled !== single) previous.disabled = next.disabled = single

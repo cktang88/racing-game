@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { LAPS } from '../shared/tuning.js'
 
 // Machined to the same 72-unit cap height and 18° rake as the race wordmark.
 // The counters are real holes. Neither the browser's typefaces nor texture
@@ -39,14 +38,14 @@ const lettering = {
   ]
 }
 
-export function crossingNumber(ticks, car, length) {
+export function crossingNumber(ticks, car, length, laps) {
   if (ticks == null || ticks < 240 || !car || !Number.isFinite(car.s)) return 0
   // Keep the same cue on approach and through the line. Turn the sign over
   // halfway round, where it is out of sight, including on a replay seek.
-  return T.MathUtils.clamp(Math.round(car.s / length), 0, LAPS)
+  return T.MathUtils.clamp(Math.round(car.s / length), 0, laps)
 }
 
-export function timingBoard(owner, panel, letters, cool) {
+export function timingBoard(owner, panel, letters, cool, laps) {
   const glyphs = { ...lettering, I: letters[6], L: letters[5], 0: letters[4] }
   const white = new T.Color(0xf8ffff).multiplyScalar(1.84)
   const gold = new T.Color(0xffaa0b).multiplyScalar(2.25)
@@ -54,10 +53,10 @@ export function timingBoard(owner, panel, letters, cool) {
   // All pages share one buffer. Selecting a range costs no font layout,
   // canvas update or new material at racing speed.
   const pages = [null]
-  for (let n = 1; n <= LAPS; n++) {
+  for (let n = 1; n <= laps; n++) {
     const start = panel.count
-    const flag = n === LAPS,
-      last = n === LAPS - 1
+    const flag = n === laps,
+      last = n === laps - 1
     const message = flag ? 'FINISH' : last ? 'FINAL LAP' : 'LAP ' + String(n + 1).padStart(2, '0')
     const line = []
     let advance = 0,

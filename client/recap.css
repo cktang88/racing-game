@@ -359,7 +359,7 @@ body[data-view='results'] #wash {
 
 .recap .lap-times {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.38fr);
+  grid-template-columns: repeat(var(--laps), minmax(0, 1fr)) minmax(0, 1.38fr);
   gap: 0;
   font-variant-numeric: tabular-nums;
 }

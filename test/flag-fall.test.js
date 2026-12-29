@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
-import { LAPS } from '../shared/tuning.js'
+import { lapsFor } from '../shared/tuning.js'
 import { flagFall } from '../client/flag-fall.js'
 import { raceColours } from '../client/festival.js'
 
@@ -13,7 +13,7 @@ test('one finish burst tracks the official crossing, resets on a seek and leaves
     const car = { s: 0, finish: null }
     draw(car, 23, false)
     assert.equal(group.children.length, 0)
-    car.s = LAPS * track.length
+    car.s = lapsFor(track) * track.length
     draw(car, 230.016, true)
     assert.equal(group.children.length, 0)
     draw(car, 230.016, false)

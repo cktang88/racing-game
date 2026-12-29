@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { uploadPrefix } from './wet-buffer.js'
-import { LAPS } from '../shared/tuning.js'
+import { lapsFor } from '../shared/tuning.js'
 
 const stations = [24, 49, 78, 105]
 const { cos, sin, exp, max, min } = Math
@@ -11,7 +11,7 @@ const { cos, sin, exp, max, min } = Math
 export function flagFall(scene, track, palette) {
   // Allocate on the final lap, outside the crossing itself. A replay
   // seek or a cut to another car must work without a warm-up frame.
-  const last = track.length * (LAPS - 1)
+  const last = track.length * (lapsFor(track) - 1)
   let display
   return (car, time, calm) => {
     if (!display && !calm && (car?.s >= last || car?.finish != null))

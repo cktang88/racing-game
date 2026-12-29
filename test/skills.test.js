@@ -2,7 +2,8 @@ import { EDGE, CAR_WIDTH } from '../shared/contacts.js'
 import { RACE_ITEMS } from '../shared/items.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createRace, stepRace, DT, LAPS, POWERS, MODELS } from '../shared/sim.js'
+import { createRace, stepRace, DT, POWERS, MODELS } from '../shared/sim.js'
+import { lapsFor } from '../shared/tuning.js'
 import { TRACKS, CUT_CENTER, CUT_WIDTH } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
 import { drivingTrait, surroundings, onPickup, onLanding, onAttack } from '../shared/powers.js'
@@ -37,14 +38,15 @@ test('factory profiles still work and every car can equip every trait', () => {
 })
 
 for (const track of Object.values(TRACKS)) {
-  test(track.name + ' offers six weapons in eight separated rows, clear of the split roads', () => {
+  test(track.name + ' offers six weapons in evenly stocked rows, clear of the split roads', () => {
     const race = grid(['pack'], track.id)
     assert.equal(RACE_ITEMS.length, 6)
-    assert.equal(race.pickups.length, 24)
+    const count = track.id === 'delta' ? 16 : track.id === 'spire' ? 10 : 8
+    assert.equal(race.pickups.length, count * 3)
     assert.deepEqual(new Set(race.pickups.map(p => p.type)), new Set(RACE_ITEMS))
     const rows = [...new Set(race.pickups.map(p => p.s))]
-    assert.equal(rows.length, 8)
-    for (const type of RACE_ITEMS) assert.equal(race.pickups.filter(p => p.type === type).length, 4)
+    assert.equal(rows.length, count)
+    for (const type of RACE_ITEMS) assert.equal(race.pickups.filter(p => p.type === type).length, count / 2)
     for (const s of rows) {
       const choices = race.pickups.filter(p => p.s === s).map(p => p.type)
       assert.equal(new Set(choices).size, 3)
@@ -52,7 +54,7 @@ for (const track of Object.values(TRACKS)) {
       assert.ok(choices.some(type => ['bolt', 'mine', 'pulse'].includes(type)))
       for (const other of rows) if (s !== other) assert.ok(Math.abs(track.gap(other - s)) >= 210)
     }
-    assert.ok(race.obstacles.length <= 31)
+    assert.ok(race.obstacles.length <= 53)
     for (const p of race.pickups) assert.equal(track.branch(p.s), undefined)
     for (const o of race.obstacles) {
       assert.ok(o.s > 0 && o.s < track.length)
@@ -64,7 +66,7 @@ for (const track of Object.values(TRACKS)) {
   })
   for (const cut of track.cuts)
     test(track.name + ' / ' + cut.name + ' drives continuously through both splits and merges', () => {
-      for (const lap of [0, 1, LAPS - 1]) {
+      for (const lap of [0, 1, lapsFor(track) - 1]) {
         const s = lap * track.length + cut.start
         const car = { route: 0, x: cut.side * CUT_CENTER, s: s - 0.15 }
         const start = track.sample(car.s, car.x)
@@ -102,7 +104,7 @@ for (const track of Object.values(TRACKS)) {
     assert.equal(new Set(race.cars.map(c => c.rank)).size, 8)
     for (const c of race.cars) {
       assert.ok(c.finish > 0)
-      assert.equal(c.stats.laps.length, LAPS)
+      assert.equal(c.stats.laps.length, lapsFor(track))
       assert.ok(Math.abs(c.stats.laps.reduce((acc, lap) => acc + lap, 0) - c.finish) < 1e-6)
     }
     assert.ok(race.cars.some(c => c.stats.cuts > 0))

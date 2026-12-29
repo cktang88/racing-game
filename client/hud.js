@@ -1,8 +1,8 @@
 import { brakeIndicator } from './braking.js'
 import { raceKeys } from './keyboard.js'
 import { trackFor } from '../shared/track.js'
-import { TUNE, driftBurst } from '../shared/tuning.js'
-import { ITEMS, LAPS, POWERS } from '../shared/sim.js'
+import { lapsFor, TUNE, driftBurst } from '../shared/tuning.js'
+import { ITEMS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import { instrumentIcons } from './pickups.js'
 import { dial, revCounter } from './instruments.js'
@@ -85,7 +85,7 @@ export function createHUD(root, sound, activate) {
     <div class="rh-rank" aria-label="Position, lap and time">
       <span data-part="rank"></span><span class="rh-total" data-part="total"></span>
       <div class="rh-race">
-        <div class="rh-lap">Lap <span data-part="lap"></span><span>/${LAPS}</span></div>
+        <div class="rh-lap">Lap <span data-part="lap"></span><span data-part="lapCount"></span></div>
         <div class="rh-clock" data-part="clock">
           <svg viewBox="0 0 20 20" aria-label="Elapsed time"><path d="M7 1h6M10 7v4l3 2M15 6l2-2"/><circle cx="10" cy="11" r="7"/></svg>
           <span data-part="time"></span>
@@ -240,6 +240,7 @@ export function createHUD(root, sound, activate) {
       icons ??= instrumentIcons()
       mapTime = -1
       hud.style.setProperty('--shortcut', current.id === 'nami' ? '#ff99d1' : '#b0fa66')
+      set(ui.lapCount, '/' + lapsFor(current))
       set(ui.total, '/' + race.cars.length)
       ui.map.innerHTML = mapSVG(current, race.cars.length)
       ui.course = ui.map.querySelector('[data-part=course]')
@@ -248,7 +249,7 @@ export function createHUD(root, sound, activate) {
     }
     if (hud.hidden) hud.hidden = false
     if (set(ui.rank, me.rank)) pulse(ui.rank, 1.12)
-    set(ui.lap, Math.min(LAPS, 1 + Math.floor(Math.max(0, me.s) / current.length)))
+    set(ui.lap, Math.min(lapsFor(current), 1 + Math.floor(Math.max(0, me.s) / current.length)))
     const limit = me.finish == null && remaining <= 30 && ticks > 0
     ui.clock.classList.toggle('rh-limit', limit)
     set(ui.time, limit ? Math.ceil(remaining) + ' s' : clock(me.finish ?? race.time))

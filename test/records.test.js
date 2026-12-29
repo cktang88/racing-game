@@ -111,7 +111,7 @@ test('two open drivers retain all records, even if results arrive in the middle 
   const records = open().read()
   assert.deepEqual(
     Object.values(records).map(r => r.races),
-    [2, 1, 1]
+    tracks.map((_, i) => i === 0 ? 2 : 1)
   )
   assert.ok(
     Object.values(records).every(

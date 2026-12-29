@@ -5,7 +5,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as server from '../shared/sim.js'
-import { RACE_LIMIT } from '../shared/tuning.js'
+import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 
 const assets = resolve(process.argv[2] || 'dist', 'assets')
@@ -69,11 +69,11 @@ for (const track of Object.keys(TRACKS)) {
   copyCheck(a, b, track, ticks - 1)
   for (const car of a.cars) {
     assert.ok(car.finish !== null, track + ' driver ' + car.id + ' did not finish')
-    assert.equal(car.stats.laps.length, server.LAPS)
+    assert.equal(car.stats.laps.length, lapsFor(track))
     const total = car.stats.laps.reduce((sum, time) => sum + time, 0)
     assert.ok(Math.abs(total - car.finish) < 1e-8, 'Split times should sum to the finish time')
   }
-  console.log(track, '·', ticks, 'ticks matched the server through all', server.LAPS, 'laps')
+  console.log(track, '·', ticks, 'ticks matched the server through all', lapsFor(track), 'laps')
 }
 assert.deepEqual(fired, new Set(items))
 console.log('Verified all', items.length, 'pickup actions in', chunks[0])

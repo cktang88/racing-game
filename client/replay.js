@@ -11,7 +11,7 @@ import {
 } from './replay-cuts.js'
 import { POWERS } from '../shared/powers.js'
 import { ITEMS } from '../shared/items.js'
-import { LAPS } from '../shared/tuning.js'
+import { lapsFor } from '../shared/tuning.js'
 import { trackFor } from '../shared/track.js'
 import './replay.css'
 
@@ -76,6 +76,7 @@ const sounds = {
 export function openReplay(dialog, film, me, world, audio, onClose) {
   const race = film.race
   const track = trackFor(race.track)
+  const laps = lapsFor(track)
   const field = [...race.cars]
   const lifecycle = new AbortController()
   const { signal } = lifecycle
@@ -169,7 +170,7 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
     if (!dragging) scrub.value = time
     scrub.setAttribute('aria-valuetext', text)
     ticksLayer.style.setProperty('--played', percent(time))
-    label(lap, 'Lap ' + Math.min(LAPS, 1 + Math.floor(Math.max(0, car.s) / track.length)) + ' / ' + LAPS)
+    label(lap, 'Lap ' + Math.min(laps, 1 + Math.floor(Math.max(0, car.s) / track.length)) + ' / ' + laps)
     label(rank, 'P' + car.rank)
     label(pace, String(Math.round(car.v * 3.6)))
     label(state, out ? 'DNF' : drivingState(car))

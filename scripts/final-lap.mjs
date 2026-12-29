@@ -4,8 +4,8 @@
 // node scripts/final-lap.mjs --tour   192 held-input Tour starts
 // Add --json for one record per race. No renderer or live server is required.
 import assert from 'node:assert/strict'
-import { createRace, stepRace, DT, GRID, LAPS, MODELS, POWERS } from '../shared/sim.js'
-import { RACE_LIMIT } from '../shared/tuning.js'
+import { createRace, stepRace, DT, GRID, MODELS, POWERS } from '../shared/sim.js'
+import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 import { gateTarget, GATE, incomingGate } from '../shared/shiftgate.js'
 import { closestThreat } from '../client/threat.js'
@@ -112,7 +112,7 @@ function itemDriver(t) {
     const lock = noticed >= 0 && i - noticed >= 12
     const ramp = t.ramps.some(r => abs(t.gap(r.s - c.s) - 25) < 42 && abs(c.x - r.x) < 5.3)
     const spend =
-      LAPS * t.length - c.s < 210 ||
+      lapsFor(t) * t.length - c.s < 210 ||
       age >= 178 ||
       race.pickups.some(p => !p.cooldown && t.gap(p.s - c.s) > 0 && t.gap(p.s - c.s) < 55)
     const mine = race.projectiles.some(
@@ -184,7 +184,7 @@ function run(track, plan, players, commands) {
     stepRace(race, input)
   }
   return race.cars.map(c => {
-    assert(c.finish && c.stats.laps.length === LAPS, 'Unfinished race')
+    assert(c.finish && c.stats.laps.length === lapsFor(track), 'Unfinished race')
     return {
       model: c.model,
       power: c.power,
@@ -214,7 +214,7 @@ function room(trackIndex, rotation, grid, offset, mode) {
   })
   const score = run(track, seed, players, commands)
   const laps = []
-  for (let n = 1; n < LAPS; n++) {
+  for (let n = 1; n < lapsFor(track); n++) {
     const times = score
       .map((r, i) => ({ i, time: r.laps.slice(0, n).reduce((a, b) => a + b, 0) }))
       .sort((a, b) => a.time - b.time)
@@ -277,7 +277,7 @@ function visit(track, model, plan, policy) {
     const ready = opportunity(car, race, track) || closestThreat(race, car)
     noticed = ready ? noticed + 1 : 0
     if (age < 18) return false
-    if (LAPS * track.length - car.s < 180 || age >= 130) return true
+    if (lapsFor(track) * track.length - car.s < 180 || age >= 130) return true
     if (car.item === 'turbo') return !car.hit && car.turbo < 0.2
     if (car.item === 'hop') return !car.air && car.turbo < 0.6
     if (car.item === 'shield') return noticed > 12 || age >= 39

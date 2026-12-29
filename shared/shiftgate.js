@@ -1,7 +1,7 @@
 import { JUMP, LOOSE } from './surfaces.js'
 import { CUT_WIDTH } from './track.js'
 import { CAR_WIDTH, EDGE, carContact } from './contacts.js'
-import { LAPS, TUNE, burst } from './tuning.js'
+import { lapsFor, TUNE, burst } from './tuning.js'
 
 // The player sends a press, never a target or destination. The lock stays
 // on the same grid slot. If that driver escapes, a third car cannot inherit it.
@@ -103,7 +103,7 @@ export function gateTarget(race, c, track) {
   // Leave time to see the warning and complete the pass before timing.
   if (
     track.length - track.local(target.s) <
-    target.v * GATE.cast + (target.s >= (LAPS - 1) * track.length ? GATE.finishBuffer + 9 : 18)
+    target.v * GATE.cast + (target.s >= (lapsFor(track) - 1) * track.length ? GATE.finishBuffer + 9 : 18)
   )
     return null
   if (!clearSpot(race, c, target, track) || !clearSpot(race, target, c, track)) return null
@@ -153,7 +153,7 @@ function resolve(race, c, track, notify) {
   }
   if (c.powerTimer > 1e-7) return
   if (
-    track.length - track.local(target.s) < (target.s >= (LAPS - 1) * track.length ? GATE.finishBuffer : 12) ||
+    track.length - track.local(target.s) < (target.s >= (lapsFor(track) - 1) * track.length ? GATE.finishBuffer : 12) ||
     !clearSpot(race, c, target, track) ||
     !clearSpot(race, target, c, track)
   )

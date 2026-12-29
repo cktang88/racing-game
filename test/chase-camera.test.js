@@ -4,7 +4,8 @@ import { Object3D, PerspectiveCamera, Vector3 } from 'three'
 import { alignToRoad } from '../client/road-pose.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { CUT_CENTER, TRACKS } from '../shared/track.js'
-import { createRace, DT, predictCar, stepRace, LAPS } from '../shared/sim.js'
+import { lapsFor } from '../shared/tuning.js'
+import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
 
 const views = ['chase', 'close', 'wide']
 const aspects = [16 / 9, 390 / 844, 1 / 3]
@@ -348,7 +349,7 @@ test('the finishing shot stays behind the axle, between the rails and clear of t
             const direction = camera.quaternion.clone()
             let fov
             for (let i = 0; i <= 105; i++) {
-              car.s = track.length * LAPS + i * v * DT
+              car.s = track.length * lapsFor(track) + i * v * DT
               update(car, false, 13200 + i, 220 + i * DT)
               const label = `${track.id} ${view} at ${x} m, ${v} m/s, tick ${i}`
               if (!i) fov = camera.fov
@@ -387,7 +388,7 @@ test('crossing timing alone never moves the live, portrait or reduced-motion cam
       const pre = fixture(track, aspect, view),
         after = fixture(track, aspect, view)
       for (let i = 0; i <= 90; i++) {
-        car.s = track.length * LAPS + i * car.v * DT
+        car.s = track.length * lapsFor(track) + i * car.v * DT
         const t = 220 + i * DT
         pre.update({ ...car, finish: null }, calm, 13200 + i, t)
         after.update({ ...car, finish: 220 }, calm, 13200 + i, t)

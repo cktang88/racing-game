@@ -1,4 +1,4 @@
-import { LAPS } from '../shared/tuning.js'
+import { lapsFor } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 
 export function raceTime(seconds, precision = 3) {
@@ -26,7 +26,7 @@ export function readRecords(raw) {
     const r = entries?.[track]
     // A new route or distance invalidates time trials. Preserve wins,
     // podiums and passes won on earlier configurations of this circuit.
-    const layout = TRACKS[track].length + 'x' + LAPS
+    const layout = TRACKS[track].length + 'x' + lapsFor(track)
     const current = r?.layout === layout
     records[track] = {
       layout,
