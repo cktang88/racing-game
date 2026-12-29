@@ -843,6 +843,31 @@ function* templeGardens(b, track, land, crowded) {
 function* groves(b, track, land, crowded, software) {
   yield* templeGardens(b, track, land, crowded)
   const { ground, inspect } = land
+  // Low scrub follows the arena base. On the opposite bank, olive trees
+  // break up the bare slope between the crossing and the hillside houses.
+  const bankside = nursery(b, track, 4891)
+  const patch = randomSource(2039)
+  for (const [start, end, depth] of [
+    [1230, 1480, 8],
+    [2995, 3140, 35]
+  ]) {
+    for (let s = start; s < end; s += 8 + 12 * patch()) {
+      const offset = 15 + depth * patch()
+      for (let i = 0; i < 9; i++) {
+        const p = track.sample(s + 14 * patch(), -offset - patch() * 5)
+        if (inspect(p.x, p.z).d < 4 || bank(p.x, p.z) < 5 || crowded(p.x, p.z, 11)) continue
+        const h = i < 3 ? 3.3 + patch() * (offset > 25 ? 4.8 : 1.7) : 1.7 + patch() * (i % 2 ? 1.94 : 0.8)
+        const root = [p.x, ground(p.x, p.z) - 0.36, p.z]
+        bankside.foliage(root, h * 0.73, h, i < 3 ? 2 : i % 2 ? 4 : 6, 2, 0.49 + 0.27 * patch())
+      }
+      yield
+    }
+  }
+  for (let i = 0; i < 21; i++) {
+    const p = track.sample(3007 + patch() * 10, -28 - patch() * 9)
+    const root = [p.x, ground(p.x, p.z) - 0.31, p.z]
+    bankside.foliage(root, 1.61, 1.39 + 1.25 * patch(), i % 3 ? 4 : 6, 2, 0.59, MID)
+  }
   const { foliage, bush, cypress } = nursery(b, track, 91961)
   // Dark core and overlapping side shoots break up the circular texture
   // silhouettes. A separate seed keeps the landmark tree positions stable.
