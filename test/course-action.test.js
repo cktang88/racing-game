@@ -105,7 +105,7 @@ test('the curved shield face is continuous between brass bindings', () => {
   }
 })
 
-test('Roman ranks move back, freeze in calm mode and cull off camera with a smaller phone budget', () => {
+test('Roman ranks brace, freeze in calm mode and cull off camera with a smaller phone budget', () => {
   const g = new T.Group(),
     render = procession(g, TRACKS.delta, false)
   const [guards, shields] = g.children
@@ -114,7 +114,7 @@ test('Roman ranks move back, freeze in calm mode and cull off camera with a smal
   const before = matrices(),
     fullCount = guards.count
   render(3, { s: 87 }, 1, false)
-  assert.ok(matrices()[12] < before[12] - 0.5)
+  assert.ok(Math.abs(matrices()[0] - before[0]) > 0.075, 'guard turns towards the passing car')
   assert.ok(shields.instanceMatrix.array[13] < matrices()[13] + 1.3)
   render(5, { s: 65 }, 0.65, true)
   assert.ok(guards.count < fullCount)

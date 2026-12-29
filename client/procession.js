@@ -2,7 +2,7 @@ import * as T from 'three'
 import { legionary, scutum, senator, leg, salutingArm } from './roman-costume.js'
 import { randomSource } from './lido-batch.js'
 
-const { sin, cos, abs } = Math
+const { sin, cos } = Math
 const { smoothstep } = T.MathUtils
 
 // Stations, side of the road, number of spectators, interval, civilian.
@@ -34,7 +34,7 @@ function spectator(random, i, profile) {
     lead: 15 * random() - 7.5,
     tempo: 4.2 + 3.6 * random(),
     turn: 0.28 + 0.67 * random(),
-    height: 0.99 + 0.22 * random()
+    height: 0.93 + 0.14 * random()
   }
 }
 
@@ -90,7 +90,7 @@ export function procession(group, track, software) {
         p,
         phase,
         i,
-        height: 1.12 + 0.099 * cos(s * 37),
+        height: 1.015 + 0.065 * cos(s * 37),
         yaw: -p.heading
       })
     }
@@ -98,6 +98,10 @@ export function procession(group, track, software) {
   const root = new T.Object3D(),
     part = new T.Object3D(),
     matrix = new T.Matrix4(),
+    pivot = new T.Matrix4(),
+    hip = new T.Matrix4().makeTranslation(0, 0.91, 0),
+    drop = new T.Matrix4().makeTranslation(0, -0.91, 0),
+    torsion = new T.Euler(0, 0, 0, 'YXZ'),
     reach = { morphTargetInfluences: [0] },
     bearing = { morphTargetInfluences: [0, 0] },
     tint = new T.Color()
@@ -134,46 +138,40 @@ export function procession(group, track, software) {
         const t = calm ? 0 : time
         const distance = ds + (civil ? civil.lead - civil.along : phase)
         const retreat = calm ? 0 : 1 - smoothstep(distance, 2, 37)
-        const stride = sin(retreat * 4 * Math.PI)
         const pace = calm ? 0 : sin(3.7 * t + phase)
-        const shift =
-          side *
-          (civil ? -0.03 + civil.depth + retreat * 0.57 + 0.043 * pace : -0.3 + retreat * 0.98 + 0.07 * pace)
-        const along = civil ? civil.along : 0
+        const shift = side * (civil ? civil.depth : -0.14 + 0.09 * sin(phase))
+        const along = civil ? civil.along : 0.13 * cos(2 * phase)
         const brace = 0.04 * pace + 0.14 * retreat
-        const lean = civil ? -0.04 + 0.026 * pace + (0.07 + 0.05 * civil.gesture) * retreat : brace * 0.33
+        const lean = civil ? -0.057 + 0.019 * pace + (0.094 + 0.036 * civil.gesture) * retreat : -0.061 + brace
         const shade = 0.8 + 0.18 * sin(phase)
-        root.position.set(
-          p.x + x * shift - z * along,
-          p.y + 0.672 + height * (0.009 * abs(stride) + 0.006 * pace),
-          p.z + z * shift + x * along
-        )
+        root.position.set(p.x + x * shift - z * along, p.y + 0.6745, p.z + z * shift + x * along)
         const follow = calm ? 0 : 1 - smoothstep(distance, -12, 32)
-        const turn = civil
-          ? civil.turn + 1.19 * follow + 0.05 * pace
-          : 0.67 + 0.43 * retreat + 0.048 * pace + 0.09 * phase
-        root.rotation.set(0, yaw - side * turn, 0)
+        const stance = civil ? civil.turn + 0.47 : 0.86 + 0.063 * phase
+        const turn = civil ? 0.89 * follow - 0.39 + 0.025 * pace : 0.32 * retreat - 0.14 + 0.021 * pace
+        root.rotation.set(0, yaw - side * stance, 0)
         const width = civil ? height * civil.build : height
         root.scale.set(width, height, width)
         root.updateMatrix()
-        pose(civil ? robes : guards, 0, 0, 0, -lean, 0, 0, shade, civil && civil.dye)
-        if (civil) {
-          robes.setMorphAt(robes.count - 1, civil)
-          part.scale.set(0.8, 1, 0.8)
-        }
+        // Keep both soles planted. The weight shift, shield and greeting
+        // turn around the hips, independently of the platform and legs.
+        if (civil) part.scale.set(0.8, 1, 0.8)
         for (const sign of [-1, 1])
           pose(
             feet,
-            0.104 * sign,
-            0.91,
-            sign * (civil ? 0.024 : 0.059),
-            sign * (civil ? 0.03 + 0.068 * stride : 0.08 + 0.28 * stride),
-            sign * 0.11,
-            sign * (civil ? 0.018 : 0.054),
+            (civil ? 0.104 : 0.126) * sign,
+            0.914,
+            sign * (civil ? 0.041 * cos(phase) : 0.07 + 0.03 * sin(phase)),
+            0,
+            sign * (0.18 + 0.08 * cos(phase)),
+            0,
             shade
           )
         part.scale.set(1, 1, 1)
+        pivot.makeRotationFromEuler(torsion.set(-lean, -side * turn, 0.013 * sin(phase) + 0.014 * pace))
+        root.matrix.multiply(hip).multiply(pivot).multiply(drop)
+        pose(civil ? robes : guards, 0, 0, 0, 0, 0, 0, shade, civil && civil.dye)
         if (civil) {
+          robes.setMorphAt(robes.count - 1, civil)
           // A staggered greeting. Some hold their drape to the chest,
           // others turn an open palm or lift the whole arm as the car arrives.
           const held = civil.gesture < 0.28
@@ -188,8 +186,8 @@ export function procession(group, track, software) {
           pose(
             arms,
             -0.218,
-            1.415 * cos(lean),
-            -1.415 * sin(lean),
+            1.415,
+            0,
             held ? 0.17 : -0.08 - 0.19 * retreat,
             held ? 1.66 : welcome ? 0.83 + 0.11 * pace : 0.18 * wave,
             angle,
@@ -201,7 +199,7 @@ export function procession(group, track, software) {
           reach.morphTargetInfluences[0] = calm || held ? 0 : stretch * (1 - smoothstep(distance, 3, 33))
           arms.setMorphAt(arms.count - 1, reach)
         } else {
-          // A ripple through the spears leads the sidestep and shield brace.
+          // A ripple through the spears leads the shield brace.
           // Keep the officer's tall brush fixed through the movement.
           const salute = calm ? 0 : 1 - smoothstep(distance, 15, 39)
           bearing.morphTargetInfluences[0] = 0.18 + 0.13 * sin(phase) + 0.64 * salute + 0.04 * pace

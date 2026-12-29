@@ -6,6 +6,35 @@ import { procession } from '../client/procession.js'
 
 const track = TRACKS.delta
 
+test('guards and spectators turn without sliding either sandal on the tribune', () => {
+  const group = new T.Group(),
+    draw = procession(group, track, false)
+  const [, , , , feet, steps] = group.children
+  const leg = new T.Matrix4(),
+    base = new T.Matrix4()
+  const p = new T.Vector3()
+  for (const [at, first] of [[90, 52], [4093, 4055]]) {
+    for (const speed of [24, 40, 80]) {
+      const stance = []
+      for (let s = first; s <= at + 6; s++) {
+        draw(3 + s / speed, { s }, 1, false)
+        steps.getMatrixAt(1, base)
+        const floor = base.elements[13] + base.elements[5] / 2
+        for (let side = 0; side < 2; side++) {
+          feet.getMatrixAt(side, leg)
+          if (stance[side]) assert.ok(leg.equals(stance[side]), 'support foot moved on the stone')
+          else stance[side] = leg.clone()
+          let sole = Infinity
+          const position = feet.geometry.attributes.position
+          for (let i = 0; i < position.count; i++)
+            sole = Math.min(sole, p.fromBufferAttribute(position, i).applyMatrix4(leg).y)
+          assert.ok(Math.abs(sole - floor) < 0.001, 'sole misses its own platform at ' + s)
+        }
+      }
+    }
+  }
+})
+
 test('temple spectators stand at varied depths and react independently on replay', () => {
   const group = new T.Group()
   const draw = procession(group, track, false)
