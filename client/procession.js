@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {
   legionary,
+  clasps,
   scutum,
   senator,
   leg,
@@ -90,6 +91,7 @@ export function procession(group, track, software) {
   const portrait = processionFaces(group, pool, software)
   const helmets = pool('helmets', galea(), 24)
   const brushes = pool('transverse crests', crista(), 4)
+  const buckles = software ? null : pool('cuirass fittings', clasps(), 24)
   const skin = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.84 })
   const grip = pool('shield hands', shieldGrip(), 24, skin)
   const biceps = pool('shield arms', upperArm(), 24, skin)
@@ -287,6 +289,7 @@ export function procession(group, track, software) {
           bearing.morphTargetInfluences[0] = 0.18 + 0.13 * sin(phase) + 0.64 * salute + 0.04 * pace
           bearing.morphTargetInfluences[1] = i === 0 ? 0 : 0.82 + 0.17 * cos(phase * 4)
           guards.setMorphAt(guards.count - 1, bearing)
+          if (!compact && ds <= 29) pose(buckles, 0, 0, 0, 0, 0, 0, shade)
           pose(spear, 0, 0, 0, 0, 0, 0, shade, hands[actor])
           part.position.set(0.226 + 0.016 * sin(phase) - 0.04 * retreat, 0.54, 0.372 + 0.027 * retreat)
           part.rotation.set(-0.088 - 0.073 * retreat, 0.053 * phase, 0.031 * sin(phase) - 0.045 * retreat)
