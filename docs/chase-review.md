@@ -10,6 +10,14 @@ The earlier [nine close-ups](close-ups.md), [two rounds of criticism](photo-verd
 
 [![Fifteen chase views before the coastal cut](racing/tour/spire-before.jpg)](racing/tour/spire-before.jpg)
 
+[![Fifteen matching views of the sunset coast and the return on dirt](racing/tour/spire-after.jpg)](racing/tour/spire-after.jpg)
+
+**Spire Pass · B.** The lighthouse at 3,160 m finally gives the second climb its own silhouette. The approach to the western shelf at 2,415 m has a visible horizon beyond the bend. In the first sunset test, clouds stretched straight down into the sea. The tighter transition at the waterline and softer reflections at distance removed that band. At 2,480 m the bright strip across the pavement still makes the dirt patch hard to read.
+
+At 550 m the redwoods give the road a convincing sense of scale. The upper branches look sparse at a distance. At 2,130 m the far stacks lose nearly all their shading in haze. Compare them with the dark headland in the Bixby rim-light photograph. The mine road at 3,900 m reads as red earth, though the towers and steep cliffs still give the course a stylized silhouette.
+
+Across these fifteen frames the renderer submitted 76–142 draws per frame, with the maximum at 50 m. The busiest frame for geometry had 591,658 triangles at 3,410 m. The counts include the car, course, shadows and film. They measure draw complexity, and depend on the camera.
+
 ## From Delta Crown to Rome
 
 [Roman architecture and landscape studies](racing/tour/delta-sources.md)
