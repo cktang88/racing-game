@@ -608,3 +608,29 @@ test('impact voices favour hard nearby crashes and release on stop with mono fal
     assert.equal(sources.filter(s => s.playing && !s.loop).length, 0)
   }
 })
+
+test('only loaded rails shed flakes and grey haze, consistently across frame rates', () => {
+  for (const hz of [30, 60, 120]) {
+    for (const side of [-1, 1]) {
+      const { car, frame, debris, mist, fx, model, camera } = rig()
+      car.grind = side
+      car.v = 8
+      for (let i = 0; i < hz / 2; i++) frame(1 / hz)
+      car.v = 48
+      for (let i = 0; i < hz / 2; i++) {
+        fx.tick(car, model, 1 / hz, true)
+        fx.render(1 / hz, camera)
+      }
+      assert.equal(mist.count, 0)
+      assert.equal(debris.count, 0)
+      for (let i = 0; i < hz / 6; i++) frame(1 / hz)
+      assert.equal(debris.count, 3)
+      assert.equal(mist.count, 3)
+      for (let i = 0; i < debris.count; i++) assert.ok((position(debris, i).x - 5) * side > 0)
+      car.air = 0.1
+      for (let i = 0; i < hz / 2; i++) frame(1 / hz)
+      assert.equal(debris.count, 0)
+      assert.equal(mist.count, 3)
+    }
+  }
+})

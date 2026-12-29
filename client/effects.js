@@ -132,7 +132,7 @@ export function tireEffects(scene) {
   const random = () => 2 * Math.random() - 1
   function tick(c, model, dt, calm) {
     if (!model.visible) return
-    contacts.tick(c, model, dt)
+    contacts.tick(c, model, dt, calm)
     marks.tick(c, model)
     if (c.air) shadows.tick(c)
     if (!(c.hit > 0)) hitCars.delete(c.id)

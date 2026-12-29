@@ -291,7 +291,7 @@ export function impactParticles(scene, flashes, mist) {
         mist.emit(
           point,
           velocity.multiplyScalar(0.5),
-          source === 'tire' ? '#7d8085' : '#dcccbc',
+          source === 'tire' ? '#7d8085' : source === 'rail' ? '#b9bbbf' : '#dcccbc',
           0.65 + energy * 0.92,
           0.35 + Math.random() * 0.19
         )
@@ -378,11 +378,70 @@ export function impactParticles(scene, flashes, mist) {
     }
   }
 
-  function tick(c, model, dt) {
+  // A loaded sill sheds cool paint flakes into the lane. Keep the grey
+  // abrasion haze against that panel, below the driver's line of sight.
+  // Cap the rate at speed and taper it to zero during a slow rub.
+  const abrasion = new Map()
+  function grindWake(c, model, dt, side) {
+    const rate = 22 * T.MathUtils.smoothstep(c.v, 9, 37)
+    if (!rate || Math.abs(model.userData.gap ?? 0) > 35) {
+      abrasion.delete(c.id)
+      return
+    }
+    const last = abrasion.get(c.id) || 0
+    const total = (Math.sign(last) === side ? Math.abs(last) : 0) + rate * Math.min(dt, 0.1)
+    abrasion.set(c.id, side * (total % 1))
+    for (let n = 1; n <= total; n++) {
+      const age = (total - n) / rate
+      point
+        .set(side * 1.16, 0.32 + signed() * 0.13, 1.47 + signed() * 0.31)
+        .applyQuaternion(model.quaternion)
+        .add(model.position)
+      velocity
+        .copy(carrier)
+        .multiplyScalar(0.46 + 0.28 * Math.random())
+        .addScaledVector(right, -side * (0.3 + Math.random() * 3))
+        .addScaledVector(normal, 0.5 + Math.random() * 3.6)
+      const fleck = Math.random()
+      const color = fleck < 0.27 ? c.color : fleck < 0.56 ? 0xbfc4c7 : 0x292b30
+      fragments.eject(
+        point,
+        velocity,
+        carrier,
+        normal,
+        base,
+        0.031 + 0.045 * Math.random(),
+        0.22 + Math.random() * 0.17,
+        color,
+        true,
+        0,
+        undefined,
+        age / dt
+      )
+      point.addScaledVector(carrier, -age)
+      velocity
+        .copy(carrier)
+        .multiplyScalar(0.62 + 0.14 * Math.random())
+        .addScaledVector(normal, 2 + Math.random() * 2.4)
+        .addScaledVector(right, -side * Math.random())
+      mist.emit(
+        point,
+        velocity,
+        fleck < 0.38 ? '#595960' : '#cbccce',
+        1.32 + Math.random() * 0.85,
+        0.24 + Math.random() * 0.11,
+        age
+      )
+    }
+  }
+
+  function tick(c, model, dt, calm = false) {
     const event = pending.get(c.id)
     // The solver can hold the body against a barrier between individual
     // impulses. Keep the shower alive while it applies grinding drag.
     const scrape = !c.air && c.v > 4 ? c.grind || c.scrape || 0 : 0
+    const loaded = scrape && c.grind && !calm
+    if (!loaded) abrasion.delete(c.id)
     if (!scrape) carry.delete(c.id)
     if (!event && !scrape) return
     if ((scrape || event?.source === 'rail') && spray.delete(c.id)) {
@@ -395,6 +454,7 @@ export function impactParticles(scene, flashes, mist) {
       const rubbing = event.type === 'scrape'
       burst(c, model, event.source, event.strength, event.side, event.end, event.speed ?? c.v, rubbing, 5)
     }
+    if (loaded) grindWake(c, model, dt, Math.sign(scrape))
     if (scrape) {
       // Fractional carry keeps emission rates stable on 30, 60 and 120 Hz displays.
       const strength = Math.min(1, Math.abs(scrape))
@@ -419,6 +479,7 @@ export function impactParticles(scene, flashes, mist) {
     },
     reset() {
       pending.clear()
+      abrasion.clear()
       carry.clear()
       spray.clear()
       previous.clear()
