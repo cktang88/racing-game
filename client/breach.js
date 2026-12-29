@@ -8,6 +8,7 @@ const { sin, cos, min, max, abs, PI } = Math
 const vector = point => new T.Vector3(...point)
 const point = (track, s) => at(track, s, -21 - 4 * sin(((s - 1040) * PI) / 420))
 const volleys = cues.vale.filter(([kind]) => kind === 'breach')
+const indices = volleys.map(cue => cues.vale.indexOf(cue))
 
 // These panels replace complete sections of the curtain wall. The base
 // stays in the static shadow bake. Only the upper bonded courses can fall.
@@ -190,7 +191,7 @@ function flameMask() {
 }
 
 export function breachEffects(group, track, material, map, software, shot = pitchStone(software)) {
-  const timer = cueClock(track, volleys)
+  const timer = cueClock(track)
   const pose = new T.Object3D()
   const tint = new T.Color()
   const stone = material.clone()
@@ -380,15 +381,14 @@ export function breachEffects(group, track, material, map, software, shot = pitc
       emit(dust, ground ? 0xb19780 : j % 3 === 1 ? 0x67564a : 0xe4c6a6, 0.66 + 0.24 * sin(a) + 0.41 * spread)
     }
   }
-  return (time, camera, live, me, view) => {
-    const ages = live && me && timer(me, time)
+  return (time, camera, live, me, view, ages = live && me && timer(me, time)) => {
     eye = camera?.position
     lens = view
     for (const mesh of pools) mesh.count = 0
     for (let i = 0; i < sites.length; i++) {
       const site = sites[i]
       if (!camera || site.center.distanceToSquared(camera.position) > 435 ** 2) continue
-      const age = ages ? ages[i] : -10
+      const age = ages ? ages[indices[i]] : -10
       for (const part of site.parts) {
         const t = part.loose ? max(0, age - part.delay) : 0
         const floor = site.center.y + 0.4 + 0.24 * sin(part.x)

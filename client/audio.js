@@ -34,7 +34,7 @@ const accents = {
 }
 
 // All effects use the Web Audio clock. Only unlock() needs a user gesture.
-export function createAudio() {
+export function createAudio(encounters) {
   let cues, ctx, master, noise, stage, contacts
   let level = 0.88,
     muted = false,
@@ -129,7 +129,8 @@ export function createAudio() {
     () => {
       for (const source of tails) source.stop()
       tails.clear()
-    }
+    },
+    encounters
   )
 
   function play(event, detail) {
@@ -291,9 +292,9 @@ export function createAudio() {
   function update(me, race, now) {
     if (!ctx || ctx.state !== 'running' || muted || document.hidden || level === 0) return
     if (!stage) warmStage()
-    action(me, race, calm)
+    const ages = action(me, race, calm)
     contacts.update(me.v, me.scrape)
-    if (stage.update(me, race, now, calm)) play('boost')
+    if (stage.update(me, race, now, calm, ages)) play('boost')
   }
 
   function stop() {

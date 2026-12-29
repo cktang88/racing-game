@@ -48,14 +48,31 @@ export const cues = {
 
 export const hibanaBeats = [0.14, 0.68, 1.2, 1.7, 2.18, 2.62, 3.04]
 
+// One timeline per local game. Only the player attached to the grid owns
+// it. Changing the camera to a rival never transfers that ownership.
+// The renderer can skip a busy frame while the sound mix keeps ticking.
+// Both consumers read the same launch times, even during acceleration.
+export function driverShow(owns = () => true) {
+  let circuit, read
+  return (track, car, time) => {
+    if (!car || !owns(car)) return null
+    if (circuit !== track) {
+      circuit = track
+      read = cueClock(track)
+    }
+    return read(car, time)
+  }
+}
+
 export function cueClock(track, list = cues[track.id]) {
   const ages = new Float64Array(list.length)
-  let previous, last, driver
+  let previous, last, driver, lap
   return (me, time) => {
     // Cars line up on negative stations behind the timing bridge.
     const s = me.s < 0 ? me.s : track.local(me.s)
+    const currentLap = Math.max(0, Math.floor(me.s / track.length))
     const dt = time - previous
-    const reset = !(dt >= 0 && dt <= 0.5) || driver !== me.id || Math.abs(s - last) > 55
+    const reset = !(dt >= 0 && dt <= 0.5) || driver !== me.id || currentLap !== lap || Math.abs(s - last) > 55
     // Stations were framed at 40 m/s. Predict arrival only until launch,
     // then run on race time so a brake tap cannot rewind a projectile.
     const speed = Math.min(88, me.v ?? 40)
@@ -76,6 +93,7 @@ export function cueClock(track, list = cues[track.id]) {
     previous = time
     last = s
     driver = me.id
+    lap = currentLap
     return ages
   }
 }

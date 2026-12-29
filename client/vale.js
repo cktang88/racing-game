@@ -379,9 +379,9 @@ export function* addValeSteps(group, track, software) {
   yield
   const siege = yield* siegeSteps(group, track, b, software)
   const animate = yield* b.finishSteps(track)
-  return (time, dt, camera, scale, sunMap, live, me) => {
+  return (time, dt, camera, scale, sunMap, live, me, ages) => {
     const lens = visibility.update(camera)
     animate(time, dt, camera, scale, sunMap, live)
-    siege(time, camera, live, me, lens)
+    siege(time, camera, live, me, lens, ages)
   }
 }

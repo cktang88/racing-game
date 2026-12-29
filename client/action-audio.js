@@ -1,5 +1,5 @@
 import { trackFor } from '../shared/track.js'
-import { bellStrokes, cues, cueClock, hibanaBeats } from './course-cues.js'
+import { bellStrokes, cues, driverShow, hibanaBeats } from './course-cues.js'
 import { sceneTime } from './scene-time.js'
 
 // Ages in scenery seconds. Wait for each fall of stone as the race advances,
@@ -115,16 +115,17 @@ function strike(tone, kind, n, side, site) {
   }
 }
 
-export function actionAudio(tone, silence) {
-  let track, clock, driver, previous, last, lap, high
+export function actionAudio(tone, silence, encounters = driverShow()) {
+  let track, driver, previous, last, lap, high
   return (me, race, calm) => {
-    if (!me || !race?.time || calm || race.replay) {
+    const next = me && race?.time && !calm && !race.replay && trackFor(race.track)
+    const time = next && sceneTime(race, 0, 0)
+    const ages = next && encounters(next, me, time)
+    if (!ages) {
       if (track) silence()
       track = null
-      return
+      return null
     }
-    const next = trackFor(race.track)
-    const time = sceneTime(race, 0, 0)
     const s = me.s < 0 ? me.s : next.local(me.s)
     const currentLap = Math.max(0, Math.floor(me.s / next.length))
     const fresh = next !== track || me.id !== driver || currentLap !== lap
@@ -136,11 +137,9 @@ export function actionAudio(tone, silence) {
       track = next
       driver = me.id
       lap = currentLap
-      clock = cueClock(track)
     }
     previous = time
     last = s
-    const ages = clock(me, time)
     for (let i = 0; i < list.length; i++) {
       const age = ages[i]
       // Keep the furthest heard position through network corrections.
@@ -157,5 +156,6 @@ export function actionAudio(tone, silence) {
       }
       high[i] = age
     }
+    return ages
   }
 }

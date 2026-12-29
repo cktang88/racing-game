@@ -11,6 +11,7 @@ import './style.css'
 import { createWorld } from './world.js'
 import { graphics } from './graphics.js'
 import { createAudio } from './audio.js'
+import { driverShow } from './course-cues.js'
 import { createScore } from './score.js'
 import { detectLayout, editKeyboard, keyboardMap, raceKeys } from './keyboard.js'
 import { createGamepad } from './gamepad.js'
@@ -103,7 +104,8 @@ let predictField,
   finishPlayed,
   timer,
   unlocked = false
-const audio = createAudio(),
+const encounters = driverShow(car => id != null && car.id === id)
+const audio = createAudio(encounters),
   hud = createHUD($('hud'), audio.play, activateGate)
 const lesson = createLessonOverlay()
 const threat = createThreat($('hud'))
@@ -180,7 +182,7 @@ document.body.dataset.renderer = gpu ? 'webgpu' : 'webgl'
 starting(2, 'Preparing your car')
 let world
 try {
-  world = createWorld(canvas, gpu, true)
+  world = createWorld(canvas, gpu, true, encounters)
 } catch (error) {
   loading.dispatchEvent(new CustomEvent('stalled', { detail: 'graphics' }))
   throw error
@@ -1267,7 +1269,7 @@ function advance(now, dt) {
     delete document.body.dataset.gridLoading
     delete document.body.dataset.opening
   }
-  audio.update(focus, race, now)
+  audio.update(driverPose, view, now)
   score.drive(me.s / (trackFor(race.track).length * lapsFor(race.track)))
 }
 

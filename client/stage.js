@@ -1,4 +1,5 @@
 import { courseActionSteps } from './course-action.js'
+import { driverShow } from './course-cues.js'
 import { alignShadow } from './sun-grid.js'
 import { addValeSteps } from './vale.js'
 import { addLandmarkSteps } from './spire-landmarks.js'
@@ -73,7 +74,7 @@ function* unload(group) {
 
 // Light placement and fog are tied to each sky's horizon. Reuse the same
 // light objects across selections so the WebGPU deferred passes stay valid.
-export function createStage(scene, skyLight, sun, software) {
+export function createStage(scene, skyLight, sun, software, encounters = driverShow()) {
   let compactSky = software
   let retiring,
     active,
@@ -201,9 +202,11 @@ export function createStage(scene, skyLight, sun, software) {
     else direction.fromArray(LIDO_SUN)
   }
   function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {
-    animate?.(time.value, dt, camera, scale, sunMap, !!race && !calm, me)
-    action(time.value, race ? me : null, camera, scale, calm)
-    fans(time.value, camera, scale, calm, sunMap)
+    const ages = race && !calm ? encounters(active, me, time.value) : null
+    const quiet = calm || (!!race && !ages)
+    animate?.(time.value, dt, camera, scale, sunMap, !!ages, me, ages)
+    action(time.value, race ? me : null, camera, scale, quiet, ages)
+    fans(time.value, camera, scale, quiet, sunMap)
     group.userData.cullRoad(camera, sunMap)
     group.userData.signals(race?.gridTicks, camera, time.value, me, race?.time, calm)
     group.userData.gravel?.(camera)

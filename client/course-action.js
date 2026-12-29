@@ -13,7 +13,7 @@ export function courseAction(group, track, software) {
   return finishBuild(courseActionSteps(group, track, software))
 }
 export function* courseActionSteps(group, track, software) {
-  const list = cues[track.id].filter(([kind]) => kind !== 'breach')
+  const list = cues[track.id]
   const clock = cueClock(track, list)
   const people = track.id === 'delta' && procession(group, track, software)
   const displays = []
@@ -33,16 +33,15 @@ export function* courseActionSteps(group, track, software) {
   displays.push(flock(group, track, software))
   yield
   if (track.id !== 'vale') displays.push(coursePlumes(group, track, software))
-  return (time, me, camera, scale, calm) => {
+  return (time, me, camera, scale, calm, ages = !calm && me && clock(me, time)) => {
     if (people) people(time, me, scale, calm)
-    if (calm) me = null
-    const ages = me && clock(me, time)
     let kind = null,
       station,
       side,
       age
     if (ages)
       for (let i = 0; i < ages.length; i++) {
+        if (list[i][0] === 'breach') continue // Several walls can fall together.
         // Allow the trailing jet to reach its catch basin and settle.
         if (ages[i] < 0 || ages[i] >= (list[i][0] === 'spill' ? 7 : 5)) continue
         ;[kind, , station, side] = list[i]

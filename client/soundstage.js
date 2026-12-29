@@ -154,7 +154,7 @@ export function createSoundstage(ctx, master, noise) {
     g.setTargetAtTime(depth, t, 0.007)
     g.setTargetAtTime(1, release, 0.105)
   }
-  function update(me, race, now = performance.now(), calm = false) {
+  function update(me, race, now = performance.now(), calm = false, ages) {
     const t = ctx.currentTime
     const gap = now - previous
     const reset = !driving || race !== raceRef
@@ -177,7 +177,9 @@ export function createSoundstage(ctx, master, noise) {
     engine(me, t, fresh, point.pitch)
     road(me, t, fresh, track)
     field(me, race, t, fresh, point)
-    location(me, race, t, fresh, track, point, calm)
+    // Keep the normal engine, road and field mix in the finish camera.
+    // Drop the previous driver's pass-by sound before following a rival.
+    location(me, ages === null ? null : race, t, fresh, track, point, calm)
     reflections(me, t, fresh)
     const fire =
       me.boosting && !boosted && !me.air && !me.rampFlight && !me.finish && t - boostAt > 0.36 && !fresh

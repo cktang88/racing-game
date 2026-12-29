@@ -78,7 +78,7 @@ function animateChassis(model, c, p, dt) {
   model.userData.updateLinkage?.()
 }
 
-export function createWorld(canvas, gpu, incremental = false) {
+export function createWorld(canvas, gpu, incremental = false, encounters) {
   let track = trackFor('lido')
   const sample = (s, x, route) => track.sample(s, x, route)
   const signedGap = d => track.gap(d)
@@ -107,7 +107,7 @@ export function createWorld(canvas, gpu, incremental = false) {
   sun.shadow.bias = -0.00012
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.enabled = !software
-  const stage = createStage(scene, skyLight, sun, software)
+  const stage = createStage(scene, skyLight, sun, software, encounters)
   const paintLight = roadLight(() => {
     invalid = true
   })

@@ -348,8 +348,8 @@ export function* siegeSteps(group, track, b, software) {
   yield
   const shots = bombardment(group, engines, software, map, shot)
   const breaches = breachEffects(group, track, b.materials.masonry, map, software, shot)
-  return (time, camera, live, me, lens) => {
+  return (time, camera, live, me, lens, ages) => {
     shots(time, camera, live, lens)
-    breaches(time, camera, live, me, lens)
+    breaches(time, camera, live, me, lens, ages)
   }
 }
