@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { batches, frame, randomSource, tau, MID } from './lido-batch.js'
+import { nursery } from './lido-plants.js'
 import { courseTextures } from './textures.js'
 
 const { sin, cos, PI } = Math
@@ -33,7 +34,9 @@ export function villageBatch(group, software) {
       roughness: 0.93
     })
   }
+  const leaves = group.getObjectByName('Bellfort · oak groves')?.material.map || map('groves')
   return batches(group, {
+    leaf: new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.44 }),
     ashlar: stone('ashlar', 'ashlar-normal'),
     masonry: stone('wall', 'brick'),
     roof: tint('roof'),
@@ -166,18 +169,19 @@ function market(b, f, yaw, x, z, color) {
 }
 
 function house(b, p, side, random, farm, shop) {
-  const yaw = p.heading + (side * PI) / 2,
+  const vary = randomSource(1103 + Math.abs(Math.floor(p.x * 151 + p.z * 811)))
+  const yaw = p.heading + (side * PI) / 2 + (vary() - 0.5) * 0.14,
     f = frame([p.x, p.y, p.z], yaw)
-  const w = farm ? 13 : 8.5 + 3 * random(),
+  const w = farm ? 11 + vary() * 3.1 : 8.5 + 3 * random(),
     d = farm ? 9 : 7.5
   const floors = farm ? 0 : random() < 0.46 ? 2 : 1
-  const h = 4.05 + floors * 3.25 + random() * 0.5
-  const tint = [0xfff6df, 0xe1c6aa, 0xffcb93, 0xffebe8][Math.floor(random() * 4)]
+  const h = 4.05 + floors * 3.25 + random() * 0.5 + (farm ? 0 : vary() * 1.3)
+  const tint = [0xe5cda7, 0xcfac8e, 0xe1ad80, 0xf1d5ba][Math.floor(random() * 4)]
   const half = w / 2,
     front = d / 2
   const shade = dye[Math.floor(random() * dye.length)]
   const plaster = random() < 0.47 && !farm
-  b.box(f(0, -1, 0), w, 10, d, tint, yaw, farm ? 'masonry' : 'ashlar')
+  b.box(f(0, -1, 0), w, 10, d, tint, yaw, farm ? 'masonry' : 'ashlar', 0, 0.19)
   if (floors)
     b.box(
       f(0, (h + 4) / 2, 0),
@@ -188,7 +192,8 @@ function house(b, p, side, random, farm, shop) {
       yaw,
       plaster ? 'trim' : 'ashlar'
     )
-  const top = h + (farm ? 3.2 : 2.05)
+  const top = h + (farm ? 2.9 : 1.66) + vary() * 1.13
+  const tiles = [0xd6beaf, 0xe8dbac, 0xffd2b4, 0xb39788, 0xd99869][Math.floor(vary() * 5)]
   for (const s of [-1, 1]) {
     // Approaching racers see the end wall before they see the shop.
     const endYaw = yaw - (s * PI) / 2
@@ -207,11 +212,23 @@ function house(b, p, side, random, farm, shop) {
       a = half + 0.57
     b.face(
       [f(-a, h - 0.24, v), f(a, h - 0.24, v), f(a, top, 0), f(-a, top, 0)],
-      tint,
+      tiles,
       'roof',
       [0, 0, w / 3.8, 1.8],
       0.79
     )
+    // Eave soffit and exposed rafter ends cast a deep line below the tile.
+    b.face(
+      [f(-a, h - 0.33, v), f(a, h - 0.33, v), f(a, h - 0.33, v - s * 0.91), f(-a, h - 0.33, v - s * 0.91)],
+      timber,
+      'bark',
+      null,
+      0.45,
+      0.22
+    )
+    if (s > 0)
+      for (let u = -half + 0.35; u < half; u += 1.23)
+        b.beam(f(u, h - 0.45, front), f(u, h - 0.41, v), 0.095, 0.083, timber, 4, 'trim', MID)
     b.box(f(0, h - 0.31, v), w + 1.13, 0.17, 0.14, timber, yaw)
     b.face(
       [
@@ -225,7 +242,7 @@ function house(b, p, side, random, farm, shop) {
   }
   b.beam(f(-half - 0.6, top, 0), f(half + 0.6, top, 0), 0.17, 0.17, 0xbd5731, 8)
   if (!farm) {
-    const cx = half * 0.69
+    const cx = half * (vary() < 0.5 ? -0.57 : 0.69)
     b.box(f(cx, top - 0.2, -1), 0.79, 3, 0.84, tint, yaw, 'ashlar')
     b.box(f(cx, top + 1.35, -1), 0.97, 0.21, 1.03, 0xa24c36, yaw)
   }
@@ -325,8 +342,98 @@ function mill(b, p) {
   )
 }
 
-function farmyard(b, track, random) {
+// Shade the actual ground vertices under buildings and tree crowns. A
+// falloff in the local grid follows steep grades without floating decals.
+function contactPainter(group) {
+  const earth = group.getObjectByName('Bellfort · strip fields')?.geometry
+  if (!earth) return () => {}
+  const { position, color } = earth.attributes
+  const { widthSegments: nx, heightSegments: nz } = earth.parameters
+  const step = position.getX(nx / 2 + 1) - position.getX(nx / 2)
+  return (p, radius, opacity) => {
+    const cx = nx / 2 + (p.x - position.getX(nx / 2)) / step,
+      cz = nz / 2 + p.z / step
+    const span = radius / step
+    for (let row = Math.ceil(cz - span); row <= cz + span; row++) {
+      for (let col = Math.ceil(cx - span); col <= cx + span; col++) {
+        const i = row * (nx + 1) + col
+        const d = ((position.getX(i) - p.x) ** 2 + (position.getZ(i) - p.z) ** 2) / (radius * radius)
+        if (d >= 1) continue
+        const k = 1 - opacity * (1 - d) ** 2
+        color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
+      }
+    }
+  }
+}
+
+function orchard(b, track, software, shade, houses) {
+  const rng = randomSource(39060)
+  const { bush, foliage, cypress } = nursery(b, track, 1422)
+  // Small productive plots divided by narrow lanes and windbreaks.
+  for (const [start, side, count] of [
+    [271, -1, 5],
+    [369, -1, 4],
+    [675, 1, 8],
+    [1701, 1, 6],
+    [1919, -1, 11],
+    [2100, -1, 8],
+    [2310, 1, 7],
+    [2412, -1, 6],
+    [2490, -1, 9],
+    [2600, 1, 12],
+    [2741, -1, 10],
+    [2990, 1, 4],
+    [3100, -1, 8],
+    [3351, -1, 4],
+    [3539, -1, 6]
+  ]) {
+    const variety = rng() < 0.42 ? 2 : rng() < 0.5 ? 4 : 0
+    for (let i = 0; i < count; i++) {
+      const s = start + i * 6.1 + rng() * 2.7
+      if (houses.some(h => h.side === side && Math.abs(s - h.s) < 10)) continue
+      const offset = side * (16.6 + rng() * 5.6)
+      const p = track.sample(s, offset)
+      const f = frame([p.x, p.y, p.z], p.heading)
+      const h = 4.9 + rng() * 3.9
+      shade(p, h * 0.87, 0.74)
+      if (i === 0 || (i === 1 && count > 6)) {
+        cypress(f(0, -2.5), h * 1.78)
+        continue
+      }
+      const lean = rng() - 0.5
+      b.beam(f(0, -3.5), f(lean, h * 0.38), 0.36, 0.16, 0x82664b, 7, 'bark')
+      for (const side of [-1, 1]) {
+        const q = f(lean + side * h * 0.21, h * (0.18 + rng() * 0.1), rng() - 0.5)
+        b.beam(f(lean * 0.71, h * 0.11), [q[0], q[1] + 1, q[2]], 0.15, 0.064, 0x684122, 5, 'bark', MID)
+        foliage(q, h * 0.29, h * 0.52, variety, 2, 0.76)
+      }
+      foliage(f(lean, h * 0.31), h * 0.39, h * 0.61, variety, 3, 0.9)
+      if (i % 3 === 0) bush(f(1, -2, 2), 1.7, 2.2, rng() < 0.82 ? 1 : 5)
+    }
+  }
+  // Dense meadow at the fence foot, broken by the cart paths.
+  for (const side of [-1, 1]) {
+    for (let s = side < 0 ? 1700 : 2090; s < 3100; s += 1.36 + rng() * 1.15) {
+      if (s % 155 < 32 || Math.abs(s - 2580) < 8) continue
+      const p = track.sample(s, side * (12.87 + rng() * 1.64))
+      const wheat = sin(s * 0.029 + side) > 0.12
+      foliage(
+        [p.x, p.y - 2.05, p.z],
+        1.28 + rng() * 0.58,
+        1.65 + rng() * 0.98,
+        wheat ? 6 : 11,
+        software ? 2 : 3,
+        0.86,
+        MID
+      )
+      if (rng() < 0.15) bush([p.x, p.y - 2.35, p.z], 1.42, 2.18 + rng() * 1.4, rng() < 0.77 ? 0 : 7)
+    }
+  }
+}
+
+function farmyard(b, track, random, shade) {
   mill(b, track.sample(2290, 26))
+  shade(track.sample(2290, 26), 11, 0.88)
   // Small staggered sheaves follow the grade, leaving cart crossings open.
   for (const [start, side] of [
     [1850, -1],
@@ -358,6 +465,7 @@ function farmyard(b, track, random) {
     [3050, 1]
   ]) {
     const p = track.sample(station, side * 22)
+    shade(p, 11, 0.88)
     house(b, p, side, random, true, false)
     const f = frame([p.x, p.y, p.z], p.heading)
     // Tied golden stooks, each a small cluster of unthreshed grain.
@@ -392,6 +500,8 @@ function farmyard(b, track, random) {
 export function hamlet(group, track, software, batch) {
   const b = batch || villageBatch(group, software)
   const random = randomSource(8729)
+  const shade = contactPainter(group)
+  const houses = []
   for (const side of [-1, 1]) {
     for (let s = 17; s < track.length - 12; s += 14.5 + random() * 3) {
       if (s > 650 && s < 3200) continue
@@ -399,9 +509,14 @@ export function hamlet(group, track, software, batch) {
       if (track.cuts.some(c => side === c.side && s > c.start - 27 && s < c.end + 24)) continue
       if (Math.abs(track.bend(s)) > 0.016 || random() < 0.12) continue
       const p = track.sample(s, side * (17.1 + random() * 1.7))
+      houses.push({ side, s })
+      shade(p, 10, 0.89)
       house(b, p, side, random, false, random() < 0.44)
     }
   }
-  farmyard(b, track, random)
+  farmyard(b, track, random, shade)
+  orchard(b, track, software, shade, houses)
+  const terrain = group.getObjectByName('Bellfort · strip fields')
+  if (terrain) terrain.geometry.attributes.color.needsUpdate = true
   if (!batch) return b.finish(track)
 }
