@@ -60,6 +60,9 @@ const hasTime = hasItem << 1
 const hasTire = hasTime << 1
 // Boolean only. Leave packed rank, route and the sparse payload offsets unchanged.
 const assistedSlide = hasTire << 1
+const grindLeft = assistedSlide << 1
+const grindRight = grindLeft << 1
+const loosePenalty = grindRight << 1
 const rankShift = carFlags.length
 const roadShift = rankShift + 4
 
@@ -82,6 +85,8 @@ function pack(c) {
   if (c.lifting) bits |= 1 << 12
   const out = [bits, 0, c.s, c.x, c.v, c.vx, c.yaw, c.yawRate, c.lat, c.long, c.steer, c.boost]
   let mask = c.autoDrift ? assistedSlide : 0
+  if (c.rough) mask |= loosePenalty
+  if (c.grind) mask |= c.grind < 0 ? grindLeft : grindRight
   function effect(bit, value) {
     if (value) {
       mask |= 1 << bit
@@ -149,6 +154,8 @@ function unpack(row) {
   car.boosting = !!(bits & (1 << 1))
   car.drifting = !!(bits & (1 << 2))
   car.autoDrift = !!(mask & assistedSlide)
+  car.rough = !!(mask & loosePenalty)
+  car.grind = mask & grindLeft ? -1 : mask & grindRight ? 1 : 0
   car.braking = !!(bits & (1 << 3))
   car.drafting = !!(bits & (1 << 4))
   car.active = !!(bits & (1 << 5))
@@ -295,6 +302,8 @@ export function applySnapshot(car, state) {
   car.rank = state.rank
   car.route = state.route
   car.scrape = state.scrape
+  car.grind = state.grind ?? 0
+  car.rough = state.rough ?? false
   car.crash = state.crash
   car.immunity = state.immunity
   car.hit = state.hit

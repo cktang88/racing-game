@@ -110,6 +110,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
       hopFlight: false,
       crash: 0,
       scrape: 0,
+      grind: 0,
       impactCooldown: 0,
       tireS: null,
       s: -distance,
@@ -148,6 +149,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
       lift: 0,
       tilt: 0,
       vy: 0,
+      rough: false,
       muddy: false
     }
   })
@@ -297,6 +299,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const railSide = car.scrape || (onRail ? car.x : 0)
   const grinding =
     car.lift <= RAIL_HEIGHT && car.railTime > RAMP_RUB_TIME && railSide !== 0 && steer * railSide >= 0
+  car.grind = grinding && car.finish == null ? Math.sign(railSide) : 0
   // Hysteresis lets a driver ease the stick mid-slide. Straightening or
   // releasing Drift still cashes out immediately, including on keyboard.
   const intoBend = Math.sign(k) * steer
@@ -343,6 +346,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
       track.dirt.some(p => Math.abs(gap(p.s - car.s)) < LOOSE.span && Math.abs(p.x - car.x) < LOOSE.half))
   const gravel = !car.air && car.power !== 'trail' && onGravel(track, car.s, car.route)
   const bog = car.muddy && car.power !== 'trail'
+  car.rough = bog || gravel
   const bonus = drivingTrait(car, k, dt, context?.notify)
   const useBoost =
     !car.turbo && !car.hit && !car.braking && input.boost && car.boost >= (burning ? 0.01 : TUNE.ignite)

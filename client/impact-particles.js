@@ -16,10 +16,10 @@ const palettes = {
 // neighbouring wavelengths, with a warm core opening into cool fringes.
 // The two wheels differ slightly, so the result reads as a glinting fan.
 const interference = [
-  0xffbb4c, 0xff6040, 0xec368c, 0xa45eff, 0x496cff, 0x34deff, 0x44fdb2, 0xffdf75, 0xffbb4c
+  0xffac19, 0xff3419, 0xff1776, 0x9b32ff, 0x263cff, 0x08dbff, 0x11fc79, 0xffd330, 0xffac19
 ].map(hex => new T.Color(hex))
-const ice = new T.Color(0x37dbff),
-  gold = new T.Color(0xffac31)
+const ice = new T.Color(0x24bdff),
+  gold = new T.Color(0xff9321)
 function iridescence(out, shift) {
   const u = (shift - Math.floor(shift)) * (interference.length - 1)
   const i = Math.floor(u)
@@ -90,12 +90,13 @@ function particlePool(scene, count, hot) {
     color,
     trail = false,
     spectrum = 0,
-    shift = 0
+    shift,
+    offset
   ) {
     const f = pool[head]
     head = (head + 1) % count
     f.remaining = f.life = life
-    f.offset = trail ? Math.random() : 0
+    f.offset = offset ?? (trail ? Math.random() : 0)
     f.point.copy(point)
     f.velocity.copy(velocity)
     f.carrier.copy(carrier)
@@ -163,12 +164,23 @@ function particlePool(scene, count, hot) {
           const phase = f.shift + (1 - ratio) * 0.37 + (0.13 * eye.dot(v)) / (v.length() || 1)
           color.lerp(iridescence(glint, phase), f.spectrum)
         }
+        let length = clamp(speed * 0.028, f.size * 2, 0.72)
+        let gain = 2.6
+        if (f.shift != null) {
+          // A tumbling fleck briefly catches the light. Mix short hot
+          // filings through the long, cooler streaks with no extra draw.
+          const flash = Math.max(0, Math.cos(f.phase + (f.life - f.remaining) * f.spin * 1.6)) ** 8
+          const fleck = f.phase < 1.85
+          length = fleck
+            ? f.size * (1.45 + flash)
+            : clamp(speed * 0.041, f.size * 3.4, 0.93 + f.spectrum * 0.35)
+          gain = (fleck ? 3.6 + 6 * flash : 3.1 + 0.75 * flash) + 0.65 * f.spectrum
+          if (fleck) color.addScalar(0.145 * flash)
+        }
         across.multiplyScalar(f.size * (0.45 + 0.55 * ratio))
-        tangent.multiplyScalar(
-          clamp(speed * (0.028 + f.spectrum * 0.004), f.size * 2, 0.72 + f.spectrum * 0.22)
-        )
+        tangent.multiplyScalar(length)
         matrix.makeBasis(across, tangent, eye).setPosition(p)
-        color.multiplyScalar((2.6 + 1.7 * f.spectrum) * Math.min(1, 2 * ratio))
+        color.multiplyScalar(gain * Math.min(1, 2 * ratio))
         mesh.setMatrixAt(mesh.count, matrix)
       } else {
         const angle = f.phase + (f.life - f.remaining) * f.spin
@@ -234,6 +246,7 @@ export function impactParticles(scene, flashes, mist) {
   }
 
   function burst(c, model, source, strength, side, end, speed, rubbing, count) {
+    const grind = source === 'rail' && rubbing && c.grind
     const palette = palettes[source] ?? palettes.car
     const metal = source === 'car' || source === 'rail'
     const energy = clamp(strength, 0, 1)
@@ -245,7 +258,11 @@ export function impactParticles(scene, flashes, mist) {
     for (let i = 0; i < light + debris + dust; i++) {
       const hot = i < light
       const sign = side || (i % 2 ? 1 : -1)
-      const along = (end ? -end * (side ? 1.68 : 2.12) : 0) + signed() * (end ? 0.18 : 0.58)
+      // Throw a second fan along the trailing sill where it stays visible
+      // from the chase camera even with a high wing or a wide rear axle.
+      const along = grind && i % 2 === 0
+        ? 1.48 + signed() * 0.35
+        : (end ? -end * (side ? 1.68 : 2.12) : 0) + signed() * (end ? 0.18 : 0.58)
       const x = sign * (source === 'rail' ? 1.17 : side ? 1.04 : 0.53 + Math.random() * 0.38)
       point
         .set(x, height + signed() * 0.14, along)
@@ -269,8 +286,8 @@ export function impactParticles(scene, flashes, mist) {
           carrier,
           normal,
           base,
-          width,
-          0.13 + Math.random() * 0.2,
+          grind ? width * 1.85 : width,
+          (grind ? 0.18 : 0.13) + Math.random() * 0.2,
           i % 5 === 0 ? 0xff8532 : 0xffcc88,
           rubbing
         )
@@ -291,7 +308,9 @@ export function impactParticles(scene, flashes, mist) {
     }
   }
 
-  const heatTint = new T.Color()
+  const heatTint = new T.Color(),
+    halo = new T.Color(),
+    glowOrigin = new T.Vector3()
   // The burst fraction also drives the HUD. Light the tyres at the first
   // spendable charge, turn amber midway through and split the spectrum
   // just before the bar fills. Keep the slide in the contact spark batch.
@@ -301,57 +320,62 @@ export function impactParticles(scene, flashes, mist) {
     frame(c, model)
     const local = gap < 0.1
     const heat = T.MathUtils.smoothstep(charge, 0.24, 1)
-    const spectrum = T.MathUtils.smoothstep(charge, 0.76, 1)
-    const rate = (45 + 83 * heat + 60 * spectrum) * (local ? 1 : 0.21)
+    const spectrum = T.MathUtils.smoothstep(charge, 0.73, 0.94)
+    const rate = (63 + 94 * heat + 92 * spectrum) * (local ? 1 : 0.135)
     let state = spray.get(c.id)
     if (!state) {
-      state = { fraction: 0, phase: 0, glow: 0 }
+      state = { fraction: 0, phase: 0, glow: 0, fan: 0 }
       spray.set(c.id, state)
     }
     const step = Math.min(dt, 0.1)
     const total = state.fraction + step * rate
-    state.fraction = total % 1
-    state.phase = (state.phase + step * 0.92) % 1
-    // Keep the glow cadence independent of the spark count and display
-    // frequency. A 120 Hz screen must not build twice the light of a 60 Hz one.
-    const pulse = state.glow + step * 45
-    state.glow = pulse % 1
-    const count = Math.floor(total)
-    heatTint.copy(ice).lerp(gold, T.MathUtils.smoothstep(charge, 0.46, 0.69))
+    const count = Math.floor(total + 1e-9)
+    state.fraction = total - count
+    state.phase = (state.phase + step * 0.58) % 1
+    heatTint.copy(ice).lerp(gold, T.MathUtils.smoothstep(charge, 0.43, 0.61))
     for (let i = 0; i < count; i++) {
+      // Place a spark at its actual birth time, not at the frame edge.
+      // The golden ratio separates successive filings across the fan
+      // even when a 120 Hz display gets just one particle per wheel.
+      const age = Math.max(0, (count - 1 - i + state.fraction) / rate)
+      if (local) state.glow += 30 / rate
+      const light = local && state.glow >= 1 - 1e-9
+      if (light) state.glow -= 1
+      state.fan = (state.fan + 0.618034) % 1
       for (const x of tyres.x) {
         const side = Math.sign(x) || (Math.random() > 0.5 ? 1 : -1)
         point
           .set(x + side * tyres.width * 0.43, 0.09, tyres.z + 0.16)
           .applyQuaternion(model.quaternion)
           .add(model.position)
-        const hue = state.phase + side * 0.094
-        if (!i && local && pulse >= 1) {
-          // Leave the glow at the moving contact patch. A negative-Z kick
-          // would shoot this light forward, underneath the body.
-          velocity.copy(carrier).multiplyScalar(0.75)
-          flashes.emit(point, velocity, charge > 0.58 ? '#ffbb57' : '#41eaff', 0.42 + heat * 0.41, 0.068)
+        const hue = state.phase - age * 0.58 + side * 0.094
+        if (light) {
+          // Reflect the changing colour at the tyre instead of leaving
+          // a permanent amber spot under the fully charged spectrum.
+          velocity.copy(carrier).multiplyScalar(0.83)
+          iridescence(halo, hue).lerp(heatTint, 1 - spectrum)
+          const start = glowOrigin.copy(point).addScaledVector(carrier, -age)
+          flashes.emit(start, velocity, halo, 0.5 + heat * 0.56, 0.084, age)
         }
-        // Sample across the whole fan so each frame contains multiple
-        // wavelengths, even at low frame rates.
-        const fan = (i + Math.random()) / count
+        const fan = clamp(state.fan + signed() * 0.07, 0, 1)
         velocity
           .copy(carrier)
           .multiplyScalar(0.65 - heat * 0.17 + Math.random() * 0.23)
-          .addScaledVector(right, side * (0.53 + fan * (2.14 + 5.5 * heat)))
-          .addScaledVector(normal, 0.5 + Math.random() * (1.45 + 2.84 * heat))
+          .addScaledVector(right, side * (1.15 + fan * (3.24 + 6.6 * heat)))
+          .addScaledVector(normal, 0.65 + Math.random() * (1.63 + 3.5 * heat))
         sparks.eject(
           point,
           velocity,
           carrier,
           normal,
           base,
-          (0.043 + Math.random() * 0.041) * (1 + 0.47 * heat),
+          (0.061 + Math.random() * 0.052) * (1 + 0.46 * heat),
           0.113 + 0.066 * heat + Math.random() * 0.093,
           heatTint,
           true,
           spectrum,
-          hue + side * 0.38 * fan + signed() * 0.043
+          hue + side * 0.41 * fan + signed() * 0.024,
+          age / dt
         )
       }
     }
@@ -359,7 +383,9 @@ export function impactParticles(scene, flashes, mist) {
 
   function tick(c, model, dt) {
     const event = pending.get(c.id)
-    const scrape = !c.air && c.v > 4 ? c.scrape || 0 : 0
+    // The solver can hold the body against a barrier between individual
+    // impulses. Keep the shower alive while it applies grinding drag.
+    const scrape = !c.air && c.v > 4 ? c.grind || c.scrape || 0 : 0
     if (!scrape) carry.delete(c.id)
     if (!event && !scrape) return
     frame(c, model)
@@ -371,7 +397,7 @@ export function impactParticles(scene, flashes, mist) {
     if (scrape) {
       // Fractional carry keeps emission rates stable on 30, 60 and 120 Hz displays.
       const strength = Math.min(1, Math.abs(scrape))
-      const rate = (35 + 168 * strength) * Math.min(1, c.v / 40)
+      const rate = c.grind ? 264 * Math.min(1, c.v / 28) : (35 + 168 * strength) * Math.min(1, c.v / 40)
       const total = (carry.get(c.id) || 0) + rate * dt
       carry.set(c.id, total % 1)
       if (total >= 1) {

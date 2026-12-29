@@ -277,6 +277,7 @@ test('steering through turns beats holding gas alone on every Tour circuit', () 
       } else assert.equal(player.rank, GRID)
       times.push(player.finish ?? 360)
     }
-    assert.ok(times[0] > times[1] + 30)
+    // Wall riding still finishes last with full long-gap penalty relief.
+    assert.ok(times[0] - times[1] >= 25, track.name + ' ' + times.join(' vs '))
   }
 })

@@ -174,6 +174,8 @@ export function frame(room) {
       s: round(c.s),
       route: c.route,
       scrape: round(c.scrape),
+      grind: c.grind,
+      rough: c.rough,
       crash: round(c.crash),
       tireS: c.tireS ?? null,
       immunity: round(c.immunity),

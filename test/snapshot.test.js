@@ -30,6 +30,8 @@ test('compact packets restore each live effect and every precise finish independ
   for (let i = 0; i < 48; i++) {
     for (const [n, c] of race.cars.entries()) {
       c.route = (i + n) % 4
+      c.rough = (i + n) % 2 === 1
+      c.grind = ((i + n) % 3) - 1
       c.rank = n + 1
       c.s = 10967.33333 + n
       for (const [k, key] of carFlags.entries()) c[key] = (i + n + k) % 3 === 0

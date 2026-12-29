@@ -178,7 +178,7 @@ export function tyrePlumes(scene) {
     const energy = (0.18 + fast * 0.82) * (1 + 0.26 * slip + (c.braking ? 0.09 : 0))
     const pressure =
       (dirt
-        ? profile.density * energy
+        ? profile.density * energy * (c.rough && gap < 8 ? 1.19 : 1)
         : (c.crash ? 0.43 : c.drifting ? 0.31 + 0.12 * slip : 0.22) * (0.48 + 0.52 * fast)) *
       (calm ? 0.51 : 1) *
       (1 - smoothstep(gap, 37, 56))
