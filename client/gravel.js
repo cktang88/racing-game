@@ -1,12 +1,13 @@
 import * as T from 'three'
+import { looseSurface } from './tyre-plume.js'
 
-const colours = {
-  lido: [0x72422a, 0x9a5535, 0x503328, 0xb2734c],
-  caldera: [0xcf713f, 0xa65831, 0xe89a5d, 0xd8aa73]
+const debris = {
+  mud: { shades: [0x492b21, 0x743e2b, 0x503328, 0x9a5835], size: 0.071, lift: 4.35, drag: 0.31, pieces: 3 },
+  earth: { shades: [0x72422a, 0x9a5535, 0x503328, 0xb2734c], size: 0.053, lift: 4, drag: 0.42, pieces: 2 },
+  shale: { shades: [0x74584b, 0xb48156, 0x987456, 0xc09876], size: 0.042, lift: 3.86, drag: 0.63, pieces: 2 },
+  sand: { shades: [0xcf713f, 0xa65831, 0xe89a5d, 0xd8aa73], size: 0.035, lift: 3.24, drag: 0.55, pieces: 2 },
+  arena: { shades: [0xad805a, 0x926039, 0xdca46a, 0xd2a87d], size: 0.029, lift: 2.7, drag: 0.47, pieces: 1 }
 }
-colours.spire = colours.caldera
-colours.vale = colours.lido
-colours.delta = colours.lido
 const cap = 152
 // Fragments inherit the car's path along the grade and bounce once before
 // settling. Everything lives in a single reusable instanced draw.
@@ -35,21 +36,26 @@ export function gravel(scene, random = Math.random) {
   const colour = new T.Color(),
     sample = new T.Object3D()
   let next = 0
-  function emit(origin, model, car, x) {
-    if (!car.muddy || car.air || car.lift > 0.02 || !colours[car.track]) return
-    for (let i = 0; i < 3; i++) {
+  function emit(origin, model, car, x, kind = looseSurface(car)) {
+    const profile = debris[kind]
+    if (!profile || car.air || car.v < 9 || car.lift > 0 || model.userData.gap > 37) return
+    const load = 0.22 + 0.78 * T.MathUtils.smoothstep(car.v, 9, 46)
+    const count = Math.floor(profile.pieces * load + random())
+    for (let i = 0; i < count; i++) {
       const bead = particles[next]
       next = (next + 1) % cap
       bead.age = 0.48 + 0.16 * random()
-      bead.colour = colours[car.track][Math.floor(random() * 4)]
-      bead.size = 0.016 + 0.055 * random() ** 1.55
+      bead.colour = profile.shades[Math.floor(random() * 4)]
+      bead.size = profile.size * (0.22 + 0.78 * random() ** 1.55)
       bead.point.copy(origin)
       const sign = x ? Math.sign(x) : random() < 0.5 ? -1 : 1
+      const carry = car.v * (0.03 + 0.51 * random())
       bead.velocity
-        .set(sign * (1 + random() * 5), 1.45 + random() * 4.35, -car.v * (0.13 + 0.57 * random()))
+        .set(sign * (1 + random() * 5) * load, (0.72 + random() * profile.lift) * load, -carry)
         .applyQuaternion(model.quaternion)
       bead.floor = origin.y - 0.076
-      bead.grade = Math.tan(model.userData.roadPitch ?? model.rotation.x) * car.v * 0.35
+      bead.grade = Math.tan(model.userData.roadPitch ?? model.rotation.x) * carry
+      bead.drag = profile.drag
       bead.spin = random() * 21 + 8
       bead.landed = false
       bead.fresh = true
@@ -72,9 +78,9 @@ export function gravel(scene, random = Math.random) {
             continue
           }
           b.landed = true
-          b.velocity.multiplyScalar(0.54)
-          b.velocity.y = Math.max(0.42, -b.velocity.y * 0.6) + 0.54 * b.grade
-          b.grade *= 0.54
+          b.velocity.multiplyScalar(b.drag)
+          b.velocity.y = Math.max(0.23, b.drag * b.grade - b.velocity.y) + b.drag * b.grade
+          b.grade *= b.drag
         }
       }
       b.fresh = false
