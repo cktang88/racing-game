@@ -353,10 +353,16 @@ function house(b, p, side, random, farm, shop) {
   const w = farm ? 11 + vary() * 3.1 : 8.5 + 3 * random(),
     d = farm ? 9 : 7.5
   const floors = farm ? 0 : random() < 0.46 ? 2 : 1
-  const h = 4.05 + floors * 3.25 + random() * 0.5 + (farm ? 0 : vary() * 1.3)
+  // The raised Belfry route looks across the rooftops. Alternate short
+  // hipped roofs with high storage lofts like the Grand Veneur in Cordes.
+  // Keep this independent of the random stream used to place the street.
+  const style = sin(p.x * 0.131 + p.z * 0.198)
+  const loft = !farm && style > 0.52
+  const h = 4.05 + floors * 3.25 + random() * 0.5 + (farm ? 0 : vary() * 1.3) + (loft ? 2.01 : 0)
   const tint = [0xe5cda7, 0xcfac8e, 0xe1ad80, 0xf1d5ba][Math.floor(random() * 4)]
   const half = w / 2,
     front = d / 2
+  const hip = !farm && style < -0.51 ? 0.65 * half : 0
   const shade = dye[Math.floor(random() * dye.length)]
   const plaster = random() < 0.47 && !farm
   const bays = farm ? 2 : 3
@@ -408,9 +414,20 @@ function house(b, p, side, random, farm, shop) {
   storey(w, d, 3.59, 4.02, tint, farm ? 'masonry' : 'ashlar', 0.97, 0.48)
   if (floors) {
     const finish = plaster ? 'walls' : 'ashlar'
-    const colour = plaster ? tint : 0xf1ddbf
-    storey(w + 0.27, d + 0.54, 4, h - 1.18, colour, finish, 0.67, 0.94)
-    storey(w + 0.27, d + 0.54, h - 1.18, h - 0.3, colour, finish, 0.94, 0.31)
+    const colour = plaster ? tint : loft ? 0xd2b593 : hip ? 0xbdb6a9 : 0xefdbbd
+    storey(w + 0.27, d + 0.54, 4, h - 1.18, colour, finish, 0.52, 0.94)
+    storey(w + 0.27, d + 0.54, h - 1.18, h - 0.3, colour, finish, 0.94, 0.18)
+    if (loft) {
+      b.box(f(0, h - 2.11), w + 0.46, 0.18, d + 0.73, plaster ? timber : 0xbaa482, yaw, 'ashlar')
+      for (const side of [-1, 1]) {
+        const g = frame(f(0, 0), yaw + (side > 0 ? 0 : PI))
+        for (const i of [-1, 0, 1]) {
+          const x = i * w * 0.31
+          b.box(g(x, h - 1.34, front + 0.28), 0.62, 0.86, 0.08, 0x241d1b, yaw)
+          b.box(g(x, h - 1.81, front + 0.33), 0.79, 0.11, 0.23, 0xcfac83, yaw, 'ashlar')
+        }
+      }
+    }
     // Stagger the ends of alternating corner blocks in the lime render.
     if (plaster)
       for (const side of [-1, 1])
@@ -420,28 +437,34 @@ function house(b, p, side, random, farm, shop) {
           b.box(f(u, 4.45 + k * 0.43, front + 0.28), reach, 0.404, 0.105, ivory, yaw, 'ashlar', MID)
         }
   }
-  const top = h + (farm ? 2.9 : 1.66) + vary() * 1.13
-  const tiles = [0xd6beaf, 0xe8dbac, 0xffd2b4, 0xb39788, 0xd99869][Math.floor(vary() * 5)]
+  const top = h + (farm ? 2.9 : hip ? 1.23 : 1.66) + vary() * 1.13
+  const tiles = [0xe5beab, 0xe8dbac, 0xffd2b4, 0xa5978a, 0xa88169][Math.floor(vary() * 5)]
+  const eave = front + 0.85,
+    a = half + 0.57,
+    ridge = a - hip
   for (const s of [-1, 1]) {
     // Approaching racers see the end wall before they see the shop.
     const endYaw = yaw - (s * PI) / 2
     const end = frame(f(s * (half + 0.16), 0), endYaw)
-    b.box(end(0, h + 0.58), 0.51, 0.88, 0.09, shadow, endYaw)
-    b.box(end(0, h + 0.09, 0.12), 0.9, 0.13, 0.29, ivory, endYaw, 'trim', MID)
+    if (!hip) {
+      b.box(end(0, h + 0.58), 0.51, 0.88, 0.09, shadow, endYaw)
+      b.box(end(0, h + 0.09, 0.12), 0.9, 0.13, 0.29, ivory, endYaw, 'trim', MID)
+    }
     // Rainwashed gables above the eaves. A pair of braces on the upper
     // timber storeys breaks the silhouette of formerly blank side walls.
     if (plaster) {
       for (const q of [-1, 1]) {
-        b.beam(
-          end(q * 0.39, h + 0.14, 0.094),
-          end(q * 3.16, h - 0.26, 0.094),
-          0.1,
-          0.1,
-          timber,
-          4,
-          'trim',
-          MID
-        )
+        if (!hip)
+          b.beam(
+            end(q * 0.39, h + 0.14, 0.094),
+            end(q * 3.16, h - 0.26, 0.094),
+            0.1,
+            0.1,
+            timber,
+            4,
+            'trim',
+            MID
+          )
         b.beam(end(q * 3.44, 4.1, 0.081), end(q * 3.44, h - 0.41, 0.081), 0.16, 0.11, timber, 4, 'trim')
         if (floors === 2)
           b.beam(end(0, 7.27, 0.094), end(q * 3.38, h - 0.47, 0.094), 0.127, 0.128, oak, 4, 'trim')
@@ -462,13 +485,12 @@ function house(b, p, side, random, farm, shop) {
       }
       b.box(end(u, 1.76), 0.42, 1.3, 0.12, shadow, endYaw)
     }
-    const v = s * (front + 0.85),
-      a = half + 0.57
+    const v = s * eave
     b.face(
-      [f(-a, h - 0.24, v), f(a, h - 0.24, v), f(a, top, 0), f(-a, top, 0)],
+      [f(-a, h - 0.24, v), f(a, h - 0.24, v), f(ridge, top, 0), f(-ridge, top, 0)],
       tiles,
       'roof',
-      [0, 0, w / 3.8, 1.8],
+      [0, 0, 2 * a / 3.8, 0, (a + ridge) / 3.8, 1.8, hip / 3.8, 1.8],
       0.79
     )
     // Eave soffit and exposed rafter ends cast a deep line below the tile.
@@ -484,6 +506,15 @@ function house(b, p, side, random, farm, shop) {
       for (let u = -half + 0.35; u < half; u += 1.23)
         b.beam(f(u, h - 0.45, front), f(u, h - 0.41, v), 0.095, 0.083, timber, 4, 'trim', MID)
     b.box(f(0, h - 0.31, v), w + 1.13, 0.17, 0.14, timber, yaw)
+    if (hip) {
+      const apex = f(s * ridge, top, 0)
+      const corners = [-eave, eave].map(z => f(s * a, h - 0.24, z))
+      b.face([...corners, apex], tiles, 'roof', [0, 0, eave / 2, 0, eave / 4, 1.15], 0.71)
+      for (const corner of corners) b.beam(corner, apex, 0.138, 0.138, 0xa54e32, 6)
+      b.box(f(s * a, h - 0.31, 0), 0.14, 0.17, 2 * eave, timber, yaw)
+      b.box(f(s * (a - 0.25), h - 0.32, 0), 0.54, 0.05, 2 * eave, timber, yaw, 'bark')
+      continue
+    }
     b.face(
       [
         f(s * (half + 0.14), h - 0.35, -front - 0.5),
@@ -497,11 +528,13 @@ function house(b, p, side, random, farm, shop) {
       0.35
     )
   }
-  b.beam(f(-half - 0.6, top, 0), f(half + 0.6, top, 0), 0.17, 0.17, 0xbd5731, 8)
+  b.beam(f(-ridge, top, 0), f(ridge, top, 0), 0.17, 0.17, 0xbd5731, 8)
   if (!farm) {
-    const cx = half * (vary() < 0.5 ? -0.57 : 0.69)
-    b.box(f(cx, top - 0.2, -1), 0.79, 3, 0.84, tint, yaw, 'ashlar')
-    b.box(f(cx, top + 1.35, -1), 0.97, 0.21, 1.03, 0xa24c36, yaw)
+    const cx = ridge * (vary() < 0.5 ? -0.57 : 0.69)
+    const z = 2.1 * vary() - 1.32
+    const cap = top + 0.57 + 1.18 * vary()
+    b.box(f(cx, cap - 1.7, z), 0.79, 3.4, 0.84, tint, yaw, 'ashlar')
+    b.box(f(cx, cap, z), 0.97, 0.21, 1.03, 0x894932, yaw)
   }
   for (let i = 0; i < bays; i++) {
     const x = w * ((i + 0.5) / bays - 0.5)
