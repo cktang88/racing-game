@@ -69,3 +69,25 @@ test('all nine gestures keep heels and toes planted at both geometry tiers', () 
         if (role === 'wave') assert.ok(hand > top + 0.165)
       }
 })
+
+test('the sunshade gesture clears the brow throughout the animation', () => {
+  for (const actor of readGallery(bytes)) {
+    const v = actor.vertices
+    for (const front of [true, false]) {
+      const { a, b } = poseBody(actor, 'shade', front)
+      for (const [t, xyz] of [a, b].entries()) {
+        const head = actor.rig.shade[t]
+        let found = false
+        for (let i = 0; i < xyz.length / 3; i++) {
+          const j = i * stride
+          if (v[j + 5] !== 0 || v[j] > -4500 || !handUV(actor.slot >= 5, v[j + 3] / 16384, v[j + 4] / 16384))
+            continue
+          assert.ok(xyz[3 * i + 1] > head[7] + 0.096)
+          assert.ok(xyz[3 * i + 2] > head[11] + 0.16)
+          found = true
+        }
+        assert.ok(found)
+      }
+    }
+  }
+})

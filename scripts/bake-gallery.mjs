@@ -166,7 +166,7 @@ async function bakeRig(female) {
         arm(
           joint,
           -1,
-          v(-0.12, female ? 1.586 : 1.66, 0.16),
+          v(-0.117, female ? 1.665 : 1.743, 0.223),
           v(-0.56, -0.31, 1),
           v(0.94, 0.04, 0.16),
           v(0.14, 0.24, -0.94)
@@ -221,7 +221,7 @@ function bakeBody({ body }, slot) {
   const g = body.geometry
   const { position: p, uv, skinWeight, skinIndex } = g.attributes
   const xyz = new Float32Array(p.count * 3)
-  const attributes = new Float32Array(p.count * 3)
+  const attributes = new Float32Array(p.count * 6)
   const point = new Vector3(),
     parts = []
   const joints = body.skeleton.bones.map(b => bones.indexOf(b.name))
@@ -234,13 +234,28 @@ function bakeBody({ body }, slot) {
     const skin = /Hand|Finger|Head|Neck/.test(bone)
     const part = skin ? 0 : point.y < 0.88 && Math.abs(point.x) < 0.31 ? 1 : 2
     parts.push(part)
-    attributes.set([uv.getX(i), uv.getY(i), skin ? 1 : 0], i * 3)
+    // A sleeve is almost straight in bind pose. Preserve the weights
+    // across each hinge so a clap can't flatten it into a long triangle.
+    attributes.set([uv.getX(i), uv.getY(i), skin ? 1 : 0], i * 6)
+    for (let j = 0; j < 4; j++) {
+      const name = body.skeleton.bones[skinIndex.getComponent(i, j)].name
+      const k = /UpperArm/.test(name) ? 3 : /Forearm/.test(name) ? 4 : /Hand|Finger/.test(name) ? 5 : 0
+      if (k) attributes[i * 6 + k] += skinWeight.getComponent(i, j)
+    }
   }
   function level(src, n) {
-    return simplify.simplifyWithAttributes(src, xyz, 3, attributes, 3, [0.13, 0.13, 0.029], null, n * 3, 1, [
-      ...(n < 1180 ? ['Permissive'] : []),
-      'Sparse'
-    ])[0]
+    return simplify.simplifyWithAttributes(
+      src,
+      xyz,
+      3,
+      attributes,
+      6,
+      [0.13, 0.13, 0.029, 0.12, 0.18, 0.11],
+      null,
+      n * 3,
+      1,
+      [...(n < 1180 ? ['Permissive'] : []), 'Sparse']
+    )[0]
   }
   const near = level(g.index.array, 1180)
   const middle = level(near, 520)
