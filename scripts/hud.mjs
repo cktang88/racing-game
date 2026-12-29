@@ -229,7 +229,7 @@ function inspect(touch) {
     if (mode === 'grid' && visible('.rh-gap').length) failures.push('grid gap visible')
     if (!!visible('.rh-threat').length !== (mode === 'alert' || mode === 'dodge'))
       failures.push(mode + ' rear approach state')
-    if (visible('#touch button').length !== (touch ? 6 : 0)) failures.push(mode + ' pedal count')
+    if (visible('#touch button').length !== (touch ? 7 : 0)) failures.push(mode + ' pedal count')
     if (visible('.rh-flank').length !== (mode === 'grid' ? 0 : 2)) failures.push('blind side markers')
     if (mode === 'race' && innerWidth >= 760 && innerWidth / innerHeight >= 1.7) {
       // Projected car width scales with height on landscape screens.
@@ -398,7 +398,7 @@ function displays() {
   hud.boostLabel('Boost + Drift', true)
   hud.update(race, me, -121)
   const touch = matchMedia('(pointer: coarse)').matches
-  if (value('status') !== (touch ? 'Tap Boost once' : 'Hold W for speed')) errors.push('grid prompt')
+  if (value('status') !== (touch ? 'Hold Gas to go' : 'Hold W for speed')) errors.push('grid prompt')
   hud.update(race, me, -120, false, Infinity, null, true)
   if (value('status') !== 'Tap Boost once') errors.push('tap prompt')
   if (value('boostAction') !== 'Boost + Drift' || button.getAttribute('aria-pressed') !== 'false')
@@ -410,7 +410,7 @@ function displays() {
       errors.push('paired action')
   }
   hud.update(race, me, -110, true)
-  if (value('status') !== (touch ? 'X to drift' : 'Hold RT for speed')) errors.push('grid throttle')
+  if (value('status') !== 'Hold RT for speed') errors.push('grid throttle')
   hud.update(race, me, -109, true, Infinity, null, true)
   if (value('status') !== 'X to drift') errors.push('controller drift prompt')
   hud.update(race, me, -105, false, Infinity, null, true)

@@ -303,7 +303,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
       exit: () =>
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${btn('close', 'Keep racing', 'action hot')}${btn('settings', 'Settings', 'action')}${btn('leave', 'Leave race', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">
-      <p>Your car accelerates automatically. Hold <b data-legend="gas"></b>, <b>↑</b> or <b>RT</b> for full throttle. <span class="touch-note">Touch drivers have full throttle. Hold a direction and tap Item to fire. Choose <b>Tap both</b> in Settings to free your thumb for items.</span> Cut inside, slipstream behind a rival, then boost past.</p>
+      <p>Hold <b data-legend="gas"></b>, <b>↑</b> or <b>RT</b> to accelerate. Release to coast. Steer through bends. <span class="touch-note">Hold Gas to accelerate. Hold a direction and tap Item to fire. Choose <b>Tap both</b> in Settings to free your thumb for items.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[
         ['left right', 'Steer'],
         ['gas brake', 'Full throttle / brake'],

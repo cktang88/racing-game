@@ -110,7 +110,7 @@ test('lateral tyre drag damps a small slide consistently across prediction subst
   for (const speed of results) close(speed, results[0], 0.005)
 })
 
-test('post-boost speed returns to auto cruise and braking slows the car faster', () => {
+test('post-boost speed falls to zero and braking slows the car faster', () => {
   const coast = driver({ v: 65 })
   const brake = driver({ v: 65 })
   for (let i = 0; i < 15; i++) {
@@ -124,7 +124,9 @@ test('post-boost speed returns to auto cruise and braking slows the car faster',
     predictCar(brake, { brake: true })
     assert.ok(brake.v >= 0)
   }
-  close(coast.v, CARS[coast.model].cruise, 0.5)
+  assert.ok(coast.v > 0 && coast.v < CARS[coast.model].cruise)
+  for (let i = 0; i < 420; i++) predictCar(coast)
+  close(coast.v, 0)
   close(brake.v, 0)
   assert.ok(brake.s < coast.s)
 })

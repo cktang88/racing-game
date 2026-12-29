@@ -13,13 +13,15 @@
 | Action | Default keyboard |
 | --- | --- |
 | Steer | A / D or ← / → |
-| Push past automatic cruising speed | W or ↑ |
+| Hold to accelerate, release to coast | W or ↑ |
 | Brake | S or ↓ |
 | Drift into a bend | Hold Space and steer, then release once charged |
 | Spend boost | Hold Shift |
 | Use the current pickup | E or Enter |
 | Activate Shiftgate when equipped | Q, controller Y or tap its badge |
 | Pause solo or open the leave prompt | Esc |
+
+Steer into bends. A trailing player gets a small increase in cornering response and top speed as the gap to the next car grows. It fades as you close in. The leader and bots get no bonus.
 
 On a standard controller, steer with the left stick or D-pad. Hold RT to accelerate and LT to brake. Boost with A, drift with X and use an item with B or either bumper. Start opens the race menu.
 
@@ -29,7 +31,7 @@ Turn into a bend with **Drift** to recharge. When **Drift charged** appears, str
 
 When you finish an online race early, the camera follows another driver. Use the left and right arrow keys, tap the arrows or press the controller bumpers to switch cars. Your place and time stay on the left. During the last 30 seconds of the room timer, any driver still racing sees a countdown marked **Left**.
 
-Touch controls use full throttle unless braking. Slide one thumb from left to right to change direction while your other thumb holds boost. Sliding onto a pedal keeps the steering input and leaves the pedal alone. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
+Hold **Gas** to accelerate on touchscreens. Release to coast or press Brake to stop faster. Slide one thumb from left to right to change direction while your other thumb holds boost. Sliding onto a pedal keeps the steering input and leaves the pedal alone. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
 
 ## Save and resume
 

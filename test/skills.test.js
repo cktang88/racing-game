@@ -404,7 +404,7 @@ test('parrying a shot earns a free burn once and keeps the manual reserve', () =
   const [attacker, guard] = race.cars
   attacker.item = 'bolt'
   Object.assign(guard, { item: 'shield', boost: 70 })
-  play(race, 22, { p0: { use: true }, p1: { use: true } })
+  play(race, 22, { p0: { use: true }, p1: { use: true, gas: true } })
   assert.equal(guard.stats.blocks, 1)
   assert.ok(guard.turbo > 1 && guard.boosting && guard.boost >= 70)
   assert.equal(guard.shield, 0)

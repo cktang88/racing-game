@@ -82,7 +82,7 @@ export function handling(model) {
   const spec = CARS[model]
   return {
     sprint: (100 / 3.6 / spec.acceleration).toFixed(2),
-    cruise: (spec.cruise * 3.6).toFixed(0),
+    boosted: Math.round((spec.cruise + TUNE.push + spec.pull) * 3.6),
     top: Math.round((spec.cruise + TUNE.push) * 3.6),
     // Time to reach 90% of a step in steering input.
     response: Math.round((1000 * Math.log(10)) / spec.response)
@@ -92,7 +92,6 @@ export function handling(model) {
 // Compare the stock cars before powers, track conditions and slipstream.
 const metrics = [
   ['0–100 km/h', 's', c => 100 / 3.6 / c.acceleration, 2, true],
-  ['Cruise', 'km/h', c => c.cruise * 3.6],
   ['Top speed', 'km/h', c => (c.cruise + TUNE.push) * 3.6],
   ['On boost', 'km/h', c => (c.cruise + TUNE.push + c.pull) * 3.6],
   ['Full tank', 's', c => c.tank, 2],

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CARS, MODELS } from '../shared/models.js'
 import { RACE_LIMIT, TUNE } from '../shared/tuning.js'
-import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
+import { createRace, DT, predictCar, recoveryFactors, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { surroundings } from '../shared/powers.js'
 
@@ -63,7 +63,8 @@ test('an aligned tow earns charge, then the driver can pull out and spend it to 
     a.x = b.x = 0
     surroundings(b, [a, b], 50, TRACKS.lido, DT)
     assert.ok(b.drafting)
-    predictCar(b, {})
+    predictCar(b, { gas: true })
+    predictCar(a, { gas: true })
     assert.equal(a.v, b.v)
   }
   assert.ok(b.boost >= 37)
@@ -71,7 +72,7 @@ test('an aligned tow earns charge, then the driver can pull out and spend it to 
   b.s = 30
   surroundings(b, [a, b], 50, TRACKS.lido, DT)
   assert.equal(b.wake, 0)
-  const passed = rolling(b, { boost: true }, 180) - rolling(a, {}, 180)
+  const passed = rolling(b, { boost: true }, 180) - rolling(a, { gas: true }, 180)
   assert.ok(passed > 25)
 })
 
@@ -151,8 +152,8 @@ test('the lifted wagon and Mudlark cannot clear Nami on held buttons on the open
   }
 })
 
-test('each model has distinct sustained cruise, gas and boost speeds on the same straight', () => {
-  for (const input of [{}, { gas: true }, { gas: true, boost: true }]) {
+test('each model has distinct sustained gas and boost speeds on the same straight', () => {
+  for (const input of [{ gas: true }, { gas: true, boost: true }]) {
     const speeds = MODELS.map(model => {
       const car = bench(model)
       car.v = 0
@@ -180,7 +181,7 @@ test('Nami hairpin rewards braking and rotating the car before the apex', () => 
       const brake = braking && d >= -27 && held < 15
       if (brake) held++
       const drift = rotate && !brake && d >= -23 && d <= 8
-      predictCar(car, { steer: d >= -31 && d < 8 ? -1 : 0, gas: !brake, brake, drift, boost }, DT, {
+      predictCar(car, { steer: d >= -31 && d < 8 ? -1 : d >= 8 ? -0.26 : 0, gas: !brake, brake, drift, boost }, DT, {
         obstacles: []
       })
       peak = Math.max(peak, car.understeer)
@@ -209,6 +210,61 @@ test('no bot can exceed human pace even if a planner sends an oversized multipli
       predictCar(human, input)
       predictCar(bot, { ...input, pace: 1.5 })
       for (const key of ['s', 'x', 'v', 'boost']) assert.equal(bot[key], human[key], model + ' ' + key)
+    }
+  }
+})
+
+test('parked players stay still through every grid launch with no controls', () => {
+  for (const track of Object.values(TRACKS)) {
+    for (const difficulty of ['tour', 'sport', 'pro', 'legend']) {
+      const race = createRace([{ id: 'me' }], track.id, difficulty)
+      const car = race.cars[0]
+      const start = car.s
+      for (let i = 0; i < 300; i++) {
+        stepRace(race)
+        assert.equal(car.s, start)
+        assert.equal(car.v, 0)
+        assert.equal(car.x, 0)
+        assert.equal(car.steer, 0)
+      }
+    }
+  }
+})
+
+test('recovery scales with rank and next-car gap and never drives an idle car', () => {
+  const cars = Array.from({ length: 8 }, (_, i) => ({ ...bench(), rank: i + 1, s: 2000 - 150 * i }))
+  const factors = recoveryFactors(cars, [])
+  assert.equal(factors[0], 0)
+  assert.equal(factors[7], 1)
+  for (let i = 1; i < 8; i++) assert.ok(factors[i] > factors[i - 1])
+  const last = cars[7]
+  for (const [gap, expected] of [[12, 0], [76, 0.5], [140, 1]]) {
+    last.s = cars[6].s - gap
+    assert.equal(recoveryFactors(cars, factors)[7], expected)
+  }
+  last.bot = true
+  assert.equal(recoveryFactors(cars, factors)[7], 0)
+  for (const model of MODELS) {
+    const base = bench(model)
+    const aided = { ...base }
+    for (let i = 0; i < 180; i++) {
+      for (const car of [base, aided]) {
+        car.s = 30
+        car.x = 0
+        predictCar(car, { gas: true }, DT, { obstacles: [], recovery: Number(car === aided) })
+      }
+    }
+    assert.ok(Math.abs(aided.v / base.v - 1.03) < 1e-6)
+    for (const steer of [0, 0.45]) {
+      const a = Object.assign(bench(model), { v: 36, s: 158, turbo: 2 })
+      const b = { ...a }
+      for (let i = 0; i < 15; i++) {
+        predictCar(a, { steer })
+        predictCar(b, { steer }, DT, { obstacles: [], recovery: 1 })
+      }
+      assert.ok(b.v < 36)
+      if (steer) assert.ok(b.x > a.x)
+      else assert.deepEqual(a, b)
     }
   }
 })

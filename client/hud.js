@@ -376,10 +376,10 @@ export function createHUD(root, sound, activate) {
     if (showSlide) ui.status.style.setProperty('--charge', stored / TUNE.driftMax)
     // Use the existing status window while the grid is stationary.
     const cue =
-      !touchMode.matches && !gas
+      !gas
         ? controller
           ? 'Hold RT for speed'
-          : keys.gas.length > 1
+          : touchMode.matches ? 'Hold Gas to go' : keys.gas.length > 1
             ? `Hold ${keys.gas} to go`
             : `Hold ${keys.gas} for speed`
         : tapHint

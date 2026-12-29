@@ -72,7 +72,7 @@ test('ranked handling differences and available colours are consistent with the 
     agile = handling('flow')
   assert.ok(quick.sprint < agile.sprint && quick.sprint < fast.sprint)
   assert.ok(agile.response < fast.response && agile.response < quick.response)
-  assert.ok(fast.cruise > agile.cruise && fast.cruise > quick.cruise)
+  assert.ok(fast.top > agile.top && fast.top > quick.top)
   assert.equal(new Set(paintChips.map(([, hex]) => hex)).size, 24)
   for (const [, hex] of paintChips) assert.equal(readBuild({ color: hex }).color, hex)
   for (const [field, list] of Object.entries(options))
@@ -111,7 +111,7 @@ test('pinning a car compares the simulated values and treats short times as quic
     const find = label => rows.find(stat => stat.label === label)
     const c = CARS[model]
     assert.equal(+find('Top speed').value, Math.round((c.cruise + TUNE.push) * 3.6))
-    assert.equal(+find('Cruise').value, +handling(model).cruise)
+    assert.equal(+find('On boost').value, handling(model).boosted)
     assert.equal(+find('Top speed').value, handling(model).top)
     assert.equal(+find('On boost').value, Math.round((c.cruise + TUNE.push + c.pull) * 3.6))
     assert.equal(+find('Full tank').value, c.tank)

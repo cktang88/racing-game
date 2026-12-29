@@ -183,7 +183,7 @@ test('a remote lift, fixed Tour pace and an expiring free boost survive a compac
     me.s = -40
     const truth = { ...other }
     for (let i = 0; i < 7; i++)
-      predictCar(truth, { gas: false, boost: false, pace: bot ? rivalPace('tour', 1) : 1 })
+      predictCar(truth, { gas: false, boost: false, partial: bot, pace: bot ? rivalPace('tour', 1) : 1 })
     racePrediction()(race, me, frameFor(race), {}, DT, 3, DT * 7, 0)
     for (const key of ['boost', 'turbo', 'v']) close(other[key], truth[key])
     assert.equal(other.boosting, false)
@@ -483,4 +483,16 @@ test('finished rivals coast without the last held controls or a difficulty cap',
   for (let i = 0; i < 7; i++) predictCar(truth, {})
   racePrediction()(race, me, frameFor(race), {}, DT, 3, DT * 7, 0)
   for (const key of ['boost', 'v']) close(other[key], truth[key])
+})
+
+test('a distant trailing player gets the same recovery in prediction and live physics', () => {
+  const race = raceAt()
+  const [me, other] = race.cars
+  Object.assign(me, { rank: 2, s: 158, v: 53.6, x: 0, power: 'magnet' })
+  Object.assign(other, { rank: 1, s: 310, v: 40 })
+  const truth = structuredClone(race)
+  const buttons = { gas: true, steer: 0.6 }
+  for (let i = 0; i < 5; i++) stepRace(truth, { local: buttons, rival: { gas: true } })
+  racePrediction()(race, me, frameFor(race), buttons, DT, 3, DT * 5, 0)
+  for (const key of ['v', 'vx', 'steer', 'yaw']) close(me[key], truth.cars[0][key])
 })

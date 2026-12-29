@@ -19,31 +19,33 @@ function axle(slip, limit) {
   return u < 1 ? slip * 11 : Math.sign(slip) * limit * (0.89 + 0.11 / u)
 }
 
-export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = CARS[c.model] || CARS.pack) {
+export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = CARS[c.model] || CARS.pack, recovery = 0) {
   const speed = Math.min(1, c.v / 15)
   const curve = k * c.v * c.v
   const outward =
     (c.understeer || 0) * (c.braking ? 6 : c.drifting ? 16.5 : 26) * (c.route ? 0.35 : 1) * Math.sign(k) +
     clamp((curve * (c.route ? 0.035 : 0.125)) / surfaceGrip, c.route ? -2 : -5.9, c.route ? 2 : 5.9)
-  const guide = Math.sign(c.x) * Math.max(0, Math.abs(c.x) - 3.5) * (1 - Math.abs(c.steer))
+  // With hands off the wheel the road rotates away from the car at
+  // k*v². Carry that lateral momentum instead of following the lane.
+  const free = (1 - Math.min(1, Math.abs(c.steer) * 10)) * Math.min(speed, Math.abs(k) * 450)
   // A progressive steering ratio near the shoulder cushions a long
   // key press. Preserve some outward command even when cornering and
   // guidance leave little room, and never damp a correction inward.
-  const turn = c.steer * (c.drifting ? setup.driftTurn : setup.turn)
+  const turn = c.steer * (c.drifting ? setup.driftTurn : setup.turn) * (1 + 0.12 * recovery)
   const split = divider * (1 - Math.abs(c.steer) * 0.65)
-  let demand = turn - outward - guide + split
+  let demand = turn - outward + split
   if (!c.route && Math.abs(c.x) > 5.1 && c.x * turn > 0 && c.x * demand > 0) {
     const edge = Math.min(1, (Math.abs(c.x) - 5.1) / 2.45)
     const taper = Math.min(edge * 0.6, 0.85 * (demand / turn))
-    demand = turn * (1 - taper) - outward - guide + split
+    demand = turn * (1 - taper) - outward + split
   }
-  const slip = demand * speed - c.vx
+  const slip = (demand * speed - c.vx) * (1 - free) - free * curve / 11
   const frontWeight = clamp(0.5 - accel * 0.003, 0.4, 0.6)
   const grip = c.air ? 0.38 : c.oil ? 0.31 : c.muddy && c.power !== 'trail' ? 0.56 : 1.25 * surfaceGrip
   const front = axle(slip, 68 * grip)
   const rear = axle(slip, c.drifting ? 38 : 60 * grip)
   const lateral = frontWeight * front + (1 - frontWeight) * rear
-  c.vx += (lateral * (1 - Math.exp(-11 * dt))) / 11
+  c.vx = clamp(c.vx + (lateral * (1 - Math.exp(-11 * dt))) / 11, -24, 24)
   // Turning into a slide progressively breaks rear grip. Relax yaw with a
   // damped moment so releasing the button does not instantly snap straight.
   const driftAngle = c.oil
@@ -96,7 +98,7 @@ export function solveChassis(state, car, k, dt) {
   state.pitch = (fl + fr - rl - rr) / (2 * WHEELBASE)
   state.heave = (fl + fr + rl + rr) * 0.25
   const counter = car.yaw - Math.atan2(car.vx, Math.max(20, car.v))
-  state.steer = clamp(k * WHEELBASE + car.steer * 0.1 - counter * 1.15, -0.38, 0.38)
+  state.steer = clamp(k * WHEELBASE * Math.min(1, Math.abs(car.steer) * 4) + car.steer * 0.1 - counter * 1.15, -0.38, 0.38)
   state.turnSpeed = k * car.v + car.yawRate
 }
 

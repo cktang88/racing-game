@@ -52,11 +52,11 @@ function row(driver, key) {
 }
 
 function stats(driver) {
-  const { sprint, top, cruise } = handling(driver.model)
+  const { sprint, top, boosted } = handling(driver.model)
   return `<div class="bay-stats">
   <span title="Time to 100 km/h at base acceleration"><small>0–100 km/h</small>${sprint} <i>s</i></span>
   <span title="Full throttle without boost"><small>Top speed</small>${top} <i>km/h</i></span>
-  <span title="Speed with auto throttle"><small>Cruise</small>${cruise} <i>km/h</i></span>
+  <span title="Top speed with boost"><small>On boost</small>${boosted} <i>km/h</i></span>
   </div>`
 }
 function build(driver) {

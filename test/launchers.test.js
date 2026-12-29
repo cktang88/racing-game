@@ -57,7 +57,7 @@ test('boost detection agrees with the inset deck edges on every pad', () => {
         for (const side of [-1, 1]) {
           const c = createRace([], track.id).cars[0]
           Object.assign(c, { s: pad.s, x: pad.x + (width + d) * side, v: 37 })
-          const event = predictCar(c, {})
+          const event = predictCar(c, { gas: true })
           assert.equal(event === 'pad', d < 0, track.id + ' at ' + pad.s)
         }
     }

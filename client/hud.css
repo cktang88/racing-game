@@ -772,7 +772,7 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
     touch-action: none;
     position: relative;
     isolation: isolate;
-    width: min(15%, 95px);
+    width: min(14%, 95px);
     height: var(--pedal-height);
     font: italic 900 clamp(13px, 2.43vw, 21px) / 0.96 var(--sport);
     -webkit-tap-highlight-color: transparent;
@@ -812,6 +812,10 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
   }
   #touch .right::after {
     transform: scaleX(-1);
+  }
+  #touch .gas {
+    --pedal: #08635cda;
+    --light: #89ffe6;
   }
   #touch .drift {
     margin-left: auto;
@@ -993,6 +997,13 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
   }
   .rh-right {
     --diameter: 9.95em;
+  }
+}
+@media (pointer: coarse) and (max-width: 345px) {
+  #touch {
+    left: 0;
+    right: 0;
+    gap: 1px;
   }
 }
 @media (min-width: 521px) and (max-width: 780px) and (min-height: 500px) {

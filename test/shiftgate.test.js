@@ -41,7 +41,7 @@ test('a warned swap exchanges poses, preserves speed, tank and item and requires
   const before = b.s - a.s
   const aTank = a.boost,
     bTank = b.boost
-  run(race, 1, { p0: { swap: true } })
+  run(race, 1, { p0: { gas: true, swap: true }, p1: { gas: true } })
   assert.ok(a.s > b.s && Math.abs(a.s - b.s - before) < 0.05)
   assert.equal(a.rank, 1)
   assert.equal(a.item, 'bolt')

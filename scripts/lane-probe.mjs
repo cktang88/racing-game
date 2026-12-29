@@ -33,18 +33,24 @@ export function drive(track, { model, v, x, s, end, route = 0, aim, driftUntil =
   const controls = { test: { gas: true, boost: v >= 65 } }
   for (let i = 0; car.s < end; i++) {
     if (i > 900) throw Error(`Stalled at ${track.id} ${car.s}`)
-    const target = aim(car)
+    let target = aim(car)
+    if (target !== null) {
+      for (const p of race.obstacles) {
+        if (p.route !== car.route || p.cooldown || p.s < car.s - 2 || p.s > car.s + 35) continue
+        if (Math.abs(p.x - target) < p.radius + 1.55) target = p.x - Math.sign(p.x) * (p.radius + 1.55)
+      }
+    }
     const curve = car.route ? track.sample(car.s, 0, car.route).curvature : track.bend(car.s)
     const tight = Math.abs(curve) > 0.013
     const correction = !tight
-      ? 0
+      ? clamp(curve * car.v * car.v * 0.016, -0.45, 0.45)
       : clamp(
           (curve * car.v * car.v * (car.route ? 0.004 : 0.012)) / (CARS[model].grip * track.grip),
           -0.55,
           0.55
         )
     controls.test.steer =
-      target === null ? 0 : clamp((target - car.x - car.vx * 0.1) * (tight ? 0.52 : 0.43) + correction)
+      target === null ? 0 : clamp((target - car.x - car.vx * 0.1) * (tight ? 0.52 : 0.58) + correction)
     controls.test.drift = car.s < driftUntil
     // Preserve each launch speed. Judge obstacle placement with a driver
     // who brakes for the next bend and accelerates back out of it.
@@ -125,7 +131,7 @@ export function sequence(track, a, b, { model, v, dx = 0, hold = false }) {
     end: b.s + 18,
     aim(car) {
       if (car.route) return 0
-      return hold || car.s <= a.s + 0.15 ? a.x : b.x
+      return hold || car.s <= a.s - 5 ? a.x : b.x
     }
   })
 }

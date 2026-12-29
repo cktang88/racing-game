@@ -56,7 +56,7 @@ for (const track of Object.keys(TRACKS)) {
       for (const race of [a, b]) race.cars[1].item = type
     }
     const controls = {
-      one: { steer: Math.cos(t * 0.02), boost: t % 210 < 40, drift: t % 230 > 125, use: t % 50 === 1 },
+      one: { gas: t % 300 > 15, steer: Math.cos(t * 0.02), boost: t % 210 < 40, drift: t % 230 > 125, use: t % 50 === 1 },
       two: { steer: Math.sin(t * 0.036), gas: true, boost: t % 330 > 190, use: t % 90 === 0 }
     }
     server.stepRace(b, controls)

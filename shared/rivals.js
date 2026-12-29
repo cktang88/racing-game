@@ -469,6 +469,9 @@ export function rivalInput(race, car, i, track, end) {
   if (car.s < 15 && driver === aya) lane = track.id === 'nami' ? 3.3 : 2.8
   if (car.s < 32 && driver === kira && track.id === 'nami') lane = 5.3
   if (car.s < 18) lane += 0.54 * (1 - Math.max(0, car.s / 18)) * (car.x - lane)
+  // Stay in the starting slot until the staggered rows have cleared a stalled car.
+  if (car.s < -6 && i >= 3 && i <= 4 && race.cars.some(c => c !== car && c.s === -12 && !c.v))
+    lane = i === 3 ? 3.25 : -3.25
   const steer = clamp(
     (lane - car.x) * (0.275 + 0.025 * skill) + turn * (car.route ? 6 : ace ? 32 : 21 + 3 * skill),
     -1,
@@ -517,6 +520,7 @@ export function rivalInput(race, car, i, track, end) {
     acquired,
     steer,
     brake,
+    partial: true,
     pace: rivalPace(race.difficulty, i),
     gas:
       attacking ||

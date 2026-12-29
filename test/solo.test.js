@@ -96,8 +96,12 @@ test('changing circuits, pausing and releasing the controls never advance a cup 
     assert.equal(session.race.difficulty, 'tour')
     assert.equal(session.race.cars.length, GRID)
     assert.equal(finishRound(cup, session.race), false)
-    for (let k = 0; k < 3650 && !session.complete; k++)
-      session.advance(0.1, { gas: true, boost: true, use: false })
+    const track = trackFor(session.race.track)
+    for (let k = 0; k < 3650 && !session.complete; k++) {
+      const car = session.me
+      const steer = track.bend(car.s + 12) * 47 - car.x * 0.19
+      session.advance(0.1, { steer, gas: true, boost: true, use: false })
+    }
     assert.ok(session.complete)
     assert.ok(session.race.cars.every(c => c.finish > 0))
     session.advance(0.1, {})

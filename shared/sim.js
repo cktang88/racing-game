@@ -171,9 +171,23 @@ export function coastSteer(x) {
   return -Math.sign(x) * Math.max(0, Math.abs(x) - 3.8) * 0.18
 }
 
+// Use the unwrapped gap to the next competitor, never the leader or a
+// lapped car. Freeze distances before moving anyone to avoid grid-order bias.
+export function recoveryFactors(cars, factors) {
+  for (let i = 0; i < cars.length; i++) {
+    const car = cars[i]
+    factors[i] = 0
+    if (car.bot || car.finish != null || car.rank <= 1 || car.s < 80 || cars.length < 2) continue
+    let ahead
+    for (const other of cars) if (other.rank === car.rank - 1) ahead = other
+    if (!ahead || ahead.finish != null) continue
+    const gap = clamp((ahead.s - car.s - 12) / 128, 0, 1)
+    factors[i] = ((car.rank - 1) / (cars.length - 1)) * gap * gap * (3 - 2 * gap)
+  }
+  return factors
+}
+
 // Shared with client-side prediction. All car-specific timers use seconds.
-// Steering requests lateral speed. The road supplies the heading, leaving
-// players free to choose a line, counter outward slip and line up attacks.
 export function predictCar(car, input = {}, dt = DT, context) {
   const track = trackFor(car.track)
   const { gap } = track
@@ -237,8 +251,11 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const bonus = drivingTrait(car, k, dt, context?.notify)
   const useBoost =
     !car.turbo && !car.hit && !car.braking && input.boost && car.boost >= (burning ? 0.01 : TUNE.ignite)
+  // Rivals can request part throttle (their cruise command). A released
+  // player pedal coasts to rest, even when a timed burst is still available.
+  const coast = car.finish == null && !input.gas && !useBoost && !(input.boost && car.turbo) && !(car.bot && input.partial)
   car.manualBurn = !!useBoost
-  car.boosting = !!((useBoost || car.turbo) && !car.braking)
+  car.boosting = !!((useBoost || car.turbo) && !car.braking && !coast)
   const recharge = car.active
     ? car.power === 'pursuit'
       ? TUNE.pursuit
@@ -282,7 +299,8 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const bend = clamp((Math.abs(k) - 0.006) / 0.013, 0, 1)
   const wide = car.route ? 0 : clamp((-Math.sign(k) * car.x - 0.35) / 4.85, 0, 1)
   const scrub = car.air ? 0 : bend * (setup.corner * (car.driftTime > 0.24 ? 0.86 : 1) + wide * 5.2)
-  const cruise = setup.cruise + (input.gas ? TUNE.push : 0) + bonus - scrub
+  const recovery = context?.recovery || 0
+  const cruise = (setup.cruise + (input.gas ? TUNE.push : 0)) * (1 + (input.gas ? 0.03 * recovery : 0)) + bonus - scrub
   const pace = car.bot ? clamp(input.pace ?? 1, 0, 1) : 1
   const grip = bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
   const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? (setup.overdrive ?? TUNE.overdrive) : 0) : 0
@@ -294,17 +312,19 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const acceleration =
     (car.boosting ? setup.boostAcceleration : setup.acceleration) * (1 - understeer) * spare
   const oldSpeed = car.v
+  const drag = bog || onRail ? 42 : coast ? 6 + car.v * 0.14 : 20
   car.v = car.braking
     ? decay(car.v, setup.brake * dt)
     : Math.max(
         0,
         car.v +
-          clamp(target - car.v, (bog || onRail ? -42 : -20) * dt, acceleration * dt) -
+          clamp((coast ? 0 : target) - car.v, -drag * dt, acceleration * dt) -
           understeer * dt * (46 + 24 * overload)
       )
 
   // Shorten the line on the inside edge, bounded on tight corners.
-  traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip, routeGuide(car, track), setup)
+  traction(car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip,
+    steer ? routeGuide(car, track) : 0, setup, steer * k > 0 ? recovery : 0)
   const previousX = car.x
   car.x += car.vx * dt
   const previous = car.s
@@ -318,7 +338,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   car.onPad =
     !car.route &&
     track.pads.some(p => Math.abs(gap(p.s - car.s)) < PAD.span && Math.abs(p.x - car.x) < PAD.half)
-  if (car.onPad && !wasOnPad && !car.air && car.finish === null) {
+  if (!coast && car.onPad && !wasOnPad && !car.air && car.finish === null) {
     burst(car, TUNE.pad)
     car.boosting = true
     car.v = Math.max(60, car.v)
@@ -364,7 +384,9 @@ export function stepRace(race, inputs = {}, dt = DT) {
   })
   if (requests.length) useItems(race, requests, notify, track)
   if (gates) stepGates(race, controls, track, notify)
+  const factors = recoveryFactors(cars, [])
   for (let i = 0; i < cars.length; i++) {
+    context.recovery = factors[i]
     const car = cars[i],
       input = controls[i]
     const finished = car.finish !== null

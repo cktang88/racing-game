@@ -30,7 +30,7 @@ For a private race, choose **Multiplayer → Create room** and share the five-ch
 | Action | Keyboard | Controller |
 | --- | --- | --- |
 | Steer | A / D or ← / → | Left stick or D-pad |
-| Accelerate past cruising speed | W or ↑ | RT |
+| Hold to accelerate | W or ↑ | RT |
 | Brake | S or ↓ | LT |
 | Drift | Space | X |
 | Boost | Shift | A |
@@ -38,7 +38,7 @@ For a private race, choose **Multiplayer → Create room** and share the five-ch
 | Use Shiftgate if equipped | Q | Y |
 | Pause solo or open race menu | Esc | Start |
 
-On a touchscreen, slide one thumb to steer. The car uses full throttle until you brake. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
+On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release to coast and steer through every turn. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
 
 **Tight turns.** Watch for the 60 m and 30 m boards. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
@@ -63,13 +63,13 @@ On a touchscreen, slide one thumb to steer. The car uses full throttle until you
 
 ## Pick a car
 
-| Model | 0–100 km/h | Cruise | Top speed | On boost | Tank | Grip | Factory power |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Vespro GT | 1.01 s | 183 km/h | 193 km/h | 266 km/h | 3.66 s | 103% | Pack Leader |
-| Falco S | 1.93 s | 216 km/h | 226 km/h | 289 km/h | 3.06 s | 93% | Pursuit |
-| Sirena R | 1.50 s | 159 km/h | 169 km/h | 257 km/h | 4.08 s | 115% | Flow |
-| Brina RS | 1.36 s | 170 km/h | 180 km/h | 248 km/h | 5.16 s | 138% | Tempo |
-| Nivale E | 1.17 s | 195 km/h | 205 km/h | 276 km/h | 6.12 s | 102% | Live Wire |
+| Model | 0–100 km/h | Top speed | On boost | Tank | Grip | Factory power |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Vespro GT | 1.01 s | 193 km/h | 266 km/h | 3.66 s | 103% | Pack Leader |
+| Falco S | 1.93 s | 226 km/h | 289 km/h | 3.06 s | 93% | Pursuit |
+| Sirena R | 1.50 s | 169 km/h | 257 km/h | 4.08 s | 115% | Flow |
+| Brina RS | 1.36 s | 180 km/h | 248 km/h | 5.16 s | 138% | Tempo |
+| Nivale E | 1.17 s | 205 km/h | 276 km/h | 6.12 s | 102% | Live Wire |
 
 These are the garage figures on level pavement. Tank time assumes continuous boost without recharging. **Garage → Build → Model → Compare** also shows steering, braking and drift.
 
@@ -144,6 +144,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `node scripts/lane-probe.mjs` | [78,350 attempts](docs/lane-probes.md) across ramps, joins and linked rewards |
 | `npm run test:portable` | Embedded solo build, startup, garage, powers, circuits, drive and pause without network access |
 | `npm run test:keyboard` | Keyboard editing, conflicts, saved bindings, solo controls and multiplayer inputs over loopback |
+| `node scripts/manual-start.mjs` | Idle launch, acceleration and coast to rest on keyboard and touch |
 | `npm run test:network` | Eight loopback drivers, frame intervals, missing snapshots and bandwidth |
 | `npm run test:browser` | Two clients on a running server, garage, touch, disconnect, results and rematch |
 | `npm run test:saves` | Download and reload a series on a running server, including denied browser storage. Add `-- --portable` after building solo to transfer into the offline edition. |

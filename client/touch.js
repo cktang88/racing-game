@@ -7,7 +7,8 @@ export function touchButtons(root, boost, press) {
     brake: 'Brake',
     drift: 'Drift',
     use: 'Item',
-    boost
+    boost,
+    gas: 'Gas'
   }
   const held = new Map()
   const arrows = {}

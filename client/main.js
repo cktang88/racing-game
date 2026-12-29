@@ -627,7 +627,6 @@ function receive(data, queuedMs = 0) {
 }
 
 const keys = new Map()
-const mobile = matchMedia('(pointer:coarse)')
 // Presenting a WebGL frame can stall animation callbacks for well over a
 // physics tick. Keep advancing the same fixed-step accumulator from a timer
 // and from paints. Monotonic timestamps mean a tick is never charged twice.
@@ -707,7 +706,7 @@ function input() {
   return boost.read(
     pad.mix({
       steer: Number(held.has('right')) - Number(held.has('left')),
-      gas: held.has('gas') || (mobile.matches && !held.has('brake')),
+      gas: held.has('gas'),
       brake: held.has('brake'),
       drift: held.has('drift'),
       boost: held.has('boost')

@@ -144,7 +144,7 @@ export function soloRace(entry, difficulty, cup = null, capture, records) {
       const dt = Math.min(0.25, seconds)
       elapsed += dt
       const control = controls[SOLO_ID]
-      Object.assign(control, input)
+      Object.assign(control, { gas: false, brake: false, boost: false, steer: 0, drift: false }, input)
       while (elapsed + 1e-10 >= DT) {
         elapsed -= DT
         if (ticks++ < 0) continue

@@ -1,5 +1,5 @@
 import { rivalPace } from '../shared/rivals.js'
-import { DT, predictCar } from '../shared/sim.js'
+import { DT, predictCar, recoveryFactors } from '../shared/sim.js'
 import { trackFor } from '../shared/track.js'
 import { advanceAlong, limitsAt } from '../shared/course.js'
 import { resolveCars, carOverlap, EDGE } from '../shared/contacts.js'
@@ -103,7 +103,8 @@ function preserveContacts(cars, past, track) {
 // clock. Neither predicted impacts nor item use award points or play sounds.
 export function racePrediction() {
   const clock = raceClock()
-  const past = [],
+  const factors = [],
+    past = [],
     controls = []
   const context = { obstacles: [], removed: 0 }
   // The driver can change direction several times before a snapshot.
@@ -189,6 +190,7 @@ export function racePrediction() {
       if (moving) advanceAlong(p, c.v * elapsed, track)
       applySnapshot(c, frame.cars[i])
       const buttons = (controls[i] ??= { gas: true })
+      buttons.partial = c.bot
       buttons.steer = c.steer
       buttons.brake = !c.finish && c.braking
       buttons.gas = !c.finish && !c.lifting
@@ -228,8 +230,10 @@ export function racePrediction() {
         const when = now - ago - Math.min(ago, travel)
         while (index + 1 < count && samples[(index + 1) % capacity].time <= when + 1e-6) index++
         const local = samples[index % capacity]
+        recoveryFactors(cars, factors)
         for (let i = 0; i < cars.length; i++) {
           const c = cars[i]
+          context.recovery = factors[i]
           c.previousS = c.s
           predictCar(c, c === me && !c.finish ? local : controls[i], step, context)
         }

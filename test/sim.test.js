@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { RACE_ITEMS } from '../shared/items.js'
 import test from 'node:test'
 import { COLORS, DT, GRID, LAPS, MUD, PADS, RAMPS, createRace, predictCar, stepRace } from '../shared/sim.js'
-import { HALF_WIDTH, LENGTH } from '../shared/track.js'
+import { HALF_WIDTH, LENGTH, TRACKS } from '../shared/track.js'
 
 // Trim the rest of the grid to isolate specific interactions.
 function raceWith(...powers) {
@@ -29,7 +29,7 @@ test('bots fill unused slots and paints, pickup choices stay visible and repeata
   }
 })
 
-test('auto throttle, bounded steering, braking and prediction use the same physics', () => {
+test('manual throttle, bounded steering, braking and prediction use the same physics', () => {
   const race = raceWith('pack')
   const [car] = race.cars
   const copy = { ...car }
@@ -37,7 +37,7 @@ test('auto throttle, bounded steering, braking and prediction use the same physi
   // independent set of props, as the client does on a snapshot.
   const context = { obstacles: structuredClone(race.obstacles), removed: 0 }
   for (let i = 0; i < 240; i++) {
-    const input = { steer: i > 120 ? 10 : 0 }
+    const input = { gas: true, steer: i > 120 ? 10 : 0 }
     stepRace(race, { p0: input })
     predictCar(copy, input, DT, context)
     for (const key of ['x', 's', 'v', 'vx', 'boost']) assert.equal(copy[key], car[key])
@@ -53,7 +53,7 @@ test('draft across the lap seam, gain pack speed and refill charge in pursuit', 
   const [a, b] = race.cars
   Object.assign(a, { s: LENGTH - 4, x: 0, v: 50 })
   Object.assign(b, { s: LENGTH + 6, x: 0, v: 50 })
-  stepRace(race)
+  stepRace(race, { p0: { gas: true } })
   assert.ok(a.drafting && a.active && a.v > 50)
   assert.ok(!b.drafting && !b.active)
   a.s = b.s + 16
@@ -71,7 +71,7 @@ test('holding a drift into a bend earns a release boost, amplified by Flow', () 
     Object.assign(car, { s: 158, x: 0, v: 48 })
     advance(race, 32, { p0: { steer: 1, drift: true } })
     assert.ok(car.drifting)
-    stepRace(race)
+    stepRace(race, { p0: { gas: true } })
     assert.ok(car.turbo > 0 && car.boosting)
     const event = race.events.at(-1)
     assert.equal(event.type, 'drift')
@@ -106,7 +106,7 @@ test('a strip boosts once per crossing, including the next lap', () => {
   const [car] = race.cars
   const pad = PADS[0]
   Object.assign(car, { s: LENGTH + pad.s - 5, x: pad.x, v: 40 })
-  advance(race, 14)
+  advance(race, 14, { p0: { gas: true } })
   assert.equal(race.events.filter(e => e.type === 'pad').length, 1)
   assert.ok(car.v >= 60 && car.boosting && car.turbo > 0)
 })
@@ -137,7 +137,7 @@ test('grounded cars bog down briefly on the muddy racing line', () => {
   Object.assign(car, { s: MUD[1].s - 7, x: MUD[1].x, v: 50 })
   advance(race, 12)
   assert.ok(car.muddy && car.v < 45)
-  advance(race, 90)
+  advance(race, 30, { p0: { gas: true } })
   assert.ok(!car.muddy && car.v >= 49)
 })
 
@@ -150,7 +150,7 @@ test('lane choice awards the advertised item, holding use cannot consume a new o
   assert.equal(car.item, 'turbo')
   assert.ok(pickup.cooldown > 0)
   stepRace(race)
-  stepRace(race, { p0: { use: true } })
+  stepRace(race, { p0: { use: true, gas: true } })
   assert.ok(car.turbo > 1 && car.boosting)
   assert.equal(car.item, null)
 })
@@ -258,25 +258,25 @@ test('a full AI field completes the race deterministically with passes and item 
   assert.deepEqual(race, replay)
 })
 
-test('Tour keeps nearby rivals for new drivers learning the controls without steering', () => {
-  let samples = 0,
-    near = 0
-  for (const track of ['lido', 'caldera', 'nami'])
-    for (const gas of [true, false]) {
-      const race = createRace([{ id: 'human', name: 'Alex', power: 'pack' }], track, 'tour')
-      const [player, ...bots] = race.cars
-      let nearby = 0,
-        ticks = 0
+test('steering through turns beats holding gas alone on every Tour circuit', () => {
+  for (const track of Object.values(TRACKS)) {
+    const times = []
+    for (const manual of [false, true]) {
+      const race = createRace([{ id: 'human', power: 'pack' }], track.id, 'tour')
+      const [player] = race.cars
+      let nearby = 0, ticks = 0
       while (!player.finish && ticks < 360 / DT) {
-        stepRace(race, { human: { gas, boost: !gas && ticks % 330 < 60 } })
+        const steer = manual ? track.bend(player.s + 12) * 47 - player.x * 0.19 : 0
+        stepRace(race, { human: { gas: true, steer } })
         ticks++
-        if (bots.some(c => !c.finish && Math.abs(c.s - player.s) <= 25)) nearby++
+        if (race.cars.some(c => c.bot && !c.finish && Math.abs(c.s - player.s) <= 25)) nearby++
       }
-      assert.ok(player.finish > 0)
-      // Sample the full Tour. Passing traffic varies by circuit and lane.
-      near += nearby
-      samples += ticks
-      assert.ok(player.stats.passes || nearby / ticks > 0.25)
+      if (manual) {
+        assert.ok(player.finish > 0 && player.stats.passes > 0)
+        assert.ok(nearby / ticks > 0.15, track.name)
+      } else assert.equal(player.rank, GRID)
+      times.push(player.finish ?? 360)
     }
-  assert.ok(near / samples > 0.4)
+    assert.ok(times[0] > times[1] + 30)
+  }
 })
