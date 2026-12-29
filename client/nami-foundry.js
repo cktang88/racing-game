@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { frame, seeded, tau } from './nami-batch.js'
+import { taps } from './nami-steel.js'
 
 const { sin, cos, PI } = Math
 const iron = 0x182238,
@@ -16,6 +17,23 @@ const arc = 0x86dfff,
   red = 0xff3522,
   steel = 0x455777
 const daylight = 0xffcd9a
+
+// A tapered refractory spout, flanged heat shield and twin hangers. Keep
+// the near edge of the dark shield in front of the orange throat.
+function spout({ box, beam, drum }, { x, y, z }) {
+  const f = frame([x, y, z])
+  drum(f(0, 0.07, 0), 0.42, 0.94, 1.19, copper, 10)
+  drum(f(0, 0.03, 0), 0.58, 0.18, 0.58, carbon, 10)
+  drum(f(0, -0.01, 0), 0.38, 0.08, 0.39, fire, 10, 'flat', 2.1)
+  box(f(0, 1.47, 0), 2.54, 1.14, 1.98, iron)
+  box(f(0, 0.84, 0), 2.89, 0.17, 2.16, brass)
+  box(f(0, 0.72, 1.13), 3.18, 0.24, 0.22, carbon)
+  for (const side of [-1, 1]) {
+    beam(f(side * 0.65, 0.35, 0.33), f(side * 2.09, 1.07, 1.39), 0.2, pewter)
+    beam(f(side * 1.02, 0.65, 1.26), f(side * 1.02, 2.89, 1.26), 0.19, steel)
+    box(f(side * 1.48, 0.86, 1.24), 0.18, 0.47, 0.26, copper)
+  }
+}
 
 // After Hibana the approach points into a pair of elevated blast mains.
 // Deep enough to give the bend a ceiling, high enough for the outer camera.
@@ -69,6 +87,12 @@ function pipes(b, bounce) {
     for (let j = 0; j < 8; j++) {
       const x = (j - 3.5) * 7.71
       beam(f(x, 39.16, -5.61), f(x, 39.16, 5.61), 0.57, steel)
+      const tap = taps[j - 3]
+      if (tap) {
+        spout(b, tap)
+        bounce([tap.x, tap.y, tap.z], fire, 1.21, 0.67)
+        continue
+      }
       box(f(x, 38.79, 4.21), 3.21, 0.27, 2.16, iron)
       box(f(x, 38.57, 4.21), 3.04, 0.19, 1.92, j % 2 ? arc : flint, 0, 'flat', 2.46)
       halo(f(x, 38.59, 6.12), 12, 12, arc, 0, 0.77)

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { seeded, tau } from './nami-batch.js'
 import { harbourShells } from './nami-shells.js'
 import { bridgeSalute } from './nami-salute.js'
+import { taps } from './nami-steel.js'
 import { uploadPrefix } from './wet-buffer.js'
 
 // A soft incandescent core that scales from a pinprick to the illuminated
@@ -219,19 +220,18 @@ export function harbourShow(group, track, software) {
     }
   }
 
-  // The three overhead steel plant lamps as surveyed in nami-foundry.
+  // The three spouts under the elevated blast mains.
   const showers = Array.from({ length: software ? 240 : 600 }, (_, i) => {
-    const nozzle = (i % 3) - 1
-    const x = 189.855 + nozzle * 7.71
+    const tap = taps[i % taps.length]
     const vx = (rand() - 0.5) * 13,
-      vy = -7 - rand() * 9,
+      vy = -7 - rand() * 8.3,
       vz = (rand() - 0.5) * 6
-    const start = 0.09 + (nozzle === 0 ? 0.38 : nozzle === 1 ? 0.16 : 0) + rand() * 1.55
+    const start = tap.start + rand() * 1.55
     // Solve the intersection with the sloping road at s=2376.
-    const fall = 24.71 + 0.152 * (525.71 - 526.13) - 0.052 * (x - 189)
+    const fall = 24.71 + 0.152 * (tap.z - 526.13) - 0.052 * (tap.x - 189)
     const d = vy - 0.152 * vz + 0.052 * vx
-    const impact = (d + Math.sqrt(d * d + 20 * (38.57 - fall))) / 10
-    return { x, vx, vy, vz, start, impact, heat: rand() }
+    const impact = (d + Math.sqrt(d * d + 20 * (tap.y - fall))) / 10
+    return { tap, vx, vy, vz, start, impact, heat: rand() }
   })
   function foundry(age) {
     for (let i = 0; i < (lite ? 240 : 600); i++) {
@@ -239,11 +239,11 @@ export function harbourShow(group, track, software) {
         t = age - s.start
       if (t < 0 || t > s.impact + 0.46) continue
       const bounce = Math.max(0, t - s.impact)
-      const x = s.x + s.vx * t,
-        z = 525.71 + s.vz * t
+      const x = s.tap.x + s.vx * t,
+        z = s.tap.z + s.vz * t
       const y = bounce
         ? 24.81 + 0.152 * (z - 526.13) - 0.052 * (x - 189) + bounce * (2.3 - 5 * bounce)
-        : 38.57 + t * (s.vy - 5 * t)
+        : s.tap.y + t * (s.vy - 5 * t)
       const f = (0.45 + s.heat) * (1 - bounce / 0.46)
       const vy = bounce ? 2.3 - 10 * bounce : s.vy - 10 * t
       const width = 0.09 + s.heat * 0.1
@@ -257,14 +257,14 @@ export function harbourShow(group, track, software) {
       }
       glow(x, y, z, width * 4, 0.55 * f, 0.11 * f, 0.016 * f)
     }
-    for (let i = -1; i <= 1; i++) {
-      const t = age - (i === 0 ? 0.47 : i === 1 ? 0.25 : 0.09)
+    for (const { x, y, z, start } of taps) {
+      const t = age - start
       if (t < 0 || t > 1.75) continue
       const f = Math.min(1, (1.75 - t) * 5) * (1 + Math.sin(t * 64) * 0.2)
-      const x = 189.855 + i * 7.71
-      spill(x, 38.45, 525.71, 1, 0.31, 0.054, 5.5, f * Math.min(2.7, 18 * t))
-      glow(x, 38.45, 525.71, 3, 7 * f, 4 * f, 1.9 * f)
-      glow(x, 37.8, 525.71, 14, 1.7 * f, 0.35 * f, 0.045 * f)
+      spill(x, y, z, 1, 0.31, 0.054, 5.5, f * Math.min(2.7, 18 * t))
+      glow(x, y - 0.06, z, 1.42, 9 * f, 5 * f, 2.2 * f)
+      glow(x, y - 0.46, z, 4.4, 1.77 * f, 0.41 * f, 0.047 * f)
+      glow(x, y - 0.24, z + 1.36, 11.6, 0.41 * f, 0.089 * f, 0.009 * f)
     }
   }
 
