@@ -231,47 +231,88 @@ export function scutum() {
   const { bar, ball, finish, vertex, faces } = tailor()
   // Form the hide skin and brass binding from continuous curved strips.
   const z = x => -0.96 * x * x
-  let prev
   for (let i = -8; i <= 8; i++) {
     const u = i / 8,
       x = u * 0.286,
       h = 0.502 - 0.027 * u ** 6
-    const a = vertex(x, -h, z(x), 0x991420, 0.83)
-    vertex(x, h, z(x), 0xb8201b)
-    const before = prev
-    prev = a
-    if (i === -8) continue
-    const l = x - 0.286 / 8,
-      prevH = 0.502 - 0.027 * (l / 0.286) ** 6
-    faces.push(before, a, a + 1, before, a + 1, before + 1)
-    for (const sign of [-1, 1]) bar([l, prevH * sign, z(l)], [x, h * sign, z(x)], 0.012, 0.012, gold, 4)
+    const a = vertex(x, -h, z(x), 0x981824, 0.81 - 0.26 * u * u)
+    vertex(x, h, z(x), 0xb82524, 1 - 0.29 * u * u)
+    if (i > -8) faces.push(a - 2, a, a + 1, a - 2, a + 1, a - 1)
+  }
+  for (const s of [-1, 1]) {
+    for (let i = -8; i <= 8; i++) {
+      const u = i / 8,
+        x = u * 0.286,
+        h = 0.502 - 0.027 * u ** 6
+      const a = vertex(x, (h + 0.011) * s, z(x), gold)
+      vertex(x, (h - 0.013) * s, z(x) + 0.012, bronze)
+      vertex(x, (h - 0.013) * s, z(x) - 0.012, bronze)
+      if (i === -8) continue
+      for (let j = 0; j < 3; j++) {
+        const p = a + j,
+          q = a + ((j + 1) % 3)
+        faces.push(p - 3, q - 3, p, q - 3, q, p)
+      }
+    }
+  }
+  // Gold paint follows the curve of the hide. Fan the four wings out
+  // from the square plate and leave red channels between the feathers.
+  function strip(s, d, rows, hue) {
+    for (let j = 0; j < rows.length; j++) {
+      const [x, y, dx, dy] = rows[j]
+      const a = vertex(s * (x - dx), d * (y - dy), z(x - dx) + 0.004, hue, 0.79)
+      vertex(s * (x + dx), d * (y + dy), z(x + dx) + 0.004, hue)
+      if (j) faces.push(a - 2, a - 1, a, a - 1, a + 1, a)
+    }
   }
   for (const s of [-1, 1]) {
     const x = 0.286 * s
     bar([x, -0.475, z(x)], [x, 0.475, z(x)], 0.012, 0.012, bronze, 5)
     for (const d of [-1, 1]) {
-      // Three feathers over a pair of broken lightning bolts.
       for (let k = 0; k < 4; k++) {
-        const w = s * (0.136 + 0.03 * k)
-        bar(
-          [s * 0.072, d * 0.092, z(0.072) + 0.022],
-          [w, d * (0.168 + 0.048 * k), z(w) + 0.018],
-          0.018,
-          0.006,
-          gold,
-          4
-        )
+        const feather = []
+        for (let j = 0; j <= 5; j++) {
+          const t = j / 5
+          const x = 0.089 + (0.182 - 0.017 * k) * t * (2 - t)
+          const y = 0.019 + 0.026 * k + (0.211 + 0.011 * k) * t * t
+          const w = 0.012 * (1 - 0.91 * t ** 6)
+          feather.push([x, y, -w * sin((t * PI) / 2), w * cos((t * PI) / 2)])
+        }
+        strip(s, d, feather, k % 2 ? 0xe7ac4d : gold)
       }
-      bar([0, d * 0.09, 0.021], [s * 0.045, d * 0.29, 0.01], 0.013, 0.01, gold, 4)
-      bar([s * 0.045, d * 0.29, 0.01], [s * 0.029, d * 0.434, 0.01], 0.017, 0, gold, 4)
+      strip(
+        s,
+        d,
+        [
+          [0.069, 0.11, 0.009, -0.003],
+          [0.121, 0.225, 0.01, 0.005],
+          [0.092, 0.238, 0.01, 0.005],
+          [0.15, 0.338, 0.01, 0.004],
+          [0.123, 0.354, 0.01, 0.004],
+          [0.172, 0.426, 0.008, -0.004],
+          [0.172, 0.426, 0.024, -0.013],
+          [0.195, 0.466, 0.001, 0]
+        ],
+        0xffdf93
+      )
+      ball(s * 0.085, d * 0.106, 0.027, 0.007, 0.007, 0.006, gold, 4)
     }
-    const base = vertex(-0.099, 0, 0.025, iron)
-    vertex(0.099, 0, 0.025, iron)
-    vertex(0.099, s * 0.123, 0.025, iron)
-    vertex(-0.099, s * 0.123, 0.025, iron)
+    strip(
+      1,
+      s,
+      [
+        [0, 0.083, 0.028, 0],
+        [0, 0.464, 0.001, 0]
+      ],
+      gold
+    )
+    const base = vertex(-0.099, 0, 0.025, iron, 0.58)
+    vertex(0.099, 0, 0.025, iron, 0.58)
+    vertex(0.099, s * 0.123, 0.025, iron, s === 1 ? 1 : 0.37)
+    vertex(-0.099, s * 0.123, 0.025, iron, s === 1 ? 1 : 0.37)
     faces.push(base, base + 1, base + 2, base, base + 2, base + 3)
   }
-  ball(0, 0, 0.043, 0.086, 0.086, 0.064, bronze, 10)
+  ball(0, 0, 0.037, 0.089, 0.089, 0.036, bronze, 10)
   ball(0, 0, 0.067, 0.072, 0.072, 0.057, iron)
   return finish()
 }
