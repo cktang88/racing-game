@@ -2,6 +2,7 @@ import { courseKit } from './course-kit.js'
 import { finishBuild } from './build-steps.js'
 import { skyMap } from './sky-map.js'
 import { bayShader } from './nami-horizon.js'
+import { oceanShader, waveChart } from './ocean.js'
 import * as T from 'three'
 import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN, LIDO_LENS, CALDERA_LENS, INLAND_STRIP } from './daylight.js'
 import { courseTextures } from './textures.js'
@@ -9,7 +10,7 @@ import { ribbons } from './ribbons.js'
 import { signSteps } from './signs.js'
 import { buildDeckSteps, roadFeatureSteps } from './road-furniture.js'
 
-function horizon(scene, track) {
+function horizon(scene, track, waves) {
   const sunset = track.id === 'spire'
   const id = sunset ? 'spire' : courseKit(track.id)
   const night = id === 'nami',
@@ -49,6 +50,8 @@ function horizon(scene, track) {
       name: 'sky',
       uniforms: {
         pano: { value: pano },
+        waves: waves || { value: null },
+        wind: { value: sunset ? new T.Vector2(0.96, 0.28) : new T.Vector2(-0.94, 0.34).normalize() },
         time,
         sunset: { value: sunset ? 1 : 0 },
         ranges: { value: ranges },
@@ -84,14 +87,12 @@ function horizon(scene, track) {
     #endif
     uniform vec3 sun;
     varying vec3 dir;
+    ${waves ? oceanShader : ''}
     void main() {
       vec3 d=normalize(dir);
       float a=atan(d.x,-d.z);
       float h=asin(clamp(d.y,-1.,1.));
       vec2 uv=vec2(fract(a*azimuth+rotation),offset+h*elevation);
-      float water=sea*smoothstep(.0,.16,-d.y);
-      vec2 swell=sin(vec2(uv.y*570.,uv.x*110.)+time*.92);
-      uv+=water*.00095*(swell+sin(swell.yx*8.+uv*490.+time*1.7));
       vec3 c=textureLod(pano,uv,0.).rgb*1.64;
       if(day>.5){
         // Push the distant shore through a warm marine layer.
@@ -123,27 +124,9 @@ function horizon(scene, track) {
           c=mix(c,ridge.rgb,ridge.a);
           c=mix(basin,c,smoothstep(-.053,.055,h));
         #endif
-        if(sea>.5&&d.y<0.){
-          // Intersect the water plane. Break the sun path into flecks with
-          // two swell scales and preserve parallax as the car moves.
-          vec2 p=cameraPosition.xz-cameraPosition.y*d.xz/min(${sunset ? '-.009' : '-.026'},d.y);
-          ${sunset ? 'p+=sin(p.yx*vec2(.089,.071)+time*.27)*2.1;' : ''}
-          vec2 swell=sin(p*vec2(.331,.606)+time*.85);
-          vec2 normal=swell*.027+.044*sin(p.yx*1.44+swell*1.85+time*1.2)+.016*sin(p*5.4+time*2.2);
-          if(sunset>.5) normal*=mix(.15,1.,smoothstep(.0,.27,-d.y));
-          vec3 wave=normalize(vec3(normal.x,1.,normal.y));
-          float spec=max(0.,dot(reflect(d,wave),sun));
-          float rim=pow(1.-clamp(-dot(wave,d),0.,1.),5.);
-          vec3 surface=mix(vec3(.009,.08,.117),c*vec3(.79,.86,.91),.21+.56*rim);
-          if(sunset>.5){
-            // Short waves scatter the reflected cloud bank. Keep the
-            // bright sun path independent of the darker open water.
-            vec2 reflection=vec2(uv.x+.014*normal.x,abs(uv.y-.23*normal.y));
-            surface=mix(vec3(.012,.082,.143),textureLod(pano,reflection,0.).rgb,.068+.214*rim);
-          }
-          surface+=warmth*(.31*pow(spec,66.)+3.8*pow(spec,680.));
-          c=mix(c,surface,sunset>.5?smoothstep(0.,.026,-d.y):smoothstep(.012,.105,-d.y));
-        }
+        ${waves ? `
+        float pixel=length(dFdy(d));
+        if(d.y<-.002) c=ocean(d,c,warmth,pixel);` : ''}
       }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
@@ -167,10 +150,15 @@ export function buildCourse(group, light, track) {
 }
 
 export function* buildCourseSteps(group, light, track) {
-  const time = horizon(group, track)
+  const waves = track.id === 'lido' || track.id === 'spire' ? { value: null } : null
+  const time = horizon(group, track, waves)
   const { strip, flushSteps } = ribbons(group, track)
   const loader = courseTextures(group)
   yield
+  if (waves) {
+    waves.value = yield* waveChart()
+    yield
+  }
   const pavement = yield* buildDeckSteps(track, strip, light, loader)
   yield
   yield* signSteps(group, track)

@@ -17,7 +17,6 @@ import {
   materialColor,
   float,
   cameraProjectionMatrix,
-  cameraPosition,
   cameraViewMatrix,
   materialMetalness,
   materialReference,
@@ -51,6 +50,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
 import { calderaNodes } from './caldera-nodes.js'
 import { bayNodes } from './nami-horizon-nodes.js'
+import { oceanNodes } from './ocean-nodes.js'
 import { finishReflection } from './coat.js'
 import { sceneScale } from './frame-budget.js'
 import { develop, exposure } from './film-nodes.js'
@@ -94,11 +94,7 @@ function skyMaterial(source) {
     angle.mul(source.uniforms.azimuth.value).add(source.uniforms.rotation.value).fract(),
     h.mul(source.uniforms.elevation.value).add(source.uniforms.offset.value)
   )
-  const water = smoothstep(0, 0.16, d.y.negate()).mul(source.uniforms.sea.value)
-  const swell = uv.yx.mul(vec2(570, 110)).add(clock.mul(0.92)).sin()
-  const ripple = swell.add(swell.yx.mul(8).add(uv.mul(490)).add(clock.mul(1.7)).sin())
-  const coord = uv.add(ripple.mul(water).mul(0.00095))
-  const panorama = texture(source.uniforms.pano.value, coord).level(0).rgb.mul(1.64)
+  const panorama = texture(source.uniforms.pano.value, uv).level(0).rgb.mul(1.64)
   sky.colorNode = panorama
   if (source.uniforms.day.value) {
     const sun = uniform(source.uniforms.sun.value)
@@ -133,35 +129,9 @@ function skyMaterial(source) {
       const land = mix(haze, ridge.rgb, ridge.a)
       sky.colorNode = mix(uniform(source.uniforms.basin.value), land, smoothstep(-0.053, 0.055, h))
     }
-    if (source.uniforms.sea.value) {
-      const projected = cameraPosition.xz.sub(d.xz.mul(cameraPosition.y).div(d.y.min(sunset ? -0.009 : -0.026)))
-      const point = sunset
-        ? projected.add(projected.yx.mul(vec2(0.089, 0.071)).add(clock.mul(0.27)).sin().mul(2.1))
-        : projected
-      const swell = point.mul(vec2(0.331, 0.606)).add(clock.mul(0.85)).sin()
-      const normal = swell
-        .mul(0.027)
-        .add(point.yx.mul(1.44).add(swell.mul(1.85)).add(clock.mul(1.2)).sin().mul(0.044))
-        .add(point.mul(5.4).add(clock.mul(2.2)).sin().mul(0.016))
-      const slope = sunset ? normal.mul(mix(0.15, 1, smoothstep(0, 0.27, d.y.negate()))) : normal
-      const wave = vec3(slope.x, 1, slope.y).normalize()
-      const spec = d.reflect(wave).dot(sun).max(0)
-      const rim = wave.dot(d).negate().clamp().oneMinus().pow(5)
-      const reflection = sunset
-        ? vec2(coord.x.add(slope.x.mul(0.014)), coord.y.sub(slope.y.mul(0.23)).abs())
-        : null
-      const surface = mix(
-        sunset ? vec3(0.012, 0.082, 0.143) : vec3(0.009, 0.08, 0.117),
-        sunset
-          ? texture(source.uniforms.pano.value, reflection).level(0).rgb
-          : aerial.mul(vec3(0.79, 0.86, 0.91)),
-        sunset ? rim.mul(0.214).add(0.068) : rim.mul(0.56).add(0.21)
-      ).add(warmth.mul(spec.pow(66).mul(0.31).add(spec.pow(680).mul(3.8))))
-      sky.colorNode = mix(
-        aerial,
-        surface,
-        sunset ? smoothstep(0, 0.026, d.y.negate()) : smoothstep(0.012, 0.105, d.y.negate())
-      )
+    if (source.uniforms.waves?.value) {
+      sky.waves = source.uniforms.waves.value
+      sky.colorNode = oceanNodes(source.uniforms, aerial, d, clock, sun, warmth)
     }
   }
   return sky

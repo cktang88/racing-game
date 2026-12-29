@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping } from 'three'
+import { Group, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, Texture, TextureLoader } from 'three'
 import { finishBuild } from '../client/build-steps.js'
+import { buildCourseSteps } from '../client/coast.js'
 import { waveChart } from '../client/ocean.js'
+import { TRACKS } from '../shared/track.js'
 
 test('moving wave texture belongs to each stage and preserves the same world field on replay', () => {
   const steps = waveChart()
@@ -43,4 +45,26 @@ test('ocean slopes follow the same height field across both texture boundaries',
   assert.ok(valid > width * height)
   assert.ok(matched > valid * 0.98)
   assert.ok(head > cross * 1.5 && cross > width * height * 6, 'directional swell with visible cross chop')
+})
+
+test('only Lido and Spire bind the open sea, with the prevailing swell aimed at the coast', t => {
+  t.mock.method(TextureLoader.prototype, 'load', url => new Texture({ src: url }))
+  for (const track of Object.values(TRACKS)) {
+    const group = new Group()
+    const steps = buildCourseSteps(group, true, track)
+    steps.next()
+    const sky = group.children.find(m => m.material.name === 'sky').material
+    const { waves, wind } = sky.uniforms
+    if (track.id !== 'lido' && track.id !== 'spire') {
+      assert.equal(waves.value, null)
+      continue
+    }
+    for (let i = 0; i < 32 && !waves.value; i++) steps.next()
+    assert.ok(waves.value?.isDataTexture)
+    assert.ok(Math.abs(wind.value.length() - 1) < 1e-6)
+    const lido = track.id === 'lido'
+    const { heading } = track.sample(lido ? 756 : 2750)
+    const cross = wind.value.x * Math.cos(heading) + wind.value.y * Math.sin(heading)
+    assert.ok((lido ? cross : -cross) > 0.75)
+  }
 })
