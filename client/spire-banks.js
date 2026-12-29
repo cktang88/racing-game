@@ -10,8 +10,10 @@ const forest = s => smoothstep(s, 122, 224) * (1 - smoothstep(s, 808, 899))
 export function* spireBanks(group, track, rock, contour, visibility, map, software) {
   const pos = [],
     uv = [],
+    cliffUV = [],
     colors = [],
     bank = { indices: [], ends: [] },
+    cliff = { indices: [], ends: [] },
     duff = { indices: [], ends: [] }
   const spacing = software ? 2.4 : 1.65
   function vertex(x, y, z, s, d, shade) {
@@ -21,22 +23,37 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
     if (s > 145 && s < 895)
       uv.push(x / 1.5 + 0.075 * cos(0.68 * z), z / 1.5 + 0.19 * y + 0.116 * sin(0.87 * x))
     else uv.push(d * 0.272 + 0.045 * cos(0.52 * s), s * 0.274 + 0.035 * sin(0.8 * d + s * 0.12))
+    // Unwrap the exposed face along the switchback and in elevation.
+    // The soil chart above would smear a few centimetres of dirt over
+    // many metres wherever a high lane passes just above a low one.
+    cliffUV.push((s + 0.53 * d) / 13, (y + 0.31 * d) / 13)
     const glade = 0.5 + 0.32 * cos(0.52 * x + 0.23 * z) + 0.18 * sin(x * 0.77 - z * 1.22)
     const moss = glade * smoothstep(d, 0.6, 3.4) * forest(s)
     const tone = shade * (1 - 0.31 * forest(s))
     colors.push(tone * (1.39 - 0.96 * moss), tone * (1.38 + 0.4 * moss), tone * (1.26 - 0.71 * moss))
   }
+  function steep(a, b) {
+    const i = 3 * a,
+      j = 3 * b
+    const rise = pos[i + 1] - pos[j + 1]
+    return rise * rise > 2.25 * ((pos[i] - pos[j]) ** 2 + (pos[i + 2] - pos[j + 2]) ** 2)
+  }
   function stitch(i, n, count, side, s) {
     if (i) {
-      const { indices, ends } = s > 149 && s < 891 ? duff : bank
+      const earth = s > 149 && s < 891 ? duff : bank
       const base = pos.length / 3 - count
       for (let j = 1; j < count; j++) {
         const a = base - count + j - 1,
           b = base + j - 1
+        const rock = steep(a, a + 1) || steep(b, b + 1) || steep(a, b) || steep(a + 1, b + 1)
+        const { indices } = rock ? cliff : earth
         if (side > 0) indices.push(a, a + 1, b, b, a + 1, b + 1)
         else indices.push(a, b, a + 1, b, b + 1, a + 1)
       }
-      if (i === n || i % 13 === 0) ends.push(indices.length)
+      if (i === n || i % 13 === 0)
+        for (const { indices, ends } of [earth, cliff]) {
+          if (indices.length > (ends.at(-1) || 0)) ends.push(indices.length)
+        }
     }
   }
   // Follow the outside of each fork. The inside is an earth spine that
@@ -59,7 +76,8 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
         const extent = 10.3 + grove * (7.3 + 2.3 * cos(s * 0.18)) + 0.91 * sin(0.2 * s)
         const apron = smoothstep(abs(s - (from ? from : to)), 0, 15)
         for (const f of [0, 0.04, 0.1, 0.19, 0.31, 0.47, 0.66, 0.84, 1]) {
-          const d = 0.2 + f * extent
+          const bite = 0.8 * sin(0.82 * s + 3 * f) + 0.41 * cos(1.8 * s + 0.37 * f)
+          const d = 0.2 + f * extent + (1 - grove) * smoothstep(f, 0.25, 0.84) * bite
           const x = p.x + d * dx,
             z = p.z + d * dz
           const base = rock(x, z)
@@ -111,25 +129,37 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
   geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  const indices = bank.indices.concat(duff.indices)
+  const indices = bank.indices.concat(duff.indices, cliff.indices)
   geometry.setIndex(indices)
   yield* normalSteps(geometry)
   // Share the vertices and smooth normals at both forest boundaries.
-  for (const { indices, ends } of [duff, bank]) {
+  for (const { indices, ends } of [duff, bank, cliff]) {
     const local = new T.BufferGeometry()
     for (const [name, attr] of Object.entries(geometry.attributes)) local.setAttribute(name, attr)
     local.setIndex(indices)
     if (ends.at(-1) !== indices.length) ends.push(indices.length)
     const needles = indices === duff.indices
+    const granite = indices === cliff.indices
+    const mountain = group.getObjectByName('Spire · north face').material
+    if (granite) local.setAttribute('uv', new T.Float32BufferAttribute(cliffUV, 2))
     const material = new T.MeshStandardMaterial({
-      map: map(needles ? 'spire/duff' : 'road/sections/forest-diff'),
-      normalMap: software ? null : map(needles ? 'spire/duff-n' : 'road/sections/forest-normal', false),
+      map: granite ? mountain.map : map(needles ? 'spire/duff' : 'road/sections/forest-diff'),
+      normalMap: granite
+        ? mountain.normalMap
+        : software
+          ? null
+          : map(needles ? 'spire/duff-n' : 'road/sections/forest-normal', false),
+      color: granite ? 0x74818d : 0xffffff,
       side: T.DoubleSide,
       vertexColors: true,
       roughness: 1
     })
     const layer = new T.Mesh(local, material)
-    layer.name = needles ? 'Spire · redwood duff' : 'Spire · earth banks'
+    layer.name = granite
+      ? 'Spire · exposed granite'
+      : needles
+        ? 'Spire · redwood duff'
+        : 'Spire · earth banks'
     layer.receiveShadow = true
     group.add(layer)
     yield* visibility.registerSteps(layer, ends)

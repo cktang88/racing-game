@@ -14,6 +14,19 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     const group = new T.Group()
     const update = addSpire(group, track, software)
     const soil = group.userData.spireSoil
+    const cliff = group.getObjectByName('Spire · exposed granite')
+    assert.equal(cliff.material.map, group.getObjectByName('Spire · north face').material.map)
+    const { position: wall, uv: chart } = cliff.geometry.attributes
+    let faces = 0
+    for (let i = 1; i < cliff.geometry.index.count; i++) {
+      if (i % 3 === 0) continue
+      const a = cliff.geometry.index.getX(i - 1), b = cliff.geometry.index.getX(i)
+      const h = Math.abs(wall.getY(a) - wall.getY(b))
+      if (h < 10) continue
+      assert.ok(Math.abs(chart.getY(a) - chart.getY(b)) > h / 19, 'vertical rock chart')
+      faces++
+    }
+    assert.ok(faces > 10)
     for (let s = 0; s < track.length; s += 2) {
       const cut = track.branch(s)
       for (const side of [-1, 1]) {
