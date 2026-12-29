@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { SPIRE_SUN } from './daylight.js'
+import { shore, spireCoast } from './spire-coast.js'
 import { roadVisibility } from './road-culling.js'
 import { courseTextures } from './textures.js'
 import { finishBuild } from './build-steps.js'
@@ -81,7 +83,7 @@ function relief(x, z) {
   return h + (12 + 0.125 * h) * ridges + 0.09 * h * sin(x * 0.029 + 0.67 * cos(z * 0.042))
 }
 
-function* massif(group, rock, contour, software, visibility) {
+function* massif(group, rock, contour, software, visibility, coast) {
   const step = software ? 6.25 : 4
   const radius = 800,
     size = (2 * radius) / step + 1
@@ -95,7 +97,8 @@ function* massif(group, rock, contour, software, visibility) {
       const base = relief(x, z)
       const { ceiling, nearest, grade, shadow } = contour(x, z)
       const influence = saturate((36 - nearest) / 32)
-      heights[index] = min(ceiling, base + max(0, grade - 4 - base) * influence * influence)
+      const reliefY = base + max(0, grade - 4 - base) * influence * influence
+      heights[index] = min(ceiling, coast(x, z, reliefY, nearest, grade))
       shade[index] = 1 - shadow * 0.57
     }
     if (j % 28 === 0) yield
@@ -108,6 +111,7 @@ function* massif(group, rock, contour, software, visibility) {
     snow = new T.Color(0xbacde2),
     grass = new T.Color(0x749248)
   const horizons = [1, 2, 4, 8, 16, 29, 48]
+  const direction = new T.Vector3().fromArray(SPIRE_SUN).normalize()
   for (let i = 0; i < position.count; i++) {
     const h = heights[i]
     position.setY(i, h)
@@ -121,9 +125,10 @@ function* massif(group, rock, contour, software, visibility) {
     let obstruction = 0
     const column = i % size
     for (const k of horizons) {
-      const dx = Math.round(k * 0.81)
-      if (column < dx || i < k * size) break
-      obstruction = max(obstruction, (heights[i - k * size - dx] - h) / (k * step) - 0.32)
+      const dx = Math.round(-k * direction.x)
+      const dz = Math.round(-k * direction.z)
+      if (column < dx || i < dz * size) break
+      obstruction = max(obstruction, (heights[i - dz * size - dx] - h) / (k * step) - direction.y)
     }
     const shelter = saturate(obstruction * 1.55)
     rgb
@@ -197,6 +202,7 @@ function* massif(group, rock, contour, software, visibility) {
       for (let j = row; j < min(row + 16, last); j++) {
         for (let i = col; i < min(col + 16, last); i++) {
           const k = j * size + i
+          if (heights[k] + heights[k + 1] + heights[k + size] + heights[k + size + 1] === 0) continue
           const dx = abs(heights[k + 1] - heights[k]) + abs(heights[k + size + 1] - heights[k + size])
           const dz = abs(heights[k + size] - heights[k]) + abs(heights[k + size + 1] - heights[k + 1])
           const axis = max(dx, dz) < step * 2 ? 0 : dx > dz ? 1 : 2
@@ -208,7 +214,7 @@ function* massif(group, rock, contour, software, visibility) {
           vertex(k + 1, axis)
         }
       }
-      ends.push(indices.length)
+      if (indices.length > (ends.at(-1) || 0)) ends.push(indices.length)
     }
     if (row % 64 === 0) yield
   }
@@ -236,6 +242,8 @@ function* woodland(group, ground, contour, software, shadeRoots) {
     const y = ground(x, z)
     const d = contour(x, z).nearest
     const fringe = sin(z * 0.088 + cos(x * 0.046)) + cos(x * 0.108)
+    if (x < -145 && abs(ground(x, z + 2) - y) > 1.2) continue
+    if (hypot(x + 457, z - 181) < 27) continue
     if (y > 110 + 12 * fringe || y < 3 || abs(ground(x + 2, z) - y) > 2.8 || d < 7 || fringe < -1.3) continue
     const h = (5 + 17 * random()) * (1 - 0.36 * saturate((y - 74) / 42))
     const key = floor(x / 183) + 32 * floor(z / 183)
@@ -501,11 +509,14 @@ export function* addSpireSteps(group, track, software) {
   const contour = contours(track)
   yield
   const visibility = roadVisibility()
-  const { height: ground, faceTrees } = yield* massif(group, rock, contour, software, visibility)
+  const { height: ground, faceTrees } = yield* massif(group, rock, contour, software, visibility, shore(track))
+  group.userData.spireGround = ground
   yield
   viaduct(group, track, ground)
   yield
-  return (_time, _dt, camera) => {
+  const water = yield* spireCoast(group, track, visibility, software)
+  return (time, _dt, camera) => {
+    water(time)
     visibility.update(camera)
     if (camera?.position) faceTrees(camera.position)
   }
