@@ -2,6 +2,7 @@
 // +yaw turns the nose to the right. All cosmetic shells share this footprint.
 import { HALF_WIDTH, LENGTH, angleDelta, trackFor } from './track.js'
 
+export const RAIL_HEIGHT = 0.85
 export const CAR_WIDTH = 2.3
 export const EDGE = HALF_WIDTH - CAR_WIDTH / 2
 export const CAR_LENGTH = 4.86
@@ -72,7 +73,7 @@ function wall(body, side, notify) {
   if (closing <= 0) return
   // The rail is low enough to clear during a jump. Keep the car inside the
   // course envelope without scraping the barrier through empty air.
-  if (car.lift > 0.85) {
+  if (car.lift > RAIL_HEIGHT) {
     car.vx = clamp(car.v * slope, -24, 24)
     return
   }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { EDGE } from '../shared/contacts.js'
 import { traction } from '../shared/vehicle.js'
 import { CARS, MODELS } from '../shared/models.js'
 import { RACE_LIMIT, TUNE } from '../shared/tuning.js'
@@ -367,4 +368,42 @@ test('distant groups keep full recovery through a leader finish, including boost
       }
     }
   }
+})
+
+test('two seconds of rail grinding lose distance even with boost, on either side', () => {
+  for (const model of MODELS) {
+    for (const boost of [false, true]) {
+      const setup = CARS[model]
+      const speed = setup.cruise + TUNE.push + (boost ? setup.pull : 0)
+      const clean = rolling({ ...bench(model), v: speed }, { gas: true, boost }, 120)
+      for (const steer of [-1, 1]) {
+        const car = { ...bench(model), x: steer * EDGE, v: speed }
+        let distance = 0
+        for (let i = 0; i < 120; i++) {
+          car.s = 30
+          predictCar(car, { gas: true, steer, boost }, DT, { obstacles: [] })
+          distance += car.s - 30
+        }
+        assert.ok(clean - distance > (boost ? 60 : 40), model)
+        assert.ok(car.v > 20 && car.v < speed * 0.55, model)
+        const exit = car.v
+        predictCar(car, { gas: true, steer: -steer }, DT, { obstacles: [] })
+        assert.ok(car.v > exit, model)
+      }
+    }
+  }
+})
+
+test('a rotated corner grinding the rail slows more than a brush, ramp rub or near miss', () => {
+  function speed(railTime, scrape, steer, lift = 0) {
+    const car = { ...bench(), x: EDGE - 0.35, v: 45, railTime, scrape, lift }
+    predictCar(car, { gas: true, steer }, DT, { obstacles: [] })
+    return car.v
+  }
+  const grind = speed(0.32, 0.6, 1)
+  assert.ok(grind < 44)
+  assert.ok(speed(0.32, 0.6, -1) > grind)
+  assert.ok(speed(0.32, 0, 1) > grind)
+  assert.ok(speed(0.22, 0.6, 1) > grind)
+  assert.ok(speed(0.32, 0.6, 1, 1) > grind)
 })

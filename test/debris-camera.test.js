@@ -66,7 +66,7 @@ test('a cone launched into the lens fades independently and returns to its share
   t.after(() => assert.ok(disposed))
 })
 
-test('a full-lock run through the Lido chicane never puts launched debris inside the lens', t => {
+test('a rail exit through the Lido chicane never puts launched debris inside the lens', t => {
   const { race, me, scene, props } = fixture(t)
   // Run this line alone. A faster rival reaching the cones first can
   // scatter them completely clear of the camera under test.
@@ -76,9 +76,9 @@ test('a full-lock run through the Lido chicane never puts launched debris inside
   let faded = false,
     crossed = false
   const point = new Vector3()
-  for (let i = 0; i < 350; i++) {
-    // Boost on the approach to carry the cone through the chase boom.
-    stepRace(race, { driver: { steer: -1, gas: true, boost: i >= 110 } })
+  for (let i = 0; i < 480; i++) {
+    // Pull off the slower rail into the cones to send one across the chase boom.
+    stepRace(race, { driver: { steer: me.s < 140 ? -1 : 1, gas: true, boost: i >= 250 } })
     for (const e of race.events) {
       if (e.time !== race.time || e.type !== 'impact') continue
       const car = race.cars.find(c => c.id === e.car)

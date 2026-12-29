@@ -4,10 +4,10 @@ import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
 import { stepGates } from './shiftgate.js'
-import { stepHeight } from './launch.js'
+import { RAMP_RUB_TIME, stepHeight } from './launch.js'
 import { cornerLimit, steeringDemand, traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
-import { resolveCars } from './contacts.js'
+import { RAIL_HEIGHT, resolveCars } from './contacts.js'
 import { limitsAt, onBoundary, makeObstacles, contactCourse, advanceAlong, routeGuide } from './course.js'
 import { modelFor, powerFor, recordEvent as emit, surroundings, drivingTrait } from './powers.js'
 import { makePickups, collect, advanceItems, useItems } from './items.js'
@@ -253,7 +253,12 @@ export function predictCar(car, input = {}, dt = DT, context) {
   car.crash = decay(car.crash || 0, dt)
   car.phase = decay(car.phase || 0, dt)
   car.oil = decay(car.oil || 0, dt)
-  const onRail = onBoundary(car, track)
+  // A rotated corner can grind while the centre is clear. Use the last
+  // rail contact as well as proximity. Ramp rub strips use a shorter timer.
+  const onRail = car.lift <= RAIL_HEIGHT && onBoundary(car, track)
+  const railSide = car.scrape || (onRail ? car.x : 0)
+  const grinding =
+    car.lift <= RAIL_HEIGHT && car.railTime > RAMP_RUB_TIME && railSide !== 0 && steer * railSide >= 0
   // Hysteresis lets a driver ease the stick mid-slide. Straightening or
   // releasing Drift still cashes out immediately, including on keyboard.
   const intoBend = Math.sign(k) * steer
@@ -352,15 +357,18 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const pace = car.bot ? clamp(input.pace ?? 1, 0, 1) : 1
   const grip = bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
   const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? (setup.overdrive ?? TUNE.overdrive) : 0) : 0
+  // Grinding sheds momentum faster than a brush. Only part of boost
+  // reaches the road until the driver steers clear of the rail.
+  const railScale = grinding ? 0.49 : onRail ? 0.67 : car.railTime ? 0.88 : 1
   const target =
-    (cruise * pace * grip + throttle) * speedScale * (onRail ? 0.67 : car.railTime ? 0.88 : 1) * (car.hit ? 0.78 : 1)
+    (cruise * pace * grip + throttle * (grinding ? 0.5 : 1)) * speedScale * railScale * (car.hit ? 0.78 : 1)
   // Spend the final frame of a free burn before charging the tank again.
   // Drop sub-nanosecond residue from non-integral timer subtraction.
   car.turbo = car.turbo > dt + 1e-9 ? car.turbo - dt : 0
   const acceleration =
     (car.boosting ? setup.boostAcceleration : setup.acceleration) * accelerationScale * (1 - understeer) * spare
   const oldSpeed = car.v
-  const drag = bog || onRail ? 42 : coast ? 6 + car.v * 0.14 : 20
+  const drag = grinding ? 62 : bog || onRail ? 42 : coast ? 6 + car.v * 0.14 : 20
   car.v = car.braking
     ? decay(car.v, setup.brake * dt)
     : Math.max(

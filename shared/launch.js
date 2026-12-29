@@ -3,6 +3,7 @@ import { JUMP } from './surfaces.js'
 import { applyImpulse, reportContact } from './contacts.js'
 import { onLanding } from './powers.js'
 
+export const RAMP_RUB_TIME = 0.22
 const slope = JUMP.height / JUMP.run
 const gravity = 22
 const deck = distance => Math.min(JUMP.height, Math.max(0, JUMP.run - distance) * slope)
@@ -63,7 +64,7 @@ function glance(car, ramp, offset, distance, dt, notify) {
       side: -side,
       end: 1
     })
-  car.railTime = 0.22
+  car.railTime = RAMP_RUB_TIME
   car.scrape = -side * rub
 }
 
