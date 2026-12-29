@@ -268,3 +268,21 @@ test('recovery scales with rank and next-car gap and never drives an idle car', 
     }
   }
 })
+
+test('normal and boosted acceleration scale together without spending extra charge', () => {
+  for (const model of MODELS) {
+    for (const input of [{ gas: true }, { gas: true, boost: true }, { boost: true }]) {
+      const start = { ...bench(model), v: 15 }
+      const base = { ...start }
+      predictCar(base, input)
+      assert.ok(base.v > start.v)
+      for (const recovery of [0.25, 0.5, 1]) {
+        const aided = { ...start }
+        predictCar(aided, input, DT, { obstacles: [], recovery })
+        const gain = (aided.v - start.v) / (base.v - start.v)
+        assert.ok(Math.abs(gain - (1 + 0.15 * recovery)) < 1e-9, model)
+        assert.equal(aided.boost, base.boost)
+      }
+    }
+  }
+})

@@ -300,7 +300,8 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const wide = car.route ? 0 : clamp((-Math.sign(k) * car.x - 0.35) / 4.85, 0, 1)
   const scrub = car.air ? 0 : bend * (setup.corner * (car.driftTime > 0.24 ? 0.86 : 1) + wide * 5.2)
   const recovery = context?.recovery || 0
-  const cruise = (setup.cruise + (input.gas ? TUNE.push : 0)) * (1 + (input.gas ? 0.15 * recovery : 0)) + bonus - scrub
+  const recoveryScale = 1 + 0.15 * recovery
+  const cruise = (input.gas ? (setup.cruise + TUNE.push) * recoveryScale : setup.cruise) + bonus - scrub
   const pace = car.bot ? clamp(input.pace ?? 1, 0, 1) : 1
   const grip = bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
   const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? (setup.overdrive ?? TUNE.overdrive) : 0) : 0
@@ -310,7 +311,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   // Drop sub-nanosecond residue from non-integral timer subtraction.
   car.turbo = car.turbo > dt + 1e-9 ? car.turbo - dt : 0
   const acceleration =
-    (car.boosting ? setup.boostAcceleration : setup.acceleration) * (1 - understeer) * spare
+    (car.boosting ? setup.boostAcceleration : setup.acceleration) * recoveryScale * (1 - understeer) * spare
   const oldSpeed = car.v
   const drag = bog || onRail ? 42 : coast ? 6 + car.v * 0.14 : 20
   car.v = car.braking

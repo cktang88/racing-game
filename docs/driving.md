@@ -21,7 +21,7 @@
 | Activate Shiftgate when equipped | Q, controller Y or tap its badge |
 | Pause solo or open the leave prompt | Esc |
 
-Steer into bends. The farther back you are and the larger the gap to the next car, the more help you get with cornering and full-throttle top speed. In last place, the speed bonus reaches 15% at 140 m behind and fades to zero within 12 m. The leader and bots get no bonus.
+Steer into bends. The farther back you are and the larger the gap to the next car, the more help you get with cornering, acceleration and full-throttle top speed. In last place, acceleration (including boost) and top speed increase by up to 15% at 140 m behind. The bonus fades to zero within 12 m. The leader and bots get no bonus.
 
 On a standard controller, steer with the left stick or D-pad. Hold RT to accelerate and LT to brake. Boost with A, drift with X and use an item with B or either bumper. Start opens the race menu.
 
