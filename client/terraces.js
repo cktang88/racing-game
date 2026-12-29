@@ -68,7 +68,7 @@ export function* terraces(group, track, software, { visibility, ground, turf, sp
         const dx = side * cos(p.heading),
           dz = side * sin(p.heading)
         const edge = min(start ? s - start : 100, end < track.length ? end - s : 100)
-        const apron = smoothstep(edge, 0, 14)
+        const apron = smoothstep(edge, 0, 11.5)
         const street = town(s, side)
         const bank = 0.13 + 0.33 * sin(s * 0.095 + side) + 0.17 * cos(s * 0.22 - side)
         const path = 0.63 + 0.26 * sin(s * 0.24) + 0.11 * sin(s * 0.72)

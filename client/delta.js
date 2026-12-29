@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { roadVisibility } from './road-culling.js'
+import { terraces } from './terraces.js'
 import { addAugustus } from './rome-augustus.js'
 import { aqueductFountains } from './imperial-fountains.js'
 import { at, batches, clamp, frame, mix, MID, randomSource } from './lido-batch.js'
@@ -19,6 +21,41 @@ const podium = (x, z) => hypot((x + 518) / 120, (z + 134) / 130)
 const circus = (x, z) => x > -54 && x < 78 && z < 61 && z > -315
 const temple = (x, z) => hypot(x - 299, z - 126)
 const far = 1260
+
+// A row of shops needs a clear way from the lane to its columns.
+// Share the same plots with the planting pass so no cypress or hedge
+// sprouts through a paved square. The opposite verge can stay green.
+const streets = [
+  [336, 512, 1, 2],
+  [410, 619, -1, 2],
+  [816, 961, 1, 2],
+  [1240, 1410, 1, 3],
+  [1470, 1610, 1, 2],
+  [2550, 2670, -1, 3],
+  [2564, 2660, 1, 2],
+  [2788, 2868, 1, 3],
+  [3120, 3380, -1, 3],
+  [3200, 3344, 1, 2],
+  [4560, 4665, -1, 1],
+  [4890, 5070, 1, 2],
+  [4960, 5120, -1, 2],
+  [5390, 5625, -1, 2],
+  [5500, 5570, 1, 2],
+  [5670, 5875, 1, 3],
+  [5760, 6005, -1, 3],
+  [5926, 6028, 1, 2]
+]
+function paved(s, side) {
+  return (
+    s < 325 ||
+    s > 6007 ||
+    (s > 1708 && s < 1774) ||
+    (s > 2705 && s < 2793) ||
+    (s > 3908 && s < 4236) ||
+    (side > 0 && s > 3397 && s < 3435) ||
+    streets.some(([a, c, edge]) => side === edge && s >= a - 11 && s <= c + 10)
+  )
+}
 
 // The aqueduct crosses the valley, so only the lower road can affect
 // local terrain. Keep both cut elevations in the clearance field.
@@ -61,7 +98,7 @@ function survey(track) {
 
 // One landscape for terraces, olive groves and the valley cut by the Tiber.
 // Bank vertices stop at the animated water plane.
-function* campagna(b, track, software) {
+export function* campagna(group, b, track, software) {
   const inspect = survey(track)
   const step = software ? 10 : 8
   const size = 2400 / step
@@ -148,7 +185,19 @@ function* campagna(b, track, software) {
     }
     yield
   }
-  return { ground, inspect }
+  const visibility = roadVisibility()
+  const soil = yield* terraces(group, track, software, {
+    visibility,
+    ground,
+    turf: b.materials.grass,
+    spans: [
+      [0, 1820],
+      [2530, 2880],
+      [3080, track.length]
+    ],
+    town: paved
+  })
+  return { ground: soil, inspect, visibility }
 }
 
 // The road occupies the crown. Two real hollow arcades span the valley,
@@ -697,30 +746,12 @@ function* settlements(b, track, land, software) {
       }
     return false
   }
-  for (const [a, c, sign, levels] of [
-    [336, 512, 1, 2],
-    [410, 619, -1, 2],
-    [816, 961, 1, 2],
-    [1240, 1410, 1, 3],
-    [1470, 1610, 1, 2],
-    [2550, 2670, -1, 3],
-    [2564, 2660, 1, 2],
-    [2788, 2868, 1, 3],
-    [3120, 3380, -1, 3],
-    [3200, 3344, 1, 2],
-    [4560, 4665, -1, 1],
-    [4890, 5070, 1, 2],
-    [4960, 5120, -1, 2],
-    [5390, 5625, -1, 2],
-    [5500, 5570, 1, 2],
-    [5670, 5875, 1, 3],
-    [5760, 6005, -1, 3],
-    [5926, 6028, 1, 2]
-  ]) {
+  for (const [a, c, sign, levels] of streets) {
     for (let s = a; s < c; s += 21 + rng() * 6) {
       const p = track.sample(s, sign * (22.5 + rng() * 4))
       if (reserved(p.x, p.z, 11) || inspect(p.x, p.z).d < 11) continue
-      const y = max(ground(p.x, p.z) + 0.4, p.y - 0.43)
+      const y = max(ground(p.x, p.z) + 0.21, p.y - 0.071)
+      ground.shade(p.x, p.z, 13.4, 0.72)
       villa(b, [p.x, y, p.z], p.heading + (sign * PI) / 2, rng, levels + floor(rng() * 1.52), true)
       reserve(p)
       yield
@@ -964,6 +995,7 @@ function* groves(b, track, land, crowded, software) {
   for (const side of [-1, 1]) {
     for (let s = 332; s < 6040; s += 9 + rng() * 7) {
       if (
+        paved(s, side) ||
         (s > 843 && s < 1712 && side < 0) ||
         (s > 1700 && s < 2536) ||
         (s > 2705 && s < 2793) ||
@@ -975,6 +1007,7 @@ function* groves(b, track, land, crowded, software) {
       if (reserved(p.x, p.z, 1) || inspect(p.x, p.z).d < 3 || crowded(p.x, p.z, 10)) continue
       const root = [p.x, ground(p.x, p.z) - 0.39, p.z]
       const h = 11 + rng() * 10
+      ground.shade(p.x, p.z, h * 0.29, 0.58)
       if ((s > 5100 || s < 930) && rng() < 0.38) pine(root, h, s)
       else if (rng() < 0.62) {
         // Umbrella pines break the cypress avenue on the high road.
@@ -994,7 +1027,7 @@ function* groves(b, track, land, crowded, software) {
       }
       for (let j = 0; j < 4; j++) {
         const q = track.sample(s + j * 2.2, side * (12.8 + rng() * 2.4))
-        if (inspect(q.x, q.z).d < 2.2) continue
+        if (paved(s + j * 2.2, side) || inspect(q.x, q.z).d < 2.2) continue
         const root = [q.x, ground(q.x, q.z) - 0.35, q.z]
         const height = 2.3 + rng() * 2.4
         if (j === 0 && sin(s) > 0.38) bush(root, 1.48, height, 5, MID)
@@ -1019,7 +1052,7 @@ function* groves(b, track, land, crowded, software) {
   for (const side of [-1, 1]) {
     for (let s = 3300; s < 3890; s += 3.2 + 2.1 * field()) {
       const f = sin(s * 0.058 + side)
-      if (f < -0.66) continue
+      if (f < -0.66 || paved(s + 2.5, side)) continue
       for (let j = 0; j < (software ? 3 : 5); j++) {
         const p = track.sample(s + field() * 5, side * (13.4 + field() * (7 + 3 * f)))
         if (inspect(p.x, p.z).d < 3) continue
@@ -1096,7 +1129,7 @@ function* groves(b, track, land, crowded, software) {
   const low = nursery(b, track, 33118)
   for (const side of [-1, 1]) {
     for (let s = 344; s < 5800; s += 4 + verge() * 6) {
-      if (s > 817 && s < 5360) continue
+      if ((s > 817 && s < 5360) || paved(s, side)) continue
       for (let i = 0; i < 4; i++) {
         const d = s + i * 0.63
         const x = side * (track.edge(d, side) + 0.69 + verge() * 0.43)
@@ -1132,7 +1165,7 @@ function* groves(b, track, land, crowded, software) {
     for (const side of [-1, 1]) {
       if (s > 820 && side < 0) continue
       const p = track.sample(s, side * (12.2 + seed() * 1.4))
-      if (!crowded(p.x, p.z, 8) && inspect(p.x, p.z).d > 2.7) {
+      if (!paved(s, side) && !crowded(p.x, p.z, 8) && inspect(p.x, p.z).d > 2.7) {
         bush([p.x, ground(p.x, p.z) - 0.41, p.z], 1.57, 2.3 + seed() * 1.75, seed() < 0.52 ? 2 : 4, MID)
       }
       for (let j = 0; j < (software ? 4 : 6); j++) {
@@ -1262,7 +1295,7 @@ export function* addDeltaSteps(group, track, software) {
   materials.windbreak = materials.leaf
   const b = batches(group, materials, undefined, true)
   yield
-  const land = yield* campagna(b, track, software)
+  const land = yield* campagna(group, b, track, software)
   const tide = yield* tiber(b, materials)
   yield
   yield* causeways(b, track)
@@ -1271,8 +1304,10 @@ export function* addDeltaSteps(group, track, software) {
   const crowded = yield* settlements(b, track, land, software)
   yield* groves(b, track, land, crowded, software)
   const render = yield* b.finishSteps(track)
+  const { visibility } = land
   return (time, dt, camera, scale, sun, live) => {
     tide(time)
+    visibility.update(camera)
     render(time, dt, camera, scale, sun, live)
   }
 }

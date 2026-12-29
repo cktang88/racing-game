@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { finishBuild } from '../client/build-steps.js'
+import { campagna } from '../client/delta.js'
 import { valeGround } from '../client/vale.js'
 import { TRACKS, HALF_WIDTH, CUT_WIDTH } from '../shared/track.js'
 
@@ -47,5 +48,20 @@ for (const software of [true, false]) {
     const group = new T.Group()
     const { soil } = finishBuild(valeGround(group, TRACKS.vale, software))
     inspect(TRACKS.vale, group, soil, [[950, 1024]], software)
+  })
+  test('Via Imperia keeps the Tiber and aqueduct open and the streets at grade, software=' + software, () => {
+    const group = new T.Group()
+    const b = { sheet() {}, materials: { grass: new T.MeshLambertMaterial({ map: new T.Texture() }) } }
+    const { ground } = finishBuild(campagna(group, b, TRACKS.delta, software))
+    inspect(
+      TRACKS.delta,
+      group,
+      ground,
+      [
+        [1820, 2530],
+        [2880, 3080]
+      ],
+      software
+    )
   })
 }
