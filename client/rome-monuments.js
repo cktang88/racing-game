@@ -13,6 +13,79 @@ const limestone = 0xfff5dd,
   oxblood = 0xad2420
 const hues = [0xf9e3bb, 0xfdd5a5, 0xf0ccaa, 0xf5dbb1, 0xffdfb5]
 
+// The same stone shader serves the chipped wall courses and inset
+// gilded panels. One surface lookup supplies occlusion, roughness and metal.
+export function romanStone(group, materials, software) {
+  const loader = courseTextures(group)
+  function material(name) {
+    function map(kind) {
+      const tex = loader.load('/rome/' + name + '-' + kind + '.webp')
+      tex.wrapS = tex.wrapT = T.RepeatWrapping
+      tex.anisotropy = 4
+      if (kind === 'diff') tex.colorSpace = T.SRGBColorSpace
+      return tex
+    }
+    const common = { vertexColors: true, side: T.DoubleSide, map: map('diff') }
+    if (software) return new T.MeshLambertMaterial(common)
+    const packed = map('orm')
+    const scale = name === 'lapis' ? 0.77 : 1.14
+    return new T.MeshStandardMaterial({
+      ...common,
+      normalMap: map('normal'),
+      normalScale: new T.Vector2(scale, scale),
+      aoMap: packed,
+      roughnessMap: packed,
+      metalnessMap: packed,
+      roughness: 1,
+      metalness: 1
+    })
+  }
+  // Reuse the fine sandstone scan for carved faces. Keep the coarser
+  // porous blockwork in the primary caster batch.
+  materials.carving = materials.ashlar
+  materials.ashlar = material('lapis')
+  materials.frieze = material('acanthus')
+}
+
+// Each strip is kept a few texels inside its row at oblique angles.
+export function relief(b, points, course, repeats, hue = 0xffffff, range = 230) {
+  const v = (3 - course) / 4
+  b.face(points, hue, 'frieze', [0.125, v + 0.006, 0.125 + repeats / 4, v + 0.244], 0.71, 1, range)
+}
+
+function ribbon(b, f, x, y, z, w, h, course, hue = 0xffffff) {
+  const a = w * Math.sign(z) * 0.5
+  relief(
+    b,
+    [f(x - a, y, z), f(x + a, y, z), f(x + a, y + h, z), f(x - a, y + h, z)],
+    course,
+    Math.max(1, Math.round(w / h)),
+    hue
+  )
+}
+
+// Recessed head jambs follow the actual curve. Taper the hem of each
+// carved return into the corners where light cannot reach.
+function coffers(b, f, x, y, r, d, count, across) {
+  const panels = []
+  for (let i = 0; i <= count; i++) {
+    const a = (i / count) * PI
+    const row = []
+    for (let j = 0; j <= across; j++) {
+      const rim = j === 0 || j === across
+      const radius = r - (rim ? 0.099 : 0.066)
+      row.push([
+        ...f(x + radius * cos(a), y + radius * sin(a), (j / across - 0.5) * 2 * d),
+        i / 4 + 0.125,
+        0.012 + (j / across) * 0.226,
+        rim ? 0.91 : 0.66
+      ])
+    }
+    panels.push(row)
+  }
+  b.sheet(panels, 0xdfbb93, 'frieze', 230)
+}
+
 // One atlas for the standards, carved lettering and the distant upper
 // galleries. Keep each silhouette inside one row to avoid bleeding across stairs.
 export function romanFabric() {
@@ -179,7 +252,27 @@ function column(b, f, yaw, x, y, z, h, r, detail = false) {
       })
     )
   }
-  b.sheet(shaft, limestone, 'ashlar')
+  b.sheet(shaft, limestone, 'carving')
+  if (detail) {
+    // Raised necking and the gilded leaf crown follow the entasis.
+    const leaves = []
+    for (const [v, radius, u] of [
+      [0.898, 0.91, 0.757],
+      [0.914, 1.09, 0.838],
+      [0.948, 1.381, 0.99]
+    ]) {
+      const row = []
+      for (let i = 0; i <= 24; i++) {
+        const a = (i * tau) / 24
+        row.push([...f(x + r * radius * sin(a), y + h * v, z + r * radius * cos(a)), i / 12, u, 0.93])
+      }
+      leaves.push(row)
+    }
+    b.sheet(leaves, 0xf6deb3, 'frieze', 230)
+    drum(0.125, 0.135, 1.08, 1.023, travertine)
+    drum(0.851, 0.861, 0.905, 0.93, shade)
+    drum(0.86, 0.878, 0.997, 0.957, limestone)
+  }
   drum(0.878, 0.899, 0.96, 0.96, travertine)
   drum(0.896, 0.947, 0.88, 1.33, limestone)
   cap(0.966, 2.7, 0.05, travertine)
@@ -213,6 +306,11 @@ function* circus(b, software) {
       const box = (y, z, w, h, d, col, kind = 'ashlar') => b.box(f(0, y, z), w, h, d, col, yaw, kind)
       box(0.35, -13, 12, 6, 27, travertine)
       box(3.31, 0.52, 12, 0.56, 0.72, limestone, 'trim')
+      ribbon(b, f, 0, 1.99, 0.54, 12, 1.03, 2)
+      for (const x of [-6, -2, 2]) {
+        b.box(f(x, 1.44, 0.66), 0.59, 3.12, 0.52, travertine, yaw, 'ashlar', 167)
+        b.box(f(x, 2.82, 0.66), 0.82, 0.3, 0.73, limestone, yaw, 'trim', 167)
+      }
       const steps = software ? 7 : 10
       const dy = 10 / steps,
         dz = 17 / steps
@@ -298,6 +396,7 @@ function* arena(b, software) {
     const w = Math.hypot(q[2] - p[2], q[0] - p[0])
     const center = [(p[0] + q[0]) / 2, 18.2, (p[2] + q[2]) / 2]
     const { f, arch } = masonry(b, center, yaw)
+    const phase = (i * 0.37) % 1
     // Keep the masonry courses level as the facade sweeps around the oval.
     const box = (x, y, z, width, h, d, paint, kind = 'ashlar', lod = 0) => {
       if (kind !== 'ashlar') return b.box(f(x, y, z), width, h, d, paint, yaw, kind, lod)
@@ -317,9 +416,9 @@ function* arena(b, software) {
           [lo[l], lo[k], hi[k], hi[l]],
           paint,
           kind,
-          [0, 0, (k % 2 ? d : width) * 0.22, h * 0.22],
-          0.74,
-          1,
+          [phase, (y - h / 2) * 0.22, phase + (k % 2 ? d : width) * 0.22, (y + h / 2) * 0.22],
+          h > 2 ? 0.52 : 0.78,
+          h > 5 ? 0.84 : 1,
           lod
         )
       }
@@ -327,11 +426,29 @@ function* arena(b, software) {
       b.face(lo, paint, kind, [0, 0, width * 0.22, d * 0.22], 0.53, 0.53, lod)
     }
     const levels = i < 9 || i > 35 ? 3 : 2
-    box(0, -5, -4, w + 1, 16, 17, travertine)
+    box(0, -5.09, -4, w + 1, 16, 17, travertine)
     const innerFloor = levels === 2 ? 22 : 30
-    for (const side of sides) box(side * w * 0.33, innerFloor * 0.5, -16, w * 0.26, innerFloor, 4, travertine)
+    // A second, narrower arcade catches light beyond the front vault.
+    // The stair flights climb on alternate bays behind the entrances.
+    box(0, 2.8, -5.31, w + 0.6, 0.41, 19.62, 0xcbb492)
+    if (i % 3 === 1) {
+      for (let n = 0; n < 8; n++)
+        box(0, 3.1 + n * 0.37, -5.4 - n * 0.87, w * 0.64, 0.62, 1.16, 0xc2a27d, 'ashlar', 160)
+    }
+    if (i % 6 === 0) {
+      for (const sign of sides) {
+        b.beam(f(sign * 3.3, 3, -4.8), f(sign * 3.3, 13.7, -4.8), 0.18, 0.18, iron, 6, 'trim', 162)
+      }
+    }
+    // Pair the two sides of a pier in one block at the angular
+    // bisector. This closes cracks along the inner ellipse.
+    const joint = Math.atan2(rz * sin(c), rx * cos(c))
+    const jointBase = at(c, 0.868)
+    jointBase[1] += innerFloor * 0.5
+    b.box(jointBase, w * 0.49, innerFloor, 4.55, travertine, -joint, 'ashlar')
     box(0, innerFloor - 1.42, -16, w * 0.42, 2.86, 4, travertine)
     box(0, innerFloor, -16, w * 0.96, 0.8, 4.8, 0xe1b897)
+    if (i % 6 === 0) standard(b, f, 0, 13.3, -4.79, 6.37, 6.4)
     for (let j = 0; j < levels; j++) {
       const y = 3 + j * 12.2
       const r = w * 0.341
@@ -343,8 +460,22 @@ function* arena(b, software) {
         box(s * (w * 0.5 + r) * 0.5, rise, 0, w * 0.5 - r + 0.34, 0.44, 4.57, 0xeacaa2, 'trim')
         box(s * (w * 0.5 + r) * 0.5, y + 1.01, 0, w * 0.5 - r + 0.34, 2.1, 4.48, 0xbc9372, 'ashlar')
       }
+      // A drip course casts a contact shadow at the head and foot of
+      // the shafts. Put each architectural order on a separate band.
+      box(0, y + 11.07, 2.19, w + 0.28, 0.4, 0.72, 0x97634d, 'ashlar', 162)
+      box(0, y + 11.76, 2.49, w + 0.26, 0.13, 0.88, 0xf3d4a9, 'trim', 162)
+      ribbon(b, f, 0, y + 11.75, 2.819, w + 0.32, 0.43, 1, 0xe0c6a4)
+      if (!software) {
+        for (let n = -4; n <= 4; n++)
+          box((n * w) / 9, y + 11.19, 2.44, 0.75, 0.31, 0.68, travertine, 'trim', 162)
+      }
       const x = w * 0.5
-      b.beam(f(x, y, 2), f(x, y + 11.3, 2), 0.63, 0.5, 0xd0ab86, 10, 'ashlar')
+      // The ring of columns sits forward of the arcade piers.
+      box(x, y + 2.14, 2.08, 1.95, 0.28, 1.98, limestone, 'ashlar', 162)
+      box(x, y + 0.29, 2.07, 1.99, 0.45, 2.09, 0xb09676, 'ashlar', 162)
+      box(x, y + 10.23, 2.16, 1.81, 0.24, 1.94, limestone, 'ashlar', 162)
+      b.beam(f(x, y + 9.53, 2.11), f(x, y + 9.78, 2.11), 0.66, 0.74, shade, 12, 'trim', 162)
+      b.beam(f(x, y, 2), f(x, y + 11.3, 2), 0.63, 0.5, 0xdcbea0, 14, 'carving')
       b.beam(f(x, y + 9.71, 2), f(x, y + 10.62, 2), 0.49, 0.86, 0xd6b284, 10, 'trim', 162)
       b.beam(f(x, y + 2, 2), f(x, y + 2.31, 2), 0.78, 0.63, 0xc9a67a, 10, 'trim', 162)
       box(x, y + 10.98, 2, 1.55, 0.83, 1.54, travertine, 'trim')
@@ -362,6 +493,7 @@ function* arena(b, software) {
         box(0, crown + 4.42, 2.05, 2.62, 3.63, 0.13, iron)
         box(0, crown + 2.61, 2.16, 3.07, 0.46, 0.84, limestone)
       }
+      if (i % 4 === 1) standard(b, f, 0, crown + 7.51, 2.59, 3.17, 7)
       for (const x of [-3, 0, 3]) box(x, crown + 7.1, 2.46, 0.86, 0.92, 1.21, travertine, 'ashlar', 238)
       box(0, crown + 8.58, 0, w + 0.48, 0.74, 5.1, shade, 'trim')
       box(0, crown + 9.14, 0, w + 0.59, 0.71, 5.72, limestone)
@@ -382,6 +514,31 @@ function* triumph(b, track) {
   const box = (x, y, z, w, h, d, c, kind = 'ashlar') => b.box(f(x, y, z), w, h, d, c, yaw, kind)
   const r = 12.46
   arch(0, 10, 25.5, r, 5.52, 1.44, 31, limestone, true)
+  coffers(b, f, 0, 10, r, 5.19, 31, 3)
+  for (const d of sides) {
+    ribbon(b, f, 0, 25.88, 6.75 * d, 66.8, 1.41, 2)
+    ribbon(b, f, 0, 34.65, 6.36 * d, 66.8, 0.76, 0)
+    for (const s of sides) {
+      // Carved fan panels fill the corners above the spring line.
+      for (let k = 0; k < 9; k++) {
+        const a = (k - 4) * 0.16
+        const tip = (angle, length) =>
+          f(s * (10.7 + length * sin(angle)), 21.62 + length * cos(angle), d * 5.73)
+        b.face(
+          [tip(a - 0.071, 0.3), tip(a + 0.071, 0.3), tip(a + 0.068, 3.2), tip(a - 0.068, 3.2)],
+          k % 2 ? 0xd59f69 : 0xffdfa2,
+          'carving',
+          [0, 0, 0.17, 0.62],
+          0.51,
+          1
+        )
+      }
+      box(11.5 * s, 21.41, d * 5.76, 1.2, 1.7, 0.74, travertine)
+      b.beam(f(10.7 * s, 21.65, d * 5.66), f(10.7 * s, 21.65, d * 6.04), 0.68, 0.51, gold, 16, 'pearl')
+      ribbon(b, f, s * 23, 22.28, 5.92 * d, 10.32, 2.23, 1)
+      ribbon(b, f, s * 23, 14.47, 5.64 * d, 10.22, 1.51, 0)
+    }
+  }
   for (const s of sides) {
     arch(s * 23, 8.44, 25.5, 5.14, 5.52, 0.97, 17, travertine, true)
     for (const [x, w] of [
@@ -398,6 +555,11 @@ function* triumph(b, track) {
         box(s * x, 28.51, d * 5.92, 4.88, 0.97, 6.72, travertine)
         box(s * x, 31.93, d * 5.24, 3.3, 6, 4.1, travertine)
         box(s * x, 34.94, d * 5.24, 4.05, 0.53, 4.45, limestone)
+        ribbon(b, f, s * x, 29.12, d * 7.39, 2.96, 5.37, 1)
+        box(s * x, 24.98, d * 6.41, 4.61, 0.29, 4.25, shade)
+        for (let j = -2; j <= 2; j++) box(s * x + j * 0.8, 27.91, d * 9.15, 0.51, 0.39, 0.41, 0xe0b787)
+        for (const dy of [0.23, 0.62, 2.81])
+          box(s * x, dy, d * 6.18, w + 0.46, 0.18, 0.33, dy < 1 ? 0x8e6648 : limestone)
       }
     }
     for (const z of sides) {
@@ -463,6 +625,27 @@ function* temple(b, track) {
     for (let j = 0; j < 6; j++) box(s * 2.91, 6.87 + 2.89 * j, 12.72, 5.19, 2.46, 0.37, 0x745038, 'trim')
     yield
   }
+  // Bronze studs and a recessed door surround frame the portico.
+  for (const side of sides) {
+    for (let j = 0; j < 6; j++) {
+      const y = 6.87 + 2.89 * j
+      box(side * 2.91, y, 12.96, 4.39, 1.87, 0.18, 0x492517, 'trim')
+      for (const sign of sides)
+        b.beam(
+          f(side * 2.91 + sign * 1.69, y, 13),
+          f(side * 2.91 + sign * 1.69, y, 13.22),
+          0.22,
+          0.16,
+          gold,
+          9,
+          'pearl'
+        )
+    }
+    ribbon(b, f, 0, 31.41, side * 27.61, 52.8, 1.39, 0)
+    for (let j = -16; j <= 16; j++) box(1.59 * j, 32.95, side * 28.09, 0.86, 0.53, 0.73, travertine, 'trim')
+    const end = (z, y) => f(side * 26.57, y, z)
+    relief(b, [end(-27.45, 31.42), end(27.45, 31.42), end(27.45, 32.82), end(-27.45, 32.82)], 1, 37)
+  }
   box(0, 30.71, 0, 53, 1.4, 55, limestone)
   box(0, 32.11, 0, 53, 1.51, 55, 0xb88a5e)
   box(0, 33.17, 0, 54.79, 0.72, 56.21, limestone)
@@ -474,10 +657,45 @@ function* temple(b, track) {
       'roof'
     )
     for (const d of sides) b.beam(f(27.5 * d, 33.58, s * 28), f(0, 42.07, s * 28), 0.57, 0.57, limestone, 8)
-    for (let j = -6; j <= 6; j++) {
-      const h = 1 + (6 - Math.abs(j)) * 0.66
-      box(j * 3.03, 34 + h * 0.5, s * 27.8, 1.93, h, 0.82, 0xd3ae84)
+    // A central solar roundel and paired wings set into the tympanum.
+    const z = s * 27.94
+    b.beam(f(0, 37, s * 27.5), f(0, 37, z), 3.09, 2.78, shade, 40, 'trim')
+    b.beam(f(0, 37, z), f(0, 37, z + 0.41 * s), 2.66, 2.18, gold, 40, 'pearl')
+    // The beam helper creates an open tube. Close it with a gilt boss,
+    // radiating raised facets and alternating shadows.
+    const boss = (a, r, height) => f(cos(a) * r, 37 + sin(a) * r, z + s * height)
+    for (let j = 0; j < 40; j++) {
+      const a = (j * tau) / 40,
+        u = a + tau / 40
+      b.face(
+        [boss(a, 2.18, 0.41), boss(u, 2.18, 0.41), boss(u, 0.58, 0.69), boss(a, 0.58, 0.69)],
+        j % 2 ? 0xf3a53e : gold,
+        'pearl',
+        null,
+        0.84,
+        1
+      )
+      b.face([boss(a, 0.58, 0.69), boss(u, 0.58, 0.69), boss(0, 0, 0.98)], gold, 'pearl')
     }
+    for (const d of sides) {
+      for (let j = 0; j < 14; j++) {
+        const x = 3.2 + 1.37 * j,
+          h = 5.52 - 0.36 * j
+        const line = (dx, y, depth) => f(d * (x + dx), 33.91 + y, z + s * depth)
+        const tail = line(0.3, 0, 0.02)
+        const ridge = line(0, h, 0.39)
+        b.face(
+          [tail, line(1.42, 0, 0.04), line(1.47, h - 0.36, 0.19), ridge],
+          j % 2 ? 0xefc496 : 0xb68c70,
+          'carving',
+          [0, 0, 0.31, h * 0.2],
+          0.6,
+          1
+        )
+        b.beam(tail, ridge, 0.13, 0.12, limestone, 6, 'trim')
+      }
+    }
+    ribbon(b, f, 0, 33.48, 28.05 * s, 52, 0.68, 2)
   }
   // Approach colonnade follows the outside of the bend.
   for (let s = 3930; s < 4215; s += 9) {

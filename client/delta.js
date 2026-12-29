@@ -3,8 +3,9 @@ import { addAugustus } from './rome-augustus.js'
 import { at, batches, clamp, frame, mix, MID, randomSource } from './lido-batch.js'
 import { finishBuild } from './build-steps.js'
 import { nursery } from './lido-plants.js'
+import { shadows } from './lido-shade.js'
 import { seasideMaterials } from './lido-materials.js'
-import { monuments, romanFabric, romanSand } from './rome-monuments.js'
+import { monuments, romanFabric, romanSand, romanStone, relief } from './rome-monuments.js'
 
 const { sin, cos, hypot, abs, min, max, floor, PI } = Math
 const marble = 0xffefcb,
@@ -197,6 +198,44 @@ function* aqueduct(b, track) {
         box([p.x, y + 0.43, p.z], 19.1, 0.22, 4.8, brick, p.heading)
       }
     }
+    // Buttresses widen at the foundation. Conceal the joints between
+    // the facing and structural core with overlapping courses.
+    const local = frame([p.x, 0, p.z], p.heading)
+    const base = 11.05
+    for (const side of [-1, 1]) {
+      const faceZ = side * 2.14
+      for (const sign of [-1, 1]) {
+        const x = sign * 8.21
+        box(local(x, h * 0.5, faceZ), 1.64, h - 3, 0.78, 0xc99572, p.heading, 'ashlar', far)
+        box(local(x, h - 2.26, faceZ), 1.89, 0.64, 1.04, marble, p.heading, 'ashlar', far)
+      }
+      if (s === 2091 || s === 2127) {
+        const panels = (x, y, z) => local(x, y, z * side)
+        // The corners facing the Circus have a recessed rust-red
+        // terracotta band and progressively darker lower courses.
+        for (const x of [-6, 0, 6]) {
+          box(panels(x, base + 4.64, 2.14), 5.8, 6.51, 0.27, 0xb67851, p.heading, 'masonry')
+          box(panels(x, base + 4.72, 2.36), 5.14, 5.77, 0.28, 0xe8c99b, p.heading, 'ashlar')
+        }
+        relief(
+          b,
+          [
+            panels(-9.05, base + 10.65, 2.24),
+            panels(9.05, base + 10.65, 2.24),
+            panels(9.05, base + 12.49, 2.24),
+            panels(-9.05, base + 12.49, 2.24)
+          ],
+          1,
+          10
+        )
+        box(panels(0, base, 2.26), 18.31, 3.43, 0.72, 0xa36f53, p.heading, 'masonry')
+      }
+      const x = 9.6 * side
+      for (const z of [-1.38, 0, 1.38]) {
+        box(local(x, h - 3.72, z), 1.28, 0.87, 0.86, 0xc88d67, p.heading, 'ashlar', 230)
+        box(local(x + side * 0.31, h - 3.07, z), 1.2, 0.51, 1.01, marble, p.heading, 'ashlar', 230)
+      }
+    }
     const full = s > 1870 && s < 2280
     const w = 4.2
     for (const [level, depth, cap] of [
@@ -222,6 +261,13 @@ function* aqueduct(b, track) {
       if (s % 10 !== 0) continue
       const f = track.sample(s, x)
       const yaw = f.heading
+      const panel = frame(at(track, s, x + side * 0.66), yaw)
+      const edge = (y, z) => panel(-side * 0.396, y, z)
+      relief(b, [edge(0.38, -0.32), edge(0.38, 0.32), edge(1.27, 0.32), edge(1.27, -0.32)], 0, 1)
+      if (s % 30 === 0) {
+        b.beam(panel(0, 1.8), panel(0, 2.22), 0.28, 0.22, 0xb78344, 10, 'pearl', MID)
+        b.beam(panel(0, 2.22), panel(0, 2.47), 0.24, 0.01, gold, 10, 'pearl', MID)
+      }
       for (const [up, h, w, paint] of [
         [0.67, 1.75, 0.74, marble],
         [1.61, 0.24, 0.96, gold],
@@ -316,6 +362,33 @@ function villa(b, center, yaw, rng, floors, detailed) {
     }
   }
   if (!detailed) return
+  // Roof tiles sit proud of the gable. Recessed shutters, vents and
+  // carved belt courses break up broad walls at the street corners.
+  for (const side of [-1, 1]) {
+    const x = side * (w + 0.07)
+    for (let k = 0; k < floors; k++) {
+      const y = k * 3.71 + 1.97
+      for (const j of [-1, 1]) {
+        const z = j * d * 0.48
+        box(f(x, y, z), 0.32, 1.39, 1.12, 0x372920, yaw, 'trim', MID)
+        box(f(x, y + 0.73, z), 0.52, 0.24, 1.56, marble, yaw, 'ashlar', MID)
+        box(f(x, y - 0.81, z), 0.61, 0.29, 1.49, 0xd59970, yaw, 'ashlar', MID)
+        for (const offset of [-0.3, 0, 0.3])
+          box(f(x + side * 0.2, y, z + offset), 0.11, 1.35, 0.079, 0x8e5a3b, yaw, 'trim', MID)
+      }
+    }
+    box(f(x, h - 0.25, 0), 0.55, 0.14, d * 2 + 0.74, brick, yaw, 'trim', MID)
+    for (const z of [-d + 0.22, d - 0.22]) box(f(x, h * 0.5, z), 0.51, h, 0.59, 0xe6b480, yaw, 'ashlar', MID)
+  }
+  if (floors > 1)
+    relief(
+      b,
+      [f(-w, 3.78, d + 0.12), f(w, 3.78, d + 0.12), f(w, 4.28, d + 0.12), f(-w, 4.28, d + 0.12)],
+      floors % 3,
+      Math.round(4 * w),
+      0xebd1af,
+      MID
+    )
   const front = d + 3.15
   for (let i = 0; i <= 5; i++) {
     const x = (i / 5 - 0.5) * 2 * w
@@ -335,6 +408,49 @@ function villa(b, center, yaw, rng, floors, detailed) {
     'roof',
     [0, 0, w / 2, 0.77]
   )
+  // Vines run along the sloping eaves and drape over the end columns.
+  // Keep their much finer leaves and flowers in the existing near atlas.
+  const plant = randomSource(1 + floor(abs(center[0] * 715 + center[2] * 191)))
+  if (plant() < 0.65 || center[2] < -400) {
+    const end = plant() < 0.5 ? -1 : 1
+    for (let j = 0; j < 14; j++) {
+      const x = end * (w - j * 0.56)
+      const drop = 1.14 + plant() * 1.12 + 0.86 * cos(j * 0.61)
+      const r = 0.63 + plant() * 0.51
+      const color = j % 4 ? 0xffb5ff : 0xd5c6ad
+      const y = 3.62 + 0.33 * plant()
+      const z = front + 0.62 + 0.29 * plant()
+      const uv = j % 4 ? [0.003, 0.006, 0.247, 0.241] : [0.003, 0.514, 0.244, 0.748]
+      face(
+        [
+          f(x - r, y - drop, z + 0.39),
+          f(x + r, y - drop, z + 0.24),
+          f(x + r, y, z - 0.48),
+          f(x - r, y, z - 0.59)
+        ],
+        color,
+        'leaf',
+        uv,
+        0.62,
+        0.97,
+        MID
+      )
+      face(
+        [
+          f(x - r, y - 1.31, z),
+          f(x + r, y - 1.29, z),
+          f(x + r, y + 0.17, z - 1.61),
+          f(x - r, y + 0.27, z - 1.9)
+        ],
+        0xc6d59a,
+        'leaf',
+        [0.001, 0.508, 0.247, 0.749],
+        0.59,
+        1,
+        MID
+      )
+    }
+  }
   const fabric = rng() < 0.53 ? wine : 0xb68e31
   for (let i = -2; i <= 2; i++) {
     const x = i * w * 0.39
@@ -419,7 +535,58 @@ function* settlements(b, track, land, software) {
 
 function* groves(b, track, land, blocks, software) {
   const { ground, inspect } = land
-  const { pine, foliage, bush, cypress } = nursery(b, track, 91961)
+  const { foliage, bush, cypress } = nursery(b, track, 91961)
+  const { cast } = shadows(b, track)
+  const seed = randomSource(91962)
+  // Pinus pinea forms a flat umbrella over a long, exposed trunk.
+  // Every branch ends within its own tuft. Lower shoots fork from
+  // the trunk at different heights and darken beneath the canopy.
+  function pine(p, h, s) {
+    const f = frame(p, seed() * 2 * PI)
+    const radius = h * (0.36 + seed() * 0.1)
+    const stem = [
+      p,
+      f(0.18, h * 0.19, 0.26),
+      f(0.66, h * 0.39, 0.24),
+      f(0.37, h * 0.53, 0.46),
+      f(0.84, h * 0.79, 0.7)
+    ]
+    for (let i = 0; i < 4; i++)
+      b.beam(stem[i], stem[i + 1], 0.49 - i * 0.09, 0.41 - i * 0.09, 0xaa7855, 9, 'bark')
+    for (let j = 0; j < 9; j++) {
+      const a = 2.4 * j
+      const r = radius * (0.47 + seed() * 0.42)
+      const y = h * (0.75 + seed() * 0.11 - (0.09 * r) / radius)
+      const t = a + 0.15 + seed() * 0.31
+      const elbow = f(0.55 + r * 0.43 * cos(t), y * 0.84, 0.33 + r * 0.43 * sin(t))
+      const top = f(0.57 + r * cos(a), y + h * 0.087, 0.39 + r * sin(a))
+      const paint = 0x72553f
+      b.beam(stem[2 + (j % 2)], elbow, 0.19, 0.122, paint, 6, 'bark')
+      b.beam(elbow, top, 0.126, 0.053, paint, 5, 'bark')
+      const shade = 0.59 + 0.19 * cos(a)
+      foliage([top[0], top[1] - 0.118 * h, top[2]], radius * 0.54, h * 0.246, 0, 3, shade)
+      for (const side of [-1, 1]) {
+        const tilt = a + side * 1.19
+        const sprig = f(
+          0.57 + r * cos(a) + radius * 0.29 * cos(tilt),
+          y + h * 0.092,
+          0.39 + r * sin(a) + radius * 0.29 * sin(tilt)
+        )
+        b.beam(elbow, sprig, 0.089, 0.021, paint, 4, 'trim', MID)
+        foliage(
+          [sprig[0], sprig[1] - 0.062 * h, sprig[2]],
+          radius * 0.31,
+          0.183 * h,
+          side < 0 ? 0 : 1,
+          2,
+          shade + 0.16,
+          MID
+        )
+      }
+    }
+    foliage(f(0.72, h * 0.663, 0.48), radius * 0.88, 0.321 * h, 0, 4, 0.89)
+    cast(p, stem[4], s, radius * 1.13, 1)
+  }
   const rng = randomSource(2879)
   const crowded = (x, z, distance) => blocks.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < distance ** 2)
   for (const side of [-1, 1]) {
@@ -447,12 +614,44 @@ function* groves(b, track, land, blocks, software) {
       yield
     }
   }
+  // Dark cypress windbreaks follow the contours of the outer slopes.
+  // Break long rows into irregular blocks of silver olives and holm oak.
+  for (let s = 342; s < 921; s += 4.8 + seed() * 2.3) {
+    for (const side of [-1, 1]) {
+      if (s > 820 && side < 0) continue
+      const p = track.sample(s, side * (12.2 + seed() * 1.4))
+      if (!crowded(p.x, p.z, 8) && inspect(p.x, p.z).d > 2.7) {
+        bush([p.x, ground(p.x, p.z) - 0.41, p.z], 1.7, 3.2 + seed() * 2.1, seed() < 0.52 ? 2 : 4, MID)
+      }
+      for (let j = 0; j < (software ? 4 : 6); j++) {
+        const q = track.sample(s + seed() * 4, side * (24 + j * 13 + 5 * sin(s / 29) + seed() * 3))
+        if (reserved(q.x, q.z, 4) || crowded(q.x, q.z, 11) || inspect(q.x, q.z).d < 11) continue
+        const root = [q.x, ground(q.x, q.z) - 0.85, q.z]
+        if (j === 2 && cos(s * 0.042) > -0.31) {
+          foliage(root, 1.77, 13 + seed() * 5, 3, 3, 0.72)
+        } else {
+          const h = 7 + seed() * 6
+          foliage(root, h * 0.55, h, j % 2 ? 2 : 0, 2, 0.66 + seed() * 0.25)
+        }
+      }
+    }
+    yield
+  }
+  // Taller sentinel trees on the outside of the crest interrupt the
+  // exposed ridge between the lower, more distant olive groves.
+  for (const s of [576, 585, 589, 601, 616, 631, 635]) {
+    const p = track.sample(s, 22 + 3 * sin(s * 0.23))
+    if (crowded(p.x, p.z, 9)) continue
+    const root = [p.x, ground(p.x, p.z) - 0.63, p.z]
+    cypress(root, 13 + 4.5 * sin(s * 0.34))
+    foliage(root, 4.66, 9.44, 2, 3, 0.8)
+  }
   for (let i = 0; i < (software ? 3500 : 5800); i++) {
     if (i % 105 === 0) yield
     const x = (rng() - 0.5) * 1770,
       z = (rng() - 0.5) * 1360
     if (reserved(x, z, 4) || inspect(x, z).d < 15 || crowded(x, z, 12)) continue
-    if (x < -316 && z < 10 && z > -321) continue
+    if (x < -316 && z < 10 && z > -321 && x > -690) continue
     const h = 4.5 + rng() * 13
     foliage([x, ground(x, z) - 0.62, z], h * 0.43, h, i % 3, 2, 0.85)
   }
@@ -545,7 +744,8 @@ export function* addDeltaSteps(group, track, software) {
   materials.roman = browser ? romanFabric() : materials.canvas
   if (browser) addAugustus(group, track, software)
   materials.sand = romanSand(group)
-  const b = batches(group, materials)
+  romanStone(group, materials, software)
+  const b = batches(group, materials, undefined, true)
   yield
   const land = yield* campagna(b, track, software)
   const tide = tiber(b, materials)
