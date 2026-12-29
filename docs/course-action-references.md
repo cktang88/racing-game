@@ -1,0 +1,108 @@
+# Course action through the chase camera
+
+Visual targets for the six circuits. Each source links to its Wikimedia Commons file page with author and licensing information. The small previews open on Wikimedia. These are comparison studies. Bellfort and Via Imperia stage fictional events.
+
+For each sequence, look at the approach, peak and exit in a continuous drive. At race speed the driver should see what set the action off, where it moved and what it left behind. Check again at phone size with opponents in frame. Keep the apex, next brake board and pickup silhouettes readable.
+
+## Costa Lido
+
+- [Overtopping at Vlissingen][10] ([preview][10p]) and [foam at Acre][12] ([preview][12p]). Two uneven lobes of spray tower over the wall. Keep the foot opaque and the crest ragged. After the spray falls, broken white foam should linger against the stone.
+- [Sandy Hook takeoff][14] ([preview][14p]) and [banking gull][13] ([preview][13p]). A gull leaves its feet dangling as its wings rise almost vertically. Stagger takeoff along the wall, then watch for crooked, nearly horizontal wings crossing above the car.
+
+## Nami Crossing
+
+- [Sydney Harbour Bridge][16] ([preview][16p]) and [harbour skyline][18] ([preview][18p]). Small angled fans trace the bridge arch. Higher shells hang farther apart, with a dark gap over the water. Check for light caught by the drifting smoke and a broken reflection below.
+- [Steel mill interior][19] ([preview][19p]) and [furnace pour][20] ([preview][20p]). A very small white core lights much larger areas of steel and haze in amber. Keep a visible source above the falling sparks, dark beams crossing in front and a warm patch of light below.
+
+## Caldera Run
+
+- [Honkanummi rubble][30] ([preview][30p]) and [road cut][31] ([preview][31p]). The pile has scattered blocks poking through a low moving cloud of pale dust. From the road, keep enough of the continuous quarry face visible to judge the scale of the break.
+- [Kīlauea lava fountain][33] ([preview][33p]). The narrow orange column fans into a much wider, darker top. Let isolated arcs fall across the smoke and keep the base bright through the haze.
+
+## Spire Pass
+
+- [Soaring California condor][36] ([preview][36p]). Long fingered wingtips and white underwing triangles read even in silhouette against the rock. A shallow bank across the cliff gives the viewer a long look at the wingspan.
+- [Zion–Mount Carmel Highway rockfall][39] ([preview][39p]). Fresh pale breaks stand out against weathered red rock. Use a few large angular blocks, a trail of smaller material and dust low on the shoulder after the fall.
+- [Big Sur coast][45] ([preview][45p]). Dark underwater shelves and turquoise shallows separate the headland from open water. Concentrate spray on the exposed points of rock, leaving calm water between them.
+
+## Via Imperia
+
+- [Starling flock][21] ([preview][21p]). The silhouette has a dense, off-centre knot and a loose, porous tail. Preserve the change in density as the flock folds over the road.
+- [Pont du Gard][42] ([preview][42p]) and [Takato spillway][46] ([preview][46p]). Repeating arches give the aqueduct its scale. The modern spillway shows how parallel sheets of water pull apart at the lip and merge into a pale spray cloud below.
+- [Red rose][40] ([preview][40p]) and [Alma-Tadema’s banquet painting][41] ([preview][41p]). Look for deep red in folds and a narrow bright rim on turned petals. The painting suggests a dense cascade opening into a few drifting shapes for the arena. It depicts a banquet and provides no evidence of petals at chariot races.
+
+## Bellfort Vale
+
+- [Castelnaud trebuchet][6] ([preview][6p]) and [Corfe gatehouse][0] ([preview][0p]). The long throwing arm extends well beyond the braced frame. See the arm swing above the camp, then follow a single stone crossing the clear arch.
+- [Corfe ruins][1] ([preview][1p]) and [Henninger chimney collapse sequence][8] ([preview][8p]). Broken masonry retains courses of bonded stone with irregular torn edges. In the sequence, fine fragments spread around larger tilting sections while dust gathers near the ground. Look back at the breach after the cloud thins. The changed skyline should still identify the impact site.
+
+See also [tree and masonry close-ups](field-judge.md) and [Bellfort’s historical references](bellfort.md).
+
+[10]: https://commons.wikimedia.org/wiki/File:OvertoppingVlissingen.jpg
+[10p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/OvertoppingVlissingen.jpg/250px-OvertoppingVlissingen.jpg
+
+[12]: https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_13555_Acre_seawall.jpg
+[12p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/PikiWiki_Israel_13555_Acre_seawall.jpg/250px-PikiWiki_Israel_13555_Acre_seawall.jpg
+
+[14]: https://commons.wikimedia.org/wiki/File:Seagull_taking_off_the_Sandy_Hook_shore.jpg
+[14p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Seagull_taking_off_the_Sandy_Hook_shore.jpg/120px-Seagull_taking_off_the_Sandy_Hook_shore.jpg
+
+[13]: https://commons.wikimedia.org/wiki/File:Armenian_Gull_Juvenile_in_flight%2C_Sevan_lake.jpg
+[13p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Armenian_Gull_Juvenile_in_flight%2C_Sevan_lake.jpg/250px-Armenian_Gull_Juvenile_in_flight%2C_Sevan_lake.jpg
+
+[16]: https://commons.wikimedia.org/wiki/File:New_Year%27s_Eve_on_Sydney_Harbour.jpg
+[16p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/New_Year%27s_Eve_on_Sydney_Harbour.jpg/330px-New_Year%27s_Eve_on_Sydney_Harbour.jpg
+
+[18]: https://commons.wikimedia.org/wiki/File:Sydney_New_Years_Eve_fireworks_2015.jpg
+[18p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Sydney_New_Years_Eve_fireworks_2015.jpg/250px-Sydney_New_Years_Eve_fireworks_2015.jpg
+
+[19]: https://commons.wikimedia.org/wiki/File:SteelMill_interior.jpg
+[19p]: https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/SteelMill_interior.jpg/330px-SteelMill_interior.jpg
+
+[20]: https://commons.wikimedia.org/wiki/File:White-hot_steel_pours_like_water_from_a_35-ton_electric_furnace%2C_Allegheny_Ludlum_Steel_cropped.jpg
+[20p]: https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/White-hot_steel_pours_like_water_from_a_35-ton_electric_furnace%2C_Allegheny_Ludlum_Steel_cropped.jpg/250px-White-hot_steel_pours_like_water_from_a_35-ton_electric_furnace%2C_Allegheny_Ludlum_Steel_cropped.jpg
+
+[30]: https://commons.wikimedia.org/wiki/File:Blasting_honkanummi_4-6.jpg
+[30p]: https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Blasting_honkanummi_4-6.jpg/250px-Blasting_honkanummi_4-6.jpg
+
+[31]: https://commons.wikimedia.org/wiki/File:CO_27_I70_FHWA_1967_422.jpg
+[31p]: https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/CO_27_I70_FHWA_1967_422.jpg/250px-CO_27_I70_FHWA_1967_422.jpg
+
+[33]: https://commons.wikimedia.org/wiki/File:Lava_fountain_at_Kilauea.jpg
+[33p]: https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Lava_fountain_at_Kilauea.jpg/250px-Lava_fountain_at_Kilauea.jpg
+
+[36]: https://commons.wikimedia.org/wiki/File:Condor_in_flight.JPG
+[36p]: https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Condor_in_flight.JPG/250px-Condor_in_flight.JPG
+
+[39]: https://commons.wikimedia.org/wiki/File:Rockfall_on_the_Zion-Mount_Carmel_Highway_%285895397668%29.jpg
+[39p]: https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Rockfall_on_the_Zion-Mount_Carmel_Highway_%285895397668%29.jpg/250px-Rockfall_on_the_Zion-Mount_Carmel_Highway_%285895397668%29.jpg
+
+[45]: https://commons.wikimedia.org/wiki/File:Big_sur_ocean_coastlines.jpg
+[45p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Big_sur_ocean_coastlines.jpg/250px-Big_sur_ocean_coastlines.jpg
+
+[21]: https://commons.wikimedia.org/wiki/File:The_flock_of_starlings_acting_as_a_swarm._-_geograph.org.uk_-_124593.jpg
+[21p]: https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/The_flock_of_starlings_acting_as_a_swarm._-_geograph.org.uk_-_124593.jpg/250px-The_flock_of_starlings_acting_as_a_swarm._-_geograph.org.uk_-_124593.jpg
+
+[42]: https://commons.wikimedia.org/wiki/File:Pont_du_Gard_BLS.jpg
+[42p]: https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/Pont_du_Gard_BLS.jpg/330px-Pont_du_Gard_BLS.jpg
+
+[46]: https://commons.wikimedia.org/wiki/File:Takato_Dam.jpg
+[46p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Takato_Dam.jpg/250px-Takato_Dam.jpg
+
+[40]: https://commons.wikimedia.org/wiki/File:Rosa_Precious_platinum.jpg
+[40p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Rosa_Precious_platinum.jpg/250px-Rosa_Precious_platinum.jpg
+
+[41]: https://commons.wikimedia.org/wiki/File:The_Roses_of_Heliogabalus.jpg
+[41p]: https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/The_Roses_of_Heliogabalus.jpg/500px-The_Roses_of_Heliogabalus.jpg
+
+[6]: https://commons.wikimedia.org/wiki/File:Trebuchet_Castelnaud.jpg
+[6p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Trebuchet_Castelnaud.jpg/250px-Trebuchet_Castelnaud.jpg
+
+[0]: https://commons.wikimedia.org/wiki/File:Corfe_Castle_Gatetower_and_Bridge.jpg
+[0p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Corfe_Castle_Gatetower_and_Bridge.jpg/250px-Corfe_Castle_Gatetower_and_Bridge.jpg
+
+[1]: https://commons.wikimedia.org/wiki/File:Corfe_Castle_Ruins%2C_Dorset_-_geograph.org.uk_-_1492352.jpg
+[1p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Corfe_Castle_Ruins%2C_Dorset_-_geograph.org.uk_-_1492352.jpg/250px-Corfe_Castle_Ruins%2C_Dorset_-_geograph.org.uk_-_1492352.jpg
+
+[8]: https://commons.wikimedia.org/wiki/File:Blasting_of_a_chimney_at_the_former_Henninger_Brewery_in_Frankfurt_am_Main%2C_Germany.jpg
+[8p]: https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Blasting_of_a_chimney_at_the_former_Henninger_Brewery_in_Frankfurt_am_Main%2C_Germany.jpg/960px-Blasting_of_a_chimney_at_the_former_Henninger_Brewery_in_Frankfurt_am_Main%2C_Germany.jpg
