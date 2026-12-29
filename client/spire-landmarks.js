@@ -1,0 +1,343 @@
+import * as T from 'three'
+import { batches, frame, randomSource, tau } from './lido-batch.js'
+import { courseTextures } from './textures.js'
+import { SPIRE_SUN } from './daylight.js'
+import { leafEdges } from './leaf-edges.js'
+
+const { sin, cos, max, min } = Math
+const iron = 0x283438,
+  ivory = 0xffedd7,
+  orange = 0xd34f26,
+  brass = 0xedb457
+const both = [-1, 1]
+
+function timberline(b, ground, tree, rng, software) {
+  const { x, z, y } = tree
+  const foot = ground(x, z) - 3
+  const h = max(37, y - foot + 19) + rng() * 20
+  const r = 1.06 + rng() * 1.17
+  const bend = rng() * 2 - 1
+  const rows = []
+  const n = software ? 10 : 16
+  for (const [rise, width, ao] of [
+    [0, 1.53, 0.34],
+    [0.14, 1, 1],
+    [0.46, 0.78, 0.93],
+    [0.75, 0.5, 0.68],
+    [0.97, 0.07, 0.4]
+  ]) {
+    const row = []
+    for (let i = 0; i <= n; i++) {
+      const a = (tau * i) / n
+      const radius = r * width * (1 + 0.12 * sin(a * 5 + z) + 0.04 * cos(3 * a + rise))
+      row.push([
+        x + sin(a) * radius + bend * rise,
+        foot + rise * h,
+        z + cos(a) * radius,
+        (i * 3) / n,
+        (rise * h) / 7,
+        ao * (0.81 + 0.18 * cos(a * 5 + z))
+      ])
+    }
+    rows.push(row)
+  }
+  b.sheet(rows, 0xffd2a6, 'bark')
+  // Independent whorls fan outward above a clear bole. The half-atlas
+  // contains a complete branch fan, so the centre line stays on the trunk.
+  const count = 15
+  for (let j = 0; j < count; j++) {
+    const a = j * 2.39996 + x
+    const t = j / count
+    const top = foot + h * (0.62 + 0.38 * t)
+    const width = (5.4 + rng() * 4) * (1 - 0.39 * t)
+    const reach = 2.7 + width * 0.89
+    const c = cos(a),
+      s = sin(a)
+    const u = Math.floor(rng() * 4) * 0.25
+    if (software && j % 3 === 1) continue
+    const f = (dx, dy, dz) => [x + bend * (0.62 + 0.38 * t) + dx * c - dz * s, top + dy, z + dx * s + dz * c]
+    const low = f(width, -reach, 1.7)
+    b.face(
+      [f(0, -reach, 0), low, f(width, 0, 1.7), f(0, 0, 0)],
+      0xd3e8cb,
+      'leaf',
+      [u + 0.125, 0.19, u + 0.249, 0.998],
+      0.55 + t * 0.42,
+      1.22
+    )
+    if (j < 4)
+      b.beam(
+        f(0, -reach * 0.78, 0),
+        f(width * 0.75, -reach * 0.8, 1.35),
+        0.32,
+        0.05,
+        0xfac592,
+        5,
+        'bark',
+        135
+      )
+  }
+}
+
+function hut(b, f, yaw, w, d, h, colour) {
+  const box = (x, y, z, width, height, depth, col, mat) =>
+    b.box(f(x, y, z), width, height, depth, col, yaw, mat)
+  box(0, h / 2 - 2, 0, w, h + 4, d, colour, 'walls')
+  box(0, 0.3, 0, w + 0.3, 0.6, d + 0.3, 0x77604c)
+  const ridge = h + d * 0.24
+  for (const s of both) {
+    const z = d * 0.5 * s
+    const q = w * 0.5 + 0.45
+    b.face(
+      [f(-q, h - 0.2, z + s * 0.46), f(q, h - 0.2, z + s * 0.46), f(q, ridge, 0), f(-q, ridge, 0)],
+      orange,
+      'roof'
+    )
+    b.face([f(w * 0.5 * s, h, z), f(w * 0.5 * s, h, -z), f(w * 0.5 * s, ridge, 0)], colour, 'walls')
+    box(0, h - 0.25, z + s * 0.45, w + 0.96, 0.21, 0.15, iron)
+    for (let x = -q; x <= q; x += 0.79)
+      b.beam(f(x, h - 0.2, z + s * 0.46), f(x, ridge, 0), 0.052, 0.052, 0x6b372b, 4, 'trim', 150)
+    const bays = Math.floor(w / 2.65)
+    for (let i = 0; i < bays; i++) {
+      const x = w * ((i + 0.5) / bays - 0.5)
+      box(x, h * 0.52, z, 1.39, 2.15, 0.22, ivory)
+      box(x, h * 0.52, z + 0.13 * s, 1.16, 1.92, 0.075, 0x477282, 'glass')
+      box(x, h * 0.52, z + 0.18 * s, 0.058, 2, 0.07, ivory)
+      box(x, h * 0.52, z + 0.18 * s, 1.23, 0.076, 0.07, ivory)
+      box(x, h * 0.52 - 1.12, z + 0.19 * s, 1.55, 0.18, 0.48, iron)
+    }
+  }
+  for (const side of both) {
+    const x = (w / 2) * side
+    for (const s of both) {
+      b.beam(
+        f(x + 0.4 * side, h - 0.2, (d / 2 + 0.45) * s),
+        f(x + 0.4 * side, ridge, 0),
+        0.112,
+        0.112,
+        ivory,
+        5
+      )
+      box(x, h * 0.5, d * 0.49 * s, 0.3, h, 0.31, 0x714235)
+    }
+    box(x, h - 0.21, 0, 0.41, 0.25, d + 0.85, 0x704c37)
+    box(x, h + 0.19, 0, 0.33, 0.76, d * 0.15, iron)
+    for (let i = -2; i <= 2; i++) box(x + 0.15 * side, h + 0.13 * i + 0.21, 0, 0.128, 0.045, d * 0.154, ivory)
+    if (w > 12) {
+      box(x, 2.9, 0, 0.32, 5.8, 4.3, 0x523c36)
+      box(x + side * 0.23, 5.97, 0, 0.8, 0.29, 4.84, 0x413d35)
+      for (let j = -4; j <= 4; j++) box(x + side * 0.17, 2.88, j * 0.49, 0.1, 5.68, 0.12, 0x6d533c)
+      for (const s of both)
+        b.beam(f(x + side * 0.21, 5.61, 1.99 * s), f(x + side * 0.21, 0.25, 0), 0.131, 0.131, 0x997350, 5)
+    }
+  }
+  box(0, ridge, 0, w + 1, 0.23, 0.29, iron)
+  box(w * 0.31, ridge - 0.2, 0.68, 0.92, 3, 0.9, 0xb57952)
+  box(w * 0.31, ridge + 1.23, 0.68, 1.15, 0.31, 1.11, iron)
+}
+
+function lightStation(b, track, ground) {
+  const p = track.sample(3240, 35)
+  const yaw = p.heading - Math.PI / 2
+  const f = frame([p.x, ground(p.x, p.z) + 0.38, p.z], yaw)
+  const polar = (a, y, r) => f(r * sin(a), y, r * cos(a))
+  const ring = (y, r, col, rise = 0.12, top = r, kind = 'trim') => {
+    const rows = [
+      [y, r, 0.61],
+      [y + rise, top, 1]
+    ].map(([level, radius, ao]) =>
+      Array.from({ length: 33 }, (_, i) => [
+        ...polar((tau * i) / 32, level, radius),
+        i * 0.32,
+        level * 0.21,
+        ao
+      ])
+    )
+    b.sheet(rows, col, kind)
+  }
+  // Lamp service room, keeper quarters and retaining wall.
+  hut(b, (x, y, z) => f(x + 9, y, z), yaw, 10, 6, 4, ivory)
+  hut(b, (x, y, z) => f(x - 8, y, z + 5), yaw, 8, 5, 3.45, 0xe5c8a3)
+  ring(-8, 17, 0xb2afa5, 8, 15, 'walls')
+  ring(0, 15, 0xa5a589, 0.1, 0, 'walls')
+  ring(-1, 4.6, 0x5b5649, 2.42, 4.6)
+  ring(1.42, 4.35, ivory, 23.6, 2.44, 'walls')
+  ring(1.42, 4.67, ivory, 0.38, 4.28)
+  for (let i = 0; i < 5; i++) {
+    const y = i * 4.43 + 3,
+      a = 0.22 + i * 1.93
+    const radius = 4.35 - (y - 1.42) * 0.081
+    const angle = yaw - a
+    b.box(polar(a, y, radius), 1.13, 2.28, 0.43, 0x8d7970, angle)
+    b.box(polar(a, y, radius + 0.22), 0.88, 1.93, 0.1, 0x355464, angle, 'glass')
+    b.box(polar(a, y - 1.22, radius + 0.15), 1.37, 0.19, 0.59, ivory, angle)
+    b.box(polar(a, y, radius + 0.29), 0.92, 0.09, 0.12, ivory, angle)
+  }
+  ring(24.75, 2.6, iron, 1.5, 3.98)
+  ring(26.23, 4.06, iron, 0.35)
+  ring(26.56, 4, iron, 0.1, 0)
+  ring(26.57, 2.45, iron, 2.72)
+  ring(29.28, 2.8, 0x62574b, 0.32)
+  ring(29.6, 2.8, iron, 0.04, 0)
+  ring(29.65, 1.8, 0xffbc55, 2.6, 1.62, 'lamp')
+  for (let i = 0; i < 24; i++) {
+    const a = (tau * i) / 24,
+      next = a + tau / 24
+    const wire = (y, r) => b.beam(polar(a, y, r), polar(next, y, r), 0.057, 0.057, iron, 5)
+    for (const y of [27.12, 27.82]) wire(y, 3.83)
+    b.beam(polar(a, 26.43, 3.83), polar(a, 27.82, 3.83), 0.058, 0.058, iron, 5)
+    if (i % 2) continue
+    b.beam(polar(a, 29.48, 2.3), polar(a, 32.54, 2.3), 0.095, 0.095, iron)
+    b.beam(polar(a, 24.61, 2.44), polar(a, 26.3, 3.91), 0.15, 0.15, iron)
+    b.beam(polar(a, 32.59, 2.72), f(0, 34.42), 0.052, 0.052, 0xfb955d)
+  }
+  ring(31.04, 2.34, iron)
+  ring(32.32, 2.77, iron, 0.29)
+  ring(32.59, 2.79, orange, 1.86, 0.19)
+  ring(34.44, 0.37, brass, 0.6, 0.25)
+  ring(35, 0.1, iron, 1.65, 0.02)
+}
+
+function* mine(b, track, ground) {
+  const p = track.sample(3775, 30)
+  const yaw = p.heading - Math.PI / 2
+  const f = frame([p.x, p.y + 1, p.z], yaw)
+  const brace = (a, c, width, col = 0xbb5a39) => b.beam(f(...a), f(...c), width, width, col, 5)
+  function footing(x, y, z, r) {
+    const pt = f(x, 0, z)
+    const bottom = min(y - 0.5, ground(pt[0], pt[2]) - p.y - 3)
+    b.box(f(x, (y + bottom) / 2, z), r, y - bottom + 0.41, r, 0x987453, yaw, 'walls')
+  }
+  for (const s of both) {
+    for (const t of both) {
+      const base = f(s * 6, 0, t * 5)
+      const foot = min(-0.4, ground(base[0], base[2]) - 3 - p.y - 1)
+      b.box(f(s * 6, foot / 2, t * 5), 2.11, -foot + 1, 2.22, 0xa39b8b, yaw, 'walls')
+      brace([s * 6, 0, t * 5], [s * 3, 26, t * 2.4], 0.49)
+      for (let j = 0; j < 5; j++) {
+        const a = 6 - 0.6 * j,
+          z = 5 - 0.52 * j,
+          h = j * 5.2
+        brace([s * a, h, t * z], [-s * (a - 0.6), h + 5.2, t * (z - 0.52)], 0.168)
+        brace([s * a, h, t * z], [s * (a - 0.6), h + 5.2, -t * (z - 0.52)], 0.168)
+        if (s === 1 && t === 1) b.box(f(0, h, 0), a * 2 + 0.8, 0.36, z * 2 + 0.9, iron, yaw)
+      }
+    }
+    footing(-19, -7, 6 * s, 2)
+    brace([-3, 25, 2.4 * s], [-19, -7, 6 * s], 0.55)
+    brace([3, 26, s * 2.4], [3, 31, s * 2.4], 0.33)
+    brace([-3, 26, s * 2.4], [-3, 31, s * 2.4], 0.33)
+    brace([-3.4, 30.8, s * 2.4], [3.4, 30.8, s * 2.4], 0.41)
+  }
+  yield
+  function pulley(x, y, z, r) {
+    const point = (a, d) => [x + cos(a) * r, y + sin(a) * r, z + d]
+    for (let i = 0; i < 36; i++) {
+      const a = (tau * i) / 36
+      for (const s of both) brace(point(a, s * 0.28), point(a + tau / 36, s * 0.28), 0.215, 0x823e26)
+      if (i % 2 === 0) brace([x, y, z], point(a, 0), 0.138, 0xb87142)
+      if (i % 2) brace(point(a, -0.34), point(a, 0.34), 0.15, iron)
+    }
+    brace([x, y, z - 1], [x, y, z + 1], r * 0.125, iron)
+  }
+  pulley(0, 29, 0, 3.96)
+  brace([0, 29, -3.61], [0, 29, 3.61], 0.33, brass)
+  brace([-2.2, 32.23, 0], [-42, 4, 0], 0.117, iron)
+  brace([3.96, 29, 0], [3.96, 1, 0], 0.108, iron)
+  yield
+  // Broken-down tailings wheel on the approach, grounded in the ravine.
+  const mill = f(-28, 0, -6)
+  const h = max(-4, ground(mill[0], mill[2]) - p.y - 1)
+  pulley(-28, h + 8.7, -6, 8.32)
+  for (const s of both)
+    for (const t of both) {
+      footing(-28 + t * 4, h - 2, -6 + s, 1.8)
+      brace([-28, h + 8.7, -6 + s], [-28 + t * 4, h - 2, -6 + s], 0.49, 0x624b38)
+    }
+  brace([-28, h + 8.7, -7.8], [-28, h + 8.7, -4.2], 0.36, brass)
+  hut(b, (x, y, z) => f(x - 44, y, z), yaw, 17, 10, 7, 0xd5a06a)
+  hut(b, (x, y, z) => f(x + 20, y, z), yaw, 21, 10, 9, 0xdfb699)
+  for (const [x, w] of [
+    [-44, 17],
+    [20, 21]
+  ])
+    b.box(f(x, -25, 0), w - 0.15, 49.96, 9.85, 0x987452, yaw, 'walls')
+  for (let x = 9; x <= 34; x += 5) {
+    for (const s of both) {
+      footing(x, -6, s * 2, 1.27)
+      brace([x, -6, s * 2], [x, 21 - x * 0.49, s * 2], 0.28)
+    }
+    brace([x, 21 - x * 0.49, -2], [x, 21 - x * 0.49, 2], 0.33)
+  }
+  for (const s of both) brace([1, 20.51, s * 2], [34, 4.34, s * 2], 0.7)
+}
+
+export function* addLandmarkSteps(group, track, software) {
+  const ground = group.userData.spireGround
+  const loader = courseTextures(group)
+  const map = (path, colour = true) => {
+    const tex = loader.load('/' + path + '.webp')
+    tex.wrapS = tex.wrapT = T.RepeatWrapping
+    if (colour) tex.colorSpace = T.SRGBColorSpace
+    tex.anisotropy = 4
+    return tex
+  }
+  const common = { vertexColors: true, side: T.DoubleSide }
+  const stone = map('vale/limestone')
+  const b = batches(
+    group,
+    {
+      trim: new T.MeshStandardMaterial({ ...common, roughness: 0.62, metalness: 0.23 }),
+      walls: new T.MeshStandardMaterial({ ...common, map: stone, roughness: 0.89 }),
+      roof: new T.MeshStandardMaterial({ ...common, map: map('caldera/siding'), roughness: 0.73 }),
+      glass: new T.MeshStandardMaterial({ ...common, roughness: 0.24, metalness: 0.59 }),
+      lamp: new T.MeshBasicMaterial({ ...common, color: new T.Color(3, 2.3, 1.8) }),
+      bark: new T.MeshStandardMaterial({
+        ...common,
+        map: map('spire/redwood'),
+        normalMap: software ? null : map('spire/redwood-n', false),
+        roughness: 0.94
+      }),
+      leaf: leafEdges(
+        new T.MeshBasicMaterial({
+          ...common,
+          map: group.getObjectByName('Spire · subalpine firs')?.material.map || map('spire/firs'),
+          alphaTest: 0.35
+        })
+      ),
+      surf: { map: { offset: {} } },
+      shade: new T.MeshBasicMaterial({
+        ...common,
+        map: map('lido/canopy', false),
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        forceSinglePass: true,
+        color: 0x292329
+      })
+    },
+    SPIRE_SUN
+  )
+  lightStation(b, track, ground)
+  yield
+  yield* mine(b, track, ground)
+  const rng = randomSource(92413)
+  for (const [lo, hi] of [
+    [268, 510],
+    [545, 840],
+    [2740, 3060]
+  ]) {
+    for (let s = lo; s < hi; s += 6 + rng() * 9) {
+      for (const side of both) {
+        if ((side > 0 && s > 2450) || rng() < 0.17) continue
+        const x = track.edge(s, side) + 6 + rng() * 10 + (side > 0 && track.branch(s) ? 23 : 0)
+        const p = track.sample(s, side * x)
+        if (ground(p.x, p.z) < 1.2 || ground(p.x, p.z) > p.y + 10) continue
+        timberline(b, ground, p, rng, software)
+      }
+      yield
+    }
+  }
+  return yield* b.finishSteps(track)
+}

@@ -5,16 +5,14 @@ const { min, max, floor, ceil, hypot } = Math
 const width = 1536,
   height = 640,
   scale = 1.25
-const [sx, sy, sz] = LIDO_SUN
-const horizontal = hypot(sx, sz)
-const x = sx / horizontal,
-  z = sz / horizontal,
-  slope = sy / horizontal
-
 // Coarse orthographic depth bake. The sun and scenery are fixed so the
 // field is needed only while building vertex colours. Coordinates are
 // measured from the saddle between both headlands, in metres except U and V.
-export function sunlight() {
+export function sunlight([sx, sy, sz] = LIDO_SUN) {
+  const horizontal = hypot(sx, sz)
+  const x = sx / horizontal,
+    z = sz / horizontal,
+    slope = sy / horizontal
   const depth = new Float32Array(width * height).fill(-Infinity)
   const U = (px, pz) => width * 0.5 + ((pz - 41) * x - px * z) * scale
   const D = (px, pz) => px * x + (pz - 41) * z

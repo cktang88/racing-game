@@ -214,7 +214,7 @@ function sectors(mesh, kind) {
   return indexCells(mesh, ends, 0.08 + (material.displacementMap ? Math.abs(material.displacementScale) : 0))
 }
 
-export function batches(group, materials) {
+export function batches(group, materials, sun) {
   const tiles = new Map(),
     palette = new Map()
   const meshes = [],
@@ -250,7 +250,7 @@ export function batches(group, materials) {
 
   function* finishSteps(track) {
     {
-      const light = sunlight()
+      const light = sunlight(sun)
       const casters = new Set(['walls', 'masonry', 'ashlar', 'canvas', 'roof', 'crag', 'fault', 'grass'])
       const receivers = new Set([...casters, 'trim', 'bark', 'leaf'])
       let n = 0
