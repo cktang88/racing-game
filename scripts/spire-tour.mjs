@@ -1,10 +1,13 @@
 // OUT=/tmp/spire-before node scripts/spire-tour.mjs [stations in metres]
 // HD=1 for 1600 × 900 detail crops.
+// SIEGE_DETAIL=1 on vale uses inspection lenses at 1035 and 1071 m.
+// SIEGE_BASELINE=1 restores only the two launch and breach modules from c1fb021.
 // SHADOW=road or SHADOW=contact to compare lightweight car shadows.
 // TRACK=delta OUT=/tmp/delta-after node scripts/spire-tour.mjs
 // TRACK=vale OUT=/tmp/siege node scripts/spire-tour.mjs 820 945 1080
 // Render the same centre-line chase shots at 40 m/s, including the full WebGL
 // film and shadows. A fixed race pose avoids driver changes moving the camera.
+import { execFileSync } from 'node:child_process'
 import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { previewServer } from './render-server.mjs'
@@ -27,7 +30,9 @@ const server = previewServer()
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const out = process.env.OUT || '/tmp/' + id + '-tour'
 await mkdir(out, { recursive: true })
-const sources = ['spire', 'delta', 'vale'].includes(id) ? 'racing/tour/' + id + '-sources.md' : 'photo-review.md'
+const sources = ['spire', 'delta', 'vale'].includes(id)
+  ? 'racing/tour/' + id + '-sources.md'
+  : 'photo-review.md'
 await copyFile(new URL('../docs/' + sources, import.meta.url), out + '/references.md')
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
@@ -41,9 +46,17 @@ try {
   page.on('console', m => {
     if (m.type() === 'error') errors.push(m.text())
   })
+  if (id === 'vale' && process.env.SIEGE_BASELINE === '1') {
+    for (const name of ['breach', 'vale-siege']) {
+      const body = execFileSync('git', ['show', 'c1fb021:client/' + name + '.js'])
+      await page.route('**/client/' + name + '.js', route =>
+        route.fulfill({ contentType: 'application/javascript', body })
+      )
+    }
+  }
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.evaluate(
-    async ({ id, stations, hd, shadow }) => {
+    async ({ id, stations, hd, shadow, siege }) => {
       const { createFilm } = await import('/client/film.js')
       const { lens } = await import('/client/lens.js')
       const { carSun } = await import('/client/car-sun.js')
@@ -123,6 +136,7 @@ try {
         focus = new T.Vector3(),
         rig = chaseCamera(camera, focus)
 
+      const wall = siege && (await import('/client/breach.js')).siegePanels(track)[1]
       const sheet = document.createElement('canvas')
       const cols = Math.min(stations.length, 3)
       sheet.width = cols * 480
@@ -148,6 +162,26 @@ try {
         const t = stage.tick(race, 5 * DT)
         rig.reset()
         rig.aim(track, me, DT, race.time, 1000, false, 'chase')
+        const detail = siege && (me.s === 1035 || me.s === 1071)
+        if (detail) {
+          // A fixed broadside inspection lens, locked to the original
+          // trajectory so even a change to the shell radius is visible.
+          const u = me.s === 1035 ? 25 / 70 : 0
+          const target = wall.center
+            .clone()
+            .addScaledVector(wall.axis, -53 * u)
+            .addScaledVector(wall.inward, 77 * u)
+          target.y += wall.height - 2.4 + 4 * u + 16 * u * (1 - u)
+          camera.position
+            .copy(target)
+            .addScaledVector(wall.axis, u ? 6.8 : -3)
+            .addScaledVector(wall.inward, u ? 3.1 : 13)
+          camera.position.y += u ? 1.2 : 3
+          if (u) target.addScaledVector(wall.inward, 1.8)
+          camera.lookAt(target)
+          camera.fov = u ? 43 : 40
+          camera.updateProjectionMatrix()
+        }
         camera.updateMatrixWorld()
         alignToRoad(model, me, track.sample(me.s, me.x, me.route), track, 5 * DT)
         model.userData.update(5 * DT, me.v, me.steer, me.boosting, false)
@@ -162,13 +196,13 @@ try {
 
         paint.update(model, me.s)
         if (shadow === 'road') projectSun(track, [model], [me], false, paint.exposure)
-        optics.update(camera, sun, model, track, me, false, [model], race, rig)
+        optics.update(camera, sun, model, track, me, !!detail, [model], race, rig)
         optics.focusDevices(bays, camera)
         film(scene, camera, optics, 1)
         const x = (i % cols) * 480,
           y = Math.floor(i / cols) * 296
         ctx.drawImage(r.domElement, x, y, 480, 270)
-        ctx.fillText(me.s + ' m', x + 8, y + 288)
+        ctx.fillText(me.s + ' m' + (detail ? ' (inspection)' : ''), x + 8, y + 288)
         return [
           r.domElement.toDataURL('image/jpeg', hd ? 0.99 : 0.95).split(',')[1],
           r.info.render.calls,
@@ -177,7 +211,13 @@ try {
       }
       window.sheet = () => sheet.toDataURL('image/jpeg', 0.94).split(',')[1]
     },
-    { id, stations, hd: process.env.HD === '1', shadow: process.env.SHADOW }
+    {
+      id,
+      stations,
+      hd: process.env.HD === '1',
+      shadow: process.env.SHADOW,
+      siege: id === 'vale' && process.env.SIEGE_DETAIL === '1'
+    }
   )
   for (const [i, s] of stations.entries()) {
     const [data, calls, tris] = await page.evaluate(i => window.shot(i), i)
