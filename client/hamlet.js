@@ -350,6 +350,38 @@ function market(b, f, yaw, x, z, color) {
   }
 }
 
+// Keep the iron straps on the timber as the shutter swings away from
+// the wall. Narrow joins in the paint and a sun-faded top catch raking light.
+function shutter(b, hinge, yaw, sign, colour, w, h) {
+  const age = sin(hinge[0] * 1.7 + hinge[1] + hinge[2] * 2.1)
+  const angle = age < -0.82 ? 2.54 - 0.56 * age : 0.26 + (0.8 + age) * 0.45
+  const f = frame(hinge, yaw + sign * angle)
+  const panel = (a, c, y, top, d, color, bottom, light) =>
+    b.face(
+      [f(a, y, d), f(c, y, d), f(c, top, d), f(a, top, d)],
+      color, 'trim', null, bottom, light, MID
+    )
+  const width = w * sign
+  const front = angle > PI / 2 ? -1 : 1
+  // Retain the reverse face on leaves turned almost edge-on.
+  panel(0, width, 0, h, 0, timber, 0.38, 0.73)
+  for (let i = 0; i < 3; i++) {
+    const light = 0.72 + 0.16 * sin(age * 7 + i * 2.35)
+    panel(width * i / 3, width * (i + 0.95) / 3, 0, h, front * 0.034, colour, light * 0.38, light)
+  }
+  b.face(
+    [f(width, 0), f(width, 0, front * 0.034), f(width, h, front * 0.034), f(width, h)],
+    colour, 'trim', null, 0.19, 0.56, MID
+  )
+  for (const v of [0.18, 0.83]) panel(0, width * 0.93, h * v, h * v + 0.064, front * 0.051, iron, 0.45, 1)
+}
+
+// Window reveals hide the back, top and edges. Only the exposed pane
+// needs a reflective face and a low gradient from the shaded street.
+function pane(f, x, y, z, r, h) {
+  return [f(x - r, y, z), f(x + r, y, z), f(x + r, y + h, z), f(x - r, y + h, z)]
+}
+
 function house(b, p, side, random, farm, shop) {
   const vary = randomSource(1103 + Math.abs(Math.floor(p.x * 151 + p.z * 811)))
   const yaw = p.heading + (side * PI) / 2 + (vary() - 0.5) * 0.14,
@@ -404,10 +436,16 @@ function house(b, p, side, random, farm, shop) {
         continue
       }
       const outward = (i % 2 ? width : depth) / 2
+      const stations = i === 2 || bottom < -1 ? 2 : 4
       const strip = (level, light) =>
-        [-1, 1].map(sign => {
-          const x = (sign * length) / 2
-          return [...g(x, level, outward), origin + x / pitch, level / pitch, light]
+        Array.from({ length: stations + 1 }, (_, k) => {
+          const x = (k / stations - 0.5) * length
+          // Differentiate the washed corners, patches of fresh lime and
+          // the dark streaks below each projecting wooden floor.
+          const wash = sin(origin + 2.29 * k + i) * cos(0.31 * level + k)
+          const damp = level < 4 ? 0.29 : 0.19
+          const q = light * (0.92 + damp * wash) * (k === 0 || k === stations ? 0.68 : 1)
+          return [...g(x, level, outward), origin + x / pitch, level / pitch, q]
         })
       b.sheet([strip(bottom, r0), strip(top, r1)], colour, finish)
     }
@@ -475,19 +513,22 @@ function house(b, p, side, random, farm, shop) {
       }
     }
     for (const bay of [-1, 1]) {
-      const u = bay * 1.96
+      const u = bay * (1.79 + 0.25 * style)
       if (!farm) {
-        b.box(end(u, 5.52), 1.12, 1.72, 0.11, 0xa7b0b3, endYaw, 'glass', 0, 0.21)
-        b.box(end(u, 4.62, 0.12), 1.46, 0.18, 0.27, ivory, endYaw)
-        const shutter = u + (u > 0 ? 0.84 : -0.84)
-        b.box(end(shutter, 5.52, 0.09), 0.55, 1.74, 0.15, shade, endYaw, 'trim', MID)
-        for (const h of [4.93, 6.15])
-          b.box(end(shutter, h, 0.19), 0.55, 0.069, 0.07, iron, endYaw, 'trim', MID)
-        b.box(end(u, 6.48, 0.06), 1.43, 0.16, 0.2, ivory, endYaw, 'trim', MID)
-        b.box(end(u, 5.52, 0.08), 0.064, 1.72, 0.1, timber, endYaw, 'trim', MID)
-        b.box(end(u, 5.88, 0.08), 1.12, 0.065, 0.1, timber, endYaw, 'trim', MID)
+        const levels = s === side && floors === 2 && !plaster && bay * style > -0.23 ? 2 : 1
+        for (let j = 0; j < levels; j++) {
+          const y = 4.71 + j * 3.25
+          b.face(pane(end, u, y, 0.05, 0.56, 1.7), style > 0 ? 0x637687 : 0x9ca39f, 'glass', null, 0.21)
+          b.box(end(u, y - 0.09, 0.12), 1.46, 0.18, 0.34, 0xc4b096, endYaw, 'ashlar')
+          b.box(end(u, y + 1.76, 0.07), 1.43, 0.16, 0.22, 0xbba687, endYaw, 'ashlar', MID)
+          for (const sign of [-1, 1]) shutter(b, end(u + 0.56 * sign, y, 0.19), endYaw, sign, shade, 0.55, 1.66)
+          b.box(end(u, y + 0.84, 0.08), 0.064, 1.7, 0.1, timber, endYaw, 'trim', MID)
+          b.box(end(u, y + 1.17, 0.08), 1.12, 0.065, 0.1, timber, endYaw, 'trim', MID)
+        }
       }
-      b.box(end(u, 1.76), 0.42, 1.3, 0.12, shadow, endYaw)
+      b.face(pane(end, u, 1.11, -0.12, 0.21, 1.3), shadow, 'trim', null, 0.59, 0.2)
+      b.box(end(u, 1.03, -0.1), 0.81, 0.16, 0.34, 0xb89670, endYaw, 'ashlar', MID)
+      b.box(end(u, 2.51, -0.13), 0.73, 0.2, 0.28, 0xcfbd98, endYaw, 'ashlar', MID)
     }
     const v = s * eave
     b.face(
@@ -549,18 +590,11 @@ function house(b, p, side, random, farm, shop) {
       if (plaster) {
         b.box(f(x - w / 6 + 0.06, y + 1, z), 0.16, 3.25, 0.15, timber, yaw)
         b.beam(f(x - w / 6 + 0.06, y - 0.45, z), f(x - 0.69, y + 0.95, z), 0.095, 0.095, timber, 4)
-        b.box(f(x, y + 0.96, z), 1.35, 1.94, 0.08, 0x9daebb, yaw, 'glass', 0, 0.24)
+        b.face(pane(f, x, y, z + 0.04, 0.675, 1.93), 0x9daebb, 'glass', null, 0.24)
         for (const dy of [0.66, 1.28])
           b.box(f(x, y + dy, z + 0.06), 1.37, 0.05, 0.06, timber, yaw, 'trim', MID)
-        const reveal = 0.7 + 0.19 * Math.sin(x * 4 + y + yaw * 5)
-        for (const sign of [-1, 1]) {
-          const u = x + sign * (0.68 + 0.29 * Math.cos(reveal))
-          const angle = yaw - sign * reveal
-          b.box(f(u, y + 0.94, z + 0.23), 0.58, 1.84, 0.12, shade, angle, 'trim', MID, 0.25)
-          for (const dy of [0.33, 1.54])
-            b.box(f(u, y + dy, z + 0.31), 0.59, 0.075, 0.045, iron, angle, 'trim', MID)
-        }
-        b.box(f(x, y - 0.05, z + 0.09), 1.71, 0.14, 0.33, ivory, yaw, 'trim', MID)
+        for (const sign of [-1, 1]) shutter(b, f(x + sign * 0.68, y + 0.03, z + 0.17), yaw, sign, shade, 0.66, 1.84)
+        b.box(f(x, y - 0.05, z + 0.09), 1.71, 0.14, 0.33, 0xcfbd9e, yaw, 'ashlar', MID)
         b.box(f(x, y + 0.94, z + 0.07), 0.07, 1.89, 0.09, oak, yaw, 'trim', MID)
       } else {
         // Paired lancets sit behind a continuous projecting stone sill.
@@ -571,7 +605,7 @@ function house(b, p, side, random, farm, shop) {
     }
   }
   for (let j = 0; j < floors; j++)
-    b.box(f(0, 4 + j * 3.25, 0), w + 0.44, 0.23, d + 0.77, plaster ? timber : ivory, yaw)
+    b.box(f(0, 4 + j * 3.25, 0), w + 0.44, 0.23, d + 0.77, plaster ? timber : 0xb9a386, yaw)
   if (shop) {
     market(b, f, yaw, -w * 0.15, front + 0.06, shade)
     const u = w * 0.36
