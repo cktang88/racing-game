@@ -5,6 +5,7 @@ import { courseTextures } from './textures.js'
 import { SPIRE_SUN } from './daylight.js'
 import { leafEdges } from './leaf-edges.js'
 import { stationBeacon } from './spire-beacon.js'
+import { slideSteps } from './spire-slide.js'
 import { CUT_WIDTH, HALF_WIDTH } from '../shared/track.js'
 
 const { sin, cos, max, min } = Math
@@ -574,6 +575,7 @@ export function* addLandmarkSteps(group, track, software) {
   yield* understorey(b, track, soil, software)
   delete ground.shadeRoots
   delete soil.shadeRoots
+  group.userData.spireSlide = yield* slideSteps(track, soil, software)
   delete group.userData.spireSoil
   return yield* b.finishSteps(track, light => forestLight(b, track, ground, group, light))
 }

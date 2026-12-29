@@ -3,6 +3,7 @@ import { texture } from './textures.js'
 import { fountainJets } from './aqueduct-show.js'
 import { randomSource } from './lido-batch.js'
 import { steamShow } from './caldera-steam.js'
+import { rockslide } from './spire-slide.js'
 
 const { sin, cos, min, max, PI } = Math
 
@@ -41,6 +42,7 @@ function rose() {
 
 export function coursePlumes(group, track, software) {
   if (track.id === 'nami') return () => {}
+  if (track.id === 'spire') return rockslide(group, track, software)
   const pose = new T.Object3D(),
     colour = new T.Color()
   const cones = []
@@ -89,7 +91,7 @@ export function coursePlumes(group, track, software) {
     if (jets) jets.mesh.visible = false
     if (steam) steam.mesh.visible = false
     for (const mesh of cones) mesh.visible = false
-    if (!kind || !camera || !['blast', 'slide', 'steam', 'spill', 'petals'].includes(kind)) return
+    if (!kind || !camera || !['blast', 'steam', 'spill', 'petals'].includes(kind)) return
     const p = track.sample(station)
     if (camera.position.distanceToSquared(p) > 270 ** 2) return
     const compact = software || scale < 0.8
@@ -124,35 +126,33 @@ export function coursePlumes(group, track, software) {
     } else if (kind === 'spill') {
       jets.draw(age, camera, compact)
     } else {
-      const slide = kind === 'slide'
-      const start = slide ? 24 : 2
       for (let i = 0; i < (compact ? 128 : 315); i++) {
         const [a, b, c, d, e] = table[i]
-        const t = age - b * (slide ? 0.96 : 0.42)
+        const t = age - b * 0.42
         if (t < 0) continue
-        const core = !slide && i % 27 === 0
-        const speed = slide ? 2 + 3 * c : core ? 21 + 5 * c : 9 + 14 * c
-        const y = start + t * (speed - t * 10.7)
+        const core = i % 27 === 0
+        const speed = core ? 21 + 5 * c : 9 + 14 * c
+        const y = 2 + t * (speed - t * 10.7)
         if (y < -11) continue
-        const x = side * max(13.7, (slide ? 24 : 19) + t * (slide ? -6 : 16 * d - 8))
+        const x = side * max(13.7, 19 + t * (16 * d - 8))
         set(x, y, (a - 0.5) * 24 + t * (16 * e - 8))
         pose.rotation.set(t * 5 + d, e * 6, t * 3 + c * 9)
-        const r = core ? 1.18 + c * 0.69 : (slide ? 1.8 : 0.76) * (0.09 + e ** 4)
+        const r = core ? 1.18 + c * 0.69 : 0.76 * (0.09 + e ** 4)
         pose.scale.set(r, r * 1.62, r * 0.77)
-        draw(stone, slide ? 0x857c72 : core ? 0x412621 : 0x82432a, 0.46 + d * 0.68)
+        draw(stone, core ? 0x412621 : 0x82432a, 0.46 + d * 0.68)
       }
       for (let i = 0; i < (compact ? 42 : 85); i++) {
         const [a, b, c, d, e] = table[i]
-        const t = age - b * (slide ? 1.63 : 0.57)
+        const t = age - b * 0.57
         if (t <= 0) continue
         const size = (5 + 9 * e) * min(1, t * 3.4) * min(1, (5 - age) * 0.95)
-        const y = slide ? max(0, 20 - 11 * t * t) + c * 4 : c * min(1, t * 1.3) * 12 + 1.7 * t
+        const y = c * min(1, t * 1.3) * 12 + 1.7 * t
         mist(
           size,
           side * (17 + a * 6 - min(5, t * 2.2)),
           y,
           (d - 0.5) * 34 + t * 2,
-          slide ? 0xc5b7ae : c < 0.38 ? 0x664031 : 0xd49566,
+          c < 0.38 ? 0x664031 : 0xd49566,
           0.34 + 0.77 * c + 0.17 * t,
           e * 10 + t * 0.57
         )

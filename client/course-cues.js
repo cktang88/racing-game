@@ -5,6 +5,7 @@ export const abbeyGate = 3580
 export const fountainStation = 2265
 export const monarchGrove = 496
 export const bellStrokes = [0.63, 0.96, 1.22, 2.14, 2.26, 2.43]
+export const slideBeats = [0.06, 0.59, 1.51, 1.83, 2.17, 2.58]
 export const cues = {
   vale: [
     ['breach', 944, 1040, 1],
@@ -33,7 +34,7 @@ export const cues = {
   ],
   spire: [
     ['monarchs', 416, monarchGrove, -1, 1.57],
-    ['slide', 1512, 1600, -1],
+    ['slide', 1278, 1394, 1, 1.9],
     ['flypast', 1956, 2101, 1, 1.78],
     ['condors', 2352, 2425, 1],
     ['condors', 3090, 3170, 1]

@@ -26,7 +26,7 @@ The [current chase gallery](../README.md#a-lap-in-pictures) shows one highlight 
 | Bellfort Vale | Three stones cross the road in succession. The curtain wall breaks beside the car. Look left on the way out for the next section coming down. | 918, 1098, 1330 |
 | Via Imperia | Guards brace at the Circus, senators turn on the hill beside Augustus and water arcs over the aqueduct lip. A flock of starlings wheels around the temple later in the lap. | 76, 1712, 2235 |
 | Nami Crossing | Watch for shells over the bridge and the harbour. A curtain of sparks falls onto the wet road at the steelworks. | 83, 1530, 2360 |
-| Spire Pass | Falling rock marks the cliff bend. Condors bank over the water and cross the road again at the lighthouse. | 1572, 2410, 3145 |
+| Spire Pass | A seam breaks high on the right at 1,394 m. Four slabs hit the shoulder in sequence before the fork. Condors bank over the water and cross the road again at the lighthouse. | 1334, 1354, 1377, 2410, 3145 |
 | Caldera Run | A blast lifts blocks of sandstone. The dark centre breaks up into a trail of dust. Farther up the road steam escapes from the main. | 620, 654, 2013 |
 | Costa Lido | Surf clears the breakwater, gulls lift off in front of the car and another swell hits beside the promenade. | 663, 1241, 2510 |
 
