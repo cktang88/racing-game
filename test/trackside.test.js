@@ -65,6 +65,22 @@ test('galleries keep spectators off the road and animate only in view', t => {
       assert.ok(stand.visible && crowd.visible)
       assert.equal(crowd.geometry.drawRange.start, 0)
       assert.ok(crowd.geometry.drawRange.count / 3 < 36000)
+      // Sweep the gaze and gesture channels together. The visible crowd
+      // must never leave the culling envelope, even between the two poses.
+      const vertex = new T.Vector3()
+      const count = crowd.geometry.attributes.position.count
+      assert.ok(count > 24000 && count <= 32768)
+      for (const direction of [-1, 1]) {
+        cam.position.copy(stand.localToWorld(new T.Vector3(direction * 14, 2.5, 16)))
+        cam.lookAt(stand.localToWorld(new T.Vector3(0, 2.5, -1)))
+        update(1.42 + direction, cam, 0.65, false)
+        assert.equal(crowd.geometry.drawRange.start, crowd.geometry.userData.ranges[1][0])
+        assert.ok(crowd.geometry.drawRange.count / 3 < 17500)
+        for (let i = 0; i < count; i += 11) {
+          crowd.getVertexPosition(i, vertex)
+          assert.ok(bounds.distanceToPoint(vertex) < 0.0001)
+        }
+      }
       assert.deepEqual(pose(0.3, true), pose(1.2, true))
       look(60)
       update(1.5, cam, 1, false)

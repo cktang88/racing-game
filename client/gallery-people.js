@@ -13,35 +13,107 @@ const cloth = {
   vale: [0x6b2a34, 0x906e43, 0x485a39, 0x27314a, 0xb7a084, 0x914c30]
 }
 
-// Two relative gesture axes per rhythm. One extra pair rotates each
-// watching head about its own joint toward the approaching car.
+// Capacity covers twelve foreground adults and eleven rear-row adults,
+// including their compact heads and pennants. Slice the GPU payload at
+// the final vertex. Every motion and detail tier shares this allocation.
 function batch() {
-  const xyz = [],
-    colors = [],
-    tex = [],
-    beats = Array.from({ length: 6 }, () => [])
+  const limit = 32768
+  const xyz = new Float32Array(limit * 3),
+    colors = new Float32Array(limit * 3),
+    tex = new Float32Array(limit * 2)
+  const normal = new Float32Array(limit * 3)
+  const beats = Array.from({ length: 6 }, () => new Float32Array(limit * 3))
   const near = [],
     middle = [],
     far = []
-  function surface(indices, offset, mirror, target) {
+  let count = 0
+
+  function vertex(x, y, z, tone, red, green, blue, ao, u, v) {
+    const k = 3 * count
+    xyz[k] = x
+    xyz[k + 1] = y
+    xyz[k + 2] = z
+    colors[k] = ao * red * tone.r
+    colors[k + 1] = ao * green * tone.g
+    colors[k + 2] = ao * blue * tone.b
+    tex[count * 2] = u
+    tex[count * 2 + 1] = v
+    count++
+    return k
+  }
+
+  // Accumulate each person's area-weighted normals as their triangles
+  // arrive. The last frame of the build no longer walks the whole crowd.
+  function surface(indices, offset, mirror, target, normals = target === near) {
     for (let i = 0; i < indices.length; i += 3) {
       const a = indices[i] + offset,
-        b = indices[i + 1] + offset,
-        c = indices[i + 2] + offset
-      target.push(a, mirror ? c : b, mirror ? b : c)
+        b = indices[i + (mirror ? 2 : 1)] + offset,
+        c = indices[i + (mirror ? 1 : 2)] + offset
+      target.push(a, b, c)
+      if (!normals) continue
+      const A = 3 * a,
+        B = 3 * b,
+        C = 3 * c
+      const ux = xyz[B] - xyz[A],
+        uy = xyz[B + 1] - xyz[A + 1],
+        uz = xyz[B + 2] - xyz[A + 2]
+      const vx = xyz[C] - xyz[A],
+        vy = xyz[C + 1] - xyz[A + 1],
+        vz = xyz[C + 2] - xyz[A + 2]
+      const nx = uy * vz - uz * vy,
+        ny = uz * vx - ux * vz,
+        nz = ux * vy - uy * vx
+      normal[A] += nx
+      normal[A + 1] += ny
+      normal[A + 2] += nz
+      normal[B] += nx
+      normal[B + 1] += ny
+      normal[B + 2] += nz
+      normal[C] += nx
+      normal[C + 1] += ny
+      normal[C + 2] += nz
+    }
+  }
+  const bounds = new T.Box3()
+  function normalize(from) {
+    if (count > limit) throw Error('Gallery vertex limit exceeded')
+    for (let i = from * 3; i < count * 3; i += 3) {
+      const x = normal[i],
+        y = normal[i + 1],
+        z = normal[i + 2]
+      const k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1)
+      normal[i] *= k
+      normal[i + 1] *= k
+      normal[i + 2] *= k
+      // A vertex has just one gesture pair; sin and cos do not peak
+      // together. Add the maximum head turn in either direction.
+      for (let j = 0; j < 3; j++) {
+        const l = i + j
+        const a = beats[0][l] + beats[2][l],
+          b = beats[1][l] + beats[3][l]
+        const reach = Math.sqrt(a * a + b * b) + 0.61 * Math.abs(beats[4][l]) + 0.21 * Math.abs(beats[5][l])
+        bounds.min.setComponent(j, Math.min(bounds.min.getComponent(j), xyz[l] - reach))
+        bounds.max.setComponent(j, Math.max(bounds.max.getComponent(j), xyz[l] + reach))
+      }
     }
   }
   function finish(material) {
     const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-    g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
-    g.setIndex(near.concat(middle, far))
-    g.computeVertexNormals()
+    const field = (a, n = 3) => new T.BufferAttribute(a.subarray(0, count * n), n)
+    g.setAttribute('position', field(xyz))
+    g.setAttribute('normal', field(normal))
+    g.setAttribute('color', field(colors))
+    g.setAttribute('uv', field(tex, 2))
+    const index = new Uint16Array(near.length + middle.length + far.length)
+    index.set(near)
+    index.set(middle, near.length)
+    index.set(far, near.length + middle.length)
+    g.setIndex(new T.BufferAttribute(index, 1))
     g.morphTargetsRelative = true
-    g.morphAttributes.position = beats.map(b => new T.Float32BufferAttribute(b, 3))
-    g.computeBoundingBox()
-    g.computeBoundingSphere()
+    g.morphAttributes.position = beats.map(b => field(b))
+    // Include the full reach of both rows, pennants and waving hands.
+    g.boundingBox = bounds
+    g.boundingSphere = g.boundingBox.getBoundingSphere(new T.Sphere())
     g.userData.ranges = [
       [0, near.length],
       [near.length, middle.length],
@@ -53,7 +125,19 @@ function batch() {
     mesh.receiveShadow = true
     return mesh
   }
-  return { xyz, colors, tex, beats, near, middle, far, surface, finish }
+  return {
+    get count() {
+      return count
+    },
+    vertex,
+    beats,
+    near,
+    middle,
+    far,
+    surface,
+    finish,
+    normalize
+  }
 }
 
 function apply(frame, offset, x, y, z) {
@@ -65,7 +149,7 @@ function apply(frame, offset, x, y, z) {
 }
 
 function spectator(mesh, rand, seat, floor, front, id, team, cast) {
-  const { xyz, colors, tex, beats, near, middle, far, surface } = mesh
+  const { vertex, beats, near, middle, far, surface } = mesh
   const { slot, pose, x, z } = seat
   const hood = slot === 4
   const turn = hood && pose !== 'lean' ? seat.turn * 0.35 + seat.gaze * 0.65 : seat.turn
@@ -110,18 +194,33 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
     const mx = c * dx + s * dz,
       my = (by - ay) * 0.5 * height,
       mz = c * dz - s * dx
-    xyz.push(x + c * px + s * pz, floor + ((ay + by) * 0.5 - drop) * height, z + c * pz - s * px)
-    colors.push(ao * red * tone.r, ao * green * tone.g, ao * blue * tone.b)
-    tex.push(st[0], st[1])
-    beats[rhythm].push(mx * p, my * p, mz * p)
-    beats[rhythm + 1].push(mx * q, my * q, mz * q)
-    beats[2 - rhythm].push(0, 0, 0)
-    beats[3 - rhythm].push(0, 0, 0)
-    beats[4].push(lookZ, 0, -lookX)
-    beats[5].push(lookX, 0, lookZ)
+    const k = vertex(
+      x + c * px + s * pz,
+      floor + ((ay + by) * 0.5 - drop) * height,
+      z + c * pz - s * px,
+      tone,
+      red,
+      green,
+      blue,
+      ao,
+      st[0],
+      st[1]
+    )
+    const one = beats[rhythm],
+      two = beats[rhythm + 1]
+    one[k] = mx * p
+    one[k + 1] = my * p
+    one[k + 2] = mz * p
+    two[k] = mx * q
+    two[k + 1] = my * q
+    two[k + 2] = mz * q
+    beats[4][k] = lookZ
+    beats[4][k + 2] = -lookX
+    beats[5][k] = lookX
+    beats[5][k + 2] = lookZ
   }
 
-  const body = xyz.length / 3
+  const body = mesh.count
   for (let i = 0; i < a.length / 3; i++) {
     const j = i * stride
     const part = actor.vertices[j + 5]
@@ -139,7 +238,7 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
 
   for (const compact of front ? [false, true] : [true]) {
     const head = headMesh(slot, compact),
-      start = xyz.length / 3
+      start = mesh.count
     for (let i = 0; i < head.positions.length / 3; i++) {
       const px = head.positions[3 * i],
         py = head.positions[3 * i + 1],
@@ -163,7 +262,7 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
     }
     if (!front || !compact) surface(head.indices, start, mirror, near)
     if (compact) {
-      surface(head.indices, start, mirror, middle)
+      surface(head.indices, start, mirror, middle, front)
       surface(actor.head, start, mirror, far)
     }
   }
@@ -172,7 +271,7 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
   // Both prop matrices came from the grip in the same two poses as the
   // hand vertices. Poles and phones cannot drift out of their owner's hand.
   function quad(corners, tone, segment = -1) {
-    const offset = xyz.length / 3
+    const offset = mesh.count
     for (let i = 0; i < 4; i++) {
       const p = corners[i]
       const st = segment >= 0 ? uv(3, (segment + (i === 0 || i === 3 ? 0 : 1)) / 4, i < 2 ? 1 : 0) : plain
@@ -231,7 +330,9 @@ export function* crowdSteps(stand, id, material, cast) {
         }
       }
       played.push(seat)
+      const first = mesh.count
       spectator(mesh, rand, seat, base + row * 0.61, row === 0, id, team, cast)
+      mesh.normalize(first)
       yield
     }
   }
