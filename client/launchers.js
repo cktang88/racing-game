@@ -1,7 +1,7 @@
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { JUMP, PAD } from '../shared/surfaces.js'
-import { texture } from './textures.js'
+import { texture, textureSteps } from './textures.js'
 
 const TAU = 2 * Math.PI
 const asphalt = 0x131c29,
@@ -13,9 +13,10 @@ const copper = 0xff750e,
 
 // Punched metal tread. Encode the slope of the pressed diamonds in tangent
 // space, with opposite flanks catching the sun on the approach and takeoff.
-function chequerPlate() {
-  const n = 128,
-    data = new Uint8Array(4 * n * n)
+let treadNormals
+function* chequerPlate() {
+  const n = 128
+  const data = treadNormals ?? new Uint8Array(4 * n * n)
   const relief = (x, y) => {
     const u = (x * TAU) / n,
       v = (y * TAU) / n
@@ -26,7 +27,8 @@ function chequerPlate() {
     )
   }
   const normal = new T.Vector3()
-  for (let y = 0; y < n; y++)
+  if (!treadNormals) for (let y = 0; y < n; y++) {
+    if (y && y % 16 === 0) yield
     for (let x = 0; x < n; x++) {
       normal.set(relief(x - 1, y) - relief(x + 1, y), relief(x, y - 1) - relief(x, y + 1), 1).normalize()
       const k = 4 * (n * y + x)
@@ -35,6 +37,8 @@ function chequerPlate() {
       data[k + 2] = 127.5 * (1 + normal.z)
       data[k + 3] = 255
     }
+  }
+  treadNormals = data
   const map = new T.DataTexture(data, n, n)
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.magFilter = T.LinearFilter
@@ -45,8 +49,8 @@ function chequerPlate() {
   return map
 }
 
-function deckPlate() {
-  return texture(512, 1024, (c, w, h) => {
+function* deckPlate() {
+  return yield* textureSteps(512, 1024, function* (c, w, h) {
     const gradient = c.createLinearGradient(0, 0, w, 0)
     for (const [t, col] of [
       [0, '#0e151c'],
@@ -108,10 +112,11 @@ function deckPlate() {
     let seed = 4276671
     const rand = () => (seed = Math.imul(16807, seed) >>> 0) / 4294967296
     for (let i = 0; i < 13000; i++) {
+      if (i && i % 512 === 0) yield
       c.fillStyle = i % 2 ? '#050d1f3b' : '#fffff420'
       c.fillRect(w * rand(), h * rand(), 1 + rand(), rand() ** 5 * 34 + 1)
     }
-  })
+  }, 'ramp-metal')
 }
 
 // A periodic forward sweep plays through every channel and the inset
@@ -392,7 +397,7 @@ export function launchers(owner, track, strip, light) {
 export function* launcherSteps(owner, track, strip, light) {
   const steel = sheets(false),
     lights = sheets(true)
-  const tread = deckPlate()
+  const tread = yield* deckPlate()
   const floor = light
     ? new T.MeshLambertMaterial({ map: tread })
     : new T.MeshStandardMaterial({
@@ -400,7 +405,7 @@ export function* launcherSteps(owner, track, strip, light) {
         map: tread,
         roughness: 0.46,
         metalness: 0.55,
-        normalMap: chequerPlate(),
+        normalMap: yield* chequerPlate(),
         normalScale: new T.Vector2(0.66, 0.66)
       })
   const spill = texture(128, 256, wash)

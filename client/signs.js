@@ -22,7 +22,9 @@ export function* signSteps(scene, track) {
   const night = track.id === 'nami'
   const { mark, reserve } = sightlines()
   scene.userData.reserveSigns = reserve
-  const cull = [chevrons(scene, track, mark), brakeBoards(scene, track, mark)]
+  const cull = [chevrons(scene, track, mark)]
+  yield
+  cull.push(brakeBoards(scene, track, mark))
   yield
   const signal = gantry(scene, track, mark)
   yield
@@ -35,7 +37,7 @@ export function* signSteps(scene, track) {
     flags(time, camera)
     for (const update of cull) update(camera)
   }
-    yield
+  yield
   const batches = new Map()
   function prop(mat, s, x, h, w, y, d, yaw = 0, lean = 0, route = 0) {
     const p = sample(s, x, route),

@@ -6,8 +6,8 @@ export function texture(w, h, draw) {
   return finishBuild(textureSteps(w, h, draw))
 }
 
-// Only the four junctions, three foundations and three grid patterns opt in.
-// Store the finished pixels (8.3 MiB total), never a live texture owned by another stage.
+// Only the four junctions, three foundations, ramp and three grid patterns opt in.
+// Store the finished pixels (10.3 MiB total), never a live texture owned by another stage.
 const stencils = new Map()
 export function* textureSteps(w, h, draw, stencil) {
   let canvas = stencils.get(stencil)
