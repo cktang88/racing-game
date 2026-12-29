@@ -1,5 +1,7 @@
 # Circuit review · before Bellfort release
 
+See the [Delta retest](delta-balance.md) for updated handling, brake cues and the full opponent grid. The original review follows.
+
 **Delta needs a second balance pass.** Falco S won from every starting position with both steering methods. The field also averaged 13.1 seconds below the three-minute target. Test two slower linked corners where drivers can take different lines, with roughly 450 extra metres per lap if pace stays similar. Check alternate seeds before changing the car globally. It won only 2 of 10 races on Lido and 1 of 10 on Nami.
 
 ## Driving evidence

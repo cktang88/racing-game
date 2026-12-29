@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { LEVELS, RIVALS, rivalInput } from '../shared/rivals.js'
+import { LEVELS, RIVALS, rivalInput, rivalPace } from '../shared/rivals.js'
 import { AERO, CHASSIS, DECAL, FINISH, LIVERY } from '../shared/styles.js'
 import { createRace, stepRace, GRID, LAPS, DT, MODELS, POWERS } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
@@ -391,4 +391,16 @@ test('even Legend sometimes holds a steering mistake across several decisions', 
     if (held >= 2) return
   }
   assert.fail('no sustained steering error')
+})
+
+test('Delta throttle budgets increase by tier and never exceed full throttle', () => {
+  for (let i = 0; i < GRID; i++) {
+    let previous = 0
+    for (const difficulty of levels) {
+      const pace = rivalPace(difficulty, i, 'delta')
+      assert.ok(pace >= previous && pace <= 1)
+      previous = pace
+      assert.equal(rivalPace(difficulty, i, 'spire'), rivalPace(difficulty, i))
+    }
+  }
 })

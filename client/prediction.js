@@ -194,7 +194,7 @@ export function racePrediction() {
       buttons.steer = c.steer
       buttons.brake = !c.finish && c.braking
       buttons.gas = !c.finish && !c.lifting
-      buttons.pace = c.bot && c.finish == null ? rivalPace(race.difficulty, i) : 1
+      buttons.pace = c.bot && c.finish == null ? rivalPace(race.difficulty, i, track.id) : 1
       buttons.boost = !c.finish && c.boostHeld
       buttons.drift = !c.finish && c.drifting
     }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createRace, stepRace, MODELS, DT } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { RACE_LIMIT } from '../shared/tuning.js'
+import { brakeIndicator } from '../client/braking.js'
 import { driver } from './drive-inputs.mjs'
 
 const rounds = Number(process.argv[2] || 2)
@@ -24,9 +25,19 @@ for (const track of process.argv[3] ? [TRACKS[process.argv[3]]] : Object.values(
         const race = createRace(players, track.id, 'sport', 0, false)
         assert.equal(race.cars.length, n)
         const controls = players.map((_, seat) => driver(style, track, seed * 101 + seat))
+        // Optional second cohort follows the same red cue shown in the HUD.
+        // Keep the original flat-out inputs as the reproducible baseline.
+        const cues = process.env.BRAKE_CUES === '1' && players.map(() => brakeIndicator())
         const inputs = {}
         for (let tick = 0; tick < RACE_LIMIT / DT && race.cars.some(c => !c.finish); tick++) {
-          race.cars.forEach((car, i) => { inputs[car.id] = controls[i](tick, car, race) })
+          race.cars.forEach((car, i) => {
+            const input = controls[i](tick, car, race)
+            if (cues && Math.abs(cues[i].update(track, car, race.time)) === 2) {
+              input.gas = input.boost = false
+              input.brake = true
+            }
+            inputs[car.id] = input
+          })
           stepRace(race, inputs)
         }
         for (const car of race.cars) {

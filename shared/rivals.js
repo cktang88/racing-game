@@ -375,8 +375,19 @@ function jettBoost(car, track, skill) {
   return (!car.drafting && car.wake > 0.5) || rampAhead(car, track)
 }
 
-export function rivalPace(difficulty, index) {
-  return (groups[difficulty] ?? groups.sport).pace[index]
+// Delta's long acceleration zones magnify the difference between the
+// two Falco specialists and the rest of the roster. Fixed throttle targets
+// by pilot and tier, independent of player performance and running order.
+const deltaTrim = [
+  [0.03, -0.06, 0.045, 0.025, -0.13, 0.03, 0.02, 0.03],
+  [0.016, -0.06, 0.045, 0.025, -0.13, 0.03, 0.014, 0.03],
+  [0, -0.03, 0.04, 0.015, -0.025, 0.025, -0.008, 0.02],
+  [0, -0.035, 0.04, 0.01, -0.03, 0.015, 0, 0.01]
+]
+
+export function rivalPace(difficulty, index, circuit) {
+  const { skill, pace } = groups[difficulty] ?? groups.sport
+  return circuit === 'delta' ? Math.min(1, pace[index] + deltaTrim[skill][index]) : pace[index]
 }
 
 // One misread per stretch of driving, staggered across the field. Keep
@@ -521,7 +532,7 @@ export function rivalInput(race, car, i, track, end) {
     steer,
     brake,
     partial: true,
-    pace: rivalPace(race.difficulty, i),
+    pace: rivalPace(race.difficulty, i, track.id),
     gas:
       attacking ||
       driver.holdsGas ||

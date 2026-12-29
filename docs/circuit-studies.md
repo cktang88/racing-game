@@ -6,6 +6,8 @@ Three laps of 4,215 m. The road climbs from 20 to 154 m. Look up on the opening 
 
 ## Delta Crown
 
+See the [balance retest](delta-balance.md) for race results and the [lock and turbine studies](delta-detail.md) for construction references.
+
 Two laps of 5,527.5 m. The opening straight passes beneath the viaduct. Two kilometres later the road crosses the same point about 52 m higher. Look for the turbine field as the climb crests, then follow the lock walls home. Gull Arch rises above the first headland, Low Tide drops toward the water and Spillway cuts across the approach to the locks.
 
 ## Moving gates

@@ -56,7 +56,10 @@ export const delta = {
   soundtrack: 'Sunbreak',
   palette: ['#36e0c2', '#ff7139'],
   surface: 'mud',
-  grip: 1.03,
+  // Sea spray on the exposed deck lowers sustained cornering force.
+  // Keep lateral response for dodging, even on the fast bridge approaches.
+  grip: 0.9,
+  cornerGrip: 0.56,
   knots,
   description: 'Thread the tidal locks, crest the wind farm and cross fifty metres above the opening straight.',
   pads: points([

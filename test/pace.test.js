@@ -413,3 +413,16 @@ test('a rotated corner grinding the rail slows more than a brush, ramp rub or ne
   assert.ok(speed(0.22, 0.6, 1) > grind)
   assert.ok(speed(0.32, 0.6, 1, 1) > grind)
 })
+
+test('Falco keeps its straight-line advantage on Delta but needs to lift for the sweeper', () => {
+  const run = (s, v) => {
+    const [car] = createRace([{ id: 'p', model: 'pursuit', power: 'aegis' }], 'delta').cars
+    Object.assign(car, { s, x: 0, v })
+    predictCar(car, { gas: true }, DT, { obstacles: [] })
+    return car
+  }
+  const top = CARS.pursuit.cruise + TUNE.push
+  assert.equal(run(30, top).v, top)
+  assert.ok(run(439.5, top).understeer > 0.8)
+  assert.equal(run(439.5, 42).understeer, 0)
+})

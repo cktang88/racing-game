@@ -77,3 +77,8 @@ test('60 and 30 metre boards face the approach, remain outside the road and do n
     assert.equal(scene.getObjectByName('Brake mounts').count, 0)
   }
 })
+
+test('Delta warns a flat-out Falco before the first exposed sweeper and clears at entry speed', () => {
+  assert.equal(cue('delta', 410, 55, { model: 'pursuit' }), -2)
+  assert.equal(cue('delta', 410, 42, { model: 'pursuit' }), 0)
+})

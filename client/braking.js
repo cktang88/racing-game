@@ -19,9 +19,13 @@ function plan(track) {
   const boards = (approaches[track.id] || []).map(s => zone(s, track.bend(s)))
   const cuts = []
   let primary = boards
-  if (track.id === 'nami') {
-    primary = boards.concat([517.5, 628].map(s => zone(s, track.bend(s)))).sort((a, b) => a.s - b.s)
-  }
+  // Keep physical boards off forks and sightlines across the viaduct.
+  // The dashboard still warns at the exposed sweepers on a fast run.
+  const extra = track.id === 'delta'
+    ? [439.5, 843, 990, 1280, 1780.5, 2227.5, 2386, 2508.5, 2657, 2794.5, 3211, 3472.5,
+       3600, 3711, 3836, 3953, 4272.5, 4510, 4637, 5120.5, 5254.5, 5403]
+    : track.id === 'nami' ? [517.5, 628] : []
+  if (extra.length) primary = boards.concat(extra.map(s => zone(s, track.bend(s)))).sort((a, b) => a.s - b.s)
   for (const cut of track.cuts) {
     const turns = []
     let distance = 0
@@ -32,7 +36,7 @@ function plan(track) {
       distance += p.rate * 0.5
       path[i] = distance
       const k = Math.abs(p.curvature)
-      if (k < 0.025 || s > cut.end - 4 || s < cut.start + 4) continue
+      if (k < (track.cornerGrip ? 0.014 : 0.025) || s > cut.end - 4 || s < cut.start + 4) continue
       if (k > Math.abs(cut.point(s - 0.5).curvature) && k >= Math.abs(cut.point(s + 0.5).curvature))
         turns.push({ ...zone(s, p.curvature), distance })
     }
