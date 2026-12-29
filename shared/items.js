@@ -140,7 +140,8 @@ function strike(race, car, owner, type, side) {
   car.long = -36
   car.hit = (heavy ? 1 : pulse ? 1.2 : siphon ? 0.2 : slick ? 0.34 : 0.55) * penalty
   car.immunity = 1.55
-  car.turbo = 0
+  // Protect earned time too, while interrupting a held tank burn.
+  car.turbo = (car.turbo || 0) * relief
   car.manualBurn = false
   car.boosting = false
   car.stats.struck++

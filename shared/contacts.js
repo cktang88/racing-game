@@ -81,6 +81,8 @@ function wall(body, side, notify) {
   const angle = car.yaw - Math.atan(slope)
   const lever = clamp(side * angle * 7, -1.55, 1.55)
   const striking = closing >= 2.3 && !car.railTime
+  // Always cancel motion through the wall. Only the rebound is a penalty.
+  const penalty = 1 - (car.relief || 0)
   const normal = closing * (striking ? 1.23 : 1)
   const tangent = (car.vx * slope + car.v) * inv
   // Coulomb drag grows with pressure against the barrier. After the first
@@ -90,8 +92,9 @@ function wall(body, side, notify) {
   const severity = clamp((closing - 2.3) / 10, 0, 1)
   const crush = striking ? Math.max(0, tangent - 18) * 0.28 * severity : 0
   const friction =
-    clamp(tangent, -normal * 0.32, normal * (striking ? 0.32 : 0.16) + crush) * (1 - (car.relief || 0))
-  applyImpulse(car, -nx * normal - slope * inv * friction, -ns * normal - inv * friction, side, lever)
+    clamp(tangent, -normal * 0.32, normal * (striking ? 0.32 : 0.16) + crush) * penalty
+  const rebound = closing + (normal - closing) * penalty
+  applyImpulse(car, -nx * rebound - slope * inv * friction, -ns * rebound - inv * friction, side, lever)
   const sliding = Math.min(1, Math.abs(tangent) / 48)
   car.scrape = side * sliding * Math.min(1, 0.2 + closing * 0.64)
   if (striking || (!car.railTime && sliding > 0.1)) {
@@ -587,9 +590,10 @@ export function resolveObstacle(car, obstacle, ds, notify, dt = 1 / 60) {
   // A centre strike breaks the full panel. Catching the last slat with
   // a wing mirror sheds less momentum and should not spin the car.
   const overlap = clamp(1 - Math.abs(x) / (RADIUS + obstacle.radius), 0, 1)
-  const scale = (obstacle.type === 'cone' ? 0.055 : obstacle.type === 'barrel' ? 0.24 : 0.36) * (1 - (car.relief || 0))
-  const loss = car.v * scale * (0.24 + 0.76 * overlap)
-  const kick = Math.min(4, speed * scale * 0.24)
+  const scale = obstacle.type === 'cone' ? 0.055 : obstacle.type === 'barrel' ? 0.24 : 0.36
+  const penalty = 1 - (car.relief || 0)
+  const loss = car.v * scale * (0.24 + 0.76 * overlap) * penalty
+  const kick = Math.min(4, speed * scale * 0.24) * penalty
   applyImpulse(car, -side * kick, -loss, clamp(dx, -1, 1), clamp(ds, -2, 2))
   if (loss >= 10) {
     car.driftTime = 0

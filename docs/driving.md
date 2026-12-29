@@ -33,7 +33,7 @@ Catch-up assistance scales with position and a weighted gap. Distance behind the
 
 The steering correction scales smoothly between these distances. You can take over an automatic drift by holding Drift and releasing it when you want the burst. Braking cancels the slide. Auto-drift never supplies steering or throttle.
 
-Penalty relief ramps in from 400 to 500 m behind first place. At full strength it halves the speed loss from hitting props or weapons, rail friction and the duration of hit and crash effects. Car contact still separates both vehicles. Rear-end protection only returns enough speed to match the other driver. Ordinary braking and going too fast into a corner still cost time.
+Players and bots get the same smooth penalty reduction based on distance behind first place. It starts at zero through 400 m, reaches 40% at 700 m and caps at 80% from 1 km onward. This covers rough ground, wall and ramp scrapes, obstacle strikes, weapon knockback, lost Turbo time, boost theft and hit and crash durations. Car contact still separates both vehicles. Rear-end protection only returns enough speed to match the other driver. Ordinary braking and going too fast into a corner still cost time.
 
 Cruise is the car’s base speed. Gas adds 2.61 m/s, manual boost adds the model’s boost speed, and Turbo adds overdrive. On a clean straight the Vespro GT goes from 174 to 209 km/h under gas and from 240 to 288 km/h with gas and manual boost at full assistance. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
 

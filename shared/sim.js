@@ -186,7 +186,7 @@ export function updateDeficits(cars, end) {
   for (const car of cars) front = Math.max(front, car.finish != null ? end : Math.min(car.s, end))
   for (const car of cars) {
     car.deficit = car.finish != null ? 0 : Math.max(0, front - car.s)
-    car.relief = 0.5 * gapWeight(car.deficit, 500, 400)
+    car.relief = 0.8 * gapWeight(car.deficit, 1000, 400)
   }
   return front
 }

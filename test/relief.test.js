@@ -27,14 +27,17 @@ test('relief samples total race distance and stops counting beyond the line', ()
   const { race, front, rear } = field(400)
   for (const [gap, relief] of [
     [400, 0],
-    [450, 0.25],
-    [500, 0.5],
-    [3000, 0.5]
+    [500, 0.8 * 2 / 27],
+    [550, 0.125],
+    [700, 0.4],
+    [850, 0.675],
+    [1000, 0.8],
+    [3000, 0.8]
   ]) {
     front.s = rear.s + gap
     updateDeficits(race.cars, 10000)
     assert.equal(front.relief, 0)
-    assert.equal(rear.relief, relief)
+    assert.ok(Math.abs(rear.relief - relief) < 1e-10, String(gap))
   }
   Object.assign(front, { s: 11200, finish: 187 })
   rear.s = 9620
@@ -124,30 +127,33 @@ test('players and bots have identical recovery at full throttle and during boost
   }
 })
 
-test('barrier, prop and Pulse damage taper to half without changing contact clearance', () => {
-  const hits = [100, 500].map(gap => {
+test('barrier, prop, turbo loss and Pulse damage taper to one fifth without changing contact clearance', () => {
+  const hits = [100, 700, 1000, 3000].map(gap => {
     const { race, rear, front } = field(gap)
     const wall = { ...rear, x: EDGE, vx: 15 }
     resolveRail(wall, DT)
-    const loss = [36 - wall.v, wall.crash]
+    const loss = [36 - wall.v, wall.crash, -wall.vx]
     assert.ok(wall.x <= EDGE && wall.vx <= 0)
     for (const type of ['barrel', 'cone', 'break', 'tire', 'gate']) {
       const car = { ...rear }
-      assert.ok(resolveObstacle(car, { type, radius: 1, x: 0, height: 2 }, 3))
-      loss.push(36 - car.v)
+      assert.ok(resolveObstacle(car, { type, radius: 1, x: 0.8, height: 2 }, 3))
+      loss.push(36 - car.v, Math.abs(car.vx))
     }
     const shooter = { ...front, id: 'shooter', s: rear.s + 8 }
+    rear.turbo = 2
     race.cars.push(shooter)
     useItems(race, [{ car: shooter, item: 'pulse' }], () => {}, TRACKS.lido)
-    return [...loss, 36 - rear.v, rear.hit, Math.abs(rear.vx)]
+    return [...loss, 36 - rear.v, 2 - rear.turbo, rear.hit, Math.abs(rear.vx)]
   })
   for (const [i, normal] of hits[0].entries()) {
-    assert.ok(normal > 0 && Math.abs(normal / 2 - hits[1][i]) < 1e-8, String(i))
+    assert.ok(normal > 0, String(i))
+    for (const [j, fraction] of [1, 0.6, 0.2, 0.2].entries())
+      assert.ok(Math.abs(normal * fraction - hits[j][i]) < 1e-8, String(i))
   }
 })
 
 test('a rear-end collision softens without a faster shove or a second ram', () => {
-  const both = [100, 510].map(gap => {
+  const both = [100, 1000].map(gap => {
     const { rear } = field(gap)
     const other = { ...rear, id: 'other', s: rear.s + CAR_LENGTH - 0.01, v: 14 }
     resolveCars([rear, other], DT)
