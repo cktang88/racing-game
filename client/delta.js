@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { doorsteps, streetFrame } from './doorsteps.js'
 import { roadVisibility } from './road-culling.js'
 import { terraces } from './terraces.js'
 import { addAugustus } from './rome-augustus.js'
@@ -520,11 +521,11 @@ function shopShade(b, f, x, z, w, fabric, style) {
 
 // Limewashed insulae and courtyard farms. The street-facing shop bay
 // sits behind a tiled loggia; the roof ridges run along the street.
-function villa(b, center, yaw, rng, floors, detailed) {
+function villa(b, center, yaw, rng, floors, detailed, soil) {
   const { box, face, beam } = b
-  const f = frame(center, yaw)
   const w = 5.8 + 3 * rng(),
     d = 4.1 + rng() * 2
+  const f = streetFrame(center, yaw, soil, w + 0.5, d + 3.915, 0.1)
   const style = randomSource(1 + floor(abs(center[0] * 77 + center[2] * 4562)))
   const rise = 3.28 + style() * 0.67
   const profile = style()
@@ -703,7 +704,11 @@ function villa(b, center, yaw, rng, floors, detailed) {
   for (let i = -2; i <= 2; i++) {
     const x = i * w * 0.4
     if (rng() > 0.28) shopShade(b, f, x, front, w * 0.186, style() < 0.31 ? 0xe4c996 : fabric, style)
-    if (rng() < 0.7) {
+    const stocked = rng() < 0.7
+    // Keep one central bay and an occasional side entrance unobstructed.
+    if (!i || (abs(i) === 2 && !stocked)) {
+      doorsteps(b, soil, f, x, 0.1, d + 3.915, min(2.4, w * 0.3), 2.04)
+    } else if (stocked) {
       for (const [y, r, t] of [
         [0.08, 0.23, 0.38],
         [0.53, 0.38, 0.16],
@@ -750,9 +755,8 @@ function* settlements(b, track, land, software) {
     for (let s = a; s < c; s += 21 + rng() * 6) {
       const p = track.sample(s, sign * (22.5 + rng() * 4))
       if (reserved(p.x, p.z, 11) || inspect(p.x, p.z).d < 11) continue
-      const y = max(ground(p.x, p.z) + 0.21, p.y - 0.071)
       ground.shade(p.x, p.z, 13.4, 0.72)
-      villa(b, [p.x, y, p.z], p.heading + (sign * PI) / 2, rng, levels + floor(rng() * 1.52), true)
+      villa(b, [p.x, p.y, p.z], p.heading + (sign * PI) / 2, rng, levels + floor(rng() * 1.52), true, ground)
       reserve(p)
       yield
     }
