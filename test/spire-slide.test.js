@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS, HALF_WIDTH } from '../shared/track.js'
+import { createRace } from '../shared/sim.js'
+import { chaseCamera } from '../client/chase-camera.js'
 import { finishBuild } from '../client/build-steps.js'
 import { addSpire } from '../client/spire.js'
 import { arc } from '../client/stone-flight.js'
@@ -61,6 +63,19 @@ test('Spire rock splits from the rendered face and lands outside the rail on bot
     const slabs = group.getObjectByName('Spire · rockfall · slabs')
     const chips = group.getObjectByName('Spire · rockfall · chips')
     const dust = group.getObjectByName('Spire · rock dust')
+    // At low speed the portrait chase camera looks less far into the bend.
+    const me = createRace([{ id: 'me' }], track.id, 'tour', 0, false).cars[0]
+    Object.assign(me, { s: station - 40, x: 0, v: 16 })
+    camera.aspect = 9 / 16
+    chaseCamera(camera, new T.Vector3()).aim(track, me, 1 / 60, 10, 1000, false, 'chase')
+    camera.updateMatrixWorld()
+    show(kind, station, side, cueClock(track)(me, 10)[slide], camera, 0.7)
+    const matrix = new T.Matrix4()
+    for (const i of [0, 1]) {
+      slabs.getMatrixAt(i, matrix)
+      p.setFromMatrixPosition(matrix).project(camera)
+      assert.ok(p.x > 0 && p.x < 0.98 && Math.abs(p.y) < 1, 'impact outside portrait view')
+    }
     let low
     for (const scale of [0.71, 1]) {
       show(kind, station, side, 2.69, camera, scale)

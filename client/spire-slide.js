@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { HALF_WIDTH } from '../shared/track.js'
 import { clamp, randomSource } from './lido-batch.js'
 import { cloudSheet } from './caldera-clouds.js'
 import { courseTextures } from './textures.js'
@@ -32,7 +33,8 @@ export function* slideSteps(track, soil, software) {
     const dz = rand() * 2 - 1
     const release = point(s, ledge, 0)
     const hit = point(s + dz * 2.4, foot, 0.81 * height)
-    const seat = point(s + dz * 3.5, max(11.2 + radius, foot - 0.9 - rand()), 0.88 * height)
+    const stop = impact ? HALF_WIDTH + 0.48 + 1.51 * radius : 11.2 + radius
+    const seat = point(s + dz * 3.5, max(stop, foot - 0.9 - rand()), 0.88 * height)
     const duration = sqrt((2 * (release.y - hit.y)) / 9.81)
     const strike = impact ?? start + duration
     const bounce = duration * (0.26 + 0.18 * rand())
@@ -52,6 +54,7 @@ export function* slideSteps(track, soil, software) {
     }
     falls.push({
       spray,
+      foot,
       grade: y,
       release,
       hit,
@@ -72,10 +75,10 @@ export function* slideSteps(track, soil, software) {
 
   // The fracture travels up and along the seam. Low stones arrive
   // first, followed by the main slab, then the broken lip above it.
-  split(-6, 20.9, 14.6, 1.06, slideBeats[0], slideBeats[2])
-  split(0, 22.5, 14.35, 1.87, 0.12, slideBeats[3])
-  split(7.6, 23.2, 15.1, 1.46, 0.31, slideBeats[4])
-  split(12.8, 23.8, 14.2, 1.22, slideBeats[1], slideBeats[5])
+  split(-6, 20.9, 12.06, 1.06, slideBeats[0], slideBeats[2])
+  split(0, 22.5, 12.45, 1.87, 0.12, slideBeats[3])
+  split(7.6, 23.2, 13.08, 1.46, 0.31, slideBeats[4])
+  split(12.8, 23.8, 13.88, 1.22, slideBeats[1], slideBeats[5])
   for (let i = falls.length; i < (software ? lite : full); i++) {
     if (i % 16 === 0) yield
     const offset = 27 * rand() - 11
@@ -140,7 +143,7 @@ export function rockslide(group, track, software) {
       fade * (impact ? 0.56 : 0.31)
     )
     if (!impact || !rock.spray.length) return
-    const reach = ((8.7 + 2.6 * sin(a)) * time) / (0.28 + time)
+    const reach = ((rock.foot - 5.7 + 2.6 * sin(a)) * time) / (0.28 + time)
     const wake = (1.3 + 2.1 * cos(a)) * f + 2.7 * time
     clouds.puff(
       layer + 1,
