@@ -1,6 +1,7 @@
 import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
 import { hamletSteps, villageBatch } from './hamlet.js'
+import { siegeSteps } from './vale-siege.js'
 import { citadel } from './citadel.js'
 import { courseTextures } from './textures.js'
 import { roadVisibility } from './road-culling.js'
@@ -129,11 +130,11 @@ export function* valeGround(group, track, software) {
         5 * sin(x * 0.025) +
         4 * cos(z * 0.036 + x * 0.009) +
         far *
-          (145 +
-            41 * cos(x * 0.019 + sin(z * 0.013)) +
-            30 * sin(z * 0.037) +
-            14 * sin(x * 0.103 + z * 0.079) +
-            9 * cos(z * 0.125 - x * 0.06))
+          (94 +
+            21 * cos(x * 0.009 + sin(z * 0.014)) +
+            15 * sin(z * 0.021 + cos(x * 0.016)) +
+            5 * sin(x * 0.055 + z * 0.039) +
+            2 * cos(z * 0.095 - x * 0.06))
       const h = min(ceiling, T.MathUtils.lerp(grade - 1.65, base, T.MathUtils.smoothstep(d, 19, 54)))
       position.setXYZ(i, x, h, z)
       uv.setXY(i, x / 19, (z + h * 0.43) / 19)
@@ -208,9 +209,11 @@ export function* addValeSteps(group, track, software) {
   yield
   citadel(group, track, software, b)
   yield
+  const siege = yield* siegeSteps(group, track, b, software)
   const animate = yield* b.finishSteps(track)
   return (time, dt, camera, scale, sunMap, live) => {
     visibility.update(camera)
     animate(time, dt, camera, scale, sunMap, live)
+    siege(time, camera, live)
   }
 }
