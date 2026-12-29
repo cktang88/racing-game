@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { traction } from '../shared/vehicle.js'
 import { CARS, MODELS } from '../shared/models.js'
 import { RACE_LIMIT, TUNE } from '../shared/tuning.js'
 import { createRace, DT, predictCar, recoveryFactors, stepRace } from '../shared/sim.js'
@@ -255,7 +256,7 @@ test('recovery scales with rank and blended gap and never drives an idle car', (
         predictCar(car, { gas: true }, DT, { obstacles: [], recovery: Number(car === aided) })
       }
     }
-    assert.ok(Math.abs(aided.v / base.v - 1.15) < 1e-6)
+    assert.ok(Math.abs(aided.v / base.v - 1.2) < 1e-6)
     for (const steer of [0, 0.45]) {
       const a = Object.assign(bench(model), { v: 36, s: 158, turbo: 2 })
       const b = { ...a }
@@ -319,4 +320,18 @@ test('two drivers five metres apart can both chase a distant leader', () => {
   assert.equal(far, (80 * (gap * gap * (3 - 2 * gap)) + 15) / 100)
   leader.s = 1012
   assert.deepEqual(recoveryFactors(grid, []), [0, 0, 0])
+})
+
+test('maximum recovery trims a committed turn by at most twenty percent in either direction', () => {
+  const track = TRACKS.lido
+  for (const direction of [-1, 1]) {
+    const car = { ...bench(), s: 158, x: -6.5 * direction, v: 36, steer: 0.35 }
+    const expected = { ...car }
+    predictCar(car, { steer: car.steer }, DT, { obstacles: [], recovery: 1 })
+    const setup = CARS[car.model]
+    const accel = (car.v - expected.v) / DT
+    expected.v = car.v
+    traction(expected, track.bend(158), accel, DT, track.grip * setup.grip, 0, setup, direction * 0.2)
+    assert.ok(Math.abs(car.vx - expected.vx) < 1e-9)
+  }
 })

@@ -219,7 +219,7 @@ function lineTrim(car, track, k, steer, setup, recovery) {
   const error = target - projected
   const correction = Math.sign(error) * clamp((Math.abs(error) - 0.3) / 2, 0, 1)
   const strength = clamp((Math.abs(k) - 0.0015) / 0.004, 0, 1)
-  return 0.12 * recovery * strength * correction
+  return 0.2 * recovery * strength * correction
 }
 
 // Shared with client-side prediction. All car-specific timers use seconds.
@@ -335,8 +335,9 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const wide = car.route ? 0 : clamp((-Math.sign(k) * car.x - 0.35) / 4.85, 0, 1)
   const scrub = car.air ? 0 : bend * (setup.corner * (car.driftTime > 0.24 ? 0.86 : 1) + wide * 5.2)
   const recovery = context?.recovery || 0
-  const recoveryScale = 1 + 0.15 * recovery
-  const cruise = (input.gas ? (setup.cruise + TUNE.push) * recoveryScale : setup.cruise) + bonus - scrub
+  const speedScale = 1 + 0.2 * recovery
+  const accelerationScale = 1 + 0.15 * recovery
+  const cruise = (input.gas ? (setup.cruise + TUNE.push) * speedScale : setup.cruise) + bonus - scrub
   const pace = car.bot ? clamp(input.pace ?? 1, 0, 1) : 1
   const grip = bog ? (track.id === 'caldera' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
   const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? (setup.overdrive ?? TUNE.overdrive) : 0) : 0
@@ -346,7 +347,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   // Drop sub-nanosecond residue from non-integral timer subtraction.
   car.turbo = car.turbo > dt + 1e-9 ? car.turbo - dt : 0
   const acceleration =
-    (car.boosting ? setup.boostAcceleration : setup.acceleration) * recoveryScale * (1 - understeer) * spare
+    (car.boosting ? setup.boostAcceleration : setup.acceleration) * accelerationScale * (1 - understeer) * spare
   const oldSpeed = car.v
   const drag = bog || onRail ? 42 : coast ? 6 + car.v * 0.14 : 20
   car.v = car.braking
