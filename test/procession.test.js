@@ -282,3 +282,31 @@ test('plate, linen and leather do not bleed into one another at costume seams', 
       for (const offset of offsets) assert.equal(offset.count, attributes[key].count)
   }
 })
+
+test('the two centurions have transverse brushes and every helmet turns with its own actor', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, false)
+  const helmets = group.getObjectByName('Via · helmets')
+  const crests = group.getObjectByName('Via · transverse crests')
+  const guards = group.children[0]
+  const faces = group.children.filter(mesh => mesh.name.includes('portrait'))
+  const token = (mesh, i) => mesh.instanceMatrix.array.slice(16 * i, 16 * i + 16).join(' ')
+  for (const scale of [1, 0.68]) {
+    for (let s = 69; s <= 129; s += 2) {
+      draw(s / 38, { s }, scale, false)
+      const people = new Set(
+        faces.flatMap(mesh => Array.from({ length: mesh.count }, (_, i) => token(mesh, i)))
+      )
+      assert.equal(helmets.count, guards.count)
+      const labels = new Set()
+      for (let i = 0; i < helmets.count; i++) {
+        const helm = token(helmets, i)
+        labels.add(helm)
+        assert.ok(people.has(helm))
+      }
+      assert.equal(labels.size, helmets.count)
+      for (let i = 0; i < crests.count; i++) assert.ok(labels.has(token(crests, i)))
+      if (s === 87) assert.equal(crests.count, 2)
+    }
+  }
+})

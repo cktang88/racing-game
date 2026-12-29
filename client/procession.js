@@ -14,6 +14,7 @@ import { randomSource } from './lido-batch.js'
 import { processionFaces } from './procession-faces.js'
 import { skinTones } from './faces.js'
 import { costumeMaterial } from './armour.js'
+import { galea, crista } from './galea.js'
 
 const { sin, cos } = Math
 const { smoothstep } = T.MathUtils
@@ -87,6 +88,8 @@ export function procession(group, track, software) {
   )
   const spots = []
   const portrait = processionFaces(group, pool, software)
+  const helmets = pool('helmets', galea(), 24)
+  const brushes = pool('transverse crests', crista(), 4)
   const skin = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.84 })
   const grip = pool('shield hands', shieldGrip(), 24, skin)
   const biceps = pool('shield arms', upperArm(), 24, skin)
@@ -228,7 +231,7 @@ export function procession(group, track, software) {
         const brow = actor === 3 ? 0.009 : actor === 4 ? 0.008 : 0
         const correction = civil ? 1 / civil.build ** 0.78 : 1
         part.scale.set(correction, 1, correction)
-        const gaze = civil ? 0.41 : 0.065
+        const gaze = civil ? 0.41 : 0.27
         pose(
           portrait(actor, compact || ds > 34),
           0,
@@ -239,6 +242,14 @@ export function procession(group, track, software) {
           (civil ? 0.041 : 0.012) * sin(phase),
           shade * 1.13
         )
+        if (!civil) {
+          helmets.setMatrixAt(helmets.count, matrix)
+          helmets.setColorAt(helmets.count++, tint.setScalar(shade))
+          if (!i) {
+            brushes.setMatrixAt(brushes.count, matrix)
+            brushes.setColorAt(brushes.count++, tint)
+          }
+        }
         part.scale.set(1, 1, 1)
         pose(civil ? robes : guards, 0, 0, 0, 0, 0, 0, shade, civil && civil.dye)
         if (civil) {
@@ -271,7 +282,7 @@ export function procession(group, track, software) {
           arms.setMorphAt(arms.count - 1, reach)
         } else {
           // A ripple through the spears leads the shield brace.
-          // Keep the officer's tall brush fixed through the movement.
+          // Keep each soldier's tunic and strap fit through the movement.
           const salute = calm ? 0 : 1 - smoothstep(distance, 15, 39)
           bearing.morphTargetInfluences[0] = 0.18 + 0.13 * sin(phase) + 0.64 * salute + 0.04 * pace
           bearing.morphTargetInfluences[1] = i === 0 ? 0 : 0.82 + 0.17 * cos(phase * 4)

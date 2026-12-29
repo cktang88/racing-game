@@ -1,149 +1,20 @@
 import * as T from 'three'
-import { dress } from './armour.js'
+import { tailor, iron, shadow, bronze, gold, red, leather, ivory, purple, complexions } from './tailor.js'
 
 const { sin, cos, PI, abs } = Math
-const iron = 0xc6b9a9,
-  shadow = 0x362829,
-  bronze = 0xb88741,
-  gold = 0xffd06a
-const red = 0x981724,
-  leather = 0x57332b,
-  ivory = 0xefe1c7,
-  purple = 0x76304e
-const complexions = [0xb87c5b, 0x884d33]
-const metal = new Set([iron, shadow, bronze, gold, 0xe7ac4d, 0xffdf93])
-const hide = new Set([leather, 0x981824, 0xb82524])
 
-// Bake each moving piece into one indexed mesh. A ring can be shaped
-// independently along the seam, e.g. the hanging folds of a toga.
-function tailor(centre, scale) {
-  const v = [],
-    panels = [],
-    rgb = [],
-    faces = [],
-    paint = new T.Color()
-  function vertex(x, y, z, c, gain = 1) {
-    v.push(x, y, z)
-    if (scale) panels.push(metal.has(c) ? 0 : hide.has(c) ? 2 : complexions.includes(c) ? 3 : 1)
-    paint.setHex(c).multiplyScalar(gain)
-    rgb.push(paint.r, paint.g, paint.b)
-    return v.length / 3 - 1
-  }
-  function rings(x, z, rows, n = 10, shape) {
-    for (let j = 0; j < rows.length; j++) {
-      const [y, w, d, c, light = 1] = rows[j]
-      for (let i = 0; i < n; i++) {
-        const a = (2 * PI * i) / n
-        const [r, h, k] = shape ? shape(a, j, i) : [1, 0, 1]
-        const u = vertex(x + w * sin(a) * r, y + h, z + d * cos(a) * r, c, k * light)
-        if (!j) continue
-        const next = i === n - 1 ? u - n + 1 : u + 1
-        faces.push(u - n, next - n, u, next - n, next, u)
-      }
-    }
-  }
-  function ball(x, y, z, w, h, d, c, n = 8) {
-    if (n <= 5) {
-      const j = vertex(x, y - h, z, c, 0.62)
-      vertex(x, y + h, z, c)
-      for (let i = 0; i < n; i++) {
-        const a = (i * 2 * PI) / n
-        const b = vertex(x + w * sin(a), y, z + d * cos(a), c)
-        const next = i === n - 1 ? j + 2 : b + 1
-        faces.push(j, next, b, j + 1, b, next)
-      }
-      return
-    }
-    rings(
-      x,
-      z,
-      [-1, -0.66, 0, 0.66, 1].map(t => {
-        const r = Math.sqrt(1 - t * t)
-        return [y + h * t, w * r, d * r, c, 0.87 + 0.13 * t]
-      }),
-      n
-    )
-  }
-  function bar(a, b, r, s, c, n = 7) {
-    const p = new T.Vector3(...a),
-      q = new T.Vector3(...b)
-    const normal = q.clone().sub(p).normalize()
-    const side = new T.Vector3(abs(normal.y) > 0.9 ? 1 : 0, abs(normal.y) > 0.9 ? 0 : 1, 0)
-      .cross(normal)
-      .normalize()
-    const up = normal.clone().cross(side)
-    for (let i = 0; i < n; i++) {
-      const t = (i * 2 * PI) / n
-      const u = side.clone().multiplyScalar(cos(t)).addScaledVector(up, sin(t))
-      const j = vertex(p.x + r * u.x, p.y + r * u.y, p.z + r * u.z, c, 0.84)
-      vertex(q.x + s * u.x, q.y + s * u.y, q.z + s * u.z, c)
-      const k = i === n - 1 ? j - 2 * (n - 1) : j + 2
-      faces.push(j, k, j + 1, k, k + 1, j + 1)
-    }
-  }
-  // Sweep through successive cross sections on the local limb axis.
-  // The second radius is the depth, so the palm can turn over a rim.
-  function limb(a, b, rows, n = 8, c = 0xffffff) {
-    const p = new T.Vector3(...a)
-    const dir = new T.Vector3(...b).sub(p)
-    const axis = dir.clone().normalize()
-    const side = new T.Vector3(0, 0, 1).cross(axis).normalize()
-    const depth = axis.clone().cross(side)
-    const point = new T.Vector3()
-    for (let j = 0; j < rows.length; j++) {
-      const [t, w, d, shade] = rows[j]
-      for (let i = 0; i < n; i++) {
-        const angle = i * ((2 * PI) / n)
-        point
-          .copy(p)
-          .addScaledVector(dir, t)
-          .addScaledVector(side, w * cos(angle))
-          .addScaledVector(depth, d * sin(angle))
-        const u = vertex(point.x, point.y, point.z, c, shade * (0.93 + 0.07 * sin(angle)))
-        const v = i === n - 1 ? u - n + 1 : u + 1
-        if (j) faces.push(u - n, v - n, u, v - n, v, u)
-      }
-    }
-  }
-  // Pose the mesh built so far before stitching it to the fixed costume.
-  function pivot(origin, angles, breadth = 1) {
-    const point = new T.Vector3(),
-      rotation = new T.Quaternion().setFromEuler(angles)
-    for (let i = 0; i < v.length; i += 3) {
-      point.fromArray(v, i).sub(origin)
-      point.x *= breadth
-      point.applyQuaternion(rotation).add(origin).toArray(v, i)
-    }
-  }
-  function finish() {
-    // Remove degenerate triangles where the lathe closes at a pole.
-    const geom = new T.BufferGeometry()
-    const index = []
-    const same = (a, b) =>
-      v[3 * a] === v[3 * b] && v[3 * a + 1] === v[3 * b + 1] && v[3 * a + 2] === v[3 * b + 2]
-    for (let i = 0; i < faces.length; i += 3) {
-      const a = faces[i],
-        b = faces[i + 1],
-        c = faces[i + 2]
-      if (!same(a, b) && !same(b, c) && !same(a, c)) index.push(a, b, c)
-    }
-    geom.setIndex(index)
-    geom.setAttribute('position', new T.Float32BufferAttribute(v, 3))
-    geom.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-    geom.computeVertexNormals()
-    return scale ? dress(geom, panels, centre, scale) : geom
-  }
-  return { rings, ball, bar, limb, pivot, finish, vertex, faces }
-}
-
-function guard(braced, shortCrest) {
+function guard(braced, regular) {
   const { rings, ball, bar, vertex, faces, finish } = tailor(1.27, 0.51)
-  const folds = (a, j, i) => [1 + 0.037 * (i % 2), 0.013 * sin(5 * a), i % 2 ? 0.73 : 1]
+  const folds = (a, j, i) => [
+    1 + 0.039 * (i % 2),
+    0.018 * sin(5 * a + (regular ? 1.57 : 0)),
+    i % 2 ? 0.73 : 1
+  ]
   rings(
     0,
     0,
     [
-      [0.63, 0.24, 0.195, red],
+      [regular ? 0.667 : 0.596, 0.24, 0.195, red],
       [0.87, 0.223, 0.164, red],
       [1, 0.173, 0.131, red],
       [1.18, 0.159, 0.111, red]
@@ -192,7 +63,7 @@ function guard(braced, shortCrest) {
   // Leather baldric laid over the curved breastplate.
   for (let j = 0; j <= 6; j++) {
     const t = j / 6,
-      x = 0.141 - 0.278 * t,
+      x = 0.141 - 0.278 * t + (regular ? 0.031 * sin(t * PI) : 0),
       y = 1.533 - 0.502 * t,
       z = 0.177 - (t < 0.5 ? 0.002 : 0.028) * (2 * t - 1) ** 2
     const a = vertex(x - 0.024, y, z, leather, 0.76)
@@ -233,39 +104,6 @@ function guard(braced, shortCrest) {
         4
       )
     }
-  }
-  // Helmet brow, cheekpieces, flared neck guard and arched horsehair brush.
-  rings(
-    0,
-    0,
-    [
-      [1.742, 0.109, 0.122, shadow],
-      [1.749, 0.112, 0.132, bronze],
-      [1.762, 0.109, 0.128, gold],
-      [1.767, 0.102, 0.121, iron, 0.52],
-      [1.796, 0.095, 0.111, iron],
-      [1.838, 0.065, 0.081, iron],
-      [1.854, 0, 0, bronze]
-    ],
-    14
-  )
-  ball(0, 1.686, -0.083, 0.116, 0.02, 0.098, bronze)
-  for (const s of [-1, 1]) {
-    bar([s * 0.083, 1.75, 0.041], [s * 0.066, 1.62, 0.076], 0.031, 0.018, iron)
-    bar([s * 0.076, 1.742, 0.068], [s * 0.054, 1.619, 0.09], 0.005, 0.006, bronze, 5)
-    ball(s * 0.068, 1.65, 0.092, 0.009, 0.009, 0.007, gold, 4)
-  }
-  const brush = shortCrest ? 0.12 : 1
-  for (let i = -10; i <= 10; i++) {
-    const a = i * 0.135
-    bar(
-      [0, 1.727 + 0.117 * cos(a), 0.104 * sin(a)],
-      [0, 1.727 + (0.117 + 0.139 * brush) * cos(a), (0.104 + 0.142 * brush) * sin(a)],
-      0.013,
-      0.014 + 0.007 * brush,
-      i % 3 ? red : 0xc23523,
-      5
-    )
   }
   // The shaft rotates about the hand as the line comes to attention.
   const angle = braced ? -0.14 : 0.32
