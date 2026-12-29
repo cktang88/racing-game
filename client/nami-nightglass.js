@@ -351,14 +351,22 @@ function curtain(c, rand, type) {
   type(c, 'H O S H I Z O R A', 416, 250, 46, '#ffc26d', 486)
 }
 
-export function nightGlass(card, rand, type) {
+export function* nightGlass(card, rand, type) {
+  yield
   card('curtain', c => curtain(c, rand, type))
+  yield
   card('playbill', c => playbill(c, type))
+  yield
   card('lantern', c => silk(c, rand, type))
+  yield
   card('shoji', c => lodge(c, rand))
+  yield
   card('noren', c => paper(c, rand, type))
+  yield
   card('aquarium', c => tank(c, rand))
+  yield
   card('lightwell', c => jellyfish(c, rand))
+  yield
   card('tide', c => {
     wash(c, 0, 0, 832, 180, '#1b3257', '#0d273c', '#061631')
     type(c, '青波水族館', 492, 66, 89, '#c4ffff', 545, true)

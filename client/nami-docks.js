@@ -230,7 +230,7 @@ function freighter(b, rand) {
   reflect(f(-53, 0.07, -11), 17, 28, lamp, h + Math.PI, 0.66)
 }
 
-export function port(b, clear, rand) {
+export function* port(b, clear, rand) {
   b.zone('East quay')
   const { box, drum, halo, reflect } = b
   box([150, 1.98, -139], 186, 5.6, 159, 0x424962)
@@ -242,7 +242,8 @@ export function port(b, clear, rand) {
     box([63 + i * 11.5, 2.04, -218.92], 1.77, 5.04, 1.2, dark)
     box([243.05, 2, -213 + i * 9.5], 1.6, 5.01, 1.91, dark)
   }
-  function row(x, z, count, angle, min, max) {
+  function* row(x, z, count, angle, min, max) {
+    yield
     const start = frame([x, 5.25, z], angle)
     for (let i = 0; i < count; i++) {
       const p = start(i * 12.48, 0, 0)
@@ -252,13 +253,19 @@ export function port(b, clear, rand) {
         container(b, [p[0], p[1] + j * 2.77, p[2]], angle, (rand() * 8) | 0, 0.85 + rand() * 0.26)
     }
   }
-  for (let j = 0; j < 5; j++) row(71, -183.6 - j * 3.02, 12, 0, 2, 5)
-  for (let j = 0; j < 7; j++) row(113, -139 + j * 3.16, 8, 0, 2, 4)
-  for (let j = 0; j < 3; j++) row(134, -92 - j * 3.22, 5, 0, 2, 5)
-  for (let j = 0; j < 3; j++) row(216 + j * 3.1, -189, 10, Math.PI / 2, 2, 5)
-  for (let j = 0; j < 3; j++) row(88 + j * 3.1, -136, 6, Math.PI / 2, 1, 3)
-  for (const [i, x] of [98, 158].entries()) crane(b, [x, 5.21, -207], Math.PI, i, false)
-  for (const [i, z] of [-158, -89].entries()) crane(b, [232, 5.21, z], -Math.PI / 2, i + 2, i === 1)
+  for (let j = 0; j < 5; j++) yield* row(71, -183.6 - j * 3.02, 12, 0, 2, 5)
+  for (let j = 0; j < 7; j++) yield* row(113, -139 + j * 3.16, 8, 0, 2, 4)
+  for (let j = 0; j < 3; j++) yield* row(134, -92 - j * 3.22, 5, 0, 2, 5)
+  for (let j = 0; j < 3; j++) yield* row(216 + j * 3.1, -189, 10, Math.PI / 2, 2, 5)
+  for (let j = 0; j < 3; j++) yield* row(88 + j * 3.1, -136, 6, Math.PI / 2, 1, 3)
+  for (const [i, x] of [98, 158].entries()) {
+    yield
+    crane(b, [x, 5.21, -207], Math.PI, i, false)
+  }
+  for (const [i, z] of [-158, -89].entries()) {
+    yield
+    crane(b, [232, 5.21, z], -Math.PI / 2, i + 2, i === 1)
+  }
   // High-mounted paired banks of harbour floodlights.
   for (const [x, z, h] of [
     [70, -190, 0],
@@ -279,5 +286,6 @@ export function port(b, clear, rand) {
     halo(f(0, 21.92, 0.68), 28, 2, 0xffead9, h, 0.81)
     reflect(f(0, -5.15, 0), 6, 14, lamp, h, 0.81)
   }
+  yield
   freighter(b, rand)
 }

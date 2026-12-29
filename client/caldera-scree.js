@@ -5,7 +5,7 @@ const tau = PI * 2
 
 // The talus fan sprawls away from the wall. A few tilted strata break
 // off in large slabs. Smaller, brighter chips collect at their lower toes.
-export function rockfall(batch, track, road, ground) {
+export function* rockfall(batch, track, road, ground) {
   function shard(x, z, r, angle, plate, rand, cinder = false) {
     if (inBrine(x, z)) return
     const { d, near } = road(x, z)
@@ -106,6 +106,7 @@ export function rockfall(batch, track, road, ground) {
     [2878, -1]
   ]
   for (const [s, side] of fans) {
+    yield
     const rand = randomSource(6157061 + side * s * 3253)
     const p = track.sample(s, side * (15 + 7 * rand()))
     const theta = p.heading + PI * 0.5 + side * (rand() - 0.5)
@@ -150,6 +151,7 @@ export function rockfall(batch, track, road, ground) {
   // entrance. Keep the aperture readable from the split.
   const sorted = randomSource(24748)
   for (let i = 0; i < 136; i++) {
+    if (i % 16 === 0) yield
     const p = track.sample(276 + sorted() * 31, 5.8 + sorted() * 5.9, 1)
     const r = i < 8 ? 1.05 + sorted() * 0.47 : 0.14 + 0.79 * sorted() ** 1.7
     shard(p.x, p.z, r, p.heading + sorted() * 0.67, i < 12, sorted)

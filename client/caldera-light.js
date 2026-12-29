@@ -100,7 +100,7 @@ export function* groundLightSteps(tiles, batch, track) {
 
   // Keep the shade continuous across the forks with an independent
   // depth-tested sheet. Only allocate rows touching a projected shadow.
-  function sweep(start, end, route) {
+  function* sweep(start, end, route) {
     const steps = ceil((end - start) / 1.35),
       across = route ? 5 : 12
     let last,
@@ -108,6 +108,7 @@ export function* groundLightSteps(tiles, batch, track) {
       covered = false,
       previousMesh
     for (let i = 0; i <= steps; i++) {
+      if (i % 128 === 0) yield
       const s = start + ((end - start) * i) / steps
       const p = track.sample(s, 0, route),
         u = cos(p.heading),
@@ -139,8 +140,8 @@ export function* groundLightSteps(tiles, batch, track) {
       previous = row
     }
   }
-  sweep(0, track.length, 0)
-  for (const cut of track.cuts) sweep(cut.start, cut.end, cut.route)
+  yield* sweep(0, track.length, 0)
+  for (const cut of track.cuts) yield* sweep(cut.start, cut.end, cut.route)
 }
 
 export function penumbra() {

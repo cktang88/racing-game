@@ -299,17 +299,28 @@ function mill(b) {
   halo(g(0, 0, 0.76), 48, 23, torch, h, 0.48)
 }
 
-export function engineWorks(b, sources) {
+export function* engineWorks(b, sources) {
   b.zone('East Port steelworks')
+  yield
   basin(b)
+  yield
   stack(b, sources, 247, 512, 92, 3.42, ice)
+  yield
   stack(b, sources, 249, 531, 83, 2.79, lilac)
+  yield
   stack(b, sources, 241, 551, 69, 3.16, tungsten)
+  yield
   condenser(b, sources, 276, 506, 64, 17.61, ice)
+  yield
   condenser(b, sources, 280, 554, 81, 20.72, cobalt)
+  yield
   condenser(b, sources, 251, 594, 59, 17.74, lilac)
+  yield
   mill(b)
+  yield
   scrubber(b, sources, [222, 7.21, 566], tungsten, 6)
+  yield
   scrubber(b, sources, [219, 7.21, 596], sodium, 9)
+  yield
   scrubber(b, sources, [190, 7.21, 615], ice, 5, 2.25)
 }

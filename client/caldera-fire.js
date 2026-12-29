@@ -137,12 +137,18 @@ function lake({ batch }, [cx, cz, y, w, h, angle], random) {
   }
 }
 
-export function fireFields(context) {
+export function* fireFields(context) {
   const random = randomSource(368231)
-  for (const s of springs) spring(context, s, random)
+  for (const s of springs) {
+    spring(context, s, random)
+    yield
+  }
   for (const p of pools) lake(context, p, random)
-  lava(context)
+  yield
+  yield* lava(context)
+  yield
   basalt(context)
+  yield
   firebreak(context)
   const stream = context.materials.current.emissiveMap
   const surface = context.materials.incandescent.emissiveMap

@@ -365,9 +365,12 @@ function gantry(b, track, s, left, right, height, id, bounce) {
   }
 }
 
-export function shipyardLights(b, track, sources, bounce) {
+export function* shipyardLights(b, track, sources, bounce) {
   b.zone('Nanko yards')
+  yield
   drydock(b, sources)
+  yield
   gantry(b, track, 1548, -22, 20, 32.4, 1, bounce)
+  yield
   gantry(b, track, 1641, -34, 20, 42.8, 2, bounce)
 }

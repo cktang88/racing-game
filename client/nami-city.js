@@ -157,7 +157,7 @@ function skyscraper(b, rand, x, z, w, d, h, heading, style) {
   }
 }
 
-export function skyline(b, rand, clear) {
+export function* skyline(b, rand, clear) {
   // The gaps between districts are water channels. Leave the approach to
   // the bridge and the sight line through the east port especially open.
   const { box, reflect, halo } = b
@@ -188,17 +188,26 @@ export function skyline(b, rand, clear) {
       }
     }
   }
+  yield
   block(-149, -105, 6, 3, 27, 79, 'Outer wharves')
+  yield
   block(-334, 66, 3, 7, 28, 93, 'Outer wharves')
+  yield
   block(-321, 262, 3, 5, 26, 57, 'Outer wharves')
   // The old warehouse island occupied the new shipping channel.
   // Keep the lights and windows of the remaining city on their own seed.
   rand = seeded(732530855)
+  yield
   block(132, 233, 4, 3, 27, 99, 'South bank')
+  yield
   block(94, 81, 4, 3, 26, 65, 'South bank')
+  yield
   block(-115, 159, 3, 2, 26, 60, 'Canal')
+  yield
   block(-36, -248, 8, 3, 28, 112, 'Canal')
+  yield
   block(180, -270, 5, 2, 28, 64, 'Canal')
+  yield
   block(324, -72, 2, 5, 26, 80, 'Canal')
 }
 
@@ -372,7 +381,7 @@ export function billboard(b, p, heading, w, design) {
   halo(f(0, 0.28, 0.68), w * 1.32, h * 1.64, light, heading, 0.29)
 }
 
-export function residential(b, track, rand, clear, sources) {
+export function* residential(b, track, rand, clear, sources) {
   let id = 0
   const add = (start, end, side, shop, route = 0) => {
     let lastWire,
@@ -398,16 +407,26 @@ export function residential(b, track, rand, clear, sources) {
       s += (w + 1.66) / path
     }
   }
+  yield
   aquarium(b, track)
   b.zone('Moon Lane', true)
+  yield
   add(780, 824, -1, true)
+  yield
   moonLane(b, track)
+  yield
   add(920, 942, -1, true)
+  yield
   add(1024, 1070, -1, false)
+  yield
   add(916, 995, 1, true)
+  yield
   lanternCarp(b, track)
+  yield
   stage(b, track)
   b.zone('Pier town', true)
+  yield
   market(b, track, sources)
+  yield
   add(1219, 1236, 1, true)
 }

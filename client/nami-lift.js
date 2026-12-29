@@ -337,11 +337,16 @@ function lookout(b) {
   halo(light, 16, 19, hot, PI, 0.91)
 }
 
-export function heavyLift(b) {
+export function* heavyLift(b) {
   b.zone('Nanko block lift')
+  yield
   pontoon(b)
+  yield
   tower(b)
+  yield
   truss(b)
+  yield
   sling(b)
+  yield
   lookout(b)
 }

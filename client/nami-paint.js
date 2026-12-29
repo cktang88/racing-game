@@ -1,15 +1,25 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { signHeight, signSheet, type } from './nami-graphics.js'
 
-function sheet(w, h, draw, repeat = false) {
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  let seed = 77421
-  draw(
-    canvas.getContext('2d', { willReadFrequently: true }),
-    () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  )
+// Reuse finished pixels on a quick rematch. Each stage still owns its
+// texture wrapper. The browser can collect the atlas after unloading Nami.
+const signs = new WeakMap()
+function* sheet(w, h, draw, repeat = false) {
+  const previous = draw === signSheet && signs.get(document)?.deref()
+  const canvas = previous || document.createElement('canvas')
+  if (!previous) {
+    canvas.width = w
+    canvas.height = h
+    let seed = 77421
+    const steps = draw(
+      canvas.getContext('2d', { willReadFrequently: true }),
+      () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    )
+    if (steps) yield* steps
+    if (draw === signSheet && typeof WeakRef !== 'undefined') signs.set(document, new WeakRef(canvas))
+    yield
+  }
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
@@ -135,7 +145,7 @@ function city(c, rand) {
     }
   }
 }
-function shop(c, rand) {
+function* shop(c, rand) {
   const wood = '#3b2530',
     steel = '#2d3e55',
     trim = '#0b1728'
@@ -153,6 +163,7 @@ function shop(c, rand) {
     c.shadowBlur = 0
   }
   for (let i = 0; i < 4; i++) {
+    yield
     c.save()
     c.translate(512 * (i % 2), Math.floor(i / 2) * 512)
     c.beginPath()
@@ -276,8 +287,9 @@ const boxes = [
   ['#b76024', '#ffa34b', '#753312', 'TSC', '東西港運'],
   ['#817978', '#b6c0c2', '#342f3b', 'NCH', '波浜海運']
 ]
-function cargo(c, rand) {
-  boxes.forEach(([paint, lip, shadow, name, label], i) => {
+function* cargo(c, rand) {
+  for (const [i, [paint, lip, shadow, name, label]] of boxes.entries()) {
+    yield
     c.save()
     c.translate(0, i * 128)
     c.scale(1, 0.5)
@@ -340,7 +352,7 @@ function cargo(c, rand) {
     for (let j = 0; j < 54; j++) rect(c, '#5c220e4f', rand() * 2043, 12, rand() * 6, rand() * 66)
     gradient(c, 0, 0, 2048, 256, ['#04122900', '#18295c0b', '#0311215f'])
     c.restore()
-  })
+  }
 }
 function flare(c) {
   const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
@@ -370,13 +382,16 @@ function reflection(c, rand) {
   }
 }
 export function harborMaps() {
+  return finishBuild(harborMapSteps())
+}
+export function* harborMapSteps() {
   return {
-    grain: sheet(256, 256, grain, true),
-    cargo: sheet(2048, 1024, cargo),
-    city: sheet(1024, 1024, city, true),
-    signs: sheet(2048, signHeight, signSheet),
-    shop: sheet(1024, 1024, shop),
-    flare: sheet(128, 128, flare),
-    reflection: sheet(128, 256, reflection, true)
+    grain: yield* sheet(256, 256, grain, true),
+    cargo: yield* sheet(2048, 1024, cargo),
+    city: yield* sheet(1024, 1024, city, true),
+    signs: yield* sheet(2048, signHeight, signSheet),
+    shop: yield* sheet(1024, 1024, shop),
+    flare: yield* sheet(128, 128, flare),
+    reflection: yield* sheet(128, 256, reflection, true)
   }
 }

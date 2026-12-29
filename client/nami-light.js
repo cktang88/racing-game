@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { BufferAttribute, Color } from 'three'
 
 // Bake diffuse spill from the same luminaires that cast specular glints.
@@ -21,7 +22,7 @@ export function harbourLighting() {
         cells.get(k).push(record)
       }
   }
-  function shade(mesh) {
+  function* shade(mesh) {
     const m = mesh.material
     const road = m?.name === 'Wet asphalt'
     const rail =
@@ -38,6 +39,7 @@ export function harbourLighting() {
     const strength = road ? 1 : trim ? 0.28 : steel ? 0.29 : 0.54
     const base = road ? 0.26 : steel ? 0.57 : 0.34
     for (let i = 0; i < position.count; i++) {
+      if (i % 8192 === 0) yield
       const x = position.getX(i),
         y = position.getY(i),
         z = position.getZ(i)
@@ -71,13 +73,13 @@ export function harbourLighting() {
     if (!g.attributes.color) g.setAttribute('color', colors)
     m.vertexColors = true
   }
-  function bake(group) {
+  function* bakeSteps(group) {
     if (group.fog) {
       group.fog.color.setHex(0x2d3251)
       group.fog.density = 0.0056
     }
-    for (const mesh of group.children) shade(mesh)
+    for (const mesh of group.children) yield* shade(mesh)
     cells.clear()
   }
-  return { add, bake }
+  return { add, bakeSteps, bake: group => finishBuild(bakeSteps(group)) }
 }

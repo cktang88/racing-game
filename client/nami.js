@@ -1,3 +1,4 @@
+import { harborMapSteps } from './nami-paint.js'
 import { finishBuild } from './build-steps.js'
 import { shipyardLights } from './nami-shipyard.js'
 import { foundry } from './nami-foundry.js'
@@ -81,11 +82,12 @@ function* piers(b, track) {
 
 // Two high, open rhombi with twin fans of stays. The blue lips and painted
 // bases are readable at deck level, and form a single silhouette from afar.
-function mirrorBridge(b, track) {
+function* mirrorBridge(b, track) {
   b.zone('Mirror Bridge')
   const { box, beam, cable, drum, halo, panel, reflect } = b
   const strut = 0xc1d5ea
   for (const station of [57, 162]) {
+    yield
     const t = track.sample(station),
       f = frame([t.x, t.y, t.z], t.heading)
     const front = t.heading
@@ -197,11 +199,12 @@ function mirrorBridge(b, track) {
     }
 }
 
-function lamps(b, track, source) {
+function* lamps(b, track, source) {
   const { beam, drum, box, halo } = b
   b.zone('Harbour lights')
   for (const side of [-1, 1])
     for (let s = 15; s < track.length; s += 32) {
+      if ((s - 15) % 512 === 0) yield
       const cut = track.branch(s)
       if (cut?.side === side) continue
       if (s > 1827 && s < 2300 && (Math.abs(s - 1932) < 13 || Math.abs(s - 2192) < 13 || s % 64 > 32))
@@ -233,20 +236,21 @@ export function addNami(group, track, source) {
 }
 
 export function* addNamiSteps(group, track, source) {
-  const b = shipyard(group)
+  const sheets = yield* harborMapSteps()
+  const b = shipyard(group, sheets)
   yield
   const clear = clearance(track)
   const rand = seeded(2418)
   yield* piers(b, track)
   yield
-  mirrorBridge(b, track)
+  yield* mirrorBridge(b, track)
   yield
   const spill = harbourLighting()
   const bounce = (p, color, size, gain, lamp = false) => {
     spill.add(p, color, size, gain, lamp)
     source?.(p, color, size, gain)
   }
-  lamps(b, track, (p, color, size, gain) => bounce(p, color, size, gain, true))
+  yield* lamps(b, track, (p, color, size, gain) => bounce(p, color, size, gain, true))
   // Reuse the city lights' positions as the districts are built. Skip
   // small beacons, lights at sea level and the lights on distant roofs.
   const halo = b.halo
@@ -260,33 +264,37 @@ export function* addNamiSteps(group, track, source) {
       bounce(at(track, station, sign * 10.9, 14), sign > 0 ? aqua : 0x8281ff, 1.42, 1.8)
   }
   yield
-  port(b, clear, rand)
+  yield* port(b, clear, rand)
   yield
-  skyline(b, rand, clear)
+  yield* skyline(b, rand, clear)
   const sources = []
   yield
-  residential(b, track, seeded(1806546111), clear, sources)
+  yield* residential(b, track, seeded(1806546111), clear, sources)
   yield
   packetTerminal(b, sources)
   yield
-  shipyardLights(b, track, sources, bounce)
-  heavyLift(b)
+  yield* shipyardLights(b, track, sources, bounce)
+  yield
+  yield* heavyLift(b)
   yield
   pierExpress(b)
-  engineWorks(b, sources)
+  yield
+  yield* engineWorks(b, sources)
   yield
   const sparks = foundry(group, b, sources, bounce)
   yield
-  southSpan(b, track, bounce)
+  yield* southSpan(b, track, bounce)
+  yield
   lanternTower(b)
   yield
   interchange(b, clear)
+  yield
   const move = nightWheel(group, b)
   yield
   const lighting = yield* b.finishSteps()
   const rise = steam(group, sources)
   yield
-  spill.bake(group)
+  yield* spill.bakeSteps(group)
   return (t, dt, camera) => {
     move(t)
     lighting(t, camera)

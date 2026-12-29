@@ -223,7 +223,7 @@ function vinyl(c) {
   type(c, 'FM  84.7', 368, 649, 110, '#fffbe4', 565)
   type(c, 'MIDNIGHT  •  NAMI RADIO', 370, 733, 37, '#ffbadd', 681)
 }
-export function signSheet(c, rand) {
+export function* signSheet(c, rand) {
   function card(name, draw) {
     const [x, y, w, h] = boards[name]
     c.save()
@@ -241,6 +241,7 @@ export function signSheet(c, rand) {
     for (let y = 4; y < h; y += 5) rectangle(c, '#07132719', 0, y, w, 1)
     c.restore()
   }
+  yield
   card('bridge', () => {
     rectangle(c, '#0a2441', 0, 0, 1024, 256)
     rectangle(c, '#71f7ec', 0, 6, 1024, 8)
@@ -259,12 +260,14 @@ export function signSheet(c, rand) {
     ['port', '波浜港', 'NAMI PORT', '#ec5326', '#fffcd9'],
     ['market', '海湾荷役', 'KAIWAN CARGO', '#f8dc85', '#183d4d']
   ]) {
+    yield
     card(name, () => {
       rectangle(c, bg, 0, 0, 512, 256)
       type(c, jp, 256, 92, 138, fg, 465)
       type(c, en, 256, 205, 46, fg, 453)
     })
   }
+  yield
   tall.forEach(([jp, en, bg, fg], i) =>
     card('blade' + i, () => {
       rectangle(c, bg, 0, 0, 256, 768)
@@ -287,6 +290,7 @@ export function signSheet(c, rand) {
       type(c, en, 128, 711, 40, fg, 185)
     })
   )
+  yield
   strips.forEach(([jp, en, bg, fg], i) =>
     card('shop' + i, () => {
       rectangle(c, bg, 0, 0, 512, 256)
@@ -296,9 +300,12 @@ export function signSheet(c, rand) {
       type(c, en, 256, 205, 40, fg, 436)
     })
   )
+  yield
   card('koi', () => koi(c))
+  yield
   card('album', () => vinyl(c))
-  nightGlass(card, rand, type)
+  yield* nightGlass(card, rand, type)
+  yield
   card('ferry', () => {
     rectangle(c, '#053750', 0, 0, 672, 256)
     rectangle(c, '#207b89', 0, 8, 672, 8)
@@ -348,10 +355,12 @@ export function signSheet(c, rand) {
     type(c, 'N', x, 44, 27, azure, 67)
     type(c, '01', x, 75, 49, azure, 69)
   }
+  yield
   card('pier', () => {
     rectangle(c, glass, 0, 0, 128, 128)
     roundel(64)
   })
+  yield
   card('station', () => {
     rectangle(c, glass, 0, 0, 704, 128)
     roundel(73)
@@ -359,6 +368,7 @@ export function signSheet(c, rand) {
     type(c, '１号埠頭', 294, 55, 74, azure, 247)
     type(c, 'PIER ONE', 569, 56, 46, azure, 234)
   })
+  yield
   card('service', () => {
     rectangle(c, '#071422', 0, 0, 608, 128)
     type(c, '急行', 76, 38, 53, '#ff9043', 117)
@@ -369,6 +379,7 @@ export function signSheet(c, rand) {
     type(c, 'AQUARIUM', 310, 101, 30, glass, 218)
     type(c, 'NOW', 524, 101, 30, mint, 117)
   })
+  yield
   card('metro', () => {
     rectangle(c, azure, 0, 0, 608, 128)
     circle(c, railway, 84, 63, 52)
@@ -377,6 +388,7 @@ export function signSheet(c, rand) {
     type(c, '波浜急行', 382, 49, 68, glass, 349)
     type(c, 'N A M I   E X P R E S S', 382, 101, 28, mint, 374)
   })
+  yield
   card('hibana', () => {
     rectangle(c, '#381e44', 0, 0, 896, 256)
     rectangle(c, '#ff8545', 0, 7, 896, 7)

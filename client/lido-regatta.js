@@ -447,9 +447,12 @@ function yacht(b, p, yaw, scale, base, accent, decks) {
   b.sheet(flag, accent)
 }
 
-export function regatta(b, track) {
+export function* regatta(b, track) {
+  yield
   yacht(b, [-333, 0, -52], -0.445, 1.12, hull, 0xec5422, 4)
+  yield
   yacht(b, [-230, 0, -58], PI + 0.7, 0.868, 0x173859, 0xe25f23, 1)
+  yield
   yacht(b, [-183, 0, 13], -1.56, 0.84, 0xd3e7eb, 0x1a8896, 3)
   for (const s of [2183, 2194, 2205]) {
     const p = at(track, s, -9.6)

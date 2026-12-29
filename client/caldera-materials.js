@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { courseTextures } from './textures.js'
 import { wireMaterial } from './overhead.js'
@@ -9,18 +10,20 @@ export function randomSource(seed) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
 }
 
-function canvasMap(width, height, paint) {
+function* canvasMap(width, height, paint) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  paint(canvas.getContext('2d', { willReadFrequently: true }), randomSource(width + height))
+  const steps = paint(canvas.getContext('2d', { willReadFrequently: true }), randomSource(width + height))
+  if (steps) yield* steps
+  yield
   const t = new T.CanvasTexture(canvas)
   t.colorSpace = T.SRGBColorSpace
   t.anisotropy = 4
   return t
 }
 
-function markings(c, rand) {
+function* markings(c, rand) {
   const cream = '#ffedbb',
     yellow = '#ffb627',
     orange = '#ed4b24',
@@ -69,11 +72,13 @@ function markings(c, rand) {
     }
     c.restore()
   }
+  yield
   rect(slate, 0, 0, 1024, 1024)
   symbol(124, 125, 0.82)
   type('RED VEIN', 540, 185, 548, 190, cream)
   rect(yellow, 847, 50, 132, 149)
   type('MINE', 913, 151, 110, 84, slate)
+  yield
   rect(cream, 0, 256, 1024, 256)
   rect(slate, 20, 276, 216, 216)
   symbol(128, 376, 0.84)
@@ -103,6 +108,7 @@ function markings(c, rand) {
     [6, 'RIM', '12', 'V I A D U C T'],
     [7, 'QUENCH', '04', 'C O O L I N G   W O R K S']
   ]) {
+    yield
     c.save()
     c.translate(0, 256 * index)
     const warm = index % 2 === 0
@@ -119,14 +125,16 @@ function markings(c, rand) {
     for (const x of [800, 990]) for (const y of [38, 218]) rect('#251b26', x - 3, y - 3, 6, 6)
     c.restore()
   }
-  for (let j = 0; j < 18600; j++)
+  for (let j = 0; j < 18600; j++) {
+    if (j % 1024 === 0) yield
     rect(rand() < 0.55 ? '#21111429' : '#ffffed1c', rand() * 1024, rand() * 2048, 1 + rand() * 5, rand() * 6)
+  }
   for (let j = 0; j < 180; j++) rect('#36181615', rand() * 1024, rand() * 2048, rand() * 18, rand() * 125)
 }
 
 // Four ribs per repeat. Separating the sun-bleached spines from their
 // dark clusters keeps the profile readable as the map filters down.
-function spines(c, rand) {
+function* spines(c, rand) {
   const { width: w, height: h } = c.canvas
   const r = w / 4
   for (let i = 0; i < 4; i++) {
@@ -145,6 +153,7 @@ function spines(c, rand) {
   }
   // Waxy skin, horizontal constrictions and small, dried scars.
   for (let i = 0; i < 5600; i++) {
+    if (i % 1024 === 0) yield
     c.fillStyle = i % 3 ? '#19334229' : '#efefbe4a'
     c.fillRect(rand() * w, rand() * h, 0.5 + rand() * 2, 2 + rand() * 8)
   }
@@ -201,6 +210,9 @@ function lampHalo(c) {
 // The colours of the sedimentary beds and machinery are authored as
 // vertex tints. The scans supply granular colour changes, relief and wear.
 export function calderaMaterials(group, software) {
+  return finishBuild(calderaMaterialSteps(group, software))
+}
+export function* calderaMaterialSteps(group, software) {
   const loader = courseTextures(group)
   const base = { vertexColors: true, side: T.DoubleSide }
   function texture(name, srgb = false, repeat = true) {
@@ -271,7 +283,9 @@ export function calderaMaterials(group, software) {
   // Correct its warm bias and expose the fine joints in the shadow.
   basalt.color.setRGB(6.65, 8.34, 12.4)
   sandstone(basalt, beds)
+  yield
   earth.aoMap = basinMap(loader)
+  yield
   basinShadow(earth)
   // The mineral dye remains visible through shallow wind ripples.
   // Suppress glancing glare from the bright desert environment. The
@@ -297,14 +311,14 @@ export function calderaMaterials(group, software) {
     transparent: true,
     depthWrite: false
   })
-  const ribs = canvasMap(256, 512, spines)
+  const ribs = yield* canvasMap(256, 512, spines)
   ribs.wrapS = ribs.wrapT = T.RepeatWrapping
   const skin = new T.MeshLambertMaterial({ ...base, map: ribs })
-  const print = new T.MeshBasicMaterial({ ...base, map: canvasMap(1024, 2048, markings) })
+  const print = new T.MeshBasicMaterial({ ...base, map: yield* canvasMap(1024, 2048, markings) })
   const bulbs = new T.MeshBasicMaterial({ ...base, toneMapped: false })
   const glow = new T.MeshBasicMaterial({
     ...base,
-    map: canvasMap(128, 128, lampHalo),
+    map: yield* canvasMap(128, 128, lampHalo),
     toneMapped: false,
     fog: false,
     transparent: true,

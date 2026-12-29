@@ -328,6 +328,7 @@ export function* limestoneSteps(b, track) {
     ]
     const rows = stacks.map(() => [])
     for (let i = n; i >= 0; i--) {
+      if (i % 24 === 0) yield
       const s = mix(start, end, i / n)
       const side = clamp(min(s - start, end - s) / 22)
       const rise = h * side * (0.85 + 0.185 * wave(s, 0.113) + 0.057 * wave(s, 0.534))
@@ -354,6 +355,7 @@ export function* limestoneSteps(b, track) {
         }
       }
     }
+    yield
     unwrap(rows, end)
     sheet(rows, 0xd3d0c5, start === 797 || start === 465 ? 'fault' : 'crag')
   }
@@ -468,6 +470,7 @@ export function* limestoneSteps(b, track) {
       ledges.push([...top, false, true])
     }
   }
+  yield
   arch([126, -1, -261], 0.72)
   for (const [p, rx, rz, h] of [
     [[68, -1, -299], 16, 23, 33],
@@ -476,6 +479,7 @@ export function* limestoneSteps(b, track) {
     [[275, -1, 274], 33, 27, 43],
     [[244, -1, 288], 27, 25, 29]
   ]) {
+    yield
     const top = stack(p, random() * tau, rx, rz, h)
     ledges.push([...top, false, true])
     for (let k = 0; k < 4; k++) {

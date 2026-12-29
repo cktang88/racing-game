@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { at, frame, randomSource, mix, tau, NEAR } from './lido-batch.js'
 
 const { sin, cos, PI, hypot } = Math
@@ -396,8 +397,14 @@ function beacon(b, stone, n) {
 }
 const iron = 0x282b34
 export function marina(b, track, stone, n) {
+  return finishBuild(marinaSteps(b, track, stone, n))
+}
+
+export function* marinaSteps(b, track, stone, n) {
   arcades(b, track)
+  yield
   beacon(b, stone, n)
+  yield
   promenade(b, track, n)
   const rand = randomSource(5893)
   // Keep the sail silhouettes clear of the quay palms and daymark on approach.
@@ -420,6 +427,7 @@ export function marina(b, track, stone, n) {
     [1782, 105, 1.55],
     [2163, 112, 1.48]
   ]) {
+    yield
     const p = track.sample(s, -d)
     if (places.some(([x, z]) => hypot(p.x - x, p.z - z) < 25)) continue
     places.push([p.x, p.z])

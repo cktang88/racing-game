@@ -6,7 +6,7 @@ import { palace } from './lido-palace.js'
 import { riviera } from './lido-riviera.js'
 import { regatta } from './lido-regatta.js'
 import { castelloSteps } from './lido-castello.js'
-import { marina } from './lido-marina.js'
+import { marinaSteps } from './lido-marina.js'
 import { terraceSteps } from './lido-town.js'
 import { TRACKS } from '../shared/track.js'
 import { batches } from './lido-batch.js'
@@ -34,19 +34,20 @@ export function* addScenerySteps(group, track, software) {
   yield
   yield* orchardSteps(track, land, stone, trees, plots)
   yield
-  marina(b, track, stone, trees)
+  yield* marinaSteps(b, track, stone, trees)
   yield
   mercato(b, track, trees)
   yield
   funivia(b, stone, nursery(b, track, 8793))
   yield
-  regatta(b, track)
+  yield* regatta(b, track)
   yield
-  riviera(b, track, land, stone, nursery(b, track, 46791))
+  yield* riviera(b, track, land, stone, nursery(b, track, 46791))
   yield
-  palace(b, track, land, nursery(b, track, 65224))
+  yield* palace(b, track, land, nursery(b, track, 65224))
   yield
-  gardens(b, track, land, trees, plots)
+  yield* gardens(b, track, land, trees, plots)
+  yield
   airShow(group, b)
   yield
   return yield* b.finishSteps(track)

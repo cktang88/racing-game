@@ -7,7 +7,7 @@ import { rockfall } from './caldera-scree.js'
 import { badlandsPlants } from './caldera-botany.js'
 import * as T from 'three'
 import { HALF_WIDTH, CUT_WIDTH } from '../shared/track.js'
-import { calderaMaterials, randomSource } from './caldera-materials.js'
+import { calderaMaterialSteps, randomSource } from './caldera-materials.js'
 import { Batch, batches } from './caldera-batch.js'
 import { addMineworks } from './caldera-mine.js'
 
@@ -162,7 +162,7 @@ function* desertFloor(batch, road) {
       row.push([[x, y, z], tephra(x, z, tint), grit * ao, x / 6.8, z / 6.8])
     }
     terrain.push(row)
-    if (terrain.length % 8 === 0) yield
+    yield
   }
   for (let j = 1; j < rows.length; j++)
     for (let i = 1; i < cols.length; i++) {
@@ -447,7 +447,7 @@ function formationBuilder(batch, road) {
   }
 }
 
-function escarpments(mesa, track) {
+function* escarpments(mesa, track) {
   // Long views line up on the outside of turns. The intervening low gaps
   // let the panorama show through on the high viaducts.
   for (const a of [
@@ -479,15 +479,22 @@ function escarpments(mesa, track) {
     [382, -143, 58, 40, 70, -0.28],
     [293, 151, 37, 32, 63, -0.32],
     [402, 240, 55, 41, 64, 0.15]
-  ])
+  ]) {
+    yield
     mesa(...a)
+  }
   // Recessed ledges step down the west wall into a broken apron.
   mesa(-57, -245, 13, 24, 54, 0.25, caprock, 21)
   mesa(-45, -229, 9, 16, 34, -0.22, bench, 18)
   for (const [x, z, r, top] of [
-    [-40, -220, 8, 21], [-34, -231, 5, 16], [-30, -226, 3, 12],
-    [-36, -247, 6, 18], [-32, -212, 4, 12], [-31, -217, 2, 10]
-  ]) mesa(x, z, r, r * 1.21, top, z * 0.3, bench, 12)
+    [-40, -220, 8, 21],
+    [-34, -231, 5, 16],
+    [-30, -226, 3, 12],
+    [-36, -247, 6, 18],
+    [-32, -212, 4, 12],
+    [-31, -217, 2, 10]
+  ])
+    mesa(x, z, r, r * 1.21, top, z * 0.3, bench, 12)
   // Freestanding chimneys and balanced fragments break up the broad shelves.
   for (const [x, z, r, h] of [
     [-21, -372, 25, 119],
@@ -537,8 +544,10 @@ function escarpments(mesa, track) {
     [460, 139, 20, 74],
     [452, 154, 12, 60],
     [164, 42, 13, 47]
-  ])
+  ]) {
+    yield
     mesa(x, z, r, r * 1.12, h, 0.12, needle, 17)
+  }
   for (const [x, z, r, h] of [
     [265, 92, 8, 43],
     [263, 98, 8, 49],
@@ -563,8 +572,10 @@ function escarpments(mesa, track) {
     [232, -144, 12, 55],
     [151, -4, 16, 49],
     [158, -16, 13, 59]
-  ])
+  ]) {
+    yield
     mesa(x, z, r, r * 0.82, h, 0.34, fin, 16)
+  }
   for (const [x, z, r, h] of [
     [58, -208, 19, 76],
     [312, -116, 13, 76],
@@ -588,6 +599,7 @@ function escarpments(mesa, track) {
     [541, -220, -1.3, 10, 64],
     [536, -222, -1.1, 7, 80]
   ]) {
+    yield
     const random = randomSource(Math.floor(18731 * x + 4863 * z))
     const n = 3 + Math.floor(3 * random())
     const offset = random() * 0.72 - 0.36
@@ -626,6 +638,7 @@ function escarpments(mesa, track) {
     [1532, 1661, -1, 39],
     [1665, 1745, 1, 31]
   ]) {
+    yield
     for (let s = start; s <= end; s += 10 + 13 * rand()) {
       const rx = 10 + rand() * 14,
         rz = 10 + rand() * 8
@@ -871,7 +884,7 @@ function* addScrub(batch, road, ground, track) {
       else plant(x, z, r, rand() < 0.63 ? 2 : 3)
     }
   }
-  colonies(track)
+  yield* colonies(track)
 }
 
 export function addCaldera(group, track, software) {
@@ -879,24 +892,27 @@ export function addCaldera(group, track, software) {
 }
 
 export function* addCalderaSteps(group, track, software) {
-  const materials = calderaMaterials(group, software)
+  const materials = yield* calderaMaterialSteps(group, software)
   const { batch, buildSteps } = batches(group, materials)
+  yield
   const road = roadField(track)
   yield
   const ground = yield* desertFloor(batch, road)
   yield
   const mesa = formationBuilder(batch, road)
-  escarpments(mesa, track)
+  yield* escarpments(mesa, track)
   yield
   stoneSpan(batch, track, mesa, 119, 0.12, 1.13)
+  yield
   stoneSpan(batch, track, mesa, 1522, -0.14, 1)
   yield
   yield* addScrub(batch, road, ground, track)
   yield
-  rockfall(batch, track, road, ground)
+  yield* rockfall(batch, track, road, ground)
+  yield
   evaporationPonds(batch)
   yield
-  const flow = fireFields({ batch, track, road, ground, frame, materials })
+  const flow = yield* fireFields({ batch, track, road, ground, frame, materials })
   const train = new T.Group()
   const rail = new T.Vector3().copy(track.sample(953))
   const hoist = new T.Group(),
@@ -908,7 +924,7 @@ export function* addCalderaSteps(group, track, software) {
   group.add(train, hoist, hub, head)
   const cars = batches(train, materials)
   yield
-  const update = addMineworks({
+  const update = yield* addMineworks({
     track,
     batch,
     frame,
@@ -932,9 +948,12 @@ export function* addCalderaSteps(group, track, software) {
   mesa(560, -266, 39, 58, 34, 0.09, bench, 15)
   mesa(458, 262, 40, 37, 39, -0.35, bench, 15)
   yield
-  cars.build()
+  yield* cars.buildSteps()
+  yield
   wheels.build(hoist, materials.hardware, 'sheaves', false)
+  yield
   rotor.build(hub, materials.hardware, 'vanes', false)
+  yield
   drums.build(head, materials.hardware, 'buckets', false)
   yield
   const cull = yield* buildSteps(track)

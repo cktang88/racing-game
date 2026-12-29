@@ -323,11 +323,16 @@ function frameDeck(b, track, side) {
   }
 }
 
-export function southSpan(b, track, bounce) {
+export function* southSpan(b, track, bounce) {
   b.zone('Hibana Bridge')
-  for (const station of [towerA, towerB]) tower(b, track, station, bounce)
+  for (const station of [towerA, towerB]) {
+    tower(b, track, station, bounce)
+    yield
+  }
   for (const side of [-1, 1]) {
     frameDeck(b, track, side)
+    yield
     suspension(b, track, side, bounce)
+    yield
   }
 }

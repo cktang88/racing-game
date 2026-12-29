@@ -546,14 +546,17 @@ function garden(b, track, land, n) {
   }
 }
 
-export function palace(b, track, land, n) {
+export function* palace(b, track, land, n) {
   const s = 2445,
     centre = at(track, s, 36.63, 6.54)
   const yaw = track.sample(s).heading + PI * 0.5
   const f = frame(centre, yaw)
   facade(b, centre, yaw, 29.23, 8.95, 4, false)
+  yield
   for (const sign of [-1, 1]) facade(b, f(sign * 30.7, 0, 1.4), yaw, 6.02, 9.26, 5, true)
+  yield
   portico(b, f(0, 0, 8.22), yaw)
+  yield
   // The landing is flush with the half rotunda. A fan of stone steps
   // descends between clipped hedges, away from the guard rail.
   b.box(f(0, -3.83, 12.49), 48.53, 7.42, 10.4, stone, yaw, 'ashlar')
@@ -654,5 +657,6 @@ export function palace(b, track, land, n) {
       n.foliage(f(base, -6.71, 18.69), 2.39, 4.06, 4, 3, 0.71)
     }
   }
+  yield
   garden(b, track, land, n)
 }

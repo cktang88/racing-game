@@ -19,10 +19,11 @@ export function basinMap(loader) {
   map.addEventListener('dispose', () => {
     disposed = true
   })
-  loader.load('/caldera/floor.webp', source => {
+  loader.load('/caldera/floor.webp', async source => {
+    let canvas
     try {
       if (disposed || source.image?.width !== n || source.image.height !== n) return
-      const canvas = document.createElement('canvas')
+      canvas = document.createElement('canvas')
       // A full RGBA readback at this resolution creates two simultaneous
       // 36 MiB copies. Read strips so the single-channel map and decoded
       // source account for nearly all the transient memory.
@@ -31,15 +32,25 @@ export function basinMap(loader) {
       canvas.height = rows
       const ctx = canvas.getContext('2d', { willReadFrequently: true })
       if (!ctx) return
+      // Reading the whole 3072² image blocked input for several frames.
+      // Never upload a partially converted map if a stage starts mid-read.
+      const deferred = typeof window !== 'undefined'
+      const pixels = deferred ? new Uint8Array(n * n) : data
       for (let y = 0; y < n; y += rows) {
+        if (deferred && y % (rows * 2) === 0) {
+          if (globalThis.scheduler?.yield) await globalThis.scheduler.yield()
+          else await new Promise(resolve => setTimeout(resolve, 0))
+          if (disposed) return
+        }
         const h = Math.min(rows, n - y)
         ctx.drawImage(source.image, 0, y, n, h, 0, 0, n, h)
         const rgb = ctx.getImageData(0, 0, n, h).data
-        for (let j = 0; j < rgb.length; j += 4) data[n * y + (j >> 2)] = rgb[j]
+        for (let j = 0; j < rgb.length; j += 4) pixels[n * y + (j >> 2)] = rgb[j]
       }
-      canvas.width = canvas.height = 0
+      map.image.data = pixels
       map.needsUpdate = true
     } finally {
+      if (canvas) canvas.width = canvas.height = 0
       source.dispose()
     }
   })

@@ -127,7 +127,7 @@ function trusses({ track, frame, spans, batch, ground }) {
 
 // The mine follows the tighter, lower line. Separate rows are used for the
 // excavation and the daylight face so the roof and portals close the shell.
-function adit({ track, frame, batch }) {
+function* adit({ track, frame, batch }) {
   const start = 308,
     end = 392
   const cut = track.cuts[0]
@@ -201,6 +201,7 @@ function adit({ track, frame, batch }) {
   }
   let inside, outside
   for (let s = start; s <= end; s += 2) {
+    if ((s - start) % 32 === 0) yield
     const t = (s - start) / (end - start),
       height = sin(t * PI)
     const hf = pos(s)
@@ -265,6 +266,7 @@ function adit({ track, frame, batch }) {
     outside = skin
   }
   for (let s = start; s <= end; s += 4) {
+    if ((s - start) % 24 === 0) yield
     const here = pos(s),
       next = pos(s + 4)
     const portal = s === start || s === end
@@ -383,18 +385,29 @@ function adit({ track, frame, batch }) {
   }
 }
 
-export function addMineworks(context) {
-  adit(context)
+export function* addMineworks(context) {
+  yield* adit(context)
+  yield
   gallery(context, beam, plate)
+  yield
   geothermal(context, beam, plate, turnedShell)
+  yield
   rimCrossing(context, beam, plate)
+  yield
   reclaimer(context, beam, turnedShell, plate)
+  yield
   refiningYard(context, beam, turnedShell, plate)
+  yield
   trusses(context)
+  yield
   headframe(context)
+  yield
   waterTank(context)
+  yield
   windPump(context, beam)
+  yield
   telegraph(context)
+  yield
   const moveTrain = railway(context)
   const pivot = context.hoist,
     cutter = context.head,

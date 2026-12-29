@@ -39,9 +39,9 @@ export function nursery(b, track, seed = 90139) {
       // Pivot every card about that branch joint, including tilted ones.
       const rooted = tile <= 4 && tile !== 3
       const t = rooted ? (0.21 - 0.012) / 0.976 : 0
-      const y = rooted ? -top * t / (1 - t) : -0.085 * h
+      const y = rooted ? (-top * t) / (1 - t) : -0.085 * h
       const offset = lean * t
-      const z = rooted ? -angle * t / (1 - t) : -angle
+      const z = rooted ? (-angle * t) / (1 - t) : -angle
       face(
         [
           f(-base - offset, y, z),
@@ -81,8 +81,14 @@ export function nursery(b, track, seed = 90139) {
     const lean = 0.42 * w * sin(p[0] * 0.34)
     for (let i = 0; i < 3; i++) {
       const offset = h * (0.06 + i * 0.25)
-      foliage([p[0] + lean * i * 0.5, p[1] + offset, p[2]], w * (1 - i * 0.19),
-        h * 0.47, 3, 2, 0.52 + 0.16 * i)
+      foliage(
+        [p[0] + lean * i * 0.5, p[1] + offset, p[2]],
+        w * (1 - i * 0.19),
+        h * 0.47,
+        3,
+        2,
+        0.52 + 0.16 * i
+      )
     }
     for (let i = 0; i < 5; i++) {
       const a = tau * i * 0.39,
@@ -453,9 +459,11 @@ function citrusTerraces(b, track, land, n) {
 
 // Bougainvillea cascades over successive terraces. Fine privet and
 // jacaranda branches break up the heavier silhouettes near the road.
-export function gardens(b, track, land, n, { occupied, blocksDoor }) {
+export function* gardens(b, track, land, n, { occupied, blocksDoor }) {
   const rand = randomSource(71857)
+  let station = 0
   for (let s = 0; s < track.length; s += 2.86 + rand() * 2.7) {
+    if (++station % 24 === 0) yield
     if (reserve(s)) continue
     const town = isTown(s)
     const d = town ? 16.76 + rand() * 2.6 : 14.98 + rand() * 1.3
@@ -491,6 +499,7 @@ export function gardens(b, track, land, n, { occupied, blocksDoor }) {
   // Mixed orchard rows follow the grade in the empty space between
   // foundations. Leave the lower windows of occupied plots visible.
   for (let s = 0; s < track.length; s += 3.7 + rand() * 2.1) {
+    if (++station % 24 === 0) yield
     if (reserve(s) || exposed(s)) continue
     for (let d = 22; d < 61; d += 5.84) {
       const q = track.sample(s + rand() * 3.37, d + rand() * 2.75)

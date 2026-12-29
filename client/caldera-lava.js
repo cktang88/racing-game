@@ -174,7 +174,10 @@ function ridge({ batch }, [cx, cz, bottom, rim, rx, rz, falls, level], random) {
   }
 }
 
-export function lava(context) {
+export function* lava(context) {
   const random = randomSource(12517)
-  for (const cone of outcrops) ridge(context, cone, random)
+  for (const cone of outcrops) {
+    ridge(context, cone, random)
+    yield
+  }
 }

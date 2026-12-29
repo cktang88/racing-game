@@ -12,7 +12,7 @@ const bronze = 0x6e5843,
 
 // Pergola-grown table grapes sit on stepped cut stone beds. Each row
 // keeps the slope of the road, supported by braces above the lower wall.
-function vineyards(b, track, land, n) {
+function* vineyards(b, track, land, n) {
   const rand = randomSource(34242)
   const field = (from, to, x, rise, plant, support) => {
     const count = Math.ceil((to - from) / 2.72)
@@ -81,10 +81,15 @@ function vineyards(b, track, land, n) {
     b.sheet(strip.slice(2, 6), cream)
     b.sheet(strip.slice(5), 0x96b245, 'grass')
   }
+  yield
   field(1549, 1649, 16.9, 3.57, 4, true)
+  yield
   field(1553, 1652, 23.8, 6.71, 2, false)
+  yield
   field(1560, 1610, 30.68, 9.31, 4, true)
+  yield
   field(1568, 1611, 37.36, 11.88, 2, false)
+  yield
   field(1621, 1642, 38.41, 10.99, 2, false)
   for (const [s, x, h] of [
     [1561, 14.4, 8],
@@ -303,9 +308,12 @@ function verges(track, land, n) {
   }
 }
 
-export function riviera(b, track, land, stone, n) {
-  vineyards(b, track, land, n)
+export function* riviera(b, track, land, stone, n) {
+  yield* vineyards(b, track, land, n)
+  yield
   cantina(b, track, n)
+  yield
   bluff(track, stone, n)
+  yield
   verges(track, land, n)
 }

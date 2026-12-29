@@ -141,10 +141,12 @@ export function badlandsPlants(batch, road, ground) {
                   : 12
     tuft(x, y, z, width, h * (slot === 2 ? 0.68 : 1), tile, slot === 0 ? 3 : 2, 0.78 + 0.28 * random())
   }
-  function colonies(track) {
+  function* colonies(track) {
     // Dense on the loose apron, sparse between washes. Low straw and
     // detached yucca rosettes fill the gaps down to individual stems.
+    let row = 0
     for (let s = 0; s < track.length; s += 1.96 + 3.26 * random()) {
+      if (++row % 24 === 0) yield
       if (s > 1774 && s < 2794) continue
       const sign = random() > 0.5 ? 1 : -1
       const base = 10.96 + random() * 7.75
@@ -170,6 +172,7 @@ export function badlandsPlants(batch, road, ground) {
       [1388, 1492, 0, -1],
       [1506, 1639, 0, 1]
     ]) {
+      yield
       for (let i = s0; i < s1; i += 1.1 + 2.8 * detail()) {
         const d = 5 + detail() * 13
         for (let j = 0; j < 7; j++) {
