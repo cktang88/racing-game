@@ -2,7 +2,7 @@
 
 ## Manual driving and catch-up assistance
 
-Run `node scripts/skill-check.mjs` for 360 duels. For larger grids, run `node scripts/skill-check.mjs 1 3`, then replace the last argument with 4 and 8. Each larger grid adds 120 five-lap races. Set `JSON_RESULTS=1` for individual results.
+Run `node scripts/skill-check.mjs` for 360 duels. For larger grids, run `node scripts/skill-check.mjs 1 3`, then replace the last argument with 4 and 8. Each larger grid adds 120 four-lap races. Set `JSON_RESULTS=1` for individual results.
 
 Each race uses the same factory build for every driver. The sweep covers all five cars and three circuits, reverses the starting order and repeats each race with all catch-up effects disabled. All seats use player rules. Duels use two steering seeds, larger fields one. The skilled driver starts in the first and last roster slots, so the sweep does not cover every grid position.
 
@@ -10,15 +10,19 @@ The skilled script uses analog steering, targets ramps and pads, and avoids obst
 
 | Drivers | Opponents | Skilled wins with help | Median lead | Skilled wins without help | Median lead |
 | ---: | --- | ---: | ---: | ---: | ---: |
-| 2 | Error-prone | 60/60 | 15.80 s | 60/60 | 33.18 s |
-| 2 | Novice only | 60/60 | 13.89 s | 60/60 | 30.35 s |
-| 2 | Competent keyboard | 41/60 | 0.52 s | 47/60 | 1.39 s |
-| 3 | Novice only | 30/30 | 13.59 s | 30/30 | 26.41 s |
-| 3 | Mixed | 25/30 | 0.88 s | 23/30 | 2.44 s |
-| 4 | Novice only | 30/30 | 12.78 s | 30/30 | 27.66 s |
-| 4 | Mixed | 20/30 | 1.12 s | 23/30 | 2.49 s |
-| 8 | Novice only | 30/30 | 12.27 s | 30/30 | 23.84 s |
-| 8 | Mixed | 25/30 | 0.88 s | 24/30 | 1.20 s |
+| 2 | Error-prone | 60/60 | 9.45 s | 60/60 | 26.63 s |
+| 2 | Novice only | 60/60 | 7.77 s | 60/60 | 25.08 s |
+| 2 | Competent keyboard | 35/60 | 0.41 s | 42/60 | 1.24 s |
+| 3 | Novice only | 30/30 | 7.55 s | 30/30 | 24.30 s |
+| 3 | Mixed | 20/30 | 0.37 s | 20/30 | 1.41 s |
+| 4 | Novice only | 30/30 | 8.68 s | 30/30 | 21.55 s |
+| 4 | Mixed | 23/30 | 0.64 s | 19/30 | 0.95 s |
+| 8 | Novice only | 30/30 | 8.42 s | 30/30 | 21.43 s |
+| 8 | Mixed | 19/30 | 0.87 s | 21/30 | 1.01 s |
+
+With assistance enabled, the skilled driver won all 210 races against novice or error-prone fields. In the mixed three-, four- and eight-car races the skilled driver won 62 of 90. Against a competent keyboard driver in a duel the margin was narrower, with 35 wins in 60 attempts.
+
+Across the 72 assisted races per model, the skilled driver’s median time was 171.73 s in the Sirena R, 174.51 s in the Brina RS, 177.06 s in the Falco S, 177.42 s in the Nivale E and 177.72 s in the Vespro GT. Each race used a single model across the grid, so these times compare the same script in different cars. They do not measure direct head-to-head wins between models.
 
 The lead is the fastest opponent’s time minus the skilled driver’s time, including losses. In duels the leader and next car are the same driver. The [three-car test](../test/pace.test.js) also checks the specific case of two drivers five metres apart and about 500 m behind the leader. These scripted samples measure game balance and cannot predict human win rates.
 
@@ -33,9 +37,9 @@ The remaining figures predate the current throttle, steering and recovery rules.
 - Enter a long straight on boost. A free burst from a pad, jump or Turbo carries extra speed and doesn't drain your manual reserve. Start a new manual burst with at least 17% charge. Keep the button down to use the rest.
 - The road supplies the base turn and softens sustained outward steering. Choosing a quicker line and keeping clear of the barriers stays in the driver's hands.
 
-## Five-lap races
+## Earlier five-lap benchmarks
 
-Run `node scripts/race-balance.mjs` from the project root for a 33-race check. Use `--full` to reproduce all 2,322 races. Add `--json` to print one finish order per line. To split a long run between processes, use `--full --matched-only` and `--full --bots-only`. The scripts send normal controls to the shared simulation at 60 Hz. The results describe those scripts. Human results will depend on driving, course knowledge and equipment.
+Run `node scripts/race-balance.mjs` from the project root for a 33-race check. Use `--full` for 2,322 races under the current rules. The figures below were recorded with five laps. Add `--json` to print one finish order per line. To split a long run between processes, use `--full --matched-only` and `--full --bots-only`. The scripts send normal controls to the shared simulation at 60 Hz. The results describe those scripts. Human results will depend on driving, course knowledge and equipment.
 
 ### Holding a lead
 
