@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { threadCpuUsage } from 'node:process'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { cooldownMask } from '../shared/cooldowns.js'
 import { createRace, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { compactFrame, readFrame } from '../shared/snapshot.js'
@@ -34,8 +35,8 @@ function frames(grid) {
           time: race.time,
           cars: race.cars,
           events: race.events.slice(),
-          hidden: race.pickups.reduce((mask, p) => (p.cooldown ? mask | (1 << p.id) : mask), 0),
-          cleared: race.obstacles.reduce((mask, p) => (p.cooldown ? mask | (1 << p.id) : mask), 0),
+          hidden: cooldownMask(race.pickups),
+          cleared: cooldownMask(race.obstacles),
           projectiles: race.projectiles.map(p => ({ ...p }))
         })
       )

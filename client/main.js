@@ -1,3 +1,4 @@
+import { restoreCooldowns } from '../shared/cooldowns.js'
 import { embedded } from './assets.js'
 import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-700.css'
@@ -617,8 +618,8 @@ function receive(data, queuedMs = 0) {
       lastFrame = data
       received = performance.now() - queuedMs
       race.time = data.time
-      for (const p of race.pickups) p.cooldown = data.hidden & (1 << p.id) ? 1 : 0
-      for (const p of race.obstacles) p.cooldown = data.cleared & (1 << p.id) ? 1 : 0
+      restoreCooldowns(race.pickups, data.hidden)
+      restoreCooldowns(race.obstacles, data.cleared)
       for (const event of data.events) soundEvent(event)
       if (data.type === 'results') {
         data.cars.forEach((c, i) => Object.assign(race.cars[i], c))

@@ -51,7 +51,7 @@ export const ITEMS = {
 // handlers for existing playback fixtures and the model inspection tools.
 export const RACE_ITEMS = ['bolt', 'mine', 'shield', 'turbo', 'pulse', 'hop']
 // Each row offers a line for attack and a way to escape. No roll or
-// position-based odds. Every item appears four times, with Turbo on alternate rows.
+// position-based odds. Every item has the same frequency, with Turbo on alternate rows.
 const choices = [
   ['bolt', 'shield', 'mine'],
   ['turbo', 'pulse', 'shield'],

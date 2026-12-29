@@ -4,6 +4,7 @@
 // GPU rendering is involved, and the room never accepts predicted poses.
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
+import { restoreCooldowns } from '../shared/cooldowns.js'
 import { createRace, stepRace, DT } from '../shared/sim.js'
 import { frame } from '../server/rooms.js'
 import { readFrame, compactFrame } from '../shared/snapshot.js'
@@ -133,8 +134,8 @@ function replay(clip, plan, predict) {
     const dt = t - lastPaint
     if (old !== k) {
       race.time = packet.time
-      for (const o of race.obstacles) o.cooldown = packet.cleared & (1 << o.id) ? 1 : 0
-      for (const item of race.pickups) item.cooldown = packet.hidden & (1 << item.id) ? 1 : 0
+      restoreCooldowns(race.obstacles, packet.cleared)
+      restoreCooldowns(race.pickups, packet.hidden)
     }
     const before = me.s
     past.s = me.s

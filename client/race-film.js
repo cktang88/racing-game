@@ -1,3 +1,4 @@
+import { cooldownMask, restoreCooldowns } from '../shared/cooldowns.js'
 import { carContact, EDGE } from '../shared/contacts.js'
 import { limitsAt } from '../shared/course.js'
 import { carFlags, carValues } from '../shared/snapshot.js'
@@ -115,12 +116,6 @@ function following(page, i) {
     i++
   }
   return i
-}
-
-function mask(list) {
-  let bits = 0
-  for (const p of list) if (p.cooldown) bits |= 1 << p.id
-  return bits
 }
 
 function after(list, time) {
@@ -272,8 +267,8 @@ export function raceFilm(grid) {
       page,
       offset,
       swaps,
-      hidden: frame.hidden ?? mask(frame.pickups),
-      cleared: frame.cleared ?? mask(frame.obstacles),
+      hidden: frame.hidden ?? cooldownMask(frame.pickups),
+      cleared: frame.cleared ?? cooldownMask(frame.obstacles),
       shots: frame.projectiles.length ? frame.projectiles.map(p => ({ ...p })) : null
     })
     end = time
@@ -323,8 +318,8 @@ export function raceFilm(grid) {
       j = following(b, j)
     }
     if (u > eps) keepClear(race.cars, track, interval, left, right)
-    for (const p of race.pickups) p.cooldown = left.hidden & (1 << p.id) ? 1 : 0
-    for (const p of race.obstacles) p.cooldown = left.cleared & (1 << p.id) ? 1 : 0
+    restoreCooldowns(race.pickups, left.hidden)
+    restoreCooldowns(race.obstacles, left.cleared)
     const shots = race.projectiles
     let count = 0
     if (left.shots)

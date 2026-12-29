@@ -1,3 +1,4 @@
+import { cooldownMask } from '../shared/cooldowns.js'
 import { randomInt, randomUUID } from 'node:crypto'
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL, wheelOptions } from '../shared/styles.js'
 import { WebSocketServer } from 'ws'
@@ -222,8 +223,8 @@ export function frame(room) {
       air: round(c.air),
       muddy: c.muddy
     })),
-    cleared: race.obstacles.reduce((mask, p) => (p.cooldown ? mask | (1 << p.id) : mask), 0),
-    hidden: race.pickups.reduce((mask, p) => (p.cooldown ? mask | (1 << p.id) : mask), 0),
+    cleared: cooldownMask(race.obstacles),
+    hidden: cooldownMask(race.pickups),
     projectiles: race.projectiles,
     events: race.events.filter(e => race.time - e.time < 0.3)
   }

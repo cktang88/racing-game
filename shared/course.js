@@ -1,6 +1,7 @@
 // Shared layout for the renderer, driver prediction, AI and the authority.
 import { CUT_CENTER, CUT_WIDTH, FORK_X, trackFor } from './track.js'
 import { CAR_WIDTH, EDGE, resolveObstacle, resolveRail } from './contacts.js'
+import { inCooldown } from './cooldowns.js'
 
 // Each approach offers three visible choices before a racing decision.
 // Keep rows clear of landings and the narrow part of either fork.
@@ -190,13 +191,13 @@ export function contactCourse(car, track, dt, context) {
     if (prop.route !== car.route || prop.cooldown > 0) continue
     const ds = track.gap(prop.s - car.s)
     if (Math.abs(ds) > (car.route ? 8 : 4)) continue
-    if (context.removed && context.removed & (1 << prop.id)) continue
+    if (context.removed && inCooldown(context.removed, prop.id)) continue
     if (
       resolveObstacle(car, prop, ds * (car.route ? track.sample(car.s, 0, car.route).rate : 1), notify, dt) &&
       prop.type !== 'tire'
     ) {
       if (context.removed === undefined) prop.cooldown = 9
-      else context.removed |= 1 << prop.id
+      else context.removed += 2 ** prop.id
     }
   }
 }
