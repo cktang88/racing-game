@@ -94,7 +94,7 @@ const metrics = [
   ['0–100 km/h', 's', c => 100 / 3.6 / c.acceleration, 2, true],
   ['Top speed', 'km/h', c => (c.cruise + TUNE.push) * 3.6],
   ['On boost', 'km/h', c => (c.cruise + TUNE.push + c.pull) * 3.6],
-  ['Full tank', 's', c => c.tank, 2],
+  ['Boost time', 's', c => c.tank, 2],
   ['Steering', 'ms', c => (1000 * Math.log(10)) / c.response, 0, true],
   ['Corner grip', '%', c => c.grip * 100],
   ['Lane change', 'm/s', c => c.turn, 2],
@@ -149,7 +149,7 @@ const overview = {
   'On boost': 'Top speed with manual boost',
   'Corner grip': 'Tyre grip relative to the neutral 100% rating',
   Steering: 'Time to reach 90% steering input. Lower is quicker',
-  'Drift charge': 'Tank charge from a clean inside drift, excluding passive recharge and powers'
+  'Drift charge': 'Boost gained from a clean inside drift, excluding passive recharge and powers'
 }
 export function stockStats(model) {
   const sheet = performanceSheet(model)

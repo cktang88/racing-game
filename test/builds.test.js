@@ -115,8 +115,8 @@ test('pinning a car compares the simulated values and treats short times as quic
     assert.equal(+find('On boost').value, handling(model).boosted)
     assert.equal(+find('Top speed').value, handling(model).top)
     assert.equal(+find('On boost').value, Math.round((c.cruise + TUNE.push + c.pull) * 3.6))
-    assert.equal(+find('Full tank').value, c.tank)
-    assert.equal(+find('Full tank').base, CARS.volt.tank)
+    assert.equal(+find('Boost time').value, c.tank)
+    assert.equal(+find('Boost time').base, CARS.volt.tank)
     assert.equal(+find('Steering').value, handling(model).response)
     assert.equal(+find('0–100 km/h').value, +handling(model).sprint)
     for (const row of rows) {
@@ -126,7 +126,7 @@ test('pinning a car compares the simulated values and treats short times as quic
   }
   for (const [model, label] of [
     ['pack', '0–100 km/h'],
-    ['volt', 'Full tank'],
+    ['volt', 'Boost time'],
     ['estate', 'Corner grip'],
     ['pursuit', 'Top speed'],
     ['flow', 'Drift charge'],

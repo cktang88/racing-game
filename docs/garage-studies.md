@@ -27,3 +27,19 @@ Use these checks when reviewing changes.
 - **Keep context.** Inspect the rear plate, return to editing, load a saved car and return to the same multiplayer room. Repeat at phone width and with a keyboard. Check that the selected tool, selected part and exit stay reachable.
 
 For camera geometry, material references and the photography harness see [Building the workshop](workshop.md).
+
+## In the garage
+
+![Sirena R selected with steering response and drift charge highlighted](racing/garage/workshop.jpg)
+
+The six readings use the stock car before driver powers. Sirena R has the quickest steering response and earns the most boost from a clean drift. Its grip ranks second behind Brina RS. Pick **Compare** to see all twelve figures. The camera follows each part selection. Select **Tail** to [see the driver plate](racing/garage/tail.jpg).
+
+## Lighting review
+
+These are fixed views from the WebGL renderer. The cockpit glass and wheel surfaces are easiest to compare at full size. On [Via Imperia](via-imperia.md), compare the silhouettes above the launch ramp and the reflected sunlight on the pavers. The pine canopies still have repeated shapes at close range, and the roadside hedges lose definition at speed.
+
+| Subject | Before | After |
+| --- | --- | --- |
+| Sirena R under fixed lighting | ![Original finish](racing/garage/paint-before.jpg) | ![Metallic paint and clear coat](racing/garage/paint-after.jpg) |
+| Via Imperia at 555 m | ![Bright hedge edges](racing/garage/pines-before.jpg) | ![Warmer foliage with deeper shadows](racing/garage/pines-after.jpg) |
+| Via Imperia at 2,260 m | ![Flat horizon](racing/garage/sky-before.jpg) | ![Distant ridges and atmospheric haze](racing/garage/sky-after.jpg) |
