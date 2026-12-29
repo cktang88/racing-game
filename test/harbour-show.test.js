@@ -69,6 +69,33 @@ test('Nami effects replay by race age regardless of intervening venues or frame 
   }
 })
 
+test('the first comet climbs ballistically over a trail of cooling fragments on both tiers', () => {
+  for (const lite of [true, false]) {
+    const { pose, mesh } = rig(lite)
+    const m = new T.Matrix4()
+    for (const cue of cues.nami.filter(c => c[0] === 'shells')) {
+      function head(t) {
+        pose(cue, t)
+        mesh.getMatrixAt(0, m)
+        return new T.Vector3().setFromMatrixPosition(m)
+      }
+      const start = head(0.1), mid = head(0.25), end = head(0.4)
+      const dy = end.y - mid.y
+      assert.ok(dy > 3 && mid.y - start.y > dy)
+      assert.ok(Math.hypot(end.x - start.x, end.z - start.z) > 2)
+      let tail = 0
+      for (let i = 1; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m)
+        if (m.elements[13] > mid.y || Math.abs(m.elements[12] - end.x) > 8) continue
+        tail++
+      }
+      assert.ok(tail >= 4)
+      const peak = head(0.4299)
+      assert.ok(peak.y > end.y)
+    }
+  }
+})
+
 test('harbour light follows the existing asphalt grain and clears after a cut or reduced motion', () => {
   const track = TRACKS.nami
   const race = createRace([{ id: 'driver' }], track.id, 'tour', 0, false)

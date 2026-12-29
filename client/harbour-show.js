@@ -50,10 +50,10 @@ export function harbourShow(group, track, software) {
   mesh.frustumCulled = false
   mesh.count = 0
   mesh.visible = false
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.instanceMatrix.setUsage(T.StreamDrawUsage)
   const colour = new T.Color()
   mesh.setColorAt(0, colour)
-  mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+  mesh.instanceColor.setUsage(T.StreamDrawUsage)
   group.add(mesh)
   const upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
   // The wet deck is drawn after the show. Reuse its grain, puddle masks
@@ -115,6 +115,41 @@ export function harbourShow(group, track, software) {
     across: (rand() - 0.5) * 8,
     phase: tau * rand()
   }))
+  // Let the shell climb on a slant, leaving hot fragments below the head.
+  // Each fragment separates at a fixed time on the same parabolic path.
+  function lift(p, t, r, g, b) {
+    const { x, y, z, vx, vy, vz, flight } = p
+    if (t < -flight || t > 1.3) return
+    if (t < 0) {
+      const X = x + vx * t, Y = y + t * (vy - 4.9 * t), Z = z + vz * t
+      const length = Math.min(0.2, t + flight)
+      const dx = vx * length, dy = (vy - 9.8 * t + 4.9 * length) * length, dz = vz * length
+      glow(X, Y, Z, 1.52, 8, 5, 2)
+      glow(X, Y, Z, 6.2, 1.34, 0.36, 0.061)
+      streak(X - dx / 2, Y - dy / 2, Z - dz / 2, dx * 1.9, dy * 1.9, dz * 1.9, 0.79, 4.1, 1.43, 0.23)
+    }
+    const count = lite ? 14 : 30
+    for (let i = 0; i < count; i++) {
+      const f = (i + 0.5) / count
+      const e = -flight * f, age = t - e
+      if (age < 0 || age > 1.3) continue
+      const s = stars[i]
+      const X = x + vx * e + (2.4 + 2 * s.x) * age
+      const Y = y + e * (vy - 4.9 * e) + (2 + 2.2 * s.y - 3.6 * age) * age
+      const Z = z + vz * e + 1.2 * s.z * age
+      const power = Math.max(0, 1 - age * 2.3) * (1 + s.y * 0.6)
+      if (power) glow(X, Y, Z, 0.79, 4.1 * power, 1.64 * power, 0.14 * power)
+      if (i % 2) continue
+      // Afterglow reveals a ribbon of smoke. It spreads with the wind
+      // and picks up the colour of the shell at the instant of ignition.
+      const white = 0.093 * (1 - age / 1.3)
+      const light = (t < 0 ? 0 : 0.49 * Math.exp(-t * 2.6)) * (1 - f * 0.57)
+      glow(
+        X, Y + 3.6 * age * age, Z, 1.9 + age * (4.3 + 1.4 * s.z),
+        white + r * light, white + g * light, white + b * light
+      )
+    }
+  }
   function reflection(p, t, r, g, b) {
     const dx = p.x - eye.x,
       dz = p.z - eye.z
@@ -135,15 +170,10 @@ export function harbourShow(group, track, software) {
     }
   }
   function shell(p, t, radius, r, g, b) {
-    if (t < -0.42 || t > 2.1) return
+    if (t < -p.flight || t > 2.1) return
     const { x, y, z } = p
-    if (t < 0) {
-      const h = y + 44 * t
-      glow(x, h, z, 1.4, 5, 3, 1)
-      glow(x, h, z, 6, 0.9, 0.24, 0.05)
-      streak(x, h - 4, z, 0, 12, 0, 0.75, 2, 0.53, 0.1)
-      return
-    }
+    lift(p, t, r, g, b)
+    if (t < 0) return
     if (location === 1578) reflection(p, t, r, g, b)
     const flash = 6 * Math.exp(-t * 10)
     const haze = flash + 0.45 * (1 - t / 2.1)
@@ -268,9 +298,18 @@ export function harbourShow(group, track, software) {
       const schedule = station === 166 ? bridge : quay
       if (station !== location) {
         location = station
-        centres = schedule.map(([, ds, lateral, height]) => {
+        centres = schedule.map(([time, ds, lateral, height]) => {
           const p = track.sample(station + ds, side * lateral)
-          return new T.Vector3(p.x, p.y + height, p.z)
+          const flight = Math.min(time, 0.61)
+          // Cross the bridge stays instead of tracing the same diagonal.
+          const cross = (station === 166 ? -21 : 14) * Math.sign(side * lateral)
+          const y = p.y + height
+          return {
+            x: p.x, y, z: p.z, flight,
+            vx: cross * Math.cos(p.heading),
+            vy: Math.min(y - 2.4, height + 5) / flight - 4.9 * flight,
+            vz: cross * Math.sin(p.heading)
+          }
         })
       }
       for (let i = 0; i < schedule.length; i++) {
