@@ -1,3 +1,4 @@
+import { courseAction } from './course-action.js'
 import { alignShadow } from './sun-grid.js'
 import { addValeSteps } from './vale.js'
 import { addLandmarkSteps } from './spire-landmarks.js'
@@ -74,6 +75,7 @@ export function createStage(scene, skyLight, sun, software) {
     group,
     time,
     animate,
+    action,
     fans,
     reflections,
     weather,
@@ -132,6 +134,8 @@ export function createStage(scene, skyLight, sun, software) {
     yield
     if (night) addQuay(group)
     yield
+    action = courseAction(group, track, software)
+    yield
     fans = yield* addFanSteps(group, track)
     yield
     mirror = night ? wetMirrors(group, track) : null
@@ -173,6 +177,7 @@ export function createStage(scene, skyLight, sun, software) {
   }
   function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {
     animate?.(time.value, dt, camera, scale, sunMap, !!race && !calm, me)
+    action(time.value, race ? me : null, camera, scale, calm)
     fans(time.value, camera, scale, calm, sunMap)
     group.userData.cullRoad(camera)
     group.userData.signals(race?.gridTicks, camera, time.value, me, race?.time, calm)
