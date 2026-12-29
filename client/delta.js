@@ -86,7 +86,7 @@ function* campagna(b, track, software) {
       const shore = bank(x, z)
       data[key(i, j)] = max(0, min(y, shore * 0.5))
     }
-    if (j % 10 === 0) yield
+    if (j % 6 === 0) yield
   }
   function ground(x, z) {
     const u = (x + 1200) / step,
@@ -106,6 +106,7 @@ function* campagna(b, track, software) {
   }
   for (let j = 0; j < size; j += 10) {
     for (let i = 0; i < size; i += 10) {
+      if (i && i % 60 === 0) yield
       const rows = []
       for (let v = j; v <= j + 10; v++) {
         const z = v * step - 1200,
@@ -494,7 +495,25 @@ function reserved(x, z, size) {
 function* settlements(b, track, land, software) {
   const { inspect, ground } = land
   const rng = randomSource(37329)
-  const blocks = []
+  // Every density check is at most 24 m. Index houses once for the
+  // settlement pass and reuse the same footprint test for the groves.
+  const blocks = new Map()
+  const cell = (x, z) => floor(x / 24) + 256 * floor(z / 24)
+  function reserve(point) {
+    const key = cell(point.x, point.z)
+    if (!blocks.has(key)) blocks.set(key, [])
+    blocks.get(key).push(point)
+  }
+  function crowded(x, z, distance) {
+    const key = cell(x, z)
+    for (let j = -1; j <= 1; j++)
+      for (let i = -1; i <= 1; i++) {
+        const nearby = blocks.get(key + i + 256 * j)
+        if (nearby)
+          for (const p of nearby) if ((x - p.x) ** 2 + (z - p.z) ** 2 < distance * distance) return true
+      }
+    return false
+  }
   for (const [a, c, sign, levels] of [
     [336, 512, 1, 2],
     [410, 619, -1, 2],
@@ -520,22 +539,23 @@ function* settlements(b, track, land, software) {
       if (reserved(p.x, p.z, 11) || inspect(p.x, p.z).d < 11) continue
       const y = max(ground(p.x, p.z) + 0.4, p.y - 0.43)
       villa(b, [p.x, y, p.z], p.heading + (sign * PI) / 2, rng, levels + floor(rng() * 1.52), true)
-      blocks.push(p)
+      reserve(p)
+      yield
     }
     yield
   }
   for (let j = 0; j < (software ? 390 : 680); j++) {
-    if (j % 40 === 0) yield
+    if (j % 12 === 0) yield
     const x = 1430 * (rng() - 0.5),
       z = (rng() - 0.5) * 1010
     if (reserved(x, z, 24) || inspect(x, z).d < 46 || (x < -285 && z < 0 && z > -298)) continue
-    if (blocks.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < 24 * 24)) continue
+    if (crowded(x, z, 24)) continue
     const y = ground(x, z)
     if (abs(y - ground(x + 9, z + 9)) > 5) continue
     villa(b, [x, y + 0.26, z], (rng() - 0.5) * 0.37, rng, 1 + floor(3 * rng()), false)
-    blocks.push({ x, z })
+    reserve({ x, z })
   }
-  return blocks
+  return crowded
 }
 
 // Carry the bark grain through each fork. Project the previous ring's
@@ -592,7 +612,7 @@ function limb(b, path, widths, sides, tint) {
   b.sheet(rows, tint, 'bark')
 }
 
-function* groves(b, track, land, blocks, software) {
+function* groves(b, track, land, crowded, software) {
   const { ground, inspect } = land
   const { foliage, bush, cypress } = nursery(b, track, 91961)
   // Dark core and overlapping side shoots break up the circular texture
@@ -647,7 +667,7 @@ function* groves(b, track, land, blocks, software) {
     for (let j = 0; j < stems; j++) {
       const a = (2 * PI * j) / stems + 0.52 * shape()
       const length = radius * (0.6 + 0.32 * shape())
-      const fork = trunk[j === lower ? 3 : 4 + j % 3]
+      const fork = trunk[j === lower ? 3 : 4 + (j % 3)]
       const pitch = 0.61 + 0.091 * shape() + 0.026 * sin(a + twist) - (j === lower ? 0.058 : 0)
       const branch = (r, t, angle) => {
         const base = bole(t)
@@ -684,7 +704,6 @@ function* groves(b, track, land, blocks, software) {
     if (!avenue) cast(p, bole(0.68), s, radius * 0.88, 1)
   }
   const rng = randomSource(2879)
-  const crowded = (x, z, distance) => blocks.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < distance ** 2)
   for (const side of [-1, 1]) {
     for (let s = 332; s < 6040; s += 9 + rng() * 7) {
       if (
@@ -841,11 +860,11 @@ function* groves(b, track, land, blocks, software) {
   // Leave the statue itself silhouetted across the road.
   for (let s = 1705; s < 1811; s += 4.7 + 1.9 * cos(s)) {
     for (let j = 0; j < (software ? 2 : 3); j++) {
-      const q = track.sample(s, -20 - 11 * j - 3 * sin(s * .22 + j))
+      const q = track.sample(s, -20 - 11 * j - 3 * sin(s * 0.22 + j))
       if (reserved(q.x, q.z, 3) || crowded(q.x, q.z, 8) || inspect(q.x, q.z).d < 6) continue
-      const root = [q.x, ground(q.x, q.z) - .64, q.z]
-      if (j === 1 && sin(s * .38) > -.31) foliage(root, 1.81, 16 + 4 * cos(s), 3, 3, .71)
-      else foliage(root, 5.7 + sin(s), 10 + 3 * cos(s * .35), j ? 2 : 0, 3, .76)
+      const root = [q.x, ground(q.x, q.z) - 0.64, q.z]
+      if (j === 1 && sin(s * 0.38) > -0.31) foliage(root, 1.81, 16 + 4 * cos(s), 3, 3, 0.71)
+      else foliage(root, 5.7 + sin(s), 10 + 3 * cos(s * 0.35), j ? 2 : 0, 3, 0.76)
     }
   }
   yield
@@ -896,10 +915,11 @@ function* groves(b, track, land, blocks, software) {
 
 // The Tiber turns away to the north-west below the aqueduct. Keep the
 // crown of the water slightly above the zero-height bed at every bank.
-function tiber(b, materials) {
+function* tiber(b, materials) {
   const side = 128
   const normals = new Uint8Array(side * side * 4)
   for (let y = 0; y < side; y++) {
+    if (y % 32 === 0) yield
     const v = (y * 2 * PI) / side
     for (let x = 0; x < side; x++) {
       const u = (x * 2 * PI) / side
@@ -986,13 +1006,13 @@ export function* addDeltaSteps(group, track, software) {
   const b = batches(group, materials, undefined, true)
   yield
   const land = yield* campagna(b, track, software)
-  const tide = tiber(b, materials)
+  const tide = yield* tiber(b, materials)
   yield
   yield* causeways(b, track)
   yield* aqueduct(b, track)
   yield* monuments(b, track, software)
-  const blocks = yield* settlements(b, track, land, software)
-  yield* groves(b, track, land, blocks, software)
+  const crowded = yield* settlements(b, track, land, software)
+  yield* groves(b, track, land, crowded, software)
   const render = yield* b.finishSteps(track)
   return (time, dt, camera, scale, sun, live) => {
     tide(time)

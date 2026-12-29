@@ -55,5 +55,22 @@ test('Spire shares its branch atlas and uploads only the roadside tree positions
       total += pos.array.length
     }
     assert.ok(updated > 0 && updated < total / 2)
+
+    // A panorama following a chase frame needs every member back in its
+    // original slot, including instance colours after the array was packed.
+    const bridge = group.getObjectByName('Spire · high crossing')
+    update(0, 0, null)
+    const full = bridge.count
+    const transforms = bridge.instanceMatrix.array.slice()
+    const tints = bridge.instanceColor.array.slice()
+    camera.position.copy(track.sample(2100))
+    camera.position.y += 3
+    camera.lookAt(new T.Vector3().copy(track.sample(2124)))
+    update(0, 0, camera)
+    assert.ok(bridge.count > 0 && bridge.count < full)
+    update(0, 0, null)
+    assert.equal(bridge.count, full)
+    assert.deepEqual(bridge.instanceMatrix.array, transforms)
+    assert.deepEqual(bridge.instanceColor.array, tints)
   }
 })

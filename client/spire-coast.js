@@ -68,17 +68,46 @@ function sheets() {
     }
     ends.push(indices.length)
   }
-  function finish(group, visibility, name, material) {
+  function* finish(group, visibility, name, material) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.setIndex(indices)
-    geo.computeVertexNormals()
+    yield
+    // Share the same face-weighted normals across strip vertices, but
+    // cap the work per slice while the menu is accepting input.
+    const positions = geo.attributes.position
+    const normal = new T.BufferAttribute(new Float32Array(xyz.length), 3)
+    const edge = new T.Vector3(),
+      side = new T.Vector3(),
+      origin = new T.Vector3()
+    function add(i) {
+      normal.setXYZ(i, normal.getX(i) + edge.x, normal.getY(i) + edge.y, normal.getZ(i) + edge.z)
+    }
+    for (let i = 0; i < indices.length; i += 3) {
+      if (i % 12288 === 0) yield
+      const a = indices[i],
+        b = indices[i + 1],
+        c = indices[i + 2]
+      origin.fromBufferAttribute(positions, b)
+      side.fromBufferAttribute(positions, a).sub(origin)
+      edge.fromBufferAttribute(positions, c).sub(origin).cross(side)
+      add(a)
+      add(b)
+      add(c)
+    }
+    for (let i = 0; i < normal.count; i++) {
+      if (i % 8192 === 0) yield
+      edge.fromBufferAttribute(normal, i).normalize()
+      normal.setXYZ(i, edge.x, edge.y, edge.z)
+    }
+    geo.setAttribute('normal', normal)
+    yield
     const mesh = new T.Mesh(geo, material)
     mesh.name = 'Spire · ' + name
     group.add(mesh)
-    visibility.register(mesh, ends)
+    yield* visibility.registerSteps(mesh, ends)
   }
   return { strip, finish }
 }
@@ -190,10 +219,10 @@ export function* spireCoast(group, track, visibility, software) {
     surf.strip(wash)
     if ((start - 2310) % 128 === 0) yield
   }
-  stone.finish(group, visibility, 'Pacific sea stacks', cliffs)
+  yield* stone.finish(group, visibility, 'Pacific sea stacks', cliffs)
   yield
-  surf.finish(group, visibility, 'Shoal breakers', foam)
-  masonry.finish(group, visibility, 'Sea wall', wall)
+  yield* surf.finish(group, visibility, 'Shoal breakers', foam)
+  yield* masonry.finish(group, visibility, 'Sea wall', wall)
   return time => {
     foam.map.offset.x = (time * 0.048) % 1
     foam.opacity = 0.83 + 0.15 * sin(time * 1.63)

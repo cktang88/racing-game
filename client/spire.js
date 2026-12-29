@@ -72,10 +72,10 @@ const crags = [
 
 function relief(x, z) {
   let h = 4
-  for (const [cx, cz, height, rx, rz] of crags) {
-    const dx = (x - cx) / rx,
-      dz = (z - cz) / rz
-    h += height * exp(-1.38 * (dx * dx + dz * dz))
+  for (const ridge of crags) {
+    const dx = (x - ridge[0]) / ridge[3],
+      dz = (z - ridge[1]) / ridge[4]
+    h += ridge[2] * exp(-1.38 * (dx * dx + dz * dz))
   }
   const radius = hypot(x, z * 1.14)
   const range = saturate((radius - 446) / 256)
@@ -125,22 +125,55 @@ function* massif(group, rock, contour, software, visibility, coast) {
       heights[index] = min(ceiling, coast(x, z, reliefY, nearest, grade))
       shade[index] = 1 - shadow * 0.57
     }
-    if (j % 28 === 0) yield
+    if (j % 4 === 0) yield
   }
-  const ground = new T.PlaneGeometry(1600, 1600, size - 1, size - 1)
-  ground.rotateX(-Math.PI / 2)
-  const { position } = ground.attributes
-  const color = new T.BufferAttribute(new Float32Array(position.count * 3), 3)
+  // Match the two triangles of Three's grid at each sample. Their
+  // cross products simplify to height differences on a uniform grid.
+  // Keep the original accumulation order across row and chart boundaries.
+  const normals = new Float32Array(heights.length * 3)
+  const area = step * step
+  function addSlope(i, nx, nz) {
+    const offset = i * 3
+    normals[offset] += nx
+    normals[offset + 1] += area
+    normals[offset + 2] += nz
+  }
+  const last = size - 1
+  for (let j = 0; j < last; j++) {
+    for (let i = j * size; i < j * size + last; i++) {
+      const b = i + size,
+        c = b + 1,
+        d = i + 1
+      const nx = step * (heights[i] - heights[d])
+      const nz = step * (heights[i] - heights[b])
+      addSlope(i, nx, nz)
+      addSlope(b, nx, nz)
+      addSlope(d, nx, nz)
+      const sx = step * (heights[b] - heights[c])
+      const sz = step * (heights[d] - heights[c])
+      addSlope(b, sx, sz)
+      addSlope(c, sx, sz)
+      addSlope(d, sx, sz)
+    }
+    if (j % 16 === 0) yield
+  }
+  const color = new T.BufferAttribute(new Float32Array(heights.length * 3), 3)
   const rgb = new T.Color(),
     snow = new T.Color(0xbacde2),
     grass = new T.Color(0x749248)
   const horizons = [1, 2, 4, 8, 16, 29, 48]
   const direction = new T.Vector3().fromArray(SPIRE_SUN).normalize()
-  for (let i = 0; i < position.count; i++) {
+  const rays = horizons.map(k => ({
+    dx: Math.round(-k * direction.x),
+    row: Math.round(-k * direction.z) * size,
+    distance: k * step
+  }))
+  const granite = new T.Color(0x8d9699)
+  for (let i = 0; i < heights.length; i++) {
+    if (!(i % 2048)) yield
     const h = heights[i]
-    position.setY(i, h)
-    const x = position.getX(i),
-      z = position.getZ(i)
+    const x = (i % size) * step - radius,
+      z = floor(i / size) * step - radius
     const slope =
       hypot(heights[i + 1] - heights[i - 1], heights[i + size] - heights[i - size]) / step / 2 || 0
     const cover = saturate((h - 117 + 8 * sin(x * 0.21) + 7 * cos(z * 0.24)) / 38 - slope * 0.26)
@@ -148,15 +181,13 @@ function* massif(group, rock, contour, software, visibility, coast) {
     // so the gullies stay cool even when dynamic shadows are disabled.
     let obstruction = 0
     const column = i % size
-    for (const k of horizons) {
-      const dx = Math.round(-k * direction.x)
-      const dz = Math.round(-k * direction.z)
-      if (column < dx || i < dz * size) break
-      obstruction = max(obstruction, (heights[i - dz * size - dx] - h) / (k * step) - direction.y)
+    for (const ray of rays) {
+      if (column < ray.dx || i < ray.row) break
+      obstruction = max(obstruction, (heights[i - ray.row - ray.dx] - h) / ray.distance - direction.y)
     }
     const shelter = saturate(obstruction * 1.55)
     rgb
-      .set(0x8d9699)
+      .copy(granite)
       .lerp(grass, saturate(1.38 - slope * 1.6))
       .lerp(snow, cover)
     rgb.multiplyScalar(shade[i] * (1.48 + 0.17 * sin(x * 0.15 + z * 0.084) + cover * 0.84))
@@ -166,8 +197,6 @@ function* massif(group, rock, contour, software, visibility, coast) {
     rgb.lerp(grass, moss * 0.35).multiplyScalar((1 - 0.59 * shelter) * (1 - 0.58 * moss))
     color.setXYZ(i, rgb.r * (1 - 0.15 * shelter), rgb.g, rgb.b * (1 + 0.15 * shelter))
   }
-  ground.setAttribute('color', color)
-  ground.computeVertexNormals()
 
   const height = terrainHeight(heights, radius, step, size)
 
@@ -191,29 +220,18 @@ function* massif(group, rock, contour, software, visibility, coast) {
 
   // Project by dominant axis per triangle. Prevent UV collapse on steep
   // cuts while sharing vertices, shading and normals across chart seams.
-  const pos = [],
-    normals = [],
-    colours = [],
-    tex = [],
-    indices = [],
-    ends = []
-  const remap = new Int32Array(position.count * 3)
-  const normal = ground.attributes.normal
+  // Assign each chart vertex once. Delay allocating the output
+  // attributes until the active grid area and seam count are known.
+  const indices = new Uint32Array(last * last * 6)
+  const ends = []
+  const remap = new Int32Array(heights.length * 3)
+  let used = 0,
+    count = 0
   function vertex(i, axis) {
     const key = i * 3 + axis
-    if (!remap[key]) {
-      remap[key] = pos.length / 3 + 1
-      const x = position.getX(i),
-        z = position.getZ(i),
-        y = heights[i]
-      pos.push(x, y, z)
-      normals.push(normal.getX(i), normal.getY(i), normal.getZ(i))
-      colours.push(color.getX(i), color.getY(i), color.getZ(i))
-      tex.push((axis === 1 ? z : x) / 19, (axis ? y : z) / 19)
-    }
-    indices.push(remap[key] - 1)
+    if (!remap[key]) remap[key] = ++count
+    indices[used++] = remap[key] - 1
   }
-  const last = size - 1
   for (let row = 0; row < last; row += 16) {
     for (let col = 0; col < last; col += 16) {
       for (let j = row; j < min(row + 16, last); j++) {
@@ -231,21 +249,46 @@ function* massif(group, rock, contour, software, visibility, coast) {
           vertex(k + 1, axis)
         }
       }
-      if (indices.length > (ends.at(-1) || 0)) ends.push(indices.length)
+      if (used > (ends.at(-1) || 0)) ends.push(used)
     }
-    if (row % 64 === 0) yield
+    yield
   }
   const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
-  g.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
-  g.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
-  g.setIndex(indices)
+  const pos = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  const norm = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  const colours = new T.BufferAttribute(new Float32Array(count * 3), 3)
+  const tex = new T.BufferAttribute(new Float32Array(count * 2), 2)
+  const normal = new T.Vector3()
+  for (let i = 0; i < heights.length; i++) {
+    if (!(i % 4096)) yield
+    const x = (i % size) * step - radius,
+      z = floor(i / size) * step - radius,
+      y = heights[i]
+    normal.fromArray(normals, 3 * i).normalize()
+    for (let axis = 0; axis < 3; axis++) {
+      const j = remap[3 * i + axis] - 1
+      if (j < 0) continue
+      pos.setXYZ(j, x, y, z)
+      norm.setXYZ(j, normal.x, normal.y, normal.z)
+      colours.copyAt(j, color, i)
+      tex.setXY(j, (axis === 1 ? z : x) / 19, (axis ? y : z) / 19)
+    }
+  }
+  g.setAttribute('position', pos)
+  g.setAttribute('normal', norm)
+  g.setAttribute('color', colours)
+  g.setAttribute('uv', tex)
+  g.setIndex(
+    new T.BufferAttribute(
+      count > 65535 ? indices.slice(0, used) : new Uint16Array(indices.subarray(0, used)),
+      1
+    )
+  )
   const mesh = new T.Mesh(g, rock)
   mesh.name = 'Spire · north face'
   mesh.receiveShadow = true
   group.add(mesh)
-  visibility.register(mesh, ends)
+  yield* visibility.registerSteps(mesh, ends)
   // Landmark trees are planted after the cliff charts are split.
   // Darken all copies of each vertex, including chart seams.
   const paint = g.attributes.color
@@ -267,7 +310,7 @@ function* woodland(group, ground, contour, software, shadeRoots) {
   // Young trees form a second layer on the broken slope behind the
   // trunks. Batch them alongside the existing camera-facing firs.
   for (let i = 0; i < trials + (software ? 750 : 1220); i++) {
-    if (i % 1024 === 0) yield
+    if (i % 384 === 0) yield
     const bank = i >= trials
     const x = bank ? 246 + random() * 292 : (random() - 0.5) * 1190,
       z = bank ? -425 + random() * 268 : (random() - 0.5) * 978
@@ -296,6 +339,7 @@ function* woodland(group, ground, contour, software, shadeRoots) {
   // along a static third plane used to leave a vertical line in the canopy.
   const patches = []
   for (const grove of trees.values()) {
+    yield
     const pos = [],
       near = [],
       tex = [],
@@ -385,21 +429,21 @@ function* woodland(group, ground, contour, software, shadeRoots) {
 
 // The upper section is cable stayed, leaving both lower roads entirely
 // clear. A pair of tapered girders supports each of the curved approaches.
-function viaduct(group, track, ground) {
+function* viaduct(group, track, ground) {
   const members = []
   const up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3()
   const steel = 0x315560,
     enamel = 0xcd4930,
     concrete = 0xbab9aa
+  const part = new T.Object3D()
   function beam(a, b, width, depth, color) {
-    const part = new T.Object3D()
     part.position.lerpVectors(a, b, 0.5)
     dir.subVectors(b, a)
     part.scale.set(width, dir.length(), depth)
     part.quaternion.setFromUnitVectors(up, dir.normalize())
     part.updateMatrix()
-    members.push([part.matrix, color])
+    members.push([part.matrix.clone(), color])
   }
   function at(s, x, dy, route = 0) {
     const p = track.sample(s, x, route)
@@ -429,11 +473,13 @@ function viaduct(group, track, ground) {
   for (let s = 0; s < track.length; s += 29) {
     if (s >= 1850 && s <= 2240) continue
     support(s, 0, track.branch(s) ? 1.55 : 5.7)
+    if (s % 928 === 0) yield
   }
   for (const cut of track.cuts) {
     for (let s = cut.start + 25; s < cut.end; s += 33) support(s, cut.route, 1.65)
   }
   for (const s of [2000, 2198]) {
+    yield
     const axis = at(s + 1, 0, 0).sub(at(s - 1, 0, 0))
     axis.y = 0
     axis.normalize()
@@ -511,6 +557,7 @@ function viaduct(group, track, ground) {
         beam(at(s, side * w, y - 1.62), at(s, side * w, y + 1.62), 2.38, 3.18, 0x992a1b)
     }
   }
+  yield
   for (let s = 1840; s < 2240; s += 8)
     for (const side of [-1, 1]) {
       beam(at(s, side * 7, -2.1), at(s + 8, side * 7, -2.1), 1.7, 2.3, steel)
@@ -519,6 +566,7 @@ function viaduct(group, track, ground) {
       beam(at(s, side * 9, -2.35), at(s + 8, side * 9, -0.5), 0.26, 0.35, steel)
       beam(at(s, side * 9, -1.1), at(s + 8, side * 9, -1.1), 1, 1, enamel)
     }
+  yield
   const profile = new T.BoxGeometry()
   const normals = profile.attributes.normal
   const pigment = new T.BufferAttribute(new Float32Array(normals.count * 3), 3)
@@ -539,6 +587,53 @@ function viaduct(group, track, ground) {
     mesh.setColorAt(i, new T.Color(color))
   })
   group.add(mesh)
+  // Tall pylons and long diagonal cables can pass through the camera
+  // frustum even when their centres are behind the car. Test whole groups
+  // of beams, retaining nearby casters and matching each tint to its matrix.
+  const cells = []
+  const beamBox = new T.Box3()
+  profile.computeBoundingBox()
+  for (let i = 0; i < members.length; i += 12) {
+    if (i % 384 === 0) yield
+    const end = min(i + 12, members.length)
+    const box = new T.Box3()
+    for (let j = i; j < end; j++) {
+      box.union(beamBox.copy(profile.boundingBox).applyMatrix4(members[j][0]))
+    }
+    cells.push({
+      box,
+      offset: i,
+      count: end - i,
+      matrices: mesh.instanceMatrix.array.slice(i * 16, end * 16),
+      colours: mesh.instanceColor.array.slice(i * 3, end * 3)
+    })
+  }
+  mesh.frustumCulled = false
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+  return (frustum, eye) => {
+    let count = 0,
+      changed = false
+    for (const cell of cells) {
+      if (frustum && !frustum.intersectsBox(cell.box) && cell.box.distanceToPoint(eye) > 72) {
+        cell.offset = -1
+        continue
+      }
+      if (cell.offset !== count) {
+        mesh.instanceMatrix.array.set(cell.matrices, 16 * count)
+        mesh.instanceColor.array.set(cell.colours, 3 * count)
+        cell.offset = count
+        changed = true
+      }
+      count += cell.count
+    }
+    if (changed) {
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.instanceColor.needsUpdate = true
+    }
+    mesh.count = count
+    mesh.visible = !!count
+  }
 }
 
 export function addSpire(group, track, software) {
@@ -573,12 +668,12 @@ export function* addSpireSteps(group, track, software) {
   )
   group.userData.spireGround = ground
   yield
-  viaduct(group, track, ground)
+  const crossing = yield* viaduct(group, track, ground)
   yield
   const water = yield* spireCoast(group, track, visibility, software)
   return (time, _dt, camera) => {
     water(time)
-    visibility.update(camera)
+    crossing(visibility.update(camera), camera?.position)
     if (camera?.position) faceTrees(camera.position)
   }
 }
