@@ -79,7 +79,19 @@ function viaduct(s) {
   return amount
 }
 
-function* desertFloor(batch, road) {
+// Taper the fill back into the original bank before the cut lanes and
+// bridge abutments. Leave the blast faces clear beyond the first two spans.
+function shoulderFill(s, side, track) {
+  let margin = Infinity
+  for (const [a, b] of spans) margin = Math.min(margin, Math.max(a - s - 38, s - b - 48))
+  for (const cut of track.cuts)
+    if (side === cut.side) margin = Math.min(margin, Math.max(cut.start - s, s - cut.end) - 6)
+  // The sloping apron under the elevated crater lake reaches both rails.
+  margin = Math.min(margin, abs(s - 2206) - 27)
+  return smooth(margin / 12)
+}
+
+function* desertFloor(batch, road, track) {
   const step = 4,
     x0 = -479,
     z0 = -427,
@@ -123,7 +135,22 @@ function* desertFloor(batch, road) {
       smooth((d - 4.1) / 5.7) *
       smooth((21 - d) / 8) *
       (1.17 + 0.86 * cos(0.13 * z - 0.19 * x) + 0.51 * alluvium)
-    const level = slope + sand + apron - 0.65 * smooth((5.5 - d) / 6)
+    let level = slope + sand + apron - 0.65 * smooth((5.5 - d) / 6)
+    // Grade the packed shoulder into the foot of the kerb. Project to
+    // the local road plane so spaced samples don't leave steps on hills.
+    // Keep the mine portals, cut lanes and dry washes at their own levels.
+    if (near.route === 0 && d < 7.5 && d > -7 && !bridge) {
+      const dx = x - near.x,
+        dz = z - near.z
+      const c = cos(near.heading),
+        s = sin(near.heading)
+      const across = dx * c + dz * s
+      const along = (dx * s - dz * c) / (1 - near.curvature * across)
+      const grade = near.y + along * Math.tan(near.pitch)
+      const fall = 0.2 + 0.025 * Math.max(0, d) - 0.06 * alluvium
+      const weight = smooth((d + 7) / 4) * smooth((7.5 - d) / 5)
+      level += Math.max(0, grade - fall - level) * weight * shoulderFill(near.s, Math.sign(across), track)
+    }
     const occlusion =
       (0.49 + 0.51 * smooth((d + 1.5) / 8)) * (near.route === 1 && near.s > 302 && near.s < 398 ? 0.28 : 1)
     return [volcanicFloor(x, z, saltFloor(x, z, level), d), occlusion * (1 - 0.24 * bridge), d]
@@ -194,6 +221,13 @@ function* desertFloor(batch, road) {
       d = elev[k + nx + 2]
     return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v)
   }
+}
+
+export function* calderaTerrain(batch, track) {
+  const road = roadField(track)
+  yield
+  const ground = yield* desertFloor(batch, road, track)
+  return { ground, road }
 }
 
 // Silhouette profiles ascend from the broad rubble fan through the main
@@ -895,9 +929,7 @@ export function* addCalderaSteps(group, track, software) {
   const materials = yield* calderaMaterialSteps(group, software)
   const { batch, buildSteps } = batches(group, materials)
   yield
-  const road = roadField(track)
-  yield
-  const ground = yield* desertFloor(batch, road)
+  const { ground, road } = yield* calderaTerrain(batch, track)
   yield
   const mesa = formationBuilder(batch, road)
   yield* escarpments(mesa, track)
