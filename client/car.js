@@ -1251,6 +1251,7 @@ function fitPlate(car, tail, modelId, name) {
   let current = label(name)
   const plate = new THREE.Mesh(plane, registrations.acquire(current))
   plate.name = 'Driver plate'
+  car.userData.plate = plate
   plate.scale.set(0.433, 0.134, 1)
   plate.position.set(0, ...exhaustFor(modelId).plate)
   tail.add(plate)
@@ -1283,7 +1284,12 @@ function addMarkings(car, chassis, modelId, cabin, livery, decal, body, detailed
     const key = modelId + detailed + heading + (chassis === 'lift')
     const print = decals.acquire(decal)
     if (!doors.has(key)) doors.set(key, doorSkin(body, heading, coachwork[modelId].printHeight))
-    for (const skin of doors.get(key)) cabin.add(new THREE.Mesh(skin, print))
+    const marks = (car.userData.doorMarks = [])
+    for (const skin of doors.get(key)) {
+      const mesh = new THREE.Mesh(skin, print)
+      marks.push(mesh)
+      cabin.add(mesh)
+    }
   }
   return decal
 }

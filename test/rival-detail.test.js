@@ -316,3 +316,19 @@ test('small chase frames can reuse the close index set while keeping the full ca
   assert.equal(render(1024, 'auto'), paint)
   car.userData.dispose()
 })
+
+test('distant traffic retires fine print and restores it before the next close pass', () => {
+  const model = build('pack', false)
+  const car = tracksideCar(model)
+  const { plate, doorMarks } = model.userData
+  const project = (pixels, subject, expected) => {
+    car.userData.project(pixels, subject, false)
+    assert.equal(plate.visible, expected)
+    assert.ok(doorMarks.length && doorMarks.every(mark => mark.visible === expected))
+  }
+  project(8, false, false)
+  project(20, false, true)
+  project(7, false, false)
+  project(7, true, true)
+  car.userData.dispose()
+})

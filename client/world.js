@@ -226,6 +226,12 @@ export function createWorld(canvas, gpu, incremental = false) {
     if (next === scale && !force) return
     scale = next
     renderer.shadowMap.enabled = (!software || quality === 'ultra') && scale > 0.7
+    // WebGL resizes the existing sun map on the next shadow pass.
+    // WebGPU bakes the filter footprint into its graph at compile time.
+    if (gl) {
+      const size = budget.shadowSize(driving)
+      sun.shadow.mapSize.set(size, size)
+    }
     gpu?.adapt(scale)
     // Software starts at the readability floor. Keep changing scenery
     // detail without reallocating an identical drawing buffer each time.

@@ -91,7 +91,7 @@ export function roadVisibility(farDepth = Infinity) {
     if (compact) batches.push({ mesh, compact, companion })
   }
 
-  function update(camera) {
+  function update(camera, sunMap = true) {
     // A panorama baker may supply only a position, or an orthographic view.
     const cull = camera?.isPerspectiveCamera
     if (cull) {
@@ -110,7 +110,7 @@ export function roadVisibility(farDepth = Infinity) {
     }
     casters.eye = camera?.position
     for (const { mesh, compact, companion } of batches) {
-      mesh.visible = compact(cull ? (mesh.castShadow ? casters : frustum) : null)
+      mesh.visible = compact(cull ? (sunMap && mesh.castShadow ? casters : frustum) : null)
       if (companion) companion.visible = mesh.visible
     }
     return cull ? frustum : null

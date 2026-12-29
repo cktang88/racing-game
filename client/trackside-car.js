@@ -40,7 +40,13 @@ export function tracksideCar(compact, close = null) {
     }
     // A crowded close pack can reuse shortened index lists without
     // losing the full running gear, lighting, finish or moving parts.
-    active.userData.project?.(subject ? resolved : pixels, priority)
+    const data = active.userData
+    data.project?.(subject ? resolved : pixels, priority)
+    // A 134 mm plate projects to less than two pixels here. Keep full
+    // wraps and lights, then restore fine print before a close pass.
+    if (data.plate) data.plate.visible = subject || pixels >= (data.plate.visible ? 12 : 14)
+    if (data.doorMarks)
+      for (const mark of data.doorMarks) mark.visible = subject || pixels >= (mark.visible ? 9 : 11)
   }
   data.resetDetail = () => {
     // A seek or director cut should look the same whichever car the

@@ -263,3 +263,11 @@ PHONE=1 STATION=1100 FRAMES=12 node scripts/performance.mjs vale
 STATION=1100 FRAMES=12 node scripts/performance.mjs vale
 PHONE=1 STATION=1270 FRAMES=9 node scripts/performance.mjs lido
 ```
+
+### Shadow and traffic follow-up
+
+Mobile WebGL races in Adaptive or Performance now use a 1,024 × 1,024 sun map. Desktop WebGL switches to that budget below 90% scale. This cuts the depth target from 4.19 million texels to 1.05 million while keeping the same 48 m of road in sunlight. Stationary views, Maximum and WebGPU keep the 2,048 map. With the sun pass disabled, the renderer also stops drawing off-camera trackside props that only cast shadows.
+
+A rival’s 13.4 cm plate disappears below 12 pixels per metre and returns at 14. The same hysteresis hides small door stickers below 9 pixels per metre and restores them at 11. The camera car always shows both. Full-body wraps stay visible throughout.
+
+Repeating the Bellfort trial after these changes gave 192 and 190 draws, down from 203 and 201, at unchanged buffer sizes. The virtual CPU was slower on this run, at 290.35 and 319.50 ms. Compared with the original measurements, the two passes together gave a range of 1.64–1.93× on the phone viewport and 1.47–1.66× on desktop. These short runs cover the initial crowded view and include resolution changes. A live Adaptive race could already scale down to 165,000 pixels on slow software drivers. These measurements do not establish a sustained 2× improvement or measure the hardware shadow pass.

@@ -60,6 +60,11 @@ test('unindexed rail faces keep their order, nearby shadows and wind margin', ()
     [0, 300, 600].map(i => g.index.getX(i)),
     [0, 600, 900]
   )
+  vis.update(camera, false)
+  assert.equal(g.drawRange.count, 600)
+  assert.deepEqual([0, 300].map(i => g.index.getX(i)), [600, 900])
+  vis.update(camera, true)
+  assert.equal(g.drawRange.count, 900)
   const revision = g.index.version
   vis.update(camera)
   assert.equal(g.index.version, revision)

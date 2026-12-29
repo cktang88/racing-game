@@ -218,3 +218,16 @@ test('Auto reacts quickly to sustained overload and ignores an isolated long fra
     for (let i = 0; i < 20; i++) assert.equal(budget.frame(0.08, true), 1)
   }
 })
+
+test('mobile races reduce shadow texels and restore full maps in the garage and Ultra', () => {
+  const phone = frameBudget(false, true)
+  const desktop = frameBudget(false)
+  assert.equal(phone.shadowSize(false), 2048)
+  assert.equal(phone.shadowSize(true), 1024)
+  assert.equal(desktop.shadowSize(true), 2048)
+  for (let i = 0; i < 44; ++i) desktop.frame(0.04, true)
+  assert.equal(desktop.shadowSize(true), 1024)
+  assert.equal(desktop.shadowSize(false), 2048)
+  phone.reset('ultra')
+  assert.equal(phone.shadowSize(true), 2048)
+})
