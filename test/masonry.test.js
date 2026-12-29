@@ -52,3 +52,25 @@ for (const track of [TRACKS.delta, TRACKS.vale]) {
     assert.ok(group.children.some(m => m.material.name === 'Stone sill'))
   })
 }
+
+for (const track of [TRACKS.lido, TRACKS.spire, TRACKS.caldera]) {
+  test(track.name + ' feathers worn paving using a single indexed batch and the existing scan', () => {
+    const group = new T.Group()
+    const { strip, flush } = ribbons(group, track)
+    const source = new T.MeshPhysicalMaterial({ map: new T.Texture() })
+    source.wearMap = new T.Texture()
+    const join = stoneJoins(track, strip, () => source)
+    for (const section of splitStreets(track, roadSections(track))) join(section)
+    flush()
+    assert.equal(group.children.length, 1)
+    const { material, geometry } = group.children[0]
+    assert.equal(material.map, source.map)
+    assert.equal(material.wearMap, source.wearMap)
+    assert.equal(material.depthWrite, false)
+    const { uv, uv1, wearUV } = geometry.attributes
+    assert.equal(uv.count, uv1.count)
+    assert.equal(uv.count, wearUV.count)
+    assert.ok(uv1.array.every(n => n >= 0 && n <= 1))
+    assert.ok(wearUV.array.every(n => n >= 0 && n <= 1))
+  })
+}

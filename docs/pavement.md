@@ -1,6 +1,6 @@
 # Road materials and light
 
-[See the reference photographs and lighting studies](pavement-sources.md) for the materials, sun paths and wet street reflections used in the review.
+See the [material and lighting references](pavement-sources.md) and the [six-circuit road study](surface-photo-study.md) for photographs, camera positions and shader costs.
 
 ## Rebuild the six tiles
 
@@ -25,7 +25,7 @@ An exposed stone, a wet pore and a puddle can occupy the same patch of road. The
 
 - **Exposed aggregate** uses [energy-preserving Oren–Nayar diffuse reflection](https://jcgt.org/published/0014/01/06/) on the physical materials. The scatter parameter varies between hardpan, road and metal. The GGX highlight has a separate roughness from the scan and tyre paths. Dry asphalt is a dielectric with a model index of 1.48 and about 3.75% normal-incidence reflectance. The [Filament material guide](https://google.github.io/filament/main/filament.html) describes these parameters.
 - **Wet pores** trap light. We approximate the loss of diffuse return with an absorption factor tied to water coverage. This term is stronger on brick than steel. The [wet-material study](https://graphics.ucsd.edu/~henrik/papers/rendering_wet_materials/) and [Sébastien Lagarde's notes](https://seblagarde.wordpress.com/2013/04/14/water-drop-3b-physically-based-wet-surfaces/) explain the real transport. The game uses a fitted response and does not trace rays inside stone.
-- **Open water** adds a smooth specular lobe in proportion to coverage. Three's clearcoat assumes a normal-incidence reflectance of 4%. Its strength here is 0.48 at full coverage, close to the 2% of air–water. Its angular falloff is an approximation. The substrate still breaks up reflections near the margins. Raised droplets, angular glints and projected neon share the same drainage data. Large pools have their own shallow banks.
+- **Open water** adds a smooth specular lobe in proportion to coverage. Three's clearcoat assumes a normal-incidence reflectance of 4%. The maximum strength here is 0.39. The lap wear map weakens the film in swept tyre paths and broadens the reflected light there. Its angular falloff is an approximation. The substrate still breaks up reflections near the margins. Raised droplets, angular glints and projected neon share the same drainage data. Large pools have their own shallow banks.
 - **Light sources** include the sky, sun, headlights, shop signs and lamps. Asphalt itself has zero emission. The harbour bakes diffuse spill at the road vertices. A separate pass projects the narrow reflection onto the film. Fine variation at roughly seven millimetres breaks the reflection into many tiny highlights.
 
 These parameters are shared by [Three.js physical materials](https://threejs.org/docs/pages/MeshPhysicalMaterial.html) on WebGL and WebGPU. The software fallback uses a diffuse material on dry roads.
@@ -96,7 +96,7 @@ The decks use [CC0 scans from Poly Haven](https://polyhaven.com/license). Each r
 
 To rebuild them, use the asset identifiers in `client/districts.js` and get the JPEGs from `https://api.polyhaven.com/files/<asset>`. Save the three maps as `<asset>_Diffuse.jpg`, `<asset>_arm.jpg` and `<asset>_nor_gl.jpg` in one directory. Run `node scripts/bake-surfaces.mjs /path/to/directory` with ImageMagick 7. Rebuild the barriers with `node scripts/bake-rails.mjs`, then refresh `node scripts/bake-starters.mjs`.
 
-Each material has a single mesh per circuit. All three tile layers follow the distance travelled on that road, including the inside shortcuts. The unique tyre marks use race distance instead, so lighting and rubber stay in place over district boundaries. Nami retains the wet road film and the underlying drain pattern across surfaces.
+Each deck material has a single mesh per circuit. A separate shared mesh feathers short weathered joints on dry roads. All three tile layers follow the distance travelled on that road, including the inside shortcuts. The unique tyre marks use race distance instead, so lighting and rubber stay in place over district boundaries. Nami retains the wet road film and the underlying drain pattern across surfaces.
 
 The deck baker uses the same texture coordinates for the relief, roughness, colour and cavity of each detail. On Caldera's trestle, recessed fasteners have a polished rim, a dark head and a break in the reflection where two plates meet. Lido has chipped stone, pale saw cuts and weathered boards. On Nami, mortar interrupts the wet reflection in the arcade. The baker restores the average colour in linear light and centers the normal slopes before encoding. A stronger surface texture therefore leaves the weather and time of day consistent.
 

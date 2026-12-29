@@ -2,7 +2,7 @@ import * as T from 'three'
 import { roadWear } from './wear.js'
 import { surfaceAt } from './districts.js'
 
-// Use the same sand maps and the same UVs as the adjoining deck. Only
+// Use the same road maps and the same UVs as the adjoining deck. Only
 // the opacity mask uses local coordinates, fading from the old kerb over
 // the paving. Nothing here changes the grip boundary or the route.
 function driftMask() {
@@ -19,8 +19,8 @@ function driftMask() {
       const d = (y + 0.5) / h
       const grit = (seed / 4294967296 - 0.5) * 0.56
       const alpha = 1 - T.MathUtils.smoothstep(d + grit * Math.sin(d * Math.PI), 0.06, path + 0.27)
-      pixels[k + 1] = 255 * alpha
-      pixels[k + 3] = 255
+      // Match the green WebGL alpha lookup and scalar node conversions.
+      pixels[k] = pixels[k + 1] = pixels[k + 2] = pixels[k + 3] = 255 * alpha
     }
   }
   const mask = new T.DataTexture(pixels, w, h)
@@ -33,9 +33,13 @@ function driftMask() {
 }
 
 export function stoneJoins(track, strip, paving, rail) {
-  if (track.id !== 'delta' && track.id !== 'vale') return
-  const sill = rail.clone()
-  sill.name = 'Stone sill'
+  if (track.id === 'nami') return
+  const historic = track.id === 'delta' || track.id === 'vale'
+  const sill = historic ? rail.clone() : null
+  if (sill) sill.name = 'Stone sill'
+  // Weathered mortar overshoots the neat edge of the paving. Reuse one
+  // apron per circuit, and keep it off bridge expansion joints.
+  const deposit = historic ? 'arena' : track.id === 'lido' ? 'quayside' : 'slab'
   let apron
   return ({ start, route, surface, edge }) => {
     if (route || !start) return
@@ -43,36 +47,37 @@ export function stoneJoins(track, strip, paving, rail) {
     if (last === surface || last === 'pier' || surface === 'pier') return
     const left = edge(-1),
       right = edge(1)
-    if (last === 'arena' || surface === 'arena') {
+    if (last === deposit || surface === deposit) {
       if (!apron) {
-        const sand = paving('arena')
-        apron = sand.clone()
+        const road = paving(deposit)
+        apron = road.clone()
         apron.alphaMap = driftMask()
         apron.transparent = true
         apron.depthWrite = false
         apron.polygonOffset = true
         apron.polygonOffsetFactor = -1
         apron.polygonOffsetUnits = -1
-        roadWear(apron, track, null, sand.wearMap)
+        roadWear(apron, track, null, road.wearMap)
         apron.userData.spill = true
         apron.userData.painted = true
       }
-      const forward = last === 'arena'
+      const forward = last === deposit
+      const reach = historic ? 5 : 2.8 + 0.9 * Math.cos(start * 7.03)
       strip(
         apron,
         left,
         right,
         0.012,
         0.012,
-        forward ? start : start - 5,
-        forward ? start + 5 : start,
+        forward ? start : start - reach,
+        forward ? start + reach : start,
         1,
         0.35,
         0,
         true,
         forward ? [0, 1, 0, 1] : [1, 0, 1, 0]
       )
-    } else {
+    } else if (historic) {
       // Two staggered courses of pale dressed stone at changes of paving.
       for (const d of [-0.43, 0]) {
         const u = d ? 0.14 : 0.39
