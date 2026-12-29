@@ -1,0 +1,13 @@
+circuit,start,hunter_s,novice_s,sloppy_s,winner,assisted_drift_s
+lido,normal,192.78,209.46,212.71,hunter,0.00
+lido,reverse,191.12,210.68,211.38,hunter,0.00
+caldera,normal,196.50,210.43,211.55,hunter,0.00
+caldera,reverse,196.81,211.60,213.41,hunter,0.00
+nami,normal,215.41,229.64,232.47,hunter,0.00
+nami,reverse,214.74,229.73,232.45,hunter,0.00
+spire,normal,196.29,214.55,214.57,hunter,8.08
+spire,reverse,194.40,212.55,212.88,hunter,9.42
+delta,normal,215.42,226.40,225.46,hunter,0.00
+delta,reverse,215.56,227.16,225.61,hunter,0.00
+vale,normal,202.20,220.68,220.87,hunter,0.00
+vale,reverse,202.12,220.30,220.49,hunter,0.00

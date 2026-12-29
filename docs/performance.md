@@ -271,3 +271,38 @@ Mobile WebGL races in Adaptive or Performance now use a 1,024 × 1,024 sun map. 
 A rival’s 13.4 cm plate disappears below 12 pixels per metre and returns at 14. The same hysteresis hides small door stickers below 9 pixels per metre and restores them at 11. The camera car always shows both. Full-body wraps stay visible throughout.
 
 Repeating the Bellfort trial after these changes gave 192 and 190 draws, down from 203 and 201, at unchanged buffer sizes. The virtual CPU was slower on this run, at 290.35 and 319.50 ms. Compared with the original measurements, the two passes together gave a range of 1.64–1.93× on the phone viewport and 1.47–1.66× on desktop. These short runs cover the initial crowded view and include resolution changes. A live Adaptive race could already scale down to 165,000 pixels on slow software drivers. These measurements do not establish a sustained 2× improvement or measure the hardware shadow pass.
+
+## Six-course loading and visibility pass
+
+### Where loading stopped for too long
+
+Run `node scripts/course-build-profile.mjs` for all courses or give IDs in selection order, for example `vale delta spire`. The script records elapsed time inside each call to the course builder in Chromium, giving the browser a turn after about 6 ms of work. A single call can cross that budget. It includes map retirement on changes and shares the session cache. The test doesn't draw frames or wait for every network request. CPU timers include interruptions by the browser and OS.
+
+Three alternating runs per revision on shared virtual CPUs compared 910b3f5 with the geometry, road stencil and scene changes through 83724d5. The subsequent ramp plate and sign splits are outside this sample. Medians for the whole six-course sequence fell from **107 to 50 steps over 16 ms** and **27 to 8 over 50 ms**. Summed time inside builders fell from 10.30 to 8.11 seconds. These are medians of totals. Per-course medians need not add up to them.
+
+| Course | Median longest step before → after, ms | Steps over 16 ms before → after | First pack triangles before → after |
+| --- | ---: | ---: | ---: |
+| Bellfort Vale | 175.5 → 125.2 | 34 → 8 | 249,619 → 248,149 |
+| Via Imperia | 84.0 → 41.3 | 18 → 7 | 282,621 → 278,923 |
+| Spire Pass | 222.1 → 59.5 | 19 → 9 | 226,776 → 204,437 |
+| Nami | 218.4 → 77.6 | 18 → 11 | 255,950 → 248,404 |
+| Caldera Run | 125.1 → 51.0 | 12 → 10 | 259,935 → 255,180 |
+| Costa Lido | 72.1 → 74.6 | 8 → 7 | 177,699 → 174,447 |
+
+The final column comes from a separate `FRAMES=4 node scripts/performance.mjs vale delta spire nami caldera lido` check with eight cars, SwiftShader and the same 524 × 314 drawing buffer. Draw counts stayed level or fell by one. Frame completion times varied in both directions under concurrent load. There is no reliable sustained FPS measurement here. Lido's longest step still needs attention, and a contended Bellfort run hit 471 ms. The remaining stalls include browser image and canvas work. Check cold starts on phones before setting a device budget.
+
+### What changed
+
+- Terrain generation, lighting, vertex normals, sign painting, crowds, launch ramps and visibility tables now yield between smaller jobs. Switching courses detaches the old group immediately and disposes its assets in batches.
+- Completed road stencils and ramp pixels can be reused across courses. Each stage gets fresh Three.js texture objects. WebGL warmup checks distinct materials, including hidden effects, then limits uploads to 12 images or 4 million texels per slice. A larger texture gets a slice of its own.
+- Visibility tests reject bounds of whole spans before testing individual cells. Shorter road cells and bridge clusters reduce submitted geometry without splitting each cell into its own draw. A 50 m sampling of the Spire crossing reduced mean bridge triangles from 22,740 to 6,231. Pending edits survive skipped draws. WebGPU skips unchanged instance matrices, colours and flags. Adaptive resolution now sets the drawing buffer once per change.
+
+### Related code reviewed
+
+- [FastRender performance catalogue](https://github.com/cktang88/fastrender/blob/faad29325a1677cc6bd1e8c21554765624d02094/.claude/skills/three-game-perf/references/fix-catalogue.md) and [instance bounds patch](https://github.com/cktang88/fastrender/blob/faad29325a1677cc6bd1e8c21554765624d02094/patches/3d-world-objects-0003-instance-cull-hints.patch) informed the instance and visibility work. The game still runs on stock Three.js in the browser.
+- 3d-fps [BatchDraws](https://github.com/cktang88/3d-fps/blob/a8ae6dc11cb0cd89e75b234fda37de2d0987c499/src/render/BatchDraws.js), [Occlusion](https://github.com/cktang88/3d-fps/blob/a8ae6dc11cb0cd89e75b234fda37de2d0987c499/src/render/Occlusion.js), [BakeCache](https://github.com/cktang88/3d-fps/blob/a8ae6dc11cb0cd89e75b234fda37de2d0987c499/src/render/BakeCache.js) and [ShadowCache](https://github.com/cktang88/3d-fps/blob/a8ae6dc11cb0cd89e75b234fda37de2d0987c499/src/render/ShadowCache.js) informed the clustered geometry and reuse decisions. The racer conservatively retains nearby shadow casters. Point-sampled occlusion can hide visible parts of a long bridge or a rival at a blind corner, so these updates use frustum and distance tests.
+- [England RPG streaming](https://github.com/cktang88/englandrpg/blob/2d4a622644ac2e38969aa01e5fb52654dc294978/src/viewer/stream.rs) separates geometry preparation from paced GPU transfers. Browser warmup now has a transfer budget independent of JavaScript time.
+
+### Earlier Bellfort baseline
+
+A back-to-back check at 1,100 m with 12 samples, comparing 624640c and 910b3f5, measured 617.55 → 298.20 ms per completed frame on desktop and 611.05 → 313.90 ms on the phone viewport. This included smaller buffers (658 × 394 → 524 × 314 and 749 × 346 → 596 × 276). Both runs used software rendering. The two ratios of 2.07× and 1.95× describe just this view and include the resolution change.

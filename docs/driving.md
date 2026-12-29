@@ -35,6 +35,14 @@ The steering correction scales smoothly between these distances. You can take ov
 
 Players and bots get the same smooth penalty reduction based on distance behind first place. It starts at zero through 400 m, reaches 40% at 700 m and caps at 80% from 1 km onward. This covers rough ground, wall and ramp scrapes, obstacle strikes, weapon knockback, lost Turbo time, boost theft and hit and crash durations. Car contact still separates both vehicles. Rear-end protection only returns enough speed to match the other driver. Ordinary braking and going too fast into a corner still cost time.
 
+**Read the speedometer.** An amber speed readout and a surface name followed by **Slowing** mean the ground is costing speed. Mudlark keeps full grip on loose terrain. **Wall · speed loss** shows which side is grinding. Steer away from the shower of gold sparks. During a clean drift, look for the blue, amber and finally multicoloured sparks from the rear wheels.
+
+| Grinding the left rail | Charged drift |
+| --- | --- |
+| ![Gold sparks on the left sill](racing/feedback/rail.jpg) | ![Prismatic sparks on both rear wheels](racing/feedback/charged.jpg) |
+
+[Three-driver comparison](racing/feedback/field.csv) uses the same car and power, both starting orders and every circuit. Run `node scripts/recovery-field.mjs` to repeat it. The strongest scripted driver won 12 of 12, with a median lead of 15.8 seconds over second place. In a separate eight-car Tour test, holding gas without steering finished last every time, 25.1 to 46.1 seconds behind the steered run.
+
 Cruise is the car’s base speed. Gas adds 2.61 m/s, manual boost adds the model’s boost speed, and Turbo adds overdrive. On a clean straight the Vespro GT goes from 174 to 209 km/h under gas and from 240 to 288 km/h with gas and manual boost at full assistance. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
 
 On a standard controller, steer with the left stick or D-pad. Hold RT to accelerate and LT to brake. Boost with A, drift with X and use an item with B or either bumper. Start opens the race menu.
