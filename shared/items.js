@@ -5,7 +5,7 @@ import { CUT_CENTER, trackFor } from './track.js'
 import { onAttack, onPickup, onUse, recordEvent as emit } from './powers.js'
 
 export const ITEMS = {
-  bolt: { name: 'Bolt', color: '#ff4b47', description: 'Fire a tracking shot. Dodge with a late sidestep.' },
+  bolt: { name: 'Bolt', color: '#ff4b47', description: 'Track a rival up to 130 m ahead. Dodge with a late sidestep.' },
   mine: { name: 'Mine', color: '#c083ff', description: `Drop a trap that lasts ${TUNE.mine} seconds.` },
   shield: {
     name: 'Shield',
@@ -17,7 +17,7 @@ export const ITEMS = {
   pulse: {
     name: 'Pulse',
     color: '#fc61b3',
-    description: `Repel rivals and destroy enemy shots within ${TUNE.pulse} m.`
+    description: `Blast rivals and shots within ${TUNE.pulse} m. Boost for ${TUNE.pulseBurst} s.`
   },
   slick: {
     name: 'Oil slick',
@@ -132,9 +132,10 @@ function strike(race, car, owner, type, side) {
     car.boost -= cost
     if (attacker) attacker.boost += gain
   }
-  car.v *= siphon ? 0.93 : slick ? 0.86 : pulse || type === 'volley' || type === 'wave' ? 0.8 : 0.69
+  const heavy = type === 'bolt' || type === 'mine'
+  car.v *= heavy ? 0.6 : pulse ? 0.7 : siphon ? 0.93 : slick ? 0.86 : 0.8
   car.long = -36
-  car.hit = siphon ? 0.2 : slick ? 0.34 : type === 'mine' || type === 'bolt' ? 0.72 : 0.55
+  car.hit = heavy ? 1 : pulse ? 0.8 : siphon ? 0.2 : slick ? 0.34 : 0.55
   car.immunity = 1.55
   car.turbo = 0
   car.manualBurn = false
@@ -142,7 +143,7 @@ function strike(race, car, owner, type, side) {
   car.stats.struck++
   if (pulse || slick) {
     const d = Math.sign(side) || (car.x > 0 ? -1 : 1)
-    car.vx = clamp(car.vx + d * (slick ? 6 : 9), -15, 15)
+    car.vx = clamp(car.vx + d * (slick ? 6 : 12), -15, 15)
     car.yawRate += d * (slick ? 3.1 : 1.8)
     if (slick) car.oil = 1.05
   }
@@ -156,7 +157,7 @@ function strike(race, car, owner, type, side) {
 const attacks = {
   mine: { speed: 0, life: TUNE.mine },
   slick: { speed: 0, life: 5.5 },
-  bolt: { speed: 112, life: 2.5, tracking: 5.3, coast: 13.6, launchTurn: 14.6, launchTime: 0.08 },
+  bolt: { speed: 112, life: 2.5, tracking: 9.5, coast: 13.6, launchTurn: 20, launchTime: 0.08 },
   siphon: { speed: 120, life: 1.9, tracking: 7.2, coast: 21 },
   volley: { speed: 102, life: 1.7 },
   wave: { speed: -40, life: 1.65 }
@@ -206,6 +207,7 @@ function use(race, car, type, track, pulses) {
     }
     case 'pulse': {
       const scale = car.route ? track.sample(car.s, 0, car.route).rate : 1
+      burst(car, TUNE.pulseBurst)
       used.cleared = 0
       pulses.push({ car, used, scale })
       break
@@ -278,7 +280,8 @@ export function useItems(race, requests, notify, track) {
 // Find the closest valid rival first. Even inside the final straight part of
 // flight they screen the cars ahead from guidance.
 export function lockOn(p, cars, track, rate = 1) {
-  let closest = 95,
+  const bolt = p.type === 'bolt'
+  let closest = bolt ? 130 : 95,
     target = null
   for (const car of cars) {
     if (car.id === p.owner || car.route !== (p.route ?? 0) || car.air || car.phase || car.finish != null)
@@ -286,7 +289,7 @@ export function lockOn(p, cars, track, rate = 1) {
     const ds = track.gap(car.s - p.s) * rate
     if (ds <= 0 || ds > closest) continue
     const dx = Math.abs(car.x - p.x)
-    if (dx >= 5.5) continue
+    if (dx >= (bolt ? 9 : 5.5)) continue
     if (ds === closest) {
       if (!target) continue
       const other = Math.abs(target.x - p.x)
@@ -325,7 +328,7 @@ function earlier(a, b) {
 }
 
 function firstContact(p, cars, track, rate, dt) {
-  const radius = p.type === 'slick' ? 2.45 : p.type === 'wave' ? 2.7 : p.type === 'mine' ? 1.95 : 1.65
+  const radius = p.type === 'slick' ? 2.45 : p.type === 'wave' ? 2.7 : p.type === 'mine' ? 2.35 : 1.65
   const length = p.type === 'slick' ? 4.15 : 2.5
   const moving = p.life < attacks[p.type].life
   let first

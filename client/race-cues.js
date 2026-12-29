@@ -25,7 +25,7 @@ export const instructions = {
 export function opportunity(me, race, track) {
   const { item, s, x, route, id } = me
   if (item === 'bolt' || item === 'siphon') {
-    const shot = { s, x, route, owner: id }
+    const shot = { type: item, s, x, route, owner: id }
     advanceAlong(shot, 2.8, track)
     const rate = shot.route ? track.sample(shot.s, 0, shot.route).rate : 1
     const target = lockOn(shot, race.cars, track, rate)
@@ -53,7 +53,7 @@ const uses = {
   shield: 'Block to boost',
   turbo: 'Free boost',
   volley: 'Fired',
-  pulse: 'Released',
+  pulse: 'Burst · ' + TUNE.pulseBurst + ' s',
   slick: 'Deployed',
   hop: 'Boost on landing',
   siphon: 'Fired',

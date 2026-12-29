@@ -422,13 +422,13 @@ test('Bolt can be evaded after tracking stops and a close escape gives no hit cr
   assert.equal(attacker.stats.hits, 0)
 })
 
-test('a Pulse clears hostile mines in a 22 m disc on the same road and leaves remote lanes alone', () => {
+test('a Pulse clears hostile mines in a 36 m disc on the same road and leaves remote lanes alone', () => {
   const race = grid(['pack', 'pack', 'pack'])
   const [driver, inRange, outside] = race.cars
   Object.assign(driver, { s: 80, item: 'pulse' })
-  inRange.s = 101
-  outside.s = 104
-  for (const s of [58.1, 56])
+  inRange.s = 115
+  outside.s = 118
+  for (const s of [44.1, 42])
     race.projectiles.push({
       id: ++race.sequence,
       type: 'mine',
@@ -445,6 +445,6 @@ test('a Pulse clears hostile mines in a 22 m disc on the same road and leaves re
   assert.equal(outside.stats.struck, 0)
   assert.deepEqual(
     race.projectiles.map(p => p.s),
-    [56]
+    [42]
   )
 })

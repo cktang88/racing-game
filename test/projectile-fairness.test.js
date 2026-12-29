@@ -126,7 +126,7 @@ test('guidance keeps the first positive station and uses aim then ID for level t
     assert.equal(target(), b)
     b.s += 0.001
     assert.equal(target(), c)
-    b.s = c.s = 145
+    b.s = c.s = 180
     assert.equal(target(), null)
   }
 })
@@ -199,4 +199,18 @@ test('an immune car still screens an overlapping driver without awarding hit cre
     assert.equal(a.turbo, 0)
     assert.equal(race.events.length, 0)
   }
+})
+
+test('Bolt tracks across lanes and interrupts a moving rival’s Turbo', () => {
+  const { race, a, b } = grid('ab', { a: { x: -4 }, b: { s: 155, x: 4, turbo: 3, boosting: true } })
+  race.projectiles = [shot(a.id, { x: a.x, life: 2.5 })]
+  for (let i = 0; i < 150 && !b.hit; i++) {
+    b.s += b.v * DT
+    advanceItems(race, DT)
+  }
+  assert.equal(b.v, 30)
+  assert.equal(b.hit, 1)
+  assert.equal(b.turbo, 0)
+  assert.equal(b.boosting, false)
+  assert.equal(a.stats.hits, 1)
 })

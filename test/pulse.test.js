@@ -65,10 +65,10 @@ test('overlapping Pulses use the closest caster for hit credit, push and project
   }
 })
 
-test('a same-tick Shield blocks the nearest Pulse once without paying the casters', () => {
+test('a same-tick Shield blocks the nearest Pulse once without awarding hit credit', () => {
   for (const order of triples) {
     const { race, a, b, c } = grid(order, {
-      a: { x: -2, s: 36 },
+      a: { x: -2, s: 22 },
       b: { x: 3, s: 62 },
       c: { item: 'shield' }
     })
@@ -80,7 +80,7 @@ test('a same-tick Shield blocks the nearest Pulse once without paying the caster
     assert.equal(race.events.find(e => e.type === 'block').attacker, b.id)
     for (const caster of [a, b]) {
       assert.equal(caster.stats.hits, 0)
-      assert.equal(caster.turbo, 0)
+      assert.equal(caster.turbo, TUNE.pulseBurst - DT)
     }
   }
 })
@@ -130,4 +130,20 @@ test('Pulse isolation still respects radius, road, immunity and the caster’s o
   for (const car of [a, b, c, d]) assert.equal(car.stats.struck, 0)
   assert.equal(race.events.find(event => event.type === 'use').cleared, 1)
   assert.deepEqual(race.projectiles.map(shot => shot.id), [1, 2])
+})
+
+test('Pulse gives thrust on an empty road and disrupts a rival beyond the old radius', () => {
+  for (const distance of [32, 40]) {
+    const { race, a, b } = grid('ab', {
+      a: { power: 'pack' },
+      b: { s: 50 + distance, x: 1, item: null, turbo: 2 }
+    })
+    stepRace(race, { a: { gas: true, use: true }, b: { gas: true } })
+    assert.equal(a.turbo, TUNE.pulseBurst - DT)
+    assert.ok(a.boosting)
+    if (distance === 32) {
+      assert.ok(b.v < 36 && b.vx > 5 && b.hit > 0.75)
+      assert.equal(b.turbo, 0)
+    } else assert.ok(b.boosting && !b.hit)
+  }
 })

@@ -4,11 +4,12 @@ export const LAPS = 5
 export const RACE_LIMIT = 360
 export const TUNE = {
   turbo: 2.65,
-  pulse: 22,
-  mine: 10,
-  shield: 6,
-  parry: 1.45,
-  hop: 1.85,
+  pulse: 36,
+  pulseBurst: 0.85,
+  mine: 15,
+  shield: 10,
+  parry: 2,
+  hop: 2.15,
   cell: 58,
   magnet: 14,
   reach: 2.8,

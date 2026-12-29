@@ -191,14 +191,14 @@ test('a shield reacts only to an incoming hostile shot on the same route', () =>
   }
 })
 
-test('Pulse waits until the shot enters its 22 m radius', () => {
+test('Pulse waits until the shot enters its 36 m radius', () => {
   const { car, race, read } = reading('Luca', { item: 'pulse' })
   read()
-  const bolt = { owner: 'other', route: 0, x: 0, s: car.s - 23, v: 112 }
+  const bolt = { owner: 'other', route: 0, x: 0, s: car.s - 37, v: 112 }
   race.projectiles.push(bolt)
   race.time += 0.6
   assert.equal(read().use, false)
-  bolt.s = car.s - 21
+  bolt.s = car.s - 35
   race.time += 0.3
   assert.equal(read().use, true)
 })
