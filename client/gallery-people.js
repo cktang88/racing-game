@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { headMesh, faceUV } from './faces.js'
-import { poseBody, stride, matrixSize } from './gallery-data.js'
+import { poseBody, stride, matrixSize, handUV } from './gallery-data.js'
 import { audience } from './spectator-poses.js'
 import { uv } from './trackside-print.js'
 
@@ -224,10 +224,11 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
   for (let i = 0; i < a.length / 3; i++) {
     const j = i * stride
     const part = actor.vertices[j + 5]
-    const tone = part === 0 ? white : part === 1 ? under : coat
     const u = actor.vertices[j + 3] / 16384,
       v = actor.vertices[j + 4] / 16384
-    const st = palette && part ? uv(4, u, v) : [((slot % 4) + u) / 4, 0.5 - ((slot >> 2) + v) / 4]
+    const bare = part === 0 && (!palette || handUV(slot >= 5, u, v))
+    const tone = bare ? white : part === 1 ? under : coat
+    const st = [((slot % 4) + u) / 4, 0.5 - ((slot >> 2) + v) / 4]
     const k = i * 3
     const light = Math.min(1, 0.51 + 0.39 * a[k + 1])
     point(a[k], a[k + 1], a[k + 2], b[k], b[k + 1], b[k + 2], tone, light, st)

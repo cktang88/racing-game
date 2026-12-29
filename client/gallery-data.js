@@ -5,6 +5,13 @@ export const motions = ['watch', 'wave', 'talk', 'listen', 'lean', 'clap', 'phon
 export const stride = 10
 export const matrixSize = 12
 
+// Hand UV islands run along the two outside edges of each Meridian
+// albedo. The same mask selects the baked linen and its runtime tint.
+export function handUV(female, u, v) {
+  const edge = Math.min(u, 1 - u)
+  return female ? edge < 70 / 384 && v < 104 / 384 : edge < 92 / 384 && v >= 321 / 384
+}
+
 export function readGallery(bytes) {
   const words = new Int16Array(bytes)
   let at = 0

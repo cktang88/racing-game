@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { readGallery, poseBody, motions } from '../client/gallery-data.js'
+import { readGallery, poseBody, motions, stride, handUV } from '../client/gallery-data.js'
 import { headMesh } from '../client/faces.js'
 
 const data = readFileSync(new URL('../public/people/gallery.bin', import.meta.url))
@@ -24,6 +24,19 @@ test('the eight Meridian actors retain detailed and distant clothing, hands and 
     }
   }
   assert.throws(() => readGallery(bytes.slice(0, 1300)))
+})
+
+test('period linen keeps the original fingers on both hands of every actor', () => {
+  for (const [slot, { vertices }] of readGallery(bytes).entries()) {
+    const hands = [0, 0]
+    for (let j = 0; j < vertices.length; j += stride) {
+      if (vertices[j + 5] !== 0) continue
+      if (!handUV(slot >= 5, vertices[j + 3] / 16384, vertices[j + 4] / 16384)) continue
+      assert.ok(Math.abs(vertices[j]) > 5000)
+      hands[Number(vertices[j] > 0)]++
+    }
+    assert.ok(Math.min(...hands) > 40)
+  }
 })
 
 test('all nine gestures keep heels and toes planted at both geometry tiers', () => {

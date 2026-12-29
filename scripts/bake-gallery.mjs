@@ -8,7 +8,7 @@ import * as T from 'three'
 import { MeshoptSimplifier as simplify } from 'three/addons/libs/meshopt_simplifier.module.js'
 import { cast, rocketbox } from './rocketbox.mjs'
 import { headMesh } from '../client/faces.js'
-import { galleryVersion, motions, readGallery } from '../client/gallery-data.js'
+import { galleryVersion, motions, readGallery, handUV } from '../client/gallery-data.js'
 
 const source = process.argv[2]
 if (!source) throw Error('Supply the meridian-2050 public/people directory')
@@ -34,7 +34,12 @@ for (const model of cast) {
       if (!bones.includes(b.name)) bones.push(b.name)
     }
   }
-  actors.push({ scene, body, albedo: images[body.material.name + '_color'] })
+  actors.push({
+    scene,
+    body,
+    albedo: images[body.material.name + '_color'],
+    normal: images[body.material.name + '_normal']
+  })
 }
 
 const out = [galleryVersion, bones.length]
@@ -269,6 +274,30 @@ function bakeBody({ body }, slot) {
   console.log(body.material.name, index.size, [near, middle, low].map(a => a.length / 3).join(' / '))
 }
 
+// Reuse the actual sleeve and tunic creases from the Meridian garments.
+// The hands occupy their own mirrored UV islands in all eight models.
+// Keep those from the albedo. Writing one intact UV chart per person
+// also keeps wrist triangles from sampling unrelated atlas regions.
+function linen({ albedo, normal }, female) {
+  const size = 384
+  const rgb = input =>
+    execFileSync('magick', ['webp:-', '-resize', size + 'x' + size + '!', '-depth', '8', 'rgb:-'], { input })
+  const pixels = rgb(albedo)
+  const fold = rgb(normal)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      if (handUV(female, (x + 0.5) / size, (y + 0.5) / size)) continue
+      const j = 3 * (x + y * size)
+      const yarn = 5 * (x % 2) - 7 * (y % 2) + 4 * Math.sin(x * 2.41 + y * 0.85)
+      const shade = 219 + (fold[j] - 128) * 0.7 + (fold[j + 1] - 128) * 0.89 + yarn
+      const n = Math.max(50, Math.min(255, shade))
+      pixels[j] = n
+      pixels[j + 1] = n - 3
+      pixels[j + 2] = n - 8
+    }
+  return Buffer.concat([Buffer.from('P6\n384 384\n255\n'), pixels])
+}
+
 await bakeRig(false)
 await bakeRig(true)
 actors.forEach(bakeBody)
@@ -277,24 +306,26 @@ readGallery(bytes.buffer)
 await writeFile(join(destination, 'gallery.bin'), bytes)
 const tmp = await mkdtemp(join(tmpdir(), 'gallery-'))
 try {
-  const tiles = []
-  for (let i = 0; i < actors.length; i++) {
-    const path = join(tmp, i + '.webp')
-    await writeFile(path, actors[i].albedo)
-    tiles.push(path)
+  for (const period of [false, true]) {
+    const tiles = []
+    for (let i = 0; i < actors.length; i++) {
+      const path = join(tmp, i + (period ? '.ppm' : '.webp'))
+      await writeFile(path, period ? linen(actors[i], i >= 5) : actors[i].albedo)
+      tiles.push(path)
+    }
+    execFileSync('magick', [
+      'montage',
+      ...tiles,
+      '-tile',
+      '4x2',
+      '-geometry',
+      '384x384!+0+0',
+      '-strip',
+      '-quality',
+      period ? '69' : '90',
+      join(destination, period ? 'linen.webp' : 'gallery.webp')
+    ])
   }
-  execFileSync('magick', [
-    'montage',
-    ...tiles,
-    '-tile',
-    '4x2',
-    '-geometry',
-    '384x384!+0+0',
-    '-strip',
-    '-quality',
-    '90',
-    join(destination, 'gallery.webp')
-  ])
 } finally {
   await rm(tmp, { force: true, recursive: true })
 }

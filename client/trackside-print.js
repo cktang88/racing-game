@@ -145,7 +145,7 @@ export function prints(group, { id, name }) {
         map.dispose()
       })
     patch('/faces.webp', 256, 1024, 512)
-    patch('/people/gallery.webp', 768, 1536, 768)
+    patch(id === 'delta' || id === 'vale' ? '/people/linen.webp' : '/people/gallery.webp', 768, 1536, 768)
     if (['delta', 'vale', 'spire', 'caldera'].includes(id)) patch('/caldera/timber.webp', 256, 256, 256, 1024)
     if (id === 'delta') patch('/lido/ashlar.webp', 256, 256, 256, 1280)
     if (id === 'vale') patch('/lido/roof.webp', 512, 256, 256, 1024)
