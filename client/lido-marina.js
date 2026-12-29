@@ -396,6 +396,69 @@ function beacon(b, stone, n) {
   beam(f(0, 38.2), f(0, 39.74), 0.12, 0.055, slate, 6)
 }
 const iron = 0x282b34
+export const stormBays = [
+  [667, 696],
+  [2519, 2544],
+  [2551, 2574]
+]
+export const copingHeight = 1.13
+
+// A rolled coping turns incoming water back out to sea. The blocks
+// enclose the old rail only on the three exposed stretches.
+function stormWalls(b, track) {
+  for (const [first, last] of stormBays) {
+    const profile = [
+      [-15.71, -0.42, 0.43],
+      [-15.83, 0.92, 0.83],
+      [-15.74, 0.95, 0.56],
+      [-15.76, copingHeight, 0.96],
+      [-16.66, copingHeight, 1],
+      [-16.77, 1.01, 0.78],
+      [-16.74, 0.88, 0.59],
+      [-16.47, 0.56, 0.51],
+      [-16.36, 0.21, 0.42],
+      [-16.32, -0.45, 0.33]
+    ]
+    const count = Math.ceil((last - first) / 2.4)
+    const rows = []
+    for (let i = 0; i <= count; i++) {
+      const s = mix(first, last, i / count)
+      let v = 0
+      const row = profile.map(([x, h, l], k) => {
+        if (k) v += hypot(x - profile[k - 1][0], h - profile[k - 1][1])
+        return [...at(track, s, x, h), s / 3, v / 3, l]
+      })
+      rows.push(row)
+      if (!i || i === count) {
+        b.box(at(track, s, -16.19, 0.34), 1.17, 1.67, 0.49, 0xdfcbb4, track.sample(s).heading, 'ashlar')
+      }
+    }
+    b.sheet(rows, lime, 'ashlar')
+  }
+  // Cork rings, white bindings and a slack grab line on iron stands.
+  for (const s of [670, 690, 2525, 2564]) {
+    const yaw = track.sample(s).heading - 0.98
+    const f = frame(at(track, s, -14.72, -0.36), yaw)
+    b.box(f(0, 1.13), 0.12, 2.31, 0.13, iron, yaw)
+    b.box(f(0, 1.89, 0.1), 0.77, 0.09, 0.28, iron, yaw)
+    b.box(f(0, 2.29), 0.18, 0.08, 0.18, white, yaw)
+    const loop = (a, r, z) => f(r * cos(a), 1.58 + r * sin(a), z)
+    const tube = a =>
+      Array.from({ length: 7 }, (_, k) => {
+        const t = (tau * k) / 6
+        return [...loop(a, 0.47 + 0.136 * cos(t), 0.24 + 0.136 * sin(t)), 0, 0, 0.81 + 0.17 * sin(t)]
+      })
+    const cord = a => loop(a, 0.62 + 0.073 * cos(4 * a), 0.27)
+    for (let i = 0; i < 20; i++) {
+      const a = (tau * i) / 20,
+        d = (tau * (i + 1)) / 20
+      const tone = i % 5 === 2 ? white : 0xf04c22
+      b.sheet([tube(a), tube(d)], tone, 'trim', NEAR)
+      b.beam(cord(a), cord(d), 0.022, 0.022, lime, 3, 'trim', NEAR)
+    }
+  }
+}
+
 export function marina(b, track, stone, n) {
   return finishBuild(marinaSteps(b, track, stone, n))
 }
@@ -403,6 +466,7 @@ export function marina(b, track, stone, n) {
 export function* marinaSteps(b, track, stone, n) {
   arcades(b, track)
   yield
+  stormWalls(b, track)
   beacon(b, stone, n)
   yield
   promenade(b, track, n)
