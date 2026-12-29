@@ -47,16 +47,18 @@ test('chassis and paint are cosmetic on every model', () => {
   }
 })
 
-test('stock and boosted acceleration fall by one fifth and launch times separate', () => {
-  const previous = { pack: [27.5, 52], pursuit: [14.4, 37.5], flow: [18.5, 41.8], estate: [20.5, 39], volt: [23.8, 42.25] }
-  for (const [boost, key] of [[false, 'acceleration'], [true, 'boostAcceleration']]) {
-    const cars = compare({ gas: true, boost }, 30, { boost: 100 })
+test('measured launches from rest match the five garage sprint times', () => {
+  const times = { pack: [1.5, 1.05], pursuit: [3, 1.7], flow: [2.4, 1.45], estate: [2.1, 1.55], volt: [1.8, 1.3] }
+  for (const boost of [false, true]) {
     for (const model of MODELS) {
-      const expected = previous[model][Number(boost)] * 0.8
-      assert.ok(Math.abs(CARS[model][key] - expected) < 1e-8)
-      assert.ok(Math.abs(cars[model].v - expected * 0.5) < 1e-8)
+      const [car] = createRace([{ id: 'p', model, power: 'aegis' }], 'delta').cars
+      Object.assign(car, { s: 8, x: 0, boost: 100 })
+      let tick = 0
+      while (car.v * 3.6 < 100 - 1e-8 && tick < 240) {
+        predictCar(car, { gas: true, boost })
+        tick++
+      }
+      assert.equal(tick / 60, times[model][Number(boost)], model)
     }
   }
-  const sprint = model => 100 / 3.6 / CARS[model].acceleration
-  assert.ok(sprint('pursuit') - sprint('pack') > 1.1)
 })

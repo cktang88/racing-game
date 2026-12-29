@@ -1,12 +1,14 @@
 // SI units. Body trim and power choice are independent of the drivetrain.
 // Each reservoir reads in percent. At constant draw a full tank lasts
 // tank seconds. The wheelbase and collision footprint are common.
+// Seconds to 100 km/h under steady throttle or a manually held boost.
+const sprint = seconds => (100 / 3.6) / seconds
 export const CARS = {
   pack: {
     name: 'Vespro GT',
     advantage: 'Quick launch',
-    acceleration: 22,
-    boostAcceleration: 41.6,
+    acceleration: sprint(1.5),
+    boostAcceleration: sprint(1.05),
     cruise: 45.72,
     brake: 44,
     pull: 18.225,
@@ -23,8 +25,8 @@ export const CARS = {
   pursuit: {
     name: 'Falco S',
     advantage: 'High top speed',
-    acceleration: 11.52,
-    boostAcceleration: 30,
+    acceleration: sprint(3),
+    boostAcceleration: sprint(1.7),
     cruise: 54,
     brake: 36,
     pull: 15.615,
@@ -42,8 +44,8 @@ export const CARS = {
   flow: {
     name: 'Sirena R',
     advantage: 'Agile drifter',
-    acceleration: 14.8,
-    boostAcceleration: 33.44,
+    acceleration: sprint(2.4),
+    boostAcceleration: sprint(1.45),
     cruise: 39.69,
     brake: 46,
     pull: 21.96,
@@ -61,8 +63,8 @@ export const CARS = {
     name: 'Brina RS',
     advantage: 'All-wheel grip',
     factory: 'clean',
-    acceleration: 16.4,
-    boostAcceleration: 31.2,
+    acceleration: sprint(2.1),
+    boostAcceleration: sprint(1.55),
     cruise: 42.39,
     brake: 55,
     pull: 16.875,
@@ -80,8 +82,8 @@ export const CARS = {
     name: 'Nivale E',
     advantage: 'Long boost',
     factory: 'relay',
-    acceleration: 19.04,
-    boostAcceleration: 33.8,
+    acceleration: sprint(1.8),
+    boostAcceleration: sprint(1.3),
     cruise: 48.69,
     brake: 48,
     pull: 17.667,
