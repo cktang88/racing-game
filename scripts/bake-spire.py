@@ -22,10 +22,10 @@ def spruce(index, trunk, span, bend):
         base = 72 + (898 - trunk) * v
         reach = span * v ** 0.72
         angle = rand(0, math.tau)
-        count = rng.randint(6, 10)
+        count = rng.randint(5, 9)
         for theta in sorted((angle + math.tau * j / count for j in range(count)), key=sin):
             side, near = cos(theta), sin(theta)
-            length = reach * rand(.57, .98)
+            length = reach * rand(.48, 1.03)
             y = base + rand(-14, 14) + length * near * .17
             height = length * bend * rand(.5, 1.4)
             env = rand(.75, 1.08) * (1 - .23 * side) * (1 - v * .19)
@@ -37,19 +37,19 @@ def spruce(index, trunk, span, bend):
                 draw.line((x, p, u, q), '#302e1d', max(1, int(6 * (1 - t))))
                 x, p = u, q
                 density = (.4 + v) * (1 - t * .66)
-                for _ in range(4):
+                for _ in range(3):
                     tip = u + rand(-11, 11) * density + side * rand(2, 9)
-                    end = q + rand(-9, 52) * density
+                    end = q + rand(-8, 41) * density
                     light = env * rand(.45, .95) * (.57 + .70 * t)
                     for k in range(5):
                         frac = k / 5
                         shade = light * (.8 + rand(0, .53))
                         col = tuple(int(z * shade) for z in (90, 126, 70 + 9 * index))
                         draw.line((u + frac * (tip - u), q + frac * (end - q),
-                                   tip + rand(-6, 6), end + rand(-7, 7)), col, rng.randint(2, 5))
+                                   tip + rand(-6, 6), end + rand(-7, 7)), col, rng.randint(1, 4))
 
 
 for i, spec in enumerate([(101, 219, .44), (207, 221, .55), (112, 178, .65), (171, 234, .25)]):
     spruce(i, *spec)
 Path('public/spire').mkdir(exist_ok=True)
-atlas.resize((1024, 512), Image.Resampling.LANCZOS).save('public/spire/firs.webp', quality=88)
+atlas.save('public/spire/firs.webp', quality=83)

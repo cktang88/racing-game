@@ -92,6 +92,17 @@ export function buildDeck(track, strip, light, loader) {
         road,
         panel
       )
+    // Weathered nosings and a recessed rubber seal at both ends of the
+    // foundry deck. Match the section edges at the joint, including forks.
+    if (track.id === 'spire' && !route && section.id === 'works') {
+      for (const s of [start, end]) {
+        if (s !== 2420 && s !== 2710) continue
+        const seal = (mat, a, b) => strip(mat, edge(-1), edge(1), 0.013, 0.013, s + a, s + b)
+        seal(inside, -0.105, 0.105)
+        seal(skirt, -0.17, -0.105)
+        seal(skirt, 0.105, 0.17)
+      }
+    }
     markings(section)
     mesh(pavement(section.surface), edge(-1), edge(1), 0, 0, 18, 1.2, true)
     if (!lido) mesh(inside, edge(-1, 0.53), edge(1, 0.53), depth, depth, 1, 2.4)

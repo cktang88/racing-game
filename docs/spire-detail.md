@@ -15,3 +15,7 @@ The [Golden Gate tower view](https://commons.wikimedia.org/wiki/File:Golden_Gate
 At [Susten Pass](https://commons.wikimedia.org/wiki/File:Susten.jpg) gullies and projecting beds maintain their texture even on the steepest cuts. The previous UV projection stretched a few long stripes across the whole wall. The revised cliffs use the dominant face axis and the existing [Rock Face 03](https://polyhaven.com/a/rock_face_03) scan, credited in [Caldera’s surface ledger](../public/caldera/credits.txt). A short height-field trace toward the sun cools the sheltered rock.
 
 A 55° vertical camera at 16∶9, 720 m far plane, 2 m above the centreline and aimed 44 m forward submitted 56,832 to 82,944 terrain triangles at stations 200, 1,040, 1,945 and 3,232 m in full detail. The previous unculled grid had 204,800. The finer grid costs more memory and preparation time. The counts exclude scenery, vehicles and post-processing.
+
+## Follow-up after the first review
+
+The full-resolution atlas now retains all 2,048 × 1,024 samples from the bake. Slightly sparser branch whorls and finer tips show patches of sky at the right edge of the fir close-up. The four crowns share one 207 KiB WebP with a small version in the Caldera starter pack. The main crossing now uses a recessed web between thin flanges and individual plates at the diagonal connections. At the exit of the foundry deck a narrow rubber seal and two weathered edges separate the two types of paving.

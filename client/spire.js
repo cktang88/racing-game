@@ -78,7 +78,7 @@ function relief(x, z) {
     0.19 * cos(z * 0.14 + 0.083 * x) +
     0.13 * sin(x * 0.36 + z * 0.17) +
     0.1 * cos(z * 0.57 - x * 0.65)
-  return h + (12 + 0.21 * h) * ridges
+  return h + (12 + 0.125 * h) * ridges + 0.09 * h * sin(x * 0.029 + 0.67 * cos(z * 0.042))
 }
 
 function* massif(group, rock, contour, software, visibility) {
@@ -418,7 +418,28 @@ function viaduct(group, track, ground) {
     }
     for (const y of [17, 53, 57]) {
       const w = 11.6 - ((y + 1) * 4.6) / 60
-      for (const dy of [-1.35, 1.35]) beam(at(s, -w, y + dy), at(s, w, y + dy), 0.42, 1.8, enamel)
+      // Assemble I-sections in the tower's coordinate system so the
+      // narrow flange faces the street even where the deck turns.
+      const section = (x, h, z, width, height, depth, color) => {
+        const part = new T.Object3D()
+        part.position.copy(at(s, x, y + h)).addScaledVector(axis, z)
+        part.rotation.y = Math.atan2(axis.x, axis.z)
+        part.scale.set(width, height, depth)
+        part.updateMatrix()
+        members.push([part.matrix, color])
+      }
+      for (const dy of [-1.35, 1.35]) {
+        section(0, dy, 0, w * 2, 0.62, 0.93, 0x8c3026)
+        for (const edge of [-1, 1])
+          section(0, dy + edge * 0.3, 0, w * 2, 0.1, 1.54, enamel)
+        for (let j = 1; j < 8; j++) {
+          const x = w * (j / 4 - 1)
+          section(x, dy, 0, 0.105, 0.55, 1.46, 0xbe402b)
+          if ((j % 2 === 0) === (dy > 0)) {
+            section(x, dy - Math.sign(dy) * 0.26, 0, 0.83, 0.85, 1.11, 0xb6432e)
+          }
+        }
+      }
       for (let j = 0; j < 8; j++) {
         const x = w * (j / 4 - 1),
           dy = j % 2 ? 1.35 : -1.35
