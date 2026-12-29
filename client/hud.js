@@ -363,7 +363,13 @@ export function createHUD(root, sound, activate) {
     const coaching = driftRequested && !me.drifting && ticks > 0
       ? me.braking ? 'Ease off brake' : me.v < 16 ? 'Reach 58 km/h' : 'Turn into bend'
       : ''
-    const rough = me.power === 'trail' ? 'Full grip' : current.surface === 'water' ? 'Aquaplane' : current.surface
+    // Tint the speedometer even when a drift gauge or a hit takes the
+    // message slot. Gravel has its own penalty outside the muddy patches.
+    const racing = ticks > 0 && !count && me.finish == null
+    const rough = racing && me.rough && me.power !== 'trail' && !me.grind
+    hud.classList.toggle('rh-rough', !!rough)
+    const terrain = me.muddy ? current.surface : 'gravel'
+    const surface = rough ? terrain + ' · slowing' : me.muddy && me.power === 'trail' ? 'Full grip' : ''
     const usualStatus = me.phase
       ? 'Phase ' + seconds(me.phase)
       : me.oil
@@ -372,30 +378,29 @@ export function createHUD(root, sound, activate) {
           ? 'Hit!'
           : me.crash
             ? 'Impact'
-            : me.muddy
-              ? rough
-              : me.air
-                ? 'Airborne'
-                : slide || coaching
-                  ? slide || coaching
-                  : me.shield
-                    ? 'Shield ' + seconds(me.shield)
-                    : low
-                      ? 'Ready at ' + ignition + '%'
-                      : me.drafting || me.wake > 1
-                        ? 'Slipstream'
-                        : ''
+            : me.air
+              ? 'Airborne'
+              : slide || coaching || surface
+                ? slide || coaching || surface
+                : me.shield
+                  ? 'Shield ' + seconds(me.shield)
+                  : low
+                    ? 'Ready at ' + ignition + '%'
+                    : me.drafting || me.wake > 1
+                      ? 'Slipstream'
+                      : ''
     // Only physics knows whether this is a speed penalty. Short ramp
     // rubs and a glancing impact can also leave railTime running.
-    const wall = me.grind && ticks > 0 && !count && me.finish == null ? (me.grind < 0 ? 'left' : 'right') : ''
+    const wall = me.grind && racing ? (me.grind < 0 ? 'left' : 'right') : ''
     if (wall) {
       if (hud.dataset.wall !== wall) hud.dataset.wall = wall
     } else if (hud.hasAttribute('data-wall')) hud.removeAttribute('data-wall')
     const status = wall ? 'Wall · speed loss' : usualStatus
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || (me.muddy && me.power !== 'trail') || me.oil))
+    ui.status.classList.toggle('rh-surface', !!rough && status === surface)
     const showSlide = slide && status === slide
     const tip = ticks > 0 && coach.update(current, me, race.time) && !driftRequested && !wall && !count &&
-      !me.phase && !me.oil && !me.muddy && Math.abs(warning) !== 2
+      !me.phase && !me.oil && !me.muddy && !rough && Math.abs(warning) !== 2
     const live = !!showSlide && !count && ticks > 0 && me.finish == null && !me.railTime
     ui.readout.classList.toggle('rh-wall', !!wall)
     ui.readout.classList.toggle('rh-sliding', live)
@@ -497,6 +502,8 @@ export function createHUD(root, sound, activate) {
     coach.reset()
     ui.reward.hidden = ui.tank.hidden = true
     hud.removeAttribute('data-wall')
+    hud.classList.remove('rh-rough')
+    ui.status.classList.remove('rh-surface')
     ui.readout.classList.remove('rh-sliding', 'rh-capped', 'rh-drift-tip', 'rh-wall')
     ui.brakeCue.hidden = true
     rear.reset()

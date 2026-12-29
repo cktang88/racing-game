@@ -1346,8 +1346,28 @@ body[data-view='race'] #pending {
 }
 
 @media (pointer: fine) and (max-width: 599px) {
-  .rh-wall .rh-status {
+  .rh-wall .rh-status, .rh-status.rh-surface {
     font-size: 1em;
     padding-inline: .58em;
   }
+}
+
+/* Surface drag is milder than a rail penalty. Keep this in the gauge
+   cluster and leave the live drift readout and brake cue in place. */
+.race-hud.rh-rough .rh-speed span {
+  color: #ffd275;
+  text-shadow: 0 .025em .055em #271912, 0 0 .15em #ab62068c;
+}
+.rh-status.rh-surface {
+  color: #ffe4a3;
+  background: linear-gradient(102deg, transparent 4%, #382209f5 4% 96%, transparent 96%);
+}
+.rh-status.rh-surface::before {
+  content: '';
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  margin-right: .35em;
+  background: #ffbb46;
+  clip-path: polygon(0 0,50% 23%,100% 0,100% 26%,50% 49%,0 26%,0 51%,50% 74%,100% 51%,100% 77%,50% 100%,0 77%);
 }

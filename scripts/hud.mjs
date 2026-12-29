@@ -129,6 +129,8 @@ function setup() {
     me.power = mode === 'gate' ? 'swap' : 'pack'
     race.cars[1].gate = mode === 'dodge' ? 1 : 0
     race.cars[1].powerTimer = mode === 'dodge' ? 0.45 : 0
+    me.rough = mode === 'gravel'
+    me.drifting = !me.rough
     me.grind = mode === 'rail' ? -1 : mode === 'alert' ? 1 : 0
     me.v = grid ? 0 : 56
     me.item = grid ? null : 'hop'
@@ -232,7 +234,7 @@ function checkFinish(controller) {
 function inspect(touch) {
   const { hud, update } = window.raceTest
   const failures = []
-  for (const mode of ['race', 'rail', 'alert', 'gate', 'dodge', 'grid', 'slow', 'pad', 'custom']) {
+  for (const mode of ['race', 'rail', 'gravel', 'alert', 'gate', 'dodge', 'grid', 'slow', 'pad', 'custom']) {
     if (mode === 'custom') hud.keyboard({ boost: 'Num 7', use: 'Space', gas: 'Shift', drift: 'L', swap: 'N' })
     update(mode, mode === 'pad')
     const visible = selector =>
@@ -459,7 +461,27 @@ function displays() {
   if (document.querySelector('[data-wall],.rh-wall')) errors.push('wall penalty after steering clear')
   draw({ railTime: 0 })
   if (value('status') !== 'Max drift' || el('reward').hidden) errors.push('drift failed to return')
-  draw({ drifting: false, crash: 0.2 })
+  draw({ rough: true, muddy: true })
+  if (value('status') !== 'Max drift' || !document.querySelector('.rh-rough')) errors.push('rough drift')
+  draw({ drifting: false })
+  if (value('status') !== 'water · slowing' || !el('status').classList.contains('rh-surface'))
+    errors.push('water slowdown')
+  const activeTrack = race.track
+  for (const [track, surface] of [['lido', 'mud'], ['caldera', 'sand']]) {
+    race.track = track
+    draw({})
+    if (value('status') !== surface + ' · slowing') errors.push(track + ' slowdown')
+  }
+  race.track = activeTrack
+  draw({ power: 'trail' })
+  if (value('status') !== 'Full grip' || document.querySelector('.rh-rough,.rh-surface'))
+    errors.push('Mudlark should keep grip')
+  draw({ power: 'clean', muddy: false })
+  if (value('status') !== 'gravel · slowing') errors.push('gravel slowdown')
+  draw({ crash: 0.2 })
+  if (value('status') !== 'Impact' || el('status').classList.contains('rh-surface')) errors.push('rough impact')
+  draw({ rough: false })
+  if (document.querySelector('.rh-rough,.rh-surface')) errors.push('stale surface penalty')
   if (value('status') !== 'Impact') errors.push('impact')
   draw({ crash: 0, item: 'bolt' })
   if (!document.querySelector('#touch[data-loaded]')) errors.push('pickup loaded')
