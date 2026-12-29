@@ -1,0 +1,313 @@
+/* Replace race position and event announcements with coaching. Keep the
+   actual race instruments and pedals in place throughout the exercise. */
+body[data-training]
+  #hud
+  :is(.rh-rank, .rh-gap, .rh-item, .rh-notice, .rh-drift-tip, .rh-split, .rh-passive, .rh-count),
+body[data-training='done'] :is(#tools, #touch, #hud > :not(#lesson)) {
+  display: none;
+}
+#lesson {
+  --signal: #66f5ff;
+  --flash: #faff75;
+  position: absolute;
+  top: max(2.8vh, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50%;
+  width: min(27em, 92vw);
+  font: italic 700 clamp(16px, min(1.52vw, 2.46vh), 32px) / 1 var(--sport);
+  color: white;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
+  pointer-events: none;
+  padding: 0.47em 1.14em 0.78em;
+}
+#lesson::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  transform: skew(-10deg);
+  background: linear-gradient(95deg, #081729fb 37%, #0c2135f5);
+  border-left: 0.3em solid var(--signal);
+  box-shadow:
+    -0.31em 0 0 -0.16em var(--signal),
+    0 0.26em 0.82em #05142955;
+}
+#lesson[data-release] {
+  --signal: #ffbc5c;
+}
+.lesson-head,
+.lesson-content,
+.lesson-keys,
+.lesson-clock,
+.lesson-actions {
+  display: flex;
+  align-items: center;
+}
+.lesson-head {
+  gap: 0.8em;
+  letter-spacing: 0.08em;
+  font-size: 0.84em;
+  white-space: nowrap;
+  margin-left: 0.48em;
+  color: var(--signal);
+}
+.lesson-head b {
+  letter-spacing: 0.035em;
+  color: #fff;
+}
+.lesson-steps {
+  display: flex;
+  flex: 1;
+  gap: 0.18em;
+  transform: skew(-16deg);
+}
+.lesson-steps i {
+  flex: 1;
+  height: 0.38em;
+  background: #47627c;
+}
+.lesson-steps [data-state='past'] {
+  background: var(--signal);
+}
+.lesson-steps [data-state='now'] {
+  background: #7695b0;
+}
+.lesson-steps [data-state='now']::before {
+  display: block;
+  content: '';
+  height: 100%;
+  transform-origin: left;
+  transform: scaleX(var(--fill, 0));
+  background: var(--flash);
+  box-shadow: 0 0 0.5em #faff7588;
+}
+.lesson-clock {
+  gap: 0.32em;
+  color: #e0edf9;
+  letter-spacing: 0.04em;
+}
+#lesson[data-slow] .lesson-clock {
+  color: var(--flash);
+}
+.lesson-clock svg {
+  width: 1.11em;
+  height: 1.11em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.lesson-content {
+  margin-top: 0.32em;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.22em 0.3em;
+}
+#lesson h2 {
+  font-size: 2.05em;
+  color: white;
+  white-space: nowrap;
+}
+#lesson[data-burst] h2,
+#lesson[data-release] h2 {
+  color: var(--signal);
+}
+#lesson p {
+  width: 100%;
+  font:
+    500 0.96em/1.15 Barlow,
+    sans-serif;
+  color: #e7f2fc;
+  text-transform: none;
+}
+.lesson-keys {
+  gap: 0.52em;
+  font-size: 1.17em;
+}
+.lesson-keys kbd {
+  min-width: 1.85em;
+  padding: 0.29em 0.47em 0.34em;
+  text-align: center;
+  color: #061423;
+  font: normal 900 1em/1 var(--sport);
+  background: var(--flash);
+  border-radius: 0.15em;
+  box-shadow: 0 0.14em 0 #d19c18;
+}
+.lesson-keys kbd[data-cue='lift'] {
+  background: var(--signal);
+  box-shadow: 0 0.14em 0 #bb5820;
+}
+.lesson-keys kbd[data-cue='ok'] {
+  background: #0c4055;
+  color: var(--signal);
+  box-shadow: inset 0 0 0 0.08em var(--signal);
+}
+#lesson[data-touch] kbd {
+  font-style: italic;
+  border-radius: 0;
+  transform: skew(-7deg);
+}
+#lesson[data-pad] kbd {
+  border-radius: 1.5em;
+}
+body[data-training='done'] #hud {
+  background: linear-gradient(#03142866, #03142899);
+}
+body[data-training='done'] #lesson {
+  top: 50%;
+  translate: -50% -50%;
+  --signal: #d8ff65;
+}
+body[data-training='done'] .lesson-clock {
+  display: none;
+}
+.lesson-actions {
+  gap: 0.4em;
+  margin: 1.1em 0.3em 0 -0.4em;
+}
+.lesson-actions button {
+  flex: 1;
+  pointer-events: auto;
+  min-height: max(44px, 2.5em);
+  gap: 0.45em;
+  background: #284461;
+  transform: skew(-10deg);
+  font: italic 900 1.12em/1 var(--sport);
+}
+.lesson-actions button:last-child {
+  background: var(--hot);
+}
+.lesson-actions button:is(:hover, :focus-visible, [data-gamepad-focus]) {
+  background: white;
+  color: #07121f;
+  outline: 0.1em solid var(--signal);
+  outline-offset: 0.1em;
+}
+body[data-training='gas'] #hud .rh-speed span,
+body[data-training='boost'] #hud .rh-boost {
+  color: #faff75;
+  text-shadow: 0 0.07em 0.14em #041021;
+}
+body[data-training='drift'] #hud .rh-sliding,
+body[data-training='release'] #hud .rh-sliding {
+  --glow: #faff75;
+}
+body[data-training='boost'] #hud .rh-meter {
+  outline: 0.13em solid #faff75;
+  outline-offset: 0.1em;
+}
+body[data-training] #touch button[data-coach] {
+  --light: white;
+  --pedal: #faff75;
+  color: #08192c;
+  text-shadow: none;
+}
+body[data-training] #touch button[data-coach='lift'] {
+  --pedal: #ffbc5c;
+}
+body[data-training] #touch button[data-coach='ok'] {
+  --pedal: #66f5ff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not([data-motion='reduced']) .lesson-keys kbd[data-cue='press'],
+  body:not([data-motion='reduced']) #touch button[data-coach='press']::before {
+    animation: lesson-press 0.89s ease-in-out infinite;
+  }
+  body:not([data-motion='reduced']) .lesson-keys kbd[data-cue='lift'],
+  body:not([data-motion='reduced']) #touch button[data-coach='lift']::before {
+    animation: lesson-lift 0.89s ease-in-out infinite;
+  }
+  body:not([data-motion='reduced'])[data-training='gas'] #hud .rh-speed span,
+  body:not([data-motion='reduced'])[data-training='steer'] #hud .rh-route,
+  body:not([data-motion='reduced'])[data-training='drift'] #hud .rh-status,
+  body:not([data-motion='reduced'])[data-training='release'] #hud :is(.rh-status, [data-part='free']),
+  body:not([data-motion='reduced'])[data-training='boost'] #hud :is(.rh-meter, .rh-boost) {
+    animation: lesson-emphasis 1.2s ease-in-out infinite;
+  }
+}
+@keyframes lesson-press {
+  45% {
+    translate: 0 2px;
+    box-shadow: 0 0 13px #faff75ac;
+  }
+}
+@keyframes lesson-lift {
+  45% {
+    translate: 0 -4px;
+    box-shadow: 0 0 12px #ffbc5cbb;
+  }
+}
+@keyframes lesson-emphasis {
+  45% {
+    scale: 1.055;
+    filter: drop-shadow(0 0 4px #eefa6bcc);
+  }
+}
+@media (max-height: 450px) {
+  #lesson {
+    font-size: 14px;
+  }
+}
+@media (max-width: 730px) {
+  body[data-training]:not([data-training='done']) #lesson {
+    left: max(3vw, env(safe-area-inset-left));
+    translate: none;
+    width: min(27em, 92vw - 105px - env(safe-area-inset-right) - env(safe-area-inset-left));
+  }
+}
+@media (max-width: 518px) {
+  body[data-training]:not([data-training='done']) #lesson {
+    width: min(27em, 92vw);
+    top: calc(max(2.8vh, env(safe-area-inset-top)) + 49px);
+    left: 50%;
+    translate: -50%;
+  }
+}
+@media (max-width: 610px) {
+  #lesson {
+    font-size: clamp(13px, 3.8vw, 15px);
+    padding: 0.48em 0.9em 0.64em;
+  }
+  #lesson h2 {
+    font-size: 1.8em;
+  }
+  .lesson-keys {
+    font-size: 1em;
+  }
+  .lesson-head {
+    gap: 0.6em;
+  }
+}
+.lesson-reward {
+  color: var(--signal);
+  font-size: 1.12em;
+  letter-spacing: 0.025em;
+}
+
+@media (max-height: 450px) and (max-width: 518px) {
+  body[data-training] #tools [data-act='sound'] {
+    display: none;
+  }
+  body[data-training]:not([data-training='done']) #lesson {
+    width: min(27em, 92vw - 52px - env(safe-area-inset-right) - env(safe-area-inset-left));
+    top: max(2.8vh, env(safe-area-inset-top));
+    left: max(3vw, env(safe-area-inset-left));
+    translate: none;
+    font-size: 13px;
+  }
+  #lesson h2 {
+    font-size: 1.53em;
+  }
+  .lesson-head {
+    letter-spacing: 0.02em;
+    gap: 0.4em;
+  }
+  .lesson-keys {
+    gap: 0.3em;
+  }
+  .lesson-keys kbd {
+    padding-inline: 0.32em;
+  }
+}
