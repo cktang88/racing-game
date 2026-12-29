@@ -624,6 +624,7 @@ function* groves(b, track, land, blocks, software) {
   // the trunk at different heights and darken beneath the canopy.
   const avenueSeed = randomSource(3091)
   const avenueCrown = nursery(b, track, 4371)
+  const offshoots = nursery(b, track, 813)
   function pine(p, h, s, avenue = false) {
     const shape = avenue ? avenueSeed : seed
     const spray = avenue ? avenueCrown.foliage : foliage
@@ -638,11 +639,12 @@ function* groves(b, track, land, blocks, software) {
     ]
     limb(b, stem, [0.57, 0.4, 0.33, 0.232, 0.112], 8, 0xf6f3f0)
     for (let j = 0; j < (avenue ? 6 : 9); j++) {
-      const a = 2.4 * j
+      const bend = sin(2.79 * j + s)
+      const a = 2.4 * j + 0.27 * bend
       const r = radius * (0.47 + shape() * 0.42)
       const y = h * (0.75 + shape() * 0.11 - (0.09 * r) / radius)
       const t = a + 0.15 + shape() * 0.31
-      const elbow = f(0.55 + r * 0.43 * cos(t), y * 0.84, 0.33 + r * 0.43 * sin(t))
+      const elbow = f(0.55 + r * 0.43 * cos(t), y * (0.85 + 0.06 * bend), 0.33 + r * 0.43 * sin(t))
       const top = f(0.57 + r * cos(a), y + h * 0.087, 0.39 + r * sin(a))
       // Resolve the separate lobes of the crown on the road instead
       // of stamping one solid shadow for the whole umbrella.
@@ -657,7 +659,15 @@ function* groves(b, track, land, blocks, software) {
       limb(b, [fork, knee, elbow, top], [0.204, 0.151, 0.102, 0.044], 5, paint)
       const shade = 0.75 + 0.21 * cos(a)
       spray([top[0], top[1] - 0.096 * h, top[2]], radius * 0.59, h * 0.266, 0, 3, shade)
-      if (avenue) continue
+      if (avenue) {
+        // Short live spurs break up the sky between the scaffold limbs.
+        if (j % 2 === 0) {
+          const shoot = f(0.55 + r * 0.63 * cos(t + 0.68), y * 0.97, 0.33 + r * 0.63 * sin(t + 0.68))
+          b.beam(elbow, shoot, 0.085, 0.029, paint, 4, 'bark', MID)
+          offshoots.foliage(shoot, radius * 0.32, h * 0.157, 1, 2, shade * 0.81, MID)
+        }
+        continue
+      }
       for (const side of [-1, 1]) {
         const tilt = a + side * 1.19
         const sprig = f(
@@ -702,7 +712,7 @@ function* groves(b, track, land, blocks, software) {
         // The higher crowns share the original stone pine branching pattern.
         if (s > 3280 && s < 3890 && sin(s * 0.11 + side) > 0.07) {
           pine(root, h * 0.88, s, true)
-        } else cypress(root, h * (s < 930 ? 0.63 : 0.8))
+        } else cypress(root, h * (s < 930 || (s > 3280 && s < 3890) ? 0.63 : 0.8))
       } else {
         if (near) thicket(root, 2.94, h * 0.47)
         else foliage(root, 4.1, h * 0.61, 2, 4, 0.63)
@@ -752,6 +762,14 @@ function* groves(b, track, land, blocks, software) {
       }
       yield
     }
+  }
+  // Broken hedges and olive rows catch the slope behind the avenue.
+  for (let s = 3290; s < 3860; s += 4 + field() * 6) {
+    const p = track.sample(s, 30 + 8 * sin(s * 0.053) + field() * 11)
+    if (inspect(p.x, p.z).d < 6 || crowded(p.x, p.z, 7) || reserved(p.x, p.z, 2)) continue
+    const height = 2.9 + 4.4 * field()
+    const width = height * (0.79 + 0.25 * field())
+    appia.foliage([p.x, ground(p.x, p.z) - 0.65, p.z], width, height, field() < 0.6 ? 2 : 4, 2, 0.57)
   }
   // Wild thyme and grass break the long top edge of the roadside
   // stone. Keep this independent of the landmark planting sequence.
