@@ -101,14 +101,18 @@ export function* valeGround(group, track, software) {
     }
     // The downy oak has a low fork and a broad crown with slivers
     // of sky between its drooping outer limbs.
-    const fork = [x + size * 0.057 * cos(tilt), y + size * 0.34, z + size * 0.057 * sin(tilt)]
+    const fork = [
+      x + size * 0.073 * cos(tilt),
+      y + size * (0.14 + 0.22 * growth()),
+      z + size * 0.085 * sin(tilt)
+    ]
     branches.push([[x, y - size * 0.19, z], fork, size * 0.032, size * 0.016])
     for (let n = 0; n < 5; n++) {
-      const a = tilt + n * 2.39996
+      const a = tilt + n * 2.39996 + 0.67 * growth()
       const radius = reach * (0.18 + growth() * 0.17)
       const cx = x + radius * cos(a),
         cz = z + radius * sin(a)
-      const base = y + size * (0.19 + growth() * 0.18)
+      const base = y + size * (0.095 + growth() * 0.28)
       const light = 0.78 - 0.31 * cos(a - 0.89)
       const height = size * (0.42 + growth() * 0.17)
       leaf(a + Math.PI / 2, cx, base, cz, reach * 0.54, height, n === 2 ? 1 : tile, light)
@@ -148,7 +152,15 @@ export function* valeGround(group, track, software) {
             15 * sin(z * 0.021 + cos(x * 0.016)) +
             5 * sin(x * 0.055 + z * 0.039) +
             2 * cos(z * 0.095 - x * 0.06))
-      const h = min(ceiling, T.MathUtils.lerp(grade - 1.65, base, T.MathUtils.smoothstep(d, 19, 54)))
+      // The overlapping foothills break up the haze below the distant
+      // ridgeline. Preserve the road and split route height constraints.
+      const fold = cos(x * 0.027 - z * 0.018 + 0.41 * sin(z * 0.035))
+      const spur =
+        52 * Math.exp(-(((x + 225) / 131) ** 2 + ((z - 430) / 121) ** 2)) +
+        54 * Math.exp(-(((x + 329) / 78) ** 2 + ((z - 168) / 68) ** 2)) +
+        64 * Math.exp(-(((x + 543) / 79) ** 2 + ((z - 203) / 111) ** 2))
+      const hill = base + spur * (0.88 + 0.24 * fold + 0.12 * sin(z * 0.068 + x * 0.051))
+      const h = min(ceiling, T.MathUtils.lerp(grade - 1.65, hill, T.MathUtils.smoothstep(d, 19, 54)))
       position.setXYZ(i, x, h, z)
       uv.setXY(i, x / 19, (z + h * 0.43) / 19)
       const a = x + 0.29 * z + 5 * sin(z * 0.043),
@@ -162,6 +174,8 @@ export function* valeGround(group, track, software) {
       )
       const rock = T.MathUtils.smoothstep(h, 56, 128)
       tint.lerp(slate, rock * (0.55 + 0.21 * sin(x * 0.065 + z * 0.139))).multiplyScalar(1 - 0.28 * rock)
+      const hollow = sin(z * 0.21 + x * 0.06) + 0.81 * cos(x * 0.095 - z * 0.06)
+      tint.multiplyScalar(1 - 0.26 * T.MathUtils.smoothstep(hollow, 0.26, 1.6))
       color.setXYZ(i, tint.r, tint.g, tint.b)
       // The hedge follows the long side of each field. Its dark base
       // fixes the row to the slope without separate shadow geometry.
@@ -170,7 +184,14 @@ export function* valeGround(group, track, software) {
         crown(x, h - 0.24, z, r, 0, false)
         shadow[i] = max(shadow[i], 0.51)
       }
-      if (d > 28 && !crops && h < 143 && rand() < (software ? 0.31 : 0.18) && hypot(x - 130, z) < 750) {
+      const hillside = spur > 24 && h > 32
+      if (
+        d > 28 &&
+        (hillside || !crops) &&
+        h < 143 &&
+        rand() < (hillside ? 0.49 : software ? 0.31 : 0.18) &&
+        hypot(x - 130, z) < 750
+      ) {
         const size = 7 + rand() * 10
         crown(x, h, z, size, floor(rand() * 4), d < 62)
         // Store the strongest canopy occlusion. Overlapping crowns must
@@ -181,6 +202,11 @@ export function* valeGround(group, track, software) {
             const r = (((dx - 0.45) ** 2 + (dz - 0.55) ** 2) * step ** 2) / (size * size)
             shadow[k] = max(shadow[k], 0.58 * max(0, 1 - 1.6 * r) ** 2)
           }
+      }
+      // Low scrub in moist hollows, below the tall oak crowns.
+      if (d > 15 && d < 65 && hollow > 0.16 && h < 74 && !crops && growth() < 0.65) {
+        crown(x, h - 0.15, z, 1.74 + 1.9 * growth(), 4, false)
+        shadow[i] = max(shadow[i], 0.39)
       }
       // Split the long rows at spatial boundaries. A single visible
       // tree used to submit every other tree across the whole valley.

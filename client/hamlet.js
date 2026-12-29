@@ -638,6 +638,7 @@ function* orchard(b, track, software, shade, houses) {
   const rng = randomSource(39060)
   const { bush, foliage, cypress } = nursery(b, track, 1422)
   const sprays = nursery(b, track, 3959)
+  const grow = randomSource(687347)
   // Small productive plots divided by narrow lanes and windbreaks.
   for (const [start, side, count] of [
     [271, -1, 5],
@@ -665,44 +666,61 @@ function* orchard(b, track, software, shade, houses) {
       const p = track.sample(s, offset)
       const f = frame([p.x, p.y, p.z], p.heading)
       const h = 4.9 + rng() * 3.9
-      shade(p, h * 0.87, 0.74)
+      shade(p, h * 0.79, 0.59)
       if (i === 0 && start !== 2600) {
         cypress(f(0, -2.5), h * 1.78)
         continue
       }
-      // The fruit trees are pruned low. A leaning bole forks below
-      // the crown, leaving daylight between uneven fruiting branches.
-      const lean = (rng() - 0.5) * 2.15
-      const age = 0.89 + 0.18 * sin(s * 1.8)
-      // Older trees have a low spreading scaffold. Others carry one
-      // raised leader, with a lateral limb starting below the fork.
-      const twist = sin(2.73 * s)
-      const fork = f(lean, h * (0.055 + 0.091 * sin(s)), 0.43 * cos(s))
-      const knee = f(lean * 0.35, -1.05, 0.4 * sin(s))
-      const bark = sin(s) > 0 ? 0xd2be95 : 0xae9977
-      b.beam(f(0, -3.5), knee, 0.28, 0.18, bark, 6, 'bark')
-      b.beam(knee, fork, 0.19, 0.135, bark, 6, 'bark')
-      for (const side of [-1, 1]) {
-        const spread = h * (0.21 + 0.078 * sin(side + s) + 0.069 * side * twist)
-        const rise = h * age * (0.19 + rng() * 0.21)
-        const z = (rng() - 0.5) * 2.45
-        const crook = sin(side * 2.3 + s)
-        const elbow = f(lean + side * spread * (0.52 + 0.21 * crook), rise * (0.53 - 0.23 * crook), z * 0.55)
-        const tip = f(lean + side * spread, rise, z)
-        const start = side * twist > 0.36 ? fork.map((v, k) => v + (knee[k] - v) * 0.57) : fork
-        b.beam(start, elbow, 0.115, 0.079, bark, 5, 'bark')
-        b.beam(elbow, tip, 0.08, 0.022, bark, 4, 'bark', MID)
-        foliage(elbow, h * 0.31, h * 0.44, variety, 2, 0.87 + 0.13 * side)
-        // Low lateral branches hang out over the alley between rows.
-        const spur = f(lean + side * spread * 1.19, rise * 0.65, z + side * 1.04)
-        b.beam(elbow, spur, 0.06, 0.016, bark, 3, 'bark', MID)
-        sprays.foliage(spur, h * 0.21, h * 0.25, 4, 2, 0.77, MID)
+      // Pollarded trees carry an old, often sideways-growing trunk
+      // with several younger shoots at separate points along the scar.
+      const lean = (rng() - 0.5) * 1.66
+      const age = 0.75 + 0.36 * grow()
+      const bark = sin(s) > 0 ? 0xfff9e5 : 0xe0e1d8
+      const axis = grow() * tau
+      const root = f(0, -2.69)
+      const knee = f(lean * 0.54, -1.09, 0.42 * sin(axis))
+      const neck = f(lean, -0.85 + h * 0.12 * grow(), 0.45 * cos(s))
+      const knot = f(lean + 0.48 * cos(axis), h * (0.06 + 0.048 * sin(s)), 0.62 * sin(axis))
+      b.beam(root, knee, 0.31, 0.22, bark, 7, 'bark')
+      b.beam(knee, neck, 0.24, 0.18, bark, 6, 'bark')
+      b.beam(neck, knot, 0.19, 0.11, bark, 6, 'bark')
+      const n = 3 + Math.floor(grow() * 2)
+      for (let j = 0; j < n; j++) {
+        const a = axis + j * 2.4 + 0.45 * grow()
+        const extent = h * (0.18 + 0.21 * grow())
+        const rise = h * age * (0.11 + grow() * 0.21)
+        const from = j === 0 ? neck : j === 2 ? knee : knot
+        const crook = a + 0.81 * sin(s + j)
+        const elbow = f(lean + extent * 0.58 * cos(crook), rise * 0.23 - 0.22, extent * 0.52 * sin(crook))
+        const tip = f(lean + extent * cos(a), rise, extent * sin(a))
+        b.beam(from, elbow, 0.135, 0.092, bark, 5, 'bark')
+        b.beam(elbow, tip, 0.094, 0.026, bark, 4, 'bark')
+        const shade = 0.67 + 0.18 * cos(a) + grow() * 0.13
+        foliage(tip, h * (0.19 + 0.11 * grow()), h * (0.21 + 0.19 * grow()), variety, 2, shade)
+        // Smaller fruiting shoots hang below the scaffold limbs.
+        const spur = f(lean + 0.86 * extent * cos(a + 0.74), rise * 0.51, extent * 1.2 * sin(a + 0.74))
+        if ((j + i) % 4 !== 1) {
+          b.beam(elbow, spur, 0.065, 0.018, bark, 3, 'bark', MID)
+          sprays.foliage(spur, h * 0.17, h * 0.21, 4, 2, 0.76, MID)
+        }
       }
-      const top = f(lean + twist * 0.72, h * age * (0.36 + 0.085 * twist), 0.67 * sin(s))
-      b.beam(fork, top, 0.098, 0.028, bark, 4, 'bark')
-      foliage(top, h * 0.31, h * age * 0.38, variety, 3, 1.04)
-      // A shaded tussock hides the change in slope at the root flare.
-      sprays.foliage(f(0, -1.99), 1.38, 1.21, 11, 2, 0.44, MID)
+      const top = f(lean + 0.7 * sin(s), h * age * 0.32, 0.68 * sin(axis))
+      b.beam(knot, top, 0.108, 0.032, bark, 4, 'bark')
+      foliage(top, h * 0.31, h * age * 0.38, variety, 3, 0.93)
+      // Gaps between trees admit light to clumps of flowering grasses.
+      for (let k = 0; k < (software ? 4 : 8); k++) {
+        const a = axis + 2.4 * k
+        const base = f(cos(a) * grow() * 2.95, -1.95, sin(a) * grow() * 3.29)
+        sprays.foliage(
+          base,
+          1.22 + grow(),
+          0.8 + 1.27 * grow(),
+          k % 3 ? 11 : 13,
+          2,
+          0.23 + 0.29 * grow(),
+          MID
+        )
+      }
       if (i % 3 === 0) bush(f(1, -2, 2), 1.7, 2.2, rng() < 0.82 ? 1 : 5)
     }
   }
