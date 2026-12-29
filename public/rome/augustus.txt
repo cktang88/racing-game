@@ -1,0 +1,10 @@
+Augustus of Prima Porta, Vatican Museums
+Public-domain photographic source, Giacomo Brogi (1822–1881), catalogue 4123
+https://commons.wikimedia.org/wiki/File:Brogi,_Giacomo_(1822-1881)_-_n._4123_-_Roma_-_Vaticano_-_Cesare_Augusto_-_Statua_in_marmo.jpg
+
+The figure is an original high relief derived from the 570 × 730 photograph.
+The mesh uses the photographed outline and tonal detail, a hand-shaped depth
+profile and a simplified reverse. It is an artistic interpretation of a single
+view. The plinth and dedication are fictional.
+
+Run python3 scripts/bake-augustus.py /path/to/the-original.jpg to rebuild.
