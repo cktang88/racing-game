@@ -38,3 +38,16 @@ Run `node scripts/course-film.mjs vale 927 2190 2522 3810` and compare with `OUT
 [2483190-02]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2483190/383ace7815eaa8f8f5128a58fd8ca7df911d3e14/ss_383ace7815eaa8f8f5128a58fd8ca7df911d3e14.1920x1080.jpg?t=1797379308
 [1815780-05]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1815780/f735058b6ef51246f03c8518a46fe5ce06f6e60d/ss_f735058b6ef51246f03c8518a46fe5ce06f6e60d.1920x1080.jpg?t=1797347796
 [2440510-05]: https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2440510/ss_8d19968033a24877a0b8a97a28f9a243eac1a848.1920x1080.jpg?t=1747073895
+
+## Bellfort recheck at b6a6318
+
+I compared the 12 stills from the [initial chase film](racing/bellfort.mp4) with revised driver views at four stations and the new [circuit plate](../public/circuits/vale.webp) (image blob `04ffa37`). The film records the earlier state. The four revised views aren't a full motion test.
+
+| Station | What changed | Remaining issue |
+| --- | --- | --- |
+| 999 m | The new pointed surrounds separate the tower openings from the wall. Both chains sit on stone sockets. In the three-car plate, the lighter road makes the shadow under the rear bumper easy to follow. | On the chase frame, pale trim repeats at exactly the same brightness along the turret. Darken the underside of the sills before adding more carvings. |
+| 2,192 m | The four sails read against the sky. Both yellow markers now sit clear of the printed flags. Timber rails, hedge and ochre shoulder make the change of district conspicuous. | A pale bank of haze behind the mill obscures the middle ridge. Recheck this angle with the latest sky adjustment. |
+| 2,557 m | The red diamond and pale cloth distinguish the cart from the asphalt. Orchard trunks and narrow cypresses break the old mass of equal-height foliage. | Vertical seams remain visible in several tree crowns on the right. Vary the orientation and edge shading of the intersecting foliage cards. |
+| 3,842 m | A separate matched reshoot with sky shader source blob `1af6646` confirms the modern hillside apartments are gone. The red cart panel stays separate from the left rail. | The brightest plaster façade still has evenly lit, repeated shutters. A narrow cast shadow below each shutter and eave would establish depth. |
+
+The strongest gains are visibility of the moving hazard and the change of scenery between the mill and market. The remaining lighting and foliage artifacts are still visible at 640 × 360.
