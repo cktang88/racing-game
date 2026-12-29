@@ -716,30 +716,32 @@ function* pavilion(parent, track, station, side, index, materials) {
   return { gallery, box, fans, house }
 }
 
+// The 12.46 m canopies need a clear bay behind the rails. Keep the
+// front rows between the grid flags and clear of the Via market stalls.
 const stands = {
   vale: [
-    [36, 1],
+    [43, 1],
     [4000, -1]
   ],
   spire: [
-    [37, -1],
-    [3770, 1]
+    [45, -1],
+    [3765, 1]
   ],
   delta: [
-    [3400, 1],
-    [5520, -1]
+    [3418, 1],
+    [5544, -1]
   ],
   lido: [
     [24.5, -1],
-    [-32, -1]
+    [-35, -1]
   ],
   caldera: [
-    [12, -1],
-    [50, 1]
+    [65, -1],
+    [43, 1]
   ],
   nami: [
-    [19, -1],
-    [-32, 1]
+    [40, -1],
+    [-35, 1]
   ]
 }
 

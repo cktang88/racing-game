@@ -36,8 +36,11 @@ test('galleries keep spectators off the road and animate only in view', t => {
       const crowd = stand.getObjectByName('Cheering section')
       const bounds = crowd.geometry.boundingBox
       // Project each road edge into the gallery's local frame. The road is
-      // nearest the front rail, which runs on the local x axis.
-      for (let s = -60; s < 80; s += 0.5) {
+      // nearest the front rail, which runs on the local x axis. Sample
+      // around the *actual* stand, including those far from the grid.
+      const station = Number(stand.name.split(' ').at(-1))
+      assert.ok(Number.isFinite(station))
+      for (let s = station - 60; s < station + 80; s += 0.5) {
         for (const side of [-1, 1]) {
           const p = track.sample(s, side * track.edge(s, side))
           const q = stand.worldToLocal(new T.Vector3(p.x, p.y, p.z))
