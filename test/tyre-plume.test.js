@@ -136,7 +136,17 @@ test('loose materials follow painted road transitions, shoulders, routes and the
   assert.equal(at('vale', 622, 2.4, true), 'mud')
   assert.equal(at('vale', 3620, 7.25, true), null)
   assert.equal(at('caldera', 1900, 5, true), 'sand')
+  assert.equal(at('caldera', 1900), 'hardpan')
+  assert.equal(at('spire', 3200), 'hardpan')
+  assert.equal(at('spire', 3200, 0, false, 3), null)
   assert.equal(at('nami', 912, 0, true), null)
+  for (const lap of [0, TRACKS.lido.length]) {
+    assert.equal(at('lido', lap + 713.9), null)
+    assert.equal(at('lido', lap + 714), 'beach')
+    assert.equal(at('lido', lap + 724, -8, true), 'beach')
+    assert.equal(at('lido', lap + 857.9), 'beach')
+    assert.equal(at('lido', lap + 858), null)
+  }
 })
 
 test('the logging road and Fir Hollow have grit, distinct tyre beds and no slab joints', () => {

@@ -80,8 +80,10 @@ function vapour() {
 // Physical contact and visual material are independent. Spire's mine
 // and the Circus sand run under every driver, including the trail class.
 export function looseSurface(car, road = trackFor(car.track)) {
+  if (road.id === 'nami') return null
+  const bed = surfaceAt(road, car.s, car.route)
+  if (bed === 'beach') return 'beach'
   if (road.id === 'spire') {
-    const bed = surfaceAt(road, car.s, car.route)
     if (bed === 'forest') {
       const s = road.local(car.s)
       const cut = road.cuts[car.route - 1]
@@ -89,7 +91,7 @@ export function looseSurface(car, road = trackFor(car.track)) {
     }
     if (bed === 'gravel' && !car.muddy) return 'gravel'
   }
-  if (car.route || road.id === 'nami') return null
+  if (car.route) return null
   if (car.muddy) {
     // The right apron under Bellfort's stained glass is polished stone.
     if (road.id === 'vale') {
@@ -101,7 +103,8 @@ export function looseSurface(car, road = trackFor(car.track)) {
     return 'mud'
   }
   if (onGravel(road, car.s, car.route)) return 'shale'
-  if ((road.id === 'delta' || road.id === 'vale') && surfaceAt(road, car.s, 0) === 'arena') return 'arena'
+  if (bed === 'hardpan') return 'hardpan'
+  if (bed === 'arena') return 'arena'
   return null
 }
 
@@ -134,6 +137,8 @@ function material(core, sunlit, density, life, lift, spread, throwOut) {
 }
 const smoke = material(0x708293, 0xd4e4f2, 0, 0.34, 2.16, 1.42, 2.42)
 const materials = {
+  beach: material(0xb28454, 0xffedbf, 0.68, 0.54, 2.02, 2.07, 4.2),
+  hardpan: material(0x96634c, 0xdfbe93, 0.27, 0.39, 1.38, 1.35, 1.78),
   sand: material(0xc48851, 0xffdea0, 0.82, 0.57, 2.95, 2.14, 3.35),
   arena: material(0xb58656, 0xf3d19e, 0.52, 0.45, 2.17, 1.63, 2.38),
   shale: material(0xa27454, 0xecc299, 0.74, 0.53, 2.63, 2.04, 3.06),

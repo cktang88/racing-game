@@ -133,7 +133,8 @@ export function tireEffects(scene) {
   function tick(c, model, dt, calm) {
     if (!model.visible) return
     contacts.tick(c, model, dt, calm)
-    marks.tick(c, model)
+    const loose = looseSurface(c)
+    if (!loose && c.track !== 'nami') marks.tick(c, model)
     if (c.air) shadows.tick(c)
     if (!(c.hit > 0)) hitCars.delete(c.id)
     else if (!hitCars.has(c.id)) {
@@ -145,7 +146,6 @@ export function tireEffects(scene) {
         flashes.emit(point, speed, i % 2 ? '#ff8636' : '#fff2c4', 0.35 + Math.random() * 0.5, 0.45)
       }
     }
-    const loose = looseSurface(c)
     if (c.air || c.v < 9 || c.lift > 0 || !(loose || c.drifting || c.braking || c.crash)) return
     const tyres = rearRubber(c.chassis)
     const charge =
