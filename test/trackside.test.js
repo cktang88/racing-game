@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
+import { audience } from '../client/spectator-poses.js'
 import { addFans } from '../client/trackside.js'
 
 test('galleries keep spectators off the road and animate only in view', t => {
@@ -67,4 +68,25 @@ test('galleries keep spectators off the road and animate only in view', t => {
       assert.equal(stand.visible, false)
     }
   }
+})
+
+test('small groups leave room for the stairs, paired conversations and viewing the race', () => {
+  let seed = 17032
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (const side of [-1, 1])
+    for (const front of [true, false])
+      for (let i = 0; i < 96; i++) {
+        const period = i % 2 === 1
+        const row = audience(rand, side, front, period)
+        const gaps = row.slice(1).map(({ x }, j) => x - row[j].x)
+        assert.ok(Math.min(...gaps) > 0.48 && Math.max(...gaps) > 1)
+        assert.ok(
+          row.every(p => Math.abs(p.x) < 5 && p.z < (front ? -0.33 : -1.47) && p.z > (front ? -1.2 : -2.5))
+        )
+        const neighbours = row.filter(p => p.pose === 'talk')
+        assert.equal(neighbours.length, 2)
+        assert.ok(neighbours[0].gaze > 1 && neighbours[1].gaze < -1)
+        assert.ok(row.every(p => p.pose === 'talk' || p.gaze * side > 0))
+        if (period) assert.ok(row.every(p => p.pose !== 'phone'))
+      }
 })

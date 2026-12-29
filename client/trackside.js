@@ -1,6 +1,8 @@
+import { stands } from './gallery-sites.js'
 import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
 import * as T from 'three'
+import { audience } from './spectator-poses.js'
 import { raceColours } from './festival.js'
 import { prints, uv, panel } from './trackside-print.js'
 
@@ -123,20 +125,20 @@ const skin = [0xf3c59f, 0x915035, 0xdf9d70, 0xffd8b7, 0x714332, 0xc17b59]
 const hair = [0x251b1e, 0x38232a, 0xb17137, 0x131421, 0xe9bf75, 0x69291c, 0x766350]
 const jeans = [0x162639, 0x302535, 0x315471, 0x574e46]
 
-function spectator(mesh, rand, x, floor, z, night, team, prop, role, side, front, previous) {
+function spectator(mesh, rand, seat, floor, night, team, front, previous) {
+  const { x, z, pose, turn, gaze: headTurn } = seat
+  const prop = pose === 'flag'
   const { face, strip, vertex, tube } = mesh
   const pick = list => list[Math.floor(rand() * list.length)]
   const small = rand() < 0.44
   const tall = (small ? 0.893 : 0.95) + rand() * 0.129
   const wide = (small ? 0.826 : 0.943) + rand() * 0.164
-  const turn = side * (rand() * 0.842 - 0.13),
-    c = cos(turn),
+  const c = cos(turn),
     s = sin(turn)
-  const headTurn = turn - 0.225 + rand() * 0.45
-  const filming = !prop && role === 0,
-    clapping = !prop && role === 1,
-    resting = !prop && role === 2
-  const printed = rand() > 0.3
+  const filming = pose === 'phone',
+    clapping = pose === 'clap',
+    resting = pose === 'lean' || pose === 'talk' || pose === 'watch'
+  const printed = rand() > 0.72
   const shirt = pick(team),
     pants = pick(jeans),
     faceTone = pick(skin),
@@ -672,38 +674,26 @@ function* pavilion(parent, track, station, side, index, materials) {
   yield
   roof(frame, lights, base, night, desert, team)
   yield
-  let seed = 17182 + Math.round((station + 34) * 647)
+  let seed = 17182 + Math.round((station + 52) * 647)
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const period = track.id === 'delta' || track.id === 'vale'
+  const colors = [
+    ...team,
+    0xe0d1b3,
+    0x9b9e93,
+    0x1f2436,
+    0x915434,
+    0x394c5e,
+    night ? 0x9ab2de : 0x244660,
+    desert ? 0x874430 : 0xb45641
+  ]
   for (let j = 0; j < 2; j++) {
-    const count = 12 - j
+    const row = audience(rand, side, j === 0, period)
     const previous = {}
-    crowd.tint((night ? 1.4 : 1) * (0.98 - j * 0.18))
-    for (let i = 0; i < count; i++) {
+    crowd.tint(0.82 - j * 0.22)
+    for (const [i, seat] of row.entries()) {
       if (i && i % 3 === 0) yield
-      const x = (i - (count - 1) / 2) * 0.849 + 0.097 * (rand() - 0.5)
-      const z = -0.66 - j * 1.258 + 0.27 * (rand() - 0.5)
-      const colors = [
-        ...team,
-        team[1 - j],
-        white,
-        0xf7e1b3,
-        night ? 0x98acff : 0x2b679a,
-        desert ? 0x8f3421 : 0x243047
-      ]
-      spectator(
-        crowd,
-        rand,
-        x,
-        base + j * 0.61,
-        z,
-        night,
-        colors,
-        (i * 5 + j + index) % 7 < 2,
-        (3 * i + index + j) % 7,
-        side,
-        j === 0,
-        previous
-      )
+      spectator(crowd, rand, seat, base + j * 0.61, night, colors, j === 0, previous)
     }
   }
   yield
@@ -714,35 +704,6 @@ function* pavilion(parent, track, station, side, index, materials) {
   gallery.updateMatrixWorld(true)
   const box = new T.Box3().setFromObject(gallery).expandByScalar(0.33)
   return { gallery, box, fans, house }
-}
-
-// The 12.46 m canopies need a clear bay behind the rails. Keep the
-// front rows between the grid flags and clear of the Via market stalls.
-const stands = {
-  vale: [
-    [43, 1],
-    [4000, -1]
-  ],
-  spire: [
-    [45, -1],
-    [3765, 1]
-  ],
-  delta: [
-    [3418, 1],
-    [5544, -1]
-  ],
-  lido: [
-    [24.5, -1],
-    [-35, -1]
-  ],
-  caldera: [
-    [65, -1],
-    [43, 1]
-  ],
-  nami: [
-    [40, -1],
-    [-35, 1]
-  ]
 }
 
 export function addFans(group, track) {
