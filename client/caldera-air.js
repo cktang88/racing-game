@@ -1,11 +1,10 @@
 import { coolingBank } from './caldera-quench.js'
 import { cuttingHead } from './caldera-reclaimer.js'
-import * as T from 'three'
+import { cloudSheet } from './caldera-clouds.js'
 import { randomSource } from './caldera-materials.js'
 
 const { sin, cos, min, max } = Math
 const alpha = x => min(1, max(0, x))
-const capacity = 288
 
 // A continuous wind blows west to east. Use a few layers at different
 // depths for parallax. Keep the racing line and the split signs visible.
@@ -52,63 +51,7 @@ export function basinAir(group, track, frame, ground, material) {
     const p = track.sample(s, x)
     sources.push({ x: p.x, y: ground(p.x, p.z), z: p.z, phase: random(), size: random() * 0.42 + 0.81 })
   }
-  const geometry = new T.BufferGeometry()
-  const dynamic = (name, size) => {
-    const attr = new T.BufferAttribute(new Float32Array(capacity * 4 * size), size)
-    attr.setUsage(T.DynamicDrawUsage)
-    geometry.setAttribute(name, attr)
-    return attr
-  }
-  const positions = dynamic('position', 3),
-    colors = dynamic('color', 4)
-  const uv = dynamic('uv', 2),
-    indices = new Uint16Array(capacity * 6)
-  for (let i = 0; i < capacity; i++) {
-    const k = 4 * i
-    indices.set([k, k + 1, k + 2, k, k + 2, k + 3], i * 6)
-  }
-  geometry.setIndex(new T.BufferAttribute(indices, 1))
-  geometry.setDrawRange(0, 0)
-  const mesh = new T.Mesh(geometry, material)
-  mesh.name = 'Caldera · wind'
-  mesh.frustumCulled = false
-  group.add(mesh)
-  let cursor, eye, rightX, rightY, rightZ, upX, upY, upZ
-  function distance(x, z) {
-    const dx = x - eye.x,
-      dz = z - eye.z
-    return dx * dx + dz * dz
-  }
-  function puff(variant, x, y, z, width, height, roll, r, g, b, a) {
-    if (cursor === capacity || a <= 0.002) return
-    const dx = eye.x - x,
-      dy = eye.y - y,
-      dz = eye.z - z
-    const range = dx * dx + dy * dy + dz * dz
-    const fade = a * alpha((range - 22) * 0.004)
-    if (fade < 0.001) return
-    const c = cos(roll),
-      s = sin(roll)
-    const ux = width * (rightX * c + upX * s),
-      uy = width * (rightY * c + upY * s),
-      uz = width * (rightZ * c + upZ * s)
-    const vx = height * (upX * c - rightX * s),
-      vy = height * (upY * c - rightY * s),
-      vz = height * (upZ * c - rightZ * s)
-    const k = cursor++ * 4
-    // A puff keeps its shape when another source enters or leaves range.
-    const u = (variant % 2) * 0.5,
-      v = ((variant >> 1) % 2) * 0.5
-    uv.setXY(k, u, v)
-    uv.setXY(k + 1, u + 0.5, v)
-    uv.setXY(k + 2, u + 0.5, v + 0.5)
-    uv.setXY(k + 3, u, v + 0.5)
-    positions.setXYZ(k, x - ux - vx, y - uy - vy, z - uz - vz)
-    positions.setXYZ(k + 1, x + ux - vx, y + uy - vy, z + uz - vz)
-    positions.setXYZ(k + 2, x + ux + vx, y + uy + vy, z + uz + vz)
-    positions.setXYZ(k + 3, x - ux + vx, y - uy + vy, z - uz + vz)
-    for (let i = k; i < k + 4; i++) colors.setXYZW(i, r, g, b, fade)
-  }
+  const { begin, distance, puff, finish } = cloudSheet(group, 'Caldera · wind', 288, material)
   function stack(source, scale, t) {
     const opacity = alpha(1.42 - distance(source[0], source[2]) / 89000)
     if (!opacity) return
@@ -311,19 +254,7 @@ export function basinAir(group, track, frame, ground, material) {
     }
   }
   return function animate(t, camera, scale = 1) {
-    if (!camera) {
-      mesh.visible = false
-      return
-    }
-    eye = camera.position
-    const e = camera.matrixWorld.elements
-    rightX = e[0]
-    rightY = e[1]
-    rightZ = e[2]
-    upX = e[4]
-    upY = e[5]
-    upZ = e[6]
-    cursor = 0
+    if (!begin(camera)) return
     const light = scale < 0.8
     dustDevil(t, light)
     stack(high, 1, t)
@@ -346,12 +277,6 @@ export function basinAir(group, track, frame, ground, material) {
         puff(i, x, emitter.y + 0.61 + h * 0.41, z, h * 3.5, h, 0.11 * sin(i + t), 0.96, 0.52, 0.21, a)
       }
     }
-    mesh.visible = cursor > 0
-    geometry.setDrawRange(0, cursor * 6)
-    if (cursor) {
-      positions.needsUpdate = true
-      colors.needsUpdate = true
-      uv.needsUpdate = true
-    }
+    finish()
   }
 }
