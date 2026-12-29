@@ -483,6 +483,14 @@ function displays() {
   draw({ rough: false })
   if (document.querySelector('.rh-rough,.rh-surface')) errors.push('stale surface penalty')
   if (value('status') !== 'Impact') errors.push('impact')
+  hud.action({ type: 'impact', source: 'rail', side: -1, strength: 0.8, time: race.time })
+  draw({ crash: 0.3, drifting: false })
+  if (!document.querySelector('[data-wall=left]') || value('status') !== 'Wall · speed loss')
+    errors.push('hard strike missing between snapshots')
+  race.time += 0.6
+  draw({ crash: 0 })
+  race.time -= 0.6
+  if (document.querySelector('[data-wall]')) errors.push('stale strike')
   draw({ crash: 0, item: 'bolt' })
   if (!document.querySelector('#touch[data-loaded]')) errors.push('pickup loaded')
   hud.message('')

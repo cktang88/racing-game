@@ -458,6 +458,7 @@ function soundEvent(event) {
     world.impact(event, car, mine)
     if (mine) {
       audio.impact(event)
+      if (focus === me && event.source === 'rail' && event.type === 'impact') hud.action(event)
       if (focus === me) pad.rumble(event.strength ?? 0.22, event.type === 'impact' ? 150 : 55)
     } else if (
       Math.abs(ds) < 48 &&

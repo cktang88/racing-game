@@ -122,14 +122,17 @@ test('slide sparks trail both rear tyres and the trike centre without a distant 
         if (tyres.x.length === 2) assert.equal(Math.sign(p.x), i % 2 ? 1 : -1)
         const tint = new T.Color()
         sparks.getColorAt(i, tint)
-        if (charge < 1) assert.equal(tint.r > tint.b, charge > 0.5)
+        if (charge < 1) {
+          assert.ok(tint.b > tint.r && tint.b > tint.g)
+          assert.equal(tint.r > tint.g, charge > 0.5)
+        }
       }
       fx.reset()
     }
   }
 })
 
-test('the same slide heats from ice through amber to a denser spectral fan at every refresh rate', t => {
+test('the same slide heats from ice through violet to a denser spectral fan at every refresh rate', t => {
   let seed = 71809
   t.mock.method(Math, 'random', () => (seed = (seed * 16807) % 2147483647) / 2147483647)
   const counts = []
@@ -152,7 +155,7 @@ test('the same slide heats from ice through amber to a denser spectral fan at ev
         }
       }
       if (charge === 1) assert.equal(channels.size, 3)
-      else assert.deepEqual([...channels], charge < 0.5 ? [2] : [0])
+      else assert.deepEqual([...channels], [2])
       samples.push(sparks.count)
       fx.render(0.35, camera)
       assert.equal(sparks.count, 0)
@@ -214,6 +217,10 @@ test('reduced motion, unbanked, dirty and interrupted slides do not light the ty
     { calm: true },
     { drifting: false },
     { driftTime: 0.27 },
+    { grind: 1, v: 0 },
+    { railTime: 0.24 },
+    { x: 8 },
+    { hit: 0.5 },
     { air: 0.2 },
     { muddy: true },
     {}
@@ -232,6 +239,24 @@ test('reduced motion, unbanked, dirty and interrupted slides do not light the ty
     fx.render(1 / 30, camera)
     assert.equal(sparks.visible, !Object.keys(overrides).length)
     fx.reset()
+  }
+})
+
+test('a rail strike cuts off the drift fan and leaves only short hot fragments on the struck side', () => {
+  const { fx, car, model, camera, sparks, contact, frame } = rig()
+  fx.drift(car, model, 1 / 30, rearRubber('coupe'), 1)
+  fx.render(1 / 30, camera)
+  assert.ok(sparks.count > 0)
+  fx.impact(contact, car)
+  frame()
+  assert.ok(sparks.count > 0)
+  const color = new T.Color(), transform = new T.Matrix4()
+  for (let i = 0; i < sparks.count; i++) {
+    sparks.getColorAt(i, color)
+    sparks.getMatrixAt(i, transform)
+    assert.ok(color.r > color.g * 5 && color.g > color.b)
+    assert.ok(transform.elements[12] > model.position.x)
+    assert.ok(new T.Vector3().setFromMatrixColumn(transform, 1).length() < 0.32)
   }
 })
 

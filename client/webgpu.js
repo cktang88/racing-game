@@ -400,6 +400,14 @@ export async function createGPU(canvas) {
         mat.colorNode = materialColor.mul(vec4(scatter.add(1), 1))
       }
     }
+    if (mat.name === 'Hot metal' && !mat.outputNode) {
+      // Match spark-light.js. Bypass the normal RGB texture tint since
+      // the two channels encode the filament and the bead separately.
+      mat.colorNode = vec4(1)
+      const light = texture(mat.map)
+      const peak = output.r.max(output.g).max(output.b)
+      mat.outputNode = vec4(output.rgb.mul(light.r).add(peak.mul(0.22).mul(light.g)), 1)
+    }
     if (mat?.name === 'Telegraph wire' && !mat.opacityNode) {
       // The integrated tent matches the WebGL fragment in overhead.js.
       const rise = uv().x

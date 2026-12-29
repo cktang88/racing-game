@@ -1,3 +1,4 @@
+import { sparkLight } from './spark-light.js'
 import * as T from 'three'
 import { uploadPrefix } from './wet-buffer.js'
 
@@ -18,49 +19,22 @@ const palettes = {
 const interference = [
   0xffac19, 0xff3419, 0xff1776, 0x9b32ff, 0x263cff, 0x08dbff, 0x11fc79, 0xffd330, 0xffac19
 ].map(hex => new T.Color(hex))
-const ice = new T.Color(0x24bdff),
-  gold = new T.Color(0xff9321)
+const ice = new T.Color(0x009cff),
+  violet = new T.Color(0x9835ff)
 function iridescence(out, shift) {
   const u = (shift - Math.floor(shift)) * (interference.length - 1)
   const i = Math.floor(u)
   return out.lerpColors(interference[i], interference[i + 1], u - i)
 }
 
-// Neutral white heads preserve the spectrum of a charged slide. Apply
-// the copper tint of impact debris in the particle colour instead.
-function sparkMap() {
-  const canvas = new Uint8Array(16 * 64 * 4)
-  for (let y = 0; y < 64; y++) {
-    const t = y / 63
-    const falloff = Math.min(1, (1 - t) * 8)
-    for (let x = 0; x < 16; x++) {
-      const i = (y * 16 + x) * 4
-      const d = Math.abs(x - 7.5) / (2 + 5 * t)
-      canvas[i] = 255
-      canvas[i + 1] = 255
-      canvas[i + 2] = 255
-      canvas[i + 3] = Math.round(255 * Math.exp(-3 * d * d) * t * falloff)
-    }
-  }
-  const map = new T.DataTexture(canvas, 16, 64)
-  map.magFilter = map.minFilter = T.LinearFilter
-  map.needsUpdate = true
-  return map
-}
-
 // Each pool is one instanced draw, regardless of the number of contacts.
 // The simulation switches to world coordinates at the instant of ejection.
 function particlePool(scene, count, hot) {
-  const material = hot
-    ? new T.MeshBasicMaterial({
-        map: sparkMap(),
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        toneMapped: false
-      })
-    : new T.MeshLambertMaterial()
-  const mesh = new T.InstancedMesh(hot ? new T.PlaneGeometry() : new T.OctahedronGeometry(), material, count)
+  const material = hot ? sparkLight() : new T.MeshLambertMaterial()
+  // The bead stays at the simulated point. Exposure extends backwards
+  // along its screen velocity, so a newborn streak cannot pierce a tyre.
+  const geometry = hot ? new T.PlaneGeometry().translate(0, -0.368, 0) : new T.OctahedronGeometry()
+  const mesh = new T.InstancedMesh(geometry, material, count)
   mesh.name = hot ? 'Contact sparks' : 'Bodywork fragments'
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.setColorAt(0, new T.Color())
@@ -91,7 +65,8 @@ function particlePool(scene, count, hot) {
     trail = false,
     spectrum = 0,
     shift,
-    offset
+    offset,
+    driver
   ) {
     const f = pool[head]
     head = (head + 1) % count
@@ -103,6 +78,7 @@ function particlePool(scene, count, hot) {
     f.color.set(color)
     f.spectrum = spectrum
     f.shift = shift
+    f.driver = driver
     f.size = size
     f.phase = Math.random() * 6.28
     f.spin = signed() * 33
@@ -151,7 +127,9 @@ function particlePool(scene, count, hot) {
       if (hot) {
         // The camera is tracking the car. Project motion relative to that
         // car onto the view plane, including the depth component in a turn.
-        eye.subVectors(camera.position, p).normalize()
+        eye.subVectors(camera.position, p)
+        const distance = eye.length()
+        eye.multiplyScalar(1 / (distance || 1))
         tangent.subVectors(v, f.carrier)
         tangent.addScaledVector(eye, -tangent.dot(eye))
         const speed = tangent.length()
@@ -164,23 +142,23 @@ function particlePool(scene, count, hot) {
           const phase = f.shift + (1 - ratio) * 0.37 + (0.13 * eye.dot(v)) / (v.length() || 1)
           color.lerp(iridescence(glint, phase), f.spectrum)
         }
-        let length = clamp(speed * 0.028, f.size * 2, 0.72)
-        let gain = 2.6
-        if (f.shift != null) {
-          // A tumbling fleck briefly catches the light. Mix short hot
-          // filings through the long, cooler streaks with no extra draw.
-          const flash = Math.max(0, Math.cos(f.phase + (f.life - f.remaining) * f.spin * 1.6)) ** 8
-          const fleck = f.phase < 1.85
-          length = fleck
-            ? f.size * (1.45 + flash)
-            : clamp(speed * 0.041, f.size * 3.4, 0.93 + f.spectrum * 0.35)
-          gain = (fleck ? 3.6 + 6 * flash : 3.1 + 0.75 * flash) + 0.65 * f.spectrum
-          if (fleck) color.addScalar(0.145 * flash)
-        }
-        across.multiplyScalar(f.size * (0.45 + 0.55 * ratio))
+        // Hot grit comes off in a mixture of short-lived filings and
+        // heavier slivers. Shorten exposure as each sliver cools. A
+        // minimum angular width keeps far sparks from blinking in and out.
+        const fleck = f.phase < 2.24
+        const flash = Math.max(0, Math.cos(f.phase + (f.life - f.remaining) * f.spin * 1.6)) ** 8
+        const sliver = f.shift != null && f.phase > 4.8
+        const shutter = (sliver ? 0.06 : 0.009 + 0.017 * (f.phase / 4.8) ** 2) * (0.62 + 0.38 * ratio)
+        const length = fleck
+          ? f.size * (0.92 + flash * 0.62)
+          : clamp(speed * shutter, f.size * 1.36, f.shift == null ? 0.31 : 0.72 + 0.17 * f.spectrum)
+        const width = f.size * (0.5 + 0.5 * ratio) * (sliver ? 0.74 : 1)
+        const resolved = Math.max(width, Math.min(0.105, 0.009 * distance))
+        const gain = ((fleck ? 6 + 8 * flash : 4.8 + flash) * width) / resolved
+        across.multiplyScalar(resolved)
         tangent.multiplyScalar(length)
         matrix.makeBasis(across, tangent, eye).setPosition(p)
-        color.multiplyScalar(gain * Math.min(1, 2 * ratio))
+        color.multiplyScalar(gain * Math.min(1, 1.7 * ratio) * (0.62 + 0.38 * ratio))
         mesh.setMatrixAt(mesh.count, matrix)
       } else {
         const angle = f.phase + (f.life - f.remaining) * f.spin
@@ -201,7 +179,10 @@ function particlePool(scene, count, hot) {
     mesh.count = head = 0
     mesh.visible = false
   }
-  return { eject, draw, reset }
+  function quench(id) {
+    for (const f of pool) if (f.life > 0 && f.driver === id) f.life = 0
+  }
+  return { eject, draw, reset, quench }
 }
 
 export function impactParticles(scene, flashes, mist) {
@@ -260,9 +241,10 @@ export function impactParticles(scene, flashes, mist) {
       const sign = side || (i % 2 ? 1 : -1)
       // Throw a second fan along the trailing sill where it stays visible
       // from the chase camera even with a high wing or a wide rear axle.
-      const along = grind && i % 2 === 0
-        ? 1.48 + signed() * 0.35
-        : (end ? -end * (side ? 1.68 : 2.12) : 0) + signed() * (end ? 0.18 : 0.58)
+      const along =
+        grind && i % 2 === 0
+          ? 1.48 + signed() * 0.35
+          : (end ? -end * (side ? 1.68 : 2.12) : 0) + signed() * (end ? 0.18 : 0.58)
       const x = sign * (source === 'rail' ? 1.17 : side ? 1.04 : 0.53 + Math.random() * 0.38)
       point
         .set(x, height + signed() * 0.14, along)
@@ -271,13 +253,22 @@ export function impactParticles(scene, flashes, mist) {
 
       // Rail grit sprays back into the lane. A frontal hit throws pieces
       // around both sides of the bonnet with a wider cone at high energy.
-      const lateral = (source === 'rail' ? -sign : sign) * (0.5 + Math.random() * (2 + 7 * energy))
-      const drift = hot ? 0.45 + 0.47 * Math.random() : 0.18 + 0.68 * Math.random()
+      const lateral = grind
+        ? -sign * (0.1 + Math.random() * 4.1)
+        : (source === 'rail' ? -sign : sign) * (0.5 + Math.random() * (2 + 7 * energy))
+      const drift = grind
+        ? 0.42 + 0.39 * Math.random()
+        : hot
+          ? 0.45 + 0.47 * Math.random()
+          : 0.18 + 0.68 * Math.random()
       velocity
         .copy(carrier)
         .multiplyScalar(drift)
         .addScaledVector(right, lateral)
-        .addScaledVector(normal, Math.random() * (1.3 + 5.1 * energy) - 0.25)
+        .addScaledVector(
+          normal,
+          grind ? Math.random() ** 2 * 6.65 - 1.17 : Math.random() * (1.3 + 5.1 * energy) - 0.25
+        )
       if (hot) {
         const width = (0.018 + Math.random() * 0.04) * (0.8 + 0.5 * energy)
         sparks.eject(
@@ -286,12 +277,12 @@ export function impactParticles(scene, flashes, mist) {
           carrier,
           normal,
           base,
-          grind ? width * 1.85 : width,
+          grind ? 0.064 + width * 0.5 : width * 1.35,
           (grind ? 0.18 : 0.13) + Math.random() * 0.2,
-          i % 5 === 0 ? 0xff8532 : 0xffcc88,
+          i % 3 === 0 ? 0xff2303 : 0xff640b,
           rubbing
         )
-        if (i === 0) flashes.emit(point, velocity, '#ffb042', 0.24 + energy * 0.31, 0.11)
+        if (i === 0) flashes.emit(point, velocity, '#ff390a', grind ? 0.46 : 0.24 + energy * 0.31, 0.086)
       } else if (i < light + debris) {
         const paint = source === 'car' && i % 3 === 0 ? c.color : palette[i % palette.length]
         const size = (0.025 + Math.random() * 0.09) * (0.68 + energy * 0.6)
@@ -310,18 +301,21 @@ export function impactParticles(scene, flashes, mist) {
 
   const heatTint = new T.Color(),
     halo = new T.Color(),
-    glowOrigin = new T.Vector3()
+    glowOrigin = new T.Vector3(),
+    roadPlane = new T.Quaternion(),
+    roadBasis = new T.Matrix4()
   // The burst fraction also drives the HUD. Light the tyres at the first
-  // spendable charge, turn amber midway through and split the spectrum
+  // spendable charge, turn violet midway through and split the spectrum
   // just before the bar fills. Keep the slide in the contact spark batch.
   function drift(c, model, dt, tyres, charge) {
     const gap = Math.abs(model.userData.gap ?? 0)
     if (gap > 26 || !(charge > 0 && dt > 0)) return
     frame(c, model)
     const local = gap < 0.1
+    if (local) roadPlane.setFromRotationMatrix(roadBasis.makeBasis(right, forward, normal))
     const heat = T.MathUtils.smoothstep(charge, 0.24, 1)
     const spectrum = T.MathUtils.smoothstep(charge, 0.73, 0.94)
-    const rate = (63 + 94 * heat + 92 * spectrum) * (local ? 1 : 0.135)
+    const rate = (89 + 96 * heat + 100 * spectrum) * (local ? 1 : 0.135)
     let state = spray.get(c.id)
     if (!state) {
       state = { fraction: 0, phase: 0, glow: 0, fan: 0 }
@@ -332,7 +326,7 @@ export function impactParticles(scene, flashes, mist) {
     const count = Math.floor(total + 1e-9)
     state.fraction = total - count
     state.phase = (state.phase + step * 0.58) % 1
-    heatTint.copy(ice).lerp(gold, T.MathUtils.smoothstep(charge, 0.43, 0.61))
+    heatTint.copy(ice).lerp(violet, T.MathUtils.smoothstep(charge, 0.43, 0.61))
     for (let i = 0; i < count; i++) {
       // Place a spark at its actual birth time, not at the frame edge.
       // The golden ratio separates successive filings across the fan
@@ -352,30 +346,33 @@ export function impactParticles(scene, flashes, mist) {
         if (light) {
           // Reflect the changing colour at the tyre instead of leaving
           // a permanent amber spot under the fully charged spectrum.
-          velocity.copy(carrier).multiplyScalar(0.83)
-          iridescence(halo, hue).lerp(heatTint, 1 - spectrum)
+          velocity.copy(carrier).multiplyScalar(0.74)
+          iridescence(halo, hue)
+            .lerp(heatTint, 1 - spectrum)
+            .multiplyScalar(1.38)
           const start = glowOrigin.copy(point).addScaledVector(carrier, -age)
-          flashes.emit(start, velocity, halo, 0.5 + heat * 0.56, 0.084, age)
+          flashes.emit(start, velocity, halo, 0.62 + heat * 0.24, 0.084, age, roadPlane, c.id)
         }
         const fan = clamp(state.fan + signed() * 0.07, 0, 1)
         velocity
           .copy(carrier)
-          .multiplyScalar(0.65 - heat * 0.17 + Math.random() * 0.23)
-          .addScaledVector(right, side * (1.15 + fan * (3.24 + 6.6 * heat)))
-          .addScaledVector(normal, 0.65 + Math.random() * (1.63 + 3.5 * heat))
+          .multiplyScalar(0.61 - heat * 0.1 + Math.random() * 0.28)
+          .addScaledVector(right, side * (0.62 + fan * (3.21 + 4.78 * heat)))
+          .addScaledVector(normal, 0.21 + Math.random() ** 2 * (2.08 + 3.6 * heat))
         sparks.eject(
           point,
           velocity,
           carrier,
           normal,
           base,
-          (0.061 + Math.random() * 0.052) * (1 + 0.46 * heat),
+          (0.045 + Math.random() * 0.046) * (1 + 0.13 * heat),
           0.113 + 0.066 * heat + Math.random() * 0.093,
           heatTint,
           true,
           spectrum,
           hue + side * 0.41 * fan + signed() * 0.024,
-          age / dt
+          age / dt,
+          c.id
         )
       }
     }
@@ -388,6 +385,10 @@ export function impactParticles(scene, flashes, mist) {
     const scrape = !c.air && c.v > 4 ? c.grind || c.scrape || 0 : 0
     if (!scrape) carry.delete(c.id)
     if (!event && !scrape) return
+    if ((scrape || event?.source === 'rail') && spray.delete(c.id)) {
+      sparks.quench(c.id)
+      flashes.quench?.(c.id)
+    }
     frame(c, model)
     if (event) {
       pending.delete(c.id)

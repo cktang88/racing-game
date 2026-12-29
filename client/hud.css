@@ -562,8 +562,11 @@
   color: #041525;
   text-shadow: none;
 }
-.rh-status.rh-max {
-  background: linear-gradient(105deg, transparent 5%, #ffe15a 5% 95%, transparent 95%);
+.rh-violet .rh-status.rh-charged {
+  background: linear-gradient(105deg, transparent 5%, #cdb3ff 5% 95%, transparent 95%);
+}
+.rh-violet .rh-status.rh-max {
+  background: linear-gradient(105deg, transparent 5%, #61faff 5%, #a6ffdf 34%, #cdb3ff 65%, #ffa5ed 95%, transparent 95%);
 }
 .rh-status.rh-slide::before,
 .rh-status.rh-slide::after {
@@ -1190,8 +1193,10 @@ body[data-view='race'] #pending {
     background: linear-gradient(115deg,#0a233afb,#061624ed 64%, #0b2e44f2);
     clip-path: polygon(.54em 0,100% 0,calc(100% - .54em) 100%,0 100%);
   }
-  .rh-sliding.rh-capped {
-    --glow: #ffe15a;
+  .rh-sliding.rh-violet { --glow: #d3baff; }
+  .rh-sliding.rh-capped { --glow: #9dffed; }
+  .rh-sliding.rh-capped::after {
+    background: linear-gradient(90deg, #4affdf, #53d8ff, #ad83ff, #ff88d5);
   }
   .rh-targeted :is(.rh-sliding,.rh-drift-tip,.rh-wall) {
     bottom: calc(var(--bottom) + 2.8em);
@@ -1304,7 +1309,7 @@ body[data-view='race'] #pending {
 /* Put the rail on the contact side and point the two chevrons toward
    open road. The same signal stays beside the speed on small screens. */
 .race-hud[data-wall] .rh-speed span {
-  color: #ffb16f;
+  color: #ff856b;
   text-shadow: 0 .025em .05em #271117, 0 0 .18em #ff410a9c;
 }
 .rh-wall .rh-status {
@@ -1315,9 +1320,9 @@ body[data-view='race'] #pending {
   padding: .35em .8em .4em;
   letter-spacing: .035em;
   color: #fff3dc;
-  background: linear-gradient(105deg, #762811, #29151df7 80%);
+  background: linear-gradient(105deg, #931b12, #29151df7 80%);
   clip-path: polygon(.44em 0,100% 0,calc(100% - .44em) 100%,0 100%);
-  box-shadow: inset 0 -.14em #ff7735;
+  box-shadow: inset 0 -.14em #ff4b29;
 }
 .rh-wall .rh-status::before {
   content: '';
@@ -1330,7 +1335,7 @@ body[data-view='race'] #pending {
 }
 [data-wall='right'] .rh-status {
   flex-direction: row-reverse;
-  background: linear-gradient(-75deg, #762811, #29151df7 80%);
+  background: linear-gradient(-75deg, #931b12, #29151df7 80%);
 }
 [data-wall='right'] .rh-status::before {
   transform: scaleX(-1);

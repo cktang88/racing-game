@@ -1,6 +1,6 @@
 // OUT=/tmp/spire-before node scripts/spire-tour.mjs [stations in metres]
 // PARTICLES=1 TRACK=nami node scripts/spire-tour.mjs [station, default 555]
-// writes rail, blue, amber and rainbow frames plus a 2×2 comparison to
+// writes rail, blue, violet and rainbow frames plus a 2×2 comparison to
 // /tmp/nami-particles (or OUT). Pick a station away from ramps or forks.
 // HD=1 for 1600 × 900 detail crops.
 // SIEGE_DETAIL=1 on vale uses inspection lenses at 1035 and 1071 m.
@@ -30,7 +30,7 @@ const particles = process.env.PARTICLES === '1'
 const takes = [
   { name: 'rail', bank: 0 },
   { name: 'blue', bank: 0.45 },
-  { name: 'amber', bank: 1.1 },
+  { name: 'violet', bank: 1.1 },
   { name: 'rainbow', bank: 1.7 }
 ]
 if (particles && process.argv.length > 3) throw new Error('PARTICLES=1 expects a single station')

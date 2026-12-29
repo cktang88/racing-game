@@ -55,9 +55,13 @@ export function tireEffects(scene) {
     mesh.setColorAt(0, tint)
     const upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
     scene.add(mesh)
-    const pool = Array.from({ length: size }, () => ({ age: 0, color: new T.Color() }))
+    const pool = Array.from({ length: size }, () => ({
+      age: 0,
+      color: new T.Color(),
+      contact: sparks && new T.Quaternion()
+    }))
     let index = 0
-    function emit(p, v, color, radius, life, offset) {
+    function emit(p, v, color, radius, life, offset, roadPlane, driver) {
       const obj = pool[index]
       index = (index + 1) % size
       obj.color.set(color)
@@ -67,13 +71,15 @@ export function tireEffects(scene) {
       obj.vx = v.x
       obj.vy = v.y
       obj.vz = v.z
+      obj.driver = driver
+      obj.ground = !!roadPlane
+      if (roadPlane) obj.contact.copy(roadPlane)
       obj.offset = offset
       obj.radius = radius
       obj.life = obj.age = life
       obj.fresh = true
     }
     function draw(dt, camera) {
-      object.quaternion.copy(camera.quaternion)
       mesh.count = 0
       for (const f of pool) {
         if (f.age <= 0) continue
@@ -88,7 +94,10 @@ export function tireEffects(scene) {
         f.y += f.vy * step
         f.z += f.vz * step
         f.fresh = false
-        if (sparks) f.vy -= 14 * step
+        // Wheel light follows the pavement, even on uphill and banked
+        // sections. A camera-facing disc would clip through the road.
+        if (sparks && !f.ground) f.vy -= 14 * step
+        object.quaternion.copy(f.ground ? f.contact : camera.quaternion)
         object.position.set(f.x, f.y, f.z)
         const r = f.radius * (sparks ? ratio : Math.sin(ratio * Math.PI))
         object.scale.set(r, r * (sparks ? 1.6 : 1), 1)
@@ -102,6 +111,9 @@ export function tireEffects(scene) {
     return {
       emit,
       draw,
+      quench(id) {
+        for (const f of pool) if (f.ground && f.driver === id) f.age = 0
+      },
       reset() {
         for (const f of pool) f.age = 0
         mesh.count = 0
@@ -137,7 +149,16 @@ export function tireEffects(scene) {
     if (c.air || c.v < 9 || c.lift > 0 || !(loose || c.drifting || c.braking || c.crash)) return
     const tyres = rearRubber(c.chassis)
     const charge =
-      !calm && c.drifting && !c.muddy && c.driftTime >= TUNE.driftReady
+      !calm &&
+      c.drifting &&
+      !c.muddy &&
+      !c.grind &&
+      !c.scrape &&
+      !c.railTime &&
+      !c.hit &&
+      !c.crash &&
+      (c.route || Math.abs(c.x ?? 0) < TUNE.driftWidth) &&
+      c.driftTime >= TUNE.driftReady
         ? driftBurst(c.driftTime) / TUNE.driftMax
         : 0
     if (charge) contacts.drift(c, model, dt, tyres, charge)
