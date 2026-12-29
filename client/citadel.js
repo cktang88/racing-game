@@ -6,7 +6,8 @@ const { cos, sin, PI, hypot, atan2, ceil } = Math
 const stone = 0xe6d5bc,
   chalk = 0xffe7bd,
   sandstone = 0xcfac83,
-  dark = 0x504339
+  dark = 0x241e1d,
+  rubble = 0xfff8f4
 const iron = 0x362e32,
   oak = 0x845334,
   brass = 0xffb841,
@@ -57,7 +58,13 @@ function tower(b, pos, radius, h, type, software) {
             (i * Math.round(radius * 1.34)) / n + (seed % 1),
             y * 0.216,
             q * wash,
-            finish !== 'ashlar' ? paint : y < 1 ? 0x868360 : seep > 0.77 ? 0xb4ae91 : paint
+            finish !== 'ashlar' && finish !== 'masonry'
+              ? paint
+              : y < 1
+                ? 0x868360
+                : seep > 0.77
+                  ? 0xb4ae91
+                  : paint
           ]
         })
       ),
@@ -91,7 +98,8 @@ function tower(b, pos, radius, h, type, software) {
       [h - 4 - Math.min(1.6, (h - 4 - base) * 0.4), r, 1],
       [h - 4, r, 0.41]
     ],
-    stone
+    rubble,
+    'masonry'
   )
   shell(
     [
@@ -134,8 +142,8 @@ function tower(b, pos, radius, h, type, software) {
       [h - 1.94, eave - 0.15, 0.98],
       [h, eave - 0.15, 0.54]
     ],
-    timber ? 0xc0946f : stone,
-    timber ? 'bark' : 'ashlar'
+    timber ? 0xc0946f : rubble,
+    timber ? 'bark' : 'masonry'
   )
   for (let i = 0; i < 12; i++) {
     const a = (tau * i) / 12
@@ -155,8 +163,8 @@ function tower(b, pos, radius, h, type, software) {
           [w, -0.65]
         ].map(([x, t]) => [...front(eave + depth, h - 1.8 + t * y, x), x, t, light])
       const throat = opening(0.19, 0.93, -0.11, 0.75)
-      const lamp = cos(seed + a * 5) > 0.41
-      b.face(throat, lamp ? 0xffb25b : 0x92b1be, 'glass', null, 0.34, 0.84)
+      // Open arrow loops look into a dark interior even in full sun.
+      b.face(throat, 0x171617, 'trim', null, 0.59, 0.18)
       b.beam(
         front(eave - 0.038, h - 1.73, -0.19),
         front(eave - 0.038, h - 1.73, 0.19),
@@ -171,11 +179,12 @@ function tower(b, pos, radius, h, type, software) {
       b.sheet(
         [
           throat,
-          opening(0.31, 1, 0.03, 0.52),
-          opening(0.43, 1.21, 0.07, 1),
-          opening(0.49, 1.25, -0.21, 0.52)
+          opening(0.31, 1, 0.03, 0.21),
+          opening(0.43, 1.21, 0.07, 0.84),
+          opening(0.49, 1.25, -0.21, 0.22)
         ],
-        chalk
+        0xc5bba7,
+        'ashlar'
       )
       b.box(front(eave + 0.01, h - 2.52), 1.02, 0.15, 0.42, stone, yaw, 'ashlar')
       b.box(front(eave - 0.08, h - 2.68), 0.86, 0.17, 0.22, 0x8e735e, yaw)
@@ -329,17 +338,18 @@ function portal(b, track, station, secondary, software) {
         ].map(([x, spring]) => {
           const v = level === null ? spring : level
           const damp = Math.max(0, cos(x * 2.57)) * (0.49 + 0.38 * sin(x * 0.91 + 0.78))
-          return [...f(x, v, z), x * 0.22, v * 0.22, light * (1 - damp * 0.54), paint]
+          const corner = 1 - 0.66 * Math.exp((Math.abs(x) - 11.8) * 0.65)
+          return [...f(x, v, z), x * 0.22, v * 0.22, light * (1 - damp * 0.54) * corner, paint]
         })
       b.sheet(
         [
-          course(null, 0.61, stone),
-          course(h - 1.61, 0.88, stone),
+          course(null, 0.63, rubble),
+          course(h - 1.61, 1, rubble),
           course(h - 0.79, 0.72, 0xb6a998),
           course(h, 0.32, 0x887a66)
         ],
-        stone,
-        'ashlar'
+        rubble,
+        'masonry'
       )
       // Moulded archivolt and shadow beneath the outer drip course.
       const arc = (scale, dy, d, light) =>
@@ -352,10 +362,11 @@ function portal(b, track, station, secondary, software) {
         [
           arc(1.09, 1.04, 5.18, 0.43),
           arc(1.094, 1.08, 5.46, 0.53),
-          arc(1.11, 1.32, 5.46, 1),
+          arc(1.11, 1.32, 5.46, 0.82),
           arc(1.115, 1.4, 4.99, 0.77)
         ],
-        chalk
+        0xdac4a1,
+        'ashlar'
       )
       const edge = side * 5.18
       b.face(
@@ -382,7 +393,7 @@ function portal(b, track, station, secondary, software) {
   }
   for (const side of [-1, 1]) {
     const x = side * 19.8
-    block(14 * side, -6, 0, 4.4, 34, 10, stone)
+    block(14 * side, -6, 0, 4.4, 34, 10, rubble, 'masonry')
     // Stepped springers pick up the weight of the outer archivolt.
     for (const z of [-5, 5]) {
       block(12.69 * side, 3.73, z, 1.98, 13.8, 1.23, 0xd0b99a)
@@ -421,38 +432,56 @@ function portal(b, track, station, secondary, software) {
   }
 }
 
-function curtain(b, a, c, h, software, step = 3.6) {
+function curtain(b, a, c, h, software, step = 3.6, left = 0, right = 0) {
   const w = hypot(a[0] - c[0], a[2] - c[2])
   const yaw = atan2(c[2] - a[2], c[0] - a[0])
   const f = frame(a, yaw)
   const p = (t, y, d) => f(w * t, (c[1] - a[1]) * t + y, d)
   const n = ceil(w / step)
-  // Weathering follows the exposed joints beneath crenellations.
-  // Hold a continuous stone chart over the batter, coping and drip lines.
+  const seed = a[0] + c[2]
+  const pitch = w / n
+  const fortress = h > 6
+  const u0 = sin(seed) * 0.5
+  const exposure = fortress ? 0.84 + 0.16 * cos(seed * 0.76) : 1
+  const socket = (j, side) => cos(seed + 4 * j + side * 0.88)
+  // Wall and tower intersections occlude the sky. Sample the falloff only
+  // at build time, on the same grid as the wet joints below the parapet.
   for (const d of [-1.24, 1.24]) {
     const wall = (y, shade, rain) =>
       Array.from({ length: 4 * n + 1 }, (_, i) => {
         const t = i / (4 * n)
-        const damp = (i % 4 === 0 ? 0.81 : 0.15) * (0.71 + 0.27 * cos(a[0] + c[2] + i * 2.33))
+        const x = t * w
+        const contact = Math.min(left ? x - left : w, right ? w - x - right : w)
+        const ambient = 1 - 0.88 * Math.exp(-Math.max(0, contact) * 0.54)
+        // Each bay is four samples wide. Darken where the buttress
+        // returns meet the wall, and below the exposed putlog holes.
+        const j = Math.floor(i / 4)
+        const u = i % 4
+        const edge = fortress && j % 3 === 0 && u ? 0.43 : 1
+        const streak = 0.5 + 0.5 * sin(i * 1.7 + seed)
+        const runoff = fortress && u % 2 ? Math.max(0, socket(j, u - 2)) : 0
+        const damp = u === 0 ? 0.29 + 0.61 * streak : 0.18 * streak + 0.76 * runoff
+        const batch = cos(0.54 * x + 0.23 * y + seed) * sin(0.66 * y - seed)
+        const tint = y < 0.81 ? 0x918b66 : damp * rain > 0.36 ? 0xb7b5a2 : batch > 0 ? rubble : 0xe5eaf8
         return [
           ...p(t, y, d),
-          t * w * 0.23,
-          y * 0.23,
-          shade * (1 - rain * damp),
-          y < 0.81 ? 0xa79e76 : damp > 0.55 && rain > 0.3 ? 0xb1a281 : stone
+          u0 + x * 0.216,
+          y * 0.216,
+          shade * exposure * edge * ambient * (1 - rain * damp) * (0.93 + 0.17 * batch),
+          tint
         ]
       })
     b.sheet(
       [
         wall(-47, 0.35, 0),
         wall(0, 0.44, 0.5),
-        wall(h * 0.32, 0.77, 0.31),
-        wall(h * 0.63, 0.9, 0.24),
-        wall(h * 0.85, 0.93, 0.58),
-        wall(h, 0.47, 0.88)
+        wall(h * 0.32, 0.85, 0.36),
+        wall(h * 0.63, 1, 0.58),
+        wall(h * 0.85, 0.98, 0.67),
+        wall(h, 0.36, 0.88)
       ],
-      stone,
-      'ashlar'
+      rubble,
+      'masonry'
     )
   }
   // Cap on both faces, following the slope rather than a row of
@@ -472,13 +501,41 @@ function curtain(b, a, c, h, software, step = 3.6) {
   b.face([p(0, h, 1.24), p(1, h, 1.24), p(1, h, -1.24), p(0, h, -1.24)], sandstone)
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n
-    b.box(p(t, h + 0.7, 0), (w / n) * 0.57, 1.41, 2.45, stone, yaw, 'ashlar')
-    if (!software || h < 2) b.box(p(t, h + 1.45, 0), (w / n) * 0.57 + 0.14, 0.16, 2.61, chalk, yaw, 'ashlar')
+    const width = pitch * (0.57 + 0.041 * sin(seed + i * 7))
+    const rise = 1.43 + 0.08 * cos(seed + i * 4)
+    b.box(p(t, h + rise / 2, 0), width, rise, 2.45, rubble, yaw, 'masonry', 0, 0.47)
+    if (!software || h < 2) b.box(p(t, h + rise + 0.04, 0), width + 0.14, 0.16, 2.61, 0xb9af9d, yaw, 'ashlar')
     if (h < 2 && i % 2 === 1) {
       b.box(p(t, h - 1, 0), 0.85, 1.94, 3.09, sandstone, yaw, 'ashlar')
       b.box(p(t, h - 0.18, 0), 1.03, 0.17, 3.24, chalk, yaw, 'ashlar')
     }
-    if (i % 4 === 0 && h > 6) b.box(p(t, h - 3.5, 0), 1.35, 7, 3.3, sandstone, yaw, 'ashlar')
+    if (!fortress) continue
+    // Paired putlog holes mark the old timber gallery. Vary which
+    // sockets have been filled in as the masonry was repaired.
+    for (const side of [-1, 1]) {
+      const depth = side * 1.254
+      const v = h - 2.55
+      for (const sign of [-1, 1]) {
+        const open = socket(i, sign)
+        if (open < -0.71) continue
+        const x = t + sign / (4 * n)
+        const half = (0.17 + 0.06 * open) / w
+        const l = x - half
+        const r = x + half
+        b.face(
+          [p(l, v, depth), p(r, v, depth), p(r, v + 0.36, depth), p(l, v + 0.36, depth)],
+          0x40332a,
+          'masonry',
+          null,
+          0.78,
+          0.22
+        )
+      }
+    }
+    if (i % 3 === 0) {
+      b.box(p(t, h / 2 - 1, 0), 1.27, h + 2, 3.43, 0xe9d9b9, yaw, 'masonry', 0, 0.38)
+      if (!software) b.box(p(t, h - 3.1, 0), 1.52, 0.24, 3.58, 0xb6a994, yaw, 'ashlar')
+    }
   }
 }
 
@@ -523,15 +580,16 @@ export function citadel(group, track, software, b) {
     for (const s of [944, 1024]) tower(b, at(track, s, side * 15.8), 3.8, 6.8, 'open', software)
     for (const s of [1040, 1460]) {
       const f = x => at(track, s, side * x)
-      curtain(b, f(20), f(57), 13.6, software)
+      curtain(b, f(20), f(57), 13.6, software, 3.6, 7.3, 5)
       tower(b, f(57), 5.1, 18.6, 'tile', software)
     }
   }
   // The outside of the bend is fortified. The inside keeps a wide sightline
   // to the high hall across the parade ground.
+  const point = station => at(track, station, -21 - 4 * sin(((station - 1040) * PI) / 420))
+  const joint = station => (station === 1040 || station === 1460 ? 7.5 : (station - 1040) % 60 ? 0 : 5.5)
   for (let s = 1040; s < 1460; s += 20) {
-    const point = station => at(track, station, -21 - 4 * sin(((station - 1040) * PI) / 420))
-    curtain(b, point(s), point(s + 20), 10.7, software)
+    curtain(b, point(s), point(s + 20), 10.7, software, 3.6, joint(s), joint(s + 20))
     if ((s - 1040) % 60 === 0 && s > 1040)
       tower(b, point(s), 5.5, 17 + rng() * 5, ['hoarding', 'open', 'tile'][((s - 1040) / 60) % 3], software)
     if (s >= 1060 && s <= 1420) {
