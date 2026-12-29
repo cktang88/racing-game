@@ -1,3 +1,4 @@
+import { terraces } from './terraces.js'
 import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
 import { hamletSteps, villageBatch } from './hamlet.js'
@@ -359,11 +360,39 @@ export function* valeGround(group, track, software) {
   }
   yield* visibility.registerSteps(earth, ends)
   yield* visibility.registerSteps(grove, rows)
-  return { branches, visibility }
+  // At the edge of the valley the grid coarsens. All street frontages
+  // are on the inner, uniform lattice. Interpolate the same diagonal
+  // as face() so the earth below a verge meets its last course.
+  function fields(x, z) {
+    const u = (x - 144) / step + (nx - 1) / 2,
+      v = z / step + (nz - 1) / 2
+    const col = floor(u),
+      row = floor(v),
+      a = u - col,
+      c = v - row
+    const k = row * nx + col
+    return (
+      position.getY(k) * max(0, 1 - a - c) +
+      position.getY(k + 1) * min(a, 1 - c) +
+      position.getY(k + nx) * min(c, 1 - a) +
+      position.getY(k + nx + 1) * max(0, a + c - 1)
+    )
+  }
+  const soil = yield* terraces(group, track, software, {
+    visibility,
+    ground: fields,
+    turf: earth.material,
+    spans: [
+      [0, 950],
+      [1024, track.length]
+    ],
+    town: s => s < 648 || (s > 1020 && s < 1470) || s > 3192
+  })
+  return { branches, visibility, soil }
 }
 
 export function* addValeSteps(group, track, software) {
-  const { branches, visibility } = yield* valeGround(group, track, software)
+  const { branches, visibility, soil } = yield* valeGround(group, track, software)
   const b = villageBatch(group, software)
   yield
   for (let i = 0; i < branches.length; i++) {
@@ -373,7 +402,7 @@ export function* addValeSteps(group, track, software) {
   }
   branches.length = 0
   yield
-  yield* hamletSteps(group, track, software, b)
+  yield* hamletSteps(group, track, software, b, soil)
   yield
   yield* citadelSteps(group, track, software, b)
   yield

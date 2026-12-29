@@ -75,7 +75,7 @@ function stook(b, ground, size, rng) {
   }
 }
 
-export function sheaves(b, track, start, side, shade, yard = false) {
+export function sheaves(b, track, start, side, shade, yard = false, soil) {
   const rng = randomSource(start * 349)
   const gap = 2 + floor(4 * rng())
   for (let i = 0; i < (yard ? 3 : 9); i++) {
@@ -86,7 +86,7 @@ export function sheaves(b, track, start, side, shade, yard = false) {
       const lane = (yard ? 18.8 : 15.6) + row * 5.7 + rng() * 1.52
       const p = track.sample(s, side * lane)
       const size = (yard ? 1.14 : 0.84) + rng() * 0.41
-      stook(b, [p.x, p.y - 1.65, p.z], size, rng)
+      stook(b, [p.x, soil ? soil(p.x, p.z) : p.y - 1.65, p.z], size, rng)
       shade(p, 3.38 * size, 0.56)
     }
   }

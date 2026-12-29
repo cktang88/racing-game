@@ -678,7 +678,7 @@ function contactPainter(group) {
   }
 }
 
-function* orchard(b, track, software, shade, houses) {
+function* orchard(b, track, software, shade, houses, soil) {
   const rng = randomSource(39060)
   const { bush, foliage, cypress } = nursery(b, track, 1422)
   const sprays = nursery(b, track, 3959)
@@ -708,7 +708,10 @@ function* orchard(b, track, software, shade, houses) {
       if (houses.some(h => h.side === side && Math.abs(s - h.s) < 10)) continue
       const offset = side * (16.6 + rng() * 5.6)
       const p = track.sample(s, offset)
-      const f = frame([p.x, p.y, p.z], p.heading)
+      // The pollard scar is above a real root. Keep the same habit while
+      // planting on the new terrace, including the descending orchard.
+      const level = soil ? soil(p.x, p.z) + 1.65 : p.y
+      const f = frame([p.x, level, p.z], p.heading)
       const h = 4.9 + rng() * 3.9
       shade(p, h * 0.79, 0.59)
       if (i === 0 && start !== 2600) {
@@ -776,8 +779,9 @@ function* orchard(b, track, software, shade, houses) {
       if (s % 155 < 32 || Math.abs(s - 2580) < 8) continue
       const p = track.sample(s, side * (12.87 + rng() * 1.64))
       const wheat = sin(s * 0.029 + side) > 0.12
+      const y = soil ? soil(p.x, p.z) + 1.65 : p.y
       foliage(
-        [p.x, p.y - 2.05, p.z],
+        [p.x, y - 2.05, p.z],
         1.28 + rng() * 0.58,
         1.65 + rng() * 0.98,
         wheat ? 6 : 11,
@@ -785,12 +789,12 @@ function* orchard(b, track, software, shade, houses) {
         0.86,
         MID
       )
-      if (rng() < 0.15) bush([p.x, p.y - 2.35, p.z], 1.42, 2.18 + rng() * 1.4, rng() < 0.77 ? 0 : 7)
+      if (rng() < 0.15) bush([p.x, y - 2.35, p.z], 1.42, 2.18 + rng() * 1.4, rng() < 0.77 ? 0 : 7)
     }
   }
 }
 
-function* farmyard(b, track, random, shade) {
+function* farmyard(b, track, random, shade, soil) {
   // Small staggered sheaves follow the grade, leaving cart crossings open.
   for (const [start, side] of [
     [1850, -1],
@@ -802,7 +806,7 @@ function* farmyard(b, track, random, shade) {
     [2890, -1]
   ]) {
     yield
-    sheaves(b, track, start, side, shade)
+    sheaves(b, track, start, side, shade, false, soil)
   }
   for (const [station, side] of [
     [1770, -1],
@@ -815,9 +819,10 @@ function* farmyard(b, track, random, shade) {
   ]) {
     yield
     const p = track.sample(station, side * 22)
+    if (soil) p.y = soil(p.x, p.z) + 0.79
     shade(p, 11, 0.88)
     house(b, p, side, random, true, false)
-    sheaves(b, track, station - 21, side, shade, true)
+    sheaves(b, track, station - 21, side, shade, true, soil)
   }
   for (const side of [-1, 1]) {
     let previous
@@ -828,6 +833,7 @@ function* farmyard(b, track, random, shade) {
         continue
       }
       const p = track.sample(s, side * 12.7)
+      if (soil) p.y = soil(p.x, p.z) + 0.64
       b.beam([p.x, p.y - 5, p.z], [p.x, p.y + 0.7, p.z], 0.16, 0.115, oak, 5)
       if (previous)
         for (const dy of [0.38, -0.26]) {
@@ -861,10 +867,14 @@ export function hamlet(group, track, software, batch) {
   return finishBuild(hamletSteps(group, track, software, batch))
 }
 
-export function* hamletSteps(group, track, software, batch) {
+export function* hamletSteps(group, track, software, batch, soil) {
   const b = batch || villageBatch(group, software)
   const random = randomSource(8729)
-  const shade = contactPainter(group)
+  const fields = contactPainter(group)
+  function shade(p, radius, opacity) {
+    fields(p, radius, opacity)
+    soil?.shade(p.x, p.z, radius, opacity)
+  }
   const houses = []
   abutments(b, track)
   yield
@@ -876,6 +886,7 @@ export function* hamletSteps(group, track, software, batch) {
       if (Math.abs(track.bend(s)) > 0.016 || random() < 0.12) continue
       const p = track.sample(s, side * (17.1 + random() * 1.7))
       houses.push({ side, s })
+      if (soil) p.y += 0.64
       shade(p, 10, 0.89)
       house(b, p, side, random, false, random() < 0.44)
       yield
@@ -886,9 +897,9 @@ export function* hamletSteps(group, track, software, batch) {
   const hill = track.sample(2290, 26)
   group.userData.millGust = mill(b, hill, opening)
   shade(hill, 11, 0.88)
-  yield* farmyard(b, track, random, shade)
+  yield* farmyard(b, track, random, shade, soil)
   yield
-  yield* orchard(b, track, software, shade, houses)
+  yield* orchard(b, track, software, shade, houses, soil)
   const terrain = group.getObjectByName('Bellfort · strip fields')
   if (terrain) terrain.geometry.attributes.color.needsUpdate = true
   if (!batch) return yield* b.finishSteps(track)
