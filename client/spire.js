@@ -5,6 +5,7 @@ import { uploadInstances } from './instances.js'
 import { roadVisibility } from './road-culling.js'
 import { courseTextures } from './textures.js'
 import { finishBuild } from './build-steps.js'
+import { spireBanks } from './spire-banks.js'
 
 const { sin, cos, min, max, floor, hypot, abs, exp } = Math
 const saturate = x => min(1, max(0, x))
@@ -831,6 +832,7 @@ export function* addSpireSteps(group, track, software) {
     shore(track)
   )
   group.userData.spireGround = ground
+  group.userData.spireSoil = yield* spireBanks(group, track, ground, contour, visibility, map, software)
   yield
   const crossing = yield* viaduct(group, track, ground, visibility, map('vale/limestone'))
   yield

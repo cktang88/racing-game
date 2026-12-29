@@ -13,7 +13,26 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
   for (const software of [true, false]) {
     const group = new T.Group()
     const update = addSpire(group, track, software)
+    const soil = group.userData.spireSoil
+    for (let s = 0; s < track.length; s += 2) {
+      const cut = track.branch(s)
+      for (const side of [-1, 1]) {
+        const route = cut?.side === side ? cut.route : 0
+        const edge = route ? 3.25 : 9
+        const a = track.sample(s, side * edge, route)
+        const b = track.sample(s, side * (edge + 0.57), route)
+        assert.ok(soil(a.x, a.z) < a.y, 'edge clear at ' + s)
+        if (s < 1835 || s > 2255)
+          assert.ok(Math.abs(b.y - soil(b.x, b.z)) < 0.25, 'soil meets the toe of the rail at ' + s)
+        if (s > 1900 && s < 2200) assert.ok(b.y - soil(b.x, b.z) > 5, 'viaduct open at ' + s)
+        if (cut) {
+          const inner = track.sample(s, side * track.edge(s, side))
+          assert.ok(soil(inner.x, inner.z) < inner.y, 'earth spine stays off the lane at ' + s)
+        }
+      }
+    }
     finishBuild(addLandmarkSteps(group, track, software))
+    assert.equal(group.userData.spireSoil, undefined)
     const ground = group.userData.spireGround
     // Check the transition from the road cut to the high peak behind it.
     const step = software ? 6.25 : 4

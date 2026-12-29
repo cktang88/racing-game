@@ -4,6 +4,7 @@ import { courseTextures } from './textures.js'
 import { SPIRE_SUN } from './daylight.js'
 import { leafEdges } from './leaf-edges.js'
 import { stationBeacon } from './spire-beacon.js'
+import { CUT_WIDTH, HALF_WIDTH } from '../shared/track.js'
 
 const { sin, cos, max, min } = Math
 const iron = 0x283438,
@@ -496,6 +497,7 @@ export function* addLandmarkSteps(group, track, software) {
   yield* mine(b, track, ground)
   forestLight(b, track)
   const rng = randomSource(92413)
+  const soil = group.userData.spireSoil || ground
   for (const [lo, hi] of [
     [268, 510],
     [545, 840],
@@ -504,10 +506,13 @@ export function* addLandmarkSteps(group, track, software) {
     for (let s = lo; s < hi; s += 6 + rng() * 9) {
       for (const side of both) {
         if ((side > 0 && s > 2450) || rng() < 0.17) continue
-        const x = track.edge(s, side) + 6 + rng() * 10 + (side > 0 && track.branch(s) ? 23 : 0)
-        const p = track.sample(s, side * x)
-        if (ground(p.x, p.z) < 1.2 || ground(p.x, p.z) > p.y + 10) continue
-        timberline(b, ground, p, rng, software)
+        const cut = track.branch(s)
+        const route = cut?.side === side ? cut.route : 0
+        const near = s < 900
+        const x = (route ? CUT_WIDTH : HALF_WIDTH) + (near ? 4.8 + rng() * 5.7 : 6 + rng() * 10)
+        const p = track.sample(s, side * x, route)
+        if (soil(p.x, p.z) < 1.2 || soil(p.x, p.z) > p.y + 10) continue
+        timberline(b, soil, p, rng, software)
       }
       yield
     }
@@ -520,12 +525,12 @@ export function* addLandmarkSteps(group, track, software) {
   for (let s = 519; s < 812; s += 1.7 + 3.9 * seed()) {
     for (let i = 0; i < 4; i++) {
       const base = track.sample(s + fern() * 4, -18.7 - 5.7 * fern())
-      undergrowth(b, ground, base, fern, software)
+      undergrowth(b, soil, base, fern, software)
     }
     yield
     const x = -(track.edge(s, -1) + 5.5 + seed() * 7)
     const p = track.sample(s, x)
-    const y = ground(p.x, p.z)
+    const y = soil(p.x, p.z)
     if (y > p.y + 3 || y < p.y - 5) continue
     const w = 1.48 + 2.47 * seed()
     const h = 2.51 + 4.1 * seed()
@@ -543,5 +548,7 @@ export function* addLandmarkSteps(group, track, software) {
     ground.shadeRoots(p.x, p.z, 7)
   }
   delete ground.shadeRoots
+  delete soil.shadeRoots
+  delete group.userData.spireSoil
   return yield* b.finishSteps(track)
 }
