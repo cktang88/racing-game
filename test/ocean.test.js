@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Group, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, Texture, TextureLoader } from 'three'
 import { finishBuild } from '../client/build-steps.js'
 import { buildCourseSteps } from '../client/coast.js'
-import { waveChart } from '../client/ocean.js'
+import { SPIRE_WIND, swellProfile, waveChart } from '../client/ocean.js'
 import { TRACKS } from '../shared/track.js'
 
 test('moving wave texture belongs to each stage and preserves the same world field on replay', () => {
@@ -67,4 +67,20 @@ test('only Lido and Spire bind the open sea, with the prevailing swell aimed at 
     const cross = wind.value.x * Math.cos(heading) + wind.value.y * Math.sin(heading)
     assert.ok((lido ? cross : -cross) > 0.75)
   }
+})
+
+test('the moving 96 metre octave sampled at the stacks advances with the open water', () => {
+  const { phase, height } = finishBuild(swellProfile(SPIRE_WIND))
+  const [u, v] = phase(-499, -324)
+  let low = 1, high = 0
+  for (let i = 0; i < 180; i++) {
+    const t = i / 10
+    const h = height(u, v, t)
+    assert.ok(h >= 0 && h <= 1)
+    assert.ok(Math.abs(h - height(u + 4.7, v + 0.19, t + 1)) < 1e-9)
+    assert.ok(Math.abs(h - height(u + 96, v - 96, t)) < 1e-9)
+    low = Math.min(low, h)
+    high = Math.max(high, h)
+  }
+  assert.ok(high - low > 0.45, 'the rocks are reached by crests and troughs')
 })

@@ -2,7 +2,7 @@ import { courseKit } from './course-kit.js'
 import { finishBuild } from './build-steps.js'
 import { skyMap } from './sky-map.js'
 import { bayShader } from './nami-horizon.js'
-import { oceanShader, waveChart } from './ocean.js'
+import { oceanShader, SPIRE_WIND, waveChart } from './ocean.js'
 import * as T from 'three'
 import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN, LIDO_LENS, CALDERA_LENS, INLAND_STRIP } from './daylight.js'
 import { courseTextures } from './textures.js'
@@ -52,7 +52,7 @@ function horizon(scene, track, waves) {
       uniforms: {
         pano: { value: pano },
         waves: waves || { value: null },
-        wind: { value: sunset ? new T.Vector2(0.96, 0.28) : new T.Vector2(-0.94, 0.34).normalize() },
+        wind: { value: sunset ? new T.Vector2(...SPIRE_WIND) : new T.Vector2(-0.94, 0.34).normalize() },
         time,
         sunset: { value: sunset ? 1 : 0 },
         ranges: { value: ranges },

@@ -6,6 +6,7 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } f
 // directions. Longer waves carry most of the height, small ones roughen
 // the normal. The same 64 KiB field serves both coasts and both backends.
 const size = 128
+export const SPIRE_WIND = [0.96, 0.28]
 const modes = [
   [3, -1, 0.28, 4], [4, 1, 0.32, 63], [5, 0, 0.43, 17], [6, -2, 0.38, 87],
   [7, 1, 0.41, 36], [8, -1, 0.31, 104], [9, 3, 0.28, 24], [11, -4, 0.17, 82],
@@ -74,6 +75,64 @@ export function* waveChart() {
   map.minFilter = LinearMipmapLinearFilter
   map.needsUpdate = true
   return map
+}
+
+// Sample just the largest moving octave at the rocks. Only two small
+// mip levels of the fixed shoals are needed to project their position.
+function half(data, n) {
+  const out = new Uint8Array(n * n)
+  for (let j = 0; j < n; j += 2) {
+    let k = j * n * 4
+    for (let i = 0; i < n; i += 2, k += 8) {
+      for (let c = 0; c < 4; c++) {
+        const a = k + c,
+          b = a + n * 4
+        out[j * n + i * 2 + c] = (data[a] + data[a + 4] + data[b] + data[b + 4] + 2) >> 2
+      }
+    }
+  }
+  return out
+}
+
+function sample(data, n, u, v, channel) {
+  const x = u * n - 0.5,
+    y = v * n - 0.5
+  const i = Math.floor(x),
+    j = Math.floor(y)
+  const fx = x - i,
+    fy = y - j,
+    mask = n - 1
+  const a = (i & mask) * 4 + channel,
+    b = ((i + 1) & mask) * 4 + channel
+  const row = (j & mask) * n * 4,
+    next = ((j + 1) & mask) * n * 4
+  const top = data[row + a] * (1 - fx) + data[row + b] * fx
+  const bottom = data[next + a] * (1 - fx) + data[next + b] * fx
+  return (top * (1 - fy) + bottom * fy) / 255
+}
+
+export function* swellProfile(wind) {
+  field ??= yield* surface()
+  const mid = half(field, size)
+  yield
+  const low = half(mid, size / 2)
+  // Same curved bank, trilinear filtering and advection as the sea below.
+  function phase(x, z) {
+    const p = x * 0.6 + z * 0.8,
+      q = z * 0.6 - x * 0.8
+    const u = (p + Math.sin(q * 0.018) * 31) / 768,
+      v = (q + Math.sin(p * 0.011) * 53) / 768
+    const bank = c => sample(mid, 64, u, v, c) * 0.25 + sample(low, 32, u, v, c) * 0.75 - 0.5
+    const shift = bank(3) * 4.5
+    return [
+      x * wind[0] + z * wind[1] + bank(0) * 16 + shift,
+      z * wind[0] - x * wind[1] + bank(1) * 16 + shift
+    ]
+  }
+  function height(u, v, time) {
+    return sample(field, size, (u - 4.7 * time) / 96, (v - 0.19 * time) / 96, 2)
+  }
+  return { phase, height }
 }
 
 // Keep the sky's single background draw. Project the ray to sea level in
