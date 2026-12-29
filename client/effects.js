@@ -135,9 +135,9 @@ export function tireEffects(scene, compact = false) {
   function tick(c, model, dt, calm) {
     if (!model.visible) return
     contacts.tick(c, model, dt, calm)
-    const loose = looseSurface(c)
-    if (!loose && c.track !== 'nami') marks.tick(c, model)
-    ruts.tick(c, model, dt)
+    const beds = ruts.tick(c, model, dt)
+    const loose = beds ? beds[0] || beds[1] : looseSurface(c)
+    if ((beds || !loose) && c.track !== 'nami') marks.tick(c, model, beds)
     if (c.air) shadows.tick(c)
     if (!(c.hit > 0)) hitCars.delete(c.id)
     else if (!hitCars.has(c.id)) {
@@ -168,16 +168,19 @@ export function tireEffects(scene, compact = false) {
     // Nami's spray and water wakes already follow each contact patch.
     // Keep charge sparks in the wet without drawing dry smoke over them.
     const wet = c.track === 'nami'
-    if (!wet && (c.chassis !== 'hover' || loose)) plumes.trace(c, model, tyres, dt, calm, loose)
+    if (!wet && (c.chassis !== 'hover' || loose)) plumes.trace(c, model, tyres, dt, calm, loose, beds)
     if (wet || !loose || calm) return
     const n = Math.floor(dt * 50 + Math.random())
     for (let i = 0; i < n; i++)
-      for (const x of tyres.x) {
+      for (let k = 0; k < tyres.x.length; k++) {
+        const kind = beds ? beds[k] : loose
+        if (!kind) continue
+        const x = tyres.x[k]
         point
           .set(x, 0.14, tyres.z + random() * 0.18)
           .applyQuaternion(model.quaternion)
           .add(model.position)
-        debris.emit(point, model, c, x, loose)
+        debris.emit(point, model, c, x, kind)
       }
   }
   return {

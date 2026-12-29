@@ -82,6 +82,33 @@ test('wheel spray replaces smoke on wet asphalt without hiding drift charge spar
   assert.ok(plume.visible)
 })
 
+test('a tyre running onto a shoulder throws earth while the other skids on dry road', t => {
+  mockCanvas(t)
+  t.mock.method(Math, 'random', () => 0.57)
+  const scene = new T.Scene()
+  const { car, camera, model } = rig()
+  const fx = tireEffects(scene)
+  Object.assign(car, { track: 'lido', x: 3.3, braking: true, chassis: 'street', v: 42 })
+  for (const s of [522, 523.4]) {
+    car.s = s
+    model.position.z -= car.v / 30
+    fx.tick(car, model, 1 / 30)
+    fx.render(1 / 30, camera)
+  }
+  const gravel = scene.getObjectByName('Gravel spray')
+  assert.ok(gravel.count > 0)
+  for (let i = 0; i < gravel.count; i++) assert.ok(position(gravel, i).x > model.position.x)
+  const grains = scene.getObjectByName('Tyre grit').geometry
+  assert.ok(grains.drawRange.count > 0)
+  for (let i = 0; i < grains.drawRange.count; i++) {
+    assert.ok(grains.attributes.position.getX(i) > model.position.x)
+  }
+  const marks = scene.getObjectByName('Tyre marks').geometry
+  assert.equal(marks.drawRange.count, 6)
+  assert.ok(marks.attributes.position.getX(0) < model.position.x)
+  assert.ok(scene.getObjectByName('Tyre impressions').visible)
+})
+
 test('airborne item damage flashes once and resets independently of road impacts', t => {
   mockCanvas(t)
   const scene = new T.Scene()

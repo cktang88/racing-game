@@ -188,10 +188,9 @@ export function tyrePlumes(scene, compact = false) {
   let time = 0,
     frame = 0
 
-  function trace(c, model, tyres, dt, calm, dirt = looseSurface(c)) {
+  function trace(c, model, tyres, dt, calm, surface = looseSurface(c), beds) {
     const gap = model.userData.gap ?? 0
     if (gap > 56 || !(dt > 0) || c.air || c.lift > 0 || c.v < 9 || c.track === 'nami') return
-    const profile = materials[dirt] || smoke
     let pair = trails.get(c.id)
     if (!pair) {
       if (trails.size >= 8) return
@@ -201,18 +200,21 @@ export function tyrePlumes(scene, compact = false) {
     const fast = smoothstep(c.v, 10, 61)
     const slip = min(1, 4 * abs((c.yaw || 0) - Math.atan2(c.vx || 0, c.v)))
     const energy = (0.18 + fast * 0.82) * (1 + 0.26 * slip + (c.braking ? 0.09 : 0))
-    const heat = !dirt && c.drifting ? smoothstep(c.driftTime || 0, 0.18, 1.3) : 0
-    const pressure =
-      (dirt
-        ? profile.density * energy * (c.rough && gap < 8 ? 1.19 : 1)
-        : (c.crash ? 0.43 : c.drifting ? 0.24 + 0.08 * slip + 0.12 * heat : 0.22) * (0.48 + 0.52 * fast)) *
-      (calm ? 0.51 : 1) *
-      (1 - smoothstep(gap, 37, 56))
+    const heat = c.drifting ? smoothstep(c.driftTime || 0, 0.18, 1.3) : 0
+    const amount = (calm ? 0.51 : 1) * (1 - smoothstep(gap, 37, 56))
     const heading = model.userData.roadHeading ?? -model.rotation.y - (c.yaw || 0)
     const pitch = model.userData.roadPitch ?? 0
     right.set(cos(heading), 0, sin(heading))
     forward.set(sin(heading) * cos(pitch), sin(pitch), -cos(heading) * cos(pitch))
     for (let i = 0; i < tyres.x.length; i++) {
+      const dirt = beds ? beds[i] : surface
+      if (beds && (dirt === undefined || !(dirt || c.drifting || c.braking || c.crash))) continue
+      const profile = materials[dirt] || smoke
+      const pressure =
+        amount *
+        (dirt
+          ? profile.density * energy * (c.rough && gap < 8 ? 1.19 : 1)
+          : (c.crash ? 0.43 : c.drifting ? 0.24 + 0.08 * slip + 0.12 * heat : 0.22) * (0.48 + 0.52 * fast))
       const x = tyres.x[i]
       contact.set(x, 0.093, tyres.z).applyQuaternion(model.quaternion).add(model.position)
       const trail = pair[i]

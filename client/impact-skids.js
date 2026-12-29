@@ -76,11 +76,11 @@ export function skidMarks(scene) {
   function vertex(index, p, d, sign) {
     position.setXYZ(index, p.x + sign * d.x, p.y + sign * d.y, p.z + sign * d.z)
   }
-  function tick(c, model) {
+  function tick(c, model, beds) {
     if (
       c.air ||
       c.lift > 0 ||
-      c.muddy ||
+      (c.muddy && !beds) ||
       c.chassis === 'hover' ||
       c.v < 9 ||
       !(c.crash || c.drifting || c.braking)
@@ -102,6 +102,7 @@ export function skidMarks(scene) {
     edge.set(tyres.width / 2, 0, 0).applyQuaternion(model.quaternion)
     edge.y = dx * edge.x + dz * edge.z
     for (let i = 0; i < tyres.x.length; i++) {
+      if (beds && beds[i] !== null) continue
       const wheel = wheels[i]
       centre.set(tyres.x[i], 0, tyres.z).applyQuaternion(model.quaternion)
       centre.y = dx * centre.x + dz * centre.z + 0.019 - (model.userData.clearance ?? 0.035)

@@ -116,7 +116,7 @@ function bed(track, s, x, route) {
   probe.route = route
   probe.muddy = shoulder || patch
   probe.rise = patch ? 0.067 : shoulder ? 0.041 + 0.008 * sin(3.7 * s) : 0
-  return soils[looseSurface(probe, track)]
+  return looseSurface(probe, track)
 }
 
 // Each row of the ring is written once. Only a list of visible, connected
@@ -161,6 +161,9 @@ export function tyreRuts(scene, compact = false) {
   scene.add(mesh)
   const rows = Array.from({ length: capacity }, () => ({ x: 0, y: 0, z: 0, travel: 0, life: 0, prev: -1 }))
   const tracks = new Map()
+  // Reuse this contact sample for smoke, rubber and ejected material
+  // during the same car's tick. Null is firm, undefined is off the bed.
+  const rear = [null, null]
   const offset = new T.Vector3(),
     right = new T.Vector3(),
     up = new T.Vector3()
@@ -207,6 +210,7 @@ export function tyreRuts(scene, compact = false) {
     const frontLoad =
       c.chassis === 'six' || c.chassis === 'trike' ? 0.8 : 0.59 * smoothstep(slide, 0.14, 0.78)
     const point = data.sample
+    rear[1] = null
     const spacing = (compact ? 1.23 : 0.86) + smoothstep(gap, 15, 47) * 0.82
     for (let j = 0; j < 3; j++) {
       const load = j === 0 ? 1 : j === 1 ? frontLoad : c.chassis === 'six' ? 0.45 * slide : 0
@@ -220,7 +224,9 @@ export function tyreRuts(scene, compact = false) {
         const along = sh * offset.x - ch * offset.z
         const rate = point ? (point.rate ?? 1) * max(0.6, cos(point.pitch) - point.curvature * across) : 1
         const s = track.local(c.s + along / rate)
-        const soil = bed(track, s, across, route)
+        const kind = bed(track, s, across, route)
+        if (j === 0) rear[i] = kind
+        const soil = soils[kind]
         if (!soil) continue
         const x = offset.x + model.position.x,
           z = offset.z + model.position.z
@@ -282,6 +288,7 @@ export function tyreRuts(scene, compact = false) {
         }
       }
     }
+    return rear
   }
   function render(dt, camera) {
     if (dt > 0) frame++
