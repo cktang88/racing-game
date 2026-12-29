@@ -11,3 +11,9 @@ https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metasequoia_bark/metaseq
 
 Colour, ambient occlusion, displacement and OpenGL normals combined
 into a 512 px WebP pair. Rebuild with scripts/bake-redwood.py.
+
+Spire Pass | duff.webp and duff-n.webp
+Forest Leaves 04 by Rob Tuytel, Poly Haven, CC0 1.0
+https://polyhaven.com/a/forest_leaves_04
+The 1.5 m survey includes needle litter, leaves and fallen sticks.
+The diffuse and OpenGL normals are stored as 768 px WebP tiles.

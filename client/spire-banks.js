@@ -11,19 +11,24 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
   const pos = [],
     uv = [],
     colors = [],
-    indices = [],
-    ends = []
+    bank = { indices: [], ends: [] },
+    duff = { indices: [], ends: [] }
   const spacing = software ? 2.4 : 1.65
   function vertex(x, y, z, s, d, shade) {
     pos.push(x, y, z)
-    // Small tiles follow the grade. Broad colour changes stay in world space.
-    uv.push(d * 0.272 + 0.045 * cos(0.52 * s), s * 0.274 + 0.035 * sin(0.8 * d + s * 0.12))
+    // The needles and sticks span 1.5 m in the scan. Project across the
+    // entire glade, including both slopes of the fork, without mirroring.
+    if (s > 145 && s < 895)
+      uv.push(x / 1.5 + 0.075 * cos(0.68 * z), z / 1.5 + 0.19 * y + 0.116 * sin(0.87 * x))
+    else uv.push(d * 0.272 + 0.045 * cos(0.52 * s), s * 0.274 + 0.035 * sin(0.8 * d + s * 0.12))
     const glade = 0.5 + 0.32 * cos(0.52 * x + 0.23 * z) + 0.18 * sin(x * 0.77 - z * 1.22)
     const moss = glade * smoothstep(d, 0.6, 3.4) * forest(s)
-    colors.push(shade * (1.39 - 0.51 * moss), shade * (1.38 + 0.6 * moss), shade * (1.26 - 0.57 * moss))
+    const tone = shade * (1 - 0.31 * forest(s))
+    colors.push(tone * (1.39 - 0.96 * moss), tone * (1.38 + 0.4 * moss), tone * (1.26 - 0.71 * moss))
   }
-  function stitch(i, n, count, side) {
+  function stitch(i, n, count, side, s) {
     if (i) {
+      const { indices, ends } = s > 149 && s < 891 ? duff : bank
       const base = pos.length / 3 - count
       for (let j = 1; j < count; j++) {
         const a = base - count + j - 1,
@@ -61,12 +66,12 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
           const hummock =
             0.38 * sin(x * 0.82 - z * 0.47) + 0.33 * cos(x * 0.45 + z * 0.56) + 0.21 * sin(x * 1.39 + z * 2.7)
           const slope =
-            0.27 + 0.52 * cos(s * 0.078 + side) + 0.22 * sin(0.28 * s) + grove * (0.83 + 0.56 * sin(s * 0.12))
+            0.27 + 0.52 * cos(s * 0.078 + side) + 0.22 * sin(0.28 * s) + grove * (0.38 + 0.32 * sin(s * 0.12))
           const height =
             p.y -
             0.12 +
-            smoothstep(d, 0.51, 3.3) * (slope + 0.67 * hummock) +
-            smoothstep(d, 2, 6) * grove * (0.92 + 0.76 * hummock)
+            smoothstep(d, 0.51, 3.3) * (slope + (0.67 - grove * 0.32) * hummock) +
+            smoothstep(d, 2, 6) * grove * (0.38 + 0.38 * hummock)
           const skirt = smoothstep(f, 0.43 + 0.18 * grove, 1)
           let y = height + (base - 1.73 - height) * skirt
           // Never fill the air above a lower lane at a stacked crossing.
@@ -78,7 +83,7 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
           const shade = (0.51 + 0.45 * smoothstep(d, 0.32, 2.2)) * (1 + 0.39 * hummock) * (1 - 0.39 * skirt)
           vertex(x, y, z, s, d, shade)
         }
-        stitch(i, n, 9, side)
+        stitch(i, n, 9, side, s)
         if (i % 92 === 0) yield
       }
     }
@@ -98,7 +103,7 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
         const y = a.y + (b.y - a.y) * u - 0.19 + t * (0.52 + 0.33 * sin(x * 0.28) + 0.57 * cos(z * 0.46))
         vertex(x, y, z, s, gap * u, 0.43 + 0.43 * t)
       }
-      stitch(i, n, 9, side)
+      stitch(i, n, 9, side, s)
       if (i % 96 === 0) yield
     }
   }
@@ -106,22 +111,29 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
   geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  const indices = bank.indices.concat(duff.indices)
   geometry.setIndex(indices)
   yield* normalSteps(geometry)
-  const layer = new T.Mesh(
-    geometry,
-    new T.MeshStandardMaterial({
-      map: map('road/sections/forest-diff'),
-      normalMap: software ? null : map('road/sections/forest-normal', false),
+  // Share the vertices and smooth normals at both forest boundaries.
+  for (const { indices, ends } of [duff, bank]) {
+    const local = new T.BufferGeometry()
+    for (const [name, attr] of Object.entries(geometry.attributes)) local.setAttribute(name, attr)
+    local.setIndex(indices)
+    if (ends.at(-1) !== indices.length) ends.push(indices.length)
+    const needles = indices === duff.indices
+    const material = new T.MeshStandardMaterial({
+      map: map(needles ? 'spire/duff' : 'road/sections/forest-diff'),
+      normalMap: software ? null : map(needles ? 'spire/duff-n' : 'road/sections/forest-normal', false),
       side: T.DoubleSide,
       vertexColors: true,
       roughness: 1
     })
-  )
-  layer.name = 'Spire · earth banks'
-  layer.receiveShadow = true
-  group.add(layer)
-  yield* visibility.registerSteps(layer, ends)
+    const layer = new T.Mesh(local, material)
+    layer.name = needles ? 'Spire · redwood duff' : 'Spire · earth banks'
+    layer.receiveShadow = true
+    group.add(layer)
+    yield* visibility.registerSteps(layer, ends)
+  }
   yield
   const soil = yield* soilLookup(
     geometry.attributes.position.array,
