@@ -1,11 +1,12 @@
 import { trackFor } from '../shared/track.js'
-import { cues, cueClock } from './course-cues.js'
+import { bellStrokes, cues, cueClock } from './course-cues.js'
 import { sceneTime } from './scene-time.js'
 
 // Ages in scenery seconds. Wait for each fall of stone as the race advances,
 // rather than queuing a fixed volley on the audio clock through slow motion.
 const beats = {
   breach: [-0.84, -0.39, 0, 0.17, 0.42, 0.82, 1.19],
+  bells: bellStrokes,
   blast: [0, 0.17, 0.51, 1.02],
   slide: [0.15, 0.86, 1.67, 1.91, 2.23, 2.51],
   // The bridge and quay fireworks share four flash times in harbour-show.
@@ -42,6 +43,18 @@ function strike(tone, kind, n, side, site) {
       tone('noise', 1530 * bend, 270, 0.51, 0.41, 0, pan)
       tone('noise', 3950 * bend, 1310, 0.12, 0.21, 0.063, pan * 0.7)
     }
+  } else if (kind === 'bells') {
+    // Inharmonic bronze partials with a short reflected strike under the vault.
+    const index = n % 3
+    const bank = [0, -0.47, 0.47][index]
+    const hum = [68, 99, 116][index]
+    const gain = (n < 3 ? 1 : 0.51) * (index ? 0.71 : 1)
+    tone('noise', 1700, 720, 0.17, 0.18 * gain, 0, bank)
+    tone('sine', hum, hum, 1.97, 0.13 * gain, 0, bank)
+    tone('sine', hum * 2.04, hum * 2.04, 1.81, 0.2 * gain, 0, bank)
+    tone('sine', hum * 2.46, hum * 2.46, 1.39, 0.12 * gain, 0, bank)
+    tone('sine', hum * 4.1, hum * 4.1, 1.18, 0.1 * gain, 0, bank)
+    tone('sine', hum * 4.12, hum * 4.12, 1.29, 0.061 * gain, 0.073, -bank)
   } else if (kind === 'flypast') {
     // Propeller harmonics approach on the right. Drop the pitch as
     // the wingmen peel across the deck and recede on the left.

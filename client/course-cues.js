@@ -1,13 +1,16 @@
 // Trigger at the chase driver's approach, then let falling debris and
 // sound run in race seconds even when the driver brakes. Nothing here
 // modifies a vehicle, the collision map or the multiplayer timeline.
+export const abbeyGate = 3580
+export const bellStrokes = [0.63, 0.96, 1.22, 2.14, 2.26, 2.43]
 export const cues = {
   vale: [
     ['breach', 944, 1040, 1],
     ['breach', 1060, 1130, -1],
     ['breach', 1162, 1250, -1],
     ['breach', 1309, 1370, -1],
-    ['breach', 1373, 1460, -1]
+    ['breach', 1373, 1460, -1],
+    ['bells', 3486, abbeyGate, -1]
   ],
   lido: [
     ['surf', 603, 681, -1],

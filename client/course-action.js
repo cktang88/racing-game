@@ -2,19 +2,20 @@ import { finishBuild } from './build-steps.js'
 import { procession } from './procession.js'
 import { harbourShow } from './harbour-show.js'
 import { coursePlumes } from './course-plumes.js'
-import { cues, cueClock } from './course-cues.js'
+import { abbeyGate, cues, cueClock } from './course-cues.js'
 import { flock } from './flock.js'
 import { aerobatics } from './aerobatics.js'
+import { abbeyBells } from './abbey-bells.js'
 
 export function courseAction(group, track, software) {
   return finishBuild(courseActionSteps(group, track, software))
 }
 export function* courseActionSteps(group, track, software) {
-  if (track.id === 'vale') return () => {}
-  const list = cues[track.id]
-  const clock = cueClock(track)
+  const list = cues[track.id].filter(([kind]) => kind !== 'breach')
+  const clock = cueClock(track, list)
   const people = track.id === 'delta' && procession(group, track, software)
   const displays = []
+  if (track.id === 'vale') displays.push(abbeyBells(group, track, software, abbeyGate))
   if (track.id === 'nami') displays.push(harbourShow(group, track, software))
   if (track.id === 'spire') {
     displays.push(aerobatics(group, track, software))
@@ -23,7 +24,7 @@ export function* courseActionSteps(group, track, software) {
   yield
   displays.push(flock(group, track, software))
   yield
-  displays.push(coursePlumes(group, track, software))
+  if (track.id !== 'vale') displays.push(coursePlumes(group, track, software))
   return (time, me, camera, scale, calm) => {
     if (people) people(time, me, scale, calm)
     if (calm) me = null

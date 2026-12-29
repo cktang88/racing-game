@@ -1,4 +1,6 @@
 import { at, tau, frame } from './lido-batch.js'
+import { bellFrame } from './abbey-bells.js'
+import { abbeyGate } from './course-cues.js'
 
 const stone = 0xdbc5a5,
   limestone = 0xffecc6,
@@ -155,10 +157,11 @@ function blindArcade(b, p, z, seed) {
 
 // Follow the turn station by station so the vault clears both shoulders.
 export function* abbey(track, b) {
-  const start = 3580,
+  const start = abbeyGate,
     span = 12,
     bays = 11
   const pier = 11.7
+  bellFrame(b, track, start)
   const arch = (s, u, inset = 0) =>
     at(
       track,
