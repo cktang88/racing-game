@@ -1,3 +1,4 @@
+import { doorsteps, streetFrame } from './doorsteps.js'
 import { sheaves, strawTexture } from './vale-harvest.js'
 import { mill } from './vale-mill.js'
 import { abbey } from './abbey.js'
@@ -400,10 +401,9 @@ function pane(f, x, y, z, r, h) {
   return [f(x - r, y, z), f(x + r, y, z), f(x + r, y + h, z), f(x - r, y + h, z)]
 }
 
-function house(b, p, side, random, farm, shop) {
+function house(b, p, side, random, farm, shop, soil) {
   const vary = randomSource(1103 + Math.abs(Math.floor(p.x * 151 + p.z * 811)))
-  const yaw = p.heading + (side * PI) / 2 + (vary() - 0.5) * 0.14,
-    f = frame([p.x, p.y, p.z], yaw)
+  const yaw = p.heading + (side * PI) / 2 + (vary() - 0.5) * 0.14
   const w = farm ? 11 + vary() * 3.1 : 8.5 + 3 * random(),
     d = farm ? 9 : 7.5
   const floors = farm ? 0 : random() < 0.46 ? 2 : 1
@@ -416,6 +416,7 @@ function house(b, p, side, random, farm, shop) {
   const tint = [0xe5cda7, 0xcfac8e, 0xe1ad80, 0xf1d5ba][Math.floor(random() * 4)]
   const half = w / 2,
     front = d / 2
+  const f = streetFrame([p.x, p.y, p.z], yaw, soil, half, front, -0.7)
   const hip = !farm && style < -0.51 ? 0.65 * half : 0
   const shade = dye[Math.floor(random() * dye.length)]
   const plaster = random() < 0.47 && !farm
@@ -604,6 +605,7 @@ function house(b, p, side, random, farm, shop) {
   for (let i = 0; i < bays; i++) {
     const x = w * ((i + 0.5) / bays - 0.5)
     opening(b, f, doors[i].x, -0.7, front + 0.035, doors[i].r, 2.95, true, false, doors[i])
+    if (!shop || i === 2) doorsteps(b, soil, f, doors[i].x, -0.7, front, 2 * doors[i].r + 0.27)
     for (let j = 0; j < floors; j++) {
       const y = 4.55 + j * 3.25,
         z = front + 0.31
@@ -628,6 +630,9 @@ function house(b, p, side, random, farm, shop) {
     b.box(f(0, 4 + j * 3.25, 0), w + 0.44, 0.23, d + 0.77, plaster ? timber : 0xb9a386, yaw)
   if (shop) {
     market(b, f, yaw, -w * 0.15, front + 0.06, shade)
+    // Approach the stall from the open end, behind its projecting sign.
+    const entry = (x, y, z) => f(2.18 - w * 0.15 + z, y, front + 0.56 - x)
+    doorsteps(b, soil, entry, 0, -0.7, 0, 0.91, 0.96)
     const u = w * 0.36
     // Projecting trade colours are visible to drivers before the facade.
     b.beam(f(u, 4.35, front), f(u, 4.35, front + 2.12), 0.095, 0.08, timber)
@@ -819,9 +824,8 @@ function* farmyard(b, track, random, shade, soil) {
   ]) {
     yield
     const p = track.sample(station, side * 22)
-    if (soil) p.y = soil(p.x, p.z) + 0.79
     shade(p, 11, 0.88)
-    house(b, p, side, random, true, false)
+    house(b, p, side, random, true, false, soil)
     sheaves(b, track, station - 21, side, shade, true, soil)
   }
   for (const side of [-1, 1]) {
@@ -886,9 +890,8 @@ export function* hamletSteps(group, track, software, batch, soil) {
       if (Math.abs(track.bend(s)) > 0.016 || random() < 0.12) continue
       const p = track.sample(s, side * (17.1 + random() * 1.7))
       houses.push({ side, s })
-      if (soil) p.y += 0.64
       shade(p, 10, 0.89)
-      house(b, p, side, random, false, random() < 0.44)
+      house(b, p, side, random, false, random() < 0.44, soil)
       yield
     }
   }
