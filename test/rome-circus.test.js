@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
+import { readGallery } from '../client/gallery-data.js'
+import { addFans } from '../client/trackside.js'
 import { TRACKS } from '../shared/track.js'
 import { finishBuild } from '../client/build-steps.js'
 import { circusSeats, terraces } from '../client/rome-circus.js'
@@ -20,7 +22,7 @@ function audience(t, phone) {
     view.updateMatrixWorld()
     update(time, view, phone ? 0.7 : 1, live, { s })
   }
-  return { show, crowd }
+  return { show, crowd, group }
 }
 
 for (const phone of [false, true]) {
@@ -79,4 +81,51 @@ test('the personal ovation follows a lap crossing and leaves remote views and ca
   const atlas = readFileSync(new URL('../public/people/circus.webp', import.meta.url))
   assert.equal(atlas.toString('ascii', 8, 12), 'WEBP')
   assert.ok(atlas.length < 245760)
+})
+
+test('the two rail rows share the stage wardrobe and yield their seats to the rig only when ready', t => {
+  const bytes = readFileSync(new URL('../public/people/gallery.bin', import.meta.url))
+  const cast = readGallery(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
+  const brush = new Proxy({}, { get: () => () => brush })
+  const old = globalThis.document
+  globalThis.document = { createElement: () => ({ getContext: () => brush }) }
+  t.after(() => {
+    if (old) globalThis.document = old
+    else delete globalThis.document
+  })
+  const { show, crowd, group } = audience(t, false)
+  const count = () => crowd.geometry.drawRange.count
+  show(2, 92)
+  const far = count()
+  addFans(group, track, cast)
+  assert.equal(group.userData.fillCircus, undefined)
+  const rail = group.children.filter(item => item.name.startsWith('Circus · rail'))
+  const other = group.getObjectByName('Cheering section')
+  assert.equal(rail.length, 3)
+  assert.ok(rail.every(m => m.material === other.material))
+  assert.equal(rail[0].geometry.attributes.position, other.geometry.attributes.position)
+  assert.notEqual(rail[0].geometry, other.geometry)
+  assert.notEqual(rail[0].morphTargetInfluences, other.morphTargetInfluences)
+  const map = other.material.map
+  map.userData.wardrobePending = 1
+  show(2, 92)
+  assert.equal(count(), far)
+  assert.ok(rail.every(m => !m.visible))
+  map.userData.wardrobePending = 0
+  show(2, 92)
+  assert.ok(count() < far)
+  const front = rail.find(m => m.visible)
+  assert.ok(front)
+  const active = front.morphTargetInfluences.slice()
+  show(2.21, 92)
+  assert.notDeepEqual(front.morphTargetInfluences, active)
+  show(2, 92, false)
+  const calm = front.morphTargetInfluences.slice()
+  show(17, 92, false)
+  assert.deepEqual(calm, front.morphTargetInfluences)
+  show(3, 1000, true, 1000)
+  assert.ok(rail.every(m => !m.visible))
+  assert.equal(count(), 0)
+  show(2, 92)
+  assert.deepEqual(front.morphTargetInfluences, active)
 })

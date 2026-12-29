@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { randomSource } from './lido-batch.js'
 import { courseTextures } from './textures.js'
+import { frontRows } from './rome-rail.js'
 
 const { sin, cos } = Math
 
@@ -32,7 +33,8 @@ function spectators(bay, levels, cover, { position, colour, tex }) {
     faces = []
   const first = position.length / 3
   const [x, y, z] = origin
-  let depth = 0
+  let depth = 0,
+    front = 0
   for (let row = 0; row < levels.length; row++) {
     const level = levels[row]
     const step = level.depth - depth
@@ -78,6 +80,7 @@ function spectators(bay, levels, cover, { position, colour, tex }) {
       }
       faces.push(k, k + 1, k + 2, k, k + 2, k + 3)
     }
+    if (row === 1) front = faces.length
     depth = level.depth
   }
   const bounds = new T.Box3(
@@ -126,7 +129,17 @@ function spectators(bay, levels, cover, { position, colour, tex }) {
     if (turn) xyz.needsUpdate = true
     if (moved) uv.needsUpdate = true
   }
-  return { bounds, draw, station: start + 6, indices: Uint16Array.from(faces), visible: false }
+  const all = Uint16Array.from(faces)
+  return {
+    bay,
+    bounds,
+    draw,
+    station: start + 6,
+    all,
+    rear: all.subarray(front),
+    indices: null,
+    visible: false
+  }
 }
 
 export function* circusSeats(group, track, software, { cover }) {
@@ -135,6 +148,7 @@ export function* circusSeats(group, track, software, { cover }) {
   const material = new T.MeshBasicMaterial({ map, vertexColors: true, alphaTest: 0.32, side: T.DoubleSide })
   const levels = terraces(software)
   const tiers = []
+  const rail = frontRows(group, software, levels[0].height)
   const batch = { position: [], colour: [], tex: [] }
   for (const bay of circusBays()) {
     tiers.push(spectators(bay, levels, cover, batch))
@@ -169,9 +183,15 @@ export function* circusSeats(group, track, software, { cover }) {
     for (const tier of tiers) {
       const { bounds, draw, station } = tier
       const visible = bounds.distanceToPoint(camera.position) < range && frustum.intersectsBox(bounds)
-      if (visible !== tier.visible) changed = true
+      tier.near = false
       tier.visible = visible
       if (visible) draw(xyz, uv, camera.position, time, me ? track.gap(station - me.s) : 0, live && !!me)
+    }
+    rail(tiers, time, camera, scale, track, live ? me : null)
+    for (const tier of tiers) {
+      const indices = tier.visible ? (tier.near ? tier.rear : tier.all) : null
+      if (tier.indices !== indices) changed = true
+      tier.indices = indices
     }
     if (!changed) return
     let end = 0

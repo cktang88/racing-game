@@ -380,6 +380,7 @@ export function* addFanSteps(group, track, cast = actors) {
   }
   function* populate(actors) {
     for (const stand of galleries) yield* crowdSteps(stand, track.id, materials[1], actors)
+    if (group.userData.fillCircus) yield* group.userData.fillCircus(actors, materials[1], galleries)
   }
   if (cast) yield* populate(cast)
   else if (typeof window !== 'undefined') fillAfterLoad(group, materials[0], populate)
