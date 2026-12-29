@@ -56,6 +56,8 @@ On a [touchscreen](docs/mobile-controls.md), **touch the left half anywhere** to
 
 ## Circuits
 
+[See all six tracks in action](docs/course-action.md) · [Roman procession close-ups](docs/roman-procession.md) · [Sun shadows on the road](docs/performance.md#car-shadows-at-reduced-resolution)
+
 [Compare scenery close-ups and photo studies](docs/close-ups.md) · [Chase camera gallery](docs/chase-review.md) · [Via Imperia balance retest](docs/delta-balance.md)
 
 | Circuit | Laps × length | Ramps | Boost strips | Shortcuts in race order |
@@ -69,12 +71,12 @@ On a [touchscreen](docs/mobile-controls.md), **touch the left half anywhere** to
 
 [![Bellfort Vale, inside the gatehouse](public/circuits/vale.webp)](docs/bellfort.md)
 
-**Bellfort Vale** climbs through a fortified market town in southern France. Race under trebuchet fire and through a vaulted abbey. Pass the first wagon on the left and the last one on the right. [Track guide and chase footage](docs/bellfort.md) · [Six-circuit visual review](docs/visual-critique.md)
+**Bellfort Vale** climbs through a fortified market town in southern France. Drive under a volley as the [castle walls break apart](docs/racing/field/siege.mp4), then race through a vaulted abbey. Pass the first wagon on the left and the last one on the right. [Track guide and chase footage](docs/bellfort.md) · [Six-circuit visual review](docs/visual-critique.md)
 
 | Spire Pass | Via Imperia |
 | :---: | :---: |
 | ![Spire Pass above the ocean at sunset](public/circuits/spire.webp) | ![Via Imperia inside the Circus Maximus](public/circuits/delta.webp) |
-| Climb through redwoods onto the sunset coast, then slide through 450 m of loose dirt. | Race on basalt past Augustus, launch from the aqueduct and finish in the Circus Maximus. |
+| Climb through redwoods onto the sunset coast, then slide through 450 m of loose dirt. | Pass the legionaries below Augustus, launch from the aqueduct and finish under falling rose petals in the Circus Maximus. |
 
 | Caldera Run | Nami Crossing |
 | :---: | :---: |
