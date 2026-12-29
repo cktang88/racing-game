@@ -4,6 +4,7 @@ import { cues } from './course-cues.js'
 import { randomSource, clamp, mix } from './lido-batch.js'
 import { copingHeight, stormBays } from './lido-marina.js'
 import { railWater } from './lido-overflow.js'
+import { rearRubber } from './impact-skids.js'
 import { uploadPrefix } from './wet-buffer.js'
 import { LIDO_SUN } from './daylight.js'
 
@@ -288,6 +289,8 @@ export function* lidoBreakerSteps(group, track, software) {
   const veilStride = software ? 2 : 3
   const veilCount = Math.ceil(seeds.length / veilStride)
   const bursts = software ? 117 : 246
+  const perWheel = software ? 24 : 54
+  const close = bursts + 2 * perWheel
   const pose = new T.Object3D(),
     tint = new T.Color()
   const up = new T.Vector3(0, 1, 0),
@@ -306,7 +309,7 @@ export function* lidoBreakerSteps(group, track, software) {
     'spindrift',
     new T.OctahedronGeometry(1),
     new T.MeshBasicMaterial(),
-    seeds.length - veilCount + (bursts * 2) / 3
+    seeds.length - veilCount + (close * 2) / 3
   )
   const veil = batch(
     'whitecaps',
@@ -317,7 +320,7 @@ export function* lidoBreakerSteps(group, track, software) {
       opacity: 0.55,
       depthWrite: false
     }),
-    veilCount + bursts / 3
+    veilCount + close / 3
   )
   veil.mesh.renderOrder = 3
   const wash = railWater(group, steps, sites, foam, normal)
@@ -330,6 +333,18 @@ export function* lidoBreakerSteps(group, track, software) {
     pose.updateMatrix()
     m.setMatrixAt(m.count, pose.matrix)
     m.setColorAt(m.count++, tint.setHex(0xe0f8ff).multiplyScalar(light))
+  }
+  function splash(camera, puff, radius, light) {
+    if (puff) {
+      pose.quaternion.copy(camera.quaternion)
+      pose.rotateZ(Math.atan2(-velocity.dot(right), velocity.y))
+      pose.scale.set(0.75 * radius, 1.37 * radius, 1)
+    } else {
+      const len = radius * (1.6 + 0.49 * velocity.length())
+      pose.quaternion.setFromUnitVectors(up, velocity.normalize())
+      pose.scale.set(radius, len, radius)
+    }
+    write(puff, light)
   }
   // When a parcel hits the rail it breaks into a fan of droplets.
   // Small droplets lose horizontal speed to drag. Vertical velocity
@@ -353,21 +368,51 @@ export function* lidoBreakerSteps(group, track, software) {
       pose.position.set(p.x + c * x + s * z, p.y + h + p.pitch * z, p.z + s * x - c * z)
       velocity.set(c * vx * drag + s * vz, lift - 9.81 * t, s * vx * drag - c * vz)
       const puff = i % 3 === 0
-      if (puff) {
-        const r = (0.89 + 1.06 * d) * pulse
-        pose.quaternion.copy(camera.quaternion)
-        pose.rotateZ(Math.atan2(-velocity.dot(right), velocity.y))
-        pose.scale.set(0.75 * r, 1.37 * r, 1)
-      } else {
-        const r = (0.012 + 0.029 * f) * pulse
-        const len = r * (1.6 + 0.49 * velocity.length())
-        pose.quaternion.setFromUnitVectors(up, velocity.normalize())
-        pose.scale.set(r, len, r)
-      }
-      write(puff, 1 + 1.12 * e)
+      splash(camera, puff, pulse * (puff ? 0.89 + 1.06 * d : 0.012 + 0.029 * f), 1 + 1.12 * e)
     }
   }
-  return (kind, station, side, age, camera, scale) => {
+  // The local driver's rear contacts can catch the leading edge one at
+  // a time, or miss it entirely. The wet area belongs to this pass only.
+  function wake(me, line, station, camera, age, stride) {
+    if (!me || me.air || me.lift > 0 || me.route || !(me.v >= 7) || me.chassis === 'hover') return
+    const along = track.gap(me.s - station)
+    if (along < -25 || along > 27 + 0.26 * me.v) return
+    const axle = rearRubber(me.chassis)
+    const yaw = me.yaw || 0,
+      cy = cos(yaw),
+      sy = sin(yaw)
+    const speed = T.MathUtils.smoothstep(me.v, 7, 57)
+    const drag = min(19, 0.41 * me.v)
+    const slip = sin(yaw - Math.atan2(me.vx || 0, me.v))
+    for (const wheel of axle.x) {
+      const z = along - axle.z * cy - wheel * sy
+      const x = me.x + wheel * cy - axle.z * sy
+      const p = track.sample(station + z, x)
+      const c = cos(p.heading + yaw),
+        s = sin(p.heading + yaw)
+      for (let i = 0; i < perWheel / stride; i++) {
+        const [a, b, d, e, f] = seeds[i + (wheel > 0 ? perWheel : 0)]
+        const puff = i % 3 === 0
+        const side = Math.sign(wheel) || (i % 2 ? 1 : -1)
+        const phase = (age * (3.6 + 0.89 * d) + a) % 1
+        const t = 0.26 * phase
+        const depth = wash.contact(line, z - t * me.v, x - t * (me.vx || 0), age - t, stride)
+        if (!(depth > 0.044)) continue
+        const load = depth * (0.29 + 0.71 * speed)
+        const back = drag * (0.74 + 0.42 * b)
+        const vx = side * (3.3 + 5.4 * e) * (0.49 + 0.51 * speed) + back * slip
+        const vy = (2.4 + 3.3 * f) * (0.52 + 0.48 * speed) - back * p.pitch
+        const dx = c * vx - s * back
+        const dz = s * vx + c * back
+        pose.position.set(p.x + t * dx, p.y + 0.114 + t * (vy - 4.905 * t), p.z + t * dz)
+        velocity.set(dx, vy - 9.81 * t, dz)
+        const pulse = load * min(1, phase * 14, (1 - phase) * 3.6)
+        const radius = puff ? 0.45 + 0.96 * phase : 0.009 + 0.017 * d
+        splash(camera, puff, pulse * radius, 1.24 + 1.17 * b)
+      }
+    }
+  }
+  return (kind, station, side, age, camera, scale, me) => {
     body.mesh.visible = false
     wash.mesh.visible = false
     for (const { mesh } of batches) {
@@ -427,6 +472,7 @@ export function* lidoBreakerSteps(group, track, software) {
       write(puff, 0.95 + f * 1.17)
     }
     impacts(site.line, camera, age, stride)
+    wake(me, site.line, station, camera, age, stride)
     for (const { mesh, upload } of batches) {
       if (!mesh.count) continue
       mesh.visible = true

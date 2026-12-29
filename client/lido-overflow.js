@@ -33,6 +33,18 @@ function jet(col, station) {
   }
 }
 
+const advanceAt = impact => 1 - (1 - clamp(impact / 0.98)) ** 3
+const releaseAt = impact => smoothstep(impact, 0.78, 2.67)
+const runAt = (advance, reach, release) => advance * reach * (1 - 0.8 * release)
+const wetAt = (jet, age, distance) => {
+  const impact = age - jet.launch - jet.time
+  if (!jet.wet || impact <= 0) return 0
+  const release = releaseAt(impact)
+  const extent = runAt(advanceAt(impact), jet.reach, release)
+  const level = jet.wet * clamp((5 - age) * 1.6) * smoothstep(impact, 0, 0.074)
+  return level * (1 - 0.81 * release) * smoothstep(0.98 * extent - distance, -0.04, 0.48)
+}
+
 export function railWater(group, steps, sites, map, normalMap) {
   for (const [station, { line }] of sites) for (const col of line) col.jet = jet(col, station)
   const geo = new T.BufferGeometry()
@@ -112,9 +124,9 @@ export function railWater(group, steps, sites, map, normalMap) {
       }
       // The leading bore flattens, leaves a reflective film behind and
       // finally pulls back. Advance is fastest just after impact.
-      const advance = 1 - (1 - clamp(impact / 0.98)) ** 3
-      const release = smoothstep(impact, 0.78, 2.67)
-      const reachNow = advance * reach * (1 - 0.8 * release)
+      const advance = advanceAt(impact)
+      const release = releaseAt(impact)
+      const reachNow = runAt(advance, reach, release)
       const flow = force * smoothstep(impact, 0, 0.074)
       for (let j = 0; j < film.length; j++) {
         const f = film[j]
@@ -139,5 +151,16 @@ export function railWater(group, steps, sites, map, normalMap) {
     geo.setDrawRange(0, index.length / lod)
     if (visible) upload(n)
   }
-  return { mesh, draw }
+  // Query the same two columns under each tyre at the moment the droplet
+  // left it. A wake can survive the wheel leaving the water or a camera seek.
+  function contact(line, z, x, age, lod) {
+    const f = ((z / 48 + 0.5) * steps) / lod
+    if (f < 0 || f >= steps / lod) return 0
+    const i = Math.floor(f)
+    const a = line[i * lod],
+      b = line[(i + 1) * lod]
+    const distance = HALF_WIDTH - a.side * x
+    return mix(wetAt(a.jet, age, distance), wetAt(b.jet, age, distance), f - i)
+  }
+  return { mesh, draw, contact }
 }

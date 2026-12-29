@@ -3,12 +3,53 @@ import test from 'node:test'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { chaseCamera } from '../client/chase-camera.js'
-import { cueClock, cues } from '../client/course-cues.js'
+import { cueClock, cues, driverShow } from '../client/course-cues.js'
+import { courseAction } from '../client/course-action.js'
 import { lidoBreakers } from '../client/lido-breakers.js'
 import { copingHeight } from '../client/lido-marina.js'
 
 const track = TRACKS.lido
 const sites = cues.lido.filter(([kind]) => kind === 'surf')
+
+test('only a local wheel crossing live wash throws a wake, including after the lap wraps', () => {
+  for (const phone of [false, true]) {
+    const group = new T.Group()
+    const draw = courseAction(group, track, phone)
+    const read = driverShow(car => car.id === 'owner')
+    const camera = new T.PerspectiveCamera()
+    const spray = group.getObjectByName('Lido · spindrift')
+    const mist = group.getObjectByName('Lido · whitecaps')
+    const wash = group.getObjectByName('Lido · breaking over the rail')
+    for (const [, , station] of sites) {
+      const p = track.sample(station)
+      camera.position.copy(track.sample(station - 7))
+      camera.lookAt(p.x, p.y, p.z)
+      camera.updateMatrixWorld()
+      function drops(car, calm = false) {
+        const t = car.s / 40,
+          ages = calm ? null : read(track, car, t)
+        draw(t, car, camera, phone ? 0.7 : 1, calm || !ages, ages)
+        for (const m of [mist, spray]) {
+          assert.ok(m.count <= m.instanceMatrix.count)
+          assert.ok(m.instanceMatrix.array.subarray(0, m.count * 16).every(Number.isFinite))
+        }
+        return spray.count + mist.count
+      }
+      const car = { id: 'owner', v: 40, s: station, x: -5.85 }
+      const dry = drops({ ...car, x: 0 })
+      const wet = drops(car)
+      assert.ok(wet > dry + 7)
+      assert.equal(drops({ ...car, chassis: 'hover' }), dry)
+      assert.equal(drops({ ...car, air: 1 }), dry)
+      assert.equal(drops({ ...car, lift: 0.2 }), dry)
+      assert.equal(drops({ ...car, id: 'rival' }), 0)
+      assert.ok(!wash.visible)
+      assert.equal(drops(car, true), 0)
+      assert.ok(!wash.visible)
+      assert.equal(drops({ ...car, s: track.length + station }), wet)
+    }
+  }
+})
 
 test('the market and aqueduct crests reach the chase lens on narrow phones and at boost speed', () => {
   const point = new T.Vector3()
