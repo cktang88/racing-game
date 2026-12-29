@@ -135,7 +135,7 @@ function tailor() {
 }
 
 export function legionary() {
-  const { rings, ball, bar, head, finish } = tailor()
+  const { rings, ball, bar, head, vertex, faces, finish } = tailor()
   head(1)
   const folds = (a, j, i) => [1 + 0.037 * (i % 2), 0.013 * sin(5 * a), i % 2 ? 0.73 : 1]
   rings(
@@ -145,9 +145,7 @@ export function legionary() {
       [0.63, 0.24, 0.195, red],
       [0.87, 0.223, 0.164, red],
       [1, 0.173, 0.131, red],
-      [1.18, 0.159, 0.111, red],
-      [1.47, 0.157, 0.117, red],
-      [1.55, 0.083, 0.089, red]
+      [1.18, 0.159, 0.111, red]
     ],
     32,
     folds
@@ -179,12 +177,61 @@ export function legionary() {
     bar([x, 1.01, 0.172], [x * 1.16, y, 0.214], 0.019, 0.017, leather, 4)
     for (let j = 0; j < 4; j++) ball(x * 1.1, y + 0.077 * j, 0.225 - 0.01 * j, 0.013, 0.013, 0.009, gold, 4)
   }
-  ball(0, 1.467, 0, 0.264, 0.114, 0.168, iron, 12)
+  rings(
+    0,
+    0,
+    [
+      [1.408, 0.218, 0.151, iron, 0.51],
+      [1.483, 0.207, 0.165, iron],
+      [1.548, 0.099, 0.115, iron, 0.72],
+      [1.562, 0.072, 0.076, red]
+    ],
+    12
+  )
+  // Leather baldric laid over the curved breastplate.
+  for (let j = 0; j <= 6; j++) {
+    const t = j / 6,
+      x = 0.141 - 0.278 * t,
+      y = 1.533 - 0.502 * t,
+      z = 0.177 - (t < 0.5 ? 0.002 : 0.028) * (2 * t - 1) ** 2
+    const a = vertex(x - 0.024, y, z, leather, 0.76)
+    vertex(x + 0.024, y, z, leather)
+    if (j) faces.push(a - 2, a, a - 1, a - 1, a, a + 1)
+  }
+  ball(0.093, 1.448, 0.178, 0.022, 0.026, 0.009, bronze, 6)
   for (const side of [-1, 1]) {
     const x = side * 0.235
-    ball(x, 1.394, 0, 0.108, 0.128, 0.132, red)
-    for (let j = 0; j < 3; j++)
-      ball(x * (1 - j * 0.13), 1.445 + j * 0.048, 0, 0.109, 0.059, 0.158, j === 2 ? bronze : iron)
+    ball(x, 1.357, 0, 0.099, 0.116, 0.114, red)
+    // Four overlapping shoulder lames, folded down at each outer lip.
+    for (let j = 0; j < 4; j++) {
+      for (let k = 0; k <= 6; k++) {
+        const a = (k / 6 - 0.5) * PI
+        for (let u = 0; u < 4; u++) {
+          const f = j + (u === 0 ? 0 : u === 1 ? 0.82 : 1)
+          const w = 0.083 + 0.065 * f
+          const h = 1.57 - 0.009 * f ** 2 + 0.099 * (cos(a) - 1)
+          const z = (0.159 - 0.009 * f) * sin(a)
+          const p = vertex(
+            side * w,
+            h - (u === 3 ? 0.016 : u === 0 ? 0.014 : 0),
+            z,
+            u === 3 ? shadow : iron,
+            u ? 1 : 0.29
+          )
+          if (u && k) faces.push(p - 5, p - 4, p, p - 5, p, p - 1)
+        }
+      }
+      ball(
+        side * (0.126 + 0.065 * j),
+        1.476 - 0.009 * (j + 0.64) ** 2,
+        0.155 - 0.009 * j,
+        0.008,
+        0.008,
+        0.007,
+        gold,
+        4
+      )
+    }
     bar([x, 1.34, 0], [side * 0.301, 1.148, 0.074], 0.07, 0.048, complexions[1])
     bar(
       [side * 0.301, 1.148, 0.074],
@@ -193,23 +240,34 @@ export function legionary() {
       0.036,
       complexions[1]
     )
-    ball(side * 0.343, side > 0 ? 0.98 : 1.32, 0.226, 0.05, 0.066, 0.05, complexions[1])
+    ball(side * 0.343, side > 0 ? 0.98 : 1.32, 0.216, 0.045, 0.059, 0.04, complexions[1], 6)
   }
+  for (let j = 0; j < 4; j++) {
+    const y = 1.29 + 0.021 * j
+    bar([-0.375, y, 0.23], [-0.319, y + 0.004, 0.248], 0.014, 0.009, complexions[1], 5)
+  }
+  bar([-0.318, 1.316, 0.238], [-0.339, 1.357, 0.255], 0.018, 0.014, complexions[1], 5)
   // Helmet brow, cheekpieces, flared neck guard and arched horsehair brush.
   rings(
     0,
     0,
     [
-      [1.746, 0.108, 0.129, bronze],
-      [1.759, 0.102, 0.13, gold],
-      [1.768, 0.095, 0.111, iron],
-      [1.824, 0.063, 0.072, iron],
-      [1.845, 0, 0, bronze]
+      [1.742, 0.109, 0.122, shadow],
+      [1.749, 0.112, 0.132, bronze],
+      [1.762, 0.109, 0.128, gold],
+      [1.767, 0.102, 0.121, iron, 0.52],
+      [1.796, 0.095, 0.111, iron],
+      [1.838, 0.065, 0.081, iron],
+      [1.854, 0, 0, bronze]
     ],
     14
   )
   ball(0, 1.686, -0.083, 0.116, 0.02, 0.098, bronze)
-  for (const s of [-1, 1]) bar([s * 0.079, 1.75, 0.041], [s * 0.056, 1.61, 0.076], 0.038, 0.019, bronze)
+  for (const s of [-1, 1]) {
+    bar([s * 0.083, 1.75, 0.041], [s * 0.066, 1.62, 0.076], 0.031, 0.018, iron)
+    bar([s * 0.076, 1.742, 0.068], [s * 0.054, 1.619, 0.09], 0.005, 0.006, bronze, 5)
+    ball(s * 0.068, 1.65, 0.092, 0.009, 0.009, 0.007, gold, 4)
+  }
   for (let i = -10; i <= 10; i++) {
     const a = i * 0.135
     bar(
