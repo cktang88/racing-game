@@ -135,6 +135,17 @@ export function romanFabric() {
       c.fillRect(-6, -6, 12, 12)
       c.restore()
     }
+    // Light catches the warp along the hanging cloth. Keep the gold
+    // border and lettering under the same folds and woven highlights.
+    const thread = randomSource(4723)
+    for (let i = 0; i < 512; i++) {
+      const fold = sin(i * 0.071 + 0.41 * sin(i * 0.035))
+      const crease = 0.12 * fold + 0.083 * sin(1.67 * i) * thread()
+      c.fillStyle = crease < 0 ? 'rgba(39,10,9,' + -crease + ')' : 'rgba(255,198,141,' + crease * 0.54 + ')'
+      c.fillRect(i, 0, 1, 760)
+    }
+    c.fillStyle = 'rgba(77,27,12,0.104)'
+    for (let i = 0; i < 760; i += 3) c.fillRect(0, i, 512, 1)
     c.fillStyle = '#dbc5a3'
     c.fillRect(0, 768, 1024, 256)
     c.fillStyle = '#543a2d'
@@ -147,6 +158,7 @@ export function romanFabric() {
 }
 
 function standard(b, f, x, y, z, w, h) {
+  const facing = z < 0 ? -1 : 1
   b.beam(f(x - w * 0.62, y, z), f(x + w * 0.62, y, z), 0.066, 0.066, gold)
   const rows = []
   for (let i = 0; i <= 4; i++) {
@@ -156,7 +168,11 @@ function standard(b, f, x, y, z, w, h) {
         v = i / 4
       const ripple = sin(13 * u + 3 * v + x)
       row.push([
-        ...f(x + w * (u - 0.5), y - h * v + v * v * Math.abs(u - 0.5) * 0.32, z + v * ripple * 0.27),
+        ...f(
+          x + facing * w * (u - 0.5),
+          y - h * v + v * v * Math.abs(u - 0.5) * 0.32,
+          z + facing * v * (0.157 + ripple * 0.157)
+        ),
         0.003 + 0.491 * u,
         0.997 - 0.734 * v,
         0.84 + ripple * 0.14
@@ -283,6 +299,49 @@ export const coping = [
   [-0.072, 0.85, 0.43]
 ]
 
+// Four sails share a perimeter cable. Each panel sags between seams
+// and falls away from the portico to a separate line of brass clamps.
+function awning(b, f, software, bay) {
+  const n = software ? 8 : 16
+  const paint = ((bay + 56) / 12) % 3 ? oxblood : limestone
+  const rows = []
+  function at(u, v) {
+    const bow = sin(PI * v)
+    const sag = sin(PI * u)
+    const fold = sin(4 * PI * u) ** 2
+    const billow = bow * (0.92 + 0.22 * sin(bay + 7 * u))
+    const slack = fold * (0.183 + 0.124 * v) + sag * (0.194 + 0.31 * v)
+    return f((u * 2 - 1) * (5.87 - 0.128 * bow), 21.54 - 4.68 * v - billow - slack, -17.27 + 15 * v)
+  }
+  for (let j = 0; j <= 5; j++) {
+    const row = []
+    for (let i = 0; i <= n; i++) {
+      const u = i / n,
+        v = j / 5,
+        seam = i % (n / 4) === 0
+      const light = (seam ? 0.53 : 0.88 + 0.11 * sin(i + bay)) * (0.79 + 0.21 * sin(PI * v))
+      row.push([...at(u, v), u * 3, v * 4, light])
+    }
+    rows.push(row)
+  }
+  b.sheet(rows, paint, 'canvas')
+  const edging = rows
+    .at(-1)
+    .map(([x, y, z], i) => [x, y - 0.123 - 0.11 * sin((PI * 8 * i) / n) ** 2, z + 0.033, i / n, 1, 0.83])
+  b.sheet([rows.at(-1), edging], paint === oxblood ? 0xdca454 : oxblood, 'canvas')
+  for (const s of sides) {
+    const top = f(s * 5.87, 25, -17.44)
+    b.beam(f(s * 5.87, 14, -17.44), top, 0.15, 0.108, iron)
+    b.beam(top, at(0.5 + s * 0.5, 1), 0.05, 0.05, shade)
+    b.beam(top, at(0.5 + s * 0.25, 1), 0.032, 0.037, iron, 4, 'trim', 162)
+    b.beam(top, f(s * 5.87, 25.39, -17.44), 0.18, 0.067, gold, 6, 'trim', 162)
+  }
+  for (let i = 0; i <= 4; i++) {
+    const [x, y, z] = at(i / 4, 1)
+    b.beam([x, y + 0.057, z], [x, y - 0.238, z], 0.091, 0.068, 0xe0ac51, 5, 'trim', 154)
+  }
+}
+
 // A bowed textile velarium projects beyond the high portico. Leave gaps
 // for sunlight at stair aisles and for the elevated crossing at 160 m.
 function* circus(b, software) {
@@ -365,25 +424,7 @@ function* circus(b, software) {
     for (const x of [-4, 0, 4]) column(b, f, yaw, x, 13.74, -17.65, 6.39, 0.43)
     box(20.51, -21.57, 12, 0.89, 10.19, limestone)
     box(21.14, -21.57, 12, 0.38, 10.91, 0xbf5134, 'roof')
-    if (rng() > 0.2) {
-      const rows = []
-      for (let i = 0; i <= 5; i++) {
-        const u = i / 5
-        rows.push(
-          [-5.95, 0, 5.95].map(x => [
-            ...f(x, 21.47 - u * 4.61 - sin(u * PI) * 1.23 - (x ? 0 : 0.43), -17.27 + u * 15),
-            x * 0.15,
-            u,
-            0.8 + 0.2 * sin(u * PI)
-          ])
-        )
-      }
-      b.sheet(rows, ((a + 56) / 12) % 3 ? oxblood : limestone, 'canvas')
-      for (const s of sides) {
-        b.beam(f(s * 5.87, 14, -17.44), f(s * 5.87, 25, -17.44), 0.15, 0.108, iron)
-        b.beam(f(s * 5.87, 25, -17.44), f(s * 5.87, 16.84, -2.27), 0.05, 0.05, shade)
-      }
-    }
+    if (rng() > 0.2) awning(b, f, software, a)
     if ((a + 56) % 36 === 0) {
       b.beam(f(0, 0, 1), f(0, 12.34, 1), 0.134, 0.079, iron)
       b.beam(f(0, 11.7, 1), f(0, 12.76, 1), 0.31, 0.01, gold)
