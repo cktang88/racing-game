@@ -1,3 +1,5 @@
+import { onGravel } from '../shared/surfaces.js'
+import { trackFor } from '../shared/track.js'
 import * as T from 'three'
 import { TUNE, driftBurst } from '../shared/tuning.js'
 import { texture } from './textures.js'
@@ -133,7 +135,8 @@ export function tireEffects(scene) {
         flashes.emit(point, speed, i % 2 ? '#ff8636' : '#fff2c4', 0.35 + Math.random() * 0.5, 0.45)
       }
     }
-    if (c.air || c.v < 9 || c.lift > 0 || !(c.muddy || c.drifting || c.braking || c.crash)) return
+    const loose = c.muddy || onGravel(trackFor(c.track), c.s, c.route)
+    if (c.air || c.v < 9 || c.lift > 0 || !(loose || c.drifting || c.braking || c.crash)) return
     const tyres = rearRubber(c.chassis)
     const charge =
       !calm && !c.muddy && c.driftTime >= TUNE.driftReady ? driftBurst(c.driftTime) / TUNE.driftMax : 0
@@ -141,8 +144,8 @@ export function tireEffects(scene) {
     // Nami's spray and water wakes already follow each contact patch.
     // Keep charge sparks in the wet without drawing dry smoke over them.
     const wet = c.track === 'nami'
-    if (!wet && (c.chassis !== 'hover' || c.muddy)) plumes.trace(c, model, tyres, dt, calm)
-    const dirt = !wet && c.muddy
+    if (!wet && (c.chassis !== 'hover' || loose)) plumes.trace(c, model, tyres, dt, calm, loose)
+    const dirt = !wet && loose
     if (!dirt && !charge) return
     const n = Math.floor(dt * 50 + Math.random())
     for (let i = 0; i < n; i++)

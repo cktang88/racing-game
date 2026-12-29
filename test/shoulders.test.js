@@ -77,3 +77,26 @@ test('Mudlark cannot cash out by settling against the rail or slowing in place',
     assert.equal(car.meter, 0)
   }
 })
+
+test('Spire mining road matches the dust and grip interval on every lap', async () => {
+  const { onGravel } = await import('../shared/surfaces.js')
+  const { district } = await import('../client/districts.js')
+  const track = TRACKS.spire
+  for (const s of [3589, 3590, 3700, 4039, 4040]) {
+    const dusty = s >= 3590 && s < 4040
+    assert.equal(onGravel(track, s + track.length, 0), dusty)
+    assert.equal(district('spire', s, 0) === 'haul', dusty)
+    assert.equal(onGravel(track, s, 1), false)
+  }
+  const run = power => {
+    const [c] = createRace([{ id: 'a', power, model: 'pack' }], 'spire').cars
+    c.v = 50
+    for (let i = 0; i < 14; i++) {
+      Object.assign(c, { s: 3610, x: 0 })
+      predictCar(c, { gas: true }, DT, { obstacles: [] })
+      assert.equal(c.muddy, false)
+    }
+    return c.v
+  }
+  assert.ok(run('trail') > run('aegis') + 2)
+})

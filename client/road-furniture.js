@@ -113,7 +113,7 @@ export function* buildDeckSteps(track, strip, light, loader) {
       }
     }
     markings(section)
-    mesh(pavement(section.surface), edge(-1), edge(1), 0, 0, 18, 1.2, true)
+    mesh(pavement(section.surface, section.id === 'haul'), edge(-1), edge(1), 0, 0, 18, 1.2, true)
     if (!lido) mesh(inside, edge(-1, 0.53), edge(1, 0.53), depth, depth, 1, 2.4)
     for (const side of [-1, 1]) {
       const x = d => edge(side, d)

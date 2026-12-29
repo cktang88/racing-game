@@ -121,7 +121,7 @@ export function tyrePlumes(scene) {
   let time = 0,
     frame = 0
 
-  function trace(c, model, tyres, dt, calm) {
+  function trace(c, model, tyres, dt, calm, dirt = c.muddy) {
     const gap = model.userData.gap ?? 0
     if (gap > 56 || !(dt > 0)) return
     let pair = trails.get(c.id)
@@ -130,7 +130,6 @@ export function tyrePlumes(scene) {
       pair = [0, 1].map(() => ({ last: -2, next: 0, count: 0, rows: Array.from({ length: steps }, sample) }))
       trails.set(c.id, pair)
     }
-    const dirt = c.muddy
     const fast = smoothstep(c.v, 10, 61)
     const slip = min(1, 4 * abs((c.yaw || 0) - Math.atan2(c.vx || 0, c.v)))
     const pressure =

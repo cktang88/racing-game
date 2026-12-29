@@ -173,11 +173,13 @@ export function paving(track, light, loader) {
   const wet = track.id === 'nami'
   const ash = pavement(track, light, loader)
   const table = new Map([['asphalt', ash]])
-  return function material(name) {
-    if (table.has(name)) return table.get(name)
+  return function material(name, gravel = false) {
+    const key = gravel ? 'haul' : name
+    if (table.has(key)) return table.get(key)
     const [repeat, albedo, roughness, metalness, relief] = materials[name]
     function tile(part) {
-      const tex = loader.load(scanPath(name, part))
+      const sand = { diff: 'diffuse', orm: 'arm', normal: 'nor_gl' }
+      const tex = loader.load(gravel ? '/road/sand-' + sand[part] + '.webp' : scanPath(name, part))
       tex.wrapS = tex.wrapT = T.RepeatWrapping
       tex.repeat.set(repeat, repeat)
       tex.anisotropy = light ? 1 : 4
@@ -185,7 +187,7 @@ export function paving(track, light, loader) {
     }
     const map = tile('diff')
     map.colorSpace = T.SRGBColorSpace
-    const base = { map, color: new T.Color(...albedo), vertexColors: true }
+    const base = { map, color: gravel ? new T.Color(0xeeb681) : new T.Color(...albedo), vertexColors: true }
     let mat
     if (light && !wet) mat = new T.MeshLambertMaterial(base)
     else {
@@ -209,7 +211,7 @@ export function paving(track, light, loader) {
     if (courseKit(track.id) === 'caldera' && name === 'slab') mat.color.multiply(new T.Color(1.4, 1.41, 1.38))
     mat.userData.deck = name
     roadWear(mat, track, loader, ash.wearMap)
-    table.set(name, mat)
+    table.set(key, mat)
     return mat
   }
 }

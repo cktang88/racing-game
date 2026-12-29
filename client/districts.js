@@ -1,3 +1,5 @@
+import { MINING_ROAD } from '../shared/spire.js'
+
 // Stations follow the race spline. Branches have their own deck all the
 // way between expansion joints. The renderer and tyre mixer use the same
 // boundaries, including where the last straight wraps around the grid.
@@ -11,7 +13,7 @@ const streets = {
   spire: [
     [0, 'grid'], [198, 'ridge'], [484, 'salt'], [704, 'ridge'], [1170, 'trestle'],
     [1340, 'ridge'], [1650, 'wash'], [1850, 'trestle'], [2250, 'ridge'], [2420, 'works'],
-    [2710, 'ridge'], [3110, 'wash'], [3300, 'ridge'], [3650, 'salt'], [3870, 'ridge'], [4110, 'grid']
+    [2710, 'ridge'], [3110, 'wash'], [3300, 'ridge'], [MINING_ROAD[0], 'haul'], [MINING_ROAD[1], 'ridge'], [4110, 'grid']
   ],
   delta: [
     [0, 'grid'], [218, 'quay'], [542, 'cliff'], [810, 'regatta'], [1280, 'town'],
@@ -91,6 +93,7 @@ export const districts = {
   pontoon: { surface: 'pier', rail: 2 },
   regatta: { surface: 'asphalt', rail: 2 },
   works: { surface: 'foundry', rail: 1 },
+  haul: { surface: 'hardpan', rail: 3 },
   wash: { surface: 'hardpan', rail: 3 },
   ridge: { surface: 'asphalt', rail: 0 },
   ore: { surface: 'foundry', rail: 1 },

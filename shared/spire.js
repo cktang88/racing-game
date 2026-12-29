@@ -51,17 +51,20 @@ const knots = [
 ]
 const marker = ([s, x]) => ({ s, x })
 
+export const MINING_ROAD = [3590, 4040]
+
 export const spire = {
   id: 'spire',
   name: 'Spire Pass',
-  scene: 'Mountain pass',
-  style: 'Hill climb',
+  scene: 'Pacific cliffs',
+  style: 'Coastal descent',
   soundtrack: 'Cinder',
   palette: ['#c3ff62', '#44ccc3'],
   surface: 'sand',
   grip: 1.03,
   knots,
-  description: 'Climb the double spiral, sweep over the grid road and dive into the switchbacks.',
+  gravel: MINING_ROAD,
+  description: 'Climb through redwoods, dive toward the Pacific and kick up dust on the mining road.',
   pads: [
     [72, -4.2], [306, 3.9], [522, -3.5], [721, -3.8],
     [926, 4.1], [1168, -4.7], [1422, 4.3], [1594, -3.1],

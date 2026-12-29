@@ -21,3 +21,4 @@ export const CALDERA_LENS = {
   elevation: 1 / 1.44,
   offset: 0.314 / 1.44
 }
+export const SPIRE_SUN = [-54.9, 6, -24.24]

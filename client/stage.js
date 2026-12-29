@@ -1,4 +1,5 @@
 import { addValeSteps } from './vale.js'
+import { addLandmarkSteps } from './spire-landmarks.js'
 import { addSpireSteps } from './spire.js'
 import { addDeltaSteps } from './delta.js'
 import { courseKit } from './course-kit.js'
@@ -6,7 +7,7 @@ import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { addFanSteps } from './trackside.js'
 import { filterShadow } from './tent-shadow.js'
-import { LIDO_SUN, CALDERA_SUN } from './daylight.js'
+import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN } from './daylight.js'
 import { readProbe } from './probe.js'
 import { courseStream } from './course-stream.js'
 import { buildCourseSteps } from './coast.js'
@@ -92,7 +93,7 @@ export function createStage(scene, skyLight, sun, software) {
     group.name = track.name
     group.courseStream = courseStream(group, courseKit(track.id))
     delayUntil = 0
-    if (software) {
+    if (software && track.id !== 'spire') {
       const owner = group
       waiting = true
       scene.environment = null
@@ -118,7 +119,11 @@ export function createStage(scene, skyLight, sun, software) {
     reflections = night ? wetReflections(group, track, software) : null
     yield
     if (track.id === 'delta') animate = yield* addDeltaSteps(group, track, software)
-    else if (track.id === 'spire') animate = yield* addSpireSteps(group, track, software)
+    else if (track.id === 'spire') {
+      const mountain = yield* addSpireSteps(group, track, software)
+      const landmarks = yield* addLandmarkSteps(group, track, software)
+      animate = (...args) => { mountain(...args); landmarks?.(...args) }
+    }
     else if (track.id === 'vale') animate = yield* addValeSteps(group, track, software)
     else animate = yield* night
       ? addNamiSteps(group, track, reflections.source)
@@ -146,17 +151,19 @@ export function createStage(scene, skyLight, sun, software) {
     sun.color.setHex(night ? 0xc6daff : desert ? 0xffca97 : 0xffe1bb)
     sun.intensity = night ? 1.27 : desert ? 3.46 : 4.08
     if (track.id === 'spire') {
-      sun.color.setHex(0xfff3dc)
-      skyLight.color.setHex(0xc8e7ff)
-      skyLight.groundColor.setHex(0x829ab0)
+      sun.color.setHex(0xffba7f)
+      sun.intensity = 4.25
+      skyLight.color.setHex(0xbad2e7)
+      skyLight.groundColor.setHex(0xab9185)
       skyLight.intensity = 1.24
     } else if (track.id === 'delta') {
       sun.color.setHex(0xffcb8a)
-      skyLight.groundColor.setHex(0x74a8bc)
+      skyLight.groundColor.setHex(0xc9a889)
     }
     sun.userData.shafts = night ? 0.05 : 1
     if (night) direction.set(-32, 42, -28)
-    else if (desert && track.id !== 'spire') direction.fromArray(CALDERA_SUN)
+    else if (track.id === 'spire') direction.fromArray(SPIRE_SUN)
+    else if (desert) direction.fromArray(CALDERA_SUN)
     else direction.fromArray(LIDO_SUN)
   }
   function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {

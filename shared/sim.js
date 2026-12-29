@@ -1,5 +1,5 @@
 import { LAPS, lapsFor, TUNE, burst, driftBurst } from './tuning.js'
-import { PAD, LOOSE, gridSlots, onShoulder } from './surfaces.js'
+import { PAD, LOOSE, gridSlots, onShoulder, onGravel } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
@@ -320,6 +320,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
     !car.route &&
     (onShoulder(track, car.s, car.x) ||
       track.dirt.some(p => Math.abs(gap(p.s - car.s)) < LOOSE.span && Math.abs(p.x - car.x) < LOOSE.half))
+  const gravel = !car.air && car.power !== 'trail' && onGravel(track, car.s, car.route)
   const bog = car.muddy && car.power !== 'trail'
   const bonus = drivingTrait(car, k, dt, context?.notify)
   const useBoost =
@@ -377,7 +378,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const recovery = context?.recovery || 0
   const cruise = setup.cruise + (input.gas ? TUNE.push : 0) + bonus - scrub
   const pace = car.bot ? clamp(input.pace ?? 1, 0, 1) : 1
-  const grip = bog ? (track.surface === 'sand' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
+  const grip = bog ? (track.surface === 'sand' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : gravel ? 0.91 : 1
   const throttle = car.boosting ? setup.pull + (car.turbo > 0 ? (setup.overdrive ?? TUNE.overdrive) : 0) : 0
   // Grinding sheds momentum faster than a brush. Only part of boost
   // reaches the road until the driver steers clear of the rail.
@@ -407,7 +408,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
 
   // Shorten the line on the inside edge, bounded on tight corners.
   traction(
-    car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip,
+    car, k, (car.v - oldSpeed) / dt, dt, track.grip * setup.grip * (gravel ? 0.84 : 1),
     steer ? routeGuide(car, track) : 0, setup, lineTrim(car, track, k, steer, setup, recovery)
   )
   const previousX = car.x

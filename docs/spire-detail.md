@@ -19,3 +19,7 @@ A 55° vertical camera at 16∶9, 720 m far plane, 2 m above the centreline and 
 ## Follow-up after the first review
 
 The full-resolution atlas now retains all 2,048 × 1,024 samples from the bake. Slightly sparser branch whorls and finer tips show patches of sky at the right edge of the fir close-up. The four crowns share one 207 KiB WebP with a small version in the Caldera starter pack. The main crossing now uses a recessed web between thin flanges and individual plates at the diagonal connections. At the exit of the foundry deck a narrow rubber seal and two weathered edges separate the two types of paving.
+
+## Pacific descent
+
+The high crossing points toward a sunset from [The Sky Is On Fire](https://polyhaven.com/a/the_sky_is_on_fire) by Greg Zaal and Rico Cilliers, [CC0](https://polyhaven.com/license). Run `node scripts/bake-spire-sky.mjs the_sky_is_on_fire_4k.hdr` on the 4K Radiance source to crop out the town, align the opening in the clouds with the coast road and rebuild the panorama, horizon and environment textures. Sky and sun glitter share one direction on WebGL and WebGPU. The exposed shelf gives way to the light station and 450 metres of packed dirt at 3,590–4,040 m. Mudlark keeps its grip there. The deeper patches and soft shoulders still have separate entry and exit effects.

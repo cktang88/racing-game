@@ -70,3 +70,9 @@ export function onShoulder(track, s, x) {
   const inset = shoulderInset(track, track.local(s), Math.sign(x))
   return inset > 0 && Math.abs(x) > HALF_WIDTH - inset
 }
+
+export function onGravel(track, s, route) {
+  if (!track.gravel || route) return false
+  const station = track.local(s)
+  return station >= track.gravel[0] && station < track.gravel[1]
+}

@@ -104,14 +104,17 @@ function skyMaterial(source) {
     const coast = smoothstep(0.02, 0.46, d.y).oneMinus()
     const distance = mix(0.055, 0.323, coast).mul(source.uniforms.sea.value ? 1 : 0.72)
     const mist = mix(vec3(0.33, 0.49, 0.62), vec3(0.74, 0.54, 0.32), sunward.pow(3))
-    const warmth = vec3(1, 0.69, 0.36)
+    const sunset = source.uniforms.sunset?.value
+    const warmth = sunset ? vec3(1, 0.51, 0.18) : vec3(1, 0.69, 0.36)
     const skyLight = sunward
       .pow(6)
       .mul(0.115)
       .add(sunward.pow(44).mul(0.39))
       .add(sunward.pow(480).mul(1.24))
       .add(sunward.pow(12000).mul(18))
-    const aerial = mix(panorama.mul(vec3(0.96, 0.91, 0.85)), mist, distance).add(warmth.mul(skyLight))
+    const solar = sunward.pow(11).mul(0.17).add(sunward.pow(128).mul(0.62))
+      .add(sunward.pow(1500).mul(1.3)).add(smoothstep(0.99977, 0.99988, sunward).mul(10))
+    const aerial = sunset ? panorama.mul(0.75).add(warmth.mul(solar)) : mix(panorama.mul(vec3(0.96, 0.91, 0.85)), mist, distance).add(warmth.mul(skyLight))
     sky.colorNode = aerial
     if (source.uniforms.inland?.value) {
       const depth = angle.mul(11).sin().mul(0.023).add(0.101)
@@ -128,15 +131,16 @@ function skyMaterial(source) {
         .mul(0.027)
         .add(point.yx.mul(1.44).add(swell.mul(1.85)).add(clock.mul(1.2)).sin().mul(0.044))
         .add(point.mul(5.4).add(clock.mul(2.2)).sin().mul(0.016))
-      const wave = vec3(normal.x, 1, normal.y).normalize()
+      const slope = sunset ? normal.mul(mix(0.15, 1, smoothstep(0, 0.27, d.y.negate()))) : normal
+      const wave = vec3(slope.x, 1, slope.y).normalize()
       const spec = d.reflect(wave).dot(sun).max(0)
       const rim = wave.dot(d).negate().clamp().oneMinus().pow(5)
       const surface = mix(
         vec3(0.009, 0.08, 0.117),
-        aerial.mul(vec3(0.79, 0.86, 0.91)),
-        rim.mul(0.56).add(0.21)
+        sunset ? texture(source.uniforms.pano.value, vec2(coord.x, coord.y.negate())).level(0).rgb : aerial.mul(vec3(0.79, 0.86, 0.91)),
+        sunset ? rim.mul(0.39).add(0.07) : rim.mul(0.56).add(0.21)
       ).add(warmth.mul(spec.pow(38).mul(0.46).add(spec.pow(430).mul(4.6))))
-      sky.colorNode = mix(aerial, surface, smoothstep(0.012, 0.105, d.y.negate()))
+      sky.colorNode = mix(aerial, surface, sunset ? smoothstep(0, 0.012, d.y.negate()) : smoothstep(0.012, 0.105, d.y.negate()))
     }
   }
   return sky

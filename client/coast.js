@@ -3,20 +3,21 @@ import { finishBuild } from './build-steps.js'
 import { skyMap } from './sky-map.js'
 import { bayShader } from './nami-horizon.js'
 import * as T from 'three'
-import { LIDO_SUN, CALDERA_SUN, LIDO_LENS, CALDERA_LENS } from './daylight.js'
+import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN, LIDO_LENS, CALDERA_LENS } from './daylight.js'
 import { courseTextures } from './textures.js'
 import { ribbons } from './ribbons.js'
 import { signSteps } from './signs.js'
 import { buildDeckSteps, roadFeatureSteps } from './road-furniture.js'
 
 function horizon(scene, track) {
-  const id = track.id === 'spire' ? 'lido' : courseKit(track.id)
+  const sunset = track.id === 'spire'
+  const id = sunset ? 'spire' : courseKit(track.id)
   const night = id === 'nami',
     desert = id === 'caldera'
   const coast = id === 'lido'
   const loader = courseTextures(scene)
   const time = { value: 0 }
-  const pano = skyMap(scene, loader, id, coast ? '/lido/sky.webp' : '/' + id + '.webp')
+  const pano = skyMap(scene, loader, id, sunset ? '/spire/sunset.webp' : coast ? '/lido/sky.webp' : '/' + id + '.webp')
   pano.colorSpace = T.SRGBColorSpace
   pano.wrapS = T.RepeatWrapping
   pano.minFilter = T.LinearFilter
@@ -27,11 +28,11 @@ function horizon(scene, track) {
   env.mapping = T.EquirectangularReflectionMapping
   scene.environment = env
   scene.environmentIntensity = night ? 1.4 : (desert ? 1 : 0.8) * 1.64
-  const sun = new T.Vector3().fromArray(desert ? CALDERA_SUN : LIDO_SUN).normalize()
+  const sun = new T.Vector3().fromArray(sunset ? SPIRE_SUN : desert ? CALDERA_SUN : LIDO_SUN).normalize()
   const lens = desert ? CALDERA_LENS : LIDO_LENS
   // The coastal chart contains buildings up to v=0.32. Use only its
   // cloud layer above the inland ridge in both graphics backends.
-  const inland = track.id === 'spire' || track.id === 'vale'
+  const inland = track.id === 'vale' || track.id === 'delta'
   const sky = new T.Mesh(
     new T.SphereGeometry(800, 48, 20),
     new T.ShaderMaterial({
@@ -39,10 +40,11 @@ function horizon(scene, track) {
       uniforms: {
         pano: { value: pano },
         time,
+        sunset: { value: sunset ? 1 : 0 },
         inland: { value: inland ? 1 : 0 },
         sea: { value: desert || inland ? 0 : 1 },
-        offset: { value: inland ? 0.335 : lens.offset },
-        elevation: { value: inland ? (1 - 0.335) * 2 / Math.PI : lens.elevation },
+        offset: { value: sunset ? 0 : inland ? 0.335 : lens.offset },
+        elevation: { value: sunset ? 2 / Math.PI : inland ? (1 - 0.335) * 2 / Math.PI : lens.elevation },
         azimuth: { value: lens.azimuth },
         rotation: { value: lens.rotation },
         sun: { value: sun },
@@ -61,7 +63,7 @@ function horizon(scene, track) {
         ? bayShader
         : `
     uniform sampler2D pano;
-    uniform float time,sea,inland,offset,day,elevation,azimuth,rotation;
+    uniform float time,sunset,sea,inland,offset,day,elevation,azimuth,rotation;
     uniform vec3 sun;
     varying vec3 dir;
     void main() {
@@ -82,6 +84,11 @@ function horizon(scene, track) {
         c=mix(c*vec3(.96,.91,.85),mist,air);
         vec3 warmth=vec3(1.,.69,.36);
         c+=warmth*(.115*pow(glare,6.)+.39*pow(glare,44.)+1.24*pow(glare,480.)+18.*pow(glare,12000.));
+        if(sunset>.5){
+          warmth=vec3(1.,.51,.18);
+          c=textureLod(pano,uv,0.).rgb*1.23;
+          c+=warmth*(.17*pow(glare,11.)+.62*pow(glare,128.)+1.3*pow(glare,1500.)+10.*smoothstep(.99977,.99988,glare));
+        }
         if(inland>.5 && d.y<.18){
           // Hide the marine horizon below two distant layers of foothills.
           float ridge=.101+.023*sin(11.*a)+.014*cos(23.*a)+.006*sin(69.*a)+.003*cos(158.*a);
@@ -90,18 +97,20 @@ function horizon(scene, track) {
           foothills=mix(foothills,vec3(.16,.25,.35),smoothstep(.03,.14,depth+.028*sin(38.*a)));
           c=mix(c,foothills,smoothstep(-.008,.012,depth));
         }
-        if(sea>.5&&d.y<-.012){
+        if(sea>.5&&d.y<0.){
           // Intersect the water plane. Break the sun path into flecks with
           // two swell scales and preserve parallax as the car moves.
           vec2 p=cameraPosition.xz-cameraPosition.y*d.xz/min(-.026,d.y);
           vec2 swell=sin(p*vec2(.331,.606)+time*.85);
           vec2 normal=swell*.027+.044*sin(p.yx*1.44+swell*1.85+time*1.2)+.016*sin(p*5.4+time*2.2);
+          if(sunset>.5) normal*=mix(.15,1.,smoothstep(.0,.27,-d.y));
           vec3 wave=normalize(vec3(normal.x,1.,normal.y));
           float spec=max(0.,dot(reflect(d,wave),sun));
           float rim=pow(1.-clamp(-dot(wave,d),0.,1.),5.);
           vec3 surface=mix(vec3(.009,.08,.117),c*vec3(.79,.86,.91),.21+.56*rim);
+          if(sunset>.5) surface=mix(vec3(.012,.068,.103),textureLod(pano,vec2(uv.x,-uv.y),0.).rgb,.07+.39*rim);
           surface+=warmth*(.46*pow(spec,38.)+4.6*pow(spec,430.));
-          c=mix(c,surface,smoothstep(.012,.105,-d.y));
+          c=mix(c,surface,sunset>.5?smoothstep(0.,.012,-d.y):smoothstep(.012,.105,-d.y));
         }
       }
       gl_FragColor=vec4(c,1.);
@@ -116,7 +125,7 @@ function horizon(scene, track) {
     night ? '#303d61' : desert ? '#d4b49a' : '#91a9bd',
     night ? 0.00455 : desert ? 0.00286 : 0.00362
   )
-  if (track.id === 'spire') scene.fog = new T.FogExp2('#bad5eb', 0.00176)
+  if (track.id === 'spire') scene.fog = new T.FogExp2('#c7aca2', 0.00208)
   if (track.id === 'delta') scene.fog = new T.FogExp2('#edc59f', 0.00217)
   if (track.id === 'vale') scene.fog = new T.FogExp2('#b0babe', 0.00215)
   return time
