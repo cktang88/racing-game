@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { courseTextures } from './textures.js'
 import { randomSource } from './lido-batch.js'
-import { rockyShore, stackWash } from './spire-tide.js'
+import { rockyShore, stackWash, tide } from './spire-tide.js'
+import { SPIRE_WIND, swellProfile } from './ocean.js'
 
 const { min, max, sin, cos, hypot, abs } = Math
 const clamp = v => min(1, max(0, v))
@@ -112,7 +113,7 @@ export function spireSheets(alpha = false) {
     const mesh = new T.Mesh(geo, material)
     mesh.name = 'Spire · ' + name
     group.add(mesh)
-    yield* visibility.registerSteps(mesh, ends)
+    yield* visibility.registerSteps(mesh, ends, alpha ? 1.25 : undefined)
     return mesh
   }
   return { strip, finish }
@@ -232,7 +233,8 @@ function outcrop(stone, surf, brush, random, x, z, rx, rz, h, strike) {
 }
 
 export function* spireCoast(group, track, visibility, software) {
-  const stone = spireSheets(), surf = spireSheets(true), masonry = spireSheets(), brush = spireSheets()
+  const stone = spireSheets(), masonry = spireSheets(), brush = spireSheets()
+  const surf = tide(spireSheets(true), yield* swellProfile(SPIRE_WIND))
   const random = randomSource(32651)
   const loader = courseTextures(group)
   function image(file, colour = true) {
@@ -295,10 +297,7 @@ export function* spireCoast(group, track, visibility, software) {
   yield* stone.finish(group, visibility, 'Pacific sea stacks', cliffs)
   yield
   yield* brush.finish(group, visibility, 'Sheltered coves', group.getObjectByName('Spire · subalpine firs').material)
-  yield* surf.finish(group, visibility, 'Shoal breakers', foam)
+  const washAt = yield* surf.finish(group, visibility, 'Shoal breakers', foam)
   yield* masonry.finish(group, visibility, 'Sea wall', wall)
-  return time => {
-    foam.map.offset.x = (time * 0.048) % 1
-    foam.opacity = 0.83 + 0.15 * sin(time * 1.63)
-  }
+  return washAt
 }

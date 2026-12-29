@@ -1,4 +1,5 @@
-import { MathUtils } from 'three'
+import { Box3, MathUtils, StreamDrawUsage, Vector3 } from 'three'
+import { SPIRE_WIND } from './ocean.js'
 
 const { hypot, sin, cos, min, max } = Math
 const { smoothstep } = MathUtils
@@ -9,7 +10,7 @@ const { smoothstep } = MathUtils
 function strip(sheet, samples) {
   const rows = [[], [], [], [], []]
   for (const { x, z, dx, dz, lip, u, span, ox = x, oz = z } of samples) {
-    const exposed = smoothstep(-dx * 0.96 - dz * 0.28, -0.82, 0.77)
+    const exposed = smoothstep(-dx * SPIRE_WIND[0] - dz * SPIRE_WIND[1], -0.82, 0.77)
     const reach = span * (0.57 + 0.55 * exposed)
     const drift = 0.061 * sin(x * 1.04 + z * 0.35) + 0.028 * cos(z * 2.12 - x * 0.71)
     const top = min(1, (0.84 + 1.47 * exposed) / max(0.03, lip[1]))
@@ -21,7 +22,7 @@ function strip(sheet, samples) {
     rows[0].push([px, height, pz, u, 0.15, 0.47, 0.54, 0.65, 0])
     rows[1].push([x + 0.18 * dx, 0.091, z + 0.18 * dz, u, 0.24, 0.38, 0.47, 0.52, 0.9])
     const white = 0.46 + 0.82 * exposed
-    rows[2].push([x + rx * 0.21, 0.27, z + rz * 0.21, u, 0.52 + drift, white, white, white, 0.42 + 0.55 * exposed])
+    rows[2].push([x + rx * 0.21, 0.27, z + rz * 0.21, u, 0.52 + drift, white, white * 0.94, white * 0.89, 0.42 + 0.55 * exposed])
     rows[3].push([ox + rx * 0.54, 0.12, oz + rz * 0.54, u, 0.66 + drift, 0.92, 0.84, 0.78, 0.31 + 0.32 * exposed])
     rows[4].push([ox + rx, 0.048, oz + rz, u, 0.965, 0.74, 0.63, 0.58, 0])
   }
@@ -109,4 +110,82 @@ export function rockyShore(sheet, track, ground, stone) {
     stone.strip(ledges)
     strip(sheet, samples)
   }
+}
+
+// The shore shares one draw with the stacks. Sample the actual passing
+// swell on the CPU only for visible strips. An incoming bore reaches the
+// outer row first. Water on the face drains after the crest has passed.
+export function tide(sheet, sea) {
+  const strips = []
+  const point = new Vector3()
+  let start = 0
+  function add(rows) {
+    const n = rows[0].length
+    const bounds = new Box3()
+    const wave = new Float32Array(n * 3)
+    for (const row of rows) for (const p of row) bounds.expandByPoint(point.fromArray(p))
+    for (let i = 0; i < n; i++) {
+      const [x, , z] = rows[1][i]
+      const [u, v] = sea.phase(x, z)
+      wave[3 * i] = u
+      wave[3 * i + 1] = v
+      wave[3 * i + 2] = (rows[2][i][8] - 0.42) / 0.55
+    }
+    strips.push({ start, n, bounds: bounds.expandByScalar(1.25), wave })
+    start += n * rows.length
+    sheet.strip(rows)
+  }
+  function* finish(group, visibility, name, material) {
+    const mesh = yield* sheet.finish(group, visibility, name, material)
+    const { position, color } = mesh.geometry.attributes
+    position.setUsage(StreamDrawUsage)
+    color.setUsage(StreamDrawUsage)
+    const rest = position.array.slice()
+    const vertices = position.array
+    const rgba = color.array
+    function reach(index, anchor, f, h, opacity) {
+      const k = index * 3
+      vertices[k] = rest[anchor] + f * (rest[k] - rest[anchor])
+      vertices[k + 1] = h
+      vertices[k + 2] = rest[anchor + 2] + f * (rest[k + 2] - rest[anchor + 2])
+      rgba[4 * index + 3] = opacity
+    }
+    return (time, frustum) => {
+      let first = Infinity,
+        end = 0
+      for (const cell of strips) {
+        if (cell.last === time || (frustum && !frustum.intersectsBox(cell.bounds))) continue
+        const { start, n, wave } = cell
+        cell.last = time
+        first = min(first, start)
+        end = start + n * 4
+        for (let i = 0; i < n; i++) {
+          const u = wave[3 * i],
+            v = wave[3 * i + 1],
+            open = wave[3 * i + 2]
+          const approach = smoothstep(sea.height(u, v, time + 0.55), 0.44, 0.84)
+          const pressure = smoothstep(sea.height(u, v, time), 0.37, 0.79)
+          const drain = smoothstep(sea.height(u, v, time - 0.41), 0.34, 0.82)
+          const crest = pressure * (0.12 + 0.88 * open)
+          const rise = 0.11 + 0.44 * pressure + 0.45 * drain
+          const top = start + i,
+            base = 3 * (top + n)
+          reach(top, base, rise, 0.08 + rise * (rest[3 * top + 1] - 0.08), 0.11 * drain)
+          rgba[4 * (top + n) + 3] = 0.47 + 0.33 * (1 - open) + 0.17 * drain
+          const roll = 0.61 + 0.45 * approach + 0.26 * drain - 0.29 * pressure
+          reach(top + 2 * n, base, roll, 0.083 + 0.79 * crest, 0.095 + 0.87 * crest)
+          const run = open * (0.34 * approach + 0.23 * drain)
+          reach(top + 3 * n, base, 0.71 + 0.39 * approach, 0.067 + 0.38 * approach * open, 0.058 + run)
+        }
+      }
+      if (end <= first) return
+      position.clearUpdateRanges()
+      color.clearUpdateRanges()
+      position.addUpdateRange(3 * first, 3 * (end - first))
+      color.addUpdateRange(4 * first, 4 * (end - first))
+      position.needsUpdate = color.needsUpdate = true
+      material.map.offset.x = (time * 0.036) % 1
+    }
+  }
+  return { strip: add, finish }
 }

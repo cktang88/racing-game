@@ -887,8 +887,9 @@ export function* addSpireSteps(group, track, software) {
   yield
   const water = yield* spireCoast(group, track, visibility, software)
   return (time, _dt, camera) => {
-    water(time)
-    crossing(visibility.update(camera), camera?.position)
+    const frustum = visibility.update(camera)
+    water(time, frustum)
+    crossing(frustum, camera?.position)
     if (camera?.position) faceTrees(camera.position)
   }
 }

@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { rockyShore, stackWash } from '../client/spire-tide.js'
+import * as T from 'three'
+import { finishBuild } from '../client/build-steps.js'
+import { SPIRE_WIND, swellProfile } from '../client/ocean.js'
+import { spireSheets } from '../client/spire-coast.js'
+import { rockyShore, stackWash, tide } from '../client/spire-tide.js'
 
 test('Spire breakers close at the stack seam, with a darker sheltered side and transparent margins', () => {
   const ring = [
@@ -41,4 +45,42 @@ test('the moving shoreline shares all vertices between adjacent culling cells', 
       if (j === 4) assert.equal(ground(x, z), 0)
     }
   }
+})
+
+test('the incoming swell lifts and drains at a stack, with exact seeks and no invisible uploads', () => {
+  const group = new T.Group()
+  const sea = finishBuild(swellProfile(SPIRE_WIND))
+  const surf = tide(spireSheets(true), sea)
+  const lip = [[-420, 0, -410, 0], [-420, 0, -413, 0.2]]
+  stackWash(surf, [lip, lip.map(([x, , z]) => [x + 0.25, 3, z])], -408, -412, 34)
+  const material = new T.MeshBasicMaterial({ map: new T.Texture() })
+  const draw = finishBuild(surf.finish(group, { *registerSteps() {} }, 'test', material))
+  const { position, color } = group.children[0].geometry.attributes
+  assert.equal(position.usage, T.StreamDrawUsage)
+  assert.equal(color.itemSize, 4)
+  draw(1, { intersectsBox: () => false })
+  assert.equal(position.version, 0)
+  draw(1)
+  const first = position.array.slice()
+  const tint = color.array.slice()
+  draw(1)
+  assert.equal(position.version, 1)
+  let low = Infinity, high = 0, bright = 0, dark = 1
+  for (let frame = 0; frame < 480; frame++) {
+    draw(1 + frame / 30)
+    low = Math.min(low, position.getY(0))
+    high = Math.max(high, position.getY(0))
+    bright = Math.max(bright, color.getW(4))
+    dark = Math.min(dark, color.getW(4))
+    assert.ok(position.array.every(Number.isFinite))
+    assert.ok(color.array.every(Number.isFinite))
+    for (const attr of [position, color]) {
+      for (const range of attr.updateRanges) assert.ok(range.start + range.count <= attr.array.length)
+    }
+  }
+  assert.ok(high - low > 1.3)
+  assert.ok(bright - dark > 0.55)
+  draw(1)
+  assert.deepEqual(position.array, first)
+  assert.deepEqual(color.array, tint)
 })
