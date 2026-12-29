@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { readGallery } from '../client/gallery-data.js'
+import { coping } from '../client/rome-monuments.js'
 import { addFans } from '../client/trackside.js'
 import { TRACKS } from '../shared/track.js'
 import { finishBuild } from '../client/build-steps.js'
@@ -106,6 +107,7 @@ test('the two rail rows share the stage wardrobe and yield their seats to the ri
   assert.equal(rail[0].geometry.attributes.position, other.geometry.attributes.position)
   assert.notEqual(rail[0].geometry, other.geometry)
   assert.notEqual(rail[0].morphTargetInfluences, other.morphTargetInfluences)
+  for (const actor of rail) supported(actor)
   const map = other.material.map
   map.userData.wardrobePending = 1
   show(2, 92)
@@ -129,3 +131,44 @@ test('the two rail rows share the stage wardrobe and yield their seats to the ri
   show(2, 92)
   assert.deepEqual(front.morphTargetInfluences, active)
 })
+
+// Evaluate the posed support vertices, including the grip and the feet.
+// A broad rectangular hand rest used to bury the tips by as much as 15 cm.
+function supported(actor) {
+  const p = new T.Vector3()
+  const floor = actor.geometry.boundingBox.min.y
+  const vertices = new Set(actor.geometry.index.array)
+  const original = actor.morphTargetInfluences
+  for (const t of [0, 0.51]) {
+    let closest = Infinity
+    const soles = [0, 0]
+    actor.morphTargetInfluences = [
+      Math.sin(t * 2.83),
+      Math.cos(t * 2.83),
+      Math.sin(t * 8.9),
+      Math.cos(t * 8.9),
+      0,
+      0
+    ]
+    for (const i of vertices) {
+      actor.getVertexPosition(i, p)
+      const y = p.y - floor
+      const rear = p.z < -1.42
+      if (y < (rear ? 0.67 : 0.06)) {
+        assert.ok(Math.abs(p.x) < 5.41 && p.z >= -2.76 && p.z < 0)
+        assert.ok(y >= (rear ? 0.6099 : -0.0001))
+        soles[Number(rear)]++
+      }
+      if (p.z <= coping[0][0]) continue
+      const j = coping.findIndex(([z]) => z > p.z)
+      if (j < 0) continue
+      const [u, v] = coping[j - 1],
+        [x, h] = coping[j]
+      const cap = v + ((h - v) * (p.z - u)) / (x - u)
+      closest = Math.min(closest, y - cap)
+    }
+    assert.ok(closest >= -0.001 && closest < 0.013, actor.name + ' grip clearance ' + closest)
+    assert.ok(Math.min(...soles) > 200)
+  }
+  actor.morphTargetInfluences = original
+}

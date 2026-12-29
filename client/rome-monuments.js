@@ -268,6 +268,21 @@ function column(b, f, yaw, x, y, z, h, r, detail = false, attic = false) {
     }
 }
 
+// Depth, height above the first landing and occlusion. A wrist rests
+// on the flat, while fingers curl over the bevel toward the track.
+export const coping = [
+  [-0.072, 0.85, 0.51],
+  [-0.072, 1.022, 0.87],
+  [-0.057, 1.053, 1],
+  [0.0, 1.053, 1],
+  [0.018, 1.025, 0.99],
+  [0.049, 0.979, 0.89],
+  [0.083, 0.92, 0.77],
+  [0.096, 0.874, 0.68],
+  [0.081, 0.813, 0.47],
+  [-0.072, 0.85, 0.43]
+]
+
 // A bowed textile velarium projects beyond the high portico. Leave gaps
 // for sunlight at stair aisles and for the elevated crossing at 160 m.
 function* circus(b, software) {
@@ -322,16 +337,27 @@ function* circus(b, software) {
     }
     // Low marble parapet. Its coping is at elbow height on the first
     // landing and ends flush with the stair jambs.
-    box(4.36, 0.098, 10.8, 1.58, 0.226, 0xd1ad87)
-    box(5.196, 0.071, 10.89, 0.148, 0.304, limestone)
+    box(4.314, 0.001, 10.8, 1.479, 0.13, 0xd1ad87)
+    b.sheet(
+      coping.map(([z, h, value]) =>
+        sides.map(side => [
+          ...f(side * 5.438, levels[0].height + h, z),
+          side * 1.67,
+          0.22 + (h - z) * 0.37,
+          value
+        ])
+      ),
+      limestone,
+      'ashlar'
+    )
     box(3.75, 0.118, 10.86, 0.184, 0.319, travertine)
     // A palmette band sits under the projecting capstone. The small
     // shadow line falls across the upper gold braid.
-    ribbon(b, f, 0, 4.19, 0.22, 10.5, 0.86, 0, 0xf4e0bf)
-    box(4.075, 0.217, 10.5, 0.118, 0.076, 0xc29b6b)
+    ribbon(b, f, 0, 4.142, 0.07, 10.5, 0.86, 0, 0xf4e0bf)
+    box(4.035, 0.062, 10.5, 0.118, 0.076, 0xc29b6b)
     for (const side of sides) {
-      b.box(f(side * 5.22, 4.6, 0.17), 0.45, 1.44, 0.45, travertine, yaw, 'ashlar')
-      b.box(f(side * 5.22, 5.31, 0.17), 0.56, 0.145, 0.52, limestone, yaw, 'ashlar')
+      b.box(f(side * 5.29, 4.6, 0.165), 0.34, 1.44, 0.43, travertine, yaw, 'ashlar')
+      b.box(f(side * 5.29, 5.31, 0.165), 0.41, 0.145, 0.42, limestone, yaw, 'ashlar')
     }
     box(8, -21.82, 12, 11, 9.8, 0xddb58c)
     box(13.58, -21.7, 12, 0.62, 10.42, limestone)
