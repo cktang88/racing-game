@@ -12,9 +12,9 @@ const bump = x => max(0, 1 - x * x) ** 2
 // Offshore distance, fraction of height, turn, transmitted light and froth.
 const section = [
   [10, 0, 0, 0.03, 0],
-  [7.4, 0.5, 0, 0.08, 0],
-  [5.3, 0.77, 0.08, 0.25, 0.02],
-  [3.5, 0.92, 0.24, 0.52, 0.08],
+  [7.1, 0.32, 0, 0.08, 0.04],
+  [5.1, 0.65, 0.08, 0.23, 0.07],
+  [3.5, 0.88, 0.24, 0.43, 0.12],
   [2.6, 0.99, 0.52, 0.91, 0.25],
   [1.7, 1, 0.82, 1, 0.62],
   [0.9, 0.97, 0.99, 1, 0.9],
@@ -58,7 +58,7 @@ function ripples() {
     const y = (2 * Math.floor(i / size)) / size - 1
     const rim = max(0, 1 - x * x - y * y)
     // Strongly backlit filaments and holes, with a scatter of pinpoints.
-    const filament = max(0, v - 1.62) ** 1.9 + rng() ** 7
+    const filament = max(0, v - 1.77) ** 1.48 + rng() ** 7
     spray[4 * i + 3] = 255 * clamp(rim * filament)
     const ridge = bump((v - 2.5) * 5.7)
     data.fill(255 * clamp(0.12 + v * v * 0.09 + 0.37 * ridge), 4 * i, 4 * i + 3)
@@ -96,8 +96,8 @@ function shoreline(track, station, side, steps) {
       s = sin(p.heading)
     const light = -(sun.x * c + sun.z * s) * side
     const strength = market
-      ? 10.4 * bump((z + 5) / 16) + 6.8 * bump((z - 11) / 13)
-      : 12.8 * bump((z + 10) / 11) + 8.4 * bump((z - 14) / 9)
+      ? 8.9 * bump((z + 4.8) / 14) + 6.2 * bump((z - 9) / 12) + 1.4 * bump((z + 9) / 3.1)
+      : 11.3 * bump((z + 9) / 10) + 9.2 * bump((z - 14) / 9) + 4.7 * bump((z + 15.7) / 5.2)
     const far = !market && z > 2
     const start = market ? 0.03 + (z + 24) * 0.014 : far ? 0.31 + 0.014 * (z - 4) : 0.13 + 0.016 * (z + 24)
     return {
@@ -107,10 +107,10 @@ function shoreline(track, station, side, steps) {
       side,
       z,
       light,
-      height: strength * (1 + 0.043 * sin(z * 1.13) + 0.048 * (rng() - 0.5)),
+      height: strength * (1 + 0.095 * sin(z * 1.13) + 0.098 * (rng() - 0.5)),
       apex: market ? 0.92 : far ? 1.31 : 1.02,
-      reach: market ? 0.62 : far ? 0.75 : 0.53,
-      start: start + 0.04 * sin(z * 0.61),
+      reach: market ? 0.7 : far ? 0.75 : 0.57,
+      start: start + 0.076 * sin(z * 0.61),
       noise: Float32Array.from({ length: rows }, () => rng() * 2 - 1)
     }
   })
@@ -150,7 +150,8 @@ function swell(group, steps, water) {
   )
   mesh.name = 'Lido · breaker and wash'
   mesh.frustumCulled = mesh.visible = false
-  mesh.renderOrder = -1
+  // Draw after distant additive pickup rings seen through the market bend.
+  mesh.renderOrder = 1
   group.add(mesh)
 
   function draw(line, age, stride) {
@@ -162,19 +163,28 @@ function swell(group, steps, water) {
       const h = crest(col, t)
       const curl = turn(col, t, h)
       const rake = sin(z * 1.12 - age * 5.2)
+      // The top peels into separate fingers while smaller cross waves
+      // alternately lift and shadow the exposed back of the swell.
+      const cross = cos(1.42 * z + 3.32 * t)
+      const spill = clamp(2 * t - 0.77) * bump(1.9 * cross) * (0.6 + 0.4 * noise[5])
       const cover = clamp(h * 1.4)
       const broken = clamp((t - 1.17) * 1.4)
       const run = clamp(age - 0.5) * clamp(5 - age) * clamp(col.height * 0.23)
       for (let j = 0; j < section.length; j++) {
         const [off, v, lip, tone, foam] = section[j]
         const wave = 0.36 * sin(z * 1.9 - j * 0.64 + t * 7) + rake * 0.23 + 0.41 * noise[j]
-        const tear = wave * (0.11 + foam * 1.4)
-        const x = side * (off - lip * curl + tear * cover * 0.64)
-        const y = j === 0 ? -p.y : -0.26 + h * (v + 0.13 * tear) - lip * broken * curl * 0.38
+        const back = j < 5 ? bump((j - 2) / 3) : 0
+        const tear = wave * (0.18 + foam * 0.93 + back * 0.59)
+        const drop = lip * (broken * curl * 0.38 + h * foam * spill * 0.21)
+        const x = side * (off - lip * curl + cover * (tear * 0.64 + 1.52 * back * cross))
+        const y = j === 0 ? -p.y : -0.26 + h * (v + 0.13 * tear - 0.08 * back * cross) - drop
         pos.setXYZ(n, p.x + c * x, p.y + y, p.z + s * x)
-        const sunlit = 0.43 + light * 0.19 + wave * 0.32
+        const sunlit = 0.43 + light * 0.19 + wave * 0.31
         const scatter = tone * (sunlit + 0.57 * max(0, -light))
-        const white = (max(0, foam + tear * 0.5) ** 1.6 + 0.48 * broken * v) * (0.84 + sunlit + 0.29 * wave)
+        const streak = max(0, wave * 0.52 + 0.44 * rake + 0.22 * noise[j]) ** 5
+        const white =
+          (max(0, foam + tear * 0.51) ** 1.6 + 0.48 * broken * v + 0.21 * streak) *
+          (0.84 + sunlit + 0.29 * wave)
         const glint = max(0, wave) ** 7 * 1.9
         color.setXYZW(
           n,
@@ -248,11 +258,12 @@ export function lidoBreakers(group, track, software) {
     new T.MeshBasicMaterial({
       map: mist,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.55,
       depthWrite: false
     }),
     Math.ceil(seeds.length / 3)
   )
+  veil.mesh.renderOrder = 2
   const batches = [spray, veil]
   const look = new T.Vector3(),
     toSite = new T.Vector3()
@@ -280,9 +291,10 @@ export function lidoBreakers(group, track, software) {
       const t = age - start - launch
       if (t < 0) continue
       const h = crest(col, launch)
-      const root = turn(col, launch, h) * (0.71 + 0.29 * d)
-      const wind = (6.62 - root) * (0.39 + 0.59 * e)
-      const lift = 10.7 * (1.16 - launch / col.apex) + 4.3 * f
+      const windward = d < 0.29
+      const root = windward ? -2.8 + 5 * d : turn(col, launch, h) * (0.78 + 0.22 * d)
+      const wind = windward ? -1.52 * e : (6.62 - root) * (0.39 + 0.59 * e)
+      const lift = 9.7 * (1.17 - launch / col.apex) + 4.3 * f
       const y = h * (0.94 + 0.14 * e) + t * (lift - 4.905 * t)
       if (y < 0) continue
       const drag = exp(-t * 3.1)
@@ -292,10 +304,10 @@ export function lidoBreakers(group, track, software) {
       pose.position.set(p.x + c * x + s * z, p.y + y, p.z + s * x - c * z)
       const fade = min(1, t * 8, y * 1.4)
       if (puff) {
-        const radius = min(1.23 + d * 2.6, (6.7 + side * x) * 1.6) * fade
+        const radius = min(1.42 + 2.53 * f, (6.7 + side * x) * 1.6) * fade * clamp(2.3 - t)
         pose.quaternion.copy(camera.quaternion)
-        pose.rotateZ(-0.78 + t * 0.97 + e * 0.75)
-        pose.scale.set(radius * 0.86, radius * 1.09, 1)
+        pose.rotateZ((windward ? 0.61 : -0.78) + t * 0.97 + e * 0.75)
+        pose.scale.set(radius * 0.78, radius * 1.07, 1)
       } else {
         const vx = -side * wind * 3.1 * drag
         velocity.set(c * vx + s * vz, lift - 9.81 * t, s * vx - c * vz)
