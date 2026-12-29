@@ -140,7 +140,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | Command | Coverage |
 | --- | --- |
 | `npm test` | Simulation, vehicle dynamics and live WebSocket tests |
-| `node scripts/skill-check.mjs` | [360 head-to-head races](docs/race-pace.md) comparing skill levels with and without catch-up assistance |
+| `node scripts/skill-check.mjs` | [720 races across four grid sizes](docs/race-pace.md) comparing skill levels with and without catch-up assistance |
 | `node scripts/lane-probe.mjs` | [78,350 attempts](docs/lane-probes.md) across ramps, joins and linked rewards |
 | `npm run test:portable` | Embedded solo build, startup, garage, powers, circuits, drive and pause without network access |
 | `npm run test:keyboard` | Keyboard editing, conflicts, saved bindings, solo controls and multiplayer inputs over loopback |

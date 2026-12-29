@@ -2,17 +2,25 @@
 
 ## Manual driving and catch-up assistance
 
-Run `node scripts/skill-check.mjs` for 360 five-lap head-to-head simulations. Use `JSON_RESULTS=1` for individual results. Each matchup runs on three tracks with five matched factory builds, two steering seeds and both starting orders. Both entrants use player slots, so either can receive assistance. The control run removes all recovery effects together. All drivers finished within six minutes.
+Run `node scripts/skill-check.mjs` for 360 duels. For larger grids, run `node scripts/skill-check.mjs 1 3`, then replace the last argument with 4 and 8. Each larger grid adds 120 five-lap races. Set `JSON_RESULTS=1` for individual results.
 
-| Opponent | Skilled wins with help enabled | Median lead | Skilled wins with help disabled | Median lead |
-| --- | ---: | ---: | ---: | ---: |
-| Error-prone | 60/60 | 16.21 s | 60/60 | 33.18 s |
-| Novice | 60/60 | 12.67 s | 60/60 | 30.35 s |
-| Competent keyboard | 41/60 | 0.70 s | 47/60 | 1.39 s |
+Each race uses the same factory build for every driver. The sweep covers all five cars and three circuits, reverses the starting order and repeats each race with all catch-up effects disabled. All seats use player rules. Duels use two steering seeds, larger fields one. The skilled driver starts in the first and last roster slots, so the sweep does not cover every grid position.
 
-The skilled script uses analog steering, aims for ramps and pads, and avoids obstacles. The weaker scripts react slowly and introduce steering errors. The keyboard script uses quicker digital steering, drift and boost. The median lead is the opponent’s finish time minus the skilled driver’s, including losses.
+The skilled script uses analog steering, targets ramps and pads, and avoids obstacles. The novice and error-prone scripts react slowly and make steering mistakes. A mixed field has one competent keyboard rival using quicker digital steering, drift and boost. The other opponents are novices.
 
-Against the competent keyboard driver, the skilled script won 19/20 on Lido, 8/20 on Caldera and 14/20 on Nami with assistance enabled. With the previous next-car-only gap, it won 39/60 overall. In a duel the leader is also the next car, so this comparison measures the revised distance scaling. The three-car regression in test/pace.test.js checks the split between the two gaps. These are scripted comparisons with limited seeds, not estimates of human win rates.
+| Drivers | Opponents | Skilled wins with help | Median lead | Skilled wins without help | Median lead |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 2 | Error-prone | 60/60 | 15.80 s | 60/60 | 33.18 s |
+| 2 | Novice only | 60/60 | 13.89 s | 60/60 | 30.35 s |
+| 2 | Competent keyboard | 41/60 | 0.52 s | 47/60 | 1.39 s |
+| 3 | Novice only | 30/30 | 13.59 s | 30/30 | 26.41 s |
+| 3 | Mixed | 25/30 | 0.88 s | 23/30 | 2.44 s |
+| 4 | Novice only | 30/30 | 12.78 s | 30/30 | 27.66 s |
+| 4 | Mixed | 20/30 | 1.12 s | 23/30 | 2.49 s |
+| 8 | Novice only | 30/30 | 12.27 s | 30/30 | 23.84 s |
+| 8 | Mixed | 25/30 | 0.88 s | 24/30 | 1.20 s |
+
+The lead is the fastest opponent’s time minus the skilled driver’s time, including losses. In duels the leader and next car are the same driver. The [three-car test](../test/pace.test.js) also checks the specific case of two drivers five metres apart and about 500 m behind the leader. These scripted samples measure game balance and cannot predict human win rates.
 
 ## Historical benchmark before manual driving
 
