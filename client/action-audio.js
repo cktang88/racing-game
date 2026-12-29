@@ -72,8 +72,8 @@ export function actionAudio(tone, silence) {
     }
     const next = trackFor(race.track)
     const time = sceneTime(race, 0, 0)
-    const s = next.local(me.s)
-    const currentLap = Math.floor(me.s / next.length)
+    const s = me.s < 0 ? me.s : next.local(me.s)
+    const currentLap = Math.max(0, Math.floor(me.s / next.length))
     const fresh = next !== track || me.id !== driver || currentLap !== lap
     const reset = fresh || time < previous || time - previous > 0.5 || Math.abs(s - last) > 55
     const list = cues[next.id]

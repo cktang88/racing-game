@@ -42,16 +42,23 @@ export function cueClock(track) {
   const ages = new Float64Array(list.length)
   let previous, last, driver
   return (me, time) => {
-    const s = track.local(me.s)
+    // Cars line up on negative stations behind the timing bridge.
+    const s = me.s < 0 ? me.s : track.local(me.s)
     const dt = time - previous
     const reset = !(dt >= 0 && dt <= 0.5) || driver !== me.id || Math.abs(s - last) > 55
+    // Stations were framed at 40 m/s. Predict arrival only until launch,
+    // then run on race time so a brake tap cannot rewind a projectile.
+    const speed = Math.max(32, Math.min(88, me.v ?? 40))
+    const siege = track.id === 'vale'
+    const lead = siege ? 1.75 : 0
     for (let i = 0; i < list.length; i++) {
-      const d = s - list[i][1]
-      // Release the incoming volley before impact. It must not freeze
-      // in midair if a driver stops or spins in front of a gate.
-      const lead = track.id === 'vale' ? 1.75 : 0
-      if (reset || ages[i] < -lead) ages[i] = d / 40
-      else ages[i] += dt
+      if (reset || ages[i] < -lead) {
+        const trigger = list[i][1]
+        // Keep the first grid sequence clear of the countdown. Other
+        // effects need time to rise or cross into the driver's sightline.
+        const offset = siege ? 0 : Math.min(trigger - 5, (speed - 40) * 1.24)
+        ages[i] = (s - trigger + offset) / speed
+      } else ages[i] += dt
     }
     previous = time
     last = s

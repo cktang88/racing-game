@@ -132,3 +132,33 @@ test('Roman ranks move back, freeze in calm mode and cull off camera with a smal
   render(5, { s: 1900 }, 1, false)
   assert.ok(g.children.every(m => !m.visible))
 })
+
+test('boosted drivers see the wall fall before passing it, and a launch cannot reverse under brakes', () => {
+  for (const v of [34, 40, 60, 73, 85]) {
+    const clock = cueClock(TRACKS.vale)
+    let driver = { id: 'run', s: 855, v }
+    let hit
+    for (let i = 0; i < 500; i++) {
+      driver.s = 855 + (i * v) / 60
+      const age = clock(driver, i / 60)[1]
+      if (age >= 0) {
+        hit = driver.s
+        assert.ok(Math.abs(clock({ ...driver, v: 0 }, (i + 1) / 60)[1] - age - 1 / 60) < 0.00001)
+        break
+      }
+    }
+    assert.ok(hit >= 1059 && hit <= 1062, 'Breach at ' + hit + ' m')
+  }
+})
+
+test('the negative grid never triggers finish petals or the opening shells', () => {
+  for (const track of [TRACKS.nami, TRACKS.delta]) {
+    const clock = cueClock(track)
+    for (const s of [-19, -12, -5, 0]) assert.ok(clock({ id: 1, s, v: 0 }, 0).every(t => t < 0))
+    const speed = 74
+    for (let s = 1; s < 90; s++) {
+      const ages = clock({ id: 1, s, v: speed }, s / speed)
+      if (s === 89) assert.ok(ages[0] > 0.95)
+    }
+  }
+})
