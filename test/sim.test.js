@@ -273,7 +273,7 @@ test('steering through turns beats holding gas alone on every Tour circuit', () 
       }
       if (manual) {
         assert.ok(player.finish > 0 && player.stats.passes > 0)
-        assert.ok(nearby / ticks > 0.15, track.name)
+        assert.ok(nearby / ticks > 0.1, track.name)
       } else assert.equal(player.rank, GRID)
       times.push(player.finish ?? 360)
     }

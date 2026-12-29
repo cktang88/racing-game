@@ -4,6 +4,20 @@
 
 Run `node scripts/grid-check.mjs 8` to race the five factory builds together for four laps, including pickups, collisions and normal player catch-up. Half the races use the same analog driver for every seat and half use the same keyboard driver. Within each block, five rotations give every model each grid slot and that slot's driver seed once. Both drivers hold boost and request drift often. Results measure these driving habits and include each model’s factory power.
 
+After the 10% reduction in gas and boosted speed and the addition of [variable shoulders](shoulders.md), the original three circuits produced these results in 240 races. Nivale led the keyboard sample with 41 wins out of 120 and won 25 of 120 on analog. Sirena took only ten keyboard wins. The scripts measure two driving styles, so this leaves a potential balance difference for keyboard players.
+
+| Factory model | Lido | Caldera | Nami | Wins | Mean place |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vespro GT | 24 | 10 | 20 | 54 | 2.85 |
+| Falco S | 10 | 22 | 15 | 47 | 2.69 |
+| Sirena R | 13 | 7 | 11 | 31 | 3.54 |
+| Brina RS | 4 | 24 | 14 | 42 | 3.30 |
+| Nivale E | 29 | 17 | 20 | 66 | 2.62 |
+
+Mean lap times including the standing start were 46.80 s on Costa Lido, 47.28 s on Caldera Run and 52.20 s on Nami Crossing.
+
+## Earlier benchmark before the speed and shoulder changes
+
 Each track has 80 races. The before column uses the same 240 races on commit `a088486`. The last column is a separate 120-race check with fresh seeds. Run `node scripts/grid-check.mjs 4 lido 9` and repeat for `caldera` and `nami`. Use `JSON_RESULTS=1` for individual results.
 
 | Factory model | Before wins | Lido | Caldera | Nami | Updated wins | Mean place | Mean gap to first | Fresh wins |

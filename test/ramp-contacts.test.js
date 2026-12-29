@@ -188,7 +188,7 @@ test('steering out to overtake on the first Lido corner overrides inward momentu
   const track = TRACKS.lido,
     ramp = track.ramps[0]
   for (const offset of [2.2, 2.4]) {
-    const car = carAt(track, { power: 'pack', x: ramp.x + offset, s: ramp.s - 20, v: 72 })
+    const car = carAt(track, { power: 'pack', x: ramp.x + offset, s: ramp.s - 20, v: 64.8 })
     while (car.s < ramp.s + 5) {
       const steer = (ramp.x + 4 - car.x) * 0.52 + track.sample(car.s).curvature * 22
       predictCar(car, { gas: true, steer })

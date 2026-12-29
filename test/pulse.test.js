@@ -158,7 +158,7 @@ test('Pulse holds a driver below normal speed for one second and then releases b
     b.x = 0
     a.s = 5
     stepRace(race, { a: { use: tick === 0 }, b: { gas: true, boost: true } })
-    if (tick < 60) assert.ok(b.v < 43 && b.hit && !b.boosting)
+    if (tick < 60) assert.ok(b.v < 38.7 && b.hit && !b.boosting)
   }
-  assert.ok(!b.hit && b.boosting && b.v > 43)
+  assert.ok(!b.hit && b.boosting && b.v > 38.7)
 })

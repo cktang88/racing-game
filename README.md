@@ -44,6 +44,8 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 
 **Tight turns.** Watch for the 60 m and 30 m boards. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
+**Going wide.** [Rough shoulders](docs/shoulders.md) open up around bends. Mudlark keeps grip and earns boost on a clean exit. Steer off the wall quickly to avoid extra drag.
+
 **First overtake.** Catch the cyan strip on the right. At the first row, steer left for Bolt, centre for Shield or right for Mine. Take the yellow ramp over the mud. Tuck in behind another car to build charge, then pull alongside and spend it. Release a charged drift for a free burst.
 
 [See how to hold a lead](docs/race-pace.md) · [Learn the pickups](docs/pickup-review.md) · [Watch a pass from either car](docs/driving.md#watch-the-pass) · [Transfer a save](docs/driving.md#save-and-resume)

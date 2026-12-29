@@ -270,7 +270,7 @@ test('the displayed clock absorbs a late update and holds at most six ticks ahea
 
 test('recent steering, boost and brake affect this frame without rewriting past driving', () => {
   const race = raceAt(),
-    me = race.cars[0],
+    me = Object.assign(race.cars[0], { v: 46.8 }),
     packet = frameFor(race, 30),
     update = racePrediction()
   const original = structuredClone(packet)

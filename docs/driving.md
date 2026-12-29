@@ -88,7 +88,8 @@ Drag the timeline or use the buttons on touchscreens. On a controller, move focu
 
 Choose **Driver power** beside the car name or in the garage. Any car can equip any of the 16 powers. Highlight one with your mouse, arrow keys or D-pad to see how to trigger it, what it pays and how long it takes to recharge. On a touchscreen, tap once to inspect and again to equip. **Factory** switches back to the model’s standard power.
 
-- For a clean run, **Tempo** raises top speed by 14 km/h after four clean seconds. **Apex** rewards cutting inside with up to 26 km/h and seven points of boost per second.
+- For [rough shoulders](shoulders.md), **Mudlark** keeps grip on mud, sand and standing water. Cross cleanly above 101 km/h for more than 0.11 s to earn 1.65 s of boost and 17 charge on exit. Avoid grinding the rail.
+- For a clean run, **Tempo** raises top speed by 13 km/h after four clean seconds. **Apex** rewards cutting inside with up to 24 km/h and seven points of boost per second.
 - In traffic, **Slingshot** turns a one-second draft into 2.1 s of free boost as you pull out. **Live Wire** steals a ride on the closest rival’s boost trail without draining their tank.
 - For ramps, **Skyhook** adds up to 8 boost and a 1.30 s burst on landing. Aim the car down the road and settle the sideways slide before the wheels touch to stretch the burst to 1.75 s.
 - For item play, **Copycat** takes the nearest original item a rival uses within 20 m on your road. It also adds up to 16 boost. Spend your item as they fire to free your slot in time. You can copy again in 4.5 s. Borrowed items work normally and end the chain.
