@@ -79,10 +79,15 @@ function* streaks() {
     const v = value[i]
     const x = (2 * (i % size)) / size - 1
     const y = (2 * Math.floor(i / size)) / size - 1
+    // The spray spreads as it travels. Stretch a second octave along
+    // each trajectory so that beads run out in uneven narrow streaks.
+    const stream = (x + 0.064 * sin(4 * y + 1.7 * x)) / (0.84 + 0.26 * y)
+    const row = Math.floor((0.5 + 0.14 * y) * size) * size
+    const strand = value[row + (Math.floor(stream * size) & (size - 1))]
     const rim = max(0, 1 - x * x - y * y)
-    // Strongly backlit filaments and holes, with a scatter of pinpoints.
-    const filament = max(0, v - 1.77) ** 1.48 + rng() ** 7
-    spray[4 * i + 3] = 255 * clamp(rim * filament)
+    const filament = max(0, 0.53 * v + 0.47 * strand - 1.86) ** 1.65
+    const plume = max(0, 1 - 1.74 * stream * stream - y * y)
+    spray[4 * i + 3] = 255 * clamp(rim * rng() ** 10 + 1.64 * plume * filament)
     const ridge = bump((v - 2.5) * 5.7)
     const light = 255 * clamp(0.12 + v * v * 0.09 + 0.37 * ridge)
     data[4 * i] = data[4 * i + 1] = data[4 * i + 2] = light
@@ -327,6 +332,7 @@ export function* lidoBreakerSteps(group, track, software) {
   const batches = [spray, veil]
   const look = new T.Vector3(),
     right = new T.Vector3(),
+    screenUp = new T.Vector3(),
     toSite = new T.Vector3()
   function write(puff, light) {
     const m = puff ? veil.mesh : spray.mesh
@@ -337,7 +343,7 @@ export function* lidoBreakerSteps(group, track, software) {
   function splash(camera, puff, radius, light) {
     if (puff) {
       pose.quaternion.copy(camera.quaternion)
-      pose.rotateZ(Math.atan2(-velocity.dot(right), velocity.y))
+      pose.rotateZ(Math.atan2(-velocity.dot(right), velocity.dot(screenUp)))
       pose.scale.set(0.75 * radius, 1.37 * radius, 1)
     } else {
       const len = radius * (1.6 + 0.49 * velocity.length())
@@ -427,6 +433,7 @@ export function* lidoBreakerSteps(group, track, software) {
     body.draw(site.line, age, stride)
     wash.draw(site.line, age, stride)
     right.setFromMatrixColumn(camera.matrixWorld, 0)
+    screenUp.setFromMatrixColumn(camera.matrixWorld, 1)
     veil.mesh.material.opacity = 0.55 * clamp((3 - age) * 0.76)
     for (let i = 0; i < seeds.length / stride; i++) {
       const [a, b, d, e, f] = seeds[i]
@@ -466,8 +473,8 @@ export function* lidoBreakerSteps(group, track, software) {
       } else {
         const length = velocity.length()
         pose.quaternion.setFromUnitVectors(up, velocity.normalize())
-        const r = (0.034 + 0.064 * e) * fade
-        pose.scale.set(r, r * (1.06 + 0.27 * length), r)
+        const r = (0.012 + 0.023 * e) * fade
+        pose.scale.set(r, r * (1.11 + 0.64 * length), r)
       }
       write(puff, 0.95 + f * 1.17)
     }
