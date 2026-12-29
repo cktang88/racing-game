@@ -27,12 +27,19 @@ test('the eight Meridian actors retain detailed and distant clothing, hands and 
 })
 
 test('period linen keeps the original fingers on both hands of every actor', () => {
-  for (const [slot, { vertices }] of readGallery(bytes).entries()) {
+  for (const [slot, actor] of readGallery(bytes).entries()) {
+    const { vertices } = actor
+    const jacket = poseBody(actor, 'clap', true)
+    const tunic = poseBody(actor, 'clap', true, true)
+    assert.notDeepEqual(tunic.a, jacket.a)
     const hands = [0, 0]
     for (let j = 0; j < vertices.length; j += stride) {
       if (vertices[j + 5] !== 0) continue
       if (!handUV(slot >= 5, vertices[j + 3] / 16384, vertices[j + 4] / 16384)) continue
       assert.ok(Math.abs(vertices[j]) > 5000)
+      const p = (3 * j) / stride
+      for (const key of ['a', 'b'])
+        assert.deepEqual(tunic[key].subarray(p, p + 3), jacket[key].subarray(p, p + 3))
       hands[Number(vertices[j] > 0)]++
     }
     assert.ok(Math.min(...hands) > 40)

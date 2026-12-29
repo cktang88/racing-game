@@ -2,6 +2,7 @@ import * as T from 'three'
 import { headMesh, faceUV } from './faces.js'
 import { poseBody, stride, matrixSize, handUV } from './gallery-data.js'
 import { audience } from './spectator-poses.js'
+import { mantle, lined } from './gallery-drapery.js'
 import { uv } from './trackside-print.js'
 
 const { sin, cos, PI } = Math
@@ -49,7 +50,7 @@ function batch() {
       const a = indices[i] + offset,
         b = indices[i + (mirror ? 2 : 1)] + offset,
         c = indices[i + (mirror ? 1 : 2)] + offset
-      target.push(a, b, c)
+      if (target) target.push(a, b, c)
       if (!normals) continue
       const A = 3 * a,
         B = 3 * b,
@@ -155,7 +156,8 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
   const turn = hood && pose !== 'lean' ? seat.turn * 0.35 + seat.gaze * 0.65 : seat.turn
   const actor = cast[slot],
     rig = actor.rig[pose]
-  const { a, b, indices, floor: drop } = poseBody(actor, pose, front)
+  const palette = cloth[id]
+  const { a, b, indices, floor: drop } = poseBody(actor, pose, front, !!palette)
   const height = pose === 'lean' ? 1 : 0.945 + rand() * 0.112
   const mirror = seat.raisedSide ? seat.raisedSide === 1 : rand() < 0.5
   const width = (0.94 + rand() * 0.12) * (mirror ? -1 : 1)
@@ -170,7 +172,6 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
   const p = cos(phase),
     q = sin(phase)
   const pick = list => list[Math.floor(rand() * list.length)]
-  const palette = cloth[id]
   const coat = palette
     ? new T.Color(pick(palette))
     : new T.Color(
@@ -233,9 +234,12 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
     const light = Math.min(1, 0.51 + 0.39 * a[k + 1])
     point(a[k], a[k + 1], a[k + 2], b[k], b[k + 1], b[k + 2], tone, light, st)
   }
-  surface(indices, body, mirror, near)
+  if (palette) surface(indices, body, mirror, null, true)
+  surface(palette ? lined(actor, indices) : indices, body, mirror, near, !palette)
   surface(actor.rear, body, mirror, middle)
   surface(actor.far, body, mirror, far)
+
+  if (palette) mantle(mesh, rig, apply, point, mirror, seat, coat, front, id === 'delta')
 
   for (const compact of front ? [false, true] : [true]) {
     const head = headMesh(slot, compact),

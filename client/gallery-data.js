@@ -5,6 +5,10 @@ export const motions = ['watch', 'wave', 'talk', 'listen', 'lean', 'clap', 'phon
 export const stride = 10
 export const matrixSize = 12
 
+// The first skin matrices after the head and prop are also the pins for
+// the outer cloth. Validate this order at bake time, before discarding names.
+export const torsoBones = ['Pelvis', 'Spine', 'Spine1', 'Spine2']
+
 // Hand UV islands run along the two outside edges of each Meridian
 // albedo. The same mask selects the baked linen and its runtime tint.
 export function handUV(female, u, v) {
@@ -41,7 +45,7 @@ export function readGallery(bytes) {
       rear = take(middle),
       far = take(low),
       head = take(small)
-    actors.push({ vertices, close, rear, far, head, rig: rigs[i < 5 ? 0 : 1] })
+    actors.push({ slot: i, vertices, close, rear, far, head, rig: rigs[i < 5 ? 0 : 1] })
   }
   if (at !== words.length) throw Error('Unexpected spectator file length')
   return actors
@@ -50,16 +54,30 @@ export function readGallery(bytes) {
 // Blend the two clip samples ONCE during the build. The renderer only
 // interpolates their per-vertex offsets. Keep one planted stance below
 // the knee even if the source clip transferred weight between frames.
-export function poseBody(actor, role, front) {
+export function poseBody(actor, role, front, dressed = false) {
   const { vertices, close, rear, rig } = actor
   const count = front ? vertices.length / stride : Math.max(...rear) + 1
   const endpoints = rig[role].map(matrices => {
     const xyz = new Float32Array(count * 3)
     for (let i = 0; i < count; i++) {
       const j = i * stride
-      const x = vertices[j] * 0.0001,
-        y = vertices[j + 1] * 0.0001,
+      let y = vertices[j + 1] * 0.0001,
+        x = vertices[j] * 0.0001,
         z = vertices[j + 2] * 0.0001
+      if (dressed) {
+        // Take in the modern jacket under the tunic, tapering to the
+        // original armholes, neck and thighs. Keep the sleeves untouched.
+        const t = Math.max(0, Math.min(1, (0.232 - Math.abs(x)) * 19, (1.537 - y) * 14, (y - 0.64) * 7))
+        x *= 1 - 0.14 * t
+        z *= 1 - 0.29 * t
+        // Conceal the lapels behind the neckline, keeping the hood.
+        const collar = actor.slot >= 5 ? 1.318 : 1.404
+        if (actor.slot !== 4 && y > collar && Math.abs(x) < 0.195) {
+          const tuck = Math.min(1, (0.195 - Math.abs(x)) * 21)
+          y -= (y - collar) * 0.66 * tuck
+          z *= 1 - 0.33 * tuck
+        }
+      }
       let total = 0
       for (let k = j + 6; k < j + 10; k++) {
         const influence = vertices[k]

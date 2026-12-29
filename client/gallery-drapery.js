@@ -1,0 +1,166 @@
+import { Color } from 'three'
+import { matrixSize, stride } from './gallery-data.js'
+import { uv } from './trackside-print.js'
+
+const { sin, cos, PI } = Math
+const dye = list => list.map(c => new Color(c))
+const pallium = dye([0xeadcc4, 0x922a23, 0xf3e7cc, 0xd6ab74, 0xc9b599, 0xf2e0be])
+const wool = dye([0x9d3836, 0xa6743c, 0x415644, 0x283754, 0xd1bd9b, 0x76472c])
+const brass = new Color(0xe7b669)
+const hidden = new WeakMap()
+
+// The closed outer garment takes the place of the central jacket panels.
+// Keep shoulders and sleeves. The original torso returns in the far tier.
+export function lined({ vertices }, indices) {
+  if (!hidden.has(indices)) {
+    const visible = []
+    const covered = i => {
+      const p = i * stride
+      return Math.abs(vertices[p]) < 1300 && vertices[p + 1] > 7950 && vertices[p + 1] < 13950
+    }
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i],
+        b = indices[i + 1],
+        c = indices[i + 2]
+      if (!covered(a) || !covered(b) || !covered(c)) visible.push(a, b, c)
+    }
+    hidden.set(indices, visible)
+  }
+  return hidden.get(indices)
+}
+
+// Inner and outer edges of the two folds, measured in bind space.
+// The Roman fold climbs across the chest, the cowl closes around the neck.
+const toga = [
+  [-0.178, 1.101, 0.023, -0.194, 1.015, 0.039],
+  [-0.15, 1.146, 0.125, -0.104, 1.045, 0.168],
+  [-0.083, 1.196, 0.165, 0.002, 1.087, 0.191],
+  [-0.022, 1.275, 0.177, 0.088, 1.158, 0.173],
+  [0.043, 1.388, 0.15, 0.137, 1.274, 0.143],
+  [0.081, 1.504, 0.103, 0.167, 1.398, 0.112],
+  [0.084, 1.553, -0.006, 0.186, 1.479, 0.004]
+]
+const cowl = [
+  [-0.086, 1.547, -0.019, -0.236, 1.431, -0.022],
+  [-0.079, 1.55, 0.056, -0.209, 1.387, 0.087],
+  [-0.061, 1.516, 0.111, -0.147, 1.369, 0.14],
+  [0.018, 1.479, 0.129, -0.044, 1.321, 0.182],
+  [0.066, 1.526, 0.109, 0.128, 1.353, 0.157],
+  [0.083, 1.54, 0.05, 0.205, 1.395, 0.103],
+  [0.079, 1.545, -0.018, 0.229, 1.434, -0.015]
+]
+const bands = []
+for (let i = 1; i < 7; i++)
+  for (let j = 1; j < 4; j++) {
+    const k = 4 * i + j
+    bands.push(k - 5, k - 4, k, k - 5, k, k - 1)
+  }
+
+const n = 10
+function pattern(step) {
+  const tris = []
+  for (let row = 0; row < 5; row++)
+    for (let j = 0; j < n; j += step) {
+      const a = j * 6 + row,
+        b = ((j + step) % n) * 6 + row
+      tris.push(a, a + 1, b + 1, a, b + 1, b)
+    }
+  return tris
+}
+const near = pattern(1),
+  middle = pattern(2)
+const rows = [0.014, 0.128, 0.313, 0.53, 0.68, 0.987]
+const bone = [3, 3, 2, 1, 0, 0]
+const occlusion = [0.59, 1, 0.889, 0.705, 0.875, 0.69]
+
+// In Rome a broad panel rises to one shoulder like the Arringatore's
+// mantle. Bellfort uses a peaked wool cape over a belted tunic. The
+// attachments on both layers move with the actor's four spinal joints.
+export function mantle(mesh, rig, apply, point, mirror, seat, coat, front, roman) {
+  const { slot, pose, x } = seat
+  const female = slot >= 5
+  const drape = (roman ? pallium : wool)[Math.floor(Math.abs(x * 7 + slot)) % 6]
+  const rising = ['flag', 'wave', 'shade'].includes(pose)
+  const shift = sin(4.7 * x)
+  const radius = female ? 0.89 : 1
+  const start = mesh.count
+  const heel = -0.031
+  const centre = pose === 'lean' ? (female ? -0.254 : -0.16) : (female ? -0.009 : 0.018) + (rising ? 0.04 : 0)
+  const bind = (index, local, colour, light, st) => {
+    const offset = (2 + index) * matrixSize
+    point(...apply(rig[0], offset, ...local), ...apply(rig[1], offset, ...local), colour, light, st)
+  }
+  const fit = (a, b, c) => {
+    const t = female ? Math.max(0, Math.min(1, (b - 1.014) * 3.1)) : 0
+    return [a * radius, b - 0.087 * t, c * (1 - 0.11 * t) - 0.022 * t]
+  }
+  for (let i = 0; i < n; i++) {
+    const angle = 2 * PI * (i / n - 0.5)
+    const side = sin(angle),
+      depth = cos(angle),
+      forward = Math.max(0, depth)
+    const fold = sin(3 * angle + shift)
+    const lift = rising ? 0.036 * Math.max(0, -side) : 0
+    const upper = 0.017 * shift * side
+    const local = [
+      fit(0.064 * side, 1.548 - 0.036 * forward, 0.076 * depth - 0.014),
+      fit(0.215 * side, 1.482 + lift + upper - 0.091 * forward, 0.151 * depth),
+      fit(0.189 * side, 1.26 + upper - 0.048 * forward, 0.157 * depth),
+      [0.177 * side * radius, 1.037 + 0.018 * shift * side, 0.161 * depth * radius],
+      [0.217 * side, 0.872 + 0.034 * fold, 0.181 * depth - 0.012],
+      [
+        heel + (0.266 + 0.012 * fold) * side,
+        (female ? 0.244 : 0.506) + 0.074 * shift + 0.032 * fold,
+        centre + (0.204 + 0.015 * fold) * depth
+      ]
+    ]
+    for (let row = 0; row < 6; row++) {
+      const light = occlusion[row] + 0.086 * fold
+      const st = uv(9, 0.5 + 0.49 * side, rows[row])
+      if (row === 5) point(...local[row], ...local[row], coat, light, st)
+      else bind(bone[row], local[row], coat, light, st)
+    }
+  }
+  mesh.surface(near, start, mirror, mesh.near)
+  mesh.surface(middle, start, mirror, mesh.middle)
+  const plain = slot === 4 || Math.abs(shift) > (roman ? 0.94 : 0.67)
+  if (plain) return
+  const sweep = roman ? toga : cowl
+  const folds = mesh.count
+
+  for (let i = 0; i < sweep.length; i++) {
+    const [ax, ay, az, bx, by, bz] = sweep[i]
+    for (let j = 0; j < 4; j++) {
+      const t = j / 3
+      const p = fit(
+        ax + (bx - ax) * t,
+        ay + (by - ay) * t + 0.024 * shift * sin(i * 0.6),
+        az + (bz - az) * t + (j % 2 ? 0.003 : 0.022) + (roman && i < 3 ? 0.022 : 0)
+      )
+
+      bind(
+        roman ? (i < 2 ? 1 : i < 4 ? 2 : 3) : 3,
+        p,
+        drape,
+        [1.05, 0.607, 1, 0.71][j],
+        uv(4, j * 0.292, i / 6)
+      )
+    }
+  }
+  mesh.surface(bands, folds, mirror, mesh.near)
+  if (!front) return
+  const pin = roman ? fit(0.114, 1.459, 0.131) : fit(-0.016, 1.394, 0.176)
+  const first = mesh.count
+  bind(3, [pin[0], pin[1], pin[2] + 0.013], brass, 1.41, uv(5))
+  for (let k = 0; k < 6; k++) {
+    const a = (2 * PI * k) / 6
+    bind(
+      3,
+      [pin[0] + 0.023 * sin(a), pin[1] + 0.023 * cos(a), pin[2] + 0.004 - 0.012 * sin(a) - 0.012 * cos(a)],
+      brass,
+      0.68,
+      uv(5)
+    )
+  }
+  mesh.surface([0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4, 0, 6, 5, 0, 1, 6], first, mirror, mesh.near)
+}

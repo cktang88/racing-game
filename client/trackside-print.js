@@ -128,6 +128,37 @@ export function prints(group, { id, name }) {
     }
     for (let y = 0; y < 256; y += 2) fill('rgba(60,54,26,.07)', 0, y, 256, 1)
 
+    if (period) {
+      ctx.setTransform(1, 0, 0, 1, 1286, 518)
+      // Tension folds across the shoulders, vertical pleats below
+      // the belt. Keep two fine bands of braid on the leading edge.
+      fill('#e9e2d8', 0, 0, 244, 133)
+      for (let i = 0; i < 7; i++) {
+        const y = i * 15
+        for (const [offset, width, colour] of [
+          [-4, 8, 'rgba(255,250,239,.24)'],
+          [1, 6, 'rgba(84,64,44,.074)'],
+          [3, 2, 'rgba(68,47,29,.101)']
+        ]) {
+          ctx.strokeStyle = colour
+          ctx.lineWidth = width
+          ctx.beginPath()
+          ctx.moveTo(0, y + offset + 7)
+          ctx.bezierCurveTo(72, y + offset + 28 + i * 4, 149, y + offset + 61 - i * 3, 244, y + offset + 6)
+          ctx.stroke()
+        }
+      }
+      for (let x = 0; x < 244; x++) {
+        const fold = x * 0.224 + 0.779 * sin(x * 0.309) + 0.361 * sin(x * 0.59)
+        const value = Math.round(222 + 11 * sin(fold) - 25 * Math.max(0, -sin(fold)) ** 4)
+        fill('rgb(' + value + ',' + (value - 3) + ',' + (value - 10) + ')', x, 133, 1, 111)
+        fill('rgba(70,45,20,.065)', x, 0, 1, rand() * 127)
+      }
+      fill(roman ? '#84382e' : '#634630', 0, 125, 244, 12)
+      for (const y of [8, 13, 126, 134, 229, 234]) fill('#bf8740', 0, y, 244, 2)
+      for (let x = 1; x < 244; x += 8) oval('#e5be73', x, 131, 1.5, 1.5)
+    }
+
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     skinTones.forEach((tone, slot) => {
       fill('#' + tone.toString(16).padStart(6, '0'), (slot % 4) * 256, 256 + (slot >> 2) * 256, 256, 256)

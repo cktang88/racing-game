@@ -8,7 +8,7 @@ import * as T from 'three'
 import { MeshoptSimplifier as simplify } from 'three/addons/libs/meshopt_simplifier.module.js'
 import { cast, rocketbox } from './rocketbox.mjs'
 import { headMesh } from '../client/faces.js'
-import { galleryVersion, motions, readGallery, handUV } from '../client/gallery-data.js'
+import { galleryVersion, motions, readGallery, handUV, torsoBones } from '../client/gallery-data.js'
 
 const source = process.argv[2]
 if (!source) throw Error('Supply the meridian-2050 public/people directory')
@@ -42,6 +42,10 @@ for (const model of cast) {
   })
 }
 
+assert.deepEqual(
+  bones.slice(0, torsoBones.length),
+  torsoBones.map(name => 'Bip01_' + name)
+)
 const out = [galleryVersion, bones.length]
 function pack(...values) {
   for (const v of values) {
