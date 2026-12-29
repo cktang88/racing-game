@@ -237,7 +237,7 @@ test('a championship final replayed in another tab keeps the first title and a s
     second = localFiles(() => disk)
   const row = Array.from({ length: GRID }, (_, i) => ({ rank: i + 1, time: 224 + i }))
   const cup = championship('nami', 'pro')
-  cup.rounds.push(row, row)
+  for (let i = 1; i < cup.order.length; i++) cup.rounds.push(row)
   first.write('turbolido.series', JSON.stringify(cup))
   const season = s => soloProfile(s.read, s.write, LEVELS, s.isolate)
   const a = season(first),
