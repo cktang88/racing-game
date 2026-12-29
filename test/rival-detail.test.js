@@ -38,7 +38,7 @@ test('one worker handles a repeated driver and transfer shares buffers with the 
   request(id, false, true, done)
   request(id, false, true, done)
   request(id, true, true, done)
-  assert.equal(jobs.length, 2)
+  assert.equal(jobs.length, 1)
   assert.equal(ready.length, 0)
   // Use separate copies here, as each worker owns its cache.
   const template = prepareBody(id, false)
@@ -81,6 +81,24 @@ test('one worker handles a repeated driver and transfer shares buffers with the 
   request(id, true, true, done)
   assert.equal(jobs.length, 2)
   assert.deepEqual(ready, [true, true, true, true])
+})
+
+test('the newest garage selection jumps the grid queue even if already warming', () => {
+  const jobs = []
+  const worker = { postMessage: job => jobs.push(job), terminate() {} }
+  const queue = rivalQueue(() => worker)
+  const ready = []
+  queue('flow', false, false)
+  queue('estate', false, false)
+  queue('volt', false, false)
+  queue('estate', false, false, ok => ready.push(ok))
+  queue('volt', false, false, ok => ready.push(ok))
+  assert.deepEqual(jobs.map(j => j.id), ['flow'])
+  const kit = prepareBody('flow', false, false)
+  worker.onmessage({ data: { ...jobs[0], kit } })
+  assert.deepEqual(jobs.map(j => j.id), ['flow', 'volt'])
+  worker.onerror()
+  assert.deepEqual(ready, [false, false])
 })
 
 test('a blocked worker releases all queued drivers exactly once', () => {
