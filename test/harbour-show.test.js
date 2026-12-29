@@ -23,7 +23,7 @@ function rig(software = false) {
     camera.updateMatrixWorld()
     show(kind, station, side, t, camera, scale)
   }
-  return { pose, mesh, show }
+  return { pose, mesh, show, group }
 }
 
 test('Nami keeps both volleys and falling steel in one bounded upload on each tier', () => {
@@ -93,6 +93,36 @@ test('the first comet climbs ballistically over a trail of cooling fragments on 
       const peak = head(0.4299)
       assert.ok(peak.y > end.y)
     }
+  }
+})
+
+test('the final palms stay below the top of the chase frame, leaving smoke after the last ember', () => {
+  const track = TRACKS.nami
+  const me = createRace([{ id: 'driver' }], track.id, 'tour', 0, false).cars[0]
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  const chase = chaseCamera(camera, new T.Vector3())
+  const { pose, mesh, group } = rig()
+  const p = new T.Vector3()
+  me.x = 0
+  for (const cue of cues.nami.filter(c => c[0] === 'shells')) {
+    pose(cue, 2.12)
+    // At ignition each reflection source is at the shell centre.
+    const launch = new T.Vector3()
+    group.userData.harbourLights((x, y, z) => launch.set(x, y, z))
+    for (const speed of [40, 78]) {
+      me.v = speed
+      me.s = cue[2] - 12
+      chase.reset()
+      chase.aim(track, me, 1 / 60, me.s / me.v, 1000, false, 'chase')
+      camera.updateMatrixWorld()
+      p.copy(launch).project(camera)
+      assert.ok(p.y < 0.86 && p.y > 0.3, String(p.y))
+    }
+    pose(cue, 4.31)
+    assert.ok(mesh.count > 0 && mesh.count < 20)
+    assert.ok(mesh.instanceColor.array.subarray(0, mesh.count * 3).every(c => c >= 0 && c < 0.1))
+    pose(cue, 4.97)
+    assert.ok(!mesh.visible)
   }
 })
 

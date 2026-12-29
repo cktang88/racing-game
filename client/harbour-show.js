@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { seeded, tau } from './nami-batch.js'
+import { harbourShells } from './nami-shells.js'
 import { uploadPrefix } from './wet-buffer.js'
 
 // A soft incandescent core that scales from a pinprick to the illuminated
@@ -15,21 +16,6 @@ function flare() {
   map.needsUpdate = true
   return map
 }
-
-// Burst time, longitudinal/lateral offsets, altitude, reach, emission RGB.
-// The second volley is low over the cranes on the rising port approach.
-const bridge = [
-  [0.43, 0, 41, 16, 17, 1, 0.38, 0.09],
-  [0.86, 36, -56, 23, 19, 1, 0.055, 0.19],
-  [1.48, 70, 30, 24, 17, 0.15, 0.55, 1],
-  [2.12, 82, -18, 27, 15, 1, 0.43, 0.12]
-]
-const quay = [
-  [0.43, 0, 72, 14, 16, 1, 0.07, 0.2],
-  [0.86, 18, -16, 15.5, 10, 1, 0.48, 0.13],
-  [1.48, 60, 86, 19, 15, 0.15, 0.48, 1],
-  [2.12, 76, 44, 18, 11, 1, 0.28, 0.075]
-]
 
 export function harbourShow(group, track, software) {
   const mesh = new T.InstancedMesh(
@@ -139,11 +125,10 @@ export function harbourShow(group, track, software) {
       const Z = z + vz * e + 1.2 * s.z * age
       const power = Math.max(0, 1 - age * 2.3) * (1 + s.y * 0.6)
       if (power) glow(X, Y, Z, 0.79, 4.1 * power, 1.64 * power, 0.14 * power)
-      if (i % 2) continue
       // Afterglow reveals a ribbon of smoke. It spreads with the wind
       // and picks up the colour of the shell at the instant of ignition.
-      const white = 0.093 * (1 - age / 1.3)
-      const light = (t < 0 ? 0 : 0.49 * Math.exp(-t * 2.6)) * (1 - f * 0.57)
+      const white = 0.043 * (1 - age / 1.3)
+      const light = (t < 0 ? 0 : 0.22 * Math.exp(-t * 2.6)) * (1 - f * 0.57)
       glow(
         X, Y + 3.6 * age * age, Z, 1.9 + age * (4.3 + 1.4 * s.z),
         white + r * light, white + g * light, white + b * light
@@ -169,68 +154,67 @@ export function harbourShow(group, track, software) {
       mesh.setColorAt(mesh.count++, colour.setRGB(r * f, g * f, b * f))
     }
   }
-  function shell(p, t, radius, r, g, b) {
-    if (t < -p.flight || t > 2.1) return
-    const { x, y, z } = p
+  function shell(p, t, overWater) {
+    if (t < -p.flight || t > 2.82) return
+    const { x, y, z, r, g, b, radius, tail, drag } = p
     lift(p, t, r, g, b)
     if (t < 0) return
-    if (location === 1578) reflection(p, t, r, g, b)
-    const flash = 6 * Math.exp(-t * 10)
-    const haze = flash + 0.45 * (1 - t / 2.1)
-    glow(x, y, z, 15 + t * 40, haze * r, haze * g, haze * b)
-    glow(x, y, z, 6 + t * 8, flash * 2, flash * 1.5, flash)
-    const size = radius * (1 - Math.exp(-1.6 * t))
-    spill(x, y - 1.5 * t * t, z, r, g, b, 3 + 1.4 * size, 3.8 * (1 - t / 2.1) + flash * 0.62)
-    const speed = (radius - size) * 1.6
-    const dt = Math.min(t, 0.4)
-    const age = Math.min(t, 0.72)
-    const trail = (speed * (Math.exp(age * 1.6) - 1)) / 1.6
-    const count = lite ? 44 : 88
-    for (let i = 0; i < count; i++) {
+    // Smoke pockets catch the flash, then rise in the harbour breeze.
+    // Leave gaps in each cloud where the skyline can still be seen.
+    const blast = 6 * Math.exp(-t * 10)
+    const embers = 0.39 * Math.exp(-t * 1.84)
+    const fill = 0.044 * (1 - t / 2.82)
+    const spread = radius * (0.28 + 0.47 * t)
+    for (let i = 0; i < (lite ? 7 : 14); i++) {
       const s = stars[i]
+      const X = x + 2.4 * t + spread * s.x, Y = y + 1.6 * t + spread * s.y * 0.58
+      glow(X, Y, z + spread * s.z, (9 + 7.3 * t) * s.v,
+        fill + r * embers, fill + g * embers, fill * 1.3 + b * embers)
+    }
+    if (t > 2.1) return
+    if (overWater) reflection(p, t, r, g, b)
+    glow(x, y, z, 15 + t * 38, blast * r, blast * g, blast * b)
+    glow(x, y, z, 6 + t * 8, blast * 2, blast * 1.5, blast)
+    // Integrate linear drag, gravity and wind at the burning tip and
+    // two earlier samples. Curved tails survive the turn into descent.
+    const middle = Math.max(0, t - tail), end = Math.max(0, t - 2.3 * tail)
+    const reach = radius * (1 - Math.exp(-drag * t))
+    const mid = radius * (1 - Math.exp(-drag * middle))
+    const aft = radius * (1 - Math.exp(-drag * end))
+    const dt = t - reach / (radius * drag)
+    const dm = middle - mid / (radius * drag)
+    const de = end - aft / (radius * drag)
+    const fall = 9.81 / drag
+    spill(x + 1.8 * dt, y - fall * dt, z, r, g, b, 3 + 1.4 * reach, 3.8 * (1 - t / 2.1) + blast * 0.62)
+    for (let i = 0; i < (lite ? 44 : 88); i++) {
+      const s = p.charge[i]
       if (t >= s.life) continue
-      const a = size * s.v
-      const X = x + s.x * a,
-        Y = y + s.y * a - 3 * t * t,
-        Z = z + s.z * a
-      const f = Math.min(1, (s.life - t) * 2) * (1 + 0.4 * Math.cos(t * 26 + s.phase))
-      glow(X, Y, Z, 0.86, (r + 0.45) * f * 4, (g + 0.28) * f * 4, (b + 0.1) * f * 4)
-      const vx = s.x * speed * s.v,
-        vy = s.y * speed * s.v - 6 * t,
-        vz = s.z * speed * s.v
+      const X = x + s.x * reach + 1.8 * dt,
+        Y = y + s.y * reach - fall * dt,
+        Z = z + s.z * reach
+      const flicker = 0.79 + 0.37 * Math.cos(t * 26 + s.phase)
+      const f = Math.min(1, (s.life - t) * 2.35) * flicker
+      const white = s.flash ? 0.98 : 0.19
+      glow(X, Y, Z, 0.83, (r + white) * f * 4, (g + 0.83 * white) * f * 4, (b + 0.64 * white) * f * 4)
+      const dx = s.x * (reach - mid) + 1.8 * (dt - dm)
+      const dy = s.y * (reach - mid) - fall * (dt - dm)
+      const dz = s.z * (reach - mid)
       streak(
-        X - (vx * dt) / 2,
-        Y - (vy * dt) / 2,
-        Z - (vz * dt) / 2,
-        vx * dt * 1.65,
-        vy * dt * 1.65,
-        vz * dt * 1.65,
-        0.53,
-        3 * r * f,
-        3 * g * f,
-        3 * b * f
+        X - dx / 2, Y - dy / 2, Z - dz / 2,
+        dx * 1.88, dy * 1.88, dz * 1.88, 0.44,
+        3.4 * r * f, 3.4 * g * f, 3.4 * b * f
       )
-      // The luminous dust at the back of the trail follows the original
-      // higher trajectory as the burning head drops under gravity.
-      if (!lite && t > 0.4) {
-        const length = trail * s.v
-        const dx = s.x * length - vx * dt
-        const dy = s.y * length - 3 * age * (2 * t - age) - vy * dt
-        const dz = s.z * length - vz * dt
+      if (!lite && middle > 0) {
+        const u = s.x * (mid - aft) + 1.8 * (dm - de)
+        const v = s.y * (mid - aft) - fall * (dm - de)
+        const w = s.z * (mid - aft)
         streak(
-          X - vx * dt - dx / 2,
-          Y - vy * dt - dy / 2,
-          Z - vz * dt - dz / 2,
-          dx * 1.6,
-          dy * 1.6,
-          dz * 1.6,
-          0.39,
-          r * f,
-          g * f,
-          b * f
+          X - dx - u / 2, Y - dy - v / 2, Z - dz - w / 2,
+          u * 1.93, v * 1.93, w * 1.93, 0.35,
+          1.45 * r * f, 1.45 * g * f, 1.45 * b * f
         )
       }
-      glow(X, Y, Z, 3.9, 0.44 * r * f, 0.44 * g * f, 0.44 * b * f)
+      glow(X, Y, Z, 3.7, 0.41 * r * f, 0.41 * g * f, 0.41 * b * f)
     }
   }
 
@@ -283,7 +267,7 @@ export function harbourShow(group, track, software) {
     }
   }
 
-  let location, centres
+  const volleys = new Map()
   return (kind, station, side, age, camera, scale) => {
     active = 0
     mesh.visible = false
@@ -295,27 +279,8 @@ export function harbourShow(group, track, software) {
     eye.setFromMatrixPosition(camera.matrixWorld)
     if (kind === 'foundry') foundry(age)
     if (kind === 'shells') {
-      const schedule = station === 166 ? bridge : quay
-      if (station !== location) {
-        location = station
-        centres = schedule.map(([time, ds, lateral, height]) => {
-          const p = track.sample(station + ds, side * lateral)
-          const flight = Math.min(time, 0.61)
-          // Cross the bridge stays instead of tracing the same diagonal.
-          const cross = (station === 166 ? -21 : 14) * Math.sign(side * lateral)
-          const y = p.y + height
-          return {
-            x: p.x, y, z: p.z, flight,
-            vx: cross * Math.cos(p.heading),
-            vy: Math.min(y - 2.4, height + 5) / flight - 4.9 * flight,
-            vz: cross * Math.sin(p.heading)
-          }
-        })
-      }
-      for (let i = 0; i < schedule.length; i++) {
-        const s = schedule[i]
-        shell(centres[i], age - s[0], s[4], s[5], s[6], s[7])
-      }
+      if (!volleys.has(station)) volleys.set(station, harbourShells(track, station, side, stars))
+      for (const p of volleys.get(station)) shell(p, age - p.time, station === 1578)
     }
     if (mesh.count) {
       mesh.visible = true
