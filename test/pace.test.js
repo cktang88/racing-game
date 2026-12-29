@@ -185,7 +185,8 @@ test('Nami hairpin rewards braking and rotating the car before the apex', () => 
       predictCar(car, { steer: d >= -31 && d < 8 ? -1 : d >= 8 ? -0.26 : 0, gas: !brake, brake, drift, boost }, DT, {
         obstacles: []
       })
-      peak = Math.max(peak, car.understeer)
+      // Measure this hairpin, before the release burst reaches the next bend.
+      if (d <= 20) peak = Math.max(peak, car.understeer)
       wall ||= car.railTime > 0
     }
     assert.ok(ticks < 300)

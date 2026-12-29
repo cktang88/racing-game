@@ -30,10 +30,10 @@ export const TUNE = {
   mimic: { seconds: 1.7, cooldown: 4.5, charge: 16 },
   clean: 3.95,
   driftCharge: 9,
-  driftReady: 0.35,
+  driftReady: 0.28,
   driftMax: 1.35,
-  flowCharge: 20,
-  flow: 1.8,
+  flowCharge: 16,
+  flow: 1.48,
   ignite: 17,
   baseRecharge: 2.8,
   push: 2.9,
@@ -44,7 +44,7 @@ export const TUNE = {
 
 // Holding a clean arc continues to build up the free burn after ignition.
 export function driftBurst(bank) {
-  return Math.min(TUNE.driftMax, bank * (0.22 + 0.6 * Math.min(1, bank)))
+  return Math.min(TUNE.driftMax, bank * 0.82 + Math.min(0.18, bank * 0.65))
 }
 
 // Part of a free burst survives the next reward. Preserve a long

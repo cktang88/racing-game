@@ -40,6 +40,8 @@ For a private race, choose **Multiplayer → Create room** and share the five-ch
 
 On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release to coast and steer through every turn. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
 
+**Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the bar above the speedometer. Release Drift or straighten at **Drift ready** for a free burst. Hold the inside line for gold **Max drift**. The separate **Boost ready** light comes on at 17% tank charge when manual boost is available.
+
 **Tight turns.** Watch for the 60 m and 30 m boards. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
 **First overtake.** Catch the cyan strip on the right. At the first row, steer left for Bolt, centre for Shield or right for Mine. Take the yellow ramp over the mud. Tuck in behind another car to build charge, then pull alongside and spend it. Release a charged drift for a free burst.
@@ -57,7 +59,7 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 | Caldera Run | Nami Crossing |
 | :---: | :---: |
 | [![The Brina RS launches over a rival on the desert trestle](docs/racing/canyon.webp)](docs/racing/canyon.webp) | [![The Sirena R passes a rival on wet asphalt under the market lanterns](docs/racing/market.webp)](docs/racing/market.webp) |
-| With **Skyhook**, straighten the car before landing to extend the free boost. | With **Flow**, hold a slide until the sparks turn gold for up to 2.43 seconds of boost. |
+| With **Skyhook**, straighten the car before landing to extend the free boost. | With **Flow**, hold a slide until the sparks turn gold for about 2 seconds of boost. |
 
 [Compare the road surfaces at 2×](docs/validation.md#asphalt-under-a-moving-car) · [Asphalt photographs and lighting studies](docs/pavement-sources.md)
 
@@ -69,7 +71,7 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 | Falco S | 1.93 s | 226 km/h | 289 km/h | 3.06 s | 93% | Pursuit |
 | Sirena R | 1.50 s | 169 km/h | 257 km/h | 4.08 s | 115% | Flow |
 | Brina RS | 1.36 s | 180 km/h | 248 km/h | 5.16 s | 138% | Tempo |
-| Nivale E | 1.17 s | 205 km/h | 276 km/h | 6.12 s | 102% | Live Wire |
+| Nivale E | 1.17 s | 205 km/h | 276 km/h | 5.72 s | 102% | Live Wire |
 
 The Falco S has the highest straight-line speed. Enter a fast bend under power and it loses up to 22% of its steering. Brake before turn-in or commit to a drift.
 

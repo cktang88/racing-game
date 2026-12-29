@@ -24,7 +24,7 @@ export const CARS = {
     name: 'Falco S',
     advantage: 'High top speed',
     acceleration: 14.4,
-    boostAcceleration: 35.1,
+    boostAcceleration: 37.5,
     cruise: 60,
     brake: 36,
     pull: 17.35,
@@ -36,8 +36,8 @@ export const CARS = {
     cornerSteeringLoss: 0.22,
     driftTurn: 6.48,
     slide: 0.27,
-    driftCharge: -0.85,
-    overdrive: 3.6
+    driftCharge: 0.25,
+    overdrive: 5.8
   },
   flow: {
     name: 'Sirena R',
@@ -47,7 +47,7 @@ export const CARS = {
     cruise: 44.1,
     brake: 46,
     pull: 24.4,
-    overdrive: 4.86,
+    overdrive: 3.9,
     tank: 4.08,
     grip: 1.15,
     corner: 0.2,
@@ -74,7 +74,7 @@ export const CARS = {
     driftTurn: 7.22,
     slide: 0.19,
     driftCharge: 0.8,
-    overdrive: 6.8
+    overdrive: 7.1
   },
   volt: {
     name: 'Nivale E',
@@ -85,15 +85,15 @@ export const CARS = {
     cruise: 54.1,
     brake: 48,
     pull: 19.63,
-    overdrive: 3.1,
-    tank: 6.12,
+    overdrive: 2.95,
+    tank: 5.72,
     grip: 1.02,
     corner: 20.35,
     response: 13,
     turn: 10.65,
     driftTurn: 6.25,
     slide: 0.252,
-    driftCharge: -0.5
+    driftCharge: -1.2
   }
 }
 export const MODELS = Object.keys(CARS)

@@ -86,8 +86,8 @@ test('holding a drift into a bend earns a release boost, amplified by Flow', () 
 
 test('releases report only the time gained over an existing free burn', () => {
   for (const [bank, previous, gained] of [
-    [0.35, 0, 0.151],
-    [1, 0.5, 0.43],
+    [0.35, 0, 0.467],
+    [1, 0.5, 0.61],
     [3, 2.65, 0],
     [3, 0, 1.35]
   ]) {

@@ -94,12 +94,28 @@ test('drift requires intent, preserves tight turns, and cannot charge down a str
     predictCar(car, { gas: true, drift: true, steer, ...extra })
     return car.drifting
   }
-  assert.equal(active(76, 0.359375), false)
-  assert.equal(active(76, 0.375), true)
+  assert.equal(active(76, 0.234375), false)
+  assert.equal(active(76, 0.25), true)
   assert.equal(active(76, -1), false)
   assert.equal(active(76, 0.375, { brake: true }), false)
   assert.equal(active(76, 0.375, { drift: false }), false)
   assert.equal(active(76, 0), false)
   assert.equal(active(2174, 1), false)
   assert.equal(active(1669, 0.25), true)
+})
+
+test('drift entry at 58 km/h, feathering and a clean short release', () => {
+  const car = atSpeed(76, 0)
+  const drive = steer => predictCar(car, { gas: true, drift: true, steer })
+  car.v = 15
+  drive(0.5)
+  assert.equal(car.drifting, false)
+  car.v = 16.1
+  drive(0.25)
+  assert.ok(car.drifting)
+  for (let i = 0; i < 21; i++) drive(0.15)
+  assert.ok(car.drifting)
+  assert.equal(drive(0), 'drift')
+  assert.ok(car.turbo > 0.39)
+  assert.equal(car.drifting, false)
 })

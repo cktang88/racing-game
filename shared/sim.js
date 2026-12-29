@@ -254,16 +254,19 @@ export function predictCar(car, input = {}, dt = DT, context) {
   car.phase = decay(car.phase || 0, dt)
   car.oil = decay(car.oil || 0, dt)
   const onRail = onBoundary(car, track)
+  // Hysteresis lets a driver ease the stick mid-slide. Straightening or
+  // releasing Drift still cashes out immediately, including on keyboard.
+  const intoBend = Math.sign(k) * steer
+  const sliding = car.drifting
   car.drifting =
     !!input.drift &&
     !onRail &&
     !car.air &&
     !car.hit &&
     !car.braking &&
-    car.v > 22 &&
-    // A partial turn can hold a broad arc. Keep the original tight-turn
-    // threshold and straight cutoff. Releasing the stick ends the drift.
-    (k * steer > 0.004 || (Math.abs(k) > 0.004 && Math.sign(k) * steer >= 0.36))
+    car.v >= (sliding ? 14 : 16) &&
+    Math.abs(k) >= (sliding ? 0.0015 : 0.0028) &&
+    (intoBend >= (sliding ? 0.10 : 0.24) || k * steer > 0.004)
   const flow = car.power === 'flow'
   if (flow) car.active = car.drifting
   const release =
@@ -283,7 +286,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   }
   // A slide charges best from the inside half of a bend. Drifting
   // against an outer barrier never earns more boost than a clean exit.
-  const quality = car.route ? 1 : clamp(0.71 + car.x * Math.sign(k) * 0.2, 0, 1)
+  const quality = car.route ? 1 : clamp(0.88 + car.x * Math.sign(k) * 0.14, 0.35, 1)
   car.driftTime = car.drifting && !car.railTime && !car.crash ? car.driftTime + quality * dt : 0
 
   car.muddy =
