@@ -36,6 +36,10 @@ function contours(track) {
       grade = 0,
       shadow = 0
     const entries = bins.get(key(x, z))
+    // Along the uphill redwood bend, leave an uneven forest bench
+    // between the carriageway and the foot of the exposed rock.
+    const grove = T.MathUtils.smoothstep(x, 214, 278) * T.MathUtils.smoothstep(-z, 175, 285)
+    const bench = grove && (12 + 3 * sin(x * 0.074 + z * 0.16) + 2.3 * cos(z * 0.264)) * grove
     if (entries)
       for (const p of entries) {
         const dx = p.x - x,
@@ -48,7 +52,8 @@ function contours(track) {
           nearest = d
           grade = p.y
         }
-        ceiling = min(ceiling, p.y - 2.8 + max(0, d - 7) * 2.2)
+        const run = max(0, d - 7)
+        ceiling = min(ceiling, p.y - 2.8 + run * 0.24 + max(0, run - bench) * 1.96)
       }
     return { ceiling, nearest, grade, shadow }
   }
@@ -155,7 +160,10 @@ function* massif(group, rock, contour, software, visibility, coast) {
       .lerp(grass, saturate(1.38 - slope * 1.6))
       .lerp(snow, cover)
     rgb.multiplyScalar(shade[i] * (1.48 + 0.17 * sin(x * 0.15 + z * 0.084) + cover * 0.84))
-    rgb.multiplyScalar(1 - 0.59 * shelter)
+    // Broken olive seams follow pockets of moisture in the rock.
+    const crease = sin(x * 0.17 - z * 0.095 + 0.08 * h) + cos(z * 0.135 + x * 0.061)
+    const moss = saturate((1.19 * shelter + crease * 0.7 - 0.63) * 1.08) * (1 - cover)
+    rgb.lerp(grass, moss * 0.35).multiplyScalar((1 - 0.59 * shelter) * (1 - 0.58 * moss))
     color.setXYZ(i, rgb.r * (1 - 0.15 * shelter), rgb.g, rgb.b * (1 + 0.15 * shelter))
   }
   ground.setAttribute('color', color)
@@ -255,13 +263,18 @@ function* massif(group, rock, contour, software, visibility, coast) {
 function* woodland(group, ground, contour, software, shadeRoots) {
   const random = generator(874)
   const trees = new Map()
-  for (let i = 0; i < (software ? 9200 : 16400); i++) {
+  const trials = software ? 9200 : 16400
+  // Young trees form a second layer on the broken slope behind the
+  // trunks. Batch them alongside the existing camera-facing firs.
+  for (let i = 0; i < trials + (software ? 750 : 1220); i++) {
     if (i % 1024 === 0) yield
-    const x = (random() - 0.5) * 1190,
-      z = (random() - 0.5) * 978
+    const bank = i >= trials
+    const x = bank ? 246 + random() * 292 : (random() - 0.5) * 1190,
+      z = bank ? -425 + random() * 268 : (random() - 0.5) * 978
     const y = ground(x, z)
     const d = contour(x, z).nearest
     const fringe = sin(z * 0.088 + cos(x * 0.046)) + cos(x * 0.108)
+    if (bank && (d > 37 || d < 10)) continue
     if (x < -145 && abs(ground(x, z + 2) - y) > 1.2) continue
     if (hypot(x + 457, z - 181) < 27) continue
     if (y > 110 + 12 * fringe || y < 3 || abs(ground(x + 2, z) - y) > 2.8 || d < 7 || fringe < -1.3) continue
@@ -272,7 +285,7 @@ function* woodland(group, ground, contour, software, shadeRoots) {
       continue
     const key = floor(x / 183) + 32 * floor(z / 183)
     if (!trees.has(key)) trees.set(key, [])
-    trees.get(key).push({ x, y, z, h, close: d < 38 })
+    trees.get(key).push({ x, y, z, h, close: d < 38, bank })
     shadeRoots(x, z, h)
   }
   const map = courseTextures(group).load('/spire/firs.webp')
@@ -291,12 +304,12 @@ function* woodland(group, ground, contour, software, shadeRoots) {
     // Keep all mutable crowns in one prefix so distant static planes
     // never need to be uploaded a second time.
     grove.sort((a, b) => b.close - a.close)
-    for (const { x, y, z, h, close } of grove) {
+    for (const { x, y, z, h, close, bank } of grove) {
       const yaw = random() * Math.PI,
-        width = h * (0.224 + 0.119 * random())
+        width = h * (bank ? 0.248 + 0.199 * random() : 0.224 + 0.119 * random())
       const u = floor(random() * 3) * 0.25
       const sun = 0.41 + 0.62 * random() + 0.19 * sin(z * 0.18 + x * 0.06)
-      const lean = (random() - 0.5) * h * 0.09
+      const lean = (random() - 0.5) * h * (bank ? 0.21 : 0.09)
       if (close) near.push({ i: pos.length / 3, x, z, width, lean })
       const count = close ? 1 : 2
       for (let n = 0; n < count; n++) {

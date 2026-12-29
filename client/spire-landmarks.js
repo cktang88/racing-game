@@ -15,7 +15,7 @@ function timberline(b, ground, tree, rng, software) {
   const { x, z, y } = tree
   const foot = ground(x, z) - 3
   ground.shadeRoots(x, z, 25)
-  const h = max(37, y - foot + 19) + rng() * 20
+  const h = max(37, y - foot + 19) + rng() * 24
   const r = 0.82 + rng() * 1.03
   const bend = rng() * 2 - 1
   const rows = []
@@ -86,24 +86,62 @@ function timberline(b, ground, tree, rng, software) {
       )
     }
   }
+  // The narrow leader extends above the upper limbs. Its base overlaps
+  // the tapered shaft so the tree never ends in a blunt pole.
+  const leader = frame([x + bend * 0.94, foot + h * 0.69, z], x)
+  const u = (Math.floor(Math.abs(z)) % 3) * 0.25
+  const spread = h * (0.153 + 0.043 * sin(z))
+  const wind = 0.19 * spread * cos(3 * z)
+  for (const a of [0, 1.43]) {
+    const dx = spread * cos(a),
+      dz = spread * sin(a)
+    b.face(
+      [
+        leader(-dx, 0, -dz),
+        leader(dx, 0, dz),
+        leader(dx + wind, h * 0.37, dz),
+        leader(-dx + wind, h * 0.37, -dz)
+      ],
+      0xdcf2c7,
+      'leaf',
+      [u + 0.002, 0, u + 0.248, 1],
+      0.27,
+      1.09
+    )
+  }
   const count = 15
+  const bare = 0.39 + 0.21 * sin(x * 2.32 + z)
   for (let j = 0; j < count; j++) {
-    const a = j * 2.39996 + x
+    const a = j * 2.39996 + x + 0.62 * sin(z + 1.79 * j)
     const t = j / count
-    const rise = 0.25 + 0.72 * t + 0.045 * sin(x + j * 3.28)
+    const rise = bare + (0.88 - bare) * t + 0.044 * sin(x + j * 3.28)
     const length = 5.8 + rng() * 6.3
     const tile = Math.floor(rng() * 2)
     if (software && j % 3 === 1) continue
     const f = frame([x + bend * rise, foot + h * rise, z], a)
-    const width = length * min(1, 0.39 + t * 2.8, 2.92 - 2.55 * t)
-    const tilt = 0.32 * t - 0.34 + 0.29 * sin(z + j)
+    const width = length * min(0.84, 0.34 + t * 2.6, 2.69 - 2.33 * t)
+    const tilt = 0.32 * t - 0.25 + 0.24 * sin(z + j)
     const light = 0.63 + 0.54 * t - 0.29 * cos(a - 0.42)
     const colour = sin(a * 2.4) > 0 ? 0xbccdbf : 0xe6e3ac
-    fan(f, width, width * (0.36 + 0.18 * t + 0.14 * sin(4 * a)), tile, light, tilt, colour)
+    const depth = width * (0.31 + 0.13 * t + 0.09 * sin(4 * a))
+    fan(f, width, depth, tile, light, tilt, colour)
+    // Where a branch reaches the rock, shadow the pocket beneath it.
+    // Skip limbs with a clear gap to avoid painting the ravine floor.
+    const tip = f(width * 0.83, width * 0.83 * tilt)
+    const clearance = tip[1] - ground(tip[0], tip[2])
+    if (clearance > -3 && clearance < 4) ground.shadeRoots(tip[0], tip[2], 12)
+    // Side shoots emerge from the first third of a live limb, carrying
+    // the needles around its sides instead of making one solid crescent.
+    if (j % 3 !== 1) {
+      const q = 0.3
+      const shoot = frame(f(width * q, width * q * tilt), a + (j % 2 ? 0.72 : -0.91))
+      const length = width * (0.57 + 0.19 * sin(a))
+      fan(shoot, length, depth * 0.65, 1 - tile, light * 0.82, tilt * 0.42 + 0.18 * cos(x), colour)
+    }
     if (j < 7) {
       // Leave irregular stubs where shaded limbs have broken off.
       const d = r + 0.42 + sin(x + j) * 0.36
-      const py = -h * 0.109
+      const py = -h * (0.045 + 0.06 * (1 + cos(j + x)))
       b.beam(f(0, py, 0), f(d, py + 0.66 * sin(j * x), 0.46), 0.16, 0.045, 0xbec5bc, 5, 'bark', 135)
     }
   }
@@ -369,6 +407,30 @@ export function* addLandmarkSteps(group, track, software) {
       }
       yield
     }
+  }
+  // Staggered thickets along the outside of the road, beneath the
+  // trunks. Orient each spray along the contour and seat its roots
+  // on the downhill side. These use the same atlas and spatial cells.
+  const seed = randomSource(63516)
+  for (let s = 519; s < 812; s += 1.7 + 3.9 * seed()) {
+    const x = -(track.edge(s, -1) + 5.5 + seed() * 7)
+    const p = track.sample(s, x)
+    const y = ground(p.x, p.z)
+    if (y > p.y + 3 || y < p.y - 5) continue
+    const w = 1.48 + 2.47 * seed()
+    const h = 2.51 + 4.1 * seed()
+    const u = Math.floor(seed() * 3) * 0.25
+    const f = frame([p.x, y - 1.26, p.z], p.heading - 1.54 + 0.37 * sin(s))
+    const lean = seed() - 0.5
+    b.face(
+      [f(-w, 0), f(w, 0), f(w + lean, h), f(-w + lean, h)],
+      0xb8d294,
+      'leaf',
+      [u + 0.002, 0, u + 0.248, 1],
+      0.12,
+      0.89
+    )
+    ground.shadeRoots(p.x, p.z, 7)
   }
   delete ground.shadeRoots
   return yield* b.finishSteps(track)

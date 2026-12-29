@@ -57,39 +57,43 @@ def bough(index):
     patch = Image.new('RGBA', (512, 512))
     pen = ImageDraw.Draw(patch)
     def spine(t):
-        return 10 + t * 438, 256 + (39 + index * 36) * sin(3.6 * t) + (54 - index * 153) * t
+        return 6 + t * 446, 256 + (16 + index * 17) * sin(3.6 * t) + (39 - index * 84) * t + 7 * sin(10.4 * t)
 
     for j in range(50):
         t = j / 50
         pen.line([spine(t), spine(t + .02)], '#564030', 2 + int(22 * (1 - t) ** 2))
     sprays = []
-    for j in range(33):
-        t = rand(.15, .975)
+    # Alternate projecting side shoots and fine leaning shoots. Leave
+    # a few longer gaps so the woody structure reads against the sky.
+    for j in range(17 + 6 * index):
+        t = rand(.09, .965)
+        if .43 < t < .57 and j % 3:
+            continue
         x, y = spine(t)
-        side = 1 if j % 3 else -1
-        run = min(rand(21, 177), (461 - x) * .86)
-        h = rand(16, 98) * side * (1 - .55 * t)
-        lift = rand(25, 68)
+        side = 1 if j % 2 else -1
+        run = min(rand(11, 122), (461 - x) * .86)
+        h = rand(37, 145) * side * (1 - .55 * t)
+        lift = rand(6, 36)
         def twig(a):
             return x + run * a, y + h * a - lift * a ** 3
         for k in range(14):
             f = k / 14
             pen.line([twig(f), twig(f + 1 / 14)], '#4e3b2c', 1 + int(6 * (1 - f)))
-            if f < .26 and t < .45:
+            if f < .36 and t < .66:
                 continue
             sprays.append((t + f * .27 + rand(-.25, .25), *twig(f), side, rand(.5, 1.45)))
     for light, x, y, side, size in sorted(sprays):
-        for k in range(4):
-            length = rand(9, 31) * size
+        for k in range(3):
+            length = rand(6, 28) * size
             reach = rand(-.23, .95)
             drop = rand(-.61, 1.5) + side * .08
             glow = (.33 + light * .5) * rand(.65, 1.29) * (1.1 - drop * .15)
-            for j in range(15):
-                a = j / 14
+            for j in range(11):
+                a = j / 10
                 u = x + a * length * reach
                 v = y + a * length * (drop - .46 * a)
                 b = glow * rand(.65, 1.31) * (.66 + .55 * a)
-                rgb = tuple(int(k * b) for k in (103, 135, 80 + index * 19))
+                rgb = tuple(int(k * b) for k in (114, 144, 98 + index * 17))
                 pen.line([(u, v), (u + rand(-6, 7), v + rand(-9, 9))], rgb, rng.randint(1, 4))
     atlas.paste(patch, (ox, oy))
 

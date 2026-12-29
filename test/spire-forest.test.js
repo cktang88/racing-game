@@ -13,6 +13,15 @@ test('Spire shares its branch atlas and uploads only the roadside tree positions
     const group = new T.Group()
     const update = addSpire(group, track, software)
     finishBuild(addLandmarkSteps(group, track, software))
+    const ground = group.userData.spireGround
+    for (let s = 530; s < 812; s += 2) {
+      const bank = track.sample(s, -24)
+      assert.ok(Math.abs(ground(bank.x, bank.z) - bank.y) < 5, 'planting bench at ' + s)
+      for (const x of [-10, 0, 10]) {
+        const p = track.sample(s, x)
+        assert.ok(ground(p.x, p.z) < p.y, 'clear carriageway at ' + s)
+      }
+    }
     const trees = group.children.filter(mesh => mesh.name === 'Spire · subalpine firs')
     const boughs = group.children.filter(mesh => mesh.name.includes('· leaf '))
     assert.ok(trees.length && boughs.length)
