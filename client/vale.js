@@ -1,3 +1,4 @@
+import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
 import { hamlet, villageBatch } from './hamlet.js'
 import { citadel } from './citadel.js'
@@ -67,24 +68,19 @@ export function* valeGround(group, track, software) {
       const dx = cos(a) * width * 0.5,
         dz = sin(a) * width * 0.5
       const first = positions.length / 3
-      const steps = near ? 2 : 1
-      for (let q = 0; q <= steps; q++) {
-        const t = q / steps,
-          across = 2 * t - 1
-        // Curve each leafy bough independently. Its sunward end is
+      for (let t = 0; t <= 1; t++) {
+        const across = 2 * t - 1
+        // A single plane avoids a hard cut at the fold as boughs
+        // fade out at grazing angles. The sunward end is
         // lighter, with dark occluded inner leaves around the fork.
-        const bend = 0.44 * (1 - across * across)
-        const xx = cx + dx * across + dz * bend,
-          zz = cz + dz * across - dx * bend
+        const xx = cx + dx * across,
+          zz = cz + dz * across
         const c = hue * energy * (1 - 0.21 * across * cos(a - 0.89))
-        positions.push(xx, base, zz, xx - dz * 0.24, base + height, zz + dx * 0.24)
+        positions.push(xx, base, zz, xx - dz * 0.12, base + height, zz + dx * 0.12)
         tex.push(u + 0.244 * t, v, u + 0.244 * t, v + 0.242)
         shades.push(0.12 * c, 0.15 * c, 0.15 * c, 0.96 * c, c, 0.77 * c)
-        if (q) {
-          const i = first + 2 * q
-          indices.push(i - 2, i, i + 1, i - 2, i + 1, i - 1)
-        }
       }
+      indices.push(first, first + 2, first + 3, first, first + 3, first + 1)
     }
     if (!near) {
       for (let n = 0; n < 2; n++)
@@ -102,8 +98,8 @@ export function* valeGround(group, track, software) {
         cz = z + radius * sin(a)
       const base = y + size * (0.19 + growth() * 0.18)
       const light = 0.73 - 0.25 * cos(a - 0.89)
-      leaf(a + Math.PI / 2, cx, base, cz, reach * 0.64, size * (0.44 + growth() * 0.22), tile, light)
-      if (n < 3) branches.push([fork, [cx, base + 0.18 * size, cz], size * 0.024, size * 0.007])
+      leaf(a + Math.PI / 2, cx, base, cz, reach * 0.54, size * (0.37 + growth() * 0.22), tile, light)
+      branches.push([fork, [cx, base + 0.18 * size, cz], size * 0.024, size * 0.007])
     }
     for (let k = 0; k < 2; k++)
       leaf(tilt + (k * Math.PI) / 2, x, y + size * 0.49, z, reach * 0.64, size * 0.53, tile, 1.05)
@@ -189,7 +185,7 @@ export function* valeGround(group, track, software) {
   trees.setIndex(indices)
   const grove = new T.Mesh(
     trees,
-    new T.MeshBasicMaterial({ map: leaves, vertexColors: true, alphaTest: 0.48, side: T.DoubleSide })
+    leafEdges(new T.MeshBasicMaterial({ map: leaves, vertexColors: true, alphaTest: 0.48, side: T.DoubleSide }))
   )
   grove.name = 'Bellfort · oak groves'
   group.add(grove)

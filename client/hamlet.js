@@ -1,3 +1,4 @@
+import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
 import { batches, frame, randomSource, tau, MID } from './lido-batch.js'
 import { nursery } from './lido-plants.js'
@@ -37,7 +38,7 @@ export function villageBatch(group, software) {
   }
   const leaves = group.getObjectByName('Bellfort · oak groves')?.material.map || map('groves')
   return batches(group, {
-    leaf: new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.44 }),
+    leaf: leafEdges(new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.44 })),
     ashlar: stone('ashlar', 'ashlar-normal'),
     masonry: stone('wall', 'brick'),
     glass: new T.MeshStandardMaterial({
@@ -67,7 +68,10 @@ export function villageBatch(group, software) {
 
 // Local +Z faces the road. Pointed shop openings and paired lights are
 // inset into the stone and bounded by a raised archivolt and string course.
-function opening(b, f, x, y, z, r, h, ground, lit) {
+function opening(b, f, x, y, z, r, h, ground, lit, bay) {
+  const uSeed = sin(x * 4.19 + f(x, y, z)[0] * 0.078 + y * 8.13)
+  const fan = ground && bay?.style === 'door'
+  const pane = 0.5 + 0.5 * uSeed
   const ring = []
   const curve = (t, rad) => f(x + rad * t, y + h + rad * (1 - t * t) * (1.22 - Math.abs(t) * 0.32), z)
   for (let i = 0; i <= 10; i++) {
@@ -86,8 +90,23 @@ function opening(b, f, x, y, z, r, h, ground, lit) {
   // below the transom. Project the reveal and leave a shadow under it.
   const lower = ground ? h * 0.92 : 0
   const frameColour = ground ? 0xc5a77c : 0xc8b699
-  const glass = lit ? 0xde9c57 : ground ? 0x495059 : 0x768993
-  b.face([f(x - r, y + lower, z), f(x + r, y + lower, z), ...ring], glass, 'glass', null, 0.26, 0.89)
+  const glass = lit
+    ? 0xde9c57
+    : ground
+      ? 0x495059
+      : pane > 0.64
+        ? 0x809097
+        : pane > 0.38
+          ? 0x647683
+          : 0x494b4d
+  b.face(
+    [f(x - r, y + lower, z), f(x + r, y + lower, z), ...ring],
+    glass,
+    'glass',
+    null,
+    0.15 + pane * 0.21,
+    0.6 + pane * 0.37
+  )
   const lintel = (t, rad, d, light) => [
     ...f(x + rad * t, y + h + rad * (1 - t * t) * (1.22 - Math.abs(t) * 0.32), z + d),
     t,
@@ -104,8 +123,9 @@ function opening(b, f, x, y, z, r, h, ground, lit) {
   )
   if (ground) {
     // Timber fanlight on the shop doors.
-    for (let i = 1; i <= 7; i++) {
-      const t = cos((i * PI) / 8)
+    const spokes = fan ? 8 : 4
+    for (let i = 1; i < spokes; i++) {
+      const t = cos((i * PI) / spokes)
       b.beam(
         f(x, y + h, z + 0.061),
         f(x + r * t, y + h + r * (1 - t * t) * (1.22 - Math.abs(t) * 0.32), z + 0.061),
@@ -158,38 +178,85 @@ function opening(b, f, x, y, z, r, h, ground, lit) {
     )
   }
   if (ground) {
-    b.face(
-      [
-        f(x - r, y, z + 0.02),
-        f(x + r, y, z + 0.02),
-        f(x + r, y + h * 0.94, z + 0.02),
-        f(x - r, y + h * 0.94, z + 0.02)
-      ],
-      oak,
-      'bark',
-      [0, 0, 0.8, 1],
-      0.4
-    )
-    for (let j = -4; j <= 4; j++) {
-      const u = x + (r * j) / 5
-      b.beam(f(u, y, z + 0.028), f(u, y + h * 0.93, z + 0.028), 0.013, 0.013, timber, 3, 'trim', MID)
+    const { style, depth, yaw } = bay
+    const top = y + h * 0.94
+    const back = z - depth
+    // Splayed stone reveals, a deep lintel and the floor run back to
+    // the door or the shelves. Only these short bays need interiors.
+    for (const sign of [-1, 1]) {
+      const q = x + sign * r
+      b.face(
+        [f(q, y, back), f(q, y, z), f(q, top, z), f(q, top, back)],
+        0xa99075,
+        'ashlar',
+        [0, 0, depth / 4, 0.61],
+        0.32,
+        0.68
+      )
     }
-    for (const dx of [-0.5, 0.5]) {
-      for (const dy of [0.3, 0.78])
-        b.beam(
-          f(x + dx * r * 0.4, y + h * dy, z + 0.05),
-          f(x + dx * r * 1.92, y + h * dy, z + 0.05),
-          0.048,
-          0.068,
-          iron,
-          4,
+    b.face([f(x - r, top, back), f(x + r, top, back), f(x + r, top, z), f(x - r, top, z)], timber, 'bark')
+    b.face([f(x - r, y, back), f(x + r, y, back), f(x + r, y, z), f(x - r, y, z)], 0x917b63, 'ashlar')
+    b.face(
+      [f(x - r, y, back), f(x + r, y, back), f(x + r, top, back), f(x - r, top, back)],
+      style === 'stall' ? 0x462817 : pane > 0.5 ? oak : 0x765037,
+      'bark',
+      [pane, 0, pane + 0.84, 0.93],
+      0.35,
+      style === 'stall' ? 0.34 : 0.93
+    )
+    if (style === 'stall') {
+      b.box(f(x, 0.12, z - 0.3), 2 * r, 1.58, 0.47, timber, yaw, 'bark')
+      b.box(f(x, 0.94, z - 0.22), 2 * r + 0.12, 0.12, 0.72, oak, yaw)
+      for (const level of [1, 1.48]) {
+        const offset = level === 1 ? z - 0.15 : back + 0.19
+        if (level > 1) b.box(f(x, level - 0.06, offset), 2 * r, 0.12, 0.38, oak, yaw, 'trim', MID)
+        // Turned earthenware, each jar a stack of tapering rings.
+        for (let j = -2; j <= 2; j++) {
+          const u = x + j * r * 0.34
+          const height = 0.27 + 0.11 * cos(u * 7.2 + level)
+          const c = [0xe8b880, 0xc17049, 0x859269, 0xecbd71, 0x9f4e29][j + 2]
+          const pt = t => f(u, level + height * t, offset)
+          b.beam(pt(0), pt(0.62), 0.073, 0.122, c, 7, 'trim', MID)
+          b.beam(pt(0.62), pt(1), 0.122, 0.05, c, 7, 'trim', MID)
+          b.beam(pt(1), pt(1.12), 0.05, 0.07, c, 7, 'trim', MID)
+        }
+      }
+      for (const sign of [-1, 1])
+        b.box(
+          f(x + sign * (r - 0.075), 1.43, z - 0.35),
+          0.14,
+          1.25,
+          0.7,
+          pane > 0.5 ? 0x626148 : 0x863727,
+          yaw,
           'trim',
           MID
         )
+    } else {
+      const planks = style === 'door' ? 10 : 7
+      for (let j = 1; j < planks; j++) {
+        const u = x + r * ((2 * j) / planks - 1)
+        b.beam(f(u, y, back + 0.007), f(u, top, back + 0.007), 0.013, 0.013, timber, 3, 'trim', MID)
+      }
+      const straps = style === 'door' ? [0.29, 0.78] : [0.22, 0.54, 0.84]
+      for (const sign of [-1, 1])
+        for (const dy of straps) {
+          b.beam(
+            f(x + sign * r * (0.18 + 0.25 * pane), y + h * dy, back + 0.038),
+            f(x + sign * r * 0.97, y + h * dy, back + 0.038),
+            0.045,
+            0.063,
+            iron,
+            4,
+            'trim',
+            MID
+          )
+        }
+      b.beam(f(x, y, back + 0.034), f(x, top, back + 0.034), 0.045, 0.045, timber, 4, 'trim', MID)
     }
   }
   b.beam(
-    f(x, y, z + 0.045),
+    f(x, ground ? y + h * 0.94 : y, z + 0.045),
     f(x, y + h + r * 1.2, z + 0.045),
     ground ? 0.04 : 0.058,
     0.047,
@@ -257,6 +324,19 @@ function house(b, p, side, random, farm, shop) {
     front = d / 2
   const shade = dye[Math.floor(random() * dye.length)]
   const plaster = random() < 0.47 && !farm
+  const bays = farm ? 2 : 3
+  const doors = Array.from({ length: bays }, (_, i) => {
+    const span = w / bays
+    const style = farm ? 'door' : i === (shop ? 2 : 1) ? 'stall' : i === 0 ? 'door' : 'store'
+    const offset = style === 'stall' ? 0.18 : -0.1
+    return {
+      x: span * (i + 0.5) - half + offset + 0.11 * sin(i * 1.5 + p.x),
+      r: farm ? 1.42 : Math.min(span * 0.4, style === 'stall' ? 1.29 : style === 'store' ? 0.89 : 1.02),
+      depth: style === 'stall' ? 1.54 : style === 'door' ? 0.19 : 0.59,
+      style,
+      yaw
+    }
+  })
   // Lay courses in each wall's own frame. Otherwise changing the angle
   // of a house stretches the stone diagonally across the end elevation.
   function storey(width, depth, bottom, top, colour, finish, r0, r1) {
@@ -265,6 +345,19 @@ function house(b, p, side, random, farm, shop) {
     for (let i = 0; i < 4; i++) {
       const g = frame(f(0, 0), yaw + (i * PI) / 2)
       const length = i % 2 ? depth : width
+      if (i === 0 && bottom === -0.7) {
+        let left = -half
+        function pier(right) {
+          const row = (y, q) => [left, right].map(x => [...g(x, y, front), origin + x / pitch, y / pitch, q])
+          b.sheet([row(bottom, r0), row(top, r1)], colour, finish)
+        }
+        for (const { x, r } of doors) {
+          pier(x - r)
+          left = x + r
+        }
+        pier(half)
+        continue
+      }
       const outward = (i % 2 ? width : depth) / 2
       const strip = (level, light) =>
         [-1, 1].map(sign => {
@@ -274,8 +367,9 @@ function house(b, p, side, random, farm, shop) {
       b.sheet([strip(bottom, r0), strip(top, r1)], colour, finish)
     }
   }
-  storey(w, d, -6, 0.16, tint, 'masonry', 0.12, 0.39)
-  storey(w, d, 0.16, 3.59, tint, farm ? 'masonry' : 'ashlar', 0.48, 0.97)
+  storey(w, d, -6, -0.7, tint, 'masonry', 0.12, 0.36)
+  storey(w, d, -0.7, 2.05, tint, farm ? 'masonry' : 'ashlar', 0.37, 0.81)
+  storey(w, d, 2.05, 3.59, tint, farm ? 'masonry' : 'ashlar', 0.81, 0.97)
   storey(w, d, 3.59, 4.02, tint, farm ? 'masonry' : 'ashlar', 0.97, 0.48)
   if (floors) {
     const finish = plaster ? 'walls' : 'ashlar'
@@ -351,10 +445,9 @@ function house(b, p, side, random, farm, shop) {
     b.box(f(cx, top - 0.2, -1), 0.79, 3, 0.84, tint, yaw, 'ashlar')
     b.box(f(cx, top + 1.35, -1), 0.97, 0.21, 1.03, 0xa24c36, yaw)
   }
-  const bays = farm ? 2 : 3
   for (let i = 0; i < bays; i++) {
     const x = w * ((i + 0.5) / bays - 0.5)
-    opening(b, f, x, -0.7, front + 0.035, farm ? 1.42 : 1.12, 2.95, true, false)
+    opening(b, f, doors[i].x, -0.7, front + 0.035, doors[i].r, 2.95, true, false, doors[i])
     for (let j = 0; j < floors; j++) {
       const y = 4.55 + j * 3.25,
         z = front + 0.31
@@ -425,7 +518,7 @@ function mill(b, p) {
     b.box(g(0, 13.8, 4.31), 0.24, 0.66, 0.5, oak, a)
     if (i % 2 === 0) opening(b, g, 0, 7, 4.46, 0.42, 1.36, false, false)
   }
-  opening(b, f, 0, -1.7, 4.7, 1.13, 4, true, false)
+  opening(b, f, 0, -1.7, 4.78, 1.13, 4, true, false, { style: 'door', depth: 0.04, yaw })
   b.beam(f(0, 13.8, 3.8), f(0, 13.8, 6.19), 0.44, 0.39, timber, 12)
   const origin = f(0, 13.8, 6.1)
   b.rig(

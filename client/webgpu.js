@@ -28,6 +28,7 @@ import {
   packNormalToRGB,
   pass,
   positionLocal,
+  positionView,
   positionViewDirection,
   renderOutput,
   sample,
@@ -363,6 +364,10 @@ export async function createGPU(canvas) {
     }
     const mat = object.material
     if ((mat?.beds || mat?.basinShadow || mat?.magma) && !mat.colorNode) calderaNodes(mat)
+    if (mat?.leafEdges && !mat.opacityNode) {
+      const face = positionView.dFdx().cross(positionView.dFdy()).normalize()
+      mat.opacityNode = smoothstep(0.13, 0.51, face.dot(positionViewDirection).abs())
+    }
     if (mat?.name === 'Telegraph wire' && !mat.opacityNode) {
       // The integrated tent matches the WebGL fragment in overhead.js.
       const rise = uv().x

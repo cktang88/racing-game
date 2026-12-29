@@ -3,7 +3,7 @@
 import { at, frame, tau, randomSource } from './lido-batch.js'
 
 const { cos, sin, PI, hypot, atan2, ceil } = Math
-const stone = 0xffefd4,
+const stone = 0xe6d5bc,
   chalk = 0xffe7bd,
   sandstone = 0xcfac83,
   dark = 0x322231
@@ -45,13 +45,15 @@ function tower(b, pos, radius, h, type, software) {
           // Mineral stains run vertically below the coping. Vary the UV
           // origin between towers while keeping the final column seamless.
           const stain = sin(a * 7 + seed) * sin(a * 5 + y * 0.14) + 0.35 * cos(13 * a - seed)
-          const wash = 0.91 + 0.11 * stain
+          const seep = Math.min(1, Math.max(0, stain + 0.13))
+          const underSill = Math.exp(-Math.abs(y - h + 3.95) * 0.89)
+          const wash = 0.96 - 0.33 * seep - underSill * (0.18 + seep * 0.22)
           return [
             ...f(sin(a) * r, y, cos(a) * r),
             (i * Math.round(radius * 1.34)) / n + (seed % 1),
             y * 0.216,
             q * wash,
-            y < 1 && finish === 'ashlar' ? 0xbaac83 : paint
+            finish !== 'ashlar' ? paint : y < 1 ? 0x968567 : seep > 0.77 ? 0xbab09a : paint
           ]
         })
       ),
@@ -70,6 +72,17 @@ function tower(b, pos, radius, h, type, software) {
       [base * 0.52, r + 0.48, 0.77],
       [base, r, 0.55],
       [base + 0.58, r, 0.85],
+      ...(hero && h > 20
+        ? [
+            [9.6, r, 0.94],
+            [9.75, r, 0.57],
+            [10.12, r + 0.06, 0.63],
+            [10.19, r, 0.88],
+            [13.4, r, 0.93],
+            [18.4, r, 0.84],
+            [21.5, r, 0.75]
+          ].filter(([level]) => level < h - 6)
+        : []),
       [h - 4 - Math.min(1.6, (h - 4 - base) * 0.4), r, 1],
       [h - 4, r, 0.41]
     ],
@@ -91,7 +104,9 @@ function tower(b, pos, radius, h, type, software) {
       [h - 4, r, 0.42],
       [h - 3.6, eave, 0.52],
       [h - 3.2, eave, 1],
-      [h - 3.05, eave - 0.15, 0.96],
+      [h - 3.05, eave - 0.15, 0.78],
+      [h - 2.61, eave - 0.15, 0.64],
+      [h - 1.94, eave - 0.15, 0.98],
       [h, eave - 0.15, 0.54]
     ],
     timber ? 0xc0946f : stone,
@@ -127,7 +142,28 @@ function tower(b, pos, radius, h, type, software) {
         chalk
       )
       b.box(front(eave + 0.01, h - 2.52), 1.02, 0.15, 0.42, stone, yaw, 'ashlar')
-      b.box(front(eave - 0.08, h - 2.68), 0.86, 0.17, 0.22, 0x9e805e, yaw)
+      b.box(front(eave - 0.08, h - 2.68), 0.86, 0.17, 0.22, 0x8e735e, yaw)
+      // Residual damp under each sill follows the same UV chart as the tower.
+      for (const sign of [-1, 1]) {
+        const x = sign * 0.3,
+          length = 0.19 + 0.08 * sin(a * 3 + seed + sign)
+        const u = (i * Math.round(radius * 1.34)) / 12 + (seed % 1)
+        const run = (dx, y, shade) => [
+          ...front(eave - 0.14, h - y, x + dx),
+          u + (x + dx) * 0.216,
+          (h - y) * 0.216,
+          shade
+        ]
+        b.sheet(
+          [
+            [run(-0.08, 2.71, 0.42), run(0.08, 2.71, 0.54)],
+            [run(-0.05, 2.71 + length, 0.64), run(0.03, 2.71 + length, 0.66)]
+          ],
+          0xaaa18b,
+          'ashlar',
+          95
+        )
+      }
     } else b.box(front(eave - 0.15, h - 1.79), 0.56, timber ? 0.38 : 1.47, 0.12, dark, yaw)
     if (timber) {
       b.box(front(eave - 0.14, h - 1.63, 1.11), 0.21, 3.22, 0.28, oak, yaw)
@@ -245,16 +281,26 @@ function portal(b, track, station, secondary, software) {
     )
     for (const side of [-1, 1]) {
       const z = side * 5
-      b.face([f(a, y, z), f(c, t, z), f(c, h, z), f(a, h, z)], stone, 'ashlar', [
-        a * 0.22,
-        y * 0.22,
-        c * 0.22,
-        t * 0.22,
-        c * 0.22,
-        h * 0.22,
-        a * 0.22,
-        h * 0.22
-      ])
+      // Runoff beneath the parapet follows the curtain to the arch.
+      const course = (level, light, paint) =>
+        [
+          [a, y],
+          [c, t]
+        ].map(([x, spring]) => {
+          const v = level === null ? spring : level
+          const damp = Math.max(0, cos(x * 2.57)) * (0.49 + 0.38 * sin(x * 0.91 + 0.78))
+          return [...f(x, v, z), x * 0.22, v * 0.22, light * (1 - damp * 0.54), paint]
+        })
+      b.sheet(
+        [
+          course(null, 0.61, stone),
+          course(h - 1.61, 0.88, stone),
+          course(h - 0.79, 0.72, 0xb6a998),
+          course(h, 0.32, 0x887a66)
+        ],
+        stone,
+        'ashlar'
+      )
       // Moulded archivolt and shadow beneath the outer drip course.
       const arc = (scale, dy, d, light) =>
         [
