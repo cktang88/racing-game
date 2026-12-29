@@ -500,7 +500,14 @@ export function limestone(b, track) {
     [438, 47, 12, 11, 12]
   ]) {
     const p = track.sample(s, -distance)
-    stack([p.x, -1.2, p.z], -p.heading, width, length, height, 'fault', true)
+    const crest = stack([p.x, -1.2, p.z], -p.heading, width, length, height, 'fault', true)
+    ledges.push([...crest, false, true])
+    // Shorter isolated shelves carry scrub partway up the face.
+    if (s === 405 || s === 426 || s === 441) {
+      const shelf = track.sample(s - 5, -distance - 6)
+      const top = stack([shelf.x, -1.5, shelf.z], -shelf.heading, 6, 8, height * 0.57, 'crag', true)
+      ledges.push([...top, false, true])
+    }
   }
   return { ledges, stack }
 }

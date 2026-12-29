@@ -479,6 +479,13 @@ function escarpments(mesa, track) {
     [402, 240, 55, 41, 64, 0.15]
   ])
     mesa(...a)
+  // Recessed ledges step down the west wall into a broken apron.
+  mesa(-57, -245, 13, 24, 54, 0.25, caprock, 21)
+  mesa(-45, -229, 9, 16, 34, -0.22, bench, 18)
+  for (const [x, z, r, top] of [
+    [-40, -220, 8, 21], [-34, -231, 5, 16], [-30, -226, 3, 12],
+    [-36, -247, 6, 18], [-32, -212, 4, 12], [-31, -217, 2, 10]
+  ]) mesa(x, z, r, r * 1.21, top, z * 0.3, bench, 12)
   // Freestanding chimneys and balanced fragments break up the broad shelves.
   for (const [x, z, r, h] of [
     [-21, -372, 25, 119],
