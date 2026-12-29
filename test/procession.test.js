@@ -1,0 +1,83 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { TRACKS } from '../shared/track.js'
+import { procession } from '../client/procession.js'
+
+const track = TRACKS.delta
+
+test('temple spectators stand at varied depths and react independently on replay', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, false)
+  const [, , robes, arms, , steps] = group.children
+  const read = (s, t, calm = false) => {
+    draw(t, { s }, 1, calm)
+    return group.children.map(mesh => ({
+      pose: mesh.instanceMatrix.array.slice(0, mesh.count * 16),
+      tint: mesh.instanceColor.array.slice(0, mesh.count * 3)
+    }))
+  }
+  const first = read(4075, 105)
+  assert.equal(robes.count, 8)
+  const person = new T.Matrix4(),
+    base = new T.Matrix4(),
+    arm = new T.Matrix4()
+  const depth = [],
+    along = [],
+    hands = [],
+    wool = new Set()
+  for (let i = 0; i < robes.count; i++) {
+    robes.getMatrixAt(i, person)
+    steps.getMatrixAt(2 * i + 1, base)
+    const offset = new T.Vector3().setFromMatrixPosition(person).applyMatrix4(base.invert())
+    depth.push(offset.x * 2.78)
+    along.push(offset.z * 2.1 * 1.08)
+    arms.getMatrixAt(i, arm)
+    hands.push(new T.Vector3(-0.31, 0.344, 0.141).applyMatrix4(arm).applyMatrix4(person.invert()).y)
+    const c = new T.Color()
+    robes.getColorAt(i, c)
+    wool.add((c.g / c.r).toFixed(2))
+  }
+  const range = values => Math.max(...values) - Math.min(...values)
+  assert.ok(range(depth) > 0.38 && range(along) > 0.36)
+  assert.ok(range(hands) > 0.52)
+  assert.ok(wool.size >= 5)
+  assert.notDeepEqual(first, read(4090, 106))
+  assert.deepEqual(first, read(4075, 105))
+  assert.deepEqual(read(4075, 105, true), read(4075, 150, true))
+})
+
+test('the nearest shield bindings and hands stay outside the shoulder during a pass', () => {
+  const group = new T.Group(),
+    draw = procession(group, track, false)
+  const [, shields, , hands] = group.children
+  const pose = new T.Matrix4(),
+    v = new T.Vector3()
+  for (const station of [110, 1740, 4110, 6040]) {
+    for (let d = -69; d <= 29; d += 3) {
+      const s = station + d
+      draw(s / 40, { s }, 1, false)
+      for (const mesh of [shields, hands]) {
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, pose)
+          const p = new T.Vector3().setFromMatrixPosition(pose)
+          let at = station
+          for (let k = 0; k < 4; k++) {
+            const r = track.sample(at)
+            at += (p.x - r.x) * Math.sin(r.heading) - (p.z - r.z) * Math.cos(r.heading)
+          }
+          const r = track.sample(at),
+            x = Math.cos(r.heading),
+            z = Math.sin(r.heading)
+          const side = Math.sign((p.x - r.x) * x + (p.z - r.z) * z)
+          const edge = track.edge(at, side)
+          const position = mesh.geometry.attributes.position
+          for (let k = 0; k < position.count; k++) {
+            v.fromBufferAttribute(position, k).applyMatrix4(pose)
+            assert.ok(((v.x - r.x) * x + (v.z - r.z) * z) * side > edge)
+          }
+        }
+      }
+    }
+  }
+})

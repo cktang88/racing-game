@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { legionary, scutum, senator, leg, salutingArm } from './roman-costume.js'
+import { randomSource } from './lido-batch.js'
 
 const { sin, cos, abs } = Math
 const { smoothstep } = T.MathUtils
@@ -17,6 +18,24 @@ const ranks = [
   [6026, 1, 8, 2.26, false],
   [6063, -1, 7, 2.4, true]
 ]
+
+// Undyed wool, madder, saffron and faded grey-green. One cast per
+// gallery, so the people keep their places through seeks and LOD changes.
+const wool = [0xfff9ee, 0xd2a975, 0xf9ecd4, 0xc4cfc5, 0xecba95, 0xeae4d9, 0xd18c7f, 0xffe4b8]
+function spectator(random, i) {
+  return {
+    along: 0.78 * (random() - 0.5),
+    depth: 0.63 * (random() - 0.5),
+    build: 0.88 + 0.28 * random(),
+    dye: new T.Color(wool[Math.floor(random() * wool.length)]),
+    gesture: (random() + 0.41 * i) % 1,
+    phase: 6.28 * random(),
+    lead: 15 * random() - 7.5,
+    tempo: 4.2 + 3.6 * random(),
+    turn: 0.28 + 0.67 * random(),
+    height: 0.99 + 0.22 * random()
+  }
+}
 
 export function procession(group, track, software) {
   const material = new T.MeshStandardMaterial({
@@ -50,7 +69,8 @@ export function procession(group, track, software) {
     new T.MeshStandardMaterial({ color: 0xd8bd93, roughness: 0.93 })
   )
   const spots = []
-  for (const [start, side, n, spacing, civil] of ranks)
+  for (const [start, side, n, spacing, civil] of ranks) {
+    const random = randomSource(start * 7919 + 211)
     for (let i = 0; i < n; i++) {
       const s = start + i * spacing
       const edge = track.edge(s, side)
@@ -60,7 +80,7 @@ export function procession(group, track, software) {
         s,
         side,
         spacing,
-        civil,
+        civil: civil && spectator(random, i),
         p,
         phase,
         i,
@@ -68,22 +88,26 @@ export function procession(group, track, software) {
         yaw: -p.heading
       })
     }
+  }
   const root = new T.Object3D(),
     part = new T.Object3D(),
     matrix = new T.Matrix4(),
     tint = new T.Color()
-  function pose(mesh, x, y, z, rx, ry, rz, shade, dye = false) {
+  function pose(mesh, x, y, z, rx, ry, rz, shade, dye) {
     part.position.set(x, y, z)
     part.rotation.set(rx, ry, rz)
     part.updateMatrix()
     mesh.setMatrixAt(mesh.count, matrix.multiplyMatrices(root.matrix, part.matrix))
-    mesh.setColorAt(mesh.count++, tint.setRGB(shade, shade * (dye ? 0.69 : 1), shade * (dye ? 0.46 : 1)))
+    tint.setScalar(shade)
+    if (dye) tint.multiply(dye)
+    mesh.setColorAt(mesh.count++, tint)
   }
   return (time, me, scale, calm) => {
     for (const mesh of pools) mesh.count = 0
     if (me) {
       const compact = software || scale < 0.8
-      for (const { s, side, spacing, civil, p, phase, i, height, yaw } of spots) {
+      for (const spot of spots) {
+        const { s, side, spacing, civil, p, i, yaw } = spot
         const ds = track.gap(s - me.s)
         if (ds < -18 || ds > 105) continue
         const x = cos(yaw),
@@ -98,22 +122,33 @@ export function procession(group, track, software) {
         pose(steps, 0, 0.587, 0, 0, 0, 0, 0.79 + 0.1 * cos(s))
         part.scale.set(1, 1, 1)
         if (ds > (compact ? 46 : 84) || (compact && (i % 2 || ds < -9))) continue
+        const { phase, height } = civil || spot
         const t = calm ? 0 : time
-        const retreat = calm ? 0 : 1 - smoothstep(ds + phase, 2, 37)
+        const distance = ds + (civil ? civil.lead - civil.along : phase)
+        const retreat = calm ? 0 : 1 - smoothstep(distance, 2, 37)
         const stride = sin(retreat * 4 * Math.PI)
         const pace = calm ? 0 : sin(3.7 * t + phase)
-        const shift = side * (-0.68 + retreat * 1.25 + 0.07 * pace)
-        const lean = 0.04 * pace + 0.14 * retreat
+        const shift =
+          side *
+          (civil ? -0.03 + civil.depth + retreat * 0.57 + 0.043 * pace : -0.3 + retreat * 0.98 + 0.07 * pace)
+        const along = civil ? civil.along : 0
+        const brace = 0.04 * pace + 0.14 * retreat
+        const lean = civil ? -0.04 + 0.026 * pace + (0.07 + 0.05 * civil.gesture) * retreat : brace * 0.33
         const shade = 0.8 + 0.18 * sin(phase)
         root.position.set(
-          p.x + x * shift,
+          p.x + x * shift - z * along,
           p.y + 0.672 + height * (0.009 * abs(stride) + 0.006 * pace),
-          p.z + z * shift
+          p.z + z * shift + x * along
         )
-        root.rotation.set(0, yaw - side * (0.67 + 0.43 * retreat + 0.048 * pace + 0.09 * phase), 0)
-        root.scale.setScalar(height)
+        const follow = calm ? 0 : 1 - smoothstep(distance, -12, 32)
+        const turn = civil
+          ? civil.turn + 1.19 * follow + 0.05 * pace
+          : 0.67 + 0.43 * retreat + 0.048 * pace + 0.09 * phase
+        root.rotation.set(0, yaw - side * turn, 0)
+        const width = civil ? height * civil.build : height
+        root.scale.set(width, height, width)
         root.updateMatrix()
-        pose(civil ? robes : guards, 0, 0, 0, -lean * 0.33, 0, 0, shade, civil && i % 3 === 1)
+        pose(civil ? robes : guards, 0, 0, 0, -lean, 0, 0, shade, civil && civil.dye)
         if (civil) part.scale.set(0.8, 1, 0.8)
         for (const sign of [-1, 1])
           pose(
@@ -127,19 +162,30 @@ export function procession(group, track, software) {
             shade
           )
         part.scale.set(1, 1, 1)
-        if (civil)
+        if (civil) {
+          // A staggered greeting. Some hold their drape to the chest,
+          // others turn an open palm or lift the whole arm as the car arrives.
+          const held = civil.gesture < 0.28
+          const welcome = civil.gesture < 0.62
+          const raise = calm ? 0 : 1 - smoothstep(distance, 13, 47)
+          const wave = calm ? 0 : sin(t * civil.tempo + phase)
+          const angle = held
+            ? 1.42 + 0.08 * pace
+            : welcome
+              ? 1.07 - 0.73 * raise + 0.13 * pace
+              : 0.61 - 1.36 * raise + 0.28 * raise * wave
           pose(
             arms,
             -0.218,
-            1.415,
-            0,
-            -0.34 * retreat,
-            0,
-            i % 3 === 1 ? 1.42 + 0.11 * pace : 0.26 + 0.61 * pace - (i % 3 === 2 ? 1.18 : 0.55) * retreat,
+            1.415 * cos(lean),
+            -1.415 * sin(lean),
+            held ? 0.17 : -0.08 - 0.19 * retreat,
+            held ? 1.66 : welcome ? 0.83 + 0.11 * pace : 0.18 * wave,
+            angle,
             shade,
-            i % 3 === 1
+            civil.dye
           )
-        else
+        } else
           pose(
             shields,
             0.318 - 0.098 * retreat,
@@ -147,7 +193,7 @@ export function procession(group, track, software) {
             0.322 + 0.05 * retreat,
             -0.08 - 0.31 * retreat,
             0.07 * phase,
-            -lean,
+            -brace,
             shade
           )
       }
