@@ -723,7 +723,7 @@
 .race-hud .rh-lines {
   display: none;
 }
-body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
+body:not([data-motion='reduced']) .race-hud.rh-boosting:not([data-wall]) .rh-lines {
   display: block;
   width: 100%;
   height: 100%;
@@ -750,7 +750,7 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
+  body:not([data-motion='reduced']) .race-hud.rh-boosting:not([data-wall]) .rh-lines {
     display: none;
   }
 }
@@ -1173,7 +1173,7 @@ body[data-view='race'] #pending {
   background: linear-gradient(102deg, transparent 4%, #05304bfa 4% 96%, transparent 96%);
 }
 @media (min-width: 600px) and (min-height: 430px), (pointer: coarse) and (min-width: 640px) and (min-height: 360px) {
-  .rh-sliding, .rh-drift-tip {
+  .rh-sliding, .rh-drift-tip, .rh-wall {
     --glow: #63f4ff;
     position: fixed;
     display: flex;
@@ -1193,7 +1193,7 @@ body[data-view='race'] #pending {
   .rh-sliding.rh-capped {
     --glow: #ffe15a;
   }
-  .rh-targeted :is(.rh-sliding,.rh-drift-tip) {
+  .rh-targeted :is(.rh-sliding,.rh-drift-tip,.rh-wall) {
     bottom: calc(var(--bottom) + 2.8em);
   }
   .rh-drift-tip {
@@ -1296,7 +1296,58 @@ body[data-view='race'] #pending {
 /* On wide phones the space between the thumbs can hold the drift gauge
    below the bumper. Keep rear-threat messages in their own upper slot. */
 @media (pointer: coarse) and (min-width: 800px) and (max-height: 540px) {
-  .race-hud :is(.rh-sliding, .rh-drift-tip) {
+  .race-hud :is(.rh-sliding, .rh-drift-tip, .rh-wall) {
     bottom: calc(var(--safe-base) + .56em);
+  }
+}
+
+/* Put the rail on the contact side and point the two chevrons toward
+   open road. The same signal stays beside the speed on small screens. */
+.race-hud[data-wall] .rh-speed span {
+  color: #ffb16f;
+  text-shadow: 0 .025em .05em #271117, 0 0 .18em #ff410a9c;
+}
+.rh-wall .rh-status {
+  display: flex;
+  align-items: center;
+  gap: .42em;
+  font-weight: 900;
+  padding: .35em .8em .4em;
+  letter-spacing: .035em;
+  color: #fff3dc;
+  background: linear-gradient(105deg, #762811, #29151df7 80%);
+  clip-path: polygon(.44em 0,100% 0,calc(100% - .44em) 100%,0 100%);
+  box-shadow: inset 0 -.14em #ff7735;
+}
+.rh-wall .rh-status::before {
+  content: '';
+  width: 1.3em;
+  height: .92em;
+  background: linear-gradient(90deg, #ff6927 0 21%, #ffb855 21% 60%, #fff3dc 60%);
+  clip-path: polygon(0 0, 18% 0, 18% 100%, 0 100%, 0 0,
+    24% 0, 42% 0, 62% 50%, 42% 100%, 24% 100%, 44% 50%, 24% 0,
+    61% 0, 79% 0, 100% 50%, 79% 100%, 61% 100%, 82% 50%, 61% 0);
+}
+[data-wall='right'] .rh-status {
+  flex-direction: row-reverse;
+  background: linear-gradient(-75deg, #762811, #29151df7 80%);
+}
+[data-wall='right'] .rh-status::before {
+  transform: scaleX(-1);
+}
+@media (min-width: 600px) and (min-height: 430px), (pointer: coarse) and (min-width: 640px) and (min-height: 360px) {
+  .rh-wall {
+    background: none;
+    padding: 0;
+  }
+  .rh-wall .rh-status {
+    font-size: 1.26em;
+  }
+}
+
+@media (pointer: fine) and (max-width: 599px) {
+  .rh-wall .rh-status {
+    font-size: 1em;
+    padding-inline: .58em;
   }
 }

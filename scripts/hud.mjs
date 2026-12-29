@@ -129,6 +129,7 @@ function setup() {
     me.power = mode === 'gate' ? 'swap' : 'pack'
     race.cars[1].gate = mode === 'dodge' ? 1 : 0
     race.cars[1].powerTimer = mode === 'dodge' ? 0.45 : 0
+    me.grind = mode === 'rail' ? -1 : mode === 'alert' ? 1 : 0
     me.v = grid ? 0 : 56
     me.item = grid ? null : 'hop'
     race.projectiles =
@@ -231,7 +232,7 @@ function checkFinish(controller) {
 function inspect(touch) {
   const { hud, update } = window.raceTest
   const failures = []
-  for (const mode of ['race', 'alert', 'gate', 'dodge', 'grid', 'slow', 'pad', 'custom']) {
+  for (const mode of ['race', 'rail', 'alert', 'gate', 'dodge', 'grid', 'slow', 'pad', 'custom']) {
     if (mode === 'custom') hud.keyboard({ boost: 'Num 7', use: 'Space', gas: 'Shift', drift: 'L', swap: 'N' })
     update(mode, mode === 'pad')
     const visible = selector =>
@@ -262,7 +263,7 @@ function inspect(touch) {
     }
     const regions = []
     for (const el of visible(
-      '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-sliding,.rh-drift-tip,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button:not(.stick)'
+      '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-sliding,.rh-drift-tip,.rh-wall,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button:not(.stick)'
     )) {
       const name = el.id || el.dataset.part || el.classList[0] || el.parentNode.className
       const rect = el.getBoundingClientRect()
@@ -444,6 +445,20 @@ function displays() {
   draw({ driftTime: 1.7 })
   if (value('status') !== 'Max drift' || charge() !== 1) errors.push('drift cap')
   if (value('reward') !== 'Release +1.65 s boost') errors.push('release amount ' + value('reward'))
+  for (const grind of [-1, 1]) {
+    draw({ grind, railTime: 0.2, crash: 0.2 })
+    const hud = document.querySelector('.race-hud')
+    if (hud.dataset.wall !== (grind < 0 ? 'left' : 'right') || value('status') !== 'Wall · speed loss')
+      errors.push('missing wall penalty')
+    if (!el('reward').hidden || hud.querySelector('.rh-drift-tip,.rh-slide,.rh-sliding'))
+      errors.push('competing drift and wall cues')
+    const direction = getComputedStyle(el('status')).flexDirection
+    if (direction !== (grind < 0 ? 'row' : 'row-reverse')) errors.push('wall marker on wrong side')
+  }
+  draw({ grind: 0, crash: 0, railTime: 0.05 })
+  if (document.querySelector('[data-wall],.rh-wall')) errors.push('wall penalty after steering clear')
+  draw({ railTime: 0 })
+  if (value('status') !== 'Max drift' || el('reward').hidden) errors.push('drift failed to return')
   draw({ drifting: false, crash: 0.2 })
   if (value('status') !== 'Impact') errors.push('impact')
   draw({ crash: 0, item: 'bolt' })

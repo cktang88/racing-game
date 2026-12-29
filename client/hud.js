@@ -364,7 +364,7 @@ export function createHUD(root, sound, activate) {
       ? me.braking ? 'Ease off brake' : me.v < 16 ? 'Reach 58 km/h' : 'Turn into bend'
       : ''
     const rough = me.power === 'trail' ? 'Full grip' : current.surface === 'water' ? 'Aquaplane' : current.surface
-    const status = me.phase
+    const usualStatus = me.phase
       ? 'Phase ' + seconds(me.phase)
       : me.oil
         ? 'Oil slick'
@@ -385,11 +385,19 @@ export function createHUD(root, sound, activate) {
                       : me.drafting || me.wake > 1
                         ? 'Slipstream'
                         : ''
+    // Only physics knows whether this is a speed penalty. Short ramp
+    // rubs and a glancing impact can also leave railTime running.
+    const wall = me.grind && ticks > 0 && !count && me.finish == null ? (me.grind < 0 ? 'left' : 'right') : ''
+    if (wall) {
+      if (hud.dataset.wall !== wall) hud.dataset.wall = wall
+    } else if (hud.hasAttribute('data-wall')) hud.removeAttribute('data-wall')
+    const status = wall ? 'Wall · speed loss' : usualStatus
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || (me.muddy && me.power !== 'trail') || me.oil))
     const showSlide = slide && status === slide
-    const tip = ticks > 0 && coach.update(current, me, race.time) && !driftRequested && !count &&
+    const tip = ticks > 0 && coach.update(current, me, race.time) && !driftRequested && !wall && !count &&
       !me.phase && !me.oil && !me.muddy && Math.abs(warning) !== 2
     const live = !!showSlide && !count && ticks > 0 && me.finish == null && !me.railTime
+    ui.readout.classList.toggle('rh-wall', !!wall)
     ui.readout.classList.toggle('rh-sliding', live)
     ui.readout.classList.toggle('rh-drift-tip', !!tip)
     ui.readout.classList.toggle('rh-capped', live && stored >= TUNE.driftMax)
@@ -488,7 +496,8 @@ export function createHUD(root, sound, activate) {
     brakes.reset()
     coach.reset()
     ui.reward.hidden = ui.tank.hidden = true
-    ui.readout.classList.remove('rh-sliding', 'rh-capped', 'rh-drift-tip')
+    hud.removeAttribute('data-wall')
+    ui.readout.classList.remove('rh-sliding', 'rh-capped', 'rh-drift-tip', 'rh-wall')
     ui.brakeCue.hidden = true
     rear.reset()
     touch?.removeAttribute('data-loaded')
