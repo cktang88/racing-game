@@ -278,23 +278,60 @@ function* circus(b, software) {
     const f = frame(origin, yaw)
     const box = (y, z, w, h, d, col, kind = 'ashlar') => b.box(f(0, y, z), w, h, d, col, yaw, kind)
     box(0.35, -13, 12, 6, 27, travertine)
-    box(3.31, 0.52, 12, 0.56, 0.72, limestone, 'trim')
+    box(3.31, 0.52, 12, 0.56, 0.72, limestone)
     ribbon(b, f, 0, 1.99, 0.54, 12, 1.03, 2)
     for (const x of [-6, -2, 2]) {
       b.box(f(x, 1.44, 0.66), 0.59, 3.12, 0.52, travertine, yaw, 'ashlar', 167)
       b.box(f(x, 2.82, 0.66), 0.82, 0.3, 0.73, limestone, yaw, 'trim', 167)
     }
+    // Fit a worn flight between each pair of seating blocks. The
+    // approach and the landing share the same stone as the terrace.
     let back = 0,
-      floor = 3.44
+      floor = 3.27
+    const stairs = [[], []]
+    function stair(height, depth, shade) {
+      for (const [i, side] of sides.entries()) {
+        stairs[i].push(
+          [5.4, 6].map(x => [
+            ...f(side * x, height, -depth),
+            x * 0.45,
+            depth * 0.49 + height * 0.39,
+            shade * (x < 6 ? 0.77 : 1)
+          ])
+        )
+      }
+    }
+    stair(floor, back, 0.59)
     for (const { height, depth } of levels) {
-      box((floor + height) / 2, -(back + depth) / 2, 12, height - floor, depth - back, travertine)
+      const rise = height - floor
+      const run = depth - back
+      box((floor + height) / 2, -(back + depth) / 2, 10.82, rise, run, travertine)
+      const steps = Math.round(rise / 0.238)
+      for (let i = 1; i <= steps; i++) {
+        const y = floor + rise * (i / steps)
+        stair(y, back + run * ((i - 1) / steps), 0.97)
+        stair(y, back + run * (i / steps), 0.62)
+      }
       back = depth
       floor = height
     }
-    b.face([f(-6, 3.6, -1), f(6, 3.6, -1), f(6, 13, -18), f(-6, 13, -18)], 0x916d53, 'ashlar')
-    for (const s of sides) {
-      b.face([f(6 * s, 3, -17.2), f(6 * s, 3, 0.04), f(6 * s, 13.47, -17.2)], limestone, 'ashlar')
-      b.beam(f(5.82 * s, 3.46, 0), f(5.82 * s, 13.42, -17), 0.29, 0.29, limestone)
+    b.face([f(-6, 3.17, -1), f(6, 3.17, -1), f(6, 12.7, -18), f(-6, 12.7, -18)], 0x916d53, 'ashlar')
+    for (const [i, s] of sides.entries()) {
+      b.sheet(stairs[i], 0xe2c8a1, 'ashlar', 126)
+      b.face([f(6 * s, 3, -17.2), f(6 * s, 3, 0.04), f(6 * s, 13.43, -17.2)], limestone, 'ashlar')
+    }
+    // Low marble parapet. Its coping is at elbow height on the first
+    // landing and ends flush with the stair jambs.
+    box(4.36, 0.098, 10.8, 1.58, 0.226, 0xd1ad87)
+    box(5.196, 0.071, 10.89, 0.148, 0.304, limestone)
+    box(3.75, 0.118, 10.86, 0.184, 0.319, travertine)
+    // A palmette band sits under the projecting capstone. The small
+    // shadow line falls across the upper gold braid.
+    ribbon(b, f, 0, 4.19, 0.22, 10.5, 0.86, 0, 0xf4e0bf)
+    box(4.075, 0.217, 10.5, 0.118, 0.076, 0xc29b6b)
+    for (const side of sides) {
+      b.box(f(side * 5.22, 4.6, 0.17), 0.45, 1.44, 0.45, travertine, yaw, 'ashlar')
+      b.box(f(side * 5.22, 5.31, 0.17), 0.56, 0.145, 0.52, limestone, yaw, 'ashlar')
     }
     box(8, -21.82, 12, 11, 9.8, 0xddb58c)
     box(13.58, -21.7, 12, 0.62, 10.42, limestone)
