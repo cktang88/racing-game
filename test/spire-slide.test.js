@@ -28,10 +28,14 @@ test('Spire rock splits from the rendered face and lands outside the rail on bot
       pieces.slice(0, 4).map(r => r.strike),
       slideBeats.slice(2)
     )
-    for (const { release, hit, seat, radius, height, strike, start, bounce } of pieces) {
+    for (const { release, hit, seat, radius, height, strike, start, bounce, spray } of pieces) {
       assert.equal(release.y, soil(release.x, release.z))
       assert.ok(release.y - hit.y > 3)
       assert.ok(strike > start && strike + bounce < 5)
+      for (const chip of spray) {
+        assert.ok(edge.every(e => Math.hypot(chip.end.x - e.x, chip.end.z - e.z) > 0.65))
+        assert.ok(Math.abs(chip.end.y - soil(chip.end.x, chip.end.z)) < chip.size)
+      }
       for (const end of [hit, seat]) {
         const lift = end.y - soil(end.x, end.z)
         assert.ok(lift >= 0.8 * height && lift <= height)
@@ -59,7 +63,7 @@ test('Spire rock splits from the rendered face and lands outside the rail on bot
     const dust = group.getObjectByName('Spire · rock dust')
     let low
     for (const scale of [0.71, 1]) {
-      show(kind, station, side, 1.83, camera, scale)
+      show(kind, station, side, 2.69, camera, scale)
       assert.ok(slabs.visible && chips.visible && dust.visible)
       if (low) {
         assert.equal(chips.count === low, software)
@@ -69,6 +73,7 @@ test('Spire rock splits from the rendered face and lands outside the rail on bot
         assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
       }
       assert.ok(dust.geometry.drawRange.count <= dust.geometry.index.count)
+      assert.ok(slabs.count + chips.count <= (software || scale < 0.8 ? 128 : 315))
     }
     show(null)
     assert.ok(!slabs.visible && !chips.visible && !dust.visible)

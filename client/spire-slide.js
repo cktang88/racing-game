@@ -11,11 +11,13 @@ const station = cues.spire.find(c => c[0] === 'slide')[2]
 const slabs = 16,
   lite = 78,
   full = 186
+const spalls = compact => (compact ? 6 : 18)
 
 // Measure the rock face, the ditch and the final seat while the temporary
 // soil index is still available. Do not retain that index with the show.
 export function* slideSteps(track, soil, software) {
   const rand = randomSource(812)
+  const rake = randomSource(593)
   const falls = []
   function point(s, x, lift) {
     const p = track.sample(s, x)
@@ -37,8 +39,20 @@ export function* slideSteps(track, soil, software) {
     const spin = ((rand() < 0.5 ? -1 : 1) * (2.4 + 4.1 * rand())) / (0.57 + radius)
     const shade = 0.54 + 0.78 * rand()
     const color = new T.Color(0x9fa5a7).multiplyScalar(shade)
-    const { heading } = track.sample(s)
+    const { heading, y } = track.sample(s)
+    // The largest impacts fan chips out from the actual point of
+    // contact. Only the fine, wind-borne dust passes over the barrier.
+    const spray = []
+    if (impact) {
+      for (let i = 0; i < spalls(software); i++) {
+        const size = 0.044 + 0.102 * rake()
+        const end = point(s + 11 * rake() - 5.5, 9.8 + 3.7 * rake(), size * 0.69)
+        spray.push({ size, end, duration: 0.65 + 0.81 * rake(), spin: 11 * rake() + 7 })
+      }
+    }
     falls.push({
+      spray,
+      grade: y,
       release,
       hit,
       seat,
@@ -91,7 +105,13 @@ export function rockslide(group, track, software) {
   )
   const falls =
     group.userData.spireSlide || finishBuild(slideSteps(track, group.userData.spireSoil, software))
-  const stones = fallingStone(group, 'Spire · rockfall', material, slabs, falls.length - slabs)
+  const stones = fallingStone(
+    group,
+    'Spire · rockfall',
+    material,
+    slabs,
+    falls.length - slabs + 4 * spalls(software)
+  )
   const { pose } = stones
   const site = track.sample(station)
 
@@ -105,7 +125,7 @@ export function rockslide(group, track, software) {
     const spread = impact ? f * (2.3 + 1.7 * cos(a)) : f * (1.8 + cos(a))
     const w = (0.58 + rock.radius) * (0.56 + 2.3 * f + 0.72 * time)
     const h = w * (impact ? 0.62 : 0.92)
-    const k = 0.46 + 0.22 * sin(2 * a) + 0.19 * f
+    const k = 0.32 + 0.14 * sin(2 * a) + 0.12 * f
     clouds.puff(
       layer,
       p.x - spread * rock.across + drift * rock.along,
@@ -115,9 +135,25 @@ export function rockslide(group, track, software) {
       h,
       a + sin(a) * time * 0.36,
       k,
-      k * 0.74,
-      k * 0.55,
-      fade * (impact ? 0.67 : 0.36)
+      k * 0.59,
+      k * 0.35,
+      fade * (impact ? 0.56 : 0.31)
+    )
+    if (!impact || !rock.spray.length) return
+    const reach = ((8.7 + 2.6 * sin(a)) * time) / (0.28 + time)
+    const wake = (1.3 + 2.1 * cos(a)) * f + 2.7 * time
+    clouds.puff(
+      layer + 1,
+      p.x - reach * rock.across - wake * rock.along,
+      p.y + (rock.grade + 1.2 + 0.57 * sin(a) - p.y) * clamp(2.7 * time),
+      p.z - reach * rock.along + wake * rock.across,
+      0.56 * w,
+      0.29 * w,
+      0.19 * sin(a + time),
+      k * 1.2,
+      k * 0.79,
+      k * 0.52,
+      fade * 0.24
     )
   }
 
@@ -143,6 +179,17 @@ export function rockslide(group, track, software) {
       pose.scale.set(width, height, radius).multiplyScalar(fade * clamp(t * 8))
       stones.add(i < slabs, rock.color)
       if (i >= slabs) continue
+      if (since > 0 && rock.spray.length) {
+        for (let j = 0; j < spalls(compact); j++) {
+          const chip = rock.spray[j]
+          if (since >= chip.duration) continue
+          arc(pose.position, hit, chip.end, since, chip.duration)
+          const spin = chip.spin * since
+          pose.rotation.set(spin, spin * 0.81, yaw)
+          pose.scale.set(1, 0.66, 1.49).multiplyScalar(chip.size * clamp((chip.duration - since) * 5))
+          stones.add(false, rock.color)
+        }
+      }
       for (let j = 0; j < (compact ? 2 : 4); j++) {
         dust(rock, j, t - 0.071 * j, false)
         dust(rock, j, since - 0.043 * j, true)
