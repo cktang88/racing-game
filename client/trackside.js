@@ -400,7 +400,7 @@ export function* addFanSteps(group, track, cast = actors) {
       if (!gallery.visible) continue
       house.layers.set(seen ? 0 : 1)
       if (!fans) continue
-      fans.visible = seen && d < 117 * factor
+      fans.visible = seen && !map.userData.wardrobePending && d < 117 * factor
       if (!fans.visible) continue
       const g = fans.geometry
       const small = scale < 0.8

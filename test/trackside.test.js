@@ -66,6 +66,13 @@ test('galleries keep spectators off the road and animate only in view', t => {
       }
       assert.notDeepEqual(pose(0, false), pose(0.2, false))
       assert.ok(stand.visible && crowd.visible)
+      const { userData } = crowd.material.map
+      for (const waiting of [2, 1, 0]) {
+        userData.wardrobePending = waiting
+        update(0.3, cam, 1, false)
+        assert.equal(crowd.visible, !waiting)
+        assert.ok(stand.visible)
+      }
       assert.equal(crowd.geometry.drawRange.start, 0)
       assert.ok(crowd.geometry.drawRange.count / 3 < 36000)
       // Sweep the gaze and gesture channels together. The visible crowd

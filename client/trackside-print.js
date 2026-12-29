@@ -167,16 +167,21 @@ export function prints(group, { id, name }) {
   })
   if (typeof Image !== 'undefined') {
     const loader = courseTextures(group)
-    const patch = (file, y, w, h, x = 0) =>
+    // The mesh and the two portrait sheets stream independently. A warm
+    // skeleton must not reveal a row of unpainted faces on a slow link.
+    sheet.userData.wardrobePending = 2
+    const patch = (file, y, w, h, x, wardrobe = false) =>
       loader.load(file, map => {
         const ctx = sheet.image.getContext('2d')
         ctx.clearRect(x, y, w, h)
         ctx.drawImage(map.image, x, y, w, h)
+        if (wardrobe) sheet.userData.wardrobePending--
         sheet.needsUpdate = true
         map.dispose()
       })
-    patch('/faces.webp', 256, 1024, 512)
-    patch(id === 'delta' || id === 'vale' ? '/people/linen.webp' : '/people/gallery.webp', 768, 1536, 768)
+    patch('/faces.webp', 256, 1024, 512, 0, true)
+    const clothes = id === 'delta' || id === 'vale' ? '/people/linen.webp' : '/people/gallery.webp'
+    patch(clothes, 768, 1536, 768, 0, true)
     if (['delta', 'vale', 'spire', 'caldera'].includes(id)) patch('/caldera/timber.webp', 256, 256, 256, 1024)
     if (id === 'delta') patch('/lido/ashlar.webp', 256, 256, 256, 1280)
     if (id === 'vale') patch('/lido/roof.webp', 512, 256, 256, 1024)
