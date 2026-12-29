@@ -180,6 +180,8 @@ test('a full drift carries hot flecks, long streaks and two distinct wheel light
     const sparks = scene.getObjectByName('Contact sparks')
     const glow = scene.children.find(m => !m.name && m.material.blending === T.AdditiveBlending)
     const count = scene.children.length
+    // Preserve the original spark sample independently of THREE's random UUIDs during setup.
+    seed = 369261861
     Object.assign(car, { track: 'nami', chassis: 'street', driftTime: 1.6, drifting: true })
     for (let i = 0; i < hz / 10; i++) {
       model.position.z -= car.v / hz
