@@ -31,7 +31,9 @@ function blockGeometry() {
   const g = new T.BoxGeometry(1, 1, 1, 2, 2, 2)
   const { position: p, uv } = g.attributes
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i)
     const trim = abs(x) + abs(y) + abs(z) > 1.3 ? 0.86 + 0.081 * sin(11 * x + 43 * y + 7 * z) : 1
     p.setXYZ(i, x * trim, y * trim, z * trim)
     uv.setXY(i, uv.getX(i) * 0.48, uv.getY(i) * 0.34)
@@ -75,11 +77,16 @@ export function breachEffects(group, track, material, map, software) {
         const strength = 1 - abs(x) / (width * 0.5)
         const loose = strength * 5.2 + j + rand() * 1.7 > 4.72
         site.parts.push({
-          p, x, loose, w: merlon ? 2.03 : w * 1.065, d: 2.45 + rand() * 0.17,
+          p,
+          x,
+          loose,
+          w: merlon ? 2.03 : w * 1.065,
+          d: 2.45 + rand() * 0.17,
           delay: 0.034 * abs(x) + rand() * 0.16,
           vx: x * 0.52 + rand() * 3 - 1.5,
           speed: (rand() < 0.29 ? -1 : 1) * (1.6 + rand() * 2.6),
-          vy: 0.6 + rand() * 3.6, spin: rand() * 3 - 1.5,
+          vy: 0.6 + rand() * 3.6,
+          spin: rand() * 3 - 1.5,
           shade: (0.53 + j * 0.069) * (0.8 + 0.33 * rand())
         })
       }
@@ -88,9 +95,17 @@ export function breachEffects(group, track, material, map, software) {
   const blocks = pool('fractured curtains', blockGeometry(), stone, 56 * sites.length)
   blocks.castShadow = blocks.receiveShadow = true
   const rocks = pool('siege stones', new T.DodecahedronGeometry(1), stone, 660)
-  const dust = pool('lime dust', new T.PlaneGeometry(), new T.MeshBasicMaterial({
-    map, depthWrite: false, transparent: true, opacity: 0.46
-  }), 210)
+  const dust = pool(
+    'lime dust',
+    new T.PlaneGeometry(),
+    new T.MeshBasicMaterial({
+      map,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.46
+    }),
+    210
+  )
   const sparks = pool('firebrands', new T.IcosahedronGeometry(1), new T.MeshBasicMaterial(), 720)
   const pools = [blocks, rocks, dust, sparks]
   function emit(mesh, rgb, light) {
@@ -107,7 +122,8 @@ export function breachEffects(group, track, material, map, software) {
       const u = -elapsed / 1.75
       const lateral = site.gate ? 64 : 77
       const travel = (site.gate ? -100 : -53) + i * 7
-      pose.position.copy(hit)
+      pose.position
+        .copy(hit)
         .addScaledVector(axis, travel * u + (i === 0 ? 0 : i === 1 ? -4 : 3))
         .addScaledVector(inward, lateral * u)
       pose.position.y += u * 4 + 4 * u * (1 - u) * (i === 0 ? 4 : 2)
@@ -131,7 +147,9 @@ export function breachEffects(group, track, material, map, software) {
       const vy = 5 + 10 * sin(j * 19.21)
       const y = t * (vy - 8.6 * t)
       if (y < -site.height) continue
-      pose.position.copy(hit).addScaledVector(axis, t * 14 * cos(a))
+      pose.position
+        .copy(hit)
+        .addScaledVector(axis, t * 14 * cos(a))
         .addScaledVector(inward, min(8, t * (4 + 8 * sin(a))))
       pose.position.y += y
       pose.rotation.set(j + t * 7, a, t * 4)
@@ -149,7 +167,9 @@ export function breachEffects(group, track, material, map, software) {
       if (ground && t < 0.8) continue
       const a = 2.4 * j + index * 1.56
       const spread = min(1, (ground ? t - 0.8 : t) * 2)
-      pose.position.copy(ground ? center : hit).addScaledVector(axis, spread * 8.6 * cos(a))
+      pose.position
+        .copy(ground ? center : hit)
+        .addScaledVector(axis, spread * 8.6 * cos(a))
         .addScaledVector(inward, spread * (3.9 + 2.7 * sin(a)))
       pose.position.y += spread * (ground ? 1.5 : 4.7 * sin(a)) + 1.6 * t
       pose.scale.setScalar((2.2 + 5 * spread + 2 * sin(j * 2.6)) * min(1, (4.4 - age) * 0.69))
@@ -172,7 +192,9 @@ export function breachEffects(group, track, material, map, software) {
         const drop = part.p.y - floor
         const land = (part.vy + Math.sqrt(part.vy ** 2 + 34 * drop)) / 17
         const u = min(t, land)
-        pose.position.copy(part.p).addScaledVector(site.axis, part.vx * u)
+        pose.position
+          .copy(part.p)
+          .addScaledVector(site.axis, part.vx * u)
           .addScaledVector(site.inward, part.speed * u)
         pose.position.y += u * (part.vy - 8.5 * u)
         pose.rotation.set(u * part.spin, site.yaw + u * part.spin * 0.42, u * cos(part.x), 'YXZ')

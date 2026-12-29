@@ -9,12 +9,32 @@ export const cues = {
     ['breach', 1309, 1370, -1],
     ['breach', 1373, 1460, -1]
   ],
-  lido: [['surf', 603, 681, -1], ['gulls', 1184, 1254, -1], ['surf', 2470, 2545, -1]],
-  caldera: [['blast', 588, 680, 1], ['blast', 1210, 1290, -1], ['lava', 2345, 2450, 1]],
-  nami: [['shells', 42, 166, 1], ['shells', 1456, 1578, -1], ['foundry', 2306, 2380, 1]],
-  spire: [['slide', 1512, 1600, -1], ['condors', 2352, 2425, 1], ['condors', 3090, 3170, 1]],
-  delta: [['petals', 48, 128, 1], ['spill', 2176, 2260, -1], ['starlings', 3940, 4020, 1],
-    ['petals', 5960, 6040, -1]]
+  lido: [
+    ['surf', 603, 681, -1],
+    ['gulls', 1184, 1254, -1],
+    ['surf', 2470, 2545, -1]
+  ],
+  caldera: [
+    ['blast', 588, 680, 1],
+    ['blast', 1210, 1290, -1],
+    ['steam', 1964, 2040, -1]
+  ],
+  nami: [
+    ['shells', 42, 166, 1],
+    ['shells', 1456, 1578, -1],
+    ['foundry', 2306, 2380, 1]
+  ],
+  spire: [
+    ['slide', 1512, 1600, -1],
+    ['condors', 2352, 2425, 1],
+    ['condors', 3090, 3170, 1]
+  ],
+  delta: [
+    ['petals', 48, 128, 1],
+    ['spill', 2176, 2260, -1],
+    ['starlings', 3940, 4020, 1],
+    ['petals', 5960, 6040, -1]
+  ]
 }
 
 export function cueClock(track) {
