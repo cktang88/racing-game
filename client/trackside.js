@@ -5,6 +5,7 @@ import { asset } from './assets.js'
 import { stands } from './gallery-sites.js'
 import { finishBuild, advanceBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
+import { filterShadow } from './tent-shadow.js'
 import * as T from 'three'
 import { raceColours } from './festival.js'
 import { prints, uv, panel } from './trackside-print.js'
@@ -363,9 +364,15 @@ export function* addFanSteps(group, track, cast = actors) {
   const spec = { map, vertexColors: true, side: T.DoubleSide }
   const materials = [
     new T.MeshStandardMaterial({ ...spec, roughness: 0.67, metalness: 0.18 }),
-    new T.MeshStandardMaterial({ ...spec, roughness: 0.85, alphaTest: 0.24 }),
+    // At sunset on the pass, subpixel specular glints sparkle across the
+    // matte fabric. Keep the wet reflection only on Nami's rainy terraces.
+    track.id === 'nami'
+      ? new T.MeshStandardMaterial({ ...spec, roughness: 0.85, alphaTest: 0.24 })
+      : new T.MeshLambertMaterial({ ...spec, alphaTest: 0.24 }),
     track.id === 'nami' && new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   ]
+  // A late body download can miss the stage's first material traversal.
+  filterShadow(materials[1])
   const galleries = []
   for (const [i, [s, side]] of stands[track.id].entries()) {
     yield

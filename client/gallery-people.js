@@ -180,7 +180,7 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
   const under = palette ? new T.Color(0x6b5036) : new T.Color(0xd0d1ce)
   const glow = id === 'nami'
   const key = glow ? 0.5 + 0.5 * sin(x * 1.58 + z) : 0.5
-  const tint = (front ? 1 : 0.67) * (glow ? 1.27 : 0.99)
+  const tint = (front ? 1 : 0.67) * (glow ? 1.27 : 1.09)
   const red = tint * (glow ? 1.18 + key * 0.61 : 1)
   const green = tint * (glow ? 1.16 - key * 0.45 : 1)
   const blue = tint * (glow ? 1.6 : 1)
