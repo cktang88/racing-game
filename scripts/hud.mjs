@@ -287,8 +287,7 @@ function inspect(touch) {
     for (const el of visibleButtons()) {
       if (Math.min(el.offsetWidth, el.offsetHeight) < 44) failures.push(el.className + ' target under 44px')
       const r = el.getBoundingClientRect()
-      // Skewed backgrounds intentionally extend beyond the hit area. Measure
-      // actual line boxes for the text, including the paired two-line button.
+      // Measure actual line boxes for text, including the paired button.
       if (el.textContent) {
         const range = document.createRange()
         range.selectNodeContents(el)
@@ -536,6 +535,26 @@ async function gestures(page) {
   const left = await centre('left')
   const brake = await centre('brake')
   const [right, boost] = points
+  const gas = { ...(await centre('gas')), id: 1 }
+  const drift = { ...(await centre('drift')), id: 1 }
+  const item = { ...(await centre('use')), id: 1 }
+  // Two thumbs can steer, accelerate and drift simultaneously. Returning
+  // to gas releases only the drift. Passing the item never fires it.
+  await send('touchStart', [left, gas])
+  assert.deepEqual(await log(), ['gas+', 'left+'])
+  await send('touchMove', [left, drift])
+  assert.deepEqual(await log(), ['drift+'])
+  assert.deepEqual(await down(), ['left', 'drift', 'gas'])
+  await send('touchMove', [right, item])
+  assert.deepEqual(await log(), ['right+'])
+  await send('touchMove', [right, gas])
+  assert.deepEqual(await log(), ['drift-'])
+  assert.deepEqual(await down(), ['right', 'gas'])
+  await send('touchMove', [right, boost])
+  assert.deepEqual(await log(), ['boost+'])
+  await send('touchCancel')
+  assert.deepEqual(await log(), ['boost-', 'gas-', 'right-'])
+  assert.deepEqual(await down(), [])
   for (const end of ['touchEnd', 'touchCancel', 'pause']) {
     await send('touchStart', [left, boost])
     assert.deepEqual(await log(), ['boost+', 'left+'])

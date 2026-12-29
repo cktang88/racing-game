@@ -1023,7 +1023,7 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
     --diameter: 9.95em;
   }
 }
-@media (pointer: coarse) and (max-width: 345px) {
+@media (pointer: coarse) and (max-width: 345px) and (max-height: 359px) {
   #touch {
     left: 0;
     right: 0;
@@ -1301,7 +1301,7 @@ body[data-view='race'] #pending {
   color: #fff;
   background: linear-gradient(102deg, transparent 4%, #05304bfa 4% 96%, transparent 96%);
 }
-@media (min-width: 600px) and (min-height: 430px) {
+@media (min-width: 600px) and (min-height: 430px), (pointer: coarse) and (min-width: 640px) and (min-height: 360px) {
   .rh-sliding, .rh-drift-tip {
     --glow: #63f4ff;
     position: fixed;
@@ -1388,5 +1388,129 @@ body[data-view='race'] #pending {
 @media (min-width: 960px) and (min-aspect-ratio: 17/10) and (min-height: 540px) {
   .rh-flank {
     --quarter: calc(50vw - 49vh);
+  }
+}
+/* Thumb zones. Keep the full rectangular hitboxes, including the transparent
+   corners, and draw the pedal faces inside them. */
+@media (pointer: coarse) and (min-height: 360px) {
+  body[data-view='race'],
+  .race-hud {
+    --step: clamp(48px, 13.5vh, 78px);
+    --pedal-height: calc(2 * var(--step) + 6px);
+  }
+  #touch {
+    --span: clamp(60px, min(21vw, 25vh), 106px);
+    display: grid;
+    grid-template-columns: repeat(2, var(--span)) 1fr repeat(2, var(--span));
+    grid-template-rows: repeat(2, var(--step));
+    gap: 6px;
+  }
+  #touch button {
+    width: 100%;
+    height: 100%;
+    font-size: clamp(14px, min(4.2vw, 4vh), 21px);
+    flex-direction: column;
+    gap: .13em;
+  }
+  #touch button::before {
+    transform: none;
+    clip-path: none;
+    border-radius: 13px;
+    border-width: 1.5px 1.5px 3px;
+    background: linear-gradient(160deg, #ecf8ff21, transparent 60%) var(--pedal);
+  }
+  #touch :is(.left, .right) {
+    font-size: 0;
+    --pedal: #071726c7;
+    --light: #e1edffc2;
+  }
+  #touch .left { grid-area: 2/1; }
+  #touch .right { grid-area: 2/2; }
+  #touch .left::before { border-radius: 50px 12px 12px 50px; }
+  #touch .right::before { border-radius: 12px 50px 50px 12px; }
+  #touch .use {
+    grid-area: 1/2;
+    --pedal: #0913259c;
+    --light: #c5e1ff80;
+  }
+  #touch[data-loaded] .use::after { width: min(44%, var(--step) * .48); }
+  #touch .brake {
+    grid-area: 1/4;
+    --pedal: #4b191cd6;
+    --light: #ff9183;
+  }
+  #touch .boost { grid-area: 1/5; }
+  #touch .drift {
+    grid-area: 2/4;
+    --pedal: #372403db;
+    --light: #ffc567;
+  }
+  #touch .gas {
+    grid-area: 2/5;
+    --pedal: #065b53ed;
+    --light: #7ef5db;
+  }
+  #touch :is(.brake, .gas, .drift, .boost)::after {
+    content: '';
+    order: -1;
+    width: 1.7em;
+    height: .72em;
+    background: currentColor;
+  }
+  #touch .brake::after {
+    background: repeating-linear-gradient(0deg, currentColor 0 2px, transparent 2px 4px);
+  }
+  #touch .gas::after {
+    transform: skewX(-12deg);
+    background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px);
+  }
+  #touch .boost::after {
+    clip-path: polygon(0 46%,50% 0,100% 46%,100% 70%,50% 26%,0 70%);
+    box-shadow: 0 .25em currentColor;
+  }
+  #touch .drift::after {
+    width: 1.3em;
+    border: solid currentColor;
+    border-width: 0 .28em;
+    background: none;
+    border-radius: 45% 0;
+    transform: skewX(-32deg);
+  }
+  #touch button[data-pressed]:not([data-coach])::before { border-color: #fff; background-color: #fff; }
+}
+@media (pointer: coarse) and (min-height: 360px) and (max-height: 749px) {
+  .rh-flank { top: 56%; }
+}
+@media (pointer: coarse) and (min-height: 360px) and (max-aspect-ratio: 1/1) {
+  .rh-flank { top: 36%; }
+}
+@media (pointer: coarse) and (min-height: 360px) and (max-width: 550px) and (min-aspect-ratio: 1/1) {
+  .rh-flank { left: 142px; }
+  .rh-flank[data-part='nearRight'] { right: 142px; }
+}
+@media (pointer: coarse) and (max-width: 599px) and (min-height: 490px) {
+  .rh-sliding > span {
+    display: block;
+    color: white;
+    background: #061727e8;
+    padding: .23em .42em;
+    font-size: 1.09em;
+    white-space: nowrap;
+    margin-top: -.35em;
+  }
+}
+@media (pointer: coarse) and (min-width: 390px) and (max-width: 550px) and (min-height: 490px) and (max-height: 610px) {
+  .rh-flank { left: 145px; top: 47%; }
+  .rh-flank[data-part='nearRight'] { right: 145px; }
+}
+@media (pointer: coarse) and (max-height: 359px) {
+  #touch .drift { order: 1; margin-left: 0; }
+  #touch .use { margin-left: auto; }
+}
+/* On wide phones the space between the thumbs can hold the drift gauge
+   below the bumper. Keep rear-threat messages in their own upper slot. */
+@media (pointer: coarse) and (min-width: 800px) and (max-height: 540px) {
+  .race-hud :is(.rh-sliding, .rh-drift-tip) {
+    bottom: calc(var(--safe-base) + .56em);
   }
 }

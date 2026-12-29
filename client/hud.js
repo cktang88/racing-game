@@ -396,7 +396,7 @@ export function createHUD(root, sound, activate) {
     if (ui.reward.hidden === live) ui.reward.hidden = ui.tank.hidden = !live
     if (live) {
       set(ui.reward, driftReward(me))
-      set(ui.tank, 'Tank ' + Math.floor(me.boost) + '%')
+      set(ui.tank, 'Boost left ' + Math.floor(me.boost) + '%')
       ui.readout.style.setProperty('--charge', stored / TUNE.driftMax)
     }
     ui.status.classList.toggle('rh-slide', !!showSlide)
