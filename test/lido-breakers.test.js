@@ -5,6 +5,7 @@ import { TRACKS } from '../shared/track.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { cueClock, cues } from '../client/course-cues.js'
 import { lidoBreakers } from '../client/lido-breakers.js'
+import { copingHeight } from '../client/lido-marina.js'
 
 const track = TRACKS.lido
 const sites = cues.lido.filter(([kind]) => kind === 'surf')
@@ -56,9 +57,17 @@ test('breaking water stays outside the road, drains and replays within three dra
     const samples = Array.from({ length: 33 }, (_, i) => track.sample(site + 2 * i - 32))
     function checkClearance() {
       if (!Number.isFinite(point.x + point.y + point.z)) assert.fail('invalid position')
+      let nearest = Infinity,
+        height
       for (const p of samples) {
-        if ((point.x - p.x) ** 2 + (point.z - p.z) ** 2 < 9.8 ** 2) assert.fail('surf reached the rail')
+        const d = (point.x - p.x) ** 2 + (point.z - p.z) ** 2
+        if (d < nearest) {
+          nearest = d
+          height = p.y
+        }
       }
+      if (nearest < 9.8 ** 2) assert.fail('surf reached the rail')
+      return point.y - height
     }
     const render = (t, scale = 1) => draw(kind, site, side, t, camera, scale)
     render(1.24)
@@ -67,8 +76,8 @@ test('breaking water stays outside the road, drains and replays within three dra
       render(t)
       for (let i = 0; i < position.count; i++) {
         point.fromBufferAttribute(position, i)
-        checkClearance()
-        if (t > 3.5 && color.getW(i) > 0) assert.ok(point.y < wall.y + 1.4, 'unsettled wake')
+        const height = checkClearance()
+        if (t > 3.5 && color.getW(i) > 0) assert.ok(height < copingHeight + 0.35, 'unsettled wake')
       }
       for (const m of [spray, mist]) {
         assert.ok(m.count <= m.instanceMatrix.count)
@@ -81,10 +90,16 @@ test('breaking water stays outside the road, drains and replays within three dra
       assert.ok(body.geometry.drawRange.count / 3 + triangles(spray) + triangles(mist) < 4050)
     }
     render(4.21)
-    assert.ok(
-      color.array.some((v, i) => i % 4 === 3 && v > 0.4),
-      'foam drained too early'
-    )
+    let top = 0,
+      paving = 0
+    for (let i = 0; i < position.count; i++) {
+      if (color.getW(i) < 0.4) continue
+      point.fromBufferAttribute(position, i)
+      const height = checkClearance()
+      if (height >= copingHeight) top++
+      if (height < 0) paving++
+    }
+    assert.ok(top > 3 && paving > 3, 'expected foam on the coping and paving')
     render(5)
     assert.ok(group.children.every(m => !m.visible))
     render(1.24)

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { cues } from './course-cues.js'
 import { randomSource, clamp, mix } from './lido-batch.js'
+import { copingHeight, stormBays } from './lido-marina.js'
 import { uploadPrefix } from './wet-buffer.js'
 import { LIDO_SUN } from './daylight.js'
 
@@ -29,8 +30,18 @@ const section = [
   [0.8, 0.1, 0, 0.11, 0.17],
   [0.05, 0, 0, 0.22, 0.53]
 ]
-const runout = 5
-const rows = section.length + runout
+// Follow the return on the coping, then run down the stone and out on
+// the paving. The horizontal spread and thickness pulse independently.
+const wash = [
+  [0.04, copingHeight, 0, 0.28],
+  [0.59, copingHeight, 0, 0.21],
+  [0.67, 0.91, 0.03, 0.26],
+  [0.69, 0.12, 0.09, 0.32],
+  [0.76, -0.26, 0.28, 0.48],
+  [0.79, -0.26, 0.63, 0.26],
+  [0.81, -0.28, 1, 0]
+]
+const rows = section.length + wash.length
 
 // Tileable turbulent streaks. Slide the fine detail along the curved face
 // while its broad lighting and bubbles follow the changing cross-section.
@@ -107,11 +118,12 @@ function shoreline(track, station, side, steps) {
       side,
       z,
       light,
+      wall: stormBays.some(([a, b]) => station + z >= a && station + z <= b),
       height: strength * (1 + 0.095 * sin(z * 1.13) + 0.098 * (rng() - 0.5)),
       apex: market ? 0.92 : far ? 1.31 : 1.02,
       reach: market ? 0.7 : far ? 0.75 : 0.57,
       start: start + 0.076 * sin(z * 0.61),
-      noise: Float32Array.from({ length: rows }, () => rng() * 2 - 1)
+      noise: Float32Array.from({ length: section.length }, () => rng() * 2 - 1)
     }
   })
   return { p: track.sample(station), line }
@@ -169,7 +181,7 @@ function swell(group, steps, water) {
       const spill = clamp(2 * t - 0.77) * bump(1.9 * cross) * (0.6 + 0.4 * noise[5])
       const cover = clamp(h * 1.4)
       const broken = clamp((t - 1.17) * 1.4)
-      const run = clamp(age - 0.5) * clamp(5 - age) * clamp(col.height * 0.23)
+      const run = col.wall ? clamp(1.5 * t - 0.58) * clamp(5 - age) * clamp(col.height * 0.24) : 0
       for (let j = 0; j < section.length; j++) {
         const [off, v, lip, tone, foam] = section[j]
         const wave = 0.36 * sin(z * 1.9 - j * 0.64 + t * 7) + rake * 0.23 + 0.41 * noise[j]
@@ -181,10 +193,7 @@ function swell(group, steps, water) {
         pos.setXYZ(n, p.x + c * x, p.y + y, p.z + s * x)
         const sunlit = 0.43 + light * 0.19 + wave * 0.31
         const scatter = tone * (sunlit + 0.57 * max(0, -light))
-        const streak = max(0, wave * 0.52 + 0.44 * rake + 0.22 * noise[j]) ** 5
-        const white =
-          (max(0, foam + tear * 0.51) ** 1.6 + 0.48 * broken * v + 0.21 * streak) *
-          (0.84 + sunlit + 0.29 * wave)
+        const white = (max(0, foam + tear * 0.51) ** 1.6 + 0.48 * broken * v) * (0.84 + sunlit + 0.29 * wave)
         const glint = max(0, wave) ** 7 * 1.9
         color.setXYZW(
           n,
@@ -197,21 +206,20 @@ function swell(group, steps, water) {
         n++
       }
       // Broken tongues crawl over the paving and drain back to the edge.
-      const span = run * (2.8 + 1.17 * sin(z * 0.68 - t) + 0.57 * rake)
-      for (let j = 1; j <= runout; j++) {
-        const f = j / runout
-        const fleck = noise[j + section.length - 1]
-        const white = 0.72 + 0.42 * fleck + 0.29 * cos(4 * t + f * 8 + z)
-        const x = -side * span * f
-        pos.setXYZ(n, p.x + c * x, p.y - 0.28 + run * (1 - f) * (0.54 + 0.29 * fleck), p.z + s * x)
-        color.setXYZW(
-          n,
-          white,
-          white + 0.39,
-          white + 0.48,
-          run * clamp(3.6 * (1 - f)) * (0.64 + 0.31 * fleck)
-        )
-        uv.setXY(n, z * 0.21 + 0.03 * fleck, 2.32 + t * 0.38 + f * 0.57)
+      const drain = clamp((t - 1.72) * 0.68)
+      const lace = clamp(0.42 + 0.46 * cross + 0.44 * noise[2])
+      const span = run * (2.46 + 0.93 * sin(z * 0.68 - t) + 0.55 * rake)
+      for (let j = 0; j < wash.length; j++) {
+        const [inset, y, spread, depth] = wash[j]
+        const fleck = noise[j + 7]
+        const white = 0.74 + 0.42 * fleck + 0.29 * cos(4 * t + j + z)
+        const x = -side * (inset + span * spread)
+        const gaps = drain * (0.48 - spread * 0.39)
+        const opacity = clamp(0.17 + 0.98 * lace + 0.42 * fleck - gaps) * clamp(3 * (1 - spread))
+        const thickness = depth * run * (0.57 + 0.5 * fleck) * (1 - 0.78 * drain)
+        pos.setXYZ(n, p.x + c * x, p.y + y + thickness, p.z + s * x)
+        color.setXYZW(n, white, white + 0.34, white + 0.41, run * opacity)
+        uv.setXY(n, z * 0.21 + 0.03 * fleck, 2.32 + t * 0.38 + j * 0.13)
         n++
       }
     }
