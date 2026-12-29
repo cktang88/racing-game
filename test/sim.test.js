@@ -137,7 +137,7 @@ test('grounded cars bog down briefly on the muddy racing line', () => {
   Object.assign(car, { s: MUD[1].s - 7, x: MUD[1].x, v: 50 })
   advance(race, 12)
   assert.ok(car.muddy && car.v < 45)
-  advance(race, 30, { p0: { gas: true } })
+  advance(race, 38, { p0: { gas: true } })
   assert.ok(!car.muddy && car.v >= 49 * 0.9)
 })
 

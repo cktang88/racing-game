@@ -184,7 +184,7 @@ test('wall response scales with incidence speed and cancels a charged drift', ()
   assert.equal(glance.contact.type, 'impact')
   assert.equal(slam.contact.type, 'impact')
   assert.ok(brush.car.v > 49 && brush.car.v > glance.car.v && glance.car.v > slam.car.v)
-  assert.ok(slam.car.v > 40 && slam.car.vx < 0 && slam.car.lat < 0)
+  assert.ok(slam.car.v > 38 && slam.car.v < 40 && slam.car.vx < 0 && slam.car.lat < 0)
   assert.ok(!brush.car.crash && !glance.car.crash && slam.car.crash > 0)
   assert.ok(
     brush.contact.strength < glance.contact.strength && glance.contact.strength < slam.contact.strength
@@ -339,7 +339,7 @@ test('a tire stack redirects even a tight outside line, once, without trapping t
     assert.equal(events[0].source, 'tire')
     assert.equal(events[0].other, 3)
     assert.equal(events[0].side, side)
-    assert.ok(car.s > 63 && car.v > 32 && car.v < 44 && car.vx * side < 0)
+    assert.ok(car.s > 63 && car.v > 26 && car.v < 28 && car.vx * side < 0)
     assert.equal(car.tireS, null)
   }
 })
@@ -361,8 +361,10 @@ test('loose obstacles yield different speed losses and respect route, altitude a
     assert.equal(events.length, 1)
     assert.equal(events[0].source, type)
     assert.equal(events[0].other, 4)
-    assert.ok(events[0].strength < 0.6)
-    assert.ok(driverA.v < previous && driverA.v > 40 && driverA.vx < 0 && driverA.crash === 0)
+    assert.equal(events[0].strength >= 0.6, type !== 'cone')
+    assert.equal(driverA.crash > 0, type !== 'cone')
+    close(driverA.v, { cone: 47.25, barrel: 38, break: 32 }[type])
+    assert.ok(driverA.v < previous && driverA.vx < 0)
     previous = driverA.v
     assert.equal(resolveObstacle(driver('b', { lift: 1.5, air: 0.2 }), obstacle, 1), false)
     assert.equal(resolveObstacle(driver('c', { x: -3 }), obstacle, 1), false)
@@ -425,5 +427,35 @@ test('cars already scored make silent contact with each other, isolated from all
     const pair = structuredClone([next, other])
     assert.deepEqual(resolve(next, other), [])
     assert.deepEqual([next, other], pair)
+  }
+})
+
+test('a shattering panel costs more than a clipped end and interrupts drift at racing speed', () => {
+  for (const side of [-1, 1]) {
+    const panel = { type: 'break', x: 0, radius: 1.21, height: 1.1, route: 0 }
+    const middle = driver('full', { v: 75, driftTime: 1, drifting: true })
+    const edge = driver('clip', { v: 75, x: 2.2 * side })
+    assert.ok(resolveObstacle(middle, panel, 2))
+    assert.ok(resolveObstacle(edge, panel, 2))
+    close(middle.v, 48)
+    assert.equal(middle.driftTime, 0)
+    assert.equal(middle.drifting, false)
+    assert.ok(edge.v > 65 && edge.v < 75 && edge.vx * side > 0)
+  }
+})
+
+test('rail impact loses more speed at racing pace for the same lateral approach', () => {
+  for (const side of [-1, 1]) {
+    const hit = v => {
+      const c = driver('rail', { v, x: EDGE * side, vx: 11 * side })
+      resolveRail(c, dt)
+      const loss = v - c.v
+      c.vx = side
+      resolveRail(c, dt)
+      assert.ok(v - c.v - loss < 0.2)
+      return loss
+    }
+    assert.ok(hit(75) > 18)
+    assert.ok(hit(25) < 7)
   }
 })

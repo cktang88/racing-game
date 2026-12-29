@@ -46,3 +46,17 @@ test('chassis and paint are cosmetic on every model', () => {
         assert.equal(c[key], cars[0][key])
   }
 })
+
+test('stock and boosted acceleration fall by one fifth and launch times separate', () => {
+  const previous = { pack: [27.5, 52], pursuit: [14.4, 37.5], flow: [18.5, 41.8], estate: [20.5, 39], volt: [23.8, 42.25] }
+  for (const [boost, key] of [[false, 'acceleration'], [true, 'boostAcceleration']]) {
+    const cars = compare({ gas: true, boost }, 30, { boost: 100 })
+    for (const model of MODELS) {
+      const expected = previous[model][Number(boost)] * 0.8
+      assert.ok(Math.abs(CARS[model][key] - expected) < 1e-8)
+      assert.ok(Math.abs(cars[model].v - expected * 0.5) < 1e-8)
+    }
+  }
+  const sprint = model => 100 / 3.6 / CARS[model].acceleration
+  assert.ok(sprint('pursuit') - sprint('pack') > 1.1)
+})

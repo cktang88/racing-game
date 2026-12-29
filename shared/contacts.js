@@ -85,7 +85,11 @@ function wall(body, side, notify) {
   const tangent = (car.vx * slope + car.v) * inv
   // Coulomb drag grows with pressure against the barrier. After the first
   // bounce the contact becomes inelastic to avoid repeated impacts.
-  const friction = clamp(tangent, -normal * 0.32, normal * (striking ? 0.32 : 0.125))
+  // At racing speed the shell catches and crushes against the barrier.
+  // Preserve a light brush and charge this loss just once per strike.
+  const severity = clamp((closing - 2.3) / 10, 0, 1)
+  const crush = striking ? Math.max(0, tangent - 18) * 0.28 * severity : 0
+  const friction = clamp(tangent, -normal * 0.32, normal * (striking ? 0.32 : 0.16) + crush)
   applyImpulse(car, -nx * normal - slope * inv * friction, -ns * normal - inv * friction, side, lever)
   const sliding = Math.min(1, Math.abs(tangent) / 48)
   car.scrape = side * sliding * Math.min(1, 0.2 + closing * 0.64)
@@ -534,7 +538,7 @@ function stack(car, obstacle, ds, notify, dt) {
   const strike = first && closing > 0.5
   const kick = strike ? Math.min(12, 0.26 * closing) : 0
   const lateral = -side * Math.max(0, car.vx * side + kick)
-  const loss = strike ? Math.min(car.v * 0.32, closing * (0.13 + 0.19 * approach)) : 0
+  const loss = strike ? Math.min(car.v * 0.48, closing * (0.2 + 0.28 * approach)) : 0
   applyImpulse(car, lateral, -loss, side, Math.min(1.7, ds))
   if (!strike) return false
   car.tireS = tireS
@@ -571,9 +575,17 @@ export function resolveObstacle(car, obstacle, ds, notify, dt = 1 / 60) {
   const speed = Math.hypot(car.v, car.vx)
   if (speed < 0.3) return false
   const side = contactSign(across)
-  const scale = obstacle.type === 'cone' ? 0.018 : obstacle.type === 'barrel' ? 0.074 : 0.114
-  const loss = speed * scale
-  applyImpulse(car, -side * loss * 0.3, -loss, clamp(dx, -1, 1), clamp(ds, -2, 2))
+  // A centre strike breaks the full panel. Catching the last slat with
+  // a wing mirror sheds less momentum and should not spin the car.
+  const overlap = clamp(1 - Math.abs(x) / (RADIUS + obstacle.radius), 0, 1)
+  const scale = obstacle.type === 'cone' ? 0.055 : obstacle.type === 'barrel' ? 0.24 : 0.36
+  const loss = car.v * scale * (0.24 + 0.76 * overlap)
+  const kick = Math.min(4, speed * scale * 0.24)
+  applyImpulse(car, -side * kick, -loss, clamp(dx, -1, 1), clamp(ds, -2, 2))
+  if (loss >= 10) {
+    car.driftTime = 0
+    car.drifting = false
+  }
   reportContact(car, notify, {
     type: 'impact',
     source: obstacle.type,
@@ -581,7 +593,7 @@ export function resolveObstacle(car, obstacle, ds, notify, dt = 1 / 60) {
     side,
     end: contactSign(ahead),
     speed,
-    strength: Math.min(0.55, loss / 12 + 0.08)
+    strength: Math.min(1, loss / 18 + 0.08)
   })
   return true
 }

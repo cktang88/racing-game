@@ -83,11 +83,11 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 
 | Model | 0–100 km/h | Top speed | On boost | Tank | Grip | Factory power |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Vespro GT | 1.01 s | 174 km/h | 240 km/h | 3.66 s | 103% | Pack Leader |
-| Falco S | 1.93 s | 204 km/h | 260 km/h | 3.06 s | 93% | Pursuit |
-| Sirena R | 1.50 s | 152 km/h | 231 km/h | 4.08 s | 115% | Flow |
-| Brina RS | 1.36 s | 162 km/h | 223 km/h | 5.16 s | 138% | Tempo |
-| Nivale E | 1.17 s | 185 km/h | 248 km/h | 5.72 s | 102% | Live Wire |
+| Vespro GT | 1.26 s | 174 km/h | 240 km/h | 3.66 s | 103% | Pack Leader |
+| Falco S | 2.41 s | 204 km/h | 260 km/h | 3.06 s | 93% | Pursuit |
+| Sirena R | 1.88 s | 152 km/h | 231 km/h | 4.08 s | 115% | Flow |
+| Brina RS | 1.69 s | 162 km/h | 223 km/h | 5.16 s | 138% | Tempo |
+| Nivale E | 1.46 s | 185 km/h | 248 km/h | 5.72 s | 102% | Live Wire |
 
 The Falco S has the highest straight-line speed. Enter a fast bend under power and it loses up to 22% of its steering. Brake before turn-in or commit to a drift.
 

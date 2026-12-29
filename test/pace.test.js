@@ -103,7 +103,8 @@ test('a pad, jump or Turbo can outrun manual boost on the same car', () => {
       free.turbo = seconds
       const ticks = Math.floor(seconds / DT)
       const distance = rolling(free, { boost: true }, ticks) - rolling(manual, { boost: true }, ticks)
-      assert.ok(distance > 2.5, model + ' ' + seconds)
+      // The shortest free burst still gains about half a car at the slower pull.
+      assert.ok(distance > (seconds === TUNE.ramp ? 2.2 : 2.5), model + ' ' + seconds)
       assert.ok(free.boost >= 99.9)
     }
   }
@@ -165,7 +166,7 @@ test('each model has distinct sustained gas and boost speeds on the same straigh
     const speeds = MODELS.map(model => {
       const car = bench(model)
       car.v = 0
-      rolling(car, input, input.boost ? 165 : 270)
+      rolling(car, input, input.boost ? 165 : 330)
       const setup = CARS[model]
       const expected = setup.cruise + (input.gas ? TUNE.push : 0) + (input.boost ? setup.pull : 0)
       assert.ok(Math.abs(car.v - expected) < 0.01, model)
