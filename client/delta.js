@@ -837,6 +837,18 @@ function* groves(b, track, land, blocks, software) {
       yield
     }
   }
+  // Tie the exposed rise beside Augustus back into the wooded plain.
+  // Leave the statue itself silhouetted across the road.
+  for (let s = 1705; s < 1811; s += 4.7 + 1.9 * cos(s)) {
+    for (let j = 0; j < (software ? 2 : 3); j++) {
+      const q = track.sample(s, -20 - 11 * j - 3 * sin(s * .22 + j))
+      if (reserved(q.x, q.z, 3) || crowded(q.x, q.z, 8) || inspect(q.x, q.z).d < 6) continue
+      const root = [q.x, ground(q.x, q.z) - .64, q.z]
+      if (j === 1 && sin(s * .38) > -.31) foliage(root, 1.81, 16 + 4 * cos(s), 3, 3, .71)
+      else foliage(root, 5.7 + sin(s), 10 + 3 * cos(s * .35), j ? 2 : 0, 3, .76)
+    }
+  }
+  yield
   const seed = randomSource(91962)
   // Dark cypress windbreaks follow the contours of the outer slopes.
   // Break long rows into irregular blocks of silver olives and holm oak.

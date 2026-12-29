@@ -2,7 +2,7 @@ import * as T from 'three'
 import { portraits } from './roman-portraits.js'
 
 const { sin, cos, PI, abs } = Math
-const iron = 0x939598,
+const iron = 0xb4b9bd,
   shadow = 0x362829,
   bronze = 0xb88741,
   gold = 0xffd06a
@@ -39,6 +39,17 @@ function tailor() {
     }
   }
   function ball(x, y, z, w, h, d, c, n = 8) {
+    if (n <= 5) {
+      const j = vertex(x, y - h, z, c, 0.62)
+      vertex(x, y + h, z, c)
+      for (let i = 0; i < n; i++) {
+        const a = (i * 2 * PI) / n
+        const b = vertex(x + w * sin(a), y, z + d * cos(a), c)
+        const next = i === n - 1 ? j + 2 : b + 1
+        faces.push(j, next, b, j + 1, b, next)
+      }
+      return
+    }
     rings(
       x,
       z,
@@ -86,14 +97,24 @@ function tailor() {
     }
   }
   function finish() {
+    // Remove degenerate triangles where the lathe closes at a pole.
     const geom = new T.BufferGeometry()
-    geom.setIndex(faces)
+    const index = []
+    const same = (a, b) =>
+      v[3 * a] === v[3 * b] && v[3 * a + 1] === v[3 * b + 1] && v[3 * a + 2] === v[3 * b + 2]
+    for (let i = 0; i < faces.length; i += 3) {
+      const a = faces[i],
+        b = faces[i + 1],
+        c = faces[i + 2]
+      if (!same(a, b) && !same(b, c) && !same(a, c)) index.push(a, b, c)
+    }
+    geom.setIndex(index)
     geom.setAttribute('position', new T.Float32BufferAttribute(v, 3))
     geom.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
     geom.computeVertexNormals()
     return geom
   }
-  return { rings, ball, bar, head, finish }
+  return { rings, ball, bar, head, finish, vertex, faces }
 }
 
 export function legionary() {
@@ -106,8 +127,9 @@ export function legionary() {
     [
       [0.63, 0.24, 0.195, red],
       [0.87, 0.223, 0.164, red],
-      [1.18, 0.185, 0.142, red],
-      [1.47, 0.236, 0.15, red],
+      [1, 0.173, 0.131, red],
+      [1.18, 0.159, 0.111, red],
+      [1.47, 0.157, 0.117, red],
       [1.55, 0.083, 0.089, red]
     ],
     32,
@@ -147,8 +169,14 @@ export function legionary() {
     for (let j = 0; j < 3; j++)
       ball(x * (1 - j * 0.13), 1.445 + j * 0.048, 0, 0.109, 0.059, 0.158, j === 2 ? bronze : iron)
     bar([x, 1.34, 0], [side * 0.301, 1.148, 0.074], 0.07, 0.048, complexions[1])
-    bar([side * 0.301, 1.148, 0.074], [side * 0.343, 1.32, 0.226], 0.052, 0.036, complexions[1])
-    ball(side * 0.343, 1.32, 0.226, 0.05, 0.066, 0.05, complexions[1])
+    bar(
+      [side * 0.301, 1.148, 0.074],
+      [side * 0.343, side > 0 ? 0.98 : 1.32, 0.226],
+      0.052,
+      0.036,
+      complexions[1]
+    )
+    ball(side * 0.343, side > 0 ? 0.98 : 1.32, 0.226, 0.05, 0.066, 0.05, complexions[1])
   }
   // Helmet brow, cheekpieces, flared neck guard and arched horsehair brush.
   rings(
@@ -183,23 +211,51 @@ export function legionary() {
 }
 
 export function scutum() {
-  const { bar, ball, finish } = tailor()
-  // Convex hide face. A winged thunderbolt branches off the boss.
-  for (let i = -9; i <= 9; i++) {
-    const u = i / 9
-    const x = 0.322 * u,
-      h = 0.574 - 0.033 * u ** 6,
-      z = -0.114 * u * u
-    bar([x, -h, z], [x, h, z], 0.027, 0.027, abs(i) === 9 ? bronze : 0xa31518, 4)
-    for (const s of [-1, 1]) ball(x, h * s, z, 0.027, 0.016, 0.027, gold, 5)
-    if (i === 0 || abs(i) > 7) continue
-    for (const s of [-1, 1]) {
-      const y = s * (0.09 + 0.33 * abs(u))
-      bar([x * 0.59, y * 0.38, z * 0.33 + 0.035], [x, y, z + 0.031], 0.026, 0.006, gold, 4)
-    }
+  const { bar, ball, finish, vertex, faces } = tailor()
+  // Form the hide skin and brass binding from continuous curved strips.
+  const z = x => -0.96 * x * x
+  let prev
+  for (let i = -8; i <= 8; i++) {
+    const u = i / 8,
+      x = u * 0.286,
+      h = 0.502 - 0.027 * u ** 6
+    const a = vertex(x, -h, z(x), 0x991420, 0.83)
+    vertex(x, h, z(x), 0xb8201b)
+    const before = prev
+    prev = a
+    if (i === -8) continue
+    const l = x - 0.286 / 8,
+      prevH = 0.502 - 0.027 * (l / 0.286) ** 6
+    faces.push(before, a, a + 1, before, a + 1, before + 1)
+    for (const sign of [-1, 1]) bar([l, prevH * sign, z(l)], [x, h * sign, z(x)], 0.012, 0.012, gold, 4)
   }
-  ball(0, 0, 0.045, 0.124, 0.137, 0.087, bronze, 12)
-  ball(0, 0, 0.079, 0.091, 0.095, 0.084, gold)
+  for (const s of [-1, 1]) {
+    const x = 0.286 * s
+    bar([x, -0.475, z(x)], [x, 0.475, z(x)], 0.012, 0.012, bronze, 5)
+    for (const d of [-1, 1]) {
+      // Three feathers over a pair of broken lightning bolts.
+      for (let k = 0; k < 4; k++) {
+        const w = s * (0.136 + 0.03 * k)
+        bar(
+          [s * 0.072, d * 0.092, z(0.072) + 0.022],
+          [w, d * (0.168 + 0.048 * k), z(w) + 0.018],
+          0.018,
+          0.006,
+          gold,
+          4
+        )
+      }
+      bar([0, d * 0.09, 0.021], [s * 0.045, d * 0.29, 0.01], 0.013, 0.01, gold, 4)
+      bar([s * 0.045, d * 0.29, 0.01], [s * 0.029, d * 0.434, 0.01], 0.017, 0, gold, 4)
+    }
+    const base = vertex(-0.099, 0, 0.025, iron)
+    vertex(0.099, 0, 0.025, iron)
+    vertex(0.099, s * 0.123, 0.025, iron)
+    vertex(-0.099, s * 0.123, 0.025, iron)
+    faces.push(base, base + 1, base + 2, base, base + 2, base + 3)
+  }
+  ball(0, 0, 0.043, 0.086, 0.086, 0.064, bronze, 10)
+  ball(0, 0, 0.067, 0.072, 0.072, 0.057, iron)
   return finish()
 }
 
@@ -220,13 +276,17 @@ export function senator() {
     )
   }
   ball(0, 1.785, 0, 0.082, 0.058, 0.102, 0x756962, 10)
-  const fold = (a, j, i) => [1 + 0.04 * sin(a * 7 + j * 0.27), 0.027 * sin(4 * a), i % 2 ? 1 : 0.79]
+  const fold = (a, j, i) => [
+    1 + 0.04 * sin(a * 7 + j * 0.27),
+    0.057 * sin(4 * a) - 0.085 * cos(a + 0.36),
+    i % 2 ? 1 : 0.65
+  ]
   rings(
     0,
     0,
     [
-      [0.208, 0.262, 0.202, ivory],
-      [0.56, 0.248, 0.197, ivory],
+      [0.208, 0.288, 0.244, ivory],
+      [0.56, 0.255, 0.218, ivory],
       [1.14, 0.206, 0.159, ivory],
       [1.481, 0.286, 0.176, ivory],
       [1.555, 0.085, 0.093, ivory]
@@ -245,8 +305,16 @@ export function senator() {
         [y + 0.11, 0.248, 0.19, ivory]
       ],
       22,
-      a => [1, 0.157 * sin(a) - 0.195 * cos(a) ** 2, 1]
+      a => [1, 0.193 * sin(a) - 0.178 * cos(a + 0.32) ** 2, 1]
     )
+  }
+  for (let j = 0; j < 12; j++) {
+    const point = t => [
+      t * 0.433 - 0.211,
+      1.041 + 0.403 * t - 0.046 * sin(t * PI),
+      0.108 + 0.119 * sin(PI * t)
+    ]
+    bar(point(j / 12), point((j + 1) / 12), 0.029, 0.031, purple)
   }
   bar([0.207, 1.548, 0], [0.163, 0.516, 0.205], 0.087, 0.063, ivory, 10)
   bar([0.22, 1.545, 0.082], [0.17, 0.498, 0.27], 0.034, 0.021, purple)
@@ -260,8 +328,10 @@ export function senator() {
 export function salutingArm() {
   const { bar, ball, finish } = tailor()
   bar([0, 0, 0], [-0.29, 0.05, 0.061], 0.096, 0.079, ivory)
+  ball(-0.29, 0.05, 0.061, 0.065, 0.074, 0.069, ivory)
   bar([-0.29, 0.05, 0.061], [-0.31, 0.304, 0.134], 0.055, 0.036, complexions[0])
   ball(-0.31, 0.344, 0.141, 0.049, 0.081, 0.031, complexions[0])
+  ball(-0.27, 0.351, 0.153, 0.019, 0.042, 0.019, complexions[0])
   return finish()
 }
 

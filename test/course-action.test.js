@@ -1,0 +1,134 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { TRACKS } from '../shared/track.js'
+import { cueClock, cues } from '../client/course-cues.js'
+import { courseAction } from '../client/course-action.js'
+import { breachEffects } from '../client/breach.js'
+import { procession } from '../client/procession.js'
+import { scutum } from '../client/roman-costume.js'
+
+function verify(group) {
+  for (const m of group.children) {
+    if (!m.isInstancedMesh || !m.visible) continue
+    assert.ok(m.count > 0 && m.count <= m.instanceMatrix.count, m.name)
+    assert.ok(m.instanceMatrix.array.subarray(0, m.count * 16).every(Number.isFinite), m.name)
+  }
+}
+
+test('each circuit has three or more timed approaches and a fresh clock after a lap or camera cut', () => {
+  for (const track of Object.values(TRACKS)) {
+    const list = cues[track.id]
+    assert.ok(list.length >= 3)
+    const clock = cueClock(track)
+    const start = list[0][1]
+    const driver = { id: 1, s: start }
+    assert.equal(clock(driver, 20)[0], 0)
+    assert.equal(clock(driver, 20.25)[0], 0.25)
+    assert.equal(clock(driver, 20.25)[0], 0.25)
+    assert.equal(clock({ ...driver, id: 2 }, 20.25)[0], 0)
+    assert.equal(clock({ ...driver, s: track.length - 1 }, 20.3)[0], (track.length - 1 - start) / 40)
+    assert.ok(clock({ ...driver, s: track.length + 1 }, 20.4)[0] < 0)
+    assert.equal(clock(driver, 19)[0], 0)
+    for (const [, trigger, site] of list) assert.ok(trigger < site && site < track.length)
+  }
+})
+
+test('the wall is intact before impact, fails with the car stopped and can be reset for a replay', () => {
+  const g = new T.Group(),
+    t = TRACKS.vale,
+    camera = new T.PerspectiveCamera()
+  const render = breachEffects(g, t, new T.MeshLambertMaterial(), null, false)
+  const me = Object.freeze({ s: 934, id: 'chase' })
+  camera.position.copy(t.sample(me.s))
+  const wall = g.children[0]
+  render(1, camera, true, me)
+  const start = wall.instanceMatrix.array.slice(0, 16 * 56)
+  assert.ok(g.children[1].visible)
+  for (let i = 1; i < 90; i++) {
+    render(1 + i * 0.1, camera, true, me)
+    verify(g)
+  }
+  assert.notDeepEqual(start, wall.instanceMatrix.array.slice(0, 16 * 56))
+  assert.ok(g.children.slice(1).every(m => !m.visible))
+  render(1, camera, true, me)
+  assert.deepEqual(start, wall.instanceMatrix.array.slice(0, 16 * 56))
+  render(3, camera, false, me)
+  assert.ok(g.children.slice(1).every(m => !m.visible))
+  assert.deepEqual(start, wall.instanceMatrix.array.slice(0, 16 * 56))
+})
+
+test('all chase cues reach the renderer, fit their pools and shut off for reduced motion', t => {
+  const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  t.after(() => delete globalThis.document)
+  for (const track of Object.values(TRACKS)) {
+    if (track.id === 'vale') continue
+    const g = new T.Group(),
+      camera = new T.PerspectiveCamera()
+    const render = courseAction(g, track, false)
+    for (const [kind, start, station] of cues[track.id]) {
+      const me = Object.freeze({ id: 'chase', s: start + 45 })
+      camera.position.copy(track.sample(me.s))
+      camera.lookAt(new T.Vector3().copy(track.sample(station)))
+      camera.updateMatrixWorld()
+      render(start, me, camera, 1, false)
+      assert.ok(
+        g.children.some(m => m.visible && !m.name.startsWith('Via ·')),
+        kind
+      )
+      verify(g)
+      render(start, me, camera, 1, true)
+      assert.ok(
+        g.children.every(m => !m.visible || m.name.startsWith('Via ·')),
+        kind
+      )
+      render(start, null, camera, 1, false)
+      assert.ok(g.children.every(m => !m.visible))
+    }
+  }
+})
+
+test('the curved shield face is continuous between brass bindings', () => {
+  const geo = scutum(),
+    p = geo.attributes.position,
+    index = geo.index
+  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 0, -1))
+  const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide }))
+  assert.ok(index.array.every(i => i < p.count))
+  for (let i = -27; i <= 27; i++) {
+    const x = i * 0.01
+    ray.ray.origin.set(x, 0.376, 1)
+    assert.ok(
+      ray.intersectObject(mesh).some(hit => Math.abs(hit.point.z + 0.96 * x * x) < 0.001),
+      String(x)
+    )
+  }
+})
+
+test('Roman ranks move back, freeze in calm mode and cull off camera with a smaller phone budget', () => {
+  const g = new T.Group(),
+    render = procession(g, TRACKS.delta, false)
+  const [guards, shields] = g.children
+  const matrices = () => guards.instanceMatrix.array.slice(0, 16)
+  render(2, { s: 65 }, 1, false)
+  const before = matrices(),
+    fullCount = guards.count
+  render(3, { s: 87 }, 1, false)
+  assert.ok(matrices()[12] < before[12] - 0.5)
+  assert.ok(shields.instanceMatrix.array[13] < matrices()[13] + 1.3)
+  render(5, { s: 65 }, 0.65, true)
+  assert.ok(guards.count < fullCount)
+  const pose = matrices()
+  render(7, { s: 65 }, 0.65, true)
+  assert.deepEqual(matrices(), pose)
+  for (let s = -10; s < TRACKS.delta.length; s += 4) {
+    render(s / 40, { s }, 1, false)
+    verify(g)
+    render(s / 40, { s }, 0.68, false)
+    const tris = g.children.reduce((n, m) => n + (m.count * m.geometry.index.count) / 3, 0)
+    assert.ok(tris < 43000, 'Phone triangle budget ' + tris)
+  }
+  render(5, { s: 1900 }, 1, false)
+  assert.ok(g.children.every(m => !m.visible))
+})

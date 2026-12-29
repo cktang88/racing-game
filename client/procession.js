@@ -11,7 +11,7 @@ const ranks = [
   [111, 1, 8, 2.16, false],
   [135, -1, 6, 2.3, true],
   [1724, -1, 7, 2.26, false],
-  [1742, 1, 6, 2.1, true],
+  [1749, 1, 6, 2.1, true],
   [4093, 1, 8, 2.1, true],
   [4119, -1, 7, 2.26, false],
   [6026, 1, 8, 2.26, false],
@@ -72,12 +72,12 @@ export function procession(group, track, software) {
     part = new T.Object3D(),
     matrix = new T.Matrix4(),
     tint = new T.Color()
-  function pose(mesh, x, y, z, rx, ry, rz, shade) {
+  function pose(mesh, x, y, z, rx, ry, rz, shade, dye = false) {
     part.position.set(x, y, z)
     part.rotation.set(rx, ry, rz)
     part.updateMatrix()
     mesh.setMatrixAt(mesh.count, matrix.multiplyMatrices(root.matrix, part.matrix))
-    mesh.setColorAt(mesh.count++, tint.setRGB(shade, shade, shade))
+    mesh.setColorAt(mesh.count++, tint.setRGB(shade, shade * (dye ? 0.69 : 1), shade * (dye ? 0.46 : 1)))
   }
   return (time, me, scale, calm) => {
     for (const mesh of pools) mesh.count = 0
@@ -97,7 +97,7 @@ export function procession(group, track, software) {
         part.scale.set(2.78, 0.175, spacing * 1.08)
         pose(steps, 0, 0.587, 0, 0, 0, 0, 0.79 + 0.1 * cos(s))
         part.scale.set(1, 1, 1)
-        if (ds > (compact ? 52 : 84) || (compact && i % 2)) continue
+        if (ds > (compact ? 46 : 84) || (compact && (i % 2 || ds < -9))) continue
         const t = calm ? 0 : time
         const retreat = calm ? 0 : 1 - smoothstep(ds + phase, 2, 37)
         const stride = sin(retreat * 4 * Math.PI)
@@ -107,32 +107,44 @@ export function procession(group, track, software) {
         const shade = 0.8 + 0.18 * sin(phase)
         root.position.set(
           p.x + x * shift,
-          p.y + 0.672 + height * (0.065 * abs(stride) + 0.006 * pace),
+          p.y + 0.672 + height * (0.009 * abs(stride) + 0.006 * pace),
           p.z + z * shift
         )
         root.rotation.set(0, yaw - side * (0.67 + 0.43 * retreat + 0.048 * pace + 0.09 * phase), 0)
         root.scale.setScalar(height)
         root.updateMatrix()
-        pose(civil ? robes : guards, 0, 0, 0, -lean * 0.33, 0, 0, shade)
+        pose(civil ? robes : guards, 0, 0, 0, -lean * 0.33, 0, 0, shade, civil && i % 3 === 1)
+        if (civil) part.scale.set(0.8, 1, 0.8)
         for (const sign of [-1, 1])
           pose(
             feet,
             0.104 * sign,
             0.91,
-            sign * 0.059,
-            sign * (0.116 + 0.35 * stride),
+            sign * (civil ? 0.024 : 0.059),
+            sign * (civil ? 0.03 + 0.068 * stride : 0.08 + 0.28 * stride),
             sign * 0.11,
-            sign * 0.054,
+            sign * (civil ? 0.018 : 0.054),
             shade
           )
+        part.scale.set(1, 1, 1)
         if (civil)
-          pose(arms, -0.218, 1.415, 0, -0.34 * retreat, 0, 0.12 + 0.51 * pace - 0.89 * retreat, shade)
+          pose(
+            arms,
+            -0.218,
+            1.415,
+            0,
+            -0.34 * retreat,
+            0,
+            i % 3 === 1 ? 1.42 + 0.11 * pace : 0.26 + 0.61 * pace - (i % 3 === 2 ? 1.18 : 0.55) * retreat,
+            shade,
+            i % 3 === 1
+          )
         else
           pose(
             shields,
             0.318 - 0.098 * retreat,
-            1.064 + 0.045 * pace + 0.28 * retreat,
-            0.361 + 0.088 * retreat,
+            0.788 + 0.061 * pace + 0.12 * retreat,
+            0.322 + 0.05 * retreat,
             -0.08 - 0.31 * retreat,
             0.07 * phase,
             -lean,

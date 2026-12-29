@@ -108,7 +108,9 @@ export function coursePlumes(group, track, software) {
         const width = max(-8, 14 - t * (5 + 10 * d)) + sin(t * 5 + a * 6)
         set((i % 2 ? 1 : -1) * width, height, (b - 0.5) * 43 + t * 4)
         pose.rotation.set(t * 5 + e * 14, c * 7 + t * 3, b * 11 + t * 8)
-        pose.scale.setScalar((0.11 + 0.21 * e) * min(1, height, 5 - age))
+        pose.scale.setScalar(
+          (0.09 + 0.19 * e) * min(1, height, 5 - age, pose.position.distanceToSquared(camera.position) * 0.11)
+        )
         draw(petals, i % 9 === 0 ? 0xffdfa9 : i % 3 ? 0xda1235 : 0xfe6552, 1.17)
       }
     } else if (kind === 'steam') {
@@ -129,15 +131,46 @@ export function coursePlumes(group, track, software) {
           d * 6 + t
         )
       }
+    } else if (kind === 'spill') {
+      // Three separate arcing jets spill out of the aqueduct channel.
+      // The faster outer sheet breaks into droplets and a low mist.
+      for (let i = 0; i < (compact ? 198 : 420); i++) {
+        const [a, b, c, d, e] = table[i]
+        const stream = i % 3
+        const t = age - 2.06 * b - stream * 0.14
+        if (t < 0 || t > 1.63) continue
+        const v = 13 + stream * 1.8 + c * 1.96
+        const y = 0.44 + t * (v - 11.8 * t)
+        if (y < -0.1) continue
+        const z = (stream - 1) * 11 + (a - 0.5) * (1.45 + t * t * 2.6)
+        const velocity = 4.15 + c * 1.46
+        set(side * (16.6 - velocity * t), y, z)
+        pose.rotation.set(0, 0, Math.atan2(side * velocity, v - 23.6 * t))
+        pose.scale.set(0.053 + 0.094 * d, (0.27 + 0.49 * e) * min(1, 1.86 - t), 0.112)
+        draw(stone, c > 0.55 ? 0xe2fbff : 0x7bc3d4, 0.68 + e * 0.79)
+      }
+      for (let i = 0; i < (compact ? 38 : 76); i++) {
+        const [a, b, c, d, e] = table[i]
+        const t = age - b * 2 - (i % 3) * 0.14
+        if (t < 0.36 || t > 2.3) continue
+        mist(
+          (1.5 + 4 * e) * min(1, (t - 0.36) * 2, 2.3 - t),
+          side * (15.4 - min(t, 1.35) * 4.24),
+          0.6 + 1.56 * d + max(0, sin((t - 0.16) * PI * 0.95)) * 3.22,
+          ((i % 3) - 1) * 11 + (a - 0.5) * 5,
+          c < 0.41 ? 0x6ba6be : 0xe6f8ff,
+          0.58 + c,
+          4 * d + t
+        )
+      }
     } else if (water) {
       // Water leaves the lip in successive lobes. A dense, blue-grey
       // base gives way to a sparse sunlit fringe and blowing spindrift.
-      const spill = kind === 'spill'
       for (let i = 0; i < (compact ? 215 : 420); i++) {
         const [a, b, c, d, e] = table[i]
         const z = (a - 0.5) * 34
         const t = age - b * 0.61 - 0.016 * (z + 17)
-        const lift = spill ? 14.6 : 19 + 4 * cos(0.39 * z)
+        const lift = 19 + 4 * cos(0.39 * z)
         const y = -1.1 + t * (lift * (0.55 + 0.66 * c) - 10.1 * t)
         if (t < 0 || y < -2) continue
         const x = side * max(9, 15.2 + t * (d * 5 - 6.1))
@@ -151,7 +184,7 @@ export function coursePlumes(group, track, software) {
         const z = (a - 0.5) * 35
         const t = age - b * 0.4 - 0.017 * (z + 18)
         if (t <= 0) continue
-        const peak = spill ? 6.6 : 10.8 + 3.6 * cos(0.39 * z)
+        const peak = 10.8 + 3.6 * cos(0.39 * z)
         const puff = min(1, t * 3) * min(1, max(0, 3.9 - t) * 0.72)
         const y = peak * (0.21 + 0.77 * c) * max(0, sin(min(PI, t * 1.67))) + 0.88 * t
         mist(
@@ -171,15 +204,16 @@ export function coursePlumes(group, track, software) {
         const [a, b, c, d, e] = table[i]
         const t = age - b * (slide ? 0.96 : 0.42)
         if (t < 0) continue
-        const speed = slide ? 2 + 3 * c : 9 + 14 * c
+        const core = !slide && i % 27 === 0
+        const speed = slide ? 2 + 3 * c : core ? 21 + 5 * c : 9 + 14 * c
         const y = start + t * (speed - t * 10.7)
         if (y < -11) continue
         const x = side * max(13.7, (slide ? 24 : 19) + t * (slide ? -6 : 16 * d - 8))
         set(x, y, (a - 0.5) * 24 + t * (16 * e - 8))
         pose.rotation.set(t * 5 + d, e * 6, t * 3 + c * 9)
-        const r = (slide ? 1.8 : 0.76) * (0.09 + e ** 4)
+        const r = core ? 1.18 + c * 0.69 : (slide ? 1.8 : 0.76) * (0.09 + e ** 4)
         pose.scale.set(r, r * 1.62, r * 0.77)
-        draw(stone, slide ? 0x857c72 : 0x82432a, 0.46 + d * 0.68)
+        draw(stone, slide ? 0x857c72 : core ? 0x412621 : 0x82432a, 0.46 + d * 0.68)
       }
       for (let i = 0; i < (compact ? 42 : 85); i++) {
         const [a, b, c, d, e] = table[i]
@@ -192,7 +226,7 @@ export function coursePlumes(group, track, software) {
           side * (17 + a * 6 - min(5, t * 2.2)),
           y,
           (d - 0.5) * 34 + t * 2,
-          slide ? 0xc5b7ae : 0xd49566,
+          slide ? 0xc5b7ae : c < 0.38 ? 0x664031 : 0xd49566,
           0.34 + 0.77 * c + 0.17 * t,
           e * 10 + t * 0.57
         )
