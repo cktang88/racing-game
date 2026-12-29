@@ -35,6 +35,10 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     for (let s = 530; s < 812; s += 2) {
       const bank = track.sample(s, -24)
       assert.ok(Math.abs(ground(bank.x, bank.z) - bank.y) < 5, 'planting bench at ' + s)
+      if (s >= 550 && s <= 780) {
+        const roots = track.sample(s, -22)
+        assert.ok(Math.abs(ground(roots.x, roots.z) - roots.y) < 2, 'visible root bed at ' + s)
+      }
       for (const x of [-10, 0, 10]) {
         const p = track.sample(s, x)
         assert.ok(ground(p.x, p.z) < p.y, 'clear carriageway at ' + s)

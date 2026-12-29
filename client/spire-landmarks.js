@@ -12,6 +12,33 @@ const iron = 0x283438,
   brass = 0xedb457
 const both = [-1, 1]
 
+// Bend the two branch profiles into low sprays. Their rising stems and
+// drooping tips pick up more of the late light than the shaded bases.
+function undergrowth(b, ground, p, random, software) {
+  const y = ground(p.x, p.z)
+  if (Math.abs(y - p.y) > 2.5) return
+  const size = 0.78 + 1.2 * random()
+  const spin = random() * tau
+  const tint = random() < 0.33 ? 0xfedc75 : 0xd5fb89
+  const count = software ? 5 : 8
+  for (let i = 0; i < count; i++) {
+    const f = frame([p.x, y - 0.18, p.z], spin + i * 2.4)
+    const width = size * (0.53 + random() * 0.64)
+    const tilt = 0.42 + random() * 0.56
+    const v = (i % 2) * 0.5
+    const rows = [0, 0.45, 1].map(t => {
+      const rise = size * t * (2.1 - t * 1.56) * tilt
+      return both.map(side => [
+        ...f(width * t, rise + side * size * 0.27, side * size * 0.43),
+        0.751 + 0.248 * t,
+        v + 0.25 + 0.247 * side,
+        0.13 + 1.37 * t
+      ])
+    })
+    b.sheet(rows, tint, 'leaf')
+  }
+}
+
 function timberline(b, ground, tree, rng, software) {
   const { x, z, y } = tree
   const foot = ground(x, z) - 3
@@ -43,6 +70,18 @@ function timberline(b, ground, tree, rng, software) {
     rows.push(row)
   }
   b.sheet(rows, 0xa0d5fb, 'bark')
+  // Exposed roots flare from the trunk, turn along the bank and burrow
+  // into the sampled soil. Avoid spanning steep drops into the ravine.
+  for (let i = 0; i < 6; i++) {
+    const f = frame([x, foot + 3, z], z + i * 1.048 + 0.2 * cos(i + x))
+    const turn = f(r * 1.49, 0)
+    const tip = f(r * (2.73 + 0.41 * sin(i + z)), 0, r * 0.39 * sin(x + i))
+    turn[1] = ground(turn[0], turn[2]) + 0.15 * r
+    tip[1] = ground(tip[0], tip[2]) - 0.36
+    if (Math.abs(tip[1] - foot - 3) > 2.2) continue
+    b.beam(f(0.81 * r, 1.72 * r), turn, 0.39 * r, 0.28 * r, 0xb8ced6, 5, 'bark')
+    b.beam(turn, tip, 0.29 * r, 0.08 * r, 0x95ab98, 5, 'bark')
+  }
   // A redwood carries long lateral boughs, with sparse broken limbs
   // below the live crown. Each elevation occupies the last column of
   // the shared forest atlas. Its branch starts at the left midpoint.
@@ -440,7 +479,13 @@ export function* addLandmarkSteps(group, track, software) {
   // trunks. Orient each spray along the contour and seat its roots
   // on the downhill side. These use the same atlas and spatial cells.
   const seed = randomSource(63516)
+  const fern = randomSource(91608)
   for (let s = 519; s < 812; s += 1.7 + 3.9 * seed()) {
+    for (let i = 0; i < 4; i++) {
+      const base = track.sample(s + fern() * 4, -18.7 - 5.7 * fern())
+      undergrowth(b, ground, base, fern, software)
+    }
+    yield
     const x = -(track.edge(s, -1) + 5.5 + seed() * 7)
     const p = track.sample(s, x)
     const y = ground(p.x, p.z)

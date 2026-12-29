@@ -18,9 +18,9 @@ function generator(seed) {
 function contours(track) {
   const bins = new Map()
   const key = (x, z) => floor(x / 48) + 128 * floor(z / 48)
-  function add(p, width, high) {
+  function add(p, width, high, bank = 0) {
     const k = key(p.x, p.z)
-    const mark = { ...p, width, high }
+    const mark = { ...p, width, high, bank, rightX: cos(p.heading), rightZ: sin(p.heading) }
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++) {
         const index = k + i + 128 * j
@@ -28,13 +28,17 @@ function contours(track) {
         bins.get(index).push(mark)
       }
   }
-  for (let s = 0; s < track.length; s += 5) add(track.sample(s), 10, s > 1875 && s < 2270)
+  for (let s = 0; s < track.length; s += 5) {
+    const bank = T.MathUtils.smoothstep(s, 508, 538) * (1 - T.MathUtils.smoothstep(s, 781, 821))
+    add(track.sample(s), 10, s > 1875 && s < 2270, bank)
+  }
   for (const cut of track.cuts)
     for (let s = cut.start; s < cut.end; s += 4) add(track.sample(s, 0, cut.route), 4, false)
   return (x, z) => {
     let ceiling = Infinity,
       nearest = Infinity,
       grade = 0,
+      bank = 0,
       shadow = 0
     const entries = bins.get(key(x, z))
     // Along the uphill redwood bend, leave an uneven forest bench
@@ -52,11 +56,12 @@ function contours(track) {
         if (d < nearest) {
           nearest = d
           grade = p.y
+          bank = dx * p.rightX + dz * p.rightZ > 0 ? p.bank : 0
         }
         const run = max(0, d - 7)
         ceiling = min(ceiling, p.y - 2.8 + run * 0.24 + max(0, run - bench) * 1.96)
       }
-    return { ceiling, nearest, grade, shadow }
+    return { ceiling, nearest, grade, shadow, bank }
   }
 }
 
@@ -149,10 +154,17 @@ function* massif(group, rock, contour, software, visibility, coast) {
       const x = i * step - radius
       const index = j * size + i
       const base = relief(x, z, field)
-      const { ceiling, nearest, grade, shadow } = contour(x, z)
+      const { ceiling, nearest, grade, shadow, bank } = contour(x, z)
       const influence = saturate((36 - nearest) / 32)
       const reliefY = base + max(0, grade - 4 - base) * influence * influence
       heights[index] = min(ceiling, coast(x, z, reliefY, nearest, grade))
+      if (bank) {
+        // A raised, irregular bed on the uphill side of Fir Hollow
+        // brings the understorey into view over the edge of the deck.
+        const shelf = T.MathUtils.smoothstep(nearest, 4.5, 10) * (1 - T.MathUtils.smoothstep(nearest, 18, 28))
+        const lift = 3.2 + 0.9 * field(x * 0.18, z * 0.18) + 0.55 * field(x * 0.057, z * 0.08)
+        heights[index] += bank * shelf * min(lift, max(0, grade + 1.4 - heights[index]))
+      }
       shade[index] = 1 - shadow * 0.57
     }
     if (j % 4 === 0) yield
