@@ -213,3 +213,17 @@ test('charged slides break the dry wake into shaded billows in the same draw', (
     assert.ok(uv.array.slice(0, uv.updateRanges[0].count).every((v, i) => !(i % 2) || v < 0.5))
   }
 })
+
+test('loose jets stay above the road as they fan into detached dust', () => {
+  const { frame, geom, cars } = rig()
+  const { position, uv } = geom.attributes
+  Object.assign(cars[0], { s: 725, v: 57, vx: -6 })
+  for (let j = 0; j < 50; j++) {
+    frame()
+    for (let i = 0; i < geom.drawRange.count; i++) {
+      const k = geom.index.getX(i)
+      if (uv.getY(k) < 0.5) assert.ok(position.getY(k) > 0)
+    }
+  }
+  assert.ok(geom.drawRange.count > 0)
+})
