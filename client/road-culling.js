@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { Box3, BufferAttribute, Frustum, Matrix4, Vector3 } from 'three'
 
 // Each long strip lives in one indexed mesh per material. Keep all vertices
@@ -5,13 +6,18 @@ import { Box3, BufferAttribute, Frustum, Matrix4, Vector3 } from 'three'
 // complete cells of triangles into the front of the GPU's index buffer.
 // Their original order is preserved, including on transparent surfaces.
 // The optional guard covers vertex displacement after the CPU frustum test.
-export function indexCells(mesh, ends, margin = 0.06) {
+export function indexCells(mesh, ends, margin) {
+  return finishBuild(indexCellSteps(mesh, ends, margin))
+}
+
+export function* indexCellSteps(mesh, ends, margin = 0.06) {
   const g = mesh.geometry
   if (g.index.count < 640 || ends.length < 2) return
   const source = g.index.array.slice()
   const point = new Vector3()
   const cells = []
-  let start = 0
+  let start = 0,
+    nextSlice = 48000
   for (const end of ends) {
     const box = new Box3()
     for (let j = start; j < end; j++)
@@ -21,6 +27,10 @@ export function indexCells(mesh, ends, margin = 0.06) {
     // needs no access to its typed array during the visibility scan.
     cells.push({ box, indices: source.subarray(start, end), offset: start, size: end - start })
     start = end
+    if (start >= nextSlice) {
+      yield
+      nextSlice = start + 48000
+    }
   }
   let previous = source.length
   return function compact(frustum) {
@@ -77,6 +87,10 @@ export function roadVisibility(farDepth = Infinity) {
     }
   }
   function register(mesh, ends, margin, companion) {
+    return finishBuild(registerSteps(mesh, ends, margin, companion))
+  }
+
+  function* registerSteps(mesh, ends, margin, companion) {
     const g = mesh.geometry
     if (ends.length < 2) return
     if (!g.index) {
@@ -87,7 +101,7 @@ export function roadVisibility(farDepth = Infinity) {
       for (let i = 0; i < n; i++) index[i] = i
       g.setIndex(new BufferAttribute(index, 1))
     }
-    const compact = indexCells(mesh, ends, margin)
+    const compact = yield* indexCellSteps(mesh, ends, margin)
     if (compact) batches.push({ mesh, compact, companion })
   }
 
@@ -115,5 +129,5 @@ export function roadVisibility(farDepth = Infinity) {
     }
     return cull ? frustum : null
   }
-  return { register, update }
+  return { register, registerSteps, update }
 }
