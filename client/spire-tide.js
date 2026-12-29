@@ -1,0 +1,85 @@
+import { MathUtils } from 'three'
+
+const { hypot, sin, cos, min, max } = Math
+const { smoothstep } = MathUtils
+
+// Run a strip from just above the contact point, down the dark rock, over
+// the rolling white water and out into the sea. The lee side lies behind
+// the stack in the prevailing (0.96, 0.28) swell.
+function strip(sheet, samples) {
+  const rows = [[], [], [], [], []]
+  for (const { x, z, dx, dz, lip, u, span, ox = x, oz = z } of samples) {
+    const exposed = smoothstep(-dx * 0.96 - dz * 0.28, -0.82, 0.77)
+    const reach = span * (0.57 + 0.55 * exposed)
+    const drift = 0.061 * sin(x * 1.04 + z * 0.35) + 0.028 * cos(z * 2.12 - x * 0.71)
+    const top = min(1, (0.84 + 1.47 * exposed) / max(0.03, lip[1]))
+    const px = x + top * (lip[0] - x) + 0.11 * dx
+    const pz = z + top * (lip[2] - z) + 0.11 * dz
+    const height = top * lip[1] + 0.08
+    const rx = dx * reach,
+      rz = dz * reach
+    rows[0].push([px, height, pz, u, 0.15, 0.47, 0.54, 0.65, 0])
+    rows[1].push([x + 0.18 * dx, 0.091, z + 0.18 * dz, u, 0.24, 0.38, 0.47, 0.52, 0.9])
+    const white = 0.46 + 0.82 * exposed
+    rows[2].push([x + rx * 0.21, 0.27, z + rz * 0.21, u, 0.52 + drift, white, white, white, 0.42 + 0.55 * exposed])
+    rows[3].push([ox + rx * 0.54, 0.12, oz + rz * 0.54, u, 0.66 + drift, 0.92, 0.84, 0.78, 0.31 + 0.32 * exposed])
+    rows[4].push([ox + rx, 0.048, oz + rz, u, 0.965, 0.74, 0.63, 0.58, 0])
+  }
+  sheet.strip(rows)
+}
+
+export function stackWash(sheet, rock, x, z, h) {
+  const samples = rock[0].map(([px, , pz, u], i) => {
+    const radius = hypot(px - x, pz - z)
+    const span = min(1.9 + 0.66 * radius, 4.8 + min(8, h * 0.074) + 0.75 * cos(px * 0.67 + pz * 0.41))
+    return { x: px, z: pz, dx: (px - x) / radius, dz: (pz - z) / radius, u, lip: rock[1][i], span }
+  })
+  strip(sheet, samples)
+}
+
+export function rockyShore(sheet, track, ground) {
+  const cache = new Map()
+  function edge(s) {
+    if (cache.has(s)) return cache.get(s)
+    let toe = 17
+    while (toe < 85) {
+      const p = track.sample(s, toe)
+      if (ground(p.x, p.z) <= 0.01) break
+      toe++
+    }
+    // Resolve the last metre of the triangulated shelf, including at
+    // joins between visibility cells. Keep that exact inner contact.
+    for (let width = 0.5; width > 0.02; width *= 0.5) {
+      const p = track.sample(s, toe - width)
+      if (ground(p.x, p.z) <= 0.01) toe -= width
+    }
+    const { x, z, heading } = track.sample(s, toe)
+    const dx = cos(heading),
+      dz = sin(heading)
+    const a = x - 1.4 * dx,
+      b = z - 1.4 * dz
+    const sample = { x, z, dx, dz, u: s / 17, lip: [a, ground(a, b), b] }
+    cache.set(s, sample)
+    return sample
+  }
+  return start => {
+    const samples = []
+    for (let i = 0; i <= 16; i++) {
+      const s = start + i * 2
+      const p = edge(s)
+      // The undercut follows the rocks. Only the outer wash averages
+      // over adjacent ledges so it can flow round a point or into a bay.
+      let ox = 0,
+        oz = 0
+      for (let j = -3; j <= 3; j++) {
+        const q = edge(s + j * 2)
+        const w = (4 - Math.abs(j)) / 16
+        ox += q.x * w
+        oz += q.z * w
+      }
+      const span = 8.6 + 1.82 * sin(s * 0.21) + 0.66 * cos(s * 0.98)
+      samples.push({ ...p, ox, oz, span })
+    }
+    strip(sheet, samples)
+  }
+}

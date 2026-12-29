@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { courseTextures } from './textures.js'
 import { randomSource } from './lido-batch.js'
+import { rockyShore, stackWash } from './spire-tide.js'
 
 const { min, max, sin, cos, hypot, abs } = Math
 const clamp = v => min(1, max(0, v))
@@ -54,17 +55,18 @@ export function shore(track) {
 
 // Build connected strips, keeping the UV seams of each rock separate.
 // Each stack, breaker and wall panel gets its own visibility cell.
-export function spireSheets() {
+export function spireSheets(alpha = false) {
   const xyz = [], uv = [], rgb = [], indices = [], ends = []
   function strip(rows, extend = false) {
     const n = rows[0].length
     for (let j = 0; j < rows.length; j++) {
       for (let i = 0; i < n; i++) {
         const k = xyz.length / 3
-        const [x, y, z, u, v, r, g = r, b = r] = rows[j][i]
+        const [x, y, z, u, v, r, g = r, b = r, a = 1] = rows[j][i]
         xyz.push(x, y, z)
         uv.push(u, v)
         rgb.push(r, g, b)
+        if (alpha) rgb.push(a)
         if (i && j) indices.push(k - n - 1, k - 1, k, k - n - 1, k, k - n)
       }
     }
@@ -74,7 +76,7 @@ export function spireSheets() {
   function* finish(group, visibility, name, material) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-    geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    geo.setAttribute('color', new T.Float32BufferAttribute(rgb, alpha ? 4 : 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.setIndex(indices)
     yield
@@ -174,8 +176,7 @@ function outcrop(stone, surf, brush, random, x, z, rx, rz, h, strike) {
   const lean = 0.28 * cos(phase) * (1 - point * 0.63)
   const tilt = cos(phase * 2.1) * 0.33 + point * 0.17
   const seed = randomSource(32768 + Math.floor(phase * 1777))
-  const rock = [],
-    wash = [[], []]
+  const rock = []
   for (const [t, width, light] of [
     [0, 1, 0.15],
     [0.05, 0.96, 0.32],
@@ -222,23 +223,16 @@ function outcrop(stone, surf, brush, random, x, z, rx, rz, h, strike) {
         shade * (0.4 - 0.15 * turf),
         shade * (0.49 - 0.4 * turf)
       ])
-      if (t === 0) {
-        const distance = hypot(px - x, pz - z)
-        for (const edge of [0, 1]) {
-          const k = 1 + ((edge - 0.23) * (4.2 + min(8, h * 0.085) + 1.2 * cos(a * 3))) / distance
-          wash[edge].push([x + (px - x) * k, 0.08, z + (pz - z) * k, (i * repeats) / n, edge, 1.2])
-        }
-      }
     }
     if (point > 0.5 && t >= 0.68) copse(brush, row, rock.at(-1), t === 1, seed)
     rock.push(row)
   }
   stone.strip(rock)
-  surf.strip(wash)
+  stackWash(surf, rock, x, z, h)
 }
 
 export function* spireCoast(group, track, visibility, software) {
-  const stone = spireSheets(), surf = spireSheets(), masonry = spireSheets(), brush = spireSheets()
+  const stone = spireSheets(), surf = spireSheets(true), masonry = spireSheets(), brush = spireSheets()
   const random = randomSource(32651)
   const loader = courseTextures(group)
   function image(file, colour = true) {
@@ -285,26 +279,17 @@ export function* spireCoast(group, track, visibility, software) {
     yield
   }
   const ground = group.userData.spireGround
+  const wash = rockyShore(surf, track, ground)
   for (let start = 2310; start < 3590; start += 32) {
-    const panels = [[], [], [], []], wash = [[], []]
+    const panels = [[], [], [], []]
     for (let i = 0; i <= 16; i++) {
       const s = start + i * 2, p = track.sample(s, 9.32)
       const u = s / 7.5
       for (const [j, drop, shade] of [[0, 0.93, 0.33], [1, 1.65, 0.7], [2, 4, 0.91], [3, 11, 0.37]])
         panels[j].push([p.x, p.y - drop, p.z, u, drop / 7.5, shade])
-      let toe = 17
-      while (toe < 85) {
-        const point = track.sample(s, toe)
-        if (ground(point.x, point.z) <= 0.01) break
-        toe += 1
-      }
-      for (const edge of [0, 1]) {
-        const q = track.sample(s, toe + (edge ? 7 + 2 * swell(s * 0.083) : -6))
-        wash[edge].push([q.x, 0.11, q.z, s / 32, edge, 1.25])
-      }
     }
     masonry.strip(panels)
-    surf.strip(wash)
+    wash(start)
     if ((start - 2310) % 128 === 0) yield
   }
   yield* stone.finish(group, visibility, 'Pacific sea stacks', cliffs)
