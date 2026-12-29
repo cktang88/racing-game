@@ -7,7 +7,7 @@ import { connectRaces } from '../server/rooms.js'
 import { createRace, DT, predictCar, RAMPS } from '../shared/sim.js'
 import { CARS } from '../shared/models.js'
 import { sample } from '../shared/track.js'
-import { solveChassis, suspension, traction, wheelMotion } from '../shared/vehicle.js'
+import { solveChassis, steeringDemand, suspension, traction, wheelMotion } from '../shared/vehicle.js'
 
 function driver(overrides = {}) {
   const car = createRace([{ id: 'local' }]).cars[0]
@@ -275,3 +275,18 @@ test(
     }
   }
 )
+
+test('Falco loses steering in loaded bends and regains it under braking', () => {
+  const setup = CARS.pursuit
+  for (const steer of [1, -1]) {
+    const car = driver({ model: 'pursuit', steer, v: 60 })
+    const k = 0.018 * steer
+    const straight = steeringDemand(car, 0, setup)
+    close(steeringDemand(car, k, setup), 0.78 * straight)
+    close(steeringDemand({ ...car, braking: true }, k, setup), straight)
+    close(steeringDemand({ ...car, v: 42 }, k, setup), straight)
+    for (const other of Object.values(CARS)) {
+      if (other !== setup) close(steeringDemand(car, k, other), steer * other.turn)
+    }
+  }
+})

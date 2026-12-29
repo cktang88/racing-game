@@ -33,6 +33,7 @@ export const CARS = {
     corner: 11.3,
     response: 10.5,
     turn: 9.46,
+    cornerSteeringLoss: 0.22,
     driftTurn: 6.48,
     slide: 0.27,
     driftCharge: -0.85,

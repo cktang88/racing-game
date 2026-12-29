@@ -71,6 +71,8 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 | Brina RS | 1.36 s | 180 km/h | 248 km/h | 5.16 s | 138% | Tempo |
 | Nivale E | 1.17 s | 205 km/h | 276 km/h | 6.12 s | 102% | Live Wire |
 
+The Falco S has the highest straight-line speed. Enter a fast bend under power and it loses up to 22% of its steering. Brake before turn-in or commit to a drift.
+
 These are the garage figures on level pavement. Tank time assumes continuous boost without recharging. **Garage → Build → Model → Compare** also shows steering, braking and drift.
 
 **Change the build.** Mix street, trike, six-wheel, raised or hover chassis with wings, fins, wheels, paint, finishes, wraps and stickers. Save four builds. Bodywork changes the look. The model sets the handling.

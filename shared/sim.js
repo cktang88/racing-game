@@ -5,7 +5,7 @@ import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
 import { stepGates } from './shiftgate.js'
 import { stepHeight } from './launch.js'
-import { cornerLimit, traction } from './vehicle.js'
+import { cornerLimit, steeringDemand, traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
 import { resolveCars } from './contacts.js'
 import { limitsAt, onBoundary, makeObstacles, contactCourse, advanceAlong, routeGuide } from './course.js'
@@ -222,7 +222,7 @@ function lineTrim(car, track, k, steer, setup, recovery) {
   const before = Math.max(0, side * track.bend(at - 32))
   const after = Math.max(0, side * track.bend(at + 32))
   const target = clamp(520 * Math.abs(bend) - 155 * (before + after), -2.5, 4)
-  const turn = car.steer * (car.drifting ? setup.driftTurn : setup.turn)
+  const turn = steeringDemand(car, k, setup)
   const projected = side * (car.x + 0.16 * car.vx + 0.22 * turn)
   const error = target - projected
   const correction = Math.sign(error) * clamp((Math.abs(error) - 0.3) / 2, 0, 1)

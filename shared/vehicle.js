@@ -19,6 +19,16 @@ function axle(slip, limit) {
   return u < 1 ? slip * 11 : Math.sign(slip) * limit * (0.89 + 0.11 / u)
 }
 
+// A loaded front axle runs wide at speed. Keep straight-line evasive
+// steering intact and restore authority as the driver slows for the apex.
+export function steeringDemand(c, k, setup) {
+  if (c.drifting) return c.steer * setup.driftTurn
+  const loss = setup.cornerSteeringLoss && !c.braking && !c.air
+    ? setup.cornerSteeringLoss * clamp((Math.abs(k) * c.v * c.v - 45) / 15, 0, 1)
+    : 0
+  return c.steer * setup.turn * (1 - loss)
+}
+
 export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = CARS[c.model] || CARS.pack, trim = 0) {
   const speed = Math.min(1, c.v / 15)
   const curve = k * c.v * c.v
@@ -31,7 +41,7 @@ export function traction(c, k, accel, dt, surfaceGrip = 1, divider = 0, setup = 
   // A progressive steering ratio near the shoulder cushions a long
   // key press. Preserve some outward command even when cornering and
   // guidance leave little room, and never damp a correction inward.
-  const turn = c.steer * (c.drifting ? setup.driftTurn : setup.turn) * (1 + trim)
+  const turn = steeringDemand(c, k, setup) * (1 + trim)
   const split = divider * (1 - Math.abs(c.steer) * 0.65)
   let demand = turn - outward + split
   if (!c.route && Math.abs(c.x) > 5.1 && c.x * turn > 0 && c.x * demand > 0) {
