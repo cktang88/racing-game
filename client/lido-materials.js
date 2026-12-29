@@ -2,10 +2,10 @@ import * as T from 'three'
 import { leafEdges } from './leaf-edges.js'
 import { courseTextures } from './textures.js'
 
-export function seasideMaterials(group, software) {
+export function seasideMaterials(group, software, bark = 'bark') {
   const loader = courseTextures(group)
   function map(file, colour = true, repeat = true) {
-    const m = loader.load('/lido/' + file + '.webp')
+    const m = loader.load(file.startsWith('/') ? file : '/lido/' + file + '.webp')
     m.name = 'Costa Lido / ' + file
     if (colour) m.colorSpace = T.SRGBColorSpace
     if (repeat) m.wrapS = m.wrapT = T.RepeatWrapping
@@ -97,10 +97,10 @@ export function seasideMaterials(group, software) {
     canvas: new T.MeshLambertMaterial({ ...shared, emissive: 0x43240b }),
     enamel: new T.MeshBasicMaterial({ ...shared }),
     trim: new T.MeshLambertMaterial({ ...shared }),
-    bark: new T.MeshLambertMaterial({ ...shared, map: map('bark') }),
+    bark: new T.MeshLambertMaterial({ ...shared, map: map(bark) }),
     roof: new T.MeshLambertMaterial({ ...shared, map: map('roof') }),
     walls: new T.MeshLambertMaterial({ ...shared, map: map('villaggio', true, false), alphaTest: 0.39 }),
-    leaf: leafEdges(new T.MeshBasicMaterial({ ...shared, map: foliage, alphaTest: 0.36 })),
+    leaf: leafEdges(new T.MeshBasicMaterial({ ...shared, map: foliage, alphaTest: 0.5 })),
     isletLeaf: new T.MeshLambertMaterial({
       ...shared,
       map: foliage,

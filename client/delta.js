@@ -115,7 +115,11 @@ function* campagna(b, track, software) {
           const crop = sin(x * 0.068 + z * 0.012) + cos(z * 0.102)
           const colour =
             bank(x, z) < 10 ? 0xdfbf8c : crop > 0.45 ? 0xe8dfc0 : crop < -0.57 ? 0x92ad76 : 0xb8c693
-          row.push([x, y, z, x / 19, z / 19, y ? 0.93 + 0.12 * sin(x * 0.76 + z * 0.44) : 0, colour])
+          // Broken bands of darker scrub follow folds on the upper hills.
+          const fold = sin(x * 0.053 + 0.115 * y) + cos(z * 0.046 + 0.63 * sin(x * 0.11))
+          const scrub = clamp((y - 27) / 31) * clamp(0.48 + 0.52 * fold)
+          const value = 0.93 + 0.12 * sin(x * 0.76 + z * 0.44) - 0.48 * scrub
+          row.push([x, y, z, x / 19, z / 19, y ? value : 0, scrub > 0.65 ? 0x778358 : colour])
         }
         rows.push(row)
       }
@@ -533,6 +537,60 @@ function* settlements(b, track, land, software) {
   return blocks
 }
 
+// Carry the bark grain through each fork. Project the previous ring's
+// first radius onto the next cross section to avoid twisting at bends.
+// Shared rings also let the batch smooth normals through the elbow.
+function limb(b, path, widths, sides, tint) {
+  const axis = new T.Vector3()
+  const across = new T.Vector3(1, 0, 0)
+  const around = new T.Vector3()
+  const points = []
+  const radii = []
+  // Round just the two exposed elbows. Preserve the attachment at both ends.
+  for (let i = 0; i < path.length; i++) {
+    const point = new T.Vector3(...path[i])
+    if (sides === 5 && i && i + 1 < path.length) {
+      for (const j of [i - 1, i + 1]) {
+        points.push(point.clone().lerp(new T.Vector3(...path[j]), 0.21))
+        radii.push(mix(widths[i], widths[j], 0.21))
+      }
+    } else {
+      points.push(point)
+      radii.push(widths[i])
+    }
+  }
+  const rows = []
+  let v = 0
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]
+    const prev = points[i - 1] || p
+    const next = points[i + 1] || p
+    axis.subVectors(next, prev).normalize()
+    if (i === 0 && abs(axis.x) > 0.9) across.set(0, 0, 1)
+    across.projectOnPlane(axis).normalize()
+    around.crossVectors(axis, across)
+    v += p.distanceTo(prev) / 2.6
+    const row = []
+    for (let j = 0; j <= sides; j++) {
+      const u = j / sides
+      const a = u * 2 * PI
+      const width = radii[i] * (1 + 0.07 * sin(3 * a + i * 0.5))
+      const x = width * cos(a),
+        z = width * sin(a)
+      row.push([
+        p.x + x * across.x + z * around.x,
+        p.y + x * across.y + z * around.y,
+        p.z + x * across.z + z * around.z,
+        u,
+        v,
+        i === 0 ? 0.51 : 0.88
+      ])
+    }
+    rows.push(row)
+  }
+  b.sheet(rows, tint, 'bark')
+}
+
 function* groves(b, track, land, blocks, software) {
   const { ground, inspect } = land
   const { foliage, bush, cypress } = nursery(b, track, 91961)
@@ -578,8 +636,7 @@ function* groves(b, track, land, blocks, software) {
       f(0.37, h * 0.53, 0.46),
       f(0.84, h * 0.79, 0.7)
     ]
-    for (let i = 0; i < 4; i++)
-      b.beam(stem[i], stem[i + 1], 0.49 - i * 0.09, 0.41 - i * 0.09, 0xd5b995, 8, 'bark')
+    limb(b, stem, [0.57, 0.4, 0.33, 0.232, 0.112], 8, 0xf6f3f0)
     for (let j = 0; j < (avenue ? 6 : 9); j++) {
       const a = 2.4 * j
       const r = radius * (0.47 + shape() * 0.42)
@@ -590,16 +647,14 @@ function* groves(b, track, land, blocks, software) {
       // Resolve the separate lobes of the crown on the road instead
       // of stamping one solid shadow for the whole umbrella.
       if (!avenue && j % 2 === 0) cast(null, top, s, radius * 0.49, 1)
-      const paint = 0xb59a7e
+      const paint = 0xd6ccbd
       const fork = stem[2 + (j % 2)]
       const knee = f(
         0.42 + r * 0.17 * cos(t + 0.65),
         y * (0.73 + 0.051 * sin(a + s)),
         0.38 + r * 0.22 * sin(t + 0.65)
       )
-      b.beam(fork, knee, 0.204, 0.151, paint, 5, 'bark')
-      b.beam(knee, elbow, 0.151, 0.102, paint, 5, 'bark')
-      b.beam(elbow, top, 0.105, 0.044, paint, 5, 'bark')
+      limb(b, [fork, knee, elbow, top], [0.204, 0.151, 0.102, 0.044], 5, paint)
       const shade = 0.75 + 0.21 * cos(a)
       spray([top[0], top[1] - 0.096 * h, top[2]], radius * 0.59, h * 0.266, 0, 3, shade)
       if (avenue) continue
@@ -685,8 +740,15 @@ function* groves(b, track, land, blocks, software) {
         const p = track.sample(s + field() * 5, side * (13.4 + field() * (7 + 3 * f)))
         if (inspect(p.x, p.z).d < 3) continue
         const root = [p.x, ground(p.x, p.z) - 0.15, p.z]
-        appia.foliage(root, 1.3 + field(), 1.1 + field() * 1.34, j === 0 ? 2 : j % 2 ? 6 : 11,
-          2, 0.36 + field() * 0.38, MID)
+        appia.foliage(
+          root,
+          1.3 + field(),
+          1.1 + field() * 1.34,
+          j === 0 ? 2 : j % 2 ? 6 : 11,
+          2,
+          0.36 + field() * 0.38,
+          MID
+        )
       }
       yield
     }
@@ -838,7 +900,7 @@ export function addDelta(group, track, software) {
 }
 
 export function* addDeltaSteps(group, track, software) {
-  const materials = seasideMaterials(group, software)
+  const materials = seasideMaterials(group, software, '/spire/redwood.webp')
   // Geometry-only bakes run without a DOM or a network loader.
   const browser = typeof document !== 'undefined'
   materials.roman = browser ? romanFabric() : materials.canvas

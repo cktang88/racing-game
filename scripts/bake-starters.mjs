@@ -25,7 +25,7 @@ try {
     if (id === 'caldera') paths.push('/caldera.webp', '/light/caldera-sky.webp')
     paths.push('/road/' + id + '-wear.webp', streetPaintPath(id))
     if (id === 'lido') {
-      paths.push(streetPaintPath('delta'), '/road/vale-wear.webp', '/road/delta-wear.webp')
+      paths.push('/spire/redwood.webp', streetPaintPath('delta'), '/road/vale-wear.webp', '/road/delta-wear.webp')
       for (const folder of ['vale', 'rome'])
         for (const file of await readdir('public/' + folder))
           if (file.endsWith('.webp')) paths.push('/' + folder + '/' + file)

@@ -333,7 +333,8 @@ export function* addLandmarkSteps(group, track, software) {
           ...common,
           map: group.getObjectByName('Spire · subalpine firs')?.material.map || map('spire/firs'),
           alphaTest: 0.28
-        })
+        }),
+        false
       ),
       surf: { map: { offset: {} } },
       shade: new T.MeshBasicMaterial({

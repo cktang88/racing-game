@@ -1,3 +1,4 @@
+import { leafLight, leafTint } from './leaf-edges.js'
 import {
   AdditiveBlending,
   BackSide,
@@ -382,6 +383,14 @@ export async function createGPU(canvas) {
     if (mat?.leafEdges && !mat.opacityNode) {
       const face = positionView.dFdx().cross(positionView.dFdy()).normalize()
       mat.opacityNode = smoothstep(0.13, 0.51, face.dot(positionViewDirection).abs())
+      if (mat.grove) {
+        const sunRay = cameraViewMatrix.mul(vec4(...leafLight, 0)).xyz
+        const glow = smoothstep(0.52, 1, positionViewDirection.negate().dot(sunRay))
+        const tips = smoothstep(0.32, 0.86, uv().y.mul(4).fract())
+        const thin = uv().x.min(uv().y).greaterThanEqual(0.75).select(0.22, 1)
+        const scatter = vec3(...leafTint).mul(glow).mul(tips).mul(thin)
+        mat.colorNode = materialColor.mul(vec4(scatter.add(1), 1))
+      }
     }
     if (mat?.name === 'Telegraph wire' && !mat.opacityNode) {
       // The integrated tent matches the WebGL fragment in overhead.js.

@@ -210,7 +210,7 @@ export function* valeGround(group, track, software) {
   trees.setIndex(indices)
   const grove = new T.Mesh(
     trees,
-    leafEdges(new T.MeshBasicMaterial({ map: leaves, vertexColors: true, alphaTest: 0.42, side: T.DoubleSide }))
+    leafEdges(new T.MeshBasicMaterial({ map: leaves, vertexColors: true, alphaTest: 0.5, side: T.DoubleSide }))
   )
   grove.name = 'Bellfort · oak groves'
   group.add(grove)

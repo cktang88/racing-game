@@ -69,7 +69,7 @@ export function villageBatch(group, software) {
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -2
       }),
-      leaf: leafEdges(new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.44 })),
+      leaf: leafEdges(new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.5 })),
       ashlar: stone('ashlar', 'ashlar-normal'),
       masonry: stone('rubble', 'rubble-normal'),
       glass: new T.MeshStandardMaterial({
@@ -674,19 +674,23 @@ function* orchard(b, track, software, shade, houses) {
       // the crown, leaving daylight between uneven fruiting branches.
       const lean = (rng() - 0.5) * 2.15
       const age = 0.89 + 0.18 * sin(s * 1.8)
-      const fork = f(lean, h * (0.05 + 0.054 * sin(s)), 0.43 * cos(s))
+      // Older trees have a low spreading scaffold. Others carry one
+      // raised leader, with a lateral limb starting below the fork.
+      const twist = sin(2.73 * s)
+      const fork = f(lean, h * (0.055 + 0.091 * sin(s)), 0.43 * cos(s))
       const knee = f(lean * 0.35, -1.05, 0.4 * sin(s))
       const bark = sin(s) > 0 ? 0xd2be95 : 0xae9977
       b.beam(f(0, -3.5), knee, 0.28, 0.18, bark, 6, 'bark')
       b.beam(knee, fork, 0.19, 0.135, bark, 6, 'bark')
       for (const side of [-1, 1]) {
-        const spread = h * (0.21 + 0.078 * sin(side + s))
+        const spread = h * (0.21 + 0.078 * sin(side + s) + 0.069 * side * twist)
         const rise = h * age * (0.19 + rng() * 0.21)
         const z = (rng() - 0.5) * 2.45
         const crook = sin(side * 2.3 + s)
         const elbow = f(lean + side * spread * (0.52 + 0.21 * crook), rise * (0.53 - 0.23 * crook), z * 0.55)
         const tip = f(lean + side * spread, rise, z)
-        b.beam(fork, elbow, 0.115, 0.079, bark, 5, 'bark')
+        const start = side * twist > 0.36 ? fork.map((v, k) => v + (knee[k] - v) * 0.57) : fork
+        b.beam(start, elbow, 0.115, 0.079, bark, 5, 'bark')
         b.beam(elbow, tip, 0.08, 0.022, bark, 4, 'bark', MID)
         foliage(elbow, h * 0.31, h * 0.44, variety, 2, 0.87 + 0.13 * side)
         // Low lateral branches hang out over the alley between rows.
@@ -694,7 +698,7 @@ function* orchard(b, track, software, shade, houses) {
         b.beam(elbow, spur, 0.06, 0.016, bark, 3, 'bark', MID)
         sprays.foliage(spur, h * 0.21, h * 0.25, 4, 2, 0.77, MID)
       }
-      const top = f(lean * 1.4, h * age * 0.36, 0.67 * sin(s))
+      const top = f(lean + twist * 0.72, h * age * (0.36 + 0.085 * twist), 0.67 * sin(s))
       b.beam(fork, top, 0.098, 0.028, bark, 4, 'bark')
       foliage(top, h * 0.31, h * age * 0.38, variety, 3, 1.04)
       // A shaded tussock hides the change in slope at the root flare.
