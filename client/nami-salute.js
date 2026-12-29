@@ -11,7 +11,7 @@ function cradles(track, visit) {
     for (const side of [-1, 1]) {
       const p = track.sample(s, side * 13.97)
       const rear = side === (i % 2 ? -1 : 1)
-      visit(p, side, hibanaBeats[i] + (rear ? 0.063 : 0))
+      visit(p, side, hibanaBeats[i] + (rear ? 0.063 : 0), i)
     }
   }
 }
@@ -32,32 +32,38 @@ export function saluteBrackets(b, track) {
 export function bridgeSalute(track, glow, streak, spill) {
   const random = seeded(17411)
   const racks = []
-  cradles(track, (p, side, start) => {
+  cradles(track, (p, side, start, row) => {
     const c = cos(p.heading), s = sin(p.heading)
+    // Silver crowns lift above low copper fans, then open together
+    // at the far tower. Reverse the firing order across alternate rows.
+    const crown = row % 2 === 1
+    const width = crown ? 0.64 : 0.96 + row * 0.045
+    const rise = crown ? 1.17 : 0.94 + row * 0.019
     const comets = Array.from({ length: 9 }, (_, i) => {
-      const u = i / 8
-      const across = side * (2.7 + 16.9 * u)
-      const forward = (random() - 0.5) * 5.1
+      const u = (i + 0.31 * (random() - 0.5)) / 8
+      const across = side * (2.7 + 16.9 * u * width)
+      const forward = (random() - 0.5) * 6.2
       return {
         vx: c * across + s * forward,
-        vy: 20.1 + random() * 0.91 - 7.4 * u * u,
+        vy: rise * (19.6 + random() * 1.65 - 7.4 * u * u),
         vz: s * across - c * forward,
-        lag: u * 0.12 + random() * 0.018,
+        lag: Math.max(0, (crown ? 1 - u : u) * 0.15 + random() * 0.018),
         phase: random() * 6.28
       }
     })
-    racks.push({ x: p.x, y: p.y + 1.26, z: p.z, start, comets })
+    racks.push({ x: p.x, y: p.y + 1.26, z: p.z, start, comets, crown })
   })
   return (age, lite) => {
-    for (const { x, y, z, start, comets } of racks) {
+    for (const { x, y, z, start, comets, crown } of racks) {
       const elapsed = age - start
-      if (elapsed < 0 || elapsed > 1.84) continue
+      if (elapsed < 0 || elapsed > 1.88) continue
+      const green = crown ? 1.31 : 0.9, blue = crown ? 3.17 : 0.79
       if (elapsed < 0.75) {
         const flash = Math.exp(-elapsed * 6)
         glow(x, y, z, 2.3, 6 * flash, 3.2 * flash, 0.93 * flash)
         glow(x, y, z, 9.3, 1.75 * flash, 0.55 * flash, 0.14 * flash)
         const f = min(1, elapsed * 8, (0.75 - elapsed) * 3)
-        spill(x, y + 5 * f, z, 1, 0.38, 0.092, 10, 3.7 * f)
+        spill(x, y + 5 * f, z, 1, 0.44 * green, 0.17 * blue, 10, 3.7 * f)
       }
       for (let i = 0; i < comets.length; i += lite ? 2 : 1) {
         const { vx, vy, vz, lag, phase } = comets[i]
@@ -69,8 +75,8 @@ export function bridgeSalute(track, glow, streak, spill) {
         // back towards the shoe to taper the trail to a warm copper tail.
         let u = t / (1 + 0.47 * t)
         let X = x + vx * u, Y = y + vy * u - 3.96 * t * t, Z = z + vz * u
-        glow(X, Y, Z, 0.7, 6.3 * f, 4.12 * f, 1.79 * f)
-        glow(X, Y, Z, 3.2, 0.82 * f, 0.41 * f, 0.1 * f)
+        glow(X, Y, Z, 0.7, 6.3 * f, 4.12 * f * green, 1.79 * f * blue)
+        glow(X, Y, Z, 3.2, 0.82 * f, 0.41 * f * green, 0.19 * f * blue)
         for (let j = 1; j <= 3; j++) {
           const a = max(0, t - j * 0.28)
           u = a / (1 + 0.47 * a)
@@ -79,17 +85,27 @@ export function bridgeSalute(track, glow, streak, spill) {
           streak(
             (X + A) / 2, (Y + B) / 2, (Z + C) / 2,
             (X - A) * 1.92, (Y - B) * 1.92, (Z - C) * 1.92, 0.41 - 0.061 * j,
-            3.82 * k, (2.02 - j * 0.45) * k, 0.35 * k / j
+            3.82 * k, (2.02 - j * 0.45) * k * green, 0.53 * k * blue / j
           )
-          if (j < 3) {
-            const drift = phase + a * 15
-            glow(A + 0.24 * sin(drift), B - j * 0.24, C + 0.26 * cos(drift), 0.43, 2 * k, 0.66 * k, 0.12 * k)
-            if (!lite) glow(A, B, C, 2.76 + t * j, 0.22 * k, 0.068 * k, 0.018 * k)
-          }
+          if (!lite && j < 3) glow(A, B, C, 3.7 + t * j, 0.17 * k, 0.068 * k, 0.031 * k * blue)
           if (!a) break
           X = A
           Y = B
           Z = C
+        }
+        // Each fleck leaves its parent comet once, then cools and falls
+        // independently instead of sliding up the luminous arc with it.
+        for (let j = 0; j < 10; j += lite ? 2 : 1) {
+          const release = j * 0.134 + phase * 0.018
+          const fall = t - release
+          if (fall < 0 || fall > 0.7) continue
+          const a = release / (1 + 0.47 * release)
+          const k = power * (1 - fall / 0.7)
+          const angle = phase + j * 7.7
+          X = x + vx * a + fall * (vx * 0.14 + 2.31 * sin(angle))
+          Y = y + vy * a - 3.96 * release * release + fall * (1.1 + 1.8 * sin(angle * 2) - 4.9 * fall)
+          Z = z + vz * a + fall * 1.62 * cos(angle)
+          glow(X, Y, Z, 0.46, 3.45 * k, 1.48 * k, 0.27 * blue * k)
         }
       }
     }
