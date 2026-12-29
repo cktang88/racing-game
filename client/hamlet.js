@@ -1,3 +1,4 @@
+import { mill } from './vale-mill.js'
 import { abbey } from './abbey.js'
 import { gardens, wallVine } from './vale-gardens.js'
 import { finishBuild } from './build-steps.js'
@@ -155,6 +156,9 @@ function opening(b, f, x, y, z, r, h, ground, lit, bay) {
   ]
   const top = (width, depth, light) =>
     Array.from({ length: 11 }, (_, i) => lintel(1 - i / 5, width, depth, light))
+  // Carry the square frame back into a curved wall at the mill.
+  if (bay?.backset)
+    b.sheet([top(r + 0.155, 0, 0.76), top(r + 0.155, -bay.backset, 0.34)], frameColour)
   b.sheet(
     [top(r, 0.005, 0.26), top(r, 0.14, 0.6), top(r + 0.13, 0.16, 0.95), top(r + 0.155, 0, 0.47)],
     frameColour,
@@ -203,6 +207,8 @@ function opening(b, f, x, y, z, r, h, ground, lit, bay) {
   for (const d of [-1, 1]) {
     const u = x + d * (r + 0.065)
     const jamb = (a, depth, l) => [y, y + h].map(v => [...f(x + d * a, v, z + depth), a, v, l])
+    if (bay?.backset)
+      b.sheet([jamb(r + 0.155, 0, 0.67), jamb(r + 0.155, -bay.backset, 0.32)], frameColour)
     b.sheet(
       [jamb(r, 0.002, 0.34), jamb(r, 0.14, 0.66), jamb(r + 0.13, 0.16, 0.94), jamb(r + 0.155, 0, 0.64)],
       frameColour,
@@ -637,53 +643,6 @@ function house(b, p, side, random, farm, shop) {
   }
 }
 
-function mill(b, p) {
-  const yaw = p.heading + PI * 0.24
-  const f = frame([p.x, p.y, p.z], yaw)
-  b.beam(f(0, -10), f(0, 13.8), 4.9, 4.22, 0xffe6c5, 36, 'ashlar')
-  b.beam(f(0, 13.4), f(0, 14.1), 4.55, 4.55, timber, 36)
-  b.beam(f(0, 14), f(0, 19.3), 4.92, 0.24, 0x946144, 36, 'bark')
-  b.beam(f(0, 19.3), f(0, 20.4), 0.24, 0.04, iron)
-  for (let i = 0; i < 12; i++) {
-    const a = yaw + (tau * i) / 12,
-      g = frame([p.x, p.y, p.z], a)
-    b.box(g(0, 13.8, 4.31), 0.24, 0.66, 0.5, oak, a)
-    if (i % 2 === 0) opening(b, g, 0, 7, 4.46, 0.42, 1.36, false, false)
-  }
-  opening(b, f, 0, -1.7, 4.78, 1.13, 4, true, false, { style: 'door', depth: 0.04, yaw })
-  b.beam(f(0, 13.8, 3.8), f(0, 13.8, 6.19), 0.44, 0.39, timber, 12)
-  const origin = f(0, 13.8, 6.1)
-  b.rig(
-    'Lautrec sails',
-    'canvas',
-    m => {
-      for (let i = 0; i < 4; i++) {
-        const g = frame([0, 0, 0], (i * PI) / 2)
-        const hub = (x, y, z = 0) => {
-          const [u, w, v] = g(x, z, y)
-          return [u, v, w]
-        }
-        m.beam(hub(0, 0), hub(0, 11), 0.19, 0.098, timber, 8)
-        for (const d of [-1, 1]) m.beam(hub(1.16 * d, 2), hub(1.16 * d, 10.94), 0.06, 0.053, oak)
-        for (let j = 0; j <= 15; j++) {
-          const y = 2 + j * 0.59
-          m.beam(hub(-1.2, y), hub(1.2, y), 0.052, 0.05, timber, 4)
-        }
-        m.face(
-          [hub(0.02, 2.4, -0.17), hub(1.19, 2.4, -0.05), hub(1.19, 10.82, -0.05), hub(0.02, 10.82, -0.17)],
-          ivory
-        )
-      }
-      m.beam([0, 0, -0.6], [0, 0, 0.55], 0.68, 0.57, iron, 18)
-    },
-    (mesh, t) => {
-      mesh.position.fromArray(origin)
-      mesh.rotation.set(0, -yaw, t * 0.49, 'YXZ')
-    },
-    520
-  )
-}
-
 // Shade the actual ground vertices under buildings and tree crowns. A
 // falloff in the local grid follows steep grades without floating decals.
 function contactPainter(group) {
@@ -821,7 +780,7 @@ function* orchard(b, track, software, shade, houses) {
 }
 
 function* farmyard(b, track, random, shade) {
-  mill(b, track.sample(2290, 26))
+  mill(b, track.sample(2290, 26), opening)
   shade(track.sample(2290, 26), 11, 0.88)
   // Small staggered sheaves follow the grade, leaving cart crossings open.
   for (const [start, side] of [
