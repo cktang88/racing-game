@@ -41,7 +41,7 @@ test('the market and aqueduct crests reach the chase lens on narrow phones and a
   }
 })
 
-test('the offshore swell stays beyond the rail and breaks over the stone in three draws', () => {
+test('the offshore swell stays beyond the rail and its impact throws low spray over it', () => {
   const group = new T.Group()
   const draw = lidoBreakers(group, track, false)
   const [body, spray, mist] = group.children
@@ -55,7 +55,8 @@ test('the offshore swell stays beyond the rail and breaks over the stone in thre
     camera.position.copy(track.sample(start + 40))
     camera.lookAt(wall.x, wall.y, wall.z)
     const samples = Array.from({ length: 33 }, (_, i) => track.sample(site + 2 * i - 32))
-    function checkClearance() {
+    let airborne = 0
+    function checkClearance(sprayAge) {
       if (!Number.isFinite(point.x + point.y + point.z)) assert.fail('invalid position')
       let nearest = Infinity,
         height
@@ -66,7 +67,12 @@ test('the offshore swell stays beyond the rail and breaks over the stone in thre
           height = p.y
         }
       }
-      if (nearest < 9.8 ** 2) assert.fail('surf reached the rail')
+      if (nearest < 9.8 ** 2) {
+        assert.ok(sprayAge > 0.72 && sprayAge < 3.34, 'only the impact spray crosses the rail')
+        assert.ok(nearest > 5 ** 2, 'keep the centre line clear of the splash')
+        assert.ok(point.y - height <= 2, 'fine spray should stay below eye level')
+        if (nearest < 8.5 ** 2) airborne++
+      }
       return point.y - height
     }
     const render = (t, scale = 1) => draw(kind, site, side, t, camera, scale)
@@ -83,12 +89,13 @@ test('the offshore swell stays beyond the rail and breaks over the stone in thre
         assert.ok(m.count <= m.instanceMatrix.count)
         for (let i = 0; i < m.count; i++) {
           point.fromArray(m.instanceMatrix.array, 16 * i + 12)
-          checkClearance()
+          checkClearance(t)
         }
       }
       render(t, 0.7)
       assert.ok(body.geometry.drawRange.count / 3 + triangles(spray) + triangles(mist) < 4050)
     }
+    assert.ok(airborne > 80, 'the rail must break the crest into a spray fan')
     render(4.21)
     let top = 0,
       paving = 0

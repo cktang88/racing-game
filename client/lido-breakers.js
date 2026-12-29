@@ -287,6 +287,7 @@ export function* lidoBreakerSteps(group, track, software) {
   const seeds = Array.from({ length: software ? 320 : 656 }, () => [rng(), rng(), rng(), rng(), rng()])
   const veilStride = software ? 2 : 3
   const veilCount = Math.ceil(seeds.length / veilStride)
+  const bursts = software ? 117 : 246
   const pose = new T.Object3D(),
     tint = new T.Color()
   const up = new T.Vector3(0, 1, 0),
@@ -305,7 +306,7 @@ export function* lidoBreakerSteps(group, track, software) {
     'spindrift',
     new T.OctahedronGeometry(1),
     new T.MeshBasicMaterial(),
-    seeds.length - veilCount
+    seeds.length - veilCount + (bursts * 2) / 3
   )
   const veil = batch(
     'whitecaps',
@@ -316,7 +317,7 @@ export function* lidoBreakerSteps(group, track, software) {
       opacity: 0.55,
       depthWrite: false
     }),
-    veilCount
+    veilCount + bursts / 3
   )
   veil.mesh.renderOrder = 3
   const wash = railWater(group, steps, sites, foam, normal)
@@ -324,6 +325,48 @@ export function* lidoBreakerSteps(group, track, software) {
   const look = new T.Vector3(),
     right = new T.Vector3(),
     toSite = new T.Vector3()
+  function write(puff, light) {
+    const m = puff ? veil.mesh : spray.mesh
+    pose.updateMatrix()
+    m.setMatrixAt(m.count, pose.matrix)
+    m.setColorAt(m.count++, tint.setHex(0xe0f8ff).multiplyScalar(light))
+  }
+  // When a parcel hits the rail it breaks into a fan of droplets.
+  // Small droplets lose horizontal speed to drag. Vertical velocity
+  // reverses under gravity. Reuse the offshore spray and mist draws.
+  function impacts(line, camera, age, stride) {
+    if (age < 0.72 || age > 3.34) return
+    for (let i = 0; i < bursts / stride; i++) {
+      const [a, b, d, e, f] = seeds[i]
+      const { p, s, c, side, jet } = line[Math.round(a * steps)]
+      const t = age - jet.launch - jet.time - 0.89 * b
+      if (t <= 0 || !jet.wet) continue
+      const lift = (1.35 + 3.18 * d) * (1 - 0.53 * b)
+      const h = 0.84 + t * (lift - 4.905 * t)
+      if (h < 0.095) continue
+      const vx = -side * (e < 0.19 ? -2.3 : 2.23 + 4.56 * e)
+      const vz = (f - 0.42) * 4.3
+      const drag = exp(-1.45 * t)
+      const x = -side * 7.03 + (vx * (1 - drag)) / 1.45
+      const z = vz * t
+      const pulse = jet.wet * min(1, t * 17, h * 3) * (1 - 0.42 * b)
+      pose.position.set(p.x + c * x + s * z, p.y + h + p.pitch * z, p.z + s * x - c * z)
+      velocity.set(c * vx * drag + s * vz, lift - 9.81 * t, s * vx * drag - c * vz)
+      const puff = i % 3 === 0
+      if (puff) {
+        const r = (0.89 + 1.06 * d) * pulse
+        pose.quaternion.copy(camera.quaternion)
+        pose.rotateZ(Math.atan2(-velocity.dot(right), velocity.y))
+        pose.scale.set(0.75 * r, 1.37 * r, 1)
+      } else {
+        const r = (0.012 + 0.029 * f) * pulse
+        const len = r * (1.6 + 0.49 * velocity.length())
+        pose.quaternion.setFromUnitVectors(up, velocity.normalize())
+        pose.scale.set(r, len, r)
+      }
+      write(puff, 1 + 1.12 * e)
+    }
+  }
   return (kind, station, side, age, camera, scale) => {
     body.mesh.visible = false
     wash.mesh.visible = false
@@ -381,11 +424,9 @@ export function* lidoBreakerSteps(group, track, software) {
         const r = (0.034 + 0.064 * e) * fade
         pose.scale.set(r, r * (1.06 + 0.27 * length), r)
       }
-      const m = puff ? veil.mesh : spray.mesh
-      pose.updateMatrix()
-      m.setMatrixAt(m.count, pose.matrix)
-      m.setColorAt(m.count++, tint.setHex(0xe0f8ff).multiplyScalar(0.95 + f * 1.17))
+      write(puff, 0.95 + f * 1.17)
     }
+    impacts(site.line, camera, age, stride)
     for (const { mesh, upload } of batches) {
       if (!mesh.count) continue
       mesh.visible = true
