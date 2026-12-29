@@ -318,7 +318,7 @@ function* causeways(b, track) {
 // Ostia's insulae have shallow relieving arches over deep windows.
 // Build each recess into the wall so the returning jamb
 // remains visible from the steep angle of the chase camera.
-function insulaWall(b, f, w, d, levels, stucco, side, detailed, style) {
+function insulaWall(b, f, w, d, levels, stucco, side, detailed, style, balcony) {
   const bays = floor(w * 0.58 + style() * 0.95)
   const pitch = (2 * w) / bays
   const wood = [0x734533, 0x87482e, 0x674838, 0x774022][floor(style() * 4)]
@@ -338,7 +338,7 @@ function insulaWall(b, f, w, d, levels, stucco, side, detailed, style) {
   for (let k = 0; k < levels.length - 1; k++) {
     const y = levels[k],
       top = levels[k + 1]
-    const sill = y + (k ? 1.06 : 0.21)
+    const sill = y + (k && !(balcony && k === 1) ? 1.06 : 0.21)
     const head = top - (k ? 1.02 : 0.78)
     const r = k ? 0.46 + style() * 0.28 : pitch * 0.32
     const tone = k ? stucco : 0xf9bc87
@@ -415,6 +415,50 @@ function insulaWall(b, f, w, d, levels, stucco, side, detailed, style) {
   }
 }
 
+// The shop colonnade can carry a first-floor gallery instead of a
+// pitched roof. Timber balusters sit behind the projecting fascia.
+function gallery(b, f, yaw, w, d) {
+  const front = d + 3.3
+  const timber = 0x77432a
+  b.box(f(0, 3.45, d + 1.8), 2 * w + 0.97, 0.53, 3.67, 0xddae85, yaw, 'ashlar')
+  function rail(x1, z1, x2, z2, n) {
+    b.beam(f(x1, 4.91, z1), f(x2, 4.91, z2), 0.11, 0.11, timber, 5, 'trim', MID)
+    // The long rail already supplies the corner posts.
+    const posts = z1 === z2 ? n + 1 : n
+    for (let i = 0; i < posts; i++) {
+      const x = mix(x1, x2, i / n)
+      const z = mix(z1, z2, i / n)
+      const r = i % 4 ? 0.048 : 0.113
+      b.beam(f(x, 3.67, z), f(x, 4.91, z), r, r, timber, 4, 'trim', MID)
+    }
+  }
+  rail(-w, front, w, front, 24)
+  for (const side of [-1, 1]) rail(w * side, d, w * side, front, 6)
+}
+
+function shopShade(b, f, x, z, w, fabric, style) {
+  const reach = 0.49 + style() * 1.05
+  const height = 2.84 - reach * 0.26
+  const stripe = style() < 0.53
+  const coords = (i, h, d, light) => [...f(x + (i * w) / 4, h, z + d), 0, 0, light]
+  const cloth = []
+  for (let i = -4; i <= 4; i++) {
+    const sag = 1 - (i / 4) ** 2
+    const k = stripe && i % 2 ? 0.58 : 1
+    cloth.push([
+      coords(i, 3.16, 0.26, 0.51 * k),
+      coords(i, (3.16 + height) / 2 - 0.12 * sag, (reach + 0.26) / 2, 0.78 * k),
+      coords(i, height, reach, k),
+      coords(i, height - 0.17 - 0.07 * (i % 2 === 0), reach + 0.02, 0.46 * k)
+    ])
+  }
+  b.sheet(cloth, fabric, 'canvas')
+  for (const sign of [-1, 1]) {
+    const p = x + sign * w
+    b.beam(f(p, 3.16, z + 0.22), f(p, height, z + reach), 0.053, 0.043, 0x6a472d, 4, 'trim', MID)
+  }
+}
+
 // Limewashed insulae and courtyard farms. The street-facing shop bay
 // sits behind a tiled loggia; the roof ridges run along the street.
 function villa(b, center, yaw, rng, floors, detailed) {
@@ -431,6 +475,7 @@ function villa(b, center, yaw, rng, floors, detailed) {
   const roofHeight = 1.41 + style() * 1.34
   const ridge = w - 3.7 * style()
   const terrace = profile > 0.69
+  const balcony = detailed && floors > 1 && (profile * 4) % 1 < 0.51
   const stucco = [0xffd49f, 0xf5e3b8, 0xe29969, 0xebc78c, 0xffedae][floor(5 * rng())]
   const roof = rng() > 0.5 ? 0xfba791 : 0xffe5be
   box(f(0, -4), 2 * w, 8, 2 * d, stucco, yaw, 'masonry')
@@ -469,7 +514,7 @@ function villa(b, center, yaw, rng, floors, detailed) {
       0.63,
       0.97
     )
-    insulaWall(b, f, w, d, levels, stucco, side, detailed && side === 1, style)
+    insulaWall(b, f, w, d, levels, stucco, side, detailed && side === 1, style, balcony && side === 1)
   }
   // A stair head and a shaded roof terrace break up the silhouette of
   // taller insulae. The set-back room also reads from the valley below.
@@ -522,7 +567,7 @@ function villa(b, center, yaw, rng, floors, detailed) {
     box(f(x, h - 0.25, 0), 0.55, 0.14, d * 2 + 0.74, brick, yaw, 'trim', MID)
     for (const z of [-d + 0.22, d - 0.22]) box(f(x, h * 0.5, z), 0.51, h, 0.59, 0xe6b480, yaw, 'ashlar', MID)
   }
-  if (floors > 1)
+  if (floors > 1 && !balcony)
     relief(
       b,
       [f(-w, 3.78, d + 0.12), f(w, 3.78, d + 0.12), f(w, 4.28, d + 0.12), f(-w, 4.28, d + 0.12)],
@@ -539,17 +584,19 @@ function villa(b, center, yaw, rng, floors, detailed) {
   }
   box(f(0, 3.08, front), 2 * w + 0.62, 0.31, 0.6, brick, yaw)
   box(f(0, -1.94, d + 1.81), 2 * w + 1, 4.08, 4.21, marble, yaw, 'ashlar')
-  face(
-    [
-      f(-w - 0.62, 3.11, front + 0.48),
-      f(w + 0.62, 3.11, front + 0.48),
-      f(w + 0.62, 3.81, d),
-      f(-w - 0.62, 3.81, d)
-    ],
-    roof,
-    'roof',
-    [0, 0, w / 2, 0.77]
-  )
+  if (balcony) gallery(b, f, yaw, w, d)
+  else
+    face(
+      [
+        f(-w - 0.62, 3.11, front + 0.48),
+        f(w + 0.62, 3.11, front + 0.48),
+        f(w + 0.62, 3.81, d),
+        f(-w - 0.62, 3.81, d)
+      ],
+      roof,
+      'roof',
+      [0, 0, w / 2, 0.77]
+    )
   // Vines run along the sloping eaves and drape over the end columns.
   // Keep their much finer leaves and flowers in the existing near atlas.
   const plant = randomSource(1 + floor(abs(center[0] * 715 + center[2] * 191)))
@@ -595,18 +642,8 @@ function villa(b, center, yaw, rng, floors, detailed) {
   }
   const fabric = rng() < 0.53 ? wine : 0xb68e31
   for (let i = -2; i <= 2; i++) {
-    const x = i * w * 0.39
-    if (rng() > 0.28)
-      face(
-        [
-          f(x - 1, 2.33, front + 1),
-          f(x + 1, 2.33, front + 1),
-          f(x + 1, 3.19, front + 0.3),
-          f(x - 1, 3.19, front + 0.3)
-        ],
-        fabric,
-        'canvas'
-      )
+    const x = i * w * 0.4
+    if (rng() > 0.28) shopShade(b, f, x, front, w * 0.186, style() < 0.31 ? 0xe4c996 : fabric, style)
     if (rng() < 0.7) {
       for (const [y, r, t] of [
         [0.08, 0.23, 0.38],
