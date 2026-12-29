@@ -17,7 +17,21 @@ test('Bellfort abbey clears the driving corridor and keeps projected light off t
   const ceiling = group.children.filter(m => m.name.includes('· painted '))
   assert.ok(ceiling.length && [...ceiling, ...glass].every(mesh => mesh.castShadow))
   const spill = group.children.filter(m => m.material.blending === T.AdditiveBlending)
-  assert.ok(glass.length && spill.length)
+  const shafts = spill.filter(m => m.name.includes('· shafts '))
+  assert.ok(glass.length && shafts.length && spill.some(m => m.name.includes('· caustic ')))
+  for (const mesh of shafts) {
+    // A hard additive edge or writing depth here would cut through the
+    // view as the camera crosses a shaft on the outside of the bend.
+    assert.ok(!mesh.material.depthWrite && !mesh.material.fog)
+    const { color, uv } = mesh.geometry.attributes
+    assert.ok(color.array.some(channel => channel > 0))
+    for (let i = 0; i < color.count; i++) {
+      const u = uv.getX(i),
+        v = uv.getY(i)
+      if (u === 0 || u === 1 || v === 0 || v === 1)
+        assert.equal(color.getX(i) + color.getY(i) + color.getZ(i), 0)
+    }
+  }
   for (const mesh of [...glass, ...spill]) {
     assert.ok(mesh.geometry.attributes.uv.array.every(value => value >= 0 && value <= 1))
   }

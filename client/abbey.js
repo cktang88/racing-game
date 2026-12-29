@@ -1,6 +1,7 @@
 import { at, tau, frame } from './lido-batch.js'
 import { bellFrame } from './abbey-bells.js'
 import { abbeyGate } from './course-cues.js'
+import { LIDO_SUN } from './daylight.js'
 
 const stone = 0xdbc5a5,
   limestone = 0xffecc6,
@@ -155,6 +156,38 @@ function blindArcade(b, p, z, seed) {
     b.beam(p(z - 1.62, h, 0.58), p(z + 1.62, h, 0.58), 0.063, 0.063, bronze, 6, 'gilding')
 }
 
+// Light enters high in the sunward lancets. Keep its direction fixed in
+// world space around the bend. Stagger thin layers through the opening
+// so their colours still separate as the driver passes underneath.
+function transmittedLight(track, b, station, bay) {
+  const [sx, sy, sz] = LIDO_SUN
+  const heading = track.sample(station).heading
+  const across = sx * Math.cos(heading) + sz * Math.sin(heading)
+  const reach = (8.1 + 0.58 * Math.cos(bay * 3.23)) / across
+  const opening = 1.32 + 0.03 * Math.max(across - 30, 0)
+  const samples = [0, 0.06, 0.18, 0.43, 0.68, 0.86, 1]
+  for (const layer of [-1, 1]) {
+    const rows = []
+    for (let k = 0; k <= 22; k++) {
+      const u = k / 22
+      const aperture = Math.sin(u * Math.PI) ** 1.6
+      const p = track.sample(station + 0.29 * layer + 0.34 * (u - 0.5), 11.28)
+      const glint = Math.sin(k * 1.72 + bay * 7.2 + layer)
+      const tint = glint > 0.55 ? 0xff856d : glint < -0.4 ? 0x76aaff : 0xffedc6
+      const light = aperture * (0.58 + 0.39 * Math.sin(k * 0.73 + layer + bay))
+      rows.push(
+        samples.map(t => {
+          const distance = t * reach
+          const fade = Math.min(1, t * 11) * (1 - t) ** 0.94
+          const y = 9.23 + 0.09 * layer - (1 - u) * opening + (u - 0.5) * 1.64 * t
+          return [p.x - distance * sx, p.y + y - distance * sy, p.z - distance * sz, u, t, light * fade, tint]
+        })
+      )
+    }
+    b.sheet(rows, 0xffeec6, 'shafts', 123)
+  }
+}
+
 // Follow the turn station by station so the vault clears both shoulders.
 export function* abbey(track, b) {
   const start = abbeyGate,
@@ -172,6 +205,7 @@ export function* abbey(track, b) {
   for (let i = 0; i <= bays; i++) {
     const s = start + span * i
     const next = s + span
+    if (i > 0 && i < bays - 1 && i % 4 !== 3) transmittedLight(track, b, s + 2.5 + 3.5 * (i % 3), i)
     if (i === 0 || i === bays) portal(b, track, s, i ? 1 : -1)
     for (const side of [-1, 1]) {
       const p = (z, y, inset = 0) => at(track, s + z, side * (pier - inset), y)

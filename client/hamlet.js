@@ -76,6 +76,15 @@ export function villageBatch(group, software) {
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -2
       }),
+      shafts: new T.MeshBasicMaterial({
+        ...common,
+        transparent: true,
+        opacity: 0.17,
+        depthWrite: false,
+        forceSinglePass: true,
+        blending: T.AdditiveBlending,
+        fog: false
+      }),
       leaf: leafEdges(new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.5 })),
       ashlar: stone('ashlar', 'ashlar-normal'),
       masonry: stone('rubble', 'rubble-normal'),
