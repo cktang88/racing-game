@@ -182,6 +182,8 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 
 The browser scripts use `/usr/bin/chromium` by default. Set `CHROMIUM` to override it. Set `RACE_URL` for a different local server in the multiplayer test. The WebGPU check starts its own Vite process. Set `AO=1` to exercise its GTAO fallback. Captures go under `artifacts/`.
 
+Compare [before and after frames from all six circuits](docs/photo-review.md) with the [lighting](docs/lighting-photo-study.md) and [road surface](docs/surface-photo-study.md) references.
+
 Read the [adversarial review](docs/validation.md), [driving results](docs/driving-review.md), [mixed-skill racing study](docs/mixed-grid.md), [game and shader references](docs/references.md) and [vehicle design studies](docs/car-references.md).
 
 ## Credits

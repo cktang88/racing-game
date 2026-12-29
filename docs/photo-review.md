@@ -35,7 +35,7 @@ To repeat a strip, run `TRACK=spire OUT=/tmp/spire node scripts/spire-tour.mjs 5
 
 **Costa Lido.** At 1,220 m the cobbles finish in a worn strip beneath the jump. The old hard joint at the beginning of the ramp has softened. The first pass left the far shore pale. After a further adjustment to haze, the shaded cliff faces stand out against the clouds. At 635 m the paving stays visible in shadow under the crosswalk.
 
-**Caldera Run.** The neutral roadway and pale patches at the start of the concrete deck at 1,240 m separate the highway from the surrounding rock. At 640 m, dirt remains warm beside the cyan pad. At 140 m the fixed camera test initially placed the car at road level inside a ramp. For both strips the capture script must account for the same 1.13 m of lift that a driver gets eight metres up the deck.
+**Caldera Run.** The neutral roadway and pale patches at the start of the concrete deck at 1,240 m separate the highway from the surrounding rock. At 640 m, dirt remains warm beside the cyan pad. At 140 m the fixed camera test initially placed the car at road level inside a ramp. Both strips now account for the same 1.13 m of lift that a driver gets eight metres up the deck.
 
 **Nami Crossing.** At 100 m the bridge deck looks less blue while the cables stay bright. A second pass exposed the asphalt under shallow water on the left at 630 m. At 1,430 m two columns of amber light remain visible to the right of the car. Fewer stripes extend across both columns. In the patch at x 520–638, y 201–291, the standard deviation of average brightness per row dropped from 19.2 to 8.3. The spread across all pixels stayed close to the original, dropping from 32 to 30. The reflections retain their local contrast.
 

@@ -2,6 +2,25 @@
 
 Turbolido normally chooses a renderer in [graphics.js](../client/graphics.js). Open `/?gpu=1` on localhost or HTTPS to request WebGPU on a supported adapter. Open `/?gpu=0` to compare the WebGL path. Check `document.body.dataset.renderer` in the developer console to see which renderer actually started. The WebGPU module loads dynamically so WebGL clients avoid its download.
 
+## Visual target
+
+Aim for photorealistic daylight, wet surfaces, vegetation and car finishes while keeping input responsive. Use [real-world photographs and matched chase frames](photo-review.md) to check scale, material response, sky, shadow direction and contact with the ground. Repeat the same camera positions after changes. Check [road wear](surface-photo-study.md) and [lighting](lighting-photo-study.md) on the performance setting as well as maximum quality. Measure draw calls, triangles, texture cost and frame time separately. Keep reference files outside the shipped assets.
+
+## Chase camera render cost
+
+These WebGL counts are in the same order as the three [matched frames per course](photo-review.md). The first run uses `b7c22b2`. Both runs use 800 × 450, one car and the same camera, shadows and post-processing. Run `TRACK=lido node scripts/spire-tour.mjs` for the first row. The console prints distance in metres, draw calls and triangles. The comparisons measure geometry and submission counts. Shader time, frame pacing and battery use depend on the device.
+
+Across the 18 frames, draw calls rose from 2,788 to 2,798 (+0.36%). Triangles fell from 7,746,739 to 7,733,927 (−0.17%).
+
+| Circuit | Draws before | Draws after | Triangles before | Triangles after |
+| --- | --- | --- | --- | --- |
+| Costa Lido | 161 / 195 / 145 | 161 / 196 / 146 | 322,242 / 443,554 / 356,355 | 321,690 / 443,326 / 356,055 |
+| Caldera Run | 170 / 109 / 136 | 170 / 109 / 137 | 393,445 / 346,560 / 397,895 | 393,445 / 346,560 / 398,123 |
+| Nami Crossing | 141 / 132 / 95 | 142 / 133 / 96 | 302,588 / 533,017 / 322,010 | 302,588 / 533,017 / 322,010 |
+| Spire Pass | 130 / 76 / 79 | 132 / 76 / 78 | 440,250 / 429,230 / 401,468 | 440,466 / 427,562 / 399,710 |
+| Via Imperia | 307 / 268 / 193 | 307 / 269 / 193 | 470,571 / 510,074 / 422,166 | 468,619 / 508,460 / 419,568 |
+| Bellfort Vale | 198 / 120 / 133 | 198 / 122 / 133 | 619,108 / 570,042 / 466,164 | 617,644 / 570,288 / 464,796 |
+
 ## Render passes
 
 [webgpu.js](../client/webgpu.js) uses Three.js r188 and its node shading language, TSL. The first frame initializes the directional light's shadow map. The subsequent lighting pipeline uses one geometry pass for HDR colour, depth and a packed RGBA8 buffer with view normals and a reflection weight.

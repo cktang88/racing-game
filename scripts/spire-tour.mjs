@@ -55,6 +55,7 @@ try {
       const { makeProps } = await import('/client/obstacles.js')
       const { collectibleStand } = await import('/client/collectibles.js')
       const { trackFor } = await import('/shared/track.js')
+      const { JUMP } = await import('/shared/surfaces.js')
       const { createRace, DT } = await import('/shared/sim.js')
       const track = trackFor(id)
       const race = createRace([{ id: 'me', model: 'pack', power: 'pack' }], id, 'tour', 0, false)
@@ -129,6 +130,16 @@ try {
       ctx.font = '15px monospace'
       window.shot = i => {
         me.s = stations[i]
+        // Fixed stations skip the simulation step that normally lifts the
+        // wheels onto a ramp. Set the pose before aiming the chase lens.
+        me.lift = me.tilt = 0
+        for (const ramp of track.ramps) {
+          const d = track.gap(ramp.s - me.s)
+          if (d < 0 || d >= JUMP.run || Math.abs(ramp.x - me.x) > (ramp.width ?? JUMP.half)) continue
+          me.lift = ((JUMP.run - d) * JUMP.height) / JUMP.run
+          me.tilt = Math.atan(JUMP.height / JUMP.run)
+          break
+        }
         race.time = me.s / me.v
         const t = stage.tick(race, 5 * DT)
         rig.reset()
