@@ -35,7 +35,7 @@ export function frameBudget(software) {
     return scale
   }
   function pixels(driving) {
-    if (software) return quality === 'ultra' ? (driving ? 1000000 : 1500000) : driving ? 260000 : 910000
+    if (software) return quality === 'ultra' ? (driving ? 1000000 : 1500000) : driving ? 260000 : 420000
     return quality === 'ultra' ? 4300000 : 2450000
   }
   return { reset, frame, pixels }

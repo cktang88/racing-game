@@ -200,6 +200,26 @@ starting(3, 'Opening the paddock')
 const preview = gridPreview(world, driver)
 let showcaseReady = false
 let introUntil = 0
+// A press and its release can span several paints. Leave that interval to
+// the controls, including the frame where a click replaces the menu. Keep
+// direct manipulation of the garage camera and all live racing independent.
+let menuQuietUntil = 0
+let pressedMenuPointer = null
+function prioritizeMenu(event) {
+  if (event.pointerId === pressedMenuPointer) pressedMenuPointer = null
+  if (page === 'race' || replay || event.target === canvas) return
+  if (event.type === 'keydown' && (event.repeat || !['Enter', 'Space', 'Escape', 'Tab'].includes(event.code))) return
+  if (event.type === 'pointerdown') pressedMenuPointer = event.pointerId
+  menuQuietUntil = performance.now() + (page === 'garage' ? 64 : 140)
+}
+for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'keydown', 'input'])
+  document.addEventListener(type, prioritizeMenu, { capture: true, passive: true })
+window.addEventListener('blur', () => { pressedMenuPointer = null })
+function menuBusy(now) {
+  return now < introUntil || now < menuQuietUntil ||
+    (pressedMenuPointer !== null && now < menuQuietUntil + 900) ||
+    $('modal').open || navigator.scheduling?.isInputPending?.()
+}
 function prepareShowcase() {
   if (showcaseReady) return
   showcaseReady = true
@@ -812,7 +832,10 @@ function customize(key, value) {
   if (page === 'garage') return bay.edit(key, value)
   driver[key] = value
   save(key)
-  if (key !== 'power') world.customize(driver)
+  if (key !== 'power') {
+    showcaseReady = true
+    world.customize(driver)
+  }
   ui.home(driver)
 }
 document.addEventListener('input', e => {
@@ -1179,11 +1202,17 @@ function nextFrame(now) {
   else {
     if (page === 'lobby' && room.quick)
       $('wait').textContent = Math.max(0, Math.ceil((waitUntil - now) / 1000))
-    if (now < introUntil) {
+    if (menuBusy(now)) {
       requestAnimationFrame(frame)
       return
     }
-    prepareShowcase()
+    // Present the controls before starting a cold model build. Give the
+    // browser a chance to paint again before loading traffic and scenery.
+    if (!showcaseReady) {
+      prepareShowcase()
+      requestAnimationFrame(frame)
+      return
+    }
     world.prepare?.()
     if (world.render(dt, null, null, page === 'garage') === false) {
       requestAnimationFrame(frame)
