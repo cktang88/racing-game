@@ -1,5 +1,7 @@
 # Catch-up on corner entry
 
+The measurements below predate shared catch-up. See the [192-race comparison](bots.md) for the effect of extending the same assistance to bots.
+
 At the same radius, 20% more speed demands 44% more lateral force. Applying the full bonus through a bend meant the tyres could saturate much sooner than a driver expected.
 
 The [80/15/5 weighting](driving.md) still sets the allowance. Before applying it, the simulation looks at the current curve and eight points ahead, up to 90 m along the selected route. It reserves 11% of lateral grip and works backward from each bend using a conservative 18 m/s² of natural deceleration and a 0.16 s buffer. The tightest point limits only the extra speed. It can taper all the way to zero. The extra acceleration still helps at low speed, then blends into the same limit as the car gets back up to pace.
