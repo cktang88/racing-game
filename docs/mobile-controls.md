@@ -10,19 +10,17 @@ The percentage is the boost remaining. The seconds on the drift readout show the
 
 ## Drift tutorial
 
-Open **Single player → Drift tutorial** to practice with your current car. The game slows down for each input and holds the scene if you need more time. A missed slide returns you to the turn. You can pause, restart or leave at any point.
+Open **Single player → Drift tutorial** to practice with your current car. The lesson waits in place if you lift a thumb or need time to read. You can pause, restart or leave at any point.
 
-| Hold the turn and slide to Drift | Release both at the orange cue |
+| 1. On the straight, slide from Gas to Boost. Hold until the orange cue, then slide back to Gas. | 2. Keep Gas down. Drag right with your left thumb. Slide your right thumb onto Drift. |
 | --- | --- |
-| ![The Drift pedal lights up yellow](racing/tutorial/drift.jpg) | ![The drifting Sirena earns a free burst](racing/tutorial/release.jpg) |
+| ![The Boost pedal lights up yellow](racing/tutorial/boost.jpg) | ![The Drift pedal lights up while the stick points right](racing/tutorial/drift.jpg) |
+| **3. At the orange cue, lift your left thumb and slide from Drift back to Gas.** | **4. Hold Gas to feel the free burst. Check the seconds you earned.** |
+| ![The drifting Sirena is ready for release](racing/tutorial/release.jpg) | ![End of the lesson](racing/tutorial/done.jpg) |
 
-The release cue shows the free boost you would earn at that instant. The number can grow while the car is still sliding. At the next checkpoint the car moves to a straight and keeps its charge. Slide from Gas to Boost and watch the percentage drop.
+With **Tap both**, tap Boost once to start and again to stop. You can still hold the separate Drift pedal through the turn.
 
-| Use stored boost on the straight | Repeat or finish the lesson |
-| --- | --- |
-| ![Boost lights up and the stored charge remains available](racing/tutorial/boost.jpg) | ![End of the lesson](racing/tutorial/done.jpg) |
-
-These captures show the WebGL release build at 844 × 390 with touch emulation. Run `npm run test:training` to check the same input sequence on desktop and in both phone orientations.
+These captures show the WebGL game at 844 × 390 with touch emulation. Run `npm run test:training` to check the input sequence on desktop and in both phone orientations.
 
 ## Design references
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { trainingRace } from '../client/training.js'
 import { boostControl } from '../client/preferences.js'
 import { SOLO_ID } from '../client/solo.js'
-import { CARS, MODELS } from '../shared/models.js'
+import { MODELS } from '../shared/models.js'
 import { TUNE } from '../shared/tuning.js'
 
 const gas = { gas: true }
@@ -50,10 +50,23 @@ test('the lesson starts in an isolated car with no countdown, traffic, finish or
   assert.equal(lesson.cup, null)
 })
 
+function launch(lesson, hz) {
+  reach(lesson, 'boost', gas, hz)
+  const { me, training } = lesson
+  const charge = me.boost
+  const speed = me.v
+  until(lesson, { boost: true }, () => training.releaseBoost, hz)
+  assert.ok(me.boost < charge - 9)
+  assert.ok(me.v > speed)
+  wait(lesson, { boost: true })
+  assert.equal(training.scale, 0)
+  reach(lesson, 'steer', gas, hz)
+}
+
 test('learning to turn requires the correct input and a real charged drift', () => {
   const lesson = trainingRace({ model: 'flow' })
   const { me, training, race } = lesson
-  reach(lesson, 'steer', gas)
+  launch(lesson)
   wait(lesson, { ...gas, steer: -1 })
   assert.equal(training.step, 'steer')
   assert.equal(training.scale, 0)
@@ -68,7 +81,6 @@ test('learning to turn requires the correct input and a real charged drift', () 
   reach(lesson, 'release', slide)
   wait(lesson, slide)
   assert.ok(me.drifting && me.driftTime >= TUNE.driftReady)
-  assert.ok(training.reward > 0)
   wait(lesson, right)
   wait(lesson, { drift: true })
   assert.equal(me.stats.drifts, 0)
@@ -79,20 +91,10 @@ test('learning to turn requires the correct input and a real charged drift', () 
   wait(lesson, {})
   assert.ok(remaining > 0 && me.turbo === remaining)
   const banked = me.boost
-  reach(lesson, 'boost', gas)
+  reach(lesson, 'done', gas)
   assert.ok(me.boost >= banked)
-  assert.equal(training.cut, 1)
-  assert.equal(training.retries, 0)
   assert.equal(me.turbo, 0)
-  assert.equal(me.s, -12)
-  const speed = me.v
-  assert.ok(speed > CARS.flow.cruise * 0.8)
-  const charge = me.boost
-  wait(lesson, gas)
-  assert.equal(me.boost, charge)
-  reach(lesson, 'done', { boost: true })
-  assert.ok(me.manualBurn && me.v > speed + 13)
-  assert.ok(me.boost < charge - 15)
+  assert.ok(me.s > 100)
   assert.equal(training.progress, 1)
   assert.equal(lesson.complete, false)
   assert.equal(me.finish, null)
@@ -101,47 +103,28 @@ test('learning to turn requires the correct input and a real charged drift', () 
   assert.equal(race.time, ended)
 })
 
-test('a stall restarts the launch and a missed slide restores the turn checkpoint', () => {
+test('interrupting any input holds the same car in place, including a partial slide', () => {
   const lesson = trainingRace({ model: 'pack' })
-  const { race, me, training } = lesson
+  const { race, me } = lesson
   until(lesson, gas, () => me.v > 12)
+  const initial = structuredClone(race)
   wait(lesson)
-  assert.equal(training.retries, 1)
-  assert.equal(me.v, 0)
-  reach(lesson, 'steer', gas)
-  const s = me.s
+  assert.deepEqual(race, initial)
+  launch(lesson)
   reach(lesson, 'drift', right)
-  until(lesson, slide, () => me.drifting)
+  until(lesson, slide, () => me.driftTime > 0.2)
   lesson.pause(true)
   const frozen = structuredClone(race)
   wait(lesson, slide)
-  assert.deepEqual(race, frozen)
   lesson.pause(false)
-  until(lesson, { ...slide, brake: true }, () => training.retries === 2)
-  assert.equal(me.s, s)
-  assert.equal(training.step, 'steer')
+  wait(lesson, right)
+  wait(lesson, { ...slide, brake: true })
+  wait(lesson, { drift: true })
+  assert.deepEqual(race, frozen)
   assert.equal(lesson.me, me)
   assert.equal(lesson.race, race)
-  assert.equal(me.driftTime, 0)
-  assert.equal(race.events.length, 0)
-  assert.ok(training.retry)
-  reach(lesson, 'drift', right)
-  assert.equal(training.retry, '')
-  until(lesson, slide, () => me.driftTime > 0.2)
-  lesson.advance(0.005, right)
-  assert.equal(training.retries, 3)
-  assert.equal(training.step, 'steer')
-  assert.equal(me.driftTime, 0)
-  assert.equal(me.stats.drifts, 0)
-  reach(lesson, 'drift', right)
   reach(lesson, 'release', slide)
-  reach(lesson, 'boost', gas)
-  lesson.retry()
-  assert.equal(training.step, 'boost')
-  reach(lesson, 'done', { boost: true })
-  lesson.retry()
-  assert.equal(training.step, 'gas')
-  assert.equal(training.progress, 0)
+  reach(lesson, 'done', gas)
 })
 
 for (const model of MODELS) {
@@ -151,39 +134,63 @@ for (const model of MODELS) {
       [0.24, 60],
       [0.55, 144]
     ]) {
-      const lesson = trainingRace({ model })
-      reach(lesson, 'steer', gas, hz)
-      wait(lesson, gas)
-      reach(lesson, 'drift', { steer, gas: true }, hz)
-      wait(lesson, { steer })
-      reach(lesson, 'release', { steer, drift: true }, hz)
-      wait(lesson, { steer, drift: true })
-      reach(lesson, 'boost', gas, hz)
-      reach(lesson, 'done', { boost: true }, hz)
-      assert.equal(lesson.training.retries, 0)
-      assert.equal(lesson.me.onPad, false)
+      for (const power of ['flow', 'pack', 'clean', 'apex']) {
+        const lesson = trainingRace({ model, power })
+        launch(lesson, hz)
+        wait(lesson, gas)
+        reach(lesson, 'drift', { steer, gas: true }, hz)
+        wait(lesson, { steer })
+        reach(lesson, 'release', { steer, drift: true }, hz)
+        wait(lesson, { steer, drift: true })
+        reach(lesson, 'done', gas, hz)
+        assert.equal(lesson.me.stats.drifts, 1)
+        assert.equal(lesson.me.onPad, false)
+        assert.equal(lesson.me.railTime, 0)
+      }
     }
   })
 }
 
-test('paired tap can start and release a drift, then spend stored boost with a separate press', () => {
+test('interpolated slow motion advances between physics ticks and never steps backwards', () => {
+  const lesson = trainingRace({ model: 'pack' })
+  const { training } = lesson
+  let s = lesson.me.s,
+    time = 0,
+    samples = 0
+  for (let i = 0; i < 2500 && training.step !== 'done'; i++) {
+    const input =
+      training.step === 'boost' && !training.releaseBoost
+        ? { boost: true }
+        : training.step === 'steer'
+          ? right
+          : training.step === 'drift'
+            ? slide
+            : gas
+    const tick = lesson.ticks
+    lesson.advance(1 / 144, i % 53 === 0 ? {} : input)
+    const view = lesson.presentation()
+    assert.ok(view.cars[0].s >= s && view.time >= time)
+    if (view.cars[0].s > s && lesson.ticks === tick && training.scale < 1) samples++
+    s = view.cars[0].s
+    time = view.time
+  }
+  assert.equal(training.step, 'done')
+  assert.ok(samples > 150)
+})
+
+test('paired tap spends stored boost and then controls the drift separately', () => {
   const lesson = trainingRace({ model: 'pack' })
   const { training } = lesson
   const pair = boostControl({ tapBoost: true, pairDrift: true }, () => {})
-  reach(lesson, 'steer', gas)
+  reach(lesson, 'boost', gas)
+  pair.read({ ...gas, boost: true })
+  until(lesson, pair.read(gas), () => training.releaseBoost)
+  pair.read({ ...gas, boost: true })
+  reach(lesson, 'steer', pair.read(gas))
   reach(lesson, 'drift', right)
   pair.read({ ...right, boost: true })
   reach(lesson, 'release', pair.read(right))
   assert.equal(lesson.me.manualBurn, false)
   until(lesson, pair.read({ ...gas, boost: true }), () => training.burst)
-  pair.read(gas)
-  reach(lesson, 'boost', pair.read({ ...gas, boost: true }))
-  assert.equal(training.releaseBoost, true)
-  wait(lesson, pair.read(gas))
-  assert.equal(training.step, 'boost')
-  lesson.advance(0.05, pair.read({ ...gas, boost: true }))
-  assert.equal(training.releaseBoost, false)
-  pair.read(gas)
-  reach(lesson, 'done', pair.read({ ...gas, boost: true }))
-  assert.equal(training.retries, 0)
+  reach(lesson, 'done', pair.read(gas))
 })

@@ -683,19 +683,10 @@ function advanceSolo() {
   const now = performance.now()
   const running = !me.finish
   const training = solo.training
-  const cut = training?.cut
   const step = training?.step
   solo.advance((now - lastStep) / 1000, input())
   lastStep = now
   if (training) {
-    if (training.cut !== cut) {
-      // A checkpoint moves the car instantly. Snap the camera and tyre
-      // trails with it, preserving the loaded track and vehicle.
-      world.rewind()
-      lastEvent = race.sequence
-      hud.reset()
-      if (training.retry) boost.clear(true)
-    }
     if (training.step === 'done' && step !== 'done') {
       clearInterval(localTimer)
       localTimer = null
@@ -1269,7 +1260,9 @@ function advance(now, dt) {
     if (solo.training.step === 'done') return
     dt *= solo.training.scale
   }
-  if (world.render(dt, race, focus, false, frameTime) !== false && document.body.dataset.gridLoading) {
+  const view = solo?.training ? solo.presentation() : race
+  const driverPose = solo?.training ? view.cars[0] : focus
+  if (world.render(dt, view, driverPose, false, frameTime) !== false && document.body.dataset.gridLoading) {
     delete document.body.dataset.gridLoading
     delete document.body.dataset.opening
   }

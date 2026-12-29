@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { raceTestServer } from './race-test-server.mjs'
 
 const server = await raceTestServer(`
-  window.lessonState = () => ({ ...solo?.training, time:race?.time, paused:solo?.paused, racers:race?.cars.length, gas:lessonInput?.gas, boost:me?.boost })
+  window.lessonState = () => ({ ...solo?.training, time:race?.time, paused:solo?.paused, racers:race?.cars.length, s:me?.s, gas:lessonInput?.gas, boost:me?.boost })
 `)
 await server.listen()
 const browser = await chromium.launch({
@@ -76,6 +76,14 @@ async function drive(width, height, touch) {
     await session.send('Input.dispatchTouchEvent', { type, touchPoints })
   }
   await press('gas')
+  await step('boost')
+  const stored = (await state()).boost
+  await shot('boost')
+  await press('boost')
+  await p.waitForFunction(() => lessonState().releaseBoost)
+  assert.ok((await state()).boost < stored)
+  if (touch) await press('gas')
+  else await press('boost', false)
   await step('steer')
   await p.waitForFunction(() => lessonState().scale === 0)
   const waiting = await state()
@@ -88,7 +96,6 @@ async function drive(width, height, touch) {
   await press('drift')
   await step('release')
   await p.waitForFunction(() => lessonState().scale === 0)
-  assert.ok((await state()).reward > 0)
   assert.equal((await state()).gas, true)
   const banked = (await state()).boost
   await shot('release')
@@ -97,17 +104,13 @@ async function drive(width, height, touch) {
   await press('right', false)
   await p.waitForFunction(() => lessonState().burst)
   await shot('burst')
-  await step('boost')
-  assert.ok((await state()).boost >= banked)
-  await shot('boost')
-  await press('boost')
   await step('done')
-  assert.ok((await state()).boost < banked)
+  assert.ok((await state()).boost >= banked)
+  assert.ok((await state()).reward > 0)
+  assert.ok((await state()).s > waiting.s)
   await shot('done')
-  assert.equal((await state()).retries, 0)
   if (touch) await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   else {
-    await press('boost', false)
     await press('gas', false)
   }
   await action('training-exit')
@@ -126,7 +129,7 @@ async function drive(width, height, touch) {
     width,
     height,
     touch ? 'touch' : 'keyboard',
-    '· drift, release, burst, manual boost and exit verified'
+    '· manual boost, drift, release, burst and exit verified'
   )
 }
 try {

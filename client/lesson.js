@@ -1,56 +1,77 @@
 import { icon } from './icons.js'
 import './lesson.css'
 
-const phases = ['gas', 'steer', 'drift', 'release', 'boost']
-const pedals = { gas: 'Gas', right: 'Stick →', left: 'Stick ←', drift: 'Drift', boost: 'Boost' }
-const pad = { gas: 'RT', right: 'LS →', left: 'LS ←', drift: 'X', boost: 'A' }
+const phases = ['gas', 'boost', 'steer', 'drift', 'release']
+const pedals = {
+  brake: 'Brake',
+  gas: 'Gas',
+  right: 'Stick →',
+  left: 'Stick ←',
+  drift: 'Drift',
+  boost: 'Boost'
+}
+const pad = { brake: 'LT', gas: 'RT', right: 'LS →', left: 'LS ←', drift: 'X', boost: 'A' }
 
 // The input list follows the order of the manoeuvre. The last key is
 // the new command, earlier ones are continuations of the previous step.
-function prompt(state, touch, tap, paired) {
+function prompt(state, touch, tap, paired, input, bindings) {
   const { step, direction, burst, releaseBoost } = state
   const drift = paired ? 'boost' : 'drift'
   switch (step) {
     case 'gas':
-      return ['Hold the gas', 'Build speed for the first bend.', ['gas']]
+      return ['Hold Gas', 'Keep accelerating. The lesson waits for each new control.', ['gas']]
+    case 'boost':
+      if (releaseBoost && input.boost)
+        return [
+          tap ? 'Tap again' : 'Release Boost',
+          tap
+            ? 'Switch Boost off, then hold Gas.'
+            : touch
+              ? 'Slide your thumb back to Gas.'
+              : 'Let go of Boost. Keep holding Gas.',
+          ['boost'],
+          true
+        ]
+      if (releaseBoost) return ['Hold Gas', 'Keep accelerating to the right turn.', ['gas']]
+      return [
+        tap ? 'Tap Boost' : 'Hold Boost',
+        tap
+          ? 'Tap once to spend stored boost. Watch the % drop.'
+          : touch
+            ? 'Slide from Gas to Boost. Hold until the orange cue.'
+            : 'Keep holding Gas. Add Boost until the release cue.',
+        ['boost']
+      ]
     case 'steer':
       return [
-        'Turn ' + direction,
-        touch ? 'Hold Gas. On the left half, drag ' + direction + '.' : 'Stay on the gas and hold the turn.',
+        'Turn right',
+        touch ? 'Hold Gas. Drag right with your left thumb.' : 'Hold Gas and steer right together.',
         ['gas', direction]
       ]
     case 'drift':
       return [
-        'Hold Drift',
-        touch ? 'Keep turning. Slide from Gas to Drift.' : 'Keep turning until the release cue.',
+        paired ? 'Keep turning' : 'Hold Drift',
+        paired
+          ? 'Keep steering right until the orange cue.'
+          : touch
+            ? 'Hold the stick right. Slide from Gas to Drift.'
+            : 'Keep steering right. Hold ' + bindings[drift] + ' until the orange cue.',
         [direction, drift]
       ]
     case 'release':
-      if (burst) return ['Free boost!', 'Hold Gas. Stored boost stays intact.', ['gas']]
+      if (burst) return ['Free boost!', 'Hold Gas to use the burst. Your stored % stays intact.', ['gas']]
       return [
-        'Release now',
+        'Release both',
         paired && tap
-          ? 'Straighten up and tap Boost again.'
+          ? 'Stop steering. Tap Boost again.'
           : touch
-            ? 'Release the stick. Slide back to Gas.'
-            : 'Let go of the turn and the drift together.',
+            ? 'Lift your left thumb. Slide from Drift back to Gas.'
+            : 'Let go of ' + bindings[direction] + ' and ' + bindings[drift] + '. Keep holding Gas.',
         [direction, drift],
         true
       ]
-    case 'boost':
-      if (releaseBoost)
-        return ['Reset Boost', tap ? 'Tap Boost to switch it off.' : 'Let go of Boost.', ['boost'], true]
-      return [
-        tap ? 'Tap Boost' : 'Hold Boost',
-        tap
-          ? 'Tap once. Watch your stored boost % drop.'
-          : touch
-            ? 'Slide from Gas to Boost. Stored boost % drops.'
-            : 'Hold for 1 second. Watch stored boost % drop.',
-        ['boost']
-      ]
     case 'done':
-      return ['Drift mastered', 'Turn, hold Drift and release as the road straightens.', []]
+      return ['Drift mastered', 'A clean drift gives you a free burst without spending stored boost.', []]
   }
 }
 
@@ -96,10 +117,12 @@ export function createLessonOverlay() {
   }
 
   function update(state, labels, controller, input = {}, tap = false) {
-    const { step, scale, direction, progress, retry, burst, releaseBoost } = state
+    const { step, scale, direction, progress, burst, releaseBoost } = state
     const touch = !controller && coarse.matches
     const bindings = controller ? pad : touch ? pedals : labels
     const paired = !!(input.boost && input.drift && (step === 'drift' || (step === 'release' && !burst)))
+    const lifting = releaseBoost && !!input.boost
+    const brake = !!input.brake
     const done = step === 'done'
     const index = phases.indexOf(step)
     if (
@@ -111,16 +134,20 @@ export function createLessonOverlay() {
       current.tap !== tap ||
       current.paired !== paired ||
       current.direction !== direction ||
-      current.retry !== retry
+      current.lifting !== lifting ||
+      current.brake !== brake
     ) {
-      current = { step, bindings, burst, releaseBoost, tap, paired, direction, retry }
+      current = { step, bindings, burst, releaseBoost, tap, paired, direction, lifting, brake }
       document.body.dataset.training = step
       root.hidden = false
       actions.hidden = !done
-      const [title, detail, commands, release] = prompt(state, touch, tap, paired)
+      const [title, detail, commands, release] =
+        brake && !done
+          ? ['Release Brake', 'Let go of the brake to continue.', ['brake'], true]
+          : prompt(state, touch, tap, paired, input, bindings)
       heading.textContent = title
-      hint.textContent = retry || detail
-      reward.hidden = step !== 'release' && !done
+      hint.textContent = detail
+      reward.hidden = !burst && !done
       serial.textContent = done ? 'Complete' : '0' + (index + 1) + ' / 05'
       root.toggleAttribute('data-release', !!release)
       root.toggleAttribute('data-burst', burst)
@@ -147,7 +174,7 @@ export function createLessonOverlay() {
     if (done) return
     if (scale !== previousScale) {
       previousScale = scale
-      clock.textContent = !scale ? 'Time held' : scale === 1 ? 'Real time' : 'Slow motion'
+      clock.textContent = !scale ? 'Waiting for input' : scale === 1 ? 'Real time' : 'Slow motion'
       root.toggleAttribute('data-slow', scale < 1)
     }
     const amount = Math.round(progress * 100) / 100
