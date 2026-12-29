@@ -6,7 +6,7 @@
 
 Jump the pack above the coast, thread a six-wheeler through a canyon or drift through Nami’s lantern market after rain. Pick your car, fit one of **16 driver powers** and race seven rivals alone or with friends. The same 60 Hz simulation runs the solo championship and the multiplayer server.
 
-[Drive](#drive) · [Circuits](#circuits) · [Garage](#pick-a-car) · [Offline](#offline-edition) · [Host a room](#race-with-friends) · [Driver’s guide](docs/driving.md)
+[Drive](#drive) · [Circuits](#circuits) · [Garage](#pick-a-car) · [Offline](#offline-edition) · [Host a room](#race-with-friends) · [Driver’s guide](docs/driving.md) · [Stone, glass and tyre effects](docs/stone-review.md) · [Bot races](docs/bots.md)
 
 ## Run locally
 
@@ -40,7 +40,7 @@ For a private race, choose **Multiplayer → Create room** and share the five-ch
 
 On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release to coast and steer through every turn. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
 
-**Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the bar above the speedometer. Release Drift or straighten at **Drift ready** for a free burst. Hold the inside line for gold **Max drift**. The separate **Boost ready** light comes on at 17% tank charge when manual boost is available.
+**Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the bar above the speedometer. Release Drift or straighten at **Drift ready** for a free burst. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% tank charge when manual boost is available.
 
 **Tight turns.** Watch for the 60 m and 30 m boards. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
@@ -75,7 +75,7 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 | Caldera Run | Nami Crossing |
 | :---: | :---: |
 | [![The Brina RS launches over a rival on the desert trestle](docs/racing/canyon.webp)](docs/racing/canyon.webp) | [![The Sirena R passes a rival on wet asphalt under the market lanterns](docs/racing/market.webp)](docs/racing/market.webp) |
-| With **Skyhook**, straighten the car before landing to extend the free boost. | With **Flow**, hold a slide until the sparks turn gold for up to 2.44 seconds of boost. |
+| With **Skyhook**, straighten the car before landing to extend the free boost. | With **Flow**, hold a slide until **Max drift** for up to 2.44 seconds of boost. |
 
 [Compare the road surfaces at 2×](docs/validation.md#asphalt-under-a-moving-car) · [Asphalt photographs and lighting studies](docs/pavement-sources.md)
 
