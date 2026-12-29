@@ -190,7 +190,12 @@ export function recoveryFactors(cars, factors) {
     if (!leader || !ahead) continue
     // A close fight at the back should not strand both drivers.
     const field = gapWeight(front - car.s, 350)
-    const local = gapWeight((ahead.finish != null ? front : ahead.s) - car.s, 140)
+    // Restore the local share smoothly for a distant pack, even side by side.
+    const tail = clamp((front - car.s - 350) / 150, 0, 1)
+    const local = Math.max(
+      gapWeight((ahead.finish != null ? front : ahead.s) - car.s, 140),
+      tail * tail * (3 - 2 * tail)
+    )
     // Fade the rank component near the leader so trading places at
     // the front never switches a speed bonus on and off mid-pass.
     const position = ((car.rank - 1) / (cars.length - 1)) * gapWeight(front - car.s, 50)

@@ -313,7 +313,12 @@ test('two drivers five metres apart can both chase a distant leader', () => {
   const second = { ...bench(), rank: 2, s: 1005 }
   const third = { ...bench(), rank: 3, s: 1000 }
   const grid = [third, leader, second]
-  assert.deepEqual(recoveryFactors(grid, []), [0.95, 0, 0.925])
+  assert.deepEqual(recoveryFactors(grid, []), [1, 0, 0.925])
+  leader.s = 1495
+  const [almost] = recoveryFactors(grid, [])
+  assert.ok(almost > 0.999 && almost < 1)
+  leader.s = 1350
+  assert.equal(recoveryFactors(grid, [])[0], 0.95)
   leader.s = 1200
   const [far] = recoveryFactors(grid, [])
   const gap = (200 - 12) / 338
