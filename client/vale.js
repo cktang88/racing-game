@@ -194,10 +194,20 @@ export function* valeGround(group, track, software) {
       const long = Math.abs(a - 48 * Math.round(a / 48))
       const short = Math.abs(b - 92 * Math.round(b / 92))
       const boundary = min(long, short)
+      // Leave the steep banks between fields untilled. Estimate their
+      // gradient from the two adjacent samples already in this strip.
+      const bank =
+        crops && d > 19 && d < 106 && i >= nx && i % nx !== 0
+          ? T.MathUtils.smoothstep(
+              hypot(h - position.getY(i - 1), h - position.getY(i - nx)) / step,
+              0.25,
+              0.56
+            )
+          : 0
       tint.copy(palette[crops ? (land > 0.5 ? 0 : 1) : h > 83 ? 2 : 3])
       if (crops) {
         const ridge = cos(a * 0.39 + 0.083 * h + 0.45 * sin(b * 0.08))
-        tint.lerp(palette[3], 0.89 * (1 - T.MathUtils.smoothstep(boundary, 0, 7)))
+        tint.lerp(palette[3], max(0.93 * bank, 0.89 * (1 - T.MathUtils.smoothstep(boundary, 0, 7))))
         tint.multiplyScalar((0.9 + 0.21 * ridge) * (1.15 + 0.17 * cos(plot * 8.12)))
       }
       tint.multiplyScalar(
@@ -222,6 +232,13 @@ export function* valeGround(group, track, software) {
             crown(x, h, z, 6.2 + 3.6 * extent, 1, false, run)
             shadow[i] = max(shadow[i], 0.71)
           }
+        }
+      } else if (bank > 0.15) {
+        const cover = bank + 0.41 * sin(x * 0.33 + z * 0.18) + 0.52 * cos(z * 0.35 - x * 0.11)
+        if (cover > 0.82) {
+          const oak = cover > 1.47 && d > 28
+          crown(x, h - 0.27, z, oak ? 6.7 + 3.2 * bank : 1.42 + 1.15 * cover, 4, false, a)
+          shadow[i] = max(shadow[i], oak ? 0.62 : 0.48)
         }
       }
       const hillside = spur > 24 && h > 32
