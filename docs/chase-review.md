@@ -2,7 +2,7 @@
 
 The [tour camera](../scripts/spire-tour.mjs) follows one car at 40 m/s on the centre line, using the WebGL chase lens, local paint reflections, sun shadows and final film pass. Each 800 × 450 image starts from a fixed pose. Open a sheet for the labelled frames in lap order. These views test landmark visibility and lighting. They omit the HUD and rivals, and cannot measure frame pacing or the feel of the handling.
 
-The earlier [nine close-ups](close-ups.md), [two rounds of criticism](photo-verdict.md) and [Delta Crown references](delta-detail.md) remain available. The first two sheets below use the courses at `531e739`. Delta’s replacement uses a different spline, so the same distance can put the camera in an entirely different corner.
+The earlier [nine close-ups](close-ups.md), [two rounds of criticism](photo-verdict.md) and [Delta Crown references](delta-detail.md) remain available. The two historical sheets labelled “before” in their filenames use the courses at `531e739`. Delta’s replacement uses a different spline, so the same distance can put the camera in an entirely different corner.
 
 ## Spire Pass
 
@@ -20,9 +20,17 @@ Across these fifteen frames the renderer submitted 76–142 draws per frame, wit
 
 ## From Delta Crown to Rome
 
-[Roman architecture and landscape studies](racing/tour/delta-sources.md)
+[Roman architecture and landscape studies](racing/tour/delta-sources.md) · [Structural studies](rome-monuments.md) · [Arena, Augustus and arch close-ups](close-ups.md#via-imperia)
 
 [![The previous tidal course in sixteen chase views](racing/tour/delta-before.jpg)](racing/tour/delta-before.jpg)
+
+[![Via Imperia in fifteen chase views](racing/tour/delta-after.jpg)](racing/tour/delta-after.jpg)
+
+**Via Imperia · B.** At 10 m the obelisk and stands reproduce the long sightline in the Caen model of the Circus Maximus. At 555 m the silhouette of umbrella pines and the wide joints between basalt stones recall the Appian Way. The race course has much cleaner borders and a more uniform road crown. The 1,670 m view gives the raised arm of Augustus a clear silhouette against open sky. At 2,690 m the central arch frames the ramp and leaves the exit visible.
+
+The temple at 2,980 m almost disappears in haze. At 4,040 m the driver sees rows of columns and glare, with little of the porch depth visible in the Maison Carrée photograph. The pale, repeated clumps of foliage around the 1,320 m bend are less convincing than the umbrella pines. At 6,010 m a sharp seam marks the switch to arena sand.
+
+The fifteen views used 176–303 draws per frame. The starting straight at 10 m had the most draws and the summit at 4,040 m the most triangles (564,365). The stand geometry and crowd make the start a good candidate for a separate frame-time test.
 
 ## Repeat the review
 
@@ -31,5 +39,6 @@ Run from the repository root with Chromium installed. Set `CHROMIUM` to its exec
 ```sh
 OUT=/tmp/pass node scripts/spire-tour.mjs
 TRACK=delta OUT=/tmp/rome node scripts/spire-tour.mjs
+TRACK=vale OUT=/tmp/bellfort node scripts/spire-tour.mjs
 OUT=/tmp/coast node scripts/spire-tour.mjs 2415 2480 3160
 ```
