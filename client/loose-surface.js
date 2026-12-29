@@ -177,6 +177,10 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
   lip.position.y = -0.008
   lip.receiveShadow = true
   owner.add(mesh, lip)
+  // One contiguous block per patch. Its opaque ruts and translucent lip
+  // share a geometry, so compact them once and switch both draws together.
+  const ends = track.dirt.map((_, i) => (i + 1) * across * along * 6)
+  owner.userData.registerRoad?.(mesh, ends, 0.08, lip)
   const pebbles = [],
     tints = [],
     stone = new T.Object3D()

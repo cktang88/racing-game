@@ -210,7 +210,7 @@ export function* valeGround(group, track, software) {
       }
       // Split the long rows at spatial boundaries. A single visible
       // tree used to submit every other tree across the whole valley.
-      if (i % 32 === 31 && indices.length && rows.at(-1) !== indices.length) rows.push(indices.length)
+      if (i % 8 === 7 && indices.length && rows.at(-1) !== indices.length) rows.push(indices.length)
     }
     if (rows.at(-1) !== indices.length && indices.length) rows.push(indices.length)
     if (j % 8 === 0) yield
@@ -225,6 +225,9 @@ export function* valeGround(group, track, software) {
   const earth = new T.Mesh(g, new T.MeshLambertMaterial({ map, vertexColors: true }))
   earth.name = 'Bellfort · strip fields'
   earth.receiveShadow = true
+  // The fortress, viaduct and village hide a large portion of the
+  // slopes. Populate depth with their opaque stonework first.
+  earth.renderOrder = 3
   group.add(earth)
   const leaves = loader.load('/lido/groves.webp')
   leaves.colorSpace = T.SRGBColorSpace
@@ -239,12 +242,18 @@ export function* valeGround(group, track, software) {
     leafEdges(new T.MeshBasicMaterial({ map: leaves, vertexColors: true, alphaTest: 0.5, side: T.DoubleSide }))
   )
   grove.name = 'Bellfort · oak groves'
+  grove.renderOrder = 4
   group.add(grove)
   // Compact contiguous rows using the road's index buffer path. Keep
   // normals shared across tiles and preserve a single draw for each layer.
   const visibility = roadVisibility()
   const ends = []
-  for (let i = 0; i < g.index.count; i += 6 * 32) ends.push(min(i + 6 * 32, g.index.count))
+  // Finish at each edge, including the last partial cell. Otherwise its
+  // bounding box spans the entire row and can never be rejected.
+  for (let j = 0; j < nz - 1; j++) {
+    const first = j * (nx - 1)
+    for (let i = 0; i < nx - 1; i += 12) ends.push(6 * (first + min(i + 12, nx - 1)))
+  }
   visibility.register(earth, ends)
   visibility.register(grove, rows)
   return { branches, visibility }
@@ -262,8 +271,8 @@ export function* addValeSteps(group, track, software) {
   const siege = yield* siegeSteps(group, track, b, software)
   const animate = yield* b.finishSteps(track)
   return (time, dt, camera, scale, sunMap, live, me) => {
-    visibility.update(camera)
+    const lens = visibility.update(camera)
     animate(time, dt, camera, scale, sunMap, live)
-    siege(time, camera, live, me)
+    siege(time, camera, live, me, lens)
   }
 }

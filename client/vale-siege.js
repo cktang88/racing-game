@@ -210,11 +210,15 @@ function bombardment(group, engines, software, map) {
   }
   const fire = pool('burning pitch', true),
     smoke = pool('smoke', false)
+  const bounds = new T.Sphere(dummy.position)
+  let lens
   function puff(mesh, at, x, y, z, size, col, light, angle) {
     dummy.position.copy(at)
     dummy.position.x += x
     dummy.position.y += y
     dummy.position.z += z
+    bounds.radius = size * 0.71
+    if (lens && !lens.intersectsSphere(bounds)) return
     dummy.scale.setScalar(size)
     dummy.quaternion.copy(cameraPose)
     dummy.rotateZ(angle)
@@ -224,7 +228,8 @@ function bombardment(group, engines, software, map) {
   }
   const pools = [fire, smoke]
   const cameraPose = new T.Quaternion()
-  return (time, camera, live) => {
+  return (time, camera, live, view) => {
+    lens = view
     fire.count = smoke.count = 0
     if (!camera?.position) return
     cameraPose.copy(camera.quaternion)
@@ -322,8 +327,8 @@ export function* siegeSteps(group, track, b, software) {
   const map = smokeMap()
   const shots = bombardment(group, engines, software, map)
   const breaches = breachEffects(group, track, b.materials.masonry, map, software)
-  return (time, camera, live, me) => {
-    shots(time, camera, live)
-    breaches(time, camera, live, me)
+  return (time, camera, live, me, lens) => {
+    shots(time, camera, live, lens)
+    breaches(time, camera, live, me, lens)
   }
 }

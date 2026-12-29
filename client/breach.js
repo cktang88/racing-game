@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { randomSource, at } from './lido-batch.js'
 import { cueClock, cues } from './course-cues.js'
+import { uploadPrefix } from './wet-buffer.js'
 
 const { sin, cos, min, max, abs, PI } = Math
 const vector = point => new T.Vector3(...point)
@@ -53,6 +54,9 @@ export function breachEffects(group, track, material, map, software) {
     mesh.name = 'Bellfort · ' + name
     mesh.frustumCulled = false
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.setColorAt(0, tint)
+    mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+    mesh.userData.upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
     mesh.count = 0
     mesh.visible = false
     group.add(mesh)
@@ -108,7 +112,16 @@ export function breachEffects(group, track, material, map, software) {
   )
   const sparks = pool('firebrands', new T.IcosahedronGeometry(1), new T.MeshBasicMaterial(), 720)
   const pools = [blocks, rocks, dust, sparks]
+  const bounds = new T.Sphere(pose.position)
+  let lens, eye
   function emit(mesh, rgb, light) {
+    // Keep nearby wall pieces outside the view when casting shadows.
+    // Test each independently after the collapse, since rocks and their
+    // trails can clear the edge of the wall before entering the frame.
+    if (lens && (mesh !== blocks || software || pose.position.distanceToSquared(eye) > 82 * 82)) {
+      bounds.radius = Math.max(pose.scale.x, pose.scale.y, pose.scale.z)
+      if (!lens.intersectsSphere(bounds)) return
+    }
     pose.updateMatrix()
     mesh.setMatrixAt(mesh.count, pose.matrix)
     mesh.setColorAt(mesh.count++, tint.setHex(rgb).multiplyScalar(light))
@@ -179,8 +192,10 @@ export function breachEffects(group, track, material, map, software) {
       emit(dust, ground ? 0xb19780 : j % 3 === 1 ? 0x67564a : 0xe4c6a6, 0.66 + 0.24 * sin(a) + 0.41 * spread)
     }
   }
-  return (time, camera, live, me) => {
+  return (time, camera, live, me, view) => {
     const ages = live && me && timer(me, time)
+    eye = camera?.position
+    lens = view
     for (const mesh of pools) mesh.count = 0
     for (let i = 0; i < sites.length; i++) {
       const site = sites[i]
@@ -206,7 +221,7 @@ export function breachEffects(group, track, material, map, software) {
     for (const mesh of pools) {
       mesh.visible = mesh.count > 0
       if (!mesh.count) continue
-      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+      mesh.userData.upload(mesh.count)
     }
   }
 }

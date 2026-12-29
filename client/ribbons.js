@@ -11,6 +11,7 @@ export function ribbons(scene, track) {
   const atlas = wearAtlas(track)
   const visibility = roadVisibility()
   scene.userData.cullRoad = visibility.update
+  scene.userData.registerRoad = visibility.register
   function strip(
     material,
     x1,

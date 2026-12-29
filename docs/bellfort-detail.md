@@ -27,3 +27,26 @@ The [south wall](https://commons.wikimedia.org/wiki/File:Sainte_Chapelle_-_Detai
 The first chase view showed three repeating panels and gaps above each arch. The new windows alternate four designs behind raised lead bars. Look for the smaller painted arches under the sill, the gold edges of the vault ribs and the radial pattern above the entrance. A first pass projected too much colour across the driving line. Soft shafts now fall along the edges of the bend. The light is baked into additive decals that follow the road grade.
 
 Run `python3 scripts/bake-vitrail.py` with Pillow and NumPy to regenerate the original glass and ceiling atlas, domestic diamond panes and light maps. The photographs are used for study only.
+
+## Siege rendering cost
+
+The first eight-car profile at 1,100 m submitted about 88,000 triangles for the mud material alone. Each isolated patch used two layers. Both layers used to draw across the entire course. The renderer now selects each patch once, shares its compacted index buffer between the wet ruts and dusty lip, and keeps the original order for blending. The same approach culls individual flags, poles, launch rails and LED banks around all six circuits. Nearby casters remain in the shadow pass.
+
+Bellfort’s terrain ranges now stop at the end of each row. A range that crossed the seam used to span the width of the valley. The siege shares the terrain camera frustum and checks wall blocks, shots, sparks and smoke independently, so a stone can still fly into view after its wall leaves the screen. The renderer uploads only the active part of each debris buffer.
+
+For a visual check, I compared 800 × 450 chase frames with and without the stage’s box and sphere rejection. The strongest difference among 945 m, 1,100 m and 2,585 m was a normalized RMS error of 0.00035 in the saved JPEGs. The crenellations, projectiles, launch lights, oak silhouettes and shadows were intact. Run `TRACK=vale OUT=/tmp/vale node scripts/spire-tour.mjs 945 1100 2585` to inspect those views.
+
+These are 12-frame medians from Chromium 156 on SwiftShader, with an eight-car pack. The baseline used commit `624640c`. The second run includes the shared car and rendering changes and a smaller Auto drawing buffer. The completion time includes a synchronous readback. See [renderer checks](performance.md) for the method.
+
+| Viewport | Buffer before → after | Draws | Triangles | Completion time |
+| --- | --- | --- | --- | --- |
+| Phone, 844 × 390 | 749 × 346 → 666 × 308 | 205 → 203 | 354,369 → 175,297 | 475.05 → 388.40 ms |
+| Desktop, 1,024 × 614 | 658 × 394 → 586 × 351 | 203 → 201 | 354,831 → 176,108 | 468.10 → 424.25 ms |
+
+Both views cut submitted triangles by half. Completion throughput improved by 22% and 10% respectively in this sample. Shared CPU contention affects timings. The phone viewport exercises touch layout in desktop Chromium and leaves physical device FPS unmeasured.
+
+```sh
+PHONE=1 STATION=1100 FRAMES=12 node scripts/performance.mjs vale
+STATION=1100 FRAMES=12 node scripts/performance.mjs vale
+node --test test/road-props.test.js test/road-culling.test.js test/launchers.test.js test/vale*.test.js
+```

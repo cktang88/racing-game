@@ -569,6 +569,8 @@ function sailPrint(track) {
 // renderers, anchored to the curved stays in the frame assembly.
 export function sails(scene, track) {
   const hardware = fabrication()
+  const poles = [],
+    cloth = []
   const pos = [],
     uv = [],
     indices = [],
@@ -611,6 +613,7 @@ export function sails(scene, track) {
       hardware.rod(foot, pole(0), 0.066, graphite)
       if (i >= 5 && (i - 5) % 3 === 1) {
         hardware.rod(pole(0), pole(0.23), 0.066, graphite)
+        poles.push(hardware.count)
         continue
       }
       hardware.rod(pole(0), pole(0.75), 0.043, steel)
@@ -620,6 +623,7 @@ export function sails(scene, track) {
         hardware.rod(tip, next, 0.035, graphite)
         tip = next
       }
+      poles.push(hardware.count)
       const tile = [0, 1, 3, 1, 2, 0][(i + (side < 0 ? 0 : 1)) % 6]
       for (let j = 0; j <= height; j++) {
         const v = j / height
@@ -638,8 +642,10 @@ export function sails(scene, track) {
           }
         }
       }
+      cloth.push(indices.length)
     }
-  hardware.assemble(scene, 'Flagpoles', false)
+  const supports = hardware.assemble(scene, 'Flagpoles', false)
+  scene.userData.registerRoad?.(supports, poles)
   const geometry = new T.BufferGeometry()
   const xyz = new T.Float32BufferAttribute(pos, 3)
   xyz.setUsage(T.DynamicDrawUsage)
@@ -657,13 +663,24 @@ export function sails(scene, track) {
   })
   const mesh = new T.Mesh(geometry, material)
   mesh.name = 'Course flags'
+  // The furthest leech moves at most 0.147 × 1.32 metres in wind.
+  scene.userData.registerRoad?.(mesh, cloth, 0.25)
   mesh.castShadow = true
   scene.add(mesh)
   return (time, cam) => {
+    if (!mesh.visible) return
+    let start = 0, end = 0
     for (const { base, x, z, phase, wind } of rows) {
       const dx = pos[base * 3] - cam.position.x,
         dz = pos[base * 3 + 2] - cam.position.z
       if (dx * dx + dz * dz > 125 * 125) continue
+      // At the lap seam the animated poles can occupy both ends of
+      // the buffer. Keep separate runs across long gaps of still fabric.
+      if (end !== base * 3) {
+        if (end) xyz.addUpdateRange(start, end - start)
+        start = base * 3
+      }
+      end = (base + width + 1) * 3
       const t = phase - time * 5.6
       for (let k = 1; k <= width; k++) {
         const u = k / width,
@@ -672,7 +689,16 @@ export function sails(scene, track) {
         xyz.setXYZ(base + k, pos[i] - a * z, pos[i + 1] + 0.26 * a, pos[i + 2] + a * x)
       }
     }
-    xyz.needsUpdate = true
+    if (end) {
+      xyz.addUpdateRange(start, end - start)
+      // A hidden scene may not upload a pending change before we tick
+      // again. Bound the retained ranges until the renderer consumes them.
+      if (xyz.updateRanges.length > 12) {
+        xyz.clearUpdateRanges()
+        xyz.addUpdateRange(0, xyz.array.length)
+      }
+      xyz.needsUpdate = true
+    }
   }
 }
 

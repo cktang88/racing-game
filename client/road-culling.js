@@ -1,4 +1,4 @@
-import { Box3, Frustum, Matrix4, Vector3 } from 'three'
+import { Box3, BufferAttribute, Frustum, Matrix4, Vector3 } from 'three'
 
 // Each long strip lives in one indexed mesh per material. Keep all vertices
 // fixed for smooth normals across cut boundaries and junctions. Only compact
@@ -68,9 +68,27 @@ export function roadVisibility(farDepth = Infinity) {
   const batches = []
   const frustum = new Frustum(),
     projection = new Matrix4()
-  function register(mesh, ends) {
-    const compact = indexCells(mesh, ends)
-    if (compact) batches.push({ mesh, compact })
+  // Keep nearby casters behind the eye. A flag or launch rail can still
+  // shade the road even after the whole prop has left the chase view.
+  const casters = {
+    eye: null,
+    intersectsBox(box) {
+      return frustum.intersectsBox(box) || box.distanceToPoint(this.eye) < 72
+    }
+  }
+  function register(mesh, ends, margin, companion) {
+    const g = mesh.geometry
+    if (ends.length < 2) return
+    if (!g.index) {
+      // Fabricated hardware uses independent face normals. A sequential
+      // index lets us select whole props without welding those edges.
+      const n = g.attributes.position.count
+      const index = n > 65535 ? new Uint32Array(n) : new Uint16Array(n)
+      for (let i = 0; i < n; i++) index[i] = i
+      g.setIndex(new BufferAttribute(index, 1))
+    }
+    const compact = indexCells(mesh, ends, margin)
+    if (compact) batches.push({ mesh, compact, companion })
   }
 
   function update(camera) {
@@ -90,7 +108,12 @@ export function roadVisibility(farDepth = Infinity) {
         plane.constant = farDepth - n.x * e[12] - n.y * e[13] - n.z * e[14]
       }
     }
-    for (const { mesh, compact } of batches) mesh.visible = compact(cull ? frustum : null)
+    casters.eye = camera?.position
+    for (const { mesh, compact, companion } of batches) {
+      mesh.visible = compact(cull ? (mesh.castShadow ? casters : frustum) : null)
+      if (companion) companion.visible = mesh.visible
+    }
+    return cull ? frustum : null
   }
   return { register, update }
 }

@@ -150,6 +150,7 @@ export function mechanism(track, feature, jump) {
 }
 
 function sheets(glow) {
+  const ends = []
   const pos = [],
     color = [],
     uv = []
@@ -172,8 +173,12 @@ function sheets(glow) {
     obj.name = name
     obj.castShadow = obj.receiveShadow = !glow
     owner.add(obj)
+    owner.userData.registerRoad?.(obj, ends)
   }
-  return { quad, finish }
+  function end() {
+    ends.push(pos.length / 3)
+  }
+  return { quad, finish, end }
 }
 
 // Recessed in the approach, each pair of amber studs points into the
@@ -438,6 +443,8 @@ export function* launcherSteps(owner, track, strip, light) {
         0.6
       )
       accelerator(spec, jump, steel, lights)
+      steel.end()
+      lights.end()
       yield
     }
   }
