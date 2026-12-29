@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { addAugustus } from './rome-augustus.js'
+import { aqueductFountains } from './imperial-fountains.js'
 import { at, batches, clamp, frame, mix, MID, randomSource } from './lido-batch.js'
 import { finishBuild } from './build-steps.js'
 import { nursery } from './lido-plants.js'
@@ -154,6 +155,8 @@ function* campagna(b, track, software) {
 // including a widened central arch for the Circus straight below.
 function* aqueduct(b, track) {
   const { face, box } = b
+  aqueductFountains(b, track)
+  yield
   function span(a, c, lower, upper, inset, w) {
     const r = (c - a) / 2 - w
     const rise = min(upper - lower - 2.4, r)
