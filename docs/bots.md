@@ -27,12 +27,15 @@ The [local comparison harness](bot-runs/paired.mjs) uses the game’s `scripts/d
 
 The six plans 0–5 follow track order. The player cars by course were Vespro at Lido, Sirena at Caldera, Falco at Nami, Nivale at Spire, and Vespro at Bellfort. Via Imperia used Vespro in the mixed field and Brina in the solo fields. The comparison uses only one plan and seed per circuit and style. It measures the scripted controls and cannot estimate actual human win rates.
 
-To reproduce the paired run from revision `d4528e4` with these scripts present, start at the repository root. The baseline differs only in the eligibility check in the simulation. The comparison below loads the two revisions separately.
+Run this from the repository root to recreate the paired fields in a temporary directory. The baseline differs only in the eligibility check in the simulation. The comparison below loads the two revisions separately.
 
 ```sh
-mkdir -p docs/bot-runs/baseline
-git archive 3ef0eb1 shared | tar -x -C docs/bot-runs/baseline
-cd docs/bot-runs
+work=$(mktemp -d)
+mkdir -p "$work/docs/bot-runs/baseline"
+git archive d4528e4 package.json shared scripts/drive-inputs.mjs | tar -x -C "$work"
+git archive 3ef0eb1 shared | tar -x -C "$work/docs/bot-runs/baseline"
+cp docs/bot-runs/{paired.mjs,report.py} "$work/docs/bot-runs/"
+cd "$work/docs/bot-runs"
 node paired.mjs bots mixed > data.jsonl
 node paired.mjs novice hunter > solo.jsonl
 python3 report.py
@@ -40,7 +43,7 @@ python3 report.py
 
 The [all-bot and mixed results](bot-runs/data.jsonl) and [solo results](bot-runs/solo.jsonl) include ranks, times and pass counts for each driver. Ranks are scored at the line.
 
-All 87 [targeted tests](bot-runs/tests.log) passed with `node --test --test-concurrency=1 test/{prediction,pace,rivals,sim}.test.js`, including full-field driver replacement and compact packet prediction of a distant bot on Tour and Legend.
+All 87 targeted tests passed with `node --test --test-concurrency=1 test/{prediction,pace,rivals,sim}.test.js`, including full-field driver replacement and compact packet prediction of a distant bot on Tour and Legend.
 
 ## How much does the seed matter?
 
