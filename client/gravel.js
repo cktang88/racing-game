@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { uploadPrefix } from './wet-buffer.js'
 import { looseSurface } from './tyre-plume.js'
 
 const debris = {
@@ -26,10 +27,15 @@ export function gravel(scene, random = Math.random) {
     const r = 1 + 0.127 * Math.sin(4 * x + 3 * z) + 0.095 * Math.cos(5 * y - 4 * z)
     p.setXYZ(i, x * r, y * r, z * r)
   }
+  // Recompute normals after deforming the sphere so each fractured
+  // facet catches its own highlight as the chip tumbles.
+  stone.computeVertexNormals()
   const mesh = new T.InstancedMesh(stone, new T.MeshLambertMaterial(), cap)
   mesh.name = 'Gravel spray'
   mesh.frustumCulled = false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.setColorAt(0, new T.Color())
+  const upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
   mesh.count = 0
   mesh.visible = false
   scene.add(mesh)
@@ -41,20 +47,31 @@ export function gravel(scene, random = Math.random) {
     if (!profile || car.air || car.v < 9 || car.lift > 0 || model.userData.gap > 37) return
     const load = 0.22 + 0.78 * T.MathUtils.smoothstep(car.v, 9, 46)
     const count = Math.floor(profile.pieces * load + random())
+    const pitch = model.userData.roadPitch ?? model.rotation.x
+    const heading = model.userData.roadHeading ?? -model.rotation.y - (car.yaw || 0)
+    const sh = Math.sin(heading),
+      ch = Math.cos(heading)
+    const slip = T.MathUtils.clamp((car.vx || 0) - car.v * (car.yaw || 0), -12, 12)
     for (let i = 0; i < count; i++) {
       const bead = particles[next]
       next = (next + 1) % cap
       bead.age = 0.48 + 0.16 * random()
       bead.colour = profile.shades[Math.floor(random() * 4)]
-      bead.size = profile.size * (0.22 + 0.78 * random() ** 1.55)
+      const mass = random() ** 1.55
+      bead.size = profile.size * (0.22 + 0.78 * mass)
+      bead.height = 0.38 + 0.45 * random()
+      bead.length = 0.83 + 0.63 * random()
       bead.point.copy(origin)
       const sign = x ? Math.sign(x) : random() < 0.5 ? -1 : 1
+      // Keep forward momentum in the road frame during a slide.
+      // Heavier pieces stay low, with lighter grit peeling off above.
       const carry = car.v * (0.03 + 0.51 * random())
-      bead.velocity
-        .set(sign * (1 + random() * 5) * load, (0.72 + random() * profile.lift) * load, -carry)
-        .applyQuaternion(model.quaternion)
-      bead.floor = origin.y - 0.076
-      bead.grade = Math.tan(model.userData.roadPitch ?? model.rotation.x) * carry
+      const side = sign * (1 + random() * 5) * load + 0.36 * slip
+      const upward = (0.72 + random() * profile.lift * (1.25 - 0.58 * mass)) * load
+      const speed = carry * Math.cos(pitch)
+      bead.grade = carry * Math.sin(pitch)
+      bead.velocity.set(sh * speed + ch * side, upward + bead.grade, -ch * speed + sh * side)
+      bead.floor = origin.y - 0.14 + bead.size * bead.height
       bead.drag = profile.drag
       bead.spin = random() * 21 + 8
       bead.landed = false
@@ -69,6 +86,7 @@ export function gravel(scene, random = Math.random) {
         b.age -= dt
         if (b.age <= 0) continue
         b.point.addScaledVector(b.velocity, dt)
+        b.point.y -= 10 * dt * dt
         b.floor += dt * b.grade
         b.velocity.y -= dt * 20
         if (b.point.y < b.floor) {
@@ -78,9 +96,10 @@ export function gravel(scene, random = Math.random) {
             continue
           }
           b.landed = true
+          const normalSpeed = b.grade - b.velocity.y
           b.velocity.multiplyScalar(b.drag)
-          b.velocity.y = Math.max(0.23, b.drag * b.grade - b.velocity.y) + b.drag * b.grade
           b.grade *= b.drag
+          b.velocity.y = b.grade + Math.max(0.23, normalSpeed * b.drag)
         }
       }
       b.fresh = false
@@ -88,12 +107,12 @@ export function gravel(scene, random = Math.random) {
       const turn = b.spin * b.age
       sample.position.copy(b.point)
       sample.rotation.set(turn, turn * 0.52, turn * 1.6)
-      sample.scale.set(size, size * 0.64, size * 1.16)
+      sample.scale.set(size, size * b.height, size * b.length)
       sample.updateMatrix()
       mesh.setMatrixAt(mesh.count, sample.matrix)
       mesh.setColorAt(mesh.count++, colour.setHex(b.colour))
     }
-    if (mesh.count) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+    if (mesh.count) upload(mesh.count)
     mesh.visible = mesh.count > 0
   }
   function reset() {

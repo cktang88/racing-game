@@ -94,3 +94,26 @@ test('distance culling keeps the correct stone colors as the viewpoint changes',
     assert.equal(g.count, 1)
   }
 })
+
+test('chips retain road momentum through a slide and rise equally on different displays', () => {
+  function run(rate) {
+    const scene = new T.Scene()
+    const fx = gravel(scene, () => 0.65)
+    const model = new T.Group()
+    model.userData.roadPitch = 0.09
+    model.userData.roadHeading = 0
+    const car = { track: 'lido', v: 48, yaw: 0.3, vx: 0 }
+    fx.emit(new T.Vector3(1, 0.14, 0), model, car, 1, 'mud')
+    fx.render(0)
+    for (let i = 0; i < rate / 10; i++) fx.render(1 / rate)
+    const mesh = scene.getObjectByName('Gravel spray')
+    assert.equal(mesh.instanceMatrix.updateRanges[0].count, mesh.count * 16)
+    assert.equal(mesh.instanceColor.updateRanges[0].count, mesh.count * 3)
+    const m = new T.Matrix4()
+    mesh.getMatrixAt(0, m)
+    return new T.Vector3().setFromMatrixPosition(m)
+  }
+  const at30 = run(30)
+  assert.ok(at30.z < -1 && at30.y > 0.14 && at30.x < 1)
+  assert.ok(at30.distanceTo(run(120)) < 1e-5)
+})

@@ -44,21 +44,29 @@ function vapour() {
     const u = ((i % width) + 0.5) / width,
       v = (Math.floor(i / width) + 0.5) / height
     const p = 2 * v - 1
-    const shift = broad(u, v) * 0.48 + roll(u, v) * 0.18
-    const swirl = roll(u, v) + ragged(u, v) * 0.53 + fine(u, v) * 0.21
-    const edge = 1 - smoothstep(abs(p), 0.68, 1)
-    const value = edge * (1 - smoothstep(abs(p + shift + 0.13 * swirl), 0.04, 1)) * (0.72 + 0.46 * swirl)
-    data[4 * i] = data[4 * i + 1] = data[4 * i + 2] = 255
+    const lobe = broad(u, v)
+    const shift = lobe * 0.62 + roll(u, v) * 0.31
+    const curlU = (1 + u + shift * 0.12) % 1
+    const curlV = min(0.999, max(0, v - shift * 0.21))
+    const swirl = roll(curlU, curlV) + ragged(curlU, curlV) * 0.68 + fine(u, v) * 0.34
+    const edge = 1 - smoothstep(abs(p), 0.54, 1)
+    const value =
+      edge * (1 - smoothstep(abs(p + shift + 0.19 * swirl), 0.04, 1)) * (0.56 + 0.78 * swirl + 0.46 * lobe)
+    data[4 * i] = data[4 * i + 1] = data[4 * i + 2] = min(255, 206 + 69 * swirl + 41 * lobe)
     data[4 * i + 3] = min(255, max(0, 255 * value))
     // A second chart shares the same draw. These billows have a soft,
     // irregular perimeter on all sides so they can detach from the wake.
     const dx = 2 * u - 1
-    const d = Math.hypot(dx + 0.18 * shift, p + 0.13 * swirl)
+    const d = Math.hypot(dx + 0.34 * shift, p + 0.26 * swirl)
     const fade = (1 - smoothstep(abs(dx), 0.74, 1)) * edge
-    const curl = 0.65 + 0.49 * swirl + 0.33 * broad(u, v)
+    const curl = 0.68 + 0.65 * swirl + 0.46 * lobe
     const alpha = fade * (1 - smoothstep(d, 0.11, 0.98)) * curl
     const k = 4 * (width * height + i)
-    data[k] = data[k + 1] = data[k + 2] = 255
+    // Approximate self-shadowing with the slope of this one density
+    // field. Only the atlas is baked, so all 16 wheels use a single tap.
+    const above = roll(curlU, min(0.999, curlV + 0.043))
+    const light = 183 + 88 * (swirl - above) + 43 * lobe + 53 * d
+    data[k] = data[k + 1] = data[k + 2] = max(65, min(255, light))
     data[k + 3] = min(255, max(0, 255 * alpha))
   }
   const tex = new T.DataTexture(data, width, height * 2)
@@ -115,7 +123,7 @@ function sample() {
 function material(core, sunlit, density, life, lift, spread, throwOut) {
   return { core: new T.Color(core), sunlit: new T.Color(sunlit), density, life, lift, spread, throwOut }
 }
-const smoke = material(0xe1e5ea, 0xf0f2f5, 0, 0.34, 1.17, 0.97, 1.45)
+const smoke = material(0x708293, 0xd4e4f2, 0, 0.34, 2.16, 1.42, 2.42)
 const materials = {
   sand: material(0xc48851, 0xffdea0, 0.82, 0.57, 2.95, 2.14, 3.35),
   arena: material(0xb58656, 0xf3d19e, 0.52, 0.45, 2.17, 1.63, 2.38),
@@ -176,10 +184,11 @@ export function tyrePlumes(scene) {
     const fast = smoothstep(c.v, 10, 61)
     const slip = min(1, 4 * abs((c.yaw || 0) - Math.atan2(c.vx || 0, c.v)))
     const energy = (0.18 + fast * 0.82) * (1 + 0.26 * slip + (c.braking ? 0.09 : 0))
+    const heat = !dirt && c.drifting ? smoothstep(c.driftTime || 0, 0.18, 1.3) : 0
     const pressure =
       (dirt
         ? profile.density * energy * (c.rough && gap < 8 ? 1.19 : 1)
-        : (c.crash ? 0.43 : c.drifting ? 0.31 + 0.12 * slip : 0.22) * (0.48 + 0.52 * fast)) *
+        : (c.crash ? 0.43 : c.drifting ? 0.24 + 0.08 * slip + 0.12 * heat : 0.22) * (0.48 + 0.52 * fast)) *
       (calm ? 0.51 : 1) *
       (1 - smoothstep(gap, 37, 56))
     const heading = model.userData.roadHeading ?? -model.rotation.y - (c.yaw || 0)
@@ -228,10 +237,10 @@ export function tyrePlumes(scene) {
       row.rz = right.z
       row.life = profile.life * (dirt ? 0.68 + 0.32 * fast : 1)
       row.profile = profile
-      row.energy = dirt ? energy * (calm ? 0.68 : 1) : 1
-      row.billows = dirt && !calm && gap < 38
+      row.energy = dirt ? energy * (calm ? 0.68 : 1) : 0.87 + 0.25 * slip + 0.28 * heat
+      row.billows = !calm && gap < 38 && (dirt || heat > 0)
       row.pressure = pressure
-      row.roll = row.billows ? fast : 0
+      row.roll = row.billows ? (dirt ? fast : 0.42 + 0.58 * heat) : 0
       row.u = joined ? prev.u + len / 8.5 : (c.s || 0) / 8.5 + i * 0.38
       if (!moving) {
         trail.next = (trail.next + 1) % steps
@@ -243,10 +252,11 @@ export function tyrePlumes(scene) {
   function side(k, row, x, y, z, dx, dy, dz, a, v) {
     const { u } = row
     const dye = row.profile.core
+    const top = row.profile.sunlit
     pos.setXYZ(k, x - dx, y - dy, z - dz)
     pos.setXYZ(k + 1, x + dx, y + dy, z + dz)
     ink.setXYZW(k, dye.r, dye.g, dye.b, a)
-    ink.setXYZW(k + 1, dye.r, dye.g, dye.b, a)
+    ink.setXYZW(k + 1, top.r, top.g, top.b, a * 0.74)
     uv.setXY(k, u + v, 0.006)
     uv.setXY(k + 1, u + v, 0.494)
   }
@@ -259,7 +269,8 @@ export function tyrePlumes(scene) {
     links.array[indices++] = k + 5
   }
   const across = new T.Vector3(),
-    up = new T.Vector3()
+    up = new T.Vector3(),
+    view = new T.Vector3()
   // The turbulent shear layer sheds a roll of finer material about every
   // two metres. Centres stay on their original travelled distance sample.
   function billow(row, x, y, z, f, r, a) {
@@ -275,7 +286,9 @@ export function tyrePlumes(scene) {
         w = v * left + u * top
       pos.setXYZ(k + i, x + h * across.x + w * up.x, y + h * across.y + w * up.y, z + h * across.z + w * up.z)
       uv.setXY(k + i, left < 0 ? 0.007 : 0.993, top < 0 ? 0.506 : 0.994)
-      ink.setXYZW(k + i, tone.r, tone.g, tone.b, a)
+      // Light rises toward the sky even as the local UV chart rolls.
+      const shade = 0.66 + (0.24 * w) / r
+      ink.setXYZW(k + i, tone.r * shade, tone.g * shade, tone.b * shade, a)
     }
     for (const offset of quad) links.array[indices++] = k + offset
     clouds += 4
@@ -298,13 +311,15 @@ export function tyrePlumes(scene) {
       live = i + 1
       const profile = row.profile
       const swirl = sin(row.u * 11 + 5 * f)
+      const eddy = sin(row.u * 6.7 - 2.7 * f) + 0.49 * swirl
       const drift = age * (1 - 0.32 * f)
-      const x = row.x + row.ux * drift
-      const z = row.z + row.uz * drift
+      const cross = row.roll * age * 2.95 * eddy
+      const x = row.x + row.ux * drift + row.rx * cross
+      const z = row.z + row.uz * drift + row.rz * cross
       const y = row.y + row.uy * drift + age * profile.lift * row.energy * (1 + swirl * 0.28)
       // A fast wheel makes a tight jet that rapidly opens under the
       // diffuser. Looser material breaks away in the surrounding air.
-      const openness = f + row.roll * (1 - f) * smoothstep(age, 0, 0.12) * 0.18
+      const openness = f + row.roll * (1 - f) * smoothstep(age, 0, 0.095) * 0.31
       const width = (0.19 + openness * profile.spread * row.energy) * (1 + (0.11 + 0.16 * row.roll) * swirl)
       const height = width * (profile === smoke ? 0.79 : 0.62 + 0.36 * row.energy)
       const r = width * row.side
@@ -316,7 +331,11 @@ export function tyrePlumes(scene) {
         smoothstep(d, 3, 14) *
         (next || i === 0 ? 1 : 0) *
         (row.joined ? 1 : 0)
-      side(vertices, row, x, y, z, r * row.rx, 0.18 * height, r * row.rz, alpha, 0.37)
+      // A narrow wake attaches the cloud to the tyre. Transfer most of
+      // its opacity into rolling puffs before it forms two white rails.
+      const rubber = profile === smoke
+      const core = alpha * (rubber ? 0.33 + 0.18 * (1 - row.roll) : 0.93)
+      side(vertices, row, x, y, z, r * row.rx, 0.18 * height, r * row.rz, core, 0.37)
       side(
         vertices + 2,
         row,
@@ -326,27 +345,35 @@ export function tyrePlumes(scene) {
         0.38 * r * row.rx,
         height,
         0.38 * r * row.rz,
-        alpha * 0.86,
+        core * 0.86,
         0
       )
       if (next) {
         connect(vertices - 4)
         connect(vertices - 2)
       }
-      if (row.billows && alpha > 0.015 && age > 0.025 && i + 1 < trail.count) {
+      if (row.billows && alpha > 0.015 && age > 0.009 && i + 1 < trail.count) {
         const prev = trail.rows[(trail.next + steps - 2 - i) % steps]
-        if (Math.floor(row.u * 5.15) !== Math.floor(prev.u * 5.15)) {
-          const throwSide = r * (0.63 + 0.38 * swirl)
+        const spacing = rubber ? 8.8 : 5.15
+        if (Math.floor(row.u * spacing) !== Math.floor(prev.u * spacing)) {
+          const throwSide = r * ((rubber ? 0.24 : 0.63) + 0.47 * swirl)
           const rise = height * (0.38 + 0.29 * sin(row.u * 17.7))
-          billow(
-            row,
-            x + row.rx * throwSide,
-            y + rise,
-            z + row.rz * throwSide,
-            f,
-            (0.38 + width * 0.87) * (0.98 + 0.23 * swirl),
-            alpha * 0.89 * smoothstep(age, 0.019, 0.057)
-          )
+          const cx = x + row.rx * throwSide,
+            cy = y + rise,
+            cz = z + row.rz * throwSide
+          const depth = view.x * (cx - camera.x) + view.y * (cy - camera.y) + view.z * (cz - camera.z)
+          // Broadside smoke close to the eye can occupy the entire
+          // display. Dissolve it before it crosses the chase lens.
+          if (depth > 2)
+            billow(
+              row,
+              cx,
+              cy,
+              cz,
+              f,
+              (0.39 + width * 0.91) * (0.98 + 0.23 * swirl),
+              alpha * (rubber ? 1.14 : 0.94) * smoothstep(age, 0.008, 0.041) * smoothstep(depth, 2, 4.5)
+            )
         }
       }
       next = row.joined
@@ -367,6 +394,7 @@ export function tyrePlumes(scene) {
       const start = clouds
       across.set(1, 0, 0).applyQuaternion(camera.quaternion)
       up.set(0, 1, 0).applyQuaternion(camera.quaternion)
+      view.set(0, 0, -1).applyQuaternion(camera.quaternion)
       for (const pair of trails.values()) {
         draw(pair[0], camera.position)
         draw(pair[1], camera.position)

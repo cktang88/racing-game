@@ -157,3 +157,23 @@ test('fast loose tyres shed suspended fines while low speed, airborne and calm c
   for (const options of [{ air: 1 }, { lift: 0.04 }, { track: 'nami' }, { v: 0 }])
     assert.equal(run(62, options).visible, false)
 })
+
+test('charged slides break the dry wake into shaded billows in the same draw', () => {
+  for (const hz of [20, 30, 60, 120, 144]) {
+    const { frame, geom, cars, mesh } = rig()
+    cars[0].driftTime = 1.6
+    for (let i = 0; i < hz; i++) frame(1 / hz)
+    const { position, color, uv } = geom.attributes
+    const n = position.updateRanges[0].count / 3
+    const clouds = []
+    for (let i = 0; i < n; i++) if (uv.getY(i) > 0.5) clouds.push(color.getZ(i))
+    assert.ok(clouds.length >= 8)
+    assert.ok(Math.min(...clouds) < Math.max(...clouds) * 0.65)
+    assert.ok(color.getW(0) < 0.18)
+    assert.ok(color.getZ(0) < color.getZ(1))
+    assert.ok(mesh.material.forceSinglePass)
+    assert.ok(geom.index.array.slice(0, geom.drawRange.count).every(i => i < n))
+    for (let i = 0; i < hz; i++) frame(1 / hz, true, true)
+    assert.ok(uv.array.slice(0, uv.updateRanges[0].count).every((v, i) => !(i % 2) || v < 0.5))
+  }
+})
