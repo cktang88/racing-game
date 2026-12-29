@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { SPIRE_SUN } from './daylight.js'
-import { shore, spireCoast } from './spire-coast.js'
+import { shore, spireCoast, spireSheets } from './spire-coast.js'
 import { uploadInstances } from './instances.js'
 import { roadVisibility } from './road-culling.js'
 import { courseTextures } from './textures.js'
@@ -484,15 +484,70 @@ function* woodland(group, ground, contour, software, shadeRoots) {
   }
 }
 
+// Chamfered corners, a channel under each bearing and a foot flared
+// into the slope. Follow the deck heading around the Raptor shortcut.
+function pier(skin, top, foot, across, size) {
+  const depth = top.y - foot.y
+  const section = [
+    [0.76, -1, 0.96],
+    [1, -0.78, 1],
+    [1, -0.29, 0.84],
+    [0.91, -0.24, 0.43],
+    [0.91, 0.24, 0.45],
+    [1, 0.29, 0.83],
+    [1, 0.78, 1],
+    [0.76, 1, 0.91],
+    [-0.76, 1, 0.91],
+    [-1, 0.78, 1],
+    [-1, 0.29, 0.83],
+    [-0.91, 0.24, 0.45],
+    [-0.91, -0.24, 0.43],
+    [-1, -0.29, 0.84],
+    [-1, -0.78, 1],
+    [-0.76, -1, 0.96],
+    [0.76, -1, 0.96]
+  ]
+  const profile = [
+    [depth, 1.26, 0.18],
+    [depth - 3, 1.19, 0.43],
+    [2.54, 0.96, 0.84],
+    [1.93, 1.21, 0.46],
+    [1.84, 1.21, 0.93],
+    [1.53, 1.21, 0.72],
+    [1.46, 1.12, 0.29],
+    [0.65, 1.12, 0.49]
+  ]
+  skin.strip(
+    profile.map(([drop, width, ao]) =>
+      section.map(([x, z, gain], i) => {
+        const a = 0.86 * x * width * size
+        const b = 1.1 * z * width * size
+        const c = gain * ao
+        return [
+          top.x + a * across.x - b * across.z,
+          top.y - drop,
+          top.z + a * across.z + b * across.x,
+          i / 16 + top.z,
+          drop / 5.1,
+          c * 0.74,
+          c * 0.84,
+          c
+        ]
+      })
+    )
+  )
+}
+
 // The upper section is cable stayed, leaving both lower roads entirely
 // clear. A pair of tapered girders supports each of the curved approaches.
-function* viaduct(group, track, ground) {
+function* viaduct(group, track, ground, visibility, stone) {
   const members = []
+  const skin = spireSheets()
   const up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3()
   const steel = 0x315560,
     enamel = 0xcd4930,
-    concrete = 0xbab9aa
+    concrete = 0x777471
   const part = new T.Object3D()
   function beam(a, b, width, depth, color) {
     part.position.lerpVectors(a, b, 0.5)
@@ -515,16 +570,45 @@ function* viaduct(group, track, ground) {
     dir.subVectors(b, a)
     const span = dir.length()
     dir.normalize()
-    const cap = new T.Matrix4().makeBasis(up, dir, new T.Vector3().crossVectors(up, dir))
-    cap.scale(new T.Vector3(1.4, span, 2.5))
-    cap.setPosition(new T.Vector3().lerpVectors(a, b, 0.5))
-    members.push([cap, steel])
-    for (const point of [a, b]) {
+    const across = dir.clone()
+    const frame = new T.Matrix4().makeBasis(up, across, new T.Vector3().crossVectors(up, across))
+    const center = new T.Vector3().lerpVectors(a, b, 0.5)
+    const bar = (drop, height, length, width, paint) => {
+      const cap = frame.clone().scale(new T.Vector3(height, length, width))
+      cap.setPosition(center.x, center.y - drop, center.z)
+      members.push([cap, paint])
+    }
+    bar(0, 1.4, span, 2.5, steel)
+    const tower = offset === 8
+    const left = ground(a.x, a.z),
+      right = ground(b.x, b.z)
+    const clearance = min(a.y - left, b.y - right)
+    const raised = clearance > (route ? 1.55 : 3.5)
+    for (const [point, base] of [
+      [a, left],
+      [b, right]
+    ]) {
       const foot = point.clone()
-      foot.y = ground(foot.x, foot.z) - 4
+      foot.y = base - 4
       if (foot.y >= point.y) continue
-      beam(foot, point, 1.7, 2.25, concrete)
-      beam(point.clone().addScaledVector(up, -1.5), point, 2.3, 2.8, steel)
+      if (raised) {
+        pier(skin, point, foot, across, tower ? 2.13 : 1)
+      } else {
+        beam(foot, point, 1.7, 2.25, concrete)
+        beam(point.clone().addScaledVector(up, -1.5), point, 2.3, 2.8, steel)
+      }
+    }
+    if (raised) {
+      const edge = span + (tower ? 4.2 : 1.98)
+      const width = tower ? 5.61 : 2.8
+      bar(0.39, 0.57, edge, width, 0x303b40)
+      bar(0.19, 0.14, edge + 0.18, width + 0.24, 0x924532)
+      bar(0.75, 0.15, edge + 0.14, width + 0.15, 0x33323a)
+      // Lock the tall pairs together below the deck.
+      for (let d = 11; d < clearance; d += 15) {
+        bar(d, 1.32, span, 1.52, 0x655c54)
+        bar(d - 0.66, 0.18, span, 1.74, 0x8d7561)
+      }
     }
   }
   for (let s = 0; s < track.length; s += 29) {
@@ -534,6 +618,7 @@ function* viaduct(group, track, ground) {
   }
   for (const cut of track.cuts) {
     for (let s = cut.start + 25; s < cut.end; s += 33) support(s, cut.route, 1.65)
+    yield
   }
   for (const s of [2000, 2198]) {
     yield
@@ -624,6 +709,17 @@ function* viaduct(group, track, ground) {
       beam(at(s, side * 9, -1.1), at(s + 8, side * 9, -1.1), 1, 1, enamel)
     }
   yield
+  const piers = yield* skin.finish(
+    group,
+    visibility,
+    'concrete piers',
+    new T.MeshStandardMaterial({
+      map: stone,
+      roughness: 0.9,
+      vertexColors: true
+    })
+  )
+  piers.castShadow = piers.receiveShadow = true
   const profile = new T.BoxGeometry()
   const normals = profile.attributes.normal
   const pigment = new T.BufferAttribute(new Float32Array(normals.count * 3), 3)
@@ -699,15 +795,15 @@ export function addSpire(group, track, software) {
 export function* addSpireSteps(group, track, software) {
   const loader = courseTextures(group)
   function map(file, colour = true) {
-    const tex = loader.load('/caldera/' + file + '.webp')
+    const tex = loader.load('/' + file + '.webp')
     if (colour) tex.colorSpace = T.SRGBColorSpace
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = 4
     return tex
   }
   const rock = new T.MeshStandardMaterial({
-    map: map('plate'),
-    normalMap: software ? null : map('plate-n', false),
+    map: map('caldera/plate'),
+    normalMap: software ? null : map('caldera/plate-n', false),
     vertexColors: true,
     roughness: 0.95
   })
@@ -724,7 +820,7 @@ export function* addSpireSteps(group, track, software) {
   )
   group.userData.spireGround = ground
   yield
-  const crossing = yield* viaduct(group, track, ground)
+  const crossing = yield* viaduct(group, track, ground, visibility, map('vale/limestone'))
   yield
   const water = yield* spireCoast(group, track, visibility, software)
   return (time, _dt, camera) => {

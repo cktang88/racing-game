@@ -52,7 +52,7 @@ export function shore(track) {
 
 // Build connected strips, keeping the UV seams of each rock separate.
 // Each stack, breaker and wall panel gets its own visibility cell.
-function sheets() {
+export function spireSheets() {
   const xyz = [], uv = [], rgb = [], indices = [], ends = []
   function strip(rows) {
     const n = rows[0].length
@@ -108,6 +108,7 @@ function sheets() {
     mesh.name = 'Spire · ' + name
     group.add(mesh)
     yield* visibility.registerSteps(mesh, ends)
+    return mesh
   }
   return { strip, finish }
 }
@@ -151,7 +152,7 @@ function outcrop(stone, surf, random, x, z, rx, rz, h, strike) {
 }
 
 export function* spireCoast(group, track, visibility, software) {
-  const stone = sheets(), surf = sheets(), masonry = sheets()
+  const stone = spireSheets(), surf = spireSheets(), masonry = spireSheets()
   const random = randomSource(32651)
   const loader = courseTextures(group)
   function image(file, colour = true) {

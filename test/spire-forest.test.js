@@ -74,6 +74,13 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     }
     assert.ok(updated > 0 && updated < total / 2)
 
+    const piers = group.getObjectByName('Spire · concrete piers')
+    const walls = group.children.find(mesh => mesh.name.includes('· masonry '))
+    assert.equal(piers.material.map, walls.material.map)
+    for (const attr of Object.values(piers.geometry.attributes)) {
+      assert.ok(attr.array.every(Number.isFinite))
+    }
+
     // A panorama following a chase frame needs every member back in its
     // original slot, including instance colours after the array was packed.
     const bridge = group.getObjectByName('Spire · high crossing')

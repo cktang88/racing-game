@@ -372,7 +372,7 @@ export function* addLandmarkSteps(group, track, software) {
     return tex
   }
   const common = { vertexColors: true, side: T.DoubleSide }
-  const stone = map('vale/limestone')
+  const stone = group.getObjectByName('Spire · concrete piers')?.material.map || map('vale/limestone')
   const b = batches(
     group,
     {
