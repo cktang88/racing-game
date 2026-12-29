@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
 import { WebSocket } from 'ws'
 import { connectRaces } from '../server/rooms.js'
-import { trackFor } from '../shared/track.js'
+import { trackFor, TRACKS } from '../shared/track.js'
 import { lapsFor } from '../shared/tuning.js'
 import { raceTestServer } from './race-test-server.mjs'
 
@@ -119,7 +119,7 @@ try {
       dialog: false,
       relays: next === 'nami' ? ['lido'] : ['lido', 'nami'],
       steering: 0,
-      finishes: [0, 0, 0]
+      finishes: Object.keys(TRACKS).map(() => 0)
     })
     await until(() => room.inputs[id]?.steer === 0)
     if (next === 'caldera') await kb.up('ArrowLeft')
@@ -141,7 +141,7 @@ try {
   const records = await p.evaluate(() => JSON.parse(localStorage.getItem('turbolido.records')))
   assert.deepEqual(
     Object.values(records).map(r => r.races),
-    [0, 1, 0]
+    Object.keys(TRACKS).map(id => Number(id === 'caldera'))
   )
   assert.equal(records.caldera.best, room.race.cars[1].finish)
   assert.equal(records.caldera.wins, 1)
