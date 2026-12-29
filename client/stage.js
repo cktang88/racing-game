@@ -146,8 +146,17 @@ export function createStage(scene, skyLight, sun, software) {
       scene.fog.color.copy(group.fog.color)
       scene.fog.density = group.fog.density
     } else scene.fog = group.fog
+    const filtered = new Set()
     group.traverse(o => {
       if (o.receiveShadow) filterShadow(o.material)
+      // The CPU renderer emulates anisotropic fetches by hand. Keep the
+      // normal mip chain and bilinear taps there. Real GPUs retain the
+      // authored filter width on every scan and marking.
+      if (software && o.material && !filtered.has(o.material)) {
+        filtered.add(o.material)
+        for (const map of Object.values(o.material))
+          if (map?.isTexture && map.anisotropy > 1) map.anisotropy = 1
+      }
     })
     scene.add(group)
     skyLight.color.setHex(night ? 0xb2c9ef : desert ? 0xbbd6ff : 0xd0e5ff)

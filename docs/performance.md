@@ -241,3 +241,25 @@ TRACK=lido SHADOW=contact OUT=/tmp/contact node scripts/spire-tour.mjs 2016 1270
 TRACK=lido SHADOW=road OUT=/tmp/road node scripts/spire-tour.mjs 2016 1270
 node --test test/car-sun.test.js test/flight-shadow.test.js test/road-light.test.js
 ```
+
+## Adaptive race passes
+
+The chase camera can reuse shorter index lists when the geometric deviation on the followed car is below a pixel. This preserves the full paint, glass, wheel movement and decals. Compact rivals also use fewer ribbons around the exhaust jets. Opaque body panels write depth ahead of the road to reduce overdraw.
+
+Auto and Performance use single-sample HDR during WebGL races. Below 70% scale the renderer combines edge filtering and directional blur in a three-sample pass. This keeps the centre sharp while softening the shoulders. It can leave more visible stair steps on small moving details. The full film pass remains available on Maximum. Four consecutive hardware frames above 62.5 ms activate the lower settings early. On phones the racing scene has a 660,000 pixel ceiling. HUD elements keep their independent resolution.
+
+Software WebGL starts at the existing 165,000 pixel floor, uses the short filter immediately and retains mipmapping with single-width texture filtering. Measurements below include the [road, flags and siege visibility changes](bellfort-detail.md#siege-rendering-cost). Each run used Chromium 156, SwiftShader, eight cars and the same camera path as the baseline at `624640c`. The timing includes synchronous readback. Changing the internal drawing size accounts for part of the improvement.
+
+| Course and viewport | Buffer before → after | Triangles before → after | Median frame time | Throughput |
+| --- | --- | --- | --- | --- |
+| Bellfort 1,100 m, phone | 749 × 346 → 596 × 276 | 354,369 → 175,297 | 475.05 → 245.75 ms | 1.93× |
+| Bellfort 1,100 m, desktop | 658 × 394 → 524 × 314 | 354,831 → 167,948 | 468.10 → 281.50 ms | 1.66× |
+| Lido 1,270 m, phone | 749 × 346 → 596 × 276 | 435,138 → 358,942 | 612.70 → 310.10 ms | 1.98× |
+
+The phone and desktop viewports are 844 × 390 and 1,024 × 614 CSS pixels. Shared CPU load affects timings. Hardware FPS and WebGPU speedups remain unmeasured.
+
+```sh
+PHONE=1 STATION=1100 FRAMES=12 node scripts/performance.mjs vale
+STATION=1100 FRAMES=12 node scripts/performance.mjs vale
+PHONE=1 STATION=1270 FRAMES=9 node scripts/performance.mjs lido
+```

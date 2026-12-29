@@ -1841,7 +1841,7 @@ export function createCar(
   const brakeGlow = makeGlow()
   const nozzle = exhaustFor(modelId)
   if (nozzle.glow) brakeGlow.position.set(0, ...nozzle.glow)
-  const exhaust = afterburner(nozzle)
+  const exhaust = afterburner(nozzle, !detailed)
   tail.add(brakeGlow, exhaust)
   const motion = { phase: 0, ground: 1 }
   car.userData.motion = motion

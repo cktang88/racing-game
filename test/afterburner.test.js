@@ -36,3 +36,24 @@ test('exhaust stays anchored to every pipe while the wake moves', () => {
     assert.equal(mesh.visible, false)
   }
 })
+
+test('small rival jets retain every outlet and compression zone with fewer ribbon triangles', () => {
+  for (const nozzle of MODELS.map(exhaustFor)) {
+    const full = afterburner(nozzle)
+    const small = afterburner(nozzle, true)
+    assert.ok(small.geometry.index.count < full.geometry.index.count * 0.3)
+    assert.equal(small.geometry, afterburner(nozzle, true).geometry)
+    assert.ok(small.position.equals(full.position))
+    const p = small.geometry.attributes.position
+    for (const sign of [-1, 1])
+      for (const bank of nozzle.banks) {
+        let n = 0
+        for (let i = 0; i < p.count; i++)
+          if (p.getZ(i) === 0 && Math.abs(p.getX(i) - sign * bank) < 0.072 * nozzle.width) n++
+        assert.ok(n > 1)
+      }
+    fire(small, true, 3, 52)
+    assert.equal(small.visible, true)
+    assert.ok(small.morphTargetInfluences.some(v => v !== 0))
+  }
+})

@@ -249,7 +249,18 @@ const composite =
   void main() {
     float depth=linearDepth(vUv);
     vec3 original=radiance(vUv);
-    vec3 base=background(expose(original,depth),depth);
+    #ifdef RACE_FAST
+      // Combine edge filtering and shutter integration in two bilinear
+      // taps. The centred car and distant pack get a subpixel footprint.
+      // Further out on the shoulders it follows the vanishing point.
+      vec2 away=vUv-vanishing;
+      float spread=smoothstep(.14,.47,abs(away.x));
+      float nearField=1.-smoothstep(6.,24.,depth);
+      vec2 offset=pixel*vec2(.36,.34)+away*spread*nearField*shutter*.023;
+      vec3 base=.42*original+.29*(radiance(vUv+offset)+radiance(vUv-offset));
+    #else
+      vec3 base=background(expose(original,depth),depth);
+    #endif
     #ifndef LIGHTWEIGHT
       vec4 vis=texture2D(illumination,vUv);
       vec2 p=pixel*3.;
@@ -302,14 +313,14 @@ export function createFilm(renderer, software) {
     night: { value: 0 },
     desert: { value: 0 }
   }
-  const makePass = (fragmentShader, low = false) => {
+  const makePass = (fragmentShader, defines = {}) => {
     const material = new ShaderMaterial({
       vertexShader,
       fragmentShader,
       uniforms,
       depthTest: false,
       depthWrite: false,
-      defines: low ? { LIGHTWEIGHT: 1 } : {}
+      defines
     })
     const scene = new Scene()
     const triangle = new Mesh(mesh, material)
@@ -318,7 +329,8 @@ export function createFilm(renderer, software) {
     return scene
   }
   const high = light ? makePass(composite) : null,
-    low = makePass(composite, true),
+    low = makePass(composite, { LIGHTWEIGHT: 1 }),
+    fast = makePass(composite, { LIGHTWEIGHT: 1, RACE_FAST: 1 }),
     incident = light ? makePass(lighting) : null
   const size = new Vector2()
   // Match the HDR target's colour space when compiling. Compiling against
@@ -333,9 +345,17 @@ export function createFilm(renderer, software) {
     }
   }
   return render
-  function render(scene, view, lens, scale, output = null) {
+  function render(scene, view, lens, scale, output = null, racing = false) {
     info.reset()
     renderer.getDrawingBufferSize(size)
+    // Multisampled floating-point colour and depth both need a resolve
+    // before the shutter can sample them. Auto already filters diagonal
+    // edges in the composite. Keep the extra samples for Ultra and stills.
+    const samples = software || racing ? 0 : Math.min(2, renderer.capabilities.maxSamples)
+    if (target.samples !== samples) {
+      target.dispose()
+      target.samples = samples
+    }
     const wide = light && scale > 0.69
     target.setSize(Math.max(1, size.x), Math.max(1, size.y))
     if (wide) light.setSize(Math.max(1, Math.ceil(size.x / 2)), Math.max(1, Math.ceil(size.y / 2)))
@@ -366,6 +386,6 @@ export function createFilm(renderer, software) {
       uniforms.illumination.value = light.texture
     }
     renderer.setRenderTarget(output)
-    renderer.render(wide ? high : low, camera)
+    renderer.render(wide ? high : racing ? fast : low, camera)
   }
 }

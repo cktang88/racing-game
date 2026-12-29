@@ -8,9 +8,9 @@ Aim for photorealistic daylight, wet surfaces, vegetation and car finishes while
 
 ## Handheld race check
 
-On a hardware browser with a coarse primary pointer and a short screen dimension up to 600 CSS pixels, Adaptive and Performance cap the racing scene at 820,000 pixels. The HUD and parked editor are independent. Adaptive checks slow frames after 22 submissions and waits for four good windows before raising resolution. Maximum stays at the requested quality.
+On a hardware browser with a coarse primary pointer and a short screen dimension up to 600 CSS pixels, Adaptive and Performance cap the racing scene at 660,000 pixels. The HUD and parked editor are independent. Adaptive checks slow frames after 22 submissions, reacts early after four consecutive frames slower than 16 FPS and waits for four good windows before raising resolution. Maximum stays at the requested quality.
 
-For a repeatable load check, run `PHONE=1 STATION=2540 FRAMES=14 node scripts/performance.mjs vale` and substitute the circuit and station below. This places eight cars in the chase scene at an 844 × 390 CSS viewport. The test host used Chromium 156 and SwiftShader at a 749 × 346 drawing buffer. The software path retains its own 260,000 pixel limit. These are median submission counts against `bc956c6` with the new scenery. They do not measure physical phone FPS, thermal throttling or the cost of the extra lighting arithmetic.
+For the original load check, run `PHONE=1 STATION=2540 FRAMES=14 node scripts/performance.mjs vale` and substitute the circuit and station below. This places eight cars in the chase scene at an 844 × 390 CSS viewport. The test host used Chromium 156 and SwiftShader at a 749 × 346 drawing buffer. That test used a 260,000 pixel limit. The [current software path](performance.md#adaptive-race-passes) uses 165,000 pixels during races. These are median submission counts against `bc956c6` with the new scenery. They do not measure physical phone FPS, thermal throttling or the cost of the extra lighting arithmetic.
 
 | Course and start | Previous draws | New draws | Previous triangles | New triangles |
 | --- | ---: | ---: | ---: | ---: |

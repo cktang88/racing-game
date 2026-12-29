@@ -294,3 +294,25 @@ test('a car filling the frame keeps its fine panels even when boxed in on the gr
   assert.equal(panel.geometry, paint)
   car.userData.dispose()
 })
+
+test('small chase frames can reuse the close index set while keeping the full car', () => {
+  const compact = build('pack', false)
+  const full = build('pack', true)
+  const car = tracksideCar(compact, full)
+  const paint = full.userData.coachwork.body.get('paint')
+  const panel = full.userData.cabin.children.find(mesh => mesh.geometry === paint)
+  const camera = new PerspectiveCamera(55, 1.7, 0.1, 500)
+  car.position.z = -8
+  const render = (focal, mode) => {
+    focusTraffic([car], car, camera, focal, mode, 1)
+    assert.equal(car.userData.cabin, full.userData.cabin)
+    assert.equal(panel.geometry.attributes.position, paint.attributes.position)
+    assert.equal(car.userData.wheels, full.userData.wheels)
+    return panel.geometry
+  }
+  assert.ok(render(300, 'auto').index.count < paint.index.count)
+  assert.equal(render(300, 'ultra'), paint)
+  assert.ok(render(440, 'speed').index.count < paint.index.count)
+  assert.equal(render(1024, 'auto'), paint)
+  car.userData.dispose()
+})

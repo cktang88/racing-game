@@ -23,7 +23,7 @@ export function tracksideCar(compact, close = null) {
   }
   if (close) data.equip(close)
 
-  data.project = (pixels, subject, promoted, priority = true) => {
+  data.project = (pixels, subject, promoted, priority = true, resolved = Infinity) => {
     const next = close && (subject || promoted) ? close : compact
     if (next !== active) {
       const before = active.userData,
@@ -40,7 +40,7 @@ export function tracksideCar(compact, close = null) {
     }
     // A crowded close pack can reuse shortened index lists without
     // losing the full running gear, lighting, finish or moving parts.
-    active.userData.project?.(subject ? Infinity : pixels, priority)
+    active.userData.project?.(subject ? resolved : pixels, priority)
   }
   data.resetDetail = () => {
     // A seek or director cut should look the same whichever car the
@@ -92,6 +92,18 @@ export function focusTraffic(cars, subject, camera, focalLength, quality, scale)
     const data = car.userData
     data.preferred = data.close
     if (!data.close) data.primary = false
-    if (car.visible) data.project(data.pixels, car === subject, data.close, data.primary)
+    if (!car.visible) continue
+    // At small drawing sizes the chase camera resolves less than one
+    // pixel across the 6 mm error tolerance of the close index set.
+    // Keep the full shell, paint, wheels and animation on the followed
+    // car, only changing the triangulation. Ultra keeps every index.
+    const mine = car === subject
+    let resolved = Infinity
+    if (mine && quality !== 'ultra') {
+      const { x, y, z } = car.position
+      const depth = -(view[2] * x + view[6] * y + view[10] * z + view[14])
+      resolved = focalLength / Math.max(1, depth - 2.4)
+    }
+    data.project(data.pixels, mine, data.close, data.primary, resolved)
   }
 }

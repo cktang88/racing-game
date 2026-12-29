@@ -4,7 +4,7 @@ import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
 import { carSun } from './car-sun.js'
 import { roadLight } from './road-light.js'
-import { frameBudget } from './frame-budget.js'
+import { frameBudget, MIN_SCENE_PIXELS } from './frame-budget.js'
 import { lens } from './lens.js'
 import { createFilm } from './film.js'
 import { tireEffects } from './effects.js'
@@ -39,6 +39,9 @@ function makeCar(c, detailed) {
     if (o.isMesh && !o.material.transparent) {
       // Decals and vinyl sit on a solid panel. Let the panel write depth just
       // once. The shadow pass also has no ink uniforms for a cutout wrap.
+      // Prime depth with the cars before expensive road and scenery
+      // fragments. Keep vinyl after the underlying panels.
+      o.renderOrder = o.material.polygonOffset ? -8 : -9
       o.castShadow = !o.material.polygonOffset
       o.receiveShadow = true
       filterShadow(o.material)
@@ -175,7 +178,9 @@ export function createWorld(canvas, gpu, incremental = false) {
     const ideal = Math.min(devicePixelRatio, quality === 'ultra' ? 2 : 1.65, sizeLimit)
     // Preserve native pixel edges on very small screens and in static menus.
     const factor =
-      software && !driving ? 1 : Math.max(scale, Math.min(1, Math.sqrt(165000 / Math.max(1, w * h)) / ideal))
+      software && !driving
+        ? 1
+        : Math.max(scale, Math.min(1, Math.sqrt(MIN_SCENE_PIXELS / Math.max(1, w * h)) / ideal))
     renderer.setPixelRatio(ideal * factor)
     renderer.setSize(w, h, false)
   }
@@ -222,7 +227,9 @@ export function createWorld(canvas, gpu, incremental = false) {
     scale = next
     renderer.shadowMap.enabled = (!software || quality === 'ultra') && scale > 0.7
     gpu?.adapt(scale)
-    resize()
+    // Software starts at the readability floor. Keep changing scenery
+    // detail without reallocating an identical drawing buffer each time.
+    if (!software || force) resize()
   }
   function configure(options) {
     stage.graphics(options.quality)
@@ -575,7 +582,7 @@ export function createWorld(canvas, gpu, incremental = false) {
         invalid = true
         return false
       }
-    } else film(scene, camera, optics, scale, output)
+    } else film(scene, camera, optics, scale, output, driving && quality !== 'ultra')
   }
   function render(dt, race, me, editing = false, frameTime = dt) {
     if (!editing) {
@@ -636,7 +643,7 @@ export function createWorld(canvas, gpu, incremental = false) {
       if (!race) particles.reset()
       progress = 0
       driving = !!race
-      adapt(budget.reset(), software)
+      adapt(budget.reset(), true)
       invalid = true
     } else if (still && !invalid && lastMap === stage.revision) {
       const drawn = photograph.step(dt, quality, camera, output => {

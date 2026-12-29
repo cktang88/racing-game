@@ -5,7 +5,8 @@ import * as T from 'three'
 // at the nozzle, including across a trike's narrowed tail.
 const { sin, cos } = Math
 const cache = new Map()
-function build({ width, height, banks }) {
+const distant = new Map()
+function build({ width, height, banks }, compact) {
   const p = [],
     rgba = [],
     faces = [],
@@ -34,8 +35,9 @@ function build({ width, height, banks }) {
       const center = x * sign
       const seed = x * 43 + sign * 9
       // Pressure rises and falls in the expanding column.
-      for (let i = 0; i <= 12; i++) {
-        const a = (Math.PI * i) / 6
+      const sides = compact ? 6 : 12
+      for (let i = 0; i <= sides; i++) {
+        const a = (2 * Math.PI * i) / sides
         for (const [j, [z, r, c]] of flame.entries()) {
           const n = p.length / 3,
             m = flame.length
@@ -44,12 +46,13 @@ function build({ width, height, banks }) {
         }
       }
       // Thin, twisting ribbons peel off the core, then fade into the wake.
-      for (let i = 0; i < 17; i++) {
+      const steps = compact ? 4 : 8
+      for (let i = 0; i < (compact ? 5 : 17); i++) {
         const a = i * 2.401 + seed
         const length = 0.68 + 0.39 * (1 + sin(a * 11.44))
         const spread = 0.46 + 0.164 * sin(a * 7.3)
-        for (let j = 0; j <= 8; j++) {
-          const t = j / 8,
+        for (let j = 0; j <= steps; j++) {
+          const t = j / steps,
             z = t * length
           const vapor = (0.51 + 0.54 * t) * (1 - t) ** 1.35
           const r = 0.056 + 0.048 * sin(3.2 * t) + 0.081 * t * t + 0.022 * sin(t * 9 + seed) * t
@@ -120,9 +123,10 @@ function build({ width, height, banks }) {
   return new T.Mesh(g, mat)
 }
 
-export function afterburner(nozzle) {
-  if (!cache.has(nozzle)) cache.set(nozzle, build(nozzle))
-  const mesh = cache.get(nozzle).clone()
+export function afterburner(nozzle, compact = false) {
+  const templates = compact ? distant : cache
+  if (!templates.has(nozzle)) templates.set(nozzle, build(nozzle, compact))
+  const mesh = templates.get(nozzle).clone()
   mesh.name = 'Afterburner'
   mesh.position.set(0, nozzle.y, nozzle.z)
   mesh.visible = false

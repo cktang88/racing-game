@@ -205,3 +205,16 @@ test('handheld racing reacts to a slow bend early and waits for sustained recove
   assert.equal(phone.pixels(true), desktop.pixels(true))
   for (let i = 0; i < 50; i++) assert.equal(phone.frame(1 / 20, true), 1)
 })
+
+test('Auto reacts quickly to sustained overload and ignores an isolated long frame', () => {
+  for (const phone of [true, false]) {
+    const budget = frameBudget(false, phone)
+    assert.equal(budget.frame(0.1, true), 1)
+    for (let i = 0; i < 15; i++) assert.equal(budget.frame(1 / 60, true), 1)
+    for (let i = 0; i < 3; i++) assert.equal(budget.frame(0.08, true), 1)
+    assert.ok(budget.frame(0.08, true) <= 0.7)
+    for (let i = 0; i < 20; i++) assert.ok(budget.frame(0.08, true) >= 0.6)
+    budget.reset('ultra')
+    for (let i = 0; i < 20; i++) assert.equal(budget.frame(0.08, true), 1)
+  }
+})
