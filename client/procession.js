@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { legionary, scutum, senator, leg, salutingArm } from './roman-costume.js'
 import { randomSource } from './lido-batch.js'
+import { processionFaces } from './procession-faces.js'
 
 const { sin, cos } = Math
 const { smoothstep } = T.MathUtils
@@ -22,6 +23,8 @@ const ranks = [
 // Undyed wool, madder, saffron and faded grey-green. One cast per
 // gallery, so the people keep their places through seeks and LOD changes.
 const wool = [0xfff9ee, 0xd2a975, 0xf9ecd4, 0xc4cfc5, 0xecba95, 0xeae4d9, 0xd18c7f, 0xffe4b8]
+const legion = [3, 2, 1, 4, 1, 3, 2, 4]
+const citizens = [0, 5, 3, 7, 2, 6, 0, 3]
 function spectator(random, i, profile) {
   return {
     morphTargetInfluences: [Math.max(0, -profile), Math.max(0, profile)],
@@ -56,6 +59,7 @@ export function procession(group, track, software) {
     mesh.frustumCulled = false
     mesh.castShadow = mesh.receiveShadow = !software
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.setColorAt(0, new T.Color())
     mesh.count = 0
     mesh.visible = false
     group.add(mesh)
@@ -74,6 +78,7 @@ export function procession(group, track, software) {
     new T.MeshStandardMaterial({ color: 0xd8bd93, roughness: 0.93 })
   )
   const spots = []
+  const portrait = processionFaces(group, pool, software)
   for (const [start, side, n, spacing, civil] of ranks) {
     const random = randomSource(start * 7919 + 211)
     const face = randomSource(start * 34733)
@@ -90,6 +95,7 @@ export function procession(group, track, software) {
         p,
         phase,
         i,
+        actor: (civil ? citizens : legion)[(i + start) % 8],
         height: 1.015 + 0.065 * cos(s * 37),
         yaw: -p.heading
       })
@@ -169,6 +175,22 @@ export function procession(group, track, software) {
         part.scale.set(1, 1, 1)
         pivot.makeRotationFromEuler(torsion.set(-lean, -side * turn, 0.013 * sin(phase) + 0.014 * pace))
         root.matrix.multiply(hip).multiply(pivot).multiply(drop)
+        const actor = spot.actor
+        const brow = actor === 3 ? 0.009 : actor === 4 ? 0.008 : 0
+        const correction = civil ? 1 / civil.build ** 0.78 : 1
+        part.scale.set(correction, 1, correction)
+        const gaze = civil ? 0.41 : 0.065
+        pose(
+          portrait(actor, compact || ds > 34),
+          0,
+          (civil ? 1.587 : 1.609) + brow,
+          civil ? -0.008 : -0.017,
+          (civil ? 0.04 : 0.017) * pace + 0.032 * retreat,
+          -side * (gaze * (follow - 0.45) + 0.051 * cos(phase)),
+          (civil ? 0.041 : 0.012) * sin(phase),
+          shade * 1.13
+        )
+        part.scale.set(1, 1, 1)
         pose(civil ? robes : guards, 0, 0, 0, 0, 0, 0, shade, civil && civil.dye)
         if (civil) {
           robes.setMorphAt(robes.count - 1, civil)

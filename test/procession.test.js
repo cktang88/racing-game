@@ -142,7 +142,7 @@ test('the spear salute travels down each rank and stays still in calm mode', () 
   assert.deepEqual(sample(45, 0, true), sample(84, 0, true))
 })
 
-test('portrait shapes follow their owners when the cast is culled and restored', () => {
+test('cloth cuts follow their owners when the cast is culled and restored', () => {
   const group = new T.Group()
   const draw = procession(group, track, false)
   const robes = group.children[2]
@@ -172,4 +172,42 @@ test('portrait shapes follow their owners when the cast is culled and restored',
       assert.ok(shape.array.every(Number.isFinite))
     }
   }
+})
+
+test('Meridian heads keep their neck joint, actor and atlas tile across a distance change', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, false)
+  const actors = new Set()
+  const point = new T.Matrix4()
+  const portraits = group.children.filter(m => m.name.startsWith('Via · portrait '))
+  const read = (s, scale) => {
+    draw(7, { s }, scale, false)
+    let count = 0
+    const seen = new Map()
+    for (const head of portraits) {
+      if (!head.visible) continue
+      const slot = Number(head.name.split(' ')[3])
+      assert.ok(head.material.alphaTest > 0 && head.material.alphaTest < 0.5)
+      const uv = head.geometry.attributes.uv
+      for (let i = 0; i < uv.count; i++) {
+        assert.ok(Math.floor(4 * Math.min(0.999999, uv.getX(i))) === slot % 4 ||
+          Math.abs(uv.getX(i) - (slot % 4 + 1) / 4) < 0.0001)
+      }
+      actors.add(slot)
+      if (scale < 0.8) assert.ok(head.geometry.index.count <= 188 * 3)
+      for (let i = 0; i < head.count; i++) {
+        head.getMatrixAt(i, point)
+        seen.set(point.elements.slice(12, 15).join(','), slot)
+        count++
+      }
+    }
+    assert.equal(count, group.children[0].count + group.children[2].count)
+    return seen
+  }
+  for (const s of [83, 115, 126, 1714, 1737, 4075, 4108, 6018, 6052]) {
+    const full = read(s, 1)
+    for (const [neck, actor] of read(s, 0.68)) assert.equal(full.get(neck), actor)
+    assert.deepEqual(read(s, 1), full)
+  }
+  assert.equal(actors.size, 8)
 })
