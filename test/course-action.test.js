@@ -63,28 +63,23 @@ test('all chase cues reach the renderer, fit their pools and shut off for reduce
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
   t.after(() => delete globalThis.document)
   for (const track of Object.values(TRACKS)) {
-    if (track.id === 'vale') continue
     const g = new T.Group(),
       camera = new T.PerspectiveCamera()
     const render = courseAction(g, track, false)
+    const temporary = g.children.filter(m => !m.name.startsWith('Via ·') && !m.name.startsWith('Bellfort ·'))
     for (const [kind, start, station] of cues[track.id]) {
+      if (kind === 'breach') continue // independent, overlapping wall clocks tested above
       const me = Object.freeze({ id: 'chase', s: start + 45 })
       camera.position.copy(track.sample(me.s))
       camera.lookAt(new T.Vector3().copy(track.sample(station)))
       camera.updateMatrixWorld()
       render(start, me, camera, 1, false)
-      assert.ok(
-        g.children.some(m => m.visible && !m.name.startsWith('Via ·')),
-        kind
-      )
+      assert.ok(temporary.some(m => m.visible), kind)
       verify(g)
       render(start, me, camera, 1, true)
-      assert.ok(
-        g.children.every(m => !m.visible || m.name.startsWith('Via ·')),
-        kind
-      )
+      assert.ok(temporary.every(m => !m.visible), kind)
       render(start, null, camera, 1, false)
-      assert.ok(g.children.every(m => !m.visible))
+      assert.ok(g.children.every(m => !m.visible || m.name.startsWith('Bellfort ·')))
     }
   }
 })

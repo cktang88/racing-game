@@ -1,19 +1,20 @@
 import * as T from 'three'
 import { randomSource } from './lido-batch.js'
+import { bellStrokes } from './course-cues.js'
 
 const { sin, cos, atan2, hypot, min, max } = Math
-const species = { spire: 'condors', lido: 'gulls', delta: 'starlings' }
+const species = { spire: 'condors', lido: 'gulls', delta: 'starlings', vale: 'doves' }
 
 // In half-span units. X runs towards the primaries and Z towards
 // the bill. Keep the dark trailing edges separate from the underwing.
-function anatomy(condor, small) {
+function anatomy(condor, small, dove) {
   const vertices = [],
     index = [],
     tint = []
   const paint = new T.Color()
   const body = small ? 0x252332 : condor ? 0x271f21 : 0xeeeeeb
-  const wing = small ? 0x18202a : condor ? 0x403736 : 0xb6bdc7
-  const tips = small ? 0x161622 : condor ? 0x211c20 : 0x24232b
+  const wing = small ? 0x18202a : condor ? 0x403736 : dove ? 0xfff8ee : 0xb6bdc7
+  const tips = small ? 0x161622 : condor ? 0x211c20 : dove ? 0xcdced6 : 0x24232b
   function vertex(x, y, z, colour, gain = 1, travel = 0) {
     paint.setHex(colour).multiplyScalar(gain)
     tint.push(paint.r, paint.g, paint.b)
@@ -45,11 +46,12 @@ function anatomy(condor, small) {
       ]
   for (let j = 0; j < profile.length; j++) {
     const [z, h, width] = profile[j]
-    const colour = j >= 7 ? 0xe6a146 : j >= 4 && condor ? 0xa4593b : body
+    const colour = j >= 7 ? (dove ? 0x4b3643 : 0xe6a146) : j >= 4 && condor ? 0xa4593b : body
     const k = vertices.length
     for (let i = 0; i < segments; i++) {
       const a = (i * 2 * Math.PI) / segments
-      const p = vertex(width * cos(a), h + width * sin(a), z, colour, 0.68 + 0.29 * sin(a))
+      const r = dove ? width * 1.36 : width
+      const p = vertex(r * cos(a), h + r * sin(a), z, colour, 0.68 + 0.29 * sin(a))
       const q = k + ((i + 1) % segments)
       if (j) patch(p - segments, q - segments, q, p)
     }
@@ -67,12 +69,17 @@ function anatomy(condor, small) {
     patch(
       vertex(0, 0, -0.17, wing),
       vertex(0.055 * side, 0, -0.14, body),
-      vertex((condor ? 0.18 : 0.125) * side, 0.03, -0.418, small ? tips : wing),
+      vertex((condor || dove ? 0.18 : 0.125) * side, 0.03, -0.418, small ? tips : wing),
       vertex(0, 0.012, -0.475, tips)
     )
     // A shallow camber at the elbow and swept, independently flexing
     // wrists. Adult condors have a broad silver panel under each wing.
-    const rows = small
+    const rows = dove
+      ? [
+          [0.02, 0.13, -0.22], [0.21, 0.17, -0.265], [0.46, 0.16, -0.27],
+          [0.62, 0.18, -0.243], [0.8, 0.16, -0.18], [0.96, 0.073, -0.06], [1, 0.02, -0.011]
+        ]
+      : small
       ? [
           [0.025, 0.14, -0.17],
           [0.47, 0.18, -0.12],
@@ -99,7 +106,7 @@ function anatomy(condor, small) {
       }
     }
     // Scalloped trailing fringe of the shorter secondary feathers.
-    if (!small)
+    if (!small && !dove)
       for (let i = 0; i < 14; i++) {
         const u = 0.134 + 0.045 * i
         const arc = 0.053 * sin(4.2 * u)
@@ -136,8 +143,9 @@ export function flock(group, track, software) {
   if (!kind) return () => {}
   const condor = kind === 'condors'
   const small = kind === 'starlings'
-  const count = condor ? 5 : small ? (software ? 92 : 175) : software ? 11 : 18
-  const { vertices, index, tint } = anatomy(condor, small)
+  const dove = kind === 'doves'
+  const count = dove ? (software ? 25 : 46) : condor ? 5 : small ? (software ? 92 : 175) : software ? 11 : 18
+  const { vertices, index, tint } = anatomy(condor, small, dove)
   const pos = new T.BufferAttribute(new Float32Array(3 * vertices.length * count), 3)
   pos.setUsage(T.StreamDrawUsage)
   const g = new T.BufferGeometry()
@@ -147,7 +155,17 @@ export function flock(group, track, software) {
   const birds = Array.from({ length: count }, (_, i) => {
     for (const k of index) indices.push(i * vertices.length + k)
     const gain = 0.79 + 0.27 * rand()
-    for (const c of tint) colours.push(c * gain)
+    if (dove && i % 3 === 1) {
+      // Blue-grey backs, a green throat and soot-black primary bars
+      // amongst the white birds. Keep both colourways in one draw.
+      const pigment = new T.Color()
+      for (const [j, [x, , z]] of vertices.entries()) {
+        const u = Math.abs(x)
+        const stripe = u > 0.78 || (u > 0.45 && u < 0.51)
+        pigment.setHex(z > 0.15 && u < 0.13 ? 0x487d76 : stripe ? 0x434353 : 0x93a6bf)
+        colours.push(tint[3 * j] * pigment.r * gain, tint[3 * j + 1] * pigment.g * gain, tint[3 * j + 2] * pigment.b * gain)
+      }
+    } else for (const c of tint) colours.push(c * gain)
     // Concentrate every third starling around a following pocket. Keep
     // it interleaved so a reduced draw range still has the same shape.
     const knot = small && i % 3 === 1
@@ -166,6 +184,12 @@ export function flock(group, track, software) {
       bird.lag = [0, 0.42, -0.47, -0.23, 0.16][i]
       bird.lift = [0, 1.1, 0.7, 1.9, 2.6][i]
     }
+    if (dove) {
+      bird.lag = bellStrokes[i % 4 ? 0 : 1] + rand() * 0.34
+      bird.span = 0.41 + 0.14 * rand()
+      bird.depth = 9.7 + 7.2 * rand()
+      bird.lift = rand() * 1.92
+    }
     return bird
   })
   g.setAttribute('position', pos)
@@ -179,7 +203,7 @@ export function flock(group, track, software) {
   group.add(mesh)
   let previousStation, p
   return (cue, station, side, age, camera, scale = 1) => {
-    mesh.visible = cue === kind && age >= 0 && age < 5
+    mesh.visible = cue === (dove ? 'bells' : kind) && age >= (dove ? bellStrokes[0] : 0) && age < 5
     if (!mesh.visible) return
     if (station !== previousStation) {
       p = track.sample(station)
@@ -191,32 +215,51 @@ export function flock(group, track, software) {
     }
     mesh.position.set(p.x, p.y, p.z)
     mesh.rotation.y = -p.heading
-    const active = scale < 0.8 && small ? Math.ceil(count * 0.7) : count
+    const active = scale < 0.8 && (small || dove) ? Math.ceil(count * 0.7) : count
     const fade = min(1, age * 3, (5 - age) * 2)
     let k = 0
     for (let i = 0; i < active; i++) {
       const { phase, span, depth, pace, lag, lift } = birds[i]
       const t = age - (condor ? 1.36 : 1.48) - lag
-      const speed = (small ? 13 : 11) * pace
-      const lateral = -side * speed
-      const x = lateral * t
-      const forward = condor ? 13 : 5.5
-      const z = depth - forward * t + 1.9 * sin(1.63 * t + phase)
-      // A travelling wave passes through the murmuration as it wheels.
-      const wave = 3.2 * t + phase * 0.23 + depth * 0.12
-      const y = 3.9 + lift - p.pitch * z + (t < 0 ? 2.9 : 3.6) * t * t + (small ? 1.81 * sin(wave) : 0)
-      const yaw = atan2(lateral, -forward + 3.097 * cos(1.63 * t + phase))
-      const pitch = atan2((t < 0 ? 5.8 : 7.2) * t + (small ? 5.79 * cos(wave) : 0), hypot(speed, forward))
-      const roll = side * ((condor ? 0.6 : 0.37) * sin(t * 1.93 + phase) + 0.26 * min(1, t))
+      let x, y, z, yaw, pitch, roll
+      if (dove) {
+        // Dive from the two tower cornices into a crossing stream.
+        // Turn into the street, then climb away above the approach.
+        const bank = i % 2 ? -1 : 1
+        const a = max(0, age - lag) * pace
+        const arc = min(a * 1.49 + 0.44, Math.PI)
+        const dip = min(a * 1.88, Math.PI * 0.5)
+        const climb = max(a - 1.08, 0)
+        const vx = -bank * 16.15 * sin(arc) + 1.22 * a
+        const vy = -1.88 * (2.05 - lift) * sin(2 * dip) + 4.32 * climb
+        x = bank * (10.84 * cos(arc) + 1.42 + sin(phase)) + 0.61 * a * a
+        z = 3.7 + depth * a
+        y = 4.96 - (2.05 - lift) * sin(dip) ** 2 + 2.16 * climb * climb
+        yaw = atan2(vx, depth)
+        pitch = atan2(vy, hypot(vx, depth))
+        roll = bank * (0.47 * sin(2.7 * a) + 0.31 * cos(phase + a))
+      } else {
+        const speed = (small ? 13 : 11) * pace
+        const lateral = -side * speed
+        x = lateral * t
+        const forward = condor ? 13 : 5.5
+        z = depth - forward * t + 1.9 * sin(1.63 * t + phase)
+        // A travelling wave passes through the murmuration as it wheels.
+        const wave = 3.2 * t + phase * 0.23 + depth * 0.12
+        y = 3.9 + lift - p.pitch * z + (t < 0 ? 2.9 : 3.6) * t * t + (small ? 1.81 * sin(wave) : 0)
+        yaw = atan2(lateral, -forward + 3.097 * cos(1.63 * t + phase))
+        pitch = atan2((t < 0 ? 5.8 : 7.2) * t + (small ? 5.79 * cos(wave) : 0), hypot(speed, forward))
+        roll = side * ((condor ? 0.6 : 0.37) * sin(t * 1.93 + phase) + 0.26 * min(1, t))
+      }
       const sy = sin(yaw),
         cy = cos(yaw),
         sp = sin(pitch),
         cp = cos(pitch)
       const sr = sin(roll),
         cr = cos(roll)
-      const beat = phase + age * pace * (small ? 46 : condor ? 8 : 17)
-      const amplitude = small ? 0.68 : condor ? 0.085 + 0.29 * max(0, -t) : 0.47
-      const size = span * fade
+      const beat = phase + age * pace * (dove ? 35 : small ? 46 : condor ? 8 : 17)
+      const amplitude = dove ? 1.09 : small ? 0.68 : condor ? 0.085 + 0.29 * max(0, -t) : 0.47
+      const size = span * (dove ? min(fade, max(0, (age - lag) * 6)) : fade)
       for (let j = 0; j < vertices.length; j++) {
         const row = vertices[j]
         const u = row[0],

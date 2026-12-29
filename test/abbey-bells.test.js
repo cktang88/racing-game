@@ -19,8 +19,8 @@ test('all six strikes coincide with the clapper at the lip and the axle stays fi
   const body = new T.Matrix4(), relative = new T.Matrix4()
   const tip = new T.Vector3(), fixed = new T.Vector3()
   const impacts = []
-  const audio = actionAudio(type => {
-    if (type === 'noise') impacts.push(age)
+  const audio = actionAudio((type, frequency) => {
+    if (type === 'noise' && frequency === 1700) impacts.push(age)
   }, () => {})
   const render = t => update(kind, station, side, t, camera)
   render(0)

@@ -55,6 +55,10 @@ function strike(tone, kind, n, side, site) {
     tone('sine', hum * 2.46, hum * 2.46, 1.39, 0.12 * gain, 0, bank)
     tone('sine', hum * 4.1, hum * 4.1, 1.18, 0.1 * gain, 0, bank)
     tone('sine', hum * 4.12, hum * 4.12, 1.29, 0.061 * gain, 0.073, -bank)
+    if (n === 1 || n === 2) {
+      tone('noise', 2670, 660, 0.65, 0.12, 0, bank, 0.16)
+      tone('noise', 1270, 380, 0.83, 0.15, 0.09, -bank, 0.28)
+    }
   } else if (kind === 'flypast') {
     // Propeller harmonics approach on the right. Drop the pitch as
     // the wingmen peel across the deck and recede on the left.

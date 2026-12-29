@@ -7,11 +7,11 @@ import { chaseCamera } from '../client/chase-camera.js'
 import { flock } from '../client/flock.js'
 import { cueClock, cues } from '../client/course-cues.js'
 
-const species = ['condors', 'gulls', 'starlings']
+const species = ['condors', 'gulls', 'starlings', 'bells']
 for (const [id, list] of Object.entries(cues)) {
   for (const [kind, trigger, station, side] of list) {
     if (!species.includes(kind)) continue
-    test(`${id} ${station}m: ${kind} cross the chase view in one draw and replay deterministically`, () => {
+    test(`${id} ${station}m: ${kind === 'bells' ? 'doves' : kind} cross the chase view in one draw and replay deterministically`, () => {
       const group = new Group()
       const track = TRACKS[id]
       const draw = flock(group, track, false)
@@ -74,17 +74,16 @@ for (const [id, list] of Object.entries(cues)) {
   }
 }
 
-test('boost leaves enough time to see three complete wingspans at both Spire bends', () => {
-  const track = TRACKS.spire
+function boostedFlight(track, type, count, pixels, minimum, target) {
   const g = new Group(), draw = flock(g, track, false)
   const mesh = g.children[0], pos = mesh.geometry.attributes.position
   const camera = new PerspectiveCamera(55, 16 / 9, 0.12, 720)
   const rig = chaseCamera(camera, new Vector3()), clip = new Matrix4(), p = new Vector3()
-  const me = createRace([{ id: 'me' }], 'spire', 'tour', 0, false).cars[0]
+  const me = createRace([{ id: 'me' }], track.id, 'tour', 0, false).cars[0]
   me.x = 0
   me.v = 85
-  for (const [i, [kind, trigger, site, side]] of cues.spire.entries()) {
-    if (kind !== 'condors') continue
+  for (const [i, [kind, trigger, site, side]] of cues[track.id].entries()) {
+    if (kind !== type) continue
     const time = cueClock(track)
     let frames = 0
     rig.reset()
@@ -97,9 +96,9 @@ test('boost leaves enough time to see three complete wingspans at both Spire ben
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld)
       // Test the entire silhouette at 800 × 450. A wingtip or tiny
       // shape at the edge of the frame is not a readable flypast.
-      const stride = pos.count / 5
+      const stride = pos.count / count
       let seen = 0
-      for (let b = 0; b < 5; b++) {
+      for (let b = 0; b < count; b++) {
         let left = 1, right = -1, top = -1, bottom = 1, full = true
         for (let j = 0; j < stride; j++) {
           p.fromBufferAttribute(pos, b * stride + j).applyMatrix4(clip)
@@ -112,12 +111,17 @@ test('boost leaves enough time to see three complete wingspans at both Spire ben
           bottom = Math.min(bottom, p.y)
           top = Math.max(top, p.y)
         }
-        if (full && Math.hypot(400 * (right - left), 225 * (top - bottom)) >= 23) seen++
+        if (full && Math.hypot(400 * (right - left), 225 * (top - bottom)) >= pixels) seen++
       }
-      if (seen >= 3) frames++
+      if (seen >= minimum) frames++
     }
-    assert.ok(frames >= 14, site + ' m: ' + frames + ' frames')
+    assert.ok(frames >= target, site + ' m: ' + frames + ' frames')
   }
+}
+
+test('boost leaves time to see three entire condors or nine startled doves in frame', () => {
+  boostedFlight(TRACKS.spire, 'condors', 5, 23, 3, 14)
+  boostedFlight(TRACKS.vale, 'bells', 46, 9, 9, 12)
 })
 
 test('the murmuration reduces upload and draw size on constrained devices', () => {
@@ -138,7 +142,7 @@ test('the murmuration reduces upload and draw size on constrained devices', () =
     assert.ok(low[key] > 0)
   }
   const group = new Group()
-  flock(group, TRACKS.vale, true)(null)
+  flock(group, TRACKS.caldera, true)(null)
   assert.equal(group.children.length, 0)
 })
 
