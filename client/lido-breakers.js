@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishBuild } from './build-steps.js'
 import { cues } from './course-cues.js'
 import { randomSource, clamp, mix } from './lido-batch.js'
 import { copingHeight, stormBays } from './lido-marina.js'
@@ -45,25 +46,32 @@ const rows = section.length + wash.length
 
 // Tileable turbulent streaks. Slide the fine detail along the curved face
 // while its broad lighting and bubbles follow the changing cross-section.
-function ripples() {
+const size = 128
+let pixels
+function* streaks() {
   const rng = randomSource(775)
-  const size = 128
   const value = new Float32Array(size * size)
   for (let n = 8; n <= size; n *= 2) {
-    const grid = Float32Array.from({ length: n * n }, rng)
-    for (let i = 0; i < value.length; i++) {
-      const x = ((i % size) * n) / size,
-        y = (Math.floor(i / size) * n) / size
-      const a = Math.floor(x),
-        b = (a + 1) % n
+    const grid = new Float32Array(n * n)
+    for (let i = 0; i < grid.length; i++) grid[i] = rng()
+    const step = n / size
+    let i = 0
+    for (let y = 0; y < n; y += step) {
+      if (i % 4096 === 0) yield
       const r = Math.floor(y) * n,
         s = (r + n) % grid.length
-      value[i] += mix(mix(grid[r + a], grid[r + b], x - a), mix(grid[s + a], grid[s + b], x - a), y % 1)
+      const v = y - Math.floor(y)
+      for (let x = 0; x < n; x += step) {
+        const a = Math.floor(x),
+          b = (a + 1) % n
+        value[i++] += mix(mix(grid[r + a], grid[r + b], x - a), mix(grid[s + a], grid[s + b], x - a), v)
+      }
     }
   }
   const data = new Uint8Array(value.length * 4)
   const spray = new Uint8Array(value.length * 4).fill(255)
   for (let i = 0; i < value.length; i++) {
+    if (i % 2048 === 0) yield
     const v = value[i]
     const x = (2 * (i % size)) / size - 1
     const y = (2 * Math.floor(i / size)) / size - 1
@@ -72,9 +80,17 @@ function ripples() {
     const filament = max(0, v - 1.77) ** 1.48 + rng() ** 7
     spray[4 * i + 3] = 255 * clamp(rim * filament)
     const ridge = bump((v - 2.5) * 5.7)
-    data.fill(255 * clamp(0.12 + v * v * 0.09 + 0.37 * ridge), 4 * i, 4 * i + 3)
+    const light = 255 * clamp(0.12 + v * v * 0.09 + 0.37 * ridge)
+    data[4 * i] = data[4 * i + 1] = data[4 * i + 2] = light
     data[4 * i + 3] = 255 * clamp(0.74 + 0.14 * v)
   }
+  return { data, spray }
+}
+
+function* ripples() {
+  // Retain only the two pixel arrays on replay. Each stage owns and
+  // disposes its own GPU textures.
+  pixels ??= yield* streaks()
   function texture(pixels) {
     const map = new T.DataTexture(pixels, size, size)
     map.wrapS = map.wrapT = T.RepeatWrapping
@@ -84,7 +100,7 @@ function ripples() {
     map.needsUpdate = true
     return map
   }
-  return { water: texture(data), mist: texture(spray) }
+  return { water: texture(pixels.data), mist: texture(pixels.spray) }
 }
 
 function crest(col, t) {
@@ -231,12 +247,16 @@ function swell(group, steps, water) {
 }
 
 export function lidoBreakers(group, track, software) {
+  return finishBuild(lidoBreakerSteps(group, track, software))
+}
+
+export function* lidoBreakerSteps(group, track, software) {
   const steps = software ? 44 : 96
   const sites = new Map()
   for (const [kind, , station, side] of cues.lido) {
     if (kind === 'surf') sites.set(station, shoreline(track, station, side, steps))
   }
-  const { water, mist } = ripples()
+  const { water, mist } = yield* ripples()
   const body = swell(group, steps, water)
   const rng = randomSource(85923)
   const seeds = Array.from({ length: software ? 320 : 656 }, () => [rng(), rng(), rng(), rng(), rng()])

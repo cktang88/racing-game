@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { texture } from './textures.js'
-import { lidoBreakers } from './lido-breakers.js'
 import { fountainJets } from './aqueduct-show.js'
 import { randomSource } from './lido-batch.js'
 import { steamShow } from './caldera-steam.js'
@@ -42,7 +41,6 @@ function rose() {
 
 export function coursePlumes(group, track, software) {
   if (track.id === 'nami') return () => {}
-  if (track.id === 'lido') return lidoBreakers(group, track, software)
   const pose = new T.Object3D(),
     colour = new T.Color()
   const cones = []

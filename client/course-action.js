@@ -2,6 +2,7 @@ import { finishBuild } from './build-steps.js'
 import { procession } from './procession.js'
 import { harbourShow } from './harbour-show.js'
 import { coursePlumes } from './course-plumes.js'
+import { lidoBreakerSteps } from './lido-breakers.js'
 import { abbeyGate, cues, cueClock } from './course-cues.js'
 import { flock } from './flock.js'
 import { aerobatics } from './aerobatics.js'
@@ -32,7 +33,8 @@ export function* courseActionSteps(group, track, software) {
   yield
   displays.push(flock(group, track, software))
   yield
-  if (track.id !== 'vale') displays.push(coursePlumes(group, track, software))
+  if (track.id === 'lido') displays.push(yield* lidoBreakerSteps(group, track, software))
+  else if (track.id !== 'vale') displays.push(coursePlumes(group, track, software))
   return (time, me, camera, scale, calm, ages = !calm && me && clock(me, time)) => {
     if (people) people(time, me, scale, calm)
     let kind = null,
