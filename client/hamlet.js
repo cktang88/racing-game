@@ -257,8 +257,15 @@ function house(b, p, side, random, farm, shop) {
         b.box(f(x - w / 6 + 0.06, y + 1, z), 0.16, 3.25, 0.15, timber, yaw)
         b.beam(f(x - w / 6 + 0.06, y - 0.45, z), f(x - 0.69, y + 0.95, z), 0.095, 0.095, timber, 4)
         b.box(f(x, y + 0.96, z), 1.35, 1.94, 0.08, shadow, yaw)
-        for (const sign of [-1, 1])
-          b.box(f(x + sign * 0.97, y + 0.94, z + 0.05), 0.58, 1.84, 0.12, shade, yaw, 'trim', MID)
+        const reveal = 0.7 + 0.19 * Math.sin(x * 4 + y + yaw * 5)
+        for (const sign of [-1, 1]) {
+          const u = x + sign * (0.68 + 0.29 * Math.cos(reveal))
+          const angle = yaw - sign * reveal
+          b.box(f(u, y + 0.94, z + 0.23), 0.58, 1.84, 0.12, shade, angle, 'trim', MID, 0.45)
+          for (const dy of [0.33, 1.54])
+            b.box(f(u, y + dy, z + 0.31), 0.59, 0.075, 0.045, iron, angle, 'trim', MID)
+        }
+        b.box(f(x, y - 0.05, z + 0.09), 1.71, 0.14, 0.33, ivory, yaw, 'trim', MID)
         b.box(f(x, y + 0.94, z + 0.07), 0.07, 1.89, 0.09, oak, yaw, 'trim', MID)
       } else {
         for (const sign of [-1, 1]) opening(b, f, x + sign * 0.51, y, z, 0.42, 1.38, false, random() < 0.12)

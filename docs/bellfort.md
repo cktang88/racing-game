@@ -22,10 +22,10 @@ The table compares the same chase run within a metre at each station. Counts com
 
 | Location | Initial triangles | Revised triangles | Initial → revised draws |
 | --- | ---: | ---: | ---: |
-| Gate | 495,774 | 379,488 | 71 → 71 |
-| Mill | 567,140 | 446,945 | 90 → 101 |
-| Orchard | 497,141 | 376,862 | 90 → 98 |
-| Market | 579,472 | 457,162 | 98 → 102 |
+| Gate | 495,774 | 383,444 | 71 → 71 |
+| Mill | 567,140 | 450,901 | 90 → 101 |
+| Orchard | 497,141 | 380,818 | 90 → 98 |
+| Market | 579,472 | 462,318 | 98 → 102 |
 
 To reproduce with Chromium, run `FRAMES=1 node scripts/course-film.mjs vale 998 2191 2557 3841`. Set `OUT` to change the frame directory or `CHROMIUM` to select another browser binary.
 

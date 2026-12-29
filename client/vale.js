@@ -53,16 +53,21 @@ export function* valeGround(group, track, software) {
     indices = [],
     shades = []
   const shadow = new Float32Array(position.count)
-  function crown(x, y, z, size, tile) {
+  function crown(x, y, z, size, tile, near) {
     const u = tile * 0.25 + 0.003,
       v = 0.754,
       tilt = rand() * 3
-    for (let n = 0; n < 2; n++) {
+    // Stagger the crown lobes so their centres don't meet at one seam.
+    const planes = near ? 3 : 2
+    for (let n = 0; n < planes; n++) {
       const i = positions.length / 3,
-        a = tilt + (n * Math.PI) / 2
+        a = tilt + (n * Math.PI) / planes
       const dx = cos(a) * size * 0.5,
         dz = sin(a) * size * 0.5
-      positions.push(x - dx, y, z - dz, x + dx, y, z + dz, x + dx, y + size, z + dz, x - dx, y + size, z - dz)
+      const cx = x + (near ? dz * 0.36 : 0)
+      const cz = z - (near ? dx * 0.36 : 0)
+      const top = y + size * (near ? 0.91 + 0.085 * cos(3 * n + tilt) : 1)
+      positions.push(cx - dx, y, cz - dz, cx + dx, y, cz + dz, cx + dx, top, cz + dz, cx - dx, top, cz - dz)
       tex.push(u, v, u + 0.244, v, u + 0.244, v + 0.242, u, v + 0.242)
       indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
       shades.push(0.18, 0.21, 0.16, 0.18, 0.21, 0.16, 0.91, 0.95, 0.7, 0.91, 0.95, 0.7)
@@ -113,7 +118,7 @@ export function* valeGround(group, track, software) {
       color.setXYZ(i, tint.r, tint.g, tint.b)
       if (d > 28 && !crops && h < 119 && rand() < (software ? 0.31 : 0.18) && hypot(x - 130, z) < 750) {
         const size = 7 + rand() * 10
-        crown(x, h - size * 0.17, z, size, floor(rand() * 4))
+        crown(x, h - size * 0.17, z, size, floor(rand() * 4), d < 75)
         // Store the strongest canopy occlusion. Overlapping crowns must
         // leave some indirect light on the forest floor.
         for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
