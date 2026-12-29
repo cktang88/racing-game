@@ -148,13 +148,16 @@ export function flock(group, track, software) {
     for (const k of index) indices.push(i * vertices.length + k)
     const gain = 0.79 + 0.27 * rand()
     for (const c of tint) colours.push(c * gain)
+    // Concentrate every third starling around a following pocket. Keep
+    // it interleaved so a reduced draw range still has the same shape.
+    const knot = small && i % 3 === 1
     return {
       phase: rand() * 6.28,
-      span: (small ? 0.26 : condor ? 1.55 : 0.86) * (0.89 + 0.19 * rand()),
-      depth: (rand() - 0.5) * (small ? 15 : 22),
-      pace: 0.88 + rand() * 0.23,
-      lag: i === 0 ? 0 : (rand() - 0.5) * (small ? 1.73 : 1.96),
-      lift: i === 0 ? 0 : rand() * (small ? 3.1 : 7)
+      span: (small ? 0.3 : condor ? 1.55 : 0.86) * (0.89 + 0.19 * rand()),
+      depth: knot ? -5 + 4 * rand() : (rand() - 0.5) * (small ? 15 : 22),
+      pace: knot ? 0.97 + rand() * 0.06 : 0.88 + rand() * 0.23,
+      lag: i === 0 ? 0 : knot ? 0.4 + 0.27 * rand() : (rand() - 0.5) * (small ? 1.73 : 1.96),
+      lift: i === 0 ? 0 : knot ? 0.62 + 1.38 * rand() : rand() * (small ? 3.1 : 7)
     }
   })
   g.setAttribute('position', pos)

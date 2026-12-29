@@ -95,3 +95,23 @@ test('the murmuration reduces upload and draw size on constrained devices', () =
   flock(group, TRACKS.vale, true)(null)
   assert.equal(group.children.length, 0)
 })
+
+test('the starling flock keeps a dense following knot and open lead on both budgets', () => {
+  const [kind, , station, side] = cues.delta.find(c => c[0] === 'starlings')
+  for (const software of [false, true]) {
+    const group = new Group()
+    const draw = flock(group, TRACKS.delta, software)
+    draw(kind, station, side, 1.25, null, software ? 0.7 : 1)
+    const pos = group.children[0].geometry.attributes.position
+    const vertices = pos.updateRanges[0].count / 3
+    let knot = 0,
+      lead = 0
+    for (let i = 0; i < vertices; i++) {
+      const x = side * pos.getX(i)
+      if (x < 0) lead++
+      if (Math.abs(x - 10) < 2.36 && Math.abs(pos.getY(i) - 5.4) < 2) knot++
+    }
+    assert.ok(knot > 0.3 * vertices && knot < 0.6 * vertices)
+    assert.ok(lead > 0.1 * vertices)
+  }
+})
