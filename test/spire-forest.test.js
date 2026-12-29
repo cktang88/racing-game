@@ -72,6 +72,16 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     const trees = group.children.filter(mesh => mesh.name === 'Spire · subalpine firs')
     const light = group.children.filter(mesh => mesh.name.includes('· shafts '))
     const sun = new T.Vector3(...SPIRE_SUN).normalize()
+    // Check the actual triangles from the grove to the boundary of the
+    // massif, including the ridge outside the dynamic shadow camera.
+    for (let s = 450; s <= 530; s += 2) {
+      const p = track.sample(s)
+      for (let t = 0; t < 1200; t += 2) {
+        const x = p.x + t * sun.x, z = p.z + t * sun.z
+        if (Math.abs(x) >= 799 || Math.abs(z) >= 799) break
+        assert.ok(soil(x, z) < p.y + t * sun.y, 'sunlit opening at ' + s + ' blocked at ' + t)
+      }
+    }
     assert.ok(light.length && light.length <= 4)
     for (const shaft of light) {
       assert.equal(shaft.material.depthWrite, false)

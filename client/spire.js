@@ -100,6 +100,10 @@ function rockField() {
   }
 }
 
+const azimuth = Math.hypot(SPIRE_SUN[0], SPIRE_SUN[2])
+const west = SPIRE_SUN[0] / azimuth,
+  north = SPIRE_SUN[2] / azimuth
+
 function relief(x, z, field) {
   let h = 4
   for (const ridge of crags) {
@@ -119,7 +123,18 @@ function relief(x, z, field) {
   const block = field(0.028 * u - 0.017 * v, 0.015 * v + 0.008 * u)
   const joint = abs(field(0.044 * x + 0.02 * v, 0.024 * v - 0.014 * x))
   const detail = field(0.097 * x, 0.086 * z)
-  return h + (8 + 0.135 * h) * (block + 0.63 * joint + 0.25 * detail - 0.21)
+  h += (8 + 0.135 * h) * (block + 0.63 * joint + 0.25 * detail - 0.21)
+  // A hanging valley opens Fir Hollow to the low setting sun. Work in
+  // the sun's horizontal frame so both flanks still enclose the grove,
+  // leaving room for tree crowns on the valley floor.
+  const reach = (x - 232) * west + (z + 332) * north
+  if (reach > 60) {
+    const cross = abs((z + 332) * west - (x - 232) * north + 12 * field(0.009 * u, 0.006 * v))
+    const valley = T.MathUtils.smoothstep(reach, 60, 114) * (1 - T.MathUtils.smoothstep(cross, 40, 151))
+    const bed = 11 + reach * 0.081 + block * 6 + 2 * detail + 0.0028 * cross * cross
+    h += min(0, bed - h) * valley
+  }
+  return h
 }
 
 // Keep the persistent terrain sampler separate from the temporary build
