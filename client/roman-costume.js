@@ -103,15 +103,14 @@ function tailor() {
       bar([x * 0.49, y + 0.018, 0.096], [x * 1.53, y + 0.023, 0.084], 0.0035, 0.002, 0x4d3027, 5)
     }
   }
-  function turnHead(yaw, tilt, breadth) {
+  // Pose the mesh built so far before stitching it to the fixed costume.
+  function pivot(origin, angles, breadth = 1) {
+    const point = new T.Vector3(),
+      rotation = new T.Quaternion().setFromEuler(angles)
     for (let i = 0; i < v.length; i += 3) {
-      const x = v[i] * breadth,
-        y = v[i + 1] - 1.585,
-        z = v[i + 2]
-      const forward = z * cos(tilt) + y * sin(tilt)
-      v[i] = x * cos(yaw) + forward * sin(yaw)
-      v[i + 1] = 1.585 + y * cos(tilt) - z * sin(tilt)
-      v[i + 2] = forward * cos(yaw) - x * sin(yaw)
+      point.fromArray(v, i).sub(origin)
+      point.x *= breadth
+      point.applyQuaternion(rotation).add(origin).toArray(v, i)
     }
   }
   function finish() {
@@ -132,7 +131,7 @@ function tailor() {
     geom.computeVertexNormals()
     return geom
   }
-  return { rings, ball, bar, head, turnHead, finish, vertex, faces }
+  return { rings, ball, bar, head, pivot, finish, vertex, faces }
 }
 
 export function legionary() {
@@ -278,7 +277,7 @@ export function scutum() {
 }
 
 function drapedFigure(cut) {
-  const { head, turnHead, rings, ball, bar, vertex, faces, finish } = tailor()
+  const { head, pivot, rings, ball, bar, vertex, faces, finish } = tailor()
   head(0, cut)
   const grey = cut === 1,
     curls = cut === 2
@@ -321,9 +320,9 @@ function drapedFigure(cut) {
       6
     )
   }
-  turnHead(
-    grey ? 0.21 : curls ? -0.22 : 0,
-    grey ? 0.12 : curls ? -0.045 : 0.041,
+  pivot(
+    new T.Vector3(0, 1.585, 0),
+    new T.Euler(grey ? 0.12 : curls ? -0.045 : 0.041, grey ? 0.21 : curls ? -0.22 : 0, 0, 'YXZ'),
     grey ? 0.93 : curls ? 1 : 1.12
   )
   // Stitch the falling edge as one panel. The pin sits on the shoulder,
@@ -398,16 +397,13 @@ function drapedFigure(cut) {
   return finish()
 }
 
-// Blend gaze, head shapes and hair on the same instance batch.
-// The torso and hands stay in the same pose across all three cuts.
-export function senator() {
-  const g = drapedFigure(0)
-  const cuts = [drapedFigure(1), drapedFigure(2)]
+function blend(g, poses, tint = false) {
   g.morphTargetsRelative = true
-  for (const key of ['position', 'normal', 'color']) {
+  const channels = tint ? ['position', 'normal', 'color'] : ['position', 'normal']
+  for (const key of channels) {
     const base = g.attributes[key].array
-    g.morphAttributes[key] = cuts.map(cut => {
-      const attr = cut.attributes[key]
+    g.morphAttributes[key] = poses.map(pose => {
+      const attr = pose.attributes[key]
       for (let i = 0; i < base.length; i++) attr.array[i] -= base[i]
       return attr
     })
@@ -415,11 +411,13 @@ export function senator() {
   return g
 }
 
-export function salutingArm() {
-  const { bar, ball, finish } = tailor()
-  ball(0, 0, 0, 0.095, 0.083, 0.094, ivory, 6)
-  bar([0, 0, 0], [-0.29, 0.05, 0.061], 0.096, 0.079, ivory)
-  ball(-0.29, 0.05, 0.061, 0.065, 0.074, 0.069, ivory)
+// Blend gaze, head shapes and hair on the same instance batch.
+export function senator() {
+  return blend(drapedFigure(0), [drapedFigure(1), drapedFigure(2)], true)
+}
+
+function greeting(stretch) {
+  const { bar, ball, pivot, finish } = tailor()
   bar([-0.29, 0.05, 0.061], [-0.31, 0.304, 0.134], 0.055, 0.036, complexions[0])
   ball(-0.31, 0.335, 0.141, 0.046, 0.064, 0.029, complexions[0])
   ball(-0.267, 0.352, 0.16, 0.018, 0.043, 0.016, complexions[0], 6)
@@ -429,7 +427,15 @@ export function salutingArm() {
     const h = 0.447 - 0.007 * (i - 2) ** 2
     bar([x, 0.358, 0.14], [x + 0.009 * d, h, 0.151], 0.012, 0.006, complexions[0], 5)
   }
+  if (stretch) pivot(new T.Vector3(-0.29, 0.05, 0.061), new T.Euler(0.16, 0.25, 0.94))
+  ball(0, 0, 0, 0.095, 0.083, 0.094, ivory, 6)
+  bar([0, 0, 0], [-0.29, 0.05, 0.061], 0.096, 0.079, ivory)
+  ball(-0.29, 0.05, 0.061, 0.065, 0.074, 0.069, ivory)
   return finish()
+}
+
+export function salutingArm() {
+  return blend(greeting(false), [greeting(true)])
 }
 
 export function leg() {

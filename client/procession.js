@@ -98,6 +98,7 @@ export function procession(group, track, software) {
   const root = new T.Object3D(),
     part = new T.Object3D(),
     matrix = new T.Matrix4(),
+    reach = { morphTargetInfluences: [0] },
     tint = new T.Color()
   function pose(mesh, x, y, z, rx, ry, rz, shade, dye) {
     part.position.set(x, y, z)
@@ -181,7 +182,7 @@ export function procession(group, track, software) {
           const angle = held
             ? 1.42 + 0.08 * pace
             : welcome
-              ? 1.07 - 0.73 * raise + 0.13 * pace
+              ? 1.07 - (0.81 + 0.32 * cos(phase)) * raise + 0.13 * pace
               : 0.61 - 1.36 * raise + 0.28 * raise * wave
           pose(
             arms,
@@ -194,6 +195,10 @@ export function procession(group, track, software) {
             shade,
             civil.dye
           )
+          // The hand trails the upper arm, then opens out as the car draws level.
+          const stretch = welcome ? 0.53 + 0.42 * sin(3 * phase) : 0.54 + 0.42 * wave
+          reach.morphTargetInfluences[0] = calm || held ? 0 : stretch * (1 - smoothstep(distance, 3, 33))
+          arms.setMorphAt(arms.count - 1, reach)
         } else
           pose(
             shields,

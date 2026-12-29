@@ -14,6 +14,7 @@ test('temple spectators stand at varied depths and react independently on replay
     draw(t, { s }, 1, calm)
     return group.children.map(mesh => ({
       pose: mesh.instanceMatrix.array.slice(0, mesh.count * 16),
+      shape: mesh.morphTexture?.image.data.slice(0, mesh.count * mesh.morphTexture.image.width),
       tint: mesh.instanceColor.array.slice(0, mesh.count * 3)
     }))
   }
@@ -42,9 +43,17 @@ test('temple spectators stand at varied depths and react independently on replay
   assert.ok(range(depth) > 0.38 && range(along) > 0.36)
   assert.ok(range(hands) > 0.52)
   assert.ok(wool.size >= 5)
-  assert.notDeepEqual(first, read(4090, 106))
+  const level = read(4090, 106)
+  assert.notDeepEqual(first[3].shape, level[3].shape)
+  const reach = { morphTargetInfluences: [0] }
+  arms.getMorphAt(0, reach)
+  assert.ok(reach.morphTargetInfluences[0] > 0)
+  arms.getMorphAt(1, reach)
+  assert.equal(reach.morphTargetInfluences[0], 0)
   assert.deepEqual(first, read(4075, 105))
   assert.deepEqual(read(4075, 105, true), read(4075, 150, true))
+  arms.getMorphAt(0, reach)
+  assert.equal(reach.morphTargetInfluences[0], 0)
 })
 
 test('the nearest shield bindings and hands stay outside the shoulder during a pass', () => {
@@ -52,6 +61,8 @@ test('the nearest shield bindings and hands stay outside the shoulder during a p
     draw = procession(group, track, false)
   const [, shields, , hands] = group.children
   const pose = new T.Matrix4(),
+    offset = new T.Vector3(),
+    reach = { morphTargetInfluences: [0] },
     v = new T.Vector3()
   for (const station of [110, 1740, 4110, 6040]) {
     for (let d = -69; d <= 29; d += 3) {
@@ -72,8 +83,14 @@ test('the nearest shield bindings and hands stay outside the shoulder during a p
           const side = Math.sign((p.x - r.x) * x + (p.z - r.z) * z)
           const edge = track.edge(at, side)
           const position = mesh.geometry.attributes.position
+          if (mesh === hands) hands.getMorphAt(i, reach)
           for (let k = 0; k < position.count; k++) {
-            v.fromBufferAttribute(position, k).applyMatrix4(pose)
+            v.fromBufferAttribute(position, k)
+            if (mesh === hands) {
+              offset.fromBufferAttribute(hands.geometry.morphAttributes.position[0], k)
+              v.addScaledVector(offset, reach.morphTargetInfluences[0])
+            }
+            v.applyMatrix4(pose)
             assert.ok(((v.x - r.x) * x + (v.z - r.z) * z) * side > edge)
           }
         }
