@@ -45,6 +45,9 @@ test('galleries keep spectators off the road and animate only in view', t => {
       // around the *actual* stand, including those far from the grid.
       const station = Number(stand.name.split(' ').at(-1))
       assert.ok(Number.isFinite(station))
+      const deck = stand.getObjectByName('Race deck').geometry.boundingBox
+      if (track.id === 'nami' && station > 0) assert.ok(deck.min.y + stand.position.y < -1)
+      if (track.id === 'delta' || track.id === 'vale') assert.ok(deck.min.y < -1)
       for (let s = station - 60; s < station + 80; s += 0.5) {
         for (const side of [-1, 1]) {
           const p = track.sample(s, side * track.edge(s, side))

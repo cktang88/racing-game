@@ -114,7 +114,7 @@ function section() {
 
 // Timber decks stand on the desert soil. Cantilevered marine trusses tie
 // the night galleries to the outside web of the bridge, below the railing.
-function deck(frame, lights, base, night, desert, team, pier) {
+function deck(frame, lights, base, night, desert, team, pierHeight) {
   const { face, block, tube } = frame
   const [primary, contrast] = team
   const rail = desert ? 0x534337 : night ? 0x8793ac : aluminium
@@ -125,20 +125,24 @@ function deck(frame, lights, base, night, desert, team, pier) {
     block(0, base + 0.61 * y - 0.315, -0.052 - 1.42 * y, 12.08, 0.472, 0.086, riser)
   }
   for (const x of [-5.31, -2.11, 2.11, 5.31]) {
-    if (pier) {
-      const shaft = 12.61
+    if (pierHeight) {
+      // The bridge rises along the starting straight. Measure from this
+      // deck so each pile reaches below the waterline at world y = 0.
+      const shaft = pierHeight + 1.2
       block(x, -shaft * 0.5, -1.24, 0.59, shaft, 1.02, 0x788e9d)
+      block(x, 0.12 - pierHeight, -1.24, 0.93, 1.08, 1.53, 0x455470)
       block(x, -0.36, -1.24, 0.86, 0.613, 2.93, rail)
       for (const sign of [-1, 1]) tube([x, -1.73, -1.24], [x, -0.48, -1.24 + 1.2 * sign], 0.136, rail, 4)
     } else if (night) {
-      block(x, -0.76, -0.18, 0.214, 0.27, 5.56, rail)
+      block(x, -0.76, 0.76, 0.214, 0.27, 7.44, rail)
       tube([x, -2.31, 2.23], [x, -0.843, -2.61], 0.11, rail, 4)
       tube([x, -2.31, 2.23], [x, -0.843, 2.23], 0.15, charcoal, 4)
-      tube([x, -2.31, 2.23], [x, -0.843, 3.22], 0.103, charcoal, 4)
+      tube([x, -2.31, 2.23], [x, -0.843, 4.39], 0.103, charcoal, 4)
     }
     for (const j of [0, 1]) {
       const z = -0.11 - 2.56 * j
-      const foot = pier ? -0.47 : night ? -0.88 : desert ? -1.81 : -0.52
+      // The footpath across Via's uphill gallery falls by 1.08 m.
+      const foot = pierHeight ? -0.47 : night ? -0.88 : desert ? -1.81 : -1.12
       const top = base + 0.61 * j - 0.02
       block(x, (top + foot) * 0.5, z, 0.175, top - foot, 0.184, riser)
     }
@@ -304,7 +308,7 @@ function* pavilion(parent, track, station, side, index, materials) {
   const { red, cool } = raceColours(track.id)
   const team = index ? [cool, red] : [red, cool]
   lights.tint(2.15)
-  deck(frame, lights, base, night, desert, team, pier)
+  deck(frame, lights, base, night, desert, team, pier ? p.y : 0)
   yield
   roof(frame, lights, base, night, desert, team)
   yield
