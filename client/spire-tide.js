@@ -9,8 +9,10 @@ const { smoothstep } = MathUtils
 // the stack in the prevailing (0.96, 0.28) swell.
 function strip(sheet, samples) {
   const rows = [[], [], [], [], []]
+  const exposure = []
   for (const { x, z, dx, dz, lip, u, span, ox = x, oz = z } of samples) {
     const exposed = smoothstep(-dx * SPIRE_WIND[0] - dz * SPIRE_WIND[1], -0.82, 0.77)
+    exposure.push(exposed)
     const reach = span * (0.57 + 0.55 * exposed)
     const drift = 0.061 * sin(x * 1.04 + z * 0.35) + 0.028 * cos(z * 2.12 - x * 0.71)
     const top = min(1, (0.84 + 1.47 * exposed) / max(0.03, lip[1]))
@@ -20,13 +22,16 @@ function strip(sheet, samples) {
     const rx = dx * reach,
       rz = dz * reach
     rows[0].push([px, height, pz, u, 0.15, 0.47, 0.54, 0.65, 0])
-    rows[1].push([x + 0.18 * dx, 0.091, z + 0.18 * dz, u, 0.24, 0.38, 0.47, 0.52, 0.9])
+    rows[1].push([x + 0.18 * dx, 0.091, z + 0.18 * dz, u, 0.45 + 0.48 * drift, 0.19, 0.2, 0.21, 0.8])
     const white = 0.46 + 0.82 * exposed
-    rows[2].push([x + rx * 0.21, 0.27, z + rz * 0.21, u, 0.52 + drift, white, white * 0.94, white * 0.89, 0.42 + 0.55 * exposed])
+    rows[2].push([
+      x + rx * 0.21, 0.27, z + rz * 0.21, u, 0.52 + drift,
+      white, white * 0.94, white * 0.89, 0.42 + 0.55 * exposed
+    ])
     rows[3].push([ox + rx * 0.54, 0.12, oz + rz * 0.54, u, 0.66 + drift, 0.92, 0.84, 0.78, 0.31 + 0.32 * exposed])
     rows[4].push([ox + rx, 0.048, oz + rz, u, 0.965, 0.74, 0.63, 0.58, 0])
   }
-  sheet.strip(rows)
+  sheet.strip(rows, exposure)
 }
 
 export function stackWash(sheet, rock, x, z, h) {
@@ -119,7 +124,7 @@ export function tide(sheet, sea) {
   const strips = []
   const point = new Vector3()
   let start = 0
-  function add(rows) {
+  function add(rows, exposure) {
     const n = rows[0].length
     const bounds = new Box3()
     const wave = new Float32Array(n * 3)
@@ -129,7 +134,7 @@ export function tide(sheet, sea) {
       const [u, v] = sea.phase(x, z)
       wave[3 * i] = u
       wave[3 * i + 1] = v
-      wave[3 * i + 2] = (rows[2][i][8] - 0.42) / 0.55
+      wave[3 * i + 2] = exposure[i]
     }
     strips.push({
       start, n, wave, bounds: bounds.expandByScalar(1.25),
@@ -185,9 +190,22 @@ export function tide(sheet, sea) {
           const crest = pressure * (0.12 + 0.88 * open)
           const rise = 0.11 + 0.44 * pressure + 0.45 * drain
           const top = start + i,
-            base = 3 * (top + n)
-          reach(top, base, rise, 0.08 + rise * (rest[3 * top + 1] - 0.08), 0.11 * drain)
-          rgba[4 * (top + n) + 3] = 0.47 + 0.33 * (1 - open) + 0.17 * drain
+            base = 3 * (top + n),
+            tint = 4 * (top + n)
+          const edge = 3 * top
+          reach(top, base, rise, 0.08 + rise * (rest[edge + 1] - 0.08), 0.17 * drain)
+          // A steep rising front throws a bright sheet onto the slab.
+          // The retreat leaves a darker wet patch above the falling foam.
+          const strike = crest * (0.56 + 0.44 * smoothstep(pressure - drain, 0.03, 0.52))
+          const wet = rise * (0.09 + 0.63 * strike + 0.15 * drain)
+          vertices[base] = rest[base] + wet * (rest[edge] - rest[base])
+          vertices[base + 1] = 0.09 + wet * (rest[edge + 1] - 0.09)
+          vertices[base + 2] = rest[base + 2] + wet * (rest[edge + 2] - rest[base + 2])
+          const tone = 0.12 + 1.34 * strike + 0.12 * drain * open
+          rgba[tint] = tone
+          rgba[tint + 1] = tone * 0.98
+          rgba[tint + 2] = tone * 0.94
+          rgba[tint + 3] = 0.38 + 0.32 * (1 - open) + 0.48 * strike + 0.1 * drain
           const roll = 0.61 + 0.45 * approach + 0.26 * drain - 0.29 * pressure
           reach(top + 2 * n, base, roll, 0.083 + 0.79 * crest, 0.095 + 0.87 * crest)
           const run = open * (0.34 * approach + 0.23 * drain)

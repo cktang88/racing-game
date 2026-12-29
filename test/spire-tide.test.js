@@ -66,12 +66,15 @@ test('the incoming swell lifts and drains at a stack, with exact seeks and no in
   draw(1)
   assert.equal(position.version, 1)
   let low = Infinity, high = 0, bright = 0, dark = 1
+  let strike = false, drained = false
   for (let frame = 0; frame < 480; frame++) {
     draw(1 + frame / 30)
     low = Math.min(low, position.getY(0))
     high = Math.max(high, position.getY(0))
     bright = Math.max(bright, color.getW(4))
     dark = Math.min(dark, color.getW(4))
+    if (position.getY(2) > 1 && color.getX(2) > 1) strike = true
+    if (strike && position.getY(2) < 0.2 && color.getX(2) < 0.25) drained = true
     assert.ok(position.array.every(Number.isFinite))
     assert.ok(color.array.every(Number.isFinite))
     for (const attr of [position, color]) {
@@ -80,6 +83,7 @@ test('the incoming swell lifts and drains at a stack, with exact seeks and no in
   }
   assert.ok(high - low > 1.3)
   assert.ok(bright - dark > 0.55)
+  assert.ok(strike && drained, 'a bright rush above the rocks must return to dark, low water')
   draw(1)
   assert.deepEqual(position.array, first)
   assert.deepEqual(color.array, tint)
