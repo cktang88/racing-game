@@ -1,8 +1,8 @@
 # Trackside close-ups
 
-Open either image for the full frame. The left column shows `75fdcf7`. Both sides use the same lens, station, height, direction and full-detail geometry setting. The [independent review](photo-verdict.md) records two rounds of criticism against the linked photographs. The last pass after review darkened the Spire expansion joint and removed the fold in Bellfort’s leaves.
+The first three sections document an earlier pass on the courses. Open either image for the full frame. The left column shows `75fdcf7`. Both sides use the same lens, station, height, direction and full-detail geometry setting. The [independent review](photo-verdict.md) records two rounds of criticism against the linked photographs. The last pass after review darkened the Spire expansion joint and removed the fold in Bellfort’s leaves.
 
-The [inspection camera](../scripts/course-detail.mjs) uses WebGL with shadows and ACES tone mapping at 800 × 450. Antialiasing, post-processing, cars and HUD are off to expose edges. Run `OUT=/tmp/detail node scripts/course-detail.mjs spire vale delta`. Each study below links to the original reference photographs, with source notes for the artwork used in game.
+The [inspection camera](../scripts/course-detail.mjs) uses WebGL with shadows and ACES tone mapping at 800 × 450. Antialiasing, post-processing, cars and HUD are off to expose edges. Run `OUT=/tmp/detail node scripts/course-detail.mjs spire vale delta`. The original Delta Crown cameras are available at revision `531e739`. The current script captures [Via Imperia](#via-imperia) for `delta`. Each study below links to the original reference photographs, with source notes for the artwork used in game.
 
 ## [Bellfort Vale · photographic references](bellfort-detail.md)
 
@@ -28,7 +28,7 @@ The [inspection camera](../scripts/course-detail.mjs) uses WebGL with shadows an
 | [![Rotor before](racing/detail/delta-rotor-before.jpg)](racing/detail/delta-rotor-before.jpg) | [![Rotor after](racing/detail/delta-rotor-after.jpg)](racing/detail/delta-rotor-after.jpg) |
 | [![Island before](racing/detail/delta-island-before.jpg)](racing/detail/delta-island-before.jpg) | [![Island after](racing/detail/delta-island-after.jpg)](racing/detail/delta-island-after.jpg) |
 
-## Rendering cost
+## Rendering cost of the earlier pass
 
 These are submissions for each inspection frame. More detailed structures add draw calls, particularly at the lock. Culling reduces terrain triangles on Spire and in Bellfort. Actual frame times also depend on pixel cost, shadows, vehicles and GPU.
 
@@ -43,3 +43,27 @@ These are submissions for each inspection frame. More detailed structures add dr
 | Delta Lock | 48 → 72 | 225,125 → 232,949 |
 | Delta Rotor | 41 → 51 | 196,737 → 201,839 |
 | Delta Island | 50 → 61 | 228,095 → 232,651 |
+
+## Via Imperia
+
+[Driving views](chase-review.md#from-delta-crown-to-rome) · [Architecture and landscape photographs](racing/tour/delta-sources.md) · [Monument studies](rome-monuments.md)
+
+### Arena at 1,340 m
+
+[![Arena arcades in raking light](racing/detail/delta-arena.jpg)](racing/detail/delta-arena.jpg)
+
+The recessed arch returns catch the sun, as in the Colosseum exterior photograph. The dark wall behind the lower openings hides most of the internal structure. The diagonal masonry courses and bright column shafts give away the simplified materials at this distance.
+
+### Augustus at 1,714 m
+
+[![Marble relief above the road on the ascent](racing/detail/delta-augustus.jpg)](racing/detail/delta-augustus.jpg)
+
+[Giacomo Brogi’s photograph of Augustus of Prima Porta, plate 4123](<https://commons.wikimedia.org/wiki/File:Brogi,_Giacomo_(1822-1881)_-_n._4123_-_Roma_-_Vaticano_-_Cesare_Augusto_-_Statua_in_marmo.jpg>) shows the raised arm, breastplate, wrapped cloak and small figure by the leg. The [relief](../public/rome/augustus.txt) preserves the gesture and the folds across the hips. Fine detail in the hand and face softens at road distance. This is a single-view interpretation with a simplified back. The pedestal and dedication are fictional. An earlier, taller figure lost its head above the chase frame as the car approached. Reducing its height to 13.5 m keeps the silhouette readable longer.
+
+### Triumphal arch at 2,695 m
+
+[![Three passages and golden medallions over the road](racing/detail/delta-arch.jpg)](racing/detail/delta-arch.jpg)
+
+Compare the [Arch of Constantine](rome-monuments.md) with the gate here. Twin medallions and projecting columns survive the change in proportions. Drivers can see the turn through the widened middle opening. The four identical sunbursts have less relief and variety than the carved figures on the real arch.
+
+In these three inspection frames, the arena used 160 draws and 328,308 triangles, Augustus 86 and 284,839, and the arch 137 and 254,516. Each count covers everything in the camera view.

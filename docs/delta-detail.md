@@ -13,7 +13,7 @@ These references informed the scenery. The control stations and wind farm are fi
 
 ## Repeat the close-ups
 
-Run `OUT=/tmp/delta-detail node scripts/course-detail.mjs delta` with Chromium installed. Inspect the lock at 4,911 m, the rotors at 3,330 m and the lighthouse approach at 520 m. These are fixed views. The exercise does not measure frame rate.
+For the original tidal course, use revision `531e739`. The current `delta` identifier selects [Via Imperia](close-ups.md#via-imperia). Run `OUT=/tmp/delta-detail node scripts/course-detail.mjs delta` with Chromium installed. Inspect the lock at 4,911 m, the rotors at 3,330 m and the lighthouse approach at 520 m. These are fixed views. The exercise does not measure frame rate.
 
 The new scenery uses the existing concrete, stone, grass and foliage maps. The interactive builder yields between batches of piers, individual islands, turbines and pairs of stations. Fine grilles, rails and shrub layers retire at shorter distances. The extended pier range costs extra draws where other parts of the loop are visible across the water.
 

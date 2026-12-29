@@ -15,5 +15,6 @@ The circuit combines buildings from several periods. Photographs show surviving 
 - [Temple of Portunus porch depth and stairway](https://commons.wikimedia.org/wiki/File:Temple_of_Portunus.jpg)
 - [Maison Carrée column spacing and recessed entrance](https://commons.wikimedia.org/wiki/File:France-002364_-_Square_House_%2815867600545%29.jpg)
 - [The Roman Forum skyline and overlapping monuments](https://commons.wikimedia.org/wiki/File:Foro_Romano_Musei_Capitolini_Roma.jpg)
+- [Giacomo Brogi, plate 4123, Augustus of Prima Porta](<https://commons.wikimedia.org/wiki/File:Brogi,_Giacomo_(1822-1881)_-_n._4123_-_Roma_-_Vaticano_-_Cesare_Augusto_-_Statua_in_marmo.jpg>). The public-domain photograph supplies the outline and surface detail for the roadside figure. See [mesh credits and rebuild instructions](../../../public/rome/augustus.txt).
 
 The [Delta Crown studies](../../delta-detail.md) cover the earlier tidal circuit.
