@@ -47,3 +47,22 @@ The turquoise boards stand out cleanly against amber façades. The cyan strip un
 ![Sharp triangular cliff profile](racing/judge-caldera-detail.jpg)
 
 The upper-left rock ends in a flat triangular blade. Break the long top edge with ledges and layer smaller slabs across the lower face. Preserve the clean sky gap near the direction boards.
+
+## Second grid check and Bellfort chase review
+
+The second Delta seed changed both driver inputs and neighbouring cars. Falco still won every hunter race and four of five keyboard races. Across both seeds it took **19 of 20** wins. The added seed strengthens the case for testing a more technical Delta layout. Bellfort had four different winners and an average finish of 3m 17s. Sirena averaged 1.51 seconds behind its race winner on Bellfort, so test more seeds before deciding whether it needs a change.
+
+| ID and seed | Mean race seconds | Mean drifts per car | Mean first-to-fifth seconds | Wins (Vespro / Falco / Sirena / Brina / Nivale) |
+|---|---:|---:|---:|---|
+| delta 2 | 167.11 | 52.16 | 2.76 | 1 / 9 / 0 / 0 / 0 |
+| vale 1 | 196.82 | 62.80 | 1.82 | 2 / 4 / 0 / 1 / 3 |
+
+Repeat with `JSON_RESULTS=1 node scripts/grid-check.mjs 1 delta 2` and `JSON_RESULTS=1 node scripts/grid-check.mjs 1 vale 1`. Both checks used the same five-seat rotation and controls as the first grid. All 100 entries finished.
+
+### Bellfort chase footage
+
+This 640×360 single-car capture predates hill optimization and the windmill reorientation in `4736b41`. Frame numbers start at zero. Each shot advances five simulation ticks per frame, with a cut between shots. Render counts describe the old capture only.
+
+- **Gatehouse, frames 000–017, 927–1027 m.** The heraldry stays centered above the boost strip through the approach. Frames 012–014 show breaks in both dark chains against the towers. Inspect where the chain segments meet at full resolution and check their depth against the stone. Keep a continuous silhouette by extending the joints or repositioning the attachment points. The three pickups become visible near the far mouth of the arch, with the 60 board to their left. Repeat from the back of a five-car pack to check occlusion.
+- **Mill approach, from frame 018, 2191 m.** The orange shoulder and yellow bypass ramp separate clearly. The sails look like a thin pole in frames 018–023. The new yaw in `4736b41` should help. Verify it from this angle in a fresh capture. A row of nearly identical pale houses on the horizon competes with the mill. Vary their rooflines and break up the row with orchard trees.
+- **Mill braking zone, frames 024–027, 2221–2244 m.** The 60 and 30 boards and black chevrons stay readable as the mud pushes the driver inside. The far hillside on the right fills in noticeably between frames 025 and 027. Recheck this after the terrain change. The mill shot peaked at 571,391 submitted triangles through frame 027, versus 498,225 at the start of the gatehouse shot. These numbers do not measure live frame rate.
