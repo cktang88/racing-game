@@ -71,8 +71,10 @@ function* streaks() {
   }
   const data = new Uint8Array(value.length * 4)
   const spray = new Uint8Array(value.length * 4).fill(255)
+  const froth = new Uint8Array(value.length * 4)
+  const normal = new Uint8Array(value.length * 4)
   for (let i = 0; i < value.length; i++) {
-    if (i % 2048 === 0) yield
+    if (i % 1024 === 0) yield
     const v = value[i]
     const x = (2 * (i % size)) / size - 1
     const y = (2 * Math.floor(i / size)) / size - 1
@@ -84,12 +86,26 @@ function* streaks() {
     const light = 255 * clamp(0.12 + v * v * 0.09 + 0.37 * ridge)
     data[4 * i] = data[4 * i + 1] = data[4 * i + 2] = light
     data[4 * i + 3] = 255 * clamp(0.74 + 0.14 * v)
+    // Narrow foam strands ride broad, darker pools. Both projections
+    // sample the same turbulent height so the white rim catches the sun.
+    const ring = bump((v - 2.31) * 6.5)
+    const foam = clamp(0.78 * ring + (v - 2.22) * 1.45)
+    const f = 4 * i
+    froth[f] = froth[f + 1] = froth[f + 2] = 255 * (0.073 + foam * 0.927)
+    froth[f + 3] = 255 * clamp(0.16 + foam * 1.32 + (v - 2.1) * 0.38)
+    const width = size - 1,
+      mask = value.length - 1
+    const dx = value[(i & ~width) + ((i - 1) & width)] - value[(i & ~width) + ((i + 1) & width)]
+    const dz = value[(i - size) & mask] - value[(i + size) & mask]
+    normal[f] = 255 * clamp(0.5 + dx * 0.22)
+    normal[f + 1] = 255 * clamp(0.5 + dz * 0.29)
+    normal[f + 2] = normal[f + 3] = 255
   }
-  return { data, spray }
+  return { data, spray, froth, normal }
 }
 
 function* ripples() {
-  // Retain only the two pixel arrays on replay. Each stage owns and
+  // Retain only the pixel arrays on replay. Each stage owns and
   // disposes its own GPU textures.
   pixels ??= yield* streaks()
   function texture(pixels) {
@@ -101,7 +117,12 @@ function* ripples() {
     map.needsUpdate = true
     return map
   }
-  return { water: texture(pixels.data), mist: texture(pixels.spray) }
+  return {
+    water: texture(pixels.data),
+    mist: texture(pixels.spray),
+    foam: texture(pixels.froth),
+    normal: texture(pixels.normal)
+  }
 }
 
 function crest(col, t) {
@@ -257,7 +278,7 @@ export function* lidoBreakerSteps(group, track, software) {
   for (const [kind, , station, side] of cues.lido) {
     if (kind === 'surf') sites.set(station, shoreline(track, station, side, steps))
   }
-  const { water, mist } = yield* ripples()
+  const { water, mist, foam, normal } = yield* ripples()
   const body = swell(group, steps, water)
   const rng = randomSource(85923)
   const seeds = Array.from({ length: software ? 320 : 656 }, () => [rng(), rng(), rng(), rng(), rng()])
@@ -295,7 +316,7 @@ export function* lidoBreakerSteps(group, track, software) {
     veilCount
   )
   veil.mesh.renderOrder = 3
-  const wash = railWater(group, steps, sites, water)
+  const wash = railWater(group, steps, sites, foam, normal)
   const batches = [spray, veil]
   const look = new T.Vector3(),
     right = new T.Vector3(),
@@ -313,7 +334,7 @@ export function* lidoBreakerSteps(group, track, software) {
     if (toSite.subVectors(site.p, camera.position).dot(camera.getWorldDirection(look)) < -40) return
     const stride = !software && scale < 0.8 ? 2 : 1
     body.draw(site.line, age, stride)
-    wash.draw(site.line, age, stride, camera)
+    wash.draw(site.line, age, stride)
     right.setFromMatrixColumn(camera.matrixWorld, 0)
     veil.mesh.material.opacity = 0.55 * clamp((3 - age) * 0.76)
     for (let i = 0; i < seeds.length / stride; i++) {

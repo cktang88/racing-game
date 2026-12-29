@@ -113,7 +113,9 @@ test('water travels across the promenade, breaks low over the outer lane and dra
     const draw = lidoBreakers(group, track, phone)
     const camera = new T.PerspectiveCamera()
     const wash = group.getObjectByName('Lido · breaking over the rail')
-    const { position, color } = wash.geometry.attributes
+    const { position, color, normal } = wash.geometry.attributes
+    assert.equal(wash.material.roughnessMap, wash.material.map)
+    assert.ok(wash.material.normalMap.isTexture)
     for (const [kind, start, station, side] of sites) {
       camera.position.copy(track.sample(start + 40))
       const wall = track.sample(station)
@@ -125,6 +127,7 @@ test('water travels across the promenade, breaks low over the outer lane and dra
         const used = position.updateRanges[0]?.count / 3
         if (!wash.visible) return 0
         assert.ok(used <= position.count)
+        assert.ok(normal.array.subarray(0, used * 3).every(Number.isFinite))
         const tris = wash.geometry.drawRange.count / 3
         assert.ok(tris <= (phone || scale < 0.8 ? 1600 : 3200))
         let spread = 0
