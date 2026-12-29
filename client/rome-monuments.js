@@ -395,7 +395,10 @@ function* arena(b, software) {
     const yaw = Math.atan2(q[2] - p[2], q[0] - p[0])
     const w = Math.hypot(q[2] - p[2], q[0] - p[0])
     const center = [(p[0] + q[0]) / 2, 18.2, (p[2] + q[2]) / 2]
-    const { f, arch } = masonry(b, center, yaw)
+    const f = frame(center, yaw)
+    // At driving height the sightline grazes the wall. Keep the outer
+    // ring at +1.96 m, with a thinner vault opening into the gallery.
+    const { arch } = masonry(b, f(0, 0, 0.91), yaw)
     const phase = (i * 0.37) % 1
     // Keep the masonry courses level as the facade sweeps around the oval.
     const box = (x, y, z, width, h, d, paint, kind = 'ashlar', lod = 0) => {
@@ -426,14 +429,15 @@ function* arena(b, software) {
       b.face(lo, paint, kind, [0, 0, width * 0.22, d * 0.22], 0.53, 0.53, lod)
     }
     const levels = i < 9 || i > 35 ? 3 : 2
-    box(0, -5.09, -4, w + 1, 16, 17, travertine)
+    box(0, -5.09, -4, w + 1, 16, 17, 0xb49a7b)
+    box(0, 2.54, 4.51, w + 0.52, 0.19, 0.16, shade)
     const innerFloor = levels === 2 ? 22 : 30
     // A second, narrower arcade catches light beyond the front vault.
     // The stair flights climb on alternate bays behind the entrances.
     box(0, 2.8, -5.31, w + 0.6, 0.41, 19.62, 0xcbb492)
     if (i % 3 === 1) {
       for (let n = 0; n < 8; n++)
-        box(0, 3.1 + n * 0.37, -5.4 - n * 0.87, w * 0.64, 0.62, 1.16, 0xc2a27d, 'ashlar', 160)
+        box(0, 3.1 + n * 0.37, -5.4 - n * 0.87, w * 0.64, 0.62, 1.16, 0x835e47, 'ashlar', 160)
     }
     if (i % 6 === 0) {
       for (const sign of sides) {
@@ -445,8 +449,22 @@ function* arena(b, software) {
     const joint = Math.atan2(rz * sin(c), rx * cos(c))
     const jointBase = at(c, 0.868)
     jointBase[1] += innerFloor * 0.5
-    b.box(jointBase, w * 0.49, innerFloor, 4.55, travertine, -joint, 'ashlar')
-    box(0, innerFloor - 1.42, -16, w * 0.42, 2.86, 4, travertine)
+    b.box(jointBase, w * 0.49, innerFloor, 4.55, i % 4 ? 0x714a38 : 0x583928, -joint, 'ashlar')
+    // The inner arcade casts a second, offset silhouette behind the
+    // stairs. Its openings stay clear all the way through the ellipse.
+    for (let j = 0; j < 2; j++) {
+      const top = j ? innerFloor : 14.5
+      const spring = Math.min(top - 2.46, 8.26 + 12.2 * j)
+      const archway = []
+      for (let k = 0; k <= 7; k++) {
+        const a = (k * PI) / 7
+        const x = w * 0.22 * cos(a)
+        const y = spring + 2.2 * sin(a)
+        const stone = (y, z, light) => [...f(x, y, z), x * 0.22, (y + z) * 0.22, light]
+        archway.push([stone(top, -13.99, 0.17), stone(y, -13.99, 0.35), stone(y, -17.9, 0.12)])
+      }
+      b.sheet(archway, 0x97654c, 'ashlar')
+    }
     box(0, innerFloor, -16, w * 0.96, 0.8, 4.8, 0xe1b897)
     if (i % 6 === 0) standard(b, f, 0, 13.3, -4.79, 6.37, 6.4)
     for (let j = 0; j < levels; j++) {
@@ -454,11 +472,25 @@ function* arena(b, software) {
       const r = w * 0.341
       const rise = y + 6.48
       const paint = hues[Math.floor(rng() * hues.length)]
-      arch(0, rise, y + 11.72, r, 1.96, 0.43, software ? 7 : 11, paint, false)
+      arch(0, rise, y + 11.72, r, 1.05, 0.43, software ? 7 : 11, paint, false)
+      // On the western bend the sun is nearly normal to these jambs.
+      // A rounded lip falls rapidly into the shade of the vault.
+      const pier = w * 0.5 + 0.1
+      const jamb = [
+        [pier, 1.96, 1],
+        [r + 0.08, 1.96, 1],
+        [r, 1.81, 0.56],
+        [r, 1.46, 0.17],
+        [r, -0.14, 0.04],
+        [pier, -0.14, 0.1]
+      ]
       for (const s of sides) {
-        box(s * (w * 0.5 + r) * 0.5, y + 5.92, 0, w * 0.5 - r + 0.25, 11.84, 3.97, paint)
-        box(s * (w * 0.5 + r) * 0.5, rise, 0, w * 0.5 - r + 0.34, 0.44, 4.57, 0xeacaa2, 'trim')
-        box(s * (w * 0.5 + r) * 0.5, y + 1.01, 0, w * 0.5 - r + 0.34, 2.1, 4.48, 0xbc9372, 'ashlar')
+        const ring = (h, value) =>
+          jamb.map(([x, z, k]) => [...f(s * x, h, z), phase + (x + z) * 0.22, h * 0.22, k * value])
+        b.sheet([ring(y, 0.56), ring(rise, 0.91), ring(y + 11.84, 0.68)], paint, 'ashlar')
+        const x = s * (w * 0.5 + r) * 0.5
+        box(x, rise, 0.91, w * 0.5 - r + 0.34, 0.44, 2.75, 0xeacaa2, 'trim')
+        box(x, y + 1.01, 0.91, w * 0.5 - r + 0.34, 2.1, 2.66, 0xbc9372)
       }
       // A drip course casts a contact shadow at the head and foot of
       // the shafts. Put each architectural order on a separate band.
