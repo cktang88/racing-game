@@ -211,7 +211,7 @@ export function racePrediction() {
         if (prop.cooldown > 0) continue
         for (const car of cars) {
           if (Math.abs(track.gap(prop.s - car.s)) <= 64) {
-            candidates.push(prop)
+            candidates.push(prop.period ? { ...prop } : prop)
             break
           }
         }
@@ -272,7 +272,7 @@ export function racePrediction() {
       }
       preserveContacts(cars, past, track)
     }
-    moveGates(obstacles, Math.max(0, frame.ticks * DT + (moving ? lead : 0)))
+    race.gateTime = Math.max(0, frame.ticks * DT + (moving ? lead : 0))
     race.projectiles = predictProjectiles(frame, cars, moving ? lead : 0, track)
     return displayed
   }

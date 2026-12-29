@@ -1,3 +1,4 @@
+import { gateLane } from '../shared/course.js'
 import * as T from 'three'
 import { buildModels } from './obstacle-models.js'
 import { makeOcclusion, makeSurfaces } from './obstacle-surfaces.js'
@@ -305,7 +306,7 @@ export function makeProps(group, track, obstacles) {
     if (slot.age >= 0 && event.source !== 'tire') return
     launch(slot, event.speed ?? car?.v ?? 40, event.side, car?.vx ?? 0)
   }
-  function update(dt, obstacles, me, lens) {
+  function update(dt, obstacles, me, lens, time) {
     if (!me) return
     const eye = position(me)
     const boom = lens ? eye.distanceTo(lens) : 0
@@ -313,7 +314,7 @@ export function makeProps(group, track, obstacles) {
       const slot = slots[i],
         p = obstacles[i]
       if (slot.guide && slot.age < 0) {
-        const q = track.sample(p.s, p.x)
+        const q = track.sample(p.s, time == null ? p.x : gateLane(p, time))
         slot.root.position.set(q.x, q.y + 0.012, q.z)
         slot.root.updateMatrix()
       }

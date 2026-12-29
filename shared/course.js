@@ -122,9 +122,13 @@ const gates = {
   nami: [[2280, -1, 5.8]],
   delta: [[2010, 1, 7.2], [4970, -1, 6.4]]
 }
+export function gateLane(p, time) {
+  return p.side * (3.95 + 3.35 * Math.cos(2 * Math.PI * time / p.period))
+}
+
 export function moveGates(obstacles, time) {
   for (const p of obstacles) {
-    if (p.period) p.x = p.side * (3.95 + 3.35 * Math.cos(2 * Math.PI * time / p.period))
+    if (p.period) p.x = gateLane(p, time)
   }
 }
 

@@ -436,7 +436,7 @@ export function createWorld(canvas, gpu, incremental = false) {
       if (lift) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * lift, innerWidth, innerHeight)
     }
     phase.map.offset.x = (-0.48 * t) % 1
-    hazards.update(dt, race.obstacles, me, camera.position)
+    hazards.update(dt, race.obstacles, me, camera.position, race.gateTime ?? race.time)
     // Give each collectible first claim on its screen space. Nearby rivals
     // get the remaining slots ahead of cars farther down the road.
     const occupied = [],
