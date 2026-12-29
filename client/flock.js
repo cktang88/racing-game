@@ -88,7 +88,7 @@ function anatomy(condor, small) {
         ]
     for (const [j, [u, front, back]] of rows.entries()) {
       const k = vertices.length
-      const shade = condor && j > 0 && j < 4 ? 0x968e81 : j > 3 ? tips : wing
+      const shade = condor && j > 0 && j < 4 ? 0xe3d9c5 : j > 3 ? tips : wing
       const arc = small ? 0 : 0.053 * sin(4.2 * u)
       vertex(side * u, arc + 0.018, front, j > 3 ? tips : body, 0.91, u)
       vertex(side * u, arc + 0.048, front * 0.59 + back * 0.41, shade, 1, u)
@@ -151,7 +151,7 @@ export function flock(group, track, software) {
     // Concentrate every third starling around a following pocket. Keep
     // it interleaved so a reduced draw range still has the same shape.
     const knot = small && i % 3 === 1
-    return {
+    const bird = {
       phase: rand() * 6.28,
       span: (small ? 0.3 : condor ? 1.55 : 0.86) * (0.89 + 0.19 * rand()),
       depth: knot ? -5 + 4 * rand() : (rand() - 0.5) * (small ? 15 : 22),
@@ -159,12 +159,21 @@ export function flock(group, track, software) {
       lag: i === 0 ? 0 : knot ? 0.4 + 0.27 * rand() : (rand() - 0.5) * (small ? 1.73 : 1.96),
       lift: i === 0 ? 0 : knot ? 0.62 + 1.38 * rand() : rand() * (small ? 3.1 : 7)
     }
+    // Descend in staggered pairs. Give the leading bird a clear run
+    // into the bend while the last one is still broadside to the sun.
+    if (condor) {
+      bird.depth = [-3, -19, 9, -12, -30][i]
+      bird.lag = [0, 0.42, -0.47, -0.23, 0.16][i]
+      bird.lift = [0, 1.1, 0.7, 1.9, 2.6][i]
+    }
+    return bird
   })
   g.setAttribute('position', pos)
   g.setAttribute('color', new T.Float32BufferAttribute(colours, 3))
   g.setIndex(indices)
   const mesh = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }))
   mesh.name = 'Flight · ' + kind
+  mesh.castShadow = !small && !software
   mesh.frustumCulled = false
   mesh.visible = false
   group.add(mesh)
@@ -187,17 +196,18 @@ export function flock(group, track, software) {
     let k = 0
     for (let i = 0; i < active; i++) {
       const { phase, span, depth, pace, lag, lift } = birds[i]
-      const t = age - 1.48 - lag
-      const speed = (small ? 13 : condor ? 16 : 11) * pace
+      const t = age - (condor ? 1.36 : 1.48) - lag
+      const speed = (small ? 13 : 11) * pace
       const lateral = -side * speed
       const x = lateral * t
-      const z = depth - 5.5 * t + 1.9 * sin(1.63 * t + phase)
+      const forward = condor ? 13 : 5.5
+      const z = depth - forward * t + 1.9 * sin(1.63 * t + phase)
       // A travelling wave passes through the murmuration as it wheels.
       const wave = 3.2 * t + phase * 0.23 + depth * 0.12
       const y = 3.9 + lift - p.pitch * z + (t < 0 ? 2.9 : 3.6) * t * t + (small ? 1.81 * sin(wave) : 0)
-      const yaw = atan2(lateral, -5.5 + 3.097 * cos(1.63 * t + phase))
-      const pitch = atan2((t < 0 ? 5.8 : 7.2) * t + (small ? 5.79 * cos(wave) : 0), hypot(speed, 5.5))
-      const roll = side * (0.37 * sin(t * 1.93 + phase) + 0.26 * min(1, t))
+      const yaw = atan2(lateral, -forward + 3.097 * cos(1.63 * t + phase))
+      const pitch = atan2((t < 0 ? 5.8 : 7.2) * t + (small ? 5.79 * cos(wave) : 0), hypot(speed, forward))
+      const roll = side * ((condor ? 0.6 : 0.37) * sin(t * 1.93 + phase) + 0.26 * min(1, t))
       const sy = sin(yaw),
         cy = cos(yaw),
         sp = sin(pitch),

@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, PerspectiveCamera, Vector3 } from 'three'
+import { Group, Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { TRACKS } from '../shared/track.js'
 import { createRace, DT } from '../shared/sim.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { flock } from '../client/flock.js'
-import { cues } from '../client/course-cues.js'
+import { cueClock, cues } from '../client/course-cues.js'
 
 const species = ['condors', 'gulls', 'starlings']
 for (const [id, list] of Object.entries(cues)) {
@@ -73,6 +73,52 @@ for (const [id, list] of Object.entries(cues)) {
     })
   }
 }
+
+test('boost leaves enough time to see three complete wingspans at both Spire bends', () => {
+  const track = TRACKS.spire
+  const g = new Group(), draw = flock(g, track, false)
+  const mesh = g.children[0], pos = mesh.geometry.attributes.position
+  const camera = new PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  const rig = chaseCamera(camera, new Vector3()), clip = new Matrix4(), p = new Vector3()
+  const me = createRace([{ id: 'me' }], 'spire', 'tour', 0, false).cars[0]
+  me.x = 0
+  me.v = 85
+  for (const [i, [kind, trigger, site, side]] of cues.spire.entries()) {
+    if (kind !== 'condors') continue
+    const time = cueClock(track)
+    let frames = 0
+    rig.reset()
+    for (let f = 0; f < 90; f++) {
+      me.s = trigger - 100 + me.v * f / 30
+      rig.aim(track, me, 1 / 30, f / 30, 1000, false, 'chase')
+      draw(kind, site, side, time(me, f / 30)[i], camera)
+      if (!mesh.visible) continue
+      mesh.updateMatrixWorld()
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld)
+      // Test the entire silhouette at 800 × 450. A wingtip or tiny
+      // shape at the edge of the frame is not a readable flypast.
+      const stride = pos.count / 5
+      let seen = 0
+      for (let b = 0; b < 5; b++) {
+        let left = 1, right = -1, top = -1, bottom = 1, full = true
+        for (let j = 0; j < stride; j++) {
+          p.fromBufferAttribute(pos, b * stride + j).applyMatrix4(clip)
+          if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1) {
+            full = false
+            break
+          }
+          left = Math.min(left, p.x)
+          right = Math.max(right, p.x)
+          bottom = Math.min(bottom, p.y)
+          top = Math.max(top, p.y)
+        }
+        if (full && Math.hypot(400 * (right - left), 225 * (top - bottom)) >= 23) seen++
+      }
+      if (seen >= 3) frames++
+    }
+    assert.ok(frames >= 14, site + ' m: ' + frames + ' frames')
+  }
+})
 
 test('the murmuration reduces upload and draw size on constrained devices', () => {
   const [kind, , station, side] = cues.delta.find(c => c[0] === 'starlings')
