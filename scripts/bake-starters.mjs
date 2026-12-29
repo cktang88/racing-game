@@ -56,7 +56,9 @@ try {
           image.src = url
           await image.decode()
           const sky = /sky|sunset|^\/(caldera|nami)\.webp/.test(url)
-          const limit = /basalt-|arena-|delta-paint|heritage-rail|rome\//.test(url)
+          const small = /basalt-|arena-|beach-|delta-paint|heritage-rail|rome\//.test(url) ||
+            (id === 'lido' && /-orm\.webp$/.test(url))
+          const limit = small
             ? 64
             : sky
               ? id === 'lido'

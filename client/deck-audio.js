@@ -7,6 +7,7 @@ import { surfaceAt } from './districts.js'
 export const tyreProfiles = {
   basalt: { hz: 109, roll: 0.23, gap: 2.3, hit: 0.12, ring: 218, grit: 0.113 },
   arena: { hz: 145, roll: 0.21, gap: 0, hit: 0, ring: 256, grit: 0.265 },
+  beach: { hz: 91, roll: 0.258, gap: 0, hit: 0, ring: 154, grit: 0.132 },
   asphalt: { hz: 195, roll: 0.171, gap: 0, hit: 0, ring: 320, grit: 0 },
   slab: { hz: 256, roll: 0.176, gap: 8.7, hit: 0.16, ring: 250, grit: 0.017 },
   piazza: { hz: 132, roll: 0.245, gap: 3.6, hit: 0.16, ring: 318, grit: 0.151 },

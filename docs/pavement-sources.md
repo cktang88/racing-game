@@ -2,6 +2,10 @@
 
 [Material settings and rebaking](pavement.md) · [Vehicle and scenery references](references.md)
 
+## Under the cable cars
+
+From 714 to 858 m on Costa Lido the coastal road crosses packed sand. The grain and relief come from [Dense Sand](https://polyhaven.com/a/dense_sand) by Dimitrios Savva, [CC0](https://polyhaven.com/license). The patch covers 1.8 m. It spills over the paving at both ends. Sand has a lower rolling sound with fewer stone impacts. The race line and pickup positions stay the same.
+
 ## Through the redwoods
 
 Between the first jump and the exposed ridge, Spire Pass follows a logging road. The pale wheel paths and loose shoulders in [Saviselkä](https://commons.wikimedia.org/wiki/File:Saviselk%C3%A4_2.JPG) and [Tamsa](https://commons.wikimedia.org/wiki/File:Tamsa.JPG) guided the gravel finish. The branch through Fir Hollow sits below the canopy, where the dark ground and fallen needles in [Stout Grove](https://commons.wikimedia.org/wiki/File:Stout_Memorial_Grove_in_Jedediah_Smith_Redwoods_State_Park_in_2011_%2822%29.JPG) make a better guide. Compare the material thrown clear of the wheels in [Rally Finland](https://commons.wikimedia.org/wiki/File:Kankkunen1997.jpg).

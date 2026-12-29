@@ -146,7 +146,7 @@ function* pavementSteps(track, light, loader = new T.TextureLoader()) {
 // forms in local depressions. Use the water mask twice without another
 // texture, red for depth and green for the width of the reflected lights.
 function binder(wet, surface, deck) {
-  const dirt = deck === 'hardpan' || deck === 'gravel' || deck === 'forest'
+  const dirt = deck === 'hardpan' || deck === 'gravel' || deck === 'forest' || deck === 'beach'
   const scatter = dirt ? 0.44 : deck === 'steel' ? 0.08 : 0.29
   if (!wet) return { ior: 1.48, diffuseRoughness: scatter }
   return {
@@ -165,6 +165,7 @@ function binder(wet, surface, deck) {
 // as the wet lanes. The original tyre atlas spans every transition.
 const materials = {
   arena: [5, [0.855, 0.468, 0.22], 0.99, 0, 0.91],
+  beach: [10, [1.46, 1.31, 1.13], 1, 0, 0.95],
   slab: [7, [1.16, 1.34, 1.52], 0.91, 0.015, 1.07],
   piazza: [5, [1.85, 1.53, 1.24], 0.77, 0.025, 0.8],
   quayside: [6, [0.72, 0.85, 1.06], 0.75, 0.028, 1.34],

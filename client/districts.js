@@ -26,7 +26,8 @@ const streets = {
     [184, 'cliff'],
     [438, 'quay'],
     [644, 'town'],
-    [806, 'cliff'],
+    [714, 'cove'],
+    [858, 'cliff'],
     [1032, 'town'],
     [1227, 'quay'],
     [1346, 'regatta'],
@@ -98,6 +99,7 @@ export const districts = {
   cliff: { surface: 'slab', rail: 1 },
   quay: { surface: 'quayside', rail: 2 },
   town: { surface: 'piazza', rail: 3 },
+  cove: { surface: 'beach', rail: 2 },
   tide: { surface: 'pier', rail: 1 },
   pontoon: { surface: 'pier', rail: 2 },
   regatta: { surface: 'asphalt', rail: 2 },
@@ -149,6 +151,7 @@ export function splitStreets(track, sections) {
 // the shorter inner road. Three channels share exactly the same UVs.
 export const scans = {
   arena: 'packed sand',
+  beach: 'dense_sand',
   basalt: 'basoli',
   slab: 'cracked_concrete_02',
   piazza: 'patterned_cobblestone',

@@ -71,3 +71,14 @@ for (const track of Object.values(TRACKS)) {
     }
   })
 }
+
+test('Lido leaves the town paving for sand below the cable cars, with clear edges on each lap', () => {
+  const track = TRACKS.lido
+  for (const lap of [0, 1, 3]) {
+    const material = s => surfaceAt(track, lap * track.length + s, 0)
+    assert.equal(material(713.99), 'piazza')
+    assert.equal(material(714), 'beach')
+    assert.equal(material(857.99), 'beach')
+    assert.equal(material(858), 'slab')
+  }
+})

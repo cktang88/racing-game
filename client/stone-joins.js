@@ -40,17 +40,21 @@ export function stoneJoins(track, strip, paving, rail) {
   // Weathered mortar overshoots the neat edge of the paving. Reuse one
   // apron per circuit, and keep it off bridge expansion joints.
   const deposit = historic ? 'arena' : track.id === 'lido' ? 'quayside' : track.id === 'spire' ? 'gravel' : 'slab'
-  let apron
+  const aprons = new Map()
   return ({ start, route, surface, edge }) => {
     if (route || !start) return
     const last = surfaceAt(track, start - 0.01)
     if (last === surface || last === 'pier' || surface === 'pier') return
     const left = edge(-1),
       right = edge(1)
-    if (last === deposit || surface === deposit) {
+    const sand = last === 'beach' || surface === 'beach'
+    const material = sand ? 'beach' : deposit
+    if (last === material || surface === material) {
+      const road = paving(material)
+      let apron = aprons.get(road)
       if (!apron) {
-        const road = paving(deposit)
         apron = road.clone()
+        aprons.set(road, apron)
         apron.alphaMap = driftMask()
         apron.transparent = true
         apron.depthWrite = false
@@ -61,8 +65,8 @@ export function stoneJoins(track, strip, paving, rail) {
         apron.userData.spill = true
         apron.userData.painted = true
       }
-      const forward = last === deposit
-      const reach = historic ? 5 : deposit === 'gravel' ? 7.2 : 2.8 + 0.9 * Math.cos(start * 7.03)
+      const forward = last === material
+      const reach = sand ? 8.3 : historic ? 5 : deposit === 'gravel' ? 7.2 : 2.8 + 0.9 * Math.cos(start * 7.03)
       strip(
         apron,
         left,
