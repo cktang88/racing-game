@@ -5,7 +5,7 @@ import { surfaceAt } from './districts.js'
 // Use the same road maps and the same UVs as the adjoining deck. Only
 // the opacity mask uses local coordinates, fading from the old kerb over
 // the paving. Nothing here changes the grip boundary or the route.
-function driftMask(verge) {
+export function driftMask(verge) {
   const w = 384,
     h = 96
   const pixels = new Uint8Array(w * h * 4)

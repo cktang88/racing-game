@@ -10,6 +10,27 @@ import { drivingTrait } from '../shared/powers.js'
 import { ribbons } from '../client/ribbons.js'
 import { shoulderStrips } from '../client/road-furniture.js'
 import { shoulderBed } from '../client/districts.js'
+import { looseSurface } from '../client/loose-surface.js'
+
+test('loose aggregate feathers inward on either side without stretching the diffuse scan', () => {
+  for (const track of [TRACKS.delta, TRACKS.vale, TRACKS.caldera]) {
+    const group = new T.Group()
+    const { strip, flush } = ribbons(group, track)
+    const loader = { load: () => new T.Texture() }
+    looseSurface(group, track, false, loader, (mat, w, h) => shoulderStrips(track, strip, mat, w, h))
+    flush()
+    const bank = group.children.find(m => m.material.name === 'Loose shoulder')
+    assert.ok(bank.material.transparent && !bank.material.depthWrite)
+    assert.equal(bank.material.alphaMap.channel, 1)
+    const { color, uv, uv1 } = bank.geometry.attributes
+    assert.equal(color.count, uv.count)
+    assert.equal(uv1.count, uv.count)
+    for (let i = 0; i < uv.count; i += 7) {
+      assert.equal(uv1.getX(i) + uv1.getX(i + 6), 1)
+      assert.ok(uv.getX(i + 6) > uv.getX(i))
+    }
+  }
+})
 
 test('the grove and cove banks carry local scans and turn the loose edge toward traffic', () => {
   for (const [track, name] of [[TRACKS.spire, 'forest'], [TRACKS.lido, 'beach']]) {

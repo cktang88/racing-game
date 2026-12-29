@@ -93,6 +93,13 @@ export function ribbons(scene, track) {
           const v = panel.length > 2 ? panel[2] + (panel[3] - panel[2]) * t : t * repeats
           if (panel[4]) uv.push(panel[0] + (panel[1] - panel[0]) * t, panel[2] + (panel[3] - panel[2]) * u)
           else uv.push(panel[0] + (panel[1] - panel[0]) * u, v)
+          if (material.userData.looseBank) {
+            const inward = x < 0 ? u : 1 - u
+            const pockets = Math.sin(0.76 * x + 0.19 * s) + 0.52 * Math.cos(1.92 * x - 1.44 * s)
+            const shade = (0.85 + 0.19 * pockets) * (0.58 + 0.42 * Math.min(1, inward * 6))
+            mask.push(inward, s / 13.72)
+            color.push(shade, shade, shade * (1.08 - 0.08 * pockets))
+          }
         } else uv.push(u, t * repeats)
         if (j < across && i < n) {
           const a = k + j,

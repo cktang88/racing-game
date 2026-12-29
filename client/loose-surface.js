@@ -4,6 +4,7 @@ import * as T from 'three'
 import { LOOSE } from '../shared/surfaces.js'
 import { nearbyInstances } from './instances.js'
 import { scanPath, surfaceAt } from './districts.js'
+import { driftMask } from './stone-joins.js'
 
 // A layer of loose gravel surrounds a deeper 5 x 18 m strip. Shallow raised
 // banks follow the local road and still read as the same hazard on a crest.
@@ -197,13 +198,19 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
       0xcfb891
     )
   }
-  // Share the loaded albedo, normals and roughness with the continuous verge.
-  // Its outline comes from the road mesh instead of the isolated rut mask.
+  // Separate UVs for the eroded lip. The grip width comes from the
+  // ribbon, while the adjoining road shows through the final grains.
   const shoulder = main.clone()
   shoulder.name = 'Loose shoulder'
-  shoulder.alphaMap = null
-  shoulder.alphaTest = 0
-  shoulder.vertexColors = false
+  shoulder.alphaMap = driftMask(true)
+  shoulder.transparent = true
+  shoulder.depthWrite = false
+  shoulder.alphaTest = 0.01
+  shoulder.userData.painted = true
+  shoulder.userData.looseBank = true
+  if (track.id === 'spire') shoulder.color.set(0xb8aea3)
+  if (track.id === 'vale') shoulder.color.set(0xf8d6bc)
+  if (track.id === 'delta') shoulder.color.set(0xe8d4be)
   verge(shoulder, half * 2, span * 2)
   const pebbles = [],
     tints = [],
