@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { texture } from './textures.js'
+import { lidoBreakers } from './lido-breakers.js'
 import { fountainJets } from './aqueduct-show.js'
 import { randomSource } from './lido-batch.js'
 
@@ -40,6 +41,7 @@ function rose() {
 
 export function coursePlumes(group, track, software) {
   if (track.id === 'nami') return () => {}
+  if (track.id === 'lido') return lidoBreakers(group, track, software)
   const pose = new T.Object3D(),
     colour = new T.Color()
   const cones = []
@@ -64,7 +66,7 @@ export function coursePlumes(group, track, software) {
     }),
     120
   )
-  const water = track.id === 'delta' || track.id === 'lido'
+  const water = track.id === 'delta'
   const stone = batch(
     water ? 'spray' : 'rockfall',
     new T.IcosahedronGeometry(1),
@@ -86,7 +88,7 @@ export function coursePlumes(group, track, software) {
   return (kind, station, side, age, camera, scale) => {
     if (jets) jets.mesh.visible = false
     for (const mesh of cones) mesh.visible = false
-    if (!kind || !camera || !['blast', 'slide', 'steam', 'surf', 'spill', 'petals'].includes(kind)) return
+    if (!kind || !camera || !['blast', 'slide', 'steam', 'spill', 'petals'].includes(kind)) return
     const p = track.sample(station)
     if (camera.position.distanceToSquared(p) > 270 ** 2) return
     const compact = software || scale < 0.8
@@ -136,40 +138,6 @@ export function coursePlumes(group, track, software) {
       }
     } else if (kind === 'spill') {
       jets.draw(age, camera, compact)
-    } else if (water) {
-      // Water leaves the lip in successive lobes. A dense, blue-grey
-      // base gives way to a sparse sunlit fringe and blowing spindrift.
-      for (let i = 0; i < (compact ? 215 : 420); i++) {
-        const [a, b, c, d, e] = table[i]
-        const z = (a - 0.5) * 34
-        const t = age - b * 0.61 - 0.016 * (z + 17)
-        const lift = 19 + 4 * cos(0.39 * z)
-        const y = -1.1 + t * (lift * (0.55 + 0.66 * c) - 10.1 * t)
-        if (t < 0 || y < -2) continue
-        const x = side * max(9, 15.2 + t * (d * 5 - 6.1))
-        set(x, y, z + 1.9 * t)
-        pose.rotation.set(t - d, d * 3, side * (0.23 + c * 0.2))
-        pose.scale.set(0.022 + d * 0.081, (0.11 + e * 0.45) * max(0.18, 1 - t * 0.33), 0.051)
-        draw(stone, 0xcceaff, 1.2 + c * 1.42)
-      }
-      for (let i = 0; i < (compact ? 48 : 96); i++) {
-        const [a, b, c, d, e] = table[i]
-        const z = (a - 0.5) * 35
-        const t = age - b * 0.4 - 0.017 * (z + 18)
-        if (t <= 0) continue
-        const peak = 10.8 + 3.6 * cos(0.39 * z)
-        const puff = min(1, t * 3) * min(1, max(0, 3.9 - t) * 0.72)
-        const y = peak * (0.21 + 0.77 * c) * max(0, sin(min(PI, t * 1.67))) + 0.88 * t
-        mist(
-          (4 + d * 6) * puff,
-          side * (15.7 - min(t, 1.5) * 3.1 * c),
-          y,
-          z + t * 1.4,
-          c < 0.31 ? 0x81b3bb : 0xe6f8ff,
-          0.69 + c + e * 0.27,
-          4 * d + t * 0.61
-        )
-      }
     } else {
       const slide = kind === 'slide'
       const start = slide ? 24 : 2
