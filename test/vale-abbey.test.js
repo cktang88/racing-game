@@ -14,6 +14,8 @@ test('Bellfort abbey clears the driving corridor and keeps projected light off t
   finishBuild(abbey(track, b))
   b.finish(track)
   const glass = group.children.filter(m => m.name.includes('· jewel '))
+  const ceiling = group.children.filter(m => m.name.includes('· painted '))
+  assert.ok(ceiling.length && [...ceiling, ...glass].every(mesh => mesh.castShadow))
   const spill = group.children.filter(m => m.material.blending === T.AdditiveBlending)
   assert.ok(glass.length && spill.length)
   for (const mesh of [...glass, ...spill]) {

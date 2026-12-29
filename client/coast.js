@@ -27,7 +27,7 @@ function horizon(scene, track) {
   env.colorSpace = T.SRGBColorSpace
   env.mapping = T.EquirectangularReflectionMapping
   scene.environment = env
-  scene.environmentIntensity = night ? 1.4 : (desert ? 1 : 0.8) * 1.64
+  scene.environmentIntensity = night ? 1.14 : desert ? 1.26 : sunset ? 1.08 : track.id === 'lido' ? 1.2 : 1.04
   const sun = new T.Vector3().fromArray(sunset ? SPIRE_SUN : desert ? CALDERA_SUN : LIDO_SUN).normalize()
   const lens = desert ? CALDERA_LENS : LIDO_LENS
   // The coastal chart contains buildings up to v=0.32. Use only its
@@ -81,6 +81,14 @@ function horizon(scene, track) {
         float coast=1.-smoothstep(.02,.46,d.y);
         float air=mix(.055,.323,coast)*mix(.72,1.,sea);
         vec3 mist=mix(vec3(.33,.49,.62),vec3(.74,.54,.32),pow(glare,3.));
+        // The exposed coast lies inside the panorama's existing marine layer.
+        // Keep the dark ridge silhouette at grazing angles when facing away
+        // from the sun, retaining the bright haze toward the light.
+        if(sea>.5 && sunset<.5){
+          float ridge=coast*(1.-glare*glare);
+          air*=1.-.62*ridge;
+          c*=1.-.24*ridge;
+        }
         c=mix(c*vec3(.96,.91,.85),mist,air);
         vec3 warmth=vec3(1.,.69,.36);
         c+=warmth*(.115*pow(glare,6.)+.39*pow(glare,44.)+1.24*pow(glare,480.)+18.*pow(glare,12000.));
@@ -113,7 +121,7 @@ function horizon(scene, track) {
           float rim=pow(1.-clamp(-dot(wave,d),0.,1.),5.);
           vec3 surface=mix(vec3(.009,.08,.117),c*vec3(.79,.86,.91),.21+.56*rim);
           if(sunset>.5) surface=mix(vec3(.012,.068,.103),textureLod(pano,vec2(uv.x,-uv.y),0.).rgb,.07+.39*rim);
-          surface+=warmth*(.46*pow(spec,38.)+4.6*pow(spec,430.));
+          surface+=warmth*(.31*pow(spec,66.)+3.8*pow(spec,680.));
           c=mix(c,surface,sunset>.5?smoothstep(0.,.012,-d.y):smoothstep(.012,.105,-d.y));
         }
       }
@@ -126,12 +134,12 @@ function horizon(scene, track) {
   sky.renderOrder = 5
   scene.add(sky)
   scene.fog = new T.FogExp2(
-    night ? '#303d61' : desert ? '#d4b49a' : '#91a9bd',
-    night ? 0.00455 : desert ? 0.00286 : 0.00362
+    night ? '#252f46' : desert ? '#a9b1ba' : '#849aac',
+    night ? 0.00435 : desert ? 0.00252 : 0.00308
   )
-  if (track.id === 'spire') scene.fog = new T.FogExp2('#c7aca2', 0.00208)
-  if (track.id === 'delta') scene.fog = new T.FogExp2('#adbbbe', 0.00223)
-  if (track.id === 'vale') scene.fog = new T.FogExp2('#b0babe', 0.00215)
+  if (track.id === 'spire') scene.fog = new T.FogExp2('#ad9997', 0.00192)
+  if (track.id === 'delta') scene.fog = new T.FogExp2('#9aa9b2', 0.00245)
+  if (track.id === 'vale') scene.fog = new T.FogExp2('#939ea9', 0.00247)
   return time
 }
 

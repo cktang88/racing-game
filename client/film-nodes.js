@@ -24,6 +24,7 @@ export function exposure(source, depth, optical, fast = false) {
   const local = uniform(optical.carFromView)
   const focus = uniform(optical.vanishing)
   const shutter = uniform(0).onFrameUpdate(() => optical.shutter)
+  const scatter = uniform(optical.scatter)
   const z = near.x.mul(near.y).div(near.y.add(depth.r.mul(near.x.sub(near.y))))
   const sample = uv()
   const xy = vec2(sample.x, sample.y.oneMinus())
@@ -123,6 +124,21 @@ export function exposure(source, depth, optical, fast = false) {
         else If(distance2.greaterThan(144), () => expose(6, 0.08)).Else(() => expose(3, 0.149))
       })
     })
+    // See film.js. The far plane contains the sky's own solar halo.
+    If(
+      scatter.w
+        .greaterThan(0)
+        .and(z.greaterThan(18))
+        .and(z.lessThan(near.y.mul(0.96))),
+      () => {
+        const mu = dot(view.normalize(), scatter.xyz).max(0)
+        const square = mu.mul(mu)
+        const phase = square.mul(square)
+        const path = smoothstep(18, 245, z).mul(smoothstep(0.65, 0.96, z.div(near.y)).oneMinus())
+        const air = mix(vec3(0.14, 0.235, 0.38), vec3(0.93, 0.68, 0.41), phase)
+        colour.assign(mix(colour, air, scatter.w.mul(path).mul(phase.mul(0.56).add(0.44))))
+      }
+    )
     return colour
   })()
 }
@@ -154,18 +170,20 @@ export function develop(c, source, optical) {
       for (const y of [-3, 3]) sum.addAssign(low.sample(uv().add(vec2(x, y).div(screenSize))).rgb.mul(0.18))
     return sum
   })()
-  // The photo booth and wet streets use their original exposure and glare.
-  const daylight = uniform(0).onFrameUpdate(() => optical.focusLimit > 0 || optical.night ? 0 : 1)
-  const glare = spread.mul(night.mul(0.154).add(0.132).sub(daylight.mul(0.067)))
+  // The workshop keeps its original white balance and exposure.
+  const daylight = uniform(0).onFrameUpdate(() => (optical.focusLimit > 0 || optical.night ? 0 : 1))
+  const glare = spread.mul(night.mul(0.07).add(0.132).sub(daylight.mul(0.067)))
   const rgb = c
     .add(glare)
     .mul(vignette.mul(-0.84).sub(0.22).mul(vignette).add(1))
-    .mul(mix(vec3(1.015, 1.01, 1.037), vec3(1.06, 0.997, 0.958), desert))
-  const x = rgb.max(0).mul(night.mul(0.13).add(1.07).sub(daylight.mul(0.17)))
+    .mul(mix(vec3(1.015, 1.01, 1.037), vec3(0.966, 1, 1.09), desert))
+  const x = rgb.max(0).mul(night.mul(0.04).add(1.07).sub(daylight.mul(0.17)))
   const film = x.mul(x.mul(2.51).add(0.055)).div(x.mul(x.mul(2.43).add(0.63)).add(0.16))
   const y = dot(film, luma)
-  const colourWeight = float(1.047).sub(daylight.mul(smoothstep(0.49, 0.97, y).mul(0.095).add(0.085)))
+  const colourWeight = float(1.047)
+    .sub(night.mul(0.145))
+    .sub(daylight.mul(smoothstep(0.49, 0.97, y).mul(0.1).add(0.135)))
   const colour = mix(vec3(y), film, colourWeight)
-  const toe = mix(vec3(0.003, 0.005, 0.012), vec3(0.0016, 0.0023, 0.0034), daylight)
+  const toe = mix(vec3(0.003, 0.005, 0.012), vec3(0.0016, 0.0023, 0.0034), daylight.add(night))
   return colour.add(toe.mul(smoothstep(0.015, 0.14, y).oneMinus())).max(0)
 }

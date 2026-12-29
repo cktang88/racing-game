@@ -36,10 +36,10 @@ export function sandstone(material, beds) {
       float d = max(length(ray),.01);
       float hot = pow(max(dot(ray/d,cliffSun),0.),4.);
       float dust = 1.-smoothstep(4.,78.,ledge.y);
-      float optical = d * (.00251+.00129*dust+.00046*hot);
+      float optical = d * (.00231+.00091*dust+.00056*hot);
       float veil = 1.-exp(-optical*optical);
-      vec3 air = mix(vec3(.239,.295,.398),vec3(.73,.486,.278),dust);
-      air += hot*vec3(.52,.254,.084);
+      vec3 air = mix(vec3(.197,.292,.433),vec3(.446,.39,.345),dust);
+      air += hot*vec3(.385,.21,.095);
       outgoingLight = mix(outgoingLight,air,veil);
       #include <opaque_fragment>
       `

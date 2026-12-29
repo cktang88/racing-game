@@ -79,6 +79,7 @@ export function lens() {
     vanishing: new Vector2(),
     light: new Vector3(),
     source: new Vector3(),
+    scatter: new Vector4(),
     shutter: 0,
     focusLimit: 0,
     night: 0,
@@ -93,6 +94,11 @@ export function lens() {
       direction.subVectors(sun.position, sun.target.position).normalize()
       this.source.copy(direction)
       direction.transformDirection(camera.matrixWorldInverse)
+      // World sunlight in camera space. Preserve the signed direction
+      // even when the sun leaves the projection. The sunset panorama
+      // already has strong haze. Keep sea stacks dark against the sun.
+      const haze = track.id === 'spire' ? 0.035 : track.id === 'lido' ? 0.14 : 0.15
+      this.scatter.set(direction.x, direction.y, direction.z, driver && !this.night ? haze : 0)
       const front = Math.max(0.05, -direction.z)
       this.light.set(
         (1 - p[8] + (p[0] * direction.x) / front) / 2,

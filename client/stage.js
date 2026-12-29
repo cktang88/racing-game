@@ -145,20 +145,24 @@ export function createStage(scene, skyLight, sun, software) {
       if (o.receiveShadow) filterShadow(o.material)
     })
     scene.add(group)
-    skyLight.color.setHex(night ? 0x8fbaff : desert ? 0xeef6ff : 0xcde4ff)
-    skyLight.groundColor.setHex(night ? 0x725886 : desert ? 0xa87e66 : 0xae9885)
-    skyLight.intensity = night ? 1.49 : desert ? 0.86 : 0.74
-    sun.color.setHex(night ? 0xc6daff : desert ? 0xffdfb9 : 0xffebd2)
-    sun.intensity = night ? 1.27 : desert ? 4.04 : 4.79
+    skyLight.color.setHex(night ? 0xb2c9ef : desert ? 0xbbd6ff : 0xd0e5ff)
+    skyLight.groundColor.setHex(night ? 0x685f6d : desert ? 0xb88c72 : 0xae9885)
+    skyLight.intensity = night ? 1.21 : desert ? 1.04 : 0.66
+    sun.color.setHex(night ? 0xd8e4ff : desert ? 0xfff1de : 0xffebd2)
+    sun.intensity = night ? 1.08 : desert ? 4.22 : 4.56
     if (track.id === 'spire') {
       sun.color.setHex(0xffba7f)
-      sun.intensity = 4.85
+      sun.intensity = 4.38
       skyLight.color.setHex(0xbad2e7)
       skyLight.groundColor.setHex(0xab9185)
-      skyLight.intensity = 1.24
+      skyLight.intensity = 0.96
     } else if (track.id === 'delta') {
-      sun.color.setHex(0xffdfb7)
+      sun.color.setHex(0xffe7c7)
       skyLight.groundColor.setHex(0xb69c83)
+    } else if (track.id === 'vale') {
+      sun.color.setHex(0xffefdd)
+      skyLight.color.setHex(0xc9dcf5)
+      skyLight.groundColor.setHex(0x9c907b)
     }
     sun.userData.shafts = night ? 0.05 : 1
     if (night) direction.set(-32, 42, -28)
@@ -180,8 +184,8 @@ export function createStage(scene, skyLight, sun, software) {
       weather.update(time.value, camera, race, me, scale, calm)
       mirror(time.value, camera, me, scale, race?.cars)
       const garage = !race && camera
-      skyLight.intensity = garage ? 1.93 : 1.49
-      sun.intensity = garage ? 2.14 : 1.27
+      skyLight.intensity = garage ? 1.93 : 1.21
+      sun.intensity = garage ? 2.14 : 1.08
       if (garage) {
         sun.position.subVectors(camera.position, focus).multiplyScalar(5)
         sun.position.y += 25

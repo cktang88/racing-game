@@ -100,6 +100,7 @@ const composite =
   /* glsl */ `
   uniform sampler2D illumination;
   uniform float shutter;
+  uniform vec4 scatter;
   uniform vec2 vanishing;
   uniform mat4 carFromView;
   uniform mat4 rivalFromView[7];
@@ -216,22 +217,33 @@ const composite =
     }
     return mix(base,sum/mass*vec3(.76,.79,.84),weight);
   }
+  // Additional forward scatter on the geometry alone. The panorama already
+  // contains its own solar disc and aureole. Fade into that at the far plane.
+  vec3 atmosphere(vec3 c,float depth){
+    if(scatter.w==0. || depth<18. || depth>=range.y*.96) return c;
+    float mu=max(0.,dot(normalize(positionAt(vUv,1.)),scatter.xyz));
+    float phase=mu*mu;
+    phase*=phase;
+    float path=smoothstep(18.,245.,depth)*(1.-smoothstep(.65,.96,depth/range.y));
+    vec3 air=mix(vec3(.14,.235,.38),vec3(.93,.68,.41),phase);
+    return mix(c,air,scatter.w*path*(.44+.56*phase));
+  }
   // Match film-nodes.js. Use the daylight profile only outdoors.
   float daylight() { return (1.-night) * step(focusLimit,0.); }
   vec3 develop(vec3 c) {
     vec2 radius=vUv-.5;
     float v=dot(radius,radius), sunlit=daylight();
     c*=1.-.84*v*v-.22*v;
-    vec3 balance=mix(vec3(1.015,1.01,1.037),vec3(1.06,.997,.958),desert);
+    vec3 balance=mix(vec3(1.015,1.01,1.037),vec3(.966,1.,1.09),desert);
     // White balance the sky fill and hold some headroom for sunlit stone.
-    vec3 x=max(c,vec3(0.))*balance*(1.07+night*.13-.17*sunlit);
+    vec3 x=max(c,vec3(0.))*balance*(1.07+night*.04-.17*sunlit);
     vec3 film=x*(2.51*x+.055)/(x*(2.43*x+.63)+.16);
     // A small crosstalk in the highlights lets clearcoat and lamps
     // approach white gradually without clipping individual channels.
     float y=luma(film);
-    float colourWeight=1.047-sunlit*(.085+.095*smoothstep(.49,.97,y));
+    float colourWeight=1.047-night*.145-sunlit*(.135+.1*smoothstep(.49,.97,y));
     vec3 colour=mix(vec3(y),film,colourWeight);
-    vec3 toe=mix(vec3(.003,.005,.012),vec3(.0016,.0023,.0034),sunlit);
+    vec3 toe=mix(vec3(.003,.005,.012),vec3(.0016,.0023,.0034),sunlit+night);
     return max(colour+toe*(1.-smoothstep(.015,.14,y)),vec3(0.));
   }
   void main() {
@@ -245,9 +257,9 @@ const composite =
                  +texture2D(illumination,vUv+vec2(p.x,-p.y))+texture2D(illumination,vUv+vec2(-p.x,p.y));
       vec3 glare=(spread.rgb*.18+vis.rgb*.28);
       float occlusion=mix(vis.a,spread.a*.25,.35);
-      base=base*mix(occlusion,1.,smoothstep(.56,1.1,luma(base)))+glare*(.132+night*.154-.067*daylight());
+      base=base*mix(occlusion,1.,smoothstep(.56,1.1,luma(base)))+glare*(.132+night*.07-.067*daylight());
     #endif
-    gl_FragColor=vec4(develop(base),1.);
+    gl_FragColor=vec4(develop(atmosphere(base,depth)),1.);
     // Both the display and the optional still buffer expect sRGB values.
     gl_FragColor=sRGBTransferOETF(gl_FragColor);
   }`
@@ -285,6 +297,7 @@ export function createFilm(renderer, software) {
     carFromView: { value: null },
     vanishing: { value: null },
     shutter: { value: 0 },
+    scatter: { value: null },
     focusLimit: { value: 0 },
     night: { value: 0 },
     desert: { value: 0 }
@@ -342,6 +355,7 @@ export function createFilm(renderer, software) {
       'desert',
       'carFromView',
       'shutter',
+      'scatter',
       'vanishing'
     ])
       uniforms[key].value = lens[key]

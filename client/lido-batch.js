@@ -156,6 +156,8 @@ function builder(name, kind, material, detail, palette, metric) {
       (kind === 'bark' ||
         kind === 'leaf' ||
         kind === 'walls' ||
+        kind === 'painted' ||
+        kind === 'jewel' ||
         kind === 'roof' ||
         kind === 'masonry' ||
         kind === 'ashlar' ||
@@ -279,9 +281,17 @@ export function batches(group, materials, sun, metric = false) {
 
   function* finishSteps(track) {
     {
-      const light = sunlight(sun)
-      const casters = new Set(['walls', 'masonry', 'ashlar', 'canvas', 'roof', 'crag', 'fault', 'grass'])
+      const light = sunlight(sun, track.id)
+      const casters = new Set([
+        'walls', 'masonry', 'ashlar', 'canvas', 'roof', 'crag', 'fault', 'grass', 'painted', 'jewel'
+      ])
       const receivers = new Set([...casters, 'trim', 'bark', 'leaf'])
+      const inland = track.id === 'vale' || track.id === 'delta'
+      const foliage = inland ? 0.66 : 0.44
+      const masonry = inland ? 0.46 : 0.33
+      // Glazing emits its own transmitted light. Its projected colour on
+      // the floor comes from the caustic mesh inside the vault.
+      receivers.delete('jewel')
       let n = 0
       for (const tile of tiles.values()) {
         if (casters.has(tile.kind)) tile.cast(light)
@@ -289,7 +299,7 @@ export function batches(group, materials, sun, metric = false) {
       }
       for (const tile of tiles.values()) {
         if (++n % 16 === 0) yield
-        if (receivers.has(tile.kind)) tile.tint(light, tile.kind === 'leaf' ? 0.44 : 0.33)
+        if (receivers.has(tile.kind)) tile.tint(light, tile.kind === 'leaf' ? foliage : masonry)
       }
       yield
       shadeDeck(b.sheet, track, light.cover)
@@ -344,9 +354,9 @@ export function batches(group, materials, sun, metric = false) {
       // centre to drive its diffuse tint and in-scatter as the view moves.
       for (const m of sea) {
         const d = m.geometry.boundingSphere.center.distanceTo(camera.position)
-        const haze = 1 - Math.exp(-d * d * 0.0000081)
+        const haze = 1 - Math.exp(-d * d * 0.0000055)
         m.material.color.setScalar(1 - haze)
-        m.material.emissiveIntensity = 0.035 + 1.43 * haze
+        m.material.emissiveIntensity = 0.025 + 1.12 * haze
       }
       // The stage root stays at the origin. Test the actual extent of each
       // tile so long parapets behind the camera avoid a conservative draw.

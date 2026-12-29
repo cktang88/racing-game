@@ -58,10 +58,10 @@ export function calderaNodes(material) {
     .max(0)
     .pow(4)
   const dust = smoothstep(4, 78, rock.y).oneMinus()
-  const optical = d.mul(float(0.00251).add(dust.mul(0.00129)).add(hot.mul(0.00046)))
+  const optical = d.mul(float(0.00231).add(dust.mul(0.00091)).add(hot.mul(0.00056)))
   const opacity = optical.mul(optical).negate().exp().oneMinus()
-  const air = mix(vec3(0.239, 0.295, 0.398), vec3(0.73, 0.486, 0.278), dust).add(
-    hot.mul(vec3(0.52, 0.254, 0.084))
+  const air = mix(vec3(0.197, 0.292, 0.433), vec3(0.446, 0.39, 0.345), dust).add(
+    hot.mul(vec3(0.385, 0.21, 0.095))
   )
   material.outputNode = vec4(mix(output.rgb, air, opacity), output.a)
 }

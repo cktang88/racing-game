@@ -3,20 +3,24 @@ import { CUT_WIDTH } from '../shared/track.js'
 
 const { min, max, floor, ceil, hypot } = Math
 const width = 1536,
-  height = 640,
-  scale = 1.25
+  height = 640
 // Coarse orthographic depth bake. The sun and scenery are fixed so the
 // field is needed only while building vertex colours. Coordinates are
 // measured from the saddle between both headlands, in metres except U and V.
-export function sunlight([sx, sy, sz] = LIDO_SUN) {
+export function sunlight([sx, sy, sz] = LIDO_SUN, track) {
+  // The two inland circuits extend past the original headlands. Fit their
+  // projected cross-sun extents in this same scratch buffer, keeping the
+  // finer vertical sampling for window reveals and road contact.
+  const horizontalScale = track === 'vale' || track === 'delta' ? 1 : 1.25
+  const centre = track === 'vale' ? 158 : track === 'delta' ? 32 : 0
   const horizontal = hypot(sx, sz)
   const x = sx / horizontal,
     z = sz / horizontal,
     slope = sy / horizontal
   const depth = new Float32Array(width * height).fill(-Infinity)
-  const U = (px, pz) => width * 0.5 + ((pz - 41) * x - px * z) * scale
+  const U = (px, pz) => width * 0.5 + ((pz - 41) * x - px * z - centre) * horizontalScale
   const D = (px, pz) => px * x + (pz - 41) * z
-  const V = (py, d) => height * 0.5 + (py - 41 - d * slope) * scale
+  const V = (py, d) => height * 0.5 + (py - 41 - d * slope) * 1.25
   function triangle(ax, ay, az, bx, by, bz, cx, cy, cz) {
     const ad = D(ax, az),
       bd = D(bx, bz),
