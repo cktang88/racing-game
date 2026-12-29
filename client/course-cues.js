@@ -27,6 +27,7 @@ export const cues = {
   nami: [
     ['shells', 42, 166, 1],
     ['shells', 1456, 1578, -1],
+    ['salute', 1886, 2062, -1, 1.66],
     ['foundry', 2306, 2380, 1]
   ],
   spire: [
@@ -42,6 +43,8 @@ export const cues = {
     ['petals', 5960, 6040, -1]
   ]
 }
+
+export const hibanaBeats = [0.14, 0.68, 1.2, 1.7, 2.18, 2.62, 3.04]
 
 export function cueClock(track, list = cues[track.id]) {
   const ages = new Float64Array(list.length)

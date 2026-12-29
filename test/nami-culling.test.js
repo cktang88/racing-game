@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { shipyard } from '../client/nami-batch.js'
+import { saluteBrackets } from '../client/nami-salute.js'
+import { TRACKS } from '../shared/track.js'
 
 function district(t) {
   const doc = globalThis.document
@@ -58,6 +60,22 @@ test('Nami compacts district indices for both renderer conventions, retaining en
   update(1.8)
   assert.equal(mesh.visible, true)
   assert.deepEqual(g.index.array, full)
+})
+
+test('Hibana launch cradles leave both shoulders clear across the span', t => {
+  const { scene, yard } = district(t)
+  const track = TRACKS.nami
+  saluteBrackets(yard, track)
+  yard.finish()
+  const lane = Array.from({ length: 261 }, (_, i) => track.sample(1932 + i))
+  const p = new T.Vector3()
+  const position = scene.children[0].geometry.attributes.position
+  assert.ok(position.count > 0)
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i)
+    assert.ok(Number.isFinite(p.y))
+    for (const q of lane) assert.ok((p.x - q.x) ** 2 + (p.z - q.z) ** 2 > 11.7 ** 2)
+  }
 })
 
 test('Static districts share draws and keep independent visibility cells', t => {

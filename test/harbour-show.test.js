@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { harbourShow } from '../client/harbour-show.js'
-import { cues } from '../client/course-cues.js'
+import { cues, cueClock } from '../client/course-cues.js'
 import { wetReflections } from '../client/wet-reflections.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { createRace } from '../shared/sim.js'
@@ -190,4 +190,34 @@ test('Foundry light starts at the overhead plant and descends to the sloped road
   assert.ok(start > 36 && source > 38)
   assert.ok(ground > 22 && ground < 25)
   assert.ok(embers > 23 && embers < 30)
+})
+
+test('at 85 m/s both fans of the Hibana salute remain visible at phone detail', () => {
+  const { show, mesh } = rig(true)
+  const track = TRACKS.nami
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  const chase = chaseCamera(camera, new T.Vector3())
+  const me = createRace([{ id: 'driver' }], track.id, 'tour', 0, false).cars[0]
+  me.x = 0
+  me.v = 85
+  const p = new T.Vector3()
+  const clock = cueClock(track)
+  const index = cues.nami.findIndex(c => c[0] === 'salute')
+  const [kind, trigger, station, side] = cues.nami[index]
+  let frames = 0
+  for (let f = 0; f < 180; f++) {
+    me.s = trigger - 102 + me.v * f / 30
+    chase.aim(track, me, 1 / 30, f / 30, 1000, false, 'chase')
+    show(kind, station, side, clock(me, f / 30)[index], camera, 0.68)
+    let left = 0, right = 0
+    for (let i = 0; i < mesh.count; i++) {
+      if (mesh.instanceColor.getX(i) < 3) continue
+      p.fromArray(mesh.instanceMatrix.array, 16 * i + 12).project(camera)
+      if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1) continue
+      if (p.x < -0.12) left++
+      if (p.x > 0.12) right++
+    }
+    if (left >= 2 && right >= 2) frames++
+  }
+  assert.ok(frames >= 90, frames + ' visible frames')
 })

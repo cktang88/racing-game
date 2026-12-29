@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { seeded, tau } from './nami-batch.js'
 import { harbourShells } from './nami-shells.js'
+import { bridgeSalute } from './nami-salute.js'
 import { uploadPrefix } from './wet-buffer.js'
 
 // A soft incandescent core that scales from a pinprick to the illuminated
@@ -268,6 +269,7 @@ export function harbourShow(group, track, software) {
   }
 
   const volleys = new Map()
+  const salute = bridgeSalute(track, glow, streak, spill)
   return (kind, station, side, age, camera, scale) => {
     active = 0
     mesh.visible = false
@@ -278,6 +280,7 @@ export function harbourShow(group, track, software) {
     back.setFromMatrixColumn(camera.matrixWorld, 2)
     eye.setFromMatrixPosition(camera.matrixWorld)
     if (kind === 'foundry') foundry(age)
+    if (kind === 'salute') salute(age, lite)
     if (kind === 'shells') {
       if (!volleys.has(station)) volleys.set(station, harbourShells(track, station, side, stars))
       for (const p of volleys.get(station)) shell(p, age - p.time, station === 1578)

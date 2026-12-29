@@ -1,5 +1,5 @@
 import { trackFor } from '../shared/track.js'
-import { bellStrokes, cues, cueClock } from './course-cues.js'
+import { bellStrokes, cues, cueClock, hibanaBeats } from './course-cues.js'
 import { sceneTime } from './scene-time.js'
 
 // Ages in scenery seconds. Wait for each fall of stone as the race advances,
@@ -12,6 +12,7 @@ const beats = {
   slide: [0.15, 0.86, 1.67, 1.91, 2.23, 2.51],
   // The bridge and quay fireworks share four flash times in harbour-show.
   shells: [0.43, 0.86, 1.48, 2.12],
+  salute: hibanaBeats,
   foundry: [0.09, 0.25, 0.47, 1.19],
   surf: [0.32, 0.74, 1.18, 1.72],
   spill: [0, 0.2, 0.46, 1.37, 2.22, 2.7, 2.79, 3.57, 4.35],
@@ -80,6 +81,12 @@ function strike(tone, kind, n, side, site) {
     tone('noise', 2580, 137, 0.43, 0.32, 0, bank)
     tone('sine', 111 * bend, 42, 0.6, 0.18, 0.012, bank)
     tone('noise', 5120, 1400, 0.24, 0.12, 0.081, bank)
+  } else if (kind === 'salute') {
+    // Paired lifts answer across the span before the next row lights.
+    const bank = n % 2 ? -pan : pan
+    tone('noise', 1640 * bend, 172, 0.32, 0.18, 0, bank)
+    tone('noise', 1870 * bend, 205, 0.36, 0.17, 0.063, -bank)
+    tone('noise', 3720 * bend, 630, 0.73, 0.12, 0.03, bank * 0.28, 0.13)
   } else if (kind === 'foundry') {
     tone('noise', 4900 * bend, 990, 0.62, 0.21, 0, pan, 0.036)
     tone('triangle', 811 * bend, 345, 0.12, 0.057, 0, pan)

@@ -1,5 +1,6 @@
 import { at, frame } from './nami-batch.js'
 import { signUV } from './nami-graphics.js'
+import { saluteBrackets } from './nami-salute.js'
 
 const { PI, sin, cos, abs } = Math
 const verdigris = 0x446380,
@@ -325,6 +326,7 @@ function frameDeck(b, track, side) {
 
 export function* southSpan(b, track, bounce) {
   b.zone('Hibana Bridge')
+  saluteBrackets(b, track)
   for (const station of [towerA, towerB]) {
     tower(b, track, station, bounce)
     yield
