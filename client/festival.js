@@ -590,7 +590,21 @@ export function sails(scene, track) {
         return [p.x + x * offset, p.y + bottom + 4.48 * t, p.z + z * offset]
       }
       const foot = [p.x, p.y, p.z]
+      // Stacked upward chevrons stay above a pack on the ramp approach.
+      if (i >= 5 && (i - 5) % 3 === 1) {
+        const peak = (offset, y) => [p.x + x * offset, p.y + y, p.z + z * offset]
+        hardware.rod(peak(0, 2.25), peak(0, 3.6), 0.062, graphite)
+        for (const y of [2.3, 3.05]) {
+          for (const dx of [-0.54, 0.54]) {
+            hardware.rod(peak(dx, y), peak(0, y + 0.49), 0.124, 0xffb500, 5)
+          }
+        }
+      }
       hardware.rod(foot, pole(0), 0.066, graphite)
+      if (i >= 5 && (i - 5) % 3 === 1) {
+        hardware.rod(pole(0), pole(0.23), 0.066, graphite)
+        continue
+      }
       hardware.rod(pole(0), pole(0.75), 0.043, steel)
       let tip = pole(0.75)
       for (let k = 1; k <= 4; k++) {

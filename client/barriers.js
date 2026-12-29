@@ -61,8 +61,9 @@ export function crashRail(track, loader, light) {
     name,
     map,
     side: T.DoubleSide,
+    color: track.id === 'vale' ? 0xab9377 : wet ? 0xffffff : 0xe2e1dc,
     emissiveMap: map,
-    emissive: new T.Color().setScalar(wet ? 0.052 : 0.036)
+    emissive: new T.Color().setScalar(wet ? 0.052 : 0.006)
   }
   if (light && !wet) return new T.MeshLambertMaterial(common)
   const packed = tile('orm')

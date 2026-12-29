@@ -36,6 +36,7 @@ function horizon(scene, track) {
       uniforms: {
         pano: { value: pano },
         time,
+        inland: { value: track.id === 'spire' || track.id === 'vale' ? 1 : 0 },
         sea: { value: desert || track.id === 'spire' || track.id === 'vale' ? 0 : 1 },
         offset: { value: lens.offset },
         elevation: { value: lens.elevation },
@@ -57,7 +58,7 @@ function horizon(scene, track) {
         ? bayShader
         : `
     uniform sampler2D pano;
-    uniform float time,sea,offset,day,elevation,azimuth,rotation;
+    uniform float time,sea,inland,offset,day,elevation,azimuth,rotation;
     uniform vec3 sun;
     varying vec3 dir;
     void main() {
@@ -78,6 +79,14 @@ function horizon(scene, track) {
         c=mix(c*vec3(.96,.91,.85),mist,air);
         vec3 warmth=vec3(1.,.69,.36);
         c+=warmth*(.115*pow(glare,6.)+.39*pow(glare,44.)+1.24*pow(glare,480.)+18.*pow(glare,12000.));
+        if(inland>.5 && d.y<.18){
+          // Hide the marine horizon below two distant layers of foothills.
+          float ridge=.101+.023*sin(11.*a)+.014*cos(23.*a)+.006*sin(69.*a)+.003*cos(158.*a);
+          float depth=ridge-d.y;
+          vec3 foothills=mix(vec3(.36,.49,.61),mist,.45);
+          foothills=mix(foothills,vec3(.16,.25,.35),smoothstep(.03,.14,depth+.028*sin(38.*a)));
+          c=mix(c,foothills,smoothstep(-.008,.012,depth));
+        }
         if(sea>.5&&d.y<-.012){
           // Intersect the water plane. Break the sun path into flecks with
           // two swell scales and preserve parallax as the car moves.
@@ -106,7 +115,7 @@ function horizon(scene, track) {
   )
   if (track.id === 'spire') scene.fog = new T.FogExp2('#bad5eb', 0.00176)
   if (track.id === 'delta') scene.fog = new T.FogExp2('#edc59f', 0.00217)
-  if (track.id === 'vale') scene.fog = new T.FogExp2('#e3c698', 0.00268)
+  if (track.id === 'vale') scene.fog = new T.FogExp2('#b0babe', 0.00215)
   return time
 }
 

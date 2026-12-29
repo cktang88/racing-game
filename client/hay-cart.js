@@ -38,7 +38,11 @@ export function hayCart() {
       add(p, i % 2 ? wood : oak, i * 0.266, 0.99, 0.49 * side)
     }
     box(0, 0.94, 0.52 * side, 2.35, 0.066, 0.05, oak)
-    box(0, 1.41, 0.48 * side, 1.23, 0.13, 0.03, 0xa31820)
+    // A scarlet wool hanging carries the gatehouse lozenge on both faces.
+    box(0, 1.12, 0.608 * side, 1.13, 0.78, 0.036, 0xcd1828)
+    box(0, 1.12, 0.634 * side, 0.46, 0.46, 0.018, 0xffecac, Math.PI / 4)
+    box(0, 1.12, 0.649 * side, 0.23, 0.23, 0.018, 0xac1322, Math.PI / 4)
+    for (const x of [-0.49, 0.49]) box(x, 1.12, 0.636 * side, 0.064, 0.78, 0.016, 0xffcc62)
   }
   for (let i = -1; i <= 1; i++) {
     box(i * 0.78, 1.12, 0, 0.72, 0.76, 0.88, i ? 0xd29531 : 0xefbd57)

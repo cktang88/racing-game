@@ -112,6 +112,14 @@ function skyMaterial(source) {
       .add(sunward.pow(12000).mul(18))
     const aerial = mix(panorama.mul(vec3(0.96, 0.91, 0.85)), mist, distance).add(warmth.mul(skyLight))
     sky.colorNode = aerial
+    if (source.uniforms.inland?.value) {
+      const depth = angle.mul(11).sin().mul(0.023).add(0.101)
+        .add(angle.mul(23).cos().mul(0.014)).add(angle.mul(69).sin().mul(0.006))
+        .add(angle.mul(158).cos().mul(0.003)).sub(d.y)
+      const foothills = mix(mix(vec3(0.36, 0.49, 0.61), mist, 0.45), vec3(0.16, 0.25, 0.35),
+        smoothstep(0.03, 0.14, depth.add(angle.mul(38).sin().mul(0.028))))
+      sky.colorNode = mix(aerial, foothills, smoothstep(-0.008, 0.012, depth))
+    }
     if (source.uniforms.sea.value) {
       const point = cameraPosition.xz.sub(d.xz.mul(cameraPosition.y).div(d.y.min(-0.026)))
       const swell = point.mul(vec2(0.331, 0.606)).add(clock.mul(0.85)).sin()

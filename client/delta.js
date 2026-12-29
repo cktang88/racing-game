@@ -144,6 +144,12 @@ function turbines(b) {
     const yaw = 0.9
     const f = frame([x, 0, z], yaw)
     b.beam(f(0, 0), f(0, 10), 5, 4, 0xffb639, 14)
+    b.beam(f(0, 9.4), f(0, 10), 6.7, 6.7, steel, 16)
+    for (let j = 0; j < 12; j++) {
+      const post = (k, y) => f(6.3 * cos(k * tau / 12), y, 6.3 * sin(k * tau / 12))
+      b.beam(post(j, 10), post(j, 11.4), 0.105, 0.105, signal, 4)
+      b.beam(post(j, 11.4), post(j + 1, 11.4), 0.105, 0.105, signal, 4)
+    }
     b.beam(f(0, 10), f(0, h), 4, 1.65, ivory, 16, 'pearl')
     b.box(f(0, h, -2), 4.4, 4.8, 12, ivory, yaw, 'pearl')
     b.box(f(0, h + 2.6, -6), 0.9, 0.6, 1.1, 0xff4028, yaw, 'enamel')
@@ -157,7 +163,7 @@ function turbines(b) {
           point(u - width, v, -t), point(u + width, v, t), point(u, v, 1.3 * t), point(u - width, v, -t)
         ]
         const tip = section(39, 2, 0.69, 0.19)
-        rotor.sheet([section(1, 0, 1.1, 0.93), section(9, -0.8, 2.4, 0.63), section(24, 0, 1.6, 0.42), tip], ivory)
+        rotor.sheet([section(1, 0, 1.1, 0.93), section(9, -0.8, 2.4, 0.63), section(24, 0, 1.6, 0.42), tip], 0xb0bbc2)
         rotor.sheet([tip, section(43, 3, 0.12, 0.06)], signal)
       }
     }, (mesh, time) => {

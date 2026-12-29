@@ -409,12 +409,17 @@ export function launchers(owner, track, strip, light) {
     transparent: true,
     opacity: track.id === 'nami' ? 0.52 : 0.33
   })
+  const outline = track.id === 'nami' && new T.MeshBasicMaterial({ color: 0x03101b })
   for (const jump of [false, true]) {
     for (const feature of jump ? track.ramps : track.pads) {
       const spec = mechanism(track, feature, jump),
         { start, rise, length, width } = spec
       const top = u => rise * u + 0.033
       strip(floor, feature.x - width, feature.x + width, top, top, start, start + length, 1, 0.37)
+      if (outline && !jump) {
+        const edge = width + 0.34
+        strip(outline, feature.x - edge, feature.x + edge, 0.025, 0.025, start - 0.25, start + length + 0.25, 1, 0.37)
+      }
       const radius = width + (jump ? 0.62 : 0.57)
       strip(
         jump ? shadow : halo,

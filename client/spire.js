@@ -64,7 +64,7 @@ function relief(x, z) {
   h += range * (190 + 85 * sin(x * 0.023 + 10 * cos(z * 0.008)) + 38 * sin(z * 0.062))
   const ridges = 0.32 * sin(x * 0.061) * cos(z * 0.083) + 0.19 * cos(z * 0.14 + 0.083 * x)
     + 0.13 * sin(x * 0.36 + z * 0.17) + 0.1 * cos(z * 0.57 - x * 0.65)
-  return h + (12 + 0.27 * h) * ridges
+  return h + (12 + 0.21 * h) * ridges
 }
 
 function* massif(group, rock, contour, software) {
@@ -89,7 +89,7 @@ function* massif(group, rock, contour, software) {
   ground.rotateX(-Math.PI / 2)
   const { position, uv } = ground.attributes
   const color = new T.BufferAttribute(new Float32Array(position.count * 3), 3)
-  const rgb = new T.Color(), snow = new T.Color(0xf1faff), grass = new T.Color(0x659544)
+  const rgb = new T.Color(), snow = new T.Color(0xd9ebff), grass = new T.Color(0x659544)
   for (let i = 0; i < position.count; i++) {
     const h = heights[i]
     position.setY(i, h)
@@ -98,7 +98,7 @@ function* massif(group, rock, contour, software) {
     const slope = hypot(heights[i + 1] - heights[i - 1], heights[i + size] - heights[i - size]) / step / 2 || 0
     const cover = saturate((h - 117 + 8 * sin(x * 0.21) + 7 * cos(z * 0.24)) / 38 - slope * 0.26)
     rgb.set(0x909094).lerp(grass, saturate(1.38 - slope * 1.6)).lerp(snow, cover)
-    rgb.multiplyScalar(shade[i] * (1.48 + 0.17 * sin(x * 0.15 + z * 0.084) + cover * 1.6))
+    rgb.multiplyScalar(shade[i] * (1.48 + 0.17 * sin(x * 0.15 + z * 0.084) + cover * 0.84))
     color.setXYZ(i, rgb.r, rgb.g, rgb.b)
   }
   ground.setAttribute('color', color)
@@ -235,7 +235,15 @@ function viaduct(group, track, ground) {
         }
       }
     }
-    for (const y of [17, 53, 57]) beam(at(s, -10, y), at(s, 10, y), 1.8, 2.8, enamel)
+    for (const y of [17, 53, 57]) {
+      const w = 11.6 - (y + 1) * 4.6 / 60
+      for (const dy of [-1.35, 1.35]) beam(at(s, -w, y + dy), at(s, w, y + dy), 0.42, 1.8, enamel)
+      for (let j = 0; j < 8; j++) {
+        const x = w * (j / 4 - 1), dy = j % 2 ? 1.35 : -1.35
+        beam(at(s, x, y - dy), at(s, x + w / 4, y + dy), 0.38, 0.88, 0x842c21)
+      }
+      for (const side of [-1, 1]) beam(at(s, side * w, y - 1.62), at(s, side * w, y + 1.62), 2.38, 3.18, 0x992a1b)
+    }
   }
   for (let s = 1840; s < 2240; s += 8)
     for (const side of [-1, 1]) {
