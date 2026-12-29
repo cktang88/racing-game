@@ -10,11 +10,14 @@ import { previewServer } from './render-server.mjs'
 // Source photos stay on Commons. Write their links alongside each review sheet.
 const id = process.env.TRACK || 'spire'
 const tours = {
+  lido: [110, 635, 1220],
+  caldera: [140, 640, 1240],
+  nami: [100, 630, 1430],
   spire: [50, 550, 1110, 1610, 1930, 2130, 2415, 2480, 2610, 2945, 3065, 3160, 3260, 3410, 3900],
   delta: [10, 95, 555, 960, 1320, 1670, 1820, 2260, 2690, 2980, 3400, 4040, 4690, 5100, 6010],
   vale: [50, 280, 565, 780, 895, 945, 1010, 1240, 1490, 1880, 2230, 2540, 2975, 3390, 3834]
 }
-if (!Object.hasOwn(tours, id)) throw new Error('Expected TRACK=spire, TRACK=delta or TRACK=vale')
+if (!Object.hasOwn(tours, id)) throw new Error('Unknown track ' + id)
 const stations = process.argv.length > 2 ? process.argv.slice(2).map(Number) : tours[id]
 if (!stations.every(s => Number.isFinite(s) && s >= 0))
   throw new Error('Expected nonnegative road stations in metres')
@@ -22,7 +25,8 @@ const server = previewServer()
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const out = process.env.OUT || '/tmp/' + id + '-tour'
 await mkdir(out, { recursive: true })
-await copyFile(new URL('../docs/racing/tour/' + id + '-sources.md', import.meta.url), out + '/references.md')
+const sources = ['spire', 'delta', 'vale'].includes(id) ? 'racing/tour/' + id + '-sources.md' : 'photo-review.md'
+await copyFile(new URL('../docs/' + sources, import.meta.url), out + '/references.md')
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
   args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
