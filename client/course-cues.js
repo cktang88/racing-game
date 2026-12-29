@@ -3,6 +3,7 @@
 // modifies a vehicle, the collision map or the multiplayer timeline.
 export const abbeyGate = 3580
 export const fountainStation = 2265
+export const monarchGrove = 496
 export const bellStrokes = [0.63, 0.96, 1.22, 2.14, 2.26, 2.43]
 export const cues = {
   vale: [
@@ -31,6 +32,7 @@ export const cues = {
     ['foundry', 2306, 2380, 1]
   ],
   spire: [
+    ['monarchs', 416, monarchGrove, -1, 1.57],
     ['slide', 1512, 1600, -1],
     ['flypast', 1956, 2101, 1, 1.78],
     ['condors', 2352, 2425, 1],

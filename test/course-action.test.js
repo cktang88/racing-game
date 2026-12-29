@@ -59,7 +59,11 @@ test('the wall is intact before impact, fails with the car stopped and can be re
 })
 
 test('all chase cues reach the renderer, fit their pools and shut off for reduced motion', t => {
-  const ctx = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }
+  const ctx = {
+    createRadialGradient: () => ({ addColorStop() {} }),
+    fillRect() {}, scale() {}, moveTo() {}, lineTo() {}, beginPath() {},
+    closePath() {}, stroke() {}, fill() {}, ellipse() {}
+  }
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
   t.after(() => delete globalThis.document)
   for (const track of Object.values(TRACKS)) {

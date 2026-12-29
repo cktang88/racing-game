@@ -19,6 +19,7 @@ const beats = {
   steam: [0.12, 0.54, 1.16],
   petals: [1.3],
   condors: [1.15, 1.51],
+  monarchs: [0.49, 1.16, 1.73, 2.1],
   flypast: [0.25, 0.91, 1.55, 1.89, 2.24],
   gulls: [0.98, 1.25, 1.59],
   starlings: [1.1, 1.29, 1.53, 1.71]
@@ -45,6 +46,11 @@ function strike(tone, kind, n, side, site) {
       tone('noise', 1530 * bend, 270, 0.51, 0.41, 0, pan)
       tone('noise', 3950 * bend, 1310, 0.12, 0.21, 0.063, pan * 0.7)
     }
+  } else if (kind === 'monarchs') {
+    // Soft canopy rustle from the boughs the butterflies leave.
+    const bank = n === 1 ? -pan : pan
+    tone('noise', 2490 * bend, 890, 0.87, 0.061, 0, bank, 0.21)
+    tone('noise', 4720 * bend, 1760, 0.38, 0.034, 0.067, bank, 0.11)
   } else if (kind === 'harvest') {
     // Dry husks whistle off the stooks and cross into the sails.
     const bank = side * (0.83 - 0.42 * n)

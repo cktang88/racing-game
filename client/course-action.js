@@ -7,6 +7,7 @@ import { flock } from './flock.js'
 import { aerobatics } from './aerobatics.js'
 import { abbeyBells } from './abbey-bells.js'
 import { harvest } from './mill-gust.js'
+import { monarchs } from './monarch.js'
 
 export function courseAction(group, track, software) {
   return finishBuild(courseActionSteps(group, track, software))
@@ -24,6 +25,8 @@ export function* courseActionSteps(group, track, software) {
   if (track.id === 'nami') displays.push(harbourShow(group, track, software))
   if (track.id === 'spire') {
     displays.push(aerobatics(group, track, software))
+    yield
+    displays.push(monarchs(group, track, software))
     if (group.userData.beacon) displays.push(group.userData.beacon)
   }
   yield
