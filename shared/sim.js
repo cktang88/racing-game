@@ -1,5 +1,5 @@
 import { LAPS, TUNE, burst, driftBurst } from './tuning.js'
-import { PAD, LOOSE, gridSlots } from './surfaces.js'
+import { PAD, LOOSE, gridSlots, onShoulder } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
@@ -297,7 +297,8 @@ export function predictCar(car, input = {}, dt = DT, context) {
   car.muddy =
     !car.air &&
     !car.route &&
-    track.dirt.some(p => Math.abs(gap(p.s - car.s)) < LOOSE.span && Math.abs(p.x - car.x) < LOOSE.half)
+    (onShoulder(track, car.s, car.x) ||
+      track.dirt.some(p => Math.abs(gap(p.s - car.s)) < LOOSE.span && Math.abs(p.x - car.x) < LOOSE.half))
   const bog = car.muddy && car.power !== 'trail'
   const bonus = drivingTrait(car, k, dt, context?.notify)
   const useBoost =

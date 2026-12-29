@@ -357,6 +357,7 @@ export function createHUD(root, sound, activate) {
     const coaching = driftRequested && !me.drifting && ticks > 0
       ? me.braking ? 'Ease off brake' : me.v < 16 ? 'Reach 58 km/h' : 'Turn into bend'
       : ''
+    const rough = me.power === 'trail' ? 'Full grip' : current.surface === 'water' ? 'Aquaplane' : current.surface
     const status = me.phase
       ? 'Phase ' + seconds(me.phase)
       : me.oil
@@ -366,9 +367,7 @@ export function createHUD(root, sound, activate) {
           : me.crash
             ? 'Impact'
             : me.muddy
-              ? current.surface === 'water'
-                ? 'Aquaplane'
-                : current.surface
+              ? rough
               : me.air
                 ? 'Airborne'
                 : slide || coaching
@@ -380,7 +379,7 @@ export function createHUD(root, sound, activate) {
                       : me.drafting || me.wake > 1
                         ? 'Slipstream'
                         : ''
-    ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || me.muddy || me.oil))
+    ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || (me.muddy && me.power !== 'trail') || me.oil))
     const showSlide = slide && status === slide
     ui.status.classList.toggle('rh-slide', !!showSlide)
     ui.status.classList.toggle('rh-charged', !!showSlide && me.driftTime >= TUNE.driftReady)

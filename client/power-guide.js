@@ -70,7 +70,7 @@ export const guide = {
   ],
   trail: [
     'Cut across rough ground',
-    'Carry full grip over loose patches. Drive through at over 101 km/h and get a burst on the way out.',
+    'Cut across mud, sand or flooded shoulders at full grip. Stay above 101 km/h for a burst on exit.',
     ...timed(TUNE.trail)
   ],
   clean: [

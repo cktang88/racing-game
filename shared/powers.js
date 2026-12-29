@@ -8,7 +8,7 @@ export const POWERS = {
   pursuit: { name: 'Pursuit', description: 'Recharge faster when 8 m off the lead.', group: 'Pack' },
   flow: { name: 'Flow', description: 'Drift for longer boosts and more charge.', group: 'Line' },
   vault: { name: 'Skyhook', description: 'Land a ramp jump. Touch down straight for a longer burst.', group: 'Line' },
-  trail: { name: 'Mudlark', description: 'Keep grip on rough patches and boost out.', group: 'Line' },
+  trail: { name: 'Mudlark', description: 'Keep grip on rough shoulders and patches. Boost out.', group: 'Line' },
   relay: { name: 'Live Wire', description: 'Get closer to boosting rivals for more charge.', group: 'Pack' },
   apex: { name: 'Apex', description: 'Hold the inside line for speed and charge.', group: 'Line' },
   pass: { name: 'Leapfrog', description: 'Boost after passing a new rival each lap.', group: 'Pack' },
@@ -182,9 +182,9 @@ export function drivingTrait(car, k, dt, notify) {
       }
       break
     case 'trail':
-      if (car.muddy && car.v > 28) car.meter += dt
+      if (car.muddy) car.meter = clean && car.v > 28 ? car.meter + dt : 0
       else {
-        if (car.meter > 0.11) trigger(car, notify)
+        if (clean && !car.air && car.meter > 0.11) trigger(car, notify)
         car.meter = 0
       }
       car.active = car.muddy || car.powerTimer > 0

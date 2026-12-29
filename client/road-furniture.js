@@ -2,7 +2,8 @@ import * as T from 'three'
 import { launchers } from './launchers.js'
 import { streetMarkings } from './street-paint.js'
 import { crashRail, railProfile, railing } from './barriers.js'
-import { gridSlots } from '../shared/surfaces.js'
+import { HALF_WIDTH } from '../shared/track.js'
+import { gridSlots, shoulders, shoulderWidth } from '../shared/surfaces.js'
 import { texture } from './textures.js'
 import { roadSections } from './ribbons.js'
 import { markJunctions, medianBand } from './median.js'
@@ -150,13 +151,40 @@ export function buildDeck(track, strip, light, loader) {
   check.map.repeat.x = 8
   strip(check, -8.54, 8.54, 0.025, 0.025, -0.6, 0.6)
 }
+// Keep the inner lip on the exact physics contour, including lap-local
+// tapers. Segment long banks so UVs stay at the same scale as the ruts.
+export function shoulderStrips(track, strip, material, width, length) {
+  for (const span of shoulders[track.id]) {
+    const [start, end, side, depth] = span
+    const inner = s => side * (HALF_WIDTH - shoulderWidth(span, s))
+    const outer = side * HALF_WIDTH
+    const left = side < 0 ? outer : inner
+    const right = side < 0 ? inner : outer
+    const wet = track.id === 'nami'
+    const n = Math.ceil((end - start) / length)
+    for (let i = 0; i < n; i++) {
+      const a = start + (end - start) * i / n
+      const b = start + (end - start) * (i + 1) / n
+      // Alternate the middle of the water film to avoid dry seams.
+      const panel = wet
+        ? [0.1, 0.9, i % 2 ? 0.8 : 0.2, i % 2 ? 0.2 : 0.8]
+        : [0, depth / width, (a - start) / length, (b - start) / length]
+      const raised = (_, s) => 0.041 + 0.008 * Math.sin(s * 3.7)
+      strip(material, left, right, wet ? 0.024 : raised, wet ? 0.024 : raised, a, b, 1, 0.55, 0, false, panel)
+    }
+  }
+}
+
 export function roadFeatures(track, strip, owner, light, loader) {
   owner.userData.runway = launchers(owner, track, strip, light)
   if (track.id !== 'nami') {
-    owner.userData.gravel = looseSurface(owner, track, light, loader)
+    owner.userData.gravel = looseSurface(owner, track, light, loader, (mat, width, length) =>
+      shoulderStrips(track, strip, mat, width, length)
+    )
     return
   }
   const patch = standingWater()
+  shoulderStrips(track, strip, patch, 2 * pool.half, 1.2 * pool.span)
   for (const { s, x } of track.dirt) {
     const { half, span, step, orientation } = pool
     strip(patch, x - half, x + half, 0.019, 0.019, s - span, s + span, orientation(s), step)

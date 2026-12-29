@@ -133,7 +133,7 @@ export function rutMesh(track, random) {
   return geometry
 }
 
-export function looseSurface(owner, track, light, loader) {
+export function looseSurface(owner, track, light, loader, verge) {
   let seed = 194755
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   const sand = track.id === 'caldera'
@@ -141,6 +141,14 @@ export function looseSurface(owner, track, light, loader) {
   const ground = rutMesh(track, random)
   const mesh = new T.Mesh(ground, looseMaterial(sand, light, coverage, loader))
   mesh.receiveShadow = true
+  // Share the loaded albedo, normals and roughness with the continuous verge.
+  // Its outline comes from the road mesh instead of the isolated rut mask.
+  const shoulder = mesh.material.clone()
+  shoulder.name = 'Loose shoulder'
+  shoulder.alphaMap = null
+  shoulder.alphaTest = 0
+  shoulder.vertexColors = false
+  verge(shoulder, half * 2, span * 2)
   // A thin apron of dust and two fading tire paths extend past the
   // opaque clumps. Placing them under the clumps avoids double darkening.
   const lip = new T.Mesh(
