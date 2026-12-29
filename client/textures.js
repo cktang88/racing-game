@@ -1,11 +1,24 @@
+import { finishBuild } from './build-steps.js'
 import { asset } from './assets.js'
 import * as T from 'three'
 
 export function texture(w, h, draw) {
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  draw(canvas.getContext('2d', { willReadFrequently: true }), w, h)
+  return finishBuild(textureSteps(w, h, draw))
+}
+
+// Only the four junctions, three foundations and three grid patterns opt in.
+// Store the finished pixels (8.3 MiB total), never a live texture owned by another stage.
+const stencils = new Map()
+export function* textureSteps(w, h, draw, stencil) {
+  let canvas = stencils.get(stencil)
+  if (!canvas) {
+    canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const steps = draw(canvas.getContext('2d', { willReadFrequently: true }), w, h)
+    if (steps?.next) yield* steps
+    if (stencil) stencils.set(stencil, canvas)
+  }
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.wrapS = map.wrapT = T.RepeatWrapping

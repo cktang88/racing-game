@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { FORK_X } from '../shared/track.js'
-import { texture } from './textures.js'
+import { texture, textureSteps } from './textures.js'
 
 // At a junction the leading axle may have committed to its new lane
 // before the rear bumper has crossed the line. Only the painted wedge
@@ -41,66 +41,73 @@ export function medianBand(strip, section, mat, a, b, h1, h2, size = 8, part, pa
 }
 
 // Decal on the shared deck leading up to the route decision.
-function roadPaint(track, arrow) {
+function* roadPaint(track, arrow) {
   const night = track.id === 'nami'
-  const map = texture(256, arrow ? 512 : 1536, (c, w, h) => {
-    let state = 2307
-    const rand = () => ((state = Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
-    if (arrow) {
-      c.fillStyle = night ? '#ff73c9' : '#bbff64'
-      c.beginPath()
-      c.moveTo(7, 428)
-      c.lineTo(166, 87)
-      c.lineTo(68, 87)
-      c.lineTo(90, 18)
-      c.lineTo(241, 18)
-      c.lineTo(241, 286)
-      c.lineTo(202, 333)
-      c.lineTo(202, 154)
-      c.lineTo(53, 482)
-      c.fill()
-    } else {
-      const middle = w / 2
-      const span = y => 14 + (1 - y / h) * 111
-      c.save()
-      c.beginPath()
-      c.moveTo(middle - span(0), 0)
-      c.lineTo(middle + span(0), 0)
-      c.lineTo(middle + span(h), h)
-      c.lineTo(middle - span(h), h)
-      c.closePath()
-      c.clip()
-      c.fillStyle = night ? '#202733' : '#49484a'
-      c.fillRect(0, 0, w, h)
-      c.lineWidth = 42
-      c.strokeStyle = night ? '#ade6f6' : '#eee9d7'
-      c.beginPath()
-      for (const side of [-1, 1]) {
-        c.moveTo(middle + side * span(0), 0)
-        c.lineTo(middle + side * span(h), h)
-      }
-      c.stroke()
-      c.lineWidth = 31
-      for (let y = 48; y < h; y += 176) {
+  const map = yield* textureSteps(
+    256,
+    arrow ? 512 : 1536,
+    function* (c, w, h) {
+      let state = 2307
+      const rand = () => ((state = Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296
+      if (arrow) {
+        c.fillStyle = night ? '#ff73c9' : '#bbff64'
         c.beginPath()
-        c.moveTo(0, y - 68)
-        c.lineTo(middle, y)
-        c.lineTo(w, y - 68)
+        c.moveTo(7, 428)
+        c.lineTo(166, 87)
+        c.lineTo(68, 87)
+        c.lineTo(90, 18)
+        c.lineTo(241, 18)
+        c.lineTo(241, 286)
+        c.lineTo(202, 333)
+        c.lineTo(202, 154)
+        c.lineTo(53, 482)
+        c.fill()
+      } else {
+        const middle = w / 2
+        const span = y => 14 + (1 - y / h) * 111
+        c.save()
+        c.beginPath()
+        c.moveTo(middle - span(0), 0)
+        c.lineTo(middle + span(0), 0)
+        c.lineTo(middle + span(h), h)
+        c.lineTo(middle - span(h), h)
+        c.closePath()
+        c.clip()
+        c.fillStyle = night ? '#202733' : '#49484a'
+        c.fillRect(0, 0, w, h)
+        c.lineWidth = 42
+        c.strokeStyle = night ? '#ade6f6' : '#eee9d7'
+        c.beginPath()
+        for (const side of [-1, 1]) {
+          c.moveTo(middle + side * span(0), 0)
+          c.lineTo(middle + side * span(h), h)
+        }
         c.stroke()
+        c.lineWidth = 31
+        for (let y = 48; y < h; y += 176) {
+          c.beginPath()
+          c.moveTo(0, y - 68)
+          c.lineTo(middle, y)
+          c.lineTo(w, y - 68)
+          c.stroke()
+        }
+        c.restore()
       }
-      c.restore()
-    }
-    c.globalCompositeOperation = 'source-atop'
-    for (let i = 0; i < (arrow ? 4700 : 20600); i++) {
-      c.fillStyle = rand() < 0.8 ? '#28242e58' : '#fff8de55'
-      c.fillRect(w * rand(), h * rand(), 0.3 + rand() * 3, 0.3 + rand() * 4)
-    }
-    c.globalCompositeOperation = 'destination-out'
-    for (let i = 0; i < (arrow ? 790 : 2810); i++) {
-      c.fillStyle = '#000'
-      c.fillRect(w * rand(), h * rand(), 0.6 + rand() ** 2 * 5, 0.4 + rand() ** 2 * 10)
-    }
-  })
+      c.globalCompositeOperation = 'source-atop'
+      for (let i = 0; i < (arrow ? 4700 : 20600); i++) {
+        if (i && i % 512 === 0) yield
+        c.fillStyle = rand() < 0.8 ? '#28242e58' : '#fff8de55'
+        c.fillRect(w * rand(), h * rand(), 0.3 + rand() * 3, 0.3 + rand() * 4)
+      }
+      c.globalCompositeOperation = 'destination-out'
+      for (let i = 0; i < (arrow ? 790 : 2810); i++) {
+        if (i && i % 512 === 0) yield
+        c.fillStyle = '#000'
+        c.fillRect(w * rand(), h * rand(), 0.6 + rand() ** 2 * 5, 0.4 + rand() ** 2 * 10)
+      }
+    },
+    `fork-${night}-${arrow}`
+  )
   const mat = new T.MeshStandardMaterial({
     name: arrow ? 'Shortcut paint' : 'Diverging lanes',
     map,
@@ -113,9 +120,9 @@ function roadPaint(track, arrow) {
   return mat
 }
 
-export function markJunctions(track, strip) {
-  const arrows = roadPaint(track, true),
-    lines = roadPaint(track, false)
+export function* junctionSteps(track, strip) {
+  const arrows = yield* roadPaint(track, true),
+    lines = yield* roadPaint(track, false)
   for (const { start, end, side } of track.cuts) {
     // Split the worn centre dash into a pair of edge lines. The two
     // sides continue alongside the kerbs on independent lane splines.

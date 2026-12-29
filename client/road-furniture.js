@@ -6,19 +6,20 @@ import { streetMarkings } from './street-paint.js'
 import { crashRail, railProfile, railing } from './barriers.js'
 import { HALF_WIDTH } from '../shared/track.js'
 import { gridSlots, shoulders, shoulderWidth } from '../shared/surfaces.js'
-import { texture } from './textures.js'
+import { textureSteps } from './textures.js'
 import { roadSections } from './ribbons.js'
-import { markJunctions, medianBand } from './median.js'
+import { junctionSteps, medianBand } from './median.js'
 import { looseSurfaceSteps } from './loose-surface.js'
 import { stoneJoins } from './stone-joins.js'
-import { paving } from './pavement.js'
+import { paving, pavingSteps } from './pavement.js'
 import { splitStreets } from './districts.js'
 import { pool, standingWater } from './wet-surface.js'
 
-function grain(c, w, h, n, salt = 1) {
+function* grain(c, w, h, n, salt = 1) {
   let seed = 38228 * salt
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   for (let i = 0; i < n; i++) {
+    if (i && i % 768 === 0) yield
     c.fillStyle = i % 2 ? '#eeebe42e' : '#221c2742'
     c.fillRect(random() * w, random() * h, 1 + random() * 3, 1 + random() * 5)
   }
@@ -33,32 +34,37 @@ const lit = (map, roughness = 0.68, metalness = 0.05, emission = 0) =>
     emissive: new T.Color().setScalar(emission)
   })
 const flat = map => new T.MeshBasicMaterial({ map, side: T.DoubleSide })
-function foundation(track) {
+function* foundation(track) {
   const wet = track.id === 'nami',
     desert = courseKit(track.id) === 'caldera'
   return lit(
-    texture(256, 1024, (c, w, h) => {
-      c.fillStyle = desert ? '#745447' : wet ? '#333c4e' : '#aa9985'
-      c.fillRect(0, 0, w, h)
-      c.fillStyle = '#090e2666'
-      c.fillRect(0, 0, 48, h)
-      c.fillStyle = '#11142449'
-      c.fillRect(w - 52, 0, 30, h)
-      for (let j = 0; j < 4; j++) {
-        c.fillStyle = '#16141b80'
-        c.fillRect(0, j * h * 0.25, w, 5)
-        c.fillStyle = '#eef6ff47'
-        c.fillRect(0, j * h * 0.25 + 5, w, 2)
-        c.fillStyle = '#1313207f'
-        for (let x = 36; x < 220; x += 50)
-          for (let y = 35; y < 256; y += 80) {
-            c.beginPath()
-            c.arc(x, j * h * 0.25 + y, 3, 0, Math.PI * 2)
-            c.fill()
-          }
-      }
-      grain(c, w, h, 11040)
-    }),
+    yield* textureSteps(
+      256,
+      1024,
+      function* (c, w, h) {
+        c.fillStyle = desert ? '#745447' : wet ? '#333c4e' : '#aa9985'
+        c.fillRect(0, 0, w, h)
+        c.fillStyle = '#090e2666'
+        c.fillRect(0, 0, 48, h)
+        c.fillStyle = '#11142449'
+        c.fillRect(w - 52, 0, 30, h)
+        for (let j = 0; j < 4; j++) {
+          c.fillStyle = '#16141b80'
+          c.fillRect(0, j * h * 0.25, w, 5)
+          c.fillStyle = '#eef6ff47'
+          c.fillRect(0, j * h * 0.25 + 5, w, 2)
+          c.fillStyle = '#1313207f'
+          for (let x = 36; x < 220; x += 50)
+            for (let y = 35; y < 256; y += 80) {
+              c.beginPath()
+              c.arc(x, j * h * 0.25 + y, 3, 0, Math.PI * 2)
+              c.fill()
+            }
+        }
+        yield* grain(c, w, h, 11040)
+      },
+      'foundation-' + courseKit(track.id)
+    ),
     0.89,
     0.01
   )
@@ -69,19 +75,21 @@ export function buildDeck(track, strip, light, loader) {
 }
 
 export function* buildDeckSteps(track, strip, light, loader) {
-  const skirt = foundation(track)
+  const skirt = yield* foundation(track)
   yield
   const barriers = crashRail(track, loader, light)
-  const pavement = paving(track, light, loader)
+  yield
+  const pavement = yield* pavingSteps(track, light, loader)
   yield
   const join = stoneJoins(track, strip, pavement, barriers)
+  yield
   const markings = streetMarkings(track, strip, loader)
   yield
   const isNami = track.id === 'nami'
   const trim = new T.MeshBasicMaterial({ color: isNami ? '#bfdfff' : '#f7e2c3', side: T.DoubleSide })
   if (isNami) trim.name = 'Nami reflector'
   const inside = new T.MeshLambertMaterial({ color: '#303746', side: T.DoubleSide })
-  const line = markJunctions(track, strip)
+  const line = yield* junctionSteps(track, strip)
   yield
   for (const section of splitStreets(track, roadSections(track))) {
     const { start, end, route, edge, cut, divider } = section
@@ -147,25 +155,31 @@ export function* buildDeckSteps(track, strip, light, loader) {
     yield
   }
   const booth = lit(
-    texture(256, 600, (c, w, h) => {
-      // A worn pair of stop bars. Their open sides keep lane markings visible.
-      c.fillStyle = '#edf2e8'
-      for (const i of [0, 1]) {
-        c.fillRect(5 + i * 233, 10, 13, 105)
-        c.fillRect(5 + i * 233, h - 114, 13, 103)
-        c.fillRect(5, 11 + i * (h - 35), w - 10, 13)
-        c.fillStyle = isNami ? '#76fcff' : '#ffdc76'
-        c.fillRect(5 + i * 233, 302, 13, 39)
+    yield* textureSteps(
+      256,
+      600,
+      function* (c, w, h) {
+        // A worn pair of stop bars. Their open sides keep lane markings visible.
         c.fillStyle = '#edf2e8'
-      }
-      c.globalCompositeOperation = 'destination-out'
-      let seed = 713
-      const rand = () => (seed = Math.imul(16807, seed) >>> 0) / 4294967296
-      for (let i = 0; i < 5100; i++) {
-        c.globalAlpha = rand()
-        c.fillRect(rand() * w, rand() * h, rand() * 3, 1 + rand() * 6)
-      }
-    }),
+        for (const i of [0, 1]) {
+          c.fillRect(5 + i * 233, 10, 13, 105)
+          c.fillRect(5 + i * 233, h - 114, 13, 103)
+          c.fillRect(5, 11 + i * (h - 35), w - 10, 13)
+          c.fillStyle = isNami ? '#76fcff' : '#ffdc76'
+          c.fillRect(5 + i * 233, 302, 13, 39)
+          c.fillStyle = '#edf2e8'
+        }
+        c.globalCompositeOperation = 'destination-out'
+        let seed = 713
+        const rand = () => (seed = Math.imul(16807, seed) >>> 0) / 4294967296
+        for (let i = 0; i < 5100; i++) {
+          if (i && i % 512 === 0) yield
+          c.globalAlpha = rand()
+          c.fillRect(rand() * w, rand() * h, rand() * 3, 1 + rand() * 6)
+        }
+      },
+      isNami ? 'night-grid' : 'day-grid'
+    ),
     isNami ? 0.44 : 0.77,
     0.02,
     0.17
@@ -174,14 +188,19 @@ export function* buildDeckSteps(track, strip, light, loader) {
   for (const [x, d] of gridSlots(track))
     strip(booth, x - 1.17, x + 1.17, 0.026, 0.026, -d - 2.86, -d + 2.86, 1, 0.68)
   const check = flat(
-    texture(256, 128, (c, w, h) => {
-      for (let i = 0; i < 4; i++)
-        for (let j = 0; j < 2; j++) {
-          c.fillStyle = (i + j) % 2 === 0 ? '#f4f4ef' : '#141820'
-          c.fillRect(i * 64, j * 64, 64, 64)
-        }
-      grain(c, w, h, 2200)
-    })
+    yield* textureSteps(
+      256,
+      128,
+      function* (c, w, h) {
+        for (let i = 0; i < 4; i++)
+          for (let j = 0; j < 2; j++) {
+            c.fillStyle = (i + j) % 2 === 0 ? '#f4f4ef' : '#141820'
+            c.fillRect(i * 64, j * 64, 64, 64)
+          }
+        yield* grain(c, w, h, 2200)
+      },
+      'finish'
+    )
   )
   check.map.repeat.x = 8
   strip(check, -8.54, 8.54, 0.025, 0.025, -0.6, 0.6)

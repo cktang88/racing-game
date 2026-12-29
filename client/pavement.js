@@ -1,11 +1,12 @@
+import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { scanPath } from './districts.js'
 import { roadWear } from './wear.js'
-import { texture } from './textures.js'
+import { textureSteps } from './textures.js'
 import { wetGrain } from './wet-surface.js'
 
-function paintRoad(c, w, h, track) {
+function* paintRoad(c, w, h, track) {
   let seed = 173
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const wet = track.id === 'nami',
@@ -78,15 +79,19 @@ function paintRoad(c, w, h, track) {
     c.stroke()
   }
   for (let i = 0; i < 15500; i++) {
+    if (i && i % 768 === 0) yield
     const x = i < 7500 ? rand() * w : w * (0.5 + (rand() > 0.5 ? 1 : -1) * (0.45 + rand() * 0.05))
     c.fillStyle = i < 7500 ? '#1c172030' : desert ? '#d9a07791' : '#877d7470'
     c.fillRect(x, rand() * h, rand() * 4, rand() * 7)
   }
 }
 
-export function pavement(track, light, loader = new T.TextureLoader()) {
+export function pavement(track, light, loader) {
+  return finishBuild(pavementSteps(track, light, loader))
+}
+function* pavementSteps(track, light, loader = new T.TextureLoader()) {
   const wet = track.id === 'nami'
-  const map = texture(1536, 1536, (...params) => paintRoad(...params, track))
+  const map = yield* textureSteps(1536, 1536, (...params) => paintRoad(...params, track))
   // High anisotropy leaves visible rows of motion samples at the
   // screen edges. Keep the nearby stones and soften distant grit.
   if (!wet) map.anisotropy = light ? 1 : 2
@@ -178,10 +183,13 @@ const historicDecks = {
 const farmLane = [4, [0.71, 0.46, 0.29], 1.04, 0, 1.38]
 
 export function paving(track, light, loader) {
+  return finishBuild(pavingSteps(track, light, loader))
+}
+export function* pavingSteps(track, light, loader) {
   const wet = track.id === 'nami'
   // Both historic roads use unpainted surfaces.
   const historic = track.id === 'delta' || track.id === 'vale'
-  const ash = historic ? {} : pavement(track, light, loader)
+  const ash = historic ? {} : yield* pavementSteps(track, light, loader)
   const table = new Map([['asphalt', ash]])
   return function material(name, gravel = false) {
     const key = gravel ? 'haul' : name

@@ -1,4 +1,4 @@
-import { courseAction } from './course-action.js'
+import { courseActionSteps } from './course-action.js'
 import { alignShadow } from './sun-grid.js'
 import { addValeSteps } from './vale.js'
 import { addLandmarkSteps } from './spire-landmarks.js'
@@ -119,6 +119,7 @@ export function createStage(scene, skyLight, sun, software) {
     time = yield* buildCourseSteps(group, software, track)
     yield
     weather = night ? wetWeather(group, track, software) : null
+    if(night) yield
     reflections = night ? wetReflections(group, track, software) : null
     yield
     if (track.id === 'delta') animate = yield* addDeltaSteps(group, track, software)
@@ -134,7 +135,7 @@ export function createStage(scene, skyLight, sun, software) {
     yield
     if (night) addQuay(group)
     yield
-    action = courseAction(group, track, software)
+    action = yield* courseActionSteps(group, track, software)
     yield
     fans = yield* addFanSteps(group, track)
     yield

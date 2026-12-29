@@ -651,7 +651,7 @@ function roof(frame, lights, base, night, desert, team) {
   }
 }
 
-function pavilion(parent, track, station, side, index, materials) {
+function* pavilion(parent, track, station, side, index, materials) {
   const night = track.id === 'nami',
     desert = courseKit(track.id) === 'caldera'
   const pier = night && station > 0
@@ -669,7 +669,9 @@ function pavilion(parent, track, station, side, index, materials) {
   const team = index ? [cool, red] : [red, cool]
   lights.tint(2.15)
   deck(frame, lights, base, night, desert, team, pier)
+  yield
   roof(frame, lights, base, night, desert, team)
+  yield
   let seed = 17182 + Math.round((station + 34) * 647)
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   for (let j = 0; j < 2; j++) {
@@ -677,6 +679,7 @@ function pavilion(parent, track, station, side, index, materials) {
     const previous = {}
     crowd.tint((night ? 1.4 : 1) * (0.98 - j * 0.18))
     for (let i = 0; i < count; i++) {
+      if (i && i % 3 === 0) yield
       const x = (i - (count - 1) / 2) * 0.849 + 0.097 * (rand() - 0.5)
       const z = -0.66 - j * 1.258 + 0.27 * (rand() - 0.5)
       const colors = [
@@ -703,6 +706,7 @@ function pavilion(parent, track, station, side, index, materials) {
       )
     }
   }
+  yield
   const house = frame.attach(gallery, 'Race deck', materials[0])
   house.castShadow = !night
   if (night) lights.attach(gallery, 'Neon canopy', materials[2])
@@ -713,9 +717,18 @@ function pavilion(parent, track, station, side, index, materials) {
 }
 
 const stands = {
-  vale: [[36, 1], [4000, -1]],
-  spire: [[37, -1], [3770, 1]],
-  delta: [[3400, 1], [5520, -1]],
+  vale: [
+    [36, 1],
+    [4000, -1]
+  ],
+  spire: [
+    [37, -1],
+    [3770, 1]
+  ],
+  delta: [
+    [3400, 1],
+    [5520, -1]
+  ],
   lido: [
     [24.5, -1],
     [-32, -1]
@@ -745,7 +758,7 @@ export function* addFanSteps(group, track) {
   const galleries = []
   for (const [i, [s, side]] of stands[track.id].entries()) {
     yield
-    galleries.push(pavilion(group, track, s, side, i, materials))
+    galleries.push(yield* pavilion(group, track, s, side, i, materials))
   }
   const frustum = new T.Frustum(),
     matrix = new T.Matrix4()
