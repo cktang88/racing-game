@@ -18,8 +18,7 @@ const cloth = {
 // Capacity covers twelve foreground adults and eleven rear-row adults,
 // including their compact heads and pennants. Slice the GPU payload at
 // the final vertex. Every motion and detail tier shares this allocation.
-function batch(bounce) {
-  const limit = 32768
+function batch(bounce, limit = 32768) {
   const xyz = new Float32Array(limit * 3),
     colors = new Float32Array(limit * 3),
     tex = new Float32Array(limit * 2)
@@ -328,6 +327,25 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
     quad([tip(4, 0.36), tip(5.18, 0.36), tip(4.88, 0.4), tip(4, 0.485)], gold)
     quad([tip(4, 0.485), tip(4.88, 0.57), tip(5.18, 0.61), tip(4, 0.61)], gold)
   }
+}
+
+// Small groups can use actual paving, shop steps and gallery landings
+// instead of a grandstand's two riser heights. Turn and gaze are yaw in
+// the local frame, from +z towards +x. Use the gallery's existing atlas
+// and rig data, allocating only enough room for the people in this bay.
+export function* bystanderSteps(seats, id, material, cast, seed = 17182) {
+  const mesh = batch(0, seats.length * (cloth[id] ? 2560 : 2048))
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const team = [0xff6189, 0x79ebff, 0xffd7a8]
+  for (const seat of seats) {
+    const first = mesh.count
+    spectator(mesh, rand, seat, seat.floor, true, id, team, cast)
+    mesh.normalize(first)
+    yield
+  }
+  const people = mesh.finish(material)
+  people.visible = false
+  return people
 }
 
 export function* crowdSteps(stand, id, material, cast) {
