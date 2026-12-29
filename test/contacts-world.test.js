@@ -101,7 +101,8 @@ for (const event of ['a ramp landing', 'a hop', 'opposing hops']) {
       'caldera',
       { s: ramp ? 130 : 14, x: ramp ? -0.6 : 0, v: ramp ? 67.05 : 74.5, item: ramp ? null : 'hop' },
       {
-        s: ramp ? 154 : opposed ? 32.5 : 34,
+        // Keep the roof under the descending front wheel through the rebound.
+        s: ramp ? 156 : opposed ? 32.5 : 34,
         x: ramp ? -1.2 : 0.6,
         v: ramp ? 35.1 : 54.7,
         item: opposed ? 'hop' : null

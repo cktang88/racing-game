@@ -76,9 +76,11 @@ test('a rail exit through the Lido chicane never puts launched debris inside the
   let faded = false,
     crossed = false
   const point = new Vector3()
-  for (let i = 0; i < 480; i++) {
-    // Pull off the slower rail into the cones to send one across the chase boom.
-    stepRace(race, { driver: { steer: me.s < 140 ? -1 : 1, gas: true, boost: i >= 250 } })
+  // Use road positions so a change in launch acceleration does not
+  // move the boost point. Exit at cone two and hit cone three sideways.
+  const exit = race.obstacles[1].s
+  for (let i = 0; i < 600 && me.s < exit + 56; i++) {
+    stepRace(race, { driver: { steer: me.s < exit ? -1 : 1, gas: true, boost: me.s >= exit - 41 } })
     for (const e of race.events) {
       if (e.time !== race.time || e.type !== 'impact') continue
       const car = race.cars.find(c => c.id === e.car)
