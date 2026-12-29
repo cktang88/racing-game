@@ -143,6 +143,7 @@ export function mill(b, p, opening) {
   opening(b, f, 0, -1.7, 4.78, 1.13, 4, true, false, { style: 'door', depth: 0.04, yaw, backset: 0.7 })
   b.beam(f(0, 13.8, 3.8), f(0, 13.8, 6.19), 0.44, 0.39, timber, 12)
   const origin = f(0, 13.8, 6.1)
+  let sails, angle
   b.rig(
     'Lautrec sails',
     'canvas',
@@ -161,9 +162,14 @@ export function mill(b, p, opening) {
       m.box([0, 0, 0.71], 0.42, 0.42, 0.14, 0xd6ab62)
     },
     (mesh, t) => {
+      sails = mesh
+      angle = t * 0.49
       mesh.position.fromArray(origin)
-      mesh.rotation.set(0, -yaw, t * 0.49, 'YXZ')
+      mesh.rotation.set(0, -yaw, angle, 'YXZ')
     },
     520
   )
+  return offset => {
+    sails.rotation.z = angle + offset
+  }
 }

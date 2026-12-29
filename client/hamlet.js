@@ -782,8 +782,6 @@ function* orchard(b, track, software, shade, houses) {
 }
 
 function* farmyard(b, track, random, shade) {
-  mill(b, track.sample(2290, 26), opening)
-  shade(track.sample(2290, 26), 11, 0.88)
   // Small staggered sheaves follow the grade, leaving cart crossings open.
   for (const [start, side] of [
     [1850, -1],
@@ -876,6 +874,9 @@ export function* hamletSteps(group, track, software, batch) {
   }
   yield* gardens(b, track, houses, shade)
   yield* abbey(track, b)
+  const hill = track.sample(2290, 26)
+  group.userData.millGust = mill(b, hill, opening)
+  shade(hill, 11, 0.88)
   yield* farmyard(b, track, random, shade)
   yield
   yield* orchard(b, track, software, shade, houses)

@@ -7,6 +7,7 @@ import { sceneTime } from './scene-time.js'
 const beats = {
   breach: [-0.84, -0.39, 0, 0.17, 0.42, 0.82, 1.19],
   bells: bellStrokes,
+  harvest: [0.22, 0.81, 1.22, 1.48, 1.82],
   blast: [0, 0.17, 0.51, 1.02],
   slide: [0.15, 0.86, 1.67, 1.91, 2.23, 2.51],
   // The bridge and quay fireworks share four flash times in harbour-show.
@@ -43,6 +44,11 @@ function strike(tone, kind, n, side, site) {
       tone('noise', 1530 * bend, 270, 0.51, 0.41, 0, pan)
       tone('noise', 3950 * bend, 1310, 0.12, 0.21, 0.063, pan * 0.7)
     }
+  } else if (kind === 'harvest') {
+    // Dry husks whistle off the stooks and cross into the sails.
+    const bank = side * (0.83 - 0.42 * n)
+    tone('noise', 840 * bend, 233, 1.23, n === 2 ? 0.29 : 0.16, 0, bank, 0.24)
+    tone('noise', 3750 * bend, 920, 0.69, 0.072, 0.05, bank, 0.1)
   } else if (kind === 'bells') {
     // Inharmonic bronze partials with a short reflected strike under the vault.
     const index = n % 3

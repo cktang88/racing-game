@@ -6,6 +6,7 @@ import { abbeyGate, cues, cueClock } from './course-cues.js'
 import { flock } from './flock.js'
 import { aerobatics } from './aerobatics.js'
 import { abbeyBells } from './abbey-bells.js'
+import { harvest } from './mill-gust.js'
 
 export function courseAction(group, track, software) {
   return finishBuild(courseActionSteps(group, track, software))
@@ -15,7 +16,11 @@ export function* courseActionSteps(group, track, software) {
   const clock = cueClock(track, list)
   const people = track.id === 'delta' && procession(group, track, software)
   const displays = []
-  if (track.id === 'vale') displays.push(abbeyBells(group, track, software, abbeyGate))
+  if (track.id === 'vale') {
+    displays.push(abbeyBells(group, track, software, abbeyGate))
+    yield
+    displays.push(harvest(group, track, software))
+  }
   if (track.id === 'nami') displays.push(harbourShow(group, track, software))
   if (track.id === 'spire') {
     displays.push(aerobatics(group, track, software))
