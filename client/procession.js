@@ -13,6 +13,7 @@ import {
 import { randomSource } from './lido-batch.js'
 import { processionFaces } from './procession-faces.js'
 import { skinTones } from './faces.js'
+import { costumeMaterial } from './armour.js'
 
 const { sin, cos } = Math
 const { smoothstep } = T.MathUtils
@@ -54,12 +55,7 @@ function spectator(random, i, profile) {
 }
 
 export function procession(group, track, software) {
-  const material = new T.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.68,
-    metalness: 0.14,
-    side: T.DoubleSide
-  })
+  const material = costumeMaterial(group, software)
   const pools = []
   function pool(name, g, limit, mat = material) {
     const mesh = new T.InstancedMesh(g, mat, limit)
@@ -172,6 +168,8 @@ export function procession(group, track, software) {
   return (time, me, scale, calm) => {
     for (const mesh of pools) mesh.count = 0
     if (me) {
+      const faceMap = portrait(0, true).material.map
+      const waiting = faceMap && !faceMap.image
       const compact = software || scale < 0.8
       for (const spot of spots) {
         const { s, side, spacing, civil, p, i, yaw } = spot
@@ -188,7 +186,7 @@ export function procession(group, track, software) {
         part.scale.set(2.78, 0.175, spacing * 1.08)
         pose(steps, 0, 0.587, 0, 0, 0, 0, 0.79 + 0.1 * cos(s))
         part.scale.set(1, 1, 1)
-        if (ds > (compact ? 38 : 84) || (compact && (i % 2 || ds < -9))) continue
+        if (waiting || ds > (compact ? 38 : 84) || (compact && (i % 2 || ds < -9))) continue
         const { phase, height } = civil || spot
         const t = calm ? 0 : time
         const distance = ds + (civil ? civil.lead - civil.along : phase)

@@ -260,3 +260,25 @@ test('a resting shield meets the step and both ends of its supporting arm follow
     }
   }
 })
+
+test('plate, linen and leather do not bleed into one another at costume seams', () => {
+  const group = new T.Group()
+  procession(group, track, false)
+  for (const mesh of group.children.slice(0, 5)) {
+    const { attributes, index, morphAttributes } = mesh.geometry
+    assert.equal(attributes.uv.count, attributes.position.count)
+    const tile = i => {
+      const j = index.getX(i)
+      const u = 2 * attributes.uv.getX(j),
+        v = 2 * attributes.uv.getY(j)
+      assert.ok(u % 1 > 0.03 && u % 1 < 0.97 && v % 1 > 0.03 && v % 1 < 0.97)
+      return Math.floor(u) + 2 * Math.floor(v)
+    }
+    for (let i = 0; i < index.count; i += 3) {
+      assert.equal(tile(i), tile(i + 1))
+      assert.equal(tile(i), tile(i + 2))
+    }
+    for (const [key, offsets] of Object.entries(morphAttributes))
+      for (const offset of offsets) assert.equal(offset.count, attributes[key].count)
+  }
+})

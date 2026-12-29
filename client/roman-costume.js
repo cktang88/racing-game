@@ -1,7 +1,8 @@
 import * as T from 'three'
+import { dress } from './armour.js'
 
 const { sin, cos, PI, abs } = Math
-const iron = 0xb4b9bd,
+const iron = 0xc6b9a9,
   shadow = 0x362829,
   bronze = 0xb88741,
   gold = 0xffd06a
@@ -10,16 +11,20 @@ const red = 0x981724,
   ivory = 0xefe1c7,
   purple = 0x76304e
 const complexions = [0xb87c5b, 0x884d33]
+const metal = new Set([iron, shadow, bronze, gold, 0xe7ac4d, 0xffdf93])
+const hide = new Set([leather, 0x981824, 0xb82524])
 
 // Bake each moving piece into one indexed mesh. A ring can be shaped
 // independently along the seam, e.g. the hanging folds of a toga.
-function tailor() {
+function tailor(centre, scale) {
   const v = [],
+    panels = [],
     rgb = [],
     faces = [],
     paint = new T.Color()
   function vertex(x, y, z, c, gain = 1) {
     v.push(x, y, z)
+    if (scale) panels.push(metal.has(c) ? 0 : hide.has(c) ? 2 : complexions.includes(c) ? 3 : 1)
     paint.setHex(c).multiplyScalar(gain)
     rgb.push(paint.r, paint.g, paint.b)
     return v.length / 3 - 1
@@ -126,13 +131,13 @@ function tailor() {
     geom.setAttribute('position', new T.Float32BufferAttribute(v, 3))
     geom.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
     geom.computeVertexNormals()
-    return geom
+    return scale ? dress(geom, panels, centre, scale) : geom
   }
   return { rings, ball, bar, limb, pivot, finish, vertex, faces }
 }
 
 function guard(braced, shortCrest) {
-  const { rings, ball, bar, vertex, faces, finish } = tailor()
+  const { rings, ball, bar, vertex, faces, finish } = tailor(1.27, 0.51)
   const folds = (a, j, i) => [1 + 0.037 * (i % 2), 0.013 * sin(5 * a), i % 2 ? 0.73 : 1]
   rings(
     0,
@@ -397,7 +402,7 @@ export function shieldGrip() {
 }
 
 export function scutum() {
-  const { bar, ball, finish, vertex, faces } = tailor()
+  const { bar, ball, finish, vertex, faces } = tailor(0, 0.82)
   // Form the hide skin and brass binding from continuous curved strips.
   const z = x => -0.96 * x * x
   for (let i = -8; i <= 8; i++) {
@@ -487,7 +492,7 @@ export function scutum() {
 }
 
 function drapedFigure(cut) {
-  const { rings, ball, bar, vertex, faces, finish } = tailor()
+  const { rings, ball, bar, vertex, faces, finish } = tailor(0.92, 0.54)
   const gather = cut === 1 ? -1 : cut === 2 ? 1 : 0
   // Stitch the falling edge as one panel. The pin sits on the shoulder,
   // then the weight of the cloth gathers towards the opposite hip.
@@ -581,7 +586,7 @@ export function senator() {
 }
 
 function greeting(stretch) {
-  const { bar, ball, pivot, finish } = tailor()
+  const { bar, ball, pivot, finish } = tailor(0.16, 1.1)
   bar([-0.29, 0.05, 0.061], [-0.31, 0.304, 0.134], 0.055, 0.036, complexions[0])
   ball(-0.31, 0.335, 0.141, 0.046, 0.064, 0.029, complexions[0])
   ball(-0.267, 0.352, 0.16, 0.018, 0.043, 0.016, complexions[0], 6)
@@ -603,7 +608,7 @@ export function salutingArm() {
 }
 
 export function leg() {
-  const { rings, ball, finish } = tailor()
+  const { rings, ball, finish } = tailor(-0.45, 0.93)
   rings(0, 0, [
     [-0.828, 0.056, 0.062, leather],
     [-0.713, 0.062, 0.068, bronze],
