@@ -9,9 +9,51 @@ import sirv from 'sirv'
 import assert from 'node:assert/strict'
 
 const setups = {
-  vale: [987, -4.5, 2.2, 1040, 1, 12, 54, -0.034, [[999, -2, 0], [1007, 4, 3], [1020, 0, 6]]],
-  spire: [1945, -5, 2.5, 1985, 0, 5, 50, -0.04, [[1957,-3,2],[1966,3,1],[1974,0,4]]],
-  delta: [3362, 5, 1.85, 3401, 0, 6, 49, 0.046, [[3372,3,3],[3381,-2,6],[3391,1,0]]],
+  vale: [
+    987,
+    -4.5,
+    2.2,
+    1040,
+    1,
+    12,
+    54,
+    -0.034,
+    [
+      [999, -2, 0],
+      [1007, 4, 3],
+      [1020, 0, 6]
+    ]
+  ],
+  spire: [
+    2415,
+    -5,
+    2.8,
+    2458,
+    1,
+    6,
+    50,
+    -0.04,
+    [
+      [2428, -3, 2],
+      [2435, 3, 1],
+      [2449, 0, 4]
+    ]
+  ],
+  delta: [
+    42,
+    -6,
+    2.7,
+    91,
+    1.8,
+    9.8,
+    49,
+    0.038,
+    [
+      [54, -3, 3],
+      [62, 2, 6],
+      [81, 2, 0]
+    ]
+  ],
   // [camera distance, lane, height, aim distance, lane, height, FOV, roll, cars]
   lido: [
     159,
@@ -90,7 +132,7 @@ try {
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
   })
   for (const [id, pose] of Object.entries(setups)) {
-    const shots = Object.entries(powers ? plates[id] ?? {} : { [id]: pose }).filter(
+    const shots = Object.entries(powers ? (plates[id] ?? {}) : { [id]: pose }).filter(
       ([name]) => !filter.length || filter.includes(id) || filter.includes(name)
     )
     if (!shots.length) continue
