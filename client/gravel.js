@@ -6,6 +6,7 @@ const debris = {
   mud: { shades: [0x492b21, 0x743e2b, 0x503328, 0x9a5835], size: 0.071, lift: 4.35, drag: 0.31, pieces: 3 },
   earth: { shades: [0x72422a, 0x9a5535, 0x503328, 0xb2734c], size: 0.053, lift: 4, drag: 0.42, pieces: 2 },
   shale: { shades: [0x74584b, 0xb48156, 0x987456, 0xc09876], size: 0.042, lift: 3.86, drag: 0.63, pieces: 2 },
+  gravel: { shades: [0x665749, 0xa38360, 0x716458, 0xb8ac95], size: 0.033, lift: 3.17, drag: 0.55, pieces: 1 },
   sand: { shades: [0xcf713f, 0xa65831, 0xe89a5d, 0xd8aa73], size: 0.035, lift: 3.24, drag: 0.55, pieces: 2 },
   arena: { shades: [0xad805a, 0x926039, 0xdca46a, 0xd2a87d], size: 0.029, lift: 2.7, drag: 0.47, pieces: 1 }
 }

@@ -11,7 +11,7 @@ const streets = {
     [3160, 'town'], [3320, 'quay'], [3712, 'keep'], [3780, 'town'], [3975, 'court']
   ],
   spire: [
-    [0, 'grid'], [198, 'ridge'], [484, 'salt'], [704, 'ridge'], [1170, 'trestle'],
+    [0, 'grid'], [198, 'logging'], [854, 'ridge'], [1170, 'trestle'],
     [1340, 'ridge'], [1650, 'wash'], [1850, 'trestle'], [2250, 'ridge'], [2420, 'works'],
     [2710, 'ridge'], [3110, 'wash'], [3300, 'ridge'], [MINING_ROAD[0], 'haul'], [MINING_ROAD[1], 'ridge'], [4110, 'grid']
   ],
@@ -78,7 +78,7 @@ const streets = {
 }
 const branches = {
   vale: ['tide', 'pontoon', 'town'],
-  spire: ['wash', 'highline', 'trestle'],
+  spire: ['hollow', 'highline', 'trestle'],
   delta: ['forum', 'via', 'catch'],
   lido: ['tide', 'pontoon', 'town'],
   caldera: ['mine', 'highline', 'trestle'],
@@ -103,6 +103,8 @@ export const districts = {
   regatta: { surface: 'asphalt', rail: 2 },
   works: { surface: 'foundry', rail: 1 },
   haul: { surface: 'hardpan', rail: 3 },
+  logging: { surface: 'gravel', rail: 3 },
+  hollow: { surface: 'forest', rail: 3 },
   wash: { surface: 'hardpan', rail: 3 },
   ridge: { surface: 'asphalt', rail: 0 },
   ore: { surface: 'foundry', rail: 1 },
@@ -154,6 +156,8 @@ export const scans = {
   pier: 'dark_wooden_planks',
   steel: 'metal_plate_02',
   hardpan: 'road_damaged_2',
+  gravel: 'gravel_ground_01',
+  forest: 'forest_ground_04',
   foundry: 'hangar_concrete_floor',
   dock: 'chipped_concrete',
   brick: 'red_sandstone_pavement',

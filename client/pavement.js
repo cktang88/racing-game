@@ -146,7 +146,8 @@ function* pavementSteps(track, light, loader = new T.TextureLoader()) {
 // forms in local depressions. Use the water mask twice without another
 // texture, red for depth and green for the width of the reflected lights.
 function binder(wet, surface, deck) {
-  const scatter = deck === 'hardpan' ? 0.44 : deck === 'steel' ? 0.08 : 0.29
+  const dirt = deck === 'hardpan' || deck === 'gravel' || deck === 'forest'
+  const scatter = dirt ? 0.44 : deck === 'steel' ? 0.08 : 0.29
   if (!wet) return { ior: 1.48, diffuseRoughness: scatter }
   return {
     ior: 1.39,
@@ -169,6 +170,8 @@ const materials = {
   quayside: [6, [0.72, 0.85, 1.06], 0.75, 0.028, 1.34],
   pier: [7, [1.66, 1.17, 0.84], 1.05, 0.06, 1.32],
   hardpan: [6, [2.03, 1.94, 1.93], 0.99, 0.01, 0.88],
+  gravel: [6, [0.86, 0.72, 0.61], 1, 0, 1.14],
+  forest: [6, [1.59, 1.42, 1.27], 1, 0, 1.22],
   steel: [7, [0.95, 1.02, 1.1], 0.83, 0.58, 1.76],
   foundry: [6, [1.61, 1.49, 1.42], 0.93, 0.14, 1.33],
   dock: [5, [0.245, 0.273, 0.356], 0.87, 0.08, 0.77],

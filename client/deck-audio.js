@@ -14,6 +14,8 @@ export const tyreProfiles = {
   pier: { hz: 123, roll: 0.207, gap: 5.2, hit: 0.297, ring: 445, grit: 0.035 },
   steel: { hz: 353, roll: 0.18, gap: 7.2, hit: 0.272, ring: 1490, grit: 0.013 },
   hardpan: { hz: 180, roll: 0.238, gap: 0, hit: 0, ring: 247, grit: 0.257 },
+  gravel: { hz: 152, roll: 0.235, gap: 0, hit: 0, ring: 238, grit: 0.33 },
+  forest: { hz: 113, roll: 0.253, gap: 0, hit: 0, ring: 205, grit: 0.24 },
   foundry: { hz: 238, roll: 0.191, gap: 9.1, hit: 0.22, ring: 746, grit: 0.054 },
   dock: { hz: 161, roll: 0.218, gap: 6.8, hit: 0.17, ring: 288, grit: 0.088 },
   brick: { hz: 182, roll: 0.207, gap: 3.9, hit: 0.11, ring: 393, grit: 0.093 },

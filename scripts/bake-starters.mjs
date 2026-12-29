@@ -17,6 +17,7 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port)
   await mkdir('public/first', { recursive: true })
   for (const id of ['lido', 'caldera', 'nami']) {
+    if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) continue
     const wet = id === 'nami'
     const loose = id === 'lido' ? 'mud' : 'sand'
     const paths = wet
@@ -41,6 +42,7 @@ try {
     for (const component of ['diff', 'orm', 'normal']) paths.push(railPath(id, component))
     for (const tile of new Set([
       ...tilesFor(id),
+      ...(id === 'caldera' ? tilesFor('spire') : []),
       ...(id === 'lido' ? [...tilesFor('delta'), ...tilesFor('vale')] : [])
     ]))
       for (const part of ['diff', 'orm', 'normal']) paths.push(scanPath(tile, part))

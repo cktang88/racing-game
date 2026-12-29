@@ -80,6 +80,15 @@ function vapour() {
 // Physical contact and visual material are independent. Spire's mine
 // and the Circus sand run under every driver, including the trail class.
 export function looseSurface(car, road = trackFor(car.track)) {
+  if (road.id === 'spire') {
+    const bed = surfaceAt(road, car.s, car.route)
+    if (bed === 'forest') {
+      const s = road.local(car.s)
+      const cut = road.cuts[car.route - 1]
+      return s >= cut.start && s < cut.end ? 'earth' : null
+    }
+    if (bed === 'gravel' && !car.muddy) return 'gravel'
+  }
   if (car.route || road.id === 'nami') return null
   if (car.muddy) {
     // The right apron under Bellfort's stained glass is polished stone.
@@ -128,6 +137,7 @@ const materials = {
   sand: material(0xc48851, 0xffdea0, 0.82, 0.57, 2.95, 2.14, 3.35),
   arena: material(0xb58656, 0xf3d19e, 0.52, 0.45, 2.17, 1.63, 2.38),
   shale: material(0xa27454, 0xecc299, 0.74, 0.53, 2.63, 2.04, 3.06),
+  gravel: material(0x8e7860, 0xddc69d, 0.58, 0.39, 2.22, 1.68, 3.35),
   earth: material(0x745036, 0xc7a279, 0.66, 0.39, 1.87, 1.55, 3.69),
   mud: material(0x563429, 0x996241, 0.73, 0.31, 1.58, 1.36, 4.08)
 }

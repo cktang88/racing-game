@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import { Group, PerspectiveCamera } from 'three'
 import { tyrePlumes, looseSurface } from '../client/tyre-plume.js'
 import { rearRubber } from '../client/impact-skids.js'
+import { TRACKS } from '../shared/track.js'
+import { surfaceAt } from '../client/districts.js'
+import { tyreProfiles, roadProfile } from '../client/deck-audio.js'
 
 function rig(chassis = 'street', n = 1) {
   const scene = new Group()
@@ -134,6 +137,29 @@ test('loose materials follow painted road transitions, shoulders, routes and the
   assert.equal(at('vale', 3620, 7.25, true), null)
   assert.equal(at('caldera', 1900, 5, true), 'sand')
   assert.equal(at('nami', 912, 0, true), null)
+})
+
+test('the logging road and Fir Hollow have grit, distinct tyre beds and no slab joints', () => {
+  const track = TRACKS.spire
+  for (const lap of [0, 1, 2]) {
+    for (const [station, route, material, spray] of [
+      [197.9, 0, 'asphalt', null],
+      [198, 0, 'gravel', 'gravel'],
+      [484, 0, 'gravel', 'gravel'],
+      [702, 1, 'forest', 'earth'],
+      [704, 0, 'gravel', 'gravel'],
+      [853.9, 0, 'gravel', 'gravel'],
+      [854, 0, 'asphalt', null]
+    ]) {
+      const car = { track: 'spire', s: station + track.length * lap, route }
+      assert.equal(surfaceAt(track, car.s, route), material)
+      assert.equal(looseSurface(car), spray)
+      const profile = roadProfile(track, car)
+      assert.equal(profile, tyreProfiles[material])
+      assert.equal(profile.hit, 0)
+      assert.equal(profile.grit > 0, !!spray)
+    }
+  }
 })
 
 test('fast loose tyres shed suspended fines while low speed, airborne and calm cases stay restrained', () => {
