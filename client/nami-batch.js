@@ -171,8 +171,20 @@ export function shipyard(group, sheets = harborMaps()) {
       blending: T.AdditiveBlending,
       forceSinglePass: true
     })
+  const dock = group.children.find(o => o.material?.userData?.deck === 'dock')?.material
   const materials = {
     steel: new T.MeshStandardMaterial({ ...base, map: sheets.grain, metalness: 0.34, roughness: 0.51 }),
+    // The public waterfront shares the metre-scaled cast concrete and wet
+    // roughness from the port road, without another image or network fetch.
+    quay: new T.MeshStandardMaterial({
+      ...base,
+      map: dock?.map ?? sheets.grain,
+      normalMap: dock?.normalMap ?? null,
+      normalScale: new T.Vector2(0.78, 0.78),
+      roughnessMap: dock?.roughnessMap ?? null,
+      roughness: 0.91,
+      metalness: 0.07
+    }),
     cargo: new T.MeshStandardMaterial({
       ...base,
       map: sheets.cargo,

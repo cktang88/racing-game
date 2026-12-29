@@ -31,7 +31,8 @@ export function harbourLighting() {
       m?.name === 'Nami kerb' ||
       m?.name === 'Nami guard rail'
     const trim = m?.name === 'Nami reflector'
-    const steel = mesh.name.endsWith(' steel') && mesh.name.startsWith('Nami · ')
+    const steel =
+      mesh.name === 'Nami · quay' || (mesh.name.endsWith(' steel') && mesh.name.startsWith('Nami · '))
     if (!road && !rail && !trim && !steel) return
     const g = mesh.geometry
     const { position, normal } = g.attributes

@@ -10,7 +10,7 @@ import { southSpan } from './nami-span.js'
 import { steam } from './nami-steam.js'
 import { nightWheel, lanternTower, interchange } from './nami-landmarks.js'
 import { skyline, residential } from './nami-city.js'
-import { onQuay, quay } from './nami-quay.js'
+import { onQuay, quay, promenade } from './nami-quay.js'
 import { port } from './nami-docks.js'
 import { frame, at, shipyard, clearance, seeded } from './nami-batch.js'
 import { harbourLighting } from './nami-light.js'
@@ -265,6 +265,8 @@ export function* addNamiSteps(group, track, source) {
   }
   yield
   yield* port(b, clear, rand)
+  yield
+  yield* promenade(b, track)
   yield
   yield* skyline(b, rand, clear)
   const sources = []
