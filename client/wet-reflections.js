@@ -451,6 +451,12 @@ export function wetReflections(group, track, software) {
       neon?.(rows, eye, ahead, fast)
       if (me && race) for (const car of race.cars) tailLights(car, me)
       for (const s of sources) project(s.x, s.y, s.z, s.color, s.size, s.gain, false, s.paired)
+      // A burst high above the harbour can reflect on the first few
+      // metres of asphalt even with the launch barge well past the lamps.
+      if (race && me && group.userData.harbourLights) {
+        limit = 235
+        group.userData.harbourLights(project)
+      }
     } else neon?.(null)
     streaks.end()
   }

@@ -4,6 +4,9 @@ import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { harbourShow } from '../client/harbour-show.js'
 import { cues } from '../client/course-cues.js'
+import { wetReflections } from '../client/wet-reflections.js'
+import { chaseCamera } from '../client/chase-camera.js'
+import { createRace } from '../shared/sim.js'
 
 function rig(software = false) {
   const group = new T.Group()
@@ -63,6 +66,47 @@ test('Nami effects replay by race age regardless of intervening venues or frame 
     assert.deepEqual(capture(), snapshot)
     pose(cue, 1.3)
     assert.notDeepEqual(capture(), snapshot)
+  }
+})
+
+test('harbour light follows the existing asphalt grain and clears after a cut or reduced motion', () => {
+  const track = TRACKS.nami
+  const race = createRace([{ id: 'driver' }], track.id, 'tour', 0, false)
+  const me = race.cars[0]
+  me.x = 0
+  me.v = 40
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  const chase = chaseCamera(camera, new T.Vector3())
+  for (const software of [true, false]) {
+    const g = new T.Group()
+    const wet = wetReflections(g, track, software)
+    const show = harbourShow(g, track, software)
+    const deck = g.children[0]
+    // Isolate the show from brake lights and headlamps.
+    const draw = () => wet.update(camera, { cars: [] }, me, software ? 0.68 : 1)
+    for (const [kind, trigger, station, side] of cues.nami) {
+      me.s = trigger + 48
+      chase.reset()
+      chase.aim(track, me, 1 / 60, me.s / me.v, 1000, false, 'chase')
+      show(kind, station, side, 1.2, camera, 1)
+      draw()
+      assert.ok(deck.visible, kind + ' at ' + station)
+      const { color, uv, position } = deck.geometry.attributes
+      const n = position.updateRanges[0].count / 3
+      assert.ok(n < 2000 && n > 14)
+      assert.equal(color.updateRanges[0].count, n * 4)
+      assert.equal(uv.updateRanges[0].count, n * 2)
+      const red = color.getX(0)
+      assert.ok(red > color.getZ(0))
+      for (let i = 0; i < n; i++) {
+        assert.ok(uv.getX(i) >= 0 && uv.getX(i) <= 1)
+        assert.ok(Number.isFinite(color.getW(i)))
+      }
+      show(null)
+      draw()
+      assert.ok(!deck.visible)
+      assert.equal(deck.geometry.drawRange.count, 0)
+    }
   }
 })
 

@@ -56,6 +56,25 @@ export function harbourShow(group, track, software) {
   mesh.instanceColor.setUsage(T.DynamicDrawUsage)
   group.add(mesh)
   const upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
+  // The wet deck is drawn after the show. Reuse its grain, puddle masks
+  // and local road tangents for these short-lived coloured sources.
+  const lights = Array.from({ length: 4 }, () => ({ color: new T.Color() }))
+  let active = 0
+  function spill(x, y, z, r, g, b, size, gain) {
+    const light = lights[active++]
+    light.x = x
+    light.y = y
+    light.z = z
+    light.color.setRGB(r, g, b)
+    light.size = size
+    light.gain = gain
+  }
+  group.userData.harbourLights = project => {
+    for (let i = 0; i < active; i++) {
+      const light = lights[i]
+      project(light.x, light.y, light.z, light.color, light.size, light.gain)
+    }
+  }
   const mat = new T.Matrix4(),
     axis = new T.Vector3(),
     dir = new T.Vector3()
@@ -131,6 +150,7 @@ export function harbourShow(group, track, software) {
     glow(x, y, z, 15 + t * 40, haze * r, haze * g, haze * b)
     glow(x, y, z, 6 + t * 8, flash * 2, flash * 1.5, flash)
     const size = radius * (1 - Math.exp(-1.6 * t))
+    spill(x, y - 1.5 * t * t, z, r, g, b, 3 + 1.4 * size, 3.8 * (1 - t / 2.1) + flash * 0.62)
     const speed = (radius - size) * 1.6
     const dt = Math.min(t, 0.4)
     const age = Math.min(t, 0.72)
@@ -227,6 +247,7 @@ export function harbourShow(group, track, software) {
       if (t < 0 || t > 1.75) continue
       const f = Math.min(1, (1.75 - t) * 5) * (1 + Math.sin(t * 64) * 0.2)
       const x = 189.855 + i * 7.71
+      spill(x, 38.45, 525.71, 1, 0.31, 0.054, 5.5, f * Math.min(2.7, 18 * t))
       glow(x, 38.45, 525.71, 3, 7 * f, 4 * f, 1.9 * f)
       glow(x, 37.8, 525.71, 14, 1.7 * f, 0.35 * f, 0.045 * f)
     }
@@ -234,6 +255,7 @@ export function harbourShow(group, track, software) {
 
   let location, centres
   return (kind, station, side, age, camera, scale) => {
+    active = 0
     mesh.visible = false
     mesh.count = 0
     if (!kind || !camera || !(age >= 0 && age < 5)) return
