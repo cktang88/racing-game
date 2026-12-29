@@ -52,6 +52,8 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 
 ## Circuits
 
+[Compare nine scenery close-ups and photo studies](docs/close-ups.md) · [Delta Crown balance retest](docs/delta-balance.md)
+
 | Circuit | Laps × length | Ramps | Boost strips | Shortcuts in race order |
 | --- | ---: | ---: | ---: | --- |
 | [Costa Lido](docs/lido.md) | 4 × 2.79 km | 8 | 10 | ← Tideway · ← Marina Cut · Castello → |
