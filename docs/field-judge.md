@@ -12,7 +12,7 @@ The first revision replaced the uniform blocks and darkened the openings. In the
 
 **Orchard, 2,540 to 2,585 m.** Follow the trunk of the nearest fruit tree into its crown. Most of the old crowns hide the fork behind two dark ovals. In [Graham Burnett’s orchard](https://commons.wikimedia.org/wiki/File:Orchard3.jpg) you can trace individual limbs nearly to the tips. Even the dense foliage in [M. Rehemtulla’s photograph](https://commons.wikimedia.org/wiki/File:AppleOrchard.jpg) leaves gaps between the low, uneven branches. The grass brightens beyond the shade of the lowest limbs.
 
-The new forks extend up into uneven leaf clusters. The first revision overexposed the surrounding woods, particularly above the gate. In the 945 m frame the foliage behind the arch rose from 122 to 145 in average brightness. The clear sky above the wall measured 135. The final canopy measures 115, allowing the tower to stand out through the haze. The orchard still repeats a shallow Y shape on several adjacent trees.
+The new forks extend up into uneven leaf clusters. The first revision overexposed the surrounding woods, particularly above the gate. In the 945 m frame the foliage behind the arch rose from 122 to 145 in average brightness. The clear sky above the wall measured 135. The final canopy measures 115, allowing the tower to stand out through the haze. The next pass staggered the height of the lateral shoots. A shallow Y shape remains visible on some adjacent trees.
 
 ## Spire Pass
 
@@ -24,7 +24,7 @@ The first branch change cleared the straight edges at the tops but left small gr
 
 **Roadside, 550, 3,400 and 3,440 m.** The old cypress texture stretches into vertical streaks. In [Nicolò Musmeci’s view along the Appia](https://commons.wikimedia.org/wiki/File:Appia_antica_2-7-05_048.jpg), fine branches break through the edges of the narrow crowns, particularly near the tips. [Flavia Verona’s view](https://commons.wikimedia.org/wiki/File:Appia_Antica_way.jpg) shows short exposed trunks, deep shadows on one side of the cypresses and a high canopy on the umbrella pines. See also the branching structure in [Livioandronico2013’s photograph](https://commons.wikimedia.org/wiki/File:Appian_Way.jpg).
 
-The overlapping cypress sprays restore a dark side and a broken tip. At 3,400 m a broad pine crown now rises over the right verge. Following the road another 40 m exposed a defect on the left. In the first revision, long straight branches ended in isolated hanging twigs. The revised limbs now meet a continuous crown, but the angular joints and bands around the trunk still stand out in the last row. The distant slopes also need a wider variety of ground cover.
+The overlapping cypress sprays restore a dark side and a broken tip. At 3,400 m a broad pine crown now rises over the right verge. Following the road another 40 m exposed a defect on the left. In the first revision, long straight branches ended in isolated hanging twigs. The next pass replaced rings of palm bark with [a continuous bark chart](foliage-research.md) and softened the angular joints. The judge then caught a cypress tip projecting through the pine and a bare bank behind it. The last two rows show the shorter cypresses, olive rows on the bank and secondary forks below the pine canopy. Some long limbs still look too straight and evenly spaced.
 
 ## Repeating the check
 

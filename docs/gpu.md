@@ -6,6 +6,22 @@ Turbolido normally chooses a renderer in [graphics.js](../client/graphics.js). O
 
 Aim for photorealistic daylight, wet surfaces, vegetation and car finishes while keeping input responsive. Use [real-world photographs and matched chase frames](photo-review.md) to check scale, material response, sky, shadow direction and contact with the ground. Repeat the same camera positions after changes. Check [road wear](surface-photo-study.md) and [lighting](lighting-photo-study.md) on the performance setting as well as maximum quality. Measure draw calls, triangles, texture cost and frame time separately. Keep reference files outside the shipped assets.
 
+## Handheld race check
+
+On a hardware browser with a coarse primary pointer and a short screen dimension up to 600 CSS pixels, Adaptive and Performance cap the racing scene at 820,000 pixels. The HUD and parked editor are independent. Adaptive checks slow frames after 22 submissions and waits for four good windows before raising resolution. Maximum stays at the requested quality.
+
+For a repeatable load check, run `PHONE=1 STATION=2540 FRAMES=14 node scripts/performance.mjs vale` and substitute the circuit and station below. This places eight cars in the chase scene at an 844 × 390 CSS viewport. The test host used Chromium 156 and SwiftShader at a 749 × 346 drawing buffer. The software path retains its own 260,000 pixel limit. These are median submission counts against `bc956c6` with the new scenery. They do not measure physical phone FPS, thermal throttling or the cost of the extra lighting arithmetic.
+
+| Course and start | Previous draws | New draws | Previous triangles | New triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Bellfort orchard, 2,540 m | 260 | 259 | 412,227 | 402,557 |
+| Bellfort gatehouse, 945 m | 227 | 225 | 447,048 | 434,422 |
+| Via Imperia, 3,400 m | 300.5 | 308.5 | 378,984 | 386,152 |
+| Spire Pass, 550 m | 205 | 205 | 373,369 | 373,246 |
+| Costa Lido, 610 m | 286 | 286 | 383,381 | 383,427 |
+
+The largest increase came from the new umbrella pines and scrub on Via Imperia, up eight draws and 1.9% in triangles. Bellfort’s shorter vegetation batches allow more of the orchard to be culled. See the [matching camera crops](field-judge.md) and [leaf coverage checks](foliage-research.md).
+
 ## Chase camera render cost
 
 These WebGL counts are in the same order as the three [matched frames per course](photo-review.md). The first run uses `b7c22b2`. Both runs use 800 × 450, one car and the same camera, shadows and post-processing. Run `TRACK=lido node scripts/spire-tour.mjs` for the first row. The console prints distance in metres, draw calls and triangles. The comparisons measure geometry and submission counts. Shader time, frame pacing and battery use depend on the device.
