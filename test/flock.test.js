@@ -74,8 +74,8 @@ for (const [id, list] of Object.entries(cues)) {
   }
 }
 
-function boostedFlight(track, type, count, pixels, minimum, target) {
-  const g = new Group(), draw = flock(g, track, false)
+function boostedFlight(track, type, count, pixels, minimum, target, software = false) {
+  const g = new Group(), draw = flock(g, track, software)
   const mesh = g.children[0], pos = mesh.geometry.attributes.position
   const camera = new PerspectiveCamera(55, 16 / 9, 0.12, 720)
   const rig = chaseCamera(camera, new Vector3()), clip = new Matrix4(), p = new Vector3()
@@ -90,11 +90,11 @@ function boostedFlight(track, type, count, pixels, minimum, target) {
     for (let f = 0; f < 90; f++) {
       me.s = trigger - 100 + me.v * f / 30
       rig.aim(track, me, 1 / 30, f / 30, 1000, false, 'chase')
-      draw(kind, site, side, time(me, f / 30)[i], camera)
+      draw(kind, site, side, time(me, f / 30)[i], camera, software ? 0.7 : 1)
       if (!mesh.visible) continue
       mesh.updateMatrixWorld()
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld)
-      // Test the entire silhouette at 800 × 450. A wingtip or tiny
+      // Test the entire silhouette at 800 × 450 or 640 × 360. A wingtip or tiny
       // shape at the edge of the frame is not a readable flypast.
       const stride = pos.count / count
       let seen = 0
@@ -111,7 +111,8 @@ function boostedFlight(track, type, count, pixels, minimum, target) {
           bottom = Math.min(bottom, p.y)
           top = Math.max(top, p.y)
         }
-        if (full && Math.hypot(400 * (right - left), 225 * (top - bottom)) >= pixels) seen++
+        const size = Math.hypot(400 * (right - left), 225 * (top - bottom)) * (software ? 0.8 : 1)
+        if (full && size >= pixels) seen++
       }
       if (seen >= minimum) frames++
     }
@@ -121,7 +122,8 @@ function boostedFlight(track, type, count, pixels, minimum, target) {
 
 test('boost leaves time to see three entire condors or nine startled doves in frame', () => {
   boostedFlight(TRACKS.spire, 'condors', 5, 23, 3, 14)
-  boostedFlight(TRACKS.vale, 'bells', 46, 9, 9, 12)
+  boostedFlight(TRACKS.vale, 'bells', 46, 9, 9, 19)
+  boostedFlight(TRACKS.vale, 'bells', 25, 9, 5, 17, true)
 })
 
 test('the murmuration reduces upload and draw size on constrained devices', () => {

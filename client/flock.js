@@ -185,7 +185,7 @@ export function flock(group, track, software) {
       bird.lift = [0, 1.1, 0.7, 1.9, 2.6][i]
     }
     if (dove) {
-      bird.lag = bellStrokes[i % 4 ? 0 : 1] + rand() * 0.34
+      bird.lag = bellStrokes[i % 3 ? 0 : 1] + rand() * 0.34
       bird.span = 0.41 + 0.14 * rand()
       bird.depth = 9.7 + 7.2 * rand()
       bird.lift = rand() * 1.92
@@ -215,7 +215,7 @@ export function flock(group, track, software) {
     }
     mesh.position.set(p.x, p.y, p.z)
     mesh.rotation.y = -p.heading
-    const active = scale < 0.8 && (small || dove) ? Math.ceil(count * 0.7) : count
+    const active = scale < 0.8 && (small || (dove && !software)) ? Math.ceil(count * 0.7) : count
     const fade = min(1, age * 3, (5 - age) * 2)
     let k = 0
     for (let i = 0; i < active; i++) {
@@ -226,15 +226,20 @@ export function flock(group, track, software) {
         // Dive from the two tower cornices into a crossing stream.
         // Turn into the street, then climb away above the approach.
         const bank = i % 2 ? -1 : 1
+        // A trailing group lifts from the second bay 23 m into the
+        // nave. Keep its crossing between the piers around the bend.
+        const inside = i % 3 === 0
         const a = max(0, age - lag) * pace
         const arc = min(a * 1.49 + 0.44, Math.PI)
         const dip = min(a * 1.88, Math.PI * 0.5)
         const climb = max(a - 1.08, 0)
-        const vx = -bank * 16.15 * sin(arc) + 1.22 * a
+        const vx = -bank * (inside ? 12.36 : 16.15) * sin(arc) + (inside ? -0.72 : 1.22 * a)
         const vy = -1.88 * (2.05 - lift) * sin(2 * dip) + 4.32 * climb
-        x = bank * (10.84 * cos(arc) + 1.42 + sin(phase)) + 0.61 * a * a
-        z = 3.7 + depth * a
-        y = 4.96 - (2.05 - lift) * sin(dip) ** 2 + 2.16 * climb * climb
+        x = inside
+          ? bank * (8.3 * cos(arc) + 0.48 * sin(phase)) + 1.51 - 0.72 * a
+          : bank * (10.84 * cos(arc) + 1.42 + sin(phase)) + 0.61 * a * a
+        z = (inside ? -22.8 : 3.7) + depth * a
+        y = 4.96 - (2.05 - lift) * sin(dip) ** 2 + 2.16 * climb * climb + (inside ? 0.33 : 0)
         yaw = atan2(vx, depth)
         pitch = atan2(vy, hypot(vx, depth))
         roll = bank * (0.47 * sin(2.7 * a) + 0.31 * cos(phase + a))
