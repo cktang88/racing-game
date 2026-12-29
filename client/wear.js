@@ -53,7 +53,7 @@ function shareSamples(src, wet) {
 // A single additional sample for colour, roughness and the bank of loose
 // material against each kerb. See the corresponding nodes in webgpu.js.
 export function roadWear(mat, track, loader, shared) {
-  mat.wearMap = shared ?? loader.load('/road/' + courseKit(track.id) + '-wear.webp')
+  mat.wearMap = shared ?? loader.load('/road/' + track.id + '-wear.webp')
   mat.wearMap.anisotropy = 4
   mat.verge = verge(courseKit(track.id))
   const wet = track.id === 'nami' && !!mat.roughnessMap && !!mat.aoMap

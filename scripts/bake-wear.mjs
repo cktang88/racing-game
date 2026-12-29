@@ -279,9 +279,9 @@ function bake(track, survey) {
             chalk *= 1 - edge
           }
         }
-        const albedo = 0.67 + (mottling + pigment[i] - tread * (damp ? 0.33 : 0.575) + chalk * 0.13) * weight
+        const albedo = 0.67 + (mottling + pigment[i] - tread * (damp ? 0.33 : 0.33 + 0.08 * Math.sin(s * 0.082 + x * 0.37)) + chalk * 0.13) * weight
         const roughness =
-          0.72 + (finish + chalk * 0.62 + tread * (damp ? 0.18 : desert ? -0.23 : -0.43)) * weight
+          0.72 + (finish + chalk * 0.62 + tread * (damp ? 0.18 : desert ? -0.21 : -0.28)) * weight
         image[off] = 255 * roughness
         image[off + 1] = 255 * albedo
         image[off + 2] = 255 * (albedo + weight * chalk * (0.6 + rand() * 0.8))
@@ -340,7 +340,7 @@ try {
           .putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), width, height), 0, 0)
         return canvas.toDataURL('image/webp', quality).split(',')[1]
       },
-      { source, width, height, quality: id === 'nami' ? 0.8 : 0.74 }
+      { source, width, height, quality: id === 'nami' ? 0.8 : id === 'spire' ? 0.62 : id === 'delta' ? 0.69 : 0.74 }
     )
     const packed = Buffer.from(data, 'base64')
     await writeFile('public/road/' + id + '-wear.webp', packed)
