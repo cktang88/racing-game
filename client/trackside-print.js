@@ -13,16 +13,19 @@ export const panel = (tile, x = 0, y = 0, width = 1, height = 1) => [
   ...uv(tile, x, y)
 ]
 
-export function prints(id) {
+export function prints({ id, name }) {
   return texture(1024, 512, ctx => {
     const { sin } = Math
     const night = id === 'nami',
-      desert = id === 'caldera'
+      desert = id === 'caldera',
+      pass = id === 'spire',
+      roman = id === 'delta',
+      period = roman || id === 'vale'
     let seed = 93
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-    const ink = night ? '#170e39' : desert ? '#2f211c' : '#073b58'
-    const accent = night ? '#f42679' : desert ? '#ff5614' : '#da3c27'
-    const trim = night ? '#63fff8' : desert ? '#ffca3f' : '#51e8d5'
+    const ink = night ? '#170e39' : desert ? '#2f211c' : roman ? '#58202a' : '#073b58'
+    const accent = night ? '#f42679' : desert ? '#ff5614' : period ? '#842028' : pass ? '#10443d' : '#da3c27'
+    const trim = night ? '#63fff8' : desert ? '#ffca3f' : period ? '#e1ad54' : pass ? '#b8e356' : '#51e8d5'
     function tile(n, w = 256, h = 256) {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.translate((n % 4) * 256 + 6, (n >> 2) * 256 + 6)
@@ -73,24 +76,52 @@ export function prints(id) {
       fill(gradient, -1, -1, 2, 2)
       ctx.restore()
     }
+    // Embroidered standards at the two period courses. The neighbours
+    // repeat the local arms, leaving one clear name on the centre cloth.
+    function crest(x) {
+      if (roman) {
+        for (const sign of [-1, 1]) {
+          for (let j = 0; j < 7; j++) {
+            const t = j * 0.34 - 1.09
+            const a = x + sign * (65 * Math.cos(t) - 16)
+            const b = 119 - 74 * sin(t)
+            oval(trim, a, b, 9, 18, -sign * (0.66 - t))
+            oval(trim, a + sign * 16, b + 6, 8, 18, sign * (0.52 + t))
+          }
+        }
+        shape(trim, x, 91, x + 14, 120, x, 149, x - 14, 120)
+      } else {
+        shape(trim, x - 55, 56, x + 55, 56, x + 52, 140, x, 190, x - 52, 140)
+        fill(accent, x - 31, 85, 62, 49)
+        for (const d of [-31, -5, 21]) fill(accent, x + d, 73, 10, 14)
+        oval(trim, x, 122, 10, 11)
+        fill(trim, x - 10, 122, 20, 16)
+      }
+    }
     fill('#fff', 0, 0, 1024, 512)
     for (let n = 0; n < 2; n++) {
       tile(n, 960, 240)
       const bg = n ? ink : accent
       fill(bg, -10, -2, 980, 244)
-      for (let i = 0; i < 8; i++) {
-        const x = i * 36 - 60
-        shape(i % 2 ? trim : '#fff', x, 0, x + 14, 0, x + 128, 240, x + 114, 240)
-        shape(i % 2 ? '#fff' : trim, x + 778, 0, x + 805, 0, x + 695, 240, x + 668, 240)
+      if (period) {
+        for (const x of n ? [152, 480, 808] : [78, 882]) crest(x)
+        for (const y of [22, 215]) fill(trim, 0, y, 960, 5)
+      } else {
+        for (let i = 0; i < 5; i++) {
+          const x = i * 30 - 42
+          shape(i % 2 ? trim : '#fff', x, 0, x + 14, 0, x + 80, 240, x + 66, 240)
+          shape(i % 2 ? '#fff' : trim, 960 - x, 0, 946 - x, 0, 880 - x, 240, 894 - x, 240)
+        }
       }
-      shape(bg, 205, 0, 758, 0, 823, 240, 160, 240)
-      ctx.save()
-      ctx.transform(1, 0, -0.22, 1, 30, 0)
-      ctx.textAlign = 'center'
-      ctx.font = '900 130px Barlow, Arial, sans-serif'
-      ctx.fillStyle = '#fff'
-      ctx.fillText(n ? 'TURBOLIDO' : id.toUpperCase(), 480, 163, 465)
-      ctx.restore()
+      if (!period || !n) {
+        ctx.save()
+        if (!period) ctx.transform(1, 0, -0.16, 1, 20, 0)
+        ctx.textAlign = 'center'
+        ctx.font = period ? 'bold 105px Georgia, serif' : '900 115px Barlow, Arial, sans-serif'
+        ctx.fillStyle = period ? '#ffe0a1' : '#fff'
+        ctx.fillText(n ? 'TURBOLIDO' : name.toUpperCase(), 480, 159, 608)
+        ctx.restore()
+      }
       for (const y of [4, 235]) fill(trim, 0, y, 960, 2)
       for (let y = 6; y < 235; y += 7) fill('rgba(0,0,0,.09)', 0, y, 960, 1)
       for (let i = 0; i < 700; i++)

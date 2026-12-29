@@ -5,7 +5,11 @@ import { TRACKS } from '../shared/track.js'
 import { addFans } from '../client/trackside.js'
 
 test('galleries keep spectators off the road and animate only in view', t => {
-  const brush = new Proxy({}, { get: () => () => brush })
+  const lettering = []
+  const brush = new Proxy(
+    {},
+    { get: (_, key) => (key === 'fillText' ? label => lettering.push(label) : () => brush) }
+  )
   const old = globalThis.document
   globalThis.document = { createElement: () => ({ getContext: () => brush }) }
   t.after(() => {
@@ -14,8 +18,10 @@ test('galleries keep spectators off the road and animate only in view', t => {
   })
   const cam = new T.PerspectiveCamera(52, 16 / 9, 0.12, 720)
   for (const track of Object.values(TRACKS)) {
+    lettering.length = 0
     const root = new T.Group()
     const update = addFans(root, track)
+    assert.equal(lettering[0], track.name.toUpperCase())
     let draws = 0,
       triangles = 0
     root.traverse(m => {

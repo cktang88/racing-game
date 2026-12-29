@@ -748,7 +748,7 @@ export function addFans(group, track) {
 }
 
 export function* addFanSteps(group, track) {
-  const map = prints(track.id)
+  const map = prints(track)
   const spec = { map, vertexColors: true, side: T.DoubleSide }
   const materials = [
     new T.MeshStandardMaterial({ ...spec, roughness: 0.67, metalness: 0.18 }),
