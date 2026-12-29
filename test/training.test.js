@@ -78,7 +78,9 @@ test('learning to turn requires the correct input and a real charged drift', () 
   const remaining = me.turbo
   wait(lesson, {})
   assert.ok(remaining > 0 && me.turbo === remaining)
+  const banked = me.boost
   reach(lesson, 'boost', gas)
+  assert.ok(me.boost >= banked)
   assert.equal(training.cut, 1)
   assert.equal(training.retries, 0)
   assert.equal(me.turbo, 0)
@@ -164,7 +166,7 @@ for (const model of MODELS) {
   })
 }
 
-test('paired tap can start and release a drift, then ignite the tank with a separate press', () => {
+test('paired tap can start and release a drift, then spend stored boost with a separate press', () => {
   const lesson = trainingRace({ model: 'pack' })
   const { training } = lesson
   const pair = boostControl({ tapBoost: true, pairDrift: true }, () => {})

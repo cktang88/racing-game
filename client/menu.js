@@ -121,7 +121,7 @@ export function home(driver) {
   present(`<section class="home">
     <h1><img src="${asset('/turbolido.svg')}" alt="Turbolido"><span class="edition">World Racing Series</span></h1>
     <nav aria-label="Race modes and garage">
-      ${mode('solo', 'Single player', 'Single race · World series', flags, true)}
+      ${mode('solo', 'Single player', 'Race · Series · Drift tutorial', flags, true)}
       ${embedded ? mode('rivals', 'Starting grid', 'Meet the seven rivals', helmets) : mode('multi', 'Multiplayer', 'Quick race · Private rooms', helmets)}
       ${mode('garage', 'Garage', 'Bodywork · Paint · Livery', garageMark)}
     </nav>
@@ -290,8 +290,11 @@ export function modal(key, driver, room, records, setup, muted, session) {
       standings: () => standingsPanel(session.cup, session.race.cars),
       replaceSeries: () => confirmNewSeries(session),
       restore: () => confirmRestore(session),
-      pause:
-        () => `<h2>Race paused</h2><p>${trackFor(session.race.track).name}${session.cup ? ' · Round ' + (session.cup.rounds.length + 1) + ' / ' + session.cup.order.length : ''}</p>
+      pause: () =>
+        session.training
+          ? `<h2>Tutorial paused</h2><p>Costa Lido · Practice only</p>
+        ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('training-again', 'Restart tutorial', 'action')}${btn('training-exit', 'Leave tutorial', 'action')}`
+          : `<h2>Race paused</h2><p>${trackFor(session.race.track).name}${session.cup ? ' · Round ' + (session.cup.rounds.length + 1) + ' / ' + session.cup.order.length : ''}</p>
         ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('help', 'How to race', 'action')}${btn('restart', 'Restart race', 'action')}${btn('leave', 'Leave race', 'action')}`,
       keyboard: keyboardPanel,
       settings: () =>
@@ -303,7 +306,8 @@ export function modal(key, driver, room, records, setup, muted, session) {
       exit: () =>
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${btn('close', 'Keep racing', 'action hot')}${btn('settings', 'Settings', 'action')}${btn('leave', 'Leave race', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">
-      <p>Hold <b data-legend="gas"></b>, <b>↑</b> or <b>RT</b> to accelerate. Release to coast. Steer through bends. <span class="touch-note">Hold Gas to accelerate. Hold a direction and tap Item to fire. Choose <b>Tap both</b> in Settings to free your thumb for items.</span> Cut inside, slipstream behind a rival, then boost past.</p>
+      ${['solo', 'home'].includes(document.body.dataset.view) ? primary('training', 'Start drift tutorial', 'flow') : ''}
+      <p>Hold <b data-legend="gas"></b>, <b>↑</b> or <b>RT</b> to accelerate. Release to coast. Steer through bends. <span class="touch-note">Steer with your left thumb. Hold Gas and slide onto Drift or Boost without lifting. Slide back to Gas to release. Tap Item to fire.</span> Cut inside, slipstream behind a rival, then boost past.</p>
       <div class="bindings">${[
         ['left right', 'Steer'],
         ['gas brake', 'Full throttle / brake'],
@@ -314,8 +318,8 @@ export function modal(key, driver, room, records, setup, muted, session) {
       ]
         .map(([k, v]) => `<div><kbd data-legend="${k}"></kbd> ${v}</div>`)
         .join('')}</div>
-      <p><b>Drift through a bend</b> · Reach 58 km/h, come off the brake and steer into the turn while holding <b data-legend="drift"></b>, gamepad <b>X</b> or touch <b>Drift</b>. Watch the bar above the speedometer. At <b>Drift ready</b>, let go of Drift or straighten to fire a free burst. Hold a clean inside line for gold <b>Max drift</b>.</p>
-      <p><b>Boost ready</b> lights up at 17%. Hold <b data-legend="boost"></b>, gamepad <b>A</b> or touch <b>Boost</b> to spend the tank. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
+      <p><b>Drift through a bend</b> · Reach 58 km/h, come off the brake and steer into the turn while holding <b data-legend="drift"></b>, gamepad <b>X</b> or touch <b>Drift</b>. Watch the drift gauge. The number in seconds is the free burst you earn on release. At <b>Drift ready</b>, let go of Drift or straighten to fire a free burst. Hold a clean inside line for gold <b>Max drift</b>.</p>
+      <p><b>Boost ready</b> lights up at 17%. Hold <b data-legend="boost"></b>, gamepad <b>A</b> or touch <b>Boost</b> to use stored boost. The percentage shows how much boost is left. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
       <p>Arrow keys also work. Enter fires your pickup. Use <b>Settings → Edit race keys</b> to change your keys.</p>
       <p>Follow cyan strips for speed. Take yellow ramps to clear mud and standing water.</p>
       <p>Equip <b>Shiftgate</b> to swap with the next rival. Stay 7–28 m behind on the same road. Press <b data-legend="swap"></b>, controller <b>Y</b> or tap the lit power badge. Stay aligned through the warning. Defend by changing lanes, shielding or jumping. The last 56 m are safe.</p>

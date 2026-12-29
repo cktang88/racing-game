@@ -38,9 +38,11 @@ For a private race, choose **Multiplayer → Create room** and share the five-ch
 | Use Shiftgate if equipped | Q | Y |
 | Pause solo or open race menu | Esc | Start |
 
-On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release to coast and steer through every turn. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
+**Learn the controls.** Choose **Single player → Drift tutorial**. Time slows at the turn and waits for your input. The lesson uses your car, with no rivals or race results. The percentage shows how much stored boost you have left. The seconds show the free burst you can earn from a drift.
 
-**Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% tank charge when manual boost is available.
+On a [touchscreen](docs/mobile-controls.md), steer with your left thumb. Hold **Gas** on the right. Slide to **Drift** or **Boost** without lifting to keep accelerating. Slide back to **Gas** to release, or lift to coast. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
+
+**Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% stored boost when manual boost is available.
 
 **Tight turns.** Watch for the 60 m and 30 m boards. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
@@ -81,7 +83,7 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 
 ## Pick a car
 
-| Model | 0–100 km/h | Top speed | On boost | Tank | Grip | Factory power |
+| Model | 0–100 km/h | Top speed | On boost | Boost time | Grip | Factory power |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Vespro GT | 1.50 s | 174 km/h | 240 km/h | 3.66 s | 103% | Pack Leader |
 | Falco S | 3.00 s | 204 km/h | 260 km/h | 3.06 s | 93% | Pursuit |
@@ -91,7 +93,7 @@ On a touchscreen, slide one thumb to steer. Hold **Gas** to accelerate. Release 
 
 The Falco S has the highest straight-line speed. Enter a fast bend under power and it loses up to 22% of its steering. Brake before turn-in or commit to a drift.
 
-These are the garage figures on level pavement. Tank time assumes continuous boost without recharging. **Garage → Model** shows grip, steering response and drift charge beside straight-line performance. Sirena R has 115% grip and leads the field in steering response (92 ms) and drift charge (15.25% of a tank per second before powers). Select **Compare** for all 12 measurements.
+These are the garage figures on level pavement. Boost time assumes continuous boost without recharging. **Garage → Model** shows grip, steering response and drift charge beside straight-line performance. Sirena R has 115% grip and leads the field in steering response (92 ms) and drift charge (15.25% boost per second before powers). Select **Compare** for all 12 measurements.
 
 **Change the build.** Pick a part along the bottom of the [garage](docs/garage-studies.md) to frame it in the camera. Select **Tail** to see your driver name on the plate. Mix street, trike, six-wheel, raised or hover chassis with wings, fins, wheels, paint, finishes, wraps and stickers. Save four builds. Bodywork changes the look. The model sets the handling.
 

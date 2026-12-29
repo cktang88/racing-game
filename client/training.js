@@ -55,7 +55,11 @@ export function trainingRace(driver) {
   }
 
   function rollingStart(held) {
+    // The free burst must never look like it spent the charge gained in
+    // the bend, even as the car jumps back onto the practice straight.
+    const charge = me.boost
     restore(start)
+    me.boost = charge
     me.v = (CARS[me.model].cruise + TUNE.push) * 0.86
     enter('boost')
     training.releaseBoost = held

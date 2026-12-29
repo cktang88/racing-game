@@ -16,11 +16,16 @@ export function soloMenu(track, level, saved, honours) {
   return `<section class="panel paddock solo-setup">
     <header><button data-act="home" class="back">${icon('back')} Back</button><h2>Single player</h2></header>
     ${circuitBar(track)}
+    <div class="solo-guides">
+    <button class="meet-rivals drive-school" data-act="training">
+      <span><small>Slow motion</small>Drift tutorial</span>${icon('flow')}
+    </button>
     <button class="meet-rivals" data-act="rivals">
-      <span><small>Starting grid</small>Meet the ${RIVALS.length - 1} AI rivals</span>
+      <span><small>Starting grid</small>${RIVALS.length - 1} AI rivals</span>
       <span class="rival-photos">${[2, 5, 1].map(n => `<img src="${asset('/rivals/' + n + '.webp')}" alt="" width="360" height="154">`).join('')}</span>
       ${icon('next')}
     </button>
+    </div>
     <div class="select-level">
       <div class="field-title">Difficulty ${wins ? `<strong>${icon('cup')} ${LEVELS[level].name} titles &nbsp; ${wins}</strong>` : ''}</div>
       <div class="difficulty" role="group" aria-label="Opponent difficulty">

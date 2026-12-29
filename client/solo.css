@@ -457,3 +457,31 @@ body[data-storage='tab'] .transient-series {
   margin-left: 0.4em;
   font-size: 0.8em;
 }
+
+.solo-guides {
+  display: grid;
+  grid-template-columns: 44% minmax(0, 1fr);
+  gap: 0.4em;
+}
+.solo-guides .meet-rivals {
+  min-width: 0;
+  padding-inline: 0.65em;
+  gap: 0.28em;
+}
+.solo-guides .drive-school {
+  background: linear-gradient(110deg, #0c3c52, #0a293e);
+  border-left: 3px solid var(--foam);
+}
+.solo-guides .drive-school:hover {
+  background: #155674;
+}
+.solo-guides .drive-school svg {
+  color: var(--foam);
+  width: 1.5em;
+}
+.solo-guides .rival-photos {
+  width: 33%;
+}
+.solo-guides .rival-photos + svg {
+  display: none;
+}

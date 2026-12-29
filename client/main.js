@@ -16,6 +16,8 @@ import { detectLayout, editKeyboard, keyboardMap, raceKeys } from './keyboard.js
 import { createGamepad } from './gamepad.js'
 import { preferences, savePreferences, updatePreference, boostControl, boostCaption } from './preferences.js'
 import { createHUD } from './hud.js'
+import { trainingRace } from './training.js'
+import { createLessonOverlay } from './lesson.js'
 import { raceFilm } from './race-film.js'
 import { openReplay } from './replay.js'
 import { finishCamera } from './finish-camera.js'
@@ -103,6 +105,7 @@ let predictField,
   unlocked = false
 const audio = createAudio(),
   hud = createHUD($('hud'), audio.play, activateGate)
+const lesson = createLessonOverlay()
 const threat = createThreat($('hud'))
 const director = finishCamera($('hud'), $('touch'))
 const flag = crossing()
@@ -183,19 +186,23 @@ try {
   throw error
 }
 document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
-let map
+let map, keyLabels
+function refreshLabels() {
+  keyLabels = raceKeys(settings)
+  hud.keyboard(keyLabels)
+}
 function applySettings(key) {
   if (key !== false) savePreferences(files, settings, key)
   document.body.dataset.motion = settings.reducedMotion ? 'reduced' : 'full'
   boost.clear()
   hud.boostLabel(boostCaption(settings), settings.tapBoost)
   map = keyboardMap(settings.keyboard)
-  hud.keyboard(raceKeys(settings))
+  refreshLabels()
   world.configure(settings)
   music()
 }
 applySettings(false)
-detectLayout(() => hud.keyboard(raceKeys(settings)))
+detectLayout(refreshLabels)
 starting(3, 'Opening the paddock')
 const preview = gridPreview(world, driver)
 let showcaseReady = false
@@ -208,17 +215,24 @@ let pressedMenuPointer = null
 function prioritizeMenu(event) {
   if (event.pointerId === pressedMenuPointer) pressedMenuPointer = null
   if (page === 'race' || replay || event.target === canvas) return
-  if (event.type === 'keydown' && (event.repeat || !['Enter', 'Space', 'Escape', 'Tab'].includes(event.code))) return
+  if (event.type === 'keydown' && (event.repeat || !['Enter', 'Space', 'Escape', 'Tab'].includes(event.code)))
+    return
   if (event.type === 'pointerdown') pressedMenuPointer = event.pointerId
   menuQuietUntil = performance.now() + (page === 'garage' ? 64 : 140)
 }
 for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'keydown', 'input'])
   document.addEventListener(type, prioritizeMenu, { capture: true, passive: true })
-window.addEventListener('blur', () => { pressedMenuPointer = null })
+window.addEventListener('blur', () => {
+  pressedMenuPointer = null
+})
 function menuBusy(now) {
-  return now < introUntil || now < menuQuietUntil ||
+  return (
+    now < introUntil ||
+    now < menuQuietUntil ||
     (pressedMenuPointer !== null && now < menuQuietUntil + 900) ||
-    $('modal').open || navigator.scheduling?.isInputPending?.()
+    $('modal').open ||
+    navigator.scheduling?.isInputPending?.()
+  )
 }
 function prepareShowcase() {
   if (showcaseReady) return
@@ -299,12 +313,14 @@ function restoreSave() {
   toast(saved ? driver.name + ' · Save loaded' : 'Save loaded for this tab only')
 }
 function menuBack() {
+  if (solo?.training) return leave('solo')
   if (page === 'garage' && bay.back()) return
   if (page === 'garage' && room) return show('lobby')
   leave()
 }
 
 function show(view) {
+  lesson.hide()
   replay?.close()
   if (view !== 'race' && view !== 'results') film = null
   resetFinish()
@@ -373,7 +389,9 @@ function show(view) {
   music()
 }
 
-let requested, connection, resyncBuild = false
+let requested,
+  connection,
+  resyncBuild = false
 function online() {
   return (connection ??= raceLink({
     open: () =>
@@ -549,7 +567,7 @@ function openGrid(data) {
   if (!solo) room.track = data.race.track
   race = data.race
   if (continuing && film?.race.id === race.id) film.record(race, true)
-  else film = raceFilm(race)
+  else film = solo?.training ? null : raceFilm(race)
   me = race.cars.find(c => c.id === id)
   threat.reset()
   lastEvent = race.sequence
@@ -653,20 +671,52 @@ const keys = new Map()
 // physics tick. Keep advancing the same fixed-step accumulator from a timer
 // and from paints. Monotonic timestamps mean a tick is never charged twice.
 function advanceSolo() {
-  if (!solo || solo.paused || solo.complete || awaitingGrid || page !== 'race') return
+  if (
+    !solo ||
+    solo.paused ||
+    solo.complete ||
+    solo.training?.step === 'done' ||
+    awaitingGrid ||
+    page !== 'race'
+  )
+    return
   const now = performance.now()
   const running = !me.finish
+  const training = solo.training
+  const cut = training?.cut
+  const step = training?.step
   solo.advance((now - lastStep) / 1000, input())
   lastStep = now
+  if (training) {
+    if (training.cut !== cut) {
+      // A checkpoint moves the car instantly. Snap the camera and tyre
+      // trails with it, preserving the loaded track and vehicle.
+      world.rewind()
+      lastEvent = race.sequence
+      hud.reset()
+      if (training.retry) boost.clear(true)
+    }
+    if (training.step === 'done' && step !== 'done') {
+      clearInterval(localTimer)
+      localTimer = null
+      clearInputs()
+      audio.stop()
+      audio.play('finish')
+    }
+    return
+  }
   // A timer may reach the flag before the next paint or a pause click.
   if ((running && me.finish) || solo.complete) saveFinish()
 }
-function startSolo(cup = null) {
+function startSolo(cup = null, training = false) {
   clearInterval(localTimer)
   localTimer = null
   records = logbook.read()
   const entryData = entry()
-  solo = soloRace(entryData, season.level, cup, (sample, force) => film.record(sample, force), records)
+  if (training) clearInputs()
+  solo = training
+    ? trainingRace(entryData)
+    : soloRace(entryData, season.level, cup, (sample, force) => film.record(sample, force), records)
   id = SOLO_ID
   room = null
   host = null
@@ -677,6 +727,7 @@ function startSolo(cup = null) {
 }
 
 function raceMenu() {
+  if (solo?.training?.step === 'done') return leave('solo')
   if (roll) return show('results')
   if (solo && (me.finish || solo.complete)) {
     solo.skipFinish()
@@ -697,7 +748,7 @@ $('modal').addEventListener('close', () => {
   }
 })
 function unfocus() {
-  if (page === 'race' && solo && !solo.paused) raceMenu()
+  if (page === 'race' && solo && !solo.paused && solo.training?.step !== 'done') raceMenu()
   else clearInputs()
 }
 const pad = createGamepad({
@@ -722,7 +773,8 @@ const pad = createGamepad({
   vibration: () => settings.vibration && !settings.reducedMotion
 })
 
-let driftRequested = false
+let driftRequested = false,
+  lessonInput
 function input() {
   if (me?.finish) return {}
   const held = new Set(keys.values())
@@ -735,6 +787,7 @@ function input() {
       boost: held.has('boost')
     })
   )
+  if (solo?.training) lessonInput = controls
   driftRequested = controls.drift
   return controls
 }
@@ -781,6 +834,13 @@ window.addEventListener('keydown', e => {
     e.target.matches?.('input,textarea,select')
   )
     return
+  if (solo?.training?.step === 'done') {
+    if (e.code === 'Escape' || (e.code === 'Enter' && !e.target.closest?.('button'))) {
+      e.preventDefault()
+      if (!e.repeat) leave('solo')
+    }
+    return
+  }
   if (page === 'garage' && bay.keys(e)) {
     e.preventDefault()
     return
@@ -923,6 +983,15 @@ document.addEventListener('click', async e => {
         })
         music()
       }
+      break
+    case 'training':
+      if (page === 'home' || page === 'solo') startSolo(null, true)
+      break
+    case 'training-again':
+      if (solo?.training) startSolo(null, true)
+      break
+    case 'training-exit':
+      if (solo?.training) leave('solo')
       break
     case 'sprint':
       startSolo()
@@ -1104,8 +1173,8 @@ function advance(now, dt) {
         awaitingGrid = false
         lastStep = performance.now()
         localTimer = setInterval(advanceSolo, 1000 / 60)
-        countdown = 3
-        audio.play('countdown')
+        countdown = solo.training ? 0 : 3
+        if (countdown) audio.play('countdown')
       } else sentReady = send('ready', { race: race.id })
     }
     return
@@ -1144,7 +1213,11 @@ function advance(now, dt) {
         : connection.roundTrip >= 750
           ? 'Connection slow · Controls delayed'
           : ''
-  const remaining = solo ? RACE_LIMIT - race.time : (lastFrame?.remaining ?? Infinity)
+  const remaining = solo?.training
+    ? Infinity
+    : solo
+      ? RACE_LIMIT - race.time
+      : (lastFrame?.remaining ?? Infinity)
   const focus = solo ? me : director.update(race, me, remaining, pad.active)
   const atFlag = me.finish != null && focus === me
   if (atFlag && !issue) showFlag()
@@ -1159,10 +1232,25 @@ function advance(now, dt) {
   }
   race.gridTicks = ticks
   if (focus === me && !atFlag) {
-    hud.update(race, me, ticks, pad.active, remaining, solo ? null : lastFrame, ticks < 0 && input().gas, driftRequested)
+    hud.update(
+      race,
+      me,
+      solo?.training ? ticks + 60 : ticks,
+      pad.active,
+      remaining,
+      solo ? null : lastFrame,
+      ticks < 0 && input().gas,
+      driftRequested
+    )
     if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   }
-  if (world.render(dt, race, focus) !== false && document.body.dataset.gridLoading) {
+  const frameTime = dt
+  if (solo?.training) {
+    lesson.update(solo.training, keyLabels, pad.active, lessonInput, settings.tapBoost)
+    if (solo.training.step === 'done') return
+    dt *= solo.training.scale
+  }
+  if (world.render(dt, race, focus, false, frameTime) !== false && document.body.dataset.gridLoading) {
     delete document.body.dataset.gridLoading
     delete document.body.dataset.opening
   }

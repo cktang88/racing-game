@@ -170,6 +170,7 @@ function initial(items, screen) {
   const preferred = {
     home: '[data-act="solo"], [data-act="quick"]',
     solo: '[data-act="sprint"]',
+    trained: '[data-act="training-exit"]',
     standings: '.action',
     replaceSeries: '[data-act="continue"]',
     restore: '.action[data-act="close"]',
@@ -412,7 +413,7 @@ export function createGamepad({
       return
     }
     const { mask, x, y, same, neutral } = next
-    const view = doc.body.dataset.view
+    const view = doc.body.dataset.training === 'done' ? 'trained' : doc.body.dataset.view
     const modal = doc.getElementById('modal')
     const dialog = modal?.open ? modal : null
     const screen = dialog ? dialog.dataset.screen : view
