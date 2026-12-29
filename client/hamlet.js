@@ -669,14 +669,25 @@ function* orchard(b, track, software, shade, houses) {
         cypress(f(0, -2.5), h * 1.78)
         continue
       }
-      const lean = rng() - 0.5
-      b.beam(f(0, -3.5), f(lean, h * 0.38), 0.36, 0.16, 0x82664b, 7, 'bark')
+      // The fruit trees are pruned low. A leaning bole forks below
+      // the crown, leaving daylight between uneven fruiting branches.
+      const lean = (rng() - 0.5) * 2.15
+      const age = 0.89 + 0.18 * sin(s * 1.8)
+      const fork = f(lean, h * 0.12, 0.43 * cos(s))
+      b.beam(f(0, -3.5), fork, 0.32, 0.19, 0x665344, 7, 'bark')
       for (const side of [-1, 1]) {
-        const q = f(lean + side * h * 0.21, h * (0.18 + rng() * 0.1), rng() - 0.5)
-        b.beam(f(lean * 0.71, h * 0.11), [q[0], q[1] + 1, q[2]], 0.15, 0.064, 0x684122, 5, 'bark', MID)
-        foliage(q, h * 0.29, h * 0.52, variety, 2, 0.76)
+        const spread = h * (0.19 + 0.064 * sin(side + s))
+        const rise = h * age * (0.24 + rng() * 0.19)
+        const z = (rng() - 0.5) * 1.85
+        const elbow = f(lean + side * spread * 0.58, h * 0.21, z * 0.55)
+        const tip = f(lean + side * spread, rise, z)
+        b.beam(fork, elbow, 0.17, 0.11, 0x796043, 5, 'bark', MID)
+        b.beam(elbow, tip, 0.11, 0.05, 0x684122, 4, 'bark', MID)
+        foliage(f(lean + side * spread, rise - h * 0.11, z), h * 0.25, h * 0.38, variety, 2, 0.62 + 0.17 * side)
       }
-      foliage(f(lean, h * 0.31), h * 0.39, h * 0.61, variety, 3, 0.9)
+      const top = f(lean * 1.4, h * age * 0.53, 0.57 * sin(s))
+      b.beam(fork, top, 0.14, 0.045, 0x705040, 5, 'bark', MID)
+      foliage([top[0], top[1] - h * 0.12, top[2]], h * 0.29, h * age * 0.44, variety, 3, 0.82)
       if (i % 3 === 0) bush(f(1, -2, 2), 1.7, 2.2, rng() < 0.82 ? 1 : 5)
     }
   }
