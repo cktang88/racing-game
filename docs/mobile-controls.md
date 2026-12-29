@@ -4,6 +4,22 @@ The left thumb steers. Start the right thumb on **Gas** to accelerate. Slide the
 
 The percentage is the boost remaining. The seconds on the drift readout show the extra free boost a clean release would earn. The driver can earn a burst even with an empty boost meter.
 
+## Drift tutorial
+
+Open **Single player → Drift tutorial** to practice with your current car. The game slows down for each input and holds the scene if you need more time. A missed slide returns you to the turn. You can pause, restart or leave at any point.
+
+| Hold the turn and slide to Drift | Release both at the orange cue |
+| --- | --- |
+| ![The Drift pedal lights up yellow](racing/tutorial/drift.jpg) | ![The drifting Sirena earns a free burst](racing/tutorial/release.jpg) |
+
+The release cue shows the free boost you would earn at that instant. The number can grow while the car is still sliding. At the next checkpoint the car moves to a straight and keeps its charge. Slide from Gas to Boost and watch the percentage drop.
+
+| Use stored boost on the straight | Repeat or finish the lesson |
+| --- | --- |
+| ![Boost lights up and the stored charge remains available](racing/tutorial/boost.jpg) | ![End of the lesson](racing/tutorial/done.jpg) |
+
+These captures show the WebGL release build at 844 × 390 with touch emulation. Run `npm run test:training` to check the same input sequence on desktop and in both phone orientations.
+
 ## Design references
 
 * [GRID Autosport mobile features](https://www.feralinteractive.com/en/games/gridautosport/android-ios/features/) lists Arrow Touch alongside wheel and tilt controls. We kept independent arrows, with thumb travel across their seam reversing the steering direction.

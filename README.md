@@ -40,6 +40,8 @@ For a private race, choose **Multiplayer → Create room** and share the five-ch
 
 **Learn the controls.** Choose **Single player → Drift tutorial**. Time slows at the turn and waits for your input. The lesson uses your car, with no rivals or race results. The percentage shows how much stored boost you have left. The seconds show the free burst you can earn from a drift.
 
+[![Drift school highlights the controls to release as the road straightens](docs/racing/tutorial/release.jpg)](docs/mobile-controls.md#drift-tutorial)
+
 On a [touchscreen](docs/mobile-controls.md), steer with your left thumb. Hold **Gas** on the right. Slide to **Drift** or **Boost** without lifting to keep accelerating. Slide back to **Gas** to release, or lift to coast. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
 
 **Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% stored boost when manual boost is available.
