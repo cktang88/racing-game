@@ -4,6 +4,7 @@ import { harbourShow } from './harbour-show.js'
 import { coursePlumes } from './course-plumes.js'
 import { cues, cueClock } from './course-cues.js'
 import { flock } from './flock.js'
+import { aerobatics } from './aerobatics.js'
 
 export function courseAction(group, track, software) {
   return finishBuild(courseActionSteps(group, track, software))
@@ -16,6 +17,7 @@ export function* courseActionSteps(group, track, software) {
   const displays = []
   if (track.id === 'nami') displays.push(harbourShow(group, track, software))
   if (track.id === 'spire') {
+    displays.push(aerobatics(group, track, software))
     if (group.userData.beacon) displays.push(group.userData.beacon)
   }
   yield

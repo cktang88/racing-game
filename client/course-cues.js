@@ -26,6 +26,7 @@ export const cues = {
   ],
   spire: [
     ['slide', 1512, 1600, -1],
+    ['flypast', 1956, 2101, 1, 1.78],
     ['condors', 2352, 2425, 1],
     ['condors', 3090, 3170, 1]
   ],

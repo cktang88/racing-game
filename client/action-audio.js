@@ -16,6 +16,7 @@ const beats = {
   steam: [0.12, 0.54, 1.16],
   petals: [1.3],
   condors: [1.15, 1.51],
+  flypast: [0.25, 0.91, 1.55, 1.89, 2.24],
   gulls: [0.98, 1.25, 1.59],
   starlings: [1.1, 1.29, 1.53, 1.71]
 }
@@ -41,6 +42,16 @@ function strike(tone, kind, n, side, site) {
       tone('noise', 1530 * bend, 270, 0.51, 0.41, 0, pan)
       tone('noise', 3950 * bend, 1310, 0.12, 0.21, 0.063, pan * 0.7)
     }
+  } else if (kind === 'flypast') {
+    // Propeller harmonics approach on the right. Drop the pitch as
+    // the wingmen peel across the deck and recede on the left.
+    const bank = side * [0.83, 0.49, 0, -0.42, -0.84][n]
+    const hz = [137, 149, 153, 123, 102][n]
+    const next = [149, 153, 113, 101, 82][n]
+    const gain = [0.12, 0.22, 0.32, 0.23, 0.13][n]
+    tone('triangle', hz, next, 0.96, gain * 0.48, 0, bank, 0.12)
+    tone('sine', hz * 2.02, next * 2, 0.82, gain * 0.21, 0.01, bank, 0.14)
+    tone('noise', 1060, 245, 1.14, gain, 0, bank, 0.16)
   } else if (kind === 'shells') {
     const bank = n % 2 ? -pan : pan
     tone('noise', 2580, 137, 0.43, 0.32, 0, bank)
