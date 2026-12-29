@@ -110,7 +110,7 @@ export function* quarrySteps(track, ground, software) {
       const rest = point(land + direction * 0.81, toe - 0.62, h * 0.87)
       const start = drill.start + 0.14 * random()
       const lift = (large ? 1.62 + 1.31 * random() : 1.23 + 2.32 * random()) * (0.59 + 0.41 * drill.power)
-      const flight = min(lip ? 2.59 + 0.34 * lift : lift, (4.67 - start) / 1.24)
+      const flight = min(lip ? [2.49, 2.94, 2.78, 2.41][i] + 0.08 * lift : lift, (4.67 - start) / 1.24)
       const bounce = max(0.37, flight * (0.13 + 0.11 * random()))
       const yaw = random() * 6.28
       const spin = ((2.7 + 3.7 * random()) * (random() < 0.5 ? -1 : 1)) / (0.63 + r)
@@ -144,6 +144,7 @@ export function quarryShow(group, track, software, fallback) {
     })
   )
   const tint = new T.Color()
+  const trail = new T.Vector3()
 
   function plume(drill, time, compact, fade) {
     if (time <= 0) return
@@ -213,6 +214,30 @@ export function quarryShow(group, track, software, fallback) {
       pose.rotation.set(tilt * 0.69, yaw + tilt * 0.31, tilt, 'YXZ')
       pose.scale.set(w, h, r).multiplyScalar(clamp(t * 13) * fade)
       rubble.add(i < slabs, tint.copy(color).multiplyScalar(1 + 2.8 * clamp(1 - t * 4.3)))
+      // Dust stripped from the four leading plates stays on their
+      // earlier paths and thins out before the apex of each throw.
+      if (i < site.row.length && t < flight * 0.54) {
+        for (let j = 1; j <= (compact ? 2 : 3); j++) {
+          const lag = 0.12 * j
+          if (t < lag) continue
+          arc(trail, origin, hit, t - lag, flight)
+          const w = r * (0.49 + 1.56 * lag)
+          const opacity = clamp(t * 5) * clamp((flight * 0.54 - t) * 1.6)
+          cloud.puff(
+            atlas ? i + j : null,
+            trail.x,
+            trail.y,
+            trail.z,
+            w,
+            w * 1.67,
+            yaw * 0.12 - 0.32,
+            0.38,
+            0.21,
+            0.12,
+            opacity * 0.47
+          )
+        }
+      }
       if (i >= slabs || impact <= 0 || impact > 1.35) continue
       const k = 1 - exp(-5 * impact)
       const size = (0.5 + 2.2 * k) * r
