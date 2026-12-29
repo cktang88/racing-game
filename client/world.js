@@ -143,7 +143,8 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
   }
   const game = new T.Group()
   scene.add(game)
-  const particles = tireEffects(scene)
+  const handheld = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600
+  const particles = tireEffects(scene, software || handheld)
   const projectSun = carSun(scene, sun, skyLight)
   let parked
 
@@ -161,7 +162,6 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
     approach.prepare()
     for (const full of [false, true]) for (const c of RIVALS) queue(c.model, c.chassis === 'trike', full)
   }
-  const handheld = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600
   const budget = frameBudget(software, handheld)
   let quality = 'auto',
     chaseView = 'chase',

@@ -7,9 +7,10 @@ import { looseSurface, tyrePlumes } from './tyre-plume.js'
 import { uploadPrefix } from './wet-buffer.js'
 import { gravel } from './gravel.js'
 import { rearRubber, skidMarks } from './impact-skids.js'
+import { tyreRuts } from './tyre-ruts.js'
 
 // Fixed pools handle all eight cars, with no per-particle draws.
-export function tireEffects(scene) {
+export function tireEffects(scene, compact = false) {
   const stamp = texture(64, 64, c => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 31)
     g.addColorStop(0, 'white')
@@ -125,6 +126,7 @@ export function tireEffects(scene) {
     mist = emitter(false, 90)
   const contacts = impactParticles(scene, flashes, mist)
   const marks = skidMarks(scene)
+  const ruts = tyreRuts(scene, compact)
   const shadows = flightShadows(scene)
   const hitCars = new Set()
   const point = new T.Vector3(),
@@ -135,6 +137,7 @@ export function tireEffects(scene) {
     contacts.tick(c, model, dt, calm)
     const loose = looseSurface(c)
     if (!loose && c.track !== 'nami') marks.tick(c, model)
+    ruts.tick(c, model, dt)
     if (c.air) shadows.tick(c)
     if (!(c.hit > 0)) hitCars.delete(c.id)
     else if (!hitCars.has(c.id)) {
@@ -185,6 +188,7 @@ export function tireEffects(scene) {
       debris.reset()
       plumes.reset()
       marks.reset()
+      ruts.reset()
       shadows.reset()
       hitCars.clear()
       flashes.reset()
@@ -195,6 +199,7 @@ export function tireEffects(scene) {
       debris.render(dt)
       plumes.render(dt, camera)
       marks.render(dt)
+      ruts.render(dt, camera)
       shadows.render()
       flashes.draw(dt, camera)
       mist.draw(dt, camera)
