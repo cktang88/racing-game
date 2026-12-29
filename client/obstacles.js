@@ -1,3 +1,4 @@
+import { hayCart } from './hay-cart.js'
 import { gateLane } from '../shared/course.js'
 import * as T from 'three'
 import { buildModels } from './obstacle-models.js'
@@ -277,6 +278,11 @@ export function makeProps(group, track, obstacles) {
     const shade = (shadows[prop.type] ||= makeOcclusion(prop.type))
     const slot = place(prop, track, models, surfaces.material, plane, shade)
     if (prop.period) {
+      if (prop.wagon) {
+        slot.cart = hayCart()
+        slot.root.add(slot.cart)
+        slot.shadow.scale.z = 2.32
+      }
       const start = track.sample(prop.s)
       const guide = new T.Group()
       guide.position.set(start.x, start.y + 0.05, start.z)
@@ -314,7 +320,9 @@ export function makeProps(group, track, obstacles) {
       const slot = slots[i],
         p = obstacles[i]
       if (slot.guide && slot.age < 0) {
-        const q = track.sample(p.s, time == null ? p.x : gateLane(p, time))
+        const x = time == null ? p.x : gateLane(p, time)
+        slot.cart?.roll(x)
+        const q = track.sample(p.s, x)
         slot.root.position.set(q.x, q.y + 0.012, q.z)
         slot.root.updateMatrix()
       }
@@ -343,6 +351,10 @@ export function makeProps(group, track, obstacles) {
       if (!visible) continue
       if (slot.age < 0) slot.shadow.visible = d < 48 * 48
       const detail = d < 36 * 36 || slot.age >= 0
+      if (slot.cart) {
+        slot.cart.visible = slot.age < 0
+        slot.main.visible = false
+      }
       slot.main.geometry = detail ? slot.model.near : slot.model.far
       slot.main.castShadow = d < 22 * 22
       if (slot.age >= 0 && slot.parts.length) clearLens(slot, lens, boom, point)
@@ -364,6 +376,7 @@ export function makeProps(group, track, obstacles) {
     for (const slot of slots) {
       for (const part of slot.parts) part.faded?.dispose()
       slot.guide?.removeFromParent()
+      slot.cart?.dispose()
       slot.root.removeFromParent()
     }
     for (const m of Object.values(models)) {

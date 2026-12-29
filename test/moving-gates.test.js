@@ -5,7 +5,7 @@ import { moveGates } from '../shared/course.js'
 import { raceFilm } from '../client/race-film.js'
 import { TRACKS } from '../shared/track.js'
 
-for (const id of ['nami', 'delta']) {
+for (const id of ['nami', 'delta', 'vale']) {
   test(id + ' gates leave an open lane, break on contact and rewind with the film', () => {
     const race = createRace([{ id: 'a' }], id, 'tour', 0, false)
     const gates = race.obstacles.filter(p => p.period)

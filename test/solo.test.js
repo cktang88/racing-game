@@ -88,7 +88,7 @@ test('changing circuits, pausing and releasing the controls never advance a cup 
   const start = load()
   start.choose('tour')
   let cup = start.replace('caldera')
-  assert.deepEqual(cup.order, ['caldera', 'nami', 'spire', 'delta', 'lido'])
+  assert.deepEqual(cup.order, ['caldera', 'nami', 'spire', 'delta', 'vale', 'lido'])
   for (let i = 0; i < cup.order.length; i++) {
     const profile = load()
     const session = soloRace(driver, profile.level, cup)

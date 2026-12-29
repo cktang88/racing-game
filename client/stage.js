@@ -1,3 +1,4 @@
+import { addValeSteps } from './vale.js'
 import { addSpireSteps } from './spire.js'
 import { addDelta } from './delta.js'
 import { courseKit } from './course-kit.js'
@@ -95,7 +96,7 @@ export function createStage(scene, skyLight, sun, software) {
       const owner = group
       waiting = true
       scene.environment = null
-      readProbe(courseKit(track.id))
+      readProbe(track.id === 'spire' ? 'lido' : courseKit(track.id))
         .then(probe => {
           if (group !== owner) {
             probe.dispose()
@@ -118,6 +119,7 @@ export function createStage(scene, skyLight, sun, software) {
     yield
     if (track.id === 'delta') animate = addDelta(group, track, software)
     else if (track.id === 'spire') animate = yield* addSpireSteps(group, track, software)
+    else if (track.id === 'vale') animate = yield* addValeSteps(group, track, software)
     else animate = yield* night
       ? addNamiSteps(group, track, reflections.source)
       : (desert ? addCalderaSteps : addScenerySteps)(group, track, software)
@@ -153,7 +155,7 @@ export function createStage(scene, skyLight, sun, software) {
     }
     sun.userData.shafts = night ? 0.05 : 1
     if (night) direction.set(-32, 42, -28)
-    else if (desert) direction.fromArray(CALDERA_SUN)
+    else if (desert && track.id !== 'spire') direction.fromArray(CALDERA_SUN)
     else direction.fromArray(LIDO_SUN)
   }
   function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {

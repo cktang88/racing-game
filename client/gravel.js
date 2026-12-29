@@ -5,6 +5,7 @@ const colours = {
   caldera: [0xcf713f, 0xa65831, 0xe89a5d, 0xd8aa73]
 }
 colours.spire = colours.caldera
+colours.vale = colours.lido
 colours.delta = colours.lido
 const cap = 152
 // Fragments inherit the car's path along the grade and bounce once before

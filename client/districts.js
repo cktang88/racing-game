@@ -2,6 +2,12 @@
 // way between expansion joints. The renderer and tyre mixer use the same
 // boundaries, including where the last straight wraps around the grid.
 const streets = {
+  vale: [
+    [0, 'grid'], [154, 'town'], [460, 'quay'], [615, 'regatta'], [870, 'cliff'],
+    [1020, 'quay'], [1210, 'town'], [1410, 'cliff'], [1580, 'regatta'], [1810, 'cliff'],
+    [2020, 'regatta'], [2270, 'quay'], [2370, 'regatta'], [2680, 'cliff'], [2960, 'regatta'],
+    [3160, 'town'], [3320, 'quay'], [3630, 'cliff'], [3780, 'town'], [3975, 'grid']
+  ],
   spire: [
     [0, 'grid'], [198, 'ridge'], [484, 'salt'], [704, 'ridge'], [1170, 'trestle'],
     [1340, 'ridge'], [1650, 'wash'], [1850, 'trestle'], [2250, 'ridge'], [2420, 'works'],
@@ -10,7 +16,7 @@ const streets = {
   delta: [
     [0, 'grid'], [218, 'quay'], [542, 'cliff'], [810, 'regatta'], [1280, 'town'],
     [1460, 'cliff'], [1790, 'cliff'], [2220, 'regatta'], [2460, 'quay'], [2700, 'cliff'],
-    [3010, 'regatta'], [3340, 'town'], [3860, 'regatta'], [4240, 'cliff'], [4500, 'quay'],
+    [3010, 'regatta'], [3340, 'cliff'], [3860, 'regatta'], [4240, 'cliff'], [4500, 'quay'],
     [4710, 'cliff'], [4920, 'quay'], [5220, 'regatta'], [5410, 'grid']
   ],
   lido: [
@@ -69,6 +75,7 @@ const streets = {
   ]
 }
 const branches = {
+  vale: ['tide', 'pontoon', 'town'],
   spire: ['wash', 'highline', 'trestle'],
   delta: ['cliff', 'pontoon', 'tide'],
   lido: ['tide', 'pontoon', 'town'],

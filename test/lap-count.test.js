@@ -6,7 +6,7 @@ import { lapsFor } from '../shared/tuning.js'
 import { readRecords } from '../client/records.js'
 import { crossingNumber } from '../client/timing-board.js'
 
-const counts = { lido: 4, caldera: 4, nami: 4, spire: 3, delta: 2 }
+const counts = { lido: 4, caldera: 4, nami: 4, spire: 3, delta: 2, vale: 3 }
 test('lap count follows the circuit in both the room and the renderer', () => {
   for (const [id, laps] of Object.entries(counts)) {
     assert.equal(lapsFor(id), laps)

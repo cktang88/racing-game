@@ -378,7 +378,7 @@ body:not([data-motion='reduced']) .circuits button:hover .destination:before {
   }
 }
 
-/* Keep the two endurance routes together below the original three. */
+/* Group the three longer circuits below the original three. */
 dialog[data-screen='circuits'] {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -390,9 +390,7 @@ dialog[data-screen='circuits'] {
   .circuits button {
     grid-column: span 2;
   }
-  .circuits button:nth-child(n + 4) {
-    grid-column: span 3;
-  }
+
   .circuits .destination {
     height: clamp(7em, 15vh, 11em);
   }

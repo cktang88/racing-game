@@ -3,6 +3,7 @@ import { aimBay, carOutline } from './bay-camera.js'
 // Local frame at three distinct landmarks. Use the same station for the
 // reflection probe so polished paint picks up the right surroundings.
 export const paddockSpots = {
+  vale: { s: 985, lane: 0, height: 1.42, yaw: -0.76 },
   spire: { s: 1270, lane: 0, height: 1.4, yaw: -0.81 },
   delta: { s: 1850, lane: 0, height: 1.4, yaw: 0.89 },
   lido: { s: 626, lane: 0, height: 1.41, yaw: -0.77 },

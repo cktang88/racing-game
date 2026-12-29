@@ -37,7 +37,7 @@ export function soloMenu(track, level, saved, honours) {
     <div class="events">
     ${action('sprint', 'Single race', 'race', true)}
     ${action('series', saved ? 'New world series' : 'World series', 'cup')}
-    <p class="cup-note">Score the most points across five circuits.</p>
+    <p class="cup-note">Score the most points across six circuits.</p>
     ${
       saved
         ? `<button class="resume-series" data-act="continue">

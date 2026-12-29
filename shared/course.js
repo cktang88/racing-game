@@ -1,3 +1,4 @@
+import { valePickups, valeProps } from './vale.js'
 import { spirePickups, spireProps } from './spire.js'
 import { deltaPickups, deltaProps } from './delta.js'
 // Shared layout for the renderer, driver prediction, AI and the authority.
@@ -8,7 +9,7 @@ import { inCooldown } from './cooldowns.js'
 // Each approach offers three visible choices before a racing decision.
 // Keep rows clear of landings and the narrow part of either fork.
 export const pickupRows = {
-  spire: spirePickups, delta: deltaPickups,
+  vale: valePickups, spire: spirePickups, delta: deltaPickups,
   lido: [108, 439, 787, 1037, 1336, 1710, 2168, 2596],
   caldera: [94, 476, 859, 1258, 1687, 1923, 2306, 2669],
   nami: [55, 274, 650, 996, 1272, 1844, 2112, 2650]
@@ -16,7 +17,7 @@ export const pickupRows = {
 
 const sizes = { cone: [0.35, 0.84], barrel: [0.53, 1.1], tire: [1.12, 1.45], break: [1.21, 1.1] }
 const props = {
-  spire: spireProps, delta: deltaProps,
+  vale: valeProps, spire: spireProps, delta: deltaProps,
   lido: [
     ['cone', 146, -7.45],
     ['cone', 151, -6.7],
@@ -119,6 +120,7 @@ const props = {
 // Retractable work gates. Local race time, including after a replay seek,
 // determines their position. Even fully extended one half stays open.
 const gates = {
+  vale: [[2580, 1, 7.8], [3870, -1, 6.8]],
   nami: [[2280, -1, 5.8]],
   delta: [[2010, 1, 7.2], [4970, -1, 6.4]]
 }
@@ -139,7 +141,7 @@ export function makeObstacles(track) {
   })
   for (const [s, side, period] of gates[track.id] || []) {
     const [radius, height] = sizes.break
-    obstacles.push({ id: obstacles.length, type: 'break', s, x: side * 7.3, route: 0, radius, height, cooldown: 0, side, period })
+    obstacles.push({ id: obstacles.length, type: 'break', s, x: side * 7.3, route: 0, radius, height: track.id === 'vale' ? 1.65 : height, wagon: track.id === 'vale', cooldown: 0, side, period })
   }
   return obstacles
 }

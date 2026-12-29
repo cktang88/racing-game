@@ -9,6 +9,7 @@ const soundSpeed = 343
 // Each six-second loop has 200 ms of matching handles either side for
 // codec pre-roll, browser resampling and fractional playback positions.
 const loops = {
+  vale: { start: 6.6, gain: 0.82, bands: [[330, 0.9, 4], [1300, 1, -5]] },
   spire: { start: 0.2, gain: 0.75, bands: [[300, 1, 3], [1700, 1, -8]] },
   delta: { start: 6.6, gain: 0.8, bands: [[190, 0.85, 4], [900, 1.2, -7]] },
   lido: {
@@ -84,6 +85,18 @@ export function passSound(p, track, t, car, ear) {
     pitch = 0.68 + 0.44 * throttle
     radius = 38
     reach = 112
+  } else if (track.id === 'vale') {
+    const station = track.local(car.s) < 3200 ? 2580 : 3870
+    if (abs(track.gap(car.s - station)) > 86) return false
+    const cart = track.sample(station, station === 2580 ? 4 : -4)
+    p.x = cart.x
+    p.y = cart.y + 1
+    p.z = cart.z
+    p.vx = p.vy = p.vz = 0
+    radius = 20
+    reach = 83
+    gain = 0.42 + 0.08 * sin(13 * t)
+    pitch = 0.71
   } else if (track.id === 'spire' || track.id === 'delta') {
     // Wind in the tower stays and the slow three-bladed turbine pulse.
     const alpine = track.id === 'spire'

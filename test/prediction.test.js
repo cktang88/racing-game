@@ -198,7 +198,7 @@ test('a forecast clears each prop once, without mutating it or leaking a clear a
     )
     race.cars.length = 2
     const [me, other] = race.cars
-    const cone = race.obstacles.find(o => o.route === 0 && o.type === 'cone')
+    const cone = race.obstacles.find(o => o.route === 0 && ['cone', 'barrel'].includes(o.type))
     Object.assign(me, { s: cone.s - 2.4, x: cone.x, v: 56 })
     Object.assign(other, { s: cone.s - 8.7, x: cone.x, v: 56 })
     const shadow = structuredClone(race)

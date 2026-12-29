@@ -10,7 +10,7 @@ import { signs } from './signs.js'
 import { buildDeck, roadFeatures } from './road-furniture.js'
 
 function horizon(scene, track) {
-  const id = courseKit(track.id)
+  const id = track.id === 'spire' ? 'lido' : courseKit(track.id)
   const night = id === 'nami',
     desert = id === 'caldera'
   const coast = id === 'lido'
@@ -36,7 +36,7 @@ function horizon(scene, track) {
       uniforms: {
         pano: { value: pano },
         time,
-        sea: { value: desert ? 0 : 1 },
+        sea: { value: desert || track.id === 'spire' || track.id === 'vale' ? 0 : 1 },
         offset: { value: lens.offset },
         elevation: { value: lens.elevation },
         azimuth: { value: lens.azimuth },
@@ -106,6 +106,7 @@ function horizon(scene, track) {
   )
   if (track.id === 'spire') scene.fog = new T.FogExp2('#bad5eb', 0.00176)
   if (track.id === 'delta') scene.fog = new T.FogExp2('#edc59f', 0.00217)
+  if (track.id === 'vale') scene.fog = new T.FogExp2('#e3c698', 0.00268)
   return time
 }
 

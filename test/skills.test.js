@@ -41,7 +41,7 @@ for (const track of Object.values(TRACKS)) {
   test(track.name + ' offers six weapons in evenly stocked rows, clear of the split roads', () => {
     const race = grid(['pack'], track.id)
     assert.equal(RACE_ITEMS.length, 6)
-    const count = track.id === 'delta' ? 16 : track.id === 'spire' ? 10 : 8
+    const count = track.id === 'delta' ? 16 : ['spire', 'vale'].includes(track.id) ? 10 : 8
     assert.equal(race.pickups.length, count * 3)
     assert.deepEqual(new Set(race.pickups.map(p => p.type)), new Set(RACE_ITEMS))
     const rows = [...new Set(race.pickups.map(p => p.s))]

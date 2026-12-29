@@ -26,8 +26,8 @@ try {
     executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
   })
-  for (const id of targets.length ? targets : ['lido', 'nami', 'caldera', 'spire', 'delta']) {
-    assert.ok(['lido', 'nami', 'caldera', 'spire', 'delta'].includes(id))
+  for (const id of targets.length ? targets : ['lido', 'nami', 'caldera', 'spire', 'delta', 'vale']) {
+    assert.ok(['lido', 'nami', 'caldera', 'spire', 'delta', 'vale'].includes(id))
     const page = await browser.newPage()
     const errors = []
     page.on('pageerror', e => errors.push(e.message))

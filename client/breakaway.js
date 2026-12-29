@@ -3,7 +3,7 @@ import { RACE_LIMIT } from '../shared/tuning.js'
 // Main-road timing lines, clear of forks. Each comparison covers the
 // same section on consecutive laps, even if the driver changed routes.
 const lines = {
-  spire: [1430, 2810], delta: [1840, 3680],
+  vale: [1370, 2690], spire: [1430, 2810], delta: [1840, 3680],
   lido: [930, 1680],
   caldera: [860, 1665],
   nami: [795, 1970]

@@ -37,6 +37,17 @@ function materials(group, software) {
 }
 
 function piers(b, track) {
+  // Continuous side girders tie the turbine crossing to its concrete pier caps.
+  for (let s = 3240; s < 4200; s += 6) {
+    if (track.branch(s) || track.branch(s + 6)) continue
+    for (const side of [-1, 1]) {
+      const edge = (ds, y) => at(track, s + ds, side * 8.8, y)
+      b.face([edge(0, -2.9), edge(6, -2.9), edge(6, -0.4), edge(0, -0.4)], steel)
+      b.beam(edge(0, -2.8), edge(6, -2.8), 0.19, 0.19, ivory, 4)
+      b.beam(edge(0, -2.8), edge(0, -0.45), 0.16, 0.16, zinc, 4)
+      if (s % 24 === 0) b.beam(edge(0, -2.8), edge(6, -0.45), 0.16, 0.16, signal, 4)
+    }
+  }
   for (let s = 8; s < track.length; s += 37) {
     // Opening straight runs directly below the stay bridge.
     if (s > 2042 && s < 2132) continue

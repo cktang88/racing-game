@@ -1,3 +1,4 @@
+import { vale } from './vale.js'
 import { spire } from './spire.js'
 import { delta } from './delta.js'
 const lido = [
@@ -299,5 +300,6 @@ export const circuits = {
     ]
   },
   spire,
-  delta
+  delta,
+  vale
 }

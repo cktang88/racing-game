@@ -67,7 +67,7 @@ export const LANES = [-5.25, 0, 5.25]
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 export function makePickups(track) {
   const pickups = []
-  const offset = { lido: 0, caldera: 2, nami: 3, spire: 1, delta: 4 }[track.id]
+  const offset = { lido: 0, caldera: 2, nami: 3, spire: 1, delta: 4, vale: 5 }[track.id]
   for (const [row, s] of pickupRows[track.id].entries()) {
     LANES.forEach((x, lane) => {
       const type = choices[(row + offset) % choices.length][(lane + offset) % 3]

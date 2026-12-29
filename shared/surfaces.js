@@ -1,3 +1,4 @@
+import { valeShoulders } from './vale.js'
 import { spireShoulders } from './spire.js'
 import { deltaShoulders } from './delta.js'
 import { HALF_WIDTH } from './track.js'
@@ -11,7 +12,7 @@ export const LOOSE = { half: 2.5, span: 9 }
 export function gridSlots(track) {
   // On longer straights the front row starts closer to its preferred lanes, leaving
   // room for a launch through the centre from the middle row.
-  const staggered = ['nami', 'spire', 'delta'].includes(track.id)
+  const staggered = ['nami', 'spire', 'delta', 'vale'].includes(track.id)
   return [
     [0, 12],
     [-5, 12],
@@ -28,7 +29,7 @@ export function gridSlots(track) {
 // Widths at one quarter, halfway and three quarters along each bank.
 // The ends meet the wall. Keep the passing lanes clear at pickup rows.
 export const shoulders = {
-  spire: spireShoulders, delta: deltaShoulders,
+  vale: valeShoulders, spire: spireShoulders, delta: deltaShoulders,
   lido: [
     [498, 554, 1, 3.7, 6.3, 2.6], [673, 765, -1, 6.7, 4.8, 5.6],
     [1290, 1358, 1, 5.8, 3.5, 2.3], [1692, 1742, 1, 2.1, 3.6, 5.1],
