@@ -171,18 +171,27 @@ export function coastSteer(x) {
   return -Math.sign(x) * Math.max(0, Math.abs(x) - 3.8) * 0.18
 }
 
-// Use the unwrapped gap to the next competitor, never the leader or a
-// lapped car. Freeze distances before moving anyone to avoid grid-order bias.
+function gapWeight(distance, full) {
+  const t = clamp((distance - 12) / (full - 12), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+// Sample unwrapped race progress before moving anyone. A finished leader's
+// camera run-out must never increase the gap for the remaining drivers.
 export function recoveryFactors(cars, factors) {
+  const leader = cars.find(c => c.rank === 1)
+  const front = leader?.finish != null ? trackFor(leader.track).length * LAPS : leader?.s
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i]
     factors[i] = 0
     if (car.bot || car.finish != null || car.rank <= 1 || car.s < 80 || cars.length < 2) continue
     let ahead
     for (const other of cars) if (other.rank === car.rank - 1) ahead = other
-    if (!ahead || ahead.finish != null) continue
-    const gap = clamp((ahead.s - car.s - 12) / 128, 0, 1)
-    factors[i] = ((car.rank - 1) / (cars.length - 1)) * gap * gap * (3 - 2 * gap)
+    if (!leader || !ahead || ahead.finish != null) continue
+    // A close fight at the back should not strand both drivers.
+    const field = gapWeight(front - car.s, 350)
+    const local = gapWeight(ahead.s - car.s, 140)
+    factors[i] = ((car.rank - 1) / (cars.length - 1)) * (0.7 * field + 0.3 * local)
   }
   return factors
 }

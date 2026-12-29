@@ -231,16 +231,17 @@ test('parked players stay still through every grid launch with no controls', () 
   }
 })
 
-test('recovery scales with rank and next-car gap and never drives an idle car', () => {
-  const cars = Array.from({ length: 8 }, (_, i) => ({ ...bench(), rank: i + 1, s: 2000 - 150 * i }))
+test('recovery scales with rank and blended gap and never drives an idle car', () => {
+  const cars = Array.from({ length: 8 }, (_, i) => ({ ...bench(), rank: i + 1, s: 3500 - 400 * i }))
   const factors = recoveryFactors(cars, [])
   assert.equal(factors[0], 0)
   assert.equal(factors[7], 1)
   for (let i = 1; i < 8; i++) assert.ok(factors[i] > factors[i - 1])
   const last = cars[7]
-  for (const [gap, expected] of [[12, 0], [76, 0.5], [140, 1]]) {
-    last.s = cars[6].s - gap
-    assert.equal(recoveryFactors(cars, factors)[7], expected)
+  const duel = [cars[0], { ...last, rank: 2 }]
+  for (const [gap, expected] of [[12, 0], [181, 0.65], [350, 1]]) {
+    duel[1].s = duel[0].s - gap
+    assert.ok(Math.abs(recoveryFactors(duel, [])[1] - expected) < 1e-10)
   }
   last.bot = true
   assert.equal(recoveryFactors(cars, factors)[7], 0)
@@ -304,4 +305,18 @@ test('line assistance eases an overshoot and helps a wide turn without touching 
       }
     }
   }
+})
+
+test('two drivers five metres apart can both chase a distant leader', () => {
+  const leader = { ...bench(), rank: 1, s: 1500 }
+  const second = { ...bench(), rank: 2, s: 1005 }
+  const third = { ...bench(), rank: 3, s: 1000 }
+  const grid = [third, leader, second]
+  assert.deepEqual(recoveryFactors(grid, []), [0.7, 0, 0.5])
+  leader.s = 1200
+  const [far] = recoveryFactors(grid, [])
+  const gap = (200 - 12) / 338
+  assert.equal(far, 0.7 * (gap * gap * (3 - 2 * gap)))
+  leader.s = 1012
+  assert.deepEqual(recoveryFactors(grid, []), [0, 0, 0])
 })

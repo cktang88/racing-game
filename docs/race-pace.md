@@ -6,13 +6,13 @@ Run `node scripts/skill-check.mjs` for 360 five-lap head-to-head simulations. Us
 
 | Opponent | Skilled wins with help enabled | Median lead | Skilled wins with help disabled | Median lead |
 | --- | ---: | ---: | ---: | ---: |
-| Error-prone | 60/60 | 13.68 s | 60/60 | 33.18 s |
-| Novice | 60/60 | 13.10 s | 60/60 | 30.35 s |
-| Competent keyboard | 39/60 | 0.35 s | 47/60 | 1.39 s |
+| Error-prone | 60/60 | 16.21 s | 60/60 | 33.18 s |
+| Novice | 60/60 | 12.67 s | 60/60 | 30.35 s |
+| Competent keyboard | 41/60 | 0.70 s | 47/60 | 1.39 s |
 
 The skilled script uses analog steering, aims for ramps and pads, and avoids obstacles. The weaker scripts react slowly and introduce steering errors. The keyboard script uses quicker digital steering, drift and boost. The median lead is the opponent’s finish time minus the skilled driver’s, including losses.
 
-Against the competent keyboard driver, the skilled script won 16/20 on Lido, 11/20 on Caldera and 12/20 on Nami with assistance enabled. With the previous fixed increase in turning strength, it won 46/60 overall. These are scripted comparisons with limited seeds, not estimates of human win rates.
+Against the competent keyboard driver, the skilled script won 19/20 on Lido, 8/20 on Caldera and 14/20 on Nami with assistance enabled. With the previous next-car-only gap, it won 39/60 overall. In a duel the leader is also the next car, so this comparison measures the revised distance scaling. The three-car regression in test/pace.test.js checks the split between the two gaps. These are scripted comparisons with limited seeds, not estimates of human win rates.
 
 ## Historical benchmark before manual driving
 
