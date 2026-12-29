@@ -6,9 +6,9 @@ const { cos, sin, PI, hypot, atan2, ceil } = Math
 const stone = 0xe6d5bc,
   chalk = 0xffe7bd,
   sandstone = 0xcfac83,
-  dark = 0x322231
+  dark = 0x504339
 const iron = 0x362e32,
-  oak = 0x653e2a,
+  oak = 0x845334,
   brass = 0xffb841,
   red = 0xcb1432
 
@@ -47,13 +47,17 @@ function tower(b, pos, radius, h, type, software) {
           const stain = sin(a * 7 + seed) * sin(a * 5 + y * 0.14) + 0.35 * cos(13 * a - seed)
           const seep = Math.min(1, Math.max(0, stain + 0.13))
           const underSill = Math.exp(-Math.abs(y - h + 3.95) * 0.89)
-          const wash = 0.96 - 0.33 * seep - underSill * (0.18 + seep * 0.22)
+          const damp = Math.max(0, 1 - y / 5)
+          const wash = Math.max(
+            0.19,
+            0.96 - 0.36 * seep - underSill * (0.18 + seep * 0.22) - Math.min(0.41, damp * 0.38)
+          )
           return [
             ...f(sin(a) * r, y, cos(a) * r),
             (i * Math.round(radius * 1.34)) / n + (seed % 1),
             y * 0.216,
             q * wash,
-            finish !== 'ashlar' ? paint : y < 1 ? 0x968567 : seep > 0.77 ? 0xbab09a : paint
+            finish !== 'ashlar' ? paint : y < 1 ? 0x868360 : seep > 0.77 ? 0xb4ae91 : paint
           ]
         })
       ),
@@ -78,6 +82,7 @@ function tower(b, pos, radius, h, type, software) {
             [9.75, r, 0.57],
             [10.12, r + 0.06, 0.63],
             [10.19, r, 0.88],
+            [11.42, r, 0.7],
             [13.4, r, 0.93],
             [18.4, r, 0.84],
             [21.5, r, 0.75]
@@ -97,6 +102,26 @@ function tower(b, pos, radius, h, type, software) {
     ],
     chalk
   )
+  if (hero && h > 20) {
+    shell(
+      [
+        [9.48, r, 0.46],
+        [9.71, r + 0.16, 0.63],
+        [9.91, r + 0.24, 1],
+        [10.08, r, 0.88]
+      ],
+      sandstone
+    )
+    shell(
+      [
+        [h - 6.24, r, 0.41],
+        [h - 6.07, r + 0.18, 0.62],
+        [h - 5.91, r + 0.19, 1],
+        [h - 5.77, r, 0.8]
+      ],
+      chalk
+    )
+  }
   const timber = type === 'hoarding'
   const eave = r + (timber ? 1.45 : 0.54)
   shell(
@@ -130,7 +155,18 @@ function tower(b, pos, radius, h, type, software) {
           [w, -0.65]
         ].map(([x, t]) => [...front(eave + depth, h - 1.8 + t * y, x), x, t, light])
       const throat = opening(0.19, 0.93, -0.11, 0.75)
-      b.face(throat, 0x3f4248, 'trim', null, 0.29, 0.66)
+      const lamp = cos(seed + a * 5) > 0.41
+      b.face(throat, lamp ? 0xffb25b : 0x92b1be, 'glass', null, 0.34, 0.84)
+      b.beam(
+        front(eave - 0.038, h - 1.73, -0.19),
+        front(eave - 0.038, h - 1.73, 0.19),
+        0.027,
+        0.027,
+        iron,
+        4,
+        'trim',
+        113
+      )
       b.beam(front(eave - 0.07, h - 2.34), front(eave - 0.07, h - 1.26), 0.026, 0.026, iron, 4, 'trim', 105)
       b.sheet(
         [
@@ -170,7 +206,11 @@ function tower(b, pos, radius, h, type, software) {
       b.beam(front(r - 0.1, h - 5.6), front(eave - 0.12, h - 3.57), 0.18, 0.18, oak)
     } else {
       if (!hero) b.box(front(eave - 0.15, h - 2.58), 0.8, 0.14, 0.29, sandstone, yaw)
-      b.box(front(r + 0.13, h - 4.16), 0.48, 0.98, 0.48, sandstone, yaw)
+      b.box(front(r + 0.13, h - 4.16), 0.48, 0.98, 0.48, sandstone, yaw, 'ashlar')
+      if (hero) {
+        b.box(front(r + 0.23, h - 4.51), 0.61, 0.21, 0.47, 0x9a8770, yaw, 'ashlar', 122)
+        b.box(front(r + 0.31, h - 3.93), 0.7, 0.28, 0.48, chalk, yaw, 'ashlar', 122)
+      }
     }
     for (let y = 8 + 2.2 * (i % 2); y < h - 6; y += 7) {
       if (hero) {
@@ -335,7 +375,10 @@ function portal(b, track, station, secondary, software) {
     block(x, h + 1.89, 4.6, 1.62, 0.17, 1.36, chalk)
     block(x, h - 0.34, 5.14, 0.85, 0.66, 0.85, sandstone)
     block(x, h - 0.76, 5.08, 0.57, 0.26, 0.54, chalk)
-    if (Math.abs(i) >= 2) block(x, h - 1.28, 5.01, 0.24, 1.68, 0.14, dark, 'trim')
+    if (Math.abs(i) >= 2) {
+      block(x, h - 1.41, 5.01, 0.27, 1.53, 0.21, dark, 'trim')
+      block(x, h - 2.19, 5.12, 0.65, 0.18, 0.46, sandstone)
+    }
   }
   for (const side of [-1, 1]) {
     const x = side * 19.8
@@ -384,14 +427,30 @@ function curtain(b, a, c, h, software, step = 3.6) {
   const f = frame(a, yaw)
   const p = (t, y, d) => f(w * t, (c[1] - a[1]) * t + y, d)
   const n = ceil(w / step)
+  // Weathering follows the exposed joints beneath crenellations.
+  // Hold a continuous stone chart over the batter, coping and drip lines.
   for (const d of [-1.24, 1.24]) {
+    const wall = (y, shade, rain) =>
+      Array.from({ length: 4 * n + 1 }, (_, i) => {
+        const t = i / (4 * n)
+        const damp = (i % 4 === 0 ? 0.81 : 0.15) * (0.71 + 0.27 * cos(a[0] + c[2] + i * 2.33))
+        return [
+          ...p(t, y, d),
+          t * w * 0.23,
+          y * 0.23,
+          shade * (1 - rain * damp),
+          y < 0.81 ? 0xa79e76 : damp > 0.55 && rain > 0.3 ? 0xb1a281 : stone
+        ]
+      })
     b.sheet(
       [
-        [-62, 0.38],
-        [0, 0.39],
-        [h * 0.56, 0.82],
-        [h, 0.62]
-      ].map(([y, shade]) => [0, 1].map(t => [...p(t, y, d), t * w * 0.23, y * 0.23, shade])),
+        wall(-47, 0.35, 0),
+        wall(0, 0.44, 0.5),
+        wall(h * 0.32, 0.77, 0.31),
+        wall(h * 0.63, 0.9, 0.24),
+        wall(h * 0.85, 0.93, 0.58),
+        wall(h, 0.47, 0.88)
+      ],
       stone,
       'ashlar'
     )

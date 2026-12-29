@@ -7,10 +7,10 @@ import { nursery } from './lido-plants.js'
 import { courseTextures } from './textures.js'
 
 const { sin, cos, PI } = Math
-const timber = 0x502c21,
-  oak = 0x93512f,
+const timber = 0x76462c,
+  oak = 0xb17442,
   iron = 0x332025,
-  shadow = 0x201923,
+  shadow = 0x433333,
   ivory = 0xffefca
 const dye = [0x803830, 0x2e6365, 0xe59825, 0x666a35, 0x354c70]
 
@@ -19,7 +19,9 @@ const dye = [0x803830, 0x2e6365, 0xe59825, 0x666a35, 0x354c70]
 export function villageBatch(group, software) {
   const loader = courseTextures(group)
   const map = (name, color = true) => {
-    const t = loader.load((name.startsWith('limestone') ? '/vale/' : '/lido/') + name + '.webp')
+    const t = loader.load(
+      (/^(limestone|vitrail|quarries|caustic)/.test(name) ? '/vale/' : '/lido/') + name + '.webp'
+    )
     if (color) t.colorSpace = T.SRGBColorSpace
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = 4
@@ -38,35 +40,59 @@ export function villageBatch(group, software) {
       roughness: 0.93
     })
   }
+  const vitrail = map('vitrail')
   const leaves = group.getObjectByName('Bellfort · oak groves')?.material.map || map('groves')
-  return batches(group, {
-    jewel: new T.MeshBasicMaterial(common),
-    leaf: leafEdges(new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.44 })),
-    ashlar: stone('ashlar', 'ashlar-normal'),
-    masonry: stone('wall', 'brick'),
-    glass: new T.MeshStandardMaterial({
-      ...common,
-      metalness: 0.46,
-      roughness: 0.28,
-      envMapIntensity: 0.48
-    }),
-    walls: stone('limestone', 'limestone-normal'),
-    roof: tint('roof'),
-    bark: tint('bark'),
-    canvas: tint(),
-    trim: tint(),
-    surf: { map: { offset: {} } },
-    shade: new T.MeshBasicMaterial({
-      ...common,
-      map: map('canopy', false),
-      color: 0x291d23,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      forceSinglePass: true,
-      transparent: true
-    })
-  })
+  return batches(
+    group,
+    {
+      jewel: new T.MeshBasicMaterial({
+        ...common,
+        map: vitrail,
+        color: new T.Color(2.12, 1.96, 2.24)
+      }),
+      painted: new T.MeshLambertMaterial({ ...common, map: vitrail }),
+      caustic: new T.MeshBasicMaterial({
+        ...common,
+        map: map('caustic'),
+        transparent: true,
+        opacity: 0.43,
+        depthWrite: false,
+        forceSinglePass: true,
+        blending: T.AdditiveBlending,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2
+      }),
+      leaf: leafEdges(new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.44 })),
+      ashlar: stone('ashlar', 'ashlar-normal'),
+      masonry: stone('wall', 'brick'),
+      glass: new T.MeshStandardMaterial({
+        ...common,
+        map: map('quarries'),
+        metalness: 0.29,
+        roughness: 0.23,
+        envMapIntensity: 0.67
+      }),
+      walls: stone('limestone', 'limestone-normal'),
+      roof: tint('roof'),
+      bark: tint('bark'),
+      canvas: tint(),
+      trim: tint(),
+      surf: { map: { offset: {} } },
+      shade: new T.MeshBasicMaterial({
+        ...common,
+        map: map('canopy', false),
+        color: 0x291d23,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        forceSinglePass: true,
+        transparent: true
+      })
+    },
+    undefined,
+    true
+  )
 }
 
 // Local +Z faces the road. Pointed shop openings and paired lights are
@@ -98,16 +124,16 @@ function opening(b, f, x, y, z, r, h, ground, lit, bay) {
     : ground
       ? 0x495059
       : pane > 0.64
-        ? 0x809097
+        ? 0xc5c4bc
         : pane > 0.38
-          ? 0x647683
-          : 0x494b4d
+          ? 0xa4b3bb
+          : 0x7f7566
   b.face(
     [f(x - r, y + lower, z), f(x + r, y + lower, z), ...ring],
     glass,
     'glass',
     null,
-    0.15 + pane * 0.21,
+    0.23 + pane * 0.26,
     0.6 + pane * 0.37
   )
   const lintel = (t, rad, d, light) => [
@@ -395,12 +421,35 @@ function house(b, p, side, random, farm, shop) {
     const endYaw = yaw - (s * PI) / 2
     const end = frame(f(s * (half + 0.16), 0), endYaw)
     b.box(end(0, h + 0.58), 0.51, 0.88, 0.09, shadow, endYaw)
+    b.box(end(0, h + 0.09, 0.12), 0.9, 0.13, 0.29, ivory, endYaw, 'trim', MID)
+    // Rainwashed gables above the eaves. A pair of braces on the upper
+    // timber storeys breaks the silhouette of formerly blank side walls.
+    if (plaster) {
+      for (const q of [-1, 1]) {
+        b.beam(
+          end(q * 0.39, h + 0.14, 0.094),
+          end(q * 3.16, h - 0.26, 0.094),
+          0.1,
+          0.1,
+          timber,
+          4,
+          'trim',
+          MID
+        )
+        b.beam(end(q * 3.44, 4.1, 0.081), end(q * 3.44, h - 0.41, 0.081), 0.16, 0.11, timber, 4, 'trim')
+        if (floors === 2)
+          b.beam(end(0, 7.27, 0.094), end(q * 3.38, h - 0.47, 0.094), 0.127, 0.128, oak, 4, 'trim')
+      }
+    }
     for (const bay of [-1, 1]) {
       const u = bay * 1.96
       if (!farm) {
-        b.box(end(u, 5.52), 1.12, 1.72, 0.11, 0x65707a, endYaw, 'glass', 0, 0.21)
+        b.box(end(u, 5.52), 1.12, 1.72, 0.11, 0xa7b0b3, endYaw, 'glass', 0, 0.21)
         b.box(end(u, 4.62, 0.12), 1.46, 0.18, 0.27, ivory, endYaw)
-        b.box(end(u + 0.84, 5.52, 0.09), 0.55, 1.74, 0.15, shade, endYaw, 'trim', MID)
+        const shutter = u + (u > 0 ? 0.84 : -0.84)
+        b.box(end(shutter, 5.52, 0.09), 0.55, 1.74, 0.15, shade, endYaw, 'trim', MID)
+        for (const h of [4.93, 6.15])
+          b.box(end(shutter, h, 0.19), 0.55, 0.069, 0.07, iron, endYaw, 'trim', MID)
         b.box(end(u, 6.48, 0.06), 1.43, 0.16, 0.2, ivory, endYaw, 'trim', MID)
         b.box(end(u, 5.52, 0.08), 0.064, 1.72, 0.1, timber, endYaw, 'trim', MID)
         b.box(end(u, 5.88, 0.08), 1.12, 0.065, 0.1, timber, endYaw, 'trim', MID)
@@ -457,7 +506,7 @@ function house(b, p, side, random, farm, shop) {
       if (plaster) {
         b.box(f(x - w / 6 + 0.06, y + 1, z), 0.16, 3.25, 0.15, timber, yaw)
         b.beam(f(x - w / 6 + 0.06, y - 0.45, z), f(x - 0.69, y + 0.95, z), 0.095, 0.095, timber, 4)
-        b.box(f(x, y + 0.96, z), 1.35, 1.94, 0.08, 0x768994, yaw, 'glass', 0, 0.24)
+        b.box(f(x, y + 0.96, z), 1.35, 1.94, 0.08, 0x9daebb, yaw, 'glass', 0, 0.24)
         for (const dy of [0.66, 1.28])
           b.box(f(x, y + dy, z + 0.06), 1.37, 0.05, 0.06, timber, yaw, 'trim', MID)
         const reveal = 0.7 + 0.19 * Math.sin(x * 4 + y + yaw * 5)
