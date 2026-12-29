@@ -8,20 +8,20 @@ Full assistance remains available on clear straights. The preview never presses 
 
 ## One lap at maximum assistance
 
-[Individual results](delta-results/novice-laps.csv) cover five cars, five deterministic novice inputs per car and all six circuits. The driver adjusts inputs to the current state. Each test pins the assistance factor for one lap with no traffic, roadside props or weapons. Pads, drift rules, rails, ramps and shoulders stay live. The fixed version uses the previous speed multiplier. The preview version includes the final Delta corner adjustment.
+[Individual results](delta-results/novice-laps.csv) cover five cars, five deterministic novice inputs per car and all six circuits. The driver adjusts inputs to the current state. Each test pins the assistance factor for one lap with no traffic, roadside props or weapons. Pads, drift rules, rails, ramps and shoulders stay live. The fixed version uses the previous speed multiplier. Both versions use the same current courses, launch times and collision penalties.
 
 | Version | Mean lap | Mean understeer | Mean rail contact |
 |---|---:|---:|---:|
-| Fixed bonus | 67.43 s | 14.57 s | 1.94 s |
-| Preview bonus | 68.96 s | 7.62 s | 1.43 s |
-| Current physics, no assist | 76.33 s | 7.55 s | 1.77 s |
+| Fixed bonus | 73.56 s | 11.36 s | 1.53 s |
+| Preview bonus | 74.40 s | 6.16 s | 1.43 s |
+| Current physics, no assist | 82.94 s | 5.83 s | 1.95 s |
 
-The preview gave back 1.53 seconds of the previous lap advantage. It cut time in understeer by 48% and rail contact by 26%. All 150 assisted runs beat their paired unassisted time. Individual laps could still have more wall contact. The mean improvement in rail contact was smallest on Delta, from 1.97 s without help to 1.93 s with the preview. Understeer counts frames above 0.1 and contact counts frames with a nonzero scrape.
+The preview gave back 0.84 seconds of the previous lap advantage. It cut time in understeer by 46% and rail contact by 7%. In 149 of 150 paired tests, the assisted lap beat the unassisted time. Individual laps could still have more wall contact. Understeer counts frames above 0.1 and contact counts frames with a nonzero scrape.
 
-Run `node scripts/recovery-check.mjs` on the current checkout. To reproduce the fixed version copy the script into a checkout of `9e17723`.
+Run `node scripts/recovery-check.mjs` on the current checkout. To reproduce the fixed version set `const room = 1` in `predictCar` in an isolated copy and run the same script.
 
 ## Three-player races
 
-With actual gap weighting, the skilled scripted driver won 60 of 60 races against two novices and 49 of 60 against a competent keyboard driver and a novice. With help disabled the same counts were 60 and 54. All 720 entries finished. This test covers one seed, two grid orders, five models and six circuits. It cannot predict human win rates.
+With actual gap weighting, the skilled scripted driver won 60 of 60 races against two novices and 49 of 60 against a competent keyboard driver and a novice. With help disabled the same counts were 60 and 50. All 720 entries finished. This test covers one seed, two grid orders, five models and six circuits. It cannot predict human win rates.
 
-Run `node scripts/skill-check.mjs 1 3` for the paired 240 races. See also the [Delta grid retest](delta-balance.md).
+Run `node scripts/skill-check.mjs 1 3` for the paired 240 races. See also the [Via Imperia grid retest](delta-balance.md).
