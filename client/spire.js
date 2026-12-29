@@ -246,6 +246,10 @@ function* woodland(group, ground, contour, software, shadeRoots) {
     if (hypot(x + 457, z - 181) < 27) continue
     if (y > 110 + 12 * fringe || y < 3 || abs(ground(x + 2, z) - y) > 2.8 || d < 7 || fringe < -1.3) continue
     const h = (5 + 17 * random()) * (1 - 0.36 * saturate((y - 74) / 42))
+    // A fir rooted in a near-vertical face exposes the squared-off
+    // atlas base. Check downhill in both axes before planting.
+    if (d < 78 && max(abs(y - ground(x, z + 2)), abs(y - ground(x, z - 2)), abs(y - ground(x - 2, z))) > 3.1)
+      continue
     const key = floor(x / 183) + 32 * floor(z / 183)
     if (!trees.has(key)) trees.set(key, [])
     trees.get(key).push({ x, y, z, h, close: d < 38 })
@@ -268,7 +272,7 @@ function* woodland(group, ground, contour, software, shadeRoots) {
       const yaw = random() * Math.PI,
         width = h * (0.22 + 0.108 * random())
       const u = floor(random() * 4) * 0.25
-      const sun = 0.74 + 0.57 * random()
+      const sun = 0.54 + 0.54 * random() + 0.14 * sin(z * 0.18 + x * 0.06)
       const lean = (random() - 0.5) * h * 0.09
       if (close) near.push({ i: pos.length / 3, x, z, width, lean })
       const count = close ? 1 : 2
@@ -294,7 +298,7 @@ function* woodland(group, ground, contour, software, shadeRoots) {
           z - dz
         )
         tex.push(u + 0.002, 0, u + 0.248, 0, u + 0.248, 1, u + 0.002, 1)
-        rgb.push(0.34, 0.41, 0.39, 0.34, 0.41, 0.39, sun, sun, sun * 0.96, sun, sun, sun * 0.96)
+        rgb.push(0.19, 0.2, 0.18, 0.19, 0.2, 0.18, sun, sun, sun * 0.84, sun, sun, sun * 0.84)
         indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
       }
     }
@@ -447,12 +451,11 @@ function viaduct(group, track, ground) {
       }
       for (const dy of [-1.35, 1.35]) {
         section(0, dy, 0, w * 2, 0.62, 0.93, 0x8c3026)
-        for (const edge of [-1, 1])
-          section(0, dy + edge * 0.3, 0, w * 2, 0.1, 1.54, enamel)
+        for (const edge of [-1, 1]) section(0, dy + edge * 0.3, 0, w * 2, 0.1, 1.54, enamel)
         for (let j = 1; j < 8; j++) {
           const x = w * (j / 4 - 1)
           section(x, dy, 0, 0.105, 0.55, 1.46, 0xbe402b)
-          if ((j % 2 === 0) === (dy > 0)) {
+          if ((j % 2 === 0) === dy > 0) {
             section(x, dy - Math.sign(dy) * 0.26, 0, 0.83, 0.85, 1.11, 0xb6432e)
           }
         }
@@ -518,7 +521,14 @@ export function* addSpireSteps(group, track, software) {
   const contour = contours(track)
   yield
   const visibility = roadVisibility()
-  const { height: ground, faceTrees } = yield* massif(group, rock, contour, software, visibility, shore(track))
+  const { height: ground, faceTrees } = yield* massif(
+    group,
+    rock,
+    contour,
+    software,
+    visibility,
+    shore(track)
+  )
   group.userData.spireGround = ground
   yield
   viaduct(group, track, ground)

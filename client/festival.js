@@ -575,10 +575,18 @@ export function sails(scene, track) {
     rows = []
   const width = 6,
     height = 16
+  const boards = brakingZones(track)
   const deck = [-24, -13, 10, 21, 32, ...track.ramps.flatMap(({ s }) => [s - 17, s - 6, s + 5])]
   for (const [i, s] of deck.entries())
     for (const side of [-1, 1]) {
       if (track.branch(s)?.side === side) continue
+      // Leave the brake boards visible on approach. The shorter jump
+      // chevron remains, including beside the statue on the aqueduct.
+      if (i >= 5 && (i - 5) % 3 !== 1) {
+        if (track.id === 'delta' && side === 1 && s > 1700 && s < 1710) continue
+        if (boards.some(z => z.side === -side && [30, 60].some(d => Math.abs(track.gap(z.s - d - s)) < 5)))
+          continue
+      }
       const p = track.sample(s, 9.6 * side)
       const az = p.heading + side * 0.63
       const x = Math.cos(az) * side,

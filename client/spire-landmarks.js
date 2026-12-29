@@ -20,7 +20,7 @@ function timberline(b, ground, tree, rng, software) {
   const rows = []
   const n = software ? 10 : 16
   for (const [rise, width, ao] of [
-    [0, 1.53, 0.34],
+    [0, 1.53, 0.23],
     [0.14, 1, 1],
     [0.46, 0.78, 0.93],
     [0.75, 0.5, 0.68],
@@ -30,25 +30,50 @@ function timberline(b, ground, tree, rng, software) {
     for (let i = 0; i <= n; i++) {
       const a = (tau * i) / n
       const radius = r * width * (1 + 0.12 * sin(a * 5 + z) + 0.04 * cos(3 * a + rise))
-      row.push([
-        x + sin(a) * radius + bend * rise,
-        foot + rise * h,
-        z + cos(a) * radius,
-        (i * 3) / n,
-        (rise * h) / 7,
-        ao * (0.81 + 0.18 * cos(a * 5 + z))
-      ])
+      // Each buttress meets the actual cliff face on its downhill side.
+      const px = x + sin(a) * radius + bend * rise
+      const pz = z + cos(a) * radius
+      const py = rise === 0 ? min(foot, ground(px, pz) - 1.8) : foot + rise * h
+      row.push([px, py, pz, (i * 3) / n, (py - foot) / 7, ao * (0.81 + 0.18 * cos(a * 5 + z))])
     }
     rows.push(row)
   }
-  b.sheet(rows, 0xb4cec1, 'bark')
+  b.sheet(rows, 0xacb7b4, 'bark')
+  // Juvenile firs, interleaved in the same cutout batch. Anchor the
+  // understory to the slope even when the deck is on a retaining wall.
+  for (let j = 0; j < (software ? 4 : 7); j++) {
+    const a = x + 2.4 * j
+    const px = x + cos(a) * 4.2,
+      pz = z + sin(a) * 4.2
+    const py = ground(px, pz)
+    const size = 2.8 + 1.9 * sin(z + j * 4.1)
+    if (py < 1 || py > y + 6) continue
+    const u = (j % 4) * 0.25
+    for (const yaw of [a, a + Math.PI / 2]) {
+      const dx = cos(yaw) * size * 0.55,
+        dz = sin(yaw) * size * 0.55
+      b.face(
+        [
+          [px - dx, py - 0.75, pz - dz],
+          [px + dx, py - 0.75, pz + dz],
+          [px + dx, py + size, pz + dz],
+          [px - dx, py + size, pz - dz]
+        ],
+        0xc7c994,
+        'leaf',
+        [u + 0.005, 0.12, u + 0.245, 0.93],
+        0.16,
+        0.83
+      )
+    }
+  }
   // Independent whorls fan outward above a clear bole. The half-atlas
   // contains a complete branch fan, so the centre line stays on the trunk.
   const count = 15
   for (let j = 0; j < count; j++) {
     const a = j * 2.39996 + x
     const t = j / count
-    const top = foot + h * (0.59 + 0.41 * t + 0.035 * sin(x + j * 3.28))
+    const top = foot + h * (0.49 + 0.51 * t + 0.035 * sin(x + j * 3.28))
     const width = (5.4 + rng() * 4) * (1 - 0.39 * t)
     const reach = 2.7 + width * 0.89
     const c = cos(a),
@@ -80,10 +105,10 @@ function timberline(b, ground, tree, rng, software) {
       0.55 + t * 0.42,
       1.22
     )
-    if (j < 4)
+    if (j < 7)
       b.beam(
-        f(0, -reach * 0.78, 0),
-        f(width * 0.75, -reach * 0.8, 1.35),
+        f(0, -reach * 0.59, 0),
+        f(width * 0.71, -reach * 0.58, 1.11),
         0.32,
         0.05,
         0xafbfae,

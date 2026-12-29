@@ -114,7 +114,7 @@ function* campagna(b, track, software) {
             y = data[key(u, v)]
           const crop = sin(x * 0.068 + z * 0.012) + cos(z * 0.102)
           const colour =
-            bank(x, z) < 10 ? 0xdfbf8c : crop > 0.45 ? 0xe8dfc0 : crop < -0.57 ? 0x8ed174 : 0xb4e395
+            bank(x, z) < 10 ? 0xdfbf8c : crop > 0.45 ? 0xe8dfc0 : crop < -0.57 ? 0x92ad76 : 0xb8c693
           row.push([x, y, z, x / 19, z / 19, y ? 0.93 + 0.12 * sin(x * 0.76 + z * 0.44) : 0, colour])
         }
         rows.push(row)
@@ -536,6 +536,28 @@ function* settlements(b, track, land, software) {
 function* groves(b, track, land, blocks, software) {
   const { ground, inspect } = land
   const { foliage, bush, cypress } = nursery(b, track, 91961)
+  // Dark core and overlapping side shoots break up the circular texture
+  // silhouettes. A separate seed keeps the landmark tree positions stable.
+  const scrub = nursery(b, track, 3015)
+  const relief = randomSource(1172)
+  function thicket(p, w, h) {
+    const light = 0.33 + relief() * 0.32
+    scrub.foliage(p, w, h, 2, 3, light)
+    for (let j = 0; j < 3; j++) {
+      const a = j * 2.09 + p[0]
+      const x = p[0] + cos(a) * w * 0.75,
+        z = p[2] + sin(a) * w * 0.75
+      scrub.foliage(
+        [x, ground(x, z) - 0.33, z],
+        w * 0.68,
+        h * (0.41 + relief() * 0.46),
+        j === 1 ? 4 : 0,
+        2,
+        light + 0.12 * cos(a),
+        MID
+      )
+    }
+  }
   const { cast } = shadows(b, track)
   const seed = randomSource(91962)
   // Pinus pinea forms a flat umbrella over a long, exposed trunk.
@@ -616,13 +638,26 @@ function* groves(b, track, land, blocks, software) {
       if ((s > 5100 || s < 930) && rng() < 0.38) pine(root, h, s)
       else if (rng() < 0.62) cypress(root, h * (s < 930 ? 0.63 : 0.8))
       else {
-        foliage(root, near ? 3.2 : 4.1, h * (near ? 0.43 : 0.61), 2, 4)
+        if (near) thicket(root, 2.94, h * 0.47)
+        else foliage(root, 4.1, h * 0.61, 2, 4, 0.63)
         if (near) cast(null, [p.x, root[1] + h * 0.32, p.z], s, 3.8, 1)
       }
       for (let j = 0; j < 4; j++) {
         const q = track.sample(s + j * 2.2, side * (12.8 + rng() * 2.4))
         if (inspect(q.x, q.z).d < 2.2) continue
-        bush([q.x, ground(q.x, q.z) - 0.35, q.z], 1.64, 2.3 + rng() * 2.4, j % 2 ? 5 : 7, MID)
+        const root = [q.x, ground(q.x, q.z) - 0.35, q.z]
+        const height = 2.3 + rng() * 2.4
+        if (j === 0 && sin(s) > 0.38) bush(root, 1.48, height, 5, MID)
+        else
+          scrub.foliage(
+            root,
+            1.25 + relief(),
+            height * (0.86 + relief() * 0.42),
+            j % 2 ? 0 : 4,
+            3,
+            0.38 + 0.29 * relief(),
+            MID
+          )
       }
       yield
     }
@@ -689,7 +724,7 @@ function* groves(b, track, land, blocks, software) {
     if (reserved(x, z, 4) || inspect(x, z).d < 15 || crowded(x, z, 12)) continue
     if (x < -316 && z < 10 && z > -321 && x > -690) continue
     const h = 4.5 + rng() * 13
-    foliage([x, ground(x, z) - 0.62, z], h * 0.43, h, i % 3, 2, 0.85)
+    foliage([x, ground(x, z) - 0.9, z], h * (0.43 + 0.12 * cos(x)), h, i % 3, 2, 0.52 + 0.18 * sin(z * 0.16))
   }
 }
 
