@@ -41,14 +41,14 @@ test('the market and aqueduct crests reach the chase lens on narrow phones and a
   }
 })
 
-test('breaking water stays outside the road, drains and replays within three draws', () => {
+test('the offshore swell stays beyond the rail and breaks over the stone in three draws', () => {
   const group = new T.Group()
   const draw = lidoBreakers(group, track, false)
   const [body, spray, mist] = group.children
   const camera = new T.PerspectiveCamera()
   const { position, color } = body.geometry.attributes
   const point = new T.Vector3()
-  assert.equal(group.children.length, 3)
+  assert.equal(group.children.length, 4, 'one extra draw carries water onto the road')
   const triangles = m => (m.count * (m.geometry.index ?? m.geometry.attributes.position).count) / 3
   for (const [kind, start, site, side] of sites) {
     const wall = track.sample(site)
@@ -104,5 +104,62 @@ test('breaking water stays outside the road, drains and replays within three dra
     assert.ok(group.children.every(m => !m.visible))
     render(1.24)
     assert.deepEqual(position.array, snapshot)
+  }
+})
+
+test('water travels across the promenade, breaks low over the outer lane and drains on both tiers', () => {
+  for (const phone of [false, true]) {
+    const group = new T.Group()
+    const draw = lidoBreakers(group, track, phone)
+    const camera = new T.PerspectiveCamera()
+    const wash = group.getObjectByName('Lido · breaking over the rail')
+    const { position, color } = wash.geometry.attributes
+    for (const [kind, start, station, side] of sites) {
+      camera.position.copy(track.sample(start + 40))
+      const wall = track.sample(station)
+      camera.lookAt(wall.x, wall.y, wall.z)
+      const samples = Array.from({ length: 97 }, (_, i) => track.sample(station + i * 0.5 - 24))
+      const point = new T.Vector3()
+      function reach(age, scale = 1) {
+        draw(kind, station, side, age, camera, scale)
+        const used = position.updateRanges[0]?.count / 3
+        if (!wash.visible) return 0
+        assert.ok(used <= position.count)
+        const tris = wash.geometry.drawRange.count / 3
+        assert.ok(tris <= (phone || scale < 0.8 ? 1600 : 3200))
+        let spread = 0
+        for (let i = 0; i < used; i++) {
+          if (color.getW(i) < 0.15) continue
+          point.fromBufferAttribute(position, i)
+          let d = Infinity,
+            y
+          for (const p of samples) {
+            const r = (p.x - point.x) ** 2 + (p.z - point.z) ** 2
+            if (r < d) {
+              d = r
+              y = point.y - p.y
+            }
+          }
+          const lane = 9 - Math.sqrt(d)
+          if (lane > 0.4) assert.ok(y > 0 && y < 0.38, 'rolling water must stay on the ground')
+          if (lane > 0) assert.ok(lane < 5.55, 'leave the middle of the course visible')
+          spread = Math.max(spread, lane)
+        }
+        return spread
+      }
+      assert.equal(reach(0.73), 0)
+      assert.ok(reach(1.22) > 1.3)
+      assert.ok(reach(1.54, 0.7) > 3.1)
+      assert.ok(reach(1.87) > 3.9)
+      const peak = position.array.slice()
+      assert.ok(reach(3.12) < 2.6)
+      assert.ok(reach(4.24) < 1.3)
+      reach(5)
+      assert.ok(!wash.visible)
+      reach(1.87)
+      assert.deepEqual(position.array, peak)
+      draw(null)
+      assert.ok(!wash.visible)
+    }
   }
 })

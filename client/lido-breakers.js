@@ -3,6 +3,7 @@ import { finishBuild } from './build-steps.js'
 import { cues } from './course-cues.js'
 import { randomSource, clamp, mix } from './lido-batch.js'
 import { copingHeight, stormBays } from './lido-marina.js'
+import { railWater } from './lido-overflow.js'
 import { uploadPrefix } from './wet-buffer.js'
 import { LIDO_SUN } from './daylight.js'
 
@@ -293,13 +294,15 @@ export function* lidoBreakerSteps(group, track, software) {
     }),
     veilCount
   )
-  veil.mesh.renderOrder = 2
+  veil.mesh.renderOrder = 3
+  const wash = railWater(group, steps, sites, water)
   const batches = [spray, veil]
   const look = new T.Vector3(),
     right = new T.Vector3(),
     toSite = new T.Vector3()
   return (kind, station, side, age, camera, scale) => {
     body.mesh.visible = false
+    wash.mesh.visible = false
     for (const { mesh } of batches) {
       mesh.visible = false
       mesh.count = 0
@@ -310,6 +313,7 @@ export function* lidoBreakerSteps(group, track, software) {
     if (toSite.subVectors(site.p, camera.position).dot(camera.getWorldDirection(look)) < -40) return
     const stride = !software && scale < 0.8 ? 2 : 1
     body.draw(site.line, age, stride)
+    wash.draw(site.line, age, stride, camera)
     right.setFromMatrixColumn(camera.matrixWorld, 0)
     veil.mesh.material.opacity = 0.55 * clamp((3 - age) * 0.76)
     for (let i = 0; i < seeds.length / stride; i++) {
