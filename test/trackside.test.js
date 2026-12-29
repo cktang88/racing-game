@@ -46,6 +46,9 @@ test('galleries keep spectators off the road and animate only in view', t => {
       const station = Number(stand.name.split(' ').at(-1))
       assert.ok(Number.isFinite(station))
       const deck = stand.getObjectByName('Race deck').geometry.boundingBox
+      // The deck supplies the gallery culling box before the actors arrive.
+      // It must also enclose hats, hands and the full reach of a pennant.
+      assert.ok(deck.clone().expandByScalar(0.33).containsBox(bounds), track.id + ' ' + station)
       if (track.id === 'nami' && station > 0) assert.ok(deck.min.y + stand.position.y < -1)
       if (track.id === 'delta' || track.id === 'vale') assert.ok(deck.min.y < -1)
       for (let s = station - 60; s < station + 80; s += 0.5) {
@@ -80,6 +83,8 @@ test('galleries keep spectators off the road and animate only in view', t => {
       const vertex = new T.Vector3()
       const count = crowd.geometry.attributes.position.count
       assert.ok(count > 24000 && count <= 32768)
+      assert.ok(crowd.geometry.index.array.every(i => i < count))
+      assert.ok(crowd.geometry.attributes.normal.array.every(Number.isFinite))
       for (const direction of [-1, 1]) {
         cam.position.copy(stand.localToWorld(new T.Vector3(direction * 14, 2.5, 16)))
         cam.lookAt(stand.localToWorld(new T.Vector3(0, 2.5, -1)))
