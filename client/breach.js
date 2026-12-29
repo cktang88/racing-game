@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { randomSource, at } from './lido-batch.js'
+import { finishBuild } from './build-steps.js'
 import { cueClock, cues } from './course-cues.js'
 import { uploadPrefix } from './wet-buffer.js'
 
@@ -47,6 +48,10 @@ function blockGeometry() {
 // the fractured crust, relief and ember seams from the same periodic field
 // so chips stay dark inside and the narrowest fissures carry the heat.
 export function pitchStone(software) {
+  return finishBuild(pitchStoneSteps(software))
+}
+
+export function* pitchStoneSteps(software) {
   const size = 128,
     cells = 9
   const random = randomSource(8047)
@@ -58,6 +63,7 @@ export function pitchStone(software) {
   const height = new Float32Array(count)
   const wrap = x => (x + cells) % cells
   for (let i = 0; i < count; i++) {
+    if (i % 1024 === 0) yield
     const u = (i % size) / size,
       v = Math.floor(i / size) / size
     const x = u * cells + 0.18 * sin(2 * PI * (u + v * 3)) + 0.05 * sin(2 * PI * (u * 7 - v * 5))
@@ -94,7 +100,8 @@ export function pitchStone(software) {
     embers[4 * i + 1] = 175 * ember ** 1.6
     embers[4 * i + 2] = 65 * ember ** 2
   }
-  for (let j = 0; j < size; j++)
+  for (let j = 0; j < size; j++) {
+    if (j % 32 === 0) yield
     for (let i = 0; i < size; i++) {
       const k = j * size + i
       const dx = height[j * size + ((i + size - 1) % size)] - height[j * size + ((i + 1) % size)]
@@ -104,6 +111,8 @@ export function pitchStone(software) {
       normal[4 * k + 1] = 128 + dy * n
       normal[4 * k + 2] = 128 + 0.36 * n
     }
+  }
+  yield
   function tile(data, colour = false) {
     const map = new T.DataTexture(data, size, size)
     if (colour) map.colorSpace = T.SRGBColorSpace

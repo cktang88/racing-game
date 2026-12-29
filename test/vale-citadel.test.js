@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { villageBatch } from '../client/hamlet.js'
-import { citadel } from '../client/citadel.js'
+import { citadel, citadelSteps } from '../client/citadel.js'
 import { TRACKS } from '../shared/track.js'
 
 test('Bellfort keeps arrow loops dark and batches rubble with the village foundations', t => {
@@ -15,7 +15,12 @@ test('Bellfort keeps arrow loops dark and batches rubble with the village founda
   for (const software of [true, false]) {
     const group = new T.Group()
     const b = villageBatch(group, software)
-    citadel(group, track, software, b)
+    if (software) citadel(group, track, software, b)
+    else {
+      let steps = 0
+      for (const _ of citadelSteps(group, track, software, b)) steps++
+      assert.ok(steps >= 20, 'break the fortress into sections before batching')
+    }
     b.finish(track)
     const walls = group.children.filter(m => m.name.includes('· masonry '))
     assert.ok(walls.length)

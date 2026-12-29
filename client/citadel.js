@@ -1,5 +1,6 @@
 // Bellfort's double enceinte. The front is local +Z, towards the approaching
 // driver. The curtain wall follows the ridge, but all towers stay plumb.
+import { finishBuild } from './build-steps.js'
 import { siegePanels } from './breach.js'
 import { at, frame, tau, MID, randomSource } from './lido-batch.js'
 
@@ -312,7 +313,7 @@ function tower(b, pos, radius, h, type, software) {
   }
 }
 
-function portal(b, track, station, secondary, software) {
+function* portal(b, track, station, secondary, software) {
   const p = track.sample(station)
   const f = frame([p.x, p.y, p.z], p.heading)
   const block = (x, y, z, w, h, d, c, mat = 'ashlar') => b.box(f(x, y, z), w, h, d, c, p.heading, mat)
@@ -397,6 +398,7 @@ function portal(b, track, station, secondary, software) {
     }
   }
   for (const side of [-1, 1]) {
+    yield
     const x = side * 19.8
     block(14 * side, -6, 0, 4.4, 34, 10, rubble, 'masonry')
     // Stepped springers pick up the weight of the outer archivolt.
@@ -546,7 +548,7 @@ function curtain(b, a, c, h, software, step = 3.6, left = 0, right = 0) {
 
 // A high central hall visible from three different approaches along the
 // circuit. The flag towers and paired lancets sit above a second enceinte.
-function keep(b, software) {
+function* keep(b, software) {
   const yaw = 0.31
   const f = frame([652, 89, -222], yaw)
   const block = (x, y, z, w, h, d, c, mat = 'ashlar') => b.box(f(x, y, z), w, h, d, c, yaw, mat)
@@ -565,6 +567,7 @@ function keep(b, software) {
       for (const dx of [-0.53, 0.53]) block(i * 5 + dx, 24.47, 21.28 * s, 0.8, 6.5, 0.18, dark, 'trim')
     }
     for (const side of [-1, 1]) {
+      yield
       if (s > 0) curtain(b, f(47 * side, 12, -35), f(47 * side, 12, 35), 4, software, 5)
       tower(b, f(33 * side, 0, 21 * s), 7.6, 39 + side * 3, 'cone', software)
       tower(b, f(47 * side, 0, 35 * s), 5, 21, 'open', software)
@@ -575,22 +578,35 @@ function keep(b, software) {
 }
 
 export function citadel(group, track, software, b) {
+  return finishBuild(citadelSteps(group, track, software, b))
+}
+
+export function* citadelSteps(group, track, software, b) {
   const rng = randomSource(1380)
   const panels = siegePanels(track)
   for (const { height, width, center, yaw } of panels) {
     // Footing extends down into the ravine. The stepped fracture line
     // above it belongs entirely to the moving masonry.
-    b.box([center.x, center.y + height - 7.25 - 22, center.z], width + 0.16, 44.9, 2.46,
-      rubble, -yaw, 'masonry')
+    b.box(
+      [center.x, center.y + height - 7.25 - 22, center.z],
+      width + 0.16,
+      44.9,
+      2.46,
+      rubble,
+      -yaw,
+      'masonry'
+    )
   }
-  portal(b, track, 1040, false, software)
-  portal(b, track, 1460, true, software)
-  keep(b, software)
+  yield* portal(b, track, 1040, false, software)
+  yield* portal(b, track, 1460, true, software)
+  yield* keep(b, software)
   for (const side of [-1, 1]) {
+    yield
     for (let s = 944; s < 1024; s += 20)
       curtain(b, at(track, s, side * 12), at(track, s + 20, side * 12), 1.36, software)
     for (const s of [944, 1024]) tower(b, at(track, s, side * 15.8), 3.8, 6.8, 'open', software)
     for (const s of [1040, 1460]) {
+      yield
       const f = x => at(track, s, side * x)
       if (side === (s === 1040 ? 1 : -1)) {
         curtain(b, f(20), f(28), 13.6, software, 3.6, 7.3, 0)
@@ -604,6 +620,7 @@ export function citadel(group, track, software, b) {
   const point = station => at(track, station, -21 - 4 * sin(((station - 1040) * PI) / 420))
   const joint = station => (station === 1040 || station === 1460 ? 7.5 : (station - 1040) % 60 ? 0 : 5.5)
   for (let s = 1040; s < 1460; s += 20) {
+    yield
     if (panels.some(panel => panel.s === s + 10)) continue
     curtain(b, point(s), point(s + 20), 10.7, software, 3.6, joint(s), joint(s + 20))
     if ((s - 1040) % 60 === 0 && s > 1040)

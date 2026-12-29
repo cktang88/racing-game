@@ -9,10 +9,21 @@ for (const software of [false, true]) {
     t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
     const group = new T.Group()
     const track = TRACKS.vale
-    for (const _ of valeGround(group, track, software)) {}
+    let steps = 0
+    for (const _ of valeGround(group, track, software)) steps++
     const [earth, grove] = group.children
     assert.ok(grove.geometry.index.count > 0)
     const g = earth.geometry
+    assert.ok(steps > g.parameters.heightSegments, 'give input a turn between terrain rows')
+    // Row-wise normals still include the triangles on both sides of a row.
+    const normals = g.attributes.normal.array.slice()
+    g.computeVertexNormals()
+    assert.deepEqual(normals, g.attributes.normal.array)
+    const leaves = grove.geometry
+    assert.equal(leaves.attributes.position.count, leaves.attributes.color.count)
+    assert.equal(leaves.attributes.position.count, leaves.attributes.uv.count)
+    assert.equal(leaves.index.count * 2, leaves.attributes.position.count * 3)
+    assert.equal(leaves.index.array.at(-1), leaves.attributes.position.count - 3)
     assert.ok(g.index.count / 3 < (software ? 90000 : 201000))
     const ray = new T.Raycaster(undefined, new T.Vector3(0, -1, 0))
     // Restrict intersection tests to the two triangles under the sample.

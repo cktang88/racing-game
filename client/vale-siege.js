@@ -1,4 +1,4 @@
-import { breachEffects, pitchStone } from './breach.js'
+import { breachEffects, pitchStoneSteps } from './breach.js'
 import * as T from 'three'
 import { frame, randomSource, tau } from './lido-batch.js'
 import { texture } from './textures.js'
@@ -344,7 +344,8 @@ export function* siegeSteps(group, track, b, software) {
     yield
   }
   const map = smokeMap()
-  const shot = pitchStone(software)
+  const shot = yield* pitchStoneSteps(software)
+  yield
   const shots = bombardment(group, engines, software, map, shot)
   const breaches = breachEffects(group, track, b.materials.masonry, map, software, shot)
   return (time, camera, live, me, lens) => {

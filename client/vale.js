@@ -2,7 +2,7 @@ import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
 import { hamletSteps, villageBatch } from './hamlet.js'
 import { siegeSteps } from './vale-siege.js'
-import { citadel } from './citadel.js'
+import { citadelSteps } from './citadel.js'
 import { courseTextures } from './textures.js'
 import { roadVisibility } from './road-culling.js'
 import { randomSource } from './lido-batch.js'
@@ -23,7 +23,10 @@ export function* valeGround(group, track, software) {
         bins.get(i).push({ x: p.x, z: p.z, h: p.y, width })
       }
   }
-  for (let s = 0; s < track.length; s += 5) add(track.sample(s), 9)
+  for (let s = 0; s < track.length; s += 5) {
+    add(track.sample(s), 9)
+    if (s % 500 === 0) yield
+  }
   for (const c of track.cuts) for (let s = c.start; s < c.end; s += 4) add(track.sample(s, 0, c.route), 4)
   const loader = courseTextures(group)
   const map = loader.load('/lido/turf.webp')
@@ -45,16 +48,26 @@ export function* valeGround(group, track, software) {
     zs = axis(0, 408, 840)
   const nx = xs.length,
     nz = zs.length
-  const g = new T.PlaneGeometry(2160, 1680, nx - 1, nz - 1).rotateX(-Math.PI / 2).translate(144, 0, 0)
-  const { position, uv } = g.attributes
+  // Fill the final grid directly. Constructing and transforming a uniform
+  // PlaneGeometry first allocated four large arrays we immediately replaced.
+  const g = new T.BufferGeometry()
+  g.parameters = { width: 2160, height: 1680, widthSegments: nx - 1, heightSegments: nz - 1 }
+  const position = new T.BufferAttribute(new Float32Array(nx * nz * 3), 3)
+  const normal = new T.BufferAttribute(new Float32Array(nx * nz * 3), 3)
+  const uv = new T.BufferAttribute(new Float32Array(nx * nz * 2), 2)
+  const Index = nx * nz > 65535 ? Uint32Array : Uint16Array
+  const grid = new Index((nx - 1) * (nz - 1) * 6)
+  g.setIndex(new T.BufferAttribute(grid, 1))
+  g.setAttribute('position', position)
+  g.setAttribute('normal', normal)
+  g.setAttribute('uv', uv)
+  yield
   const color = new T.BufferAttribute(new Float32Array(position.count * 3), 3)
   const tint = new T.Color(),
     slate = new T.Color(0x536577),
     rand = randomSource(1401)
-  const positions = [],
-    tex = [],
-    indices = [],
-    shades = []
+  const sprays = []
+  const palette = [0xffcb65, 0xd8d77e, 0x82986e, 0x97bf66].map(value => new T.Color(value))
   const shadow = new Float32Array(position.count)
   const branches = []
   const rows = []
@@ -71,23 +84,7 @@ export function* valeGround(group, track, software) {
         v = species === 4 ? 0.501 : 0.751
       const dx = cos(a) * width * 0.5,
         dz = sin(a) * width * 0.5
-      const first = positions.length / 3
-      for (let t = 0; t <= 1; t++) {
-        const across = 2 * t - 1
-        // A single plane avoids a hard cut at the fold as boughs
-        // fade out at grazing angles. The sunward end is
-        // lighter, with dark occluded inner leaves around the fork.
-        const xx = cx + dx * across,
-          zz = cz + dz * across
-        const c = hue * energy * (1 - 0.21 * across * cos(a - 0.89))
-        // The texture root is 21% up each spray. Keep the base
-        // directly over its branch even as the exposed tip leans.
-        positions.push(xx + dz * 0.025, base, zz - dx * 0.025,
-          xx - dz * 0.095, base + height, zz + dx * 0.095)
-        tex.push(u + 0.248 * t, v, u + 0.248 * t, v + 0.248)
-        shades.push(0.15 * c, 0.21 * c, 0.25 * c, 0.76 * c, 0.91 * c, 0.82 * c)
-      }
-      indices.push(first, first + 2, first + 3, first, first + 3, first + 1)
+      sprays.push({ cx, base, cz, dx, dz, height, u, v, light: hue * energy, slope: 0.21 * cos(a - 0.89) })
     }
     if (hedge) {
       leaf(tilt, x, y - size * 0.15, z, step * 1.68, size * 0.88, 0, 0.76)
@@ -122,6 +119,27 @@ export function* valeGround(group, track, software) {
     for (let k = 0; k < 2; k++)
       leaf(tilt + (k * Math.PI) / 2, x, y + size * 0.49, z, reach * 0.64, size * 0.53, tile, 1.05)
   }
+  // Match Three's indexed face accumulation order. Once the row below
+  // is available we can finish a strip without one final full-grid pass.
+  const aPoint = new T.Vector3(),
+    bPoint = new T.Vector3(),
+    cross = new T.Vector3()
+  function face(k, a, b, c) {
+    grid[k] = a
+    grid[k + 1] = b
+    grid[k + 2] = c
+    bPoint.fromBufferAttribute(position, b)
+    cross
+      .fromBufferAttribute(position, c)
+      .sub(bPoint)
+      .cross(aPoint.fromBufferAttribute(position, a).sub(bPoint))
+    for (let i = k; i < k + 3; i++) {
+      const v = grid[i] * 3
+      normal.array[v] += cross.x
+      normal.array[v + 1] += cross.y
+      normal.array[v + 2] += cross.z
+    }
+  }
   for (let j = 0; j < nz; j++) {
     for (let i = j * nx; i < (j + 1) * nx; i++) {
       const x = xs[i % nx],
@@ -143,7 +161,9 @@ export function* valeGround(group, track, software) {
         12 +
         ridge +
         T.MathUtils.smoothstep(d, 22, 50) *
-          (4.3 * sin(x * 0.076 + z * 0.08) + 1.7 * sin(z * 0.12 - x * 0.06) + 0.45 * sin(z * 0.2 + x * 0.14)) +
+          (4.3 * sin(x * 0.076 + z * 0.08) +
+            1.7 * sin(z * 0.12 - x * 0.06) +
+            0.45 * sin(z * 0.2 + x * 0.14)) +
         5 * sin(x * 0.025) +
         4 * cos(z * 0.036 + x * 0.009) +
         far *
@@ -168,7 +188,7 @@ export function* valeGround(group, track, software) {
       const plot = floor(a / 48) * 31 + floor(b / 92) * 11
       const land = sin(plot * 5.28)
       const crops = land > 0.06 && h < 65 && d > 6
-      tint.set(crops ? (land > 0.5 ? 0xffcb65 : 0xd8d77e) : h > 83 ? 0x82986e : 0x97bf66)
+      tint.copy(palette[crops ? (land > 0.5 ? 0 : 1) : h > 83 ? 2 : 3])
       tint.multiplyScalar(
         (1.38 + 0.22 * cos(a * 1.31) + 0.17 * sin(b * 0.17)) * (0.48 + 0.52 * T.MathUtils.smoothstep(d, 0, 8))
       )
@@ -210,18 +230,29 @@ export function* valeGround(group, track, software) {
       }
       // Split the long rows at spatial boundaries. A single visible
       // tree used to submit every other tree across the whole valley.
-      if (i % 8 === 7 && indices.length && rows.at(-1) !== indices.length) rows.push(indices.length)
+      if (i % 8 === 7 && sprays.length && rows.at(-1) !== sprays.length * 6) rows.push(sprays.length * 6)
     }
-    if (rows.at(-1) !== indices.length && indices.length) rows.push(indices.length)
-    if (j % 8 === 0) yield
+    if (rows.at(-1) !== sprays.length * 6 && sprays.length) rows.push(sprays.length * 6)
+    if (j > 0) {
+      for (let col = 0; col < nx - 1; col++) {
+        const a = (j - 1) * nx + col,
+          k = ((j - 1) * (nx - 1) + col) * 6
+        face(k, a, a + nx, a + 1)
+        face(k + 3, a + nx, a + nx + 1, a + 1)
+      }
+    }
+    yield
   }
   for (let i = 0; i < shadow.length; i++) {
+    if (i % 4096 === 0) yield
+    aPoint.fromBufferAttribute(normal, i).normalize()
+    normal.setXYZ(i, aPoint.x, aPoint.y, aPoint.z)
     if (!shadow[i]) continue
     const k = 1 - shadow[i]
     color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
   }
   g.setAttribute('color', color)
-  g.computeVertexNormals()
+  yield
   const earth = new T.Mesh(g, new T.MeshLambertMaterial({ map, vertexColors: true }))
   earth.name = 'Bellfort · strip fields'
   earth.receiveShadow = true
@@ -233,13 +264,48 @@ export function* valeGround(group, track, software) {
   leaves.colorSpace = T.SRGBColorSpace
   leaves.anisotropy = 2
   const trees = new T.BufferGeometry()
-  trees.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  trees.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
-  trees.setAttribute('color', new T.Float32BufferAttribute(shades, 3))
-  trees.setIndex(indices)
+  // Allocate the final buffers once, after the number of sprays is known.
+  // Expanding four arrays of JS numbers caused GC pauses in dense rows.
+  const points = new T.BufferAttribute(new Float32Array(sprays.length * 12), 3)
+  const tex = new T.BufferAttribute(new Float32Array(sprays.length * 8), 2)
+  const shades = new T.BufferAttribute(new Float32Array(sprays.length * 12), 3)
+  const LeafIndex = sprays.length * 4 > 65535 ? Uint32Array : Uint16Array
+  const indices = new LeafIndex(sprays.length * 6)
+  for (let i = 0; i < sprays.length; i++) {
+    if (i % 1024 === 0) yield
+    const { cx, base, cz, dx, dz, height, u, v, light, slope } = sprays[i]
+    const first = i * 4
+    for (let t = 0; t <= 1; t++) {
+      const across = 2 * t - 1,
+        k = first + 2 * t
+      const xx = cx + dx * across,
+        zz = cz + dz * across
+      const c = light * (1 - across * slope)
+      // The texture root is 21% up each spray. Keep the base directly
+      // over its branch even as the exposed tip leans into sunlight.
+      points.setXYZ(k, xx + dz * 0.025, base, zz - dx * 0.025)
+      points.setXYZ(k + 1, xx - dz * 0.095, base + height, zz + dx * 0.095)
+      tex.setXY(k, u + 0.248 * t, v)
+      tex.setXY(k + 1, u + 0.248 * t, v + 0.248)
+      shades.setXYZ(k, 0.15 * c, 0.21 * c, 0.25 * c)
+      shades.setXYZ(k + 1, 0.76 * c, 0.91 * c, 0.82 * c)
+    }
+    indices[i * 6] = indices[i * 6 + 3] = first
+    indices[i * 6 + 1] = first + 2
+    indices[i * 6 + 2] = indices[i * 6 + 4] = first + 3
+    indices[i * 6 + 5] = first + 1
+  }
+  sprays.length = 0
+  trees.setAttribute('position', points)
+  trees.setAttribute('uv', tex)
+  trees.setAttribute('color', shades)
+  trees.setIndex(new T.BufferAttribute(indices, 1))
+  yield
   const grove = new T.Mesh(
     trees,
-    leafEdges(new T.MeshBasicMaterial({ map: leaves, vertexColors: true, alphaTest: 0.5, side: T.DoubleSide }))
+    leafEdges(
+      new T.MeshBasicMaterial({ map: leaves, vertexColors: true, alphaTest: 0.5, side: T.DoubleSide })
+    )
   )
   grove.name = 'Bellfort · oak groves'
   grove.renderOrder = 4
@@ -254,8 +320,8 @@ export function* valeGround(group, track, software) {
     const first = j * (nx - 1)
     for (let i = 0; i < nx - 1; i += 12) ends.push(6 * (first + min(i + 12, nx - 1)))
   }
-  visibility.register(earth, ends)
-  visibility.register(grove, rows)
+  yield* visibility.registerSteps(earth, ends)
+  yield* visibility.registerSteps(grove, rows)
   return { branches, visibility }
 }
 
@@ -263,10 +329,16 @@ export function* addValeSteps(group, track, software) {
   const { branches, visibility } = yield* valeGround(group, track, software)
   const b = villageBatch(group, software)
   yield
-  for (const [root, tip, r, t] of branches) b.beam(root, tip, r, t, 0xbba48a, 4, 'bark')
+  for (let i = 0; i < branches.length; i++) {
+    const [root, tip, r, t] = branches[i]
+    b.beam(root, tip, r, t, 0xbba48a, 4, 'bark')
+    if (i % 128 === 127) yield
+  }
+  branches.length = 0
+  yield
   yield* hamletSteps(group, track, software, b)
   yield
-  citadel(group, track, software, b)
+  yield* citadelSteps(group, track, software, b)
   yield
   const siege = yield* siegeSteps(group, track, b, software)
   const animate = yield* b.finishSteps(track)

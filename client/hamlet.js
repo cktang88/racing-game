@@ -746,7 +746,7 @@ function* orchard(b, track, software, shade, houses) {
   }
 }
 
-function farmyard(b, track, random, shade) {
+function* farmyard(b, track, random, shade) {
   mill(b, track.sample(2290, 26))
   shade(track.sample(2290, 26), 11, 0.88)
   // Small staggered sheaves follow the grade, leaving cart crossings open.
@@ -759,6 +759,7 @@ function farmyard(b, track, random, shade) {
     [2810, 1],
     [2890, -1]
   ]) {
+    yield
     for (let i = 0; i < 10; i++) {
       for (const row of [0, 1]) {
         const p = track.sample(start + 5 * i + row * 2, side * (16 + row * 6 + 0.8 * cos(i)))
@@ -779,6 +780,7 @@ function farmyard(b, track, random, shade) {
     [2940, -1],
     [3050, 1]
   ]) {
+    yield
     const p = track.sample(station, side * 22)
     shade(p, 11, 0.88)
     house(b, p, side, random, true, false)
@@ -797,6 +799,7 @@ function farmyard(b, track, random, shade) {
   for (const side of [-1, 1]) {
     let previous
     for (let s = 1700; s < 3100; s += 5) {
+      if (s % 200 === 0) yield
       if ((side > 0 && s < 2090) || s % 155 < 32) {
         previous = null
         continue
@@ -831,11 +834,11 @@ export function* hamletSteps(group, track, software, batch) {
       houses.push({ side, s })
       shade(p, 10, 0.89)
       house(b, p, side, random, false, random() < 0.44)
-      if (houses.length % 4 === 0) yield
+      yield
     }
   }
   yield* abbey(track, b)
-  farmyard(b, track, random, shade)
+  yield* farmyard(b, track, random, shade)
   yield
   yield* orchard(b, track, software, shade, houses)
   const terrain = group.getObjectByName('Bellfort · strip fields')
