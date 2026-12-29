@@ -1,6 +1,6 @@
 // Bellfort's double enceinte. The front is local +Z, towards the approaching
 // driver. The curtain wall follows the ridge, but all towers stay plumb.
-import { at, frame, tau, randomSource } from './lido-batch.js'
+import { at, frame, tau, MID, randomSource } from './lido-batch.js'
 
 const { cos, sin, PI, hypot, atan2, ceil } = Math
 const stone = 0xe6d5bc,
@@ -165,17 +165,21 @@ function tower(b, pos, radius, h, type, software) {
       const throat = opening(0.19, 0.93, -0.11, 0.75)
       // Open arrow loops look into a dark interior even in full sun.
       b.face(throat, 0x171617, 'trim', null, 0.59, 0.18)
-      b.beam(
-        front(eave - 0.038, h - 1.73, -0.19),
-        front(eave - 0.038, h - 1.73, 0.19),
-        0.027,
-        0.027,
-        iron,
-        4,
-        'trim',
-        113
-      )
-      b.beam(front(eave - 0.07, h - 2.34), front(eave - 0.07, h - 1.26), 0.026, 0.026, iron, 4, 'trim', 105)
+      // Near details share one range so a turret submits one batch per
+      // finish. At low resolution the narrow bars disappear into the slit.
+      if (!software) {
+        b.beam(
+          front(eave - 0.038, h - 1.73, -0.19),
+          front(eave - 0.038, h - 1.73, 0.19),
+          0.027,
+          0.027,
+          iron,
+          4,
+          'trim',
+          MID
+        )
+        b.beam(front(eave - 0.07, h - 2.34), front(eave - 0.07, h - 1.26), 0.026, 0.026, iron, 4, 'trim', MID)
+      }
       b.sheet(
         [
           throat,
@@ -206,7 +210,7 @@ function tower(b, pos, radius, h, type, software) {
           ],
           0xaaa18b,
           'ashlar',
-          95
+          MID
         )
       }
     } else b.box(front(eave - 0.15, h - 1.79), 0.56, timber ? 0.38 : 1.47, 0.12, dark, yaw)
@@ -217,8 +221,8 @@ function tower(b, pos, radius, h, type, software) {
       if (!hero) b.box(front(eave - 0.15, h - 2.58), 0.8, 0.14, 0.29, sandstone, yaw)
       b.box(front(r + 0.13, h - 4.16), 0.48, 0.98, 0.48, sandstone, yaw, 'ashlar')
       if (hero) {
-        b.box(front(r + 0.23, h - 4.51), 0.61, 0.21, 0.47, 0x9a8770, yaw, 'ashlar', 122)
-        b.box(front(r + 0.31, h - 3.93), 0.7, 0.28, 0.48, chalk, yaw, 'ashlar', 122)
+        b.box(front(r + 0.23, h - 4.51), 0.61, 0.21, 0.47, 0x9a8770, yaw, 'ashlar', MID)
+        b.box(front(r + 0.31, h - 3.93), 0.7, 0.28, 0.48, chalk, yaw, 'ashlar', MID)
       }
     }
     for (let y = 8 + 2.2 * (i % 2); y < h - 6; y += 7) {
@@ -228,7 +232,7 @@ function tower(b, pos, radius, h, type, software) {
         b.box(front(r, y + 0.79), 0.57, 0.15, 0.32, chalk, yaw, 'ashlar')
       }
       b.box(front(r, y), 0.19, 1.39, 0.1, dark, yaw)
-      if (!software) b.box(front(r, y + 0.19), 0.67, 0.14, 0.11, dark, yaw, 'trim', 118)
+      if (!software) b.box(front(r, y + 0.19), 0.67, 0.14, 0.11, dark, yaw, 'trim', MID)
     }
     if (type === 'open') {
       // Orient the courses in the merlon's own frame. Projection from
