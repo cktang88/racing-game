@@ -42,7 +42,7 @@ For a private race, choose **Multiplayer → Create room** and share the five-ch
 
 [![Drift school highlights the controls to release as the road straightens](docs/racing/tutorial/release.jpg)](docs/mobile-controls.md#drift-tutorial)
 
-On a [touchscreen](docs/mobile-controls.md), drag the **left joystick** sideways to steer. Move farther for a tighter turn and lift to straighten. Hold **Gas** on the right. Slide to **Drift** or **Boost** without lifting to keep accelerating. Slide back to **Gas** to release, or lift to coast. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
+On a [touchscreen](docs/mobile-controls.md), **touch the left half anywhere** to place the joystick, then drag sideways to steer. Move farther for a tighter turn and lift to straighten. Hold **Gas** on the right. Slide to **Drift** or **Boost** without lifting to keep accelerating. Slide back to **Gas** to release, or lift to coast. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
 
 **Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% stored boost when manual boost is available.
 

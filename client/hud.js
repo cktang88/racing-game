@@ -503,7 +503,8 @@ export function createHUD(root, sound, activate) {
     set(ui.boostAction, held ? 'Boost held' : caption)
     const boost = touch?.querySelector('.boost')
     if (!boost) return
-    set(boost, caption)
+    set(boost.querySelector('span'), caption)
+    boost.toggleAttribute('data-paired', caption.includes('+'))
     if (toggle) boost.setAttribute('aria-pressed', String(held))
     else boost.removeAttribute('aria-pressed')
   }

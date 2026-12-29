@@ -1,8 +1,10 @@
 # Touch driving
 
-Drag the **left joystick** sideways to steer. A short drag makes a small correction. Move to the rim for a tight turn. Lift your thumb to center the stick. Only horizontal movement counts, so a diagonal swipe won’t change the throttle.
+**Touch anywhere on the left half** and drag sideways. The joystick appears under your thumb. Each new touch starts straight, even near the edge. The Shiftgate power button keeps its own tap target. A short drag makes a small correction. Move to the rim for a tight turn. Lift to stop steering and hide the stick. Only horizontal movement counts, so a diagonal swipe won’t change the throttle.
 
-Start the right thumb on **Gas** to accelerate. Slide the same thumb onto **Drift** while turning to charge a burst. Return it to **Gas** to release the drift while keeping the throttle down. Sliding from **Gas** onto **Boost** works the same way for stored boost. The optional **Tap both** setting keeps its toggle behavior. Starting a touch directly on **Drift** still works for a coasting drift.
+Hold the tall **Gas** pedal at the far right to accelerate. **Boost** is just to its upper left and **Drift** is to its lower left. The red brake and the round item trigger sit farther in. Slide the same thumb onto **Drift** while turning to charge a burst. Return it to **Gas** to release the drift while keeping the throttle down. Sliding from **Gas** onto **Boost** works the same way for stored boost. The optional **Tap both** setting keeps its toggle behavior. Starting a touch directly on **Drift** still works for a coasting drift.
+
+Tap **Item** to fire the pickup pictured on the button.
 
 The percentage is the boost remaining. The seconds on the drift readout show the extra free boost a clean release would earn. The driver can earn a burst even with an empty boost meter.
 
@@ -26,8 +28,8 @@ These captures show the WebGL release build at 844 × 390 with touch emulation. 
 
 * [GRID Autosport mobile features](https://www.feralinteractive.com/en/games/gridautosport/android-ios/features/) lists Arrow Touch alongside wheel and tilt controls. Our joystick uses the same progressive response as the [left stick on a standard gamepad](https://www.w3.org/TR/gamepad/#dfn-standard-gamepad). The first 12% of travel on either side of center stays neutral.
 * [Pointer capture](https://developer.mozilla.org/en-US/docs/Web/API/Element/setPointerCapture) keeps the stick under the same thumb even when it slides past the rim. A second finger can operate the pedals independently.
-* [GRID Legends mobile controls](https://www.feralinteractive.com/en/games/gridlegends/android-ios/features/#phone/screenshots/screen3) and [Feral's phone screenshot](https://www.feralinteractive.com/minisite/gridlegends-mobile/images/features/screen-phone-3.jpg) show a left steering zone and translucent right pedals. The tachometer sits above the pedals. We grouped the controls around each thumb, gave brake and gas different tread patterns and left a gap for the road.
-* [Android accessibility guidance on touch targets](https://support.google.com/accessibility/android/answer/7101858?hl=en) recommends 48 dp targets with 8 dp between them. The browser uses CSS pixels. At 844 × 390 the pedals measure approximately 98 × 53 CSS px with 6 px gaps. The visible faces have rounded corners and the actual hitboxes are rectangles. The compact row on screens below 360 px high preserves at least 44 px on each axis in the tested viewports.
+* [GRID Legends mobile controls](https://www.feralinteractive.com/en/games/gridlegends/android-ios/features/#phone/screenshots/screen3) and [Feral's phone screenshot](https://www.feralinteractive.com/minisite/gridlegends-mobile/images/features/screen-phone-3.jpg) show a left steering zone and translucent right pedals. The tachometer sits above the pedals. Compare the [chase view in rain](https://www.feralinteractive.com/minisite/gridlegends-mobile/images/features/screen-phone-2.jpg) with the [cockpit layout](https://www.feralinteractive.com/minisite/gridlegends-mobile/images/features/screen-phone-3.jpg). We kept the right side translucent and used a tall ribbed accelerator and a wide horizontal brake tread.
+* [Android accessibility guidance on touch targets](https://support.google.com/accessibility/android/answer/7101858?hl=en) recommends 48 dp targets with 8 dp between them. The browser uses CSS pixels. At 844 × 390 Gas measures about 68 × 111 CSS px. Drift and Boost each measure 77 × 53 CSS px. The visible faces have rounded corners and the actual hitboxes are rectangles. The compact layout below 360 px high preserves at least 44 px on each axis in the tested viewports.
 
 ## Checking the controls
 

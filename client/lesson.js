@@ -16,7 +16,7 @@ function prompt(state, touch, tap, paired) {
     case 'steer':
       return [
         'Turn ' + direction,
-        touch ? 'Hold Gas. Push the stick ' + direction + '.' : 'Stay on the gas and hold the turn.',
+        touch ? 'Hold Gas. On the left half, drag ' + direction + '.' : 'Stay on the gas and hold the turn.',
         ['gas', direction]
       ]
     case 'drift':

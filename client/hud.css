@@ -754,11 +754,6 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
     display: none;
   }
 }
-/* A separate hit area lets the angled face inset without creating a gap
-   between the physical steering controls. */
-#touch {
-  display: none;
-}
 @media (pointer: coarse) {
   body[data-view='race'],
   .race-hud {
@@ -779,100 +774,6 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
   body[data-view='race'] #tools button {
     min-width: 44px;
     min-height: 44px;
-  }
-  #touch {
-    display: flex;
-    position: fixed;
-    bottom: var(--safe-base);
-    left: max(2.1vw, env(safe-area-inset-left));
-    right: max(2.1vw, env(safe-area-inset-right));
-    gap: clamp(2px, 0.5vw, 6px);
-    touch-action: none;
-    pointer-events: none;
-  }
-  #touch button {
-    pointer-events: auto;
-    touch-action: none;
-    position: relative;
-    isolation: isolate;
-    width: min(14%, 95px);
-    height: var(--pedal-height);
-    font: italic 900 clamp(13px, 2.43vw, 21px) / 0.96 var(--sport);
-    -webkit-tap-highlight-color: transparent;
-    transition: none;
-    text-shadow: 0 1px 2px #0008;
-    padding-inline: 1px;
-    user-select: none;
-    color: #fff;
-    filter: drop-shadow(0 3px 4px #07152555);
-    --pedal: #081628d6;
-    --light: #c5e1ff8f;
-  }
-  #touch button::before {
-    pointer-events: none;
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    content: '';
-    transform: skewX(-6deg);
-    background: linear-gradient(134deg, #ffffff25, transparent 58%) var(--pedal);
-    border: 1px solid var(--light);
-    border-bottom: 3px solid var(--light);
-    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
-  }
-  #touch .gas {
-    --pedal: #08635cda;
-    --light: #89ffe6;
-  }
-  #touch .drift {
-    margin-left: auto;
-  }
-  #touch .use {
-    --pedal: #391f28cc;
-    --light: #e89a84;
-    color: #eed3cf;
-  }
-  #touch[data-loaded] .use:not([data-pressed]) {
-    --pedal: color-mix(in srgb, var(--item) 75%, white);
-    --light: white;
-    color: #02101c;
-    text-shadow: none;
-    gap: 0.15em;
-  }
-  #touch[data-loaded] .use::after {
-    content: '';
-    pointer-events: none;
-    background: var(--token) no-repeat center / contain;
-    width: min(2em, 44%);
-    aspect-ratio: 1;
-    order: -1;
-    filter: drop-shadow(0 0 2px #051328ad);
-  }
-  #touch .boost {
-    --pedal: #005d77ed;
-    --light: #60ecff;
-  }
-  #touch[data-armed] .boost,
-  #touch .boost[aria-pressed='true'] {
-    --pedal: #54efff;
-    --light: white;
-    color: #07172a;
-    text-shadow: none;
-  }
-  #touch button[data-pressed] {
-    --light: white;
-    --pedal: #fff;
-    color: #07172a;
-    text-shadow: none;
-  }
-}
-@media (pointer: coarse) and (max-width: 645px) {
-  #touch[data-loaded] .use {
-    flex-direction: column;
-    gap: 0;
-  }
-  #touch[data-loaded] .use::after {
-    width: min(24px, 54%);
   }
 }
 @media (max-width: 670px), (max-height: 540px) {
@@ -996,22 +897,8 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting .rh-lines {
   .race-hud {
     --safe-base: max(9px, env(safe-area-inset-bottom));
   }
-  #touch button {
-    width: min(11.1vw, 86px);
-    min-width: 44px;
-  }
-  #touch {
-    gap: max(3px, 0.5vw);
-  }
   .rh-right {
     --diameter: 9.95em;
-  }
-}
-@media (pointer: coarse) and (max-width: 345px) and (max-height: 359px) {
-  #touch {
-    left: 0;
-    right: 0;
-    gap: 1px;
   }
 }
 @media (min-width: 521px) and (max-width: 780px) and (min-height: 500px) {
@@ -1374,87 +1261,12 @@ body[data-view='race'] #pending {
     --quarter: calc(50vw - 49vh);
   }
 }
-/* Thumb zones. Keep the full rectangular hitboxes, including the transparent
-   corners, and draw the pedal faces inside them. */
 @media (pointer: coarse) and (min-height: 360px) {
   body[data-view='race'],
   .race-hud {
     --step: clamp(48px, 13.5vh, 78px);
     --pedal-height: calc(2 * var(--step) + 6px);
   }
-  #touch {
-    --span: clamp(60px, min(21vw, 25vh), 106px);
-    --stick-width: min(calc(2 * var(--span) - 48px), calc(1.22 * var(--pedal-height)));
-    display: grid;
-    grid-template-columns: repeat(2, var(--span)) 1fr repeat(2, var(--span));
-    grid-template-rows: repeat(2, var(--step));
-    gap: 6px;
-  }
-  #touch button {
-    width: 100%;
-    height: 100%;
-    font-size: clamp(14px, min(4.2vw, 4vh), 21px);
-    flex-direction: column;
-    gap: .13em;
-  }
-  #touch button::before {
-    transform: none;
-    clip-path: none;
-    border-radius: 13px;
-    border-width: 1.5px 1.5px 3px;
-    background: linear-gradient(160deg, #ecf8ff21, transparent 60%) var(--pedal);
-  }
-  #touch .use {
-    grid-area: 1/1/2/3;
-    justify-self: end;
-    width: calc(2 * var(--span) - var(--stick-width));
-    --pedal: #0913259c;
-    --light: #c5e1ff80;
-  }
-  #touch[data-loaded] .use::after { width: min(44%, var(--step) * .48); }
-  #touch .brake {
-    grid-area: 1/4;
-    --pedal: #4b191cd6;
-    --light: #ff9183;
-  }
-  #touch .boost { grid-area: 1/5; }
-  #touch .drift {
-    grid-area: 2/4;
-    --pedal: #372403db;
-    --light: #ffc567;
-  }
-  #touch .gas {
-    grid-area: 2/5;
-    --pedal: #065b53ed;
-    --light: #7ef5db;
-  }
-  #touch :is(.brake, .gas, .drift, .boost)::after {
-    content: '';
-    order: -1;
-    width: 1.7em;
-    height: .72em;
-    background: currentColor;
-  }
-  #touch .brake::after {
-    background: repeating-linear-gradient(0deg, currentColor 0 2px, transparent 2px 4px);
-  }
-  #touch .gas::after {
-    transform: skewX(-12deg);
-    background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px);
-  }
-  #touch .boost::after {
-    clip-path: polygon(0 46%,50% 0,100% 46%,100% 70%,50% 26%,0 70%);
-    box-shadow: 0 .25em currentColor;
-  }
-  #touch .drift::after {
-    width: 1.3em;
-    border: solid currentColor;
-    border-width: 0 .28em;
-    background: none;
-    border-radius: 45% 0;
-    transform: skewX(-32deg);
-  }
-  #touch button[data-pressed]:not([data-coach])::before { border-color: #fff; background-color: #fff; }
 }
 @media (pointer: coarse) and (min-height: 360px) and (max-height: 749px) {
   .rh-flank { top: 56%; }
@@ -1481,121 +1293,10 @@ body[data-view='race'] #pending {
   .rh-flank { left: 145px; top: 47%; }
   .rh-flank[data-part='nearRight'] { right: 145px; }
 }
-@media (pointer: coarse) and (max-height: 359px) {
-  #touch .drift { order: 1; margin-left: 0; }
-  #touch .use { margin-left: auto; }
-}
 /* On wide phones the space between the thumbs can hold the drift gauge
    below the bumper. Keep rear-threat messages in their own upper slot. */
 @media (pointer: coarse) and (min-width: 800px) and (max-height: 540px) {
   .race-hud :is(.rh-sliding, .rh-drift-tip) {
     bottom: calc(var(--safe-base) + .56em);
-  }
-}
-
-/* One-axis thumbstick. A wide hitbox keeps the full turn reachable
-   without touching the adjacent item button, including on narrow phones. */
-@media (pointer: coarse) {
-  #touch .stick {
-    --throw: 0;
-    --ring: min(var(--stick-width), var(--pedal-height));
-    width: var(--stick-width);
-    height: var(--ring);
-    align-self: end;
-    grid-area: 1/1/3/3;
-    filter: drop-shadow(0 3px 4px #03112780);
-  }
-  #touch .stick > span {
-    pointer-events: none;
-    position: absolute;
-  }
-  #touch .stick::before {
-    inset: 0;
-    margin: auto;
-    width: var(--ring);
-    aspect-ratio: 1;
-    clip-path: none;
-    border-radius: 50%;
-    transform: none;
-    background: radial-gradient(circle, #03111f9c 40%, #071528bf 70%);
-    border: 1px solid #d7eafa90;
-  }
-  #touch .stick[data-pressed]:not([data-coach])::before {
-    background-color: #082a4199;
-    border-color: #75eaff;
-  }
-  #touch .stick-ring {
-    width: var(--ring);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: repeating-conic-gradient(from -1deg, #c1e8ffc2 0deg 1.8deg, transparent 1.8deg 15deg);
-    mask: radial-gradient(circle, transparent 59%, black 60% 65%, transparent 66%);
-  }
-  #touch .stick::after {
-    content: '';
-    width: 78%;
-    height: 3px;
-    pointer-events: none;
-    background: linear-gradient(90deg, #b9eaff80, #fff3 50%, #b9eaff80);
-    border-radius: 4px;
-  }
-  #touch .stick-cap {
-    width: min(43%, max(36px, calc(var(--ring) * 0.47)));
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(ellipse at 50% 100%, #4c6479, #162836 73%, #3a5061);
-    border: 2px solid #e5f5ff;
-    box-shadow:
-      inset 0 1px 2px #d2eaff75,
-      inset 0 0 0 4px #132839aa,
-      0 4px 6px #020c1aba;
-    left: 50%;
-    z-index: 1;
-    transform: translateX(-50%) translateX(calc(var(--throw) * var(--stick-width) * 0.31));
-    transition: transform 0.095s ease-out;
-  }
-  #touch .stick-cap::before {
-    content: '';
-    position: absolute;
-    inset: 31%;
-    background: repeating-linear-gradient(90deg, #d5f5ffba 0 12%, transparent 12% 30%);
-    border-radius: 50%;
-  }
-  #touch .stick[data-pressed] .stick-cap {
-    transition: none;
-    background: radial-gradient(circle at 50% 100%, #16718d, #0a3a4a);
-    border-color: #79faff;
-  }
-  #touch .stick[data-coach] .stick-cap {
-    border-color: var(--pedal);
-    box-shadow:
-      0 0 12px var(--pedal),
-      inset 0 0 0 3px #021a28;
-  }
-  #touch .stick[data-coach]::before {
-    border-color: var(--pedal);
-    box-shadow: inset 0 0 12px var(--pedal);
-  }
-  #touch .stick[data-coach='press']::after {
-    background: #faff75;
-    height: 5px;
-  }
-  body[data-motion='reduced'] #touch .stick-cap {
-    transition: none;
-  }
-}
-@media (pointer: coarse) and (max-height: 359px) {
-  #touch {
-    --stick-width: clamp(82px, 25vw, 124px);
-  }
-  #touch .stick::before,
-  #touch .stick-ring {
-    width: var(--stick-width);
-    height: var(--ring);
-    aspect-ratio: auto;
-    border-radius: 40px;
-  }
-  #touch .stick-ring {
-    display: none;
   }
 }

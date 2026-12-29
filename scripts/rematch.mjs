@@ -92,11 +92,11 @@ try {
   // Follow the analog input all the way to the server, including a fast
   // reversal and release while the previous move might still be queued.
   const touch = await p.context().newCDPSession(p)
-  const box = await p.locator('#touch .stick').boundingBox()
+  const box = await p.locator('#touch .stick-dial').boundingBox()
   const steer = (type, x) =>
     touch.send('Input.dispatchTouchEvent', {
       type,
-      touchPoints: x == null ? [] : [{ id: 1, x: box.x + box.width * x, y: box.y + box.height / 2 }]
+      touchPoints: x == null ? [] : [{ id: 1, x: 224 + box.width * (x - 0.5), y: 335 }]
     })
   await steer('touchStart', 0.5)
   await steer('touchMove', 0.68)

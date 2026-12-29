@@ -124,7 +124,7 @@ try {
       const rect = button.getBoundingClientRect()
       return {
         id,
-        x: rect.x + rect.width * (button.classList.contains('stick') ? 0.78 : 0.5),
+        x: rect.x + rect.width / 2,
         y: rect.y + rect.height / 2
       }
     })
@@ -132,7 +132,9 @@ try {
   assert.equal(fingers.length, 2)
   // CDP can acknowledge a touch only after the next composited frame.
   // Drive the outage by server ticks even on a very slow software renderer.
-  const pressing = touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers })
+  fingers[0].x += 46
+  const pressing = touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers })
   const until = Date.now() + 30000
   while ((!b.turned || b.frames < 110) && Date.now() < until) await b.waitForTimeout(100)
   const releasing = touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })

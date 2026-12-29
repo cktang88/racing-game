@@ -1,0 +1,259 @@
+/* Steering follows the first contact in the left half. Keep the actual
+   hit area behind interactive HUD elements, including Shiftgate. */
+#touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  #touch {
+    position: fixed;
+    right: max(2.1vw, env(safe-area-inset-right));
+    bottom: var(--safe-base);
+    --gap: clamp(3px, 0.65vw, 7px);
+    --size: clamp(46px, min(14.8vw, 17.5vh), 86px);
+    display: grid;
+    grid-template-columns: var(--size) calc(1.13 * var(--size)) var(--size);
+    grid-template-rows: repeat(2, 1fr);
+    gap: var(--gap);
+    height: var(--pedal-height);
+    pointer-events: none;
+  }
+  #touch button {
+    position: relative;
+    touch-action: none;
+    pointer-events: auto;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: none;
+    min-width: 0;
+    min-height: 0;
+    filter: drop-shadow(0 2px 3px #02081088);
+    isolation: isolate;
+    flex-direction: column;
+    gap: 2px;
+    font: italic 900 clamp(12px, min(3.45vw, 3.48vh), 17px) / 0.98 var(--sport);
+    letter-spacing: 0.045em;
+    text-shadow: 0 1px 3px #000;
+    --tone: #ecf6ff;
+    --pedal: #0b1724b0;
+    --light: #e7f6ff9c;
+  }
+  #touch button > * {
+    pointer-events: none;
+  }
+  #touch .stick {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 50vw;
+    filter: none;
+    overflow: visible;
+  }
+  #touch .stick-dial {
+    position: absolute;
+    left: min(22vw, 124px);
+    top: calc(100% - var(--safe-base) - var(--ring) / 2);
+    --ring: clamp(90px, min(28vw, 28vh), 138px);
+    width: var(--ring);
+    height: var(--ring);
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    border: 1.5px solid var(--tone);
+    border-radius: 50%;
+    background: radial-gradient(circle, #061c301a 45%, #081d3080);
+    box-shadow:
+      0 1px 5px #0005,
+      inset 0 1px 5px #0004;
+  }
+  #touch .stick[data-pressed] .stick-dial,
+  #touch .stick[data-coach='press'] .stick-dial {
+    opacity: 1;
+  }
+  #touch .stick[data-coach] .stick-dial {
+    --tone: var(--pedal);
+    box-shadow: 0 0 9px var(--tone);
+  }
+  #touch .stick-ring,
+  #touch .stick-cap {
+    position: absolute;
+    border-radius: 50%;
+  }
+  #touch .stick-ring {
+    inset: 3%;
+    background: repeating-conic-gradient(from -1deg, var(--tone) 0deg 2deg, transparent 2deg 15deg);
+    mask: radial-gradient(circle, transparent 63%, #000 64% 69%, transparent 70%);
+  }
+  #touch .stick-dial::before {
+    content: '';
+    width: 84%;
+    height: 3px;
+    background: linear-gradient(90deg, var(--tone), transparent 46% 54%, var(--tone));
+  }
+  #touch .stick-cap {
+    width: 41%;
+    aspect-ratio: 1;
+    background: radial-gradient(ellipse at 50% 95%, #96d9ef90, #0e2338de 72%);
+    border: 2px solid var(--tone);
+    box-shadow:
+      0 2px 5px #030b14aa,
+      inset 0 0 0 3px #14273a82;
+    transform: translateX(calc(var(--throw, 0) * var(--ring) * 0.32));
+  }
+  #touch .stick-cap::before {
+    content: '';
+    position: absolute;
+    inset: 27% 30%;
+    background: repeating-linear-gradient(90deg, var(--tone) 0 12%, transparent 12% 30%);
+    border-radius: 50%;
+  }
+  /* Faces flex inside stable, rectangular targets. The long accelerator
+     shares its entire inside edge with the two slide actions. */
+  #touch button:not(.stick)::before {
+    position: absolute;
+    inset: 1px 2px;
+    content: '';
+    z-index: -1;
+    border: 1px solid var(--light);
+    border-radius: var(--shape, 10px);
+    transform: skew(-5deg);
+    background:
+      linear-gradient(160deg, #e7f5ff33, transparent 44%, #0001 70%, #dae8f91a),
+      linear-gradient(0deg, color-mix(in srgb, var(--tone) 24%, transparent), transparent 40%), var(--pedal);
+    box-shadow:
+      inset 0 -2px 0 var(--tone),
+      inset 0 1px 0 #fff4,
+      inset 0 0 0 3px #07111a4a;
+  }
+  #touch svg {
+    display: block;
+    height: 49%;
+    width: 75%;
+    fill: var(--tone);
+    filter: drop-shadow(0 1px 1px #00162a8f);
+  }
+  #touch button span {
+    width: 100%;
+    text-align: center;
+  }
+  #touch .gas {
+    grid-area: 1/3/3/4;
+    --shape: 44% 17% 24% 20% / 23% 12% 14% 14%;
+    --tone: #eafaff;
+    gap: 5%;
+    font-size: clamp(15px, min(4.4vw, 4vh), 20px);
+  }
+  #touch .gas svg {
+    height: 62%;
+    width: 69%;
+  }
+  #touch .brake {
+    grid-area: 1/1;
+    --tone: #ff9585;
+    --shape: 17px 8px 8px 8px;
+  }
+  #touch .use {
+    grid-area: 2/1;
+    --shape: 50%;
+    --tone: #cdd9e6;
+    justify-self: center;
+    width: min(100%, var(--step));
+  }
+  #touch .use::before {
+    transform: none;
+  }
+  #touch[data-loaded] .use {
+    --tone: var(--item);
+    --light: var(--item);
+  }
+  #touch[data-loaded] .use svg {
+    display: none;
+  }
+  #touch[data-loaded] .use::after {
+    content: '';
+    order: -1;
+    background: var(--token) no-repeat center / contain;
+    height: 61%;
+    width: 90%;
+    pointer-events: none;
+  }
+  #touch .boost {
+    grid-area: 1/2;
+    --tone: #7de8fa;
+    --shape: 7px 16px 7px 7px;
+  }
+  #touch .drift {
+    grid-area: 2/2;
+    --tone: #ffcb77;
+    --shape: 8px 8px 8px 19px;
+  }
+  #touch[data-armed] .boost {
+    --tone: #66f7ff;
+    --light: #66f7ff;
+    --pedal: #033650ba;
+  }
+  #touch .boost[data-paired] {
+    letter-spacing: 0;
+    font-size: clamp(11px, min(2.9vw, 3vh), 14px);
+  }
+  #touch .boost[data-paired] svg {
+    height: 34%;
+  }
+  #touch .boost[data-paired] span {
+    max-width: 85%;
+  }
+  #touch button:is([data-pressed], [aria-pressed='true']):not(.stick) {
+    --pedal: var(--tone);
+    --light: white;
+    color: #051627;
+    text-shadow: none;
+  }
+  #touch button:is([data-pressed], [aria-pressed='true'], [data-coach]):not(.stick) svg {
+    fill: currentColor;
+    filter: none;
+  }
+  #touch button[data-pressed]:not(.stick)::before {
+    inset: 3px 2px 0;
+    box-shadow:
+      inset 0 2px 4px #060e2266,
+      0 0 9px color-mix(in srgb, var(--tone) 40%, transparent);
+  }
+}
+@media (pointer: coarse) and (max-height: 359px) {
+  body[data-view='race'],
+  .race-hud {
+    --step: 44px;
+    --pedal-height: 92px;
+  }
+  #touch {
+    --gap: 4px;
+    --size: clamp(46px, 14.7vw, 60px);
+  }
+  #touch .stick-dial {
+    --ring: 90px;
+  }
+}
+@media (pointer: coarse) and (min-width: 600px) {
+  #touch {
+    --size: clamp(48px, min(9.65vw, 17.5vh), 86px);
+  }
+}
+@media (pointer: coarse) and (max-height: 359px) {
+  .race-hud .rh-left {
+    bottom: calc(var(--safe-base) + 60px);
+  }
+  .race-hud .rh-right {
+    transform-origin: bottom right;
+    transform: scale(0.77);
+  }
+}
+@media (pointer: coarse) and (max-height: 359px) and (min-width: 381px) {
+  .race-hud .rh-flank {
+    top: 54%;
+  }
+}
+@media (pointer: coarse) and (max-height: 335px) and (max-width: 380px) {
+  .race-hud .rh-right {
+    transform: scale(0.72);
+  }
+}

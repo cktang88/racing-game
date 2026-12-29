@@ -51,7 +51,7 @@ async function drive(width, height, touch) {
       return p.keyboard[down ? 'down' : 'up']({ gas: 'w', right: 'd', drift: 'Space', boost: 'Shift' }[key])
     const id = key === 'right' ? 1 : 2
     const button = p.locator('#touch .' + (key === 'right' ? 'stick' : key))
-    const box = await button.boundingBox()
+    const box = await (key === 'right' ? button.locator('.stick-dial') : button).boundingBox()
     assert.ok(box && box.width > 0 && box.height > 0, key + ' is missing')
     const x = box.x + box.width * (key === 'right' ? 0.78 : 0.5),
       y = box.y + box.height / 2

@@ -11,7 +11,10 @@ export function steeringStick(root, change) {
   stick.type = 'button'
   stick.className = 'stick'
   stick.setAttribute('aria-label', 'Steering joystick')
-  stick.innerHTML = '<span class="stick-ring"></span><span class="stick-cap"></span>'
+  const dial = document.createElement('span')
+  dial.className = 'stick-dial'
+  dial.innerHTML = '<span class="stick-ring"></span><span class="stick-cap"></span>'
+  stick.append(dial)
   root.append(stick)
   let owner,
     center,
@@ -29,9 +32,12 @@ export function steeringStick(root, change) {
   stick.onpointerdown = e => {
     e.preventDefault()
     if (owner != null) return
-    const box = stick.getBoundingClientRect()
-    center = box.left + box.width / 2
-    travel = box.width * 0.34
+    // First contact is always neutral. Keep the real origin even at the
+    // screen edge. A clamped origin would steer before the thumb moved.
+    center = e.clientX
+    travel = dial.offsetWidth * 0.34
+    dial.style.left = center + 'px'
+    dial.style.top = e.clientY + 'px'
     owner = e.pointerId
     stick.setPointerCapture(owner)
     stick.setAttribute('data-pressed', '')
@@ -46,6 +52,8 @@ export function steeringStick(root, change) {
     owner = null
     stick.removeAttribute('data-pressed')
     set(center)
+    dial.style.removeProperty('left')
+    dial.style.removeProperty('top')
     if (stick.hasPointerCapture(id)) stick.releasePointerCapture(id)
   }
   stick.onpointerup =

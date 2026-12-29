@@ -262,7 +262,7 @@ function inspect(touch) {
     }
     const regions = []
     for (const el of visible(
-      '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-sliding,.rh-drift-tip,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button'
+      '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-sliding,.rh-drift-tip,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button:not(.stick)'
     )) {
       const name = el.id || el.dataset.part || el.classList[0] || el.parentNode.className
       const rect = el.getBoundingClientRect()
@@ -309,7 +309,7 @@ function inspect(touch) {
       }
       const hit = document.elementFromPoint(r.x + r.width * 0.5, r.y + r.height * 0.5)
       if (!el.contains(hit)) failures.push(el.className + ' cannot be pressed')
-      if (el.parentElement.id === 'touch') {
+      if (el.parentElement.id === 'touch' && el.className !== 'stick') {
         // The angled face must not take clicks from the next button.
         for (const x of [r.left + 1, r.right - 1])
           for (const y of [r.top + 1, r.bottom - 1]) {
@@ -519,7 +519,7 @@ async function gestures(page) {
     return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }
   }
   const middle = await centre('stick', 0)
-  const radius = (await page.locator('#touch .stick').boundingBox()).width * 0.34
+  const radius = (await page.locator('#touch .stick-dial').boundingBox()).width * 0.34
   const at = (x, y = 0) => ({ ...middle, x: middle.x + x * radius, y: middle.y + y })
   const steer = () => page.evaluate(() => window.steering)
   const gas = await centre('gas')
@@ -528,6 +528,29 @@ async function gestures(page) {
   const item = await centre('use')
   const brake = await centre('brake', 0)
 
+  const { width, height } = page.viewportSize()
+  const dial = page.locator('.stick-dial')
+  for (const [x, y] of [
+    [17, 44],
+    [width * 0.47, height * 0.74],
+    [width * 0.19, height - 14]
+  ]) {
+    const point = { x, y, id: 0 }
+    await send('touchStart', [point, gas])
+    assert.equal(await steer(), 0)
+    const r = await dial.boundingBox()
+    assert.ok(Math.abs(r.x + r.width / 2 - x) < 1 && Math.abs(r.y + r.height / 2 - y) < 1)
+    await send('touchMove', [{ ...point, x: x + radius + 3 }, gas])
+    assert.equal(await steer(), 1)
+    await send('touchEnd', [point])
+    assert.equal(await steer(), 0)
+    assert.deepEqual(await down(), ['gas'])
+    await send('touchEnd')
+    assert.deepEqual(await log(), ['gas+', 'gas-'])
+  }
+  await send('touchStart', [{ x: width * 0.61, y: height * 0.42, id: 0 }])
+  assert.deepEqual(await down(), [])
+  await send('touchEnd')
   for (const end of ['touchEnd', 'touchCancel', 'pause']) {
     await send('touchStart', [middle, boost])
     assert.equal(await steer(), 0)
@@ -554,7 +577,7 @@ async function gestures(page) {
   }
   // One thumb can change its steering angle while the other slides from
   // the gas to drift or boost. Crossing an unrelated item never fires it.
-  await send('touchStart', [at(-1.1), gas])
+  await send('touchStart', [middle, gas])
   assert.deepEqual(await log(), ['gas+'])
   await send('touchMove', [at(-1.1), drift])
   assert.deepEqual(await log(), ['drift+'])
@@ -575,6 +598,8 @@ async function gestures(page) {
   // across the steering zone must also leave steering alone.
   const left = at(-1.1),
     other = { ...at(1.1), id: 2 }
+  await send('touchStart', [middle])
+  await send('touchMove', [left])
   await send('touchStart', [left, other])
   assert.equal(await steer(), -1)
   await send('touchEnd', [other])
