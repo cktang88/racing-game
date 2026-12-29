@@ -227,15 +227,17 @@ function stand(b, track, n, s, tile) {
 
 export function mercato(b, track, n) {
   canopies(b, track)
+  // Keep the storm bay clear. The two runs of stalls end on either
+  // side of the exposed seawall, with the palms between the awnings.
   for (const [s, tile] of [
+    [613, 61],
     [629, 60],
     [636, 62],
+    [644, 63],
     [655, 61],
     [664, 60],
-    [671, 62],
-    [684, 63],
-    [691, 61],
-    [706, 60]
+    [706, 60],
+    [717, 62]
   ]) {
     stand(b, track, n, s, tile)
   }
