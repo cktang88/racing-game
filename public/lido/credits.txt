@@ -50,7 +50,8 @@ https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 Original game art
 -----------------
 villaggio.webp holds shutter, shop, railing, tile, awning and clock art.
-The remaining groves.webp cells hold individually painted foliage clusters,
-cedar and palm leaves, flowers and grasses. The canopy.webp shadow stamps
-were baked from the original palm and foliage cells.
+The first five groves.webp cells use forked branches, individual leaf
+geometry and offline sunlight and skylight occlusion from bake-groves.py.
+The remaining original cells include palm leaves, flowers and grasses.
+The canopy.webp shadow stamps were baked from the original plant cells.
 surf.webp is an original tiled sea foam and shallow water wash.

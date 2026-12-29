@@ -1,4 +1,5 @@
 // OUT=/tmp/spire-before node scripts/spire-tour.mjs [stations in metres]
+// HD=1 for 1600 × 900 detail crops.
 // TRACK=delta OUT=/tmp/delta-after node scripts/spire-tour.mjs
 // TRACK=vale OUT=/tmp/siege node scripts/spire-tour.mjs 820 945 1080
 // Render the same centre-line chase shots at 40 m/s, including the full WebGL
@@ -41,7 +42,7 @@ try {
   })
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.evaluate(
-    async ({ id, stations }) => {
+    async ({ id, stations, hd }) => {
       const { createFilm } = await import('/client/film.js')
       const { lens } = await import('/client/lens.js')
       const { roadLight } = await import('/client/road-light.js')
@@ -65,7 +66,7 @@ try {
       const paint = roadLight(() => {})
       await paint.select(track)
       const r = new T.WebGLRenderer({ antialias: false })
-      r.setSize(800, 450)
+      r.setSize(hd ? 1600 : 800, hd ? 900 : 450)
       const film = createFilm(r, false),
         optics = lens()
       const scene = new T.Scene(),
@@ -165,14 +166,14 @@ try {
         ctx.drawImage(r.domElement, x, y, 480, 270)
         ctx.fillText(me.s + ' m', x + 8, y + 288)
         return [
-          r.domElement.toDataURL('image/jpeg', 0.95).split(',')[1],
+          r.domElement.toDataURL('image/jpeg', hd ? 0.99 : 0.95).split(',')[1],
           r.info.render.calls,
           r.info.render.triangles
         ]
       }
       window.sheet = () => sheet.toDataURL('image/jpeg', 0.94).split(',')[1]
     },
-    { id, stations }
+    { id, stations, hd: process.env.HD === '1' }
   )
   for (const [i, s] of stations.entries()) {
     const [data, calls, tris] = await page.evaluate(i => window.shot(i), i)

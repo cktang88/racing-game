@@ -24,6 +24,7 @@ export function nursery(b, track, seed = 90139) {
   // their colour from the sun side of the canopy.
   function foliage(p, w, h, tile, layers = 3, shade = 1, detail = 0, finish = 'leaf') {
     const yaw = rand() * tau
+    if (tile < 5) shade *= tile === 3 ? 0.64 : 0.71
     const tex = leafUV[tile]
     const hue = tile === 2 ? 0xc7ccaa : pick([0xd9d9b7, 0xecf8d2, 0xffffe3, 0xf1e7ba, 0xe4eccd])
     for (let i = 0; i < layers; i++) {
@@ -34,12 +35,19 @@ export function nursery(b, track, seed = 90139) {
       const base = w * (0.82 + 0.25 * rand())
       const top = h * (0.87 + 0.23 * rand())
       const angle = w * (rand() - 0.5) * 0.68
+      // In the baked broadleaf cells the root lies at (0.5, 0.21).
+      // Pivot every card about that branch joint, including tilted ones.
+      const rooted = tile <= 4 && tile !== 3
+      const t = rooted ? (0.21 - 0.012) / 0.976 : 0
+      const y = rooted ? -top * t / (1 - t) : -0.085 * h
+      const offset = lean * t
+      const z = rooted ? -angle * t / (1 - t) : -angle
       face(
         [
-          f(-base, -0.085 * h, -angle),
-          f(base, -0.085 * h, -angle),
-          f(base + lean, top, angle),
-          f(-base + lean, top, angle)
+          f(-base - offset, y, z),
+          f(base - offset, y, z),
+          f(base + lean - offset, top, angle),
+          f(-base + lean - offset, top, angle)
         ],
         hue,
         finish,
@@ -66,17 +74,24 @@ export function nursery(b, track, seed = 90139) {
     }
   }
   function cypress(p, h) {
-    const w = h * (0.088 + 0.04 * rand())
+    const w = h * (0.093 + 0.055 * rand())
     beam(p, [p[0], p[1] + h * 0.42, p[2]], 0.114, 0.068, 0x6b5140, 5)
-    foliage([p[0], p[1] + h * 0.11, p[2]], w, h * 0.97, 3, 4, 0.68)
-    for (let i = 0; i < 6; i++) {
+    // Assemble a taper from overlapping sprays. A single metre-wide
+    // cluster scaled to tree height used to smear needles into stripes.
+    const lean = 0.42 * w * sin(p[0] * 0.34)
+    for (let i = 0; i < 3; i++) {
+      const offset = h * (0.06 + i * 0.25)
+      foliage([p[0] + lean * i * 0.5, p[1] + offset, p[2]], w * (1 - i * 0.19),
+        h * 0.47, 3, 2, 0.52 + 0.16 * i)
+    }
+    for (let i = 0; i < 5; i++) {
       const a = tau * i * 0.39,
-        t = (0.72 * i) / 6
+        t = (0.72 * i) / 5
       const r = w * (1 - t)
       foliage(
         [p[0] + r * 0.58 * sin(a), p[1] + h * (t + 0.14), p[2] + r * 0.58 * cos(a)],
         r * 0.54,
-        h * 0.34,
+        h * (0.28 + 0.072 * sin(p[2] + i)),
         3,
         2,
         0.73 + 0.18 * cos(a - sun),
@@ -198,9 +213,9 @@ export function nursery(b, track, seed = 90139) {
     const yaw = rand() * tau
     const f = frame(p, yaw)
     const elbow = f(0.45 * sin(yaw), h * 0.31, h * 0.047 * cos(yaw * 2))
-    const tip = f(0.69 * sin(yaw * 2.17), h * 0.68, -0.61 * cos(yaw))
-    beam(p, elbow, 0.31, 0.22, 0x916644, 8, 'bark')
-    beam(elbow, tip, 0.235, 0.14, 0x906446, 7, 'bark')
+    const tip = f(0.91 * sin(yaw * 2.17), h * 0.66, -0.89 * cos(yaw))
+    beam(p, elbow, 0.31, 0.22, 0xab9986, 8, 'bark')
+    beam(elbow, tip, 0.227, 0.078, 0xa49b87, 7, 'bark')
     const count = 5 + floor(rand() * 3)
     for (let j = 0; j < count; j++) {
       const a = j * 2.4
@@ -208,8 +223,8 @@ export function nursery(b, track, seed = 90139) {
       const top = h * (0.58 + 0.19 * rand())
       const end = f(cos(a) * length, top, sin(a) * length)
       const fork = f(cos(a + 0.23) * length * 0.39, top * 0.73, sin(a + 0.23) * length * 0.39)
-      beam(elbow, fork, 0.14, 0.104, 0x514333, 5)
-      beam(fork, end, 0.113, 0.06, 0x64503c, 5)
+      beam(elbow, fork, 0.14, 0.104, 0x706153, 5)
+      beam(fork, end, 0.113, 0.06, 0x756954, 5)
       const shade = 0.71 + 0.23 * cos(a + yaw - sun)
       foliage(end, r * 0.67, h * (0.27 + 0.16 * rand()), 0, 3, shade)
       for (let i = 0; i < 2; i++) {

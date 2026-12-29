@@ -60,12 +60,15 @@ export function* valeGround(group, track, software) {
   const rows = []
   const growth = randomSource(6218)
   function crown(x, y, z, size, tile, near) {
-    const tilt = rand() * 3
+    // The fourth atlas cell is a tall cypress, never a broadleaf crown.
+    if (tile === 3) tile = 4
+    const hedge = size < 4
+    const tilt = hedge ? 1.87 : rand() * 3
     const reach = size * (0.84 + growth() * 0.46)
-    const hue = 0.72 + growth() * 0.34
+    const hue = 0.35 + growth() * 0.27
     function leaf(a, cx, base, cz, width, height, species, energy) {
-      const u = species * 0.25 + 0.003,
-        v = 0.754
+      const u = (species % 4) * 0.25 + 0.001,
+        v = species === 4 ? 0.501 : 0.751
       const dx = cos(a) * width * 0.5,
         dz = sin(a) * width * 0.5
       const first = positions.length / 3
@@ -77,31 +80,41 @@ export function* valeGround(group, track, software) {
         const xx = cx + dx * across,
           zz = cz + dz * across
         const c = hue * energy * (1 - 0.21 * across * cos(a - 0.89))
-        positions.push(xx, base, zz, xx - dz * 0.12, base + height, zz + dx * 0.12)
-        tex.push(u + 0.244 * t, v, u + 0.244 * t, v + 0.242)
-        shades.push(0.12 * c, 0.15 * c, 0.15 * c, 0.96 * c, c, 0.77 * c)
+        // The texture root is 21% up each spray. Keep the base
+        // directly over its branch even as the exposed tip leans.
+        positions.push(xx + dz * 0.025, base, zz - dx * 0.025,
+          xx - dz * 0.095, base + height, zz + dx * 0.095)
+        tex.push(u + 0.248 * t, v, u + 0.248 * t, v + 0.248)
+        shades.push(0.15 * c, 0.21 * c, 0.25 * c, 0.76 * c, 0.91 * c, 0.82 * c)
       }
       indices.push(first, first + 2, first + 3, first, first + 3, first + 1)
     }
+    if (hedge) {
+      leaf(tilt, x, y - size * 0.15, z, step * 1.68, size * 0.88, 0, 0.76)
+      leaf(tilt + 1.14, x, y - size * 0.16, z, size * 1.28, size * 0.67, 4, 0.88)
+      return
+    }
     if (!near) {
       for (let n = 0; n < 2; n++)
-        leaf(tilt + (n * Math.PI) / 2, x, y - size * 0.18, z, reach, size * 0.92, tile, 0.88)
+        leaf(tilt + (n * Math.PI) / 2, x, y - size * 0.28, z, reach, size * 1.06, tile, 0.84)
       return
     }
     // The downy oak has a low fork and a broad crown with slivers
     // of sky between its drooping outer limbs.
     const fork = [x + size * 0.057 * cos(tilt), y + size * 0.34, z + size * 0.057 * sin(tilt)]
-    branches.push([[x, y - size * 0.19, z], fork, size * 0.045, size * 0.024])
+    branches.push([[x, y - size * 0.19, z], fork, size * 0.032, size * 0.016])
     for (let n = 0; n < 5; n++) {
       const a = tilt + n * 2.39996
-      const radius = reach * (0.16 + growth() * 0.15)
+      const radius = reach * (0.18 + growth() * 0.17)
       const cx = x + radius * cos(a),
         cz = z + radius * sin(a)
       const base = y + size * (0.19 + growth() * 0.18)
-      const light = 0.73 - 0.25 * cos(a - 0.89)
-      leaf(a + Math.PI / 2, cx, base, cz, reach * 0.54, size * (0.37 + growth() * 0.22), tile, light)
-      branches.push([fork, [cx, base + 0.18 * size, cz], size * 0.024, size * 0.007])
+      const light = 0.78 - 0.31 * cos(a - 0.89)
+      const height = size * (0.42 + growth() * 0.17)
+      leaf(a + Math.PI / 2, cx, base, cz, reach * 0.54, height, n === 2 ? 1 : tile, light)
+      branches.push([fork, [cx, base + 0.22 * height, cz], size * 0.014, size * 0.003])
     }
+    branches.push([fork, [x, y + size * 0.61, z], size * 0.015, size * 0.004])
     for (let k = 0; k < 2; k++)
       leaf(tilt + (k * Math.PI) / 2, x, y + size * 0.49, z, reach * 0.64, size * 0.53, tile, 1.05)
   }
@@ -126,7 +139,7 @@ export function* valeGround(group, track, software) {
         12 +
         ridge +
         T.MathUtils.smoothstep(d, 22, 50) *
-          (4.3 * sin(x * 0.076 + z * 0.08) + 2.7 * sin(z * 0.21 - x * 0.086) + 1.6 * sin(z * 0.38 + x * 0.49)) +
+          (4.3 * sin(x * 0.076 + z * 0.08) + 1.7 * sin(z * 0.12 - x * 0.06) + 0.45 * sin(z * 0.2 + x * 0.14)) +
         5 * sin(x * 0.025) +
         4 * cos(z * 0.036 + x * 0.009) +
         far *
@@ -150,6 +163,13 @@ export function* valeGround(group, track, software) {
       const rock = T.MathUtils.smoothstep(h, 56, 128)
       tint.lerp(slate, rock * (0.55 + 0.21 * sin(x * 0.065 + z * 0.139))).multiplyScalar(1 - 0.28 * rock)
       color.setXYZ(i, tint.r, tint.g, tint.b)
+      // The hedge follows the long side of each field. Its dark base
+      // fixes the row to the slope without separate shadow geometry.
+      if (d > 18 && d < 63 && crops && Math.abs(a % 48) < step * 1.35) {
+        const r = 2.7 + 0.83 * cos(z * 0.24 + x * 0.31)
+        crown(x, h - 0.24, z, r, 0, false)
+        shadow[i] = max(shadow[i], 0.51)
+      }
       if (d > 28 && !crops && h < 143 && rand() < (software ? 0.31 : 0.18) && hypot(x - 130, z) < 750) {
         const size = 7 + rand() * 10
         crown(x, h, z, size, floor(rand() * 4), d < 62)
@@ -162,8 +182,11 @@ export function* valeGround(group, track, software) {
             shadow[k] = max(shadow[k], 0.58 * max(0, 1 - 1.6 * r) ** 2)
           }
       }
+      // Split the long rows at spatial boundaries. A single visible
+      // tree used to submit every other tree across the whole valley.
+      if (i % 32 === 31 && indices.length && rows.at(-1) !== indices.length) rows.push(indices.length)
     }
-    if (indices.length && rows[rows.length - 1] !== indices.length) rows.push(indices.length)
+    if (rows.at(-1) !== indices.length && indices.length) rows.push(indices.length)
     if (j % 8 === 0) yield
   }
   for (let i = 0; i < shadow.length; i++) {
@@ -179,6 +202,7 @@ export function* valeGround(group, track, software) {
   group.add(earth)
   const leaves = loader.load('/lido/groves.webp')
   leaves.colorSpace = T.SRGBColorSpace
+  leaves.anisotropy = 2
   const trees = new T.BufferGeometry()
   trees.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   trees.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
@@ -186,7 +210,7 @@ export function* valeGround(group, track, software) {
   trees.setIndex(indices)
   const grove = new T.Mesh(
     trees,
-    leafEdges(new T.MeshBasicMaterial({ map: leaves, vertexColors: true, alphaTest: 0.48, side: T.DoubleSide }))
+    leafEdges(new T.MeshBasicMaterial({ map: leaves, vertexColors: true, alphaTest: 0.42, side: T.DoubleSide }))
   )
   grove.name = 'Bellfort · oak groves'
   group.add(grove)
@@ -204,7 +228,7 @@ export function* addValeSteps(group, track, software) {
   const { branches, visibility } = yield* valeGround(group, track, software)
   const b = villageBatch(group, software)
   yield
-  for (const [root, tip, r, t] of branches) b.beam(root, tip, r, t, 0x775c43, 5, 'bark')
+  for (const [root, tip, r, t] of branches) b.beam(root, tip, r, t, 0xbba48a, 4, 'bark')
   yield* hamletSteps(group, track, software, b)
   yield
   citadel(group, track, software, b)

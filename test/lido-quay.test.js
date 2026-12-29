@@ -124,3 +124,23 @@ test('shop landings and treads are clear of street trees', () => {
   assert.ok(roots.length > 200 && surfaces.length > 300)
   for (const surface of surfaces) check(...surface)
 })
+
+test('tilted boughs meet their limb at the baked branch root', () => {
+  const root = [3, 9, -7]
+  let count = 0
+  const b = {
+    face(points, colour, finish, uv) {
+      const v = Math.floor(uv[1] * 4) * 0.25 + 0.21 * 0.25
+      const t = (v - uv[1]) / (uv[3] - uv[1])
+      for (let i = 0; i < 3; i++) {
+        const bottom = (points[0][i] + points[1][i]) / 2
+        const top = (points[2][i] + points[3][i]) / 2
+        assert.ok(Math.abs(bottom + t * (top - bottom) - root[i]) < 1e-6)
+      }
+      count++
+    }
+  }
+  const tree = nursery(b, TRACKS.delta)
+  for (const tile of [0, 1, 2, 4]) tree.foliage(root, 2, 4, tile)
+  assert.equal(count, 12)
+})
