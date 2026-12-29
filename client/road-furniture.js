@@ -207,9 +207,10 @@ export function shoulderStrips(track, strip, material, width, length, inlay) {
     for (let i = 0; i < n; i++) {
       const a = start + ((end - start) * i) / n
       const b = start + ((end - start) * (i + 1)) / n
-      // Alternate the middle of the water film to avoid dry seams.
+      // Keep the deep water against the wall. Only the driving side
+      // samples the broken shoreline, feathering the grip boundary.
       const panel = wet
-        ? [0.1, 0.9, i % 2 ? 0.8 : 0.2, i % 2 ? 0.2 : 0.8]
+        ? [side < 0 ? 0.17 : 0.025, side < 0 ? 0.975 : 0.83, i % 2 ? 0.82 : 0.18, i % 2 ? 0.18 : 0.82]
         : [0, depth / width, (a - start) / length, (b - start) / length]
       const raised = (_, s) => 0.041 + 0.008 * Math.sin(s * 3.7)
       strip(material, left, right, wet ? 0.024 : raised, wet ? 0.024 : raised, a, b, 1, 0.55, 0, false, panel)
@@ -239,7 +240,13 @@ export function* roadFeatureSteps(track, strip, owner, light, loader, pavement) 
     return
   }
   const patch = standingWater()
-  shoulderStrips(track, strip, patch, 2 * pool.half, 1.2 * pool.span)
+  // Shallow runoff exposes the grain and paint underneath. Deep pools
+  // keep full reflections so they are still distinguishable at speed.
+  const runoff = patch.clone()
+  runoff.opacity = 0.61
+  runoff.roughness = 0.21
+  runoff.envMapIntensity = 0.93
+  shoulderStrips(track, strip, runoff, 2 * pool.half, 1.2 * pool.span)
   for (const { s, x } of track.dirt) {
     const { half, span, step, orientation } = pool
     strip(patch, x - half, x + half, 0.019, 0.019, s - span, s + span, orientation(s), step)

@@ -64,10 +64,13 @@ function roadGrain() {
       const u = x / columns,
         v = y / rows,
         k = (x + y * columns) * 4
-      const b = slope(u, v),
+      // Drainage runs along the lane. Shear the long axis of the
+      // depressions to break up transverse bands. Whole turns at the
+      // edges preserve both periodic seams, including the lamp masks.
+      const b = slope(2 * u, v + u),
         f = grit(u, v),
         h = chips(u, v)
-      const a = wash(u + 0.14 * b + 0.007 * f, v + 0.071 * b + 0.021 * f)
+      const a = wash(2 * u + 0.14 * b + 0.007 * f, v + 2 * u + 0.071 * b + 0.021 * f)
       // Match the paired paths in paintRoad. Keep the edge irregular
       // as the water gathers along the compressed part of the lane.
       const lane = Math.abs(u - 0.5)

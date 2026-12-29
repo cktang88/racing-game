@@ -4,7 +4,7 @@ import * as T from 'three'
 import { trackFor } from '../shared/track.js'
 import { createRace } from '../shared/sim.js'
 import { wetMirrors } from '../client/wet-mirrors.js'
-import { standingWater, shoreline, pool } from '../client/wet-surface.js'
+import { standingWater, shoreline, pool, wetGrain } from '../client/wet-surface.js'
 import { chaseCamera } from '../client/chase-camera.js'
 
 const track = trackFor('nami')
@@ -132,4 +132,23 @@ test('eight close cars stay inside the mirror buffer through all standing water'
     race.cars.map(c => c.id),
     ids
   )
+})
+
+test('at the same distance the wet film stays more continuous along wheel travel than across the lane', () => {
+  const grain = wetGrain()
+  const { data, width, height } = grain.image
+  // One 18 × 9 m tile. Compare water coverage about 42 cm away.
+  const step = Math.round((width * 0.42) / 18)
+  assert.equal(width, 2 * height)
+  let along = 0,
+    across = 0
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const water = data[(y * width + x) * 4]
+      along += Math.abs(water - data[(((y + step) % height) * width + x) * 4])
+      across += Math.abs(water - data[(y * width + ((x + step) % width)) * 4])
+    }
+  }
+  assert.ok(across > along * 1.1)
+  grain.dispose()
 })
