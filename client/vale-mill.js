@@ -4,7 +4,7 @@ const { PI, sin, cos } = Math
 const timber = 0x674732,
   oak = 0xb08a61,
   iron = 0x382b29,
-  ivory = 0xffefca
+  ivory = 0xffeac2
 
 // The Lautrec mill has a battered rubble shell below a rotating timber
 // cap. Keep the beds horizontal as the tower narrows. The bottom courses
@@ -83,6 +83,40 @@ function palings(b, f) {
   }
 }
 
+// The canvas is tied to every second lath. The wind loads the loose
+// cloth between them while the air can still pass the bare leading edge.
+function sail(m, hub, phase) {
+  m.beam(hub(0, 0), hub(0, 11), 0.2, 0.11, timber, 8)
+  for (const x of [-1.16, -0.47, 1.16]) m.beam(hub(x, 2), hub(x, 10.94), 0.06, 0.053, oak)
+  for (let j = 0; j <= 15; j++) {
+    const y = 2 + j * 0.59
+    m.beam(hub(-1.2, y), hub(1.2, y), 0.052, 0.05, timber, 4)
+  }
+  const cloth = []
+  for (let j = 0; j <= 28; j++) {
+    const y = 2.59 + j * 0.295
+    const pressure = 0.074 * sin(phase + 0.35 * j) + 0.148 * sin((PI * (j % 4)) / 4)
+    cloth.push(
+      [-0.47, -0.16, 0.09, 0.38, 0.74, 0.98, 1.01, 1.1, 1.13, 1.16].map(x => {
+        const u = (x + 0.47) / 1.63
+        const bow = sin(u * PI)
+        const z = 0.092 + bow * (0.27 + pressure) + 0.033 * sin(y * 4 + x * 8)
+        const crease = 0.91 - 0.15 * (j % 4 === 0) + 0.1 * sin(x * 13 + y * 2 + phase)
+        const thread = x > 1 && x < 1.12 ? 0xb46b41 : ivory
+        return [...hub(x - pressure * 0.35 * (1 - u), y - 0.14 * bow, z), u, y / 2, crease, thread]
+      })
+    )
+  }
+  m.sheet(cloth, ivory)
+  for (let y = 2.59; y < 11; y += 1.18)
+    for (const x of [-0.47, 1.16])
+      m.beam(hub(x - 0.076, y, -0.09), hub(x + 0.076, y, 0.19), 0.037, 0.033, 0x876042, 4)
+  m.beam(hub(1.16, 9.67), hub(5.3, 5.3), 0.034, 0.034, 0x9a7659, 4)
+  m.beam(hub(5.3, 5.3), hub(9.67, 1.16), 0.034, 0.034, 0x9a7659, 4)
+  m.beam(hub(0, 0.33), hub(0, 1.73), 0.31, 0.23, oak, 8)
+  for (const y of [0.81, 1.51]) m.beam(hub(0, y), hub(0, y + 0.14), 0.31, 0.3, iron, 8)
+}
+
 export function mill(b, p, opening) {
   const yaw = p.heading + PI * 0.24
   const f = frame([p.x, p.y, p.z], yaw)
@@ -119,18 +153,12 @@ export function mill(b, p, opening) {
           const [u, w, v] = g(x, z, y)
           return [u, v, w]
         }
-        m.beam(hub(0, 0), hub(0, 11), 0.19, 0.098, timber, 8)
-        for (const d of [-1, 1]) m.beam(hub(1.16 * d, 2), hub(1.16 * d, 10.94), 0.06, 0.053, oak)
-        for (let j = 0; j <= 15; j++) {
-          const y = 2 + j * 0.59
-          m.beam(hub(-1.2, y), hub(1.2, y), 0.052, 0.05, timber, 4)
-        }
-        m.face(
-          [hub(0.02, 2.4, -0.17), hub(1.19, 2.4, -0.05), hub(1.19, 10.82, -0.05), hub(0.02, 10.82, -0.17)],
-          ivory
-        )
+        sail(m, hub, 1.75 * i)
       }
       m.beam([0, 0, -0.6], [0, 0, 0.55], 0.68, 0.57, iron, 18)
+      m.box([0, 0, 0.47], 1.12, 1.12, 0.35, oak)
+      m.box([0, 0, 0.62], 0.81, 0.81, 0.16, iron)
+      m.box([0, 0, 0.71], 0.42, 0.42, 0.14, 0xd6ab62)
     },
     (mesh, t) => {
       mesh.position.fromArray(origin)
