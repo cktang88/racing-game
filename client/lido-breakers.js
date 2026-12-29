@@ -323,7 +323,7 @@ export function* lidoBreakerSteps(group, track, software) {
     veilCount + close / 3
   )
   veil.mesh.renderOrder = 3
-  const wash = railWater(group, steps, sites, foam, normal)
+  const wash = railWater(group, track, steps, sites, foam, normal)
   const batches = [spray, veil]
   const look = new T.Vector3(),
     right = new T.Vector3(),

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import { TRACKS } from '../shared/track.js'
+import { HALF_WIDTH, TRACKS } from '../shared/track.js'
+import { LOOSE } from '../shared/surfaces.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { cueClock, cues, driverShow } from '../client/course-cues.js'
 import { courseAction } from '../client/course-action.js'
@@ -168,7 +169,11 @@ test('water travels across the promenade, breaks low over the outer lane and dra
       camera.position.copy(track.sample(start + 40))
       const wall = track.sample(station)
       camera.lookAt(wall.x, wall.y, wall.z)
-      const samples = Array.from({ length: 97 }, (_, i) => track.sample(station + i * 0.5 - 24))
+      const samples = Array.from({ length: 97 }, (_, i) => {
+        const s = station + i * 0.5 - 24
+        const mud = track.dirt.find(p => Math.abs(track.gap(s - p.s)) <= LOOSE.span)
+        return { ...track.sample(s), edge: mud ? side * mud.x + LOOSE.half : 0 }
+      })
       const point = new T.Vector3()
       function reach(age, scale = 1) {
         draw(kind, station, side, age, camera, scale)
@@ -183,15 +188,18 @@ test('water travels across the promenade, breaks low over the outer lane and dra
           if (color.getW(i) < 0.15) continue
           point.fromBufferAttribute(position, i)
           let d = Infinity,
-            y
+            y,
+            edge
           for (const p of samples) {
             const r = (p.x - point.x) ** 2 + (p.z - point.z) ** 2
             if (r < d) {
               d = r
               y = point.y - p.y
+              edge = p.edge
             }
           }
-          const lane = 9 - Math.sqrt(d)
+          assert.ok(Math.sqrt(d) > edge, 'the foam must not hide a patch of loose dirt')
+          const lane = HALF_WIDTH - Math.sqrt(d)
           if (lane > 0.4) assert.ok(y > 0 && y < 0.38, 'rolling water must stay on the ground')
           if (lane > 0) assert.ok(lane < 5.55, 'leave the middle of the course visible')
           spread = Math.max(spread, lane)

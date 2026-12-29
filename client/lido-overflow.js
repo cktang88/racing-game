@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { HALF_WIDTH } from '../shared/track.js'
+import { LOOSE } from '../shared/surfaces.js'
 import { clamp, mix } from './lido-batch.js'
 import { copingHeight } from './lido-marina.js'
 import { uploadPrefix } from './wet-buffer.js'
@@ -14,14 +15,23 @@ const arc = [0.16, 0.72, 1.94, 3.6, 5.18, 6.24, kerb - 0.34, kerb - 0.19, kerb +
 const film = [0.06, 0.21, 0.43, 0.62, 0.78, 0.88, 0.96, 1.04]
 const stride = arc.length + film.length
 
-function jet(col, station) {
+function jet(col, station, track) {
   const { z, height, noise } = col
   const head = smoothstep(height, 1.4, 8.6)
   const speed = 9.2 + 3.4 * head + 0.62 * cos(z * 1.18)
   const time = (kerb - 0.54) / speed
   const lift = 2.45 + 0.5 * head + 0.29 * noise[2]
   const wet = smoothstep(height, 0.93, 3.9)
-  const limit = station + z >= 2519 && station + z <= 2537 ? 2.74 : 5.18
+  // Round the runout around the loose patch instead of suddenly
+  // cutting the wave off at a straight line across the lane.
+  let limit = 5.18
+  for (const patch of track.dirt) {
+    const gap = abs(track.gap(station + z - patch.s)) - LOOSE.span
+    if (gap > 4) continue
+    const free = HALF_WIDTH - col.side * patch.x - LOOSE.half
+    const tongue = max(0, free - 0.35 + 0.19 * sin(1.46 * z))
+    limit = min(limit, mix(tongue, 5.18, smoothstep(gap, 0.51, 4)))
+  }
   return {
     speed,
     lift,
@@ -45,8 +55,8 @@ const wetAt = (jet, age, distance) => {
   return level * (1 - 0.81 * release) * smoothstep(0.98 * extent - distance, -0.04, 0.48)
 }
 
-export function railWater(group, steps, sites, map, normalMap) {
-  for (const [station, { line }] of sites) for (const col of line) col.jet = jet(col, station)
+export function railWater(group, track, steps, sites, map, normalMap) {
+  for (const [station, { line }] of sites) for (const col of line) col.jet = jet(col, station, track)
   const geo = new T.BufferGeometry()
   const count = (steps + 1) * stride
   function stream(name, n) {
