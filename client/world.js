@@ -261,10 +261,11 @@ export function createWorld(canvas, gpu, incremental = false) {
     selection = job
     if (!incremental) return fitSelection()
     const model = driver.model ?? driver.power
-    queue(MODELS.includes(model) ? model : 'pack', driver.chassis === 'trike', true, () => {
+    job.pending = new Promise(resolve => queue(MODELS.includes(model) ? model : 'pack', driver.chassis === 'trike', true, () => {
       // On worker failure makeCar falls back to local generation.
       job.ready = true
-    })
+      resolve()
+    }))
   }
   function fitSelection() {
     const { driver } = selection
@@ -702,8 +703,15 @@ export function createWorld(canvas, gpu, incremental = false) {
       return 'Lighting the grid'
     },
     configure,
-    portrait() {
-      // Save can be clicked before the first frame after an edit.
+    async portrait() {
+      // Persist the build immediately. Its optional thumbnail can wait for
+      // the worker, and a newer edit must never supply the old slot's car.
+      const job = selection
+      if (job && !job.ready) {
+        const paint = job.driver.color
+        await job.pending
+        if (job.driver.color !== paint || (selection ? selection !== job : signature !== job.signature)) return null
+      }
       if (selection) fitSelection()
       return carPortrait(renderer, gpu, showcase, studio?.probe ?? scene.environment)
     },
