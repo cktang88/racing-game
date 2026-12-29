@@ -20,7 +20,7 @@ export function villageBatch(group, software) {
   const loader = courseTextures(group)
   const map = (name, color = true) => {
     const t = loader.load(
-      (/^(limestone|vitrail|quarries|caustic)/.test(name) ? '/vale/' : '/lido/') + name + '.webp'
+      (/^(limestone|rubble|vitrail|quarries|caustic)/.test(name) ? '/vale/' : '/lido/') + name + '.webp'
     )
     if (color) t.colorSpace = T.SRGBColorSpace
     t.wrapS = t.wrapT = T.RepeatWrapping
@@ -71,7 +71,7 @@ export function villageBatch(group, software) {
       }),
       leaf: leafEdges(new T.MeshBasicMaterial({ ...common, map: leaves, alphaTest: 0.44 })),
       ashlar: stone('ashlar', 'ashlar-normal'),
-      masonry: stone('wall', 'brick'),
+      masonry: stone('rubble', 'rubble-normal'),
       glass: new T.MeshStandardMaterial({
         ...common,
         map: map('quarries'),
