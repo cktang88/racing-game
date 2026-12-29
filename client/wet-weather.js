@@ -162,8 +162,8 @@ export function wetWeather(group, track, software) {
       }
     }
   }
-  function tyres(c, me, t, low, slot) {
-    if (c.v < 9 || c.air || c.lift > 0.05 || !onCourse(c, me, track)) return
+  function tyres(c, me, t, low, slot, calm) {
+    if (c.v < 9 || c.air || c.lift > 0 || !onCourse(c, me, track)) return
     const d = track.gap(c.s - me.s)
     if (d < -3 || d > (low ? 30 : 47)) return
     const p = track.sample(c.s, c.x, c.route)
@@ -181,8 +181,13 @@ export function wetWeather(group, track, software) {
     const slip = sin((c.yaw || 0) - Math.atan2(c.vx || 0, c.v))
     const shear = min(1, Math.abs(slip) * 3.5)
     const hit = c.muddy ? 1 : 0.54 + 0.22 * shear + (c.braking ? 0.11 : 0)
-    const load = hit * min(c.v / 46, 1)
-    const n = low ? 6 : 13
+    // Thin surface film produces a low veil. A tyre entering standing
+    // water displaces a denser outward sheet whose arc falls under gravity.
+    const pace = T.MathUtils.smoothstep(c.v, 8, 65)
+    const load = hit * (0.08 + 0.92 * pace) * (calm ? 0.38 : 1)
+    const fan = (0.37 + 0.63 * pace) * (calm ? 0.54 : 1)
+    const depth = c.muddy ? 1 : 0.28
+    const n = calm ? 4 : low ? 6 : 13
     const own = c === me
     const energy = own ? 1.39 : c.muddy ? 0.8 : 0.89
     for (const wheel of axle.x) {
@@ -194,19 +199,20 @@ export function wetWeather(group, track, software) {
         // Give each driver a stable, different spray pattern.
         const k = i * 3 + (side > 0 ? 387 : 217) + slot * 51
         const age = wrap(t * (3.38 + slot * 0.091) + (i + 0.68 * random[k + 1]) / n + 0.17 * side)
-        const rise = (0.45 + 0.66 * hit) * age * (0.51 + random[k + 1] * 0.83)
+        const rise = (0.48 + 0.81 * hit) * age * (0.51 + random[k + 1] * 0.83) * fan
         const back = 0.12 + age * min(c.v * 0.094, own ? 3.5 : 4.4)
         const across =
-          back * slip + side * (age * (hover ? 1.25 : 0.77 + 0.32 * shear) + 0.17 * random[k + 2])
+          back * slip +
+          side * (age * fan * (hover ? 1.25 : 0.71 + 0.32 * shear + 0.47 * depth) + 0.17 * random[k + 2])
         const x = ox + across * u - back * v,
           z = oz + across * v + back * u
         const y = oy + rise - back * grade - across * roll
-        const width = (hover ? 0.56 : 0.27) + age * 0.66 + 0.21 * hit
+        const width = (hover ? 0.56 : 0.23) + (age * 0.81 + 0.22 * hit) * fan
         const tint = (1 - age) * min(1, age * 13)
         const jet = c.boosting ? tint : 0
         quad(
           2,
-          tint * load * energy * (low ? 0.66 : 0.35),
+          tint * load * energy * (low ? 0.54 : 0.29),
           x,
           y,
           z,
@@ -222,10 +228,11 @@ export function wetWeather(group, track, software) {
         )
         // A separate narrow stream of bright droplets catches the lateral
         // throw from each shoulder. Keep the centre of the view clear.
-        if (!hover && i % 3 === 0) {
+        if (hover || calm) continue
+        if (i % 3 === 0) {
           const q = age * 1.7 + 0.26
           const spread = q * slip + side * (0.14 + q * (0.11 + 0.42 * random[k + 1] + 0.23 * shear))
-          const lift = (0.08 + 0.22 * hit + 0.24 * random[k + 2]) * q * (1 - age)
+          const lift = fan * (0.08 + 0.22 * hit + 0.24 * random[k + 2]) * q * (1 - age)
           const s = side * (0.054 + 0.095 * random[k])
           const r = low ? 0.055 : 0.037
           quad(
@@ -242,36 +249,35 @@ export function wetWeather(group, track, software) {
             s * v + 0.19 * u
           )
         }
-        if (!hover && (i % 2 === 0 || hit === 1)) {
-          const rx = x + side * random[k + 2] * u * hit,
-            rz = z + side * random[k + 2] * v * hit
+        if (i % 2 === 0 || hit === 1) {
+          // Project fast beads along their instantaneous tangents. The
+          // tips arc down to the road while finer mist stays suspended.
+          const travel = (0.95 + random[k + 1] * 2.8) * fan
+          const arc = (0.22 + random[k + 2] * 0.92) * depth * fan
+          const spread = side * (0.34 + random[k] * 1.52) * fan + travel * slip
+          const dx = spread * u - travel * v,
+            dz = spread * v + travel * u
+          const fall = travel * grade + spread * roll
+          const rx = ox + age * dx,
+            rz = oz + age * dz
+          const ry = oy + 4 * arc * age * (1 - age) - age * fall
+          const radius = 0.014 + 0.023 * random[k + 1]
+          const shutter = 0.032 + 0.032 * pace
           quad(
             0,
-            (1 - age) * load * 0.34,
+            tint * load * 0.68,
             rx,
-            y + 0.47 * hit * random[k],
+            ry,
             rz,
-            right.x * 0.034,
+            right.x * radius,
             0,
-            right.z * 0.034,
-            -v * 0.18,
-            0.086,
-            u * 0.18
+            right.z * radius,
+            dx * shutter,
+            (4 * arc * (1 - 2 * age) - fall) * shutter,
+            dz * shutter
           )
-          if (c.muddy)
-            quad(
-              3,
-              (1 - age) * load * 0.45,
-              rx,
-              y + 0.53 * random[k],
-              rz,
-              right.x * 0.061,
-              0,
-              right.z * 0.061,
-              0,
-              0.09,
-              0
-            )
+          if (c.muddy && i % 2 === 0)
+            quad(3, tint * load * 0.58, rx, ry, rz, right.x * 0.048, 0, right.z * 0.048, 0, 0.057, 0)
         }
       }
     }
@@ -312,16 +318,16 @@ export function wetWeather(group, track, software) {
       )
     }
   }
-  function update(t, camera, race, me, scale) {
+  function update(t, camera, race, me, scale, calm = false) {
     spray.begin()
     tracks.begin()
     if (me && camera && race) {
-      const low = software || scale < 0.82
+      const low = calm || software || scale < 0.82
       camera.getWorldDirection(forward)
       right.setFromMatrixColumn(camera.matrixWorld, 0)
-      ripples(t, me, low)
-      for (let i = 0; i < race.cars.length; i++) tyres(race.cars[i], me, t, low, i)
-      shower(t, camera, me, low)
+      if (!calm) ripples(t, me, low)
+      for (let i = 0; i < race.cars.length; i++) tyres(race.cars[i], me, t, low, i, calm)
+      if (!calm) shower(t, camera, me, low)
     }
     spray.end()
     tracks.end()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Group, PerspectiveCamera } from 'three'
-import { tyrePlumes } from '../client/tyre-plume.js'
+import { tyrePlumes, looseSurface } from '../client/tyre-plume.js'
 import { rearRubber } from '../client/impact-skids.js'
 
 function rig(chassis = 'street', n = 1) {
@@ -118,4 +118,42 @@ test('dust and smoke share a single bounded draw, with no distant plume or share
   const max = color.getW(0)
   frame(1 / 30, true, true)
   assert.ok(color.getW(0) < max * 0.6)
+})
+
+test('loose materials follow painted road transitions, shoulders, routes and the finish seam', () => {
+  const at = (track, s, x = 0, muddy = false, route = 0) => looseSurface({ track, s, x, muddy, route })
+  assert.equal(at('spire', 3590), 'shale')
+  assert.equal(at('spire', 4040), null)
+  assert.equal(at('spire', 3600, 0, false, 1), null)
+  assert.equal(at('delta', -3), 'arena')
+  assert.equal(at('delta', 12), 'arena')
+  assert.equal(at('delta', 316), null)
+  assert.equal(at('vale', 660), 'arena')
+  assert.equal(at('vale', 620, -7.5, true), 'earth')
+  assert.equal(at('vale', 622, 2.4, true), 'mud')
+  assert.equal(at('vale', 3620, 7.25, true), null)
+  assert.equal(at('caldera', 1900, 5, true), 'sand')
+  assert.equal(at('nami', 912, 0, true), null)
+})
+
+test('fast loose tyres shed suspended fines while low speed, airborne and calm cases stay restrained', () => {
+  function run(speed, extra = {}, calm = false) {
+    const { frame, geom, cars, mesh } = rig()
+    Object.assign(cars[0], { v: speed, muddy: true, drifting: false, ...extra })
+    for (let i = 0; i < 24; i++) frame(1 / 60, true, calm)
+    const { position, color, uv } = geom.attributes
+    const n = position.updateRanges[0]?.count / 3 || 0
+    let billows = 0,
+      peak = 0
+    for (let i = 0; i < n; i++) {
+      if (uv.getY(i) > 0.5) billows++
+      peak = Math.max(peak, color.getW(i))
+    }
+    return { billows, peak, visible: mesh.visible }
+  }
+  const fast = run(62)
+  assert.ok(fast.billows > 0 && fast.peak > run(17).peak * 2)
+  assert.equal(run(62, {}, true).billows, 0)
+  for (const options of [{ air: 1 }, { lift: 0.04 }, { track: 'nami' }, { v: 0 }])
+    assert.equal(run(62, options).visible, false)
 })

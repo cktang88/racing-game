@@ -104,6 +104,7 @@ function sample() {
     life: 0,
     profile: null,
     energy: 0,
+    roll: 0,
     side: 0,
     billows: false,
     joined: false
@@ -230,6 +231,7 @@ export function tyrePlumes(scene) {
       row.energy = dirt ? energy * (calm ? 0.68 : 1) : 1
       row.billows = dirt && !calm && gap < 38
       row.pressure = pressure
+      row.roll = row.billows ? fast : 0
       row.u = joined ? prev.u + len / 8.5 : (c.s || 0) / 8.5 + i * 0.38
       if (!moving) {
         trail.next = (trail.next + 1) % steps
@@ -282,26 +284,34 @@ export function tyrePlumes(scene) {
   function draw(trail, camera) {
     if (!trail.count) return
     let next = false
+    let live = 0
     for (let i = 0; i < trail.count; i++) {
       const row = trail.rows[(trail.next + steps - 1 - i) % steps]
       const age = time - row.time,
         f = age / row.life
       if (f >= 1) {
-        if (i === 0) trail.count = 0
-        break
+        // After a material change an older cloud can outlive the most
+        // recent wake. Keep it detached until its own lifetime expires.
+        next = false
+        continue
       }
+      live = i + 1
       const profile = row.profile
       const swirl = sin(row.u * 11 + 5 * f)
       const drift = age * (1 - 0.32 * f)
       const x = row.x + row.ux * drift
       const z = row.z + row.uz * drift
       const y = row.y + row.uy * drift + age * profile.lift * row.energy * (1 + swirl * 0.28)
-      const width = (0.22 + f * profile.spread * row.energy) * (1 + 0.11 * swirl)
+      // A fast wheel makes a tight jet that rapidly opens under the
+      // diffuser. Looser material breaks away in the surrounding air.
+      const openness = f + row.roll * (1 - f) * smoothstep(age, 0, 0.12) * 0.18
+      const width = (0.19 + openness * profile.spread * row.energy) * (1 + (0.11 + 0.16 * row.roll) * swirl)
       const height = width * (profile === smoke ? 0.79 : 0.62 + 0.36 * row.energy)
       const r = width * row.side
       const d = (x - camera.x) ** 2 + (y - camera.y) ** 2 + (z - camera.z) ** 2
       const alpha =
         row.pressure *
+        (0.99 - 0.2 * row.roll * swirl) *
         (1 - smoothstep(f, 0.26, 1)) *
         smoothstep(d, 3, 14) *
         (next || i === 0 ? 1 : 0) *
@@ -325,8 +335,8 @@ export function tyrePlumes(scene) {
       }
       if (row.billows && alpha > 0.015 && age > 0.025 && i + 1 < trail.count) {
         const prev = trail.rows[(trail.next + steps - 2 - i) % steps]
-        if (Math.floor(row.u * 4.5) !== Math.floor(prev.u * 4.5)) {
-          const throwSide = r * (0.48 + 0.25 * swirl)
+        if (Math.floor(row.u * 5.15) !== Math.floor(prev.u * 5.15)) {
+          const throwSide = r * (0.63 + 0.38 * swirl)
           const rise = height * (0.38 + 0.29 * sin(row.u * 17.7))
           billow(
             row,
@@ -335,13 +345,14 @@ export function tyrePlumes(scene) {
             z + row.rz * throwSide,
             f,
             (0.38 + width * 0.87) * (0.98 + 0.23 * swirl),
-            alpha * 0.82 * smoothstep(age, 0.025, 0.077)
+            alpha * 0.89 * smoothstep(age, 0.019, 0.057)
           )
         }
       }
       next = row.joined
       vertices += 4
     }
+    trail.count = live
   }
   return {
     trace,

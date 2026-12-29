@@ -135,3 +135,19 @@ test('standing water clears more strongly, with a fixed draw and upload budget f
     assert.ok(me.s > 1900)
   }
 })
+
+test('calm weather keeps tyre displacement without falling rain, splashes or airborne contact', () => {
+  const { rain, me, cars, spray, camera } = rig()
+  function frames(calm) {
+    rain.update(1, camera, { cars }, me, 1, calm)
+    return spray.visible ? spray.geometry.drawRange.count / 6 : 0
+  }
+  me.muddy = true
+  const full = frames(false),
+    low = frames(true)
+  assert.ok(low > 0 && low < full * 0.3)
+  me.lift = 0.02
+  assert.equal(frames(true), 0)
+  me.lift = me.v = 0
+  assert.equal(frames(true), 0)
+})
