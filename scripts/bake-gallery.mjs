@@ -192,6 +192,10 @@ async function bakeRig(female) {
           new Quaternion().setFromAxisAngle(v(1, 0, 0), pitch + (motion === 'phone' ? 0.157 : 0.079))
         )
       }
+      // A hood belongs to the body material but follows the same joint
+      // as the face. Apply the eye adjustment to both before skinning.
+      const target = angle.clone().multiply(headRest.clone().invert())
+      placeJoint(head, target.multiply(head.getWorldQuaternion(new Quaternion()).invert()))
       transform(new Matrix4().makeRotationFromQuaternion(angle).setPosition(position(head)))
       transform(prop)
       bones.forEach((bone, i) =>
@@ -225,7 +229,7 @@ function bakeBody({ body }, slot) {
   }
   function level(src, n) {
     return simplify.simplifyWithAttributes(src, xyz, 3, attributes, 3, [0.13, 0.13, 0.029], null, n * 3, 1, [
-      'Permissive',
+      ...(n < 1180 ? ['Permissive'] : []),
       'Sparse'
     ])[0]
   }
