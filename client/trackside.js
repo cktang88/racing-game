@@ -1,3 +1,4 @@
+import { marketHall, velarium } from './gallery-roofs.js'
 import { crowdSteps } from './gallery-people.js'
 import { readGallery } from './gallery-data.js'
 import { asset } from './assets.js'
@@ -10,6 +11,8 @@ import { prints, uv, panel } from './trackside-print.js'
 
 const { sin, cos, PI } = Math
 const bands = panel(2)
+const lumber = panel(6, 0.01, 0.202, 0.97, 0.079)
+const upright = [...lumber.slice(2), ...lumber.slice(0, 2)]
 const plain = uv(5)
 const v = p => new T.Vector3(...p)
 const white = 0xffffff
@@ -24,7 +27,7 @@ const shade = c => {
 
 // Local metres. The front rail is at z = 0. Positive z points at the racers.
 // The moving parts live in a separate, single-batch section.
-function section() {
+function section(timber = false) {
   const xyz = [],
     rgb = [],
     st = [],
@@ -54,7 +57,8 @@ function section() {
   function strip(a, b) {
     for (let i = 1; i < a.length; i++) index.push(a[i - 1], a[i], b[i], a[i - 1], b[i], b[i - 1])
   }
-  function block(x, y, z, w, h, d, c, ao = 0.65) {
+  function block(x, y, z, w, h, d, c, ao = 0.65, chart) {
+    const grain = chart ?? (timber ? (h > Math.max(w, d) ? upright : lumber) : bands)
     function level(k) {
       return [
         [x - w / 2, y + k, z - d / 2],
@@ -67,10 +71,10 @@ function section() {
       b = level(h / 2)
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4
-      face([a[j], a[i], b[i], b[j]], c, [ao, ao, 1, 1], bands)
+      face([a[j], a[i], b[i], b[j]], c, [ao, ao, 1, 1], grain)
     }
-    face([b[3], b[2], b[1], b[0]], c, 1, bands)
-    face(a, c, ao * 0.58, bands)
+    face([b[3], b[2], b[1], b[0]], c, 1, grain)
+    face(a, c, ao * 0.58, grain)
   }
   function tube(a, b, r, c, sides = 5) {
     const axis = v(b).sub(v(a)).normalize()
@@ -114,12 +118,12 @@ function section() {
 
 // Timber decks stand on the desert soil. Cantilevered marine trusses tie
 // the night galleries to the outside web of the bridge, below the railing.
-function deck(frame, lights, base, night, desert, team, pierHeight) {
+function deck(frame, lights, base, night, desert, team, pierHeight, historic) {
   const { face, block, tube } = frame
   const [primary, contrast] = team
-  const rail = desert ? 0x534337 : night ? 0x8793ac : aluminium
-  const floor = desert ? 0x874624 : night ? 0x38314a : 0x938170
-  const riser = desert ? 0x713821 : night ? 0x302f48 : 0x134766
+  const rail = historic ? 0x724529 : desert ? 0x534337 : night ? 0x8793ac : aluminium
+  const floor = historic ? 0xba8861 : desert ? 0x874624 : night ? 0x38314a : 0x938170
+  const riser = historic ? 0x78432e : desert ? 0x713821 : night ? 0x302f48 : 0x134766
   for (const y of [0, 1]) {
     block(0, base + 0.61 * y - 0.077, -0.69 - 1.42 * y, 12.08, 0.154, 1.42, floor)
     block(0, base + 0.61 * y - 0.315, -0.052 - 1.42 * y, 12.08, 0.472, 0.086, riser)
@@ -191,7 +195,7 @@ function deck(frame, lights, base, night, desert, team, pierHeight) {
     }
     if (night) lights.block(start + 1.961, base - 0.117, 0.064, 3.91, 0.067, 0.07, primary)
   }
-  block(0, base - 0.145, -0.024, 12.08, 0.093, 0.116, night ? contrast : primary)
+  block(0, base - 0.145, -0.024, 12.08, 0.093, 0.116, night ? contrast : historic ? 0x865734 : primary)
   if (night) lights.block(0, base + 1.064, 0.006, 12, 0.028, 0.038, contrast)
 }
 
@@ -303,14 +307,17 @@ function* pavilion(parent, track, station, side, index, materials) {
   gallery.position.set(p.x, p.y, p.z)
   gallery.rotation.y = -p.heading - (side * PI) / 2
   parent.add(gallery)
-  const frame = section(),
+  const historic = track.id === 'vale' || track.id === 'delta'
+  const frame = section(historic || desert),
     lights = section()
   const { red, cool } = raceColours(track.id)
-  const team = index ? [cool, red] : [red, cool]
+  const team = track.id === 'delta' ? [0x8e2520, 0xe4ba68] : index ? [cool, red] : [red, cool]
   lights.tint(2.15)
-  deck(frame, lights, base, night, desert, team, pier ? p.y : 0)
+  deck(frame, lights, base, night, desert, team, pier ? p.y : 0, historic)
   yield
-  roof(frame, lights, base, night, desert, team)
+  if (track.id === 'delta') velarium(frame, base)
+  else if (track.id === 'vale' || track.id === 'spire') marketHall(frame, base, track.id === 'spire')
+  else roof(frame, lights, base, night, desert, team)
   yield
   const house = frame.attach(gallery, 'Race deck', materials[0])
   house.castShadow = !night

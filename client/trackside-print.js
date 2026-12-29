@@ -3,7 +3,10 @@ import { skinTones } from './faces.js'
 
 // One mipmapped sheet per paddock. Every island has a white gutter so
 // the lettering cannot bleed onto the faces or sleeves in the next row.
-export const uv = (tile, x = 0.5, y = 0.5) => [(tile + 0.024 + x * 0.952) / 6, 1 - (0.024 + y * 0.952) / 6]
+export const uv = (tile, x = 0.5, y = 0.5) => [
+  ((tile < 6 ? tile : 4 + (tile % 2)) + 0.024 + x * 0.952) / 6,
+  1 - ((tile < 6 ? 0 : (tile >> 1) - 2) + 0.024 + y * 0.952) / 6
+]
 export const panel = (tile, x = 0, y = 0, width = 1, height = 1) => [
   ...uv(tile, x, y + height),
   ...uv(tile, x + width, y + height),
@@ -133,16 +136,20 @@ export function prints(group, { id, name }) {
   })
   if (typeof Image !== 'undefined') {
     const loader = courseTextures(group)
-    const patch = (file, y, w, h) =>
+    const patch = (file, y, w, h, x = 0) =>
       loader.load(file, map => {
         const ctx = sheet.image.getContext('2d')
-        ctx.clearRect(0, y, w, h)
-        ctx.drawImage(map.image, 0, y, w, h)
+        ctx.clearRect(x, y, w, h)
+        ctx.drawImage(map.image, x, y, w, h)
         sheet.needsUpdate = true
         map.dispose()
       })
     patch('/faces.webp', 256, 1024, 512)
     patch('/people/gallery.webp', 768, 1536, 768)
+    if (['delta', 'vale', 'spire', 'caldera'].includes(id)) patch('/caldera/timber.webp', 256, 256, 256, 1024)
+    if (id === 'delta') patch('/lido/ashlar.webp', 256, 256, 256, 1280)
+    if (id === 'vale') patch('/lido/roof.webp', 512, 256, 256, 1024)
+    if (id === 'spire') patch('/caldera/siding.webp', 512, 256, 256, 1024)
   }
   return sheet
 }
