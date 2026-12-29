@@ -127,3 +127,19 @@ test('pavement reads each packed surface once in the WebGL fragment', () => {
     }
   }
 })
+
+test('basalt sediment follows the packed crevices without another sampler or a shader cache collision', () => {
+  const packed = new T.Texture()
+  const material = deck => {
+    const mat = new T.MeshPhysicalMaterial({ roughnessMap: packed, aoMap: packed })
+    mat.userData.deck = deck
+    return roadWear(mat, TRACKS.delta, { load: () => new T.Texture() })
+  }
+  const stone = material('basalt')
+  const sand = material('arena')
+  assert.notEqual(stone.customProgramCacheKey(), sand.customProgramCacheKey())
+  const shader = { ...T.ShaderLib.physical, uniforms: {} }
+  stone.onBeforeCompile(shader)
+  assert.match(shader.fragmentShader, /float joint = .*texelRoughness\.r/)
+  assert.doesNotMatch(shader.fragmentShader, /texture2D\(\s*aoMap,/)
+})

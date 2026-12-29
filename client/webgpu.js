@@ -433,17 +433,28 @@ export async function createGPU(canvas) {
       if (mat.roughnessMap && mat.aoMap) {
         const bed = texture(mat.aoMap).toVar()
         const film = mat.absorption ? texture(mat.roughnessMap).toVar() : bed
-        let rough = film.g.mul(materialReference('roughness', 'float'))
+        let rough = film.g
+          .mul(materialReference('roughness', 'float'))
+          .mul(mix(1, wear.r.mul(0.54).add(0.61), wear.a))
         if (mat.absorption) {
-          albedo = vec4(albedo.rgb.mul(film.r.mul(mat.absorption).oneMinus()), albedo.a)
-          rough = rough.mul(mix(bed.g.mul(0.8).add(0.45), 1, film.r))
-          mat.clearcoatNode = film.r.mul(materialReference('clearcoat', 'float'))
-          mat.clearcoatRoughnessNode = film.g.mul(materialReference('clearcoatRoughness', 'float'))
+          const cleared = smoothstep(0.63, 1, wear.r)
+          const coverage = film.r.mul(cleared.mul(0.68).oneMinus())
+          const width = film.g.add(cleared.mul(0.12))
+          albedo = vec4(albedo.rgb.mul(coverage.mul(mat.absorption).oneMinus()), albedo.a)
+          rough = rough
+            .add(cleared.mul(0.12).mul(materialReference('roughness', 'float')))
+            .mul(mix(bed.g.mul(0.8).add(0.45), 1, coverage))
+          mat.clearcoatNode = coverage.mul(materialReference('clearcoat', 'float'))
+          mat.clearcoatRoughnessNode = width.mul(materialReference('clearcoatRoughness', 'float'))
+        } else if (mat.userData.deck === 'basalt') {
+          const fill = smoothstep(0.58, 0.95, bed.r).oneMinus().mul(wear.g.mul(0.56).add(0.24))
+          albedo = vec4(mix(albedo.rgb, vec3(0.34, 0.286, 0.214), fill), albedo.a)
+          rough = mix(rough, 0.93, fill)
         }
         mat.aoNode = bed.r.sub(1).mul(materialReference('aoMapIntensity', 'float')).add(1)
         if (mat.metalnessMap === mat.aoMap)
           mat.metalnessNode = bed.b.mul(materialReference('metalness', 'float'))
-        mat.roughnessNode = rough.mul(mix(1, wear.r.mul(0.54).add(0.61), wear.a))
+        mat.roughnessNode = rough
       }
       mat.colorNode = albedo
     }

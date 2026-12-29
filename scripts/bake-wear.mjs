@@ -230,7 +230,14 @@ function bake(track, survey) {
       last = branch ? end - 2 : end
     for (let y = max(0, floor(rowAt(start - 8))); y < min(height, rowAt(end + 8)); y++) {
       const s = metres(y)
-      const earth = historical && surfaceAt(track,s,route) === 'arena'
+      const deck = surfaceAt(track, s, route)
+      const earth = deck === 'arena' || deck === 'hardpan'
+      const stone = deck === 'basalt' || deck === 'piazza' || deck === 'quayside'
+      // Curvature and low-frequency wander carry the paired wheel paths
+      // across paving changes as the lane bends through an apex.
+      const bend = Math.tanh(57 * track.sample(min(end, max(start, s)), 0, route).curvature)
+      const wander = noise(147, s * 0.026)
+      const pitch = historical ? 4.85 : 5.4
       const weight = branch ? smooth(min(s - first, last - s) * 0.13) : 1
       // The loose surface mesh lives on the main road. Give the loose
       // bank a broken dark contact edge, even at grazing sun angles.
@@ -281,16 +288,35 @@ function bake(track, survey) {
             chalk *= 1 - edge
           }
         }
-        if (historical) {
-          // Long wheel-polished bands break up the tiled scans. Leave packed
-          // earth darker in the cart grooves with powder on both shoulders.
-          const a = x + drift * .68 + big * .11
-          const rut = Math.abs((a + 12.5) % 5 - 2.5)
-          const worn = smooth(1 - Math.abs(rut - .85) / (earth ? .39 : .68))
-          chalk += .32 * smooth(1 - t / (3.3 + 2 * wash) + big*.74) * (1 - tread)
-          mottling += .24 * big + .16 * wash - worn * (earth ? .24 : .12)
-          finish += (earth ? -.22 : -.31) * worn + .17 * big
+        // Paired patches, rubbed clean of powder, with thin displaced
+        // banks alongside. Modulate each trail independently so an empty
+        // straight has no uniformly repeating pair of painted stripes.
+        const lane = Math.round(x / pitch)
+        const pass = noise(121 + lane, s * 0.062)
+        const center = lane * pitch + bend * 0.84 + wander * 0.92 + pass * 0.22
+        const path = abs(x - center + big * 0.12)
+        const dx = abs(path - (earth ? 0.78 : 0.87))
+        const weightAtWheel = 0.72 + 0.44 * pass + 0.28 * noise(67 + lane, s * 0.19) + 0.18 * small
+        const sweep = smooth(1 - dx / (earth ? 0.45 : 0.73)) * weightAtWheel
+        const rut = smooth(1 - dx / (earth ? 0.21 : 0.28)) * weightAtWheel
+        const banked = smooth(1 - abs(dx - 0.29) / 0.16) * weightAtWheel
+        if (stone || earth) {
+          const fill = smooth(0.38 + 0.9 * big + 0.32 * small + 0.78 * wash)
+          const grit = smooth(1 - t / (3.3 + 2 * wash) + big * 0.74)
+          chalk += (0.37 * grit + 0.25 * fill + (earth ? 0.19 : 0.08) * banked) * (1 - tread)
+          mottling += 0.28 * big + 0.17 * wash + (earth ? 0.12 : 0.04) * banked
+          mottling -= (earth ? 0.26 : 0.16) * sweep + (earth ? 0.12 : 0.05) * rut
+          finish += (earth ? -0.24 : -0.42) * sweep + 0.19 * big
+        } else if (damp) {
+          // The tyre displaces water. The compacted bed shows through in
+          // the track while the edges retain a thin glossy bead.
+          finish += 0.31 * sweep + 0.22 * rut - 0.18 * banked + 0.42 * big + 0.44 * wash
+          mottling += 0.16 * big + 0.17 * wash - 0.09 * sweep
+        } else {
+          mottling += 0.16 * big + 0.07 * wash - 0.15 * sweep - 0.04 * rut
+          finish += 0.14 * wash - 0.32 * sweep
         }
+        chalk *= 1 - 0.83 * sweep
         const albedo = 0.67 + (mottling + pigment[i] - tread * (damp ? 0.33 : 0.33 + 0.08 * Math.sin(s * 0.082 + x * 0.37)) + chalk * 0.13) * weight
         const roughness =
           0.72 + (finish + chalk * 0.62 + tread * (damp ? 0.18 : desert ? -0.21 : -0.28)) * weight
@@ -352,7 +378,7 @@ try {
           .putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), width, height), 0, 0)
         return canvas.toDataURL('image/webp', quality).split(',')[1]
       },
-      { source, width, height, quality: id === 'nami' ? 0.8 : id === 'spire' ? 0.62 : id === 'delta' ? 0.68 : id === 'vale' ? 0.64 : 0.74 }
+      { source, width, height, quality: id === 'nami' ? 0.78 : id === 'spire' ? 0.59 : id === 'delta' ? 0.68 : id === 'vale' ? 0.64 : 0.73 }
     )
     const packed = Buffer.from(data, 'base64')
     await writeFile('public/road/' + id + '-wear.webp', packed)

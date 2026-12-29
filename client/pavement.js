@@ -10,7 +10,7 @@ function paintRoad(c, w, h, track) {
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const wet = track.id === 'nami',
     desert = courseKit(track.id) === 'caldera'
-  c.fillStyle = wet ? '#1b2230' : desert ? '#57585e' : '#625e59'
+  c.fillStyle = wet ? '#1b2230' : desert ? '#485061' : '#585855'
   c.fillRect(0, 0, w, h)
   // Seams from successive resurfacing and different aggregate mixtures.
   for (let i = 0; i < 13; i++) {
@@ -123,11 +123,11 @@ export function pavement(track, light, loader = new T.TextureLoader()) {
       vertexColors: true,
       roughnessMap: surface,
       ...binder(wet, surface, 'asphalt'),
-      envMapIntensity: wet ? 0.26 : courseKit(track.id) === 'caldera' ? 1.14 : 1,
+      envMapIntensity: wet ? 0.26 : track.id === 'spire' ? 0.86 : 1,
       metalness: 0,
       // The dry scan averages 0.83. Broaden the reflection toward the Lido
       // lighthouse so the low sun leaves the paint and palm shadow visible.
-      roughness: wet ? 0.61 : courseKit(track.id) === 'caldera' ? 0.81 : 0.92,
+      roughness: wet ? 0.61 : track.id === 'spire' ? 1.03 : 0.94,
       aoMap: arm,
       normalMap: roadMap('nor_gl'),
       normalScale: new T.Vector2(1, 1).multiplyScalar(wet ? 1.48 : 1.38)
@@ -146,7 +146,7 @@ function binder(wet, surface, deck) {
   return {
     ior: 1.39,
     diffuseRoughness: scatter * 0.57,
-    clearcoat: 0.48,
+    clearcoat: 0.39,
     clearcoatMap: surface,
     clearcoatRoughness: 0.55,
     clearcoatRoughnessMap: surface
@@ -159,7 +159,7 @@ function binder(wet, surface, deck) {
 // as the wet lanes. The original tyre atlas spans every transition.
 const materials = {
   arena: [5, [0.855, 0.468, 0.22], 0.99, 0, 0.91],
-  slab: [7, [1.16, 1.34, 1.52], 0.73, 0.025, 0.86],
+  slab: [7, [1.16, 1.34, 1.52], 0.91, 0.015, 1.07],
   piazza: [5, [1.85, 1.53, 1.24], 0.77, 0.025, 0.8],
   quayside: [6, [0.72, 0.85, 1.06], 0.75, 0.028, 1.34],
   pier: [7, [1.66, 1.17, 0.84], 1.05, 0.06, 1.32],
@@ -171,7 +171,7 @@ const materials = {
   brick: [5, [0.44, 0.31, 0.42], 0.84, 0.04, 0.93]
 }
 const historicDecks = {
-  basalt: [4, [1.24, 1.08, 0.97], 1.03, 0, 1.14],
+  basalt: [4, [0.91, 0.86, 0.82], 1.03, 0, 1.14],
   piazza: [3, [1.92, 1.66, 1.38], 0.86, 0, 1.28],
   quayside: [4, [1.02, 0.96, 0.87], 0.89, 0, 1.58]
 }
@@ -218,7 +218,7 @@ export function paving(track, light, loader) {
         roughnessMap: wet ? ash.roughnessMap : packed,
         normalMap: tile('normal'),
         normalScale: new T.Vector2(relief, relief),
-        envMapIntensity: wet ? 0.29 : courseKit(track.id) === 'caldera' ? 1.14 : 1
+        envMapIntensity: wet ? 0.29 : track.id === 'spire' ? 0.86 : 1
       })
     }
     if (wet && name === 'steel') mat.color.multiplyScalar(0.38)
