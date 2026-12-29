@@ -1,7 +1,8 @@
+import { normalSteps } from './geometry-steps.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
-import { indexCells } from './road-culling.js'
-import { sunlight, shadeDeck } from './lido-light.js'
+import { indexCellSteps } from './road-culling.js'
+import { sunlight, shadeDeckSteps } from './lido-light.js'
 
 // Shared distance bands keep small details in the same draw even
 // when they come from different generators.
@@ -134,7 +135,7 @@ function builder(name, kind, material, detail, palette, metric) {
       }
     }
   }
-  function build(group) {
+  function* build(group) {
     if (!used) return
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.BufferAttribute(positions.slice(0, vertices * 3), 3))
@@ -142,7 +143,7 @@ function builder(name, kind, material, detail, palette, metric) {
     g.setAttribute('uv', new T.BufferAttribute(uv.slice(0, vertices * 2), 2))
     g.setIndex(new T.BufferAttribute(index.slice(0, used), 1))
     positions = colors = uv = index = null
-    if (!material.isMeshBasicMaterial) g.computeVertexNormals()
+    if (!material.isMeshBasicMaterial) yield* normalSteps(g)
     g.computeBoundingSphere()
     const mesh = new T.Mesh(g, material)
     mesh.name = 'Costa · ' + name
@@ -165,13 +166,35 @@ function builder(name, kind, material, detail, palette, metric) {
     group.add(mesh)
     return mesh
   }
-  function cast(light) {
-    light.draw(positions, index, used)
+  function* cast(light) {
+    for (let start = 0; start < used; start += 18000) {
+      if (start) yield
+      const part = index.subarray(start, Math.min(used, start + 18000))
+      light.draw(positions, part, part.length)
+    }
   }
-  function tint(light, weight) {
-    light.tint(positions, colors, vertices, weight)
+  function* tint(light, weight) {
+    for (let start = 0; start < vertices; start += 12000) {
+      if (start) yield
+      light.tint(
+        positions.subarray(start * 3),
+        colors.subarray(start * 3),
+        Math.min(vertices - start, 12000),
+        weight
+      )
+    }
   }
-  return { kind, polygon, surface, build, cast, tint }
+  return {
+    kind,
+    polygon,
+    surface,
+    build,
+    cast,
+    tint,
+    get large() {
+      return used > 24000
+    }
+  }
 }
 
 const horizon = {
@@ -191,7 +214,7 @@ const horizon = {
 // A batch combines unrelated sources, e.g. a palm trunk and the
 // apartment shutters across the square. Group opaque triangles by
 // location once. Cells keep their vertex normals and shared UV charts.
-function orderOpaque(g) {
+function* orderOpaque(g) {
   const size = 24
   const lower = g.boundingBox.min
   const upper = g.boundingBox.max
@@ -201,9 +224,10 @@ function orderOpaque(g) {
   const index = g.index.array
   const positions = g.attributes.position.array
   const n = index.length / 3
-  const cells = new Uint16Array(n)
+  const cells = cols * rows > 65535 ? new Uint32Array(n) : new Uint16Array(n)
   const starts = new Uint32Array(cols * rows)
   for (let i = 0; i < n; i++) {
+    if (i && i % 12000 === 0) yield
     const a = index[3 * i] * 3,
       b = index[3 * i + 1] * 3,
       c = index[3 * i + 2] * 3
@@ -231,18 +255,30 @@ function orderOpaque(g) {
     index[j + 2] = source[3 * i + 2]
     starts[k] += 3
   }
+  return starts
 }
 
-function sectors(mesh, kind) {
+function* sectors(mesh, kind) {
   const g = mesh.geometry
   if (g.index.count < 640) return null
-  if (!mesh.material.transparent) orderOpaque(g)
+  const boundaries = !mesh.material.transparent && (yield* orderOpaque(g))
+  // A fixed stride can straddle the empty space between opposite sides
+  // of a road. End each run at its actual spatial cell first.
   const stride = 3 * (kind === 'grass' ? 68 : kind === 'trim' ? 128 : 96)
   const ends = []
-  for (let i = stride; i < g.index.count; i += stride) ends.push(i)
-  ends.push(g.index.count)
+  let start = 0
+  for (const end of boundaries || [g.index.count]) {
+    if (end === start) continue
+    for (let i = start + stride; i < end; i += stride) ends.push(i)
+    ends.push(end)
+    start = end
+  }
   const material = mesh.material
-  return indexCells(mesh, ends, 0.08 + (material.displacementMap ? Math.abs(material.displacementScale) : 0))
+  return yield* indexCellSteps(
+    mesh,
+    ends,
+    0.08 + (material.displacementMap ? Math.abs(material.displacementScale) : 0)
+  )
 }
 
 export function batches(group, materials, sun, metric = false) {
@@ -266,7 +302,7 @@ export function batches(group, materials, sun, metric = false) {
   function rig(name, finish, draw, pose, range = 320) {
     const body = builder(name, finish, materials[finish], 0, palette, metric)
     draw(primitives(() => body, metric))
-    const mesh = body.build(group)
+    const mesh = finishBuild(body.build(group))
     mesh.visible = pose(mesh, 0, null, false) !== false
     moving.push((t, camera, live) => {
       const ready = pose(mesh, t, camera, live)
@@ -283,7 +319,16 @@ export function batches(group, materials, sun, metric = false) {
     {
       const light = sunlight(sun, track.id)
       const casters = new Set([
-        'walls', 'masonry', 'ashlar', 'canvas', 'roof', 'crag', 'fault', 'grass', 'painted', 'jewel'
+        'walls',
+        'masonry',
+        'ashlar',
+        'canvas',
+        'roof',
+        'crag',
+        'fault',
+        'grass',
+        'painted',
+        'jewel'
       ])
       const receivers = new Set([...casters, 'trim', 'bark', 'leaf'])
       const inland = track.id === 'vale' || track.id === 'delta'
@@ -294,20 +339,22 @@ export function batches(group, materials, sun, metric = false) {
       receivers.delete('jewel')
       let n = 0
       for (const tile of tiles.values()) {
-        if (casters.has(tile.kind)) tile.cast(light)
-        if (++n % 16 === 0) yield
+        if (casters.has(tile.kind)) yield* tile.cast(light)
+        if (++n % 5 === 0) yield
       }
       for (const tile of tiles.values()) {
-        if (++n % 16 === 0) yield
-        if (receivers.has(tile.kind)) tile.tint(light, tile.kind === 'leaf' ? foliage : masonry)
+        if (++n % 5 === 0) yield
+        if (receivers.has(tile.kind)) yield* tile.tint(light, tile.kind === 'leaf' ? foliage : masonry)
       }
       yield
-      shadeDeck(b.sheet, track, light.cover)
+      yield* shadeDeckSteps(b.sheet, track, light.cover)
     }
     let count = 0
     for (const value of tiles.values()) {
-      if (count++ % 4 === 0) yield
-      const mesh = value.build(group)
+      const large = value.large
+      if (count++ % 4 === 0 || large) yield
+      const mesh = yield* value.build(group)
+      if (large) yield
       if (mesh?.material === materials.islet || mesh?.material === materials.isletLeaf) {
         if (sea.some(m => m.material === mesh.material)) mesh.material = mesh.material.clone()
         sea.push(mesh)
@@ -321,25 +368,33 @@ export function batches(group, materials, sun, metric = false) {
           g.boundingBox.expandByScalar(margin)
         }
         const far = mesh.userData.range || horizon[value.kind] || 552
-        meshes.push({ mesh, far, compact: sectors(mesh, value.kind) })
+        meshes.push({ mesh, far, compact: yield* sectors(mesh, value.kind) })
       }
     }
     tiles.clear()
     palette.clear()
     const frustum = new T.Frustum(),
       projection = new T.Matrix4()
+    // Keep probes on the same distance bands as the original bounds.
+    // Avoid a temporary clamped vector and square root for every cell.
+    function distance2(box, eye) {
+      const x = max(0, box.min.x - eye.x, eye.x - box.max.x)
+      const y = max(0, box.min.y - eye.y, eye.y - box.max.y)
+      const z = max(0, box.min.z - eye.z, eye.z - box.max.z)
+      return x * x + y * y + z * z
+    }
     const current = {
       eye: null,
-      radius: 0,
+      radius2: 0,
       shadow: false,
       seen: false,
-      intersectsBox(box) {
-        const d = box.distanceToPoint(this.eye)
-        if (d < this.radius && frustum.intersectsBox(box)) {
-          this.seen = true
+      intersectsBox(box, parent) {
+        const d = distance2(box, this.eye)
+        if (d < this.radius2 && frustum.intersectsBox(box)) {
+          if (!parent) this.seen = true
           return true
         }
-        return this.shadow && d < 81
+        return this.shadow && d < 81 * 81
       }
     }
     // Small details retire before the building silhouettes. The same
@@ -368,15 +423,15 @@ export function batches(group, materials, sun, metric = false) {
       current.eye = camera.position
       for (const { mesh: m, compact, far } of meshes) {
         const box = m.geometry.boundingBox
-        const d = box.distanceToPoint(camera.position)
-        const shadow = sunMap && m.castShadow && d < 81
+        const d = distance2(box, camera.position)
+        const shadow = sunMap && m.castShadow && d < 81 * 81
         const range = far * (scale < 0.8 && m.userData.range ? 0.68 : 1)
-        let seen = d < range && (!camera.isPerspectiveCamera || frustum.intersectsBox(box))
+        let seen = d < range * range && (!camera.isPerspectiveCamera || frustum.intersectsBox(box))
         m.visible = seen || shadow
         if (compact && m.visible) {
           if (!camera.isPerspectiveCamera) compact(null)
           else {
-            current.radius = range
+            current.radius2 = range * range
             current.shadow = shadow
             current.seen = false
             m.visible = compact(current)

@@ -103,14 +103,15 @@ export function sunlight([sx, sy, sz] = LIDO_SUN, track) {
 
 // Reuse the soft occlusion falloff in the lower right of the canopy
 // atlas for a continuous penumbra across the road and its shortcuts.
-export function shadeDeck(sheet, track, cover) {
-  function section(start, end, route) {
+export function* shadeDeckSteps(sheet, track, cover) {
+  function* section(start, end, route) {
     const count = ceil((end - start) / 1.8),
       columns = route ? 4 : 9
     let prev,
       dark = false,
       patch = []
     for (let i = 0; i <= count; i++) {
+      if (i && i % 128 === 0) yield
       const s = start + ((end - start) * i) / count
       const left = route ? -CUT_WIDTH : -track.edge(s, -1),
         right = route ? CUT_WIDTH : track.edge(s, 1)
@@ -138,6 +139,6 @@ export function shadeDeck(sheet, track, cover) {
       dark = covered
     }
   }
-  section(0, track.length, 0)
-  for (const cut of track.cuts) section(cut.start, cut.end, cut.route)
+  yield* section(0, track.length, 0)
+  for (const cut of track.cuts) yield* section(cut.start, cut.end, cut.route)
 }

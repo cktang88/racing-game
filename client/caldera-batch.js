@@ -1,6 +1,6 @@
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
-import { indexCells } from './road-culling.js'
+import { indexCellSteps } from './road-culling.js'
 import { basin } from './caldera-basin.js'
 import { groundLightSteps } from './caldera-light.js'
 
@@ -168,10 +168,10 @@ const range = {
 // The outer boxes group several landforms under one material. Inside
 // them, reject complete spans of triangle indices. Leave moving meshes
 // and shadow casters alone. A span outside the lens can still block sun.
-function sectors(m, label) {
+function* sectors(m, label) {
   const count = m.geometry.index.count
   if (m.castShadow || count < 1240) return
-  const stride = (label === 'earth' ? 60 : label === 'skin' ? 384 : 132) * 3
+  const stride = (label === 'earth' ? 32 : label === 'skin' ? 128 : 48) * 3
   const ends = []
   for (let i = stride; i < count; i += stride) ends.push(i)
   ends.push(count)
@@ -179,7 +179,7 @@ function sectors(m, label) {
   const guard = displacementMap
     ? Math.max(Math.abs(displacementBias), Math.abs(displacementScale + displacementBias))
     : 0
-  return indexCells(m, ends, guard + 0.06)
+  return yield* indexCellSteps(m, ends, guard + 0.06)
 }
 
 // Keep the horizon and tall landmarks. Cull fine ground cover, lamps
@@ -225,7 +225,7 @@ export function batches(group, materials) {
       const structure = cast && (label === 'hardware' || label === 'siding')
       m.userData.range = limit || (structure ? 266 : range[label] || 0)
       m.userData.fixedRange = !!limit || structure
-      local.push({ m, compact: sectors(m, label) })
+      local.push({ m, compact: yield* sectors(m, label) })
     }
     tiles.clear()
     palette.clear()

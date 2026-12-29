@@ -1,3 +1,4 @@
+import { normalSteps } from './geometry-steps.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { wearAtlas } from './wear.js'
@@ -30,7 +31,7 @@ export function ribbons(scene, track) {
       batches.set(material, { pos: [], uv: [], mask: [], wear: [], index: [], color: [], ends: [] })
     const { pos, uv, mask, wear, index, color, ends } = batches.get(material)
     const n = Math.ceil((end - start) / step)
-    const interval = Math.max(1, Math.round(36 / step))
+    const interval = Math.max(1, Math.round(22 / step))
     let previous = null,
       travel = 0
     const period = track.length / Math.round(track.length / 18)
@@ -110,11 +111,13 @@ export function ribbons(scene, track) {
       if (wear.length) g.setAttribute('wearUV', new T.Float32BufferAttribute(wear, 2))
       if (color.length) g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
       g.setIndex(index)
-      g.computeVertexNormals()
+      if (index.length > 32000) yield
+      yield* normalSteps(g)
+      if (index.length > 32000) yield
       g.computeBoundingSphere()
       const mesh = new T.Mesh(g, material)
       mesh.receiveShadow = true
-      visibility.register(mesh, ends)
+      yield* visibility.registerSteps(mesh, ends)
       if (material.userData.painted) mesh.renderOrder = -7
       if (material.name === 'Standing water') mesh.renderOrder = -6
       scene.add(mesh)

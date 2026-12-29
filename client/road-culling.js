@@ -32,27 +32,47 @@ export function* indexCellSteps(mesh, ends, margin = 0.06) {
       nextSlice = start + 48000
     }
   }
+  // Neighbouring road strips and terrain rows are usually out of view
+  // together. Reject entire spans first, then test only their leaves.
+  // A hidden span's old offsets are invalid once another span moves in.
+  const spans = []
+  if (cells.length >= 128) {
+    for (let i = 0; i < cells.length; i += 8) {
+      const stop = Math.min(i + 8, cells.length)
+      const box = new Box3()
+      for (let j = i; j < stop; j++) box.union(cells[j].box)
+      spans.push({ start: i, stop, box, hidden: false })
+    }
+  } else spans.push({ start: 0, stop: cells.length, box: null, hidden: false })
   let previous = source.length
   return function compact(frustum) {
     const dest = g.index
     let count = 0,
       first = Infinity,
       end = 0
-    for (const cell of cells) {
-      if (frustum && !frustum.intersectsBox(cell.box)) {
-        cell.offset = -1
+    for (const span of spans) {
+      if (frustum && span.box && !frustum.intersectsBox(span.box, true)) {
+        span.hidden = true
         continue
       }
-      // Earlier changes need not move every visible cell. Two equal
-      // sections entering and leaving cancel their shift farther along.
-      const n = cell.size
-      if (cell.offset !== count) {
-        dest.array.set(cell.indices, count)
-        cell.offset = count
-        first = Math.min(first, count)
-        end = count + n
+      for (let i = span.start; i < span.stop; i++) {
+        const cell = cells[i]
+        if (frustum && !frustum.intersectsBox(cell.box)) {
+          cell.offset = -1
+          continue
+        }
+        // Earlier changes need not move every visible cell. Two equal
+        // sections entering and leaving cancel their shift farther along.
+        const n = cell.size
+        if (span.hidden || cell.offset !== count) {
+          dest.array.set(cell.indices, count)
+          cell.offset = count
+          first = Math.min(first, count)
+          end = count + n
+        }
+        count += n
       }
-      count += n
+      span.hidden = false
     }
     if (previous !== count) {
       g.setDrawRange(0, count)
