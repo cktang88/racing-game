@@ -8,3 +8,10 @@ resized to 512². Both encoded as WebP for use with the Three.js renderer.
 
 The shared ashlar, foliage, roof tiles and field scans are credited in
 /lido/credits.txt.
+
+rubble.webp and rubble-normal.webp
+Castle Wall Variation, Rob Tuytel
+https://polyhaven.com/a/castle_wall_varriation
+CC0 1.0 Universal, https://polyhaven.com/license
+1K diffuse scan with softened lime and baked ambient occlusion at the joints.
+Colour and OpenGL normal maps reduced to 512² and encoded as WebP.
