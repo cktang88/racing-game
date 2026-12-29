@@ -1,5 +1,6 @@
 // OUT=/tmp/spire-before node scripts/spire-tour.mjs [stations in metres]
 // HD=1 for 1600 × 900 detail crops.
+// SHADOW=road or SHADOW=contact to compare lightweight car shadows.
 // TRACK=delta OUT=/tmp/delta-after node scripts/spire-tour.mjs
 // TRACK=vale OUT=/tmp/siege node scripts/spire-tour.mjs 820 945 1080
 // Render the same centre-line chase shots at 40 m/s, including the full WebGL
@@ -42,9 +43,10 @@ try {
   })
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.evaluate(
-    async ({ id, stations, hd }) => {
+    async ({ id, stations, hd, shadow }) => {
       const { createFilm } = await import('/client/film.js')
       const { lens } = await import('/client/lens.js')
+      const { carSun } = await import('/client/car-sun.js')
       const { roadLight } = await import('/client/road-light.js')
       const T = await import('three')
       const { filterShadow } = await import('/client/tent-shadow.js')
@@ -81,7 +83,8 @@ try {
       sun.shadow.normalBias = 0.024
       sun.shadow.bias = -0.00012
       r.shadowMap.type = T.PCFShadowMap
-      r.shadowMap.enabled = true
+      const projectSun = carSun(scene, sun, sky)
+      r.shadowMap.enabled = shadow !== 'contact' && shadow !== 'road'
       const stage = createStage(scene, sky, sun, false)
       const ready = new Promise((ok, fail) => {
         T.DefaultLoadingManager.onLoad = ok
@@ -155,9 +158,10 @@ try {
           bay.visible = inPlay(me, track, ds)
           if (bay.visible) stands.update(bay, p, t, ds, camera.fov, 1)
         }
-        stage.update(5 * DT, focus, camera, race, me, 1, false, true)
+        stage.update(5 * DT, focus, camera, race, me, 1, false, r.shadowMap.enabled)
 
         paint.update(model, me.s)
+        if (shadow === 'road') projectSun(track, [model], [me], false, paint.exposure)
         optics.update(camera, sun, model, track, me, false, [model], race, rig)
         optics.focusDevices(bays, camera)
         film(scene, camera, optics, 1)
@@ -173,7 +177,7 @@ try {
       }
       window.sheet = () => sheet.toDataURL('image/jpeg', 0.94).split(',')[1]
     },
-    { id, stations, hd: process.env.HD === '1' }
+    { id, stations, hd: process.env.HD === '1', shadow: process.env.SHADOW }
   )
   for (const [i, s] of stations.entries()) {
     const [data, calls, tris] = await page.evaluate(i => window.shot(i), i)

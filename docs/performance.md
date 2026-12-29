@@ -223,3 +223,21 @@ Nine shared-CPU simulation cases used 22.34–47.45 μs per tick. The prediction
 Run `RACE_URL=http://127.0.0.1:3891 node scripts/responsive.mjs` against a production server at that address. The test opens the garage, opens model selection and selects three different cars while sampling keyboard input. The preview worker builds cars away from the UI thread. Scene construction yields between batches, GPU work waits for the previous upload and menu rendering backs off during active input.
 
 In a 960 × 540 headless Chromium software-rendering run, 95th percentile key delay during interaction dropped from 4,084 to 288 ms and the peak from 4,833 to 384 ms. The revised run captured 35 samples and completed all five actions. A 533 ms main-thread task still occurred. This measures input latency on one machine. Rendering the next frame and finishing the initial load can each take longer.
+
+## Car shadows at reduced resolution
+
+![Costa Lido chase crops with contact alone on the left and sun projection added on the right](racing/field/car-sun.jpg)
+
+Compare the open road to the right of the rear quarter at 2,016 m in the top row. The same world-space sun casts across the left lane after the change in heading at 1,270 m in the bottom row. These are 712 × 238 crops of 800 × 450 WebGL frames at 40 m/s. The left column keeps the existing soft chassis occlusion and tyre patches. The right column adds the [road projection](../client/car-sun.js).
+
+When adaptive resolution disables the shadow map, all eight cars share one draw and at most 1,152 triangles. The renderer projects the shell, roof and wheel outlines along the stage light onto the road grade. It samples each section of the shadow on the spline, clips at junctions and ramp edges, and separates the silhouette from the tyres during jumps. On high settings the real shadow map handles the complete vehicle, including aero parts, and the projection switches off.
+
+The fill estimate uses the hemisphere light, environment intensity and the coarsest upward and downward faces of the existing [street lighting probes](../client/road-light.js). A brighter road relative to the overhead light softens the shadow. This approximates local indirect light between capture stations. It cannot track every overhanging branch or project onto surrounding walls. There is no second light pass or extra texture upload.
+
+Reproduce the two columns with Chromium and compare matching stations.
+
+```sh
+TRACK=lido SHADOW=contact OUT=/tmp/contact node scripts/spire-tour.mjs 2016 1270
+TRACK=lido SHADOW=road OUT=/tmp/road node scripts/spire-tour.mjs 2016 1270
+node --test test/car-sun.test.js test/flight-shadow.test.js test/road-light.test.js
+```

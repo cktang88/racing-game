@@ -51,6 +51,29 @@ export function localProbe(pixels, length, opaque = false, id) {
     while (i + 1 < count && stations[i + 1] <= s) i++
     return i + (s - stations[i]) / ((stations[i + 1] ?? length) - stations[i])
   }
+  // Reuse the coarsest +Y and -Y faces to estimate open sky and road
+  // bounce per station. No GPU readback or extra texture is needed.
+  const light = new Float32Array(count)
+  const energy = i =>
+    0.2126 * linear[pixels[i]] + 0.7152 * linear[pixels[i + 1]] + 0.0722 * linear[pixels[i + 2]]
+  for (let i = 0; i < count; i++) {
+    let sky = 0,
+      road = 0
+    for (let y = 112; y < 120; y++)
+      for (let x = 16; x < 24; x++) {
+        const k = 4 * (i * area + y * stride + x)
+        sky += energy(k)
+        road += energy(k + 8 * 4)
+      }
+    // Under a roof, reflected road light can dominate the overhead
+    // radiance. Suppress the long sun silhouette in those passages.
+    light[i] = sky / (sky + 0.9 * road + 1)
+  }
+  function exposure(distance) {
+    const u = ((position(distance) % count) + count) % count
+    const i = Math.floor(u)
+    return Math.min(1, (light[i] + (light[(i + 1) % count] - light[i]) * (u - i)) * 1.25)
+  }
   let previous = -1
   function update(distance) {
     // Quantize movement to 1/64 of the distance between probes. A stationary
@@ -83,7 +106,7 @@ export function localProbe(pixels, length, opaque = false, id) {
     texture.needsUpdate = true
     return true
   }
-  return { texture, update }
+  return { texture, update, exposure }
 }
 
 async function loadCircuit(track) {
@@ -144,5 +167,5 @@ export function roadLight(refresh, load = loadCircuit) {
     if (Array.isArray(active)) for (const car of active) bind(car)
     else bind(active)
   }
-  return { select, update }
+  return { select, update, exposure: distance => probe?.exposure?.(distance) ?? 1 }
 }

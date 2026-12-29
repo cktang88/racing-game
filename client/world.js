@@ -2,6 +2,7 @@ import { advanceBuild, finishBuild } from './build-steps.js'
 import { shieldFactory } from './shield.js'
 import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
+import { carSun } from './car-sun.js'
 import { roadLight } from './road-light.js'
 import { frameBudget } from './frame-budget.js'
 import { lens } from './lens.js'
@@ -138,6 +139,8 @@ export function createWorld(canvas, gpu, incremental = false) {
   const game = new T.Group()
   scene.add(game)
   const particles = tireEffects(scene)
+  const projectSun = carSun(scene, sun, skyLight)
+  let parked
 
   const pack = traffic()
   const approach = traffic(undefined, true)
@@ -280,6 +283,7 @@ export function createWorld(canvas, gpu, incremental = false) {
     }
     invalid = true
     showcase = makeCar(driver, true)
+    parked = { model: driver.model ?? driver.power, chassis: driver.chassis }
     scene.add(showcase)
   }
   const tagLayer = document.getElementById('tags')
@@ -416,6 +420,8 @@ export function createWorld(canvas, gpu, incremental = false) {
     game.visible = false
     showcase.visible = true
     const spot = paddockSpots[track.id]
+    parked.s = spot.s
+    parked.x = spot.lane
     const p = sample(spot.s, spot.lane)
     here(showcase, p, 0.03)
     showcase.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
@@ -649,6 +655,7 @@ export function createWorld(canvas, gpu, incremental = false) {
     if (!editing) studio?.hide()
     stage.hide(editing)
     if (editing) {
+      projectSun(track, null, null, true)
       game.visible = false
       studio ??= createStudio({
         advance: incremental ? advanceBuild : undefined,
@@ -675,6 +682,13 @@ export function createWorld(canvas, gpu, incremental = false) {
       else paddock(dt)
       stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
       paintLight.update(race ? cars : showcase, me?.s ?? paddockSpots[track.id].s)
+      projectSun(
+        track,
+        race ? cars : [showcase],
+        race?.cars ?? [parked],
+        renderer.shadowMap.enabled,
+        paintLight.exposure
+      )
     }
     optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race, chase)
     optics.focusLimit = far
