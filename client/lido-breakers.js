@@ -157,7 +157,7 @@ function shoreline(track, station, side, steps) {
       z,
       light,
       wall: stormBays.some(([a, b]) => station + z >= a && station + z <= b),
-      height: strength * (1 + 0.095 * sin(z * 1.13) + 0.098 * (rng() - 0.5)),
+      height: strength * (1 + 0.045 * sin(z * 0.91) + 0.024 * (rng() - 0.5)),
       apex: market ? 0.92 : far ? 1.31 : 1.02,
       reach: market ? 0.7 : far ? 0.75 : 0.57,
       start: start + 0.076 * sin(z * 0.61),
@@ -215,8 +215,8 @@ function swell(group, steps, water) {
       const rake = sin(z * 1.12 - age * 5.2)
       // The top peels into separate fingers while smaller cross waves
       // alternately lift and shadow the exposed back of the swell.
-      const cross = cos(1.42 * z + 3.32 * t)
-      const spill = clamp(2 * t - 0.77) * bump(1.9 * cross) * (0.6 + 0.4 * noise[5])
+      const cross = cos(0.72 * z + 2.46 * t + 0.54 * sin(z * 0.39))
+      const spill = clamp(2 * t - 0.77) * bump(cross) * (0.87 + 0.13 * noise[5])
       const cover = clamp(h * 1.4)
       const broken = clamp((t - 1.17) * 1.4)
       const run = col.wall ? clamp(1.5 * t - 0.58) * clamp(5 - age) * clamp(col.height * 0.24) : 0
@@ -225,9 +225,12 @@ function swell(group, steps, water) {
         const wave = 0.36 * sin(z * 1.9 - j * 0.64 + t * 7) + rake * 0.23 + 0.41 * noise[j]
         const back = j < 5 ? bump((j - 2) / 3) : 0
         const tear = wave * (0.18 + foam * 0.93 + back * 0.59)
-        const drop = lip * (broken * curl * 0.38 + h * foam * spill * 0.21)
-        const x = side * (off - lip * curl + cover * (tear * 0.64 + 1.52 * back * cross))
-        const y = j === 0 ? -p.y : -0.26 + h * (v + 0.13 * tear - 0.08 * back * cross) - drop
+        // Only broad undulations displace the main water mass. Foam
+        // follows finer turbulence without folding triangles at the lip.
+        const roll = (0.37 * rake + 0.51 * cos(z * 0.58 - j * 0.67 + t * 4.3) + 0.12 * tear) * v
+        const drop = lip * (broken * curl * 0.53 + h * foam * spill * 0.15)
+        const x = side * (off - lip * curl + cover * (roll * 0.64 + 1.38 * back * cross))
+        const y = j === 0 ? -p.y : -0.26 + h * (v + 0.069 * roll - 0.05 * back * cross) - drop
         pos.setXYZ(n, p.x + c * x, p.y + y, p.z + s * x)
         const sunlit = 0.43 + light * 0.19 + wave * 0.31
         const scatter = tone * (sunlit + 0.57 * max(0, -light))
