@@ -1,3 +1,4 @@
+import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { scanPath } from './districts.js'
 import { roadWear } from './wear.js'
@@ -8,7 +9,7 @@ function paintRoad(c, w, h, track) {
   let seed = 173
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const wet = track.id === 'nami',
-    desert = track.id === 'caldera'
+    desert = courseKit(track.id) === 'caldera'
   c.fillStyle = wet ? '#1b2230' : desert ? '#57585e' : '#625e59'
   c.fillRect(0, 0, w, h)
   // Seams from successive resurfacing and different aggregate mixtures.
@@ -122,11 +123,11 @@ export function pavement(track, light, loader = new T.TextureLoader()) {
       vertexColors: true,
       roughnessMap: surface,
       ...binder(wet, surface, 'asphalt'),
-      envMapIntensity: wet ? 0.26 : track.id === 'caldera' ? 1.14 : 1,
+      envMapIntensity: wet ? 0.26 : courseKit(track.id) === 'caldera' ? 1.14 : 1,
       metalness: 0,
       // The dry scan averages 0.83. Broaden the reflection toward the Lido
       // lighthouse so the low sun leaves the paint and palm shadow visible.
-      roughness: wet ? 0.61 : track.id === 'caldera' ? 0.81 : 0.92,
+      roughness: wet ? 0.61 : courseKit(track.id) === 'caldera' ? 0.81 : 0.92,
       aoMap: arm,
       normalMap: roadMap('nor_gl'),
       normalScale: new T.Vector2(1, 1).multiplyScalar(wet ? 1.48 : 1.38)
@@ -201,11 +202,11 @@ export function paving(track, light, loader) {
         roughnessMap: wet ? ash.roughnessMap : packed,
         normalMap: tile('normal'),
         normalScale: new T.Vector2(relief, relief),
-        envMapIntensity: wet ? 0.29 : track.id === 'caldera' ? 1.14 : 1
+        envMapIntensity: wet ? 0.29 : courseKit(track.id) === 'caldera' ? 1.14 : 1
       })
     }
     if (wet && name === 'steel') mat.color.multiplyScalar(0.38)
-    if (track.id === 'caldera' && name === 'slab') mat.color.multiply(new T.Color(1.4, 1.41, 1.38))
+    if (courseKit(track.id) === 'caldera' && name === 'slab') mat.color.multiply(new T.Color(1.4, 1.41, 1.38))
     mat.userData.deck = name
     roadWear(mat, track, loader, ash.wearMap)
     table.set(name, mat)

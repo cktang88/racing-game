@@ -1,3 +1,5 @@
+import { spire } from './spire.js'
+import { delta } from './delta.js'
 const lido = [
   [0, 15, 0],
   [2, 14, -95],
@@ -295,5 +297,7 @@ export const circuits = {
       { name: 'Skyway', start: 1088, end: 1226, side: -1, offset: 10, rise: 7.5 },
       { name: 'Slipway', start: 1602, end: 1810, side: -1, offset: 10, rise: 1.8 }
     ]
-  }
+  },
+  spire,
+  delta
 }

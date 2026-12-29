@@ -47,7 +47,7 @@ test('server repeats hold time and a different P2 or an invalid clock cannot inh
 })
 
 test('compare the same section on consecutive laps, skipping the standing start', () => {
-  const marks = { lido: [930, 1680], caldera: [860, 1665], nami: [795, 1970] }
+  const marks = { spire: [1430, 2810], delta: [1840, 3680], lido: [930, 1680], caldera: [860, 1665], nami: [795, 1970] }
   for (const [id, track] of Object.entries(TRACKS)) {
     const clock = leaderClock(),
       [a, b] = marks[id]
@@ -56,7 +56,7 @@ test('compare the same section on consecutive laps, skipping the standing start'
     const me = {},
       race = { cars: [me] }
     const found = new Set()
-    for (let t = 0; t < 160 * 20; t++) {
+    for (let t = 0; t < 300 * 20; t++) {
       // First lap at 60 m/s, second at 50, third at 75.
       const u = t / 20 - track.length / 60
       const v = u - track.length / 50

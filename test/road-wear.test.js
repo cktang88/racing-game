@@ -1,3 +1,4 @@
+import { courseKit } from '../client/course-kit.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -51,7 +52,7 @@ for (const track of Object.values(TRACKS)) {
       previous = strip.origin + strip.end
     }
     assert.ok(previous + 8 <= atlas.length)
-    const file = await readFile(new URL('../public/road/' + track.id + '-wear.webp', import.meta.url))
+    const file = await readFile(new URL('../public/road/' + courseKit(track.id) + '-wear.webp', import.meta.url))
     assert.equal(file.toString('ascii', 8, 12), 'WEBP')
     const extended = file.toString('ascii', 12, 16) === 'VP8X'
     // A colour profile changes the container, even for opaque RGB.

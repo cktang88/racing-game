@@ -1,3 +1,4 @@
+import { courseKit } from './course-kit.js'
 import { finishBuild } from './build-steps.js'
 import { skyMap } from './sky-map.js'
 import { bayShader } from './nami-horizon.js'
@@ -9,18 +10,19 @@ import { signs } from './signs.js'
 import { buildDeck, roadFeatures } from './road-furniture.js'
 
 function horizon(scene, track) {
-  const night = track.id === 'nami',
-    desert = track.id === 'caldera'
-  const coast = track.id === 'lido'
+  const id = courseKit(track.id)
+  const night = id === 'nami',
+    desert = id === 'caldera'
+  const coast = id === 'lido'
   const loader = courseTextures(scene)
   const time = { value: 0 }
-  const pano = skyMap(scene, loader, track.id, coast ? '/lido/sky.webp' : '/' + track.id + '.webp')
+  const pano = skyMap(scene, loader, id, coast ? '/lido/sky.webp' : '/' + id + '.webp')
   pano.colorSpace = T.SRGBColorSpace
   pano.wrapS = T.RepeatWrapping
   pano.minFilter = T.LinearFilter
   pano.generateMipmaps = false
   scene.horizon = pano
-  const env = loader.load(coast ? '/lido/sky-env.webp' : '/light/' + track.id + '-sky.webp')
+  const env = loader.load(coast ? '/lido/sky-env.webp' : '/light/' + id + '-sky.webp')
   env.colorSpace = T.SRGBColorSpace
   env.mapping = T.EquirectangularReflectionMapping
   scene.environment = env
@@ -102,6 +104,8 @@ function horizon(scene, track) {
     night ? '#303d61' : desert ? '#d4b49a' : '#91a9bd',
     night ? 0.00455 : desert ? 0.00286 : 0.00362
   )
+  if (track.id === 'spire') scene.fog = new T.FogExp2('#bad5eb', 0.00176)
+  if (track.id === 'delta') scene.fog = new T.FogExp2('#edc59f', 0.00217)
   return time
 }
 

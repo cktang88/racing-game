@@ -4,6 +4,8 @@ const colours = {
   lido: [0x72422a, 0x9a5535, 0x503328, 0xb2734c],
   caldera: [0xcf713f, 0xa65831, 0xe89a5d, 0xd8aa73]
 }
+colours.spire = colours.caldera
+colours.delta = colours.lido
 const cap = 152
 // Fragments inherit the car's path along the grade and bounce once before
 // settling. Everything lives in a single reusable instanced draw.

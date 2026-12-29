@@ -1,3 +1,4 @@
+import { courseKit } from './course-kit.js'
 import { asset } from './assets.js'
 import { CompressedCubeTexture, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three'
 
@@ -117,7 +118,7 @@ export function roadLight(refresh, load = loadCircuit) {
       if (!brightness.has(material)) brightness.set(material, material.envMapIntensity)
       // The bake leaves headroom for sun glare and signs in the compressed
       // atlas. Restore the light scale when attaching it to physical paint.
-      const gain = studio || !track ? 2.97 : track.id === 'nami' ? 3.65 : track.id === 'caldera' ? 2.19 : 1.95
+      const gain = studio || !track ? 2.97 : track.id === 'nami' ? 3.65 : courseKit(track.id) === 'caldera' ? 2.19 : 1.95
       const texture = studio ?? probe?.texture ?? null
       if (material.envMap === texture) continue
       material.envMap = texture

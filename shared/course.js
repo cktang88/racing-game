@@ -1,3 +1,5 @@
+import { spirePickups, spireProps } from './spire.js'
+import { deltaPickups, deltaProps } from './delta.js'
 // Shared layout for the renderer, driver prediction, AI and the authority.
 import { CUT_CENTER, CUT_WIDTH, FORK_X, trackFor } from './track.js'
 import { CAR_WIDTH, EDGE, resolveObstacle, resolveRail } from './contacts.js'
@@ -6,6 +8,7 @@ import { inCooldown } from './cooldowns.js'
 // Each approach offers three visible choices before a racing decision.
 // Keep rows clear of landings and the narrow part of either fork.
 export const pickupRows = {
+  spire: spirePickups, delta: deltaPickups,
   lido: [108, 439, 787, 1037, 1336, 1710, 2168, 2596],
   caldera: [94, 476, 859, 1258, 1687, 1923, 2306, 2669],
   nami: [55, 274, 650, 996, 1272, 1844, 2112, 2650]
@@ -13,6 +16,7 @@ export const pickupRows = {
 
 const sizes = { cone: [0.35, 0.84], barrel: [0.53, 1.1], tire: [1.12, 1.45], break: [1.21, 1.1] }
 const props = {
+  spire: spireProps, delta: deltaProps,
   lido: [
     ['cone', 146, -7.45],
     ['cone', 151, -6.7],

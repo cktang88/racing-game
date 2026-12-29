@@ -1,3 +1,4 @@
+import { courseKit } from '../client/course-kit.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -28,7 +29,7 @@ for (const track of Object.values(TRACKS)) {
         assert.notEqual(surface, surfaceAt(track, (start + end) * 0.5, 0))
       }
     }
-    const mini = JSON.parse(await readFile(new URL('../public/first/' + track.id + '.json', import.meta.url)))
+    const mini = JSON.parse(await readFile(new URL('../public/first/' + courseKit(track.id) + '.json', import.meta.url)))
     let weight = 0
     for (const surface of tiles)
       for (const pass of ['diff', 'orm', 'normal']) {

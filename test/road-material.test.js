@@ -1,3 +1,4 @@
+import { courseKit } from '../client/course-kit.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -6,7 +7,7 @@ import { courseTextures } from '../client/textures.js'
 import { pavement } from '../client/pavement.js'
 import { TRACKS } from '../shared/track.js'
 
-test('asphalt grain stays registered with the packed and normal maps on all three circuits', async t => {
+test('asphalt grain stays registered with the packed and normal maps on all circuits', async t => {
   const previous = globalThis.document
   t.after(() => {
     if (previous) globalThis.document = previous
@@ -37,7 +38,7 @@ test('asphalt grain stays registered with the packed and normal maps on all thre
       for (let x = 0; x < repeat; x++)
         for (let y = 0; y < repeat; y++) assert.ok(stamps.has([x * size, y * size, size, size].join()))
       assert.ok(assets.has(wet ? '/road/diff.webp' : '/road/aggregate.webp'))
-      assert.ok(assets.has('/road/' + track.id + '-wear.webp'))
+      assert.ok(assets.has('/road/' + courseKit(track.id) + '-wear.webp'))
       if (light && !wet) {
         assert.ok(mat.isMeshLambertMaterial)
         assert.equal(assets.size, 2)

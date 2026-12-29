@@ -1,3 +1,6 @@
+import { addSpireSteps } from './spire.js'
+import { addDelta } from './delta.js'
+import { courseKit } from './course-kit.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { addFans } from './trackside.js'
@@ -81,18 +84,18 @@ export function createStage(scene, skyLight, sun, software) {
     waiting = false
     active = track
     const night = track.id === 'nami',
-      desert = track.id === 'caldera'
+      desert = courseKit(track.id) === 'caldera'
     group = new T.Group()
     group.visible = false
     group.compactSky = compactSky
     group.name = track.name
-    group.courseStream = courseStream(group, track.id)
+    group.courseStream = courseStream(group, courseKit(track.id))
     delayUntil = 0
     if (software) {
       const owner = group
       waiting = true
       scene.environment = null
-      readProbe(track.id)
+      readProbe(courseKit(track.id))
         .then(probe => {
           if (group !== owner) {
             probe.dispose()
@@ -113,7 +116,9 @@ export function createStage(scene, skyLight, sun, software) {
     weather = night ? wetWeather(group, track, software) : null
     reflections = night ? wetReflections(group, track, software) : null
     yield
-    animate = yield* night
+    if (track.id === 'delta') animate = addDelta(group, track, software)
+    else if (track.id === 'spire') animate = yield* addSpireSteps(group, track, software)
+    else animate = yield* night
       ? addNamiSteps(group, track, reflections.source)
       : (desert ? addCalderaSteps : addScenerySteps)(group, track, software)
     yield
@@ -137,6 +142,15 @@ export function createStage(scene, skyLight, sun, software) {
     skyLight.intensity = night ? 1.49 : desert ? 1 : 0.88
     sun.color.setHex(night ? 0xc6daff : desert ? 0xffca97 : 0xffe1bb)
     sun.intensity = night ? 1.27 : desert ? 3.46 : 4.08
+    if (track.id === 'spire') {
+      sun.color.setHex(0xfff3dc)
+      skyLight.color.setHex(0xc8e7ff)
+      skyLight.groundColor.setHex(0x829ab0)
+      skyLight.intensity = 1.24
+    } else if (track.id === 'delta') {
+      sun.color.setHex(0xffcb8a)
+      skyLight.groundColor.setHex(0x74a8bc)
+    }
     sun.userData.shafts = night ? 0.05 : 1
     if (night) direction.set(-32, 42, -28)
     else if (desert) direction.fromArray(CALDERA_SUN)

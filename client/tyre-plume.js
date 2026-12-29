@@ -1,3 +1,4 @@
+import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { uploadPrefix } from './wet-buffer.js'
 
@@ -180,7 +181,7 @@ export function tyrePlumes(scene) {
       row.rx = right.x
       row.rz = right.z
       row.life = dirt ? 0.46 : 0.34
-      row.dye = dirt ? (c.track === 'caldera' ? sand : earth) : smoke
+      row.dye = dirt ? (courseKit(c.track) === 'caldera' ? sand : earth) : smoke
       row.pressure = pressure
       row.u = joined ? prev.u + len / 8.5 : (c.s || 0) / 8.5 + i * 0.38
       if (!moving) {

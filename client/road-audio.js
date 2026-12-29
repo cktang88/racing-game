@@ -1,3 +1,4 @@
+import { courseKit } from './course-kit.js'
 import { roadProfile, jointVoice, tyreProfiles } from './deck-audio.js'
 
 const unit = x => Math.max(0, Math.min(1, x))
@@ -137,7 +138,7 @@ export function roadVoice(ctx, mix, layers, noise) {
     const hover = me.chassis === 'hover'
     const tyres = hover ? tyreProfiles.asphalt : roadProfile(track, me)
     const wet = me.track === 'nami',
-      sand = me.track === 'caldera'
+      sand = courseKit(me.track) === 'caldera'
     const speed = unit(me.v / 62),
       ground = me.air ? 0 : speed
     if (fresh) {

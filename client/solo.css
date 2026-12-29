@@ -264,7 +264,7 @@ dialog[data-screen='standings'] h3 {
 }
 .series-table > div {
   display: grid;
-  grid-template-columns: 1.25fr 4fr 1.45fr 1.45fr 1.45fr 1.73fr;
+  grid-template-columns: 1.25fr 4fr repeat(var(--rounds), 1.45fr) 1.73fr;
   align-items: center;
   text-align: center;
   padding: 0.34em 0.5em;

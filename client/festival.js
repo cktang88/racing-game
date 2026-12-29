@@ -133,6 +133,8 @@ export function fabrication() {
 }
 
 export function raceColours(id) {
+  if (id === 'spire') return { red: 0xb2f531, cool: 0x29dace, arrow: '#dfff6c' }
+  if (id === 'delta') return { red: 0xff623b, cool: 0x36ede2, arrow: '#ffbf53' }
   return id === 'nami'
     ? { red: 0xfc2378, cool: 0x37eaff, arrow: '#74ffff' }
     : id === 'caldera'

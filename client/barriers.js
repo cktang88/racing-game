@@ -1,3 +1,4 @@
+import { courseKit } from './course-kit.js'
 // The same profiles drive the road ribbons and the supports. Local x grows
 // toward the verge. Wall heights are measured from the road deck in metres.
 import * as T from 'three'
@@ -34,8 +35,8 @@ const profiles = {
   ]
 }
 
-export const railProfile = (track, rail) => profiles[track.id][rail]
-export const railPath = (id, component) => '/road/' + id + '-rail-' + component + '.webp'
+export const railProfile = (track, rail) => profiles[courseKit(track.id)][rail]
+export const railPath = (id, component) => '/road/' + courseKit(id) + '-rail-' + component + '.webp'
 
 // The atlas runs parallel to the road and repeats along its entire height.
 // Keep ten to twelve texels of copied margin at each side for mip filtering.

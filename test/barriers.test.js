@@ -1,3 +1,4 @@
+import { courseKit } from '../client/course-kit.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -43,7 +44,7 @@ for (const track of Object.values(TRACKS)) {
     assert.ok(position.array.every(Number.isFinite))
     assert.ok(geometry.attributes.normal.array.every(Number.isFinite))
     const starter = JSON.parse(
-      await readFile(new URL('../public/first/' + track.id + '.json', import.meta.url))
+      await readFile(new URL('../public/first/' + courseKit(track.id) + '.json', import.meta.url))
     )
     let bytes = 0
     for (const pass of ['diff', 'orm', 'normal']) {

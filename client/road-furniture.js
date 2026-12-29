@@ -1,3 +1,4 @@
+import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { launchers } from './launchers.js'
 import { streetMarkings } from './street-paint.js'
@@ -32,7 +33,7 @@ const lit = (map, roughness = 0.68, metalness = 0.05, emission = 0) =>
 const flat = map => new T.MeshBasicMaterial({ map, side: T.DoubleSide })
 function foundation(track) {
   const wet = track.id === 'nami',
-    desert = track.id === 'caldera'
+    desert = courseKit(track.id) === 'caldera'
   return lit(
     texture(256, 1024, (c, w, h) => {
       c.fillStyle = desert ? '#745447' : wet ? '#333c4e' : '#aa9985'

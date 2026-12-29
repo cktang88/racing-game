@@ -2,6 +2,17 @@
 // way between expansion joints. The renderer and tyre mixer use the same
 // boundaries, including where the last straight wraps around the grid.
 const streets = {
+  spire: [
+    [0, 'grid'], [198, 'ridge'], [484, 'salt'], [704, 'ridge'], [1170, 'trestle'],
+    [1340, 'ridge'], [1650, 'wash'], [1850, 'trestle'], [2250, 'ridge'], [2420, 'works'],
+    [2710, 'ridge'], [3110, 'wash'], [3300, 'ridge'], [3650, 'salt'], [3870, 'ridge'], [4110, 'grid']
+  ],
+  delta: [
+    [0, 'grid'], [218, 'quay'], [542, 'cliff'], [810, 'regatta'], [1280, 'town'],
+    [1460, 'cliff'], [1790, 'cliff'], [2220, 'regatta'], [2460, 'quay'], [2700, 'cliff'],
+    [3010, 'regatta'], [3340, 'town'], [3860, 'regatta'], [4240, 'cliff'], [4500, 'quay'],
+    [4710, 'cliff'], [4920, 'quay'], [5220, 'regatta'], [5410, 'grid']
+  ],
   lido: [
     [0, 'grid'],
     [184, 'cliff'],
@@ -58,6 +69,8 @@ const streets = {
   ]
 }
 const branches = {
+  spire: ['wash', 'highline', 'trestle'],
+  delta: ['cliff', 'pontoon', 'tide'],
   lido: ['tide', 'pontoon', 'town'],
   caldera: ['mine', 'highline', 'trestle'],
   nami: ['containers', 'skyway', 'containers']

@@ -1,8 +1,9 @@
+import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { pickupRows } from '../shared/course.js'
 import { JUMP, LOOSE, PAD, shoulderInset } from '../shared/surfaces.js'
 
-export const streetPaintPath = id => '/road/' + id + '-paint.webp'
+export const streetPaintPath = id => '/road/' + courseKit(id) + '-paint.webp'
 
 // Six edge treatments share the left half of a sheet. The second half
 // holds three wide, one-off stamps. v=0 is behind a car facing forward.
@@ -41,6 +42,8 @@ const edgePaint = {
 }
 
 const places = {
+  spire: [[320, 2], [530, 1], [1010, 0], [1380, 2], [1900, 1], [2240, 1], [2775, 0], [3350, 2], [3850, 0]],
+  delta: [[370, 0], [610, 1], [1120, 2], [1420, 1], [1970, 2], [2340, 0], [2830, 1], [3150, 2], [3980, 2], [4700, 1], [4930, 0], [5240, 0]],
   lido: [
     [511, 2],
     [640, 0],

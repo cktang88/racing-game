@@ -5,6 +5,8 @@ import { cornerLimit } from '../shared/vehicle.js'
 // Main-road apex stations selected for an unobstructed outside rail. The
 // light can also cue the second half of an S or a bend on a narrow bridge.
 const approaches = {
+  spire: [1816, 1896, 2289, 2773.5, 2914.5, 2989, 3071.5, 3152, 3433.5, 3505.5, 3860.5, 3950.5],
+  delta: [575.5, 1372, 1454, 1505.5, 2890.5, 2993, 3095.5, 3334.5, 4759.5, 4875, 4987],
   lido: [714.5, 1032.5, 1681, 1901.5, 2262.5, 2345.5, 2413.5, 2640],
   caldera: [864.5, 1144, 2027.5, 2322, 2407],
   nami: [460.5, 577.5, 988, 1041, 1391, 1656.5, 2393, 2608, 2677]

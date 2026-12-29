@@ -1,3 +1,4 @@
+import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { raceColours } from './festival.js'
 import { prints, uv, panel } from './trackside-print.js'
@@ -651,7 +652,7 @@ function roof(frame, lights, base, night, desert, team) {
 
 function pavilion(parent, track, station, side, index, materials) {
   const night = track.id === 'nami',
-    desert = track.id === 'caldera'
+    desert = courseKit(track.id) === 'caldera'
   const pier = night && station > 0
   const base = pier ? 1.214 : night ? 0.862 : desert ? 1.18 : 0.683
   const gallery = new T.Group()
@@ -711,6 +712,8 @@ function pavilion(parent, track, station, side, index, materials) {
 }
 
 const stands = {
+  spire: [[37, -1], [3770, 1]],
+  delta: [[32, 1], [5300, -1]],
   lido: [
     [24.5, -1],
     [-32, -1]

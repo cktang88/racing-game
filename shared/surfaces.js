@@ -1,3 +1,5 @@
+import { spireShoulders } from './spire.js'
+import { deltaShoulders } from './delta.js'
 import { HALF_WIDTH } from './track.js'
 
 // All sizes are metres. Height is relative to the grade under the feature.
@@ -7,18 +9,18 @@ export const LOOSE = { half: 2.5, span: 9 }
 
 // Lateral coordinate and distance behind the timing line for each grid slot.
 export function gridSlots(track) {
-  // On Nami the front row starts closer to its preferred lanes, leaving
+  // On longer straights the front row starts closer to its preferred lanes, leaving
   // room for a launch through the centre from the middle row.
-  const nami = track.id === 'nami'
+  const staggered = ['nami', 'spire', 'delta'].includes(track.id)
   return [
     [0, 12],
     [-5, 12],
     [5, 12],
     [2.5, 19],
     [-2.5, 19],
-    [nami ? 5.75 : -5, 5],
-    [nami ? -5 : 5, 5],
-    [nami ? 3.25 : 0, 5]
+    [staggered ? 5.75 : -5, 5],
+    [staggered ? -5 : 5, 5],
+    [staggered ? 3.25 : 0, 5]
   ]
 }
 
@@ -26,6 +28,7 @@ export function gridSlots(track) {
 // Widths at one quarter, halfway and three quarters along each bank.
 // The ends meet the wall. Keep the passing lanes clear at pickup rows.
 export const shoulders = {
+  spire: spireShoulders, delta: deltaShoulders,
   lido: [
     [498, 554, 1, 3.7, 6.3, 2.6], [673, 765, -1, 6.7, 4.8, 5.6],
     [1290, 1358, 1, 5.8, 3.5, 2.3], [1692, 1742, 1, 2.1, 3.6, 5.1],

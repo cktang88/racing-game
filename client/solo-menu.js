@@ -37,7 +37,7 @@ export function soloMenu(track, level, saved, honours) {
     <div class="events">
     ${action('sprint', 'Single race', 'race', true)}
     ${action('series', saved ? 'New world series' : 'World series', 'cup')}
-    <p class="cup-note">Score the most points across three circuits.</p>
+    <p class="cup-note">Score the most points across five circuits.</p>
     ${
       saved
         ? `<button class="resume-series" data-act="continue">
@@ -82,7 +82,7 @@ export function standingsPanel(cup, cars) {
   return `${heading}
     <h3><span>${LEVELS[cup.difficulty].name} · Round ${cup.rounds.length}/${cup.order.length}</span>
       <span>Overall P${self}</span></h3>
-    <div class="series-table">
+    <div class="series-table" style="--rounds:${cup.order.length}">
       <div><span></span><span>Driver</span>${cup.order.map(id => `<span title="${trackFor(id).name}">${id.slice(0, 3)}</span>`).join('')}<span>Pts</span></div>
       ${rows
         .map(

@@ -1,3 +1,4 @@
+import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { LOOSE } from '../shared/surfaces.js'
 import { nearbyInstances } from './instances.js'
@@ -136,7 +137,7 @@ export function rutMesh(track, random) {
 export function looseSurface(owner, track, light, loader, verge) {
   let seed = 194755
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
-  const sand = track.id === 'caldera'
+  const sand = courseKit(track.id) === 'caldera'
   const { coverage, scatter } = footprint(random)
   const ground = rutMesh(track, random)
   const mesh = new T.Mesh(ground, looseMaterial(sand, light, coverage, loader))

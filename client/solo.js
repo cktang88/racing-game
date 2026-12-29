@@ -23,8 +23,12 @@ export function readCup(raw, levels) {
   if (!data || typeof data.difficulty !== 'string' || !Object.hasOwn(levels, data.difficulty)) return null
   if (!Array.isArray(data.order) || !Array.isArray(data.rounds)) return null
   const cup = championship(data.order[0], data.difficulty)
-  if (data.order.length !== circuits.length || !data.order.every((id, i) => id === cup.order[i])) return null
-  if (!data.rounds.length || data.rounds.length >= circuits.length) return null
+  // Keep the recorded round order for a three-circuit save already in progress.
+  if (data.order.length === 3 && circuits.slice(0, 3).includes(data.order[0])) {
+    cup.order = cup.order.filter(id => circuits.indexOf(id) < 3)
+  }
+  if (data.order.length !== cup.order.length || !data.order.every((id, i) => id === cup.order[i])) return null
+  if (!data.rounds.length || data.rounds.length >= cup.order.length) return null
   for (const entries of data.rounds) {
     if (
       !Array.isArray(entries) ||
