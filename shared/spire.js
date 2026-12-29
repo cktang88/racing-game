@@ -112,4 +112,4 @@ export const spireProps = [
   ['cone', 3532, 7.1], ['cone', 3538, 6.4], ['cone', 3544, 5.7],
   ['barrel', 3842, -7.2], ['tire', 3988, -7.3], ['barrel', 4130, 7.3]
 ]
-export const spirePickups = [110, 535, 1090, 1468, 1960, 2405, 2922, 3780]
+export const spirePickups = [110, 535, 860, 1090, 1468, 1960, 2405, 2922, 3468, 3780]
