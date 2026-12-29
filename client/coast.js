@@ -3,7 +3,7 @@ import { finishBuild } from './build-steps.js'
 import { skyMap } from './sky-map.js'
 import { bayShader } from './nami-horizon.js'
 import * as T from 'three'
-import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN, LIDO_LENS, CALDERA_LENS } from './daylight.js'
+import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN, LIDO_LENS, CALDERA_LENS, INLAND_STRIP } from './daylight.js'
 import { courseTextures } from './textures.js'
 import { ribbons } from './ribbons.js'
 import { signSteps } from './signs.js'
@@ -32,7 +32,17 @@ function horizon(scene, track) {
   const lens = desert ? CALDERA_LENS : LIDO_LENS
   // The coastal chart contains buildings up to v=0.32. Use only its
   // cloud layer above the inland ridge in both graphics backends.
-  const inland = track.id === 'vale' || track.id === 'delta'
+  const vale = track.id === 'vale'
+  const inland = vale || track.id === 'delta'
+  const haze = inland ? new T.FogExp2(vale ? '#939ea9' : '#9aa9b2', vale ? 0.00247 : 0.00245) : null
+  const ranges = inland ? loader.load(vale ? '/vale/ranges.webp' : '/rome/ranges.webp') : null
+  if (ranges) {
+    ranges.colorSpace = T.SRGBColorSpace
+    ranges.wrapS = T.RepeatWrapping
+    ranges.minFilter = T.LinearFilter
+    ranges.generateMipmaps = false
+  }
+  const { width, height, horizon: base } = INLAND_STRIP
   const sky = new T.Mesh(
     new T.SphereGeometry(800, 48, 20),
     new T.ShaderMaterial({
@@ -41,7 +51,9 @@ function horizon(scene, track) {
         pano: { value: pano },
         time,
         sunset: { value: sunset ? 1 : 0 },
-        inland: { value: inland ? 1 : 0 },
+        ranges: { value: ranges },
+        strip: { value: new T.Vector2(width / (2 * Math.PI * height), base / height) },
+        basin: { value: haze?.color },
         sea: { value: desert || inland ? 0 : 1 },
         offset: { value: sunset ? 0 : inland ? 0.335 : lens.offset },
         elevation: { value: sunset ? 2 / Math.PI : inland ? (1 - 0.335) * 2 / Math.PI : lens.elevation },
@@ -51,6 +63,7 @@ function horizon(scene, track) {
         day: { value: night ? 0 : 1 }
       },
       side: T.BackSide,
+      defines: inland ? { INLAND: 1 } : {},
       depthWrite: false,
       vertexShader: `
     varying vec3 dir;
@@ -63,7 +76,12 @@ function horizon(scene, track) {
         ? bayShader
         : `
     uniform sampler2D pano;
-    uniform float time,sunset,sea,inland,offset,day,elevation,azimuth,rotation;
+    uniform float time,sunset,sea,offset,day,elevation,azimuth,rotation;
+    #ifdef INLAND
+      uniform sampler2D ranges;
+      uniform vec2 strip;
+      uniform vec3 basin;
+    #endif
     uniform vec3 sun;
     varying vec3 dir;
     void main() {
@@ -97,18 +115,14 @@ function horizon(scene, track) {
           c=textureLod(pano,uv,0.).rgb*1.23;
           c+=warmth*(.17*pow(glare,11.)+.62*pow(glare,128.)+1.3*pow(glare,1500.)+10.*smoothstep(.99977,.99988,glare));
         }
-        if(inland>.5 && d.y<.26){
-          // Reproject the rocky western part of the Lido panorama.
-          // The triangular sweep joins at the ends of the range and
-          // never exposes the town or the sea. Fade back into the sky
-          // above the peaks, keeping the original world-space sun.
-          float sweep=abs(2.*fract(a*.47746483+.75)-1.);
-          vec2 ridgeUV=vec2(.704+.24*sweep,.243+max(0.,d.y)*.71);
-          vec3 ridge=textureLod(pano,ridgeUV,0.).rgb;
-          vec3 land=mix(ridge*vec3(1.31,1.31,1.37),mist,.34);
-          land=mix(mist,land,smoothstep(-.012,.067,d.y));
-          c=mix(land,c,smoothstep(.105,.26,d.y));
-        }
+        #ifdef INLAND
+          // One complete range, with alpha coverage at the crest. Clouds
+          // stay continuous above every summit and saddle.
+          vec4 ridge=textureLod(ranges,vec2(uv.x,h*strip.x+strip.y),0.);
+          c=mix(mist*1.24,c,.42+.58*smoothstep(.04,.32,h));
+          c=mix(c,ridge.rgb,ridge.a);
+          c=mix(basin,c,smoothstep(-.053,.055,h));
+        #endif
         if(sea>.5&&d.y<0.){
           // Intersect the water plane. Break the sun path into flecks with
           // two swell scales and preserve parallax as the car moves.
@@ -144,8 +158,7 @@ function horizon(scene, track) {
     night ? 0.00435 : desert ? 0.00252 : 0.00308
   )
   if (track.id === 'spire') scene.fog = new T.FogExp2('#858692', 0.00174)
-  if (track.id === 'delta') scene.fog = new T.FogExp2('#9aa9b2', 0.00245)
-  if (track.id === 'vale') scene.fog = new T.FogExp2('#939ea9', 0.00247)
+  if (haze) scene.fog = haze
   return time
 }
 

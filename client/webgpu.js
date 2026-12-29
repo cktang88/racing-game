@@ -123,14 +123,15 @@ function skyMaterial(source) {
       ? panorama.mul(0.75).add(warmth.mul(solar))
       : mix(shore, mist, distance).add(warmth.mul(skyLight))
     sky.colorNode = aerial
-    if (source.uniforms.inland?.value) {
-      // Match the inland panorama crop and vertical fade in coast.js.
-      const sweep = angle.mul(0.47746483).add(0.75).fract().mul(2).sub(1).abs()
-      const ridgeUV = vec2(sweep.mul(0.24).add(0.704), d.y.max(0).mul(0.71).add(0.243))
-      const ridge = texture(source.uniforms.pano.value, ridgeUV).level(0).rgb
-      const land = mix(ridge.mul(vec3(1.31, 1.31, 1.37)), mist, 0.34)
-      const ridges = mix(mist, land, smoothstep(-0.012, 0.067, d.y))
-      sky.colorNode = mix(ridges, aerial, smoothstep(0.105, 0.26, d.y))
+    if (source.uniforms.ranges?.value) {
+      // Keep the texture reachable by the stage's disposal pass after
+      // swapping the source shader for this node material.
+      sky.ranges = source.uniforms.ranges.value
+      const strip = source.uniforms.strip.value
+      const ridge = texture(sky.ranges, vec2(uv.x, h.mul(strip.x).add(strip.y))).level(0)
+      const haze = mix(mist.mul(1.24), aerial, smoothstep(0.04, 0.32, h).mul(0.58).add(0.42))
+      const land = mix(haze, ridge.rgb, ridge.a)
+      sky.colorNode = mix(uniform(source.uniforms.basin.value), land, smoothstep(-0.053, 0.055, h))
     }
     if (source.uniforms.sea.value) {
       const projected = cameraPosition.xz.sub(d.xz.mul(cameraPosition.y).div(d.y.min(sunset ? -0.009 : -0.026)))
