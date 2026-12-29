@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { brakingZones } from './braking.js'
-import { nearbyInstances } from './instances.js'
+import { nearbyInstances, queueRange } from './instances.js'
 import { texture } from './textures.js'
 import { lapsFor } from '../shared/tuning.js'
 import { crossingNumber, timingBoard } from './timing-board.js'
@@ -630,7 +630,11 @@ export function sails(scene, track) {
         const [a, b, d] = pole(v)
         const span = widthScale * (1 - 0.8 * Math.pow(v, 8))
         const base = pos.length / 3
-        rows.push({ base, x, z, phase: s * 0.7 + v * 5.9, wind: side * (0.072 + 0.075 * (1 - v)) })
+        rows.push({
+          base, x, z, lastTime: null,
+          phase: s * 0.7 + v * 5.9,
+          wind: side * (0.072 + 0.075 * (1 - v))
+        })
         for (let k = 0; k <= width; k++) {
           const u = k / width
           pos.push(a + x * span * u, b - (1 - v) * u * 0.29 - v * u * 0.052, d + z * span * u)
@@ -648,7 +652,7 @@ export function sails(scene, track) {
   scene.userData.registerRoad?.(supports, poles)
   const geometry = new T.BufferGeometry()
   const xyz = new T.Float32BufferAttribute(pos, 3)
-  xyz.setUsage(T.DynamicDrawUsage)
+  xyz.setUsage(T.StreamDrawUsage)
   geometry.setAttribute('position', xyz)
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geometry.setIndex(indices)
@@ -670,14 +674,19 @@ export function sails(scene, track) {
   return (time, cam) => {
     if (!mesh.visible) return
     let start = 0, end = 0
-    for (const { base, x, z, phase, wind } of rows) {
+    for (const row of rows) {
+      // A paused race can still move its camera. Update newly reached
+      // sails without resubmitting fabric already at this wind phase.
+      if (row.lastTime === time) continue
+      const { base, x, z, phase, wind } = row
       const dx = pos[base * 3] - cam.position.x,
         dz = pos[base * 3 + 2] - cam.position.z
       if (dx * dx + dz * dz > 125 * 125) continue
+      row.lastTime = time
       // At the lap seam the animated poles can occupy both ends of
       // the buffer. Keep separate runs across long gaps of still fabric.
       if (end !== base * 3) {
-        if (end) xyz.addUpdateRange(start, end - start)
+        if (end) queueRange(xyz, start, end)
         start = base * 3
       }
       end = (base + width + 1) * 3
@@ -690,13 +699,7 @@ export function sails(scene, track) {
       }
     }
     if (end) {
-      xyz.addUpdateRange(start, end - start)
-      // A hidden scene may not upload a pending change before we tick
-      // again. Bound the retained ranges until the renderer consumes them.
-      if (xyz.updateRanges.length > 12) {
-        xyz.clearUpdateRanges()
-        xyz.addUpdateRange(0, xyz.array.length)
-      }
+      queueRange(xyz, start, end)
       xyz.needsUpdate = true
     }
   }

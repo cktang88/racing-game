@@ -134,7 +134,13 @@ test('the start flags resume movement after leaving the view and only upload the
     tick(2, camera)
     assert.ok(m.visible)
     assert.ok(group.getObjectByName('Flagpoles').visible)
+    assert.equal(p.usage, T.StreamDrawUsage)
     assert.equal(p.version, 1)
+    tick(2, camera)
+    assert.equal(p.version, 1)
+    const ranges = p.updateRanges.slice()
+    for (let step = 0; step < 20; step++) tick(3 + step / 60, camera)
+    assert.deepEqual(p.updateRanges, ranges)
     assert.ok(p.updateRanges.reduce((n, r) => n + r.count, 0) < p.array.length)
     assert.ok(m.geometry.drawRange.count < m.geometry.index.count)
   }

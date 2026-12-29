@@ -1,4 +1,35 @@
-import { DynamicDrawUsage, Vector3 } from 'three'
+import { StreamDrawUsage, Vector3 } from 'three'
+
+// A hidden draw may retain edits for several simulation steps. Merge
+// overlapping or adjacent runs until the renderer consumes the ranges,
+// including a longer prefix that might be reused after a camera cut.
+// Arguments and ranges are in scalar components, with an exclusive end.
+export function queueRange(attribute, start, end) {
+  const pending = attribute.updateRanges
+  for (let i = pending.length - 1; i >= 0; i--) {
+    const r = pending[i]
+    if (r.start > end || r.start + r.count < start) continue
+    start = Math.min(start, r.start)
+    end = Math.max(end, r.start + r.count)
+    pending[i] = pending[pending.length - 1]
+    pending.pop()
+  }
+  attribute.addUpdateRange(start, end - start)
+}
+
+export function uploadInstances(mesh, first, end) {
+  const matrix = mesh.instanceMatrix
+  queueRange(matrix, first * 16, end * 16)
+  matrix.needsUpdate = true
+  // Three allocates colours at the first setColorAt, which can happen
+  // several frames after the empty mesh was created.
+  const colour = mesh.instanceColor
+  if (colour) {
+    if (colour.usage !== StreamDrawUsage) colour.setUsage(StreamDrawUsage)
+    queueRange(colour, first * 3, end * 3)
+    colour.needsUpdate = true
+  }
+}
 
 // Along a closed circuit a single instanced draw spans the entire lap. Keep
 // the visible prefix dense and skip uploading its buffer until the set changes.
@@ -7,12 +38,16 @@ export function nearbyInstances(mesh, transforms, range = 240, tints) {
   const active = [],
     forward = new Vector3()
   mesh.frustumCulled = false
-  mesh.instanceMatrix.setUsage(DynamicDrawUsage)
+  // DynamicDrawUsage forces a WebGPU upload even at an unchanged
+  // version. Stream permits frequent WebGL writes and keeps version gating.
+  mesh.instanceMatrix.setUsage(StreamDrawUsage)
+  mesh.instanceColor?.setUsage(StreamDrawUsage)
   return camera => {
     camera.getWorldDirection(forward)
     const eye = camera.position
     let count = 0,
-      changed = false
+      first = Infinity,
+      end = 0
     for (let i = 0; i < transforms.length; i++) {
       const transform = transforms[i]
       const m = transform.elements
@@ -25,14 +60,12 @@ export function nearbyInstances(mesh, transforms, range = 240, tints) {
         mesh.setMatrixAt(count, transform)
         if (tints) mesh.setColorAt(count, tints[i])
         active[count] = transform
-        changed = true
+        first = Math.min(first, count)
+        end = count + 1
       }
       count++
     }
-    if (changed) {
-      mesh.instanceMatrix.needsUpdate = true
-      if (tints) mesh.instanceColor.needsUpdate = true
-    }
+    if (end) uploadInstances(mesh, first, end)
     mesh.count = count
     mesh.visible = count > 0
   }

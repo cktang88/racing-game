@@ -60,6 +60,11 @@ test('Spire shares its branch atlas and uploads only the roadside tree positions
     // original slot, including instance colours after the array was packed.
     const bridge = group.getObjectByName('Spire · high crossing')
     update(0, 0, null)
+    const streams = [bridge.instanceMatrix, bridge.instanceColor]
+    for (const attribute of streams) {
+      assert.equal(attribute.usage, T.StreamDrawUsage)
+      attribute.clearUpdateRanges()
+    }
     const full = bridge.count
     const transforms = bridge.instanceMatrix.array.slice()
     const tints = bridge.instanceColor.array.slice()
@@ -68,6 +73,14 @@ test('Spire shares its branch atlas and uploads only the roadside tree positions
     camera.lookAt(new T.Vector3().copy(track.sample(2124)))
     update(0, 0, camera)
     assert.ok(bridge.count > 0 && bridge.count < full)
+    const versions = streams.map(a => a.version)
+    for (const attribute of streams) {
+      assert.equal(attribute.updateRanges.length, 1)
+      const [{ start, count }] = attribute.updateRanges
+      assert.ok(count > 0 && start + count <= bridge.count * attribute.itemSize)
+    }
+    update(0, 0, camera)
+    assert.deepEqual(streams.map(a => a.version), versions)
     update(0, 0, null)
     assert.equal(bridge.count, full)
     assert.deepEqual(bridge.instanceMatrix.array, transforms)

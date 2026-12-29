@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { SPIRE_SUN } from './daylight.js'
 import { shore, spireCoast } from './spire-coast.js'
+import { uploadInstances } from './instances.js'
 import { roadVisibility } from './road-culling.js'
 import { courseTextures } from './textures.js'
 import { finishBuild } from './build-steps.js'
@@ -609,11 +610,12 @@ function* viaduct(group, track, ground) {
     })
   }
   mesh.frustumCulled = false
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+  mesh.instanceMatrix.setUsage(T.StreamDrawUsage)
+  mesh.instanceColor.setUsage(T.StreamDrawUsage)
   return (frustum, eye) => {
     let count = 0,
-      changed = false
+      first = Infinity,
+      end = 0
     for (const cell of cells) {
       if (frustum && !frustum.intersectsBox(cell.box) && cell.box.distanceToPoint(eye) > 72) {
         cell.offset = -1
@@ -623,14 +625,12 @@ function* viaduct(group, track, ground) {
         mesh.instanceMatrix.array.set(cell.matrices, 16 * count)
         mesh.instanceColor.array.set(cell.colours, 3 * count)
         cell.offset = count
-        changed = true
+        first = min(first, count)
+        end = count + cell.count
       }
       count += cell.count
     }
-    if (changed) {
-      mesh.instanceMatrix.needsUpdate = true
-      mesh.instanceColor.needsUpdate = true
-    }
+    if (end) uploadInstances(mesh, first, end)
     mesh.count = count
     mesh.visible = !!count
   }
