@@ -4,6 +4,7 @@ import { fountainJets } from './aqueduct-show.js'
 import { randomSource } from './lido-batch.js'
 import { steamShow } from './caldera-steam.js'
 import { rockslide } from './spire-slide.js'
+import { quarryShow } from './caldera-blast.js'
 
 const { sin, cos, min, max, PI } = Math
 
@@ -43,6 +44,17 @@ function rose() {
 export function coursePlumes(group, track, software) {
   if (track.id === 'nami') return () => {}
   if (track.id === 'spire') return rockslide(group, track, software)
+  if (track.id === 'caldera') {
+    const fallback = group.userData.calderaDust ? null : mistMap()
+    const quarry = quarryShow(group, track, software, fallback)
+    const steam = steamShow(group, track, software, fallback)
+    return (kind, station, side, age, camera, scale) => {
+      quarry(kind, station, side, age, camera, scale)
+      steam.mesh.visible = false
+      if (kind === 'steam' && camera && camera.position.distanceToSquared(track.sample(station)) <= 270 ** 2)
+        steam.draw(age, camera, software || scale < 0.8)
+    }
+  }
   const pose = new T.Object3D(),
     colour = new T.Color()
   const cones = []
@@ -67,19 +79,9 @@ export function coursePlumes(group, track, software) {
     }),
     120
   )
-  const water = track.id === 'delta'
-  const stone = batch(
-    water ? 'spray' : 'rockfall',
-    new T.IcosahedronGeometry(1),
-    water ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial({ flatShading: true }),
-    track.id === 'delta' ? 756 : 420
-  )
-  const steam = track.id === 'caldera' && steamShow(group, track, software, clouds.material.map)
-  const jets = track.id === 'delta' && fountainJets(group, track, software, stone, clouds)
-  const petals =
-    track.id === 'delta' &&
-    batch('rose festival', rose(), new T.MeshLambertMaterial({ side: T.DoubleSide }), 520)
-
+  const stone = batch('spray', new T.IcosahedronGeometry(1), new T.MeshBasicMaterial(), 756)
+  const jets = fountainJets(group, track, software, stone, clouds)
+  const petals = batch('rose festival', rose(), new T.MeshLambertMaterial({ side: T.DoubleSide }), 520)
   const rng = randomSource(1982)
   const table = Array.from({ length: 520 }, () => [rng(), rng(), rng(), rng(), rng()])
   function draw(mesh, c, k) {
@@ -88,23 +90,15 @@ export function coursePlumes(group, track, software) {
     mesh.setColorAt(mesh.count++, colour.setHex(c).multiplyScalar(k))
   }
   return (kind, station, side, age, camera, scale) => {
-    if (jets) jets.mesh.visible = false
-    if (steam) steam.mesh.visible = false
+    jets.mesh.visible = false
     for (const mesh of cones) mesh.visible = false
-    if (!kind || !camera || !['blast', 'steam', 'spill', 'petals'].includes(kind)) return
+    if (!camera || (kind !== 'spill' && kind !== 'petals')) return
     const p = track.sample(station)
     if (camera.position.distanceToSquared(p) > 270 ** 2) return
     const compact = software || scale < 0.8
     const cx = cos(p.heading),
       sz = sin(p.heading)
     const set = (x, y, z) => pose.position.set(p.x + cx * x + sz * z, p.y + y, p.z + sz * x - cx * z)
-    function mist(size, x, y, z, c, k, roll) {
-      set(x, y, z)
-      pose.quaternion.copy(camera.quaternion)
-      pose.rotateZ(roll)
-      pose.scale.set(size, size * 1.11, 1)
-      draw(clouds, c, k)
-    }
     for (const mesh of cones) mesh.count = 0
     if (kind === 'petals') {
       for (let i = 0; i < (compact ? 240 : 520); i++) {
@@ -121,42 +115,8 @@ export function coursePlumes(group, track, software) {
         )
         draw(petals, i % 9 === 0 ? 0xffdfa9 : i % 3 ? 0xda1235 : 0xfe6552, 1.17)
       }
-    } else if (kind === 'steam') {
-      steam.draw(age, camera, compact)
-    } else if (kind === 'spill') {
-      jets.draw(age, camera, compact)
     } else {
-      for (let i = 0; i < (compact ? 128 : 315); i++) {
-        const [a, b, c, d, e] = table[i]
-        const t = age - b * 0.42
-        if (t < 0) continue
-        const core = i % 27 === 0
-        const speed = core ? 21 + 5 * c : 9 + 14 * c
-        const y = 2 + t * (speed - t * 10.7)
-        if (y < -11) continue
-        const x = side * max(13.7, 19 + t * (16 * d - 8))
-        set(x, y, (a - 0.5) * 24 + t * (16 * e - 8))
-        pose.rotation.set(t * 5 + d, e * 6, t * 3 + c * 9)
-        const r = core ? 1.18 + c * 0.69 : 0.76 * (0.09 + e ** 4)
-        pose.scale.set(r, r * 1.62, r * 0.77)
-        draw(stone, core ? 0x412621 : 0x82432a, 0.46 + d * 0.68)
-      }
-      for (let i = 0; i < (compact ? 42 : 85); i++) {
-        const [a, b, c, d, e] = table[i]
-        const t = age - b * 0.57
-        if (t <= 0) continue
-        const size = (5 + 9 * e) * min(1, t * 3.4) * min(1, (5 - age) * 0.95)
-        const y = c * min(1, t * 1.3) * 12 + 1.7 * t
-        mist(
-          size,
-          side * (17 + a * 6 - min(5, t * 2.2)),
-          y,
-          (d - 0.5) * 34 + t * 2,
-          c < 0.38 ? 0x664031 : 0xd49566,
-          0.34 + 0.77 * c + 0.17 * t,
-          e * 10 + t * 0.57
-        )
-      }
+      jets.draw(age, camera, compact)
     }
     for (const mesh of cones) {
       if (!mesh.count) continue

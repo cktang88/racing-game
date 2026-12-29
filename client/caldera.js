@@ -1,5 +1,6 @@
 import { finishBuild } from './build-steps.js'
 import { fireFields } from './caldera-fire.js'
+import { quarrySteps } from './caldera-blast.js'
 import { volcanicFloor, tephra, thermal } from './caldera-geology.js'
 import { evaporationPonds, saltFloor, inBrine } from './caldera-salt.js'
 import { basinAir } from './caldera-air.js'
@@ -957,6 +958,7 @@ export function* addCalderaSteps(group, track, software) {
   const { batch, buildSteps } = batches(group, materials)
   yield
   const { ground, road } = yield* calderaTerrain(batch, track)
+  group.userData.quarries = yield* quarrySteps(track, ground, software)
   yield
   const mesa = formationBuilder(batch, road)
   yield* escarpments(mesa, track)

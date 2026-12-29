@@ -41,10 +41,10 @@ function slab(detail) {
 
 // Two draw calls including gravel. Instance order is independent of
 // frame rate and camera cuts. Only upload the visible prefix of each.
-export function fallingStone(group, name, material, slabs, chips) {
+export function fallingStone(group, name, material, slabs, chips, blocks = slab(true)) {
   const pose = new T.Object3D()
   function pool(count, detail) {
-    const mesh = new T.InstancedMesh(slab(detail), material, count)
+    const mesh = new T.InstancedMesh(detail ? blocks : slab(false), material, count)
     mesh.name = name + (detail ? ' · slabs' : ' · chips')
     mesh.visible = mesh.frustumCulled = false
     mesh.receiveShadow = true
