@@ -1,4 +1,4 @@
-// node scripts/grid-check.mjs [rotations per style] [track]
+// node scripts/grid-check.mjs [blocks per style] [track] [first seed]
 import assert from 'node:assert/strict'
 import { createRace, stepRace, MODELS, DT } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
@@ -7,11 +7,13 @@ import { driver } from './drive-inputs.mjs'
 
 const rounds = Number(process.argv[2] || 2)
 assert.ok(Number.isInteger(rounds) && rounds > 0)
+const first = Number(process.argv[4] || 1)
+assert.ok(Number.isInteger(first) && first > 0)
 const n = MODELS.length
 for (const track of process.argv[3] ? [TRACKS[process.argv[3]]] : Object.values(TRACKS)) {
   const rows = []
   for (const style of ['hunter', 'keys']) {
-    for (let seed = 1; seed <= rounds; seed++) {
+    for (let seed = first; seed < first + rounds; seed++) {
       for (let rotation = 0; rotation < n; rotation++) {
         // Every car gets every seat and that seat's driver seed. Change
         // neighbours between blocks, retaining identical rules for all seats.

@@ -1,6 +1,41 @@
 # Earning a lead
 
-## Manual driving and catch-up assistance
+## All five cars in the same race
+
+Run `node scripts/grid-check.mjs 8` to race the five factory builds together for four laps, including pickups, collisions and normal player catch-up. Half the races use the same analog driver for every seat and half use the same keyboard driver. Within each block, five rotations give every model each grid slot and that slot's driver seed once. Both drivers hold boost and request drift often. Results measure these driving habits and include each model’s factory power.
+
+Each track has 80 races. The before column uses the same 240 races on commit `a088486`. The last column is a separate 120-race check with fresh seeds. Run `node scripts/grid-check.mjs 4 lido 9` and repeat for `caldera` and `nami`. Use `JSON_RESULTS=1` for individual results.
+
+| Factory model | Before wins | Lido | Caldera | Nami | Updated wins | Mean place | Mean gap to first | Fresh wins |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vespro GT | 37 | 13 | 4 | 23 | 40 | 3.01 | 1.24 s | 34 |
+| Falco S | 28 | 10 | 30 | 21 | 61 | 2.90 | 1.18 s | 21 |
+| Sirena R | 81 | 24 | 9 | 15 | 48 | 3.13 | 1.11 s | 24 |
+| Brina RS | 45 | 13 | 20 | 15 | 48 | 2.93 | 1.12 s | 23 |
+| Nivale E | 49 | 20 | 17 | 6 | 43 | 3.02 | 1.31 s | 18 |
+
+Across both updated samples, Falco won 82 of 360, Vespro 74, Sirena 72, Brina 71 and Nivale 61. The fastest setup varies with the circuit. Falco won 44 of 120 on Caldera but only 11 on Lido. Vespro won 40 on Nami and 10 on Caldera. Sirena’s advantage on Lido shrank from 36 of 80 to 24 of 80 in the paired sample. The original and updated scripts averaged 34.4 and 44.6 drift releases per four-lap race per driver. This comparison includes both handling and power changes.
+
+| Circuit | Main lap | Mean lap in the updated 240 races |
+| --- | ---: | ---: |
+| Costa Lido | 2,793 m | 42.53 s |
+| Caldera Run | 2,912.5 m | 42.77 s |
+| Nami Crossing | 2,942.5 m | 47.50 s |
+
+Times divide the full race by four and include the standing start. Shortcuts change actual distance travelled.
+
+## Drift boost references
+
+- [Nintendo’s Mario Kart 8 Deluxe tutorial, 0:23–0:51](https://youtu.be/yeju5WcQr8A?t=23), as [reported by Super Mario Wiki](https://www.mariowiki.com/Mini-Turbo#Mario_Kart_8_Deluxe), gives examples of 0.621, 1.674 and 2.633 seconds. The [vehicle statistics](https://www.mariowiki.com/Mario_Kart_8_Deluxe_in-game_statistics) explain why builds differ.
+- [Mario Kart 7’s Mini-Turbo table](https://www.mariowiki.com/Mario_Kart_7_in-game_statistics) lists 25–35 frames for a short boost and 81–100 for a super boost. At 60 frames per second those are roughly 0.42–0.58 s and 1.35–1.67 s.
+- [SuperTuxKart 1.4’s default skid settings](https://github.com/supertuxkart/stk-code/blob/1.4/data/stk_config.xml) give three or four seconds of bonus force after one or three seconds of skidding. Its speed increments are 4.5 and 6.5 m/s. Turbolido adds the full boost pull plus overdrive on release, so copying that duration would give frequent free boosts more time than a Turbo pickup.
+
+Turbolido uses a continuous curve. The first 0.28 seconds of banked drift earn 0.41 s of free thrust. A clean one-second inside slide earns 1.00 s. Gold starts at about 1.6 seconds of banked drift and gives 1.65 s, or 2.44 s with Flow. The inside line charges fastest. Releasing over an existing burst can add less time, and the HUD reports only the increase.
+
+## Earlier manual driving and catch-up comparison
+
+These results were recorded before the mixed-grid handling and drift changes.
+
 
 Run `node scripts/skill-check.mjs` for 360 duels. For larger grids, run `node scripts/skill-check.mjs 1 3`, then replace the last argument with 4 and 8. Each larger grid adds 120 four-lap races. Set `JSON_RESULTS=1` for individual results.
 
