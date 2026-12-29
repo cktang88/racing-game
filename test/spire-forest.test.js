@@ -5,6 +5,7 @@ import { TRACKS } from '../shared/track.js'
 import { addSpire } from '../client/spire.js'
 import { addLandmarkSteps } from '../client/spire-landmarks.js'
 import { finishBuild } from '../client/build-steps.js'
+import { SPIRE_SUN } from '../client/daylight.js'
 
 test('Spire keeps the summit clear of the track and streams only roadside tree positions', t => {
   t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
@@ -50,6 +51,20 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
       }
     }
     const trees = group.children.filter(mesh => mesh.name === 'Spire · subalpine firs')
+    const light = group.children.filter(mesh => mesh.name.includes('· shafts '))
+    const sun = new T.Vector3(...SPIRE_SUN).normalize()
+    assert.ok(light.length && light.length <= 4)
+    for (const shaft of light) {
+      assert.equal(shaft.material.depthWrite, false)
+      const { position, color } = shaft.geometry.attributes
+      for (let i = 0; i < position.count; i += 6) {
+        const direction = new T.Vector3().fromBufferAttribute(position, i)
+          .sub(new T.Vector3().fromBufferAttribute(position, i + 5)).normalize()
+        // The edges feather outwards, the central ray points straight to the sun.
+        assert.ok(direction.dot(sun) > (i % 54 === 24 ? 0.99999 : 0.996))
+        assert.equal(color.getX(i) + color.getX(i + 5), 0)
+      }
+    }
     const boughs = group.children.filter(mesh => mesh.name.includes('· leaf '))
     assert.ok(trees.length && boughs.length)
     const atlas = trees[0].material.map

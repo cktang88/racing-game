@@ -12,6 +12,33 @@ const iron = 0x283438,
   brass = 0xedb457
 const both = [-1, 1]
 
+// Near-horizontal evening light through narrow gaps in the redwoods.
+// Every streak runs parallel to the sunset, including around the bend.
+// Overlapping soft edges separate the tree trunks without a full fog pass.
+function forestLight(b, track) {
+  const [x, y, z] = SPIRE_SUN
+  const random = randomSource(5265)
+  const length = Math.hypot(x, z)
+  for (const [s, height, width] of [[466, 6.3, 1.29], [482, 4.83, 2.28], [498, 4.11, 1.54], [506, 6.55, 1.38]]) {
+    for (let i = 0; i < 5; i++) {
+      const p = track.sample(s + 5.42 * (random() - 0.5))
+      const h = height + (random() - 0.5) * width * 2.5
+      const size = width * (i === 0 ? 2.72 : 0.22 + random() * 0.74)
+      const glow = i === 0 ? 0.32 : 0.65 + 0.31 * random()
+      const rows = []
+      for (let j = 0; j <= 8; j++) {
+        const v = j / 4 - 1
+        rows.push([0, 0.12, 0.31, 0.52, 0.81, 1].map(u => {
+          const d = (19 - u * 37) / length
+          const light = sin(u * Math.PI) * (1 - v * v) ** 2 * glow
+          return [p.x + x * d, p.y + h + y * d + v * size * (0.84 + u * 0.45), p.z + z * d, u, v, light]
+        }))
+      }
+      b.sheet(rows, i === 0 ? 0xffdaae : 0xffb866, 'shafts', 162)
+    }
+  }
+}
+
 // Bend the two branch profiles into low sprays. Their rising stems and
 // drooping tips pick up more of the late light than the shaded bases.
 function undergrowth(b, ground, p, random, software) {
@@ -426,6 +453,15 @@ export function* addLandmarkSteps(group, track, software) {
       roof: new T.MeshStandardMaterial({ ...common, map: map('caldera/siding'), roughness: 0.73 }),
       glass: new T.MeshStandardMaterial({ ...common, roughness: 0.24, metalness: 0.59 }),
       lamp: new T.MeshBasicMaterial({ ...common, color: new T.Color(3, 2.3, 1.8) }),
+      shafts: new T.MeshBasicMaterial({
+        ...common,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        forceSinglePass: true,
+        opacity: 0.076,
+        blending: T.AdditiveBlending
+      }),
       bark: new T.MeshStandardMaterial({
         ...common,
         map: map('spire/redwood'),
@@ -458,6 +494,7 @@ export function* addLandmarkSteps(group, track, software) {
   group.userData.beacon = stationBeacon(group, track, b.materials.lamp, optic)
   yield
   yield* mine(b, track, ground)
+  forestLight(b, track)
   const rng = randomSource(92413)
   for (const [lo, hi] of [
     [268, 510],
