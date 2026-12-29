@@ -16,6 +16,11 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     const ground = group.userData.spireGround
     // Check the transition from the road cut to the high peak behind it.
     const step = software ? 6.25 : 4
+    // The two spurs meet the inlet at different heights. Look for
+    // abrupt jumps at both ends of the coastal falloff.
+    for (const [x, z] of [[-360, -204], [-140, -292], [-300, 200]]) {
+      assert.ok(Math.abs(ground(x, z) - ground(x, z + step)) < step * 3)
+    }
     for (let x = 200; x < 425; x += step) {
       for (let z = -300; z < -100; z += step) {
         const h = ground(x, z)

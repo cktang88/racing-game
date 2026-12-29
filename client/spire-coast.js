@@ -29,12 +29,14 @@ export function shore(track) {
     let sea = false
     for (const edge of row) if (x < edge) sea = !sea
     if (!sea) {
-      // Taper inland spurs down to wave level as they leave the road.
-      if (near < 0 || abs(z) < 202) return base
-      const edge = min(...row)
+      // A row may contain two land intervals across the inlet. Taper
+      // each to its own shore so one point cannot lift its neighbour.
+      if (near < 0 || abs(z) < 157) return base
+      let edge = -Infinity
+      for (const r of row) if (r <= x) edge = max(r, edge)
       const width = 164 + 19 * swell(z * 0.048)
       const f = clamp((x - edge) / width)
-      const taper = clamp((near - 6) / 28)
+      const taper = clamp((near - 6) / 28) * T.MathUtils.smoothstep(abs(z), 157, 261)
       return base * blend(1, f ** 0.84, taper)
     }
     // Expose jagged strata below the narrow ribbon of road. Keep the
