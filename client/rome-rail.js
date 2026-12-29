@@ -35,7 +35,7 @@ export function frontRows(group, software, floor) {
     yield* crowdSteps(stand, 'delta', material, cast)
     actors.push(atRail(group, stand))
   }
-  return (tiers, time, camera, scale, track, driver) => {
+  return (tiers, time, camera, frustum, scale, track, driver) => {
     if (!actors.length) return
     const small = software || scale < 0.8
     const ready = !actors[0].mesh.material.map.userData.wardrobePending
@@ -48,7 +48,7 @@ export function frontRows(group, software, floor) {
     // Adjacent blocks never play the same group. Limit the number of
     // active pairs of rows even from the high overhead spectator camera.
     for (const tier of tiers) {
-      if (!tier.visible) continue
+      if (!tier.visible || !frustum.intersectsBox(tier.railBounds)) continue
       const { start, origin } = tier.bay
       const slot = actors[((start + 56) / 12) % (small ? 2 : actors.length)]
       const eye = camera.position
@@ -62,7 +62,7 @@ export function frontRows(group, software, floor) {
       if (!tier) continue
       const { origin, side: bank } = tier.bay
       const distance = Math.sqrt(limit)
-      const level = distance < (small ? 0 : 18) ? 0 : distance < (small ? 16 : 41) ? 1 : 2
+      const level = small ? (distance < 16 ? 1 : 2) : distance < 18 ? 0 : 1
       mesh.geometry.setDrawRange(...ranges[level])
       mesh.position.set(origin[0], origin[1] + floor - base, origin[2])
       mesh.rotation.y = (-bank * PI) / 2

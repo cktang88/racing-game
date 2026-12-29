@@ -40,15 +40,16 @@ function spectators(bay, levels, cover, { position, colour, tex }) {
     const step = level.depth - depth
     // Leave irregular gaps for conversation and for the stair beyond
     // each block. A second close group assembles near each landing.
-    const count = 13 + Math.floor(3 * random())
+    const count = 14 + Math.floor(3 * random())
     const aisle = Math.floor(1 + random() * (count - 4))
+    const offset = (random() - 0.5) * 0.29
     let last = -1
     for (let i = 0; i < count; i++) {
-      const at = ((i - (count - 1) / 2) * 10.06) / (count - 1) + 0.14 * (random() - 0.5)
+      const at = ((i - (count - 1) / 2) * 9.94) / (count - 1) + 0.204 * (random() - 0.5)
       if (random() < (i === aisle || i === aisle + 1 ? 0.4 : 0.08)) continue
       const px = x + side * (depth + step * (0.21 + 0.5 * random()))
       const py = y + level.height
-      const pz = z + at
+      const pz = z + at + offset
       const stature = 0.91 + 0.18 * random()
       const width = 0.72 * (0.88 + 0.24 * random())
       const id = (last + 1 + Math.floor(random() * 31)) % 32
@@ -56,7 +57,7 @@ function spectators(bay, levels, cover, { position, colour, tex }) {
       const reverse = random() < 0.5
       const tone = 0.84 + random() * 0.23
       const sun = 1 - cover(px, py + 1.54, pz)
-      const light = tone * ((side === 1 ? 0.68 : 0.39) + (side === 1 ? 0.75 : 0.31) * sun)
+      const light = tone * (side === 1 ? 1.12 + 1.18 * sun : 0.31 + 0.22 * sun)
       const u = (id % 4) / 4,
         v = Math.floor(id / 4) / 8
       const k = position.length / 3
@@ -74,7 +75,11 @@ function spectators(bay, levels, cover, { position, colour, tex }) {
         const right = j === 1 || j === 2
         position.push(px, py + stature * (j < 2 ? -0.076 : 2.324), pz + (right ? width : -width))
         const strength = light * (j < 2 ? 0.53 : 1.2)
-        colour.push(strength, strength * (0.97 - 0.095 * sun), strength * (1.09 - 0.3 * sun))
+        colour.push(
+          strength * (side === 1 ? 1 : 0.82),
+          strength * (1.06 - 0.11 * sun),
+          strength * (1.38 - 0.48 * sun)
+        )
         // Keep each hand inside its island, even under oblique sampling.
         tex.push(u + (right !== reverse ? 0.995 : 0.005) / 16, 1 - v - (j < 2 ? 0.995 : 0.005) / 8)
       }
@@ -83,6 +88,10 @@ function spectators(bay, levels, cover, { position, colour, tex }) {
     if (row === 1) front = faces.length
     depth = level.depth
   }
+  const railBounds = new T.Box3(
+    new T.Vector3(Math.min(x, x + side * 2.76) - 0.25, y + levels[0].height, z - 5.57),
+    new T.Vector3(Math.max(x, x + side * 2.76) + 0.25, y + levels[1].height + 2.48, z + 5.57)
+  )
   const bounds = new T.Box3(
     new T.Vector3(Math.min(x, x + side * depth) - 0.85, y + 4, z - 6.05),
     new T.Vector3(Math.max(x, x + side * depth) + 0.85, y + 16.1, z + 6.05)
@@ -132,6 +141,7 @@ function spectators(bay, levels, cover, { position, colour, tex }) {
   const all = Uint16Array.from(faces)
   return {
     bay,
+    railBounds,
     bounds,
     draw,
     station: start + 6,
@@ -180,14 +190,16 @@ export function* circusSeats(group, track, software, { cover }) {
     frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth)
     const range = scale < 0.8 ? 171 : 249
     let changed = false
+    const ready = typeof Image === 'undefined' || !!map.image
     for (const tier of tiers) {
       const { bounds, draw, station } = tier
-      const visible = bounds.distanceToPoint(camera.position) < range && frustum.intersectsBox(bounds)
+      const visible =
+        ready && bounds.distanceToPoint(camera.position) < range && frustum.intersectsBox(bounds)
       tier.near = false
       tier.visible = visible
       if (visible) draw(xyz, uv, camera.position, time, me ? track.gap(station - me.s) : 0, live && !!me)
     }
-    rail(tiers, time, camera, scale, track, live ? me : null)
+    rail(tiers, time, camera, frustum, scale, track, live ? me : null)
     for (const tier of tiers) {
       const indices = tier.visible ? (tier.near ? tier.rear : tier.all) : null
       if (tier.indices !== indices) changed = true
