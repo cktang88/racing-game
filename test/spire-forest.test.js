@@ -47,6 +47,8 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     finishBuild(addLandmarkSteps(group, track, software))
     assert.equal(group.userData.spireSoil, undefined)
     const ground = group.userData.spireGround
+    assert.equal(ground.castFirs, undefined)
+    assert.equal(ground.castRock, undefined)
     // Check the transition from the road cut to the high peak behind it.
     const step = software ? 6.25 : 4
     // The two spurs meet the inlet at different heights. Look for
@@ -102,6 +104,10 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
       }
     }
     assert.ok(light.length && light.length <= 4)
+    const trunks = group.children.filter(mesh => mesh.name.includes('· bark '))
+    assert.ok(trunks.some(m => m.castShadow))
+    group.updateMatrixWorld(true)
+    let beams = 0
     for (const shaft of light) {
       assert.equal(shaft.material.depthWrite, false)
       const { position, color } = shaft.geometry.attributes
@@ -111,8 +117,16 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
         // The edges feather outwards, the central ray points straight to the sun.
         assert.ok(direction.dot(sun) > (i % 54 === 24 ? 0.99999 : 0.996))
         assert.equal(color.getX(i) + color.getX(i + 5), 0)
+        if (i % 54 === 24) {
+          const far = new T.Vector3().fromBufferAttribute(position, i + 5)
+          const ray = new T.Raycaster(far, sun)
+          assert.equal(ray.intersectObjects(trunks, false).length, 0, 'lit beam clears solid wood')
+          assert.ok(color.getX(i + 3) > 0)
+          beams++
+        }
       }
     }
+    assert.ok(beams >= 12)
     const boughs = group.children.filter(mesh => mesh.name.includes('· leaf '))
     assert.ok(trees.length && boughs.length)
     const atlas = trees[0].material.map

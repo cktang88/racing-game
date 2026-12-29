@@ -398,6 +398,13 @@ function* massif(group, rock, contour, software, visibility, coast) {
     }
   }
   height.shadeRoots = (x, z, h) => shadeRoots(x, z, h, darkenRock, 0.94)
+  height.castRock = function* (light) {
+    for (let i = 0; i < g.index.count; i += 24000) {
+      const faces = g.index.array.subarray(i, i + 24000)
+      light.draw(pos.array, faces, faces.length)
+      yield
+    }
+  }
   return { height, faceTrees }
 }
 
@@ -436,6 +443,17 @@ function* woodland(group, ground, contour, software, shadeRoots) {
   // Rotate only the roadside crowns around their vertical axes. Looking
   // along a static third plane used to leave a vertical line in the canopy.
   const patches = []
+  // The cards face the camera. Project a tapered crown instead, so a
+  // camera pan cannot move the light on the road or shade an empty
+  // corner of the transparent atlas. Drop this copy after the bake.
+  const crowns = []
+  ground.castFirs = function* (light) {
+    const triangle = [0, 1, 2]
+    for (let i = 0; i < crowns.length; i++) {
+      if (i % 512 === 0) yield
+      light.draw(crowns[i], triangle, 3)
+    }
+  }
   for (const grove of trees.values()) {
     yield
     const pos = [],
@@ -452,6 +470,9 @@ function* woodland(group, ground, contour, software, shadeRoots) {
       const u = floor(random() * 3) * 0.25
       const sun = 0.41 + 0.62 * random() + 0.19 * sin(z * 0.18 + x * 0.06)
       const lean = (random() - 0.5) * h * (bank ? 0.21 : 0.09)
+      const dx = -north * width * 0.58,
+        dz = west * width * 0.58
+      crowns.push([x - dx, y, z - dz, x + dx, y, z + dz, x + lean, y + h - 0.53, z])
       if (close) near.push({ i: pos.length / 3, x, z, width, lean })
       const count = close ? 1 : 2
       for (let n = 0; n < count; n++) {

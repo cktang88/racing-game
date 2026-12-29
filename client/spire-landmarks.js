@@ -17,23 +17,50 @@ const both = [-1, 1]
 // Near-horizontal evening light through narrow gaps in the redwoods.
 // Every streak runs parallel to the sunset, including around the bend.
 // Overlapping soft edges separate the tree trunks without a full fog pass.
-function forestLight(b, track) {
+function* forestLight(b, track, ground, group, light) {
+  yield* ground.castRock(light)
+  yield* ground.castFirs(light)
+  delete ground.castRock
+  delete ground.castFirs
+  const bed = group.getObjectByName('Spire · redwood duff').geometry.attributes
+  // Duff and earth banks share the same colour buffer.
+  for (let i = 0; i < bed.position.count; i += 8000) {
+    light.tint(bed.position.array.subarray(i * 3), bed.color.array.subarray(i * 3),
+      min(8000, bed.position.count - i), 0.47)
+    yield
+  }
   const [x, y, z] = SPIRE_SUN
   const random = randomSource(5265)
   const length = Math.hypot(x, z)
   for (const [s, height, width] of [[466, 6.3, 1.29], [482, 4.83, 2.28], [498, 4.11, 1.54], [506, 6.55, 1.38]]) {
     for (let i = 0; i < 5; i++) {
-      const p = track.sample(s + 5.42 * (random() - 0.5))
+      const station = s + 5.42 * (random() - 0.5)
       const h = height + (random() - 0.5) * width * 2.5
       const size = width * (i === 0 ? 2.72 : 0.22 + random() * 0.74)
       const glow = i === 0 ? 0.32 : 0.65 + 0.31 * random()
+      // At the down-sun end, the full path must have a gap in the
+      // projected trunks and mountains. Search either side of the
+      // chosen station, never pivot the ray towards a convenient hole.
+      const visibility = (p, rise) => {
+        const d = -20 / length
+        return 1 - light.cover(p.x + d * x, p.y + rise + d * y, p.z + d * z)
+      }
+      let p
+      for (let k = 0; k <= 24; k++) {
+        const candidate = track.sample(station + (k % 2 ? k + 1 : -k) * 0.19)
+        if (visibility(candidate, h) < 1) continue
+        p = candidate
+        break
+      }
+      if (!p) continue
       const rows = []
       for (let j = 0; j <= 8; j++) {
         const v = j / 4 - 1
         rows.push([0, 0.12, 0.31, 0.52, 0.81, 1].map(u => {
           const d = (19 - u * 37) / length
-          const light = sin(u * Math.PI) * (1 - v * v) ** 2 * glow
-          return [p.x + x * d, p.y + h + y * d + v * size * (0.84 + u * 0.45), p.z + z * d, u, v, light]
+          const rise = h + v * size * (0.84 + u * 0.45)
+          const flux = sin(u * Math.PI) * (1 - v * v) ** 2 * glow * visibility(p, rise)
+          return [p.x + x * d, p.y + rise + y * d, p.z + z * d, u, v, flux]
         }))
       }
       b.sheet(rows, i === 0 ? 0xffdaae : 0xffb866, 'shafts', 162)
@@ -493,7 +520,6 @@ export function* addLandmarkSteps(group, track, software) {
   group.userData.beacon = stationBeacon(group, track, b.materials.lamp, optic)
   yield
   yield* mine(b, track, ground)
-  forestLight(b, track)
   const rng = randomSource(92413)
   const soil = group.userData.spireSoil || ground
   for (const [lo, hi] of [
@@ -549,5 +575,5 @@ export function* addLandmarkSteps(group, track, software) {
   delete ground.shadeRoots
   delete soil.shadeRoots
   delete group.userData.spireSoil
-  return yield* b.finishSteps(track)
+  return yield* b.finishSteps(track, light => forestLight(b, track, ground, group, light))
 }

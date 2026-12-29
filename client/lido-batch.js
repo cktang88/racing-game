@@ -315,7 +315,7 @@ export function batches(group, materials, sun, metric = false) {
     return finishBuild(finishSteps(track))
   }
 
-  function* finishSteps(track) {
+  function* finishSteps(track, project) {
     {
       const light = sunlight(sun, track.id)
       const casters = new Set([
@@ -330,7 +330,8 @@ export function batches(group, materials, sun, metric = false) {
         'painted',
         'jewel'
       ])
-      const receivers = new Set([...casters, 'trim', 'bark', 'leaf'])
+      if (track.id === 'spire') casters.add('bark')
+      const receivers = new Set([...casters, 'trim', 'bark', 'leaf', 'fern'])
       const inland = track.id === 'vale' || track.id === 'delta'
       const foliage = inland ? 0.66 : 0.44
       const masonry = inland ? 0.46 : 0.33
@@ -342,6 +343,7 @@ export function batches(group, materials, sun, metric = false) {
         if (casters.has(tile.kind)) yield* tile.cast(light)
         if (++n % 5 === 0) yield
       }
+      if (project) yield* project(light)
       for (const tile of tiles.values()) {
         if (++n % 5 === 0) yield
         if (receivers.has(tile.kind)) yield* tile.tint(light, tile.kind === 'leaf' ? foliage : masonry)
