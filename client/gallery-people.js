@@ -2,7 +2,7 @@ import * as T from 'three'
 import { headMesh, faceUV } from './faces.js'
 import { poseBody, stride, matrixSize, handUV } from './gallery-data.js'
 import { audience } from './spectator-poses.js'
-import { mantle, lined } from './gallery-drapery.js'
+import { mantle, lined, headwear } from './gallery-drapery.js'
 import { uv } from './trackside-print.js'
 
 const { sin, cos, PI } = Math
@@ -236,34 +236,31 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
   }
   if (palette) surface(indices, body, mirror, null, true)
   surface(palette ? lined(actor, indices) : indices, body, mirror, near, !palette)
-  surface(actor.rear, body, mirror, middle)
+  surface(palette ? lined(actor, actor.rear) : actor.rear, body, mirror, middle)
   surface(actor.far, body, mirror, far)
 
   if (palette) mantle(mesh, rig, apply, point, mirror, seat, coat, front, id === 'delta')
 
+  function crown(px, py, pz, tone, ao, st) {
+    const tx = px * u + pz * v * (mirror ? -1 : 1),
+      tz = pz * u - px * v * (mirror ? -1 : 1)
+    const h = apply(rig[0], 0, tx, py, tz),
+      k = apply(rig[1], 0, tx, py, tz)
+    const lx = (h[0] - rig[0][3]) * width,
+      lz = h[2] - rig[0][11]
+    point(...h, ...k, tone, ao, st, follow ? lx * c + lz * s : 0, follow ? lz * c - lx * s : 0)
+  }
+  if (id === 'vale') headwear(mesh, crown, seat, mirror)
   for (const compact of front ? [false, true] : [true]) {
     const head = headMesh(slot, compact),
       start = mesh.count
     for (let i = 0; i < head.positions.length / 3; i++) {
-      const px = head.positions[3 * i],
-        py = head.positions[3 * i + 1],
-        pz = head.positions[3 * i + 2]
-      const tx = px * u + pz * v * (mirror ? -1 : 1),
-        tz = pz * u - px * v * (mirror ? -1 : 1)
-      const h = apply(rig[0], 0, tx, py, tz),
-        k = apply(rig[1], 0, tx, py, tz)
+      const y = head.positions[3 * i + 1]
       const [tu, tv] = faceUV(slot, head.uv[i * 2], head.uv[i * 2 + 1])
-      const lx = (h[0] - rig[0][3]) * width,
-        lz = h[2] - rig[0][11]
-      point(
-        ...h,
-        ...k,
-        white,
-        py < -0.03 ? 0.65 : 1,
-        [(tu * 2) / 3, 0.5 + tv / 3],
-        follow ? lx * c + lz * s : 0,
-        follow ? lz * c - lx * s : 0
-      )
+      crown(head.positions[3 * i], y, head.positions[3 * i + 2], white, y < -0.03 ? 0.65 : 1, [
+        (tu * 2) / 3,
+        0.5 + tv / 3
+      ])
     }
     if (!front || !compact) surface(head.indices, start, mirror, near)
     if (compact) {

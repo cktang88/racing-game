@@ -40,35 +40,32 @@ const toga = [
   [0.081, 1.504, 0.103, 0.167, 1.398, 0.112],
   [0.084, 1.553, -0.006, 0.186, 1.479, 0.004]
 ]
-const cowl = [
-  [-0.086, 1.547, -0.019, -0.236, 1.431, -0.022],
-  [-0.079, 1.55, 0.056, -0.209, 1.387, 0.087],
-  [-0.061, 1.516, 0.111, -0.147, 1.369, 0.14],
-  [0.018, 1.479, 0.129, -0.044, 1.321, 0.182],
-  [0.066, 1.526, 0.109, 0.128, 1.353, 0.157],
-  [0.083, 1.54, 0.05, 0.205, 1.395, 0.103],
-  [0.079, 1.545, -0.018, 0.229, 1.434, -0.015]
-]
-const bands = []
-for (let i = 1; i < 7; i++)
+const bands = [],
+  broad = []
+for (let i = 1; i < toga.length; i++) {
+  const a = i * 4
+  broad.push(a - 4, a - 1, a + 3, a - 4, a + 3, a)
   for (let j = 1; j < 4; j++) {
     const k = 4 * i + j
     bands.push(k - 5, k - 4, k, k - 5, k, k - 1)
   }
+}
 
 const n = 10
-function pattern(step) {
+function pattern(columns, rowCount = 6) {
   const tris = []
-  for (let row = 0; row < 5; row++)
-    for (let j = 0; j < n; j += step) {
-      const a = j * 6 + row,
-        b = ((j + step) % n) * 6 + row
+  for (let row = 0; row < rowCount - 1; row++)
+    for (let j = 0; j < columns.length; j++) {
+      const a = columns[j] * rowCount + row,
+        b = columns[(j + 1) % columns.length] * rowCount + row
       tris.push(a, a + 1, b + 1, a, b + 1, b)
     }
   return tris
 }
-const near = pattern(1),
-  middle = pattern(2)
+const columns = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+const near = pattern(columns),
+  collar = pattern(columns, 3),
+  middle = pattern([0, 2, 3, 4, 5, 6, 7, 8])
 const rows = [0.014, 0.128, 0.313, 0.53, 0.68, 0.987]
 const bone = [3, 3, 2, 1, 0, 0]
 const occlusion = [0.59, 1, 0.889, 0.705, 0.875, 0.69]
@@ -82,8 +79,10 @@ export function mantle(mesh, rig, apply, point, mirror, seat, coat, front, roman
   const drape = (roman ? pallium : wool)[Math.floor(Math.abs(x * 7 + slot)) % 6]
   const rising = ['flag', 'wave', 'shade'].includes(pose)
   const shift = sin(4.7 * x)
+  const plain = slot === 4 || (!roman && rising) || Math.abs(shift) > (roman ? 0.94 : 0.81)
   const radius = female ? 0.89 : 1
   const start = mesh.count
+  const cowl = []
   const heel = -0.031
   const centre = pose === 'lean' ? (female ? -0.254 : -0.16) : (female ? -0.009 : 0.018) + (rising ? 0.04 : 0)
   const bind = (index, local, colour, light, st) => {
@@ -114,42 +113,60 @@ export function mantle(mesh, rig, apply, point, mirror, seat, coat, front, roman
         centre + (0.204 + 0.015 * fold) * depth
       ]
     ]
+    if (!roman && !plain) {
+      const [neck, yoke, chest] = local
+      // Follow the tunic slope out past the shoulder before dropping
+      // the hem. The front point hangs lower than the sleeve openings.
+      cowl.push(
+        [neck[0] + 0.021 * side, neck[1] + 0.016, neck[2] + 0.021 * depth],
+        [yoke[0] + 0.025 * side, yoke[1] + 0.026 + 0.007 * fold, yoke[2] + 0.024 * depth],
+        [
+          (yoke[0] + chest[0]) * 0.5 + 0.047 * side,
+          (yoke[1] + chest[1]) * 0.5 - 0.041 * forward ** 2 + 0.017 * fold,
+          (yoke[2] + chest[2]) * 0.5 + 0.039 * depth
+        ]
+      )
+    }
     for (let row = 0; row < 6; row++) {
       const light = occlusion[row] + 0.086 * fold
       const st = uv(9, 0.5 + 0.49 * side, rows[row])
       if (row === 5) point(...local[row], ...local[row], coat, light, st)
-      else bind(bone[row], local[row], coat, light, st)
+      else bind(bone[row], local[row], cowl.length && row < 2 ? drape : coat, light, st)
     }
   }
   mesh.surface(near, start, mirror, mesh.near)
   mesh.surface(middle, start, mirror, mesh.middle)
-  const plain = slot === 4 || Math.abs(shift) > (roman ? 0.94 : 0.67)
   if (plain) return
-  const sweep = roman ? toga : cowl
   const folds = mesh.count
-
-  for (let i = 0; i < sweep.length; i++) {
-    const [ax, ay, az, bx, by, bz] = sweep[i]
-    for (let j = 0; j < 4; j++) {
-      const t = j / 3
-      const p = fit(
-        ax + (bx - ax) * t,
-        ay + (by - ay) * t + 0.024 * shift * sin(i * 0.6),
-        az + (bz - az) * t + (j % 2 ? 0.003 : 0.022) + (roman && i < 3 ? 0.022 : 0)
-      )
-
+  if (!roman) {
+    for (const [i, p] of cowl.entries())
       bind(
-        roman ? (i < 2 ? 1 : i < 4 ? 2 : 3) : 3,
+        3,
         p,
         drape,
-        [1.05, 0.607, 1, 0.71][j],
-        uv(4, j * 0.292, i / 6)
+        [0.61, 1, 0.78][i % 3],
+        uv(9, 0.5 + 0.47 * sin((2 * PI * Math.floor(i / 3)) / n), 0.023 + 0.099 * (i % 3))
       )
+    mesh.surface(collar, folds, mirror, mesh.near)
+  } else {
+    for (let i = 0; i < toga.length; i++) {
+      const [ax, ay, az, bx, by, bz] = toga[i]
+      for (let j = 0; j < 4; j++) {
+        const t = j / 3
+        const p = fit(
+          ax + (bx - ax) * t,
+          ay + (by - ay) * t + 0.024 * shift * sin(i * 0.6),
+          az + (bz - az) * t + (j % 2 ? 0.003 : 0.022) + (i < 3 ? 0.022 : 0)
+        )
+
+        bind(i < 2 ? 1 : i < 4 ? 2 : 3, p, drape, [1.05, 0.607, 1, 0.71][j], uv(4, j * 0.292, i / 6))
+      }
     }
+    mesh.surface(bands, folds, mirror, mesh.near)
+    mesh.surface(broad, folds, mirror, mesh.middle)
   }
-  mesh.surface(bands, folds, mirror, mesh.near)
   if (!front) return
-  const pin = roman ? fit(0.114, 1.459, 0.131) : fit(-0.016, 1.394, 0.176)
+  const pin = roman ? fit(0.114, 1.459, 0.131) : cowl[16]
   const first = mesh.count
   bind(3, [pin[0], pin[1], pin[2] + 0.013], brass, 1.41, uv(5))
   for (let k = 0; k < 6; k++) {
@@ -163,4 +180,70 @@ export function mantle(mesh, rig, apply, point, mirror, seat, coat, front, roman
     )
   }
   mesh.surface([0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4, 0, 6, 5, 0, 1, 6], first, mirror, mesh.near)
+}
+
+// Folded chaperons for the men and a pale linen coif around the ears
+// for the women. All points follow the gaze as well as the head joint.
+const hats = dye([0x9e2528, 0x65603a, 0x6a4144, 0x392b34, 0xe6d2ae, 0xfff5e2])
+function cap(step, columns) {
+  const triangles = []
+  for (let i = 0; i < columns.length; i++) {
+    const a = columns[i] * 4,
+      b = columns[(i + 1) % columns.length] * 4
+    for (let j = 0; j < 3; j += step) {
+      const next = Math.min(3, j + step)
+      triangles.push(a + j, b + j, b + next, a + j, b + next, a + next)
+    }
+    triangles.push(a + 3, b + 3, n * 4)
+  }
+  return triangles
+}
+const fullCap = cap(1, columns),
+  smallCap = cap(2, [0, 1, 3, 5, 7, 9])
+export function headwear(mesh, crown, { slot, x }, mirror) {
+  if (slot === 0 || slot === 4 || slot === 5 || sin(x * 7.4 + slot) < 0.07) return
+  const coif = slot >= 5
+  const dyeIndex = (Math.floor(Math.abs(x * 3.26)) + slot) % 4
+  const tint = hats[coif ? slot - 2 : dyeIndex]
+  const offset = mesh.count
+  const skew = coif ? -0.004 : 0.018 + 0.019 * sin(x * 5)
+  for (let i = 0; i < n; i++) {
+    const theta = (i * 2 * PI) / n
+    const side = sin(theta),
+      front = cos(theta)
+    const fold = 0.006 * sin(3 * theta + x)
+    const edge = coif ? -0.075 + 0.223 * Math.max(0, front) ** 1.25 : 0.127 + 0.018 * front
+    const u = 0.5 + 0.48 * side
+    const hood = coif ? 0.015 * (1 - front) : 0
+    crown(
+      (coif ? 0.112 : 0.093) * side,
+      edge + skew * side,
+      0.114 * front + 0.008 - hood,
+      tint,
+      0.64,
+      uv(4, u, 0.9)
+    )
+    crown(0.112 * side, edge + 0.026 + skew * side, 0.12 * front + 0.012 - hood, tint, 1.06, uv(4, u, 0.82))
+    const radius = (coif ? 0.107 : 0.134) + fold
+    crown(
+      radius * side,
+      (coif ? 0.174 - 0.042 * (1 - front) : 0.177) + skew * side,
+      (radius + 0.006) * front + 0.005,
+      tint,
+      0.8,
+      uv(4, u, 0.64)
+    )
+    const upper = (coif ? 0.068 : 0.123) + fold
+    crown(
+      upper * side - skew,
+      0.222 + skew * side + fold,
+      (upper + 0.015) * front - 0.011,
+      tint,
+      1,
+      uv(4, u, 0.28)
+    )
+  }
+  crown(-skew, (coif ? 0.236 : 0.267) + skew * 0.7, -0.017, tint, 1, uv(4, 0.5, 0.02))
+  mesh.surface(fullCap, offset, mirror, mesh.near)
+  mesh.surface(smallCap, offset, mirror, mesh.middle)
 }
