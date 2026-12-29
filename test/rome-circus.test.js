@@ -99,7 +99,7 @@ test('the two rail rows share the stage wardrobe and yield their seats to the ri
   show(2, 92)
   const far = count()
   addFans(group, track, cast)
-  assert.equal(group.userData.fillCircus, undefined)
+  assert.equal(group.userData.fillBystanders, undefined)
   const rail = group.children.filter(item => item.name.startsWith('Circus · rail'))
   const other = group.getObjectByName('Cheering section')
   assert.equal(rail.length, 3)

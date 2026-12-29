@@ -25,8 +25,8 @@ const { sin, cos, PI } = Math
 
 export function frontRows(group, software, floor) {
   const actors = []
-  group.userData.fillCircus = function* (cast, material, galleries) {
-    delete group.userData.fillCircus
+  group.userData.fillBystanders = function* (cast, material, galleries) {
+    delete group.userData.fillBystanders
     for (const gallery of galleries) actors.push(atRail(group, gallery))
     if (software) return
     const gallery = new T.Group()
