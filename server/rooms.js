@@ -554,6 +554,14 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
         room.track = data.track
         return lobby(room)
       }
+      if (data.type === 'build' && room.phase === 'lobby') {
+        // Keep identity and seat ownership on this socket. Apply the same
+        // vehicle validation as joining, including factory power defaults.
+        const next = profile(ws, { ...data, name: ws.player.name })
+        if (Object.keys(next).every(key => ws.player[key] === next[key])) return
+        ws.player = next
+        return lobby(room)
+      }
       if (data.type === 'rename' && room.phase === 'lobby') {
         const name = driverName(data.name)
         if (!name) return fail(ws, 'Enter a driver name.')

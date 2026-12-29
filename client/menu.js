@@ -137,8 +137,8 @@ export function solo(track, level, saved, honours) {
   present(soloMenu(track, level, saved, honours))
 }
 
-export function garage(driver, state, slots) {
-  main.innerHTML = garagePanel(driver, state, slots)
+export function garage(driver, state, slots, inRoom) {
+  main.innerHTML = garagePanel(driver, state, slots, inRoom)
 }
 
 export function friends(code = '', track) {
@@ -198,11 +198,11 @@ export function lobby(room, id, selected = id) {
     ${circuitBar(room.track, host && !room.quick)}
     ${room.quick ? '<h3>Starting in <span id="wait"></span> s</h3>' : `<div class="invite-row">${btn('copy', 'Code <b>' + room.code + '</b><span>Copy link</span>' + icon('copy'), 'roomcode')}${toggle}</div>`}
     <div class="entrants">
-      <p>${count} / 8 · ${status}${count > 1 ? '<b>Inspect cars</b>' : ''}</p>
+      <p>${count} / 8 · ${status}${btn('garage', icon('garage') + 'Edit car', 'edit-car')}</p>
       <ol class="book" aria-label="Drivers in this room">${drivers.join('')}</ol>
     </div>
     ${host ? primary('start', room.quick ? 'Start now' : 'Start race') : '<p class="standby">Waiting for the host to start</p>'}
-    <p class="grid-tip">Drift through bends to charge boost. Straighten for a burst.</p>
+    <p class="grid-tip">Select a driver to inspect their car. Edits are shared live.</p>
   </section><aside class="grid-power" aria-live="polite" ${count === 1 ? 'hidden' : ''}></aside>`)
   const list = main.querySelector('.entrants ol')
   list.querySelectorAll('button').forEach((button, i) => {

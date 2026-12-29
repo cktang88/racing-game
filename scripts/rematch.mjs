@@ -65,6 +65,24 @@ try {
   const id = [...room.members][1].id
   const guest = () => [...room.members].find(m => m.id === id)
   const kb = p.keyboard
+  const edit = p.locator('.edit-car')
+  await edit.click()
+  const first = guest().player.model
+  await p.locator('[data-act="model+"]').click()
+  await until(() => guest().player.model !== first)
+  send('track', 'caldera')
+  await p.waitForFunction(() => window.grid().circuit === 'caldera')
+  await p.locator('[data-act="abilities"]').click()
+  await p.locator('[data-power="swap"]').click()
+  await until(() => guest().player.power === 'swap')
+  await p.getByRole('button', { name: 'Back to room' }).click()
+  await edit.click()
+  await kb.press('Escape')
+  await edit.click()
+  send('track', 'lido')
+  await p.waitForFunction(() => window.grid().circuit === 'lido')
+  assert.equal(await p.locator('.garage').count(), 1)
+  assert.equal(room.members.size, 2)
   send('start')
   await until(() => room.phase === 'racing')
   for (const next of ['nami', 'caldera']) {

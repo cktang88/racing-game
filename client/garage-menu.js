@@ -206,7 +206,7 @@ function cameraBar(state, hover) {
   </aside>`
 }
 
-export function garagePanel(data, state = initialGarage(), slots = readSlots(null)) {
+export function garagePanel(data, state = initialGarage(), slots = readSlots(null), inRoom = false) {
   const driver = readBuild(data)
   const cameras = cameraBar(state, driver.chassis === 'hover')
   if (state.full) return cameras
@@ -230,7 +230,7 @@ export function garagePanel(data, state = initialGarage(), slots = readSlots(nul
     ${choices(tabs, state.tab, 'tab', 'bay-tabs')}
     <div class="bay-scroll">${sections[state.tab]()}</div>
     <footer>${button('undo', icon('back'), 'bay-undo', 'aria-label="Undo last change"' + (state.undo ? '' : ' disabled'))}
-    <button class="hot" data-act="home">Done ${icon('go')}</button></footer>
+    <button class="hot" data-act="home">${inRoom ? 'Back to room' : 'Done'} ${icon('go')}</button></footer>
   </section>
   <div class="bay-hint">${icon('rotate')}<span>Drag to orbit</span><i></i><span>Scroll or pinch to zoom</span></div>`
   return panel + cameras

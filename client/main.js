@@ -218,9 +218,12 @@ const bay = garageControls({
   canvas,
   read,
   write,
-  save,
+  save(...keys) {
+    save(...keys)
+    if (room) send('build', entry())
+  },
   toast,
-  draw: ui.garage,
+  draw: (data, state, slots) => ui.garage(data, state, slots, !!room),
   active: () => page === 'garage' && !$('modal').open
 })
 const canImport = () => page === 'home' || page === 'solo'
@@ -275,7 +278,9 @@ function restoreSave() {
   toast(saved ? driver.name + ' · Save loaded' : 'Save loaded for this tab only')
 }
 function menuBack() {
-  if (page !== 'garage' || !bay.back()) leave()
+  if (page === 'garage' && bay.back()) return
+  if (page === 'garage' && room) return show('lobby')
+  leave()
 }
 
 function show(view) {
@@ -293,6 +298,7 @@ function show(view) {
   $('pending').hidden = true
   const playing = view === 'race'
   if (page === 'lobby' && view !== 'lobby') preview.close(playing ? race.track : driver.track)
+  if (page === 'garage' && view !== 'garage') world.rotate()
   page = view
   document.body.dataset.view = view
   if ($('modal').open) $('modal').close()
@@ -346,7 +352,7 @@ function show(view) {
   music()
 }
 
-let requested, connection
+let requested, connection, resyncBuild = false
 function online() {
   return (connection ??= raceLink({
     open: () =>
@@ -553,6 +559,7 @@ function receive(data, queuedMs = 0) {
       }
       return
     case 'restored':
+      resyncBuild = !!room && (page === 'garage' || page === 'lobby')
       id = data.id
       host = data.host
       if (page === 'results') ui.results(race.cars, id, host, records, solo, film?.samples > 1)
@@ -572,6 +579,11 @@ function receive(data, queuedMs = 0) {
       room = data
       host = room.players[0].id
       waitUntil = performance.now() + (data.wait * 1000) / 60
+      if (resyncBuild) {
+        resyncBuild = false
+        send('build', entry())
+      }
+      if (page === 'garage') return
       if (page === 'lobby') {
         score.prepare(trackFor(room.track).soundtrack)
         ui.lobby(room, id, preview.view(room, id))
@@ -587,6 +599,7 @@ function receive(data, queuedMs = 0) {
       }
       return
     case 'grid':
+      resyncBuild = false
       // Rejoining the same completed heat sends grid + results again.
       // Retain the recording, current playhead and final classification.
       if ((page === 'results' || roll) && race?.id === data.race.id) return
@@ -963,6 +976,9 @@ document.addEventListener('click', async e => {
       $('modal').close()
       break
     case 'home':
+      if (page === 'garage' && room) return show('lobby')
+      leave()
+      break
     case 'leave':
       leave()
       break
@@ -1011,7 +1027,7 @@ document.addEventListener('submit', e => {
       return
     }
     driver.name = name
-    if (page === 'lobby') send('rename', { name })
+    if (page === 'lobby' || (page === 'garage' && room)) send('rename', { name })
     save('name')
     $('modal').close()
     ui.tools(driver, false, muted)

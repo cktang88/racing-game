@@ -44,3 +44,12 @@ test('quick exit, start and rematch leave the local setup intact', () => {
   preview.close()
   assert.equal(calls.length, 5)
 })
+
+test('an inspected car updates when its driver changes paint without leaving', () => {
+  const { preview, calls } = setup()
+  preview.view(room, 'own', 'host')
+  const edited = { ...friend, color: '#765432' }
+  preview.view({ ...room, players: [edited, local] }, 'own')
+  assert.equal(calls.length, 2)
+  assert.deepEqual(calls.at(-1), { ...edited, track: room.track })
+})
