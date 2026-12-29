@@ -1,3 +1,4 @@
+import { breachEffects } from './breach.js'
 import * as T from 'three'
 import { frame, randomSource, tau } from './lido-batch.js'
 import { texture } from './textures.js'
@@ -184,9 +185,8 @@ function smokeMap() {
 
 // Shared soft geometry for fire, sparks and smoke, culled with the ridge.
 // Shot timing follows scene time, including seeks and late joins.
-function bombardment(group, engines, software) {
-  const map = smokeMap(),
-    plane = new T.PlaneGeometry(),
+function bombardment(group, engines, software, map) {
+  const plane = new T.PlaneGeometry(),
     dummy = new T.Object3D(),
     tint = new T.Color()
   const point = new T.Vector3(),
@@ -319,5 +319,11 @@ export function* siegeSteps(group, track, b, software) {
     engines.push(engine(b, track, ...data))
     yield
   }
-  return bombardment(group, engines, software)
+  const map = smokeMap()
+  const shots = bombardment(group, engines, software, map)
+  const breaches = breachEffects(group, track, b.materials.masonry, map, software)
+  return (time, camera, live, me) => {
+    shots(time, camera, live)
+    breaches(time, camera, live, me)
+  }
 }

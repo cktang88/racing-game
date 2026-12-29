@@ -387,7 +387,7 @@ export function batches(group, materials, sun, metric = false) {
       }
     }
   }
-  return { ...b, rig, finish, finishSteps }
+  return { ...b, rig, finish, finishSteps, materials }
 }
 
 function primitives(batch, metric) {

@@ -1,5 +1,6 @@
 // Bellfort's double enceinte. The front is local +Z, towards the approaching
 // driver. The curtain wall follows the ridge, but all towers stay plumb.
+import { siegePanels } from './breach.js'
 import { at, frame, tau, MID, randomSource } from './lido-batch.js'
 
 const { cos, sin, PI, hypot, atan2, ceil } = Math
@@ -575,6 +576,13 @@ function keep(b, software) {
 
 export function citadel(group, track, software, b) {
   const rng = randomSource(1380)
+  const panels = siegePanels(track)
+  for (const { height, width, center, yaw } of panels) {
+    // Footing extends down into the ravine. The stepped fracture line
+    // above it belongs entirely to the moving masonry.
+    b.box([center.x, center.y + height - 7.25 - 22, center.z], width + 0.16, 44.9, 2.46,
+      rubble, -yaw, 'masonry')
+  }
   portal(b, track, 1040, false, software)
   portal(b, track, 1460, true, software)
   keep(b, software)
@@ -584,7 +592,10 @@ export function citadel(group, track, software, b) {
     for (const s of [944, 1024]) tower(b, at(track, s, side * 15.8), 3.8, 6.8, 'open', software)
     for (const s of [1040, 1460]) {
       const f = x => at(track, s, side * x)
-      curtain(b, f(20), f(57), 13.6, software, 3.6, 7.3, 5)
+      if (side === 1) {
+        curtain(b, f(20), f(28), 13.6, software, 3.6, 7.3, 0)
+        curtain(b, f(50), f(57), 13.6, software, 3.6, 0, 5)
+      } else curtain(b, f(20), f(57), 13.6, software, 3.6, 7.3, 5)
       tower(b, f(57), 5.1, 18.6, 'tile', software)
     }
   }
@@ -593,6 +604,7 @@ export function citadel(group, track, software, b) {
   const point = station => at(track, station, -21 - 4 * sin(((station - 1040) * PI) / 420))
   const joint = station => (station === 1040 || station === 1460 ? 7.5 : (station - 1040) % 60 ? 0 : 5.5)
   for (let s = 1040; s < 1460; s += 20) {
+    if (panels.some(panel => panel.s === s + 10)) continue
     curtain(b, point(s), point(s + 20), 10.7, software, 3.6, joint(s), joint(s + 20))
     if ((s - 1040) % 60 === 0 && s > 1040)
       tower(b, point(s), 5.5, 17 + rng() * 5, ['hoarding', 'open', 'tile'][((s - 1040) / 60) % 3], software)
