@@ -1,6 +1,6 @@
 import { addValeSteps } from './vale.js'
 import { addSpireSteps } from './spire.js'
-import { addDelta } from './delta.js'
+import { addDeltaSteps } from './delta.js'
 import { courseKit } from './course-kit.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
@@ -117,7 +117,7 @@ export function createStage(scene, skyLight, sun, software) {
     weather = night ? wetWeather(group, track, software) : null
     reflections = night ? wetReflections(group, track, software) : null
     yield
-    if (track.id === 'delta') animate = addDelta(group, track, software)
+    if (track.id === 'delta') animate = yield* addDeltaSteps(group, track, software)
     else if (track.id === 'spire') animate = yield* addSpireSteps(group, track, software)
     else if (track.id === 'vale') animate = yield* addValeSteps(group, track, software)
     else animate = yield* night

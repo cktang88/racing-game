@@ -24,8 +24,8 @@ try {
       : (await readdir('public/' + id)).filter(f => f.endsWith('.webp')).map(f => '/' + id + '/' + f)
     if (id === 'caldera') paths.push('/caldera.webp', '/light/caldera-sky.webp')
     paths.push('/road/' + id + '-wear.webp', streetPaintPath(id))
-    if (id === 'lido') paths.push('/road/vale-wear.webp', '/road/delta-wear.webp')
-    if (id === 'caldera') paths.push('/road/spire-wear.webp', '/lido/sky.webp', '/lido/sky-env.webp')
+    if (id === 'lido') paths.push('/vale/limestone.webp', '/vale/limestone-normal.webp', '/road/vale-wear.webp', '/road/delta-wear.webp')
+    if (id === 'caldera') paths.push('/spire/firs.webp', '/road/spire-wear.webp', '/lido/sky.webp', '/lido/sky-env.webp')
     if (wet) paths.push('/road/arm.webp', '/road/diff.webp', '/road/nor_gl.webp')
     else
       for (const file of await readdir('public/road')) {
@@ -45,7 +45,7 @@ try {
         const sky = /sky|^\/(caldera|nami)\.webp/.test(url)
         const limit = sky
           ? 576
-          : /villaggio|groves|scrub|canopy/.test(url)
+          : /villaggio|groves|firs|scrub|canopy/.test(url)
             ? 256
             : /-wear/.test(url)
               ? 768
