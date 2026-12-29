@@ -4,6 +4,7 @@ import { poseBody, stride, matrixSize, handUV } from './gallery-data.js'
 import { audience } from './spectator-poses.js'
 import { mantle, lined, headwear } from './gallery-drapery.js'
 import { uv } from './trackside-print.js'
+import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN } from './daylight.js'
 
 const { sin, cos, PI } = Math
 const white = new T.Color(0xffffff)
@@ -17,7 +18,7 @@ const cloth = {
 // Capacity covers twelve foreground adults and eleven rear-row adults,
 // including their compact heads and pennants. Slice the GPU payload at
 // the final vertex. Every motion and detail tier shares this allocation.
-function batch() {
+function batch(bounce) {
   const limit = 32768
   const xyz = new Float32Array(limit * 3),
     colors = new Float32Array(limit * 3),
@@ -86,6 +87,16 @@ function batch() {
       normal[i] *= k
       normal[i + 1] *= k
       normal[i + 2] *= k
+      // Low warm light reflected off the ground reaches the front of
+      // the stand and the underside of a brow or hat brim. The camera
+      // and all animated joints are independent of this baked fill.
+      if (bounce) {
+        const facing = Math.max(0, 0.86 * normal[i + 2] - 0.48 * normal[i + 1])
+        const light = bounce * (0.32 + 0.68 * facing)
+        colors[i] *= 1 + light
+        colors[i + 1] *= 1 + 0.96 * light
+        colors[i + 2] *= 1 + 0.87 * light
+      }
       // A vertex has just one gesture pair; sin and cos do not peak
       // together. Add the maximum head turn in either direction.
       for (let j = 0; j < 3; j++) {
@@ -321,7 +332,13 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
 
 export function* crowdSteps(stand, id, material, cast) {
   const { station, side, base, gallery, team } = stand
-  const mesh = batch()
+  // Only backlit terraces need the extra bounce. Pale beach sand returns
+  // more light than the unpaved shoulders and cobbles on other courses.
+  const sun = id === 'spire' ? SPIRE_SUN : id === 'caldera' ? CALDERA_SUN : LIDO_SUN
+  const yaw = gallery.rotation.y
+  const behind = -(sin(yaw) * sun[0] + cos(yaw) * sun[2]) / Math.hypot(...sun)
+  const bounce = id === 'nami' ? 0 : Math.max(0, behind) * (id === 'lido' ? 2.45 : 1.08)
+  const mesh = batch(bounce)
   let seed = 17182 + Math.round((station + 52) * 647)
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const played = []
