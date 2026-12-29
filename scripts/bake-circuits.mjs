@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 const setups = {
   spire: [1945, -5, 2.5, 1985, 0, 5, 50, -0.04, [[1957,-3,2],[1966,3,1],[1974,0,4]]],
-  delta: [99, 5, 2, 147, -2, 12, 53, 0.05, [[111,3,3],[119,-3,6],[131,1,0]]],
+  delta: [3362, 5, 1.85, 3401, 0, 6, 49, 0.046, [[3372,3,3],[3381,-2,6],[3391,1,0]]],
   // [camera distance, lane, height, aim distance, lane, height, FOV, roll, cars]
   lido: [
     159,

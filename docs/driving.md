@@ -4,7 +4,7 @@
 
 ## Drive
 
-**Single player** runs locally against seven rivals. Tour is the starting difficulty. Pick Sport, Pro or Legend for a faster field. Try **Single race** to learn the roads, or start a **World series** to score points over all three circuits. Pause during a solo race or continue a saved series between rounds. Restart for another try against the same rival tactics. Finish the race and return to that circuit for a fresh set of racing lines, fork choices and boost timings.
+**Single player** runs locally against seven rivals. Tour is the starting difficulty. Pick Sport, Pro or Legend for a faster field. Try **Single race** to learn the roads, or start a **World series** to score points over all five circuits. Pause during a solo race or continue a saved series between rounds. Restart for another try against the same rival tactics. Finish the race and return to that circuit for a fresh set of racing lines, fork choices and boost timings.
 
 **Racing the field.** Rivals use the same cars, boost costs and weapons as you. Their cruise limits are set before the start and never rise to close a gap. Even on Legend, a driver can misjudge a braking point or stay wide for a few beats. Watch for an open inside lane. A rival aiming a Bolt reacts to your last position, so change lanes late to dodge its final straight run.
 
@@ -49,11 +49,13 @@ Hold **Gas** to accelerate on touchscreens. Release to coast or press Brake to s
 
 **First lap on Costa Lido** — Move right for the first cyan boost strip. Take Bolt on the left, Shield in the middle or Mine on the right. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
 
-Each lap offers [eight rows of three pickups](pickup-review.md). Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost.
+Each [pickup row](pickup-review.md) offers three choices. There are eight rows per lap on the four-lap circuits, ten on Spire Pass and sixteen on Delta Crown. Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost.
 
 The server sends your official time at the flag. You can leave the room after your finish without losing it. If a substitute has to drive your car during the race, the room keeps your position and the result reads **AI relay**. That heat cannot change your personal records. A connection drop during the countdown or after the line has no effect on a clean record.
 
-**Finish the round** — Race four laps on each circuit. The countdown appears with 30 seconds to go. The race closes at six minutes. Unfinished drivers score zero championship points for the round.
+**Amber lights** mark a moving gate. Keep right through Nami’s underpass. On Delta Crown, stay left approaching the high crossing and right through the last lock. If you hit a moving barrier it breaks, costs you speed and leaves a nine-second opening behind you.
+
+**Finish the round** — Complete four laps on Lido, Caldera or Nami, three on Spire Pass or two on Delta Crown. The countdown appears with 30 seconds to go. The race closes at six minutes. Unfinished drivers score zero championship points for the round.
 
 ## Watch the pass
 
