@@ -1,6 +1,9 @@
 // Keep HUD pixels independent of the scene resolution. Sample complete
 // presents, including animation frames missed behind a software GL fence.
-export function frameBudget(software) {
+export function frameBudget(software, handheld = false) {
+  // A hot GPU can fall behind mid-corner. On phones check twice as
+  // often, but keep the same long recovery window to avoid pumping.
+  const mobile = handheld && !software
   let count = 0,
     seconds = 0,
     waiting = 0,
@@ -20,14 +23,14 @@ export function frameBudget(software) {
     seconds += Math.min(0.18, waiting)
     waiting = 0
     // Calibrate on the stationary grid before the driver has to steer.
-    const sample = countdown ? (software ? 4 : 12) : software ? 8 : 44
+    const sample = countdown ? (software ? 4 : 12) : software ? 8 : mobile ? 22 : 44
     if (++count < sample) return scale
     const average = seconds / count
     const floor = quality === 'speed' ? 0.55 : software ? 0.75 : 0.6
     const ceiling = quality === 'speed' ? 0.69 : 1
     if (average > 1 / 42) scale = Math.max(floor, scale - (average > 1 / 27 ? 0.125 : 0.0625))
     good = average < 1 / 54 ? good + 1 : 0
-    if (good >= 2) {
+    if (good >= (mobile && !countdown ? 4 : 2)) {
       scale = Math.min(ceiling, scale + 0.0625)
       good = 0
     }
@@ -36,6 +39,8 @@ export function frameBudget(software) {
   }
   function pixels(driving) {
     if (software) return quality === 'ultra' ? (driving ? 1000000 : 1500000) : driving ? 260000 : 420000
+    // Leave maximum quality and the parked car editor at full detail.
+    if (mobile && driving && quality !== 'ultra') return 820000
     return quality === 'ultra' ? 4300000 : 2450000
   }
   return { reset, frame, pixels }

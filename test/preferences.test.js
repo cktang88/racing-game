@@ -190,3 +190,18 @@ test('automatic resolution responds to slow frames during the starting countdown
   grid.reset('ultra')
   for (let i = 0; i < 12; i++) assert.equal(grid.frame(0.04, true, true), 1)
 })
+
+test('handheld racing reacts to a slow bend early and waits for sustained recovery', () => {
+  const phone = frameBudget(false, true)
+  const desktop = frameBudget(false)
+  assert.equal(phone.pixels(false), desktop.pixels(false))
+  assert.ok(phone.pixels(true) < desktop.pixels(true))
+  for (let i = 0; i < 21; i++) assert.equal(phone.frame(1 / 25, true), 1)
+  assert.equal(phone.frame(1 / 25, true), 0.875)
+  for (let i = 0; i < 87; i++) assert.equal(phone.frame(1 / 60, true), 0.875)
+  assert.equal(phone.frame(1 / 60, true), 0.9375)
+  phone.reset('ultra')
+  desktop.reset('ultra')
+  assert.equal(phone.pixels(true), desktop.pixels(true))
+  for (let i = 0; i < 50; i++) assert.equal(phone.frame(1 / 20, true), 1)
+})

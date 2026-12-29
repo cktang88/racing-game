@@ -153,7 +153,8 @@ export function createWorld(canvas, gpu, incremental = false) {
     approach.prepare()
     for (const full of [false, true]) for (const c of RIVALS) queue(c.model, c.chassis === 'trike', full)
   }
-  const budget = frameBudget(software)
+  const handheld = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600
+  const budget = frameBudget(software, handheld)
   let quality = 'auto',
     chaseView = 'chase',
     calm = false
