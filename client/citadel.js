@@ -592,7 +592,7 @@ export function citadel(group, track, software, b) {
     for (const s of [944, 1024]) tower(b, at(track, s, side * 15.8), 3.8, 6.8, 'open', software)
     for (const s of [1040, 1460]) {
       const f = x => at(track, s, side * x)
-      if (side === 1) {
+      if (side === (s === 1040 ? 1 : -1)) {
         curtain(b, f(20), f(28), 13.6, software, 3.6, 7.3, 0)
         curtain(b, f(50), f(57), 13.6, software, 3.6, 0, 5)
       } else curtain(b, f(20), f(57), 13.6, software, 3.6, 7.3, 5)

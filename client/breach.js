@@ -10,9 +10,9 @@ const point = (track, s) => at(track, s, -21 - 4 * sin(((s - 1040) * PI) / 420))
 // stays in the static shadow bake. Only the upper bonded courses can fall.
 export function siegePanels(track) {
   return cues.vale.map(([, , s, side]) => {
-    const gate = side > 0
-    const a = vector(gate ? at(track, s, 28) : point(track, s - 10))
-    const b = vector(gate ? at(track, s, 50) : point(track, s + 10))
+    const gate = s === 1040 || s === 1460
+    const a = vector(gate ? at(track, s, side * 28) : point(track, s - 10))
+    const b = vector(gate ? at(track, s, side * 50) : point(track, s + 10))
     const axis = b.clone().sub(a)
     const width = axis.length()
     axis.normalize()
@@ -20,7 +20,7 @@ export function siegePanels(track) {
     const inward = new T.Vector3(sin(yaw), 0, cos(yaw))
     const center = a.clone().lerp(b, 0.5)
     const road = vector(at(track, s))
-    if (road.sub(center).dot(inward) < 0) inward.negate()
+    if (gate ? s === 1040 : road.sub(center).dot(inward) < 0) inward.negate()
     return { a, b, axis, inward, center, width, yaw, height: gate ? 13.6 : 10.7, gate, s }
   })
 }
@@ -28,7 +28,7 @@ export function siegePanels(track) {
 // Clip a rough bevel off every corner. Keep separate vertices along
 // the fracture planes and a metre-scale chart on the outer stone.
 function blockGeometry() {
-  const g = new T.BoxGeometry(1, 1, 1, 3, 3, 3)
+  const g = new T.BoxGeometry(1, 1, 1, 2, 2, 2)
   const { position: p, uv } = g.attributes
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
@@ -75,7 +75,7 @@ export function breachEffects(group, track, material, map, software) {
         const strength = 1 - abs(x) / (width * 0.5)
         const loose = strength * 5.2 + j + rand() * 1.7 > 4.72
         site.parts.push({
-          p, x, loose, w: merlon ? 2.03 : w + 0.02, d: 2.45 + rand() * 0.17,
+          p, x, loose, w: merlon ? 2.03 : w * 1.065, d: 2.45 + rand() * 0.17,
           delay: 0.034 * abs(x) + rand() * 0.16,
           vx: x * 0.52 + rand() * 3 - 1.5,
           speed: (rand() < 0.29 ? -1 : 1) * (1.6 + rand() * 2.6),
@@ -87,11 +87,11 @@ export function breachEffects(group, track, material, map, software) {
   }
   const blocks = pool('fractured curtains', blockGeometry(), stone, 56 * sites.length)
   blocks.castShadow = blocks.receiveShadow = true
-  const rocks = pool('siege stones', new T.DodecahedronGeometry(1), stone, 480)
+  const rocks = pool('siege stones', new T.DodecahedronGeometry(1), stone, 660)
   const dust = pool('lime dust', new T.PlaneGeometry(), new T.MeshBasicMaterial({
-    map, depthWrite: false, transparent: true, opacity: 0.58
+    map, depthWrite: false, transparent: true, opacity: 0.46
   }), 210)
-  const sparks = pool('firebrands', new T.IcosahedronGeometry(1), new T.MeshBasicMaterial(), 320)
+  const sparks = pool('firebrands', new T.IcosahedronGeometry(1), new T.MeshBasicMaterial(), 720)
   const pools = [blocks, rocks, dust, sparks]
   function emit(mesh, rgb, light) {
     pose.updateMatrix()
@@ -102,30 +102,30 @@ export function breachEffects(group, track, material, map, software) {
     const { hit, axis, inward, center } = site
     // Counterbattery fire crosses the sightline diagonally above the road.
     for (let i = 0; i < 3; i++) {
-      const elapsed = age + (i === 1 ? 0.61 : i === 2 ? 0.29 : 0)
+      const elapsed = age + (i === 1 ? 0.53 + 0.18 * sin(index) : i === 2 ? 0.23 + 0.09 * cos(index) : 0)
       if (elapsed > 0 || elapsed < -1.75) continue
       const u = -elapsed / 1.75
-      const lateral = site.gate ? 93 : 77
-      const travel = site.gate ? (index ? -63 : 63) : -53
+      const lateral = site.gate ? 64 : 77
+      const travel = (site.gate ? -100 : -53) + i * 7
       pose.position.copy(hit)
         .addScaledVector(axis, travel * u + (i === 0 ? 0 : i === 1 ? -4 : 3))
         .addScaledVector(inward, lateral * u)
-      pose.position.y += u * 7 + 4 * u * (1 - u) * (i === 0 ? 6 : 3)
+      pose.position.y += u * 4 + 4 * u * (1 - u) * (i === 0 ? 4 : 2)
       pose.rotation.set(u * 8, i, u * 5)
       const radius = i === 0 ? 1.35 : 0.72
       pose.scale.set(radius, radius * 0.9, radius)
       emit(rocks, 0x544039, 0.74)
-      for (let j = 1; j <= 11; j++) {
-        pose.position.addScaledVector(axis, travel * 0.013).addScaledVector(inward, lateral * 0.013)
-        pose.position.y += 0.13 + sin(j * 12.4 + elapsed * 16) * 0.23
-        pose.scale.setScalar(radius * (1 - j / 13) * 0.8)
-        emit(sparks, j < 5 ? 0xffae37 : 0xff440d, 6 - j * 0.46)
+      for (let j = 1; j <= 20; j++) {
+        pose.position.addScaledVector(axis, travel * 0.0056).addScaledVector(inward, lateral * 0.0056)
+        pose.position.y += 0.066 + sin(j * 1.77 + elapsed * 19) * j * 0.014
+        pose.scale.setScalar(radius * (1 - j / 22) * (0.86 + 0.1 * cos(j + elapsed * 13)))
+        emit(sparks, j < 5 ? 0xffae37 : 0xff440d, 5.4 - j * 0.25)
       }
     }
     if (age < 0 || age > 4.4) return
-    const n = software ? 42 : 88
+    const n = software ? 68 : 128
     for (let j = 0; j < n; j++) {
-      const a = j * 2.4
+      const a = j * 2.4 + index * 1.56
       const t = age - (j % 7) * 0.028
       if (t <= 0) continue
       const vy = 5 + 10 * sin(j * 19.21)
@@ -135,7 +135,7 @@ export function breachEffects(group, track, material, map, software) {
         .addScaledVector(inward, min(8, t * (4 + 8 * sin(a))))
       pose.position.y += y
       pose.rotation.set(j + t * 7, a, t * 4)
-      const size = 0.072 + 0.26 * (j % 11) / 10
+      const size = 0.04 + 0.27 * ((j % 11) / 10) ** 2
       pose.scale.set(size, size * 1.56, size * 0.81)
       emit(rocks, j % 3 ? 0x887160 : 0xf3d7a2, 1)
       pose.scale.set(0.063, size * 1.6, 0.1)
@@ -147,15 +147,16 @@ export function breachEffects(group, track, material, map, software) {
       if (t <= 0) continue
       const ground = j % 3 === 0
       if (ground && t < 0.8) continue
-      const a = 2.4 * j
+      const a = 2.4 * j + index * 1.56
       const spread = min(1, (ground ? t - 0.8 : t) * 2)
       pose.position.copy(ground ? center : hit).addScaledVector(axis, spread * 8.6 * cos(a))
         .addScaledVector(inward, spread * (3.9 + 2.7 * sin(a)))
       pose.position.y += spread * (ground ? 1.5 : 4.7 * sin(a)) + 1.6 * t
-      pose.scale.setScalar((3 + 6 * spread + 2 * sin(j * 2.6)) * min(1, (4.4 - age) * 0.69))
+      pose.scale.setScalar((2.2 + 5 * spread + 2 * sin(j * 2.6)) * min(1, (4.4 - age) * 0.69))
+      if (ground) pose.scale.x *= 2.4
       pose.quaternion.copy(camera.quaternion)
       pose.rotateZ(a + t * 0.26)
-      emit(dust, ground ? 0x937b65 : 0xe4c6a6, 0.63 + 0.26 * sin(a) + 0.48 * spread)
+      emit(dust, ground ? 0xb19780 : j % 3 === 1 ? 0x67564a : 0xe4c6a6, 0.66 + 0.24 * sin(a) + 0.41 * spread)
     }
   }
   return (time, camera, live, me) => {
@@ -163,7 +164,7 @@ export function breachEffects(group, track, material, map, software) {
     for (const mesh of pools) mesh.count = 0
     for (let i = 0; i < sites.length; i++) {
       const site = sites[i]
-      if (!camera || site.center.distanceToSquared(camera.position) > 490 ** 2) continue
+      if (!camera || site.center.distanceToSquared(camera.position) > 435 ** 2) continue
       const age = ages ? ages[i] : -10
       for (const part of site.parts) {
         const t = part.loose ? max(0, age - part.delay) : 0
@@ -175,7 +176,7 @@ export function breachEffects(group, track, material, map, software) {
           .addScaledVector(site.inward, part.speed * u)
         pose.position.y += u * (part.vy - 8.5 * u)
         pose.rotation.set(u * part.spin, site.yaw + u * part.spin * 0.42, u * cos(part.x), 'YXZ')
-        pose.scale.set(part.w, 1.46, part.d)
+        pose.scale.set(part.w, 1.54, part.d)
         emit(blocks, t > 0 ? 0xd1b596 : 0xf8f1df, part.shade)
       }
       if (ages) volley(site, age, i, camera)
