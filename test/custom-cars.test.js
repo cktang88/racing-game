@@ -223,6 +223,24 @@ test('the mirrored roof glass stays smooth after shaping the three-wheel tail', 
     }
 })
 
+test('pigment sits under a smoother clear film and wheel relief uses the sidewall atlas', t => {
+  canvas(t)
+  const car = build()
+  const paint = car.userData.polished[0]
+  assert.ok(paint.clearcoatRoughness < paint.roughness)
+  assert.ok(paint.clearcoatNormalScale.x < paint.normalScale.x)
+  assert.equal(paint.normalMap, paint.clearcoatNormalMap)
+  const { data } = paint.normalMap.image
+  for (let i = 0; i < data.length; i += 4) {
+    const length = Math.hypot(data[i] - 128, data[i + 1] - 128, data[i + 2] - 128)
+    assert.ok(data[i + 2] > 128 && Math.abs(length - 127) < 2)
+  }
+  const wheel = car.userData.wheels[0].material
+  assert.equal(wheel.bumpMap, wheel.map)
+  assert.equal(wheel.bumpMap.channel, 1)
+  car.userData.dispose()
+})
+
 test('only gloss bodywork and the curved canopy pick up roadside glints on either renderer', t => {
   canvas(t)
   for (const full of [true, false]) {

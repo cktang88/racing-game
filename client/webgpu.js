@@ -12,6 +12,7 @@ import {
 import {
   Fn,
   attribute,
+  bumpMap,
   materialColor,
   float,
   cameraProjectionMatrix,
@@ -367,6 +368,10 @@ export async function createGPU(canvas) {
       sun.shadow.filterNode = sunVisibility
     }
     const mat = object.material
+    // BumpMapNode defaults differential samples to UV0, the trim lookup.
+    // Keep wheel relief on the rotor and sidewall atlas instead.
+    if (mat?.bumpMap?.channel === 1 && !mat.normalNode)
+      mat.normalNode = bumpMap(texture(mat.bumpMap, uv(1)).r, mat.bumpScale)
     if ((mat?.beds || mat?.basinShadow || mat?.magma) && !mat.colorNode) calderaNodes(mat)
     if (mat?.leafEdges && !mat.opacityNode) {
       const face = positionView.dFdx().cross(positionView.dFdy()).normalize()

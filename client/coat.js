@@ -43,14 +43,14 @@ export function finishReflection(glass) {
       .mul(rim.mul(0.75).add(horizon.mul(0.61)))
       .mul(light.mul(0.89).add(0.29))
     const glint = line.add(vec3(0.061, 0.116, 0.186).mul(sky).mul(clouds))
-    const incident = glint.mul(intensity).mul(fresnel.mul(1.39).add(0.29)).mul(daylight)
+    const incident = glint.mul(intensity).mul(fresnel.mul(0.41).add(0.055)).mul(daylight)
     if (glass) {
       const film = smoothstep(0.008, 0.842, ray.y)
-        .mul(fresnel.mul(0.182).add(0.011))
+        .mul(fresnel.mul(0.046).add(0.002))
         .mul(vec3(0.48, 0.76, 1))
       return vec4(output.rgb.add(incident).add(film), mix(output.a, 0.995, fresnel))
     }
     const dye = diffuseColor.rgb.div(diffuseColor.g.max(diffuseColor.r).max(diffuseColor.b).max(0.1))
-    return vec4(output.rgb.mul(mix(vec3(0.631), vec3(1.052), dye)).add(incident), output.a)
+    return vec4(output.rgb.mul(mix(vec3(0.79), vec3(0.93), dye)).add(incident), output.a)
   })()
 }

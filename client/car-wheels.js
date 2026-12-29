@@ -181,7 +181,11 @@ export function wheelMaterial(trim, texture) {
   map.channel = 1
   hardware = trim.clone()
   hardware.name = 'Forged wheel'
-  hardware.map = map
+  // Use the existing wheel chart as a height field. The blank UV
+  // island on machined spokes has a constant height, while embossed
+  // sidewall lettering, the slotted tread and rotor holes catch light.
+  hardware.map = hardware.bumpMap = map
+  hardware.bumpScale = 0.31
   return hardware
 }
 

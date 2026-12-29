@@ -26,18 +26,27 @@ function finishMaps() {
     map.needsUpdate = true
     return map
   }
-  for (let i = 0; i < values.length; i += 4) {
-    const sparkle = noise()
-    const a = noise(),
-      b = noise()
-    values[i] = 255
-    values[i + 1] = 206 - 60 * sparkle + 12 * a
-    values[i + 2] = 189 + 84 * sparkle
-    values[i + 3] = 255
-    normals[i] = 128 + 52 * a
-    normals[i + 1] = 128 + 52 * b
-    normals[i + 2] = 255 - 10 * (a * a + b * b)
-    normals[i + 3] = 255
+  // Finite differences of a periodic height field give the clear film
+  // connected ripples. Random independent normals sparkle like frost.
+  const h = Float32Array.from({ length: size * size }, noise)
+  const mask = size - 1
+  const at = (x, y) => h[(x & mask) + (y & mask) * size]
+  const relief = (x, y) =>
+    at(x, y) + 0.52 * (at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1))
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = 4 * (y * size + x)
+      const sparkle = noise()
+      const a = (relief(x + 1, y) - relief(x - 1, y)) * 0.31
+      const b = (relief(x, y + 1) - relief(x, y - 1)) * 0.31
+      const length = 127 / Math.hypot(1, a, b)
+      values[i] = values[i + 3] = normals[i + 3] = 255
+      values[i + 1] = 209 - 50 * sparkle
+      values[i + 2] = 201 + 98 * sparkle
+      normals[i] = 128 - length * a
+      normals[i + 1] = 128 - length * b
+      normals[i + 2] = 128 + length
+    }
   }
   flakes = tex(values, 'Metallic pigment')
   orangePeel = tex(normals, 'Clear paint microstructure')
@@ -48,10 +57,10 @@ export function paintDetail(m, finish) {
   m.metalnessMap = flakes
   m.roughnessMap = flakes
   m.normalMap = orangePeel
-  m.normalScale.set(0.089, 0.089)
+  m.normalScale.set(0.071, 0.071)
   if (m.clearcoat) {
     m.clearcoatNormalMap = orangePeel
-    m.clearcoatNormalScale.set(0.027, 0.027)
+    m.clearcoatNormalScale.set(0.023, 0.023)
   }
   if (finish === 'pearl') m.iridescenceThicknessMap = flakes
   return m
@@ -87,14 +96,14 @@ export function reflectSky(material, strength) {
      float sky = smoothstep(.13,.42,height)*(1.-smoothstep(.53,.942,height));
      float clouds = .48+.52*smoothstep(-.6,.74,ray.x-ray.z);
      vec3 dye = diffuseColor.rgb/max(.1,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
-     if(skyStrength < 1.) outgoingLight *= mix(vec3(.631),vec3(1.052),dye);
+     if(skyStrength < 1.) outgoingLight *= mix(vec3(.79),vec3(.93),dye);
      if(skyStrength > 1. && diffuseColor.a>.42) {
        diffuseColor.a=mix(diffuseColor.a,.995,fresnel);
-       outgoingLight += (.011+.182*fresnel)*vec3(.48,.76,1.)*smoothstep(.008,.842,ray.y);
+       outgoingLight += (.002+.046*fresnel)*vec3(.48,.76,1.)*smoothstep(.008,.842,ray.y);
      }
      vec3 glint = vec3(.52,.61,.72)*(rim*.75 + horizon*.61) * (.29 + .89*light);
      glint += vec3(.061,.116,.186) * sky * clouds;
-     outgoingLight += skyStrength * (.29+1.39*fresnel) * daylight * glint;
+     outgoingLight += skyStrength * (.055+.41*fresnel) * daylight * glint;
      #include <opaque_fragment>`
       )
   }

@@ -822,11 +822,11 @@ function carbonFibre() {
 // drive the Three.js standard lighting path on WebGPU and WebGL.
 const trimTypes = [
   [0.445, 0.34],
-  [0.842, 0.049],
+  [0.702, 0],
   [0.62, 0.084],
   [0.481, 0.25],
-  [0.338, 0.694],
-  [0.239, 0.835],
+  [0.293, 0.86],
+  [0.187, 0.942],
   [0.284, 0.16],
   [0.134, 0.713]
 ]
@@ -882,24 +882,24 @@ trim.roughnessMap = trim.metalnessMap = finishes
 // Non-metallic glazing. The transparent blend attenuates the whole
 // fragment, including the sky reflection, so restore the specular energy
 // using the same filtered local environment on both graphics paths.
-const hatch = standard(0x060d12, 0, 0.062)
+const hatch = standard(0x071512, 0, 0.048)
 hatch.envMapIntensity = 4.42
 hatch.transparent = true
-hatch.opacity = 0.487
+hatch.opacity = 0.602
 hatch.depthWrite = false
 hatch.forceSinglePass = true
 // Vespro’s steep rear pane reflects the sky from the chase camera.
 // Use a lighter tint to retain the seats behind that reflection.
 const backlight = hatch.clone()
-backlight.opacity = 0.39
+backlight.opacity = 0.505
 backlight.envMapIntensity = 3.46
 const glass = standard(0x0e1521, 0.38, 0.1)
-const canopy = reflectSky(standard(0x0a1721, 0, 0.058, true), 1.27)
+const canopy = reflectSky(standard(0x051211, 0, 0.052, true), 1.27)
 canopy.transparent = true
-canopy.opacity = 0.732
+canopy.opacity = 0.8
 canopy.depthWrite = false
 canopy.forceSinglePass = true
-canopy.envMapIntensity = 2.79
+canopy.envMapIntensity = 2.21
 const light = new THREE.MeshBasicMaterial({ color: 0xf2fcff, side: THREE.DoubleSide })
 light.color.multiplyScalar(1.4)
 const blue = new THREE.MeshBasicMaterial({ color: 0x0cb5ff, side: THREE.DoubleSide })
@@ -1426,43 +1426,43 @@ function makeGlow() {
 
 function finishPaint(color, finish, detailed) {
   if (finish === 'matte') {
-    const m = standard(color, 0.11, 0.91, true)
+    const m = standard(color, 0.135, 0.79, true)
     if (detailed) paintDetail(m, finish)
     return m
   }
   if (finish === 'chrome') {
-    const m = standard(color, 0.935, 0.075, true)
+    const m = standard(color, 0.97, 0.054, true)
     m.envMapIntensity = 1.42
     return m
   }
   if (finish === 'pearl') {
     const pearl = {
       color,
-      metalness: detailed ? 0.68 : 0.51,
-      roughness: detailed ? 0.238 : 0.183,
+      metalness: detailed ? 0.79 : 0.61,
+      roughness: detailed ? 0.344 : 0.234,
       vertexColors: true,
       side: THREE.DoubleSide
     }
     const m = detailed
       ? new THREE.MeshPhysicalMaterial({
           ...pearl,
-          iridescence: 0.82,
+          iridescence: 0.65,
           clearcoat: 1,
-          clearcoatRoughness: 0.135
+          clearcoatRoughness: 0.066
         })
       : new THREE.MeshStandardMaterial(pearl)
-    m.color.lerp(new THREE.Color(0xdedcff), 0.19)
+    m.color.lerp(new THREE.Color(0xdedcff), 0.095)
     return detailed ? paintDetail(m, finish) : m
   }
-  if (!detailed) return reflectSky(standard(color, 0.31, 0.158, true), 0.75)
+  if (!detailed) return reflectSky(standard(color, 0.48, 0.198, true), 0.75)
   return reflectSky(
     paintDetail(
       new THREE.MeshPhysicalMaterial({
         color,
-        metalness: 0.521,
-        roughness: 0.192,
-        clearcoat: 0.98,
-        clearcoatRoughness: 0.079,
+        metalness: 0.736,
+        roughness: 0.327,
+        clearcoat: 1,
+        clearcoatRoughness: 0.055,
         vertexColors: true,
         side: THREE.DoubleSide
       }),
@@ -1849,7 +1849,7 @@ export function createCar(
   car.add(spill)
   car.userData.setColor = hex => {
     materials.paint.color.set(hex)
-    if (finish === 'pearl') materials.paint.color.lerp(new THREE.Color(0xdedcff), 0.19)
+    if (finish === 'pearl') materials.paint.color.lerp(new THREE.Color(0xdedcff), 0.095)
     if (combined) shellPaint.color.copy(materials.paint.color)
   }
   car.userData.update = (dt, speed, steer, boosting, braking) => {
