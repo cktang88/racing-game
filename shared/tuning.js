@@ -13,10 +13,10 @@ export const TUNE = {
   cell: 58,
   magnet: 14,
   reach: 2.8,
-  pack: 3.1,
+  pack: 2.79,
   pursuit: 5,
   relay: 10,
-  apex: 7.3,
+  apex: 6.57,
   apexCharge: 7,
   // Timed traits share one cooldown, HUD duration and tank reward.
   // A burst gives free thrust for the timer's duration.
@@ -28,7 +28,7 @@ export const TUNE = {
   sting: { seconds: 1.95, cooldown: 2.25, charge: 35, burst: true },
   aegis: { seconds: 4, cooldown: 1, charge: 33 },
   mimic: { seconds: 1.7, cooldown: 4.5, charge: 16 },
-  clean: 3.95,
+  clean: 3.555,
   driftCharge: 9,
   driftReady: 0.28,
   driftMax: 1.65,
@@ -36,8 +36,8 @@ export const TUNE = {
   flow: 1.48,
   ignite: 17,
   baseRecharge: 2.8,
-  push: 2.9,
-  overdrive: 3.5,
+  push: 2.61,
+  overdrive: 3.15,
   pad: 1.53,
   ramp: 1.4
 }

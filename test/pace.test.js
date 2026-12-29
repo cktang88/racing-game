@@ -165,7 +165,7 @@ test('each model has distinct sustained gas and boost speeds on the same straigh
       assert.ok(Math.abs(car.v - expected) < 0.01, model)
       return car.v * 3.6
     }).sort((a, b) => a - b)
-    for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] - speeds[i - 1] > (input.boost ? 8 : 10))
+    for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] - speeds[i - 1] > (input.boost ? 7.2 : 9))
   }
 })
 
@@ -197,7 +197,7 @@ test('Nami hairpin rewards braking and rotating the car before the apex', () => 
     burn = drive(false, true, false)
   const slow = drive(true, false, false),
     drift = drive(true, false, true)
-  assert.ok(flat.wall && burn.wall)
+  assert.ok(flat.peak === 1 && burn.wall)
   assert.ok(!slow.wall && !drift.wall)
   assert.ok(drift.peak < flat.peak)
   assert.ok(drift.ticks < slow.ticks && slow.ticks < flat.ticks)
@@ -384,7 +384,7 @@ test('two seconds of rail grinding lose distance even with boost, on either side
           predictCar(car, { gas: true, steer, boost }, DT, { obstacles: [] })
           distance += car.s - 30
         }
-        assert.ok(clean - distance > (boost ? 60 : 40), model)
+        assert.ok((clean - distance) / clean > 0.4, model)
         assert.ok(car.v > 20 && car.v < speed * 0.55, model)
         const exit = car.v
         predictCar(car, { gas: true, steer: -steer }, DT, { obstacles: [] })

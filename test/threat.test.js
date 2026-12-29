@@ -176,7 +176,7 @@ test('an incoming Bolt at speed permits either dodge after a 350 ms reaction', (
   for (const model of MODELS)
     for (const steer of [-1, 0, 1]) {
       const { race, me } = setup(model)
-      const p = shot('bolt', 43, { v: 112, life: 2.5 })
+      const p = shot('bolt', 43, { v: 105, life: 2.5 })
       race.projectiles = [p]
       assert.ok(closestThreat(race, me))
       for (let t = 0; t < 80 && p.s <= me.s + 2.5 && !me.hit; t++) {

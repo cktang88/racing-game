@@ -9,7 +9,8 @@ const track = 1.84
 
 // Lateral acceleration budget in game units, shared with the braking cues.
 export function cornerLimit(track, setup, route) {
-  return 55 * track.grip ** 0.4 * setup.grip ** 0.24 * (route ? 1.24 : 1)
+  // Corner demand scales with speed squared. Preserve the braking challenge at 90% pace.
+  return 55 * 0.9 ** 2 * track.grip ** 0.4 * setup.grip ** 0.24 * (route ? 1.24 : 1)
 }
 
 // Front and rear lateral force per kg, as a function of slip speed.
