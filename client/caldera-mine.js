@@ -1,6 +1,7 @@
 import { oreLine, oreTravel } from './rail.js'
 import { rimCrossing } from './caldera-crossing.js'
 import { geothermal } from './caldera-thermal.js'
+import { foundation } from './caldera-geology.js'
 import { refiningYard } from './caldera-salt.js'
 import { reclaimer } from './caldera-reclaimer.js'
 import { gallery } from './caldera-gallery.js'
@@ -91,11 +92,6 @@ function plate(mesh, place, slot, x, y, z, w, h) {
     1,
     [0.003, bottom, 0.997, bottom, 0.997, top, 0.003, top]
   )
-}
-
-function foundation(here, ground, x, z = 0) {
-  const [u, y, v] = here(x, 0, z)
-  return ground(u, v) - y - 1.5
 }
 
 function trusses({ track, frame, spans, batch, ground }) {

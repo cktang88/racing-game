@@ -1,4 +1,5 @@
 import { outlet } from './caldera-gallery.js'
+import { foundation } from './caldera-geology.js'
 const { PI, cos, sin, hypot } = Math
 const tau = 2 * PI
 const dark = 0x26282e,
@@ -105,7 +106,7 @@ function tower({ frame, batch }, beam, turnedShell, [x, z, y, h, r]) {
   }
 }
 
-function pumpRoom({ frame, batch }, beam, plate) {
+function pumpRoom({ frame, batch, ground }, beam, plate) {
   const f = frame({ x: -64, z: 119, y: 26.5, heading: -0.938 })
   const casing = batch('siding', -64, 119, false, 397)
   const steelwork = batch('hardware', -64, 119, false, 397)
@@ -117,12 +118,13 @@ function pumpRoom({ frame, batch }, beam, plate) {
   for (let i = 0; i < 5; i++) {
     const x = (i - 2) * 7.68
     const top = 10.4 + 0.97 * i
+    const base = Math.min(-18, foundation(f, ground, x - 3.84, 8.3), foundation(f, ground, x + 3.84, 8.3))
     beam(
       casing,
-      f(x - 3.84, top / 2 - 9, 1.3),
-      f(x + 3.84, top / 2 - 9, 1.3),
+      f(x - 3.84, (top + base) / 2, 1.3),
+      f(x + 3.84, (top + base) / 2, 1.3),
       14,
-      top + 18,
+      top - base,
       i === 0 ? blue : zinc
     )
     bar([x - 3.91, top, 1.3], [x + 3.91, top, 1.3], 14.4, 0.48, blue)
@@ -146,7 +148,7 @@ function pumpRoom({ frame, batch }, beam, plate) {
   // Twin vertical, flanged risers discharge into the bank underground.
   for (const x of [-20.61, 20.61]) {
     for (const z of [-4.3, 0.91]) {
-      bar([x, -9, z], [x, 8.77, z], 1.75, 1.74, blue)
+      bar([x, Math.min(-9, foundation(f, ground, x, z)), z], [x, 8.77, z], 1.75, 1.74, blue)
       bar([x, 6.78, z], [x, 7.52, z], 2.16, 2.16, orange)
       outlet(steelwork, f(x, 8.12, z), f(x * 0.43, 8.12, z), 0.93, zinc, true, 12)
     }

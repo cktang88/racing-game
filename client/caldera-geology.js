@@ -5,6 +5,13 @@ const ease = t => {
   return t * t * (3 - 2 * t)
 }
 
+// Each support needs the ground beneath its own footing. Adjacent pipe
+// saddles can differ by several metres where the bank falls into a wash.
+export function foundation(here, ground, x, z = 0) {
+  const [u, y, v] = here(x, 0, z)
+  return ground(u, v) - y - 1.5
+}
+
 // Travertine grows in broad white shelves where the spring water cools.
 // The pools have a flat waterline. The skin of each lip overflows onto
 // the next terrace. Positions are [x,z,waterline,east,north,rotation].

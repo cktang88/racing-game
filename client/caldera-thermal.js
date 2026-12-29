@@ -1,5 +1,6 @@
 import { quenchWorks } from './caldera-quench.js'
 import { outlet } from './caldera-gallery.js'
+import { foundation } from './caldera-geology.js'
 import { reliefMain, reliefValve, saddles, vents } from './caldera-valves.js'
 const { min } = Math
 const ash = 0x242933,
@@ -27,8 +28,7 @@ function steamMain({ track, batch, frame, ground }, beam, plate, turnedShell, li
     const s = line[i]
     const here = frame(track.sample(s))
     const x = 14.8 * side
-    const [u, h, v] = here(x, 0)
-    const foot = min(0, ground(u, v) - h - 1.2)
+    const foot = min(0, foundation(here, ground, x))
     // Low concrete sleepers support forked steel saddles. Horizontal
     // stagger between the pipes exposes the thin black return in silhouette.
     beam(steel, here(x, foot), here(x, 1.27), 1.22, 1.74, sand)
@@ -65,7 +65,8 @@ function steamMain({ track, batch, frame, ground }, beam, plate, turnedShell, li
             ],
             12
           )
-          beam(steel, f(x + side * 6.81, foot - 1.3), f(x + side * 6.81, 9.6), 0.31, 0.38, iron)
+          const post = x + side * 6.81
+          beam(steel, f(post, min(0, foundation(f, ground, post))), f(post, 9.6), 0.31, 0.38, iron)
           beam(steel, f(x + side * 6.81, 5.18), f(x + side * 6.04, 5.18), 0.26, 0.28, iron)
         }
         outlet(steel, start, end, 0.64, zinc, true, 12)
@@ -85,7 +86,7 @@ function steamMain({ track, batch, frame, ground }, beam, plate, turnedShell, li
         x + side * 3.61,
         0,
         [
-          [foot - 4, 1.01, dark],
+          [min(-4, foundation(here, ground, x + side * 3.61)), 1.01, dark],
           [0.81, 1.03, ash],
           [1.25, 1.14, orange],
           [1.4, 1, zinc],
@@ -103,7 +104,7 @@ function steamMain({ track, batch, frame, ground }, beam, plate, turnedShell, li
 // White separator domes and graded flues above corrugated heat exchangers.
 // Set the turbine hall back far enough to retain a clear sightline from the
 // downhill through to the fork. Tall steam columns mark its working bays.
-function turbineYard({ batch, frame }, beam, plate, turnedShell) {
+function turbineYard({ batch, frame, ground }, beam, plate, turnedShell) {
   const here = frame(room(-197, 403, 6.1, -2.9))
   const zincwork = batch('hardware', -197, 403)
   const cladding = batch('siding', -197, 403)
@@ -193,7 +194,7 @@ function turbineYard({ batch, frame }, beam, plate, turnedShell) {
       x,
       8,
       [
-        [-6, 2.16, dark],
+        [min(-8, foundation(here, ground, x, 8)), 2.16, dark],
         [7.43, 2.08, sand],
         [7.53, 1.75, blue],
         [h - 10, 1.22, pearl],
