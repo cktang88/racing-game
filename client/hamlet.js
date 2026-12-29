@@ -1,3 +1,4 @@
+import { sheaves, strawTexture } from './vale-harvest.js'
 import { mill } from './vale-mill.js'
 import { abbey } from './abbey.js'
 import { gardens, wallVine } from './vale-gardens.js'
@@ -88,6 +89,7 @@ export function villageBatch(group, software) {
       walls: stone('limestone', 'limestone-normal'),
       roof: tint('roof'),
       bark: tint('bark'),
+      straw: new T.MeshLambertMaterial({ ...common, map: strawTexture() }),
       canvas: tint(),
       trim: tint(),
       surf: { map: { offset: {} } },
@@ -793,16 +795,7 @@ function* farmyard(b, track, random, shade) {
     [2890, -1]
   ]) {
     yield
-    for (let i = 0; i < 10; i++) {
-      for (const row of [0, 1]) {
-        const p = track.sample(start + 5 * i + row * 2, side * (16 + row * 6 + 0.8 * cos(i)))
-        const f = frame([p.x, p.y, p.z], p.heading)
-        const h = 1.32 + 0.49 * sin(3.8 * i + start + row)
-        b.beam(f(0, -4), f(0, h * 0.69), 1.67, 0.93, 0xffca61, 10, 'bark')
-        b.beam(f(0, h * 0.69), f(0, h + 0.33), 1.04, 0.16, 0xffd16b, 10, 'bark')
-        b.beam(f(0, h * 0.69 - 0.12), f(0, h * 0.69), 1.08, 1.08, oak, 10, 'trim', MID)
-      }
-    }
+    sheaves(b, track, start, side, shade)
   }
   for (const [station, side] of [
     [1770, -1],
@@ -817,17 +810,7 @@ function* farmyard(b, track, random, shade) {
     const p = track.sample(station, side * 22)
     shade(p, 11, 0.88)
     house(b, p, side, random, true, false)
-    const f = frame([p.x, p.y, p.z], p.heading)
-    // Tied golden stooks, each a small cluster of unthreshed grain.
-    for (let i = 0; i < 9; i++) {
-      const x = random() * 7 - 3.5,
-        z = 11 + random() * 11,
-        h = 2.4 + random() * 1.5
-      const tone = i % 2 ? 0xe1af54 : 0xf5d78b
-      b.beam(f(x, -6, z), f(x, h * 0.6, z), 1.43, 1.1, tone, 12, 'bark')
-      b.beam(f(x, h * 0.6, z), f(x, h, z), 1.1, 0.13, tone, 12, 'bark')
-      b.beam(f(x, h * 0.6 - 0.09, z), f(x, h * 0.6, z), 1.15, 1.15, timber, 12, 'trim', MID)
-    }
+    sheaves(b, track, station - 21, side, shade, true)
   }
   for (const side of [-1, 1]) {
     let previous
