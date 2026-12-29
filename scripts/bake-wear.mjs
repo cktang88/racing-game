@@ -223,12 +223,14 @@ function bake(track, survey) {
       }
     }
     if (!branch) repairs(track, survey, noise, density, origin, pigment, oil)
+    const historical = track.id === 'vale' || track.id === 'delta'
     const damp = track.id === 'nami'
     const desert = track.id === 'caldera'
     const first = branch ? start + 2 : start,
       last = branch ? end - 2 : end
     for (let y = max(0, floor(rowAt(start - 8))); y < min(height, rowAt(end + 8)); y++) {
       const s = metres(y)
+      const earth = historical && surfaceAt(track,s,route) === 'arena'
       const weight = branch ? smooth(min(s - first, last - s) * 0.13) : 1
       // The loose surface mesh lives on the main road. Give the loose
       // bank a broken dark contact edge, even at grazing sun angles.
@@ -278,6 +280,16 @@ function bake(track, survey) {
             finish += edge * 0.21
             chalk *= 1 - edge
           }
+        }
+        if (historical) {
+          // Long wheel-polished bands break up the tiled scans. Leave packed
+          // earth darker in the cart grooves with powder on both shoulders.
+          const a = x + drift * .68 + big * .11
+          const rut = Math.abs((a + 12.5) % 5 - 2.5)
+          const worn = smooth(1 - Math.abs(rut - .85) / (earth ? .39 : .68))
+          chalk += .32 * smooth(1 - t / (3.3 + 2 * wash) + big*.74) * (1 - tread)
+          mottling += .24 * big + .16 * wash - worn * (earth ? .24 : .12)
+          finish += (earth ? -.22 : -.31) * worn + .17 * big
         }
         const albedo = 0.67 + (mottling + pigment[i] - tread * (damp ? 0.33 : 0.33 + 0.08 * Math.sin(s * 0.082 + x * 0.37)) + chalk * 0.13) * weight
         const roughness =
@@ -340,7 +352,7 @@ try {
           .putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), width, height), 0, 0)
         return canvas.toDataURL('image/webp', quality).split(',')[1]
       },
-      { source, width, height, quality: id === 'nami' ? 0.8 : id === 'spire' ? 0.62 : id === 'delta' ? 0.69 : 0.74 }
+      { source, width, height, quality: id === 'nami' ? 0.8 : id === 'spire' ? 0.62 : id === 'delta' ? 0.68 : id === 'vale' ? 0.64 : 0.74 }
     )
     const packed = Buffer.from(data, 'base64')
     await writeFile('public/road/' + id + '-wear.webp', packed)

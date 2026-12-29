@@ -5,10 +5,10 @@ import { MINING_ROAD } from '../shared/spire.js'
 // boundaries, including where the last straight wraps around the grid.
 const streets = {
   vale: [
-    [0, 'grid'], [154, 'town'], [460, 'quay'], [615, 'regatta'], [870, 'cliff'],
-    [1020, 'quay'], [1210, 'town'], [1410, 'cliff'], [1580, 'regatta'], [1810, 'cliff'],
-    [2020, 'regatta'], [2270, 'quay'], [2370, 'regatta'], [2680, 'cliff'], [2960, 'regatta'],
-    [3160, 'town'], [3320, 'quay'], [3630, 'cliff'], [3780, 'town'], [3975, 'grid']
+    [0, 'court'], [154, 'town'], [460, 'quay'], [615, 'farmland'], [870, 'keep'],
+    [1020, 'quay'], [1210, 'town'], [1410, 'keep'], [1580, 'farmland'], [1810, 'keep'],
+    [2020, 'farmland'], [2270, 'quay'], [2370, 'farmland'], [2680, 'keep'], [2960, 'farmland'],
+    [3160, 'town'], [3320, 'quay'], [3712, 'keep'], [3780, 'town'], [3975, 'court']
   ],
   spire: [
     [0, 'grid'], [198, 'ridge'], [484, 'salt'], [704, 'ridge'], [1170, 'trestle'],
@@ -85,6 +85,9 @@ const branches = {
   nami: ['containers', 'skyway', 'containers']
 }
 export const districts = {
+  court: { surface: 'piazza', rail: 0 },
+  farmland: { surface: 'arena', rail: 2 },
+  keep: { surface: 'basalt', rail: 1 },
   circus: { surface: 'arena', rail: 0 },
   via: { surface: 'basalt', rail: 1 },
   forum: { surface: 'piazza', rail: 3 },

@@ -56,7 +56,7 @@ export function exposure(source, depth, optical, fast = false) {
   const road = smoothstep(0.09, 0.42, pos.y.abs())
     .oneMinus()
     .mul(smoothstep(12, 22, z).oneMinus())
-  const cap = mix(0.023, mix(0.078, 0.052, road), lane)
+  const cap = mix(mix(0.023, 0.078, lane), mix(0.009, 0.018, lane), road)
   const step = z.greaterThan(96).select(0, amount.div(z.max(3.5)).min(cap))
   const velocity = xy.sub(focus).mul(vec2(1, -1)).mul(step)
   return Fn(() => {

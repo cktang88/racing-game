@@ -426,7 +426,7 @@ test('tyre profiles follow the rendered deck on later laps and the inside route'
       assert.equal(profile, tyreProfiles[surface])
       found.add(profile)
     }
-    assert.equal(roadProfile(track, { s: -1, route: 9 }), track.id === 'delta' ? tyreProfiles.arena : tyreProfiles.asphalt)
+    assert.equal(roadProfile(track, { s: -1, route: 9 }), track.id === 'delta' ? tyreProfiles.arena : track.id === 'vale' ? tyreProfiles.piazza : tyreProfiles.asphalt)
   }
   assert.deepEqual(found, new Set(Object.values(tyreProfiles)))
 })

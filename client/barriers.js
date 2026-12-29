@@ -35,8 +35,17 @@ const profiles = {
   ]
 }
 
-export const railProfile = (track, rail) => profiles[courseKit(track.id)][rail]
-export const railPath = (id, component) => '/road/' + courseKit(id) + '-rail-' + component + '.webp'
+const heritage = [
+  { ...grid, wall: 0.68, coping: true, colour: 0xb99167, lens: 0xe5bd80, leg: 0.38 },
+  profiles.lido[1],
+  { ...profiles.lido[2], colour: 0x674734, lens: 0xb99053, leg: 0.22 },
+  { ...profiles.lido[3], wall: 0.81, coping: true, colour: 0x937458, lens: 0xd4a85a, pitch: 5 }
+]
+const historic = id => id === 'vale' || id === 'delta'
+export const railProfile = (track, rail) =>
+  (historic(track.id) ? heritage : profiles[courseKit(track.id)])[rail]
+export const railPath = (id, component) =>
+  '/road/' + (historic(id) ? 'heritage' : courseKit(id)) + '-rail-' + component + '.webp'
 
 // The atlas runs parallel to the road and repeats along its entire height.
 // Keep ten to twelve texels of copied margin at each side for mip filtering.
@@ -120,5 +129,6 @@ export function railing(track, section, band, mat, trim, taper) {
     rib(0.235, 0.271, top - 0.02, top)
     rib(0.271, 0.467, top, top - 0.013)
   }
-  if (track.id === 'nami' || taper) band(trim, 0.083, 0.096, wall - 0.071, wall - 0.034, 8, 'shoe')
+  if (track.id === 'nami' || taper || historic(track.id))
+    band(trim, 0.083, 0.096, wall - 0.071, wall - 0.034, 8, 'shoe')
 }

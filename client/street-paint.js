@@ -3,7 +3,7 @@ import * as T from 'three'
 import { pickupRows } from '../shared/course.js'
 import { JUMP, LOOSE, PAD, shoulderInset } from '../shared/surfaces.js'
 
-export const streetPaintPath = id => '/road/' + (id === 'delta' ? 'delta' : courseKit(id)) + '-paint.webp'
+export const streetPaintPath = id => '/road/' + (id === 'delta' || id === 'vale' ? 'delta' : courseKit(id)) + '-paint.webp'
 
 // Six edge treatments share the left half of a sheet. The second half
 // holds three wide, one-off stamps. v=0 is behind a car facing forward.
@@ -145,6 +145,7 @@ export function streetMarkings(track, strip, loader) {
   }
   return section => {
     const { id, edge, route, cut, start, end, divider } = section
+    if (track.id === 'vale') return
     const info = edgePaint[id]
     if (!info) return
     const [key, from, width, every] = info

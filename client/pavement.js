@@ -158,7 +158,6 @@ function binder(wet, surface, deck) {
 // tangent-space relief. Worn steel and ochre pavers reflect the same sky
 // as the wet lanes. The original tyre atlas spans every transition.
 const materials = {
-  basalt: [4, [1.13, 1.12, 1.14], 0.95, 0, 0.86],
   arena: [5, [0.855, 0.468, 0.22], 0.99, 0, 0.91],
   slab: [7, [1.16, 1.34, 1.52], 0.73, 0.025, 0.86],
   piazza: [5, [1.85, 1.53, 1.24], 0.77, 0.025, 0.8],
@@ -171,22 +170,33 @@ const materials = {
   sky: [5, [0.19, 0.26, 0.41], 0.82, 0.08, 0.92],
   brick: [5, [0.44, 0.31, 0.42], 0.84, 0.04, 0.93]
 }
+const historicDecks = {
+  basalt: [4, [1.24, 1.08, 0.97], 1.03, 0, 1.14],
+  piazza: [3, [1.92, 1.66, 1.38], 0.86, 0, 1.28],
+  quayside: [4, [1.02, 0.96, 0.87], 0.89, 0, 1.58]
+}
+const farmLane = [4, [0.71, 0.46, 0.29], 1.04, 0, 1.38]
+
 export function paving(track, light, loader) {
   const wet = track.id === 'nami'
-  // Rome has no bitumen or lane paint. Avoid building the 1536² overlay.
-  const ash = track.id === 'delta' ? {} : pavement(track, light, loader)
+  // Both historic roads use unpainted surfaces.
+  const historic = track.id === 'delta' || track.id === 'vale'
+  const ash = historic ? {} : pavement(track, light, loader)
   const table = new Map([['asphalt', ash]])
   return function material(name, gravel = false) {
     const key = gravel ? 'haul' : name
-    if (track.id === 'delta' && name === 'asphalt') return material('basalt')
+    if (historic && name === 'asphalt') return material(track.id === 'vale' ? 'piazza' : 'basalt')
     if (table.has(key)) return table.get(key)
-    const [repeat, albedo, roughness, metalness, relief] = materials[name]
+    const [repeat, albedo, roughness, metalness, relief] =
+      name === 'arena' && track.id === 'vale'
+        ? farmLane
+        : (historic && historicDecks[name]) || materials[name]
     function tile(part) {
       const sand = { diff: 'diffuse', orm: 'arm', normal: 'nor_gl' }
       const tex = loader.load(gravel ? '/road/sand-' + sand[part] + '.webp' : scanPath(name, part))
       tex.wrapS = tex.wrapT = T.RepeatWrapping
       tex.repeat.set(repeat, repeat)
-      tex.anisotropy = light ? 1 : 4
+      tex.anisotropy = light ? 1 : historic ? 8 : 4
       return tex
     }
     const map = tile('diff')
