@@ -124,6 +124,9 @@ function opening(b, f, x, y, z, r, h, ground, lit) {
 }
 
 function market(b, f, yaw, x, z, color) {
+  // The market floor bridges the step between the deck and the lower
+  // strip fields. Sink the stone foot well below the steepest grade.
+  b.box(f(x, -3.39, z + 1.1), 4.36, 5.38, 2.38, 0xe4c79f, yaw, 'ashlar')
   const span = 4,
     width = span / 8
   for (const side of [-1, 1]) {
@@ -187,6 +190,19 @@ function house(b, p, side, random, farm, shop) {
     )
   const top = h + (farm ? 3.2 : 2.05)
   for (const s of [-1, 1]) {
+    // Approaching racers see the end wall before they see the shop.
+    const endYaw = yaw - s * PI / 2
+    const end = frame(f(s * (half + 0.16), 0), endYaw)
+    b.box(end(0, h + 0.58), 0.51, 0.88, 0.09, shadow, endYaw)
+    for (const bay of [-1, 1]) {
+      const u = bay * 1.96
+      if (!farm) {
+        b.box(end(u, 5.52), 1.12, 1.72, 0.11, shadow, endYaw)
+        b.box(end(u, 4.62, 0.12), 1.46, 0.18, 0.27, ivory, endYaw)
+        b.box(end(u + 0.84, 5.52, 0.09), 0.55, 1.74, 0.15, shade, endYaw, 'trim', MID)
+      }
+      b.box(end(u, 1.76), 0.42, 1.3, 0.12, shadow, endYaw)
+    }
     const v = s * (front + 0.85),
       a = half + 0.57
     b.face(
