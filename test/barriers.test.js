@@ -9,6 +9,7 @@ import { medianBand } from '../client/median.js'
 import { ribbons, roadSections } from '../client/ribbons.js'
 import { splitStreets } from '../client/districts.js'
 import { buildDeck } from '../client/road-furniture.js'
+import { villageBatch } from '../client/hamlet.js'
 
 const loader = { load: () => new T.Texture() }
 
@@ -25,6 +26,22 @@ for (const track of Object.values(TRACKS)) {
     const { strip, flush } = ribbons(group, track)
     buildDeck(track, strip, false, loader)
     flush()
+    if (track.id === 'vale') {
+      t.mock.method(T.TextureLoader.prototype, 'load', loader.load)
+      const walls = group.children.filter(m => m.material.name === 'Bellfort retaining wall')
+      assert.equal(walls.length, 1)
+      const { material, geometry } = walls[0]
+      const { masonry } = villageBatch(group, false).materials
+      assert.equal(material.map, masonry.map)
+      assert.equal(material.normalMap, masonry.normalMap)
+      const { uv, position } = geometry.attributes
+      const p = i => new T.Vector3().fromBufferAttribute(position, i)
+      for (let i = 0; i < uv.count; i += 2) {
+        assert.equal(uv.getX(i), uv.getX(i + 1), 'stone courses run along the road')
+        const depth = p(i).distanceTo(p(i + 1))
+        assert.ok(Math.abs(uv.getY(i + 1) - uv.getY(i) + 0.216 * depth) < 0.00005)
+      }
+    }
     const rails = group.children.filter(o => ['Nami barrier', 'Crash rail'].includes(o.material.name))
     assert.equal(rails.length, 1)
     const { material, geometry } = rails[0]

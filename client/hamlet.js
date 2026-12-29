@@ -4,6 +4,7 @@ import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
 import { batches, frame, randomSource, tau, MID } from './lido-batch.js'
 import { nursery } from './lido-plants.js'
+import { dividerRoom, roadSections } from './ribbons.js'
 import { courseTextures } from './textures.js'
 
 const { sin, cos, PI } = Math
@@ -18,7 +19,10 @@ const dye = [0x803830, 0x2e6365, 0xe59825, 0x666a35, 0x354c70]
 // No copies of the charts are loaded for repeated street frontages.
 export function villageBatch(group, software) {
   const loader = courseTextures(group)
+  const foundation = group.children.find(o => o.material?.name === 'Bellfort retaining wall')?.material
   const map = (name, color = true) => {
+    if (name === 'rubble' && foundation?.map) return foundation.map
+    if (name === 'rubble-normal' && foundation?.normalMap) return foundation.normalMap
     const t = loader.load(
       (/^(limestone|rubble|vitrail|quarries|caustic)/.test(name) ? '/vale/' : '/lido/') + name + '.webp'
     )
@@ -848,6 +852,25 @@ function* farmyard(b, track, random, shade) {
   }
 }
 
+// Step the outer face of each retaining wall down to the sunken lane.
+// Both roads keep their own rail. Stop the piers before those rails meet.
+function abutments(b, track) {
+  for (const { start, end, cut, route, edge } of roadSections(track)) {
+    if (!cut || Boolean(route) !== (cut.rise > 0)) continue
+    const side = route ? -cut.side : cut.side
+    const offset = edge(side, 0.52)
+    for (let s = start + 4; s < end; s += 8.7) {
+      if (dividerRoom(cut, s) < 2.34) continue
+      const p = track.sample(s, offset(s), route)
+      const yaw = p.heading - side * PI / 2
+      const f = frame([p.x, p.y, p.z], yaw)
+      b.box(f(0, -4.48, 0.12), 1.14, 8.05, 0.65, 0xb9a78e, yaw, 'masonry', 0, 0.18)
+      b.box(f(0, -0.57, 0.15), 1.39, 0.29, 0.77, 0xe4d0ab, yaw, 'ashlar', 0, 0.41)
+      b.box(f(0, -0.31, 0.08), 1.57, 0.22, 0.61, 0xcebea6, yaw, 'ashlar')
+    }
+  }
+}
+
 export function hamlet(group, track, software, batch) {
   return finishBuild(hamletSteps(group, track, software, batch))
 }
@@ -857,6 +880,8 @@ export function* hamletSteps(group, track, software, batch) {
   const random = randomSource(8729)
   const shade = contactPainter(group)
   const houses = []
+  abutments(b, track)
+  yield
   for (const side of [-1, 1]) {
     for (let s = 17; s < track.length - 12; s += 14.5 + random() * 3) {
       if ((s > 650 && s < 3200) || (s > 3565 && s < 3727)) continue

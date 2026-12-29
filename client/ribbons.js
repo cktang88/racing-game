@@ -84,6 +84,11 @@ export function ribbons(scene, track) {
               shade * (1 - 0.59 * occlusion)
             )
           } else color.push(shade, shade, shade)
+        } else if (material.userData.wallScale) {
+          // Continue one horizontal masonry chart through district boundaries.
+          // A thin coping and a fourteen-metre wall keep the same stone size.
+          const scale = material.userData.wallScale
+          uv.push(s * scale, -u * Math.hypot(r - l, hR - hL) * scale)
         } else if (panel) {
           const v = panel.length > 2 ? panel[2] + (panel[3] - panel[2]) * t : t * repeats
           if (panel[4]) uv.push(panel[0] + (panel[1] - panel[0]) * t, panel[2] + (panel[3] - panel[2]) * u)

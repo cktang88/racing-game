@@ -34,7 +34,30 @@ const lit = (map, roughness = 0.68, metalness = 0.05, emission = 0) =>
     emissive: new T.Color().setScalar(emission)
   })
 const flat = map => new T.MeshBasicMaterial({ map, side: T.DoubleSide })
-function* foundation(track) {
+function* foundation(track, loader, light) {
+  if (track.id === 'vale') {
+    // The lower lane looks directly at the side of each raised fork.
+    // Its retaining wall and the castle share the same limestone scans.
+    const tile = name => {
+      const t = loader.load('/vale/' + name + '.webp')
+      t.wrapS = t.wrapT = T.RepeatWrapping
+      t.anisotropy = 4
+      return t
+    }
+    const map = tile('rubble')
+    map.colorSpace = T.SRGBColorSpace
+    const common = { name: 'Bellfort retaining wall', map, side: T.DoubleSide, color: 0xc1af96 }
+    const wall = light
+      ? new T.MeshLambertMaterial(common)
+      : new T.MeshStandardMaterial({
+          ...common,
+          normalMap: tile('rubble-normal'),
+          normalScale: new T.Vector2(0.82, 0.82),
+          roughness: 0.94
+        })
+    wall.userData.wallScale = 0.216
+    return wall
+  }
   const wet = track.id === 'nami',
     desert = courseKit(track.id) === 'caldera'
   return lit(
@@ -75,7 +98,7 @@ export function buildDeck(track, strip, light, loader) {
 }
 
 export function* buildDeckSteps(track, strip, light, loader) {
-  const skirt = yield* foundation(track)
+  const skirt = yield* foundation(track, loader, light)
   yield
   const barriers = crashRail(track, loader, light)
   yield
