@@ -22,8 +22,9 @@ const ranks = [
 // Undyed wool, madder, saffron and faded grey-green. One cast per
 // gallery, so the people keep their places through seeks and LOD changes.
 const wool = [0xfff9ee, 0xd2a975, 0xf9ecd4, 0xc4cfc5, 0xecba95, 0xeae4d9, 0xd18c7f, 0xffe4b8]
-function spectator(random, i) {
+function spectator(random, i, profile) {
   return {
+    morphTargetInfluences: [Math.max(0, -profile), Math.max(0, profile)],
     along: 0.78 * (random() - 0.5),
     depth: 0.63 * (random() - 0.5),
     build: 0.88 + 0.28 * random(),
@@ -47,6 +48,10 @@ export function procession(group, track, software) {
   const pools = []
   function pool(name, g, limit, mat = material) {
     const mesh = new T.InstancedMesh(g, mat, limit)
+    // Three sizes the morph texture from the active count on first use.
+    // Allocate all rows now, before this pool is culled or compacted.
+    if (g.morphAttributes.position)
+      mesh.setMorphAt(0, { morphTargetInfluences: new Float32Array(g.morphAttributes.position.length) })
     mesh.name = 'Via · ' + name
     mesh.frustumCulled = false
     mesh.castShadow = mesh.receiveShadow = !software
@@ -71,6 +76,7 @@ export function procession(group, track, software) {
   const spots = []
   for (const [start, side, n, spacing, civil] of ranks) {
     const random = randomSource(start * 7919 + 211)
+    const face = randomSource(start * 34733)
     for (let i = 0; i < n; i++) {
       const s = start + i * spacing
       const edge = track.edge(s, side)
@@ -80,7 +86,7 @@ export function procession(group, track, software) {
         s,
         side,
         spacing,
-        civil: civil && spectator(random, i),
+        civil: civil && spectator(random, i, cos(Math.PI * face())),
         p,
         phase,
         i,
@@ -149,7 +155,10 @@ export function procession(group, track, software) {
         root.scale.set(width, height, width)
         root.updateMatrix()
         pose(civil ? robes : guards, 0, 0, 0, -lean, 0, 0, shade, civil && civil.dye)
-        if (civil) part.scale.set(0.8, 1, 0.8)
+        if (civil) {
+          robes.setMorphAt(robes.count - 1, civil)
+          part.scale.set(0.8, 1, 0.8)
+        }
         for (const sign of [-1, 1])
           pose(
             feet,
@@ -203,6 +212,7 @@ export function procession(group, track, software) {
       if (!mesh.visible) continue
       mesh.instanceMatrix.needsUpdate = true
       mesh.instanceColor.needsUpdate = true
+      if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true
     }
   }
 }

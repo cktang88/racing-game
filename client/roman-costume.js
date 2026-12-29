@@ -77,23 +77,41 @@ function tailor() {
       faces.push(j, k, j + 1, k, k + 1, j + 1)
     }
   }
-  function head(id) {
+  function head(id, cut = 0) {
     const [points, tri] = portraits[id],
       start = v.length / 3
+    // The two portraits have different heights. Align the eyes and mouth
+    // with their own sockets and lips on the simplified scan.
+    const eye = id ? 0.181 : 0.141
     for (let i = 0; i < points.length; i += 3) {
       const x = points[i] * 0.0001,
         y = points[i + 1] * 0.0001,
         z = points[i + 2] * 0.0001
-      const lips = z > 0.088 && y > 0.099 && y < 0.111 && abs(x) < 0.023
-      const socket = z > 0.063 && abs(y - 0.174) < 0.012 && abs(abs(x) - 0.03) < 0.02
-      vertex(x, 1.535 + y, z, lips ? 0x804135 : complexions[id], socket ? 0.44 : y < 0.084 ? 0.59 : 1)
+      const lips = z > 0.088 && abs(y - (id ? 0.128 : 0.089)) < 0.008 && abs(x) < 0.022
+      const socket = z > 0.063 && abs(y - eye) < 0.012 && abs(abs(x) - 0.03) < 0.02
+      const beard = !id && cut === 0 && y < 0.09 + 0.68 * abs(x) && z > 0.014
+      const skin = beard ? 0x573931 : complexions[id]
+      const neck = 0.42 + 0.58 * T.MathUtils.smoothstep(y, 0, 0.032)
+      vertex(x * neck, 1.535 + y, z * neck, lips ? 0x804135 : skin, socket ? 0.5 : y < 0.072 ? 0.68 : 1)
     }
     for (const i of tri) faces.push(i + start)
     for (const side of [-1, 1]) {
-      const x = 0.029 * side
-      ball(x, 1.71, 0.078, 0.012, 0.007, 0.011, 0xc09b80, 6)
-      ball(x, 1.711, 0.088, 0.005, 0.005, 0.003, shadow, 5)
-      bar([x * 0.43, 1.724, 0.093], [x * 1.56, 1.728, 0.079], 0.004, 0.003, shadow, 5)
+      const x = 0.03 * side,
+        y = 1.535 + eye
+      ball(x, y, 0.082, 0.013, 0.005, 0.008, 0xad9081, 6)
+      ball(x, y + 0.001, 0.089, 0.004, 0.004, 0.002, shadow, 5)
+      bar([x * 0.49, y + 0.018, 0.096], [x * 1.53, y + 0.023, 0.084], 0.0035, 0.002, 0x4d3027, 5)
+    }
+  }
+  function turnHead(yaw, tilt, breadth) {
+    for (let i = 0; i < v.length; i += 3) {
+      const x = v[i] * breadth,
+        y = v[i + 1] - 1.585,
+        z = v[i + 2]
+      const forward = z * cos(tilt) + y * sin(tilt)
+      v[i] = x * cos(yaw) + forward * sin(yaw)
+      v[i + 1] = 1.585 + y * cos(tilt) - z * sin(tilt)
+      v[i + 2] = forward * cos(yaw) - x * sin(yaw)
     }
   }
   function finish() {
@@ -114,7 +132,7 @@ function tailor() {
     geom.computeVertexNormals()
     return geom
   }
-  return { rings, ball, bar, head, finish, vertex, faces }
+  return { rings, ball, bar, head, turnHead, finish, vertex, faces }
 }
 
 export function legionary() {
@@ -259,23 +277,55 @@ export function scutum() {
   return finish()
 }
 
-export function senator() {
-  const { head, rings, ball, bar, vertex, faces, finish } = tailor()
-  head(0)
-  for (let i = 0; i < 13; i++) {
-    const a = (i * 2 * PI) / 13
+function drapedFigure(cut) {
+  const { head, turnHead, rings, ball, bar, vertex, faces, finish } = tailor()
+  head(0, cut)
+  const grey = cut === 1,
+    curls = cut === 2
+  const hair = grey ? 0x9b9183 : curls ? 0x633a21 : 0x261913
+  const crown = grey ? 1.036 : curls ? 1.13 : 1.06
+  rings(
+    0,
+    -0.003,
+    [
+      [1.673, 0.067, 0.091, hair, 0.44],
+      [1.687, 0.082, 0.105, hair, 0.76],
+      [1.749, 0.078, 0.101, hair],
+      [1.78, 0.065, 0.094, hair],
+      [1.798, 0.037, 0.058, hair],
+      [1.804, 0, 0, hair]
+    ],
+    16,
+    (a, j) => {
+      const ripple = sin(5 * a - j * 0.7) + 0.45 * cos(7 * a)
+      const hairline = 0.051 * cos(a) + 0.007 * ripple + (grey ? 0.031 : 0)
+      const lift = (crown - 1) * 0.13
+      return [
+        crown + 0.03 * ripple,
+        lift + (j < 2 ? hairline : j === 2 ? hairline * 0.28 : 0),
+        0.85 + 0.26 * ripple
+      ]
+    }
+  )
+  for (let i = 0; i < 8; i++) {
+    const a = grey ? Math.sign(i - 3.5) * (0.95 + 0.35 * abs(i - 3.5)) : (i - 3.35) * 0.4
+    const wave = sin(4 * a)
     ball(
-      0.068 * sin(a),
-      1.729 + 0.038 * cos(a) + 0.011 * sin(4 * a),
-      0.081 * cos(a),
-      0.029,
-      0.047,
-      0.031,
-      i % 4 ? 0x655751 : 0x968572,
+      0.071 * crown * sin(a),
+      1.724 + 0.031 * cos(a) + 0.011 * wave + (grey ? 0.012 : 0),
+      0.091 * crown * cos(a),
+      0.018 + 0.004 * wave,
+      curls ? 0.036 : 0.026,
+      0.021,
+      hair,
       6
     )
   }
-  ball(0, 1.785, 0, 0.082, 0.058, 0.102, 0x756962, 10)
+  turnHead(
+    grey ? 0.21 : curls ? -0.22 : 0,
+    grey ? 0.12 : curls ? -0.045 : 0.041,
+    grey ? 0.93 : curls ? 1 : 1.12
+  )
   // Stitch the falling edge as one panel. The pin sits on the shoulder,
   // then the weight of the cloth gathers towards the opposite hip.
   const edge = (t, u) => {
@@ -346,6 +396,23 @@ export function senator() {
   }
   bar([0.133, 1.197, 0.26], [0.096, 1.236, 0.273], 0.02, 0.013, complexions[0], 5)
   return finish()
+}
+
+// Blend gaze, head shapes and hair on the same instance batch.
+// The torso and hands stay in the same pose across all three cuts.
+export function senator() {
+  const g = drapedFigure(0)
+  const cuts = [drapedFigure(1), drapedFigure(2)]
+  g.morphTargetsRelative = true
+  for (const key of ['position', 'normal', 'color']) {
+    const base = g.attributes[key].array
+    g.morphAttributes[key] = cuts.map(cut => {
+      const attr = cut.attributes[key]
+      for (let i = 0; i < base.length; i++) attr.array[i] -= base[i]
+      return attr
+    })
+  }
+  return g
 }
 
 export function salutingArm() {

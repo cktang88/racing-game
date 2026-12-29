@@ -81,3 +81,35 @@ test('the nearest shield bindings and hands stay outside the shoulder during a p
     }
   }
 })
+
+test('portrait shapes follow their owners when the cast is culled and restored', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, false)
+  const robes = group.children[2]
+  const portraits = scale => {
+    draw(30, { s: 4080 }, scale, false)
+    const portrait = { morphTargetInfluences: [0, 0] }
+    return Array.from({ length: robes.count }, (_, i) => {
+      robes.getMorphAt(i, portrait)
+      return [...portrait.morphTargetInfluences]
+    })
+  }
+  const full = portraits(1)
+  for (const [grey, curls] of full) {
+    assert.ok(grey >= 0 && curls >= 0 && grey + curls <= 1)
+  }
+  assert.ok(full.some(([grey]) => grey > 0.7))
+  assert.ok(full.some(([, curls]) => curls > 0.7))
+  assert.deepEqual(
+    portraits(0.68),
+    full.filter((_, i) => i % 2 === 0)
+  )
+  draw(70, { s: 1740 }, 1, false)
+  assert.deepEqual(portraits(1), full)
+  for (const [name, shapes] of Object.entries(robes.geometry.morphAttributes)) {
+    for (const shape of shapes) {
+      assert.equal(shape.count, robes.geometry.attributes[name].count)
+      assert.ok(shape.array.every(Number.isFinite))
+    }
+  }
+})
