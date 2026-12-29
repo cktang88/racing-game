@@ -1,4 +1,4 @@
-import { breachEffects } from './breach.js'
+import { breachEffects, pitchStone } from './breach.js'
 import * as T from 'three'
 import { frame, randomSource, tau } from './lido-batch.js'
 import { texture } from './textures.js'
@@ -185,7 +185,13 @@ function smokeMap() {
 
 // Shared soft geometry for fire, sparks and smoke, culled with the ridge.
 // Shot timing follows scene time, including seeks and late joins.
-function bombardment(group, engines, software, map) {
+function bombardment(group, engines, software, map, shot) {
+  const missiles = new T.InstancedMesh(shot.geometry, shot.material, engines.length)
+  missiles.name = 'Bellfort · trebuchet missiles'
+  missiles.frustumCulled = false
+  missiles.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  missiles.visible = false
+  group.add(missiles)
   const plane = new T.PlaneGeometry(),
     dummy = new T.Object3D(),
     tint = new T.Color()
@@ -194,7 +200,7 @@ function bombardment(group, engines, software, map) {
     to = new T.Vector3()
   function pool(name, lit) {
     const material = new T.MeshBasicMaterial({
-      map,
+      map: lit ? shot.flame : map,
       transparent: true,
       depthWrite: false,
       opacity: lit ? 1 : 0.56,
@@ -230,7 +236,8 @@ function bombardment(group, engines, software, map) {
   const cameraPose = new T.Quaternion()
   return (time, camera, live, view) => {
     lens = view
-    fire.count = smoke.count = 0
+    missiles.count = fire.count = smoke.count = 0
+    missiles.visible = false
     if (!camera?.position) return
     cameraPose.copy(camera.quaternion)
     const t = live ? time : 0
@@ -250,6 +257,17 @@ function bombardment(group, engines, software, map) {
           if (u < 0 || u > 1) continue
           point.lerpVectors(from, to, u)
           point.y += 4 * 22 * u * (1 - u)
+          if (i === 0) {
+            dummy.position.copy(point)
+            bounds.radius = 1.4
+            if (!lens || lens.intersectsSphere(bounds)) {
+              dummy.rotation.set(7 * u, 3 * u, -12 * u)
+              dummy.scale.set(1.26, 1.19, 1.26)
+              dummy.updateMatrix()
+              missiles.setMatrixAt(missiles.count++, dummy.matrix)
+            }
+            continue
+          }
           const r = i / 18
           puff(
             fire,
@@ -257,10 +275,10 @@ function bombardment(group, engines, software, map) {
             0,
             0.52 * sin(i * 3.3),
             0.33 * cos(i),
-            5.1 - r * 3.5,
-            i > 3 ? 0xff5311 : 0xffbd45,
-            4 * (1 - r),
-            i
+            5.4 - r * 3.5,
+            i > 3 ? 0xff5311 : 0xff8523,
+            1.68 * (1 - r) ** 2,
+            i + t * 4
           )
           if (i > 6 && i % 2 === 0) puff(smoke, point, 0, 1, 0, 6, 0x5f534a, 0.62, i)
         }
@@ -296,6 +314,7 @@ function bombardment(group, engines, software, map) {
         )
       }
     }
+    if (missiles.count) missiles.visible = missiles.instanceMatrix.needsUpdate = true
     for (const m of pools)
       if (m.count) {
         m.instanceMatrix.needsUpdate = true
@@ -325,8 +344,9 @@ export function* siegeSteps(group, track, b, software) {
     yield
   }
   const map = smokeMap()
-  const shots = bombardment(group, engines, software, map)
-  const breaches = breachEffects(group, track, b.materials.masonry, map, software)
+  const shot = pitchStone(software)
+  const shots = bombardment(group, engines, software, map, shot)
+  const breaches = breachEffects(group, track, b.materials.masonry, map, software, shot)
   return (time, camera, live, me, lens) => {
     shots(time, camera, live, lens)
     breaches(time, camera, live, me, lens)

@@ -43,7 +43,143 @@ function blockGeometry() {
   return g
 }
 
-export function breachEffects(group, track, material, map, software) {
+// One hot pitch skin for every trebuchet and incoming volley. Generate
+// the fractured crust, relief and ember seams from the same periodic field
+// so chips stay dark inside and the narrowest fissures carry the heat.
+export function pitchStone(software) {
+  const size = 128,
+    cells = 9
+  const random = randomSource(8047)
+  const count = size * size
+  const pits = Array.from({ length: cells * cells }, () => [random(), random(), random()])
+  const diffuse = new Uint8Array(count * 4).fill(255)
+  const normal = new Uint8Array(count * 4).fill(255)
+  const embers = new Uint8Array(count * 4).fill(255)
+  const height = new Float32Array(count)
+  const wrap = x => (x + cells) % cells
+  for (let i = 0; i < count; i++) {
+    const u = (i % size) / size,
+      v = Math.floor(i / size) / size
+    const x = u * cells + 0.18 * sin(2 * PI * (u + v * 3)) + 0.05 * sin(2 * PI * (u * 7 - v * 5))
+    const y = v * cells + 0.12 * cos(2 * PI * (u * 4 - v)) + 0.04 * sin(2 * PI * (u * 8 + v * 7))
+    let a = 9,
+      b = 9,
+      ash = 0
+    for (let j = Math.floor(y) - 1; j <= Math.floor(y) + 1; j++) {
+      for (let k = Math.floor(x) - 1; k <= Math.floor(x) + 1; k++) {
+        const pit = pits[wrap(j) * cells + wrap(k)]
+        const d = (k + pit[0] - x) ** 2 + (j + pit[1] - y) ** 2
+        if (d < a) {
+          b = a
+          a = d
+          ash = pit[2]
+        } else if (d < b) b = d
+      }
+    }
+    const grain = random()
+    const edge = Math.sqrt(b) - Math.sqrt(a)
+    // Let the fractured skin taper into ash at each pole, where longitude
+    // collapses. Otherwise the seams pinch into a conspicuous star.
+    const belt = min(1, sin(PI * v) ** 2 * 2.1)
+    const crack = max(0, 1 - edge * 12) * belt
+    const heat = max(0, 0.17 + 0.44 * cos(2 * PI * (u * 3 - v)) + 0.24 * sin(2 * PI * (u + v * 4)))
+    const ember = min(1, heat * crack * (0.6 + 0.7 * grain))
+    const grit = (grain - 0.5) * min(1, sin(PI * v) * 3)
+    const shade = (127 + belt * (ash - 0.5) * 50 + grit * 72) * (1 - 0.57 * crack)
+    height[i] = 0.15 * grit + belt * (0.09 * ash + 0.22 * edge) - 0.25 * crack
+    diffuse[4 * i] = shade
+    diffuse[4 * i + 1] = 0.84 * shade
+    diffuse[4 * i + 2] = 0.73 * shade
+    embers[4 * i] = 255 * ember
+    embers[4 * i + 1] = 175 * ember ** 1.6
+    embers[4 * i + 2] = 65 * ember ** 2
+  }
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      const k = j * size + i
+      const dx = height[j * size + ((i + size - 1) % size)] - height[j * size + ((i + 1) % size)]
+      const dy = height[(k - size + count) % count] - height[(k + size) % count]
+      const n = 127 / Math.sqrt(dx * dx + dy * dy + 0.13)
+      normal[4 * k] = 128 + dx * n
+      normal[4 * k + 1] = 128 + dy * n
+      normal[4 * k + 2] = 128 + 0.36 * n
+    }
+  function tile(data, colour = false) {
+    const map = new T.DataTexture(data, size, size)
+    if (colour) map.colorSpace = T.SRGBColorSpace
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.magFilter = T.LinearFilter
+    map.minFilter = T.LinearMipmapLinearFilter
+    map.generateMipmaps = true
+    map.repeat.set(2, 1)
+    map.needsUpdate = true
+    return map
+  }
+  const material = new T.MeshStandardMaterial({
+    map: tile(diffuse, true),
+    normalMap: tile(normal),
+    roughness: 0.83,
+    emissive: 0xff802a,
+    emissiveMap: tile(embers),
+    emissiveIntensity: 2.6
+  })
+  const geometry = new T.SphereGeometry(1, software ? 22 : 36, software ? 14 : 24)
+  const p = geometry.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i)
+    // Hand dressing leaves broad flats, asymmetric spalls and a fine
+    // weathered surface, with continuity across the sphere's UV seam.
+    const r =
+      min(
+        1.01,
+        1.0 + 0.057 * sin(4 * x + 3 * y) * cos(6 * z - 1.5 * x) + 0.031 * sin(13 * z - 5 * y + 7 * x)
+      ) -
+      0.63 * max(0, 0.8 * x + 0.6 * z - 0.8) -
+      0.84 * max(0, 0.8 * y - 0.6 * z - 0.84)
+    p.setXYZ(i, x * r, y * r, z * r)
+  }
+  geometry.computeVertexNormals()
+  // Keep the UV splits, but average normals of coincident vertices after
+  // displacement so the moving highlight crosses both caps and seam.
+  const { widthSegments: cols, heightSegments: rows } = geometry.parameters
+  const normalAttr = geometry.attributes.normal
+  const sum = new T.Vector3(),
+    sample = new T.Vector3()
+  for (let row = 0; row <= rows; row++) {
+    const start = row * (cols + 1)
+    const step = row === 0 || row === rows ? 1 : cols
+    sum.set(0, 0, 0)
+    for (let k = 0; k <= cols; k += step) sum.add(sample.fromBufferAttribute(normalAttr, start + k))
+    sum.normalize()
+    for (let k = 0; k <= cols; k += step) normalAttr.setXYZ(start + k, sum.x, sum.y, sum.z)
+  }
+  return { geometry, material, flame: flameMask() }
+}
+
+// Bake a ragged flame mask once. Small streaks along the length of the
+// wake survive the overlapping, independently turned billboards near impact.
+function flameMask() {
+  const n = 64,
+    data = new Uint8Array(4 * n * n).fill(255)
+  const grain = randomSource(1012)
+  for (let i = 0; i < n * n; i++) {
+    const x = (2 * (i % n)) / n - 1,
+      y = (2 * Math.floor(i / n)) / n - 1
+    const w = x + 0.12 * sin(y * 10 + x * 6) + 0.05 * cos(y * 19 - x * 14)
+    const f = 0.58 + 0.19 * sin(17 * w + 3 * y) + 0.18 * cos(35 * w - 5 * y) + 0.05 * sin(81 * w + y * 15)
+    data[4 * i + 3] = 255 * max(0, 1 - x * x - y * y) ** 2 * min(1, max(0, f + 0.22 * (grain() - 0.5))) ** 2
+  }
+  const map = new T.DataTexture(data, n, n)
+  map.magFilter = T.LinearFilter
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
+}
+
+export function breachEffects(group, track, material, map, software, shot = pitchStone(software)) {
   const timer = cueClock(track)
   const pose = new T.Object3D()
   const tint = new T.Color()
@@ -98,7 +234,18 @@ export function breachEffects(group, track, material, map, software) {
   }
   const blocks = pool('fractured curtains', blockGeometry(), stone, 56 * sites.length)
   blocks.castShadow = blocks.receiveShadow = true
-  const rocks = pool('siege stones', new T.DodecahedronGeometry(1), stone, 660)
+  const shells = pool('siege stones', shot.geometry, shot.material, 15)
+  const chips = new T.IcosahedronGeometry(1, 1)
+  const chip = chips.attributes.position
+  for (let i = 0; i < chip.count; i++) {
+    const x = chip.getX(i),
+      y = chip.getY(i),
+      z = chip.getZ(i)
+    const radius = 0.84 + 0.14 * sin(7 * x + 4 * y - 6 * z)
+    chip.setXYZ(i, x * radius, min(y * radius, 0.57 + x * 0.13), z * radius)
+  }
+  chips.computeVertexNormals()
+  const rocks = pool('stone chips', chips, stone, 660)
   const dust = pool(
     'lime dust',
     new T.PlaneGeometry(),
@@ -108,10 +255,20 @@ export function breachEffects(group, track, material, map, software) {
       transparent: true,
       opacity: 0.46
     }),
-    210
+    300
   )
-  const sparks = pool('firebrands', new T.IcosahedronGeometry(1), new T.MeshBasicMaterial(), 720)
-  const pools = [blocks, rocks, dust, sparks]
+  const sparks = pool(
+    'firebrands',
+    new T.PlaneGeometry(),
+    new T.MeshBasicMaterial({
+      map: shot.flame,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending
+    }),
+    960
+  )
+  const pools = [blocks, shells, rocks, dust, sparks]
   const bounds = new T.Sphere(pose.position)
   let lens, eye
   function emit(mesh, rgb, light) {
@@ -126,6 +283,8 @@ export function breachEffects(group, track, material, map, software) {
     mesh.setMatrixAt(mesh.count, pose.matrix)
     mesh.setColorAt(mesh.count++, tint.setHex(rgb).multiplyScalar(light))
   }
+  const direction = new T.Vector3(),
+    inverse = new T.Quaternion()
   function volley(site, age, index, camera) {
     const { hit, axis, inward, center } = site
     // Counterbattery fire crosses the sightline diagonally above the road.
@@ -143,12 +302,29 @@ export function breachEffects(group, track, material, map, software) {
       pose.rotation.set(u * 8, i, u * 5)
       const radius = i === 0 ? 1.35 : 0.72
       pose.scale.set(radius, radius * 0.9, radius)
-      emit(rocks, 0x544039, 0.74)
+      emit(shells, 0xf4eadd, 0.95)
+      const detour = 5 * elapsed + i * 1.77
+      direction.copy(axis).multiplyScalar(travel).addScaledVector(inward, lateral)
+      direction.applyQuaternion(inverse.copy(camera.quaternion).invert())
+      const heading = -Math.atan2(direction.x, direction.y)
       for (let j = 1; j <= 20; j++) {
         pose.position.addScaledVector(axis, travel * 0.0056).addScaledVector(inward, lateral * 0.0056)
         pose.position.y += 0.066 + sin(j * 1.77 + elapsed * 19) * j * 0.014
-        pose.scale.setScalar(radius * (1 - j / 22) * (0.86 + 0.1 * cos(j + elapsed * 13)))
-        emit(sparks, j < 5 ? 0xffae37 : 0xff440d, 5.4 - j * 0.25)
+        const f = 1 - j / 21
+        const angle = j * 2.41 + detour
+        pose.quaternion.copy(camera.quaternion)
+        pose.rotateZ(heading + 0.25 * sin(angle))
+        pose.scale.set(radius * (1.3 + 2.5 * f) * (0.95 + 0.32 * cos(angle)), radius * (2 + 2.9 * f), 1)
+        emit(sparks, j < 5 ? 0xff7416 : 0xff4607, 1.18 * f * f)
+        const offset = radius * (1.4 * sin(angle) + 0.35 * cos(j * 13))
+        pose.position.y += offset
+        pose.scale.set((0.07 + 0.035 * cos(angle)) * radius, (0.33 + 0.16 * sin(j * 11)) * radius, 1)
+        emit(sparks, 0xffaa37, 4 * f)
+        pose.position.y -= offset
+        if (j > 5 && j % 2 === 0) {
+          pose.scale.setScalar(radius * (4.1 + 0.1 * j))
+          emit(dust, 0x483b36, 0.87)
+        }
       }
     }
     if (age < 0 || age > 4.4) return
@@ -169,9 +345,11 @@ export function breachEffects(group, track, material, map, software) {
       const size = 0.04 + 0.27 * ((j % 11) / 10) ** 2
       pose.scale.set(size, size * 1.56, size * 0.81)
       emit(rocks, j % 3 ? 0x887160 : 0xf3d7a2, 1)
-      pose.scale.set(0.063, size * 1.6, 0.1)
+      pose.quaternion.copy(camera.quaternion)
+      pose.rotateZ(a + t * 5)
+      pose.scale.set(0.09 + 0.045 * sin(a * 7), size * 2.4, 1)
       pose.position.y += t * 4
-      if (t < 1) emit(sparks, 0xff7821, 6 * (1 - t))
+      if (t < 1) emit(sparks, 0xff7821, 3.4 * (1 - t))
     }
     for (let j = 0; j < (software ? 15 : 33); j++) {
       const t = age - (j % 9) * 0.052
