@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { harbourShow } from '../client/harbour-show.js'
+import { steelCascade } from '../client/nami-steel.js'
 import { cues, cueClock } from '../client/course-cues.js'
 import { wetReflections } from '../client/wet-reflections.js'
 import { chaseCamera } from '../client/chase-camera.js'
@@ -190,6 +191,32 @@ test('Foundry light starts at the overhead plant and descends to the sloped road
   assert.ok(start > 36 && source > 38)
   assert.ok(ground > 22 && ground < 25)
   assert.ok(embers > 23 && embers < 30)
+})
+
+test('skipping steel stays on the wet shoulders of the downhill turn', () => {
+  const track = TRACKS.nami
+  for (const lite of [false, true]) {
+    let left = 0, right = 0
+    function contact(_, x, y, z) {
+      // Project the moving glint back onto the centre spline. Use the
+      // road height there, independent of the flight's tangent plane.
+      let station = 2376
+      for (let i = 0; i < 4; i++) {
+        const p = track.sample(station)
+        station += (x - p.x) * Math.sin(p.heading) - (z - p.z) * Math.cos(p.heading)
+      }
+      const p = track.sample(station)
+      const d = (x - p.x) * Math.cos(p.heading) + (z - p.z) * Math.sin(p.heading)
+      assert.ok(Math.abs(d) > 4 && Math.abs(d) < 8.6)
+      assert.ok(y > p.y && y < p.y + 0.065)
+      if (d < 0) left++
+      else right++
+    }
+    const quiet = () => {}
+    const draw = steelCascade(track, lite, quiet, quiet, quiet, contact)
+    for (let i = 0; i < 100; i++) draw(i / 25, lite)
+    assert.ok(left > 500 && right > 500)
+  }
 })
 
 test('at 85 m/s both fans of the Hibana salute remain visible at phone detail', () => {

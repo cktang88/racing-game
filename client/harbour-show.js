@@ -2,7 +2,7 @@ import * as T from 'three'
 import { seeded, tau } from './nami-batch.js'
 import { harbourShells } from './nami-shells.js'
 import { bridgeSalute } from './nami-salute.js'
-import { taps } from './nami-steel.js'
+import { steelCascade } from './nami-steel.js'
 import { uploadPrefix } from './wet-buffer.js'
 
 // A soft incandescent core that scales from a pinprick to the illuminated
@@ -220,54 +220,17 @@ export function harbourShow(group, track, software) {
     }
   }
 
-  // The three spouts under the elevated blast mains.
-  const showers = Array.from({ length: software ? 240 : 600 }, (_, i) => {
-    const tap = taps[i % taps.length]
-    const vx = (rand() - 0.5) * 13,
-      vy = -7 - rand() * 8.3,
-      vz = (rand() - 0.5) * 6
-    const start = tap.start + rand() * 1.55
-    // Solve the intersection with the sloping road at s=2376.
-    const fall = 24.71 + 0.152 * (tap.z - 526.13) - 0.052 * (tap.x - 189)
-    const d = vy - 0.152 * vz + 0.052 * vx
-    const impact = (d + Math.sqrt(d * d + 20 * (tap.y - fall))) / 10
-    return { tap, vx, vy, vz, start, impact, heat: rand() }
-  })
-  function foundry(age) {
-    for (let i = 0; i < (lite ? 240 : 600); i++) {
-      const s = showers[i],
-        t = age - s.start
-      if (t < 0 || t > s.impact + 0.46) continue
-      const bounce = Math.max(0, t - s.impact)
-      const x = s.tap.x + s.vx * t,
-        z = s.tap.z + s.vz * t
-      const y = bounce
-        ? 24.81 + 0.152 * (z - 526.13) - 0.052 * (x - 189) + bounce * (2.3 - 5 * bounce)
-        : s.tap.y + t * (s.vy - 5 * t)
-      const f = (0.45 + s.heat) * (1 - bounce / 0.46)
-      const vy = bounce ? 2.3 - 10 * bounce : s.vy - 10 * t
-      const width = 0.09 + s.heat * 0.1
-      streak(x, y, z, s.vx * 0.085, vy * 0.085, s.vz * 0.085, width, 6 * f, 1.95 * f, 0.22 * f)
-      if (bounce && !lite) {
-        axis.set(0.944, 0, 0.326).multiplyScalar(0.69)
-        dir.set(-0.326, 0.161, 0.944).multiplyScalar(2.4)
-        mat.makeBasis(axis, dir, back).setPosition(x, 24.77 + 0.152 * (z - 526.13) - 0.052 * (x - 189), z)
-        mesh.setMatrixAt(mesh.count, mat)
-        mesh.setColorAt(mesh.count++, colour.setRGB(f * 0.82, f * 0.19, f * 0.034))
-      }
-      glow(x, y, z, width * 4, 0.55 * f, 0.11 * f, 0.016 * f)
-    }
-    for (const { x, y, z, start } of taps) {
-      const t = age - start
-      if (t < 0 || t > 1.75) continue
-      const f = Math.min(1, (1.75 - t) * 5) * (1 + Math.sin(t * 64) * 0.2)
-      spill(x, y, z, 1, 0.31, 0.054, 5.5, f * Math.min(2.7, 18 * t))
-      glow(x, y - 0.06, z, 1.42, 9 * f, 5 * f, 2.2 * f)
-      glow(x, y - 0.46, z, 4.4, 1.77 * f, 0.41 * f, 0.047 * f)
-      glow(x, y - 0.24, z + 1.36, 11.6, 0.41 * f, 0.089 * f, 0.009 * f)
-    }
+  // Keep the reflected embers on the local road tangent, including the
+  // steeper slope at the inner edge of the turn.
+  function glint(p, x, y, z, f) {
+    if ((eye.x - x) * back.x + (eye.y - y) * back.y + (eye.z - z) * back.z < 2) return
+    axis.set(p.c, 0, p.s).multiplyScalar(0.39 + 0.29 * p.heat)
+    dir.set(p.s, p.grade, -p.c).multiplyScalar(1.17 + p.heat)
+    mat.makeBasis(axis, dir, back).setPosition(x, y, z)
+    mesh.setMatrixAt(mesh.count, mat)
+    mesh.setColorAt(mesh.count++, colour.setRGB(1.21 * f, 0.26 * f, 0.035 * f))
   }
-
+  const foundry = steelCascade(track, software, glow, streak, spill, glint)
   const volleys = new Map()
   const salute = bridgeSalute(track, glow, streak, spill)
   return (kind, station, side, age, camera, scale) => {
@@ -279,7 +242,7 @@ export function harbourShow(group, track, software) {
     up.setFromMatrixColumn(camera.matrixWorld, 1)
     back.setFromMatrixColumn(camera.matrixWorld, 2)
     eye.setFromMatrixPosition(camera.matrixWorld)
-    if (kind === 'foundry') foundry(age)
+    if (kind === 'foundry') foundry(age, lite)
     if (kind === 'salute') salute(age, lite)
     if (kind === 'shells') {
       if (!volleys.has(station)) volleys.set(station, harbourShells(track, station, side, stars))
