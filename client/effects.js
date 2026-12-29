@@ -135,7 +135,9 @@ export function tireEffects(scene) {
         flashes.emit(point, speed, i % 2 ? '#ff8636' : '#fff2c4', 0.35 + Math.random() * 0.5, 0.45)
       }
     }
-    const loose = c.muddy || onGravel(trackFor(c.track), c.s, c.route)
+    const road = trackFor(c.track)
+    const loose = c.muddy || onGravel(road, c.s, c.route) ||
+      (road.id === 'delta' && (road.local(c.s) < 316 || road.local(c.s) >= 6010))
     if (c.air || c.v < 9 || c.lift > 0 || !(loose || c.drifting || c.braking || c.crash)) return
     const tyres = rearRubber(c.chassis)
     const charge =

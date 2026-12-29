@@ -158,6 +158,8 @@ function binder(wet, surface, deck) {
 // tangent-space relief. Worn steel and ochre pavers reflect the same sky
 // as the wet lanes. The original tyre atlas spans every transition.
 const materials = {
+  basalt: [4, [1.13, 1.12, 1.14], 0.95, 0, 0.86],
+  arena: [5, [0.855, 0.468, 0.22], 0.99, 0, 0.91],
   slab: [7, [1.16, 1.34, 1.52], 0.73, 0.025, 0.86],
   piazza: [5, [1.85, 1.53, 1.24], 0.77, 0.025, 0.8],
   quayside: [6, [0.72, 0.85, 1.06], 0.75, 0.028, 1.34],
@@ -171,10 +173,12 @@ const materials = {
 }
 export function paving(track, light, loader) {
   const wet = track.id === 'nami'
-  const ash = pavement(track, light, loader)
+  // Rome has no bitumen or lane paint. Avoid building the 1536² overlay.
+  const ash = track.id === 'delta' ? {} : pavement(track, light, loader)
   const table = new Map([['asphalt', ash]])
   return function material(name, gravel = false) {
     const key = gravel ? 'haul' : name
+    if (track.id === 'delta' && name === 'asphalt') return material('basalt')
     if (table.has(key)) return table.get(key)
     const [repeat, albedo, roughness, metalness, relief] = materials[name]
     function tile(part) {
@@ -211,6 +215,7 @@ export function paving(track, light, loader) {
     if (courseKit(track.id) === 'caldera' && name === 'slab') mat.color.multiply(new T.Color(1.4, 1.41, 1.38))
     mat.userData.deck = name
     roadWear(mat, track, loader, ash.wearMap)
+    if (!ash.wearMap) ash.wearMap = mat.wearMap
     table.set(key, mat)
     return mat
   }

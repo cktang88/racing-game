@@ -511,7 +511,7 @@ export function* monuments(b, track, software) {
 }
 
 export function romanSand(group) {
-  const map = courseTextures(group).load('/road/sand-diffuse.webp')
+  const map = courseTextures(group).load('/road/sections/arena-diff.webp')
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4

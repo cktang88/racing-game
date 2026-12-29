@@ -38,7 +38,8 @@ for (const track of Object.values(TRACKS)) {
             const phase = uv.getY(vertex) - (s / track.length) * Math.round(track.length / 18)
             assert.ok(Math.abs(phase - Math.round(phase)) < 0.00001)
           }
-          assert.ok(Math.abs(distance - s) < 0.0002)
+          // Float32 UV rounding covers up to half an ULP over this atlas length.
+          assert.ok(Math.abs(distance - s) <= atlas.length * 2 ** -25 + 1e-10)
           const p = track.sample(s, (lateral - 0.5) * 18, route)
           assert.ok(Math.hypot(position.getX(vertex) - p.x, position.getZ(vertex) - p.z) < 0.0001)
         }

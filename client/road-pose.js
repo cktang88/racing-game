@@ -70,7 +70,7 @@ export function alignToRoad(model, c, p, track, dt = 1 / 60) {
     for (const feature of track.ramps) {
       const d = JUMP.run - track.gap(feature.s - c.s)
       if (d < -(c.air ? 4.8 : 2.5) || d > JUMP.run + 10) continue
-      const edge = Math.abs(feature.x - c.x) - JUMP.half
+      const edge = Math.abs(feature.x - c.x) - (feature.width ?? JUMP.half)
       // On a shallow side approach the inner front tyre can touch the
       // first plate before the chassis reaches its driveable strip.
       const straddle = !c.air && !ramp
@@ -126,6 +126,10 @@ export function alignToRoad(model, c, p, track, dt = 1 / 60) {
     const limit = (c.vy > 0 ? 3.25 : 4.4) * dt
     pitch = data.roadPitch + MathUtils.clamp(pitch - data.roadPitch, data.tilt - limit, data.tilt + limit)
   }
+  // The trike wheel can swing outside the lip before its spring
+  // unloads. Reserve 17 mm through the first wheelbase of flight.
+  if (c.chassis === 'trike' && (ramp || (c.air && !c.hopFlight && c.vy > 0)))
+    data.clearance += 0.017 * MathUtils.smoothstep(c.lift, 1.42, 1.66) * (1 - MathUtils.smoothstep(c.lift, JUMP.height + 0.42, JUMP.height + 0.95))
   data.flight = c.air
   data.station = c.s
   data.tilt = pitch - data.roadPitch

@@ -112,6 +112,16 @@ export function* buildDeckSteps(track, strip, light, loader) {
         seal(skirt, 0.105, 0.17)
       }
     }
+    // The leap spans a deep break in the arcade. Slatted timber at
+    // grade catches a crawl or a mistimed hop without trapping a car.
+    if (section.id === 'catch' && !route) {
+      for (let i = 0; i < 16; i++) {
+        const a = start + i
+        strip(pavement('pier'), -9, 9, 0, 0, a, a + 0.78, 1, 0.39, 0, true)
+      }
+      for (const x of [-8, -4, 0, 4, 8]) mesh(skirt, x - 0.22, x + 0.22, -0.13, -0.13)
+      continue
+    }
     markings(section)
     mesh(pavement(section.surface, section.id === 'haul'), edge(-1), edge(1), 0, 0, 18, 1.2, true)
     if (!lido) mesh(inside, edge(-1, 0.53), edge(1, 0.53), depth, depth, 1, 2.4)

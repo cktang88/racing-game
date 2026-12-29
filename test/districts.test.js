@@ -64,7 +64,7 @@ for (const track of Object.values(TRACKS)) {
       strip(m, edge(-1), edge(1), 0, 0, start, end, 1, 1.2, route, true)
     }
     flush()
-    assert.equal(group.children.length, tilesFor(track.id).length + 1)
+    assert.equal(group.children.length, new Set(splitStreets(track, roadSections(track)).map(section => section.surface)).size)
     for (const { geometry: g } of group.children) {
       assert.equal(g.attributes.wearUV.count, g.attributes.position.count)
       for (const a of Object.values(g.attributes)) assert.ok(a.array.every(Number.isFinite))

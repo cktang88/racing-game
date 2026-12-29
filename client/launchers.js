@@ -137,7 +137,7 @@ function chaseTexture() {
 // World-space positions follow the underlying bend. Local distance runs
 // from the foot of a ramp to its lip, or between the two detection edges.
 export function mechanism(track, feature, jump) {
-  const width = jump ? JUMP.half : PAD.half
+  const width = jump ? (feature.width ?? JUMP.half) : PAD.half
   const length = jump ? JUMP.run : PAD.span * 2
   const start = feature.s - (jump ? JUMP.run : PAD.span)
   const rise = jump ? JUMP.height : 0

@@ -242,7 +242,7 @@ export function chaseCamera(camera, focus) {
       for (const ramp of track.ramps) {
         const entry = track.gap(ramp.s - c.s) - JUMP.run
         if (entry > 10 || entry < -5) continue
-        const edge = abs(ramp.x - c.x) - JUMP.half
+        const edge = abs(ramp.x - c.x) - (ramp.width ?? JUMP.half)
         const approaching = (1 - smoothstep(entry, 0, 10)) * smoothstep(entry, -5, -1)
         target = max(target, 0.041 * drive * approaching * (1 - smoothstep(edge, 0.08, 1.52)))
       }

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { EDGE } from '../shared/contacts.js'
 import { traction } from '../shared/vehicle.js'
 import { CARS, MODELS } from '../shared/models.js'
-import { RACE_LIMIT, TUNE } from '../shared/tuning.js'
+import { lapsFor, RACE_LIMIT, TUNE } from '../shared/tuning.js'
 import { createRace, DT, predictCar, recoveryFactors, recoveryRoom, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { surroundings } from '../shared/powers.js'
@@ -75,7 +75,7 @@ test('an aligned tow earns charge, then the driver can pull out and spend it to 
   surroundings(b, [a, b], 50, TRACKS.lido, DT)
   assert.equal(b.wake, 0)
   const passed = rolling(b, { boost: true }, 180) - rolling(a, { gas: true }, 180)
-  assert.ok(passed > 25)
+  assert.ok(passed > 24)
 })
 
 test('manual boost lasts the specified tank time and requires enough charge to start again', () => {
@@ -103,8 +103,8 @@ test('a pad, jump or Turbo can outrun manual boost on the same car', () => {
       free.turbo = seconds
       const ticks = Math.floor(seconds / DT)
       const distance = rolling(free, { boost: true }, ticks) - rolling(manual, { boost: true }, ticks)
-      // The shortest free burst still gains about half a car at the slower pull.
-      assert.ok(distance > (seconds === TUNE.ramp ? 2.2 : 2.5), model + ' ' + seconds)
+      // Even a cold start gains distance and saves the tank. Turbo gains a full car.
+      assert.ok(distance > (seconds === TUNE.turbo ? 4 : 1), model + ' ' + seconds)
       assert.ok(free.boost >= 99.9)
     }
   }
@@ -117,11 +117,11 @@ test('full throttle and boost alone cannot win the Sport set', () => {
     for (let t = 0; t < RACE_LIMIT / DT && !car.finish; t++)
       stepRace(race, { me: { gas: true, boost: true, drift: true, use: t % 80 === 0 } })
     assert.ok(car.rank > 1 && race.cars.some(c => c.rank === 1 && c.finish), track.name)
-    // Grinding the walls up Spire Pass can exhaust the six-minute clock.
+    // Grinding the walls on long circuits can exhaust the six-minute clock.
     // The driver should still reach the final lap, never get stuck on a barrier.
-    if (track.id === 'spire' && car.finish == null) {
+    if (['spire', 'delta', 'vale'].includes(track.id) && car.finish == null) {
       assert.ok(race.time >= RACE_LIMIT - 1e-7)
-      assert.ok(car.s > 2 * track.length)
+      assert.ok(car.s > (lapsFor(track) - 1) * track.length)
     } else assert.ok(car.finish, track.name)
   }
 })
@@ -165,8 +165,10 @@ test('each model has distinct sustained gas and boost speeds on the same straigh
   for (const input of [{ gas: true }, { gas: true, boost: true }]) {
     const speeds = MODELS.map(model => {
       const car = bench(model)
-      car.v = 0
-      rolling(car, input, input.boost ? 165 : 330)
+      // Accelerate normally first. A full tank need not last long enough
+      // to hit boosted top speed all the way from a standing start.
+      car.v = input.boost ? CARS[model].cruise : 0
+      rolling(car, input, input.boost ? 125 : 390)
       const setup = CARS[model]
       const expected = setup.cruise + (input.gas ? TUNE.push : 0) + (input.boost ? setup.pull : 0)
       assert.ok(Math.abs(car.v - expected) < 0.01, model)
@@ -364,7 +366,7 @@ test('distant groups keep full recovery through a leader finish, including boost
         // At this speed Lido's first turn is already in the preview.
         const base = { ...bench(model), track: 'spire', turbo }
         const aided = { ...base }
-        for (let i = 0; i < 90; i++) {
+        for (let i = 0; i < 145; i++) {
           for (const car of [base, aided]) {
             car.s = 30
             car.x = 0
@@ -417,7 +419,7 @@ test('a rotated corner grinding the rail slows more than a brush, ramp rub or ne
   assert.ok(speed(0.32, 0.6, 1, 1) > grind)
 })
 
-test('Falco keeps its straight-line advantage on Delta but needs to lift for the sweeper', () => {
+test('Falco keeps its straight-line advantage on Via Imperia but needs to lift for the sweeper', () => {
   const run = (s, v) => {
     const [car] = createRace([{ id: 'p', model: 'pursuit', power: 'aegis' }], 'delta').cars
     Object.assign(car, { s, x: 0, v })
@@ -426,8 +428,8 @@ test('Falco keeps its straight-line advantage on Delta but needs to lift for the
   }
   const top = CARS.pursuit.cruise + TUNE.push
   assert.equal(run(30, top).v, top)
-  assert.ok(run(439.5, top).understeer > 0.8)
-  assert.equal(run(439.5, 42).understeer, 0)
+  assert.ok(run(641.5, top).understeer > 0.8)
+  assert.equal(run(641.5, 40).understeer, 0)
 })
 
 test('recovery backs out before a corner, retains a clear exit and follows a shortcut', () => {

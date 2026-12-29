@@ -37,9 +37,9 @@ test('Caldera second lap at 942 m catches a raised edge without lifting 1.566 m 
   )
 })
 
-test('both flanks of every ramp deflect a strike, including a shove from another driver', () => {
+test('both exposed flanks of each narrow ramp deflect a strike, including a shove from another driver', () => {
   for (const track of Object.values(TRACKS))
-    for (const ramp of track.ramps)
+    for (const ramp of track.ramps.filter(r => !r.width))
       for (const dir of [-1, 1]) {
         for (const shove of [0, 0.383]) {
           const car = carAt(track, {
@@ -68,7 +68,7 @@ test('both flanks of every ramp deflect a strike, including a shove from another
 
 test('a clipped launch carries the deck velocity, falls under gravity and pays no Skyhook bonus', () => {
   for (const track of Object.values(TRACKS))
-    for (const ramp of track.ramps) {
+    for (const ramp of track.ramps.filter(r => !r.width)) {
       const car = carAt(track, {
         s: ramp.s - 5,
         x: ramp.x + JUMP.half - 0.07,
@@ -150,7 +150,7 @@ test('a car that lands just beyond the lip stays on its line', () => {
 
 test('painted approach keeps a clean line, mirrors edge corrections and ignores a hop', () => {
   for (const track of Object.values(TRACKS))
-    for (const ramp of track.ramps)
+    for (const ramp of track.ramps.filter(r => !r.width))
       for (const dir of [-1, 1])
         for (const hz of [30, 60, 120]) {
           function step(offset, sideways = 0, airborne = false) {
@@ -201,7 +201,7 @@ test('steering out to overtake on the first Lido corner overrides inward momentu
 
 test('the low side strip absorbs a glancing return toward the deck', () => {
   for (const track of Object.values(TRACKS))
-    for (const ramp of track.ramps) {
+    for (const ramp of track.ramps.filter(r => !r.width)) {
       for (const speed of [4, 9]) {
         const car = carAt(track, {
           s: ramp.s - 4,
@@ -221,4 +221,25 @@ test('the low side strip absorbs a glancing return toward the deck', () => {
         assert.ok(!car.lift && !car.air)
       }
     }
+})
+
+test('the full aqueduct lip launches both outside lanes over the missing masonry', () => {
+  const t = TRACKS.delta
+  const [start, end] = t.chasm
+  const ramp = t.ramps.find(r => r.s === start)
+  assert.ok(ramp.width > 8)
+  for (const x of [-7.4, 0, 7.4]) {
+    const c = carAt(t, { x, s: start - 14, v: 50 })
+    let peak = 0
+    for (let i = 0; i < 110; i++) {
+      const previous = c.s
+      c.s += c.v * DT
+      stepHeight(c, previous, x, DT, t)
+      peak = Math.max(peak, c.lift)
+      if (c.s >= start && c.s < end) assert.ok(c.air > 0 && c.rampFlight && c.lift > 1.6)
+    }
+    assert.ok(peak > 5.5)
+    assert.equal(c.air, 0)
+    assert.equal(c.lift, 0)
+  }
 })

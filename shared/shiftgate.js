@@ -57,7 +57,7 @@ function clearSpot(race, c, other, track) {
   if (!route) {
     for (const p of track.ramps) {
       const z = track.gap(p.s - s)
-      if (z > -4 && z < JUMP.run + 14 && Math.abs(p.x - x) < JUMP.half + 1.6) return false
+      if (z > -4 && z < JUMP.run + 14 && Math.abs(p.x - x) < (p.width ?? JUMP.half) + 1.6) return false
     }
     for (const p of track.dirt) {
       if (Math.abs(track.gap(p.s - s)) < LOOSE.span + 4 && Math.abs(p.x - x) < LOOSE.half + 0.6) return false

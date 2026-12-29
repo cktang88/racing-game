@@ -13,7 +13,7 @@ const deck = distance => Math.min(JUMP.height, Math.max(0, JUMP.run - distance) 
 // that the end of the guide cannot steer a late correction back out.
 function approach(car, ramp, remaining, dt) {
   const offset = car.x - ramp.x
-  const edge = Math.abs(offset) - JUMP.half
+  const edge = Math.abs(offset) - (ramp.width ?? JUMP.half)
   if (edge < -0.25 || edge > 2.05) return
   const side = Math.sign(offset)
   const outward = side * car.vx
@@ -36,7 +36,7 @@ function glance(car, ramp, offset, distance, dt, notify) {
   const side = Math.sign(offset) || 1
   const reach = Math.max(0, Math.min(1, (JUMP.run - distance + JUMP.guide) / (JUMP.guide - 1.1)))
   const width = 1.16 + 1.52 * Math.abs(Math.sin(car.yaw || 0))
-  const penetration = JUMP.half + reach * width - side * (car.x - ramp.x)
+  const penetration = (ramp.width ?? JUMP.half) + reach * width - side * (car.x - ramp.x)
   if (penetration <= 0) return
   if (distance >= JUMP.run - 1.3) {
     car.x += side * Math.min(penetration, Math.min(12.8, car.v * 0.217) * dt)
@@ -95,7 +95,7 @@ export function stepHeight(car, previous, previousX, dt, track, notify) {
       if (flying && car.lift > height) {
         // Deflect the tyre on the outer lip only while descending, once
         // within the height of the 17 cm raised rub strip.
-        const edge = Math.abs(car.x - ramp.x) - JUMP.half
+        const edge = Math.abs(car.x - ramp.x) - (ramp.width ?? JUMP.half)
         if (edge > 0 && remaining > 0 && !car.rampFlight && car.vy < 0 && car.lift - height < 0.19) {
           car.x += Math.sign(car.x - ramp.x) * Math.min(Math.max(0, 1.18 - edge), 10 * dt)
         }
@@ -110,17 +110,17 @@ export function stepHeight(car, previous, previousX, dt, track, notify) {
       if (flying && crossing && oldHeight + (oldSpeed - gravity * t * 0.5) * t > height) break
 
       const offset = previousX - ramp.x
-      const inside = Math.abs(offset + (car.x - previousX) * fraction) <= JUMP.half
+      const inside = Math.abs(offset + (car.x - previousX) * fraction) <= (ramp.width ?? JUMP.half)
       // Test the previous position too. A side impact can push a driver
       // almost 40 cm over the boundary between successive contact solves.
-      const missed = !oldHeight && deck(before) > 0.17 && Math.abs(offset) > JUMP.half - 0.55
+      const missed = !oldHeight && deck(before) > 0.17 && Math.abs(offset) > (ramp.width ?? JUMP.half) - 0.55
       // A car sliding off carries its upward speed. Do not mistake
       // that tangential flight for a second approach from above.
       const fromAbove =
         flying && oldHeight >= deck(before) - 0.001 && (oldSpeed <= 0 || car.hopFlight || before >= JUMP.run)
       const supported = flying ? fromAbove : !missed
       if (!(inside && supported && before > 0)) {
-        const behindLip = before <= 0 && Math.abs(offset) < JUMP.half
+        const behindLip = before <= 0 && Math.abs(offset) < (ramp.width ?? JUMP.half)
         if ((flying || !oldHeight) && !behindLip) glance(car, ramp, offset, remaining, dt, notify)
         else if (!flying && oldHeight && before > 0 && oldHeight >= deck(before) - 0.035) {
           // Preserve velocity along the deck including the shorter line
@@ -138,7 +138,9 @@ export function stepHeight(car, previous, previousX, dt, track, notify) {
       car.lift = height
       car.tilt = Math.atan(slope)
       if (remaining > 0) return
-      car.vy = Math.max(7.2, Math.min(10.5, car.v * slope))
+      // The high aqueduct has a sprung lip and a lower, slatted catch deck.
+      // Its launch spans the whole road. Keep stopped drivers in control.
+      car.vy = ramp.width ? Math.min(15, 10 + car.v * 0.07) : Math.max(7.2, Math.min(10.5, car.v * slope))
       car.air = (car.vy + Math.sqrt(car.vy ** 2 + 2 * gravity * car.lift)) / gravity
       burst(car, TUNE.ramp)
       car.boosting = true

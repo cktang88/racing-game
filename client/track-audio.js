@@ -85,10 +85,11 @@ export function passSound(p, track, t, car, ear) {
     pitch = 0.68 + 0.44 * throttle
     radius = 38
     reach = 112
-  } else if (track.id === 'vale') {
-    const station = track.local(car.s) < 3200 ? 2580 : 3870
+  } else if (track.id === 'vale' || track.id === 'delta') {
+    const [first, second] = track.id === 'vale' ? [2580, 3898] : [2070, 4970]
+    const station = track.local(car.s) < (first + second) / 2 ? first : second
     if (abs(track.gap(car.s - station)) > 86) return false
-    const cart = track.sample(station, station === 2580 ? 4 : -4)
+    const cart = track.sample(station, station === first ? 4 : -4)
     p.x = cart.x
     p.y = cart.y + 1
     p.z = cart.z
@@ -97,26 +98,18 @@ export function passSound(p, track, t, car, ear) {
     reach = 83
     gain = 0.42 + 0.08 * sin(13 * t)
     pitch = 0.71
-  } else if (track.id === 'spire' || track.id === 'delta') {
-    // Wind in the tower stays and the slow three-bladed turbine pulse.
-    const alpine = track.id === 'spire'
-    if (alpine) {
-      const station = car.s && track.local(car.s) > 2100 ? 2198 : 2000
-      if (abs(track.gap(car.s - station)) > 118) return false
-      const anchor = track.sample(station, 11.6)
-      p.x = anchor.x
-      p.y = anchor.y + 14
-      p.z = anchor.z
-    } else {
-      p.x = 558
-      p.y = 118
-      p.z = 253
-    }
+  } else if (track.id === 'spire') {
+    const station = track.local(car.s) > 2100 ? 2198 : 2000
+    if (abs(track.gap(car.s - station)) > 118) return false
+    const anchor = track.sample(station, 11.6)
+    p.x = anchor.x
+    p.y = anchor.y + 14
+    p.z = anchor.z
     p.vx = p.vy = p.vz = 0
-    radius = alpine ? 43 : 78
-    reach = alpine ? 118 : 180
-    gain = alpine ? 0.32 + 0.04 * sin(t) : 0.41 + 0.17 * cos(t * 2.82)
-    pitch = alpine ? 0.69 : 0.6
+    radius = 43
+    reach = 118
+    gain = 0.32 + 0.04 * sin(t)
+    pitch = 0.69
   } else return false
 
   const d = range(p, ear, lift)

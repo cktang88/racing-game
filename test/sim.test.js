@@ -37,7 +37,7 @@ test('manual throttle, bounded steering, braking and prediction use the same phy
   // independent set of props, as the client does on a snapshot.
   const context = { obstacles: structuredClone(race.obstacles), removed: 0 }
   for (let i = 0; i < 240; i++) {
-    const input = { gas: true, steer: i > 120 ? 10 : 0 }
+    const input = { gas: true, steer: i > 120 && i < 180 ? 10 : 0 }
     stepRace(race, { p0: input })
     predictCar(copy, input, DT, context)
     for (const key of ['x', 's', 'v', 'vx', 'boost']) assert.equal(copy[key], car[key])

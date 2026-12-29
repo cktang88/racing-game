@@ -24,7 +24,7 @@ try {
       : (await readdir('public/' + id)).filter(f => f.endsWith('.webp')).map(f => '/' + id + '/' + f)
     if (id === 'caldera') paths.push('/caldera.webp', '/light/caldera-sky.webp')
     paths.push('/road/' + id + '-wear.webp', streetPaintPath(id))
-    if (id === 'lido') paths.push('/vale/limestone.webp', '/vale/limestone-normal.webp', '/road/vale-wear.webp', '/road/delta-wear.webp')
+    if (id === 'lido') paths.push(streetPaintPath('delta'), '/vale/limestone.webp', '/vale/limestone-normal.webp', '/road/vale-wear.webp', '/road/delta-wear.webp')
     if (id === 'caldera') paths.push('/spire/firs.webp', '/road/spire-wear.webp', '/spire/sunset.webp', '/light/spire-sky.webp')
     if (wet) paths.push('/road/arm.webp', '/road/diff.webp', '/road/nor_gl.webp')
     else
@@ -32,9 +32,9 @@ try {
         if (file.startsWith('aggregate') || file.startsWith(loose + '-')) paths.push('/road/' + file)
       }
     for (const component of ['diff', 'orm', 'normal']) paths.push(railPath(id, component))
-    for (const tile of tilesFor(id))
+    for (const tile of new Set([...tilesFor(id), ...(id === 'lido' ? tilesFor('delta') : [])]))
       for (const part of ['diff', 'orm', 'normal']) paths.push(scanPath(tile, part))
-    const maps = await page.evaluate(async paths => {
+    const maps = await page.evaluate(async ({ paths, id }) => {
       const maps = {}
       const tile = document.createElement('canvas')
       const ctx = tile.getContext('2d')
@@ -43,12 +43,12 @@ try {
         image.src = url
         await image.decode()
         const sky = /sky|sunset|^\/(caldera|nami)\.webp/.test(url)
-        const limit = sky
+        const limit = /basalt-|arena-|delta-paint/.test(url) ? 64 : sky
           ? 576
           : /villaggio|groves|firs|scrub|canopy/.test(url)
             ? 256
             : /-wear/.test(url)
-              ? 768
+              ? (id === 'lido' ? 720 : 768)
               : /-diffuse|east-quay/.test(url)
                 ? 160
                 : 96
@@ -60,7 +60,7 @@ try {
         maps[url] = tile.toDataURL('image/webp', 0.78).split(',')[1]
       }
       return maps
-    }, paths.sort())
+    }, { paths: paths.sort(), id })
     const text = JSON.stringify(maps) + '\n'
     console.log(id, paths.length, text.length)
     assert.ok(text.length < 300000)

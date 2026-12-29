@@ -48,7 +48,7 @@ test('chassis and paint are cosmetic on every model', () => {
 })
 
 test('measured launches from rest match the five garage sprint times', () => {
-  const times = { pack: [1.5, 1.05], pursuit: [3, 1.7], flow: [2.4, 1.45], estate: [2.1, 1.55], volt: [1.8, 1.3] }
+  const times = { pack: [1.5, 1.05], pursuit: [3, 1.55], flow: [2.4, 1.3], estate: [2.1, 1.4], volt: [1.8, 1.5] }
   for (const boost of [false, true]) {
     for (const model of MODELS) {
       const [car] = createRace([{ id: 'p', model, power: 'aegis' }], 'delta').cars

@@ -23,7 +23,7 @@ const props = {
     ['cone', 151, -6.7],
     ['cone', 156, -5.95],
     ['tire', 177, 7.45],
-    ['break', 366, -1.48, 1],
+    ['break', 330, -1.48, 1],
     ['barrel', 481, 6.2],
     ['barrel', 488, 6.85],
     ['tire', 621, 7.45],
@@ -120,9 +120,9 @@ const props = {
 // Retractable work gates. Local race time, including after a replay seek,
 // determines their position. Even fully extended one half stays open.
 const gates = {
-  vale: [[2580, 1, 7.8], [3870, -1, 6.8]],
+  vale: [[2580, 1, 7.8], [3898, -1, 7.8]],
   nami: [[2280, -1, 5.8]],
-  delta: [[2010, 1, 7.2], [4970, -1, 6.4]]
+  delta: [[2070, 1, 7.2], [4970, -1, 6.4]]
 }
 export function gateLane(p, time) {
   return p.side * (3.95 + 3.35 * Math.cos(2 * Math.PI * time / p.period))
@@ -141,7 +141,7 @@ export function makeObstacles(track) {
   })
   for (const [s, side, period] of gates[track.id] || []) {
     const [radius, height] = sizes.break
-    obstacles.push({ id: obstacles.length, type: 'break', s, x: side * 7.3, route: 0, radius, height: track.id === 'vale' ? 1.65 : height, wagon: track.id === 'vale', cooldown: 0, side, period })
+    obstacles.push({ id: obstacles.length, type: 'break', s, x: side * 7.3, route: 0, radius, height: track.id !== 'nami' ? 1.65 : height, wagon: track.id !== 'nami', cooldown: 0, side, period })
   }
   return obstacles
 }

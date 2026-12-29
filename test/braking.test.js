@@ -78,7 +78,7 @@ test('60 and 30 metre boards face the approach, remain outside the road and do n
   }
 })
 
-test('Delta warns a flat-out Falco before the first exposed sweeper and clears at entry speed', () => {
-  assert.equal(cue('delta', 410, 55, { model: 'pursuit' }), -2)
-  assert.equal(cue('delta', 410, 42, { model: 'pursuit' }), 0)
+test('Via Imperia warns a flat-out Falco before the first exposed sweeper and clears at entry speed', () => {
+  assert.equal(cue('delta', 358, 55, { model: 'pursuit' }), -2)
+  assert.equal(cue('delta', 358, 42, { model: 'pursuit' }), 0)
 })

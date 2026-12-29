@@ -20,7 +20,7 @@ test('all 53 simultaneous cooldowns survive JSON with every individual slot sele
   }
 })
 
-test('Delta Crown late pickups and obstacles stay independent of earlier ones in live and solo replays', () => {
+test('Via Imperia late pickups and obstacles stay independent of earlier ones in live and solo replays', () => {
   const race = createRace([{ id: 'one' }], 'delta')
   const solo = raceFilm(race)
   const multiplayer = raceFilm(race)

@@ -260,6 +260,7 @@ function chooseLane(race, track, car, driver, skill, aim, { front, lead }) {
       consider(p, ds, (wetRun ? 6 : driver === nova || driver === remi ? 2.25 : 3.88) + 0.68 * skill)
   }
   for (const p of track.ramps) {
+    if (p.width) continue
     const ds = gap(p.s - car.s)
     if (ds > 0 && ds < (driver === jett ? 82 : look))
       consider(p, ds, driver === jett ? 15 : (driver === sol || driver === kira ? 2.1 : 3.12) + 0.55 * skill)
@@ -360,7 +361,7 @@ function rampAhead(car, track) {
   const runUp = shortRun(track) ? 40 : 52
   return track.ramps.some(ramp => {
     const distance = track.gap(ramp.s - car.s)
-    return distance > 0 && distance < runUp && Math.abs(ramp.x - car.x) < 3.5
+    return distance > 0 && distance < runUp && Math.abs(ramp.x - car.x) < (ramp.width ?? 3.5)
   })
 }
 
@@ -375,14 +376,14 @@ function jettBoost(car, track, skill) {
   return (!car.drafting && car.wake > 0.5) || rampAhead(car, track)
 }
 
-// Delta's long acceleration zones magnify the difference between the
+// Via Imperia’s long acceleration zones magnify the difference between the
 // two Falco specialists and the rest of the roster. Fixed throttle targets
 // by pilot and tier, independent of player performance and running order.
 const deltaTrim = [
   [0.03, -0.06, 0.045, 0.025, -0.13, 0.03, 0.02, 0.03],
-  [0.016, -0.06, 0.045, 0.025, -0.13, 0.03, 0.014, 0.03],
-  [0, -0.03, 0.04, 0.015, -0.025, 0.025, -0.008, 0.02],
-  [0, -0.035, 0.04, 0.01, -0.03, 0.015, 0, 0.01]
+  [0.003, -0.06, 0.045, 0.025, -0.13, 0.03, -0.025, 0.03],
+  [-0.012, -0.03, 0.04, 0.015, -0.025, 0.025, -0.045, 0.02],
+  [-0.014, -0.035, 0.04, 0.01, -0.03, 0.015, -0.045, 0.01]
 ]
 
 export function rivalPace(difficulty, index, circuit) {

@@ -16,10 +16,10 @@ const streets = {
     [2710, 'ridge'], [3110, 'wash'], [3300, 'ridge'], [MINING_ROAD[0], 'haul'], [MINING_ROAD[1], 'ridge'], [4110, 'grid']
   ],
   delta: [
-    [0, 'grid'], [218, 'quay'], [542, 'cliff'], [810, 'regatta'], [1280, 'town'],
-    [1460, 'cliff'], [1790, 'cliff'], [2220, 'regatta'], [2460, 'quay'], [2700, 'cliff'],
-    [3010, 'regatta'], [3340, 'cliff'], [3860, 'regatta'], [4240, 'cliff'], [4500, 'quay'],
-    [4710, 'cliff'], [4920, 'quay'], [5220, 'regatta'], [5410, 'grid']
+    [0, 'circus'], [316, 'via'], [622, 'forum'], [958, 'via'], [1220, 'forum'],
+    [1710, 'via'], [1840, 'arcus'], [2305, 'catch'], [2321, 'via'], [2560, 'ripa'],
+    [2800, 'forum'], [3070, 'via'], [3500, 'ripa'], [3860, 'forum'], [4270, 'via'],
+    [4580, 'forum'], [4880, 'ripa'], [5120, 'via'], [5790, 'forum'], [6010, 'circus']
   ],
   lido: [
     [0, 'grid'],
@@ -79,12 +79,18 @@ const streets = {
 const branches = {
   vale: ['tide', 'pontoon', 'town'],
   spire: ['wash', 'highline', 'trestle'],
-  delta: ['cliff', 'pontoon', 'tide'],
+  delta: ['forum', 'via', 'catch'],
   lido: ['tide', 'pontoon', 'town'],
   caldera: ['mine', 'highline', 'trestle'],
   nami: ['containers', 'skyway', 'containers']
 }
 export const districts = {
+  circus: { surface: 'arena', rail: 0 },
+  via: { surface: 'basalt', rail: 1 },
+  forum: { surface: 'piazza', rail: 3 },
+  ripa: { surface: 'quayside', rail: 2 },
+  arcus: { surface: 'basalt', rail: 1 },
+  catch: { surface: 'pier', rail: 1 },
   grid: { surface: 'asphalt', rail: 0 },
   cliff: { surface: 'slab', rail: 1 },
   quay: { surface: 'quayside', rail: 2 },
@@ -137,6 +143,8 @@ export function splitStreets(track, sections) {
 // Tiled survey patches. Keep true scale on both the primary spline and
 // the shorter inner road. Three channels share exactly the same UVs.
 export const scans = {
+  arena: 'packed sand',
+  basalt: 'basoli',
   slab: 'cracked_concrete_02',
   piazza: 'patterned_cobblestone',
   quayside: 'cobblestone_pavement',

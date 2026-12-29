@@ -715,7 +715,7 @@ function pavilion(parent, track, station, side, index, materials) {
 const stands = {
   vale: [[36, 1], [4000, -1]],
   spire: [[37, -1], [3770, 1]],
-  delta: [[32, 1], [5300, -1]],
+  delta: [[3400, 1], [5520, -1]],
   lido: [
     [24.5, -1],
     [-32, -1]

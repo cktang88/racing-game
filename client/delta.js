@@ -94,11 +94,12 @@ function* campagna(b, track, software) {
       a = u - i,
       c = v - j
     const k = key(i, j)
+    // sheet emits the far row first. Its diagonal joins (0,1) to (1,0).
     return (
-      data[k] * (1 - max(a, c)) +
-      data[k + 1] * max(0, a - c) +
-      data[k + size + 1] * max(0, c - a) +
-      data[k + size + 2] * min(a, c)
+      data[k] * max(0, 1 - a - c) +
+      data[k + 1] * min(a, 1 - c) +
+      data[k + size + 1] * min(c, 1 - a) +
+      data[k + size + 2] * max(0, a + c - 1)
     )
   }
   for (let j = 0; j < size; j += 10) {
