@@ -35,8 +35,9 @@ for (const track of Object.values(TRACKS)) {
           assert.ok(Math.abs(uv.getX(vertex) - shifted) < 1e-6)
           if (i === 0 || i === n) {
             // Both approaches must meet the same dashes, aggregate and seams.
-            const phase = uv.getY(vertex) - (s / track.length) * Math.round(track.length / 18)
-            assert.ok(Math.abs(phase - Math.round(phase)) < 0.00001)
+            const phase = (s / track.length) * Math.round(track.length / 18)
+            const repeats = Math.round(uv.getY(vertex) - phase)
+            assert.equal(uv.getY(vertex), Math.fround(phase + repeats))
           }
           // Float32 UV rounding covers up to half an ULP over this atlas length.
           assert.ok(Math.abs(distance - s) <= atlas.length * 2 ** -25 + 1e-10)
