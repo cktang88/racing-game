@@ -1,3 +1,4 @@
+import { buttresses, understorey } from './redwood-floor.js'
 import * as T from 'three'
 import { batches, frame, randomSource, tau } from './lido-batch.js'
 import { courseTextures } from './textures.js'
@@ -98,18 +99,7 @@ function timberline(b, ground, tree, rng, software) {
     rows.push(row)
   }
   b.sheet(rows, 0xa0d5fb, 'bark')
-  // Exposed roots flare from the trunk, turn along the bank and burrow
-  // into the sampled soil. Avoid spanning steep drops into the ravine.
-  for (let i = 0; i < 6; i++) {
-    const f = frame([x, foot + 3, z], z + i * 1.048 + 0.2 * cos(i + x))
-    const turn = f(r * 1.49, 0)
-    const tip = f(r * (2.73 + 0.41 * sin(i + z)), 0, r * 0.39 * sin(x + i))
-    turn[1] = ground(turn[0], turn[2]) + 0.15 * r
-    tip[1] = ground(tip[0], tip[2]) - 0.36
-    if (Math.abs(tip[1] - foot - 3) > 2.2) continue
-    b.beam(f(0.81 * r, 1.72 * r), turn, 0.39 * r, 0.28 * r, 0xb8ced6, 5, 'bark')
-    b.beam(turn, tip, 0.29 * r, 0.08 * r, 0x95ab98, 5, 'bark')
-  }
+  buttresses(b, ground, x, z, r, software)
   // A redwood carries long lateral boughs, with sparse broken limbs
   // below the live crown. Each elevation occupies the last column of
   // the shared forest atlas. Its branch starts at the left midpoint.
@@ -463,6 +453,14 @@ export function* addLandmarkSteps(group, track, software) {
         opacity: 0.076,
         blending: T.AdditiveBlending
       }),
+      fern: new T.MeshStandardMaterial({
+        ...common,
+        map: map('spire/fern'),
+        color: new T.Color(1.54, 1.97, 1.63),
+        emissive: new T.Color(0x0f1e09),
+        alphaTest: 0.34,
+        roughness: 0.87
+      }),
       bark: new T.MeshStandardMaterial({
         ...common,
         map: map('spire/redwood'),
@@ -547,6 +545,7 @@ export function* addLandmarkSteps(group, track, software) {
     )
     ground.shadeRoots(p.x, p.z, 7)
   }
+  yield* understorey(b, track, soil, software)
   delete ground.shadeRoots
   delete soil.shadeRoots
   delete group.userData.spireSoil

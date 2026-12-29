@@ -17,3 +17,8 @@ Forest Leaves 04 by Rob Tuytel, Poly Haven, CC0 1.0
 https://polyhaven.com/a/forest_leaves_04
 The 1.5 m survey includes needle litter, leaves and fallen sticks.
 The diffuse and OpenGL normals are stored as 768 px WebP tiles.
+
+Spire Pass | fern.webp
+Fern 02 by Rob Tuytel (scanning) and Rico Cilliers (modeling), Poly Haven, CC0 1.0
+https://polyhaven.com/a/fern_02
+1K diffuse and alpha rendered as arched individual leaves.

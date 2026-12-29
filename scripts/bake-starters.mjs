@@ -33,7 +33,7 @@ try {
       for (const component of ['diff', 'orm', 'normal']) paths.push(railPath('vale', component))
     }
     if (id === 'caldera')
-      paths.push('/spire/firs.webp', '/spire/duff.webp', '/spire/duff-n.webp',
+      paths.push('/spire/firs.webp', '/spire/duff.webp', '/spire/duff-n.webp', '/spire/fern.webp',
         '/road/spire-wear.webp', '/spire/sunset.webp', '/light/spire-sky.webp')
     if (wet) paths.push('/road/arm.webp', '/road/diff.webp', '/road/nor_gl.webp')
     else
