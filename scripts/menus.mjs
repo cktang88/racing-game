@@ -83,10 +83,10 @@ try {
       ...car,
       color: i ? '#10111a' : car.color,
       rank: i + 1,
-      finish: 245.005 + i * 0.3,
+      finish: 197.005 + i * 0.3,
       bot: i > 1,
       stats: {
-        laps: [51 + i * 0.3, 49, 48.005, 49, 48],
+        laps: [51 + i * 0.3, 49, 48.005, 49],
         passes: 12,
         hits: 0,
         drifts: 14,

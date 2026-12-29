@@ -1,6 +1,6 @@
 # Turbolido
 
-**1–8 drivers · Five laps · 3–6 minutes · Three.js**
+**1–8 drivers · Four laps · Three.js**
 
 ![A shielded Falco S vaults two cars above the Tideway fork on Costa Lido](docs/racing/tideway.webp)
 
@@ -21,7 +21,7 @@ Open [localhost:3000](http://localhost:3000). For your first race, choose **Sing
 
 **Updating an older copy**
 
-Open Settings to see the eight-character build ID. A screen showing two laps predates the current five-lap races. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
+Open Settings to see the eight-character build ID. Each circuit runs for four laps. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
 
 For a private race, choose **Multiplayer → Create room** and share the five-character code with friends on the [same server](#race-with-friends). Choose **Edit car** to change your model, power, paint or parts without leaving the room. Changes sync as you edit. Select **Back to room** to return to the grid. Before starting, the host can switch **Bots** off beside the room code to race with just the invited players. The choice carries over to rematches. **Quick race** waits up to five seconds and fills open seats with bots.
 
@@ -151,7 +151,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm run test:rematch` | Miss both lobbies in three races, recover steering and music, verify only the unassisted win counts |
 | `npm run test:progress` | Interrupted finishes, concurrent records, garage edits and exporting a conflicting championship |
 | `npm run test:finish` | End-of-race camera and replay on the production build, a real socket reconnect and rematch |
-| `npm run test:replay` | Five-lap solo replay, touch and controller controls, four screen sizes and unchanged championship scoring |
+| `npm run test:replay` | Four-lap solo replay, touch and controller controls, four screen sizes and unchanged championship scoring |
 | `npm run test:webgpu` | Headless Chromium render checks with SwiftShader, including lighting tiers and a portrait resize |
 | `node scripts/rival-plans.mjs --full` | Try every power on every car over eight Tour rematches without steering |
 | `node docs/mixed-grid.mjs --summary` | Compare two driving styles with six bots. Set `GRID=8` for eight scripted drivers. |

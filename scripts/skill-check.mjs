@@ -1,4 +1,4 @@
-// node scripts/skill-check.mjs [seeds] [size] — paired five-lap private-room races.
+// node scripts/skill-check.mjs [seeds] [size] — paired four-lap private-room races.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRace, stepRace, MODELS, DT } from '../shared/sim.js'

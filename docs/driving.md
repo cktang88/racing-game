@@ -53,7 +53,7 @@ Each lap offers [eight rows of three pickups](pickup-review.md). Choose a Bolt, 
 
 The server sends your official time at the flag. You can leave the room after your finish without losing it. If a substitute has to drive your car during the race, the room keeps your position and the result reads **AI relay**. That heat cannot change your personal records. A connection drop during the countdown or after the line has no effect on a clean record.
 
-**Finish the round** — Race five laps in about 3–6 minutes. The countdown appears with 30 seconds to go. The race closes at six minutes. Unfinished drivers score zero championship points for the round.
+**Finish the round** — Race four laps on each circuit. The countdown appears with 30 seconds to go. The race closes at six minutes. Unfinished drivers score zero championship points for the round.
 
 ## Watch the pass
 

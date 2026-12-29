@@ -769,7 +769,7 @@ test(
   }
 )
 
-// Run explicitly so the normal suite needn't wait through an entire five-lap race.
+// Run explicitly so the normal suite needn't wait through an entire four-lap race.
 if (process.env.RACE_SOAK === '1') {
   test(
     'eight clients agree through delayed input, lost snapshots, two reconnects, a DNF and rematch',

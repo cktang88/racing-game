@@ -1,6 +1,6 @@
 // Metres, seconds and percentage points of boost. The simulation and
 // the driver's instruments share one source for all advertised rewards.
-export const LAPS = 5
+export const LAPS = 4
 export const RACE_LIMIT = 360
 export const TUNE = {
   turbo: 2.65,
