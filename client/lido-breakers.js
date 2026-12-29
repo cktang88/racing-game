@@ -239,7 +239,9 @@ export function lidoBreakers(group, track, software) {
   const { water, mist } = ripples()
   const body = swell(group, steps, water)
   const rng = randomSource(85923)
-  const seeds = Array.from({ length: software ? 260 : 656 }, () => [rng(), rng(), rng(), rng(), rng()])
+  const seeds = Array.from({ length: software ? 320 : 656 }, () => [rng(), rng(), rng(), rng(), rng()])
+  const veilStride = software ? 2 : 3
+  const veilCount = Math.ceil(seeds.length / veilStride)
   const pose = new T.Object3D(),
     tint = new T.Color()
   const up = new T.Vector3(0, 1, 0),
@@ -258,7 +260,7 @@ export function lidoBreakers(group, track, software) {
     'spindrift',
     new T.OctahedronGeometry(1),
     new T.MeshBasicMaterial(),
-    Math.ceil((seeds.length * 2) / 3)
+    seeds.length - veilCount
   )
   const veil = batch(
     'whitecaps',
@@ -269,11 +271,12 @@ export function lidoBreakers(group, track, software) {
       opacity: 0.55,
       depthWrite: false
     }),
-    Math.ceil(seeds.length / 3)
+    veilCount
   )
   veil.mesh.renderOrder = 2
   const batches = [spray, veil]
   const look = new T.Vector3(),
+    right = new T.Vector3(),
     toSite = new T.Vector3()
   return (kind, station, side, age, camera, scale) => {
     body.mesh.visible = false
@@ -287,12 +290,14 @@ export function lidoBreakers(group, track, software) {
     if (toSite.subVectors(site.p, camera.position).dot(camera.getWorldDirection(look)) < -40) return
     const stride = !software && scale < 0.8 ? 2 : 1
     body.draw(site.line, age, stride)
+    right.setFromMatrixColumn(camera.matrixWorld, 0)
+    veil.mesh.material.opacity = 0.55 * clamp((3 - age) * 0.76)
     for (let i = 0; i < seeds.length / stride; i++) {
       const [a, b, d, e, f] = seeds[i]
       const col = site.line[Math.round(a * steps)]
       if (col.height < 0.45) continue
       const { p, c, s, start } = col
-      const puff = i % 3 === 0
+      const puff = i % veilStride === 0
       // Each parcel leaves the moving crest once. Gravity turns the trail
       // down while drag limits its trip inland to the promenade.
       const launch = 0.145 + b * 1.5
@@ -310,15 +315,19 @@ export function lidoBreakers(group, track, software) {
       const vz = (d - 0.36) * 6.1
       const z = (f - 0.5) * 1.5 + vz * t
       pose.position.set(p.x + c * x + s * z, p.y + y, p.z + s * x - c * z)
+      const vx = -side * wind * 3.1 * drag
+      velocity.set(c * vx + s * vz, lift - 9.81 * t, s * vx - c * vz)
       const fade = min(1, t * 8, y * 1.4)
       if (puff) {
+        if (age >= 3 || t >= 2.3) continue
+        // The fan pulls into thin curtains aligned with the falling drops.
+        const fall = clamp(-velocity.y * 0.15)
+        const slope = Math.atan2(velocity.dot(right), max(0, -velocity.y))
         const radius = min(1.42 + 2.53 * f, (6.7 + side * x) * 1.6) * fade * clamp(2.3 - t)
         pose.quaternion.copy(camera.quaternion)
-        pose.rotateZ((windward ? 0.61 : -0.78) + t * 0.97 + e * 0.75)
-        pose.scale.set(radius * 0.78, radius * 1.07, 1)
+        pose.rotateZ(mix((windward ? 0.61 : -0.78) + t * 0.97 + e * 0.75, slope, fall))
+        pose.scale.set(radius * (0.79 - 0.58 * fall), radius * (1.07 + 0.32 * fall), 1)
       } else {
-        const vx = -side * wind * 3.1 * drag
-        velocity.set(c * vx + s * vz, lift - 9.81 * t, s * vx - c * vz)
         const length = velocity.length()
         pose.quaternion.setFromUnitVectors(up, velocity.normalize())
         const r = (0.034 + 0.064 * e) * fade
