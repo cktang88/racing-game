@@ -229,41 +229,60 @@ function lightStation(b, track, ground) {
   ring(-8, 17, 0xb2afa5, 8, 15, 'walls')
   ring(0, 15, 0xa5a589, 0.1, 0, 'walls')
   ring(-1, 4.6, 0x5b5649, 2.42, 4.6)
-  ring(1.42, 4.35, ivory, 23.6, 2.44, 'walls')
+  // Whitewash over irregular courses. Dirt and rust collect under
+  // the gallery brackets and at the foot of the tapered shaft.
+  const shaft = y => 4.35 - ((y - 1.42) * 1.91) / 16.8
+  const limewash = [1.42, 1.95, 2.75, 5, 8.5, 12, 15.1, 16.5, 17.3, 18.22].map(y =>
+    Array.from({ length: 49 }, (_, i) => {
+      const a = (tau * i) / 48
+      const damp = max(0, 1 - (y - 1.42) / 1.6)
+      const stain = max(0, 1 - (18.22 - y) / (2.1 + sin(7 * a)))
+      const light = 1 - 0.54 * damp - stain * (0.47 + 0.28 * cos(12 * a))
+      return [...polar(a, y, shaft(y)), i / 8, y / 4, light]
+    })
+  )
+  b.sheet(limewash, 0xf4f4ef, 'masonry')
   ring(1.42, 4.67, ivory, 0.38, 4.28)
-  for (let i = 0; i < 5; i++) {
-    const y = i * 4.43 + 3,
+  for (let i = 0; i < 4; i++) {
+    const y = i * 4.1 + 3.4,
       a = 0.22 + i * 1.93
-    const radius = 4.35 - (y - 1.42) * 0.081
+    const radius = shaft(y)
     const angle = yaw - a
     b.box(polar(a, y, radius), 1.13, 2.28, 0.43, 0x8d7970, angle)
     b.box(polar(a, y, radius + 0.22), 0.88, 1.93, 0.1, 0x355464, angle, 'glass')
     b.box(polar(a, y - 1.22, radius + 0.15), 1.37, 0.19, 0.59, ivory, angle)
     b.box(polar(a, y, radius + 0.29), 0.92, 0.09, 0.12, ivory, angle)
   }
-  ring(24.75, 2.6, iron, 1.5, 3.98)
-  ring(26.23, 4.06, iron, 0.35)
-  ring(26.56, 4, iron, 0.1, 0)
-  ring(26.57, 2.45, iron, 2.72)
-  ring(29.28, 2.8, 0x62574b, 0.32)
-  ring(29.6, 2.8, iron, 0.04, 0)
-  ring(29.65, 1.8, 0xffbc55, 2.6, 1.62, 'lamp')
+  ring(17.95, 2.6, iron, 1.5, 3.98)
+  ring(19.43, 4.06, iron, 0.35)
+  ring(19.76, 4, iron, 0.1, 0)
+  ring(19.77, 2.45, iron, 2.72)
+  ring(22.48, 2.8, 0x62574b, 0.32)
+  ring(22.8, 2.8, iron, 0.04, 0)
+  // Brass and glass steps around the central refracting bull's-eye.
+  ring(22.85, 1.69, 0x966134, 2.6, 1.69, 'lamp')
+  for (let i = -3; i <= 3; i++) {
+    const y = 24.15 + 0.355 * i
+    const r = 1.99 - 0.077 * Math.abs(i)
+    ring(y - 0.161, 1.69, 0xffd486, 0.24, r, 'lamp')
+    ring(y + 0.079, r, 0xf8ae55, 0.083, 1.69, 'lamp')
+  }
   for (let i = 0; i < 24; i++) {
     const a = (tau * i) / 24,
       next = a + tau / 24
     const wire = (y, r) => b.beam(polar(a, y, r), polar(next, y, r), 0.057, 0.057, iron, 5)
-    for (const y of [27.12, 27.82]) wire(y, 3.83)
-    b.beam(polar(a, 26.43, 3.83), polar(a, 27.82, 3.83), 0.058, 0.058, iron, 5)
+    for (const y of [20.32, 21.02]) wire(y, 3.83)
+    b.beam(polar(a, 19.63, 3.83), polar(a, 21.02, 3.83), 0.058, 0.058, iron, 5)
     if (i % 2) continue
-    b.beam(polar(a, 29.48, 2.3), polar(a, 32.54, 2.3), 0.095, 0.095, iron)
-    b.beam(polar(a, 24.61, 2.44), polar(a, 26.3, 3.91), 0.15, 0.15, iron)
-    b.beam(polar(a, 32.59, 2.72), f(0, 34.42), 0.052, 0.052, 0xfb955d)
+    b.beam(polar(a, 22.68, 2.3), polar(a, 25.74, 2.3), 0.095, 0.095, iron)
+    b.beam(polar(a, 17.81, 2.44), polar(a, 19.5, 3.91), 0.15, 0.15, iron)
+    b.beam(polar(a, 25.79, 2.72), f(0, 27.62), 0.052, 0.052, 0xfb955d)
   }
-  ring(31.04, 2.34, iron)
-  ring(32.32, 2.77, iron, 0.29)
-  ring(32.59, 2.79, orange, 1.86, 0.19)
-  ring(34.44, 0.37, brass, 0.6, 0.25)
-  ring(35, 0.1, iron, 1.65, 0.02)
+  ring(24.24, 2.34, iron)
+  ring(25.52, 2.77, iron, 0.29)
+  ring(25.79, 2.79, orange, 1.86, 0.19)
+  ring(27.64, 0.37, brass, 0.6, 0.25)
+  ring(28.2, 0.1, iron, 1.65, 0.02)
 }
 
 function* mine(b, track, ground) {
@@ -357,6 +376,12 @@ export function* addLandmarkSteps(group, track, software) {
     {
       trim: new T.MeshStandardMaterial({ ...common, roughness: 0.62, metalness: 0.23 }),
       walls: new T.MeshStandardMaterial({ ...common, map: stone, roughness: 0.89 }),
+      masonry: new T.MeshStandardMaterial({
+        ...common,
+        map: stone,
+        roughness: 0.82,
+        color: new T.Color(1.68, 1.85, 2.06)
+      }),
       roof: new T.MeshStandardMaterial({ ...common, map: map('caldera/siding'), roughness: 0.73 }),
       glass: new T.MeshStandardMaterial({ ...common, roughness: 0.24, metalness: 0.59 }),
       lamp: new T.MeshBasicMaterial({ ...common, color: new T.Color(3, 2.3, 1.8) }),
