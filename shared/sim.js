@@ -230,6 +230,27 @@ function lineTrim(car, track, k, steer, setup, recovery) {
   return 0.2 * recovery * strength * correction
 }
 
+// Reserve the extra speed for sections where the tyres have room for it.
+// Work back from the bend with v² = u² + 2ad, allowing for the normal
+// 20 m/s² coast-down and one short reaction interval. Never lower the
+// driver's own target, spend their brake input or touch the steering.
+export function recoveryRoom(track, car, base, limit, curvature, rate = 1) {
+  if (base <= 0) return 0
+  const full = base * 1.2
+  let ceiling = full * full
+  const margin = limit * 0.89
+  const look = Math.min(90, Math.max(18, full * 0.93))
+  for (let i = 0; i <= 8; i++) {
+    const distance = i * look / 8
+    const s = car.s + distance / rate
+    const bend = Math.abs(i === 0 ? curvature : car.route ? track.sample(s, 0, car.route).curvature : track.bend(s))
+    if (bend * ceiling <= margin) continue
+    ceiling = Math.min(ceiling, margin / bend + 36 * Math.max(0, distance - full * 0.16))
+    if (ceiling <= base * base) return 0
+  }
+  return clamp((Math.sqrt(ceiling) / base - 1) * 5, 0, 1)
+}
+
 // Shared with client-side prediction. All car-specific timers use seconds.
 export function predictCar(car, input = {}, dt = DT, context) {
   const track = trackFor(car.track)
@@ -350,10 +371,10 @@ export function predictCar(car, input = {}, dt = DT, context) {
   // and avoids running wide on the outer part of a tight turn.
   const bend = clamp((Math.abs(k) - 0.006) / 0.013, 0, 1)
   const wide = car.route ? 0 : clamp((-Math.sign(k) * car.x - 0.35) / 4.85, 0, 1)
-  const scrub = car.air ? 0 : bend * (setup.corner * (car.driftTime > 0.24 ? 0.86 : 1) + wide * 5.2)
+  // On slick pavement high-speed cars scrub more speed near full lock.
+  const cornerCost = setup.corner + (track.slickScrub?.[car.model] || 0)
+  const scrub = car.air ? 0 : bend * (cornerCost * (car.driftTime > 0.24 ? 0.86 : 1) + wide * 5.2)
   const recovery = context?.recovery || 0
-  const speedScale = 1 + 0.2 * recovery
-  const accelerationScale = 1 + 0.15 * recovery
   const cruise = setup.cruise + (input.gas ? TUNE.push : 0) + bonus - scrub
   const pace = car.bot ? clamp(input.pace ?? 1, 0, 1) : 1
   const grip = bog ? (track.surface === 'sand' ? 0.78 : track.id === 'nami' ? 0.83 : 0.75) : 1
@@ -361,8 +382,13 @@ export function predictCar(car, input = {}, dt = DT, context) {
   // Grinding sheds momentum faster than a brush. Only part of boost
   // reaches the road until the driver steers clear of the rail.
   const railScale = grinding ? 0.49 : onRail ? 0.67 : car.railTime ? 0.88 : 1
-  const target =
-    (cruise * pace * grip + throttle * (grinding ? 0.5 : 1)) * speedScale * railScale * (car.hit ? 0.78 : 1)
+  const base = (cruise * pace * grip + throttle * (grinding ? 0.5 : 1)) * railScale * (car.hit ? 0.78 : 1)
+  const room = recovery && !braking && !coast ? recoveryRoom(track, car, base, gripLimit, k, point?.rate) : 0
+  const target = base * (1 + 0.2 * recovery * room)
+  // Keep the initial pull out of a slow corner, then blend away only
+  // the extra thrust as the car approaches its unaided speed.
+  const launch = clamp((base * 0.85 - car.v) / Math.max(1, base * 0.2), 0, 1)
+  const accelerationScale = 1 + 0.15 * recovery * Math.max(launch, room)
   // Spend the final frame of a free burn before charging the tank again.
   // Drop sub-nanosecond residue from non-integral timer subtraction.
   car.turbo = car.turbo > dt + 1e-9 ? car.turbo - dt : 0

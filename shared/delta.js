@@ -60,6 +60,7 @@ export const delta = {
   // Keep lateral response for dodging, even on the fast bridge approaches.
   grip: 0.9,
   cornerGrip: 0.56,
+  slickScrub: { pursuit: 3 },
   knots,
   description: 'Thread the tidal locks, crest the wind farm and cross fifty metres above the opening straight.',
   pads: points([

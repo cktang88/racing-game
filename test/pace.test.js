@@ -4,7 +4,7 @@ import { EDGE } from '../shared/contacts.js'
 import { traction } from '../shared/vehicle.js'
 import { CARS, MODELS } from '../shared/models.js'
 import { RACE_LIMIT, TUNE } from '../shared/tuning.js'
-import { createRace, DT, predictCar, recoveryFactors, stepRace } from '../shared/sim.js'
+import { createRace, DT, predictCar, recoveryFactors, recoveryRoom, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { surroundings } from '../shared/powers.js'
 
@@ -359,7 +359,9 @@ test('distant groups keep full recovery through a leader finish, including boost
   for (const model of MODELS) {
     for (const gas of [false, true]) {
       for (const turbo of [0, 4]) {
-        const base = { ...bench(model), turbo }
+        // Spire's opening straight has clear runway for a full turbo.
+        // At this speed Lido's first turn is already in the preview.
+        const base = { ...bench(model), track: 'spire', turbo }
         const aided = { ...base }
         for (let i = 0; i < 90; i++) {
           for (const car of [base, aided]) {
@@ -425,4 +427,29 @@ test('Falco keeps its straight-line advantage on Delta but needs to lift for the
   assert.equal(run(30, top).v, top)
   assert.ok(run(439.5, top).understeer > 0.8)
   assert.equal(run(439.5, 42).understeer, 0)
+})
+
+test('recovery backs out before a corner, retains a clear exit and follows a shortcut', () => {
+  const car = { s: 60, route: 0 }
+  // Same driver and car, full throttle at 60 m/s on a straight. A
+  // tightening corner starts 20 metres ahead on the main carriageway.
+  const track = { bend: s => s >= 80 && s < 110 ? 0.014 : 0, sample: () => ({ curvature: 0 }) }
+  assert.equal(recoveryRoom(track, car, 60, 44, 0), 0)
+  assert.ok(recoveryRoom(track, car, 40, 44, 0) > 0.99)
+  assert.ok(recoveryRoom(track, { ...car, route: 1 }, 60, 44, 0, 0.84) > 0.99)
+  assert.ok(recoveryRoom(track, { ...car, s: 110 }, 60, 44, 0) > 0.99)
+  const partial = recoveryRoom(track, car, 60, 65, 0)
+  assert.ok(partial > 0 && partial < 1)
+})
+
+test('over-speed recovery gives up only the bonus and never applies brakes or steering', () => {
+  for (const model of MODELS) {
+    const c = { ...bench(model), track: 'delta', s: 40, v: 76, steer: 0 }
+    const control = { ...c }
+    predictCar(c, { gas: true }, DT, { obstacles: [], recovery: 1 })
+    predictCar(control, { gas: true }, DT, { obstacles: [], recovery: 0 })
+    assert.ok(c.v >= control.v)
+    assert.equal(c.steer, 0)
+    assert.equal(c.braking, false)
+  }
 })
