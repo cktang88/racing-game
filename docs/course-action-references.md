@@ -16,14 +16,14 @@ For each sequence, look at the approach, peak and exit in a continuous drive. At
 
 ## Caldera Run
 
-- [Honkanummi rubble][30] ([preview][30p]) and [road cut][31] ([preview][31p]). The pile has scattered blocks poking through a low moving cloud of pale dust. From the road, keep enough of the continuous quarry face visible to judge the scale of the break.
+- Follow the Honkanummi sequence from the [first narrow puff](https://commons.wikimedia.org/wiki/File:Blasting_honkanummi_1-6.jpg) through the [uplifted shelf](https://commons.wikimedia.org/wiki/File:Blasting_honkanummi_3-6.jpg), [broken stone][30] and [rolling powder](https://commons.wikimedia.org/wiki/File:Blasting_honkanummi_5-6.jpg). The [settled pile](https://commons.wikimedia.org/wiki/File:Blasting_honkanummi_6-6.jpg) still has visible facets. Compare the exposed layers of the [road cut][31]. At 638 m and 1,260 m, look for angular plates above a lower cloud and clear sight of the next turn.
 - [Krafla][50] ([preview][50p]) and [Nesjavellir][51] ([preview][51p]). At the geothermal plant a narrow, dense white jet spreads into an irregular cloud. Sunlight catches one edge while grey pockets separate the overlapping billows. Check the steam over the pipe on the left at 2,013 m.
 - Early colour study for an unused variation. [Kīlauea lava fountain][33] ([preview][33p]). The narrow orange column fans into a much wider, darker top. Let isolated arcs fall across the smoke and keep the base bright through the haze.
 
 ## Spire Pass
 
 - [Soaring California condor][36] ([preview][36p]). Long fingered wingtips and white underwing triangles read even in silhouette against the rock. A shallow bank across the cliff gives the viewer a long look at the wingspan.
-- [Zion–Mount Carmel Highway rockfall][39] ([preview][39p]). Fresh pale breaks stand out against weathered red rock. Use a few large angular blocks, a trail of smaller material and dust low on the shoulder after the fall.
+- [Zion–Mount Carmel Highway rockfall][39] ([preview][39p]) and [Jalalabad Road](https://commons.wikimedia.org/wiki/File:Jalalabad_Road_rock_fall.jpg). Fresh pale breaks stand out against weathered red rock. From 1,334 to 1,384 m, watch the largest blocks reach the ditch. Chips rebound behind the rail while fine dust drifts across it.
 - [Big Sur coast][45] ([preview][45p]). Dark underwater shelves and turquoise shallows separate the headland from open water. Concentrate spray on the exposed points of rock, leaving calm water between them.
 
 ## Via Imperia
