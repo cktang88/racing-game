@@ -8,9 +8,10 @@ const PI = Math.PI,
 
 // A low two-bay mechanic's station. The pegboard, sockets and cabinet
 // catches share the same opaque mesh as the other small fittings.
-export function benches(kit, art) {
+export function* benches(kit, art) {
   const { box, tube, beam, arc, sign, alloy, luminous } = kit
   for (const side of [-1, 1]) {
+    yield
     const center = side * 5.6
     box(center, 0.11, -8.12, 4.56, 0.16, 1.22, rubber)
     box(center, 1.11, -8.12, 4.75, 0.096, 1.33, 0xc3c5ba, alloy)
@@ -64,9 +65,10 @@ export function benches(kit, art) {
   }
 }
 
-export function equipment(kit, art) {
+export function* equipment(kit, art) {
   const { box, tube, beam, arc, sign, alloy, luminous } = kit
   for (const side of [-1, 1]) {
+    yield
     const x = side * 8.063,
       z = side < 0 ? -3.77 : 3.25
     // Breaker cabinet, supply conduit, coiled air line and regulator.
@@ -116,6 +118,7 @@ export function equipment(kit, art) {
     const u = side * 8.26,
       a = side < 0 ? 2.52 : -4.82
     for (let i = 0; i < 3; i++) {
+      yield
       const height = 0.19 + i * 0.98
       for (const t of [-1, 1]) {
         box(u + t * 0.298, height, a, 0.105, 0.102, 3.4, 0x687786, alloy)

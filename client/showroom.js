@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishBuild } from './build-steps.js'
 import { fabrication, typography } from './garage-kit.js'
 import { benches, equipment } from './garage-benches.js'
 import { shell } from './garage-shell.js'
@@ -7,12 +8,23 @@ import { bayCamera } from './bay-camera.js'
 import { filterShadow } from './tent-shadow.js'
 
 export function workshop(group, loaded, target) {
+  return finishBuild(workshopSteps(group, loaded, target))
+}
+
+export function* workshopSteps(group, loaded, target) {
   const kit = fabrication(group, loaded)
+  // A cached image can finish before later sections request their maps.
+  // Keep the manager open until all requests have been registered.
+  const manager = kit.loader.manager
+  manager.itemStart('workshop')
+  yield
   const signs = typography(kit)
-  const pad = shell(group, kit, signs, target)
-  benches(kit, signs)
-  equipment(kit, signs)
-  kit.flush()
+  yield
+  const pad = yield* shell(group, kit, signs, target)
+  yield* benches(kit, signs)
+  yield* equipment(kit, signs)
+  manager.itemEnd('workshop')
+  yield* kit.flush()
   group.name = 'Pit 03'
   return pad
 }
@@ -109,7 +121,7 @@ function mirrorPass(renderer, gpu, scene, software) {
   return { target, draw }
 }
 
-export function createStudio({ renderer, gpu, scene, sky, sun, software, refresh }) {
+export function createStudio({ advance, renderer, gpu, scene, sky, sun, software, refresh }) {
   const aim = bayCamera()
   const group = new T.Group()
   const mirror = mirrorPass(renderer, gpu, scene, software)
@@ -123,9 +135,14 @@ export function createStudio({ renderer, gpu, scene, sky, sun, software, refresh
     pending--
     refresh()
   }
-  const floor = workshop(group, ready, mirror.target)
-  filterShadow(floor.material)
-  bayLights(group)
+  let floor
+  function* fitOut() {
+    floor = yield* workshopSteps(group, ready, mirror.target)
+    filterShadow(floor.material)
+    bayLights(group)
+  }
+  const build = fitOut()
+  if (!advance) finishBuild(build)
   readProbe('garage')
     .then(map => {
       probe = map
@@ -177,8 +194,12 @@ export function createStudio({ renderer, gpu, scene, sky, sun, software, refresh
   return {
     hide,
     draw,
-    get pending() {
-      return pending > 0 && performance.now() < cutoff
+    ready() {
+      if (!floor) {
+        advance(build)
+        return false
+      }
+      return pending <= 0 || performance.now() >= cutoff
     },
     get probe() {
       return probe ?? null

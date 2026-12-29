@@ -17,6 +17,7 @@ import { createCar } from './car.js'
 import { traffic } from './traffic.js'
 import { tracksideCar, focusTraffic } from './trackside-car.js'
 import { rivalQueue } from './rival-queue.js'
+import { MODELS } from '../shared/models.js'
 import { RIVALS } from '../shared/rivals.js'
 import { stillPlate } from './still.js'
 import { carPortrait } from './car-portrait.js'
@@ -213,6 +214,7 @@ export function createWorld(canvas, gpu, incremental = false) {
   phase.forceSinglePass = true
   let showcase,
     signature,
+    selection,
     cars = [],
     pickups = [],
     labels = []
@@ -250,11 +252,31 @@ export function createWorld(canvas, gpu, incremental = false) {
       driver.rims
     ].join('/')
     if (showcase && signature === next) {
+      selection = null
       showcase.userData.setColor(driver.color)
       showcase.userData.coat = driver.color
       return
     }
-    signature = next
+    // Build the expensive shell and ambient occlusion in the same worker as
+    // the grid. A new edit replaces the pending selection; old completions
+    // may warm the cache but can never install a stale car.
+    if (selection?.signature === next) {
+      selection.driver.color = driver.color
+      return
+    }
+    const job = { driver: { ...driver }, signature: next, ready: false, until: performance.now() + 2500 }
+    selection = job
+    if (!incremental) return fitSelection()
+    const model = driver.model ?? driver.power
+    queue(MODELS.includes(model) ? model : 'pack', driver.chassis === 'trike', true, () => {
+      // On worker failure makeCar falls back to local generation.
+      job.ready = true
+    })
+  }
+  function fitSelection() {
+    const { driver } = selection
+    signature = selection.signature
+    selection = null
     if (showcase) {
       scene.remove(showcase)
       showcase.userData.dispose()
@@ -416,7 +438,7 @@ export function createWorld(canvas, gpu, incremental = false) {
       chase.reset()
     }
     game.visible = true
-    showcase.visible = false
+    if (showcase) showcase.visible = false
     chase.aim(
       track,
       me,
@@ -589,6 +611,12 @@ export function createWorld(canvas, gpu, incremental = false) {
       gl.deleteSync(pendingDraw)
       pendingDraw = null
     }
+    if (!race && selection) {
+      if (!selection.ready && performance.now() < selection.until) return false
+      fitSelection()
+      // Separate trim assembly from the first upload and reflection pass.
+      return false
+    }
     // Once the camera stops, refine the still image over a few frames.
     // A texture completion, edit or resize invalidates all its exposures.
     const still = !race && (editing || progress === 1)
@@ -618,6 +646,7 @@ export function createWorld(canvas, gpu, incremental = false) {
     if (editing) {
       game.visible = false
       studio ??= createStudio({
+        advance: incremental ? advanceBuild : undefined,
         renderer,
         gpu,
         scene,
@@ -628,7 +657,7 @@ export function createWorld(canvas, gpu, incremental = false) {
           invalid = true
         }
       })
-      if (studio.pending) {
+      if (!studio.ready()) {
         invalid = true
         return false
       }
@@ -674,6 +703,8 @@ export function createWorld(canvas, gpu, incremental = false) {
     },
     configure,
     portrait() {
+      // Save can be clicked before the first frame after an edit.
+      if (selection) fitSelection()
       return carPortrait(renderer, gpu, showcase, studio?.probe ?? scene.environment)
     },
     photograph() {

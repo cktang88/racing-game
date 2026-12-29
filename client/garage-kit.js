@@ -101,8 +101,9 @@ export function fabrication(group, loaded) {
     mat.color.setScalar(intensity)
     return mat
   }
-  function flush() {
+  function* flush() {
     group.userData.layout = atlas.pack()
+    yield
     const coats = new Set()
     function lightCoat(material) {
       if (!material.isMeshStandardMaterial || coats.has(material)) return
@@ -117,6 +118,7 @@ export function fabrication(group, loaded) {
       mesh.name = material.name || 'Workshop hardware'
       for (const g of parts) g.dispose()
       group.add(mesh)
+      yield
     }
     batches.clear()
   }

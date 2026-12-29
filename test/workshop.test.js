@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { aimBay, angles, bayCamera, bayPose, carOutline } from '../client/bay-camera.js'
 import { createCar } from '../client/car.js'
-import { workshop } from '../client/showroom.js'
+import { workshop, workshopSteps } from '../client/showroom.js'
 import { AERO, CHASSIS } from '../shared/styles.js'
 import { MODELS } from '../shared/models.js'
 
@@ -103,4 +103,35 @@ test('the workshop geometry fits the packed lighting texture with valid surface 
     }
   })
   assert.ok(lit >= 5)
+})
+
+test('the garage can pause across cached texture completions without changing its lighting layout', t => {
+  const loading = []
+  t.mock.method(T.TextureLoader.prototype, 'load', function (url) {
+    this.manager.itemStart(url)
+    loading.push(() => this.manager.itemEnd(url))
+    return new T.Texture()
+  })
+  const finishImages = () => loading.splice(0).forEach(done => done())
+  const room = new T.Group()
+  let complete = 0
+  const build = workshopSteps(room, () => complete++)
+  let result = build.next()
+  let slices = 0
+  while (!result.done) {
+    finishImages()
+    if (slices < 5) assert.equal(complete, 0)
+    result = build.next()
+    slices++
+  }
+  finishImages()
+  assert.ok(slices > 20)
+  assert.equal(complete, 1)
+  assert.ok(room.children.includes(result.value))
+  const sync = new T.Group()
+  workshop(sync)
+  finishImages()
+  assert.deepEqual(room.userData.layout, sync.userData.layout)
+  const sizes = group => group.children.map(mesh => mesh.geometry.attributes.position.count)
+  assert.deepEqual(sizes(room), sizes(sync))
 })

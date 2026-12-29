@@ -131,9 +131,10 @@ function surfacing(kit, target) {
   return floor
 }
 
-function ribs(kit) {
+function* ribs(kit) {
   const { box, beam, tube, alloy, luminous, plain } = kit
   for (let j = -2; j <= 2; j++) {
+    yield
     const z = j * 4.14
     for (const side of [-1, 1]) {
       box(side * 9, 3.52, z, 0.323, 7.04, 0.338, grey, alloy)
@@ -153,6 +154,7 @@ function ribs(kit) {
     }
   }
   for (const s of [-1, 1]) {
+    yield
     // Brushed steel duct, fire main, parallel feeds and saddle brackets.
     for (const [x, y, d, col] of [
       [6, 5.3, 0.61, silver],
@@ -195,7 +197,7 @@ function ribs(kit) {
   }
 }
 
-export function shell(group, kit, art, target) {
+export function* shell(group, kit, art, target) {
   const { box, beam, tube, arc, sign, alloy, luminous, scan, loader } = kit
   const floor = surfacing(kit, target)
   group.add(floor)
@@ -204,6 +206,7 @@ export function shell(group, kit, art, target) {
   const shutter = scan('cladding', 1.56, 2.54, 0x899db0, 0.72, 0.59, 1.64)
   sign(clad, 0, 7.206, 0, 19.21, 19.206, PI * 0.5)
   for (const s of [-1, 1]) {
+    yield
     const z = 9.091 * s
     sign(wall, 0, 2.759, z, 18.821, 5.62, 0, s === -1 ? 0 : PI)
     sign(clad, 0, 5.978, z, 18.821, 2.5, 0, s === -1 ? 0 : PI)
@@ -231,6 +234,7 @@ export function shell(group, kit, art, target) {
     }
   }
   for (const z of [-8.727, 8.727]) {
+    yield
     const s = Math.sign(z),
       xz = z - s * 0.21,
       ry = s === 1 ? PI : 0
@@ -247,6 +251,7 @@ export function shell(group, kit, art, target) {
   box(0, 3.038, -8.386, 5.66, 1.163, 0.339, black, alloy)
   sign(art.billboard, 0, 3.038, -8.203, 5.601, 0.925)
   for (const s of [-1, 1]) {
+    yield
     box(0, 3.038 + s * 0.554, -8.148, 5.494, 0.027, 0.07, 0x747d86, alloy)
     box(0, 3.038 + s * 0.514, -8.151, 5.494, 0.028, 0.061, 0xfb4627, luminous)
   }
@@ -260,6 +265,7 @@ export function shell(group, kit, art, target) {
   horizon.rotation.y = 2.03
   group.add(horizon)
   for (const side of [-1, 1]) {
+    yield
     const ry = -side * PI * 0.5,
       x = side * 9.315
     if (side > 0) sign(clad, x, 3.6, 0, 18.225, 7.216, 0, ry)
@@ -317,6 +323,6 @@ export function shell(group, kit, art, target) {
       0x8999a6,
       alloy
     )
-  ribs(kit)
+  yield* ribs(kit)
   return floor
 }
