@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import { TRACKS, HALF_WIDTH } from '../shared/track.js'
+import { finishBuild } from '../client/build-steps.js'
+import { addSpire } from '../client/spire.js'
+import { arc } from '../client/stone-flight.js'
+import { slideSteps, rockslide } from '../client/spire-slide.js'
+import { cueClock, cues, slideBeats } from '../client/course-cues.js'
+import { actionAudio } from '../client/action-audio.js'
+
+const track = TRACKS.spire
+const slide = cues.spire.findIndex(c => c[0] === 'slide')
+const [kind, trigger, station, side] = cues.spire[slide]
+
+test('Spire rock splits from the rendered face and lands outside the rail on both terrain grids', t => {
+  t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
+  const edge = Array.from({ length: 101 }, (_, i) => track.sample(station - 25 + i * 0.5, HALF_WIDTH))
+  const p = new T.Vector3()
+  for (const software of [true, false]) {
+    const group = new T.Group()
+    addSpire(group, track, software)
+    const soil = group.userData.spireSoil
+    const pieces = finishBuild(slideSteps(track, soil, software))
+    group.userData.spireSlide = pieces
+    assert.equal(side, 1)
+    assert.deepEqual(
+      pieces.slice(0, 4).map(r => r.strike),
+      slideBeats.slice(2)
+    )
+    for (const { release, hit, seat, radius, height, strike, start, bounce } of pieces) {
+      assert.equal(release.y, soil(release.x, release.z))
+      assert.ok(release.y - hit.y > 3)
+      assert.ok(strike > start && strike + bounce < 5)
+      for (const end of [hit, seat]) {
+        const lift = end.y - soil(end.x, end.z)
+        assert.ok(lift >= 0.8 * height && lift <= height)
+      }
+      for (const [a, b, d] of [
+        [release, hit, strike - start],
+        [hit, seat, bounce]
+      ]) {
+        for (let i = 0; i <= 10; i++) {
+          arc(p, a, b, (d * i) / 10, d)
+          assert.ok(p.y >= soil(p.x, p.z) - 0.01, 'buried in the bank')
+          assert.ok(
+            edge.every(e => Math.hypot(p.x - e.x, p.z - e.z) > 1.5 * radius),
+            'reaches the lane'
+          )
+        }
+      }
+    }
+    const show = rockslide(group, track, software)
+    const camera = new T.PerspectiveCamera()
+    camera.position.copy(track.sample(station - 43))
+    camera.updateMatrixWorld()
+    const slabs = group.getObjectByName('Spire · rockfall · slabs')
+    const chips = group.getObjectByName('Spire · rockfall · chips')
+    const dust = group.getObjectByName('Spire · rock dust')
+    let low
+    for (const scale of [0.71, 1]) {
+      show(kind, station, side, 1.83, camera, scale)
+      assert.ok(slabs.visible && chips.visible && dust.visible)
+      if (low) {
+        assert.equal(chips.count === low, software)
+      } else low = chips.count
+      for (const mesh of [slabs, chips]) {
+        assert.ok(mesh.count <= mesh.instanceMatrix.count)
+        assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+      }
+      assert.ok(dust.geometry.drawRange.count <= dust.geometry.index.count)
+    }
+    show(null)
+    assert.ok(!slabs.visible && !chips.visible && !dust.visible)
+  }
+})
+
+test('the main contact stays in view across paces and the right channel follows each strike', () => {
+  for (const v of [16, 40, 72, 88]) {
+    const clock = cueClock(track)
+    const car = { id: 'me', v }
+    const race = { track: track.id }
+    const hits = []
+    let age
+    const play = actionAudio(
+      (wave, _, end, _length, _gain, _delay, pan) => {
+        if (wave === 'sine' && end === 38) hits.push({ age, pan, s: car.s })
+      },
+      () => {}
+    )
+    for (let frame = 0; frame < 1800; frame++) {
+      race.time = 30 + frame / 120
+      car.s = trigger - 110 + (frame * v) / 120
+      age = clock(car, race.time)[slide]
+      play(car, race, false)
+    }
+    assert.equal(hits.length, 4)
+    for (const [i, hit] of hits.entries()) {
+      assert.ok(Math.abs(hit.age - slideBeats[2 + i]) < 0.01)
+      assert.ok(hit.pan > 0)
+    }
+    assert.ok(station - hits[1].s > 38 && station - hits[1].s < 48)
+  }
+})

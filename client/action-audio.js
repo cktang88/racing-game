@@ -1,5 +1,5 @@
 import { trackFor } from '../shared/track.js'
-import { bellStrokes, cues, driverShow, hibanaBeats } from './course-cues.js'
+import { bellStrokes, cues, driverShow, hibanaBeats, slideBeats } from './course-cues.js'
 import { sceneTime } from './scene-time.js'
 
 // Ages in scenery seconds. Wait for each fall of stone as the race advances,
@@ -9,7 +9,7 @@ const beats = {
   bells: bellStrokes,
   harvest: [0.22, 0.81, 1.22, 1.48, 1.82],
   blast: [0, 0.17, 0.51, 1.02],
-  slide: [0.15, 0.86, 1.67, 1.91, 2.23, 2.51],
+  slide: slideBeats,
   // The bridge and quay fireworks share four flash times in harbour-show.
   shells: [0.43, 0.86, 1.48, 2.12],
   salute: hibanaBeats,
@@ -25,7 +25,7 @@ const beats = {
   starlings: [1.1, 1.29, 1.53, 1.71]
 }
 
-function strike(tone, kind, n, side, site) {
+function strike(tone, kind, n, side, site, distance) {
   const pan = side * 0.55
   const bend = 1 + 0.07 * Math.sin(site * 7 + n * 2)
   if (kind === 'breach' && n < 2) {
@@ -33,10 +33,23 @@ function strike(tone, kind, n, side, site) {
     const from = n ? 0.12 : -0.7
     tone('noise', 1900, 440, 0.72, 0.31, 0, side * from, 0.13)
     tone('sine', (n ? 990 : 1620) * bend, n ? 355 : 830, 0.54, n ? 0.061 : 0.033, 0, side * from, 0.1)
-  } else if (kind === 'blast' || kind === 'breach' || kind === 'slide') {
-    if (kind === 'slide' && n < 2) {
-      tone('noise', 630, 140, 1.25, 0.46, 0, pan, 0.18)
-    } else if (n === (kind === 'blast' ? 0 : 2)) {
+  } else if (kind === 'slide') {
+    // Far above the bend the first two reports are cracks. As the car
+    // draws alongside, the thumps and loose gravel move to the right ear.
+    const range = Math.hypot(distance, 17)
+    const bank = side * (0.24 + 0.65 * 17 / range)
+    const near = Math.min(1, 57 / range)
+    if (n < 2) {
+      tone('noise', 3400 * bend, 690, 0.21, 0.29 * near, 0, bank)
+      tone('noise', 800, 120, 1.32, 0.41 * near, 0.029, bank, 0.12)
+    } else {
+      const gain = near * (n === 3 ? 1 : 0.74)
+      tone('noise', 1230 * bend, 97, 0.48, 0.53 * gain, 0, bank)
+      tone('sine', 125 * bend, 38, 0.65, 0.26 * gain, 0.014, bank * 0.68)
+      tone('noise', 4350 * bend, 1230, 0.46, 0.28 * gain, 0.079, bank, 0.035)
+    }
+  } else if (kind === 'blast' || kind === 'breach') {
+    if (n === (kind === 'blast' ? 0 : 2)) {
       tone('noise', 2870 * bend, 93, 0.82, 0.57, 0, pan)
       tone('sine', 128 * bend, 32, 1.19, 0.32, 0.012, pan * 0.4)
       tone('noise', 408, 71, 1.42, 0.54, 0.03, pan, 0.09)
@@ -169,7 +182,7 @@ export function actionAudio(tone, silence, encounters = driverShow()) {
         // Catch at most one beat per site on a late frame.
         for (let n = times.length - 1; n >= 0 && times[n] > high[i]; n--) {
           if (age < times[n]) continue
-          if (age - times[n] < 0.18) strike(tone, cue[0], n, cue[3], i)
+          if (age - times[n] < 0.18) strike(tone, cue[0], n, cue[3], i, cue[2] - s)
           break
         }
       }
