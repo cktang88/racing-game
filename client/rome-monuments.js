@@ -223,15 +223,43 @@ function standard(b, f, x, y, z, w, h) {
   b.sheet(rows, 0xffffff, 'roman')
 }
 
-function column(b, f, yaw, x, y, z, h, r, detail = false) {
+// A square block, bevel and shadow line under the torus. The four sides
+// share their profile but keep sharp corners and independent stone grain.
+function atticBase(b, f, x, y, z, h, r) {
+  const profile = [
+    [-0.003, 1.54, 0.22],
+    [0.014, 1.54, 0.89],
+    [0.022, 1.32, 1],
+    [0.026, 1.28, 0.61],
+    [0.061, 1.28, 0.87],
+    [0.068, 1.28, 0.42],
+    [0.074, 1.42, 0.7],
+    [0.083, 1.42, 1]
+  ]
+  for (let i = 0; i < 4; i++) {
+    const rows = profile.map(([v, w, light]) =>
+      sides.map(side => {
+        const a = r * w * (i < 2 ? 1 : -1)
+        const p = i % 2 ? f(x + a, y + v * h, z - side * a) : f(x + side * a, y + v * h, z + a)
+        return [...p, x + side * r * 0.46, z + v * h * 0.21, light]
+      })
+    )
+    b.sheet(rows, limestone, 'carving')
+  }
+  const edge = (u, v) => f(x + r * u, y + h * 0.083, z + r * v)
+  b.face([edge(-1.42, 1.42), edge(1.42, 1.42), edge(1.42, -1.42), edge(-1.42, -1.42)], travertine, 'carving')
+}
+
+function column(b, f, yaw, x, y, z, h, r, detail = false, attic = false) {
   const column = v => f(x, y + v * h, z)
   const count = detail ? 32 : 10
   const drum = (a, c, lo, hi, colour) =>
     b.beam(column(a), column(c), r * lo, r * hi, colour, detail ? 16 : 8, 'trim')
   const cap = (alt, w, depth, col) => b.box(column(alt), r * w, h * depth, r * w, col, yaw, 'trim')
-  cap(0.042, 2.69, 0.084, travertine)
+  if (attic) atticBase(b, f, x, y, z, h, r)
+  else cap(0.042, 2.69, 0.084, travertine)
   drum(0.08, 0.104, 1.37, 1.19, limestone)
-  drum(0.103, 0.126, 1.12, 1, shade)
+  drum(0.103, 0.126, 1.12, 1, attic ? 0xb49277 : shade)
   const shaft = []
   for (const [v, k, light] of [
     [0.119, 1, 0.77],
@@ -243,11 +271,13 @@ function column(b, f, yaw, x, y, z, h, r, detail = false) {
       Array.from({ length: count + 1 }, (_, i) => {
         const a = (tau * i) / count
         const w = r * k * (detail && i % 2 ? 0.945 : 1)
+        // Cut each fluted shaft from the interior of a single pale slab.
+        // Running the wall texture over it brings mortar across the flutes.
         return [
           ...f(x + sin(a) * w, y + h * v, z + cos(a) * w),
-          (3 * i) / count,
-          v * h * 0.22,
-          light * (detail && i % 2 ? 0.79 : 1)
+          attic ? 0.76 + 0.113 * sin(3 * a + x + z) : (3 * i) / count,
+          attic ? 0.835 + 0.052 * v : v * h * 0.22,
+          light * (detail && i % 2 ? (attic ? 0.61 : 0.79) : 1)
         ]
       })
     )
@@ -653,7 +683,7 @@ function* temple(b, track) {
   b.box(f(0, 31.6), 52.6, 3.7, 54.7, limestone, yaw, 'ashlar', skyline)
   function peristyle(x, z) {
     b.beam(f(x, 4.6, z), f(x, 30, z), 1.5, 1.17, limestone, 5, 'ashlar', skyline)
-    column(b, f, yaw, x, 5, z, 25, 1.67, true)
+    column(b, f, yaw, x, 5, z, 25, 1.67, true, true)
   }
   box(0, -8, 0, 55, 24, 61, travertine)
   for (let i = 0; i < 8; i++) box(0, 4.15 - i * 0.61, 29 + i * 1.45, 46, 0.67, 3.32, limestone)
@@ -763,7 +793,7 @@ function* temple(b, track) {
     const f = frame([p.x, p.y - 0.1, p.z], p.heading)
     b.box(f(0, -4), 5, 9, 5, travertine, p.heading, 'ashlar')
     const h = 12 + sin(s * 0.029) * 1.42
-    column(b, f, p.heading, 0, 0.51, 0, h, 0.89, true)
+    column(b, f, p.heading, 0, 0.51, 0, h, 0.89, true, true)
     if (s + 9 < 4215) {
       const next = track.sample(s + 9, -21.3)
       b.beam(
