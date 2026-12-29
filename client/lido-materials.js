@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leafEdges } from './leaf-edges.js'
 import { courseTextures } from './textures.js'
 
 export function seasideMaterials(group, software) {
@@ -99,7 +100,7 @@ export function seasideMaterials(group, software) {
     bark: new T.MeshLambertMaterial({ ...shared, map: map('bark') }),
     roof: new T.MeshLambertMaterial({ ...shared, map: map('roof') }),
     walls: new T.MeshLambertMaterial({ ...shared, map: map('villaggio', true, false), alphaTest: 0.39 }),
-    leaf: new T.MeshBasicMaterial({ ...shared, map: foliage, alphaTest: 0.36 }),
+    leaf: leafEdges(new T.MeshBasicMaterial({ ...shared, map: foliage, alphaTest: 0.36 })),
     isletLeaf: new T.MeshLambertMaterial({
       ...shared,
       map: foliage,

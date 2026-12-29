@@ -25,7 +25,7 @@ export function nursery(b, track, seed = 90139) {
   function foliage(p, w, h, tile, layers = 3, shade = 1, detail = 0, finish = 'leaf') {
     const yaw = rand() * tau
     const tex = leafUV[tile]
-    const hue = tile === 2 ? 0xe4f6e9 : pick([0xd9d9b7, 0xecf8d2, 0xffffe3, 0xf1e7ba, 0xe4eccd])
+    const hue = tile === 2 ? 0xc7ccaa : pick([0xd9d9b7, 0xecf8d2, 0xffffe3, 0xf1e7ba, 0xe4eccd])
     for (let i = 0; i < layers; i++) {
       const a = yaw + (i * Math.PI) / layers,
         level = shade * (0.89 + 0.21 * rand())
