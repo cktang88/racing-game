@@ -11,7 +11,7 @@ const slate = 0x48596a
 const cream = 0xfff5d6
 const gold = 0xffc452
 
-function masonry(b, anchor, yaw) {
+export function masonry(b, anchor, yaw) {
   const { face, sheet, box } = b
   const f = frame(anchor, yaw)
   function band(x, y, w, h, d, paint, shade = 0.71, lod = 0) {
