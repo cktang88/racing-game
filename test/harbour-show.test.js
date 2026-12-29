@@ -37,6 +37,9 @@ test('Nami keeps both volleys and falling steel in one bounded upload on each ti
         assert.equal(mesh.visible, mesh.count > 0)
         if (mesh.visible) {
           peak = Math.max(peak, mesh.count)
+          if (cue[0] === 'shells') {
+            for (let j = 0; j < mesh.count; j++) assert.ok(mesh.instanceMatrix.array[16 * j + 13] > 0)
+          }
           for (const attr of [mesh.instanceColor, mesh.instanceMatrix]) {
             assert.ok(mesh.count <= attr.count)
             const n = mesh.count * attr.itemSize
@@ -97,7 +100,7 @@ test('the first comet climbs ballistically over a trail of cooling fragments on 
   }
 })
 
-test('the final palms stay below the top of the chase frame, leaving smoke after the last ember', () => {
+test('the last shells clear the lap panel and frame edge, leaving smoke after the final ember', () => {
   const track = TRACKS.nami
   const me = createRace([{ id: 'driver' }], track.id, 'tour', 0, false).cars[0]
   const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
@@ -106,9 +109,14 @@ test('the final palms stay below the top of the chase frame, leaving smoke after
   const p = new T.Vector3()
   me.x = 0
   for (const cue of cues.nami.filter(c => c[0] === 'shells')) {
-    pose(cue, 2.12)
     // At ignition each reflection source is at the shell centre.
     const launch = new T.Vector3()
+    const peony = new T.Vector3()
+    if (cue[2] === 1578) {
+      pose(cue, 1.48)
+      group.userData.harbourLights((x, y, z) => peony.set(x, y, z))
+    }
+    pose(cue, 2.12)
     group.userData.harbourLights((x, y, z) => launch.set(x, y, z))
     for (const speed of [40, 78]) {
       me.v = speed
@@ -118,6 +126,10 @@ test('the final palms stay below the top of the chase frame, leaving smoke after
       camera.updateMatrixWorld()
       p.copy(launch).project(camera)
       assert.ok(p.y < 0.86 && p.y > 0.3, String(p.y))
+      if (cue[2] === 1578) {
+        p.copy(peony).project(camera)
+        assert.ok(p.x > -0.95 && p.x < -0.46 && p.y > 0.35 && p.y < 0.65)
+      }
     }
     pose(cue, 4.31)
     assert.ok(mesh.count > 0 && mesh.count < 20)
