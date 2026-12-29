@@ -191,7 +191,7 @@ function house(b, p, side, random, farm, shop) {
   const top = h + (farm ? 3.2 : 2.05)
   for (const s of [-1, 1]) {
     // Approaching racers see the end wall before they see the shop.
-    const endYaw = yaw - s * PI / 2
+    const endYaw = yaw - (s * PI) / 2
     const end = frame(f(s * (half + 0.16), 0), endYaw)
     b.box(end(0, h + 0.58), 0.51, 0.88, 0.09, shadow, endYaw)
     for (const bay of [-1, 1]) {
@@ -250,11 +250,36 @@ function house(b, p, side, random, farm, shop) {
   }
   for (let j = 0; j < floors; j++)
     b.box(f(0, 4 + j * 3.25, 0), w + 0.44, 0.23, d + 0.77, plaster ? timber : ivory, yaw)
-  if (shop) market(b, f, yaw, -w * 0.15, front + 0.06, shade)
+  if (shop) {
+    market(b, f, yaw, -w * 0.15, front + 0.06, shade)
+    const u = w * 0.36
+    // Projecting trade colours are visible to drivers before the facade.
+    b.beam(f(u, 4.35, front), f(u, 4.35, front + 2.12), 0.095, 0.08, timber)
+    b.beam(f(u, 3.54, front), f(u, 4.35, front + 0.96), 0.06, 0.06, oak)
+    const pennon = (a, y, z) => f(u + 0.07 * sin(z * 4) + a, y, front + z)
+    b.face(
+      [
+        pennon(0, 4.32, 0.79),
+        pennon(0, 4.32, 2.04),
+        pennon(0, 2.91, 2.04),
+        pennon(0, 2.24, 1.41),
+        pennon(0, 2.91, 0.79)
+      ],
+      shade,
+      'canvas'
+    )
+    for (const a of [-0.06, 0.06]) {
+      b.face(
+        [pennon(a, 4.09, 1.41), pennon(a, 3.54, 1.84), pennon(a, 2.94, 1.41), pennon(a, 3.54, 1.01)],
+        ivory,
+        'canvas'
+      )
+    }
+  }
 }
 
 function mill(b, p) {
-  const yaw = p.heading + PI * 0.69
+  const yaw = p.heading + PI * 0.24
   const f = frame([p.x, p.y, p.z], yaw)
   b.beam(f(0, -10), f(0, 13.8), 4.9, 4.22, 0xffe6c5, 36, 'ashlar')
   b.beam(f(0, 13.4), f(0, 14.1), 4.55, 4.55, timber, 36)
@@ -302,6 +327,27 @@ function mill(b, p) {
 
 function farmyard(b, track, random) {
   mill(b, track.sample(2290, 26))
+  // Small staggered sheaves follow the grade, leaving cart crossings open.
+  for (const [start, side] of [
+    [1850, -1],
+    [2112, 1],
+    [2250, -1],
+    [2470, 1],
+    [2600, -1],
+    [2810, 1],
+    [2890, -1]
+  ]) {
+    for (let i = 0; i < 10; i++) {
+      for (const row of [0, 1]) {
+        const p = track.sample(start + 5 * i + row * 2, side * (16 + row * 6 + 0.8 * cos(i)))
+        const f = frame([p.x, p.y, p.z], p.heading)
+        const h = 1.32 + 0.49 * sin(3.8 * i + start + row)
+        b.beam(f(0, -4), f(0, h * 0.69), 1.67, 0.93, 0xffca61, 10, 'bark')
+        b.beam(f(0, h * 0.69), f(0, h + 0.33), 1.04, 0.16, 0xffd16b, 10, 'bark')
+        b.beam(f(0, h * 0.69 - 0.12), f(0, h * 0.69), 1.08, 1.08, oak, 10, 'trim', MID)
+      }
+    }
+  }
   for (const [station, side] of [
     [1770, -1],
     [2060, -1],
