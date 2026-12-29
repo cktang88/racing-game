@@ -199,14 +199,14 @@ export function shoulderStrips(track, strip, material, width, length, inlay) {
     const right = side < 0 ? inner : outer
     if (inlay && start === 3580 && track.id === 'vale') {
       // Slippery polished setts in the cloister follow the exact shoulder.
-      strip(inlay, left, right, .039, .039, start, end, 1, .55, 0, true)
+      strip(inlay, left, right, 0.039, 0.039, start, end, 1, 0.55, 0, true)
       continue
     }
     const wet = track.id === 'nami'
     const n = Math.ceil((end - start) / length)
     for (let i = 0; i < n; i++) {
-      const a = start + (end - start) * i / n
-      const b = start + (end - start) * (i + 1) / n
+      const a = start + ((end - start) * i) / n
+      const b = start + ((end - start) * (i + 1)) / n
       // Alternate the middle of the water film to avoid dry seams.
       const panel = wet
         ? [0.1, 0.9, i % 2 ? 0.8 : 0.2, i % 2 ? 0.2 : 0.8]
@@ -231,7 +231,7 @@ export function* roadFeatureSteps(track, strip, owner, light, loader, pavement) 
       inlay = stone.clone()
       inlay.name = 'Polished cloister border'
       inlay.color.multiply(new T.Color(0x927c6f))
-      inlay.roughness = .59
+      inlay.roughness = 0.59
     }
     owner.userData.gravel = yield* looseSurfaceSteps(owner, track, light, loader, (mat, width, length) =>
       shoulderStrips(track, strip, mat, width, length, inlay)

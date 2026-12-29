@@ -564,8 +564,15 @@ function* groves(b, track, land, blocks, software) {
       // of stamping one solid shadow for the whole umbrella.
       if (j % 2 === 0) cast(null, top, s, radius * 0.49, 1)
       const paint = 0x72553f
-      b.beam(stem[2 + (j % 2)], elbow, 0.19, 0.122, paint, 6, 'bark')
-      b.beam(elbow, top, 0.126, 0.053, paint, 5, 'bark')
+      const fork = stem[2 + (j % 2)]
+      const knee = f(
+        0.42 + r * 0.17 * cos(t + 0.65),
+        y * (0.65 + 0.067 * sin(a + s)),
+        0.38 + r * 0.22 * sin(t + 0.65)
+      )
+      b.beam(fork, knee, 0.204, 0.151, paint, 5, 'bark')
+      b.beam(knee, elbow, 0.151, 0.102, paint, 5, 'bark')
+      b.beam(elbow, top, 0.105, 0.044, paint, 5, 'bark')
       const shade = 0.59 + 0.19 * cos(a)
       foliage([top[0], top[1] - 0.118 * h, top[2]], radius * 0.54, h * 0.246, 0, 3, shade)
       for (const side of [-1, 1]) {
@@ -607,10 +614,10 @@ function* groves(b, track, land, blocks, software) {
       const root = [p.x, ground(p.x, p.z) - 0.39, p.z]
       const h = 11 + rng() * 10
       if ((s > 5100 || s < 930) && rng() < 0.38) pine(root, h, s)
-      else if (rng() < 0.62) cypress(root, h * 0.8)
+      else if (rng() < 0.62) cypress(root, h * (s < 930 ? 0.63 : 0.8))
       else {
-        foliage(root, 4.1, h * 0.61, 2, 4)
-        if (near) cast(null, [p.x, root[1] + h * 0.44, p.z], s, 3.8, 1)
+        foliage(root, near ? 3.2 : 4.1, h * (near ? 0.43 : 0.61), 2, 4)
+        if (near) cast(null, [p.x, root[1] + h * 0.32, p.z], s, 3.8, 1)
       }
       for (let j = 0; j < 4; j++) {
         const q = track.sample(s + j * 2.2, side * (12.8 + rng() * 2.4))
@@ -650,7 +657,7 @@ function* groves(b, track, land, blocks, software) {
       if (s > 820 && side < 0) continue
       const p = track.sample(s, side * (12.2 + seed() * 1.4))
       if (!crowded(p.x, p.z, 8) && inspect(p.x, p.z).d > 2.7) {
-        bush([p.x, ground(p.x, p.z) - 0.41, p.z], 1.7, 3.2 + seed() * 2.1, seed() < 0.52 ? 2 : 4, MID)
+        bush([p.x, ground(p.x, p.z) - 0.41, p.z], 1.57, 2.3 + seed() * 1.75, seed() < 0.52 ? 2 : 4, MID)
       }
       for (let j = 0; j < (software ? 4 : 6); j++) {
         const q = track.sample(s + seed() * 4, side * (24 + j * 13 + 5 * sin(s / 29) + seed() * 3))

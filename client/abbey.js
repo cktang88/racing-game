@@ -201,8 +201,10 @@ export function* abbey(track, b) {
         const tone = glass[(i + lane + 3 * tile) % glass.length]
         const crown = u => 9.62 - 0.38 * Math.abs(u) - 1.33 * u * u
         const pane = (u, v, d = 0.34) => p(z + u * 1.47, 3.33 + v * (crown(u) - 3.33), d)
-        // Keep all four quatrefoils within a single UV chart. The last
-        // course curves up to a point between deep limestone reveals.
+        // Each pane is 2.94 m wide. Sample the atlas at its native
+        // aspect up to the pointed crown, clipping the last medallion
+        // against the arch instead of stretching it into the tip.
+        const base = 0.257 + ((tile % 2) * 185) / 1024
         const row = v =>
           Array.from({ length: 9 }, (_, k) => {
             const u = k / 4 - 1
@@ -210,12 +212,12 @@ export function* abbey(track, b) {
             return [
               ...p(z + u * 1.47, h, 0.34),
               (tile + 0.023 + (0.954 * k) / 8) / 6,
-              0.257 + v * 0.738,
+              base + ((h - 3.33) * 0.954 * 256) / (2.94 * 1024),
               v === 0 ? 0.59 : v === 1 ? 0.8 : 1
             ]
           })
         b.sheet([row(0), row(0.25), row(0.5), row(0.75), row(1)], tone, 'jewel')
-        for (const v of [0.25, 0.5, 0.75]) {
+        for (const v of [0.443, 0.89]) {
           const bar = u => p(z + u * 1.47, 3.33 + v * 5.08, 0.393)
           b.beam(bar(-1), bar(1), 0.044, 0.044, lead, 4)
         }

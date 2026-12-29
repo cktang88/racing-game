@@ -71,7 +71,17 @@ export function ribbons(scene, track) {
           if (track.id === 'nami' && s > 698 && s < 763)
             shade *= 0.38 + 0.62 * Math.min(1, Math.max(0, Math.abs(s - 729) - 6) / 21)
           if (track.id === 'caldera' && route === 1) shade *= 1 - 0.69 * Math.sin(t * Math.PI) ** 4
-          color.push(shade, shade, shade)
+          // Cool occlusion from the abbey vault. The entrance sits
+          // across the sun, so more light spills in on the west side.
+          if (track.id === 'vale' && !route && s >= 3576 && s <= 3716) {
+            const vault = T.MathUtils.smoothstep(Math.min(s - 3576, 3716 - s), 0, 11)
+            const occlusion = vault * (0.24 + 0.31 * T.MathUtils.smoothstep(-x, -4, 8))
+            color.push(
+              shade * (1 - occlusion),
+              shade * (1 - 0.84 * occlusion),
+              shade * (1 - 0.59 * occlusion)
+            )
+          } else color.push(shade, shade, shade)
         } else if (panel) {
           const v = panel.length > 2 ? panel[2] + (panel[3] - panel[2]) * t : t * repeats
           if (panel[4]) uv.push(panel[0] + (panel[1] - panel[0]) * t, panel[2] + (panel[3] - panel[2]) * u)
