@@ -74,8 +74,9 @@ function* campagna(b, track, software) {
       const rolling = sin(0.014 * x + 0.31 * sin(z * 0.082)) + cos(0.025 * z + 0.64 * cos(x * 0.07))
       const hill = Math.exp(-(((x - 312) / 272) ** 2 + ((z - 246) / 189) ** 2))
       const rim = clamp((hypot(x, z * 1.21) - 692) / 321)
-      const base =
-        17 + rolling * 6.6 + hill * 60 + rim * (49 + 14 * rolling + 17 * sin(z * 0.012 - x * 0.008))
+      const folds = sin(x * 0.098 + 1.7 * sin(z * 0.067)) + cos(z * 0.13 - x * 0.071)
+      const highland = 49 + 14 * rolling + 3.3 * folds + 17 * sin(z * 0.012 - x * 0.008)
+      const base = 17 + rolling * 6.6 + hill * 60 + rim * highland
       let y = mix(grade - 2.2, base, clamp((d - 7) / 49))
       y = mix(18, y, clamp((podium(x, z) - 1) * 4))
       y = mix(10.7, y, clamp((hypot(x - 490, z + 424) - 51) / 32))
@@ -618,77 +619,69 @@ function* groves(b, track, land, blocks, software) {
     }
   }
   const { cast } = shadows(b, track)
-  const seed = randomSource(91962)
-  // Pinus pinea forms a flat umbrella over a long, exposed trunk.
-  // Every branch ends within its own tuft. Lower shoots fork from
-  // the trunk at different heights and darken beneath the canopy.
-  const avenueSeed = randomSource(3091)
-  const avenueCrown = nursery(b, track, 4371)
-  const offshoots = nursery(b, track, 813)
+  // Pinus pinea has a few heavy limbs rising from a slanted bole.
+  // Each carries a fan of finer, shorter twigs reaching its own tuft.
+  const sprays = nursery(b, track, 4371)
   function pine(p, h, s, avenue = false) {
-    const shape = avenue ? avenueSeed : seed
-    const spray = avenue ? avenueCrown.foliage : foliage
-    const f = frame(p, shape() * 2 * PI)
-    const radius = h * (0.36 + shape() * 0.1)
-    const stem = [
-      p,
-      f(0.18, h * 0.19, 0.26),
-      f(0.66, h * 0.39, 0.24),
-      f(0.37, h * 0.53, 0.46),
-      f(0.84, h * 0.79, 0.7)
-    ]
-    limb(b, stem, [0.57, 0.4, 0.33, 0.232, 0.112], 8, 0xf6f3f0)
-    for (let j = 0; j < (avenue ? 6 : 9); j++) {
-      const bend = sin(2.79 * j + s)
-      const a = 2.4 * j + 0.27 * bend
-      const r = radius * (0.47 + shape() * 0.42)
-      const y = h * (0.75 + shape() * 0.11 - (0.09 * r) / radius)
-      const t = a + 0.15 + shape() * 0.31
-      const elbow = f(0.55 + r * 0.43 * cos(t), y * (0.85 + 0.06 * bend), 0.33 + r * 0.43 * sin(t))
-      const top = f(0.57 + r * cos(a), y + h * 0.087, 0.39 + r * sin(a))
-      // Resolve the separate lobes of the crown on the road instead
-      // of stamping one solid shadow for the whole umbrella.
-      if (!avenue && j % 2 === 0) cast(null, top, s, radius * 0.49, 1)
-      const paint = 0xd6ccbd
-      const fork = stem[2 + (j % 2)]
-      const knee = f(
-        0.42 + r * 0.17 * cos(t + 0.65),
-        y * (0.73 + 0.051 * sin(a + s)),
-        0.38 + r * 0.22 * sin(t + 0.65)
+    // A private seed keeps adjacent trees stable when a fork is added.
+    const shape = randomSource(913 + floor(s * 101))
+    const f = frame(p, shape() * PI * 2)
+    const radius = h * (0.37 + shape() * 0.11)
+    const thickness = 0.25 + h * 0.01
+    const lean = h * (0.041 + 0.149 * shape())
+    const twist = shape() * 2 * PI
+    const height = 0.28 + 0.12 * shape()
+    const bole = t =>
+      f(
+        lean * (t + 0.11 * sin(8 * t)) + h * 0.014 * (cos(13 * t + twist) - cos(twist)),
+        h * t,
+        h * 0.045 * (sin(6 * t + twist) - sin(twist))
       )
-      limb(b, [fork, knee, elbow, top], [0.204, 0.151, 0.102, 0.044], 5, paint)
-      const shade = 0.75 + 0.21 * cos(a)
-      spray([top[0], top[1] - 0.096 * h, top[2]], radius * 0.59, h * 0.266, 0, 3, shade)
-      if (avenue) {
-        // Short live spurs break up the sky between the scaffold limbs.
-        if (j % 2 === 0) {
-          const shoot = f(0.55 + r * 0.63 * cos(t + 0.68), y * 0.97, 0.33 + r * 0.63 * sin(t + 0.68))
-          b.beam(elbow, shoot, 0.085, 0.029, paint, 4, 'bark', MID)
-          offshoots.foliage(shoot, radius * 0.32, h * 0.157, 1, 2, shade * 0.81, MID)
-        }
-        continue
+    const trunk = [0, 0.05, 0.16, height - 0.065, height, height + 0.092, height + 0.15, 0.68]
+    const widths = [1.48, 1.14, 0.94, 0.84, 0.9, 0.73, 0.56, 0.23].map(w => thickness * w)
+    limb(b, trunk.map(bole), widths, 8, 0xddd6d3)
+    const stems = avenue ? 3 : 4
+    const sunward = shape() * 2 * PI
+    const lower = floor(shape() * stems)
+    const shade = 0.62 + shape() * 0.15
+    for (let j = 0; j < stems; j++) {
+      const a = (2 * PI * j) / stems + 0.52 * shape()
+      const length = radius * (0.6 + 0.32 * shape())
+      const fork = trunk[j === lower ? 3 : 4 + j % 3]
+      const pitch = 0.61 + 0.091 * shape() + 0.026 * sin(a + twist) - (j === lower ? 0.058 : 0)
+      const branch = (r, t, angle) => {
+        const base = bole(t)
+        return [base[0] + r * length * cos(angle), base[1], base[2] + r * length * sin(angle)]
       }
-      for (const side of [-1, 1]) {
-        const tilt = a + side * 1.19
-        const sprig = f(
-          0.57 + r * cos(a) + radius * 0.29 * cos(tilt),
-          y + h * 0.092,
-          0.39 + r * sin(a) + radius * 0.29 * sin(tilt)
-        )
-        b.beam(elbow, sprig, 0.089, 0.021, paint, 4, 'trim', MID)
-        spray(
-          [sprig[0], sprig[1] - 0.062 * h, sprig[2]],
-          radius * 0.31,
-          0.183 * h,
-          side < 0 ? 0 : 1,
-          2,
-          shade + 0.16,
-          MID
-        )
+      const crook = shape() - 0.5
+      const joint = branch(0.54, pitch, a + 0.31 * crook)
+      const heel = branch(0.21, mix(fork, pitch, 0.38), a + crook * 1.98)
+      const bend = branch(0.44, mix(fork, pitch, 0.69), a - 0.32 * sin(a + twist))
+      const width = thickness * (0.49 + shape() * 0.17)
+      const timber = 0xccc1b2
+      limb(b, [bole(fork), heel, bend, joint], [width, 0.81 * width, 0.66 * width, 0.51 * width], 5, timber)
+      // Shaded needles cluster around the lower fork. Grow them
+      // directly from the bend so no bare spur spans a sky gap.
+      const light = shade + 0.16 * cos(a - sunward)
+      sprays.foliage(joint, radius * 0.49, h * 0.218, 0, 3, light * 0.81)
+      if (j === lower || cos(a + twist) < 0) {
+        sprays.foliage(bend, radius * 0.38, h * 0.172, 0, 2, light * 0.68)
       }
+      const count = j === 1 ? 3 : 2
+      for (let k = 0; k < count; k++) {
+        const turn = a + 0.83 * (k / (count - 1) - 0.5) + 0.22 * (shape() - 0.5)
+        const reach = 0.77 + 0.36 * shape()
+        const lift = pitch + 0.091 + shape() * 0.078
+        const elbow = branch(mix(0.54, reach, 0.65), mix(pitch, lift, 0.41), turn + 0.14 * crook)
+        const tip = branch(reach, lift, turn)
+        limb(b, [joint, elbow, tip], [0.092, 0.054, 0.019], 4, timber)
+        const spread = radius * (0.41 + 0.17 * shape())
+        sprays.foliage(tip, spread, h * (0.18 + shape() * 0.076), 0, 3, light + 0.16)
+      }
+      if (!avenue && j % 2 === 0) cast(null, joint, s, radius * 0.65, 1)
     }
-    spray(f(0.72, h * 0.663, 0.48), radius * 0.88, 0.321 * h, 0, 4, 0.89)
-    if (!avenue) cast(p, stem[4], s, radius * 0.88, 1)
+    sprays.foliage(bole(0.68), radius * 0.95, h * 0.322, 0, 4, shade)
+    if (!avenue) cast(p, bole(0.68), s, radius * 0.88, 1)
   }
   const rng = randomSource(2879)
   const crowded = (x, z, distance) => blocks.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < distance ** 2)
@@ -711,7 +704,12 @@ function* groves(b, track, land, blocks, software) {
         // Umbrella pines break the cypress avenue on the high road.
         // The higher crowns share the original stone pine branching pattern.
         if (s > 3280 && s < 3890 && sin(s * 0.11 + side) > 0.07) {
-          pine(root, h * 0.88, s, true)
+          // Pull wide crowns away from the sight line to the Cistern
+          // shortcut board on the outside of the bend.
+          if (side > 0 && s > 3460 && s < 3490) {
+            const q = track.sample(s, 21)
+            pine([q.x, ground(q.x, q.z) - 0.39, q.z], h * 0.88, s, true)
+          } else pine(root, h * 0.88, s, true)
         } else cypress(root, h * (s < 930 || (s > 3280 && s < 3890) ? 0.63 : 0.8))
       } else {
         if (near) thicket(root, 2.94, h * 0.47)
@@ -771,6 +769,51 @@ function* groves(b, track, land, blocks, software) {
     const width = height * (0.79 + 0.25 * field())
     appia.foliage([p.x, ground(p.x, p.z) - 0.65, p.z], width, height, field() < 0.6 ? 2 : 4, 2, 0.57)
   }
+  // Low ground cover groups along the outer edges of the lane. Keep
+  // gaps between clumps to expose the dry field and sunlit edges.
+  for (let s = 3300; s < 3825; s += 11 + 12 * field()) {
+    const side = field() > 0.24 ? 1 : -1
+    const offset = 21 + 7 * field()
+    for (let j = 0; j < 7; j++) {
+      const p = track.sample(s + 10 * field(), side * (offset + field() * 5))
+      if (inspect(p.x, p.z).d < 4 || crowded(p.x, p.z, 6)) continue
+      const root = [p.x, ground(p.x, p.z) - 0.36, p.z]
+      const h = 1.66 + 1.3 * field()
+      appia.foliage(root, h * 1.37, h, j % 2 ? 2 : 4, 2, 0.66, MID)
+    }
+  }
+  // Cypress windbreaks cross the contours in short dense groups. Use the
+  // existing grove texture, with a longer view distance for the far ridge.
+  const hill = randomSource(14569)
+  const crest = nursery(b, track, 7253)
+  for (const [x, z, n, yaw] of [
+    [875, 192, 7, 1.88],
+    [926, 215, 9, 1.52],
+    [911, 287, 6, 0.71],
+    [839, 108, 8, 2.06],
+    [933, 153, 11, 1.03]
+  ]) {
+    for (let i = 0; i < n; i++) {
+      const u = x + 4.6 * i * cos(yaw) + 1.8 * hill()
+      const v = z + 4.6 * i * sin(yaw) + 2 * hill()
+      const height = 9 + 6 * hill()
+      crest.foliage([u, ground(u, v) - 1.4, v], height * 0.153, height, 3, 2, 0.53, 0, 'windbreak')
+    }
+  }
+  // Holm oak clumps grow down the ravines with bare belts between.
+  for (let i = 0; i < 115; i++) {
+    if (i % 12 === 0) yield
+    const x = 708 + hill() * 256
+    const z = 24 + hill() * 327
+    const y = ground(x, z)
+    if (sin(y * 0.17 + z * 0.053) + cos(z * 0.098 - x * 0.022) < -0.29) continue
+    for (let j = 0; j < 7; j++) {
+      const u = x + 25 * (hill() - 0.5)
+      const v = z + 38 * (hill() - 0.5)
+      const h = 5 + hill() * 7
+      crest.foliage([u, ground(u, v) - 2, v], h * 0.89, h, 3, 2, 0.41, 0, 'windbreak')
+    }
+  }
   // Wild thyme and grass break the long top edge of the roadside
   // stone. Keep this independent of the landmark planting sequence.
   const verge = randomSource(43321)
@@ -794,6 +837,7 @@ function* groves(b, track, land, blocks, software) {
       yield
     }
   }
+  const seed = randomSource(91962)
   // Dark cypress windbreaks follow the contours of the outer slopes.
   // Break long rows into irregular blocks of silver olives and holm oak.
   for (let s = 342; s < 921; s += 4.8 + seed() * 2.3) {
@@ -833,7 +877,8 @@ function* groves(b, track, land, blocks, software) {
     if (reserved(x, z, 4) || inspect(x, z).d < 15 || crowded(x, z, 12)) continue
     if (x < -316 && z < 10 && z > -321 && x > -690) continue
     const h = 4.5 + rng() * 13
-    foliage([x, ground(x, z) - 0.9, z], h * (0.43 + 0.12 * cos(x)), h, i % 3, 2, 0.52 + 0.18 * sin(z * 0.16))
+    const cover = h * (0.56 + 0.12 * cos(x))
+    foliage([x, ground(x, z) - 0.9, z], cover, h, i % 2 ? 0 : 3, 2, 0.52 + 0.18 * sin(z * 0.16))
   }
 }
 
@@ -925,6 +970,7 @@ export function* addDeltaSteps(group, track, software) {
   if (browser) addAugustus(group, track, software)
   materials.sand = romanSand(group)
   romanStone(group, materials, software)
+  materials.windbreak = materials.leaf
   const b = batches(group, materials, undefined, true)
   yield
   const land = yield* campagna(b, track, software)

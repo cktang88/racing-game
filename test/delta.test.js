@@ -21,7 +21,7 @@ test('Via Imperia architecture leaves the race line and every shortcut clear', t
   const ray = new T.Raycaster()
   const up = new T.Vector3(0, 1, 0)
   const origin = new T.Vector3()
-  const solid = group.children.filter(mesh => /ashlar|masonry|trim|roof|grass/.test(mesh.name))
+  const solid = group.children.filter(mesh => /ashlar|masonry|trim|roof|grass|bark/.test(mesh.name))
   assert.ok(solid.length > 0)
   for (const mesh of solid) mesh.geometry.computeBoundingBox()
   function clear(s, x, cut) {
@@ -42,6 +42,26 @@ test('Via Imperia architecture leaves the race line and every shortcut clear', t
   for (let s = 0; s < track.length; s += 9) {
     clear(s, 0)
     for (const side of [-1, 1]) clear(s, side * (track.edge(s, side) - 0.9))
+  }
+  // Trackside pines can cover a shortcut sign from a distance even
+  // while leaving ample clearance for a driver underneath the crown.
+  const trees = group.children.filter(m => /leaf|bark|windbreak/.test(m.name))
+  const ridge = trees.filter(m => m.name.includes('windbreak'))
+  const triangles = ridge.reduce((n, m) => n + m.geometry.index.count / 3, 0)
+  assert.ok(triangles > 0 && triangles < 3000)
+  assert.ok(ridge.every(m => !m.castShadow && m.material === trees.find(t => t.name.includes('leaf')).material))
+  for (const cut of track.cuts) {
+    const sign = cut.start - 41
+    const p = track.sample(sign, 6.6 * cut.side)
+    const centre = new T.Vector3(p.x, p.y + 6.9, p.z)
+    for (let distance = 20; distance <= 130; distance += 5) {
+      const q = track.sample(sign - distance)
+      origin.set(q.x, q.y + 3.6, q.z)
+      ray.set(origin, centre.clone().sub(origin).normalize())
+      ray.far = centre.distanceTo(origin)
+      const nearby = trees.filter(m => ray.ray.intersectsBox(m.geometry.boundingBox))
+      assert.equal(ray.intersectObjects(nearby, false).length, 0, cut.name + ' obscured at ' + distance)
+    }
   }
   const tiber = group.children.find(m => m.name.includes('stream'))
   update(3, 1 / 60, null)
