@@ -1,509 +1,535 @@
 import * as T from 'three'
-import { at, batches, frame, MID, randomSource, tau } from './lido-batch.js'
+import { addAugustus } from './rome-augustus.js'
+import { at, batches, clamp, frame, mix, MID, randomSource } from './lido-batch.js'
 import { finishBuild } from './build-steps.js'
 import { nursery } from './lido-plants.js'
-import { courseTextures } from './textures.js'
+import { seasideMaterials } from './lido-materials.js'
+import { monuments, romanFabric, romanSand } from './rome-monuments.js'
 
-const { sin, cos } = Math
-const ivory = 0xffefd4,
-  steel = 0x30404c,
-  signal = 0xf54c21,
-  zinc = 0x918f83,
-  aqua = 0x1b939a
+const { sin, cos, hypot, abs, min, max, floor, PI } = Math
+const marble = 0xffefcb,
+  brick = 0xb96742,
+  gold = 0xffbf50,
+  wine = 0x972639
+const river = x => -243 + 29 * sin(x * 0.017) - max(0, 247 - x) * 2.3
+const bank = (x, z) => abs(z - river(x)) - 39 - 4 * cos(x * 0.031)
+const podium = (x, z) => hypot((x + 518) / 120, (z + 134) / 130)
+const circus = (x, z) => x > -54 && x < 78 && z < 61 && z > -315
+const temple = (x, z) => hypot(x - 299, z - 126)
+const far = 1260
 
-// Only stream the charts used here. Coast's sky shader already intersects
-// the sea at y=0, so the breakers and pier boots meet animated water.
-function materials(group, software) {
-  const loader = courseTextures(group)
-  const map = (name, colour = true) => {
-    const m = loader.load((name.startsWith('/') ? name : '/lido/' + name) + '.webp')
-    if (colour) m.colorSpace = T.SRGBColorSpace
-    m.wrapS = m.wrapT = T.RepeatWrapping
-    m.anisotropy = 4
-    return m
-  }
-  const shared = { vertexColors: true, side: T.DoubleSide }
-  const lambert = options => new T.MeshLambertMaterial({ ...shared, ...options })
-  const coating = options => (software ? lambert() : new T.MeshStandardMaterial({ ...shared, ...options }))
-  const decal = options =>
-    new T.MeshBasicMaterial({
-      ...shared,
-      transparent: true,
-      depthWrite: false,
-      forceSinglePass: true,
-      ...options
-    })
-  return {
-    trim: lambert(),
-    masonry: software
-      ? lambert({ map: map('/road/sections/slab-diff') })
-      : new T.MeshStandardMaterial({
-          ...shared,
-          map: map('/road/sections/slab-diff'),
-          normalMap: map('/road/sections/slab-normal', false),
-          normalScale: new T.Vector2(0.62, 0.62),
-          roughness: 0.91
-        }),
-    canvas: lambert({ emissive: 0x200b02 }),
-    pearl: coating({ metalness: 0.22, roughness: 0.36 }),
-    // A single layer over the equipment bay. The rear wall occludes
-    // the other cabins so transparent panes never sort through each other.
-    glass: new T.MeshStandardMaterial({
-      ...shared,
-      transparent: true,
-      opacity: 0.37,
-      depthWrite: false,
-      forceSinglePass: true,
-      metalness: 0.28,
-      roughness: 0.13,
-      envMapIntensity: 1.16
-    }),
-    enamel: new T.MeshBasicMaterial(shared),
-    crag: lambert({ map: map('stone04'), normalMap: software ? null : map('relief04', false) }),
-    grass: lambert({ map: map('turf') }),
-    leaf: new T.MeshBasicMaterial({ ...shared, map: map('groves'), alphaTest: 0.47 }),
-    surf: decal({ map: map('surf') }),
-    shade: decal({ map: map('canopy', false), color: 0x142034, polygonOffset: true, polygonOffsetFactor: -1 })
-  }
-}
-
-function* piers(b, track) {
-  // Continuous side girders tie the turbine crossing to its concrete pier caps.
-  for (let s = 3240; s < 4200; s += 6) {
-    if (s % 192 === 0) yield
-    if (track.branch(s) || track.branch(s + 6)) continue
-    for (const side of [-1, 1]) {
-      const edge = (ds, y) => at(track, s + ds, side * 8.8, y)
-      b.face([edge(0, -2.9), edge(6, -2.9), edge(6, -0.4), edge(0, -0.4)], steel)
-      b.beam(edge(0, -2.8), edge(6, -2.8), 0.19, 0.19, ivory, 4)
-      b.beam(edge(0, -2.8), edge(0, -0.45), 0.16, 0.16, zinc, 4)
-      if (s % 24 === 0) b.beam(edge(0, -2.8), edge(6, -0.45), 0.16, 0.16, signal, 4)
-    }
-  }
-  for (let s = 8; s < track.length; s += 37) {
-    if ((s - 8) % (37 * 24) === 0) yield
-    // Opening straight runs directly below the stay bridge.
-    if (s > 2042 && s < 2132) continue
-    const cut = track.branch(s)
-    for (const route of cut && s > cut.start + 38 && s < cut.end - 38 ? [0, cut.route] : [0]) {
-      const p = track.sample(s, 0, route)
-      const f = frame([p.x, 0, p.z], p.heading)
-      const h = p.y - 1.6
-      const w = route ? 2.6 : cut ? 3.9 : 7.4
-      // With a 720 m draw distance, opposing sections of the lap remain
-      // visible beyond the 294 m trim range. Match the deck even at the
-      // corners of the frustum on reduced-resolution presets.
-      const supportRange = 1370
-      b.box(f(0, h), 2 * w, 1.8, 3.2, 0xb0b7b5, p.heading, 'trim', supportRange)
-      if (!cut && h > 10) b.box(f(0, h - 1.02), 2 * w + 0.18, 0.26, 3.48, steel, p.heading)
-      b.box(f(0, 0.45), 1.4 * w + 2, 2.2, 5.2, steel, p.heading, 'trim', supportRange)
-      for (const side of [-1, 1]) {
-        b.beam(f(side * w * 0.4, 0), f(side * w * 0.4, h), 1.45, 1.1, 0xb4b2a8, 8, 'trim', supportRange)
-        if (h > 12 && !cut)
-          b.beam(f(side * w * 0.4, h - 8), f(side * w * 0.9, h), 0.84, 1.1, zinc, 6, 'trim', supportRange)
+// The aqueduct crosses the valley, so only the lower road can affect
+// local terrain. Keep both cut elevations in the clearance field.
+function survey(track) {
+  const cells = new Map()
+  const index = (x, z) => floor(x / 60) + 128 * floor(z / 60)
+  function add(s, route) {
+    const p = track.sample(s, 0, route)
+    p.radius = route ? 4 : 9
+    const k = index(p.x, p.z)
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        const cell = k + i + 128 * j
+        if (!cells.has(cell)) cells.set(cell, [])
+        cells.get(cell).push(p)
       }
-    }
   }
-  for (const s of [2024, 2142]) {
-    const p = track.sample(s)
-    const f = frame([p.x, p.y, p.z], p.heading)
-    for (const side of [-1, 1]) {
-      const x = 12.8 * side
-      b.box(f(x, 1 - p.y), 6, 3, 8, steel, p.heading)
-      b.beam(f(x, -p.y), f(x, 19), 2.4, 1.5, signal, 10, 'canvas')
-      b.beam(f(x, 19), f(4 * side, 45), 1.52, 0.98, signal, 10, 'canvas')
-      b.beam(f(4 * side, 44.6), f(4 * side, 45.6), 1, 0.86, 0xff3719, 10, 'enamel')
-      for (const direction of [-1, 1])
-        for (let j = 0; j < 8; j++) {
-          const a = f(side * (4.4 + j * 0.88), 43.6 - j * 2.85)
-          const d = at(track, s + direction * (56 - j * 6), side * 10.3, -0.5)
-          b.beam(a, d, 0.125, 0.125, ivory, 5)
-          const socket = d.map((v, k) => v + (a[k] - v) * 0.075)
-          b.beam(d, socket, 0.28, 0.18, steel, 6)
-          b.box(d, 0.86, 1.1, 1.42, zinc, track.sample(s + direction * (56 - j * 6)).heading)
+  for (let s = 0; s < track.length; s += 5) if (s < 1810 || s > 2510) add(s, 0)
+  for (const c of track.cuts) for (let s = c.start; s < c.end; s += 4) add(s, c.route)
+  return (x, z) => {
+    let grade = 0,
+      d = 100,
+      ceiling = 500
+    const nearby = cells.get(index(x, z))
+    if (nearby)
+      for (const p of nearby) {
+        const dx = x - p.x,
+          dz = z - p.z
+        if (dx * dx + dz * dz > 3600) continue
+        const gap = Math.sqrt(dx * dx + dz * dz) - p.radius
+        if (gap < d) {
+          d = gap
+          grade = p.y
         }
-    }
-    for (const [h, w] of [
-      [15, 26],
-      [43, 10]
-    ]) {
-      b.box(f(0, h), w, 1.75, 2.2, 0xab3421, p.heading, 'canvas')
-      for (const side of [-1, 1]) {
-        b.box(f(0, h + side * 0.84), w, 0.26, 2.67, signal, p.heading, 'canvas')
-        for (let x = 1; x < w * 0.5; x += 2) b.box(f(x * side, h), 0.22, 1.55, 2.45, 0xd25136, p.heading)
+        ceiling = min(ceiling, p.y - 2.6 + max(0, gap - 10) * 1.05)
       }
-    }
+    return { grade, d, ceiling }
   }
 }
 
-function* islands(b, software, track) {
-  const { foliage, bush } = nursery(b, track, 1642)
-  const scrub = randomSource(7439)
-  const rand = randomSource(28364)
-  const island = (x, z, radius, height) => {
-    const rings = Array.from({ length: 12 }, () => [])
-    const n = software ? 56 : 96
-    const phase = rand() * tau
-    for (let i = 0; i <= n; i++) {
-      const a = (tau * i) / n
-      const r = radius * (0.94 + 0.039 * cos(a * 9) + 0.021 * sin(a * 17 + phase))
-      const h = height * (0.93 + 0.055 * sin(5 * a) + 0.015 * cos(15 * a))
-      const put = (k, d, y, v, lum) => {
-        const px = x + cos(a) * d,
-          pz = z + sin(a) * d
-        rings[k].push([px, y, pz, (i * radius) / n, v, lum])
-      }
-      put(0, r + 4, 0.15, 0, 0.9)
-      put(1, r, 0.15, 1, 1)
-      // Scoured intertidal band, then a projecting shelf over a dark joint.
-      // Correlated grooves carry the erosion vertically across courses.
-      const fault = Math.max(0, sin(15 * a + phase) + 0.56 * cos(31 * a)) ** 2
-      const wall = r * (0.77 - 0.032 * fault + 0.028 * cos(6 * a))
-      // Exposed spurs alternate with narrow V-shaped gullies. Grass
-      // hangs farther over the sheltered edge of each gully.
-      const inlet = Math.max(0, cos(7 * a - phase) + 0.32 * cos(19 * a)) ** 2
-      const cap = r * (0.699 + 0.046 * sin(13 * a) - 0.053 * inlet)
-      const toe = 0.027 + 0.073 * Math.max(0, sin(17 * a + phase))
-      const lip = h * (1 - 0.099 * inlet + 0.038 * sin(12 * a + phase))
-      const level = 0.98 - fault * 0.21
-      put(2, r, -0.42, 0, 0.26)
-      put(3, r * 0.94, h * 0.09, h * 0.012, 0.47)
-      put(4, wall + r * 0.063, h * 0.26, h * 0.034, level * 0.83)
-      put(5, wall, h * 0.37, h * 0.05, level * 0.48)
-      put(6, wall + r * 0.024, h * 0.42, h * 0.055, level * 0.64)
-      put(7, cap + r * 0.015, lip * (1 - toe), lip * 0.13, level * 0.71)
-      put(8, cap + r * 0.026, lip, lip * 0.14, level * 0.86)
-      // Roll the turf over each joint so the topsoil retains a rim of
-      // light even when the face underneath it is in shadow.
-      put(9, cap + r * 0.011, lip + 0.47 + toe * 6, lip * 0.14 + 0.13, level * 1.53)
-      if (i < n && sin(11 * a - phase) > 0.18) {
-        const ledge = [x + cos(a) * (cap + r * 0.024), lip - 0.64, z + sin(a) * (cap + r * 0.024)]
-        foliage(ledge, 1.7 + 1.3 * cos(a * 4) ** 2, 1.5 + sin(a * 3) ** 2, 4, 2, 0.89)
-      }
-      put(10, r * 0.54, height, h * 0.14 + 1, 1.12)
-      put(11, 0, height, h * 0.14 + radius * 0.1, 0.94)
-      if (i < n && scrub() < 0.68) {
-        const radius = r * (0.24 + scrub() * 0.26)
-        const pos = [x + radius * cos(a), height - 0.4, z + radius * sin(a)]
-        const size = (3.1 + scrub() * 6) * (0.85 + 0.22 * sin(a * 5))
-        foliage(pos, size * 0.64, size, Math.floor(scrub() * 3), 3, 0.74)
-        if (i % 2 === 0) bush([pos[0] + 1.8, height - 0.23, pos[2] - 1.7], 2.2, size * 0.59, 4, MID)
-        const f = frame([pos[0], height + 0.052, pos[2]], a)
-        b.face(
-          [f(-size, 0, -size), f(size, 0, -size), f(size, 0, size), f(-size, 0, size)],
-          0x888888,
-          'shade',
-          [0.51, 0.01, 0.99, 0.49]
-        )
-      }
+// One landscape for terraces, olive groves and the valley cut by the Tiber.
+// Bank vertices stop at the animated water plane.
+function* campagna(b, track, software) {
+  const inspect = survey(track)
+  const step = software ? 10 : 8
+  const size = 2400 / step
+  const data = new Float32Array((size + 1) * (size + 1))
+  const key = (i, j) => i + (size + 1) * j
+  for (let j = 0; j <= size; j++) {
+    const z = j * step - 1200
+    for (let i = 0; i <= size; i++) {
+      const x = i * step - 1200
+      const { grade, d, ceiling } = inspect(x, z)
+      const rolling = sin(0.014 * x + 0.31 * sin(z * 0.082)) + cos(0.025 * z + 0.64 * cos(x * 0.07))
+      const hill = Math.exp(-(((x - 312) / 272) ** 2 + ((z - 246) / 189) ** 2))
+      const rim = clamp((hypot(x, z * 1.21) - 692) / 321)
+      const base =
+        17 + rolling * 6.6 + hill * 60 + rim * (49 + 14 * rolling + 17 * sin(z * 0.012 - x * 0.008))
+      let y = mix(grade - 2.2, base, clamp((d - 7) / 49))
+      y = mix(18, y, clamp((podium(x, z) - 1) * 4))
+      y = mix(10.7, y, clamp((hypot(x - 490, z + 424) - 51) / 32))
+      y = mix(76.7, y, clamp((temple(x, z) - 42) / 35))
+      if (circus(x, z)) y = 11.35
+      if (!circus(x, z) || x < 16) y = min(ceiling, y)
+      const shore = bank(x, z)
+      data[key(i, j)] = max(0, min(y, shore * 0.5))
     }
-    b.sheet(rings.slice(0, 2), 0xd7f9ff, 'surf')
-    b.sheet(rings.slice(2, 9), 0xb7baae, 'crag')
-    b.sheet(rings.slice(8), 0xc4cc89, 'grass')
+    if (j % 10 === 0) yield
   }
-  for (const p of [
-    [-531, -425, 74, 68],
-    [-704, -557, 50, 113],
-    [-510, -654, 97, 87],
-    [-805, -267, 68, 46],
-    [-609, -124, 59, 54],
-    [-288, -204, 65, 88],
-    [-229, 39, 90, 57],
-    [221, 113, 120, 34],
-    [335, -282, 46, 17],
-    [567, -495, 55, 28],
-    [550, -232, 32, 12],
-    [788, -126, 70, 76],
-    [287, 353, 37, 82],
-    [43, 576, 96, 68],
-    [-113, 471, 85, 34],
-    [-477, 444, 69, 17]
-  ]) {
-    island(...p)
-    yield
-  }
-  // Lantern windows, projecting balcony, lightning conductor and guardrail.
-  const f = frame([-531, 68, -425], 0)
-  for (let i = 0; i < 7; i++)
-    b.beam(f(0, i * 6), f(0, i * 6 + 6), 7 - i * 0.5, 6.5 - i * 0.5, i % 2 ? signal : ivory, 32, 'pearl')
-  b.beam(f(0, 42), f(0, 43), 5.2, 5.2, steel, 24)
-  b.beam(f(0, 43), f(0, 48), 3, 3, 0xffea9a, 24, 'enamel')
-  b.beam(f(0, 48), f(0, 51), 4, 0.12, signal, 24, 'canvas')
-  b.beam(f(0, 51), f(0, 55), 0.11, 0.055, steel)
-  b.beam(f(0, 42.98), f(0, 43.02), 5.2, 0.01, steel, 32)
-  for (let i = 0; i < 24; i++) {
-    const pos = (j, h) => f(4.93 * sin((tau * j) / 24), h, 4.93 * cos((tau * j) / 24))
-    b.beam(pos(i, 43), pos(i, 44.46), 0.066, 0.066, steel, 4)
-    b.beam(pos(i, 44.46), pos(i + 1, 44.46), 0.078, 0.078, steel, 4)
-  }
-  for (let i = 0; i < 12; i++) {
-    const x = 3.1 * sin((tau * i) / 12),
-      z = 3.1 * cos((tau * i) / 12)
-    b.beam(f(x, 43, z), f(x, 48, z), 0.17, 0.17, steel)
-  }
-}
-
-function* turbines(b) {
-  const rand = randomSource(6345)
-  for (const [x, z, h] of [
-    [765, 41, 85],
-    [683, 208, 102],
-    [558, 253, 118],
-    [461, 372, 136],
-    [431, 516, 118],
-    [302, 585, 107],
-    [175, 646, 92],
-    [550, 52, 113],
-    [436, 12, 92],
-    [858, 207, 79],
-    [721, 354, 89],
-    [600, 469, 78]
-  ]) {
-    const yaw = 0.9
-    const f = frame([x, 0, z], yaw)
-    b.beam(f(0, 0), f(0, 10), 5, 4, 0xffb639, 14)
-    b.beam(f(0, 9.4), f(0, 10), 6.7, 6.7, steel, 16)
-    for (let j = 0; j < 12; j++) {
-      const post = (k, y) => f(6.3 * cos((k * tau) / 12), y, 6.3 * sin((k * tau) / 12))
-      b.beam(post(j, 10), post(j, 11.4), 0.105, 0.105, signal, 4)
-      b.beam(post(j, 11.4), post(j + 1, 11.4), 0.105, 0.105, signal, 4)
-    }
-    b.beam(f(0, 10), f(0, h), 4, 1.65, 0xc5d1d6, 24, 'pearl')
-    // Flange rings, a contrast band and louvred nacelle cooling vents.
-    for (let j = 1; j <= 4; j++) {
-      const y = 10 + ((h - 10) * j) / 5
-      const r = 4 - (2.35 * j) / 5 + 0.055
-      b.beam(f(0, y), f(0, y + 0.24), r, r, 0x728994, 20, 'pearl')
-    }
-    b.beam(f(0, h - 5), f(0, h - 4), 1.86, 1.84, signal, 20, 'pearl')
-    b.beam(f(0, h - 3.9), f(0, h - 2), 1.86, 1.84, steel, 20, 'pearl')
-    b.box(f(0, h, -2), 4.4, 4.8, 12, ivory, yaw, 'pearl')
-    b.box(f(0, h + 2.6, -6), 0.9, 0.6, 1.1, 0xff4028, yaw, 'enamel')
-    // Spinner seen nearly end-on from the service bend. Use tangent
-    // rings to retain a rounded nose all the way through a revolution.
-    b.beam(f(0, h, 3.8), f(0, h, 4.46), 2.36, 2.36, steel, 24, 'pearl')
-    const rows = []
-    for (let k = 0; k <= 8; k++) {
-      const a = -0.39 + (1.96 * k) / 8
-      const r = 3.16 * cos(a)
-      rows.push(
-        Array.from({ length: 25 }, (_, i) => {
-          const j = (tau * i) / 24
-          return [...f(r * sin(j), h + r * cos(j), 5.57 + 3.93 * sin(a)), i / 24, k / 8, 0.81 + 0.17 * cos(j)]
-        })
-      )
-    }
-    b.sheet(rows, ivory, 'pearl')
-    b.box(f(0, h, -8.1), 3.95, 3.3, 0.3, steel, yaw, 'pearl')
-    for (const side of [-1, 1]) {
-      b.box(f(2.23 * side, h, -5.4), 0.11, 1.97, 3.74, 0x415261, yaw, 'pearl')
-      for (let j = -2; j <= 2; j++)
-        b.box(f(2.31 * side, h + j * 0.39, -5.4), 0.16, 0.13, 3.76, 0x8999a0, yaw, 'pearl', MID)
-      b.box(f(2.23 * side, h, 1), 0.12, 0.71, 5.4, signal, yaw, 'pearl')
-    }
-    b.beam(f(0, h + 2.3, -6), f(0, h + 5, -6), 0.13, 0.1, steel, 5)
-    b.beam(f(0, h + 5, -6), f(0, h + 5.55, -6), 0.22, 0.23, 0xff5030, 6, 'enamel')
-    const phase = rand() * tau
-    b.rig(
-      'Wind rotor',
-      'pearl',
-      rotor => {
-        for (let i = 0; i < 3; i++) {
-          const a = (tau * i) / 3
-          const point = (u, v, w) => [u * cos(a) - v * sin(a), u * sin(a) + v * cos(a), w, u, v]
-          // Round pitch bearing and a thick root transitioning into a
-          // twisted airfoil. A closed profile keeps a visible leading edge
-          // from the service road, where the blade is almost edge-on.
-          const section = (v, u, width, t, twist) =>
-            Array.from({ length: 13 }, (_, k) => {
-              const angle = (tau * k) / 12
-              const w = width * cos(angle),
-                depth = t * sin(angle) * (1 - 0.24 * cos(angle))
-              return point(u + w * cos(twist) - depth * sin(twist), v, w * sin(twist) + depth * cos(twist))
-            })
-          const root = section(3.68, 0, 1.62, 1.39, 0.44)
-          const tip = section(38, 2, 1.09, 0.44, 0.09)
-          rotor.sheet([section(2.15, 0, 1.73, 1.6, 0.44), root], 0x435967)
-          rotor.sheet(
-            [
-              root,
-              section(5.9, 0, 1.66, 1.38, 0.45),
-              section(11, -0.8, 2.59, 1.18, 0.42),
-              section(24, 0, 1.97, 0.83, 0.28),
-              section(34, 1.2, 1.38, 0.62, 0.13),
-              tip
-            ],
-            0xa6b4bd
-          )
-          rotor.sheet([tip, section(43, 3, 0.34, 0.19, 0.03)], signal)
-        }
-      },
-      (mesh, time) => {
-        mesh.position.set(...f(0, h, 5.5))
-        mesh.rotation.set(0, -yaw, phase + time * 0.94, 'YXZ')
-      },
-      448
+  function ground(x, z) {
+    const u = (x + 1200) / step,
+      v = (z + 1200) / step
+    const i = floor(u),
+      j = floor(v),
+      a = u - i,
+      c = v - j
+    const k = key(i, j)
+    return (
+      data[k] * (1 - max(a, c)) +
+      data[k + 1] * max(0, a - c) +
+      data[k + size + 1] * max(0, c - a) +
+      data[k + size + 2] * min(a, c)
     )
-    yield
   }
-}
-
-function* locks(b, track) {
-  // Stagger the radio mast, viewing room and equipment shelter
-  // between successive spans. The walking deck stays above the jump envelope.
-  const spans = [34, 274, 2810, 3050, 4780, 4940, 5155, 5300]
-  for (const [index, s] of spans.entries()) {
-    if (index % 2 === 0) yield
-    const p = track.sample(s)
-    const f = frame([p.x, p.y, p.z], p.heading)
-    const beam = (a, c, r, paint, near = 0) => b.beam(f(...a), f(...c), r, r, paint, 5, 'trim', near)
-    const box = (x, y, z, w, h, d, paint, finish = 'trim', range = 0, ao = 0.64) =>
-      b.box(f(x, y, z), w, h, d, paint, p.heading, finish, range, ao)
-    const paint = [aqua, 0xe8eddb, 0xcb4c2d, 0x358087][index % 4]
-    for (const side of [-1, 1]) {
-      const x = side * 15
-      const control = side === (index % 2 ? 1 : -1)
-      box(x, 2.5 - p.y / 2, 0, 5.4, p.y + 6, 8, 0xb0aba1, 'masonry')
-      box(x, 5.4, 0, 6.1, 0.56, 8.5, 0xd5cdbb, 'masonry')
-      // A rusting drainage pipe under the front edge of the catwalk.
-      beam([x - 2.55, 5.73, 3.37], [x + 2.55, 5.73, 3.37], 0.083, 0xa96632, MID)
-      for (const sign of [-1, 1]) {
-        beam([x + sign * 2.55, 5.73, 3.37], [x + sign * 2.55, 8.94, 3.37], 0.073, 0xaa7951, MID)
-        for (const y of [5.87, 7.11, 8.83])
-          beam([x + sign * 2.55, y, 3.37], [x + sign * 2.55, y + 0.107, 3.37], 0.099, zinc, MID)
-      }
-      box(x, 8.3, 0, 4.6, 5.8, 5.8, paint, 'canvas', 0, 0.34)
-      // Folded steel sheet joints, door jambs and hazard stencil panel.
-      for (let i = -6; i <= 6; i++) box(x + i * 0.35, 8.32, 2.91, 0.033, 5.42, 0.046, 0x667677, 'trim', MID)
-      box(x, 10.03, 3, 3.26, 0.94, 0.19, steel)
-      box(x, 10.03, 3.11, 3.02, 0.76, 0.05, 0xf0ae28, 'canvas')
-      for (let i = -2; i <= 2; i++) {
-        const left = x + i * 0.52 - 0.29
-        b.face(
-          [
-            f(left, 9.65, 3.15),
-            f(left + 0.25, 9.65, 3.15),
-            f(left + 0.6, 10.4, 3.15),
-            f(left + 0.35, 10.4, 3.15)
-          ],
-          steel
-        )
-      }
-      box(x, 11.42, 0, 7.4, 0.62, 8.35, steel)
-      box(x, 11.78, 0, 7.52, 0.21, 8.47, ivory)
-      // Corbelled platform, equipment room grille and rubber fenders.
-      for (const d of [-1, 1]) {
-        for (const y of [1.1, 3.54]) box(x + 2.25 * d, y, 4.15, 0.41, 2.21, 0.38, 0x2a2b28)
-        beam([x + 2 * d, 8.86, 2.12], [x + 3.36 * d, 11.38, 3.73], 0.18, steel)
-        box(x + 2.42 * d, 8.56, 3.04, 0.22, 5.51, 0.25, steel)
-        box(x + 2.46 * d, 8.56, 3.24, 0.13, 5.51, 0.15, 0xee9822)
-      }
-      box(x, 7.8, 2.93, 3.22, 2.58, 0.12, steel)
-      for (let j = 0; j < 10; j++) box(x, 6.78 + j * 0.23, 3.05, 3.04, 0.085, 0.18, zinc, 'trim', MID)
-      box(x, 4.87, 4.07, 4.12, 0.14, 0.09, signal)
-      // Stains collect along the steel joints, under the grille and on
-      // the chipped concrete beneath the projecting lip of the platform.
-      const grime = randomSource(s + side * 11)
-      for (let i = 0; i < 27; i++) {
-        const u = x + grime() * 3.18 - 1.59,
-          w = 0.026 + grime() ** 2 * 0.081
-        const top = i < 12 ? 6.56 : 4.75
-        const bottom = top - (i < 12 ? 0.36 : 1.97) * (0.31 + grime())
-        const d = i < 12 ? 2.953 : 4.024
-        b.face(
-          [f(u, bottom, d), f(u + 0.003, bottom, d), f(u + w, top, d), f(u - 0.023, top, d)],
-          i < 12 ? 0xcbb694 : 0x796651,
-          'trim',
-          null,
-          0.87,
-          0.54,
-          MID
-        )
-      }
-      for (const d of [-1, 1]) {
-        box(x + d * 1.75, 4.88, 4.17, 0.38, 0.19, 0.25, 0xffc78b, 'enamel')
-        box(x + d * 1.6, 2.55, 4.06, 0.081, 4.06, 0.15, zinc, 'trim', MID)
-      }
-      // Maintenance access ladder with corroded lower rungs.
-      for (const d of [-1, 1]) box(x + d * 0.53, 2.16, 4.25, 0.088, 5.57, 0.09, 0xf4ad27)
-      for (let i = 0; i < 12; i++)
-        box(x, 0.32 + i * 0.38, 4.23, 1.04, 0.084, 0.09, i < 3 ? zinc : 0xe8b547, 'trim', MID)
-      if (control) {
-        // Recess the operator's desk behind the glazing so the monitor,
-        // chair and sunshades move relative to the mullions at speed.
-        box(x, 13.58, -3.12, 5.9, 3.5, 0.16, 0x536773)
-        for (const sign of [-1, 1]) box(x + sign * 2.87, 13.58, 0, 0.16, 3.5, 6.4, 0x536773)
-        box(x, 14.97, 0, 5.92, 0.12, 6.26, 0x9da39b)
-        for (const sign of [-1, 1]) {
-          box(x + sign * 1.33, 14.89, 0.98, 1.76, 0.077, 0.26, 0xffdfb7, 'enamel', MID)
-          box(x + sign * 1.33, 14.89, -1.44, 1.76, 0.077, 0.26, 0xf2c492, 'enamel', MID)
+  for (let j = 0; j < size; j += 10) {
+    for (let i = 0; i < size; i += 10) {
+      const rows = []
+      for (let v = j; v <= j + 10; v++) {
+        const z = v * step - 1200,
+          row = []
+        for (let u = i; u <= i + 10; u++) {
+          const x = u * step - 1200,
+            y = data[key(u, v)]
+          const crop = sin(x * 0.068 + z * 0.012) + cos(z * 0.102)
+          const colour =
+            bank(x, z) < 10 ? 0xdfbf8c : crop > 0.45 ? 0xe8dfc0 : crop < -0.57 ? 0x8ed174 : 0xb4e395
+          row.push([x, y, z, x / 19, z / 19, y ? 0.93 + 0.12 * sin(x * 0.76 + z * 0.44) : 0, colour])
         }
-        box(x, 13.13, 2.17, 5.31, 0.18, 1.37, 0x303e42)
-        for (const u of [-1.73, -0.6, 1.92]) {
-          box(x + u, 13.42, 2.31, 0.082, 0.51, 0.11, steel)
-          box(x + u, 13.69, 2.31, 0.86, 0.51, 0.13, 0x111f24)
-          box(x + u, 13.69, 2.39, 0.42, 0.27, 0.06, steel, 'trim', MID)
-        }
-        box(x + 0.56, 13.34, 2.65, 0.58, 0.25, 0.32, 0x202c32)
-        beam([x + 0.65, 13.41, 2.65], [x + 0.65, 13.95, 2.65], 0.028, steel, MID)
-        for (const u of [-1.2, 0.89]) {
-          box(x + u, 13.42, 0.96, 0.77, 1.08, 0.22, 0x151f24)
-          box(x + u, 14.03, 0.96, 0.53, 0.25, 0.18, 0x223439)
-        }
-        for (const y of [13.26, 13.63, 14]) {
-          box(x, y, -2.98, 5.59, 0.22, 0.21, 0x213c48, 'trim', MID)
-        }
-        for (let i = 0; i < 4; i++) {
-          const left = x - 2.92 + i * 1.46
-          b.face(
-            [
-              f(left, 12.8, 3.21),
-              f(left + 1.46, 12.8, 3.21),
-              f(left + 1.46, 15.2, 3.21),
-              f(left, 15.2, 3.21)
-            ],
-            [0x97bfd1, 0x6d96ad, 0xa6b7b7, 0x82afd1][i],
-            'glass',
-            null,
-            0.87,
-            0.33
-          )
-          box(left + 0.73, 14.67, 3.26, 1.41, 0.048, 0.06, 0x9faeba)
-        }
-        for (const d of [-1, 1]) {
-          for (let i = -2; i <= 2; i++) {
-            box(x + i * 1.46, 13.53, 3.21 * d, 0.12, 3.56, 0.22, ivory)
-            box(x + 2.96 * d, 13.53, i * 1.6, 0.21, 3.56, 0.13, ivory)
+        rows.push(row)
+      }
+      // Split rows at the waterline to skip the submerged riverbed.
+      for (let v = 0; v < 10; v++) {
+        const a = rows[v],
+          c = rows[v + 1]
+        let first = 0
+        for (let u = 0; u <= 10; u++) {
+          if (u === 10 || !(a[u][1] || a[u + 1][1] || c[u][1] || c[u + 1][1])) {
+            if (u > first) b.sheet([c.slice(first, u + 1), a.slice(first, u + 1)], 0xffffff, 'grass', far)
+            first = u + 1
           }
         }
-        box(x, 12.35, 0, 6.05, 0.94, 6.63, paint, 'canvas')
-        box(x, 15.27, 0, 7.11, 0.32, 7.75, steel)
-        box(x, 15.54, 0, 7.29, 0.23, 7.88, ivory)
-        box(x + side * 1.2, 16.11, 0, 1.9, 1.1, 2.5, 0xa5aba2)
-        beam([x, 15.59, 0], [x, 21 + index * 0.49, 0], 0.12, steel)
-        for (const y of [18, 20]) beam([x - 1.38, y, 0], [x + 1.38, y, 0], 0.071, ivory)
-        box(x, 21 + index * 0.49, 0, 0.38, 0.51, 0.38, signal, 'enamel')
-      } else {
-        box(x, 12.95, 0, 3.3, 2.14, 5, 0xc2c6c8, 'masonry')
-        for (let i = -2; i <= 2; i++) box(x + i * 0.55, 13.12, 2.54, 0.26, 1.37, 0.16, steel)
-        box(x, 14.17, 0, 3.61, 0.31, 5.32, signal)
       }
-      for (let i = -3; i <= 3; i++) box(x + i, 12.44, 4.09, 0.07, 1.26, 0.07, steel, 'trim', MID)
-      for (const y of [12.5, 13]) box(x, y, 4.09, 7.21, 0.079, 0.076, 0xffb323, 'trim', MID)
     }
-    box(0, 10.21, 0, 26, 0.32, 2.81, 0x273e42)
-    for (const z of [-1.4, 1.4]) {
-      for (const h of [10, 12.6]) box(0, h, z, 27, 0.47, 0.5, paint, 'canvas')
-      for (let i = 0; i < 10; i++) {
-        beam([i * 2.4 - 12, i % 2 ? 10 : 12.6, z], [i * 2.4 - 9.6, i % 2 ? 12.6 : 10, z], 0.16, paint)
-        box(i * 2.4 - 12, i % 2 ? 10 : 12.6, z, 0.56, 0.69, 0.61, steel, 'trim', MID)
+    yield
+  }
+  return { ground, inspect }
+}
+
+// The road occupies the crown. Two real hollow arcades span the valley,
+// including a widened central arch for the Circus straight below.
+function* aqueduct(b, track) {
+  const { face, box } = b
+  function span(a, c, lower, upper, inset, w) {
+    const r = (c - a) / 2 - w
+    const rise = min(upper - lower - 2.4, r)
+    const steps = rise > 10 ? 24 : 14
+    const y = upper - rise - 2.1
+    const arch = (i, offset, extra = 0) => {
+      const angle = (i / steps) * PI
+      const s = (a + c) / 2 - (r + extra) * cos(angle)
+      return at(track, s, offset, y + (rise + extra) * sin(angle))
+    }
+    const left = -inset,
+      right = inset
+    for (let i = 0; i < steps; i++) {
+      const k = i + 1
+      face(
+        [arch(i, left), arch(k, left), arch(k, right), arch(i, right)],
+        0xab7557,
+        'ashlar',
+        null,
+        0.64,
+        0.59,
+        far
+      )
+      for (const side of [-1, 1]) {
+        const x = side * inset
+        const p = arch(i, x),
+          q = arch(k, x)
+        const top = j => at(track, (a + c) / 2 - r * cos((j * PI) / steps), x, upper)
+        face([p, q, top(k), top(i)], 0xe9b07d, 'masonry', null, 0.73, 1, far)
+        const rim = side * (inset + 0.18)
+        face(
+          [arch(i, rim), arch(k, rim), arch(k, rim, 1.12), arch(i, rim, 1.12)],
+          i % 2 ? marble : 0xebc393,
+          'ashlar',
+          null,
+          0.83,
+          1,
+          far
+        )
       }
-      for (const y of [10.89, 11.43]) box(0, y, z * 1.14, 26, 0.077, 0.078, 0xffb435, 'trim', MID)
     }
-    for (const x of [-8, -4, 0, 4, 8]) {
-      box(x, 9.74, 0, 2.9, 0.31, 2.3, steel)
-      box(x, 9.56, 0, 2.4, 0.09, 1.88, 0xcffbff, 'enamel')
+  }
+  const stations = []
+  for (let s = 2070; s >= 1820; s -= 25) stations.unshift(s)
+  stations.push(2091, 2127)
+  for (let s = 2152; s <= 2277; s += 25) stations.push(s)
+  stations.push(2305)
+  for (const [i, s] of stations.entries()) {
+    const p = track.sample(s)
+    const h = p.y - 1.1
+    if (s === 2091 || s === 2127) {
+      for (const up of [0.42, 2.6, 8.8, 12.1]) {
+        const y = 12 + up
+        box([p.x, y, p.z], 19.7, 0.65, 5.1, marble, p.heading, 'ashlar')
+        box([p.x, y + 0.43, p.z], 19.1, 0.22, 4.8, brick, p.heading)
+      }
     }
+    const full = s > 1870 && s < 2280
+    const w = 4.2
+    for (const [level, depth, cap] of [
+      [h / 2 - 1, h + 2, 0],
+      [h - 14.4, 1.5, 1.1],
+      [h - 15.3, 0.33, 1.44],
+      [h - 2, 2, 0.5]
+    ]) {
+      box([p.x, level, p.z], 18 + cap, depth, w + cap, cap ? marble : 0xe6a574, p.heading, 'ashlar', far)
+    }
+    if (i) {
+      const a = stations[i - 1]
+      span(a, s, -16, -1.04, 8.86, 2.04)
+      if (full) span(a, s, -41, -15, 9.04, 2.04)
+    }
+    yield
+  }
+  for (let s = 1820; s < 2305; s += 5) {
+    for (const side of [-1, 1]) {
+      const x = side * 9.15
+      const p = (a, y) => at(track, s + a, x, y)
+      face([p(0, -2.3), p(5, -2.3), p(5, -0.93), p(0, -0.93)], marble, 'ashlar', null, 0.63, 1, far)
+      if (s % 10 !== 0) continue
+      const f = track.sample(s, x)
+      const yaw = f.heading
+      for (const [up, h, w, paint] of [
+        [0.67, 1.75, 0.74, marble],
+        [1.61, 0.24, 0.96, gold],
+        [1.82, 0.19, 0.74, marble]
+      ])
+        box(at(track, s, x + side * 0.66, up), w, h, w, paint, yaw, 'ashlar', MID)
+    }
+  }
+  yield
+}
+
+// A stone roadbed follows the landing ramp and crosses both banks.
+function* causeways(b, track) {
+  for (let s = 0; s < track.length; s += 4) {
+    if (s >= 1820 && s < 2324) continue
+    if (s % 200 === 0) yield
+    for (const route of [0, ...(track.branch(s) ? [track.branch(s).route] : [])]) {
+      const bridge = (s >= 2324 && s < 2530) || (s >= 2880 && s < 3080)
+      for (const sign of [-1, 1]) {
+        const x = sign * (route ? 3.5 : track.edge(s, sign) + 0.2)
+        const edge = (ds, y) => at(track, s + ds, x, y, route)
+        const depth = bridge ? 2.7 : 9
+        b.face(
+          [edge(0, -depth), edge(4, -depth), edge(4, -0.87), edge(0, -0.87)],
+          0xdac3a0,
+          'ashlar',
+          null,
+          0.41,
+          1,
+          far
+        )
+      }
+      if (bridge && s % 20 === 4) {
+        const p = track.sample(s)
+        b.box([p.x, p.y / 2 - 2, p.z], 16.6, p.y, 4, 0xdcae88, p.heading, 'ashlar', far)
+        b.box(at(track, s, 0, -2.7), 19.2, 2.1, 6.1, marble, p.heading, 'ashlar', far)
+      }
+    }
+  }
+}
+
+// Limewashed insulae and courtyard farms. The street-facing shop bay
+// sits behind a tiled loggia; the roof ridges run along the street.
+function villa(b, center, yaw, rng, floors, detailed) {
+  const { box, face, beam } = b
+  const f = frame(center, yaw)
+  const w = 5.8 + 3 * rng(),
+    h = 3.71 * floors,
+    d = 4.1 + rng() * 2
+  const stucco = [0xffd49f, 0xf5e3b8, 0xe29969, 0xebc78c, 0xffedae][floor(5 * rng())]
+  const roof = rng() > 0.5 ? 0xffb999 : 0xffdfb1
+  box(f(0, h / 2 - 4), 2 * w, h + 8, 2 * d, stucco, yaw, 'masonry')
+  box(f(0, -1.9), 2 * w + 0.57, 4.27, 2 * d + 0.48, 0xe1c99e, yaw, 'ashlar')
+  box(f(0, h - 0.19), 2 * w + 0.42, 0.42, 2 * d + 0.36, marble, yaw)
+  for (const side of [-1, 1]) {
+    const low = side * (d + 0.57)
+    face(
+      [f(-w - 0.4, h, low), f(w + 0.4, h, low), f(w - 2.4, h + 2.35), f(-w + 2.4, h + 2.35)],
+      roof,
+      'roof',
+      [0, 0, w / 2, d / 3]
+    )
+    face(
+      [f(side * (w + 0.4), h, -d - 0.57), f(side * (w + 0.4), h, d + 0.57), f(side * (w - 2.4), h + 2.35)],
+      roof,
+      'roof',
+      [0, 0, d / 2, 0, d / 4, 1]
+    )
+    box(f(0, 1.06, side * (d + 0.04)), w * 2, 1.45, 0.18, brick, yaw)
+    for (let j = -2; j <= 2; j++) {
+      const x = j * w * 0.38
+      for (let k = 0; k < floors; k++) {
+        const y = 3.71 * k + (k ? 1.87 : 1.51)
+        box(f(x, y, side * (d + 0.14)), k ? 1.18 : 1.96, k ? 1.76 : 2.94, 0.18, 0x302119, yaw)
+        if (!detailed) continue
+        box(
+          f(x, y + (k ? 0.96 : 1.54), side * (d + 0.22)),
+          k ? 1.53 : 2.15,
+          0.17,
+          0.39,
+          marble,
+          yaw,
+          'trim',
+          MID
+        )
+        if (k) {
+          box(f(x, y - 0.93, side * (d + 0.23)), 1.51, 0.22, 0.45, marble, yaw, 'trim', MID)
+          for (const edge of [-1, 1])
+            box(f(x + edge * 0.77, y, side * (d + 0.24)), 0.46, 1.73, 0.13, 0x683624, yaw, 'trim', MID)
+        }
+      }
+    }
+  }
+  if (!detailed) return
+  const front = d + 3.15
+  for (let i = 0; i <= 5; i++) {
+    const x = (i / 5 - 0.5) * 2 * w
+    beam(f(x, -1.4, front), f(x, 2.92, front), 0.22, 0.166, marble, 9, 'ashlar')
+    for (const y of [0.21, 2.85]) box(f(x, y, front), 0.56, 0.29, 0.56, marble, yaw, 'ashlar')
+  }
+  box(f(0, 3.08, front), 2 * w + 0.62, 0.31, 0.6, brick, yaw)
+  box(f(0, -1.94, d + 1.81), 2 * w + 1, 4.08, 4.21, marble, yaw, 'ashlar')
+  face(
+    [
+      f(-w - 0.62, 3.11, front + 0.48),
+      f(w + 0.62, 3.11, front + 0.48),
+      f(w + 0.62, 3.81, d),
+      f(-w - 0.62, 3.81, d)
+    ],
+    roof,
+    'roof',
+    [0, 0, w / 2, 0.77]
+  )
+  const fabric = rng() < 0.53 ? wine : 0xb68e31
+  for (let i = -2; i <= 2; i++) {
+    const x = i * w * 0.39
+    if (rng() > 0.28)
+      face(
+        [
+          f(x - 1, 2.33, front + 1),
+          f(x + 1, 2.33, front + 1),
+          f(x + 1, 3.19, front + 0.3),
+          f(x - 1, 3.19, front + 0.3)
+        ],
+        fabric,
+        'canvas'
+      )
+    if (rng() < 0.7) {
+      for (const [y, r, t] of [
+        [0.08, 0.23, 0.38],
+        [0.53, 0.38, 0.16],
+        [0.98, 0.16, 0.21]
+      ])
+        beam(f(x, y, front - 0.62), f(x, y + 0.45, front - 0.62), r, t, brick, 9, 'trim', MID)
+    }
+  }
+}
+
+function reserved(x, z, size) {
+  return (
+    circus(x, z) ||
+    temple(x, z) < 45 + size ||
+    podium(x, z) < 1.04 + size / 105 ||
+    bank(x, z) < size + 5 ||
+    (x > -312 - size && x < 315 + size && abs(z + 161) < 39 + size)
+  )
+}
+
+function* settlements(b, track, land, software) {
+  const { inspect, ground } = land
+  const rng = randomSource(37329)
+  const blocks = []
+  for (const [a, c, sign, levels] of [
+    [336, 512, 1, 2],
+    [410, 619, -1, 2],
+    [816, 961, 1, 2],
+    [1240, 1410, 1, 3],
+    [1470, 1610, 1, 2],
+    [2550, 2670, -1, 3],
+    [2564, 2660, 1, 2],
+    [2788, 2868, 1, 3],
+    [3120, 3380, -1, 3],
+    [3200, 3344, 1, 2],
+    [4560, 4665, -1, 1],
+    [4890, 5070, 1, 2],
+    [4960, 5120, -1, 2],
+    [5390, 5625, -1, 2],
+    [5500, 5570, 1, 2],
+    [5670, 5875, 1, 3],
+    [5760, 6005, -1, 3],
+    [5926, 6028, 1, 2]
+  ]) {
+    for (let s = a; s < c; s += 21 + rng() * 6) {
+      const p = track.sample(s, sign * (22.5 + rng() * 4))
+      if (reserved(p.x, p.z, 11) || inspect(p.x, p.z).d < 11) continue
+      const y = max(ground(p.x, p.z) + 0.4, p.y - 0.43)
+      villa(b, [p.x, y, p.z], p.heading + (sign * PI) / 2, rng, levels + floor(rng() * 1.52), true)
+      blocks.push(p)
+    }
+    yield
+  }
+  for (let j = 0; j < (software ? 390 : 680); j++) {
+    if (j % 40 === 0) yield
+    const x = 1430 * (rng() - 0.5),
+      z = (rng() - 0.5) * 1010
+    if (reserved(x, z, 24) || inspect(x, z).d < 46 || (x < -285 && z < 0 && z > -298)) continue
+    if (blocks.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < 24 * 24)) continue
+    const y = ground(x, z)
+    if (abs(y - ground(x + 9, z + 9)) > 5) continue
+    villa(b, [x, y + 0.26, z], (rng() - 0.5) * 0.37, rng, 1 + floor(3 * rng()), false)
+    blocks.push({ x, z })
+  }
+  return blocks
+}
+
+function* groves(b, track, land, blocks, software) {
+  const { ground, inspect } = land
+  const { pine, foliage, bush, cypress } = nursery(b, track, 91961)
+  const rng = randomSource(2879)
+  const crowded = (x, z, distance) => blocks.some(p => (x - p.x) ** 2 + (z - p.z) ** 2 < distance ** 2)
+  for (const side of [-1, 1]) {
+    for (let s = 332; s < 6040; s += 9 + rng() * 7) {
+      if (
+        (s > 843 && s < 1712 && side < 0) ||
+        (s > 1700 && s < 2536) ||
+        (s > 2705 && s < 2793) ||
+        (s > 3910 && s < 4230)
+      )
+        continue
+      const near = s < 940 || (s > 3400 && s < 4800) || (s > 5080 && s < 5500)
+      const p = track.sample(s, side * (13.3 + rng() * (near ? 4.2 : 9.2)))
+      if (reserved(p.x, p.z, 1) || inspect(p.x, p.z).d < 3 || crowded(p.x, p.z, 10)) continue
+      const root = [p.x, ground(p.x, p.z) - 0.39, p.z]
+      const h = 11 + rng() * 10
+      if ((s > 5100 || s < 930) && rng() < 0.38) pine(root, h, s)
+      else if (rng() < 0.62) cypress(root, h * 0.8)
+      else foliage(root, 4.1, h * 0.61, 2, 4)
+      for (let j = 0; j < 4; j++) {
+        const q = track.sample(s + j * 2.2, side * (12.8 + rng() * 2.4))
+        if (inspect(q.x, q.z).d < 2.2) continue
+        bush([q.x, ground(q.x, q.z) - 0.35, q.z], 1.64, 2.3 + rng() * 2.4, j % 2 ? 5 : 7, MID)
+      }
+      yield
+    }
+  }
+  for (let i = 0; i < (software ? 3500 : 5800); i++) {
+    if (i % 105 === 0) yield
+    const x = (rng() - 0.5) * 1770,
+      z = (rng() - 0.5) * 1360
+    if (reserved(x, z, 4) || inspect(x, z).d < 15 || crowded(x, z, 12)) continue
+    if (x < -316 && z < 10 && z > -321) continue
+    const h = 4.5 + rng() * 13
+    foliage([x, ground(x, z) - 0.62, z], h * 0.43, h, i % 3, 2, 0.85)
+  }
+}
+
+// The Tiber turns away to the north-west below the aqueduct. Keep the
+// crown of the water slightly above the zero-height bed at every bank.
+function tiber(b, materials) {
+  const side = 128
+  const normals = new Uint8Array(side * side * 4)
+  for (let y = 0; y < side; y++) {
+    const v = (y * 2 * PI) / side
+    for (let x = 0; x < side; x++) {
+      const u = (x * 2 * PI) / side
+      const i = 4 * (x + y * side)
+      normals[i] = 128 + 5 * sin(u * 11 - v * 19) + 4 * cos(u * 3 + sin(v * 4))
+      normals[i + 1] = 128 + 11 * cos(v * 9 + 2 * sin(u * 4 - v)) + 6 * cos(u * 16 - v * 27)
+      normals[i + 2] = normals[i + 3] = 255
+    }
+  }
+  const map = new T.DataTexture(normals, side, side)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = map.needsUpdate = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  materials.stream = new T.MeshStandardMaterial({
+    color: 0x397875,
+    normalMap: map,
+    roughness: 0.19,
+    metalness: 0.21,
+    envMapIntensity: 1.68
+  })
+  for (let x = -180; x < 1110; x += 72) {
+    const rows = [[], []]
+    for (let dx = 0; dx <= 72; dx += 8) {
+      const u = x + dx
+      for (let j = 0; j <= 1; j++) {
+        const z = river(u) + (j ? -64 : 64)
+        rows[j].push([u, 0.24, z, u / 16, z / 11, 1])
+      }
+    }
+    b.sheet(rows, 0xffffff, 'stream', far)
+  }
+  // River craft with shallow hulls, cargo jars and furled canvas.
+  for (const [x, offset, yaw] of [
+    [368, -12, 0.23],
+    [463, 6, -0.17],
+    [533, -17, -0.31],
+    [670, 8, 0.04]
+  ]) {
+    const f = frame([x, 0.24, river(x) + offset], yaw)
+    b.box(f(0, 0.31), 14, 1.12, 3.8, 0x70422b, yaw)
+    for (const side of [-1, 1]) {
+      b.box(f(0, 1.23, side * 1.85), 14, 0.76, 0.27, 0x734027, yaw)
+      b.box(f(0, 1.57, side * 1.85), 14, 0.18, 0.29, gold, yaw)
+      b.beam(f(side * 6, 0), f(side * 8.69, 2.4), 1.7, 0.21, 0x763e25, 7)
+      for (let i = 0; i < 5; i++) {
+        const p = -5 + i * 1.12,
+          z = 0.76 * side
+        b.beam(f(p, 0.85, z), f(p, 1.68, z), 0.28, 0.48, brick, 7)
+        b.beam(f(p, 1.68, z), f(p, 2.1, z), 0.48, 0.14, brick, 7)
+      }
+    }
+    b.beam(f(1, 0), f(1, 13), 0.21, 0.14, 0x5a3921, 8)
+    b.beam(f(-3, 11), f(5, 11), 0.13, 0.13, 0x5a3921, 7)
+    for (let j = 0; j < 8; j++) {
+      const a = j - 3
+      b.face(
+        [f(a, 4, 0.36), f(a + 1, 4, 0.36), f(a + 1, 8, 1.2), f(a, 8, 1.2)],
+        j % 2 ? marble : wine,
+        'canvas'
+      )
+      b.face([f(a, 8, 1.2), f(a + 1, 8, 1.2), f(a + 1, 11), f(a, 11)], j % 2 ? marble : wine, 'canvas')
+    }
+  }
+  return time => {
+    map.offset.x = (time * 0.06) % 1
+    map.offset.y = (time * 0.032) % 1
   }
 }
 
@@ -512,11 +538,25 @@ export function addDelta(group, track, software) {
 }
 
 export function* addDeltaSteps(group, track, software) {
-  const b = batches(group, materials(group, software))
-  yield* piers(b, track)
-  yield* islands(b, software, track)
-  yield* turbines(b)
-  yield* locks(b, track)
+  const materials = seasideMaterials(group, software)
+  // Geometry-only bakes run without a DOM or a network loader.
+  const browser = typeof document !== 'undefined'
+  materials.roman = browser ? romanFabric() : materials.canvas
+  if (browser) addAugustus(group, track, software)
+  materials.sand = romanSand(group)
+  const b = batches(group, materials)
   yield
-  return yield* b.finishSteps(track)
+  const land = yield* campagna(b, track, software)
+  const tide = tiber(b, materials)
+  yield
+  yield* causeways(b, track)
+  yield* aqueduct(b, track)
+  yield* monuments(b, track, software)
+  const blocks = yield* settlements(b, track, land, software)
+  yield* groves(b, track, land, blocks, software)
+  const render = yield* b.finishSteps(track)
+  return (time, dt, camera, scale, sun, live) => {
+    tide(time)
+    render(time, dt, camera, scale, sun, live)
+  }
 }
