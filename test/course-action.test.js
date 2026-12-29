@@ -162,3 +162,19 @@ test('the negative grid never triggers finish petals or the opening shells', () 
     }
   }
 })
+
+test('slow corners and boosts frame a flypast at the same point, independent of siege timing', () => {
+  const flight = ['flight', 530, 620, 1, 1.5]
+  const volley = cues.vale.find(cue => cue[0] === 'breach')
+  for (const v of [12, 18, 32, 40, 56, 72, 85]) {
+    const clock = cueClock(TRACKS.vale, [flight, volley])
+    const me = { id: 'driver', v }
+    for (let i = -120; i <= 0; i++) {
+      me.s = 590 + v * i / 60
+      clock(me, 10 + i / 60)
+    }
+    assert.ok(Math.abs(clock(me, 10)[0] - 1.5) < 1e-6, String(v))
+    assert.ok(Math.abs(clock({ ...me, v: 0 }, 10.1)[0] - 1.6) < 1e-6)
+    assert.equal(clock({ ...me, s: volley[1] }, 20)[1], 0)
+  }
+})

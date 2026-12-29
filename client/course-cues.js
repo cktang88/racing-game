@@ -37,8 +37,7 @@ export const cues = {
   ]
 }
 
-export function cueClock(track) {
-  const list = cues[track.id]
+export function cueClock(track, list = cues[track.id]) {
   const ages = new Float64Array(list.length)
   let previous, last, driver
   return (me, time) => {
@@ -48,16 +47,19 @@ export function cueClock(track) {
     const reset = !(dt >= 0 && dt <= 0.5) || driver !== me.id || Math.abs(s - last) > 55
     // Stations were framed at 40 m/s. Predict arrival only until launch,
     // then run on race time so a brake tap cannot rewind a projectile.
-    const speed = Math.max(32, Math.min(88, me.v ?? 40))
-    const siege = track.id === 'vale'
-    const lead = siege ? 1.75 : 0
+    const speed = Math.min(88, me.v ?? 40)
     for (let i = 0; i < list.length; i++) {
-      if (reset || ages[i] < -lead) {
+      // A breach is keyed to the impact. Other cues start at age zero,
+      // even if they share a circuit with the incoming projectiles.
+      const siege = list[i][0] === 'breach'
+      if (reset || ages[i] < (siege ? -1.75 : 0)) {
         const trigger = list[i][1]
+        const pace = Math.max(siege ? 32 : 12, speed)
+        const peak = list[i][4] ?? 1.24
         // Keep the first grid sequence clear of the countdown. Other
         // effects need time to rise or cross into the driver's sightline.
-        const offset = siege ? 0 : Math.min(trigger - 5, (speed - 40) * 1.24)
-        ages[i] = (s - trigger + offset) / speed
+        const offset = siege ? 0 : Math.min(trigger - 5, (pace - 40) * peak)
+        ages[i] = (s - trigger + offset) / pace
       } else ages[i] += dt
     }
     previous = time

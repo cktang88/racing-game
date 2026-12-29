@@ -7,11 +7,12 @@ import { uploadPrefix } from './wet-buffer.js'
 const { sin, cos, min, max, abs, PI } = Math
 const vector = point => new T.Vector3(...point)
 const point = (track, s) => at(track, s, -21 - 4 * sin(((s - 1040) * PI) / 420))
+const volleys = cues.vale.filter(([kind]) => kind === 'breach')
 
 // These panels replace complete sections of the curtain wall. The base
 // stays in the static shadow bake. Only the upper bonded courses can fall.
 export function siegePanels(track) {
-  return cues.vale.map(([, , s, side]) => {
+  return volleys.map(([, , s, side]) => {
     const gate = s === 1040 || s === 1460
     const a = vector(gate ? at(track, s, side * 28) : point(track, s - 10))
     const b = vector(gate ? at(track, s, side * 50) : point(track, s + 10))
@@ -189,7 +190,7 @@ function flameMask() {
 }
 
 export function breachEffects(group, track, material, map, software, shot = pitchStone(software)) {
-  const timer = cueClock(track)
+  const timer = cueClock(track, volleys)
   const pose = new T.Object3D()
   const tint = new T.Color()
   const stone = material.clone()
