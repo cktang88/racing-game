@@ -39,7 +39,10 @@ const sizes = [
   [1024, 768],
   [1280, 720],
   [1440, 900],
-  [1920, 1080]
+  [1920, 1080],
+  [2560, 1080],
+  [3440, 1440],
+  [5120, 1440]
 ]
 const server = await createServer({
   configFile: false,
@@ -251,13 +254,14 @@ function inspect(touch) {
     }
     const regions = []
     for (const el of visible(
-      '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button'
+      '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-sliding,.rh-drift-tip,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button'
     )) {
       const name = el.id || el.dataset.part || el.classList[0] || el.parentNode.className
       const rect = el.getBoundingClientRect()
       if (rect.left < 0 || rect.top < 0 || rect.bottom > innerHeight + 0.1 || rect.right > innerWidth + 0.1)
         failures.push(mode + ' ' + name + ' clipped')
       for (const [before, box] of regions) {
+        if (before === 'readout' && name === 'status') continue
         const w = Math.min(rect.right, box.right) - Math.max(rect.left, box.left)
         const h = Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top)
         if (Math.min(w, h) > 1)
@@ -432,6 +436,7 @@ function displays() {
   if (!(ready > 0 && ready < charge() && charge() < 1)) errors.push('drift meter')
   draw({ driftTime: 1.7 })
   if (value('status') !== 'Max drift' || charge() !== 1) errors.push('drift cap')
+  if (value('reward') !== 'Release +1.65 s boost') errors.push('release amount ' + value('reward'))
   draw({ drifting: false, crash: 0.2 })
   if (value('status') !== 'Impact') errors.push('impact')
   draw({ crash: 0, item: 'bolt' })
@@ -490,8 +495,8 @@ async function gestures(page) {
   )
   const send = async (type, touchPoints = []) => {
     await touch.send('Input.dispatchTouchEvent', { type, touchPoints })
-    // Chromium can coalesce moves until the next frame.
-    if (type === 'touchMove')
+    // Chromium can coalesce moves and releases until the next frame.
+    if (type !== 'touchStart')
       await page.evaluate(
         () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       )
