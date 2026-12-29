@@ -67,16 +67,16 @@ export function* valeGround(group, track, software) {
     slate = new T.Color(0x536577),
     rand = randomSource(1401)
   const sprays = []
-  const palette = [0xffcb65, 0xd8d77e, 0x82986e, 0x97bf66].map(value => new T.Color(value))
+  const palette = [0xffdc87, 0xc8d87e, 0x82986e, 0x97bf66].map(value => new T.Color(value))
   const shadow = new Float32Array(position.count)
   const branches = []
   const rows = []
   const growth = randomSource(6218)
-  function crown(x, y, z, size, tile, near) {
+  function crown(x, y, z, size, tile, near, axis) {
     // The fourth atlas cell is a tall cypress, never a broadleaf crown.
     if (tile === 3) tile = 4
     const hedge = size < 4
-    const tilt = hedge ? 1.87 : rand() * 3
+    const tilt = axis ?? (hedge ? 1.87 : rand() * 3)
     const reach = size * (0.84 + growth() * 0.46)
     const hue = 0.35 + growth() * 0.27
     function leaf(a, cx, base, cz, width, height, species, energy) {
@@ -188,7 +188,18 @@ export function* valeGround(group, track, software) {
       const plot = floor(a / 48) * 31 + floor(b / 92) * 11
       const land = sin(plot * 5.28)
       const crops = land > 0.06 && h < 65 && d > 6
+      // Measure both sides of each boundary, including plots west and
+      // south of the origin. A headland of unploughed grass separates
+      // the long strips. Ridges turn gently with the grade of the field.
+      const long = Math.abs(a - 48 * Math.round(a / 48))
+      const short = Math.abs(b - 92 * Math.round(b / 92))
+      const boundary = min(long, short)
       tint.copy(palette[crops ? (land > 0.5 ? 0 : 1) : h > 83 ? 2 : 3])
+      if (crops) {
+        const ridge = cos(a * 0.39 + 0.083 * h + 0.45 * sin(b * 0.08))
+        tint.lerp(palette[3], 0.89 * (1 - T.MathUtils.smoothstep(boundary, 0, 7)))
+        tint.multiplyScalar((0.9 + 0.21 * ridge) * (1.15 + 0.17 * cos(plot * 8.12)))
+      }
       tint.multiplyScalar(
         (1.38 + 0.22 * cos(a * 1.31) + 0.17 * sin(b * 0.17)) * (0.48 + 0.52 * T.MathUtils.smoothstep(d, 0, 8))
       )
@@ -197,12 +208,21 @@ export function* valeGround(group, track, software) {
       const hollow = sin(z * 0.21 + x * 0.06) + 0.81 * cos(x * 0.095 - z * 0.06)
       tint.multiplyScalar(1 - 0.26 * T.MathUtils.smoothstep(hollow, 0.26, 1.6))
       color.setXYZ(i, tint.r, tint.g, tint.b)
-      // The hedge follows the long side of each field. Its dark base
-      // fixes the row to the slope without separate shadow geometry.
-      if (d > 18 && d < 63 && crops && Math.abs(a % 48) < step * 1.35) {
-        const r = 2.7 + 0.83 * cos(z * 0.24 + x * 0.31)
-        crown(x, h - 0.24, z, r, 0, false)
-        shadow[i] = max(shadow[i], 0.51)
+      // A bank of scrub follows the two plot axes, with occasional
+      // uncut oaks and openings wide enough for farm traffic.
+      if (d > 17 && d < 116 && crops && boundary < step * 0.92) {
+        const run = long < short ? b : a
+        const extent = sin(run * 0.16 + 0.65 * h) + 0.59 * sin(a * 0.11 + b * 0.19)
+        if (extent > -1.06) {
+          const axis = long < short ? 1.84 + 0.19 * cos(z * 0.043) : 0.24
+          const r = 2.6 + 0.84 * extent
+          crown(x, h - 0.24, z, r, 0, false, axis)
+          shadow[i] = max(shadow[i], 0.54)
+          if (d > 25 && extent > 0.86 && sin(0.71 * z - 0.58 * x) > 0.36) {
+            crown(x, h, z, 6.2 + 3.6 * extent, 1, false, run)
+            shadow[i] = max(shadow[i], 0.71)
+          }
+        }
       }
       const hillside = spur > 24 && h > 32
       if (
