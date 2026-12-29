@@ -90,10 +90,15 @@ export const oceanShader = `
     vec2 q=vec2(dot(p,wind),dot(p,across));
     // Estimate the footprint along both axes as the view grazes the sea.
     float lod=log2(max(1.,128.*pixel*distanceToSea*inversesqrt(max(.035,down))));
-    vec4 bank=textureLod(waves,q/512.,lod-9.);
-    vec2 drift=q+(bank.rg-.5)*12.;
+    // Shoals live in world space independently of the wind. Bend the
+    // long crests around the shallows, then add short crossing chop.
+    vec2 bed=vec2(dot(p,vec2(.6,.8)),dot(p,vec2(-.8,.6)));
+    bed+=sin(bed.yx*vec2(.018,.011))*vec2(31.,53.);
+    vec4 bank=textureLod(waves,bed/768.,max(1.75,lod-9.585));
+    vec2 drift=q+(bank.rg-.5)*16.+(bank.a-.5)*4.5;
     vec4 swell=textureLod(waves,(drift-vec2(4.7,.19)*time)/96.,lod-6.585);
-    vec2 lift=q+(swell.rg-.5)*.79+(bank.rg-.5)*1.9;
+    vec2 sight=vec2(dot(d.xz,wind),dot(d.xz,across));
+    vec2 lift=q+(swell.rg-.5)*1.04+(bank.rg-.5)*2.7-sight*(swell.b-.5)*(.62/max(.15,down));
     vec2 crossing=vec2(dot(lift,vec2(.8,.6)),dot(lift,vec2(-.6,.8)));
     vec4 chop=textureLod(waves,(crossing-vec2(2.73,-.17)*time)/32.,lod-5.);
     vec2 ripple=lift+(chop.rg-.5)*.47;
@@ -102,7 +107,7 @@ export const oceanShader = `
     vec4 grain=textureLod(waves,(small+(ruffle.rg-.5)*.11-vec2(.68,.04)*time)/2.,lod-1.);
     vec2 crossed=vec2(.8,.6)*(chop.r-.5)+vec2(-.6,.8)*(chop.g-.5);
     vec2 fine=vec2(.8,-.6)*(grain.r-.5)+vec2(.6,.8)*(grain.g-.5);
-    vec2 slope=.31*(swell.rg-.5)+.35*crossed+.34*(ruffle.rg-.5)+.27*fine;
+    vec2 slope=.31*(swell.rg-.5)+.37*crossed+.34*(ruffle.rg-.5)+.31*fine;
     vec2 tilt=wind*slope.x+across*slope.y;
     vec3 normal=normalize(vec3(tilt.x,1.,tilt.y));
     vec3 reflected=reflect(d,normal);
@@ -110,16 +115,21 @@ export const oceanShader = `
                      offset+asin(clamp(reflected.y,.015,1.))*elevation);
     vec3 cloud=textureLod(pano,mirror,0.).rgb;
     float rim=pow(1.-clamp(-dot(normal,d),0.,1.),5.);
-    float shelf=smoothstep(.22,.86,bank.b+.24*(bank.g-.5));
+    float shelf=smoothstep(.275,.765,.55*bank.b+.29*bank.a+.16*bank.g);
     vec3 deep=sunset>.5?vec3(.005,.035,.075):vec3(.005,.064,.125);
     vec3 shoal=sunset>.5?vec3(.01,.118,.142):vec3(.009,.246,.252);
-    vec3 water=mix(deep,shoal,shelf)*(.24+.59*swell.b+.43*chop.b+.35*ruffle.b+.12*grain.b);
-    vec3 surface=mix(water,cloud,.061+.57*rim);
+    float height=.83*swell.b+.17*chop.b+.16*(ruffle.b-.5);
+    float rib=smoothstep(.43,.66,height)*(1.-smoothstep(.67,.79,height));
+    float shade=1.-.54*rib*smoothstep(.04,.31,.5-swell.r);
+    float light=.16+.49*swell.b+.53*chop.b+.46*ruffle.b+.18*grain.b;
+    vec3 water=mix(deep,shoal,shelf)*light*shade;
+    vec3 surface=mix(water,cloud,.061+(.38+.19*smoothstep(.04,.36,down))*rim);
     float spec=max(0.,dot(reflected,sun));
     surface+=warmth*(.24*pow(spec,45.)+1.05*pow(spec,390.)+6.9*pow(spec,1750.));
+    float flash=smoothstep(.71,.93,ruffle.r+.21*(grain.b-.5))*smoothstep(.48,.75,chop.b);
+    surface+=flash*(vec3(.068,.09,.105)+warmth*.35*spec*spec*spec);
     // White water starts on the steep front. A weaker streak lingers
     // on the back as the pressure falls and the crest runs ahead.
-    float height=.83*swell.b+.17*chop.b+.16*(ruffle.b-.5);
     float cap=smoothstep(.754,.878,height+.16*(swell.r-.5));
     float trail=smoothstep(.64,.855,height-.25*(swell.r-.5));
     float lace=smoothstep(.39,.66,.37*chop.a+.42*ruffle.a+.21*grain.a);
