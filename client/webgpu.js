@@ -133,7 +133,10 @@ function skyMaterial(source) {
       sky.colorNode = mix(ridges, aerial, smoothstep(0.105, 0.26, d.y))
     }
     if (source.uniforms.sea.value) {
-      const point = cameraPosition.xz.sub(d.xz.mul(cameraPosition.y).div(d.y.min(-0.026)))
+      const projected = cameraPosition.xz.sub(d.xz.mul(cameraPosition.y).div(d.y.min(sunset ? -0.009 : -0.026)))
+      const point = sunset
+        ? projected.add(projected.yx.mul(vec2(0.089, 0.071)).add(clock.mul(0.27)).sin().mul(2.1))
+        : projected
       const swell = point.mul(vec2(0.331, 0.606)).add(clock.mul(0.85)).sin()
       const normal = swell
         .mul(0.027)
@@ -143,12 +146,21 @@ function skyMaterial(source) {
       const wave = vec3(slope.x, 1, slope.y).normalize()
       const spec = d.reflect(wave).dot(sun).max(0)
       const rim = wave.dot(d).negate().clamp().oneMinus().pow(5)
+      const reflection = sunset
+        ? vec2(coord.x.add(slope.x.mul(0.014)), coord.y.sub(slope.y.mul(0.23)).abs())
+        : null
       const surface = mix(
-        vec3(0.009, 0.08, 0.117),
-        sunset ? texture(source.uniforms.pano.value, vec2(coord.x, coord.y.negate())).level(0).rgb : aerial.mul(vec3(0.79, 0.86, 0.91)),
-        sunset ? rim.mul(0.39).add(0.07) : rim.mul(0.56).add(0.21)
+        sunset ? vec3(0.012, 0.082, 0.143) : vec3(0.009, 0.08, 0.117),
+        sunset
+          ? texture(source.uniforms.pano.value, reflection).level(0).rgb
+          : aerial.mul(vec3(0.79, 0.86, 0.91)),
+        sunset ? rim.mul(0.214).add(0.068) : rim.mul(0.56).add(0.21)
       ).add(warmth.mul(spec.pow(66).mul(0.31).add(spec.pow(680).mul(3.8))))
-      sky.colorNode = mix(aerial, surface, sunset ? smoothstep(0, 0.012, d.y.negate()) : smoothstep(0.012, 0.105, d.y.negate()))
+      sky.colorNode = mix(
+        aerial,
+        surface,
+        sunset ? smoothstep(0, 0.026, d.y.negate()) : smoothstep(0.012, 0.105, d.y.negate())
+      )
     }
   }
   return sky

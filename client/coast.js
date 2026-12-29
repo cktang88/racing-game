@@ -112,7 +112,8 @@ function horizon(scene, track) {
         if(sea>.5&&d.y<0.){
           // Intersect the water plane. Break the sun path into flecks with
           // two swell scales and preserve parallax as the car moves.
-          vec2 p=cameraPosition.xz-cameraPosition.y*d.xz/min(-.026,d.y);
+          vec2 p=cameraPosition.xz-cameraPosition.y*d.xz/min(${sunset ? '-.009' : '-.026'},d.y);
+          ${sunset ? 'p+=sin(p.yx*vec2(.089,.071)+time*.27)*2.1;' : ''}
           vec2 swell=sin(p*vec2(.331,.606)+time*.85);
           vec2 normal=swell*.027+.044*sin(p.yx*1.44+swell*1.85+time*1.2)+.016*sin(p*5.4+time*2.2);
           if(sunset>.5) normal*=mix(.15,1.,smoothstep(.0,.27,-d.y));
@@ -120,9 +121,14 @@ function horizon(scene, track) {
           float spec=max(0.,dot(reflect(d,wave),sun));
           float rim=pow(1.-clamp(-dot(wave,d),0.,1.),5.);
           vec3 surface=mix(vec3(.009,.08,.117),c*vec3(.79,.86,.91),.21+.56*rim);
-          if(sunset>.5) surface=mix(vec3(.012,.068,.103),textureLod(pano,vec2(uv.x,-uv.y),0.).rgb,.07+.39*rim);
+          if(sunset>.5){
+            // Short waves scatter the reflected cloud bank. Keep the
+            // bright sun path independent of the darker open water.
+            vec2 reflection=vec2(uv.x+.014*normal.x,abs(uv.y-.23*normal.y));
+            surface=mix(vec3(.012,.082,.143),textureLod(pano,reflection,0.).rgb,.068+.214*rim);
+          }
           surface+=warmth*(.31*pow(spec,66.)+3.8*pow(spec,680.));
-          c=mix(c,surface,sunset>.5?smoothstep(0.,.012,-d.y):smoothstep(.012,.105,-d.y));
+          c=mix(c,surface,sunset>.5?smoothstep(0.,.026,-d.y):smoothstep(.012,.105,-d.y));
         }
       }
       gl_FragColor=vec4(c,1.);
