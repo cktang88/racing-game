@@ -224,7 +224,7 @@ export function harbourShow(group, track, software) {
   // steeper slope at the inner edge of the turn.
   function glint(p, x, y, z, f) {
     if ((eye.x - x) * back.x + (eye.y - y) * back.y + (eye.z - z) * back.z < 2) return
-    axis.set(p.c, 0, p.s).multiplyScalar(0.39 + 0.29 * p.heat)
+    axis.set(p.c, 0, p.s).multiplyScalar(0.27 + 0.22 * p.heat)
     dir.set(p.s, p.grade, -p.c).multiplyScalar(1.17 + p.heat)
     mat.makeBasis(axis, dir, back).setPosition(x, y, z)
     mesh.setMatrixAt(mesh.count, mat)
@@ -242,7 +242,7 @@ export function harbourShow(group, track, software) {
     up.setFromMatrixColumn(camera.matrixWorld, 1)
     back.setFromMatrixColumn(camera.matrixWorld, 2)
     eye.setFromMatrixPosition(camera.matrixWorld)
-    if (kind === 'foundry') foundry(age, lite)
+    if (kind === 'foundry') foundry(age, lite, eye)
     if (kind === 'salute') salute(age, lite)
     if (kind === 'shells') {
       if (!volleys.has(station)) volleys.set(station, harbourShells(track, station, side, stars))

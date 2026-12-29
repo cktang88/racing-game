@@ -214,7 +214,8 @@ test('skipping steel stays on the wet shoulders of the downhill turn', () => {
     }
     const quiet = () => {}
     const draw = steelCascade(track, lite, quiet, quiet, quiet, contact)
-    for (let i = 0; i < 100; i++) draw(i / 25, lite)
+    const eye = track.sample(2354)
+    for (let i = 0; i < 100; i++) draw(i / 25, lite, eye)
     assert.ok(left > 500 && right > 500)
   }
 })
