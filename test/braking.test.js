@@ -5,6 +5,7 @@ import { TRACKS } from '../shared/track.js'
 import { brakeIndicator, brakingZones } from '../client/braking.js'
 import { brakeBoards } from '../client/brake-boards.js'
 import { chevrons } from '../client/festival.js'
+import { roadSetting } from '../client/road-setting.js'
 
 const car = (s, v, options = {}) => ({ id: 'a', model: 'pack', route: 0, s, v, ...options })
 const cue = (track, s, v, options) => brakeIndicator().update(TRACKS[track], car(s, v, options), 12)
@@ -55,10 +56,21 @@ test('60 and 30 metre boards face the approach, remain outside the road and do n
       markers = [],
       arrows = []
     const update = brakeBoards(scene, track, m => markers.push(m))
+    const boards = scene.children.slice()
     chevrons(scene, track, m => arrows.push(at(m)))
     const zones = brakingZones(track)
-    const anchors = scene.getObjectByName('Brake brackets')
-    const mount = new Matrix4()
+    const feet = []
+    for (const bracket of boards.filter(o => o.name === 'Brake brackets')) {
+      const mount = new Matrix4()
+      for (let i = 0; i < bracket.count; i++) {
+        bracket.getMatrixAt(i, mount)
+        feet.push({
+          point: new Vector3(0, 0, 1.07).applyMatrix4(mount),
+          setting: bracket.userData.roadSetting ?? null
+        })
+      }
+    }
+    assert.equal(feet.length, markers.length)
     assert.equal(markers.length, 2 * zones.length)
     assert.ok(zones.length >= 5)
     for (const [i, m] of markers.entries()) {
@@ -72,16 +84,24 @@ test('60 and 30 metre boards face the approach, remain outside the road and do n
       assert.ok(heading.dot(toward) > 0.995)
       assert.ok(Math.hypot(centre.x - p.x, centre.z - p.z) > 10.2)
       assert.ok(arrows.every(q => q.distanceTo(centre) > 4.5))
-      anchors.getMatrixAt(i, mount)
-      const foot = new Vector3(0, 0, 1.07).applyMatrix4(mount)
       const shoe = track.sample(station, -zone.side * 9.27)
-      assert.ok(Math.hypot(foot.x - shoe.x, foot.y - shoe.y, foot.z - shoe.z) < 0.001)
+      const setting = roadSetting(track, station)
+      assert.ok(feet.some(f => f.setting === setting && f.point.distanceTo(shoe) < 0.001))
+      const face = boards.find(
+        o =>
+          o.name === (i < zones.length ? 'Brake 60' : 'Brake 30') &&
+          (o.userData.roadSetting ?? null) === setting
+      )
+      assert.ok(face)
+      if (setting) {
+        assert.equal(face.material.metalness, 0)
+        assert.equal(face.material.emissive.getHex(), 0)
+      }
     }
     const cam = new PerspectiveCamera()
     cam.position.set(1e4, 2, 1e4)
     update(cam)
-    assert.equal(scene.getObjectByName('Brake mounts').count, 0)
-    assert.equal(anchors.count, 0)
+    for (const board of boards) assert.equal(board.count, 0)
   }
 })
 
