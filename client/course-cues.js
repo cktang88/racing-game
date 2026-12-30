@@ -24,6 +24,7 @@ export const cues = {
     ['breach', 1309, 1370, -1],
     ['breach', 1373, 1460, -1],
     ['harvest', 2194, 2266, -1],
+    joustCue,
     ['bells', 3486, abbeyGate, -1]
   ],
   lido: [

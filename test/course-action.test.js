@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { cueClock, cues } from '../client/course-cues.js'
@@ -65,7 +66,18 @@ test('all chase cues reach the renderer, fit their pools and shut off for reduce
     closePath() {}, stroke() {}, fill() {}, ellipse() {}
   }
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
-  t.after(() => delete globalThis.document)
+  t.after(() => {
+    delete globalThis.document
+    delete globalThis.window
+    delete globalThis.requestAnimationFrame
+  })
+  globalThis.window = {}
+  globalThis.requestAnimationFrame = callback => callback()
+  t.mock.method(T.FileLoader.prototype, 'load', (url, done) => {
+    assert.equal(url, '/vale/coursers.bin')
+    const bytes = readFileSync(new URL('../public' + url, import.meta.url))
+    done(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
+  })
   for (const track of Object.values(TRACKS)) {
     const g = new T.Group(),
       camera = new T.PerspectiveCamera()

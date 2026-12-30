@@ -1,5 +1,6 @@
 import { trackFor } from '../shared/track.js'
-import { bellStrokes, blastBeats, cues, driverShow, hibanaBeats, slideBeats } from './course-cues.js'
+import { bellStrokes, blastBeats, cues, driverShow, hibanaBeats, joustStrike, slideBeats } from './course-cues.js'
+import { hoofBeats, joustSound } from './joust-sound.js'
 import { sceneTime } from './scene-time.js'
 
 // Ages in scenery seconds. Wait for each fall of stone as the race advances,
@@ -7,6 +8,7 @@ import { sceneTime } from './scene-time.js'
 const beats = {
   breach: [-0.84, -0.39, 0, 0.17, 0.42, 0.82, 1.19],
   bells: bellStrokes,
+  joust: hoofBeats,
   harvest: [0.22, 0.81, 1.22, 1.48, 1.82],
   blast: blastBeats,
   slide: slideBeats,
@@ -26,6 +28,7 @@ const beats = {
 }
 
 function strike(tone, kind, n, side, site, distance) {
+  if (kind === 'joust') return joustSound(tone, n, distance)
   const pan = side * 0.55
   const bend = 1 + 0.07 * Math.sin(site * 7 + n * 2)
   if (kind === 'breach' && n < 2) {
@@ -189,7 +192,10 @@ export function actionAudio(tone, silence, encounters = driverShow()) {
       const times = beats[cue[0]]
       if (!reset && times && age >= times[0] && high[i] < times.at(-1)) {
         // Catch at most one beat per site on a late frame.
-        for (let n = times.length - 1; n >= 0 && times[n] > high[i]; n--) {
+        // A dropped frame must not replace the lance impact with a footstep.
+        const impact = times === hoofBeats && high[i] < joustStrike && age >= joustStrike
+        const latest = impact ? times.indexOf(joustStrike) : times.length - 1
+        for (let n = latest; n >= 0 && times[n] > high[i]; n--) {
           if (age < times[n]) continue
           if (age - times[n] < 0.18) strike(tone, cue[0], n, cue[3], i, cue[2] - s)
           break

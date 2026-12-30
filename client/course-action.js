@@ -8,6 +8,7 @@ import { flock } from './flock.js'
 import { aerobatics } from './aerobatics.js'
 import { abbeyBells } from './abbey-bells.js'
 import { harvest } from './mill-gust.js'
+import { joust } from './joust.js'
 import { monarchs } from './monarch.js'
 
 export function courseAction(group, track, software) {
@@ -19,6 +20,8 @@ export function* courseActionSteps(group, track, software) {
   const people = track.id === 'delta' && (yield* processionSteps(group, track, software))
   const displays = []
   if (track.id === 'vale') {
+    displays.push(joust(group, track, software))
+    yield
     displays.push(abbeyBells(group, track, software, abbeyGate))
     yield
     displays.push(harvest(group, track, software))
@@ -44,8 +47,9 @@ export function* courseActionSteps(group, track, software) {
     if (ages)
       for (let i = 0; i < ages.length; i++) {
         if (list[i][0] === 'breach') continue // Several walls can fall together.
-        // Allow the trailing jet to reach its catch basin and settle.
-        if (ages[i] < 0 || ages[i] >= (list[i][0] === 'spill' ? 7 : 5)) continue
+        // Give the fountain time to drain and the riders room to run out.
+        const long = list[i][0] === 'spill' || list[i][0] === 'joust'
+        if (ages[i] < 0 || ages[i] >= (long ? 7 : 5)) continue
         ;[kind, , station, side] = list[i]
         age = ages[i]
       }
