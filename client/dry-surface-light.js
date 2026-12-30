@@ -36,16 +36,53 @@ const indirect = `
   reflectedLight.indirectSpecular = radiance * material.specularColorBlended;
 `
 
-export function drySurfaceLight(m) {
-  if (!m.isMeshStandardMaterial || !m.map || !m.normalMap || m.transparent || m.alphaTest) return false
-  if (m.metalness > 0.13 || m.roughness < 0.65 || m.metalnessMap || m.lightMap || m.emissiveMap) return false
-  if (m.isMeshPhysicalMaterial && (!m.wearMap || m.clearcoat)) return false
+// The last probe mip is a broad diffuse lobe. On plain Lambert surfaces
+// it depends only on the mesh normal. Interpolate it across the pavement
+// and walls, leaving the sun, shadows and texture detail per pixel.
+function vertexProbe(shader) {
+  if (!shader.envMapPMREM) return
+  const varying = `
+    varying vec3 vProbeFront;
+    #ifdef DOUBLE_SIDED
+      varying vec3 vProbeBack;
+    #endif
+  `
+  shader.vertexShader =
+    varying + '#include <envmap_common_pars_fragment>\n' +
+    shader.vertexShader.replace('#include <normal_vertex>', `
+      #include <normal_vertex>
+      vec3 nProbe = envMapRotation * (vNormal * mat3(viewMatrix));
+      vProbeFront = textureLod(envMap, nProbe, ${shader.envMapMaxLod}.0).rgb * (PI * envMapIntensity);
+      #ifdef DOUBLE_SIDED
+        vProbeBack = textureLod(envMap, -nProbe, ${shader.envMapMaxLod}.0).rgb * (PI * envMapIntensity);
+      #endif
+    `)
+  shader.fragmentShader = varying + shader.fragmentShader.replace('#include <lights_fragment_maps>', `
+    #ifdef DOUBLE_SIDED
+      irradiance += gl_FrontFacing ? vProbeFront : vProbeBack;
+    #else
+      irradiance += vProbeFront;
+    #endif
+  `)
+}
+
+export function drySurfaceLight(m, software = false) {
+  if (!m.map || m.transparent || m.alphaTest || m.lightMap || m.emissiveMap) return false
+  if (m.isMeshLambertMaterial) {
+    if (m.normalMap || m.bumpMap || m.flatShading || m.envMap || m.alphaMap || m.alphaHash) return false
+    m.defines ??= {}
+  } else {
+    if (software || !m.isMeshStandardMaterial || !m.normalMap) return false
+    if (m.metalness > 0.13 || m.roughness < 0.65 || m.metalnessMap) return false
+    if (m.isMeshPhysicalMaterial && (!m.wearMap || m.clearcoat)) return false
+  }
   const compile = m.onBeforeCompile
   const key = m.customProgramCacheKey()
   m.customProgramCacheKey = () => key
   m.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer)
     if (!this.defines.FAST_DRY_LIGHT) return
+    if (this.isMeshLambertMaterial) return vertexProbe(shader)
     shader.fragmentShader = '#undef USE_DIFFUSE_ROUGHNESS\n' + shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', direct)
       .replace('#include <lights_fragment_maps>', indirect)

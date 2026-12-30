@@ -9,15 +9,15 @@ export function courseFilter(software, limited, webgl = false) {
   const widths = new Map()
   const scans = new Set()
   let modest = limited,
-    speed = false
+    fastLight = software
   function add(material) {
+    if (webgl && !scans.has(material) && drySurfaceLight(material, software)) {
+      scans.add(material)
+      if (fastLight) material.defines.FAST_DRY_LIGHT = 1
+    }
     if (software) {
       for (const map of Object.values(material)) if (map?.isTexture && map.anisotropy > 1) map.anisotropy = 1
       return
-    }
-    if (webgl && !scans.has(material) && drySurfaceLight(material)) {
-      scans.add(material)
-      if (speed) material.defines.FAST_DRY_LIGHT = 1
     }
     for (const key of surfaceMaps) {
       const map = material[key]
@@ -30,10 +30,12 @@ export function courseFilter(software, limited, webgl = false) {
   function graphics(quality) {
     // Three includes defines in the program key. Change the lighting
     // variant only at a settings switch, never in response to frame time.
-    if (speed !== (quality === 'speed')) {
-      speed = quality === 'speed'
+    const speed = quality === 'speed'
+    const fast = speed || (software && quality === 'auto')
+    if (fastLight !== fast) {
+      fastLight = fast
       for (const material of scans) {
-        if (speed) material.defines.FAST_DRY_LIGHT = 1
+        if (fast) material.defines.FAST_DRY_LIGHT = 1
         else delete material.defines.FAST_DRY_LIGHT
         material.needsUpdate = true
       }

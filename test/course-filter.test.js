@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MeshPhysicalMaterial, MeshStandardMaterial, ShaderLib, Texture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshPhysicalMaterial, MeshStandardMaterial, ShaderLib, Texture } from 'three'
 import { roadWear, shareSurfaceScan } from '../client/wear.js'
 import { filterShadow } from '../client/tent-shadow.js'
 import { courseFilter } from '../client/course-filter.js'
@@ -71,6 +71,35 @@ test('desktop and software devices retain their default filters when changing tr
   }
 })
 
+test('Lambert roads interpolate the last probe mip without moving direct light or shadows', () => {
+  for (const software of [false, true]) {
+    const filter = courseFilter(software, false, true)
+    const mat = roadWear(new MeshLambertMaterial({ map: scan(4), side: DoubleSide }), { id: 'vale' }, null, scan(4))
+    filter.add(mat)
+    filterShadow(mat)
+    const compile = (envMapPMREM = true) => {
+      const shader = { ...ShaderLib.lambert, uniforms: {}, envMapPMREM, envMapMaxLod: 5 }
+      mat.onBeforeCompile(shader)
+      return shader
+    }
+    const initial = mat.version
+    filter.graphics('auto')
+    assert.equal(compile().vertexShader.includes('vProbeFront'), software)
+    filter.graphics('speed')
+    assert.equal(mat.version, initial + Number(!software))
+    const { vertexShader, fragmentShader } = compile()
+    assert.match(vertexShader, /textureLod\(envMap, -nProbe, 5\.0\)/)
+    assert.match(fragmentShader, /gl_FrontFacing \? vProbeFront : vProbeBack/)
+    assert.match(fragmentShader, /#include <lights_fragment_begin>/)
+    assert.match(fragmentShader, /#define getShadow roadVisibility/)
+    assert.match(fragmentShader, /texture2D\(wearMap,vWearUV\)/)
+    assert.match(compile(false).fragmentShader, /#include <lights_fragment_maps>/)
+    filter.graphics('ultra')
+    assert.doesNotMatch(compile().vertexShader, /vProbeFront/)
+    assert.match(compile().fragmentShader, /#include <lights_fragment_maps>/)
+  }
+})
+
 test('Performance lights dry WebGL scans with the existing wear, packed channels and sun shadow', () => {
   const filter = courseFilter(false, true, true)
   const packed = scan(4)
@@ -112,12 +141,15 @@ test('Performance lights dry WebGL scans with the existing wear, packed channels
   assert.equal(road.version, version + 2)
 })
 
-test('WebGPU, software, water, metal, cutouts and glowing lava keep their own lighting', () => {
+test('WebGPU, software PBR, wet surfaces, metals, cutouts and glowing lava keep their own lighting', () => {
   const options = { map: scan(4), normalMap: scan(4) }
   const wet = new MeshPhysicalMaterial({ ...options, clearcoat: 0.4 })
   wet.wearMap = scan(4)
   for (const [software, webgl, mat] of [
     [false, false, new MeshStandardMaterial(options)],
+    [true, false, new MeshLambertMaterial({ map: scan(4) })],
+    [true, true, new MeshLambertMaterial(options)],
+    [true, true, new MeshLambertMaterial({ map: scan(4), alphaTest: 0.5 })],
     [true, true, new MeshStandardMaterial(options)],
     [false, true, wet],
     [false, true, new MeshStandardMaterial({ ...options, metalness: 0.75 })],
