@@ -92,6 +92,25 @@ const section = [
   [0.96, 0, 0, 0.51]
 ]
 const width = section.length
+// Keep the edges, both crests and the contact bed after the narrow wall
+// facets shrink below a pixel. Stitch unequal rows so the strip stays
+// closed at a detail boundary, including a turn back toward the camera.
+const profiles = [section.map((_, k) => k), [0, 2, 4, 5, 7, 9]]
+const strips = profiles.map(a =>
+  profiles.map(b => {
+    const indices = []
+    let i = 0,
+      j = 0
+    while (i + 1 < a.length || j + 1 < b.length) {
+      const left = a[i],
+        right = b[j]
+      // Only the middle vertex can come from either row.
+      const next = a[i + 1] <= (b[j + 1] ?? width) ? a[++i] : width + b[++j]
+      indices.push(left, next, right)
+    }
+    return indices
+  })
+)
 
 // Support each wheel independently. A single tyre can ride a loose
 // shoulder as the other remains on stone. Never print over launch decks.
@@ -172,7 +191,8 @@ export function tyreRuts(scene, compact = false) {
     travel: 0,
     life: 0,
     prev: -1,
-    outside: 0
+    outside: 0,
+    detail: 0
   }))
   const tracks = new Map()
   // Reuse this contact sample for smoke, rubber and ejected material
@@ -334,6 +354,7 @@ export function tyreRuts(scene, compact = false) {
     // contact. Inflate the four side planes by 0.8 m, including lens shift.
     const padX = 0.8 * Math.hypot(p[0], 1 + abs(p[8]))
     const padY = 0.8 * Math.hypot(p[5], 1 + abs(p[9]))
+    const detail = (compact ? 11 : 15) * p[5]
     let n = 0
     for (let seq = first; seq < next; seq++) {
       const r = rows[seq % capacity]
@@ -341,6 +362,7 @@ export function tyreRuts(scene, compact = false) {
         dy = r.y - eye.y,
         dz = r.z - eye.z
       const depth = dx * view.x + dy * view.y + dz * view.z
+      r.detail = depth > detail ? 1 : 0
       if (depth < -0.8) r.outside = 1
       else {
         const x = (dx * right.x + dy * right.y + dz * right.z) * p[0] - depth * p[8]
@@ -352,16 +374,16 @@ export function tyreRuts(scene, compact = false) {
       // Only reject a segment if both ends miss the same plane. A
       // sweeping strip can cross the shot with both endpoints outside.
       if (r.prev < first || dx * dx + dy * dy + dz * dz > limit * limit) continue
-      if (r.outside & rows[r.prev % capacity].outside) continue
-      let a = (r.prev % capacity) * width,
+      const previous = rows[r.prev % capacity]
+      if (r.outside & previous.outside) continue
+      const a = (r.prev % capacity) * width,
         b = (seq % capacity) * width
-      for (let k = 1; k < width; k++, a++, b++) {
-        links.array[n++] = a
-        links.array[n++] = a + 1
-        links.array[n++] = b
-        links.array[n++] = a + 1
-        links.array[n++] = b + 1
-        links.array[n++] = b
+      const strip = strips[previous.detail][r.detail]
+      for (let k = 0; k < strip.length; k += 3) {
+        const mid = strip[k + 1]
+        links.array[n++] = a + strip[k]
+        links.array[n++] = mid < width ? a + mid : b + mid - width
+        links.array[n++] = b + strip[k + 2]
       }
     }
     geometry.setDrawRange(0, n)

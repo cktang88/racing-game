@@ -214,6 +214,46 @@ test('a narrow camera keeps a crossing tread and culls only strips wholly outsid
   assert.equal(draw(0), 1)
 })
 
+test('close and distant rows share every edge as the driver looks forward or back', () => {
+  const { g, step, draw, camera } = rig()
+  for (const s of [790, 791.6, 793.2]) step(s)
+  const { position, uv } = g.attributes
+  const at = i => new T.Vector3().fromBufferAttribute(position, i)
+  const mid = at(2 * row + 4).lerp(at(2 * row + 5), 0.5)
+  camera.fov = 60
+  camera.updateProjectionMatrix()
+  const range = 15 * camera.projectionMatrix.elements[5]
+  for (const side of [-1, 1]) {
+    const axis = at(4 * row + 4)
+      .sub(at(4))
+      .normalize()
+      .multiplyScalar(side)
+    for (const delta of [-0.7, 0.7]) {
+      camera.position.copy(mid).addScaledVector(axis, range + delta)
+      camera.lookAt(mid)
+      draw(0)
+      const edges = new Map()
+      const count = g.drawRange.count
+      // One transition per tyre, joined to either a near or far segment.
+      assert.equal(count, 2 * 3 * (14 + (delta < 0 ? 18 : 10)))
+      for (let i = 0; i < count; i += 3) {
+        const tri = g.index.array.subarray(i, i + 3)
+        const [a, b, c] = Array.from(tri, k => new T.Vector2().fromBufferAttribute(uv, k))
+        assert.ok(b.sub(a).cross(c.sub(a)) > 0)
+        for (let j = 0; j < 3; j++) {
+          const from = tri[j],
+            to = tri[(j + 1) % 3]
+          if (Math.floor(from / row) !== 2 || Math.floor(to / row) !== 2) continue
+          const key = [Math.min(from, to), Math.max(from, to)].join('-')
+          edges.set(key, (edges.get(key) || 0) + 1)
+        }
+      }
+      assert.equal(edges.size, delta < 0 ? 9 : 5)
+      assert.ok([...edges.values()].every(n => n === 2))
+    }
+  }
+})
+
 test('eight nearby cars wrap one compact draw without dangling or crossed impressions', () => {
   const { tick, g, draw, camera, mesh, scene } = rig(true)
   const pos = g.attributes.position
