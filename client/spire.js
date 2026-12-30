@@ -686,8 +686,9 @@ function* viaduct(group, track, ground, visibility, stone) {
       }
     }
   }
+  const firstBay = 1832, lastBay = 2272
   for (let s = 0; s < track.length; s += 29) {
-    if (s >= 1850 && s <= 2240) continue
+    if (s >= firstBay - 8 && s <= lastBay) continue
     support(s, 0, track.branch(s) ? 1.55 : 5.7)
     if (s % 928 === 0) yield
   }
@@ -697,7 +698,7 @@ function* viaduct(group, track, ground, visibility, stone) {
   }
   // Seat the curved approach before the switchback. Both towers and
   // the approach piers sit at joints in the 8 m truss bays.
-  for (const s of [1856, 1880, 1936, 2240]) support(s, 0, 7)
+  for (const s of [firstBay, 1856, 1880, 1936, 2240, lastBay - 8]) support(s, 0, 7)
   const firstTower = 2000
   for (const s of [firstTower, 2176]) {
     yield
@@ -780,13 +781,17 @@ function* viaduct(group, track, ground, visibility, stone) {
     }
   }
   yield
-  for (let s = 1840; s <= 2240; s += 8) {
+  // Carry the girders past the cable anchors to the rock abutments.
+  // The exit road is still high above the valley at the last backstay.
+  for (let s = firstBay; s <= lastBay; s += 8) {
     beam(at(s, -9, -2.35), at(s, 9, -2.35), 0.52, 0.54, steel, up)
     for (const side of [-1, 1]) {
       beam(at(s, side * 9, -2.35), at(s, side * 9, -0.5), 0.44, 0.6, enamel)
-      if (s === 2240) continue
-      // Lap the chords slightly to close the outside of each curved joint.
-      beam(at(s, side * 7, -2.1), at(s + 8, side * 7, -2.1), 1.7, 2.3, steel, up, 0.21)
+      if (s === lastBay) continue
+      // At the steep first bearing, extend the upper corner of the
+      // girder back onto the cap. Overlap the remaining joints slightly.
+      const overlap = s === firstBay ? 0.48 : 0.21
+      beam(at(s, side * 7, -2.1), at(s + 8, side * 7, -2.1), 1.7, 2.3, steel, up, overlap)
       beam(at(s, side * 9, -2.35), at(s + 8, side * 9, -2.35), 0.38, 0.56, 0x75271a, up, 0.06)
       beam(at(s, side * 9, -2.35), at(s + 8, side * 9, -0.5), 0.26, 0.35, steel, up)
       beam(at(s, side * 9, -1.1), at(s + 8, side * 9, -1.1), 1, 1, enamel, up, 0.13)

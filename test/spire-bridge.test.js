@@ -70,7 +70,15 @@ test('Spire stays land in steel on both ends and clear the curved approaches', t
     }
   }
   ray.far = 1.17
-  for (const s of [1856, 1880, 1936, 2000, 2176, 2240]) {
+  // Both longitudinal girders must touch the slab all the way to the
+  // banks, including the span beyond the final cable on the descent.
+  for (let s = 1832; s <= 2272; s++) {
+    for (const x of [-7, 7]) {
+      ray.ray.origin.copy(track.sample(s, x))
+      assert.ok(ray.intersectObject(mesh).length, 'girder under the deck at ' + s + ', lane ' + x)
+    }
+  }
+  for (const s of [1832, 1856, 1880, 1936, 2000, 2176, 2240, 2264]) {
     ray.ray.origin.copy(track.sample(s))
     assert.ok(ray.intersectObject(mesh).length, 'pier cap meets the deck at ' + s)
   }

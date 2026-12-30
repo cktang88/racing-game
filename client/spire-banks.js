@@ -68,7 +68,8 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
   // climbs with the higher lane and narrows to zero at the painted nose.
   const spans = [
     [0, 1850],
-    [2240, track.length]
+    // The exit bank grades back into the last two 8 m girder bays.
+    [2256, track.length]
   ]
   for (const side of [-1, 1])
     for (const [from, to] of spans) {

@@ -37,7 +37,9 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
         const a = track.sample(s, side * edge, route)
         const b = track.sample(s, side * (edge + 0.57), route)
         assert.ok(soil(a.x, a.z) < a.y, 'edge clear at ' + s)
-        if (s < 1835 || s > 2255)
+        // The last steel bay ends at 2272. Check the exposed soil up
+        // to each abutment, including the ends of the approach trestle.
+        if (s < 1835 || s >= 2272)
           assert.ok(Math.abs(b.y - soil(b.x, b.z)) < 0.25, 'soil meets the toe of the rail at ' + s)
         if (s > 1900 && s < 2200) assert.ok(b.y - soil(b.x, b.z) > 5, 'viaduct open at ' + s)
         if (cut) {
