@@ -15,7 +15,8 @@ async function decode(data) {
 
 export function courseStream(group, id, read = starter, unpack = decode) {
   const waiting = new Map()
-  let closed = false,
+  let watched = 0,
+    closed = false,
     deadline = 0
   function refresh() {
     group.userData.sceneryRevision = (group.userData.sceneryRevision || 0) + 1
@@ -34,6 +35,7 @@ export function courseStream(group, id, read = starter, unpack = decode) {
   }
   const stream = {
     watch(map, url) {
+      if (!waiting.has(map)) watched++
       waiting.set(map, url)
       paint(map, url).catch(() => {})
     },
@@ -45,6 +47,9 @@ export function courseStream(group, id, read = starter, unpack = decode) {
       map.needsPMREMUpdate = true
       map.needsUpdate = true
       refresh()
+    },
+    get fraction() {
+      return watched ? (watched - waiting.size) / watched : 1
     },
     get pending() {
       if (!waiting.size || closed) return false

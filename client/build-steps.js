@@ -9,12 +9,13 @@ export function finishBuild(steps) {
 
 // One slice per animation frame. Check pending discrete input between
 // chunks as well as the clock. Each call still makes forward progress.
-export function advanceBuild(steps) {
+export function advanceBuild(steps, progress) {
   const until = performance.now() + 6
   const scheduling = globalThis.navigator?.scheduling
   do {
     const step = steps.next()
     if (step.done) return true
+    progress?.step()
     if (step.value === endFrame) return false
   } while (performance.now() < until && !scheduling?.isInputPending?.())
   return false

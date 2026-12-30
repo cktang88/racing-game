@@ -1,5 +1,6 @@
 import { gridWarmer } from './warm-grid.js'
 import { advanceBuild, finishBuild } from './build-steps.js'
+import { buildProgress } from './load-progress.js'
 import { shieldFactory } from './shield.js'
 import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
@@ -115,7 +116,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
   let studio
   const controls = { view: 'hero', zoom: 1, lift: 0, angle: 0 }
   let progress = 0
-  let course, building, menuUploads
+  let course, building, menuUploads, workload
   function select(id) {
     if (id !== track.id) {
       progress = 0
@@ -129,12 +130,13 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
     studio?.hide()
     if (course !== track) {
       course = track
-      building = stage.build(track)
+      workload = buildProgress(track.id)
+      building = stage.build(track, workload)
       menuUploads = null
       paintLight.select(track)
     }
     if (incremental) {
-      if (!advanceBuild(building)) return false
+      if (!advanceBuild(building, workload)) return false
     } else finishBuild(building)
     building = null
     if (incremental && gl) menuUploads = warmGrid(scene)
@@ -719,9 +721,21 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
     software,
     prepare,
     get loadingLabel() {
-      if (course !== track || building) return 'Building ' + track.name
-      if (assembling || details) return 'Preparing cars'
-      return 'Lighting the grid'
+      return this.loadingStatus('race')[0]
+    },
+    loadingStatus(mode) {
+      if (mode === 'garage') {
+        if (selection || !showcase) return ['Fitting bodywork', 12]
+        return studio?.loadingStatus ?? ['Opening garage', 42]
+      }
+      if (course !== track) return ['Preparing circuit', 2]
+      if (building) return [workload.label, workload.value]
+      if (mode === 'race' && assembling) return ['Preparing cars', 55 + Math.min(8, cars.length)]
+      if (stage.fraction < 1) return ['Loading textures', 63 + Math.floor(7 * stage.fraction)]
+      if (mode === 'race' ? details : selection) return ['Fitting bodywork', 70]
+      if (mode === 'race' ? uploads : menuUploads) return ['Uploading textures', 74]
+      if (compiling) return ['Compiling shaders', 80]
+      return [mode === 'race' ? 'Lighting the grid' : 'Rendering preview', 84]
     },
     configure,
     async portrait() {

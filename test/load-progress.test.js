@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { buildProgress, estimateLoad } from '../client/load-progress.js'
+import { advanceBuild, endFrame } from '../client/build-steps.js'
+
+test('course progress follows completed generator steps and waits for a real phase change', () => {
+  const stats = buildProgress('spire')
+  function* sections() {
+    for (let i = 0; i < 60; i++) yield
+    yield endFrame
+    stats.start('scenery')
+    yield endFrame
+  }
+  const work = sections(),
+    initial = stats.value
+  while (stats.value === initial) assert.equal(advanceBuild(work, stats), false)
+  assert.ok(stats.value > initial)
+  while (stats.label === 'Building road') advanceBuild(work, stats)
+  assert.equal(stats.label, 'Building scenery')
+  for (let i = 0; i < 6000; i++) stats.step()
+  assert.equal(stats.value, 45)
+  stats.start('cast')
+  assert.equal(stats.value, 46)
+  assert.equal(advanceBuild(work, stats), true)
+})
+test('load estimates use observed throughput and switch to elapsed time on a stall', () => {
+  const t = estimateLoad()
+  assert.equal(t(0, 3), '')
+  assert.equal(t(400, 12), '')
+  assert.equal(t(2000, 23), 'About 8 s left')
+  assert.equal(t(5000, 23), '5 s elapsed')
+  assert.ok(t(5400, 66).includes('left'))
+  const warm = estimateLoad()
+  assert.equal(warm(3000, 70), '')
+  assert.equal(warm(4900, 70), '1 s elapsed')
+  assert.equal(warm(5200, 96), '2 s elapsed')
+})

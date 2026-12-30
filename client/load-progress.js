@@ -1,0 +1,58 @@
+// Approximate number of generator steps in the landscape on each circuit.
+// These are workload weights, not timers. Crossing a stage boundary always
+// takes precedence over the estimate (compact builds skip some work).
+const scenery = { lido: 1100, caldera: 1800, nami: 370, spire: 1150, delta: 2700, vale: 1440 }
+export function buildProgress(id) {
+  let done = 0,
+    phase = 'road'
+  const count = { road: 275, scenery: scenery[id] ?? 1100, cast: 180 }
+  const range = { road: [4, 18], scenery: [18, 46], cast: [46, 54] }
+  return {
+    start(name) {
+      phase = name
+      done = 0
+    },
+    step() {
+      done++
+    },
+    get value() {
+      const [low, high] = range[phase]
+      return Math.min(high - 1, low + Math.floor(((high - low) * done) / count[phase]))
+    },
+    get label() {
+      return phase === 'road'
+        ? 'Building road'
+        : phase === 'scenery'
+          ? 'Building scenery'
+          : 'Preparing crowds'
+    }
+  }
+}
+
+// Measure from the first milestone seen. A warm grid can skip scenery
+// entirely. Repeated frames at the same milestone must not wind a timer
+// down to zero while the browser is still compiling the first picture.
+export function estimateLoad() {
+  let start, first, previous, estimate, measured
+  return (now, percent) => {
+    if (start == null) {
+      start = now
+      first = previous = percent
+    }
+    const elapsed = (now - start) / 1000
+    if (percent > previous) {
+      previous = percent
+      if (elapsed >= 0.55 && percent - first >= 9 && percent < 93) {
+        const remaining = (elapsed * (100 - percent)) / (percent - first)
+        const next = elapsed + remaining
+        estimate = estimate == null ? next : 0.74 * next + 0.26 * estimate
+        measured = elapsed
+      }
+    }
+    // Use elapsed time during network or GPU stalls, and whenever there
+    // is too little work left to make a meaningful prediction.
+    if (estimate && estimate - elapsed > 0.6 && elapsed - measured < 2.5)
+      return 'About ' + Math.ceil(estimate - elapsed) + ' s left'
+    return elapsed >= 1 ? Math.floor(elapsed) + ' s elapsed' : ''
+  }
+}

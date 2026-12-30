@@ -91,7 +91,7 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
     delayUntil = 0,
     waiting = false
   const direction = new T.Vector3()
-  function* build(track) {
+  function* build(track, progress) {
     if (active === track) return
     // A new selection may replace a suspended builder. Detach immediately
     // and finish the same cleanup before starting another circuit.
@@ -134,12 +134,14 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
           waiting = false
         })
     }
+    progress?.start('road')
     time = yield* buildCourseSteps(group, software, track)
     yield
     weather = night ? wetWeather(group, track, software) : null
     if (night) yield
     reflections = night ? wetReflections(group, track, software) : null
     yield
+    progress?.start('scenery')
     if (track.id === 'delta') animate = yield* addDeltaSteps(group, track, software)
     else if (track.id === 'spire') {
       const mountain = yield* addSpireSteps(group, track, software)
@@ -153,6 +155,7 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
     yield
     if (night) addQuay(group)
     yield
+    progress?.start('cast')
     action = yield* courseActionSteps(group, track, software)
     yield
     fans = yield* addFanSteps(group, track)
@@ -253,6 +256,9 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
     get pending() {
       if (!delayUntil) delayUntil = performance.now() + 3200
       return (group.courseStream.pending || waiting) && performance.now() < delayUntil
+    },
+    get fraction() {
+      return group?.courseStream?.fraction ?? 0
     },
     get revision() {
       if (!group?.environment) return 0
