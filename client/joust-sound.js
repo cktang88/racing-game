@@ -21,6 +21,21 @@ for (const lead of [redLead, blueLead]) {
 }
 export const hoofBeats = cues.sort((a, b) => a.t - b.t).map(hit => hit.t + joustStrike)
 
+// Keep one sound from a busy frame. The lance takes precedence over
+// the broken shaft, then the latest action takes precedence over hooves.
+// A continuous solo frame can cover twelve 60 Hz ticks.
+export function joustBeat(previous, age) {
+  let chosen = -1
+  for (let i = hoofBeats.length - 1; i >= 0 && hoofBeats[i] > previous; i--) {
+    const delay = age - hoofBeats[i]
+    if (delay < 0) continue
+    if (delay > 0.2) break
+    if (cues[i].kind === 'strike') return i
+    if (chosen < 0 || (cues[i].kind && !cues[chosen].kind)) chosen = i
+  }
+  return chosen
+}
+
 export function joustSound(tone, i, distance) {
   const { t, kind, foot, near } = cues[i]
   const range = Math.hypot(distance, 17.5)

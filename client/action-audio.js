@@ -1,8 +1,8 @@
 import { trackFor } from '../shared/track.js'
 import {
-  armRelease, bellStrokes, blastBeats, cues, driverShow, joustStrike, slideBeats, towerFlight
+  armRelease, bellStrokes, blastBeats, cues, driverShow, slideBeats, towerFlight
 } from './course-cues.js'
-import { hoofBeats, joustSound } from './joust-sound.js'
+import { hoofBeats, joustBeat, joustSound } from './joust-sound.js'
 import { sceneTime } from './scene-time.js'
 
 // Ages in scenery seconds. Wait for each fall of stone as the race advances,
@@ -191,6 +191,15 @@ function strike(tone, kind, n, side, site, distance) {
   }
 }
 
+// Catch at most one beat per site on a late frame.
+function crossedBeat(times, previous, age) {
+  if (times === hoofBeats) return joustBeat(previous, age)
+  for (let n = times.length - 1; n >= 0 && times[n] > previous; n--) {
+    if (age >= times[n]) return age - times[n] < 0.18 ? n : -1
+  }
+  return -1
+}
+
 export function actionAudio(tone, silence, encounters = driverShow()) {
   let track, driver, previous, last, lap, high
   return (me, race, calm) => {
@@ -229,17 +238,10 @@ export function actionAudio(tone, silence, encounters = driverShow()) {
       const cue = list[i]
       const times = cue[0] === 'salute' ? cue[5].beats : beats[cue[0]]
       if (!reset && times && age >= times[0] && high[i] < times.at(-1)) {
-        // Catch at most one beat per site on a late frame.
-        // A dropped frame must not replace the lance impact with a footstep.
-        const impact = times === hoofBeats && high[i] < joustStrike && age >= joustStrike
-        const latest = impact ? times.indexOf(joustStrike) : times.length - 1
-        for (let n = latest; n >= 0 && times[n] > high[i]; n--) {
-          if (age < times[n]) continue
-          if (age - times[n] < 0.18) {
-            const station = cue[0] === 'cast' && n === 2 ? cue[5] : cue[2]
-            strike(tone, cue[0], n, cue[3], i, station - s)
-          }
-          break
+        const n = crossedBeat(times, high[i], age)
+        if (n >= 0) {
+          const station = cue[0] === 'cast' && n === 2 ? cue[5] : cue[2]
+          strike(tone, cue[0], n, cue[3], i, station - s)
         }
       }
       high[i] = age

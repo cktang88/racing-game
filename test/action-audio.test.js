@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { actionAudio } from '../client/action-audio.js'
-import { cues } from '../client/course-cues.js'
+import { cues, joustContact } from '../client/course-cues.js'
 import { TRACKS } from '../shared/track.js'
 
 function fixture(track) {
@@ -62,6 +62,51 @@ test('a passing shell whistles across the car, then the breach falls while the d
   const boom = notes.find(({ args }) => args[2] === 32)
   assert.ok(Math.abs(boom.t - 1.5) < 0.02)
   assert.ok(notes.some(({ t, args }) => t > 2.5 && args[0] === 'noise'))
+})
+
+test('the joust keeps the crack, gallery and landing across a full twelve-tick frame', () => {
+  const sounds = [
+    ['strike', 4270, 5],
+    ['gallery', 446, 2],
+    ['landing', 129, 3]
+  ]
+  // Shift the starting pose through every possible tick of a busy frame.
+  // A hoofbeat and the shaft can land on the same frame as the impact.
+  for (const step of [6, 12]) {
+    for (let phase = 0; phase < step; phase++) {
+      const { tick } = fixture('vale')
+      const heard = []
+      for (let frame = -120 + phase; frame < 90; frame += step) {
+        const t = (frame - 0.1) / 60
+        const notes = tick(joustContact(40) + 40 * t, 20 + t)
+        // One cue may layer several voices, but never add an extra hoofbeat.
+        for (const [kind, hz, voices] of sounds) {
+          if (!notes.some(n => n[1] === hz)) continue
+          heard.push(kind)
+          assert.equal(notes.length, voices, kind)
+        }
+      }
+      assert.deepEqual(heard, ['strike', 'gallery', 'landing'], step + ' ticks, phase ' + phase)
+    }
+  }
+})
+
+test('a jump or network stall across the lance strike never dumps missed sounds', () => {
+  for (const [distance, seconds] of [
+    [65, 0.1],
+    [4, 0.65]
+  ]) {
+    const { tick } = fixture('vale')
+    const station = joustContact(40) + 1
+    tick(station - distance, 10)
+    assert.deepEqual(tick(station, 10 + seconds), [])
+    assert.deepEqual(tick(station, 10 + seconds), [])
+  }
+  // A shorter gap can still catch the gallery, after the strike has expired.
+  const { tick } = fixture('vale')
+  tick(joustContact(40) - 0.8, 10)
+  const sounds = tick(joustContact(40) + 15.2, 10.4)
+  assert.deepEqual(sounds.map(n => n[1]), [446, 1210])
 })
 
 test('harbour reports follow all four flashes on the scenery clock', () => {
