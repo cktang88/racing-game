@@ -272,6 +272,18 @@ dialog .film-scene button {
   max-width: 14em;
   color: var(--broadcast);
 }
+dialog .film-scene [data-film='course'] {
+  margin-left: auto;
+  color: #ffd067;
+  flex-shrink: 0;
+}
+.film-scene [data-film='course']::before {
+  content: '';
+  width: 0.58em;
+  height: 0.58em;
+  background: currentColor;
+  transform: skewX(9deg) rotate(45deg);
+}
 .film-track {
   position: relative;
   height: 2.25em;
@@ -482,6 +494,9 @@ dialog .film-controls button[data-film='toggle']:hover {
   }
   .film-scene button span {
     max-width: 23vw;
+  }
+  .film-scene [data-film='other']:not([hidden]) + [data-film='course'] span {
+    display: none;
   }
   .film-clock {
     font-size: 1.02em;

@@ -42,7 +42,7 @@ window.completeHeat = () => {
     liveCut(replayCuts(film,e.other).cuts,e.time-.3)?.source===e.source)
     ?? passes.findLast(e=>e.source.car===id && e.source.rank===1) ?? passes.at(-1)
   return {
-    scenes:cuts.filter(e=>e.type==='course').length,
+    scenes:cuts.filter(e=>e.type==='course').map(e=>e.text),
     passes:me.stats.passes,
     events:film.events.filter(e=>e.car===id && e.type==='pass').length,
     duration:film.end,bytes:film.carBytes,
@@ -147,8 +147,15 @@ try {
   assert.match(await button('toggle').getAttribute('title'), /Play/)
   assert.equal(await name(), 'Riviera')
   const diamonds = page.locator('.film-ticks .film-course')
-  assert.ok(summary.scenes >= 2)
-  assert.equal(await diamonds.count(), summary.scenes)
+  assert.ok(summary.scenes.length >= 2)
+  assert.equal(await diamonds.count(), summary.scenes.length)
+  const scene = page.locator('.film-scene strong')
+  await button('course').tap()
+  assert.equal(await scene.textContent(), summary.scenes[0])
+  await page.keyboard.press('KeyT')
+  assert.equal(await scene.textContent(), summary.scenes[1])
+  await page.keyboard.press('Space')
+  await setTime(0)
   if (summary.duration > summary.finish + 2.5) {
     await setTime(summary.finish + 0.21)
     assert.equal(await name(), 'Riviera')
@@ -181,6 +188,7 @@ try {
   await button('other').tap()
   assert.notEqual(await name(), 'Riviera')
   assert.equal(await diamonds.count(), 0)
+  assert.equal(await button('course').isVisible(), false)
   assert.equal(await now(), instant)
   await photo('reverse')
   await page.keyboard.press('KeyV')

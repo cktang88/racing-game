@@ -38,6 +38,9 @@ const layout = `
     <div class="film-scene">
       <div><span></span><strong></strong></div>
       <button data-film="other" title="Switch to the other driver (V)">${icon('swap')} <span></span></button>
+      <button data-film="course" title="Next trackside highlight (T)" aria-label="Next trackside highlight (T)">
+        <span>Trackside</span>
+      </button>
     </div>
     <div class="film-track">
       <div class="film-ticks" aria-hidden="true"></div>
@@ -83,6 +86,7 @@ export function openReplay(dialog, film, me, world, audio, onClose, showCourse =
   let choice = field.find(c => c.id === me),
     car,
     cuts,
+    scenes,
     selected,
     subject,
     moving = true,
@@ -105,12 +109,13 @@ export function openReplay(dialog, film, me, world, audio, onClose, showCourse =
     earlier: ctrl('earlier'),
     later: ctrl('later'),
     other: ctrl('other'),
+    course: ctrl('course'),
     toggle: ctrl('toggle'),
     rate: ctrl('rate')
   }
   const title = get('.film-scene strong')
   const scene = get('.film-scene span')
-  const other = get('.film-scene button span')
+  const other = buttons.other.querySelector('span')
   const driver = get('.film-driver strong')
   const rank = get('.film-driver b')
   const trait = get('.film-driver small')
@@ -145,6 +150,9 @@ export function openReplay(dialog, film, me, world, audio, onClose, showCourse =
     trait.textContent = POWERS[car.power].name
     const marks = replayCuts(film, car.id, pinned, showCourse && car.id === me)
     cuts = marks.cuts
+    scenes = cuts.filter(e => e.type === 'course')
+    if (!scenes.length) keepFocus(buttons.course)
+    buttons.course.hidden = !scenes.length
     ticksLayer.replaceChildren()
     for (const e of cuts) {
       tick(e.time, e.type === 'course' ? 'film-course' : e.weight >= 7 ? 'film-pass' : 'film-moment')
@@ -249,13 +257,16 @@ export function openReplay(dialog, film, me, world, audio, onClose, showCourse =
         }
         break
       case 'earlier':
+      case 'course':
       case 'later': {
-        const mark = nextCut(cuts, time, action === 'earlier' ? -1 : 1, selected)
+        const entries = action === 'course' ? scenes : cuts
+        const mark = nextCut(entries, time, action === 'earlier' ? -1 : 1, selected)
         if (mark) {
           choice = car
           const gap = film.gaps.findLast(g => g.to <= mark.time && g.to > mark.time - approach)
           seek(gap ? gap.to : mark.time - approach)
           selected = mark
+          instruments()
           play(true)
         }
         break
@@ -325,6 +336,7 @@ export function openReplay(dialog, film, me, world, audio, onClose, showCourse =
     KeyD: 'next',
     KeyJ: 'earlier',
     KeyL: 'later',
+    KeyT: 'course',
     KeyV: 'other',
     KeyR: 'rate'
   }
