@@ -43,7 +43,8 @@ import {
 } from './progress.js'
 import { powerFor } from '../shared/powers.js'
 import { raceLink } from './race-link.js'
-import { trackFor } from '../shared/track.js'
+import { trackFor, trackSteps } from '../shared/track.js'
+import { advanceBuild } from './build-steps.js'
 import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
 import { raceTime, timingLog } from './records.js'
 import * as ui from './menu.js'
@@ -1190,6 +1191,10 @@ function advance(now, dt) {
       pending.hidden = false
       if (pending.textContent !== 'Waiting for drivers…') pending.textContent = 'Waiting for drivers…'
     } else gridProgress()
+    // The map and the local event clock both read the racing line. Let
+    // the meter paint and controls respond during a cold or instant start.
+    const steps = trackSteps(trackFor(race.track))
+    if (steps && !advanceBuild(steps)) return
     hud.update(race, me, null, pad.active)
     if (!submittedGrid) {
       submittedGrid = world.render(dt, race, me) === true
@@ -1341,6 +1346,15 @@ function nextFrame(now) {
       return
     }
     world.prepare?.()
+    if (page !== 'garage') {
+      const steps = trackSteps(trackFor(room?.track ?? driver.track))
+      // A worker can build its copy in parallel. The local renderer shares
+      // this object and would force the geometry to finish synchronously.
+      if (steps && !advanceBuild(steps) && document.body.dataset.drawing === 'local') {
+        requestAnimationFrame(frame)
+        return
+      }
+    }
     if (world.render(dt, null, null, page === 'garage') === false) {
       showPreviewProgress()
       requestAnimationFrame(frame)

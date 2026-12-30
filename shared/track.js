@@ -17,13 +17,14 @@ function spline(knots, u, out) {
   for (let k = 0; k < 3; k++) out[k] = coordinate(a[k], b[k], c[k], d[k], t)
 }
 
-function bake(knots) {
+function* bake(knots) {
   const samples = []
   let length = 0,
     prev = new Float64Array(3),
     p = new Float64Array(3)
   spline(knots, 0, prev)
   for (let k = 1; k <= knots.length * 240; k++) {
+    if (k % 512 === 0) yield
     spline(knots, k / 240, p)
     const segment = Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2])
     while (samples.length < (length + segment) * 2) {
@@ -48,7 +49,9 @@ function bake(knots) {
   // Keep the wrapped ends contiguous for the 73-tap filter. Maintaining
   // accumulation order keeps bends and replay positions bit-for-bit equal.
   const wrapped = samples.slice(-radius).concat(samples, samples.slice(0, radius))
-  const line = samples.map((_, i) => {
+  const line = []
+  for (let i = 0; i < samples.length; i++) {
+    if (i % 128 === 0) yield
     let x = 0,
       y = 0,
       z = 0
@@ -58,11 +61,12 @@ function bake(knots) {
       y += p.y * weights[j]
       z += p.z * weights[j]
     }
-    return { x: x / sum, y: y / sum, z: z / sum }
-  })
+    line.push({ x: x / sum, y: y / sum, z: z / sum })
+  }
   length = 0
   samples.length = 0
   for (let i = 0; i < line.length; i++) {
+    if (i % 512 === 0) yield
     const a = line[i],
       b = line[(i + 1) % line.length]
     const distance = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
@@ -81,15 +85,19 @@ function bake(knots) {
   }
   if ((length * 2) % 1 < 0.5) samples.pop()
   const get = i => samples[(i + samples.length) % samples.length]
-  samples.forEach((p, i) => {
+  for (let i = 0; i < samples.length; i++) {
+    if (i % 512 === 0) yield
+    const p = samples[i]
     const a = get(i - 2),
       b = get(i + 2)
     p.heading = Math.atan2(b.x - a.x, a.z - b.z)
     p.pitch = Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z))
-  })
-  samples.forEach((p, i) => {
+  }
+  for (let i = 0; i < samples.length; i++) {
+    if (i % 512 === 0) yield
+    const p = samples[i]
     p.curvature = angleDelta(get(i - 6).heading, get(i + 6).heading) / 6
-  })
+  }
   return samples
 }
 
@@ -127,7 +135,7 @@ function separation(cut, s) {
   const t = clamp((s - cut.start) / (cut.end - cut.start), 0, 1)
   return Math.sin(t * Math.PI) ** 2
 }
-function makeCut(data, route, points) {
+function* makeCut(data, route, points) {
   const cut = { ...data, route }
   const span = cut.end - cut.start
   function center(s) {
@@ -137,10 +145,15 @@ function makeCut(data, route, points) {
     return p
   }
   const n = span * 2,
-    line = Array.from({ length: n + 1 }, (_, i) => center(cut.start + i / 2))
+    line = []
+  for (let i = 0; i <= n; i++) {
+    if (i % 256 === 0) yield
+    line.push(center(cut.start + i / 2))
+  }
   const along = i => line[i] ?? center(cut.start + i / 2)
   let length = 0
   for (let i = 0; i <= n; i++) {
+    if (i % 256 === 0) yield
     const a = along(i - 1),
       p = line[i],
       b = along(i + 1)
@@ -152,6 +165,7 @@ function makeCut(data, route, points) {
     p.rate = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
   }
   for (let i = 0; i <= n; i++) {
+    if (i % 256 === 0) yield
     const a = along(i - 5),
       b = along(i + 5)
     line[i].curvature = angleDelta(a.heading, b.heading) / Math.max(1, Math.hypot(b.x - a.x, b.z - a.z))
@@ -176,10 +190,11 @@ function makeCut(data, route, points) {
   }
   return { ...cut, length, point }
 }
-function makeTrack(config) {
-  const points = bake(config.knots)
+function* makeTrack(config) {
+  const points = yield* bake(config.knots)
   const length = points.length / 2
-  const cuts = config.cuts.map((cut, i) => makeCut(cut, i + 1, points))
+  const cuts = []
+  for (const [i, cut] of config.cuts.entries()) cuts.push(yield* makeCut(cut, i + 1, points))
   const local = s => mod(s, length)
   const gap = d => signedDistance(d, length)
   // A car needs just the curvature before it moves. Mirror the exact
@@ -202,7 +217,9 @@ function makeTrack(config) {
     return FORK_X + (HALF_WIDTH - FORK_X) * separation(cut, local(s))
   }
   const box = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const p of points) {
+  for (let i = 0; i < points.length; i++) {
+    if (i % 1024 === 0) yield
+    const p = points[i]
     box[0] = Math.min(box[0], p.x)
     box[1] = Math.min(box[1], p.z)
     box[2] = Math.max(box[2], p.x)
@@ -214,16 +231,34 @@ function makeTrack(config) {
 // loading screens. Prepare only the route actually requested by a driver.
 // Replace the getters together so there is no lookup cost on later frames.
 const lengths = typeof __CIRCUIT_LENGTHS__ === 'undefined' ? null : __CIRCUIT_LENGTHS__
+const pending = new WeakMap()
+export function trackSteps(track) {
+  return pending.get(track)
+}
+function finish(steps) {
+  let step
+  do step = steps.next()
+  while (!step.done)
+  return step.value
+}
 function trackEntry(config) {
-  if (!lengths) return makeTrack(config)
+  if (!lengths) return finish(makeTrack(config))
   const track = { ...config, length: lengths[config.id] }
+  // Menus can yield to a tap between chunks. A reconnect or seek that
+  // needs the road synchronously resumes the same partially finished job.
+  function* build() {
+    const full = yield* makeTrack(config)
+    Object.defineProperties(track, Object.getOwnPropertyDescriptors(full))
+    pending.delete(track)
+  }
+  const steps = build()
+  pending.set(track, steps)
   for (const field of ['cuts', 'sample', 'bend', 'local', 'gap', 'branch', 'edge', 'box']) {
     Object.defineProperty(track, field, {
       configurable: true,
       enumerable: true,
       get() {
-        const full = makeTrack(config)
-        Object.defineProperties(track, Object.getOwnPropertyDescriptors(full))
+        finish(steps)
         return track[field]
       }
     })
