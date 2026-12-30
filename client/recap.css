@@ -284,6 +284,45 @@ body[data-view='results'] #wash {
   background: white;
   color: var(--ink);
 }
+.finish-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  container-type: inline-size;
+  gap: 2%;
+  width: 96%;
+}
+.finish-action .finish-choices .action {
+  width: 100%;
+  justify-content: center;
+  gap: 0.55em;
+  padding-inline: 0.46em;
+  font-size: min(1.48em, 5.9cqi);
+  min-height: max(44px, 2.85em);
+  white-space: nowrap;
+}
+.finish-choices .hot::after {
+  display: none;
+}
+.finish-choices small {
+  display: block;
+  font: 700 max(10px, 0.63em) / 1.15 Barlow;
+  text-transform: none;
+  margin-top: 0.25em;
+  letter-spacing: 0.01em;
+}
+.finish-choices .action svg:last-child {
+  margin-left: 0;
+}
+.finish-choices [data-act='next-circuit'] {
+  background: linear-gradient(110deg, #10516c, #102b47);
+  border-left: 0.15em solid var(--foam);
+  text-align: left;
+}
+@container (max-width: 265px) {
+  .finish-choices .action svg {
+    display: none;
+  }
+}
 .finish-action p {
   font-size: 1em;
   color: #d4e6f5;

@@ -49,7 +49,7 @@ import { advanceBuild } from './build-steps.js'
 import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
 import { raceBest, raceTime, timingLog } from './records.js'
 import * as ui from './menu.js'
-import { soloRace, soloProfile, SOLO_ID } from './solo.js'
+import { nextCircuit, soloRace, soloProfile, SOLO_ID } from './solo.js'
 import { LEVELS } from '../shared/rivals.js'
 
 const $ = id => document.getElementById(id)
@@ -1048,6 +1048,13 @@ document.addEventListener('click', async e => {
     case 'sprint':
     case 'one-lap':
       startSolo(null, { oneLap: action === 'one-lap' })
+      break
+    case 'next-circuit':
+      if (page === 'results' && solo && !solo.cup) {
+        driver.track = nextCircuit(solo.race.track).id
+        save('track')
+        startSolo(null, { oneLap: solo.race.oneLap })
+      }
       break
     case 'restart':
       if (solo) startSolo(solo.cup, { oneLap: solo.race.oneLap })

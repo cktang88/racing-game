@@ -7,6 +7,7 @@ import { LEVELS } from '../shared/rivals.js'
 import {
   championship,
   championshipOrder,
+  nextCircuit,
   readCup,
   finishRound,
   soloProfile,
@@ -16,6 +17,13 @@ import {
 } from '../client/solo.js'
 
 const driver = { track: 'nami', name: 'Cora', power: 'pass', model: 'flow' }
+test('standalone races can cycle through each circuit once before returning to the first', () => {
+  const { order } = championship(driver.track, 'tour')
+  for (const [i, id] of order.entries()) {
+    assert.equal(nextCircuit(id).id, order[(i + 1) % order.length])
+  }
+})
+
 const heat = (ranks, time = 60) => ranks.map(rank => ({ rank, time: time + rank }))
 function garage() {
   const data = new Map()

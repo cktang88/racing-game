@@ -1,6 +1,6 @@
 import { asset } from './assets.js'
 import { LEVELS, RIVALS } from '../shared/rivals.js'
-import { championshipOrder, POINTS } from './solo.js'
+import { championshipOrder, nextCircuit, POINTS } from './solo.js'
 import { trackFor } from '../shared/track.js'
 import { lapsFor } from '../shared/tuning.js'
 import { POWERS } from '../shared/powers.js'
@@ -10,6 +10,14 @@ import './solo.css'
 
 const action = (key, label, symbol, primary = false) =>
   `<button class="action${primary ? ' hot' : ''}" data-act="${key}">${icon(symbol)}<span>${label}</span>${icon('go')}</button>`
+
+export function anotherRace(me) {
+  const next = nextCircuit(me.track)
+  return `<div class="finish-choices">
+    <button data-act="restart" class="action hot">${icon('race')}<span>${me.oneLap ? 'Sprint' : 'Race'} again</span></button>
+    <button data-act="next-circuit" class="action"><span>Next circuit<small>${next.name}</small></span>${icon('next')}</button>
+  </div>`
+}
 
 export function soloMenu(track, level, saved, honours) {
   const course = trackFor(track)

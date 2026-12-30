@@ -8,6 +8,10 @@ export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1]
 export const SOLO_ID = 'local'
 const circuits = Object.keys(TRACKS)
 
+export function nextCircuit(track) {
+  return TRACKS[circuits[(circuits.indexOf(track) + 1) % circuits.length]]
+}
+
 export function championship(first, difficulty) {
   const i = circuits.indexOf(trackFor(first).id)
   return { order: circuits.slice(i).concat(circuits.slice(0, i)), difficulty, rounds: [] }

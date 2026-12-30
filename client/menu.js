@@ -12,7 +12,7 @@ import { CARS } from '../shared/models.js'
 import { POWERS, powerFor } from '../shared/powers.js'
 import { recap, trophyRoom } from './recap.js'
 import { icon } from './icons.js'
-import { soloMenu, rivalGuide, standingsPanel, confirmNewSeries } from './solo-menu.js'
+import { anotherRace, soloMenu, rivalGuide, standingsPanel, confirmNewSeries } from './solo-menu.js'
 import { preferencesPanel } from './preferences.js'
 import './preferences.css'
 import './paddock.css'
@@ -121,7 +121,7 @@ export function home(driver) {
   present(`<section class="home">
     <h1><img src="${asset('/turbolido.svg')}" alt="Turbolido"><span class="edition">World Racing Series</span></h1>
     <nav aria-label="Race modes and garage">
-      ${mode('solo', 'Single player', 'Race · Series · Drift tutorial', flags, true)}
+      ${mode('solo', 'Single player', 'Sprint · Race · Series · Tutorial', flags, true)}
       ${embedded ? mode('rivals', 'Starting grid', 'Meet the seven rivals', helmets) : mode('multi', 'Multiplayer', 'Quick race · Private rooms', helmets)}
       ${mode('garage', 'Garage', 'Bodywork · Paint · Livery', garageMark)}
     </nav>
@@ -229,7 +229,7 @@ export function results(cars, id, host, records, session, replay = false) {
   const next = session
     ? session.cup
       ? primary('standings', 'Series standings', 'cup')
-      : primary('restart', me.oneLap ? 'Sprint again' : 'Race again')
+      : anotherRace(me)
     : host === id
       ? primary('again', 'Rematch lobby')
       : '<p>Waiting for <b></b> to open the lobby</p>'

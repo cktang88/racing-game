@@ -250,6 +250,7 @@ try {
           'results-guest',
           'results-series',
           'results-sprint',
+          'results-clear',
           'rivals',
           'restore',
           'pause',
@@ -391,6 +392,24 @@ try {
           const time = cell.querySelector('strong')
           if (time.scrollWidth > cell.clientWidth + 1)
             issues.push('split overflows ' + cell.textContent.trim())
+        }
+        const soloFinish = name === 'results-sprint' || name === 'results-clear'
+        const next = owner.querySelector('[data-act=next-circuit]')
+        if (soloFinish !== !!next || (next && !next.textContent.includes(TRACKS.spire.name)))
+          issues.push('incorrect next circuit')
+        if (soloFinish) {
+          const again = box('[data-act=restart]')
+          const forward = next.getBoundingClientRect()
+          if (forward.bottom > innerHeight || forward.left + forward.width / 2 <= again.right)
+            issues.push('overlapping rematch actions')
+          for (const b of owner.querySelectorAll('.finish-choices button')) {
+            const label = b.querySelector('span')
+            const box = b.getBoundingClientRect()
+            if (label.scrollWidth > label.clientWidth + 1 || label.clientWidth > b.clientWidth)
+              issues.push('clipped ' + b.dataset.act)
+            if (box.height < 43 || !b.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 5)))
+              issues.push('unreachable ' + b.dataset.act)
+          }
         }
         if (name === 'results-sprint') {
           if (
