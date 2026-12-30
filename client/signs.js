@@ -74,7 +74,7 @@ export function* signSteps(scene, track, timber) {
     const glow = new T.Color(lens).multiplyScalar(night ? 1.91 : 1.04)
     const count = Math.ceil((end - start) / pitch)
     for (const side of [-1, 1]) {
-      const offset = edge(side, 0.34)
+      const offset = edge(side, profile.wood && !profile.rope ? 0.224 : 0.34)
       for (let i = 0; i < count + (profile.rope ? 1 : 0); i++) {
         const s = start + ((end - start) * i) / count
         const median = divider(side)
@@ -84,6 +84,7 @@ export function* signSteps(scene, track, timber) {
         const height = top + 0.045
         if (profile.wood) {
           const phase = s * 3.71 + side
+          const sway = width / leg
           const h = height + 0.047 * Math.sin(phase) + 0.061
           const foot = median ? 0.018 : -0.45
           const material = timber || uprights
@@ -95,8 +96,8 @@ export function* signSteps(scene, track, timber) {
             width,
             h - foot,
             leg,
-            0.14 * Math.sin(phase * 1.3),
-            0.033 * Math.cos(phase),
+            0.14 * sway * Math.sin(phase * 1.3),
+            0.033 * sway * Math.cos(phase),
             route
           )
           const tone = post.clone().multiplyScalar(0.84 + 0.16 * Math.cos(2.42 * s))

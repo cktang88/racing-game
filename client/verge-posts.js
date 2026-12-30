@@ -98,7 +98,10 @@ export function vergePosts(scene, track, timber, cull) {
       for (let i = 0; i < steps + (split ? 1 : 0); i++) {
         const t = split ? i / steps : (i + 0.51 + 0.23 * Math.sin(4.31 * i + side)) / steps
         const s = start + (end - start) * t
-        if (median && (medianProfile(cut, s).rail < 0.97 || dividerRoom(cut, s) * 0.25 < leg)) continue
+        // A fork can have a raised rail long before a full post fits.
+        // Neck the timber with its beam. Leave loose stones off the tip.
+        const width = median ? Math.min(leg, dividerRoom(cut, s) * 0.25) : leg
+        if (median && (medianProfile(cut, s).rail < 0.97 || (!split && width < leg))) continue
         const p = track.sample(s, typeof offset === 'number' ? offset : offset(s), route)
         if (split && (i === 0 || i === steps)) {
           const at = Math.round(p.x * 10) + '/' + Math.round(p.z * 10)
@@ -108,7 +111,7 @@ export function vergePosts(scene, track, timber, cull) {
         const phase = 2.181 * s + 5.1 * side
         if (rock) {
           const block = 0.82 + 0.19 * Math.sin(phase + 0.25)
-          const width = leg * block
+          const size = leg * block
           dummy.position.set(p.x, p.y - 0.115, p.z)
           dummy.rotation.set(
             0.18 * Math.sin(phase),
@@ -116,7 +119,7 @@ export function vergePosts(scene, track, timber, cull) {
             0.17 * Math.sin(phase),
             'YXZ'
           )
-          dummy.scale.set(width, (top + 0.15) * (1 + 0.31 * Math.sin(3.6 * s)), 1.84 * width)
+          dummy.scale.set(size, (top + 0.15) * (1 + 0.31 * Math.sin(3.6 * s)), 1.84 * size)
           dummy.updateMatrix()
           matrices.push(dummy.matrix.clone())
           tones.push(new T.Color(colour).multiplyScalar(0.79 + 0.31 * Math.cos(phase + 2.19)))
@@ -125,8 +128,14 @@ export function vergePosts(scene, track, timber, cull) {
         const foot = median ? 0.014 : -0.095
         const height = top + (split ? 0.157 : 0.46) + (split ? 0.044 : 0.115) * Math.sin(phase)
         dummy.position.set(p.x, p.y + foot, p.z)
-        dummy.rotation.set(0, -p.heading + 0.085 * Math.cos(phase), 0.036 * Math.sin(phase * 2), 'YXZ')
-        dummy.scale.set(leg, height - foot, leg * (1 + 0.11 * Math.sin(phase)))
+        const sway = width / leg
+        dummy.rotation.set(
+          0,
+          -p.heading + 0.085 * sway * Math.cos(phase),
+          0.036 * sway * Math.sin(phase * 2),
+          'YXZ'
+        )
+        dummy.scale.set(width, height - foot, leg * (1 + 0.11 * Math.sin(phase)))
         dummy.updateMatrix()
         matrices.push(dummy.matrix.clone())
         tones.push(new T.Color(colour).multiplyScalar(0.89 + 0.2 * Math.cos(4.73 * s)))
