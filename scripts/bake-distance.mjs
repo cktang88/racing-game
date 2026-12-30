@@ -11,6 +11,34 @@ import { partKey, stamp, parts } from '../client/traffic.js'
 
 await simplify.ready
 
+// Let the rear bumper and seats reject hidden interior fragments in the
+// chase view. Only move complete, disjoint runs so vertex reuse survives.
+// Half-metre bands retain the authored order of closely layered hardware.
+function chaseTrim(indices, position) {
+  const last = new Uint32Array(position.count)
+  for (let i = 0; i < indices.length; i++) last[indices[i]] = i
+  const panels = []
+  let start = 0, end = 0, depth = 0
+  for (let i = 0; i < indices.length; i++) {
+    const vertex = indices[i]
+    end = Math.max(end, last[vertex])
+    depth += position.getZ(vertex) + 0.3 * position.getY(vertex)
+    if (i !== end || i % 3 !== 2) continue
+    const run = indices.subarray(start, i + 1)
+    panels.push({ run, band: Math.floor(2 * depth / run.length) })
+    start = i + 1
+    depth = 0
+  }
+  const sorted = new Uint16Array(indices.length)
+  let offset = 0
+  for (const { run } of panels.sort((a, b) => b.band - a.band)) {
+    sorted.set(run, offset)
+    offset += run.length
+  }
+  assert.equal(offset, indices.length)
+  return sorted
+}
+
 function reduce(geometry, name, tolerance) {
   const { position: p, normal: n, color: c, uv: u } = geometry.attributes
   const packed = new Float32Array(p.count * 8)
@@ -61,8 +89,12 @@ async function bake(focus) {
     for (const trike of [false, true]) {
       const body = focus ? prepareBody(id, trike).body : rivalBody(id, trike)
       console.log(id, trike ? 'trike' : 'standard')
-      for (const name of parts)
-        all[partKey(id, trike, name)] = reduce(body.get(name), name, focus ? 0.006 : 0.014)
+      for (const name of parts) {
+        const g = body.get(name)
+        const entry = reduce(g, name, focus ? 0.006 : 0.014)
+        if (focus && name === 'trim') entry.indices = chaseTrim(entry.indices, g.attributes.position)
+        all[partKey(id, trike, name)] = entry
+      }
     }
   }
   const data = packTraffic(all)
