@@ -21,29 +21,42 @@ export function footprint(random) {
 }
 
 export function* footprintSteps(random) {
-  const w = 256,
-    h = 768,
-    data = new Uint8Array(w * h * 4),
+  return rutMaps(yield* paintRuts(random))
+}
+
+const w = 256,
+  h = 768
+let stencil
+function* paintRuts(random) {
+  const data = new Uint8Array(w * h * 4),
     dust = new Uint8Array(w * h * 4)
+  const power = new Float64Array(w)
+  for (let i = 0; i < w; i++) {
+    const x = ((i / (w - 1)) * 2 - 1) * half
+    power[i] = (x / (LOOSE.half - 0.02)) ** 4
+  }
   // Combine a windward ridge, meandering erosion and scattered loose pieces.
   // Use the same alpha at every texture resolution on both rendering paths.
   for (let j = 0; j < h; j++) {
-    if (j % 32 === 0) yield
+    if (j % 12 === 0) yield
     const z = ((j / (h - 1)) * 2 - 1) * span
     const bank = 0.075 * Math.sin(1.84 * z) + 0.076 * Math.cos(3.8 * z) + 0.043 * Math.sin(12 * z)
+    const end = (z / (LOOSE.span - 0.05)) ** 4
+    const shoulder = clamp((Math.abs(z) - 5) * 0.27)
+    const fade = clamp((span - Math.abs(z)) * 0.88)
+    const rut = 0.29 * Math.sin(0.45 * z)
     for (let i = 0; i < w; i++) {
       const x = ((i / (w - 1)) * 2 - 1) * half
-      const r = 2.4 * (1 - ((x / (LOOSE.half - 0.02)) ** 4 + (z / (LOOSE.span - 0.05)) ** 4) ** 0.25)
-      const shoulder = clamp((Math.abs(z) - 5) * 0.27)
+      const r = 2.4 * (1 - Math.sqrt(Math.sqrt(power[i] + end)))
       const irregular =
         bank * Math.cos(x * 2.1 + z * 0.42) +
         Math.sin(x * 3.7 - z * 0.38) * 0.12 +
         Math.cos(x * 8.3 + z * 2.2) * 0.043
       const speckle = random()
       const ragged = r + 0.078 + irregular * (1 + shoulder * 0.69) + 0.11 * Math.sin(x * 6 + z * 0.66)
-      const fades = clamp((half - Math.abs(x)) * 3) * clamp((span - Math.abs(z)) * 0.88)
+      const fades = clamp((half - Math.abs(x)) * 3) * fade
       const a = clamp(0.47 + 2.37 * ragged + (speckle - 0.5) * 1.21) * fades
-      const track = Math.abs(Math.abs(x + 0.29 * Math.sin(0.45 * z)) - 0.96)
+      const track = Math.abs(Math.abs(x + rut) - 0.96)
       const throwOff = clamp(1.34 - track * 6) * shoulder * (Math.sin(137 * x + 5 * z) * 0.24 + 0.68)
       const wet = clamp(0.76 + ragged * 1.37 + random() * 0.53)
       const spread = clamp((wet + throwOff) * (speckle + 0.29)) * fades
@@ -53,6 +66,10 @@ export function* footprintSteps(random) {
       data[k + 3] = 255
     }
   }
+  return { data, dust }
+}
+
+function rutMaps({ data, dust }) {
   function alpha(bytes) {
     const coverage = new T.DataTexture(bytes, w, h)
     coverage.minFilter = T.LinearMipmapLinearFilter
@@ -201,7 +218,14 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
   let seed = 194755
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   const sand = courseKit(track.id) === 'caldera'
-  const { coverage, scatter } = yield* footprintSteps(random)
+  // The two stencils are independent of the circuit. Retain only the
+  // pixels and the exact seed from which the pebble sequence continues.
+  // Fresh textures still belong to each stage and can be disposed.
+  if (!stencil) {
+    const pixels = yield* paintRuts(random)
+    stencil = { ...pixels, seed }
+  } else seed = stencil.seed
+  const { coverage, scatter } = rutMaps(stencil)
   yield
   const forest = s => track.id === 'spire' && surfaceAt(track, s) === 'gravel'
   const ordinary = track.dirt.filter(p => !forest(p.s))

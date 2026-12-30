@@ -3,9 +3,29 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { nearbyInstances } from '../client/instances.js'
-import { footprint, rutMesh } from '../client/loose-surface.js'
+import { footprint, rutMesh, looseSurfaceSteps } from '../client/loose-surface.js'
 import { gravel } from '../client/gravel.js'
 import { rearRubber } from '../client/impact-skids.js'
+
+test('a second road reuses the completed rut stencil without borrowing GPU resources or changing the seed', () => {
+  function build() {
+    const group = new T.Group()
+    const loader = { load: () => new T.Texture() }
+    const passes = [...looseSurfaceSteps(group, TRACKS.lido, false, loader, () => {})].length
+    const [bed, lip] = group.children
+    return { passes, bed, lip }
+  }
+  const first = build()
+  first.bed.material.alphaMap.dispose()
+  const next = build()
+  assert.ok(first.passes > next.passes)
+  for (const name of ['bed', 'lip']) {
+    const a = first[name], b = next[name]
+    assert.notEqual(a.material.alphaMap, b.material.alphaMap)
+    assert.equal(a.material.alphaMap.image.data, b.material.alphaMap.image.data)
+    assert.deepEqual(a.geometry.attributes.position.array, b.geometry.attributes.position.array)
+  }
+})
 
 test('wheel ruts conform to the road on both dry circuits', () => {
   for (const track of [TRACKS.lido, TRACKS.caldera]) {
