@@ -162,7 +162,8 @@ export function trackVoice(ctx, mix, layers) {
     if (!water && !data) return propellers(null, time)
     const t = race && sceneTime(race, 0, 0)
     const audible = race && !(calm && track.id === 'lido') && passSound(pose, track, t, me, ear, ages)
-    propellers(water && audible && !race.replay ? pose : null, time, fresh)
+    const selected = race?.watchScene?.kind === 'scoop' && race.watchScene.car === me.id
+    propellers(water && audible && (!race.replay || selected) ? pose : null, time, fresh)
     if (water || !audible) return release(time)
     const { start, gain, bands } = loops[track.id]
     if (voice && (track.id !== circuit || fresh || t < last || t - last > 0.5)) release(time)

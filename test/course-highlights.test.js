@@ -5,6 +5,7 @@ import { createRace } from '../shared/sim.js'
 import { courseHighlights } from '../client/course-highlights.js'
 import { cues, cueClock, driverShow, joustContact, joustStrike } from '../client/course-cues.js'
 import { raceFilm } from '../client/race-film.js'
+import { actionAudio } from '../client/action-audio.js'
 import { nextCut, replayCuts } from '../client/replay-cuts.js'
 
 test('sound and picture leave one pair of personal highlights per lap on every circuit', () => {
@@ -84,4 +85,63 @@ test('a nearby pass survives, gaps and other drivers have no private markers', (
   )
   assert.equal(film.events.length, 1)
   assert.equal(film.race.course, undefined)
+})
+
+test('a trackside selection keeps picture and sound on the recorded beat even after braking', () => {
+  const track = trackFor('vale')
+  const car = { id: 'me', s: 2741, v: 39 }
+  const index = cues.vale.findIndex(([kind]) => kind === 'joust')
+  const course = courseHighlights(track)
+  const live = cues.vale.map(() => -10)
+  live[index] = joustStrike
+  course.record(car, 4.13, live)
+  const race = { track: track.id, time: 1.53, replay: true, watchScene: course.marks[0] }
+  const view = driverShow(
+    c => c.id === car.id,
+    () => 390 / 844
+  )
+  const read = (track, c, t) => course.play(c, race, view(track, c, t))
+  let cracks = 0
+  const hear = actionAudio(
+    (_, hz) => {
+      if (hz === 4270) cracks++
+    },
+    () => {},
+    read
+  )
+  // Brake to a stop before the camera sees another launch. The new
+  // screen shape and position alone would predict a later charge.
+  for (let i = 0; i <= 32; i++) {
+    race.time = 1.53 + i * 0.1
+    car.v = Math.max(0, car.v - 4)
+    car.s += car.v * 0.1
+    const ages = hear(car, race)
+    const visual = read(track, car, race.time + 3)
+    assert.ok(Math.abs(ages[index] - (joustStrike + i * 0.1 - 2.6)) < 1e-6)
+    assert.equal(visual[index], ages[index])
+    assert.ok(view(track, car, race.time + 3)[index] < 0)
+  }
+  assert.equal(cracks, 1)
+  assert.equal(hear({ ...car, id: 'guest' }, race), null)
+  assert.equal(hear(car, race, true), null)
+  race.watchScene = null
+  assert.equal(hear(car, race), null)
+})
+
+test('Marea 7 replay uses the selected takeoff clock without spending a live pass', () => {
+  const track = trackFor('lido')
+  const car = { id: 'me', s: 1255, v: 40 }
+  const shots = courseHighlights(track)
+  const clock = cueClock(track)
+  shots.record(car, 32, clock(car, 32))
+  const [watchScene] = shots.marks
+  const race = { time: 32, replay: true, watchScene }
+  car.s = 860
+  const original = clock(car, 12)
+  const heard = shots.play(car, race, original)
+  assert.equal(heard.scoop, 2.21)
+  assert.equal(heard.faro, original.faro)
+  assert.equal(original.scoop, null)
+  assert.equal(shots.play({ id: 'rival' }, race, original).scoop, null)
+  assert.equal(shots.play(car, race, null), null)
 })

@@ -35,6 +35,7 @@ export function courseHighlights(track) {
     return { key, kind, text, at: at ?? cues[track.id][key][4], lap: -1 }
   })
   const marks = []
+  const playback = new Float64Array(cues[track.id].length)
   let last = -Infinity
 
   // The renderer and sound mixer share one live cue clock. Read the first
@@ -47,9 +48,22 @@ export function courseHighlights(track) {
       if (target.lap >= lap) continue
       const age = ages[target.key]
       if (age == null || age < target.at || age > target.at + 0.5) continue
-      marks.push({ car: car.id, time: time - (age - target.at), text: target.text, kind: target.kind })
+      const { text, kind, key, at } = target
+      marks.push({ car: car.id, time: time - (age - at), text, kind, key, at })
       target.lap = lap
     }
   }
-  return { marks, record }
+  // A seek may start after launch. The driver can have stopped by then
+  // or rotated the screen. Reproduce the selected beat at its recorded
+  // time, without writing back into the live predictor's age buffer.
+  function play(car, race, ages) {
+    const mark = race.watchScene
+    if (!ages || !mark || mark.car !== car.id) return ages
+    playback.set(ages)
+    playback.faro = ages.faro
+    playback.scoop = ages.scoop
+    playback[mark.key] = mark.at + (race.time - mark.time)
+    return playback
+  }
+  return { marks, record, play }
 }

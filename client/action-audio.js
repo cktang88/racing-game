@@ -194,7 +194,8 @@ function strike(tone, kind, n, side, site, distance) {
 export function actionAudio(tone, silence, encounters = driverShow()) {
   let track, driver, previous, last, lap, high
   return (me, race, calm) => {
-    const next = me && race?.time && !calm && !race.replay && trackFor(race.track)
+    const audible = me && race?.time && !calm && (!race.replay || race.watchScene?.car === me.id)
+    const next = audible && trackFor(race.track)
     const time = next && sceneTime(race, 0, 0)
     const ages = next && encounters(next, me, time)
     if (!ages) {

@@ -188,7 +188,7 @@ test('a settled still polls slowly and a drag, photograph or race wakes it on th
 test('a late landscape frame cannot leave a paused replay stretched on a phone', () => {
   const { world, sent, reply, placed, resize } = session()
   const car = { id: 'me', s: 2912, v: 40 }
-  const race = { track: 'vale', time: 72, cars: [car], replay: true, watchJoust: true }
+  const race = { track: 'vale', time: 72, cars: [car], replay: true, watchScene: { kind: 'joust' } }
   const draw = () => world.render(0, race, car)
   draw()
   reply(sent.at(-1), { stale: false })
@@ -203,7 +203,7 @@ test('a late landscape frame cannot leave a paused replay stretched on a phone',
   assert.equal(draw(), false)
   const portrait = sent.at(-1)
   assert.equal(portrait.op, 'frame')
-  assert.equal(portrait.args[1].watchJoust, true)
+  assert.equal(portrait.args[1].watchScene.kind, 'joust')
   reply(portrait, { stale: false })
   assert.equal(world.drawComplete(), true)
   assert.equal(world.stale, false)

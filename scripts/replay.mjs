@@ -52,7 +52,7 @@ window.completeHeat = () => {
   }
 }
 window.heatState = () => JSON.stringify(race.cars)
-window.atRail = () => film.race.watchJoust && world.drawComplete()
+window.atRail = () => film.race.watchScene?.kind === 'joust' && world.drawComplete()
 window.replayReady = () => !world.stale && world.drawComplete()
 `
         )
@@ -160,7 +160,7 @@ try {
   if (circuit === 'vale') {
     assert.equal(summary.scenes[1], 'Lance strike')
     await page.waitForFunction(at => {
-      if (document.querySelector('.film-track input').valueAsNumber < at - 0.055) return false
+      if (document.querySelector('.film-track input').valueAsNumber < at + 0.01) return false
       document.querySelector('[data-film=toggle]').click()
       return true
     }, summary.joust)

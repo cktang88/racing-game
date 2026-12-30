@@ -128,6 +128,7 @@ window.addEventListener('resize', () => {
 const readShow = driverShow(car => id != null && car.id === id, () => aspect)
 function encounters(track, car, time) {
   const ages = readShow(track, car, time)
+  if (replay) return film.course.play(car, film.race, ages)
   if (ages && page === 'race' && !roll && !settings.reducedMotion) film?.course.record(car, race.time, ages)
   return ages
 }

@@ -314,12 +314,18 @@ export function openReplay(dialog, film, me, world, audio, onClose, showCourse =
       world.rewind()
       audio.stop()
     } else if (moving && !dragging) film.eachEvent(before, time, effects)
+    // Only a chosen local scene gets sound and a possible cutaway.
+    // A seek or a driver change releases the selection immediately.
+    race.watchScene =
+      selected?.type === 'course' &&
+      car.id === me &&
+      time >= selected.time - approach - 0.05 &&
+      time < selected.time + 4
+        ? selected.source
+        : null
     if (moving && !dragging) audio.update(car, race, now)
     if (time >= film.end) play(false)
     instruments()
-    // Only a chosen replay highlight gets a cutaway. Scrubbing and
-    // changing driver both release the selection and restore chase.
-    race.watchJoust = selected?.source.kind === 'joust' && Math.abs(time - selected.time) < 2.15
     dirty = world.render(jump ? 1 / 60 : elapsed, race, car, false, dt) !== true
     jump = false
   }
