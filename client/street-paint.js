@@ -1,4 +1,6 @@
 import { courseKit } from './course-kit.js'
+import { districtSetting, roadSetting } from './road-setting.js'
+import { surfaceAt } from './districts.js'
 import * as T from 'three'
 import { pickupRows } from '../shared/course.js'
 import { JUMP, LOOSE, PAD, shoulderInset } from '../shared/surfaces.js'
@@ -19,19 +21,10 @@ const stamp = i => [
 // Offset to the inside of the painted kerb, width, repeat every n metres.
 // The same shoulder runs either way round a corner and tapers at forks.
 const edgePaint = {
-  cliff: [0, 0.83, 0.58, 11.5],
   quay: [1, 0.82, 1.07, 16],
   regatta: [2, 1.08, 0.61, 27],
-  tide: [3, 0.66, 0.38, 5.4],
   pontoon: [3, 0.66, 0.38, 5.4],
   town: [4, 0.84, 0.83, 10.2],
-  works: [0, 0.86, 0.82, 9.8],
-  ore: [1, 0.81, 1.22, 15],
-  mine: [2, 0.66, 0.46, 7.5],
-  trestle: [2, 0.83, 0.82, 7.5],
-  highline: [3, 0.63, 0.49, 10],
-  salt: [3, 0.89, 0.76, 13.8],
-  wash: [4, 0.85, 0.84, 9.7],
   yard: [0, 0.83, 1.06, 16],
   wharf: [0, 0.83, 1.06, 16],
   containers: [1, 0.88, 0.74, 10.8],
@@ -43,7 +36,6 @@ const edgePaint = {
 
 const places = {
   vale: [[142, 0], [507, 1], [690, 2], [890, 0], [1160, 1], [1450, 2], [1520, 1], [1730, 0], [2150, 2], [2380, 1], [2700, 2], [2850, 0], [3090, 1], [3250, 0], [3690, 2], [3820, 1]],
-  spire: [[1010, 0], [1380, 2], [1900, 1], [2240, 1], [2775, 0], [3350, 2], [4090, 0]],
   delta: [[370, 0], [610, 1], [787, 2], [1420, 1], [1970, 2], [2340, 0], [2830, 1], [3150, 2], [3980, 2], [4700, 1], [4930, 0], [5620, 0]],
   lido: [
     [511, 2],
@@ -60,19 +52,6 @@ const places = {
     [2365, 0],
     [2448, 2],
     [2606, 1]
-  ],
-  caldera: [
-    [603, 1],
-    [891, 0],
-    [1001, 1],
-    [1347, 2],
-    [1392, 2],
-    [1645, 1],
-    [1759, 0],
-    [2327, 2],
-    [2394, 2],
-    [2602, 0],
-    [2799, 1]
   ],
   nami: [
     [294, 1],
@@ -101,8 +80,12 @@ const places = {
 // Leave space around interactive artwork, even when stationing changes.
 // Never project a broad marking over the split or a shortcut arrow.
 export function streetStamps(track) {
+  if (!places[track.id]) return []
   return places[track.id].filter(
     ([s]) =>
+      // The historic atlas holds stone mosaics. Inlay them in masonry only.
+      (track.id !== 'vale' || surfaceAt(track, s) !== 'arena') &&
+      ![s - 4, s + 4].some(at => roadSetting(track, at) === 'beach') &&
       s > 36 &&
       s < track.length - 46 &&
       !track.cuts.some(c => s > c.start - 30 && s < c.end + 18) &&
@@ -114,6 +97,7 @@ export function streetStamps(track) {
 }
 
 export function streetMarkings(track, strip, loader) {
+  if (!places[track.id]) return () => {}
   const map = loader.load(streetPaintPath(track.id))
   map.colorSpace = T.SRGBColorSpace
   map.wrapT = T.RepeatWrapping
@@ -143,7 +127,7 @@ export function streetMarkings(track, strip, loader) {
   }
   return section => {
     const { id, edge, route, cut, start, end, divider } = section
-    if (track.id === 'vale') return
+    if (districtSetting(track.id, id)) return
     const info = edgePaint[id]
     if (!info) return
     const [key, from, width, every] = info
@@ -170,7 +154,7 @@ export function streetMarkings(track, strip, loader) {
     }
     // Inset crane tracks run through the harbour apron. The double line
     // separates delivery lanes in the works and the two sides of the arcade.
-    if (!route && !cut && ['quay', 'works', 'yard', 'wharf', 'ore', 'arcade', 'underpass'].includes(id)) {
+    if (!route && !cut && ['quay', 'yard', 'wharf', 'arcade', 'underpass'].includes(id)) {
       for (const side of [-1, 1]) {
         const x = side * (wet ? 2.81 : track.id === 'lido' ? 4.36 : 3.14)
         decal(x - 0.26, x + 0.26, start, end, Math.max(1, Math.round(length / 12)), 1.02, route, ribbon[5])

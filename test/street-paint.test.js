@@ -7,13 +7,25 @@ import { TRACKS } from '../shared/track.js'
 import { pickupRows } from '../shared/course.js'
 import { ribbons, roadSections } from '../client/ribbons.js'
 import { splitStreets } from '../client/districts.js'
+import { districtSetting, roadSetting } from '../client/road-setting.js'
 import { streetStamps, streetMarkings, streetPaintPath } from '../client/street-paint.js'
 
 for (const track of Object.values(TRACKS)) {
+  if (['caldera', 'spire'].includes(track.id)) {
+    test(track.name + ' omits the highway lettering atlas and lane paint entirely', () => {
+      assert.deepEqual(streetStamps(track), [])
+      const mark = streetMarkings(track, () => assert.fail('unexpected paint strip'), {
+        load() { assert.fail('unexpected paint texture') }
+      })
+      for (const section of splitStreets(track, roadSections(track))) mark(section)
+    })
+    continue
+  }
   test(track.name + ' lettering leaves fork arrows and pickups clear', () => {
     const stamps = streetStamps(track)
     assert.deepEqual(new Set(stamps.map(([, n]) => n)), new Set([0, 1, 2]))
     for (const [s] of stamps) {
+      for (const at of [s - 4, s, s + 4]) assert.notEqual(roadSetting(track, at), 'beach')
       assert.ok(s > 36 && s < track.length - 46)
       assert.ok(track.cuts.every(cut => s <= cut.start - 30 || s >= cut.end + 18))
       assert.ok(pickupRows[track.id].every(row => Math.abs(s - row) >= 12))
@@ -27,13 +39,21 @@ for (const track of Object.values(TRACKS)) {
     assert.equal(Buffer.from(preview[path], 'base64').toString('ascii', 8, 12), 'WEBP')
     const scene = new T.Group()
     const { strip, flush } = ribbons(scene, track)
-    const mark = streetMarkings(track, strip, {
+    let count = 0
+    const mark = streetMarkings(track, (...args) => {
+      count++
+      return strip(...args)
+    }, {
       load(url) {
         assert.equal(url, path)
         return new T.Texture()
       }
     })
-    for (const section of splitStreets(track, roadSections(track))) mark(section)
+    for (const section of splitStreets(track, roadSections(track))) {
+      const before = count
+      mark(section)
+      if (districtSetting(track.id, section.id)) assert.equal(count, before)
+    }
     flush()
     assert.equal(scene.children.length, 1)
     const [{ geometry, material, receiveShadow }] = scene.children
