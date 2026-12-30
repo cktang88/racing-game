@@ -182,17 +182,22 @@ export function actionAudio(tone, silence, encounters = driverShow()) {
     const time = next && sceneTime(race, 0, 0)
     const ages = next && encounters(next, me, time)
     if (!ages) {
-      if (track) silence()
-      track = null
+      // Cut tails once when the camera leaves home. Keep the heard
+      // beats until the race actually ends, even if the local pose is
+      // corrected backwards while the camera follows a different car.
+      if (previous !== undefined) silence()
+      previous = undefined
+      if (!race?.time) track = null
       return null
     }
     const s = me.s < 0 ? me.s : next.local(me.s)
     const currentLap = Math.max(0, Math.floor(me.s / next.length))
     const fresh = next !== track || me.id !== driver || currentLap !== lap
-    const reset = fresh || time < previous || time - previous > 0.5 || Math.abs(s - last) > 55
+    const reset =
+      fresh || previous === undefined || time < previous || time - previous > 0.5 || Math.abs(s - last) > 55
     const list = cues[next.id]
     if (reset) {
-      if (track) silence()
+      if (previous !== undefined) silence()
       if (fresh) high = new Float64Array(list.length).fill(-Infinity)
       track = next
       driver = me.id

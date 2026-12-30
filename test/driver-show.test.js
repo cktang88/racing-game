@@ -147,3 +147,31 @@ test('a gap in frame submission does not uncouple sound and motion during a boos
   const fresh = read(track, { ...car, s: track.length + car.s }, 3 + race.time)
   assert.notEqual(fresh[i], race.time - start)
 })
+
+test('a spectator cut cannot rearm a heard report after a same-lap correction', () => {
+  const { audio, sounds, stops } = client('home')
+  const me = { id: 'home', v: 40 }
+  const rival = { id: 'rival', v: 40, s: 2050 }
+  const race = { track: 'nami', time: 1, cars: [me, rival] }
+  function pass(start, frames) {
+    for (let i = 0; i < frames; i++) {
+      me.s = start + (40 * i) / 60
+      race.time += 1 / 60
+      audio(me, race)
+    }
+  }
+  const reports = () => sounds.filter(([type, , end]) => type === 'noise' && end === 172).length
+  pass(1880, 80)
+  assert.equal(reports(), 2)
+  for (let i = 0; i < 42; i++) {
+    race.time += 1 / 60
+    assert.equal(audio(rival, race), null)
+  }
+  assert.equal(stops(), 1)
+  pass(1880, 80)
+  assert.equal(reports(), 2)
+  pass(1934, 95)
+  assert.equal(reports(), 4)
+  pass(TRACKS.nami.length + 1880, 80)
+  assert.equal(reports(), 6)
+})
