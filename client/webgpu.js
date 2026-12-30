@@ -85,7 +85,8 @@ function skyMaterial(source) {
   const clock = uniform(0).onFrameUpdate(() => source.uniforms.time.value)
   const d = positionLocal.normalize()
   if (!source.uniforms.day.value) {
-    sky.colorNode = bayNodes(source.uniforms.pano.value, d, clock)
+    sky.waves = source.uniforms.waves.value
+    sky.colorNode = bayNodes(source.uniforms.pano.value, d, clock, sky.waves)
     return sky
   }
   const angle = d.x.atan(d.z.negate())

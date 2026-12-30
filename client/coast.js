@@ -151,7 +151,7 @@ export function buildCourse(group, light, track) {
 }
 
 export function* buildCourseSteps(group, light, track) {
-  const waves = track.id === 'lido' || track.id === 'spire' ? { value: null } : null
+  const waves = ['lido', 'spire', 'nami'].includes(track.id) ? { value: null } : null
   const time = horizon(group, track, waves)
   const { strip, flushSteps } = ribbons(group, track)
   const loader = courseTextures(group)

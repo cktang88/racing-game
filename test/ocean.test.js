@@ -47,7 +47,7 @@ test('ocean slopes follow the same height field across both texture boundaries',
   assert.ok(head > cross * 1.5 && cross > width * height * 6, 'directional swell with visible cross chop')
 })
 
-test('only Lido and Spire bind the open sea, with the prevailing swell aimed at the coast', t => {
+test('Nami, Lido and Spire bind the sea, with the exposed coasts facing the swell', t => {
   t.mock.method(TextureLoader.prototype, 'load', url => new Texture({ src: url }))
   for (const track of Object.values(TRACKS)) {
     const group = new Group()
@@ -55,12 +55,13 @@ test('only Lido and Spire bind the open sea, with the prevailing swell aimed at 
     steps.next()
     const sky = group.children.find(m => m.material.name === 'sky').material
     const { waves, wind } = sky.uniforms
-    if (track.id !== 'lido' && track.id !== 'spire') {
+    if (track.id !== 'lido' && track.id !== 'spire' && track.id !== 'nami') {
       assert.equal(waves.value, null)
       continue
     }
     for (let i = 0; i < 32 && !waves.value; i++) steps.next()
     assert.ok(waves.value?.isDataTexture)
+    if (track.id === 'nami') continue
     assert.ok(Math.abs(wind.value.length() - 1) < 1e-6)
     const lido = track.id === 'lido'
     const { heading } = track.sample(lido ? 756 : 2750)
