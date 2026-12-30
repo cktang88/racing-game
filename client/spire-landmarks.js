@@ -50,10 +50,11 @@ function* forestLight(b, track, ground, group, light, software, castFerns) {
       const h = height + (random() - 0.5) * width * 2.1
       // Keep the broad halo above the chase lens. Even a transparent
       // edge can cover a whole frame when the camera crosses its plane.
-      const size = i === 0 ? min(h - 3.56, 2.1 * width) : 0.23 + width * random() * 0.62
+      const size = min(h - 3.56, i === 0 ? 2.1 * width : 0.23 + width * random() * 0.62)
       const glow = i === 0 ? 0.51 : 0.6 + 0.36 * random()
       const start = 11 + 7 * random(),
         end = 3 + 17 * random()
+      if (size <= 0) continue
       // Each shaft must clear the wood at its down-sun end. Search along
       // the road for a gap in the sprays without changing the sun angle.
       let p

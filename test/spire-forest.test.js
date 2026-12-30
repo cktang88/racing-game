@@ -121,6 +121,7 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
       // strip against the bark, including its widest outer strands.
       assert.ok(line.clone().normalize().dot(sun) > 0.99999)
       assert.equal(color.getX(i) + color.getX(i + 5), 0)
+      if (uv.getY(i) > -1) assert.ok(position.getY(i) > position.getY(i - 6), 'positive opening height')
       const centre = uv.getY(i) === 0
       if (centre) {
         lengths.push(line.length())
