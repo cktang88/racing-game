@@ -63,6 +63,9 @@ const assistedSlide = hasTire << 1
 const grindLeft = assistedSlide << 1
 const grindRight = grindLeft << 1
 const loosePenalty = grindRight << 1
+// Append the optional charge after tireS so earlier v3 readers can
+// ignore it without shifting any existing bits or payload offsets.
+const hasPadCharge = loosePenalty << 1
 const rankShift = carFlags.length
 const roadShift = rankShift + 4
 
@@ -126,6 +129,10 @@ function pack(c) {
   if (c.tireS != null) {
     mask |= hasTire
     out.push(c.tireS)
+  }
+  if (c.padCharge) {
+    mask |= hasPadCharge
+    out.push(c.padCharge)
   }
   out[1] = mask
   return out
@@ -191,7 +198,8 @@ function unpack(row) {
   car.brakeLoad = mask & (1 << 21) ? row[index++] : 0
   car.item = mask & hasItem ? row[index++] : null
   car.finish = mask & hasTime ? row[index++] : null
-  car.tireS = mask & hasTire ? row[index] : null
+  car.tireS = mask & hasTire ? row[index++] : null
+  car.padCharge = mask & hasPadCharge ? row[index] : 0
   return car
 }
 
@@ -283,6 +291,7 @@ export function applySnapshot(car, state) {
   car.drafting = state.drafting
   car.active = state.active
   car.onPad = state.onPad
+  car.padCharge = state.padCharge ?? 0
   car.muddy = state.muddy
   car.rampFlight = state.rampFlight
   car.hopFlight = state.hopFlight

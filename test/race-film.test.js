@@ -245,7 +245,7 @@ test('packed flags, items and all simultaneous effects survive arbitrary seeks a
     'route'
   ])
   assert.ok(carFlags.length + 10 <= 24)
-  assert.ok(carValues.length - 12 + 1 <= 24)
+  assert.ok(carValues.length - 12 + 2 <= 24) // padCharge and tireS
   assert.ok(Object.keys(ITEMS).length < 16)
   for (const track of Object.values(TRACKS)) assert.ok(track.cuts.every(c => c.route <= 3))
   const race = createRace([], 'lido')
@@ -258,6 +258,7 @@ test('packed flags, items and all simultaneous effects survive arbitrary seeks a
     for (const [k, name] of carFlags.entries()) c[name] = t % 3 === 0 || (index & (1 << k)) !== 0
     for (const [k, name] of carValues.slice(12).entries())
       c[name] = t % 3 === 0 || (index + n * k) % 5 === 0 ? (index + k) / 4 : 0
+    c.padCharge = t % 3 === 0 ? 1 : n / 8
     c.tireS = n % 3 === 0 ? 0 : n % 3 === 1 ? null : -t
   }
   for (let t = 1; t <= 500; ++t) {

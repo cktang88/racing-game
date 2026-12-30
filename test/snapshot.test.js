@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createRace, stepRace } from '../shared/sim.js'
 import { frame } from '../server/rooms.js'
-import { WIRE_VERSION, compactFrame, readFrame, carFlags, carValues } from '../shared/snapshot.js'
+import { WIRE_VERSION, applySnapshot, compactFrame, readFrame, carFlags, carValues } from '../shared/snapshot.js'
 
 const send = packet => JSON.parse(JSON.stringify(packet))
 test('each flag and sparse value occupies its original wire bit by itself', () => {
@@ -22,6 +22,28 @@ test('each flag and sparse value occupies its original wire bit by itself', () =
   }
 })
 
+test('strip charge is an optional v3 tail with no idle bytes or stale prediction', () => {
+  const race = createRace([{ id: 'me' }], 'lido', 'tour', 0, false)
+  const [car] = race.cars
+  Object.assign(car, { item: 'turbo', tireS: 0, finish: 12.5, onPad: true })
+  const packet = () => send(compactFrame(frame({ race, ticks: 200, phase: 'race', deadline: 360 })))
+  const legacy = packet()
+  const [old] = legacy.cars
+  assert.deepEqual(old.slice(-3), ['turbo', 12.5, 0])
+  car.padCharge = 0.123456789
+  const active = packet()
+  const [row] = active.cars
+  assert.equal(row[1], old[1] | (1 << 29))
+  assert.deepEqual(row.slice(2), [...old.slice(2), car.padCharge])
+  const predicted = {}
+  applySnapshot(predicted, readFrame(active).cars[0])
+  assert.equal(predicted.padCharge, car.padCharge)
+  applySnapshot(predicted, readFrame(legacy).cars[0])
+  assert.equal(predicted.padCharge, 0)
+  car.padCharge = 0
+  assert.deepEqual(packet(), legacy)
+})
+
 test('compact packets restore each live effect and every precise finish independently', () => {
   const race = createRace([], 'nami')
   const room = { race, ticks: 200, phase: 'race', deadline: 360 }
@@ -37,6 +59,7 @@ test('compact packets restore each live effect and every precise finish independ
       for (const [k, key] of carFlags.entries()) c[key] = (i + n + k) % 3 === 0
       for (const [k, key] of carValues.slice(12).entries()) c[key] = (i + n + k) % 4 === 0 ? -k - 0.126 : 0
       c.tireS = (i + n) % 2 === 0 ? 1031.345678901 : null
+      c.padCharge = (i + n) % 5 === 0 ? 1 / 3 : 0
       c.item = (i + n) % 3 === 0 ? 'hop' : null
       c.finish = (i + n) % 5 === 0 ? 189.329956771 + 0.00001 * n : null
     }

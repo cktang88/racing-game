@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DT, LAPS, createRace, stepRace } from '../shared/sim.js'
-import { GATE, gateTarget, incomingGate } from '../shared/shiftgate.js'
+import { GATE, gateTarget, incomingGate, stepGates } from '../shared/shiftgate.js'
 import { TRACKS } from '../shared/track.js'
 import { compactFrame, readFrame } from '../shared/snapshot.js'
 import { soloRace } from '../client/solo.js'
@@ -57,6 +57,17 @@ test('a warned swap exchanges poses, preserves speed, tank and item and requires
   assert.equal(a.stats.passes, 1)
   assert.equal(b.stats.passes, 0)
   assert.equal(a.stats.hits, 0)
+})
+
+test('a swap preserves the strip progress at each position', () => {
+  const race = duel()
+  const [a, b] = race.cars
+  const pad = track.pads[0]
+  Object.assign(a, { gate: 2, s: pad.s - 18, x: pad.x, onPad: false, padCharge: 0 })
+  Object.assign(b, { s: pad.s, x: pad.x, onPad: true, padCharge: 0.375 })
+  stepGates(race, [{}, {}], track, () => {})
+  assert.deepEqual([a.s, a.onPad, a.padCharge], [pad.s, true, 0.375])
+  assert.deepEqual([b.s, b.onPad, b.padCharge], [pad.s - 18, false, 0])
 })
 
 test('Shiftgate cannot steal a lap, cross a fork, reach a distant driver or skip a screened car', () => {

@@ -165,11 +165,14 @@ function resolve(race, c, track, notify) {
   c.x = target.x
   target.s = from
   target.x = fromX
-  // Keep speed, inventory and handling with the driver. Transfer pad
-  // contact so arriving on a strip doesn't grant a second pad burst.
+  // Keep speed, inventory and handling with the driver. Strip progress
+  // follows the position so a swap can't award the same stretch twice.
   const pad = c.onPad
   c.onPad = target.onPad
   target.onPad = pad
+  const charge = c.padCharge
+  c.padCharge = target.padCharge
+  target.padCharge = charge
   c.intent = target.intent = null
   c.gate = 0
   c.meter = 0

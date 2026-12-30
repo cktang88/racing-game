@@ -221,6 +221,7 @@ export function frame(room) {
       finish: c.finish,
       vy: round(c.vy),
       onPad: c.onPad,
+      padCharge: c.padCharge ?? 0,
       railTime: round(c.railTime),
       lift: round(c.lift),
       tilt: round(c.tilt),

@@ -25,7 +25,7 @@ const routeShift = rankShift + 4
 // rank + route move from the dense prefix into the tag. Header words
 // take their place, keeping the prefix length unchanged.
 const dense = 12
-const optional = carValues.slice(dense)
+const optional = [...carValues.slice(dense), 'padCharge']
 const tire = 1 << optional.length
 const maxWords = dense + optional.length + 1
 const tween = optional.map(key =>
@@ -49,7 +49,7 @@ function store(a, i, c) {
   let mask = 0,
     at = i + dense
   for (let k = 0; k < optional.length; k++) {
-    const v = c[optional[k]]
+    const v = c[optional[k]] ?? 0
     if (v !== 0) {
       mask |= 1 << k
       a[at++] = v
