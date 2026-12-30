@@ -406,6 +406,9 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge, fans = []
   )
   pieces.name = 'Scattered gravel'
   pieces.receiveShadow = true
+  // Let the grid compile the tinted shader even when the nearest chips
+  // are around the bend. Culling still writes every visible colour.
+  if (tints.length) pieces.setColorAt(0, tints[0])
   owner.add(pieces)
   return nearbyInstances(pieces, pebbles, 61, tints)
 }

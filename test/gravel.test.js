@@ -109,6 +109,9 @@ test('windblown ash and scree keep their colour and tyre spray across the steel 
     assert.equal(group.children.length, 3)
     const camera = new T.PerspectiveCamera()
     const pieces = group.getObjectByName('Scattered gravel')
+    const colours = pieces.instanceColor
+    assert.ok(colours, 'the grid sees the per-instance colour shader before culling')
+    assert.equal(colours.version, 0)
     const chip = new T.Color()
     for (const station of stations) {
       const patch = track.dirt.find(p => p.s === station)
@@ -116,6 +119,7 @@ test('windblown ash and scree keep their colour and tyre spray across the steel 
       camera.position.set(centre.x, centre.y + 2, centre.z)
       cull(camera)
       assert.equal(pieces.count, 49)
+      assert.equal(pieces.instanceColor, colours)
       pieces.getColorAt(0, chip)
       assert.ok(chip.b > 0.6 * chip.r)
       const { color, uv, uv1 } = bed.geometry.attributes
