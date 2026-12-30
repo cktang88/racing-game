@@ -65,6 +65,7 @@ for (const track of Object.values(TRACKS)) {
     )
     if (track.id === 'spire' || track.id === 'caldera') {
       assert.equal(rails.length, 0, 'no metal guard or hazard paint atlas on a wild course')
+      assert.ok(!Object.keys(starter).some(url => url.includes('-rail-')))
       const name = track.id === 'spire' ? 'Shale bank' : 'Volcanic bank'
       const banks = group.children.filter(o => o.material.name === name)
       assert.equal(banks.length, 1, 'the banks and retaining wall share a single draw')

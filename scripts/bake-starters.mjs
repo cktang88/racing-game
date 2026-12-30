@@ -42,7 +42,9 @@ try {
       for (const file of await readdir('public/road')) {
         if ((id === 'lido' && file.startsWith('aggregate')) || file.startsWith(loose + '-')) paths.push('/road/' + file)
       }
-    for (const component of ['diff', 'orm', 'normal']) paths.push(railPath(id, component))
+    // The Caldera and Spire verges reuse rock from the terrain kit.
+    if (id !== 'caldera')
+      for (const component of ['diff', 'orm', 'normal']) paths.push(railPath(id, component))
     for (const tile of new Set([
       ...tilesFor(id),
       ...(id === 'caldera' ? tilesFor('spire') : []),
