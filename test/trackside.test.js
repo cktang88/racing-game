@@ -55,6 +55,7 @@ test('galleries keep spectators off the road and animate only in view', t => {
     const root = new T.Group()
     const update = addFans(root, track, cast)
     assert.equal(lettering[0], track.name.toUpperCase())
+    assert.equal(lettering.includes('TURBOLIDO'), track.id === 'lido' || track.id === 'nami')
     let draws = 0,
       triangles = 0
     root.traverse(m => {

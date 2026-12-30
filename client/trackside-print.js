@@ -1,3 +1,5 @@
+import { districtSetting } from './road-setting.js'
+import { emblem } from './standards.js'
 import { inWorker } from './paint-source.js'
 import { textureSteps, courseTextures } from './textures.js'
 import { skinTones } from './faces.js'
@@ -23,11 +25,12 @@ export function* printSteps(group, { id, name }) {
       pass = id === 'spire',
       roman = id === 'delta',
       period = roman || id === 'vale'
+    const setting = districtSetting(id, 'grid')
     let seed = 93
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     const ink = night ? '#170e39' : desert ? '#2f211c' : roman ? '#58202a' : '#073b58'
-    const accent = night ? '#f42679' : desert ? '#ff5614' : period ? '#842028' : pass ? '#10443d' : '#da3c27'
-    const trim = night ? '#63fff8' : desert ? '#ffca3f' : period ? '#e1ad54' : pass ? '#b8e356' : '#51e8d5'
+    const accent = night ? '#f42679' : desert ? '#79331e' : period ? '#842028' : pass ? '#10443d' : '#da3c27'
+    const trim = night ? '#63fff8' : desert ? '#e6b16a' : period ? '#e1ad54' : pass ? '#eadc9c' : '#51e8d5'
     function tile(n, w = 256, h = 256) {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.translate(n * 256 + 6, 6)
@@ -49,36 +52,14 @@ export function* printSteps(group, { id, name }) {
       for (let i = 0; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1])
       ctx.fill()
     }
-    // Embroidered standards at the two period courses. The neighbours
-    // repeat the local arms, leaving one clear name on the centre cloth.
-    function crest(x) {
-      if (roman) {
-        for (const sign of [-1, 1]) {
-          for (let j = 0; j < 7; j++) {
-            const t = j * 0.34 - 1.09
-            const a = x + sign * (65 * Math.cos(t) - 16)
-            const b = 119 - 74 * sin(t)
-            oval(trim, a, b, 9, 18, -sign * (0.66 - t))
-            oval(trim, a + sign * 16, b + 6, 8, 18, sign * (0.52 + t))
-          }
-        }
-        shape(trim, x, 91, x + 14, 120, x, 149, x - 14, 120)
-      } else {
-        shape(trim, x - 55, 56, x + 55, 56, x + 52, 140, x, 190, x - 52, 140)
-        fill(accent, x - 31, 85, 62, 49)
-        for (const d of [-31, -5, 21]) fill(accent, x + d, 73, 10, 14)
-        oval(trim, x, 122, 10, 11)
-        fill(trim, x - 10, 122, 20, 16)
-      }
-    }
     fill('#fff', 0, 0, 1536, 1536)
     for (let n = 0; n < 2; n++) {
       yield
       tile(n, 960, 240)
       const bg = n ? ink : accent
       fill(bg, -10, -2, 980, 244)
-      if (period) {
-        for (const x of n ? [152, 480, 808] : [78, 882]) crest(x)
+      if (setting) {
+        for (const x of n ? [152, 480, 808] : [78, 882]) emblem(ctx, setting, x, 120, trim, bg)
         for (const y of [22, 215]) fill(trim, 0, y, 960, 5)
       } else {
         for (let i = 0; i < 5; i++) {
@@ -87,12 +68,12 @@ export function* printSteps(group, { id, name }) {
           shape(i % 2 ? '#fff' : trim, 960 - x, 0, 946 - x, 0, 880 - x, 240, 894 - x, 240)
         }
       }
-      if (!period || !n) {
+      if (!setting || !n) {
         ctx.save()
-        if (!period) ctx.transform(1, 0, -0.16, 1, 20, 0)
+        if (!setting) ctx.transform(1, 0, -0.16, 1, 20, 0)
         ctx.textAlign = 'center'
-        ctx.font = period ? 'bold 105px Georgia, serif' : '900 115px Barlow, Arial, sans-serif'
-        ctx.fillStyle = period ? '#ffe0a1' : '#fff'
+        ctx.font = setting ? 'bold 105px Georgia, serif' : '900 115px Barlow, Arial, sans-serif'
+        ctx.fillStyle = setting ? '#ffe0a1' : '#fff'
         ctx.fillText(n ? 'TURBOLIDO' : name.toUpperCase(), 480, 159, 608)
         ctx.restore()
       }
