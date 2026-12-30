@@ -19,7 +19,12 @@ export const joustStrike = 2.87
 export const joustSightline = 2927
 // The gauntlet reaches the ground 0.73 s later. Save that much of the
 // approach for the fall before the court slips out of the chase lens.
-export const joustContact = pace => Math.min(joustSightline, 2941 - pace * 0.73)
+export function joustContact(pace, narrow = 0) {
+  const wide = Math.min(joustSightline, 2941 - pace * 0.73)
+  // A portrait camera loses the outside of this bend earlier. Leave
+  // more road in front of the car without panning away from the apex.
+  return wide + narrow * (2910 - 0.44 * pace - wide)
+}
 export const joustCue = ['joust', joustContact(40) - 40 * joustStrike, 2964, -1, joustStrike]
 // A bank spans two or three pairs of racks on every fourth suspender.
 // The interval preserves the fastest cadence when a boost closes the gap.
@@ -84,7 +89,7 @@ export const cues = {
 // it. Changing the camera to a rival never transfers that ownership.
 // The renderer can skip a busy frame while the sound mix keeps ticking.
 // Both consumers read the same launch times, even during acceleration.
-export function driverShow(owns = () => true) {
+export function driverShow(owns = () => true, aspect) {
   let circuit, read
   return (track, car, time) => {
     if (!car || !owns(car)) return null
@@ -92,7 +97,7 @@ export function driverShow(owns = () => true) {
       circuit = track
       read = cueClock(track)
     }
-    return read(car, time)
+    return read(car, time, aspect?.())
   }
 }
 
@@ -100,7 +105,7 @@ export function cueClock(track, list = cues[track.id]) {
   const ages = new Float64Array(list.length)
   const flight = track.id === 'lido' && faroClock()
   let previous, last, driver, lap
-  return (me, time) => {
+  return (me, time, aspect = 16 / 9) => {
     // Cars line up on negative stations behind the timing bridge.
     const s = me.s < 0 ? me.s : track.local(me.s)
     const currentLap = Math.max(0, Math.floor(me.s / track.length))
@@ -118,7 +123,9 @@ export function cueClock(track, list = cues[track.id]) {
       const siege = list[i][0] === 'breach'
       if (list[i][0] === 'joust') {
         const pace = Math.max(12, speed)
-        const prediction = joustStrike + (s - joustContact(pace)) / pace
+        const u = Math.max(0, Math.min(1, (aspect - 0.65) / 0.62))
+        const narrow = 1 - u * u * (3 - 2 * u)
+        const prediction = joustStrike + (s - joustContact(pace, narrow)) / pace
         if (reset || ages[i] < 0) ages[i] = prediction
         else if (ages[i] < joustStrike && speed >= 12) {
           // Vary the horses' cadence a little during the run-up. The
@@ -126,7 +133,8 @@ export function cueClock(track, list = cues[track.id]) {
           const remaining = joustStrike - ages[i]
           const gain = Math.max(0, Math.min(1, (remaining - 0.17) * 3))
           const correction = (prediction - ages[i] - dt) * Math.min(1, dt * 4)
-          ages[i] += dt + gain * Math.max(-dt * 0.27, Math.min(dt * 0.31, correction))
+          const brake = dt * (0.27 + 0.32 * narrow)
+          ages[i] += dt + gain * Math.max(-brake, Math.min(dt * 0.31, correction))
         } else ages[i] += dt
       } else if (reset || ages[i] < (siege ? breachLaunch : 0)) {
         const trigger = list[i][1]

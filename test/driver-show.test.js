@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, MeshLambertMaterial, PerspectiveCamera } from 'three'
 import { TRACKS } from '../shared/track.js'
-import { driverShow, cues } from '../client/course-cues.js'
+import { driverShow, cues, joustCue, joustStrike } from '../client/course-cues.js'
 import { actionAudio } from '../client/action-audio.js'
 import { breachEffects } from '../client/breach.js'
 import { finishDirector } from '../client/finish-camera.js'
@@ -59,6 +59,31 @@ test('a rival cannot spend a local cue, even with both cars in the same race sna
       )
     }
   }
+})
+
+test('the charge uses the local screen and keeps one sound clock across rotation and replay', () => {
+  let aspect = 390 / 844
+  const read = driverShow(c => c.id === 'mine', () => aspect)
+  const me = { id: 'mine', s: 2892.4, v: 40 }
+  const race = { track: 'vale', cars: [me], time: 10 }
+  const audio = actionAudio(() => {}, () => {}, read)
+  const cue = cues.vale.indexOf(joustCue)
+  const hear = () => audio(me, race)[cue]
+  const see = () => read(TRACKS.vale, me, race.time + 3)[cue]
+  assert.ok(Math.abs(see() - joustStrike) < 1e-6)
+  assert.equal(see(), hear())
+  aspect = 16 / 9
+  for (let i = 1; i <= 60; i++) {
+    race.time += 1 / 60
+    me.s += me.v / 60
+    assert.equal(read(TRACKS.vale, { ...me, id: 'visitor' }, race.time + 3), null)
+    assert.ok(Math.abs(hear() - (joustStrike + i / 60)) < 1e-6)
+    assert.equal(see(), hear())
+  }
+  race.time = 2
+  me.s = 2911.8
+  assert.ok(Math.abs(see() - joustStrike) < 1e-6)
+  assert.equal(see(), hear())
 })
 
 test('the finish camera leaves the rival’s siege wall intact and stops the local sound tail', () => {

@@ -12,7 +12,9 @@ The chase view above is at 2,925 m and 40 m/s. The two shots below use a camera 
 
 ## How it follows your car
 
-Your approach starts a private, 2.87-second run to contact. At 40 m/s the tips hit at 2,911.8 m. A faster driver gets an earlier start to the charge. The [cue clock](../client/course-cues.js) makes small corrections on the approach, then the fall runs on race time. The [hoofbeats, impact and crowd](../client/joust-sound.js) follow that same clock. A rival driving by on another lap cannot trigger them for you. **Settings → Motion → Reduced** leaves the enclosure in place and skips the charge and its sounds.
+Your approach starts a private, 2.87-second run to contact. At a steady 40 m/s the tips hit at 2,911.8 m in the wide chase view. On a phone held upright at 390 × 844 the hit comes at 2,892.4 m, so you can see the rider fall before the bend carries the tournament off screen.
+
+A faster driver gets an earlier start to the charge. The [cue clock](../client/course-cues.js) makes corrections on the approach, then the fall runs on race time. The [hoofbeats, impact and crowd](../client/joust-sound.js) follow that same clock. A rival driving by on another lap cannot trigger them for you. **Settings → Motion → Reduced** leaves the enclosure in place and skips the charge and its sounds.
 
 ## What we studied
 

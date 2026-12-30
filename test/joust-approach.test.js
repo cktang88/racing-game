@@ -10,24 +10,27 @@ import { cueClock, joustCue, joustStrike } from '../client/course-cues.js'
 import { duelSteps, listsFrame } from '../client/joust.js'
 import { finishBuild } from '../client/build-steps.js'
 
-test('the charge reads across the windscreen and the fall stays in view at racing speed', () => {
+test('the charge and fall stay in the chase view at racing speed', () => checkApproach(800, 450))
+test('a portrait driver can see the strike and the fall without panning', () => checkApproach(390, 844))
+
+function checkApproach(width, height) {
   const track = TRACKS.vale
   const lists = listsFrame(track)
   const rigBytes = readFileSync(new URL('../public/vale/coursers.bin', import.meta.url)).buffer
-  const pose = finishBuild(duelSteps(lists, rigBytes, false))
-  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  const pose = finishBuild(duelSteps(lists, rigBytes, width < height))
+  const camera = new T.PerspectiveCamera(55, width / height, 0.12, 720)
   const bone = (blue, name) => {
     const knight = lists.getObjectByName(blue ? 'Bellfort · azure chevron' : 'Bellfort · crimson cross')
     return knight.skeleton.getBoneByName(name).getWorldPosition(new T.Vector3())
   }
   const point = (p, style) => {
     const q = p.clone().project(camera)
-    assert.ok(Math.max(Math.abs(q.x), Math.abs(q.y)) < 0.9 && Math.abs(q.z) < 1, style)
+    assert.ok(Math.max(Math.abs(q.x), Math.abs(q.y)) < (width < height ? 0.95 : 0.9) && Math.abs(q.z) < 1, style)
     return q
   }
   const span = (positions, style) => {
     const [a, b] = positions.map(p => point(p, style))
-    return Math.hypot((a.x - b.x) * 400, (a.y - b.y) * 225)
+    return Math.hypot((a.x - b.x) * width / 2, (a.y - b.y) * height / 2)
   }
   pose(0, camera)
   const pair = name => [bone(false, name), bone(true, name)]
@@ -48,7 +51,7 @@ test('the charge reads across the windscreen and the fall stays in view at racin
         stepRace(race, { me: input(tick, car, race) })
         if (car.s < 2350) continue
         rig.aim(track, car, DT, race.time, tick, false, 'chase')
-        const [t] = age(car, race.time)
+        const [t] = age(car, race.time, camera.aspect)
         if (last >= 0) assert.ok(t >= last && t - last < 1.32 * DT)
         last = t
         if (t < moments[0]) continue
@@ -60,4 +63,4 @@ test('the charge reads across the windscreen and the fall stays in view at racin
       assert.equal(moments.length, 0, style)
     }
   }
-})
+}

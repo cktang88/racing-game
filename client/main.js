@@ -106,7 +106,13 @@ let predictField,
   finishPlayed,
   timer,
   unlocked = false
-const encounters = driverShow(car => id != null && car.id === id)
+// Cache the viewport shape so a sound or render tick never needs to
+// force layout to frame the tournament. Both read this one local clock.
+let aspect = innerWidth / Math.max(1, innerHeight)
+window.addEventListener('resize', () => {
+  aspect = innerWidth / Math.max(1, innerHeight)
+})
+const encounters = driverShow(car => id != null && car.id === id, () => aspect)
 const audio = createAudio(encounters),
   hud = createHUD($('hud'), audio.play, activateGate)
 const lesson = createLessonOverlay()
