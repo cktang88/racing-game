@@ -8,6 +8,7 @@ import { createService } from '../server/service.js'
 
 const frames = Number(process.env.FRAMES || 40)
 const quality = process.env.QUALITY || 'auto'
+const traceLinks = process.env.LINKS === '1'
 assert(Number.isInteger(frames) && frames >= 10)
 assert(['auto', 'speed', 'ultra'].includes(quality))
 const circuits = process.argv.length > 2 ? process.argv.slice(2) : ['lido', 'caldera', 'nami', 'spire', 'delta', 'vale']
@@ -18,6 +19,35 @@ function stats(durations) {
   const p = n => round(sorted[Math.max(0, Math.ceil(n * sorted.length) - 1)] ?? 0)
   return { p50: p(0.5), p95: p(0.95), max: p(1), over100: durations.filter(d => d > 100).length }
 }
+
+// Inject only in the test tab. Count links, including those started
+// between requests, without querying shader status or forcing a flush.
+function countPrograms() {
+  const api = WebGL2RenderingContext.prototype
+  const link = api.linkProgram, send = self.postMessage
+  let count = 0
+  api.linkProgram = function (program) {
+    count++
+    return link.call(this, program)
+  }
+  self.postMessage = function (message, ...rest) {
+    if (message?.op === 'frame') message = { ...message, links: count }
+    return send.call(this, message, ...rest)
+  }
+}
+
+function programReport(warmed, pictures) {
+  assert(warmed > 0, 'The instrumented rendering worker must draw the grid')
+  const intervals = []
+  let count = warmed
+  for (const { tick, links, s } of pictures) {
+    assert(links >= count)
+    if (links > count) intervals.push({ tick, s: round(s), added: links - count })
+    count = links
+  }
+  return { warmed, live: count - warmed, intervals }
+}
+
 let browser
 try {
   await new Promise(done => service.server.listen(0, '127.0.0.1', done))
@@ -33,6 +63,12 @@ try {
     page.on('console', m => {
       if (m.type() === 'error') errors.push(m.text())
     })
+    if (traceLinks) {
+      await page.route(/\/assets\/render-worker-[\w-]+\.js$/, async route => {
+        const response = await route.fetch()
+        await route.fulfill({ response, body: '(' + countPrograms + ')();\n' + await response.text() })
+      })
+    }
     await page.addInitScript(({ track, quality, frames }) => {
       localStorage.setItem('turbolido', JSON.stringify({ name: 'Riviera', model: 'pack', power: 'pack', track }))
       localStorage.setItem('turbolido.settings', JSON.stringify({ quality }))
@@ -62,7 +98,9 @@ try {
             if (data?.op !== 'frame' || !data.drawn || !p || p.sequence !== data.sequence) return
             const now = performance.now()
             if (p.tick == null) results.grid ??= now
-            if (Number.isFinite(p.tick) && p.tick >= 0 && results.pictures.length <= frames) results.pictures.push({ ...p, now })
+            if (p.tick == null || p.tick < 0) results.warmed = data.links
+            if (Number.isFinite(p.tick) && p.tick >= 0 && results.pictures.length <= frames)
+              results.pictures.push({ ...p, now, links: data.links })
           })
         }
         postMessage(packet, ...rest) {
@@ -94,7 +132,7 @@ try {
       frames,
       { polling: 200 }
     )
-    const { pictures, refresh, heartbeat, grid, start, drawing, adapter, gridLoading } =
+    const { pictures, refresh, heartbeat, grid, start, drawing, adapter, gridLoading, warmed } =
       await page.evaluate(() => ({ ...window.pace, ...document.body.dataset }))
     assert.equal(drawing, 'worker')
     assert.equal(gridLoading, undefined)
@@ -112,6 +150,7 @@ try {
       workerFps: round(frames * 1000 / (last.now - first.now)),
       meanMs: round((last.now - first.now) / frames),
       pictureMs: stats(times), pageMs: stats(refresh), timerMs: stats(heartbeat),
+      ...(traceLinks && { programs: programReport(warmed, pictures) }),
       ...(process.env.RAW && { intervals: times.map(round) })
     }))
     await page.close()

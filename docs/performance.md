@@ -28,6 +28,12 @@ This opens the production WebGL game at 1024 × 614 in a fresh browser context f
 - **pageMs** measures gaps between browser animation callbacks. **timerMs** measures a separate 20 ms page timer to help distinguish a delayed repaint from a blocked main thread. A delayed timer alone cannot identify the cause of a stall.
 - **p95, max and over100** report the 95th percentile, the longest interval and how many gaps exceeded 100 ms. With an overloaded renderer, compare the percentiles and keep the number of samples fixed.
 
+Add `LINKS=1` to count WebGL program links in the production drawing worker. For example, run `LINKS=1 RAW=1 QUALITY=speed FRAMES=32 npm run perf:race -- lido` after building the game. The probe runs only in this test browser.
+
+- `programs.warmed` counts links through the last acknowledged grid or countdown picture, including the menu. `programs.live` counts additional links by the last measured frame.
+- Each entry in `programs.intervals` identifies the first picture that reported new links. It gives the race tick, the driver’s distance in metres and the number of new links. A link can be queued before the expensive first use. Compare with `RAW=1` frame intervals before attributing a hitch to a shader.
+- The probe intercepts the worker script, which changes browser caching during startup. Use the same flag on both builds. For an ordinary cold-load test leave it off.
+
 Compare like-for-like results with the same adapter, quality, CPU allocation and background load. Check ticks and metres too. A live sprint can cover different ground when frames arrive late. Use the fixed-camera test above to isolate graphics costs.
 
 ## Adaptive graphics on a four-core profile
