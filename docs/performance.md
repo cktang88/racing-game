@@ -9,6 +9,33 @@ The test launches an isolated tab per course, draws the same eight-driver field 
 - **CPU** sums browser process CPU time, including SwiftShader workers, divided by the frame count. Four cores running simultaneously can contribute four CPU seconds in a wall second.
 - **Calls and triangles** cover all rendering passes. Compare matched graphics paths, cameras and pixel counts. Driver timings on shared machines vary considerably.
 
+## Adaptive graphics on a four-core profile
+
+On the road, **Settings → Graphics → Adaptive** starts the 3D buffer at 75% of each dimension when the browser reports at most four logical cores or at most 4 GB of memory. For a desktop-sized screen, the base image is capped at 1280 × 720 pixels in area before scaling. On a typical 1080p laptop that gives a 960 × 540 first frame. That is 44% fewer pixels than the capped base. The browser scales the image to the window. The instruments, nameplates, menus and touch targets keep their normal resolution.
+
+Frame pacing adjusts resolution while driving. A run of four frames slower than 16 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. The lighting and distant car budgets stay stable on a modest device to avoid switching shadows on mid-corner. **Performance** starts lower. **Maximum** keeps its full effects and disables adaptive scaling. The stationary garage has its own budget. Software WebGL has a separate, smaller racing buffer.
+
+### First pickup row
+
+The comparison below covers eight warmed frames on each circuit. It measures completion time including a blocking readback, so use the ratios to compare these builds on this host. The numbers cannot predict a laptop's FPS. The simulated device took the regular WebGL lighting path on Chromium 156.0.8078.79 with ANGLE SwiftShader on Linux. The four-core profile overrides the reported device hints and masks software detection during renderer creation. The actual driver is printed with every result.
+
+| Circuit | Start (m) | Median complete (ms) | Before ÷ after | Mean CPU (ms) | Draw calls | Triangles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Costa Lido | 88 | 4,490 → 2,001 | 2.24× | 7,600 → 2,619 | 337 → 219 | 446,506 → 216,676 |
+| Caldera Run | 74 | 3,571 → 1,999 | 1.79× | 10,676 → 6,039 | 354 → 233 | 505,289 → 281,722 |
+| Nami Crossing | 35 | 2,509 → 1,175 | 2.14× | 7,286 → 3,591 | 332 → 236 | 495,715 → 282,038 |
+| Spire Pass | 90 | 1,569 → 759 | 2.07× | 4,840 → 2,280 | 306 → 212 | 464,440 → 277,674 |
+| Via Imperia | 91 | 2,788 → 1,210 | 2.30× | 8,454 → 3,661 | 527 → 304 | 764,774 → 343,070 |
+| Bellfort Vale | 77 | 2,054 → 922 | 2.23× | 5,978 → 2,859 | 400 → 250 | 585,435 → 307,368 |
+
+Both revisions used the [same test script](../scripts/performance.mjs) from `bde8d59`, four warm-up frames and eight cars moving at 60 m/s. The viewport was 1024 × 614 in both runs. Revision `904568e` rendered 1024 × 614, while `efc59a9` rendered 768 × 460. The comparison includes culling, shadow and car detail changes as well as the smaller buffer. The camera travels just eight metres in this test. Heavy traffic, a different sightline or varying load on the host can change the result.
+
+Run from each checkout with the same copy of the script, dependencies and browser. Add `STATION=478` for another part of a lap or `SHOTS=/tmp/frames` to save PNGs. Leave out `PROFILE` and set `NATIVE=1` when measuring the actual local graphics adapter. Check the reported driver before interpreting the results.
+
+```sh
+PROFILE=four-core FRAMES=8 WARM=4 node scripts/performance.mjs lido caldera nami spire delta vale
+```
+
 ## December 27 pass
 
 At a fixed initial pack before the first pickups, the cell culler reduced submitted triangles without splitting the road into more draws. The camera test checks 54 views on each course including both cuts, crests, and portrait orientations. The visual test uses a static 658 × 394 buffer and the software path. Further scenery changes can move these counts.
