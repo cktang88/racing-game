@@ -71,6 +71,12 @@ The three [display aircraft](lido-refs.md#the-air-display-over-the-bay) sweep pa
 
 To check clearance I sampled all three fuselage centres every 10 ms against 377,590 triangles of high ground, plantings and structures. The nearest approach on the east side was 7.64 m from the lower wing aircraft to a tree on the far side of a stack. Earlier pitch-up increased that to 11.60 m. The nearest western stack was 20.37 m away. Each half span is about 5.5 m. The [formation tests](../test/lido-air.test.js) check the velocity, repeat period, trail position, smoke opacity and the distance from the route where the aircraft appear.
 
+## Marea 7 over the Marina Cut
+
+At the harbour jump near 1,255 m a [flying boat](lido-refs.md#marea-7-over-the-marina-cut) climbs between the sailing fleets. Water pours from two doors and falls back into the bay as the aircraft banks over the road. Listen for the propellers crossing to the right while the spray hisses off to the left. The approach follows each driver's pace. Once the aircraft commits to the climb, it flies on even if you brake. Reduced motion and spectator cameras omit the pass.
+
+The hull and spinning propellers take two draws. The spray borrows the breakers’ two particle pools. [Flight tests](../test/lido-scoop.test.js) project the hull through the chase camera at four speeds, on the flat and in midair, in landscape and phone portrait. They also check two drivers arriving seven seconds apart, the sound’s pitch and direction, and where the drops land.
+
 ## Rendering checks
 
 A camera sweep sampled the main line and all three detours every 2 m for 1,609 positions. Counts include scenery after frustum and distance checks. The road, signs, sky, drivers, HUD and post-processing have separate costs.
@@ -89,7 +95,7 @@ The visual review used Chromium's software rasterizers. It included a fast previ
 
 ## Remaining limits
 
-The boats and garden canopies are static. Moving foam follows the base of each sea stack, while the main water surface belongs to the sky renderer. The streetscape is designed for a rear chase camera. Moving the camera behind the houses or under the road can reveal folded foliage, closed arches and simplified foundations.
+The moored yachts and garden canopies are static. Moving foam follows the base of each sea stack, while the main water surface belongs to the sky renderer. The streetscape is designed for a rear chase camera. Moving the camera behind the houses or under the road can reveal folded foliage, closed arches and simplified foundations.
 
 [coast0]: https://commons.wikimedia.org/wiki/File:Positano_Sunset.JPG
 [coast1]: https://commons.wikimedia.org/wiki/File:Positano_Panoramic_view.jpg

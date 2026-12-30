@@ -84,3 +84,13 @@ The screen test pairs the sea horizon in [The Crew Motorfest](https://store.stea
 - [Patrouille de france diamant](https://commons.wikimedia.org/wiki/File:Patrouille_de_france_diamant.jpg)
 - [BastilleDay PatrouilleDeFrance (pixinn.net)](https://commons.wikimedia.org/wiki/File:BastilleDay_PatrouilleDeFrance_%28pixinn.net%29.jpg)
 - [Patrouille de France - RIAT 2015](https://commons.wikimedia.org/wiki/File:Patrouille_de_France_-_RIAT_2015.jpg)
+
+## Marea 7 over the Marina Cut
+
+The [Dubai](https://commons.wikimedia.org/wiki/File:Dubai_Grand_Prix_-_2012.jpg) and [Oostende](https://commons.wikimedia.org/wiki/File:Class1_Oostende.jpg) offshore races suggested a chase along the shoreline. From behind the car the quay hides low hulls and much of their wake. A flying boat can lift the action above the rail while keeping the whole water drop offshore.
+
+- **Silhouette.** The [CL-415 drawing](https://commons.wikimedia.org/wiki/File:Canadair_415.jpg), [side view at Goose Bay](https://commons.wikimedia.org/wiki/File:CL-415_Water_Bomber_at_CFB_Goose_Bay.jpg) and [front view of a CL-215T](https://commons.wikimedia.org/wiki/File:CL-215T_43-21_%2829733827710%29.jpg) show how the stepped hull, high engines and small wing floats fit together.
+- **Takeoff.** The [side wake](https://commons.wikimedia.org/wiki/File:Bombardier-415_%28cropped%29.JPG) opens into a low fan [seen from behind](https://commons.wikimedia.org/wiki/File:CL-215_au_Qu%C3%A9bec02.JPG). The [Croatian pair](https://commons.wikimedia.org/wiki/File:Hrvatski_nebeski_vatrogasci_II.jpg) show how quickly the wakes separate from the climbing hulls.
+- **Water drop.** Compare the [bank of I-DPCN](https://commons.wikimedia.org/wiki/File:I-DPCN_at_work_03_%28cropped%29.jpg) with [Pélican 32 from below](https://commons.wikimedia.org/wiki/File:P%C3%A9lican_32_G%C3%A9rard_JOYON_PROT_CANADAIR_2006.jpg). The narrow stream at the belly breaks up into a [broad cloud downwind](https://commons.wikimedia.org/wiki/File:Greek-Carmel_Fire04-12-2010-1_%28cropped%29.jpg).
+
+The aircraft, paint, water and sound are original. The game loads no media from these references.
