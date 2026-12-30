@@ -10,6 +10,8 @@ Jump the pack above the coast, thread a six-wheeler through a canyon or drift th
 
 **The flypast waits for you.** Take the Spire bridge seven seconds behind a friend and you’ll still catch the planes crossing your bonnet. Your approach sets off the [trackside events](docs/course-action.md) and their stereo sound on your own device. Another driver can’t set them off for you or hear yours. Once the action starts, it keeps moving even if you brake. The debris is harmless. Choose **Settings → Motion → Reduced** for a quieter lap.
 
+**Catch the details in Replay.** On the results screen choose **Replay → Trackside** or press **T** to jump between the gold diamonds. Select **Lance strike** in Bellfort for a view from the rail as the two knights meet. Press **R** twice for half speed. [Watch the joust](docs/bellfort-joust.md) · [Find all twelve scenes](docs/course-action.md#find-a-scene-in-replay)
+
 ## Run locally
 
 From the project folder with Node.js 22.13 or newer and npm installed, run
@@ -109,7 +111,11 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 <details>
 <summary>More race photos and driving tips</summary>
 
-![A shielded Falco S vaults two cars above the Tideway fork on Costa Lido](docs/racing/tideway.webp)
+| Bellfort’s timber houses | Via Imperia’s market |
+| :---: | :---: |
+| [![Timber fronts, projecting upper floors and shaded stalls in Bellfort](docs/racing/field/bellfort-houses.webp)](docs/bellfort.md) | [![Awnings and open shops beneath the Roman aqueduct](docs/racing/field/imperial-shops.webp)](docs/via-imperia.md#the-shop-streets) |
+| **Costa Lido** | **Caldera Run** |
+| [![Paving at the turn above Marina Cut](docs/racing/field/lido-terrace.webp)](docs/lido.md) | [![Cracked salt under the wheels on the climb out of the flats](docs/racing/field/caldera-salt.webp)](docs/caldera.md) |
 
 [![Two lances break above the divider at Bellfort's tournament, seen from the spectator rail](docs/racing/field/joust-strike.webp)](docs/racing/field/joust.mp4)
 
@@ -126,7 +132,7 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 
 | Caldera Run | Nami Crossing |
 | :---: | :---: |
-| [![The Brina RS launches over a rival on the desert trestle](docs/racing/canyon.webp)](docs/racing/canyon.webp) | [![The Sirena R passes a rival on wet asphalt under the market lanterns](docs/racing/market.webp)](docs/racing/market.webp) |
+| [![The car leaves the Caldera viaduct beside an eruption](docs/racing/field/caldera-exit.webp)](docs/racing/field/caldera-exit.webp) | [![The Sirena R passes a rival on wet asphalt under the market lanterns](docs/racing/market.webp)](docs/racing/market.webp) |
 | With **Skyhook**, straighten the car before landing to extend the free boost. | With **Flow**, hold a slide until **Max drift** for up to 2.44 seconds of boost. |
 
 </details>

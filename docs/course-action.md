@@ -20,6 +20,21 @@ The [current chase gallery](../README.md#a-lap-in-pictures) includes highlights 
 | [Caldera, 2,001 m](racing/field/caldera-vent.webp) | The two flanged release valves open in succession. The wind carries the jets away from the pipe. |
 | [Caldera, 2,541 m](racing/field/caldera-rim.webp) | Watch the steel take on an orange reflection as the first three vents fire. Three more follow along the curve beyond the arch. |
 
+## Find a scene in Replay
+
+After the race, select your car in **Replay**. Tap **Trackside** or press **T** to skip to the approach before the next gold diamond. A diamond records the moment the effect reached you. Changing speed or taking a shortcut can change the time. The ordinary highlights still include passes and impacts at the same corner.
+
+| Circuit | First diamond | Second diamond |
+| --- | --- | --- |
+| Costa Lido | Breaking wave | Marea 7 takeoff |
+| Caldera Run | Steam release | Rim eruption |
+| Spire Pass | Monarch flight | Bridge flypast |
+| Bellfort Vale | Wall breach | [Lance strike](bellfort-joust.md) |
+| Via Imperia | Aqueduct fountains | Starling flock |
+| Nami Crossing | Harbour fireworks | Bridge salute |
+
+Only your own camera has these shortcuts. They disappear when you switch drivers. [Replay controls](driving.md#watch-the-pass)
+
 ## Earlier camera studies
 
 ![Six rows of three chase shots, in circuit order below](racing/field/course-action.jpg)

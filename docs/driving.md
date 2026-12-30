@@ -99,10 +99,15 @@ The server sends your official time at the flag. You can leave the room after yo
 
 Choose **Replay** on the results screen. Yellow marks indicate passes, swaps and the flag. Tall white marks show lap changes. Jump to a pass, switch sides and see who used boost, took the shortcut or got hit. The driver's power lights up when active. **Boost** draws from the tank and **Turbo** shows a free burn.
 
+Gold diamonds mark two trackside scenes on each lap you drove. Press **T** or tap **Trackside** to go straight to the next one. Try **Lance strike** in Bellfort. The view cuts to the spectator rail as the horses close, follows the falling knight and returns to the car. Press **R** twice from normal speed to see the splinters at half speed. You can leave the rail early by dragging the timeline or switching drivers.
+
+The diamonds belong to your car. Other drivers’ replays, missing sections of the recording and Reduced motion omit them. See [the trackside guide](course-action.md) for all twelve scenes.
+
 | Action | Keyboard |
 | --- | --- |
 | Play or pause | Space |
 | Previous or next highlight | J / L |
+| Next trackside scene | T |
 | Switch sides of a pass | V |
 | Previous or next car in finish order | A / D |
 | Back or forward five seconds | ← / → |
