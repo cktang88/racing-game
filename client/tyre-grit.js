@@ -27,6 +27,20 @@ function clump() {
   return t
 }
 
+// The grains and the much larger plumes share a shader. Skip clear
+// corners when several wakes overlap, keeping the soft fading edge.
+export function tyreParticleMaterial(map) {
+  return new T.MeshBasicMaterial({
+    map,
+    vertexColors: true,
+    transparent: true,
+    alphaTest: 1 / 16384,
+    depthWrite: false,
+    side: T.DoubleSide,
+    forceSinglePass: true
+  })
+}
+
 export function tyreGrit(scene, compact) {
   const capacity = compact ? 384 : 1024
   const pool = Array.from({ length: capacity }, () => ({
@@ -47,17 +61,7 @@ export function tyreGrit(scene, compact) {
     uv.setXY(k + 2, 0.5, 1)
   }
   g.setAttribute('uv', uv)
-  const particles = new T.Mesh(
-    g,
-    new T.MeshBasicMaterial({
-      map: clump(),
-      vertexColors: true,
-      transparent: true,
-      depthWrite: false,
-      side: T.DoubleSide,
-      forceSinglePass: true
-    })
-  )
+  const particles = new T.Mesh(g, tyreParticleMaterial(clump()))
   particles.name = 'Tyre grit'
   particles.visible = particles.frustumCulled = false
   particles.renderOrder = 1

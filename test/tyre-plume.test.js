@@ -97,7 +97,7 @@ test('plumes release over a gap and never link a jump, teleport or detour to the
 })
 
 test('dust and smoke share a single bounded draw, with no distant plume or shared tyre history', () => {
-  const { frame, models, mesh, geom, cars } = rig('six', 8)
+  const { frame, models, mesh, grit, geom, cars } = rig('six', 8)
   const { position, uv, color } = geom.attributes
   const array = position.array
   models[7].userData.gap = 68
@@ -110,6 +110,10 @@ test('dust and smoke share a single bounded draw, with no distant plume or share
   models[7].userData.gap = 4
   for (let i = 0; i < 150; i++) frame(1 / 120)
   assert.equal(mesh.material.forceSinglePass, true)
+  // A clear texel skips blending, but a single alpha step survives
+  // even at the thin edge of a fading cloud.
+  assert.ok(mesh.material.alphaTest > 0 && mesh.material.alphaTest < 0.02 / 255)
+  assert.equal(grit.material.alphaTest, mesh.material.alphaTest)
   assert.equal(position.array, array)
   const vertices = position.updateRanges[0].count / 3
   assert.ok(geom.drawRange.count <= geom.index.count)

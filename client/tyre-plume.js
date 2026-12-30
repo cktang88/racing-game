@@ -1,7 +1,7 @@
 import { looseSurface } from './loose-bed.js'
 import * as T from 'three'
 import { uploadPrefix } from './wet-buffer.js'
-import { tyreGrit } from './tyre-grit.js'
+import { tyreGrit, tyreParticleMaterial } from './tyre-grit.js'
 
 const { min, max, sin, cos, abs } = Math
 const { smoothstep } = T.MathUtils
@@ -145,17 +145,7 @@ export function tyrePlumes(scene, compact = false) {
   g.setIndex(links)
   const upload = uploadPrefix(pos, ink, uv)
   const faces = uploadPrefix(links)
-  const mesh = new T.Mesh(
-    g,
-    new T.MeshBasicMaterial({
-      map: vapour(),
-      vertexColors: true,
-      side: T.DoubleSide,
-      transparent: true,
-      depthWrite: false,
-      forceSinglePass: true
-    })
-  )
+  const mesh = new T.Mesh(g, tyreParticleMaterial(vapour()))
   mesh.name = 'Tyre plumes'
   mesh.visible = mesh.frustumCulled = false
   scene.add(mesh)
