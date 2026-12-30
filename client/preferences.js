@@ -105,7 +105,12 @@ export function boostCaption(settings) {
   return settings.pairDrift ? 'Boost + Drift' : 'Boost'
 }
 
-export function preferencesPanel(values, muted, device, renderer, recent) {
+export function graphicsLabel(device, adapter) {
+  if (!device) return 'Starting graphics…'
+  return (device === 'webgpu' ? 'WebGPU' : 'WebGL 2') + (adapter === 'cpu' ? ' · Software' : '')
+}
+
+export function preferencesPanel(values, muted, device, adapter, recent) {
   const rate = recent
     ? `<p class="race-rate">Last drive · ${options.quality[recent.quality]} · <b>${recent.fps < 1 ? '&lt;1' : Math.round(recent.fps)} FPS</b></p>`
     : ''
@@ -124,7 +129,7 @@ export function preferencesPanel(values, muted, device, renderer, recent) {
   return `<h2>Settings <small class="build-id">Build ${buildId}</small></h2><section class="race-settings">
     <h3>Sound <button data-act="sound" class="toggle-mix" aria-pressed="${muted}">${muted ? 'Muted · Unmute' : 'Mute all'}</button></h3>
     ${slider('music', 'Music')}${slider('effects', 'Effects')}
-    <h3>Presentation <small>${device === 'webgpu' ? 'WebGPU' : 'WebGL 2'}${renderer === 'cpu' ? ' · Software' : ''}</small></h3>
+    <h3>Presentation <small id="graphics-label">${graphicsLabel(device, adapter)}</small></h3>
     ${selector('quality')}${rate}${selector('camera')}${selector('reducedMotion')}
     <p>Reduced motion steadies the camera and disables speed blur. Maximum graphics can slow older devices.</p>
     <h3>Controls <button class="toggle-mix" data-act="keyboard">Edit race keys</button></h3>

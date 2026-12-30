@@ -18,7 +18,14 @@ import { driverShow } from './course-cues.js'
 import { createScore } from './score.js'
 import { detectLayout, editKeyboard, keyboardMap, raceKeys } from './keyboard.js'
 import { createGamepad } from './gamepad.js'
-import { preferences, savePreferences, updatePreference, boostControl, boostCaption } from './preferences.js'
+import {
+  preferences,
+  savePreferences,
+  updatePreference,
+  boostControl,
+  boostCaption,
+  graphicsLabel
+} from './preferences.js'
 import { createHUD } from './hud.js'
 import { trainingRace } from './training.js'
 import { createLessonOverlay } from './lesson.js'
@@ -193,7 +200,11 @@ starting(1, 'Starting graphics')
 const world = startingRenderer(
   openRenderer(encounters, failGraphics),
   renderer => {
-    document.body.dataset.adapter = renderer.software ? 'cpu' : 'gpu'
+    const info = document.body.dataset
+    info.adapter = renderer.software ? 'cpu' : 'gpu'
+    // Settings may already be open. Leave its controls and focus intact.
+    const label = $('graphics-label')
+    if (label) label.textContent = graphicsLabel(info.renderer, info.adapter)
   },
   error => {
     console.error('Unable to start the renderer', error)

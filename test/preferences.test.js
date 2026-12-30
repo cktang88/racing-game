@@ -10,6 +10,14 @@ import {
 } from '../client/preferences.js'
 import { frameBudget, sceneScale } from '../client/frame-budget.js'
 
+test('Presentation names the active renderer only once graphics are ready', () => {
+  const panel = (...args) => preferencesPanel(preferences(null), false, ...args)
+  assert.match(panel(), /Starting graphics…/)
+  assert.doesNotMatch(panel(), /WebGL|WebGPU/)
+  assert.match(panel('webgpu', 'gpu'), />WebGPU</)
+  assert.match(panel('webgl', 'cpu'), />WebGL 2 · Software</)
+})
+
 test('corrupt device settings fall back to OS motion and safe volume and display limits', () => {
   const defaults = preferences(null, true)
   assert.equal(defaults.reducedMotion, true)

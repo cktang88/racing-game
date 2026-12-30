@@ -66,6 +66,8 @@ try {
       await tap('exit')
       await page.locator('#modal[open][data-screen=pause] [data-act=settings]').tap()
       await page.locator('#modal[open][data-screen=settings]').waitFor()
+      assert.equal(await page.locator('#graphics-label').textContent(), 'Starting graphics…')
+      await page.locator('#mix-music').focus()
       await page.evaluate(() => {
         const stage = document.querySelector('#load-meter span')
         window.gridPhases = []
@@ -81,6 +83,9 @@ try {
     assert.equal(await page.evaluate(() => document.body.dataset.drawing), failWorker ? 'local' : 'worker')
     await page.waitForFunction(() => !document.body.dataset.opening && !document.body.dataset.gridLoading)
     if (!failWorker) {
+      const software = await page.evaluate(() => document.body.dataset.adapter === 'cpu')
+      assert.equal(await page.locator('#graphics-label').textContent(), software ? 'WebGL 2 · Software' : 'WebGL 2')
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'mix-music')
       const phases = await page.evaluate(() => window.gridPhases)
       const count = Number(phases.find(s => s.startsWith('Finishing grid 1/'))?.at(-1))
       assert.ok(count === 2 || count === 3, phases.join(', '))
