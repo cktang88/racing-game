@@ -17,20 +17,27 @@ function rig() {
   model.position.set(5, 2, 31)
   const car = { id: 'a', v: 50, vx: 0, tilt: 0, yaw: 0, lift: 0, color: '#10a0ff', scrape: 0 }
   const contact = { type: 'impact', source: 'rail', end: 1, side: 1, strength: 1, speed: 10, id: 1 }
-  const mist = {
+  const flashes = {
     count: 0,
     emit() {
       this.count++
     }
   }
-  const fx = impactParticles(scene, { emit() {} }, mist)
+  const mist = {
+    count: 0,
+    emit(point, velocity, color) {
+      this.color = color
+      this.count++
+    }
+  }
+  const fx = impactParticles(scene, flashes, mist)
   const sparks = scene.getObjectByName('Contact sparks')
   const debris = scene.getObjectByName('Bodywork fragments')
   function frame(dt = 1 / 60) {
     fx.tick(car, model, dt)
     fx.render(dt, camera)
   }
-  return { scene, camera, model, car, contact, fx, sparks, debris, mist, frame }
+  return { scene, camera, model, car, contact, fx, sparks, debris, mist, flashes, frame }
 }
 
 function position(mesh, index) {
@@ -404,6 +411,97 @@ test('scrape emission follows signed contact intensity, speed and elapsed time',
       frame()
       assert.equal(sparks.count, 0)
     }
+})
+
+test('bank, timber and masonry strikes throw chips from the contact side without metal light', () => {
+  const mistColors = new Set()
+  for (const [track, s, min, max] of [
+    ['spire', 555, 0, 0.15],
+    ['lido', 790, 0, 0.13],
+    ['vale', 2200, 0.25, 0.55],
+    ['delta', 655, 0.08, 0.36],
+    ['caldera', 1498, 0.05, 0.21]
+  ]) {
+    const { car, model, contact, frame, fx, mist, flashes, sparks, debris } = rig()
+    Object.assign(car, { track, s })
+    fx.impact({ ...contact, side: -1 }, car)
+    frame()
+    assert.equal(sparks.count, 0)
+    assert.equal(flashes.count, 0)
+    assert.ok(debris.count > 0 && mist.count > 0)
+    mistColors.add(mist.color)
+    for (let i = 0; i < debris.count; i++) {
+      const point = position(debris, i).sub(model.position)
+      assert.ok(point.x < -1 && point.y >= min && point.y <= max)
+    }
+  }
+  assert.equal(mistColors.size, 5)
+})
+
+test('a forest scrape sheds a steady wake, quiet in reduced motion and clear on release', () => {
+  const samples = []
+  for (const hz of [30, 60, 120]) {
+    const { car, fx, model, camera, frame, sparks, debris, flashes, mist } = rig()
+    Object.assign(car, { track: 'spire', s: 555, grind: -1 })
+    for (let i = 0; i < hz / 5; i++) {
+      fx.tick(car, model, 1 / hz, true)
+      fx.render(1 / hz, camera)
+    }
+    assert.equal(debris.count + mist.count, 0)
+    for (let i = 0; i < hz / 5; i++) frame(1 / hz)
+    assert.equal(sparks.count + flashes.count, 0)
+    assert.ok(debris.count > 0 && mist.count > 0)
+    samples.push([debris.count, mist.count])
+    car.grind = 0
+    for (let i = 0; i < hz / 2; i++) frame(1 / hz)
+    assert.equal(debris.count, 0)
+    assert.equal(mist.count, samples.at(-1)[1])
+  }
+  assert.deepEqual(samples[0], samples[1])
+  assert.deepEqual(samples[0], samples[2])
+})
+
+test('a glancing scrape follows a changing edge and keeps car hits metallic', () => {
+  const { car, fx, frame, contact, sparks, debris, flashes } = rig()
+  Object.assign(car, { track: 'lido', s: 2659, scrape: 0.8 })
+  fx.impact({ ...contact, type: 'scrape' }, car)
+  frame(1 / 30)
+  assert.ok(debris.count > 0)
+  assert.equal(sparks.count + flashes.count, 0)
+  car.s = 2661
+  frame(1 / 30)
+  assert.ok(sparks.count > 0 && flashes.count > 0)
+  fx.reset()
+  car.s = 790
+  car.scrape = 0
+  fx.impact({ ...contact, source: 'car' }, car)
+  frame()
+  assert.ok(sparks.count > 0)
+})
+
+test('cargo throws thin straw, terracotta shards, woven strips and splinters in the existing mesh', () => {
+  const widths = []
+  for (const [track, source] of [
+    ['delta', 'cone'],
+    ['delta', 'barrel'],
+    ['delta', 'tire'],
+    ['vale', 'barrel'],
+    ['spire', 'break']
+  ]) {
+    const { car, frame, contact, fx, sparks, debris } = rig()
+    Object.assign(car, { track, s: 600 })
+    fx.impact({ ...contact, source }, car)
+    frame()
+    assert.equal(sparks.count, 0)
+    assert.ok(debris.count > 0)
+    const m = new T.Matrix4()
+    debris.getMatrixAt(0, m)
+    const scale = new T.Vector3().setFromMatrixScale(m)
+    widths.push(scale.z / scale.x)
+  }
+  const [straw, clay, wicker, cask, hurdle] = widths
+  assert.ok(straw < cask && cask < wicker && wicker < clay)
+  assert.ok(Math.abs(cask - hurdle) < 1e-6)
 })
 
 test('heavy contacts scatter more debris and dust, plastics and tyres produce no metal shower', () => {

@@ -1,3 +1,5 @@
+import { contactMaterial } from './contact-material.js'
+import { edgeMaterial } from './edge-material.js'
 import { sparkLight } from './spark-light.js'
 import * as T from 'three'
 import { uploadPrefix } from './wet-buffer.js'
@@ -11,6 +13,46 @@ const palettes = {
   break: [0xff8529, 0xf26525, 0xffeed4, 0x966342],
   rail: [0x87919d, 0xf7f1dd, 0xee4836, 0x263440],
   car: [0x161d23, 0x454c54, 0xacb7be, 0xe4edf2]
+}
+
+// Use the existing fragment mesh for both slender splinters and rounder
+// clods. Dirt and sand are kicked up from the tyre, below the door sill.
+const timber = {
+  chips: [0x915835, 0xc8965f, 0xe2ba80, 0x6f4228], haze: '#d4b089',
+  height: 0.4, size: 1.45, width: 0.17, thickness: 0.1
+}
+const materials = {
+  timber,
+  cask: timber,
+  hurdle: timber,
+  straw: {
+    chips: [0xf3bc53, 0xffebae, 0xd69d36, 0xe6b155], haze: '#e4c78c',
+    height: 0.36, size: 1.54, width: 0.09, thickness: 0.07
+  },
+  clay: {
+    chips: [0xed8b51, 0xb04e27, 0xd16d2c, 0xf9b27d], haze: '#d3986a',
+    height: 0.47, size: 1.04, width: 0.74, thickness: 0.13
+  },
+  wicker: {
+    chips: [0xc99851, 0x7a491f, 0xe8bb7a, 0x684c33], haze: '#bc986e',
+    height: 0.43, size: 1.13, width: 0.29, thickness: 0.15
+  },
+  stone: {
+    chips: [0xa49079, 0xe0ceae, 0x887963, 0xc1b8ab], haze: '#ddd1ba',
+    height: 0.22, size: 0.8, width: 0.81, thickness: 0.52
+  },
+  gravel: {
+    chips: [0x654339, 0xaa8066, 0x695c51, 0x998979], haze: '#b79c86',
+    height: 0.13, size: 0.67, width: 0.77, thickness: 0.61
+  },
+  earth: {
+    chips: [0x51341e, 0x8f5632, 0x6e4929, 0xad7750], haze: '#af8464',
+    height: 0.09, size: 0.76, width: 0.79, thickness: 0.51
+  },
+  sand: {
+    chips: [0xb27c45, 0xd9a868, 0xffdc96, 0xffebb9], haze: '#f8dead',
+    height: 0.075, size: 0.38, width: 0.86, thickness: 0.63
+  }
 }
 
 // A thin-film palette in linear light. Neighbouring particles sample
@@ -86,6 +128,7 @@ function particlePool(scene, count, hot) {
     f.slopeX = -normal.x / normal.y
     f.slopeZ = -normal.z / normal.y
     f.floor = base.y - base.x * f.slopeX - base.z * f.slopeZ
+    return f
   }
 
   const eye = new T.Vector3()
@@ -165,7 +208,7 @@ function particlePool(scene, count, hot) {
         const size = f.size * Math.min(1, ratio * 3)
         chunk.position.copy(p)
         chunk.rotation.set(angle, angle * 1.31, angle * 0.73)
-        chunk.scale.set(size, size * 0.25, size * 0.59)
+        chunk.scale.set(size, size * (f.profile?.thickness ?? 0.25), size * (f.profile?.width ?? 0.59))
         chunk.updateMatrix()
         mesh.setMatrixAt(mesh.count, chunk.matrix)
       }
@@ -226,16 +269,29 @@ export function impactParticles(scene, flashes, mist) {
     carrier.copy(forward).multiplyScalar(c.v).addScaledVector(right, c.vx)
   }
 
-  function burst(c, model, source, strength, side, end, speed, rubbing, count) {
+  function chip(profile, paint, size, life, rubbing, offset) {
+    if (profile) {
+      size *= profile.size
+      paint = profile.chips[Math.floor(Math.random() * profile.chips.length)]
+    }
+    const fragment = fragments.eject(
+      point, velocity, carrier, normal, base, size, life, paint, rubbing, 0, undefined, offset
+    )
+    fragment.profile = profile
+  }
+
+  function burst(c, model, source, strength, side, end, speed, profile, rubCount = 0) {
+    const rubbing = rubCount > 0
     const grind = source === 'rail' && rubbing && c.grind
     const palette = palettes[source] ?? palettes.car
-    const metal = source === 'car' || source === 'rail'
+    const metal = source === 'car' || (source === 'rail' && !profile)
     const energy = clamp(strength, 0, 1)
     const load = Math.min(1, Math.max(speed, c.v) / 60)
-    const light = rubbing ? count : metal ? Math.ceil(3 + energy * (20 + 15 * load)) : 0
-    const debris = rubbing ? 0 : Math.floor((metal ? 11 : 18) * energy) + (metal ? 0 : 4)
+    const light = metal ? rubCount || Math.ceil(3 + energy * (20 + 15 * load)) : 0
+    const debris = rubbing ? (profile ? rubCount : 0) : Math.floor((metal ? 11 : 18) * energy) + (metal ? 0 : 4)
     const dust = rubbing ? 0 : Math.ceil((metal ? 4 : 7) * energy)
-    const height = 0.4 + (model.userData.rideHeight || 0) * 0.5
+    const height = profile?.height ?? (0.4 + (model.userData.rideHeight || 0) * 0.5)
+    const spread = Math.min(0.14, height * 0.58)
     for (let i = 0; i < light + debris + dust; i++) {
       const hot = i < light
       const sign = side || (i % 2 ? 1 : -1)
@@ -247,7 +303,7 @@ export function impactParticles(scene, flashes, mist) {
           : (end ? -end * (side ? 1.68 : 2.12) : 0) + signed() * (end ? 0.18 : 0.58)
       const x = sign * (source === 'rail' ? 1.17 : side ? 1.04 : 0.53 + Math.random() * 0.38)
       point
-        .set(x, height + signed() * 0.14, along)
+        .set(x, height + signed() * spread, along)
         .applyQuaternion(model.quaternion)
         .add(model.position)
 
@@ -286,12 +342,13 @@ export function impactParticles(scene, flashes, mist) {
       } else if (i < light + debris) {
         const paint = source === 'car' && i % 3 === 0 ? c.color : palette[i % palette.length]
         const size = (0.025 + Math.random() * 0.09) * (0.68 + energy * 0.6)
-        fragments.eject(point, velocity, carrier, normal, base, size, 0.28 + 0.42 * Math.random(), paint)
+        const life = rubbing ? 0.22 + 0.18 * Math.random() : 0.28 + 0.42 * Math.random()
+        chip(profile, paint, size, life, rubbing)
       } else {
         mist.emit(
           point,
           velocity.multiplyScalar(0.5),
-          source === 'tire' ? '#7d8085' : source === 'rail' ? '#b9bbbf' : '#dcccbc',
+          profile?.haze ?? (source === 'tire' ? '#7d8085' : source === 'rail' ? '#b9bbbf' : '#dcccbc'),
           0.65 + energy * 0.92,
           0.35 + Math.random() * 0.19
         )
@@ -378,11 +435,11 @@ export function impactParticles(scene, flashes, mist) {
     }
   }
 
-  // A loaded sill sheds cool paint flakes into the lane. Keep the grey
-  // abrasion haze against that panel, below the driver's line of sight.
+  // Keep the haze and larger chips from a sustained grind against the
+  // loaded side, below the driver's line of sight.
   // Cap the rate at speed and taper it to zero during a slow rub.
   const abrasion = new Map()
-  function grindWake(c, model, dt, side) {
+  function grindWake(c, model, dt, side, verge) {
     const rate = 22 * T.MathUtils.smoothstep(c.v, 9, 37)
     if (!rate || Math.abs(model.userData.gap ?? 0) > 35) {
       abrasion.delete(c.id)
@@ -393,8 +450,9 @@ export function impactParticles(scene, flashes, mist) {
     abrasion.set(c.id, side * (total % 1))
     for (let n = 1; n <= total; n++) {
       const age = (total - n) / rate
+      const height = verge ? verge.height * (1 + signed() * 0.4) : 0.32 + signed() * 0.13
       point
-        .set(side * 1.16, 0.32 + signed() * 0.13, 1.47 + signed() * 0.31)
+        .set(side * 1.16, height, 1.47 + signed() * 0.31)
         .applyQuaternion(model.quaternion)
         .add(model.position)
       velocity
@@ -404,20 +462,7 @@ export function impactParticles(scene, flashes, mist) {
         .addScaledVector(normal, 0.5 + Math.random() * 3.6)
       const fleck = Math.random()
       const color = fleck < 0.27 ? c.color : fleck < 0.56 ? 0xbfc4c7 : 0x292b30
-      fragments.eject(
-        point,
-        velocity,
-        carrier,
-        normal,
-        base,
-        0.031 + 0.045 * Math.random(),
-        0.22 + Math.random() * 0.17,
-        color,
-        true,
-        0,
-        undefined,
-        age / dt
-      )
+      chip(verge, color, 0.031 + 0.045 * Math.random(), 0.22 + Math.random() * 0.17, true, age / dt)
       point.addScaledVector(carrier, -age)
       velocity
         .copy(carrier)
@@ -427,7 +472,7 @@ export function impactParticles(scene, flashes, mist) {
       mist.emit(
         point,
         velocity,
-        fleck < 0.38 ? '#595960' : '#cbccce',
+        verge?.haze ?? (fleck < 0.38 ? '#595960' : '#cbccce'),
         1.32 + Math.random() * 0.85,
         0.24 + Math.random() * 0.11,
         age
@@ -451,19 +496,29 @@ export function impactParticles(scene, flashes, mist) {
     frame(c, model)
     if (event) {
       pending.delete(c.id)
-      const rubbing = event.type === 'scrape'
-      burst(c, model, event.source, event.strength, event.side, event.end, event.speed ?? c.v, rubbing, 5)
+      const { source, strength, side, end, speed } = event
+      const profile = materials[contactMaterial(c.track, event, c)]
+      burst(c, model, source, strength, side, end, speed ?? c.v, profile, event.type === 'scrape' ? 5 : 0)
     }
-    if (loaded) grindWake(c, model, dt, Math.sign(scrape))
     if (scrape) {
+      const side = Math.sign(scrape)
+      const verge = materials[edgeMaterial(c.track, c, side)]
+      if (verge && (calm || Math.abs(model.userData.gap ?? 0) > 35)) {
+        abrasion.delete(c.id)
+        carry.delete(c.id)
+        return
+      }
+      if (loaded) grindWake(c, model, dt, side, verge)
       // Fractional carry keeps emission rates stable on 30, 60 and 120 Hz displays.
       const strength = Math.min(1, Math.abs(scrape))
-      const rate = c.grind ? 264 * Math.min(1, c.v / 28) : (35 + 168 * strength) * Math.min(1, c.v / 40)
+      const rate = verge
+        ? (14 + 55 * strength) * Math.min(1, c.v / 36)
+        : c.grind ? 264 * Math.min(1, c.v / 28) : (35 + 168 * strength) * Math.min(1, c.v / 40)
       const total = (carry.get(c.id) || 0) + rate * dt
       carry.set(c.id, total % 1)
       if (total >= 1) {
-        const side = Math.sign(scrape)
-        burst(c, model, 'rail', strength, side, clamp(c.yaw * side * 4, -1, 1), c.v, true, Math.floor(total))
+        const end = clamp(c.yaw * side * 4, -1, 1)
+        burst(c, model, 'rail', strength, side, end, c.v, verge, Math.floor(total))
       }
     }
   }
