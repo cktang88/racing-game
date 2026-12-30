@@ -1,6 +1,6 @@
 # TODO and work in progress
 
-Updated 2026-12-30 against `166051c`. **Start with the live race retest.** The goal is twice the frame rate and fewer long gaps on low-spec machines across all six circuits. The live results still fall short.
+Updated 2026-12-30. The performance results below use `166051c` as their reference. **Start with the live race retest.** The goal is twice the frame rate and fewer long gaps on low-spec machines across all six circuits. The live results still fall short.
 
 ## Next steps
 
@@ -17,6 +17,8 @@ Updated 2026-12-30 against `166051c`. **Start with the live race retest.** The g
 - **Upload batching.** Extra worker slices reduced page round trips but gave no consistent load-time win. Keep the current schedule unless a new trace identifies a bottleneck.
 
 ## Already on main
+
+- [Four marching columns](roman-procession.md#marching-columns) and [both Bellfort jousts](bellfort-joust.md) have chase checks for landscape and portrait. Retest the uphill column at 3,208 m, then Bellfort at 2,870 and 3,280 m. `CIRCUIT=vale npm run test:replay` checks both rail cameras. The two fields share one animated pair and skip animation outside the view.
 
 - The [Performance comparison](performance.md#performance-mode-across-six-circuits) measured 2.04–2.22× faster fixed views, including the change from 883 × 496 to 640 × 360. Live starts improved 1.22–1.69× on the software driver.
 - Slow solo starts can overlap lights 5 and 4 with preparation. A clean, stationary grid can be reused after shader warmup (`3d763bf`). The final 3, 2, 1 remain protected.

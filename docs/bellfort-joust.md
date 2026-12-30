@@ -1,22 +1,26 @@
 # At the lists in Bellfort Vale
 
-Look left as the orchard road bends right. Two pennants mark the ends of a strip of sand. The darker horse passes on the near side of the wooden divider. The riders lower their lances, strike the shields and gallop past one another. Watch the red rider's feet leave the stirrups.
+Look right as you turn out of the orchard. Two knights lower their lances on a strip of sand behind the roadside rope. The darker horse passes on the near side of the divider. Watch the red rider’s feet leave the stirrups. The knights ride again at the market, just before the Belfry fork.
 
-[![A yellow car approaches the tilt and the row of pickups at the bend](racing/field/joust-drive.webp)](racing/field/joust-drive.webp)
+| Orchard bend · 2,910 m | Market bend · 3,320 m |
+| --- | --- |
+| [![The knights meet on the right as a yellow car climbs past the orchard](racing/field/joust-drive.webp)](racing/field/joust-drive.webp) | [![The return joust beside the market turn and the approach to the raised Belfry route](racing/field/joust-return.webp)](racing/field/joust-return.webp) |
 
-The chase view above is at 2,917 m and 40 m/s. The two shots below use a camera at the spectator rail so you can see the split and the fall less than a second apart. The race camera stays with your car. Look for a puff of pale lance fibres against the judges’ dark canopy. Listen for the crack, the crowd and the landing. If a hoofbeat and the strike fall in the same frame, the strike takes priority.
+The two chase views show the car at **2,870 m** and **3,280 m**, travelling at 40 m/s. Both fields sit inside the right-hand exits of S-bends. The judges’ dark canopy makes the pale lance fibres easier to see. Listen for the crack, the crowd and the landing. If a hoofbeat and a strike fall in the same frame, the strike takes priority.
 
 ## Take a seat by the rail
 
-After the race choose **Replay** on the results screen. Tap **Trackside** or press **T** until you see **Lance strike**. Press **R** twice from normal speed to watch at 0.5×. The camera picks up the horses just before contact and follows the red rider to the ground. Switch drivers or drag the timeline to return to the road early.
+After the race choose **Replay** on the results screen. Tap **Trackside** or press **T** to choose **Lance strike** for the orchard or **Return tilt** for the market. Press **R** twice from normal speed to watch at 0.5×. The camera picks up the horses just before contact and follows the red rider to the ground. Switch drivers or drag the timeline to return to the road early.
 
 [![Lance strike highlighted on the replay timeline, with both shields and approaching riders in view](racing/field/rail-replay.webp)](racing/field/rail-replay.webp)
 
-At 800 × 450 the two helmets span about 256 pixels at impact from this camera. In two chase recordings at the same resolution they were only 19 to 23 pixels apart. The view changes on an explicit replay selection. You keep steering through the right turn in the race.
+[![Return tilt selected on the timeline at the market field, with the abbey in the background](racing/field/rail-return.webp)](racing/field/rail-return.webp)
+
+Only selecting a joust in replay moves the camera to the rail. During a race you keep steering through the turn in your normal view.
 
 ## Close-ups
 
-[Watch the strike and fall from the rail](racing/field/joust.mp4) (5 seconds, silent). The clip shows two seconds of the in-game animation at 40% speed. Follow the broken tips over the divider and the dust kicked up as the rider slides.
+[Watch the strike and fall from the rail](racing/field/joust.mp4) (5 seconds, silent). This earlier clip shows the choreography at 40% speed. The stills below show the current market field. Follow the broken tips over the divider and the dust kicked up as the rider slides.
 
 | The tips split against the shields | The bay carries on without its rider |
 | --- | --- |
@@ -24,9 +28,16 @@ At 800 × 450 the two helmets span about 256 pixels at impact from this camera. 
 
 ## How it follows your car
 
-Your approach starts a private, 2.87-second run to contact. At a steady 40 m/s the tips hit at 2,911.8 m in the wide chase view. On a phone held upright at 390 × 844 the hit comes at 2,892.4 m, so you can see the rider fall before the bend carries the tournament off screen.
+Each approach starts a private charge with a 2.87-second run to contact at steady speed. On an upright phone, the knights meet earlier so the fall stays in view as the car turns. At a steady 40 m/s the car reaches these positions when the lances strike.
 
-A faster driver gets an earlier start to the charge. The [cue clock](../client/course-cues.js) makes corrections on the approach, then the fall runs on race time. The [hoofbeats, impact and crowd](../client/joust-sound.js) follow that same clock. A rival driving by on another lap cannot trigger them for you. **Settings → Motion → Reduced** leaves the enclosure in place and skips the charge and its sounds.
+| Field | Landscape | Portrait at 390 × 844 |
+| --- | ---: | ---: |
+| Orchard | 2,864.8 m | 2,837.4 m |
+| Market | 3,274.8 m | 3,228.0 m |
+
+A faster driver gets an earlier start to the charge. The [cue clock](../client/course-cues.js) makes corrections on the approach, then the fall runs on race time. The [hoofbeats, impact and crowd](../client/joust-sound.js) follow that same clock. A rival driving by on another lap cannot trigger them for you. **Settings → Motion → Reduced** leaves both enclosures in place and skips the charges and their sounds.
+
+The [two fields](../client/tournaments.js) share [one animated pair](../client/joust.js). When you pass the first field or seek in replay, the horses, riders and splinters move together to the active field. Outside the camera’s view, the game skips their animation work. The market crowd follows its own event clock, so a boost into the abbey leaves the bells free to ring.
 
 ## What we studied
 
@@ -43,7 +54,9 @@ The horses use the [englandrpg pony, coats and skeleton](https://github.com/ckta
 With Chromium installed, run these from the repository root. Each station is in metres. The [approach test](../test/joust-approach.test.js) drives four styles with three seeds apiece and projects both helmets, both shields and the falling rider into the chase camera.
 
 ```sh
-TRACK=vale HD=1 SPEED=40 OUT=/tmp/bellfort-drive node scripts/spire-tour.mjs 2917
-TRACK=vale HD=1 SPEED=40 TILT_DETAIL=1 OUT=/tmp/bellfort-rail node scripts/spire-tour.mjs 2916 2935
-node --test test/joust*.test.js
+TRACK=vale HD=1 SPEED=40 OUT=/tmp/bellfort-drive node scripts/spire-tour.mjs 2870 3280
+TRACK=vale HD=1 SPEED=40 TILT_DETAIL=1 OUT=/tmp/bellfort-rail node scripts/spire-tour.mjs 2869 2890 3279 3300
+TRACK=vale PORTRAIT=1 SPEED=40 OUT=/tmp/bellfort-phone node scripts/spire-tour.mjs 2838 2867 3228 3257
+CIRCUIT=vale npm run test:replay
+node --test test/joust*.test.js test/vale-lists.test.js
 ```

@@ -12,7 +12,7 @@ Jump the pack above the coast, thread a six-wheeler through a canyon or drift th
 
 **The flypast waits for you.** Take the Spire bridge seven seconds behind a friend and you’ll still catch the planes crossing your bonnet. Your approach sets off the [trackside events](docs/course-action.md) and their stereo sound on your own device. Another driver can’t set them off for you or hear yours. Once the action starts, it keeps moving even if you brake. The debris is harmless. Choose **Settings → Motion → Reduced** for a quieter lap.
 
-**Catch the details in Replay.** On the results screen choose **Replay → Trackside** or press **T** to jump between the gold diamonds. Select **Lance strike** in Bellfort for a view from the rail as the two knights meet. Press **R** twice for half speed. [Watch the joust](docs/bellfort-joust.md) · [Find all twelve scenes](docs/course-action.md#find-a-scene-in-replay)
+**Catch the details in Replay.** On the results screen choose **Replay → Trackside** or press **T** to jump between the gold diamonds. Choose **Lance strike** or **Return tilt** in Bellfort to watch either joust from the rail. Press **R** twice for half speed. [Watch the joust](docs/bellfort-joust.md) · [Find all thirteen scenes](docs/course-action.md#find-a-scene-in-replay)
 
 ## Run locally
 
@@ -102,10 +102,10 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 | Spire Pass | Via Imperia |
 | :--- | :--- |
 | [![Monarch butterflies catch shafts of sunlight over the redwood trail](docs/racing/field/spire-grove.webp)](docs/racing/field/spire-grove.webp) | [![Water arches between the bronze dolphins on Via Imperia’s aqueduct](docs/racing/field/imperial-fountain.webp)](docs/racing/field/imperial-fountain.webp) |
-| Gravel rattles under the tyres. Look for roots and flared trunks at the verge, and patches of sunlight across the ruts in Fir Hollow. Beyond the redwoods, three aircraft cross the bridge. | Look left for the [legionaries](docs/people.md) and [spectators](docs/gallery-crowd.md) at the Circus. Three bronze dolphins send water over the aqueduct in sequence. Look for starlings over the temple and rose petals on the home straight. |
+| Gravel rattles under the tyres. Look for roots and flared trunks at the verge, and patches of sunlight across the ruts in Fir Hollow. Beyond the redwoods, three aircraft cross the bridge. | Watch for [marching legionaries](docs/roman-procession.md) on the inside of four bends. Look for the [spectators](docs/gallery-crowd.md) at the Circus, bronze dolphins on the aqueduct and rose petals on the home straight. |
 | **Bellfort Vale** | **Nami Crossing** |
 | [![Doves fly under the stained glass and vaulted roof of the abbey](docs/racing/field/abbey-flight.webp)](docs/racing/field/abbey-flight.webp) | [![Two fireworks open above the wet road and illuminated bridge at Nami](docs/racing/field/nami-shells.webp)](docs/racing/field/nami-shells.webp) |
-| Pass the trebuchets as [the castle walls fall](docs/racing/field/siege.mp4). Around 2.9 km, [two mounted knights lower their lances](docs/bellfort-joust.md) on the left. Listen for splintering timber before the bells and doves at the abbey. | Follow the fireworks from the starting bridge to the harbour. Seven bursts fire from three banks along the next span. Ease off and the far racks wait for you. At the steelworks, sparks skip across wet pavement. |
+| Pass the trebuchets as [the castle walls fall](docs/racing/field/siege.mp4). Look right for [two jousts](docs/bellfort-joust.md) at the orchard and market bends, around 2.9 and 3.3 km. The abbey bells and doves follow. | Follow the fireworks from the starting bridge to the harbour. Seven bursts fire from three banks along the next span. Ease off and the far racks wait for you. At the steelworks, sparks skip across wet pavement. |
 | **Costa Lido** | **Caldera Run** |
 | [![A yellow flying boat drops two streams of water over the bay, just above the car](docs/racing/field/lido-marea.webp)](docs/racing/field/lido-marea.webp) | [![Lava erupts beside the level steel arch at the rim during a boost](docs/racing/field/caldera-rim.webp)](docs/racing/field/caldera-rim.webp) |
 | Take the jump at Marina Cut as [Marea 7](docs/lido.md#marea-7-over-the-marina-cut) lifts off the bay. Watch for the water pouring out of the hull and listen for the propellers crossing overhead. | Follow the first rumble toward the [red arch](docs/caldera.md#crossing-the-rim). Six vents erupt in two waves on the right. The second follows you around the bend. |
@@ -121,9 +121,11 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 | **Costa Lido** | **Caldera Run** |
 | [![Paving at the turn above Marina Cut](docs/racing/field/lido-terrace.webp)](docs/lido.md) | [![Cracked salt under the wheels on the climb out of the flats](docs/racing/field/caldera-salt.webp)](docs/caldera.md) |
 
-[![Two lances break above the divider at Bellfort's tournament, seen from the spectator rail](docs/racing/field/joust-strike.webp)](docs/racing/field/joust.mp4)
+| Via Imperia · Inside the bend | Bellfort Vale · Return tilt |
+| --- | --- |
+| [![Two files of legionaries approach beneath crimson standards](docs/racing/field/rome-march.webp)](docs/roman-procession.md) | [![Lances splinter above the divider in front of the abbey](docs/racing/field/joust-strike.webp)](docs/bellfort-joust.md) |
 
-[Watch the strike in slow motion](docs/racing/field/joust.mp4) (5 s, silent) or [see the charge from the car](docs/bellfort-joust.md). Your approach sets the timing. Even in a full room, the horses, the crack of the lances and the cheers wait for you.
+[Watch the strike in slow motion](docs/racing/field/joust.mp4) (5 s, silent) or [see both charges from the car](docs/bellfort-joust.md). Your approach sets the timing. Even in a full room, the horses, the crack of the lances and the cheers wait for you.
 
 [![Bellfort Vale, inside the gatehouse](public/circuits/vale.webp)](docs/bellfort.md)
 

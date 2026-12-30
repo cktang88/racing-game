@@ -14,7 +14,7 @@ In an earlier build, ten scripted races with all five cars averaged 3m 17s. See 
 
 [![The two knights race past the centre of the tilt](racing/field/joust-strike.webp)](bellfort-joust.md)
 
-At 2.9 km look left for the tournament. [See the lance strike, the fall and the photo references](bellfort-joust.md). The horses and riders stay behind the fence.
+Look right at the orchard bend, around 2.9 km. The knights charge again at the market bend near 3.3 km, before the Belfry fork. [See both jousts and the photo references](bellfort-joust.md). Each charge follows your car.
 
 ## The streets by the abbey
 

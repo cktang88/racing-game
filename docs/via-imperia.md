@@ -2,6 +2,8 @@
 
 See the [Roman architecture and planting study](racing/tour/delta-sources.md) for photographs used to check shapes and scale. The race is fictional. Buildings, dates, distances and the landscape combine features from different parts of Italy.
 
+Look for [marching columns](roman-procession.md#marching-columns) on the inside of the bends. The first two are on the right at 872 and 2,774 m. The next two are on the left at 3,230 and 5,810 m.
+
 | Study | Visible interpretation |
 | --- | --- |
 | [Roman aqueducts](https://en.wikipedia.org/wiki/Roman_aqueduct) | The double arcade carries the road past the Circus. The central bay widens for the crossing below. Each barrel has a curved soffit and pale voussoirs against a deeper brick spandrel. |

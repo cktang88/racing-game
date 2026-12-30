@@ -2,6 +2,14 @@
 
 Watch the two lines of soldiers at the Circus entrance. The spears come upright in a ripple. The guards lift the shields off the step, keeping one hand over the curved rim. Farther up the road the senators turn towards the car. Some keep one arm low while others raise a hand in greeting. **Settings → Motion → Reduced** holds the ranks still.
 
+## Marching columns
+
+Two crimson standards rise above 16 legionaries in two staggered files. The men march towards you on the inside of the turn. Look right at **872 m** and **2,774 m**, then left at **3,230 m** and **5,810 m**. The Circus guard still holds its ground.
+
+[![Legionaries carrying two gold sun standards on the rising left bend at 3,208 m](racing/field/rome-march.webp)](racing/field/rome-march.webp)
+
+The [march](../client/procession-march.js) follows the distance your car has travelled. A planted sandal stays on the same paving stone as the knee bends, even on a hill. Rewinding returns the column to the same stride. Reduced motion keeps the soldiers in place.
+
 ## From the car
 
 The first four rows show the 640 × 360 chase view at **51, 52, 76 and 92 m**, enlarged 2×. The earlier build is on the left throughout. At 52 m a lone soldier used to appear on the empty step, already 17 pixels tall. At 76 m the old compact build drew five people. All 22 heads now project into the chase view at both levels of detail. At 92 m the count rises from six to 18.
@@ -54,12 +62,14 @@ The costumes combine details from several periods. The reference photographs sho
 
 Both tiers keep the same people on each step. The compact meshes preserve the shoulder, wrist, shield rim and helmet positions with fewer triangles. Software rendering also skips people outside the camera’s field of view and omits dynamic shadows. Stationary sandals and step blocks reuse their transforms between changes to the visible group.
 
-A half-metre sweep of Via counted active procession meshes before camera culling and extra shadow passes. The peaks for draws and triangles can occur at different stations.
+A half-metre sweep of Via counted active procession meshes before camera culling and extra shadow passes. The comparison below predates the four marching columns. The peaks for draws and triangles can occur at different stations.
 
 | Detail | Peak draws before → after | Peak triangles before → after | Mean triangles per frame before → after |
 | --- | ---: | ---: | ---: |
 | Compact | 17 → 20 | 42,781 → 35,025 | 1,034 → 2,046 |
 | Full | 23 → 25 | 115,407 → 115,232 | 4,681 → 4,176 |
+
+With all four columns, a second sweep at 12,219 positions found the same peaks. The mean rose to 4,154 triangles in compact and 8,773 in full detail because more of the lap now has a procession. The [chase test](../test/procession.test.js) checks that all 16 helmets are in frame at 44 and 24 m on the 640 × 360 approach. At 390 × 844, at least 14 are visible at 44 m and eight at 30 m. Each compact formation stays within 14 draws and 28,000 triangles.
 
 Keeping the distant people visible costs more on the approach. In the 640 × 360 chase at 76 m, the whole frame went from 237,461 to 246,148 submitted triangles. At 92 m the count fell from 246,807 to 236,144. These are SwiftShader submissions. They do not predict phone frame rates.
 
@@ -68,6 +78,8 @@ Keeping the distant people visible costs more on the approach. In the 640 × 360
 The left column used the procession from `f5c39f3`. To repeat the current pass, use Chromium at the default 40 m/s. The inspection option saves lossless PNG frames. Stations without an inspection lens use the chase camera.
 
 ```sh
+TRACK=delta HD=1 OUT=/tmp/via-march node scripts/spire-tour.mjs 855 2754 3208 3214 5791
+TRACK=delta PORTRAIT=1 OUT=/tmp/via-upright node scripts/spire-tour.mjs 828 2730 3186 3200 5766
 TRACK=delta ROME_DETAIL=1 PHONE=1 OUT=/tmp/via-phone node scripts/spire-tour.mjs 51 52 76 92 87 106 124 139 4075 4093 6058
 TRACK=delta ROME_DETAIL=1 HD=1 OUT=/tmp/via-desktop node scripts/spire-tour.mjs 51 76 92 87 106 124 131 135 139 4075 4093 6058
 node --test test/{procession,roman-civic,roman-hands,course-action,faces,instance-uploads}.test.js

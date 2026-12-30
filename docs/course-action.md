@@ -29,7 +29,7 @@ The [current chase gallery](../README.md#a-lap-in-pictures) includes highlights 
 | --- | --- |
 | [Spire, 488 m](racing/field/spire-grove.webp) and [2,042 m](racing/field/spire-flight.webp) | Monarchs rise through sunbeams on the redwood trail. Three aircraft cross at the high bridge. Their engines pan with the planes. |
 | [Via, 2,226 m](racing/field/imperial-fountain.webp) | Alternating spouts throw water into bowls on the opposite parapet. Sunlight catches a narrow rainbow in the spray from certain angles. |
-| [Bellfort, 2,912 m](bellfort-joust.md) | Lances split above the timber divider. The bay passes the judges with an empty saddle. |
+| [Bellfort, 2,865 and 3,275 m](bellfort-joust.md) | Lances split above the timber divider. The bay passes the judges with an empty saddle. |
 | [Bellfort, 3,556 m](racing/field/abbey-flight.webp) | Wind carries chaff from the mill earlier in the lap. At the abbey, watch the three clappers swing as the doves lift. |
 | [Nami, 93 m](racing/field/nami-shells.webp) | Two shells bloom on the opening straight. Listen for seven separate reports on the later bridge. |
 | [Lido, 651 m](racing/field/lido-crest.webp) | The crest curls, throws spray over the wall and drains in streams. There’s a second break on the return leg. |
@@ -41,12 +41,12 @@ The [current chase gallery](../README.md#a-lap-in-pictures) includes highlights 
 
 After the race, select your car in **Replay**. Tap **Trackside** or press **T** to skip to the approach before the next gold diamond. A diamond records the moment the effect reached you. Changing speed or taking a shortcut can change the time. The ordinary highlights still include passes and impacts at the same corner.
 
-| Circuit | First diamond | Second diamond |
+| Circuit | First diamond | Later diamonds |
 | --- | --- | --- |
 | Costa Lido | Breaking wave | Marea 7 takeoff |
 | Caldera Run | Steam release | Rim eruption |
 | Spire Pass | Monarch flight | Bridge flypast |
-| Bellfort Vale | Wall breach | [Lance strike](bellfort-joust.md) |
+| Bellfort Vale | Wall breach | [Lance strike · Return tilt](bellfort-joust.md) |
 | Via Imperia | Aqueduct fountains | Starling flock |
 | Nami Crossing | Harbour fireworks | Bridge salute |
 
