@@ -1,3 +1,4 @@
+import { finishSamples, sampleBlock } from './audio-samples.js'
 import { TUNE } from '../shared/tuning.js'
 import { asset } from './assets.js'
 // A single decoded stereo buffer. Every cut includes a short decay and
@@ -190,17 +191,23 @@ function release(detail, t, played) {
 // Some field recordings arrive strongly biased toward one microphone.
 // Pull just those cuts inward once, before any voices share the buffer.
 // The mid channel (and therefore a mono fold-down) stays untouched.
-function centre(decoded) {
+function narrow(left, right, start, end, width) {
+  for (let i = start; i < end; i++) {
+    const cross = (left[i] - right[i]) * 0.5 * (1 - width)
+    left[i] -= cross
+    right[i] += cross
+  }
+}
+function* centre(decoded) {
   if (decoded.numberOfChannels !== 2) return
   const left = decoded.getChannelData(0)
   const right = decoded.getChannelData(1)
   for (const [name, width] of Object.entries({ catch: 0.22, reverse: 0.22, arc: 0.35, combustion: 0.55 })) {
     const [start, length] = samples[name]
     const end = Math.min(left.length, Math.round((start + length) * decoded.sampleRate))
-    for (let i = Math.round(start * decoded.sampleRate); i < end; i++) {
-      const cross = (left[i] - right[i]) * 0.5 * (1 - width)
-      left[i] -= cross
-      right[i] += cross
+    for (let block = Math.round(start * decoded.sampleRate); block < end; block += sampleBlock) {
+      narrow(left, right, block, Math.min(end, block + sampleBlock), width)
+      yield
     }
   }
 }
@@ -215,8 +222,8 @@ export function cueBank(ctx, master, load = () => fetch(asset('/Paddock.mp3'))) 
   const ready = load()
     .then(r => r.arrayBuffer())
     .then(raw => ctx.decodeAudioData(raw))
-    .then(decoded => {
-      centre(decoded)
+    .then(async decoded => {
+      await finishSamples(centre(decoded))
       buffer = decoded
     })
     .catch(() => {})

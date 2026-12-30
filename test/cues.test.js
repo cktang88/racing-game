@@ -228,3 +228,37 @@ test('off-centre cuts survive one missing speaker without changing the mono mix 
     }
   }
 })
+
+test('menu input can interrupt processing without acquiring partially mixed audio', async t => {
+  const ctx = context()
+  const sampleRate = 48000
+  const channels = [new Float32Array(sampleRate * 8), new Float32Array(sampleRate * 8).fill(1)]
+  ctx.decodeAudioData = () => ({ numberOfChannels: 2, sampleRate, getChannelData: i => channels[i] })
+  let elapsed = 0
+  t.mock.method(performance, 'now', () => (elapsed += 7))
+  const old = globalThis.scheduler
+  const start = Promise.withResolvers()
+  const resume = Promise.withResolvers()
+  globalThis.scheduler = {
+    yield() {
+      start.resolve()
+      return resume.promise
+    }
+  }
+  t.after(() => {
+    if (old) globalThis.scheduler = old
+    else delete globalThis.scheduler
+  })
+  const bank = cueBank(ctx, {}, load)
+  await start.promise
+  assert.equal(bank.trigger('click'), 'synth')
+  assert.equal(ctx.sources.length, 0)
+  assert.ok(channels[0][Math.round(4.2 * sampleRate)] > 0)
+  assert.equal(channels[0][Math.round(5.1 * sampleRate)], 0)
+  resume.resolve()
+  await bank.ready
+  assert.ok(channels[0][Math.round(5.1 * sampleRate)] > 0)
+  ctx.currentTime = 0.1
+  assert.equal(bank.trigger('click'), 'layered')
+  assert.equal(ctx.sources.length, 1)
+})

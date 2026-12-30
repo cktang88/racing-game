@@ -1,9 +1,24 @@
+import { finishSamples, sampleBlock } from './audio-samples.js'
 import { finishBuild } from './build-steps.js'
 import { asset } from './assets.js'
 // The motor asset has a narrow 399 Hz whine. Cut that resonance once in
 // the decoded waveform, before the gearbox transposes it. Keep the stereo
 // image by equalising the channels independently.
-function prepareLoop(buffer) {
+function filterBlock(data, start, end, filter) {
+  const { b0, b1, b2, a2 } = filter
+  let { z1, z2 } = filter
+  for (let i = start; i < end; i++) {
+    const x = data[i],
+      y = b0 * x + z1
+    z1 = b1 * (x - y) + z2
+    z2 = b2 * x - a2 * y
+    data[i] = y
+  }
+  filter.z1 = z1
+  filter.z2 = z2
+}
+
+function* prepareLoop(buffer) {
   const frames = Math.min(Math.round(buffer.sampleRate * 0.0595), Math.floor(buffer.length / 2))
   const tail = buffer.length - frames
   const f = (2 * Math.PI * 399) / buffer.sampleRate
@@ -16,14 +31,10 @@ function prepareLoop(buffer) {
     a2 = (1 - alpha / a) * scale
   for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
     const data = buffer.getChannelData(channel)
-    let z1 = 0,
-      z2 = 0
-    for (let i = 0; i < data.length; i++) {
-      const x = data[i],
-        y = b0 * x + z1
-      z1 = b1 * (x - y) + z2
-      z2 = b2 * x - a2 * y
-      data[i] = y
+    const filter = { b0, b1, b2, a2, z1: 0, z2: 0 }
+    for (let start = 0; start < data.length; start += sampleBlock) {
+      filterBlock(data, start, Math.min(start + sampleBlock, data.length), filter)
+      yield
     }
     // 59.5 ms aligns the exhaust pulses at 44.1 and 48 kHz.
     if (frames >= 2)
@@ -175,8 +186,8 @@ export function engineVoice(ctx, mix, layers, bank) {
   fetch(asset('/motor.mp3'))
     .then(response => response.arrayBuffer())
     .then(bytes => ctx.decodeAudioData(bytes))
-    .then(buffer => {
-      const start = prepareLoop(buffer)
+    .then(async buffer => {
+      const start = await finishSamples(prepareLoop(buffer))
       recording = ctx.createBufferSource()
       recording.buffer = buffer
       recording.playbackRate.value = rate
