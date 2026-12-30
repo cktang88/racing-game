@@ -89,7 +89,9 @@ Each [pickup row](pickup-review.md) offers three choices. There are eight rows p
 
 The server sends your official time at the flag. You can leave the room after your finish without losing it. If a substitute has to drive your car during the race, the room keeps your position and the result reads **AI relay**. That heat cannot change your personal records. A connection drop during the countdown or after the line has no effect on a clean record.
 
-**Amber lights** mark a moving gate. Keep right through Nami’s underpass. On Via Imperia, stay left approaching the high crossing and right at the second wagon. On Bellfort Vale, stay left at the farm wagon and right at the market wagon. If you hit a moving barrier it breaks, costs you speed and leaves a nine-second opening behind you.
+**Read the road.** The [illustrated guide](roadside.md) shows each circuit’s turn boards, shortcut arrows and obstacles. Teal arrows give speed. Gold arrows mark a ramp. On the unmarked stretches the verge and wheel tracks show where the road bends.
+
+**Watch for moving gates.** Follow the amber lights and keep right through Nami’s underpass. Red and gold diamonds show the path of a wagon on the older streets. On Via Imperia, stay left approaching the high crossing and right at the second wagon. On Bellfort Vale, stay left at the farm wagon and right at the market wagon. If you hit a moving barrier it breaks, costs you speed and leaves a nine-second opening behind you.
 
 **Finish the round** — A sprint finishes after one lap. In a full race, complete four laps on Lido, Caldera or Nami, three on Spire Pass or Bellfort Vale, or two on Via Imperia. The countdown appears with 30 seconds to go. The race closes at six minutes. Unfinished drivers score zero championship points for the round.
 

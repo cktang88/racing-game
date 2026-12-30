@@ -1,0 +1,35 @@
+# Reading the road
+
+Look for the **shape of the arrow** first. Painted boards at the outside of a bend point back into the turn. At a fork the large board names the shortcut, shows the side to take and tells you how many metres it saves. The two small boards count down **60 m** and **30 m** to the bend. They use the same numbers everywhere so you can carry a braking point from one circuit to the next.
+
+| Turn and shortcut boards | Things to avoid |
+| :---: | :---: |
+| [![Examples from Via Imperia, Bellfort Vale, Costa Lido, Spire Pass and Caldera Run](racing/field/waymarks.webp)](racing/field/waymarks.webp) | [![Bound straw, amphorae, casks, woven baskets and timber hurdles](racing/field/cargo.webp)](racing/field/cargo.webp) |
+
+**Teal arrows give speed. Gold arrows launch the car.** At the Roman gates look for the pattern in the mosaic. In the woods and on the coast it runs across the boards. Ramps have arrowheads on both sides so you can still line up when another car blocks your view of the deck.
+
+## Six circuits
+
+| Circuit | Under the tyres | At the edge |
+| --- | --- | --- |
+| [Via Imperia](via-imperia.md) | Packed sand in the circus, dark stone on the main streets and paler paving in the forums | Raised footways, travertine blocks, red and gold panels, timber at the circus |
+| [Bellfort Vale](bellfort.md) | Cobbles, packed farm tracks and timber crossings | Oak posts through the fields, masonry around the keep and shield-shaped turn boards |
+| [Spire Pass](spire-detail.md) | Gravel and earth among the roots, shale on the ridges and boards on the bridge | Split timber, broken rock and deep green markers |
+| [Caldera Run](caldera.md) | Red cinders, hardpan and cracked salt beds. The mine and trestles have metal decks | Volcanic rock and rough timber, with work lamps inside Red Vein Mine |
+| [Costa Lido](lido.md) | Damp sand between 714 and 858 m, stone on the headlands, timber ramps on the coast | Rope at the cove, low limestone on the promenade and blue-green markers |
+| [Nami Crossing](nami.md) | Wet city streets, brick and steel through the docks | Reflective rails, illuminated signs and the port’s amber gate lights |
+
+On Lido the three coastal sections run from **134–1,032 m**, **1,210–2,260 m** and **2,418–2,660 m**. The first includes the market and beach. The second starts exactly where Marina Cut rejoins, just before the flying boat. The last runs past the second storm wall. The city grid, Marina Cut and the town quay keep their urban race equipment.
+
+The surfaces change how the car looks and sounds. Look for paired tyre grooves in the sand, clods in mud, stone chips on shale and dark skid marks on paving. Use the **Slowing** cue on the speedometer to tell when a patch is costing speed. The changes to the edges preserve the racing line, track width and shortcut timing.
+
+## Photo studies
+
+- **Roman road and gate.** The [Appian Way at Minturnae](https://commons.wikimedia.org/wiki/File:Minturno_Via-Appia.jpg) shows the low, broad footway. Compare the [arch at Orange](https://commons.wikimedia.org/wiki/File:Triumphal_Arch_of_Orange%2C_built_during_the_reign_of_Augustus_on_the_Via_Agrippa_to_Lyon%2C_Arausio_%2814827022832%29.jpg), the [Petronell vexillum](https://commons.wikimedia.org/wiki/File:Museum_Petronell_-_Vexillum_Ala_I.jpg) and the [House of the Faun threshold](https://commons.wikimedia.org/wiki/File:HAVE_-_House_in_Pompeii.jpg) for the stone surround, hanging cloth and inset lettering.
+- **Market and tournament.** The [bracing at Weobley](https://commons.wikimedia.org/wiki/File:Cruck_Building%2C_Weobley%2C_Herefordshire_-_geograph.org.uk_-_12580.jpg) and the [standards in Froissart’s Crécy illustration](https://commons.wikimedia.org/wiki/File:Battle_of_crecy_froissart.jpg) informed the timber gatehouse and hanging colours. See the separate [joust study](bellfort-joust.md) for the horses, impact and fall.
+- **Trail and shoreline.** A [split rail fence](https://commons.wikimedia.org/wiki/File:Split_rail_fencing.jpg), [square lashing](https://commons.wikimedia.org/wiki/File:Square_lashing_with_piece_of_wood.JPG) and [wood mat road](https://commons.wikimedia.org/wiki/File:Wood_mat_road.JPG) show how the beams bear on posts, rope crosses the grain and boards span a soft patch. The [shoreline studies](lido-refs.md) cover the coast.
+- **Mine.** The [Maggie Mine](https://commons.wikimedia.org/wiki/File:Entrance_to_the_Maggie_Silver_Mine_in_Calico%2C_California.jpg) and [Old Hundred](https://commons.wikimedia.org/wiki/File:OldHundred3.jpg) informed the timber entrance and painted name boards. The [fieldwork notes](caldera-fieldwork.md) cover the volcanic landscape.
+
+The distances, arrow colours and countdown pennants are racing aids. The photographs and paintings guide material and construction details. The game uses its own geometry and lettering.
+
+[Driver’s guide](driving.md) · [What happens on each approach](course-action.md) · [Road tests](../test/road-setting.test.js)

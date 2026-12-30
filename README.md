@@ -60,7 +60,7 @@ On a [touchscreen](docs/mobile-controls.md), follow **Drag to steer** as the lig
 
 **Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% stored boost when manual boost is available.
 
-**Tight turns.** Watch for the 60 m and 30 m boards. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
+**Tight turns.** Look for the [60 m and 30 m boards](docs/roadside.md), painted on timber or shield-shaped panels along the older roads. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
 **Going wide.** [Rough shoulders](docs/shoulders.md) open up around bends. Mudlark keeps grip and earns boost on a clean exit. If you scrape along a barrier, follow **Steer left** or **Steer right** to pull clear and regain speed.
 
@@ -72,7 +72,7 @@ On a [touchscreen](docs/mobile-controls.md), follow **Drag to steer** as the lig
 
 Open the [circuit picker](docs/driving.md#choose-a-circuit) from the home screen or **Single player** to compare lap distances, ramps, shortcuts and your best times.
 
-[See all six tracks in action](docs/course-action.md) · [Roman procession close-ups](docs/roman-procession.md) · [Sun shadows on the road](docs/performance.md#car-shadows-at-reduced-resolution)
+[Read the turn boards and spot the shortcuts](docs/roadside.md) · [See all six tracks in action](docs/course-action.md) · [Roman procession close-ups](docs/roman-procession.md) · [Sun shadows on the road](docs/performance.md#car-shadows-at-reduced-resolution)
 
 [Compare scenery close-ups and photo studies](docs/close-ups.md) · [Chase camera gallery](docs/chase-review.md) · [Via Imperia balance retest](docs/delta-balance.md)
 
