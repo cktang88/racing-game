@@ -61,6 +61,11 @@ try {
       assert.equal(await meter.isVisible(), true)
       assert.equal(await page.evaluate(() => document.body.dataset.renderer), undefined)
       await page.waitForFunction(() => /s elapsed/.test(document.querySelector('#load-meter small').textContent))
+      // While the worker is still blocked, open Settings from the race.
+      // The grid must finish underneath the panel without starting the race.
+      await tap('exit')
+      await page.locator('#modal[open][data-screen=pause] [data-act=settings]').tap()
+      await page.locator('#modal[open][data-screen=settings]').waitFor()
       await page.evaluate(() => {
         const stage = document.querySelector('#load-meter span')
         window.gridPhases = []
@@ -84,12 +89,23 @@ try {
       }
     }
     assert.equal(await meter.isHidden(), true)
+    if (!failWorker) {
+      assert.equal(await page.locator('#modal[open][data-screen=settings]').isVisible(), true)
+      const clock = page.locator('[data-part=time]')
+      const start = await clock.textContent()
+      await page.locator('#modal [data-act=close]').last().tap()
+      const pause = page.locator('#modal[open][data-screen=pause]')
+      await pause.waitFor()
+      assert.equal(await clock.textContent(), start)
+      await pause.locator('.action[data-act=close]').tap()
+      await page.waitForFunction(t => document.querySelector('[data-part=time]').textContent !== t, start)
+    }
     assert.equal(await page.locator('#loading').isHidden(), true)
     assert.deepEqual(errors, [])
     console.log(
       failWorker
         ? 'Garage survived worker failure and a replacement canvas'
-        : 'Selected car, started race and toggled sound before renderer download'
+        : 'Selected car and toggled sound before download, finished grid behind Settings and resumed'
     )
     await page.close()
   }

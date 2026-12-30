@@ -1225,7 +1225,9 @@ function advance(now, dt) {
     audio.update(roll.driver, roll.view, now)
     return
   }
-  if (solo?.paused) return
+  // Pause holds the drivers and local effects. Keep preparing the grid
+  // while the player has Settings, Help or the pause menu open.
+  if (solo?.paused && !awaitingGrid) return
   let ticks = -180
   if (awaitingGrid) {
     if (sentReady) {
@@ -1255,8 +1257,13 @@ function advance(now, dt) {
         awaitingGrid = false
         lastStep = performance.now()
         localTimer = setInterval(advanceSolo, 1000 / 60)
-        countdown = solo.training ? 0 : 3
-        if (countdown) audio.play('countdown')
+        // A paused start keeps the initial count of four. The normal
+        // 4 → 3 edge plays the first sound only after Resume.
+        if (solo.training) countdown = 0
+        else if (!solo.paused) {
+          countdown = 3
+          audio.play('countdown')
+        }
       } else sentReady = send('ready', { race: race.id })
     }
     return
