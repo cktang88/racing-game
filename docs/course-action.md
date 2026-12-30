@@ -33,7 +33,9 @@ After the race, select your car in **Replay**. Tap **Trackside** or press **T** 
 | Via Imperia | Aqueduct fountains | Starling flock |
 | Nami Crossing | Harbour fireworks | Bridge salute |
 
-Only your own camera has these shortcuts. They disappear when you switch drivers. [Replay controls](driving.md#watch-the-pass)
+When you select a scene, the picture and sound follow the time recorded on your lap. Braking to a stop after the action starts or rotating your phone during playback keeps the moment in sync. Ordinary playback leaves the scripted sound off. Dragging the timeline or changing drivers ends the selection. Other cars have no trackside shortcuts in your replay.
+
+[Replay controls](driving.md#watch-the-pass)
 
 ## Earlier camera studies
 
