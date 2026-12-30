@@ -84,7 +84,18 @@ test('Via Imperia keeps the race line, shortcuts and landmark sightlines clear',
       assert.equal(ray.intersectObjects(nearby, false).length, 0, cut.name + ' obscured at ' + distance)
     }
   }
-  const tiber = group.children.find(m => m.name.includes('stream'))
+  const channel = group.children.filter(m => m.name.includes('stream'))
+  const tiber = channel[0]
+  const waterFaces = channel.reduce((sum, m) => sum + m.geometry.index.count / 3, 0)
+  assert.ok(waterFaces < 2500)
+  for (const [x, z, width] of [[118, -513, 36], [247, -286, 40], [463, -214, 39], [629, -271, 43]]) {
+    for (const side of [-1, 0, 1]) {
+      ray.set(origin.set(x, 2, z + side * width), down)
+      ray.far = 3
+      const water = ray.intersectObjects(channel, false)[0]
+      assert.ok(water && Math.abs(water.point.y - 0.24) < 0.001, 'river reaches both banks at ' + x)
+    }
+  }
   update(3, 1 / 60, null)
   assert.ok(tiber.material.normalMap.offset.x > 0)
 

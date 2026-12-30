@@ -28,7 +28,8 @@ const river = x => {
   const arm = bend < -30 ? 0 : bend > 30 ? bend : (bend + 30) ** 2 / 120
   return -243 + 29 * sin(x * 0.017) - arm * 2.3
 }
-const bank = (x, z) => abs(z - river(x)) - 39 - 4 * cos(x * 0.031)
+const halfChannel = x => 39 + 4 * cos(x * 0.031)
+const bank = (x, z) => abs(z - river(x)) - halfChannel(x)
 const podium = (x, z) => hypot((x + 518) / 120, (z + 134) / 130)
 const circus = (x, z) => x > -54 && x < 78 && z < 61 && z > -315
 const temple = (x, z) => hypot(x - 299, z - 126)
@@ -1205,8 +1206,12 @@ function* tiber(b, materials) {
     for (let x = 0; x < side; x++) {
       const u = (x * 2 * PI) / side
       const i = 4 * (x + y * side)
-      normals[i] = 128 + 5 * sin(u * 11 - v * 19) + 4 * cos(u * 3 + sin(v * 4))
-      normals[i + 1] = 128 + 11 * cos(v * 9 + 2 * sin(u * 4 - v)) + 6 * cos(u * 16 - v * 27)
+      // Bend the short ripples around slower eddies. Integer phases
+      // close the normal tile in both directions as it drifts.
+      const eddy = 1.8 * sin(u * 2 + 3 * v) + 1.1 * sin(v * 4 - u)
+      const curl = sin(13 * u - 21 * v + 2 * eddy)
+      normals[i] = 128 + 5 * curl + 4 * cos(5 * u + eddy) + 3 * sin(33 * u + 17 * v)
+      normals[i + 1] = 128 + 9 * cos(10 * v + 1.4 * eddy) - 6 * curl + 4 * sin(11 * u + 28 * v - eddy)
       normals[i + 2] = normals[i + 3] = 255
     }
   }
@@ -1216,19 +1221,28 @@ function* tiber(b, materials) {
   map.minFilter = T.LinearMipmapLinearFilter
   map.magFilter = T.LinearFilter
   materials.stream = new T.MeshStandardMaterial({
-    color: 0x397875,
+    color: 0x4f694f,
+    vertexColors: true,
     normalMap: map,
-    roughness: 0.19,
-    metalness: 0.21,
-    envMapIntensity: 1.68
+    roughness: 0.24,
+    metalness: 0.04,
+    envMapIntensity: 1.12
   })
-  for (let x = -180; x < 1110; x += 72) {
-    const rows = [[], []]
+  // In the shelter of the bank the river picks up less sky. Carry the
+  // last strip under the soil, even on the outside of the tight turn.
+  const lanes = [1.5, 1, 0.7, 0, -0.7, -1, -1.5]
+  for (let x = -216; x < 1200; x += 72) {
+    const rows = lanes.map(() => [])
     for (let dx = 0; dx <= 72; dx += 8) {
       const u = x + dx
-      for (let j = 0; j <= 1; j++) {
-        const z = river(u) + (j ? -64 : 64)
-        rows[j].push([u, waterline, z, u / 16, z / 11, 1])
+      const center = river(u)
+      const half = halfChannel(u)
+      for (let j = 0; j < lanes.length; j++) {
+        const lane = lanes[j]
+        const z = center + half * lane
+        const current = sin(z * 0.052 + u * 0.034)
+        const light = 0.97 + current * 0.05 - 0.58 * clamp((abs(lane) - 0.62) / 0.38)
+        rows[j].push([u, waterline, z, u / 23 + 0.19 * current, z / 17 + 0.23 * sin(u * 0.037), light])
       }
     }
     b.sheet(rows, 0xffffff, 'stream', far)
