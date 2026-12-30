@@ -1,3 +1,5 @@
+import { districtSetting } from './road-setting.js'
+import { bankStone } from './old-roads.js'
 import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
 import * as T from 'three'
@@ -98,7 +100,10 @@ export function buildDeck(track, strip, light, loader) {
 }
 
 export function* buildDeckSteps(track, strip, light, loader, timber = trailTimber(track, loader, light), fans) {
-  const skirt = yield* foundation(track, loader, light)
+  const skirt =
+    track.id === 'delta'
+      ? bankStone(loader, light, 'lido/ashlar', 'Travertine abutment', 0xb4a28a, 0.245)
+      : yield* foundation(track, loader, light)
   yield
   const barriers = crashRail(track, loader, light)
   yield
@@ -170,7 +175,7 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
         if (!taper || mat === skirt) return mesh(mat, x(a), x(b), h1, h2, size, step, false, panel)
         medianBand(strip, section, mat, a, b, h1, h2, size, part, panel, profile.wall)
       }
-      if (taper) {
+      if (taper && !districtSetting(track.id, section.id)) {
         const inset = route ? -0.34 : -0.57
         mesh(line, x(inset - 0.18), x(inset - 0.065), 0.023, 0.023, 5.66, 0.89)
       }

@@ -1,3 +1,5 @@
+import { districtSetting } from './road-setting.js'
+import { oldRoad, laidStone, splitFence } from './old-roads.js'
 import { courseKit } from './course-kit.js'
 // The same profiles drive the road ribbons and the supports. Local x grows
 // toward the verge. Wall heights are measured from the road deck in metres.
@@ -35,12 +37,6 @@ const profiles = {
   ]
 }
 
-const heritage = [
-  { ...grid, wall: 0.68, coping: true, colour: 0xb99167, lens: 0xe5bd80, leg: 0.38 },
-  profiles.lido[1],
-  { ...profiles.lido[2], colour: 0x674734, lens: 0xb99053, leg: 0.22 },
-  { ...profiles.lido[3], wall: 0.81, coping: true, colour: 0x937458, lens: 0xd4a85a, pitch: 5 }
-]
 const historic = id => id === 'vale' || id === 'delta'
 const logging = {
   wall: 0.22,
@@ -61,13 +57,15 @@ const cove = {
   rope: true
 }
 export function railProfile(track, rail, district) {
+  const street = oldRoad(districtSetting(track.id, district), district)
+  if (street) return street
   if (district === 'logging' || district === 'hollow') return logging
   if (district === 'cove') return cove
-  return (historic(track.id) ? heritage : profiles[courseKit(track.id)])[rail]
+  return profiles[courseKit(track.id)][rail]
 }
 
 export function trailTimber(track, loader, light) {
-  if (track.id !== 'spire' && track.id !== 'lido') return null
+  if (!historic(track.id) && track.id !== 'spire' && track.id !== 'lido') return null
   function map(file) {
     const tex = loader.load('/road/' + file + '.webp')
     tex.wrapS = tex.wrapT = T.RepeatWrapping
@@ -76,7 +74,12 @@ export function trailTimber(track, loader, light) {
   }
   const albedo = map('timber')
   albedo.colorSpace = T.SRGBColorSpace
-  const common = { name: 'Weathered timber', side: T.DoubleSide, map: albedo }
+  const common = {
+    name: historic(track.id) ? 'Split oak' : 'Weathered timber',
+    color: historic(track.id) ? 0xffbd87 : 0xffffff,
+    side: T.DoubleSide,
+    map: albedo
+  }
   return light
     ? new T.MeshLambertMaterial(common)
     : new T.MeshStandardMaterial({
@@ -119,7 +122,7 @@ export function crashRail(track, loader, light) {
   const packed = tile('orm')
   return new T.MeshStandardMaterial({
     ...common,
-    metalness: 1,
+    metalness: historic(track.id) ? 0 : 1,
     roughness: wet ? 0.78 : 1,
     aoMap: packed,
     aoMapIntensity: 0.72,
@@ -134,7 +137,13 @@ export function crashRail(track, loader, light) {
 // The retaining shoe and rail use independent tapers at the two junctions.
 export function railing(track, section, band, mat, trim, taper, timber) {
   const { rail, route } = section
-  const { wall, top, cable, coping, beam, twin, wood, rope, pitch } = railProfile(track, rail, section.id)
+  const profile = railProfile(track, rail, section.id)
+  if (profile.stone || profile.split) {
+    laidStone(profile, band, mat, panels[rail], taper)
+    if (profile.split) splitFence(profile, band, timber, taper)
+    return
+  }
+  const { wall, top, cable, coping, beam, twin, wood, rope, pitch } = profile
   if (wood) {
     if (rope) {
       // A beach fence sags from one pile to the next. Six samples per
@@ -207,6 +216,5 @@ export function railing(track, section, band, mat, trim, taper, timber) {
     rib(0.235, 0.271, top - 0.02, top)
     rib(0.271, 0.467, top, top - 0.013)
   }
-  if (track.id === 'nami' || taper || historic(track.id))
-    band(trim, 0.083, 0.096, wall - 0.071, wall - 0.034, 8, 'shoe')
+  if (track.id === 'nami' || taper) band(trim, 0.083, 0.096, wall - 0.071, wall - 0.034, 8, 'shoe')
 }

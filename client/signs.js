@@ -1,3 +1,4 @@
+import { vergePosts } from './verge-posts.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { brakeBoards } from './brake-boards.js'
@@ -57,12 +58,15 @@ export function* signSteps(scene, track, timber) {
   const steel = [],
     wood = [],
     lenses = []
-  for (const { rail, id, edge, divider, cut, start, end, route } of splitStreets(
-    track,
-    roadSections(track)
-  )) {
+  const verge = vergePosts(scene, track, timber, cull)
+  for (const section of splitStreets(track, roadSections(track))) {
+    const { rail, id, edge, divider, cut, start, end, route } = section
     yield
     const profile = railProfile(track, rail, id)
+    if (profile.stone || profile.split) {
+      if (id !== 'catch' || route) verge.place(section, profile)
+      continue
+    }
     const { pitch, top, colour, lens, leg, coping } = profile
     const post = new T.Color(colour)
     const glow = new T.Color(lens).multiplyScalar(night ? 1.91 : 1.04)
@@ -107,6 +111,7 @@ export function* signSteps(scene, track, timber) {
       }
     }
   }
+  verge.flush()
   // The inset arrows mark a cut before the driver must commit. The grid
   // sign includes a legible destination and the actual distance saved.
   cull.push(attenuators(scene, track))
