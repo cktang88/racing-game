@@ -34,7 +34,7 @@ test('trackside instances keep a dense, stable subset including nearby shadow ca
   assert.deepEqual(shown(), [4, 2, 40, 28])
 })
 
-test('both countdown lights and movable flags stay in sync on all three grids', t => {
+test('countdown signals and moving cloth stay in sync on all six grids', t => {
   // Only CanvasTexture creation needs a DOM. Geometry and placement use Three.
   const brush = new Proxy({}, { get: () => () => brush })
   const old = globalThis.document
@@ -243,5 +243,44 @@ test('chevron feet return to the road slab around bends on both sides of every c
       const top = matrix.elements[13] + shoe.max.y
       assert.ok(base < p.y && top > p.y + 0.04, where + ' vertical ' + (p.y - base))
     }
+  }
+})
+
+test('four ceremonial gates leave full race clearance and show the local sprint finish on cloth', t => {
+  const old = globalThis.document
+  const brush = new Proxy({}, { get: () => () => brush })
+  globalThis.document = { createElement: () => ({ getContext: () => brush }) }
+  t.after(() => {
+    if (old) globalThis.document = old
+    else delete globalThis.document
+  })
+  for (const track of Object.values(TRACKS)) {
+    const root = new T.Group()
+    const signal = gantry(root, track)
+    const frame = root.getObjectByName('Timing bridge')
+    const lights = root.getObjectByName('Start lights')
+    const page = root.getObjectByName('Lap indicator')
+    const city = track.id === 'lido' || track.id === 'nami'
+    assert.equal(!!root.getObjectByName('Marquee'), city)
+    if (city) continue
+    assert.equal(frame.material.metalness, 0)
+    assert.ok(lights.material.vertexColors && !lights.material.map)
+    assert.ok(frame.material.map && frame.material.map === page.material.map)
+    const { position, uv } = frame.geometry.attributes
+    assert.equal(position.count, uv.count)
+    assert.ok(uv.array.every(v => Number.isFinite(v) && v >= 0 && v <= 1))
+    // Check whole faces, including one that might span the entire road.
+    for (let i = 0; i < position.count; i += 3) {
+      const xs = [0, 1, 2].map(k => position.getX(i + k))
+      const ys = [0, 1, 2].map(k => position.getY(i + k))
+      assert.ok(Math.min(...ys) >= 3.65 || Math.min(...xs) > 9 || Math.max(...xs) < -9)
+    }
+    const camera = new T.PerspectiveCamera()
+    camera.position.copy(frame.parent.position)
+    signal(8000, camera, { s: track.length - 90, oneLap: true })
+    assert.equal(page.userData.legend, 'FINISH')
+    assert.equal(frame.geometry.drawRange.count + 6, position.count)
+    signal(8000, camera, { s: track.length - 90 })
+    assert.equal(page.userData.legend, lapsFor(track) === 2 ? 'FINAL LAP' : 'LAP 02')
   }
 })

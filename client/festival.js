@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { ceremonialGate } from './start-gate.js'
 import { roadSetting } from './road-setting.js'
 import { turnTablet, waymarks } from './waymarks.js'
 import { finishBuild } from './build-steps.js'
@@ -138,6 +139,7 @@ export function fabrication() {
   }
   return {
     panel,
+    triangle,
     plate,
     rod,
     quad,
@@ -188,7 +190,10 @@ export function* gantrySteps(scene, track, mark) {
   mark?.(root.matrix, 10, 1.39, 6.5, 1.31)
   const laps = lapsFor(track)
   const { red, cool } = raceColours(track.id)
-  const gate = yield* circuitGate(root, laps, red, cool)
+  const setting = roadSetting(track, 0)
+  const gate = setting
+    ? yield* ceremonialGate(root, track, setting, laps, fabrication())
+    : yield* circuitGate(root, laps, red, cool)
   return signals(root, track, laps, gate, cool)
 }
 
@@ -505,13 +510,13 @@ function* circuitGate(root, laps, red, cool) {
 
 // Both the electric gantries and the ceremonial gates follow the same
 // local driver, including a seek during a replay or a single-lap race.
-function signals(root, track, laps, { bridge, permanent, clock, lamps }, cool) {
-  const off = hdr(0x211e2a, 1),
-    on = hdr(0xff230b, 4),
-    go = hdr(0x28ff99, 3.5),
-    white = hdr(0xffffeb, 2.2),
-    amber = hdr(0xffb10c, 3.2),
-    stripe = hdr(cool, 2.1)
+function signals(root, track, laps, { bridge, permanent, clock, lamps, cloth }, cool) {
+  const off = hdr(cloth ? 0x704633 : 0x211e2a, 1),
+    on = hdr(0xff230b, cloth ? 1.85 : 4),
+    go = hdr(0x28ff99, cloth ? 1.5 : 3.5),
+    white = hdr(cloth ? 0xffdfaa : 0xffffeb, cloth ? 0.95 : 2.2),
+    amber = hdr(0xffb10c, cloth ? 1.35 : 3.2),
+    stripe = hdr(cloth ? 0x802414 : cool, cloth ? 1 : 2.1)
   let shown, lastCrossing
   return (ticks, cam, car) => {
     root.visible = cam.position.distanceToSquared(root.position) < 330 * 330
