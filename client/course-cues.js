@@ -45,7 +45,7 @@ export const cues = {
     ['cast', 699, 824, -1, armRelease, 1040],
     ['cast', 752, 900, 1, armRelease, 1040],
     ['cast', 814, 975, -1, armRelease, 1058],
-    ['cast', 1399, 1542, 1, armRelease, 1460]
+    ['cast', 1466, 1604, 1, armRelease, 1460]
   ],
   lido: [
     ['surf', 603, 681, -1],
