@@ -8,6 +8,10 @@
 
 ## High crossing, 1,954 m
 
+[![Three planes cross above the span as the car approaches a boost strip](racing/field/spire-flight.webp)](racing/field/spire-flight.webp)
+
+The towers stand at 2,000 and 2,176 m. The deck drops 5.5 m between them, an average grade of just over 3%. The steeper descent starts beyond the second tower. The [grade checks](../test/spire.test.js) sample the centreline every half metre. The [structural checks](../test/spire-bridge.test.js) follow all 64 stays from the deck to the towers and check the girders on both curved approaches.
+
 The [Golden Gate tower view](https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_tower_views_01.jpg) and [underside](https://commons.wikimedia.org/wiki/File:Below_Golden_Gate_Bridge.jpeg) show highlights along built-up steel flanges, deep shadows below the truss and a fine rhythm of secondary members. The fictional crossing uses cable stays. Pylons now carry raised ribs, collars and seams. Yellow ferrules pick out the dark sockets at road level. The underside has a lower chord and alternating views through the braces from the road below. All these parts use the shared instanced bridge batch.
 
 ## Return pass, 2,680 m

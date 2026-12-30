@@ -115,7 +115,7 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 
 | Spire Pass | Via Imperia |
 | :---: | :---: |
-| ![Spire Pass above the ocean at sunset](public/circuits/spire.webp) | ![Via Imperia inside the Circus Maximus](public/circuits/delta.webp) |
+| [![Three planes crossing Spire Pass’s cable-stayed bridge at sunset](public/circuits/spire.webp)](docs/spire-detail.md#high-crossing-1954-m) | ![Via Imperia inside the Circus Maximus](public/circuits/delta.webp) |
 | Climb through redwoods onto the sunset coast, then slide through 450 m of loose dirt. | Pass the legionaries below Augustus, launch from the aqueduct and finish under falling rose petals in the Circus Maximus. |
 
 | Caldera Run | Nami Crossing |
