@@ -7,6 +7,7 @@ import { chaseCamera } from '../client/chase-camera.js'
 import { cues, cueClock } from '../client/course-cues.js'
 import { steamShow } from '../client/caldera-steam.js'
 import { vents } from '../client/caldera-valves.js'
+import { chevrons } from '../client/festival.js'
 
 const track = TRACKS.caldera
 const cue = cues.caldera.find(c => c[0] === 'steam')
@@ -56,7 +57,7 @@ test('Caldera’s two relief discharges leave the pipe lips in order and replay 
       draw(i / 30, camera, i % 2 === 0)
       if (!mesh.visible) continue
       const n = g.drawRange.count / 6
-      assert.ok(n > 0 && n <= (phone || i % 2 === 0 ? 124 : 226))
+      assert.ok(n > 0 && n <= (phone || i % 2 === 0 ? 118 : 203))
       for (const a of Object.values(g.attributes)) {
         assert.equal(a.updateRanges[0].count, n * 4 * a.itemSize)
         assert.ok(a.array.subarray(0, n * 4 * a.itemSize).every(Number.isFinite))
@@ -114,5 +115,43 @@ test('steam crosses above the pad and stays in sight on the approach to both roa
         }
         assert.ok(frames >= (route ? 12 : 36), [phone, route, speed, frames].join(' '))
       }
+  }
+})
+
+test('the low plume briefly veils distant chevrons without hiding the entry or the boost pad', () => {
+  const boards = []
+  chevrons(new T.Group(), track, m => boards.push(new T.Vector3().setFromMatrixPosition(m)))
+  function board(station) {
+    const p = track.sample(station, -10.31)
+    return boards.find(v => v.distanceTo(p) < 2)
+  }
+  const pad = track.pads.find(p => p.s === 2042)
+  const targets = [board(2028), board(2049), track.sample(pad.s, pad.x), board(2059), board(2069)]
+  const me = createRace([{ id: 'me' }], track.id, 'tour', 0, false).cars[0]
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  const ray = new T.Raycaster()
+  const rig = chaseCamera(camera, new T.Vector3())
+  for (const phone of [true, false]) {
+    const { mesh, draw, g } = setup(phone)
+    const dense = target => {
+      ray.ray.origin.copy(camera.position)
+      ray.far = ray.ray.direction.subVectors(target, camera.position).length()
+      ray.ray.direction.normalize()
+      // Count only the dense centre of a quadrant in the cloud atlas.
+      return ray.intersectObject(mesh).some(({ uv, face }) => {
+        const r = Math.hypot((uv.x % 0.5) - 0.25, (uv.y % 0.5) - 0.25)
+        return g.attributes.color.getW(face.a) > 0.25 && r < 0.16
+      })
+    }
+    for (const v of [22, 40, 86]) {
+      for (const s of [2017, 2037]) {
+        Object.assign(me, { s, v, x: 0 })
+        rig.reset()
+        rig.aim(track, me, 1 / 60, s / v, 1000, false, 'chase')
+        draw(cueClock(track, [cue])(me, s / v)[0], camera, phone)
+        g.computeBoundingSphere()
+        assert.deepEqual(targets.map(dense), [false, false, false, s === 2017, s === 2017])
+      }
+    }
   }
 })
