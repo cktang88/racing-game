@@ -71,6 +71,11 @@
 #load-meter progress::-moz-progress-bar {
   background: #ff512f;
 }
+body[data-view='garage'] #load-meter {
+  right: calc((100% - var(--bay-panel)) / 2);
+  top: 54%;
+  translate: 50% -50%;
+}
 body[data-view='race'] #load-meter {
   right: 50%;
   top: 50%;
@@ -97,5 +102,24 @@ body[data-view='race'] #load-meter {
   body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #load-meter {
     top: 22%;
     translate: 50% -50%;
+  }
+  body[data-view='garage'] #load-meter {
+    top: 24%;
+    right: 50%;
+    padding-block: 0.46em;
+  }
+}
+@media (max-height: 460px) {
+  body[data-opening] .bay-opening {
+    display: none;
+  }
+  body[data-view='garage'] #load-meter {
+    top: 40%;
+  }
+}
+@media (max-height: 460px) and (max-aspect-ratio: 98/100) {
+  body[data-view='garage'] #load-meter {
+    top: 20%;
+    width: 86vw;
   }
 }

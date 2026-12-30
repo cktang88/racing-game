@@ -226,7 +226,7 @@ export function garagePanel(data, state = initialGarage(), slots = readSlots(nul
     ${button('undo', icon('back') + '<span>Undo</span>', 'bay-undo', 'aria-label="Undo last change"' + (state.undo ? '' : ' disabled'))}
     <button class="hot" data-act="home">${inRoom ? 'Back to room' : 'Done'} ${icon('go')}</button></footer>
   </section>
-  <div class="bay-opening" role="status">${thumb('model', driver.model)}Preparing workshop…</div>
+  <div class="bay-opening" aria-hidden="true">${thumb('model', driver.model)}</div>
   <div class="bay-hint">${icon('rotate')}<span>Drag to orbit</span><i></i><span>Scroll or pinch to zoom</span></div>`
   return panel + cameras
 }
