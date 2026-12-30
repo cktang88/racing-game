@@ -490,13 +490,16 @@ function displays() {
   const approach = { s: me.s, x: me.x }
   for (const [track, surface, location] of [
     ['lido', 'mud', approach],
+    ['lido', 'sand', { s: 700, x: -6 }],
+    ['spire', 'earth', { s: 254, x: -6 }],
     ['caldera', 'sand', approach],
     ['caldera', 'ash', { s: 2643, x: -4.4 }],
     ['spire', 'scree', { s: 1343, x: -2.4 }]
   ]) {
     race.track = track
     draw(location)
-    if (value('status') !== surface + ' · slowing') errors.push(track + ' slowdown')
+    if (value('status') !== surface + ' · slowing')
+      errors.push(track + ' ' + location.s + ' expected ' + surface + ', saw ' + value('status'))
   }
   race.track = activeTrack
   draw({ ...approach, power: 'trail' })
