@@ -29,6 +29,10 @@ Pick a circuit, change your car or open a race as soon as the menu appears. The 
 
 On a slower laptop, start with **Settings → Graphics → Adaptive**. On supported low-memory and four-core devices the race starts at 75% resolution on each axis. Only the 3D picture scales. The controls, driver names and speedometer stay sharp. Try **Performance** for a lighter starting load. If a solo frame stalls, the race slows down so you can still react to the next turn. Online races stay on the server clock. [Read the six-circuit measurements](docs/performance.md#adaptive-graphics-on-a-four-core-profile).
 
+To compare settings on your machine, drive for a few seconds after **GO**, then open **Pause → Settings**. **Last drive** shows the most recent two-second sample of new race frames and the graphics preset used. Try another preset and resume to collect a new sample. Loading, pauses and time in a hidden tab don’t count.
+
+If the renderer is still starting, the panel shows **Starting graphics…**. Once ready, it reports WebGL 2 or WebGPU. A **Software** label means the CPU is drawing the scene. [See how long four courses took to load](docs/performance.md#time-to-the-first-countdown).
+
 **Updating an older copy**
 
 Open Settings to see the eight-character build ID. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.

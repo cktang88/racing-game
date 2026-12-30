@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "private": true,
-  "description": "Arcade racing for up to eight drivers, with an offline three-circuit championship",
+  "description": "Arcade racing for up to eight drivers, with an offline six-circuit championship",
   "engines": {
     "node": ">=22.13"
   },
