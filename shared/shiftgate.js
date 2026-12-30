@@ -103,7 +103,7 @@ export function gateTarget(race, c, track) {
   // Leave time to see the warning and complete the pass before timing.
   if (
     track.length - track.local(target.s) <
-    target.v * GATE.cast + (target.s >= (lapsFor(track) - 1) * track.length ? GATE.finishBuffer + 9 : 18)
+    target.v * GATE.cast + (target.s >= (lapsFor(track, race) - 1) * track.length ? GATE.finishBuffer + 9 : 18)
   )
     return null
   if (!clearSpot(race, c, target, track) || !clearSpot(race, target, c, track)) return null
@@ -153,7 +153,8 @@ function resolve(race, c, track, notify) {
   }
   if (c.powerTimer > 1e-7) return
   if (
-    track.length - track.local(target.s) < (target.s >= (lapsFor(track) - 1) * track.length ? GATE.finishBuffer : 12) ||
+    track.length - track.local(target.s) <
+      (target.s >= (lapsFor(track, race) - 1) * track.length ? GATE.finishBuffer : 12) ||
     !clearSpot(race, c, target, track) ||
     !clearSpot(race, target, c, track)
   )

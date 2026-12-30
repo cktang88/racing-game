@@ -11,9 +11,9 @@ const { cos, sin, exp, max, min } = Math
 export function flagFall(scene, track, palette) {
   // Allocate on the final lap, outside the crossing itself. A replay
   // seek or a cut to another car must work without a warm-up frame.
-  const last = track.length * (lapsFor(track) - 1)
   let display
   return (car, time, calm) => {
+    const last = track.length * (lapsFor(track, car) - 1)
     if (!display && !calm && (car?.s >= last || car?.finish != null))
       display = createDisplay(scene, track, palette)
     display?.(car, time, calm)

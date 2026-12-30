@@ -1,7 +1,10 @@
 // Metres, seconds and percentage points of boost. The simulation and
 // the driver's instruments share one source for all advertised rewards.
 export const LAPS = 4
-export function lapsFor(track) {
+// Circuit defaults always apply to online and championship races. Local
+// sprints also carry the format on the cars for camera and sound helpers.
+export function lapsFor(track, event) {
+  if (event?.oneLap === true) return 1
   const id = typeof track === 'string' ? track : track.id
   return id === 'delta' ? 2 : id === 'spire' || id === 'vale' ? 3 : LAPS
 }

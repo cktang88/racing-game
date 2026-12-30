@@ -76,7 +76,7 @@ export function championshipOrder(cup) {
   })
 }
 
-export function soloRace(entry, difficulty, cup = null, capture, records) {
+export function soloRace(entry, difficulty, cup = null, capture, records, oneLap = false) {
   const circuit = cup ? cup.order[cup.rounds.length] : entry.track
   const race = createRace(
     [{ ...entry, id: SOLO_ID }],
@@ -85,6 +85,10 @@ export function soloRace(entry, difficulty, cup = null, capture, records) {
     records?.[circuit]?.races
   )
   race.id = 'solo-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+  if (oneLap && !cup) {
+    race.oneLap = true
+    for (const car of race.cars) car.oneLap = true
+  }
   const me = race.cars[0]
   let ticks = -180,
     elapsed = 0,

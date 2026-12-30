@@ -42,7 +42,9 @@ export function crossingNumber(ticks, car, length, laps) {
   if (ticks == null || ticks < 240 || !car || !Number.isFinite(car.s)) return 0
   // Keep the same cue on approach and through the line. Turn the sign over
   // halfway round, where it is out of sight, including on a replay seek.
-  return T.MathUtils.clamp(Math.round(car.s / length), 0, laps)
+  const crossing = T.MathUtils.clamp(Math.round(car.s / length), 0, laps)
+  // The shared gantry already contains the finish page at its last index.
+  return car.oneLap && crossing ? laps : crossing
 }
 
 export function timingBoard(owner, panel, letters, cool, laps) {

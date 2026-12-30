@@ -273,3 +273,13 @@ test('live locks and aftermath reuse the light field and do not send a burst thr
   assert.equal(draw(b, false), 0)
   batch.dispose()
 })
+
+test('a one-lap race protects its finish from a late Shiftgate on the first approach', () => {
+  const race = duel()
+  const [a, b] = race.cars
+  b.s = track.length - (b.v * GATE.cast + 45)
+  a.s = b.s - 18
+  assert.equal(gateTarget(race, a, track), b)
+  race.oneLap = true
+  assert.equal(gateTarget(race, a, track), null)
+})

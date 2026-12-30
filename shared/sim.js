@@ -197,7 +197,9 @@ export function updateDeficits(cars, end) {
 // across driver changes. A finished leader's camera run-out cannot widen gaps.
 export function recoveryFactors(cars, factors) {
   const leader = cars.find(c => c.rank === 1)
-  const front = leader?.finish != null ? trackFor(leader.track).length * lapsFor(leader.track) : leader?.s
+  const front = leader?.finish != null
+    ? trackFor(leader.track).length * lapsFor(leader.track, leader)
+    : leader?.s
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i]
     factors[i] = 0
@@ -468,7 +470,7 @@ export function stepRace(race, inputs = {}, dt = DT) {
   for (const p of obstacles) p.cooldown = decay(p.cooldown, dt)
   moveGates(obstacles, race.time)
   const track = trackFor(race.track)
-  const END = track.length * lapsFor(track)
+  const END = track.length * lapsFor(track, race)
   const notify = (car, event) => {
     if (car.finish !== null) return
     race.events.push({
