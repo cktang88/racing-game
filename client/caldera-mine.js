@@ -94,36 +94,65 @@ function plate(mesh, place, slot, x, y, z, w, h) {
   )
 }
 
-function trusses({ track, frame, spans, batch, ground }) {
-  // The tied arch carries the road across the lava. End each approach
-  // truss at its bearing and leave the suspended span clear.
-  const courses = spans.flatMap(([a, b]) =>
-    a === rimSpan.start
-      ? [[a - 23, a, 0], [rimSpan.end, b + 23, 0]]
-      : [[a - 23, b + 23, 0]]
-  )
-  courses.push([1108, 1179, 2])
-  for (const [start, end, route] of courses) {
-    const width = route ? 2.55 : 7.5
-    for (let s = start; s < end; s += 15) {
-      const p = track.sample(s, 0, route),
-        here = frame(p)
+export function trusses({ track, frame, spans, batch, ground }) {
+  const ridge = track.cuts[1]
+  // End each approach at its arch bearing. At Eagle Ridge use common
+  // piers at the fork and merge, then support the two roads separately.
+  const courses = []
+  for (const [a, b] of spans) {
+    if (a === rimSpan.start) courses.push([a - 23, a], [rimSpan.end, b + 23])
+    else if (a <= ridge.start && b >= ridge.end)
+      courses.push(
+        [a - 23, ridge.start],
+        [ridge.start, ridge.end],
+        [ridge.end, b + 23],
+        [ridge.start, ridge.end, ridge.route]
+      )
+    else courses.push([a - 23, b + 23])
+  }
+  for (const [start, end, route = 0] of courses) {
+    const color = route ? ochre : iron
+    const bays = Math.ceil((end - start) / 15)
+    const joint = i => {
+      const s = start + ((end - start) * i) / bays
+      const p = track.sample(s, 0, route)
+      // The lower carriageway narrows to 2.5 m on the left at both
+      // junctions. Follow that edge instead of hanging out over the gap.
+      const left = route
+        ? -2.55
+        : s >= ridge.start && s <= ridge.end
+          ? -Math.min(7.5, track.edge(s, -1, ridge) - 0.8)
+          : -7.5
+      return { s, p, here: frame(p), width: [left, route ? 2.55 : 7.5] }
+    }
+    let current = joint(0)
+    for (let i = 1; i <= bays; i++) {
+      const { s, p, here, width } = current
+      const next = joint(i)
       const m = batch('timber', p.x, p.z)
-      const next = frame(track.sample(Math.min(s + 15, end), 0, route))
-      const color = route ? ochre : iron
-      beam(m, here(-width, -1.6), here(width, -1.6), 1.58, 1.36, steel)
-      for (const side of [-1, 1]) {
-        const x = side * width
-        const foot = Math.min(-11.5, foundation(here, ground, x * 0.78))
-        beam(m, here(x * 0.78, foot), here(x * 0.78, -1.12), 1.35, 1.25, 0xb98a67)
-        beam(m, here(x * 0.78, -10), here(x, -2), 0.54, 0.7, color)
-        beam(m, here(x, -1.03), next(x, -1.03), 0.54, 0.62, ash)
-        beam(m, here(x, -3.5), next(x, -3.5), 0.4, 0.5, color)
-        beam(m, here(x, -1.25), next(x, -3.45), 0.25, 0.3, color)
-        beam(m, here(x, -3.45), next(x, -1.25), 0.25, 0.3, color)
+      // The rim arch has its own transverse bearing at each end.
+      if (s !== rimSpan.end && !(route && i === 1)) {
+        const fork = s === ridge.start || s === ridge.end
+        const [left, right] = fork ? [-8.7, 7.5] : width
+        beam(m, here(left, -1.6), here(right, -1.6), 1.58, 1.36, steel)
+        if (fork) beam(m, here(left, -2.88), here(right, -2.88), 1.38, 1.6, iron)
+        for (const x of [left, right]) {
+          const foot = Math.min(-11.5, foundation(here, ground, x * 0.78))
+          beam(m, here(x * 0.78, foot), here(x * 0.78, -1.12), 1.35, 1.25, 0xb98a67)
+          beam(m, here(x * 0.78, -10), here(x, -2), 0.54, 0.7, color)
+        }
+        beam(m, here(left * 0.78, -11), here(right * 0.78, -11), 0.63, 0.7, iron)
+        beam(m, here(left * 0.78, -10.8), here(right * 0.78, -2), 0.51, 0.4, iron)
       }
-      beam(m, here(-width * 0.78, -11), here(width * 0.78, -11), 0.63, 0.7, iron)
-      beam(m, here(-width * 0.78, -10.8), here(width * 0.78, -2), 0.51, 0.4, iron)
+      for (let side = 0; side < 2; side++) {
+        const x = width[side],
+          nx = next.width[side]
+        beam(m, here(x, -1.03), next.here(nx, -1.03), 0.54, 0.62, ash)
+        beam(m, here(x, -3.5), next.here(nx, -3.5), 0.4, 0.5, color)
+        beam(m, here(x, -1.25), next.here(nx, -3.45), 0.25, 0.3, color)
+        beam(m, here(x, -3.45), next.here(nx, -1.25), 0.25, 0.3, color)
+      }
+      current = next
     }
   }
 }

@@ -75,7 +75,10 @@ export function rimCrossing({ batch, track, ground }, beam, plate) {
       const { here, rib } = joints[i]
       const end = i === 0 || i === panels
       // One transverse floor beam seats both ties under the deck.
-      if (side === 1) beam(web, here(-12.8, -1.53), here(12.8, -1.53), 1.08, 1.04, steel)
+      if (side === 1) {
+        beam(web, here(-12.8, -1.53), here(12.8, -1.53), 1.08, 1.04, steel)
+        if (end) beam(web, here(-12, -2.83), here(12, -2.83), 2.22, 1.8, ash)
+      }
       beam(web, here(x, -1.03), here(x, 0.53), 1.12, 1.04, ash)
       if (end) {
         // Extrude along the span to keep the footprint square to the

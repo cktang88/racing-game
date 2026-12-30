@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import * as T from 'three'
+import { Batch } from '../client/caldera-batch.js'
+import { trusses } from '../client/caldera-mine.js'
 import { TRACKS } from '../shared/track.js'
 import { archStations, rimCrossing, rimSpan } from '../client/caldera-crossing.js'
 
@@ -73,6 +76,28 @@ test('Caldera’s arch ribs run parallel and cross frames give equal clearance o
   }
   rimCrossing({ track, batch: () => ({ face() {} }), ground: () => 0 }, beams, () => {})
   assert.equal(posts, 4)
-  assert.equal(girders, stations.length)
+  assert.equal(girders, stations.length + 2)
   assert.ok(frames >= 8)
+})
+
+test('Eagle Ridge has a girder under each shoulder all the way from fork to merge', () => {
+  const { start, end, route } = track.cuts[1]
+  const steel = new Batch()
+  const frame = ({ x, y, z, heading }) => {
+    const c = Math.cos(heading),
+      s = Math.sin(heading)
+    return (u, h) => [x + c * u, y + h, z + s * u]
+  }
+  trusses({ track, frame, spans: [[1030, 1254]], batch: () => steel, ground: () => -3 })
+  const mesh = steel.build(new T.Group(), new T.MeshBasicMaterial({ side: T.DoubleSide }), 'timber', false)
+  const ray = new T.Raycaster()
+  ray.far = 3.25
+  for (let s = start; s <= end; s += 0.5) {
+    const p = track.sample(s, 0, route)
+    ray.ray.origin.set(p.x, p.y - 1, p.z)
+    for (const side of [-1, 1]) {
+      ray.ray.direction.set(side * Math.cos(p.heading), 0, side * Math.sin(p.heading))
+      assert.ok(ray.intersectObject(mesh).length, 'no support on side ' + side + ' of ' + s)
+    }
+  }
 })
