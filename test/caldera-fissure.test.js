@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { finishBuild } from '../client/build-steps.js'
 import { rimLightSteps } from '../client/caldera-radiance.js'
-import { cueClock } from '../client/course-cues.js'
+import { eruption } from '../client/caldera-eruption.js'
+import { actionAudio } from '../client/action-audio.js'
+import { chaseCamera } from '../client/chase-camera.js'
+import { createRace, DT } from '../shared/sim.js'
+import { cueClock, driverShow } from '../client/course-cues.js'
 import { TRACKS } from '../shared/track.js'
 import { eruptionLife, fissure, flight, pour } from '../client/caldera-fissure.js'
 
@@ -72,4 +76,65 @@ test('the rim reflects the eruption only while its local cue is active', () => {
   assert.deepEqual(color.array, base)
   light(null)
   assert.equal(color.version, 2)
+})
+
+test('both banks stay in the chase view at speed in either lane and screen orientation', () => {
+  const me = createRace([{ id: 'me', model: 'pack', power: 'pack' }], 'caldera', 'tour', 0, false).cars[0]
+  const p = new T.Vector3(), q = new T.Vector3()
+  for (const aspect of [16 / 9, 390 / 844]) {
+    const camera = new T.PerspectiveCamera(55, aspect, 0.12, 720)
+    const rig = chaseCamera(camera, new T.Vector3())
+    const group = new T.Group()
+    const draw = eruption(group, aspect < 1, new T.Texture())
+    const [ash, lava] = group.children
+    const { position, color } = lava.geometry.attributes
+    for (const s of [2550, 2614]) {
+      for (const x of [-7, 7]) {
+        for (const v of [40, 88]) {
+          Object.assign(me, { x, v, s })
+          rig.reset()
+          rig.aim(track, me, DT, s / v, 1000, false, 'chase')
+          camera.updateMatrixWorld()
+          draw(camera, 1, cueClock(track)(me, 3 + s / v))
+          assert.ok(ash.visible && lava.visible)
+          let hot = 0
+          const vertices = 4 * (lava.geometry.drawRange.count / 6)
+          assert.ok(vertices < position.count)
+          assert.equal(position.updateRanges[0].count, 3 * vertices)
+          for (let i = 0; i < vertices; i += 4) {
+            p.fromBufferAttribute(position, i).lerp(q.fromBufferAttribute(position, i + 2), 0.5).project(camera)
+            if (Math.abs(p.x) < 1 && p.y > 0 && p.y < 1 && p.z < 1 && color.getX(i) > 1 && color.getW(i) > 0.4)
+              hot++
+          }
+          assert.ok(hot > 20, [aspect, s, x, v, hot].join(', '))
+          draw(camera, 1, null)
+          assert.ok(!ash.visible && !lava.visible)
+        }
+      }
+    }
+  }
+})
+
+test('only the local driver hears both pressure rolls, once each lap', () => {
+  const me = { id: 'local', s: 0, v: 70 }
+  const race = { track: 'caldera', time: 10 }
+  const show = driverShow(car => car.id === me.id)
+  const reports = []
+  const audio = actionAudio((type, from, to, duration, level, delay, pan) => {
+    if (type === 'sine' && to === 32) reports.push([race.time, pan])
+  }, () => {}, show)
+  for (let lap = 0; lap < 2; lap++) {
+    reports.length = 0
+    for (let i = 0; i < 420; i++) {
+      race.time = 10 + lap * 70 + i * DT
+      me.s = lap * track.length + 2350 + me.v * i * DT
+      assert.equal(show(track, { ...me, id: 'other' }, race.time + 3), null)
+      audio(me, race)
+      audio(me, race)
+    }
+    assert.equal(reports.length, 6)
+    assert.ok(reports.every(([, pan]) => pan > 0 && pan < 1))
+    const lead = reports[0][0] - 10 - lap * 70
+    assert.ok(Math.abs(lead - ((2550 - 2350) / me.v - 2.25 + 0.54)) < DT)
+  }
 })
