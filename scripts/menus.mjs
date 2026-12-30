@@ -178,9 +178,17 @@ try {
       ui.modal('keyboard', driver, null, records, settings, false)
       editKeyboard(modal, settings, () => {})
     }
-    for (const name of ['rivals', 'circuits', 'abilities', 'help', 'settings', 'name', 'pause']) {
+    for (const name of ['rivals', 'circuits', 'abilities', 'help', 'name', 'pause']) {
       screens[name] = () =>
         ui.modal(name, driver, null, records, settings, false, { cup, race: { track: 'nami' } })
+    }
+    screens['settings-loading'] = () => ui.modal('settings', driver, null, records, settings, false)
+    screens.settings = () => {
+      document.body.dataset.renderer = 'webgl'
+      document.body.dataset.adapter = 'cpu'
+      ui.modal('settings', driver, null, records, settings, false, { quality: 'speed', fps: 119.9 })
+      delete document.body.dataset.renderer
+      delete document.body.dataset.adapter
     }
     screens['circuits-solo'] = () => {
       document.body.dataset.view = 'solo'
@@ -230,6 +238,12 @@ try {
         if (!box.height || !box.width) continue
         if (box.left < -2 || box.right > innerWidth + 2)
           issues.push('button ' + (b.dataset.act ?? b.className) + ' extends off screen')
+      }
+      if (name === 'settings-loading' && !panel.textContent.includes('Starting graphics…')) {
+        issues.push('graphics label while loading')
+      }
+      if (name === 'settings' && !panel.textContent.includes('Last drive · Performance · 120 FPS')) {
+        issues.push('missing recent frame rate')
       }
       if (name === 'solo' || name === 'solo-new') {
         const choices = owner.querySelectorAll('.race-lengths button')
