@@ -51,6 +51,8 @@ export const TUNE = {
   push: 2.61,
   overdrive: 3.15,
   pad: 1.53,
+  padFloor: 60,
+  padKick: 30 / 3.6,
   ramp: 1.4
 }
 

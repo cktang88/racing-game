@@ -449,14 +449,18 @@ export function predictCar(car, input = {}, dt = DT, context) {
   contactCourse(car, track, dt, context)
   if (crossing) return crossing
   if (launched) return launched
-  const wasOnPad = car.onPad
-  car.onPad =
+  const onPad =
     !car.route &&
     track.pads.some(p => Math.abs(gap(p.s - car.s)) < PAD.span && Math.abs(p.x - car.x) < PAD.half)
-  if (!coast && car.onPad && !wasOnPad && !car.air && car.finish === null) {
+  // Latch the reward only when collected. Drivers can get back on the
+  // throttle mid-strip, but lifting and pressing again can't double it.
+  if (!onPad) car.onPad = false
+  else if (!car.onPad && !coast && !car.braking && !car.air && car.finish === null) {
+    car.onPad = true
     burst(car, TUNE.pad)
     car.boosting = true
-    car.v = Math.max(60, car.v)
+    // Give a kick even at Turbo speed. Normal drag settles the overspeed.
+    car.v = Math.max(TUNE.padFloor, car.v + TUNE.padKick)
     return 'pad'
   }
   if (release) return 'drift'

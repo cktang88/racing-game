@@ -111,6 +111,20 @@ test('a strip boosts once per crossing, including the next lap', () => {
   assert.ok(car.v >= 60 && car.boosting && car.turbo > 0)
 })
 
+test('a strip waits for throttle and never kicks again while the car is still on it', () => {
+  const race = raceWith('pack')
+  const [car] = race.cars
+  Object.assign(car, { s: PADS[0].s - 4.1, x: PADS[0].x, v: 40 })
+  stepRace(race)
+  stepRace(race, { p0: { gas: true, brake: true } })
+  assert.ok(car.v < 40 && !car.boosting && !car.turbo)
+  stepRace(race, { p0: { gas: true } })
+  assert.equal(car.v, 60)
+  stepRace(race)
+  stepRace(race, { p0: { gas: true } })
+  assert.equal(race.events.filter(e => e.type === 'pad').length, 1)
+})
+
 test('a ramp launches cars over mud and mines, then lands them back on the road', () => {
   const race = raceWith('pack')
   const [car] = race.cars
