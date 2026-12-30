@@ -39,7 +39,7 @@ The first version of Bellfort sent up almost identical dust rings at every hit. 
 
 ![Spire conifers above the bend and the Bellfort orchard lane](racing/field/foliage.jpg)
 
-The upper crop at 615 m shows [Spire's redwood branches](spire-detail.md#redwoods-at-550-and-615-m). A second tier of saplings breaks up the wall of bare rock. The lower crop at 2,540 m shows the new low scrub in the hollows at Bellfort. Compare the gaps between the [orchard trees](https://commons.wikimedia.org/wiki/File:Orchard3.jpg) and the [Appian Way tree studies](appian-woods.md). The distant canopy still uses cutouts and some crowded silhouettes repeat. [Close views of the Romans](roman-procession.md) show where repeated faces and simple hands remain visible.
+The upper crop at 615 m shows [Spire's redwood branches](spire-detail.md#redwoods-at-550-and-615-m). A second tier of saplings breaks up the wall of bare rock. The lower crop at 2,540 m shows the new low scrub in the hollows at Bellfort. Compare the gaps between the [orchard trees](https://commons.wikimedia.org/wiki/File:Orchard3.jpg) and the [Appian Way tree studies](appian-woods.md). The distant canopy still uses cutouts and some crowded silhouettes repeat. [Close views of the Romans](roman-procession.md) show how the guards grip their shields and how the senators’ sleeves move with their arms.
 
 ## Repeat the checks
 
@@ -53,4 +53,4 @@ PHONE=1 STATION=550 FRAMES=14 node scripts/performance.mjs spire
 node --test test/{course-action,driver-show,action-audio,car-sun,flock,harbour-show}.test.js
 ```
 
-With Chromium 156 and SwiftShader at 749 × 346, the 14-frame runs at Spire 550 m and Bellfort 2,540 m submitted medians of 377,332 and 410,987 triangles respectively. At 86 m in the Circus, a four-frame check with eight cars submitted a median of 405 draws and 468,893 triangles for the entire frame. These are software renderer measurements. They do not predict frame rates on phone hardware. The reduced-detail Roman procession uses at most six batches. A one-metre sweep of Via Imperia peaked at 40,363 procession triangles before additional rendering passes.
+In an earlier check with Chromium 156 and SwiftShader at 749 × 346, the 14-frame runs at Spire 550 m and Bellfort 2,540 m submitted medians of 377,332 and 410,987 triangles respectively. At 86 m in the Circus, a four-frame check with eight cars submitted a median of 405 draws and 468,893 triangles for the entire frame. These are software renderer measurements. They do not predict frame rates on phone hardware. The [current procession measurements](roman-procession.md#rendering-cost) cover the full cast on both tiers. The compact version peaks at 20 draws and 35,025 triangles before extra passes.

@@ -1,14 +1,34 @@
 # Via Imperia procession
 
-Via uses the [eight Meridian actors](people.md) that also appear in the circuit galleries. The head meshes share the same face texture and neck pivots. The nearby and distant versions keep each person's features and facing direction. Guards with helmets use only the portion of their hair that fits under the brow. The costumes, shield decoration and poses are original to this project.
+Watch the two lines of soldiers at the Circus entrance. The spears come upright in a ripple. The guards lift the shields off the step, keeping one hand over the curved rim. Farther up the road the senators turn towards the car. Some keep one arm low while others raise a hand in greeting. **Settings → Motion → Reduced** holds the ranks still.
 
-The procession responds to the approaching driver. The figures turn at the hips and neck with their feet planted on the stone steps. Reduced motion holds the ranks still. The lower graphics tier draws half of the figures at shorter range and skips their dynamic shadows. The costumes combine visual cues from several periods of imperial Rome.
+## From the car
 
-Use the chase camera to check whether a driver can distinguish a person carrying a shield from another red course sign. The first detail to check is the space between the helmet and the top edge of the shield. At racing speed the band of armour in that gap matters more than the number of rivets on it.
+The first four rows show the 640 × 360 chase view at **51, 52, 76 and 92 m**, enlarged 2×. The earlier build is on the left throughout. At 52 m a lone soldier used to appear on the empty step, already 17 pixels tall. At 76 m the old compact build drew five people. All 22 heads now project into the chase view at both levels of detail. At 92 m the count rises from six to 18.
+
+The bottom row is a native-size crop from the same phone profile, looking across the steps at **4,093 m**. The two additional spectators flank the man in brown. The nearest one keeps his elbow bent as he turns.
+
+![Matched phone views of both guard ranks at the Circus and spectators by the temple](racing/field/rome-chase.webp)
+
+## From the road edge
+
+These are 1:1 crops from 1,600 × 900 frames at **106 and 139 m**. The same car, road, sun and race clock drive each pair. The inspection camera sits 5.8 m from the centre line.
+
+![The centurion’s spear and shield grips and a waving spectator’s collar, sleeve and gathered toga](racing/field/rome-portraits.webp)
+
+The [eight Meridian actors](people.md) keep their original head pivots and face textures. The costume fits around the neck as the head turns. The [hand bake](../scripts/bake-roman-hands.mjs) samples the shading on the palms and keeps the fingers aligned with the wrist through detail changes. Only the baked meshes ship with the game.
+
+| Meridian rig | Clip | Pose |
+| --- | --- | --- |
+| `Female_Adult_09` | `wave` at 1.56 s | Open palm of a spectator |
+| `Male_Adult_14` | `knock_door` at 3.55 s | Fist around the spear |
+| `Male_Adult_14` | `listen` at 3.61 s | Relaxed fingers over the shield binding or gathered cloth |
+
+Two independent changes shape the toga. The supporting hand travels with the long fold from the shoulder to the opposite hip. The other sleeve gathers as the elbow rises. Skin follows the actor’s complexion even when the wool is dyed. Faces still repeat along the course. Close inspection shows angular fingers and simplified creases, particularly on the compact meshes.
 
 ## Costume references
 
-The soldiers in the photographs are modern reenactors. The sources below link to the images and credits on Wikimedia Commons.
+The costumes combine details from several periods. The reference photographs show modern reenactors, surviving armour and sculpture. The links lead to the photographs and credits on Wikimedia Commons. The game uses original costume meshes.
 
 | Source | What to look for |
 | --- | --- |
@@ -21,25 +41,42 @@ The soldiers in the photographs are modern reenactors. The sources below link to
 | [Tiberius from Capri, Louvre Ma 1248](https://commons.wikimedia.org/wiki/File:Tiberius_Capri_Louvre_Ma1248.jpg) | The folds sag into several long loops. Their weight gathers at one hip and continues down one side of the body. |
 | [François Tomb painting at Vulci](https://commons.wikimedia.org/wiki/File:Contemporary_portrayal_of_a_toga_picta.jpg) | Dark ceremonial cloth and a contrasting border show how the drape can read at a distance. |
 | [L’Arringatore](https://commons.wikimedia.org/wiki/File:L%27Arringatore.jpg) | One raised hand leaves open space beside the head. The fold from shoulder to opposite hip follows the gesture. |
+| [Reenactors throwing pila](https://commons.wikimedia.org/wiki/File:Pilensalve.jpg) · [Pilum detail](https://commons.wikimedia.org/wiki/File:Pilum.jpg) | Follow the changing angle of the long shaft above each grip. The iron point is narrower than the wooden shaft. |
+| [Testudo formation](https://commons.wikimedia.org/wiki/File:Testudo_formation.jpg) | The highlights on the curved shield rims repeat in a tight line. Even a distant gap breaks that rhythm. |
+| [Armour fragments beside a reconstruction](https://commons.wikimedia.org/wiki/File:Lorica_segmentata_remains_and_recreation.jpg) | The plates narrow towards the waist. The small brass fittings stand proud of the iron. |
+| [Troops crossing a bridge on Trajan’s Column](https://commons.wikimedia.org/wiki/File:007_Conrad_Cichorius%2C_Die_Reliefs_der_Traianss%C3%A4ule%2C_Tafel_VII_%28Ausschnitt_01%29.jpg) | The tops of the helmets and the line of the tunic hems stay readable where the figures overlap. |
+| [Togato Barberini](https://commons.wikimedia.org/wiki/File:Togato_Barberini.jpg) | The fabric near the throat pulls to one side and gathers over the left arm. |
+| [Togate figure from the Nymphaeum at Olympia](https://commons.wikimedia.org/wiki/File:Statue_of_a_man_in_Toga%2C_probably_Appius_Annius_Gallius%2C_father_of_Regilla%2C_from_the_Nymphaeum_of_Herodes_Atticus_at_Olympia%2C_dating_from_between_149_and_153_AD_%28posthumous%29%2C_Olympia_Archaeological_Museum%2C_Greece_%2814003830641%29.jpg) | One long diagonal fold cuts across the shorter hanging loops. The upper sleeve bunches above the elbow. |
+| [Genius wearing a toga, Walters 54.2329](https://commons.wikimedia.org/wiki/File:Roman_-_Genius_Wearing_a_Toga_-_Walters_542329_-_Three_Quarter_Left.jpg) · [Rear view](https://commons.wikimedia.org/wiki/File:Roman_-_Genius_Wearing_a_Toga_-_Walters_542329_-_Back.jpg) | The heavy panel runs over the left shoulder, around the arm and down the side. The right hand moves freely. |
+| [Via Labicana Augustus](https://commons.wikimedia.org/wiki/File:August_Labicana_Massimo_Inv56230.jpg) · [Gordian III in Berlin](https://commons.wikimedia.org/wiki/File:Roman_Emperor_Gordian_III%2C_238-242_CE._Marble._Acquired_in_Paris%2C_France%2C_in_1742_CE._Altes_Museum%2C_Berlin.jpg) | Compare the large hanging loop over the thigh with the tighter band across the chest. |
 
-## Chase review
+## Rendering cost
 
-At 76 m the soldiers framed the entrance and their spear shadows crossed the road. At 96 m and again at 6,014 m, the raised shields covered nearly every face. The long line of yellow crosses on red distracted from the people carrying them. At 1,730 m the first line of senators cut into the lettering below the statue of Augustus. The backlit figures at 4,081 m showed the repetition most clearly. Eight raised arms and their shadows repeated at the same interval.
+Both tiers keep the same people on each step. The compact meshes preserve the shoulder, wrist, shield rim and helmet positions with fewer triangles. Software rendering also skips people outside the camera’s field of view and omits dynamic shadows. Stationary sandals and step blocks reuse their transforms between changes to the visible group.
 
-A second pass lowered the shields, moved the spectators near Augustus seven metres up the road and varied the angle of the raised arms. These crops from the chase camera at 1,730 m, 4,081 m and 6,014 m are enlarged 2×. The initial version is on the left.
+A half-metre sweep of Via counted active procession meshes before camera culling and extra shadow passes. The peaks for draws and triangles can occur at different stations.
 
-![Augustus inscription, waving spectators and guards with lowered shields in the right column](racing/field/rome-ranks.jpg)
+| Detail | Peak draws before → after | Peak triangles before → after | Mean triangles per frame before → after |
+| --- | ---: | ---: | ---: |
+| Compact | 17 → 20 | 42,781 → 35,025 | 1,034 → 2,046 |
+| Full | 23 → 25 | 115,407 → 115,232 | 4,681 → 4,176 |
 
-A close view from just inside the track revealed gaps through the shield faces. The mesh joined the vertical strips to the binding instead of the adjacent strip. The fix keeps the strip indices independent of the trim.
-
-These 1:1 crops use a 25° vertical field of view, standing 6 m left of the centre line at 87 m and 131 m. After the third pass the red tunics stay behind the metal plates and the hem moves more closely with the legs. Close inspection still reveals simple hands, repeated faces and a much flatter treatment of cloth than in the sculpture studies.
-
-![Close view of guards in segmented armour and senators in two shades of cloth](racing/field/rome-costume.jpg)
+Keeping the distant people visible costs more on the approach. In the 640 × 360 chase at 76 m, the whole frame went from 237,461 to 246,148 submitted triangles. At 92 m the count fell from 246,807 to 236,144. These are SwiftShader submissions. They do not predict phone frame rates.
 
 ## Reproduce the comparison
 
+The left column used the procession from `f5c39f3`. To repeat the current pass, use Chromium at the default 40 m/s. The inspection option saves lossless PNG frames. Stations without an inspection lens use the chase camera.
+
 ```sh
-TRACK=delta OUT=/tmp/rome-parade node scripts/spire-tour.mjs 76 96 117 1712 1730 4081 4110 6014 6045
+TRACK=delta ROME_DETAIL=1 PHONE=1 OUT=/tmp/via-phone node scripts/spire-tour.mjs 51 52 76 92 87 106 124 139 4075 4093 6058
+TRACK=delta ROME_DETAIL=1 HD=1 OUT=/tmp/via-desktop node scripts/spire-tour.mjs 51 76 92 87 106 124 131 135 139 4075 4093 6058
+node --test test/{procession,roman-civic,roman-hands,course-action,faces,instance-uploads}.test.js
 ```
 
-Use `HD=1` for 1,600 × 900 frames. Check the near side of the road as the guards step back, then compare the far side a few frames later. The shields should clear the driving line throughout the animation.
+To rebuild the hands, use the [Meridian checkout and ImageMagick setup](people.md) from the face bake.
+
+```sh
+node scripts/bake-roman-hands.mjs ../meridian-2050/public/people
+```
+
+The [early chase crops](racing/field/rome-ranks.jpg) and [first costume study](racing/field/rome-costume.jpg) record the earlier shield height and the placement of the spectators near Augustus.
