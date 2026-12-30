@@ -121,6 +121,14 @@ export function* coveSteps(group, b, track, start, end, shoulder) {
     for (let j = 1; j <= 11; j++) row.push(sample(mix(ridge, shore - 7, j / 11)))
     row.push(sample(shore - 5.7, 0xf9f5ee), sample(shore - 5, 0xe3dddb, 0.87))
     dry.push(row)
+    // Blend the final market slab into the dune without a vertical step.
+    // Its seaward outer edge drops another 9 cm across the six metres.
+    if (i === 0) {
+      for (let j = 3; j <= 5; j++) {
+        const d = (0.5 - row[j][3]) * 18
+        row[j][1] = p.y - 0.28 - 0.09 * clamp((d - 10.15) / 6.15)
+      }
+    }
     const tide = [
       row.at(-1),
       sample(shore - 4.54, 0xd4d4d9, 0.65),

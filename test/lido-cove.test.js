@@ -4,6 +4,8 @@ import { TRACKS } from '../shared/track.js'
 import { surfaceAt } from '../client/districts.js'
 import { landscape } from '../client/lido-land.js'
 import { sandProfile } from '../client/lido-cove.js'
+import { duneSteps } from '../client/lido-dunes.js'
+import { finishBuild } from '../client/build-steps.js'
 
 const track = TRACKS.lido
 
@@ -60,5 +62,42 @@ test('the berm grades into the tidal slope below the angle of repose and both pa
   for (const s of [727, 736]) {
     const { p, elevation } = sandProfile(track, s)
     assert.ok(elevation(14.53) > p.y - 0.49)
+  }
+})
+
+test('the grass roots, shrubs and rock heads keep clear of the driving lane on both tiers', () => {
+  const road = Array.from({ length: 230 }, (_, i) => track.sample(695 + i * 0.8))
+  function clearance([x, y, z]) {
+    assert.ok([x, y, z].every(Number.isFinite))
+    let distance = Infinity
+    for (const p of road) distance = Math.min(distance, (p.x - x) ** 2 + (p.z - z) ** 2)
+    return Math.sqrt(distance)
+  }
+  for (const compact of [false, true]) {
+    let blades = 0,
+      ledges = 0
+    const sink = {
+      face(points, paint, material, uv) {
+        if (material !== 'leaf') return
+        assert.ok(uv.every(u => u > 0 && u < 1))
+        for (const p of points) assert.ok(clearance(p) > 9.5)
+        blades++
+      },
+      sheet() {}
+    }
+    const stone = {
+      stack(p, yaw, rx, rz) {
+        assert.ok(clearance(p) - 1.6 * Math.max(rx, rz) > 9)
+        ledges++
+      }
+    }
+    const plants = {
+      foliage(p) {
+        assert.ok(clearance(p) > 9.7)
+      }
+    }
+    finishBuild(duneSteps(sink, track, stone, plants, compact))
+    assert.ok(ledges > 6)
+    assert.ok(blades > 200 && blades < (compact ? 500 : 1200))
   }
 })

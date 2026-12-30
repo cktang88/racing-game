@@ -76,7 +76,7 @@ export function* swashSteps(b, profiles, wind, compact) {
       if (!compact) put(line, -head + 0.16, 0.066, 0.52, froth * 1.14, 0.88)
       put(line, -0.71 * head, 0.072 + front * 0.04, 0.84 + chop * 0.044, 0.91, 0.53)
       put(line, -0.18 * head, 0.082, 0.21 - chop * 0.061, 0.68, 0.26 + 0.14 * front)
-      put(line, 0.07, 0.119, 0.33, 0.82, 0.71)
+      put(line, 0.07, 0.119, 0.45, 1.12, 0.95)
       // The bright lip overtakes the foot and folds back into the trough.
       const toe = max(0.64, 1.32 + 1.29 * roll - 0.96 * front + 0.14 * chop)
       const curl = rise * (0.27 + 0.73 * front)
