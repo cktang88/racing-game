@@ -1,0 +1,64 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { TRACKS } from '../shared/track.js'
+import { surfaceAt } from '../client/districts.js'
+import { landscape } from '../client/lido-land.js'
+import { sandProfile } from '../client/lido-cove.js'
+
+const track = TRACKS.lido
+
+test('the cove runs from the buried lip of the sand lane to the sea with no folds or open wet seam', () => {
+  const beds = []
+  const sink = {
+    sheet(rows, color, material) {
+      if (material === 'dune' || material === 'strand') beds.push({ rows, material })
+    },
+    face() {},
+    beam() {}
+  }
+  landscape(sink, track)
+  const wet = beds.find(b => b.material === 'strand').rows
+  const dry = beds.find(b => b.rows[0].at(-1) === wet[0][0]).rows
+  assert.ok(dry.length > 90)
+  const area = (a, b, c) => (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])
+  for (const { rows } of beds) {
+    for (let i = 1; i < rows.length; i++) {
+      for (let j = 1; j < rows[i].length; j++) {
+        const a = rows[i - 1][j - 1],
+          b = rows[i - 1][j],
+          c = rows[i][j],
+          d = rows[i][j - 1]
+        assert.ok(area(a, b, c) > 0 && area(a, c, d) > 0)
+      }
+    }
+  }
+  for (let i = 0; i < wet.length; i++) {
+    assert.deepEqual(dry[i].at(-1), wet[i][0])
+    assert.equal(wet[i].at(-1)[1], 0)
+  }
+  const lip = beds.find(b => b.material === 'dune' && b.rows[0][0] === dry.at(-1)[0]).rows
+  const period = track.length / Math.round(track.length / 18)
+  const start = lip.at(-1)[0][4] * period
+  assert.equal(surfaceAt(track, start + 0.01), 'beach')
+  assert.notEqual(surfaceAt(track, start - 0.01), 'beach')
+  for (const [inner, outer] of [...lip, ...dry]) {
+    const s = inner[4] * period
+    const road = track.sample(s).y
+    assert.ok((0.5 - inner[3]) * 18 < track.edge(s, -1))
+    assert.ok(inner[1] < road && outer[1] > road)
+  }
+})
+
+test('the berm grades into the tidal slope below the angle of repose and both palms meet the dune', () => {
+  for (let s = 722; s < 859; s++) {
+    const { shore, ridge, elevation } = sandProfile(track, s)
+    for (let d = ridge; d < shore; d += 0.2) {
+      const slope = (elevation(d) - elevation(d + 0.2)) / 0.2
+      assert.ok(slope > 0 && slope < 0.58)
+    }
+  }
+  for (const s of [727, 736]) {
+    const { p, elevation } = sandProfile(track, s)
+    assert.ok(elevation(14.53) > p.y - 0.49)
+  }
+})

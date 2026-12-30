@@ -66,7 +66,7 @@ function arcades(b, track) {
   for (const [start, end] of [
     [-179, 84],
     [139, 242],
-    [547, 755],
+    [547, 719],
     [1216, 1343]
   ]) {
     for (let s = start; s < end; s += 9.5) arch(s, 16.3)

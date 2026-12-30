@@ -21,7 +21,7 @@ export function addScenery(group, track = TRACKS.lido, software) {
 export function* addScenerySteps(group, track, software) {
   const b = batches(group, seasideMaterials(group, software))
   yield
-  const land = yield* landscapeSteps(b, track)
+  const land = yield* landscapeSteps(b, track, group)
   yield
   const stone = yield* limestoneSteps(b, track)
   const trees = nursery(b, track)

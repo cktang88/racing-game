@@ -1,5 +1,6 @@
 import { finishBuild } from './build-steps.js'
 import { at, frame, randomSource, clamp, mix, tau } from './lido-batch.js'
+import { coveSteps } from './lido-cove.js'
 
 const { sin, cos, min, max, abs, ceil, hypot } = Math
 const bands = [
@@ -87,7 +88,7 @@ export function landscape(b, track) {
   return finishBuild(landscapeSteps(b, track))
 }
 
-export function* landscapeSteps(b, track) {
+export function* landscapeSteps(b, track, group) {
   const random = randomSource(8790)
   const { sheet } = b
   const road = []
@@ -186,11 +187,16 @@ export function* landscapeSteps(b, track) {
   // A narrow pale cap on darker fieldstone. The soil level changes slowly
   // beside the street, then rises sharply into the inland terraces.
   const chunks = ceil(track.length / 48)
+  const n = 20
+  // Cut along actual quay vertices so the last market stall still has a
+  // floor and the coast rejoins the masonry just beyond the sandy bend.
+  const step = track.length / (chunks * n)
+  const market = Math.round(722 / step)
+  const cliff = Math.ceil(858 / step)
   for (let i = 0; i < chunks; i++) {
     yield
     const from = (i * track.length) / chunks,
       to = ((i + 1) * track.length) / chunks
-    const n = 20
     const lines = [[], [], [], [], [], [], [], [], [], []]
     for (let j = 0; j <= n; j++) {
       const s = mix(from, to, j / n),
@@ -221,8 +227,15 @@ export function* landscapeSteps(b, track) {
     sheet([lines[0], lines[1]], 0xbdb79c)
     sheet([lines[1], lines[2]], 0xfff0de, 'masonry')
     sheet([lines[9], lines[3], lines[4], lines[5]], warm)
-    promenadeFloor(b, lines[6], lines[7])
-    sheet([lines[7], lines[8]], 0xd7c4b2, 'masonry')
+    const first = Math.max(0, cliff - i * n)
+    const last = Math.min(n, market - i * n)
+    if (last > 0 || first < n) {
+      const start = last > 0 ? 0 : first
+      const end = last > 0 ? last : n
+      const [inside, outside, foot] = lines.slice(6, 9).map(row => row.slice(start, end + 1))
+      promenadeFloor(b, inside, outside)
+      sheet([outside, foot], 0xd7c4b2, 'masonry')
+    }
     const turf = []
     for (const x of [11.86, 14.5, 18.2, 23.6, 29.5]) {
       const row = []
@@ -239,6 +252,7 @@ export function* landscapeSteps(b, track) {
     }
     sheet(turf, 0xb3e882, 'grass')
   }
+  yield* coveSteps(group, b, track, market * step, cliff * step, shoulder)
   return { ground, point, shoulder, groves, setback }
 }
 
