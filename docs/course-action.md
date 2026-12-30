@@ -12,6 +12,7 @@ The [current chase gallery](../README.md#a-lap-in-pictures) shows one highlight 
 | --- | --- |
 | [Spire, 488 m](racing/field/spire-grove.webp) and [2,034 m](racing/field/spire-flight.webp) | Monarchs rise through sunbeams on the redwood trail. Three aircraft cross at the high bridge. Their engines pan with the planes. |
 | [Via, 2,226 m](racing/field/imperial-fountain.webp) | Alternating spouts throw water into bowls on the opposite parapet. Sunlight catches a narrow rainbow in the spray from certain angles. |
+| [Bellfort, 2,912 m](bellfort-joust.md) | Lances split above the timber divider. The bay passes the judges with an empty saddle. |
 | [Bellfort, 3,558 m](racing/field/abbey-flight.webp) | Wind carries chaff from the mill earlier in the lap. At the abbey, watch the three clappers swing as the doves lift. |
 | [Nami, 93 m](racing/field/nami-shells.webp) | Two shells bloom on the opening straight. Listen for seven separate reports on the later bridge. |
 | [Lido, 654 m](racing/field/lido-crest.webp) | The crest curls, throws spray over the wall and drains in streams. There’s a second break on the return leg. |

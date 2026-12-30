@@ -10,6 +10,10 @@ In an earlier build, ten scripted races with all five cars averaged 3m 17s. See 
 | **Orchard · 2,557 m** | **Market · 3,842 m** |
 | ![First cart crossing the right half of the lane](racing/bellfort-orchard.jpg) | ![A wagon on the left entering the shuttered market street](racing/bellfort-market.jpg) |
 
+[![The two knights race past the centre of the tilt](racing/field/joust-strike.webp)](bellfort-joust.md)
+
+At 2.9 km look left for the tournament. [See the lance strike, the fall and the photo references](bellfort-joust.md). The horses and riders stay behind the fence.
+
 ## Where to pass
 
 - **Guild Row, 196–435 m.** Move right before the first fork. The lane dips four metres below the main route. Watch for merging traffic as the houses open up.

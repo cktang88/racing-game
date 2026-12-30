@@ -89,7 +89,7 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 | Gravel rattles under the tyres. Look for roots and flared trunks at the verge, and patches of sunlight across the ruts in Fir Hollow. Beyond the redwoods, three aircraft cross the bridge. | Look left for the [legionaries](docs/people.md) and [spectators](docs/gallery-crowd.md) at the Circus. Three bronze dolphins send water over the aqueduct in sequence. Look for starlings over the temple and rose petals on the home straight. |
 | **Bellfort Vale** | **Nami Crossing** |
 | [![Doves fly under the stained glass and vaulted roof of the abbey](docs/racing/field/abbey-flight.webp)](docs/racing/field/abbey-flight.webp) | [![Two fireworks open above the wet road and illuminated bridge at Nami](docs/racing/field/nami-shells.webp)](docs/racing/field/nami-shells.webp) |
-| Pass the trebuchets as [the castle walls fall](docs/racing/field/siege.mp4). Around 2.9 km, two mounted knights lower their lances on the left. Listen for splintering timber before the bells and doves at the abbey. | Follow the fireworks from the starting bridge to the harbour. Seven bursts fire from three banks along the next span. Ease off and the far racks wait for you. At the steelworks, sparks skip across wet pavement. |
+| Pass the trebuchets as [the castle walls fall](docs/racing/field/siege.mp4). Around 2.9 km, [two mounted knights lower their lances](docs/bellfort-joust.md) on the left. Listen for splintering timber before the bells and doves at the abbey. | Follow the fireworks from the starting bridge to the harbour. Seven bursts fire from three banks along the next span. Ease off and the far racks wait for you. At the steelworks, sparks skip across wet pavement. |
 | **Costa Lido** | **Caldera Run** |
 | [![A turquoise breaker spills over the seawall beside the waterfront houses](docs/racing/field/lido-crest.webp)](docs/racing/field/lido-crest.webp) | [![Steam escapes from the two valves beside the cooling towers](docs/racing/field/caldera-vent.webp)](docs/racing/field/caldera-vent.webp) |
 | Hug the seawall as a breaker curls over it. Follow the foam down to the beach and kick up sand. Look for paired tyre grooves in the damp strip. A second swell hits the return leg. | Two blasts throw sandstone into the canyon. Around the cooling towers, follow the steam main to two valves that open a beat apart. |
@@ -98,6 +98,10 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 <summary>More race photos and driving tips</summary>
 
 ![A shielded Falco S vaults two cars above the Tideway fork on Costa Lido](docs/racing/tideway.webp)
+
+[![Two lances break above the divider at Bellfort's tournament, seen from the spectator rail](docs/racing/field/joust-strike.webp)](docs/bellfort-joust.md)
+
+[See the charge from the car and the rail](docs/bellfort-joust.md). Your approach sets the timing. Even in a full room, the horses, the crack of the lances and the cheers wait for you.
 
 [![Bellfort Vale, inside the gatehouse](public/circuits/vale.webp)](docs/bellfort.md)
 
