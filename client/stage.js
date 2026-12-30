@@ -13,6 +13,7 @@ import { filterShadow } from './tent-shadow.js'
 import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN } from './daylight.js'
 import { readProbe } from './probe.js'
 import { courseStream } from './course-stream.js'
+import { courseFilter } from './course-filter.js'
 import { buildCourseSteps } from './coast.js'
 import { addScenerySteps } from './scenery.js'
 import { addCalderaSteps } from './caldera.js'
@@ -76,7 +77,8 @@ function* unload(group) {
 
 // Light placement and fog are tied to each sky's horizon. Reuse the same
 // light objects across selections so the WebGPU deferred passes stay valid.
-export function createStage(scene, skyLight, sun, software, encounters = driverShow()) {
+export function createStage(scene, skyLight, sun, software, encounters = driverShow(), limited = false) {
+  const filter = courseFilter(software, limited)
   let compactSky = software
   let retiring,
     active,
@@ -96,6 +98,7 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
     // A new selection may replace a suspended builder. Detach immediately
     // and finish the same cleanup before starting another circuit.
     if (group) {
+      filter.clear()
       retiring = unload(group)
       active = group = null
       scene.environment = null
@@ -171,13 +174,9 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
     const filtered = new Set()
     yield* visitSteps(group, o => {
       if (o.receiveShadow) filterShadow(o.material)
-      // The CPU renderer emulates anisotropic fetches by hand. Keep the
-      // normal mip chain and bilinear taps there. Real GPUs retain the
-      // authored filter width on every scan and marking.
-      if (software && o.material && !filtered.has(o.material)) {
+      if (o.material && !filtered.has(o.material)) {
         filtered.add(o.material)
-        for (const map of Object.values(o.material))
-          if (map?.isTexture && map.anisotropy > 1) map.anisotropy = 1
+        filter.add(o.material)
       }
     })
     scene.add(group)
@@ -241,6 +240,7 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
       finishBuild(build(track))
     },
     graphics(quality) {
+      filter.graphics(quality)
       compactSky = quality === 'speed' || (quality === 'auto' && software)
       if (!compactSky) group?.promoteSky?.()
     },
