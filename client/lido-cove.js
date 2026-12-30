@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clamp, mix } from './lido-batch.js'
+import { swashSteps } from './lido-swash.js'
 
 const { sin, cos, max, atan2 } = Math
 const { smoothstep } = T.MathUtils
@@ -86,12 +87,14 @@ export function* coveSteps(group, b, track, start, end, shoulder) {
     wet = [],
     bank = [],
     apron = []
+  const profiles = []
   const entry = 714
   const entrySections = Math.ceil(start - entry)
   for (let i = -entrySections; i <= sections; i++) {
     if (i % 30 === 0) yield
     const s = i < 0 ? mix(start, entry, -i / entrySections) : mix(start, end, i / sections)
-    const { p, shore, ridge, point } = sandProfile(track, s)
+    const profile = sandProfile(track, s)
+    const { p, shore, ridge, point } = profile
     const arc = atan2(sin(p.heading - 2.67), cos(p.heading - 2.67))
     const row = []
     function sample(d, paint = 0xfffffc, shade = 1) {
@@ -114,6 +117,7 @@ export function* coveSteps(group, b, track, start, end, shoulder) {
       if (i < 0) continue
     }
     row.push(sample(ridge))
+    profiles.push(profile)
     for (let j = 1; j <= 11; j++) row.push(sample(mix(ridge, shore - 7, j / 11)))
     row.push(sample(shore - 5.7, 0xf9f5ee), sample(shore - 5, 0xe3dddb, 0.87))
     dry.push(row)
@@ -151,4 +155,6 @@ export function* coveSteps(group, b, track, start, end, shoulder) {
   b.sheet(wet.reverse(), 0xffffff, 'strand')
   b.sheet(apron.reverse(), 0xffffff, 'dune')
   b.sheet(bank, 0xfbf2de, 'dune')
+  const wind = group?.children.find(m => m.material?.name === 'sky')?.material.uniforms.wind.value
+  if (wind) yield* swashSteps(b, profiles, wind.toArray(), b.materials.dune.isMeshLambertMaterial)
 }
