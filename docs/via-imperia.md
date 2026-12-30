@@ -11,6 +11,16 @@ See the [Roman architecture and planting study](racing/tour/delta-sources.md) fo
 
 The course uses the licensed texture scans listed in [the Lido credits](../public/lido/credits.txt). The two crossings, the three shortcuts and the market streets are checked for clearance by the vertical probes in [the course tests](../test/delta.test.js).
 
+## The shop streets
+
+[![The car rounds a corner past awnings and two-storey houses with an aqueduct ahead](racing/field/imperial-shops.webp)](racing/field/imperial-shops.webp)
+
+At 5,941 m look right for the lane of shops under the aqueduct. Across the lap, 127 doorsteps meet the road at different heights. Look for grain measures in 20 courtyards, loaves at 19 bakeries and dyed cloth at 18 merchants’ stalls. There are 166 street characters in 79 groups. They use the [Meridian 2050 actors](people.md) with Roman clothing.
+
+[![Street-level study of two townspeople and a bread counter under an arch with folded wooden shutters](racing/field/imperial-bakery.webp)](racing/field/imperial-bakery.webp)
+
+The bakery at 1,360 m borrows the low counter and stacks of round loaves from the [Pompeian bread fresco](https://commons.wikimedia.org/wiki/File:Sale_bread_MAN_Napoli_Inv9071_n01.jpg). Compare the deep opening at [Ostia’s thermopolium](https://commons.wikimedia.org/wiki/File:Ostia_Antica_-_Caseggiato_del_Termopolio_(5154206528).jpg) with [Trajan’s Market](https://commons.wikimedia.org/wiki/File:Markets_of_Trajan_%E2%80%94_Via_Biberatica_(14673711087).jpg). The folding shutters adapt the narrow wooden panels and crossbands of a surviving [interior partition in Herculaneum](https://commons.wikimedia.org/wiki/File:1982-10-08_partition_door.jpg). Their use on these shopfronts is an artistic choice.
+
 ## From historical records to the road
 
 [Rome’s account of the Circus Maximus](https://www.turismoroma.it/en/places/circus-maximus) describes an arena about 600 by 140 metres. The lap returns to its sand at 6,010 m and runs beside the spina through the start line. Look across the divider for the counter-straight, turning posts and the four faction colours. The [monument studies](rome-monuments.md) include the raised arm of Augustus, the triumphal arch and the seating.
