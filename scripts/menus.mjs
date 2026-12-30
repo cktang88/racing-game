@@ -79,7 +79,13 @@ try {
     const roster = Array.from({ length: 8 }, (_, id) => ({ ...driver, id: String(id) }))
     const records = Object.fromEntries(Object.keys(TRACKS).map(k => [k, { races: 0 }]))
     Object.assign(records.nami, {
-      races: 7, sprintBest: 61.592, best: 235.923, lap: 54.102, passes: 9, podiums: 2, wins: 1
+      races: 7,
+      sprintBest: 61.592,
+      best: 235.923,
+      lap: 54.102,
+      passes: 9,
+      podiums: 2,
+      wins: 1
     })
     const room = { track: 'caldera', code: 'ABCD2', players: roster }
     ui.tools(driver, false, false)
@@ -388,7 +394,7 @@ try {
         }
         if (name === 'results-sprint') {
           if (
-            !owner.querySelector('.lap-times').textContent.includes('1:01.59') ||
+            cells.some(cell => cell.querySelector('strong').textContent !== '1:01.59') ||
             !owner.querySelector('[data-act="restart"]')?.textContent.includes('Sprint again')
           )
             issues.push('sprint result missing sprint PB or rematch')

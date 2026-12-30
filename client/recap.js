@@ -46,8 +46,9 @@ export function recap(me, rows, track, record, session) {
     const t = stats.laps[i]
     const label = 'Lap ' + (i + 1)
     if (!t) return tally(label, '—')
+    const split = me.oneLap ? raceTime(t, 2) : t.toFixed(2) + '<i>s</i>'
     return `<div class="split-time${t === bestLap ? ' quickest' : ''}" title="${label} · ${raceTime(t)}">
-      <small>${label}</small><strong>${t.toFixed(2)}<i>s</i></strong></div>`
+      <small>${label}</small><strong>${split}</strong></div>`
   }).join('')
   const podium = finish != null && rank <= 3
   const highlight = raceHighlight(me, rows, record, track.length, laps)
