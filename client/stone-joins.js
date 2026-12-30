@@ -1,11 +1,14 @@
 import * as T from 'three'
 import { roadWear } from './wear.js'
-import { surfaceAt } from './districts.js'
+import { district, surfaceAt } from './districts.js'
+import { finishBuild } from './build-steps.js'
+import { approachDust } from './approach-dust.js'
 
 // Use the same road maps and the same UVs as the adjoining deck. Only
 // the opacity mask uses local coordinates, fading from the old kerb over
 // the paving. Nothing here changes the grip boundary or the route.
 export function driftMask(verge) {
+  if (!verge) return finishBuild(approachDust())
   const w = 384,
     h = 96
   const pixels = new Uint8Array(w * h * 4)
@@ -14,22 +17,18 @@ export function driftMask(verge) {
     const phase = (x / w) * Math.PI * 2
     const wave = 0.11 * Math.sin(phase * 3) + 0.07 * Math.cos(phase * 7) + 0.09 * Math.sin(phase * 13)
     for (let y = 0; y < h; y++) {
-      const k = 4 * (verge ? x * h + y : y * w + x)
+      const k = 4 * (x * h + y)
       seed = Math.imul(seed, 16807) >>> 0
       const d = (y + 0.5) / h
       const grit = (seed / 4294967296 - 0.5) * 0.56
-      const alpha =
-        1 -
-        (verge
-          ? T.MathUtils.smoothstep(d + grit * 0.31, 0.68 + 0.35 * wave, 0.94 + 0.21 * wave)
-          : T.MathUtils.smoothstep(d + grit * Math.sin(d * Math.PI), 0.06, wave + 0.77))
+      const alpha = 1 - T.MathUtils.smoothstep(d + grit * 0.31, 0.68 + 0.35 * wave, 0.94 + 0.21 * wave)
       // Match the green WebGL alpha lookup and scalar node conversions.
-      const fade = verge ? 1 - T.MathUtils.smoothstep(d, 0.93, 0.99) : 1
+      const fade = 1 - T.MathUtils.smoothstep(d, 0.93, 0.99)
       pixels[k] = pixels[k + 1] = pixels[k + 2] = pixels[k + 3] = 255 * alpha * fade
     }
   }
-  const mask = new T.DataTexture(pixels, verge ? h : w, verge ? w : h)
-  if (verge) mask.wrapT = T.RepeatWrapping
+  const mask = new T.DataTexture(pixels, h, w)
+  mask.wrapT = T.RepeatWrapping
   mask.channel = 1
   mask.minFilter = T.LinearMipmapLinearFilter
   mask.magFilter = T.LinearFilter
@@ -38,9 +37,9 @@ export function driftMask(verge) {
   return mask
 }
 
-export function spillMaterial(track, road, verge = false) {
+export function spillMaterial(track, road, verge = false, mask = driftMask(verge)) {
   const apron = road.clone()
-  apron.alphaMap = driftMask(verge)
+  apron.alphaMap = mask
   apron.transparent = true
   apron.depthWrite = false
   apron.polygonOffset = true
@@ -57,43 +56,49 @@ export function spillMaterial(track, road, verge = false) {
 }
 
 export function stoneJoins(track, strip, paving, rail) {
+  return finishBuild(stoneJoinSteps(track, strip, paving, rail))
+}
+export function* stoneJoinSteps(track, strip, paving, rail) {
   if (track.id === 'nami') return
+  const dust = yield* approachDust()
   const historic = track.id === 'delta' || track.id === 'vale'
   const sill = historic ? rail.clone() : null
   if (sill) sill.name = 'Stone sill'
-  // Weathered mortar overshoots the neat edge of the paving. Reuse one
-  // apron per circuit, and keep it off bridge expansion joints.
-  const deposit = historic
-    ? 'arena'
+  // The looser surface moves across the harder one. Preserve which
+  // scan is actually in use, including the separate haul road on Spire.
+  const deposits = historic
+    ? ['arena']
     : track.id === 'lido'
-      ? 'quayside'
+      ? ['beach', 'quayside']
       : track.id === 'spire'
-        ? 'gravel'
-        : 'slab'
+        ? ['gravel', 'hardpan']
+        : ['hardpan', 'slab', 'foundry']
   const aprons = new Map()
-  return ({ start, route, surface, edge }) => {
+  return ({ start, end, route, surface, edge }) => {
     if (route || !start) return
     const last = surfaceAt(track, start - 0.01)
     if (last === surface || last === 'pier' || surface === 'pier') return
     const left = edge(-1),
       right = edge(1)
-    const sand = last === 'beach' || surface === 'beach'
-    const material = sand ? 'beach' : deposit
-    if (last === material || surface === material) {
-      const road = paving(material)
+    const material = deposits.find(name => last === name || surface === name)
+    if (material && last !== 'steel' && surface !== 'steel') {
+      const forward = last === material
+      const districtId = district(track.id, forward ? start - 0.01 : start)
+      const road = paving(material, districtId === 'haul')
       let apron = aprons.get(road)
       if (!apron) {
-        apron = spillMaterial(track, road)
+        apron = spillMaterial(track, road, false, dust)
         aprons.set(road, apron)
       }
-      const forward = last === material
-      const reach = sand
-        ? 8.3
-        : historic
-          ? 5
-          : deposit === 'gravel'
-            ? 7.2
-            : 2.8 + 0.9 * Math.cos(start * 7.03)
+      const hard = material === 'quayside' || material === 'foundry'
+      const variation = Math.cos(start * 7.03)
+      // Stop before the next lane diverges. A single ribbon across a
+      // lane split would bridge empty air or paint over its median.
+      const reach = Math.min(
+        forward ? end - start : start,
+        (hard ? 4.7 : forward ? 12.7 : 10.6) * (1 + 0.16 * variation)
+      )
+      const u = variation < 0 ? 0 : 1
       strip(
         apron,
         left,
@@ -106,7 +111,7 @@ export function stoneJoins(track, strip, paving, rail) {
         0.35,
         0,
         true,
-        forward ? [0, 1, 0, 1] : [1, 0, 1, 0]
+        forward ? [u, 1 - u, 0, 1] : [u, 1 - u, 1, 0]
       )
     } else if (historic) {
       // Two staggered courses of pale dressed stone at changes of paving.

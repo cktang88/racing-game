@@ -10,7 +10,7 @@ import { textureSteps } from './textures.js'
 import { roadSections } from './ribbons.js'
 import { junctionSteps, medianBand } from './median.js'
 import { looseSurfaceSteps } from './loose-surface.js'
-import { spillMaterial, stoneJoins } from './stone-joins.js'
+import { spillMaterial, stoneJoinSteps } from './stone-joins.js'
 import { paving, pavingSteps } from './pavement.js'
 import { shoulderBed, splitStreets } from './districts.js'
 import { pool, standingWaterSteps } from './wet-surface.js'
@@ -104,7 +104,7 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
   yield
   const pavement = yield* pavingSteps(track, light, loader)
   yield
-  const join = stoneJoins(track, strip, pavement, barriers)
+  const join = yield* stoneJoinSteps(track, strip, pavement, barriers)
   yield
   const markings = streetMarkings(track, strip, loader)
   yield
