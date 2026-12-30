@@ -14,7 +14,7 @@ Look for the **shape of the arrow** first. Painted boards at the outside of a be
 | --- | --- | --- |
 | [Via Imperia](via-imperia.md) | Packed sand in the circus, dark stone on the main streets and paler paving in the forums | Raised footways, travertine blocks, red and gold panels, timber at the circus |
 | [Bellfort Vale](bellfort.md) | Cobbles, packed farm tracks and timber crossings | Oak posts through the fields, masonry around the keep and shield-shaped turn boards |
-| [Spire Pass](spire-detail.md) | Gravel and earth among the roots, shale on the ridges, steel on the suspension span and boards on the coastal crossing | Needle beds on the open trail, a timber divider at Fir Hollow, rock on the ridge and timber pointers with green ends |
+| [Spire Pass](spire-detail.md) | Gravel and earth among the roots, shale on the ridges, steel on the cable-stayed span and boards on the coastal crossing | Needle beds on the open trail, a timber divider at Fir Hollow, rock on the ridge and timber pointers with green ends |
 | [Caldera Run](caldera.md) | Red cinders, hardpan and cracked salt beds. The mine and trestles have metal decks | Volcanic rock and rough timber, with work lamps inside Red Vein Mine |
 | [Costa Lido](lido.md) | Damp sand between 714 and 858 m, stone on the headlands, timber ramps on the coast | Rope at the cove, low limestone on the promenade and timber pointers with blue-green ends |
 | [Nami Crossing](nami.md) | Wet city streets, brick and steel through the docks | Reflective rails, illuminated signs and the port’s amber gate lights |
@@ -27,7 +27,7 @@ The surfaces change how the car looks and sounds. Look for paired tyre grooves i
 
 | Costa Lido · 2,254 m | Spire Pass · 2,027 m |
 | --- | --- |
-| [![Wooden pointers and braking numbers at the double right above the harbour](racing/field/lido-way.webp)](racing/field/lido-way.webp) | [![Pale stone dust caught in the grooves of the suspension deck at sunset](racing/field/spire-scree.webp)](racing/field/spire-scree.webp) |
+| [![Wooden pointers and braking numbers at the double right above the harbour](racing/field/lido-way.webp)](racing/field/lido-way.webp) | [![Pale stone dust caught in the grooves of the cable-stayed deck at sunset](racing/field/spire-scree.webp)](racing/field/spire-scree.webp) |
 
 On Lido, the two rights run together. Read the **60** and **30** boards beside the sails, then watch for a left under the aqueduct. The wooden arrows have a pointed end, so you can read the shape against the water when glare washes out the paint.
 
