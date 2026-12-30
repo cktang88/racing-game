@@ -18,11 +18,14 @@ export function saddles(start, end) {
   return Array.from({ length: count + 1 }, (_, i) => start + (i * (end - start)) / count)
 }
 export const reliefMain = saddles(1968, 2090)
+// The uphill separator drains through a short blowdown line under its deck.
+const drain = { x: -10.82, y: 2.69 }
 export const vents = [
   [9, 0.8],
-  [14, 0.55]
-].map(([bay, bend]) => ({
+  [14, 0.55, drain]
+].map(([bay, bend, drain]) => ({
   bend,
+  drain,
   station: reliefMain[bay],
   x: throat + radius * sin(bend) + flare * cos(bend),
   y: takeoff + radius * (1 - cos(bend)) + flare * sin(bend),
@@ -77,7 +80,7 @@ function spring(mesh, place, x) {
   }
 }
 
-export function reliefValve(mesh, place, x, beam, turnedShell, bend) {
+export function reliefValve(mesh, place, x, beam, turnedShell, { bend, drain }) {
   const bar = (a, b, w, h, c) => beam(mesh, place(...a), place(...b), w, h, c)
   turnedShell(
     mesh,
@@ -120,6 +123,11 @@ export function reliefValve(mesh, place, x, beam, turnedShell, bend) {
   outlet(mesh, place(x + 0.76, takeoff), place(x + 1.02, takeoff), 0.485, zinc, true, 12)
   outlet(mesh, place(x + 0.84, takeoff), place(x + 0.92, takeoff), 0.493, iron, false, 12)
   elbow(mesh, place, bend)
+  if (drain) {
+    const mouth = place(drain.x, drain.y)
+    outlet(mesh, place(x, drain.y), mouth, 0.152, steel, false, 8)
+    outlet(mesh, place(drain.x - 0.19, drain.y), mouth, 0.188, amber, false, 8)
+  }
 
   // Open service deck, toe board and access ladder. Keep the rail well
   // behind the road barrier and brace both corners back to the saddle.

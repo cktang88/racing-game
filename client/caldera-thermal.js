@@ -36,7 +36,7 @@ function steamMain({ track, batch, frame, ground }, beam, plate, turnedShell, li
     for (const dx of [-1.1, 1.1]) beam(steel, here(x + dx, 1.25), here(x + dx, 2.47), 0.45, 0.24, iron)
     beam(steel, here(x - 1.37, 2.48), here(x + 1.37, 2.48), 0.69, 0.29, rust)
     const vent = vents.find(v => v.station === s)
-    if (vent) reliefValve(steel, here, x, beam, turnedShell, vent.bend)
+    if (vent) reliefValve(steel, here, x, beam, turnedShell, vent)
     if (previous) {
       outlet(steel, previous(x, 1.77), here(x, 1.77), 0.36, blue)
       outlet(steel, previous(x - 0.82 * side, 1.61), here(x - 0.82 * side, 1.61), 0.136, orange)
