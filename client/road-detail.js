@@ -31,40 +31,56 @@ function deck(indices) {
   return result
 }
 
-// Join two consecutive rail segments only when both edges stay within
-// 5 cm of their original chord. Retain the tightest curves, the sag of a
-// rope fence and the changing height of a splitter without another draw.
-function rail(indices, positions) {
-  const result = new indices.constructor(indices.length)
+// Each row holds two XYZ points. Check every intermediate row on BOTH
+// edges at its original fraction of the strip. A midpoint check alone
+// would miss a ridge on just one side or a double bend in the road.
+function followsChord(p, start, steps) {
+  const span = 6 * steps
+  for (let row = 1; row < steps; row++) {
+    const t = row / steps
+    for (let a = start; a < start + 6; a += 3) {
+      const b = a + span, i = a + row * 6
+      const x = p[i] - p[a] - t * (p[b] - p[a])
+      const y = p[i + 1] - p[a + 1] - t * (p[b + 1] - p[a + 1])
+      const z = p[i + 2] - p[a + 2] - t * (p[b + 2] - p[a + 2])
+      if (x * x + y * y + z * z > 0.05 ** 2) return false
+    }
+  }
+  return true
+}
+
+// Keep the original 5 cm tolerance, strip ends and texture coordinates.
+// Straight retaining walls and fence runs can span up to eight intervals.
+function rail(indices, positions, result) {
   let k = 0
   for (let i = 0; i < indices.length; ) {
     const a = indices[i]
-    let join = i + 12 <= indices.length
-    for (let j = 3 * a; join && j < 3 * a + 6; j += 3) {
-      const x = positions[j] + positions[j + 12] - 2 * positions[j + 6]
-      const y = positions[j + 1] + positions[j + 13] - 2 * positions[j + 7]
-      const z = positions[j + 2] + positions[j + 14] - 2 * positions[j + 8]
-      join = x * x + y * y + z * z <= 0.1 ** 2
-    }
-    const b = a + (join ? 4 : 2)
+    let steps = Math.min(8, (indices.length - i) / 6)
+    while (steps > 1 && !followsChord(positions, 3 * a, steps)) steps--
+    const b = a + steps * 2
     result[k++] = a
     result[k++] = a + 1
     result[k++] = b
     result[k++] = b
     result[k++] = a + 1
     result[k++] = b + 1
-    i += join ? 12 : 6
+    i += steps * 6
   }
-  if (k < indices.length) return result.subarray(0, k)
+  if (k < indices.length) return result.slice(0, k)
 }
 
 export function roadDetail(positions, widths) {
   if (!widths.some(Boolean)) return
+  let scratch
   return {
     distance: 118,
     reduce(indices, cell) {
       if (widths[cell] === 6) return deck(indices)
-      if (widths[cell] === 1) return rail(indices, positions)
+      if (widths[cell] === 1) {
+        // Only the shortened list stays resident for each cell.
+        if (!scratch || scratch.length < indices.length) scratch = new indices.constructor(indices.length)
+        return rail(indices, positions, scratch)
+      }
     }
   }
 }

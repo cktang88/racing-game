@@ -132,10 +132,10 @@ export function ribbons(scene, track) {
       }
       if (i < n && (i === n - 1 || (i + 1) % interval === 0)) {
         ends.push(index.length)
-        // Wide deck strips and the two-coordinate rail atlas have
-        // known topology. Keep paint, junction decals and masks intact.
-        const rail = panel?.length === 2 && !material.userData.painted
-        widths.push(road && !panel ? 6 : rail ? 1 : 0)
+        // Rails and masonry walls have just two vertices per row, with
+        // UVs running along the strip. Keep paint and junction masks intact.
+        const edge = panel?.length === 2 || (!panel && material.userData.wallScale)
+        widths.push(road && !panel ? 6 : !road && edge && !material.userData.painted ? 1 : 0)
       }
     }
   }

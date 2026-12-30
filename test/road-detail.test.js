@@ -66,3 +66,51 @@ test('low-resolution decks preserve both seams, all edges and the close view', (
     }
   }
 })
+
+test('a distant bank keeps both stone edges, every cell boundary and the masonry chart', () => {
+  const group = new T.Group()
+  const track = {
+    cuts: [],
+    length: 330,
+    sample: s => ({ x: 0.3 * Math.sin(0.14 * s), y: 0, z: -s, heading: 0 })
+  }
+  const { strip, flush } = ribbons(group, track)
+  const stone = new T.MeshBasicMaterial()
+  stone.userData.wallScale = 0.245
+  // A ledge on just the lower edge. Neither point is a midpoint of its cell.
+  const floor = (_, s) => (Math.abs(s - 227) < 0.1 ? -3.3 : Math.abs(s - 241) < 0.1 ? -2.8 : -3)
+  strip(stone, -9, -9, 0, floor, 0, track.length, 1, 1)
+  flush()
+  const g = group.children[0].geometry
+  const original = g.index.array.slice()
+  const { position, uv } = g.attributes
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  camera.position.set(0, 2, 18)
+  group.userData.cullRoad(camera, false, 0.75)
+  const seen = g.index.array.subarray(0, g.drawRange.count)
+  assert.ok(seen.length < original.length * 0.52)
+  assert.deepEqual(seen.subarray(0, 88 * 6), original.subarray(0, 88 * 6))
+  assert.ok(seen.includes(227 * 2 + 1) && seen.includes(241 * 2 + 1))
+  for (let i = 0; i <= track.length; i += 22) assert.ok(seen.includes(2 * i))
+  const point = i => new T.Vector3().fromBufferAttribute(position, i)
+  let end = 0
+  for (let j = 0; j < seen.length; j += 6) {
+    const a = seen[j], b = seen[j + 2]
+    assert.equal(a, end)
+    assert.deepEqual([...seen.subarray(j, j + 6)], [a, a + 1, b, b, a + 1, b + 1])
+    for (let k = a + 2; k < b; k += 2) {
+      const t = (k - a) / (b - a)
+      for (const side of [0, 1]) {
+        const chord = point(a + side).lerp(point(b + side), t)
+        assert.ok(chord.distanceTo(point(k + side)) <= 0.05)
+        const u = T.MathUtils.lerp(uv.getX(a + side), uv.getX(b + side), t)
+        assert.ok(Math.abs(u - uv.getX(k + side)) < 0.00001)
+        assert.equal(uv.getY(k + side), uv.getY(a + side))
+      }
+    }
+    end = b
+  }
+  assert.equal(end, 2 * track.length)
+  group.userData.cullRoad(camera, false, 1)
+  assert.deepEqual(g.index.array, original)
+})
