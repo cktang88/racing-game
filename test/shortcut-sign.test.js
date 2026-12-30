@@ -10,6 +10,10 @@ test('the 13 country and historic shortcut signs preserve the approach, destinat
   // support geometry and the reservation for HUD labels all use the real scene.
   const original = globalThis.document
   globalThis.document = {
+    createElementNS() {
+      // The country signs share the verge batch with textured boulders.
+      return { addEventListener() {}, removeEventListener() {} }
+    },
     createElement() {
       const labels = []
       const brush = new Proxy(
