@@ -866,12 +866,12 @@ function* viaduct(group, track, ground, visibility, stone) {
   mesh.frustumCulled = false
   mesh.instanceMatrix.setUsage(T.StreamDrawUsage)
   mesh.instanceColor.setUsage(T.StreamDrawUsage)
-  return (frustum, eye) => {
+  return (frustum, eye, sunMap) => {
     let count = 0,
       first = Infinity,
       end = 0
     for (const cell of cells) {
-      if (frustum && !frustum.intersectsBox(cell.box) && cell.box.distanceToPoint(eye) > 72) {
+      if (frustum && !frustum.intersectsBox(cell.box) && (!sunMap || cell.box.distanceToPoint(eye) > 72)) {
         cell.offset = -1
         continue
       }
@@ -926,10 +926,11 @@ export function* addSpireSteps(group, track, software) {
   const crossing = yield* viaduct(group, track, ground, visibility, map('vale/limestone'))
   yield
   const water = yield* spireCoast(group, track, visibility, software)
-  return (time, _dt, camera) => {
-    const frustum = visibility.update(camera)
+  return (time, _dt, camera, _scale, sunMap = true) => {
+    // Only a live shadow map needs pylons and piers behind the eye.
+    const frustum = visibility.update(camera, sunMap)
     water(time, frustum)
-    crossing(frustum, camera?.position)
+    crossing(frustum, camera?.position, sunMap)
     if (camera?.position) faceTrees(camera.position)
   }
 }

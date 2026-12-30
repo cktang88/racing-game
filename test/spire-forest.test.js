@@ -270,6 +270,14 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     }
     update(0, 0, camera)
     assert.deepEqual(streams.map(a => a.version), versions)
+    const lit = bridge.count
+    const litPiers = piers.geometry.drawRange.count
+    update(0, 0, camera, 0.6, false)
+    assert.ok(bridge.count > 0 && bridge.count < lit, 'skip unseen spans without a sun map')
+    assert.ok(piers.geometry.drawRange.count <= litPiers)
+    update(0, 0, camera, 1, true)
+    assert.equal(bridge.count, lit)
+    assert.equal(piers.geometry.drawRange.count, litPiers)
     update(0, 0, null)
     assert.equal(bridge.count, full)
     assert.deepEqual(bridge.instanceMatrix.array, transforms)
