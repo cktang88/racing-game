@@ -32,20 +32,30 @@ export function circuitBar(id, { editable = true, rematch = false, perLap = fals
   </${tag}>`
 }
 
-export function circuitPicker(current, records = {}) {
+function bestTimes(record, laps, perLap) {
+  const times = []
+  if (perLap && record?.sprintBest > 0) times.push('1 lap ' + raceTime(record.sprintBest, 2))
+  if (record?.best > 0) times.push((perLap ? laps + ' laps ' : '') + raceTime(record.best, 2))
+  return times.length ? '<span class="best">Best &nbsp; ' + times.join(' · ') + '</span>' : ''
+}
+
+export function circuitPicker(current, records = {}, { perLap = false } = {}) {
   return `<h2>Choose circuit</h2><div class="circuits">${Object.values(TRACKS)
     .map((t, i) => {
-      const best = records[t.id]?.best
+      const laps = lapsFor(t)
+      const distance = perLap
+        ? (t.length / 1000).toFixed(2) + ' km per lap'
+        : laps + ' laps · ' + ((laps * t.length) / 1000).toFixed(2) + ' km'
       const selected = t.id === current
       return `<button data-track="${t.id}" ${venue(t)} aria-pressed="${selected}">
         <span class="destination"><span>0${i + 1} &nbsp; / &nbsp; ${t.scene}</span>${selected ? '<b>Selected</b>' : ''}</span>
         <span class="circuit-title"><small>${t.style}</small>
           <strong>${t.name}</strong></span>
-        <span class="circuit-stats">${lapsFor(t)} laps · ${((lapsFor(t) * t.length) / 1000).toFixed(2)} km · ${t.ramps.length} ramps</span>
+        <span class="circuit-stats">${distance} · ${t.ramps.length} ramps</span>
         ${outline(t)}
         <span class="circuit-description">${t.description}</span>
         <span class="shortcuts">
-          <span><small>Shortcuts</small>${best > 0 ? `<span class="best">Best &nbsp; ${raceTime(best, 2)}</span>` : ''}</span>
+          <span><small>Shortcuts</small>${bestTimes(records[t.id], laps, perLap)}</span>
           ${circuits[t.id].cuts.map(c => c.name).join(' &nbsp; / &nbsp; ')}
         </span>
       </button>`

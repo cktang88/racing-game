@@ -127,7 +127,7 @@ export function home(driver) {
     </nav>
   </section>
   <aside class="spec" aria-label="Race setup">
-    ${circuitBar(driver.track)}
+    ${circuitBar(driver.track, { perLap: true })}
     <div class="model-pick">${arrow('model', -1)}<h2 aria-live="polite">${models[driver.model]}<small>${CARS[driver.model].advantage}</small></h2>${arrow('model', 1)}</div>
     ${equipped(driver)}
   </aside>`)
@@ -300,7 +300,10 @@ export function modal(key, driver, room, records, setup, muted, session) {
       settings: () =>
         preferencesPanel(setup, muted, document.body.dataset.renderer, document.body.dataset.adapter),
       abilities: () => abilities(driver, models[driver.model]),
-      circuits: () => circuitPicker(room?.track ?? driver.track, records),
+      circuits: () =>
+        circuitPicker(room?.track ?? driver.track, records, {
+          perLap: ['solo', 'home'].includes(document.body.dataset.view)
+        }),
       name: () =>
         `<form id="rename"><h2>Driver name</h2><div class="field"><input id="alias" maxlength="14" required autocomplete="nickname" aria-label="Driver name"><button class="square" aria-label="Save name">${icon('go')}</button></div></form>${savePanel()}${trophyRoom(records)}`,
       exit: () =>

@@ -182,6 +182,10 @@ try {
       screens[name] = () =>
         ui.modal(name, driver, null, records, settings, false, { cup, race: { track: 'nami' } })
     }
+    screens['circuits-solo'] = () => {
+      document.body.dataset.view = 'solo'
+      ui.modal('circuits', driver, null, records, settings, false)
+    }
     screens['pause-training'] = () =>
       ui.modal('pause', driver, null, records, settings, false, { training: true })
     screens.exit = () => ui.modal('exit', driver, null, records, settings, false)
@@ -260,6 +264,7 @@ try {
           'keyboard',
           'name-load',
           'circuits',
+          'circuits-solo',
           'abilities'
         ].includes(name)
       ) {
@@ -480,9 +485,16 @@ try {
         for (const button of owner.querySelectorAll('[data-bind]'))
           if (button.scrollWidth > button.clientWidth + 1) issues.push(button.id + ' keycap overflow')
       }
-      if (name === 'circuits') {
-        const best = owner.querySelector('[data-track=nami] .best')
-        if (!best?.textContent.includes('3:55.92')) issues.push('missing best time')
+      if (name.startsWith('circuits')) {
+        const best = owner.querySelector('[data-track=nami] .best')?.textContent || ''
+        const stats = owner.querySelector('[data-track=nami] .circuit-stats').textContent
+        if (!best.includes('3:55.92')) issues.push('missing full-race best')
+        if (name === 'circuits-solo') {
+          if (!best.includes('1 lap 1:01.59') || !best.includes('4 laps 3:55.92')) issues.push('race lengths mixed')
+          if (!stats.includes('km per lap')) issues.push('missing single lap distance')
+        } else if (!stats.includes('4 laps') || best.includes('1:01.59')) issues.push('incorrect room distance')
+        if (innerWidth >= 1200 && innerHeight >= 720 && owner.scrollHeight > owner.clientHeight + 1)
+          issues.push('circuits below the fold')
         const cards = owner.querySelectorAll('[data-track]')
         for (const card of cards)
           if (card.scrollWidth - card.clientWidth > 1) issues.push('circuit details overflow')
