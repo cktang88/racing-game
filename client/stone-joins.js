@@ -3,6 +3,7 @@ import { roadWear } from './wear.js'
 import { district, surfaceAt } from './districts.js'
 import { finishBuild } from './build-steps.js'
 import { approachDust } from './approach-dust.js'
+import { jointDepth } from './deck-joints.js'
 import { FORK_X, HALF_WIDTH } from '../shared/track.js'
 
 // Use the same road maps and the same UVs as the adjoining deck. Only
@@ -100,8 +101,31 @@ export function* stoneJoinSteps(track, strip, paving, rail) {
     if (last === surface || last === 'pier' || surface === 'pier') return
     const left = edge(-1),
       right = edge(1)
+    if (last === 'steel' || surface === 'steel') {
+      // Wheels carry grit beyond the first joint. On the far side a
+      // shorter wind-blown drift collects beside the exit plate. Borrow
+      // just the broken tail of the existing mask and keep the slot clear.
+      const entry = surface === 'steel'
+      const lip = start + (entry ? jointDepth : -jointDepth)
+      const road = paving(entry ? last : surface)
+      strip(
+        apron(road),
+        left,
+        right,
+        0.012,
+        0.012,
+        entry ? lip : lip - 3.8,
+        entry ? lip + 6 : lip,
+        1,
+        0.46,
+        0,
+        true,
+        entry ? [0, 1, 0.18, 1] : [1, 0, 1, 0.26]
+      )
+      return
+    }
     const material = deposits.find(name => last === name || surface === name)
-    if (material && last !== 'steel' && surface !== 'steel') {
+    if (material) {
       const forward = last === material
       const districtId = district(track.id, forward ? start - 0.01 : start)
       const road = paving(material, districtId === 'haul')

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
-import { splitStreets } from '../client/districts.js'
+import { splitStreets, surfaceAt } from '../client/districts.js'
 import { ribbons, roadSections } from '../client/ribbons.js'
 import { buildDeck } from '../client/road-furniture.js'
 
@@ -41,6 +41,29 @@ for (const track of [TRACKS.caldera, TRACKS.spire]) {
           assert.ok(Math.abs(bed.distance - joint.distance - 0.014) < 0.001)
         }
       }
+    }
+  })
+
+  test(track.name + ' carries loose ground onto the steel without filling the joints', () => {
+    const dust = []
+    function capture(mat, left, right, y, z, from, to, repeats, step, route, road, panel) {
+      if (!mat.userData.spill || surfaceAt(track, (from + to) / 2) !== 'steel') return
+      assert.equal(route, 0)
+      assert.ok(road && y < 0.025 && z < 0.025)
+      dust.push({ from, to, panel, mat })
+    }
+    const pave = buildDeck(track, capture, true, { load: () => new T.Texture() })
+    const spans = splitStreets(track, roadSections(track)).filter(s => !s.route && s.surface === 'steel')
+    assert.equal(dust.length, 2 * spans.length)
+    for (const { start, end } of spans) {
+      const entry = dust.find(d => d.from === start + 0.72)
+      const exit = dust.find(d => d.to === end - 0.72)
+      assert.equal(entry.mat.map, pave(surfaceAt(track, start - 0.01)).map)
+      assert.equal(exit.mat.map, pave(surfaceAt(track, end)).map)
+      assert.equal(entry.mat.alphaMap, exit.mat.alphaMap)
+      assert.ok(entry.to < exit.from)
+      assert.ok(entry.panel[2] > 0 && entry.panel[3] === 1)
+      assert.ok(exit.panel[2] === 1 && exit.panel[3] > 0)
     }
   })
 }
