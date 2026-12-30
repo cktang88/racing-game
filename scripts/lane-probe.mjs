@@ -8,6 +8,7 @@ import { TRACKS } from '../shared/track.js'
 import { cornerLimit } from '../shared/vehicle.js'
 import { CARS } from '../shared/models.js'
 import { makePickups } from '../shared/items.js'
+import { PAD } from '../shared/surfaces.js'
 
 const models = Object.keys(CARS)
 const speeds = [47, 55, 65, 77, 84]
@@ -63,6 +64,13 @@ export function drive(track, { model, v, x, s, end, route = 0, aim, driftUntil =
       safe = Math.min(safe, (0.89 * limit) / Math.abs(bend) + 2 * setup.brake * distance * 0.86)
     }
     controls.test.brake = !car.air && car.v * car.v > safe
+    // A held brake declines a strip. Lift for the contact tick on a
+    // lined-up approach, then brake for the bend at the new speed.
+    if (controls.test.brake && !car.route && !car.onPad) {
+      const next = car.s + car.v * DT
+      if (track.pads.some(p => Math.abs(p.s - next) < PAD.span && Math.abs(p.x - car.x) < PAD.half))
+        controls.test.brake = false
+    }
     const flying = car.air > 0
     stepRace(race, controls, DT)
     result.rail ||= car.railTime > 0

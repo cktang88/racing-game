@@ -90,7 +90,8 @@ const props = {
     ['cone', 245, 5.7],
     ['tire', 304, 7.45],
     ['break', 396, 1.66, 1],
-    ['barrel', 430, -6.43],
+    // Leave room to recover grip after the Container Row boost strip.
+    ['barrel', 456, -7.45],
     ['tire', 527, 7.45],
     ['break', 676, 5.7],
     ['cone', 748, -7.1],
