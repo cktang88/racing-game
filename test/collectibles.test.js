@@ -84,6 +84,32 @@ test('pickup lights gather gradually on approach without changing the near field
   }
 })
 
+test('the distant pad sheds subpixel dashes and restores full rails after an instant replay cut', () => {
+  const stands = collectibleStand()
+  const item = { id: 5, type: 'pulse', cooldown: 0 }
+  const rack = stands.create(item, TRACKS.spire.sample(535))
+  const [device, pad] = rack.children
+  const near = pad.geometry
+  const at = (d, scale = 1) => stands.update(rack, item, 4, d, 55, scale)
+  at(112)
+  assert.ok(!pad.visible && device.visible)
+  at(53)
+  assert.ok(pad.visible && pad.geometry.index.count < near.index.count / 2)
+  const far = pad.geometry
+  at(27)
+  assert.equal(pad.geometry, near)
+  at(27, 0.69)
+  assert.equal(pad.geometry, far)
+  item.cooldown = 1
+  at(110)
+  assert.ok(!rack.visible)
+  stands.reset(rack)
+  item.cooldown = 0
+  at(12, 0.69)
+  assert.equal(pad.geometry, near)
+  assert.ok(rack.visible && pad.visible && device.visible)
+})
+
 test('a spent rack relights at the end of cooldown and a missed Mine stays in shot after crossing', () => {
   for (const bitmask of [false, true]) {
     const stands = collectibleStand()

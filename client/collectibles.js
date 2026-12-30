@@ -5,11 +5,11 @@ import { ITEMS, PICKUP_COOLDOWN } from '../shared/items.js'
 const { PI, cos, sin } = Math
 // Rotating induction rails and scattered light are a single additive draw.
 // The falloff follows the physical base on hills. No camera-facing cards.
-function induction() {
+function induction(distant = false) {
   const vertices = [],
     color = [],
     indices = []
-  function band(points, start = 0, arc = 2 * PI, n = 36) {
+  function band(points, start = 0, arc = 2 * PI, n = distant ? 16 : 36) {
     const from = vertices.length / 3
     for (let i = 0; i <= n; i++) {
       const a = start + (arc * i) / n
@@ -58,8 +58,9 @@ function induction() {
       ],
       a,
       1.57,
-      15
+      distant ? 6 : 15
     )
+    if (distant) continue
     for (let j = 0; j < 3; j++)
       band(
         [
@@ -127,6 +128,7 @@ function motes() {
 export function collectibleStand() {
   const models = createCollectibleLibrary()
   const rails = induction(),
+    farRails = induction(true),
     sparks = motes(),
     lamps = new Map()
   function create(item, p) {
@@ -188,14 +190,18 @@ export function collectibleStand() {
     // of bloom competing with the riders or the next flag marshal.
     const distant = ease(d, 18, 54)
     const light = (0.34 * charge + 0.66 * ready) * (1 - 0.62 * distant)
-    pad.material.opacity = fade * (state.passed ? Math.min(state.afterglow, light) : light)
+    pad.material.opacity =
+      fade * (1 - ease(d, 68, 108)) * (state.passed ? Math.min(state.afterglow, light) : light)
+    pad.visible = pad.material.opacity > 0.005
+    // At a shallow angle the outer dashes merge into a single pixel.
+    pad.geometry = d > (scale < 0.8 ? 22 : 39) ? farRails : rails
     pad.scale.y = 0.37 + 0.63 * ready
     pad.scale.x = pad.scale.z = 0.55 + 0.45 * charge
     pad.rotation.y = t * 1.81 + item.id
     device.visible = !empty
     if (empty) {
       dust.visible = false
-      bay.visible = pad.material.opacity > 0.005
+      bay.visible = pad.visible
       return 0
     }
     // Limit the projected diameter to 13% of screen height at the bonnet.
