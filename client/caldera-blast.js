@@ -3,7 +3,7 @@ import { blastBeats, cues } from './course-cues.js'
 import { finishBuild } from './build-steps.js'
 import { clamp, randomSource } from './lido-batch.js'
 import { arc, fallingStone } from './stone-flight.js'
-import { cloudSheet } from './caldera-clouds.js'
+import { cloudMaterial, cloudSheet } from './caldera-clouds.js'
 import { CALDERA_SUN } from './daylight.js'
 
 const { min, max, sin, cos, exp } = Math
@@ -132,17 +132,7 @@ export function quarryShow(group, track, software, fallback) {
   const rubble = fallingStone(group, 'Caldera · quarry', stone, slabs, count(software) - slabs, sandstone())
   const { pose } = rubble
   const atlas = group.userData.calderaDust
-  const cloud = cloudSheet(
-    group,
-    'Caldera · powder',
-    software ? 84 : 152,
-    new T.MeshBasicMaterial({
-      map: atlas || fallback,
-      transparent: true,
-      vertexColors: true,
-      depthWrite: false
-    })
-  )
+  const cloud = cloudSheet(group, 'Caldera · powder', software ? 84 : 152, cloudMaterial(atlas || fallback))
   const tint = new T.Color()
   const trail = new T.Vector3()
 

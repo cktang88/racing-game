@@ -4,6 +4,19 @@ import { uploadPrefix } from './wet-buffer.js'
 const { sin, cos } = Math
 const alpha = x => Math.min(1, Math.max(0, x))
 
+// Keep dust, steam and both eruption layers on one shader. Most of
+// the spatter atlas is clear. Skip those blends after the vertex fade,
+// with a cutoff at the smallest normal half-float to keep fine wisps.
+export function cloudMaterial(map) {
+  return new T.MeshBasicMaterial({
+    map,
+    vertexColors: true,
+    transparent: true,
+    alphaTest: 1 / 16384,
+    depthWrite: false
+  })
+}
+
 // Reuse four turbulent shapes from the Caldera dust atlas. Each layer
 // has its own size, colour, opacity and spin in the camera plane.
 export function cloudSheet(group, name, capacity, material) {

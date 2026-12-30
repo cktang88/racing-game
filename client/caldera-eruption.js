@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cloudSheet } from './caldera-clouds.js'
+import { cloudMaterial, cloudSheet } from './caldera-clouds.js'
 import { eruptionIndices, eruptionLife, fissure, flight, pour, pressure, streamSize } from './caldera-fissure.js'
 
 const { min, max, cos, sin, exp } = Math
@@ -8,13 +8,7 @@ const clamp = x => min(1, max(0, x))
 // Reuse the program already drawing blowing dust along the opening
 // straight. Grid warmup finds both maps on the hidden meshes.
 function sheet(group, name, map, count, order) {
-  const material = new T.MeshBasicMaterial({
-    map,
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false
-  })
-  const layer = cloudSheet(group, 'Caldera · ' + name, count, material)
+  const layer = cloudSheet(group, 'Caldera · ' + name, count, cloudMaterial(map))
   layer.mesh.renderOrder = order
   return layer
 }

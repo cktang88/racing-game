@@ -6,6 +6,7 @@ import { wireMaterial } from './overhead.js'
 import { sandstone, basinShadow, hotCrust } from './caldera-sandstone.js'
 import { basinMap } from './caldera-basin.js'
 import { penumbra } from './caldera-light.js'
+import { cloudMaterial } from './caldera-clouds.js'
 
 export function randomSource(seed) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -305,12 +306,7 @@ export function* calderaMaterialSteps(group, software) {
   const siding = surface('siding', 0.65, 0.79, 0.34)
   const timber = surface('timber', 0.53)
   const brush = new T.MeshBasicMaterial({ ...base, map: texture('scrub', true, false), alphaTest: 0.19 })
-  const dust = new T.MeshBasicMaterial({
-    vertexColors: true,
-    map: texture('dust', true, false),
-    transparent: true,
-    depthWrite: false
-  })
+  const dust = cloudMaterial(texture('dust', true, false))
   group.userData.calderaSpatter = texture('spatter', true, false)
   const ribs = yield* canvasMap(256, 512, spines)
   ribs.wrapS = ribs.wrapT = T.RepeatWrapping

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { vents } from './caldera-valves.js'
-import { cloudSheet } from './caldera-clouds.js'
+import { cloudMaterial, cloudSheet } from './caldera-clouds.js'
 import { randomSource } from './caldera-materials.js'
 import { CALDERA_SUN } from './daylight.js'
 
@@ -13,12 +13,7 @@ const sun = new T.Vector3().fromArray(CALDERA_SUN).normalize()
 // relief springs open at the same times as the hiss in the driver's ear.
 export function steamShow(group, track, software, fallback) {
   const atlas = group.userData.calderaDust
-  const material = new T.MeshBasicMaterial({
-    map: atlas || fallback,
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false
-  })
+  const material = cloudMaterial(atlas || fallback)
   const count = software ? 34 : 68
   // Two rising jets, half as many wisps on the near one, two throats
   // and a short discharge from the line below the uphill valve.

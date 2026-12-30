@@ -87,6 +87,11 @@ test('both banks stay in the chase view at speed in either lane and screen orien
     const group = new T.Group()
     const draw = eruption(group, aspect < 1, new T.Texture())
     const [ash, lava] = group.children
+    for (const { material } of [ash, lava]) {
+      // Skip clear texels but keep even a single alpha step at 2% opacity.
+      assert.ok(material.alphaTest > 0 && material.alphaTest < 0.02 / 255)
+      assert.ok(material.transparent && !material.depthWrite)
+    }
     const { position, color } = lava.geometry.attributes
     for (const s of [2550, 2614]) {
       for (const x of [-7, 7]) {
