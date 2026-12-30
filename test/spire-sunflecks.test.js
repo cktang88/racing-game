@@ -33,7 +33,7 @@ test('Spire projects one fixed canopy through the road and shoulder, respecting 
   const colours = new Uint8Array(fern.geometry.attributes.position.count * 3)
   fern.geometry.setAttribute('color', new T.BufferAttribute(colours, 3, true))
   for (const compact of [true, false]) {
-    finishBuild(sunflecks(group, { cover: () => 0 }, compact))
+    const air = finishBuild(sunflecks(group, { cover: () => 0 }, compact))
     colours.fill(96)
     finishBuild(frondLight(group, fern.material))
     const map = road.material.lightMap
@@ -44,8 +44,16 @@ test('Spire projects one fixed canopy through the road and shoulder, respecting 
     const a = road.geometry.attributes.uv2,
       b = verge.geometry.attributes.uv2
     let bright = 0,
-      dark = 0
+      dark = 0,
+      open = 0,
+      blocked = 0
     for (let i = 0; i < a.count; i++) {
+      const point = new T.Vector3().fromBufferAttribute(road.geometry.attributes.position, i)
+      const gap = air(point.x, point.y, point.z)
+      point.addScaledVector(sun, 37)
+      assert.ok(Math.abs(gap - air(point.x, point.y, point.z)) < 1e-8)
+      if (gap > 0.8) open++
+      if (gap < 0.1) blocked++
       assert.ok(Math.abs(a.getX(i) - b.getX(i)) < 1e-6)
       assert.ok(Math.abs(a.getY(i) - b.getY(i)) < 1e-6)
       const { width, height, data } = map.image
@@ -58,7 +66,10 @@ test('Spire projects one fixed canopy through the road and shoulder, respecting 
       if (data[p] < 35) dark++
     }
     assert.ok(bright > 20 && dark > 20)
-    finishBuild(sunflecks(group, { cover: () => 1 }, compact))
+    assert.ok(open > 20 && blocked > 20)
+    const shade = finishBuild(sunflecks(group, { cover: () => 1 }, compact))
+    const p = TRACKS.spire.sample(480)
+    assert.equal(shade(p.x, p.y + 5, p.z), 0)
     assert.ok(!road.material.lightMap.image.data.some(Boolean))
     colours.fill(96)
     finishBuild(frondLight(group, fern.material))

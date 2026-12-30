@@ -89,6 +89,13 @@ export function* sunflecks(group, light, compact) {
     fringe[127 * 128 + i] = fringe[i]
   }
   const noise = (u, v) => sample(fringe, 128, u % 127, v % 127)
+  function opening(u, y, sky) {
+    const leaf =
+      0.79 * noise(0.53 * u + 0.43 * y, 1.91 * y + 0.1 * u) +
+      1.65 * noise(1.41 * u + 1.16 * y, 3.1 * y + 0.46 * u) +
+      1.37 * noise(3.17 * u + 2.17 * y, 6.12 * y + 0.08 * u)
+    return sky * T.MathUtils.smoothstep(sky + leaf, 0.64, 1.31)
+  }
   const nx = compact ? 2 : 4,
     ny = nx * 2
   const w = width * nx,
@@ -107,11 +114,7 @@ export function* sunflecks(group, light, compact) {
           const sky = sample(exposure, width, u, v)
           if (sky < 0.04) continue
           const y = v + shear * u
-          const leaf =
-            0.79 * noise(0.53 * u + 0.43 * y, 1.91 * y + 0.1 * u) +
-            1.65 * noise(1.41 * u + 1.16 * y, 3.1 * y + 0.46 * u) +
-            1.37 * noise(3.17 * u + 2.17 * y, 6.12 * y + 0.08 * u)
-          const flux = 255 * sky * T.MathUtils.smoothstep(sky + leaf, 0.64, 1.31)
+          const flux = 255 * opening(u, y, sky)
           const p = 4 * (i + j * w)
           data[p] = flux
           data[p + 1] = 0.71 * flux
@@ -132,6 +135,16 @@ export function* sunflecks(group, light, compact) {
     // Compact Lambert gravel omits the normal and occlusion scans.
     // Match the exposed grains to the darker, rough full-detail deck.
     material.lightMapIntensity = material.isMeshLambertMaterial ? 2.25 : 3.75
+  }
+
+  // A gap can pass well above the road. Use the same needle pattern
+  // there, testing the depth of the air sample instead of the ground.
+  return (px, py, pz) => {
+    const u = pz * x - px * z - left
+    const y = py - (px * x + pz * z) * slope - base
+    const v = y - shear * u
+    if (v < 0 || u < 0 || u >= width || v >= height) return 0
+    return opening(u, y, 1 - light.cover(px, py, pz))
   }
 }
 
