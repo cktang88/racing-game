@@ -128,7 +128,8 @@ export function marketStall(b, wall, yaw, x, front, dye, soil) {
   const [px, , pz] = wall(x, 0, front)
   const rng = randomSource(1 + Math.abs(Math.floor(px * 281 + pz * 17123)))
   const width = 2.01 + 0.32 * rng()
-  const slide = 1.22 + 0.19 * rng()
+  // Leave the paving edge behind the nearest chevron foot on the bend.
+  const slide = 1.22 + 0.128 * rng()
   const back = 0.96 + 0.51 * rng()
   const f = (u, h, d) => wall(x + u, h - 0.668, front + back + d)
   const depth = slide + back + 0.08
@@ -138,4 +139,63 @@ export function marketStall(b, wall, yaw, x, front, dye, soil) {
   shelter(b, f, yaw, width, back, slide, dye, rng)
   trestle(b, f, yaw, dye, rng)
   return { origin: f(0, 0, 0), yaw }
+}
+
+// Vintners hang a hooped cask from a braced timber, as at Southampton's
+// Medieval Merchant's House. The surrounding booths fly trade colours.
+export function shopSign(b, wall, x, front, dye) {
+  const [px, , pz] = wall(x, 0, front)
+  const rng = randomSource(1 + Math.abs(Math.floor(px * 823 + pz * 3413)))
+  const height = 4.09 + 0.53 * rng()
+  const reach = 1.76 + 0.62 * rng()
+  const f = (u, v, d) => wall(x + u, height - v, front + reach + d)
+  b.beam(f(0, 0, -reach), f(0, 0, 0), 0.095, 0.081, heartwood)
+  b.beam(f(0, 0.91, -reach), f(0, 0, 1.037 - reach), 0.064, 0.061, oak)
+  if (rng() < 0.24) {
+    const iron = 0x583622
+    for (const z of [-0.762, -0.276]) b.beam(f(0, 0, -0.52), f(0, 0.38, z), 0.024, 0.024, iron, 4)
+    const rim = (v, r, light, c = oak) =>
+      Array.from({ length: 11 }, (_, i) => {
+        const a = (PI * i) / 5
+        return [...f(r * sin(a), v, r * cos(a) - 0.52), i / 10, v, light * (i % 2 ? 0.86 : 1), c]
+      })
+    b.sheet(
+      [
+        rim(0.351, 0.004, 0.61),
+        rim(0.35, 0.351, 0.78, iron),
+        rim(0.421, 0.36, 0.87),
+        rim(0.619, 0.406, 1.06),
+        rim(0.681, 0.414, 1, iron),
+        rim(0.743, 0.419, 1),
+        rim(0.966, 0.403, 0.83),
+        rim(1.029, 0.39, 0.65, iron),
+        rim(1.105, 0.38, 0.71),
+        rim(1.319, 0.337, 0.38, iron),
+        rim(1.32, 0.004, 0.61)
+      ],
+      oak,
+      'trim'
+    )
+    return
+  }
+  const end = 1.27 + 0.43 * rng()
+  const pennon = (v, d) => f(0.064 * sin(5 * d + v * 2) * v, v * end, d - 0.693)
+  if (rng() < 0.5) {
+    const rows = [0, 0.127, 0.241, 0.762, 0.876, 1].map(v =>
+      [-0.586, 0, 0.586].map(d => [...pennon(v, d), v, d, d === 0 ? 0.86 : 1])
+    )
+    for (let j = 0; j < rows.length - 1; j++) b.sheet(rows.slice(j, j + 2), j % 2 ? flax : dye, 'canvas')
+  } else {
+    const top = pennon(0.18, 0),
+      bottom = pennon(0.97, 0)
+    b.face([top, pennon(0.58, 0.39), bottom, pennon(0.58, -0.39)], flax, 'canvas')
+    for (const sign of [-1, 1]) {
+      const a = pennon(0, sign * 0.586)
+      const c = pennon(1, sign * 0.586)
+      const flank = pennon(0.58, sign * 0.39)
+      b.face([a, pennon(0, 0), top, flank], dye, 'canvas')
+      b.face([a, flank, c], dye, 'canvas')
+      b.face([c, flank, bottom, pennon(1.34, 0)], dye, 'canvas')
+    }
+  }
 }

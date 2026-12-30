@@ -3,7 +3,7 @@ import { sheaves, strawTexture } from './vale-harvest.js'
 import { marketBarrows } from './market-barrow.js'
 import { marketWares, shopWindow } from './market-wares.js'
 import { marketPlaces } from './market-people.js'
-import { marketStall } from './market-stalls.js'
+import { marketStall, shopSign } from './market-stalls.js'
 import { mill } from './vale-mill.js'
 import { abbey } from './abbey.js'
 import { gardens, wallVine } from './vale-gardens.js'
@@ -566,31 +566,8 @@ function house(b, p, side, random, farm, shop, soil) {
   for (let j = 0; j < floors; j++)
     b.box(f(0, 4 + j * 3.25, 0), w + 0.44, 0.23, d + 0.77, plaster ? timber : 0xb9a386, yaw)
   if (shop) {
-    const stall = marketStall(b, f, yaw, -w * 0.15, front + 0.06, shade, soil)
-    const u = w * 0.36
-    // Projecting trade colours are visible to drivers before the facade.
-    b.beam(f(u, 4.35, front), f(u, 4.35, front + 2.12), 0.095, 0.08, timber)
-    b.beam(f(u, 3.54, front), f(u, 4.35, front + 0.96), 0.06, 0.06, oak)
-    const pennon = (a, y, z) => f(u + 0.07 * sin(z * 4) + a, y, front + z)
-    b.face(
-      [
-        pennon(0, 4.32, 0.79),
-        pennon(0, 4.32, 2.04),
-        pennon(0, 2.91, 2.04),
-        pennon(0, 2.24, 1.41),
-        pennon(0, 2.91, 0.79)
-      ],
-      shade,
-      'canvas'
-    )
-    for (const a of [-0.06, 0.06]) {
-      b.face(
-        [pennon(a, 4.09, 1.41), pennon(a, 3.54, 1.84), pennon(a, 2.94, 1.41), pennon(a, 3.54, 1.01)],
-        ivory,
-        'canvas'
-      )
-    }
-    return stall
+    shopSign(b, f, w * 0.36, front, shade)
+    return marketStall(b, f, yaw, -w * 0.15, front + 0.06, shade, soil)
   }
 }
 
