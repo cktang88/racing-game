@@ -79,6 +79,19 @@ test('Lido leaves the town paving for sand below the cable cars, with clear edge
     assert.equal(material(713.99), 'piazza')
     assert.equal(material(714), 'beach')
     assert.equal(material(857.99), 'beach')
-    assert.equal(material(858), 'slab')
+    assert.equal(material(858), 'quayside')
+  }
+})
+
+test('unsealed and period roads have no asphalt deck or painted asphalt texture', () => {
+  for (const id of ['spire', 'caldera', 'vale', 'delta']) {
+    const track = TRACKS[id]
+    const paths = new Set()
+    const material = paving(track, false, { load(path) { paths.add(path); return new T.Texture() } })
+    for (const section of splitStreets(track, roadSections(track))) {
+      assert.notEqual(section.surface, 'asphalt')
+      assert.notEqual(material(section.surface).name, 'Asphalt')
+    }
+    assert.ok(!paths.has('/road/aggregate.webp'))
   }
 })

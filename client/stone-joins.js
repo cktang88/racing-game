@@ -84,7 +84,7 @@ export function* stoneJoinSteps(track, strip, paving, rail) {
     if (route) {
       // Carry fines off the unsealed spur within its own half of the
       // junction. The shared deck uses the same transverse scan origin.
-      if (surface !== 'slab' && surface !== 'forest') return
+      if (surface !== 'gravel' && surface !== 'forest') return
       const { side } = cut
       const left = side < 0 ? -HALF_WIDTH : FORK_X
       const right = side < 0 ? -FORK_X : HALF_WIDTH

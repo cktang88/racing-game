@@ -84,6 +84,8 @@ export function looseSurface(car, road = trackFor(car.track)) {
   if (road.id === 'nami') return null
   const bed = surfaceAt(road, car.s, car.route)
   if (bed === 'beach') return 'beach'
+  if (bed === 'shale' && !car.muddy) return 'shale'
+  if (bed === 'gravel' && road.id === 'caldera') return 'gravel'
   if (road.id === 'spire') {
     if (bed === 'forest') {
       const s = road.local(car.s)

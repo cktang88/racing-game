@@ -175,6 +175,7 @@ const materials = {
   pier: [7, [1.66, 1.17, 0.84], 1.05, 0.06, 1.32],
   hardpan: [6, [2.03, 1.94, 1.93], 0.99, 0.01, 0.88],
   gravel: [6, [0.86, 0.72, 0.61], 1, 0, 1.14],
+  shale: [4, [0.65, 0.62, 0.6], 1.04, 0, 1.35],
   forest: [6, [1.59, 1.42, 1.27], 1, 0, 1.22],
   steel: [7, [0.95, 1.02, 1.1], 0.83, 0.58, 1.76],
   foundry: [6, [1.61, 1.49, 1.42], 0.93, 0.14, 1.33],
@@ -194,11 +195,13 @@ export function paving(track, light, loader) {
 }
 export function* pavingSteps(track, light, loader) {
   const wet = track.id === 'nami'
-  // Both historic roads use unpainted surfaces.
+  // Avoid building the 1536 px painted atlas on unsealed and historic roads.
   const historic = track.id === 'delta' || track.id === 'vale'
-  const ash = historic ? {} : yield* pavementSteps(track, light, loader)
+  const unsealed = track.id === 'caldera' || track.id === 'spire'
+  const ash = historic || unsealed ? {} : yield* pavementSteps(track, light, loader)
   const table = new Map([['asphalt', ash]])
   return function material(name, gravel = false) {
+    if (unsealed && name === 'asphalt') return material('shale')
     const key = gravel ? 'haul' : name
     if (historic && name === 'asphalt') return material(track.id === 'vale' ? 'piazza' : 'basalt')
     if (table.has(key)) return table.get(key)
@@ -237,6 +240,7 @@ export function* pavingSteps(track, light, loader) {
       })
     }
     if (wet && name === 'steel') mat.color.multiplyScalar(0.38)
+    if (track.id === 'caldera' && name === 'shale') mat.color.multiply(new T.Color(1.09, 0.59, 0.45))
     if (courseKit(track.id) === 'caldera' && name === 'slab') mat.color.multiply(new T.Color(1.4, 1.41, 1.38))
     mat.userData.deck = name
     roadWear(mat, track, loader, ash.wearMap)

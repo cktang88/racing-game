@@ -231,7 +231,7 @@ function bake(track, survey) {
     for (let y = max(0, floor(rowAt(start - 8))); y < min(height, rowAt(end + 8)); y++) {
       const s = metres(y)
       const deck = surfaceAt(track, s, route)
-      const loose = deck === 'forest' || deck === 'gravel' || deck === 'beach'
+      const loose = deck === 'forest' || deck === 'gravel' || deck === 'beach' || deck === 'shale'
       const earth = loose || deck === 'arena' || deck === 'hardpan'
       const stone = deck === 'basalt' || deck === 'piazza' || deck === 'quayside'
       // Curvature and low-frequency wander carry the paired wheel paths

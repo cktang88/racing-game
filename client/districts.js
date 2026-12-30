@@ -96,7 +96,7 @@ export const districts = {
   arcus: { surface: 'basalt', rail: 1 },
   catch: { surface: 'pier', rail: 1 },
   grid: { surface: 'asphalt', rail: 0 },
-  cliff: { surface: 'slab', rail: 1 },
+  cliff: { surface: 'quayside', rail: 1 },
   quay: { surface: 'quayside', rail: 2 },
   town: { surface: 'piazza', rail: 3 },
   cove: { surface: 'beach', rail: 2 },
@@ -108,10 +108,10 @@ export const districts = {
   logging: { surface: 'gravel', rail: 3 },
   hollow: { surface: 'forest', rail: 3 },
   wash: { surface: 'hardpan', rail: 3 },
-  ridge: { surface: 'asphalt', rail: 0 },
+  ridge: { surface: 'shale', rail: 0 },
   ore: { surface: 'foundry', rail: 1 },
   mine: { surface: 'steel', rail: 1 },
-  highline: { surface: 'slab', rail: 2 },
+  highline: { surface: 'gravel', rail: 2 },
   salt: { surface: 'slab', rail: 2 },
   trestle: { surface: 'steel', rail: 1 },
   yard: { surface: 'dock', rail: 1 },
@@ -129,8 +129,12 @@ export function district(id, s, route) {
   while (i > 0 && s < changes[i][0]) i--
   return changes[i][1]
 }
+function roadSurface(id, name) {
+  if (name === 'grid' && (id === 'spire' || id === 'caldera')) return 'shale'
+  return districts[name].surface
+}
 export function surfaceAt(track, s, route) {
-  return districts[district(track.id, track.local(s), route)].surface
+  return roadSurface(track.id, district(track.id, track.local(s), route))
 }
 // Loose shoulders can begin before a change of terrain. The damp sand
 // left by the surf starts on the last paving stones above the cove.
@@ -144,7 +148,7 @@ export function splitStreets(track, sections) {
     let start = span.start
     const add = end => {
       const id = district(track.id, (start + end) / 2, span.route)
-      intervals.push({ ...span, start, end, id, ...districts[id] })
+      intervals.push({ ...span, start, end, id, rail: districts[id].rail, surface: roadSurface(track.id, id) })
       start = end
     }
     if (!span.route) for (const [s] of streets[track.id]) if (s > start && s < span.end) add(s)
@@ -172,8 +176,11 @@ export const scans = {
   brick: 'red_sandstone_pavement',
   sky: 'dirty_concrete'
 }
+// The exposed ridges use the same survey at a different stone size,
+// mineral colour and compaction. Ship only one copy of each texture.
+const source = name => name === 'shale' ? 'gravel' : name
 export function tilesFor(id) {
   const names = [...streets[id].map(change => change[1]), ...branches[id]]
-  return [...new Set(names.map(key => districts[key].surface))].filter(tile => tile !== 'asphalt')
+  return [...new Set(names.map(key => source(roadSurface(id, key))))].filter(tile => tile !== 'asphalt')
 }
-export const scanPath = (name, part) => '/road/sections/' + name + '-' + part + '.webp'
+export const scanPath = (name, part) => '/road/sections/' + source(name) + '-' + part + '.webp'

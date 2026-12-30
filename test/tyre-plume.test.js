@@ -127,7 +127,10 @@ test('dust and smoke share a single bounded draw, with no distant plume or share
 test('loose materials follow painted road transitions, shoulders, routes and the finish seam', () => {
   const at = (track, s, x = 0, muddy = false, route = 0) => looseSurface({ track, s, x, muddy, route })
   assert.equal(at('spire', 3590), 'shale')
-  assert.equal(at('spire', 4040), null)
+  assert.equal(at('spire', 4040), 'shale')
+  assert.equal(at('spire', 2110), null)
+  assert.equal(at('caldera', 2510), 'shale')
+  assert.equal(at('caldera', 1100, 0, false, 2), 'gravel')
   assert.equal(at('spire', 3600, 0, false, 1), null)
   assert.equal(at('delta', -3), 'arena')
   assert.equal(at('delta', 12), 'arena')
@@ -157,13 +160,14 @@ test('the logging road and Fir Hollow have grit, distinct tyre beds and no slab 
   const track = TRACKS.spire
   for (const lap of [0, 1, 2]) {
     for (const [station, route, material, spray] of [
-      [197.9, 0, 'asphalt', null],
+      [197.9, 0, 'shale', 'shale'],
       [198, 0, 'gravel', 'gravel'],
       [484, 0, 'gravel', 'gravel'],
       [702, 1, 'forest', 'earth'],
       [704, 0, 'gravel', 'gravel'],
       [853.9, 0, 'gravel', 'gravel'],
-      [854, 0, 'asphalt', null]
+      [854, 0, 'shale', 'shale'],
+      [1525, 2, 'gravel', 'gravel']
     ]) {
       const car = { track: 'spire', s: station + track.length * lap, route }
       assert.equal(surfaceAt(track, car.s, route), material)
