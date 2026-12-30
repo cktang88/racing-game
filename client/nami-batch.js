@@ -1,6 +1,7 @@
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { harborMaps } from './nami-paint.js'
+import { waterLights } from './nami-glints.js'
 import { roadVisibility } from './road-culling.js'
 
 export const tau = Math.PI * 2
@@ -347,16 +348,10 @@ export function shipyard(group, sheets = harborMaps()) {
   function halo(p, w, h, rgb, heading = 0, light = 1) {
     panel(p, w, h, heading, 'flare', full, rgb, light)
   }
-  function reflect(p, w, h, rgb, heading = 0, light = 1) {
-    const f = frame(p, heading)
-    face(
-      [f(-w / 2, 0, h), f(w / 2, 0, h), f(w / 2, 0, 0), f(-w / 2, 0, 0)],
-      rgb,
-      'reflection',
-      full,
-      0,
-      light
-    )
+  const sources = []
+  function reflect(point, width, length, rgb, heading = 0, light = 1) {
+    const radiance = new T.Color(rgb).multiplyScalar(light)
+    sources.push({ point, width, length, radiance, east: -sin(heading), north: cos(heading) })
   }
   function finish() {
     return finishBuild(finishSteps())
@@ -387,15 +382,16 @@ export function shipyard(group, sheets = harborMaps()) {
       }
     }
     buckets.clear()
+    const glints = sources.length ? waterLights(group, materials.reflection, sources) : null
     return function update(elapsedSeconds, camera) {
       for (const { mesh, move } of animated) move(mesh, elapsedSeconds)
-      visible.update(camera)
+      const view = visible.update(camera)
       skyline.update(camera)
       for (let i = 0; i < waves.length; i++) {
         const s = 0.5 + 0.5 * Math.cos(elapsedSeconds * 3.4 - (i * tau) / 4)
         waves[i].color.setScalar(0.27 + 1.36 * s * s)
       }
-      sheets.reflection.offset.y = (elapsedSeconds * 0.11) % 1
+      glints?.(elapsedSeconds, view, camera?.position)
     }
   }
   return { zone, motion, box, block, drum, join, beam, cable, face, panel, halo, reflect, finish, finishSteps }

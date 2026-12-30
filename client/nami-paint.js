@@ -367,18 +367,19 @@ function flare(c) {
   rect(c, g, 0, 0, 128, 128)
 }
 function reflection(c, rand) {
-  for (let y = 0; y < 256; y += 2) {
-    const width = 8 + rand() * 45
-    const x = 64 + rand() * 48 - 24
-    gradient(
-      c,
-      x - width,
-      y,
-      2 * width,
-      2,
-      ['#ffffff00', rand() > 0.58 ? '#ffffff91' : '#ffffff30', '#ffffff00'],
-      true
-    )
+  // Long soft colour under the lamp, broken into hundreds of separate
+  // specular points on the little wave faces. Wrap the ends of each mark.
+  gradient(c, 0, 0, 128, 256, ['#ffffff00', '#ffffff0b', '#ffffff00'], true)
+  for (let i = 0; i < 640; i++) {
+    const y = rand() * 256
+    const phase = (y * Math.PI) / 128
+    const x = 64 + 11 * Math.sin(phase * 5) + 7 * Math.sin(phase * 17) + 31 * (rand() + rand() - 1)
+    const width = Math.min(x - 1, 127 - x, 2 + rand() ** 2 * 21)
+    const height = 0.56 + rand() ** 2 * 2.1
+    const light = rand() > 0.73 ? '#ffffffd4' : rand() > 0.5 ? '#ffffff61' : '#ffffff2b'
+    const stroke = v => gradient(c, x - width, v, 2 * width, height, ['#ffffff00', light, '#ffffff00'], true)
+    stroke(y)
+    if (y + height > 256) stroke(y - 256)
   }
 }
 export function harborMaps() {
