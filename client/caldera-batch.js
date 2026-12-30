@@ -216,7 +216,7 @@ export function batches(group, materials) {
   }
 
   function* buildSteps(track) {
-    if (track) yield* groundLightSteps(tiles, batch, track)
+    if (track) yield* groundLightSteps(tiles, batch, track, group, materials.umbra)
     const local = []
     for (const { label, cast, mesh, limit } of tiles.values()) {
       yield

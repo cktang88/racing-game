@@ -2,6 +2,8 @@ import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { CUT_WIDTH } from '../shared/track.js'
 import { CALDERA_SUN } from './daylight.js'
+import { bakeDeckSteps } from './deck-shade.js'
+import { wearAtlas } from './wear.js'
 const { abs, min, max, ceil, round, sin, cos } = Math
 const clamp = x => max(0, min(1, x))
 const cliffs = new Set(['rock', 'fault', 'basalt', 'tube'])
@@ -14,7 +16,7 @@ export function groundLight(tiles, batch, track) {
   return finishBuild(groundLightSteps(tiles, batch, track))
 }
 
-export function* groundLightSteps(tiles, batch, track) {
+export function* groundLightSteps(tiles, batch, track, group, ink) {
   const size = 1088
   const depth = new Float32Array(size * size).fill(-100)
   const [sx, sy, sz] = CALDERA_SUN
@@ -97,6 +99,20 @@ export function* groundLightSteps(tiles, batch, track) {
       c[i + 1] *= 1 - 0.43 * shade
       c[i + 2] *= 1 + (foliage ? -0.19 : 0.28) * shade
     }
+  }
+
+  if (group?.bakeDeckShade) {
+    // The tunnel already has a darkened deck. Recover its exact
+    // distance interval on the shortcut, separate from the surface road.
+    const { strips, length } = wearAtlas(track)
+    const entry = (strips[1].origin + 309) / length
+    const exit = (strips[1].origin + 392) / length
+    yield* bakeDeckSteps(group, ink.color, ink.opacity, (x, y, z, v) => {
+      const amount = cover(x, y, z) * (v > entry && v < exit ? 0.31 : 1)
+      // Match the texel centres of the linear 64-step penumbra.
+      return clamp((amount * 64 - 0.5) / 63)
+    })
+    return
   }
 
   // Keep the shade continuous across the forks with an independent

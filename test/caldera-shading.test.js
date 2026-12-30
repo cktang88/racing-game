@@ -7,6 +7,35 @@ import { calderaNodes } from '../client/caldera-nodes.js'
 import { filterShadow } from '../client/tent-shadow.js'
 import { Batch } from '../client/caldera-batch.js'
 import { waterTank } from '../client/caldera-mine.js'
+import { groundLightSteps, penumbra } from '../client/caldera-light.js'
+import { finishBuild } from '../client/build-steps.js'
+import { wearAtlas } from '../client/wear.js'
+import { TRACKS } from '../shared/track.js'
+
+test('Baked volcanic shade keeps the extra tunnel tint off the main road', () => {
+  const group = new T.Group()
+  group.bakeDeckShade = true
+  const track = TRACKS.caldera
+  const atlas = wearAtlas(track)
+  const station = (s, route) => (s + atlas.strips[route].origin) / atlas.length
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(9), 3))
+  g.setAttribute('wearUV', new T.Float32BufferAttribute([
+    0.5, station(350, 0), 0.5, station(350, 1), 0.5, station(410, 1)
+  ], 2))
+  const material = new T.MeshLambertMaterial()
+  material.wearMap = new T.Texture()
+  group.add(new T.Mesh(g, material))
+  // All three samples are under the same rock in light space.
+  const mesh = new Batch()
+  mesh.face([[-70, 10, -70], [70, 10, -70], [0, 10, 70]], 0xffffff)
+  const tiles = [{ mesh, label: 'rock' }]
+  finishBuild(groundLightSteps(tiles, () => assert.fail('duplicate shadow sheet'), track, group, penumbra()))
+  const [road, tunnel, exit] = g.attributes.roadShade.array
+  assert.equal(road, 255)
+  assert.equal(exit, road)
+  assert.ok(tunnel > 74 && tunnel < 82)
+})
 
 test('Caldera shares one linear strata sample across displaced cliffs and preserves both lighting paths', async t => {
   const previous = globalThis.document
