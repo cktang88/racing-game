@@ -191,9 +191,25 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     camera.position.copy(track.sample(555))
     update(0.1, 0.1, camera)
     let updated = 0,
-      total = 0
+      total = 0,
+      stretch = 0
     for (const tree of trees) {
-      const pos = tree.geometry.attributes.position
+      const { position: pos, uv } = tree.geometry.attributes
+      // Both fixed and rotating cards must keep the same texel scale
+      // from roots to tips, including the asymmetrical crowns.
+      for (let i = 0; i < pos.count; i += 4) {
+        const width = uv.getX(i + 1) - uv.getX(i)
+        const tip = (uv.getX(i + 2) - uv.getX(i + 3)) / width
+        const left = (uv.getX(i + 3) - uv.getX(i)) / width
+        const dx = pos.getX(i + 1) - pos.getX(i)
+        const dz = pos.getZ(i + 1) - pos.getZ(i)
+        assert.ok(tip > 0 && tip < 0.75)
+        stretch = Math.max(stretch,
+          Math.abs(pos.getX(i + 2) - pos.getX(i + 3) - dx * tip),
+          Math.abs(pos.getZ(i + 2) - pos.getZ(i + 3) - dz * tip),
+          Math.abs(pos.getZ(i + 3) - pos.getZ(i) - dz * left)
+        )
+      }
       if (pos.usage !== T.StreamDrawUsage) continue
       assert.equal(pos.updateRanges.length, 1)
       const [{ start, count }] = pos.updateRanges
@@ -202,6 +218,7 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
       updated += count
       total += pos.array.length
     }
+    assert.ok(stretch < 0.0002, 'fir tips stay registered with the atlas after a camera pan')
     assert.ok(updated > 0 && updated < total / 2)
 
     const piers = group.getObjectByName('Spire · concrete piers')

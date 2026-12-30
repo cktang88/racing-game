@@ -447,6 +447,10 @@ function* woodland(group, ground, contour, software, shadeRoots) {
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 2
   const wood = new T.MeshBasicMaterial({ map, side: T.DoubleSide, vertexColors: true, alphaTest: 0.43 })
+  // Left and right half-widths at the crown of each fir in firs.webp.
+  // Keep 3% of the tile clear of the needles for filtering. Moving the UV
+  // and vertex together cuts off empty corners without stretching the tree.
+  const tips = [[0.28, 0.4], [0.52, 0.8], [0.22, 0.28]]
   // Rotate only the roadside crowns around their vertical axes. Looking
   // along a static third plane used to leave a vertical line in the canopy.
   const patches = []
@@ -474,13 +478,15 @@ function* woodland(group, ground, contour, software, shadeRoots) {
     for (const { x, y, z, h, close, bank } of grove) {
       const yaw = random() * Math.PI,
         width = h * (bank ? 0.248 + 0.199 * random() : 0.224 + 0.119 * random())
-      const u = floor(random() * 3) * 0.25
+      const cell = floor(random() * 3)
+      const u = cell * 0.25
+      const [left, right] = tips[cell]
       const sun = 0.41 + 0.62 * random() + 0.19 * sin(z * 0.18 + x * 0.06)
       const lean = (random() - 0.5) * h * (bank ? 0.21 : 0.09)
       const dx = -north * width * 0.58,
         dz = west * width * 0.58
       crowns.push([x - dx, y, z - dz, x + dx, y, z + dz, x + lean, y + h - 0.53, z])
-      if (close) near.push({ i: pos.length / 3, x, z, width, lean })
+      if (close) near.push({ i: pos.length / 3, x, z, width, lean, left, right })
       const count = close ? 1 : 2
       for (let n = 0; n < count; n++) {
         const angle = yaw + (n * Math.PI) / count
@@ -496,14 +502,14 @@ function* woodland(group, ground, contour, software, shadeRoots) {
           x + dx,
           foot,
           z + dz,
-          x + dx + lean,
+          x + dx * right + lean,
           top,
-          z + dz,
-          x - dx + lean,
+          z + dz * right,
+          x - dx * left + lean,
           top,
-          z - dz
+          z - dz * left
         )
-        tex.push(u + 0.002, 0, u + 0.248, 0, u + 0.248, 1, u + 0.002, 1)
+        tex.push(u + 0.002, 0, u + 0.248, 0, u + 0.125 + 0.123 * right, 1, u + 0.125 - 0.123 * left, 1)
         rgb.push(0.19, 0.2, 0.18, 0.19, 0.2, 0.18, sun, sun * 0.94, sun * 0.84, sun, sun * 0.94, sun * 0.84)
         indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
       }
@@ -530,7 +536,7 @@ function* woodland(group, ground, contour, software, shadeRoots) {
     for (const { near, attribute, last } of patches) {
       if (last.distanceToSquared(camera) < 0.09) continue
       let changed = false
-      for (const { i, x, z, width, lean } of near) {
+      for (const { i, x, z, width, lean, left, right } of near) {
         const dx = camera.x - x,
           dz = camera.z - z
         if (dx * dx + dz * dz > 320 * 320 && Number.isFinite(last.x)) continue
@@ -539,8 +545,8 @@ function* woodland(group, ground, contour, software, shadeRoots) {
           b = dx * scale
         attribute.setX(i, x - a).setZ(i, z + b)
         attribute.setX(i + 1, x + a).setZ(i + 1, z - b)
-        attribute.setX(i + 2, x + a + lean).setZ(i + 2, z - b)
-        attribute.setX(i + 3, x - a + lean).setZ(i + 3, z + b)
+        attribute.setX(i + 2, x + a * right + lean).setZ(i + 2, z - b * right)
+        attribute.setX(i + 3, x - a * left + lean).setZ(i + 3, z + b * left)
         changed = true
       }
       last.copy(camera)
