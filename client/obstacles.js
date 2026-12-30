@@ -268,8 +268,15 @@ function clearLens(slot, lens, boom, point) {
   }
 }
 
+// The fixed road marks share a draw. Keep both beacons on the gate
+// itself so they move with it.
+function sweep(side, shape, finish, pose = new T.Matrix4()) {
+  const marks = new T.InstancedMesh(shape, finish, 9)
+  for (let i = 0; i < marks.count; i++) marks.setMatrixAt(i, pose.setPosition(side * (0.5 + i * 0.97), 0, 0.54))
+  return marks
+}
+
 // Repeat the red-and-gold lozenge on the wagon blanket across its path.
-// All nine markers move through culling and disposal as a single draw.
 function cartSweep(side) {
   const diamond = new T.RingGeometry(0, 0.317, 4, 4).rotateX(-Math.PI / 2)
   const p = diamond.attributes.position
@@ -281,14 +288,7 @@ function cartSweep(side) {
     colours.setXYZ(i, c.r, c.g, c.b)
   }
   diamond.setAttribute('color', colours)
-  const marks = new T.InstancedMesh(
-    diamond,
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
-    9
-  )
-  const m = new T.Matrix4()
-  for (let i = 0; i < 9; i++) marks.setMatrixAt(i, m.makeTranslation(side * (0.5 + i * 0.97), 0, 0.54))
-  return marks
+  return sweep(side, diamond, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }))
 }
 
 export function makeProps(group, track, obstacles) {
@@ -327,13 +327,7 @@ export function* propSteps(group, track, obstacles) {
         // The working port keeps the lit line and beacons above wet asphalt.
         lights ||= new T.MeshBasicMaterial({ color: new T.Color(3.8, 1.3, 0.04) })
         bulb ||= new T.SphereGeometry(0.086, 8, 6)
-        slot.guide = new T.Group()
-        for (let i = 0; i < 9; i++) {
-          const dot = new T.Mesh(bulb, lights)
-          dot.position.set(prop.side * (0.5 + i * 0.97), 0, 0.54)
-          dot.scale.set(1.8, 0.38, 0.8)
-          slot.guide.add(dot)
-        }
+        slot.guide = sweep(prop.side, bulb, lights, new T.Matrix4().makeScale(1.8, 0.38, 0.8))
         for (const side of [-1, 1]) {
           const beacon = new T.Mesh(bulb, lights)
           beacon.position.set(side * 0.94, 1.15 - slot.model.pivot, 0.07)
@@ -424,11 +418,11 @@ export function* propSteps(group, track, obstacles) {
     for (const slot of slots) {
       for (const part of slot.parts) part.faded?.dispose()
       slot.guide?.removeFromParent()
+      slot.guide?.dispose()
       if (slot.cart) {
         slot.cart.dispose()
         slot.guide.geometry.dispose()
         slot.guide.material.dispose()
-        slot.guide.dispose()
       }
       slot.root.removeFromParent()
     }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group } from 'three'
+import { Group, Matrix4 } from 'three'
 import { TRACKS } from '../shared/track.js'
 import { makeObstacles } from '../shared/course.js'
 import { roadSetting } from '../client/road-setting.js'
@@ -89,8 +89,19 @@ test('all three Lido shortcuts carry coastal cargo while Nami keeps city hardwar
       if (p.period) assert.equal(main(p).children.length, p.wagon ? 0 : 2)
     }
     const markers = scene.children.filter(m => m.isInstancedMesh)
-    assert.equal(markers.length, props.filter(p => p.wagon).length)
-    for (const m of markers) assert.equal(m.count, 9)
+    const gates = props.filter(p => p.period)
+    assert.equal(markers.length, gates.length)
+    const pose = new Matrix4()
+    for (const [j, m] of markers.entries()) {
+      const gate = gates[j]
+      assert.equal(m.count, 9)
+      for (let i = 0; i < m.count; i++) {
+        m.getMatrixAt(i, pose)
+        const expected = gate.wagon ? new Matrix4() : new Matrix4().makeScale(1.8, 0.38, 0.8)
+        expected.setPosition(gate.side * (0.5 + i * 0.97), 0, 0.54)
+        assert.deepEqual(pose.elements, expected.elements.map(Math.fround))
+      }
+    }
     if (track.id === 'lido') {
       for (const p of props.filter(p => p.route)) {
         assert.equal(main(p).material.userData.roadSetting, 'beach')
@@ -114,8 +125,11 @@ test('all three Lido shortcuts carry coastal cargo while Nami keeps city hardwar
       }
     }
     let disposed = 0
+    let released = 0
+    for (const m of markers) m.addEventListener('dispose', () => released++)
     for (const material of surfaces.values()) material.map.addEventListener('dispose', () => disposed++)
     kit.dispose()
+    assert.equal(released, markers.length)
     assert.equal(disposed, surfaces.size)
     assert.equal(scene.children.length, 0)
   }
