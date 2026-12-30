@@ -402,6 +402,23 @@ The final column comes from a separate `FRAMES=4 node scripts/performance.mjs va
 - Completed road stencils and ramp pixels can be reused across courses. Each stage gets fresh Three.js texture objects. WebGL warmup checks distinct materials, including hidden effects, then limits uploads to 12 images or 4 million texels per slice. A larger texture gets a slice of its own.
 - Visibility tests reject bounds of whole spans before testing individual cells. Shorter road cells and bridge clusters reduce submitted geometry without splitting each cell into its own draw. A 50 m sampling of the Spire crossing reduced mean bridge triangles from 22,740 to 6,231. Pending edits survive skipped draws. WebGPU skips unchanged instance matrices, colours and flags. Adaptive resolution now sets the drawing buffer once per change.
 
+### Shared course scans
+
+Run `node scripts/course-scans.mjs` after `npm ci` to build all six scenes on the CPU. Add course IDs such as `spire delta` to narrow the run. For the baseline, copy the script into `scripts/` in a checkout of `6edae9c`. Both runs use the modest-device filter settings and synthetic images. Each cell shows the change for regular materials first and software materials second.
+
+| Course | TextureLoader calls before → after | Texture views | Sources after | WebGL keys after |
+| --- | --- | --- | --- | --- |
+| Spire Pass | 58 → 44 / 31 → 25 | 54 / 27 | 40 / 21 | 42 / 21 |
+| Via Imperia | 69 → 55 / 43 → 30 | 55 / 29 | 51 / 26 | 53 / 26 |
+| Caldera Run | 66 → 60 / 43 → 40 | 62 / 39 | 56 / 36 | 56 / 36 |
+| Costa Lido | 50 → 48 / 30 → 29 | 47 / 27 | 45 / 26 | 45 / 26 |
+| Bellfort Vale | 48 → 47 / 28 → 27 | 44 / 24 | 43 / 23 | 43 / 23 |
+| Nami Crossing | 25 → 25 / 24 → 24 | 22 / 21 | 22 / 21 | 22 / 21 |
+
+Calls include inputs used to paint other textures. The number of texture views bound to materials, uniforms and the environment stayed constant. Each had a distinct image source and cache key in the baseline. They now share full-size pixels while keeping their own UV transforms and filtering. Via Imperia also skips ten unused coastal scans.
+
+The last column counts compatible source and sampler combinations using Three.js r188’s WebGL cache key. It estimates potential upload reuse. WebGPU still allocates per texture view. Measuring network transfers, GPU memory, loading time and frame rate requires a separate browser run.
+
 ### Related code reviewed
 
 - [FastRender performance catalogue](https://github.com/cktang88/fastrender/blob/faad29325a1677cc6bd1e8c21554765624d02094/.claude/skills/three-game-perf/references/fix-catalogue.md) and [instance bounds patch](https://github.com/cktang88/fastrender/blob/faad29325a1677cc6bd1e8c21554765624d02094/patches/3d-world-objects-0003-instance-cull-hints.patch) informed the instance and visibility work. The game still runs on stock Three.js in the browser.
