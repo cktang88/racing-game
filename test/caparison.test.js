@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { caparison } from '../client/caparison.js'
 import { chevalier } from '../client/chevalier.js'
+import { tiltingLance } from '../client/tilting-lance.js'
 import { courser, readCoursers, stride } from '../client/courser.js'
 
 const data = readFileSync(new URL('../public/vale/coursers.bin', import.meta.url)).buffer
@@ -87,4 +88,37 @@ test('both reins meet the moving bit and gauntlet, then fall onto the bay alone'
       pose(0.26)
       assert.deepEqual(position.array, released)
     }
+})
+
+test('the grey’s crest clears the dipping shaft as the rider lowers his aim', () => {
+  for (const compact of [true, false]) {
+    const blue = harness(true, compact),
+      red = harness(false, compact)
+    // Rotate the near horse into the tilt frame. The lance takes its
+    // length and yaw from the separation at the instant of impact.
+    const facing = new T.Vector3(-1, 1, -1)
+    const separation = new T.Vector3(2.28, 0, 3.14)
+    const shaft = new T.Ray(),
+      target = new T.Vector3()
+    function sample(t) {
+      blue.pose(t)
+      red.pose(t)
+      shaft.origin.copy(blue.rider.hand).add(blue.horse.seat).multiply(facing)
+      target.copy(red.rider.target).add(red.horse.seat).add(separation)
+    }
+    sample(0)
+    const lists = new T.Group()
+    const aim = tiltingLance(lists, true, compact, shaft.origin, target)
+    const butt = lists.children[0].skeleton.bones[0]
+    const p = new T.Vector3()
+    for (const t of [-1.2, -0.452, -0.24, -0.11, -0.074, -0.064, 0]) {
+      sample(t)
+      aim(t, shaft.origin, target)
+      shaft.direction.set(0, 1, 0).applyQuaternion(butt.quaternion)
+      for (let i = 0; i < blue.cloth.geometry.attributes.position.count; i++) {
+        blue.cloth.getVertexPosition(i, p).multiply(facing)
+        assert.ok(shaft.distanceSqToPoint(p) > 0.039 ** 2)
+      }
+    }
+  }
 })

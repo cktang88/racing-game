@@ -76,7 +76,8 @@ function locks(blue, small, tail) {
     const core = tail && !i
     const u = (i + rand()) / count
     const dye = core ? dyes[0] : dyes[Math.floor(rand() * 4)]
-    const s = i % 3 === 0 ? -1 : 1
+    // Lay the crest to the right where the couched lance passes the poll.
+    const s = u > 0.35 && i % 3 === 0 ? -1 : 1
     const depth = rand()
     const length = tail ? 0.76 + 0.39 * rand() : 0.128 + 0.17 * rand()
     const a = 2 * PI * u
