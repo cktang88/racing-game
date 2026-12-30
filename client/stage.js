@@ -51,11 +51,13 @@ export function setEnvironment(scene, group, map = group.probe ?? group.environm
 // and rematches. All geometry and generated maps are owned by this stage.
 function* unload(group) {
   group.removeFromParent()
+  group.userData.retired = true
   group.courseStream?.close()
   group.promoteSky = undefined
   const assets = new Set([group.environment, group.probe, group.horizon])
   yield* visitSteps(group, obj => {
     if (obj.isInstancedMesh) assets.add(obj)
+    if (obj.isSkinnedMesh) assets.add(obj.skeleton)
     if (obj.geometry) assets.add(obj.geometry)
     const list = Array.isArray(obj.material) ? obj.material : [obj.material]
     for (const mat of list) {
