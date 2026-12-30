@@ -12,6 +12,8 @@ export function lapsFor(track, event) {
 export const RACE_LIMIT = 360
 export const TUNE = {
   turbo: 2.65,
+  boltRange: 130,
+  siphonRange: 95,
   pulse: 36,
   pulseBurst: 0.85,
   mine: 15,

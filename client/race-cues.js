@@ -7,7 +7,7 @@ import { TUNE } from '../shared/tuning.js'
 // The held item tells you what the button will do. The response names
 // what actually happened, including capped energy and shield interactions.
 export const instructions = {
-  bolt: 'Track ahead',
+  bolt: 'Track · ' + TUNE.boltRange + ' m',
   mine: 'Trap · ' + TUNE.mine + ' s',
   shield: 'Block · ' + TUNE.shield + ' s',
   turbo: 'Boost · ' + TUNE.turbo + ' s',
@@ -15,7 +15,7 @@ export const instructions = {
   pulse: 'Slow · ' + TUNE.pulse + ' m',
   slick: 'Spill behind',
   hop: 'Land +' + TUNE.hop + ' s',
-  siphon: 'Steal boost',
+  siphon: 'Steal · ' + TUNE.siphonRange + ' m',
   phase: 'Ghost · 2.7 s',
   wave: 'Fire back',
   cell: '+' + TUNE.cell + ' boost'

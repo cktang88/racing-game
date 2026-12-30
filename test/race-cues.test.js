@@ -18,6 +18,22 @@ test('each pickup has a hold hint and a distinct activation cue', () => {
   assert.equal(itemCue({ type: 'use', item: 'cell', gain: 0 }).text, 'Tank full')
 })
 
+test('tracking hints show the launch range until a rival can be targeted', () => {
+  const track = trackFor('lido')
+  for (const item of ['bolt', 'siphon']) {
+    const me = { id: 'a', route: 0, item, s: 20, x: 0 }
+    const range = TUNE[item + 'Range']
+    const rival = { id: 'b', name: 'Ivy', x: 1, s: me.s + 2.8 + range + 0.1, route: 0 }
+    const hint = () => opportunity(me, { cars: [me, rival] }, track) || instructions[item]
+    assert.ok(hint().includes(range + ' m'))
+    assert.ok(ITEMS[item].description.includes(range + ' m'))
+    rival.s -= 0.2
+    assert.equal(hint(), 'Aim · Ivy')
+    rival.air = 1
+    assert.equal(hint(), instructions[item])
+  }
+})
+
 test('opportunity guidance accounts for lane, height, immunity, route and lap wrap', () => {
   const track = trackFor('lido')
   const me = { id: 'a', route: 0, item: 'bolt', s: track.length - 7, x: 0 }

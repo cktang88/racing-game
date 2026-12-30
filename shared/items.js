@@ -5,7 +5,11 @@ import { CUT_CENTER, trackFor } from './track.js'
 import { onAttack, onPickup, onUse, recordEvent as emit } from './powers.js'
 
 export const ITEMS = {
-  bolt: { name: 'Bolt', color: '#ff4b47', description: 'Track a rival up to 130 m ahead. Dodge with a late sidestep.' },
+  bolt: {
+    name: 'Bolt',
+    color: '#ff4b47',
+    description: `Track a rival up to ${TUNE.boltRange} m ahead. Dodge with a late sidestep.`
+  },
   mine: { name: 'Mine', color: '#c083ff', description: `Drop a trap that lasts ${TUNE.mine} seconds.` },
   shield: {
     name: 'Shield',
@@ -32,7 +36,7 @@ export const ITEMS = {
   siphon: {
     name: 'Siphon',
     color: '#59efad',
-    description: 'Steal up to 24 boost with a fast tracking dart.'
+    description: `Steal up to 24 boost from a rival within ${TUNE.siphonRange} m ahead.`
   },
   phase: {
     name: 'Phase',
@@ -285,7 +289,7 @@ export function useItems(race, requests, notify, track) {
 // flight they screen the cars ahead from guidance.
 export function lockOn(p, cars, track, rate = 1) {
   const bolt = p.type === 'bolt'
-  let closest = bolt ? 130 : 95,
+  let closest = bolt ? TUNE.boltRange : TUNE.siphonRange,
     target = null
   for (const car of cars) {
     if (car.id === p.owner || car.route !== (p.route ?? 0) || car.air || car.phase || car.finish != null)
