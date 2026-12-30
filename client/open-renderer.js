@@ -2,22 +2,35 @@ import { embedded } from './assets.js'
 import { renderBridge } from './render-bridge.js'
 import { viewport } from './race-display.js'
 
+// A worker can load without ever replying, even if no error is reported.
+// Give the initial download and adapter request time to finish. Once ready,
+// the bridge owns the worker and slow frames have no such deadline.
+export function startRenderWorker(worker, screen, choice, size) {
+  let timer
+  return new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Render worker did not start')), 30000)
+    worker.onmessage = ({ data }) => {
+      if (data?.op === 'ready') resolve(data)
+      else reject(new Error(data?.error || 'No offscreen renderer'))
+    }
+    worker.onerror = event => {
+      event.preventDefault()
+      reject(new Error(event.message))
+    }
+    worker.onmessageerror = () => reject(new Error('Unreadable render worker reply'))
+    worker.postMessage({ op: 'start', canvas: screen, choice, size }, [screen])
+  }).finally(() => {
+    clearTimeout(timer)
+    worker.onmessage = worker.onerror = worker.onmessageerror = null
+  })
+}
+
 async function offThread(canvas, choice, encounters, fail) {
   let worker
   try {
     worker = new Worker(new URL('./render-worker.js', import.meta.url), { type: 'module' })
     const screen = canvas.transferControlToOffscreen()
-    const info = await new Promise((resolve, reject) => {
-      worker.onmessage = ({ data }) => {
-        if (data.op === 'ready') resolve(data)
-        else reject(new Error(data.error || 'No offscreen renderer'))
-      }
-      worker.onerror = event => {
-        event.preventDefault()
-        reject(new Error(event.message))
-      }
-      worker.postMessage({ op: 'start', canvas: screen, choice, size: viewport() }, [screen])
-    })
+    const info = await startRenderWorker(worker, screen, choice, viewport())
     const world = renderBridge(worker, info.software, encounters, fail)
     worker.postMessage({ op: 'resize', size: viewport() })
     document.body.dataset.renderer = info.renderer
