@@ -39,6 +39,7 @@ export function readRecords(raw) {
       last: typeof r?.last === 'string' ? r.last.slice(0, 64) : null,
       improved: current && r.improved === true
     }
+    if (current && clock(r.sprintBest)) records[track].sprintBest = r.sprintBest
   }
   return records
 }
@@ -49,6 +50,10 @@ export function beatsClock(finish, best) {
   return finish > 0 && best > 0 && Math.round(finish * 1000) < Math.round(best * 1000)
 }
 
+export function raceBest(record, event) {
+  return event.oneLap ? record.sprintBest ?? null : record.best
+}
+
 // A closing packet may be replayed after a connection handoff.
 export function recordResult(records, race, driver) {
   const record = records[race.track]
@@ -57,13 +62,17 @@ export function recordResult(records, race, driver) {
   record.races++
   record.passes += count(driver.stats?.passes)
   const finish = clock(driver.finish)
-  record.improved = !!(finish && (!record.best || beatsClock(finish, record.best)))
+  const best = raceBest(record, race)
+  record.improved = !!(finish && (!best || beatsClock(finish, best)))
   if (finish) {
-    record.best = faster(record.best, finish)
+    if (race.oneLap) record.sprintBest = faster(best, finish)
+    else record.best = faster(best, finish)
     if (driver.rank === 1) record.wins++
     if (driver.rank <= 3) record.podiums++
   }
-  for (const lap of driver.stats?.laps ?? []) record.lap = faster(record.lap, clock(lap))
+  if (!race.oneLap) {
+    for (const lap of driver.stats?.laps ?? []) record.lap = faster(record.lap, clock(lap))
+  }
   return true
 }
 
@@ -83,7 +92,7 @@ export function timingLog(read, write) {
       recent.add(heat.id)
       const records = load()
       const row = records[heat.track]
-      const previous = row.best
+      const previous = raceBest(row, heat)
       if (recordResult(records, heat, car)) write(key, JSON.stringify(records))
       else if (car.assisted) row.improved = false
       return { records, previous }

@@ -36,6 +36,7 @@ function example() {
     podiums: 3,
     passes: 17,
     best: 225.111,
+    sprintBest: 53.752,
     lap: 39.265,
     last: 'private',
     improved: true
@@ -112,6 +113,7 @@ test('foreign, corrupted and incomplete files do not replace a good profile', ()
     d => (d.slots[1] = {}),
     d => (d.slots[2].chassis = '!'),
     d => (d.records.nami.best = -1),
+    d => (d.records.nami.sprintBest = '65'),
     d => delete d.records.lido,
     d => (d.titles.tour = 1.1),
     d => (d.level = 'constructor'),
@@ -273,4 +275,13 @@ test('a replacement or resume button cannot keep targeting a previous round', ()
   first.write('turbolido.series', '')
   assert.equal(view.refresh(), true)
   assert.equal(view.saved, null)
+})
+
+test('a driver file from before one-lap racing keeps every existing time', () => {
+  const legacy = JSON.parse(raw())
+  for (const row of Object.values(legacy.records)) delete row.sprintBest
+  const data = importDriver(JSON.stringify(legacy))
+  assert.equal(data.records.nami.best, 225.111)
+  assert.equal(data.records.nami.lap, 39.265)
+  assert.equal(data.records.nami.sprintBest, undefined)
 })

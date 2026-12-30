@@ -191,8 +191,8 @@ export function writeEdits(files, driver, keys) {
 function times(records) {
   const results = {}
   for (const id of Object.keys(TRACKS)) {
-    const { layout, best, lap, races, wins, podiums, passes } = records[id]
-    results[id] = { layout, best, lap, races, wins, podiums, passes }
+    const { layout, best, lap, sprintBest = null, races, wins, podiums, passes } = records[id]
+    results[id] = { layout, best, lap, sprintBest, races, wins, podiums, passes }
   }
   return results
 }

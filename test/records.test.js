@@ -111,7 +111,7 @@ test('two open drivers retain all records, even if results arrive in the middle 
   const records = open().read()
   assert.deepEqual(
     Object.values(records).map(r => r.races),
-    tracks.map((_, i) => i === 0 ? 2 : 1)
+    tracks.map((_, i) => (i === 0 ? 2 : 1))
   )
   assert.ok(
     Object.values(records).every(
@@ -138,4 +138,32 @@ test('a stand-in preserves the official position but cannot set personal records
   assert.equal(receipt.records.lido.improved, false)
   assert.equal(raw, after)
   assert.equal(book.read().lido.races, 1)
+})
+
+test('sprint and full times remain separate when alternating races on the same track', () => {
+  let data
+  const book = timingLog(
+    () => data,
+    (_, value) => {
+      data = value
+    }
+  )
+  const heat = { id: 'full', track: 'lido' }
+  const short = { id: 'dash', track: 'lido', oneLap: true }
+  book.score(heat, { ...completed, finish: 211.3 })
+  const result = book.score(short, { ...completed, finish: 29.1, stats: { laps: [29.1] } })
+  assert.equal(result.previous, null)
+  const slower = book.score({ ...short, id: 'next' }, { ...completed, finish: 32.4 })
+  assert.equal(slower.previous, 29.1)
+  assert.equal(slower.records.lido.improved, false)
+  const again = book.score({ ...heat, id: 'last' }, { ...completed, finish: 210.9 })
+  assert.equal(again.previous, 211.3)
+  const row = book.read().lido
+  assert.equal(row.best, 210.9)
+  assert.equal(row.lap, 31.25)
+  assert.equal(row.sprintBest, 29.1)
+  assert.equal(row.races, 4)
+  assert.equal(row.wins, 4)
+  assert.equal(row.improved, true)
+  assert.equal(readRecords(JSON.stringify({ lido: { ...row, layout: 'old' } })).lido.sprintBest, undefined)
 })
