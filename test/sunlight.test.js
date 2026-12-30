@@ -4,15 +4,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { batches, NEAR } from '../client/lido-batch.js'
+import { seasideMaterials } from '../client/lido-materials.js'
 import { TRACKS } from '../shared/track.js'
 
-test('off-camera canopy casts on the road without drawing in the chase view', () => {
+test('off-camera canopy casts on the road without drawing in the chase view', t => {
+  t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
   const group = new T.Group()
-  const materials = {
-    shade: new T.MeshBasicMaterial({ transparent: true }),
-    leaf: new T.MeshBasicMaterial({ alphaTest: 0.36 }),
-    surf: new T.MeshBasicMaterial({ map: new T.Texture() })
-  }
+  const materials = seasideMaterials(group, true)
   const { face, finish } = batches(group, materials)
   const plane = [
     [0, 0, 12],
@@ -34,6 +32,9 @@ test('off-camera canopy casts on the road without drawing in the chase view', ()
   assert.ok(!canopy.layers.test(lens.layers))
   assert.ok(!grass.visible && !grass.castShadow)
   const nearShade = materials.shade.opacity
+  // Reject clear atlas cells, preserving a single alpha step even when
+  // the sun map has reduced the strength of the projected shadow.
+  assert.ok(materials.shade.alphaTest > 0 && materials.shade.alphaTest < nearShade / 255)
   draw(false)
   assert.ok(!canopy.visible)
   assert.ok(materials.shade.opacity > nearShade)

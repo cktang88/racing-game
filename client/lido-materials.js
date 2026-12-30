@@ -49,6 +49,9 @@ export function seasideMaterials(group, software, { bark = 'bark', coast = true 
     new T.MeshBasicMaterial({
       ...shared,
       map: canopy,
+      // Tree shadows overlap on the road, but most of each stamp is
+      // clear. Test after tinting to preserve the soft penumbra.
+      alphaTest: 1 / 16384,
       transparent: true,
       opacity,
       color,
