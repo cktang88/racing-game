@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { splitStreets } from '../client/districts.js'
-import { roadSections } from '../client/ribbons.js'
+import { roadSections, ribbons } from '../client/ribbons.js'
 import { finishBuild } from '../client/build-steps.js'
 import { approachDust } from '../client/approach-dust.js'
-import { stoneJoins } from '../client/stone-joins.js'
+import { spillMaterial, stoneJoins } from '../client/stone-joins.js'
+import { looseSurface } from '../client/loose-surface.js'
 
 test('a single sliced fan leaves full coverage at the source and broken wheel marks beyond it', () => {
   const work = approachDust()
@@ -28,6 +29,31 @@ test('a single sliced fan leaves full coverage at the source and broken wheel ma
   const tail = row(Math.round(height * 0.59))
   const tracks = tail.filter(a => a > 82).length
   assert.ok(tracks > 10 && tracks < 90)
+})
+
+test('the loose bank sits above the approach fan no matter where the camera points', () => {
+  const scene = new T.Group()
+  const track = TRACKS.vale
+  const { strip, flush } = ribbons(scene, track)
+  const road = new T.MeshLambertMaterial()
+  road.wearMap = new T.Texture()
+  const paint = new T.MeshLambertMaterial()
+  paint.userData.painted = true
+  strip(paint, -4, -3, 0.01, 0.01, 610, 615)
+  const fan = spillMaterial(track, road)
+  strip(fan, -9, 9, 0.012, 0.012, 605, 615, 1, 0.35, 0, true, [0, 1, 1, 0])
+  const sand = spillMaterial(track, road, true)
+  strip(sand, 5, 9, 0.041, 0.041, 610, 620, 1, 0.48, 0, true, [1, 0, 0, 1])
+  let earth
+  looseSurface(scene, track, false, { load: () => new T.Texture() }, bank => {
+    earth = bank
+    strip(bank, -9, -3, 0.041, 0.041, 610, 620, 1, 0.55, 0, false, [0, 1, 0, 1])
+  })
+  flush()
+  const order = mat => scene.children.find(m => m.material === mat).renderOrder
+  assert.ok(order(paint) < order(fan))
+  assert.ok(order(fan) < order(earth))
+  assert.equal(order(earth), order(sand))
 })
 
 test('clay, salt, beach and farm tracks carry their own scan onto the next deck without crossing a split', () => {

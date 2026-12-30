@@ -141,7 +141,11 @@ export function ribbons(scene, track) {
       mesh.receiveShadow = true
       const detail = roadDetail(g.attributes.position.array, widths)
       yield* visibility.registerSteps(mesh, ends, undefined, null, detail)
-      if (material.userData.painted) mesh.renderOrder = -7
+      // These transparent strips have lap-sized bounds. Sorting by their
+      // centres lets a road join cut through the middle of a loose bank
+      // as the camera turns. Lay the paint, the carried dust, then the bank.
+      if (material.userData.painted)
+        mesh.renderOrder = material.userData.looseBank ? -7 : material.userData.spill ? -8 : -9
       if (material.name === 'Standing water') mesh.renderOrder = -6
       scene.add(mesh)
       yield

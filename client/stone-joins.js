@@ -49,6 +49,7 @@ export function spillMaterial(track, road, verge = false, mask = driftMask(verge
   apron.userData.spill = true
   apron.userData.painted = true
   if (verge) {
+    apron.userData.looseBank = true
     apron.name = 'Loose ' + road.userData.deck + ' bank'
     apron.color.multiplyScalar(road.userData.deck === 'beach' ? 0.62 : 0.96)
   }
