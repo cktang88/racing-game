@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRace } from '../shared/sim.js'
 import { createAudio } from '../client/audio.js'
-import { driverShow, joustContact } from '../client/course-cues.js'
+import { cues, driverShow, joustContact } from '../client/course-cues.js'
 import { raceFilm } from '../client/race-film.js'
 import { renderBridge } from '../client/render-bridge.js'
 import { replayCuts } from '../client/replay-cuts.js'
@@ -248,16 +248,23 @@ test('only the local driver transfers visual cues and both flight clocks across 
   assert.equal(sent.at(-1).scoop, undefined)
 })
 
-test('a muted online driver keeps the lance strike between slow draws and a rival gets no cut', () => {
+for (const tilt of cues.vale.filter(([kind]) => kind === 'joust')) {
+  test('only the muted local driver keeps the strike at ' + tilt[2] + ' between slow draws', () =>
+    checkTilt(tilt))
+}
+
+function checkTilt(tilt) {
+  const start = joustContact(40, 0, tilt[2]) - 8
   for (const focus of ['me', 'guest']) {
     const race = createRace([{ id: 'me' }, { id: 'guest' }], 'vale')
     const car = race.cars.find(c => c.id === focus)
-    Object.assign(car, { s: 2904, v: 40 })
+    Object.assign(car, { s: start, v: 40 })
     race.time = 10
     const film = raceFilm(race)
     const read = driverShow(c => c.id === 'me')
     function encounters(track, driver, time) {
       const ages = read(track, driver, time)
+      if (race.replay) return film.course.play(driver, race, ages)
       if (ages) film.course.record(driver, race.time, ages)
       return ages
     }
@@ -268,7 +275,7 @@ test('a muted online driver keeps the lance strike between slow draws and a riva
     for (let i = 0; i <= 20; i++) {
       if (i === 20) reply(sent[0])
       race.time = 10 + i / 20
-      car.s = 2904 + 2 * i
+      car.s = start + 2 * i
       film.record(race)
       const drawn = world.render(0.05, race, car)
       audio.update(car, race, 50 * i)
@@ -280,11 +287,19 @@ test('a muted online driver keeps the lance strike between slow draws and a riva
     const { cuts } = replayCuts(film, focus)
     if (focus === 'guest') assert.deepEqual(film.course.marks, [])
     else {
-      assert.deepEqual(cuts.map(c => c.text), ['Lance strike'])
-      assert.ok(Math.abs(cuts[0].time - (10 + (joustContact(40) - 2904) / 40)) < 1e-6)
+      assert.equal(cuts.length, 1)
+      assert.equal(cuts[0].source.key, cues.vale.indexOf(tilt))
+      assert.ok(Math.abs(cuts[0].time - 10.2) < 1e-6)
+      reply(sent.at(-1))
+      Object.assign(race, { replay: true, time: cuts[0].time, watchScene: cuts[0].source })
+      world.render(0.05, race, car)
+      const frame = sent.at(-1)
+      const mark = frame.args[1].watchScene
+      assert.equal(mark.key, cues.vale.indexOf(tilt))
+      assert.equal(frame.ages[mark.key], mark.at)
     }
   }
-})
+}
 
 test('loss of a render worker resolves any pending photograph once', async () => {
   const { world, answer, stopped, failures } = session()

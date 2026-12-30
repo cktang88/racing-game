@@ -36,10 +36,10 @@ export function joustBeat(previous, age) {
   return chosen
 }
 
-export function joustSound(tone, i, distance) {
+export function joustSound(tone, i, distance, bank) {
   const { t, kind, foot, near } = cues[i]
-  const range = Math.hypot(distance, 17.5)
-  const pan = -0.23 - 11 / range
+  const range = Math.hypot(distance, 18)
+  const pan = bank * (0.23 + 11 / range)
   const gain = Math.min(1, 64 / range)
   if (kind === 'strike') {
     // The steel shield rings through a short, much louder split in the ash.
@@ -64,7 +64,7 @@ export function joustSound(tone, i, distance) {
     const hz = (near ? 172 : 149) + 13 * Math.sin(i * 7)
     const fade = Math.min(1, (t + joustStrike) * 1.7, (3.12 - t) * 0.69)
     const step = (foot === 2 ? 1.1 : 0.88) * Math.min(1, 36 / range) * fade
-    const side = pan + (near ? 0.086 : -0.086)
+    const side = pan + bank * (near ? -0.086 : 0.086)
     if (step <= 0) return
     tone('sine', hz, hz * 0.48, 0.108, 0.23 * step, 0, side, 0.003)
     tone('noise', hz * 6.6, 173, 0.096, 0.22 * step, 0, side, 0.003)

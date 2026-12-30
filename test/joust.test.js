@@ -81,7 +81,7 @@ test('a skipped audio frame still cracks the lances once, only for the rider pas
   const notes = []
   const ages = new Float64Array(cues.vale.length).fill(-Infinity)
   const index = cues.vale.indexOf(joustCue)
-  const me = { s: 2914, id: 'me' }
+  const me = { s: joustCue[2] - 40, id: 'me' }
   const mix = actionAudio(
     (...args) => notes.push(args),
     () => {},

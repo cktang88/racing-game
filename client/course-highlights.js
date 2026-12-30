@@ -1,12 +1,13 @@
 import { cues } from './course-cues.js'
 import { sceneTime } from './scene-time.js'
 
-// Only two cuts per lap. Aim at the action, not the start of its run-up.
-// Repeated volleys, waves and vents get one entry each.
+// Repeated volleys, waves and vents get one entry each. Each joust has
+// its own gallery and replay camera, so keep its original cue index.
+const tilts = cues.vale.filter(([kind]) => kind === 'joust').sort((a, b) => a[2] - b[2])
 const scenes = {
   vale: [
     ['breach', 'Wall breach', 0],
-    ['joust', 'Lance strike']
+    ...tilts.map((cue, i) => ['joust', i ? 'Return tilt' : 'Lance strike', cue[4], cues.vale.indexOf(cue)])
   ],
   lido: [
     ['surf', 'Breaking wave', 1.18],
@@ -31,8 +32,8 @@ const scenes = {
 }
 
 export function courseHighlights(track) {
-  const targets = scenes[track.id].map(([kind, text, at]) => {
-    const key = kind === 'scoop' ? kind : cues[track.id].findIndex(c => c[0] === kind)
+  const targets = scenes[track.id].map(([kind, text, at, site]) => {
+    const key = site ?? (kind === 'scoop' ? kind : cues[track.id].findIndex(c => c[0] === kind))
     return { key, kind, text, at: at ?? cues[track.id][key][4], lap: -1 }
   })
   const marks = []
@@ -71,6 +72,10 @@ export function courseHighlights(track) {
     playback.set(ages)
     playback.faro = ages.faro
     playback.scoop = ages.scoop
+    // A seek can leave a different charge active in the predictor.
+    // Only the selected court may drive the cutaway and its sound.
+    if (mark.kind === 'joust')
+      for (const target of targets) if (target.kind === 'joust') playback[target.key] = -1
     playback[mark.key] = mark.at + (race.time - mark.time)
     return playback
   }

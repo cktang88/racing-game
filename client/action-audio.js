@@ -31,7 +31,7 @@ const beats = {
 }
 
 function strike(tone, kind, n, side, site, distance) {
-  if (kind === 'joust') return joustSound(tone, n, distance)
+  if (kind === 'joust') return joustSound(tone, n, distance, side)
   const pan = side * 0.55
   const bend = 1 + 0.07 * Math.sin(site * 7 + n * 2)
   if (kind === 'breach' && n < 2) {
