@@ -5,6 +5,8 @@
 // HD=1 for 1600 × 900 detail crops.
 // SPEED=72 for a boosted pace in m/s, CALM=1 for the reduced-motion view.
 // PHONE=1 for the smaller software scenery pools at 640 × 360.
+// ROME_DETAIL=1 on delta uses road-edge lenses at 87, 106, 124, 131, 135,
+// 139, 4075, 4093 and 6058 m. Other stations retain the chase camera.
 // SIEGE_DETAIL=1 on vale uses inspection lenses at 1035 and 1071 m.
 // TILT_DETAIL=1 TRACK=vale uses the spectator rail. At SPEED=40 the
 // lances meet at 2911.8 m. Use 2907 2912 2916 2927 2935 2943 for the fall.
@@ -75,7 +77,7 @@ try {
   }
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.evaluate(
-    async ({ id, stations, hd, phone, calm, speed, shadow, siege, tilt, takes }) => {
+    async ({ id, stations, hd, phone, calm, speed, shadow, siege, tilt, rome, takes }) => {
       const { createFilm } = await import('/client/film.js')
       const { lens } = await import('/client/lens.js')
       const { carSun } = await import('/client/car-sun.js')
@@ -159,6 +161,19 @@ try {
       const wall = siege && (await import('/client/breach.js')).siegePanels(track)[1]
       const lists = tilt && (await import('/client/vale-lists.js')).tiltFrame(track)
       const strike = tilt && (await import('/client/course-cues.js')).joustContact(speed)
+      // Subject station, side, distance back, vertical field of view,
+      // lens height and aim height. The camera stays inside the road.
+      const procession = rome && {
+        87: [92, -1, 2, 17, 2.24, 2.17],
+        106: [111, 1, 3, 19, 2.1, 2.15],
+        124: [139, -1, 6, 19, 2.01, 2.2],
+        131: [135, -1, 4, 24, 1.96, 1.87],
+        135: [135, -1, 3, 11, 2.1, 2.18],
+        139: [139.6, -1, 4, 17, 1.95, 2.08],
+        4075: [4093, 1, 3, 14, 2.24, 2.18],
+        4093: [4097, 1, 6, 19, 2.02, 2.13],
+        6058: [6065.2, -1, 3, 16, 1.85, 2.13]
+      }
       const sheet = document.createElement('canvas')
       const cols = takes ? 2 : Math.min(stations.length, 3)
       const width = takes ? 800 : 480
@@ -214,7 +229,8 @@ try {
         const t = stage.tick(race, 5 * DT)
         rig.reset()
         rig.aim(track, me, DT, race.time, 1000, calm, 'chase')
-        const detail = tilt || (siege && (me.s === 1035 || me.s === 1071))
+        const shot = procession && procession[me.s]
+        const detail = !!shot || tilt || (siege && (me.s === 1035 || me.s === 1071))
         if (tilt) {
           // The same moving horses, crowd, sun and effects as the chase
           // view. Place the photographer on the driver's side of the tilt.
@@ -228,6 +244,14 @@ try {
           camera.position.copy(p(7.4, 2.05, 3.4))
           camera.lookAt(p(2.48 * follow, 1.59 - 0.92 * follow, 2.63 * follow))
           camera.fov = 32
+          camera.updateProjectionMatrix()
+        } else if (shot) {
+          const [at, side, back, fov, height, aim] = shot
+          const pos = track.sample(at - back, side * 5.8)
+          const target = track.sample(at, side * (track.edge(at, side) + 1.41))
+          camera.position.set(pos.x, pos.y + height, pos.z)
+          camera.lookAt(target.x, target.y + aim, target.z)
+          camera.fov = fov
           camera.updateProjectionMatrix()
         } else if (detail) {
           // A fixed broadside inspection lens, locked to the original
@@ -292,6 +316,7 @@ try {
       hd: process.env.HD === '1',
       shadow: process.env.SHADOW,
       takes: particles ? takes : null,
+      rome: !particles && id === 'delta' && process.env.ROME_DETAIL === '1',
       tilt: !particles && id === 'vale' && process.env.TILT_DETAIL === '1',
       siege: !particles && id === 'vale' && process.env.SIEGE_DETAIL === '1'
     }
