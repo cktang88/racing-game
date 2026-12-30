@@ -18,7 +18,9 @@ const server = createServer((req, res) => {
 })
 await new Promise(r => server.listen(0, '127.0.0.1', r))
 const width = 64
-const count = Number(process.env.CAPTURES || 56)
+// Match the compact atlases shipped with the three longer circuits.
+// Bellfort has five extra samples at the abbey doors and windows.
+const captures = { spire: 24, delta: 24, vale: 29 }
 const targets = process.argv.slice(2)
 let browser
 try {
@@ -28,6 +30,7 @@ try {
   })
   for (const id of targets.length ? targets : ['lido', 'nami', 'caldera', 'spire', 'delta', 'vale']) {
     assert.ok(['lido', 'nami', 'caldera', 'spire', 'delta', 'vale'].includes(id))
+    const count = Number(process.env.CAPTURES || captures[id] || 56)
     const page = await browser.newPage()
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
