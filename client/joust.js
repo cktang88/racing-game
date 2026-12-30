@@ -3,6 +3,7 @@ import { inWorker } from './paint-source.js'
 import { asset } from './assets.js'
 import { advanceBuild } from './build-steps.js'
 import { joustStrike } from './course-cues.js'
+import { tiltSand } from './tilt-sand.js'
 import { tiltFrame } from './vale-lists.js'
 import { courser, readCoursers, chargeSpeed, stride } from './courser.js'
 import { chevalier } from './chevalier.js'
@@ -44,7 +45,8 @@ function* contestant(lists, rig, blue) {
   pose(release)
   const drop = hand.clone()
   pose(0)
-  return { mount, blue, hand, target, drop, pose, lead, lane }
+  const seat = rider.root.children[0].skeleton.getBoneByName('Seat')
+  return { mount, blue, hand, target, drop, pose, lead, lane, seat }
 }
 
 export function* duelSteps(lists, bytes, compact) {
@@ -57,6 +59,8 @@ export function* duelSteps(lists, bytes, compact) {
   const redLance = tiltingLance(lists, false, compact, red.hand, blue.target, red.drop)
   yield
   const blueLance = tiltingLance(lists, true, compact, blue.hand, red.target, blue.drop)
+  yield
+  const sand = tiltSand(lists, red, blue, compact)
   lists.traverse(m => {
     if (m.receiveShadow) filterShadow(m.material)
   })
@@ -65,6 +69,7 @@ export function* duelSteps(lists, bytes, compact) {
     blue.pose(t)
     redLance(t, red.hand, blue.target)
     blueLance(t, blue.hand, red.target)
+    sand(t, camera)
   }
 }
 

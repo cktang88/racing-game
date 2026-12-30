@@ -31,14 +31,26 @@ for (const compact of [false, true]) {
     const gap = () => red.matrixWorld.elements[14] - blue.matrixWorld.elements[14]
     pose(-1.6)
     assert.ok(gap() > 30)
+    const sand = find('churned sand').geometry
+    const plumes = () => sand.attributes.position.array.slice(0, sand.drawRange.count * 2)
     const impact = pose(0)
     assert.ok(gap() > 3 && gap() < 3.2)
     const intact = lances.map(lance => lance.geometry.drawRange.count)
+    const contact = plumes()
     const fall = pose(0.91)
+    const kicked = plumes()
+    assert.ok(kicked.length > contact.length)
+    assert.ok(kicked.every(Number.isFinite))
+    // A single draw and no full-buffer overflows during the two impacts.
+    for (let f = -170; f < 230; f += 5) {
+      duel(f / 60, camera)
+      assert.ok(sand.drawRange.count > 0 && sand.drawRange.count < sand.index.count)
+    }
     assert.ok(gap() < -13)
     lances.forEach((lance, i) => assert.ok(lance.geometry.drawRange.count > intact[i]))
     pose(3.8)
     assert.deepEqual(pose(0.91), fall)
+    assert.deepEqual(plumes(), kicked)
     assert.deepEqual(pose(0), impact)
     lances.forEach((lance, i) => assert.equal(lance.geometry.drawRange.count, intact[i]))
   })
