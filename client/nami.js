@@ -15,6 +15,7 @@ import { port } from './nami-docks.js'
 import { frame, at, shipyard, clearance, seeded } from './nami-batch.js'
 import { harbourLighting } from './nami-light.js'
 import { signUV } from './nami-graphics.js'
+import { pedestrians } from './nami-pedestrians.js'
 
 const aqua = 0x5eeaff,
   pink = 0xff3579,
@@ -238,6 +239,8 @@ export function addNami(group, track, source) {
 export function* addNamiSteps(group, track, source) {
   const sheets = yield* harborMapSteps()
   const b = shipyard(group, sheets)
+  const people = pedestrians(group, track)
+  b.people = people.place
   yield
   const clear = clearance(track)
   const rand = seeded(2418)
@@ -297,7 +300,8 @@ export function* addNamiSteps(group, track, source) {
   const rise = steam(group, sources)
   yield
   yield* spill.bakeSteps(group)
-  return (t, dt, camera) => {
+  return (t, dt, camera, scale, sunMap, live, driver) => {
+    people.animate(t, camera, scale, live && driver)
     move(t)
     lighting(t, camera)
     rise(t, camera)

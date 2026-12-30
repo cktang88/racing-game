@@ -68,35 +68,46 @@ function stall(b, track, s, w, colour, recipe, sources) {
   const { box, cable, drum, panel, halo, face } = b
   const { f, h } = wharf(b, track, s, w, 9)
   const half = w * 0.5
-  const height = recipe % 2 ? 3.91 : 4.43
+  const height = recipe % 2 ? 3.61 : 3.94
   b.block(f(0, 2.51, -6.21), w - 0.67, 5.02, 3.63, bark, h)
   const door = recipe % 3 === 2
-  panel(
-    f(0, 2.03, -4.34),
-    w - 0.81,
-    3.92,
-    h,
-    'shop',
-    tile(door ? [512, 512, 512, 512] : [0, 0, 512, 512], 1024),
-    0xffcca1,
-    1.06
-  )
+  // The stall keepers, doors and bottles all share a human scale. Keep
+  // the work aisle open between the counter and the back wall.
+  const bay = (w - 0.87) / 3
+  for (const i of [-1, 0, 1]) {
+    const screen = door || i === (recipe % 2 ? -1 : 1)
+    panel(
+      f(i * bay, 1.77, -4.34),
+      bay,
+      2.82,
+      h,
+      'shop',
+      tile(screen ? [643, 619, 237, 342] : [83, 123, 346, 140], 1024),
+      0xffcca1,
+      screen ? 0.76 : 0.94
+    )
+    box(f((i - 0.49) * bay, 2.03, -4.31), 0.121, 4, 0.15, timber, h)
+    box(f(i * bay, 3.29, -4.11), bay, 0.14, 0.077, pearl, h, 'flat', 1.46)
+  }
   box(f(0, 4.81, -5.69), w + 0.21, 0.38, 4.67, timber, h)
-  box(f(0, 0.79, -2.48), w - 1.51, 1.58, 1.71, timber, h)
-  box(f(0, 1.65, -2.32), w - 1.37, 0.18, 1.94, bamboo, h)
-  box(f(0, 1.56, -1.33), w - 1.42, 0.091, 0.11, amber, h, 'flat', 0.97)
+  box(f(0, 0.49, -2.25), w - 1.51, 0.98, 1.27, timber, h)
+  box(f(0, 1.01, -2.23), w - 1.37, 0.14, 1.61, bamboo, h)
+  box(f(0, 0.945, -1.39), w - 1.42, 0.051, 0.081, amber, h, 'flat', 0.97)
   box(f(0, 0.15, -1.56), w - 1.45, 0.17, 0.31, bark, h)
   box(f(0, 0.21, -1.36), w - 1.36, 0.083, 0.19, bronze, h)
   for (let j = 0; j < 15; j++) {
     const x = (j / 14 - 0.5) * (w - 1.74)
-    box(f(x, 0.83, -1.62), 0.165, 1.41, 0.121, bronze, h)
+    box(f(x, 0.55, -1.62), 0.112, 0.8, 0.113, bronze, h)
   }
   awning(b, f, h, w + 0.19, height, colour)
   const cooking = recipe % 2 ? 1 : -1
   const x = cooking * (half - 2.71)
+  const visitors = ['host', 'supper', 'vendor', 'drinks', 'host'][recipe - 1]
+  const offset = recipe === 4 ? -2.22 : -cooking * 0.83
+  b.people(visitors, s - offset, 1, f(offset, 0.015, recipe === 4 ? -0.7 : 0), h)
   for (const side of [-1, 1]) {
     const j = side * (half - 1.15)
-    const size = recipe % 2 ? 1.53 : 1.99
+    const size = recipe % 2 ? 1.18 : 1.49
     cable(f(j, height - 0.16 * size, -0.36), f(j, height, -0.41), 0.067, bark)
     lantern(b, f(j, height - 0.56 * size, -0.36), h, size, side < 0, false)
   }
@@ -126,26 +137,26 @@ function stall(b, track, s, w, colour, recipe, sources) {
     panel(f(0, height + 0.13, -0.16), 5.89, 1.61, h, 'signs', signUV(plaque), 0xffeedc, 1.15)
   }
   // Bamboo steamers, dark cast kettle, bowls and the wicker basket lip.
-  drum(f(x, 1.76, -1.39), 0.59, 0.47, 0.71, slate, 10)
-  drum(f(x, 2.19, -1.39), 0.71, 0.09, 0.71, bamboo, 10)
-  drum(f(x, 2.275, -1.39), 0.64, 0.03, 0.63, recipe % 2 ? 0xf3953b : 0xffd397, 10, 'flat', 1.05)
+  drum(f(x, 1.08, -2.04), 0.35, 0.32, 0.44, slate, 10)
+  drum(f(x, 1.39, -2.04), 0.44, 0.061, 0.44, bamboo, 10)
+  drum(f(x, 1.44, -2.04), 0.41, 0.017, 0.41, recipe % 2 ? 0xf3953b : 0xffd397, 10, 'flat', 1.05)
   for (const side of [-1, 1]) {
-    cable(f(x + side * 0.62, 2.08, -1.42), f(x + side * 0.88, 2.12, -1.4), 0.11, bark)
-    cable(f(x + side * 0.88, 2.12, -1.4), f(x + side * 0.84, 2.28, -1.39), 0.11, bark)
+    cable(f(x + side * 0.38, 1.33, -2.04), f(x + side * 0.58, 1.35, -2.04), 0.067, bark)
+    cable(f(x + side * 0.58, 1.35, -2.04), f(x + side * 0.56, 1.44, -2.04), 0.067, bark)
   }
   for (let j = 0; j < 4; j++) {
-    const u = -cooking * (j * 0.79 - 0.21)
-    drum(f(u, 1.73, -1.71), 0.16, 0.28, 0.31, pearl, 7)
-    drum(f(u, 2.01, -1.71), 0.264, 0.038, 0.26, j % 2 ? red : amber, 7)
+    const u = -cooking * (j * 0.53 - 0.21)
+    drum(f(u, 1.08, -1.68), 0.081, 0.129, 0.15, pearl, 7)
+    drum(f(u, 1.205, -1.68), 0.136, 0.021, 0.134, j % 2 ? red : amber, 7)
     if (j % 2 === 0)
-      for (const t of [0, 1]) cable(f(u, 2.03, -1.69), f(u - 0.19 - 0.11 * t, 2.67, -1.72), 0.043, bamboo)
+      for (const t of [0, 1]) cable(f(u, 1.215, -1.68), f(u - 0.071 - 0.033 * t, 1.479, -1.72), 0.018, bamboo)
   }
   halo(f(0, 3.17, -0.22), w + 0.19, 5.47, amber, h, 0.81)
   sources.push({
-    at: f(x, 2.27, -1.37),
+    at: f(x, 1.46, -2.04),
     colour: recipe % 2 ? 0xffc373 : 0xffe2c2,
     rise: 3.37,
-    width: 1.93,
+    width: 1.42,
     wind: -1.74,
     period: 1.84 + recipe * 0.18,
     reach: 136,
@@ -156,6 +167,7 @@ function stall(b, track, s, w, colour, recipe, sources) {
 function supper(b, track, s, w) {
   const { box, beam, panel, halo } = b
   const { f, h } = wharf(b, track, s, w, 10.9)
+  b.people('terrace', s - 4.27, 1, f(4.27, 0.015, -0.96), h)
   const half = w * 0.5
   b.block(f(0, 4.87, -6.31), w - 0.56, 9.74, 7.57, bark, h)
   box(f(0, 9.44, -5.66), w + 0.22, 0.37, 9.24, timber, h)
@@ -271,9 +283,10 @@ function festival(b, track, s, w) {
 function terrace(b, track, s, w, cloth) {
   const { box, face, cable, drum, halo } = b
   const { f, h } = wharf(b, track, s, w, 10.9)
+  b.people(cloth === spruce ? 'conversation' : 'friends', s + 2.84, 1, f(-2.84, 0.015, -1.02), h)
   for (const side of [-1, 1]) {
     const x = side * w * 0.243
-    const rise = side < 0 ? 4.68 : 5.58
+    const rise = side < 0 ? 3.18 : 3.81
     const z = side < 0 ? -3.38 : -4.87
     const paint = side < 0 ? cloth : golden
     const r = side < 0 ? 3.16 : 3.83
@@ -294,10 +307,11 @@ function terrace(b, track, s, w, cloth) {
     for (let i = 0; i < 3; i++) {
       const u = x + 1.57 * cos((i * tau) / 3 + 0.41),
         v = z + 1.57 * sin((i * tau) / 3 + 0.41)
-      drum(f(u, 0, v), 0.26, 1.47, 0.2, bark, 7)
-      drum(f(u, 1.43, v), 0.83, 0.12, 0.83, bamboo, 9)
+      drum(f(u, 0, v), 0.16, 1.03, 0.13, bark, 7)
+      drum(f(u, 1.01, v), 0.64, 0.095, 0.64, bamboo, 9)
+      drum(f(u + 0.28, 1.1, v), 0.042, 0.17, 0.052, pearl, 6)
       cable(f(u, rise - 0.37, v), f(u, rise + 1.03, v), 0.066, bark)
-      lantern(b, f(u, rise - 0.97, v), h, 1.6, side > 0, false)
+      lantern(b, f(u, rise - 0.72, v), h, 1.12, side > 0, false)
     }
     halo(f(x, rise - 1, z + 0.31), 12, 9, amber, h, 0.72)
   }

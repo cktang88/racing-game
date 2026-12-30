@@ -228,14 +228,15 @@ function rooftop(b, rand, f, heading, w, h) {
   }
 }
 
-function apartment(b, rng, p, heading, w, floors, id, business) {
+function apartment(b, rng, p, heading, w, floors, id, station, side, business) {
   const { box, panel, halo, drum } = b
   const f = frame(p, heading)
   const h = 4.6 + 3.13 * floors
   const wall = [0xbac3d4, 0x7d8bac, 0x79869a, 0xc0aa9a, 0xaf9994][id % 5]
   const color = [cyan, warm, pink, warm][id % 4]
   // The walkway sits on a deep concrete quay, just below road height.
-  b.block(f(0, -p[1] / 2 - 0.43, 1.1), w + 0.08, p[1] + 0.86, 12.45, 0x465068, heading)
+  // Stop the lower foundation inside the deck, beneath the paving at y=0.
+  b.block(f(0, -p[1] / 2 - 0.57, 1.1), w + 0.08, p[1] + 0.58, 12.45, 0x465068, heading)
   b.block(f(0, -0.31, 1.33), w + 0.19, 0.59, 12.81, 0x8794a4, heading)
   b.block(f(0, 2.24, -0.52), w, 4.55, 8.96, wall, heading)
   b.block(f(0, 3.97, 4.46), w, 1.22, 1.12, wall, heading)
@@ -276,6 +277,13 @@ function apartment(b, rng, p, heading, w, floors, id, business) {
   rooftop(b, rng, f, heading, w, h)
   const shop = id % 4
   for (let q = 0; q < 2; q++) storefront(b, f, heading, w, id, q)
+  // Keep shop queues clear of the indoor counter stools, side menus
+  // and rainwater pipes. The pavement is level within each frontage.
+  const guests = tenants[id]
+  if (guests) {
+    const [role, x, z] = guests
+    b.people(role, station - side * x * w, side, f(x * w, 0, z), heading)
+  }
   box(f(0, 3.65, 5.91), w + 0.23, 0.33, 2.1, id % 3 === 0 ? copper : iron, heading)
   box(f(0, 3.45, 6.68), w * 0.96, 0.11, 0.1, color, heading, 'flat', 2)
   halo(f(0, 3.43, 6.92), w * 1.5, 5.2, color, heading, 0.61)
@@ -377,6 +385,23 @@ export function billboard(b, p, heading, w, design) {
   halo(f(0, 0.28, 0.68), w * 1.32, h * 1.64, light, heading, 0.29)
 }
 
+const tenants = {
+  0: ['records', -0.24, 5.93],
+  1: ['conversation', -0.16, 6.65],
+  2: ['friends', 0.16, 6.9],
+  3: ['queue', 0.2, 6.56],
+  4: ['texting', -0.295, 6.35],
+  5: ['waiting', -0.2, 6.95],
+  6: ['commuter', 0.24, 6.22],
+  7: ['drinks', -0.13, 6.37],
+  8: ['conversation', 0.24, 6.7],
+  9: ['records', 0.17, 6.3],
+  10: ['friends', 0.23, 6.79],
+  12: ['terrace', 0.23, 6.7],
+  14: ['queue', -0.13, 6.59],
+  15: ['texting', 0.19, 6.72]
+}
+
 export function* residential(b, track, rand, clear, sources) {
   let id = 0
   const add = (start, end, side, shop, route = 0) => {
@@ -394,7 +419,7 @@ export function* residential(b, track, rand, clear, sources) {
       }
       const shopfront = shop && id % 5 !== 2 && id % 7 !== 6
       const floors = shopfront ? 2 + Math.floor(rand() * 5) : 1 + Math.floor(rand() * 3)
-      apartment(b, rand, center, angle, w, floors, id++, shopfront ? side : 0)
+      apartment(b, rand, center, angle, w, floors, id++, s, side, shopfront ? side : 0)
       const wire = frame(center, angle)(w * 0.4, 10.2, 5.25)
       if (lastWire && s - lastS < 24) streetWire(b, lastWire, wire)
       lastWire = wire
