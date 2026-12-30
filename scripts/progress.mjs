@@ -6,6 +6,17 @@ import { chromium } from 'playwright-core'
 import { raceTestServer } from './race-test-server.mjs'
 
 const server = await raceTestServer(`
+  // The test fast-forwards between paints. Acknowledge each light as
+  // the page would, including GO, before testing the real finish timer.
+  function finishCountdown() {
+    while (solo.ticks < 0) {
+      const ticks = solo.ticks
+      startTone(ticks)
+      solo.advance(.25, {}, world.renderTick, countdown)
+      if (solo.ticks === ticks) throw Error('Start signal did not advance')
+    }
+    startTone(solo.ticks)
+  }
   window.run = {
     get session(){return solo},
     get sceneTrack(){return world.track},
@@ -24,14 +35,14 @@ const server = await raceTestServer(`
       return meter.hidden ? null : meter.textContent
     },
     timeout(){
-      while (solo.ticks < 0) solo.advance(.25,{})
+      finishCountdown()
       race.time=RACE_LIMIT-1/60
       lastStep=performance.now()-23
       advanceSolo()
     },
     approach(action,seconds) {
       // Count the lights down, then race from the last sector.
-      while (solo.ticks < 0) solo.advance(.25,{})
+      finishCountdown()
       race.time = seconds
       const laps = lapsFor(race.track, race)
       const line = laps * trackFor(race.track).length
