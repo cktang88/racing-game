@@ -1,3 +1,4 @@
+import { Texture } from 'three'
 import { readImage } from './paint-source.js'
 import { asset } from './assets.js'
 // Carry the first mip of each road, building and horizon texture in a
@@ -13,6 +14,7 @@ function decode(data) {
 
 export function courseStream(group, id, read = starter, unpack = decode) {
   const waiting = new Map()
+  const scans = new Map()
   let watched = 0,
     closed = false,
     deadline = 0
@@ -32,6 +34,46 @@ export function courseStream(group, id, read = starter, unpack = decode) {
     if (!waiting.size || (deadline && performance.now() >= deadline)) refresh()
   }
   const stream = {
+    // The road, banks and buildings can all request the same scan. Share
+    // only its final pixels. UVs, samplers and miniature lifetimes belong
+    // to individual textures, even when WebGL can reuse the upload.
+    load(loader, url, complete) {
+      const shared = scans.get(url)
+      if (shared) {
+        const view = new Texture()
+        const finish = () => {
+          if (closed) return
+          if (shared.source) {
+            // WebGL releases an old upload by looking up its current
+            // source. Retire the miniature before switching, and bump
+            // the view's version without dirtying the shared pixels.
+            stream.upgrade(view)
+            view.needsUpdate = true
+            view.source = shared.source
+          }
+          complete()
+        }
+        if (shared.source) queueMicrotask(finish)
+        else shared.copies.push(finish)
+        stream.watch(view, url)
+        return view
+      }
+      const scan = { copies: [] }
+      scans.set(url, scan)
+      const finish = map => {
+        if (closed) return
+        if (map) {
+          stream.upgrade(map)
+          scan.source = map.source
+        } else scans.delete(url)
+        for (const notify of scan.copies) notify()
+        scan.copies.length = 0
+        complete()
+      }
+      const map = loader.load(asset(url), finish, undefined, () => finish())
+      stream.watch(map, url)
+      return map
+    },
     watch(map, url) {
       if (!waiting.has(map)) watched++
       waiting.set(map, url)
@@ -57,6 +99,8 @@ export function courseStream(group, id, read = starter, unpack = decode) {
     close() {
       closed = true
       waiting.clear()
+      for (const scan of scans.values()) scan.copies.length = 0
+      scans.clear()
     }
   }
   return stream

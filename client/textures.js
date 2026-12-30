@@ -40,11 +40,12 @@ export function courseTextures(group) {
     load(url, paint) {
       pending++
       const stream = group.courseStream
-      const texture = loader.load(
+      // Painted overlays own a separate canvas and disposable input.
+      if (stream && !paint) return stream.load(loader, url, complete)
+      return loader.load(
         asset(url),
         map => {
           try {
-            if (!paint) stream?.upgrade(map)
             paint?.(map)
           } finally {
             complete()
@@ -53,9 +54,6 @@ export function courseTextures(group) {
         undefined,
         complete
       )
-      // Canvas overlays already have a complete base coat.
-      if (!paint) stream?.watch(texture, url)
-      return texture
     }
   }
 }
