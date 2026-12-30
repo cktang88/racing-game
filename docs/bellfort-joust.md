@@ -4,7 +4,7 @@ Look left as the orchard road bends right. Two pennants mark the ends of a strip
 
 [![A yellow car approaches the tilt and the row of pickups at the bend](racing/field/joust-drive.webp)](racing/field/joust-drive.webp)
 
-The chase view above is at 2,917 m and 40 m/s. The two shots below use a camera at the spectator rail so you can see the split and the fall less than a second apart. The race camera stays with your car.
+The chase view above is at 2,917 m and 40 m/s. The two shots below use a camera at the spectator rail so you can see the split and the fall less than a second apart. The race camera stays with your car. Look for a puff of pale lance fibres against the judges’ dark canopy. Listen for the crack, the crowd and the landing. If a hoofbeat and the strike fall in the same frame, the strike takes priority.
 
 ## Take a seat by the rail
 
@@ -44,6 +44,6 @@ With Chromium installed, run these from the repository root. Each station is in 
 
 ```sh
 TRACK=vale HD=1 SPEED=40 OUT=/tmp/bellfort-drive node scripts/spire-tour.mjs 2917
-TRACK=vale HD=1 SPEED=40 TILT_DETAIL=1 OUT=/tmp/bellfort-rail node scripts/spire-tour.mjs 2916 2934
+TRACK=vale HD=1 SPEED=40 TILT_DETAIL=1 OUT=/tmp/bellfort-rail node scripts/spire-tour.mjs 2916 2935
 node --test test/joust*.test.js
 ```
