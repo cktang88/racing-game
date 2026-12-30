@@ -1,4 +1,4 @@
-import { texture, courseTextures } from './textures.js'
+import { textureSteps, courseTextures } from './textures.js'
 import { skinTones } from './faces.js'
 
 // One mipmapped sheet per paddock. Every island has a white gutter so
@@ -14,8 +14,8 @@ export const panel = (tile, x = 0, y = 0, width = 1, height = 1) => [
   ...uv(tile, x, y)
 ]
 
-export function prints(group, { id, name }) {
-  const sheet = texture(1536, 1536, ctx => {
+export function* printSteps(group, { id, name }) {
+  const sheet = yield* textureSteps(1536, 1536, function* (ctx) {
     const { sin } = Math
     const night = id === 'nami',
       desert = id === 'caldera',
@@ -72,6 +72,7 @@ export function prints(group, { id, name }) {
     }
     fill('#fff', 0, 0, 1536, 1536)
     for (let n = 0; n < 2; n++) {
+      yield
       tile(n, 960, 240)
       const bg = n ? ink : accent
       fill(bg, -10, -2, 980, 244)
@@ -99,6 +100,7 @@ export function prints(group, { id, name }) {
       for (let i = 0; i < 700; i++)
         fill('rgba(255,255,255,.12)', rand() * 960, rand() * 240, 1 + rand() * 5, rand() * 1.4)
     }
+    yield
     // Brushed steel, sawn pine and marine canvas share one neutral texture.
     tile(2)
     fill('#f1f1f1', 0, 0, 256, 256)
@@ -117,6 +119,7 @@ export function prints(group, { id, name }) {
       fill('#c0c0c0', 0, y, 256, 2)
       fill('#fff', 0, y + 1, 256, 1)
     }
+    yield
     tile(3)
     for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if ((i + j) % 2) fill(ink, i * 32, j * 32, 32, 32)
     // The cloth on the two period circuits keeps the natural course of
@@ -129,6 +132,7 @@ export function prints(group, { id, name }) {
     for (let y = 0; y < 256; y += 2) fill('rgba(60,54,26,.07)', 0, y, 256, 1)
 
     if (period) {
+      yield
       ctx.setTransform(1, 0, 0, 1, 1286, 518)
       // Tension folds across the shoulders, vertical pleats below
       // the belt. Keep two fine bands of braid on the leading edge.
@@ -159,12 +163,14 @@ export function prints(group, { id, name }) {
       for (let x = 1; x < 244; x += 8) oval('#e5be73', x, 131, 1.5, 1.5)
     }
 
+    yield
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     skinTones.forEach((tone, slot) => {
       fill('#' + tone.toString(16).padStart(6, '0'), (slot % 4) * 256, 256 + (slot >> 2) * 256, 256, 256)
       fill('#61564c', (slot % 4) * 384, 768 + (slot >> 2) * 384, 384, 384)
     })
   })
+  yield
   if (typeof Image !== 'undefined') {
     const loader = courseTextures(group)
     // The mesh and the two portrait sheets stream independently. A warm

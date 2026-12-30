@@ -6,6 +6,34 @@ import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { audience } from '../client/spectator-poses.js'
 import { addFans } from '../client/trackside.js'
+import { printSteps } from '../client/trackside-print.js'
+
+test('the stand print can pause between the two banners, the timber and the spectator clothes', t => {
+  let marks = 0
+  const ctx = new Proxy(
+    {},
+    {
+      get: () => () => {
+        marks++
+      }
+    }
+  )
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  t.after(() => delete globalThis.document)
+  const steps = printSteps(new T.Group(), TRACKS.vale)
+  let total = 0
+  for (;;) {
+    marks = 0
+    const step = steps.next()
+    assert.ok(marks < 1600)
+    total += marks
+    if (step.done) {
+      assert.equal(step.value.image.width, 1536)
+      assert.ok(total > 3800)
+      break
+    }
+  }
+})
 
 test('galleries keep spectators off the road and animate only in view', t => {
   const data = readFileSync(new URL('../public/people/gallery.bin', import.meta.url))

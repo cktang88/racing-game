@@ -8,7 +8,7 @@ import { courseKit } from './course-kit.js'
 import { filterShadow } from './tent-shadow.js'
 import * as T from 'three'
 import { raceColours } from './festival.js'
-import { prints, uv, panel } from './trackside-print.js'
+import { printSteps, uv, panel } from './trackside-print.js'
 
 const { sin, cos, PI } = Math
 const bands = panel(2)
@@ -360,7 +360,7 @@ export function addFans(group, track, cast) {
 }
 
 export function* addFanSteps(group, track, cast = actors) {
-  const map = prints(group, track)
+  const map = yield* printSteps(group, track)
   const spec = { map, vertexColors: true, side: T.DoubleSide }
   const materials = [
     new T.MeshStandardMaterial({ ...spec, roughness: 0.67, metalness: 0.18 }),
