@@ -135,3 +135,17 @@ export function tailor(centre, scale) {
   }
   return { rings, ball, bar, limb, pivot, finish, vertex, faces }
 }
+
+export function blend(g, poses, tint = false) {
+  g.morphTargetsRelative = true
+  const channels = tint ? ['position', 'normal', 'color'] : ['position', 'normal']
+  for (const key of channels) {
+    const base = g.attributes[key].array
+    g.morphAttributes[key] = poses.map(pose => {
+      const attr = pose.attributes[key]
+      for (let i = 0; i < base.length; i++) attr.array[i] -= base[i]
+      return attr
+    })
+  }
+  return g
+}
