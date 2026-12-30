@@ -8,6 +8,9 @@ import { groundLightSteps } from './caldera-light.js'
 // on the cliffs. One growable typed buffer per cell keeps the staging
 // footprint independent of the number of authored features on the route.
 const palette = new Map()
+// Much of the scanned ground and cliff wall sits behind the pits, train
+// and basalt towers. Draw those first to avoid shading through them.
+const terrain = new Set(['rock', 'fault', 'vault', 'talus', 'earth'])
 export class Batch {
   count = 0
   used = 0
@@ -133,6 +136,7 @@ export class Batch {
     mesh.castShadow = cast
     mesh.receiveShadow = !material.isMeshBasicMaterial
     if (label === 'umbra') mesh.renderOrder = -2
+    if (terrain.has(label) && !material.transparent) mesh.renderOrder = 4
     group.add(mesh)
     return mesh
   }
