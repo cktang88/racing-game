@@ -144,3 +144,28 @@ test('tilted boughs meet their limb at the baked branch root', () => {
   for (const tile of [0, 1, 2, 4]) tree.foliage(root, 2, 4, tile)
   assert.equal(count, 12)
 })
+
+test('stone extends to the water beside the coastal steps and market, with no iron promenade posts', () => {
+  const track = TRACKS.lido
+  let spans = 0
+  const posts = []
+  landscape({
+    sheet(rows, color, mat) {
+      if (color !== 0xe9d3af || mat !== 'walls') return
+      spans++
+      for (const r of rows) {
+        assert.ok(r.every(p => p.every(Number.isFinite)))
+        assert.ok(Math.abs(r[4][1] - r[0][1] - 0.93) < 1e-5)
+        assert.ok(Math.abs(Math.hypot(r[4][0] - r[3][0], r[4][2] - r[3][2]) - 0.50) < 1e-5)
+      }
+    },
+    face() {}, box() {},
+    beam(p, q, w, d, color) { if (color === 0x323f45) posts.push(p) }
+  }, track)
+  assert.ok(spans > 95)
+  assert.ok(posts.length > 10, 'keep the ironwork beside the harbour')
+  for (let s = 138; s <= 722; s++) {
+    const {x, z} = track.sample(s, -16.3)
+    assert.ok(posts.every(p => Math.hypot(x-p[0], z-p[2]) > 1), 'modern promenade at ' + s)
+  }
+})

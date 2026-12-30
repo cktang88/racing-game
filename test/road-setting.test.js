@@ -24,7 +24,8 @@ test('roadside styling follows the actual district through both sides of every f
     }
   }
   const track = TRACKS.lido
-  assert.equal(roadSetting(track, 656), 'beach')
+  for (let s = 134; s < 1032; s += 0.5) assert.equal(roadSetting(track, s), 'beach')
+  assert.equal(roadSetting(track, 1032), null)
   assert.equal(roadSetting(track, 720), 'beach')
   assert.equal(roadSetting(track, 883), 'beach')
   assert.equal(roadSetting(track, 350, 1), 'beach')

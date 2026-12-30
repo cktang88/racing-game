@@ -1,6 +1,7 @@
 import { finishBuild } from './build-steps.js'
 import { at, frame, randomSource, clamp, mix, tau } from './lido-batch.js'
 import { coveSteps } from './lido-cove.js'
+import { roadSetting } from './road-setting.js'
 
 const { sin, cos, min, max, abs, ceil, hypot } = Math
 const bands = [
@@ -43,9 +44,9 @@ const quay = s =>
   (s >= 1210 && s < 1350)
 const warm = 0xffedd3
 
-// Slabs run across the quay. The narrow verge at each fork stops
-// before the paving and sea rail. A single iron post spans two bays.
-function promenadeFloor({ sheet, beam, face }, inside, outside) {
+// Slabs run across the quay. Keep the iron railing in town and carry
+// the low stone parapet to the seaward edge of the market promenade.
+function promenadeFloor({ sheet, beam, face }, inside, outside, stone) {
   const slab = (p, u, v, shade) => [p[0], p[1], p[2], u, v, shade]
   const curb = (p, y) => [p[0], p[1] + y, p[2]]
   const post = p => beam(curb(p, -0.03), curb(p, 1.09), 0.077, 0.055, 0x323f45, 4)
@@ -72,6 +73,31 @@ function promenadeFloor({ sheet, beam, face }, inside, outside) {
       0xf8ebe0,
       'walls'
     )
+    if (stone(i)) {
+      const course = (edge, land, u) => {
+        const lip = (width, h, v, light) => {
+          const t = width / hypot(land[0] - edge[0], land[2] - edge[2])
+          const p = [mix(edge[0], land[0], t), edge[1] + h, mix(edge[2], land[2], t)]
+          return slab(p, u, v, light)
+        }
+        return [
+          lip(0.39, -0.04, 0.136, 0.58),
+          lip(0.39, 0.77, 0.238, 0.82),
+          lip(0.44, 0.79, 0.218, 0.93),
+          lip(0.44, 0.89, 0.237, 1),
+          lip(-0.06, 0.89, 0.143, 1),
+          lip(-0.06, 0.77, 0.161, 0.8),
+          lip(0, -0.03, 0.238, 0.62)
+        ]
+      }
+      const left = course(b, a, 0.64)
+      const right = course(c, d, 0.984)
+      sheet([left, right], 0xe9d3af, 'walls')
+      const cap = row => face([row[0], row[3], row[4], row[6]], 0xc6ab86, 'trim')
+      if (!i || !wide(i - 1) || !stone(i - 1)) cap(left)
+      if (i + 2 >= inside.length || !wide(i + 2) || !stone(i + 1)) cap(right)
+      continue
+    }
     const rail = (lo, hi, paint, shade) =>
       face([curb(b, lo), curb(c, lo), curb(c, hi), curb(b, hi)], paint, 'trim', null, shade, 1)
     rail(-0.025, 0.18, warm, 0.44)
@@ -242,7 +268,7 @@ export function* landscapeSteps(b, track, group) {
       const start = last > 0 ? 0 : first
       const end = last > 0 ? last : n
       const [inside, outside, foot] = lines.slice(6, 9).map(row => row.slice(start, end + 1))
-      promenadeFloor(b, inside, outside)
+      promenadeFloor(b, inside, outside, j => roadSetting(track, (i * n + start + j + 0.5) * step))
       sheet([outside, foot], 0xd7c4b2, 'masonry')
     }
     const turf = []

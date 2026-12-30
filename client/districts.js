@@ -24,8 +24,9 @@ const streets = {
   ],
   lido: [
     [0, 'grid'],
-    [184, 'cliff'],
-    [438, 'quay'],
+    // Keep the beach road and its approaches continuous from the first
+    // seafront steps to the marina, including the market stalls.
+    [134, 'cliff'],
     [644, 'strand'],
     [714, 'cove'],
     [858, 'cliff'],
