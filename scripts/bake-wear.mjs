@@ -255,9 +255,18 @@ function bake(track, survey) {
         const off = ((height - 1 - y) * width + u) * 4
         const t = min(left + x, right - x)
         let chalk = smooth(1 - t / shoulder + noise(x * 2.5, s * 0.46) * 0.41) * 0.34
-        const tread = 1 - exp(-rubber[i])
         const big = noise(x * 0.48, s * 0.13),
           small = noise(x * 5, s * 0.67)
+        // A receding swash leaves oblique tongues of smooth sand.
+        // Carry each one across both tyre paths but let small ridges
+        // survive along a single edge. Bake this into the existing RGB.
+        let trace = 1
+        if (deck === 'beach') {
+          const reach = noise(x * 0.14 + 12, (s + 0.83 * x + big) * 0.17)
+          const ripple = noise(x * 0.53 + 33, (s + 0.39 * x) * 0.52)
+          trace = smooth(0.58 + 1.85 * reach + 0.78 * ripple + 0.56 * wash + 0.22 * small)
+        }
+        const tread = (1 - exp(-rubber[i])) * trace
         let mottling =
           longitudinal +
           0.188 * big +
@@ -297,7 +306,7 @@ function bake(track, survey) {
         const center = lane * pitch + bend * 0.84 + wander * 0.92 + pass * 0.22
         const path = abs(x - center + big * 0.12)
         const dx = abs(path - (earth ? 0.78 : 0.87) + (loose ? 0.077 * small : 0))
-        const weightAtWheel = 0.72 + 0.44 * pass + 0.28 * noise(67 + lane, s * 0.19) + 0.18 * small
+        const weightAtWheel = (0.72 + 0.44 * pass + 0.28 * noise(67 + lane, s * 0.19) + 0.18 * small) * trace
         const sweep = smooth(1 - dx / (earth ? 0.45 : 0.73)) * weightAtWheel
         const rut = smooth(1 - dx / (earth ? 0.21 : 0.28)) * weightAtWheel
         const banked = smooth(1 - abs(dx - 0.29) / 0.16) * weightAtWheel
