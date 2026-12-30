@@ -1,9 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createRace } from '../shared/sim.js'
+import { createAudio } from '../client/audio.js'
+import { driverShow, joustContact } from '../client/course-cues.js'
+import { raceFilm } from '../client/race-film.js'
 import { renderBridge } from '../client/render-bridge.js'
-import { driverShow } from '../client/course-cues.js'
+import { replayCuts } from '../client/replay-cuts.js'
 
-function session() {
+function session(encounters = driverShow(car => car.id === 'me')) {
   const sent = [],
     failures = [],
     placed = []
@@ -23,13 +27,7 @@ function session() {
     grid() {},
     place: data => placed.push(data)
   }
-  const world = renderBridge(
-    worker,
-    true,
-    driverShow(car => car.id === 'me'),
-    e => failures.push(e),
-    display
-  )
+  const world = renderBridge(worker, true, encounters, e => failures.push(e), display)
   const answer = data => worker.onmessage({ data })
   const reply = (packet, extra = {}) =>
     answer({ op: 'frame', sequence: packet.sequence, drawn: true, ...extra })
@@ -118,6 +116,44 @@ test('only the local driver transfers visual cues and both flight clocks across 
   assert.equal(sent.at(-1).ages, null)
   assert.equal(sent.at(-1).faro, undefined)
   assert.equal(sent.at(-1).scoop, undefined)
+})
+
+test('a muted online driver keeps the lance strike between slow draws and a rival gets no cut', () => {
+  for (const focus of ['me', 'guest']) {
+    const race = createRace([{ id: 'me' }, { id: 'guest' }], 'vale')
+    const car = race.cars.find(c => c.id === focus)
+    Object.assign(car, { s: 2904, v: 40 })
+    race.time = 10
+    const film = raceFilm(race)
+    const read = driverShow(c => c.id === 'me')
+    function encounters(track, driver, time) {
+      const ages = read(track, driver, time)
+      if (ages) film.course.record(driver, race.time, ages)
+      return ages
+    }
+    const audio = createAudio(encounters)
+    audio.mute(true)
+    const { world, sent, reply } = session(encounters)
+    // Hold one worker frame across a full second of 20 Hz race snapshots.
+    for (let i = 0; i <= 20; i++) {
+      if (i === 20) reply(sent[0])
+      race.time = 10 + i / 20
+      car.s = 2904 + 2 * i
+      film.record(race)
+      const drawn = world.render(0.05, race, car)
+      audio.update(car, race, 50 * i)
+      if (!drawn) film.course.catchUp(car, race, read)
+    }
+    assert.equal(sent.length, 2)
+    assert.equal(film.samples, 21)
+    assert.deepEqual(film.gaps, [])
+    const { cuts } = replayCuts(film, focus)
+    if (focus === 'guest') assert.deepEqual(film.course.marks, [])
+    else {
+      assert.deepEqual(cuts.map(c => c.text), ['Lance strike'])
+      assert.ok(Math.abs(cuts[0].time - (10 + (joustContact(40) - 2904) / 40)) < 1e-6)
+    }
+  }
 })
 
 test('loss of a render worker resolves any pending photograph once', async () => {

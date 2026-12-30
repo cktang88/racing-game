@@ -1,4 +1,5 @@
 import { cues } from './course-cues.js'
+import { sceneTime } from './scene-time.js'
 
 // Only two cuts per lap. Aim at the action, not the start of its run-up.
 // Repeated volleys, waves and vents get one entry each.
@@ -53,6 +54,14 @@ export function courseHighlights(track) {
       target.lap = lap
     }
   }
+  // A muted game can receive several online poses before the worker or
+  // GL fence releases the next frame. Only sample a pose neither the
+  // renderer nor audio has already recorded, using the same owner check.
+  function catchUp(car, race, readShow) {
+    if (!race.time || race.time <= last || car.s < 0 || car.finish != null) return
+    const ages = readShow(track, car, sceneTime(race, 0, 0))
+    if (ages) record(car, race.time, ages)
+  }
   // A seek may start after launch. The driver can have stopped by then
   // or rotated the screen. Reproduce the selected beat at its recorded
   // time, without writing back into the live predictor's age buffer.
@@ -65,5 +74,5 @@ export function courseHighlights(track) {
     playback[mark.key] = mark.at + (race.time - mark.time)
     return playback
   }
-  return { marks, record, play }
+  return { marks, record, catchUp, play }
 }

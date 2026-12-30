@@ -1395,6 +1395,7 @@ function advance(now, dt) {
     } else gridProgress(!solo && lastFrame ? ticks : null)
   }
   audio.update(driverPose, view, now)
+  if (!solo && !drawn && !settings.reducedMotion) film.course.catchUp(driverPose, view, readShow)
   score.drive(me.s / (trackFor(race.track).length * lapsFor(race.track, race)))
 }
 
