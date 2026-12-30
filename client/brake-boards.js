@@ -92,7 +92,7 @@ export function brakeBoards(scene, track, mark) {
       updates.push(nearbyInstances(plates.assemble(scene, 'Brake ' + d, true, matrices), matrices, 158))
   }
   if (all.length) updates.push(nearbyInstances(rack.assemble(scene, 'Brake mounts', false, all), all, 158))
-  return camera => {
-    for (const update of updates) update(camera)
+  return (camera, frustum, sunMap) => {
+    for (const update of updates) update(camera, frustum, sunMap)
   }
 }

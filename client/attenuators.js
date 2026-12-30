@@ -85,7 +85,7 @@ export function attenuators(scene, track) {
     nearbyInstances(frame.assemble(scene, 'Impact absorbers', false, mounts), mounts, 145),
     nearbyInstances(lights.assemble(scene, 'Divergence lamps', true, mounts), mounts, 216)
   ]
-  return camera => {
-    for (const tick of update) tick(camera)
+  return (camera, frustum, sunMap) => {
+    for (const tick of update) tick(camera, frustum, sunMap)
   }
 }

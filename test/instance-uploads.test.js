@@ -99,3 +99,35 @@ test('skipping distant spans preserves road order, tint slots and exact range bo
     }
   }
 })
+
+test('roadside clipping keeps overhanging signs and nearby shadow casters on either renderer', () => {
+  const camera = new T.PerspectiveCamera(60, 1, 0.1, 720)
+  const frustum = new T.Frustum()
+  const matrices = [
+    new T.Matrix4().makeTranslation(0, 0, -10),
+    new T.Matrix4().makeScale(3, 1, 1).setPosition(12, 0, -10),
+    new T.Matrix4().makeTranslation(24, 0, -10),
+    new T.Matrix4().makeTranslation(100, 0, -10),
+    new T.Matrix4().makeTranslation(0, 0, 8)
+  ]
+  const sign = new T.BoxGeometry(2, 1, 0.3).translate(-2.4, 0, 0)
+  const mesh = new T.InstancedMesh(sign, new T.MeshBasicMaterial(), matrices.length)
+  mesh.castShadow = true
+  const cull = nearbyInstances(mesh, matrices, 160)
+  for (const system of [T.WebGLCoordinateSystem, T.WebGPUCoordinateSystem]) {
+    camera.coordinateSystem = system
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(
+      new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      system
+    )
+    const slots = () => Array.from({ length: mesh.count }, (_, i) => mesh.instanceMatrix.array[i * 16 + 12])
+    cull(camera, frustum, false)
+    assert.deepEqual(slots(), [0, 12])
+    cull(camera, frustum, true)
+    assert.deepEqual(slots(), [0, 12, 24, 0])
+    cull(camera)
+    assert.deepEqual(slots(), [0, 12, 24, 100, 0])
+  }
+})

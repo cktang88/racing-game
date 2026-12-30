@@ -827,7 +827,7 @@ export function* chevronSteps(scene, track, mark) {
   }
   if (mounts.length)
     cull.push(nearbyInstances(frame.assemble(scene, 'Chevron cabinets', false, mounts), mounts))
-  return camera => {
-    for (const update of cull) update(camera)
+  return (camera, frustum, sunMap) => {
+    for (const update of cull) update(camera, frustum, sunMap)
   }
 }

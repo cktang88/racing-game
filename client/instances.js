@@ -1,4 +1,4 @@
-import { Box3, StreamDrawUsage, Vector3 } from 'three'
+import { Box3, Sphere, StreamDrawUsage, Vector3 } from 'three'
 
 // A hidden draw may retain edits for several simulation steps. Merge
 // overlapping or adjacent runs until the renderer consumes the ranges,
@@ -46,15 +46,27 @@ export function nearbyInstances(mesh, transforms, range = 240, tints) {
   // short consecutive runs by their centres, retaining the original
   // instance order and the same per-prop distance cut at either end.
   const spans = []
-  const center = new Vector3()
+  const bounds = new Sphere()
+  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+  const local = mesh.geometry.boundingSphere
+  // The posts have nonuniform scale and many signs are mounted off axis.
+  // Measure from each transform's origin so the direction of the bend,
+  // sign overhang and a little rounding in the GPU matrices are all safe.
+  const radius = local.radius + local.center.length()
+  const radii = new Float32Array(transforms.length)
   for (let start = 0; start < transforms.length; start += 24) {
     const stop = Math.min(start + 24, transforms.length)
     const box = new Box3()
-    for (let i = start; i < stop; i++) box.expandByPoint(center.setFromMatrixPosition(transforms[i]))
+    for (let i = start; i < stop; i++) {
+      box.expandByPoint(bounds.center.setFromMatrixPosition(transforms[i]))
+      radii[i] = radius * transforms[i].getMaxScaleOnAxis() + 0.01
+    }
     spans.push({ start, stop, box: box.expandByScalar(range) })
   }
-  return camera => {
-    camera.getWorldDirection(forward)
+  return (camera, frustum, sunMap = true) => {
+    if (frustum) forward.setFromMatrixColumn(camera.matrixWorld, 2).normalize().negate()
+    else camera.getWorldDirection(forward)
+    const shadows = sunMap && mesh.castShadow
     const eye = camera.position
     let count = 0,
       first = Infinity,
@@ -67,8 +79,15 @@ export function nearbyInstances(mesh, transforms, range = 240, tints) {
         const x = m[12] - eye.x,
           y = m[13] - eye.y,
           z = m[14] - eye.z
-        if (x * x + y * y + z * z > range * range || x * forward.x + y * forward.y + z * forward.z < -28)
-          continue
+        const d = x * x + y * y + z * z
+        if (d > range * range || x * forward.x + y * forward.y + z * forward.z < -28) continue
+        // A post outside the frame may still shade the road. Keep the
+        // same 72 m margin as the static strips around the sun camera.
+        if (frustum && !(shadows && d < (72 + radii[i]) ** 2)) {
+          bounds.center.set(m[12], m[13], m[14])
+          bounds.radius = radii[i]
+          if (!frustum.intersectsSphere(bounds)) continue
+        }
         if (active[count] !== transform) {
           mesh.setMatrixAt(count, transform)
           if (tints) mesh.setColorAt(count, tints[i])

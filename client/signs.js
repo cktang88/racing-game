@@ -31,11 +31,11 @@ export function* signSteps(scene, track, timber) {
   const flags = yield* sailSteps(scene, track)
   yield
   const salute = flagFall(scene, track, raceColours(track.id))
-  scene.userData.signals = (ticks, camera, time, me, raceTime, calm) => {
+  scene.userData.signals = (ticks, camera, time, me, raceTime, calm, frustum, sunMap) => {
     signal(ticks, camera, me)
     salute(me, raceTime, calm)
     flags(time, camera)
-    for (const update of cull) update(camera)
+    for (const update of cull) update(camera, frustum, sunMap)
   }
   yield
   const batches = new Map()
