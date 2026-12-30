@@ -6,7 +6,7 @@ import { CARS, MODELS } from '../shared/models.js'
 import { lapsFor, RACE_LIMIT, TUNE } from '../shared/tuning.js'
 import { createRace, DT, predictCar, recoveryFactors, recoveryRoom, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
-import { PAD } from '../shared/surfaces.js'
+import { padSpan } from '../shared/surfaces.js'
 import { surroundings } from '../shared/powers.js'
 
 function bench(model = 'pack', power = 'aegis') {
@@ -111,23 +111,25 @@ test('a pad, jump or Turbo can outrun manual boost on the same car', () => {
   }
 })
 
-test('every blue strip gives a speed kick even during an existing Turbo or manual burn', () => {
+test('every model builds charge gradually on all strips during manual boost or Turbo', () => {
   for (const track of Object.values(TRACKS)) {
     for (const model of MODELS) {
       const car = bench(model)
       const setup = CARS[model]
-      for (const { s, x } of track.pads) {
+      for (const pad of track.pads) {
         for (const turbo of [0, 2.3]) {
           const v = setup.cruise + TUNE.push + setup.pull + (turbo ? setup.overdrive : 0)
-          const entry = { ...car, track: track.id, s: s - PAD.span - 0.1, x, v, turbo }
-          // A car that already collected this strip sees the same corner and surface.
-          const control = { ...entry, onPad: true }
+          const start = pad.s - padSpan(pad)
+          const entry = { ...car, track: track.id, s: start - 0.1, x: pad.x, v, turbo }
           const input = { gas: true, boost: !turbo }
-          predictCar(control, input)
-          assert.equal(predictCar(entry, input), 'pad')
-          assert.equal(Math.round((entry.v - control.v) * 3.6), 30, track.id + ' at ' + s + ' ' + model)
-          assert.ok(entry.turbo >= Math.max(TUNE.pad, control.turbo))
-          assert.equal(entry.boost, control.boost)
+          assert.equal(predictCar(entry, input), 'pad', track.id + ' at ' + pad.s)
+          const first = entry.padCharge
+          assert.ok(first > 0 && first <= DT / TUNE.padTime)
+          assert.ok(entry.turbo >= Math.max(first * TUNE.pad, turbo - DT))
+          const tank = entry.boost
+          assert.notEqual(predictCar(entry, input), 'pad')
+          assert.ok(entry.padCharge > first)
+          assert.equal(entry.boost, tank)
         }
       }
     }

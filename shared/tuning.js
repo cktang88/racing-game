@@ -50,9 +50,11 @@ export const TUNE = {
   baseRecharge: 2.8,
   push: 2.61,
   overdrive: 3.15,
-  pad: 1.53,
-  padFloor: 60,
-  padKick: 30 / 3.6,
+  // A full charge requires both forward travel and powered time on blue.
+  pad: 3,
+  padKick: 40 / 3.6,
+  padRun: 40,
+  padTime: 0.5,
   ramp: 1.4
 }
 

@@ -1,5 +1,5 @@
 import { LAPS, lapsFor, TUNE, burst, driftBurst } from './tuning.js'
-import { PAD, LOOSE, gridSlots, onShoulder, onGravel } from './surfaces.js'
+import { PAD, padSpan, LOOSE, gridSlots, onShoulder, onGravel } from './surfaces.js'
 import { LEVELS, RIVALS, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
@@ -144,6 +144,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
       railTime: 0,
       using: false,
       onPad: false,
+      padCharge: 0,
       finish: null,
       air: 0,
       lift: 0,
@@ -270,6 +271,61 @@ export function recoveryRoom(track, car, base, limit, curvature, rate = 1) {
     if (ceiling <= base * base) return 0
   }
   return clamp((Math.sqrt(ceiling) / base - 1) * 5, 0, 1)
+}
+
+// Clip this step against both edges of the deck. A diagonal skim, a late
+// lane change and a fast pass earn only the fraction actually driven on blue.
+function padOverlap(start, ds, span, x, dx) {
+  let from = Math.max(0, (-span - start) / ds)
+  let to = Math.min(1, (span - start) / ds)
+  if (dx) {
+    const edge = Math.sign(dx) * PAD.half
+    from = Math.max(from, (-edge - x) / dx)
+    to = Math.min(to, (edge - x) / dx)
+  } else if (Math.abs(x) >= PAD.half) return 0
+  return Math.max(0, to - from)
+}
+
+function stepPad(car, track, previous, previousX, dt, powered, notify) {
+  const ds = car.s - previous
+  let entry = false
+  car.onPad = false
+  if (!car.route && car.finish === null) {
+    for (const pad of track.pads) {
+      const span = padSpan(pad)
+      const end = track.gap(car.s - pad.s)
+      const start = end - ds
+      if (end < -span || start >= span) continue
+      const contact = powered && !car.air && ds > 0
+        ? padOverlap(start, ds, span, previousX - pad.x, car.x - previousX)
+        : 0
+      if (contact > 0) {
+        const bank = car.padCharge ?? 0
+        const earned = contact * Math.min(ds / TUNE.padRun, dt / TUNE.padTime)
+        const charge = Math.min(1, bank + earned)
+        car.v += (charge - bank) * TUNE.padKick
+        car.turbo = Math.max(car.turbo, charge * TUNE.pad)
+        car.padCharge = charge
+        car.boosting = true
+        car.onPad = Math.abs(car.x - pad.x) < PAD.half
+        entry = !bank
+      }
+      // Keep the same bank across a lift or a brief excursion over an
+      // edge. Never play the entry sound twice during a single pass.
+      if (end < span) return entry
+      break
+    }
+  }
+  if (car.padCharge) {
+    notify?.(car, {
+      type: 'padEnd',
+      gain: Math.round(car.padCharge * TUNE.padKick * 1000) / 1000,
+      burst: Math.round(car.padCharge * TUNE.pad * 1000) / 1000
+    })
+    car.padCharge = 0
+    car.onPad = false
+  }
+  return entry
 }
 
 // Shared with client-side prediction. All car-specific timers use seconds.
@@ -414,7 +470,10 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const penalized = (cruise * pace * grip + throttle * (grinding ? 0.5 : 1)) * railScale * (car.hit ? 0.78 : 1)
   const base = penalized + relief * (cruise * pace + throttle - penalized)
   const room = recovery && !braking && !coast ? recoveryRoom(track, car, base, gripLimit, k, point?.rate) : 0
-  const target = base * (1 + 0.2 * recovery * room)
+  // The strip supplies the push above cruise. Save the free burn for
+  // the exit so Turbo acceleration doesn't stack on top of each metre.
+  const charging = car.onPad && !car.hit && !onRail && !bog && !car.air
+  const target = charging ? Math.max(car.v, cruise * pace * grip) : base * (1 + 0.2 * recovery * room)
   // Keep the initial pull out of a slow corner, then blend away only
   // the extra thrust as the car approaches its unaided speed.
   const launch = clamp((base * 0.85 - car.v) / Math.max(1, base * 0.2), 0, 1)
@@ -447,24 +506,11 @@ export function predictCar(car, input = {}, dt = DT, context) {
   car.scrape = 0
   const launched = stepHeight(car, previous, previousX, dt, track, context?.notify)
   contactCourse(car, track, dt, context)
+  const powered = !coast && !car.braking && !crossing && !launched
+  const strip = stepPad(car, track, previous, previousX, dt, powered, context?.notify)
   if (crossing) return crossing
   if (launched) return launched
-  const onPad =
-    !car.route &&
-    track.pads.some(p => Math.abs(gap(p.s - car.s)) < PAD.span && Math.abs(p.x - car.x) < PAD.half)
-  // Latch the reward only when collected. Drivers can get back on the
-  // throttle mid-strip, but lifting and pressing again can't double it.
-  if (!onPad) car.onPad = false
-  else if (!car.onPad && !coast && !car.braking && !car.air && car.finish === null) {
-    car.onPad = true
-    burst(car, TUNE.pad)
-    car.boosting = true
-    // Give a kick even at Turbo speed. Normal drag settles the overspeed.
-    const before = car.v
-    car.v = Math.max(TUNE.padFloor, before + TUNE.padKick)
-    if (context?.notify) context.padGain = car.v - before
-    return 'pad'
-  }
+  if (strip) return 'pad'
   if (release) return 'drift'
 }
 
@@ -519,7 +565,6 @@ export function stepRace(race, inputs = {}, dt = DT) {
     if (!finished && reward) {
       const event = emit(race, reward, car)
       if (reward === 'jump') car.stats.jumps++
-      if (reward === 'pad') event.gain = Math.round(context.padGain * 1000) / 1000
       if (reward === 'drift') {
         car.stats.drifts++
         event.burst = Math.round(context.driftGain * 1000) / 1000

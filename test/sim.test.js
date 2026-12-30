@@ -101,46 +101,28 @@ test('releases report only the time gained over an existing free burn', () => {
   }
 })
 
-test('a strip boosts once per crossing, including the next lap', () => {
+test('a strip rewards powered travel once per pass, including the next lap', () => {
   const race = raceWith('pack')
   const [car] = race.cars
   const pad = PADS[0]
-  Object.assign(car, { s: LENGTH + pad.s - 5, x: pad.x, v: 40 })
-  advance(race, 14, { p0: { gas: true } })
-  assert.equal(race.events.filter(e => e.type === 'pad').length, 1)
-  assert.ok(car.v >= 60 && car.boosting && car.turbo > 0)
-})
-
-test('strip feedback reports only the speed gained on contact, including slow launches', () => {
-  for (const [v, turbo] of [[35, 0], [70, 2.3]]) {
-    const race = raceWith('pack')
-    const [car] = race.cars
-    Object.assign(car, { s: PADS[0].s - 4.1, x: PADS[0].x, v, turbo })
-    const control = { ...car, onPad: true }
-    const predicted = { ...car }
-    const input = { gas: true }
-    predictCar(control, input)
-    predictCar(predicted, input)
-    stepRace(race, { p0: input })
-    const event = race.events.find(e => e.type === 'pad')
-    assert.equal(car.v, predicted.v)
-    assert.equal(event.gain, Math.round((car.v - control.v) * 1000) / 1000)
-    assert.ok(Math.round(event.gain * 3.6) >= 30)
+  for (const lap of [0, 1]) {
+    Object.assign(car, { s: lap * LENGTH + pad.s - 5, x: pad.x, v: 40, vx: 0 })
+    stepRace(race)
+    stepRace(race, { p0: { gas: true, brake: true } })
+    assert.ok(car.v < 40 && !car.boosting && !car.padCharge)
+    const input = { p0: { gas: true } }
+    advance(race, 5, input)
+    const charge = car.padCharge
+    assert.ok(charge > 0 && car.boosting && car.turbo > 0)
+    stepRace(race)
+    assert.equal(car.padCharge, charge)
+    advance(race, 3, input)
+    assert.ok(car.padCharge > charge)
+    advance(race, 40, input)
+    assert.equal(car.padCharge, 0)
+    for (const type of ['pad', 'padEnd'])
+      assert.equal(race.events.filter(e => e.type === type).length, lap + 1)
   }
-})
-
-test('a strip waits for throttle and never kicks again while the car is still on it', () => {
-  const race = raceWith('pack')
-  const [car] = race.cars
-  Object.assign(car, { s: PADS[0].s - 4.1, x: PADS[0].x, v: 40 })
-  stepRace(race)
-  stepRace(race, { p0: { gas: true, brake: true } })
-  assert.ok(car.v < 40 && !car.boosting && !car.turbo)
-  stepRace(race, { p0: { gas: true } })
-  assert.equal(car.v, 60)
-  stepRace(race)
-  stepRace(race, { p0: { gas: true } })
-  assert.equal(race.events.filter(e => e.type === 'pad').length, 1)
 })
 
 test('a ramp launches cars over mud and mines, then lands them back on the road', () => {
