@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { procession } from '../client/procession.js'
+import { skinTones } from '../client/faces.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { createRace, DT } from '../shared/sim.js'
 import { galea, crista } from '../client/galea.js'
@@ -53,7 +54,8 @@ test('guards and spectators turn without sliding either sandal on the tribune', 
 test('temple spectators stand at varied depths and react independently on replay', () => {
   const group = new T.Group()
   const draw = procession(group, track, false)
-  const [, , robes, arms] = group.children
+  const robes = group.getObjectByName('Via · senators')
+  const arms = group.getObjectByName('Via · raised hands')
   const steps = group.getObjectByName('Via · tribunes')
   const read = (s, t, calm = false) => {
     draw(t, { s }, 1, calm)
@@ -89,7 +91,10 @@ test('temple spectators stand at varied depths and react independently on replay
   assert.ok(range(hands) > 0.52)
   assert.ok(wool.size >= 5)
   const level = read(4090, 106)
-  assert.notDeepEqual(first[3].shape, level[3].shape)
+  for (const mesh of [robes, arms]) {
+    const index = group.children.indexOf(mesh)
+    assert.notDeepEqual(first[index].shape, level[index].shape)
+  }
   const reach = { morphTargetInfluences: [0] }
   arms.getMorphAt(0, reach)
   assert.ok(reach.morphTargetInfluences[0] > 0)
@@ -104,7 +109,7 @@ test('temple spectators stand at varied depths and react independently on replay
 test('the nearest spears, shield bindings and hands stay outside the shoulder during a pass', () => {
   const group = new T.Group(),
     draw = procession(group, track, false)
-  const cast = ['legionaries', 'scuta', 'raised hands']
+  const cast = ['legionaries', 'scuta', 'raised hands', 'gathered hands']
     .flatMap(name => batches(group, name))
     .map(mesh => [mesh, new T.Mesh(mesh.geometry, mesh.material)])
   const pose = new T.Matrix4(),
@@ -166,18 +171,19 @@ test('cloth cuts follow their owners when the cast is culled and restored', () =
   const portraits = scale => {
     draw(30, { s: 4080 }, scale, false)
     const robes = active(group, 'senators')
-    const portrait = { morphTargetInfluences: [0, 0] }
+    const portrait = { morphTargetInfluences: [0, 0, 0, 0] }
     return Array.from({ length: robes.count }, (_, i) => {
       robes.getMorphAt(i, portrait)
       return [...portrait.morphTargetInfluences]
     })
   }
   const full = portraits(1)
-  for (const [grey, curls] of full) {
-    assert.ok(grey >= 0 && curls >= 0 && grey + curls <= 1)
+  for (const [shallow, deep, low, high] of full) {
+    assert.ok(shallow >= 0 && deep >= 0 && shallow + deep <= 1)
+    assert.ok(low >= 0 && high >= 0 && low + high <= 1)
   }
-  assert.ok(full.some(([grey]) => grey > 0.7))
-  assert.ok(full.some(([, curls]) => curls > 0.7))
+  assert.ok(full.some(([shallow]) => shallow > 0.7))
+  assert.ok(full.some(([, deep]) => deep > 0.7))
   assert.equal(full.length, 8)
   assert.deepEqual(portraits(0.68), full)
   draw(70, { s: 1740 }, 1, false)
@@ -189,6 +195,51 @@ test('cloth cuts follow their owners when the cast is culled and restored', () =
         assert.ok(shape.array.every(Number.isFinite))
       }
     }
+})
+
+test('each senator keeps the same skin on both arms and the same grip on the folds', () => {
+  for (const software of [false, true]) {
+    const group = new T.Group()
+    const draw = procession(group, track, software)
+    const matrix = new T.Matrix4()
+    for (const scale of [1, 0.7]) {
+      draw(6, { s: 4075 }, scale, false)
+      const robe = active(group, 'senators')
+      const wave = active(group, 'raised hands')
+      const grip = active(group, 'gathered hands')
+      assert.equal(wave.count, robe.count)
+      assert.equal(grip.count, robe.count)
+      const people = []
+      for (const mesh of group.children) {
+        if (!mesh.name.startsWith('Via · portrait ')) continue
+        const actor = Number(mesh.name.split(' ')[3])
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix)
+          const light = new T.Color()
+          mesh.getColorAt(i, light)
+          const skin = new T.Color(skinTones[actor]).multiplyScalar(light.r / 1.13)
+          people.push({ neck: new T.Vector3().setFromMatrixPosition(matrix), skin })
+        }
+      }
+      for (let i = 0; i < robe.count; i++) {
+        robe.getMatrixAt(i, matrix)
+        const collar = new T.Vector3(0, 1.563, -0.004).applyMatrix4(matrix)
+        const person = people.find(p => p.neck.distanceTo(collar) < 0.03)
+        assert.ok(person)
+        for (const mesh of [wave, grip]) {
+          const skin = new T.Color()
+          mesh.getColorAt(i, skin)
+          for (const channel of ['r', 'g', 'b'])
+            assert.ok(Math.abs(skin[channel] - person.skin[channel]) < 1e-6)
+        }
+        const fit = { morphTargetInfluences: [0, 0, 0, 0] }
+        const hand = { morphTargetInfluences: [0, 0] }
+        robe.getMorphAt(i, fit)
+        grip.getMorphAt(i, hand)
+        assert.deepEqual(hand.morphTargetInfluences, fit.morphTargetInfluences.slice(0, 2))
+      }
+    }
+  }
 })
 
 test('Meridian heads keep their neck joint, actor and atlas tile across a distance change', () => {
@@ -281,15 +332,9 @@ test('a resting shield meets the step and both ends of its supporting arm follow
 test('plate, linen and leather do not bleed into one another at costume seams', () => {
   const group = new T.Group()
   procession(group, track, false)
-  for (const mesh of [
-    'legionaries',
-    'scuta',
-    'senators',
-    'raised hands',
-    'march',
-    'helmets',
-    'transverse crests'
-  ].flatMap(name => batches(group, name))) {
+  for (const mesh of ['legionaries', 'scuta', 'senators', 'march', 'helmets', 'transverse crests'].flatMap(
+    name => batches(group, name)
+  )) {
     const { attributes, index, morphAttributes } = mesh.geometry
     assert.equal(attributes.uv.count, attributes.position.count)
     const tile = i => {

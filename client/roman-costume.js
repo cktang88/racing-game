@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { stitchHand } from './roman-hand.js'
-import { tailor, iron, shadow, bronze, gold, red, leather, ivory, purple, complexions } from './tailor.js'
+import { tailor, blend, iron, shadow, bronze, gold, red, leather, complexions } from './tailor.js'
 
 const { sin, cos, PI, abs } = Math
 
@@ -336,122 +336,6 @@ export function scutum(small = false) {
   if (!small) ball(0, 0, 0.037, 0.089, 0.089, 0.036, bronze, 10)
   ball(0, 0, 0.067, 0.072, 0.072, 0.057, iron, small ? 5 : 8)
   return finish()
-}
-
-function drapedFigure(cut) {
-  const { rings, ball, bar, vertex, faces, finish } = tailor(0.92, 0.54)
-  const gather = cut === 1 ? -1 : cut === 2 ? 1 : 0
-  // Stitch the falling edge as one panel. The pin sits on the shoulder,
-  // then the weight of the cloth gathers towards the opposite hip.
-  const edge = (t, u) => {
-    const fall = sin(t * PI * 0.5)
-    const pleat = sin(3 * PI * u + 0.47 * t)
-    return [
-      0.212 - (0.092 + 0.033 * gather) * fall + (u - 0.5) * (0.12 + 0.093 * fall),
-      1.475 - 0.94 * t + (0.032 * pleat + 0.07 * (u - 1)) * t,
-      0.092 + 0.144 * (1 - (1 - t) ** 7) + 0.017 * pleat + gather * 0.012 * fall
-    ]
-  }
-  const fold = (a, j, i) => {
-    const hem = Math.max(0, 1 - 0.31 * Math.max(j - 1, 0))
-    const wrinkle = sin(a * 8 + j * 0.25 + gather * 0.81) + 0.4 * cos(5 * a + j * 0.37)
-    return [
-      1 + 0.045 * wrinkle,
-      (0.032 * sin(4 * a) - 0.049 * cos(a + 0.29)) * hem,
-      0.86 + 0.12 * wrinkle + gather * 0.026 + (i % 2 ? 0.04 : -0.04)
-    ]
-  }
-  rings(
-    0,
-    0,
-    [
-      [0.203, 0.291, 0.245, ivory, 0.56],
-      [0.222, 0.289, 0.247, ivory],
-      [0.56, 0.264, 0.221, ivory],
-      [0.95, 0.232, 0.18, ivory],
-      [1.19, 0.208, 0.158, ivory, 0.61],
-      [1.385, 0.246, 0.157, ivory],
-      [1.459, 0.246, 0.138, ivory],
-      [1.517, 0.121, 0.104, ivory],
-      [1.553, 0.073, 0.087, ivory, 0.69]
-    ],
-    32,
-    fold
-  )
-  for (let i = 0; i < 4; i++) {
-    const y = 1.045 + i * 0.064
-    rings(
-      0,
-      0,
-      [
-        [y, 0.24, 0.179, i === 0 ? purple : ivory, 0.43],
-        [y + 0.038, 0.268, 0.208, i === 0 ? purple : ivory],
-        [y + 0.092, 0.234, 0.181, ivory, 0.88]
-      ],
-      24,
-      a => [1, 0.208 * sin(a) - (0.232 - 0.038 * i) * cos(a + 0.26) ** 2, 1]
-    )
-  }
-  for (let j = 0; j <= 9; j++) {
-    for (let i = 0; i <= 8; i++) {
-      const [x, y, z] = edge(j / 9, i / 8)
-      const v = vertex(x, y, z, i === 1 || i === 2 ? purple : ivory, 0.87 + 0.12 * sin(i * 1.19))
-      if (i && j) faces.push(v - 10, v - 1, v, v - 10, v, v - 9)
-    }
-  }
-  ball(0.202, 1.449, 0.151, 0.034, 0.034, 0.016, gold)
-  ball(0.205, 1.397, 0, 0.093, 0.081, 0.09, ivory, 6)
-  bar([0.215, 1.403, 0], [0.28, 1.104, 0.088], 0.088, 0.068, ivory)
-  ball(0.28, 1.104, 0.088, 0.067, 0.064, 0.06, ivory, 6)
-  bar([0.28, 1.104, 0.088], [0.121, 1.181, 0.26], 0.051, 0.036, complexions[0])
-  ball(0.111, 1.185, 0.26, 0.046, 0.041, 0.035, complexions[0], 6)
-  for (let j = 0; j < 4; j++) {
-    const y = 1.158 + 0.019 * j
-    bar([0.114, y, 0.276], [0.048 - 0.007 * j, y + 0.011, 0.262], 0.015, 0.008, complexions[0], 5)
-  }
-  bar([0.133, 1.197, 0.26], [0.096, 1.236, 0.273], 0.02, 0.013, complexions[0], 5)
-  return finish()
-}
-
-function blend(g, poses, tint = false) {
-  g.morphTargetsRelative = true
-  const channels = tint ? ['position', 'normal', 'color'] : ['position', 'normal']
-  for (const key of channels) {
-    const base = g.attributes[key].array
-    g.morphAttributes[key] = poses.map(pose => {
-      const attr = pose.attributes[key]
-      for (let i = 0; i < base.length; i++) attr.array[i] -= base[i]
-      return attr
-    })
-  }
-  return g
-}
-
-// The three cloth cuts shift the pleats and redistribute the trailing panel.
-export function senator() {
-  return blend(drapedFigure(0), [drapedFigure(1), drapedFigure(2)], true)
-}
-
-function greeting(stretch) {
-  const { bar, ball, pivot, finish } = tailor(0.16, 1.1)
-  bar([-0.29, 0.05, 0.061], [-0.31, 0.304, 0.134], 0.055, 0.036, complexions[0])
-  ball(-0.31, 0.335, 0.141, 0.046, 0.064, 0.029, complexions[0])
-  ball(-0.267, 0.352, 0.16, 0.018, 0.043, 0.016, complexions[0], 6)
-  for (let i = 0; i < 4; i++) {
-    const d = i - 1.5
-    const x = -0.312 + 0.018 * d
-    const h = 0.447 - 0.007 * (i - 2) ** 2
-    bar([x, 0.358, 0.14], [x + 0.009 * d, h, 0.151], 0.012, 0.006, complexions[0], 5)
-  }
-  if (stretch) pivot(new T.Vector3(-0.29, 0.05, 0.061), new T.Euler(0.16, 0.25, 0.94))
-  ball(0, 0, 0, 0.095, 0.083, 0.094, ivory, 6)
-  bar([0, 0, 0], [-0.29, 0.05, 0.061], 0.096, 0.079, ivory)
-  ball(-0.29, 0.05, 0.061, 0.065, 0.074, 0.069, ivory)
-  return finish()
-}
-
-export function salutingArm() {
-  return blend(greeting(false), [greeting(true)])
 }
 
 export function leg(small = false) {

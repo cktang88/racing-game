@@ -5,14 +5,13 @@ import {
   legionary,
   clasps,
   scutum,
-  senator,
   leg,
-  salutingArm,
   upperArm,
   shieldGrip,
   elbowJoint,
   pilumGrip
 } from './roman-costume.js'
+import { senator, gatheredArm, salutingArm } from './roman-civic.js'
 import { randomSource } from './lido-batch.js'
 import { portraitSteps } from './procession-faces.js'
 import { skinTones } from './faces.js'
@@ -146,8 +145,10 @@ export function* processionSteps(group, track, software) {
     yield
     const robes = piece('senators', senator)
     yield
-    const arms = piece('raised hands', salutingArm)
+    const arms = piece('raised hands', salutingArm, 8, skin)
     const feet = piece('march', leg, 48)
+    yield
+    const support = piece('gathered hands', gatheredArm, 8, skin)
     yield
     const helmets = piece('helmets', galea)
     yield
@@ -155,7 +156,7 @@ export function* processionSteps(group, track, software) {
     const grip = piece('shield hands', shieldGrip, 24, skin)
     const biceps = piece('shield arms', upperArm, 24, skin)
     const spear = piece('spear grips', pilumGrip, 24, skin)
-    return { guards, shields, robes, arms, feet, helmets, brushes, grip, biceps, spear }
+    return { guards, shields, robes, arms, feet, support, helmets, brushes, grip, biceps, spear }
   }
   const near = software ? null : yield* costume(false)
   yield
@@ -239,6 +240,7 @@ export function* processionSteps(group, track, software) {
     drop = new T.Matrix4().makeTranslation(0, -0.91, 0),
     torsion = new T.Euler(0, 0, 0, 'YXZ'),
     reach = { morphTargetInfluences: [0] },
+    cloth = { morphTargetInfluences: [0, 0, 0, 0] },
     bearing = { morphTargetInfluences: [0, 0] },
     tint = new T.Color()
   function submit(mesh, transform, shade, dye) {
@@ -286,7 +288,7 @@ export function* processionSteps(group, track, software) {
         placePair(steps, spot.blocks)
         if (waiting || (cull && !frustum.intersectsSphere(spot.bounds))) continue
         const kit = civil ? civilians : military
-        const { guards, robes, arms, feet, helmets, brushes, spear } = kit
+        const { guards, robes, arms, feet, support, helmets, brushes, spear } = kit
         const t = calm ? 0 : time
         const distance = ds + (civil ? civil.lead - civil.along : phase)
         const retreat = calm ? 0 : 1 - smoothstep(distance, 2, 37)
@@ -307,7 +309,7 @@ export function* processionSteps(group, track, software) {
         pose(
           portrait(actor, compact || ds > 34 || ds < -9),
           0,
-          (civil ? 1.587 : 1.609) + brow,
+          (civil ? 1.576 : 1.609) + brow,
           civil ? -0.008 : -0.017,
           (civil ? 0.04 : 0.017) * pace + 0.032 * retreat,
           -side * (gaze * (follow - 0.45) + 0.051 * cos(phase)),
@@ -321,7 +323,8 @@ export function* processionSteps(group, track, software) {
         part.scale.set(1, 1, 1)
         submit(civil ? robes : guards, root, shade, civil && civil.dye)
         if (civil) {
-          robes.setMorphAt(robes.count - 1, civil)
+          submit(support, root, shade, hands[actor])
+          support.setMorphAt(support.count - 1, civil)
           // A staggered greeting. Some hold their drape to the chest,
           // others turn an open palm or lift the whole arm as the car arrives.
           const held = civil.gesture < 0.28
@@ -329,21 +332,27 @@ export function* processionSteps(group, track, software) {
           const raise = calm ? 0 : 1 - smoothstep(distance, 13, 47)
           const wave = calm ? 0 : sin(t * civil.tempo + phase)
           const angle = held
-            ? 1.42 + 0.08 * pace
+            ? 2.048 + 0.045 * pace
             : welcome
               ? 1.07 - (0.81 + 0.32 * cos(phase)) * raise + 0.13 * pace
               : 0.61 - 1.36 * raise + 0.28 * raise * wave
           pose(
             arms,
-            -0.218,
-            1.415,
+            -0.207,
+            1.412,
             0,
-            held ? 0.17 : -0.08 - 0.19 * retreat,
-            held ? 1.66 : welcome ? 0.83 + 0.11 * pace : 0.18 * wave,
+            held ? -0.97 : -0.08 - 0.19 * retreat,
+            held ? 3.52 : welcome ? 0.83 + 0.11 * pace : 0.18 * wave,
             angle,
             shade,
-            civil.dye
+            hands[actor]
           )
+          const folds = cloth.morphTargetInfluences
+          folds[0] = civil.morphTargetInfluences[0]
+          folds[1] = civil.morphTargetInfluences[1]
+          folds[2] = held ? 1 : smoothstep(angle, 0, 1.28)
+          folds[3] = smoothstep(-angle, -0.04, 0.77)
+          robes.setMorphAt(robes.count - 1, cloth)
           // The hand trails the upper arm, then opens out as the car draws level.
           const stretch = welcome ? 0.53 + 0.42 * sin(3 * phase) : 0.54 + 0.42 * wave
           reach.morphTargetInfluences[0] = calm || held ? 0 : stretch * (1 - smoothstep(distance, 3, 33))
@@ -355,7 +364,7 @@ export function* processionSteps(group, track, software) {
           bearing.morphTargetInfluences[0] = 0.18 + 0.13 * sin(phase) + 0.64 * salute + 0.04 * pace
           bearing.morphTargetInfluences[1] = i === 0 ? 0 : 0.82 + 0.17 * cos(phase * 4)
           guards.setMorphAt(guards.count - 1, bearing)
-          if (!compact && ds >= -9 && ds <= 29) submit(buckles, root, shade)
+          if (!compact && ds >= -4 && ds <= 23) submit(buckles, root, shade)
           submit(spear, root, shade, hands[actor])
           part.position.set(0.226 + 0.016 * sin(phase) - 0.04 * retreat, 0.54, 0.372 + 0.027 * retreat)
           part.rotation.set(-0.088 - 0.073 * retreat, 0.053 * phase, 0.031 * sin(phase) - 0.045 * retreat)
