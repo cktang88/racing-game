@@ -20,6 +20,20 @@ export default defineConfig({
     {
       name: 'turbolido-build',
       apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          // Fetch Vite's hashed sheets immediately, but only block the deferred
+          // game module. The inline splash and startup.js can paint and tick
+          // before the stylesheet at the end of the body finishes loading.
+          const sheets = []
+          const page = html.replace(/<link rel="stylesheet"[^>]*>/g, tag => {
+            sheets.push(tag)
+            return tag.replace('rel="stylesheet"', 'rel="preload" as="style"')
+          })
+          return page.replace('</body>', () => sheets.join('\n') + '\n</body>')
+        }
+      },
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify(revision) })
       }

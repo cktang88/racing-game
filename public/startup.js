@@ -58,8 +58,10 @@
   window.addEventListener(
     'error',
     e => {
-      if (e.target instanceof HTMLScriptElement && !root.hidden) failed('download')
-      else if (e.error && !root.hidden) failed('game')
+      if (root.hidden) return
+      const sheet = e.target instanceof HTMLLinkElement && e.target.rel === 'stylesheet'
+      if (e.target instanceof HTMLScriptElement || sheet) failed('download')
+      else if (e.error) failed('game')
     },
     true
   )

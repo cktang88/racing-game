@@ -30,6 +30,33 @@ try {
     }
     console.log(label, '· verified recovery at', page.url().slice(url.length))
   }
+  const style = /\/assets\/main-[^/]+\.css$/
+  const sheet = Promise.withResolvers()
+  let requests = 0
+  await page.route(style, async route => {
+    requests++
+    await sheet.promise
+    await route.continue()
+  })
+  try {
+    await page.goto(url, { waitUntil: 'commit' })
+    await page.waitForFunction(() =>
+      performance.getEntriesByName('first-contentful-paint').length &&
+      document.getElementById('boot-time')?.textContent.includes('s elapsed')
+    )
+    assert.ok(await page.locator('#loading progress').isVisible())
+    assert.equal(await page.locator('#menu > *').count(), 0)
+  } finally {
+    sheet.resolve()
+  }
+  await page.locator('#loading').waitFor({ state: 'hidden' })
+  assert.equal(requests, 1, 'the stylesheet preload should serve the menu too')
+  await page.unroute(style)
+  console.log('Painted the splash and advanced the timer during a stalled stylesheet')
+  await page.route(style, route => route.abort())
+  await page.goto(url + '?css=offline#ABCDE')
+  await check('Couldn’t load the game')
+  await page.unroute(style)
   await page.route(module, route => route.abort())
   await page.goto(url + '?test=1#ABCDE')
   await check('Couldn’t load the game')
