@@ -47,7 +47,7 @@ import { raceLink } from './race-link.js'
 import { trackFor, trackSteps } from '../shared/track.js'
 import { advanceBuild } from './build-steps.js'
 import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
-import { raceTime, timingLog } from './records.js'
+import { raceBest, raceTime, timingLog } from './records.js'
 import * as ui from './menu.js'
 import { soloRace, soloProfile, SOLO_ID } from './solo.js'
 import { LEVELS } from '../shared/rivals.js'
@@ -532,7 +532,7 @@ function soundEvent(event) {
     audio.play(event.type === 'hit' ? 'confirm' : 'blocked')
   }
   if (event.car !== id) return
-  const laps = lapsFor(race.track)
+  const laps = lapsFor(race.track, race)
   const attacker = event.attacker && race.cars.find(c => c.id === event.attacker)?.name
   hud.action(event, null, attacker)
   const sounds = {
@@ -579,7 +579,7 @@ function openGrid(data) {
   $('hud').hidden = $('touch').hidden = $('tags').hidden = false
   if (race?.id !== data.race.id) {
     records = logbook.read()
-    previousBest = records[data.race.track].best
+    previousBest = raceBest(records[data.race.track], data.race)
   }
   // A reconnect can span a return to the lobby and a new circuit. Close
   // any previous race's dialog and load its replacement like a fresh grid.
@@ -1332,7 +1332,7 @@ function advance(now, dt) {
     meter.close()
   }
   audio.update(driverPose, view, now)
-  score.drive(me.s / (trackFor(race.track).length * lapsFor(race.track)))
+  score.drive(me.s / (trackFor(race.track).length * lapsFor(race.track, race)))
 }
 
 let prev = performance.now()

@@ -76,7 +76,7 @@ const sounds = {
 export function openReplay(dialog, film, me, world, audio, onClose) {
   const race = film.race
   const track = trackFor(race.track)
-  const laps = lapsFor(track)
+  const laps = lapsFor(track, race)
   const field = [...race.cars]
   const lifecycle = new AbortController()
   const { signal } = lifecycle

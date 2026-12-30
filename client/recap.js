@@ -1,5 +1,5 @@
 import { asset } from './assets.js'
-import { raceTime } from './records.js'
+import { raceBest, raceTime } from './records.js'
 import { lapsFor } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
 import { POWERS } from '../shared/powers.js'
@@ -16,13 +16,13 @@ function classification(me, rows, track, session) {
   const event = cup
     ? 'Round ' + cup.rounds.length + ' / ' + cup.order.length
     : session
-      ? LEVELS[session.difficulty].name
+      ? (me.oneLap ? '1 lap · ' : '') + LEVELS[session.difficulty].name
       : 'Multiplayer'
   const result = car =>
     car.finish != null
       ? raceTime(car.finish)
       : car.bot
-        ? Math.ceil(Math.max(0, lapsFor(track) * track.length - car.s)) + ' m left'
+        ? Math.ceil(Math.max(0, lapsFor(track, car) * track.length - car.s)) + ' m left'
         : 'DNF'
   return `<section class="classification">
     <header><h2>Finish order</h2><div>${track.name}<small>${event}</small></div></header>
@@ -40,7 +40,9 @@ function classification(me, rows, track, session) {
 export function recap(me, rows, track, record, session) {
   const { stats, rank, finish } = me
   const bestLap = Math.min(...stats.laps)
-  const timing = Array.from({ length: lapsFor(track) }, (_, i) => {
+  const laps = lapsFor(track, me)
+  const best = raceBest(record, me)
+  const timing = Array.from({ length: laps }, (_, i) => {
     const t = stats.laps[i]
     const label = 'Lap ' + (i + 1)
     if (!t) return tally(label, '—')
@@ -48,7 +50,7 @@ export function recap(me, rows, track, record, session) {
       <small>${label}</small><strong>${t.toFixed(2)}<i>s</i></strong></div>`
   }).join('')
   const podium = finish != null && rank <= 3
-  const highlight = raceHighlight(me, rows, record, track.length, lapsFor(track))
+  const highlight = raceHighlight(me, rows, record, track.length, laps)
   const margin = winningMargin(me, rows)
   const title =
     me.assisted && finish != null
@@ -71,9 +73,9 @@ export function recap(me, rows, track, record, session) {
   ${classification(me, rows, track, session)}
   <aside class="recap sheet">
     <div class="build"><b>${CARS[me.model].name}</b><span>${icon(me.power)} ${POWERS[me.power].name}</span></div>
-    <div class="numbers lap-times" style="--laps:${lapsFor(track)}">
+    <div class="numbers lap-times" style="--laps:${laps}">
       ${timing}
-      ${tally(record.improved && !me.assisted ? 'New PB' : 'Best', record.best ? raceTime(record.best, 2) : '—')}
+      ${tally(record.improved && !me.assisted ? 'New PB' : 'Best', best ? raceTime(best, 2) : '—')}
     </div>
     <div class="numbers race-stats">${[
       tally('Passes', stats.passes),
@@ -96,7 +98,7 @@ export function trophyRoom(records) {
       ${
         r.races
           ? `<div class="numbers">${tally('Wins', r.wins)}${tally('Podiums', r.podiums)}${tally('Races', r.races)}${tally('Passes', r.passes)}</div>
-      <div class="numbers times">${tally('Best race', r.best ? raceTime(r.best) : '—')}${tally('Best lap', r.lap ? raceTime(r.lap) : '—')}</div>`
+      <div class="numbers times">${tally('Best race', r.best ? raceTime(r.best) : '—')}${tally('Best lap', r.lap ? raceTime(r.lap) : '—')}${r.sprintBest ? tally('1 lap', raceTime(r.sprintBest)) : ''}</div>`
           : `<span>${t.style} · ${(t.length / 1000).toFixed(2)} km</span>`
       }
     </article>`

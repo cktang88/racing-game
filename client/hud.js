@@ -248,7 +248,6 @@ export function createHUD(root, sound, activate) {
       icons ??= instrumentIcons()
       mapTime = -1
       hud.style.setProperty('--shortcut', current.id === 'nami' ? '#ff99d1' : '#b0fa66')
-      set(ui.lapCount, '/' + lapsFor(current))
       set(ui.total, '/' + race.cars.length)
       ui.map.innerHTML = mapSVG(current, race.cars.length)
       ui.course = ui.map.querySelector('[data-part=course]')
@@ -257,7 +256,9 @@ export function createHUD(root, sound, activate) {
     }
     if (hud.hidden) hud.hidden = false
     if (set(ui.rank, me.rank)) pulse(ui.rank, 1.12)
-    set(ui.lap, Math.min(lapsFor(current), 1 + Math.floor(Math.max(0, me.s) / current.length)))
+    const laps = lapsFor(current, race)
+    set(ui.lapCount, '/' + laps)
+    set(ui.lap, Math.min(laps, 1 + Math.floor(Math.max(0, me.s) / current.length)))
     const limit = me.finish == null && remaining <= 30 && ticks > 0
     ui.clock.classList.toggle('rh-limit', limit)
     set(ui.time, limit ? Math.ceil(remaining) + ' s' : clock(me.finish ?? race.time))

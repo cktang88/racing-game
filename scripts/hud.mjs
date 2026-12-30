@@ -401,6 +401,14 @@ function displays() {
     Object.assign(me, changes)
     hud.update(race, me, 234)
   }
+  draw({})
+  const originalCount = value('lapCount')
+  race.oneLap = true
+  draw({})
+  if (value('lapCount') !== '/1') errors.push('stale sprint distance')
+  delete race.oneLap
+  draw({})
+  if (value('lapCount') !== originalCount) errors.push('stale full-race distance')
   for (const [item, data] of Object.entries(ITEMS)) {
     draw({ item })
     if (value('itemName') !== data.name || !el('itemIcon').querySelector('img') || !value('instruction'))
