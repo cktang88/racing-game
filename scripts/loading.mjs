@@ -33,6 +33,23 @@ try {
         .first()
         .tap()
     const meter = page.locator('#load-meter')
+    if (!failWorker) {
+      // Invalidate a submitted grid between consumption and the follow-up
+      // drawComplete check. A resize here used to leave the grid waiting forever.
+      await page.addInitScript(() => {
+        window.Worker = class extends Worker {
+          constructor(...args) {
+            super(...args)
+            this.addEventListener('message', ({ data }) => {
+              if (data?.op !== 'frame' || !data.drawn || !document.body.dataset.gridLoading) return
+              if (window.gridResized) return
+              window.gridResized = true
+              requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
+            })
+          }
+        }
+      })
+    }
     await page.goto(url, { waitUntil: 'domcontentloaded' })
     await Promise.race([blocked.promise, page.waitForFunction(() => document.body.dataset.renderer)])
     assert.equal(await page.evaluate(() => document.body.dataset.renderer), undefined)
@@ -83,6 +100,7 @@ try {
     assert.equal(await page.evaluate(() => document.body.dataset.drawing), failWorker ? 'local' : 'worker')
     await page.waitForFunction(() => !document.body.dataset.opening && !document.body.dataset.gridLoading)
     if (!failWorker) {
+      assert.equal(await page.evaluate(() => window.gridResized), true)
       const software = await page.evaluate(() => document.body.dataset.adapter === 'cpu')
       assert.equal(await page.locator('#graphics-label').textContent(), software ? 'WebGL 2 · Software' : 'WebGL 2')
       assert.equal(await page.evaluate(() => document.activeElement.id), 'mix-music')

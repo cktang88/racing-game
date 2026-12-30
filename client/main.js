@@ -121,6 +121,9 @@ let predictField,
 let aspect = innerWidth / Math.max(1, innerHeight)
 window.addEventListener('resize', () => {
   aspect = innerWidth / Math.max(1, innerHeight)
+  // The renderer discards the previous viewport on rotation. A grid
+  // waiting for its drawing fence needs a new submission to finish.
+  if (awaitingGrid) submittedGrid = false
 })
 const readShow = driverShow(car => id != null && car.id === id, () => aspect)
 function encounters(track, car, time) {
