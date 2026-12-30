@@ -28,6 +28,7 @@ With dependencies installed, Chromium available and Python packages NumPy, SciPy
 ```sh
 node scripts/garage-geometry.mjs
 python3 scripts/bake-workshop.py
+# Requires ImageMagick 7 with WebP support
 node scripts/bake-light.mjs garage
 node --test test/workshop.test.js test/road-light.test.js
 ```

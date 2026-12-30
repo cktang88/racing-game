@@ -33,8 +33,9 @@ To reproduce the sky, place the [4K HDR](https://dl.polyhaven.org/file/ph-assets
 
 ```sh
 node scripts/bake-clouds.mjs kloofendal_48d_partly_cloudy_puresky_4k.hdr
-node scripts/bake-starters.mjs
+# Lossless lighting requires ImageMagick 7 with WebP support
 node scripts/bake-light.mjs lido
+node scripts/bake-starters.mjs lido delta vale
 node scripts/bake-local-light.mjs lido
 ```
 

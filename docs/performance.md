@@ -442,6 +442,34 @@ To repeat, run the following command from each checkout after installing depende
 node scripts/scan-uploads.mjs spire delta caldera lido vale nami
 ```
 
+### First images and reflections
+
+One high-priority request brings in the [starter images](../public/first) needed by the selected circuit. The [baker](../scripts/bake-starters.mjs) builds that scene and collects the actual image keys, including transparent cutouts. An older three-pack layout left seven Spire scans and two Roman scans waiting for full downloads. The new packs include the missing images and omit scans used only by another circuit.
+
+| Circuit | Shared JSON, bytes | Current JSON, bytes | Post-build wait with every full image blocked |
+| --- | ---: | ---: | ---: |
+| Costa Lido | 283,456 | 217,721 | 246 ms |
+| Caldera Run | 290,427 | 231,213 | 338 ms |
+| Nami Crossing | 240,597 | 239,350 | 462 ms |
+| Spire Pass | 290,427 | 139,513 | 483 ms |
+| Via Imperia | 283,456 | 231,010 | 420 ms |
+| Bellfort Vale | 283,456 | 191,006 | 506 ms |
+
+These are file sizes before HTTP compression. The last column records one Chromium 156 run per circuit, using the software material path on one CPU core while other captures ran. A test held back all full WebP, PNG and JPEG responses, allowed the starter JSON and polled `stage.pending` every 10 ms after synchronous scene construction. The measurement excludes scene construction, shader compilation and rendering. The earlier Spire and Rome packs both reached the 3,200 ms timeout. With a complete set of road textures alone, Rome still reached that timeout waiting for reflections.
+
+Software rendering uses six faces at six roughness levels from the [lighting atlas](../client/probe.js). The starter reduces the three largest levels to 48 pixels per face and keeps the smaller three at their original sizes. The loader expands the strips to the usual dimensions so the full image can sharpen the same texture. Spire uses its sunset panorama directly. Together the four full-resolution atlases for Lido, Nami, Caldera and the garage shrank from 2,439,782 to 1,055,518 bytes. The lossless WebP bake verifies the decoded RGBA bytes against the original readback.
+
+After changing a panorama, regenerate the relevant lighting atlas first. The offline encoder needs ImageMagick 7 with WebP support. After a material or scene change the starter command alone updates the image lists. Omit the course IDs to regenerate all six.
+
+```sh
+node scripts/bake-light.mjs lido
+node scripts/bake-starters.mjs lido delta vale
+npm run test:stream
+npm run test:stream -- --software
+```
+
+Both streaming checks withhold the full images until every required preview is usable. They then fail one village request. The software test also drops Bellfort’s final reflection file and checks that the preview stays bound.
+
 ### Related code reviewed
 
 - [FastRender performance catalogue](https://github.com/cktang88/fastrender/blob/faad29325a1677cc6bd1e8c21554765624d02094/.claude/skills/three-game-perf/references/fix-catalogue.md) and [instance bounds patch](https://github.com/cktang88/fastrender/blob/faad29325a1677cc6bd1e8c21554765624d02094/patches/3d-world-objects-0003-instance-cull-hints.patch) informed the instance and visibility work. The game still runs on stock Three.js in the browser.

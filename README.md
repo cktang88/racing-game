@@ -27,7 +27,7 @@ Choose **Full race** for two to four laps or **World series** to score points ac
 
 ### While the circuit loads
 
-Pick a circuit, change your car or open a race as soon as the menu appears. The progress bar shows what the game is building, the percentage reached and an estimate once it has enough information. During a long download or graphics stall, it shows elapsed time. The grid counter tracks the first frames. In a solo race you can pause here and open **Settings**. The circuit keeps loading behind the panel. Choose **Resume** when you’re ready for the countdown.
+Pick a circuit, change your car or open a race as soon as the menu appears. The progress bar shows what the game is building, the percentage reached and an estimate once it has enough information. During a long download or graphics stall, it shows elapsed time. A [small set of starter images](docs/performance.md#first-images-and-reflections) lets the circuit appear while the sharper textures and reflections arrive. The grid counter tracks the first frames. In a solo race you can pause here and open **Settings**. The circuit keeps loading behind the panel. Choose **Resume** when you’re ready for the countdown.
 
 On a slower laptop, start with **Settings → Graphics → Adaptive**. On supported low-memory and four-core devices the race starts at 75% resolution on each axis. Only the 3D picture scales. The controls, driver names and speedometer stay sharp. Try **Performance** for a lighter starting load. If a solo frame stalls, the race slows down so you can still react to the next turn. Online races stay on the server clock. [Read the six-circuit measurements](docs/performance.md#adaptive-graphics-on-a-four-core-profile).
 
@@ -68,7 +68,7 @@ On a [touchscreen](docs/mobile-controls.md), follow **Drag to steer** as the lig
 
 **Tight turns.** Look for the [60 m and 30 m boards](docs/roadside.md), painted on timber or shield-shaped panels along the older roads. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
-**Going wide.** [Rough shoulders](docs/shoulders.md) open up around bends. Mudlark keeps grip and earns boost on a clean exit. If you scrape along a barrier, follow **Steer left** or **Steer right** to pull clear and regain speed.
+**Going wide.** [Rough shoulders](docs/shoulders.md) open up around bends. Mudlark keeps grip and earns boost on a clean exit. Look for **Bank**, **Sand**, **Fence**, **Rocks**, **Ramp** or **Wall** when contact costs speed. If you keep rubbing, follow **Steer left** or **Steer right** to pull clear and regain speed.
 
 **First overtake.** Catch the cyan strip on the right. At the first row, steer left for Bolt, centre for Shield or right for Mine. Bolt shows its tracking range until it can name a target. Take the yellow ramp over the mud. Tuck in behind another car to build charge, then pull alongside and spend it. Release a charged drift for a free burst.
 

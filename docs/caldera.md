@@ -153,8 +153,9 @@ To regenerate the textures, save the [4K Radiance file](https://dl.polyhaven.org
 ```sh
 node scripts/bake-caldera-sky.mjs /path/to/table_mountain_2_puresky_4k.hdr
 node scripts/bake-sky-compact.mjs
-node scripts/bake-starters.mjs
+# Lossless lighting requires ImageMagick 7 with WebP support
 node scripts/bake-light.mjs caldera
+node scripts/bake-starters.mjs caldera
 node scripts/bake-local-light.mjs caldera
 node --test test/caldera-horizon.test.js test/sky-map.test.js
 npm run test:stream

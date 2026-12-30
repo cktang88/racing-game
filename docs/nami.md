@@ -195,8 +195,9 @@ To reproduce, download the [4K HDR][nami-hdr] and run these commands with ImageM
 
 ```sh
 node scripts/bake-nami-sky.mjs sunflowers_puresky_4k.hdr
-node scripts/bake-starters.mjs
+# Lossless lighting requires ImageMagick 7 with WebP support
 node scripts/bake-light.mjs nami
+node scripts/bake-starters.mjs nami
 node scripts/bake-local-light.mjs nami
 node --test test/nami-horizon.test.js test/course-stream.test.js
 ```
