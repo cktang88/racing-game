@@ -330,10 +330,13 @@ function* massif(group, rock, contour, software, visibility, coast) {
     if (!remap[key]) remap[key] = ++count
     indices[used++] = remap[key] - 1
   }
-  for (let row = 0; row < last; row += 16) {
-    for (let col = 0; col < last; col += 16) {
-      for (let j = row; j < min(row + 16, last); j++) {
-        for (let i = col; i < min(col + 16, last); i++) {
+  // Narrow cells keep whole rock spurs behind the camera out of the
+  // draw without splitting any normals, UV charts or shadow triangles.
+  const cell = 8
+  for (let row = 0; row < last; row += cell) {
+    for (let col = 0; col < last; col += cell) {
+      for (let j = row; j < min(row + cell, last); j++) {
+        for (let i = col; i < min(col + cell, last); i++) {
           const k = j * size + i
           if (heights[k] + heights[k + 1] + heights[k + size] + heights[k + size + 1] === 0) continue
           const dx = abs(heights[k + 1] - heights[k]) + abs(heights[k + size + 1] - heights[k + size])

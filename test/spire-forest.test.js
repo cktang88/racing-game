@@ -178,6 +178,40 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     // original slot, including instance colours after the array was packed.
     const bridge = group.getObjectByName('Spire · high crossing')
     update(0, 0, null)
+    const rock = group.getObjectByName('Spire · north face').geometry
+    const all = rock.index.array.slice()
+    const point = new T.Vector3()
+    for (const system of [T.WebGLCoordinateSystem, T.WebGPUCoordinateSystem]) {
+      const lens = new T.PerspectiveCamera(54, 16 / 9, 0.12, 720)
+      lens.coordinateSystem = system
+      lens.updateProjectionMatrix()
+      for (const s of [478, 2124]) {
+        lens.position.copy(track.sample(s))
+        lens.position.y += 3
+        lens.lookAt(new T.Vector3().copy(track.sample(s + 22)))
+        update(0, 0, lens)
+        const frustum = new T.Frustum().setFromProjectionMatrix(
+          new T.Matrix4().multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse),
+          system
+        )
+        const drawn = rock.index.array.subarray(0, rock.drawRange.count)
+        assert.ok(drawn.length && drawn.length < all.length / 2)
+        let next = 0
+        for (let i = 0; i < all.length; i += 3) {
+          if (all[i] === drawn[next] && all[i + 1] === drawn[next + 1] && all[i + 2] === drawn[next + 2]) {
+            next += 3
+            continue
+          }
+          for (let j = i; j < i + 3; j++) {
+            point.fromBufferAttribute(rock.attributes.position, all[j])
+            if (frustum.containsPoint(point)) assert.fail('visible rock omitted at ' + s)
+          }
+        }
+        assert.equal(next, drawn.length)
+      }
+      update(0, 0, null)
+      assert.deepEqual(rock.index.array, all)
+    }
     const streams = [bridge.instanceMatrix, bridge.instanceColor]
     for (const attribute of streams) {
       assert.equal(attribute.usage, T.StreamDrawUsage)
