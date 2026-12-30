@@ -1,6 +1,6 @@
 import { streetLevel } from './vale-passage.js'
-import { workyard } from './vale-workyards.js'
-import { timberHouse } from './vale-timber.js'
+import { wool, workyard } from './vale-workyards.js'
+import { casement, timberHouse } from './vale-timber.js'
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { sheaves, strawTexture } from './vale-harvest.js'
 import { marketBarrows } from './market-barrow.js'
@@ -341,6 +341,32 @@ function pane(f, x, y, z, r, h) {
   return [f(x - r, y, z), f(x + r, y, z), f(x + r, y + h, z), f(x - r, y + h, z)]
 }
 
+// Open drying galleries over the cloth merchants' stone houses. The
+// corner posts carry the ridge ends and the sightline goes through to sky.
+function gallery(b, f, yaw, half, front, h, shade, side) {
+  const floor = h - 2.49
+  const top = h - 0.33
+  const w = half + 0.18
+  const d = front + 0.31
+  b.box(f(0, floor), w * 2 + 0.17, 0.21, d * 2 + 0.18, 0xb4926e, yaw, 'ashlar')
+  b.box(f(0, top), w * 2 + 0.19, 0.21, d * 2 + 0.19, timber, yaw)
+  for (const s of [-1, 1]) {
+    const face = (x, y, z = 0) => f(x, y, s * (d + z))
+    const end = (x, y, z = 0) => f(s * (w + z), y, x)
+    for (const x of [-w, -w / 3, w / 3, w]) {
+      b.beam(face(x, floor), face(x, top), 0.18, 0.16, timber, 4)
+      b.beam(face(x, top - 0.81), face(x - Math.sign(x) * 0.83, top), 0.116, 0.113, timber, 4)
+    }
+    b.beam(end(0, floor), end(0, top), 0.184, 0.165, timber, 4)
+    for (const y of [floor + 0.46, floor + 0.93]) {
+      b.beam(face(-w, y), face(w, y), 0.074, 0.084, oak, 4)
+      b.beam(end(-d, y), end(d, y), 0.074, 0.084, oak, 4)
+    }
+    if (s === side) wool(b, end, 1.64, floor + 0.93, 0.084, 2.32, 1.72, shade)
+    if (s > 0) wool(b, face, -side * 0.65 * w, floor + 0.93, 0.084, 2.22, 1.85, 0xf6d197)
+  }
+}
+
 function house(b, p, side, random, farm, shop, soil) {
   const vary = randomSource(1103 + Math.abs(Math.floor(p.x * 151 + p.z * 811)))
   const yaw = p.heading + (side * PI) / 2 + (vary() - 0.5) * 0.14
@@ -439,21 +465,11 @@ function house(b, p, side, random, farm, shop, soil) {
     return stall
   }
   if (floors) {
-    const finish = 'ashlar'
     const colour = loft ? 0xd2b593 : hip ? 0xbdb6a9 : 0xefdbbd
-    storey(w + 0.27, d + 0.54, 4, h - 1.18, colour, finish, 0.52, 0.94)
-    storey(w + 0.27, d + 0.54, h - 1.18, h - 0.3, colour, finish, 0.94, 0.18)
-    if (loft) {
-      b.box(f(0, h - 2.11), w + 0.46, 0.18, d + 0.73, 0xbaa482, yaw, 'ashlar')
-      for (const side of [-1, 1]) {
-        const g = frame(f(0, 0), yaw + (side > 0 ? 0 : PI))
-        for (const i of [-1, 0, 1]) {
-          const x = i * w * 0.31
-          b.box(g(x, h - 1.34, front + 0.28), 0.62, 0.86, 0.08, 0x241d1b, yaw)
-          b.box(g(x, h - 1.81, front + 0.33), 0.79, 0.11, 0.23, 0xcfac83, yaw, 'ashlar')
-        }
-      }
-    }
+    const plate = loft ? h - 2.49 : h - 0.3
+    storey(w + 0.27, d + 0.54, 4, plate - 0.88, colour, 'ashlar', 0.52, 0.94)
+    storey(w + 0.27, d + 0.54, plate - 0.88, plate, colour, 'ashlar', 0.94, 0.18)
+    if (loft) gallery(b, f, yaw, half, front, h, shade, side)
   }
   const top = h + (farm ? 2.9 : hip ? 1.23 : 1.66) + vary() * 1.13
   const tiles = [0xe5beab, 0xe8dbac, 0xffd2b4, 0xa5978a, 0xa88169][Math.floor(vary() * 5)]
@@ -545,10 +561,19 @@ function house(b, p, side, random, farm, shop, soil) {
     for (let j = 0; j < floors; j++) {
       const y = 4.55 + j * 3.25,
         z = front + 0.31
+      // Draw both light values before choosing the frame to keep later
+      // market sites independent of window style.
+      const left = random()
+      const right = random()
+      if ((hip && i !== 1) || (j && i === 1) || (loft && i === 1)) {
+        casement(b, (u, h, d = 0) => f(u, h, z + d), x, y, Math.min(1.21, w / 8), 1.81, left * 6, right > 0.45)
+        continue
+      }
       // Paired lancets sit behind a continuous projecting stone sill.
       b.box(f(x, y - 0.08, z + 0.04), 2.19, 0.16, 0.31, ivory, yaw, 'ashlar', MID)
       b.box(f(x, y - 0.21, z), 2.03, 0.1, 0.15, 0x86654e, yaw, 'trim', MID)
-      for (const sign of [-1, 1]) opening(b, f, x + sign * 0.51, y, z, 0.42, 1.38, false, random() < 0.12)
+      for (const sign of [-1, 1])
+        opening(b, f, x + sign * 0.51, y, z, 0.42, 1.38, false, (sign < 0 ? left : right) < 0.12)
     }
   }
   for (let j = 0; j < floors; j++)
