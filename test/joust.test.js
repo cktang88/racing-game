@@ -41,6 +41,21 @@ for (const compact of [false, true]) {
     assert.equal(fibres().length, 0)
     pose(0.055)
     assert.equal(fibres().length, 2 * 5 * 4)
+    // A faint subpixel spray at the rail would disappear in the chase
+    // view. Check its footprint without adding more sprites or moving bones.
+    camera.position.set(0, 2, 8)
+    const rail = pose(0.13)
+    const close = fibres()
+    const count = sand.drawRange.count
+    camera.position.set(0, 2, 60)
+    assert.deepEqual(pose(0.13), rail)
+    assert.equal(sand.drawRange.count, count)
+    const far = fibres()
+    assert.equal(far.length, close.length)
+    for (let i = 0; i < close.length; i += 4) {
+      assert.ok(far[i + 2] - far[i] > 1.5 * (close[i + 2] - close[i]))
+      assert.ok(Math.abs(far[i] + far[i + 2] - close[i] - close[i + 2]) < 1e-5)
+    }
     pose(0.33)
     assert.equal(fibres().length, 0)
     const fall = pose(0.91)

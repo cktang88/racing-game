@@ -134,7 +134,11 @@ export function tiltSand(lists, red, blue, compact) {
     // A thin spray of pale wood fibres leaves each shield with the
     // splinters. Start at the struck targets before recoil moves them.
     if (t > 0 && t < 0.32) {
+      // At chase distance individual fibres fall below a pixel. Give
+      // their combined spray more coverage while preserving the rail view.
+      const far = smoothstep(camera.position.distanceTo(lists.position), 15, 48)
       const fade = (1 - smoothstep(t, 0.018, 0.32)) ** 2
+      const opacity = 0.51 * fade + 0.28 * far * smoothstep(fade, 0.01, 0.45)
       const drift = 1 - exp(-t * 7.8)
       for (const point of breaks) {
         const sign = Math.sign(point.x)
@@ -144,8 +148,8 @@ export function tiltSand(lists, red, blue, compact) {
             point.x - drift * (0.3 + 0.35 * cos(angle)) * sign,
             point.z + drift * (0.5 * sin(angle) + 0.36) * sign,
             point.y + t * (1.34 + 2.4 * cos(angle) - 4.9 * t),
-            0.085 + drift * (0.16 + 0.11 * sin(angle)),
-            0.51 * fade,
+            (0.085 + drift * (0.16 + 0.11 * sin(angle))) * (1 + far),
+            opacity,
             cream
           )
         }

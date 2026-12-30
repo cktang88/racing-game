@@ -179,7 +179,10 @@ function court(group, f, yaw, software) {
         const z = i ? -1.98 : pose === 'lean' ? 0.46 : rand() * 0.34
         const gaze = -0.79 * Math.atan2(x - bench, 6.4 - z)
         const turn = gaze * 0.64 + 0.2 * (rand() - 0.5)
-        seats.push({ x, z, slot: (j * 3 + 5 * i) % 8, pose, gaze, turn, floor: i ? 1.357 : 0.82 })
+        // The rear tier sits under the ridge. Low sunlight reaches the
+        // front row where people lean out from under the eave.
+        const light = i ? 0.26 : 0.48 + z * 0.4
+        seats.push({ x, z, slot: (j * 3 + 5 * i) % 8, pose, gaze, turn, light, floor: i ? 1.357 : 0.82 })
       }
     }
     crowd = yield* bystanderSteps(seats, 'vale', material, cast, 5712)

@@ -65,6 +65,15 @@ test('the court watches the local charge and cheers after contact, without react
   finishBuild(group.userData.fillBystanders(cast, material))
   const mesh = group.getObjectByName('Bellfort · judges and guests')
   assert.equal(mesh.material, material)
+  // The roof shades the rear benches more deeply than the open rail.
+  const { position, color } = mesh.geometry.attributes
+  let rail = 0,
+    back = 0
+  for (let i = 0; i < position.count; i++) {
+    if (position.getZ(i) > 0) rail = Math.max(rail, color.getX(i))
+    if (position.getZ(i) < -1.5) back = Math.max(back, color.getX(i))
+  }
+  assert.ok(back > 0.1 && back < rail * 0.6 && rail < 0.9)
   const pose = mesh.morphTargetInfluences
   map.userData.wardrobePending = true
   react(1)
