@@ -1,4 +1,4 @@
-import { StreamDrawUsage, Vector3 } from 'three'
+import { Box3, StreamDrawUsage, Vector3 } from 'three'
 
 // A hidden draw may retain edits for several simulation steps. Merge
 // overlapping or adjacent runs until the renderer consumes the ranges,
@@ -42,28 +42,42 @@ export function nearbyInstances(mesh, transforms, range = 240, tints) {
   // version. Stream permits frequent WebGL writes and keeps version gating.
   mesh.instanceMatrix.setUsage(StreamDrawUsage)
   mesh.instanceColor?.setUsage(StreamDrawUsage)
+  // Posts, reflectors and gravel are authored in road order. Bound
+  // short consecutive runs by their centres, retaining the original
+  // instance order and the same per-prop distance cut at either end.
+  const spans = []
+  const center = new Vector3()
+  for (let start = 0; start < transforms.length; start += 24) {
+    const stop = Math.min(start + 24, transforms.length)
+    const box = new Box3()
+    for (let i = start; i < stop; i++) box.expandByPoint(center.setFromMatrixPosition(transforms[i]))
+    spans.push({ start, stop, box: box.expandByScalar(range) })
+  }
   return camera => {
     camera.getWorldDirection(forward)
     const eye = camera.position
     let count = 0,
       first = Infinity,
       end = 0
-    for (let i = 0; i < transforms.length; i++) {
-      const transform = transforms[i]
-      const m = transform.elements
-      const x = m[12] - eye.x,
-        y = m[13] - eye.y,
-        z = m[14] - eye.z
-      if (x * x + y * y + z * z > range * range || x * forward.x + y * forward.y + z * forward.z < -28)
-        continue
-      if (active[count] !== transform) {
-        mesh.setMatrixAt(count, transform)
-        if (tints) mesh.setColorAt(count, tints[i])
-        active[count] = transform
-        first = Math.min(first, count)
-        end = count + 1
+    for (const { start, stop, box } of spans) {
+      if (!box.containsPoint(eye)) continue
+      for (let i = start; i < stop; i++) {
+        const transform = transforms[i]
+        const m = transform.elements
+        const x = m[12] - eye.x,
+          y = m[13] - eye.y,
+          z = m[14] - eye.z
+        if (x * x + y * y + z * z > range * range || x * forward.x + y * forward.y + z * forward.z < -28)
+          continue
+        if (active[count] !== transform) {
+          mesh.setMatrixAt(count, transform)
+          if (tints) mesh.setColorAt(count, tints[i])
+          active[count] = transform
+          first = Math.min(first, count)
+          end = count + 1
+        }
+        count++
       }
-      count++
     }
     if (end) uploadInstances(mesh, first, end)
     mesh.count = count

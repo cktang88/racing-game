@@ -68,3 +68,34 @@ test('compacted instances only submit changed matrices and matching tint runs', 
   assert.equal(mesh.instanceColor.getX(0), 3)
   assert.equal(mesh.instanceColor.getX(1), 4)
 })
+
+test('skipping distant spans preserves road order, tint slots and exact range boundaries', () => {
+  const camera = new T.PerspectiveCamera()
+  const positions = Array.from({ length: 235 }, (_, i) => {
+    const x = i < 145 ? i * 3 : -i * 2
+    return new T.Matrix4().makeTranslation(x, i % 9, 0)
+  })
+  const colours = positions.map((_, i) => new T.Color(i, 0, 0))
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), positions.length)
+  const cull = nearbyInstances(mesh, positions, 45, colours)
+  const direction = new T.Vector3()
+  for (const x of [45, 170, 180, 290, 760, -425, -390, -460, -45, 0, 22]) {
+    camera.position.x = x
+    camera.lookAt(x + 1, 0, 0)
+    camera.getWorldDirection(direction)
+    cull(camera)
+    const expected = []
+    for (const [i, m] of positions.entries()) {
+      const offset = new T.Vector3().setFromMatrixPosition(m).sub(camera.position)
+      if (offset.lengthSq() <= 45 * 45 && offset.dot(direction) >= -28) expected.push(i)
+    }
+    assert.equal(mesh.visible, expected.length > 0)
+    assert.equal(mesh.count, expected.length)
+    for (const [slot, i] of expected.entries()) {
+      const result = new T.Matrix4()
+      mesh.getMatrixAt(slot, result)
+      assert.deepEqual(result, positions[i])
+      assert.equal(mesh.instanceColor.getX(slot), i)
+    }
+  }
+})
