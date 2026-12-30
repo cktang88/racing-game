@@ -2,6 +2,7 @@ import * as T from 'three'
 import { rearRubber } from './impact-skids.js'
 import { uploadPrefix } from './wet-buffer.js'
 import { wetTracks } from './wet-tracks.js'
+import { particleView } from './particle-view.js'
 import { onCourse } from './run-out.js'
 
 const { sin, cos, exp, min, max, sqrt, floor } = Math
@@ -72,9 +73,15 @@ function batch(group) {
   mesh.visible = mesh.frustumCulled = false
   mesh.name = 'Nami · Rain and spray'
   group.add(mesh)
-  let n = 0
+  const centre = new T.Vector3()
+  let n = 0,
+    outside
   function quad(tile, alpha, x, y, z, a, b, c, d, e, f, r = 255, green = 255, blue = 255) {
     if (n >= count || alpha < 0.006) return
+    // Both half axes contribute to the reach of a slanted streak. Keep
+    // any droplet that could cross the frame before writing its corners.
+    const radius = Math.abs(a) + Math.abs(b) + Math.abs(c) + Math.abs(d) + Math.abs(e) + Math.abs(f)
+    if (outside?.(centre.set(x, y, z), radius)) return
     const k = n++ * 4
     const u = (tile % 2) * 0.5 + 0.021,
       v = (tile >> 1) * 0.5 + 0.021
@@ -95,7 +102,8 @@ function batch(group) {
   }
   return {
     quad,
-    begin() {
+    begin(clip) {
+      outside = clip
       n = 0
     },
     end() {
@@ -108,6 +116,7 @@ function batch(group) {
 }
 
 export function wetWeather(group, track, software) {
+  const view = particleView()
   const tracks = wetTracks(group)
   const spray = batch(group),
     quad = spray.quad
@@ -319,8 +328,9 @@ export function wetWeather(group, track, software) {
     }
   }
   function update(t, camera, race, me, scale, calm = false) {
-    spray.begin()
-    tracks.begin()
+    const outside = me && race ? view(camera) : undefined
+    spray.begin(outside)
+    tracks.begin(outside)
     if (me && camera && race) {
       const low = calm || software || scale < 0.82
       camera.getWorldDirection(forward)

@@ -78,7 +78,8 @@ export function wetTracks(group) {
     rows: Array.from({ length: steps }, point)
   }))
   const current = point()
-  let frame = 0,
+  let outside,
+    frame = 0,
     segments = 0
   function edge(k, p, offset, radius, fade) {
     const a = offset - radius,
@@ -125,16 +126,24 @@ export function wetTracks(group) {
     if (d2 > 25 || Math.abs(current.y - recent.y) > 1.8) path.span = 0
     const n = low ? 6 : steps
     const radius = axle.width * 0.85
+    // A wake crosses the shot even if both axle centres are offscreen.
+    // Bound both wheel patches and reject only a shared separating plane.
+    const reach = Math.abs(axle.x[0]) + radius
+    let plane = outside?.(current, reach * (1 + Math.abs(current.h)))
     let newer = current,
       fade = 1
     for (let j = d2 < 0.0001 ? 1 : 0; j < Math.min(path.span, n); j++) {
       const older = rows[(path.head - j + steps) % steps]
       const w = Math.min(1, (n - j - 1) / 3, Math.max(0, 1 - (t - older.t) * 3.1))
-      for (const x of axle.x) {
-        const k = 4 * segments++
-        edge(k, newer, x, radius, fade)
-        edge(k + 2, older, x, -radius, w)
+      const prior = outside?.(older, reach * (1 + Math.abs(older.h)))
+      if (!plane || plane !== prior) {
+        for (const x of axle.x) {
+          const k = 4 * segments++
+          edge(k, newer, x, radius, fade)
+          edge(k + 2, older, x, -radius, w)
+        }
       }
+      plane = prior
       if (!w) break
       newer = older
       fade = w
@@ -147,7 +156,8 @@ export function wetTracks(group) {
   }
   return {
     trace,
-    begin() {
+    begin(clip) {
+      outside = clip
       frame++
       segments = 0
     },

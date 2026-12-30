@@ -24,15 +24,38 @@ function rig({ chassis = 'street', software = false, fleet = 1 } = {}) {
     yaw: 0
   }))
   const me = cars[0]
+  // Frame the whole trail for the contact and buffer-capacity checks,
+  // including sections that lie behind the world origin.
+  function aim() {
+    const p = track.sample(me.s, me.x, me.route)
+    camera.position.set(p.x - 28 * Math.sin(p.heading), p.y + 6, p.z + 28 * Math.cos(p.heading))
+    camera.lookAt(p.x, p.y, p.z)
+  }
+  aim()
   const count = () => (mesh.visible ? mesh.geometry.drawRange.count / 6 : 0)
   function move(frame, ds = 1, scale = 1) {
     for (const c of cars) c.s += ds
+    aim()
     rain.update(frame / 60, camera, { cars }, me, scale)
     return count()
   }
   return { me, cars, mesh, spray, camera, position, uv, color, move, count, rain }
 }
 const close = (x, y) => assert.ok(Math.abs(x - y) < 0.0001, x + ' versus ' + y)
+
+test('hidden wet tyres still lay a trail for the next shot without uploading spray or wake vertices', () => {
+  const { rain, me, cars, camera, mesh, spray, position, move } = rig()
+  camera.rotateY(Math.PI)
+  for (let frame = 0; frame < 8; frame++) {
+    me.s++
+    rain.update(frame / 60, camera, { cars }, me, 1, true)
+    assert.ok(!mesh.visible && !spray.visible)
+  }
+  assert.equal(position.version, 0)
+  assert.equal(spray.geometry.attributes.position.version, 0)
+  assert.equal(move(8), 16)
+  assert.ok(spray.visible)
+})
 
 test('water clears under the correct rear contact patches on a sloped shortcut including a drift', () => {
   for (const chassis of ['street', 'lift', 'six', 'trike', 'hover']) {
