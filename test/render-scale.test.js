@@ -10,6 +10,25 @@ test('missing hardware hints keep normal Adaptive settings', () => {
   assert.equal(modestDevice({ hardwareConcurrency: 8, deviceMemory: 8 }), false)
 })
 
+test('software Performance reduces only the driving surface and keeps it stable across missed frames', () => {
+  for (const handheld of [false, true]) {
+    const budget = frameBudget(true, handheld)
+    const viewport = { width: 1024, height: 614, ratio: 1.5 }
+    const pixels = () => Math.round(viewport.width * viewport.height * budget.ratio(viewport, true) ** 2)
+    const garage = budget.ratio(viewport, false)
+    budget.reset('speed')
+    assert.equal(pixels(), 115200)
+    assert.equal(budget.ratio(viewport, false), garage)
+    assert.equal(budget.ratio({ width: 392, height: 234, ratio: 1 }, true), 1)
+    for (let i = 0; i < 240; i++) budget.frame(i < 45 ? 0.14 : 1 / 60, i % 3 > 0 || i >= 45)
+    assert.equal(pixels(), 115200)
+    budget.reset('auto')
+    assert.equal(pixels(), MIN_SCENE_PIXELS)
+    budget.reset('ultra')
+    assert.equal(pixels(), 1000000)
+  }
+})
+
 test('an economical grid starts at three-quarter resolution and can recover without a shader change', () => {
   const budget = frameBudget(false, false, true)
   const display = { width: 1280, height: 720, ratio: 2 }

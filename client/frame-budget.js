@@ -56,7 +56,13 @@ export function frameBudget(software, handheld = false, limited = false) {
     return scale
   }
   function pixels(driving) {
-    if (software) return quality === 'ultra' ? (driving ? 1000000 : 1500000) : driving ? MIN_SCENE_PIXELS : 420000
+    if (software) {
+      if (quality === 'ultra') return driving ? 1000000 : 1500000
+      if (!driving) return 420000
+      // Performance on a CPU renderer can trade a little more sharpness
+      // for shorter draws. Leave Adaptive and the parked car as they are.
+      return quality === 'speed' ? 115200 : MIN_SCENE_PIXELS
+    }
     // Leave maximum quality and the parked car editor at full detail.
     // A dense laptop panel shouldn't quietly double the racing workload.
     if (driving && !mobile && quality !== 'ultra') {
@@ -72,7 +78,7 @@ export function frameBudget(software, handheld = false, limited = false) {
     const area = Math.max(1, width * height)
     const cap = driving && modest && quality !== 'ultra' ? 1 : quality === 'ultra' ? 2 : 1.65
     const ideal = Math.min(ratio, cap, Math.sqrt(pixels(driving) / area))
-    if (!driving && (software || quality !== 'speed')) return ideal
+    if (software || (!driving && quality !== 'speed')) return ideal
     const floor = Math.min(1, Math.sqrt(MIN_SCENE_PIXELS / area) / ideal)
     return ideal * Math.max(scale, floor)
   }
