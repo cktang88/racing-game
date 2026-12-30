@@ -41,11 +41,11 @@ The steering correction scales smoothly between these distances. You can take ov
 
 Players and bots get the same smooth penalty reduction based on distance behind first place. It starts at zero through 400 m, reaches 40% at 700 m and caps at 80% from 1 km onward. This covers rough ground, wall and ramp scrapes, obstacle strikes, weapon knockback, lost Turbo time, boost theft and hit and crash durations. Car contact still separates both vehicles. Rear-end protection only returns enough speed to match the other driver. Ordinary braking and going too fast into a corner still cost time.
 
-**Read the speedometer.** An amber speed readout and a surface name followed by **Slowing** mean the ground is costing speed. Mudlark keeps full grip on loose terrain. **Wall · speed loss** shows which side is grinding. Steer away from the red-orange sparks. A sustained grind throws off chips and a thin grey haze on that side. During a clean drift, look for cyan, violet and finally multicoloured sparks from the rear tyres.
+**Read the speedometer.** An amber speed readout and a surface name followed by **Slowing** mean the ground is costing speed. Mudlark keeps full grip on loose terrain. A red marker shows which side is rubbing. Look for **Bank**, **Sand**, **Rocks**, **Fence**, **Ramp** or **Wall** beside **speed loss**. If the contact continues, follow **Steer left** or **Steer right**. A soft bank kicks up dirt on the loaded side. Metal throws red-orange sparks. During a clean drift, look for cyan, violet and finally multicoloured sparks from the rear tyres.
 
-| Grinding the left rail | Charged drift |
+| Skimming the left bank | Charged drift |
 | --- | --- |
-| ![Hot red sparks and debris on the left sill](racing/feedback/rail.jpg) | ![Prismatic sparks on both rear wheels](racing/feedback/charged.jpg) |
+| ![Soil and clods lift from the left rear tyre under the redwoods](racing/feedback/rail.jpg) | ![Prismatic sparks on both rear wheels](racing/feedback/charged.jpg) |
 
 Compare the four stages in [sunlight on Spire Pass](racing/feedback/spire.jpg) and [rain at Nami Crossing](racing/feedback/nami.jpg). A hard hit gives the chase camera a brief kick. Reduced Motion turns off the kick and the extra grinding debris.
 

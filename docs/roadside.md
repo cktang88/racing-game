@@ -16,10 +16,12 @@ Look for the **shape of the arrow** first. Painted boards at the outside of a be
 | [Bellfort Vale](bellfort.md) | Cobbles, packed farm tracks and timber crossings | Oak posts through the fields, masonry around the keep and shield-shaped turn boards |
 | [Spire Pass](spire-detail.md) | Gravel and earth among the roots, shale on the ridges, steel on the cable-stayed span and boards on the coastal crossing | Needle beds on the open trail, a timber divider at Fir Hollow, rock on the ridge and timber pointers with green ends |
 | [Caldera Run](caldera.md) | Red cinders, hardpan and cracked salt beds. The mine and trestles have metal decks | Volcanic rock and rough timber, with work lamps inside Red Vein Mine |
-| [Costa Lido](lido.md) | Damp sand between 714 and 858 m, stone on the headlands, timber ramps on the coast | Rope at the cove, low limestone on the promenade and timber pointers with blue-green ends |
+| [Costa Lido](lido.md) | Damp sand between 714 and 858 m, stone on the headlands, timber ramps on the coast | Wind-shaped sand at the cove, low limestone on the promenade and timber pointers with blue-green ends |
 | [Nami Crossing](nami.md) | Wet city streets, brick and steel through the docks | Reflective rails, illuminated signs and the port’s amber gate lights |
 
 On Lido the coast runs from **134 to 2,660 m**. Follow the stone parapet through the market, past the sand and around the marina. Timber borders the two pier shortcuts. The Castello route has stone under the tyres. Both storm walls, the flying boat, the harbour and all three forks share the coastal turn boards. The city start and finish straight retains its race paint and metal barriers.
+
+Between 714 and 858 m the fences end. Two low ridges of loose sand rise beside the tyre tracks. [Brush the left ridge](racing/field/lido-edge.webp) to see the sand spray. The [contact guide](impact-feedback.md) compares the sound and debris on other surfaces.
 
 The surfaces change how the car looks and sounds. Look for paired tyre grooves in the sand, clods in mud, stone chips on shale and dark skid marks on paving. Use the **Slowing** cue on the speedometer to tell when a patch is costing speed. The changes to the edges preserve the racing line, track width and shortcut timing.
 

@@ -10,24 +10,33 @@ I checked those stills for framing and traced the timing in `client/effects.js`,
 
 | Contact | What the driver should see and hear |
 | --- | --- |
-| Rub along a rail | A narrow fan of hot streaks on the loaded side. A low grind and high skitter pan toward that side and subside on release. |
+| Push into a dirt bank or beach | Earth clods or fine sand fly from the loaded wheel. The stereo rub is low and muffled. |
+| Graze wood or masonry | Splinters flick off a timber fence or ramp. Stone chips bounce off a parapet. The first knock and the ongoing rub follow the material. |
+| Rub along a metal rail | A narrow fan of hot streaks on the loaded side. A low grind and high skitter pan toward that side and subside on release. |
 | Glance off another car | A brief metallic tick and a few sparks at the touching panels. |
-| Hit a bumper or rail hard | A brighter shower, dust and tumbling shards. Car panels buckle in several audible stages. Rails ring longer at a higher pitch. |
+| Hit a bumper or metal rail hard | A brighter shower, dust and tumbling shards. Car panels buckle in several audible stages. Rails ring longer at a higher pitch. |
 | Hit a tyre wall | Black and yellow pieces with a low double thud. |
+| Strike trackside cargo | Bound straw, a wooden cask, a wicker basket and a hurdle each shed matching fragments. A struck Roman amphora scatters terracotta. |
 | Strike a cone, drum or breakaway slat | Pieces match the obstacle finish. The cone skips, the drum resonates and the slat snaps. These contacts produce no metal sparks. |
 | Brake, slide or regain grip after a crash | Short dark ribbons follow the back tyres. The trike leaves one broad print, a six-wheeler leaves the rearmost pair, and the hovercraft leaves none. |
 
 Impacts attach to the displayed car on the first visible frame. The effect then moves in world space with a fraction of the car's velocity. Spark streaks follow apparent motion relative to the chase camera. Fragments bounce off a local tangent approximation of the road. Cosmetic debris has no collision response against cars and leaves no permanent dents. Only the strongest queued contact for each visible car in a frame produces a burst. A reset clears the history so the next race can reuse event IDs.
 
-## Wall contact and drift charge
+## Roadside contact and drift charge
 
 The [NBC Sports rear view](https://www.nbcsports.com/nascar/news/long-ross-chastain-frenzied-finish-dvides-competitors-joey-logano-denny-hamlin-cole-custer-chase-briscoe) and [Autosport wide view](https://www.autosport.com/nascar/news/chastain-martinsville-wallride-inspired-by-nascar-2005/10393362/) of Ross Chastain’s Martinsville wall ride show a grey cloud close to the outside panel. The [NASCAR finish](https://www.nascar.com/news-media/2022/10/30/nascar-cup-series-2022-playoffs-ross-chastain-martinsville/) shows how little screen space the contact takes up. In [Wreckfest](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/228380/ss_3ac42e37d40867edbbe0825a2f0be715d8e944df.600x338.jpg), dark fragments stand out against pale pavement. [Need for Speed Heat](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1222680/ss_6994870577a41882c458cd00d852d8092116c81c.600x338.jpg) leaves room around the tail for controls and race information. These are visual references. All particle artwork is generated locally.
 
-- **Losing speed.** Short hot red-orange sparks come from the loaded side. A sustained grind adds tumbling metal and paint flecks and a low grey wake. Emission ramps up between 9 and 37 m/s and stops immediately on release. This layer is limited to cars within 35 m and reuses the existing fragment and mist batches. The speedometer identifies the side and briefly holds the warning after a strike.
+- **Losing speed.** Watch which side kicks up debris. The [road profile](../client/edge-material.js) selects soil, loose rock, sand, timber, dressed stone or metal. Only metal contacts throw a hot shower. Nearby sustained contacts reuse the existing fragment and mist batches. The HUD shows the edge type, then tells you which way to steer after 0.28 seconds.
 - **Gaining boost.** A clean drift lights the rear contact patches together. Cyan turns violet, then separates into a moving spectrum near maximum charge. A rail strike extinguishes that driver's drift fan. The centre gauge reports the free burst available.
 - **Impact.** The local chase camera pitches briefly even when the guardrail limits lateral movement. In the 16:9 [camera test](../test/chase-camera.test.js) at 45 m/s, the largest vertical displacement is about 1.7% of frame height for a strong rail hit, 1% for a breakaway and 0.46% for a cone. Continuous scrape events never start this movement. Reduced Motion suppresses it.
 
 Compare [Spire Pass](racing/feedback/spire.jpg) with [Nami Crossing](racing/feedback/nami.jpg). Run `PARTICLES=1 TRACK=spire node scripts/spire-tour.mjs` and repeat with `TRACK=nami`. Each sheet uses a fixed chase pose, 20 frames of seeded effects and the WebGL film pass. These isolate the effect without the HUD.
+
+| Redwoods · 555 m | Cove · 790 m |
+| --- | --- |
+| [![Clods from the left side of Spire Pass](racing/feedback/rail.jpg)](racing/feedback/spire.jpg) | [![Sand kicked up against the raised lip at Costa Lido](racing/field/lido-edge.webp)](racing/field/lido-edge.webp) |
+
+For the beach shot use `PARTICLES=1 TRACK=lido HD=1 node scripts/spire-tour.mjs 790`. On the open trail at 555 m both edges are soft. At 702 m, the right side of the main road and the left side of Fir Hollow share a timber divider. Each car reads the edge on its own side. Replays use the position of the original strike, even if the car has crossed onto another surface by the time the event arrives.
 
 ### Particle references
 

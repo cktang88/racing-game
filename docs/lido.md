@@ -75,7 +75,7 @@ At 218 m, look for the first customers under the café umbrellas. Four groups of
 
 On the right at [681 m](racing/field/lido-steps.webp), look for flights of stone steps with iron handrails, clay caps and boxes of oleander. The narrow houses borrow from [Manarola’s Scalinata Giulio Pezzali](https://commons.wikimedia.org/wiki/File:Scalinata_Guilio_Pezzali_Manarola_-_Riomaggiore_%28IT42%29_-_2022-08-29_-_2.jpg). The broader landings take their cue from [the shopfronts in Amalfi](https://commons.wikimedia.org/wiki/File:Amalfi_%2824509020234%29.jpg).
 
-As the last stalls pass, watch for the [wave at the wall](racing/field/lido-crest.webp). The cobbles give way to sand at 714 m. Follow the damp strip past the dunes, where close pairs of tyre grooves arc through the bend. At 858 m the lane climbs back onto stone. The next [breaker](course-action.md) hits by the aqueduct on the return.
+As the last stalls pass, watch for the [wave at the wall](racing/field/lido-crest.webp). The cobbles give way to sand at 714 m. Follow the damp strip past the dunes, where close pairs of tyre grooves arc through the bend. The [soft edge](racing/field/lido-edge.webp) rises and falls on each side, leaving the view open to the sea. At 858 m the lane climbs back onto stone. The next [breaker](course-action.md) hits by the aqueduct on the return.
 
 ## Faro over the bay
 
