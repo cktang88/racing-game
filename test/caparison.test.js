@@ -39,12 +39,13 @@ test('the barding follows the existing courser skeleton and streams at the hem',
       assert.ok(index.count <= 3 * (compact ? 2400 : 8200))
       assert.ok(index.array.every(i => i < position.count))
       for (const attr of Object.values(attributes)) assert.ok(attr.array.every(Number.isFinite))
+      assert.ok(skinIndex.array.every(j => j < horse.bones.length))
       pose(-0.42)
       const p = new T.Vector3()
       let hem = 0
       for (let i = 0; i < position.count; i++) {
-        assert.ok(skinIndex.getY(i) < horse.bones.length)
-        assert.ok(Math.abs(1 - skinWeight.getX(i) - skinWeight.getY(i)) < 1e-6)
+        const w = skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i)
+        assert.ok(Math.abs(1 - w) < 1e-6)
         if (skinIndex.getX(i) > 1 || position.getY(i) >= 0.7) continue
         cloth.getVertexPosition(i, p)
         assert.ok(p.y > 0.25)

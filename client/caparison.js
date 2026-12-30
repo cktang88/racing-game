@@ -178,7 +178,19 @@ function saddle(blue, small) {
   ball(0, 1.022, -0.899, 0.079, 0.086, 0.034, gold, n)
   ball(0, 1.022, -0.928, 0.052, 0.06, 0.016, blue ? cobalt : crimson, n / 2)
   ball(0, 1.022, -0.944, 0.025, 0.029, 0.009, gold, n / 2)
-  return fit(finish(), () => 0)
+  // The underside of the barrel follows both forelegs. Blend the
+  // cinch around the centreline so it stays above the coat on each beat.
+  const g = fit(finish(), () => 0)
+  const { position, skinIndex, skinWeight } = g.attributes
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i)
+    if (y >= 0.94) continue
+    const weight = 0.183 * (1 - smoothstep(y, 0.748, 0.94))
+    const side = smoothstep(position.getX(i), -0.079, 0.079)
+    skinIndex.setXYZW(i, 0, 30, 41, 0)
+    skinWeight.setXYZW(i, 1 - weight, weight * side, weight * (1 - side), 0)
+  }
+  return g
 }
 
 // A slit on either side leaves space for the stirrup. The front panel
