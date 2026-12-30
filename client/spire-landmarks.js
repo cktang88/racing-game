@@ -107,14 +107,14 @@ function timberline(b, ground, tree, rng, software) {
   const r = 0.82 + rng() * 1.03
   const bend = rng() * 2 - 1
   const rows = []
-  const n = software ? 12 : 17
+  // Keep three rings against the ground, where the grain leaves the
+  // buttresses. Above eye level a single taper reaches the live crown.
+  const n = software ? 10 : 16
   for (const [rise, width, ao] of [
     [0, 1.45, 0.065],
     [2.94 / h, 1.28, 0.26],
     [4.61 / h, 1.12, 0.49],
-    [0.19, 0.99, 0.68],
-    [0.46, 0.78, 0.99],
-    [0.75, 0.5, 0.68],
+    [0.54, 0.73, 0.96],
     [0.97, 0.07, 0.4]
   ]) {
     const row = []
