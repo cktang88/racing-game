@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { CUT_WIDTH, HALF_WIDTH } from '../shared/track.js'
 import { normalSteps } from './geometry-steps.js'
+import { registerSlope } from './spire-detail.js'
 import { soilLookup } from './soil.js'
 
 const { sin, cos, ceil, min, abs, hypot } = Math
@@ -185,7 +186,8 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
         : 'Spire · earth banks'
     layer.receiveShadow = true
     group.add(layer)
-    yield* visibility.registerSteps(layer, ends)
+    if (granite) yield* visibility.registerSteps(layer, ends)
+    else yield* registerSlope(visibility, layer, ends, 175, 0.25)
   }
   yield
   const soil = yield* soilLookup(

@@ -5,6 +5,7 @@ import { uploadInstances } from './instances.js'
 import { roadVisibility } from './road-culling.js'
 import { courseTextures } from './textures.js'
 import { finishBuild } from './build-steps.js'
+import { registerSlope } from './spire-detail.js'
 import { spireBanks } from './spire-banks.js'
 
 const { sin, cos, min, max, floor, hypot, abs, exp } = Math
@@ -392,7 +393,7 @@ function* massif(group, rock, contour, software, visibility, coast) {
   mesh.renderOrder = 4
   mesh.receiveShadow = true
   group.add(mesh)
-  yield* visibility.registerSteps(mesh, ends)
+  yield* registerSlope(visibility, mesh, ends, 220, 0.5)
   // Landmark trees are planted after the cliff charts are split.
   // Darken all copies of each vertex, including chart seams.
   const paint = g.attributes.color
