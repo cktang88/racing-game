@@ -3,7 +3,7 @@ import { seeded, tau } from './nami-batch.js'
 import { harbourShells } from './nami-shells.js'
 import { bridgeSalute } from './nami-salute.js'
 import { steelCascade } from './nami-steel.js'
-import { uploadPrefix } from './wet-buffer.js'
+import { spriteBatch } from './sprite-batch.js'
 
 // A soft incandescent core that scales from a pinprick to the illuminated
 // haze. Keep all of it in a single depth-tested batch on both backends.
@@ -20,7 +20,7 @@ function flare() {
 }
 
 export function harbourShow(group, track, software) {
-  const mesh = new T.InstancedMesh(
+  const { mesh, add, upload } = spriteBatch(
     new T.PlaneGeometry(),
     new T.MeshBasicMaterial({
       map: flare(),
@@ -32,18 +32,15 @@ export function harbourShow(group, track, software) {
       fog: false,
       toneMapped: false
     }),
-    software ? 620 : 1810
+    software ? 620 : 1810,
+    software
   )
   mesh.name = 'Nami · Harbour fireworks and foundry sparks'
   mesh.frustumCulled = false
   mesh.count = 0
   mesh.visible = false
-  mesh.instanceMatrix.setUsage(T.StreamDrawUsage)
   const colour = new T.Color()
-  mesh.setColorAt(0, colour)
-  mesh.instanceColor.setUsage(T.StreamDrawUsage)
   group.add(mesh)
-  const upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
   // The wet deck is drawn after the show. Reuse its grain, puddle masks
   // and local road tangents for these short-lived coloured sources.
   const lights = Array.from({ length: 4 }, () => ({ color: new T.Color() }))
@@ -76,8 +73,7 @@ export function harbourShow(group, track, software) {
     dir.set(vx, vy, vz)
     axis.crossVectors(dir, back).setLength(width)
     mat.makeBasis(axis, dir, back).setPosition(x, y, z)
-    mesh.setMatrixAt(mesh.count, mat)
-    mesh.setColorAt(mesh.count++, colour.setRGB(red, green, blue))
+    add(mat, colour.setRGB(red, green, blue))
   }
   function glow(x, y, z, size, r, g, b) {
     streak(x, y, z, up.x * size, up.y * size, up.z * size, size, r, g, b)
@@ -152,8 +148,7 @@ export function harbourShow(group, track, software) {
       axis.set(dz, 0, -dx).setLength(5.1 + 6.7 * f)
       dir.set(dx, 0, dz).setLength(2.8 + f * 4)
       mat.makeBasis(axis, dir, back).setPosition(x, 0.12, z)
-      mesh.setMatrixAt(mesh.count, mat)
-      mesh.setColorAt(mesh.count++, colour.setRGB(r * f, g * f, b * f))
+      add(mat, colour.setRGB(r * f, g * f, b * f))
     }
   }
   function shell(p, t, overWater) {
@@ -227,8 +222,7 @@ export function harbourShow(group, track, software) {
     axis.set(p.c, 0, p.s).multiplyScalar(0.27 + 0.22 * p.heat)
     dir.set(p.s, p.grade, -p.c).multiplyScalar(1.17 + p.heat)
     mat.makeBasis(axis, dir, back).setPosition(x, y, z)
-    mesh.setMatrixAt(mesh.count, mat)
-    mesh.setColorAt(mesh.count++, colour.setRGB(1.21 * f, 0.26 * f, 0.035 * f))
+    add(mat, colour.setRGB(1.21 * f, 0.26 * f, 0.035 * f))
   }
   const foundry = steelCascade(track, software, glow, streak, spill, glint)
   const volleys = new Map()

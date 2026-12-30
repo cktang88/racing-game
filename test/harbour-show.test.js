@@ -9,13 +9,27 @@ import { wetReflections } from '../client/wet-reflections.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { createRace } from '../shared/sim.js'
 
+// The software stream stores the four actual vertices in place of the
+// instance transform. Opposite corners still give the source position.
+function centre(mesh, i, p = new T.Vector3()) {
+  if (mesh.isInstancedMesh) return p.fromArray(mesh.instanceMatrix.array, i * 16 + 12)
+  const { position } = mesh.geometry.attributes
+  const a = i * 4, b = a + 3
+  return p.set(
+    (position.getX(a) + position.getX(b)) / 2,
+    (position.getY(a) + position.getY(b)) / 2,
+    (position.getZ(a) + position.getZ(b)) / 2
+  )
+}
+
 function rig(software = false) {
   const group = new T.Group()
   const show = harbourShow(group, TRACKS.nami, software)
   const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
   assert.equal(group.children.length, 1)
   const mesh = group.children[0]
-  assert.ok(mesh.isInstancedMesh && !mesh.visible)
+  assert.equal(!!mesh.isInstancedMesh, !software)
+  assert.ok(!mesh.visible)
   function pose([kind, trigger, station, side], t, scale = 1) {
     const p = TRACKS.nami.sample(trigger)
     const q = TRACKS.nami.sample(station)
@@ -38,11 +52,16 @@ test('Nami keeps both volleys and falling steel in one bounded upload on each ti
         if (mesh.visible) {
           peak = Math.max(peak, mesh.count)
           if (cue[0] === 'shells') {
-            for (let j = 0; j < mesh.count; j++) assert.ok(mesh.instanceMatrix.array[16 * j + 13] > 0)
+            for (let j = 0; j < mesh.count; j++) assert.ok(centre(mesh, j).y > 0)
           }
-          for (const attr of [mesh.instanceColor, mesh.instanceMatrix]) {
-            assert.ok(mesh.count <= attr.count)
-            const n = mesh.count * attr.itemSize
+          const attributes = lite
+            ? [mesh.geometry.attributes.color, mesh.geometry.attributes.position]
+            : [mesh.instanceColor, mesh.instanceMatrix]
+          if (lite) assert.equal(mesh.geometry.drawRange.count, mesh.count * 6)
+          for (const attr of attributes) {
+            const size = mesh.count * (lite ? 4 : 1)
+            assert.ok(size <= attr.count)
+            const n = size * attr.itemSize
             assert.equal(attr.updateRanges[0].count, n)
             assert.ok(attr.array.subarray(0, n).every(Number.isFinite))
           }
@@ -76,12 +95,10 @@ test('Nami effects replay by race age regardless of intervening venues or frame 
 test('the first comet climbs ballistically over a trail of cooling fragments on both tiers', () => {
   for (const lite of [true, false]) {
     const { pose, mesh } = rig(lite)
-    const m = new T.Matrix4()
     for (const cue of cues.nami.filter(c => c[0] === 'shells')) {
       function head(t) {
         pose(cue, t)
-        mesh.getMatrixAt(0, m)
-        return new T.Vector3().setFromMatrixPosition(m)
+        return centre(mesh, 0)
       }
       const start = head(0.1), mid = head(0.25), end = head(0.4)
       const dy = end.y - mid.y
@@ -89,8 +106,8 @@ test('the first comet climbs ballistically over a trail of cooling fragments on 
       assert.ok(Math.hypot(end.x - start.x, end.z - start.z) > 2)
       let tail = 0
       for (let i = 1; i < mesh.count; i++) {
-        mesh.getMatrixAt(i, m)
-        if (m.elements[13] > mid.y || Math.abs(m.elements[12] - end.x) > 8) continue
+        const point = centre(mesh, i)
+        if (point.y > mid.y || Math.abs(point.x - end.x) > 8) continue
         tail++
       }
       assert.ok(tail >= 4)
@@ -252,8 +269,8 @@ test('at 85 m/s both fans of the Hibana salute remain visible at phone detail', 
     show(kind, station, side, ages[index], camera, 0.68, me, ages)
     let left = 0, right = 0
     for (let i = 0; i < mesh.count; i++) {
-      if (mesh.instanceColor.getX(i) < 3) continue
-      p.fromArray(mesh.instanceMatrix.array, 16 * i + 12).project(camera)
+      if (mesh.geometry.attributes.color.getX(i * 4) < 3) continue
+      centre(mesh, i, p).project(camera)
       if (Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1) continue
       if (p.x < -0.12) left++
       if (p.x > 0.12) right++
@@ -284,7 +301,7 @@ test('all Hibana banks light the deck on slow approaches and fit the existing po
         for (const [i, [kind, , station, side]] of cues.nami.entries()) {
           if (kind !== 'salute' || ages[i] < 0 || ages[i] >= 5) continue
           show(kind, station, side, ages[i], camera, 1, me, ages)
-          assert.ok(mesh.count <= mesh.instanceMatrix.count)
+          assert.ok(mesh.count <= (lite ? mesh.geometry.attributes.position.count / 4 : mesh.instanceMatrix.count))
           let lights = 0
           group.userData.harbourLights(() => lights++)
           assert.ok(lights <= 4)
