@@ -27,13 +27,52 @@ const tenancy = [
   [5, 1]
 ]
 
+// The doorway is a full bay deep behind the outer sliding panel. A narrow
+// view of the kitchen appears around the jamb as the camera passes it.
+// Local z=0 is the front of the screens. Leave 0.91 m clear behind them.
+export function entrance(b, f, heading, width, side) {
+  const edge = width / 2
+  const box = (x, y, z, w, h, d, color) => b.box(f(x, y, z), w, h, d, color, heading)
+  box(0, 0.081, -0.23, width, 0.16, 1.27, sill)
+  box(0, 0.154, 0.3, width, 0.041, 0.14, brass)
+  for (const dir of [-1, 1]) {
+    box(dir * (edge - 0.034), 1.34, -0.39, 0.075, 2.67, 0.93, cedar)
+  }
+  b.panel(f(0, 1.39, -0.85), width, 2.52, heading, 'shop', tile([592, 620, 286, 349], 1024), 0xb68870, 0.11)
+  b.panel(
+    f(-side * 0.23 * width, 1.49, -0.82),
+    0.34 * width,
+    2.06,
+    heading,
+    'shop',
+    tile([153, 132, 95, 154], 1024),
+    0xffbe91,
+    0.7,
+    0.34
+  )
+  const leaf = side * width * 0.33
+  b.panel(
+    f(leaf, 1.38, 0.08),
+    width * 0.33,
+    2.45,
+    heading,
+    'shop',
+    tile([650, 625, 80, 338], 1024),
+    0xffc98d,
+    0.54
+  )
+  box(side * 0.17 * width, 1.39, 0.12, 0.088, 2.49, 0.09, cedar)
+  box(side * 0.17 * width, 1.16, 0.188, 0.044, 0.36, 0.063, brass)
+  box(0, 2.62, -0.4, width, 0.14, 1.12, cedar)
+}
+
 export function storefront(b, f, heading, w, id, bay) {
   const type = tenancy[id % tenancy.length][bay]
   const mid = w * (bay - 0.5) * 0.44
   const width = w * 0.421
   const at = (x, y, z) => f(x + mid, y, z)
   function box(x, y, z, a, h, d, paint) {
-    b.block(at(x, y, z), a, h, d, paint, heading)
+    b.box(at(x, y, z), a, h, d, paint, heading)
   }
   // Use the original painted windows as individual pieces. The gaps
   // between curtains, the doors and the counter are actual depth.
@@ -158,20 +197,26 @@ export function storefront(b, f, heading, w, id, bay) {
     box(edge - 0.283, 1.173, 4.39, 0.048, 0.57, 0.115, 0xb7cdd8)
     lamp(-0.61, 2.91, 5.15, a - 0.1, 0xff6fad)
   } else {
-    // Timber lattice with a dark vestibule and a pair of backlit screens.
+    // The inns and eating houses slide different panels open for the
+    // evening. Vary the light through the paper on either side of the door.
     const a = width * 0.25
+    const door = type === 3 ? 2 : 1
+    const lights = type === 3 ? [0.24, 0.78, 0, 1.08] : [0.92, 0, 0.57, 0.19]
     for (let j = 0; j < 4; j++) {
       const x = (j - 1.5) * a
-      const open = type === 5 && j === 1
-      const z = open ? 4.09 : 4.95 - 0.135 * (j % 2)
-      print(x, 1.41, z, a, 2.62, 3, 133, 101, 116, 355, open ? 0.17 : type === 3 ? 1.04 : 0.72)
+      if (j === door) {
+        entrance(b, (u, y, z) => at(x + u, y, z + 4.96), heading, a, type === 3 ? 1 : -1)
+        continue
+      }
+      const z = 4.95 - 0.135 * (j % 2)
+      print(x, 1.41, z, a, 2.62, 3, 133, 101, 116, 355, lights[j])
       box(x - a * 0.473, 1.39, z + 0.04, 0.086, 2.66, 0.143, cedar)
       box(x, 0.53, z + 0.046, a, 0.121, 0.13, cedar)
     }
     box(0, 2.936, 5, width, 0.78, 0.36, cedar)
     if (type === 3) print(0, 2.94, 5.2, width - 0.2, 0.7, 3, 22, 14, 466, 82, 1.28)
     else b.panel(at(0, 2.66, 5.24), width - 0.14, 1.16, heading, 'paper', signUV('noren'))
-    const lampX = edge - 0.48
+    const lampX = type === 3 ? -edge + 0.48 : edge - 0.48
     b.cable(at(lampX, 3.51, 5.65), at(lampX, 2.47, 5.65), 0.045, iron)
     b.drum(at(lampX, 1.97, 5.65), 0.23, 0.58, 0.21, 0xffcd80, 8, 'flat', 1.36)
     b.drum(at(lampX, 1.925, 5.65), 0.174, 0.065, 0.18, iron, 6)

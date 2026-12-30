@@ -1,3 +1,4 @@
+import { streetGuests } from './nami-pedestrians.js'
 import { market } from './nami-market.js'
 import { stage } from './nami-stage.js'
 import { moonLane } from './nami-moon.js'
@@ -252,7 +253,7 @@ function apartment(b, rng, p, heading, w, floors, id, station, side, business) {
     box(f(0, y + 0.52, 6.0), w, 0.73, 0.14, id % 2 ? 0x415470 : 0x304057, heading)
     for (let k = -1; k <= 1; k++) {
       const x = k * w * 0.31
-      box(f(x, y + 0.65, 6.04), 0.083, 1.08, 0.14, wall, heading)
+      b.cable(f(x, y + 0.11, 6.04), f(x, y + 1.19, 6.04), 0.104, wall)
       if (j % 2 === 0 && k === 1) {
         box(f(x, y + 1.93, 5.25), 1.14, 0.77, 0.57, 0xb2bebf, heading)
         box(f(x, y + 1.93, 5.55), 0.61, 0.55, 0.03, iron, heading)
@@ -276,17 +277,20 @@ function apartment(b, rng, p, heading, w, floors, id, station, side, business) {
   }
   rooftop(b, rng, f, heading, w, h)
   const shop = id % 4
-  for (let q = 0; q < 2; q++) storefront(b, f, heading, w, id, q)
+  b.interior(() => {
+    for (let q = 0; q < 2; q++) storefront(b, f, heading, w, id, q)
+  })
   // Keep shop queues clear of the indoor counter stools, side menus
   // and rainwater pipes. The pavement is level within each frontage.
   const guests = tenants[id]
   if (guests) {
     const [role, x, z] = guests
-    b.people(role, station - side * x * w, side, f(x * w, 0, z), heading)
+    streetGuests(b, role, station - side * x * w, side, f(x * w, 0, z), heading)
   }
   box(f(0, 3.65, 5.91), w + 0.23, 0.33, 2.1, id % 3 === 0 ? copper : iron, heading)
-  box(f(0, 3.45, 6.68), w * 0.96, 0.11, 0.1, color, heading, 'flat', 2)
-  halo(f(0, 3.43, 6.92), w * 1.5, 5.2, color, heading, 0.61)
+  const lamp = id % 2 ? -1 : 1
+  box(f(w * lamp * 0.214, 3.45, 6.63), w * 0.39, 0.089, 0.1, color, heading, 'flat', 1.63)
+  halo(f(w * lamp * 0.214, 3.43, 6.92), w * 0.85, 4.7, color, heading, 0.52)
   if (!business || id % 3 === 1) {
     const half = w * 0.46
     for (let j = 0; j < 8; j++) {
@@ -294,13 +298,21 @@ function apartment(b, rng, p, heading, w, floors, id, station, side, business) {
       const width = half * 0.245
       const fabric = j % 2 ? [0x723344, 0x2a535e, 0x3b455d][id % 3] : 0xdbcaaa
       const top = 3.5
-      const edge = top - 0.42
+      // Each tenant sets the pitch and reach of its own canvas.
+      const reach = x * lamp > 0 ? 7.04 : 6.31
+      const edge = reach > 7 ? 3.08 : 3.26
       const a = x - width * 0.5,
         z = x + width * 0.5
-      b.face([f(a, edge, 7), f(z, edge, 7), f(z, top, 5.32), f(a, top, 5.32)], fabric)
-      b.face([f(a, edge - 0.19, 7), f(z, edge - 0.19, 7), f(z, edge, 7), f(a, edge, 7)], fabric)
+      b.face([f(a, edge, reach), f(z, edge, reach), f(z, top, 5.32), f(a, top, 5.32)], fabric)
+      b.face(
+        [f(a, edge - 0.19, reach), f(z, edge - 0.19, reach), f(z, edge, reach), f(a, edge, reach)],
+        fabric
+      )
+      if (j === 0 || j === 7) {
+        const u = half * Math.sign(x)
+        b.beam(f(u, 3.36, 5.16), f(u, edge - 0.045, reach), 0.099, iron)
+      }
     }
-    for (const side of [-1, 1]) b.beam(f(half * side, 3.36, 5.16), f(half * side, 3.03, 7.05), 0.099, iron)
   }
   if (!business) return
   const lit = id % 2 === 0 ? 'pulse' + (id % 4) : 'flat'

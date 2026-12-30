@@ -1,6 +1,8 @@
+import { streetGuests } from './nami-pedestrians.js'
 import { at, frame, tau } from './nami-batch.js'
 import { signUV, tile } from './nami-graphics.js'
 import { lantern } from './nami-lantern.js'
+import { entrance } from './nami-storefront.js'
 
 const { sin, cos, PI } = Math
 const amber = 0xff9b39,
@@ -33,7 +35,7 @@ function wharf(b, track, station, width, depth = 12) {
   return { f, h }
 }
 
-function awning(b, f, h, w, rise, cloth) {
+function awning(b, f, h, w, rise, cloth, tube = true) {
   const { face, cable, box } = b
   const stripe = cloth === red ? 0xb24231 : cloth === spruce ? 0x15737b : 0xf59047
   const step = w / 9,
@@ -61,7 +63,7 @@ function awning(b, f, h, w, rise, cloth) {
     cable(f(x, rise + 0.12, -1.04), f(x, rise + 1.19, -5.9), 0.16, bark)
   }
   box(f(0, rise, -0.41), w + 0.23, 0.32, 0.25, timber, h)
-  box(f(0, rise - 0.14, -0.28), w, 0.097, 0.071, pearl, h, 'flat', 1.97)
+  if (tube) box(f(0, rise - 0.14, -0.28), w, 0.097, 0.071, pearl, h, 'flat', 1.97)
 }
 
 function stall(b, track, s, w, colour, recipe, sources) {
@@ -70,12 +72,12 @@ function stall(b, track, s, w, colour, recipe, sources) {
   const half = w * 0.5
   const height = recipe % 2 ? 3.61 : 3.94
   b.block(f(0, 2.51, -6.21), w - 0.67, 5.02, 3.63, bark, h)
-  const door = recipe % 3 === 2
   // The stall keepers, doors and bottles all share a human scale. Keep
   // the work aisle open between the counter and the back wall.
   const bay = (w - 0.87) / 3
   for (const i of [-1, 0, 1]) {
-    const screen = door || i === (recipe % 2 ? -1 : 1)
+    const screen = recipe % 3 === 2 ? i !== 0 : i === (recipe % 2 ? -1 : 1)
+    const dim = i === (recipe % 3) - 1
     panel(
       f(i * bay, 1.77, -4.34),
       bay,
@@ -84,10 +86,11 @@ function stall(b, track, s, w, colour, recipe, sources) {
       'shop',
       tile(screen ? [643, 619, 237, 342] : [83, 123, 346, 140], 1024),
       0xffcca1,
-      screen ? 0.76 : 0.94
+      dim ? 0.21 : screen ? 0.79 : 0.94,
+      dim ? 0.37 : 0.78
     )
     box(f((i - 0.49) * bay, 2.03, -4.31), 0.121, 4, 0.15, timber, h)
-    box(f(i * bay, 3.29, -4.11), bay, 0.14, 0.077, pearl, h, 'flat', 1.46)
+    if (!dim) box(f(i * bay, 3.29, -4.11), bay * 0.61, 0.14, 0.077, pearl, h, 'flat', 1.46)
   }
   box(f(0, 4.81, -5.69), w + 0.21, 0.38, 4.67, timber, h)
   box(f(0, 0.49, -2.25), w - 1.51, 0.98, 1.27, timber, h)
@@ -97,14 +100,14 @@ function stall(b, track, s, w, colour, recipe, sources) {
   box(f(0, 0.21, -1.36), w - 1.36, 0.083, 0.19, bronze, h)
   for (let j = 0; j < 15; j++) {
     const x = (j / 14 - 0.5) * (w - 1.74)
-    box(f(x, 0.55, -1.62), 0.112, 0.8, 0.113, bronze, h)
+    panel(f(x, 0.55, -1.58), 0.112, 0.8, h, 'steel', undefined, bronze, 1, 0.72)
   }
   awning(b, f, h, w + 0.19, height, colour)
   const cooking = recipe % 2 ? 1 : -1
   const x = cooking * (half - 2.71)
   const visitors = ['host', 'supper', 'vendor', 'drinks', 'host'][recipe - 1]
   const offset = recipe === 4 ? -2.22 : -cooking * 0.83
-  b.people(visitors, s - offset, 1, f(offset, 0.015, recipe === 4 ? -0.7 : 0), h)
+  streetGuests(b, visitors, s - offset, 1, f(offset, 0.015, recipe === 4 ? -0.7 : 0), h)
   for (const side of [-1, 1]) {
     const j = side * (half - 1.15)
     const size = recipe % 2 ? 1.18 : 1.49
@@ -136,21 +139,32 @@ function stall(b, track, s, w, colour, recipe, sources) {
     box(f(0, height + 0.13, -0.68), 5.97, 1.73, 0.98, timber, h)
     panel(f(0, height + 0.13, -0.16), 5.89, 1.61, h, 'signs', signUV(plaque), 0xffeedc, 1.15)
   }
-  // Bamboo steamers, dark cast kettle, bowls and the wicker basket lip.
-  drum(f(x, 1.08, -2.04), 0.35, 0.32, 0.44, slate, 10)
-  drum(f(x, 1.39, -2.04), 0.44, 0.061, 0.44, bamboo, 10)
-  drum(f(x, 1.44, -2.04), 0.41, 0.017, 0.41, recipe % 2 ? 0xf3953b : 0xffd397, 10, 'flat', 1.05)
-  for (const side of [-1, 1]) {
-    cable(f(x + side * 0.38, 1.33, -2.04), f(x + side * 0.58, 1.35, -2.04), 0.067, bark)
-    cable(f(x + side * 0.58, 1.35, -2.04), f(x + side * 0.56, 1.44, -2.04), 0.067, bark)
-  }
-  for (let j = 0; j < 4; j++) {
-    const u = -cooking * (j * 0.53 - 0.21)
-    drum(f(u, 1.08, -1.68), 0.081, 0.129, 0.15, pearl, 7)
-    drum(f(u, 1.205, -1.68), 0.136, 0.021, 0.134, j % 2 ? red : amber, 7)
-    if (j % 2 === 0)
-      for (const t of [0, 1]) cable(f(u, 1.215, -1.68), f(u - 0.071 - 0.033 * t, 1.479, -1.72), 0.018, bamboo)
-  }
+  b.interior(() => {
+    // Bamboo steamers, dark cast kettle, bowls and the wicker basket lip.
+    drum(f(x, 1.08, -2.04), 0.35, 0.32, 0.44, slate, 10)
+    drum(f(x, 1.39, -2.04), 0.44, 0.061, 0.44, bamboo, 10)
+    // The contents only have an exposed top, inset under the lip.
+    const fill = (x, y, z, radius, sides, color, surface) => {
+      const rim = Array.from({ length: sides }, (_, k) => {
+        const a = (k * tau) / sides
+        return f(x + radius * cos(a), y, z - radius * sin(a))
+      })
+      face(rim, color, surface)
+    }
+    fill(x, 1.457, -2.04, 0.41, 10, recipe % 2 ? 0xf3953b : 0xffd397, 'flat')
+    for (const side of [-1, 1]) {
+      cable(f(x + side * 0.38, 1.33, -2.04), f(x + side * 0.58, 1.35, -2.04), 0.067, bark)
+      cable(f(x + side * 0.58, 1.35, -2.04), f(x + side * 0.56, 1.44, -2.04), 0.067, bark)
+    }
+    for (let j = 0; j < 4; j++) {
+      const u = -cooking * (j * 0.53 - 0.21)
+      drum(f(u, 1.08, -1.68), 0.081, 0.129, 0.15, pearl, 7)
+      fill(u, 1.226, -1.68, 0.134, 7, j % 2 ? red : amber)
+      if (j % 2 === 0)
+        for (const t of [0, 1])
+          cable(f(u, 1.215, -1.68), f(u - 0.071 - 0.033 * t, 1.479, -1.72), 0.018, bamboo)
+    }
+  })
   halo(f(0, 3.17, -0.22), w + 0.19, 5.47, amber, h, 0.81)
   sources.push({
     at: f(x, 1.46, -2.04),
@@ -164,12 +178,89 @@ function stall(b, track, s, w, colour, recipe, sources) {
   })
 }
 
+// The shoji are separate leaves, so the open doors and the counter
+// recess survive an oblique view from the Skyway split.
+function tearoom(b, f, h, pitch) {
+  const bay = pitch / 3
+  for (let i = 0; i < 12; i++) {
+    const x = (i - 5.5) * bay
+    // Water darkens the edge facing the road and picks up the light
+    // spilling out behind the sliding doors.
+    const a = x - bay / 2
+    const c = x + bay / 2 - 0.014
+    b.face(
+      [f(a, 0.019, -0.04), f(c, 0.019, -0.04), f(c, 0.019, -2.59), f(a, 0.019, -2.59)],
+      0xc9a58c,
+      'quay',
+      [a / 24, 0, c / 24, 2.55 / 24],
+      0.54,
+      i === 1 || i === 7 ? 0.54 : 0.86
+    )
+    const at = (u, y, z) => f(x + u, y, z - 1.98)
+    if (i === 1 || i === 7) {
+      entrance(b, at, h, bay - 0.17, i === 1 ? -1 : 1)
+    } else if (i >= 3 && i <= 5) {
+      // Keep the shelves behind the post line. Cups sit on a sill
+      // projecting into the street, at the same height as the stalls.
+      b.panel(
+        at(0, 1.84, -0.86),
+        bay,
+        1.92,
+        h,
+        'shop',
+        tile([86 + (i - 3) * 108, 125, 110, 153], 1024),
+        0xffcf9f,
+        i === 3 ? 0.48 : 0.96
+      )
+      b.box(at(0, 0.5, -0.14), bay, 1.01, 0.69, timber, h)
+      b.box(at(0, 1.03, -0.08), bay, 0.087, 0.83, bamboo, h)
+      b.drum(at(0.23, 1.074, 0.14), 0.087, 0.109, 0.14, pearl, 6)
+    } else {
+      const gain = [0.31, 0, 0.78, 0, 0, 0, 1.18, 0, 0.29, 0.15, 0.42, 0.71][i]
+      b.panel(
+        at(0, 1.4, i % 2 ? -0.16 : -0.088),
+        bay,
+        2.72,
+        h,
+        'shop',
+        tile([645, 614, 113, 358], 1024),
+        0xffd8a8,
+        gain,
+        0.56
+      )
+    }
+  }
+  // Separate the four panels so the under-eave light reaches the lintel.
+  for (let i = 0; i < 4; i++) {
+    const x = (i - 1.5) * pitch
+    b.box(f(x, 3.15, -2.27), pitch, 0.96, 1.51, i === 1 ? timber : bark, h)
+    if (i === 3) continue
+    if (i === 0) {
+      b.cable(f(x + 0.98, 3.78, -1.13), f(x + 0.98, 2.64, -1.13), 0.054, bark)
+      lantern(b, f(x + 0.98, 2.19, -1.13), h, 1.08, true, false)
+      continue
+    }
+    b.box(f(x, 3.53, -1.29), pitch * 0.59, 0.081, 0.18, pearl, h, 'flat', 1.57)
+    b.panel(
+      f(x, 2.82, -1.45),
+      pitch * 0.91,
+      0.92,
+      h,
+      'shop',
+      tile(i === 1 ? [24, 0, 470, 124] : [536, 525, 464, 83], 1024),
+      0xffefcf,
+      0.92
+    )
+  }
+}
+
 function supper(b, track, s, w) {
   const { box, beam, panel, halo } = b
   const { f, h } = wharf(b, track, s, w, 10.9)
-  b.people('terrace', s - 4.27, 1, f(4.27, 0.015, -0.96), h)
+  streetGuests(b, 'terrace', s - 4.27, 1, f(4.27, 0.019, -0.96), h)
   const half = w * 0.5
-  b.block(f(0, 4.87, -6.31), w - 0.56, 9.74, 7.57, bark, h)
+  b.block(f(0, 4.87, -6.51), w - 0.56, 9.74, 6.88, bark, h)
+  b.interior(() => tearoom(b, f, h, (w - 0.62) / 4))
   box(f(0, 9.44, -5.66), w + 0.22, 0.37, 9.24, timber, h)
   // The approaching driver sees the end of this house across the water.
   const end = frame(f(half - 0.21, 0, -6.28), h - PI * 0.5)
@@ -195,32 +286,24 @@ function supper(b, track, s, w) {
       'signs',
       signUV('shoji'),
       i === 2 ? 0xff944e : pearl,
-      i === 2 ? 0.57 : 1.06
-    )
-    panel(
-      f(x, 1.93, -2.47),
-      (w - 0.73) * 0.25,
-      3.58,
-      h,
-      'shop',
-      tile(i % 2 ? [0, 0, 512, 512] : [512, 512, 512, 512], 1024),
-      0xffd9b5,
-      0.79
+      [0.97, 0.47, 0.34, 0.81][i],
+      0.57
     )
   }
   for (let j = 0; j <= 12; j++) {
     const x = (j / 6 - 1) * (half - 0.31)
     box(f(x, 4.49, -2.12), 0.24, 8.94, 0.37, timber, h)
     beam(f(x, 8.38, -2.12), f(x, 9.49, -0.53), 0.27, bronze)
-    if (j % 2) {
-      b.cable(f(x, 8.87, -0.87), f(x, 9.4, -0.91), 0.077, bark)
-      lantern(b, f(x, 7.91, -0.87), h, 2.32, true, false)
+    if (j % 2 && j !== 5) {
+      const y = j === 1 || j === 11 ? 7.54 : 7.91
+      b.cable(f(x, y + 0.96, -0.87), f(x, 9.4, -0.91), 0.077, bark)
+      lantern(b, f(x, y, -0.87), h, 2.32, j !== 7, false)
     }
   }
-  awning(b, f, h, w + 0.12, 3.83, red)
+  awning(b, f, h, w + 0.12, 3.83, red, false)
   for (const y of [4.08, 4.42, 8.98, 9.78]) {
     box(f(0, y, -0.99), w + 0.17, 0.26, 1.31, bronze, h)
-    box(f(0, y - 0.09, -0.31), w, 0.083, 0.058, pearl, h, 'flat', 1.36)
+    if (y === 9.78) box(f(0, y - 0.09, -0.31), w, 0.083, 0.058, pearl, h, 'flat', 1.36)
   }
   panel(f(0, 5.7, -0.35), 10.71, 2.77, h, 'signs', signUV('noren'), 0xffdb9c, 1.18)
   halo(f(0, 6.19, -0.21), 18, 10, coral, h, 0.61)
@@ -283,7 +366,7 @@ function festival(b, track, s, w) {
 function terrace(b, track, s, w, cloth) {
   const { box, face, cable, drum, halo } = b
   const { f, h } = wharf(b, track, s, w, 10.9)
-  b.people(cloth === spruce ? 'conversation' : 'friends', s + 2.84, 1, f(-2.84, 0.015, -1.02), h)
+  streetGuests(b, cloth === spruce ? 'conversation' : 'friends', s + 2.84, 1, f(-2.84, 0.015, -1.02), h)
   for (const side of [-1, 1]) {
     const x = side * w * 0.243
     const rise = side < 0 ? 3.18 : 3.81
