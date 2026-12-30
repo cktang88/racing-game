@@ -159,6 +159,46 @@ test('approach changes only panel indices and keeps every decal, lamp and door v
     }
 })
 
+test('each race car submits one lamp mesh with independent brakes and fixed headlight and pod colors', () => {
+  const lens = o => o.material?.isMeshBasicMaterial && !o.material.transparent
+  for (const [id, chassis, detailed] of [['flow', 'hover', false], ['estate', 'trike', true]]) {
+    const model = build(id, detailed, chassis)
+    const { cabin } = model.userData
+    const [mount] = cabin.children
+    const rear = cabin.children.find(o => lens(o) && o.material.vertexColors)
+    const wing = mount.children.find(lens)
+    const fixed = cabin.children.filter(o => lens(o) && !o.material.vertexColors)
+    assert.equal(fixed.length, chassis === 'hover' ? 3 : 1)
+    mount.updateMatrix()
+    const wingPoints = wing.geometry.attributes.position.clone().applyMatrix4(mount.matrix)
+    const tail = rear.geometry.attributes.position.count
+    const firstFixed = tail + wingPoints.count
+    const indices = [rear, wing, ...fixed].reduce((n, o) => n + o.geometry.index.count, 0)
+    const car = tracksideCar(detailed ? build(id, false, chassis) : model, detailed ? model : null)
+    car.userData.project(24, detailed, detailed)
+    const dim = rear.geometry
+    assert.equal(cabin.children.filter(lens).length, 1)
+    assert.equal(wing.parent, null)
+    assert.equal(dim.index.count, indices)
+    const { position, color } = dim.attributes
+    assert.deepEqual(position.array.subarray(3 * tail, 3 * firstFixed), wingPoints.array)
+    const other = tracksideCar(build(id, false, chassis), detailed ? build(id, true, chassis) : null)
+    other.userData.project(24, detailed, detailed)
+    car.userData.update(0, 45, 0, false, true)
+    const bright = rear.geometry
+    assert.equal(other.userData.cabin.children.find(lens).geometry, dim)
+    assert.equal(bright.index, dim.index)
+    assert.equal(bright.attributes.position, position)
+    assert.ok(bright.attributes.color.getY(0) > color.getY(0))
+    assert.ok(bright.attributes.color.getY(tail) > color.getY(tail))
+    assert.deepEqual(bright.attributes.color.array.subarray(firstFixed * 3), color.array.subarray(firstFixed * 3))
+    car.userData.update(0, 45, 0, false, false)
+    assert.equal(rear.geometry, dim)
+    car.userData.dispose()
+    other.userData.dispose()
+  }
+})
+
 test('Camera switches keep the spring, wheel phase, boost, ground and all moving parts with the same driver', () => {
   for (const [id, chassis, count] of [
     ['pack', 'street', 4],

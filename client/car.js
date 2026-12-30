@@ -1,4 +1,5 @@
 import { paintCanvas } from './paint-source.js'
+import { raceLamps, runningLight, brakeLight } from './car-lamps.js'
 import { crossmember, linkage, shock } from './trike-suspension.js'
 import { aeroMount, fitTail, taper, tailX, tailY, tailZ } from './trike.js'
 import { emblem } from './car-badges.js'
@@ -1740,7 +1741,7 @@ export function createCar(
       : recolour(wraps.acquire(livery), livery, accent)
   const finishes = new Map()
   const rim = geometry => customiseRim(geometry, rimPaint, finishes)
-  const lamp = new THREE.MeshBasicMaterial({ color: 0xff1d2a, side: THREE.DoubleSide, vertexColors: true })
+  const lamp = new THREE.MeshBasicMaterial({ color: runningLight, side: THREE.DoubleSide, vertexColors: true })
   const materials = {
     paint: shareFinish(finishPaint(color, finish, detailed)),
     trim,
@@ -1856,6 +1857,10 @@ export function createCar(
   car.userData.motion = motion
   const spill = makeSpill(car.userData.shadow, tail, nozzle, motion)
   car.add(spill)
+  let lamps
+  car.userData.batchLamps = () => {
+    lamps ??= raceLamps(cabin, rearWing, materials)
+  }
   car.userData.setColor = hex => {
     materials.paint.color.set(hex)
     if (finish === 'pearl') materials.paint.color.lerp(new THREE.Color(0xdedcff), 0.095)
@@ -1867,7 +1872,8 @@ export function createCar(
         wheel.rotation.x -= (speed * dt) / wheel.position.y
         if (wheel.position.z < 0) wheel.rotation.y = -steer * 0.23
       }
-    lamp.color.setHex(braking ? 0xff8269 : 0xff1d2a)
+    if (lamps) lamps(braking)
+    else lamp.color.setHex(braking ? brakeLight : runningLight)
     brakeGlow.material.opacity = braking ? 0.83 : 0.24
     const phase = (motion.phase += dt * 39)
     if (hover) cabin.position.y = lift + 0.034 * Math.sin(phase * 0.095)

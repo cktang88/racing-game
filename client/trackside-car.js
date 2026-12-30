@@ -10,6 +10,7 @@ export function tracksideCar(compact, close = null) {
   let active = compact,
     screen
   const base = compact.userData
+  base.batchLamps()
   car.add(compact)
   data.rideHeight = base.rideHeight
   data.chassis = base.chassis
@@ -22,6 +23,7 @@ export function tracksideCar(compact, close = null) {
   link()
   data.equip = model => {
     close = model
+    close.userData.batchLamps()
     screen = wheelSight(car, model.userData)
     data.polished.push(...model.userData.polished)
   }
