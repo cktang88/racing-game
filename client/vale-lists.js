@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { frame, randomSource } from './lido-batch.js'
+import { rails, hoofMarks } from './vale-tilt.js'
 
 const { sin, cos, abs, min, exp } = Math
 
@@ -80,8 +81,8 @@ export function* listsSteps(group, b, track, software, soil) {
     far.push([toe(-19.5), grass(-11), grass(-4.64), grass(0, 0, row[0])])
   }
   b.sheet(lanes, 0xffe1b0, 'tilt')
-  b.sheet(near, 0xada866, 'grass')
-  b.sheet(far, 0xb3ae6c, 'grass')
+  b.sheet(near, 0xcbe38c, 'grass')
+  b.sheet(far, 0xd8de8c, 'grass')
   // Both runouts descend all the way into the existing land. Share the
   // perimeter vertices so even the low-resolution grid has no open edges.
   for (const i of [0, rows]) {
@@ -93,6 +94,8 @@ export function* listsSteps(group, b, track, software, soil) {
       pz += sign * 8 * cos(yaw)
       return [px, min(py - 0.6, soil(px, pz) - 0.39), pz, px / 6.7, pz / 6.7, 0.64]
     })
-    b.sheet(i ? [crest, foot] : [foot, crest], 0xaaa766, 'grass')
+    b.sheet(i ? [crest, foot] : [foot, crest], 0xb9d576, 'grass')
   }
+  yield* rails(b, f, yaw, software)
+  yield* hoofMarks(b, f, software)
 }

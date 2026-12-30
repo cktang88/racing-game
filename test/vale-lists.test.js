@@ -8,10 +8,35 @@ import { tiltFrame, tiltStation, tiltSide, listsSteps } from '../client/vale-lis
 import { valeGround } from '../client/vale.js'
 import { finishBuild } from '../client/build-steps.js'
 import { villageBatch } from '../client/hamlet.js'
+import { rails } from '../client/vale-tilt.js'
+import { frame } from '../client/lido-batch.js'
 
 const track = TRACKS.vale
 const tilt = tiltFrame(track)
 const world = new T.Matrix4().makeRotationY(tilt.yaw).setPosition(tilt.x, tilt.y, tilt.z)
+
+test('the tilt has no head-height cross rails, hidden end gates or obstructions to the near lane', t => {
+  t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
+  const group = new T.Group()
+  const batch = villageBatch(group, false)
+  finishBuild(rails(batch, frame([tilt.x, tilt.y, tilt.z], -tilt.yaw), tilt.yaw, false))
+  batch.finish(track)
+  const local = world.clone().invert()
+  const point = new T.Vector3()
+  const center = new T.Box3()
+  for (const mesh of group.children) {
+    if (!mesh.name.startsWith('Costa · trim')) continue
+    const positions = mesh.geometry.attributes.position
+    for (let i = 0; i < positions.count; i++) {
+      const p = point.fromBufferAttribute(positions, i).applyMatrix4(local)
+      if (Math.abs(p.x) < 0.32) center.expandByPoint(p)
+      else assert.ok(Math.abs(p.x) > 3.85)
+      if (p.x > 1) assert.ok(p.y < 0.56)
+    }
+  }
+  assert.ok(center.min.z <= -33 && center.max.z >= 33)
+  assert.ok(center.max.y < 1.04)
+})
 
 for (const software of [true, false]) {
   test('Bellfort footings join the earth and stay level under both riders, software=' + software, t => {
