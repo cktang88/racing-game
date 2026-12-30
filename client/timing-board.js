@@ -47,6 +47,10 @@ export function crossingNumber(ticks, car, length, laps) {
   return car.oneLap && crossing ? laps : crossing
 }
 
+export function lapLegend(n, laps) {
+  return n === laps ? 'FINISH' : n === laps - 1 ? 'FINAL LAP' : 'LAP ' + String(n + 1).padStart(2, '0')
+}
+
 export function timingBoard(owner, panel, letters, cool, laps) {
   const glyphs = { ...lettering, I: letters[6], L: letters[5], 0: letters[4] }
   const white = new T.Color(0xf8ffff).multiplyScalar(1.84)
@@ -59,7 +63,7 @@ export function timingBoard(owner, panel, letters, cool, laps) {
     const start = panel.count
     const flag = n === laps,
       last = n === laps - 1
-    const message = flag ? 'FINISH' : last ? 'FINAL LAP' : 'LAP ' + String(n + 1).padStart(2, '0')
+    const message = lapLegend(n, laps)
     const line = []
     let advance = 0,
       tint = last ? gold : white
@@ -104,7 +108,10 @@ export function timingBoard(owner, panel, letters, cool, laps) {
     }
     pages.push([start, panel.count - start, message])
   }
-  const display = panel.assemble(owner, 'Lap indicator', true)
+  return pageSelector(panel.assemble(owner, 'Lap indicator', true), pages)
+}
+
+export function pageSelector(display, pages) {
   display.visible = false
   return crossing => {
     display.visible = crossing > 0

@@ -186,9 +186,15 @@ export function* gantrySteps(scene, track, mark) {
   root.updateMatrix()
   mark?.(root.matrix, 7.16, 0.97, 5.17, 1.19)
   mark?.(root.matrix, 10, 1.39, 6.5, 1.31)
+  const laps = lapsFor(track)
+  const { red, cool } = raceColours(track.id)
+  const gate = yield* circuitGate(root, laps, red, cool)
+  return signals(root, track, laps, gate, cool)
+}
+
+function* circuitGate(root, laps, red, cool) {
   const frame = fabrication(),
     lights = fabrication()
-  const { red, cool } = raceColours(track.id)
   // Tall swept uprights and a cantilevered truss. All low work is outside
   // the race surface. Leave sky visible through the span and its end plates.
   for (const side of [-1, 1]) {
@@ -439,7 +445,6 @@ export function* gantrySteps(scene, track, mark) {
       hdr(cool, 2.8)
     )
   }
-  const laps = lapsFor(track)
   yield
   const clock = timingBoard(root, fabrication(), letters, cool, laps)
   yield
@@ -495,6 +500,12 @@ export function* gantrySteps(scene, track, mark) {
   }
   yield
   const bridge = [frame.assemble(root, 'Timing bridge', false), lights.assemble(root, 'Marquee', true)]
+  return { bridge, permanent, clock, lamps }
+}
+
+// Both the electric gantries and the ceremonial gates follow the same
+// local driver, including a seek during a replay or a single-lap race.
+function signals(root, track, laps, { bridge, permanent, clock, lamps }, cool) {
   const off = hdr(0x211e2a, 1),
     on = hdr(0xff230b, 4),
     go = hdr(0x28ff99, 3.5),
