@@ -161,7 +161,11 @@ test('approach changes only panel indices and keeps every decal, lamp and door v
 
 test('each race car submits one lamp mesh with independent brakes and fixed headlight and pod colors', () => {
   const lens = o => o.material?.isMeshBasicMaterial && !o.material.transparent
-  for (const [id, chassis, detailed] of [['flow', 'hover', false], ['estate', 'trike', true]]) {
+  for (const [id, chassis, detailed] of [
+    ['flow', 'hover', false],
+    ['estate', 'trike', true],
+    ['pack', 'lift', true]
+  ]) {
     const model = build(id, detailed, chassis)
     const { cabin } = model.userData
     const [mount] = cabin.children
@@ -173,15 +177,29 @@ test('each race car submits one lamp mesh with independent brakes and fixed head
     const wingPoints = wing.geometry.attributes.position.clone().applyMatrix4(mount.matrix)
     const tail = rear.geometry.attributes.position.count
     const firstFixed = tail + wingPoints.count
+    let rallyPoints
+    if (chassis === 'lift') {
+      const frame = cabin.getObjectByName('Rally pack')
+      const spots = frame.children.find(lens)
+      frame.updateMatrix()
+      rallyPoints = spots.geometry.attributes.position.clone().applyMatrix4(frame.matrix)
+      fixed.push(spots)
+    }
     const indices = [rear, wing, ...fixed].reduce((n, o) => n + o.geometry.index.count, 0)
     const car = tracksideCar(detailed ? build(id, false, chassis) : model, detailed ? model : null)
     car.userData.project(24, detailed, detailed)
     const dim = rear.geometry
-    assert.equal(cabin.children.filter(lens).length, 1)
+    const remaining = []
+    cabin.traverse(o => { if (lens(o)) remaining.push(o) })
+    assert.deepEqual(remaining.map(o => o.id), [rear.id])
     assert.equal(wing.parent, null)
     assert.equal(dim.index.count, indices)
     const { position, color } = dim.attributes
     assert.deepEqual(position.array.subarray(3 * tail, 3 * firstFixed), wingPoints.array)
+    if (rallyPoints) {
+      assert.deepEqual(position.array.slice(-3 * rallyPoints.count), rallyPoints.array)
+      assert.ok(color.getX(position.count - 1) > 1, 'rally lenses retain HDR white')
+    }
     const other = tracksideCar(build(id, false, chassis), detailed ? build(id, true, chassis) : null)
     other.userData.project(24, detailed, detailed)
     car.userData.update(0, 45, 0, false, true)

@@ -1859,7 +1859,7 @@ export function createCar(
   car.add(spill)
   let lamps
   car.userData.batchLamps = () => {
-    lamps ??= raceLamps(cabin, rearWing, materials)
+    lamps ??= raceLamps(cabin, rearWing, materials, struts?.frame)
   }
   car.userData.setColor = hex => {
     materials.paint.color.set(hex)
