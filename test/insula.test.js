@@ -16,8 +16,8 @@ function build(draw) {
   return group.children[0]
 }
 
-function wall(plot, end, grade = 0) {
-  const mesh = build(b => shopWall(b, f, 5, plot, () => grade, end))
+function wall(plot, end, grade = 0, w = 5) {
+  const mesh = build(b => shopWall(b, f, w, plot, () => grade, end))
   const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -1))
   return (x, y) => {
     ray.ray.origin.set(x, y, 2)
@@ -33,6 +33,21 @@ test('A block varies the trades and keeps a recessed, weather-tight entrance on 
     for (let x = -4.96; x < 5; x += 0.11)
       for (let y = 0.32; y < 3.71; y += 0.19) assert.ok(Number.isFinite(front(x, y)), plot.trade)
   }
+})
+
+test('Street shutters fold inside the jambs and clear the full width of the central landing', () => {
+  for (const plot of street)
+    for (const w of [5.8, 8.8]) {
+      const front = wall(plot, 0, 0, w)
+      const bays = plot.trade === 'merchant' ? 5 : 3
+      const r = (0.68 * w) / bays
+      for (const side of [-1, 1]) {
+        const panel = front(side * (r - 0.05), 1)
+        assert.ok(panel > -0.8 && panel < 0, plot.trade)
+        for (const y of [0.37, 1.05, 1.98]) assert.ok(front(side * 0.11 * w, y) < -0.9, plot.trade)
+      }
+      if (plot.trade === 'granary' || plot.trade === 'house') assert.ok(front(0, 2.86) < -0.9)
+    }
 })
 
 test('Only a low approach gets a side gate, with headroom under the crown of its arch', () => {

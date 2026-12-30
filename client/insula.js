@@ -69,6 +69,7 @@ export function recess(b, p, a, c, sill, head, depth, color, finish, shade, rise
 export function shopWall(b, p, w, plot, soil, end = 0) {
   const { trade, shop, wood, finish } = plot
   const style = randomSource(plot.seed + (end + 1) * 31903)
+  const opening = randomSource(plot.seed)
   const gate = trade === 'granary'
   // The far side of a hillside lot may be several metres above grade.
   // A loading door can meet a cart bed, a foot entrance only a low step.
@@ -128,25 +129,41 @@ export function shopWall(b, p, w, plot, soil, end = 0) {
     if (vault) arch(b, p, x, r, head, rise, top, depth, shop, finish)
     else panel(a, c, head, top)
     recess(b, p, a, c, sill, head, depth, shop, finish, 0x50372a, rise)
-    if (!vent && (end || (!center && style() < 0.46))) {
-      // Double leaves folded to different depths leave a strip of shade.
-      for (const sign of [-1, 1]) {
-        const edge = x + sign * r
-        const u = edge - sign * r * (0.36 + style() * 0.62)
-        const point = (y, z) => [p(edge, y, z), p(u, y, z + 0.42)]
-        for (const y of [sill, 0.5, head - 0.36]) {
-          const door = y === sill
-          const z = door ? -0.16 : -0.12
-          b.face(
-            [...point(y, z), ...point(door ? head : y + 0.13, z).reverse()],
-            door ? wood : 0x44261b,
-            'trim',
-            null,
-            0.52,
-            1,
-            MID
-          )
-        }
+    if (vent) continue
+    const rails = end ? [0.5, head - 0.36] : [sill + 0.71 * (head - sill)]
+    function leaf(u, z0, v, z1, light) {
+      const span = (y, offset) => [p(u, y, z0 + offset), p(v, y, z1 + offset)]
+      b.face([...span(sill, 0), ...span(head, 0).reverse()], wood, 'trim', null, 0.58 * light, light, MID)
+      for (const y of rails)
+        b.face([...span(y, 0.04), ...span(y + 0.13, 0.04).reverse()], 0x44261b, 'trim', null, 0.52, 1, MID)
+    }
+    // The side gate swings out. Along the street, pairs of tall boards
+    // fold into the reveal, leaving the centre landing and arch top open.
+    if (vault && !end)
+      b.face(
+        [p(a, head, -0.07), p(c, head, -0.07), p(c, head + 0.16, -0.07), p(a, head + 0.16, -0.07)],
+        0x704029,
+        'trim',
+        null,
+        0.58,
+        1,
+        MID
+      )
+    const ajar = end || (!center && style() < 0.46)
+    for (const sign of [-1, 1]) {
+      const edge = x + sign * r
+      const reach = ajar
+        ? r * (0.36 + style() * 0.62)
+        : center
+          ? (r - 0.115 * w) * (0.62 + opening() * 0.38)
+          : r * (0.21 + opening() * 0.59)
+      const tip = edge - sign * reach
+      if (end) leaf(edge, -0.16, tip, 0.26, 1)
+      else {
+        const hinge = (edge + tip) / 2
+        const fold = -0.11 - Math.min(0.65, 0.5 * Math.sqrt(r * r - reach * reach))
+        leaf(edge, -0.11, hinge, fold, 0.79)
+        leaf(hinge, fold, tip, -0.11, 1.23)
       }
     }
   }
