@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { frame, randomSource } from './lido-batch.js'
+import { frame, MID, randomSource } from './lido-batch.js'
 import { rails, hoofMarks } from './vale-tilt.js'
 import { tribune } from './vale-tribune.js'
 import { campSteps } from './vale-camp.js'
@@ -46,6 +46,41 @@ function footing(group, b, software) {
   return (road?.map?.repeat.x ?? 1) * 3.4
 }
 
+// Low clumps of trampled oat grass interrupt the seam between soil and
+// meadow. The foot of every blade lies on the flat strip inside the rope.
+function* margins(b, f, software) {
+  const rand = randomSource(1043701)
+  const stems = software ? 4 : 7
+  for (const side of [-1, 1]) {
+    let patch = 0
+    for (let z = -34.59; z < 34.6; z += 0.11 + rand() * 0.28) {
+      if (patch++ % 21 === 0) yield
+      const x = side * (3.72 + 0.28 * sin(z * 0.93) + (rand() - 0.5) * 0.68)
+      const height = (0.061 + 0.107 * rand()) * (1 + 0.37 * cos(z * 0.77))
+      for (let i = 0; i < stems; i++) {
+        const base = x + 0.17 * (rand() - 0.5)
+        const v = z + 0.44 * (rand() - 0.5)
+        const w = 0.007 + 0.015 * rand()
+        const pale = rand()
+        const color = pale > 0.89 ? 0xffdc89 : pale > 0.39 ? 0xc2bf63 : 0x999048
+        b.face(
+          [
+            f(base - w, -0.016, v),
+            f(base + w, -0.016, v + 0.051),
+            f(base + 0.157 * (rand() - 0.36), height * (0.61 + rand() * 0.53), v + 0.14 * (rand() - 0.62))
+          ],
+          color,
+          'trim',
+          null,
+          0.31,
+          0.92,
+          MID
+        )
+      }
+    }
+  }
+}
+
 export function* listsSteps(group, b, track, software, soil) {
   const { x, y, z, yaw } = tiltFrame(track)
   const f = frame([x, y, z], -yaw)
@@ -66,8 +101,9 @@ export function* listsSteps(group, b, track, software, soil) {
     ]) {
       const hoof = abs(u) - 1.14 + 0.12 * sin(v * 0.46 + u)
       const groove = exp(-18 * hoof * hoof) * (0.7 + 0.3 * sin(v * 3.8))
-      const rim = abs(u) > 2 ? 0.27 * sin(0.4 * v + u) + 0.12 * sin(1.05 * v + u) : 0
-      const light = (0.83 + 0.21 * rng()) * (1 - 0.27 * groove - 0.62 * exp(-32 * u * u))
+      const rim = abs(u) > 2 ? 0.27 * sin(0.4 * v + u) + 0.12 * sin(1.05 * v + u) + 0.23 * (rng() - 0.5) : 0
+      const fade = T.MathUtils.smoothstep(abs(v) + u * u * 0.16, 30, 35)
+      const light = (0.83 + 0.21 * rng()) * (1 - 0.27 * groove - 0.62 * exp(-32 * u * u)) * (1 - 0.37 * fade)
       row.push([...f(u + rim, 0, v), u / scale, v / scale, light, abs(u) > 3 ? 0xc2a365 : 0xffd8a5])
     }
     lanes.push(row)
@@ -79,8 +115,16 @@ export function* listsSteps(group, b, track, software, soil) {
       const [px, , pz] = f(u, 0, v)
       return grass(u, soil(px, pz) - y - 0.42)
     }
-    near.push([grass(0, 0, row.at(-1)), grass(4.64), toe(6.8)])
-    far.push([toe(-19.5), grass(-11), grass(-4.64), grass(0, 0, row[0])])
+    // Flare the embankment with the opening bend so the long straight
+    // shoulder dissolves into the field before the road curls away.
+    const toeX = 6.2 + 0.002 * (v + 14) ** 2 + 0.005 * Math.max(v - 8, 0) ** 2
+    near.push([grass(0, 0, row.at(-1)), grass(4.62 + 0.11 * sin(v)), toe(toeX + 0.12 * sin(v * 0.39))])
+    far.push([
+      toe(-20 - 1.61 * sin(v * 0.17)),
+      grass(-11.46 - 0.31 * sin(v * 0.56)),
+      grass(-4.64),
+      grass(0, 0, row[0])
+    ])
   }
   b.sheet(lanes, 0xffe1b0, 'tilt')
   b.sheet(near, 0xcbe38c, 'grass')
@@ -100,6 +144,7 @@ export function* listsSteps(group, b, track, software, soil) {
   }
   yield* rails(b, f, yaw, software)
   yield* hoofMarks(b, f, software)
+  yield* margins(b, f, software)
   yield* campSteps(b, f, yaw, software)
   return yield* tribune(group, b, f, yaw, software)
 }

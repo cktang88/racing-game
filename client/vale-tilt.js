@@ -1,4 +1,5 @@
 import { MID, randomSource } from './lido-batch.js'
+import { LIDO_SUN } from './daylight.js'
 
 const { sin, cos, PI, abs } = Math
 const oak = 0xac7043,
@@ -10,6 +11,38 @@ export const cobalt = 0x164ea6,
   gold = 0xffc335,
   crimson = 0xc31d2e,
   ivory = 0xffefcd
+
+// Project the narrow rails onto the level dirt. The course-wide shadow
+// bake has a cell width near a metre, too coarse to see an oak plank.
+function tiltShade(b, f, yaw) {
+  const [sx, sy, sz] = LIDO_SUN
+  const dx = (sz * sin(yaw) - sx * cos(yaw)) / sy
+  const dz = -(sz * cos(yaw) + sx * sin(yaw)) / sy
+  const end = 33.75
+  function cast(x, z, w, h, r) {
+    const strip = []
+    for (const t of [-1, -0.6, 0.6, 1]) {
+      const u = 0.994 - (Math.abs(t) === 1 ? 0 : 0.113)
+      strip.push([
+        [...f(x + r * t, 0.002, z), u, 0.25],
+        [...f(x + w + r * t, 0.002, Math.min(z + h, 34.97)), u, 0.25]
+      ])
+    }
+    b.sheet(strip, 0xffffff, 'shade')
+  }
+  for (const [height, width] of [
+    [0.86, 0.398],
+    [0.485, 0.137]
+  ]) {
+    cast(dx * height, -end + dz * height, 0, 2 * end, width)
+  }
+  for (let j = -9; j < 9; j++) {
+    const z = j * 3.75
+    cast(0, z, dx, dz, 0.147)
+    cast(4.23, z, dx * 0.53, dz * 0.53, 0.074)
+    cast(-4.38, z, dx * 1.15, dz * 1.15, 0.142)
+  }
+}
 
 // A heater shield stitched over the rail with a raised, piped edge.
 // Coordinates run down and across the face, so the arms fit either size.
@@ -55,6 +88,7 @@ export function blazon(b, f, x, y, z, w, blue) {
 
 export function* rails(b, f, yaw, software) {
   const r = randomSource(38452)
+  tiltShade(b, f, yaw)
   const plank = (x, y, z, w, h, d, color, detail = 0) =>
     b.box(f(x, y, z), w, h, d, color, -yaw, 'trim', detail, 0.61)
   const peg = (p, q, radius, paint) => b.beam(p, q, radius, radius, paint, 5, 'trim', MID)
