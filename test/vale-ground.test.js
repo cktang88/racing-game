@@ -15,7 +15,7 @@ for (const software of [false, true]) {
     assert.ok(grove.geometry.index.count > 0)
     const g = earth.geometry
     assert.ok(steps > g.parameters.heightSegments, 'give input a turn between terrain rows')
-    // Row-wise normals still include the triangles on both sides of a row.
+    // Patch edges share the triangles on both sides when accumulating normals.
     const normals = g.attributes.normal.array.slice()
     g.computeVertexNormals()
     assert.deepEqual(normals, g.attributes.normal.array)
@@ -28,11 +28,26 @@ for (const software of [false, true]) {
     const ray = new T.Raycaster(undefined, new T.Vector3(0, -1, 0))
     // Restrict intersection tests to the two triangles under the sample.
     const stride = g.parameters.widthSegments
+    // Indices are packed in patches. Check both triangles of every grid
+    // square exactly once, including partial patches on the far edges.
+    const offset = new Int32Array(stride * g.parameters.heightSegments).fill(-1)
+    const grid = g.index.array
+    assert.equal(grid.length, offset.length * 6)
+    for (let k = 0; k < grid.length; k += 6) {
+      const a = grid[k],
+        b = a + stride + 1
+      const square = a - Math.floor(a / (stride + 1))
+      assert.ok(a % (stride + 1) < stride)
+      assert.equal(offset[square], -1)
+      offset[square] = k
+      assert.ok(grid[k + 1] === b && grid[k + 2] === a + 1)
+      assert.ok(grid[k + 3] === b && grid[k + 4] === b + 1 && grid[k + 5] === a + 1)
+    }
     const step = software ? 6 : 4
     function surface({ x, y, z }) {
       const col = Math.floor((x - 144) / step) + stride / 2
       const row = Math.floor(z / step) + g.parameters.heightSegments / 2
-      g.setDrawRange((row * stride + col) * 6, 6)
+      g.setDrawRange(offset[row * stride + col], 6)
       ray.ray.origin.set(x, y + 100, z)
       return ray.intersectObject(earth)[0]?.point.y
     }

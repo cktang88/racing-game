@@ -145,8 +145,12 @@ export function* valeGround(group, track, software) {
       leaf(tilt + (k * Math.PI) / 2, x, y + size * 0.49, z, reach * 0.64, size * 0.53, tile, 1.05)
     if (omit) branches.length = start
   }
-  // Match Three's indexed face accumulation order. Once the row below
-  // is available we can finish a strip without one final full-grid pass.
+  // Emit small squares once their last row is ready. Keep the vertices
+  // shared and accumulate normals in the same order as Three's index walk.
+  const patch = 4
+  const ends = []
+  let firstRow = 0,
+    nextIndex = 0
   const aPoint = new T.Vector3(),
     bPoint = new T.Vector3(),
     cross = new T.Vector3()
@@ -296,13 +300,20 @@ export function* valeGround(group, track, software) {
       if (i % 8 === 7 && sprays.length && rows.at(-1) !== sprays.length * 6) rows.push(sprays.length * 6)
     }
     if (rows.at(-1) !== sprays.length * 6 && sprays.length) rows.push(sprays.length * 6)
-    if (j > 0) {
-      for (let col = 0; col < nx - 1; col++) {
-        const a = (j - 1) * nx + col,
-          k = ((j - 1) * (nx - 1) + col) * 6
-        face(k, a, a + nx, a + 1)
-        face(k + 3, a + nx, a + nx + 1, a + 1)
+    if (j - firstRow === patch || j === nz - 1) {
+      for (let left = 0; left < nx - 1; left += patch) {
+        const right = min(left + patch, nx - 1)
+        for (let row = firstRow; row < j; row++) {
+          for (let col = left; col < right; col++) {
+            const a = row * nx + col
+            face(nextIndex, a, a + nx, a + 1)
+            face(nextIndex + 3, a + nx, a + nx + 1, a + 1)
+            nextIndex += 6
+          }
+        }
+        ends.push(nextIndex)
       }
+      firstRow = j
     }
     yield
   }
@@ -412,16 +423,8 @@ export function* valeGround(group, track, software) {
   grove.name = 'Bellfort · oak groves'
   grove.renderOrder = 4
   group.add(grove)
-  // Compact contiguous rows using the road's index buffer path. Keep
-  // normals shared across tiles and preserve a single draw for each layer.
+  // Keep one draw per layer and cull whole patches through the road's index buffer.
   const visibility = roadVisibility()
-  const ends = []
-  // Finish at each edge, including the last partial cell. Otherwise its
-  // bounding box spans the entire row and can never be rejected.
-  for (let j = 0; j < nz - 1; j++) {
-    const first = j * (nx - 1)
-    for (let i = 0; i < nx - 1; i += 12) ends.push(6 * (first + min(i + 12, nx - 1)))
-  }
   yield* visibility.registerSteps(earth, ends)
   yield* visibility.registerSteps(grove, rows)
   // At the edge of the valley the grid coarsens. All street frontages
