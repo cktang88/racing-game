@@ -1,3 +1,4 @@
+import { raceDisplay } from './race-display.js'
 import { gridWarmer } from './warm-grid.js'
 import { advanceBuild, finishBuild } from './build-steps.js'
 import { buildProgress } from './load-progress.js'
@@ -79,7 +80,7 @@ function animateChassis(model, c, p, dt) {
   model.userData.updateLinkage?.()
 }
 
-export function createWorld(canvas, gpu, incremental = false, encounters) {
+export function createWorld(canvas, gpu, incremental = false, encounters, display = raceDisplay()) {
   let track = trackFor('lido')
   const sample = (s, x, route) => track.sample(s, x, route)
   const signedGap = d => track.gap(d)
@@ -145,7 +146,8 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
   }
   const game = new T.Group()
   scene.add(game)
-  const handheld = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600
+  const { size, instruments } = display
+  const { handheld } = size
   const particles = tireEffects(scene, software || handheld)
   const projectSun = carSun(scene, sun, skyLight)
   let parked
@@ -176,11 +178,10 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
   let bufferWidth, bufferHeight, bufferRatio
   function resize() {
     invalid = true
-    const w = innerWidth,
-      h = innerHeight
+    const { width: w, height: h } = size
     camera.aspect = w / h
     const sizeLimit = Math.sqrt(budget.pixels(driving) / Math.max(1, w * h))
-    const ideal = Math.min(devicePixelRatio, quality === 'ultra' ? 2 : 1.65, sizeLimit)
+    const ideal = Math.min(size.ratio, quality === 'ultra' ? 2 : 1.65, sizeLimit)
     // Preserve native pixel edges on very small screens and in static menus.
     const factor =
       software && !driving
@@ -195,7 +196,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
     bufferRatio = ratio
   }
   resize()
-  window.addEventListener('resize', resize)
+  display.onResize(resize)
   const focus = new T.Vector3()
   const chase = chaseCamera(camera, focus)
   let stands
@@ -309,33 +310,6 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
     parked = { model: driver.model ?? driver.power, chassis: driver.chassis }
     scene.add(showcase)
   }
-  const tagLayer = document.getElementById('tags')
-  // Read HUD bounds only when the instruments resize. Reserve the full
-  // extent of a notice through its pulse, even in short landscape views.
-  const instruments = []
-  const panels = document.querySelectorAll('.rh-gap,.rh-notice > span,.rh-count,.rh-item,.rh-threat,#pending')
-  if (panels.length) {
-    const observer = new ResizeObserver(() => {
-      instruments.length = 0
-      for (const panel of panels) {
-        const { left, top, right, bottom, width, height } = panel.getBoundingClientRect()
-        if (!width || !height || getComputedStyle(panel).visibility === 'hidden') continue
-        if (panel.classList.contains('rh-gap')) {
-          instruments.push({ x: right / 2, y: bottom / 2, w: right / 2, h: bottom / 2 })
-        } else {
-          const pad = panel.classList.contains('rh-item') ? 14 : 0
-          instruments.push({
-            x: left + width / 2,
-            y: top + height / 2,
-            w: Math.max(width, panel.offsetWidth) / 2 + pad,
-            h: Math.max(height, panel.offsetHeight) / 2 + pad
-          })
-        }
-      }
-    })
-    panels.forEach(panel => observer.observe(panel))
-    observer.observe(tagLayer)
-  }
   let uploads, compiling
   let assembling,
     details = 0,
@@ -368,7 +342,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
     hazards = yield* propSteps(game, track, race.obstacles)
     yield
     particles.reset()
-    tagLayer.replaceChildren()
+    display.grid(race.cars)
     for (const car of cars) car.userData.dispose()
     labels = []
     cars = []
@@ -409,11 +383,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
       veil.visible = false
       model.userData.veil = veil
       model.add(veil)
-      const label = document.createElement('span')
-      label.textContent = c.name
-      label.style.setProperty('--paint', c.color)
-      tagLayer.append(label)
-      labels.push(label)
+      labels.push({ visible: false })
       game.add(model)
     }
     yield
@@ -439,13 +409,14 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
     here(showcase, p, 0.03)
     showcase.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
     showcase.userData.update(dt, 0, 0, false, false)
-    aimPaddock(camera, showcase, spot, progress, innerWidth, innerHeight)
+    aimPaddock(camera, showcase, spot, progress, size.width, size.height)
     focus.set(p.x, p.y, p.z)
   }
 
   const temp = new T.Vector3()
   let onboard
   function drive(race, me, t, dt) {
+    const { width: innerWidth, height: innerHeight } = size
     if (onboard !== me.id) {
       onboard = me.id
       for (const car of cars) car.userData.resetDetail()
@@ -503,7 +474,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
       const c = race.cars[i],
         model = cars[i]
       const gap = signedGap(c.s - me.s)
-      labels[i].hidden = true
+      labels[i].visible = false
       model.visible = gap > -20 && gap < 210 && onCourse(c, me, track)
       if (!model.visible) continue
       const p = sample(c.s, c.x, c.route)
@@ -544,14 +515,14 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
           h: u * 0.96
         })
       }
-      if (!mine && gap > 1 && gap < 56 && !tagLayer.hidden) {
+      if (!mine && gap > 1 && gap < 56 && display.showNames) {
         temp.copy(model.position)
         temp.y += 2.05
         temp.project(camera)
         const x = (temp.x + 1) * innerWidth * 0.5,
           y = (1 - temp.y) * innerHeight * 0.5 - 22
         if (temp.z > 1 || y < 55 || y > innerHeight * 0.72 || x < 0 || x > innerWidth) continue
-        candidates.push({ x, y, gap, label, laps: trafficLaps(c, me, track, gap) })
+        candidates.push({ x, y, gap, label, name: c.name, laps: trafficLaps(c, me, track, gap) })
       }
     }
     if (candidates.length) {
@@ -559,22 +530,21 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
       stage.reserveSigns(camera, occupied, innerWidth, innerHeight)
     }
     candidates.sort((a, b) => a.gap - b.gap)
-    for (const { x, y, gap, label, laps } of candidates) {
-      const w = Math.min(70, 14 + label.textContent.length * 4.6) + (laps ? 23 : 0)
+    for (const { x, y, gap, label, name, laps } of candidates) {
+      const w = Math.min(70, 14 + name.length * 4.6) + (laps ? 23 : 0)
       const center = Math.max(w + 5, Math.min(innerWidth - w - 5, x))
       const middle = y + 11
       if (occupied.some(o => Math.abs(o.x - center) < o.w + w + 4 && Math.abs(o.y - middle) < o.h + 14))
         continue
       occupied.push({ x: center, y: middle, w, h: 12 })
-      if (laps) {
-        const value = (laps < 0 ? '−' : '+') + Math.abs(laps) + (Math.abs(laps) === 1 ? ' LAP' : ' LAPS')
-        if (label.dataset.gap !== value) label.dataset.gap = value
-      } else if (label.hasAttribute('data-gap')) delete label.dataset.gap
-      label.hidden = false
-      label.style.maxWidth = 2 * w + 'px'
-      label.style.transform = 'translate(' + center + 'px,' + y + 'px) translateX(-50%)'
-      label.style.opacity = Math.min(1, (56 - gap) / 14)
+      label.gap = laps ? (laps < 0 ? '−' : '+') + Math.abs(laps) + (Math.abs(laps) === 1 ? ' LAP' : ' LAPS') : ''
+      label.visible = true
+      label.width = 2 * w
+      label.x = center
+      label.y = y
+      label.opacity = Math.min(1, (56 - gap) / 14)
     }
+    display.place(labels)
     particles.render(dt, camera)
     weapons.update(dt, t, race, me, calm, cars)
   }
@@ -672,6 +642,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
       projectSun(track, null, null, true)
       game.visible = false
       studio ??= createStudio({
+        size,
         advance: incremental ? advanceBuild : undefined,
         renderer,
         gpu,

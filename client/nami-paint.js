@@ -7,7 +7,7 @@ import { signHeight, signSheet, type } from './nami-graphics.js'
 // texture wrapper. The browser can collect the atlas after unloading Nami.
 const signs = new WeakMap()
 function* sheet(w, h, draw, repeat = false) {
-  const previous = draw === signSheet && signs.get(document)?.deref()
+  const previous = draw === signSheet && signs.get(globalThis.document ?? globalThis)?.deref()
   const canvas = previous || paintCanvas()
   if (!previous) {
     canvas.width = w
@@ -18,7 +18,7 @@ function* sheet(w, h, draw, repeat = false) {
       () => (seed = (seed * 16807) % 2147483647) / 2147483647
     )
     if (steps) yield* steps
-    if (draw === signSheet && typeof WeakRef !== 'undefined') signs.set(document, new WeakRef(canvas))
+    if (draw === signSheet && typeof WeakRef !== 'undefined') signs.set(globalThis.document ?? globalThis, new WeakRef(canvas))
     yield
   }
   const map = new T.CanvasTexture(canvas)

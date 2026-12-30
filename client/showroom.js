@@ -121,7 +121,7 @@ function mirrorPass(renderer, gpu, scene, software) {
   return { target, draw }
 }
 
-export function createStudio({ advance, renderer, gpu, scene, sky, sun, software, refresh }) {
+export function createStudio({ advance, renderer, gpu, scene, sky, sun, software, refresh, size }) {
   const aim = bayCamera()
   const group = new T.Group()
   const mirror = mirrorPass(renderer, gpu, scene, software)
@@ -175,8 +175,8 @@ export function createStudio({ advance, renderer, gpu, scene, sky, sun, software
       camera,
       car,
       controls,
-      innerWidth,
-      innerHeight,
+      size.width,
+      size.height,
       dt,
       fresh || software || reduced || controls.direct
     )
