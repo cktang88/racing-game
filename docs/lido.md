@@ -65,6 +65,16 @@ The road, sky and static scenery use one sun direction. During circuit selection
 
 [District tests](../test/lido-castello.test.js) trace the vaults from across both lanes, check the market canopy height, sweep the tramway over a complete cycle and check the expanded sunlight field.
 
+## From the market to the sand
+
+| Mercato · 595 m | The beach · 779 m |
+| --- | --- |
+| [![Striped stalls, customers and palms under stretched shade sails](racing/field/lido-market.webp)](racing/field/lido-market.webp) | [![The bottom of the cove, with tyre tracks in the sand and the jump ahead](racing/field/lido-sand.webp)](racing/field/lido-sand.webp) |
+
+At 218 m, look for the first customers under the café umbrellas. Four groups of stallholders and shoppers line the market later in the lap. All eleven figures share the [spectators’ models and textures](gallery-crowd.md). The [placement check](../test/lido-people.test.js) checks their footing on the sloped paving and their clearance from counters, tables, posts and surf.
+
+As the last stalls pass, watch for the [wave at the wall](racing/field/lido-crest.webp). The cobbles give way to sand at 714 m. Follow the damp strip past the dunes, where close pairs of tyre grooves arc through the bend. At 858 m the lane climbs back onto stone. The next [breaker](course-action.md) hits by the aqueduct on the return.
+
 ## Faro over the bay
 
 The three [display aircraft](lido-refs.md#the-air-display-over-the-bay) sweep past the launch straight and climb over the limestone stacks. A second pass crosses the water off Castello. The two approaches are timed to your own car near 130 m and 1,975 m. Once committed, the team keeps flying even if you brake. Sound reaches you from the earlier position of the aircraft after travelling across the bay. The cockpit glazing, wing tips, inlets, fins and stripes of all three aircraft share one draw. One more draws the three smoke ribbons. Each sample follows an earlier exhaust position with wind, turbulence and a fade determined by time and distance. A replay can seek directly into a pass. The paddock and reduced motion mode omit it.
@@ -73,7 +83,7 @@ To check clearance I sampled all three fuselage centres every 10 ms against 377,
 
 ## Marea 7 over the Marina Cut
 
-[![A yellow and red flying boat releases water off the seawall as a car jumps at Marina Cut](racing/field/lido-marea.webp)](racing/field/lido-marea.webp)
+[![A yellow and red flying boat climbs off the bay over the stone parapet beyond Marina Cut](racing/field/lido-marea.webp)](racing/field/lido-marea.webp)
 
 At the harbour jump near 1,255 m a [flying boat](lido-refs.md#marea-7-over-the-marina-cut) climbs between the sailing fleets. Water pours from two doors and falls back into the bay as the aircraft banks over the road. Listen for the propellers crossing to the right while the spray hisses off to the left. The approach follows each driver's pace. Once the aircraft commits to the climb, it flies on even if you brake. Reduced motion and spectator cameras omit the pass.
 
