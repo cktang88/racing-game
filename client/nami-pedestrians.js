@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { bystanderSteps } from './gallery-people.js'
+import { frame, tau } from './nami-batch.js'
 
 // The +z axis points out towards the road and +x up the street. A group
 // may recur in a distant district but its geometry only lives once.
@@ -10,9 +11,11 @@ const castList = {
     [2, 'listen', 0.63, -0.07, -1.24, -1.62]
   ],
   queue: [
-    [7, 'watch', -1, 0, 0.69, 0.5],
-    [1, 'phone', 0.07, -0.18, 0.85],
-    [5, 'talk', 0.93, 0.11, -0.84, -1.1]
+    // A pair talking beside the timetable and a traveller checking a phone.
+    // Keep their sight lines off the car, even when it draws the commuter's eye.
+    [7, 'listen', -1.64, 0.22, 1.39, 1.94],
+    [1, 'phone', 1.56, 0.28, 0.84],
+    [5, 'talk', -0.38, -0.27, -0.89, -1.2]
   ],
   records: [[4, 'watch', 0, 0, 2.57]],
   friends: [
@@ -48,6 +51,26 @@ const castList = {
   ]
 }
 
+// Trace a short shadow on each level landing, including the ground behind
+// the counter. Keep the sole positions and the mirrored site transform together.
+export function streetGuests(b, name, station, side, origin, heading) {
+  b.people(name, station, side, origin, heading)
+  const f = frame(origin, heading)
+  for (const [, , x, z, turn] of castList[name]) {
+    const c = Math.cos(turn)
+    const s = Math.sin(turn)
+    const floor = (u, v) => f(side * (x + u * c + v * s), 0.006, z + v * c - u * s)
+    for (const heel of [-0.126, 0.126]) {
+      const centre = floor(heel, 0.048)
+      const edge = i => {
+        const a = (i * tau) / 6
+        return floor(heel + 0.125 * Math.cos(a), 0.048 + 0.221 * Math.sin(a))
+      }
+      for (let i = 0; i < 6; i++) b.face([edge(i), edge(i + 1), centre], 0x171622, 'flat', undefined, 5.76)
+    }
+  }
+}
+
 export function pedestrians(group, track) {
   const places = new Map()
   function place(name, station, side, origin, heading) {
@@ -69,6 +92,18 @@ export function pedestrians(group, track) {
         floor: 0
       }))
       const people = yield* bystanderSteps(seats, 'nami', material, cast, 11741 + parties.length * 691)
+      // Under the awnings a soft overhead key on cheeks and shoulders
+      // breaks up the magenta light from the racing signs. Bake it once.
+      const { color, normal, position } = people.geometry.attributes
+      for (let i = 0; i < color.count; i++) {
+        const fill = T.MathUtils.smoothstep(position.getY(i), 0.61, 1.54) * (0.56 + 0.44 * normal.getY(i))
+        color.setXYZ(
+          i,
+          color.getX(i) * (1 + 0.44 * fill),
+          color.getY(i) * (1 + 0.76 * fill),
+          color.getZ(i) * (1 + 0.11 * fill)
+        )
+      }
       people.name = 'Nami · street ' + name
       for (const site of sites) {
         matrix
@@ -77,7 +112,10 @@ export function pedestrians(group, track) {
           .setPosition(...site.origin)
         site.box = people.geometry.boundingBox.clone().applyMatrix4(matrix)
       }
-      parties.push({ people, sites })
+      people.matrixAutoUpdate = false
+      const cheer = seats.some(({ pose }) => pose === 'wave' || pose === 'clap')
+      const watch = cheer || seats.some(({ pose }) => pose === 'watch')
+      parties.push({ people, sites, watch, cheer })
       group.add(people)
     }
     places.clear()
@@ -91,7 +129,8 @@ export function pedestrians(group, track) {
     camera.updateMatrixWorld()
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(view, camera.coordinateSystem, camera.reversedDepth)
-    for (const { people, sites } of parties) {
+    for (const party of parties) {
+      const { people, sites, watch, cheer } = party
       people.visible = false
       if (people.material.map.userData.wardrobePending) continue
       let near,
@@ -104,23 +143,31 @@ export function pedestrians(group, track) {
       }
       if (!near) continue
       const { station, side, origin, heading } = near
-      people.position.set(...origin)
-      people.rotation.y = -heading
-      people.scale.x = side
+      if (party.site !== near) {
+        people.position.set(...origin)
+        people.rotation.y = -heading
+        people.scale.x = side
+        people.updateMatrix()
+        party.site = near
+      }
       people.visible = true
       const tier = distance < (small ? 9 : 19) ? 0 : distance < (small ? 18 : 36) ? 1 : 2
       people.geometry.setDrawRange(...people.geometry.userData.ranges[tier])
       // Only the local racer draws a look or a wave. The conversational
       // poses keep facing their companions. Leave all joints still in calm mode.
+      const pose = people.morphTargetInfluences
+      const beat = driver ? t : 0
+      const idle = 2.55 * beat + station + 0.94 * Math.sin(1.31 * beat + station)
+      pose[0] = 0.81 * Math.sin(idle)
+      pose[1] = 0.81 * Math.cos(idle)
+      if (!watch) continue
       const d = driver ? track.gap(station - driver.s) : Infinity
       const lead = 1 - T.MathUtils.smoothstep(Math.abs(d - 5), 14, 39)
       const yaw = lead * T.MathUtils.clamp(Math.atan2(d, 12) - 0.49, -0.64, 0.64)
-      const beat = driver ? t : 0
-      const pose = people.morphTargetInfluences
-      pose[0] = 0.81 * Math.sin(2.55 * beat + station)
-      pose[1] = 0.81 * Math.cos(2.55 * beat + station)
-      pose[2] = lead * Math.sin(8.29 * beat + station)
-      pose[3] = lead * Math.cos(8.29 * beat + station)
+      if (cheer) {
+        pose[2] = lead * Math.sin(8.29 * beat + station)
+        pose[3] = lead * Math.cos(8.29 * beat + station)
+      }
       pose[4] = Math.sin(yaw)
       pose[5] = Math.cos(yaw) - 1
     }

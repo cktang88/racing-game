@@ -58,6 +58,27 @@ test('the warm street waits for its shared wardrobe and only reacts to the local
   assert.equal(crowd.visible, false)
 })
 
+test('the conversation continues while the commuter follows the driver and pauses in calm mode', () => {
+  const { group, look } = streets()
+  const queue = group.getObjectByName('Nami · street queue')
+  const commuter = group.getObjectByName('Nami · street commuter')
+  look(2725, -1)
+  const stop = queue.matrixWorld.clone()
+  const pose = queue.morphTargetInfluences.slice()
+  assert.ok(Math.abs(commuter.morphTargetInfluences[4]) > 0.1)
+  look(2725, -1, true, 7.5)
+  assert.notDeepEqual(queue.morphTargetInfluences, pose)
+  assert.deepEqual(queue.morphTargetInfluences.slice(2), [0, 0, 0, 0])
+  look(2725, -1, false)
+  assert.equal(Math.abs(commuter.morphTargetInfluences[4]), 0)
+  const still = queue.morphTargetInfluences.slice()
+  look(1219, 1, true, 17)
+  assert.ok(queue.visible && !queue.matrixWorld.equals(stop))
+  look(2725, -1, false, 18)
+  assert.ok(queue.visible && queue.matrixWorld.equals(stop))
+  assert.deepEqual(queue.morphTargetInfluences, still)
+})
+
 test('restaurant staff, diners and ferry passengers have solid landings under their shoes', () => {
   const { group, look } = streets()
   const surfaces = group.children.filter(o => o.name.endsWith(' steel') || o.name === 'Nami · quay')
@@ -65,7 +86,10 @@ test('restaurant staff, diners and ferry passengers have solid landings under th
   const foot = new T.Vector3()
   for (const [s, side, name] of [
     [796, -1, 'conversation'],
+    [920, -1, 'queue'],
     [1024, -1, 'waiting'],
+    [1059, -1, 'drinks'],
+    [1088, 1, 'terrace'],
     [1104, 1, 'host'],
     [1114, 1, 'supper'],
     [1141, 1, 'vendor'],

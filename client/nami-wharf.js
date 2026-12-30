@@ -1,3 +1,4 @@
+import { streetGuests } from './nami-pedestrians.js'
 import { frame } from './nami-batch.js'
 import { signUV } from './nami-graphics.js'
 
@@ -59,7 +60,8 @@ function post(b, track, row, side, i, working) {
   const p = row.walk[4],
     h = track.sample(row.s).heading + (side * Math.PI) / 2
   const f = frame(p, h)
-  b.beam(f(0, -0.065, 0), f(0, 1.066, 0), 0.102, steel, 'steel', 0.095, 1, false)
+  // The larger lamp housing already reaches through the deck.
+  if (i % 4 !== 1) b.beam(f(0, -0.065, 0), f(0, 1.066, 0), 0.102, steel, 'steel', 0.095, 1, false)
   if (i % 4 === 1) {
     const lamp = working ? amber : ice
     b.box(f(0, 0.66, 0), 0.24, 1.36, 0.24, steel, h)
@@ -181,7 +183,7 @@ export function ferryLanding(b, track) {
   box(-1.89, y + 1.47, -1.41, 0.19, 3.03, 0.19, steel)
   box(-1.89, y + 2.7, -1.35, 1.28, 1.33, 0.25, tar)
   b.panel(f(-1.89, y + 2.7, -1.21), 1.18, 1.18, h, 'paper', signUV('pier'))
-  b.people('conversation', 2843, 1, f(-2.58, low, -4.27), h)
+  streetGuests(b, 'conversation', 2843, 1, f(-2.58, low, -4.27), h)
 }
 
 // A sheltered stop opposite Pier One. There is room to walk between
@@ -192,8 +194,34 @@ export function pierStop(b, track) {
   const h = p.heading - Math.PI / 2
   const f = frame([p.x, p.y - 0.31, p.z], h)
   const box = (x, y, z, w, a, d, c) => b.box(f(x, y, z), w, a, d, c, h)
-  box(0, -0.28, 0, 10.8, 0.56, 3.78, rail)
-  box(0, 0.036, 1.32, 10.71, 0.068, 0.21, sand)
+  // Wet flags from the same concrete as the path. The shaded rear row
+  // sits under the bench and a warm pool falls below the departures board.
+  box(0, -0.285, 0, 10.8, 0.55, 3.78, steel)
+  for (let i = 0; i < 9; i++) {
+    const left = -5.4 + i * 1.2
+    const right = left + 1.19
+    for (let j = 0; j < 3; j++) {
+      const back = -1.89 + j * 1.26
+      const front = back + 1.25
+      b.face(
+        [f(left, 0, front), f(right, 0, front), f(right, 0, back), f(left, 0, back)],
+        i < 5 ? 0x9bafbf : 0xc2b5a3,
+        'quay',
+        [left / 24, front / 24, right / 24, back / 24],
+        j === 0 ? 1.71 : 0.73,
+        [0.31, 0.89, 0.94][j]
+      )
+    }
+    b.face(
+      [
+        f(left, 0.012, 1.42),
+        f(right - 0.02, 0.012, 1.42),
+        f(right - 0.02, 0.012, 1.21),
+        f(left, 0.012, 1.21)
+      ],
+      sand
+    )
+  }
   for (const x of [-4.51, 0, 4.51]) {
     box(x, 1.61, -1.09, 0.16, 3.24, 0.16, steel)
     b.beam(f(x, 2.1, -1.09), f(x, 3.18, 0.68), 0.135, steel)
@@ -212,6 +240,23 @@ export function pierStop(b, track) {
     box(x, 0.49, -0.57, 0.76, 0.082, 0.63, clay)
     box(x, 0.77, -0.89, 0.76, 0.64, 0.072, clay)
   }
-  b.people('queue', 2727, -1, f(2.15, 0, 0.38), h)
-  b.people('commuter', 2721, -1, f(-3.77, 0, 0.52), h)
+  // A ribbed roller case next to the bench, a smaller one tucked under
+  // the service board. Keep the walking strip in front of them open.
+  function suitcase(x, z, angle, height, color) {
+    const yaw = h + angle
+    const at = frame(f(x, 0, z), yaw)
+    b.box(at(0, 0.038, 0), 0.41, 0.076, 0.24, tar, yaw)
+    b.box(at(0, 0.068 + height / 2, 0), 0.49, height, 0.32, color, yaw)
+    for (const k of [-1, 1]) {
+      const u = k * 0.117
+      b.cable(at(u, 0.056 + height, -0.11), at(u, 0.96, -0.11), 0.022, rail)
+      b.cable(at(u, 0.13, 0.16), at(u, height, 0.16), 0.033, steel)
+    }
+    b.box(at(0, 0.97, -0.11), 0.28, 0.048, 0.053, tar, yaw)
+    b.box(at(0.08, height + 0.023, 0.17), 0.135, 0.078, 0.014, sand, yaw)
+  }
+  suitcase(-3.04, 0.31, -0.37, 0.63, 0xba512f)
+  suitcase(1.57, -0.42, 0.15, 0.48, 0x338389)
+  streetGuests(b, 'queue', 2727, -1, f(2.15, 0, 0.38), h)
+  streetGuests(b, 'commuter', 2721, -1, f(-3.77, 0, 0.52), h)
 }
