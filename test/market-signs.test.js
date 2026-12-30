@@ -150,3 +150,37 @@ for (const [id, runs] of Object.entries(sweeps)) {
     }
   })
 }
+
+test('Lido keeps a clear line through Marina Cut, the yacht bend and Bella Riva', () => {
+  const track = TRACKS.lido
+  const boards = survey(track)
+  // The yachts line one long right with two peaks. Two braking numbers
+  // also stand between them, so six arrows are enough for the whole turn.
+  for (const [start, end, limit, peaks, approaches] of [
+    [1178, 1198, 2, [1194], [1148, 1160, 1172]],
+    [2244, 2357, 6, [2262.5, 2345.5], [2212, 2240, 2254, 2264, 2278, 2300, 2315, 2334]],
+    [2389, 2435, 4, [2413.5], [2357, 2380, 2394, 2401]]
+  ]) {
+    const row = boards.filter(b => b.station >= start && b.station <= end)
+    assert.ok(row.length <= limit, 'crowded at ' + start)
+    assert.ok(row[0].station <= start + 1 && row.at(-1).station >= end - 1, 'entry and exit at ' + start)
+    for (const apex of peaks) {
+      const turn = Math.sign(track.bend(apex))
+      assert.ok(row.some(b => b.turn === turn && Math.abs(b.station - apex) < 4), 'apex at ' + apex)
+    }
+    for (const aspect of [16 / 9, 390 / 844]) {
+      const camera = new T.PerspectiveCamera(55, aspect, 0.12, 720)
+      const rig = chaseCamera(camera, new T.Vector3())
+      for (const x of [-4, 0, 4]) for (const s of approaches) {
+        rig.reset()
+        rig.aim(track, { s, x, v: 40, steer: 0 }, 1 / 60, 6, 360, false, 'chase')
+        const visible = row.some(b => {
+          if (b.station <= s || b.station > s + 60) return false
+          const p = new T.Vector3(0, b.y, b.z).applyMatrix4(b.matrix).project(camera)
+          return Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1
+        })
+        assert.ok(visible, 'missing turn cue within 60 m at ' + s)
+      }
+    }
+  }
+})

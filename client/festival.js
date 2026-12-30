@@ -832,7 +832,7 @@ function highwayCabinet() {
 // Bellfort's first apex and the turn back past the quayside stalls.
 const openBends = {
   nami: [[1020, 1225]],
-  lido: [[615, 740], [845, 945], [1250, 1300]],
+  lido: [[615, 740], [845, 945], [1170, 1200], [1250, 1300], [2240, 2360]],
   vale: [[235, 265], [340, 650], [3190, 3295], [3420, 3470], [3480, 3535], [3690, 3740]]
 }
 
@@ -910,7 +910,11 @@ export function* chevronSteps(scene, track, mark) {
       if (
         zones.some(z => {
           const d = z.s - station
-          return z.side === side && (Math.abs(d - 60) < 4.8 || Math.abs(d - 30) < 5.4)
+          if (z.side !== side) return false
+          // At the marina, leave the approach to the 60 m board clear
+          // and keep the arrow just beyond it.
+          if (track.id === 'lido' && d > 60 && d < 71) return true
+          return Math.abs(d - 60) < 4.8 || Math.abs(d - 30) < 5.4
         })
       )
         continue
@@ -918,6 +922,8 @@ export function* chevronSteps(scene, track, mark) {
       boards.push({ station, setting: roadSetting(track, station) })
     }
     for (const { station, setting } of spacedTurns(track, side, boards)) {
+      // Keep the Bella Riva apex and exit, opening the view between them.
+      if (track.id === 'lido' && station > 2420 && station < 2430) continue
       const p = track.sample(station, -side * 10.31)
       const m = new T.Matrix4().makeRotationY(-p.heading + side * 0.87)
       m.setPosition(p.x, p.y + 1.64, p.z)
