@@ -3,7 +3,13 @@ import { test } from 'node:test'
 import { ITEMS } from '../shared/items.js'
 import { TUNE } from '../shared/tuning.js'
 import { trackFor } from '../shared/track.js'
-import { instructions, itemCue, opportunity, powerCue, seconds } from '../client/race-cues.js'
+import { instructions, itemCue, opportunity, powerCue, seconds, stripReadout } from '../client/race-cues.js'
+
+test('the live strip readout and the exit notice use the same speed and free time', () => {
+  assert.equal(stripReadout(0.01, 0.003), '')
+  assert.equal(stripReadout(TUNE.padKick / 2, TUNE.pad / 2), '+20 km/h · 1.5 s')
+  assert.equal(stripReadout(11.111, 3), '+40 km/h · 3.0 s')
+})
 
 test('each pickup has a hold hint and a distinct activation cue', () => {
   for (const [item, { name }] of Object.entries(ITEMS)) {

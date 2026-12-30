@@ -12,7 +12,7 @@ import { dial, revCounter } from './instruments.js'
 import { ink } from './power-ink.js'
 import { rearHUD } from './rear-hud.js'
 import './hud.css'
-import { ignition, instructions, itemCue, opportunity, powerCue, seconds, shiftCue } from './race-cues.js'
+import { ignition, instructions, itemCue, opportunity, powerCue, seconds, shiftCue, stripReadout } from './race-cues.js'
 const pad = n => String(n).padStart(2, '0')
 
 export function startSignal(ticks) {
@@ -355,7 +355,12 @@ export function createHUD(root, sound, activate) {
       ui.free.hidden = !free
       hud.classList.toggle('rh-free', free)
     }
-    if (free) set(ui.free, 'Free boost ' + seconds(me.turbo))
+    const charge = me.onPad && me.padCharge
+    ui.free.classList.toggle('rh-strip', !!charge)
+    if (charge) {
+      set(ui.free, stripReadout(charge * TUNE.padKick, charge * TUNE.pad) || 'Boost strip')
+      ui.free.style.setProperty('--charge', charge)
+    } else if (free) set(ui.free, 'Free boost ' + seconds(me.turbo))
     const low = !free && !me.boosting && me.boost < ignition
     const ready = ticks > 0 && me.finish == null && !free && !me.boosting && !me.hit && !me.braking && me.boost >= ignition
     if (ui.boostReady.hidden === ready) {

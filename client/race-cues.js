@@ -109,6 +109,12 @@ export function shiftCue(race, me, track, key) {
 
 export const ignition = TUNE.ignite
 export const seconds = value => (Math.ceil(value * 10 - 1e-7) / 10).toFixed(1) + ' s'
+
+// Show the strip's own reward even while an earlier Turbo is still running.
+export function stripReadout(gain, burst) {
+  const speed = Math.round(gain * 3.6)
+  return speed ? `+${speed} km/h · ${Math.max(0.1, burst).toFixed(1)} s` : ''
+}
 const reward = (value, fallback) => {
   if (value == null) return fallback
   if (value <= 0) return 'Tank full'

@@ -55,6 +55,7 @@ import { raceLink } from './race-link.js'
 import { trackFor, trackSteps } from '../shared/track.js'
 import { advanceBuild } from './build-steps.js'
 import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
+import { stripReadout } from './race-cues.js'
 import { raceBest, raceTime, timingLog } from './records.js'
 import * as ui from './menu.js'
 import { nextCircuit, soloRace, soloProfile, SOLO_ID } from './solo.js'
@@ -583,8 +584,12 @@ function soundEvent(event) {
   }
   if (event.type === 'pickup') pad.rumble(0.18, 55)
   if (event.type === 'use') pad.rumble(0.32, 72)
+  if (event.type === 'padEnd') {
+    const total = stripReadout(event.gain, event.burst)
+    if (total) hud.message(total, 'Strip')
+    return
+  }
   const text = {
-    pad: 'Boost strip',
     jump: 'Air boost',
     lap: event.lap === laps ? 'Final lap' : 'Lap ' + event.lap + ' / ' + laps,
     drift:
@@ -596,8 +601,6 @@ function soundEvent(event) {
     split: trackFor(race.track).branch(event.s ?? me.s)?.name || 'Shortcut'
   }
   if (event.type === 'lap') hud.message(text.lap, raceTime(event.split), null, 6)
-  else if (event.type === 'pad' && event.gain != null)
-    hud.message(`+${Math.round(event.gain * 3.6)} km/h`, text.pad)
   else if (text[event.type]) hud.message(text[event.type])
 }
 

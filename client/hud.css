@@ -422,6 +422,20 @@
   padding: 0 0.8em 0.06em;
   font-size: max(10px, 1.08em);
 }
+.rh-speed .rh-strip {
+  min-width: 8.5em;
+  background: linear-gradient(103deg, transparent 5%, #dafff7 5% 94%, transparent 94%);
+  isolation: isolate;
+}
+.rh-speed .rh-strip::before {
+  content: '';
+  position: absolute;
+  inset: 0 5%;
+  background: var(--race-cyan);
+  transform: scaleX(var(--charge)) skewX(-13deg);
+  transform-origin: left;
+  z-index: -1;
+}
 .rh-armed .rh-speed small,
 .rh-free .rh-speed small {
   visibility: hidden;
