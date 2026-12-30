@@ -75,6 +75,27 @@ The eight-car field travelled ten metres per run after four warm-up frames. The 
 
 The software renderer ran on three CPU cores while a separate championship test used two other cores on the same host. Timings varied even within a pair. For example the two new Caldera runs took 2,920 and 1,797 ms per frame at the median. These samples measure relative work at specific viewpoints. A laptop GPU can give a different result, and a whole lap includes other costs.
 
+## Software WebGL in Performance mode
+
+When the browser falls back to software rendering, **Performance** now allows up to 115,200 pixels for the race. **Adaptive** keeps its 165,000 pixel ceiling. At 1024 × 614 the car and scenery go from 524 × 314 to 438 × 262. The road texture and distant cars get softer. The HUD and controls keep their native resolution and the garage keeps its separate budget.
+
+These [24 software runs](racing/software-frame-times.csv) used the actual SwiftShader detection path on Chromium 156.0.8078.79. Each row compares the average of two run summaries per build. We swapped the order on the second pair. The car count and camera path stayed the same. Median draw calls and triangle counts varied by less than 1% within each set of four runs. Across the six views the renderer used 14–24% less CPU time per frame. Completion time fell in five views. **The Caldera arch got slower in this sample.** The two control medians there were 344 and 483 ms, so a single run would tell a very different story depending on which we picked.
+
+| Circuit | Start (m) | Complete (ms) | Before ÷ after | CPU (ms) | CPU reduction |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bellfort Vale | 2,912 | 369 → 286 | 1.29× | 752 → 595 | 20.9% |
+| Spire Pass | 478 | 468 → 392 | 1.19× | 972 → 735 | 24.3% |
+| Nami Crossing | 1,451 | 421 → 248 | 1.70× | 1,036 → 796 | 23.2% |
+| Costa Lido | 790 | 256 → 211 | 1.21× | 759 → 605 | 20.2% |
+| Caldera Run | 2,548 | 414 → 471 | 0.88× | 1,062 → 875 | 17.6% |
+| Via Imperia | 90 | 431 → 378 | 1.14× | 855 → 738 | 13.7% |
+
+The control used `8505284`. The second checkout had the [buffer change](../client/frame-budget.js) from `6f8a6f1` applied to `2fbb628`. These two snapshots share the same scenery and benchmark code, before the roadside art update. The runs used three shared CPU cores and the same eight cars. Use this command for the bridge view.
+
+```sh
+PROFILE=device QUALITY=speed FRAMES=12 WARM=5 STATION=2548 node scripts/performance.mjs caldera
+```
+
 ## December 27 pass
 
 At a fixed initial pack before the first pickups, the cell culler reduced submitted triangles without splitting the road into more draws. The camera test checks 54 views on each course including both cuts, crests, and portrait orientations. The visual test uses a static 658 × 394 buffer and the software path. Further scenery changes can move these counts.
