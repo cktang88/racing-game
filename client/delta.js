@@ -1,6 +1,6 @@
 import { inWorker } from './paint-source.js'
 import * as T from 'three'
-import { insulaPlot } from './insula.js'
+import { insulaPlot, recess, shopWall } from './insula.js'
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { roadVisibility } from './road-culling.js'
 import { terraces } from './terraces.js'
@@ -381,15 +381,14 @@ function* causeways(b, track) {
 // Ostia's insulae have shallow relieving arches over deep windows.
 // Build each recess into the wall so the returning jamb
 // remains visible from the steep angle of the chase camera.
-function insulaWall(b, f, w, d, levels, stucco, side, detailed, style, balcony, plot) {
-  const bays = floor(w * 0.58 + style() * 0.95)
+function insulaWall(b, p, w, levels, stucco, detailed, style, balcony, plot, end = 0) {
+  const bays = floor(w * (end ? 0.48 : 0.58) + style() * 0.95)
   const pitch = (2 * w) / bays
   const timber = [0x734533, 0x87482e, 0x674838, 0x774022][floor(style() * 4)]
   const wood = plot?.wood ?? timber
   const finish = plot?.finish ?? 'masonry'
   const phase = style()
   const arches = style() < 0.66
-  const p = (x, y, z = 0) => f(x, y, side * (d + z))
   function panel(x, right, y, top, dye, bottom, light) {
     b.face(
       [p(x, y), p(right, y), p(right, top), p(x, top)],
@@ -400,13 +399,13 @@ function insulaWall(b, f, w, d, levels, stucco, side, detailed, style, balcony, 
       light
     )
   }
-  for (let k = 0; k < levels.length - 1; k++) {
+  for (let k = detailed ? 1 : 0; k < levels.length - 1; k++) {
     const y = levels[k],
       top = levels[k + 1]
     const sill = y + (k && !(balcony && k === 1) ? 1.06 : 0.21)
     const head = top - (k ? 1.02 : 0.78)
     const r = k ? 0.46 + style() * 0.28 : pitch * 0.32
-    const tone = k ? stucco : plot?.shop ?? 0xf9bc87
+    const tone = k ? stucco : (plot?.shop ?? 0xf9bc87)
     const surface = 0.82 + style() * 0.21
     if (k) panel(-w, w, y, sill, tone, 0.83, 0.96)
     panel(-w, w, head, top, tone, surface, k + 2 === levels.length ? 0.41 : 0.92)
@@ -416,19 +415,9 @@ function insulaWall(b, f, w, d, levels, stucco, side, detailed, style, balcony, 
       const edge = x - r
       panel(left, edge, sill, head, tone, k ? 0.87 : 0.49, surface)
       left = x + r
-      const inset = detailed ? (k ? -0.49 : -0.86) : 0
       const closed = k && style() < 0.27
-      const base = [p(edge, sill, inset), p(left, sill, inset), p(left, head, inset), p(edge, head, inset)]
-      // Backing belongs to the full-range wall batch, so distant houses
-      // keep dark openings after the near shutters have culled.
-      b.face(base, closed ? 0xa0704a : 0x543c2b, 'masonry', null, 0.87, 0.31)
+      recess(b, p, edge, left, sill, head, detailed ? 0.49 : 0, tone, finish, closed ? 0xa0704a : 0x543c2b)
       if (!detailed) continue
-      const rim = [p(edge, sill), p(left, sill), p(left, head), p(edge, head)]
-      for (let i = 0; i < 4; i++) {
-        const n = (i + 1) % 4
-        b.face([base[i], base[n], rim[n], rim[i]], tone, finish, null, 0.09, i === 2 ? 0.29 : 0.78)
-      }
-      if (!k) continue
       const sillEdge = r + 0.16
       b.face(
         [
@@ -574,15 +563,23 @@ function villa(b, center, yaw, rng, floors, plot, soil) {
         [0, 0, d / 2, 0, d / 4, 1]
       )
     }
-    face(
-      [f(side * w, 0, -d), f(side * w, 0, d), f(side * w, h, d), f(side * w, h, -d)],
-      stucco,
-      finish,
-      [0, 0, 0.56 * d, h * 0.61],
-      0.63,
-      0.97
-    )
-    insulaWall(b, f, w, d, levels, stucco, side, detailed && side === 1, style, balcony && side === 1, plot)
+    if (detailed) {
+      const end = (z, y, x = 0) => f(side * (w + x), y, z)
+      shopWall(b, end, d, plot, soil, side)
+      insulaWall(b, end, d, levels, stucco, true, randomSource(plot.seed + 4712 * side), false, plot, side)
+    } else {
+      face(
+        [f(side * w, 0, -d), f(side * w, 0, d), f(side * w, h, d), f(side * w, h, -d)],
+        stucco,
+        finish,
+        [0, 0, 0.56 * d, h * 0.61],
+        0.63,
+        0.97
+      )
+    }
+    const wall = (x, y, z = 0) => f(x, y, side * (d + z))
+    if (detailed && side === 1) shopWall(b, wall, w, plot, soil)
+    insulaWall(b, wall, w, levels, stucco, detailed && side === 1, style, balcony && side === 1, plot)
   }
   // A stair head and a shaded roof terrace break up the silhouette of
   // taller insulae. The set-back room also reads from the valley below.
@@ -617,24 +614,6 @@ function villa(b, center, yaw, rng, floors, plot, soil) {
     }
   }
   if (!detailed) return
-  // Roof tiles sit proud of the gable. Recessed shutters, vents and
-  // carved belt courses break up broad walls at the street corners.
-  for (const side of [-1, 1]) {
-    const x = side * (w + 0.07)
-    for (let k = 0; k < floors; k++) {
-      const y = levels[k] + 1.97
-      for (const j of [-1, 1]) {
-        const z = j * d * 0.48
-        box(f(x, y, z), 0.32, 1.39, 1.12, 0x372920, yaw, 'trim', MID)
-        box(f(x, y + 0.73, z), 0.52, 0.24, 1.56, marble, yaw, 'ashlar', MID)
-        box(f(x, y - 0.81, z), 0.61, 0.29, 1.49, 0xd59970, yaw, 'ashlar', MID)
-        for (const offset of [-0.3, 0, 0.3])
-          box(f(x + side * 0.2, y, z + offset), 0.11, 1.35, 0.079, 0x8e5a3b, yaw, 'trim', MID)
-      }
-    }
-    box(f(x, h - 0.25, 0), 0.55, 0.14, d * 2 + 0.74, brick, yaw, 'trim', MID)
-    for (const z of [-d + 0.22, d - 0.22]) box(f(x, h * 0.5, z), 0.51, h, 0.59, 0xe6b480, yaw, 'ashlar', MID)
-  }
   if (floors > 1 && !balcony)
     relief(
       b,
