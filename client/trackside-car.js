@@ -1,11 +1,11 @@
-import { Group } from 'three'
+import { VisibleGroup } from './visible-group.js'
 import { wheelSight } from './wheel-sight.js'
 
 // A stable road transform owns the simulation, shields, airborne contact,
 // and light maps through both live racing and replay. Only one model is in
 // the scene at any time. Keep the other detached from renderer traversals.
 export function tracksideCar(compact, close = null) {
-  const car = new Group()
+  const car = new VisibleGroup()
   const data = car.userData
   let active = compact,
     screen

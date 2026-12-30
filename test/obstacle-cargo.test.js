@@ -76,6 +76,24 @@ test('all three Lido shortcuts carry coastal cargo while Nami keeps city hardwar
     const surfaces = new Map()
     const root = p => scene.getObjectByName('Road ' + p.type + ' ' + p.id)
     const main = p => root(p).getObjectByName(p.type)
+    // A fixed obstacle can miss its parent's only movement while hidden.
+    const post = root(props[0])
+    const shadow = post.children[0]
+    scene.matrixAutoUpdate = false
+    post.visible = true
+    scene.updateMatrixWorld(true)
+    const rest = shadow.matrixWorld.elements[12]
+    post.visible = false
+    scene.position.x = 14
+    scene.updateMatrix()
+    scene.updateMatrixWorld()
+    assert.equal(shadow.matrixWorld.elements[12], rest)
+    post.visible = true
+    scene.updateMatrixWorld()
+    assert.ok(Math.abs(shadow.matrixWorld.elements[12] - rest - 14) < 1e-9)
+    scene.position.x = 0
+    scene.updateMatrix()
+    scene.updateMatrixWorld()
     for (const p of props) {
       const setting = roadSetting(track, p.s, p.route)
       const material = main(p).material

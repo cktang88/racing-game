@@ -1,4 +1,5 @@
 import { hayCart } from './hay-cart.js'
+import { VisibleGroup } from './visible-group.js'
 import { finishBuild } from './build-steps.js'
 import { gateLane } from '../shared/course.js'
 import * as T from 'three'
@@ -85,7 +86,7 @@ function groundAhead(prop, track, start) {
   return { height, sine, cosine }
 }
 function place(prop, track, models, material, plane, shade) {
-  const root = new T.Group()
+  const root = new VisibleGroup()
   root.name = 'Road ' + prop.type + ' ' + prop.id
   const p = track.sample(prop.s, prop.x, prop.route)
   root.position.set(p.x, p.y + 0.012, p.z)

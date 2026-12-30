@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { VisibleGroup } from './visible-group.js'
 import { createCollectibleLibrary, animatePickup } from './collectible-models.js'
 import { pickupDetail } from './collectible-detail.js'
 import { ITEMS, PICKUP_COOLDOWN } from '../shared/items.js'
@@ -151,7 +152,7 @@ export function collectibleStand() {
       lamps.set(item.id, lamp)
     }
     lamp.color.set(ITEMS[type].color)
-    const bay = new T.Group()
+    const bay = new VisibleGroup()
     bay.position.set(p.x, p.y, p.z)
     bay.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
     bay.add(models.create(type), new T.Mesh(rails, lamp), new T.Mesh(sparks, lamp))

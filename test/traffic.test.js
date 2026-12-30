@@ -71,6 +71,26 @@ test('all distant variants match source topology and keep every door vertex, lam
     }
 })
 
+test('a hidden rival skips wheel uploads then returns with current steering and contact shadow', () => {
+  const compact = driver('pack', false)
+  const car = tracksideCar(compact)
+  const { runningGear, shadow, wheels, update } = compact.userData
+  car.updateMatrixWorld(true)
+  const revision = runningGear.instanceMatrix.version
+  car.visible = false
+  car.position.set(14, 2, -11)
+  update(1 / 60, 53, 0.7, false, false)
+  car.updateMatrixWorld(true)
+  assert.equal(runningGear.instanceMatrix.version, revision)
+  car.visible = true
+  car.updateMatrixWorld()
+  assert.ok(runningGear.instanceMatrix.version > revision)
+  assert.deepEqual(Array.from(runningGear.instanceMatrix.array.slice(0, 16)), wheels[0].matrix.elements.map(Math.fround))
+  assert.equal(shadow.matrixWorld.elements[12], car.position.x)
+  assert.equal(shadow.matrixWorld.elements[14], car.position.z)
+  car.userData.dispose()
+})
+
 test('only rivals change detail and repeated liveries can share the same far indices', async () => {
   const grid = traffic(async () => entries)
   const player = driver('pack', false, true)

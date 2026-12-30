@@ -6,6 +6,7 @@ import { ITEMS } from '../shared/items.js'
 import { TRACKS } from '../shared/track.js'
 import { createCollectibleLibrary, animatePickup } from '../client/collectible-models.js'
 import { collectibleStand } from '../client/collectibles.js'
+import { lens } from '../client/lens.js'
 
 test('each item has a full 3D model, lights and a corresponding WebP portrait', async () => {
   const library = createCollectibleLibrary()
@@ -58,6 +59,29 @@ test('the induction pad and rotating model follow each course without filling th
       }
     }
   }
+})
+
+test('a pickup reappears at its current animation and lens position on the first frame', () => {
+  const stands = collectibleStand()
+  const item = { id: 4, type: 'hop', cooldown: 0 }
+  const bay = stands.create(item, { x: 3, y: 0, z: -16, heading: 0, pitch: 0 })
+  const device = bay.children[0]
+  const optics = lens(), camera = new T.PerspectiveCamera()
+  stands.update(bay, item, 0, 10, 52)
+  bay.updateMatrixWorld(true)
+  const start = device.matrixWorld.clone()
+  bay.visible = false
+  device.position.y = 9
+  bay.updateMatrixWorld(true)
+  assert.deepEqual(device.matrixWorld, start)
+  optics.focusDevices([bay], camera)
+  assert.equal(optics.devices[0].w, 0)
+  stands.update(bay, item, 14, 10, 52)
+  optics.focusDevices([bay], camera)
+  bay.updateMatrixWorld()
+  assert.notDeepEqual(device.matrixWorld, start)
+  const focus = new T.Vector3().copy(optics.devices[0])
+  assert.deepEqual(new T.Vector3().setFromMatrixPosition(device.matrixWorld), focus)
 })
 
 test('pickup lights gather gradually on approach without changing the near field', () => {
