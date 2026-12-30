@@ -31,6 +31,10 @@ const workers = {
     const body = source.replace(
       /new Worker\(new URL\('(.+?-worker\.js)', import\.meta\.url\), \{ type: 'module' \}\)/g,
       (_, file) => {
+        // Embedded games use the document as the asset store, so they
+        // always render locally. Skip this unreachable branch before Vite
+        // emits the renderer's nested rival worker and WebGPU chunks.
+        if (file === './render-worker.js') return 'null'
         const name = 'EmbeddedWorker' + imports.length
         imports.push(`import ${name} from '${file}?worker&inline'`)
         return `new ${name}()`
