@@ -716,7 +716,7 @@ export function projectileGeometry(type) {
   return [body.geometry(), light.geometry()]
 }
 
-export function weaponModels(group) {
+export function* weaponModelSteps(group) {
   const map = detailMap()
   const shell = new T.MeshStandardMaterial({
     map,
@@ -730,6 +730,7 @@ export function weaponModels(group) {
   const batches = {}
   const meshes = []
   for (const type of Object.keys(shapes)) {
+    yield
     const pair = []
     const [body, light] = projectileGeometry(type)
     for (const layer of [body, light]) {

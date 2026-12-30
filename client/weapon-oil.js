@@ -12,7 +12,7 @@ const width = 5.38,
 
 // Colour comes from a thin film of varying thickness over a dark surface.
 // The denser streaks curl around the lobes and collect in a silver meniscus.
-function paint() {
+function* paint() {
   const w = texWidth,
     h = texHeight
   const pixels = new Uint8Array(w * h * 4)
@@ -28,6 +28,7 @@ function paint() {
     [-0.39, -0.91, 0.038]
   ]
   for (let j = 0; j < h; j++) {
+    if (j % 12 === 0) yield
     const y = (2 * (j + 0.5)) / h - 1
     for (let i = 0; i < w; i++) {
       const x = (2 * (i + 0.5)) / w - 1
@@ -63,8 +64,8 @@ function paint() {
   return pixels
 }
 let filmPixels
-function film() {
-  filmPixels ??= paint()
+function* film() {
+  filmPixels ??= yield* paint()
   const map = new T.DataTexture(filmPixels, texWidth, texHeight)
   map.colorSpace = T.SRGBColorSpace
   map.generateMipmaps = map.needsUpdate = true
@@ -76,7 +77,7 @@ function film() {
 
 // A slick is stationary. Resample its two outer edges only when the
 // projectile occupying that slot changes. Clip the film to the active deck.
-export function oilPatches(group, track) {
+export function* oilPatchSteps(group, track) {
   const geometry = new T.BufferGeometry()
   const perPatch = (strips + 1) * 2
   const position = new T.BufferAttribute(new Float32Array(capacity * perPatch * 3), 3)
@@ -94,7 +95,7 @@ export function oilPatches(group, track) {
   geometry.setAttribute('uv', uv)
   geometry.setAttribute('color', rgba)
   const material = new T.MeshBasicMaterial({
-    map: film(),
+    map: yield* film(),
     transparent: true,
     depthWrite: false,
     vertexColors: true,

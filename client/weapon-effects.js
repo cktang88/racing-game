@@ -1,8 +1,9 @@
 import * as T from 'three'
+import { finishBuild } from './build-steps.js'
 import { ITEMS } from '../shared/items.js'
-import { weaponModels } from './weapon-models.js'
+import { weaponModelSteps } from './weapon-models.js'
 import { lightField } from './weapon-light.js'
-import { oilPatches } from './weapon-oil.js'
+import { oilPatchSteps } from './weapon-oil.js'
 import { traitLights } from './trait-lights.js'
 import { shiftLights } from './shift-lights.js'
 import { itemBursts } from './weapon-bursts.js'
@@ -83,9 +84,19 @@ function trace(state, pose, tail, split, width, reach, color, light) {
 }
 
 export function weaponEffects(group, track) {
-  const models = weaponModels(group)
-  const light = lightField(group)
-  const oil = oilPatches(group, track)
+  return finishBuild(weaponSteps(group, track))
+}
+
+export function* weaponSteps(group, track) {
+  // Only install the batches once all their materials are ready. A new
+  // course selection may abandon this build at any yield.
+  const pending = new T.Group()
+  const models = yield* weaponModelSteps(pending)
+  yield
+  const light = lightField(pending)
+  yield
+  const oil = yield* oilPatchSteps(pending, track)
+  group.add(...pending.children)
   const bursts = itemBursts(track, colors, light)
   const gates = shiftLights(track, light)
   const signatures = traitLights(track, light)
