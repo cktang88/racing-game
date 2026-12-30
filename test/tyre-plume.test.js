@@ -198,6 +198,39 @@ test('fast loose tyres shed suspended fines while low speed, airborne and calm c
     assert.equal(run(62, options).visible, false)
 })
 
+test('leading wheels keep the contact jets but shed fewer suspended fines in traffic', () => {
+  function sample(hz, gap, track, s, drifting = false) {
+    const { cars, models, frame, geom } = rig('street', 2)
+    Object.assign(cars[0], { v: 64, s: s - 8, air: 1 })
+    Object.assign(cars[1], { v: 64, track, s, drifting, driftTime: drifting ? 1.4 : 0, yaw: 0 })
+    models[1].userData.gap = gap
+    for (let i = 0; i < hz * 0.5; i++) frame(1 / hz)
+    const { color, uv } = geom.attributes
+    let fines = 0
+    for (let i = 0; i < geom.drawRange.count; i += 6) {
+      const k = geom.index.getX(i)
+      if (uv.getY(k) > 0.5) fines += color.getW(k)
+    }
+    return { head: color.getW(0), fines, count: geom.drawRange.count }
+  }
+  for (const hz of [20, 30, 60, 90, 144]) {
+    for (const [track, s] of [
+      ['spire', 445],
+      ['lido', 754]
+    ]) {
+      const own = sample(hz, 0, track, s)
+      const ahead = sample(hz, 8, track, s)
+      assert.ok(own.head > 0)
+      assert.equal(ahead.head, own.head)
+      assert.ok(ahead.fines > 0 && ahead.fines < own.fines * 0.85)
+      // Below 30 Hz a single step can span both shedding intervals.
+      assert.ok(hz < 60 ? ahead.count <= own.count : ahead.count < own.count)
+      assert.deepEqual(sample(hz, -4, track, s), own)
+    }
+    assert.deepEqual(sample(hz, 8, 'lido', 0, true), sample(hz, 0, 'lido', 0, true))
+  }
+})
+
 test('charged slides break the dry wake into shaded billows in the same draw', () => {
   for (const hz of [20, 30, 60, 120, 144]) {
     const { frame, geom, cars, mesh } = rig()

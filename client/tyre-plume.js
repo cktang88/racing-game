@@ -132,6 +132,7 @@ function sample() {
     profile: null,
     energy: 0,
     roll: 0,
+    ahead: 0,
     side: 0,
     billows: false,
     joined: false
@@ -208,6 +209,7 @@ export function tyrePlumes(scene, compact = false) {
     const energy = (0.18 + fast * 0.82) * (1 + 0.26 * slip + (c.braking ? 0.09 : 0))
     const heat = c.drifting ? smoothstep(c.driftTime || 0, 0.18, 1.3) : 0
     const amount = (calm ? 0.51 : 1) * (1 - smoothstep(gap, 37, 56))
+    const ahead = smoothstep(gap, 0.75, 7)
     const heading = model.userData.roadHeading ?? -model.rotation.y - (c.yaw || 0)
     const pitch = model.userData.roadPitch ?? 0
     right.set(cos(heading), 0, sin(heading))
@@ -263,7 +265,10 @@ export function tyrePlumes(scene, compact = false) {
       row.uy = forward.y * carrier
       row.rx = right.x
       row.rz = right.z
-      row.life = profile.life * (dirt ? 0.68 + 0.32 * fast : 1)
+      // Keep each jet at the tyre. Let the suspended fines settle sooner
+      // in front of the chase camera, where several wakes can overlap.
+      row.ahead = dirt ? ahead : 0
+      row.life = profile.life * (dirt ? (0.68 + 0.32 * fast) * (1 - 0.14 * ahead) : 1)
       row.profile = profile
       row.energy = dirt ? energy * (calm ? 0.68 : 1) : 0.87 + 0.25 * slip + 0.28 * heat
       row.billows = !calm && gap < 38 && (dirt || heat > 0)
@@ -400,7 +405,9 @@ export function tyrePlumes(scene, compact = false) {
       }
       if (row.billows && alpha > 0.015 && age > 0.009 && i + 1 < trail.count) {
         const prev = trail.rows[(trail.next + steps - 2 - i) % steps]
-        const spacing = rubber ? 8.8 : 7.93
+        // Double the distance between rolls behind the leaders. Test
+        // crossings so a low frame rate can't skip a whole wheel's wake.
+        const spacing = rubber ? 8.8 : 7.93 * (1 - 0.5 * row.ahead)
         if (Math.floor(row.u * spacing) !== Math.floor(prev.u * spacing)) {
           const throwSide = r * ((rubber ? 0.24 : 0.44) + 0.47 * swirl)
           const rise = height * (0.56 + 0.32 * sin(row.u * 17.7))
@@ -417,8 +424,11 @@ export function tyrePlumes(scene, compact = false) {
               cy,
               cz,
               f,
-              (0.39 + width * 0.91) * (0.98 + 0.23 * swirl),
-              alpha * (rubber ? 1.14 : 1.42) * smoothstep(age, 0.008, 0.041) * smoothstep(depth, 2, 4.5),
+              (0.39 + width * 0.91) * (0.98 + 0.23 * swirl) * (1 - 0.12 * row.ahead),
+              alpha *
+                (rubber ? 1.14 : 1.42 * (1 - 0.2 * row.ahead)) *
+                smoothstep(age, 0.008, 0.041) *
+                smoothstep(depth, 2, 4.5),
               lift + rise + 0.09
             )
         }
