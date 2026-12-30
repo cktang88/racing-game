@@ -3,7 +3,27 @@ import assert from 'node:assert/strict'
 import { Texture } from 'three'
 import { courseFilter } from '../client/course-filter.js'
 
-const scan = anisotropy => Object.assign(new Texture(), { anisotropy })
+const scan = (anisotropy, image = { width: 64, height: 64 }) =>
+  Object.assign(new Texture(image), { anisotropy })
+
+test('quality changes preserve the WebGPU placeholder until the scan has pixels', () => {
+  const filter = courseFilter(false, false)
+  const normalMap = scan(4, null)
+  filter.add({ normalMap })
+  for (const quality of ['speed', 'ultra', 'speed']) {
+    filter.graphics(quality)
+    assert.equal(normalMap.anisotropy, quality === 'speed' ? 1 : 4)
+    assert.equal(normalMap.version, 0)
+    assert.equal(normalMap.source.version, 0)
+  }
+  normalMap.image = { width: 512, height: 512 }
+  normalMap.needsUpdate = true
+  assert.equal(normalMap.anisotropy, 1)
+  assert.equal(normalMap.version, 1)
+  filter.graphics('ultra')
+  assert.equal(normalMap.anisotropy, 4)
+  assert.equal(normalMap.version, 2)
+})
 
 test('a small device keeps the colour, cutout and tyre scans sharp and restores packed channels once', () => {
   const map = scan(8),

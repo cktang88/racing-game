@@ -27,7 +27,9 @@ export function courseFilter(software, limited) {
     // Resizing or changing the per-frame budget must never reupload maps.
     for (const [map, width] of widths) {
       map.anisotropy = modest ? 1 : width
-      map.needsUpdate = true
+      // WebGPU uses a placeholder at version zero. Leave it in place
+      // until the loader supplies pixels and schedules the first upload.
+      if (map.image) map.needsUpdate = true
     }
   }
   return { add, graphics, clear: () => widths.clear() }
