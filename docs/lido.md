@@ -83,6 +83,10 @@ To check clearance I sampled all three fuselage centres every 10 ms against 377,
 
 ## Marea 7 over the Marina Cut
 
+[![Sunlight on a curve of stone paving beside the timber rails of the marina](racing/field/lido-terrace.webp)](racing/field/lido-terrace.webp)
+
+From the marina at 1,083 m, follow the fan of cobbles downhill around the water. The inner line runs alongside the timber pier. On the outer line the curve takes you through the shade of the hillside as you approach the jump.
+
 [![A yellow and red flying boat climbs off the bay over the stone parapet beyond Marina Cut](racing/field/lido-marea.webp)](racing/field/lido-marea.webp)
 
 At the harbour jump near 1,255 m a [flying boat](lido-refs.md#marea-7-over-the-marina-cut) climbs between the sailing fleets. Water pours from two doors and falls back into the bay as the aircraft banks over the road. Listen for the propellers crossing to the right while the spray hisses off to the left. The approach follows each driver's pace. Once the aircraft commits to the climb, it flies on even if you brake. Reduced motion and spectator cameras omit the pass.

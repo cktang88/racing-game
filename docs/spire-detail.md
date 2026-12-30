@@ -6,6 +6,12 @@
 
 [Val Trupchun](https://commons.wikimedia.org/wiki/File:Val_Trupchun.jpg) shows thinner, shorter growth near the upper limit of the forest and breaks across steep scree. I varied the treeline by position, reduced crown height near it, and darkened the ground under the branches. An initial trial left a straight vertical seam down the closest tree. The revised roadside silhouettes pivot around the trunk and extend below the sampled terrain. Distant firs still use two crossed planes, so individual leaves and fully volumetric branches have limits in unusually close or overhead shots.
 
+## Among the trunks, 488 m
+
+[![Monarchs lift over wheel tracks in the redwoods on the approach to Fir Hollow](racing/field/spire-grove.webp)](racing/field/spire-grove.webp)
+
+Look past the ferns on the right. The banks of needles slope down to the tyre ruts. Gaps between the trunks let the sun pick out the uneven edge of the trail. The short timber nose at the fork separates the two routes. The rest of the open trail runs straight into roots and brush.
+
 ## High crossing, 1,954 m
 
 [![Three planes cross above the span as the car approaches a boost strip](racing/field/spire-flight.webp)](racing/field/spire-flight.webp)

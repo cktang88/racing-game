@@ -4,7 +4,7 @@ Look left as the orchard road bends right. Two pennants mark the ends of a strip
 
 [![A yellow car approaches the tilt and the row of pickups at the bend](racing/field/joust-drive.webp)](racing/field/joust-drive.webp)
 
-The chase view above is at 2,925 m and 40 m/s. The two shots below use a camera at the spectator rail so you can see the split and the fall less than a second apart. The race camera stays with your car.
+The chase view above is at 2,917 m and 40 m/s. The two shots below use a camera at the spectator rail so you can see the split and the fall less than a second apart. The race camera stays with your car.
 
 [Watch the strike and fall from the rail](racing/field/joust.mp4) (5 seconds, silent). The clip shows two seconds of the in-game animation at 40% speed. Follow the broken tips over the divider and the dust kicked up as the rider slides.
 
