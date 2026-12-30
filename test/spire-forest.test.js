@@ -105,30 +105,37 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
         assert.ok(soil(x, z) < p.y + t * sun.y, 'sunlit opening at ' + s + ' blocked at ' + t)
       }
     }
-    assert.ok(light.length && light.length <= 4)
+    assert.equal(light.length, 1, 'the whole grove fits in one translucent draw')
     const trunks = group.children.filter(mesh => mesh.name.includes('· bark '))
     assert.ok(trunks.some(m => m.castShadow))
     group.updateMatrixWorld(true)
-    let beams = 0
-    for (const shaft of light) {
-      assert.equal(shaft.material.depthWrite, false)
-      const { position, color } = shaft.geometry.attributes
-      for (let i = 0; i < position.count; i += 6) {
-        const direction = new T.Vector3().fromBufferAttribute(position, i)
-          .sub(new T.Vector3().fromBufferAttribute(position, i + 5)).normalize()
-        // The edges feather outwards, the central ray points straight to the sun.
-        assert.ok(direction.dot(sun) > (i % 54 === 24 ? 0.99999 : 0.996))
-        assert.equal(color.getX(i) + color.getX(i + 5), 0)
-        if (i % 54 === 24) {
-          const far = new T.Vector3().fromBufferAttribute(position, i + 5)
-          const ray = new T.Raycaster(far, sun)
-          assert.equal(ray.intersectObjects(trunks, false).length, 0, 'lit beam clears solid wood')
-          assert.ok(color.getX(i + 3) > 0)
-          beams++
-        }
+    const { geometry, material } = light[0]
+    assert.equal(material.depthWrite, false)
+    assert.ok(geometry.index.count / 3 <= 1200)
+    const { position, color, uv } = geometry.attributes
+    const lengths = []
+    for (let i = 0; i < position.count; i += 6) {
+      const far = new T.Vector3().fromBufferAttribute(position, i + 5)
+      const line = new T.Vector3().fromBufferAttribute(position, i).sub(far)
+      // Even the faint edges follow the sun. Check each illuminated
+      // strip against the bark, including its widest outer strands.
+      assert.ok(line.clone().normalize().dot(sun) > 0.99999)
+      assert.equal(color.getX(i) + color.getX(i + 5), 0)
+      const centre = uv.getY(i) === 0
+      if (centre) {
+        lengths.push(line.length())
+        assert.ok(color.getX(i + 3) > 0)
+      }
+      for (let j = i + 4; j > i; j--) {
+        if (!color.getX(j)) continue
+        const origin = centre ? far : new T.Vector3().fromBufferAttribute(position, j)
+        const ray = new T.Raycaster(origin, sun)
+        assert.equal(ray.intersectObjects(trunks, false).length, 0, 'lit beam clears solid wood')
+        break
       }
     }
-    assert.ok(beams >= 12)
+    assert.ok(lengths.length >= 12)
+    assert.ok(Math.max(...lengths) > 1.6 * Math.min(...lengths), 'mist varies in depth across the road')
     const boughs = group.children.filter(mesh => mesh.name.includes('· leaf '))
     assert.ok(trees.length && boughs.length)
     const atlas = trees[0].material.map

@@ -25,7 +25,7 @@ function* forestLight(b, track, ground, group, light, software, castFerns) {
   yield* castFerns(light)
   delete ground.castRock
   delete ground.castFirs
-  yield* sunflecks(group, light, software)
+  const gap = yield* sunflecks(group, light, software)
   const bed = group.getObjectByName('Spire · redwood duff').geometry.attributes
   // Duff and earth banks share the same colour buffer.
   for (let i = 0; i < bed.position.count; i += 8000) {
@@ -33,41 +33,67 @@ function* forestLight(b, track, ground, group, light, software, castFerns) {
       min(8000, bed.position.count - i), 0.47)
     yield
   }
-  const [x, y, z] = SPIRE_SUN
   const random = randomSource(5265)
-  const length = Math.hypot(x, z)
-  for (const [s, height, width] of [[466, 6.3, 1.29], [482, 4.83, 2.28], [498, 4.11, 1.54], [506, 6.55, 1.38]]) {
-    for (let i = 0; i < 5; i++) {
+  const [sx, sy, sz] = SPIRE_SUN
+  const length = Math.hypot(sx, sz)
+  const x = sx / length,
+    y = sy / length,
+    z = sz / length
+  for (const [s, height, width, count] of [
+    [466, 7.4, 1.51, 3],
+    [478, 5.65, 1.91, 5],
+    [494, 4.37, 1.84, 3],
+    [506, 6.68, 2.15, 4]
+  ]) {
+    for (let i = 0; i < count; i++) {
       const station = s + 5.42 * (random() - 0.5)
-      const h = height + (random() - 0.5) * width * 2.5
-      const size = width * (i === 0 ? 2.72 : 0.22 + random() * 0.74)
-      const glow = i === 0 ? 0.32 : 0.65 + 0.31 * random()
-      // At the down-sun end, the full path must have a gap in the
-      // projected trunks and mountains. Search either side of the
-      // chosen station, never pivot the ray towards a convenient hole.
-      const visibility = (p, rise) => {
-        const d = -20 / length
-        return 1 - light.cover(p.x + d * x, p.y + rise + d * y, p.z + d * z)
-      }
+      const h = height + (random() - 0.5) * width * 2.1
+      // Keep the broad halo above the chase lens. Even a transparent
+      // edge can cover a whole frame when the camera crosses its plane.
+      const size = i === 0 ? min(h - 3.56, 2.1 * width) : 0.23 + width * random() * 0.62
+      const glow = i === 0 ? 0.51 : 0.6 + 0.36 * random()
+      const start = 11 + 7 * random(),
+        end = 3 + 17 * random()
+      // Each shaft must clear the wood at its down-sun end. Search along
+      // the road for a gap in the sprays without changing the sun angle.
       let p
       for (let k = 0; k <= 24; k++) {
         const candidate = track.sample(station + (k % 2 ? k + 1 : -k) * 0.19)
-        if (visibility(candidate, h) < 1) continue
+        const px = candidate.x - end * x,
+          py = candidate.y + h - end * y,
+          pz = candidate.z - end * z
+        if (light.cover(px, py, pz) || gap(px, py, pz) < 0.55) continue
         p = candidate
         break
       }
       if (!p) continue
+      // Lean each opening across the sun axis to catch different edges
+      // of the overhanging boughs. Every strand stays parallel.
+      const tilt = 0.57 * sin(station + h)
       const rows = []
       for (let j = 0; j <= 8; j++) {
         const v = j / 4 - 1
-        rows.push([0, 0.12, 0.31, 0.52, 0.81, 1].map(u => {
-          const d = (19 - u * 37) / length
-          const rise = h + v * size * (0.84 + u * 0.45)
-          const flux = sin(u * Math.PI) * (1 - v * v) ** 2 * glow * visibility(p, rise)
-          return [p.x + x * d, p.y + rise + y * d, p.z + z * d, u, v, flux]
+        const rise = p.y + h + v * size
+        const offset = v * size * tilt
+        const ax = p.x - z * offset,
+          az = p.z + x * offset
+        const opening = gap(ax - end * x, rise - end * y, az - end * z)
+        const flux = glow * (1 - v * v) ** 2 * (0.12 + 0.88 * opening)
+        rows.push([0, 0.16, 0.35, 0.59, 0.79, 1].map(u => {
+          const d = start - u * (start + end)
+          const px = ax + d * x,
+            py = rise + d * y,
+            pz = az + d * z
+          // Thicker pockets of mist linger between the trees.
+          const mist = max(
+            0.06,
+            0.7 + 0.58 * sin(px * 0.43 + py * 0.83) + 0.39 * cos(pz * 0.46 - px * 0.3)
+          )
+          const lightHere = 1 - light.cover(px, py, pz)
+          return [px, py, pz, u, v, min(1, sin(u * Math.PI) * flux * mist * lightHere)]
         }))
       }
-      b.sheet(rows, i === 0 ? 0xffdaae : 0xffb866, 'shafts', 162)
+      b.sheet(rows, i === 0 ? 0xffe7cb : 0xffcf95, 'shafts', 162)
     }
   }
 }
@@ -496,7 +522,7 @@ export function* addLandmarkSteps(group, track, software) {
         depthWrite: false,
         fog: false,
         forceSinglePass: true,
-        opacity: 0.076,
+        opacity: 0.132,
         blending: T.AdditiveBlending
       }),
       fern: new T.MeshStandardMaterial({
