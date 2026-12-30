@@ -16,6 +16,7 @@ import {
   vec4
 } from 'three/tsl'
 import { CALDERA_SUN } from './daylight.js'
+import { surfaceNodes } from './surface-nodes.js'
 
 // The same world-space bedding, ground occlusion and view-dependent
 // sandstone atmosphere used in caldera-sandstone.js.
@@ -47,11 +48,7 @@ export function calderaNodes(material) {
     material.aoNode = contact.sub(1).mul(materialReference('aoMapIntensity', 'float')).add(1)
     return
   }
-  if (material.roughnessMap && material.roughnessMap === material.aoMap) {
-    const scan = texture(material.aoMap).toVar()
-    material.roughnessNode = scan.g.mul(materialReference('roughness', 'float'))
-    material.aoNode = scan.r.sub(1).mul(materialReference('aoMapIntensity', 'float')).add(1)
-  }
+  if (material.roughnessMap && material.roughnessMap === material.aoMap) surfaceNodes(material)
   const rock = positionWorld
   const x = rock.xz.dot(vec2(0.014, -0.012)).add(uv().x)
   const y = rock.xz.dot(vec2(0.041, 0.072)).sin().mul(0.022).add(rock.y.mul(0.0345))

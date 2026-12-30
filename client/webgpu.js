@@ -49,6 +49,7 @@ import { ssr } from 'three/addons/tsl/display/SSRNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
 import { calderaNodes } from './caldera-nodes.js'
+import { surfaceNodes } from './surface-nodes.js'
 import { bayNodes } from './nami-horizon-nodes.js'
 import { oceanNodes } from './ocean-nodes.js'
 import { finishReflection } from './coat.js'
@@ -372,6 +373,7 @@ export async function createGPU(canvas) {
     if (mat?.bumpMap?.channel === 1 && !mat.normalNode)
       mat.normalNode = bumpMap(texture(mat.bumpMap, uv(1)).r, mat.bumpScale)
     if ((mat?.beds || mat?.basinShadow || mat?.magma) && !mat.colorNode) calderaNodes(mat)
+    if (mat.packedSurface && !mat.roughnessNode) surfaceNodes(mat)
     if (mat?.leafEdges && !mat.opacityNode) {
       const face = positionView.dFdx().cross(positionView.dFdy()).normalize()
       mat.opacityNode = smoothstep(0.13, 0.51, face.dot(positionViewDirection).abs())

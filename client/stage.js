@@ -10,6 +10,7 @@ import { finishBuild, visitSteps } from './build-steps.js'
 import * as T from 'three'
 import { addFanSteps } from './trackside.js'
 import { filterShadow } from './tent-shadow.js'
+import { shareSurfaceScan } from './wear.js'
 import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN } from './daylight.js'
 import { readProbe } from './probe.js'
 import { courseStream } from './course-stream.js'
@@ -173,11 +174,12 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
     } else scene.fog = group.fog
     const filtered = new Set()
     yield* visitSteps(group, o => {
-      if (o.receiveShadow) filterShadow(o.material)
       if (o.material && !filtered.has(o.material)) {
         filtered.add(o.material)
+        shareSurfaceScan(o.material)
         filter.add(o.material)
       }
+      if (o.receiveShadow) filterShadow(o.material)
     })
     scene.add(group)
     skyLight.color.setHex(night ? 0xb2c9ef : desert ? 0xbbd6ff : 0xd0e5ff)

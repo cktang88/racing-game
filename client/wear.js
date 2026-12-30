@@ -1,4 +1,4 @@
-import { ShaderChunk } from 'three'
+import { Material, ShaderChunk } from 'three'
 
 // The first span follows the entire lap. Each branch has independent tyre
 // tracks, in race-distance coordinates, with a guard band for mip filtering.
@@ -64,6 +64,22 @@ function shareSamples(src, wet) {
     )
   }
   return src
+}
+
+// Plain scenery uses the same packed scans as the road. Install this
+// before the shadow filter, leaving custom surface shaders in charge of
+// their own channels. Identical texture objects share UVs and transforms.
+export function shareSurfaceScan(mat) {
+  if (
+    !mat.isMeshStandardMaterial || !mat.aoMap || mat.aoMap !== mat.roughnessMap ||
+    (mat.metalnessMap && mat.metalnessMap !== mat.aoMap) ||
+    mat.onBeforeCompile !== Material.prototype.onBeforeCompile
+  ) return
+  mat.packedSurface = true
+  mat.customProgramCacheKey = () => 'packed-surface'
+  mat.onBeforeCompile = shader => {
+    shader.fragmentShader = shareSamples(shader.fragmentShader, false)
+  }
 }
 
 // A single additional sample for colour, roughness and the bank of loose

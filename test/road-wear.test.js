@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises'
 import * as T from 'three'
 import { TRACKS, CUT_CENTER } from '../shared/track.js'
 import { ribbons, roadSections } from '../client/ribbons.js'
-import { wearAtlas, roadWear } from '../client/wear.js'
+import { wearAtlas, roadWear, shareSurfaceScan } from '../client/wear.js'
 import { filterShadow } from '../client/tent-shadow.js'
+import { surfaceNodes } from '../client/surface-nodes.js'
 
 for (const track of Object.values(TRACKS)) {
   test(track.name + ' keeps all branch tyre paths inside their atlas spans', async () => {
@@ -125,6 +126,34 @@ test('pavement reads each packed surface once in the WebGL fragment', () => {
       assert.match(src, /material.clearcoat \*= texelRoughness.x/)
       assert.match(src, /material.clearcoatRoughness \*= texelRoughness.y/)
     }
+  }
+})
+
+test('plain scenery reuses one scan without replacing separate maps or custom shader hooks', () => {
+  const packed = new T.Texture()
+  for (const metalnessMap of [null, packed]) {
+    const mat = new T.MeshStandardMaterial({ aoMap: packed, roughnessMap: packed, metalnessMap })
+    const key = mat.customProgramCacheKey()
+    shareSurfaceScan(mat)
+    assert.notEqual(mat.customProgramCacheKey(), key)
+    assert.ok(mat.packedSurface)
+    surfaceNodes(mat)
+    assert.ok(mat.aoNode?.isNode && mat.roughnessNode?.isNode)
+    assert.equal(!!mat.metalnessNode?.isNode, !!metalnessMap)
+    filterShadow(mat)
+    const shader = { ...T.ShaderLib.standard }
+    mat.onBeforeCompile(shader)
+    assert.match(shader.fragmentShader, /texelRoughness\.r - 1\.0/)
+    assert.match(shader.fragmentShader, /vec4 texelMetalness = texelRoughness;/)
+    assert.doesNotMatch(shader.fragmentShader, /texture2D\(\s*(aoMap|metalnessMap),/)
+    assert.match(shader.fragmentShader, /#define getShadow roadVisibility/)
+  }
+  for (const extra of [{ aoMap: packed.clone() }, { metalnessMap: packed.clone() }, { onBeforeCompile() {} }]) {
+    const mat = new T.MeshStandardMaterial({ roughnessMap: packed, aoMap: packed, ...extra })
+    const hook = mat.onBeforeCompile
+    shareSurfaceScan(mat)
+    assert.equal(mat.onBeforeCompile, hook)
+    assert.ok(!mat.packedSurface)
   }
 })
 
