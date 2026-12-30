@@ -69,8 +69,13 @@ export function ribbons(scene, track) {
             (x + cutOrigin) / 18 + 0.5,
             cut ? start / period + (i === n ? 1 : travel / cut.length) * cutPeriod : s / period
           )
-          if (material.userData.spill)
-            mask.push(panel[0] + (panel[1] - panel[0]) * u, panel[2] + (panel[3] - panel[2]) * t)
+          if (material.userData.spill) {
+            // The optional fifth value identifies a branch. Its inside
+            // edge dies away quickly to leave a clean stripe at the fork.
+            const inner = (panel[4] === 1 && j === 0) || (panel[4] === -1 && j === across)
+            const distance = panel[2] + (panel[3] - panel[2]) * t
+            mask.push(panel[0] + (panel[1] - panel[0]) * u, inner ? Math.min(1, distance * 16) : distance)
+          }
           wear.push(x / 18 + 0.5, (atlas.strips[route].origin + s) / atlas.length)
           const edge = Math.min(Math.abs(l - x), Math.abs(r - x))
           let shade = 0.46 + 0.54 * Math.min(1, edge * (route ? 1 : 0.55))

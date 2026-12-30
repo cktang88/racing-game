@@ -1,15 +1,51 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { TRACKS } from '../shared/track.js'
+import { TRACKS, CUT_WIDTH, FORK_X, HALF_WIDTH } from '../shared/track.js'
 import { splitStreets } from '../client/districts.js'
 import { roadSections, ribbons } from '../client/ribbons.js'
 import { finishBuild } from '../client/build-steps.js'
-import { approachDust } from '../client/approach-dust.js'
 import { spillMaterial, stoneJoins } from '../client/stone-joins.js'
 import { looseSurface } from '../client/loose-surface.js'
 
-test('a single sliced fan leaves full coverage at the source and broken wheel marks beyond it', () => {
+test('only the spur brings a narrow fan onto either side of the shared junction', () => {
+  for (const track of [TRACKS.spire, TRACKS.caldera]) {
+    for (const section of roadSections(track).filter(s => s.route)) {
+      const scene = new T.Group()
+      const { strip, flush } = ribbons(scene, track)
+      const road = new T.MeshLambertMaterial()
+      road.wearMap = new T.Texture()
+      const join = stoneJoins(track, strip, () => road)
+      const [lane] = splitStreets(track, [section])
+      join(lane)
+      flush()
+      if (lane.surface === 'steel') {
+        assert.equal(scene.children.length, 0)
+        continue
+      }
+      const { uv, uv1 } = scene.children[0].geometry.attributes
+      const inside = lane.cut.side === 1 ? 0 : 6
+      const outside = 6 - inside
+      const x = j => (uv.getX(j) - 0.5) * lane.cut.side * (2 * HALF_WIDTH)
+      assert.ok(Math.abs(x(inside) - FORK_X) < 1e-5)
+      assert.ok(Math.abs(x(outside) - HALF_WIDTH) < 1e-5)
+      assert.ok(Math.abs(Math.abs(uv1.getX(6) - uv1.getX(0)) - CUT_WIDTH / HALF_WIDTH) < 1e-5)
+      let seams = 0,
+        folded = 0
+      for (let row = 0; row < uv.count; row += 7) {
+        const edge = uv1.getY(row + inside)
+        const verge = uv1.getY(row + outside)
+        if (verge === 0 && edge === 0) seams++
+        if (edge === 1 && verge < 0.25) folded++
+      }
+      assert.equal(seams, 2)
+      assert.ok(folded > 2, 'fade quickly toward the median stripe')
+    }
+  }
+})
+
+test('a single sliced fan leaves full coverage at the source and broken wheel marks beyond it', async () => {
+  const { approachDust } = await import('../client/approach-dust.js?cold')
   const work = approachDust()
   assert.equal(work.next().done, false)
   const first = finishBuild(work)

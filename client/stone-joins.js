@@ -3,6 +3,7 @@ import { roadWear } from './wear.js'
 import { district, surfaceAt } from './districts.js'
 import { finishBuild } from './build-steps.js'
 import { approachDust } from './approach-dust.js'
+import { FORK_X, HALF_WIDTH } from '../shared/track.js'
 
 // Use the same road maps and the same UVs as the adjoining deck. Only
 // the opacity mask uses local coordinates, fading from the old kerb over
@@ -75,8 +76,26 @@ export function* stoneJoinSteps(track, strip, paving, rail) {
         ? ['gravel', 'hardpan']
         : ['hardpan', 'slab', 'foundry']
   const aprons = new Map()
-  return ({ start, end, route, surface, edge }) => {
-    if (route || !start) return
+  function apron(road) {
+    if (!aprons.has(road)) aprons.set(road, spillMaterial(track, road, false, dust))
+    return aprons.get(road)
+  }
+  return ({ start, end, route, surface, edge, cut }) => {
+    if (route) {
+      // Carry fines off the unsealed spur within its own half of the
+      // junction. The shared deck uses the same transverse scan origin.
+      if (surface !== 'slab' && surface !== 'forest') return
+      const { side } = cut
+      const left = side < 0 ? -HALF_WIDTH : FORK_X
+      const right = side < 0 ? -FORK_X : HALF_WIDTH
+      const u = left / (2 * HALF_WIDTH) + 0.5
+      const v = right / (2 * HALF_WIDTH) + 0.5
+      const deposit = apron(paving(surface))
+      strip(deposit, left, right, 0.012, 0.012, start - 7.4, start, 1, 0.39, 0, true, [u, v, 1, 0, side])
+      strip(deposit, left, right, 0.012, 0.012, end, end + 9.6, 1, 0.39, 0, true, [u, v, 0, 1, side])
+      return
+    }
+    if (!start) return
     const last = surfaceAt(track, start - 0.01)
     if (last === surface || last === 'pier' || surface === 'pier') return
     const left = edge(-1),
@@ -86,11 +105,6 @@ export function* stoneJoinSteps(track, strip, paving, rail) {
       const forward = last === material
       const districtId = district(track.id, forward ? start - 0.01 : start)
       const road = paving(material, districtId === 'haul')
-      let apron = aprons.get(road)
-      if (!apron) {
-        apron = spillMaterial(track, road, false, dust)
-        aprons.set(road, apron)
-      }
       const hard = material === 'quayside' || material === 'foundry'
       const variation = Math.cos(start * 7.03)
       // Stop before the next lane diverges. A single ribbon across a
@@ -101,7 +115,7 @@ export function* stoneJoinSteps(track, strip, paving, rail) {
       )
       const u = variation < 0 ? 0 : 1
       strip(
-        apron,
+        apron(road),
         left,
         right,
         0.012,
