@@ -31,6 +31,7 @@ function render(packet) {
   const { args, sequence, mode, first } = packet
   ages = packet.ages
   if (ages && packet.faro !== undefined) ages.faro = packet.faro
+  if (ages && packet.scoop !== undefined) ages.scoop = packet.scoop
   display.showNames = packet.showNames
   plates = null
   display.presenting = first

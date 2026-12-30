@@ -143,7 +143,9 @@ export function renderBridge(
           showNames: display.showNames,
           first: !presented || grid,
           ages,
-          faro: ages?.faro
+          // Structured clone keeps typed array elements but drops named properties.
+          faro: ages?.faro,
+          scoop: ages?.scoop
         })
         // Count the pose actually handed to the renderer, never the
         // newer inputs arriving during a slow draw.

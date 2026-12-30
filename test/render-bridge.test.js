@@ -83,7 +83,7 @@ test('a busy renderer reports the sent tick across input updates and clears it o
   assert.equal(world.renderTick, 0)
 })
 
-test('only the local driver transfers visual cues and Faro clock across the render boundary', () => {
+test('only the local driver transfers visual cues and both flight clocks across the render boundary', () => {
   const { world, sent, reply } = session()
   const race = {
     time: 23,
@@ -97,12 +97,19 @@ test('only the local driver transfers visual cues and Faro clock across the rend
   const first = sent.at(-1)
   assert.ok(first.ages instanceof Float64Array)
   assert.ok(Number.isFinite(first.faro))
-  race.cars[0].s = 673
+  assert.equal(first.scoop, null)
+  race.cars[0].s = 1255
   assert.equal(first.args[2].s, 130)
   reply(first)
+  world.render(0.016, race, race.cars[0])
+  const ramp = sent.at(-1)
+  assert.equal(ramp.ages.scoop, undefined)
+  assert.equal(ramp.scoop, 2.21)
+  reply(ramp)
   world.render(0.016, race, race.cars[1])
   assert.equal(sent.at(-1).ages, null)
   assert.equal(sent.at(-1).faro, undefined)
+  assert.equal(sent.at(-1).scoop, undefined)
 })
 
 test('loss of a render worker resolves any pending photograph once', async () => {
