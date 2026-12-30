@@ -2,6 +2,7 @@ import * as T from 'three'
 import { bystanderSteps } from './gallery-people.js'
 import { MID, randomSource } from './lido-batch.js'
 import { blazon, cobalt, gold, crimson, ivory, joinery } from './vale-tilt.js'
+import { chargeSpeed, chargeDirection } from './canter.js'
 import { cues, joustStrike } from './course-cues.js'
 
 const { abs, min, max, sin, cos, PI } = Math
@@ -192,7 +193,7 @@ function court(group, f, yaw, software) {
     pose[1] = sway * cos(age * 2.83)
     pose[2] = cheers * sin(d * 8.9)
     pose[3] = cheers * cos(d * 8.9)
-    const turn = follow * min(0.52, max(-0.31, Math.atan2(9.1 * d, 6.45)))
+    const turn = follow * min(0.52, max(-0.31, Math.atan2(chargeDirection * chargeSpeed * d, 6.45)))
     pose[4] = sin(turn)
     pose[5] = cos(turn) - 1
   }

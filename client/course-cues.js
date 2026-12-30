@@ -14,7 +14,7 @@ export const joustStrike = 2.87
 export const joustSightline = 2927
 // The gauntlet reaches the ground 0.73 s later. Save that much of the
 // approach for the fall before the court slips out of the chase lens.
-export const joustContact = pace => Math.min(joustSightline, 2945 - pace * 0.73)
+export const joustContact = pace => Math.min(joustSightline, 2941 - pace * 0.73)
 export const joustCue = ['joust', joustContact(40) - 40 * joustStrike, 2964, -1, joustStrike]
 export const cues = {
   vale: [

@@ -74,10 +74,10 @@ test('the court watches the local charge and cheers after contact, without react
   assert.equal(mesh.visible, true)
   assert.ok(pose.every(p => p === 0))
   react(joustStrike - 0.25)
-  assert.ok(pose[4] < 0)
+  assert.ok(pose[4] > 0, 'follow the red horse approaching the middle rail')
   assert.equal(Math.hypot(pose[2], pose[3]), 0)
   react(joustStrike + 0.49)
-  assert.ok(pose[4] > 0)
+  assert.ok(pose[4] < 0, 'follow the horse as it clears the broken lances')
   assert.ok(Math.hypot(pose[2], pose[3]) > 0.98)
   update(camera, 1, null, null)
   assert.ok(pose.every(p => p === 0))
@@ -191,7 +191,7 @@ test('the local charge reaches the surveyed frame at both canter and boost appro
       if (tick === 0) {
         assert.ok(Math.abs(age - joustStrike) < 0.0001)
         assert.ok(me.s <= joustSightline)
-        assert.ok(me.s + 0.73 * v <= 2945.01)
+        assert.ok(me.s + 0.73 * v <= 2941.01)
       }
     }
   }

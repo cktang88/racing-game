@@ -10,7 +10,7 @@ import { chevalier } from './chevalier.js'
 import { caparison } from './caparison.js'
 import { tiltingLance } from './tilting-lance.js'
 import { filterShadow } from './tent-shadow.js'
-import { redLead, blueLead, release } from './canter.js'
+import { redLead, blueLead, release, chargeDirection } from './canter.js'
 
 // Keep the entire fight in coordinates of the strip of level sand. Both
 // horses travel along their local -Z. The blue rider has the opposite lead.
@@ -73,13 +73,20 @@ export function* duelSteps(lists, bytes, compact) {
   }
 }
 
-export function joust(group, track, compact) {
+export function listsFrame(track) {
   const lists = new T.Group()
   const { x, y, z, yaw } = tiltFrame(track)
   lists.name = 'Joust'
   lists.visible = false
   lists.position.set(x, y, z)
   lists.rotation.y = yaw
+  lists.scale.z = chargeDirection
+  lists.updateMatrix()
+  return lists
+}
+
+export function joust(group, track, compact) {
+  const lists = listsFrame(track)
   group.add(lists)
   let draw
   if (inWorker || typeof window !== 'undefined') {
