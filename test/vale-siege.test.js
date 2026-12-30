@@ -5,6 +5,7 @@ import { siegeSteps, armAngle } from '../client/vale-siege.js'
 import { villageBatch } from '../client/hamlet.js'
 import { finishBuild } from '../client/build-steps.js'
 import { TRACKS } from '../shared/track.js'
+import { armRelease, cues, cueClock, towerFlight } from '../client/course-cues.js'
 
 test('the throwing arm reaches release without a jump and returns to its initial position', () => {
   assert.ok(armAngle(0.64) > armAngle(0.65))
@@ -13,7 +14,7 @@ test('the throwing arm reaches release without a jump and returns to its initial
   for (let i = 1; i < 760; i++) assert.ok(Math.abs(armAngle(i / 100) - armAngle((i - 1) / 100)) < 0.06)
 })
 
-test('Bellfort artillery is bounded, deterministic after a seek, and still with reduced motion', t => {
+function battery(t) {
   const gradient = { addColorStop() {} }
   const ctx = { createRadialGradient: () => gradient, fillRect() {} }
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
@@ -25,7 +26,11 @@ test('Bellfort artillery is bounded, deterministic after a seek, and still with 
   const b = villageBatch(group, false)
   const effects = finishBuild(siegeSteps(group, TRACKS.vale, b, false))
   const animate = b.finish(TRACKS.vale)
-  const camera = new T.PerspectiveCamera()
+  return { group, effects, animate, camera: new T.PerspectiveCamera() }
+}
+
+test('Bellfort artillery is bounded, deterministic after a seek, and still with reduced motion', t => {
+  const { group, effects, animate, camera } = battery(t)
   camera.position.set(540, 80, -327)
   const arm = group.getObjectByName('Costa · Bellfort · throwing arm')
   const flames = group.getObjectByName('Bellfort · burning pitch')
@@ -45,4 +50,53 @@ test('Bellfort artillery is bounded, deterministic after a seek, and still with 
   pose(2.6, true)
   assert.equal(smoke.count, 0)
   assert.equal(flames.count, 0)
+})
+
+
+test('each throwing arm and stone run once on the local clock, independent of the scenery phase', t => {
+  const { group, effects, animate, camera } = battery(t)
+  const arms = group.children.filter(m => m.name.endsWith('throwing arm'))
+  const stones = group.getObjectByName('Bellfort · trebuchet missiles')
+  const ages = new Float64Array(cues.vale.length).fill(-20)
+  const me = { id: 'home', s: 0 }
+  let machine = 0
+  for (const [i, [kind, , station]] of cues.vale.entries()) {
+    if (kind !== 'cast') continue
+    const arm = arms[machine++]
+    me.s = station - 120
+    camera.position.copy(TRACKS.vale.sample(me.s))
+    function pose(time, age, live = true) {
+      ages[i] = age
+      animate(time, 0, camera, 1, true, live, me, ages)
+      effects(time, camera, live, me, null, ages)
+      return [arm.rotation.z, ...stones.instanceMatrix.array.slice(0, stones.count * 16)]
+    }
+    assert.deepEqual(pose(1, -10), [armAngle(0)])
+    const frame = pose(1, armRelease + 0.16)
+    assert.equal(stones.count, 1)
+    assert.deepEqual(pose(8, armRelease + 0.16), frame)
+    assert.deepEqual(pose(8, armRelease + 0.16, false), [armAngle(0)])
+    assert.equal(pose(8, armRelease + towerFlight + 0.1).length, 1)
+    assert.deepEqual(pose(8, armRelease + 7.6), [armAngle(0)])
+    ages[i] = -20
+  }
+  assert.equal(machine, 4)
+})
+
+test('speed changes after release cannot rewind a trebuchet stone', () => {
+  for (const [i, [kind, trigger]] of cues.vale.entries()) {
+    if (kind !== 'cast') continue
+    for (const v of [12, 18, 40, 71, 85]) {
+      const clock = cueClock(TRACKS.vale)
+      const me = { id: 'home', v }
+      const release = trigger + armRelease * 40
+      for (let frame = -60; frame <= 0; frame++) {
+        me.s = release + v * frame / 60
+        clock(me, 12 + frame / 60)
+      }
+      assert.ok(Math.abs(clock(me, 12)[i] - armRelease) < 1e-6)
+      me.v = 0
+      assert.ok(Math.abs(clock(me, 12.25)[i] - armRelease - 0.25) < 1e-6)
+    }
+  }
 })

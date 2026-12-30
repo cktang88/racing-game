@@ -46,7 +46,8 @@ export function* courseActionSteps(group, track, software) {
       age
     if (ages)
       for (let i = 0; i < ages.length; i++) {
-        if (list[i][0] === 'breach') continue // Several walls can fall together.
+        // The siege runs several machines and wall collapses together.
+        if (list[i][0] === 'breach' || list[i][0] === 'cast') continue
         // Give the fountain time to drain and the riders room to run out.
         const long = list[i][0] === 'spill' || list[i][0] === 'joust'
         if (ages[i] < 0 || ages[i] >= (long ? 7 : 5)) continue

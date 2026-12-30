@@ -1,5 +1,6 @@
 import { breachEffects, pitchStoneSteps } from './breach.js'
 import * as T from 'three'
+import { armRelease, cueClock, cues, towerFlight } from './course-cues.js'
 import { frame, randomSource, tau } from './lido-batch.js'
 import { texture } from './textures.js'
 
@@ -83,17 +84,17 @@ function pavilion(b, track, s, side, r, paint) {
 // Local +X aims downrange. The long arm rotates through the vertical
 // while the suspended weight stays plumb on its own axle.
 const release = 2.05
-const period = 7.6
 export function armAngle(t) {
-  if (t < 0.65) return 3.87 - (3.87 - release) * (t / 0.65) ** 2
+  if (t < armRelease) return 3.87 - (3.87 - release) * (t / armRelease) ** 2
   if (t < 1.5) {
-    const u = (t - 0.65) / 0.85
+    const u = (t - armRelease) / 0.85
     return release - 1.52 * (1 - (1 - u) ** 3) + sin(u * PI * 3) * 0.13 * u
   }
   return release - 1.52 + (3.87 - release + 1.52) * smooth(min(1, (t - 1.5) / 4.7))
 }
 
-function engine(b, track, station, side, target, offset) {
+function engine(b, track, index, target) {
+  const [, , station, side] = cues.vale[index]
   const p = track.sample(station, side * 25)
   const yaw = Math.atan2(target[2] - p.z, target[0] - p.x)
   const f = frame([p.x, p.y - 0.82, p.z], yaw)
@@ -126,7 +127,7 @@ function engine(b, track, station, side, target, offset) {
   for (const x of [-8, -4, 0, 4, 8]) box(x, 0.29, 0, 0.66, 0.61, 8, wood)
   beam([0, axle, -4.26], [0, axle, 4.26], 0.51, iron, 12)
   beam([-7.68, 2.49, -4.48], [-7.68, 2.49, 4.48], 0.57, wood, 12)
-  const clock = (time, live) => (live ? (time + offset) % period : 6.82)
+  const angle = (live, ages) => armAngle(live && ages ? max(0, ages[index]) : 0)
   b.rig(
     'Bellfort · throwing arm',
     'trim',
@@ -138,9 +139,9 @@ function engine(b, track, station, side, target, offset) {
       for (const sign of sides) g.beam([11.88, 0, 0], [13.93, sign * 0.4, 0], 0.054, 0.054, oak)
       g.box([13.96, 0, 0], 0.61, 1.11, 1.25, iron)
     },
-    (m, t, camera, live) => {
+    (m, t, camera, live, ages) => {
       m.position.fromArray(f(0, axle))
-      m.rotation.set(0, -yaw, armAngle(clock(t, live)), 'YXZ')
+      m.rotation.set(0, -yaw, angle(live, ages), 'YXZ')
     }
   )
   b.rig(
@@ -155,14 +156,14 @@ function engine(b, track, station, side, target, offset) {
       }
       g.beam([0, 0, -1.99], [0, 0, 1.99], 0.27, 0.27, iron)
     },
-    (m, t, camera, live) => {
-      const a = armAngle(clock(t, live))
+    (m, t, camera, live, ages) => {
+      const a = angle(live, ages)
       m.position.fromArray(f(-4 * cos(a), axle - 4 * sin(a)))
       m.rotation.y = -yaw
     }
   )
   const start = f(14 * cos(release), axle + 14 * sin(release))
-  return { start, target, clock }
+  return { start, target, index }
 }
 
 function smokeMap() {
@@ -234,14 +235,14 @@ function bombardment(group, engines, software, map, shot) {
   }
   const pools = [fire, smoke]
   const cameraPose = new T.Quaternion()
-  return (time, camera, live, view) => {
+  return (time, camera, live, view, ages) => {
     lens = view
     missiles.count = fire.count = smoke.count = 0
     missiles.visible = false
     if (!camera?.position) return
     cameraPose.copy(camera.quaternion)
     const t = live ? time : 0
-    for (const { start, target, clock } of engines) {
+    for (const { start, target, index } of engines) {
       from.fromArray(start)
       to.fromArray(target)
       if (
@@ -249,8 +250,8 @@ function bombardment(group, engines, software, map, shot) {
         320 * 320
       )
         continue
-      const age = clock(t, live) - 0.65,
-        duration = 3.28
+      const age = live && ages ? ages[index] - armRelease : -10,
+        duration = towerFlight
       if (live && age >= 0 && age < duration + 0.49) {
         for (let i = 0; i < 18; i++) {
           const u = (age - i * 0.022) / duration
@@ -278,12 +279,12 @@ function bombardment(group, engines, software, map, shot) {
             5.4 - r * 3.5,
             i > 3 ? 0xff5311 : 0xff8523,
             1.68 * (1 - r) ** 2,
-            i + t * 4
+            i + age * 4
           )
           if (i > 6 && i % 2 === 0) puff(smoke, point, 0, 1, 0, 6, 0x5f534a, 0.62, i)
         }
       }
-      const impact = live ? max(0, 1 - Math.abs(age - duration) * 1.7) : 0
+      const impact = age >= duration ? max(0, 1 - (age - duration) * 1.7) : 0
       for (let i = 0; i < 10; i++) {
         const a = i * 2.4
         const s = (i * 0.371 + t * 0.91) % 1
@@ -334,13 +335,10 @@ export function* siegeSteps(group, track, b, software) {
     return [p.x, p.y + h, p.z]
   }
   const engines = []
-  for (const data of [
-    [824, -1, gate(1040, 19.8, 35), 5.1],
-    [900, 1, gate(1040, -19.8, 35), 2.7],
-    [975, -1, [627, 125, -252], 0.2],
-    [1542, 1, gate(1460, -19.8, 21), 1.76]
-  ]) {
-    engines.push(engine(b, track, ...data))
+  for (const [index, [kind, , station, side, , hit]] of cues.vale.entries()) {
+    if (kind !== 'cast') continue
+    const target = station === 975 ? [627, 125, -252] : gate(hit, -side * 19.8, hit === 1460 ? 21 : 35)
+    engines.push(engine(b, track, index, target))
     yield
   }
   const map = smokeMap()
@@ -348,8 +346,9 @@ export function* siegeSteps(group, track, b, software) {
   yield
   const shots = bombardment(group, engines, software, map, shot)
   const breaches = breachEffects(group, track, b.materials.masonry, map, software, shot)
-  return (time, camera, live, me, lens, ages) => {
-    shots(time, camera, live, lens)
+  const timer = cueClock(track)
+  return (time, camera, live, me, lens, ages = live && me && timer(me, time)) => {
+    shots(time, camera, live, lens, ages)
     breaches(time, camera, live, me, lens, ages)
   }
 }

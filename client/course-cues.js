@@ -12,6 +12,8 @@ export const blastBeats = [0, 0.17, 0.51, 1.02]
 // The first small firebrand precedes the main stone by up to 0.71 s.
 export const breachFlight = 1.75
 const breachLaunch = -breachFlight - 0.71
+export const armRelease = 0.65
+export const towerFlight = 3.28
 // The mounted charge, field spectators and sound share this instant.
 export const joustStrike = 2.87
 export const joustSightline = 2927
@@ -28,7 +30,14 @@ export const cues = {
     ['breach', 1373, 1460, -1],
     ['harvest', 2194, 2266, -1],
     joustCue,
-    ['bells', 3486, abbeyGate, -1]
+    ['bells', 3486, abbeyGate, -1],
+    // These machines hit the towers. The wall volleys above come from
+    // across the road. Frame each arm before its tip leaves the lens.
+    // The last station is the landing site for the opposite-side report.
+    ['cast', 699, 824, -1, armRelease, 1040],
+    ['cast', 752, 900, 1, armRelease, 1040],
+    ['cast', 814, 975, -1, armRelease, 1058],
+    ['cast', 1399, 1542, 1, armRelease, 1460]
   ],
   lido: [
     ['surf', 603, 681, -1],

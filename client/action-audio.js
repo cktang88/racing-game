@@ -1,11 +1,14 @@
 import { trackFor } from '../shared/track.js'
-import { bellStrokes, blastBeats, cues, driverShow, hibanaBeats, joustStrike, slideBeats } from './course-cues.js'
+import {
+  armRelease, bellStrokes, blastBeats, cues, driverShow, hibanaBeats, joustStrike, slideBeats, towerFlight
+} from './course-cues.js'
 import { hoofBeats, joustSound } from './joust-sound.js'
 import { sceneTime } from './scene-time.js'
 
 // Ages in scenery seconds. Wait for each fall of stone as the race advances,
 // rather than queuing a fixed volley on the audio clock through slow motion.
 const beats = {
+  cast: [0.03, armRelease, armRelease + towerFlight],
   breach: [-0.84, -0.39, 0, 0.17, 0.42, 0.82, 1.19],
   bells: bellStrokes,
   joust: hoofBeats,
@@ -36,6 +39,20 @@ function strike(tone, kind, n, side, site, distance) {
     const from = n ? 0.12 : -0.7
     tone('noise', 1900, 440, 0.72, 0.31, 0, side * from, 0.13)
     tone('sine', (n ? 990 : 1620) * bend, n ? 355 : 830, 0.54, n ? 0.061 : 0.033, 0, side * from, 0.1)
+  } else if (kind === 'cast') {
+    // Timber takes the strain, the sling snaps free, then pitch bursts
+    // against the opposite tower. Keep distant impacts below the wall.
+    const gain = Math.min(1, 72 / Math.hypot(distance, 25))
+    if (n === 0) {
+      tone('triangle', 129 * bend, 240, 0.51, 0.093 * gain, 0, pan, 0.08)
+      tone('noise', 420, 810, 0.38, 0.26 * gain, 0.03, pan, 0.07)
+    } else if (n === 1) {
+      tone('noise', 1360 * bend, 175, 0.53, 0.39 * gain, 0, pan)
+      tone('triangle', 109 * bend, 57, 0.39, 0.23 * gain, 0.026, pan)
+    } else {
+      tone('noise', 1130 * bend, 86, 0.81, 0.38 * gain, 0, -pan)
+      tone('sine', 88 * bend, 36, 0.71, 0.22 * gain, 0.018, -pan)
+    }
   } else if (kind === 'slide') {
     // Far above the bend the first two reports are cracks. As the car
     // draws alongside, the thumps and loose gravel move to the right ear.
@@ -197,7 +214,10 @@ export function actionAudio(tone, silence, encounters = driverShow()) {
         const latest = impact ? times.indexOf(joustStrike) : times.length - 1
         for (let n = latest; n >= 0 && times[n] > high[i]; n--) {
           if (age < times[n]) continue
-          if (age - times[n] < 0.18) strike(tone, cue[0], n, cue[3], i, cue[2] - s)
+          if (age - times[n] < 0.18) {
+            const station = cue[0] === 'cast' && n === 2 ? cue[5] : cue[2]
+            strike(tone, cue[0], n, cue[3], i, station - s)
+          }
           break
         }
       }

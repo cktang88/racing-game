@@ -84,7 +84,7 @@ test('all chase cues reach the renderer, fit their pools and shut off for reduce
     const render = courseAction(g, track, false)
     const temporary = g.children.filter(m => !m.name.startsWith('Via ·') && !m.name.startsWith('Bellfort ·'))
     for (const [kind, start, station] of cues[track.id]) {
-      if (kind === 'breach') continue // independent, overlapping wall clocks tested above
+      if (kind === 'breach' || kind === 'cast') continue // siege has independent overlapping clocks
       const me = Object.freeze({ id: 'chase', s: start + 45 })
       camera.position.copy(track.sample(me.s))
       camera.lookAt(new T.Vector3().copy(track.sample(station)))
