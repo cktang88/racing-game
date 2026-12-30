@@ -121,7 +121,13 @@ test('factory Sirena has a clean door and accepts the optional Flow decal on bot
     for (const decal of ['auto', 'flow']) {
       const car = build(full, 'street', 'clean', decal)
       const labels = car.userData.cabin.children.filter(o => o.material?.name?.startsWith('Sticker'))
-      assert.equal(labels.length, decal === 'auto' ? 0 : 2)
+      assert.equal(labels.length, decal === 'auto' ? 0 : 1)
+      if (decal !== 'auto') {
+        const { position } = labels[0].geometry.attributes
+        const sides = new Set()
+        for (let i = 0; i < position.count; i++) sides.add(Math.sign(position.getX(i)))
+        assert.deepEqual(sides, new Set([-1, 1]))
+      }
       car.userData.dispose()
     }
 })

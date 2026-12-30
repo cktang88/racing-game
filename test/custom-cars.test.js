@@ -139,30 +139,37 @@ test('an occupied map survives garage changes, then releases when it leaves the 
 
 test('both door prints sit on the finished body, including opponent meshes and recessed doors', t => {
   canvas(t)
-  for (const model of ['pack', 'flow', 'pursuit'])
+  for (const model of ['pack', 'flow', 'pursuit', 'estate', 'volt'])
     for (const full of [true, false]) {
       const car = build({}, full, 'street', 'topo', 'koi', model)
       const doors = meshes(car, o => o.material.name.startsWith('Sticker'))
-      assert.equal(doors.length, 2)
+      assert.equal(doors.length, 1)
       const shell = meshes(car, o => o.geometry.userData.lofts?.some(l => l.door))[0].geometry
       const p = shell.attributes.position
       const points = new Set()
       for (let i = 0; i < p.count; i++)
         points.add([Math.round(p.getX(i) * 1e5), p.getY(i), p.getZ(i)].join(','))
-      for (const door of doors) {
-        const { position, uv, normal } = door.geometry.attributes
-        assert.ok(position.count > 6)
-        assert.equal(uv.count, position.count)
-        const side = Math.sign(position.getX(0))
-        for (let i = 0; i < position.count; i++) {
-          assert.ok(normal.getX(i) * side > 0)
-          const x = position.getX(i) - side * 0.002
-          const y = position.getY(i),
-            z = position.getZ(i)
-          const k = Math.round(x * 1e5)
-          assert.ok([k - 1, k, k + 1].some(v => points.has([v, y, z].join(','))))
-          assert.ok(Math.abs(uv.getX(i) - (0.5 - (z + 0.307) / 0.866)) < 1e-5)
-        }
+      const { position, uv, normal } = doors[0].geometry.attributes
+      assert.equal(uv.count, position.count)
+      const indices = doors[0].geometry.index.array
+      const sides = new Set()
+      for (let i = 0; i < indices.length; i += 3) {
+        const side = Math.sign(position.getX(indices[i]))
+        assert.equal(Math.sign(position.getX(indices[i + 1])), side)
+        assert.equal(Math.sign(position.getX(indices[i + 2])), side)
+        sides.add(side)
+      }
+      assert.deepEqual(sides, new Set([-1, 1]))
+      assert.ok(position.count > 12)
+      for (let i = 0; i < position.count; i++) {
+        const side = Math.sign(position.getX(i))
+        assert.ok(normal.getX(i) * side > 0)
+        const x = position.getX(i) - side * 0.002
+        const y = position.getY(i),
+          z = position.getZ(i)
+        const k = Math.round(x * 1e5)
+        assert.ok([k - 1, k, k + 1].some(v => points.has([v, y, z].join(','))))
+        assert.ok(Math.abs(uv.getX(i) - (0.5 - (z + 0.307) / 0.866)) < 1e-5)
       }
       car.userData.dispose()
     }

@@ -1058,49 +1058,50 @@ function decalMaterial(decal) {
 // The 2 mm stand-off and a depth bias clear the wrap at grazing angles.
 function doorSkin(source, heading, center = 0.398) {
   const points = source.getAttribute('position')
-  return source.userData.lofts
-    .filter(l => l.door)
-    .map(({ door: side, offset, width, height }) => {
-      const geometry = new THREE.BufferGeometry()
-      const vertices = [],
-        uv = [],
-        faces = []
-      const ids = new Map()
-      function vertex(k) {
-        if (ids.has(k)) return ids.get(k)
-        const index = vertices.length / 3
-        ids.set(k, index)
-        const x = points.getX(k),
-          y = points.getY(k),
-          z = points.getZ(k)
-        vertices.push(x + 0.002 * side, y, z)
-        uv.push(0.5 - ((heading || side) * (z + 0.307)) / 0.866, 0.5 + (y - center) / 0.309)
-        return index
+  // Both sides have the same ink and draw order. Keep their winding
+  // and UVs independent while submitting the two patches together.
+  const geometry = new THREE.BufferGeometry()
+  const vertices = [],
+    uv = [],
+    faces = []
+  for (const { door: side, offset, width, height } of source.userData.lofts) {
+    if (!side) continue
+    const ids = new Map()
+    function vertex(k) {
+      if (ids.has(k)) return ids.get(k)
+      const index = vertices.length / 3
+      ids.set(k, index)
+      const x = points.getX(k),
+        y = points.getY(k),
+        z = points.getZ(k)
+      vertices.push(x + 0.002 * side, y, z)
+      uv.push(0.5 - ((heading || side) * (z + 0.307)) / 0.866, 0.5 + (y - center) / 0.309)
+      return index
+    }
+    for (let row = 1; row < height; row++) {
+      const start = offset + row * width
+      if (points.getZ(start) < -0.75 || points.getZ(start - width) > 0.14) continue
+      for (let column = 1; column < width; column++) {
+        const i = start + column
+        if (
+          Math.min(points.getY(i - 1), points.getY(i - 1 - width)) < 0.24 ||
+          Math.max(points.getY(i), points.getY(i - width)) > center + 0.162
+        )
+          continue
+        const a = vertex(i - width - 1),
+          b = vertex(i - width),
+          c = vertex(i),
+          d = vertex(i - 1)
+        if (side > 0) faces.push(a, c, b, a, d, c)
+        else faces.push(a, b, c, a, c, d)
       }
-      for (let row = 1; row < height; row++) {
-        const start = offset + row * width
-        if (points.getZ(start) < -0.75 || points.getZ(start - width) > 0.14) continue
-        for (let column = 1; column < width; column++) {
-          const i = start + column
-          if (
-            Math.min(points.getY(i - 1), points.getY(i - 1 - width)) < 0.24 ||
-            Math.max(points.getY(i), points.getY(i - width)) > center + 0.162
-          )
-            continue
-          const a = vertex(i - width - 1),
-            b = vertex(i - width),
-            c = vertex(i),
-            d = vertex(i - 1)
-          if (side > 0) faces.push(a, c, b, a, d, c)
-          else faces.push(a, b, c, a, c, d)
-        }
-      }
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
-      geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-      geometry.setIndex(faces)
-      geometry.computeVertexNormals()
-      return geometry
-    })
+    }
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geometry.setIndex(faces)
+  geometry.computeVertexNormals()
+  return geometry
 }
 
 function registration(ctx, name) {
@@ -1288,12 +1289,9 @@ function addMarkings(car, chassis, modelId, cabin, livery, decal, body, detailed
     const key = modelId + detailed + heading + (chassis === 'lift')
     const print = decals.acquire(decal)
     if (!doors.has(key)) doors.set(key, doorSkin(body, heading, coachwork[modelId].printHeight))
-    const marks = (car.userData.doorMarks = [])
-    for (const skin of doors.get(key)) {
-      const mesh = new THREE.Mesh(skin, print)
-      marks.push(mesh)
-      cabin.add(mesh)
-    }
+    const marks = new THREE.Mesh(doors.get(key), print)
+    car.userData.doorMarks = [marks]
+    cabin.add(marks)
   }
   return decal
 }
