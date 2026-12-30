@@ -1,0 +1,16 @@
+import { district } from './districts.js'
+
+// Use the same boundaries for the verge, surface, course markings and
+// wayfinding. A shortcut can be a completely different road from its parent.
+export function districtSetting(id, name) {
+  if (id === 'delta') return 'roman'
+  if (id === 'vale') return 'medieval'
+  if (id === 'caldera') return 'volcanic'
+  if (id === 'spire') return 'wild'
+  if (id === 'lido' && (name === 'cove' || name === 'cliff' || name === 'tide')) return 'beach'
+  return null
+}
+
+export function roadSetting(track, s, route = 0) {
+  return districtSetting(track.id, district(track.id, track.local(s), route))
+}
