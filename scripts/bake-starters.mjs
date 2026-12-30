@@ -25,7 +25,7 @@ try {
       : (await readdir('public/' + id)).filter(f => f.endsWith('.webp')).map(f => '/' + id + '/' + f)
     if (id === 'caldera') paths.push('/caldera.webp', '/light/caldera-sky.webp')
     paths.push('/road/' + id + '-wear.webp')
-    if (id !== 'caldera') paths.push(streetPaintPath(id))
+    if (wet) paths.push(streetPaintPath(id))
     if (!wet) paths.push('/road/timber.webp', '/road/timber-n.webp')
     if (id === 'lido') {
       paths.push('/spire/redwood.webp', streetPaintPath('delta'), '/road/vale-wear.webp', '/road/delta-wear.webp')

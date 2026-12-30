@@ -13,6 +13,8 @@ import { streetStamps, streetMarkings, streetPaintPath } from '../client/street-
 for (const track of Object.values(TRACKS)) {
   if (['lido', 'caldera', 'spire'].includes(track.id)) {
     test(track.name + ' omits the highway lettering atlas and lane paint entirely', () => {
+      const starter = JSON.parse(readFileSync(`public/first/${courseKit(track.id)}.json`))
+      assert.ok(!Object.hasOwn(starter, streetPaintPath(track.id)))
       assert.deepEqual(streetStamps(track), [])
       const mark = streetMarkings(track, () => assert.fail('unexpected paint strip'), {
         load() { assert.fail('unexpected paint texture') }
