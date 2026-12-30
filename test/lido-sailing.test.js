@@ -154,3 +154,24 @@ test('a broken reflection starts at the rail and both wake arms follow the earli
   water(time, camera, true)
   assert.ok(!mesh.visible)
 })
+
+test('distant rigs skip the helm and deck fittings, then restore them on the same mesh', () => {
+  const { boats, draw } = renderFleet()
+  const boat = boats[6]
+  const { geometry } = boat.mesh
+  const camera = new T.PerspectiveCamera()
+  function approach(distance) {
+    boat.pose(22.65)
+    camera.position.set(boat.x - distance, 7, boat.z)
+    camera.lookAt(boat.x, 7, boat.z)
+    camera.updateMatrixWorld()
+    draw(22.65, 1 / 60, camera, 1, false, true)
+    assert.ok(boat.mesh.visible)
+    return geometry.drawRange.count / 3
+  }
+  const near = approach(80)
+  const far = approach(216)
+  assert.equal(near, geometry.index.count / 3)
+  assert.ok(far < 450 && near - far > 240 && near < 750)
+  assert.equal(approach(80), near)
+})
