@@ -5,6 +5,8 @@ import { looseSurface } from './tyre-plume.js'
 const debris = {
   beach: { shades: [0xb27c45, 0xd9a868, 0xffdc96, 0xffebb9], size: 0.022, lift: 3.7, drag: 0.24, pieces: 2 },
   hardpan: { shades: [0x805841, 0x916247, 0xb67548, 0xc59777], size: 0.024, lift: 2.32, drag: 0.49, pieces: 0.4 },
+  cinder: { shades: [0x4c3023, 0x6e4231, 0x98543b, 0xb4704d], size: 0.037, lift: 3.2, drag: 0.61, pieces: 1 },
+  saltpan: { shades: [0xa98e71, 0xd6bf9b, 0xebdbbd, 0xffedd0], size: 0.026, lift: 2.42, drag: 0.52, pieces: 0.5 },
   mud: { shades: [0x492b21, 0x743e2b, 0x503328, 0x9a5835], size: 0.071, lift: 4.35, drag: 0.31, pieces: 3 },
   earth: { shades: [0x72422a, 0x9a5535, 0x503328, 0xb2734c], size: 0.053, lift: 4, drag: 0.42, pieces: 2 },
   shale: { shades: [0x74584b, 0xb48156, 0x987456, 0xc09876], size: 0.042, lift: 3.86, drag: 0.63, pieces: 2 },

@@ -121,12 +121,20 @@ test('mud clods leave the contact patches and expire on trike, six-wheel and hov
     for (let i = 0; i < 44; i++) fx.render(0.016)
     assert.equal(particles.visible, false)
   }
-  for (const conditions of [{ muddy: false }, { air: 1 }, { lift: 0.4 }, { track: 'nami' }]) {
-    fx.emit(point, model, { track: 'caldera', muddy: true, v: 45, ...conditions }, 1)
+  // The steel bridge is clean. The dry start grid now throws loose shale.
+  const car = { track: 'caldera', s: 18, v: 45 }
+  for (const conditions of [{ s: 2584 }, { air: 1 }, { lift: 0.4 }, { track: 'nami' }]) {
+    fx.emit(point, model, { ...car, ...conditions }, 1)
   }
   fx.render(0.03)
   assert.equal(particles.count, 0)
-  for (let i = 0; i < 500; i++) fx.emit(point, model, { track: 'caldera', muddy: true, v: 45 }, 1)
+  for (const [s, count] of [[18, 2], [210, 1], [1300, 1]]) {
+    fx.emit(point, model, { ...car, s }, 1)
+    fx.render(0.03)
+    assert.equal(particles.count, count, 'dry fragments at ' + s + ' m')
+    fx.reset()
+  }
+  for (let i = 0; i < 500; i++) fx.emit(point, model, { ...car, muddy: true }, 1)
   fx.render(0.03)
   assert.equal(particles.count, particles.instanceMatrix.count)
   fx.reset()
