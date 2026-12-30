@@ -217,12 +217,12 @@ function cloth(blue, small) {
         x += fold * (0.005 + 0.019 * fan) * (rear ? smoothstep(v, 0, 0.14) : 1) + lift
         return vertex(s * x, y, z, color, (0.93 + 0.1 * fold) * (1 - 0.13 * fan))
       }
-      const n = rear ? (small ? 12 : 24) : small ? 7 : 14
+      const n = rear ? (small ? 16 : 32) : small ? 7 : 14
       function patch(start, end, v1, v2, count, rows, color, lift = 0) {
         for (let j = 0; j <= rows; j++)
           for (let i = 0; i <= count; i++) {
             const u = start + ((end - start) * i) / count
-            const v = v1 + ((v2 - v1) * j) / rows + (blue && lift ? abs(u - 0.544) * 0.57 : 0)
+            const v = v1 + ((v2 - v1) * j) / rows + (blue && lift ? abs(u - 9 / 16) * 0.57 : 0)
             const p = point(u, v, color, lift)
             if (!j || !i) continue
             if (s > 0) faces.push(p - count - 2, p - count - 1, p, p - count - 2, p, p - 1)
@@ -234,18 +234,19 @@ function cloth(blue, small) {
       patch(0, 1, 0.925, 0.972, n, 1, dye)
       patch(0, 1, 0.972, 1, n, 1, braid)
       if (rear) {
-        // Embroidered arms ride the same folds and deformation as the field.
+        // Match the embroidery to whole columns of the backing mesh.
+        // A coarser fold can otherwise swallow the edge of a chevron.
+        const sew = (a, b, v1, v2, rows = 2) =>
+          patch(a / 16, b / 16, v1, v2, ((b - a) * n) / 16, rows, braid, 0.008)
         if (blue) {
-          for (const v of [0.279, 0.477])
-            for (const half of [0, 1])
-              patch(0.324 + half * 0.22, 0.544 + half * 0.22, v, v + 0.084, small ? 4 : 8, 2, braid, 0.009)
+          for (const v of [0.279, 0.477]) {
+            sew(5, 9, v, v + 0.084)
+            sew(9, 13, v, v + 0.084)
+          }
         } else {
-          patch(0.49, 0.593, 0.254, 0.783, small ? 2 : 4, 9, braid, 0.009)
-          for (const [a, b] of [
-            [0.318, 0.49],
-            [0.593, 0.765]
-          ])
-            patch(a, b, 0.437, 0.54, small ? 3 : 6, 2, braid, 0.009)
+          sew(8, 10, 0.254, 0.783, 9)
+          sew(5, 8, 0.437, 0.54)
+          sew(10, 13, 0.437, 0.54)
         }
       }
     }
@@ -323,6 +324,7 @@ function reins(mount, rider, small) {
     neck = new T.Vector3()
   return (t, angle) => {
     const loose = rider.released ? smoothstep(t, 0.116, 0.456) : 0
+    const released = rider.released ? smoothstep(t, 0.116, 0.19) : 0
     neck.set(0, 1.619, -0.513).applyMatrix4(mount.bones[2].matrix)
     c.copy(mount.seat).add(rider.rein)
     if (rider.released) {
@@ -343,6 +345,13 @@ function reins(mount, rider, small) {
           .addScaledVector(c, f * f)
         p.x += s * f * k * (0.343 - 0.048 * sin(angle + 2 * f))
         p.y += 0.016 * sin(angle + 2.7 * f) * k * f
+        // Once the glove opens, turn the two sides of the loop
+        // across the withers with a common tangent at the join.
+        if (released) {
+          const round = released * smoothstep(f, 0.56, 1)
+          p.y += round * (c.y - p.y)
+          p.z += round * (c.z - p.z)
+        }
         const w = small ? 0.013 : 0.009
         pos.setXYZ(j++, p.x, p.y - w, p.z + w * 0.52)
         pos.setXYZ(j++, p.x, p.y + w, p.z - w * 0.52)
