@@ -172,11 +172,11 @@ const range = {
 }
 
 // The outer boxes group several landforms under one material. Inside
-// them, reject complete spans of triangle indices. Leave moving meshes
-// and shadow casters alone. A span outside the lens can still block sun.
+// them, reject complete spans of triangle indices. Moving meshes use
+// their own batches and never enter this world-space visibility pass.
 function* sectors(m, label) {
   const count = m.geometry.index.count
-  if (m.castShadow || count < 1240) return
+  if (count < 1240) return
   const stride = (label === 'earth' ? 32 : label === 'skin' ? 128 : 48) * 3
   const ends = []
   for (let i = stride; i < count; i += stride) ends.push(i)
@@ -238,11 +238,12 @@ export function batches(group, materials) {
     palette.clear()
     const frustum = new T.Frustum(),
       matrix = new T.Matrix4()
-    return function cull(camera, scale = 1) {
+    return function cull(camera, scale = 1, sunMap = true) {
       if (!camera?.isPerspectiveCamera) {
         for (const { m, compact } of local) {
           compact?.(null)
           m.visible = true
+          m.layers.set(0)
         }
         return
       }
@@ -253,11 +254,20 @@ export function batches(group, materials) {
       for (const { m, compact } of local) {
         const box = m.geometry.boundingBox
         const distance = m.userData.range
-        m.visible =
-          (!distance ||
-            box.distanceToPoint(camera.position) < distance * (m.userData.fixedRange ? 1 : factor)) &&
-          (frustum.intersectsBox(box) || (m.castShadow && box.distanceToPoint(camera.position) < 72))
-        if (m.visible && compact) m.visible = compact(frustum)
+        const cast = sunMap && m.castShadow
+        const d = distance || cast ? box.distanceToPoint(camera.position) : 0
+        if (distance && d >= distance * (m.userData.fixedRange ? 1 : factor)) {
+          m.visible = false
+          continue
+        }
+        const seen = frustum.intersectsBox(box)
+        m.visible = seen || (cast && d < 72)
+        // Layer one is only visible to the sun. Restore the entire
+        // caster when shadows return, even after a camera cut.
+        m.layers.set(seen ? 0 : 1)
+        if (!m.visible || !compact) continue
+        if (!cast) m.visible = compact(frustum)
+        else if (m.geometry.drawRange.count < m.geometry.index.count) compact(null)
       }
     }
   }

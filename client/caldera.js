@@ -1032,14 +1032,14 @@ export function* addCalderaSteps(group, track, software) {
   const cull = yield* buildSteps(track)
   const light = yield* rimLightSteps(group)
   const air = basinAir(group, track, frame, ground, materials.dust)
-  return (time, dt, camera, scale, _sunMap, _live, _me, ages) => {
+  return (time, dt, camera, scale, sunMap, _live, _me, ages) => {
     light(ages)
     update(time)
     flow(time)
     // Beyond the ridge neither the bridge nor its train is visible.
     // Panorama bakes supply no perspective camera and retain the train.
     train.visible = !camera?.isPerspectiveCamera || camera.position.distanceToSquared(rail) < 250 * 250
-    cull(camera, scale)
+    cull(camera, scale, sunMap)
     air(time, camera, scale)
   }
 }

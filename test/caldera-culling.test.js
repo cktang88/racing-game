@@ -76,10 +76,17 @@ test('Caldera culls complete cells, keeping displaced rock and offscreen casters
       assert.equal(rock.visible, true)
       assert.ok(g.drawRange.count > 0 && g.drawRange.count < 0.8 * full.length)
       const written = g.index.version
+      const shadowVersion = caster.geometry.index.version
       update(camera)
       assert.equal(g.index.version, written)
       assert.equal(caster.visible, true)
-      assert.equal(caster.geometry.index.version, 0)
+      assert.equal(caster.geometry.index.version, shadowVersion)
+      assert.deepEqual(caster.geometry.index.array, full)
+      update(camera, 0.6, false)
+      const reduced = caster.geometry.drawRange.count
+      assert.equal(reduced, g.drawRange.count)
+      assert.deepEqual(caster.geometry.index.array.slice(0, reduced), g.index.array.slice(0, reduced))
+      update(camera, 1, true)
       assert.deepEqual(caster.geometry.index.array, full)
       let offset = 0
       for (let i = 0; i < full.length; i += 3) {
@@ -100,8 +107,20 @@ test('Caldera culls complete cells, keeping displaced rock and offscreen casters
     camera.lookAt(-1, 0, 0)
     update(camera)
     update(null)
+    assert.equal(caster.layers.mask, 1)
+    assert.deepEqual(caster.geometry.index.array, full)
     assert.equal(rock.visible, true)
     assert.deepEqual(g.index.array, full)
     assert.equal(g.drawRange.count, full.length)
   }
+  camera.position.set(-10, 0, 0)
+  camera.lookAt(-20, 0, 0)
+  update(camera, 1, true)
+  assert.equal(caster.visible, true)
+  assert.equal(caster.layers.mask, 2, 'offscreen shadow does not enter the colour pass')
+  update(camera, 0.6, false)
+  assert.equal(caster.visible, false)
+  update(null)
+  assert.equal(caster.layers.mask, 1)
+  assert.equal(caster.visible, true)
 })
