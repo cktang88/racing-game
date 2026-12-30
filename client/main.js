@@ -10,6 +10,7 @@ import '@fontsource/barlow-condensed/latin-900.css'
 import './style.css'
 import { createWorld } from './world.js'
 import { graphics } from './graphics.js'
+import { loadMeter } from './load-meter.js'
 import { createAudio } from './audio.js'
 import { driverShow } from './course-cues.js'
 import { createScore } from './score.js'
@@ -171,6 +172,7 @@ document.addEventListener('pointerdown', unlock)
 document.addEventListener('keydown', unlock)
 document.addEventListener('visibilitychange', music)
 const loading = $('loading')
+const meter = loadMeter($('load-meter'))
 const menu = $('menu')
 menu.inert = $('tools').inert = true
 const starting = (step, label) =>
@@ -322,6 +324,7 @@ function menuBack() {
 }
 
 function show(view) {
+  meter.close()
   lesson.hide()
   replay?.close()
   if (view !== 'race' && view !== 'results') film = null
@@ -586,6 +589,7 @@ function openGrid(data) {
   world.setup(race, id, awaitingGrid)
   if (!continuing) show('race')
   else hud.reset()
+  if (awaitingGrid) gridProgress()
   if (countdown === 3) audio.play('countdown')
   send('input', input())
 }
@@ -1152,6 +1156,21 @@ window.addEventListener('hashchange', () => {
   if (!embedded && location.hash && !room && !solo) show('multi')
 })
 
+function gridProgress() {
+  const track = trackFor(race.track)
+  const status = warmFrames || submittedGrid
+    ? ['Preparing starting grid', 87 + Math.round(12 * warmFrames / (world.software ? 2 : 3))]
+    : world.loadingStatus('race')
+  meter.update('grid-' + race.id, track.name, status, world.software ? 4.5 : 1.4)
+}
+
+function showPreviewProgress() {
+  const editing = page === 'garage'
+  const track = trackFor(page === 'lobby' && room ? room.track : driver.track)
+  meter.update(editing ? 'garage' : track.id, editing ? 'Garage' : track.name,
+    world.loadingStatus(page), world.software ? 2.5 : .9)
+}
+
 // Present either the local simulation or a forecast of the latest server frame.
 function advance(now, dt) {
   if (roll) {
@@ -1163,25 +1182,25 @@ function advance(now, dt) {
   if (solo?.paused) return
   let ticks = -180
   if (awaitingGrid) {
-    $('pending').hidden = false
-    const label = sentReady
-      ? 'Waiting for drivers…'
-      : warmFrames || submittedGrid
-        ? 'On the grid'
-        : world.loadingLabel || 'Preparing cars'
-    if ($('pending').textContent !== label) $('pending').textContent = label
+    if (sentReady) {
+      meter.close()
+      const pending = $('pending')
+      pending.hidden = false
+      if (pending.textContent !== 'Waiting for drivers…') pending.textContent = 'Waiting for drivers…'
+    } else gridProgress()
     hud.update(race, me, null, pad.active)
     if (!submittedGrid) {
       submittedGrid = world.render(dt, race, me) === true
     } else if (!sentReady && world.drawComplete()) {
-      delete document.body.dataset.gridLoading
-      delete document.body.dataset.opening
       // Re-render the start after texture and material callbacks have run.
       // No simulation time is spent on these frames.
       if (++warmFrames < (world.software ? 2 : 3)) {
         submittedGrid = false
         return
       }
+      delete document.body.dataset.gridLoading
+      delete document.body.dataset.opening
+      meter.close()
       if (solo) {
         awaitingGrid = false
         lastStep = performance.now()
@@ -1268,6 +1287,7 @@ function advance(now, dt) {
   if (world.render(dt, view, driverPose, false, frameTime) !== false && document.body.dataset.gridLoading) {
     delete document.body.dataset.gridLoading
     delete document.body.dataset.opening
+    meter.close()
   }
   audio.update(driverPose, view, now)
   score.drive(me.s / (trackFor(race.track).length * lapsFor(race.track)))
@@ -1276,6 +1296,7 @@ function advance(now, dt) {
 let prev = performance.now()
 function failGraphics(reason) {
   if (loading.dataset.failed) return
+  meter.close()
   if ($('modal').open) $('modal').close()
   clearInputs()
   clearInterval(localTimer)
@@ -1305,6 +1326,7 @@ function nextFrame(now) {
   if (page === 'race') advance(now, dt)
   else if (replay) replay.draw(now, dt)
   else {
+    if (document.body.dataset.opening) showPreviewProgress()
     if (page === 'lobby' && room.quick)
       $('wait').textContent = Math.max(0, Math.ceil((waitUntil - now) / 1000))
     if (menuBusy(now)) {
@@ -1320,9 +1342,11 @@ function nextFrame(now) {
     }
     world.prepare?.()
     if (world.render(dt, null, null, page === 'garage') === false) {
+      showPreviewProgress()
       requestAnimationFrame(frame)
       return
     }
+    meter.close()
   }
   if (document.body.dataset.opening && page !== 'race') delete document.body.dataset.opening
   requestAnimationFrame(frame)
@@ -1335,6 +1359,7 @@ if (!loading.dataset.failed) {
   loading.hidden = true
   if (files.transient) warnSave()
   // Give the menu a paint and a chance to navigate straight to the garage.
-  introUntil = performance.now() + 750
+  introUntil = performance.now() + 180
+  showPreviewProgress()
   requestAnimationFrame(frame)
 }

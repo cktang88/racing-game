@@ -38,13 +38,19 @@
   <div id="wash"></div>
   <header id="tools"></header>
   <main id="menu"></main>
+  <div id="load-meter" hidden>
+    <div role="status"><b></b><span></span></div>
+    <strong></strong><small></small>
+    <progress aria-label="Loading progress" max="100"></progress>
+  </div>
   <dialog id="modal"></dialog>
   <div id="toast" role="status" hidden></div>
   <div id="loading" role="status" aria-live="polite">
     <div><img src="/turbolido.svg" width="380" alt="Turbolido"><span class="series">World Racing Series</span></div>
     <div class="launch-meter">
     <progress max="4" aria-label="Starting the game"></progress>
-    <strong>Preparing the paddock</strong>
+    <strong>Loading game files</strong>
+    <small id="boot-time">Getting started</small>
     <p hidden></p>
     <nav hidden><a id="retry">Try again</a><a id="compatibility" hidden>Use WebGL</a></nav>
     </div>

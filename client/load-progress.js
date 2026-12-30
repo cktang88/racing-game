@@ -32,7 +32,7 @@ export function buildProgress(id) {
 // Measure from the first milestone seen. A warm grid can skip scenery
 // entirely. Repeated frames at the same milestone must not wind a timer
 // down to zero while the browser is still compiling the first picture.
-export function estimateLoad() {
+export function estimateLoad(firstFrameSeconds = 0) {
   let start, first, previous, estimate, measured
   return (now, percent) => {
     if (start == null) {
@@ -43,7 +43,12 @@ export function estimateLoad() {
     if (percent > previous) {
       previous = percent
       if (elapsed >= 0.55 && percent - first >= 9 && percent < 93) {
-        const remaining = (elapsed * (100 - percent)) / (percent - first)
+        // The first frame is dominated by shader creation and GPU work.
+        // Don't price it as though it were just another strip of asphalt.
+        const remaining = Math.max(
+          (elapsed * (100 - percent)) / (percent - first),
+          firstFrameSeconds * (percent >= 87 ? 0.36 : 1)
+        )
         const next = elapsed + remaining
         estimate = estimate == null ? next : 0.74 * next + 0.26 * estimate
         measured = elapsed

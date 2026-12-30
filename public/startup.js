@@ -7,6 +7,15 @@
   const message = root.querySelector('p')
   const title = root.querySelector('strong')
   const bar = root.querySelector('progress')
+  const clock = document.getElementById('boot-time')
+  const start = performance.now()
+  function elapsed() {
+    clock.textContent =
+      (bar.value ? 'Step ' + bar.value + ' of ' + bar.max + ' · ' : '') +
+      Math.floor((performance.now() - start) / 1000) +
+      ' s elapsed'
+  }
+  const timer = setInterval(elapsed, 1000)
   const nav = root.querySelector('nav')
   retry.href = location.href
   retry.onclick = e => {
@@ -24,6 +33,8 @@
     for (const el of document.body.children) if (el !== root) el.inert = true
     root.hidden = nav.hidden = message.hidden = false
     bar.hidden = true
+    clock.hidden = true
+    clearInterval(timer)
     compatibility.hidden = !gpu
     title.textContent =
       reason === 'download'
@@ -60,5 +71,7 @@
     if (root.dataset.failed) return
     bar.value = e.detail.step
     title.textContent = e.detail.label
+    elapsed()
+    if (bar.value === bar.max) clearInterval(timer)
   })
 })()

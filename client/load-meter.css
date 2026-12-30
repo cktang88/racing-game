@@ -1,0 +1,101 @@
+/* Leave every button, camera drag and keyboard target live. */
+#load-meter {
+  position: fixed;
+  z-index: 7;
+  pointer-events: none;
+  user-select: none;
+  right: max(3.9vw, env(safe-area-inset-right));
+  top: max(15vh, calc(58px + env(safe-area-inset-top)));
+  width: clamp(248px, 22vw, 360px);
+  padding: 0.74em 1em 0.88em;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.65em;
+  background: linear-gradient(105deg, #07182ff5, #081423ed);
+  border-left: 3px solid var(--hot);
+  box-shadow: 0 0.24em 0.9em #02081733;
+  font:
+    700 clamp(13px, 1.1vw, 19px) / 1.15 Barlow,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: white;
+}
+#load-meter [role='status'] {
+  display: contents;
+}
+#load-meter b,
+#load-meter strong {
+  font: italic 900 1.42em/1 var(--sport);
+  text-transform: uppercase;
+  letter-spacing: 0.012em;
+}
+#load-meter b,
+#load-meter span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#load-meter strong {
+  grid-column: 2;
+  grid-row: 1;
+  color: #91f4f9;
+  text-align: right;
+}
+#load-meter small,
+#load-meter span {
+  font: inherit;
+  font-weight: 500;
+  margin-top: 0.36em;
+}
+#load-meter small {
+  color: #c6e3f3;
+  text-align: right;
+}
+#load-meter progress {
+  grid-column: 1/-1;
+  appearance: none;
+  border: none;
+  height: 4px;
+  background: #a6cfe238;
+  margin-top: 0.58em;
+  width: 100%;
+}
+#load-meter progress::-webkit-progress-bar {
+  background: transparent;
+}
+#load-meter progress::-webkit-progress-value {
+  background: #ff512f;
+}
+#load-meter progress::-moz-progress-bar {
+  background: #ff512f;
+}
+body[data-view='race'] #load-meter {
+  right: 50%;
+  top: 50%;
+  translate: 50% -50%;
+  width: min(400px, 86vw);
+  font-size: clamp(14px, min(3vw, 2.9vh), 19px);
+  padding: 1.1em 1.4em 1.3em;
+}
+@media (max-height: 490px) {
+  #load-meter {
+    font-size: 12px;
+    top: max(19%, 56px);
+    width: min(47vw, 252px);
+    padding: 0.56em 0.74em;
+  }
+}
+@media (max-aspect-ratio: 98/100) {
+  #load-meter {
+    right: 50%;
+    translate: 50% -50%;
+    top: 36%;
+    width: min(80vw, 310px);
+  }
+  body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #load-meter {
+    top: 22%;
+    translate: 50% -50%;
+  }
+}

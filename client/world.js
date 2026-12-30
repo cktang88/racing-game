@@ -720,9 +720,6 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
   return {
     software,
     prepare,
-    get loadingLabel() {
-      return this.loadingStatus('race')[0]
-    },
     loadingStatus(mode) {
       if (mode === 'garage') {
         if (selection || !showcase) return ['Fitting bodywork', 12]
