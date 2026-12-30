@@ -1,111 +1,21 @@
+import { effectBank } from './effect-bank.js'
 import { courseKit } from './course-kit.js'
 import { roadProfile, jointVoice, tyreProfiles } from './deck-audio.js'
 
 const unit = x => Math.max(0, Math.min(1, x))
 
-// The road wheels compress in two groups, then the struts rebound. Hover
-// cars instead bleed pressure out through the vanes on the way back down.
-// Both envelopes have finite tails, independent of the render frame rate.
-function touchdown(ctx, noise, hover) {
-  const rate = Math.min(ctx.sampleRate, 48000)
-  const data = ctx.createBuffer(2, Math.ceil(0.4 * rate), rate)
-  const source = noise.getChannelData(0)
-  for (let k = 0; k < 2; k++) {
-    const out = data.getChannelData(k)
-    const delay = k ? 0.007 : 0
-    let rumble = 0,
-      grit = 0,
-      phase = 0,
-      thump = 0,
-      skin = 0,
-      air = 0
-    const release = Math.exp(-1 / (rate * 0.057))
-    const fade = Math.exp(-1 / (rate * (hover ? 0.064 : 0.018)))
-    for (let i = 0; i < out.length; i++) {
-      const t = i / rate
-      if (
-        i === Math.floor(delay * rate) ||
-        i === Math.floor((0.032 - delay * 0.7) * rate) ||
-        i === Math.floor((0.102 + delay) * rate)
-      ) {
-        const strength = t < 0.018 ? 1 : t < 0.08 ? 0.68 : 0.27
-        thump += strength
-        skin += strength
-      }
-      const x = source[i + k * out.length]
-      rumble += 0.023 * (x - rumble)
-      grit += 0.265 * (x - grit)
-      air += 0.091 * (x - air)
-      const envelope = unit(t / 0.003) * unit((0.4 - t) / 0.028)
-      if (hover) {
-        phase += (Math.PI * 2 * (74 + 185 * Math.exp(-t * 21))) / rate
-        out[i] =
-          envelope *
-          unit(t / 0.032) *
-          Math.exp(-t * 11) *
-          (0.22 * Math.sin(phase) + air * 1.63 + 0.63 * rumble)
-      } else {
-        phase += (2 * Math.PI * (66 + 82 * thump)) / rate
-        out[i] =
-          envelope * (thump * (0.39 * Math.sin(phase) + 0.49 * rumble) + skin * (0.84 * grit + 0.13 * x))
-      }
-      thump *= release
-      skin *= fade
-    }
-  }
-  return data
-}
-
-// A stream of irregular gravel taps under the floor. A short stereo
-// texture plays faster with road speed. This avoids one node per particle.
-function stones(ctx, noise) {
-  const rate = Math.min(ctx.sampleRate, 48000)
-  const data = ctx.createBuffer(2, rate, rate)
-  const source = noise.getChannelData(0)
-  for (let k = 0; k < 2; k++) {
-    const out = data.getChannelData(k)
-    const fade = Math.exp(-1 / (rate * 0.0042)),
-      bounceFade = Math.exp(-1 / (rate * 0.014))
-    let bounce = 0,
-      crack = 0,
-      body = 0,
-      knock = 0
-    for (let i = 0; i < rate; i++) {
-      const x = source[i + k * rate]
-      if (x > 0.996) crack = 0.66
-      if (x < -0.9987) knock = 0.91
-      bounce += 0.48 * (x - bounce)
-      body += 0.093 * (x - body)
-      out[i] = (bounce * crack + body * knock) * Math.min(1, i * 0.005, (rate - 1 - i) * 0.005)
-      knock *= bounceFade
-      crack *= fade
-    }
-  }
-  return data
-}
-
-export function roadVoice(ctx, mix, layers, noise) {
+export function roadVoice(ctx, mix, layers, noise, clips = effectBank(ctx, noise)) {
   const left = layers.band(layers.pan(mix, -0.68), 0.58, 0.29)
   const right = layers.band(layers.pan(mix, 0.68), 0.58, 1.33)
   const road = layers.band(mix, 1.15, 0.11)
   const loose = layers.band(mix, 1.05, 0.81)
   const dirt = layers.gain(mix)
-  const gravel = layers.source(0.02, stones(ctx, noise))
+  const gravel = clips.loop('gravel', 0.02)
   gravel.connect(dirt)
-  const joints = jointVoice(ctx, mix, layers, noise)
+  const joints = jointVoice(ctx, mix, layers, noise, clips)
   const slide = layers.pan(mix)
   const scrub = layers.band(slide, 4.5, 0.46)
   const squeal = layers.band(slide, 31, 0.57)
-  // Keep the first input fast. Precompute the landing clips between
-  // frames, or during takeoff when idle callbacks are unavailable.
-  const clips = []
-  const clip = hover => (clips[Number(hover)] ??= touchdown(ctx, noise, hover))
-  if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(() => {
-      clip(false)
-      requestIdleCallback(() => clip(true))
-    })
-  }
   let looseAt = null,
     gripLost = -1,
     falling = 0,
@@ -122,7 +32,7 @@ export function roadVoice(ctx, mix, layers, noise) {
     stop()
     const z = unit((descent - 1) / 10)
     const source = ctx.createBufferSource()
-    source.buffer = clip(hover)
+    source.buffer = clips.get(hover ? 'hover' : 'landing')
     source.playbackRate.value = 1.13 - 0.19 * z + (me.chassis === 'lift' ? -0.044 : 0)
     const level = layers.gain(mix, (hover ? 0.81 : 0.58) * (0.34 + 0.66 * z))
     source.connect(level)
@@ -147,7 +57,8 @@ export function roadVoice(ctx, mix, layers, noise) {
       descent = 0
     }
     if (me.air) {
-      if (!falling) clip(hover)
+      // With no worker, prepare during takeoff instead of on contact.
+      if (!falling && !clips.pending) clips.get(hover ? 'hover' : 'landing')
       falling = Math.max(falling, me.air)
       descent = Math.max(descent, -(me.vy || 0))
     } else if (falling) {

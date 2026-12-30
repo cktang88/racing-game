@@ -1,3 +1,4 @@
+import { effectBank } from './effect-bank.js'
 import { WHEELBASE } from '../shared/vehicle.js'
 import { surfaceAt } from './districts.js'
 
@@ -28,40 +29,8 @@ export function roadProfile(track, me) {
   return tyreProfiles[surfaceAt(track, me.s, route)]
 }
 
-// Five slightly uneven bridge joints per loop.
-// A single stereo pulse train drives the resonators at any frame rate.
-// The delay between axles scales with the road speed, not the frame time.
-function joints(ctx, noise) {
-  const rate = Math.min(24000, ctx.sampleRate)
-  const data = ctx.createBuffer(2, rate, rate)
-  const source = noise.getChannelData(0)
-  for (let c = 0; c < 2; c++) {
-    const pcm = data.getChannelData(c)
-    for (const [at, strength] of [
-      [0.013, 0.86],
-      [0.219, 1],
-      [0.412, 0.78],
-      [0.593, 0.53],
-      [0.818, 0.93]
-    ]) {
-      const start = Math.round((at + c * 0.0032) * rate)
-      let low = 0,
-        mid = 0
-      for (let i = 0; i < rate * 0.069; i++) {
-        const x = source[start + i + c * rate]
-        low += 0.064 * (x - low)
-        mid += 0.42 * (x - mid)
-        const t = i / rate
-        const env = strength * Math.min(1, t * 660)
-        pcm[start + i] = env * (2.3 * low * Math.exp(-t * 72) + 1.38 * mid * Math.exp(-t * 225))
-      }
-    }
-  }
-  return data
-}
-
-export function jointVoice(ctx, mix, layers, noise) {
-  const loop = layers.source(0, joints(ctx, noise))
+export function jointVoice(ctx, mix, layers, noise, clips = effectBank(ctx, noise)) {
+  const loop = clips.loop('joints', 0)
   const level = layers.gain(mix)
   const ring = ctx.createBiquadFilter()
   ring.type = 'peaking'

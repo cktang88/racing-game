@@ -125,7 +125,7 @@ export function createSoundstage(ctx, master, noise) {
   return finishBuild(soundstageSteps(ctx, master, noise))
 }
 
-export function* soundstageSteps(ctx, master, noise) {
+export function* soundstageSteps(ctx, master, noise, clips) {
   const layers = buildLayers(ctx, noise)
   const output = ctx.createGain()
   output.gain.value = 0
@@ -134,7 +134,7 @@ export function* soundstageSteps(ctx, master, noise) {
   const bank = yield* engineBankSteps(ctx)
   const engine = engineVoice(ctx, dip, layers, bank)
   yield
-  const road = roadVoice(ctx, dip, layers, noise)
+  const road = roadVoice(ctx, dip, layers, noise, clips)
   yield
   const field = fieldVoice(dip, layers, bank)
   yield

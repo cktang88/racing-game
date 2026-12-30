@@ -105,7 +105,7 @@ export function createAudio(encounters) {
     yield
     contacts ??= contactAudio(ctx, master, buffer)
     yield
-    stage = yield* soundstageSteps(ctx, master, buffer)
+    stage = yield* soundstageSteps(ctx, master, buffer, contacts.clips)
   }
   const building = prepare()
   function warmStage() {

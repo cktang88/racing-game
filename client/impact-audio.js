@@ -1,39 +1,8 @@
-import { contactClip, materials } from './impact-synthesis.js'
-
-// Preparing the full bank on the unlock gesture could hold up the first
-// frame. Use a short-lived worker and keep individual clips available on
-// demand for browsers that disallow workers or races joined in progress.
-function contactBank(ctx) {
-  const rate = Math.min(ctx.sampleRate, 48000)
-  const buffers = new Map()
-  function store(kind, clip) {
-    if (buffers.has(kind)) return
-    const buffer = ctx.createBuffer(1, clip.length, rate)
-    buffer.getChannelData(0).set(clip)
-    buffers.set(kind, buffer)
-  }
-  if (typeof Worker !== 'undefined') {
-    try {
-      const worker = new Worker(new URL('./impact-worker.js', import.meta.url), { type: 'module' })
-      worker.onmessage = ({ data }) => {
-        store(data.kind, data.clip)
-        if (buffers.size === materials.length) worker.terminate()
-      }
-      worker.onerror = () => worker.terminate()
-      worker.postMessage(rate)
-    } catch {
-      // A restrictive worker-src policy can block construction.
-    }
-  }
-  return source => {
-    const kind = materials.includes(source) ? source : 'car'
-    if (!buffers.has(kind)) store(kind, contactClip(kind, rate))
-    return buffers.get(kind)
-  }
-}
+import { effectBank } from './effect-bank.js'
+import { materials } from './impact-synthesis.js'
 
 export function contactAudio(ctx, master, noise) {
-  const bufferFor = contactBank(ctx)
+  const clips = effectBank(ctx, noise, true)
 
   function place(source, pan) {
     if (!ctx.createStereoPanner) {
@@ -101,7 +70,7 @@ export function contactAudio(ctx, master, noise) {
       fade(quietest, now)
     }
     const input = ctx.createBufferSource()
-    input.buffer = bufferFor(kind)
+    input.buffer = clips.get(materials.includes(kind) ? kind : 'car')
     const speed = Math.min(1, (event.speed || 0) / 62)
     input.playbackRate.value = 1.15 - force * 0.28 + 0.07 * speed + Math.random() * 0.12
     const trim = ctx.createGain()
@@ -130,5 +99,5 @@ export function contactAudio(ctx, master, noise) {
     for (const voice of active) fade(voice, ctx.currentTime)
   }
 
-  return { impact, update, stop }
+  return { impact, update, stop, clips }
 }

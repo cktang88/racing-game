@@ -4,6 +4,7 @@ import * as T from 'three'
 import { impactParticles } from '../client/impact-particles.js'
 import { contactAudio } from '../client/impact-audio.js'
 import { contactClip } from '../client/impact-synthesis.js'
+import { roadClip, roadClips } from '../client/road-synthesis.js'
 import { skidMarks, rearRubber } from '../client/impact-skids.js'
 import { tireEffects } from '../client/effects.js'
 
@@ -547,9 +548,9 @@ function audioRig(stereo = true) {
     currentTime: 1,
     sampleRate: 48000,
     createBiquadFilter: () => ({ ...node(), frequency: param(), Q: param() }),
-    createBuffer: (n, length) => {
-      const data = new Float32Array(length)
-      return { getChannelData: () => data }
+    createBuffer: (n, length, sampleRate) => {
+      const data = Array.from({ length: n }, () => new Float32Array(length))
+      return { getChannelData: i => data[i], sampleRate }
     },
     createGain: () => ({ ...node(), gain: param() }),
     createBufferSource: () => {
@@ -564,11 +565,14 @@ function audioRig(stereo = true) {
       pans.push(speaker)
       return speaker
     }
-  const fx = contactAudio(ctx, node(), {})
-  return { fx, sources, pans }
+  const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+  const pcm = noise.getChannelData(0)
+  for (let i = 0; i < pcm.length; i++) pcm[i] = ((i * 97) % 201) / 100 - 1
+  const fx = contactAudio(ctx, node(), noise)
+  return { fx, sources, pans, pcm }
 }
 
-test('the worker transfers each material once and releases after the bank fills', async t => {
+test('the worker transfers each road and material clip once and releases after the bank fills', async t => {
   const before = { Worker: globalThis.Worker, self: globalThis.self }
   t.after(() => {
     for (const [key, value] of Object.entries(before)) {
@@ -581,27 +585,74 @@ test('the worker transfers each material once and releases after the bank fills'
   globalThis.self = {}
   await import('../client/impact-worker.js')
   globalThis.Worker = class {
-    postMessage(rate) {
-      assert.equal(rate, 48000)
+    postMessage(payload) {
+      assert.equal(payload.rate, 48000)
       self.postMessage = (reply, transfer) => {
-        assert.equal(transfer[0], reply.clip.buffer)
+        const channels = Array.isArray(reply.clip) ? reply.clip : [reply.clip]
+        assert.equal(channels.length, transfer.length)
+        channels.forEach((channel, i) => assert.equal(transfer[i], channel.buffer))
         const data = structuredClone(reply, { transfer })
+        assert.ok(!shipped.has(data.kind))
         shipped.set(data.kind, data.clip)
         this.onmessage({ data })
       }
-      self.onmessage({ data: rate })
+      self.onmessage({ data: structuredClone(payload) })
     }
     terminate() {
       released = true
     }
   }
-  const { fx, sources } = audioRig()
+  const { fx, sources, pcm } = audioRig()
   assert.ok(released)
+  assert.ok(!fx.clips.pending)
+  for (const kind of roadClips) {
+    const channels = shipped.get(kind)
+    const buffer = fx.clips.get(kind)
+    assert.equal(buffer.sampleRate, kind === 'joints' ? 24000 : 48000)
+    assert.deepEqual(channels, roadClip(kind, 48000, pcm))
+    for (let i = 0; i < 2; i++) {
+      assert.deepEqual(buffer.getChannelData(i), channels[i])
+      assert.ok(channels[i].some(x => x !== 0))
+      assert.ok(channels[i].every(Number.isFinite))
+    }
+    shipped.delete(kind)
+  }
   assert.equal(shipped.size, 7)
   for (const [source, samples] of shipped) {
     fx.impact({ type: source === 'scrape' ? 'scrape' : 'impact', source, strength: 0.5 })
     assert.deepEqual(sources.at(-1).buffer.getChannelData(0), samples)
   }
+})
+
+test('a late join keeps its playback speed if road clips arrive after the graph or a worker fails', t => {
+  const before = globalThis.Worker
+  t.after(() => {
+    if (before === undefined) delete globalThis.Worker
+    else globalThis.Worker = before
+  })
+  let worker
+  globalThis.Worker = class {
+    postMessage() {
+      worker = this
+    }
+    terminate() {}
+  }
+  const { fx, pcm } = audioRig()
+  const gravel = fx.clips.loop('gravel', 0.02)
+  const joints = fx.clips.loop('joints', 0)
+  gravel.playbackRate.value = 0.67
+  assert.ok(fx.clips.pending)
+  assert.ok(!gravel.playing && !joints.playing)
+  worker.onmessage({ data: { kind: 'gravel', clip: roadClip('gravel', 48000, pcm) } })
+  assert.ok(gravel.playing && !joints.playing)
+  assert.equal(gravel.playbackRate.value, 0.67)
+  const landing = fx.clips.get('landing')
+  worker.onmessage({ data: { kind: 'landing', clip: roadClip('landing', 48000, pcm) } })
+  assert.equal(fx.clips.get('landing'), landing)
+  worker.onerror()
+  assert.ok(!fx.clips.pending)
+  assert.ok(joints.playing)
+  assert.deepEqual(joints.buffer.getChannelData(1), roadClip('joints', 48000, pcm)[1])
 })
 
 test('a scrape pans with the barrier, follows speed and falls silent on release', () => {
