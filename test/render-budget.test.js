@@ -50,10 +50,32 @@ test('grid lighting follows quality and device limits, including a mid-race drop
       assert.equal(budget.shadows(true), rich && (!limited || mode === 'ultra'))
       for (let i = 0; i < 4; i++) budget.frame(0.08, true)
       assert.equal(budget.shadows(true), mode === 'ultra')
-      for (let i = 0; i < 110; i++) budget.frame(0.012, true)
+      for (let i = 0; i < 360; i++) budget.frame(0.012, true)
       assert.equal(budget.shadows(true), rich && (!limited || mode === 'ultra'))
     }
   }
+})
+
+test('a sustained 20 fps switches lighting early and recovers pixels before costly passes', () => {
+  const budget = frameBudget(false)
+  budget.reset('auto')
+  for (let i = 0; i < 7; i++) assert.equal(budget.frame(0.05, true), 1)
+  assert.equal(budget.frame(0.05, true), 0.6875)
+  assert.equal(budget.shadows(true), false)
+  let scale
+  for (let window = 0; window < 4; window++) {
+    for (let i = 0; i < 88; i++) scale = budget.frame(1 / 60, true)
+    assert.equal(scale, 0.75 + window * 0.0625)
+    assert.equal(budget.shadows(true), window === 3)
+  }
+  // A single slow frame or a skipped callback between good ones should
+  // never trigger an emergency change on its own.
+  budget.reset()
+  for (let i = 0; i < 7; i++) budget.frame(0.05, true)
+  budget.frame(0.016, true)
+  budget.frame(0.034, false)
+  assert.equal(budget.frame(0.016, true), 1)
+  assert.equal(budget.shadows(true), true)
 })
 
 test('HDR multisampling follows the race and is restored for the showroom and maximum quality', () => {

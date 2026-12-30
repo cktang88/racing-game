@@ -18,11 +18,14 @@ export function frameBudget(software, handheld = false, limited = false) {
     waiting = 0,
     good = 0,
     severe = 0,
+    slow = 0,
+    lightPass = false,
     scale = 1,
     quality = 'auto'
   function reset(mode = quality) {
     quality = mode
-    count = seconds = waiting = good = severe = 0
+    count = seconds = waiting = good = severe = slow = 0
+    lightPass = false
     scale = quality === 'speed' ? 0.69 : modest && quality === 'auto' ? 0.75 : 1
     return scale
   }
@@ -31,6 +34,7 @@ export function frameBudget(software, handheld = false, limited = false) {
     waiting += Math.max(0, Math.min(0.1, dt))
     if (!submitted) return scale
     severe = waiting > 1 / 16 ? severe + 1 : 0
+    slow = waiting > 1 / 22 ? slow + 1 : 0
     seconds += Math.min(0.18, waiting)
     waiting = 0
     // Calibrate on the stationary grid before the driver has to steer.
@@ -39,12 +43,14 @@ export function frameBudget(software, handheld = false, limited = false) {
     const sample = countdown ? (software ? 4 : 12) : software ? 8 : mobile ? 22 : 44
     count++
     const average = seconds / count
-    const overloaded = severe >= 4 && !software
+    // A steady 20 fps can otherwise keep a heavy post-processing pass
+    // alive for several seconds while we wait for a 44-frame sample.
+    const overloaded = !software && (severe >= 4 || slow >= 8)
     if (!overloaded && count < sample) return scale
     const floor = quality === 'speed' ? 0.55 : software ? 0.75 : 0.6
     const ceiling = quality === 'speed' ? 0.69 : 1
     if (overloaded) {
-      severe = 0
+      severe = slow = 0
       scale = Math.max(floor, scale - 0.3125)
     } else if (average > 1 / 42) scale = Math.max(floor, scale - (average > 1 / 27 ? 0.125 : 0.0625))
     good = average < 1 / 54 ? good + 1 : 0
@@ -52,6 +58,11 @@ export function frameBudget(software, handheld = false, limited = false) {
       scale = Math.min(ceiling, scale + 0.0625)
       good = 0
     }
+    // Recover pixels before bringing back shadow maps and indirect light.
+    // Flipping the heavy passes on every trip across 0.7 also reallocates
+    // render targets and switches shader programs in the middle of a turn.
+    if (scale <= 0.69) lightPass = true
+    if (scale >= 0.9375) lightPass = false
     seconds = count = 0
     return scale
   }
@@ -87,7 +98,7 @@ export function frameBudget(software, handheld = false, limited = false) {
   // recompilation and shadow reallocations in the middle of a bend.
   function detail(driving) {
     if (!driving && quality !== 'speed') return 1
-    if (driving && (software || modest) && quality !== 'ultra') return Math.min(0.69, scale)
+    if (driving && (software || modest || lightPass) && quality !== 'ultra') return Math.min(0.69, scale)
     return scale
   }
   function shadows(driving) {
