@@ -7,6 +7,7 @@ import { lidoBreakers } from '../client/lido-breakers.js'
 import { TRACKS } from '../shared/track.js'
 import { driverShow } from '../client/course-cues.js'
 import { scoop } from '../client/lido-scoop.js'
+import { passSound } from '../client/track-audio.js'
 
 const track = TRACKS.lido
 
@@ -125,5 +126,29 @@ test('belly spray stays offshore and shares the breaker pools on fast and compac
     assert.ok(pools.every(m => !m.visible && m.count === 0))
     draw(2.2)
     assert.deepEqual(mist.instanceMatrix.array.slice(0, count * 16), matrix)
+  }
+})
+
+test('the propeller pressure catches up to the bank, then passes right and drops in pitch', () => {
+  for (const v of [18, 40, 68, 85]) {
+    const me = { id: 'me', v }
+    const read = driverShow(c => c.id === 'me')
+    let approach, closest, exit
+    for (let frame = -120; frame <= 90; frame++) {
+      const t = frame / 60
+      me.s = 1255 + t * v
+      const ages = read(track, me, 30 + t)
+      const ear = track.sample(me.s, 4)
+      const p = {}
+      if (!passSound(p, track, 30 + t, me, ear, ages)) continue
+      assert.ok(p.age < ages.scoop)
+      if (frame === 0) approach = p
+      if (frame === 84) exit = p
+      if (!closest || p.level > closest.level) closest = p
+    }
+    assert.ok(approach.pan < 0 && exit.pan > 0)
+    assert.ok(approach.rate > closest.rate && closest.rate > exit.rate)
+    assert.ok(closest.level > approach.level && closest.level > exit.level)
+    assert.equal(passSound({}, track, 5.33, me, track.sample(me.s), null), false)
   }
 })

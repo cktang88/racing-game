@@ -20,6 +20,7 @@ export function scoop(t, p) {
   const h = Math.max(0, t)
   const turn = Math.max(0, t - 1.28)
   const rise = Math.min(2.34, h)
+  p.age = t
   p.x = 99 + 7.7 * t + 1.63 * turn * turn
   p.z = 359 - 50 * t
   p.y = 1.16 + 4.28 * rise * (2 * h - rise)

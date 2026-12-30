@@ -1,5 +1,7 @@
 import { asset } from './assets.js'
 import { formation } from './formation.js'
+import { scoop } from './lido-scoop.js'
+import { mareaVoice } from './lido-marea-audio.js'
 import { expressOrigin, oreLine, oreTravel, shuttle } from './rail.js'
 import { sceneTime } from './scene-time.js'
 
@@ -41,19 +43,20 @@ export function passSound(p, track, t, car, ear, ages) {
   const lift = (car.lift || 0) + 1.1
   let reach, radius, gain, pitch
   if (track.id === 'lido') {
-    if (ages !== undefined) t = ages?.faro
-    if (t == null) return false
-    if (!formation(t, p)) return false
-    reach = 335
+    const water = ages?.scoop != null
+    const flight = water ? scoop : formation
+    if (ages !== undefined) t = water ? ages.scoop : ages?.faro
+    if (t == null || !flight(t, p)) return false
+    reach = water ? 232 : 335
     const d = range(p, ear, lift)
     if (d > reach * 1.6) return false
     // At 180 m the visible team has moved almost 50 m by the time its
     // roar reaches the road. Refine once for the receding side.
-    formation(t - d / soundSpeed, p)
-    if (!formation(t - range(p, ear, lift) / soundSpeed, p)) return false
-    radius = 81
-    gain = 0.91
-    pitch = 0.93
+    flight(t - d / soundSpeed, p)
+    if (!flight(t - range(p, ear, lift) / soundSpeed, p)) return false
+    radius = water ? 57 : 81
+    gain = water ? 0.65 * clamp(7 - t, 0, 1) : 0.91
+    pitch = water ? 1 : 0.93
   } else if (track.id === 'caldera') {
     if (abs(track.gap(car.s - oreLine.station)) > 186) return false
     const origin = track.sample(oreLine.station)
@@ -137,6 +140,7 @@ export function passSound(p, track, t, car, ear, ages) {
 export function trackVoice(ctx, mix, layers) {
   const pan = layers.pan(mix)
   const pose = {}
+  const propellers = mareaVoice(ctx, mix, layers)
   let data, voice, level, circuit, last
   fetch(asset('/Flypast.mp3'))
     .then(r => r.arrayBuffer())
@@ -154,10 +158,12 @@ export function trackVoice(ctx, mix, layers) {
     voice = null
   }
   function update(me, race, time, fresh, track, ear, calm, ages) {
-    if (!data) return
+    const water = track.id === 'lido' && ages?.scoop != null
+    if (!water && !data) return propellers(null, time)
     const t = race && sceneTime(race, 0, 0)
     const audible = race && !(calm && track.id === 'lido') && passSound(pose, track, t, me, ear, ages)
-    if (!audible) return release(time)
+    propellers(water && audible && !race.replay ? pose : null, time, fresh)
+    if (water || !audible) return release(time)
     const { start, gain, bands } = loops[track.id]
     if (voice && (track.id !== circuit || fresh || t < last || t - last > 0.5)) release(time)
     if (!voice) {
@@ -191,6 +197,9 @@ export function trackVoice(ctx, mix, layers) {
     level.gain.setTargetAtTime(min(0.68, pose.level * gain), time, fresh ? 0.045 : 0.024)
     last = t
   }
-  update.stop = () => release(ctx.currentTime)
+  update.stop = () => {
+    propellers(null, ctx.currentTime)
+    release(ctx.currentTime)
+  }
   return update
 }
