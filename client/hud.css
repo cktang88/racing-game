@@ -55,6 +55,15 @@
   text-shadow: none;
 }
 
+/* Repaint the moving instruments separately from the corner gradients
+   and static labels. A transform hint can snap the type to whole pixels. */
+.rh-clock,
+.rh-route,
+.rh-dial,
+.rh-speed span {
+  will-change: opacity;
+}
+
 /* Standings and race clock */
 .rh-rank {
   position: absolute;
