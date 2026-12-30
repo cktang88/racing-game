@@ -67,7 +67,7 @@ function horizon(scene, track, waves) {
         day: { value: night ? 0 : 1 }
       },
       side: T.BackSide,
-      defines: inland ? { INLAND: 1 } : {},
+      defines: inland ? { INLAND: 1 } : sunset ? { SUNSET: 1 } : {},
       depthWrite: false,
       vertexShader: `
     varying vec3 dir;
@@ -80,7 +80,9 @@ function horizon(scene, track, waves) {
         ? bayShader
         : `
     uniform sampler2D pano;
-    uniform float time,sunset,sea,offset,day,elevation,azimuth,rotation;
+    uniform float time,offset,elevation,azimuth,rotation;
+    const float sunset=${sunset ? '1.' : '0.'};
+    const float sea=${desert || inland ? '0.' : '1.'};
     #ifdef INLAND
       uniform sampler2D ranges;
       uniform vec2 strip;
@@ -94,17 +96,22 @@ function horizon(scene, track, waves) {
       float a=atan(d.x,-d.z);
       float h=asin(clamp(d.y,-1.,1.));
       vec2 uv=vec2(fract(a*azimuth+rotation),offset+h*elevation);
-      vec3 c=textureLod(pano,uv,0.).rgb*1.64;
-      if(day>.5){
+      vec3 sky=textureLod(pano,uv,0.).rgb;
+      float glare=max(0.,dot(sun,d));
+      #ifdef SUNSET
+        vec3 warmth=vec3(1.,.51,.18);
+        vec3 c=sky*1.23;
+        c+=warmth*(.17*pow(glare,11.)+.62*pow(glare,128.)+1.3*pow(glare,1500.)+10.*smoothstep(.99977,.99988,glare));
+      #else
         // Push the distant shore through a warm marine layer.
-        float glare=max(0.,dot(sun,d));
+        vec3 c=sky*1.64;
         float coast=1.-smoothstep(.02,.46,d.y);
         float air=mix(.055,.323,coast)*mix(.72,1.,sea);
         vec3 mist=mix(vec3(.33,.49,.62),vec3(.74,.54,.32),pow(glare,3.));
         // The exposed coast lies inside the panorama's existing marine layer.
         // Keep the dark ridge silhouette at grazing angles when facing away
         // from the sun, retaining the bright haze toward the light.
-        if(sea>.5 && sunset<.5){
+        if(sea>.5){
           float ridge=coast*(1.-glare*glare);
           air*=1.-.62*ridge;
           c*=1.-.24*ridge;
@@ -112,11 +119,6 @@ function horizon(scene, track, waves) {
         c=mix(c*vec3(.96,.91,.85),mist,air);
         vec3 warmth=vec3(1.,.69,.36);
         c+=warmth*(.115*pow(glare,6.)+.39*pow(glare,44.)+1.24*pow(glare,480.)+18.*pow(glare,12000.));
-        if(sunset>.5){
-          warmth=vec3(1.,.51,.18);
-          c=textureLod(pano,uv,0.).rgb*1.23;
-          c+=warmth*(.17*pow(glare,11.)+.62*pow(glare,128.)+1.3*pow(glare,1500.)+10.*smoothstep(.99977,.99988,glare));
-        }
         #ifdef INLAND
           // One complete range, with alpha coverage at the crest. Clouds
           // stay continuous above every summit and saddle.
@@ -125,10 +127,10 @@ function horizon(scene, track, waves) {
           c=mix(c,ridge.rgb,ridge.a);
           c=mix(basin,c,smoothstep(-.053,.055,h));
         #endif
-        ${waves ? `
-        float pixel=length(dFdy(d));
-        if(d.y<-.002) c=ocean(d,c,warmth,pixel);` : ''}
-      }
+      #endif
+      ${waves ? `
+      float pixel=length(dFdy(d));
+      if(d.y<-.002) c=ocean(d,c,warmth,pixel);` : ''}
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
