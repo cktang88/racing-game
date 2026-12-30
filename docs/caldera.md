@@ -61,6 +61,12 @@ The basalt joints, collapsed tube and spillways share [Dark Rock](https://polyha
 - The wind simulation updates one indexed mesh with a fixed capacity. It uses soft, depth-tested atlas quads. Fine grit and dust layers thin out at reduced resolution. The plumes are a visual effect and have no effect on grip or visibility in the simulation.
 - Bounds include the rock displacement allowance. The camera culls whole static cells. Smaller plants, loose stones, lamp halos and shadow strips also have distance limits. The stage owns every mesh and texture and can dispose of them at a circuit switch.
 
+## Crossing the rim
+
+The steel arch spans the straight from 2,554 to 2,624 m. Both ribs rise 17.8 m. Five level frames connect them above traffic. Each pair of vertical hangers carries a beam under the road. Beyond the far bearing the road turns left onto a separate trestle.
+
+The [bridge checks](../test/caldera-crossing.test.js) measure both road edges against the line of the hangers, the grade along the four viaducts and the clearance under every cross frame. They also check the steel under both shoulders of Eagle Ridge every half metre from fork to merge.
+
 ## Review stations
 
 | Distance from start        | What to inspect                                                                                                                   |
@@ -81,8 +87,8 @@ The basalt joints, collapsed tube and spillways share [Dark Rock](https://polyha
 | 1,788–1,921 m              | Plumes rise from the mineral pools on either side. The fork sign stays visible against the plant.                                 |
 | 1,975–2,097 m              | Compare the long turn along the steam main with the exposed daylight side of Firebreak.                                           |
 | 2,183–2,326 m              | The spillway and cooling terraces should separate in depth as the car leaves the ramp.                                            |
-| 2,416–2,556 m              | Inspect the cooling tower mouths against the sky. The asymmetric steel arch leads the eye down the rim.                           |
-| 2,592–2,695 m              | Inspect the hanger sockets, lamps on the cross frames and the sightline through the bend.                                         |
+| 2,416–2,556 m              | Inspect the cooling tower mouths against the sky. The two red arches should line up over the straight.                           |
+| 2,554–2,695 m              | Check the vertical hangers, level overhead frames and clear sightline to the chevrons on the exit.                                         |
 | 2,710–2,815 m              | Look toward the final ramp past the pipe bridge and fan housings.                                                                 |
 
 The review used a landscape chase view at a 54° vertical field of view with the camera 7.25 m back and 3.01 m above local grade. Nineteen matched views covered the original and updated scenery, including four narrower-lens studies of the portal, tank, trestle approach and shoulder. A fixed copy of the sky, road, cars and film effect isolated the changes to Caldera.

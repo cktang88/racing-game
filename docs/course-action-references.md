@@ -6,11 +6,13 @@ For each sequence, look at the approach, peak and exit in a continuous drive. At
 
 ## Costa Lido
 
+- [Pont du Gard from below](https://commons.wikimedia.org/wiki/File:Pont_du_Gard_Arch_Underside.jpg) and [Zoagli](https://commons.wikimedia.org/wiki/File:Zoagli%2C_Italy.jpg). Abutments follow the hillside. Each vault springs from level stone ledges. See the [water drop references](lido-refs.md#marea-7-over-the-marina-cut) for the aircraft that passes the arcade.
 - [Overtopping at Vlissingen][10] ([preview][10p]) and [foam at Acre][12] ([preview][12p]). Two uneven lobes of spray tower over the wall. Keep the foot opaque and the crest ragged. After the spray falls, broken white foam should linger against the stone.
 - [Sandy Hook takeoff][14] ([preview][14p]) and [banking gull][13] ([preview][13p]). A gull leaves its feet dangling as its wings rise almost vertically. Stagger takeoff along the wall, then watch for crooked, nearly horizontal wings crossing above the car.
 
 ## Nami Crossing
 
+- [Rainbow Bridge](https://commons.wikimedia.org/wiki/File:Rainbow_Bridge_%28Tokyo%29_at_night_8.jpg) and [Akashi Kaikyō](https://commons.wikimedia.org/wiki/File:Akashi-Kaikyo_Bridge_h008.jpg). Follow the main cable over each tower saddle. Above the centre of the span the shortest vertical suspenders leave a gap between the cable and the girder.
 - [Sydney Harbour Bridge][16] ([preview][16p]) and [harbour skyline][18] ([preview][18p]). Small angled fans trace the bridge arch. Higher shells hang farther apart, with a dark gap over the water. Check for light caught by the drifting smoke and a broken reflection below.
 - [Steel mill interior][19] ([preview][19p]) and [furnace pour][20] ([preview][20p]). A very small white core lights much larger areas of steel and haze in amber. Keep a visible source above the falling sparks, dark beams crossing in front and a warm patch of light below.
 
@@ -18,7 +20,7 @@ For each sequence, look at the approach, peak and exit in a continuous drive. At
 
 - Follow the Honkanummi sequence from the [first narrow puff](https://commons.wikimedia.org/wiki/File:Blasting_honkanummi_1-6.jpg) through the [uplifted shelf](https://commons.wikimedia.org/wiki/File:Blasting_honkanummi_3-6.jpg), [broken stone][30] and [rolling powder](https://commons.wikimedia.org/wiki/File:Blasting_honkanummi_5-6.jpg). The [settled pile](https://commons.wikimedia.org/wiki/File:Blasting_honkanummi_6-6.jpg) still has visible facets. Compare the exposed layers of the [road cut][31]. At 638 m and 1,260 m, look for angular plates above a lower cloud and clear sight of the next turn.
 - [Krafla][50] ([preview][50p]) and [Nesjavellir][51] ([preview][51p]). At the geothermal plant a narrow, dense white jet spreads into an irregular cloud. Sunlight catches one edge while grey pockets separate the overlapping billows. Check the steam over the pipe on the left at 2,013 m.
-- Early colour study for an unused variation. [Kīlauea lava fountain][33] ([preview][33p]). The narrow orange column fans into a much wider, darker top. Let isolated arcs fall across the smoke and keep the base bright through the haze.
+- [Kīlauea lava fountain][33] ([preview][33p]), [Stromboli](https://commons.wikimedia.org/wiki/File:Eruption_of_Stromboli_volcano_-_2012-06-01_A.jpg) and [Kamoamoa](https://commons.wikimedia.org/wiki/File:Kamoamoa_2011-03-07_fountain.jpg). A bright core opens into darker spray. Look for individual fragments arcing back across the smoke beside the [rim bridge](caldera.md#crossing-the-rim).
 
 ## Spire Pass
 

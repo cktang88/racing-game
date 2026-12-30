@@ -2,7 +2,7 @@
 
 ## Spire Pass
 
-Three laps of 4,215 m. The road climbs from 20 to 154 m. Look up on the opening straight to see the bridge you’ll drive over later. The two crossings separate the road decks by about 83 m and 19 m. Fir Hollow dips below the climb, Raptor runs high and Ice Chute drops away to the left. The [sunset coast](racing/tour/spire-sources.md) leads to the lighthouse and a stretch of loose mining road from 3,590 to 4,040 m.
+Three laps of 4,215 m. The road climbs from 20 to 153 m. Look up on the opening straight to see the bridge you’ll drive over later. The two crossings separate the road decks by about 98 m and 18 m. The [high bridge](spire-detail.md#high-crossing-1954-m) drops 5.5 m between its towers. Most of the descent comes after the cables. Fir Hollow dips below the climb, Raptor runs high and Ice Chute drops away to the left. The [sunset coast](racing/tour/spire-sources.md) leads to the lighthouse and a stretch of loose mining road from 3,590 to 4,040 m.
 
 ## Via Imperia
 
