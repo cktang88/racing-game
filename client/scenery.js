@@ -14,6 +14,7 @@ import { seasideMaterials } from './lido-materials.js'
 import { landscapeSteps, limestoneSteps } from './lido-land.js'
 import { nursery, orchardSteps, gardens } from './lido-plants.js'
 import { duneSteps } from './lido-dunes.js'
+import { strandSteps } from './lido-strand.js'
 
 export function addScenery(group, track = TRACKS.lido, software) {
   return finishBuild(addScenerySteps(group, track, software))
@@ -50,6 +51,7 @@ export function* addScenerySteps(group, track, software) {
   yield* gardens(b, track, land, trees, plots)
   yield
   yield* duneSteps(b, track, stone, nursery(b, track, 2293), software, land.shoulder)
+  yield* strandSteps(b, track, software)
   yield
   airShow(group, b)
   yield

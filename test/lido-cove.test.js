@@ -5,9 +5,42 @@ import { surfaceAt } from '../client/districts.js'
 import { landscape } from '../client/lido-land.js'
 import { sandProfile } from '../client/lido-cove.js'
 import { duneSteps } from '../client/lido-dunes.js'
+import { strandSteps } from '../client/lido-strand.js'
 import { finishBuild } from '../client/build-steps.js'
 
 const track = TRACKS.lido
+
+test('wrack stays above the sea and outside the tyre line within the near-detail budget', () => {
+  const road = Array.from({ length: 360 }, (_, i) => track.sample(710 + i * 0.45))
+  for (const compact of [false, true]) {
+    const vertices = []
+    let tris = 0,
+      branches = 0
+    const sink = {
+      face(points) {
+        vertices.push(...points)
+        tris += points.length - 2
+      },
+      beam(a, b, r, t, shade, sides) {
+        vertices.push(a, b)
+        tris += sides * 2
+        branches++
+      },
+      sheet(rows) {
+        for (const row of rows) vertices.push(...row)
+        tris += (rows.length - 1) * (rows[0].length - 1) * 2
+      }
+    }
+    finishBuild(strandSteps(sink, track, compact))
+    assert.ok(branches > 10 && tris > 1500 && tris < (compact ? 2600 : 4000))
+    let distance = Infinity
+    for (const [x, y, z] of vertices) {
+      assert.ok(y > 0.2)
+      for (const p of road) distance = Math.min(distance, (p.x - x) ** 2 + (p.z - z) ** 2)
+    }
+    assert.ok(distance > 9.5 ** 2)
+  }
+})
 
 test('the cove runs from the buried lip of the sand lane to the sea with no folds or open wet seam', () => {
   const beds = []
