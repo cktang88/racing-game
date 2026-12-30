@@ -97,7 +97,7 @@ export function buildDeck(track, strip, light, loader) {
   return finishBuild(buildDeckSteps(track, strip, light, loader))
 }
 
-export function* buildDeckSteps(track, strip, light, loader, timber = trailTimber(track, loader, light)) {
+export function* buildDeckSteps(track, strip, light, loader, timber = trailTimber(track, loader, light), fans) {
   const skirt = yield* foundation(track, loader, light)
   yield
   const barriers = crashRail(track, loader, light)
@@ -155,7 +155,8 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
       for (const x of [-8, -4, 0, 4, 8]) mesh(skirt, x - 0.22, x + 0.22, -0.13, -0.13)
       continue
     }
-    join?.(section)
+    const fan = join?.(section)
+    if (fan) fans?.push(fan)
     markings(section)
     mesh(pavement(section.surface, section.id === 'haul'), edge(-1), edge(1), 0, 0, 18, 1.2, true)
     if (!lido) mesh(inside, edge(-1, 0.53), edge(1, 0.53), depth, depth, 1, 2.4)
@@ -278,7 +279,7 @@ export function roadFeatures(track, strip, owner, light, loader) {
   return finishBuild(roadFeatureSteps(track, strip, owner, light, loader))
 }
 
-export function* roadFeatureSteps(track, strip, owner, light, loader, pavement) {
+export function* roadFeatureSteps(track, strip, owner, light, loader, pavement, fans) {
   owner.userData.runway = yield* launcherSteps(owner, track, strip, light)
   yield
   if (track.id !== 'nami') {
@@ -290,8 +291,13 @@ export function* roadFeatureSteps(track, strip, owner, light, loader, pavement) 
       inlay.color.multiply(new T.Color(0x927c6f))
       inlay.roughness = 0.59
     }
-    owner.userData.gravel = yield* looseSurfaceSteps(owner, track, light, loader, (mat, width, length) =>
-      shoulderStrips(track, strip, mat, width, length, inlay, pavement)
+    owner.userData.gravel = yield* looseSurfaceSteps(
+      owner,
+      track,
+      light,
+      loader,
+      (mat, width, length) => shoulderStrips(track, strip, mat, width, length, inlay, pavement),
+      fans
     )
     return
   }

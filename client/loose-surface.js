@@ -237,7 +237,9 @@ function* rutBeds(owner, track, random, patches, material, scatter, tint) {
   else owner.userData.registerRoad?.(mesh, ends, 0.08, lip, rutDetail)
 }
 
-export function* looseSurfaceSteps(owner, track, light, loader, verge) {
+const chips = { gravel: 0x948576, hardpan: 0xb5784c, slab: 0xd1b99e, arena: 0x955f40, beach: 0xd4af79 }
+
+export function* looseSurfaceSteps(owner, track, light, loader, verge, fans = []) {
   let seed = 194755
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
   const sand = courseKit(track.id) === 'caldera'
@@ -287,6 +289,14 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
   const pebbles = [],
     tints = [],
     stone = new T.Object3D()
+  function place(p, height, r, tint) {
+    stone.position.set(p.x, p.y + height, p.z)
+    stone.scale.set(r * 0.9, 0.43 * r, r * (0.64 + random() * 0.46))
+    stone.rotation.set(random() * 0.4, random() * Math.PI, random() * 0.46)
+    stone.updateMatrix()
+    pebbles.push(stone.matrix.clone())
+    tints.push(new T.Color(tint).multiplyScalar(0.33 + random() * 0.8))
+  }
   for (const { s, x } of track.dirt) {
     const tint = forest(s) ? 0x897466 : sand ? 0xdd9155 : 0x92542f
     // Accumulate the larger pieces along the shoulders of the ruts.
@@ -296,12 +306,34 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
       const dx = side * (1.45 + 1.41 * random())
       const p = track.sample(s + t, x + dx)
       const r = 0.032 + 0.117 * random() ** 2
-      stone.position.set(p.x, p.y + 0.036, p.z)
-      stone.scale.set(r * 0.9, 0.43 * r, r * (0.64 + random() * 0.46))
-      stone.rotation.set(random() * 0.4, random() * Math.PI, random() * 0.46)
-      stone.updateMatrix()
-      pebbles.push(stone.matrix.clone())
-      tints.push(new T.Color(tint).multiplyScalar(0.33 + random() * 0.8))
+      // The smallest pieces beyond the lip need to touch the deck too.
+      const bed = margin(dx, t) > 0 ? 0.025 : 0
+      place(p, Math.min(0.036, bed + 0.29 * r), r, tint)
+    }
+    yield
+  }
+  // A few angular pieces settle in the finer part of each deposit. Use
+  // the same mask coordinates as the ribbon and the existing culled draw.
+  for (const { start, run, material, flip, mask } of fans) {
+    const { width, height, data } = mask
+    for (let i = 0; i < (light ? 4 : 8); i++) {
+      const centre = (i % 2 ? 1 : -1) * (1.68 + random() * 5.89)
+      const row = 0.18 + 0.38 * random()
+      for (let n = 0; n < 6; n++) {
+        const d = row + 0.17 * (random() - 0.5)
+        const s = start + run * d
+        const left = -track.edge(s, -1),
+          right = track.edge(s, 1)
+        const x = centre + (random() - 0.5) * (n < 3 ? 0.56 : 2.42)
+        if (x < left + 0.38 || x > right - 0.38) continue
+        const u = (x - left) / (right - left)
+        const a = data[(Math.floor(d * height) * width + Math.floor((flip ? 1 - u : u) * width)) * 4 + 1]
+        if (a < 20 || a > 228) continue
+        // Straddle the road datum even on the smallest pieces. The 12 mm
+        // overlay can tint the bottom edge without burying the whole chip.
+        const r = 0.031 + 0.049 * random() ** 2
+        place(track.sample(s, x), 0.005, r, chips[material])
+      }
     }
     yield
   }

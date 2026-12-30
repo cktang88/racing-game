@@ -161,11 +161,12 @@ export function* buildCourseSteps(group, light, track) {
     yield
   }
   const timber = trailTimber(track, loader, light)
-  const pavement = yield* buildDeckSteps(track, strip, light, loader, timber)
+  const fans = []
+  const pavement = yield* buildDeckSteps(track, strip, light, loader, timber, fans)
   yield
   yield* signSteps(group, track, timber)
   yield
-  yield* roadFeatureSteps(track, strip, group, light, loader, pavement)
+  yield* roadFeatureSteps(track, strip, group, light, loader, pavement, fans)
   yield
   yield* flushSteps()
   return time

@@ -6,7 +6,7 @@ import { splitStreets } from '../client/districts.js'
 import { roadSections, ribbons } from '../client/ribbons.js'
 import { finishBuild } from '../client/build-steps.js'
 import { spillMaterial, stoneJoins } from '../client/stone-joins.js'
-import { looseSurface } from '../client/loose-surface.js'
+import { looseSurface, looseSurfaceSteps } from '../client/loose-surface.js'
 
 test('only the spur brings a narrow fan onto either side of the shared junction', () => {
   for (const track of [TRACKS.spire, TRACKS.caldera]) {
@@ -90,6 +90,55 @@ test('the loose bank sits above the approach fan no matter where the camera poin
   assert.ok(order(paint) < order(fan))
   assert.ok(order(fan) < order(earth))
   assert.equal(order(earth), order(sand))
+})
+
+test('chips on both grades touch the deck and share the existing culled gravel draw', () => {
+  const track = {
+    ...TRACKS.caldera,
+    dirt: [],
+    sample: (s, x) => ({ x, y: 0.02 * s, z: -s, heading: 0 })
+  }
+  const road = new T.MeshLambertMaterial()
+  road.wearMap = new T.Texture()
+  const join = stoneJoins(
+    track,
+    () => {},
+    () => road
+  )
+  const fans = splitStreets(track, roadSections(track)).map(join).filter(Boolean)
+  const loader = { load: () => new T.Texture() }
+  const matrix = new T.Matrix4()
+  const point = new T.Vector3()
+  const camera = new T.PerspectiveCamera()
+  for (const light of [false, true]) {
+    const scene = new T.Group()
+    const show = finishBuild(looseSurfaceSteps(scene, track, light, loader, () => {}, fans))
+    assert.equal(scene.children.filter(m => m.isInstancedMesh).length, 1)
+    const mesh = scene.getObjectByName('Scattered gravel')
+    const positions = mesh.geometry.attributes.position
+    for (const { start, run } of fans) {
+      camera.position.set(0, 0.02 * start + 2, -start + 9)
+      show(camera)
+      assert.ok(mesh.count > 0 && mesh.count <= (light ? 24 : 48))
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix)
+        const d = (-matrix.elements[14] - start) / run
+        assert.ok(d > 0 && d < 1)
+        let below = false,
+          above = false
+        for (let j = 0; j < positions.count && !(below && above); j++) {
+          point.fromBufferAttribute(positions, j).applyMatrix4(matrix)
+          const height = point.y + 0.02 * point.z
+          if (height < 0) below = true
+          if (height > 0.012) above = true
+        }
+        assert.ok(below && above, 'a chip must meet the road and break the dust surface')
+      }
+    }
+    camera.position.set(0, 2, 0)
+    show(camera)
+    assert.equal(mesh.count, 0)
+  }
 })
 
 test('clay, salt, beach and farm tracks carry their own scan onto the next deck without crossing a split', () => {

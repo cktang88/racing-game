@@ -128,6 +128,7 @@ export function* stoneJoinSteps(track, strip, paving, rail) {
         true,
         forward ? [u, 1 - u, 0, 1] : [u, 1 - u, 1, 0]
       )
+      if (!hard) return { start, run: forward ? reach : -reach, material, flip: u === 1, mask: dust.image }
     } else if (historic) {
       // Two staggered courses of pale dressed stone at changes of paving.
       for (const d of [-0.43, 0]) {
