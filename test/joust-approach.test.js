@@ -6,8 +6,8 @@ import { driver } from '../scripts/drive-inputs.mjs'
 import { createRace, DT, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { chaseCamera } from '../client/chase-camera.js'
-import { cueClock, joustCue, joustStrike } from '../client/course-cues.js'
-import { duelSteps, listsFrame } from '../client/joust.js'
+import { cues, cueClock, joustCue, joustStrike } from '../client/course-cues.js'
+import { duelSteps, listsCamera, listsFrame } from '../client/joust.js'
 import { finishBuild } from '../client/build-steps.js'
 
 test('the charge and fall stay in the chase view at racing speed', () => checkApproach(800, 450))
@@ -64,3 +64,38 @@ function checkApproach(width, height) {
     }
   }
 }
+
+test('the chosen rail replay frames both helmets and follows the red rider through the fall', () => {
+  const track = TRACKS.vale
+  const rail = listsCamera(track)
+  const lists = listsFrame(track)
+  const bytes = readFileSync(new URL('../public/vale/coursers.bin', import.meta.url)).buffer
+  const pose = finishBuild(duelSteps(lists, bytes, false))
+  const ages = new Float64Array(cues.vale.length)
+  const focus = new T.Vector3()
+  const red = lists.getObjectByName('Bellfort · crimson cross').skeleton
+  const blue = lists.getObjectByName('Bellfort · azure chevron').skeleton
+  for (const [w, h] of [[390, 844], [568, 320], [800, 450], [1280, 720], [2600, 1100]]) {
+    const camera = new T.PerspectiveCamera(55, w / h, 0.12, 720)
+    const lift = T.MathUtils.clamp(68 / h, 0.066, 0.139) * T.MathUtils.smoothstep(w / h, 0.7, 1.35)
+    if (lift) camera.setViewOffset(w, h, 0, h * lift, w, h)
+    const project = (knight, name) => {
+      const pt = knight.getBoneByName(name).getWorldPosition(new T.Vector3()).project(camera)
+      assert.ok(Math.abs(pt.x) < 0.86 && Math.abs(pt.y) < 0.48 && Math.abs(pt.z) < 1)
+      return pt
+    }
+    for (const t of [-0.7, -0.58, -0.3, 0, 0.23, 0.51, 0.74, 1.18, 1.6, 1.7, 0]) {
+      ages[cues.vale.indexOf(joustCue)] = joustStrike + t
+      const cut = rail(camera, focus, ages)
+      assert.equal(cut, t > -0.7 && t < 1.7)
+      if (!cut) continue
+      pose(t, camera)
+      const helm = project(red, 'Helm')
+      project(red, 'Seat')
+      if (t < 0.24) {
+        const other = project(blue, 'Helm')
+        if (!t) assert.ok(Math.abs(helm.x - other.x) > 0.41)
+      }
+    }
+  }
+})

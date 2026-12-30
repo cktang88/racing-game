@@ -32,7 +32,7 @@ const scenes = {
 export function courseHighlights(track) {
   const targets = scenes[track.id].map(([kind, text, at]) => {
     const key = kind === 'scoop' ? kind : cues[track.id].findIndex(c => c[0] === kind)
-    return { key, text, at: at ?? cues[track.id][key][4], lap: -1 }
+    return { key, kind, text, at: at ?? cues[track.id][key][4], lap: -1 }
   })
   const marks = []
   let last = -Infinity
@@ -47,7 +47,7 @@ export function courseHighlights(track) {
       if (target.lap >= lap) continue
       const age = ages[target.key]
       if (age == null || age < target.at || age > target.at + 0.5) continue
-      marks.push({ car: car.id, time: time - (age - target.at), text: target.text })
+      marks.push({ car: car.id, time: time - (age - target.at), text: target.text, kind: target.kind })
       target.lap = lap
     }
   }

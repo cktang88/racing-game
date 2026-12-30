@@ -636,6 +636,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     invalid = false
     if (!editing) studio?.hide()
     stage.hide(editing)
+    let atRail = false
     if (editing) {
       projectSun(track, null, null, true)
       game.visible = false
@@ -663,7 +664,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       const time = stage.tick(race, dt)
       if (race) drive(race, me, time, dt)
       else paddock(dt)
-      stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
+      atRail = stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
       paintLight.update(race ? cars : showcase, me?.s ?? paddockSpots[track.id].s)
       projectSun(
         track,
@@ -673,7 +674,9 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
         paintLight.exposure
       )
     }
-    optics.update(camera, sun, me ? cars[race.cars.indexOf(me)] : null, track, me, calm, cars, race, chase)
+    // The fixed rail camera has none of the car's forward motion.
+    const subject = me && !atRail ? cars[race.cars.indexOf(me)] : null
+    optics.update(camera, sun, subject, track, me, calm, cars, race, chase)
     optics.focusLimit = far
     if (editing) {
       optics.night = optics.desert = 0

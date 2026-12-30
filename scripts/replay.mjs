@@ -43,6 +43,7 @@ window.completeHeat = () => {
     ?? passes.findLast(e=>e.source.car===id && e.source.rank===1) ?? passes.at(-1)
   return {
     scenes:cuts.filter(e=>e.type==='course').map(e=>e.text),
+    joust:cuts.find(e=>e.source.kind==='joust')?.time,
     passes:me.stats.passes,
     events:film.events.filter(e=>e.car===id && e.type==='pass').length,
     duration:film.end,bytes:film.carBytes,
@@ -51,6 +52,7 @@ window.completeHeat = () => {
   }
 }
 window.heatState = () => JSON.stringify(race.cars)
+window.atRail = () => film.race.watchJoust && world.drawComplete()
 `
         )
       }
@@ -154,7 +156,16 @@ try {
   assert.equal(await scene.textContent(), summary.scenes[0])
   await page.keyboard.press('KeyT')
   assert.equal(await scene.textContent(), summary.scenes[1])
-  await page.keyboard.press('Space')
+  if (circuit === 'vale') {
+    assert.equal(summary.scenes[1], 'Lance strike')
+    await page.waitForFunction(at => {
+      if (document.querySelector('.film-track input').valueAsNumber < at - 0.055) return false
+      document.querySelector('[data-film=toggle]').click()
+      return true
+    }, summary.joust)
+    await page.waitForFunction(() => window.atRail())
+    await photo('rail')
+  } else await page.keyboard.press('Space')
   await setTime(0)
   if (summary.duration > summary.finish + 2.5) {
     await setTime(summary.finish + 0.21)

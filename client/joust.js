@@ -2,7 +2,7 @@ import * as T from 'three'
 import { inWorker } from './paint-source.js'
 import { asset } from './assets.js'
 import { advanceBuild } from './build-steps.js'
-import { joustStrike } from './course-cues.js'
+import { cues, joustCue, joustStrike } from './course-cues.js'
 import { tiltSand } from './tilt-sand.js'
 import { tiltFrame } from './vale-lists.js'
 import { courser, readCoursers, chargeSpeed, stride } from './courser.js'
@@ -85,6 +85,34 @@ export function listsFrame(track) {
   return lists
 }
 
+// Replay only. The camera sits outside the tilt and pans toward the
+// falling rider. Use the same animation age as the lances, even on a seek.
+export function listsCamera(track) {
+  const { x, y, z, yaw } = tiltFrame(track)
+  const c = Math.cos(yaw)
+  const s = Math.sin(yaw)
+  const index = cues.vale.indexOf(joustCue)
+  return (camera, focus, ages) => {
+    const t = ages[index] - joustStrike
+    if (!(t >= -0.62 && t < 1.62)) return false
+    const follow = T.MathUtils.smoothstep(t, 0.24, 1.03)
+    camera.position.set(x + 7.4 * c + 3.4 * s, y + 2.05, z - 7.4 * s + 3.4 * c)
+    focus.set(
+      x + (2.48 * c + 2.63 * s) * follow,
+      y + 1.72 - 0.94 * follow,
+      z + (2.63 * c - 2.48 * s) * follow
+    )
+    camera.lookAt(focus)
+    // Hold both approaching horses between the phone's narrow edges.
+    // Tighten the field of view as they meet and leave room for controls.
+    const width = 0.59 + 0.85 * T.MathUtils.smoothstep(-t, 0, 0.63)
+    camera.fov = 2 * Math.atan(Math.max(0.39, width / camera.aspect)) * T.MathUtils.RAD2DEG
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    return true
+  }
+}
+
 export function joust(group, track, compact) {
   const lists = listsFrame(track)
   group.add(lists)
@@ -106,6 +134,7 @@ export function joust(group, track, compact) {
       }
       function* prepare() {
         draw = yield* assembling
+        group.userData.listsCamera = listsCamera(track)
       }
       const work = prepare()
       build()

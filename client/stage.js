@@ -209,6 +209,7 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
   }
   function update(dt, focus, camera, race, me, scale = 1, calm = false, sunMap = false) {
     const ages = race && !calm ? encounters(active, me, time.value) : null
+    const atRail = race?.replay && race.watchJoust && ages && group.userData.listsCamera?.(camera, focus, ages)
     const quiet = calm || (!!race && !ages)
     animate?.(time.value, dt, camera, scale, sunMap, !!ages, me, ages)
     action(time.value, race ? me : null, camera, scale, quiet, ages)
@@ -235,6 +236,7 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
         sun.position.add(focus)
       }
     }
+    return atRail
   }
   return {
     build,
