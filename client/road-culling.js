@@ -162,6 +162,7 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail, slide = false
             cell.indices = list
             cell.size = list.length
             cell.offset = -1
+            detail.select?.(i, !!far)
           }
         }
         // Earlier changes need not move every visible cell. Two equal

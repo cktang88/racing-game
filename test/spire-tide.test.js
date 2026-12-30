@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { finishBuild } from '../client/build-steps.js'
+import { roadVisibility } from '../client/road-culling.js'
 import { SPIRE_WIND, swellProfile } from '../client/ocean.js'
 import { spireSheets } from '../client/spire-coast.js'
 import { rockyShore, stackWash, tide } from '../client/spire-tide.js'
@@ -112,4 +113,66 @@ test('visible offshore cells do not upload a distant, hidden headland between th
     assert.ok(ranges[0].start + ranges[0].count < ranges[1].start)
     assert.ok(ranges[0].count + ranges[1].count < attr.array.length / 3)
   }
+})
+
+test('distant breakers animate just the drawn columns and restore every crest on a paused camera cut', () => {
+  const group = new T.Group()
+  const visibility = roadVisibility()
+  const sea = finishBuild(swellProfile(SPIRE_WIND))
+  const sample = sea.height
+  let samples = 0
+  sea.height = (...args) => {
+    samples++
+    return sample(...args)
+  }
+  const surf = tide(spireSheets(true), sea)
+  for (const x of [-12, 12]) {
+    const ring = Array.from({ length: 33 }, (_, i) => {
+      const a = (i % 32) * Math.PI / 16
+      return [x + 6 * Math.cos(a), 0, 6 * Math.sin(a), i / 32]
+    })
+    stackWash(surf, [ring, ring.map(([x, , z]) => [x, 3, z])], x, 0, 35)
+  }
+  const material = new T.MeshBasicMaterial({ map: new T.Texture() })
+  const draw = finishBuild(surf.finish(group, visibility, 'test', material))
+  assert.equal(group.children.length, 1)
+  const g = group.children[0].geometry
+  const { position, color } = g.attributes
+  const full = g.index.array.slice()
+  const camera = new T.PerspectiveCamera(60, 16 / 9, 0.12, 900)
+  function frame(time, z, scale = 0.5, x = 0) {
+    samples = 0
+    camera.position.set(x, 1, z)
+    draw(time, visibility.update(camera, false, scale))
+    return samples
+  }
+  const normal = frame(7, 500, 1)
+  const points = position.array.slice(), rgba = color.array.slice()
+  frame(1, 50)
+  const distant = frame(7, 500)
+  assert.ok(distant > 0 && distant < normal * 0.6)
+  assert.equal(g.drawRange.count, full.length / 2)
+  const drawn = new Set(g.index.array.subarray(0, g.drawRange.count))
+  for (let row = 0; row < 10; row++) {
+    assert.ok(drawn.has(row * 33))
+    assert.ok(drawn.has(row * 33 + 32))
+  }
+  for (const i of drawn) {
+    for (let j = i * 3; j < i * 3 + 3; j++) assert.equal(position.array[j], points[j])
+    for (let j = i * 4; j < i * 4 + 4; j++) assert.equal(color.array[j], rgba[j])
+  }
+  assert.equal(frame(9, -100), 0)
+  assert.equal(frame(7, 50), normal)
+  assert.deepEqual(g.index.array, full)
+  assert.deepEqual(position.array, points)
+  assert.deepEqual(color.array, rgba)
+  assert.equal(frame(7, 50), 0)
+
+  // Seek the left stack forward, then cut to the cached right stack.
+  const phase = material.map.offset.x
+  camera.zoom = 12
+  camera.updateProjectionMatrix()
+  assert.equal(frame(9, 50, 1, -12), normal / 2)
+  assert.equal(frame(7, 50, 1, 12), 0)
+  assert.equal(material.map.offset.x, phase)
 })

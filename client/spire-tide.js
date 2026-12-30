@@ -117,6 +117,45 @@ export function rockyShore(sheet, track, ground, stone) {
   }
 }
 
+// Bound the midpoint error to two metres at rest, from the contact
+// line through the outer wash. Keep both ends and never skip neighbours.
+function distantColumns(rows) {
+  function straight(i) {
+    for (const row of rows) {
+      const a = row[i - 1], b = row[i], c = row[i + 1]
+      const x = a[0] + c[0] - 2 * b[0]
+      const y = a[1] + c[1] - 2 * b[1]
+      const z = a[2] + c[2] - 2 * b[2]
+      if (x * x + y * y + z * z > 16) return false
+    }
+    return true
+  }
+  const last = rows[0].length - 1
+  const columns = [0]
+  for (let i = 1; i < last; i++)
+    if (columns.at(-1) !== i - 1 || !straight(i)) columns.push(i)
+  columns.push(last)
+  if (columns.length < last + 1) return columns
+}
+
+function distantWash(indices, { start, n, columns }) {
+  if (!columns) return
+  const out = new indices.constructor((columns.length - 1) * 24)
+  let k = 0
+  for (let j = 0; j < 4; j++) {
+    for (let i = 1; i < columns.length; i++) {
+      const a = start + j * n + columns[i - 1], b = start + j * n + columns[i]
+      out[k++] = a
+      out[k++] = a + n
+      out[k++] = b + n
+      out[k++] = a
+      out[k++] = b + n
+      out[k++] = b
+    }
+  }
+  return out
+}
+
 // The shore shares one draw with the stacks. Sample the actual passing
 // swell on the CPU only for visible strips. An incoming bore reaches the
 // outer row first. Water on the face drains after the crest has passed.
@@ -138,6 +177,7 @@ export function tide(sheet, sea) {
     }
     strips.push({
       start, n, wave, bounds: bounds.expandByScalar(1.25),
+      columns: distantColumns(rows), active: null,
       vertices: { start: 3 * start, count: 0 },
       colors: { start: 4 * start, count: 0 }
     })
@@ -145,7 +185,16 @@ export function tide(sheet, sea) {
     sheet.strip(rows)
   }
   function* finish(group, visibility, name, material) {
-    const mesh = yield* sheet.finish(group, visibility, name, material)
+    const mesh = yield* sheet.finish(group, visibility, name, material, {
+      distance: 340,
+      reduce: (indices, i) => distantWash(indices, strips[i]),
+      select(i, far) {
+        const cell = strips[i]
+        cell.active = far ? cell.columns : null
+        // A camera cut can reveal skipped columns in the very same frame.
+        cell.last = undefined
+      }
+    })
     const { position, color } = mesh.geometry.attributes
     position.setUsage(StreamDrawUsage)
     color.setUsage(StreamDrawUsage)
@@ -164,7 +213,7 @@ export function tide(sheet, sea) {
         end = 0
       for (const cell of strips) {
         if (cell.last === time || (frustum && !frustum.intersectsBox(cell.bounds))) continue
-        const { start, n, wave } = cell
+        const { start, n, wave, active } = cell
         cell.last = time
         // Reuse each span's descriptors. Join small gaps, but skip whole
         // hidden headlands between a visible island and a stretch of coast.
@@ -180,7 +229,9 @@ export function tide(sheet, sea) {
         end = start + n * 4
         block.vertices.count = 3 * (end - block.start)
         block.colors.count = 4 * (end - block.start)
-        for (let i = 0; i < n; i++) {
+        const count = active ? active.length : n
+        for (let j = 0; j < count; j++) {
+          const i = active ? active[j] : j
           const u = wave[3 * i],
             v = wave[3 * i + 1],
             open = wave[3 * i + 2]
@@ -212,9 +263,9 @@ export function tide(sheet, sea) {
           reach(top + 3 * n, base, 0.71 + 0.39 * approach, 0.067 + 0.38 * approach * open, 0.058 + run)
         }
       }
-      if (!block) return
-      position.needsUpdate = color.needsUpdate = true
-      material.map.offset.x = (time * 0.036) % 1
+      // A replay seek can revisit a cached strip after another one moved.
+      if (mesh.visible) material.map.offset.x = (time * 0.036) % 1
+      if (block) position.needsUpdate = color.needsUpdate = true
     }
   }
   return { strip: add, finish }
