@@ -164,7 +164,7 @@ export function ribbons(scene, track) {
       mesh.receiveShadow = true
       fixedTile(mesh)
       deck.add(mesh, sections)
-      const detail = roadDetail(g.attributes.position.array, widths)
+      const detail = roadDetail(g.attributes.position.array, widths, material.userData.runoff)
       yield* visibility.registerSteps(mesh, ends, undefined, null, detail)
       // Let the deck reject hidden undersides and retaining walls before
       // shading them. Both faces still draw on underpasses and raised forks.

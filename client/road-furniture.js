@@ -337,6 +337,7 @@ export function* roadFeatureSteps(track, strip, owner, light, loader, pavement, 
   // Shallow runoff exposes the grain and paint underneath. Deep pools
   // keep full reflections so they are still distinguishable at speed.
   const runoff = patch.clone()
+  runoff.userData.runoff = true
   runoff.opacity = 0.61
   runoff.roughness = 0.21
   runoff.envMapIntensity = 0.93

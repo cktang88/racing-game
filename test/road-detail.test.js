@@ -67,6 +67,32 @@ test('low-resolution decks preserve both seams, all edges and the close view', (
   }
 })
 
+test('distant runoff keeps every shoreline edge and restores its full surface on a cut', () => {
+  const group = new T.Group()
+  const track = { cuts: [], length: 60, sample: s => ({ x: 0, y: 0, z: -s, heading: 0 }) }
+  const { strip, flush } = ribbons(group, track)
+  const bank = new T.MeshBasicMaterial({ transparent: true })
+  const puddle = bank.clone()
+  bank.userData.runoff = true
+  const edge = s => -9 + 5 * Math.sin((Math.PI * s) / 60)
+  strip(bank, -9, edge, 0.024, 0.024, 0, 60, 1, 0.55, 0, false, [0.17, 0.975, 0.18, 0.82])
+  strip(puddle, -2, 2, 0.019, 0.019, 0, 60, 1, 0.51)
+  flush()
+  const [water, pool] = group.children.map(m => m.geometry)
+  const full = water.index.array.slice()
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  for (const [distance, scale] of [[200, 0.69], [24, 0.69], [200, 0.69], [200, 1]]) {
+    camera.position.set(0, 3, distance)
+    group.userData.cullRoad(camera, false, scale)
+    const visible = water.index.array.subarray(0, water.drawRange.count)
+    if (distance === 200 && scale < 1) {
+      assert.ok(visible.length < full.length / 4)
+      assert.deepEqual(border(visible), border(full))
+    } else assert.deepEqual(visible, full)
+    assert.equal(pool.index.version, 0)
+  }
+})
+
 test('a distant bank keeps both stone edges, every cell boundary and the masonry chart', () => {
   const group = new T.Group()
   const track = {

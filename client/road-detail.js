@@ -1,18 +1,18 @@
 // Distant road geometry shares all material attributes with the driving
 // surface. Never move the boundaries between strips or sections.
-function deck(indices) {
+function deck(indices, runoff = false) {
   const rows = indices.length / 36
   if (rows < 2) return
-  // Leave the shoulder samples and centreline in every row. Fan out to
-  // the complete first and last rows so adjacent detail levels meet
-  // along exactly the same edges, including the tapered forks.
-  const result = new indices.constructor(rows * 24 + 12)
+  // A narrow sheet of runoff needs only its two edges at distance.
+  // Keep the shoulder samples and centreline on the full road. Both
+  // fan out to complete first and last rows to meet neighbouring cells.
+  const result = new indices.constructor(runoff ? rows * 6 + 30 : rows * 24 + 12)
   let k = 0
   for (let row = 0; row < rows; row++) {
     const a = indices[row * 36]
     const b = a + 7
     for (let x = 0; x < 6; ) {
-      const step = x === 1 || x === 3 ? 2 : 1
+      const step = runoff ? 6 : x === 1 || x === 3 ? 2 : 1
       for (let i = x; i < x + step; ) {
         result[k++] = a + i
         i += row === 0 ? 1 : step
@@ -69,13 +69,14 @@ function rail(indices, positions, result) {
   if (k < indices.length) return result.slice(0, k)
 }
 
-export function roadDetail(positions, widths) {
-  if (!widths.some(Boolean)) return
+export function roadDetail(positions, widths, runoff = false) {
+  if (!runoff && !widths.some(Boolean)) return
   let scratch
   return {
-    distance: 118,
+    // Reflected lamps still resolve in the water past the road cutoff.
+    distance: runoff ? 175 : 118,
     reduce(indices, cell) {
-      if (widths[cell] === 6) return deck(indices)
+      if (runoff || widths[cell] === 6) return deck(indices, runoff)
       if (widths[cell] === 1) {
         // Only the shortened list stays resident for each cell.
         if (!scratch || scratch.length < indices.length) scratch = new indices.constructor(indices.length)
