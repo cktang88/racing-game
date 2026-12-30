@@ -53,6 +53,17 @@ for (const software of [true, false]) {
     const group = new T.Group()
     const b = { sheet() {}, materials: { grass: new T.MeshLambertMaterial({ map: new T.Texture() }) } }
     const { ground } = finishBuild(campagna(group, b, TRACKS.delta, software))
+    // Survey the bend, landing and river craft. Land must emerge within
+    // two metres of each bank, even across an oblique 10 m grid cell.
+    for (const [x, z, half] of [
+      [-48, -943, 40], [118, -513, 36], [224, -315, 43], [247, -286, 40],
+      [269, -273, 38], [287, -272, 36], [463, -214, 39], [629, -271, 43]
+    ]) {
+      for (const side of [-1, 1]) {
+        assert.ok(ground(x, z + side * (half - 2)) < 0.24, 'open water at ' + [x, side])
+        assert.ok(ground(x, z + side * (half + 2)) > 0.24, 'bank emerges at ' + [x, side])
+      }
+    }
     inspect(
       TRACKS.delta,
       group,

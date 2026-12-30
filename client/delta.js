@@ -20,7 +20,14 @@ const marble = 0xffefcb,
   brick = 0xb96742,
   gold = 0xffbf50,
   wine = 0x972639
-const river = x => -243 + 29 * sin(x * 0.017) - max(0, 247 - x) * 2.3
+const waterline = 0.24
+const river = x => {
+  // Round the turn above the aqueduct. Both the river plane and the
+  // landscape sample this curve at different intervals.
+  const bend = 247 - x
+  const arm = bend < -30 ? 0 : bend > 30 ? bend : (bend + 30) ** 2 / 120
+  return -243 + 29 * sin(x * 0.017) - arm * 2.3
+}
 const bank = (x, z) => abs(z - river(x)) - 39 - 4 * cos(x * 0.031)
 const podium = (x, z) => hypot((x + 518) / 120, (z + 134) / 130)
 const circus = (x, z) => x > -54 && x < 78 && z < 61 && z > -315
@@ -102,7 +109,8 @@ function survey(track) {
 }
 
 // One landscape for terraces, olive groves and the valley cut by the Tiber.
-// Bank vertices stop at the animated water plane.
+// Preserve the signed slope under the river. Clamping the bed at zero
+// made the waterline trace entire 8 or 10 metre cells on a bend.
 export function* campagna(group, b, track, software) {
   const inspect = survey(track)
   const step = software ? 10 : 8
@@ -134,7 +142,7 @@ export function* campagna(group, b, track, software) {
       if (circus(x, z)) y = 11.35
       if (!circus(x, z) || x < 16) y = min(ceiling, y)
       const shore = bank(x, z)
-      data[key(i, j)] = max(0, min(y, shore * 0.5))
+      data[key(i, j)] = min(max(0, y), shore * 0.5)
     }
     if (j % 6 === 0) yield
   }
@@ -165,13 +173,14 @@ export function* campagna(group, b, track, software) {
           const x = u * step - 1200,
             y = data[key(u, v)]
           const crop = sin(x * 0.068 + z * 0.012) + cos(z * 0.102)
-          const colour =
-            bank(x, z) < 10 ? 0xdfbf8c : crop > 0.45 ? 0xe8dfc0 : crop < -0.57 ? 0x92ad76 : 0xb8c693
+          const margin = bank(x, z)
+          const grass = crop > 0.45 ? 0xe8dfc0 : crop < -0.57 ? 0x92ad76 : 0xb8c693
+          const colour = margin < 3 ? 0xb5986b : margin < 10 ? 0xdfbf8c : grass
           // Broken bands of darker scrub follow folds on the upper hills.
           const fold = sin(x * 0.053 + 0.115 * y) + cos(z * 0.046 + 0.63 * sin(x * 0.11))
           const scrub = clamp((y - 27) / 31) * clamp(0.48 + 0.52 * fold)
           const value = 0.93 + 0.12 * sin(x * 0.76 + z * 0.44) - 0.48 * scrub
-          row.push([x, y, z, x / 19, z / 19, y ? value : 0, scrub > 0.65 ? 0x778358 : colour])
+          row.push([x, y, z, x / 19, z / 19, value, scrub > 0.65 ? 0x778358 : colour])
         }
         rows.push(row)
       }
@@ -181,7 +190,7 @@ export function* campagna(group, b, track, software) {
           c = rows[v + 1]
         let first = 0
         for (let u = 0; u <= 10; u++) {
-          if (u === 10 || !(a[u][1] || a[u + 1][1] || c[u][1] || c[u + 1][1])) {
+          if (u === 10 || max(a[u][1], a[u + 1][1], c[u][1], c[u + 1][1]) <= waterline) {
             if (u > first) b.sheet([c.slice(first, u + 1), a.slice(first, u + 1)], 0xffffff, 'grass', far)
             first = u + 1
           }
@@ -1186,8 +1195,7 @@ function* groves(b, track, land, crowded, software) {
   }
 }
 
-// The Tiber turns away to the north-west below the aqueduct. Keep the
-// crown of the water slightly above the zero-height bed at every bank.
+// The Tiber turns away to the north-west below the aqueduct.
 function* tiber(b, materials) {
   const side = 128
   const normals = new Uint8Array(side * side * 4)
@@ -1220,7 +1228,7 @@ function* tiber(b, materials) {
       const u = x + dx
       for (let j = 0; j <= 1; j++) {
         const z = river(u) + (j ? -64 : 64)
-        rows[j].push([u, 0.24, z, u / 16, z / 11, 1])
+        rows[j].push([u, waterline, z, u / 16, z / 11, 1])
       }
     }
     b.sheet(rows, 0xffffff, 'stream', far)
@@ -1232,7 +1240,7 @@ function* tiber(b, materials) {
     [533, -17, -0.31],
     [670, 8, 0.04]
   ]) {
-    const f = frame([x, 0.24, river(x) + offset], yaw)
+    const f = frame([x, waterline, river(x) + offset], yaw)
     b.box(f(0, 0.31), 14, 1.12, 3.8, 0x70422b, yaw)
     for (const side of [-1, 1]) {
       b.box(f(0, 1.23, side * 1.85), 14, 0.76, 0.27, 0x734027, yaw)
