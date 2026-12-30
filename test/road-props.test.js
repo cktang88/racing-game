@@ -174,6 +174,11 @@ test('the start flags resume movement after leaving the view and only upload the
     for (let step = 0; step < 20; step++) tick(3 + step / 60, camera)
     assert.deepEqual(p.updateRanges, ranges)
     assert.ok(p.updateRanges.reduce((n, r) => n + r.count, 0) < p.array.length)
-    assert.ok(m.geometry.drawRange.count < m.geometry.index.count)
+    if (track.id === 'spire' || track.id === 'caldera') {
+      // Only three pairs remain beside these grids. The rest of the lap
+      // has no tall advertising flags, so the whole cloth buffer is near.
+      assert.equal(m.geometry.index.count, 6 * 6 * 16 * 6)
+      assert.equal(m.geometry.drawRange.count, m.geometry.index.count)
+    } else assert.ok(m.geometry.drawRange.count < m.geometry.index.count)
   }
 })

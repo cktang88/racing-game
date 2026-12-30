@@ -284,3 +284,41 @@ test('four ceremonial gates leave full race clearance and show the local sprint 
     assert.equal(page.userData.legend, lapsFor(track) === 2 ? 'FINAL LAP' : 'LAP 02')
   }
 })
+
+test('banner hems stay on their wooden crosspieces and Lido keeps adverts away from the beach', t => {
+  const old = globalThis.document
+  const brush = new Proxy({}, { get: () => () => brush })
+  globalThis.document = { createElement: () => ({ getContext: () => brush }) }
+  t.after(() => {
+    if (old) globalThis.document = old
+    else delete globalThis.document
+  })
+  const camera = new T.PerspectiveCamera()
+  for (const track of Object.values(TRACKS)) {
+    const scene = new T.Group()
+    const animate = sails(scene, track)
+    const mesh = scene.getObjectByName('Course flags')
+    const { position } = mesh.geometry.attributes
+    const standard = !!roadSetting(track, 0)
+    assert.equal(!!mesh.material.emissiveMap, !standard)
+    if (standard) {
+      assert.equal(scene.getObjectByName('Flagpoles').material.metalness, 0)
+      camera.position.copy(track.sample(0))
+      const data = position.array.slice()
+      animate(1, camera)
+      for (let i = 16 * 7; i < position.count; i += 17 * 7) {
+        assert.deepEqual(position.array.slice(3 * i, 3 * (i + 7)), data.slice(3 * i, 3 * (i + 7)))
+      }
+    }
+    if (track.id !== 'lido') continue
+    for (const { s } of track.ramps)
+      for (const at of [s - 17, s + 5])
+        if ([at - 24, at, at + 24].some(station => roadSetting(track, station))) {
+          for (const side of [-1, 1]) {
+            const p = track.sample(at, 9.6 * side)
+            for (let i = 0; i < position.count; i += 17 * 7)
+              assert.ok(Math.hypot(p.x - position.getX(i), p.z - position.getZ(i)) > 0.2)
+          }
+        }
+  }
+})

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { ceremonialGate } from './start-gate.js'
 import { roadSetting } from './road-setting.js'
-import { turnTablet, waymarks } from './waymarks.js'
+import { turnTablet, waymarks, dyes } from './waymarks.js'
+import { bannerPrint } from './standards.js'
 import { finishBuild } from './build-steps.js'
 import { brakingZones } from './braking.js'
 import { nearbyInstances, queueRange } from './instances.js'
@@ -607,8 +608,8 @@ function sailPrint(track) {
   return map
 }
 
-// Feather flags. Only the leech is loose. Use one vertex stream on both
-// renderers, anchored to the curved stays in the frame assembly.
+// Urban feather flags hang from a flexible stay. Older standards hang
+// from a wooden crosspiece with a fixed upper hem. Both use one stream.
 export function sails(scene, track) {
   return finishBuild(sailSteps(scene, track))
 }
@@ -624,13 +625,21 @@ export function* sailSteps(scene, track) {
   const width = 6,
     height = 16
   const boards = brakingZones(track)
+  const banner = roadSetting(track, 0)
   const deck = [-24, -13, 10, 21, 32, ...track.ramps.flatMap(({ s }) => [s - 17, s - 6, s + 5])]
   for (const [i, s] of deck.entries())
     for (const side of [-1, 1]) {
       if (track.branch(s)?.side === side) continue
+      const warning = i >= 5 && (i - 5) % 3 === 1
+      const local = roadSetting(track, s)
+      // Keep open coastlines and trails free of the tall advertising sails.
+      // Quiet sections still get a low pair of painted launch arrows.
+      if (!warning && i >= 5 && (local === 'beach' || local === 'wild' || local === 'volcanic')) continue
+      if (!warning && track.id === 'lido' && (roadSetting(track, s - 24) || roadSetting(track, s + 24))) continue
+      if (banner && !warning && (i === 0 || i === 4 || (i >= 5 && (i - 5) % 3 === 2))) continue
       // Leave the brake boards visible on approach. The shorter jump
       // chevron remains, including beside the statue on the aqueduct.
-      if (i >= 5 && (i - 5) % 3 !== 1) {
+      if (i >= 5 && !warning) {
         if (track.id === 'delta' && side === 1 && s > 1700 && s < 1710) continue
         if (boards.some(z => z.side === -side && [30, 60].some(d => Math.abs(track.gap(z.s - d - s)) < 5)))
           continue
@@ -639,51 +648,73 @@ export function* sailSteps(scene, track) {
       const az = p.heading + side * 0.63
       const x = Math.cos(az) * side,
         z = Math.sin(az) * side
-      const widthScale = 1.04 + (i % 3) * 0.065
-      const bottom = (i % 3) * 0.13 + 1.54
-      const pole = t => {
-        const offset = t * 0.31 + 0.68 * Math.pow(t, 9)
-        return [p.x + x * offset, p.y + bottom + 4.48 * t, p.z + z * offset]
-      }
-      const foot = [p.x, p.y, p.z]
+      const widthScale = (banner ? 1.28 : 1.04) + (i % 3) * 0.065
+      const bottom = (i % 3) * 0.13 + (banner ? 2.24 : 1.54)
+      const tall = banner === 'roman' ? 2.1 : banner ? 2.79 : 4.48
+      const peak = (offset, y) => [p.x + x * offset, p.y + y, p.z + z * offset]
+      const pole = t => peak(banner ? 0 : t * 0.31 + 0.68 * Math.pow(t, 9), bottom + tall * t)
+      const foot = peak(0, -0.32)
       // Stacked upward chevrons stay above a pack on the ramp approach.
-      if (i >= 5 && (i - 5) % 3 === 1) {
-        const peak = (offset, y) => [p.x + x * offset, p.y + y, p.z + z * offset]
-        hardware.rod(peak(0, 2.25), peak(0, 3.6), 0.062, graphite)
+      if (warning) {
+        const post = local ? dyes[local].wood : graphite
+        hardware.rod(foot, peak(0, 3.6), local ? 0.094 : 0.066, post)
         for (const y of [2.3, 3.05]) {
           for (const dx of [-0.54, 0.54]) {
-            hardware.rod(peak(dx, y), peak(0, y + 0.49), 0.124, 0xffb500, 5)
+            if (local) hardware.rod(peak(dx, y), peak(0, y + 0.49), 0.156, dyes[local].edge, 5)
+            const front = (dx, h) => {
+              const q = peak(dx, h)
+              if (local) {
+                q[0] -= Math.sin(p.heading) * 0.088
+                q[2] += Math.cos(p.heading) * 0.088
+              }
+              return q
+            }
+            hardware.rod(front(dx, y), front(0, y + 0.49), 0.124, local ? 0xffc052 : 0xffb500, 5)
           }
         }
-      }
-      hardware.rod(foot, pole(0), 0.066, graphite)
-      if (i >= 5 && (i - 5) % 3 === 1) {
-        hardware.rod(pole(0), pole(0.23), 0.066, graphite)
         poles.push(hardware.count)
         continue
       }
-      hardware.rod(pole(0), pole(0.75), 0.043, steel)
-      let tip = pole(0.75)
-      for (let k = 1; k <= 4; k++) {
-        const next = pole(0.75 + k / 16)
-        hardware.rod(tip, next, 0.035, graphite)
-        tip = next
+      if (banner) {
+        const { wood, edge, trim } = dyes[banner]
+        const top = bottom + tall
+        hardware.rod(foot, peak(0, top + 0.25), 0.094, wood)
+        hardware.rod(peak(-0.17, top), peak(widthScale + 0.13, top), 0.062, edge)
+        hardware.rod(peak(0, top - 0.09), peak(0, top + 0.09), 0.125, trim)
+        for (const u of [0.08, 0.88]) {
+          const offset = u * widthScale
+          hardware.rod(peak(offset, top - 0.04), peak(offset + 0.086, top - 0.04), 0.082, trim)
+        }
+      } else {
+        hardware.rod(foot, pole(0), 0.066, graphite)
+        hardware.rod(pole(0), pole(0.75), 0.043, steel)
+        let tip = pole(0.75)
+        for (let k = 1; k <= 4; k++) {
+          const next = pole(0.75 + k / 16)
+          hardware.rod(tip, next, 0.035, graphite)
+          tip = next
+        }
       }
       poles.push(hardware.count)
       const tile = [0, 1, 3, 1, 2, 0][(i + (side < 0 ? 0 : 1)) % 6]
       for (let j = 0; j <= height; j++) {
         const v = j / height
         const [a, b, d] = pole(v)
-        const span = widthScale * (1 - 0.8 * Math.pow(v, 8))
+        const span = banner ? widthScale : widthScale * (1 - 0.8 * Math.pow(v, 8))
         const base = pos.length / 3
-        rows.push({
-          base, x, z, lastTime: null,
-          phase: s * 0.7 + v * 5.9,
-          wind: side * (0.072 + 0.075 * (1 - v))
-        })
+        // Keep the fastened upper hem still and end uploads before it.
+        if (!banner || j < height)
+          rows.push({
+            base, x, z, lastTime: null,
+            phase: s * 0.7 + v * 5.9,
+            wind: side * (banner ? 0.157 * (1 - v) : 0.072 + 0.075 * (1 - v))
+          })
         for (let k = 0; k <= width; k++) {
           const u = k / width
-          pos.push(a + x * span * u, b - (1 - v) * u * 0.29 - v * u * 0.052, d + z * span * u)
+          const scallop = banner === 'medieval' ? (0.5 - Math.abs(u - 0.5)) * 1.07 : 0
+          const hem = banner ? (1 - v) ** 4 * scallop - 0.061 * u * (1 - v) : -(1 - v) * u * 0.29 - v * u * 0.052
+          const tuck = banner ? 0.052 * Math.sin(u * 15 + v * 1.4) * (1 - v) : 0
+          pos.push(a + x * span * u - z * tuck, b + hem, d + z * span * u + x * tuck)
           uv.push((tile + 0.025 + 0.95 * (side === 1 ? u : 1 - u)) * 0.25, v)
           if (k < width && j < height) {
             const l = base + k,
@@ -696,6 +727,10 @@ export function* sailSteps(scene, track) {
       if (side > 0) yield
     }
   const supports = hardware.assemble(scene, 'Flagpoles', false)
+  if (banner) {
+    supports.material.roughness = 0.93
+    supports.material.metalness = 0
+  }
   scene.userData.registerRoad?.(supports, poles)
   yield
   const geometry = new T.BufferGeometry()
@@ -706,11 +741,11 @@ export function* sailSteps(scene, track) {
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   yield
-  const map = sailPrint(track)
+  const map = banner ? bannerPrint(banner) : sailPrint(track)
   const material = new T.MeshLambertMaterial({
     map,
-    emissiveMap: map,
-    emissive: 0xaaaaaa,
+    emissiveMap: banner ? null : map,
+    emissive: banner ? 0 : 0xaaaaaa,
     emissiveIntensity: track.id === 'nami' ? 1.23 : 0.58,
     side: T.DoubleSide
   })
@@ -734,7 +769,9 @@ export function* sailSteps(scene, track) {
       row.lastTime = time
       // At the lap seam the animated poles can occupy both ends of
       // the buffer. Keep separate runs across long gaps of still fabric.
-      if (end !== base * 3) {
+      // Bridge a single anchored hem between two moving flags. Avoid
+      // an extra graphics-driver call to save just seven vertices.
+      if (!end || base * 3 - end > (width + 1) * 3) {
         if (end) queueRange(xyz, start, end)
         start = base * 3
       }
