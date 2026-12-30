@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { contactMaterial } from '../client/contact-material.js'
 import { impactParticles } from '../client/impact-particles.js'
 import { contactAudio } from '../client/impact-audio.js'
 import { contactClip } from '../client/impact-synthesis.js'
@@ -709,6 +710,26 @@ test('stone, timber and loose banks use distinct strikes and grazes from the exi
     strike('timber', 'barrel')
     strike('metal', type === 'impact' ? 'rail' : 'scrape')
     assert.equal(sources.length, 7)
+  }
+})
+
+test('nearby cargo sounds follow the recorded impact and retain the spatial mix', () => {
+  const { fx, sources, pans } = audioRig()
+  for (const [track, source, s, route, clip] of [
+    ['lido', 'cone', 146, 0, 'landing'],
+    ['lido', 'tire', 177, 0, 'cone'],
+    ['lido', 'cone', 2750, 0, 'cone'],
+    ['spire', 'break', 695, 1, 'break'],
+    ['delta', 'barrel', 476, 0, 'break'],
+    ['vale', 'barrel', 72, 0, 'barrel'],
+    ['nami', 'barrel', 100, 0, 'barrel']
+  ]) {
+    const event = { source, s, route, strength: 1, side: -1 }
+    fx.impact(event, 0.42, 0.25, contactMaterial(track, event))
+    const voice = sources.at(-1)
+    assert.equal(voice.buffer, fx.clips.get(clip))
+    assert.equal(pans.at(-1).pan.value, 0.42)
+    assert.ok(voice.output.gain.value > 0 && voice.output.gain.value < 0.25)
   }
 })
 

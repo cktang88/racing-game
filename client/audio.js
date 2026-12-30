@@ -1,5 +1,6 @@
 import { TUNE } from '../shared/tuning.js'
 import { actionAudio } from './action-audio.js'
+import { contactMaterial } from './contact-material.js'
 import { cueBank } from './cue-bank.js'
 import { edgeMaterial } from './edge-material.js'
 import { contactAudio } from './impact-audio.js'
@@ -326,9 +327,7 @@ export function createAudio(encounters) {
   function impact(event, track, pan, gain) {
     if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
     contacts ??= contactAudio(ctx, master, noiseBuffer())
-    // A snapshot may have carried the car beyond the original point of contact.
-    const edge = event.source === 'rail' && track ? edgeMaterial(track, event, event.side) : undefined
-    contacts.impact(event, pan, gain, edge)
+    contacts.impact(event, pan, gain, contactMaterial(track, event))
   }
 
   function update(me, race, now) {

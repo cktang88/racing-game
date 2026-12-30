@@ -12,6 +12,14 @@ const edges = {
   sand: { hit: 'landing', pitch: 1.25, low: 0.54, high: 0.62, q: 0.63, level: 0.45 }
 }
 
+const cargo = {
+  straw: { hit: 'landing', pitch: 1.48, level: 0.64 },
+  clay: { hit: 'break', pitch: 1.53, level: 0.97 },
+  cask: { hit: 'barrel', pitch: 0.87, level: 1 },
+  wicker: { hit: 'cone', pitch: 0.77, level: 0.82 },
+  hurdle: { hit: 'break', pitch: 0.91, level: 0.93 }
+}
+
 export function contactAudio(ctx, master, noise) {
   const clips = effectBank(ctx, noise, true)
 
@@ -74,9 +82,11 @@ export function contactAudio(ctx, master, noise) {
     const force = Math.min(1, Math.max(0, event.strength || 0))
     if (force === 0 || gain <= 0) return
     const kind = event.type === 'scrape' ? 'scrape' : event.source
-    const surface = event.source === 'rail' ? edges[material] : undefined
+    const surface = event.source === 'rail' ? edges[material] : cargo[material]
     const weight = kind === 'cone' ? 0.62 : kind === 'scrape' ? 0.48 : 1
-    const level = Math.min(1, gain) * (0.16 + 0.68 * force) * weight * (surface?.level ?? 1)
+    // The stereo suspension thud sums at the near speaker under hard pan.
+    const balance = surface?.hit === 'landing' ? 0.6 : 1
+    const level = Math.min(1, gain) * (0.16 + 0.68 * force) * weight * (surface?.level ?? 1) * balance
     const now = ctx.currentTime
     // Reserve space for nearby hits in a crowded pack.
     if (active.size >= 8) {
