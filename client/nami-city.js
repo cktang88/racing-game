@@ -4,7 +4,8 @@ import { moonLane } from './nami-moon.js'
 import { lanternCarp } from './nami-lantern.js'
 import { aquarium } from './nami-aquarium.js'
 import { at, frame, seeded } from './nami-batch.js'
-import { signUV, tile } from './nami-graphics.js'
+import { signUV } from './nami-graphics.js'
+import { storefront } from './nami-storefront.js'
 
 const shell = 0x657290,
   iron = 0x263752,
@@ -236,7 +237,8 @@ function apartment(b, rng, p, heading, w, floors, id, business) {
   // The walkway sits on a deep concrete quay, just below road height.
   b.block(f(0, -p[1] / 2 - 0.43, 1.1), w + 0.08, p[1] + 0.86, 12.45, 0x465068, heading)
   b.block(f(0, -0.31, 1.33), w + 0.19, 0.59, 12.81, 0x8794a4, heading)
-  b.block(f(0, 2.24, 0), w, 4.55, 10, wall, heading)
+  b.block(f(0, 2.24, -0.52), w, 4.55, 8.96, wall, heading)
+  b.block(f(0, 3.97, 4.46), w, 1.22, 1.12, wall, heading)
   glazing(b, rng, f, w, 10, 4.48, h - 4.47, id % 2 ? 0xfff3db : 0xbdd5ff, 3.14, 3.13, 1.07)
   for (const k of [-1, 1]) {
     box(f(k * w * 0.465, h / 2, 0), 0.61, h, 10.5, wall, heading)
@@ -273,13 +275,7 @@ function apartment(b, rng, p, heading, w, floors, id, business) {
   }
   rooftop(b, rng, f, heading, w, h)
   const shop = id % 4
-  const sides = w > 13 ? 2 : 1
-  for (let q = 0; q < sides; q++) {
-    const x = ((q - (sides - 1) * 0.5) * w * 0.88) / sides
-    const k = ([2, 3, 1, 0][shop] + q + Math.floor(id / 5)) % 4
-    const uv = tile([(k % 2) * 512, Math.floor(k / 2) * 512, 512, 512], 1024)
-    panel(f(x, 1.84, 5.05), (w * 0.83) / sides, 3.55, heading, 'shop', uv, 0xffffff, 1.11)
-  }
+  for (let q = 0; q < 2; q++) storefront(b, f, heading, w, id, q)
   box(f(0, 3.65, 5.91), w + 0.23, 0.33, 2.1, id % 3 === 0 ? copper : iron, heading)
   box(f(0, 3.45, 6.68), w * 0.96, 0.11, 0.1, color, heading, 'flat', 2)
   halo(f(0, 3.43, 6.92), w * 1.5, 5.2, color, heading, 0.61)
