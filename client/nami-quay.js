@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { courseTextures } from './textures.js'
 import { frame } from './nami-batch.js'
+import { berthEdge } from './nami-wharf.js'
 
 // World coordinates of the concrete top and the trolley rails. The atlas,
 // abutments, yard shadows and crane geometry all refer to this same slab.
@@ -155,6 +156,7 @@ export function* promenade(b, track) {
     yield
     const [s, x, y] = points[0]
     let last = section(track, side, s, x, y)
+    const rows = [last]
     abutment(b, last)
     for (let i = 1; i < points.length; i++) {
       const [s0, r0, h0] = points[i - 1],
@@ -164,9 +166,11 @@ export function* promenade(b, track) {
         const t = j / n
         const row = section(track, side, s0 + t * (s1 - s0), r0 + t * (r1 - r0), h0 + t * (h1 - h0))
         slab(b, side, last, row)
+        rows.push(row)
         last = row
       }
     }
     abutment(b, last)
+    berthEdge(b, track, side, rows)
   }
 }

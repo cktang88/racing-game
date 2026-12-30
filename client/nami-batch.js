@@ -162,6 +162,9 @@ export function shipyard(group, sheets = harborMaps()) {
   // Keep the skyline and elevated crossings at the camera's full depth.
   // A fully fogged silhouette still masks the brighter panorama behind it.
   const visible = roadVisibility(470)
+  // Rails, drain covers and rubber fenders vanish in the dark long
+  // before the main structures. Keep the underlying quay at full range.
+  const fittings = roadVisibility(172)
   const skyline = roadVisibility()
   const base = { vertexColors: true, side: T.DoubleSide }
   const lit = (map, options) => new T.MeshBasicMaterial({ ...base, map, ...options })
@@ -377,7 +380,7 @@ export function shipyard(group, sheets = harborMaps()) {
           ends.push(end)
           start = end
         }
-        const visibility = near.has(name) ? visible : skyline
+        const visibility = name.startsWith('Moorings ') ? fittings : near.has(name) ? visible : skyline
         yield* visibility.registerSteps(mesh, ends)
       }
     }
@@ -386,6 +389,7 @@ export function shipyard(group, sheets = harborMaps()) {
     return function update(elapsedSeconds, camera) {
       for (const { mesh, move } of animated) move(mesh, elapsedSeconds)
       const view = visible.update(camera)
+      fittings.update(camera)
       skyline.update(camera)
       for (let i = 0; i < waves.length; i++) {
         const s = 0.5 + 0.5 * Math.cos(elapsedSeconds * 3.4 - (i * tau) / 4)

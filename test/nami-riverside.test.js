@@ -26,7 +26,7 @@ function waterfront() {
     const hit = ray.intersectObject(mesh, false)[0]
     return hit ? p.y - hit.point.y : Infinity
   }
-  return { mesh, dock, depth, draw }
+  return { mesh, dock, depth, draw, fittings: scene.getObjectByName('Nami · Moorings steel') }
 }
 
 test('Nami joins both shopping streets and the Pier One path to the road at the local grade', () => {
@@ -81,4 +81,25 @@ test('the working quays share a wet concrete draw, recover from culling and reta
   assert.ok(g.drawRange.count > 0 && g.drawRange.count < indices.length)
   draw(4)
   assert.deepEqual(g.index.array, indices)
+})
+
+test('only the quay fittings drop out at distance, leaving the solid waterfront visible', () => {
+  const { mesh, fittings, draw } = waterfront()
+  const g = fittings.geometry
+  assert.ok(g.index.array instanceof Uint16Array)
+  const p = track.sample(2840, 16)
+  const camera = new T.PerspectiveCamera(50, 1, 0.1, 720)
+  function above(distance) {
+    camera.position.set(p.x, p.y + distance, p.z + 3)
+    camera.lookAt(p.x, p.y, p.z)
+    draw(1, camera)
+  }
+  above(32)
+  assert.ok(fittings.visible && g.drawRange.count > 0)
+  assert.ok(g.drawRange.count < g.index.count / 8)
+  above(255)
+  assert.equal(fittings.visible, false)
+  assert.equal(mesh.visible, true)
+  draw(1)
+  assert.equal(g.drawRange.count, g.index.count)
 })
