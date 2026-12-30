@@ -29,6 +29,22 @@ test('Via Imperia keeps the race line, shortcuts and landmark sightlines clear',
   assert.ok(fields.length > 0 && fields.length <= 64)
   assert.ok(fields.every(m => m.geometry.index.array instanceof Uint16Array))
   for (const mesh of solid) mesh.geometry.computeBoundingBox()
+  // On the descent each level cap must reach the underside uphill
+  // and stay below the pavement downhill.
+  const caps = solid.filter(m => m.name.includes('ashlar'))
+  const down = new T.Vector3(0, -1, 0)
+  for (const [first, last] of [[2324, 2524], [2884, 3064]]) {
+    for (let s = first; s <= last; s += 20) {
+      for (const [ds, x] of [[0, 0], [-2.65, 8.8], [2.65, -8.8], [-2.65, -8.8], [2.65, 8.8]]) {
+        const p = track.sample(s + ds, x)
+        ray.set(origin.set(p.x, p.y + 0.1, p.z), down)
+        ray.far = 0.1 + 1.17
+        const stone = caps.filter(m => ray.ray.intersectsBox(m.geometry.boundingBox))
+        const hit = ray.intersectObjects(stone, false)[0]
+        assert.ok(hit && hit.point.y < p.y, 'pier cap at ' + s + 'm, offset ' + ds + ', lane ' + x)
+      }
+    }
+  }
   function clear(s, x, cut) {
     const p = track.sample(s, x, cut?.route)
     ray.set(origin.set(p.x, p.y + 0.15, p.z), up)

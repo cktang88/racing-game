@@ -372,7 +372,9 @@ function* causeways(b, track) {
       if (bridge && s % 20 === 4) {
         const p = track.sample(s)
         b.box([p.x, p.y / 2 - 2, p.z], 16.6, p.y, 4, 0xdcae88, p.heading, 'ashlar', far)
-        b.box(at(track, s, 0, -2.7), 19.2, 2.1, 6.1, marble, p.heading, 'ashlar', far)
+        // Grade and curvature lift the uphill corner by up to 0.52 m.
+        // Bed the level cap 0.57 m into the 1.17 m deck at its centre.
+        b.box(at(track, s, 0, -2.1), 19.2, 3, 6.1, marble, p.heading, 'ashlar', far)
       }
     }
   }
