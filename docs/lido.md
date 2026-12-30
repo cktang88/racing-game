@@ -73,6 +73,8 @@ To check clearance I sampled all three fuselage centres every 10 ms against 377,
 
 ## Marea 7 over the Marina Cut
 
+[![A yellow and red flying boat releases water off the seawall as a car jumps at Marina Cut](racing/field/lido-marea.webp)](racing/field/lido-marea.webp)
+
 At the harbour jump near 1,255 m a [flying boat](lido-refs.md#marea-7-over-the-marina-cut) climbs between the sailing fleets. Water pours from two doors and falls back into the bay as the aircraft banks over the road. Listen for the propellers crossing to the right while the spray hisses off to the left. The approach follows each driver's pace. Once the aircraft commits to the climb, it flies on even if you brake. Reduced motion and spectator cameras omit the pass.
 
 The hull and spinning propellers take two draws. The spray borrows the breakers’ two particle pools. [Flight tests](../test/lido-scoop.test.js) project the hull through the chase camera at four speeds, on the flat and in midair, in landscape and phone portrait. They also check two drivers arriving seven seconds apart, the sound’s pitch and direction, and where the drops land.

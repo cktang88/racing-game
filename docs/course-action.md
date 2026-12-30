@@ -6,7 +6,7 @@
 
 Each player gets a separate run through the scenery. If someone reaches a bridge first, the fireworks on their screen leave yours ready to launch. The renderer and sound mixer read the same local clock. A camera cut to a rival cannot pass control of the show to their car. Race positions, collisions and ordinary engine sounds still work as usual. Choose **Settings → Motion → Reduced** to keep the walls and crowd still and silence the scripted events.
 
-The [current chase gallery](../README.md#a-lap-in-pictures) shows one highlight per circuit. These additional frames show what to look for at the next corner.
+The [current chase gallery](../README.md#a-lap-in-pictures) includes highlights from all six circuits. These additional frames show what to look for at the next corner.
 
 | On approach | In the car |
 | --- | --- |
@@ -16,7 +16,9 @@ The [current chase gallery](../README.md#a-lap-in-pictures) shows one highlight 
 | [Bellfort, 3,558 m](racing/field/abbey-flight.webp) | Wind carries chaff from the mill earlier in the lap. At the abbey, watch the three clappers swing as the doves lift. |
 | [Nami, 93 m](racing/field/nami-shells.webp) | Two shells bloom on the opening straight. Listen for seven separate reports on the later bridge. |
 | [Lido, 654 m](racing/field/lido-crest.webp) | The crest curls, throws spray over the wall and drains in streams. There’s a second break on the return leg. |
+| [Lido, 1,267 m](racing/field/lido-marea.webp) | As the car leaves the ramp, Marea 7 banks across the road. Two streams of water break into spray above the boats. |
 | [Caldera, 2,000 m](racing/field/caldera-vent.webp) | The two flanged release valves open in succession. The wind carries the jets away from the pipe. |
+| [Caldera, 2,550 m](racing/field/caldera-rim.webp) | Watch the steel take on an orange reflection as the first three vents fire. Three more follow along the curve beyond the arch. |
 
 ## Earlier camera studies
 

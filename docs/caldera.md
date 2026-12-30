@@ -63,6 +63,10 @@ The basalt joints, collapsed tube and spillways share [Dark Rock](https://polyha
 
 ## Crossing the rim
 
+[![A car on boost enters the arch as lava sprays up past the right-hand rail](racing/field/caldera-rim.webp)](racing/field/caldera-rim.webp)
+
+Past the cooling towers, watch the water vapour give way to black smoke on the right. Your approach triggers [two banks of three vents](course-action-references.md#caldera-run), first at 2,460 m and then at 2,524 m at 40 m/s. At higher speeds the rumble starts farther back. The spray lights the arch and the basalt. Three streams of lava spill over the rock shelves into the lower pools.
+
 The steel arch spans the straight from 2,554 to 2,624 m. Both ribs rise 17.8 m. Five level frames connect them above traffic. Each pair of vertical hangers carries a beam under the road. Beyond the far bearing the road turns left onto a separate trestle.
 
 The [bridge checks](../test/caldera-crossing.test.js) measure both road edges against the line of the hangers, the grade along the four viaducts and the clearance under every cross frame. They also check the steel under both shoulders of Eagle Ridge every half metre from fork to merge.
