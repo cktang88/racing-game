@@ -11,6 +11,7 @@ import './style.css'
 import { openRenderer } from './open-renderer.js'
 import { startingRenderer } from './starting-renderer.js'
 import { loadMeter } from './load-meter.js'
+import { raceRate } from './race-rate.js'
 import { gridFrames, gridStatus } from './load-progress.js'
 import { createAudio } from './audio.js'
 import { driverShow } from './course-cues.js'
@@ -182,6 +183,8 @@ document.addEventListener('keydown', unlock)
 document.addEventListener('visibilitychange', music)
 const loading = $('loading')
 const meter = loadMeter($('load-meter'))
+const rate = raceRate()
+document.addEventListener('visibilitychange', rate.reset)
 const menu = $('menu')
 menu.inert = $('tools').inert = true
 const starting = (step, label) =>
@@ -575,6 +578,7 @@ function soundEvent(event) {
 }
 
 function openGrid(data) {
+  rate.reset()
   resetFinish()
   $('hud').hidden = $('touch').hidden = $('tags').hidden = false
   if (race?.id !== data.race.id) {
@@ -752,6 +756,7 @@ function startSolo(cup = null, { training = false, oneLap = false } = {}) {
 }
 
 function raceMenu() {
+  rate.reset()
   if (solo?.training?.step === 'done') return leave('solo')
   if (roll) return show('results')
   if (solo && (me.finish || solo.complete)) {
@@ -1104,7 +1109,7 @@ document.addEventListener('click', async e => {
     case 'defaults':
       Object.assign(settings, preferences(null, motionPreference.matches))
       applySettings()
-      ui.modal('settings', driver, room, records, settings, muted)
+      ui.modal('settings', driver, room, records, settings, muted, rate.latest)
       break
     case 'keyboard':
       ui.modal(action, driver, room, records, settings, muted)
@@ -1117,7 +1122,7 @@ document.addEventListener('click', async e => {
     case 'settings': {
       const returning = $('modal').open && $('modal').dataset.screen === 'keyboard'
       if (page === 'lobby' || page === 'solo' || page === 'results') clearInputs()
-      ui.modal(action, driver, room, records, settings, muted)
+      ui.modal(action, driver, room, records, settings, muted, rate.latest)
       if (returning) $('modal').querySelector('[data-act=keyboard]').focus()
       break
     }
@@ -1346,7 +1351,11 @@ function advance(now, dt) {
   }
   const view = solo?.training ? solo.presentation() : race
   const driverPose = solo?.training ? view.cars[0] : focus
-  if (world.render(dt, view, driverPose, false, frameTime) !== false && document.body.dataset.gridLoading) {
+  const drawn = world.render(dt, view, driverPose, false, frameTime)
+  if (drawn === true && ticks >= 0 && !me.finish && !document.hidden && !$('modal').open) {
+    rate.frame(now, drawn, settings.quality)
+  }
+  if (drawn !== false && document.body.dataset.gridLoading) {
     delete document.body.dataset.gridLoading
     delete document.body.dataset.opening
     meter.close()

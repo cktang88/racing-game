@@ -41,6 +41,14 @@ dialog:is([data-screen='settings'], [data-screen='keyboard']) h2 {
   color: #c0d4e5;
   line-height: 1.28;
 }
+.race-settings .race-rate {
+  text-align: right;
+  margin: 0 0 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+.race-rate b {
+  color: #91f4f9;
+}
 .level-setting,
 .select-setting {
   min-height: 2.52em;

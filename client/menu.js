@@ -298,7 +298,7 @@ export function modal(key, driver, room, records, setup, muted, session) {
         ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('help', 'How to race', 'action')}${btn('restart', session.race.oneLap ? 'Restart sprint' : 'Restart race', 'action')}${btn('leave', 'Leave race', 'action')}`,
       keyboard: keyboardPanel,
       settings: () =>
-        preferencesPanel(setup, muted, document.body.dataset.renderer, document.body.dataset.adapter),
+        preferencesPanel(setup, muted, document.body.dataset.renderer, document.body.dataset.adapter, session),
       abilities: () => abilities(driver, models[driver.model]),
       circuits: () =>
         circuitPicker(room?.track ?? driver.track, records, {
