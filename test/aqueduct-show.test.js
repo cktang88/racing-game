@@ -24,6 +24,31 @@ function fixture(t, software) {
   return { group, camera, jets, draw, plumes }
 }
 
+test('the grid sees the same instanced colours as the first rose and fountain cues', t => {
+  const { group, plumes, camera, draw } = fixture(t, true)
+  const batches = ['rose festival', 'spray', 'mist'].map(name => group.getObjectByName('Course · ' + name))
+  const initial = batches.map(mesh => {
+    assert.equal(mesh.visible, false)
+    assert.equal(mesh.count, 0)
+    assert.equal(mesh.instanceColor.count, mesh.instanceMatrix.count)
+    assert.equal(mesh.instanceColor.usage, T.DynamicDrawUsage)
+    return mesh.instanceColor
+  })
+  const [kind, , roses, side] = cues.delta.find(c => c[0] === 'petals')
+  const fountain = camera.position.clone()
+  camera.position.copy(track.sample(roses - 40))
+  plumes(kind, roses, side, 1, camera, 0.69)
+  assert.ok(batches[0].visible && batches[0].count > 0)
+  assert.equal(batches[0].instanceColor.updateRanges[0].count, 3 * batches[0].count)
+  camera.position.copy(fountain)
+  draw(3)
+  assert.equal(batches[0].visible, false)
+  for (const [i, mesh] of batches.entries()) {
+    assert.equal(mesh.instanceColor, initial[i])
+    assert.ok(mesh.instanceColor.version > 0)
+  }
+})
+
 for (const software of [false, true]) {
   test(
     'each aqueduct jet leaves its own bronze spout and lands in the opposite bowl, software=' + software,

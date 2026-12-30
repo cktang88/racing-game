@@ -67,6 +67,11 @@ export function coursePlumes(group, track, software) {
     mesh.name = 'Course · ' + name
     mesh.frustumCulled = false
     mesh.visible = false
+    mesh.count = 0
+    // Three picks its instancing shader during grid preparation. Set up
+    // the colour attribute before the first petals or spray appear.
+    mesh.setColorAt(0, colour)
+    mesh.instanceColor.setUsage(T.DynamicDrawUsage)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     cones.push(mesh)
     group.add(mesh)
