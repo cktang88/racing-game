@@ -1,5 +1,6 @@
 import { districtSetting, forkSetting, roadSetting } from './road-setting.js'
 import { finishInlay } from './finish-inlay.js'
+import { deckJointSteps } from './deck-joints.js'
 import { bankStone } from './old-roads.js'
 import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
@@ -121,6 +122,7 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
   const inside = new T.MeshLambertMaterial({ color: '#303746', side: T.DoubleSide })
   const line = yield* junctionSteps(track, strip)
   yield
+  let joint
   for (const section of splitStreets(track, roadSections(track))) {
     const { start, end, route, edge, cut, divider } = section
     const lido = track.id === 'lido' && !route
@@ -145,6 +147,10 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
         road,
         panel
       )
+    if (section.surface === 'steel' && (setting === 'volcanic' || setting === 'wild')) {
+      joint ??= yield* deckJointSteps(light)
+      joint(strip, section)
+    }
     // Timber thresholds at both ends of the coast deck.
     if (track.id === 'spire' && !route && section.id === 'works') {
       for (const s of [start, end]) {
