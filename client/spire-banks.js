@@ -27,10 +27,18 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
     // The soil chart above would smear a few centimetres of dirt over
     // many metres wherever a high lane passes just above a low one.
     cliffUV.push((s + 0.53 * d) / 13, (y + 0.31 * d) / 13)
-    const glade = 0.5 + 0.32 * cos(0.52 * x + 0.23 * z) + 0.18 * sin(x * 0.77 - z * 1.22)
-    const moss = glade * smoothstep(d, 0.6, 3.4) * forest(s)
-    const tone = shade * (1 - 0.31 * forest(s))
-    colors.push(tone * (1.39 - 0.96 * moss), tone * (1.38 + 0.4 * moss), tone * (1.26 - 0.71 * moss))
+    const grove = forest(s)
+    // Dry, rust-coloured needles settle along the cut. Keep broken moss
+    // cushions and cooler dark humus above it, across uneven contours.
+    const hollow = 0.5 + 0.29 * cos(0.52 * x + 0.23 * z) + 0.21 * sin(0.77 * x - 1.22 * z)
+    const hummock = sin(2.24 * z + 0.61 * x) * cos(1.42 * x - 0.78 * z)
+    const moss = smoothstep(hollow + 0.25 * hummock, 0.31, 0.87) * smoothstep(d, 0.52, 2.38) * grove
+    const tone = shade * (1 + grove * (0.19 * hummock - 0.35))
+    colors.push(
+      tone * (1.39 + 0.15 * grove - 1.27 * moss),
+      tone * (1.38 + 0.61 * moss),
+      tone * (1.26 - 0.21 * moss)
+    )
   }
   function steep(a, b) {
     const i = 3 * a,
@@ -65,6 +73,10 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
   for (const side of [-1, 1])
     for (const [from, to] of spans) {
       const n = ceil((to - from) / spacing)
+      const cross =
+        !software && !from
+          ? [0, 0.04, 0.09, 0.152, 0.218, 0.31, 0.47, 0.66, 0.84, 1]
+          : [0, 0.04, 0.1, 0.19, 0.31, 0.47, 0.66, 0.84, 1]
       for (let i = 0; i <= n; i++) {
         const s = from + ((to - from) * i) / n,
           cut = track.branch(s)
@@ -75,7 +87,7 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
         const grove = forest(s)
         const extent = 10.3 + grove * (7.3 + 2.3 * cos(s * 0.18)) + 0.91 * sin(0.2 * s)
         const apron = smoothstep(abs(s - (from ? from : to)), 0, 15)
-        for (const f of [0, 0.04, 0.1, 0.19, 0.31, 0.47, 0.66, 0.84, 1]) {
+        for (const f of cross) {
           const bite = 0.8 * sin(0.82 * s + 3 * f) + 0.41 * cos(1.8 * s + 0.37 * f)
           const d = 0.2 + f * extent + (1 - grove) * smoothstep(f, 0.25, 0.84) * bite
           const x = p.x + d * dx,
@@ -101,7 +113,7 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
           const shade = (0.51 + 0.45 * smoothstep(d, 0.32, 2.2)) * (1 + 0.39 * hummock) * (1 - 0.39 * skirt)
           vertex(x, y, z, s, d, shade)
         }
-        stitch(i, n, 9, side, s)
+        stitch(i, n, cross.length, side, s)
         if (i % 92 === 0) yield
       }
     }
