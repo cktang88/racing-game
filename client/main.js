@@ -73,6 +73,7 @@ let season = soloProfile(read, write, LEVELS, files.isolate)
 let solo = null,
   networkId = null,
   localTimer = null,
+  resumeAt = 0,
   lastStep = 0
 const logbook = timingLog(read, write)
 let records = logbook.read()
@@ -334,6 +335,7 @@ function menuBack() {
 }
 
 function show(view) {
+  resumeAt = 0
   // Home, solo and multiplayer can share the same in-progress preview.
   // Keep its elapsed time and progress when only the controls change.
   if (view === 'race' || view === 'garage' || page === 'garage' || page === 'race') meter.close()
@@ -703,7 +705,20 @@ function advanceSolo() {
   const running = !me.finish
   const training = solo.training
   const step = training?.step
-  solo.advance((now - lastStep) / 1000, input(), world.renderTick)
+  const command = input()
+  if (resumeAt) {
+    lastStep = now
+    const pending = $('pending')
+    if (now < resumeAt && !(command.gas || command.brake || command.steer || command.drift || command.boost)) {
+      const label = 'Resuming in ' + Math.ceil((resumeAt - now) / 1000)
+      if (pending.textContent !== label) pending.textContent = label
+      pending.hidden = false
+      return
+    }
+    resumeAt = 0
+    pending.hidden = true
+  }
+  solo.advance((now - lastStep) / 1000, command, world.renderTick)
   lastStep = now
   if (training) {
     if (training.step === 'done' && step !== 'done') {
@@ -745,6 +760,10 @@ function raceMenu() {
   }
   clearInputs()
   if (solo) {
+    if (resumeAt) {
+      resumeAt = 0
+      $('pending').hidden = true
+    }
     solo.pause(true)
     audio.stop()
     ui.modal('pause', driver, null, records, settings, muted, solo)
@@ -752,9 +771,13 @@ function raceMenu() {
 }
 $('modal').addEventListener('close', () => {
   if (!$('modal').open) candidate = null
-  if (solo?.paused && !$('modal').open) {
+  if (page === 'race' && solo?.paused && !$('modal').open && !loading.dataset.failed) {
+    // Done, Escape and the gamepad Back button leave a settings or help
+    // panel without dropping a driver back into a bend at racing speed.
+    if ($('modal').dataset.screen !== 'pause') return raceMenu()
     solo.pause(false)
     lastStep = prev = performance.now()
+    if (!solo.training && solo.ticks > 0 && !awaitingGrid) resumeAt = lastStep + 2000
   }
 })
 function unfocus() {
@@ -1227,6 +1250,11 @@ function advance(now, dt) {
   }
   if (solo) {
     advanceSolo()
+    if (resumeAt) {
+      // Apply camera edits while the car, opponents and course cues wait.
+      world.render(0, race, me, false, dt)
+      return
+    }
     ticks = solo.ticks
     const seconds = Math.max(0, Math.ceil(-ticks / 60))
     if (seconds < countdown) {
