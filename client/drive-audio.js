@@ -1,3 +1,4 @@
+import { finishBuild } from './build-steps.js'
 import { asset } from './assets.js'
 // The motor asset has a narrow 399 Hz whine. Cut that resonance once in
 // the decoded waveform, before the gearbox transposes it. Keep the stereo
@@ -125,8 +126,17 @@ function cycle(ctx, { pulses, bite, bass }) {
 }
 
 export function engineBank(ctx) {
+  return finishBuild(engineBankSteps(ctx))
+}
+
+// createPeriodicWave builds a full set of band-limited oscillators in the
+// browser. Let the menu take input between those native calls on slow CPUs.
+export function* engineBankSteps(ctx) {
   const bank = {}
-  for (const [key, spec] of Object.entries(specs)) bank[key] = { ...spec, wave: cycle(ctx, spec) }
+  for (const [key, spec] of Object.entries(specs)) {
+    bank[key] = { ...spec, wave: cycle(ctx, spec) }
+    yield
+  }
   return bank
 }
 

@@ -357,11 +357,18 @@ test('the first menu click works before warm-up and a late join initializes the 
   install('document', { hidden: false, addEventListener() {} })
   install('requestIdleCallback', callback => idle.push(callback))
   t.mock.method(globalThis, 'fetch', () => Promise.reject(new Error('Offline')))
+  // Simulate a slow native wave builder and input between each slice.
+  let elapsed = 0
+  t.mock.method(performance, 'now', () => (elapsed += 7))
+  const waves = t.mock.method(ctx, 'createPeriodicWave')
   const audio = createAudio()
   assert.equal(audio.unlock(), ctx)
   audio.unlock()
   audio.play('click')
   assert.equal(idle.length, 1)
+  for (let i = 0; i < 3; i++) idle.shift()()
+  assert.equal(idle.length, 1)
+  assert.equal(waves.mock.callCount(), 1)
   assert.equal(oscillators.length, 1)
   audio.mute(true)
   audio.update(car(), null, 0)
@@ -372,6 +379,7 @@ test('the first menu click works before warm-up and a late join initializes the 
   const count = sources.length
   while (idle.length) idle.shift()()
   assert.equal(sources.length, count)
+  assert.equal(waves.mock.callCount(), Object.keys(bank).length + 1)
   assert.equal(oscillators.length, 6)
   audio.stop()
 })

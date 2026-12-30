@@ -2,7 +2,8 @@ import { TUNE } from '../shared/tuning.js'
 import { actionAudio } from './action-audio.js'
 import { cueBank } from './cue-bank.js'
 import { contactAudio } from './impact-audio.js'
-import { createSoundstage } from './soundstage.js'
+import { advanceBuild, finishBuild } from './build-steps.js'
+import { soundstageSteps } from './soundstage.js'
 
 // Leave ordinary levels alone. Soften stacked hits above 0.4 and reserve
 // headroom for the separate music element, which peaks at about 0.30.
@@ -97,10 +98,22 @@ export function createAudio(encounters) {
     return { input, output, level: gain.gain, pitch: output.frequency }
   }
 
-  function warmStage() {
+  // Keep a single partially built graph. A late join can finish it before
+  // the first race update without restarting voices or repeating requests.
+  function* prepare() {
     const buffer = noiseBuffer()
+    yield
     contacts ??= contactAudio(ctx, master, buffer)
-    stage ??= createSoundstage(ctx, master, buffer)
+    yield
+    stage = yield* soundstageSteps(ctx, master, buffer)
+  }
+  const building = prepare()
+  function warmStage() {
+    if (!stage && !advanceBuild(building)) schedule()
+  }
+  function schedule() {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(warmStage, { timeout: 100 })
+    else setTimeout(warmStage, 16)
   }
 
   function unlock() {
@@ -119,8 +132,7 @@ export function createAudio(encounters) {
       cues = cueBank(ctx, master)
       // Menu audio is available immediately. Prepare the racing layers
       // after the gesture, or on the first race update for a late join.
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(warmStage, { timeout: 350 })
-      else setTimeout(warmStage, 24)
+      schedule()
     }
     if (reserved || ctx.state !== 'running') ctx.resume().catch(() => {})
     reserved = null
@@ -312,13 +324,13 @@ export function createAudio(encounters) {
 
   function impact(event, pan, gain) {
     if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
-    if (!contacts) warmStage()
+    contacts ??= contactAudio(ctx, master, noiseBuffer())
     contacts.impact(event, pan, gain)
   }
 
   function update(me, race, now) {
     if (!ctx || ctx.state !== 'running' || muted || document.hidden || level === 0) return
-    if (!stage) warmStage()
+    if (!stage) finishBuild(building)
     const ages = action(me, race, calm)
     contacts.update(me.v, me.scrape)
     if (stage.update(me, race, now, calm, ages)) play('boost')

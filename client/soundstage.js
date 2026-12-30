@@ -1,5 +1,6 @@
 import { trackFor } from '../shared/track.js'
-import { engineBank, engineVoice } from './drive-audio.js'
+import { finishBuild } from './build-steps.js'
+import { engineBankSteps, engineVoice } from './drive-audio.js'
 import { roadVoice } from './road-audio.js'
 import { trackVoice } from './track-audio.js'
 import { fieldVoice } from './field-audio.js'
@@ -121,15 +122,22 @@ function wallReturns(ctx, source, out, layers) {
   }
 }
 export function createSoundstage(ctx, master, noise) {
+  return finishBuild(soundstageSteps(ctx, master, noise))
+}
+
+export function* soundstageSteps(ctx, master, noise) {
   const layers = buildLayers(ctx, noise)
   const output = ctx.createGain()
   output.gain.value = 0
   const dip = ctx.createGain()
   dip.connect(output)
-  const bank = engineBank(ctx)
+  const bank = yield* engineBankSteps(ctx)
   const engine = engineVoice(ctx, dip, layers, bank)
+  yield
   const road = roadVoice(ctx, dip, layers, noise)
+  yield
   const field = fieldVoice(dip, layers, bank)
+  yield
   const location = trackVoice(ctx, dip, layers)
   const reflections = wallReturns(ctx, dip, output, layers)
   let raceRef,
