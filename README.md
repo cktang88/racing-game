@@ -21,6 +21,12 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). For your first race, choose **Single player → Single race** on Costa Lido. **Tour** is a good starting field. Sport, Pro and Legend raise the pace. **World series** carries your points across all six circuits and saves between rounds.
 
+### While the circuit loads
+
+Pick a circuit, change your car or open a race as soon as the menu appears. The progress bar shows what the game is building, the percentage reached and an estimate once it has enough information. During a long download or graphics stall, it shows elapsed time. The countdown waits for the starting grid.
+
+On a slower laptop, start with **Settings → Graphics → Adaptive**. On supported low-memory and four-core devices the race starts at 75% resolution on each axis. Only the 3D picture scales. The controls, driver names and speedometer stay sharp. Try **Performance** for a lighter starting load. [Read the six-circuit measurements](docs/performance.md#adaptive-graphics-on-a-four-core-profile).
+
 **Updating an older copy**
 
 Open Settings to see the eight-character build ID. The three short circuits run four laps, Spire Pass and Bellfort Vale run three and Via Imperia runs two. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
@@ -80,13 +86,13 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 | Spire Pass | Via Imperia |
 | :--- | :--- |
 | [![Monarch butterflies catch shafts of sunlight over the redwood trail](docs/racing/field/spire-grove.webp)](docs/racing/field/spire-grove.webp) | [![Water arches between the bronze dolphins on Via Imperia’s aqueduct](docs/racing/field/imperial-fountain.webp)](docs/racing/field/imperial-fountain.webp) |
-| Listen for gravel under the tyres as monarchs lift through the redwoods. Duck into Fir Hollow for a softer forest floor. Above the treeline, follow three smoke trails across the bridge and look for condors by the lighthouse. | Pass the guard on the way out of the Circus. Three bronze dolphins send water over the aqueduct in sequence. Look for starlings over the temple and rose petals on the home straight. |
+| Gravel rattles under the tyres. Look for roots and flared trunks at the verge, and patches of sunlight across the ruts in Fir Hollow. Beyond the redwoods, three aircraft cross the bridge. | Look left for the [legionaries](docs/people.md) and [spectators](docs/gallery-crowd.md) at the Circus. Three bronze dolphins send water over the aqueduct in sequence. Look for starlings over the temple and rose petals on the home straight. |
 | **Bellfort Vale** | **Nami Crossing** |
 | [![Doves fly under the stained glass and vaulted roof of the abbey](docs/racing/field/abbey-flight.webp)](docs/racing/field/abbey-flight.webp) | [![Two fireworks open above the wet road and illuminated bridge at Nami](docs/racing/field/nami-shells.webp)](docs/racing/field/nami-shells.webp) |
-| Dodge a volley as [the castle walls fall](docs/racing/field/siege.mp4), cut through windblown chaff by the mill and race a flock of doves through the abbey as three bells ring. | Follow the fireworks from the starting bridge to the harbour. A seven-beat salute runs along the next span. At the steelworks, sparks skip across wet pavement. |
+| Pass the trebuchets as [the castle walls fall](docs/racing/field/siege.mp4). Around 2.9 km, two mounted knights lower their lances on the left. Listen for splintering timber before the bells and doves at the abbey. | Follow the fireworks from the starting bridge to the harbour. Seven bursts fire from three banks along the next span. Ease off and the far racks wait for you. At the steelworks, sparks skip across wet pavement. |
 | **Costa Lido** | **Caldera Run** |
 | [![A turquoise breaker spills over the seawall beside the waterfront houses](docs/racing/field/lido-crest.webp)](docs/racing/field/lido-crest.webp) | [![Steam escapes from the two valves beside the cooling towers](docs/racing/field/caldera-vent.webp)](docs/racing/field/caldera-vent.webp) |
-| Hug the seawall as a breaker curls over it. Watch the foam drain off the coping and the gulls scatter. Another wave catches you on the return leg. | Two blasts throw sandstone into the canyon. Around the cooling towers, follow the steam main to two valves that open a beat apart. |
+| Hug the seawall as a breaker curls over it. Follow the foam down to the beach and kick up sand. Look for paired tyre grooves in the damp strip. A second swell hits the return leg. | Two blasts throw sandstone into the canyon. Around the cooling towers, follow the steam main to two valves that open a beat apart. |
 
 <details>
 <summary>More race photos and driving tips</summary>
@@ -185,6 +191,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 - [Room server](server/rooms.js) runs the race at 60 Hz and sends authoritative snapshots at 20 Hz. The browser predicts its driver's motion and smooths corrections. A dropped connection gives a bot the controls and reserves the seat for 12 seconds from detection. Keep the tab open for automatic recovery. Reloading discards the token.
 - [Shared simulation](shared/sim.js) handles drafting, collisions, fixed pickup lanes, projectiles, jumps and placement. [Vehicle dynamics](docs/vehicle-dynamics.md) explains tyre slip, the road-following model, load transfer and the visible springs and wheels.
 - [Renderer](docs/gpu.md) automatically selects WebGPU on capable desktops. Try `/?gpu=1` on HTTPS or localhost to request WebGPU, or `/?gpu=0` for WebGL 2. Resolution and lighting cost adapt to the device. A hardware-accelerated browser is recommended.
+- On compatible browsers a [render worker](client/render-worker.js) draws the track while the page handles input, instruments and audio. Try `/?thread=0` to compare with local rendering. The offline edition uses the local renderer.
 - [Audio](docs/audio-review.md) combines original music, a pitched engine loop, shifting harmonics, wind, tyres, pickups and contact sounds.
 
 ## Verification
@@ -194,6 +201,8 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm test` | Simulation, vehicle dynamics and live WebSocket tests |
 | `node scripts/skill-check.mjs` | [720 races across four grid sizes](docs/race-pace.md) comparing skill levels with and without catch-up assistance |
 | `node scripts/lane-probe.mjs` | [78,350 attempts](docs/lane-probes.md) across ramps, joins and linked rewards |
+| `npm run test:loading` | Select a car, start a race and change the sound while graphics is held back, then test the fallback renderer |
+| `npm run perf` | Reproducible [frame timings](docs/performance.md) with an eight-car field on six circuits |
 | `npm run test:portable` | Embedded solo build, startup, garage, powers, circuits, drive and pause without network access |
 | `npm run test:keyboard` | Keyboard editing, conflicts, saved bindings, solo controls and multiplayer inputs over loopback |
 | `node scripts/manual-start.mjs` | Idle launch, acceleration and coast to rest on keyboard and touch |
