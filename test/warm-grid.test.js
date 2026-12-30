@@ -21,8 +21,21 @@ test('the worker primes only ready, live shader programs, including across loadi
   steps.next()
   assert.deepEqual(primed, ['road'])
   programs.splice(1, 1)[0].program = undefined
-  finishBuild(steps)
+  assert.equal(finishBuild(steps), false)
   assert.deepEqual(primed, ['road', 'dust'])
+})
+
+test('a held grid requires a successful prime of every live program', async () => {
+  const program = { program: {}, isReady: () => true, getUniforms() {} }
+  for (const success of [true, false]) {
+    const ready = Promise.withResolvers()
+    const steps = warmShaders({ info: { programs: [program] } }, ready.promise, true)
+    assert.equal(steps.next().value, endFrame)
+    if (success) ready.resolve()
+    else ready.reject(new Error('compile failed'))
+    await Promise.resolve()
+    assert.equal(finishBuild(steps) === true, success)
+  }
 })
 
 test('shader checks stay off the controls thread and stop after timeout, failure or cancellation', async () => {

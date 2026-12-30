@@ -18,6 +18,7 @@ export function renderBridge(
     renderTick = 0,
     presented = false,
     fresh = false,
+    gridReady = false,
     stale = true,
     mode,
     selected,
@@ -33,6 +34,7 @@ export function renderBridge(
   function wake() {
     rest = 0
     changed = true
+    gridReady = false
     pending = null
   }
   function invalidate() {
@@ -53,13 +55,15 @@ export function renderBridge(
     photos.clear()
     fail(reason)
   }
-  function submit(race, me, editing, first) {
+  function submit(race, me, editing, first, holdGrid = false) {
     const ages = race && me ? encounters(trackFor(race.track), me, sceneTime(race, 0, 0)) : null
+    const args = [elapsed, race, me, editing, interval]
+    if (holdGrid) args.push(true)
     worker.postMessage({
       op: 'frame',
       sequence,
       mode,
-      args: [elapsed, race, me, editing, interval],
+      args,
       showNames: display.showNames,
       first,
       ages,
@@ -91,6 +95,9 @@ export function renderBridge(
     if (data.settled && !changed && mode !== 'race') rest = 0.25
     if (data.labels) display.place(data.labels)
     if (data.drawn === true) fresh = presented = true
+    // Shader preparation can finish on an already presented stationary
+    // grid. A newer command must force an actual redraw instead.
+    if (data.gridReady && presented && !changed && !data.stale) gridReady = true
     stale = data.stale
     if (data.status) status = data.status
     // Don't spend an extra refresh idle when a draw narrowly misses vsync.
@@ -153,7 +160,7 @@ export function renderBridge(
       return page === 'garage' ? ['Opening garage', 4] : ['Preparing circuit', 2]
     },
     drawComplete: () => presented && !busy,
-    render(dt, race, me, editing = false, frameTime = dt) {
+    render(dt, race, me, editing = false, frameTime = dt, holdGrid = false) {
       const next = race ? 'race' : editing ? 'garage' : 'preview'
       if (next !== mode) {
         invalidate()
@@ -162,8 +169,8 @@ export function renderBridge(
       const grid = race?.time === 0 && race.gridTicks == null
       // Consumption of an acknowledged grid is separate from requesting
       // the next warm frame. Do not enqueue one more frame on ready.
-      if (grid && fresh) {
-        fresh = false
+      if (grid && (fresh || gridReady)) {
+        fresh = gridReady = false
         return true
       }
       elapsed = Math.min(0.1, elapsed + dt)
@@ -172,7 +179,10 @@ export function renderBridge(
       // while a finished still is on screen. Input wakes the next frame.
       if (rest > 0) rest = Math.max(0, rest - dt)
       if (!stopped && !rest) {
-        if (!busy) submit(race, me, editing, !presented || grid)
+        if (!busy) {
+          const reuse = holdGrid && software && grid && presented && !changed && !stale && !race.replay
+          submit(race, me, editing, !presented || grid, reuse)
+        }
         // Keep only the latest live request, without cloning the race on
         // every paint. Grid warmup, replay and paused draws remain explicit.
         else if (presented && race?.gridTicks != null && !race.replay && dt > 0)

@@ -13,10 +13,15 @@ export function* warmShaders(renderer, ready, worker, now = () => performance.no
   while (compiled === undefined && now() < until) yield endFrame
   if (!compiled || !worker) return
   // A late car update can dispose programs between loading slices.
+  let prepared = true
   for (const program of renderer.info.programs.slice()) {
-    if (program.program && program.isReady()) program.getUniforms()
+    if (program.program) {
+      if (program.isReady()) program.getUniforms()
+      else prepared = false
+    }
     yield
   }
+  return prepared
 }
 
 // Scope the upload cache to a renderer. A stream upgrade can replace the

@@ -1261,6 +1261,11 @@ function startTone(ticks) {
   countdown = seconds
 }
 
+function slowSoloGrid(now) {
+  // firstGridAt is set only after an actual software solo grid is on screen.
+  return firstGridAt > 0 && now - firstGridAt >= 1000
+}
+
 // Present either the local simulation or a forecast of the latest server frame.
 function advance(now, dt) {
   if (roll) {
@@ -1295,7 +1300,7 @@ function advance(now, dt) {
     }
     hud.update(race, me, lights, pad.active, Infinity, null, lights != null && input().gas)
     if (!submittedGrid) {
-      submittedGrid = world.render(dt, race, me) === true
+      submittedGrid = world.render(dt, race, me, false, dt, slowSoloGrid(now)) === true
     } else if (!sentReady && world.drawComplete()) {
       // Re-render the start after texture and material callbacks have run.
       // No simulation time is spent on these frames.
@@ -1323,7 +1328,7 @@ function advance(now, dt) {
         // On an exceptionally slow software device a single grid draw
         // can outlast a whole light. Reuse the finished grid underneath
         // the animated countdown and leave the renderer free for GO.
-        holdGrid = firstGridAt > 0 && lastStep - firstGridAt >= 1000
+        holdGrid = slowSoloGrid(lastStep)
         if (solo.training) countdown = 0
       } else sentReady = send('ready', { race: race.id })
     }

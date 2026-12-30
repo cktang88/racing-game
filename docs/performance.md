@@ -25,6 +25,7 @@ This opens the production WebGL game at 1024 × 614 in a fresh browser context f
 
 - **clickWaitMs** measures the delay between the test requesting the click and the browser delivering it. This can include time for the button to settle.
 - **gridMs and firstLiveMs** start at the actual **Full race** click. They stop at the first grid and live pictures respectively. The latter includes the countdown.
+- **gridReused** records when a slow software race can keep the first picture through solo warmup. The renderer waits for the first draw and all required programs. If a texture, reflection, body, camera or viewport changes, it draws the grid again.
 - **workerFps and pictureMs** measure fresh replies from the drawing worker. On software WebGL, each reply waits for GPU completion. Hardware WebGL can acknowledge a submission earlier. Neither counts physical monitor refreshes.
 - **pageMs** measures gaps between browser animation callbacks. **timerMs** measures a separate 20 ms page timer to help distinguish a delayed repaint from a blocked main thread. A delayed timer alone cannot identify the cause of a stall.
 - **p95, max and over100** report the 95th percentile, the longest interval and how many gaps exceeded 100 ms. With an overloaded renderer, compare the percentiles and keep the number of samples fixed.

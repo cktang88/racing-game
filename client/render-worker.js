@@ -1,5 +1,5 @@
 import { graphics } from './graphics.js'
-import { createWorld } from './world.js'
+import { createWorld, gridReady } from './world.js'
 import { workerBuild } from './worker-build.js'
 
 // Only pixels and label positions come back from this worker. The game,
@@ -53,7 +53,8 @@ function render(packet) {
     postMessage({
       op: 'frame',
       sequence,
-      drawn,
+      drawn: drawn === gridReady ? false : drawn,
+      gridReady: drawn === gridReady,
       labels,
       stale: world.stale,
       settled: mode !== 'race' && world.settled,

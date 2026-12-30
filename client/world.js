@@ -81,6 +81,8 @@ function animateChassis(model, c, p, dt) {
   model.userData.updateLinkage?.()
 }
 
+export const gridReady = Symbol('gridReady')
+
 export function createWorld(canvas, gpu, incremental = false, encounters, display = raceDisplay()) {
   let track = trackFor('lido')
   const sample = (s, x, route) => track.sample(s, x, route)
@@ -308,12 +310,15 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     parked = { model: driver.model ?? driver.power, chassis: driver.chassis }
     scene.add(showcase)
   }
-  let uploads, compiling, primeAfterGrid, mattePanel
+  let uploads, compiling, primed, primeAfterGrid, mattePanel
   let warmSun = null
   let renderTick = 0
   let assembling,
     details = 0,
     detailDeadline
+  function* primeShaders(ready) {
+    primed = yield* warmShaders(renderer, ready, inWorker)
+  }
   function setup(race, id, wait = false) {
     warmSun = null
     renderTick = 0
@@ -323,6 +328,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     generation++
     details = 0
     compiling = null
+    primed = false
     primeAfterGrid = false
     mattePanel = null
     uploads = gl && wait ? warmGrid(scene) : null
@@ -581,7 +587,8 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       film(scene, camera, optics, scale, output, driving && quality !== 'ultra', warmSun)
     }
   }
-  function render(dt, race, me, editing = false, frameTime = dt) {
+  function render(dt, race, me, editing = false, frameTime = dt, holdGrid = false) {
+    let reuse = false
     if (!editing) {
       if (!loadCourse()) return false
       if (race && assembling && !loadGrid()) return false
@@ -601,7 +608,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
           if (!advanceBuild(uploads)) return false
           uploads = null
           // Show the first software picture before linking the hidden
-          // effects. The second grid draw still waits for those programs.
+          // effects. The grid still waits for those programs before GO.
           primeAfterGrid = inWorker && software
           prime = !primeAfterGrid
         }
@@ -614,11 +621,17 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
             const ready = film.compile(scene, camera, sun, budget.shadows(true), {
               parallel, adaptive: inWorker && quality === 'auto', mattePanel
             })
-            compiling = warmShaders(renderer, ready, inWorker)
+            compiling = primeShaders(ready)
           }
         }
-        if (compiling && !advanceBuild(compiling)) return false
-        compiling = null
+        if (compiling) {
+          if (!advanceBuild(compiling)) return false
+          compiling = null
+          // Only the second warm phase can reuse a stationary grid. A late
+          // body, texture, reflection or resize still needs a fresh draw.
+          reuse = holdGrid && software && inWorker && primed && !details && !race.replay &&
+            race.gridTicks == null && !invalid && lastMap === stage.revision && stage.fraction === 1
+        }
       }
     }
     // Keep one frame in flight on software WebGL. A long queue can block
@@ -630,6 +643,14 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       }
       gl.deleteSync(pendingDraw)
       pendingDraw = null
+    }
+    if (reuse) {
+      pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      if (pendingDraw) {
+        // No canvas update will flush this fence for us.
+        gl.flush()
+        return gridReady
+      }
     }
     if (!race && selection) {
       if (!selection.ready && performance.now() < selection.until) return false

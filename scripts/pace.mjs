@@ -100,9 +100,17 @@ try {
           super(...args)
           this.addEventListener('message', ({ data }) => {
             const p = this.current
-            if (data?.op !== 'frame' || !data.drawn || !p || p.sequence !== data.sequence) return
+            if (data?.op !== 'frame' || !p || p.sequence !== data.sequence) return
+            if (data.gridReady && p.tick == null && !data.stale) {
+              results.warmed = data.links
+              results.gridReused = true
+            }
+            if (!data.drawn) return
             const now = performance.now()
-            if (p.tick == null) results.grid ??= now
+            if (p.tick == null) {
+              results.grid ??= now
+              results.gridReused = false
+            }
             if (p.tick == null || p.tick < 0) results.warmed = data.links
             if (Number.isFinite(p.tick) && p.tick >= 0 && results.pictures.length <= frames)
               results.pictures.push({ ...p, now, links: data.links })
@@ -137,7 +145,7 @@ try {
       frames,
       { polling: 200 }
     )
-    const { pictures, refresh, heartbeat, grid, request, start, drawing, adapter, gridLoading, warmed } =
+    const { pictures, refresh, heartbeat, grid, request, start, drawing, adapter, gridLoading, warmed, gridReused } =
       await page.evaluate(() => ({ ...window.pace, ...document.body.dataset }))
     assert.equal(drawing, 'worker')
     assert.equal(gridLoading, undefined)
@@ -151,7 +159,7 @@ try {
     console.log(JSON.stringify({
       track, quality, frames, chromium: browser.version(), adapter,
       clickWaitMs: round(start - request),
-      gridMs: round(grid - start), firstLiveMs: round(first.now - start),
+      gridMs: round(grid - start), firstLiveMs: round(first.now - start), gridReused,
       ticks: last.tick - first.tick, metres: round(last.s - first.s),
       workerFps: round(frames * 1000 / (last.now - first.now)),
       meanMs: round((last.now - first.now) / frames),

@@ -67,6 +67,61 @@ test('one pending frame can never queue seconds of old input or acknowledge a su
   assert.notEqual(sent.at(-1), next)
 })
 
+test('only an acknowledged, held software grid can finish warmup without another picture', () => {
+  const { world, sent, reply, placed } = session()
+  const me = { id: 'me', s: -11 }
+  const race = { time: 0, track: 'lido', cars: [me] }
+  const draw = (hold = true) => world.render(0.016, race, me, false, 0.016, hold)
+  world.setup(race, 'me', true)
+  assert.equal(draw(), false)
+  assert.equal(sent.at(-1).args[5], undefined)
+  reply(sent.at(-1), { stale: false, labels: [{ visible: true }] })
+  assert.equal(draw(), true)
+  assert.equal(draw(false), false)
+  assert.equal(sent.at(-1).args[5], undefined)
+  reply(sent.at(-1), { drawn: false, stale: false })
+  assert.equal(draw(), false)
+  const held = sent.at(-1)
+  assert.equal(held.args[5], true)
+  assert.equal(world.drawComplete(), false)
+  reply(held, { drawn: false, gridReady: true, stale: false })
+  assert.equal(draw(), true)
+  assert.equal(world.drawComplete(), true)
+  assert.equal(sent.at(-1), held)
+  assert.equal(placed.length, 1)
+  for (const tick of [-120, 0, 12]) {
+    race.gridTicks = tick
+    draw()
+    assert.equal(sent.at(-1).args[5], undefined)
+    assert.equal(sent.at(-1).args[1].gridTicks, tick)
+    reply(sent.at(-1))
+  }
+})
+
+test('a resize, camera change or late scenery invalidates a held grid before countdown', () => {
+  for (const event of ['resize', 'camera', 'scenery', 'after']) {
+    const { world, sent, reply, resize } = session()
+    const me = { id: 'me', s: -11 }
+    const race = { time: 0, track: 'lido', cars: [me] }
+    const draw = () => world.render(0.016, race, me, false, 0.016, true)
+    draw()
+    reply(sent.at(-1), { stale: false })
+    assert.equal(draw(), true)
+    draw()
+    const held = sent.at(-1)
+    assert.equal(held.args[5], true)
+    if (event === 'resize') resize({ width: 820, height: 540 })
+    if (event === 'camera') world.configure({ camera: 'wide' })
+    reply(held, { drawn: false, gridReady: true, stale: event === 'scenery' })
+    if (event === 'after') world.configure({ camera: 'wide' })
+    assert.equal(draw(), false)
+    assert.equal(sent.at(-1).op, 'frame')
+    assert.equal(sent.at(-1).args[5], undefined)
+    reply(sent.at(-1), { stale: false })
+    assert.equal(draw(), true)
+  }
+})
+
 test('a cached start view wakes for a camera setting even if the previous picture was fresh', () => {
   const { world, sent, reply } = session()
   const race = { time: 0, track: 'vale', cars: [{ id: 'me', s: -11 }] }
