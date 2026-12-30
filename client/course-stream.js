@@ -88,6 +88,11 @@ export function courseStream(group, id, read = starter, unpack = decode) {
       map.needsUpdate = true
       refresh()
     },
+    // A synchronous course build can enumerate the exact slots that
+    // need a preview before either the starter or a full image arrives.
+    get pendingUrls() {
+      return waiting.values()
+    },
     get fraction() {
       return watched ? (watched - waiting.size) / watched : 1
     },

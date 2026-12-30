@@ -1,11 +1,10 @@
 // A single early request carries a small version of each circuit map.
 // Generate from the exact material scans, including cutout silhouettes.
-import { mkdir, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { tilesFor, scanPath } from '../client/districts.js'
-import { streetPaintPath } from '../client/street-paint.js'
-import { railPath } from '../client/barriers.js'
+import { TRACKS } from '../shared/track.js'
+import { courseKit } from '../client/course-kit.js'
 import { previewServer } from './render-server.mjs'
 
 const server = previewServer()
@@ -14,43 +13,28 @@ let browser
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
   const page = await browser.newPage()
-  await page.goto('http://127.0.0.1:' + server.address().port)
-  await mkdir('public/first', { recursive: true })
-  for (const id of ['lido', 'caldera', 'nami']) {
-    if (process.argv.length > 2 && !process.argv.slice(2).includes(id)) continue
-    const wet = id === 'nami'
-    const loose = id === 'lido' ? 'mud' : 'sand'
-    const paths = wet
-      ? ['/nami.webp', '/light/nami-sky.webp', '/light/east-quay.webp']
-      : (await readdir('public/' + id)).filter(f => f.endsWith('.webp')).map(f => '/' + id + '/' + f)
-    if (id === 'caldera') paths.push('/caldera.webp', '/light/caldera-sky.webp')
-    paths.push('/road/' + id + '-wear.webp')
-    if (wet) paths.push(streetPaintPath(id))
-    if (!wet) paths.push('/road/timber.webp', '/road/timber-n.webp')
-    if (id === 'lido') {
-      paths.push('/spire/redwood.webp', streetPaintPath('delta'), '/road/vale-wear.webp', '/road/delta-wear.webp')
-      for (const folder of ['vale', 'rome'])
-        for (const file of await readdir('public/' + folder))
-          if (file.endsWith('.webp')) paths.push('/' + folder + '/' + file)
-      for (const component of ['diff', 'orm', 'normal']) paths.push(railPath('vale', component))
-    }
-    if (id === 'caldera')
-      paths.push('/spire/firs.webp', '/spire/duff.webp', '/spire/duff-n.webp', '/spire/fern.webp',
-        '/road/spire-wear.webp', '/spire/sunset.webp', '/light/spire-sky.webp')
-    if (wet) paths.push('/road/arm.webp', '/road/diff.webp', '/road/nor_gl.webp')
-    else
-      for (const file of await readdir('public/road')) {
-        if ((id === 'lido' && file.startsWith('aggregate')) || file.startsWith(loose + '-')) paths.push('/road/' + file)
-      }
-    // The Caldera and Spire verges reuse rock from the terrain kit.
-    if (id !== 'caldera')
-      for (const component of ['diff', 'orm', 'normal']) paths.push(railPath(id, component))
-    for (const tile of new Set([
-      ...tilesFor(id),
-      ...(id === 'caldera' ? tilesFor('spire') : []),
-      ...(id === 'lido' ? [...tilesFor('delta'), ...tilesFor('vale')] : [])
-    ]))
-      for (const part of ['diff', 'orm', 'normal']) paths.push(scanPath(tile, part))
+  const out = process.env.OUT || 'public/first'
+  await mkdir(out, { recursive: true })
+  const ids = process.argv.slice(2)
+  for (const id of ids.length ? ids : Object.keys(TRACKS)) {
+    assert.ok(Object.hasOwn(TRACKS, id), 'Unknown circuit ' + id)
+    await page.goto('http://127.0.0.1:' + server.address().port)
+    // Let the actual builders choose the images. A full-detail build
+    // includes the simpler material path. Canvas overlays already have
+    // a base colour and never register for a starter. Nothing needs to
+    // download before the builder hands back the pending URL list.
+    const paths = await page.evaluate(async id => {
+      const T = await import('three')
+      const { createStage } = await import('/client/stage.js')
+      const { trackFor } = await import('/shared/track.js')
+      T.TextureLoader.prototype.load = () => new T.Texture()
+      const scene = new T.Scene()
+      const stage = createStage(scene, new T.HemisphereLight(), new T.DirectionalLight(), false)
+      stage.select(trackFor(id))
+      const group = scene.children.find(o => o.courseStream)
+      return [...new Set(group.courseStream.pendingUrls)].sort()
+    }, id)
+    assert.ok(paths.length > 10, 'Missing scenery for ' + id)
     const maps = await page.evaluate(
       async ({ paths, id }) => {
         const maps = {}
@@ -69,7 +53,7 @@ try {
               ? id === 'lido'
                 ? 512
                 : 576
-              : /villaggio|groves|firs|scrub|canopy/.test(url)
+              : /villaggio|groves|firs|scrub|canopy|circus|faces/.test(url)
                 ? 256
                 : /-wear/.test(url)
                   ? id === 'lido'
@@ -91,12 +75,12 @@ try {
         }
         return maps
       },
-      { paths: paths.sort(), id }
+      { paths, id: courseKit(id) }
     )
     const text = JSON.stringify(maps) + '\n'
     console.log(id, paths.length, text.length)
     assert.ok(text.length < 300000)
-    await writeFile('public/first/' + id + '.json', text)
+    await writeFile(out + '/' + id + '.json', text)
   }
 } finally {
   await browser?.close()

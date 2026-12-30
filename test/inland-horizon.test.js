@@ -11,11 +11,11 @@ function asset(path) {
 }
 
 test('each inland skyline keeps its alpha and azimuth scale through the first upload', () => {
-  const starter = JSON.parse(asset('/first/lido.json'))
+  const rome = JSON.parse(asset('/first/delta.json'))
+  const vale = JSON.parse(asset('/first/vale.json'))
   const { width, height, horizon } = INLAND_STRIP
-  const paths = ['/rome/ranges.webp', '/vale/ranges.webp']
-  assert.notEqual(starter[paths[0]], starter[paths[1]])
-  for (const path of paths) {
+  assert.notEqual(rome['/rome/ranges.webp'], vale['/vale/ranges.webp'])
+  for (const [path, starter] of [['/rome/ranges.webp', rome], ['/vale/ranges.webp', vale]]) {
     for (const [scale, image] of [[1, asset(path)], [1 / 16, Buffer.from(starter[path], 'base64')]]) {
       assert.equal(image.toString('ascii', 12, 16), 'VP8X')
       assert.ok(image[20] & 16, 'Keep transparent sky above the mountains')

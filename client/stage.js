@@ -116,7 +116,7 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
     group.visible = false
     group.compactSky = compactSky
     group.name = track.name
-    group.courseStream = courseStream(group, courseKit(track.id))
+    group.courseStream = courseStream(group, track.id)
     delayUntil = 0
     if (software && track.id !== 'spire') {
       const owner = group

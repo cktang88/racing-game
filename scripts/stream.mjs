@@ -1,6 +1,8 @@
 // Hold every full-size circuit scan until the first frame can draw, then
 // break a building request. No test-only hooks are needed in the renderer.
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { TRACKS } from '../shared/track.js'
 import { chromium } from 'playwright-core'
 import { previewServer } from './render-server.mjs'
 
@@ -9,7 +11,8 @@ let browser
 try {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
-  for (const id of ['lido', 'caldera', 'nami']) {
+  for (const id of Object.keys(TRACKS)) {
+    const bundle = JSON.parse(await readFile('public/first/' + id + '.json', 'utf8'))
     const page = await browser.newPage()
     const errors = []
     page.on('pageerror', err => errors.push(err.message))
@@ -17,7 +20,7 @@ try {
     const gate = new Promise(done => (release = done))
     const filename = '/lido/villaggio.webp'
     await page.route(
-      /\/(road|caldera|lido|light)\/[^?]+\.(webp|jpg|png)$|\/(nami|caldera)\.webp$/,
+      url => /\.(webp|jpg|png)$/.test(url.pathname),
       async route => {
         await gate
         if (route.request().url().endsWith(filename)) await route.abort()
@@ -44,6 +47,7 @@ try {
         T.DefaultLoadingManager.onLoad = () => (window.finished = true)
         stage.select(trackFor(id))
         const group = scene.children.find(obj => obj.courseStream)
+        const required = [...new Set(group.courseStream.pendingUrls)].sort()
         const used = new Set([group.environment, group.horizon])
         group.traverse(o => {
           for (const m of [o.material].flat()) {
@@ -52,7 +56,7 @@ try {
             for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) used.add(u.value)
           }
         })
-        if (group.compactSky) maps.push([group.horizon, '/light/' + id + '-horizon.webp'])
+        if (group.compactSky) maps.push([group.horizon, 'compact sky'])
         const environment = group.environment
         let discarded = 0
         group.horizon?.addEventListener('dispose', () => discarded++)
@@ -60,6 +64,8 @@ try {
         const visible = maps.filter(([map]) => used.has(map))
         window.summary = () => ({
           count: visible.length,
+          required,
+          missing: [...group.courseStream.pendingUrls],
           sky: group.horizon?.image?.naturalWidth,
           environment: group.environment === environment,
           discarded,
@@ -70,6 +76,8 @@ try {
         while (stage.pending) await new Promise(r => setTimeout(r, 10))
         return window.summary()
       }, id)
+      assert.deepEqual(preview.required, Object.keys(bundle).sort(), id + ' starter must match the course')
+      assert.deepEqual(preview.missing, [], id + ' should start before the fallback deadline')
       assert.ok(preview.count > 3)
       assert.deepEqual(preview.empty, [])
       assert.equal(preview.previews.length, preview.count)

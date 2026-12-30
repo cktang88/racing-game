@@ -1,4 +1,3 @@
-import { courseKit } from '../client/course-kit.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
@@ -13,7 +12,7 @@ import { streetStamps, streetMarkings, streetPaintPath } from '../client/street-
 for (const track of Object.values(TRACKS)) {
   if (['lido', 'caldera', 'spire'].includes(track.id)) {
     test(track.name + ' omits the highway lettering atlas and lane paint entirely', () => {
-      const starter = JSON.parse(readFileSync(`public/first/${courseKit(track.id)}.json`))
+      const starter = JSON.parse(readFileSync(`public/first/${track.id}.json`))
       assert.ok(!Object.hasOwn(starter, streetPaintPath(track.id)))
       assert.deepEqual(streetStamps(track), [])
       const mark = streetMarkings(track, () => assert.fail('unexpected paint strip'), {
@@ -37,7 +36,7 @@ for (const track of Object.values(TRACKS)) {
   test(track.name + ' draws all local lane paint in one pass with a starter texture', () => {
     const path = streetPaintPath(track.id)
     assert.ok(statSync('public' + path).size < 155000)
-    const preview = JSON.parse(readFileSync(`public/first/${courseKit(track.id)}.json`))
+    const preview = JSON.parse(readFileSync(`public/first/${track.id}.json`))
     assert.equal(Buffer.from(preview[path], 'base64').toString('ascii', 8, 12), 'WEBP')
     const scene = new T.Group()
     const { strip, flush } = ribbons(scene, track)

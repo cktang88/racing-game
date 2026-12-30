@@ -5,13 +5,28 @@ import { Group, Texture } from 'three'
 import { courseStream } from '../client/course-stream.js'
 
 const flush = () => new Promise(resolve => setImmediate(resolve))
-for (const id of ['lido', 'caldera', 'nami']) {
+const horizons = {
+  lido: '/lido/sky.webp',
+  delta: '/lido/sky.webp',
+  vale: '/lido/sky.webp',
+  spire: '/spire/sunset.webp',
+  caldera: '/caldera.webp',
+  nami: '/nami.webp'
+}
+for (const [id, sky] of Object.entries(horizons)) {
   test(id + ' has lightweight horizon, pavement and scenery bundled together', () => {
     const bytes = readFileSync(new URL('../public/first/' + id + '.json', import.meta.url))
     const index = JSON.parse(bytes)
     assert.ok(bytes.length < 300000)
     assert.ok(index['/road/' + id + '-wear.webp'])
-    assert.ok(index[id === 'lido' ? '/lido/sky.webp' : '/' + id + '.webp'])
+    assert.ok(index[sky])
+    for (const other of Object.keys(horizons)) {
+      if (id !== other) assert.ok(!index['/road/' + other + '-wear.webp'])
+    }
+    if (id === 'spire') {
+      for (const key of ['redwood', 'redwood-n', 'fern', 'duff']) assert.ok(index['/spire/' + key + '.webp'])
+    }
+    if (id === 'delta') assert.ok(index['/faces.webp'] && index['/people/circus.webp'])
     for (const [url, encoded] of Object.entries(index)) {
       const file = new URL('../public' + url, import.meta.url)
       assert.ok(existsSync(file), url)

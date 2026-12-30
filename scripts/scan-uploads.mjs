@@ -3,14 +3,13 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
-import { courseKit } from '../client/course-kit.js'
 import { TRACKS } from '../shared/track.js'
 import { previewServer } from './render-server.mjs'
 
 const server = previewServer()
 async function measure(browser, id) {
   assert.ok(Object.hasOwn(TRACKS, id), 'Unknown course ' + id)
-  const bundle = JSON.parse(await readFile('public/first/' + courseKit(id) + '.json', 'utf8'))
+  const bundle = JSON.parse(await readFile('public/first/' + id + '.json', 'utf8'))
   const page = await browser.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))

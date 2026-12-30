@@ -1,4 +1,3 @@
-import { courseKit } from '../client/course-kit.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -47,7 +46,7 @@ for (const track of Object.values(TRACKS)) {
       assert.ok(position.array.every(Number.isFinite))
       assert.equal(trail[0].material.map.wrapT, T.RepeatWrapping)
       const kit = JSON.parse(
-        await readFile(new URL('../public/first/' + courseKit(track.id) + '.json', import.meta.url))
+        await readFile(new URL('../public/first/' + track.id + '.json', import.meta.url))
       )
       assert.ok(kit['/road/timber.webp'] && kit['/road/timber-n.webp'])
     }
@@ -98,7 +97,7 @@ for (const track of Object.values(TRACKS)) {
     }
     const rails = group.children.filter(o => ['Nami barrier', 'Crash rail'].includes(o.material.name))
     const starter = JSON.parse(
-      await readFile(new URL('../public/first/' + courseKit(track.id) + '.json', import.meta.url))
+      await readFile(new URL('../public/first/' + track.id + '.json', import.meta.url))
     )
     if (track.id === 'spire' || track.id === 'caldera') {
       assert.equal(rails.length, 0, 'no metal guard or hazard paint atlas on a wild course')
