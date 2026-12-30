@@ -2,32 +2,42 @@
 // simulation, minimap and road meshes share a constant-speed centre line.
 export const HALF_WIDTH = 9
 import { circuits } from './circuits.js'
-function spline(knots, u) {
+function coordinate(a, b, c, d, t) {
+  return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+}
+
+function spline(knots, u, out) {
   const i = Math.floor(u),
-    t = u - i
-  const point = j => knots[(i + j + knots.length) % knots.length]
-  return point(0).map((b, k) => {
-    const a = point(-1)[k],
-      c = point(1)[k],
-      d = point(2)[k]
-    return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
-  })
+    t = u - i,
+    n = knots.length
+  const a = knots[(i - 1 + n) % n],
+    b = knots[i % n],
+    c = knots[(i + 1) % n],
+    d = knots[(i + 2) % n]
+  for (let k = 0; k < 3; k++) out[k] = coordinate(a[k], b[k], c[k], d[k], t)
 }
 
 function bake(knots) {
   const samples = []
   let length = 0,
-    prev = spline(knots, 0)
+    prev = new Float64Array(3),
+    p = new Float64Array(3)
+  spline(knots, 0, prev)
   for (let k = 1; k <= knots.length * 240; k++) {
-    const p = spline(knots, k / 240)
+    spline(knots, k / 240, p)
     const segment = Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2])
     while (samples.length < (length + segment) * 2) {
       const t = (samples.length * 0.5 - length) / segment
-      const [x, y, z] = prev.map((v, i) => v + t * (p[i] - v))
-      samples.push({ x, y, z })
+      samples.push({
+        x: prev[0] + t * (p[0] - prev[0]),
+        y: prev[1] + t * (p[1] - prev[1]),
+        z: prev[2] + t * (p[2] - prev[2])
+      })
     }
     length += segment
+    const last = prev
     prev = p
+    p = last
   }
   if ((length * 2) % 1 < 0.5) samples.pop()
   // Relax the Catmull–Rom curvature spikes over about half a second of
@@ -35,12 +45,15 @@ function bake(knots) {
   const radius = 36
   const weights = Array.from({ length: radius * 2 + 1 }, (_, i) => Math.exp(-0.5 * ((i - radius) / 14) ** 2))
   const sum = weights.reduce((a, b) => a + b)
+  // Keep the wrapped ends contiguous for the 73-tap filter. Maintaining
+  // accumulation order keeps bends and replay positions bit-for-bit equal.
+  const wrapped = samples.slice(-radius).concat(samples, samples.slice(0, radius))
   const line = samples.map((_, i) => {
     let x = 0,
       y = 0,
       z = 0
     for (let j = 0; j < weights.length; j++) {
-      const p = samples[(i + j - radius + samples.length) % samples.length]
+      const p = wrapped[i + j]
       x += p.x * weights[j]
       y += p.y * weights[j]
       z += p.z * weights[j]
@@ -55,7 +68,14 @@ function bake(knots) {
     const distance = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
     while (samples.length / 2 < length + distance) {
       const t = (samples.length / 2 - length) / distance
-      samples.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t })
+      samples.push({
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        z: a.z + (b.z - a.z) * t,
+        heading: 0,
+        pitch: 0,
+        curvature: 0
+      })
     }
     length += distance
   }
@@ -181,10 +201,13 @@ function makeTrack(config) {
     if (!cut || cut.side !== side) return HALF_WIDTH
     return FORK_X + (HALF_WIDTH - FORK_X) * separation(cut, local(s))
   }
-  const box = points.reduce(
-    (a, p) => [Math.min(a[0], p.x), Math.min(a[1], p.z), Math.max(a[2], p.x), Math.max(a[3], p.z)],
-    [Infinity, Infinity, -Infinity, -Infinity]
-  )
+  const box = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const p of points) {
+    box[0] = Math.min(box[0], p.x)
+    box[1] = Math.min(box[1], p.z)
+    box[2] = Math.max(box[2], p.x)
+    box[3] = Math.max(box[3], p.z)
+  }
   return { ...config, cuts, length, sample, bend, local, gap, branch, edge, box }
 }
 export const TRACKS = Object.fromEntries(
