@@ -827,14 +827,25 @@ function highwayCabinet() {
   return frame
 }
 
+// Boards every 7–10 m hide people behind the rail. Open the view through
+// the markets and past the cable car, retaining the closer pairs at
+// Bellfort's first apex and the turn back past the quayside stalls.
+const openBends = {
+  nami: [[1020, 1225]],
+  lido: [[615, 740], [845, 945], [1250, 1300]],
+  vale: [[235, 265], [340, 650], [3190, 3295], [3420, 3470], [3480, 3535], [3690, 3740]]
+}
+
 export function* chevronSteps(scene, track, mark) {
   const { arrow } = raceColours(track.id)
   const zones = brakingZones(track)
+  const bends = openBends[track.id]
   const mounts = [],
     cull = []
   for (const side of [-1, 1]) {
     const positions = []
     const carved = new Map()
+    let previous = -Infinity
     let samples = 0
     for (let s = 19; s < track.length - 36; s += 1.5) {
       if (++samples % 192 === 0) yield
@@ -850,6 +861,13 @@ export function* chevronSteps(scene, track, mark) {
       if (track.ramps.some(r => [17, 6, -5].some(offset => Math.abs(s - r.s + offset) < 2))) continue
       let station = s
       s += turn > 0.052 ? 5.7 : 8.2
+      // Skip slots after advancing the survey so the rest of the lap
+      // keeps exactly the same stations. Keep the first stalls in view.
+      if (track.id === 'lido' && station > 615 && station < 625) continue
+      if (track.id === 'vale' && ((station > 230 && station < 240) || (station > 276 && station < 290))) continue
+      // Place this cabinet between the terrace and the last food stall.
+      if (track.id === 'nami' && station > 1188 && station < 1193) station -= 3
+      if (station - previous < 14 && bends?.some(([a, b]) => station >= a && station <= b)) continue
       // Tighten the Bellfort bend's three markers to 7.7 m and leave
       // the fourth gap open. At the left rail even the far knight must
       // stay in view. Preserve the spacing beyond the tournament.
@@ -865,6 +883,7 @@ export function* chevronSteps(scene, track, mark) {
         })
       )
         continue
+      previous = station
       const p = track.sample(station, -side * 10.31)
       const m = new T.Matrix4().makeRotationY(-p.heading + side * 0.87)
       m.setPosition(p.x, p.y + 1.64, p.z)
