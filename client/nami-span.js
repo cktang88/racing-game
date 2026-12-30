@@ -315,24 +315,39 @@ function suspension(b, track, side, bounce) {
   }
 }
 
+// Cross sections share the road tangent at the joint. Independent square-cut
+// beams leave wedge-shaped holes on the outside of every bend.
+export function deckGirder({ join, face }, point, side, count, inner, outer, bottom, top, paint) {
+  const [x, u] = side > 0 ? [outer, inner] : [inner, outer]
+  const section = i => [point(i, x, bottom), point(i, u, bottom), point(i, u, top), point(i, x, top)]
+  let a = section(0)
+  face(a, paint)
+  for (let i = 1; i <= count; i++) {
+    const b = section(i)
+    join(a, b, paint, 'steel')
+    a = b
+  }
+  face(a.slice().reverse(), paint)
+}
+
 function frameDeck(b, track, side) {
   const { beam, cable, face } = b
   const n = 66
   const point = (i, x, y) => at(track, from + ((to - from) * i) / n, side * x, y)
+  deckGirder(b, point, side, n, 9.42, 13.16, -1.23, -0.055, ocean)
+  deckGirder(b, point, side, n, 10.975, 12.585, -5.44, -4.52, verdigris)
   for (let i = 0; i < n; i++) {
     const p = (x, y) => point(i, x, y),
       q = (x, y) => point(i + 1, x, y)
     // Outer fascia, horizontal stiffening flange and the lattice visible
     // against the water through the slipway hairpin.
     face([p(11.19, -4.64), q(11.19, -4.64), q(11.19, -1.14), p(11.19, -1.14)], 0x364464)
-    beam(p(11.34, -0.57), q(11.34, -0.57), 3.64, ocean, 'steel', 1.03, 1, false)
-    beam(p(11.78, -4.98), q(11.78, -4.98), 1.61, verdigris, 'steel', 0.92, 1, false)
     beam(p(12.16, -4.57), q(12.16, -1.19), 0.47, brass, 'steel', 0.39, 1, false)
     beam(p(12.11, -1.19), p(12.11, -4.88), 0.41, verdigris, 'steel', 0.44, 1, false)
     cable(p(12.59, -5.29), q(12.59, -5.29), 0.28, violet, 'flat', 1.7)
     cable(p(13.16, -0.31), q(13.16, -0.31), 0.31, peach, 'flat', 1.81)
     cable(p(11.4, 0.31), q(11.4, 0.31), 0.16, periwinkle, 'flat', 1.68)
-    if (i % 2 === 0) beam(p(12, -4.83), p(0.01, -1.74), 0.57, verdigris, 'steel', 0.64, 1, false)
+    if (i % 2 === 0) beam(p(12, -4.83), p(0.01, -1.38), 0.57, verdigris, 'steel', 0.64, 1, false)
   }
 }
 

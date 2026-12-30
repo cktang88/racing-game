@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { TRACKS } from '../shared/track.js'
 import { finishBuild } from '../client/build-steps.js'
 import { southSpan } from '../client/nami-span.js'
+import { mirrorBridge } from '../client/nami.js'
 
 const track = TRACKS.nami
 const ignore = () => {}
@@ -49,4 +50,37 @@ test('Hibana cables sag in a vertical plane between the actual shoes and tower s
     }
   }
   assert.equal(links.length, 0)
+})
+
+test('both Nami girder runs share their cross sections on bends and meet the deck skirt', () => {
+  for (const [build, start, end, count] of [
+    [mirrorBridge, 7, 215, 52],
+    [southSpan, 1834, 2292, 66]
+  ]) {
+    const sections = []
+    const bridge = yard({
+      join(a, b) {
+        // The upper girder is the wide box beam alongside the road skirt.
+        if (a[0][1] !== a[2][1] && Math.hypot(a[0][0] - a[1][0], a[0][2] - a[1][2]) > 3) sections.push([a, b])
+      }
+    })
+    finishBuild(build(bridge, track, ignore))
+    assert.equal(sections.length, 2 * count)
+    for (const side of [-1, 1]) {
+      let previous
+      for (let i = 0; i < count; i++) {
+        const [a, b] = sections.shift()
+        if (previous) assert.deepEqual(a, previous)
+        const j = side === 1 ? 1 : 0
+        for (const u of [0, 0.5, 1]) {
+          const p = track.sample(start + ((end - start) * (i + u)) / count)
+          const dx = a[j][0] + u * (b[j][0] - a[j][0]) - p.x
+          const dz = a[j][2] + u * (b[j][2] - a[j][2]) - p.z
+          const offset = side * (dx * Math.cos(p.heading) + dz * Math.sin(p.heading))
+          assert.ok(offset > 9 && offset < 9.53, 'girder detached from the deck or crossing a lane')
+        }
+        previous = b
+      }
+    }
+  }
 })

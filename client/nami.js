@@ -6,7 +6,7 @@ import { pierExpress } from './nami-express.js'
 import { heavyLift } from './nami-lift.js'
 import { engineWorks } from './nami-power.js'
 import { packetTerminal } from './nami-ferries.js'
-import { southSpan } from './nami-span.js'
+import { deckGirder, southSpan } from './nami-span.js'
 import { steam } from './nami-steam.js'
 import { nightWheel, lanternTower, interchange } from './nami-landmarks.js'
 import { skyline, residential } from './nami-city.js'
@@ -84,7 +84,7 @@ function* piers(b, track) {
 
 // Two high, open rhombi with twin fans of stays. The blue lips and painted
 // bases are readable at deck level, and form a single silhouette from afar.
-function* mirrorBridge(b, track) {
+export function* mirrorBridge(b, track) {
   b.zone('Mirror Bridge')
   const { box, beam, cable, drum, halo, panel, reflect } = b
   const strut = 0xc1d5ea
@@ -129,7 +129,7 @@ function* mirrorBridge(b, track) {
       }
       // Ribs anchoring the road to the main bearings.
       for (const z of [-1.7, 1.7]) {
-        beam(p(4, -1.98, z), p(13, -4.3, z), 0.86, strut, 'steel', 1.47)
+        beam(p(4, -1.7 - z * t.pitch, z), p(13, -4.3, z), 0.86, strut, 'steel', 1.47)
       }
       box(p(8.6, 39.6, 0), 3.1, 0.8, 4.33, ink, front)
       box(p(8.6, 40.28, 0), 2.6, 0.46, 4.23, edge, front, 'flat', 2)
@@ -147,10 +147,10 @@ function* mirrorBridge(b, track) {
           const anchor = station + side * (10 + span * u)
           const y = 14.3 + 16.5 * u
           const x = 11.19 - 5.19 * u
-          const start = p(x, y, side * 1.88)
+          const start = p(x, y, -side * 1.88)
           const end = at(track, anchor, sign * 12.3, 0.27)
           cable(start, end, 0.135, i % 2 === 0 ? edge : 0xb0cde9, 'flat', i % 2 === 0 ? 1.25 : 0.55)
-          cable(p(x + 0.51, y, side * 1.83), at(track, anchor, sign * 12.73, 0.12), 0.11, 0xadc6da)
+          cable(p(x + 0.51, y, -side * 1.83), at(track, anchor, sign * 12.73, 0.12), 0.11, 0xadc6da)
           box(end, 1.05, 0.78, 1.1, silver, track.sample(anchor).heading)
           box(
             at(track, anchor, sign * 12.3, 0.68),
@@ -184,21 +184,12 @@ function* mirrorBridge(b, track) {
     panel(f(0, 14.52, 2.119), 11.17, 2.9, front, 'signs', signUV('bridge'), 0xffffff, 1.3)
     halo(f(0, 22.3, 2.6), 24, 18, aqua, front, 0.22)
   }
-  for (const sign of [-1, 1])
-    for (let s = 7; s < 213; s += 4) {
-      const a = at(track, s, sign * 11.34, -0.4),
-        end = at(track, s + 4, sign * 11.34, -0.4)
-      beam(a, end, 3.63, ink, 'steel', 1.06)
-      beam(
-        at(track, s, sign * 13.17, -0.26),
-        at(track, s + 4, sign * 13.17, -0.26),
-        0.09,
-        aqua,
-        'flat',
-        0.19,
-        1.6
-      )
-    }
+  for (const sign of [-1, 1]) {
+    const point = (i, x, y) => at(track, 7 + i * 4, sign * x, y)
+    deckGirder(b, point, sign, 52, 9.42, 13.16, -0.93, 0.13, ink)
+    for (let i = 0; i < 52; i++)
+      beam(point(i, 13.17, -0.26), point(i + 1, 13.17, -0.26), 0.09, aqua, 'flat', 0.19, 1.6)
+  }
 }
 
 function* lamps(b, track, source) {
