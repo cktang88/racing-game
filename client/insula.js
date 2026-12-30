@@ -1,4 +1,4 @@
-import { MID, randomSource } from './lido-batch.js'
+import { MID, NEAR, randomSource } from './lido-batch.js'
 
 // Shop, porch, upper wall, ground floor, dado and shutters. Lime render, ochres,
 // carbon black and iron reds recur across blocks. Leave the loading court
@@ -247,8 +247,92 @@ function linen(b, f, w, front, style) {
   }
 }
 
+// The Pompeii bread fresco shows unequal stacks of round loaves on a
+// wooden counter. Keep a dark crease between loaves even at racing speed.
+// Sacks use the same six-sided profile, tapering to a gathered neck.
+function stack(b, f, x, z, profile, color) {
+  const rows = profile.map(([y, radius, light]) =>
+    Array.from({ length: 7 }, (_, i) => {
+      const a = (i * Math.PI) / 3
+      return [...f(x + radius * Math.cos(a), y, z - radius * Math.sin(a)), i / 6, y, light]
+    })
+  )
+  b.sheet(rows, color, 'trim', MID)
+  b.face(rows.at(-1).slice(0, 6), color, 'trim', null, 1, 1, MID)
+}
+
+// Set the display behind the outer columns and alongside the customers.
+// Leave the centre of the loggia clear all the way to the shop door.
+function stock(b, f, yaw, w, front, plot) {
+  const { trade, side } = plot
+  const x = side * w * (trade === 'baker' ? 0.47 : trade === 'granary' ? 0.35 : 0.4)
+  const z = front - (trade === 'granary' ? 1.35 : 0.88)
+  const p = (u, v) => f(x + u, 0.106, z + v)
+  b.face(
+    [p(-1.2, 0.84), p(1.2, 0.84), p(1.2, -0.84), p(-1.2, -0.84)],
+    0xffffff,
+    'ground',
+    [0.51, 0.01, 0.99, 0.49],
+    1,
+    1,
+    NEAR
+  )
+  if (trade === 'baker') {
+    b.box(f(x, 0.52, z), 1.76, 0.84, 0.72, 0x9b5931, yaw, 'trim', MID)
+    b.box(f(x, 1, z), 1.9, 0.12, 0.81, 0xe8b97b, yaw, 'trim', MID)
+    for (const [u, count] of [
+      [-0.57, 3],
+      [0, 1],
+      [0.57, 2]
+    ]) {
+      const profile = [[1.06, 0.21, 0.47]]
+      for (let j = 0; j < count; j++) {
+        const y = 1.06 + 0.14 * j
+        profile.push([y + 0.08, 0.26, 1], [y + 0.14, 0.21, 0.49])
+      }
+      stack(b, f, x + u * side, z, profile, 0xffbe55)
+    }
+  } else if (trade === 'granary') {
+    for (const [u, v, h, color] of [
+      [-0.34, 0.29, 0.96, 0xc48f51],
+      [0.34, 0.29, 0.82, 0xffdfa4],
+      [0, -0.32, 1.2, 0xeac38b]
+    ]) {
+      stack(
+        b,
+        f,
+        x + side * u,
+        z + v,
+        [
+          [0.1, 0.24, 0.46],
+          [0.1 + h * 0.31, 0.33, 0.83],
+          [0.1 + h * 0.65, 0.28, 1],
+          [h, 0.07, 0.46],
+          [h + 0.1, 0.14, 1]
+        ],
+        color
+      )
+    }
+  } else {
+    // Wool bales sit flush on one another with a pair of pale bindings.
+    for (const [i, dye] of [0xa73334, 0xe7ac4b, 0x428d91].entries()) {
+      const y = 0.3 + i * 0.4
+      const u = x + side * (i === 1 ? -0.05 : 0.03)
+      const depth = 0.95 - i * 0.08
+      b.box(f(u, y, z), 1.5 - i * 0.12, 0.4, depth, dye, yaw, 'trim', MID)
+      for (const dx of [-0.39, 0.39]) {
+        const band = (h, d, light) => [-0.04, 0.04].map(a => [...f(u + dx + a, y + h, z + d), a, h, light])
+        const lip = depth / 2 + 0.01
+        b.sheet([band(-0.2, lip, 0.65), band(0.21, lip, 1), band(0.21, -lip, 1)], 0xffe0a4, 'trim', MID)
+      }
+    }
+  }
+}
+
 export function shopGoods(b, f, yaw, w, front, plot) {
   const style = randomSource(plot.seed)
+  if (plot.trade === 'granary' || plot.trade === 'baker' || plot.trade === 'merchant')
+    stock(b, f, yaw, w, front, plot)
   if (plot.trade === 'tavern') tavern(b, f, yaw, w, front, plot.side)
   if (plot.trade === 'fuller') linen(b, f, w, front, style)
   if (plot.trade === 'potter') {

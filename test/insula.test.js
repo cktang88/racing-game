@@ -70,3 +70,20 @@ test('Columns, wares and linen spare the three stair landings on both sides of t
             }
       }
 })
+
+test('Grain sacks, loaves and bound bales rest on the paving beside the centre door', () => {
+  for (const trade of ['granary', 'baker', 'merchant'])
+    for (const side of [-1, 1])
+      for (const w of [5.8, 8.8]) {
+        const plot = { ...street.find(p => p.trade === trade), side }
+        const goods = build(b => shopGoods(b, f, 0, w, 3.15, plot))
+        const { geometry } = goods
+        geometry.computeBoundingBox()
+        const { min, max } = geometry.boundingBox
+        assert.ok(Math.abs(min.y - 0.1) < 1e-6)
+        assert.ok(max.y > 1.2 && max.y < 1.6, trade)
+        assert.ok(min.z > 0.8 && max.z < 3.15)
+        assert.ok(Math.min(side * min.x, side * max.x) > 0.11 * w)
+        assert.ok(geometry.index.count / 3 <= 192, trade)
+      }
+})

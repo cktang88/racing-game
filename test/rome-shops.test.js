@@ -144,8 +144,8 @@ test('retiring the course during gallery loading leaves no shop meshes behind', 
   assert.equal(group.children.length, 0)
 })
 
-// Conservative envelopes for the actual posts, hanging cloth, marble
-// slabs and stacks of pots, in the local frame of this building.
+// Conservative envelopes for the posts, cloth, counters and goods in
+// the local frame of this building.
 function solids({ plot, front, w }) {
   const boxes = []
   const b = {
@@ -161,7 +161,8 @@ function solids({ plot, front, w }) {
       ))
     },
     sheet(rows, _, kind) {
-      if (kind === 'canvas') boxes.push(new T.Box3().setFromPoints(rows.flat().map(p => new T.Vector3(...p))))
+      if (kind === 'canvas' || kind === 'trim')
+        boxes.push(new T.Box3().setFromPoints(rows.flat().map(p => new T.Vector3(...p))))
     },
     face() {}
   }
