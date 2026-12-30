@@ -58,8 +58,10 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
         if (side > 0) indices.push(a, a + 1, b, b, a + 1, b + 1)
         else indices.push(a, b, a + 1, b, b + 1, a + 1)
       }
+      // Finish both soil batches at a change of material. Otherwise one
+      // cell can straddle the entire 742 m redwood section.
       if (i === n || i % 13 === 0)
-        for (const { indices, ends } of [earth, cliff]) {
+        for (const { indices, ends } of [bank, duff, cliff]) {
           if (indices.length > (ends.at(-1) || 0)) ends.push(indices.length)
         }
     }
