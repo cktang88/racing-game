@@ -1,4 +1,5 @@
-import { ImageLoader, Texture } from 'three'
+import { imageLoader } from './surface-loader.js'
+import { Texture } from 'three'
 import { asset } from './assets.js'
 
 // Watch the original key, so a slow compact request still displays the
@@ -7,7 +8,7 @@ export function skyMap(group, loader, id, path) {
   if (!group.compactSky) return loader.load(path)
   const stream = group.courseStream
   const map = new Texture()
-  const images = new ImageLoader()
+  const images = imageLoader()
   let requested = false
   function show(image) {
     if (group.promoteSky !== promote) return

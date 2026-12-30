@@ -1,3 +1,4 @@
+import { paintCanvas } from './paint-source.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { signHeight, signSheet, type } from './nami-graphics.js'
@@ -7,7 +8,7 @@ import { signHeight, signSheet, type } from './nami-graphics.js'
 const signs = new WeakMap()
 function* sheet(w, h, draw, repeat = false) {
   const previous = draw === signSheet && signs.get(document)?.deref()
-  const canvas = previous || document.createElement('canvas')
+  const canvas = previous || paintCanvas()
   if (!previous) {
     canvas.width = w
     canvas.height = h

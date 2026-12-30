@@ -1,3 +1,4 @@
+import { inWorker } from './paint-source.js'
 import * as T from 'three'
 import { headMesh, faceUV } from './faces.js'
 import { courseTextures } from './textures.js'
@@ -26,7 +27,7 @@ function portrait(slot, small) {
 }
 
 export function* portraitSteps(group, pool, software) {
-  const map = typeof Image === 'undefined' ? null : courseTextures(group).load('/faces.webp')
+  const map = !inWorker && typeof Image === 'undefined' ? null : courseTextures(group).load('/faces.webp')
   if (map) {
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 4

@@ -1,3 +1,4 @@
+import { paintCanvas, readImage } from './paint-source.js'
 import { probeStations } from './probe-stations.js'
 import { courseKit } from './course-kit.js'
 import { asset } from './assets.js'
@@ -110,11 +111,9 @@ export function localProbe(pixels, length, opaque = false, id) {
 }
 
 async function loadCircuit(track) {
-  const image = new Image()
-  image.src = asset('/light/' + track.id + '-street.webp')
-  await image.decode()
+  const image = await readImage(asset('/light/' + track.id + '-street.webp'))
   if (image.width !== stride || image.height % rows) throw new Error('Invalid light map dimensions')
-  const canvas = document.createElement('canvas')
+  const canvas = paintCanvas()
   canvas.width = image.width
   canvas.height = image.height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })

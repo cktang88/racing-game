@@ -1,3 +1,4 @@
+import { paintCanvas } from './paint-source.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { courseTextures } from './textures.js'
@@ -11,7 +12,7 @@ export function randomSource(seed) {
 }
 
 function* canvasMap(width, height, paint) {
-  const canvas = document.createElement('canvas')
+  const canvas = paintCanvas()
   canvas.width = width
   canvas.height = height
   const steps = paint(canvas.getContext('2d', { willReadFrequently: true }), randomSource(width + height))

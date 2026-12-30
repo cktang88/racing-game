@@ -1,3 +1,4 @@
+import { paintCanvas } from './paint-source.js'
 import { crossmember, linkage, shock } from './trike-suspension.js'
 import { aeroMount, fitTail, taper, tailX, tailY, tailZ } from './trike.js'
 import { emblem } from './car-badges.js'
@@ -907,7 +908,7 @@ const plane = new THREE.PlaneGeometry(1, 1)
 let glow
 const shadows = new Map()
 function texture(draw, w = 512, h = 256) {
-  const canvas = document.createElement('canvas')
+  const canvas = paintCanvas()
   canvas.width = w
   canvas.height = h
   draw(canvas.getContext('2d', { willReadFrequently: true }))

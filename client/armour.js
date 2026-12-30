@@ -1,3 +1,4 @@
+import { inWorker } from './paint-source.js'
 import * as T from 'three'
 import { courseTextures } from './textures.js'
 
@@ -49,7 +50,7 @@ export function costumeMaterial(group, compact) {
     metalness: 0.12,
     side: T.DoubleSide
   })
-  if (typeof Image === 'undefined') return material
+  if (!inWorker && typeof Image === 'undefined') return material
   const loader = courseTextures(group)
   // Start with the base dyes while the small surface sheets stream in.
   // An incomplete or failed fetch must never make the cast black.

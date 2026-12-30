@@ -1,3 +1,4 @@
+import { inWorker } from './paint-source.js'
 import * as T from 'three'
 import { randomSource } from './lido-batch.js'
 import { courseTextures } from './textures.js'
@@ -190,7 +191,7 @@ export function* circusSeats(group, track, software, { cover }) {
     frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth)
     const range = scale < 0.8 ? 171 : 249
     let changed = false
-    const ready = typeof Image === 'undefined' || !!map.image
+    const ready = (!inWorker && typeof Image === 'undefined') || !!map.image
     for (const tier of tiers) {
       const { bounds, draw, station } = tier
       const visible =

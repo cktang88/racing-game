@@ -1,3 +1,4 @@
+import { inWorker, paintCanvas } from './paint-source.js'
 import * as T from 'three'
 
 // World-space mapping shared by the ground mesh and scripts/bake-basin.py.
@@ -23,7 +24,7 @@ export function basinMap(loader) {
     let canvas
     try {
       if (disposed || source.image?.width !== n || source.image.height !== n) return
-      canvas = document.createElement('canvas')
+      canvas = paintCanvas()
       // A full RGBA readback at this resolution creates two simultaneous
       // 36 MiB copies. Read strips so the single-channel map and decoded
       // source account for nearly all the transient memory.
@@ -34,7 +35,7 @@ export function basinMap(loader) {
       if (!ctx) return
       // Reading the whole 3072² image blocked input for several frames.
       // Never upload a partially converted map if a stage starts mid-read.
-      const deferred = typeof window !== 'undefined'
+      const deferred = inWorker || typeof window !== 'undefined'
       const pixels = deferred ? new Uint8Array(n * n) : data
       for (let y = 0; y < n; y += rows) {
         if (deferred && y % (rows * 2) === 0) {

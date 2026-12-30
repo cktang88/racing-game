@@ -1,3 +1,4 @@
+import { surfaceLoader } from './surface-loader.js'
 import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
 import * as T from 'three'
@@ -91,7 +92,7 @@ function* paintRoad(c, w, h, track) {
 export function pavement(track, light, loader) {
   return finishBuild(pavementSteps(track, light, loader))
 }
-function* pavementSteps(track, light, loader = new T.TextureLoader()) {
+function* pavementSteps(track, light, loader = surfaceLoader()) {
   const wet = track.id === 'nami'
   const map = yield* textureSteps(1536, 1536, (...params) => paintRoad(...params, track))
   // High anisotropy leaves visible rows of motion samples at the

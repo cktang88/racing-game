@@ -1,3 +1,4 @@
+import { inWorker } from './paint-source.js'
 import * as T from 'three'
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { roadVisibility } from './road-culling.js'
@@ -1292,7 +1293,7 @@ export function addDelta(group, track, software) {
 export function* addDeltaSteps(group, track, software) {
   const materials = seasideMaterials(group, software, '/spire/redwood.webp')
   // Geometry-only bakes run without a DOM or a network loader.
-  const browser = typeof document !== 'undefined'
+  const browser = inWorker || typeof document !== 'undefined'
   materials.roman = browser ? romanFabric() : materials.canvas
   if (browser) addAugustus(group, track, software)
   materials.sand = romanSand(group)

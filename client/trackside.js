@@ -1,3 +1,4 @@
+import { inWorker } from './paint-source.js'
 import { marketHall, velarium } from './gallery-roofs.js'
 import { crowdSteps } from './gallery-people.js'
 import { readGallery } from './gallery-data.js'
@@ -383,7 +384,7 @@ export function* addFanSteps(group, track, cast = actors) {
     if (group.userData.fillBystanders) yield* group.userData.fillBystanders(actors, materials[1], galleries)
   }
   if (cast) yield* populate(cast)
-  else if (typeof window !== 'undefined') fillAfterLoad(group, materials[0], populate)
+  else if (inWorker || typeof window !== 'undefined') fillAfterLoad(group, materials[0], populate)
   const eye = new T.Vector3()
   const frustum = new T.Frustum(),
     matrix = new T.Matrix4()

@@ -1,3 +1,4 @@
+import { readImage } from './paint-source.js'
 import { asset } from './assets.js'
 // Carry the first mip of each road, building and horizon texture in a
 // single early response. Full maps still use Three's normal loader and
@@ -6,11 +7,8 @@ async function starter(id) {
   const response = await fetch(asset('/first/' + id + '.json'), { priority: 'high' })
   if (response.ok) return response.json()
 }
-async function decode(data) {
-  const image = new Image()
-  image.src = 'data:image/webp;base64,' + data
-  await image.decode()
-  return image
+function decode(data) {
+  return readImage('data:image/webp;base64,' + data)
 }
 
 export function courseStream(group, id, read = starter, unpack = decode) {

@@ -1,3 +1,4 @@
+import { paintCanvas } from './paint-source.js'
 import * as T from 'three'
 
 // One atlas for all four objects. The linear companion packs relief in R,
@@ -31,7 +32,7 @@ export function paintUV(array, name, u, v) {
 }
 
 function canvas(w, h) {
-  const image = document.createElement('canvas')
+  const image = paintCanvas()
   image.width = w
   image.height = h
   return image.getContext('2d', { willReadFrequently: true })

@@ -111,7 +111,8 @@ export function stillPlate(renderer, software, create = accumulate) {
     const send = done
     done = null
     try {
-      canvas.toBlob(send, 'image/png')
+      if (canvas.convertToBlob) canvas.convertToBlob({ type: 'image/png' }).then(send, () => send(null))
+      else canvas.toBlob(send, 'image/png')
     } catch {
       send(null)
     }

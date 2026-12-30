@@ -1,3 +1,4 @@
+import { paintCanvas, webpPortrait } from './paint-source.js'
 import * as T from 'three'
 import { aimBay, bayPose, carOutline } from './bay-camera.js'
 
@@ -57,7 +58,7 @@ export async function carPortrait(renderer, gpu, car, probe) {
     const bytes = gpu
       ? await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h)
       : await renderer.readRenderTargetPixelsAsync(target, 0, 0, w, h, new Uint8Array(w * h * 4))
-    const frame = document.createElement('canvas')
+    const frame = paintCanvas()
     frame.width = w
     frame.height = h
     const ctx = frame.getContext('2d')
@@ -68,11 +69,11 @@ export async function carPortrait(renderer, gpu, car, probe) {
       page.data.set(bytes.subarray(from, from + stride), y * stride)
     }
     ctx.putImageData(page, 0, 0)
-    const thumb = document.createElement('canvas')
+    const thumb = paintCanvas()
     thumb.width = w / 2
     thumb.height = h / 2
     thumb.getContext('2d').drawImage(frame, 0, 0, w / 2, h / 2)
-    return thumb.toDataURL('image/webp', 0.91)
+    return webpPortrait(thumb)
   } finally {
     target.dispose()
   }

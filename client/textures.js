@@ -1,3 +1,5 @@
+import { paintCanvas } from './paint-source.js'
+import { surfaceLoader } from './surface-loader.js'
 import { finishBuild } from './build-steps.js'
 import { asset } from './assets.js'
 import * as T from 'three'
@@ -12,7 +14,7 @@ const stencils = new Map()
 export function* textureSteps(w, h, draw, stencil) {
   let canvas = stencils.get(stencil)
   if (!canvas) {
-    canvas = document.createElement('canvas')
+    canvas = paintCanvas()
     canvas.width = w
     canvas.height = h
     const steps = draw(canvas.getContext('2d', { willReadFrequently: true }), w, h)
@@ -29,7 +31,7 @@ export function* textureSteps(w, h, draw, stencil) {
 // One invalidation per material batch, even if a scan fails to decode.
 // Keep Three's default manager intact for offline bakes and preloaders.
 export function courseTextures(group) {
-  const loader = new T.TextureLoader()
+  const loader = surfaceLoader()
   let pending = 0
   function complete() {
     if (!--pending) group.userData.sceneryRevision = (group.userData.sceneryRevision || 0) + 1

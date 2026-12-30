@@ -1,3 +1,4 @@
+import { inWorker } from './paint-source.js'
 import { textureSteps, courseTextures } from './textures.js'
 import { skinTones } from './faces.js'
 
@@ -171,7 +172,7 @@ export function* printSteps(group, { id, name }) {
     })
   })
   yield
-  if (typeof Image !== 'undefined') {
+  if (inWorker || typeof Image !== 'undefined') {
     const loader = courseTextures(group)
     // The mesh and the two portrait sheets stream independently. A warm
     // skeleton must not reveal a row of unpainted faces on a slow link.
