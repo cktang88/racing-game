@@ -21,6 +21,9 @@ const warm = Number(process.env.WARM || 4)
 assert(Number.isInteger(warm) && warm > 0)
 // PHONE=1 STATION=2540 FRAMES=24 node scripts/performance.mjs vale
 const phone = process.env.PHONE === '1'
+// Model a 1080p laptop display independently of the device hints. Adaptive
+// on the four-core profile should start a 960 × 540 race on this display.
+const desktop = process.env.LAPTOP === '1' ? { width: 1920, height: 1080 } : { width: 1024, height: 614 }
 const station = process.env.STATION == null ? null : Number(process.env.STATION)
 assert(station == null || (Number.isFinite(station) && station >= 0))
 const circuits = process.argv.length > 2 ? process.argv.slice(2) : ['lido', 'caldera', 'nami', 'spire', 'delta', 'vale']
@@ -45,7 +48,7 @@ try {
     const errors = []
     const page = await browser.newPage(phone
       ? { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
-      : { viewport: { width: 1024, height: 614 } })
+      : { viewport: desktop })
     if (profile === 'four-core') {
       await page.addInitScript(() => {
         Object.defineProperty(navigator, 'hardwareConcurrency', { value: 4 })

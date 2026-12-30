@@ -2,6 +2,8 @@
 
 Turbolido normally chooses a renderer in [graphics.js](../client/graphics.js). Open `/?gpu=1` on localhost or HTTPS to request WebGPU on a supported adapter. Open `/?gpu=0` to compare the WebGL path. Check `document.body.dataset.renderer` in the developer console to see which renderer actually started. The WebGPU module loads dynamically so WebGL clients avoid its download.
 
+In automatic mode, a browser reporting fewer than six logical cores skips the adapter request and starts WebGL directly. On other devices, if the adapter request takes longer than four seconds, WebGL can start on the original canvas. A late reply leaves that choice intact.
+
 ## Visual target
 
 Aim for photorealistic daylight, wet surfaces, vegetation and car finishes while keeping input responsive. Use [real-world photographs and matched chase frames](photo-review.md) to check scale, material response, sky, shadow direction and contact with the ground. Repeat the same camera positions after changes. Check [road wear](surface-photo-study.md) and [lighting](lighting-photo-study.md) on the performance setting as well as maximum quality. Measure draw calls, triangles, texture cost and frame time separately. Keep reference files outside the shipped assets.

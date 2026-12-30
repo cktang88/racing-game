@@ -11,6 +11,8 @@ The test launches an isolated tab per course, draws the same eight-driver field 
 
 ## Adaptive graphics on a four-core profile
 
+To reproduce the starting resolution of a 1080p laptop, use `LAPTOP=1 PROFILE=four-core FRAMES=8 WARM=4 node scripts/performance.mjs lido`. Check for `"viewport":[1920,1080]` and `"size":[960,540]` in the output. `LAPTOP` changes only the desktop viewport. `PROFILE` supplies the device hints. The phone preset takes precedence over the desktop viewport.
+
 On the road, **Settings → Graphics → Adaptive** starts the 3D buffer at 75% of each dimension when the browser reports at most four logical cores or at most 4 GB of memory. For a desktop-sized screen, the base image is capped at 1280 × 720 pixels in area before scaling. On a typical 1080p laptop that gives a 960 × 540 first frame. That is 44% fewer pixels than the capped base. The browser scales the image to the window. The instruments, nameplates, menus and touch targets keep their normal resolution.
 
 Frame pacing adjusts resolution while driving. A run of four frames slower than 16 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. The lighting and distant car budgets stay stable on a modest device to avoid switching shadows on mid-corner. **Performance** starts lower. **Maximum** keeps its full effects and disables adaptive scaling. The stationary garage has its own budget. Software WebGL has a separate, smaller racing buffer.
