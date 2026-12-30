@@ -34,7 +34,7 @@ export function buildProgress(id) {
 // down to zero while the browser is still compiling the first picture.
 export function estimateLoad(firstFrameSeconds = 0) {
   let start, first, previous, estimate, measured
-  return (now, percent) => {
+  return (now, percent, graphicsSeconds = firstFrameSeconds) => {
     if (start == null) {
       start = now
       first = previous = percent
@@ -43,14 +43,14 @@ export function estimateLoad(firstFrameSeconds = 0) {
     if (percent > previous) {
       previous = percent
       if (elapsed >= 0.55 && percent - first >= 9 && percent < 93) {
-        // The first frame is dominated by shader creation and GPU work.
-        // Don't price it as though it were just another strip of asphalt.
-        const remaining = Math.max(
-          (elapsed * (100 - percent)) / (percent - first),
-          firstFrameSeconds * (percent >= 87 ? 0.36 : 1)
-        )
+        // Geometry and texture throughput predict the work *until* the
+        // first submit. Shaders and the GPU fence then cost additional
+        // time. The actual adapter may only become known after startup.
+        const end = graphicsSeconds ? 84 : 100
+        const build = elapsed * Math.max(0, end - percent) / (percent - first)
+        const remaining = build + graphicsSeconds * (percent >= 87 ? 0.22 : 1)
         const next = elapsed + remaining
-        estimate = estimate == null ? next : 0.74 * next + 0.26 * estimate
+        estimate = estimate == null || percent >= 84 ? next : 0.74 * next + 0.26 * estimate
         measured = elapsed
       }
     }

@@ -327,7 +327,9 @@ function menuBack() {
 }
 
 function show(view) {
-  meter.close()
+  // Home, solo and multiplayer can share the same in-progress preview.
+  // Keep its elapsed time and progress when only the controls change.
+  if (view === 'race' || view === 'garage' || page === 'garage' || page === 'race') meter.close()
   lesson.hide()
   replay?.close()
   if (view !== 'race' && view !== 'results') film = null
@@ -1164,7 +1166,7 @@ function gridProgress() {
   const status = warmFrames || submittedGrid
     ? ['Preparing starting grid', 87 + Math.round(12 * warmFrames / (world.software ? 2 : 3))]
     : world.loadingStatus('race')
-  meter.update('grid-' + race.id, track.name, status, world.software ? 4.5 : 1.4)
+  meter.update('grid-' + race.id, track.name, status, world.software ? 6 : 1.4)
 }
 
 function showPreviewProgress() {

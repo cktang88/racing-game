@@ -21,7 +21,7 @@ export function loadMeter(root) {
     if (current !== key) {
       current = key
       peak = 0
-      estimate = estimateLoad(firstFrameSeconds)
+      estimate = estimateLoad()
       set(title, name)
       root.hidden = false
     }
@@ -31,7 +31,7 @@ export function loadMeter(root) {
       set(percent, peak + '%')
       bar.value = peak
     }
-    set(time, estimate(performance.now(), peak))
+    set(time, estimate(performance.now(), peak, firstFrameSeconds))
   }
   return { close, update }
 }

@@ -35,3 +35,15 @@ test('load estimates use observed throughput and switch to elapsed time on a sta
   assert.equal(warm(4900, 70), '1 s elapsed')
   assert.equal(warm(5200, 96), '2 s elapsed')
 })
+
+test('late software adapter detection reserves time after the last texture upload', () => {
+  const t = estimateLoad()
+  assert.equal(t(0, 2, 1.4), '')
+  // 41 percentage points in four seconds, then four more to the first
+  // submission and six seconds for the newly detected software adapter.
+  assert.equal(t(4000, 43, 6), 'About 10 s left')
+  assert.equal(t(8000, 84, 6), 'About 6 s left')
+  assert.equal(t(10800, 84, 6), '10 s elapsed')
+  assert.equal(t(13100, 87, 6), 'About 2 s left')
+  assert.equal(t(16000, 93, 6), '16 s elapsed')
+})
