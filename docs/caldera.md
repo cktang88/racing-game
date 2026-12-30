@@ -75,7 +75,7 @@ The tyre grooves are easiest to see where the red wash crosses the white salt. L
 
 Past the cooling towers, watch the water vapour give way to black smoke on the right. Your approach triggers [two banks of three vents](course-action-references.md#caldera-run), first at 2,460 m and then at 2,524 m at 40 m/s. At higher speeds the rumble starts farther back. The spray lights the arch and the basalt. Three streams of lava spill over the rock shelves into the lower pools.
 
-A narrow [steel finger joint](https://commons.wikimedia.org/wiki/File:20240816_0511_-_Tana_bridge_expansion_joints.jpg) marks the change from red shale to the bridge deck. Look for rusty grit carried across it by the tyres. Further on, the grey ash patch on the left at 2,643 m costs grip. Stay right of it to keep your speed into the bend.
+A narrow [steel finger joint](https://commons.wikimedia.org/wiki/File:20240816_0511_-_Tana_bridge_expansion_joints.jpg) marks the change from red shale to the bridge deck. Look for rusty grit carried across it by the tyres. Twice on the lap, at 1,848 m and 2,643 m, look for dark tyre channels running between ridges of broken cinders. At the second deposit, stay right of the ash to carry speed into the left turn. The rough floor at [Valentine Cave](https://commons.wikimedia.org/wiki/File:Valentine_Cave.JPG) and the dark grains at [Reynisfjara](https://commons.wikimedia.org/wiki/File:H%C3%A1lsanefshellir_Cave_at_Reynisfjara_Beach.jpg) informed the colour and texture.
 
 The steel arch spans the straight from 2,554 to 2,624 m. Both ribs rise 17.8 m. Five level frames connect them above traffic. Each pair of vertical hangers carries a beam under the road. Beyond the far bearing the road turns left onto a separate trestle.
 
