@@ -3,6 +3,8 @@ import { finishBuild } from './build-steps.js'
 import { gateLane } from '../shared/course.js'
 import * as T from 'three'
 import { obstacleModelSteps } from './obstacle-models.js'
+import { roadSetting } from './road-setting.js'
+import { cargoSurface } from './obstacle-cargo.js'
 import { makeOcclusion, surfaceSteps } from './obstacle-surfaces.js'
 
 const { clamp } = T.MathUtils
@@ -266,25 +268,53 @@ function clearLens(slot, lens, boom, point) {
   }
 }
 
+// Repeat the red-and-gold lozenge on the wagon blanket across its path.
+// All nine markers move through culling and disposal as a single draw.
+function cartSweep(side) {
+  const diamond = new T.RingGeometry(0, 0.317, 4, 4).rotateX(-Math.PI / 2)
+  const p = diamond.attributes.position
+  const colours = new T.BufferAttribute(new Float32Array(p.count * 3), 3)
+  const red = new T.Color(0x9f1617),
+    gold = new T.Color(0xffdf84)
+  for (let i = 0; i < p.count; i++) {
+    const c = Math.hypot(p.getX(i), p.getZ(i)) < 0.21 ? red : gold
+    colours.setXYZ(i, c.r, c.g, c.b)
+  }
+  diamond.setAttribute('color', colours)
+  const marks = new T.InstancedMesh(
+    diamond,
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
+    9
+  )
+  const m = new T.Matrix4()
+  for (let i = 0; i < 9; i++) marks.setMatrixAt(i, m.makeTranslation(side * (0.5 + i * 0.97), 0, 0.54))
+  return marks
+}
+
 export function makeProps(group, track, obstacles) {
   return finishBuild(propSteps(group, track, obstacles))
 }
 
 export function* propSteps(group, track, obstacles) {
   const point = new T.Vector3()
-  const surfaces = yield* surfaceSteps(track.id === 'nami')
-  yield
+  const kits = new Map()
   const shadows = {}
   const plane = new T.PlaneGeometry().rotateX(-Math.PI / 2)
-  const models = yield* obstacleModelSteps()
   const position = yield* sightLines(track)
-  // Amber guide lights delineate the sweep. A pair of lamps rides on
-  // the slats so the lateral motion reads against both sea and wet road.
-  const lights = new T.MeshBasicMaterial({ color: new T.Color(3.8, 1.3, 0.04) })
-  const bulb = new T.SphereGeometry(0.086, 8, 6)
+  let lights, bulb
   const slots = []
   for (const prop of obstacles) {
     if (prop.period || slots.length % 8 === 0) yield
+    // A shared atlas and two levels of detail for each setting actually
+    // present. Historic roads never need the city hardware atlas.
+    const setting = roadSetting(track, prop.s, prop.route)
+    if (!kits.has(setting)) {
+      const surfaces = setting ? cargoSurface(setting) : yield* surfaceSteps(track.id === 'nami')
+      yield
+      const models = yield* obstacleModelSteps(setting)
+      kits.set(setting, { models, surfaces })
+    }
+    const { models, surfaces } = kits.get(setting)
     const shade = (shadows[prop.type] ||= makeOcclusion(prop.type))
     const slot = place(prop, track, models, surfaces.material, plane, shade)
     if (prop.period) {
@@ -292,23 +322,27 @@ export function* propSteps(group, track, obstacles) {
         slot.cart = hayCart()
         slot.root.add(slot.cart)
         slot.shadow.scale.z = 2.32
+        slot.guide = cartSweep(prop.side)
+      } else {
+        // The working port keeps the lit line and beacons above wet asphalt.
+        lights ||= new T.MeshBasicMaterial({ color: new T.Color(3.8, 1.3, 0.04) })
+        bulb ||= new T.SphereGeometry(0.086, 8, 6)
+        slot.guide = new T.Group()
+        for (let i = 0; i < 9; i++) {
+          const dot = new T.Mesh(bulb, lights)
+          dot.position.set(prop.side * (0.5 + i * 0.97), 0, 0.54)
+          dot.scale.set(1.8, 0.38, 0.8)
+          slot.guide.add(dot)
+        }
+        for (const side of [-1, 1]) {
+          const beacon = new T.Mesh(bulb, lights)
+          beacon.position.set(side * 0.94, 1.15 - slot.model.pivot, 0.07)
+          slot.main.add(beacon)
+        }
       }
       const start = track.sample(prop.s)
-      const guide = new T.Group()
-      guide.position.set(start.x, start.y + 0.05, start.z)
-      guide.rotation.copy(slot.root.rotation)
-      for (let i = 0; i < 9; i++) {
-        const dot = new T.Mesh(bulb, lights)
-        dot.position.set(prop.side * (0.5 + i * 0.97), 0, 0.54)
-        dot.scale.set(1.8, 0.38, 0.8)
-        guide.add(dot)
-      }
-      slot.guide = guide
-      for (const side of [-1, 1]) {
-        const beacon = new T.Mesh(bulb, lights)
-        beacon.position.set(side * 0.94, 1.15 - slot.model.pivot, 0.07)
-        slot.main.add(beacon)
-      }
+      slot.guide.position.set(start.x, start.y + 0.05, start.z)
+      slot.guide.rotation.copy(slot.root.rotation)
     }
     slot.main.name = prop.type
     slots.push(slot)
@@ -390,21 +424,28 @@ export function* propSteps(group, track, obstacles) {
     for (const slot of slots) {
       for (const part of slot.parts) part.faded?.dispose()
       slot.guide?.removeFromParent()
-      slot.cart?.dispose()
+      if (slot.cart) {
+        slot.cart.dispose()
+        slot.guide.geometry.dispose()
+        slot.guide.material.dispose()
+        slot.guide.dispose()
+      }
       slot.root.removeFromParent()
     }
-    for (const m of Object.values(models)) {
-      m.near.dispose()
-      m.far.dispose()
-      for (const piece of m.pieces) piece.geometry.dispose()
+    for (const { models, surfaces } of kits.values()) {
+      for (const m of Object.values(models)) {
+        m.near.dispose()
+        m.far.dispose()
+        for (const piece of m.pieces) piece.geometry.dispose()
+      }
+      surfaces.dispose()
     }
-    surfaces.dispose()
     for (const shade of Object.values(shadows)) {
       shade.map.dispose()
       shade.dispose()
     }
-    bulb.dispose()
-    lights.dispose()
+    bulb?.dispose()
+    lights?.dispose()
     plane.dispose()
   }
   return { update, impact, reset, dispose }

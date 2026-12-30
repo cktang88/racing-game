@@ -1,5 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Group } from 'three'
+import { TRACKS } from '../shared/track.js'
+import { makeObstacles } from '../shared/course.js'
+import { roadSetting } from '../client/road-setting.js'
+import { makeProps } from '../client/obstacles.js'
 import { buildModels } from '../client/obstacle-models.js'
 
 test('cargo keeps the road footprint, impact pivots and five intact fragments at the detail switch', () => {
@@ -40,4 +45,78 @@ test('cargo keeps the road footprint, impact pivots and five intact fragments at
   const fresh = buildModels()
   assert.equal(fresh.barrel.near.index.count, city.barrel.near.index.count)
   assert.notEqual(fresh.barrel.near, city.barrel.near)
+})
+
+test('Tideway and Castello carry timber hurdles while Marina Cut and Nami retain city hardware', t => {
+  const ctx = new Proxy(
+    {
+      createImageData(w, h) {
+        return { data: new Uint8ClampedArray(w * h * 4) }
+      }
+    },
+    { get: (o, k) => o[k] || (() => ctx) }
+  )
+  const original = { document: globalThis.document, Path2D: globalThis.Path2D }
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
+  globalThis.Path2D = class {
+    constructor() {
+      return ctx
+    }
+  }
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[key]
+      else globalThis[key] = value
+    }
+  })
+  for (const track of Object.values(TRACKS)) {
+    const props = makeObstacles(track)
+    const scene = new Group()
+    const kit = makeProps(scene, track, props)
+    const surfaces = new Map()
+    const root = p => scene.getObjectByName('Road ' + p.type + ' ' + p.id)
+    const main = p => root(p).getObjectByName(p.type)
+    for (const p of props) {
+      const setting = roadSetting(track, p.s, p.route)
+      const material = main(p).material
+      if (!surfaces.has(setting)) surfaces.set(setting, material)
+      assert.equal(surfaces.get(setting), material)
+      assert.equal(material.userData.roadSetting ?? null, setting)
+      if (setting) {
+        assert.equal(material.metalness, 0)
+        assert.equal(material.emissive.getHex(), 0)
+      }
+      if (p.period) assert.equal(main(p).children.length, p.wagon ? 0 : 2)
+    }
+    const markers = scene.children.filter(m => m.isInstancedMesh)
+    assert.equal(markers.length, props.filter(p => p.wagon).length)
+    for (const m of markers) assert.equal(m.count, 9)
+    if (track.id === 'lido') {
+      for (const p of props.filter(p => p.route)) {
+        if (p.route === 2) {
+          assert.equal(main(p).material.name, 'Course hardware')
+          continue
+        }
+        assert.equal(p.type, 'break')
+        assert.equal(main(p).material.userData.roadSetting, 'beach')
+        const me = { s: p.s - 5, x: p.x, route: p.route }
+        kit.impact({ source: 'break', other: p.id, speed: 46, side: 1 }, me)
+        p.cooldown = 3
+        kit.update(1 / 60, props, me)
+        assert.equal(main(p).visible, false)
+        const parts = root(p).children.slice(2)
+        assert.equal(parts.length, 5)
+        assert.ok(parts.every(o => o.visible && o.material === main(p).material && o.position.z < -0.35))
+        kit.reset()
+        p.cooldown = 0
+        kit.update(0, props, me)
+        assert.ok(main(p).visible && parts.every(o => !o.visible))
+      }
+    }
+    let disposed = 0
+    for (const material of surfaces.values()) material.map.addEventListener('dispose', () => disposed++)
+    kit.dispose()
+    assert.equal(disposed, surfaces.size)
+    assert.equal(scene.children.length, 0)
+  }
 })
