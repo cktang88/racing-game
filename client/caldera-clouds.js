@@ -30,7 +30,7 @@ export function cloudSheet(group, name, capacity, material) {
   mesh.frustumCulled = false
   group.add(mesh)
   const upload = uploadPrefix(positions, colors, uv)
-  let cursor, eye, rightX, rightY, rightZ, upX, upY, upZ
+  let cursor, eye, rightX, rightY, rightZ, upX, upY, upZ, backX, backY, backZ, lens
   function distance(x, z) {
     const dx = x - eye.x,
       dz = z - eye.z
@@ -44,6 +44,17 @@ export function cloudSheet(group, name, capacity, material) {
     const range = dx * dx + dy * dy + dz * dz
     const fade = a * alpha((range - 22) * 0.004)
     if (fade < 0.001) return
+    // Each corner is at the same depth in the lens. Reject a whole
+    // puff before rotating or uploading it, including on off-axis views.
+    if (lens) {
+      const depth = dx * backX + dy * backY + dz * backZ
+      if (depth <= 0) return
+      const margin = width + height
+      const across = dx * rightX + dy * rightY + dz * rightZ
+      if (Math.abs(across * lens[0] + depth * lens[8]) > depth + margin * lens[0]) return
+      const above = dx * upX + dy * upY + dz * upZ
+      if (Math.abs(above * lens[5] + depth * lens[9]) > depth + margin * lens[5]) return
+    }
     const c = cos(roll),
       s = sin(roll)
     const ux = width * (rightX * c + upX * s),
@@ -80,6 +91,10 @@ export function cloudSheet(group, name, capacity, material) {
     upX = e[4]
     upY = e[5]
     upZ = e[6]
+    backX = e[8]
+    backY = e[9]
+    backZ = e[10]
+    lens = camera.isPerspectiveCamera && camera.projectionMatrix.elements
     cursor = 0
     return true
   }

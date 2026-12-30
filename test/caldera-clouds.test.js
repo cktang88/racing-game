@@ -36,3 +36,36 @@ test('Caldera sends only live cloud vertices and preserves atlas cells through c
   assert.equal(begin(null), false)
   assert.equal(mesh.visible, false)
 })
+
+test('steam and dust keep rotated edges in an off-axis lens and skip the reverse view', () => {
+  const { mesh, begin, puff, finish } = cloudSheet(new T.Group(), 'jet', 3, new T.MeshBasicMaterial())
+  const camera = new T.PerspectiveCamera(90, 1, 0.1, 720)
+  // Look through the lower right quarter of a square lens.
+  camera.setViewOffset(800, 800, 400, 400, 400, 400)
+  camera.updateMatrixWorld()
+  function draw() {
+    begin(camera)
+    const emit = (x, y, z) => puff(0, x, y, z, 1, 1, Math.PI / 4, 1, 1, 1, 1)
+    emit(12, -12, 24)
+    emit(-8, -12, -24)
+    emit(12, 8, -24)
+    emit(12, -12, -24)
+    emit(25.2, -12, -24)
+    emit(12, -25.2, -24)
+    finish()
+  }
+  draw()
+  assert.equal(mesh.geometry.drawRange.count, 18)
+  // The first three lie outside. The next three include two slivers
+  // that would be clipped by a centre-only visibility test.
+  const p = mesh.geometry.attributes.position
+  for (let i = 0; i < 12; i += 4) {
+    const opposite = new T.Vector3().fromBufferAttribute(p, i + 2)
+    const centre = new T.Vector3().fromBufferAttribute(p, i).lerp(opposite, 0.5)
+    assert.ok(centre.x > 0 && centre.y < 0 && centre.z < 0)
+  }
+  camera.lookAt(0, 0, 1)
+  camera.updateMatrixWorld()
+  draw()
+  assert.equal(mesh.visible, false)
+})

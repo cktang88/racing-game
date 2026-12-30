@@ -55,6 +55,7 @@ test('each local quarry replay uses the same slabs with a smaller gravel and pow
   const powder = group.getObjectByName('Caldera · powder')
   for (const [kind, , site, side] of blasts) {
     camera.position.copy(track.sample(site - 37))
+    camera.lookAt(new T.Vector3().copy(track.sample(site, side * 18)))
     camera.updateMatrixWorld()
     for (let i = 0; i < 100; i++) {
       const scale = i % 2 ? 0.7 : 1
