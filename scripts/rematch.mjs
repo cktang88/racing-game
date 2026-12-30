@@ -14,6 +14,20 @@ const server = await raceTestServer(`
   const realPrepare = score.prepare
   const scoreHeat = logbook.score
   const relays = []
+  window.delayGrid = () => {
+    const draw = world.render, status = world.loadingStatus
+    world.loadingStatus = () => awaitingGrid ? ['Building road', 12] : ['Preparing cars', 55]
+    world.render = (...args) => {
+      if (!args[1]) return draw(...args)
+      if (awaitingGrid) return false
+      window.waitingForDraw = true
+      // A pending fence returns undefined on the live rendering path.
+    }
+    window.releaseGrid = () => {
+      world.render = draw
+      world.loadingStatus = status
+    }
+  }
   score.prepare = song => { window.theme = song; realPrepare(song) }
   logbook.score = (heat, car) => {
     if (car.assisted) relays.push(heat.track)
@@ -87,7 +101,23 @@ try {
   await p.waitForFunction(() => window.grid().circuit === 'lido')
   assert.equal(await p.locator('.garage').count(), 1)
   assert.equal(room.members.size, 2)
+  // Let the server's loading deadline expire with a late rendering worker.
+  await p.evaluate(() => delayGrid())
   send('start')
+  await until(() => room.phase === 'loading')
+  const progress = p.locator('#load-meter span')
+  await p.waitForFunction(() => document.querySelector('#load-meter span').textContent === 'Building road')
+  room.loadUntil = 0
+  await p.waitForFunction(() => window.waitingForDraw)
+  assert.equal(await progress.textContent(), 'Preparing cars')
+  assert.ok(await progress.isVisible())
+  assert.ok(await p.evaluate(() => document.body.dataset.gridLoading))
+  await kb.down('ArrowLeft')
+  await until(() => room.inputs[id]?.steer === -1)
+  await kb.up('ArrowLeft')
+  await p.evaluate(() => releaseGrid())
+  await p.waitForFunction(() => !document.body.dataset.gridLoading)
+  assert.ok(await progress.isHidden())
   await until(() => room.phase === 'racing')
   // Follow the analog input all the way to the server, including a fast
   // reversal and release while the previous move might still be queued.

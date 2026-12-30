@@ -1219,7 +1219,8 @@ window.addEventListener('hashchange', () => {
 
 function gridProgress() {
   const track = trackFor(race.track)
-  const status = gridStatus(world.loadingStatus('race'), world.software, warmFrames, submittedGrid)
+  const stage = world.loadingStatus('race')
+  const status = awaitingGrid ? gridStatus(stage, world.software, warmFrames, submittedGrid) : stage
   meter.update('grid-' + race.id, track.name, status, world.software ? 6 : 1.4)
 }
 
@@ -1366,10 +1367,15 @@ function advance(now, dt) {
   if (drawn === true && ticks >= 0 && !me.finish && !document.hidden && !$('modal').open) {
     rate.frame(now, drawn, settings.quality)
   }
-  if (drawn !== false && document.body.dataset.gridLoading) {
-    delete document.body.dataset.gridLoading
-    delete document.body.dataset.opening
-    meter.close()
+  // A late join or the server's loading deadline can put us in a live
+  // race before the first picture. Keep controls live and progress visible
+  // through both unfinished builds and skipped frames.
+  if (document.body.dataset.gridLoading) {
+    if (drawn === true) {
+      delete document.body.dataset.gridLoading
+      delete document.body.dataset.opening
+      meter.close()
+    } else gridProgress()
   }
   audio.update(driverPose, view, now)
   score.drive(me.s / (trackFor(race.track).length * lapsFor(race.track, race)))
