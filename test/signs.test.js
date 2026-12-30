@@ -185,3 +185,42 @@ test('timing bridge follows each driver through the flag, a replay seek and a fr
     }
   }
 })
+
+test('chevron feet return to the road slab around bends on both sides of every circuit', () => {
+  const anchor = new T.Vector3()
+  for (const track of Object.values(TRACKS)) {
+    const signs = []
+    const root = new T.Group()
+    let station
+    chevrons(root, {
+      ...track,
+      sample(s, x, route) {
+        if (Math.abs(x) > 10) station = s
+        return track.sample(s, x, route)
+      }
+    }, matrix => signs.push({ matrix, station }))
+    const { position } = root.getObjectByName('Chevron cabinets').geometry.attributes
+    const shoe = new T.Box3()
+    for (let i = 0; i < position.count; i++) {
+      if (position.getZ(i) > 1.2) shoe.expandByPoint(anchor.fromBufferAttribute(position, i))
+    }
+    assert.ok(!shoe.isEmpty())
+    for (const { matrix, station } of signs) {
+      shoe.getCenter(anchor).applyMatrix4(matrix)
+      // Find the nearest road station underneath the shoe. The face
+      // is turned toward traffic, so it sits behind the actual sign.
+      let s = station
+      for (let i = 0; i < 6; i++) {
+        const { x, z, heading } = track.sample(s)
+        s += (anchor.x - x) * Math.sin(heading) - (anchor.z - z) * Math.cos(heading)
+      }
+      const p = track.sample(s)
+      const offset = Math.hypot(anchor.x - p.x, anchor.z - p.z)
+      const where = track.id + ' ' + station
+      assert.ok(offset > 9.08 && offset < 9.5, where + ' lateral ' + offset)
+      const base = matrix.elements[13] + shoe.min.y
+      const top = matrix.elements[13] + shoe.max.y
+      assert.ok(base < p.y && top > p.y + 0.04, where + ' vertical ' + (p.y - base))
+    }
+  }
+})

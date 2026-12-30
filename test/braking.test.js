@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Group, Vector3, PerspectiveCamera } from 'three'
+import { Group, Vector3, PerspectiveCamera, Matrix4 } from 'three'
 import { TRACKS } from '../shared/track.js'
 import { brakeIndicator, brakingZones } from '../client/braking.js'
 import { brakeBoards } from '../client/brake-boards.js'
@@ -57,6 +57,8 @@ test('60 and 30 metre boards face the approach, remain outside the road and do n
     const update = brakeBoards(scene, track, m => markers.push(m))
     chevrons(scene, track, m => arrows.push(at(m)))
     const zones = brakingZones(track)
+    const anchors = scene.getObjectByName('Brake brackets')
+    const mount = new Matrix4()
     assert.equal(markers.length, 2 * zones.length)
     assert.ok(zones.length >= 5)
     for (const [i, m] of markers.entries()) {
@@ -70,11 +72,16 @@ test('60 and 30 metre boards face the approach, remain outside the road and do n
       assert.ok(heading.dot(toward) > 0.995)
       assert.ok(Math.hypot(centre.x - p.x, centre.z - p.z) > 10.2)
       assert.ok(arrows.every(q => q.distanceTo(centre) > 4.5))
+      anchors.getMatrixAt(i, mount)
+      const foot = new Vector3(0, 0, 1.07).applyMatrix4(mount)
+      const shoe = track.sample(station, -zone.side * 9.27)
+      assert.ok(Math.hypot(foot.x - shoe.x, foot.y - shoe.y, foot.z - shoe.z) < 0.001)
     }
     const cam = new PerspectiveCamera()
     cam.position.set(1e4, 2, 1e4)
     update(cam)
     assert.equal(scene.getObjectByName('Brake mounts').count, 0)
+    assert.equal(anchors.count, 0)
   }
 })
 

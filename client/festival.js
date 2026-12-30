@@ -759,8 +759,15 @@ export function* chevronSteps(scene, track, mark) {
   frame.panel(plate(1.24, 0.658), 0, 0.176, steel, graphite)
   frame.panel(plate(1.207, 0.625), 0.028, 0.031, 0x21272c, carbon)
   frame.panel(plate(1.135, 0.57), 0.064, 0.045, carbon, steel)
+  // The cabinet sits beyond the road slab. Tie both feet to the rail
+  // using a flanged crossbar and a cantilever. Local +Z points inboard
+  // for either turn, reaching the 9.26 m line behind the rail face.
+  frame.panel(rectangle(0, -1.636, 1.66, 0.115), -0.02, 0.271, steel, graphite)
+  frame.panel(rectangle(0, -1.622, 0.186, 0.177), 1.39, 1.53, graphite, steel)
+  frame.panel(rectangle(0, -1.628, 0.224, 0.64), 1.5, 0.26, steel, graphite)
   for (const x of [-0.73, 0.73]) {
     frame.panel(rectangle(x, -0.96, 0.135, 1.45), -0.09, 0.13, graphite, steel)
+    frame.rod([x, -1.077, -0.16], [0, -1.61, 1.12], 0.061, graphite, 4)
     frame.panel(rectangle(x, -0.77, 0.24, 0.18), 0.01, 0.21, steel)
     for (const y of [-0.595, 0.595]) frame.panel(disc(x, y, 0.023, 6), 0.065, 0.04, aluminium)
   }

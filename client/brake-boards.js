@@ -48,12 +48,20 @@ export function brakeBoards(scene, track, mark) {
   const rack = fabrication()
   rack.panel(lip(1.07, 0.88), 0, 0.15, metal, frame)
   rack.panel(lip(1.034, 0.844), 0.025, 0.05, frame, metal)
+  rack.panel(rectangle(0, -1.97, 1.4, 0.119), 0.074, 0.349, metal, frame)
   for (const x of [-0.61, 0.61]) {
-    rack.panel(rectangle(x, -1.27, 0.102, 2.08), -0.124, 0.095, frame, metal)
+    rack.panel(rectangle(x, -1.12, 0.102, 1.78), -0.124, 0.095, frame, metal)
     rack.panel(rectangle(x, -0.955, 0.19, 0.145), -0.065, 0.218, metal)
+    rack.rod([x, -1.36, -0.16], [0, -1.964, -0.085], 0.045, frame, 4)
     for (const y of [-0.786, 0.79]) rack.panel(disc(x, y, 0.023, 6), 0.04, 0.03, metal)
   }
-  const all = [],
+  // Unlike the plate, the foot must point squarely into the road slab
+  // even when the driver approaches around a hairpin.
+  const shoe = fabrication()
+  shoe.panel(rectangle(0, 0.01, 0.19, 0.184), 1.09, 1.19, frame, metal)
+  shoe.panel(rectangle(0, 0.03, 0.26, 0.46), 1.18, 0.23, metal, frame)
+  const anchors = [],
+    all = [],
     updates = []
   for (const d of [60, 30]) {
     const plates = fabrication()
@@ -81,6 +89,8 @@ export function brakeBoards(scene, track, mark) {
     const matrices = []
     for (const { s, side } of brakingZones(track)) {
       const p = track.sample(s - d, -side * 10.34)
+      const mount = new Matrix4().makeRotationY(-p.heading + side * Math.PI / 2)
+      anchors.push(mount.setPosition(p.x, p.y, p.z))
       const back = track.sample(s - d - 23)
       const m = new Matrix4().makeRotationY(Math.atan2(back.x - p.x, back.z - p.z))
       m.setPosition(p.x, p.y + 2.01, p.z)
@@ -91,7 +101,10 @@ export function brakeBoards(scene, track, mark) {
     if (matrices.length)
       updates.push(nearbyInstances(plates.assemble(scene, 'Brake ' + d, true, matrices), matrices, 158))
   }
-  if (all.length) updates.push(nearbyInstances(rack.assemble(scene, 'Brake mounts', false, all), all, 158))
+  if (all.length) {
+    updates.push(nearbyInstances(rack.assemble(scene, 'Brake mounts', false, all), all, 158))
+    updates.push(nearbyInstances(shoe.assemble(scene, 'Brake brackets', false, anchors), anchors, 158))
+  }
   return (camera, frustum, sunMap) => {
     for (const update of updates) update(camera, frustum, sunMap)
   }
