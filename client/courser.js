@@ -1,10 +1,9 @@
 import * as T from 'three'
+import { strikes } from './canter.js'
+export { chargeSpeed, stride, strikes } from './canter.js'
 
 // scripts/bake-coursers.py packs two resolutions of the same rig. The
 // shared pose samples are in saddle space, including the joint pivots.
-export const stride = 0.45
-export const chargeSpeed = 9.1
-export const strikes = [0.47, 0.26, 0.23, 0]
 const toeJoints = [33, 44, 38, 49]
 const scale = 1.58 / 1.313
 const joints = 52

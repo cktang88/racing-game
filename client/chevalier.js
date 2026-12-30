@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { costumeMaterial } from './armour.js'
-import { chargeSpeed } from './courser.js'
+import { chargeSpeed, release } from './canter.js'
 import * as kit from './tilt-harness.js'
 
 const { cos, sin, PI, min, max, exp } = Math
@@ -227,7 +227,7 @@ export function chevalier(group, blue, compact = false) {
     hand.y += adjust
     rein.y += adjust
     target.y += adjust
-    rider.released = fall >= 0.116
+    rider.released = fall >= release
   }
   pose(-3, 0)
   return rider

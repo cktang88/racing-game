@@ -1,3 +1,4 @@
+import { release } from './canter.js'
 import * as T from 'three'
 import { tailor, iron, shadow, bronze, leather } from './tailor.js'
 import { cobalt, crimson, ivory, gold } from './vale-tilt.js'
@@ -7,7 +8,6 @@ const { PI, sin, cos, atan2, asin, min, max, exp } = Math
 const { smoothstep, clamp } = T.MathUtils
 const tau = 2 * PI
 const wood = 0xf2c986
-const release = 0.116
 
 // Turn the butt, wrapped grip and flared vamplate about +Y. The centre
 // of the gauntlet sits at zero, just behind the rolled lip of the cone.
