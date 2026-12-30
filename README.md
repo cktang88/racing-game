@@ -70,6 +70,8 @@ On a [touchscreen](docs/mobile-controls.md), follow **Drag to steer** as the lig
 
 **Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% stored boost when manual boost is available.
 
+**Blue boost strips.** Stay on the cyan arrows with Gas or Boost held. The meter under your speed builds as you drive. A clean run on a long strip earns up to **+40 km/h and 3 seconds of free boost**. [See how partial runs score](docs/driving.md#work-through-the-pack).
+
 **Tight turns.** Read the [60 m and 30 m boards](docs/roadside.md) as **LX → XXX** in Rome and **60 → 30** in Nami. On the trails, coast and in Bellfort, two marks give way to a single mark on red. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
 **Going wide.** [Rough shoulders](docs/shoulders.md) open up around bends. Mudlark keeps grip and earns boost on a clean exit. Look for **Bank**, **Sand**, **Fence**, **Rocks**, **Ramp** or **Wall** when contact costs speed. If you keep rubbing, follow **Steer left** or **Steer right** to pull clear and regain speed.

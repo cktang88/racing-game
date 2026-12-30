@@ -83,7 +83,9 @@ Each card shows the length of one lap and the three shortcuts in the order you r
 
 **Holding a lead** — Accelerate on exits and keep clear of the rail. To catch a car, tuck into its wake to build charge, then change lanes and spend it. A manual burst takes 17% charge to start. A pad or jump gives extra speed while saving your tank. [See the race tests](race-pace.md).
 
-**Blue boost strips** — Cross the cyan arrows with Gas or Boost held and the brake released. Each strip adds 30 km/h instantly, even during Turbo, and brings slower cars up to at least 216 km/h. Look for the speed gain above the road. You also get 1.53 seconds of free boost if you arrive without an active burst. Extra speed above your car’s normal boost limit fades as you drive.
+**Blue boost strips** — Line up with the first cyan arrows and hold Gas or Boost. Keep your car centered and the brake released. The cyan meter under your speed shows the extra speed and free boost you’re earning. Cut across the strip or lift off and the meter stops building. Rejoining the same strip resumes your progress.
+
+The strips run from 18 to 44 metres. Each powered metre earns up to 1 km/h and 0.075 seconds of free boost. A 20-metre run at 180 km/h earns **+20 km/h and 1.5 seconds**. Stay on blue for at least 40 metres and half a second for **+40 km/h and 3 seconds**. You can earn speed with Turbo already active. A longer existing boost timer is preserved. Yellow ramps still launch you over hazards.
 
 **First lap on Costa Lido** — Move right for the first cyan boost strip. Take Bolt on the left, Shield in the middle or Mine on the right. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
 
