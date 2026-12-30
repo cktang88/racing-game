@@ -121,3 +121,20 @@ test('software and performance modes sample only when explicitly taking a photo'
     assert.deepEqual(await pending, { type: 'image/png' })
   }
 })
+
+test('idle signalling waits for all exposures, including a forced software export', async t => {
+  for (const software of [false, true]) {
+    const { plate, step } = setup(t, software)
+    assert.equal(plate.settled('auto'), software)
+    const result = plate.request()
+    for (let i = 0; i < 4; i++) {
+      assert.equal(plate.settled('auto'), false)
+      step()
+    }
+    assert.ok(plate.settled('auto'))
+    assert.deepEqual(await result, { type: 'image/png' })
+    plate.reset()
+    assert.equal(plate.settled('auto'), software)
+    assert.equal(plate.settled('speed'), true)
+  }
+})

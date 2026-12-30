@@ -107,3 +107,43 @@ test('home and solo share one finished preview when the track has not changed', 
   assert.equal(world.render(0.016), false)
   assert.deepEqual(world.loadingStatus('garage'), ['Opening garage', 4])
 })
+
+test('a settled still polls slowly and a drag, photograph or race wakes it on the very next frame', async () => {
+  const { world, sent, reply, answer } = session()
+  const draw = () => world.render(1 / 60, null, null, true)
+  const count = () => sent.filter(p => p.op === 'frame').length
+  const settle = () => reply(sent.at(-1), { settled: true })
+  assert.equal(draw(), false)
+  settle()
+  assert.equal(draw(), true)
+  for (let frame = 1; frame < 60; frame++) {
+    const before = count()
+    draw()
+    if (count() > before) settle()
+  }
+  assert.ok(count() >= 4 && count() <= 5)
+  const still = count()
+  world.rotate(0.2)
+  draw()
+  assert.equal(count(), still + 1)
+  const old = sent.at(-1)
+  world.zoom(1.04)
+  reply(old, { settled: true })
+  draw()
+  assert.equal(count(), still + 2)
+  settle()
+  const photo = world.photograph()
+  const { key } = sent.at(-1)
+  draw()
+  assert.equal(count(), still + 3)
+  answer({ op: 'photo', key, value: 'photo' })
+  assert.equal(await photo, 'photo')
+  settle()
+  const race = { time: 1, cars: [{ id: 'me', s: 0 }], track: 'vale' }
+  world.setup(race, 'me', false)
+  for (let i = 0; i < 10; i++) {
+    world.render(1 / 60, race, race.cars[0])
+    assert.equal(count(), still + 4 + i)
+    settle()
+  }
+})

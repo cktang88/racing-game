@@ -753,6 +753,12 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     get stale() {
       return invalid || lastMap !== stage.revision
     },
+    get settled() {
+      return (
+        !driving && !selection && !pendingDraw && !invalid && lastMap === stage.revision &&
+        (lastEdit || progress === 1) && photograph.settled(quality)
+      )
+    },
     event(event, car) {
       weapons?.event(event, car)
     },

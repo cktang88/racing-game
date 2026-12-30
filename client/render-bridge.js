@@ -20,13 +20,20 @@ export function renderBridge(
     mode,
     selected,
     status = null,
+    rest = 0,
+    changed = false,
     elapsed = 0,
     interval = 0,
     key = 0,
     prepared = false,
     stopped = false
   const photos = new Map()
+  function wake() {
+    rest = 0
+    changed = true
+  }
   function invalidate() {
+    wake()
     sequence++
     fresh = presented = false
     status = null
@@ -54,19 +61,27 @@ export function renderBridge(
     if (data.op !== 'frame') return
     busy = false
     if (data.sequence !== sequence) return
+    // A command can overtake a reply in the opposite direction. Don't
+    // let the old camera tell the page to sleep after the next drag.
+    if (data.settled && !changed && mode !== 'race') rest = 0.25
     if (data.labels) display.place(data.labels)
     if (data.drawn === true) fresh = presented = true
     stale = data.stale
     if (data.status) status = data.status
   }
   display.onResize(size => {
+    wake()
     stale = true
     worker.postMessage({ op: 'resize', size })
   })
-  const call = (name, args = []) => worker.postMessage({ op: 'call', name, args })
+  function call(name, args = []) {
+    wake()
+    worker.postMessage({ op: 'call', name, args })
+  }
   const picture = op =>
     new Promise(resolve => {
       if (stopped) return resolve(null)
+      wake()
       photos.set(++key, resolve)
       worker.postMessage({ op, key })
     })
@@ -109,7 +124,10 @@ export function renderBridge(
       }
       elapsed = Math.min(0.1, elapsed + dt)
       interval = Math.min(0.1, interval + frameTime)
-      if (!busy && !stopped) {
+      // Keep checking for late texture or reflection changes at 4 Hz
+      // while a finished still is on screen. Input wakes the next frame.
+      if (rest > 0) rest = Math.max(0, rest - dt)
+      if (!busy && !stopped && !rest) {
         const ages = race && me ? encounters(trackFor(race.track), me, sceneTime(race, 0, 0)) : null
         const args = [elapsed, race, me, editing, interval]
         worker.postMessage({
@@ -124,6 +142,7 @@ export function renderBridge(
         })
         elapsed = interval = 0
         busy = true
+        changed = false
       }
       if (grid || !presented) return false
       if (fresh) {

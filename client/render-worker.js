@@ -51,6 +51,7 @@ function render(packet) {
       drawn,
       labels,
       stale: world.stale,
+      settled: mode !== 'race' && world.settled,
       status: drawn === false ? world.loadingStatus(mode) : null
     })
   }

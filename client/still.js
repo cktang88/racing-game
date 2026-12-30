@@ -148,5 +148,10 @@ export function stillPlate(renderer, software, create = accumulate) {
     if (++position === total) exportShot(scene)
     return true
   }
-  return { reset, step, request }
+  // Wait through the quiet interval and the final exposure before the
+  // page reduces its polling rate. A requested photograph always wins.
+  function settled(quality) {
+    return !done && (software || quality === 'speed' || (total > 0 && position === total))
+  }
+  return { reset, step, request, settled }
 }
