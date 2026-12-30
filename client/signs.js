@@ -6,6 +6,8 @@ import { sightlines } from './sightlines.js'
 import { railProfile } from './barriers.js'
 import { splitStreets } from './districts.js'
 import { texture } from './textures.js'
+import { roadSetting } from './road-setting.js'
+import { shortcutSign } from './shortcut-sign.js'
 import { medianProfile } from './median.js'
 import { attenuators } from './attenuators.js'
 import { gantrySteps, sailSteps, chevronSteps, raceColours } from './festival.js'
@@ -115,6 +117,12 @@ export function* signSteps(scene, track, timber) {
   for (const cut of track.cuts) {
     yield
     const { side, start, end, name, length } = cut
+    const at = start - 41
+    const setting = roadSetting(track, at)
+    if (setting) {
+      cull.push(shortcutSign(scene, track, cut, at, setting, mark, prop))
+      continue
+    }
     const sign = flat(
       texture(1024, 320, (c, w, h) => {
         c.fillStyle = '#172738'
@@ -140,7 +148,6 @@ export function* signSteps(scene, track, timber) {
         c.stroke()
       })
     )
-    const at = start - 41
     mark(prop(sign, at, 6.6 * side, 6.9, 7.1, 2.2, 0.14))
     prop(navy, at + 0.22, 6.6 * side, 6.9, 7.29, 2.4, 0.24)
     legs(navy, at + 0.18, 9.63 * side, 7.55, 0.32)
