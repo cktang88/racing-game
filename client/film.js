@@ -3,6 +3,7 @@ import {
   BufferAttribute,
   DepthTexture,
   HalfFloatType,
+  Matrix4,
   Mesh,
   OrthographicCamera,
   Scene,
@@ -12,6 +13,31 @@ import {
   Vector2,
   WebGLRenderTarget
 } from 'three'
+
+// An overloaded race can drop the shadow pass while the car is moving.
+// Changing the light layout here would synchronously relink the road,
+// car and scenery shaders. Keep their already-warm layout for this draw.
+// Every vertex projects outside the shadow square so both PCF filters
+// return full visibility before sampling the previous map.
+const outside = new Matrix4().makeScale(0, 0, 0).setPosition(2, 2, 2)
+function drawWithoutSunMap(renderer, scene, view, sun) {
+  const map = renderer.shadowMap
+  const { enabled, autoUpdate, needsUpdate } = map
+  const casting = sun.castShadow
+  const projection = sun.shadow.matrix
+  try {
+    sun.castShadow = map.enabled = true
+    map.autoUpdate = map.needsUpdate = false
+    sun.shadow.matrix = outside
+    renderer.render(scene, view)
+  } finally {
+    sun.shadow.matrix = projection
+    sun.castShadow = casting
+    map.enabled = enabled
+    map.autoUpdate = autoUpdate
+    map.needsUpdate = needsUpdate
+  }
+}
 
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
@@ -333,6 +359,7 @@ export function createFilm(renderer, software) {
     fast = makePass(composite, { LIGHTWEIGHT: 1, RACE_FAST: 1 }),
     incident = light ? makePass(lighting) : null
   const size = new Vector2()
+  let fallbackReady = false
   // Three selects programs synchronously before waiting for the driver.
   // Use the grid's HDR target and shadows, even if a preview is still up.
   render.compile = async (scene, view, sun, shadows) => {
@@ -350,7 +377,7 @@ export function createFilm(renderer, software) {
     }
   }
   return render
-  function render(scene, view, lens, scale, output = null, racing = false) {
+  function render(scene, view, lens, scale, output = null, racing = false, warmSun = null) {
     info.reset()
     renderer.getDrawingBufferSize(size)
     // Multisampled floating-point colour and depth both need a resolve
@@ -365,7 +392,16 @@ export function createFilm(renderer, software) {
     target.setSize(Math.max(1, size.x), Math.max(1, size.y))
     if (wide) light.setSize(Math.max(1, Math.ceil(size.x / 2)), Math.max(1, Math.ceil(size.y / 2)))
     renderer.setRenderTarget(target)
-    renderer.render(scene, view)
+    // The projected car shadows and fast composite first appear on a
+    // downgrade. Prepare each program once with its actual render target.
+    const prepare = !fallbackReady && warmSun && renderer.shadowMap.enabled
+    if (prepare) {
+      const outline = scene.getObjectByName('Road sun silhouettes')
+      if (outline) renderer.compile(outline, view, scene)
+    }
+    if (warmSun && !renderer.shadowMap.enabled && warmSun.shadow.map)
+      drawWithoutSunMap(renderer, scene, view, warmSun)
+    else renderer.render(scene, view)
     uniforms.pixel.value.set(1 / target.width, 1 / target.height)
     uniforms.frustum.value = lens.projection
     for (const key of [
@@ -391,6 +427,10 @@ export function createFilm(renderer, software) {
       uniforms.illumination.value = light.texture
     }
     renderer.setRenderTarget(output)
+    if (prepare) {
+      renderer.compile(fast, camera)
+      fallbackReady = true
+    }
     renderer.render(wide ? high : racing ? fast : low, camera)
   }
 }

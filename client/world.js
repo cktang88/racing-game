@@ -308,11 +308,13 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     scene.add(showcase)
   }
   let uploads, compiling
+  let warmSun = null
   let renderTick = 0
   let assembling,
     details = 0,
     detailDeadline
   function setup(race, id, wait = false) {
+    warmSun = null
     renderTick = 0
     select(race.track)
     if (!incremental) loadCourse()
@@ -563,7 +565,13 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
         invalid = true
         return false
       }
-    } else film(scene, camera, optics, scale, output, driving && quality !== 'ultra')
+    } else {
+      // Only reuse shadow programs seen in this Adaptive race. In particular
+      // never borrow the menu's sun map on a low-spec grid.
+      if (!driving || quality !== 'auto') warmSun = null
+      else if (renderer.shadowMap.enabled) warmSun = sun
+      film(scene, camera, optics, scale, output, driving && quality !== 'ultra', warmSun)
+    }
   }
   function render(dt, race, me, editing = false, frameTime = dt) {
     if (!editing) {
