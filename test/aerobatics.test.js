@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Matrix4, PerspectiveCamera, Vector3 } from 'three'
+import { Group, Matrix4, PerspectiveCamera, Texture, TextureLoader, Vector3 } from 'three'
 import { TRACKS } from '../shared/track.js'
 import { aerobatics } from '../client/aerobatics.js'
 import { cues } from '../client/course-cues.js'
+import { addSpire } from '../client/spire.js'
 
 const track = TRACKS.spire
 const [kind, , site, side] = cues.spire.find(([id]) => id === 'flypast')
@@ -18,33 +19,48 @@ function show(software) {
   return { camera, draw, group, planes, props, smoke }
 }
 
-test('the three Spire aircraft and wing tips clear the approach and departure cables', () => {
-  const { planes, props, draw } = show(false)
-  const pose = new Matrix4(), point = new Vector3()
+test('the three Spire aircraft and wing tips clear the approach and departure cables', t => {
+  t.mock.method(TextureLoader.prototype, 'load', () => new Texture())
+  const scene = new Group()
+  addSpire(scene, track, true)
+  const bridge = scene.getObjectByName('Spire · high crossing')
+  // Use each rendered member's own axes. Remove the instance scale from
+  // the inverse transform so distances to the angled stays are in metres.
+  const members = Array.from({ length: bridge.count }, (_, i) => {
+    const world = new Matrix4()
+    bridge.getMatrixAt(i, world)
+    const size = new Vector3().setFromMatrixScale(world)
+    const scale = new Matrix4().makeScale(size.x, size.y, size.z)
+    const box = bridge.geometry.boundingBox.clone().applyMatrix4(scale)
+    return { box, local: world.invert().premultiply(scale) }
+  })
+  const { planes, props, draw, group } = show(false)
+  const pose = new Matrix4(), local = new Matrix4(), point = new Vector3()
   const surface = planes.geometry.attributes.position
-  const centre = track.sample(site)
-  const passes = new Set()
-  for (let i = 0; i <= 80; i++) {
-    draw(i / 20)
+  planes.geometry.computeBoundingSphere()
+  const sphere = planes.geometry.boundingSphere
+  const clearance = [Infinity, Infinity, Infinity]
+  for (let i = 0; i <= 240; i++) {
+    draw(i / 60)
+    group.updateMatrixWorld()
     assert.equal(planes.count, 3)
     assert.equal(planes.count, props.count)
     for (let j = 0; j < 3; j++) {
       planes.getMatrixAt(j, pose)
-      if (Math.abs(pose.elements[12]) > 18) continue
-      passes.add(j)
-      for (let k = 0; k < surface.count; k++) {
-        point.fromBufferAttribute(surface, k).applyMatrix4(pose)
-        if (Math.abs(point.x) > 12) continue
-        // The last stays run 88 m from each tower. Allow for the deck
-        // grade and the bending centreline on either side of the gap.
-        const s = site - point.z
-        const rise = Math.max(0, 2088 - s, s - 2110) * 57.4 / 88
-        const gap = point.y + centre.y - track.sample(s).y - rise
-        assert.ok(gap > 4, 'clearance ' + gap + ' m at ' + s)
+      pose.premultiply(planes.matrixWorld)
+      for (const member of members) {
+        local.multiplyMatrices(member.local, pose)
+        point.copy(sphere.center).applyMatrix4(local)
+        if (member.box.distanceToPoint(point) > sphere.radius + clearance[j]) continue
+        for (let k = 0; k < surface.count; k++) {
+          point.fromBufferAttribute(surface, k).applyMatrix4(local)
+          clearance[j] = Math.min(clearance[j], member.box.distanceToPoint(point))
+        }
       }
     }
   }
-  assert.equal(passes.size, 3)
+  for (const [i, gap] of clearance.entries())
+    assert.ok(Number.isFinite(gap) && gap > 4, 'plane ' + i + ' clearance ' + gap + ' m')
 })
 
 test('airshow smoke follows race time, uses the compact mesh on software and clears on cuts', () => {

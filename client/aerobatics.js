@@ -86,12 +86,12 @@ function monoplane() {
   return g
 }
 
-// Time offsets keep the wingmen clear of the lead. They cross the deck
-// between the last cable stays, then fan out in the climb over the sea.
+// Keep the wingmen close to the opening between the stays and low
+// enough to see the last pass from a boosted chase camera.
 const formation = [
   [0, 5, 10.6, 0xe1281e],
-  [0.36, -7, 14.6, 0xfff8eb],
-  [0.68, -18, 19.8, 0x1573ec]
+  [0.36, 0, 12.6, 0xfff8eb],
+  [0.58, -4, 15, 0x1573ec]
 ]
 const crossing = 1.55
 function path(p, n, t) {
