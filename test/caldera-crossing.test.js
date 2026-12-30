@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { Batch } from '../client/caldera-batch.js'
-import { trusses } from '../client/caldera-mine.js'
+import { adit, trusses } from '../client/caldera-mine.js'
 import { TRACKS } from '../shared/track.js'
 import { archStations, rimCrossing, rimSpan } from '../client/caldera-crossing.js'
 
@@ -100,4 +100,29 @@ test('Eagle Ridge has a girder under each shoulder all the way from fork to merg
       assert.ok(ray.intersectObject(mesh).length, 'no support on side ' + side + ' of ' + s)
     }
   }
+})
+
+test('the Red Vein tunnel has caged work lamps overhead and no lights along either rail', () => {
+  const batches = new Map()
+  const batch = key => {
+    if (!batches.has(key)) batches.set(key, new Batch())
+    return batches.get(key)
+  }
+  // Keep y relative to the deck while the horizontal path follows the spur.
+  const frame = ({ x, z, heading }) => (u, h, d = 0) => [
+    x + Math.cos(heading) * u + Math.sin(heading) * d,
+    h,
+    z + Math.sin(heading) * u - Math.cos(heading) * d
+  ]
+  const work = adit({ track, batch, frame })
+  while (!work.next().done) {}
+  const lamps = batch('bulbs')
+  let lampVertices = 0
+  assert.ok(lamps.count > 0)
+  for (let i = 0; i < lamps.count; i++) {
+    const y = lamps.positions[3 * i + 1]
+    assert.ok(y > 4.4, 'low luminous paint at ' + y)
+    if (y < 5.2) lampVertices++
+  }
+  assert.ok(lampVertices > 100, 'keep both rows of work lights')
 })

@@ -8,7 +8,7 @@ const oxide = 0xbe492f,
   iron = 0x662c26,
   ash = 0x312c35,
   zinc = 0x9cabb0,
-  yellow = 0xffb831,
+  collar = 0x83513c,
   steel = 0x5b6870
 
 // Measure the chord once. Every member, including the hangers at
@@ -96,11 +96,13 @@ export function rimCrossing({ batch, track, ground }, beam, plate) {
         block(arch, foot, -1.45, 3.9, 3.7, 0x847363)
         block(web, -2.11, -1.07, 4.62, 4.08, 0x655552)
         block(web, -1.12, 1.53, 2.69, 2.76, ash)
-        block(web, 1.34, 1.66, 2.84, 2.9, yellow)
+        block(web, 1.34, 1.66, 2.84, 2.9, iron)
       } else {
         beam(web, here(x, 0.41), rib(side, -0.63), 0.13, 0.13, zinc)
-        beam(web, here(x, 0.22), here(x, 2.24), 0.39, 0.4, rust)
-        for (const h of [0.59, 2.08]) beam(web, here(x, h - 0.087), here(x, h + 0.087), 0.47, 0.47, yellow)
+        // Cast shoes at the foot of the hangers, set into the edge beam.
+        beam(web, here(x, 0.22), here(x, 1.46), 0.37, 0.4, iron)
+        beam(web, here(x, 0.46), here(x, 0.67), 0.62, 0.62, ash)
+        beam(web, here(x, 1.37), here(x, 1.56), 0.44, 0.46, collar)
         if (i % 2) {
           beam(web, rib(side, -1.56), rib(side, -0.87), 0.54, 0.47, ash)
           beam(web, rib(side, -1.43), rib(side, -1.26), 0.59, 0.52, zinc)
@@ -148,7 +150,7 @@ export function rimCrossing({ batch, track, ground }, beam, plate) {
   for (const side of ribs) {
     const { here } = joints[1]
     const x = rimSpan.halfWidth * side
-    beam(web, here(x, 2), here(x, 3.72), 0.35, 0.33, rust)
+    beam(web, here(x, 1.5), here(x, 3.72), 0.35, 0.33, rust)
     beam(web, here(x - 1.37, 3.2), here(x + 1.37, 3.2), 0.29, 0.94, ash)
     plate(plates, here, 6, x, 3.2, -0.17, 2.56, 0.68)
     beam(lamps, here(x - 0.67, 3.74), here(x + 0.67, 3.74), 0.14, 0.098, 0xffb039)

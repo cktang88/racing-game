@@ -167,7 +167,7 @@ export function trusses({ track, frame, spans, batch, ground }) {
 
 // The mine follows the tighter, lower line. Separate rows are used for the
 // excavation and the daylight face so the roof and portals close the shell.
-function* adit({ track, frame, batch }) {
+export function* adit({ track, frame, batch }) {
   const start = 308,
     end = 392
   const cut = track.cuts[0]
@@ -367,11 +367,12 @@ function* adit({ track, frame, batch }) {
         ]) {
           beam(m, place(side * 4.7, y), after(side * 4.7, y), r, r, color)
         }
-        beam(m, place(side * 4.54, 1.11), after(side * 4.54, 1.11), 0.17, 0.27, ash)
-        beam(lamps, place(side * 4.43, 1.12), after(side * 4.43, 1.12), 0.07, 0.084, 0xffa628)
+        // The caged work lights above each bay illuminate the mine.
+        // Overlap the timber joints below the water pipes at each frame.
+        beam(timber, place(side * 4.64, 1.11), after(side * 4.64, 1.11), 0.25, 0.32, 0x966336)
+        if (portal || s % 8 === 4)
+          beam(timber, place(side * 4.62, 1.12, -0.18), place(side * 4.62, 1.12, 0.18), 0.29, 0.39, 0x593a27)
         sideBeam(4.62, 1.82, 4.62, 2.61, 0.12, ash)
-        if (!portal)
-          beam(lamps, place(side * 4.59, 2.41, -0.54), place(side * 4.59, 2.41, 0.54), 0.055, 0.06, 0x75e5d7)
         for (const y of [1.95, 2.51]) sideBeam(4.67, y, 5.91, y, 0.14, 0x42353a)
         beam(m, place(side * 3.15, 11.1), after(side * 3.15, 11.1), 0.25, 0.3, ash)
         const sag = s % 8 === 4 ? 0 : 0.38
