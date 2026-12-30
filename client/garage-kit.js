@@ -160,7 +160,7 @@ export function typography(kit) {
     },
     1.62
   )
-  const logo = kit.loader.load('/turbolido.svg', tex => {
+  const logo = kit.loader.load('/garage/lettering.png', tex => {
     const canvas = billboard.map.image
     const c = canvas.getContext('2d')
     c.shadowColor = '#d74b2c'

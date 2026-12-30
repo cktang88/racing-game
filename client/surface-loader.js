@@ -6,6 +6,7 @@ import { inWorker, readImage } from './paint-source.js'
 export function imageLoader(manager = DefaultLoadingManager) {
   if (!inWorker) return new ImageLoader(manager)
   return {
+    manager,
     load(path, ready, _progress, failed) {
       const url = manager.resolveURL(path)
       manager.itemStart(url)
@@ -19,10 +20,11 @@ export function imageLoader(manager = DefaultLoadingManager) {
   }
 }
 
-export function surfaceLoader(manager) {
+export function surfaceLoader(manager = DefaultLoadingManager) {
   if (!inWorker) return new TextureLoader(manager)
   const images = imageLoader(manager)
   return {
+    manager,
     load(path, ready, progress, failed) {
       const map = new Texture()
       images.load(
