@@ -78,7 +78,9 @@ try {
     }
     const roster = Array.from({ length: 8 }, (_, id) => ({ ...driver, id: String(id) }))
     const records = Object.fromEntries(Object.keys(TRACKS).map(k => [k, { races: 0 }]))
-    records.nami.best = 235.923
+    Object.assign(records.nami, {
+      races: 7, sprintBest: 61.592, best: 235.923, lap: 54.102, passes: 9, podiums: 2, wins: 1
+    })
     const room = { track: 'caldera', code: 'ABCD2', players: roster }
     ui.tools(driver, false, false)
     const modal = document.getElementById('modal')
@@ -134,6 +136,20 @@ try {
           '0',
           records,
           { difficulty: 'tour' },
+          true
+        ),
+      'results-sprint': () =>
+        ui.results(
+          results.map((car, i) => ({
+            ...car,
+            oneLap: true,
+            finish: 61.592 + i * 0.3,
+            stats: { ...car.stats, laps: [61.592 + i * 0.3] }
+          })),
+          '0',
+          '0',
+          records,
+          { difficulty: 'legend' },
           true
         ),
       'results-series': () => ui.results(results, '0', '0', records, series, true),
@@ -205,6 +221,16 @@ try {
         if (box.left < -2 || box.right > innerWidth + 2)
           issues.push('button ' + (b.dataset.act ?? b.className) + ' extends off screen')
       }
+      if (name === 'solo' || name === 'solo-new') {
+        const choices = owner.querySelectorAll('.race-lengths button')
+        if (choices.length !== 2) issues.push('missing race length')
+        for (const choice of choices) {
+          const box = choice.getBoundingClientRect()
+          const label = choice.querySelector('span')
+          if (box.top < 0 || box.bottom > innerHeight || label.scrollWidth > label.clientWidth + 1)
+            issues.push('clipped ' + choice.dataset.act + ' choice')
+        }
+      }
       // Every choice must have a route from the initial focus using just
       // four directions. Do not rely on Tab or shoulder buttons as a fallback.
       if (
@@ -217,6 +243,7 @@ try {
           'lobby-guest',
           'results-guest',
           'results-series',
+          'results-sprint',
           'rivals',
           'restore',
           'pause',
@@ -347,7 +374,7 @@ try {
         if (stats.right > innerWidth + 1 || box('.finish-action').bottom > innerHeight + 1)
           issues.push('finish details outside viewport')
         if (
-          owner.querySelectorAll('.lap-times div').length !== lapsFor('nami') + 1 ||
+          owner.querySelectorAll('.lap-times div').length !== lapsFor('nami', { oneLap: name === 'results-sprint' }) + 1 ||
           owner.querySelectorAll('.lap-times .quickest').length !== 1 ||
           owner.querySelectorAll('.race-stats div').length !== 6 ||
           owner.querySelectorAll('li').length !== 8
@@ -358,6 +385,13 @@ try {
           const time = cell.querySelector('strong')
           if (time.scrollWidth > cell.clientWidth + 1)
             issues.push('split overflows ' + cell.textContent.trim())
+        }
+        if (name === 'results-sprint') {
+          if (
+            !owner.querySelector('.lap-times').textContent.includes('1:01.59') ||
+            !owner.querySelector('[data-act="restart"]')?.textContent.includes('Sprint again')
+          )
+            issues.push('sprint result missing sprint PB or rematch')
         }
         if (name === 'results-clear') {
           const title = owner.querySelector('.finish-banner h2')

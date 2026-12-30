@@ -733,7 +733,7 @@ function advanceSolo() {
   // A timer may reach the flag before the next paint or a pause click.
   if ((running && me.finish) || solo.complete) saveFinish()
 }
-function startSolo(cup = null, training = false) {
+function startSolo(cup = null, { training = false, oneLap = false } = {}) {
   clearInterval(localTimer)
   localTimer = null
   records = logbook.read()
@@ -741,7 +741,7 @@ function startSolo(cup = null, training = false) {
   if (training) clearInputs()
   solo = training
     ? trainingRace(entryData)
-    : soloRace(entryData, season.level, cup, (sample, force) => film.record(sample, force), records)
+    : soloRace(entryData, season.level, cup, (sample, force) => film.record(sample, force), records, oneLap)
   id = SOLO_ID
   room = null
   host = null
@@ -1037,19 +1037,20 @@ document.addEventListener('click', async e => {
       }
       break
     case 'training':
-      if (page === 'home' || page === 'solo') startSolo(null, true)
+      if (page === 'home' || page === 'solo') startSolo(null, { training: true })
       break
     case 'training-again':
-      if (solo?.training) startSolo(null, true)
+      if (solo?.training) startSolo(null, { training: true })
       break
     case 'training-exit':
       if (solo?.training) leave('solo')
       break
     case 'sprint':
-      startSolo()
+    case 'one-lap':
+      startSolo(null, { oneLap: action === 'one-lap' })
       break
     case 'restart':
-      if (solo) startSolo(solo.cup)
+      if (solo) startSolo(solo.cup, { oneLap: solo.race.oneLap })
       break
     case 'series':
       season.refresh()

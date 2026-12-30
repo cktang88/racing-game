@@ -105,6 +105,44 @@
   display: grid;
   gap: 0.58em;
 }
+.race-lengths {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+  gap: 0.48em;
+  margin: 0 1%;
+  container-type: inline-size;
+}
+.solo-setup .race-lengths .action {
+  width: 100%;
+  margin: 0;
+  padding: 0.28em 0.55em;
+  gap: 0.46em;
+  font-size: min(1.6em, 5.7cqi);
+  white-space: nowrap;
+}
+.solo-setup .race-lengths small {
+  display: block;
+  color: #fff;
+  font: 700 max(10px, 0.51em) / 1.2 Barlow;
+  margin-top: 0.22em;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+.solo-setup .race-lengths [data-act='one-lap'] {
+  border-color: var(--foam);
+  background: linear-gradient(110deg, #10516c, #102b47);
+}
+.solo-setup [data-act='one-lap'] small {
+  color: var(--foam);
+}
+.solo-setup .race-lengths .action:is(:hover, :focus-visible, [data-gamepad-focus]) small {
+  color: #293954;
+}
+@container (max-width: 300px) {
+  .race-lengths .action svg:last-child {
+    display: none;
+  }
+}
 .resume-series {
   background: linear-gradient(96deg, #12314a, #0c1c31d4);
   color: var(--foam);

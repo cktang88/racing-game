@@ -195,7 +195,7 @@ export function lobby(room, id, selected = id) {
   )
   present(`<section class="panel paddock race-room">
     <header>${back}<h2>${room.rematch ? 'Rematch lobby' : room.quick ? 'Quick race' : 'Race room'}</h2></header>
-    ${circuitBar(room.track, host && !room.quick, room.rematch)}
+    ${circuitBar(room.track, { editable: host && !room.quick, rematch: room.rematch })}
     ${room.quick ? '<h3>Starting in <span id="wait"></span> s</h3>' : `<div class="invite-row">${btn('copy', 'Code <b>' + room.code + '</b><span>Copy link</span>' + icon('copy'), 'roomcode')}${toggle}</div>`}
     <div class="entrants">
       <p>${count} / 8 · ${status}${btn('garage', icon('garage') + 'Edit car', 'edit-car')}</p>
@@ -229,7 +229,7 @@ export function results(cars, id, host, records, session, replay = false) {
   const next = session
     ? session.cup
       ? primary('standings', 'Series standings', 'cup')
-      : primary('restart', 'Race again')
+      : primary('restart', me.oneLap ? 'Sprint again' : 'Race again')
     : host === id
       ? primary('again', 'Rematch lobby')
       : '<p>Waiting for <b></b> to open the lobby</p>'
@@ -294,8 +294,8 @@ export function modal(key, driver, room, records, setup, muted, session) {
         session.training
           ? `<h2>Tutorial paused</h2><p>Costa Lido · Practice only</p>
         ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('training-again', 'Restart tutorial', 'action')}${btn('training-exit', 'Leave tutorial', 'action')}`
-          : `<h2>Race paused</h2><p>${trackFor(session.race.track).name}${session.cup ? ' · Round ' + (session.cup.rounds.length + 1) + ' / ' + session.cup.order.length : ''}</p>
-        ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('help', 'How to race', 'action')}${btn('restart', 'Restart race', 'action')}${btn('leave', 'Leave race', 'action')}`,
+          : `<h2>${session.race.oneLap ? 'Sprint' : 'Race'} paused</h2><p>${trackFor(session.race.track).name}${session.cup ? ' · Round ' + (session.cup.rounds.length + 1) + ' / ' + session.cup.order.length : ''}</p>
+        ${primary('close', 'Resume')}${btn('settings', 'Settings', 'action')}${btn('help', 'How to race', 'action')}${btn('restart', session.race.oneLap ? 'Restart sprint' : 'Restart race', 'action')}${btn('leave', 'Leave race', 'action')}`,
       keyboard: keyboardPanel,
       settings: () =>
         preferencesPanel(setup, muted, document.body.dataset.renderer, document.body.dataset.adapter),

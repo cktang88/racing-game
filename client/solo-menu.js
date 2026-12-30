@@ -2,6 +2,7 @@ import { asset } from './assets.js'
 import { LEVELS, RIVALS } from '../shared/rivals.js'
 import { championshipOrder, POINTS } from './solo.js'
 import { trackFor } from '../shared/track.js'
+import { lapsFor } from '../shared/tuning.js'
 import { POWERS } from '../shared/powers.js'
 import { circuitBar } from './circuit-picker.js'
 import { icon } from './icons.js'
@@ -11,11 +12,12 @@ const action = (key, label, symbol, primary = false) =>
   `<button class="action${primary ? ' hot' : ''}" data-act="${key}">${icon(symbol)}<span>${label}</span>${icon('go')}</button>`
 
 export function soloMenu(track, level, saved, honours) {
+  const course = trackFor(track)
   const next = saved && saved.order[saved.rounds.length]
   const wins = honours[level]
   return `<section class="panel paddock solo-setup">
     <header><button data-act="home" class="back">${icon('back')} Back</button><h2>Single player</h2></header>
-    ${circuitBar(track)}
+    ${circuitBar(track, { perLap: true })}
     <div class="solo-guides">
     <button class="meet-rivals drive-school" data-act="training">
       <span><small>Slow motion</small>Drift tutorial</span>${icon('flow')}
@@ -40,7 +42,10 @@ export function soloMenu(track, level, saved, honours) {
       <p class="season-line" aria-live="polite">${LEVELS[level].description}</p>
     </div>
     <div class="events">
-    ${action('sprint', 'Single race', 'race', true)}
+    <div class="race-lengths">
+      <button class="action hot" data-act="sprint">${icon('race')}<span>Full race<small>${lapsFor(course)} laps · 3–6 min</small></span>${icon('go')}</button>
+      <button class="action" data-act="one-lap"><span>1 lap sprint<small>1–2 min</small></span>${icon('go')}</button>
+    </div>
     ${action('series', saved ? 'New world series' : 'World series', 'cup')}
     <p class="cup-note">Score the most points across six circuits.</p>
     ${

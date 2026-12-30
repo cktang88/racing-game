@@ -98,7 +98,7 @@ export function trophyRoom(records) {
       ${
         r.races
           ? `<div class="numbers">${tally('Wins', r.wins)}${tally('Podiums', r.podiums)}${tally('Races', r.races)}${tally('Passes', r.passes)}</div>
-      <div class="numbers times">${tally('Best race', r.best ? raceTime(r.best) : '—')}${tally('Best lap', r.lap ? raceTime(r.lap) : '—')}${r.sprintBest ? tally('1 lap', raceTime(r.sprintBest)) : ''}</div>`
+      <div class="numbers times">${tally('Best race', r.best ? raceTime(r.best) : '—')}${tally('Best lap', r.lap ? raceTime(r.lap) : '—')}${r.sprintBest ? tally('Best sprint', raceTime(r.sprintBest)) : ''}</div>`
           : `<span>${t.style} · ${(t.length / 1000).toFixed(2)} km</span>`
       }
     </article>`

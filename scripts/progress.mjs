@@ -19,7 +19,7 @@ const server = await raceTestServer(`
       // Count the lights down, then race from the last sector.
       while (solo.ticks < 0) solo.advance(.25,{})
       race.time = seconds
-      const laps = lapsFor(race.track)
+      const laps = lapsFor(race.track, race)
       const line = laps * trackFor(race.track).length
       for (const [j,c] of race.cars.entries()) {
         Object.assign(c,{s:line - .3 - 37*j, x: j%2 ? 2 : -2, v:54})
@@ -36,7 +36,7 @@ const server = await raceTestServer(`
         document.querySelector('#tools [data-act="exit"]').click()
       }
       if(action==='pagehide')window.dispatchEvent(new Event('pagehide'))
-      return {finish:me.finish, complete:solo.complete, track:race.track}
+      return {finish:me.finish, complete:solo.complete, track:race.track, oneLap:race.oneLap}
     }
   }`)
 await server.listen()
@@ -71,9 +71,10 @@ async function drive(p, action, seconds = 234) {
   if (action === 'flag') {
     assert.equal(state.complete, false)
     await p.locator('.flag-time').waitFor()
+    const field = state.oneLap ? 'sprintBest' : 'best'
     assert.equal(
-      (await disk(p)).records[state.track].best,
-      Math.min(before?.[state.track]?.best ?? Infinity, state.finish)
+      (await disk(p)).records[state.track][field],
+      Math.min(before?.[state.track]?.[field] ?? Infinity, state.finish)
     )
     await p.keyboard.press('Escape')
   }
@@ -89,6 +90,36 @@ try {
     executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
     args: ['--disable-gpu']
   })
+  const quick = await browser.newContext()
+  const speed = await open(quick)
+  const lapCount = speed.locator('[data-part=lapCount]')
+  await act(speed, 'solo')
+  await start(speed, 'one-lap')
+  assert.equal(await lapCount.textContent(), '/1')
+  await speed.keyboard.press('Escape')
+  await start(speed, 'restart')
+  assert.equal(await speed.evaluate(() => run.session.race.oneLap), true)
+  const sprint = await drive(speed, 'flag', 61)
+  const first = (await disk(speed)).records.lido
+  assert.equal(first.sprintBest, sprint.finish)
+  assert.equal(first.best, null)
+  assert.equal(first.lap, null)
+  assert.match(await speed.locator('.results').textContent(), /Sprint again/)
+  await start(speed, 'restart')
+  await drive(speed, 'beforePaint', 63)
+  assert.doesNotMatch(await speed.locator('.results').textContent(), /New PB|New personal best/)
+  await act(speed, 'home')
+  await act(speed, 'solo')
+  await start(speed, 'sprint')
+  assert.equal(await lapCount.textContent(), '/4')
+  const full = await drive(speed, 'flag', 230)
+  const both = (await disk(speed)).records.lido
+  assert.equal(both.best, full.finish)
+  assert.equal(both.sprintBest, sprint.finish)
+  assert.equal(both.races, 3)
+  await quick.close()
+  console.log('Kept sprint length through pause and rematch, then recorded a separate four-lap finish.')
+
   const context = await browser.newContext()
   const a = await open(context)
   const b = await open(context)

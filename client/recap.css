@@ -801,8 +801,13 @@ body:not([data-motion='reduced']) .finish-banner {
   border-left: 3px solid var(--color);
 }
 .history .numbers {
+  container-type: inline-size;
+  flex-wrap: wrap;
   margin-top: 0.52em;
   font-size: 0.87em;
+}
+.history .times:has(:nth-child(3)) strong {
+  font-size: min(1.6em, 7.4cqi);
 }
 .history span,
 .history p {
