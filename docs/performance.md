@@ -96,6 +96,24 @@ The control used `8505284`. The second checkout had the [buffer change](../clien
 PROFILE=device QUALITY=speed FRAMES=12 WARM=5 STATION=2548 node scripts/performance.mjs caldera
 ```
 
+## Time to the first countdown
+
+The rendering worker now continues building the course and cars in short tasks between screen refreshes. It can take up to four extra steps within 24 ms before reporting back. A change of circuit or window size interrupts this work. Texture uploads, shader compilation and the check that the grid has actually drawn still happen on the frame path. The renderer on the main page keeps the shorter slices it shares with input.
+
+We measured [16 starts](racing/worker-load-times.csv) on Chromium 156 with WebGL 2 and SwiftShader, eight cars, a 1024 × 614 viewport and three CPU cores. Each run opened a fresh browser context against a local production build, selected **Single player** and immediately started a race. Times start at the **Full race** click. The first column ends when the meter reaches the car preparation stage and the second when the countdown is released. Rows average two runs per version, reversing the order on the second pair.
+
+| Circuit | Start of car preparation (s) | First countdown (s) |
+| --- | ---: | ---: |
+| Bellfort Vale | 5.08 → 3.52 | 12.29 → 9.76 |
+| Via Imperia | 4.64 → 3.59 | 11.94 → 10.28 |
+| Spire Pass | 4.05 → 3.25 | 13.97 → 11.81 |
+| Costa Lido | 3.72 → 3.50 | 10.98 → 10.48 |
+| **Mean** | **4.37 → 3.47** | **12.29 → 10.58** |
+
+The average countdown arrived **1.71 seconds earlier**. The main page also scheduled a timer every 16 ms to check for stalls. Its average 95th-percentile delay increased from 3.8 to 4.9 ms. The worst single delay in the new build was 206 ms. On a busy computer even a separate worker can compete with the page for CPU time.
+
+The control was `6f8a6f1`. The comparison used only the worker change from `b9263e6`, merged as `bfccffc`. Both builds ran on the same host as a longer driving test on separate cores. Local assets, two samples per circuit and a software renderer limit what these results say about a first visit over a network.
+
 ## December 27 pass
 
 At a fixed initial pack before the first pickups, the cell culler reduced submitted triangles without splitting the road into more draws. The camera test checks 54 views on each course including both cuts, crests, and portrait orientations. The visual test uses a static 658 × 394 buffer and the software path. Further scenery changes can move these counts.
