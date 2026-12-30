@@ -53,6 +53,7 @@ window.completeHeat = () => {
 }
 window.heatState = () => JSON.stringify(race.cars)
 window.atRail = () => film.race.watchJoust && world.drawComplete()
+window.replayReady = () => !world.stale && world.drawComplete()
 `
         )
       }
@@ -230,6 +231,7 @@ try {
     [960, 600]
   ]) {
     await page.setViewportSize({ width, height })
+    await page.waitForFunction(() => window.replayReady())
     await photo('review-' + width)
     const issues = await page.evaluate(() => {
       const box = s => document.querySelector(s).getBoundingClientRect()

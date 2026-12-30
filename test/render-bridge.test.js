@@ -14,7 +14,15 @@ function session() {
       stopped = true
     }
   }
-  const display = { onResize() {}, showNames: true, grid() {}, place: data => placed.push(data) }
+  let resize
+  const display = {
+    onResize(listener) {
+      resize = listener
+    },
+    showNames: true,
+    grid() {},
+    place: data => placed.push(data)
+  }
   const world = renderBridge(
     worker,
     true,
@@ -25,7 +33,7 @@ function session() {
   const answer = data => worker.onmessage({ data })
   const reply = (packet, extra = {}) =>
     answer({ op: 'frame', sequence: packet.sequence, drawn: true, ...extra })
-  return { world, sent, answer, reply, failures, placed, stopped: () => stopped }
+  return { world, sent, answer, reply, failures, placed, resize, stopped: () => stopped }
 }
 
 test('one pending frame can never queue seconds of old input or acknowledge a superseded grid', () => {
@@ -175,4 +183,28 @@ test('a settled still polls slowly and a drag, photograph or race wakes it on th
     assert.equal(count(), still + 4 + i)
     settle()
   }
+})
+
+test('a late landscape frame cannot leave a paused replay stretched on a phone', () => {
+  const { world, sent, reply, placed, resize } = session()
+  const car = { id: 'me', s: 2912, v: 40 }
+  const race = { track: 'vale', time: 72, cars: [car], replay: true, watchJoust: true }
+  const draw = () => world.render(0, race, car)
+  draw()
+  reply(sent.at(-1), { stale: false })
+  assert.equal(draw(), true)
+  const landscape = sent.at(-1)
+  resize({ width: 390, height: 844 })
+  assert.equal(sent.at(-1).op, 'resize')
+  reply(landscape, { stale: false, labels: [{}] })
+  assert.equal(placed.length, 0)
+  assert.equal(world.stale, true)
+  assert.equal(world.drawComplete(), false)
+  assert.equal(draw(), false)
+  const portrait = sent.at(-1)
+  assert.equal(portrait.op, 'frame')
+  assert.equal(portrait.args[1].watchJoust, true)
+  reply(portrait, { stale: false })
+  assert.equal(world.drawComplete(), true)
+  assert.equal(world.stale, false)
 })

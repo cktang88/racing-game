@@ -72,8 +72,9 @@ export function renderBridge(
     if (data.status) status = data.status
   }
   display.onResize(size => {
-    wake()
-    stale = true
+    // The old reply must not clear the redraw request. Paused replays
+    // only submit a new pose while stale, including after a rotation.
+    invalidate()
     worker.postMessage({ op: 'resize', size })
   })
   function call(name, args = []) {
