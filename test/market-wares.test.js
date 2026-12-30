@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MID } from '../client/lido-batch.js'
-import { marketWares } from '../client/market-wares.js'
+import { marketWares, shopWindow } from '../client/market-wares.js'
 
 function measure(role, station, small) {
   let triangles = 0,
@@ -46,4 +46,36 @@ test('display goods fit narrow counters and share the short range timber trim ba
       if ([0, 4, 7].includes(i)) assert.ok(large.contact < 0.93)
     }
   }
+})
+
+test('recessed windows keep wares off the jambs and vary the shelf positions within one trim budget', () => {
+  const types = new Set()
+  for (let i = 0; i < 96; i++) {
+    const origin = i * 13
+    let tris = 0
+    const b = {
+      box() {
+        tris += 12
+      },
+      face(points) {
+        tris += points.length - 2
+      },
+      beam(p, q, r, t, c, n) {
+        tris += 2 * n
+      },
+      sheet(rows, c, kind, range) {
+        assert.equal(kind, 'trim')
+        assert.equal(range, MID)
+        tris += 2 * (rows.length - 1) * (rows[0].length - 1)
+        for (const row of rows)
+          for (const [x, y, z] of row) {
+            assert.ok(Math.abs(x - origin) < 1.133 && y > 0.928 && y < 2.52 && z > -1.54 && z < 0.27)
+          }
+      }
+    }
+    shopWindow(b, (u, v, d) => [u + origin, v, d], 0, 0, 0, 0, 1.133, 1.54)
+    assert.ok(tris < 280)
+    types.add(tris)
+  }
+  assert.ok(types.size >= 4)
 })

@@ -229,3 +229,68 @@ export function barrowLoad(b, f, small, orchard) {
     turn(b, f, 0.758, table, 0.065, 0.218, 0.58, jug, 0x508073, 8)
   }
 }
+
+// The deep arched bays at Monpazier have room for a pair of shelves
+// behind the sill. Some owners prop up the top shutter in the recess,
+// others use the depth for folded stock and a second row of crocks.
+export function shopWindow(b, wall, yaw, x, y, z, r, depth) {
+  const [px, , pz] = wall(x, y, z)
+  const rng = randomSource(1 + Math.abs(Math.floor(px * 617 + pz * 1949)))
+  const side = rng() < 0.5 ? 1 : -1
+  const f = (u, v, d) => wall(x + side * u, y + v, z + d)
+  const h = 0.929 + rng() * 0.206
+  const front = -0.22 + rng() * 0.254
+  const oak = 0xb88150
+  const stain = rng() < 0.52 ? 0x82472f : 0x716245
+  b.box(f(0, (h - 0.1) / 2, front - 0.271), 2 * r, h - 0.1, 0.48, stain, yaw, 'bark')
+  b.box(f(0, h - 0.056, front - 0.122), 2 * r + 0.091, 0.112, 0.711, oak, yaw)
+  for (const side of [-1, 1]) {
+    const u = side * (r - 0.118)
+    b.beam(f(u, h - 0.47, front - 0.028), f(u, h - 0.116, front + 0.178), 0.058, 0.048, oak, 4, 'trim', MID)
+  }
+
+  const clothier = rng() > 0.57
+  const deep = rng() < 0.55
+  const pile = (u, v, d, count) => {
+    const colour = Math.floor(rng() * 6)
+    for (let j = 0; j < count; j++)
+      cloth(
+        b,
+        f,
+        u + 0.08 * rng(),
+        v + j * 0.092,
+        d,
+        0.353 + 0.042 * rng(),
+        0.098,
+        linen[(colour + j) % 6],
+        0.18 * rng() - 0.09
+      )
+  }
+  const shelf = 1.61 + 0.23 * rng()
+  const d = front - 0.124
+  if (deep) {
+    b.box(f(0, shelf - 0.044, 0.293 - depth), 2 * r, 0.088, 0.576, oak, yaw, 'trim', MID)
+    if (clothier) pile(0.19 * r, shelf, 0.29 - depth, 2)
+    else turn(b, f, 0.42 * r, shelf, 0.26 - depth, 0.174, 0.395, jug, 0x9f6239, 5)
+  } else {
+    const near = 2.04 + 0.34 * rng()
+    const lid = u => [f(u, 2.772, -0.83), f(u, near, front + 0.209)]
+    b.face([...lid(-r), ...lid(r).reverse()], stain, 'trim', null, 0.49, 0.61, MID)
+    b.box(f(0, near, front + 0.209), 2 * r, 0.092, 0.105, oak, yaw, 'trim', MID)
+    for (const sign of [-1, 1]) {
+      const a = sign * (r - 0.084)
+      b.beam(f(a, 1.49, -0.315), f(a, near, front + 0.194), 0.052, 0.041, oak, 4, 'trim', MID)
+    }
+  }
+  if (clothier) {
+    pile(-0.492 * r, h, d, 3)
+    pile(0.353 * r, h, d + 0.025, deep ? 1 : 2)
+  } else {
+    turn(b, f, -0.54 * r, h, d, 0.216, 0.45 + 0.193 * rng(), jug, rng() < 0.5 ? 0xcb7851 : 0x6d9584, 6)
+    if (deep) turn(b, f, 0.301 * r, h, d + 0.061, 0.248, 0.179, basket, 0xddaa62, 6)
+    else {
+      turn(b, f, -0.11 * r, h, d + 0.058, 0.153, 0.36, jug, 0xd09554, 5)
+      turn(b, f, 0.591 * r, h, d - 0.042, 0.206, 0.536, jug, 0x984426, 6)
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { sheaves, strawTexture } from './vale-harvest.js'
 import { marketBarrows } from './market-barrow.js'
-import { marketWares } from './market-wares.js'
+import { marketWares, shopWindow } from './market-wares.js'
 import { marketPlaces } from './market-people.js'
 import { marketStall } from './market-stalls.js'
 import { mill } from './vale-mill.js'
@@ -268,33 +268,7 @@ function opening(b, f, x, y, z, r, h, ground, lit, bay) {
       style === 'stall' ? 0.34 : 0.93
     )
     if (style === 'stall') {
-      b.box(f(x, 0.12, z - 0.3), 2 * r, 1.58, 0.47, timber, yaw, 'bark')
-      b.box(f(x, 0.94, z - 0.22), 2 * r + 0.12, 0.12, 0.72, oak, yaw)
-      for (const level of [1, 1.48]) {
-        const offset = level === 1 ? z - 0.15 : back + 0.19
-        if (level > 1) b.box(f(x, level - 0.06, offset), 2 * r, 0.12, 0.38, oak, yaw, 'trim', MID)
-        // Turned earthenware, each jar a stack of tapering rings.
-        for (let j = -2; j <= 2; j++) {
-          const u = x + j * r * 0.34
-          const height = 0.27 + 0.11 * cos(u * 7.2 + level)
-          const c = [0xe8b880, 0xc17049, 0x859269, 0xecbd71, 0x9f4e29][j + 2]
-          const pt = t => f(u, level + height * t, offset)
-          b.beam(pt(0), pt(0.62), 0.073, 0.122, c, 7, 'trim', MID)
-          b.beam(pt(0.62), pt(1), 0.122, 0.05, c, 7, 'trim', MID)
-          b.beam(pt(1), pt(1.12), 0.05, 0.07, c, 7, 'trim', MID)
-        }
-      }
-      for (const sign of [-1, 1])
-        b.box(
-          f(x + sign * (r - 0.075), 1.43, z - 0.35),
-          0.14,
-          1.25,
-          0.7,
-          pane > 0.5 ? 0x626148 : 0x863727,
-          yaw,
-          'trim',
-          MID
-        )
+      shopWindow(b, f, yaw, x, y, z, r, depth)
     } else {
       const planks = style === 'door' ? 10 : 7
       for (let j = 1; j < planks; j++) {
