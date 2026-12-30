@@ -1,11 +1,18 @@
 export const MIN_SCENE_PIXELS = 165000
 
+// Hints can be withheld for privacy. Unreported values leave Adaptive on
+// its normal path. Maximum always overrides a conservative first guess.
+export function modestDevice({ hardwareConcurrency: cores, deviceMemory: memory }) {
+  return (cores > 0 && cores <= 4) || (memory > 0 && memory <= 4)
+}
+
 // Keep HUD pixels independent of the scene resolution. Sample complete
 // presents, including animation frames missed behind a software GL fence.
-export function frameBudget(software, handheld = false) {
+export function frameBudget(software, handheld = false, limited = false) {
   // A hot GPU can fall behind mid-corner. On phones check twice as
   // often, but keep the same long recovery window to avoid pumping.
   const mobile = handheld && !software
+  const modest = limited && !software
   let count = 0,
     seconds = 0,
     waiting = 0,
@@ -16,7 +23,7 @@ export function frameBudget(software, handheld = false) {
   function reset(mode = quality) {
     quality = mode
     count = seconds = waiting = good = severe = 0
-    scale = quality === 'speed' ? 0.69 : 1
+    scale = quality === 'speed' ? 0.69 : modest && quality === 'auto' ? 0.75 : 1
     return scale
   }
   function frame(dt, submitted, countdown = false) {
@@ -51,15 +58,38 @@ export function frameBudget(software, handheld = false) {
   function pixels(driving) {
     if (software) return quality === 'ultra' ? (driving ? 1000000 : 1500000) : driving ? MIN_SCENE_PIXELS : 420000
     // Leave maximum quality and the parked car editor at full detail.
+    // A dense laptop panel shouldn't quietly double the racing workload.
+    if (driving && !mobile && quality !== 'ultra') {
+      if (modest) return 1280 * 720
+      if (quality === 'speed') return 1600 * 900
+    }
     if (mobile && driving && quality !== 'ultra') return 660000
     return quality === 'ultra' ? 4300000 : 2450000
+  }
+  // Only the 3D surface is scaled. Browser composition fits it to the
+  // viewport while all instruments and nameplates keep their CSS size.
+  function ratio({ width, height, ratio }, driving) {
+    const area = Math.max(1, width * height)
+    const cap = driving && modest && quality !== 'ultra' ? 1 : quality === 'ultra' ? 2 : 1.65
+    const ideal = Math.min(ratio, cap, Math.sqrt(pixels(driving) / area))
+    if (!driving && (software || quality !== 'speed')) return ideal
+    const floor = Math.min(1, Math.sqrt(MIN_SCENE_PIXELS / area) / ideal)
+    return ideal * Math.max(scale, floor)
+  }
+  // The light pass and scene detail follow a separate budget. Keep the
+  // inexpensive path stable as the racing buffer recovers, avoiding shader
+  // recompilation and shadow reallocations in the middle of a bend.
+  function detail(driving) {
+    if (!driving && quality !== 'speed') return 1
+    if (driving && (software || modest) && quality !== 'ultra') return Math.min(0.69, scale)
+    return scale
   }
   // A 48 m shadow square at 1024 gives 4.7 cm texels. Reserve the
   // larger map for the editor, Ultra and full-size racing buffers.
   function shadowSize(driving) {
     return driving && quality !== 'ultra' && (mobile || scale < 0.9) ? 1024 : 2048
   }
-  return { reset, frame, pixels, shadowSize }
+  return { reset, frame, pixels, shadowSize, ratio, detail }
 }
 
 // Supersample only the HDR geometry pass during an Ultra race. Prefer a

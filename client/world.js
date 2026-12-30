@@ -7,7 +7,7 @@ import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
 import { carSun } from './car-sun.js'
 import { roadLight } from './road-light.js'
-import { frameBudget, MIN_SCENE_PIXELS } from './frame-budget.js'
+import { frameBudget } from './frame-budget.js'
 import { lens } from './lens.js'
 import { createFilm } from './film.js'
 import { tireEffects } from './effects.js'
@@ -166,11 +166,12 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     approach.prepare()
     for (const full of [false, true]) for (const c of RIVALS) queue(c.model, c.chassis === 'trike', full)
   }
-  const budget = frameBudget(software, handheld)
+  const budget = frameBudget(software, handheld, size.limited)
   let quality = 'auto',
     chaseView = 'chase',
     calm = false
-  let scale = 1,
+  let resolution = 1,
+    scale = 1,
     driving = false,
     invalid = true,
     lastEdit,
@@ -180,15 +181,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     invalid = true
     const { width: w, height: h } = size
     camera.aspect = w / h
-    const sizeLimit = Math.sqrt(budget.pixels(driving) / Math.max(1, w * h))
-    const ideal = Math.min(size.ratio, quality === 'ultra' ? 2 : 1.65, sizeLimit)
-    // Preserve native pixel edges on very small screens and in static menus.
-    const factor =
-      software && !driving
-        ? 1
-        : Math.max(scale, Math.min(1, Math.sqrt(MIN_SCENE_PIXELS / Math.max(1, w * h)) / ideal))
-    // Updating the ratio separately also reallocates the old canvas size.
-    const ratio = ideal * factor
+    const ratio = budget.ratio(size, driving)
     if (w === bufferWidth && h === bufferHeight && ratio === bufferRatio) return
     renderer.setDrawingBufferSize(w, h, ratio)
     bufferWidth = w
@@ -234,8 +227,9 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   let pendingDraw = null,
     gpuPending = false
   function adapt(next, force = false) {
-    if (next === scale && !force) return
-    scale = next
+    if (next === resolution && !force) return
+    resolution = next
+    scale = budget.detail(driving)
     renderer.shadowMap.enabled = (!software || quality === 'ultra') && scale > 0.7
     // WebGL resizes the existing sun map on the next shadow pass.
     // WebGPU bakes the filter footprint into its graph at compile time.

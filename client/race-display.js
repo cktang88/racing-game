@@ -1,3 +1,5 @@
+import { modestDevice } from './frame-budget.js'
+
 // Nameplates stay at native resolution. A renderer only needs the
 // instrument bounds, the visible tag positions and the viewport size.
 export function viewport() {
@@ -5,6 +7,7 @@ export function viewport() {
     width: innerWidth,
     height: innerHeight,
     ratio: devicePixelRatio,
+    limited: modestDevice(navigator),
     handheld: matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600
   }
 }
