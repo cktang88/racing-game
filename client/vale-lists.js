@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { frame, MID, randomSource } from './lido-batch.js'
+import { tournament, tournaments } from './tournaments.js'
 import { rails, hoofMarks } from './vale-tilt.js'
 import { tribune } from './vale-tribune.js'
 import { campSteps } from './vale-camp.js'
@@ -8,24 +9,40 @@ import { courseTextures } from './textures.js'
 const { sin, cos, abs, min, exp } = Math
 
 // A tilt is the central timber that separates the two mounted lanes.
-// A Three.js Y rotation puts the road on the +X side of the enclosure.
-// +Z points towards approaching drivers. Both lanes use a level surface.
-export const tiltStation = 2964
-export const tiltSide = -1
-export function tiltFrame(track) {
-  const { x, y, z } = track.sample(tiltStation, 17.5 * tiltSide)
-  return { x, y: y + 0.73, z, yaw: 1.42 }
+// Local +X faces the road and +Z follows the charge away from the approach.
+export function tiltFrame(track, station) {
+  const site = tournament(station)
+  const { x, y, z } = track.sample(site.station, site.side * site.offset)
+  return { x, y: y + site.rise, z, yaw: site.yaw }
 }
 
-export function clearLists(track) {
-  const { x, z, yaw } = tiltFrame(track)
-  const c = cos(yaw),
-    s = sin(yaw)
-  return (px, pz) => {
-    const u = (px - x) * c - (pz - z) * s
-    const v = (px - x) * s + (pz - z) * c
-    return u > -16 && u < 7 && abs(v) < 41
+export function listsGround(track) {
+  const fields = tournaments.map(({ station }) => {
+    const { x, y, z, yaw } = tiltFrame(track, station)
+    return { x, y, z, c: cos(yaw), s: sin(yaw) }
+  })
+  function clearing(px, pz) {
+    for (const { x, z, c, s } of fields) {
+      const u = (px - x) * c - (pz - z) * s
+      const v = (px - x) * s + (pz - z) * c
+      if (u > -16 && u < 12 && v > -49 && v < 41) return true
+    }
+    return false
   }
+  // Cut a level shelf into the rising bank. The last few metres blend
+  // back to the hillside. Leave the gutter flush with the racing line.
+  function grade(px, pz, height, verge = 5) {
+    for (const { x, y, z, c, s } of fields) {
+      if (abs(px - x) > 55 || abs(pz - z) > 55) continue
+      const u = (px - x) * c - (pz - z) * s
+      const v = (px - x) * s + (pz - z) * c
+      const edge = Math.max(u - 5.3, -13 - u, abs(v) - 38)
+      const cap = y - 0.42 + Math.max(0, edge) * 0.9
+      if (cap < height) return T.MathUtils.lerp(height, cap, T.MathUtils.smoothstep(verge, 2.2, 4.25))
+    }
+    return height
+  }
+  return { clearing, grade }
 }
 
 // Reuse the packed earth scans of the farm lane, avoiding its tyre wear
@@ -83,8 +100,6 @@ function* margins(b, f, software) {
 }
 
 export function* listsSteps(group, b, track, software, soil) {
-  const { x, y, z, yaw } = tiltFrame(track)
-  const f = frame([x, y, z], -yaw)
   const scale = footing(group, b, software)
   const turf = group.getObjectByName('Bellfort · strip fields').material
   b.materials.grass = turf
@@ -100,6 +115,18 @@ export function* listsSteps(group, b, track, software, soil) {
     side: T.DoubleSide,
     color: new T.Color(5.51, 6.29, 7.56)
   })
+  const courts = []
+  for (const { station } of tournaments) {
+    const field = tiltFrame(track, station)
+    courts.push(yield* enclosure(group, b, software, soil, scale, field, station))
+  }
+  return (camera, scale, frustum, ages) => {
+    for (const update of courts) update(camera, scale, frustum, ages)
+  }
+}
+
+function* enclosure(group, b, software, soil, scale, { x, y, z, yaw }, station) {
+  const f = frame([x, y, z], -yaw)
   const lanes = [],
     near = [],
     far = [],
@@ -128,10 +155,9 @@ export function* listsSteps(group, b, track, software, soil) {
       const [px, , pz] = f(u, 0, v)
       return grass(u, soil(px, pz) - y - 0.42)
     }
-    // Flare the embankment with the opening bend so the long straight
-    // shoulder dissolves into the field before the road curls away.
-    const toeX = 6.2 + 0.002 * (v + 14) ** 2 + 0.005 * Math.max(v - 8, 0) ** 2
-    near.push([grass(0, 0, row.at(-1)), grass(4.62 + 0.11 * sin(v)), toe(toeX + 0.12 * sin(v * 0.39))])
+    // The road wraps back towards each end of the straight enclosure.
+    // Keep the grassy slope on the verge even beside the shortcut.
+    near.push([grass(0, 0, row.at(-1)), grass(4.62 + 0.11 * sin(v)), toe(6.95 + 0.12 * sin(v * 0.39))])
     far.push([
       toe(-20 - 1.61 * sin(v * 0.17)),
       grass(-11.46 - 0.31 * sin(v * 0.56)),
@@ -158,6 +184,6 @@ export function* listsSteps(group, b, track, software, soil) {
   yield* rails(b, f, yaw, software)
   yield* hoofMarks(b, f, software)
   yield* margins(b, f, software)
-  yield* campSteps(b, f, yaw, software)
-  return yield* tribune(group, b, f, yaw, software)
+  yield* campSteps(b, f, yaw, software, station !== tournaments[0].station)
+  return yield* tribune(group, b, f, yaw, software, station)
 }

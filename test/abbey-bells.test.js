@@ -62,6 +62,12 @@ test('the belfry keeps its static casting in reduced motion and culls away from 
   assert.notDeepEqual(strike, bells.instanceMatrix.array)
   update(5, me, camera, 1, false)
   assert.deepEqual(strike, bells.instanceMatrix.array)
+  // On a boost the riders can still be running out at the first stroke.
+  const overlap = cues.vale.map(([kind, , site]) =>
+    kind === 'bells' ? 1 : kind === 'joust' && site > 3200 ? 6.31 : -1
+  )
+  update(5, me, camera, 1, false, overlap)
+  assert.deepEqual(strike, bells.instanceMatrix.array)
   camera.position.copy(track.sample(1300))
   update(6, null, camera, 1, false)
   assert.ok(group.children.every(m => !m.visible))

@@ -120,7 +120,9 @@ export function* signSteps(scene, track, timber) {
   for (const cut of track.cuts) {
     yield
     const { side, start, end, name, length } = cut
-    const at = start - 41
+    // Give the driver the Belfry choice before the market joust.
+    // A post beside the middle of the field hides the falling rider.
+    const at = start - (track.id === 'vale' && name === 'Belfry' ? 70 : 41)
     const setting = roadSetting(track, at)
     if (setting) {
       cull.push(shortcutSign(scene, track, cut, at, setting, mark, prop))

@@ -19,8 +19,8 @@ export function* courseActionSteps(group, track, software) {
   const clock = cueClock(track, list)
   const people = track.id === 'delta' && (yield* processionSteps(group, track, software))
   const displays = []
+  const riders = track.id === 'vale' && joust(group, track, software)
   if (track.id === 'vale') {
-    displays.push(joust(group, track, software))
     yield
     displays.push(abbeyBells(group, track, software, abbeyGate))
     yield
@@ -43,17 +43,23 @@ export function* courseActionSteps(group, track, software) {
     let kind = null,
       station,
       side,
-      age
+      age,
+      bout
     if (ages)
       for (let i = 0; i < ages.length; i++) {
         // The siege runs several machines and wall collapses together.
         if (list[i][0] === 'breach' || list[i][0] === 'cast') continue
-        // Give the fountain time to drain and the riders room to run out.
-        const long = list[i][0] === 'spill' || list[i][0] === 'joust'
-        if (ages[i] < 0 || ages[i] >= (long ? 7 : 5)) continue
+        // The second runout can overlap the abbey bells at boost speed.
+        // Keep them independent. When runouts overlap, show the new approach.
+        if (list[i][0] === 'joust') {
+          if (ages[i] >= 0 && ages[i] < 7 && (bout == null || ages[i] < ages[bout])) bout = i
+          continue
+        }
+        if (ages[i] < 0 || ages[i] >= (list[i][0] === 'spill' ? 7 : 5)) continue
         ;[kind, , station, side] = list[i]
         age = ages[i]
       }
+    if (riders) riders(list[bout]?.[2], ages?.[bout], camera)
     for (const draw of displays) draw(kind, station, side, age, camera, scale, me, ages)
   }
 }

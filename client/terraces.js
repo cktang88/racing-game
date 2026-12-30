@@ -27,7 +27,7 @@ function footpath(group, fallback, software) {
 // Level land along both edges, including the outside of each alternate
 // route. Only the bridges in the survey retain the original drop. A low
 // gutter rises to a paved way in town or a broken verge in the fields.
-export function* terraces(group, track, software, { visibility, ground, turf, spans, town }) {
+export function* terraces(group, track, software, { visibility, ground, turf, spans, town, grade }) {
   const pos = [],
     color = [],
     uv = [],
@@ -84,7 +84,8 @@ export function* terraces(group, track, software, { visibility, ground, turf, sp
             ? -0.13 + (j >= 3 ? 0.1 - 0.012 * d : 0) + roll * 0.022
             : -0.12 + rise * (bank + 0.36 * roll) - 0.058 * path * (j === 2 ? 1 : 0)
           const join = apron * (1 - smoothstep(d, 10.3 + 1.4 * roll, 21.3))
-          const y = join === 1 ? p.y + level : lerp(ground(x, z) - 0.78, p.y + level, join)
+          const base = join === 1 ? p.y + level : lerp(ground(x, z) - 0.78, p.y + level, join)
+          const y = grade ? grade(x, z, base, d) : base
           const shade = (0.47 + 0.53 * smoothstep(d, 0.82, 2.26)) * (1 + 0.26 * roll) * (0.7 + 0.3 * join)
           pos.push(x, y, z)
           uv.push(x / 6.7, (z + 0.39 * y) / 6.7)

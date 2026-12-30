@@ -1,4 +1,5 @@
 import { faroClock } from './formation.js'
+import { tournaments, tournament } from './tournaments.js'
 import { scoopClock } from './lido-scoop.js'
 
 // Trigger at the chase driver's approach, then let falling debris and
@@ -17,16 +18,18 @@ export const armRelease = 0.65
 export const towerFlight = 3.28
 // The mounted charge, field spectators and sound share this instant.
 export const joustStrike = 2.87
-export const joustSightline = 2927
-// The gauntlet reaches the ground 0.73 s later. Save that much of the
-// approach for the fall before the court slips out of the chase lens.
-export function joustContact(pace, narrow = 0) {
-  const wide = Math.min(joustSightline, 2941 - pace * 0.73)
-  // A portrait camera loses the outside of this bend earlier. Leave
-  // more road in front of the car without panning away from the apex.
-  return wide + narrow * (2910 - 0.44 * pace - wide)
+export function joustContact(pace, narrow = 0, station = tournaments[0].station) {
+  // Leave the driver enough road to see the gauntlet land 0.73 s
+  // after the hit. Keep a wider angle between the helmets at a crawl.
+  const wide = Math.max(37, 16 + pace * 0.73)
+  const { portraitLead, minLead } = tournament(station)
+  const phone = Math.max(minLead, portraitLead + pace * 0.44)
+  return station - (wide + narrow * (phone - wide))
 }
-export const joustCue = ['joust', joustContact(40) - 40 * joustStrike, 2964, -1, joustStrike]
+const [joustCue, returnTilt] = tournaments.map(({ station, side }) => [
+  'joust', joustContact(40, 0, station) - 40 * joustStrike, station, side, joustStrike
+])
+export { joustCue }
 // A bank spans two or three pairs of racks on every fourth suspender.
 // The interval preserves the fastest cadence when a boost closes the gap.
 export const hibanaSpacing = (260 * 4) / 32
@@ -51,7 +54,8 @@ export const cues = {
     ['cast', 699, 824, -1, armRelease, 1040],
     ['cast', 752, 900, 1, armRelease, 1040],
     ['cast', 814, 975, -1, armRelease, 1058],
-    ['cast', 1466, 1604, 1, armRelease, 1460]
+    ['cast', 1466, 1604, 1, armRelease, 1460],
+    returnTilt
   ],
   lido: [
     ['surf', 603, 681, -1],
@@ -134,7 +138,7 @@ export function cueClock(track, list = cues[track.id]) {
         const pace = Math.max(12, speed)
         const u = Math.max(0, Math.min(1, (aspect - 0.65) / 0.62))
         const narrow = 1 - u * u * (3 - 2 * u)
-        const prediction = joustStrike + (s - joustContact(pace, narrow)) / pace
+        const prediction = joustStrike + (s - joustContact(pace, narrow, list[i][2])) / pace
         if (reset || ages[i] < 0) ages[i] = prediction
         else if (ages[i] < joustStrike && speed >= 12) {
           // Vary the horses' cadence a little during the run-up. The

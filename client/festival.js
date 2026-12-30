@@ -901,9 +901,8 @@ export function* chevronSteps(scene, track, mark) {
       // Place this cabinet between the terrace and the last food stall.
       if (track.id === 'nami' && station > 1188 && station < 1193) station -= 3
       if (station - previous < 14 && bends?.some(([a, b]) => station >= a && station <= b)) continue
-      // Tighten the Bellfort bend's three markers to 7.7 m and leave
-      // the fourth gap open. At the left rail even the far knight must
-      // stay in view. Preserve the spacing beyond the tournament.
+      // Keep the three exit markers 7.7 m apart on the far side of
+      // the orchard turn without shifting the signs beyond it.
       if (track.id === 'vale' && side === 1 && station > 2931 && station < 2961) {
         if (station > 2951) continue
         station -= station > 2941 ? 4 : 2

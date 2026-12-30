@@ -64,6 +64,21 @@ test('a passing shell whistles across the car, then the breach falls while the d
   assert.ok(notes.some(({ t, args }) => t > 2.5 && args[0] === 'noise'))
 })
 
+test('each gallery gets one lance crack on its own side of the road', () => {
+  const { tick } = fixture('vale')
+  const strikes = []
+  for (let s = 0; s < TRACKS.vale.length; s += 4) {
+    for (const [, hz, , , , , pan] of tick(s, 1 + s / 40))
+      if (hz === 4270) strikes.push({ s, side: Math.sign(pan) })
+  }
+  const tilts = cues.vale.filter(([kind]) => kind === 'joust').sort((a, b) => a[2] - b[2])
+  assert.equal(strikes.length, 2)
+  for (const [i, tilt] of tilts.entries()) {
+    assert.equal(strikes[i].side, tilt[3])
+    assert.ok(Math.abs(strikes[i].s - joustContact(40, 0, tilt[2])) <= 4)
+  }
+})
+
 test('the joust keeps the crack, gallery and landing across a full twelve-tick frame', () => {
   const sounds = [
     ['strike', 4270, 5],

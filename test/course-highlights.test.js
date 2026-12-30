@@ -8,7 +8,9 @@ import { raceFilm } from '../client/race-film.js'
 import { actionAudio } from '../client/action-audio.js'
 import { nextCut, replayCuts } from '../client/replay-cuts.js'
 
-test('sound and picture leave one pair of personal highlights per lap on every circuit', () => {
+const tilts = cues.vale.filter(([kind]) => kind === 'joust').sort((a, b) => a[2] - b[2])
+
+test('sound and picture leave distinct personal highlights on each lap of every circuit', () => {
   for (const id of Object.keys(cues)) {
     const track = trackFor(id)
     const cuts = courseHighlights(track)
@@ -23,14 +25,21 @@ test('sound and picture leave one pair of personal highlights per lap on every c
       me.s += me.v * 0.2
     }
     const labels = cuts.marks.map(m => m.text)
-    assert.equal(labels.length, 4, id)
-    assert.notEqual(labels[0], labels[1], id)
-    assert.deepEqual(labels.slice(2), labels.slice(0, 2), id)
+    const perLap = id === 'vale' ? 3 : 2
+    assert.equal(labels.length, 2 * perLap, id)
+    assert.equal(new Set(labels.slice(0, perLap)).size, perLap, id)
+    assert.deepEqual(labels.slice(perLap), labels.slice(0, perLap), id)
     assert.ok(cuts.marks.every((m, i) => m.car === 'me' && (!i || cuts.marks[i - 1].time < m.time)))
   }
 })
 
-test('the first frame after contact timestamps the actual lance strike, even in portrait', () => {
+for (const [i, tilt] of tilts.entries()) {
+  const title = ['Lance strike', 'Return tilt'][i]
+  test(title + ' records the actual impact time, even in portrait', () => checkContact(tilt, title))
+  test(title + ' keeps picture and sound on the recorded beat after braking', () => checkPlayback(tilt))
+}
+
+function checkContact(tilt, title) {
   const track = trackFor('vale')
   for (const narrow of [0, 1]) {
     const shots = courseHighlights(track)
@@ -38,14 +47,15 @@ test('the first frame after contact timestamps the actual lance strike, even in 
     const me = { id: 'me', v: 48 }
     for (let i = 0; i <= 60; i++) {
       const t = i / 10
-      me.s = joustContact(me.v, narrow) + (t - 3.42) * me.v
+      me.s = joustContact(me.v, narrow, tilt[2]) + (t - 3.42) * me.v
       shots.record(me, t, clock(me, t, narrow ? 0.5 : 2))
     }
     assert.equal(shots.marks.length, 1)
-    assert.equal(shots.marks[0].text, 'Lance strike')
+    assert.equal(shots.marks[0].text, title)
+    assert.equal(shots.marks[0].key, cues.vale.indexOf(tilt))
     assert.ok(Math.abs(shots.marks[0].time - 3.42) < 0.001)
   }
-})
+}
 
 test('a nearby pass survives, gaps and other drivers have no private markers', () => {
   const grid = createRace(
@@ -64,8 +74,8 @@ test('a nearby pass survives, gaps and other drivers have no private markers', (
     film.record(grid)
   }
   const a = grid.cars[0]
-  const ages = cues.vale.map(([kind]) => (kind === 'joust' ? joustStrike + 0.1 : -1))
-  a.s = 2912
+  const ages = cues.vale.map(cue => (cue === tilts[0] ? joustStrike + 0.1 : -1))
+  a.s = joustContact(40, 0, tilts[0][2])
   film.course.record(a, 1.1, ages)
   film.events.push({ type: 'pass', time: 1.12, car: 'a', target: 'b', rank: 1 })
   for (const time of [-1, 2, 5]) film.course.marks.push({ car: 'a', time, text: 'Missing' })
@@ -87,10 +97,24 @@ test('a nearby pass survives, gaps and other drivers have no private markers', (
   assert.equal(film.race.course, undefined)
 })
 
-test('a trackside selection keeps picture and sound on the recorded beat even after braking', () => {
+test('seeking to one tilt suppresses the other without mutating the live clock', () => {
+  const course = courseHighlights(trackFor('vale'))
+  const car = { id: 'me', s: 0 }
+  const live = cues.vale.map(cue => (cue === tilts[0] ? joustStrike : -1))
+  course.record(car, 8, live)
+  const race = { time: 8, watchScene: course.marks[0] }
+  const other = cues.vale.indexOf(tilts[1])
+  live[other] = joustStrike
+  const ages = course.play(car, race, live)
+  assert.equal(ages[race.watchScene.key], joustStrike)
+  assert.equal(ages[other], -1)
+  assert.equal(live[other], joustStrike)
+})
+
+function checkPlayback(tilt) {
   const track = trackFor('vale')
-  const car = { id: 'me', s: 2741, v: 39 }
-  const index = cues.vale.findIndex(([kind]) => kind === 'joust')
+  const car = { id: 'me', s: joustContact(39, 1, tilt[2]) - 130, v: 39 }
+  const index = cues.vale.indexOf(tilt)
   const course = courseHighlights(track)
   const live = cues.vale.map(() => -10)
   live[index] = joustStrike
@@ -103,8 +127,10 @@ test('a trackside selection keeps picture and sound on the recorded beat even af
   const read = (track, c, t) => course.play(c, race, view(track, c, t))
   let cracks = 0
   const hear = actionAudio(
-    (_, hz) => {
-      if (hz === 4270) cracks++
+    (...args) => {
+      if (args[1] !== 4270) return
+      cracks++
+      assert.equal(Math.sign(args[6]), tilt[3])
     },
     () => {},
     read
@@ -126,7 +152,7 @@ test('a trackside selection keeps picture and sound on the recorded beat even af
   assert.equal(hear(car, race, true), null)
   race.watchScene = null
   assert.equal(hear(car, race), null)
-})
+}
 
 test('Marea 7 replay uses the selected takeoff clock without spending a live pass', () => {
   const track = trackFor('lido')

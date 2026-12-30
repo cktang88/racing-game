@@ -10,7 +10,7 @@ import { chevalier } from './chevalier.js'
 import { caparison } from './caparison.js'
 import { tiltingLance } from './tilting-lance.js'
 import { filterShadow } from './tent-shadow.js'
-import { redLead, blueLead, release, chargeDirection } from './canter.js'
+import { redLead, blueLead, release } from './canter.js'
 
 // Keep the entire fight in coordinates of the strip of level sand. Both
 // horses travel along their local -Z. The blue rider has the opposite lead.
@@ -73,34 +73,37 @@ export function* duelSteps(lists, bytes, compact) {
   }
 }
 
-export function listsFrame(track) {
-  const lists = new T.Group()
-  const { x, y, z, yaw } = tiltFrame(track)
-  lists.name = 'Joust'
-  lists.visible = false
+function place(lists, { x, y, z, yaw }) {
   lists.position.set(x, y, z)
   lists.rotation.y = yaw
-  lists.scale.z = chargeDirection
   lists.updateMatrix()
+}
+
+export function listsFrame(track, station) {
+  const lists = new T.Group()
+  lists.name = 'Joust'
+  lists.visible = false
+  place(lists, tiltFrame(track, station))
   return lists
 }
 
 // Replay only. The camera sits outside the tilt and pans toward the
 // falling rider. Use the same animation age as the lances, even on a seek.
 export function listsCamera(track) {
-  const { x, y, z, yaw } = tiltFrame(track)
-  const c = Math.cos(yaw)
-  const s = Math.sin(yaw)
-  const index = cues.vale.indexOf(joustCue)
-  return (camera, focus, ages) => {
+  const fields = cues.vale.map(([kind, , station]) => kind === 'joust' && tiltFrame(track, station))
+  const first = cues.vale.indexOf(joustCue)
+  return (camera, focus, ages, index = first) => {
     const t = ages[index] - joustStrike
-    if (!(t >= -0.62 && t < 1.62)) return false
+    if (!fields[index] || !(t >= -0.62 && t < 1.62)) return false
+    const { x, y, z, yaw } = fields[index]
+    const c = Math.cos(yaw)
+    const s = Math.sin(yaw)
     const follow = T.MathUtils.smoothstep(t, 0.24, 1.03)
-    camera.position.set(x + 7.4 * c + 3.4 * s, y + 2.05, z - 7.4 * s + 3.4 * c)
+    camera.position.set(x + 7.4 * c - 3.4 * s, y + 2.05, z - 7.4 * s - 3.4 * c)
     focus.set(
-      x + (2.48 * c + 2.63 * s) * follow,
+      x + (2.48 * c - 2.63 * s) * follow,
       y + 1.72 - 0.94 * follow,
-      z + (2.63 * c - 2.48 * s) * follow
+      z - (2.63 * c + 2.48 * s) * follow
     )
     camera.lookAt(focus)
     // Hold both approaching horses between the phone's narrow edges.
@@ -140,8 +143,24 @@ export function joust(group, track, compact) {
       build()
     })
   }
-  return (kind, _site, _side, age, camera) => {
-    lists.visible = kind === 'joust' && !!draw && age - joustStrike < 3.87
+  // The fields never share a sightline. Reuse one pair of skinned
+  // horses, riders, breakable lances and dust even on a backward seek.
+  // Culling the whole 70 m strip also skips the per-bone gait, cloth
+  // and splinter updates. Individual skinned parts have no stable bounds.
+  const field = new T.Sphere(lists.position, 38)
+  const frustum = new T.Frustum()
+  const matrix = new T.Matrix4()
+  let active = joustCue[2]
+  return (station, age, camera) => {
+    lists.visible = station != null && !!draw && age - joustStrike < 3.87
+    if (!lists.visible) return
+    if (active !== station) {
+      place(lists, tiltFrame(track, station))
+      active = station
+    }
+    matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth)
+    lists.visible = frustum.intersectsSphere(field)
     if (lists.visible) draw(age - joustStrike, camera)
   }
 }

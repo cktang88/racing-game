@@ -127,7 +127,7 @@ function barrow(b, track, soil, small, station, side, offset, angle, troupe) {
 
 export function marketBarrows(b, track, soil, small) {
   return [
-    barrow(b, track, soil, small, 3323, 1, 13.58, 0.61, [
+    barrow(b, track, soil, small, 3268, 1, 13.58, -0.61, [
       [6, 'lean', 0.051, -0.73, 0.03, 0.39],
       [1, 'talk', 0.879, 0.951, -2.29, -2.7, -1]
     ]),

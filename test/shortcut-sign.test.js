@@ -44,7 +44,7 @@ test('the 15 country and historic shortcut signs preserve the approach, destinat
     assert.equal(boards.length, track.cuts.length)
     const frames = scene.children.filter(o => o.name === 'Shortcut post')
     for (const { name, side, start, end, length } of track.cuts) {
-      const s = start - 41
+      const s = start - (track.id === 'vale' && name === 'Belfry' ? 70 : 41)
       const setting = roadSetting(track, s)
       const board = boards.find(o => o.material.map.image.labels[1].toUpperCase() === name.toUpperCase())
       const { labels, brush } = board.material.map.image

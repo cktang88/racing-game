@@ -8,7 +8,7 @@ import { citadelSteps } from './citadel.js'
 import { courseTextures } from './textures.js'
 import { roadVisibility } from './road-culling.js'
 import { randomSource } from './lido-batch.js'
-import { clearLists, listsSteps } from './vale-lists.js'
+import { listsGround, listsSteps } from './vale-lists.js'
 
 const { sin, cos, min, max, floor, hypot } = Math
 
@@ -79,7 +79,7 @@ export function* valeGround(group, track, software) {
   const thickets = Array.from({ length: Math.ceil(nx / cluster) }, () => [])
   const groveEnds = []
   const growth = randomSource(6218)
-  const clearing = clearLists(track)
+  const { clearing, grade: gradeLists } = listsGround(track)
   function crown(index, y, size, tile, near, axis) {
     const x = position.getX(index),
       z = position.getZ(index)
@@ -215,7 +215,8 @@ export function* valeGround(group, track, software) {
         54 * Math.exp(-(((x + 329) / 78) ** 2 + ((z - 168) / 68) ** 2)) +
         64 * Math.exp(-(((x + 543) / 79) ** 2 + ((z - 203) / 111) ** 2))
       const hill = base + spur * (0.88 + 0.24 * fold + 0.12 * sin(z * 0.068 + x * 0.051))
-      const h = min(ceiling, T.MathUtils.lerp(grade - 1.65, hill, T.MathUtils.smoothstep(d, 19, 54)))
+      const slope = T.MathUtils.lerp(grade - 1.65, hill, T.MathUtils.smoothstep(d, 19, 54))
+      const h = gradeLists(x, z, min(ceiling, slope))
       position.setXYZ(i, x, h, z)
       uv.setXY(i, x / 19, (z + h * 0.43) / 19)
       const a = x + 0.29 * z + 5 * sin(z * 0.043),
@@ -452,6 +453,7 @@ export function* valeGround(group, track, software) {
   const soil = yield* terraces(group, track, software, {
     visibility,
     ground: fields,
+    grade: gradeLists,
     turf: earth.material,
     spans: [
       [0, 950],

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { MID, tau } from './lido-batch.js'
-import { cobalt, gold, crimson, ivory } from './vale-tilt.js'
+import { bench, cobalt, gold, crimson, ivory } from './vale-tilt.js'
 
 const { sin, cos, PI, max } = Math
 const oak = 0x8c512e,
@@ -141,12 +141,13 @@ function pennons(b, base, yaw, flags) {
   )
 }
 
-export function* campSteps(b, f, yaw, software) {
+export function* campSteps(b, f, yaw, software, rematch = false) {
   const flags = []
   for (const side of [-1, 1]) {
-    flags.push([-7.77, 7.76, -6.55 + side * 4.15, 2.45, side < 0])
+    flags.push([-7.77, 7.76, bench + side * 4.15, 2.45, side < 0])
   }
-  flags.push(yield* tent(b, f, -24.6, 3.12, true, software))
-  flags.push(yield* tent(b, f, 17.2, 2.86, false, software))
+  // The market hosts the return bout under the opposite colours.
+  flags.push(yield* tent(b, f, rematch ? -27 : -24.6, 3.12, !rematch, software))
+  flags.push(yield* tent(b, f, rematch ? 28.5 : -7.7, 2.86, rematch, software))
   pennons(b, f(0, 0), yaw, flags)
 }

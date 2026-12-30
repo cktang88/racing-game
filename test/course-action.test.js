@@ -5,6 +5,7 @@ import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { cueClock, cues } from '../client/course-cues.js'
 import { courseAction } from '../client/course-action.js'
+import { tiltFrame } from '../client/vale-lists.js'
 import { breachEffects } from '../client/breach.js'
 import { procession } from '../client/procession.js'
 import { scutum } from '../client/roman-costume.js'
@@ -91,6 +92,18 @@ test('all chase cues reach the renderer, fit their pools and shut off for reduce
       camera.updateMatrixWorld()
       render(start, me, camera, 1, false)
       assert.ok(temporary.some(m => m.visible), kind)
+      if (kind === 'joust') {
+        const rigs = g.children.filter(m => m.name === 'Joust')
+        assert.equal(rigs.length, 1)
+        const [riders] = rigs
+        const { x, y, z } = tiltFrame(track, station)
+        assert.ok(riders.visible)
+        assert.deepEqual(riders.position.toArray(), [x, y, z])
+        camera.rotateY(Math.PI)
+        camera.updateMatrixWorld()
+        render(start, me, camera, 1, false)
+        assert.equal(riders.visible, false)
+      }
       verify(g)
       render(start, me, camera, 1, true)
       assert.ok(temporary.every(m => !m.visible), kind)

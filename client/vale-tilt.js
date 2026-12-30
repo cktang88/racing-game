@@ -7,6 +7,9 @@ const oak = 0xac7043,
   madder = 0x963323,
   lead = 0x342527
 
+// Behind the crossing as seen down the two right-hand approaches.
+export const bench = 13.4
+
 export const cobalt = 0x164ea6,
   gold = 0xffc335,
   crimson = 0xc31d2e,

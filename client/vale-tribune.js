@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { bystanderSteps } from './gallery-people.js'
 import { MID, randomSource } from './lido-batch.js'
-import { blazon, gold, joinery } from './vale-tilt.js'
-import { chargeSpeed, chargeDirection } from './canter.js'
-import { cues, joustStrike } from './course-cues.js'
+import { bench, blazon, gold, joinery } from './vale-tilt.js'
+import { chargeSpeed } from './canter.js'
+import { cues, joustCue, joustStrike } from './course-cues.js'
 
 const { abs, min, max, sin, cos, PI } = Math
 const wine = 0x972032,
@@ -11,7 +11,6 @@ const wine = 0x972032,
   oak = 0x995333,
   sawn = 0xc7925e,
   pitch = 0x47261c
-const bench = -6.55
 
 // A pair of ridge poles tensions the awning over the raised dais. The
 // broad blue field stays quiet above the impact. Madder gores frame
@@ -162,13 +161,15 @@ function* dais(b, f, yaw, software) {
   yield* canopy(b, f, software)
 }
 
-function court(group, f, yaw, software) {
-  const index = cues.vale.findIndex(cue => cue[0] === 'joust')
+function court(group, f, yaw, software, station) {
+  const index = cues.vale.findIndex(cue => cue[0] === 'joust' && cue[2] === station)
+  const previous = group.userData.fillBystanders
   let crowd
   group.userData.fillBystanders = function* (cast, material) {
     delete group.userData.fillBystanders
+    if (previous) yield* previous(cast, material)
     const seats = []
-    const rand = randomSource(83421)
+    const rand = randomSource(83421 + station)
     const rows = [
       ['wave', 'watch', 'clap', 'lean', 'watch', 'clap', 'shade', 'wave', 'watch', 'clap'],
       ['watch', 'clap', 'shade', 'talk', 'listen', 'wave']
@@ -182,7 +183,8 @@ function court(group, f, yaw, software) {
         // The rear tier sits under the ridge. Low sunlight reaches the
         // front row where people lean out from under the eave.
         const light = i ? 0.26 : 0.48 + z * 0.4
-        seats.push({ x, z, slot: (j * 3 + 5 * i) % 8, pose, gaze, turn, light, floor: i ? 1.357 : 0.82 })
+        const slot = (j * 3 + 5 * i + station) % 8
+        seats.push({ x, z, slot, pose, gaze, turn, light, floor: i ? 1.357 : 0.82 })
       }
     }
     crowd = yield* bystanderSteps(seats, 'vale', material, cast, 5712)
@@ -219,14 +221,14 @@ function court(group, f, yaw, software) {
     pose[1] = sway * cos(age * 2.83)
     pose[2] = cheers * sin(d * 8.9)
     pose[3] = cheers * cos(d * 8.9)
-    const turn = follow * min(0.52, max(-0.31, Math.atan2(chargeDirection * chargeSpeed * d, 6.45)))
+    const turn = follow * min(0.52, max(-0.31, Math.atan2(chargeSpeed * d, 6.45)))
     pose[4] = sin(turn)
     pose[5] = cos(turn) - 1
   }
 }
 
-export function* tribune(group, b, f, yaw, software) {
+export function* tribune(group, b, f, yaw, software, station = joustCue[2]) {
   const daisFrame = (x, y, z = 0) => f(x, y, z + bench)
   yield* dais(b, daisFrame, yaw, software)
-  return court(group, daisFrame, yaw, software)
+  return court(group, daisFrame, yaw, software, station)
 }
