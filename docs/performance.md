@@ -73,7 +73,7 @@ These [24 runs](racing/bridge-frame-times.csv) compare two snapshots, before the
 
 The eight-car field travelled ten metres per run after four warm-up frames. The comparison uses the same Chromium 156 SwiftShader driver, instrumented script and four-core browser settings as above. Revision `904568e` drew 1024 × 614. Revision `8505284` drew 768 × 460 and used the revised geometry, shadows and car detail. Each row averages two passes per revision, with the order reversed on the second pair.
 
-The software renderer ran on three CPU cores while a separate championship test used two other cores on the same host. Timings varied even within a pair. For example the two new Caldera runs took 2,920 and 1,797 ms per frame at the median. These samples measure relative work at specific viewpoints. A laptop GPU can give a different result, and a whole lap includes other costs.
+The benchmark and a championship test shared the host. We launched the processes with separate three-core and two-core CPU masks. SwiftShader can assign its worker threads to overlapping cores independently of those masks, so the two workloads could compete. Timings varied even within a pair. For example the two new Caldera runs took 2,920 and 1,797 ms per frame at the median. These samples measure relative work at specific viewpoints. A laptop GPU can give a different result, and a whole lap includes other costs.
 
 ## Software WebGL in Performance mode
 
