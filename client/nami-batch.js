@@ -135,6 +135,8 @@ function makeBatch(finish) {
 // the three districts with the shorter draw distance.
 const groups = {
   __proto__: null,
+  'Harbour lights': 'Viaduct',
+  Aquarium: 'East quay',
   'Outer wharves': 'Skyline',
   'South bank': 'Skyline',
   Canal: 'Skyline',
@@ -225,6 +227,14 @@ export function shipyard(group, sheets = harborMaps()) {
       near.add(batch + ' flat')
     }
   }
+  // Shop fittings share the short range and materials of the handrails.
+  // The enclosing buildings, shop windows and signs stay visible across the bay.
+  function interior(draw) {
+    const current = district
+    district = 'Moorings'
+    draw()
+    district = current
+  }
   // Build in local coordinates and transform once for the lighting bake.
   // Keep both batches of each moving vehicle on the same longitudinal axis.
   function motion(name, center, bearing, transform) {
@@ -233,14 +243,20 @@ export function shipyard(group, sheets = harborMaps()) {
     const axis = new T.Vector3(cos(bearing), 0, sin(bearing))
     const pose = new T.Matrix4().makeRotationY(-bearing).setPosition(pivot)
     const sample = { roll: 0, surge: 0, heave: 0 }
-    const animate = (mesh, t) => {
+    const parts = []
+    const animate = t => {
       transform(sample, t)
-      mesh.quaternion.setFromAxisAngle(axis, sample.roll)
-      mesh.position.copy(pivot).applyQuaternion(mesh.quaternion).negate().add(pivot)
-      mesh.position.addScaledVector(axis, sample.surge)
-      mesh.position.y += sample.heave
+      const { quaternion, position } = parts[0]
+      quaternion.setFromAxisAngle(axis, sample.roll)
+      position.copy(pivot).applyQuaternion(quaternion).negate().add(pivot)
+      position.addScaledVector(axis, sample.surge)
+      position.y += sample.heave
+      for (let i = 1; i < parts.length; i++) {
+        parts[i].quaternion.copy(quaternion)
+        parts[i].position.copy(position)
+      }
     }
-    const rig = { pose, animate }
+    const rig = { pose, animate, parts }
     rigs.set(name + ' steel', rig)
     rigs.set(name + ' flat', rig)
   }
@@ -371,7 +387,8 @@ export function shipyard(group, sheets = harborMaps()) {
       const rig = rigs.get(name)
       if (rig) {
         mesh.geometry.applyMatrix4(rig.pose)
-        animated.push({ mesh, move: rig.animate })
+        if (!rig.parts.length) animated.push(rig.animate)
+        rig.parts.push(mesh)
       } else {
         fixedTile(mesh)
         if (n <= 640) continue
@@ -389,7 +406,7 @@ export function shipyard(group, sheets = harborMaps()) {
     buckets.clear()
     const glints = sources.length ? waterLights(group, materials.reflection, sources) : null
     return function update(elapsedSeconds, camera) {
-      for (const { mesh, move } of animated) move(mesh, elapsedSeconds)
+      for (const move of animated) move(elapsedSeconds)
       const view = visible.update(camera)
       fittings.update(camera)
       skyline.update(camera)
@@ -400,5 +417,21 @@ export function shipyard(group, sheets = harborMaps()) {
       glints?.(elapsedSeconds, view, camera?.position)
     }
   }
-  return { zone, motion, box, block, drum, join, beam, cable, face, panel, halo, reflect, finish, finishSteps }
+  return {
+    zone,
+    interior,
+    motion,
+    box,
+    block,
+    drum,
+    join,
+    beam,
+    cable,
+    face,
+    panel,
+    halo,
+    reflect,
+    finish,
+    finishSteps
+  }
 }

@@ -109,22 +109,58 @@ test('Static districts share draws and keep independent visibility cells', t => 
   assert.equal(steel.geometry.drawRange.count, 3 * 17 * 36)
 })
 
+test('harbour lights share the viaduct draw and only the shop fittings leave at distance', t => {
+  const { scene, yard } = district(t)
+  const row = x => {
+    for (let i = 0; i < 20; i++) yard.box([x, 0, -20 - i], 1, 1, 1, 0xffffff)
+  }
+  yard.zone('Viaduct')
+  row(0)
+  yard.zone('Harbour lights')
+  row(2)
+  yard.zone('Pier town', true)
+  yard.interior(() => row(-2))
+  row(-4)
+  const update = yard.finish()
+  const road = scene.getObjectByName('Nami · Viaduct steel')
+  const fittings = scene.getObjectByName('Nami · Moorings steel')
+  const shops = scene.getObjectByName('Nami · Promenade steel')
+  assert.equal(scene.children.length, 3)
+  const camera = new T.PerspectiveCamera(55, 1.67, 0.1, 720)
+  camera.position.z = 205
+  update(1, camera)
+  assert.ok(road.visible)
+  assert.equal(road.geometry.index.count, 40 * 36)
+  assert.equal(fittings.visible, false)
+  assert.ok(shops.visible)
+  camera.position.z = 0
+  update(2, camera)
+  assert.ok(fittings.visible)
+  assert.equal(fittings.geometry.index.count, 20 * 36)
+})
+
 test('world-space scenery stays fixed while local ferry transforms follow their rig', t => {
   const { scene, yard } = district(t)
   yard.zone('Quayside')
   yard.box([0, 0, -5], 1, 1, 1, 0xffffff)
+  let samples = 0
   yard.motion('Ferry', [1, 2, -4], 0, (sample, time) => {
+    samples++
     sample.surge = time * 4
     sample.heave = Math.sin(time)
   })
   yard.box([0, 0, 0], 1, 1, 1, 0xffffff)
+  yard.box([0, 1, 0], 1, 1, 1, 0xffeebb, 0, 'flat')
   const update = yard.finish()
-  const [pier, ferry] = scene.children
+  const [pier, ferry, cabin] = scene.children
   assert.equal(pier.matrixAutoUpdate, false)
   assert.equal(pier.matrixWorldAutoUpdate, false)
   for (const time of [2, 0, 1]) {
+    samples = 0
     update(time)
     scene.updateMatrixWorld()
+    assert.equal(samples, 1)
+    assert.ok(cabin.matrixWorld.equals(ferry.matrixWorld))
     assert.ok(pier.matrixWorld.equals(new T.Matrix4()))
     const offset = new T.Vector3().setFromMatrixPosition(ferry.matrixWorld)
     assert.deepEqual(offset.toArray(), [time * 4, Math.sin(time), 0])
