@@ -74,30 +74,34 @@ button.circuit-bar:focus-visible {
 dialog[data-screen='circuits'] {
   width: min(95vw, 1290px);
   max-height: 94vh;
-  padding: clamp(1.15em, 2.75vw, 2.07em);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.32em 1.55em 1.15em;
   border: 0;
-  font-size: clamp(13px, min(1.4vw, 2.3vh), 19px);
+  font-size: clamp(13px, min(1.22vw, 2.06vh), 18px);
   background: linear-gradient(156deg, #142d43ee, #071325f5 50%, #040d19);
   box-shadow: 0 0.45em 2.9em #011027aa;
 }
 dialog[data-screen='circuits'] > .square {
   z-index: 1;
-  top: 1.35em;
-  right: 1.75em;
+  top: 1em;
+  right: 1.15em;
 }
 dialog[data-screen='circuits'] h2 {
   padding-left: 0.35em;
-  margin-bottom: 0.43em;
-  font-size: 2.63em;
+  margin-bottom: 0.32em;
+  font-size: 2.27em;
   line-height: 0.96;
   transform: skewX(-1deg);
   border-left: 0.145em solid var(--hot);
 }
+/* A tall photograph beside the route keeps both the car and the
+   overhead action in frame. Three rows fit a laptop at 720p. */
 .circuits {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: max-content;
-  gap: 1.12em;
+  gap: 0.86em;
   padding: 0.45em;
   margin-inline: -0.45em;
 }
@@ -106,11 +110,12 @@ dialog[data-screen='circuits'] h2 {
   font-size: 1em;
   text-align: left;
   position: relative;
-  grid-template-columns: 1fr auto;
-  grid-template-rows: auto auto auto 1fr auto;
-  padding: 0 1.02em 1.12em;
+  grid-template-columns: 36% auto minmax(3.4em, 12%);
+  grid-template-rows: auto auto 1fr auto;
+  column-gap: 0.85em;
+  padding: 0.76em 0.9em 0.85em 0;
   background: linear-gradient(156deg, #21374e, #13233a);
-  align-items: start;
+  align-items: center;
   min-width: 0;
   isolation: isolate;
   border-bottom: 0.2em solid #ffffff31;
@@ -131,11 +136,14 @@ dialog[data-screen='circuits'] h2 {
   align-items: start;
   justify-content: space-between;
   gap: 0.35em;
-  grid-column: 1/-1;
-  margin: 0 -1.02em;
+  grid-column: 1;
+  grid-row: 1/5;
+  margin: -0.76em 0 -0.85em;
+  flex-direction: column;
+  align-self: stretch;
+  min-height: 10em;
   position: relative;
   isolation: isolate;
-  height: min(31.5vh, 22vw, 17.5em);
   overflow: hidden;
 }
 .destination:before {
@@ -144,7 +152,7 @@ dialog[data-screen='circuits'] h2 {
   inset: 0;
   z-index: -1;
   background-image: linear-gradient(#03102898, transparent 32%), var(--pic);
-  background-position: center 78%;
+  background-position: center 61%;
   background-size: cover;
   transition: transform 0.27s;
 }
@@ -160,18 +168,19 @@ dialog[data-screen='circuits'] h2 {
   padding: 1.2em 0 0 1.35em;
 }
 .destination b {
-  padding: 1.1em 1.6em 0.84em 1.75em;
+  padding: 0.75em 1.6em 0.75em 1.1em;
   background: var(--ice);
   color: #011124;
-  clip-path: polygon(0.7em 0, 100% 0, 100% 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.6em) 100%, 0 100%);
 }
 .circuit-title {
-  padding-top: 0.94em;
   display: grid;
-  gap: 0.21em;
+  grid-row: 1;
+  grid-column: 2;
+  gap: 0.1em;
 }
 .circuits strong {
-  font: italic 900 clamp(20px, min(2.32vw, 4.3vh), 35px) / 1 var(--sport);
+  font: italic 900 1.84em / 1 var(--sport);
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
@@ -179,36 +188,37 @@ dialog[data-screen='circuits'] h2 {
   font-size: max(10px, 0.71em);
 }
 .circuits .silhouette {
-  width: min(6vw, 5.1em);
-  height: 4.25em;
-  grid-column: 2;
-  grid-row: 2 / 4;
-  margin-left: 0.42em;
+  grid-row: 1/3;
+  grid-column: 3;
+  width: 100%;
+  height: 3.8em;
   align-self: center;
-  margin-top: 0.89em;
   filter: drop-shadow(0 0.14em 0.06em #001025);
 }
 .circuit-stats {
-  font: 700 max(12px, 0.88em) / 1.2 var(--sport);
+  grid-row: 2;
+  grid-column: 2;
+  font: 700 max(11px, 0.86em) / 1.2 var(--sport);
   color: #d8e5f6;
-  letter-spacing: 0.05em;
-  margin-top: 0.46em;
+  letter-spacing: 0.03em;
+  margin-top: 0.24em;
 }
 .circuit-description {
-  grid-column: 1/-1;
+  grid-row: 3;
+  grid-column: 2/-1;
   text-transform: none;
   font-size: max(13px, 0.885em);
   line-height: 1.32;
-  padding: 1.08em 0;
+  padding: 0.6em 0;
 }
 .shortcuts {
-  grid-column: 1/-1;
+  grid-column: 2/-1;
   display: grid;
   gap: 0.2em;
   text-transform: uppercase;
   letter-spacing: 0.045em;
   border-top: 1px solid #e7f7ff3f;
-  padding-top: 0.83em;
+  padding-top: 0.51em;
   font: 700 1em/1.1 var(--sport);
 }
 .shortcuts > span {
@@ -230,87 +240,30 @@ body:not([data-motion='reduced']) .circuits button:hover .destination:before {
   transform: scale(1.065);
 }
 @media (max-width: 1100px) {
-  .circuits {
-    gap: 0.9em;
-  }
-  .circuits button {
-    padding-inline: 0.82em;
-  }
-  .circuits .destination {
-    margin-inline: -0.82em;
-  }
-  .destination b {
-    padding-inline: 1.08em 0.72em;
-    letter-spacing: 0.06em;
-  }
   .destination span {
     padding-left: 0.85em;
     letter-spacing: 0.06em;
-  }
-  .circuits .silhouette {
-    width: 5.6vw;
   }
   .circuit-stats {
     letter-spacing: 0.02em;
   }
 }
-@media (max-width: 930px), (max-height: 558px) and (min-width: 931px) {
+@media (max-width: 930px), (max-height: 558px) {
   .circuits {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.7em;
   }
   .circuits button {
     grid-template-columns: 32% auto minmax(7em, 17%);
-    position: relative;
-    align-items: center;
     padding: 0.55em 1em 0.65em 0;
     column-gap: 1em;
   }
   .circuits .destination {
-    grid-column: 1;
-    grid-row: 1/6;
     margin: -0.55em 0 -0.65em;
-    flex-direction: column-reverse;
-    height: auto;
-    align-self: stretch;
     min-height: 9em;
-    justify-content: flex-end;
-  }
-  .destination b {
-    clip-path: polygon(0 0, 100% 0, calc(100% - 0.6em) 100%, 0 100%);
-    padding: 0.68em 1.55em 0.68em 0.95em;
-  }
-  .destination span {
-    display: none;
-  }
-  .circuit-title {
-    grid-row: 1;
-    grid-column: 2;
-    padding: 0;
-  }
-  .circuits strong {
-    font-size: 1.84em;
-  }
-  .circuit-stats {
-    grid-row: 2;
-    grid-column: 2;
-    margin-top: 0.22em;
   }
   .circuits .silhouette {
-    grid-row: 1/3;
-    grid-column: 3;
-    width: 100%;
     height: 4.57em;
-    margin: 0;
-  }
-  .circuit-description {
-    grid-row: 3;
-    grid-column: 2/-1;
-    padding: 0.6em 0;
-  }
-  .shortcuts {
-    grid-column: 2/-1;
-    padding-top: 0.51em;
   }
 }
 @media (max-width: 590px) {
@@ -342,7 +295,10 @@ body:not([data-motion='reduced']) .circuits button:hover .destination:before {
     justify-content: space-between;
   }
   .destination:before {
-    background-image: linear-gradient(107deg, #03132bfd, #07152ee3 36%, transparent 82%), var(--pic);
+    background-image: linear-gradient(100deg, #03132b 29%, #07152eda 39%, #10172430 61%, transparent 80%), var(--pic);
+    background-position: center, right 55%;
+    background-size: 100% 100%, 70% auto;
+    background-repeat: no-repeat;
   }
   .destination span {
     display: block;
@@ -366,7 +322,10 @@ body:not([data-motion='reduced']) .circuits button:hover .destination:before {
     grid-row: 1/3;
     grid-column: 2;
     align-self: end;
-    margin: 0 0 1.1em;
+    width: 72%;
+    height: 3em;
+    justify-self: end;
+    margin: 0 0.1em 0.35em 0;
   }
   .circuit-description {
     grid-column: 1/-1;
@@ -375,29 +334,5 @@ body:not([data-motion='reduced']) .circuits button:hover .destination:before {
     grid-column: 1/-1;
     font-size: 0.9em;
     padding-top: 0.55em;
-  }
-}
-
-/* Group the three longer circuits below the original three. */
-dialog[data-screen='circuits'] {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-@media (min-width: 931px) and (min-height: 559px) {
-  .circuits {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .circuits button {
-    grid-column: span 2;
-  }
-
-  .circuits .destination {
-    height: clamp(7em, 15vh, 11em);
-  }
-  .circuits .destination::before {
-    background-position: center 65%;
-  }
-  .circuits .circuit-description {
-    padding-block: 0.6em;
   }
 }
