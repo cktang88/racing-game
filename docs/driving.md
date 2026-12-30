@@ -10,7 +10,7 @@
 - **Full race** uses the regular two, three or four laps. After either type of race, retry to beat your time or choose **Next circuit** to keep your car, difficulty and race length on a different course. The circuit list wraps from Bellfort Vale to Costa Lido.
 - **World series** scores six full races. A standalone race leaves your saved series ready to continue.
 
-**Pause** with Esc, Start or the pause button. Closing Settings or How to race returns to Pause. After the start, Resume gives you two seconds to get ready. Use the accelerator, brake, steering, drift or boost to resume immediately. A restart retries the same rival tactics. Finish a race and come back for a fresh set of racing lines, fork choices and boost timings.
+**Pause** with Esc, Start or the pause button. If you pause during a solo start, the grid keeps loading and the countdown waits for you. Closing Settings or How to race returns to Pause. After the start, Resume gives you two seconds to get ready. Use the accelerator, brake, steering, drift or boost to resume immediately. A restart retries the same rival tactics. Finish a race and come back for a fresh set of racing lines, fork choices and boost timings.
 
 **Racing the field.** Rivals use the same cars, boost costs, weapons and catch-up rules as you. Difficulty sets each rival’s base pace before the start. Even on Legend, a driver can misjudge a braking point or stay wide for a few beats. Watch for an open inside lane. A rival aiming a Bolt reacts to your last position, so change lanes late to dodge its final straight run.
 

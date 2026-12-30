@@ -25,7 +25,7 @@ Choose **Full race** for two to four laps or **World series** to score points ac
 
 ### While the circuit loads
 
-Pick a circuit, change your car or open a race as soon as the menu appears. The progress bar shows what the game is building, the percentage reached and an estimate once it has enough information. During a long download or graphics stall, it shows elapsed time. The grid counter shows how many warm-up frames the renderer has finished. The countdown waits for the grid.
+Pick a circuit, change your car or open a race as soon as the menu appears. The progress bar shows what the game is building, the percentage reached and an estimate once it has enough information. During a long download or graphics stall, it shows elapsed time. The grid counter tracks the first frames. In a solo race you can pause here and open **Settings**. The circuit keeps loading behind the panel. Choose **Resume** when you’re ready for the countdown.
 
 On a slower laptop, start with **Settings → Graphics → Adaptive**. On supported low-memory and four-core devices the race starts at 75% resolution on each axis. Only the 3D picture scales. The controls, driver names and speedometer stay sharp. Try **Performance** for a lighter starting load. If a solo frame stalls, the race slows down so you can still react to the next turn. Online races stay on the server clock. [Read the six-circuit measurements](docs/performance.md#adaptive-graphics-on-a-four-core-profile).
 
@@ -213,7 +213,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm test` | Simulation, vehicle dynamics and live WebSocket tests |
 | `node scripts/skill-check.mjs` | [720 races across four grid sizes](docs/race-pace.md) comparing skill levels with and without catch-up assistance |
 | `node scripts/lane-probe.mjs` | [78,350 attempts](docs/lane-probes.md) across ramps, joins and linked rewards |
-| `npm run test:loading` | Select a car, start a race and change the sound while graphics is held back, then test the fallback renderer |
+| `npm run test:loading` | Select a car and change the sound during a delayed download, finish the grid behind Settings, resume and test the fallback renderer |
 | `npm run perf` | Reproducible [frame timings](docs/performance.md) with an eight-car field on six circuits |
 | `npm run test:portable` | Embedded solo build, startup, garage, powers, circuits, drive and pause without network access |
 | `npm run test:keyboard` | Keyboard editing, conflicts, saved bindings, solo controls and multiplayer inputs over loopback |

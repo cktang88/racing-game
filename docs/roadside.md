@@ -14,7 +14,7 @@ Look for the **shape of the arrow** first. Painted boards at the outside of a be
 | --- | --- | --- |
 | [Via Imperia](via-imperia.md) | Packed sand in the circus, dark stone on the main streets and paler paving in the forums | Raised footways, travertine blocks, red and gold panels, timber at the circus |
 | [Bellfort Vale](bellfort.md) | Cobbles, packed farm tracks and timber crossings | Oak posts through the fields, masonry around the keep and shield-shaped turn boards |
-| [Spire Pass](spire-detail.md) | Gravel and earth among the roots, shale on the ridges and boards on the bridge | Split timber, broken rock and deep green markers |
+| [Spire Pass](spire-detail.md) | Gravel and earth among the roots, shale on the ridges, steel on the suspension span and boards on the coastal crossing | Split timber, broken rock and deep green markers |
 | [Caldera Run](caldera.md) | Red cinders, hardpan and cracked salt beds. The mine and trestles have metal decks | Volcanic rock and rough timber, with work lamps inside Red Vein Mine |
 | [Costa Lido](lido.md) | Damp sand between 714 and 858 m, stone on the headlands, timber ramps on the coast | Rope at the cove, low limestone on the promenade and blue-green markers |
 | [Nami Crossing](nami.md) | Wet city streets, brick and steel through the docks | Reflective rails, illuminated signs and the port’s amber gate lights |
