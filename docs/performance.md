@@ -59,7 +59,28 @@ The heat maps show one extra frame from the first run of each build. Blue means 
 
 ![Surviving colour writes at six locations. Mean writes per scene pixel dropped on every circuit, from 2.35–4.24 to 1.83–3.10.](racing/frame-writes.png)
 
-### Reproducing the comparison
+### What happened in live races
+
+The same builds also ran **Single player → Full race** with the throttle held and seven computer drivers. Across the 192 intervals per build, fresh worker pictures arrived **1.46× as often**. The 95th-percentile gap fell in each race. WebGL started 87 additional program links after GO on the older build and three on the newer one.
+
+| Circuit | First live picture (s) | Mean gap (ms) | Throughput ratio | 95th percentile (ms) | New links |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Costa Lido | 20.8 → 26.8 | 1,194 → 870 | 1.37× | 2,043 → 1,194 | 18 → 0 |
+| Caldera Run | 19.9 → 22.8 | 1,070 → 875 | 1.22× | 1,768 → 1,306 | 15 → 0 |
+| Nami Crossing | 21.9 → 25.5 | 1,255 → 856 | 1.47× | 1,950 → 1,655 | 12 → 0 |
+| Spire Pass | 23.2 → 24.1 | 1,244 → 838 | 1.48× | 2,091 → 1,307 | 12 → 1 |
+| Via Imperia | 24.9 → 28.0 | 1,645 → 975 | 1.69× | 2,788 → 1,376 | 20 → 2 |
+| Bellfort Vale | 23.4 → 25.4 | 1,161 → 753 | 1.54× | 1,660 → 1,081 | 10 → 0 |
+
+[Race and page timings](racing/live-races.csv) · [Every worker interval](racing/live-intervals.csv)
+
+The first live picture took 3.1 seconds longer on average. These archived runs used the timer in `17c4c88`, which started when the test requested a click. That includes the browser’s wait to deliver the click, shader warmup and the countdown. Since `2ea1237` the test reports the click delay separately. Compare new runs with the older times by adding `clickWaitMs` back to `firstLiveMs`.
+
+The software adapter was heavily overloaded. Its combined throughput rose from 0.79 to 1.16 worker pictures per second. Page animation callbacks still stalled for over a second in several races. The separate 20 ms page timer usually kept running, with 95th-percentile gaps of 23–38 ms in the newer build and one gap of 504 ms. These timings cannot establish steering latency on a laptop.
+
+Each build ran once per course on two assigned CPU cores using Chromium 156, SwiftShader and the production drawing worker. Both builds used a 1024 × 614 viewport with the same 115,200-pixel scene budget. `LINKS=1 RAW=1 QUALITY=speed FRAMES=32` collected 32 intervals covering 384 ticks per race. The routes differed slightly as cars moved. The ratio divides the older mean interval by the newer one. To combine courses, divide the total times for all 192 intervals.
+
+### Reproducing the fixed-view comparison
 
 Use the same [test harness](../scripts/performance.mjs) and [write counter](../scripts/overdraw.mjs) from `675b58a` with the working directory set to each checkout. For each course, run one pair and reverse the order for the second pair. Replace `STATION` with the distance in the table and change the circuit ID and output folder for each test.
 
