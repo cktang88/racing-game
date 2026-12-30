@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishBuild } from './build-steps.js'
 import { brakingZones } from './braking.js'
 import { nearbyInstances, queueRange } from './instances.js'
 import { texture } from './textures.js'
@@ -54,12 +55,13 @@ const brand = 0xff4724
 export function fabrication() {
   const position = [],
     color = []
+  const dye = new T.Color()
   const point = (p, c) => {
-    position.push(...p)
+    position.push(p[0], p[1], p[2])
     color.push(c.r, c.g, c.b)
   }
   function triangle(a, b, c, paint) {
-    const tint = paint.isColor ? paint : new T.Color(paint)
+    const tint = paint.isColor ? paint : dye.set(paint)
     point(a, tint)
     point(b, tint)
     point(c, tint)
@@ -90,19 +92,31 @@ export function fabrication() {
   function panel(points, z, depth, paint, edge) {
     plate([points.map(p => new T.Vector2(...p))], z, depth, paint, edge)
   }
+  // The adjoining facets of a stay share both endpoints. Keep the two
+  // recent edges in scratch space instead of allocating vectors per face.
+  const axis = new T.Vector3(),
+    u = new T.Vector3(),
+    v = new T.Vector3(),
+    p = new T.Vector3()
+  const rings = [
+    [[], []],
+    [[], []]
+  ]
   function rod(a, b, r, paint, sides = 7) {
-    const axis = new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()
-    const u = new T.Vector3(0, Math.abs(axis.y) > 0.9 ? 0 : 1, Math.abs(axis.y) > 0.9 ? 1 : 0)
+    axis.fromArray(b).sub(p.fromArray(a)).normalize()
+    u.set(0, Math.abs(axis.y) > 0.9 ? 0 : 1, Math.abs(axis.y) > 0.9 ? 1 : 0)
       .cross(axis)
       .normalize()
-    const v = new T.Vector3().crossVectors(axis, u)
-    const around = (p, j) =>
-      new T.Vector3(...p)
-        .addScaledVector(u, r * Math.cos((j * 2 * Math.PI) / sides))
-        .addScaledVector(v, r * Math.sin((j * 2 * Math.PI) / sides))
-        .toArray()
-    for (let j = 0; j < sides; j++)
-      quad(around(a, j), around(a, j + 1), around(b, j + 1), around(b, j), paint)
+    v.crossVectors(axis, u)
+    for (let j = 0; j <= sides; j++) {
+      const c = r * Math.cos((j * 2 * Math.PI) / sides)
+      const s = r * Math.sin((j * 2 * Math.PI) / sides)
+      const next = rings[j & 1],
+        prev = rings[1 - (j & 1)]
+      p.fromArray(a).addScaledVector(u, c).addScaledVector(v, s).toArray(next[0])
+      p.fromArray(b).addScaledVector(u, c).addScaledVector(v, s).toArray(next[1])
+      if (j) quad(prev[0], next[0], next[1], prev[1], paint)
+    }
   }
   function assemble(owner, name, lit, placements) {
     const g = new T.BufferGeometry()
@@ -157,6 +171,10 @@ export const disc = (x, y, r, n = 20) =>
   ])
 
 export function gantry(scene, track, mark) {
+  return finishBuild(gantrySteps(scene, track, mark))
+}
+
+export function* gantrySteps(scene, track, mark) {
   const root = new T.Group(),
     start = track.sample(0)
   root.name = 'Starting gantry'
@@ -218,6 +236,7 @@ export function gantry(scene, track, mark) {
         y = 0.68 + i * 0.66
       edge(x, y, -0.73, x, y, 0.73, 0.062)
     }
+    yield
     // Faceted skins on the outriggers, paint seams and strip lights.
     panel(
       [
@@ -359,6 +378,7 @@ export function gantry(scene, track, mark) {
       1.29,
       red
     )
+    yield
   }
   // Laminated centre panel is angled at each end. 3D cut letters keep
   // their own edges in reflections and cast shadows over the substrate.
@@ -418,7 +438,9 @@ export function gantry(scene, track, mark) {
     )
   }
   const laps = lapsFor(track)
+  yield
   const clock = timingBoard(root, fabrication(), letters, cool, laps)
+  yield
   frame.panel(
     [
       [-3.58, 5.63],
@@ -463,11 +485,13 @@ export function gantry(scene, track, mark) {
   lamps.name = 'Start lights'
   root.add(lamps)
   const permanent = [frame.count, lights.count]
+  yield
   for (const [i, letter] of outlines.entries()) {
     const shape = letter.map(ring => ring.map(v => new T.Vector2(v.x * 0.01725, 6.5 + v.y * 0.01725)))
     frame.plate(shape, 1.3, 0.19, aluminium, steel)
     lights.plate(shape, 1.31, 0, hdr(i < 5 ? 0xfaffff : red, i < 5 ? 1.55 : 2.55))
   }
+  yield
   const bridge = [frame.assemble(root, 'Timing bridge', false), lights.assemble(root, 'Marquee', true)]
   const off = hdr(0x211e2a, 1),
     on = hdr(0xff230b, 4),
@@ -568,6 +592,10 @@ function sailPrint(track) {
 // Feather flags. Only the leech is loose. Use one vertex stream on both
 // renderers, anchored to the curved stays in the frame assembly.
 export function sails(scene, track) {
+  return finishBuild(sailSteps(scene, track))
+}
+
+export function* sailSteps(scene, track) {
   const hardware = fabrication()
   const poles = [],
     cloth = []
@@ -647,9 +675,11 @@ export function sails(scene, track) {
         }
       }
       cloth.push(indices.length)
+      if (side > 0) yield
     }
   const supports = hardware.assemble(scene, 'Flagpoles', false)
   scene.userData.registerRoad?.(supports, poles)
+  yield
   const geometry = new T.BufferGeometry()
   const xyz = new T.Float32BufferAttribute(pos, 3)
   xyz.setUsage(T.StreamDrawUsage)
@@ -657,6 +687,7 @@ export function sails(scene, track) {
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
+  yield
   const map = sailPrint(track)
   const material = new T.MeshLambertMaterial({
     map,
@@ -708,6 +739,10 @@ export function sails(scene, track) {
 // A tight bend gets a stronger rhythm than a sweeper. The outside bank is
 // evaluated several car lengths ahead so the first board is visible on entry.
 export function chevrons(scene, track, mark) {
+  return finishBuild(chevronSteps(scene, track, mark))
+}
+
+export function* chevronSteps(scene, track, mark) {
   const { arrow } = raceColours(track.id)
   const zones = brakingZones(track)
   const frame = fabrication()
@@ -733,7 +768,9 @@ export function chevrons(scene, track, mark) {
     cull = []
   for (const side of [-1, 1]) {
     const positions = []
+    let samples = 0
     for (let s = 19; s < track.length - 36; s += 1.5) {
+      if (++samples % 192 === 0) yield
       const turn =
         (track.sample(s - 5).curvature + track.sample(s + 4).curvature + track.sample(s + 12).curvature) *
         side

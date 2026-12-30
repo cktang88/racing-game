@@ -7,7 +7,7 @@ import { splitStreets } from './districts.js'
 import { texture } from './textures.js'
 import { medianProfile } from './median.js'
 import { attenuators } from './attenuators.js'
-import { gantry, sails, chevrons, raceColours } from './festival.js'
+import { gantrySteps, sailSteps, chevronSteps, raceColours } from './festival.js'
 import { flagFall } from './flag-fall.js'
 import { nearbyInstances } from './instances.js'
 import { dividerRoom, roadSections } from './ribbons.js'
@@ -22,13 +22,13 @@ export function* signSteps(scene, track, timber) {
   const night = track.id === 'nami'
   const { mark, reserve } = sightlines()
   scene.userData.reserveSigns = reserve
-  const cull = [chevrons(scene, track, mark)]
+  const cull = [yield* chevronSteps(scene, track, mark)]
   yield
   cull.push(brakeBoards(scene, track, mark))
   yield
-  const signal = gantry(scene, track, mark)
+  const signal = yield* gantrySteps(scene, track, mark)
   yield
-  const flags = sails(scene, track)
+  const flags = yield* sailSteps(scene, track)
   yield
   const salute = flagFall(scene, track, raceColours(track.id))
   scene.userData.signals = (ticks, camera, time, me, raceTime, calm) => {
