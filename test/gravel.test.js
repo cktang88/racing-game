@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { nearbyInstances } from '../client/instances.js'
-import { footprint, rutMesh, looseSurfaceSteps } from '../client/loose-surface.js'
+import { footprint, rutMesh, looseSurfaceSteps, looseSurface as buildSurface } from '../client/loose-surface.js'
 import { gravel } from '../client/gravel.js'
+import { looseSurface } from '../client/tyre-plume.js'
 import { rearRubber } from '../client/impact-skids.js'
 
 test('a second road reuses the completed rut stencil without borrowing GPU resources or changing the seed', () => {
@@ -91,6 +92,47 @@ test('wheel ruts conform to the road on both dry circuits', () => {
     assert.equal(value(0, 0), 0)
     assert.equal(value(width / 2, 0), 0)
     assert.ok(value(width / 2, height / 2) > 140)
+  }
+})
+
+test('windblown ash and scree keep their colour and tyre spray across the steel joints', () => {
+  for (const [track, kind, stations] of [
+    [TRACKS.caldera, 'ash', [1848, 2643]],
+    [TRACKS.spire, 'scree', [1210, 1335, 2036]]
+  ]) {
+    const group = new T.Group()
+    const loader = { load: () => new T.Texture() }
+    const dirt = track.dirt.filter(p => stations.includes(p.s))
+    const cull = buildSurface(group, { ...track, dirt }, true, loader, () => {})
+    const [bed, lip] = group.children
+    assert.equal(bed.geometry, lip.geometry)
+    assert.equal(group.children.length, 3)
+    const camera = new T.PerspectiveCamera()
+    const pieces = group.getObjectByName('Scattered gravel')
+    const chip = new T.Color()
+    for (const station of stations) {
+      const patch = track.dirt.find(p => p.s === station)
+      const centre = track.sample(station, patch.x)
+      camera.position.set(centre.x, centre.y + 2, centre.z)
+      cull(camera)
+      assert.equal(pieces.count, 49)
+      pieces.getColorAt(0, chip)
+      assert.ok(chip.b > 0.6 * chip.r)
+      const { color } = bed.geometry.attributes
+      const stride = color.count / dirt.length
+      const mid = dirt.indexOf(patch) * stride + (stride - 1) / 2
+      // The shared sand scan is much stronger in red than blue.
+      assert.ok(color.getZ(mid) > 4 * color.getX(mid))
+      assert.equal(color.getX(mid) < 0.4, kind === 'ash')
+      for (const offset of [-8, 0, 8]) {
+        const car = { track: track.id, s: track.length + station + offset, x: patch.x, muddy: true }
+        assert.equal(looseSurface(car), kind)
+      }
+    }
+  }
+  // These two drifts start off the bridge, but partly overlap the steel.
+  for (const [s, x] of [[1852, -3.8], [2248, 2.8]]) {
+    assert.equal(looseSurface({ track: 'spire', s, x, muddy: true }), 'sand')
   }
 })
 

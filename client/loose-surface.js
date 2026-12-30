@@ -4,7 +4,7 @@ import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { LOOSE } from '../shared/surfaces.js'
 import { nearbyInstances } from './instances.js'
-import { scanPath, surfaceAt } from './districts.js'
+import { scanPath, surfaceAt, depositKind } from './districts.js'
 import { driftMask } from './stone-joins.js'
 
 // A layer of loose gravel surrounds a deeper 5 x 18 m strip. Shallow raised
@@ -124,6 +124,13 @@ function looseMaterial(sand, light, mask, loader, loam) {
   })
 }
 
+// Cancel the warm sand albedo in linear space. The same vertex colours
+// tint the thin scatter pass and the ridges, without a second material.
+const drifts = {
+  ash: { r: 0.28, g: 0.67, b: 1.88, chip: 0x746d6b },
+  scree: { r: 0.93, g: 1.95, b: 4.66, chip: 0xbfb5a5 }
+}
+
 export function rutMesh(track, random, patches = track.dirt) {
   return finishBuild(rutSteps(track, random, patches))
 }
@@ -146,7 +153,9 @@ function* rutSteps(track, random, patches) {
   const wash = (t, amount) => 0.5 + 0.5 * t * (1 + (1 - t * t) * amount)
   const near = new Float32Array(across + 1),
     far = new Float32Array(across + 1)
-  for (const { s, x } of patches) {
+  for (const patch of patches) {
+    const { s, x } = patch
+    const drift = drifts[depositKind(track, patch)]
     const phase = random() * Math.PI * 2
     const flip = s % 2 === 0
     const dry = 0.12 * Math.cos(phase)
@@ -154,6 +163,12 @@ function* rutSteps(track, random, patches) {
       const d = ((2 * i) / across - 1) * half
       near[i] = 0.21 * Math.sin(phase + d) + 0.075 * Math.cos(3 * phase - 2.7 * d)
       far[i] = 0.19 * Math.cos(2 * phase + d) + 0.1 * Math.sin(5 * phase + 2.4 * d)
+      if (drift) {
+        // Wind shears the two ends across the exposed deck.
+        const sweep = (0.15 * d * Math.sign(x)) / half
+        near[i] += sweep
+        far[i] -= sweep
+      }
     }
     for (let j = 0; j <= along; j++) {
       const v = j / along,
@@ -188,7 +203,10 @@ function* rutSteps(track, random, patches) {
         // a paler, crumbling bank. Fade the thin wash towards the paving.
         const crust = clamp(1 - 0.82 * edge)
         const tone = shade * (1 + dry + damp * (d < 0 ? tire : -tire))
-        colour.setXYZ(a, tone * (1 + 0.11 * crust), tone * (1 + 0.41 * crust), tone * (1 + 0.72 * crust))
+        if (drift) {
+          const light = tone * (1 + 0.47 * crust + 0.14 * Math.sin(2.1 * d + 0.78 * z + phase + left))
+          colour.setXYZ(a, light * drift.r, light * drift.g, light * drift.b)
+        } else colour.setXYZ(a, tone * (1 + 0.11 * crust), tone * (1 + 0.41 * crust), tone * (1 + 0.72 * crust))
         if (j < along && i < across) {
           index[at++] = a
           index[at++] = a + 1
@@ -331,8 +349,10 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge, fans = []
     pebbles.push(stone.matrix.clone())
     tints.push(new T.Color(tint).multiplyScalar(0.33 + random() * 0.8))
   }
-  for (const { s, x } of track.dirt) {
-    const tint = forest(s) ? 0x897466 : sand ? 0xdd9155 : 0x92542f
+  for (const patch of track.dirt) {
+    const { s, x } = patch
+    const drift = drifts[depositKind(track, patch)]
+    const tint = drift?.chip ?? (forest(s) ? 0x897466 : sand ? 0xdd9155 : 0x92542f)
     // Accumulate the larger pieces along the shoulders of the ruts.
     for (let i = 0; i < 49; i++) {
       const t = (random() * 2 - 1) * 8.67

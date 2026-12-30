@@ -1,5 +1,5 @@
 import { onGravel, onShoulder, shoulders } from '../shared/surfaces.js'
-import { surfaceAt, shoulderBed } from './districts.js'
+import { surfaceAt, shoulderBed, loosePatch, depositKind } from './districts.js'
 import { trackFor } from '../shared/track.js'
 import * as T from 'three'
 import { uploadPrefix } from './wet-buffer.js'
@@ -80,7 +80,7 @@ function vapour() {
 
 // Physical contact and visual material are independent. Spire's mine
 // and the Circus sand run under every driver, including the trail class.
-export function looseSurface(car, road = trackFor(car.track)) {
+export function looseSurface(car, road = trackFor(car.track), patch) {
   if (road.id === 'nami') return null
   const bed = surfaceAt(road, car.s, car.route)
   if (bed === 'beach') return 'beach'
@@ -101,7 +101,11 @@ export function looseSurface(car, road = trackFor(car.track)) {
       const s = road.local(car.s)
       if (s >= 3580 && s < 3678) return null
     }
-    if (road.id === 'caldera' || road.id === 'spire') return 'sand'
+    if (road.surface === 'sand') {
+      // Wheel probes already know the patch. Only a whole-car sample needs a lookup.
+      if (patch === undefined) patch = loosePatch(road, road.local(car.s), car.x)
+      return depositKind(road, patch)
+    }
     if (car.x && onShoulder(road, car.s, car.x)) {
       const s = road.local(car.s)
       for (const span of shoulders[road.id]) {
@@ -152,6 +156,8 @@ const materials = {
   cinder: material(0x754932, 0xc58c61, 0.54, 0.36, 1.84, 1.47, 2.6),
   saltpan: material(0xc6af8d, 0xfff0ce, 0.37, 0.44, 1.53, 1.52, 2.12),
   sand: material(0xc48851, 0xffdea0, 0.82, 0.57, 2.95, 2.14, 3.35),
+  ash: material(0x645f63, 0xc5bbb2, 0.84, 0.58, 2.81, 2.2, 3.1),
+  scree: material(0x968d81, 0xe5ded0, 0.63, 0.41, 2.12, 1.73, 3.27),
   arena: material(0xb58656, 0xf3d19e, 0.52, 0.45, 2.17, 1.63, 2.38),
   shale: material(0xa27454, 0xecc299, 0.74, 0.53, 2.63, 2.04, 3.06),
   gravel: material(0x8e7860, 0xddc69d, 0.58, 0.39, 2.22, 1.68, 3.35),

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { trackFor, CUT_WIDTH, HALF_WIDTH } from '../shared/track.js'
-import { JUMP, PAD, LOOSE, onShoulder } from '../shared/surfaces.js'
+import { JUMP, PAD, onShoulder } from '../shared/surfaces.js'
+import { loosePatch } from './districts.js'
 import { rearRubber } from './impact-skids.js'
 import { looseSurface } from './tyre-plume.js'
 import { axles } from './car-curves.js'
@@ -25,6 +26,8 @@ function soil(trough, rim, heave, cover) {
 const soils = {
   beach: soil(0x996938, 0xffde9c, 0.036, 0.72),
   sand: soil(0x643319, 0xe9a362, 0.03, 0.7),
+  ash: soil(0x28242a, 0x928a86, 0.022, 0.68),
+  scree: soil(0x504b47, 0xc7beb1, 0.017, 0.6),
   arena: soil(0x83502b, 0xe4ae70, 0.024, 0.64),
   mud: soil(0x341e14, 0xa46038, 0.029, 0.66),
   earth: soil(0x371f13, 0x815133, 0.019, 0.61),
@@ -130,20 +133,13 @@ function bed(track, s, x, route) {
     for (const pad of track.pads) if (abs(pad.s - s) < PAD.span && abs(x - pad.x) < PAD.half) return
   }
   const shoulder = !route && onShoulder(track, s, x)
-  let patch = false
-  if (!route)
-    for (const p of track.dirt) {
-      if (abs(p.s - s) < LOOSE.span && abs(x - p.x) < LOOSE.half) {
-        patch = true
-        break
-      }
-    }
+  const patch = route ? null : loosePatch(track, s, x)
   probe.s = s
   probe.x = x
   probe.route = route
-  probe.muddy = shoulder || patch
+  probe.muddy = shoulder || !!patch
   probe.rise = patch ? 0.067 : shoulder ? 0.041 + 0.008 * sin(3.7 * s) : 0
-  return looseSurface(probe, track)
+  return looseSurface(probe, track, patch)
 }
 
 // Each row of the ring is written once. Only a list of visible, connected

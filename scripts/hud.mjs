@@ -487,13 +487,19 @@ function displays() {
   if (value('status') !== 'water · slowing' || !el('status').classList.contains('rh-surface'))
     errors.push('water slowdown')
   const activeTrack = race.track
-  for (const [track, surface] of [['lido', 'mud'], ['caldera', 'sand']]) {
+  const approach = { s: me.s, x: me.x }
+  for (const [track, surface, location] of [
+    ['lido', 'mud', approach],
+    ['caldera', 'sand', approach],
+    ['caldera', 'ash', { s: 2643, x: -4.4 }],
+    ['spire', 'scree', { s: 1343, x: -2.4 }]
+  ]) {
     race.track = track
-    draw({})
+    draw(location)
     if (value('status') !== surface + ' · slowing') errors.push(track + ' slowdown')
   }
   race.track = activeTrack
-  draw({ power: 'trail' })
+  draw({ ...approach, power: 'trail' })
   if (value('status') !== 'Full grip' || document.querySelector('.rh-rough,.rh-surface'))
     errors.push('Mudlark should keep grip')
   draw({ power: 'clean', muddy: false })

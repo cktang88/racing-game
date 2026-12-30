@@ -1,3 +1,4 @@
+import { LOOSE } from '../shared/surfaces.js'
 import { MINING_ROAD } from '../shared/spire.js'
 import { rimSpan } from './caldera-crossing.js'
 
@@ -140,6 +141,21 @@ function roadSurface(id, name) {
 export function surfaceAt(track, s, route) {
   return roadSurface(track.id, district(track.id, track.local(s), route))
 }
+// Sample the centre of the deposit even when its tail crosses a deck joint.
+// In particular, the last four metres of the drift at 1,335 m lie on shale.
+export function loosePatch(track, station, x) {
+  for (const p of track.dirt) {
+    if (Math.abs(p.s - station) < LOOSE.span && Math.abs(x - p.x) < LOOSE.half) return p
+  }
+  return null
+}
+
+export function depositKind(track, patch) {
+  if (patch && track.surface === 'sand' && surfaceAt(track, patch.s) === 'steel')
+    return track.id === 'caldera' ? 'ash' : 'scree'
+  return track.surface
+}
+
 // Loose shoulders can begin before a change of terrain. The damp sand
 // left by the surf starts on the last paving stones above the cove.
 export function shoulderBed(track, [start, end]) {

@@ -1,4 +1,5 @@
 import { driftCoach, driftReward } from './drift-coach.js'
+import { depositKind, loosePatch } from './districts.js'
 import { brakeIndicator } from './braking.js'
 import { raceKeys } from './keyboard.js'
 import { trackFor } from '../shared/track.js'
@@ -376,7 +377,8 @@ export function createHUD(root, sound, activate) {
     const racing = ticks > 0 && !count && me.finish == null
     const rough = racing && me.rough && me.power !== 'trail' && !me.grind
     hud.classList.toggle('rh-rough', !!rough)
-    const terrain = me.muddy ? current.surface : 'gravel'
+    let terrain = me.muddy ? current.surface : 'gravel'
+    if (rough && terrain === 'sand') terrain = depositKind(current, loosePatch(current, current.local(me.s), me.x))
     const surface = rough ? terrain + ' · slowing' : me.muddy && me.power === 'trail' ? 'Full grip' : ''
     const usualStatus = me.phase
       ? 'Phase ' + seconds(me.phase)
