@@ -186,6 +186,29 @@ test('slow corners and boosts frame a flypast at the same point, independent of 
     }
     assert.ok(Math.abs(clock(me, 10)[0] - 1.5) < 1e-6, String(v))
     assert.ok(Math.abs(clock({ ...me, v: 0 }, 10.1)[0] - 1.6) < 1e-6)
-    assert.equal(clock({ ...me, s: volley[1] }, 20)[1], 0)
+    const impact = Math.max(volley[1], volley[2] - 2.65 * v)
+    assert.ok(Math.abs(clock({ ...me, s: impact }, 20)[1]) < 1e-6)
   }
+})
+
+
+test('slow drivers reach all five walls in the dust and braking cannot recall a leading firebrand', () => {
+  const sites = cues.vale.filter(([kind]) => kind === 'breach')
+  for (const v of [12, 18, 25, 34, 40, 65, 85]) {
+    const clock = cueClock(TRACKS.vale)
+    const me = { id: 'home', v }
+    let site = 0
+    for (let frame = 0; site < sites.length; frame++) {
+      me.s = 580 + frame * v / 60
+      const age = clock(me, frame / 60)[site]
+      if (me.s < sites[site][2]) continue
+      assert.ok(age > 0.7 && age < 2.67, 'age ' + age + ' at ' + v + ' m/s')
+      site++
+    }
+  }
+  // The leading stone has left, but the large one is still in the sling.
+  const clock = cueClock(TRACKS.vale)
+  const age = clock({ id: 'home', v: 40, s: 860 }, 1)[0]
+  assert.ok(Math.abs(age + 2.1) < 1e-6)
+  assert.equal(clock({ id: 'home', v: 0, s: 860 }, 1.125)[0], age + 0.125)
 })

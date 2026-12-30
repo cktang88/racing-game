@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { randomSource, at } from './lido-batch.js'
 import { finishBuild } from './build-steps.js'
-import { cueClock, cues } from './course-cues.js'
+import { breachFlight, cueClock, cues } from './course-cues.js'
 import { uploadPrefix } from './wet-buffer.js'
 
 const { sin, cos, min, max, abs, PI } = Math
@@ -301,8 +301,8 @@ export function breachEffects(group, track, material, map, software, shot = pitc
     // Counterbattery fire crosses the sightline diagonally above the road.
     for (let i = 0; i < 3; i++) {
       const elapsed = age + (i === 1 ? 0.53 + 0.18 * sin(index) : i === 2 ? 0.23 + 0.09 * cos(index) : 0)
-      if (elapsed > 0 || elapsed < -1.75) continue
-      const u = -elapsed / 1.75
+      if (elapsed > 0 || elapsed < -breachFlight) continue
+      const u = -elapsed / breachFlight
       const lateral = site.gate ? 64 : 77
       const travel = (site.gate ? -100 : -53) + i * 7
       pose.position

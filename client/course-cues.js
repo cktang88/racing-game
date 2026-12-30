@@ -9,6 +9,9 @@ export const monarchGrove = 496
 export const bellStrokes = [0.63, 0.96, 1.22, 2.14, 2.26, 2.43]
 export const slideBeats = [0.06, 0.59, 1.51, 1.83, 2.17, 2.58]
 export const blastBeats = [0, 0.17, 0.51, 1.02]
+// The first small firebrand precedes the main stone by up to 0.71 s.
+export const breachFlight = 1.75
+const breachLaunch = -breachFlight - 0.71
 // The mounted charge, field spectators and sound share this instant.
 export const joustStrike = 2.87
 export const joustSightline = 2927
@@ -108,14 +111,21 @@ export function cueClock(track, list = cues[track.id]) {
           const correction = (prediction - ages[i] - dt) * Math.min(1, dt * 4)
           ages[i] += dt + gain * Math.max(-dt * 0.27, Math.min(dt * 0.31, correction))
         } else ages[i] += dt
-      } else if (reset || ages[i] < (siege ? -1.75 : 0)) {
+      } else if (reset || ages[i] < (siege ? breachLaunch : 0)) {
         const trigger = list[i][1]
-        const pace = Math.max(siege ? 32 : 12, speed)
-        const peak = list[i][4] ?? 1.24
-        // Keep the first grid sequence clear of the countdown. Other
-        // effects need time to rise or cross into the driver's sightline.
-        const offset = siege ? 0 : Math.min(trigger - 5, (pace - 40) * peak)
-        ages[i] = (s - trigger + offset) / pace
+        const pace = Math.max(12, speed)
+        if (siege) {
+          // At a crawl wait until the driver is close enough to reach
+          // the falling masonry before the dust has settled.
+          const hit = Math.max(trigger, list[i][2] - pace * 2.65)
+          ages[i] = (s - hit) / pace
+        } else {
+          const peak = list[i][4] ?? 1.24
+          // Keep the first grid sequence clear of the countdown. Other
+          // effects need time to rise or cross into the driver's sightline.
+          const offset = Math.min(trigger - 5, (pace - 40) * peak)
+          ages[i] = (s - trigger + offset) / pace
+        }
       } else ages[i] += dt
     }
     previous = time
