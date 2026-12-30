@@ -252,6 +252,11 @@ export function* calderaMaterialSteps(group, software) {
   }
   const rock = surface('ochre', 0.62, 1, 0, 1.04)
   const fault = surface('seam', 0.53, 1, 0, 1.22)
+  // Each mesa has an outward-wound cap and sides with its foot buried.
+  // Skip the interior layers of those overlapping shells. The arches
+  // and mine still need both faces, sharing the same scans and relief.
+  const vault = rock.clone()
+  rock.side = fault.side = T.FrontSide
   const talus = surface('plate', 0.75, 0.98, 0, 0.17)
   const basalt = surface('basalt', 0.92, 0.84)
   const earth = surface('wash', 0.83)
@@ -280,6 +285,7 @@ export function* calderaMaterialSteps(group, software) {
   beds.anisotropy = 2
   sandstone(rock, beds)
   sandstone(fault, beds)
+  sandstone(vault, beds)
   // The ungraded basalt sample is dark graphite, about 1.4% linear.
   // Correct its warm bias and expose the fine joints in the shadow.
   basalt.color.setRGB(6.65, 8.34, 12.4)
@@ -330,6 +336,7 @@ export function* calderaMaterialSteps(group, software) {
   return {
     rock,
     fault,
+    vault,
     basalt,
     incandescent,
     current,

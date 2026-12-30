@@ -130,7 +130,7 @@ function* adit({ track, frame, batch }) {
   const pos = s => frame(cut.point(s, 0))
   const m = batch('hardware', 85, -280, true),
     timber = batch('timber', 85, -280, true),
-    rock = batch('rock', 85, -280, true)
+    rock = batch('vault', 85, -280, true)
   const lamps = batch('bulbs', 85, -280),
     sign = batch('print', 85, -280),
     glow = batch('glow', 85, -280)

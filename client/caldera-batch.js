@@ -145,6 +145,7 @@ const span = {
   earth: 174,
   rock: 154,
   fault: 154,
+  vault: 154,
   brush: 92,
   talus: 93,
   skin: 114,
@@ -217,7 +218,7 @@ export function batches(group, materials) {
       const m = mesh.build(group, materials[label], label, cast)
       if (!m || !track) continue
       fixedTile(m)
-      if (label === 'rock' || label === 'fault') {
+      if (label === 'rock' || label === 'fault' || label === 'vault') {
         m.userData.mesa = true
       }
       // Steelwork inside the mine and on the two crossings disappears

@@ -720,7 +720,7 @@ function stoneSpan(batch, track, mesa, s, skew, scale) {
   const rand = randomSource(s)
   const p = track.sample(s),
     place = frame(p, skew),
-    stone = batch('rock', p.x, p.z, true)
+    stone = batch('vault', p.x, p.z, true)
   const rings = 36
   let last,
     previous,
