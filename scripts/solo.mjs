@@ -35,6 +35,16 @@ try {
   const stamp = Date.now()
   const note = (...args) => console.log(Math.round((Date.now() - stamp) / 1000), ...args)
   const ready = () => p.locator('#loading').waitFor({ state: 'hidden' })
+  // The hidden HUD retains the previous finish speed while the next
+  // circuit loads. Only drive and photograph the new round once it opens.
+  const moving = speed =>
+    p.waitForFunction(
+      threshold =>
+        document.body.dataset.view === 'race' &&
+        !document.body.dataset.gridLoading &&
+        +document.querySelector('[data-part=speed]').textContent > threshold,
+      speed
+    )
   const clock = () => p.locator('[data-part=time]').textContent()
   const series = () => p.evaluate(() => JSON.parse(localStorage.getItem('turbolido.series') || 'null'))
   await p.addInitScript(() => {
@@ -57,7 +67,7 @@ try {
   await p.keyboard.press('Escape')
   await act('series')
   await p.keyboard.down('w')
-  await p.waitForFunction(() => document.querySelector('[data-part=speed]').textContent > 35)
+  await moving(35)
   await p.keyboard.up('w')
   await p.keyboard.press('Escape')
   await p.waitForSelector('#modal[open][data-screen=pause]')
@@ -93,7 +103,8 @@ try {
     }
     if (i >= 2) await act('continue')
     await p.keyboard.down('w')
-    await p.waitForFunction(() => document.querySelector('[data-part=speed]').textContent > 80)
+    await moving(80)
+    assert.equal(await p.locator('[data-part=lap]').textContent(), '1')
     await p.keyboard.down('Shift')
     await p.keyboard.down('Space')
     note('Round', i + 1)
