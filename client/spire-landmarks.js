@@ -3,7 +3,7 @@ import * as T from 'three'
 import { batches, frame, randomSource, tau } from './lido-batch.js'
 import { courseTextures } from './textures.js'
 import { SPIRE_SUN } from './daylight.js'
-import { sunflecks } from './spire-sunflecks.js'
+import { sunflecks, frondLight } from './spire-sunflecks.js'
 import { leafEdges } from './leaf-edges.js'
 import { stationBeacon } from './spire-beacon.js'
 import { slideSteps } from './spire-slide.js'
@@ -486,8 +486,8 @@ export function* addLandmarkSteps(group, track, software) {
       fern: new T.MeshStandardMaterial({
         ...common,
         map: map('spire/fern'),
-        color: new T.Color(1.54, 1.97, 1.63),
-        emissive: new T.Color(0x0f1e09),
+        color: new T.Color(3.48, 4.25, 3.73),
+        emissive: new T.Color(0x061105),
         alphaTest: 0.34,
         roughness: 0.87
       }),
@@ -579,5 +579,7 @@ export function* addLandmarkSteps(group, track, software) {
   delete soil.shadeRoots
   group.userData.spireSlide = yield* slideSteps(track, soil, software)
   delete group.userData.spireSoil
-  return yield* b.finishSteps(track, light => forestLight(b, track, ground, group, light, software))
+  const update = yield* b.finishSteps(track, light => forestLight(b, track, ground, group, light, software))
+  yield* frondLight(group, b.materials.fern)
+  return update
 }

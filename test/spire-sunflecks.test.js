@@ -4,7 +4,7 @@ import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { finishBuild } from '../client/build-steps.js'
 import { SPIRE_SUN } from '../client/daylight.js'
-import { sunflecks } from '../client/spire-sunflecks.js'
+import { frondLight, sunflecks } from '../client/spire-sunflecks.js'
 
 test('Spire projects one fixed canopy through the road and shoulder, respecting full shade', () => {
   const group = new T.Group()
@@ -26,8 +26,15 @@ test('Spire projects one fixed canopy through the road and shoulder, respecting 
   }
   const road = layer('gravel', 0)
   const verge = layer('forest', 3)
+  const duff = layer('duff', 0)
+  duff.name = 'Spire · redwood duff'
+  const fern = layer('fern', 0)
+  const colours = new Uint8Array(fern.geometry.attributes.position.count * 3)
+  fern.geometry.setAttribute('color', new T.BufferAttribute(colours, 3, true))
   for (const compact of [true, false]) {
     finishBuild(sunflecks(group, { cover: () => 0 }, compact))
+    colours.fill(96)
+    finishBuild(frondLight(group, fern.material))
     const map = road.material.lightMap
     assert.equal(map, verge.material.lightMap)
     assert.equal(map.channel, 2)
@@ -43,6 +50,7 @@ test('Spire projects one fixed canopy through the road and shoulder, respecting 
       const p = 4 * (Math.floor(a.getX(i) * width) + Math.floor(a.getY(i) * height) * width)
       if (data[p] > 160) {
         assert.ok(data[p] > data[p + 1] && data[p + 1] > data[p + 2])
+        assert.ok(colours[3 * i] > colours[3 * i + 1] && colours[3 * i + 1] > colours[3 * i + 2])
         bright++
       }
       if (data[p] < 35) dark++
@@ -50,5 +58,8 @@ test('Spire projects one fixed canopy through the road and shoulder, respecting 
     assert.ok(bright > 20 && dark > 20)
     finishBuild(sunflecks(group, { cover: () => 1 }, compact))
     assert.ok(!road.material.lightMap.image.data.some(Boolean))
+    colours.fill(96)
+    finishBuild(frondLight(group, fern.material))
+    assert.ok(colours.every(c => c === 96))
   }
 })

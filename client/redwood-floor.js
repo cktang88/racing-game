@@ -61,11 +61,11 @@ export function buttresses(b, soil, x, z, r, compact) {
 // Fronds follow the profiles in Poly Haven's Fern 02. Each starts at a
 // common rhizome with separate elevation, azimuth, arch and sag.
 const fronds = [
-  [0.15, 0.029, 0.937, 0.077],
-  [0.39, 0.231, 0.976, 0.086],
-  [0.585, 0.531, 0.98, 0.077],
-  [0.571, 0.014, 0.48, 0.067],
-  [0.79, 0.093, 0.89, 0.063]
+  [0.15, 0.052, 0.89, 0.077],
+  [0.39, 0.237, 0.976, 0.086],
+  [0.585, 0.501, 0.975, 0.077],
+  [0.571, 0.035, 0.489, 0.067],
+  [0.79, 0.105, 0.891, 0.063]
 ]
 
 function swordFern(b, soil, x, z, r, random, compact) {
@@ -73,32 +73,43 @@ function swordFern(b, soil, x, z, r, random, compact) {
   const angle = random() * tau
   const n = (compact ? 5 : 8) + Math.floor(random() * 4)
   const shade = random()
-  const tint = shade < 0.08 ? 0xfac87f : shade < 0.28 ? 0x9be2a1 : 0xe4ffb7
+  const tint = shade < 0.16 ? 0x99dbb4 : shade < 0.63 ? 0xaadd99 : 0xd2f39a
+  const droop = 0.09 + 0.15 * random()
   for (let i = 0; i < n; i++) {
     const turn = angle + 2.39996 * i + 0.26 * random()
     const f = frame([x, bed - 0.075, z], turn)
-    const length = r * (0.67 + 0.59 * random())
-    const reach = length * (0.36 + (0.53 * i) / n)
-    const up = length * (0.7 + 0.26 * random())
-    const end = length * (0.83 - (0.59 * i) / n)
+    const length = r * (0.74 + 0.61 * random())
+    const reach = length * (0.32 + (0.65 * i) / n)
+    const up = length * (0.69 + 0.32 * random())
+    const end = length * (0.91 - ((0.65 + droop) * i) / n)
     const [u, v, w, half] = fronds[Math.floor(random() * fronds.length)]
-    const width = length * half * 1.95
+    const width = length * half * (1.6 + 0.51 * random())
     const twist = random() - 0.5
-    const rows = (compact ? [0, 0.52, 1] : [0, 0.27, 0.59, 0.84, 1]).map(t => {
-      const bend = 0.26 * twist * t * t * length
+    // The lower, older fronds bow onto the duff and weather to bronze.
+    // Keep the pinnae of the new, upright shoots visible from the road.
+    const faded = i > n * 0.65 && random() < 0.39
+    const colour = faded ? (shade < 0.35 ? 0xc78855 : 0xe6b969) : tint
+    const curve =
+      compact || length < 0.83
+        ? [0, 0.52, 1]
+        : length > 1.22 && i >= n * 0.26
+          ? [0, 0.29, 0.52, 0.76, 1]
+          : [0, 0.37, 0.72, 1]
+    const rows = curve.map(t => {
+      const bend = 0.29 * twist * t * t * length
       const y = up * 2 * t * (1 - t) + end * t * t
-      const roll = 0.28 + twist * t * 1.8
+      const roll = 0.22 + twist * t * 1.95
       return [-1, 1].map(side => {
         const d = width * side
         return [
           ...f(reach * t, y + d * sin(roll), bend + d * cos(roll)),
           u + half * side,
           v + t * (w - v),
-          0.12 + 0.88 * Math.sqrt(t)
+          0.055 + (0.54 - (0.12 * i) / n) * Math.sqrt(t) * (1 + 0.24 * side * twist)
         ]
       })
     })
-    b.sheet(rows, tint, 'fern', 102)
+    b.sheet(rows, colour, 'fern', 102)
   }
 }
 
@@ -110,7 +121,7 @@ export function* understorey(b, track, soil, compact) {
     for (const side of [-1, 1]) {
       if (rng() < 0.14) continue
       const distance = 1.48 + 5.6 * rng() ** 1.7
-      const size = 0.93 + 0.86 * rng()
+      const size = 1.08 + 0.91 * rng()
       const count = 5 + Math.floor(rng() * 9)
       for (let i = 0; i < count; i++) {
         const station = s + 6 * (rng() - 0.5)
@@ -119,7 +130,7 @@ export function* understorey(b, track, soil, compact) {
         const edge = route ? CUT_WIDTH : HALF_WIDTH
         const d = max(1.15, distance + 3.2 * (rng() - 0.5))
         const p = track.sample(station, side * (edge + d), route)
-        const radius = min(0.86 * d, size * (0.54 + 0.78 * rng()))
+        const radius = min(0.77 * d, size * (0.57 + 0.63 * rng()))
         const seed = randomSource(73 + Math.floor(rng() * 149819))
         if (compact && i % 2) continue
         swordFern(b, soil, p.x, p.z, radius, seed, compact)

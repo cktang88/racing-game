@@ -132,3 +132,28 @@ export function* sunflecks(group, light, compact) {
     material.lightMapIntensity = 3.75
   }
 }
+
+// Backlit foliage picks up the warmth of the same gaps. Work on the
+// existing vertex colours so the fronds need no extra texture samples.
+export function* frondLight(group, fern) {
+  const { image } = group.getObjectByName('Spire · redwood duff').material.lightMap
+  for (const mesh of group.children) {
+    if (mesh.material !== fern) continue
+    const { position, color } = mesh.geometry.attributes
+    const pos = position.array,
+      rgb = color.array
+    for (let i = 0; i < pos.length; i += 3) {
+      if (i % 30000 === 0) yield
+      const d = pos[i] * x + pos[i + 2] * z
+      const u = pos[i + 2] * x - pos[i] * z - left
+      const v = pos[i + 1] - d * slope - base - shear * u
+      if (v < 0 || u < 0 || u >= width || v >= height) continue
+      const pixel = floor((u * image.width) / width) + image.width * floor((v * image.height) / height)
+      const light = image.data[4 * pixel] / 255
+      if (light === 0) continue
+      rgb[i] = min(255, rgb[i] * (1 + 2.41 * light))
+      rgb[i + 1] = min(255, rgb[i + 1] * (1 + 1.22 * light))
+      rgb[i + 2] = min(255, rgb[i + 2] * (1 + 0.4 * light))
+    }
+  }
+}
