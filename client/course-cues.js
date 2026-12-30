@@ -1,3 +1,5 @@
+import { faroClock } from './formation.js'
+
 // Trigger at the chase driver's approach, then let falling debris and
 // sound run in race seconds even when the driver brakes. Nothing here
 // modifies a vehicle, the collision map or the multiplayer timeline.
@@ -68,6 +70,7 @@ export function driverShow(owns = () => true) {
 
 export function cueClock(track, list = cues[track.id]) {
   const ages = new Float64Array(list.length)
+  const flight = track.id === 'lido' && faroClock()
   let previous, last, driver, lap
   return (me, time) => {
     // Cars line up on negative stations behind the timing bridge.
@@ -78,6 +81,9 @@ export function cueClock(track, list = cues[track.id]) {
     // Stations were framed at 40 m/s. Predict arrival only until launch,
     // then run on race time so a brake tap cannot rewind a projectile.
     const speed = Math.min(88, me.v ?? 40)
+    // The continuous smoke trail and Doppler emitter need an earlier
+    // history than the short particle cues. Share their path parameter.
+    if (flight) ages.faro = flight(s, speed, dt, reset)
     for (let i = 0; i < list.length; i++) {
       // A breach is keyed to the impact. Other cues start at age zero,
       // even if they share a circuit with the incoming projectiles.

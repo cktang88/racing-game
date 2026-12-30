@@ -37,10 +37,12 @@ function range(p, ear, lift) {
 
 // Emit only the closest section of each train. One mono emitter moves in
 // the driver's frame regardless of camera zoom, route or lap number.
-export function passSound(p, track, t, car, ear) {
+export function passSound(p, track, t, car, ear, ages) {
   const lift = (car.lift || 0) + 1.1
   let reach, radius, gain, pitch
   if (track.id === 'lido') {
+    if (ages !== undefined) t = ages?.faro
+    if (t == null) return false
     if (!formation(t, p)) return false
     reach = 335
     const d = range(p, ear, lift)
@@ -151,10 +153,10 @@ export function trackVoice(ctx, mix, layers) {
     voice.stop(time + 0.06)
     voice = null
   }
-  function update(me, race, time, fresh, track, ear, calm) {
+  function update(me, race, time, fresh, track, ear, calm, ages) {
     if (!data) return
     const t = race && sceneTime(race, 0, 0)
-    const audible = race && !(calm && track.id === 'lido') && passSound(pose, track, t, me, ear)
+    const audible = race && !(calm && track.id === 'lido') && passSound(pose, track, t, me, ear, ages)
     if (!audible) return release(time)
     const { start, gain, bands } = loops[track.id]
     if (voice && (track.id !== circuit || fresh || t < last || t - last > 0.5)) release(time)

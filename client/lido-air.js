@@ -355,10 +355,13 @@ export function airShow(group, b) {
     body => {
       for (const flank of [-1, 0, 1]) plane(body, flank)
     },
-    (mesh, t, camera, live) => {
-      const flight = airPass(t, mesh)
-      smoke(t, camera, mesh.userData.flight.age, flight && live)
-      return live && flight
+    (mesh, t, camera, live, ages) => {
+      // Direct flight-path inspections pass a path coordinate. Races pass
+      // the shared encounter state, including an explicit null off course.
+      const phase = ages === undefined ? t : ages?.faro
+      const flight = live && phase != null && airPass(phase, mesh)
+      smoke(phase, camera, flight ? mesh.userData.flight.age : 0, flight)
+      return flight
     },
     520
   )

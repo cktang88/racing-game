@@ -304,8 +304,8 @@ export function batches(group, materials, sun, metric = false) {
     draw(primitives(() => body, metric))
     const mesh = finishBuild(body.build(group))
     mesh.visible = pose(mesh, 0, null, false) !== false
-    moving.push((t, camera, live) => {
-      const ready = pose(mesh, t, camera, live)
+    moving.push((t, camera, live, ages) => {
+      const ready = pose(mesh, t, camera, live, ages)
       mesh.visible =
         ready !== false && (!camera || mesh.position.distanceToSquared(camera.position) < range * range)
     })
@@ -401,8 +401,8 @@ export function batches(group, materials, sun, metric = false) {
     }
     // Small details retire before the building silhouettes. The same
     // indexed cells serve the shadow and colour passes in both renderers.
-    return function update(time, dt, camera, scale = 1, sunMap = false, live = false) {
-      for (const pose of moving) pose(time, camera, live)
+    return function update(time, dt, camera, scale = 1, sunMap = false, live = false, me, ages) {
+      for (const pose of moving) pose(time, camera, live, ages)
       materials.shade.opacity = sunMap ? 0.24 : 0.61
       if (!camera) return
       materials.surf.map.offset.x = 0.048 * time

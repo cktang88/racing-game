@@ -5,8 +5,10 @@ import { TRACKS } from '../shared/track.js'
 import { airPass, airShow } from '../client/lido-air.js'
 import { formation, showPeriod } from '../client/formation.js'
 import { batches } from '../client/lido-batch.js'
+import { driverShow } from '../client/course-cues.js'
+import { passSound } from '../client/track-audio.js'
 
-test('two swept passes repeat on the room clock, climbing clear of the sea stacks', () => {
+test('the two display paths loop continuously and climb clear of the sea stacks', () => {
   const jet = new T.Object3D(),
     p = {},
     q = {}
@@ -91,4 +93,65 @@ test('Faro is one body draw and one plume, with exact replay seeks and no calm o
   assert.ok(!team.visible && !smoke.visible)
   draw(22)
   assert.ok(!team.visible && !smoke.visible)
+  // The room time would put this pass well outside the viewpoint.
+  update(22, 1 / 60, camera, 1, false, true, null, { faro: 5.25 })
+  assert.ok(team.visible && smoke.visible)
+  for (const [i, x] of [position, color, uv].entries()) assert.deepEqual(x.array, original[i])
+  update(5.25, 1 / 60, camera, 1, false, true, null, { faro: null })
+  assert.ok(!team.visible && !smoke.visible)
+})
+
+test('Faro arrives independently at both crossings and the sound travels from the same path', () => {
+  const track = TRACKS.lido
+  for (const [station, centre] of [
+    [130, 5.33],
+    [1975, 33.1]
+  ]) {
+    for (const v of [15, 40, 60, 85]) {
+      const a = driverShow(c => c.id === 1),
+        b = driverShow(c => c.id === 2)
+      const lead = { id: 1, v },
+        late = { id: 2, v }
+      const emitters = [{}, {}]
+      const heard = [[], []]
+      for (let tick = -240; tick <= 540; tick++) {
+        const now = 48.7 + tick / 60
+        lead.s = station + (v * tick) / 60
+        late.s = lead.s - 7 * v
+        assert.equal(a(track, late, now), null)
+        assert.equal(b(track, lead, now), null)
+        for (const [i, car] of [lead, late].entries()) {
+          const ages = (i ? b : a)(track, car, now)
+          const aud = passSound(emitters[i], track, now, car, track.sample(car.s), ages)
+          if (tick === i * 420) {
+            assert.ok(Math.abs(ages.faro - centre) < 1e-6)
+            assert.ok(aud)
+            assert.ok(emitters[i].age < 0, 'engine pressure arrives after its visible source')
+          }
+          if (aud && Math.abs(tick - i * 420) < 80)
+            heard[i].push([tick - 420 * i, emitters[i].pan, emitters[i].rate])
+        }
+      }
+      assert.ok(heard[0].length >= 55)
+      assert.equal(heard[0].length, heard[1].length)
+      for (const [i, a] of heard[0].entries())
+        assert.ok(a.every((x, j) => Math.abs(x - heard[1][i][j]) < 1e-7))
+      assert.equal(passSound({}, track, centre, lead, track.sample(station), null), false)
+    }
+  }
+})
+
+test('a stopped driver sees the team finish one pass and leave the bay quiet', () => {
+  const read = driverShow(),
+    track = TRACKS.lido
+  const car = { s: 1935, v: 40 }
+  const start = read(track, car, 0).faro
+  car.v = 0
+  for (let i = 1; i <= 400; i++) {
+    const phase = read(track, car, i / 4).faro
+    if (i < 39) assert.ok(Math.abs(phase - start - i / 4) < 1e-6)
+    else if (i > 40) assert.equal(phase, null)
+  }
+  car.s = track.length + 130
+  assert.equal(read(track, car, 100.1).faro, 5.33)
 })

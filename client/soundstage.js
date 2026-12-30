@@ -179,7 +179,7 @@ export function createSoundstage(ctx, master, noise) {
     field(me, race, t, fresh, point)
     // Keep the normal engine, road and field mix in the finish camera.
     // Drop the previous driver's pass-by sound before following a rival.
-    location(me, ages === null ? null : race, t, fresh, track, point, calm)
+    location(me, ages === null ? null : race, t, fresh, track, point, calm, ages)
     reflections(me, t, fresh)
     const fire =
       me.boosting && !boosted && !me.air && !me.rampFlight && !me.finish && t - boostAt > 0.36 && !fresh
