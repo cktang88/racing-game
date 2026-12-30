@@ -51,7 +51,7 @@ test('all six strikes coincide with the clapper at the lip and the axle stays fi
 test('the belfry keeps its static casting in reduced motion and culls away from the portal', () => {
   const group = new T.Group(), camera = new T.PerspectiveCamera()
   const update = courseAction(group, track, true)
-  const [bells] = group.children
+  const bells = group.getObjectByName('Bellfort · cast bells')
   const me = { id: 'car', s: start + 40 }
   camera.position.copy(track.sample(me.s))
   update(5, me, camera, 1, false)
