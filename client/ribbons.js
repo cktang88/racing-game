@@ -13,6 +13,7 @@ export function ribbons(scene, track) {
   const visibility = roadVisibility()
   scene.userData.cullRoad = visibility.update
   scene.userData.registerRoad = visibility.register
+  scene.userData.registerRoadSteps = visibility.registerSteps
   function strip(
     material,
     x1,

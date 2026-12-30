@@ -1,4 +1,5 @@
 import { finishBuild } from './build-steps.js'
+import { normalSteps } from './geometry-steps.js'
 import { courseKit } from './course-kit.js'
 import * as T from 'three'
 import { LOOSE } from '../shared/surfaces.js'
@@ -105,10 +106,20 @@ function looseMaterial(sand, light, mask, loader, loam) {
 }
 
 export function rutMesh(track, random, patches = track.dirt) {
-  const coord = [],
-    uv = [],
-    index = [],
-    colour = []
+  return finishBuild(rutSteps(track, random, patches))
+}
+
+// Write the known grid straight into the final buffers. A long course
+// has 25 patches, so let the caller service input after each one.
+function* rutSteps(track, random, patches) {
+  const n = patches.length * (across + 1) * (along + 1)
+  const coord = new T.BufferAttribute(new Float32Array(3 * n), 3)
+  const uv = new T.BufferAttribute(new Float32Array(2 * n), 2)
+  const colour = new T.BufferAttribute(new Float32Array(3 * n), 3)
+  const Index = n > 65535 ? Uint32Array : Uint16Array
+  const index = new Index(patches.length * along * across * 6)
+  let vertex = 0,
+    at = 0
   for (const { s, x } of patches) {
     const phase = random() * Math.PI * 2
     const flip = s % 2 === 0
@@ -116,6 +127,8 @@ export function rutMesh(track, random, patches = track.dirt) {
       const v = j / along,
         z = (v * 2 - 1) * span
       const p = track.sample(s + z, x)
+      const dx = Math.cos(p.heading),
+        dz = Math.sin(p.heading)
       const wave = 0.16 * Math.sin(z * 0.45 + phase)
       for (let i = 0; i <= across; i++) {
         const u = i / across,
@@ -129,21 +142,29 @@ export function rutMesh(track, random, patches = track.dirt) {
           border * (0.02 + random() * 0.028 - 0.02 * rut + 0.034 * clamp(1 - Math.abs(groove - 0.47) * 5))
         const tire = Math.max(0, 1 - groove * 1.55)
         const shade = (0.82 + 0.18 * random()) * (0.78 + 0.22 * border) * (1 - 0.34 * rut - 0.2 * tire)
-        const a = coord.length / 3,
+        const a = vertex++,
           b = a + across + 1
-        coord.push(p.x + Math.cos(p.heading) * d, p.y + y, p.z + Math.sin(p.heading) * d)
-        uv.push(flip ? 1 - u : u, flip ? 1 - v : v)
-        colour.push(shade, shade, shade)
-        if (j < along && i < across) index.push(a, a + 1, b, b, a + 1, b + 1)
+        coord.setXYZ(a, p.x + dx * d, p.y + y, p.z + dz * d)
+        uv.setXY(a, flip ? 1 - u : u, flip ? 1 - v : v)
+        colour.setXYZ(a, shade, shade, shade)
+        if (j < along && i < across) {
+          index[at++] = a
+          index[at++] = a + 1
+          index[at++] = b
+          index[at++] = b
+          index[at++] = a + 1
+          index[at++] = b + 1
+        }
       }
     }
+    yield
   }
   const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.Float32BufferAttribute(coord, 3))
-  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geometry.setAttribute('color', new T.Float32BufferAttribute(colour, 3))
-  geometry.setIndex(index)
-  geometry.computeVertexNormals()
+  geometry.setAttribute('position', coord)
+  geometry.setAttribute('uv', uv)
+  geometry.setAttribute('color', colour)
+  geometry.setIndex(new T.BufferAttribute(index, 1))
+  yield* normalSteps(geometry)
   return geometry
 }
 
@@ -151,8 +172,8 @@ export function looseSurface(owner, track, light, loader, verge) {
   return finishBuild(looseSurfaceSteps(owner, track, light, loader, verge))
 }
 
-function rutBeds(owner, track, random, patches, material, scatter, tint) {
-  const ground = rutMesh(track, random, patches)
+function* rutBeds(owner, track, random, patches, material, scatter, tint) {
+  const ground = yield* rutSteps(track, random, patches)
   const mesh = new T.Mesh(ground, material)
   mesh.receiveShadow = true
   // The thin lip shares the ruts' culling and footprint. Draw it just
@@ -172,7 +193,8 @@ function rutBeds(owner, track, random, patches, material, scatter, tint) {
   lip.receiveShadow = true
   owner.add(mesh, lip)
   const ends = patches.map((_, i) => (i + 1) * across * along * 6)
-  owner.userData.registerRoad?.(mesh, ends, 0.08, lip)
+  if (owner.userData.registerRoadSteps) yield* owner.userData.registerRoadSteps(mesh, ends, 0.08, lip)
+  else owner.userData.registerRoad?.(mesh, ends, 0.08, lip)
 }
 
 export function* looseSurfaceSteps(owner, track, light, loader, verge) {
@@ -184,11 +206,11 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
   const forest = s => track.id === 'spire' && surfaceAt(track, s) === 'gravel'
   const ordinary = track.dirt.filter(p => !forest(p.s))
   const main = looseMaterial(sand, light, coverage, loader)
-  rutBeds(owner, track, random, ordinary, main, scatter, sand ? 0xffdcb1 : 0xdab18a)
+  yield* rutBeds(owner, track, random, ordinary, main, scatter, sand ? 0xffdcb1 : 0xdab18a)
   if (ordinary.length < track.dirt.length) {
     yield
     const soil = looseMaterial(false, light, coverage, loader, true)
-    rutBeds(
+    yield* rutBeds(
       owner,
       track,
       random,
@@ -198,6 +220,7 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
       0xcfb891
     )
   }
+  yield
   // Separate UVs for the eroded lip. The grip width comes from the
   // ribbon, while the adjoining road shows through the final grains.
   const shoulder = main.clone()
@@ -211,11 +234,14 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
   if (track.id === 'spire') shoulder.color.set(0xb8aea3)
   if (track.id === 'vale') shoulder.color.set(0xf8d6bc)
   if (track.id === 'delta') shoulder.color.set(0xe8d4be)
+  yield
   verge(shoulder, half * 2, span * 2)
+  yield
   const pebbles = [],
     tints = [],
     stone = new T.Object3D()
   for (const { s, x } of track.dirt) {
+    const tint = forest(s) ? 0x897466 : sand ? 0xdd9155 : 0x92542f
     // Accumulate the larger pieces along the shoulders of the ruts.
     for (let i = 0; i < 49; i++) {
       const t = (random() * 2 - 1) * 8.67
@@ -228,9 +254,9 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge) {
       stone.rotation.set(random() * 0.4, random() * Math.PI, random() * 0.46)
       stone.updateMatrix()
       pebbles.push(stone.matrix.clone())
-      const tint = new T.Color(forest(s) ? 0x897466 : sand ? 0xdd9155 : 0x92542f)
-      tints.push(tint.multiplyScalar(0.33 + random() * 0.8))
+      tints.push(new T.Color(tint).multiplyScalar(0.33 + random() * 0.8))
     }
+    yield
   }
   const pieces = new T.InstancedMesh(
     new T.IcosahedronGeometry(1, light ? 0 : 1),
