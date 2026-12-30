@@ -8,6 +8,7 @@ import { finishBuild } from '../client/build-steps.js'
 import { shipyard, seeded, clearance, at } from '../client/nami-batch.js'
 import { residential } from '../client/nami-city.js'
 import { pedestrians } from '../client/nami-pedestrians.js'
+import { ferryLanding, pierStop } from '../client/nami-wharf.js'
 import { promenade } from '../client/nami-quay.js'
 
 const track = TRACKS.nami
@@ -17,6 +18,8 @@ function streets() {
   const { place, animate } = pedestrians(group, track)
   b.people = place
   finishBuild(promenade(b, track))
+  ferryLanding(b, track)
+  pierStop(b, track)
   finishBuild(residential(b, track, seeded(1806546111), clearance(track), []))
   b.finish()
   const bytes = readFileSync(new URL('../public/people/gallery.bin', import.meta.url))
@@ -55,7 +58,7 @@ test('the warm street waits for its shared wardrobe and only reacts to the local
   assert.equal(crowd.visible, false)
 })
 
-test('restaurant customers and staff have solid landings under their shoes on the bend', () => {
+test('restaurant staff, diners and ferry passengers have solid landings under their shoes', () => {
   const { group, look } = streets()
   const surfaces = group.children.filter(o => o.name.endsWith(' steel') || o.name === 'Nami · quay')
   const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 0.3)
@@ -66,7 +69,9 @@ test('restaurant customers and staff have solid landings under their shoes on th
     [1104, 1, 'host'],
     [1114, 1, 'supper'],
     [1141, 1, 'vendor'],
-    [1219, 1, 'queue']
+    [1219, 1, 'queue'],
+    [2725, -1, 'queue'],
+    [2725, -1, 'commuter']
   ]) {
     look(s, side)
     const person = group.getObjectByName('Nami · street ' + name)

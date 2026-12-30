@@ -16,6 +16,7 @@ import { frame, at, shipyard, clearance, seeded } from './nami-batch.js'
 import { harbourLighting } from './nami-light.js'
 import { signUV } from './nami-graphics.js'
 import { pedestrians } from './nami-pedestrians.js'
+import { ferryLanding, pierStop } from './nami-wharf.js'
 
 const aqua = 0x5eeaff,
   pink = 0xff3579,
@@ -270,6 +271,9 @@ export function* addNamiSteps(group, track, source) {
   yield* port(b, clear, rand)
   yield
   yield* promenade(b, track)
+  yield
+  ferryLanding(b, track)
+  pierStop(b, track)
   yield
   yield* skyline(b, rand, clear)
   const sources = []

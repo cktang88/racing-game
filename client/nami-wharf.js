@@ -1,4 +1,5 @@
 import { frame } from './nami-batch.js'
+import { signUV } from './nami-graphics.js'
 
 const rail = 0x889bab,
   steel = 0x45556b,
@@ -109,4 +110,108 @@ export function berthEdge(b, track, side, rows) {
       }
     }
   }
+}
+
+// From the observation wheel stop, a switchback flight reaches the launch
+// pontoon beside the canal. Derive every tread and post from the height
+// difference so the two paths still meet if the local road grade changes.
+export function ferryLanding(b, track) {
+  b.zone('Moorings')
+  const p = track.sample(2841, 20.92)
+  const h = p.heading + Math.PI / 2
+  const y = p.y - 0.56,
+    low = 1.09
+  const f = frame([p.x, 0, p.z], h)
+  const box = (x, y, z, w, a, d, c) => b.box(f(x, y, z), w, a, d, c, h)
+  const span = 7.8
+  const mid = (y + low) / 2
+  box(-1.1, y - 0.18, -0.31, 2.23, 0.36, 3.83, steel)
+  box(span + 0.98, mid - 0.17, -2.19, 2.05, 0.34, 3.96, steel)
+  box(1.62, low - 0.42, -4.16, 17.8, 0.84, 5.47, rail)
+  box(1.62, low - 0.34, -6.93, 17.87, 0.32, 0.18, tar)
+  for (const sign of [-1, 1]) {
+    const x = sign > 0 ? span : 0
+    const z = sign > 0 ? -3.19 : -1.2
+    const rise = sign > 0 ? mid : y
+    const at = (t, up = 0, dz = 0) => f(x - sign * span * t, rise + (low - mid) * t + up, z + dz)
+    for (let i = 0; i < 26; i++)
+      b.box(at((i + 0.5) / 26, -0.073), 0.308, 0.16, 1.88, i % 13 === 0 ? sand : rail, h)
+    for (const side of [-1, 1]) {
+      const dz = side * 0.91
+      b.beam(at(0, -0.14, dz), at(1, -0.14, dz), 0.22, steel)
+      b.cable(at(0, 0.98, dz), at(1, 0.98, dz), 0.083, sand)
+      for (let i = 0; i <= 5; i++) b.cable(at(i / 5, -0.01, dz), at(i / 5, 1.02, dz), 0.068, rail)
+    }
+  }
+  for (const x of [8.24, 9.42])
+    for (const z of [-0.49, -3.93]) box(x, mid / 2 - 0.2, z, 0.31, mid + 0.11, 0.31, steel)
+  for (const [x, z] of [
+    [-2.18, -2.17],
+    [-2.18, 0.78],
+    [0, -2.17]
+  ]) {
+    box(x, y * 0.5 - 0.19, z, 0.26, y + 0.18, 0.26, steel)
+  }
+  for (const [x, z, u, v] of [
+    [-2.18, 0.78, -2.18, -2.17],
+    [-2.18, -2.17, 0, -2.17],
+    [9.72, -0.25, 9.72, -4.15],
+    [7.8, -0.25, 9.72, -0.25],
+    [7.8, -4.15, 9.72, -4.15]
+  ]) {
+    const elevation = x < 0 ? y : mid
+    b.cable(f(x, elevation + 0.96, z), f(u, elevation + 0.96, v), 0.089, sand)
+    for (const [a, q] of [
+      [x, z],
+      [u, v]
+    ])
+      b.cable(f(a, elevation, q), f(a, elevation + 1, q), 0.076, rail)
+  }
+  for (const x of [-6.62, -2.54, 1.8, 5.6, 9.93]) {
+    box(x, 0.61, -7.02, 0.46, 1.53, 0.39, tar)
+    box(x, 1.43, -7.02, 0.48, 0.13, 0.42, sand)
+    box(x, 1.28, -6.35, 0.23, 0.43, 0.23, steel)
+    box(x, 1.51, -6.35, 0.63, 0.12, 0.31, tar)
+    if (x > -3 && x < 9) continue
+    box(x, 1.88, -5.88, 0.14, 3.89, 0.14, steel)
+    b.box(f(x, 3.76, -5.88), 0.31, 0.42, 0.33, amber, h, 'flat', 1.93)
+    b.halo(f(x, 3.76, -6.11), 4, 5.2, amber, h, 1.01)
+    b.reflect(f(x, 0.06, -7.1), 6.4, 16, amber, h + Math.PI, 0.94)
+  }
+  box(-1.89, y + 1.47, -1.41, 0.19, 3.03, 0.19, steel)
+  box(-1.89, y + 2.7, -1.35, 1.28, 1.33, 0.25, tar)
+  b.panel(f(-1.89, y + 2.7, -1.21), 1.18, 1.18, h, 'paper', signUV('pier'))
+  b.people('conversation', 2843, 1, f(-2.58, low, -4.27), h)
+}
+
+// A sheltered stop opposite Pier One. There is room to walk between
+// the bench, the illuminated service board and the edge of the paving.
+export function pierStop(b, track) {
+  b.zone('Moorings')
+  const p = track.sample(2725, -13.7)
+  const h = p.heading - Math.PI / 2
+  const f = frame([p.x, p.y - 0.31, p.z], h)
+  const box = (x, y, z, w, a, d, c) => b.box(f(x, y, z), w, a, d, c, h)
+  box(0, -0.28, 0, 10.8, 0.56, 3.78, rail)
+  box(0, 0.036, 1.32, 10.71, 0.068, 0.21, sand)
+  for (const x of [-4.51, 0, 4.51]) {
+    box(x, 1.61, -1.09, 0.16, 3.24, 0.16, steel)
+    b.beam(f(x, 2.1, -1.09), f(x, 3.18, 0.68), 0.135, steel)
+    box(x, 3.12, 0, 0.16, 0.15, 3.56, rail)
+  }
+  box(0, 3.25, 0, 10.13, 0.18, 3.65, steel)
+  box(0, 3.12, 1.76, 10.14, 0.27, 0.18, tar)
+  b.box(f(0, 3.13, 1.86), 10.11, 0.096, 0.053, ice, h, 'flat', 1.58)
+  b.halo(f(0, 2.95, 1.86), 11.15, 3, ice, h, 0.39)
+  box(0, 1.58, -1.18, 9.23, 2.88, 0.16, tar)
+  b.panel(f(-2.29, 1.97, -1.06), 4.07, 1.48, h, 'paper', signUV('ferry'))
+  b.panel(f(2.25, 1.94, -1.06), 4.05, 0.98, h, 'paper', signUV('service'))
+  b.box(f(2.26, 2.87, -0.92), 3.95, 0.082, 0.12, amber, h, 'flat', 1.74)
+  for (const x of [-3.82, -3.01, -2.2, -1.39, -0.58]) {
+    box(x, 0.24, -0.57, 0.12, 0.51, 0.33, steel)
+    box(x, 0.49, -0.57, 0.76, 0.082, 0.63, clay)
+    box(x, 0.77, -0.89, 0.76, 0.64, 0.072, clay)
+  }
+  b.people('queue', 2727, -1, f(2.15, 0, 0.38), h)
+  b.people('commuter', 2721, -1, f(-3.77, 0, 0.52), h)
 }
