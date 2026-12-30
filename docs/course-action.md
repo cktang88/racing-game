@@ -2,6 +2,23 @@
 
 [Earlier chase studies](racing/field/course-action.jpg) · [Real-world references](course-action-references.md) · [Roman costume studies](roman-procession.md) · [Car lighting comparisons](performance.md#car-shadows-at-reduced-resolution)
 
+## Eight passes in 32 seconds
+
+[Watch the driving reel with stereo sound](racing/field/ride.mp4). Each cut lasts four seconds.
+
+| Start | Circuit | Look and listen for |
+| --- | --- | --- |
+| 0:00 | Costa Lido | Marea 7 lifts off the bay as the car takes the jump. |
+| 0:04 | Spire Pass | Butterflies catch the sun between the redwoods. Listen for the change in tyre noise on the forest track. |
+| 0:08 | Via Imperia | Water jets frame the launch. The jump reveals the Tiber and both rows of stone arches. |
+| 0:12 | Bellfort Vale | The replay camera moves to the rail as the lances meet. Follow the broken shafts and the empty saddle. |
+| 0:16 | Costa Lido | A wave clears the wall by the market. The car passes the spray and reaches open sand. |
+| 0:20 | Caldera Run | The right flank brushes a wooden ramp. Lava bursts into view as the car crosses the steel span. |
+| 0:24 | Spire Pass | Watch the formation sweep across the cables above the Pacific. |
+| 0:28 | Nami Crossing | Fireworks light the wet road as the car hits the port jump. |
+
+These are single-car WebGL captures with the HUD hidden. Scripted steering and throttle inputs run the game simulation at 60 Hz. The camera records every other tick, giving 30 frames per second. The engine, tyres and local events use the same inputs and positions for the stereo mix. These clips render offline. To measure performance on your device, drive for a few seconds and check **Pause → Settings → Last drive**.
+
 ## Your own pass
 
 Each player gets a separate run through the scenery. If someone reaches a bridge first, the fireworks on their screen leave yours ready to launch. The renderer and sound mixer read the same local clock. A camera cut to a rival cannot pass control of the show to their car. Race positions, collisions and ordinary engine sounds still work as usual. Choose **Settings → Motion → Reduced** to keep the walls and crowd still and silence the scripted events.

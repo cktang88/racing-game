@@ -4,6 +4,8 @@
 
 [![Three stunt planes cross the high bridge at sunset on Spire Pass](docs/racing/field/spire-flight.webp)](#a-lap-in-pictures)
 
+[Watch all six circuits in 32 seconds](docs/racing/field/ride.mp4) · [Find a scene by timestamp](docs/course-action.md#eight-passes-in-32-seconds)
+
 Jump the pack above the coast, thread a six-wheeler through a canyon or drift through Nami’s lantern market after rain. Pick your car, fit one of **16 driver powers** and race seven rivals alone or with friends. The same 60 Hz simulation runs the solo championship and the multiplayer server.
 
 [Drive](#drive) · [Circuits](#circuits) · [Photos](#a-lap-in-pictures) · [Garage](#pick-a-car) · [Offline](#offline-edition) · [Host a room](#race-with-friends) · [Driver’s guide](docs/driving.md) · [Stone, glass and tyre effects](docs/stone-review.md) · [Bot races](docs/bots.md)

@@ -1,5 +1,7 @@
 # Road materials and light
 
+See [Reading the road](roadside.md) for the current surface, verge and wayfinding on every circuit. The asphalt study applies to Nami and Lido’s city grid.
+
 See the [material and lighting references](pavement-sources.md) and the [six-circuit road study](surface-photo-study.md) for photographs, camera positions and shader costs.
 
 ## Rebuild the six tiles
@@ -66,11 +68,11 @@ Inspect full frames and 200% crops of the road beside the rear tyres. Use the sa
 
 ## Split lanes and merge visibility
 
-A driver at 216 km/h travels 16 metres in 0.27 seconds. The advance board appears before the three shortcut arrows. A triangular patch of clipped paint replaces the last 16 m of the dashed lane line. Its two edges become the limits of the separate carriageways. At the merge the paint narrows over 12 m. The coloured arrow still marks the shorter lane. The new marks do not change which route the server picks.
+A driver at 216 km/h travels 16 metres in 0.27 seconds. Look first for the advance board. Nami’s three splits have a triangle of paint at the fork and a 12 m taper at the merge. The five other circuits follow the local edge material through each fork. Spire’s Fir Hollow has a single log above the drop. On Lido the two pier shortcuts use timber and the Castello fork has stone along the edge.
 
-The median ends in a pair of low steel shoes. Its end stays under 25 mm tall for the first and last 2.6 m of each divider, giving the rear axle and diffuser room to cross as the car finishes a merge. The striped kerbs narrow to a point and the beam rolls down to the top of the concrete. The orange cushion sits farther back, on a bolted saddle at the grade of the main carriageway. It has four corrugated bays and a separate warning lamp. All six sit beyond the drivable surface, where the rails already handle contact.
+On Nami the median ends in a pair of low steel shoes. Its end stays under 25 mm tall for the first and last 2.6 m of each divider, giving the rear axle and diffuser room to cross as the car finishes a merge. The striped kerbs narrow to a point and the beam rolls down to the top of the concrete. The orange cushion sits farther back, on a bolted saddle at the grade of the main carriageway. It has four corrugated bays and a separate warning lamp. The cushions sit beyond the drivable surface, where the rails already handle contact.
 
-Each shortcut matches the transverse position and phase of the main lane's asphalt map at both ends. Between those joins, length follows the curved branch with a small stretch to take up the remaining fraction of a tile. The separate wear map stays in race-distance coordinates. Check with `node --test test/divider.test.js test/road-wear.test.js`.
+Each shortcut follows the transverse position and tile phase of the main lane at both ends. Between those joins, length follows the curved branch with a small stretch to take up the remaining fraction of a tile. The separate wear map stays in race-distance coordinates. Check with `node --test test/divider.test.js test/road-wear.test.js`.
 
 ### Visual sources
 
@@ -100,9 +102,15 @@ Each deck material has a single mesh per circuit. A separate shared mesh feather
 
 The deck baker uses the same texture coordinates for the relief, roughness, colour and cavity of each detail. On Caldera's trestle, recessed fasteners have a polished rim, a dark head and a break in the reflection where two plates meet. Lido has chipped stone, pale saw cuts and weathered boards. On Nami, mortar interrupts the wet reflection in the arcade. The baker restores the average colour in linear light and centers the normal slopes before encoding. A stronger surface texture therefore leaves the weather and time of day consistent.
 
-## Parapets, cables and crash beams
+## Current roadside materials
 
-All four profiles on a circuit use one indexed mesh for the coloured faces, coping, kerbs and rails. The bolts, shadows around panel edges, roughness, metal and bump relief live on registered strips. Separate silver and reflective posts use near-field instances. Cable, W-beam and double-rail gaps are open to the view beyond them. At a fork the anti-scrape shoe and upper rails lower at different rates to keep both bumpers clear.
+[Edge profiles](../client/edge-material.js) select stone and timber in the two historic towns, soil at the redwoods, sand on the beach and piles of loose volcanic rock on Caldera. Compare [Spire’s open bank](racing/feedback/rail.jpg) with [the beach at 790 m](racing/field/lido-edge.webp). On both, the shoulder mesh is wound from left to right so the upper surface is visible from the driver’s seat. The impact effects and sound use the same profile as the geometry.
+
+### Earlier parapet and cable study
+
+The table below records the earlier race barriers, including discarded rail, cable and hazard-paint treatments on Caldera and along Lido’s coast. Nami still uses the urban metal system.
+
+The four original profiles on a circuit used one indexed mesh for the coloured faces, coping, kerbs and rails. The bolts, shadows around panel edges, roughness, metal and bump relief live on registered strips. Separate silver and reflective posts use near-field instances. Cable, W-beam and double-rail gaps are open to the view beyond them. At a fork the anti-scrape shoe and upper rails lower at different rates to keep both bumpers clear.
 
 | Location | Roadside reference | Detail checked at speed |
 | --- | --- | --- |
@@ -113,4 +121,4 @@ All four profiles on a circuit use one indexed mesh for the coloured faces, copi
 | Nami dry dock and expressway | [Port of Yokohama](https://en.wikipedia.org/wiki/Port_of_Yokohama), [Shuto Expressway](https://en.wikipedia.org/wiki/Shuto_Expressway) | Orange bumpers at the docks, cream wave inlay on the open viaduct and red lacquer in the shopping arcades all accept local light. |
 
 `node scripts/bake-rails.mjs` uses three CC0 scans already in the build. [Rock Wall 04](https://polyhaven.com/a/rock_wall_04) by Charlotte Baglioni and Dario Barresi, [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) by Rob Tuytel and [Chipped Concrete](https://polyhaven.com/a/chipped_concrete) by Amal Kumar supply the surface grain. Dimensions and motifs are drawn in the baker. After rebaking run `node scripts/bake-starters.mjs` so each circuit gets fresh fallback images.
-At low chase height the top of the kerb occupies more of the view than the face. The Lido and Caldera maps include chipped joints, scrape marks, soil deposits, slotted drains and recessed tie-downs on that strip. Dark recesses sit in the relief and roughness maps so their edges still catch side light. These details reuse the existing atlas and draw call. Check the sea wall at 754 m on Lido and the industrial wall at 495 m and 892 m on Caldera from the outside lane.
+At low chase height the top of the kerb occupies more of the view than the face. The Lido and Caldera maps include chipped joints, scrape marks, soil deposits, slotted drains and recessed tie-downs on that strip. Dark recesses sit in the relief and roughness maps so their edges still catch side light. These details reuse the existing atlas and draw call. The old inspection points at 754 m on Lido and 495 m and 892 m on Caldera now show sand and volcanic rock.
