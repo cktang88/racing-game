@@ -99,9 +99,9 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 
 ![A shielded Falco S vaults two cars above the Tideway fork on Costa Lido](docs/racing/tideway.webp)
 
-[![Two lances break above the divider at Bellfort's tournament, seen from the spectator rail](docs/racing/field/joust-strike.webp)](docs/bellfort-joust.md)
+[![Two lances break above the divider at Bellfort's tournament, seen from the spectator rail](docs/racing/field/joust-strike.webp)](docs/racing/field/joust.mp4)
 
-[See the charge from the car and the rail](docs/bellfort-joust.md). Your approach sets the timing. Even in a full room, the horses, the crack of the lances and the cheers wait for you.
+[Watch the strike in slow motion](docs/racing/field/joust.mp4) (5 s, silent) or [see the charge from the car](docs/bellfort-joust.md). Your approach sets the timing. Even in a full room, the horses, the crack of the lances and the cheers wait for you.
 
 [![Bellfort Vale, inside the gatehouse](public/circuits/vale.webp)](docs/bellfort.md)
 

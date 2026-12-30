@@ -6,6 +6,8 @@ Look left as the orchard road bends right. Two pennants mark the ends of a strip
 
 The chase view above is at 2,925 m and 40 m/s. The two shots below use a camera at the spectator rail so you can see the split and the fall less than a second apart. The race camera stays with your car.
 
+[Watch the strike and fall from the rail](racing/field/joust.mp4) (5 seconds, silent). The clip shows two seconds of the in-game animation at 40% speed. Follow the broken tips over the divider and the dust kicked up as the rider slides.
+
 | The tips split against the shields | The bay carries on without its rider |
 | --- | --- |
 | [![Wood fibres fly above the horses and both riders recoil](racing/field/joust-strike.webp)](racing/field/joust-strike.webp) | [![The rider in red falls shoulder first as the blue rider passes behind the rail](racing/field/joust-fall.webp)](racing/field/joust-fall.webp) |
