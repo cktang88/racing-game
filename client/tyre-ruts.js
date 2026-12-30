@@ -44,22 +44,28 @@ function tread() {
   for (let y = 0; y < h; y++) {
     const v = (2 * Math.PI * (y + 0.5)) / h
     const swell = 0.08 * sin(2 * v) + 0.024 * cos(5 * v)
+    // Clumps break off the ridges and tumble back into the tread.
+    // Integer harmonics meet across the rolling texture seam.
+    const left = 0.48 * sin(7 * v) + 0.32 * cos(18 * v) + 0.2 * sin(45 * v)
+    const right = 0.44 * cos(5 * v) + 0.33 * sin(21 * v) + 0.23 * cos(38 * v)
     for (let x = 0; x < w; x++) {
       const k = (y * w + x) * 4
       const p = ((x + 0.5) / w) * 2 - 1
       const d = abs(p)
       const t = ((y + 0.5) * 10) / h + d * 0.58 + swell + (p > 0 ? 0.18 : 0)
       const jitter = (random() - 0.5) * 0.29
+      const spill = (p < 0 ? left : right) + jitter
       const lug = smoothstep(abs(t - floor(t) - 0.5) + jitter * 0.55, 0.15, 0.28)
       const rib = smoothstep(abs(d - 0.24) + jitter * 0.15, 0.018, 0.052)
       const block = lug * rib
-      const wall = smoothstep(d, 0.41, 0.59)
-      const edge = smoothstep(d, 0.56, 0.86)
+      const wall = smoothstep(d + 0.13 * spill, 0.41, 0.59)
+      const edge = smoothstep(d - 0.15 * spill, 0.56, 0.86)
       const value = 1 - (1 - wall) * (0.56 * block + 0.15 * rib)
       const alpha = (0.42 + 0.46 * block) * (1 - wall) + wall * (0.91 - 0.37 * edge)
       const grain = 0.81 + 0.12 * sin(v * 9 + p * 41) + random() * 0.34
       pixels[k] = pixels[k + 1] = pixels[k + 2] = min(255, 245 * value * grain)
-      pixels[k + 3] = 255 * min(1, alpha * (1 + jitter) * (1 - smoothstep(d + jitter, 0.67, 1)))
+      const cover = (1 + jitter) * (1 - smoothstep(d + jitter - 0.19 * spill, 0.67, 1))
+      pixels[k + 3] = 255 * min(1, alpha * cover * (1 + 0.74 * spill * d))
     }
   }
   const tex = new T.DataTexture(pixels, w, h)

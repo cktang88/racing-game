@@ -264,7 +264,8 @@ function bake(track, survey) {
         if (deck === 'beach') {
           const reach = noise(x * 0.14 + 12, (s + 0.83 * x + big) * 0.17)
           const ripple = noise(x * 0.53 + 33, (s + 0.39 * x) * 0.52)
-          trace = smooth(0.58 + 1.85 * reach + 0.78 * ripple + 0.56 * wash + 0.22 * small)
+          // Even the driest old imprint is shallower than a fresh pass.
+          trace = 0.61 * smooth(0.58 + 1.85 * reach + 0.78 * ripple + 0.56 * wash + 0.22 * small)
         }
         const tread = (1 - exp(-rubber[i])) * trace
         let mottling =
