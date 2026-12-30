@@ -10,6 +10,8 @@ import { ribbons, roadSections } from '../client/ribbons.js'
 import { splitStreets } from '../client/districts.js'
 import { districtSetting } from '../client/road-setting.js'
 import { buildDeck } from '../client/road-furniture.js'
+import { finishBuild } from '../client/build-steps.js'
+import { signSteps } from '../client/signs.js'
 import { villageBatch } from '../client/hamlet.js'
 
 const loader = { load: () => new T.Texture() }
@@ -48,6 +50,35 @@ for (const track of Object.values(TRACKS)) {
         await readFile(new URL('../public/first/' + courseKit(track.id) + '.json', import.meta.url))
       )
       assert.ok(kit['/road/timber.webp'] && kit['/road/timber-n.webp'])
+    }
+    if (track.id === 'spire') {
+      t.mock.method(T.TextureLoader.prototype, 'load', loader.load)
+      const timber = trail[0]
+      const props = new T.Group()
+      finishBuild(signSteps(props, track, timber.material))
+      const posts = props.children.filter(m => m.isInstancedMesh && m.material === timber.material)
+      const camera = new T.PerspectiveCamera()
+      const point = new T.Vector3()
+      const matrix = new T.Matrix4()
+      const rail = timber.geometry.attributes.position
+      for (const s of [266, 461, 493, 705]) {
+        camera.position.copy(track.sample(s))
+        camera.lookAt(new T.Vector3().copy(track.sample(s + 10)))
+        camera.updateMatrixWorld()
+        props.userData.signals(null, camera, 0, null, 0, true)
+        let beam = Infinity,
+          post = Infinity
+        for (let i = 0; i < rail.count; i++)
+          beam = Math.min(beam, point.fromBufferAttribute(rail, i).distanceTo(camera.position))
+        for (const mesh of posts)
+          for (let i = 0; i < mesh.count; i++) {
+            mesh.getMatrixAt(i, matrix)
+            post = Math.min(post, point.setFromMatrixPosition(matrix).distanceTo(camera.position))
+          }
+        // Only the step down to the shortcut needs protection in the grove.
+        assert.equal(beam < 16, !!track.branch(s), 'raised beam at ' + s)
+        assert.equal(post < 16, !!track.branch(s), 'timber post at ' + s)
+      }
     }
     if (track.id === 'vale') {
       t.mock.method(T.TextureLoader.prototype, 'load', loader.load)

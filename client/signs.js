@@ -74,6 +74,7 @@ export function* signSteps(scene, track, timber) {
     const glow = new T.Color(lens).multiplyScalar(night ? 1.91 : 1.04)
     const count = Math.ceil((end - start) / pitch)
     for (const side of [-1, 1]) {
+      if (profile.dividerOnly && !divider(side)) continue
       const offset = edge(side, profile.wood && !profile.rope ? 0.224 : 0.34)
       for (let i = 0; i < count + (profile.rope ? 1 : 0); i++) {
         const s = start + ((end - start) * i) / count

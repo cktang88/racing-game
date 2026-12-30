@@ -29,6 +29,8 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
       faces++
     }
     assert.ok(faces > 10)
+    let drifts = 0,
+      low = 0
     for (let s = 0; s < track.length; s += 2) {
       const cut = track.branch(s)
       for (const side of [-1, 1]) {
@@ -41,6 +43,13 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
         // to each abutment, including the ends of the approach trestle.
         if (s < 1835 || s >= 2272)
           assert.ok(Math.abs(b.y - soil(b.x, b.z)) < 0.25, 'soil meets the toe of the rail at ' + s)
+        if (s >= 220 && s <= 832) {
+          const outside = track.sample(s, side * (edge + 2.5), route)
+          assert.ok(soil(outside.x, outside.z) > outside.y - 0.65, 'unprotected drop at ' + s)
+          const height = soil(b.x, b.z) - b.y
+          if (height > 0.04) drifts++
+          if (height < 0) low++
+        }
         if (s > 1900 && s < 2200) assert.ok(b.y - soil(b.x, b.z) > 5, 'viaduct open at ' + s)
         if (cut) {
           const inner = track.sample(s, side * track.edge(s, side))
@@ -48,6 +57,7 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
         }
       }
     }
+    assert.ok(drifts > 300 && low > 15, 'raised duff alternating with lower pockets')
     finishBuild(addLandmarkSteps(group, track, software))
     assert.equal(group.userData.spireSoil, undefined)
     const ground = group.userData.spireGround

@@ -86,11 +86,17 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
         const dx = side * cos(p.heading),
           dz = side * sin(p.heading)
         const grove = forest(s)
+        const verge = smoothstep(s, 198, 220) * (1 - smoothstep(s, 832, 854))
         const extent = 10.3 + grove * (7.3 + 2.3 * cos(s * 0.18)) + 0.91 * sin(0.2 * s)
         const apron = smoothstep(abs(s - (from ? from : to)), 0, 15)
         for (const f of cross) {
           const bite = 0.8 * sin(0.82 * s + 3 * f) + 0.41 * cos(1.8 * s + 0.37 * f)
-          const d = 0.2 + f * extent + (1 - grove) * smoothstep(f, 0.25, 0.84) * bite
+          // Bury the inner row under the gravel, then gather the loose
+          // needles in uneven drifts among the roots. The soil lookup
+          // seats existing ferns and fallen timber on the same triangles.
+          let d = 0.2 + f * extent + (1 - grove) * smoothstep(f, 0.25, 0.84) * bite
+          if (f === 0) d -= 0.14 * verge
+          if (f === 0.04) d += verge * (0.6 + 0.17 * sin(0.86 * s + side) - d)
           const x = p.x + d * dx,
             z = p.z + d * dz
           const base = rock(x, z)
@@ -98,9 +104,11 @@ export function* spireBanks(group, track, rock, contour, visibility, map, softwa
             0.38 * sin(x * 0.82 - z * 0.47) + 0.33 * cos(x * 0.45 + z * 0.56) + 0.21 * sin(x * 1.39 + z * 2.7)
           const slope =
             0.27 + 0.52 * cos(s * 0.078 + side) + 0.22 * sin(0.28 * s) + grove * (0.38 + 0.32 * sin(s * 0.12))
+          const ridge = verge * smoothstep(d, 0.09, 0.48) * (1 - smoothstep(d, 0.6, 2.45))
           const height =
             p.y -
             0.12 +
+            ridge * (0.203 + 0.136 * hummock) +
             smoothstep(d, 0.51, 3.3) * (slope + (0.67 - grove * 0.32) * hummock) +
             smoothstep(d, 2, 6) * grove * (0.38 + 0.38 * hummock)
           const skirt = smoothstep(f, 0.43 + 0.18 * grove, 1)

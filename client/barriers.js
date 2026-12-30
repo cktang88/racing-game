@@ -115,6 +115,7 @@ export function crashRail(track, loader, light) {
 export function railing(track, section, band, mat, trim, taper, timber) {
   const { rail, route } = section
   const profile = railProfile(track, rail, section.id)
+  if (profile.dividerOnly && !taper) return
   if (profile.rock) return talus(profile, band, mat, taper)
   if (profile.stone || profile.split) {
     laidStone(profile, band, mat, panels[rail], taper)
@@ -138,7 +139,7 @@ export function railing(track, section, band, mat, trim, taper, timber) {
       }
       return
     }
-    // A single peeled timber on the forest road. Wrap the grain all the
+    // A single peeled timber at the forest fork. Wrap the grain all the
     // way around the beam without a kerb or a metal sill below it.
     const beam = [
       [0.037, 0.53],

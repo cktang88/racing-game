@@ -13,6 +13,9 @@ const stock = enclosure(0.11, 0.69, 3.81, 0.238, 0xd69f77, 1)
 const tides = enclosure(0.14, 0.77, 3.42, 0.233, 0xe7d2a8)
 const cliff = { stone: true, wall: 0.46, top: 0.64, pitch: 0 }
 const logging = {
+  // Duff and fallen branches line both outside banks. Save the raised
+  // log for the nine metre step between the road and Fir Hollow.
+  dividerOnly: true,
   wall: 0.22,
   top: 0.81,
   leg: 0.225,
