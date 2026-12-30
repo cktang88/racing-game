@@ -8,8 +8,7 @@ import '@fontsource/barlow-condensed/latin-700-italic.css'
 import '@fontsource/barlow-condensed/latin-900-italic.css'
 import '@fontsource/barlow-condensed/latin-900.css'
 import './style.css'
-import { createWorld } from './world.js'
-import { graphics } from './graphics.js'
+import { openRenderer } from './open-renderer.js'
 import { loadMeter } from './load-meter.js'
 import { createAudio } from './audio.js'
 import { driverShow } from './course-cues.js'
@@ -178,17 +177,15 @@ menu.inert = $('tools').inert = true
 const starting = (step, label) =>
   loading.dispatchEvent(new CustomEvent('loadingstage', { detail: { step, label } }))
 starting(1, 'Starting graphics')
-const gpu = await graphics($('scene'))
-const canvas = $('scene')
-document.body.dataset.renderer = gpu ? 'webgpu' : 'webgl'
-starting(2, 'Preparing your car')
 let world
 try {
-  world = createWorld(canvas, gpu, true, encounters)
+  world = await openRenderer(encounters, failGraphics)
 } catch (error) {
   loading.dispatchEvent(new CustomEvent('stalled', { detail: 'graphics' }))
   throw error
 }
+const canvas = $('scene')
+starting(2, 'Preparing your car')
 document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
 let map, keyLabels
 function refreshLabels() {
@@ -1307,8 +1304,6 @@ function failGraphics(reason) {
   audio.stop()
   loading.dispatchEvent(new CustomEvent('stalled', { detail: reason }))
 }
-canvas.addEventListener('webglcontextlost', () => failGraphics('device'))
-if (gpu) gpu.renderer.onDeviceLost = () => failGraphics('device')
 
 function frame(now) {
   if (loading.dataset.failed) return
@@ -1316,7 +1311,7 @@ function frame(now) {
     nextFrame(now)
   } catch (error) {
     console.error('Unable to display a frame', error)
-    failGraphics(gpu ? 'graphics' : 'game')
+    failGraphics(document.body.dataset.renderer === 'webgpu' ? 'graphics' : 'game')
   }
 }
 function nextFrame(now) {

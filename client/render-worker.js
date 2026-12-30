@@ -1,0 +1,87 @@
+import { graphics } from './graphics.js'
+import { createWorld } from './world.js'
+
+// Only pixels and label positions come back from this worker. The game,
+// controls, sound, HUD and the driver's private timeline stay in the page.
+let world, resize, plates, ages
+const display = {
+  instruments: [],
+  onResize(listener) {
+    resize = listener
+  },
+  grid() {
+    plates = null
+  },
+  place(labels) {
+    plates = labels
+  }
+}
+
+async function start({ canvas, choice, size }) {
+  display.size = size
+  const gpu = await graphics(canvas, choice)
+  world = createWorld(canvas, gpu, true, () => ages, display)
+  const lost = () => postMessage({ op: 'lost' })
+  canvas.addEventListener('webglcontextlost', lost)
+  if (gpu) gpu.renderer.onDeviceLost = lost
+  postMessage({ op: 'ready', renderer: gpu ? 'webgpu' : 'webgl', software: world.software })
+}
+
+function render(packet) {
+  const { args, sequence, mode, first } = packet
+  ages = packet.ages
+  if (ages && packet.faro !== undefined) ages.faro = packet.faro
+  display.showNames = packet.showNames
+  plates = null
+  display.presenting = first
+    ? () => postMessage({ op: 'loading', sequence, status: world.loadingStatus(mode) })
+    : null
+  const drawn = world.render(...args)
+  const labels = plates
+  function answer() {
+    // Never present a menu or start the countdown on shader submission.
+    // Checking a fence is non-blocking and the page can change its mind.
+    if (first && drawn && !world.drawComplete()) {
+      setTimeout(answer, 8)
+      return
+    }
+    postMessage({
+      op: 'frame',
+      sequence,
+      drawn,
+      labels,
+      stale: world.stale,
+      status: drawn === false ? world.loadingStatus(mode) : null
+    })
+  }
+  answer()
+}
+
+self.onmessage = ({ data }) => {
+  switch (data.op) {
+    case 'start':
+      start(data).catch(error => postMessage({ op: 'failed', error: error.message }))
+      break
+    case 'frame':
+      render(data)
+      break
+    case 'resize':
+      Object.assign(display.size, data.size)
+      resize()
+      break
+    case 'panels':
+      display.instruments.length = 0
+      display.instruments.push(...data.bounds)
+      break
+    case 'portrait':
+    case 'photograph':
+      world[data.op]().then(
+        value => postMessage({ op: 'photo', key: data.key, value }),
+        () => postMessage({ op: 'photo', key: data.key, value: null })
+      )
+      break
+    case 'call':
+      world[data.name](...data.args)
+      break
+  }
+}

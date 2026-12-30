@@ -12,11 +12,11 @@ export const raceTestServer = probe =>
         name: 'race-test',
         enforce: 'pre',
         load(id) {
-          if (id.endsWith('/client/graphics.js')) return 'export async function graphics(){return null}'
-          if (id.endsWith('/client/world.js'))
-            return `export function createWorld() {
+          if (id.endsWith('/client/open-renderer.js'))
+            return `export async function openRenderer() {
         return { customize(){}, select(){}, rotate(){}, setup(){}, configure(){}, event(){}, shake(){},
-          impact(){},fullView(){},inspect(){},zoom(){},rewind(){},stale(){return false}, drawComplete(){return true}, render(){return true} }
+          impact(){},fullView(){},inspect(){},zoom(){},rewind(){},stale:false, loadingStatus(){return ['Starting', 4]},
+          drawComplete(){return true}, render(){return true} }
       }`
         },
         transform(src, id) {

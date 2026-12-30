@@ -54,7 +54,7 @@ const server = await createServer({
       enforce: 'pre',
       transform(src, file) {
         if (!file.endsWith('/client/main.js')) return
-        const start = src.indexOf('import { createWorld }')
+        const start = src.indexOf('import { openRenderer }')
         assert.ok(start > 0)
         return (
           src.slice(0, start) +

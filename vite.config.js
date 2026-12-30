@@ -4,6 +4,7 @@ import { sourceRevision } from './scripts/revision.mjs'
 
 const revision = sourceRevision()
 export default defineConfig({
+  worker: { format: 'es' },
   define: { __EMBEDDED__: 'false', __BUILD_ID__: JSON.stringify(revision.id) },
   plugins: [
     {

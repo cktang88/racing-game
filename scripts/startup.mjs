@@ -44,6 +44,8 @@ try {
   await check('Graphics interrupted', true)
   await page.unroute(module)
   await page.addInitScript(() => {
+    // Test recovery for browsers whose canvas is owned by the page.
+    delete HTMLCanvasElement.prototype.transferControlToOffscreen
     if (!location.hash) return
     const get = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (kind, ...args) {

@@ -681,6 +681,8 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       optics.night = optics.desert = 0
       optics.light.z = 0
     }
+    // First shader submission can take longer than all the texture uploads.
+    display.presenting?.()
     if (present(dt) === false) return false
     // A submitted race frame can still be compiling pipelines. Wait on the
     // actual GPU queue during grid preparation, never during live play.

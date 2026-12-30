@@ -1,7 +1,6 @@
 // Keep the compute pipeline out of the initial WebGL bundle. Only select it
 // automatically on native desktop adapters with a full attachment budget.
-export async function graphics(canvas) {
-  const choice = new URLSearchParams(location.search).get('gpu')
+export async function graphics(canvas, choice = new URLSearchParams(location.search).get('gpu')) {
   if (choice === '0' || !navigator.gpu) return null
   try {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
@@ -21,7 +20,7 @@ export async function graphics(canvas) {
   } catch (error) {
     console.warn('Using WebGL for this device.', error)
     // A canvas can only acquire a single rendering context type.
-    canvas.replaceWith(canvas.cloneNode())
+    if (canvas.replaceWith) canvas.replaceWith(canvas.cloneNode())
     return null
   }
 }
