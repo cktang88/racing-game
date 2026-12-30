@@ -324,6 +324,11 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       assembling = null
     }
   }
+  function loadGrid() {
+    if (!advanceBuild(assembling)) return false
+    assembling = null
+    return !incremental
+  }
   function* assemble(race, id, grid) {
     onboard = null
     stands ??= collectibleStand()
@@ -560,11 +565,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   function render(dt, race, me, editing = false, frameTime = dt) {
     if (!editing) {
       if (!loadCourse()) return false
-      if (race && assembling) {
-        if (!advanceBuild(assembling)) return false
-        assembling = null
-        if (incremental) return false
-      }
+      if (race && assembling && !loadGrid()) return false
       if ((!race || race.time === 0) && stage.pending) return false
       // Keep menu uploads interruptible too. Starting a race replaces
       // this iterator with the complete grid, including its effects.
@@ -699,6 +700,13 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   return {
     software,
     prepare,
+    // Only CPU builders can run between requests in the render worker.
+    // Upload limits, shader waits and actual draws stay on the frame path.
+    buildTask(mode) {
+      if (mode === 'garage') return
+      if (building) return loadCourse
+      if (mode === 'race' && assembling) return loadGrid
+    },
     get renderTick() {
       return renderTick
     },

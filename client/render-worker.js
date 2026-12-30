@@ -1,9 +1,11 @@
 import { graphics } from './graphics.js'
 import { createWorld } from './world.js'
+import { workerBuild } from './worker-build.js'
 
 // Only pixels and label positions come back from this worker. The game,
 // controls, sound, HUD and the driver's private timeline stay in the page.
 let world, resize, plates, ages
+const builder = workerBuild()
 const display = {
   instruments: [],
   onResize(listener) {
@@ -58,10 +60,13 @@ function render(packet) {
       status: drawn === false ? world.loadingStatus(mode) : null
     })
   }
-  answer()
+  if (first && drawn === false) builder.resume(world, mode, answer)
+  else answer()
 }
 
 self.onmessage = ({ data }) => {
+  // Release the previous packet before changing its course or grid.
+  if (data.op === 'call' || data.op === 'resize') builder.cancel()
   switch (data.op) {
     case 'start':
       start(data).catch(error => postMessage({ op: 'failed', error: error.message }))
