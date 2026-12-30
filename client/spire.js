@@ -926,9 +926,9 @@ export function* addSpireSteps(group, track, software) {
   const crossing = yield* viaduct(group, track, ground, visibility, map('vale/limestone'))
   yield
   const water = yield* spireCoast(group, track, visibility, software)
-  return (time, _dt, camera, _scale, sunMap = true) => {
+  return (time, _dt, camera, scale = 1, sunMap = true) => {
     // Only a live shadow map needs pylons and piers behind the eye.
-    const frustum = visibility.update(camera, sunMap)
+    const frustum = visibility.update(camera, sunMap, scale)
     water(time, frustum)
     crossing(frustum, camera?.position, sunMap)
     if (camera?.position) faceTrees(camera.position)
