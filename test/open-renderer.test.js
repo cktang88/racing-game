@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { startRenderWorker } from '../client/open-renderer.js'
+import { graphics } from '../client/graphics.js'
+
+test('low-core automatic startup goes straight to WebGL without waking a second adapter', async t => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const requestAdapter = t.mock.fn(async () => null)
+  const device = { hardwareConcurrency: 4, gpu: { requestAdapter } }
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: device })
+  t.after(() => {
+    if (old) Object.defineProperty(globalThis, 'navigator', old)
+    else delete globalThis.navigator
+  })
+  assert.equal(await graphics({}, null), null)
+  assert.equal(requestAdapter.mock.callCount(), 0)
+  await graphics({}, '1')
+  assert.equal(requestAdapter.mock.callCount(), 1)
+  device.hardwareConcurrency = 6
+  await graphics({}, '0')
+  assert.equal(requestAdapter.mock.callCount(), 1)
+  await graphics({}, null)
+  assert.equal(requestAdapter.mock.callCount(), 2)
+})
 
 function launch(t, failTransfer) {
   let alarm

@@ -1,7 +1,9 @@
 // Keep the compute pipeline out of the initial WebGL bundle. Only select it
 // automatically on native desktop adapters with a full attachment budget.
 export async function graphics(canvas, choice = new URLSearchParams(location.search).get('gpu')) {
-  if (choice === '0' || !navigator.gpu) return null
+  // The automatic low-core path always uses WebGL. Don't stall its first
+  // picture waiting for a high-performance adapter it won't use.
+  if (choice === '0' || (choice !== '1' && navigator.hardwareConcurrency < 6) || !navigator.gpu) return null
   try {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
     if (!adapter) return null
@@ -9,10 +11,7 @@ export async function graphics(canvas, choice = new URLSearchParams(location.sea
       adapter.info?.isFallbackAdapter || /swiftshader|llvmpipe/i.test(adapter.info?.description)
     if (
       choice !== '1' &&
-      (software ||
-        !adapter.features.has('texture-compression-bc') ||
-        adapter.limits.maxColorAttachments < 8 ||
-        navigator.hardwareConcurrency < 6)
+      (software || !adapter.features.has('texture-compression-bc') || adapter.limits.maxColorAttachments < 8)
     )
       return null
     const { createGPU } = await import('./webgpu.js')
