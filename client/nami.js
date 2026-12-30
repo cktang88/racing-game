@@ -218,7 +218,9 @@ function* lamps(b, track, source) {
       const x = -side * 2.95
       const accent = (s > 235 && s < 613) || s > 1010 ? amber : aqua
       const light = accent === amber ? 0xffedb8 : 0xc4ecff
-      box(f(0, 0.04, 0), 1.4, 0.82, 1.25, ink, p.heading)
+      // Keep the collar at +0.45 and seat it 65 mm into the cantilever.
+      // Away from the quays there is open water under this footing.
+      box(f(0, -0.11, 0), 1.4, 1.12, 1.25, ink, p.heading)
       box(f(-side * 1.2, -0.89, 0), 3.74, 0.57, 1.34, 0x6b7590, p.heading)
       drum(f(0, 0.23, 0), 0.27, 0.89, 0.22, silver, 6)
       drum(f(0, 1.08, 0), 0.165, y - 1.13, 0.09, 0x768b9e, 6)
