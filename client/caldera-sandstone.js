@@ -1,6 +1,15 @@
 import * as T from 'three'
 import { CALDERA_SUN } from './daylight.js'
 
+// Keep Three's indirect lighting calculation. Reuse the red channel
+// when the packed scan or basin tint has already fetched the same UV.
+function reuseOcclusion(shader, sample) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <aomap_fragment>',
+    T.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv ).r', sample)
+  )
+}
+
 // The default fog is a single colour. High, clear summits see blue sky
 // while the dust-filled valley floor scatters more light near the sun.
 // Keep both functions in sync with caldera-nodes.js.
@@ -44,6 +53,8 @@ export function sandstone(material, beds) {
       #include <opaque_fragment>
       `
         )
+    if (material.roughnessMap && material.roughnessMap === material.aoMap)
+      reuseOcclusion(shader, 'texelRoughness.r')
   }
 }
 
@@ -59,6 +70,7 @@ export function basinShadow(material) {
       diffuseColor.rgb *= mix(vec3(.23,.33,.48),vec3(1.),contact);
       `
     )
+    reuseOcclusion(shader, 'contact')
   }
 }
 

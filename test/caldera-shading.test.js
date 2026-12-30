@@ -73,6 +73,8 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
       }
       if (m === earth || m === brine) {
         assert.match(shader.fragmentShader, /texture2D\(aoMap,vAoMapUv\)/)
+        assert.match(shader.fragmentShader, /ambientOcclusion = \( contact - 1.0 \)/)
+        assert.ok(m.aoNode.isNode)
         assert.equal(m.fog, true)
         continue
       }
@@ -81,6 +83,15 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
       assert.equal(shader.uniforms.beds.value, beds)
       assert.ok(Math.abs(shader.uniforms.cliffSun.value.length() - 1) < 1e-6)
       const { vertexShader, fragmentShader } = shader
+      if (software) {
+        assert.match(fragmentShader, /#include <aomap_fragment>/)
+        assert.doesNotMatch(fragmentShader, /texelRoughness/)
+      } else {
+        assert.equal(m.roughnessMap, m.aoMap)
+        assert.match(fragmentShader, /ambientOcclusion = \( texelRoughness.r - 1.0 \)/)
+        assert.ok(m.roughnessNode.isNode)
+        assert.ok(m.aoNode.isNode)
+      }
       assert.match(vertexShader, /<displacementmap_vertex>[\s\S]*ledge =/)
       assert.match(fragmentShader, /texture2D\(beds,[\s\S]*outgoingLight = mix[\s\S]*<opaque_fragment>/)
     }

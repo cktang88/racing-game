@@ -3,6 +3,7 @@ import {
   uniform,
   float,
   materialColor,
+  materialReference,
   mix,
   output,
   positionWorld,
@@ -41,9 +42,15 @@ export function calderaNodes(material) {
     return
   }
   if (material.basinShadow) {
-    const contact = texture(material.aoMap, uv(1)).r
+    const contact = texture(material.aoMap, uv(1)).r.toVar()
     material.colorNode = materialColor.mul(vec4(mix(vec3(0.23, 0.33, 0.48), vec3(1), contact), 1))
+    material.aoNode = contact.sub(1).mul(materialReference('aoMapIntensity', 'float')).add(1)
     return
+  }
+  if (material.roughnessMap && material.roughnessMap === material.aoMap) {
+    const scan = texture(material.aoMap).toVar()
+    material.roughnessNode = scan.g.mul(materialReference('roughness', 'float'))
+    material.aoNode = scan.r.sub(1).mul(materialReference('aoMapIntensity', 'float')).add(1)
   }
   const rock = positionWorld
   const x = rock.xz.dot(vec2(0.014, -0.012)).add(uv().x)
