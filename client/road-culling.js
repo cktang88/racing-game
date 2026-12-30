@@ -47,6 +47,27 @@ function clipped(planes, mask, { min, max }) {
   return false
 }
 
+// Course scenes can reference several million points. Keep the six
+// extrema in locals across each cell instead of updating a Box3 for
+// every triangle corner. Packed or interleaved attributes still need
+// Three's accessor to decode their values.
+function boundCell(box, positions, indices, start, end) {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity
+  let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity
+  for (let j = start; j < end; j++) {
+    const k = indices[j] * 3
+    const x = positions[k], y = positions[k + 1], z = positions[k + 2]
+    x0 = Math.min(x0, x)
+    y0 = Math.min(y0, y)
+    z0 = Math.min(z0, z)
+    x1 = Math.max(x1, x)
+    y1 = Math.max(y1, y)
+    z1 = Math.max(z1, z)
+  }
+  box.min.set(x0, y0, z0)
+  box.max.set(x1, y1, z1)
+}
+
 // Each long strip lives in one indexed mesh per material. Keep all vertices
 // fixed for smooth normals across cut boundaries and junctions. Only compact
 // complete cells of triangles into the front of the GPU's index buffer.
@@ -60,14 +81,16 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail) {
   const g = mesh.geometry
   if (g.index.count < 640 || ends.length < 2) return
   const source = g.index.array.slice()
-  const point = new Vector3()
+  const p = g.attributes.position
+  const plain = p.isBufferAttribute && p.itemSize === 3 && !p.normalized && p.array instanceof Float32Array
+  const point = plain ? null : new Vector3()
   const cells = []
   let start = 0,
     nextSlice = 48000
   for (const end of ends) {
     const box = new Box3()
-    for (let j = start; j < end; j++)
-      box.expandByPoint(point.fromBufferAttribute(g.attributes.position, source[j]))
+    if (plain) boundCell(box, p.array, source, start, end)
+    else for (let j = start; j < end; j++) box.expandByPoint(point.fromBufferAttribute(p, source[j]))
     box.expandByScalar(margin)
     // A distant road patch reuses the same vertex and material buffers.
     // Keep both index lists immutable so a camera cut can restore the

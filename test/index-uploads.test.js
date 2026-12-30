@@ -72,6 +72,32 @@ test('Deferring a draw retains disjoint edits until upload', () => {
   upload()
 })
 
+test('indexed scenery bounds match Three exactly for plain, interleaved and normalized coordinates', () => {
+  const points = Float32Array.from({ length: 96 }, (_, i) => 371 * Math.sin(i * 1.7))
+  const data = new T.InterleavedBuffer(new Float32Array(32 * 4), 4)
+  const interleaved = new T.InterleavedBufferAttribute(data, 3, 1)
+  for (let i = 0; i < 32; i++) interleaved.setXYZ(i, points[i * 3], points[i * 3 + 1], points[i * 3 + 2])
+  for (const position of [
+    new T.BufferAttribute(points, 3),
+    interleaved,
+    new T.Int16BufferAttribute(points, 3, true)
+  ]) {
+    const geometry = new T.BufferGeometry().setAttribute('position', position)
+    const indices = Array.from({ length: 720 }, (_, i) => (i * 19) % position.count)
+    geometry.setIndex(indices)
+    const ends = Array.from({ length: 40 }, (_, i) => 18 * (i + 1))
+    const actual = []
+    indexCells(new T.Mesh(geometry), ends, 0.013)({ intersectsBox: box => actual.push(box) })
+    assert.equal(actual.length, ends.length)
+    for (const [i, end] of ends.entries()) {
+      const box = new T.Box3()
+      for (const index of indices.slice(end - 18, end))
+        box.expandByPoint(new T.Vector3().fromBufferAttribute(position, index))
+      assert.deepEqual(actual[i], box.expandByScalar(0.013))
+    }
+  }
+})
+
 for (const Type of [Uint16Array, Uint32Array])
   test(Type.name + ' buffers match full compaction across varying cells and skipped draws', () => {
     const { show, upload } = strip(Type, true)
