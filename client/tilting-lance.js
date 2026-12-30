@@ -23,10 +23,10 @@ function grip({ rings, bar, ball }, blue, small, paint, trim) {
       [-0.596, 0.03, 0.03, paint],
       [-0.218, 0.043, 0.043, paint],
       [-0.194, 0.044, 0.044, trim],
-      [-0.166, 0.043, 0.043, paint],
-      [-0.131, 0.046, 0.046, paint],
-      [-0.12, 0.046, 0.046, bronze],
-      [-0.086, 0.021, 0.021, leather],
+      [-0.182, 0.043, 0.043, paint],
+      [-0.161, 0.046, 0.046, paint],
+      [-0.151, 0.046, 0.046, bronze],
+      [-0.128, 0.021, 0.021, leather],
       [0.085, 0.021, 0.021, leather],
       [0.084, 0.116, 0.116, shadow],
       [0.072, 0.126, 0.126, bronze],
@@ -283,8 +283,11 @@ function throwPiece(p, xyz, origin, yaw, pitch, vx, vy, vz, spin, swivel, roll) 
 function flight(p, t, xyz) {
   let travel = t
   let y = fall(p, t)
-  if (t < p.hit) airborne(p, t)
-  else {
+  if (t < p.hit) {
+    airborne(p, t)
+    // A rapidly spinning point can graze the ground between sweep samples.
+    if (y < 1.4) y = max(y, support(p, xyz))
+  } else {
     const bounce = t - p.hit,
       down = exp(-6.2 * bounce)
     travel = p.hit + 0.128 * (1 - down)
@@ -313,10 +316,10 @@ export function tiltingLance(lists, blue, compact, hand, target, releaseHand) {
   const side = blue ? -1 : 1,
     straight = blue ? 0 : -PI
   const bend = straight - yaw
-  const sweep = t => yaw + bend * (0.53 * smoothstep(t, 0, 0.17) + 0.4 * smoothstep(t, 0.18, 0.92))
-  const lift = t => pitch + 0.69 * smoothstep(t, 0, 0.19) + 0.27 * smoothstep(t, 0.24, 0.89)
+  const sweep = t => yaw + bend * (0.24 * smoothstep(t, 0, 0.17) + 0.17 * smoothstep(t, 0.18, 0.92))
+  const lift = t => pitch + 0.69 * smoothstep(t, 0, 0.19) + 0.5 * smoothstep(t, 0.24, 0.89)
   if (!blue)
-    throwPiece(pieces[0], xyz, releaseHand, sweep(release), lift(release), 2.72, 1.12, -1.47, 7.6, -2.1, 5.3)
+    throwPiece(pieces[0], xyz, releaseHand, sweep(release), lift(release), 1.16, 3.34, -8.92, 10.4, 2.29, 5.3)
   // Long painted halves arc above the helms, shorter lengths follow
   // the shield and peel back. Smaller pale chips scatter near the break.
   const kicks = blue
@@ -365,7 +368,7 @@ export function tiltingLance(lists, blue, compact, hand, target, releaseHand) {
       const tip = asin(clamp((shield.y - grip.y) / length, -1, 1))
       // Slightly stagger the dipping tips to clear the other lance.
       const aim = tip + (1 - smoothstep(t, -0.078, 0)) * 0.098 * side
-      turn(held, yaw + bend * carry, aim * (1 - carry) + 1.02 * carry)
+      turn(held, yaw + bend * (1 - smoothstep(t, -2.3, -0.85)) * 0.54, aim * (1 - carry) + 1.24 * carry)
     } else if (blue || t <= release) turn(held, sweep(t), lift(t))
     else flight(held, t - release, xyz)
     if (blue || t <= release) centre(held, grip)

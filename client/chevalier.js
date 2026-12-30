@@ -187,13 +187,15 @@ export function chevalier(group, blue, compact = false) {
     )
     for (const side of sides) {
       const s = side.s
+      // Open the riding elbow and carry the lance outside the breastplate.
+      // The long counterweight passes beside the knee as the shaft dips.
       if (s > 0)
         pointArm(
           side,
-          0.59 + 0.42 * recoil - 0.78 * free - 0.24 * fold * (1 - turn),
-          0.26 - 0.57 * free,
-          0.33 + 0.98 * free - 0.42 * fold - 0.51 * turn,
-          0.93 - 0.53 * couched + 0.12 * rise + 0.51 * recoil - 0.91 * curl
+          0.31 + 0.14 * recoil - 0.5 * free - 0.24 * fold * (1 - turn),
+          -0.47 + 0.16 * free,
+          0.47 + 0.84 * free - 0.42 * fold - 0.51 * turn,
+          0.29 + 0.09 * couched + 0.02 * free + 0.12 * rise + 0.24 * recoil - 0.91 * curl
         )
       else
         pointArm(

@@ -129,3 +129,28 @@ test('the broken shafts follow gravity, bounce, then settle on the timber or gua
     assert.deepEqual(shiver.matrix, first)
   }
 })
+
+test('the vamplate and counterweight clear the rider while lowering the tip and recoiling', () => {
+  const { mounts, lances, frame } = joust(false)
+  const v = new T.Vector3()
+  for (const t of [
+    -2.72, -2.61, -2.1, -1.7, -1.29, -0.8, -0.37, -0.08, 0, 0.04, 0.07, 0.11, 0.17, 0.59, 1.2
+  ]) {
+    frame(t)
+    for (const [i, { rider, hand }] of mounts.entries()) {
+      if (rider.released) continue
+      const mesh = rider.root.children[0]
+      const { position, skinIndex } = mesh.geometry.attributes
+      const axis = forward(lances[i].skeleton.bones[0])
+      for (let n = 0; n < position.count; n++) {
+        mesh.getVertexPosition(n, v).applyMatrix4(mesh.matrixWorld).sub(hand)
+        const h = v.dot(axis)
+        if (h < -0.65 || h > 0.22) continue
+        const bone = mesh.skeleton.bones[skinIndex.getX(n)]
+        if (bone.name === 'right gauntlet' && h > -0.11 && h < 0.072) continue
+        const r = h < -0.15 ? 0.038 : h < 0.072 ? 0.021 : h < 0.098 ? 0.128 : 0.128 - 0.7 * (h - 0.098)
+        if (v.lengthSq() - h * h < r * r) assert.fail(bone.name + ' intersects the shaft at ' + t)
+      }
+    }
+  }
+})
