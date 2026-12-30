@@ -138,13 +138,22 @@ test('Roman ranks brace, freeze in calm mode and cull off camera with a smaller 
   const pose = matrices()
   render(7, { s: 65 }, 0.65, true)
   assert.deepEqual(matrices(), pose)
-  for (let s = -10; s < TRACKS.delta.length; s += 4) {
-    render(s / 40, { s }, 1, false)
+  // Alternate detail every half metre. Count every active batch before
+  // the optional phone frustum test or extra shadow passes.
+  const check = (s, scale, draws, budget) => {
+    render(s / 40, { s }, scale, false)
     verify(g)
-    render(s / 40, { s }, 0.68, false)
-    verify(g)
-    const tris = g.children.reduce((n, m) => n + (m.count * m.geometry.index.count) / 3, 0)
-    assert.ok(tris < 43000, 'Phone triangle budget ' + tris)
+    let calls = 0, tris = 0
+    for (const mesh of g.children) {
+      if (!mesh.visible) continue
+      calls++
+      tris += mesh.count * mesh.geometry.index.count / 3
+    }
+    assert.ok(calls <= draws && tris <= budget, s + ' m, ' + calls + ' draws, ' + tris + ' triangles')
+  }
+  for (let s = -10; s < TRACKS.delta.length; s += 0.5) {
+    check(s, 1, 25, 120000)
+    check(s, 0.68, 20, 36000)
   }
   render(5, { s: 1900 }, 1, false)
   assert.ok(g.children.every(m => !m.visible))

@@ -7,6 +7,7 @@
 // PHONE=1 for the smaller software scenery pools at 640 × 360.
 // ROME_DETAIL=1 on delta uses road-edge lenses at 87, 106, 124, 131, 135,
 // 139, 4075, 4093 and 6058 m. Other stations retain the chase camera.
+// This mode saves individual frames as PNG to preserve subpixel detail.
 // SIEGE_DETAIL=1 on vale uses inspection lenses at 1035 and 1071 m.
 // TILT_DETAIL=1 TRACK=vale uses the spectator rail. At SPEED=40 the
 // lances meet at 2911.8 m. Use 2907 2912 2916 2927 2935 2943 for the fall.
@@ -35,6 +36,7 @@ const tours = {
 }
 if (!Object.hasOwn(tours, id)) throw new Error('Unknown track ' + id)
 const particles = process.env.PARTICLES === '1'
+const rome = !particles && id === 'delta' && process.env.ROME_DETAIL === '1'
 const takes = [
   { name: 'rail', bank: 0 },
   { name: 'blue', bank: 0.45 },
@@ -300,7 +302,7 @@ try {
         ctx.fillText(label + (speed !== 40 ? ' · ' + speed + ' m/s' : '') +
           (phone ? ' · phone' : '') + (calm ? ' · reduced motion' : ''), x + 8, y + height + 18)
         return [
-          r.domElement.toDataURL('image/jpeg', hd ? 0.99 : 0.95).split(',')[1],
+          r.domElement.toDataURL(rome ? 'image/png' : 'image/jpeg', hd ? 0.99 : 0.95).split(',')[1],
           r.info.render.calls,
           r.info.render.triangles
         ]
@@ -316,7 +318,7 @@ try {
       hd: process.env.HD === '1',
       shadow: process.env.SHADOW,
       takes: particles ? takes : null,
-      rome: !particles && id === 'delta' && process.env.ROME_DETAIL === '1',
+      rome,
       tilt: !particles && id === 'vale' && process.env.TILT_DETAIL === '1',
       siege: !particles && id === 'vale' && process.env.SIEGE_DETAIL === '1'
     }
@@ -325,7 +327,7 @@ try {
     const [data, calls, tris] = await page.evaluate(i => window.shot(i), i)
     if (errors.length) throw new Error(errors.join('\n'))
     const name = particles ? takes[i].name : String(s).padStart(4, '0')
-    await writeFile(out + '/' + name + '.jpg', Buffer.from(data, 'base64'))
+    await writeFile(out + '/' + name + (rome ? '.png' : '.jpg'), Buffer.from(data, 'base64'))
     console.log(particles ? name : s, calls, tris)
   }
   await writeFile(out + '/tour.jpg', Buffer.from(await page.evaluate(() => window.sheet()), 'base64'))
