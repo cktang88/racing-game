@@ -1,0 +1,83 @@
+// A delayed renderer download is a deterministic way to test menu readiness.
+// Use the production CSP, workers and hashed assets, including the fallback.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { createService } from '../server/service.js'
+
+const service = await createService(process.argv[2] ? { root: process.argv[2] } : {})
+await new Promise(resolve => service.server.listen(0, '127.0.0.1', resolve))
+const url = 'http://127.0.0.1:' + service.server.address().port + '/?gpu=0'
+const script = /\/assets\/render-worker-[\w-]+\.js$/
+let browser
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader']
+  })
+  for (const failWorker of [false, true]) {
+    const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true })
+    page.setDefaultTimeout(60000)
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    const blocked = Promise.withResolvers(),
+      release = Promise.withResolvers()
+    await page.route(script, async route => {
+      blocked.resolve()
+      await release.promise
+      if (failWorker) await route.abort()
+      else await route.continue()
+    })
+    const tap = key =>
+      page
+        .locator('[data-act="' + key + '"]')
+        .first()
+        .tap()
+    const meter = page.locator('#load-meter')
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    await Promise.race([blocked.promise, page.waitForFunction(() => document.body.dataset.renderer)])
+    assert.equal(await page.evaluate(() => document.body.dataset.renderer), undefined)
+    await meter.waitFor()
+    assert.equal(await meter.locator('span').textContent(), 'Starting graphics')
+    await tap('garage')
+    await page.locator('[data-bay=lens-side]').tap()
+    await page.locator('[data-bay=pick-model-volt]').tap()
+    await page.waitForFunction(() => document.querySelector('#load-meter b').textContent === 'Garage')
+    const bounds = await meter.boundingBox()
+    const strip = await page.locator('.bay-view').boundingBox()
+    assert.ok(bounds.y + bounds.height < strip.y, 'Progress must not cover garage controls')
+    assert.equal(await page.locator('[data-bay=pick-model-volt]').getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('[data-bay=lens-side]').getAttribute('aria-pressed'), 'true')
+    if (process.env.SHOTS)
+      await page.screenshot({ path: process.env.SHOTS + '/garage-' + failWorker + '.jpg' })
+    if (!failWorker) {
+      await tap('home')
+      await tap('solo')
+      await tap('sprint')
+      await page.waitForFunction(() => document.body.dataset.gridLoading)
+      const sound = page.locator('[data-act=sound]')
+      const initial = await sound.getAttribute('aria-label')
+      await tap('sound')
+      assert.notEqual(await sound.getAttribute('aria-label'), initial)
+      assert.equal(await meter.isVisible(), true)
+      assert.equal(await page.evaluate(() => document.body.dataset.renderer), undefined)
+    }
+    release.resolve()
+    await page.waitForFunction(
+      () => document.body.dataset.drawing || document.querySelector('#loading').dataset.failed
+    )
+    assert.equal(await page.evaluate(() => document.body.dataset.drawing), failWorker ? 'local' : 'worker')
+    await page.waitForFunction(() => !document.body.dataset.opening && !document.body.dataset.gridLoading)
+    assert.equal(await meter.isHidden(), true)
+    assert.equal(await page.locator('#loading').isHidden(), true)
+    assert.deepEqual(errors, [])
+    console.log(
+      failWorker
+        ? 'Garage survived worker failure and a replacement canvas'
+        : 'Selected car, started race and toggled sound before renderer download'
+    )
+    await page.close()
+  }
+} finally {
+  await browser?.close()
+  await service.close()
+}
