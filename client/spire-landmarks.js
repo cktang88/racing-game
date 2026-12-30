@@ -3,6 +3,7 @@ import * as T from 'three'
 import { batches, frame, randomSource, tau } from './lido-batch.js'
 import { courseTextures } from './textures.js'
 import { SPIRE_SUN } from './daylight.js'
+import { sunflecks } from './spire-sunflecks.js'
 import { leafEdges } from './leaf-edges.js'
 import { stationBeacon } from './spire-beacon.js'
 import { slideSteps } from './spire-slide.js'
@@ -18,11 +19,12 @@ const both = [-1, 1]
 // Near-horizontal evening light through narrow gaps in the redwoods.
 // Every streak runs parallel to the sunset, including around the bend.
 // Overlapping soft edges separate the tree trunks without a full fog pass.
-function* forestLight(b, track, ground, group, light) {
+function* forestLight(b, track, ground, group, light, software) {
   yield* ground.castRock(light)
   yield* ground.castFirs(light)
   delete ground.castRock
   delete ground.castFirs
+  yield* sunflecks(group, light, software)
   const bed = group.getObjectByName('Spire · redwood duff').geometry.attributes
   // Duff and earth banks share the same colour buffer.
   for (let i = 0; i < bed.position.count; i += 8000) {
@@ -577,5 +579,5 @@ export function* addLandmarkSteps(group, track, software) {
   delete soil.shadeRoots
   group.userData.spireSlide = yield* slideSteps(track, soil, software)
   delete group.userData.spireSoil
-  return yield* b.finishSteps(track, light => forestLight(b, track, ground, group, light))
+  return yield* b.finishSteps(track, light => forestLight(b, track, ground, group, light, software))
 }
