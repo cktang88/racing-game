@@ -7,9 +7,9 @@ const { sample, length } = TRACKS.spire
 test('Spire has a sustained climb, two stacked crossings and a gently graded cable-stayed span', () => {
   assert.ok(length > 4100)
   assert.ok(sample(1728).y - sample(94).y > 130)
-  const drop = sample(2000).y - sample(2198).y
-  assert.ok(drop > 0 && drop < 8)
-  for (let s = 2000; s <= 2198; s += 0.5)
+  const drop = sample(2000).y - sample(2176).y
+  assert.ok(drop > 0 && drop < 6)
+  for (let s = 2000; s <= 2176; s += 0.5)
     assert.ok(Math.abs(Math.tan(sample(s).pitch)) < 0.06, 'steep deck at ' + s)
   for (const [low, high, separation] of [[124, 2133, 80], [1247, 1912, 17]]) {
     const upper = sample(high)

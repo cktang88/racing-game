@@ -23,7 +23,7 @@ const knots = [
   [388, 151, -115],
   [309, 144, -103],
   // Ease out of the descent before the high crossing. The cable-stayed
-  // span loses 6.6 m between towers, then the road drops to the coast.
+  // span loses 5.5 m between towers, then the road drops to the coast.
   [229, 131, -142],
   [139, 122, -130],
   [48, 119, -125],
