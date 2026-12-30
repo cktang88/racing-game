@@ -76,11 +76,11 @@ For WebGPU validation, use `npm run test:webgpu` and the [graphics notes](gpu.md
 
 ## Street reflections
 
-The cubemap at the camera is refreshed as the car moves between lighting stations. Two small lookup tables for the current blend replace the per-channel multiplications. All 65 tables together use 65 KiB across all circuits. Each face from the offline bake has opaque alpha, so the road sampler also skips that calculation. No reflection resolution or roughness levels changed.
+The car’s cubemap blends two lighting stations as the car moves between them. A single lookup per colour channel returns the same linear-light interpolation encoded in sRGB. The second half of each transition swaps the two source pixels. That lets all six circuits share at most 33 tables of 64 KiB each (2.06 MiB), allocated on first use. The old tables used 65 KiB. The baked faces are opaque, so the road sampler skips blending alpha. Reflection resolution and all four roughness levels are unchanged.
 
 Run `node scripts/probe-perf.mjs` with Node 22.19 or later to time CPU work in isolation. To compare revisions, write the earlier module to a local `.mjs` file under the checkout and pass both paths. The script compares all 24 mip faces at 26 positions including the lap seam and rotates the trial order over 13 blocks of 440 updates. The unit tests also check every blend position against the sRGB transfer functions.
 
-A paired run on December 27 measured median main-thread CPU per update of 0.961 ms before this change and 0.715 ms afterwards. This measures only the blend and texture invalidation. The result excludes the GPU upload and drawing the scene, and there is appreciable variance between samples on the shared test machine.
+A paired run on December 30 with Node 24.22.3 measured median CPU time per update of 0.329 ms on `e60de65` and 0.190 ms with the shared tables. All 24 faces and mip levels matched at the 26 sampled positions. This measures only the blend and texture invalidation. It excludes the GPU upload and drawing the scene. Results vary on the shared test machine.
 
 ## When the car is parked
 

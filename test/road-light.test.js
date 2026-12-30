@@ -37,6 +37,23 @@ test('road light blends adjacent stations in linear light and crosses the line c
   }
   assert.throws(() => localProbe(new Uint8Array(7), 100))
 })
+
+test('an unaligned atlas preserves all four colour channels in both directions', () => {
+  const input = new Uint8Array(2 * pixels + 7).subarray(3, 3 + 2 * pixels)
+  input.set([12, 92, 207, 16])
+  input.set([219, 60, 2, 171], pixels)
+  const { texture, update } = localProbe(input, 128)
+  function first(distance) {
+    update(distance)
+    return [...texture.image[0].mipmaps[0].data.subarray(0, 4)]
+  }
+  assert.deepEqual(first(0), [12, 92, 207, 16])
+  assert.deepEqual(first(64), [219, 60, 2, 171])
+  const near = first(13)
+  assert.deepEqual(first(-13), near)
+  assert.ok(near[3] > 16 && near[3] < first(51)[3])
+})
+
 test('the cubemap atlas preserves six face offsets and each roughness level', () => {
   const data = new Uint8Array(pixels * 2)
   for (let f = 0; f < 6; f++) {

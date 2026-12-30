@@ -20,13 +20,27 @@ const srgb = Uint8Array.from({ length: 4096 }, (_, i) => {
   return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055))
 })
 
-// A single pair of 1 KiB tables per blend removes both multiplies from
-// the hottest loop. Share all 65 weights across cars and circuit changes.
-const lut = Array.from({ length: 65 }, (_, i) => Uint32Array.from(linear, v => i * v))
+// Pairs of source texels share the same linear-light blend. The
+// second half of the transition reverses the two source pixels.
+// Allocate only on first use. All six circuits share up to 33 × 64 KiB.
+const blends = []
+function blendMap(weight) {
+  if (blends[weight]) return blends[weight]
+  const table = new Uint8Array(65536)
+  for (let i = 0; i < 256; i++) {
+    const first = (64 - weight) * linear[i] + 32
+    for (let j = 0; j < 256; j++) table[i * 256 + j] = srgb[(first + weight * linear[j]) >> 6]
+  }
+  blends[weight] = table
+  return table
+}
 
 export function localProbe(pixels, length, opaque = false, id) {
   const count = pixels.length / (area * 4)
   if (!Number.isInteger(count) || count < 2 || !(length > 0)) throw new Error('Invalid circuit light map')
+  // The atlas can be a view into an existing buffer. Explicit byte order
+  // keeps each 32-bit read and write in RGBA order even at odd offsets.
+  const words = new DataView(pixels.buffer, pixels.byteOffset, pixels.byteLength)
   const levels = []
   const faces = Array.from({ length: 6 }, (_, face) => {
     const mipmaps = []
@@ -34,7 +48,7 @@ export function localProbe(pixels, length, opaque = false, id) {
     for (let width = size; width >= 8; width >>= 1) {
       const data = new Uint8Array(width * width * 4)
       const frame = { data, width, height: width }
-      levels.push({ data, width, start: 4 * (y * stride + face * width) })
+      levels.push({ target: new DataView(data.buffer), width, start: y * stride + face * width })
       mipmaps.push(frame)
       y += width
     }
@@ -84,23 +98,26 @@ export function localProbe(pixels, length, opaque = false, id) {
     if (u === previous) return false
     previous = u
     const first = Math.floor(u / 64)
-    const a = first * area * 4,
-      b = ((first + 1) % count) * area * 4
+    const a = first * area,
+      b = ((first + 1) % count) * area
     const weight = u % 64
-    const from = lut[64 - weight],
-      to = lut[weight]
-    for (const { data, width, start } of levels) {
+    const reverse = weight > 32
+    const mixed = blendMap(reverse ? 64 - weight : weight)
+    for (const { target, width, start } of levels) {
       let j = 0
       for (let y = 0; y < width; y++) {
-        const k = start + y * stride * 4
-        let p = a + k,
-          q = b + k
-        const end = p + width * 4
-        for (; p < end; p += 4, q += 4, j += 4) {
-          data[j] = srgb[(from[pixels[p]] + to[pixels[q]] + 32) >> 6]
-          data[j + 1] = srgb[(from[pixels[p + 1]] + to[pixels[q + 1]] + 32) >> 6]
-          data[j + 2] = srgb[(from[pixels[p + 2]] + to[pixels[q + 2]] + 32) >> 6]
-          data[j + 3] = opaque ? 255 : srgb[(from[pixels[p + 3]] + to[pixels[q + 3]] + 32) >> 6]
+        const k = start + y * stride
+        let p = (reverse ? b : a) + k,
+          q = (reverse ? a : b) + k
+        const end = p + width
+        for (; p < end; p++, q++, j++) {
+          const left = words.getUint32(p * 4, true),
+            right = words.getUint32(q * 4, true)
+          const red = mixed[((left & 255) << 8) | (right & 255)]
+          const green = mixed[(left & 0xff00) | ((right >>> 8) & 255)]
+          const blue = mixed[((left >>> 8) & 0xff00) | ((right >>> 16) & 255)]
+          const alpha = opaque ? 255 : mixed[((left >>> 16) & 0xff00) | (right >>> 24)]
+          target.setUint32(j * 4, (alpha << 24) | (blue << 16) | (green << 8) | red, true)
         }
       }
     }
