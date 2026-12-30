@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
+import { overdraw } from './overdraw.mjs'
 import { previewServer } from './render-server.mjs'
 
 const server = previewServer()
@@ -132,6 +133,13 @@ try {
       })
       await writeFile(output + '/' + id + '.png', Buffer.from(png, 'base64'))
     }
+    let coverage
+    if (process.env.OVERDRAW === '1') {
+      const { png, ...stats } = await page.evaluate(overdraw, !!output)
+      coverage = stats
+      assert(coverage.calls.opaque > 0 && coverage.mean > 0)
+      if (png) await writeFile(output + '/' + id + '-writes.png', Buffer.from(png, 'base64'))
+    }
     assert.deepEqual(errors, [])
     assert(frames.every(f => f.calls > 0 && f.triangles > 0))
     const stat = key => Number(median(frames.map(f => f[key])).toFixed(2))
@@ -149,7 +157,8 @@ try {
         completeP90Ms: +frames.map(f => f.complete).sort((a,b) => a-b)[Math.ceil(.9 * samples) - 1].toFixed(2),
         meanCpuMs: +cpuMs.toFixed(2),
         medianCalls: stat('calls'),
-        medianTriangles: stat('triangles')
+        medianTriangles: stat('triangles'),
+        coverage
       })
     )
     await page.close()

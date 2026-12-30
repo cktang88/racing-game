@@ -9,6 +9,14 @@ The test launches an isolated tab per course, draws the same eight-driver field 
 - **CPU** sums browser process CPU time, including SwiftShader workers, divided by the frame count. Four cores running simultaneously can contribute four CPU seconds in a wall second.
 - **Calls and triangles** cover all rendering passes. Compare matched graphics paths, cameras and pixel counts. Driver timings on shared machines vary considerably.
 
+## Counting writes per scene pixel
+
+Run `OVERDRAW=1 SHOTS=/tmp/lido QUALITY=speed STATION=70 npm run perf -- lido`. Omit the course name for all six. The output includes a normal view and a heat map named `lido-writes.png` at the same station. Dark blue means one write, teal two, yellow three, orange four, red through pink five to seven and white eight or more. A nearly black pixel received no colour.
+
+The extra frame runs **after** the timed samples in the isolated test tab. It keeps the race geometry, shaders, depth tests, alpha discards and draw order. Beginning at white, each surviving colour write multiplies one channel by 0.75. A final readback converts those channels to separate counts for opaque, cutout and transparent draws. This requires a single-sample floating-point WebGL race target. Use Performance mode for comparisons.
+
+`coverage.writes` gives the mean contribution of each kind per scene pixel. `once` and `upToThree` are fractions of the full viewport receiving exactly one or one to three writes. `q95` and `max` describe the combined count per pixel. Each channel saturates at 32 and `clipped` reports how many channels reached that limit. The counts exclude the clear, shadow maps, post-processing and browser UI. A rejected fragment can still cost GPU time, so use the timing results alongside the heat maps.
+
 ## Measuring the start of a live race
 
 Run `npm run build` and then `QUALITY=speed FRAMES=32 npm run perf:race` for all six courses. Append `-- vale` to check just Bellfort. Set `BUILD` to a second build's `dist` directory to compare the same browser and harness against another revision. `RAW=1` includes the individual frame intervals.
