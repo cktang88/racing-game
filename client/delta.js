@@ -1,6 +1,6 @@
 import { inWorker } from './paint-source.js'
 import * as T from 'three'
-import { insulaPlot, recess, shopWall } from './insula.js'
+import { insulaPlot, portico, recess, shopGoods, shopWall } from './insula.js'
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { roadVisibility } from './road-culling.js'
 import { terraces } from './terraces.js'
@@ -531,7 +531,8 @@ function villa(b, center, yaw, rng, floors, plot, soil) {
   const roofHeight = 1.41 + style() * 1.34
   const ridge = w - 3.7 * style()
   const terrace = profile > 0.69
-  const balcony = detailed && floors > 1 && (profile * 4) % 1 < 0.51
+  const covered = detailed && plot.porch !== 'court' && plot.porch !== 'shed'
+  const balcony = covered && floors > 1 && (profile * 4) % 1 < 0.51
   const base = [0xffd49f, 0xf5e3b8, 0xe29969, 0xebc78c, 0xffedae][floor(5 * rng())]
   const stucco = plot?.wall ?? base
   const roof = rng() > 0.5 ? 0xfba791 : 0xffe5be
@@ -624,30 +625,14 @@ function villa(b, center, yaw, rng, floors, plot, soil) {
       MID
     )
   const front = d + 3.15
-  for (let i = 0; i <= 5; i++) {
-    const x = (i / 5 - 0.5) * 2 * w
-    beam(f(x, -1.4, front), f(x, 2.92, front), 0.22, 0.166, marble, 9, 'ashlar')
-    for (const y of [0.21, 2.85]) box(f(x, y, front), 0.56, 0.29, 0.56, marble, yaw, 'ashlar')
-  }
-  box(f(0, 3.08, front), 2 * w + 0.62, 0.31, 0.6, brick, yaw)
   box(f(0, -1.94, d + 1.81), 2 * w + 1, 4.08, 4.21, marble, yaw, 'ashlar')
+  portico(b, f, yaw, w, d, plot, roof, balcony)
   if (balcony) gallery(b, f, yaw, w, d)
-  else
-    face(
-      [
-        f(-w - 0.62, 3.11, front + 0.48),
-        f(w + 0.62, 3.11, front + 0.48),
-        f(w + 0.62, 3.81, d),
-        f(-w - 0.62, 3.81, d)
-      ],
-      roof,
-      'roof',
-      [0, 0, w / 2, 0.77]
-    )
+  shopGoods(b, f, yaw, w, front, plot)
   // Vines run along the sloping eaves and drape over the end columns.
   // Keep their much finer leaves and flowers in the existing near atlas.
   const plant = randomSource(1 + floor(abs(center[0] * 715 + center[2] * 191)))
-  if (plant() < 0.65 || center[2] < -400) {
+  if (covered && plot.trade !== 'fuller' && (plant() < 0.65 || center[2] < -400)) {
     const end = plant() < 0.5 ? -1 : 1
     for (let j = 0; j < 14; j++) {
       const x = end * (w - j * 0.56)
@@ -687,22 +672,20 @@ function villa(b, center, yaw, rng, floors, plot, soil) {
       )
     }
   }
+  // Keep two settlement draws per landing even for a bare court.
+  // Shape the awnings from a separate local stream.
   const fabric = rng() < 0.53 ? wine : 0xb68e31
+  const cloth = randomSource(plot.seed)
+  const spans = plot.porch === 'columns' ? 5 : plot.trade === 'tavern' ? 3 : 0
   for (let i = -2; i <= 2; i++) {
-    const x = i * w * 0.4
-    if (rng() > 0.28) shopShade(b, f, x, front, w * 0.186, style() < 0.31 ? 0xe4c996 : fabric, style)
+    const shaded = rng() > 0.28
     const stocked = rng() < 0.7
-    // Keep one central bay and an occasional side entrance unobstructed.
-    if (!i || (abs(i) === 2 && !stocked)) {
-      doorsteps(b, soil, f, x, 0.1, d + 3.915, min(2.4, w * 0.3), 2.04)
-    } else if (stocked) {
-      for (const [y, r, t] of [
-        [0.08, 0.23, 0.38],
-        [0.53, 0.38, 0.16],
-        [0.98, 0.16, 0.21]
-      ])
-        beam(f(x, y, front - 0.62), f(x, y + 0.45, front - 0.62), r, t, brick, 9, 'trim', MID)
+    if (shaded && abs(i) < spans / 2) {
+      const width = w / spans
+      shopShade(b, f, 2 * i * width, front, width * 0.93, cloth() < 0.31 ? 0xe4c996 : fabric, cloth)
     }
+    if (!i || (abs(i) === 2 && !stocked))
+      doorsteps(b, soil, f, i * w * 0.4, 0.1, d + 3.915, min(2.4, w * 0.3), 2.04)
   }
 }
 
