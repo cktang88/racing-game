@@ -663,6 +663,27 @@ async function gestures(page) {
   assert.equal(await steer(), 0)
   assert.deepEqual(await down(), [])
 
+  // Reaching across Boost to Brake must slow the car. Keep steering
+  // with the other hand, pass over Item and return without lifting.
+  const stop = { ...brake, id: gas.id }
+  await send('touchStart', [middle, gas])
+  await send('touchMove', [at(-1.1), boost])
+  assert.deepEqual(await log(), ['boost+', 'gas+'])
+  await send('touchMove', [at(-1.1), stop])
+  assert.equal(await steer(), -1)
+  assert.deepEqual(await log(), ['boost-', 'brake+', 'gas-'])
+  assert.deepEqual(await down(), ['stick', 'brake'])
+  await send('touchMove', [middle, item])
+  assert.deepEqual(await log(), [])
+  await send('touchMove', [middle, gas])
+  assert.deepEqual(await log(), ['brake-', 'gas+'])
+  await send('touchMove', [middle, drift])
+  await send('touchMove', [middle, stop])
+  assert.deepEqual(await log(), ['brake+', 'drift+', 'drift-', 'gas-'])
+  await send('touchCancel')
+  assert.deepEqual(await log(), ['brake-'])
+  assert.deepEqual(await down(), [])
+
   // A second finger on the pad cannot steal ownership. A pedal dragged
   // across the steering zone must also leave steering alone.
   const left = at(-1.1),

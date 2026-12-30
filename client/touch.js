@@ -30,16 +30,17 @@ export function touchButtons(root, boost, press, steer) {
     for (const other of held.values()) if (other.current === button || other.extra === button) return
     button.removeAttribute('data-pressed')
   }
-  // Keep gas bound to the original thumb. The second command has its own
-  // key in the input map, so moving back to gas only drops that command.
-  // No need for a third finger to hold throttle through a drift.
+  // Drift and Boost share the thumb with Gas, using a second key in
+  // the input map. Brake replaces both. Item still requires a tap.
   function slideGas({ pointerId: id, clientX: x, clientY: y }) {
     const hold = held.get(id)
     if (!hold) return
     const next = root.ownerDocument.elementFromPoint(x, y)?.closest('button')
-    if (next !== buttons.gas && next !== buttons.drift && next !== buttons.boost) return
-    const extra = next === buttons.gas ? null : next
-    if (hold.extra === extra) return
+    if (next !== buttons.gas && next !== buttons.drift && next !== buttons.boost && next !== buttons.brake)
+      return
+    const pedal = next === buttons.brake ? buttons.brake : buttons.gas
+    const extra = next === pedal ? null : next
+    if (hold.current === pedal && hold.extra === extra) return
     const r = next.getBoundingClientRect()
     const edge = Math.min(r.width, r.height) * 0.12
     if (x < r.left + edge || x > r.right - edge || y < r.top + edge || y > r.bottom - edge) return
@@ -48,6 +49,14 @@ export function touchButtons(root, boost, press, steer) {
     if (previous) {
       unlight(previous)
       press(previous.className, false, hold)
+    }
+    if (hold.current !== pedal) {
+      const old = hold.current
+      hold.current = pedal
+      unlight(old)
+      press(old.className, false, id)
+      pedal.setAttribute('data-pressed', '')
+      press(pedal.className, true, id)
     }
     if (extra) {
       extra.setAttribute('data-pressed', '')
