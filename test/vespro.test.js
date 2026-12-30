@@ -80,6 +80,31 @@ test('Vespro stop strip lies just under the rear glass and shares the main lamp 
   }
 })
 
+test('the Vespro boot seam and six raised letters follow the painted rear panel', () => {
+  const { car, body, trim } = build(true)
+  const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -1))
+  function gap(x, y) {
+    ray.ray.origin.set(x, y, 3)
+    return ray.intersectObject(body)[0].distance - ray.intersectObject(trim)[0].distance
+  }
+  // Trace both edges of a roughly one-pixel seam at chase distance.
+  for (const [x, y] of [[0.02, 0.646], [0.28, 0.646], [0.56, 0.65], [0.69, 0.654]]) {
+    for (const side of [-1, 1]) for (const offset of [0, 0.009]) {
+      const d = gap(side * x, y + offset)
+      assert.ok(d > 0.0005 && d < 0.003)
+    }
+  }
+  const letters = [
+    [-0.302, 0.713], [-0.168, 0.67], [-0.05, 0.715],
+    [0.051, 0.715], [0.16, 0.715], [0.302, 0.696]
+  ]
+  for (const [x, y] of letters) {
+    const d = gap(x, y)
+    assert.ok(d > 0.003 && d < 0.007)
+  }
+  car.userData.dispose()
+})
+
 test('both Vespro fenders share their reflection normals with the painted bumper', () => {
   const v = new Vector3(),
     n = new Vector3()

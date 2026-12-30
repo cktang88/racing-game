@@ -211,7 +211,9 @@ export function tail(m, s, detailed, row) {
       pt(0.411 + 0.019 * t + 0.017 * e, -0.033)
     ]
   })
-  m.patch('trim', recess, deep)
+  // Leave the top and bottom bevels to the woven insert. Doubling
+  // those faces with black trim made the thin lip sparkle at a distance.
+  m.patch('trim', recess.map(r => r.slice(2, 6)), deep)
   m.patch(
     'weave',
     recess.map(r => r.slice(0, 3))
@@ -337,14 +339,17 @@ export function tail(m, s, detailed, row) {
       ),
       lensTint
     )
-    // Two tiny registration lamps under a curved boot shut line.
+    // Follow the actual paint stations so the return under the boot
+    // stays continuous even at a single pixel in the chase camera.
     m.patch(
       'trim',
-      range(14, 0, 0.737).map(x => [
-        p(x, 0.65 + 0.012 * centre(x), 0.033 + 0.015 * smoothstep(x, 0.232, 0.362)),
-        p(x, 0.655 + 0.012 * centre(x), 0.032 + 0.015 * smoothstep(x, 0.232, 0.362))
-      ]),
-      deep
+      rear.filter(r => abs(r[5][0]) < 0.74).map(r =>
+        [0, 1 / 6].map(t => {
+          const [x, y, z] = blends(r[5], r[4], t)
+          return [x, y, z + 0.0015]
+        })
+      ),
+      carbon
     )
     m.patch(
       'light',
@@ -443,11 +448,16 @@ function script(m) {
       [0.09, 0.188]
     ]
   ]
+  // Wider raised letters fill the panel above the shut line. Seat the
+  // backs in the sloping paint so the outer strokes don't sink into it.
+  function mount(x, y, depth) {
+    const edge = 0.033 + 0.015 * smoothstep(abs(x), 0.232, 0.362)
+    return [x, y, 2.294 + mix(edge, -0.002, (y - 0.644) / 0.08) + depth]
+  }
   for (const [i, letter] of marque.entries()) {
     const point = ([a, b]) => {
-      const x = (i - 2.5) * 0.099 + 0.06 * (a - 0.5)
-      const h = 0.683 + 0.028 * b + 0.012 * x * x
-      return [x, h, 2.322 - 0.006 * x * x - 0.009 * b]
+      const x = (i - 2.5) * 0.11 + 0.064 * (a - 0.5)
+      return [x, 0.67 + 0.047 * b + 0.012 * x * x]
     }
     for (let j = 1; j < letter.length; j++) {
       if (!letter[j] || !letter[j - 1]) continue
@@ -455,14 +465,14 @@ function script(m) {
         b = point(letter[j])
       const u = a[0] - b[0],
         v = a[1] - b[1],
-        r = 0.0034 / Math.hypot(u, v)
+        r = 0.0055 / Math.hypot(u, v)
       m.patch(
         'trim',
-        [a, b].map(([x, y, z]) => [
-          [x + v * r, y - u * r, z - 0.005],
-          [x + v * r, y - u * r, z],
-          [x - v * r, y + u * r, z],
-          [x - v * r, y + u * r, z - 0.005]
+        [a, b].map(([x, y]) => [
+          mount(x + v * r, y - u * r, -0.001),
+          mount(x + v * r, y - u * r, 0.005),
+          mount(x - v * r, y + u * r, 0.005),
+          mount(x - v * r, y + u * r, -0.001)
         ]),
         silver
       )
