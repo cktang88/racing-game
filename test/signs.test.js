@@ -3,10 +3,11 @@ import test from 'node:test'
 import * as T from 'three'
 import { lapsFor } from '../shared/tuning.js'
 import { TRACKS } from '../shared/track.js'
-import { chevrons, gantry, sails } from '../client/festival.js'
+import { chevrons, fabrication, gantry, sails } from '../client/festival.js'
 import { sightlines } from '../client/sightlines.js'
 import { nearbyInstances } from '../client/instances.js'
 import { roadSetting } from '../client/road-setting.js'
+import { brakeTablet, dyes, turnTablet } from '../client/waymarks.js'
 
 const turns = root => root.children.filter(m => ['Turn tablets', 'Chevron cabinets'].includes(m.name))
 
@@ -187,6 +188,41 @@ test('timing bridge follows each driver through the flag, a replay seek and a fr
       assert.equal(board.visible, false)
       assert.equal(bridge.geometry.drawRange.count, Infinity)
     }
+  }
+})
+
+test('the wood and brushstroke both point into the turn on trail, beach and cinder boards', () => {
+  // Sample the visible paint and the cut ends of the assembled board.
+  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 0, -1))
+  function front(sheet) {
+    const mesh = sheet.assemble(new T.Group(), 'board', false)
+    return (x, y) => {
+      ray.ray.origin.set(x, y, 1)
+      const hit = ray.intersectObject(mesh)[0]
+      if (hit) return new T.Color().fromBufferAttribute(mesh.geometry.attributes.color, hit.face.a).getHex()
+    }
+  }
+  for (const setting of ['wild', 'beach', 'volcanic']) {
+    const { paint } = dyes[setting]
+    for (const side of [-1, 1]) {
+      const sheet = fabrication()
+      turnTablet(sheet, setting, side)
+      const at = front(sheet)
+      assert.ok(sheet.count / 3 <= 182, 'keep within the former turn board budget')
+      assert.equal(at(side * 1.07, 0.29), undefined)
+      assert.ok(at(-side * 1.07, 0.29))
+      assert.equal(at(side * 0.78, 0), paint)
+      for (const y of [-0.3, 0.3]) {
+        assert.equal(at(side * 0.11, y), paint)
+        assert.notEqual(at(-side * 0.57, y), paint)
+      }
+    }
+    const [early, late] = [60, 30].map(distance => {
+      const sheet = fabrication()
+      brakeTablet(sheet, setting, distance)
+      return front(sheet)(0.91, 0.25)
+    })
+    assert.ok(early && late && early !== late, 'keep the two braking distances distinct')
   }
 })
 

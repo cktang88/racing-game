@@ -3,7 +3,7 @@ import { fabrication, rectangle, disc } from './festival.js'
 import { nearbyInstances } from './instances.js'
 import { brakingZones } from './braking.js'
 import { roadSetting } from './road-setting.js'
-import { block, dyes, post, tablet, waymarks } from './waymarks.js'
+import { block, brakeTablet, dyes, post, waymarks } from './waymarks.js'
 
 // Cut aluminium numerals remain legible under bloom or coarse mip levels.
 const zero = [
@@ -153,7 +153,7 @@ export function brakeBoards(scene, track, mark) {
   for (const [setting, group] of groups) {
     const { anchors, all } = group
     if (setting) {
-      const { wood, edge, field, paint } = dyes[setting]
+      const { wood, edge, paint } = dyes[setting]
       const shoe = fabrication()
       block(shoe, 0, 0, 0.28, 0.24, 1.13, 1.41, wood, edge)
       block(shoe, 0, 0, 0.34, 0.52, 1.18, 0.26, edge, wood)
@@ -163,8 +163,7 @@ export function brakeBoards(scene, track, mark) {
         const sheet = fabrication()
         post(sheet, setting, -2.03)
         block(sheet, 0, -1.96, 0.53, 0.25, 0.18, 0.56, wood, edge)
-        const background = d === 30 ? 0x731722 : setting === 'medieval' ? 0x193862 : field
-        tablet(sheet, setting, 1.07, 0.88, background)
+        brakeTablet(sheet, setting, d)
         figures(sheet, d, paint)
         updates.push(waymarks(sheet, scene, 'Brake ' + d, group[d], setting, 158))
       }

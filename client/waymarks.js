@@ -39,78 +39,141 @@ export function block(sheet, x, y, width, height, z, depth, face, side) {
   )
 }
 
-// An inscribed tablet with dovetail ears, a pointed heater shield, or
-// three hewn boards whose saw cuts and checks continue through the paint.
-export function tablet(sheet, setting, width, height, field = dyes[setting].field) {
-  const { wood, edge, trim } = dyes[setting]
-  const roman = setting === 'roman'
-  const shield = setting === 'medieval'
-  const rim = roman
+// The short pointed end of the Fairmead Road fingerpost and the painted
+// heel on Washington's Fort Circle trail, scaled for the chase camera.
+// Side zero is an unpointed pair of planks for the braking distance.
+function trailBoard(sheet, setting, side, urgent = false) {
+  const { wood, edge, paint } = dyes[setting]
+  const stain = setting === 'beach' ? 0x694331 : setting === 'wild' ? 0x583825 : 0x4b2b20
+  const daub = setting === 'beach' ? 0x228b87 : setting === 'wild' ? 0x55782e : 0xc95c23
+  const face = (points, z, color, depth = 0) =>
+    sheet.panel(
+      points.map(([x, y]) => [(side || 1) * x, y]),
+      z,
+      depth,
+      color,
+      edge
+    )
+  // Leave the wood exposed at the arris. A long split and tapered
+  // checks below the top edge follow the grain in both directions.
+  const rim = side
     ? [
+        [-1.19, 0.45],
+        [-1.08, 0.52],
+        [0.55, 0.58],
+        [1.23, 0.038],
+        [1.21, -0.046],
+        [0.58, -0.57],
+        [-1.21, -0.53],
+        [-1.17, -0.07],
+        [-1.22, 0.14]
+      ]
+    : [
+        [-1.02, 0.76],
+        [-0.86, 0.86],
+        [0.94, 0.82],
+        [1.04, 0.66],
+        [1.01, 0.04],
+        [1.06, -0.05],
+        [0.98, -0.8],
+        [-1.05, -0.86],
+        [-1.01, -0.09],
+        [-1.06, 0.12]
+      ]
+  face(rim, 0, wood, 0.18)
+  face(
+    rim.map(([x, y]) => [x * 0.97, y * 0.93]),
+    0.015,
+    urgent ? 0x76261a : stain
+  )
+  function stroke(z, color, ...xy) {
+    const points = []
+    for (let i = 0; i < xy.length; i += 2) points.push([xy[i], xy[i + 1]])
+    face(points, z, color)
+  }
+  const y = side ? 0.39 : 0.56
+  stroke(0.028, edge, -0.88, y, -0.6, y - 0.04, 0.37, y + 0.02, -0.56, y + 0.014)
+  stroke(0.028, edge, 0.61, -y, 0.48, -y - 0.031, -0.79, -y - 0.027, 0.18, -y + 0.025)
+  stroke(0.028, wood, -0.86, -y + 0.08, 0.16, -y + 0.068, -0.58, -y + 0.037)
+  if (!side) {
+    stroke(0.03, edge, -1, -0.08, 1, -0.059, 1, -0.1, -1, -0.12)
+    stroke(0.04, urgent ? 0xe04b23 : daub, -0.99, 0.66, 0.92, 0.62, 0.96, 0.75, -0.88, 0.79)
+    return
+  }
+  stroke(0.035, edge, -1.15, 0.22, -0.09, 0.24, 0.88, 0.27, 0.61, 0.22, -1.14, 0.18)
+  // The coloured stroke only crosses the heel. The cream arrow is a
+  // single sweep with a dry brush edge and two small chips in the shaft.
+  stroke(0.04, daub, -1.13, 0.45, -0.93, 0.46, -0.97, -0.37, -1.03, -0.48, -1.15, -0.46)
+  face(
+    [
+      [-0.84, 0.165],
+      [-0.39, 0.192],
+      [0.026, 0.18],
+      [-0.09, 0.461],
+      [0.24, 0.338],
+      [0.991, 0.006],
+      [0.036, -0.432],
+      [-0.104, -0.45],
+      [0.02, -0.165],
+      [-0.82, -0.203],
+      [-0.741, -0.138],
+      [-0.885, -0.144]
+    ],
+    0.076,
+    paint
+  )
+  stroke(0.089, stain, -0.55, 0.205, -0.316, 0.15, -0.49, 0.145)
+  stroke(0.089, stain, 0.13, -0.118, 0.36, -0.125, 0.26, -0.088)
+}
+
+// An inscribed tablet with dovetail ears, or a pointed heater shield.
+function tablet(sheet, setting, width, height, field = dyes[setting].field) {
+  const { wood, edge, trim } = dyes[setting]
+  const shield = setting === 'medieval'
+  const rim = shield
+    ? [
+        [-1, 1],
+        [1, 1],
+        [1, -0.18],
+        [0.91, -0.58],
+        [0.63, -0.82],
+        [0, -1],
+        [-0.63, -0.82],
+        [-0.91, -0.58],
+        [-1, -0.18]
+      ]
+    : [
         [-1, 1],
         [1, 1],
         [1, -1],
         [-1, -1]
       ]
-    : shield
-      ? [
-          [-1, 1],
-          [1, 1],
-          [1, -0.18],
-          [0.91, -0.58],
-          [0.63, -0.82],
-          [0, -1],
-          [-0.63, -0.82],
-          [-0.91, -0.58],
-          [-1, -0.18]
-        ]
-      : [
-          [-0.96, 0.95],
-          [0.86, 1],
-          [1, 0.91],
-          [0.97, 0.34],
-          [1, 0.17],
-          [0.96, -0.94],
-          [-1, -1],
-          [-0.97, -0.24],
-          [-1, 0.41]
-        ]
   const inset = amount => rim.map(([x, y]) => [x * (width - amount), y * (height - amount)])
   sheet.panel(inset(0), 0, 0.2, wood, edge)
   sheet.panel(inset(0.034), 0.023, 0.032, trim, edge)
   sheet.panel(inset(0.088), 0.043, 0, field)
   for (const side of [-1, 1]) {
     const x = side * (width - 0.15)
-    if (roman || shield) {
-      for (const y of [height - 0.15, (shield ? -0.31 : -1) * (height - 0.15)]) {
-        sheet.panel(
-          [
-            [x - 0.047, y],
-            [x, y + 0.047],
-            [x + 0.047, y],
-            [x, y - 0.047]
-          ],
-          0.065,
-          0,
-          trim
-        )
-      }
-    } else {
-      const y = side * height * 0.32
-      block(sheet, 0, y, width * 1.94, 0.025, 0.052, 0, edge)
+    for (const y of [height - 0.15, (shield ? -0.31 : -1) * (height - 0.15)]) {
       sheet.panel(
         [
-          [x, y + 0.12],
-          [x * 0.14, y + 0.045],
-          [x, y + 0.065]
+          [x - 0.047, y],
+          [x, y + 0.047],
+          [x + 0.047, y],
+          [x, y - 0.047]
         ],
-        0.053,
+        0.065,
         0,
-        wood
+        trim
       )
-      block(sheet, x, -y, 0.073, 0.074, 0.064, 0.024, wood, edge)
     }
   }
+}
+
+export function brakeTablet(sheet, setting, distance) {
+  if (setting !== 'roman' && setting !== 'medieval') return trailBoard(sheet, setting, 0, distance === 30)
+  const background = distance === 30 ? 0x731722 : setting === 'medieval' ? 0x193862 : dyes[setting].field
+  tablet(sheet, setting, 1.07, 0.88, background)
 }
 
 export function post(sheet, setting, bottom) {
@@ -131,6 +194,7 @@ export function turnTablet(sheet, setting, side) {
   block(sheet, 0, -1.62, 0.29, 0.24, 1.39, 1.7, wood, edge)
   block(sheet, 0, -1.63, 0.31, 0.61, 1.5, 0.26, edge, wood)
   sheet.rod([0, -1.03, -0.12], [0, -1.6, 1.08], 0.09, edge, 5)
+  if (!roman && setting !== 'medieval') return trailBoard(sheet, setting, side)
   if (roman) {
     for (const sign of [-1, 1]) {
       sheet.panel(
