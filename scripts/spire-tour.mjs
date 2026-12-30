@@ -6,6 +6,8 @@
 // SPEED=72 for a boosted pace in m/s, CALM=1 for the reduced-motion view.
 // PHONE=1 for the smaller software scenery pools at 640 × 360.
 // SIEGE_DETAIL=1 on vale uses inspection lenses at 1035 and 1071 m.
+// TILT_DETAIL=1 TRACK=vale uses the spectator rail. At SPEED=40 the
+// lances meet at 2911.8 m. Use 2907 2912 2916 2927 2935 2943 for the fall.
 // SIEGE_BASELINE=1 restores only the two launch and breach modules from c1fb021.
 // SHADOW=road or SHADOW=contact to compare lightweight car shadows.
 // TRACK=delta OUT=/tmp/delta-after node scripts/spire-tour.mjs
@@ -73,7 +75,7 @@ try {
   }
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.evaluate(
-    async ({ id, stations, hd, phone, calm, speed, shadow, siege, takes }) => {
+    async ({ id, stations, hd, phone, calm, speed, shadow, siege, tilt, takes }) => {
       const { createFilm } = await import('/client/film.js')
       const { lens } = await import('/client/lens.js')
       const { carSun } = await import('/client/car-sun.js')
@@ -155,6 +157,8 @@ try {
         rig = chaseCamera(camera, focus)
 
       const wall = siege && (await import('/client/breach.js')).siegePanels(track)[1]
+      const lists = tilt && (await import('/client/vale-lists.js')).tiltFrame(track)
+      const strike = tilt && (await import('/client/course-cues.js')).joustContact(speed)
       const sheet = document.createElement('canvas')
       const cols = takes ? 2 : Math.min(stations.length, 3)
       const width = takes ? 800 : 480
@@ -210,8 +214,22 @@ try {
         const t = stage.tick(race, 5 * DT)
         rig.reset()
         rig.aim(track, me, DT, race.time, 1000, calm, 'chase')
-        const detail = siege && (me.s === 1035 || me.s === 1071)
-        if (detail) {
+        const detail = tilt || (siege && (me.s === 1035 || me.s === 1071))
+        if (tilt) {
+          // The same moving horses, crowd, sun and effects as the chase
+          // view. Place the photographer on the driver's side of the tilt.
+          const age = (me.s - strike) / speed
+          const p = (x, y, z) => new T.Vector3(
+            lists.x + x * Math.cos(lists.yaw) + z * Math.sin(lists.yaw),
+            lists.y + y,
+            lists.z - x * Math.sin(lists.yaw) + z * Math.cos(lists.yaw)
+          )
+          const follow = T.MathUtils.smoothstep(age, 0.24, 1.03)
+          camera.position.copy(p(7.4, 2.05, 3.4))
+          camera.lookAt(p(2.48 * follow, 1.59 - 0.92 * follow, 2.63 * follow))
+          camera.fov = 32
+          camera.updateProjectionMatrix()
+        } else if (detail) {
           // A fixed broadside inspection lens, locked to the original
           // trajectory so even a change to the shell radius is visible.
           const u = me.s === 1035 ? 25 / 70 : 0
@@ -274,6 +292,7 @@ try {
       hd: process.env.HD === '1',
       shadow: process.env.SHADOW,
       takes: particles ? takes : null,
+      tilt: !particles && id === 'vale' && process.env.TILT_DETAIL === '1',
       siege: !particles && id === 'vale' && process.env.SIEGE_DETAIL === '1'
     }
   )

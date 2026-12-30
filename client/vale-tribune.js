@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { bystanderSteps } from './gallery-people.js'
 import { MID, randomSource } from './lido-batch.js'
-import { blazon, cobalt, gold, crimson, ivory, joinery } from './vale-tilt.js'
+import { blazon, gold, joinery } from './vale-tilt.js'
 import { chargeSpeed, chargeDirection } from './canter.js'
 import { cues, joustStrike } from './course-cues.js'
 
@@ -70,8 +70,10 @@ function* canopy(b, f, software) {
 // Pressed folds in the livery cloth interrupt the highlights. The woven
 // gold follows the sag of the cloth between its lash points.
 function railDrape(b, f, z, blue) {
-  const cloth = blue ? cobalt : crimson
-  const edge = blue ? gold : ivory
+  // Tapestry below the overhang sits in shade. Keep the bright heraldry
+  // on the passing horses readable against the older dyed backing.
+  const cloth = blue ? 0x183466 : 0x682837
+  const edge = blue ? 0xb18639 : 0xd2b992
   let previous
   for (let i = 0; i <= 24; i++) {
     const t = i / 24
@@ -134,7 +136,7 @@ function* dais(b, f, yaw, software) {
         rows[j].push([...f(-9.9 + 0.13 * sin(phase), y, z + k / 6), k / 6, y, 0.58 + 0.22 * cos(phase)])
       }
     }
-    b.sheet(rows, 0x542324, 'canvas')
+    b.sheet(rows, 0x34202b, 'canvas')
   }
   yield* canopy(b, f, software)
 }

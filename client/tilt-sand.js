@@ -76,7 +76,8 @@ export function tiltSand(lists, red, blue, compact) {
   let n = 0
   const shade = new T.Color(0x251610),
     scuff = new T.Color(0x704125)
-  const amber = new T.Color(0xedbe84),
+  const earth = new T.Color(0xb58154),
+    amber = new T.Color(0xedbe84),
     cream = new T.Color(0xffe1b2)
   function stamp(x, y, z, ux, uz, vy, vz, tint, alpha, air = false) {
     if (n >= cap || alpha < 0.002) return
@@ -96,6 +97,7 @@ export function tiltSand(lists, red, blue, compact) {
 
   // Anchor the first plumes under the gauntlet and the lower harness.
   const hip = red.seat
+  const breaks = [red.target.clone(), blue.target.clone()]
   const moving = new T.Vector3()
   function seatPoint() {
     return moving.copy(hip.position).add(red.mount.seat).applyMatrix4(red.lane.matrix)
@@ -129,6 +131,26 @@ export function tiltSand(lists, red, blue, compact) {
       const s = seatPoint()
       spot(s.x, s.z, 0.78, 0.91, shade, 0.58 * smoothstep(t, 0.42, 0.93))
     }
+    // A thin spray of pale wood fibres leaves each shield with the
+    // splinters. Start at the struck targets before recoil moves them.
+    if (t > 0 && t < 0.32) {
+      const fade = (1 - smoothstep(t, 0.018, 0.32)) ** 2
+      const drift = 1 - exp(-t * 7.8)
+      for (const point of breaks) {
+        const sign = Math.sign(point.x)
+        for (let i = 0; i < 5; i++) {
+          const angle = i * 2.4
+          cloud(
+            point.x - drift * (0.3 + 0.35 * cos(angle)) * sign,
+            point.z + drift * (0.5 * sin(angle) + 0.36) * sign,
+            point.y + t * (1.34 + 2.4 * cos(angle) - 4.9 * t),
+            0.085 + drift * (0.16 + 0.11 * sin(angle)),
+            0.51 * fade,
+            cream
+          )
+        }
+      }
+    }
     for (const { marks, sign } of tracks) {
       for (let i = 0; i < 4; i++) {
         const pin = marks[i]
@@ -147,7 +169,7 @@ export function tiltSand(lists, red, blue, compact) {
           const w = 0.16 + age * (0.64 + 0.15 * curl)
           const u = x + 0.45 * age * curl
           const v = z + sign * 0.43 * (1 - exp(-5.4 * age))
-          cloud(u, v, 0.041 + age * 0.41, w, 0.48 * a)
+          cloud(u, v, 0.041 + age * 0.41, w, 0.55 * a, earth)
           if (!compact)
             cloud(u - 0.24 * age, v + sign * 0.25 * age, 0.057 + age * 0.75, w * 0.68, 0.32 * a, cream)
           if (age < 0.3) {

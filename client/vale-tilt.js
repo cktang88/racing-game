@@ -47,8 +47,8 @@ function tiltShade(b, f, yaw) {
 // A heater shield stitched over the rail with a raised, piped edge.
 // Coordinates run down and across the face, so the arms fit either size.
 export function blazon(b, f, x, y, z, w, blue) {
-  const silk = blue ? cobalt : crimson
-  const braid = blue ? gold : ivory
+  const silk = blue ? 0x243d74 : 0x822e38
+  const braid = blue ? 0xc99a43 : 0xdbc7a3
   const point = (u, v, layer) => f(x + w * (0.11 * (1 - u * u) + layer), y - v * w, z + u * w)
   function layer(d, color, ...pairs) {
     b.face(
