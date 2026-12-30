@@ -10,7 +10,7 @@ import { galea, crista } from '../client/galea.js'
 import { legionary, leg, pilumGrip, upperArm, shieldGrip, scutum } from '../client/roman-costume.js'
 
 const track = TRACKS.delta
-const columnBends = [872, 2774, 3267, 5810]
+const columnBends = [872, 2774, 3230, 5810]
 
 // Both cuts live on the adaptive renderer. A formation uses just one
 // active set of body meshes, even at a distance threshold.
@@ -476,17 +476,21 @@ test('the phone skips unseen ranks and uploads stationary pairs only when the vi
   assert.deepEqual(placements(), saved)
 })
 
-test('the chase sees the inside column through each bend on the compact renderer', () => {
+test('the compact chase sees the inside column through each bend', () => viewColumns(640 / 360))
+test('an upright phone sees both files before the car reaches the bend', () => viewColumns(390 / 844))
+
+function viewColumns(aspect) {
   const group = new T.Group()
   const draw = procession(group, track, true)
-  const camera = new T.PerspectiveCamera(55, 640 / 360, 0.12, 720)
+  const camera = new T.PerspectiveCamera(55, aspect, 0.12, 720)
   const rig = chaseCamera(camera, new T.Vector3())
   const me = createRace([{ id: 'me', model: 'pack', power: 'pack' }], 'delta', 'tour', 0, false).cars[0]
   const matrix = new T.Matrix4()
   const point = new T.Vector3()
   for (const center of columnBends) {
     const side = Math.sign(track.sample(center).curvature)
-    for (const distance of [44, 24, 12, 6]) {
+    const counts = aspect < 1 ? [[44, 14], [30, 8]] : [[44, 16], [24, 16], [12, 10], [6, 7]]
+    for (const [distance, minimum] of counts) {
       const s = center - distance
       Object.assign(me, { s, v: 40, x: 0 })
       rig.reset()
@@ -502,13 +506,13 @@ test('the chase sees the inside column through each bend on the compact renderer
         if (point.x * side > 0 && point.x * side < 1 && Math.abs(point.y) < 1 && Math.abs(point.z) < 1)
           visible++
       }
-      assert.ok(visible >= (distance >= 24 ? 16 : distance >= 12 ? 10 : 7), s + ' m')
+      assert.ok(visible >= minimum, visible + ' helmets at ' + s + ' m')
       const meshes = group.children.filter(mesh => mesh.visible)
       assert.ok(meshes.length <= 14)
       assert.ok(meshes.reduce((n, m) => n + (m.geometry.index.count / 3) * m.count, 0) < 28000)
     }
   }
-})
+}
 
 test('marching alternates planted sandals on a grade and is stable on seeks and in calm mode', () => {
   const group = new T.Group()
@@ -525,14 +529,15 @@ test('marching alternates planted sandals on a grade and is stable on seeks and 
       return new T.Vector3(x, y - 0.914, z).applyMatrix4(matrix)
     })
   }
-  const first = stance(3249, 1)
-  const second = stance(3254, 1)
+  const bend = columnBends[2]
+  const first = stance(bend - 18, 1)
+  const second = stance(bend - 13, 1)
   assert.ok(first[0].distanceTo(second[0]) < 0.001)
   assert.ok(first[1].distanceTo(second[1]) > 0.1)
-  const third = stance(3267, 1)
-  const fourth = stance(3271, 1)
+  const third = stance(bend, 1)
+  const fourth = stance(bend + 4, 1)
   assert.ok(third[1].distanceTo(fourth[1]) < 0.001)
   assert.ok(third[0].distanceTo(fourth[0]) > 0.1)
-  assert.deepEqual(stance(3249, 0.68), first)
-  assert.deepEqual(stance(3249, 1, true), stance(3254, 0.68, true))
+  assert.deepEqual(stance(bend - 18, 0.68), first)
+  assert.deepEqual(stance(bend - 18, 1, true), stance(bend - 13, 0.68, true))
 })

@@ -4,7 +4,7 @@ import { tailor, gold, bronze } from './tailor.js'
 
 // Inside paved bends, away from the ramps, aqueduct and stationary galleries.
 // The first pair approaches the driver, with the outer file half a rank behind.
-const bends = [872, 2774, 3267, 5810]
+const bends = [872, 2774, 3230, 5810]
 const level = 0.68
 const stride = 1.16
 const { sin, cos, PI } = Math
@@ -16,7 +16,7 @@ export function columns(track, legion) {
     const edge = track.edge(center, side)
     const blocks = []
     // Fit the capstones to the inside arc and its grade, including the steep
-    // climb at 3267 m. Reuse the gallery's stationary stone instance buffer.
+    // climb at 3230 m. Reuse the gallery's stationary stone instance buffer.
     for (let s = center - 19; s < center + 19; s += 2) {
       const x = side * (edge + 1.55)
       const p = track.sample(s, x)
