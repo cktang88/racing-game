@@ -17,9 +17,34 @@ function spline(knots, u, out) {
   for (let k = 0; k < 3; k++) out[k] = coordinate(a[k], b[k], c[k], d[k], t)
 }
 
+// The six circuits share a 73-tap Gaussian at half-metre spacing.
+const radius = 36
+const weights = Float64Array.from({ length: radius * 2 + 1 }, (_, i) =>
+  Math.exp(-0.5 * ((i - radius) / 14) ** 2)
+)
+const weightSum = weights.reduce((a, b) => a + b)
+
+function smoothPoint(wrapped, line, i) {
+  let x = 0,
+    y = 0,
+    z = 0
+  for (let j = 0, k = i; j < weights.length; j++, k += 3) {
+    const w = weights[j]
+    x += wrapped[k] * w
+    y += wrapped[k + 1] * w
+    z += wrapped[k + 2] * w
+  }
+  line[i] = x / weightSum
+  line[i + 1] = y / weightSum
+  line[i + 2] = z / weightSum
+}
+
 function* bake(knots) {
-  const samples = []
+  // Only the final road samples escape the bake. Pack the two temporary
+  // lines as XYZ triples to avoid allocating objects for every half metre.
+  const raw = []
   let length = 0,
+    station = 0,
     prev = new Float64Array(3),
     p = new Float64Array(3)
   spline(knots, 0, prev)
@@ -27,55 +52,46 @@ function* bake(knots) {
     if (k % 512 === 0) yield
     spline(knots, k / 240, p)
     const segment = Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2])
-    while (samples.length < (length + segment) * 2) {
-      const t = (samples.length * 0.5 - length) / segment
-      samples.push({
-        x: prev[0] + t * (p[0] - prev[0]),
-        y: prev[1] + t * (p[1] - prev[1]),
-        z: prev[2] + t * (p[2] - prev[2])
-      })
+    while (station < length + segment) {
+      const t = (station - length) / segment
+      raw.push(
+        prev[0] + t * (p[0] - prev[0]),
+        prev[1] + t * (p[1] - prev[1]),
+        prev[2] + t * (p[2] - prev[2])
+      )
+      station += 0.5
     }
     length += segment
     const last = prev
     prev = p
     p = last
   }
-  if ((length * 2) % 1 < 0.5) samples.pop()
+  if ((length * 2) % 1 < 0.5) raw.length -= 3
   // Relax the Catmull–Rom curvature spikes over about half a second of
   // driving. Resample the smoothed path so motion remains in metres/second.
-  const radius = 36
-  const weights = Array.from({ length: radius * 2 + 1 }, (_, i) => Math.exp(-0.5 * ((i - radius) / 14) ** 2))
-  const sum = weights.reduce((a, b) => a + b)
-  // Keep the wrapped ends contiguous for the 73-tap filter. Maintaining
+  // Keep the wrapped ends contiguous for the filter. Maintaining
   // accumulation order keeps bends and replay positions bit-for-bit equal.
-  const wrapped = samples.slice(-radius).concat(samples, samples.slice(0, radius))
-  const line = []
-  for (let i = 0; i < samples.length; i++) {
-    if (i % 128 === 0) yield
-    let x = 0,
-      y = 0,
-      z = 0
-    for (let j = 0; j < weights.length; j++) {
-      const p = wrapped[i + j]
-      x += p.x * weights[j]
-      y += p.y * weights[j]
-      z += p.z * weights[j]
-    }
-    line.push({ x: x / sum, y: y / sum, z: z / sum })
+  const wrapped = raw.slice(-3 * radius).concat(raw, raw.slice(0, 3 * radius))
+  const line = new Float64Array(raw.length)
+  for (let i = 0; i < line.length; i += 3) {
+    if (i % 384 === 0) yield
+    smoothPoint(wrapped, line, i)
   }
   length = 0
-  samples.length = 0
-  for (let i = 0; i < line.length; i++) {
-    if (i % 512 === 0) yield
-    const a = line[i],
-      b = line[(i + 1) % line.length]
-    const distance = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
+  const samples = []
+  for (let i = 0; i < line.length; i += 3) {
+    if (i % 1536 === 0) yield
+    const j = i + 3 === line.length ? 0 : i + 3
+    const dx = line[j] - line[i],
+      dy = line[j + 1] - line[i + 1],
+      dz = line[j + 2] - line[i + 2]
+    const distance = Math.hypot(dx, dy, dz)
     while (samples.length / 2 < length + distance) {
       const t = (samples.length / 2 - length) / distance
       samples.push({
-        x: a.x + (b.x - a.x) * t,
-        y: a.y + (b.y - a.y) * t,
-        z: a.z + (b.z - a.z) * t,
+        x: line[i] + dx * t,
+        y: line[i + 1] + dy * t,
+        z: line[i + 2] + dz * t,
         heading: 0,
         pitch: 0,
         curvature: 0
