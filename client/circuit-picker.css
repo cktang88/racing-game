@@ -109,6 +109,7 @@ dialog[data-screen='circuits'] h2 {
   display: grid;
   font-size: 1em;
   text-align: left;
+  scroll-margin-block: 5px; /* Include the outline and offset when moving by keyboard or pad. */
   position: relative;
   grid-template-columns: 36% auto minmax(3.4em, 12%);
   grid-template-rows: auto auto 1fr auto;
@@ -247,6 +248,14 @@ body:not([data-motion='reduced']) .circuits button:hover .destination:before {
   }
   .circuit-stats {
     letter-spacing: 0.02em;
+  }
+}
+@media (min-width: 931px) and (min-height: 559px) and (max-height: 660px) {
+  .circuits button {
+    padding-block: 0.38em 0.45em;
+  }
+  .circuits .destination {
+    margin-block: -0.38em -0.45em;
   }
 }
 @media (max-width: 930px), (max-height: 558px) {
