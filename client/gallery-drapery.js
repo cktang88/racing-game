@@ -203,6 +203,7 @@ const fullCap = cap(1, columns),
 export function headwear(mesh, crown, { slot, x }, mirror) {
   if (slot === 0 || slot === 4 || slot === 5 || sin(x * 7.4 + slot) < 0.07) return
   const coif = slot >= 5
+  const ease = slot === 7 ? 0.009 : 0
   const dyeIndex = (Math.floor(Math.abs(x * 3.26)) + slot) % 4
   const tint = hats[coif ? slot - 2 : dyeIndex]
   const offset = mesh.count
@@ -211,39 +212,54 @@ export function headwear(mesh, crown, { slot, x }, mirror) {
     const theta = (i * 2 * PI) / n
     const side = sin(theta),
       front = cos(theta)
-    const fold = 0.006 * sin(3 * theta + x)
-    const edge = coif ? -0.075 + 0.223 * Math.max(0, front) ** 1.25 : 0.127 + 0.018 * front
+    const fold = (coif ? 0.004 : 0.006) * sin(3 * theta + x)
+    const crease = coif ? sin(4 * theta + x) : 0
+    const edge = coif
+      ? -0.075 + 0.223 * Math.max(0, front) ** 1.25 + 0.015 * crease * (1 - front)
+      : 0.127 + 0.018 * front
     const u = 0.5 + 0.48 * side
-    const hood = coif ? 0.015 * (1 - front) : 0
+    // Both Meridian cuts need room behind the ears. Slot six has a
+    // low bun, slot seven has a wider crown. Keep the opening at the
+    // brow and ease the linen around the back of the hair.
+    const rear = coif ? Math.max(0, -front) : 0
+    const gather = rear * (slot === 6 ? 0.036 : 0.021)
+    const hood = coif ? 0.015 * (1 - front) + 0.53 * gather : 0
     crown(
-      (coif ? 0.112 : 0.093) * side,
+      (coif ? 0.115 + ease : 0.093) * side,
       edge + skew * side,
       0.114 * front + 0.008 - hood,
       tint,
-      0.64,
+      coif ? 0.51 : 0.64,
       uv(4, u, 0.9)
     )
-    crown(0.112 * side, edge + 0.026 + skew * side, 0.12 * front + 0.012 - hood, tint, 1.06, uv(4, u, 0.82))
-    const radius = (coif ? 0.107 : 0.134) + fold
+    crown(
+      (coif ? 0.119 + ease : 0.112) * side,
+      edge + 0.026 + skew * side,
+      0.12 * front + 0.012 - hood,
+      tint,
+      coif ? 0.81 + 0.11 * crease : 1.06,
+      uv(4, u, 0.82)
+    )
+    const radius = (coif ? 0.119 + ease : 0.134) + fold
     crown(
       radius * side,
       (coif ? 0.174 - 0.042 * (1 - front) : 0.177) + skew * side,
-      (radius + 0.006) * front + 0.005,
+      (radius + 0.006) * front + 0.005 - gather,
       tint,
-      0.8,
+      coif ? 0.66 + 0.077 * crease : 0.8,
       uv(4, u, 0.64)
     )
-    const upper = (coif ? 0.068 : 0.123) + fold
+    const upper = (coif ? 0.072 + ease : 0.123) + fold
     crown(
       upper * side - skew,
-      0.222 + skew * side + fold,
+      (coif ? 0.215 : 0.222) + skew * side + fold,
       (upper + 0.015) * front - 0.011,
       tint,
-      1,
+      coif ? 0.84 : 1,
       uv(4, u, 0.28)
     )
   }
-  crown(-skew, (coif ? 0.236 : 0.267) + skew * 0.7, -0.017, tint, 1, uv(4, 0.5, 0.02))
+  crown(-skew, (coif ? 0.246 : 0.267) + skew * 0.7, -0.017, tint, 1, uv(4, 0.5, 0.02))
   mesh.surface(fullCap, offset, mirror, mesh.near)
   mesh.surface(smallCap, offset, mirror, mesh.middle)
 }
