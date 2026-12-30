@@ -137,6 +137,17 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     }
     assert.ok(lengths.length >= 12)
     assert.ok(Math.max(...lengths) > 1.6 * Math.min(...lengths), 'mist varies in depth across the road')
+    // The lower edge of a beam can brush the uphill lane even if
+    // it clears the camera in the middle of the road.
+    for (const lane of [-7, 0, 7]) {
+      for (let s = 436; s < 526; s += 5) {
+        const eye = new T.Vector3().copy(track.sample(s, lane))
+        const path = new T.Vector3().copy(track.sample(s + 5, lane)).sub(eye)
+        eye.y += 3.2
+        const ray = new T.Raycaster(eye, path.clone().normalize(), 0, path.length())
+        assert.equal(ray.intersectObject(light[0]).length, 0, 'clear lens at ' + s + ' in lane ' + lane)
+      }
+    }
     const boughs = group.children.filter(mesh => mesh.name.includes('· leaf '))
     assert.ok(trees.length && boughs.length)
     const atlas = trees[0].material.map

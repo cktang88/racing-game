@@ -41,19 +41,24 @@ function* forestLight(b, track, ground, group, light, software, castFerns) {
     z = sz / length
   for (const [s, height, width, count] of [
     [466, 7.4, 1.51, 3],
-    [478, 5.65, 1.91, 5],
-    [494, 4.37, 1.84, 3],
-    [506, 6.68, 2.15, 4]
+    [478, 6.58, 1.91, 5],
+    [494, 5.9, 1.84, 3],
+    [506, 6.92, 2.15, 4]
   ]) {
     for (let i = 0; i < count; i++) {
       const station = s + 5.42 * (random() - 0.5)
-      const h = height + (random() - 0.5) * width * 2.1
+      // Spread fine strands through different parts of the gap so they
+      // do not merge into one bright stripe when viewed from the bend.
+      const halo = i === 0
+      const jitter = random() - 0.5
+      const level = halo ? jitter : (i - count * 0.5 + 0.74 * jitter) / (count - 1)
+      const h = height + level * width * 2.1
       // Keep the broad halo above the chase lens. Even a transparent
       // edge can cover a whole frame when the camera crosses its plane.
-      const size = min(h - 3.56, i === 0 ? 2.1 * width : 0.23 + width * random() * 0.62)
-      const glow = i === 0 ? 0.51 : 0.6 + 0.36 * random()
-      const start = 11 + 7 * random(),
-        end = 3 + 17 * random()
+      const size = min(h - 3.56, halo ? 2.1 * width : 0.23 + width * random() * 0.62)
+      const glow = halo ? 0.53 : 0.39 + 0.28 * random()
+      const start = 10 + 7 * random(),
+        end = (halo ? 6 : 0) + 13 * random()
       if (size <= 0) continue
       // Each shaft must clear the wood at its down-sun end. Search along
       // the road for a gap in the sprays without changing the sun angle.
@@ -71,6 +76,13 @@ function* forestLight(b, track, ground, group, light, software, castFerns) {
       // Lean each opening across the sun axis to catch different edges
       // of the overhanging boughs. Every strand stays parallel.
       const tilt = 0.57 * sin(station + h)
+      // The road rises as the light falls across it. End each strand
+      // above the far lane, including the lower edge of a tilted gap.
+      const slope = Math.tan(p.pitch)
+      const gradeX = slope * sin(p.heading),
+        gradeZ = -slope * cos(p.heading)
+      const fall = y - gradeX * x - gradeZ * z
+      const spill = halo ? 0.57 : 0.08
       const rows = []
       for (let j = 0; j <= 8; j++) {
         const v = j / 4 - 1
@@ -78,10 +90,12 @@ function* forestLight(b, track, ground, group, light, software, castFerns) {
         const offset = v * size * tilt
         const ax = p.x - z * offset,
           az = p.z + x * offset
-        const opening = gap(ax - end * x, rise - end * y, az - end * z)
-        const flux = glow * (1 - v * v) ** 2 * (0.12 + 0.88 * opening)
+        const clearance = rise - p.y - (ax - p.x) * gradeX - (az - p.z) * gradeZ
+        const reach = fall > 0 ? min(end, max(0, clearance - 3.28) / fall) : end
+        const opening = gap(ax - reach * x, rise - reach * y, az - reach * z)
+        const flux = glow * (1 - v * v) ** 2 * (spill + (1 - spill) * opening)
         rows.push([0, 0.16, 0.35, 0.59, 0.79, 1].map(u => {
-          const d = start - u * (start + end)
+          const d = start - u * (start + reach)
           const px = ax + d * x,
             py = rise + d * y,
             pz = az + d * z
@@ -91,10 +105,10 @@ function* forestLight(b, track, ground, group, light, software, castFerns) {
             0.7 + 0.58 * sin(px * 0.43 + py * 0.83) + 0.39 * cos(pz * 0.46 - px * 0.3)
           )
           const lightHere = 1 - light.cover(px, py, pz)
-          return [px, py, pz, u, v, min(1, sin(u * Math.PI) * flux * mist * lightHere)]
+          return [px, py, pz, u, v, min(1, sin(u * Math.PI) * (1.4 - u) * flux * mist * lightHere)]
         }))
       }
-      b.sheet(rows, i === 0 ? 0xffe7cb : 0xffcf95, 'shafts', 162)
+      b.sheet(rows, halo ? 0xffe7cb : 0xffcf95, 'shafts', 162)
     }
   }
 }
@@ -523,7 +537,7 @@ export function* addLandmarkSteps(group, track, software) {
         depthWrite: false,
         fog: false,
         forceSinglePass: true,
-        opacity: 0.132,
+        opacity: 0.145,
         blending: T.AdditiveBlending
       }),
       fern: new T.MeshStandardMaterial({
