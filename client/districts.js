@@ -31,15 +31,14 @@ const streets = {
     [714, 'cove'],
     [858, 'cliff'],
     [1032, 'town'],
-    [1227, 'quay'],
-    [1346, 'regatta'],
-    [1410, 'cliff'],
-    [1610, 'regatta'],
-    [1745, 'town'],
+    // The jump's guides begin 9.5 m after the Marina Cut rejoins.
+    // Keep the exposed headland on masonry through the aqueduct.
+    [1210, 'cliff'],
+    [1745, 'strand'],
     [1900, 'castello'],
     [1940, 'cliff'],
-    [2180, 'quay'],
-    [2420, 'regatta'],
+    [2260, 'quay'],
+    [2418, 'cliff'],
     [2660, 'grid']
   ],
   caldera: [
@@ -107,7 +106,6 @@ export const districts = {
   cove: { surface: 'beach', rail: 2 },
   tide: { surface: 'pier', rail: 1 },
   pontoon: { surface: 'pier', rail: 2 },
-  regatta: { surface: 'asphalt', rail: 2 },
   works: { surface: 'cinder', rail: 1 },
   haul: { surface: 'hardpan', rail: 3 },
   logging: { surface: 'gravel', rail: 3 },

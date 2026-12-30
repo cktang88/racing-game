@@ -173,10 +173,18 @@ test('the start flags resume movement after leaving the view and only upload the
     const ranges = p.updateRanges.slice()
     for (let step = 0; step < 20; step++) tick(3 + step / 60, camera)
     assert.deepEqual(p.updateRanges, ranges)
-    assert.ok(p.updateRanges.reduce((n, r) => n + r.count, 0) < p.array.length)
+    const uploaded = p.updateRanges.reduce((n, r) => n + r.count, 0)
+    if (track.id === 'lido') {
+      // All eight jumps are on the coast. Only five pairs of sails remain,
+      // all at the start, with every row free to move on the flexible stay.
+      assert.equal(m.geometry.index.count, 10 * 6 * 16 * 6)
+      assert.equal(uploaded, p.array.length)
+      assert.equal(m.geometry.drawRange.count, m.geometry.index.count)
+      continue
+    }
+    assert.ok(uploaded < p.array.length)
     if (track.id === 'spire' || track.id === 'caldera') {
-      // Only three pairs remain beside these grids. The rest of the lap
-      // has no tall advertising flags, so the whole cloth buffer is near.
+      // Only three pairs remain beside these grids, with anchored hems.
       assert.equal(m.geometry.index.count, 6 * 6 * 16 * 6)
       assert.equal(m.geometry.drawRange.count, m.geometry.index.count)
     } else assert.ok(m.geometry.drawRange.count < m.geometry.index.count)

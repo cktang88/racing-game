@@ -8,7 +8,7 @@ import { uploadPrefix } from './wet-buffer.js'
 const { abs, cos, sin, max, min } = Math
 const { smoothstep } = T.MathUtils
 // Horizontal distances from the outer face of the storm wall. A burst
-// crosses the promenade, splits on the steel rail, then runs out over
+// crosses the promenade, splits at the stone coping, then runs out over
 // just the outer lane. Keep the mud at the foot of the aqueduct visible.
 const kerb = 16.3 - HALF_WIDTH
 const arc = [0.16, 0.72, 1.94, 3.6, 5.18, 6.24, kerb - 0.34, kerb - 0.19, kerb + 0.07]
@@ -120,7 +120,7 @@ export function railWater(group, track, steps, sites, map, normalMap) {
         const threads = sin(1.83 * z + 6.3 * emission)
         const front = smoothstep(emission, 0, 0.095) * (1 - smoothstep(emission, 0.52, 1.35))
         const parcel = flight * (lift + 0.44 * threads - 4.905 * flight)
-        // At the rail the falling sheet crumples and drops onto the kerb.
+        // At the parapet the falling sheet crumples and drops onto the kerb.
         const rail = smoothstep(x, kerb - 0.49, kerb + 0.11)
         const y = mix(copingHeight + 0.082 + parcel - breakup * flight, 0.17, rail)
         const glow = 0.84 + 0.26 * threads + 0.17 * noise[j] + rail * 0.41

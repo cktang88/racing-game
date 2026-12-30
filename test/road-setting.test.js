@@ -5,7 +5,7 @@ import { finishBuild } from '../client/build-steps.js'
 import { junctionSteps } from '../client/median.js'
 import { attenuators } from '../client/attenuators.js'
 import { TRACKS } from '../shared/track.js'
-import { splitStreets } from '../client/districts.js'
+import { splitStreets, surfaceAt } from '../client/districts.js'
 import { roadSections } from '../client/ribbons.js'
 import { roadSetting, districtSetting } from '../client/road-setting.js'
 
@@ -24,7 +24,15 @@ test('roadside styling follows the actual district through both sides of every f
     }
   }
   const track = TRACKS.lido
-  for (let s = 134; s < 1032; s += 0.5) assert.equal(roadSetting(track, s), 'beach')
+  // The three coastal sections include both storm walls and the flying boat.
+  for (const [from, to] of [[134, 1032], [1210, 2260], [2418, 2660]]) {
+    for (let s = from; s < to; s += 0.5) {
+      assert.equal(roadSetting(track, s), 'beach')
+      assert.notEqual(surfaceAt(track, s), 'asphalt')
+    }
+    assert.equal(roadSetting(track, from - 0.01), null)
+    assert.equal(roadSetting(track, to), null)
+  }
   assert.equal(roadSetting(track, 1032), null)
   assert.equal(roadSetting(track, 720), 'beach')
   assert.equal(roadSetting(track, 883), 'beach')
