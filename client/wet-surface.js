@@ -7,6 +7,9 @@ const clamp = t => min(1, max(0, t))
 // The film, its reflected buildings and the specular pass share one
 // footprint. The contact zone occupies the deeper 5 × 18 m centre.
 export const pool = { half: 2.76, span: 9.62, step: 0.51, orientation: s => (s % 3 ? -1 : 1) }
+// Skip clear texels on both the film and the images in it. Keep even
+// the first nonzero 8-bit shoreline sample through the opacity fade.
+export const shorelineCutoff = 1 / 16384
 
 // A separate sequence for each pass lets a second view request a mask
 // while the first is part-way through a texture.
@@ -208,6 +211,7 @@ export function* standingWaterSteps() {
     metalness: 0.052,
     envMapIntensity: 1.54,
     transparent: true,
+    alphaTest: shorelineCutoff,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,

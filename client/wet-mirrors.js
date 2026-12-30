@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { reflectTraffic } from './wet-traffic.js'
-import { pool, shoreline } from './wet-surface.js'
+import { pool, shoreline, shorelineCutoff } from './wet-surface.js'
 import { uploadPrefix } from './wet-buffer.js'
 
 const { min, max, sin, cos, floor } = Math
@@ -99,6 +99,7 @@ function projectedLayer(group, map, mask, sign) {
   const material = new T.MeshBasicMaterial({
     map,
     alphaMap: mask,
+    alphaTest: shorelineCutoff,
     transparent: true,
     opacity: traffic ? 0.73 : sign ? 0.68 : 0.56,
     color: traffic ? 0xffffff : sign ? 0xecf6ff : 0xd0e2ff,

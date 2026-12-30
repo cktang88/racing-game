@@ -41,6 +41,9 @@ test('the puddle, signs, windows and passing cars use a common broken shoreline'
   const mask = shoreline()
   const { data: wave, width: w, height: h } = paint.map.image
   const alpha = mask.image.data
+  const reflected = setup().mesh.material
+  assert.ok(paint.alphaTest > 0 && paint.alphaTest < reflected.opacity / 255)
+  assert.equal(reflected.alphaTest, paint.alphaTest)
   assert.equal(mask.channel, 1)
   assert.equal(alpha.length, w * h * 4)
   assert.equal(paint.normalMap.image.width, w)
