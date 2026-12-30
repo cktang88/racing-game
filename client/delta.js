@@ -359,33 +359,71 @@ function* aqueduct(b, track) {
   yield
 }
 
+// Pale stone around the opening, darker brick above it, as at the
+// Ponte Fabricio. The road drops up to 3 m in a bay. Keep the springs
+// level and take up that fall in the wall above each arch.
+function tiberVault({ sheet }, track, centre) {
+  const crown = track.sample(centre).y - 3.9
+  const rise = min(8, crown - 1.15)
+  const steps = rise < 5 ? 8 : 10
+  const soffit = []
+  for (const x of [-8.76, 8.76]) {
+    const inner = [],
+      outer = [],
+      wall = [],
+      barrel = []
+    for (let i = 0; i <= steps; i++) {
+      const angle = (PI * i) / steps
+      // Follow the turn through the width of the ring. The first and
+      // last blocks tuck into the pier even on the outside of the bend.
+      const s = centre - 8.4 * cos(angle)
+      const t = centre - 9.46 * cos(angle)
+      const p = track.sample(s, x)
+      const q = track.sample(t, x)
+      const y = crown - rise * (1 - sin(angle))
+      const h = y + 1.06 * sin(angle)
+      barrel.push([p.x, y, p.z, x / 3, s / 3])
+      inner.push([p.x, y, p.z, s / 3, y / 3, 0.84])
+      outer.push([q.x, h, q.z, t / 3, h / 3])
+      wall.push([q.x, q.y - 1.73, q.z, t / 3, (q.y - 1.73) / 3, 0.67])
+    }
+    soffit.push(barrel)
+    sheet(x < 0 ? [outer, inner] : [inner, outer], marble, 'ashlar', far)
+    sheet(x < 0 ? [wall, outer] : [outer, wall], 0xd69f76, 'ashlar', far)
+  }
+  sheet(soffit, 0x825d46, 'ashlar', far)
+}
+
 // A stone roadbed follows the landing ramp and crosses both banks.
-function* causeways(b, track) {
+export function* causeways(b, track) {
+  let previous = -Infinity
   for (let s = 0; s < track.length; s += 4) {
     if (s >= 1820 && s < 2324) continue
     if (s % 200 === 0) yield
     for (const route of [0, ...(track.branch(s) ? [track.branch(s).route] : [])]) {
       const bridge = (s >= 2324 && s < 2530) || (s >= 2880 && s < 3080)
+      const bed = bridge ? [] : null
       for (const sign of [-1, 1]) {
         const x = sign * (route ? 3.5 : track.edge(s, sign) + 0.2)
         const edge = (ds, y) => at(track, s + ds, x, y, route)
         const depth = bridge ? 2.7 : 9
-        b.face(
-          [edge(0, -depth), edge(4, -depth), edge(4, -0.87), edge(0, -0.87)],
-          0xdac3a0,
-          'ashlar',
-          null,
-          0.41,
-          1,
-          far
-        )
+        const a = edge(0, -depth),
+          c = edge(4, -depth)
+        b.face([a, c, edge(4, -0.87), edge(0, -0.87)], 0xdac3a0, 'ashlar', null, 0.41, 1, far)
+        if (bridge) bed.push(sign < 0 ? a : c, sign < 0 ? c : a)
       }
-      if (bridge && s % 20 === 4) {
+      if (!bridge) continue
+      b.face(bed, 0x936a52, 'ashlar', null, 0.6, 0.6, far)
+      if (s % 20 === 4) {
         const p = track.sample(s)
-        b.box([p.x, p.y / 2 - 2, p.z], 16.6, p.y, 4, 0xdcae88, p.heading, 'ashlar', far)
+        b.box([p.x, p.y / 2 - 2, p.z], 17.8, p.y, 4, 0xdcae88, p.heading, 'ashlar', far)
+        if (bank(p.x, p.z) < 3) b.box([p.x, 0, p.z], 18.8, 2.4, 5, 0x977c5c, p.heading, 'ashlar', far)
         // Grade and curvature lift the uphill corner by up to 0.52 m.
         // Bed the level cap 0.57 m into the 1.17 m deck at its centre.
-        b.box(at(track, s, 0, -2.1), 19.2, 3, 6.1, marble, p.heading, 'ashlar', far)
+        b.box(at(track, s, 0, -1.75), 18.3, 2.3, 6.1, 0xe7bd93, p.heading, 'ashlar', far)
+        if (s - previous === 20) tiberVault(b, track, s - 10)
+        previous = s
+        yield
       }
     }
   }
