@@ -10,7 +10,7 @@ export function indexCells(mesh, ends, margin) {
   return finishBuild(indexCellSteps(mesh, ends, margin))
 }
 
-export function* indexCellSteps(mesh, ends, margin = 0.06) {
+export function* indexCellSteps(mesh, ends, margin = 0.06, detail) {
   const g = mesh.geometry
   if (g.index.count < 640 || ends.length < 2) return
   const source = g.index.array.slice()
@@ -23,9 +23,13 @@ export function* indexCellSteps(mesh, ends, margin = 0.06) {
     for (let j = start; j < end; j++)
       box.expandByPoint(point.fromBufferAttribute(g.attributes.position, source[j]))
     box.expandByScalar(margin)
-    // Keep the immutable length beside the offset so an unchanged cell
-    // needs no access to its typed array during the visibility scan.
-    cells.push({ box, indices: source.subarray(start, end), offset: start, size: end - start })
+    // A distant road patch reuses the same vertex and material buffers.
+    // Keep both index lists immutable so a camera cut can restore the
+    // fine silhouette in this draw, even when the last upload was skipped.
+    const indices = source.subarray(start, end)
+    const distant = detail?.reduce(indices, cells.length)
+    const levels = distant && { fine: indices, distant }
+    cells.push({ box, indices, levels, offset: start, size: end - start })
     start = end
     if (start >= nextSlice) {
       yield
@@ -45,7 +49,8 @@ export function* indexCellSteps(mesh, ends, margin = 0.06) {
     }
   } else spans.push({ start: 0, stop: cells.length, box: null, hidden: false })
   let previous = source.length
-  return function compact(frustum) {
+  return function compact(frustum, camera) {
+    const depth = camera && detail ? detail.distance * Math.max(1, camera.projectionMatrix.elements[5] / 2) : 0
     const dest = g.index
     let count = 0,
       first = Infinity,
@@ -60,6 +65,15 @@ export function* indexCellSteps(mesh, ends, margin = 0.06) {
         if (frustum && !frustum.intersectsBox(cell.box)) {
           cell.offset = -1
           continue
+        }
+        if (cell.levels) {
+          const far = depth && cell.box.distanceToPoint(camera.position) > depth
+          const list = far ? cell.levels.distant : cell.levels.fine
+          if (cell.indices !== list) {
+            cell.indices = list
+            cell.size = list.length
+            cell.offset = -1
+          }
         }
         // Earlier changes need not move every visible cell. Two equal
         // sections entering and leaving cancel their shift farther along.
@@ -106,11 +120,11 @@ export function roadVisibility(farDepth = Infinity) {
       return frustum.intersectsBox(box) || box.distanceToPoint(this.eye) < 72
     }
   }
-  function register(mesh, ends, margin, companion) {
-    return finishBuild(registerSteps(mesh, ends, margin, companion))
+  function register(mesh, ends, margin, companion, detail) {
+    return finishBuild(registerSteps(mesh, ends, margin, companion, detail))
   }
 
-  function* registerSteps(mesh, ends, margin, companion) {
+  function* registerSteps(mesh, ends, margin, companion, detail) {
     const g = mesh.geometry
     if (ends.length < 2) return
     if (!g.index) {
@@ -121,11 +135,11 @@ export function roadVisibility(farDepth = Infinity) {
       for (let i = 0; i < n; i++) index[i] = i
       g.setIndex(new BufferAttribute(index, 1))
     }
-    const compact = yield* indexCellSteps(mesh, ends, margin)
+    const compact = yield* indexCellSteps(mesh, ends, margin, detail)
     if (compact) batches.push({ mesh, compact, companion })
   }
 
-  function update(camera, sunMap = true) {
+  function update(camera, sunMap = true, scale = 1) {
     // A panorama baker may supply only a position, or an orthographic view.
     const cull = camera?.isPerspectiveCamera
     if (cull) {
@@ -144,7 +158,8 @@ export function roadVisibility(farDepth = Infinity) {
     }
     casters.eye = camera?.position
     for (const { mesh, compact, companion } of batches) {
-      mesh.visible = compact(cull ? (sunMap && mesh.castShadow ? casters : frustum) : null)
+      const view = cull ? (sunMap && mesh.castShadow ? casters : frustum) : null
+      mesh.visible = compact(view, cull && scale < 0.9 ? camera : null)
       if (companion) companion.visible = mesh.visible
     }
     return cull ? frustum : null

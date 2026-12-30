@@ -23,13 +23,45 @@ test('Vale shares one compact geometry for ruts and loose scatter, including on 
     camera.position.copy(track.sample(patch.s - 36, patch.x))
     camera.position.y += 4
     camera.lookAt(new T.Vector3().copy(track.sample(patch.s, patch.x)))
-    group.userData.cullRoad(camera)
+    group.userData.cullRoad(camera, false, 0.69)
     assert.ok(rut.visible && lip.visible)
     assert.ok(g.drawRange.count < full.length)
     const visible = g.index.array.subarray(0, g.drawRange.count)
     const start = visible.indexOf(full[i * n])
     assert.ok(start >= 0)
     assert.deepEqual(visible.subarray(start, start + n), full.subarray(i * n, (i + 1) * n))
+  }
+  // At a distance Speed retains all four corners of each patch in
+  // both draws. A return to the full profile restores the exact indices.
+  const p = track.dirt[0]
+  const centre = new T.Vector3().copy(track.sample(p.s, p.x))
+  camera.position.copy(centre).add(new T.Vector3(0, 162, 0))
+  camera.lookAt(centre)
+  group.userData.cullRoad(camera, true, 1)
+  const fine = g.index.array.slice(0, g.drawRange.count)
+  for (const scale of [0.69, 1, 0.75, 1]) {
+    group.userData.cullRoad(camera, true, scale)
+    assert.ok(rut.visible && lip.visible)
+    if (scale === 1) {
+      assert.deepEqual(g.index.array.subarray(0, g.drawRange.count), fine)
+      continue
+    }
+    assert.equal(g.drawRange.count, fine.length / 4)
+    const coarse = g.index.array.subarray(0, g.drawRange.count)
+    for (let offset = 0; offset < fine.length; offset += n) {
+      const start = offset / 4
+      const corners = new Set()
+      for (const vertex of coarse.subarray(start, start + n / 4)) {
+        assert.ok(vertex >= fine[offset] && vertex <= fine[offset + n - 1])
+        const u = g.attributes.uv.getX(vertex)
+        const v = g.attributes.uv.getY(vertex)
+        if (Number.isInteger(u) && Number.isInteger(v)) corners.add(2 * u + v)
+      }
+      assert.equal(corners.size, 4)
+    }
+    const version = g.index.version
+    group.userData.cullRoad(camera, false, scale)
+    assert.equal(g.index.version, version)
   }
   camera.position.set(0, 10000, 0)
   camera.lookAt(0, 20000, 0)

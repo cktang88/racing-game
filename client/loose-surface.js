@@ -189,6 +189,29 @@ export function looseSurface(owner, track, light, loader, verge) {
   return finishBuild(looseSurfaceSteps(owner, track, light, loader, verge))
 }
 
+// Beyond 100 m the 26 cm cross sections and gravel ridges project to
+// about a pixel on a 400 px race buffer. Sample alternate rows and columns
+// there, preserving all four edges, winding and the original UV chart.
+const rutDetail = {
+  distance: 100,
+  reduce(indices) {
+    const reduced = new indices.constructor(indices.length / 4)
+    let k = 0
+    for (let y = 0; y < along; y += 2)
+      for (let x = 0; x < across; x += 2) {
+        const a = indices[(y * across + x) * 6]
+        const b = a + 2 * (across + 1)
+        reduced[k++] = a
+        reduced[k++] = a + 2
+        reduced[k++] = b
+        reduced[k++] = b
+        reduced[k++] = a + 2
+        reduced[k++] = b + 2
+      }
+    return reduced
+  }
+}
+
 function* rutBeds(owner, track, random, patches, material, scatter, tint) {
   const ground = yield* rutSteps(track, random, patches)
   const mesh = new T.Mesh(ground, material)
@@ -210,8 +233,8 @@ function* rutBeds(owner, track, random, patches, material, scatter, tint) {
   lip.receiveShadow = true
   owner.add(mesh, lip)
   const ends = patches.map((_, i) => (i + 1) * across * along * 6)
-  if (owner.userData.registerRoadSteps) yield* owner.userData.registerRoadSteps(mesh, ends, 0.08, lip)
-  else owner.userData.registerRoad?.(mesh, ends, 0.08, lip)
+  if (owner.userData.registerRoadSteps) yield* owner.userData.registerRoadSteps(mesh, ends, 0.08, lip, rutDetail)
+  else owner.userData.registerRoad?.(mesh, ends, 0.08, lip, rutDetail)
 }
 
 export function* looseSurfaceSteps(owner, track, light, loader, verge) {
