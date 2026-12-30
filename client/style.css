@@ -561,7 +561,8 @@ body:not([data-opening], [data-grid-loading], :has(#loading:not([hidden]))) #gri
 body[data-grid-loading] #grid-art {
   filter: brightness(0.52);
 }
-body[data-grid-loading] :is(#tags, #hud, #touch) {
+body[data-grid-loading] :is(#tags, #hud),
+body[data-grid-loading='true'] #touch {
   visibility: hidden;
 }
 #loading strong {

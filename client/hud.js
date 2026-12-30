@@ -15,6 +15,10 @@ import './hud.css'
 import { ignition, instructions, itemCue, opportunity, powerCue, seconds, shiftCue } from './race-cues.js'
 const pad = n => String(n).padStart(2, '0')
 
+export function startSignal(ticks) {
+  return ticks == null ? '' : ticks < 0 ? Math.ceil(-ticks / 60) : ticks < 46 ? 'GO!' : ''
+}
+
 function clock(time) {
   const hundredths = Math.floor(Math.max(0, time) * 100)
   return (
@@ -266,7 +270,7 @@ export function createHUD(root, sound, activate) {
     const limit = me.finish == null && remaining <= 30 && ticks > 0
     ui.clock.classList.toggle('rh-limit', limit)
     set(ui.time, limit ? Math.ceil(remaining) + ' s' : clock(me.finish ?? race.time))
-    const count = ticks == null ? '' : ticks < 0 ? Math.ceil(-ticks / 60) : ticks < 46 ? 'GO!' : ''
+    const count = startSignal(ticks)
     if (set(ui.count, count) && count) {
       ui.count.classList.toggle('rh-go', count === 'GO!')
       pulse(ui.count, 1.28, 320)

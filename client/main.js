@@ -26,7 +26,7 @@ import {
   boostCaption,
   graphicsLabel
 } from './preferences.js'
-import { createHUD } from './hud.js'
+import { createHUD, startSignal } from './hud.js'
 import { trainingRace } from './training.js'
 import { createLessonOverlay } from './lesson.js'
 import { raceFilm } from './race-film.js'
@@ -1227,11 +1227,18 @@ window.addEventListener('hashchange', () => {
   if (!embedded && location.hash && !room && !solo) show('multi')
 })
 
-function gridProgress() {
-  const track = trackFor(race.track)
+function gridProgress(ticks) {
+  let title = trackFor(race.track).name
+  if (ticks != null) {
+    // The server has started the clock while this device is still drawing.
+    // Give the driver the same pedals and start signal through the handoff.
+    if (document.body.dataset.gridLoading !== 'live') document.body.dataset.gridLoading = 'live'
+    const signal = startSignal(ticks)
+    title = ticks < 0 ? 'Start in ' + signal : signal || 'Race live'
+  }
   const stage = world.loadingStatus('race')
   const status = awaitingGrid ? gridStatus(stage, world.software, warmFrames, submittedGrid) : stage
-  meter.update('grid-' + race.id, track.name, status, world.software ? 6 : 1.4)
+  meter.update('grid-' + race.id, title, status, world.software ? 6 : 1.4)
 }
 
 function showPreviewProgress() {
@@ -1385,7 +1392,7 @@ function advance(now, dt) {
       delete document.body.dataset.gridLoading
       delete document.body.dataset.opening
       meter.close()
-    } else gridProgress()
+    } else gridProgress(!solo && lastFrame ? ticks : null)
   }
   audio.update(driverPose, view, now)
   score.drive(me.s / (trackFor(race.track).length * lapsFor(race.track, race)))

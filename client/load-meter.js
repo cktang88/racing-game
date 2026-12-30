@@ -22,9 +22,9 @@ export function loadMeter(root) {
       current = key
       peak = 0
       estimate = estimateLoad()
-      set(title, name)
       root.hidden = false
     }
+    set(title, name)
     set(stage, label)
     if (value > peak) {
       peak = Math.min(99, value)

@@ -84,6 +84,23 @@ body[data-view='race'] #load-meter {
   font-size: clamp(14px, min(3vw, 2.9vh), 19px);
   padding: 1.1em 1.4em 1.3em;
 }
+/* A late online start can have a connection warning above the meter
+   and a held pedal below it, even in a shallow landscape window. */
+@media (pointer: coarse) and (max-height: 359px) {
+  body[data-view='race'][data-grid-loading='live'] #load-meter {
+    top: min(50%, calc(100% - var(--safe-base) - var(--pedal-height) - 3em));
+    font-size: 12px;
+    padding: 0.5em 1em 0.6em;
+  }
+  body[data-view='race'][data-grid-loading='live'] #pending {
+    top: max(2.2vh, env(safe-area-inset-top));
+    left: max(3vw, env(safe-area-inset-left));
+    right: auto;
+    translate: none;
+    max-width: 58vw;
+    font-size: 14px;
+  }
+}
 @media (max-height: 490px) {
   #load-meter {
     font-size: 12px;

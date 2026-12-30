@@ -102,26 +102,49 @@ try {
   assert.equal(await p.locator('.garage').count(), 1)
   assert.equal(room.members.size, 2)
   // Let the server's loading deadline expire with a late rendering worker.
+  await p.setViewportSize({ width: 568, height: 280 })
+  const touch = await p.context().newCDPSession(p)
+  const gas = p.locator('#touch .gas')
+  const meter = p.locator('#load-meter')
   await p.evaluate(() => delayGrid())
   send('start')
   await until(() => room.phase === 'loading')
-  const progress = p.locator('#load-meter span')
+  const progress = meter.locator('span')
   await p.waitForFunction(() => document.querySelector('#load-meter span').textContent === 'Building road')
+  assert.ok(await gas.isHidden())
   room.loadUntil = 0
   await p.waitForFunction(() => window.waitingForDraw)
   assert.equal(await progress.textContent(), 'Preparing cars')
   assert.ok(await progress.isVisible())
-  assert.ok(await p.evaluate(() => document.body.dataset.gridLoading))
+  assert.equal(await p.evaluate(() => document.body.dataset.gridLoading), 'live')
+  assert.match(await meter.locator('b').textContent(), /^Start in [123]$/)
+  assert.ok(await gas.isVisible())
+  const pedal = await gas.boundingBox()
+  const bar = await meter.boundingBox()
+  assert.ok(bar.y + bar.height < pedal.y, 'The late start meter must leave the pedals clear')
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ id: 1, x: pedal.x + pedal.width / 2, y: pedal.y + pedal.height / 2 }]
+  })
+  await until(() => room.inputs[id]?.gas)
   await kb.down('ArrowLeft')
   await until(() => room.inputs[id]?.steer === -1)
   await kb.up('ArrowLeft')
+  await p.waitForFunction(() => document.querySelector('#load-meter b').textContent === 'GO!')
+  await p.waitForFunction(() => document.querySelector('#load-meter b').textContent === 'Race live')
+  assert.ok(await progress.isVisible())
+  assert.equal(await meter.locator('strong').textContent(), '55%')
+  assert.ok(room.race.cars[1].v > 0)
   await p.evaluate(() => releaseGrid())
   await p.waitForFunction(() => !document.body.dataset.gridLoading)
   assert.ok(await progress.isHidden())
+  assert.equal(await gas.getAttribute('data-pressed'), '')
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await until(() => room.inputs[id]?.gas === false)
+  await p.setViewportSize({ width: 1280, height: 720 })
   await until(() => room.phase === 'racing')
   // Follow the analog input all the way to the server, including a fast
   // reversal and release while the previous move might still be queued.
-  const touch = await p.context().newCDPSession(p)
   const box = await p.locator('#touch .stick-dial').boundingBox()
   const steer = (type, x) =>
     touch.send('Input.dispatchTouchEvent', {
