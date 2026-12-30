@@ -1,6 +1,6 @@
 # Along the rail
 
-At each of the twelve roadside stands, 12 people gather along the rail and 11 watch from the upper tier. Gaps between groups give supporters room to lift pennants. One pair in each row turns to talk while others follow the approaching camera. Each player's device controls where the spectators look. Reduced motion holds both the gestures and the gaze still.
+At each of the twelve roadside stands, 12 people gather along the rail and 11 watch from the upper tier. Gaps between groups give supporters room to lift pennants. One pair in each row turns to talk while others follow the approaching camera. If a face appears twice in a stand, the two spectators have different poses. The [seating check](../test/trackside.test.js) covers all 276 places. Each player's device controls where the spectators look. Reduced motion holds both the gestures and the gaze still.
 
 ![Spectators in Via Imperia and Bellfort Vale, Spire Pass and Caldera Run, Costa Lido and Nami Crossing](racing/field/gallery-fans.webp)
 
