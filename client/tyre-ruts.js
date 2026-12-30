@@ -265,26 +265,36 @@ export function tyreRuts(scene, compact = false) {
         wheel.axle = axle
         pending++
         first = max(first, next - capacity)
+        // A hard bed carries the tread further. Loose grains spill to
+        // either side in unequal piles. Sample the ground in world space
+        // so a second pass and a different frame rate find the same bed.
         const span = axle.width * (1 + 0.44 * slide)
+        const firmness = sin(0.54 * x + 0.32 * z) * cos(0.29 * x - 0.41 * z)
+        const leftLip = 0.67 * sin(1.85 * x + 0.73 * z + 3.2 * firmness) + 0.33 * firmness
+        const rightLip = 0.67 * sin(1.43 * z - 0.93 * x + 2.8 * firmness) + 0.33 * firmness
+        const pressure = soil.cover * load * (0.93 + 0.14 * slide + 0.19 * firmness)
+        const heave = soil.heave * (1 + 0.4 * slide)
         for (let k = 0; k < width; k++) {
           const [l, h, grade, light] = section[k]
-          const bias = 1 + 0.12 * sin(7.3 * row.travel + 11 * l) + 0.08 * cos(17.8 * row.travel - 3 * l)
-          const d = l * span * (1 + (bias - 1) * (0.31 + slide * 0.22))
-          const height = soil.heave * (1 + 0.4 * slide) * bias
+          const spill = l < 0 ? leftLip : rightLip
+          const stretch = 1 + 0.58 * spill
+          const edge = l < 0 ? -0.42 : 0.42
+          const d = (edge + (l - edge) * stretch) * span
+          const height = heave * (1 + 0.31 * spill)
           const a = slot * width + k
           position.setXYZ(a, x + right.x * d, y + right.y * d + h * height, z + right.z * d)
           slope
             .copy(up)
-            .addScaledVector(right, (-grade * height) / span)
+            .addScaledVector(right, (-grade * height) / (span * stretch))
             .normalize()
           normal.setXYZ(a, slope.x, slope.y, slope.z)
           uv.setXY(a, 0.5 + l / 1.92, row.travel / 1.56)
           tint
             .copy(soil.trough)
             .lerp(soil.rim, light)
-            .multiplyScalar(bias * 0.86)
-          const alpha = soil.cover * load * (0.95 + 0.14 * slide) * (abs(l) > 0.9 ? 0 : 1)
-          ink.setXYZW(a, min(1, tint.r), min(1, tint.g), min(1, tint.b), alpha)
+            .multiplyScalar(0.86 + 0.15 * spill)
+          const alpha = abs(l) > 0.9 ? 0 : pressure * (1 + 0.32 * h * spill)
+          ink.setXYZW(a, min(1, tint.r), min(1, tint.g), min(1, tint.b), min(1, alpha))
         }
       }
     }

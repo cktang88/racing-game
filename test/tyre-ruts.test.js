@@ -88,6 +88,39 @@ test('treads share edges along a curve, with opposite walls lit above the wheel 
   assert.deepEqual(position.updateRanges, [{ start: 6 * row * 3, count: 2 * row * 3 }])
 })
 
+test('sand collapses on either side without pinching the print or sliding off the wheel', () => {
+  const { step, g, reset } = rig()
+  const { position, color } = g.attributes
+  const at = i => new T.Vector3().fromBufferAttribute(position, i)
+  const start = 757
+  let left = 0,
+    right = 0
+  const cover = new Set()
+  for (let j = 0; j < 18; j++) {
+    step(start + 1.6 * j)
+    const base = j * 2 * row
+    const across = at(base + 5).sub(at(base + 4))
+    assert.ok(Math.abs(across.length() - 0.84 * rearRubber('street').width) < 0.0001)
+    for (let k = base + 1; k < base + row; k++)
+      assert.ok(
+        at(k)
+          .sub(at(k - 1))
+          .dot(across) > 0
+      )
+    const diff = at(base + 2).y - at(base + 7).y
+    if (diff > 0.004) left++
+    if (diff < -0.004) right++
+    cover.add(color.getW(base + 4))
+  }
+  assert.ok(left && right && cover.size > 6)
+  // A new pass from a different starting point finds the same lips.
+  const end = 17 * 2 * row * 3
+  const last = position.array.slice(end, end + 6 * row)
+  reset()
+  step(start + 1.6 * 17)
+  assert.deepEqual(position.array.slice(0, 6 * row), last)
+})
+
 test('each wheel tests its own ground, skipping boost plates, launchers, cuts, walls and water', () => {
   const { step, reset } = rig()
   for (const [track, s, n, extra] of [
