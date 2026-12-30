@@ -3,6 +3,7 @@ import { frame, MID, randomSource } from './lido-batch.js'
 import { rails, hoofMarks } from './vale-tilt.js'
 import { tribune } from './vale-tribune.js'
 import { campSteps } from './vale-camp.js'
+import { courseTextures } from './textures.js'
 
 const { sin, cos, abs, min, exp } = Math
 
@@ -87,6 +88,18 @@ export function* listsSteps(group, b, track, software, soil) {
   const scale = footing(group, b, software)
   const turf = group.getObjectByName('Bellfort · strip fields').material
   b.materials.grass = turf
+  const timber = courseTextures(group).load('/road/timber.webp')
+  timber.colorSpace = T.SRGBColorSpace
+  timber.wrapS = timber.wrapT = T.RepeatWrapping
+  timber.anisotropy = software ? 2 : 6
+  // Normalise the naturally dark scan before applying each board's
+  // stain, whitewash or red undercoat through the vertex colours.
+  b.materials.listTimber = new T.MeshLambertMaterial({
+    map: timber,
+    vertexColors: true,
+    side: T.DoubleSide,
+    color: new T.Color(5.51, 6.29, 7.56)
+  })
   const lanes = [],
     near = [],
     far = [],

@@ -86,11 +86,42 @@ export function blazon(b, f, x, y, z, w, blue) {
   if (!blue) layer(0.061, braid, [-0.09, 0.05], [0.09, 0.05], [0.09, 1.09], [-0.09, 1.09])
 }
 
+// The rough wood scan's grain runs along V. Cut long floorboards and
+// horizontal rails against their own axis, and vary the start of each cut.
+export function joinery(b, f, yaw) {
+  return (x, y, z, width, height, depth, color, detail = 0) => {
+    if (!b.materials.listTimber || detail || color === gold) {
+      return b.box(f(x, y, z), width, height, depth, color, -yaw, 'trim', detail, 0.61)
+    }
+    if (height >= width && height >= depth) {
+      return b.box(f(x, y, z), width, height, depth, color, -yaw, 'listTimber', detail, 0.57)
+    }
+    const across = width > depth
+    const length = across ? width : depth
+    const span = across ? depth : width
+    const point = (s, h, t) =>
+      f(x + ((across ? t : s) * width) / 2, y + (h * height) / 2, z + ((across ? -s : t) * depth) / 2)
+    const ring = t => [point(-1, -1, t), point(1, -1, t), point(1, 1, t), point(-1, 1, t)]
+    const a = ring(-1),
+      d = ring(1)
+    let u = x * 0.39 + y + z * 0.61
+    const v = z * 0.29 + x * 0.16
+    for (let i = 0; i < 4; i++) {
+      const next = (i + 1) % 4
+      const end = u + (i % 2 ? height : span) / 1.62
+      const light = i === 0 ? 0.46 : i === 2 ? 1 : 0.81
+      b.face([a[i], a[next], d[next], d[i]], color, 'listTimber', [u, v, end, v + length / 2.4], light, light)
+      u = end
+    }
+    b.face(a.reverse(), color, 'listTimber', null, 0.6, 0.81)
+    b.face(d, color, 'listTimber', null, 0.6, 0.81)
+  }
+}
+
 export function* rails(b, f, yaw, software) {
   const r = randomSource(38452)
   tiltShade(b, f, yaw)
-  const plank = (x, y, z, w, h, d, color, detail = 0) =>
-    b.box(f(x, y, z), w, h, d, color, -yaw, 'trim', detail, 0.61)
+  const plank = joinery(b, f, yaw)
   const peg = (p, q, radius, paint) => b.beam(p, q, radius, radius, paint, 5, 'trim', MID)
   // The trestles end below the pale lance rail. Tusks, not long low
   // struts, leave space for hooves on either side of the boards.

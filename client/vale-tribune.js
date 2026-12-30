@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { bystanderSteps } from './gallery-people.js'
 import { MID, randomSource } from './lido-batch.js'
-import { blazon, cobalt, gold, crimson, ivory } from './vale-tilt.js'
+import { blazon, cobalt, gold, crimson, ivory, joinery } from './vale-tilt.js'
 import { cues, joustStrike } from './course-cues.js'
 
 const { abs, min, max, sin, cos, PI } = Math
@@ -92,8 +92,7 @@ function railDrape(b, f, z, blue) {
 }
 
 function* dais(b, f, yaw, software) {
-  const board = (x, y, z, w, h, d, color, detail = 0) =>
-    b.box(f(x, y, z), w, h, d, color, -yaw, 'trim', detail, 0.57)
+  const board = joinery(b, f, yaw)
   // Oak decking on a low stone foundation. The short return staircase
   // opens onto the back tier, leaving an aisle behind both rows.
   b.box(f(-7.7, 0.32, 0), 4.22, 0.69, 12.05, 0xa58664, -yaw, 'ashlar')
