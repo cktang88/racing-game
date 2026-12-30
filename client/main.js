@@ -1251,6 +1251,13 @@ function showPreviewProgress() {
     world.loadingStatus(page), world.software ? 2.5 : .9)
 }
 
+function startTone(ticks) {
+  const seconds = Math.max(0, Math.ceil(-ticks / 60))
+  if (seconds >= countdown) return
+  audio.play(seconds ? 'countdown' : 'go')
+  countdown = seconds
+}
+
 // Present either the local simulation or a forecast of the latest server frame.
 function advance(now, dt) {
   if (roll) {
@@ -1274,13 +1281,29 @@ function advance(now, dt) {
     // the meter paint and controls respond during a cold or instant start.
     const steps = trackSteps(trackFor(race.track))
     if (steps && !advanceBuild(steps)) return
-    hud.update(race, me, null, pad.active)
+    let lights = null
+    if (document.body.dataset.gridLoading === 'lights') {
+      solo.warmLights((now - lastStep) / 1000)
+      lastStep = now
+      // Keep four on the grid with the live load meter if the worker
+      // needs more than two seconds. Three always means ready to start.
+      lights = Math.min(-181, solo.ticks)
+      if (!solo.paused) startTone(lights)
+    }
+    hud.update(race, me, lights, pad.active, Infinity, null, lights != null && input().gas)
     if (!submittedGrid) {
       submittedGrid = world.render(dt, race, me) === true
     } else if (!sentReady && world.drawComplete()) {
       // Re-render the start after texture and material callbacks have run.
       // No simulation time is spent on these frames.
       if (++warmFrames < gridFrames(world.software)) {
+        if (warmFrames === 1 && world.software && solo && !solo.training && !solo.paused && now - received > 3000) {
+          solo.warmLights()
+          lastStep = now
+          countdown = 6
+          document.body.dataset.gridLoading = 'lights'
+          delete document.body.dataset.opening
+        }
         submittedGrid = false
         return
       }
@@ -1291,13 +1314,9 @@ function advance(now, dt) {
         awaitingGrid = false
         lastStep = performance.now()
         localTimer = setInterval(advanceSolo, 1000 / 60)
-        // A paused start keeps the initial count of four. The normal
-        // 4 → 3 edge plays the first sound only after Resume.
+        // A paused start keeps its current light until Resume.
         if (solo.training) countdown = 0
-        else if (!solo.paused) {
-          countdown = 3
-          audio.play('countdown')
-        }
+        else if (!solo.paused) startTone(solo.ticks)
       } else sentReady = send('ready', { race: race.id })
     }
     return
@@ -1310,21 +1329,13 @@ function advance(now, dt) {
       return
     }
     ticks = solo.ticks
-    const seconds = Math.max(0, Math.ceil(-ticks / 60))
-    if (seconds < countdown) {
-      audio.play(seconds ? 'countdown' : 'go')
-      countdown = seconds
-    }
+    startTone(ticks)
     for (const event of race.events) soundEvent(event)
     if (solo.complete) return completeHeat()
   } else if (lastFrame) {
     const age = Math.max(0, (now - received) * 0.001)
     ticks = predictField(race, me, lastFrame, input(), dt, now / 1000, age, connection.roundTrip)
-    const seconds = Math.max(0, Math.ceil(-ticks / 60))
-    if (seconds < countdown) {
-      audio.play(seconds ? 'countdown' : 'go')
-      countdown = seconds
-    }
+    startTone(ticks)
   }
   if (me.finish && !finishPlayed) {
     finishPlayed = true

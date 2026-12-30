@@ -95,6 +95,7 @@ export function soloRace(entry, difficulty, cup = null, capture, records, oneLap
   }
   const me = race.cars[0]
   let ticks = -180,
+    lights = 0,
     elapsed = 0,
     shot = false,
     shift = false,
@@ -127,6 +128,14 @@ export function soloRace(entry, difficulty, cup = null, capture, records, oneLap
     difficulty: cup?.difficulty ?? difficulty,
     get ticks() {
       return ticks
+    },
+    // A cold software grid can show the first two lights while the
+    // worker prepares the second picture. Never spend the last three
+    // seconds or a single racing tick before the grid is ready.
+    warmLights(seconds = 0) {
+      if (paused || ticks > -180 || !Number.isFinite(seconds)) return
+      lights = Math.min(2, lights + Math.min(0.25, Math.max(0, seconds)))
+      ticks = -300 + Math.floor(lights / DT + 1e-9)
     },
     get paused() {
       return paused

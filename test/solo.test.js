@@ -17,6 +17,42 @@ import {
 } from '../client/solo.js'
 
 const driver = { track: 'nami', name: 'Cora', power: 'pass', model: 'flow' }
+
+test('a slow solo grid can spend two lights preparing effects, but cannot launch while loading', () => {
+  const solo = soloRace(driver, 'tour')
+  const s = solo.me.s
+  assert.equal(solo.ticks, -180)
+  solo.warmLights()
+  assert.equal(solo.ticks, -300)
+  for (let i = 0; i < 60; i++) solo.warmLights(DT)
+  assert.equal(solo.ticks, -240)
+  solo.pause(true)
+  solo.warmLights(0.15)
+  assert.equal(solo.ticks, -240)
+  solo.pause(false)
+  for (let i = 0; i < 100; i++) solo.warmLights(0.25)
+  assert.equal(solo.ticks, -180)
+  assert.equal(solo.me.s, s)
+  assert.equal(solo.race.time, 0)
+  for (let i = 0; i < 12; i++) solo.advance(0.25, { gas: true })
+  assert.equal(solo.ticks, 0)
+  assert.equal(solo.race.time, 0)
+  solo.warmLights()
+  assert.equal(solo.ticks, 0)
+  solo.advance(DT, { gas: true })
+  assert.ok(solo.race.time > 0)
+})
+
+test('a quick second picture hands the remaining countdown to the solo clock without repeating a light', () => {
+  const solo = soloRace(driver, 'tour')
+  solo.warmLights()
+  solo.warmLights(0.25)
+  assert.equal(solo.ticks, -285)
+  solo.advance(0.25, { gas: true })
+  assert.equal(solo.ticks, -270)
+  assert.equal(solo.race.time, 0)
+})
+
 test('standalone races can cycle through each circuit once before returning to the first', () => {
   const { order } = championship(driver.track, 'tour')
   for (const [i, id] of order.entries()) {

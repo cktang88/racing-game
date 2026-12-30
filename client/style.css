@@ -552,16 +552,17 @@ body[data-view='race'] #toast {
   font-family: var(--sport);
   z-index: 50;
 }
-body:is([data-opening], [data-grid-loading]) #scene {
+body:is([data-opening], [data-grid-loading]:not([data-grid-loading='lights'])) #scene {
   opacity: 0;
 }
+body[data-grid-loading='lights'] #grid-art,
 body:not([data-opening], [data-grid-loading], :has(#loading:not([hidden]))) #grid-art {
   display: none;
 }
 body[data-grid-loading] #grid-art {
   filter: brightness(0.52);
 }
-body[data-grid-loading] :is(#tags, #hud),
+body[data-grid-loading]:not([data-grid-loading='lights']) :is(#tags, #hud),
 body[data-grid-loading='true'] #touch {
   visibility: hidden;
 }

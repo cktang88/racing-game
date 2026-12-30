@@ -308,7 +308,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     parked = { model: driver.model ?? driver.power, chassis: driver.chassis }
     scene.add(showcase)
   }
-  let uploads, compiling
+  let uploads, compiling, primeAfterGrid
   let warmSun = null
   let renderTick = 0
   let assembling,
@@ -323,6 +323,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     generation++
     details = 0
     compiling = null
+    primeAfterGrid = false
     uploads = gl && wait ? warmGrid(scene) : null
     assembling = assemble(race, id, generation)
     if (!wait) {
@@ -588,9 +589,17 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       }
       if (incremental && race?.time === 0) {
         if (details && performance.now() < detailDeadline) return false
+        let prime = primeAfterGrid
         if (uploads) {
           if (!advanceBuild(uploads)) return false
           uploads = null
+          // Show the first software picture before linking the hidden
+          // effects. The second grid draw still waits for those programs.
+          primeAfterGrid = inWorker && software
+          prime = !primeAfterGrid
+        }
+        if (prime) {
+          primeAfterGrid = false
           // Without parallel compilation, prelink only in the render worker.
           const parallel = !software && renderer.extensions.has('KHR_parallel_shader_compile')
           if (parallel || inWorker) {

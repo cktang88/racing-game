@@ -84,6 +84,22 @@ body[data-view='race'] #load-meter {
   font-size: clamp(14px, min(3vw, 2.9vh), 19px);
   padding: 1.1em 1.4em 1.3em;
 }
+/* Keep both the light and the car in view while the worker prepares
+   the final grid. A shallow phone has room for just the live status row. */
+body[data-view='race'][data-grid-loading='lights'] #load-meter {
+  top: 52%;
+  width: min(328px, 82vw);
+  padding: 0.6em 1em 0.75em;
+  font-size: clamp(13px, 2.2vh, 16px);
+}
+@media (max-height: 490px) {
+  body[data-grid-loading='lights'] #load-meter :is(b, small) {
+    display: none;
+  }
+  body[data-grid-loading='lights'] #load-meter span {
+    margin-top: 0;
+  }
+}
 /* A late online start can have a connection warning above the meter
    and a held pedal below it, even in a shallow landscape window. */
 @media (pointer: coarse) and (max-height: 359px) {
