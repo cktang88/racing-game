@@ -359,8 +359,8 @@ function yacht(b, p, yaw, scale, base, accent, decks) {
     plate(x, y - r * 0.93, z, r, 0.27, r, mist)
   }
   if (ketch) {
-    // Two swept masts turn the second boat into a ketch. The stays
-    // terminate at chainplates and three seam tapes divide each sail.
+    // Both booms ease to port with the crosswind. Cut the taper
+    // and the seams into the cloth, including the narrow head panel.
     for (const [x, h, length] of [
       [-16, 33, 19],
       [12, 43, 24]
@@ -371,7 +371,7 @@ function yacht(b, p, yaw, scale, base, accent, decks) {
       cable(q(x - 2.19, h - 0.93), q(x - 2.23, h + 0.83), 0.06, steel)
       const foot = top + 2.02
       const peak = foot + 1.4
-      const sheetAngle = x < 0 ? 0.56 : -0.13
+      const sheetAngle = x < 0 ? -0.31 : -0.17
       const swing = d => d * sheetAngle
       cable(q(x, foot), q(x - length, peak, swing(length)), 0.28, slate)
       for (const sign of [-1, 1]) {
@@ -382,27 +382,23 @@ function yacht(b, p, yaw, scale, base, accent, decks) {
           cable(p, q(x - 2.19 * t, top + (h - top) * t, sign * 4.7), 0.094, steel)
         }
       }
-      // Sail camber peaks ahead of mid chord and tapers at the leech.
-      const cut = (t, u) => {
-        const d = (0.94 - t) * length
-        const y = mix(foot, h, t) + u * 1.41
-        return q(x - 2.18 * t - 0.36 - u * d, y, 1.63 * sin(u * PI) * (1 - t * 0.76) + swing(u * d))
-      }
-      const stations = [0, 0.19, 0.27, 0.32, 0.53, 0.57, 0.81, 0.937]
+      const row = (t, shade) =>
+        Array.from({ length: 9 }, (_, j) => {
+          const u = j / 8
+          const chord = u * length * (1 - t)
+          const y = mix(foot, h - 0.56, t) + u * (peak - foot) * (1 - t)
+          const camber = sin(u ** 0.81 * PI)
+          const point = q(x - 2.19 * t - 0.24 - chord, y, swing(chord) - 1.94 * camber * (1 - t))
+          return [...point, u, t, shade * (0.7 + 0.3 * camber)]
+        })
+      const stations = [0, 0.19, 0.27, 0.32, 0.53, 0.57, 0.81, 0.99]
+      const tone =
+        x < 0
+          ? [0xfff2d8, 0x2a9fa6, 0x205d80, 0x39a6a1, 0xffe1ab, 0xfff2d8, 0x205d80]
+          : [0xfff2d8, accent, 0x205d80, 0xfff2d8, 0x23bec5, 0xfff2d8, 0xfff2d8]
       for (let i = 1; i < stations.length; i++) {
-        const seams = [stations[i - 1], stations[i]].map(t =>
-          Array.from({ length: 11 }, (_, j) => {
-            const u = j * 0.1
-            return [...cut(t, u), u, t, 0.74 + 0.26 * sin(PI * u)]
-          })
-        )
-        const tone =
-          x < 0
-            ? [0xfff2d8, 0x2a9fa6, 0x205d80, 0x39a6a1, 0xffe1ab, 0xfff2d8, 0x205d80]
-            : [0xfff2d8, accent, 0x205d80, 0xfff2d8, 0x23bec5, 0xfff2d8, 0xfff2d8]
-        b.sheet(seams, tone[i - 1], 'enamel')
-        if (i < stations.length - 1)
-          for (let j = 0; j < 10; j++) cable(seams[1][j], seams[1][j + 1], 0.029, steel, MID)
+        const t = stations[i]
+        b.sheet([row(stations[i - 1], 0.87), row(t - 0.004, 1), row(t, 0.46)], tone[i - 1], 'enamel')
       }
       cable(head, q(x + 24, section(x + 24)[2]), 0.054, steel)
     }
