@@ -45,6 +45,40 @@ test('a silent WebGPU adapter leaves the original canvas free for WebGL', async 
   assert.equal(canvas.replaceWith.mock.callCount(), 0)
 })
 
+test('a stalled device uses the same deadline and a late reply is released without touching the canvas', async t => {
+  const pending = Promise.withResolvers()
+  const requested = Promise.withResolvers()
+  const adapter = {
+    features: new Set(['texture-compression-bc', 'float32-filterable', 'unsupported-experimental-feature']),
+    limits: { maxColorAttachments: 8 },
+    requestDevice(options) {
+      requested.resolve(options)
+      return pending.promise
+    }
+  }
+  const query = t.mock.fn(async () => adapter)
+  gpuDevice(t, query).hardwareConcurrency = 8
+  const canvas = { replaceWith: t.mock.fn(), cloneNode: t.mock.fn(), getContext: t.mock.fn() }
+  let expire
+  t.mock.method(globalThis, 'setTimeout', (fire, ms) => {
+    assert.equal(ms, 4000)
+    assert.equal(expire, undefined)
+    expire = fire
+  })
+  const opening = graphics(canvas, null)
+  const options = await Promise.race([requested.promise, opening])
+  assert.deepEqual(options.requiredFeatures.toSorted(), ['float32-filterable', 'texture-compression-bc'])
+  expire()
+  assert.equal(await opening, null)
+  const destroy = t.mock.fn()
+  pending.resolve({ destroy })
+  await Promise.resolve()
+  assert.equal(destroy.mock.callCount(), 1)
+  assert.equal(query.mock.callCount(), 1)
+  assert.equal(canvas.getContext.mock.callCount(), 0)
+  assert.equal(canvas.replaceWith.mock.callCount(), 0)
+})
+
 function launch(t, failTransfer) {
   let alarm
   t.mock.method(globalThis, 'setTimeout', (callback, delay) => {

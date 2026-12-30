@@ -1,4 +1,5 @@
 import { leafLight, leafTint } from './leaf-edges.js'
+import { GPUFeatureName } from 'three/src/renderers/webgpu/utils/WebGPUConstants.js'
 import {
   AdditiveBlending,
   BackSide,
@@ -341,8 +342,15 @@ function lighting(renderer, scene, camera, sun, optical) {
   }
 }
 
-export async function createGPU(canvas) {
-  const renderer = new WebGPURenderer({ canvas, alpha: false, powerPreference: 'high-performance' })
+// Use the adapter that passed the capability check. Match Three's feature
+// selection while avoiding a second unbounded request inside renderer.init().
+export function requestDevice(adapter) {
+  const requiredFeatures = Object.values(GPUFeatureName).filter(name => adapter.features.has(name))
+  return adapter.requestDevice({ requiredFeatures })
+}
+
+export async function createGPU(canvas, device) {
+  const renderer = new WebGPURenderer({ canvas, alpha: false, device })
   await renderer.init()
   if (!renderer.backend.isWebGPUBackend) {
     renderer.dispose()

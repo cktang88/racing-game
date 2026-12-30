@@ -104,6 +104,34 @@ try {
   await page.locator('#loading').waitFor({ state: 'hidden' })
   assert.equal(await page.locator('#menu').evaluate(el => el.inert), false)
   console.log('WebGL context loss · back at home menu')
+  // A working adapter can still leave the request for a device pending
+  // forever. A delayed reply must not take the WebGL canvas back.
+  await page.addInitScript(() => {
+    window.queries = 0
+    Object.defineProperty(navigator, 'gpu', {
+      value: {
+        async requestAdapter() {
+          window.queries++
+          return {
+            features: new Set(),
+            requestDevice() {
+              return new Promise(resolve => {
+                window.deliver = () => resolve({ destroy() { window.released = true } })
+              })
+            }
+          }
+        }
+      }
+    })
+  })
+  await page.goto(url + '?gpu=1')
+  await page.waitForFunction(() => document.body.dataset.renderer === 'webgl')
+  assert.equal(await page.evaluate(() => window.queries), 1)
+  await page.evaluate(() => window.deliver())
+  await page.waitForFunction(() => window.released)
+  assert.equal(await page.evaluate(() => document.body.dataset.renderer), 'webgl')
+  assert.equal(await page.locator('#menu').evaluate(el => el.inert), false)
+  console.log('Stalled WebGPU device · late reply released after WebGL started')
 } finally {
   await browser?.close()
   await service.close()

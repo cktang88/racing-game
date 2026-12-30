@@ -2,7 +2,7 @@
 
 Turbolido normally chooses a renderer in [graphics.js](../client/graphics.js). Open `/?gpu=1` on localhost or HTTPS to request WebGPU on a supported adapter. Open `/?gpu=0` to compare the WebGL path. Check `document.body.dataset.renderer` in the developer console to see which renderer actually started. The WebGPU module loads dynamically so WebGL clients avoid its download.
 
-In automatic mode, a browser reporting fewer than six logical cores skips the adapter request and starts WebGL directly. On other devices, if the adapter request takes longer than four seconds, WebGL can start on the original canvas. A late reply leaves that choice intact.
+In automatic mode, a browser reporting fewer than six logical cores skips the adapter request and starts WebGL directly. Otherwise the adapter check, lighting module download and device request share a four-second limit. If any step stalls, WebGL starts on the original canvas. The game releases a device that arrives after the timeout. It uses the same adapter for the capability check and the race.
 
 ## Visual target
 
