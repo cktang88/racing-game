@@ -499,7 +499,7 @@ function soundEvent(event) {
     const mine = event.car === focus.id
     world.impact(event, car, mine)
     if (mine) {
-      audio.impact(event)
+      audio.impact(event, track)
       if (focus === me && event.source === 'rail' && event.type === 'impact') hud.action(event)
       if (focus === me) pad.rumble(event.strength ?? 0.22, event.type === 'impact' ? 150 : 55)
     } else if (
@@ -513,7 +513,7 @@ function soundEvent(event) {
         dz = p.z - q.z
       const pan = (dx * Math.cos(q.heading) + dz * Math.sin(q.heading)) / 14
       const volume = 0.5 * Math.max(0, 1 - Math.hypot(dx, dz, p.y - q.y) / 48) ** 2
-      if (volume > 0.01) audio.impact(event, Math.max(-1, Math.min(1, pan)), volume)
+      if (volume > 0.01) audio.impact(event, track, Math.max(-1, Math.min(1, pan)), volume)
     }
     return
   }

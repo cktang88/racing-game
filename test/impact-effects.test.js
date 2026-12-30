@@ -689,6 +689,45 @@ test('impact voices favour hard nearby crashes and release on stop with mono fal
   }
 })
 
+test('stone, timber and loose banks use distinct strikes and grazes from the existing bank', () => {
+  for (const type of ['impact', 'scrape']) {
+    const { fx, sources, pans } = audioRig()
+    const event = { type, source: 'rail', strength: 0.8, side: -1, speed: 22 }
+    const strike = (material, expected) => {
+      fx.impact(event, undefined, 1, material)
+      const input = sources.at(-1)
+      assert.equal(input.buffer, fx.clips.get(expected))
+      assert.ok(pans.at(-1).pan.value < 0)
+      return input
+    }
+    const stone = strike('stone', 'break')
+    const gravel = strike('gravel', 'break')
+    assert.ok(stone.playbackRate.value < gravel.playbackRate.value)
+    const earth = strike('earth', 'landing')
+    const sand = strike('sand', 'landing')
+    assert.ok(sand.output.gain.value < earth.output.gain.value)
+    strike('timber', 'barrel')
+    strike('metal', type === 'impact' ? 'rail' : 'scrape')
+    assert.equal(sources.length, 7)
+  }
+})
+
+test('a continuous rub changes colour at a verge transition without starting more voices', () => {
+  const { fx, sources } = audioRig()
+  const filter = sources[0].output
+  function band(material) {
+    fx.update(52, 0.72, material)
+    return [filter.frequency.value, filter.Q.value, filter.output.output.gain.value]
+  }
+  const metal = band('metal')
+  const sand = band('sand')
+  assert.ok(sand.every((v, i) => v > 0 && v < metal[i]))
+  const tones = ['stone', 'timber', 'gravel', 'earth', 'sand', 'metal'].map(m => band(m)[0])
+  assert.equal(new Set(tones).size, 6)
+  assert.deepEqual(band(), metal)
+  assert.equal(sources.length, 1)
+})
+
 test('only loaded rails shed flakes and grey haze, consistently across frame rates', () => {
   for (const hz of [30, 60, 120]) {
     for (const side of [-1, 1]) {

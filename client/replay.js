@@ -291,7 +291,7 @@ export function openReplay(dialog, film, me, world, audio, onClose, showCourse =
     if (e.type === 'impact' || e.type === 'scrape') {
       if (Math.abs(track.gap(e.s - car.s)) > 175) return
       world.impact(e, who, who === car)
-      if (who === car) audio.impact(e)
+      if (who === car) audio.impact(e, track)
     } else {
       world.event(e, who)
       const sound = e.type === 'use' ? e.item : sounds[e.type]

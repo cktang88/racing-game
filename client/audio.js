@@ -1,6 +1,7 @@
 import { TUNE } from '../shared/tuning.js'
 import { actionAudio } from './action-audio.js'
 import { cueBank } from './cue-bank.js'
+import { edgeMaterial } from './edge-material.js'
 import { contactAudio } from './impact-audio.js'
 import { advanceBuild, finishBuild } from './build-steps.js'
 import { soundstageSteps } from './soundstage.js'
@@ -322,17 +323,22 @@ export function createAudio(encounters) {
     }
   }
 
-  function impact(event, pan, gain) {
+  function impact(event, track, pan, gain) {
     if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
     contacts ??= contactAudio(ctx, master, noiseBuffer())
-    contacts.impact(event, pan, gain)
+    // A snapshot may have carried the car beyond the original point of contact.
+    const edge = event.source === 'rail' && track ? edgeMaterial(track, event, event.side) : undefined
+    contacts.impact(event, pan, gain, edge)
   }
 
   function update(me, race, now) {
     if (!ctx || ctx.state !== 'running' || muted || document.hidden || level === 0) return
     if (!stage) finishBuild(building)
     const ages = action(me, race, calm)
-    contacts.update(me.v, me.scrape)
+    // Grinding drag persists between impulses when the car stays pressed against an edge.
+    const scrape = me.scrape || (!me.air && me.grind ? 0.4 * me.grind : 0)
+    const edge = scrape ? edgeMaterial(race?.track ?? me.track, me, Math.sign(scrape)) : undefined
+    contacts.update(me.v, scrape, edge)
     if (stage.update(me, race, now, calm, ages)) play('boost')
   }
 
