@@ -11,6 +11,14 @@ See the [Roman architecture and planting study](racing/tour/delta-sources.md) fo
 
 The course uses the licensed texture scans listed in [the Lido credits](../public/lido/credits.txt). The two crossings, the three shortcuts and the market streets are checked for clearance by the vertical probes in [the course tests](../test/delta.test.js).
 
+## Above the Tiber
+
+[![The car clears the jump with open stone arches below the landing road and a lower crossing beyond the bend](racing/field/imperial-arches.webp)](racing/field/imperial-arches.webp)
+
+At 2,324 m the first ten arches come into view on the left. Across the water, nine more carry the return road. Look for the pale rings of stone around each opening, drawn from [Ponte Fabricio](https://commons.wikimedia.org/wiki/File:Ponte_Quattro_Capi.jpg) and [Ponte Sant’Angelo](https://commons.wikimedia.org/wiki/File:Ponte_St._Angelo.jpg). The arch bases stay level even where the road drops three metres between piers. At the far bank the retaining walls reach into the slope.
+
+The [bridge tests](../test/tiber-bridges.test.js) check the support under each vault and both ends of the crossings. The [terrain checks](../test/terraces.test.js) follow the banks through the bend at both detail settings.
+
 ## The shop streets
 
 [![The car rounds a corner past awnings and two-storey houses with an aqueduct ahead](racing/field/imperial-shops.webp)](racing/field/imperial-shops.webp)
