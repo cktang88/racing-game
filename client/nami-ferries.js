@@ -76,11 +76,11 @@ function hull(b, f) {
               mix(a(...high), c(...high), r),
               mix(a(...high), c(...high), q)
             ],
-            j % 5 === 0 || i === 8 ? dark : 0xffca8c,
+            i === 8 || (j + i) % 9 < 5 ? dark : (j + i) % 3 ? 0xffbb73 : 0x84bac9,
             'flat',
             undefined,
             0.48,
-            1.21
+            0.87
           )
         }
       }
@@ -128,6 +128,67 @@ function hull(b, f) {
   }
 }
 
+// Saloon, boat deck and sleeping cabins, stern to bow. Bulkheads separate
+// pools of light. A dot is unlit glass, a dash is plating, D a deck door.
+const windows = ['ww..-D-aaaw-..-D-cc..--wwa', '--D-..-c..--D--...-c--D--', '.a..ww-.a...--c..a...-ww.']
+const glass = { w: candle, c: 0xa6edff, a: 0xffad67, '.': 0x224257 }
+
+function gallery(b, wall, level, width, side) {
+  const row = windows[level]
+  const pitch = width / row.length
+  const panel = (u, v, depth, w, h, tint, gain = 1, shade = 0.37) => {
+    const left = u - w / 2,
+      right = u + w / 2
+    b.face(
+      [wall(left, v, depth), wall(right, v, depth), wall(right, v + h, depth), wall(left, v + h, depth)],
+      tint,
+      'flat',
+      undefined,
+      shade,
+      gain
+    )
+  }
+  // A protected walk behind the stanchions below, a deep shadow behind
+  // the davits, then small, separated windows above the lifeboats.
+  if (level < 2) panel(0, 0.1, 0.025, width - 0.32, 3.02, dark, 0.88, 0.58)
+  for (let k = 0; k < row.length; k++) {
+    const u = (k + 0.5) * pitch - width / 2
+    const key = row[side > 0 ? k : row.length - 1 - k]
+    if (key === '-') continue
+    if (key === 'D') {
+      panel(u, 0.09, 0.062, 1.34, 2.47, steel, 0.65)
+      panel(u, 0.11, 0.09, 1.11, 2.32, jade, 0.91)
+      panel(u, 1.28, 0.121, 0.61, 0.81, foam, 1.28)
+      panel(u, 2.75, 0.063, 1.52, 0.14, foam, 1.79)
+      continue
+    }
+    const cabin = level === 2
+    const bottom = cabin ? 1.21 : level ? 1.05 : 0.74
+    const height = cabin ? 1.11 : level ? 1.32 : 1.81
+    const w = cabin ? 1.27 : level ? 1.54 : 2.48
+    if (cabin) panel(u, bottom - 0.09, 0.027, w + 0.2, height + 0.18, dark, 0.82)
+    const gain = key === '.' ? 0.61 : 0.96 + 0.42 * sin(1.7 * k + side)
+    panel(u, bottom, 0.062, w, height, glass[key], gain)
+    // Drawn curtains in the cabins. The saloon has a high transom.
+    if (cabin && key !== '.' && k % 3) {
+      const curtain = w * (k % 2 ? 0.28 : 0.53)
+      panel(u + side * (w - curtain) * 0.5, bottom, 0.096, curtain, height, amber, gain * 0.31)
+    } else if (!level && key !== '.') {
+      panel(u, 2.11, 0.096, w, 0.088, dark)
+    }
+  }
+  // Fit the lamps under individual overhangs. Keep the space between
+  // them dark instead of outlining every deck with a continuous tube.
+  const bays = level === 0 ? 12 : 6
+  for (let k = 0; k <= bays; k++) {
+    const u = (k / bays - 0.5) * width
+    if (!level) b.beam(wall(u, -0.08, 1.21), wall(u, 3.51, 1.28), 0.22, chalk, 'steel', 0.22, 1, false)
+    if (k === bays || (level === 2 ? k % 3 !== 1 : (k + level) % 4 === 2)) continue
+    const lamp = (k + 2 * level) % 3 ? foam : candle
+    panel(u + width / (2 * bays), 3.35, 1.15, level ? 2.19 : 3.61, 0.135, lamp, 1.89, 0.91)
+  }
+}
+
 function decks(b, f) {
   const { box, face, cable, beam } = b
   for (let j = 0; j < 3; j++) {
@@ -141,35 +202,8 @@ function decks(b, f) {
     box(f(x, y + 3.67, 0), width + 1.83, 0.38, w * 2 + 2.76, steel)
     box(f(x, y + 3.23, 0), width + 1.77, 0.28, w * 2 + 2.24, pool)
     for (const side of [-1, 1]) {
-      const wall = (u, v, e = 0) => f(x + u * width, y + v, side * (w + e))
-      const light = (u, v, e) => wall(u, v, e + 0.19)
-      const count = 28 - 2 * j
-      const lo = side > 0 ? amber : foam
-      face(
-        [wall(-0.5, 0.72, 0.02), wall(0.5, 0.72, 0.02), wall(0.5, 2.91, 0.02), wall(-0.5, 2.91, 0.02)],
-        dark
-      )
-      for (let k = 0; k < count; k++) {
-        const a = (k + 0.11) / count - 0.5,
-          c = (k + 0.92) / count - 0.5
-        const hue = k % 7 === 0 || k % 9 === 6 ? 0x39667e : k % 4 === 0 ? lo : candle
-        face(
-          [wall(a, 1.01, 0.061), wall(c, 1.01, 0.061), wall(c, 2.68, 0.061), wall(a, 2.68, 0.061)],
-          hue,
-          'flat',
-          undefined,
-          0.32,
-          1.43
-        )
-        cable(wall(a, 1.83, 0.094), wall(c, 1.83, 0.094), 0.061, dark)
-      }
-      cable(light(-0.5, 3.46, 1.21), light(0.5, 3.46, 1.21), 0.21, j === 1 ? amber : led, 'flat', 1.69)
-      if (j === 0) {
-        for (let k = 0; k < 13; k++) {
-          const u = k / 12 - 0.5
-          beam(wall(u, 0.09, 1.21), wall(u, 3.67, 1.28), 0.22, chalk)
-        }
-      }
+      const wall = (u, v, e) => f(x + u, y + v, side * (w + e))
+      gallery(b, wall, j, width, side)
     }
     for (const side of [-1, 1]) {
       const front = side < 0 ? x0 : x1
@@ -177,12 +211,12 @@ function decks(b, f) {
       box(end(0, 1.83, 0.12), 0.31, 2.31, w * 2 - 0.23, dark)
       for (let k = 0; k < 7; k++) {
         const z = ((k - 3) * (2 * w - 0.69)) / 7
-        const width = (2 * w - 0.69) / 7 - 0.29
-        const hue = (k + j) % 5 === 2 ? 0x26506e : k % 3 ? amber : foam
+        const width = j === 2 ? 1.04 : (2 * w - 0.69) / 7 - 0.45
+        const hue = (k + j * 2 + side + 7) % 7 < 4 ? 0x24445e : j === 1 ? 0x91dcea : candle
         face(
           [
-            end(z - width * 0.5, 0.95, 0.31),
-            end(z + width * 0.5, 0.95, 0.31),
+            end(z - width * 0.5, j === 2 ? 1.43 : 0.95, 0.31),
+            end(z + width * 0.5, j === 2 ? 1.43 : 0.95, 0.31),
             end(z + width * 0.5, 2.67, 0.31),
             end(z - width * 0.5, 2.67, 0.31)
           ],
@@ -192,7 +226,7 @@ function decks(b, f) {
           0.32,
           1.31
         )
-        cable(end(z, 1.87, 0.34), end(z, 2.71, 0.34), 0.087, iron)
+        if (!j) cable(end(z, 1.87, 0.34), end(z, 2.71, 0.34), 0.087, iron)
         if (side < 0) beam(end(z, -0.12, 1.27), end(z, 1.02, 1.27), 0.11, steel)
       }
       cable(end(-w, 0.23, 0.34), end(w, 0.23, 0.34), 0.17, led, 'flat', 1.74)
@@ -220,7 +254,11 @@ function decks(b, f) {
       b.join(rail(3.91, 0.64, -0.54), rail(5.31, 1.31, 0.39), coral, 'steel', 0.43)
       b.join(rail(5.31, 1.31, 0.39), rail(5.29, 1.28, 0.82), orange, 'flat', 0.76, false, 0.96)
       b.join(rail(5.29, 1.28, 0.82), rail(3.44, 0.81, 1.68), chalk, 'steel', 0.71, true)
-      for (let i = 0; i < 5; i++) box(boat((i - 2) * 1.49, 1.17, 1.08), 1.21, 0.52, 0.24, dark)
+      // Glazing follows the sloping canopy. Narrow it with the roof so
+      // the end panes stay on the shell, even on a view along the ship.
+      const pane = (u, v) => boat(u * (1.53 - 0.42 * v), 0.82 + 0.86 * v, 1.31 - 0.47 * v)
+      for (let i = -2; i <= 2; i++)
+        face([pane(i - 0.42, 0.15), pane(i + 0.42, 0.15), pane(i + 0.42, 0.74), pane(i - 0.42, 0.74)], dark)
       for (const x of [-1, 1]) {
         cable(boat(x * 4, -0.51, 1.52), boat(x * 4.86, 3.12, 0.96), 0.27, steel)
         cable(boat(x * 4.86, 3.12, 0.96), boat(x * 4.86, 3.12, -1.96), 0.28, steel)
