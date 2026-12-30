@@ -14,7 +14,7 @@ import { liftKit } from './car-lift.js'
 import { suspensionLinks } from './lift-suspension.js'
 import { swingarm, turbine, tandem } from './car-chassis.js'
 import { skyWing, wingGeometry } from './car-aero.js'
-import { reflectSky, paintDetail } from './car-finish.js'
+import { reflectSky, paintDetail, shareFinish } from './car-finish.js'
 import { shadeCar } from './car-occlusion.js'
 import * as THREE from 'three'
 import {
@@ -883,6 +883,7 @@ const finishes = new THREE.DataTexture(channels, trimTypes.length, 1)
 finishes.name = 'Automotive hardware'
 finishes.needsUpdate = true
 trim.roughnessMap = trim.metalnessMap = finishes
+shareFinish(trim)
 // Non-metallic glazing. The transparent blend attenuates the whole
 // fragment, including the sky reflection, so restore the specular energy
 // using the same filtered local environment on both graphics paths.
@@ -1741,7 +1742,7 @@ export function createCar(
   const rim = geometry => customiseRim(geometry, rimPaint, finishes)
   const lamp = new THREE.MeshBasicMaterial({ color: 0xff1d2a, side: THREE.DoubleSide, vertexColors: true })
   const materials = {
-    paint: finishPaint(color, finish, detailed),
+    paint: shareFinish(finishPaint(color, finish, detailed)),
     trim,
     weave: carbonFibre(),
     canopy,

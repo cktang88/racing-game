@@ -1,5 +1,6 @@
 import { Uint16BufferAttribute, Mesh, InstancedMesh, Matrix4, Sphere, Vector3 } from 'three'
 import { forge, bronze, gold, projectRim } from './car-rims.js'
+import { shareFinish } from './car-finish.js'
 import { carbon, deep, steel, silver, black, radius, range, tau, mix } from './car-curves.js'
 
 // Wheel UV0 selects the metal/rubber response from the same lookup as
@@ -186,7 +187,7 @@ export function wheelMaterial(trim, texture) {
   // sidewall lettering, the slotted tread and rotor holes catch light.
   hardware.map = hardware.bumpMap = map
   hardware.bumpScale = 0.31
-  return hardware
+  return shareFinish(hardware)
 }
 
 // One rotating assembly per wheel. Profile rings are densest at the shoulder

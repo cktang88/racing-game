@@ -248,6 +248,38 @@ test('pigment sits under a smoother clear film and wheel relief uses the sidewal
   car.userData.dispose()
 })
 
+test('car shaders share sampler reads without losing coat strength, tyre relief or shadows', t => {
+  canvas(t)
+  function fragment(material) {
+    filterShadow(material)
+    const shader = { ...ShaderLib.physical, uniforms: {} }
+    material.onBeforeCompile(shader)
+    assert.match(shader.fragmentShader, /#define getShadow roadVisibility/)
+    assert.match(shader.fragmentShader, /vec4 texelMetalness = texelRoughness;/)
+    return shader.fragmentShader
+  }
+  for (const full of [true, false]) {
+    const car = createCar('#503830', full, 'pack', 'street', 'wing', 'pearl')
+    const { runningGear, wheels, polished } = car.userData
+    const wheel = fragment((runningGear ?? wheels[0]).material)
+    assert.match(wheel, /dHdxy_fwd\(sampledDiffuseColor.r\)/)
+    assert.match(wheel, /Hll = bumpScale \* center;/)
+    assert.equal(wheel.match(/texture2D\( map, vMapUv \+ dST/g)?.length, 2)
+    const trim = meshes(car, o => o.material.roughnessMap?.name === 'Automotive hardware' && !o.material.map)
+    assert.ok(trim.length)
+    fragment(trim[0].material)
+    if (full) {
+      const paint = fragment(polished[0])
+      assert.match(paint, /texelRoughness.g \+ iridescenceThicknessMinimum/)
+      assert.equal(paint.match(/texture2D\( normalMap,/g)?.length, 1)
+      assert.match(paint, /mapN.xy \*= normalScale/)
+      assert.match(paint, /clearcoatMapN.xy \*= clearcoatNormalScale/)
+      assert.match(paint, /normalize\( tbn \* clearcoatMapN \)/)
+    }
+    car.userData.dispose()
+  }
+})
+
 test('only gloss bodywork and the curved canopy pick up roadside glints on either renderer', t => {
   canvas(t)
   for (const full of [true, false]) {

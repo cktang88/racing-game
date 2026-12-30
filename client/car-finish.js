@@ -1,5 +1,52 @@
 import * as THREE from 'three'
 
+// These finishes deliberately bind one texture to several Three channels.
+// WebGL sees distinct sampler uniforms and can't infer that their UVs and
+// texels are identical. Share the unscaled values, keeping both layers'
+// normal strengths and the wheel's two offset relief samples.
+export function shareFinish(m) {
+  if (!m.roughnessMap || m.roughnessMap !== m.metalnessMap) return m
+  const compile = m.onBeforeCompile
+  const key = m.customProgramCacheKey() + '/finish'
+  m.customProgramCacheKey = () => key
+  m.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer)
+    const chunk = (name, source) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <' + name + '>', source)
+    }
+    const parts = THREE.ShaderChunk
+    const metal = 'texture2D( metalnessMap, vMetalnessMapUv )'
+    chunk('metalnessmap_fragment', parts.metalnessmap_fragment.replace(metal, 'texelRoughness'))
+    if (m.iridescenceThicknessMap === m.roughnessMap) {
+      const pearl = 'texture2D( iridescenceThicknessMap, vIridescenceThicknessMapUv )'
+      chunk('lights_physical_fragment', parts.lights_physical_fragment.replace(pearl, 'texelRoughness'))
+    }
+    if (m.normalMap && m.normalMap === m.clearcoatNormalMap) {
+      const sample = 'texture2D( normalMap, vNormalMapUv )'
+      const base = parts.normal_fragment_maps.replaceAll(sample, 'paintDetail')
+      const coat = parts.clearcoat_normal_fragment_maps
+        .replace('texture2D( clearcoatNormalMap, vClearcoatNormalMapUv )', 'paintDetail')
+        .replace('tbn2', 'tbn')
+      chunk('normal_fragment_maps', 'vec4 paintDetail = ' + sample + ';\n' + base)
+      chunk('clearcoat_normal_fragment_maps', coat)
+    }
+    if (m.bumpMap && m.bumpMap === m.map) {
+      // Pass the wheel atlas centre to Three's forward difference helper.
+      // Leave both chunks alone if a future Three changes its signature.
+      const call = 'dHdxy_fwd()'
+      if (!parts.bumpmap_pars_fragment.includes(call) || !parts.normal_fragment_maps.includes(call)) return
+      const relief = parts.bumpmap_pars_fragment
+        .replace(call, 'dHdxy_fwd(float center)')
+        .replace('texture2D( bumpMap, vBumpMapUv ).x', 'center')
+        .replaceAll('texture2D( bumpMap,', 'texture2D( map,')
+        .replaceAll('vBumpMapUv', 'vMapUv')
+      chunk('bumpmap_pars_fragment', relief)
+      chunk('normal_fragment_maps', parts.normal_fragment_maps.replace(call, 'dHdxy_fwd(sampledDiffuseColor.r)'))
+    }
+  }
+  return m
+}
+
 let flakes, orangePeel
 // One small tile shared by every close-up car. The basecoat normals scatter
 // more light than the ripples on the clear layer. Filtering both
