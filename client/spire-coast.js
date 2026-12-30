@@ -74,7 +74,7 @@ export function spireSheets(alpha = false) {
     if (extend) ends[ends.length - 1] = indices.length
     else ends.push(indices.length)
   }
-  function* finish(group, visibility, name, material) {
+  function* finish(group, visibility, name, material, detail) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(rgb, alpha ? 4 : 3))
@@ -113,7 +113,7 @@ export function spireSheets(alpha = false) {
     const mesh = new T.Mesh(geo, material)
     mesh.name = 'Spire · ' + name
     group.add(mesh)
-    yield* visibility.registerSteps(mesh, ends, alpha ? 1.25 : undefined)
+    yield* visibility.registerSteps(mesh, ends, alpha ? 1.25 : undefined, null, detail)
     return mesh
   }
   return { strip, finish }
@@ -162,6 +162,31 @@ function copse(brush, row, below, crest, seed) {
       }
     }
   }
+}
+
+// Keep both rows touched by stackWash, the complete ridgeline and every
+// edge carrying trees. Distant faces can span the smaller horizontal
+// fractures using the original UVs, normals and vertex colours.
+const ledges = [0, 1, 4, 7, 8, 9, 10]
+const teeth = [0, 1, 4, 7, 10]
+function distantStack(indices, stack) {
+  if (!stack) return // Preserve wooded headlands and the continuous coastal shelf.
+  const { n, rings } = stack
+  const result = new indices.constructor((rings.length - 1) * n * 6)
+  let k = 0
+  for (let j = 1; j < rings.length; j++) {
+    const lower = indices[0] + rings[j - 1] * (n + 1)
+    const upper = indices[0] + rings[j] * (n + 1)
+    for (let i = 0; i < n; i++) {
+      result[k++] = lower + i
+      result[k++] = upper + i
+      result[k++] = upper + i + 1
+      result[k++] = lower + i
+      result[k++] = upper + i + 1
+      result[k++] = lower + i + 1
+    }
+  }
+  return result
 }
 
 // The windward faces break off in slabs. Keep a long, tilted crest
@@ -230,12 +255,17 @@ function outcrop(stone, surf, brush, random, x, z, rx, rz, h, strike) {
   }
   stone.strip(rock)
   stackWash(surf, rock, x, z, h)
+  return point > 0.5 ? null : { n, rings: h > 28 ? ledges : teeth }
 }
 
 export function* spireCoast(group, track, visibility, software) {
   const stone = spireSheets(), masonry = spireSheets(), brush = spireSheets()
   const surf = tide(spireSheets(true), yield* swellProfile(SPIRE_WIND))
   const random = randomSource(32651)
+  const stacks = []
+  function addStack(...shape) {
+    stacks.push(outcrop(stone, surf, brush, random, ...shape))
+  }
   const loader = courseTextures(group)
   function image(file, colour = true) {
     const map = loader.load(file + '.webp')
@@ -273,10 +303,10 @@ export function* spireCoast(group, track, visibility, software) {
     [-306, 380, 36, 14, 41, 0.29], [-225, 389, 44, 30, 55, 0.23],
     [-711, 131, 63, 31, 69, 1.06]
   ]) {
-    outcrop(stone, surf, brush, random, x, z, rx, rz, h, angle)
+    addStack(x, z, rx, rz, h, angle)
     for (let i = 0; i < 7; i++) {
       const a = random() * Math.PI * 2, k = random() * 0.32 + 0.09
-      outcrop(stone, surf, brush, random, x + rx * cos(a) * 1.22, z + rz * sin(a) * 1.22, rx * k, rz * k, h * k, angle)
+      addStack(x + rx * cos(a) * 1.22, z + rz * sin(a) * 1.22, rx * k, rz * k, h * k, angle)
     }
     yield
   }
@@ -294,7 +324,10 @@ export function* spireCoast(group, track, visibility, software) {
     wash(start)
     if ((start - 2310) % 128 === 0) yield
   }
-  yield* stone.finish(group, visibility, 'Pacific sea stacks', cliffs)
+  yield* stone.finish(group, visibility, 'Pacific sea stacks', cliffs, {
+    distance: 390,
+    reduce: (indices, cell) => distantStack(indices, stacks[cell])
+  })
   yield
   yield* brush.finish(group, visibility, 'Sheltered coves', group.getObjectByName('Spire · subalpine firs').material)
   const washAt = yield* surf.finish(group, visibility, 'Shoal breakers', foam)
