@@ -261,7 +261,8 @@ function chooseLane(race, track, car, driver, skill, aim, { front, lead }) {
     // Line up for the leading arrows and hold the lane past halfway.
     if (car.air || ds >= look + span || ds <= (car.onPad ? -span : 0)) continue
     const value = wetRun ? 6 : driver === nova || driver === remi ? 2.25 : 3.88
-    consider(p, Math.max(0, ds - span), value + 0.68 * skill)
+    // A driver who misses the first arrow can still reach the middle.
+    consider(p, Math.max(0, ds), value + 0.68 * skill)
   }
   for (const p of track.ramps) {
     if (p.width) continue
