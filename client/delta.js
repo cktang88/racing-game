@@ -401,16 +401,22 @@ export function* causeways(b, track) {
     if (s >= 1820 && s < 2324) continue
     if (s % 200 === 0) yield
     for (const route of [0, ...(track.branch(s) ? [track.branch(s).route] : [])]) {
-      const bridge = (s >= 2324 && s < 2530) || (s >= 2880 && s < 3080)
+      const bridge = (s >= 2324 && s <= 2524) || (s >= 2884 && s <= 3064)
+      const end = s === 2524 || s === 3064
+      // The upper crossing lands 21 m above the bank. Carry its retaining
+      // walls into the slope until the usual 9 m foundation reaches soil.
+      const depth = bridge && !end ? 2.7 : s >= 2524 && s < 2540 ? 23 : 9
       const bed = bridge ? [] : null
       for (const sign of [-1, 1]) {
         const x = sign * (route ? 3.5 : track.edge(s, sign) + 0.2)
         const edge = (ds, y) => at(track, s + ds, x, y, route)
-        const depth = bridge ? 2.7 : 9
         const a = edge(0, -depth),
           c = edge(4, -depth)
         b.face([a, c, edge(4, -0.87), edge(0, -0.87)], 0xdac3a0, 'ashlar', null, 0.41, 1, far)
-        if (bridge) bed.push(sign < 0 ? a : c, sign < 0 ? c : a)
+        if (bridge) {
+          const other = end ? edge(0, -2.7) : c
+          bed.push(sign < 0 ? a : other, sign < 0 ? other : a)
+        }
       }
       if (!bridge) continue
       b.face(bed, 0x936a52, 'ashlar', null, 0.6, 0.6, far)

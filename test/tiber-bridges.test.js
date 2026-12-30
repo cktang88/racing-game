@@ -45,4 +45,21 @@ test('Both Tiber crossings have level, open stone vaults seated on the piers', (
       }
     }
   }
+
+  // From the river, the abutment must close both ends right down to
+  // the bank. Probe below the deck at the exposed parts of the slope.
+  ray.far = 3
+  for (const [s, drop] of [
+    [2525, 18],
+    [2529, 16],
+    [2533, 11],
+    [3065, 3]
+  ]) {
+    for (const side of [-1, 1]) {
+      const p = track.sample(s, 12 * side)
+      ray.ray.origin.set(p.x, p.y - drop, p.z)
+      ray.ray.direction.set(-side * Math.cos(p.heading), 0, -side * Math.sin(p.heading))
+      assert.ok(ray.intersectObjects(stone, false).length, 'open abutment at ' + [s, side])
+    }
+  }
 })
