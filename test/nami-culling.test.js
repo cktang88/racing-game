@@ -78,6 +78,25 @@ test('Hibana launch cradles leave both shoulders clear across the span', t => {
   }
 })
 
+test('near steel hides distant shells without burying flush lamps, signs or windows', t => {
+  const { scene, yard } = district(t)
+  const p = [0, 0, -12]
+  yard.zone('Nanko yards')
+  yard.box(p, 3, 4, 2, 0xffffff)
+  yard.block(p, 3, 4, 2, 0xffffff, 0)
+  yard.zone('Outer wharves')
+  yard.box(p, 3, 4, 2, 0xffffff)
+  for (const kind of ['flat', 'city', 'signs', 'pulse1', 'flare']) yard.panel(p, 2, 1, 0, kind)
+  yard.finish()
+  const order = name => scene.getObjectByName('Nami · ' + name).renderOrder
+  for (const shell of ['Skyline steel', 'Street foundations steel']) {
+    assert.ok(order('Drydock steel') < order(shell))
+    for (const light of ['Skyline flat', 'Windows city', 'signs', 'pulse1'])
+      assert.ok(order(shell) < order(light))
+  }
+  assert.equal(order('flare'), 0)
+})
+
 test('Static districts share draws and keep independent visibility cells', t => {
   const { scene, yard } = district(t)
   for (const [name, x] of [

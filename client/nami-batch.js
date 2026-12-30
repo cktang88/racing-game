@@ -382,6 +382,10 @@ export function shipyard(group, sheets = harborMaps()) {
       yield
       const mesh = new T.Mesh(b.build(), materials[b.finish])
       mesh.name = 'Nami · ' + name
+      // The nearer docks and bridges hide large parts of the skyline
+      // and foundations. Keep coplanar lamps and signs over their steel.
+      if (name === 'Skyline steel' || name === 'Street foundations steel') mesh.renderOrder = 1
+      if (['flat', 'city', 'signs'].includes(b.finish) || b.finish.startsWith('pulse')) mesh.renderOrder = 2
       group.add(mesh)
       const n = mesh.geometry.index.count
       const rig = rigs.get(name)
