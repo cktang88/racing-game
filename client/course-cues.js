@@ -21,7 +21,7 @@ export const joustStrike = 2.87
 export function joustContact(pace, narrow = 0, station = tournaments[0].station) {
   // Leave the driver enough road to see the gauntlet land 0.73 s
   // after the hit. Keep a wider angle between the helmets at a crawl.
-  const wide = Math.max(37, 16 + pace * 0.73)
+  const wide = Math.max(37, 17 + pace * 0.73)
   const { portraitLead, minLead } = tournament(station)
   const phone = Math.max(minLead, portraitLead + pace * 0.44)
   return station - (wide + narrow * (phone - wide))
