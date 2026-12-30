@@ -193,6 +193,8 @@ export function* landscapeSteps(b, track, group) {
   const step = track.length / (chunks * n)
   const market = Math.round(722 / step)
   const cliff = Math.ceil(858 / step)
+  const villa = Math.round(757 / (n * step))
+  const bend = Math.round(852 / (n * step))
   for (let i = 0; i < chunks; i++) {
     yield
     const from = (i * track.length) / chunks,
@@ -224,9 +226,16 @@ export function* landscapeSteps(b, track, group) {
       push(8, -d, -p.y - 1, s * 0.26, 1 - p.y * 0.26, 0.46)
       push(9, shift + 11.71, h - 0.11, s * 0.4, 1, 0.71)
     }
-    sheet([lines[0], lines[1]], 0xbdb79c)
-    sheet([lines[1], lines[2]], 0xfff0de, 'masonry')
-    sheet([lines[9], lines[3], lines[4], lines[5]], warm)
+    const sand = i >= villa && i < bend
+    if (!sand) {
+      sheet([lines[0], lines[1]], 0xbdb79c)
+      sheet([lines[1], lines[2]], 0xfff0de, 'masonry')
+      sheet([lines[9], lines[3], lines[4], lines[5]], warm)
+      if (i === villa - 1 || i === bend) {
+        const j = i === bend ? 0 : n
+        b.face([lines[9][j], lines[4][j], lines[5][j]], warm)
+      }
+    }
     const first = Math.max(0, cliff - i * n)
     const last = Math.min(n, market - i * n)
     if (last > 0 || first < n) {
@@ -242,7 +251,7 @@ export function* landscapeSteps(b, track, group) {
       for (let j = 0; j <= n; j++) {
         const s = mix(from, to, j / n)
         row.push([
-          ...point(s, x + setback(s), x === 29.5 ? -2.6 : 0),
+          ...point(s, x + setback(s), x === 29.5 ? -2.6 : sand && x === 11.86 ? -0.89 : 0),
           s / 8,
           x / 8,
           0.56 + 0.27 * random() + 0.094 * cos(s * 0.6 + x)

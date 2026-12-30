@@ -358,8 +358,11 @@ export function* orchardSteps(track, land, stone, n, { blocksDoor }) {
       contact(land.point(s, 13.7), h, 2.6, 2.8)
     }
     if (rand() < 0.47) {
-      const q = at(track, s, 11.68, land.shoulder(s) - 0.85)
-      foliage(q, 1.32 + 0.54 * rand(), 1.79, rand() < 0.52 ? 12 : 4, 2, 0.96, MID)
+      // Beyond the last villa there is no wall for hanging flowers. Set
+      // the roots back in the low scrub behind the ridge instead.
+      const dune = s > 756 && s < 853
+      const q = at(track, s, dune ? 13.37 : 11.68, land.shoulder(s) - (dune ? 0.35 : 0.85))
+      foliage(q, 1.32 + 0.54 * rand(), dune ? 1.31 : 1.79, rand() < 0.52 ? (dune ? 2 : 12) : 4, 2, 0.96, MID)
     }
     for (let j = 0; j < 4; j++) {
       const x = 12.76 + rand() * 0.57,

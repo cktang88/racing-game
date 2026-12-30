@@ -49,7 +49,7 @@ export function* addScenerySteps(group, track, software) {
   yield
   yield* gardens(b, track, land, trees, plots)
   yield
-  yield* duneSteps(b, track, stone, nursery(b, track, 2293), software)
+  yield* duneSteps(b, track, stone, nursery(b, track, 2293), software, land.shoulder)
   yield
   airShow(group, b)
   yield

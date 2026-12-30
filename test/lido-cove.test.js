@@ -18,7 +18,7 @@ test('the cove runs from the buried lip of the sand lane to the sea with no fold
     face() {},
     beam() {}
   }
-  landscape(sink, track)
+  const land = landscape(sink, track)
   const wet = beds.find(b => b.material === 'strand').rows
   const dry = beds.find(b => b.rows[0].at(-1) === wet[0][0]).rows
   assert.ok(dry.length > 90)
@@ -48,6 +48,20 @@ test('the cove runs from the buried lip of the sand lane to the sea with no fold
     const road = track.sample(s).y
     assert.ok((0.5 - inner[3]) * 18 < track.edge(s, -1))
     assert.ok(inner[1] < road && outer[1] > road)
+  }
+  const bank = beds.find(b => b.material === 'dune' && b.rows[0][0][3] > 0.5).rows
+  for (const row of bank) {
+    const s = row[0][4] * period
+    if (s < 758 || s > 852) continue
+    const road = track.sample(s).y
+    assert.ok(row[0][1] < road - 0.1 && row[2][1] > road - 0.13)
+    assert.ok(row.at(-1)[1] < road + land.shoulder(s))
+    for (let i = 1; i < row.length; i++) {
+      const p = row[i],
+        q = row[i - 1]
+      const grade = Math.abs((p[1] - q[1]) / ((p[3] - q[3]) * 18))
+      assert.ok(grade < 0.63)
+    }
   }
 })
 
@@ -96,8 +110,8 @@ test('the grass roots, shrubs and rock heads keep clear of the driving lane on b
         assert.ok(clearance(p) > 9.7)
       }
     }
-    finishBuild(duneSteps(sink, track, stone, plants, compact))
+    finishBuild(duneSteps(sink, track, stone, plants, compact, () => 1.25))
     assert.ok(ledges > 6)
-    assert.ok(blades > 200 && blades < (compact ? 500 : 1200))
+    assert.ok(blades > 200 && blades < (compact ? 975 : 2000))
   }
 })

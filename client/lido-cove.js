@@ -76,6 +76,19 @@ function endFace(b, row) {
   b.sheet([foot, top], 0xae9374, 'masonry')
 }
 
+// A low drift climbs towards the lemon terraces. The top meets the
+// original orchard height so the existing trees retain their footing.
+export function orchardDune(s, distance, wall) {
+  const lift = smoothstep(s, 752, 757) * (1 - smoothstep(s, 852, 857))
+  const width = 3.62 + 0.15 * sin(0.33 * s) + 0.12 * sin(0.7 * s)
+  const t = clamp((distance - 9.5) / width)
+  const crest = 0.061 + 0.057 * sin(0.55 * s) + 0.064 * cos(s * 0.92)
+  const y =
+    mix(-0.076, wall + crest, t * 0.82 + 0.18 * t * t * (3 - 2 * t)) +
+    0.037 * sin(s * 1.59 + distance * 1.38) * t
+  return mix(-0.31, y - 0.46 * smoothstep(distance, 12.98, 14.18), lift)
+}
+
 // The profile extends under the existing shoulder from both sides of
 // the road. Pin UVs at the seam then subtract the length saved by taking
 // the inside of the bend, so the grains do not compress at the waterline.
@@ -139,23 +152,24 @@ export function* coveSteps(group, b, track, start, end, shoulder) {
     wet.push(tide)
     if (i === 0 || i === sections) endFace(b, row.concat(tide.slice(1)))
 
-    // Sand has also drifted against the inland wall beyond the last
-    // villa. Let the low end of each bank die into the existing verge.
-    const high = smoothstep(s, 777, 790) * (1 - smoothstep(s, 849, 858))
+    if (s < 752 || s > 857) continue
     const inland = []
     const wall = shoulder(s)
-    for (const [d, h, c] of [
-      [9.62, -0.24, 0.5],
-      [10.27, -0.09, 0.69],
-      [10.7, 0.08, 0.88],
-      [11.1, 0.24 + wall * 0.25, 0.86],
-      [11.54, 0.37 + wall * 0.73, 0.84],
-      [11.93, 0.46 + wall + 0.067 * sin(1.2 * s), 0.75],
-      [12.46, 0.36 + wall, 0.64],
-      [13.69, wall - 0.36, 0.45]
-    ]) {
-      const y = mix(-0.37, h, high)
-      inland.push([p.x + cos(p.heading) * d, p.y + y, p.z + sin(p.heading) * d, 0.5 + d / 18, s / period, c])
+    for (const d of [9.26, 9.6, 10.25, 11.1, 11.8, 12.37, 12.82, 13.15, 13.58, 14.18]) {
+      const y = d === 9.26 ? -0.19 : orchardDune(s, d, wall)
+      const shade =
+        0.94 -
+        0.27 * smoothstep(d, 11.4, 13.14) -
+        0.31 * (1 - smoothstep(d, 9.45, 10.18)) +
+        0.061 * sin(s * 1.34 + d)
+      inland.push([
+        p.x + cos(p.heading) * d,
+        p.y + y,
+        p.z + sin(p.heading) * d,
+        0.5 + d / 18,
+        s / period,
+        shade
+      ])
     }
     bank.push(inland)
   }
