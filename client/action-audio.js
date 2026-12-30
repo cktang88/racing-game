@@ -20,6 +20,7 @@ const beats = {
   foundry: [0.09, 0.25, 0.47, 1.19],
   surf: [0.32, 0.74, 1.18, 1.72],
   spill: [0, 0.2, 0.46, 1.37, 2.22, 2.7, 2.79, 3.57, 4.35],
+  eruption: [0.19, 0.54, 0.93, 1.38, 1.81, 2.44, 2.83, 3.19, 3.87, 4.28, 4.91],
   steam: [0.12, 0.54, 1.16],
   petals: [1.3],
   condors: [1.15, 1.51],
@@ -137,6 +138,21 @@ function strike(tone, kind, n, side, site, distance) {
   } else if (kind === 'foundry') {
     tone('noise', 4900 * bend, 990, 0.62, 0.21, 0, pan, 0.036)
     tone('triangle', 811 * bend, 345, 0.12, 0.057, 0, pan)
+  } else if (kind === 'eruption') {
+    // The hiss spreads out as the car rounds the fissure. A deeper
+    // pressure roll arrives under it, followed by falling clinker.
+    const range = Math.hypot(distance, 34)
+    const gain = Math.min(1, 108 / range)
+    const bank = side * (0.16 + 24 / range)
+    if (n < 8) {
+      const punch = n === 1 || n === 3 || n === 5
+      tone('noise', (punch ? 580 : 320) * bend, 67, 1.87, 0.51 * gain, 0, bank * 0.69, punch ? 0.039 : 0.17)
+      tone('noise', (punch ? 1730 : 1020) * bend, 286, 1.52, 0.26 * gain, 0.047, bank, 0.21)
+      if (punch) tone('sine', 95 * bend, 32, 1.26, 0.19 * gain, 0.018, bank * 0.46, 0.043)
+    } else {
+      tone('noise', 3260 * bend, 320, 0.57, 0.17 * gain, 0, bank)
+      tone('noise', 1170 * bend, 142, 1.53, 0.24 * gain, 0.078, bank, 0.13)
+    }
   } else if (kind === 'steam') {
     tone('noise', 6900 * bend, 1760, 1.24, 0.3, 0, pan, 0.095)
     tone('noise', 1410, 430, 1.13, 0.23, 0, pan, 0.14)

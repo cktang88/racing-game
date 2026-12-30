@@ -323,6 +323,7 @@ export function* calderaMaterialSteps(group, software) {
     transparent: true,
     depthWrite: false
   })
+  group.userData.calderaSpatter = texture('spatter', true, false)
   const ribs = yield* canvasMap(256, 512, spines)
   ribs.wrapS = ribs.wrapT = T.RepeatWrapping
   const skin = new T.MeshLambertMaterial({ ...base, map: ribs })

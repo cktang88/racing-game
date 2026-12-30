@@ -60,7 +60,10 @@ export const cues = {
   caldera: [
     ['blast', 588, 680, 1],
     ['blast', 1210, 1290, -1],
-    ['steam', 1964, 2040, -1]
+    ['steam', 1964, 2040, -1],
+    // First the upper lake, then the far side of the rim viaduct.
+    ['eruption', 2460, 2600, 1, 2.25],
+    ['eruption', 2524, 2664, 1, 2.25]
   ],
   nami: [
     ['shells', 42, 166, 1],

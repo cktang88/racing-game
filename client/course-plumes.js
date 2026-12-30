@@ -2,6 +2,7 @@ import * as T from 'three'
 import { texture } from './textures.js'
 import { fountainJets } from './aqueduct-show.js'
 import { randomSource } from './lido-batch.js'
+import { eruption } from './caldera-eruption.js'
 import { steamShow } from './caldera-steam.js'
 import { rockslide } from './spire-slide.js'
 import { quarryShow } from './caldera-blast.js'
@@ -48,7 +49,10 @@ export function coursePlumes(group, track, software) {
     const fallback = group.userData.calderaDust ? null : mistMap()
     const quarry = quarryShow(group, track, software, fallback)
     const steam = steamShow(group, track, software, fallback)
-    return (kind, station, side, age, camera, scale) => {
+    const lava = eruption(group, software, fallback)
+    return (kind, station, side, age, camera, scale, _me, ages) => {
+      // Both banks of the fissure may be live at once.
+      lava(camera, scale, ages)
       quarry(kind, station, side, age, camera, scale)
       steam.mesh.visible = false
       if (kind === 'steam' && camera && camera.position.distanceToSquared(track.sample(station)) <= 270 ** 2)
