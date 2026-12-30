@@ -1,4 +1,6 @@
 import { finishBuild } from './build-steps.js'
+import { roadSetting } from './road-setting.js'
+import { paintedFloor, paintedLaunch } from './painted-launchers.js'
 import * as T from 'three'
 import { JUMP, PAD } from '../shared/surfaces.js'
 import { texture, textureSteps } from './textures.js'
@@ -135,6 +137,10 @@ function chaseTexture() {
       ramp.addColorStop(t, col)
     c.fillStyle = ramp
     c.fillRect(0, 0, w, h)
+    // Reserve the first quarter for pigment. Its sweep is much fainter
+    // than the lamps even on a mixed course like Costa Lido.
+    c.fillStyle = '#ffffffba'
+    c.fillRect(0, 0, w / 4, h)
   })
   return map
 }
@@ -147,7 +153,7 @@ export function mechanism(track, feature, jump) {
   const start = feature.s - (jump ? JUMP.run : PAD.span)
   const rise = jump ? JUMP.height : 0
   const point = (x, z, offset = 0) => {
-    const p = track.sample(start + z, feature.x + x)
+    const p = track.sample(start + z, feature.x + x, feature.route)
     return [p.x, p.y + offset, p.z]
   }
   const slope = (x, z, offset = 0) => point(x, z, (rise * z) / length + offset)
@@ -159,12 +165,12 @@ function sheets(glow) {
   const pos = [],
     color = [],
     uv = []
-  function quad(a, b, c, d, paint, phase = 0) {
+  function quad(a, b, c, d, paint, phase = 0, channel = 0.5) {
     const col = paint.isColor ? paint : new T.Color(paint)
     for (const v of [a, b, d, b, c, d]) {
       pos.push(...v)
       color.push(col.r, col.g, col.b)
-      if (glow) uv.push(0.5, phase)
+      if (glow) uv.push(channel, phase)
     }
   }
   function finish(owner, name, material) {
@@ -186,12 +192,11 @@ function sheets(glow) {
   return { quad, finish, end }
 }
 
-// Recessed in the approach, each pair of amber studs points into the
-// driveable channel. Phase them with the deck lighting, so the sweep
-// continues into the ramp in a single draw. Leave the line itself clear.
-function approach(point, side, width, steel, light) {
-  const amber = new T.Color(0xff8b09).multiplyScalar(1.58)
-  const warm = new T.Color(0xffda6c).multiplyScalar(2.27)
+// Pairs of painted marks or recessed studs aim into the takeoff lane.
+// A shared phase keeps the sweep moving onto the deck in a single draw.
+function approach(point, side, width, steel, light, painted = false) {
+  const amber = painted ? 0xf1a332 : new T.Color(0xff8b09).multiplyScalar(1.58)
+  const warm = painted ? 0xffdfa0 : new T.Color(0xffda6c).multiplyScalar(2.27)
   const count = 4
   for (let i = 0; i < count; i++) {
     const t = i / (count - 1)
@@ -205,7 +210,21 @@ function approach(point, side, width, steel, light) {
       const strip = (layer, ink, y, edge, a, b) => {
         const corner = edge * wing
         const rise = 0.51 * edge
-        layer.quad(at(corner, a, y), at(0, a + rise, y), at(0, b + rise, y), at(corner, b, y), ink, phase)
+        layer.quad(
+          at(corner, a, y),
+          at(0, a + rise, y),
+          at(0, b + rise, y),
+          at(corner, b, y),
+          ink,
+          phase,
+          painted ? 0.125 : 0.5
+        )
+      }
+      if (painted) {
+        strip(steel, 0x6b371a, 0.022, 1.08, 0.11, 0.85)
+        strip(light, amber, 0.029, 0.96, 0.24, 0.704)
+        strip(light, warm, 0.032, 0.96, 0.62, 0.71)
+        continue
       }
       strip(steel, asphalt, 0.019, 1.15, 0.018, 0.932)
       strip(steel, anodized, 0.023, 1.08, 0.105, 0.846)
@@ -394,11 +413,9 @@ export function launchers(owner, track, strip, light) {
   return finishBuild(launcherSteps(owner, track, strip, light))
 }
 
-export function* launcherSteps(owner, track, strip, light) {
-  const steel = sheets(false),
-    lights = sheets(true)
+function* tractionPlate(light) {
   const tread = yield* deckPlate()
-  const floor = light
+  return light
     ? new T.MeshLambertMaterial({ map: tread })
     : new T.MeshStandardMaterial({
         name: 'Traction plates',
@@ -408,6 +425,14 @@ export function* launcherSteps(owner, track, strip, light) {
         normalMap: yield* chequerPlate(),
         normalScale: new T.Vector2(0.66, 0.66)
       })
+}
+
+export function* launcherSteps(owner, track, strip, light) {
+  const steel = sheets(false),
+    wood = sheets(false),
+    lights = sheets(true)
+  let floor
+  const painted = {}
   const spill = texture(128, 256, wash)
   const shadow = new T.MeshBasicMaterial({
     map: spill,
@@ -416,28 +441,60 @@ export function* launcherSteps(owner, track, strip, light) {
     color: 0x000714,
     opacity: 0.82
   })
-  const halo = new T.MeshBasicMaterial({
-    color: teal,
-    map: spill,
-    blending: T.AdditiveBlending,
-    depthWrite: false,
-    transparent: true,
-    opacity: track.id === 'nami' ? 0.52 : 0.33
-  })
+  const urban = track.pads.some(p => !roadSetting(track, p.s, p.route))
+  const halo =
+    urban &&
+    new T.MeshBasicMaterial({
+      color: teal,
+      map: spill,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+      opacity: track.id === 'nami' ? 0.52 : 0.33
+    })
   const outline = track.id === 'nami' && new T.MeshBasicMaterial({ color: 0x03101b })
   for (const jump of [false, true]) {
     for (const feature of jump ? track.ramps : track.pads) {
       const spec = mechanism(track, feature, jump),
         { start, rise, length, width } = spec
       const top = u => rise * u + 0.033
-      strip(floor, feature.x - width, feature.x + width, top, top, start, start + length, 1, 0.37)
+      const setting = roadSetting(track, feature.s, feature.route)
+      const lanes = setting && jump ? Math.max(1, Math.round(width / JUMP.half)) : 1
+      const kind = jump ? 'ramp' : 'boost'
+      if (setting) painted[kind] ??= yield* paintedFloor(jump, setting === 'roman', light)
+      else floor ??= yield* tractionPlate(light)
+      const base = setting ? painted[kind] : floor
+      strip(
+        base,
+        feature.x - width,
+        feature.x + width,
+        top,
+        top,
+        start,
+        start + length,
+        1,
+        0.37,
+        feature.route,
+        false,
+        lanes > 1 ? [0, lanes] : undefined
+      )
       if (outline && !jump) {
         const edge = width + 0.34
-        strip(outline, feature.x - edge, feature.x + edge, 0.025, 0.025, start - 0.25, start + length + 0.25, 1, 0.37)
+        strip(
+          outline,
+          feature.x - edge,
+          feature.x + edge,
+          0.025,
+          0.025,
+          start - 0.25,
+          start + length + 0.25,
+          1,
+          0.37
+        )
       }
-      const radius = width + (jump ? 0.62 : 0.57)
+      const radius = width + (setting ? 0.34 : jump ? 0.62 : 0.57)
       strip(
-        jump ? shadow : halo,
+        jump || setting ? shadow : halo,
         feature.x - radius,
         feature.x + radius,
         0.018,
@@ -445,19 +502,38 @@ export function* launcherSteps(owner, track, strip, light) {
         start - 0.85,
         start + length + 0.91,
         1,
-        0.6
+        0.6,
+        feature.route
       )
-      accelerator(spec, jump, steel, lights)
-      steel.end()
+      if (setting) {
+        if (jump) for (const side of [-1, 1]) approach(spec.point, side, width, wood, lights, true)
+        paintedLaunch(spec, jump, lanes, wood, lights)
+        if (jump) wood.end()
+      } else {
+        accelerator(spec, jump, steel, lights)
+        steel.end()
+      }
       lights.end()
       yield
     }
   }
-  const shell = light
-    ? new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
-    : new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, metalness: 0.47, roughness: 0.39 })
-  steel.finish(owner, 'Launch rails', shell)
-  yield
+  if (painted.ramp) {
+    const timber = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
+    wood.finish(owner, 'Timber trestles', timber)
+    yield
+  }
+  if (floor) {
+    const shell = light
+      ? new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
+      : new T.MeshStandardMaterial({
+          vertexColors: true,
+          side: T.DoubleSide,
+          metalness: 0.47,
+          roughness: 0.39
+        })
+    steel.finish(owner, 'Launch rails', shell)
+    yield
+  }
   const pulse = chaseTexture(),
     led = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true, map: pulse })
   lights.finish(owner, 'Runway lighting', led)
