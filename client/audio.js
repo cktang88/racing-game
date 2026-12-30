@@ -35,20 +35,44 @@ const accents = {
 
 // All effects use the Web Audio clock. Only unlock() needs a user gesture.
 export function createAudio(encounters) {
-  let cues, ctx, master, noise, stage, contacts
+  let cues, ctx, reserved, master, noise, stage, contacts
   let level = 0.88,
     muted = false,
     calm = false
+
+  // Opening the output device can block the first tap for several frames.
+  // Reserve an empty clock in an idle slot. Only the gesture resumes it,
+  // connects any sources or starts fetching recordings.
+  if (globalThis.AudioContext && globalThis.requestIdleCallback) {
+    requestIdleCallback(() => {
+      if (ctx || document.hidden) return
+      try {
+        reserved = new AudioContext()
+        if (reserved.state === 'running') reserved.suspend().catch(() => {})
+      } catch {
+        // Some devices permit construction only inside a gesture.
+      }
+    })
+  }
 
   function volume() {
     if (ctx) master.gain.setTargetAtTime(muted || document.hidden ? 0 : 0.7 * level, ctx.currentTime, 0.02)
     if (muted || document.hidden || level === 0) stop()
   }
 
+  function noiseBuffer() {
+    if (!noise) {
+      noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+      const data = noise.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    }
+    return noise
+  }
+
   function source(type) {
     if (type === 'noise') {
       const buffer = ctx.createBufferSource()
-      buffer.buffer = noise
+      buffer.buffer = noiseBuffer()
       buffer.loop = true
       const band = ctx.createBiquadFilter()
       band.type = 'bandpass'
@@ -74,14 +98,16 @@ export function createAudio(encounters) {
   }
 
   function warmStage() {
-    stage ??= createSoundstage(ctx, master, noise)
+    const buffer = noiseBuffer()
+    contacts ??= contactAudio(ctx, master, buffer)
+    stage ??= createSoundstage(ctx, master, buffer)
   }
 
   function unlock() {
     if (!ctx) {
       const Context = window.AudioContext || window.webkitAudioContext
       if (!Context) return
-      ctx = new Context()
+      ctx = reserved ?? new Context()
       master = ctx.createGain()
       master.gain.value = 0
       const ceiling = ctx.createWaveShaper()
@@ -90,17 +116,14 @@ export function createAudio(encounters) {
       volume()
       document.addEventListener('visibilitychange', volume)
 
-      noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
-      const data = noise.getChannelData(0)
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-      contacts = contactAudio(ctx, master, noise)
       cues = cueBank(ctx, master)
       // Menu audio is available immediately. Prepare the racing layers
       // after the gesture, or on the first race update for a late join.
       if (typeof requestIdleCallback === 'function') requestIdleCallback(warmStage, { timeout: 350 })
       else setTimeout(warmStage, 24)
     }
-    if (ctx.state !== 'running') ctx.resume().catch(() => {})
+    if (reserved || ctx.state !== 'running') ctx.resume().catch(() => {})
+    reserved = null
     return ctx
   }
 
@@ -134,7 +157,10 @@ export function createAudio(encounters) {
   )
 
   function play(event, detail) {
-    if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
+    if (muted || !ctx || document.hidden) return
+    // A fast click can arrive before resume() resolves. Schedule its short
+    // feedback on the suspended clock so the first sample plays at resume.
+    if (ctx.state !== 'running' && !(event === 'click' && ctx.state === 'suspended')) return
     const sound = cues.trigger(event, detail)
     if (sound === 'skip') return
     if (event !== 'drift' || detail?.burst !== 0) stage?.duck(event)
@@ -286,6 +312,7 @@ export function createAudio(encounters) {
 
   function impact(event, pan, gain) {
     if (muted || !ctx || ctx.state !== 'running' || document.hidden) return
+    if (!contacts) warmStage()
     contacts.impact(event, pan, gain)
   }
 
