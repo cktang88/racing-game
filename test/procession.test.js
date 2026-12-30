@@ -396,3 +396,36 @@ test('the software chase sees both guard ranks and the Senate before the first s
     assert.ok(draws <= 20 && triangles < 40000, draws + ' draws, ' + triangles + ' triangles')
   }
 })
+
+test('the phone skips unseen ranks and uploads stationary pairs only when the visible cast changes', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, true)
+  const camera = new T.PerspectiveCamera(55, 640 / 360, 0.12, 720)
+  const look = s => {
+    const p = track.sample(s)
+    return new T.Vector3(p.x, p.y + 2, p.z)
+  }
+  camera.position.copy(look(70))
+  camera.lookAt(look(120))
+  draw(3, { s: 76 }, 0.7, false, camera)
+  const steps = active(group, 'tribunes')
+  const legs = active(group, 'march')
+  const fixed = [steps, legs]
+  const versions = () => fixed.map(m => [m.instanceMatrix.version, m.instanceColor.version])
+  const placements = () => fixed.map(m => m.instanceMatrix.array.slice(0, m.count * 16))
+  const saved = placements()
+  const first = versions()
+  assert.equal(legs.count, 44)
+  draw(3.02, { s: 76.8 }, 0.7, false, camera)
+  assert.deepEqual(versions(), first)
+  camera.lookAt(look(30))
+  draw(3.04, { s: 77.6 }, 0.7, false, camera)
+  assert.equal(legs.count, 0)
+  assert.equal(count(group, 'legionaries'), 0)
+  assert.equal(count(group, 'senators'), 0)
+  draw(102, { s: 4075 }, 0.7, false)
+  assert.ok(fixed.every((m, i) => m.instanceMatrix.version > first[i][0]))
+  camera.lookAt(look(120))
+  draw(3, { s: 76 }, 0.7, false, camera)
+  assert.deepEqual(placements(), saved)
+})

@@ -39,7 +39,7 @@ export function* courseActionSteps(group, track, software) {
   if (track.id === 'lido') displays.push(yield* lidoBreakerSteps(group, track, software))
   else if (track.id !== 'vale') displays.push(coursePlumes(group, track, software))
   return (time, me, camera, scale, calm, ages = !calm && me && clock(me, time)) => {
-    if (people) people(time, me, scale, calm)
+    if (people) people(time, me, scale, calm, camera)
     let kind = null,
       station,
       side,

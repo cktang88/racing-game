@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { finishBuild } from './build-steps.js'
+import { uploadInstances } from './instances.js'
 import {
   legionary,
   clasps,
@@ -57,6 +58,61 @@ function spectator(random, i, profile) {
   }
 }
 
+// The stone and sandals stay fixed for an entire race. Place them once
+// and keep the hips at the same pivot when the torso turns to follow a car.
+function place(track, s, side, spacing, civil, i, actor) {
+  const p = track.sample(s, (track.edge(s, side) + 1.41) * side)
+  const yaw = -p.heading
+  const phase = civil ? civil.phase : sin(s * 62) * 3.1
+  const height = civil ? civil.height : 1.015 + 0.065 * cos(s * 37)
+  const width = civil ? height * civil.build : height
+  const shade = 0.8 + 0.18 * sin(phase)
+  const mount = (base, x, y, z, angle, w, h, d, light) => ({
+    matrix: base.clone().multiply(
+      new T.Matrix4()
+        .makeRotationY(angle)
+        .scale(new T.Vector3(w, h, d))
+        .setPosition(x, y, z)
+    ),
+    color: new T.Color().setScalar(light)
+  })
+  const stone = new T.Matrix4().makeRotationY(yaw).setPosition(p.x, p.y, p.z)
+  const blocks = [
+    mount(stone, 0, -1.99, 0, 0, 2.62, 5, spacing * 1.07, 0.58 + 0.07 * sin(s)),
+    mount(stone, 0, 0.587, 0, 0, 2.78, 0.175, spacing * 1.08, 0.79 + 0.1 * cos(s))
+  ]
+  const shift = side * (civil ? civil.depth : -0.14 + 0.09 * sin(phase))
+  const along = civil ? civil.along : 0.13 * cos(2 * phase)
+  const stance = civil ? civil.turn + 0.47 : 0.86 + 0.063 * phase
+  const base = new T.Matrix4()
+    .makeRotationY(yaw - side * stance)
+    .scale(new T.Vector3(width, height, width))
+    .setPosition(
+      p.x + cos(yaw) * shift + sin(yaw) * along,
+      p.y + 0.6745,
+      p.z - sin(yaw) * shift + cos(yaw) * along
+    )
+  const size = civil ? 0.8 : 1
+  const legs = [-1, 1].map(sign =>
+    mount(
+      base,
+      (civil ? 0.104 : 0.126) * sign,
+      0.914,
+      sign * (civil ? 0.041 * cos(phase) : 0.07 + 0.03 * sin(phase)),
+      sign * (0.18 + 0.08 * cos(phase)),
+      size,
+      1,
+      size,
+      shade
+    )
+  )
+  // Include the tip of the raised pilum and the trailing hem.
+  const center = new T.Vector3().setFromMatrixPosition(base)
+  center.y += civil ? 1.01 : 1.44
+  const bounds = new T.Sphere(center, civil ? 1.36 : 1.9)
+  return { s, side, i, civil, actor, phase, height, shade, blocks, legs, base, bounds }
+}
+
 export function procession(group, track, software) {
   return finishBuild(processionSteps(group, track, software))
 }
@@ -73,7 +129,7 @@ export function* processionSteps(group, track, software) {
     mesh.name = 'Via · ' + name
     mesh.frustumCulled = false
     mesh.castShadow = mesh.receiveShadow = !software
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.instanceMatrix.setUsage(T.StreamDrawUsage)
     mesh.setColorAt(0, new T.Color())
     mesh.count = 0
     mesh.visible = false
@@ -112,6 +168,23 @@ export function* processionSteps(group, track, software) {
     new T.MeshStandardMaterial({ color: 0xd8bd93, roughness: 0.93 })
   )
   const spots = []
+  const fixed = new Map()
+  for (const mesh of [steps, near?.feet, far.feet]) {
+    if (mesh) fixed.set(mesh, { active: [], first: Infinity, end: 0 })
+  }
+  function placePair(mesh, pair) {
+    const run = fixed.get(mesh)
+    const start = mesh.count
+    mesh.count += 2
+    if (run.active[start] === pair) return
+    run.active[start] = pair
+    for (let i = 0; i < 2; i++) {
+      mesh.setMatrixAt(start + i, pair[i].matrix)
+      mesh.setColorAt(start + i, pair[i].color)
+    }
+    run.first = Math.min(run.first, start)
+    run.end = start + 2
+  }
   yield
   const portrait = yield* portraitSteps(group, pool, software)
   const buckles = software ? null : pool('cuirass fittings', clasps(), 24)
@@ -129,50 +202,36 @@ export function* processionSteps(group, track, software) {
   function carryShield({ shields, grip, biceps }, y, height, lift, actor, shade) {
     // Find the lowest point *after* the torso has turned. During the
     // salute each shield lifts from that contact on the step.
-    matrix.multiplyMatrices(root.matrix, part.matrix)
+    matrix.multiplyMatrices(root, part.matrix)
     const m = matrix.elements
     let bottom = Infinity
     for (const p of rim) bottom = Math.min(bottom, p.x * m[1] + p.y * m[5] + p.z * m[9])
     m[13] = y - bottom + height * lift
-    shields.setMatrixAt(shields.count, matrix)
-    shields.setColorAt(shields.count++, tint.setScalar(shade))
-    grip.setMatrixAt(grip.count, matrix)
-    grip.setColorAt(grip.count++, tint.multiply(hands[actor]))
+    submit(shields, matrix, shade)
+    submit(grip, matrix, shade, hands[actor])
     // Anchor the forearm to the binding, then fit the upper arm between
     // the elbow and the moving sleeve. All measurements are world space.
-    shoulder.set(0.24, 1.39, 0).applyMatrix4(root.matrix)
+    shoulder.set(0.24, 1.39, 0).applyMatrix4(root)
     limb.copy(elbow).applyMatrix4(matrix).sub(shoulder)
     part.position.copy(shoulder)
     part.scale.set(height, limb.length(), height)
     part.quaternion.setFromUnitVectors(axis, limb.normalize())
     part.updateMatrix()
-    biceps.setMatrixAt(biceps.count, part.matrix)
-    biceps.setColorAt(biceps.count++, tint)
+    submit(biceps, part.matrix, shade, hands[actor])
     part.scale.set(1, 1, 1)
   }
+  yield
   for (const [start, side, n, spacing, civil] of ranks) {
     const random = randomSource(start * 7919 + 211)
     const face = randomSource(start * 34733)
     for (let i = 0; i < n; i++) {
-      const s = start + i * spacing
-      const edge = track.edge(s, side)
-      const p = track.sample(s, (edge + 1.41) * side)
-      const phase = sin(s * 62) * 3.1
-      spots.push({
-        s,
-        side,
-        spacing,
-        civil: civil && spectator(random, i, cos(Math.PI * face())),
-        p,
-        phase,
-        i,
-        actor: (civil ? citizens : legion)[(i + start) % 8],
-        height: 1.015 + 0.065 * cos(s * 37),
-        yaw: -p.heading
-      })
+      const person = civil && spectator(random, i, cos(Math.PI * face()))
+      const actor = (civil ? citizens : legion)[(i + start) % 8]
+      spots.push(place(track, start + i * spacing, side, spacing, person, i, actor))
     }
   }
-  const root = new T.Object3D(),
+  const frustum = new T.Frustum()
+  const root = new T.Matrix4(),
     part = new T.Object3D(),
     matrix = new T.Matrix4(),
     pivot = new T.Matrix4(),
@@ -182,16 +241,19 @@ export function* processionSteps(group, track, software) {
     reach = { morphTargetInfluences: [0] },
     bearing = { morphTargetInfluences: [0, 0] },
     tint = new T.Color()
-  function pose(mesh, x, y, z, rx, ry, rz, shade, dye) {
-    part.position.set(x, y, z)
-    part.rotation.set(rx, ry, rz)
-    part.updateMatrix()
-    mesh.setMatrixAt(mesh.count, matrix.multiplyMatrices(root.matrix, part.matrix))
+  function submit(mesh, transform, shade, dye) {
+    mesh.setMatrixAt(mesh.count, transform)
     tint.setScalar(shade)
     if (dye) tint.multiply(dye)
     mesh.setColorAt(mesh.count++, tint)
   }
-  return (time, me, scale, calm) => {
+  function pose(mesh, x, y, z, rx, ry, rz, shade, dye) {
+    part.position.set(x, y, z)
+    part.rotation.set(rx, ry, rz)
+    part.updateMatrix()
+    submit(mesh, matrix.multiplyMatrices(root, part.matrix), shade, dye)
+  }
+  return (time, me, scale, calm, camera) => {
     for (const mesh of pools) mesh.count = 0
     if (me) {
       const faceMap = portrait(0, true).material.map
@@ -209,64 +271,35 @@ export function* processionSteps(group, track, software) {
           else military = near
         }
       }
+      // Only the software renderer can drop an offscreen actor without
+      // removing the shadow of their spear from the driving line.
+      const cull = software && camera?.isPerspectiveCamera
+      if (cull) {
+        camera.updateMatrixWorld()
+        matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth)
+      }
       for (const spot of spots) {
-        const { s, side, spacing, civil, p, i, yaw } = spot
+        const { s, side, civil, i, phase, height, shade, actor } = spot
         const ds = track.gap(s - me.s)
         if (ds < -18 || ds > 105) continue
-        const x = cos(yaw),
-          z = -sin(yaw)
-        root.position.set(p.x, p.y, p.z)
-        root.rotation.set(0, yaw, 0)
-        root.scale.set(1, 1, 1)
-        root.updateMatrix()
-        part.scale.set(2.62, 5, spacing * 1.07)
-        pose(steps, 0, -1.99, 0, 0, 0, 0, 0.58 + 0.07 * sin(s))
-        part.scale.set(2.78, 0.175, spacing * 1.08)
-        pose(steps, 0, 0.587, 0, 0, 0, 0, 0.79 + 0.1 * cos(s))
-        part.scale.set(1, 1, 1)
-        // Keep the entire formation while its tribunes are in range. Thin
-        // the geometry at distance, preserving the wearer's pose and cast.
-        if (waiting) continue
+        placePair(steps, spot.blocks)
+        if (waiting || (cull && !frustum.intersectsSphere(spot.bounds))) continue
         const kit = civil ? civilians : military
         const { guards, robes, arms, feet, helmets, brushes, spear } = kit
-        const { phase, height } = civil || spot
         const t = calm ? 0 : time
         const distance = ds + (civil ? civil.lead - civil.along : phase)
         const retreat = calm ? 0 : 1 - smoothstep(distance, 2, 37)
         const pace = calm ? 0 : sin(3.7 * t + phase)
-        const shift = side * (civil ? civil.depth : -0.14 + 0.09 * sin(phase))
-        const along = civil ? civil.along : 0.13 * cos(2 * phase)
         const brace = 0.04 * pace + 0.14 * retreat
         const lean = civil
           ? -0.057 + 0.019 * pace + (0.094 + 0.036 * civil.gesture) * retreat
           : -0.061 + brace
-        const shade = 0.8 + 0.18 * sin(phase)
-        root.position.set(p.x + x * shift - z * along, p.y + 0.6745, p.z + z * shift + x * along)
         const follow = calm ? 0 : 1 - smoothstep(distance, -12, 32)
-        const stance = civil ? civil.turn + 0.47 : 0.86 + 0.063 * phase
         const turn = civil ? 0.89 * follow - 0.39 + 0.025 * pace : 0.32 * retreat - 0.14 + 0.021 * pace
-        root.rotation.set(0, yaw - side * stance, 0)
-        const width = civil ? height * civil.build : height
-        root.scale.set(width, height, width)
-        root.updateMatrix()
-        // Keep both soles planted. The weight shift, shield and greeting
-        // turn around the hips, independently of the platform and legs.
-        if (civil) part.scale.set(0.8, 1, 0.8)
-        for (const sign of [-1, 1])
-          pose(
-            feet,
-            (civil ? 0.104 : 0.126) * sign,
-            0.914,
-            sign * (civil ? 0.041 * cos(phase) : 0.07 + 0.03 * sin(phase)),
-            0,
-            sign * (0.18 + 0.08 * cos(phase)),
-            0,
-            shade
-          )
-        part.scale.set(1, 1, 1)
+        placePair(feet, spot.legs)
         pivot.makeRotationFromEuler(torsion.set(-lean, -side * turn, 0.013 * sin(phase) + 0.014 * pace))
-        root.matrix.multiply(hip).multiply(pivot).multiply(drop)
-        const actor = spot.actor
+        root.copy(spot.base).multiply(hip).multiply(pivot).multiply(drop)
         const brow = actor === 3 ? 0.009 : actor === 4 ? 0.008 : 0
         const correction = civil ? 1 / civil.build ** 0.78 : 1
         part.scale.set(correction, 1, correction)
@@ -282,15 +315,11 @@ export function* processionSteps(group, track, software) {
           shade * 1.13
         )
         if (!civil) {
-          helmets.setMatrixAt(helmets.count, matrix)
-          helmets.setColorAt(helmets.count++, tint.setScalar(shade))
-          if (!i) {
-            brushes.setMatrixAt(brushes.count, matrix)
-            brushes.setColorAt(brushes.count++, tint)
-          }
+          submit(helmets, matrix, shade)
+          if (!i) submit(brushes, matrix, shade)
         }
         part.scale.set(1, 1, 1)
-        pose(civil ? robes : guards, 0, 0, 0, 0, 0, 0, shade, civil && civil.dye)
+        submit(civil ? robes : guards, root, shade, civil && civil.dye)
         if (civil) {
           robes.setMorphAt(robes.count - 1, civil)
           // A staggered greeting. Some hold their drape to the chest,
@@ -326,20 +355,24 @@ export function* processionSteps(group, track, software) {
           bearing.morphTargetInfluences[0] = 0.18 + 0.13 * sin(phase) + 0.64 * salute + 0.04 * pace
           bearing.morphTargetInfluences[1] = i === 0 ? 0 : 0.82 + 0.17 * cos(phase * 4)
           guards.setMorphAt(guards.count - 1, bearing)
-          if (!compact && ds >= -9 && ds <= 29) pose(buckles, 0, 0, 0, 0, 0, 0, shade)
-          pose(spear, 0, 0, 0, 0, 0, 0, shade, hands[actor])
+          if (!compact && ds >= -9 && ds <= 29) submit(buckles, root, shade)
+          submit(spear, root, shade, hands[actor])
           part.position.set(0.226 + 0.016 * sin(phase) - 0.04 * retreat, 0.54, 0.372 + 0.027 * retreat)
           part.rotation.set(-0.088 - 0.073 * retreat, 0.053 * phase, 0.031 * sin(phase) - 0.045 * retreat)
           part.updateMatrix()
-          carryShield(kit, p.y + 0.6745, height, (0.078 + 0.015 * pace) * retreat, actor, shade)
+          carryShield(kit, spot.base.elements[13], height, (0.078 + 0.015 * pace) * retreat, actor, shade)
         }
       }
     }
     for (const mesh of pools) {
       mesh.visible = mesh.count > 0
       if (!mesh.visible) continue
-      mesh.instanceMatrix.needsUpdate = true
-      mesh.instanceColor.needsUpdate = true
+      const run = fixed.get(mesh)
+      if (run) {
+        if (run.end) uploadInstances(mesh, run.first, run.end)
+        run.first = Infinity
+        run.end = 0
+      } else uploadInstances(mesh, 0, mesh.count)
       if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true
     }
   }
