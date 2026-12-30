@@ -1,5 +1,6 @@
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { sheaves, strawTexture } from './vale-harvest.js'
+import { marketWares } from './market-wares.js'
 import { marketPlaces } from './market-people.js'
 import { marketStall } from './market-stalls.js'
 import { mill } from './vale-mill.js'
@@ -858,6 +859,10 @@ export function* hamletSteps(group, track, software, batch, soil) {
     }
   }
   marketPlaces(b, stalls)
+  for (const site of stalls) {
+    marketWares(b, site, software)
+    yield
+  }
   yield* gardens(b, track, houses, shade)
   yield* abbey(track, b)
   const hill = track.sample(2290, 26)
