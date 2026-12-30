@@ -23,6 +23,11 @@ test('Via Imperia keeps the race line, shortcuts and landmark sightlines clear',
   const origin = new T.Vector3()
   const solid = group.children.filter(mesh => /ashlar|masonry|trim|roof|grass|bark/.test(mesh.name))
   assert.ok(solid.length > 0)
+  // The countryside spans kilometres. Keep the old terrain samples and
+  // texture coordinates without an individual draw per 96 m plot.
+  const fields = solid.filter(m => m.name.includes('grass') && m.userData.range >= 720)
+  assert.ok(fields.length > 0 && fields.length <= 64)
+  assert.ok(fields.every(m => m.geometry.index.array instanceof Uint16Array))
   for (const mesh of solid) mesh.geometry.computeBoundingBox()
   function clear(s, x, cut) {
     const p = track.sample(s, x, cut?.route)

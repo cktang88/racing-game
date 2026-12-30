@@ -287,7 +287,11 @@ export function batches(group, materials, sun, metric = false) {
   const meshes = [],
     sea = []
   function batch(p, finish, detail) {
-    const span = detail ? 96 : 198
+    // Long-range terrain and masonry can cover an entire horizon.
+    // Pack more of their 24 m visibility cells into each opaque draw,
+    // keeping transparent surfaces in their original sorting tiles.
+    const skyline = detail >= 720 && !materials[finish].transparent
+    const span = skyline ? 384 : detail ? 96 : 198
     const cell = finish + ' ' + Math.floor(p[0] / span) + ' ' + Math.floor(p[2] / span) + ' ' + detail
     let tile = tiles.get(cell)
     if (!tile) {
