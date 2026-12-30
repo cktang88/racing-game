@@ -2,7 +2,7 @@
 // driver. The curtain wall follows the ridge, but all towers stay plumb.
 import { finishBuild } from './build-steps.js'
 import { siegePanels } from './breach.js'
-import { at, frame, tau, MID, randomSource } from './lido-batch.js'
+import { at, frame, mix, tau, MID, randomSource } from './lido-batch.js'
 
 const { cos, sin, PI, hypot, atan2, ceil } = Math
 const stone = 0xe6d5bc,
@@ -413,19 +413,23 @@ function* portal(b, track, station, secondary, software) {
     standard(b, frame(f(x, h + 1, 7.91), p.heading), p.heading, 3.35, 10.6)
     // Only the drawbridge uses stays. The descent has a fixed stone deck.
     if (secondary) continue
-    // The approach turrets project inward to 12 m. Keep the stay inside
-    // that line and land it on a socket clear of the driving surface.
-    block(10.65 * side, -1.5, 26.44, 1.25, 5.32, 1.38, stone)
-    block(10.65 * side, 1.13, 26.44, 1.44, 0.26, 1.55, iron, 'trim')
-    block(11.45 * side, 15, 5.18, 0.8, 0.85, 0.48, iron, 'trim')
-    for (let i = 0; i < 16; i++) {
-      const point = k =>
-        f(
-          side * (11.45 - k * 0.05 - 0.38 * sin((k * PI) / 16)),
-          15 - 0.87 * k - 1.24 * sin((k * PI) / 16),
-          5 + k * 1.34
-        )
-      b.beam(point(i), point(i + 1), 0.12, 0.12, iron)
+    // The bridge curves and climbs into the portal. Seat each socket in
+    // the deck's local frame, then bow the stay clear of the turret.
+    const foot = track.sample(station - 26.4, side * 10.65)
+    const socket = frame([foot.x, foot.y, foot.z], foot.heading)
+    const bottom = socket(0, 1.13)
+    const top = f(11.45 * side, 15, 5.18)
+    b.box(socket(0, -1.5), 1.25, 5.32, 1.38, stone, foot.heading, 'ashlar')
+    b.box(bottom, 1.44, 0.26, 1.55, iron, foot.heading, 'trim')
+    b.box(top, 0.8, 0.85, 0.48, iron, p.heading, 'trim')
+    let previous = top
+    for (let i = 1; i <= 16; i++) {
+      const t = i / 16
+      const sag = sin(PI * t)
+      const line = frame(top.map((v, j) => mix(v, bottom[j], t)), p.heading)
+      const point = line(-side * 0.38 * sag, -1.24 * sag)
+      b.beam(previous, point, 0.12, 0.12, iron)
+      previous = point
     }
   }
   if (!secondary) {

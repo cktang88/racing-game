@@ -45,5 +45,22 @@ test('Bellfort keeps arrow loops dark and batches rubble with the village founda
         )
       }
     }
+    // The drawbridge climbs and turns between the sockets and the gate.
+    // Both sockets should clear the shoulder and receive the bottom stay.
+    const trim = group.children.filter(m => m.name.includes('· trim '))
+    for (const side of [-1, 1]) {
+      const shoulder = track.sample(1013.6, side * 9.61)
+      ray.ray.origin.set(shoulder.x, shoulder.y, shoulder.z)
+      assert.equal(ray.intersectObjects(group.children, false).length, 0)
+      const height = (s, lane) => {
+        const p = track.sample(s, side * lane)
+        ray.ray.origin.set(p.x, p.y, p.z)
+        return ray.intersectObjects(trim, false)[0]?.distance
+      }
+      const socket = height(1013.6, 10.25)
+      assert.ok(socket >= 0.99 && socket <= 1.26, 'iron socket on side ' + side)
+      const stay = height(1014.8, 10.62)
+      assert.ok(stay > 1.3 && stay < 1.8, 'drawbridge stay on side ' + side)
+    }
   }
 })
