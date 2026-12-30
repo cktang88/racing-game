@@ -1,3 +1,4 @@
+import { timberHouse } from './vale-timber.js'
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { sheaves, strawTexture } from './vale-harvest.js'
 import { marketBarrows } from './market-barrow.js'
@@ -410,13 +411,26 @@ function house(b, p, side, random, farm, shop, soil) {
   storey(w, d, -0.7, 2.05, tint, farm ? 'masonry' : 'ashlar', 0.37, 0.81)
   storey(w, d, 2.05, 3.59, tint, farm ? 'masonry' : 'ashlar', 0.81, 0.97)
   storey(w, d, 3.59, 4.02, tint, farm ? 'masonry' : 'ashlar', 0.97, 0.48)
+  for (let i = 0; i < bays; i++) {
+    opening(b, f, doors[i].x, -0.7, front + 0.035, doors[i].r, 2.95, true, false, doors[i])
+    if (!shop || i === 2) doorsteps(b, soil, f, doors[i].x, -0.7, front, 2 * doors[i].r + 0.27)
+  }
+  let stall
+  if (shop) {
+    shopSign(b, f, w * 0.36, front, shade)
+    stall = marketStall(b, f, yaw, -w * 0.15, front + 0.06, shade, soil)
+  }
+  if (plaster) {
+    timberHouse(b, f, yaw, half, front, floors, side, shop, style, vary)
+    return stall
+  }
   if (floors) {
-    const finish = plaster ? 'walls' : 'ashlar'
-    const colour = plaster ? tint : loft ? 0xd2b593 : hip ? 0xbdb6a9 : 0xefdbbd
+    const finish = 'ashlar'
+    const colour = loft ? 0xd2b593 : hip ? 0xbdb6a9 : 0xefdbbd
     storey(w + 0.27, d + 0.54, 4, h - 1.18, colour, finish, 0.52, 0.94)
     storey(w + 0.27, d + 0.54, h - 1.18, h - 0.3, colour, finish, 0.94, 0.18)
     if (loft) {
-      b.box(f(0, h - 2.11), w + 0.46, 0.18, d + 0.73, plaster ? timber : 0xbaa482, yaw, 'ashlar')
+      b.box(f(0, h - 2.11), w + 0.46, 0.18, d + 0.73, 0xbaa482, yaw, 'ashlar')
       for (const side of [-1, 1]) {
         const g = frame(f(0, 0), yaw + (side > 0 ? 0 : PI))
         for (const i of [-1, 0, 1]) {
@@ -426,14 +440,6 @@ function house(b, p, side, random, farm, shop, soil) {
         }
       }
     }
-    // Stagger the ends of alternating corner blocks in the lime render.
-    if (plaster)
-      for (const side of [-1, 1])
-        for (let k = 0; 4.45 + k * 0.43 < h - 0.46; k++) {
-          const reach = k % 2 ? 0.54 : 0.36
-          const u = side * (half + 0.135 - reach * 0.5)
-          b.box(f(u, 4.45 + k * 0.43, front + 0.28), reach, 0.404, 0.105, ivory, yaw, 'ashlar', MID)
-        }
   }
   const top = h + (farm ? 2.9 : hip ? 1.23 : 1.66) + vary() * 1.13
   const tiles = [0xe5beab, 0xe8dbac, 0xffd2b4, 0xa5978a, 0xa88169][Math.floor(vary() * 5)]
@@ -450,30 +456,10 @@ function house(b, p, side, random, farm, shop, soil) {
       b.box(end(0, h + 0.58), 0.51, 0.88, 0.09, shadow, endYaw)
       b.box(end(0, h + 0.09, 0.12), 0.9, 0.13, 0.29, ivory, endYaw, 'trim', MID)
     }
-    // Rainwashed gables above the eaves. A pair of braces on the upper
-    // timber storeys breaks the silhouette of formerly blank side walls.
-    if (plaster) {
-      for (const q of [-1, 1]) {
-        if (!hip)
-          b.beam(
-            end(q * 0.39, h + 0.14, 0.094),
-            end(q * 3.16, h - 0.26, 0.094),
-            0.1,
-            0.1,
-            timber,
-            4,
-            'trim',
-            MID
-          )
-        b.beam(end(q * 3.44, 4.1, 0.081), end(q * 3.44, h - 0.41, 0.081), 0.16, 0.11, timber, 4, 'trim')
-        if (floors === 2)
-          b.beam(end(0, 7.27, 0.094), end(q * 3.38, h - 0.47, 0.094), 0.127, 0.128, oak, 4, 'trim')
-      }
-    }
     for (const bay of [-1, 1]) {
       const u = bay * (1.79 + 0.25 * style)
       if (!farm) {
-        const levels = s === side && floors === 2 && !plaster && bay * style > -0.23 ? 2 : 1
+        const levels = s === side && floors === 2 && bay * style > -0.23 ? 2 : 1
         for (let j = 0; j < levels; j++) {
           const y = 4.71 + j * 3.25
           b.face(pane(end, u, y, 0.05, 0.56, 1.7), style > 0 ? 0x637687 : 0x9ca39f, 'glass', null, 0.21)
@@ -525,7 +511,7 @@ function house(b, p, side, random, farm, shop, soil) {
         f(s * (half + 0.14), top, 0)
       ],
       tint,
-      plaster ? 'walls' : 'ashlar',
+      'ashlar',
       [0, 0, (d + 1) / 4, 0, (d + 1) / 8, (top - h + 0.35) / 4],
       0.76,
       0.35
@@ -541,34 +527,18 @@ function house(b, p, side, random, farm, shop, soil) {
   }
   for (let i = 0; i < bays; i++) {
     const x = w * ((i + 0.5) / bays - 0.5)
-    opening(b, f, doors[i].x, -0.7, front + 0.035, doors[i].r, 2.95, true, false, doors[i])
-    if (!shop || i === 2) doorsteps(b, soil, f, doors[i].x, -0.7, front, 2 * doors[i].r + 0.27)
     for (let j = 0; j < floors; j++) {
       const y = 4.55 + j * 3.25,
         z = front + 0.31
-      if (plaster) {
-        b.box(f(x - w / 6 + 0.06, y + 1, z), 0.16, 3.25, 0.15, timber, yaw)
-        b.beam(f(x - w / 6 + 0.06, y - 0.45, z), f(x - 0.69, y + 0.95, z), 0.095, 0.095, timber, 4)
-        b.face(pane(f, x, y, z + 0.04, 0.675, 1.93), 0x9daebb, 'glass', null, 0.24)
-        for (const dy of [0.66, 1.28])
-          b.box(f(x, y + dy, z + 0.06), 1.37, 0.05, 0.06, timber, yaw, 'trim', MID)
-        for (const sign of [-1, 1]) shutter(b, f(x + sign * 0.68, y + 0.03, z + 0.17), yaw, sign, shade, 0.66, 1.84)
-        b.box(f(x, y - 0.05, z + 0.09), 1.71, 0.14, 0.33, 0xcfbd9e, yaw, 'ashlar', MID)
-        b.box(f(x, y + 0.94, z + 0.07), 0.07, 1.89, 0.09, oak, yaw, 'trim', MID)
-      } else {
-        // Paired lancets sit behind a continuous projecting stone sill.
-        b.box(f(x, y - 0.08, z + 0.04), 2.19, 0.16, 0.31, ivory, yaw, 'ashlar', MID)
-        b.box(f(x, y - 0.21, z), 2.03, 0.1, 0.15, 0x86654e, yaw, 'trim', MID)
-        for (const sign of [-1, 1]) opening(b, f, x + sign * 0.51, y, z, 0.42, 1.38, false, random() < 0.12)
-      }
+      // Paired lancets sit behind a continuous projecting stone sill.
+      b.box(f(x, y - 0.08, z + 0.04), 2.19, 0.16, 0.31, ivory, yaw, 'ashlar', MID)
+      b.box(f(x, y - 0.21, z), 2.03, 0.1, 0.15, 0x86654e, yaw, 'trim', MID)
+      for (const sign of [-1, 1]) opening(b, f, x + sign * 0.51, y, z, 0.42, 1.38, false, random() < 0.12)
     }
   }
   for (let j = 0; j < floors; j++)
-    b.box(f(0, 4 + j * 3.25, 0), w + 0.44, 0.23, d + 0.77, plaster ? timber : 0xb9a386, yaw)
-  if (shop) {
-    shopSign(b, f, w * 0.36, front, shade)
-    return marketStall(b, f, yaw, -w * 0.15, front + 0.06, shade, soil)
-  }
+    b.box(f(0, 4 + j * 3.25, 0), w + 0.44, 0.23, d + 0.77, 0xb9a386, yaw)
+  return stall
 }
 
 // Shade the actual ground vertices under buildings and tree crowns. A
