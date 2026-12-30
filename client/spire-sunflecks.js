@@ -129,7 +129,9 @@ export function* sunflecks(group, light, compact) {
   texture.needsUpdate = true
   for (const { material } of layers) {
     material.lightMap = texture
-    material.lightMapIntensity = 3.75
+    // Compact Lambert gravel omits the normal and occlusion scans.
+    // Match the exposed grains to the darker, rough full-detail deck.
+    material.lightMapIntensity = material.isMeshLambertMaterial ? 2.25 : 3.75
   }
 }
 

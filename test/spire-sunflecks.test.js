@@ -17,7 +17,8 @@ test('Spire projects one fixed canopy through the road and shoulder, respecting 
         pos.push(p.x, p.y, p.z)
       }
     }
-    const mesh = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial())
+    const material = deck === 'gravel' ? new T.MeshLambertMaterial() : new T.MeshStandardMaterial()
+    const mesh = new T.Mesh(new T.BufferGeometry(), material)
     mesh.material.userData.deck = deck
     mesh.geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
     mesh.geometry.setIndex(Array.from({ length: pos.length / 3 }, (_, i) => i))
@@ -37,6 +38,7 @@ test('Spire projects one fixed canopy through the road and shoulder, respecting 
     finishBuild(frondLight(group, fern.material))
     const map = road.material.lightMap
     assert.equal(map, verge.material.lightMap)
+    assert.ok(road.material.lightMapIntensity < verge.material.lightMapIntensity)
     assert.equal(map.channel, 2)
     assert.ok(map.image.data.byteLength < (compact ? 1 : 4) * 1024 ** 2)
     const a = road.geometry.attributes.uv2,
