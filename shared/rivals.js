@@ -5,6 +5,7 @@ import { TUNE } from './tuning.js'
 import { EDGE } from './contacts.js'
 import { limitsAt } from './course.js'
 import { CUT_CENTER } from './track.js'
+import { padSpan } from './surfaces.js'
 
 export const LEVELS = {
   tour: { name: 'Tour', description: 'Room to learn. Aim for ramps and steer into turns.' },
@@ -256,8 +257,11 @@ function chooseLane(race, track, car, driver, skill, aim, { front, lead }) {
   }
   for (const p of track.pads) {
     const ds = gap(p.s - car.s)
-    if (ds > 0 && ds < look && !car.air)
-      consider(p, ds, (wetRun ? 6 : driver === nova || driver === remi ? 2.25 : 3.88) + 0.68 * skill)
+    const span = padSpan(p)
+    // Line up for the leading arrows and hold the lane past halfway.
+    if (car.air || ds >= look + span || ds <= (car.onPad ? -span : 0)) continue
+    const value = wetRun ? 6 : driver === nova || driver === remi ? 2.25 : 3.88
+    consider(p, Math.max(0, ds - span), value + 0.68 * skill)
   }
   for (const p of track.ramps) {
     if (p.width) continue

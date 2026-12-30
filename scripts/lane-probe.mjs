@@ -8,7 +8,7 @@ import { TRACKS } from '../shared/track.js'
 import { cornerLimit } from '../shared/vehicle.js'
 import { CARS } from '../shared/models.js'
 import { makePickups } from '../shared/items.js'
-import { PAD } from '../shared/surfaces.js'
+import { PAD, padSpan } from '../shared/surfaces.js'
 
 const models = Object.keys(CARS)
 const speeds = [47, 55, 65, 77, 84]
@@ -66,9 +66,9 @@ export function drive(track, { model, v, x, s, end, route = 0, aim, driftUntil =
     controls.test.brake = !car.air && car.v * car.v > safe
     // A held brake declines a strip. Lift for the contact tick on a
     // lined-up approach, then brake for the bend at the new speed.
-    if (controls.test.brake && !car.route && !car.onPad) {
+    if (controls.test.brake && !car.route && !car.padCharge) {
       const next = car.s + car.v * DT
-      if (track.pads.some(p => Math.abs(p.s - next) < PAD.span && Math.abs(p.x - car.x) < PAD.half))
+      if (track.pads.some(p => Math.abs(p.s - next) < padSpan(p) && Math.abs(p.x - car.x) < PAD.half))
         controls.test.brake = false
     }
     const flying = car.air > 0
@@ -210,8 +210,8 @@ function features(track) {
 function touched(run, target) {
   if (target.kind === 'pickup')
     return run.pickup?.type === target.type && Math.abs(run.pickup.s - target.s) < 2.2
-  const points = target.kind === 'pad' ? run.pads : run.air
-  return points.some(p => Math.abs(p - target.s) < 5)
+  if (target.kind === 'pad') return run.pads.some(s => Math.abs(s - target.s) <= padSpan(target) + 1.6)
+  return run.air.some(s => Math.abs(s - target.s) < 5)
 }
 
 function sweep(track) {

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { TRACKS } from '../shared/track.js'
+import { padSpan } from '../shared/surfaces.js'
 import { CARS } from '../shared/models.js'
 import { makePickups } from '../shared/items.js'
 import { approach, drive, merge, sequence } from '../scripts/lane-probe.mjs'
 
 const drivers = Object.keys(CARS)
 const hard = result => result.impacts.filter(event => event.hard)
-const hits = (result, s) => result.pads.some(at => Math.abs(at - s) < 5)
+const hits = (result, pad) => result.pads.some(at => Math.abs(at - pad.s) <= padSpan(pad) + 1.6)
 const context = (track, s, run) => `${track.id} at ${s} m, ${run.model} at ${run.v} m/s`
 
 for (const track of Object.values(TRACKS)) {
@@ -77,8 +78,8 @@ test('The 746 m Caldera jump and inside boost strip are distinct clean choices',
             aim: car => (car.s < 650 ? start.x : car.s < target.s ? target.x : 0)
           })
           const at = context(track, target.s, run)
-          assert.ok(hits(run, start.s), at)
-          assert.equal(hits(run, pad.s), target === pad, at)
+          assert.ok(hits(run, start), at)
+          assert.equal(hits(run, pad), target === pad, at)
           assert.equal(run.air.length, Number(target === ramp), at)
           assert.equal(run.pickup?.type, pickup.type, at)
           assert.equal(run.mud || run.rail, false, at)
@@ -128,7 +129,7 @@ test('the Caldera start offers a clean jump from any pickup and a second strip p
             const at = context(track, target.s, run) + ' from ' + pickup.type + ' at ' + dx + ' m'
             assert.equal(run.pickup?.type, pickup.type, at)
             assert.equal(run.air.length, Number(target === jump), at)
-            assert.equal(hits(run, strip.s), target === strip, at)
+            assert.equal(hits(run, strip), target === strip, at)
             assert.equal(run.mud || run.rail, false, at)
             assert.deepEqual(run.impacts, [], at)
           }
@@ -155,7 +156,7 @@ test('following the left pickup lane clears the barrel after the Caldera boost s
         })
         const at = context(track, strip.s, run) + ' aiming for ' + target + ' m'
         assert.equal(run.pickup?.type, left.type, at)
-        assert.equal(hits(run, strip.s), true, at)
+        assert.equal(hits(run, strip), true, at)
         assert.equal(run.mud || run.rail, false, at)
         assert.deepEqual(run.impacts, [], at)
       }
