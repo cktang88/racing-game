@@ -2,6 +2,7 @@ import * as T from 'three'
 import { finishBuild } from './build-steps.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { paintUV } from './obstacle-surfaces.js'
+import { cargoModels, cargoUV } from './obstacle-cargo.js'
 
 // Batch all of a prop's surfaces into a single indexed mesh. Keep analytic
 // normals on the lathed parts, including both vertices along the UV seam.
@@ -19,7 +20,8 @@ class Body {
     this.p.push(x, y, z)
     this.n.push(nx, ny, nz)
     this.color.push(shade, shade, shade)
-    paintUV(this.uv, tile, u, v)
+    if (typeof tile === 'number') cargoUV(this.uv, tile, u, v)
+    else paintUV(this.uv, tile, u, v)
   }
   // Radial profile ordered from floor to rim. Each row holds radius, height,
   // optional baked cavity lighting and an optional vertical UV coordinate.
@@ -380,7 +382,31 @@ function stack(m) {
   }
 }
 
-function barricade(m, pieces) {
+function highwaySlat(rail, y) {
+  rail.box('slat', 0, y, 0.065, 2.38, 0.262, 0.099, 0.016)
+  if (rail.detail) {
+    for (const side of [-1, 1]) {
+      const x = 0.87 * side
+      rail.box('iron', x, y, 0.117, 0.078, 0.078, 0.013, 0.006)
+      rail.box('chrome', x, y, 0.132, 0.053, 0.049, 0.015, 0.006)
+      rail.box('amber', 1.13 * side, y, 0.119, 0.039, 0.17, 0.009, 0.004)
+    }
+  }
+}
+function highwayFoot(leg, x) {
+  leg.box('iron', x, 0.542, -0.039, 0.116, 1.062, 0.104, 0.016)
+  leg.box('rubber', x, 0.045, 0, 0.267, 0.089, 0.76, 0.032)
+  leg.box('orange', x, 0.13, -0.04, 0.177, 0.096, 0.142, 0.016)
+  if (leg.detail) {
+    leg.box('chrome', x, 0.26, -0.166, 0.059, 0.467, 0.047, 0.008, 0.63)
+    leg.box('iron', x, 0.099, -0.302, 0.133, 0.054, 0.132, 0.012)
+    for (const z of [-0.331, 0.331]) leg.box('strap', x, 0.091, z, 0.19, 0.013, 0.031)
+  }
+}
+
+// Slats and feet share their launch centres and support extents with
+// the timber hurdle. The same five pieces are thrown in the same order.
+function barricade(m, pieces, slat = highwaySlat, foot = highwayFoot) {
   function finish(body, x, y, z, w, h, d) {
     m.merge(body)
     if (m.detail) pieces.push({ geometry: body.geometry(x, y, z), x, y, z, w, h, d })
@@ -388,42 +414,27 @@ function barricade(m, pieces) {
   for (let i = 0; i < 3; i++) {
     const y = 0.357 + i * 0.299
     const rail = new Body(m.detail)
-    rail.box('slat', 0, y, 0.065, 2.38, 0.262, 0.099, 0.016)
-    if (m.detail) {
-      for (const side of [-1, 1]) {
-        const x = 0.87 * side
-        rail.box('iron', x, y, 0.117, 0.078, 0.078, 0.013, 0.006)
-        rail.box('chrome', x, y, 0.132, 0.053, 0.049, 0.015, 0.006)
-        rail.box('amber', 1.13 * side, y, 0.119, 0.039, 0.17, 0.009, 0.004)
-      }
-    }
+    slat(rail, y, i)
     finish(rail, 0, y, 0.065, 1.19, 0.131, 0.063)
   }
   for (const side of [-1, 1]) {
     const leg = new Body(m.detail)
     const x = 0.87 * side
-    leg.box('iron', x, 0.542, -0.039, 0.116, 1.062, 0.104, 0.016)
-    leg.box('rubber', x, 0.045, 0, 0.267, 0.089, 0.76, 0.032)
-    leg.box('orange', x, 0.13, -0.04, 0.177, 0.096, 0.142, 0.016)
-    if (m.detail) {
-      leg.box('chrome', x, 0.26, -0.166, 0.059, 0.467, 0.047, 0.008, 0.63)
-      leg.box('iron', x, 0.099, -0.302, 0.133, 0.054, 0.132, 0.012)
-      for (const z of [-0.331, 0.331]) leg.box('strap', x, 0.091, z, 0.19, 0.013, 0.031)
-    }
+    foot(leg, x)
     finish(leg, x, 0.49, -0.039, 0.14, 0.526, 0.38)
   }
 }
 
 // Grid restarts can immediately follow disposal. Reuse any CPU geometry
 // still alive, without retaining a race or sharing GPU disposal ownership.
-let previous
-export function buildModels() {
-  return finishBuild(obstacleModelSteps())
+const previous = new Map()
+export function buildModels(setting) {
+  return finishBuild(obstacleModelSteps(setting))
 }
 
-export function* obstacleModelSteps() {
+export function* obstacleModelSteps(setting = null) {
   const result = {}
-  const source = previous?.deref()
+  const source = previous.get(setting)?.deref()
   if (source) {
     for (const [type, model] of Object.entries(source)) {
       result[type] = {
@@ -435,7 +446,8 @@ export function* obstacleModelSteps() {
       yield
     }
   } else {
-    for (const [type, build] of Object.entries({ cone, barrel, tire: stack, break: barricade })) {
+    const models = setting ? cargoModels(setting, barricade) : { cone, barrel, tire: stack, break: barricade }
+    for (const [type, build] of Object.entries(models)) {
       const near = new Body(true),
         far = new Body(false),
         pieces = []
@@ -450,6 +462,6 @@ export function* obstacleModelSteps() {
     forms.clear()
   }
   // A replacement grid can start after any yield. Never cache a partial set.
-  if (typeof WeakRef !== 'undefined') previous = new WeakRef(result)
+  if (typeof WeakRef !== 'undefined') previous.set(setting, new WeakRef(result))
   return result
 }
