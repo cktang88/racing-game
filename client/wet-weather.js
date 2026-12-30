@@ -60,6 +60,8 @@ function batch(group) {
   const upload = uploadPrefix(position, color, uv)
   const m = new T.MeshBasicMaterial({
     map: particles(),
+    // Discard empty atlas corners after applying the tyre spray opacity.
+    alphaTest: 0.002,
     vertexColors: true,
     side: T.DoubleSide,
     transparent: true,

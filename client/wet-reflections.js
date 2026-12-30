@@ -160,6 +160,9 @@ function highlights(group, maxVertices) {
     alphaMap: wetFlecks(),
     // Restore average brightness after the fleck coverage of 0.78.
     opacity: 1.282,
+    // Overlapping light bands share very faint tails. Test after both
+    // grain samples, below half an alpha step on an eight-bit texture.
+    alphaTest: 0.0015,
     transparent: true,
     vertexColors: true,
     depthWrite: false,

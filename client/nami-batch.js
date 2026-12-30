@@ -170,9 +170,10 @@ export function shipyard(group, sheets = harborMaps()) {
   const skyline = roadVisibility()
   const base = { vertexColors: true, side: T.DoubleSide }
   const lit = (map, options) => new T.MeshBasicMaterial({ ...base, map, ...options })
-  const wash = map =>
+  const wash = (map, alphaTest = 0) =>
     lit(map, {
       transparent: true,
+      alphaTest,
       depthWrite: false,
       blending: T.AdditiveBlending,
       forceSinglePass: true
@@ -205,7 +206,8 @@ export function shipyard(group, sheets = harborMaps()) {
     signs: lit(sheets.signs),
     paper: lit(sheets.signs),
     shop: lit(sheets.shop),
-    flare: wash(sheets.flare),
+    // The lamp halo is circular inside its square panel.
+    flare: wash(sheets.flare, 0.002),
     reflection: wash(sheets.reflection)
   }
   const waves = []
