@@ -14,17 +14,25 @@ In an earlier build, ten scripted races with all five cars averaged 3m 17s. See 
 
 At 2.9 km look left for the tournament. [See the lance strike, the fall and the photo references](bellfort-joust.md). The horses and riders stay behind the fence.
 
+## The streets by the abbey
+
+[![The market square at 3,808 m, with a cart under an awning and painted timber façades on both sides](racing/field/bellfort-houses.webp)](racing/field/bellfort-houses.webp)
+
+As you leave the abbey, look for the shadows cast by the projecting upper floors. The workshops have space for carts and goods beside their doors. Spot the striped fabric above the stalls and the timber frames over the yard entrances. The cobbled street widens at a stone lozenge before the last cart.
+
+[Mirepoix’s market square](https://commons.wikimedia.org/wiki/File:Mirepoix_square_in_summer.JPG) guided the depth of the covered walkways. The [overhangs in York](https://commons.wikimedia.org/wiki/File:The_Shambles_Overhangs.jpg) and [Little Hall in Lavenham](https://commons.wikimedia.org/wiki/File:Little_Hall%2C_Lavenham.jpg) supplied comparisons for how far the upper storeys can project and how the timber divides the plaster. Bellfort is a fictional town in southern France.
+
 ## Where to pass
 
 - **Guild Row, 196–435 m.** Move right before the first fork. The lane dips four metres below the main route. Watch for merging traffic as the houses open up.
 - **Millrace, 1,820–2,070 m.** The right fork drops six metres. Watch the mill sails for the next bend. The ramp is on the right, with a broad dirt shoulder inside the turn. Keep left as the hay cart rolls across the right lane at 2,580 m.
 - **Belfry, 3,350–3,570 m.** Take the raised right fork before the last market turn. Follow the stained-glass arcade from 3,580 to 3,712 m. The second wagon moves on the left at 3,898 m. Hold the right half of the road to pass it cleanly.
 
-## Camera tests
+## Earlier camera tests
 
 [Watch the six-second first-pass chase capture](racing/bellfort.mp4). This silent review reel shows the four locations **before** the revisions pictured above. It uses the simulation, scripted steering and a chase camera without the HUD. Each cut contains 18 frames at 12 fps. The reviewer used it to identify broken chain silhouettes, sideways mill sails and dark tyre marks. [Read the photographic comparisons](visual-critique.md).
 
-The table compares the same chase run within a metre at each station. Counts come from Three.js on the software render path. The outer grid now uses four times the spacing in each direction, retaining the original sampling under the asphalt. Added buildings and foliage cost some extra draws. The counts exclude the HUD and post-processing and cannot predict live FPS.
+The table compares the same chase run within a metre at each station. Counts come from Three.js on the software render path. That build used four times the spacing in each direction on the outer grid, retaining the original sampling under the road. Added buildings and foliage cost some extra draws. The counts exclude the HUD and post-processing and cannot predict live FPS.
 
 | Location | Initial triangles | Revised triangles | Initial → revised draws |
 | --- | ---: | ---: | ---: |

@@ -33,7 +33,7 @@ The horses use the [englandrpg pony, coats and skeleton](https://github.com/ckta
 With Chromium installed, run these from the repository root. Each station is in metres. The [approach test](../test/joust-approach.test.js) drives four styles with three seeds apiece and projects both helmets, both shields and the falling rider into the chase camera.
 
 ```sh
-TRACK=vale HD=1 SPEED=40 OUT=/tmp/bellfort-drive node scripts/spire-tour.mjs 2925
+TRACK=vale HD=1 SPEED=40 OUT=/tmp/bellfort-drive node scripts/spire-tour.mjs 2917
 TRACK=vale HD=1 SPEED=40 TILT_DETAIL=1 OUT=/tmp/bellfort-rail node scripts/spire-tour.mjs 2916 2934
 node --test test/joust*.test.js
 ```
