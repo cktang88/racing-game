@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { FORK_X } from '../shared/track.js'
 import { texture, textureSteps } from './textures.js'
+import { forkSetting } from './road-setting.js'
 
 // At a junction the leading axle may have committed to its new lane
 // before the rear bumper has crossed the line. Only the painted wedge
@@ -121,9 +122,11 @@ function* roadPaint(track, arrow) {
 }
 
 export function* junctionSteps(track, strip) {
+  const paved = track.cuts.filter(cut => !forkSetting(track, cut))
+  if (!paved.length) return
   const arrows = yield* roadPaint(track, true),
     lines = yield* roadPaint(track, false)
-  for (const { start, end, side } of track.cuts) {
+  for (const { start, end, side } of paved) {
     // Split the worn centre dash into a pair of edge lines. The two
     // sides continue alongside the kerbs on independent lane splines.
     const draw = (s, direction, span) => {

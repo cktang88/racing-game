@@ -2,6 +2,8 @@ import { Color, Matrix4 } from 'three'
 import { fabrication, rectangle, disc } from './festival.js'
 import { nearbyInstances } from './instances.js'
 import { dividerRoom } from './ribbons.js'
+import { forkSetting } from './road-setting.js'
+import { dyes, block, waymarks } from './waymarks.js'
 
 // A laminated steel crash attenuator sits behind the tapered concrete toe.
 // Orient it along the bisector, leaving room on both sides for the rails.
@@ -19,7 +21,7 @@ export function saddle(track, cut) {
     .setPosition(nose.x, nose.y, nose.z)
 }
 
-export function attenuators(scene, track) {
+function crashCushions(scene, track, mounts) {
   const frame = fabrication(),
     lights = fabrication()
   const dark = 0x1b2532,
@@ -80,11 +82,99 @@ export function attenuators(scene, track) {
   box(0, 1.238, 0.492, 0.052, -0.08, 0.37, dark, steel)
   box(0, 1.286, 0.31, 0.057, -0.14, 0.25, steel, dark)
   lights.panel(cap(0.142, 1.365, 0.063, 0.03), -0.145, 0.216, bright, bright)
-  const mounts = track.cuts.map(cut => saddle(track, cut))
-  const update = [
+  return [
     nearbyInstances(frame.assemble(scene, 'Impact absorbers', false, mounts), mounts, 145),
     nearbyInstances(lights.assemble(scene, 'Divergence lamps', true, mounts), mounts, 216)
   ]
+}
+
+// Bed a single dressed milestone or split post on two transverse bearers.
+// They key into the end of the main verge even on a climbing side road.
+function forkPost(scene, setting, mounts) {
+  const m = fabrication()
+  const { field, paint, edge, wood, trim } = dyes[setting]
+  const stone = setting === 'roman'
+  for (const z of [0.06, -0.36]) block(m, 0, -0.144, 1.91, 0.218, z, 0.21, edge, edge)
+  block(m, 0, 0.048, 0.75, 0.19, 0.07, 0.74, wood, edge)
+  if (stone) {
+    block(m, 0, 0.179, 0.651, 0.08, 0.035, 0.63, edge, wood)
+    block(m, 0, 0.747, 0.57, 1.096, 0.01, 0.56, wood, edge)
+    block(m, 0, 1.289, 0.65, 0.094, 0.048, 0.64, trim, edge)
+    m.panel(
+      [
+        [-0.334, 1.322],
+        [0.334, 1.322],
+        [0, 1.514]
+      ],
+      0.054,
+      0.656,
+      wood,
+      edge
+    )
+    m.panel(disc(0, 1.398, 0.055, 10), 0.064, 0.025, field, edge)
+  } else {
+    m.panel(
+      [
+        [-0.23, 0.11],
+        [0.21, 0.11],
+        [0.24, 1.36],
+        [0.092, 1.456],
+        [-0.073, 1.49],
+        [-0.246, 1.414]
+      ],
+      0.009,
+      0.46,
+      wood,
+      edge
+    )
+    for (const y of [0.258, 1.24]) {
+      for (let i = 0; i < 3; i++)
+        block(m, 0, y + i * 0.041, 0.518, 0.039, 0.031, 0.505, i === 1 ? edge : trim, edge)
+    }
+    m.panel(
+      [
+        [-0.145, 1.436],
+        [-0.117, 1.306],
+        [-0.094, 1.46]
+      ],
+      0.013,
+      0,
+      edge
+    )
+  }
+  // A pair of opposing hand-painted barbs reads from either racing line.
+  block(m, 0, 0.782, 0.66, 0.734, 0.042, 0.108, trim, edge)
+  block(m, 0, 0.782, 0.6, 0.676, 0.045, 0, field)
+  for (const d of [-1, 1]) {
+    m.panel(
+      [
+        [0.025, 0.516],
+        [0.266, 0.782],
+        [0.025, 1.048],
+        [0.025, 0.892],
+        [0.114, 0.782],
+        [0.025, 0.672]
+      ].map(([x, y]) => [d * x, y]),
+      0.05,
+      0,
+      paint
+    )
+  }
+  return waymarks(m, scene, 'Fork marker', mounts, setting, 158)
+}
+
+export function attenuators(scene, track) {
+  const groups = new Map()
+  for (const cut of track.cuts) {
+    const setting = forkSetting(track, cut)
+    if (!groups.has(setting)) groups.set(setting, [])
+    groups.get(setting).push(saddle(track, cut))
+  }
+  const update = []
+  for (const [setting, mounts] of groups) {
+    if (setting) update.push(forkPost(scene, setting, mounts))
+    else update.push(...crashCushions(scene, track, mounts))
+  }
   return (camera, frustum, sunMap) => {
     for (const tick of update) tick(camera, frustum, sunMap)
   }

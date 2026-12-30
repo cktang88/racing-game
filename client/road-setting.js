@@ -14,3 +14,8 @@ export function districtSetting(id, name) {
 export function roadSetting(track, s, route = 0) {
   return districtSetting(track.id, district(track.id, track.local(s), route))
 }
+
+// The decision markings share one deck before the two roads separate.
+export function forkSetting(track, cut) {
+  return roadSetting(track, cut.start) || roadSetting(track, cut.start, cut.route)
+}

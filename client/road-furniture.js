@@ -1,4 +1,4 @@
-import { districtSetting } from './road-setting.js'
+import { districtSetting, forkSetting } from './road-setting.js'
 import { bankStone } from './old-roads.js'
 import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
@@ -178,7 +178,7 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
         if (!taper || !part) return mesh(mat, x(a), x(b), h1, h2, size, step, false, panel)
         medianBand(strip, section, mat, a, b, h1, h2, size, part, panel, profile.wall)
       }
-      if (taper && !setting) {
+      if (line && taper && !setting && !forkSetting(track, cut)) {
         const inset = route ? -0.34 : -0.57
         mesh(line, x(inset - 0.18), x(inset - 0.065), 0.023, 0.023, 5.66, 0.89)
       }
