@@ -89,6 +89,64 @@ test('a busy renderer reports the sent tick across input updates and clears it o
   assert.equal(world.renderTick, 0)
 })
 
+test('a late live draw immediately hands off only the newest requested pose and driver', () => {
+  const { world, sent, reply } = session()
+  const me = { id: 'me', s: 1255, v: 40 }
+  const rival = { id: 'guest', s: 130, v: 40 }
+  const race = { track: 'lido', cars: [me, rival] }
+  function draw(tick, focus) {
+    race.gridTicks = tick
+    race.time = tick / 60
+    return world.render(1 / 120, race, focus, false, 1 / 60)
+  }
+  draw(60, me)
+  reply(sent[0])
+  assert.equal(draw(61, me), true)
+  draw(62, me)
+  draw(63, rival)
+  assert.equal(sent.length, 2)
+  assert.equal(world.renderTick, 61)
+  reply(sent[1])
+  assert.equal(sent.length, 3)
+  assert.equal(world.renderTick, 63)
+  const latest = sent[2]
+  assert.equal(latest.first, false)
+  assert.equal(latest.args[0], 2 / 120)
+  assert.equal(latest.args[4], 2 / 60)
+  assert.equal(latest.args[2], latest.args[1].cars[1])
+  assert.equal(latest.ages, null)
+  assert.equal(latest.scoop, undefined)
+  assert.equal(draw(64, me), true)
+  reply(latest)
+  assert.ok(Math.abs(sent[3].scoop - sent[0].scoop - 4 / 60) < 1e-9)
+  assert.equal(sent[3].args[0], 1 / 120)
+  reply(sent[3])
+  assert.equal(sent.length, 4)
+  assert.equal(world.drawComplete(), true)
+})
+
+test('a late reply cannot submit a half-updated race, a superseded pose or a replay', () => {
+  for (const change of ['timer', 'tick', 'resize', 'rewind', 'pause', 'replay', 'exit', 'lost']) {
+    const { world, sent, reply, resize, answer } = session()
+    const me = { id: 'me', s: 2912, v: 40 }
+    const race = { track: 'vale', time: 1, gridTicks: 60, cars: [me], replay: change === 'replay' }
+    const draw = () => world.render(1 / 60, race, me)
+    draw()
+    reply(sent[0])
+    draw()
+    draw()
+    if (change === 'timer') race.time += 1 / 60
+    if (change === 'tick') race.gridTicks++
+    if (change === 'resize') resize({ width: 640, height: 360 })
+    if (change === 'rewind') world.rewind()
+    if (change === 'pause') world.render(0, race, me)
+    if (change === 'exit') world.render(1 / 60)
+    if (change === 'lost') answer({ op: 'lost' })
+    reply(sent[1])
+    assert.equal(sent.filter(p => p.op === 'frame').length, 2, change)
+  }
+})
+
 test('only the local driver transfers visual cues and both flight clocks across the render boundary', () => {
   const { world, sent, reply } = session()
   const race = {

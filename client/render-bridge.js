@@ -14,6 +14,7 @@ export function renderBridge(
 ) {
   let sequence = 0,
     busy = false,
+    pending,
     renderTick = 0,
     presented = false,
     fresh = false,
@@ -32,6 +33,7 @@ export function renderBridge(
   function wake() {
     rest = 0
     changed = true
+    pending = null
   }
   function invalidate() {
     wake()
@@ -45,10 +47,31 @@ export function renderBridge(
   function stop(reason) {
     if (stopped) return
     stopped = true
+    pending = null
     worker.terminate()
     for (const send of photos.values()) send(null)
     photos.clear()
     fail(reason)
+  }
+  function submit(race, me, editing, first) {
+    const ages = race && me ? encounters(trackFor(race.track), me, sceneTime(race, 0, 0)) : null
+    worker.postMessage({
+      op: 'frame',
+      sequence,
+      mode,
+      args: [elapsed, race, me, editing, interval],
+      showNames: display.showNames,
+      first,
+      ages,
+      // Structured clone keeps typed array elements but drops named properties.
+      faro: ages?.faro,
+      scoop: ages?.scoop
+    })
+    // Only poses handed to the renderer release more simulation ticks.
+    renderTick = race?.gridTicks ?? 0
+    elapsed = interval = 0
+    busy = true
+    changed = false
   }
   worker.onerror = () => stop('game')
   worker.onmessageerror = () => stop('game')
@@ -70,6 +93,21 @@ export function renderBridge(
     if (data.drawn === true) fresh = presented = true
     stale = data.stale
     if (data.status) status = data.status
+    // Don't spend an extra refresh idle when a draw narrowly misses vsync.
+    // A solo timer or incoming snapshot can advance the race between paints.
+    // In that case wait for the page to finish preparing the new pose.
+    if (pending) {
+      const { race, me, time, tick } = pending
+      pending = null
+      if (data.drawn && race.time === time && race.gridTicks === tick) {
+        try {
+          submit(race, me, false, false)
+        } catch (error) {
+          console.error('Unable to submit a frame', error)
+          stop('game')
+        }
+      }
+    }
   }
   display.onResize(size => {
     // The old reply must not clear the redraw request. Paused replays
@@ -133,27 +171,13 @@ export function renderBridge(
       // Keep checking for late texture or reflection changes at 4 Hz
       // while a finished still is on screen. Input wakes the next frame.
       if (rest > 0) rest = Math.max(0, rest - dt)
-      if (!busy && !stopped && !rest) {
-        const ages = race && me ? encounters(trackFor(race.track), me, sceneTime(race, 0, 0)) : null
-        const args = [elapsed, race, me, editing, interval]
-        worker.postMessage({
-          op: 'frame',
-          sequence,
-          mode,
-          args,
-          showNames: display.showNames,
-          first: !presented || grid,
-          ages,
-          // Structured clone keeps typed array elements but drops named properties.
-          faro: ages?.faro,
-          scoop: ages?.scoop
-        })
-        // Count the pose actually handed to the renderer, never the
-        // newer inputs arriving during a slow draw.
-        renderTick = race?.gridTicks ?? 0
-        elapsed = interval = 0
-        busy = true
-        changed = false
+      if (!stopped && !rest) {
+        if (!busy) submit(race, me, editing, !presented || grid)
+        // Keep only the latest live request, without cloning the race on
+        // every paint. Grid warmup, replay and paused draws remain explicit.
+        else if (presented && race?.gridTicks != null && !race.replay && dt > 0)
+          pending = { race, me, time: race.time, tick: race.gridTicks }
+        else pending = null
       }
       if (grid || !presented) return false
       if (fresh) {
