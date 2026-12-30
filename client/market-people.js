@@ -57,12 +57,12 @@ export function marketPlaces(b, stalls) {
 
 // Pale cobbles and the counter cloth return warm light through the
 // open side of each booth, especially under chins and sleeves.
-function reflectedLight(geometry) {
+function reflectedLight(geometry, gain) {
   const { position, color, normal } = geometry.attributes
   for (let i = 0; i < position.count; i++) {
     const rise = Math.min(1, position.getY(i))
     const outward = Math.max(0, normal.getZ(i) * 0.84 - normal.getY(i) * 0.54)
-    const light = (0.48 + 0.72 * outward) * rise
+    const light = (0.48 + 0.72 * outward) * rise * gain
     color.setXYZ(
       i,
       color.getX(i) * (1 + light),
@@ -83,10 +83,15 @@ export function marketPeople(group, stalls, software) {
     if (court) yield* court(cast, material)
     const transform = new Matrix4()
     const scale = new Vector3(1, 1, 1)
-    for (const [index, troupe] of traders.entries()) {
-      const sites = stalls.filter(site => site.role === index)
-      if (!sites.length) continue
-      const seats = troupe.map(([slot, pose, x, z, turn, gaze, raisedSide]) => ({
+    const groups = new Map()
+    for (const site of stalls) {
+      const troupe = site.workers || traders[site.role]
+      if (!groups.has(troupe)) groups.set(troupe, [])
+      groups.get(troupe).push(site)
+    }
+    for (const [troupe, sites] of groups) {
+      const index = parties.length
+      const seats = troupe.map(([slot, pose, x, z, turn, gaze, raisedSide, floor = 0]) => ({
         slot,
         pose,
         x,
@@ -94,11 +99,13 @@ export function marketPeople(group, stalls, software) {
         turn,
         gaze,
         raisedSide,
-        floor: 0
+        floor
       }))
-      const people = yield* bystanderSteps(seats, 'vale', material, cast, 12208 + index * 252)
+      const barrow = sites[0].workers
+      const seed = barrow ? sites[0].station * 23 : 12208 + index * 252
+      const people = yield* bystanderSteps(seats, 'vale', material, cast, seed)
       if (group.userData.retired) return
-      reflectedLight(people.geometry)
+      reflectedLight(people.geometry, barrow ? 0.48 : 1)
       people.name = 'Bellfort · market ' + index
       for (const site of sites) {
         scale.x = site.side

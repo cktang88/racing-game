@@ -53,3 +53,23 @@ export function* gardens(b, track, houses, shade) {
     yield
   }
 }
+
+// A pair of narrow scuffs leads back to the two iron tyres. Fade the
+// outer end where the load crosses the older paving. Every strip follows
+// the sampled triangles, including the downhill turn beyond the abbey.
+export function wheelWear(b, ground, x, z) {
+  const rows = []
+  for (let i = 0; i <= 14; i++) {
+    const t = i / 14
+    const wander = 0.046 * Math.sin(13 * t) * t - 0.37 * t * t
+    const light = (1 - t * t) * (0.126 + 0.044 * Math.sin(2.16 * i + z))
+    rows.push(
+      [-1, 0, 1].map(j => [
+        ...ground(x - 3.55 * t, z + wander + j * (0.096 + 0.044 * t), 0.007),
+        j ? 0.994 : 0.994 - light,
+        0.25
+      ])
+    )
+  }
+  b.sheet(rows, 0xffffff, 'shade')
+}

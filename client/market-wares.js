@@ -56,20 +56,32 @@ function turn(b, f, x, y, z, r, h, ware, paint, n, cut = 0) {
 
 // Squat willow baskets, fruit above the rim and a few leaves mixed in,
 // as in Moillon's At the Market Stall and the Vaucluse produce markets.
-function produce(b, f, x, z, r, rng, small, gold) {
+function produce(b, f, x, z, r, rng, small, gold, cart = false) {
   const h = r * 0.81
   turn(b, f, x, table, z, r, h, basket, 0xd0934c, small ? 7 : 10)
   const fruit = gold ? [0xc49335, 0xfcb654, 0x9eaa4a] : [0xa82b1b, 0xbc4b23, 0xdd7829]
-  const count = small ? 5 : 6
+  const count = small ? 5 : cart ? 7 : 6
+  const top = !small && cart ? 3 : 2
   const y = table + h * 0.81
-  for (let i = 0; i < count + 2; i++) {
-    const a = i < count ? (tau * i) / count : Math.PI * i + 0.32
+  for (let i = 0; i < count + top; i++) {
+    const a = i < count ? (tau * i) / count : (tau * i) / top + 0.32
     const d = (i < count ? 0.62 : 0.3) * r
-    const radius = r * (0.28 + rng() * 0.059)
+    const radius = r * ((cart ? 0.241 : 0.28) + rng() * 0.059)
     const level = y + (i < count ? 0 : r * 0.38)
     const u = x + d * cos(a),
       v = z + d * sin(a)
-    turn(b, f, u, level, v, radius, radius * 1.74, apple, fruit[i % 3], small ? 4 : 5)
+    turn(
+      b,
+      f,
+      u,
+      level,
+      v,
+      radius,
+      radius * 1.74,
+      apple,
+      fruit[i % 3],
+      cart ? (small ? 5 : 7) : small ? 4 : 5
+    )
     if (i % 3 === 0) {
       const leaf = level + radius * 1.55
       b.face(
@@ -90,8 +102,9 @@ function produce(b, f, x, z, r, rng, small, gold) {
   }
   if (small || gold) return
   const handle = []
-  for (let i = 0; i <= 8; i++) {
-    const a = (Math.PI * i) / 8
+  const segments = cart ? 14 : 8
+  for (let i = 0; i <= segments; i++) {
+    const a = (Math.PI * i) / segments
     handle.push(
       [-0.014, 0.014].map(t => [
         ...f(x + (r + t) * cos(a), table + h + (1.45 * r + t) * sin(a), z + 0.06 * cos(a)),
@@ -199,5 +212,20 @@ export function marketWares(b, site, small) {
     produce(b, f, 0.738, 0.35, 0.292, rng, small, false)
     produce(b, f, -0.713, 0.36, 0.238, rng, small, true)
     if (site.role === 7) cloth(b, f, -0.086, 0.913, 0.302, 0.294, 0.026, 0xd69a48, -0.07)
+  }
+}
+
+// The open barrows leave the projecting shafts and the axle clear.
+export function barrowLoad(b, f, small, orchard) {
+  const rng = randomSource(orchard ? 76283 : 2715)
+  produce(b, f, -0.68, -0.025, 0.283, rng, small, !orchard, true)
+  if (orchard) {
+    produce(b, f, 0.58, 0.01, 0.314, rng, small, true, true)
+    turn(b, f, -0.1, table, 0.11, 0.181, 0.41, jug, 0x8e5131, 7)
+  } else {
+    cloth(b, f, 0.057, 0.91, -0.23, 0.36, 0.018, 0xb97748, 0.039)
+    for (let j = 0; j < 3; j++)
+      cloth(b, f, 0.037 * j, table + 0.081 * j, 0.149, 0.333, 0.086, linen[4 - j], 0.085 * j)
+    turn(b, f, 0.758, table, 0.065, 0.218, 0.58, jug, 0x508073, 8)
   }
 }
