@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stitchHand } from './roman-hand.js'
 import { tailor, iron, shadow, bronze, gold, red, leather, ivory, purple, complexions } from './tailor.js'
 
 const { sin, cos, PI, abs } = Math
@@ -170,13 +171,16 @@ export function legionary(small = false) {
 }
 
 const forearm = [
-  [-0.1, 0.027, 0.031, 0.74],
+  [-0.14, 0, 0, 0.69],
+  [-0.08, 0.038, 0.039, 0.78],
   [0.02, 0.049, 0.048, 0.86],
   [0.2, 0.054, 0.051, 1],
   [0.5, 0.044, 0.042, 1.04],
   [0.82, 0.03, 0.034, 1],
-  [0.93, 0.028, 0.035, 0.88],
-  [1.06, 0.031, 0.034, 0.9]
+  [0.95, 0.026, 0.03, 0.88],
+  [1.015, 0.023, 0.026, 0.94],
+  [1.075, 0.011, 0.014, 0.93],
+  [1.1, 0, 0, 0.9]
 ]
 const muscle = [
   [0.13, 0.065, 0.061, 0.33],
@@ -184,73 +188,29 @@ const muscle = [
   [0.64, 0.061, 0.056, 1.02],
   [0.87, 0.05, 0.048, 0.94],
   [1.03, 0.046, 0.047, 0.82],
-  [1.11, 0.023, 0.024, 0.79]
+  [1.09, 0.032, 0.033, 0.81],
+  [1.13, 0, 0, 0.79]
 ]
 
 // Skin is white at rest. Instance colour comes from the Meridian actor.
 // Keep elbow and wrist contacts when the fingers fall below one pixel.
-const shortMuscle = [muscle[0], muscle[2], muscle[4], muscle[5]]
-const shortForearm = [forearm[0], forearm[2], forearm[4], forearm[6]]
+const shortMuscle = [muscle[0], muscle[2], muscle[4], muscle[6]]
+const shortForearm = [forearm[0], forearm[2], forearm[3], forearm[6], forearm[9]]
 
 export function pilumGrip(small = false) {
-  const { limb, ball, finish } = tailor()
+  const cut = tailor()
   const elbow = [-0.317, 1.134, 0.055]
-  if (small) {
-    limb([-0.233, 1.397, 0], elbow, shortMuscle, 5)
-    limb(elbow, [-0.355, 1.284, 0.211], shortForearm, 5)
-    limb(
-      [-0.351, 1.276, 0.219],
-      [-0.35, 1.366, 0.222],
-      [
-        [-0.15, 0.023, 0.018, 0.61],
-        [0.14, 0.041, 0.037, 0.89],
-        [0.8, 0.04, 0.04, 1.04],
-        [1.12, 0.002, 0.002, 0.8]
-      ],
-      5
-    )
-    return finish()
-  }
-  limb([-0.233, 1.397, 0], elbow, muscle)
-  limb(elbow, [-0.355, 1.284, 0.211], forearm)
-  ball(-0.365, 1.32, 0.211, 0.037, 0.056, 0.034, 0xffffff)
-  for (let j = 0; j < 4; j++) {
-    const y = 1.29 + 0.021 * j
-    const x = -0.38 - 0.004 * sin(j)
-    limb(
-      [x, y, 0.218],
-      [-0.317, y + 0.009, 0.251],
-      [
-        [0, 0.011, 0.011, 0.69],
-        [0.43, 0.012, 0.013, 1.1],
-        [0.78, 0.011, 0.011, 0.96],
-        [1, 0.007, 0.007, 0.74]
-      ],
-      5
-    )
-    limb(
-      [-0.327, y + 0.008, 0.25],
-      [-0.319, y + 0.004, 0.221],
-      [
-        [0, 0.011, 0.011, 1],
-        [0.67, 0.01, 0.009, 0.87],
-        [1, 0.002, 0.002, 0.62]
-      ],
-      5
-    )
-  }
-  limb(
-    [-0.346, 1.314, 0.19],
-    [-0.332, 1.355, 0.259],
-    [
-      [0, 0.021, 0.018, 0.68],
-      [0.5, 0.019, 0.018, 1],
-      [0.8, 0.014, 0.013, 0.98],
-      [1, 0.003, 0.005, 0.73]
-    ],
-    6
-  )
-  return finish()
+  const wrist = [-0.365, 1.326, 0.161]
+  cut.limb([-0.233, 1.397, 0], elbow, small ? shortMuscle : muscle, small ? 5 : 8)
+  cut.limb(elbow, wrist, small ? shortForearm : forearm, small ? 5 : 8)
+  // The shaft passes between the heel of the hand and the first row
+  // of knuckles. Its axis stays vertical through the metacarpals.
+  stitchHand(cut, 'closed', small, (x, y, z) => [
+    wrist[0] + 1.16 * z,
+    wrist[1] + 1.12 * x,
+    wrist[2] + 1.05 * y
+  ])
+  return cut.finish()
 }
 
 export function upperArm(small = false) {
@@ -261,77 +221,24 @@ export function upperArm(small = false) {
 
 export const elbowJoint = [0.133, 0.555, -0.107]
 export function shieldGrip(small = false) {
-  const { limb, ball, finish } = tailor()
+  const cut = tailor()
   const wrist = [-0.091, 0.553, -0.044]
-  if (small) {
-    limb(elbowJoint, wrist, shortForearm, 5)
-    ball(...elbowJoint, 0.051, 0.049, 0.05, 0xffffff, 5)
-    limb(
-      wrist,
-      [-0.152, 0.527, 0.004],
-      [
-        [-0.09, 0.03, 0.027, 0.82],
-        [0.77, 0.043, 0.032, 1],
-        [1.34, 0.032, 0.017, 0.73]
-      ],
-      5
-    )
-    limb(
-      [-0.142, 0.534, 0.009],
-      [-0.151, 0.451, -0.001],
-      [
-        [0, 0.042, 0.018, 1.03],
-        [0.51, 0.042, 0.016, 0.87],
-        [1, 0.026, 0.006, 0.7]
-      ],
-      5
-    )
-    return finish()
-  }
-  limb(elbowJoint, wrist, forearm)
-  ball(...elbowJoint, 0.051, 0.049, 0.05, 0xffffff)
-  // The wrist is pronated. The ball of the hand presses against the
-  // binding, with four unequal fingers curled over the painted face.
-  ball(-0.132, 0.536, -0.015, 0.061, 0.028, 0.049, 0xffffff)
-  limb(
-    [-0.119, 0.538, -0.04],
-    [-0.197, 0.502, -0.071],
-    [
-      [0, 0.024, 0.017, 0.72],
-      [0.55, 0.014, 0.015, 0.93],
-      [0.88, 0.012, 0.012, 0.79],
-      [1, 0.003, 0.003, 0.63]
-    ],
-    6
-  )
-  for (let i = 0; i < 4; i++) {
-    const x = -0.175 + 0.021 * i
-    const knuckle = [x, 0.519, 0.029 - 0.96 * x * x]
-    const tip = x - 0.024 + 0.006 * i
-    limb(
-      [x + 0.03, 0.545, -0.017],
-      knuckle,
-      [
-        [0, 0.013, 0.012, 0.86],
-        [0.61, 0.012, 0.014, 1.1],
-        [1.12, 0.011, 0.009, 0.97]
-      ],
-      5
-    )
-    limb(
-      knuckle,
-      [tip, 0.443 + 0.006 * (i - 1) ** 2, 0.019 - 0.96 * tip * tip],
-      [
-        [-0.12, 0.011, 0.009, 0.94],
-        [0.35, 0.01, 0.012, 1.03],
-        [0.69, 0.0095, 0.01, 0.92],
-        [0.88, 0.009, 0.009, 1.05],
-        [1, 0.002, 0.003, 0.64]
-      ],
-      6
-    )
-  }
-  return finish()
+  cut.limb(elbowJoint, wrist, small ? shortForearm : forearm, small ? 5 : 8)
+  cut.ball(...elbowJoint, 0.051, 0.049, 0.05, 0xffffff, small ? 5 : 8)
+  // Pronate the relaxed left palm and wrap it over the binding. The
+  // knuckles turn down the face while the thumb stays on the inside.
+  stitchHand(cut, 'relaxed', small, (x, y, z) => {
+    const reach = Math.min(1, y / 0.095)
+    const bend = T.MathUtils.smoothstep(y, 0.06, 0.105)
+    const thumb = T.MathUtils.smoothstep(x, 0.025, 0.039) * T.MathUtils.smoothstep(-z, 0.012, 0.035)
+    const u = -0.091 + 0.019 * thumb - 0.048 * reach - 0.98 * x - 0.12 * Math.max(y - 0.092, 0)
+    return [
+      u,
+      0.551 - 0.015 * thumb + z * (1 - 0.84 * bend) - 0.97 * Math.max(y - 0.084, 0),
+      -0.036 + 0.079 * reach - 0.048 * thumb + 0.76 * bend * z - 0.96 * u * u
+    ]
+  })
+  return cut.finish()
 }
 
 export function scutum(small = false) {
