@@ -7,6 +7,8 @@ import { ribbons, roadSections } from '../client/ribbons.js'
 import { wearAtlas, roadWear, shareSurfaceScan } from '../client/wear.js'
 import { filterShadow } from '../client/tent-shadow.js'
 import { surfaceNodes } from '../client/surface-nodes.js'
+import { bakeDeckSteps } from '../client/deck-shade.js'
+import { finishBuild } from '../client/build-steps.js'
 
 for (const track of Object.values(TRACKS)) {
   test(track.name + ' keeps all branch tyre paths inside their atlas spans', async () => {
@@ -65,6 +67,40 @@ for (const track of Object.values(TRACKS)) {
     assert.ok(file.length < 550000)
   })
 }
+
+test('Road shade follows real deck heights and both banks, without a second draw or material', () => {
+  const group = new T.Group()
+  const mat = roadWear(new T.MeshLambertMaterial(), TRACKS.spire, { load: () => new T.Texture() })
+  const original = mat.customProgramCacheKey()
+  for (const offset of [0, 4]) {
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute([1, offset, 1, 2, offset, 2, 3, offset, 3], 3))
+    g.setAttribute('wearUV', new T.Float32BufferAttribute([0, 0.5, 0.5, 0.75, 1, 1], 2))
+    group.add(new T.Mesh(g, mat))
+  }
+  group.add(new T.Mesh())
+  const ink = finishBuild(bakeDeckSteps(group, new T.Color(0x292329), 0.61, (x, y, z, v) => {
+    assert.equal(x, z)
+    return y > 4 ? 0 : v
+  }))
+  assert.equal(group.children.length, 3)
+  const [low, high, unrelated] = group.children
+  assert.deepEqual([...low.geometry.attributes.roadShade.array], [128, 191, 255])
+  assert.deepEqual([...high.geometry.attributes.roadShade.array], [0, 0, 0])
+  assert.equal(low.geometry.attributes.roadShade.normalized, true)
+  assert.equal(unrelated.geometry.attributes.roadShade, undefined)
+  assert.notEqual(mat.customProgramCacheKey(), original)
+  filterShadow(mat)
+  const shader = { ...T.ShaderLib.lambert, uniforms: {} }
+  mat.onBeforeCompile(shader)
+  assert.equal(shader.vertexShader.match(/attribute float roadShade/g).length, 1)
+  assert.match(shader.fragmentShader, /texture2D\(wearMap/)
+  assert.match(shader.fragmentShader, /mix\(outgoingLight, roadInk/)
+  const key = mat.customProgramCacheKey()
+  ink.w = 0.24
+  assert.equal(shader.uniforms.roadInk.value.w, 0.24)
+  assert.equal(mat.customProgramCacheKey(), key)
+})
 
 test('Tread colour, roughness and sun filtering compile together on the fallback and standard materials', () => {
   for (const key of ['lambert', 'standard']) {

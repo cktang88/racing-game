@@ -123,6 +123,7 @@ export function createStage(
     group = new T.Group()
     group.visible = false
     group.compactSky = compactSky
+    group.bakeDeckShade = webgl
     group.name = track.name
     group.courseStream = courseStream(group, track.id)
     delayUntil = 0

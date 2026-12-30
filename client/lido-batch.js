@@ -3,6 +3,7 @@ import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { fixedTile, indexCellSteps } from './road-culling.js'
 import { sunlight, shadeDeckSteps } from './lido-light.js'
+import { bakeDeckSteps } from './deck-shade.js'
 
 // Shared distance bands keep small details in the same draw even
 // when they come from different generators.
@@ -326,6 +327,7 @@ export function batches(group, materials, sun, metric = false) {
   }
 
   function* finishSteps(track, project) {
+    let roadInk
     {
       const light = sunlight(sun, track.id)
       const casters = new Set([
@@ -359,7 +361,14 @@ export function batches(group, materials, sun, metric = false) {
         if (receivers.has(tile.kind)) yield* tile.tint(light, tile.kind === 'leaf' ? foliage : masonry)
       }
       yield
-      yield* shadeDeckSteps(b.sheet, track, light.cover)
+      if (group.bakeDeckShade) {
+        roadInk = yield* bakeDeckSteps(group, materials.shade.color, 0.61, (x, y, z) => {
+          // Match the alpha ramp at the lower right of the canopy atlas.
+          // The outer penumbra is softer than the core beyond 60% cover.
+          const f = light.cover(x, y, z)
+          return (80 * f + 93 * max(0, f - 0.6)) / 255
+        })
+      } else yield* shadeDeckSteps(b.sheet, track, light.cover)
     }
     let count = 0
     for (const value of tiles.values()) {
@@ -421,6 +430,7 @@ export function batches(group, materials, sun, metric = false) {
     return function update(time, dt, camera, scale = 1, sunMap = false, live = false, me, ages) {
       for (const pose of moving) pose(time, camera, live, ages)
       materials.shade.opacity = sunMap ? 0.24 : 0.61
+      if (roadInk) roadInk.w = materials.shade.opacity
       if (!camera) return
       if (materials.surf) {
         materials.surf.map.offset.x = 0.048 * time
