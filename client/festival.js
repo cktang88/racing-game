@@ -836,6 +836,36 @@ const openBends = {
   vale: [[235, 265], [340, 650], [3190, 3295], [3420, 3470], [3480, 3535], [3690, 3740]]
 }
 
+// On a long outside bank, leave views between the wooden tablets.
+// Keep both ends of each run and every local peak in curvature. Never
+// skip two in a row, even on a long downhill sweep into a blind bend.
+function* spacedTurns(track, side, boards) {
+  for (let first = 0; first < boards.length; ) {
+    const { setting } = boards[first]
+    let last = first
+    while (
+      setting &&
+      boards[last + 1]?.setting === setting &&
+      boards[last + 1].station - boards[last].station < 10
+    ) last++
+    let kept = first
+    for (let i = first; i <= last; i++) {
+      const { station } = boards[i]
+      if (last - first >= 4 && i < last && i === kept + 1) {
+        const k = side * track.bend(station)
+        const apex =
+          k > side * track.bend(boards[i - 1].station) && k >= side * track.bend(boards[i + 1].station)
+        // One cue ahead of the discharge and two in the steam beyond it.
+        const steam = track.id === 'caldera' && station > 2048 && station < 2070
+        if (!apex && !steam) continue
+      }
+      kept = i
+      yield boards[i]
+    }
+    first = last + 1
+  }
+}
+
 export function* chevronSteps(scene, track, mark) {
   const { arrow } = raceColours(track.id)
   const zones = brakingZones(track)
@@ -845,6 +875,7 @@ export function* chevronSteps(scene, track, mark) {
   for (const side of [-1, 1]) {
     const positions = []
     const carved = new Map()
+    const boards = []
     let previous = -Infinity
     let samples = 0
     for (let s = 19; s < track.length - 36; s += 1.5) {
@@ -884,10 +915,12 @@ export function* chevronSteps(scene, track, mark) {
       )
         continue
       previous = station
+      boards.push({ station, setting: roadSetting(track, station) })
+    }
+    for (const { station, setting } of spacedTurns(track, side, boards)) {
       const p = track.sample(station, -side * 10.31)
       const m = new T.Matrix4().makeRotationY(-p.heading + side * 0.87)
       m.setPosition(p.x, p.y + 1.64, p.z)
-      const setting = roadSetting(track, station)
       if (setting) {
         if (!carved.has(setting)) carved.set(setting, [])
         carved.get(setting).push(m)

@@ -29,22 +29,27 @@ const bends = {
   ]
 }
 
+function survey(track) {
+  const boards = []
+  let station, turn
+  chevrons(new T.Group(), {
+    ...track,
+    sample(s, x, route) {
+      if (Math.abs(x) > 10) {
+        station = s
+        turn = -Math.sign(x)
+      }
+      return track.sample(s, x, route)
+    }
+  }, (m, w, h, y, z) => boards.push({ station, turn, matrix: m, inverse: m.clone().invert(), w, h, y, z }))
+  return boards.sort((a, b) => a.station - b.station)
+}
+
 for (const [id, sites] of Object.entries(people)) {
   test(id + ' keeps market guests visible between the entry and apex boards', () => {
     const track = TRACKS[id]
-    const boards = []
-    let station, turn
-    chevrons(new T.Group(), {
-      ...track,
-      sample(s, x, route) {
-        if (Math.abs(x) > 10) {
-          station = s
-          turn = -Math.sign(x)
-        }
-        return track.sample(s, x, route)
-      }
-    }, (m, w, h, y, z) => boards.push({ station, turn, inverse: m.clone().invert(), w, h, y, z }))
-    const stations = boards.map(b => b.station).sort((a, b) => a - b)
+    const boards = survey(track)
+    const stations = boards.map(b => b.station)
     for (const [start, end, ...apexes] of bends[id]) {
       const row = stations.filter(s => s >= start && s <= end)
       assert.ok(row.length >= 2 && row[0] <= start + 12 && row.at(-1) >= end - 15, 'entry and exit at ' + start)
@@ -87,6 +92,61 @@ for (const [id, sites] of Object.entries(people)) {
         }
       }
       assert.ok(visible > 0, 'guest out of shot at ' + s)
+    }
+  })
+}
+
+// Entry, exit and apex stations for runs that had five or more tablets
+// less than ten metres apart. Include both peaks of the double bends.
+const sweeps = {
+  lido: [
+    [319, 360, 353], [460, 514, 487], [1656, 1695, 1681], [1880, 1922, 1901.5],
+    [1951, 2006, 1988], [2620, 2657, 2640]
+  ],
+  caldera: [
+    [290, 349, 329], [572, 622, 611], [685, 790, 705, 770], [842, 891, 864.5],
+    [1123, 1177, 1144], [1295, 1354, 1320], [1393, 1484, 1466], [2010, 2118, 2027.5, 2108],
+    [2299, 2338, 2322], [2386, 2423, 2407], [2616, 2711, 2636, 2672]
+  ],
+  spire: [
+    [1562, 1602, 1582], [2750, 2790, 2773.5], [2891, 2923, 2914.5], [3127, 3176, 3152],
+    [3485, 3539, 3505.5], [3844, 3884, 3860.5], [3931, 3961, 3950.5]
+  ],
+  delta: [[3243, 3283, 3267.5], [5280, 5319, 5309]],
+  vale: [[720, 759, 740], [1557, 1606, 1581], [1652, 1689, 1674.5], [3088, 3127, 3117]]
+}
+
+for (const [id, runs] of Object.entries(sweeps)) {
+  test(id + ' opens long turns without losing the approach, apex or exit', () => {
+    const track = TRACKS[id]
+    const boards = survey(track)
+    for (const [start, end, ...apexes] of runs) {
+      const row = boards.filter(b => b.station >= start - 0.1 && b.station <= end + 0.1)
+      assert.ok(row.length >= 2 && row[0].station <= start + 1 && row.at(-1).station >= end - 1, start)
+      for (const apex of apexes) {
+        const turn = Math.sign(track.bend(apex))
+        assert.ok(row.some(b => b.turn === turn && Math.abs(apex - b.station) < 5), 'apex at ' + apex)
+      }
+      let dense = 1
+      for (let i = 1; i < row.length; i++) {
+        const gap = row[i].station - row[i - 1].station
+        assert.ok(gap < 20, 'blind gap at ' + row[i].station)
+        dense = gap < 10 ? dense + 1 : 1
+        assert.ok(dense < 5, 'crowded at ' + row[i].station)
+      }
+      for (const aspect of [16 / 9, 390 / 844]) {
+        const camera = new T.PerspectiveCamera(55, aspect, 0.12, 720)
+        const rig = chaseCamera(camera, new T.Vector3())
+        for (const x of [-4, 0, 4]) {
+          rig.reset()
+          rig.aim(track, { s: start - 32, x, v: 40, steer: 0 }, 1 / 60, 6, 360, false, 'chase')
+          const inView = row.some(b => {
+            const point = new T.Vector3().setFromMatrixPosition(b.matrix).project(camera)
+            return Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1
+          })
+          assert.ok(inView, 'approach at ' + start)
+        }
+      }
     }
   })
 }
