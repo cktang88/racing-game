@@ -10,6 +10,7 @@ import { galea, crista } from '../client/galea.js'
 import { legionary, leg, pilumGrip, upperArm, shieldGrip, scutum } from '../client/roman-costume.js'
 
 const track = TRACKS.delta
+const columnBends = [872, 2774, 3267, 5810]
 
 // Both cuts live on the adaptive renderer. A formation uses just one
 // active set of body meshes, even at a distance threshold.
@@ -109,12 +110,12 @@ test('temple spectators stand at varied depths and react independently on replay
 test('the nearest spears, shield bindings and hands stay outside the shoulder during a pass', () => {
   const group = new T.Group(),
     draw = procession(group, track, false)
-  const cast = ['legionaries', 'scuta', 'raised hands', 'gathered hands']
+  const cast = ['legionaries', 'scuta', 'raised hands', 'gathered hands', 'column legs', 'vexilla']
     .flatMap(name => batches(group, name))
     .map(mesh => [mesh, new T.Mesh(mesh.geometry, mesh.material)])
   const pose = new T.Matrix4(),
     v = new T.Vector3()
-  for (const station of [110, 1740, 4110, 6040]) {
+  for (const station of [110, 1740, 4110, 6040, ...columnBends]) {
     for (let d = -69; d <= 29; d += 3) {
       const s = station + d
       draw(s / 40, { s }, 1, false)
@@ -473,4 +474,65 @@ test('the phone skips unseen ranks and uploads stationary pairs only when the vi
   camera.lookAt(look(120))
   draw(3, { s: 76 }, 0.7, false, camera)
   assert.deepEqual(placements(), saved)
+})
+
+test('the chase sees the inside column through each bend on the compact renderer', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, true)
+  const camera = new T.PerspectiveCamera(55, 640 / 360, 0.12, 720)
+  const rig = chaseCamera(camera, new T.Vector3())
+  const me = createRace([{ id: 'me', model: 'pack', power: 'pack' }], 'delta', 'tour', 0, false).cars[0]
+  const matrix = new T.Matrix4()
+  const point = new T.Vector3()
+  for (const center of columnBends) {
+    const side = Math.sign(track.sample(center).curvature)
+    for (const distance of [44, 24, 12, 6]) {
+      const s = center - distance
+      Object.assign(me, { s, v: 40, x: 0 })
+      rig.reset()
+      rig.aim(track, me, DT, s / me.v, 1000, false, 'chase')
+      draw(3 + s / me.v, me, 0.7, false, camera)
+      const helmets = active(group, 'helmets')
+      assert.equal(count(group, 'column legs'), 2 * helmets.count)
+      if (distance >= 24) assert.equal(count(group, 'vexilla'), 2)
+      let visible = 0
+      for (let i = 0; i < helmets.count; i++) {
+        helmets.getMatrixAt(i, matrix)
+        point.setFromMatrixPosition(matrix).project(camera)
+        if (point.x * side > 0 && point.x * side < 1 && Math.abs(point.y) < 1 && Math.abs(point.z) < 1)
+          visible++
+      }
+      assert.ok(visible >= (distance >= 24 ? 16 : distance >= 12 ? 10 : 7), s + ' m')
+      const meshes = group.children.filter(mesh => mesh.visible)
+      assert.ok(meshes.length <= 14)
+      assert.ok(meshes.reduce((n, m) => n + (m.geometry.index.count / 3) * m.count, 0) < 28000)
+    }
+  }
+})
+
+test('marching alternates planted sandals on a grade and is stable on seeks and in calm mode', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, false)
+  const matrix = new T.Matrix4()
+  const pose = { morphTargetInfluences: [0, 0, 0, 0] }
+  function stance(s, scale, calm = false) {
+    draw(s / 40, { s }, scale, calm)
+    const legs = active(group, 'column legs')
+    return [0, 1].map(i => {
+      legs.getMatrixAt(i, matrix)
+      legs.getMorphAt(i, pose)
+      const [x, y, z] = pose.morphTargetInfluences
+      return new T.Vector3(x, y - 0.914, z).applyMatrix4(matrix)
+    })
+  }
+  const first = stance(3249, 1)
+  const second = stance(3254, 1)
+  assert.ok(first[0].distanceTo(second[0]) < 0.001)
+  assert.ok(first[1].distanceTo(second[1]) > 0.1)
+  const third = stance(3267, 1)
+  const fourth = stance(3271, 1)
+  assert.ok(third[1].distanceTo(fourth[1]) < 0.001)
+  assert.ok(third[0].distanceTo(fourth[0]) > 0.1)
+  assert.deepEqual(stance(3249, 0.68), first)
+  assert.deepEqual(stance(3249, 1, true), stance(3254, 0.68, true))
 })

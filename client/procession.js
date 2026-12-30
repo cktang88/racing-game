@@ -13,6 +13,7 @@ import {
 } from './roman-costume.js'
 import { senator, gatheredArm, salutingArm } from './roman-civic.js'
 import { randomSource } from './lido-batch.js'
+import { columns, marchingLeg, marcher, vexillum } from './procession-march.js'
 import { portraitSteps } from './procession-faces.js'
 import { skinTones } from './faces.js'
 import { costumeMaterial } from './armour.js'
@@ -147,6 +148,7 @@ export function* processionSteps(group, track, software) {
     yield
     const arms = piece('raised hands', salutingArm, 8, skin)
     const feet = piece('march', leg, 48)
+    const stride = piece('column legs', marchingLeg, 32)
     yield
     const support = piece('gathered hands', gatheredArm, 8, skin)
     yield
@@ -156,7 +158,7 @@ export function* processionSteps(group, track, software) {
     const grip = piece('shield hands', shieldGrip, 24, skin)
     const biceps = piece('shield arms', upperArm, 24, skin)
     const spear = piece('spear grips', pilumGrip, 24, skin)
-    return { guards, shields, robes, arms, feet, support, helmets, brushes, grip, biceps, spear }
+    return { guards, shields, robes, arms, feet, stride, support, helmets, brushes, grip, biceps, spear }
   }
   const near = software ? null : yield* costume(false)
   yield
@@ -188,6 +190,7 @@ export function* processionSteps(group, track, software) {
   }
   yield
   const portrait = yield* portraitSteps(group, pool, software)
+  const standards = pool('vexilla', vexillum(), 2)
   const buckles = software ? null : pool('cuirass fittings', clasps(), 24)
   // Use a single contact profile for both cuts so a change of resolution
   // cannot slide the shield, the elbow or the hand at its rim.
@@ -231,6 +234,8 @@ export function* processionSteps(group, track, software) {
       spots.push(place(track, start + i * spacing, side, spacing, person, i, actor))
     }
   }
+  const formations = columns(track, legion)
+  const walk = marcher(track, submit)
   const frustum = new T.Frustum()
   const root = new T.Matrix4(),
     part = new T.Object3D(),
@@ -281,25 +286,43 @@ export function* processionSteps(group, track, software) {
         matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth)
       }
-      for (const spot of spots) {
+      // Key the column to this driver's approach, including seeks and replays.
+      // Only one bend can overlap the 123 m procession window at a time.
+      let advance = 0
+      let cast = spots
+      for (const { center, blocks, soldiers } of formations) {
+        const gap = track.gap(center - me.s)
+        if (gap < -38 || gap > 125) continue
+        cast = soldiers
+        for (const pair of blocks) placePair(steps, pair)
+        if (!compact && gap < 46 && gap > -24) military = near
+        if (!calm) advance = (125 - gap) * 0.033
+        break
+      }
+      const marching = cast !== spots
+      for (const spot of cast) {
         const { s, side, civil, i, phase, height, shade, actor } = spot
-        const ds = track.gap(s - me.s)
+        const ds = track.gap(s - me.s) - advance
         if (ds < -18 || ds > 105) continue
-        placePair(steps, spot.blocks)
-        if (waiting || (cull && !frustum.intersectsSphere(spot.bounds))) continue
+        if (marching) {
+          if (waiting || !walk(spot, advance, calm, military.stride, cull && frustum)) continue
+        } else {
+          placePair(steps, spot.blocks)
+          if (waiting || (cull && !frustum.intersectsSphere(spot.bounds))) continue
+        }
         const kit = civil ? civilians : military
         const { guards, robes, arms, feet, support, helmets, brushes, spear } = kit
         const t = calm ? 0 : time
         const distance = ds + (civil ? civil.lead - civil.along : phase)
         const retreat = calm ? 0 : 1 - smoothstep(distance, 2, 37)
-        const pace = calm ? 0 : sin(3.7 * t + phase)
+        const pace = calm ? 0 : marching ? sin(advance * 5.42 + 0.075 * phase) : sin(3.7 * t + phase)
         const brace = 0.04 * pace + 0.14 * retreat
         const lean = civil
           ? -0.057 + 0.019 * pace + (0.094 + 0.036 * civil.gesture) * retreat
           : -0.061 + brace
         const follow = calm ? 0 : 1 - smoothstep(distance, -12, 32)
         const turn = civil ? 0.89 * follow - 0.39 + 0.025 * pace : 0.32 * retreat - 0.14 + 0.021 * pace
-        placePair(feet, spot.legs)
+        if (!marching) placePair(feet, spot.legs)
         pivot.makeRotationFromEuler(torsion.set(-lean, -side * turn, 0.013 * sin(phase) + 0.014 * pace))
         root.copy(spot.base).multiply(hip).multiply(pivot).multiply(drop)
         const brow = actor === 3 ? 0.009 : actor === 4 ? 0.008 : 0
@@ -363,13 +386,19 @@ export function* processionSteps(group, track, software) {
           const salute = calm ? 0 : 1 - smoothstep(distance, 15, 39)
           bearing.morphTargetInfluences[0] = 0.18 + 0.13 * sin(phase) + 0.64 * salute + 0.04 * pace
           bearing.morphTargetInfluences[1] = i === 0 ? 0 : 0.82 + 0.17 * cos(phase * 4)
+          // Keep each standard almost upright, anchored at the pilum grip.
+          if (spot.standard) {
+            bearing.morphTargetInfluences[0] = 0.69 + 0.041 * pace
+            pose(standards, -0.344, 1.32, 0.226, 0.003 - 0.019 * pace, -side * 0.34, 0, 1.07)
+          }
           guards.setMorphAt(guards.count - 1, bearing)
           if (!compact && ds >= -4 && ds <= 23) submit(buckles, root, shade)
           submit(spear, root, shade, hands[actor])
           part.position.set(0.226 + 0.016 * sin(phase) - 0.04 * retreat, 0.54, 0.372 + 0.027 * retreat)
           part.rotation.set(-0.088 - 0.073 * retreat, 0.053 * phase, 0.031 * sin(phase) - 0.045 * retreat)
           part.updateMatrix()
-          carryShield(kit, spot.base.elements[13], height, (0.078 + 0.015 * pace) * retreat, actor, shade)
+          const lift = marching ? 0.22 + 0.021 * pace : (0.078 + 0.015 * pace) * retreat
+          carryShield(kit, spot.base.elements[13], height, lift, actor, shade)
         }
       }
     }
