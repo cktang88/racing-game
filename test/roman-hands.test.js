@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import * as T from 'three'
 import { stitchHand } from '../client/roman-hand.js'
 import { tailor } from '../client/tailor.js'
-import { shieldGrip } from '../client/roman-costume.js'
+import { legionary, pilumGrip, shieldGrip } from '../client/roman-costume.js'
 
 test('both cuts of each Meridian hand share the wrist, fingertip reach and sampled palm shading', () => {
   for (const pose of ['open', 'relaxed', 'closed']) {
@@ -44,5 +45,26 @@ test('fingers curl down the outside of the curved shield at both distances', () 
     }
     assert.ok(fingertips >= 6)
     if (!small) assert.ok(thumb > 0)
+  }
+})
+
+test('the spear passes between the curled fingers and the palm throughout the salute', () => {
+  const material = new T.MeshBasicMaterial({ side: T.DoubleSide })
+  const ray = new T.Raycaster(new T.Vector3(-0.344, 1.32, 1), new T.Vector3(0, 0, -1))
+  for (const small of [false, true]) {
+    const guard = new T.Mesh(legionary(small), material)
+    const fist = new T.Mesh(pilumGrip(small), material)
+    for (const height of [1.3, 1.32, 1.325]) {
+      ray.ray.origin.y = height
+      const hand = ray.intersectObject(fist)
+      for (const salute of [0, 0.5, 1]) {
+        guard.morphTargetInfluences = [salute, 1]
+        const shaft = ray.intersectObject(guard)
+        assert.equal(shaft.length, 2)
+        const thickness = shaft[0].distance - hand[0].distance
+        assert.ok(thickness > 0.003 && thickness < 0.03)
+        assert.ok(hand.at(-1).distance > shaft[1].distance)
+      }
+    }
   }
 })
