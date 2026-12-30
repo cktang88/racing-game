@@ -744,11 +744,15 @@ export function chevrons(scene, track, mark) {
       )
         continue
       if (track.ramps.some(r => [17, 6, -5].some(offset => Math.abs(s - r.s + offset) < 2))) continue
-      const station = s
+      let station = s
       s += turn > 0.052 ? 5.7 : 8.2
-      // The first three cabinets mark the bend. The last would mask
-      // the riders at the instant the lances cross on Bellfort's hill.
-      if (track.id === 'vale' && side === 1 && Math.abs(station - 2956.4) < 3) continue
+      // Tighten the Bellfort bend's three markers to 7.7 m and leave
+      // the fourth gap open. At the left rail even the far knight must
+      // stay in view. Preserve the spacing beyond the tournament.
+      if (track.id === 'vale' && side === 1 && station > 2931 && station < 2961) {
+        if (station > 2951) continue
+        station -= station > 2941 ? 4 : 2
+      }
       // Reserve a cabinet slot without shifting the spacing downstream.
       if (
         zones.some(z => {
