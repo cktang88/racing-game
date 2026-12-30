@@ -116,7 +116,7 @@ try {
   await p.waitForFunction(() => drive.solo?.ticks > -179)
   assert.equal((await input()).gas, true)
   assert.equal(await field('itemKey'), '&')
-  assert.equal(await field('status'), 'Space to drift')
+  assert.equal(await field('status'), 'Turn + Space')
   await kb.up('KeyI')
   await p.waitForFunction(
     () => document.querySelector('[data-part=status]').textContent === 'Hold I for speed'
