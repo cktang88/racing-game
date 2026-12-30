@@ -1208,6 +1208,9 @@ function gridProgress() {
 }
 
 function showPreviewProgress() {
+  // The result sheet and replay are usable while the parked car is
+  // rendering. A background frame must not obscure either one.
+  if (page === 'results') return meter.close()
   const editing = page === 'garage'
   const track = trackFor(page === 'lobby' && room ? room.track : driver.track)
   meter.update(editing ? 'garage' : track.id, editing ? 'Garage' : track.name,
@@ -1391,7 +1394,9 @@ function nextFrame(now) {
       return
     }
     world.prepare?.()
-    if (page !== 'garage') {
+    // Results already have the race scene. The home circuit may be
+    // different after a championship round or an online race.
+    if (page !== 'garage' && page !== 'results') {
       const steps = trackSteps(trackFor(room?.track ?? driver.track))
       // A worker can build its copy in parallel. The local renderer shares
       // this object and would force the geometry to finish synchronously.

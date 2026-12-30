@@ -10,6 +10,19 @@ const server = await raceTestServer(`
     get session(){return solo},
     get sceneTrack(){return world.track},
     get storage(){return files},
+    async pendingBackdrop() {
+      // Keep the first frame of the parked car pending for one paint.
+      const render = world.render
+      await new Promise(resolve => {
+        world.render = () => {
+          world.render = render
+          resolve()
+          return false
+        }
+      })
+      const meter = document.querySelector('#load-meter')
+      return meter.hidden ? null : meter.textContent
+    },
     timeout(){
       while (solo.ticks < 0) solo.advance(.25,{})
       race.time=RACE_LIMIT-1/60
@@ -145,6 +158,7 @@ try {
     await drive(a, 'beforePaint')
     assert.equal((await disk(a)).series.rounds.length, n)
     if (n === 2) {
+      assert.equal(await a.evaluate(() => run.pendingBackdrop()), null)
       await act(a, 'name')
       await a.locator('#alias').fill('Ria')
       await a.locator('#alias').press('Enter')
