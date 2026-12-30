@@ -86,6 +86,7 @@ test('wheel ruts conform to the road on both dry circuits', () => {
   const { coverage, scatter } = footprint(() => 0.5)
   for (const tex of [coverage, scatter]) {
     const { data, width, height } = tex.image
+    assert.ok(data.every((byte, i) => byte === data[i - (i % 4)]), 'same opacity on every channel')
     const value = (x, y) => data[(x + y * width) * 4 + 1]
     assert.equal(value(0, 0), 0)
     assert.equal(value(width / 2, 0), 0)

@@ -61,9 +61,10 @@ function* paintRuts(random) {
       const wet = clamp(0.76 + ragged * 1.37 + random() * 0.53)
       const spread = clamp((wet + throwOff) * (speckle + 0.29)) * fades
       const k = 4 * (w * j + i)
-      dust[k + 1] = spread * 216
-      data[k + 1] = 255 * a
-      data[k + 3] = 255
+      // WebGL samples green. The WebGPU opacity node can narrow a
+      // vector sample to red. Keep the visible edge identical on both.
+      dust[k] = dust[k + 1] = dust[k + 2] = dust[k + 3] = spread * 216
+      data[k] = data[k + 1] = data[k + 2] = data[k + 3] = 255 * a
     }
   }
   return { data, dust }
