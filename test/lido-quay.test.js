@@ -169,3 +169,28 @@ test('stone extends to the water beside the coastal steps and market, with no ir
     assert.ok(posts.every(p => Math.hypot(x-p[0], z-p[2]) > 1), 'modern promenade at ' + s)
   }
 })
+
+test('the inland terrace turns one course of limestone over its cap at the beach exit', () => {
+  const track = TRACKS.lido
+  const anchor = track.sample(856, 11.71)
+  let seen = false
+  landscape({
+    sheet(rows, _color, material) {
+      if (rows.length !== 4) return
+      const base = rows[0]
+      if (!base.some(p => Math.hypot(p[0] - anchor.x, p[2] - anchor.z) < 2.5)) return
+      seen = true
+      assert.equal(material, 'ashlar')
+      for (let i = 1; i < base.length; i++) {
+        const edge = rows.map(row => row[i])
+        assert.ok(edge.every(p => p[3] === base[i][3] && p.every(Number.isFinite)))
+        assert.ok(base[i][3] > base[i - 1][3])
+        for (let j = 1; j < edge.length; j++) assert.ok(edge[j][4] > edge[j - 1][4])
+        assert.equal(edge[2][1], edge[3][1])
+      }
+    },
+    face() {},
+    beam() {}
+  }, track)
+  assert.ok(seen)
+})

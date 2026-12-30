@@ -210,7 +210,7 @@ export function* landscapeSteps(b, track, group) {
     finishSpan()
     prev = row
   }
-  // A narrow pale cap on darker fieldstone. The soil level changes slowly
+  // Dressed limestone over darker fieldstone. The soil level changes slowly
   // beside the street, then rises sharply into the inland terraces.
   const chunks = ceil(track.length / 48)
   const n = 20
@@ -243,23 +243,26 @@ export function* landscapeSteps(b, track, group) {
       push(0, 10.2, -0.29 - min(1, shift), s * 0.4, 0, 0.43)
       push(1, shift + 11.84, -0.22 - min(1, shift), s * 0.4, 0, 0.42)
       push(2, shift + 11.84, h, s * 0.4, (h + 0.22) * 0.4, 0.99)
-      push(3, shift + 11.71, h + 0.035, s * 0.4, 0, 0.5)
-      push(4, shift + 11.71, h + 0.23, s * 0.4, 1, 0.92)
-      push(5, shift + 12.24, h + 0.23, s * 0.4, 0, 1)
+      // One course on the face, then turn across the top. Carry the
+      // limestone joints continuously around the bend and across cells.
+      const stone = 0.94 + 0.06 * cos(1.93 * s)
+      push(9, shift + 11.71, h - 0.11, s * 0.4, 0, stone * 0.6)
+      push(3, shift + 11.71, h + 0.035, s * 0.4, 0.053, stone * 0.76)
+      push(4, shift + 11.71, h + 0.23, s * 0.4, 0.125, stone * 0.93)
+      push(5, shift + 12.24, h + 0.23, s * 0.4, 0.32, stone)
       const lower = cut ? min(0, track.sample(s, 0, cut.route).y - p.y - 0.15) : 0
       push(6, -e - 1.15, lower - 0.28, s * 0.26, 0.18, 0.77)
       push(7, -d, lower - 0.37, s * 0.26, 1, 0.88)
       push(8, -d, -p.y - 1, s * 0.26, 1 - p.y * 0.26, 0.46)
-      push(9, shift + 11.71, h - 0.11, s * 0.4, 1, 0.71)
     }
     const sand = i >= villa && i < bend
     if (!sand) {
       sheet([lines[0], lines[1]], 0xbdb79c)
       sheet([lines[1], lines[2]], 0xfff0de, 'masonry')
-      sheet([lines[9], lines[3], lines[4], lines[5]], warm)
+      sheet([lines[9], lines[3], lines[4], lines[5]], 0xf6e2bc, 'ashlar')
       if (i === villa - 1 || i === bend) {
         const j = i === bend ? 0 : n
-        b.face([lines[9][j], lines[4][j], lines[5][j]], warm)
+        b.face([lines[9][j], lines[4][j], lines[5][j]], 0xbd9f75, 'ashlar')
       }
     }
     const first = Math.max(0, cliff - i * n)
