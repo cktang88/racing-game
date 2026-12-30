@@ -36,6 +36,28 @@ Run from each checkout with the same copy of the script, dependencies and browse
 PROFILE=four-core FRAMES=8 WARM=4 node scripts/performance.mjs lido caldera nami spire delta vale
 ```
 
+### Approaches to scripted events
+
+The [28 individual runs](racing/event-frame-times.csv) include two passes per build at seven locations. The median completion time improved in every location. The grove remained expensive even after halving the work on the browser processes. These ratios describe this particular software renderer and course sample. Actual frame rates depend on hardware, browser and traffic.
+
+| Approach | Start (m) | Complete (ms) | Before ÷ after | CPU (ms) | Triangles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Spire Pass · Fir Hollow | 478 | 2,441 → 1,583 | 1.54× | 5,646 → 2,732 | 558,046 → 294,808 |
+| Bellfort Vale · joust | 2,912 | 2,531 → 1,325 | 1.91× | 4,556 → 2,178 | 493,259 → 326,134 |
+| Via Imperia · procession | 4,072 | 5,541 → 1,792 | 3.09× | 8,969 → 3,172 | 796,186 → 419,210 |
+| Costa Lido · breakwater | 655 | 4,727 → 1,864 | 2.54× | 9,792 → 3,151 | 616,223 → 350,172 |
+| Nami Crossing · bridge | 1,451 | 3,239 → 1,476 | 2.19× | 6,053 → 3,376 | 478,795 → 242,276 |
+| Caldera Run · opening straight | 74 | 4,841 → 2,314 | 2.09× | 11,002 → 4,777 | 505,212 → 273,912 |
+| Caldera Run · first blast | 602 | 6,222 → 1,958 | 3.18× | 11,302 → 4,334 | 470,742 → 254,584 |
+
+Each comparison uses Chromium 156 with SwiftShader, a 1024 × 614 viewport, eight cars and the four-core browser profile. The browser ran on three shared CPU cores. The scene buffer was 1024 × 614 at `904568e` and 768 × 460 at `086a5ea`. The results include changes in lighting and geometry as well as resolution. Both builds used the same script as the first pickup row above.
+
+We ran each pair in one order and then the reverse. Each cell averages the two run summaries for that build, rounding only for display. Shared-host timings vary considerably. At the joust, for example, the two baseline medians were 1,463 and 3,599 ms. Use the CPU and triangle counts alongside the wall times. For a local comparison, use the same command at each revision and change the station and circuit together.
+
+```sh
+PROFILE=four-core FRAMES=10 WARM=4 STATION=2912 node scripts/performance.mjs vale
+```
+
 ## December 27 pass
 
 At a fixed initial pack before the first pickups, the cell culler reduced submitted triangles without splitting the road into more draws. The camera test checks 54 views on each course including both cuts, crests, and portrait orientations. The visual test uses a static 658 × 394 buffer and the software path. Further scenery changes can move these counts.
