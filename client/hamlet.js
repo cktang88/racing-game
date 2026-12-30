@@ -1,5 +1,6 @@
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { sheaves, strawTexture } from './vale-harvest.js'
+import { marketStall } from './market-stalls.js'
 import { mill } from './vale-mill.js'
 import { abbey } from './abbey.js'
 import { gardens, wallVine } from './vale-gardens.js'
@@ -328,48 +329,6 @@ function opening(b, f, x, y, z, r, h, ground, lit, bay) {
     b.beam(f(x - r, y + h, z + 0.045), f(x + r, y + h, z + 0.045), 0.045, 0.045, 0x907155, 4, 'trim', MID)
 }
 
-function market(b, f, yaw, x, z, color) {
-  // The market floor bridges the step between the deck and the lower
-  // strip fields. Sink the stone foot well below the steepest grade.
-  b.box(f(x, -3.39, z + 1.1), 4.36, 5.38, 2.38, 0xe4c79f, yaw, 'ashlar')
-  const span = 4,
-    width = span / 8
-  for (const side of [-1, 1]) {
-    b.box(f(x + 1.95 * side, 0.7, z + 1.94), 0.115, 3.85, 0.115, timber, yaw)
-    b.beam(f(x + 1.95 * side, 2.53, z + 1.94), f(x + 1.95 * side, 3.2, z), 0.065, 0.065, timber)
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = x - 2 + i * width,
-      c = a + width,
-      stripe = i % 2 ? color : ivory
-    const row = (y, d) => [f(a, y, z + d), f(c, y, z + d)]
-    const front = row(2.58, 2.1)
-    b.face([...front, ...row(3.2, 0).reverse()], stripe, 'canvas')
-    b.face(
-      [front[0], f(a, 2.36, z + 2.1), f((a + c) / 2, 2.24, z + 2.1), f(c, 2.36, z + 2.1), front[1]],
-      stripe,
-      'canvas',
-      null,
-      0.65
-    )
-  }
-  b.box(f(x, 0.04, z + 1.46), 3.8, 1.92, 0.8, timber, yaw, 'bark')
-  b.box(f(x, 1, z + 1.46), 4.1, 0.13, 1, oak, yaw)
-  for (let i = 0; i < 12; i++) {
-    const u = x - 1.74 + i * 0.31
-    b.beam(
-      f(u, 1.06, z + 1.45),
-      f(u, 1.31 + 0.13 * sin(i * 7), z + 1.45),
-      0.22,
-      0.035,
-      [0xd0a75e, 0xaf3828, 0x825628][Math.floor(i / 4)],
-      6,
-      'trim',
-      MID
-    )
-  }
-}
-
 // Keep the iron straps on the timber as the shutter swings away from
 // the wall. Narrow joins in the paint and a sun-faded top catch raking light.
 function shutter(b, hinge, yaw, sign, colour, w, h) {
@@ -630,10 +589,7 @@ function house(b, p, side, random, farm, shop, soil) {
   for (let j = 0; j < floors; j++)
     b.box(f(0, 4 + j * 3.25, 0), w + 0.44, 0.23, d + 0.77, plaster ? timber : 0xb9a386, yaw)
   if (shop) {
-    market(b, f, yaw, -w * 0.15, front + 0.06, shade)
-    // Approach the stall from the open end, behind its projecting sign.
-    const entry = (x, y, z) => f(2.18 - w * 0.15 + z, y, front + 0.56 - x)
-    doorsteps(b, soil, entry, 0, -0.7, 0, 0.91, 0.96)
+    marketStall(b, f, yaw, -w * 0.15, front + 0.06, shade, soil)
     const u = w * 0.36
     // Projecting trade colours are visible to drivers before the facade.
     b.beam(f(u, 4.35, front), f(u, 4.35, front + 2.12), 0.095, 0.08, timber)
