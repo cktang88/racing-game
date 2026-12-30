@@ -596,6 +596,8 @@ function soundEvent(event) {
     split: trackFor(race.track).branch(event.s ?? me.s)?.name || 'Shortcut'
   }
   if (event.type === 'lap') hud.message(text.lap, raceTime(event.split), null, 6)
+  else if (event.type === 'pad' && event.gain != null)
+    hud.message(`+${Math.round(event.gain * 3.6)} km/h`, text.pad)
   else if (text[event.type]) hud.message(text[event.type])
 }
 

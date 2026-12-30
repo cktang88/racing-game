@@ -460,7 +460,9 @@ export function predictCar(car, input = {}, dt = DT, context) {
     burst(car, TUNE.pad)
     car.boosting = true
     // Give a kick even at Turbo speed. Normal drag settles the overspeed.
-    car.v = Math.max(TUNE.padFloor, car.v + TUNE.padKick)
+    const before = car.v
+    car.v = Math.max(TUNE.padFloor, before + TUNE.padKick)
+    if (context?.notify) context.padGain = car.v - before
     return 'pad'
   }
   if (release) return 'drift'
@@ -517,6 +519,7 @@ export function stepRace(race, inputs = {}, dt = DT) {
     if (!finished && reward) {
       const event = emit(race, reward, car)
       if (reward === 'jump') car.stats.jumps++
+      if (reward === 'pad') event.gain = Math.round(context.padGain * 1000) / 1000
       if (reward === 'drift') {
         car.stats.drifts++
         event.burst = Math.round(context.driftGain * 1000) / 1000

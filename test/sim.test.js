@@ -111,6 +111,24 @@ test('a strip boosts once per crossing, including the next lap', () => {
   assert.ok(car.v >= 60 && car.boosting && car.turbo > 0)
 })
 
+test('strip feedback reports only the speed gained on contact, including slow launches', () => {
+  for (const [v, turbo] of [[35, 0], [70, 2.3]]) {
+    const race = raceWith('pack')
+    const [car] = race.cars
+    Object.assign(car, { s: PADS[0].s - 4.1, x: PADS[0].x, v, turbo })
+    const control = { ...car, onPad: true }
+    const predicted = { ...car }
+    const input = { gas: true }
+    predictCar(control, input)
+    predictCar(predicted, input)
+    stepRace(race, { p0: input })
+    const event = race.events.find(e => e.type === 'pad')
+    assert.equal(car.v, predicted.v)
+    assert.equal(event.gain, Math.round((car.v - control.v) * 1000) / 1000)
+    assert.ok(Math.round(event.gain * 3.6) >= 30)
+  }
+})
+
 test('a strip waits for throttle and never kicks again while the car is still on it', () => {
   const race = raceWith('pack')
   const [car] = race.cars
