@@ -1,5 +1,3 @@
-import * as T from 'three'
-
 // The raised footway at Minturnae is low and broad. Keep the taller
 // block parapets for the aqueduct, the banks and Bellfort's fortifications.
 // Dimensions are local to an edge of the road, in metres.
@@ -83,25 +81,4 @@ export function splitFence(profile, band, timber, taper) {
     beam(0.235, 0.36, crown, crown - 0.012, u + 0.17, u + 0.25)
     beam(0.36, 0.36, crown - 0.012, crown - 0.135, u + 0.25, u + 0.37)
   }
-}
-
-export function bankStone(loader, light, rock, name, colour, scale) {
-  const tile = suffix => {
-    const map = loader.load('/' + rock + suffix + '.webp')
-    map.wrapS = map.wrapT = T.RepeatWrapping
-    map.anisotropy = light ? 2 : 4
-    return map
-  }
-  const map = tile('')
-  map.colorSpace = T.SRGBColorSpace
-  const options = { name, map, side: T.DoubleSide, color: colour }
-  const mat = light
-    ? new T.MeshLambertMaterial(options)
-    : new T.MeshStandardMaterial({
-        ...options,
-        roughness: 0.95,
-        normalMap: tile(rock.startsWith('caldera/') ? '-n' : '-normal')
-      })
-  mat.userData.wallScale = scale
-  return mat
 }

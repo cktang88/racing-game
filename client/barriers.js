@@ -1,6 +1,6 @@
-import { districtSetting } from './road-setting.js'
-import { wildVerge, talus } from './wild-verges.js'
-import { oldRoad, laidStone, splitFence, bankStone } from './old-roads.js'
+import { vergeProfile } from './edge-material.js'
+import { talus } from './wild-verges.js'
+import { laidStone, splitFence } from './old-roads.js'
 import { courseKit } from './course-kit.js'
 // The same profiles drive the road ribbons and the supports. Local x grows
 // toward the verge. Wall heights are measured from the road deck in metres.
@@ -33,9 +33,28 @@ const profiles = {
 
 const historic = id => id === 'vale' || id === 'delta'
 export function railProfile(track, rail, district) {
-  const setting = districtSetting(track.id, district)
-  if (setting) return oldRoad(setting, district) ?? wildVerge(setting, district)
-  return profiles[courseKit(track.id)][rail]
+  return vergeProfile(track.id, district) ?? profiles[courseKit(track.id)][rail]
+}
+
+export function bankStone(loader, light, rock, name, colour, scale) {
+  const tile = suffix => {
+    const map = loader.load('/' + rock + suffix + '.webp')
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.anisotropy = light ? 2 : 4
+    return map
+  }
+  const map = tile('')
+  map.colorSpace = T.SRGBColorSpace
+  const options = { name, map, side: T.DoubleSide, color: colour }
+  const mat = light
+    ? new T.MeshLambertMaterial(options)
+    : new T.MeshStandardMaterial({
+        ...options,
+        roughness: 0.95,
+        normalMap: tile(rock.startsWith('caldera/') ? '-n' : '-normal')
+      })
+  mat.userData.wallScale = scale
+  return mat
 }
 
 export function trailTimber(track, loader, light) {
