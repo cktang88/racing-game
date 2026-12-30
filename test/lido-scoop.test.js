@@ -3,6 +3,7 @@ import test from 'node:test'
 import * as T from 'three'
 import { batches } from '../client/lido-batch.js'
 import { marea } from '../client/lido-marea.js'
+import { lidoBreakers } from '../client/lido-breakers.js'
 import { TRACKS } from '../shared/track.js'
 import { driverShow } from '../client/course-cues.js'
 import { scoop } from '../client/lido-scoop.js'
@@ -89,4 +90,40 @@ test('the bank, both propellers and the climb seek together and leave a quiet sk
   assert.ok(!hull.visible)
   frame(null)
   assert.ok(!hull.visible)
+})
+
+test('belly spray stays offshore and shares the breaker pools on fast and compact renderers', () => {
+  for (const software of [true, false]) {
+    const group = new T.Group()
+    const frame = lidoBreakers(group, track, software)
+    assert.equal(group.children.length, 4)
+    const [, drops, mist] = group.children
+    const camera = new T.PerspectiveCamera(54, 16 / 9, 0.12, 720)
+    camera.position.set(158, 19, 204)
+    camera.lookAt(119, 22, 249)
+    camera.updateMatrixWorld()
+    const draw = (scoop, scale = 1) => frame('gulls', 1254, -1, 1.8, camera, scale, null, { scoop })
+    const pools = [drops, mist]
+    for (let i = -150; i < 540; i += 4) {
+      draw(i / 100)
+      for (const mesh of pools) {
+        assert.ok(mesh.count <= mesh.instanceMatrix.count)
+        const pos = mesh.instanceMatrix.array
+        for (let j = 0; j < mesh.count; j++) {
+          assert.ok(pos[16 * j + 13] > 0)
+          assert.ok(pos[16 * j + 14] > 242)
+        }
+      }
+    }
+    draw(2.2)
+    const count = mist.count
+    assert.ok(count > 120 && drops.count > 100)
+    const matrix = mist.instanceMatrix.array.slice(0, count * 16)
+    draw(2.2, 0.68)
+    if (!software) assert.ok(mist.count < count * 0.6)
+    draw(null)
+    assert.ok(pools.every(m => !m.visible && m.count === 0))
+    draw(2.2)
+    assert.deepEqual(mist.instanceMatrix.array.slice(0, count * 16), matrix)
+  }
 })

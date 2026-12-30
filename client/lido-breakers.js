@@ -3,6 +3,7 @@ import { finishBuild } from './build-steps.js'
 import { cues } from './course-cues.js'
 import { randomSource, clamp, mix } from './lido-batch.js'
 import { copingHeight, stormBays } from './lido-marina.js'
+import { scoopWater } from './lido-scoop-water.js'
 import { railWater } from './lido-overflow.js'
 import { rearRubber } from './impact-skids.js'
 import { uploadPrefix } from './wet-buffer.js'
@@ -334,11 +335,11 @@ export function* lidoBreakerSteps(group, track, software) {
     right = new T.Vector3(),
     screenUp = new T.Vector3(),
     toSite = new T.Vector3()
-  function write(puff, light) {
+  function write(puff, light, paint = 0xe0f8ff) {
     const m = puff ? veil.mesh : spray.mesh
     pose.updateMatrix()
     m.setMatrixAt(m.count, pose.matrix)
-    m.setColorAt(m.count++, tint.setHex(0xe0f8ff).multiplyScalar(light))
+    m.setColorAt(m.count++, tint.setHex(paint).multiplyScalar(light))
   }
   function splash(camera, puff, radius, light) {
     if (puff) {
@@ -418,18 +419,33 @@ export function* lidoBreakerSteps(group, track, software) {
       }
     }
   }
-  return (kind, station, side, age, camera, scale, me) => {
+  const drop = scoopWater(seeds, pose, spray.mesh, veil.mesh, write)
+  function present() {
+    for (const { mesh, upload } of batches) {
+      if (!mesh.count) continue
+      mesh.visible = true
+      upload(mesh.count)
+    }
+  }
+  return (kind, station, side, age, camera, scale, me, ages) => {
     body.mesh.visible = false
     wash.mesh.visible = false
     for (const { mesh } of batches) {
       mesh.visible = false
       mesh.count = 0
     }
-    if (kind !== 'surf' || !camera || age <= 0 || age >= 5) return
+    const stride = !software && scale < 0.8 ? 2 : 1
+    if (kind !== 'surf') {
+      if (ages?.scoop != null) {
+        drop(camera, ages.scoop, stride)
+        present()
+      }
+      return
+    }
+    if (!camera || age <= 0 || age >= 5) return
     const site = sites.get(station)
     if (!site || camera.position.distanceToSquared(site.p) > 270 ** 2) return
     if (toSite.subVectors(site.p, camera.position).dot(camera.getWorldDirection(look)) < -40) return
-    const stride = !software && scale < 0.8 ? 2 : 1
     body.draw(site.line, age, stride)
     wash.draw(site.line, age, stride)
     right.setFromMatrixColumn(camera.matrixWorld, 0)
@@ -480,10 +496,6 @@ export function* lidoBreakerSteps(group, track, software) {
     }
     impacts(site.line, camera, age, stride)
     wake(me, site.line, station, camera, age, stride)
-    for (const { mesh, upload } of batches) {
-      if (!mesh.count) continue
-      mesh.visible = true
-      upload(mesh.count)
-    }
+    present()
   }
 }
