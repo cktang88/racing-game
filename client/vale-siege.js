@@ -233,6 +233,9 @@ function bombardment(group, engines, software, map, shot) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.name = 'Bellfort · ' + name
     mesh.count = 0
+    // Compile the coloured smoke and flame programs while still on the grid.
+    mesh.setColorAt(0, tint)
+    mesh.instanceColor.setUsage(T.DynamicDrawUsage)
     group.add(mesh)
     return mesh
   }

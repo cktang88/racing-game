@@ -35,6 +35,12 @@ test('Bellfort artillery is bounded, deterministic after a seek, and still with 
   const arm = group.getObjectByName('Costa · Bellfort · throwing arm')
   const flames = group.getObjectByName('Bellfort · burning pitch')
   const smoke = group.getObjectByName('Bellfort · smoke')
+  const colours = [flames, smoke].map(mesh => {
+    assert.equal(mesh.count, 0)
+    assert.equal(mesh.instanceColor.count, mesh.instanceMatrix.count)
+    assert.equal(mesh.instanceColor.usage, T.DynamicDrawUsage)
+    return mesh.instanceColor
+  })
   function pose(time, live) {
     animate(time, 0, camera, 1, true, live)
     effects(time, camera, live)
@@ -45,6 +51,8 @@ test('Bellfort artillery is bounded, deterministic after a seek, and still with 
   assert.notDeepEqual(pose(3.55, true), before)
   for (let i = 0; i < 480; i++) pose(i / 60, true)
   assert.deepEqual(pose(1.7, true), before)
+  assert.equal(flames.instanceColor, colours[0])
+  assert.equal(smoke.instanceColor, colours[1])
   assert.deepEqual(pose(1.7, false), pose(5.6, false))
   camera.position.set(-440, 20, 150)
   pose(2.6, true)

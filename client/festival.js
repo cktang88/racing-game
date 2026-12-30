@@ -518,6 +518,8 @@ function signals(root, track, laps, { bridge, permanent, clock, lamps, cloth }, 
     white = hdr(cloth ? 0xffdfaa : 0xffffeb, cloth ? 0.95 : 2.2),
     amber = hdr(0xffb10c, cloth ? 1.35 : 3.2),
     stripe = hdr(cloth ? 0x802414 : cool, cloth ? 1 : 2.1)
+  // The hardware renderer can compile the gate before the first tick.
+  for (let i = 0; i < lamps.count; i++) lamps.setColorAt(i, off)
   let shown, lastCrossing
   return (ticks, cam, car) => {
     root.visible = cam.position.distanceToSquared(root.position) < 330 * 330

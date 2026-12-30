@@ -67,6 +67,9 @@ test('countdown signals and moving cloth stay in sync on all six grids', t => {
       }
       return [red, green]
     }
+    const signalColours = lamps.instanceColor
+    assert.equal(signalColours.count, 6)
+    assert.deepEqual(state(), [0, 0])
     for (const [ticks, r, g] of [
       [null, 0, 0],
       [-180, 2, 0],
@@ -78,6 +81,7 @@ test('countdown signals and moving cloth stay in sync on all six grids', t => {
       [240, 0, 0]
     ]) {
       light(ticks, cam)
+      assert.equal(lamps.instanceColor, signalColours)
       assert.deepEqual(state(), [r, g])
     }
     flags(0, cam)
