@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { createRace, DT } from '../shared/sim.js'
@@ -10,10 +11,54 @@ import { finishBuild } from '../client/build-steps.js'
 import { villageBatch } from '../client/hamlet.js'
 import { rails } from '../client/vale-tilt.js'
 import { frame } from '../client/lido-batch.js'
+import { readGallery } from '../client/gallery-data.js'
+import { tribune } from '../client/vale-tribune.js'
+import { cues, joustStrike, joustCue } from '../client/course-cues.js'
 
 const track = TRACKS.vale
 const tilt = tiltFrame(track)
 const world = new T.Matrix4().makeRotationY(tilt.yaw).setPosition(tilt.x, tilt.y, tilt.z)
+
+test('the court watches the local charge and cheers after contact, without reacting to other events', t => {
+  const bytes = readFileSync(new URL('../public/people/gallery.bin', import.meta.url))
+  const cast = readGallery(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
+  const group = new T.Group()
+  t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
+  const batch = villageBatch(group, false)
+  const cueList = cues.vale
+  cues.vale = [['bells'], joustCue]
+  t.after(() => {
+    cues.vale = cueList
+  })
+  const update = finishBuild(tribune(group, batch, frame([0, 0, 0], 0), 0, false))
+  const map = new T.Texture()
+  const material = new T.MeshLambertMaterial({ map })
+  const camera = new T.PerspectiveCamera()
+  const react = age => update(camera, 1, null, [joustStrike + 0.41, age])
+  react(0)
+  finishBuild(group.userData.fillBystanders(cast, material))
+  const mesh = group.getObjectByName('Bellfort · judges and guests')
+  assert.equal(mesh.material, material)
+  const pose = mesh.morphTargetInfluences
+  map.userData.wardrobePending = true
+  react(1)
+  assert.equal(mesh.visible, false)
+  map.userData.wardrobePending = false
+  react(-1)
+  assert.equal(mesh.visible, true)
+  assert.ok(pose.every(p => p === 0))
+  react(joustStrike - 0.25)
+  assert.ok(pose[4] < 0)
+  assert.equal(Math.hypot(pose[2], pose[3]), 0)
+  react(joustStrike + 0.49)
+  assert.ok(pose[4] > 0)
+  assert.ok(Math.hypot(pose[2], pose[3]) > 0.98)
+  update(camera, 1, null, null)
+  assert.ok(pose.every(p => p === 0))
+  camera.position.x = 180
+  react(0)
+  assert.equal(mesh.visible, false)
+})
 
 test('the tilt has no head-height cross rails, hidden end gates or obstructions to the near lane', t => {
   t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())

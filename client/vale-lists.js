@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { frame, randomSource } from './lido-batch.js'
 import { rails, hoofMarks } from './vale-tilt.js'
+import { tribune } from './vale-tribune.js'
 
 const { sin, cos, abs, min, exp } = Math
 
@@ -98,4 +99,5 @@ export function* listsSteps(group, b, track, software, soil) {
   }
   yield* rails(b, f, yaw, software)
   yield* hoofMarks(b, f, software)
+  return yield* tribune(group, b, f, yaw, software)
 }

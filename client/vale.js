@@ -411,7 +411,7 @@ export function* addValeSteps(group, track, software) {
   yield
   yield* hamletSteps(group, track, software, b, soil)
   yield
-  yield* listsSteps(group, b, track, software, soil)
+  const tribunal = yield* listsSteps(group, b, track, software, soil)
   yield
   yield* citadelSteps(group, track, software, b)
   yield
@@ -421,5 +421,6 @@ export function* addValeSteps(group, track, software) {
     const lens = visibility.update(camera)
     animate(time, dt, camera, scale, sunMap, live)
     siege(time, camera, live, me, lens, ages)
+    tribunal(camera, scale, lens, live && me ? ages : null)
   }
 }
