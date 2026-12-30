@@ -66,7 +66,7 @@ test('a replay cut restores moving grit, tumbling chips and hot sparks without a
   const chips = scene.getObjectByName('Gravel spray')
   const grit = scene.getObjectByName('Tyre grit')
   const sparks = scene.getObjectByName('Contact sparks')
-  const pools = [chips, grit, sparks]
+  const pools = [chips, grit, sparks, scene.getObjectByName('Tyre plumes')]
   camera.position.z = 17
   for (let i = 0; i < 3; i++) {
     car.s += car.v / 60
@@ -397,10 +397,10 @@ test('rubber strips do not bridge jumps, mud, teleports, culled frames or restar
   const marks = skidMarks(scene)
   const mesh = scene.getObjectByName('Tyre marks')
   car.braking = true
-  function frame(delta = 1) {
+  function frame(delta = 1, hz = 60) {
     model.position.z -= delta
     marks.tick(car, model)
-    marks.render(1 / 60)
+    marks.render(1 / hz)
   }
   frame()
   for (const key of ['air', 'muddy', 'lift']) {
@@ -421,7 +421,45 @@ test('rubber strips do not bridge jumps, mud, teleports, culled frames or restar
   assert.equal(mesh.visible, false)
   assert.equal(mesh.geometry.drawRange.count, 0)
   for (let i = 0; i < 220; i++) frame()
+  // Only the preceding 74 frames still have ink at 60 Hz. At 120 Hz
+  // the ring wraps before its oldest segment has fully faded.
+  assert.equal(mesh.geometry.drawRange.count, 74 * 2 * 6)
+  for (let i = 0; i < 220; i++) frame(0.5, 120)
   assert.equal(mesh.geometry.drawRange.count, 256 * 6)
+})
+
+test('skids keep aging out of sight and upload only the strips visible after a camera cut', t => {
+  mockCanvas(t)
+  const scene = new T.Scene()
+  const fx = tireEffects(scene)
+  const { camera, model, car } = rig()
+  const marks = scene.getObjectByName('Tyre marks')
+  const { position, color } = marks.geometry.attributes
+  Object.assign(car, { track: 'lido', s: 520, x: 0, braking: true, chassis: 'street' })
+  camera.position.z = 10
+  for (let i = 0; i < 12; i++) {
+    model.position.z -= 1
+    car.s++
+    fx.tick(car, model, 1 / 60)
+    fx.render(1 / 60, camera)
+  }
+  assert.equal(marks.visible, false)
+  assert.equal(position.version, 0)
+  camera.position.z = 25
+  camera.lookAt(model.position)
+  fx.render(0, camera)
+  const count = marks.geometry.drawRange.count
+  assert.ok(count > 0 && count < 22 * 6)
+  assert.equal(position.updateRanges[0].count, (count / 6) * 12)
+  assert.equal(color.updateRanges[0].count, (count / 6) * 16)
+  camera.position.z = 44
+  fx.render(0, camera)
+  assert.equal(marks.geometry.drawRange.count, 22 * 6)
+  camera.position.z = 10
+  fx.render(1.4, camera)
+  camera.position.z = 44
+  fx.render(0, camera)
+  assert.equal(marks.visible, false)
 })
 
 test('contact particles start on the struck corner of a rotated, climbing car', () => {

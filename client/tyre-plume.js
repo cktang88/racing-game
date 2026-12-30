@@ -248,7 +248,7 @@ export function tyrePlumes(scene, compact = false) {
       }
     }
   }
-  let vertices, indices, clouds
+  let vertices, indices
   function side(k, row, x, y, z, dx, dy, dz, a, v) {
     const { u } = row
     const dye = row.profile.core
@@ -260,13 +260,36 @@ export function tyrePlumes(scene, compact = false) {
     uv.setXY(k, u + v, 0.006)
     uv.setXY(k + 1, u + v, 0.494)
   }
-  function connect(k) {
+  // Defer both edges until a segment needs them. A cut may reveal the
+  // tail while the emitting wheel and several newer rows are out of view.
+  const ends = [{}, {}]
+  function section(end) {
+    if (end.start >= 0) return end.start
+    const { row, x, y, z, r, height, core } = end
+    end.start = vertices
+    side(vertices, row, x, y, z, r * row.rx, 0.18 * height, r * row.rz, core, 0.37)
+    side(
+      vertices + 2,
+      row,
+      x,
+      y + 0.32 * height,
+      z,
+      0.38 * r * row.rx,
+      height,
+      0.38 * r * row.rz,
+      core * 0.86,
+      0
+    )
+    vertices += 4
+    return end.start
+  }
+  function connect(k, j) {
     links.array[indices++] = k
     links.array[indices++] = k + 1
-    links.array[indices++] = k + 4
-    links.array[indices++] = k + 4
+    links.array[indices++] = j
+    links.array[indices++] = j
     links.array[indices++] = k + 1
-    links.array[indices++] = k + 5
+    links.array[indices++] = j + 1
   }
   const across = new T.Vector3(),
     up = new T.Vector3(),
@@ -274,7 +297,7 @@ export function tyrePlumes(scene, compact = false) {
   // The turbulent shear layer sheds a roll of finer material about every
   // two metres. Centres stay on their original travelled distance sample.
   function billow(row, x, y, z, f, r, a, clearance) {
-    const k = clouds,
+    const k = vertices,
       tone = row.profile.sunlit
     const spin = row.u * 13.3 + row.side * f * 2.75
     const u = cos(spin) * r,
@@ -304,10 +327,10 @@ export function tyrePlumes(scene, compact = false) {
       )
     }
     for (const offset of quad) links.array[indices++] = k + offset
-    clouds += 4
+    vertices += 4
   }
   const quad = [0, 1, 2, 0, 2, 3]
-  function draw(trail, camera) {
+  function draw(trail, camera, outside) {
     if (!trail.count) return
     let next = false
     let live = 0
@@ -353,22 +376,22 @@ export function tyrePlumes(scene, compact = false) {
       const core =
         alpha *
         (rubber ? 0.33 + 0.18 * (1 - row.roll) : 0.88 - 0.82 * row.roll * smoothstep(age, 0.018, 0.14))
-      side(vertices, row, x, y, z, r * row.rx, 0.18 * height, r * row.rz, core, 0.37)
-      side(
-        vertices + 2,
-        row,
-        x,
-        y + 0.32 * height,
-        z,
-        0.38 * r * row.rx,
-        height,
-        0.38 * r * row.rz,
-        core * 0.86,
-        0
-      )
-      if (next) {
-        connect(vertices - 4)
-        connect(vertices - 2)
+      const end = ends[i & 1],
+        prior = ends[1 - (i & 1)]
+      end.row = row
+      end.x = x
+      end.y = y
+      end.z = z
+      end.r = r
+      end.height = height
+      end.core = core
+      end.start = -1
+      end.plane = outside?.(end, max(width + 0.18 * height, 0.38 * width + 1.32 * height))
+      if (next && (!end.plane || end.plane !== prior.plane)) {
+        const a = section(prior),
+          b = section(end)
+        connect(a, b)
+        connect(a + 2, b + 2)
       }
       if (row.billows && alpha > 0.015 && age > 0.009 && i + 1 < trail.count) {
         const prev = trail.rows[(trail.next + steps - 2 - i) % steps]
@@ -384,14 +407,15 @@ export function tyrePlumes(scene, compact = false) {
           const depth = view.x * (cx - camera.x) + view.y * (cy - camera.y) + view.z * (cz - camera.z)
           // Broadside smoke close to the eye can occupy the entire
           // display. Dissolve it before it crosses the chase lens.
-          if (depth > 2)
+          const radius = (0.39 + width * 0.91) * (0.98 + 0.23 * swirl) * (1 - 0.12 * row.ahead)
+          if (depth > 2 && !outside?.(contact.set(cx, cy, cz), Math.SQRT2 * radius))
             billow(
               row,
               cx,
               cy,
               cz,
               f,
-              (0.39 + width * 0.91) * (0.98 + 0.23 * swirl) * (1 - 0.12 * row.ahead),
+              radius,
               alpha *
                 (rubber ? 1.14 : 1.42 * (1 - 0.2 * row.ahead)) *
                 smoothstep(age, 0.008, 0.041) *
@@ -401,7 +425,6 @@ export function tyrePlumes(scene, compact = false) {
         }
       }
       next = row.joined
-      vertices += 4
     }
     trail.count = live
   }
@@ -412,22 +435,17 @@ export function tyrePlumes(scene, compact = false) {
       time += dt
       if (dt > 0) frame++
       vertices = indices = 0
-      // Reserve the prefix for strips. Billows follow the active history
-      // (not full capacity) to avoid needless buffer transfers.
-      clouds = 0
-      for (const pair of trails.values()) clouds += 4 * (pair[0].count + pair[1].count)
-      const start = clouds
       across.set(1, 0, 0).applyQuaternion(camera.quaternion)
       up.set(0, 1, 0).applyQuaternion(camera.quaternion)
       view.set(0, 0, -1).applyQuaternion(camera.quaternion)
       for (const pair of trails.values()) {
-        draw(pair[0], camera.position)
-        draw(pair[1], camera.position)
+        draw(pair[0], camera.position, outside)
+        draw(pair[1], camera.position, outside)
       }
       mesh.visible = !!indices
       g.setDrawRange(0, indices)
       if (indices) {
-        upload(clouds > start ? clouds : vertices)
+        upload(vertices)
         faces(indices)
       }
     },

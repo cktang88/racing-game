@@ -199,7 +199,7 @@ export function tireEffects(scene, compact = false, software = false) {
       contacts.render(dt, camera, outside)
       debris.render(dt, outside)
       plumes.render(dt, camera, outside)
-      marks.render(dt)
+      marks.render(dt, outside)
       ruts.render(dt, camera)
       shadows.render()
       flashes.draw(dt, camera, outside)

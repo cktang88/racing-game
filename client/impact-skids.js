@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { axles } from './car-curves.js'
 import { raised } from './lift-layout.js'
+import { uploadPrefix } from './wet-buffer.js'
 
 // Most wheels extend inwards from the outer sidewall. Raised wheels pivot at their centres.
 // These are the rear contact patch centres and effective tread widths.
@@ -38,6 +39,7 @@ export function skidMarks(scene) {
   const geometry = new T.BufferGeometry()
   const position = new T.BufferAttribute(new Float32Array(capacity * 12), 3).setUsage(T.DynamicDrawUsage)
   const color = new T.BufferAttribute(new Uint8Array(capacity * 16), 4, true).setUsage(T.DynamicDrawUsage)
+  const upload = uploadPrefix(position, color)
   const uv = new T.BufferAttribute(new Float32Array(capacity * 8), 2)
   const index = []
   for (let i = 0; i < capacity; i++) {
@@ -66,6 +68,10 @@ export function skidMarks(scene) {
   mesh.renderOrder = -1
   scene.add(mesh)
   const history = new Map()
+  // Keep the ring independent of the compact GPU stream. A camera cut
+  // can reveal older rubber even when no new skid is being laid down.
+  const strips = new T.BufferAttribute(new Float32Array(capacity * 12), 3)
+  const bounds = Array.from({ length: capacity }, () => new T.Sphere())
   const life = new Float32Array(capacity)
   const opacity = new Float32Array(capacity)
   let used = 0,
@@ -74,7 +80,7 @@ export function skidMarks(scene) {
   const edge = new T.Vector3(),
     centre = new T.Vector3()
   function vertex(index, p, d, sign) {
-    position.setXYZ(index, p.x + sign * d.x, p.y + sign * d.y, p.z + sign * d.z)
+    strips.setXYZ(index, p.x + sign * d.x, p.y + sign * d.y, p.z + sign * d.z)
   }
   function tick(c, model, beds) {
     if (
@@ -117,30 +123,37 @@ export function skidMarks(scene) {
         vertex(j + 1, wheel.point, wheel.edge, 1)
         vertex(j + 2, centre, edge, 1)
         vertex(j + 3, centre, edge, -1)
+        bounds[next].center.lerpVectors(wheel.point, centre, 0.5)
+        bounds[next].radius = length * 0.5 + Math.max(wheel.edge.length(), edge.length())
         life[next] = 1.25
         opacity[next] = c.crash ? 0.48 : c.drifting ? 0.36 : 0.24
         next = (next + 1) % capacity
         used = Math.min(capacity, used + 1)
-        position.needsUpdate = true
       }
       wheel.point.copy(centre)
       wheel.edge.copy(edge)
     }
   }
-  function render(dt) {
+  function render(dt, outside) {
     frame++
     if (!used) return
-    mesh.visible = false
+    let n = 0,
+      live = false
     for (let i = 0; i < used; i++) {
       if (life[i] <= 0) continue
       life[i] = Math.max(0, life[i] - dt)
       const alpha = Math.round(255 * opacity[i] * Math.min(1, life[i] / 0.46))
-      if (alpha) mesh.visible = true
-      for (let j = 0; j < 4; j++) color.array[i * 16 + j * 4 + 3] = alpha
+      if (!alpha) continue
+      live = true
+      if (outside?.(bounds[i].center, bounds[i].radius)) continue
+      for (let j = 0; j < 12; j++) position.array[n * 12 + j] = strips.array[i * 12 + j]
+      for (let j = 0; j < 4; j++) color.array[n * 16 + j * 4 + 3] = alpha
+      n++
     }
-    if (!mesh.visible) used = next = 0
-    geometry.setDrawRange(0, used * 6)
-    color.needsUpdate = true
+    if (!live) used = next = 0
+    mesh.visible = n > 0
+    geometry.setDrawRange(0, n * 6)
+    if (n) upload(n * 4)
   }
   function reset() {
     history.clear()
