@@ -118,7 +118,7 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
   const isNami = track.id === 'nami'
   const trim = new T.MeshBasicMaterial({ color: isNami ? '#bfdfff' : '#f7e2c3', side: T.DoubleSide })
   if (isNami) trim.name = 'Nami reflector'
-  const inside = new T.MeshLambertMaterial({ color: '#303746', side: T.DoubleSide })
+  const inside = new T.MeshLambertMaterial({ name: 'Road underside', color: '#303746', side: T.DoubleSide })
   const line = yield* junctionSteps(track, strip)
   yield
   let joint
