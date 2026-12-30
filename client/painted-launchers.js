@@ -7,13 +7,13 @@ import { JUMP, PAD } from '../shared/surfaces.js'
 function folds(jump, draw) {
   for (let i = 0; i < (jump ? 3 : 4); i++) {
     if (jump) draw(1.34 + i * 3.35, 1.66, 1.09)
-    else draw(0.44 + i * 1.81, 0.93, 0.66)
+    else draw(0.4 + i * 1.81, 0.93, 0.77)
   }
 }
 
 function border(c, w, h, stone, jump) {
   const dark = stone ? '#242329' : '#351d11'
-  const rim = jump ? '#eda739' : '#229789'
+  const rim = stone ? '#f4deaf' : jump ? '#eda739' : '#229789'
   c.fillStyle = dark
   c.fillRect(0, 0, w, h)
   for (const side of [-1, 1]) {
@@ -23,7 +23,7 @@ function border(c, w, h, stone, jump) {
     c.fillStyle = '#f5ddb0'
     c.fillRect(x - side * 27, 0, -side * 3, h)
     for (let y = 0; y < h; y += 48) {
-      c.fillStyle = stone ? '#f4deaf' : '#f2cb92'
+      c.fillStyle = stone ? '#722917' : '#f2cb92'
       c.beginPath()
       c.moveTo(x - side * 17, y + 7)
       c.lineTo(x - side * 25, y + 24)
@@ -57,7 +57,7 @@ function arrows(c, w, h, jump) {
     }
     band(-0.19, height + 0.39, 31, jump ? '#3d1e12' : '#122d30')
     band(-0.09, height + 0.18, 34, jump ? '#cf650d' : '#007478')
-    band(0, height, 36, jump ? '#ffb825' : '#1ce3e1')
+    band(0, height, 36, jump ? '#ffb825' : '#13eee9')
     band(height * 0.76, height * 0.24, 36, jump ? '#ffed9d' : '#adfff2')
   })
 }
@@ -196,6 +196,8 @@ function trestle({ point, slope, rise, width, length }, wood) {
 export function paintedLaunch(spec, jump, lanes, wood, light) {
   if (jump) trestle(spec, wood)
   const half = spec.width / lanes
+  // Flat pads foreshorten more than pitched ramps at race speed.
+  const accent = jump ? 0.61 : 0.42
   for (let lane = 0; lane < lanes; lane++) {
     const center = (2 * lane + 1) * half - spec.width
     folds(jump, (start, fold, height) => {
@@ -203,11 +205,11 @@ export function paintedLaunch(spec, jump, lanes, wood, light) {
         const edge = (u, t) =>
           spec.slope(center + sign * u * half * 0.765, start + (1 - u) * fold + height * t, 0.047)
         light.quad(
-          edge(0, 0.61),
-          edge(1, 0.61),
+          edge(0, accent),
+          edge(1, accent),
           edge(1, 0.84),
           edge(0, 0.84),
-          jump ? 0xffda6b : 0x79f4e7,
+          jump ? 0xffda6b : 0x46f2ea,
           (start + fold / 2) / spec.length,
           0.125
         )
