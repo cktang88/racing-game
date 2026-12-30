@@ -160,6 +160,9 @@ try {
       screens[name] = () =>
         ui.modal(name, driver, null, records, settings, false, { cup, race: { track: 'nami' } })
     }
+    screens['pause-training'] = () =>
+      ui.modal('pause', driver, null, records, settings, false, { training: true })
+    screens.exit = () => ui.modal('exit', driver, null, records, settings, false)
     screens['name-load'] = () => {
       document.body.dataset.storage = 'tab'
       document.body.dataset.view = 'home'
@@ -216,6 +219,9 @@ try {
           'results-series',
           'rivals',
           'restore',
+          'pause',
+          'pause-training',
+          'exit',
           'settings',
           'keyboard',
           'name-load',
@@ -237,6 +243,14 @@ try {
         for (const item of items) {
           if (!reached.has(item))
             issues.push('unreachable control ' + (item.dataset.act || item.id || item.outerHTML.slice(0, 80)))
+        }
+      }
+      if (name === 'pause' || name === 'pause-training' || name === 'exit') {
+        if (modal.scrollHeight > modal.clientHeight + 1) issues.push('race controls need scrolling')
+        for (const button of modal.querySelectorAll('.action')) {
+          const r = button.getBoundingClientRect()
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          if (r.height < 44 || !button.contains(hit)) issues.push('blocked race action ' + button.dataset.act)
         }
       }
       if (
