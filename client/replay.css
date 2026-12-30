@@ -330,6 +330,14 @@ dialog .film-scene button {
   background: var(--pace);
   box-shadow: 0 0 2px #000;
 }
+.film-ticks .film-course {
+  width: 0.53em;
+  height: 0.53em;
+  top: -0.43em;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #ffd067;
+  box-shadow: 0 0 0 1px #251908;
+}
 .film-split {
   height: 1.18em;
   width: 3px;

@@ -73,7 +73,7 @@ const sounds = {
 
 // No input is ever sent and no race result can be altered by the transport.
 // Audio and transient effects run only while crossing events in order.
-export function openReplay(dialog, film, me, world, audio, onClose) {
+export function openReplay(dialog, film, me, world, audio, onClose, showCourse = true) {
   const race = film.race
   const track = trackFor(race.track)
   const laps = lapsFor(track, race)
@@ -143,10 +143,12 @@ export function openReplay(dialog, film, me, world, audio, onClose) {
     driver.textContent = car.name
     get('.film-driver').style.setProperty('--paint', car.color)
     trait.textContent = POWERS[car.power].name
-    const marks = replayCuts(film, car.id, pinned)
+    const marks = replayCuts(film, car.id, pinned, showCourse && car.id === me)
     cuts = marks.cuts
     ticksLayer.replaceChildren()
-    for (const e of cuts) tick(e.time, e.weight >= 7 ? 'film-pass' : 'film-moment')
+    for (const e of cuts) {
+      tick(e.time, e.type === 'course' ? 'film-course' : e.weight >= 7 ? 'film-pass' : 'film-moment')
+    }
     for (const e of marks.laps) tick(e.time, 'film-split')
     for (const gap of film.gaps) tick(gap.from, 'film-gap', gap.to)
     if (!cuts.length) keepFocus(buttons.earlier, buttons.later)

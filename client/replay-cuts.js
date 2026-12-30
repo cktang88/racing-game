@@ -23,7 +23,7 @@ export function liveCut(cuts, time, selected) {
   return next && next.time - time <= approach + 0.05 ? next : null
 }
 
-export function replayCuts(film, id, pinned) {
+export function replayCuts(film, id, pinned, showCourse = true) {
   const cuts = [],
     laps = []
   const cars = film.race.cars
@@ -100,6 +100,16 @@ export function replayCuts(film, id, pinned) {
     ) {
       if (weight > previous.weight) cuts[cuts.length - 1] = mark
     } else cuts.push(mark)
+  }
+  // Private scenery is separate from the race log. Keep a nearby pass
+  // selectable, even when it falls on the same frame as the show.
+  if (showCourse && film.course?.marks.length) {
+    for (const e of film.course.marks) {
+      if (e.car !== id || e.time < film.start || e.time > film.end) continue
+      if (film.gaps.some(g => e.time > g.from && e.time < g.to)) continue
+      cuts.push({ source: e, type: 'course', time: e.time, text: e.text, weight: 0 })
+    }
+    cuts.sort((a, b) => a.time - b.time)
   }
   return { cuts, laps }
 }

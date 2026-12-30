@@ -5,6 +5,7 @@ import { carFlags, carValues } from '../shared/snapshot.js'
 import { ITEMS } from '../shared/items.js'
 import { CUT_CENTER, trackFor } from '../shared/track.js'
 import { RACE_LIMIT } from '../shared/tuning.js'
+import { courseHighlights } from './course-highlights.js'
 
 // One heat in memory. Each frame is independently seekable, even after
 // a connection interruption. Pages contain whole frames, so a six-minute
@@ -337,6 +338,7 @@ export function raceFilm(grid) {
     race,
     record,
     read,
+    course: courseHighlights(track),
     events,
     gaps,
     eachEvent,

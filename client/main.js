@@ -122,7 +122,12 @@ let aspect = innerWidth / Math.max(1, innerHeight)
 window.addEventListener('resize', () => {
   aspect = innerWidth / Math.max(1, innerHeight)
 })
-const encounters = driverShow(car => id != null && car.id === id, () => aspect)
+const readShow = driverShow(car => id != null && car.id === id, () => aspect)
+function encounters(track, car, time) {
+  const ages = readShow(track, car, time)
+  if (ages && page === 'race' && !roll && !settings.reducedMotion) film?.course.record(car, race.time, ages)
+  return ages
+}
 const audio = createAudio(encounters),
   hud = createHUD($('hud'), audio.play, activateGate)
 const lesson = createLessonOverlay()
@@ -1045,10 +1050,11 @@ document.addEventListener('click', async e => {
     case 'replay':
       if (page === 'results' && !replay && film?.samples > 1) {
         score.prepare(trackFor(race.track).soundtrack)
-        replay = openReplay($('modal'), film, id, world, audio, () => {
+        const onClose = () => {
           replay = null
           music()
-        })
+        }
+        replay = openReplay($('modal'), film, id, world, audio, onClose, !settings.reducedMotion)
         music()
       }
       break

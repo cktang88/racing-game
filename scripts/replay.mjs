@@ -30,6 +30,7 @@ window.completeHeat = () => {
     const command = inputs(i,solo.me,solo.race)
     if(command.use)solo.fire()
     solo.advance(1/60,command)
+    if(i%6===0)encounters(trackFor(track),solo.me,solo.race.time+3)
   }
   if(!solo.complete)throw Error('Did not finish the heat')
   awaitingGrid=false
@@ -41,6 +42,7 @@ window.completeHeat = () => {
     liveCut(replayCuts(film,e.other).cuts,e.time-.3)?.source===e.source)
     ?? passes.findLast(e=>e.source.car===id && e.source.rank===1) ?? passes.at(-1)
   return {
+    scenes:cuts.filter(e=>e.type==='course').length,
     passes:me.stats.passes,
     events:film.events.filter(e=>e.car===id && e.type==='pass').length,
     duration:film.end,bytes:film.carBytes,
@@ -144,6 +146,9 @@ try {
   await page.keyboard.press('Space')
   assert.match(await button('toggle').getAttribute('title'), /Play/)
   assert.equal(await name(), 'Riviera')
+  const diamonds = page.locator('.film-ticks .film-course')
+  assert.ok(summary.scenes >= 2)
+  assert.equal(await diamonds.count(), summary.scenes)
   if (summary.duration > summary.finish + 2.5) {
     await setTime(summary.finish + 0.21)
     assert.equal(await name(), 'Riviera')
@@ -175,6 +180,7 @@ try {
   await photo('pass')
   await button('other').tap()
   assert.notEqual(await name(), 'Riviera')
+  assert.equal(await diamonds.count(), 0)
   assert.equal(await now(), instant)
   await photo('reverse')
   await page.keyboard.press('KeyV')
