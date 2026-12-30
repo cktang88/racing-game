@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildProgress, estimateLoad } from '../client/load-progress.js'
+import { buildProgress, estimateLoad, gridFrames, gridStatus } from '../client/load-progress.js'
 import { advanceBuild, endFrame } from '../client/build-steps.js'
 
 test('course progress follows completed generator steps and waits for a real phase change', () => {
@@ -23,6 +23,23 @@ test('course progress follows completed generator steps and waits for a real pha
   assert.equal(stats.value, 46)
   assert.equal(advanceBuild(work, stats), true)
 })
+test('each actual grid frame advances the meter without reporting readiness before its fence', () => {
+  const pending = ['Preparing textures', 83]
+  assert.equal(gridStatus(pending, false, 0, false), pending)
+  for (const [software, count] of [[true, 2], [false, 3]]) {
+    assert.equal(gridFrames(software), count)
+    let previous = 83
+    for (let i = 0; i < count; i++) {
+      for (const submitted of [false, true]) {
+        const [label, progress] = gridStatus(['Lighting the grid', 84], software, i, submitted)
+        assert.equal(label, (submitted ? 'Finishing' : 'Rendering') + ' grid ' + (i + 1) + '/' + count)
+        assert.ok(progress > previous && progress < 100)
+        previous = progress
+      }
+    }
+  }
+})
+
 test('load estimates use observed throughput and switch to elapsed time on a stall', () => {
   const t = estimateLoad()
   assert.equal(t(0, 3), '')

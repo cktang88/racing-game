@@ -60,6 +60,14 @@ try {
       assert.notEqual(await sound.getAttribute('aria-label'), initial)
       assert.equal(await meter.isVisible(), true)
       assert.equal(await page.evaluate(() => document.body.dataset.renderer), undefined)
+      await page.waitForFunction(() => /s elapsed/.test(document.querySelector('#load-meter small').textContent))
+      await page.evaluate(() => {
+        const stage = document.querySelector('#load-meter span')
+        window.gridPhases = []
+        new MutationObserver(() => window.gridPhases.push(stage.textContent)).observe(stage, {
+          childList: true
+        })
+      })
     }
     release.resolve()
     await page.waitForFunction(
@@ -67,6 +75,14 @@ try {
     )
     assert.equal(await page.evaluate(() => document.body.dataset.drawing), failWorker ? 'local' : 'worker')
     await page.waitForFunction(() => !document.body.dataset.opening && !document.body.dataset.gridLoading)
+    if (!failWorker) {
+      const phases = await page.evaluate(() => window.gridPhases)
+      const count = Number(phases.find(s => s.startsWith('Finishing grid 1/'))?.at(-1))
+      assert.ok(count === 2 || count === 3, phases.join(', '))
+      for (let i = 1; i <= count; i++) {
+        assert.ok(phases.includes('Finishing grid ' + i + '/' + count), phases.join(', '))
+      }
+    }
     assert.equal(await meter.isHidden(), true)
     assert.equal(await page.locator('#loading').isHidden(), true)
     assert.deepEqual(errors, [])

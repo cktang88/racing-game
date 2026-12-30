@@ -29,6 +29,21 @@ export function buildProgress(id) {
   }
 }
 
+export const gridFrames = software => (software ? 2 : 3)
+
+// The renderer reports 84 at first submit. Count each subsequent draw and
+// fence separately, keeping 100 reserved for a fully presented grid.
+export function gridStatus(status, software, complete, submitted) {
+  if (!complete && !submitted && status[1] < 84) return status
+  const count = gridFrames(software)
+  const frame = Math.min(complete + 1, count)
+  const progress = (complete + (submitted ? 0.6 : 0)) / count
+  return [
+    (submitted ? 'Finishing grid ' : 'Rendering grid ') + frame + '/' + count,
+    Math.min(99, 84 + Math.round(15 * progress))
+  ]
+}
+
 // Measure from the first milestone seen. A warm grid can skip scenery
 // entirely. Repeated frames at the same milestone must not wind a timer
 // down to zero while the browser is still compiling the first picture.

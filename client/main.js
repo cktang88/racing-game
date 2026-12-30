@@ -11,6 +11,7 @@ import './style.css'
 import { openRenderer } from './open-renderer.js'
 import { startingRenderer } from './starting-renderer.js'
 import { loadMeter } from './load-meter.js'
+import { gridFrames, gridStatus } from './load-progress.js'
 import { createAudio } from './audio.js'
 import { driverShow } from './course-cues.js'
 import { createScore } from './score.js'
@@ -1169,9 +1170,7 @@ window.addEventListener('hashchange', () => {
 
 function gridProgress() {
   const track = trackFor(race.track)
-  const status = warmFrames || submittedGrid
-    ? ['Preparing starting grid', 87 + Math.round(12 * warmFrames / (world.software ? 2 : 3))]
-    : world.loadingStatus('race')
+  const status = gridStatus(world.loadingStatus('race'), world.software, warmFrames, submittedGrid)
   meter.update('grid-' + race.id, track.name, status, world.software ? 6 : 1.4)
 }
 
@@ -1209,7 +1208,7 @@ function advance(now, dt) {
     } else if (!sentReady && world.drawComplete()) {
       // Re-render the start after texture and material callbacks have run.
       // No simulation time is spent on these frames.
-      if (++warmFrames < (world.software ? 2 : 3)) {
+      if (++warmFrames < gridFrames(world.software)) {
         submittedGrid = false
         return
       }
