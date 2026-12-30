@@ -44,7 +44,9 @@ Publisher stills are linked at full resolution for close inspection. They often 
 - [Forza Horizon 5](https://store.steampowered.com/app/1551360/) · [still 10](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1551360/ss_3c16188972c826942f47991d91b0f6dc17e01fc9.1920x1080.jpg?t=1788546569) — The water is most legible where low glancing light reveals the ripples. Check the spring lips at 1,854 m and the turquoise shelf on the outside of the climb.
 - [Screamer](https://store.steampowered.com/app/2814990/) · [still 04](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2814990/73df4f6dcf6a14270488dbc904f5b3b2968bd2a1/ss_73df4f6dcf6a14270488dbc904f5b3b2968bd2a1.1920x1080.jpg?t=1790691364) — Discontinuous rusty ground cover separates the edge of the road from the heavy structure. Inspect the foot of the column clusters on the climb out of Firebreak.
 
-### The ridge launch and the steam main
+### Earlier tests at the ridge launch and steam main
+
+Both comparisons below predate the road rebuild. The asphalt, steel guardrails and highway chevrons in these frames have since been replaced. See the [current steam crossing](racing/field/caldera-vent.webp), [rim exit](racing/field/caldera-exit.webp) and [road guide](roadside.md) for the surfaces and signs in the game today.
 
 The two columns show the same chase views at 40 m/s. The earlier build is on the left. At 1,259 m the larger drift sits against the left rail. The guide lights and the wheel tracks up the ramp stay clear. At 2,017 m the low cloud passes in front of two distant chevrons. The nearer signs still point through the bend.
 
