@@ -10,6 +10,7 @@ import { batches, frame, randomSource, tau, MID } from './lido-batch.js'
 import { nursery } from './lido-plants.js'
 import { dividerRoom, roadSections } from './ribbons.js'
 import { courseTextures } from './textures.js'
+import { tiltSide, tiltStation } from './vale-lists.js'
 
 const { sin, cos, PI } = Math
 const timber = 0x76462c,
@@ -782,6 +783,7 @@ function* orchard(b, track, software, shade, houses, soil) {
     for (let s = side < 0 ? 1700 : 2090; s < 3100; s += 1.36 + rng() * 1.15) {
       if (++patch % 32 === 0) yield
       if (s % 155 < 32 || Math.abs(s - 2580) < 8) continue
+      if (side === tiltSide && Math.abs(s - tiltStation) < 48) continue
       const p = track.sample(s, side * (12.87 + rng() * 1.64))
       const wheat = sin(s * 0.029 + side) > 0.12
       const y = soil ? soil(p.x, p.z) + 1.65 : p.y
@@ -808,7 +810,7 @@ function* farmyard(b, track, random, shade, soil) {
     [2470, 1],
     [2600, -1],
     [2810, 1],
-    [2890, -1]
+    [2860, -1]
   ]) {
     yield
     sheaves(b, track, start, side, shade, false, soil)
@@ -819,7 +821,7 @@ function* farmyard(b, track, random, shade, soil) {
     [2210, 1],
     [2390, -1],
     [2730, 1],
-    [2940, -1],
+    [2844, -1],
     [3050, 1]
   ]) {
     yield
@@ -832,7 +834,7 @@ function* farmyard(b, track, random, shade, soil) {
     let previous
     for (let s = 1700; s < 3100; s += 5) {
       if (s % 200 === 0) yield
-      if ((side > 0 && s < 2090) || s % 155 < 32) {
+      if ((side > 0 && s < 2090) || s % 155 < 32 || (side === tiltSide && Math.abs(s - tiltStation) < 48)) {
         previous = null
         continue
       }

@@ -7,6 +7,7 @@ import { citadelSteps } from './citadel.js'
 import { courseTextures } from './textures.js'
 import { roadVisibility } from './road-culling.js'
 import { randomSource } from './lido-batch.js'
+import { clearLists, listsSteps } from './vale-lists.js'
 
 const { sin, cos, min, max, floor, hypot } = Math
 
@@ -73,7 +74,11 @@ export function* valeGround(group, track, software) {
   const branches = []
   const rows = []
   const growth = randomSource(6218)
+  const clearing = clearLists(track)
   function crown(x, y, z, size, tile, near, axis) {
+    // Keep the planting sequences intact beyond the field.
+    const omit = clearing(x, z)
+    const start = branches.length
     // The fourth atlas cell is a tall cypress, never a broadleaf crown.
     if (tile === 3) tile = 4
     const hedge = size < 4
@@ -81,6 +86,7 @@ export function* valeGround(group, track, software) {
     const reach = size * (0.84 + growth() * 0.46)
     const hue = 0.35 + growth() * 0.27
     function leaf(a, cx, base, cz, width, height, species, energy) {
+      if (omit) return
       const u = (species % 4) * 0.25 + 0.001,
         v = species === 4 ? 0.501 : 0.751
       const dx = cos(a) * width * 0.5,
@@ -119,6 +125,7 @@ export function* valeGround(group, track, software) {
     branches.push([fork, [x, y + size * 0.61, z], size * 0.015, size * 0.004])
     for (let k = 0; k < 2; k++)
       leaf(tilt + (k * Math.PI) / 2, x, y + size * 0.49, z, reach * 0.64, size * 0.53, tile, 1.05)
+    if (omit) branches.length = start
   }
   // Match Three's indexed face accumulation order. Once the row below
   // is available we can finish a strip without one final full-grid pass.
@@ -403,6 +410,8 @@ export function* addValeSteps(group, track, software) {
   branches.length = 0
   yield
   yield* hamletSteps(group, track, software, b, soil)
+  yield
+  yield* listsSteps(group, b, track, software, soil)
   yield
   yield* citadelSteps(group, track, software, b)
   yield
