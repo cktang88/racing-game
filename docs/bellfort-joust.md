@@ -6,6 +6,16 @@ Look left as the orchard road bends right. Two pennants mark the ends of a strip
 
 The chase view above is at 2,917 m and 40 m/s. The two shots below use a camera at the spectator rail so you can see the split and the fall less than a second apart. The race camera stays with your car.
 
+## Take a seat by the rail
+
+After the race choose **Replay** on the results screen. Tap **Trackside** or press **T** until you see **Lance strike**. Press **R** twice from normal speed to watch at 0.5×. The camera picks up the horses just before contact and follows the red rider to the ground. Switch drivers or drag the timeline to return to the road early.
+
+[![Lance strike highlighted on the replay timeline, with both shields and approaching riders in view](racing/field/rail-replay.webp)](racing/field/rail-replay.webp)
+
+At 800 × 450 the two helmets span about 256 pixels at impact from this camera. In two chase recordings at the same resolution they were only 19 to 23 pixels apart. The view changes on an explicit replay selection. You keep steering through the right turn in the race.
+
+## Close-ups
+
 [Watch the strike and fall from the rail](racing/field/joust.mp4) (5 seconds, silent). The clip shows two seconds of the in-game animation at 40% speed. Follow the broken tips over the divider and the dust kicked up as the rider slides.
 
 | The tips split against the shields | The bay carries on without its rider |
