@@ -1,3 +1,4 @@
+import { workyard } from './vale-workyards.js'
 import { timberHouse } from './vale-timber.js'
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { sheaves, strawTexture } from './vale-harvest.js'
@@ -420,6 +421,12 @@ function house(b, p, side, random, farm, shop, soil) {
     shopSign(b, f, w * 0.36, front, shade)
     stall = marketStall(b, f, yaw, -w * 0.15, front + 0.06, shade, soil)
   }
+  const yard = !farm && (plaster || style > -0.48)
+  if (yard) {
+    const trades = ['cloth', 'wood', 'entry', 'wine', 'home']
+    const trade = Math.abs(Math.floor(p.x * 7.41 + p.z * 0.523)) % trades.length
+    workyard(b, f, yaw, half, side, shade, soil, trades[trade])
+  }
   if (plaster) {
     timberHouse(b, f, yaw, half, front, floors, side, shop, style, vary)
     return stall
@@ -450,7 +457,7 @@ function house(b, p, side, random, farm, shop, soil) {
     // Approaching racers see the end wall before they see the shop.
     const endYaw = yaw - (s * PI) / 2
     const end = frame(f(s * (half + 0.16), 0), endYaw)
-    if (!farm && s === side && style < 0.48)
+    if (!farm && s === side && !yard)
       wallVine(b, end, -s * 3.32, h * (0.72 - 0.18 * style))
     if (!hip) {
       b.box(end(0, h + 0.58), 0.51, 0.88, 0.09, shadow, endYaw)
@@ -470,6 +477,7 @@ function house(b, p, side, random, farm, shop, soil) {
           b.box(end(u, y + 1.17, 0.08), 1.12, 0.065, 0.1, timber, endYaw, 'trim', MID)
         }
       }
+      if (yard && s === side) continue
       b.face(pane(end, u, 1.11, -0.12, 0.21, 1.3), shadow, 'trim', null, 0.59, 0.2)
       b.box(end(u, 1.03, -0.1), 0.81, 0.16, 0.34, 0xb89670, endYaw, 'ashlar', MID)
       b.box(end(u, 2.51, -0.13), 0.73, 0.2, 0.28, 0xcfbd98, endYaw, 'ashlar', MID)
