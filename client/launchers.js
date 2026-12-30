@@ -1,8 +1,8 @@
 import { finishBuild } from './build-steps.js'
 import { roadSetting } from './road-setting.js'
-import { paintedFloor, paintedLaunch } from './painted-launchers.js'
+import { boostRepeats, paintedFloor, paintedLaunch } from './painted-launchers.js'
 import * as T from 'three'
-import { JUMP, PAD } from '../shared/surfaces.js'
+import { JUMP, PAD, padSpan } from '../shared/surfaces.js'
 import { texture, textureSteps } from './textures.js'
 
 const TAU = 2 * Math.PI
@@ -149,8 +149,8 @@ function chaseTexture() {
 // from the foot of a ramp to its lip, or between the two detection edges.
 export function mechanism(track, feature, jump) {
   const width = jump ? (feature.width ?? JUMP.half) : PAD.half
-  const length = jump ? JUMP.run : PAD.span * 2
-  const start = feature.s - (jump ? JUMP.run : PAD.span)
+  const length = jump ? JUMP.run : padSpan(feature) * 2
+  const start = feature.s - (jump ? length : length / 2)
   const rise = jump ? JUMP.height : 0
   const point = (x, z, offset = 0) => {
     const p = track.sample(start + z, feature.x + x, feature.route)
@@ -242,7 +242,7 @@ function accelerator(spec, jump, steel, light) {
   const beam = new T.Color(jump ? 0xff9906 : 0x04eaff).multiplyScalar(2.7)
   const core = new T.Color(jump ? 0xffdf47 : 0x85fcff).multiplyScalar(3.3)
   const top = (x, z, h = 0) => slope(x, z, 0.035 + h)
-  const steps = jump ? 14 : 10
+  const steps = jump ? 14 : Math.ceil(run / 1.4)
   for (const side of [-1, 1]) {
     if (jump) approach(point, side, w, steel, light)
     // Bevelled rub rail, slotted light bar, bolt heads and back plate.
@@ -342,13 +342,13 @@ function accelerator(spec, jump, steel, light) {
   }
   // The lift has three broad folded vanes while boost uses a split intake
   // feeding narrow successive chevrons. Their spacing survives foreshortening.
-  const bands = jump ? 3 : 4
+  const bands = jump ? 3 : Math.floor(run / 2.25)
   for (let i = 0; i < bands; i++) {
     const phase = (i + 0.5) / bands
     const span = w - (jump ? 0.39 : 0.325)
-    const z = jump ? 1.47 + i * 3.28 : 0.67 + i * 1.79
     const fold = jump ? 1.63 : 0.94
     const thickness = jump ? 1.04 : 0.46
+    const z = jump ? 1.47 + i * 3.28 : phase * run - (fold + thickness) / 2
     for (const side of [-1, 1]) {
       const center = jump ? 0.038 : 0.086
       function region(target, col, a, b, height, bleed = 0) {
@@ -472,7 +472,7 @@ export function* launcherSteps(owner, track, strip, light) {
         top,
         start,
         start + length,
-        1,
+        jump ? 1 : boostRepeats(length),
         0.37,
         feature.route,
         false,

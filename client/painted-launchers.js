@@ -1,13 +1,25 @@
 import * as T from 'three'
 import { textureSteps } from './textures.js'
-import { JUMP, PAD } from '../shared/surfaces.js'
+import { JUMP } from '../shared/surfaces.js'
+
+// Keep whole panels of four arrows on each strip. The same repeat count
+// drives the road UVs and the placement of the pale moving highlights.
+const boostPanel = 8
+export function boostRepeats(length) {
+  return Math.max(1, Math.round(length / boostPanel))
+}
 
 // Shared by the paint and its moving highlight, in metres from the foot.
 // Fewer, taller folds distinguish takeoff from boost even without colour.
-function folds(jump, draw) {
-  for (let i = 0; i < (jump ? 3 : 4); i++) {
-    if (jump) draw(1.34 + i * 3.35, 1.66, 1.09)
-    else draw(0.4 + i * 1.81, 0.93, 0.77)
+function folds(jump, length, draw) {
+  if (jump) {
+    for (let i = 0; i < 3; i++) draw(1.34 + i * 3.35, 1.66, 1.09)
+    return
+  }
+  const repeats = boostRepeats(length)
+  const scale = length / (repeats * boostPanel)
+  for (let panel = 0; panel < repeats; panel++) {
+    for (let i = 0; i < 4; i++) draw((panel * boostPanel + 0.4 + i * 1.81) * scale, 0.93 * scale, 0.77 * scale)
   }
 }
 
@@ -39,8 +51,9 @@ function border(c, w, h, stone, jump) {
 }
 
 function arrows(c, w, h, jump) {
-  const scale = h / (jump ? JUMP.run : PAD.span * 2)
-  folds(jump, (start, fold, height) => {
+  const length = jump ? JUMP.run : boostPanel
+  const scale = h / length
+  folds(jump, length, (start, fold, height) => {
     const band = (offset, thickness, edge, colour) => {
       const y = h - (start + offset) * scale
       const z = y - fold * scale
@@ -200,7 +213,7 @@ export function paintedLaunch(spec, jump, lanes, wood, light) {
   const accent = jump ? 0.61 : 0.42
   for (let lane = 0; lane < lanes; lane++) {
     const center = (2 * lane + 1) * half - spec.width
-    folds(jump, (start, fold, height) => {
+    folds(jump, spec.length, (start, fold, height) => {
       for (const sign of [-1, 1]) {
         const edge = (u, t) =>
           spec.slope(center + sign * u * half * 0.765, start + (1 - u) * fold + height * t, 0.047)

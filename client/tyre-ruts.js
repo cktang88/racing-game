@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { trackFor, CUT_WIDTH, HALF_WIDTH } from '../shared/track.js'
-import { JUMP, PAD, onShoulder } from '../shared/surfaces.js'
+import { JUMP, PAD, padSpan, onShoulder } from '../shared/surfaces.js'
 import { loosePatch } from './districts.js'
 import { rearRubber } from './impact-skids.js'
 import { looseSurface } from './tyre-plume.js'
@@ -130,7 +130,7 @@ function bed(track, s, x, route) {
       const d = ramp.s - s
       if (d >= 0 && d <= JUMP.run && abs(x - ramp.x) < (ramp.width ?? JUMP.half)) return
     }
-    for (const pad of track.pads) if (abs(pad.s - s) < PAD.span && abs(x - pad.x) < PAD.half) return
+    for (const pad of track.pads) if (abs(pad.s - s) < padSpan(pad) && abs(x - pad.x) < PAD.half) return
   }
   const shoulder = !route && onShoulder(track, s, x)
   const patch = route ? null : loosePatch(track, s, x)

@@ -4,6 +4,7 @@ import { readFileSync, statSync } from 'node:fs'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { pickupRows } from '../shared/course.js'
+import { padSpan } from '../shared/surfaces.js'
 import { ribbons, roadSections } from '../client/ribbons.js'
 import { splitStreets } from '../client/districts.js'
 import { districtSetting, roadSetting } from '../client/road-setting.js'
@@ -30,6 +31,7 @@ for (const track of Object.values(TRACKS)) {
       assert.ok(s > 36 && s < track.length - 46)
       assert.ok(track.cuts.every(cut => s <= cut.start - 30 || s >= cut.end + 18))
       assert.ok(pickupRows[track.id].every(row => Math.abs(s - row) >= 12))
+      assert.ok(track.pads.every(pad => Math.abs(s - pad.s) >= padSpan(pad) + 6))
       assert.ok(stamps.every(([at]) => s === at || Math.abs(at - s) > 8))
     }
   })

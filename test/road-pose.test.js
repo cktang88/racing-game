@@ -5,7 +5,7 @@ import { alignToRoad } from '../client/road-pose.js'
 import { axles } from '../client/car-curves.js'
 import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
 import { solveChassis, suspension, wheelMotion } from '../shared/vehicle.js'
-import { JUMP } from '../shared/surfaces.js'
+import { JUMP, padSpan } from '../shared/surfaces.js'
 import { TRACKS } from '../shared/track.js'
 
 function rig() {
@@ -56,7 +56,7 @@ test('wheels follow changes in grade while sliding on the inside and outside of 
       for (let s = 0; s < track.length; s += 6)
         for (const x of [-6, 0, 6]) {
           if (Math.abs(x) > track.edge(s, Math.sign(x)) - 1.8) continue
-          if (track.pads.some(p => Math.abs(s - p.s) < 7) || track.ramps.some(r => Math.abs(s - r.s) < 15))
+          if (track.pads.some(p => Math.abs(s - p.s) < padSpan(p) + 3) || track.ramps.some(r => Math.abs(s - r.s) < 15))
             continue
           check(root, track, { s, x, route: 0, yaw, lift: 0, air: 0, tilt: 0 }, null, 0.023)
         }
@@ -70,7 +70,7 @@ test('the extended inside line keeps all four patches against steep switchbacks'
     for (let s = 0; s < track.length; s++) {
       const p = track.sample(s)
       if (Math.abs(p.pitch) < 0.13 || Math.abs(p.curvature) < 0.015) continue
-      if (track.pads.some(p => Math.abs(s - p.s) < 7) || track.ramps.some(r => Math.abs(s - r.s) < 15))
+      if (track.pads.some(p => Math.abs(s - p.s) < padSpan(p) + 3) || track.ramps.some(r => Math.abs(s - r.s) < 15))
         continue
       const x = Math.sign(p.curvature) * 7.6
       if (Math.abs(x) > track.edge(s, Math.sign(x)) - 1.05) continue

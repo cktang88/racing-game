@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
-import { JUMP, PAD } from '../shared/surfaces.js'
+import { JUMP, PAD, padSpan } from '../shared/surfaces.js'
 
 const up = new Vector3(0, 1, 0)
 const slope = JUMP.height / JUMP.run
@@ -21,7 +21,7 @@ function plateHeight(track, c) {
   // Blend the 33 mm of deck thickness over a wheelbase as the axles run
   // on and off boost plates. No change to the boost activation area.
   for (const pad of track.pads) {
-    const d = Math.abs(track.gap(c.s - pad.s)) - PAD.span
+    const d = Math.abs(track.gap(c.s - pad.s)) - padSpan(pad)
     const w = Math.abs(c.x - pad.x) - PAD.half
     if (d < 1.4 && w < 0.9) return plate * Math.min(1, 0.5 - d / 2.8) * Math.min(1, 0.5 - w / 1.8)
   }
