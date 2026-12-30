@@ -1,4 +1,5 @@
 import { finishBuild } from './build-steps.js'
+import { rimLightSteps } from './caldera-radiance.js'
 import { fireFields } from './caldera-fire.js'
 import { quarrySteps } from './caldera-blast.js'
 import { volcanicFloor, tephra, thermal } from './caldera-geology.js'
@@ -1021,8 +1022,10 @@ export function* addCalderaSteps(group, track, software) {
   drums.build(head, materials.hardware, 'buckets', false)
   yield
   const cull = yield* buildSteps(track)
+  const light = yield* rimLightSteps(group)
   const air = basinAir(group, track, frame, ground, materials.dust)
-  return (time, dt, camera, scale) => {
+  return (time, dt, camera, scale, _sunMap, _live, _me, ages) => {
+    light(ages)
     update(time)
     flow(time)
     // Beyond the ridge neither the bridge nor its train is visible.
