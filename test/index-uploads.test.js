@@ -85,3 +85,47 @@ for (const Type of [Uint16Array, Uint32Array])
     show(null)
     upload()
   })
+
+test('span plane masks retain exactly the individual frustum tests across cuts and tall views', () => {
+  const positions = [], indices = [], ends = [], cells = []
+  for (let i = 0; i < 257; i++) {
+    const angle = i / 39
+    const x = 83 * Math.sin(angle)
+    const y = 27 * Math.cos(5 * angle)
+    const z = 111 * Math.cos(angle)
+    positions.push(x, y, z, x + 2, y + 5, z - 3, x - 1, y + 4, z + 2)
+    indices.push(3 * i, 3 * i + 1, 3 * i + 2)
+    ends.push(indices.length)
+  }
+  const geometry = new T.BufferGeometry()
+  const points = new T.Float32BufferAttribute(positions, 3)
+  geometry.setAttribute('position', points)
+  geometry.setIndex(indices)
+  for (let i = 0; i < points.count; i += 3) {
+    const box = new T.Box3()
+    for (let k = i; k < i + 3; k++) box.expandByPoint(new T.Vector3().fromBufferAttribute(points, k))
+    cells.push(box.expandByScalar(0.06))
+  }
+  const compact = indexCells(new T.Mesh(geometry), ends)
+  const camera = new T.PerspectiveCamera(62, 1.7, 0.12, 145)
+  const view = new T.Frustum()
+  for (const system of [T.WebGLCoordinateSystem, T.WebGPUCoordinateSystem]) {
+    camera.coordinateSystem = system
+    for (let k = 0; k < 48; k++) {
+      camera.position.set(Math.sin(k) * 48, 26 * Math.cos(k / 3), Math.cos(k) * 97)
+      camera.lookAt(133 * Math.sin(k / 2), 12, 88 * Math.cos(k / 2))
+      camera.aspect = k % 3 ? 16 / 9 : 9 / 19
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      view.setFromProjectionMatrix(
+        new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+        system
+      )
+      compact(view)
+      const expected = indices.filter(i => view.intersectsBox(cells[Math.floor(i / 3)]))
+      assert.deepEqual(Array.from(geometry.index.array.subarray(0, geometry.drawRange.count)), expected)
+    }
+  }
+  compact(null)
+  assert.deepEqual(Array.from(geometry.index.array), indices)
+})

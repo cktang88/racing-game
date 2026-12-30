@@ -11,6 +11,35 @@ function outside(box, eye, radius) {
   )
 }
 
+// For each span, pass only the planes it actually crosses down to
+// its children. A span entirely in view has no remaining plane tests.
+// The corner signs and strict comparisons match Frustum.intersectsBox.
+function planesForSpan(planes, { min, max }) {
+  let mask = 0
+  for (let i = 0; i < 6; i++) {
+    const { normal: n, constant } = planes[i]
+    const x = n.x > 0, y = n.y > 0, z = n.z > 0
+    const high = n.x * (x ? max.x : min.x) + n.y * (y ? max.y : min.y) + n.z * (z ? max.z : min.z)
+    if (high + constant < 0) return -1
+    const low = n.x * (x ? min.x : max.x) + n.y * (y ? min.y : max.y) + n.z * (z ? min.z : max.z)
+    if (low + constant < 0) mask |= 1 << i
+  }
+  return mask
+}
+
+function clipped(planes, mask, { min, max }) {
+  while (mask) {
+    const i = 31 - Math.clz32(mask)
+    const { normal: n, constant } = planes[i]
+    const x = n.x > 0 ? max.x : min.x
+    const y = n.y > 0 ? max.y : min.y
+    const z = n.z > 0 ? max.z : min.z
+    if (n.x * x + n.y * y + n.z * z + constant < 0) return true
+    mask ^= 1 << i
+  }
+  return false
+}
+
 // Each long strip lives in one indexed mesh per material. Keep all vertices
 // fixed for smooth normals across cut boundaries and junctions. Only compact
 // complete cells of triangles into the front of the GPU's index buffer.
@@ -65,14 +94,16 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail) {
     let count = 0,
       first = Infinity,
       end = 0
+    const planes = frustum instanceof Frustum && frustum.planes
     for (const span of spans) {
-      if (frustum && span.box && !frustum.intersectsBox(span.box, true)) {
+      const mask = planes && span.box ? planesForSpan(planes, span.box) : 63
+      if (mask < 0 || (!planes && frustum && span.box && !frustum.intersectsBox(span.box, true))) {
         span.hidden = true
         continue
       }
       for (let i = span.start; i < span.stop; i++) {
         const cell = cells[i]
-        if (frustum && !frustum.intersectsBox(cell.box)) {
+        if (planes ? mask && clipped(planes, mask, cell.box) : frustum && !frustum.intersectsBox(cell.box)) {
           cell.offset = -1
           continue
         }
