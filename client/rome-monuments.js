@@ -28,6 +28,13 @@ export function romanStone(group, materials, software) {
     }
     const common = { vertexColors: true, side: T.DoubleSide, map: map('diff') }
     if (software) return new T.MeshLambertMaterial(common)
+    if (name === 'lime')
+      return new T.MeshStandardMaterial({
+        ...common,
+        normalMap: map('normal'),
+        normalScale: new T.Vector2(0.52, 0.52),
+        roughness: 0.96
+      })
     const packed = map('orm')
     const scale = name === 'lapis' ? 0.77 : 1.14
     return new T.MeshStandardMaterial({
@@ -46,6 +53,7 @@ export function romanStone(group, materials, software) {
   materials.carving = materials.ashlar
   materials.ashlar = material('lapis')
   materials.frieze = material('acanthus')
+  materials.painted = material('lime')
 }
 
 // Each strip is kept a few texels inside its row at oblique angles.

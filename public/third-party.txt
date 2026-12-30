@@ -149,6 +149,11 @@ https://polyhaven.com/a/chipped_concrete — Amal Kumar
 https://polyhaven.com/a/red_sandstone_pavement — Amal Kumar
 https://polyhaven.com/a/dirty_concrete — Rob Tuytel
 
+Via Imperia lime render, Poly Haven, CC0
+https://polyhaven.com/a/grey_plaster_03 — Rob Tuytel
+The 512 px colour and normal textures are derived from the 1K diffuse
+and OpenGL normal images. The diffuse has been neutralised for tinting.
+
 Cloud detail for Nami Crossing
 Sunflowers (Pure Sky) by Sergej Majboroda and Jarod Guest, CC0
 https://polyhaven.com/a/sunflowers_puresky

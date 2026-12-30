@@ -1,5 +1,6 @@
 import { inWorker } from './paint-source.js'
 import * as T from 'three'
+import { insulaPlot } from './insula.js'
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { roadVisibility } from './road-culling.js'
 import { terraces } from './terraces.js'
@@ -380,10 +381,12 @@ function* causeways(b, track) {
 // Ostia's insulae have shallow relieving arches over deep windows.
 // Build each recess into the wall so the returning jamb
 // remains visible from the steep angle of the chase camera.
-function insulaWall(b, f, w, d, levels, stucco, side, detailed, style, balcony) {
+function insulaWall(b, f, w, d, levels, stucco, side, detailed, style, balcony, plot) {
   const bays = floor(w * 0.58 + style() * 0.95)
   const pitch = (2 * w) / bays
-  const wood = [0x734533, 0x87482e, 0x674838, 0x774022][floor(style() * 4)]
+  const timber = [0x734533, 0x87482e, 0x674838, 0x774022][floor(style() * 4)]
+  const wood = plot?.wood ?? timber
+  const finish = plot?.finish ?? 'masonry'
   const phase = style()
   const arches = style() < 0.66
   const p = (x, y, z = 0) => f(x, y, side * (d + z))
@@ -391,7 +394,7 @@ function insulaWall(b, f, w, d, levels, stucco, side, detailed, style, balcony) 
     b.face(
       [p(x, y), p(right, y), p(right, top), p(x, top)],
       dye,
-      'masonry',
+      finish,
       [phase + x * 0.28, y * 0.63, phase + right * 0.28, top * 0.63],
       bottom,
       light
@@ -403,7 +406,7 @@ function insulaWall(b, f, w, d, levels, stucco, side, detailed, style, balcony) 
     const sill = y + (k && !(balcony && k === 1) ? 1.06 : 0.21)
     const head = top - (k ? 1.02 : 0.78)
     const r = k ? 0.46 + style() * 0.28 : pitch * 0.32
-    const tone = k ? stucco : 0xf9bc87
+    const tone = k ? stucco : plot?.shop ?? 0xf9bc87
     const surface = 0.82 + style() * 0.21
     if (k) panel(-w, w, y, sill, tone, 0.83, 0.96)
     panel(-w, w, head, top, tone, surface, k + 2 === levels.length ? 0.41 : 0.92)
@@ -423,7 +426,7 @@ function insulaWall(b, f, w, d, levels, stucco, side, detailed, style, balcony) 
       const rim = [p(edge, sill), p(left, sill), p(left, head), p(edge, head)]
       for (let i = 0; i < 4; i++) {
         const n = (i + 1) % 4
-        b.face([base[i], base[n], rim[n], rim[i]], tone, 'masonry', null, 0.09, i === 2 ? 0.29 : 0.78)
+        b.face([base[i], base[n], rim[n], rim[i]], tone, finish, null, 0.09, i === 2 ? 0.29 : 0.78)
       }
       if (!k) continue
       const sillEdge = r + 0.16
@@ -523,7 +526,9 @@ function shopShade(b, f, x, z, w, fabric, style) {
 
 // Limewashed insulae and courtyard farms. The street-facing shop bay
 // sits behind a tiled loggia; the roof ridges run along the street.
-function villa(b, center, yaw, rng, floors, detailed, soil) {
+function villa(b, center, yaw, rng, floors, plot, soil) {
+  const detailed = !!plot
+  const finish = plot?.finish ?? 'masonry'
   const { box, face, beam } = b
   const w = 5.8 + 3 * rng(),
     d = 4.1 + rng() * 2
@@ -538,15 +543,16 @@ function villa(b, center, yaw, rng, floors, detailed, soil) {
   const ridge = w - 3.7 * style()
   const terrace = profile > 0.69
   const balcony = detailed && floors > 1 && (profile * 4) % 1 < 0.51
-  const stucco = [0xffd49f, 0xf5e3b8, 0xe29969, 0xebc78c, 0xffedae][floor(5 * rng())]
+  const base = [0xffd49f, 0xf5e3b8, 0xe29969, 0xebc78c, 0xffedae][floor(5 * rng())]
+  const stucco = plot?.wall ?? base
   const roof = rng() > 0.5 ? 0xfba791 : 0xffe5be
-  box(f(0, -4), 2 * w, 8, 2 * d, stucco, yaw, 'masonry')
+  box(f(0, -4), 2 * w, 8, 2 * d, base, yaw, 'masonry')
   box(f(0, -1.9), 2 * w + 0.57, 4.27, 2 * d + 0.48, 0xe1c99e, yaw, 'ashlar')
   box(f(0, h - 0.13), 2 * w + 0.42, 0.27, 2 * d + 0.36, 0xd4a682, yaw, 'ashlar')
   for (const side of [-1, 1]) {
     if (terrace) {
-      box(f(0, h + 0.4, d * side), 2 * w + 0.34, 0.82, 0.38, stucco, yaw, 'masonry')
-      box(f(w * side, h + 0.4), 0.38, 0.82, 2 * d, stucco, yaw, 'masonry')
+      box(f(0, h + 0.4, d * side), 2 * w + 0.34, 0.82, 0.38, stucco, yaw, finish)
+      box(f(w * side, h + 0.4), 0.38, 0.82, 2 * d, stucco, yaw, finish)
     } else {
       const low = side * (d + 0.57)
       face(
@@ -571,18 +577,18 @@ function villa(b, center, yaw, rng, floors, detailed, soil) {
     face(
       [f(side * w, 0, -d), f(side * w, 0, d), f(side * w, h, d), f(side * w, h, -d)],
       stucco,
-      'masonry',
+      finish,
       [0, 0, 0.56 * d, h * 0.61],
       0.63,
       0.97
     )
-    insulaWall(b, f, w, d, levels, stucco, side, detailed && side === 1, style, balcony && side === 1)
+    insulaWall(b, f, w, d, levels, stucco, side, detailed && side === 1, style, balcony && side === 1, plot)
   }
   // A stair head and a shaded roof terrace break up the silhouette of
   // taller insulae. The set-back room also reads from the valley below.
   if (terrace) {
     const x = (style() - 0.5) * w
-    box(f(x, h + 1.46, -1), 5.6, 2.94, 4.8, stucco, yaw, 'masonry')
+    box(f(x, h + 1.46, -1), 5.6, 2.94, 4.8, stucco, yaw, finish)
     box(f(x, h + 2.97, -1), 6.2, 0.34, 5.5, roof, yaw, 'roof')
     face(
       [f(x - 0.6, h, 1.41), f(x + 0.6, h, 1.41), f(x + 0.6, h + 2.24, 1.41), f(x - 0.6, h + 2.24, 1.41)],
@@ -754,11 +760,12 @@ function* settlements(b, track, land, software) {
     return false
   }
   for (const [a, c, sign, levels] of streets) {
-    for (let s = a; s < c; s += 21 + rng() * 6) {
+    for (let s = a, lot = 0; s < c; s += 21 + rng() * 6, lot++) {
       const p = track.sample(s, sign * (22.5 + rng() * 4))
       if (reserved(p.x, p.z, 11) || inspect(p.x, p.z).d < 11) continue
       ground.shade(p.x, p.z, 13.4, 0.72)
-      villa(b, [p.x, p.y, p.z], p.heading + (sign * PI) / 2, rng, levels + floor(rng() * 1.52), true, ground)
+      const plot = insulaPlot(a, lot, sign, s)
+      villa(b, [p.x, p.y, p.z], p.heading + (sign * PI) / 2, rng, levels + floor(rng() * 1.52), plot, ground)
       reserve(p)
       yield
     }
@@ -772,7 +779,7 @@ function* settlements(b, track, land, software) {
     if (crowded(x, z, 24)) continue
     const y = ground(x, z)
     if (abs(y - ground(x + 9, z + 9)) > 5) continue
-    villa(b, [x, y + 0.26, z], (rng() - 0.5) * 0.37, rng, 1 + floor(3 * rng()), false)
+    villa(b, [x, y + 0.26, z], (rng() - 0.5) * 0.37, rng, 1 + floor(3 * rng()))
     reserve({ x, z })
   }
   return crowded
