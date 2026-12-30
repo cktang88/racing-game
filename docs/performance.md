@@ -52,7 +52,7 @@ The [28 individual runs](racing/event-frame-times.csv) include two passes per bu
 | Caldera Run · opening straight | 74 | 4,841 → 2,314 | 2.09× | 11,002 → 4,777 | 505,212 → 273,912 |
 | Caldera Run · first blast | 602 | 6,222 → 1,958 | 3.18× | 11,302 → 4,334 | 470,742 → 254,584 |
 
-Each comparison uses Chromium 156 with SwiftShader, a 1024 × 614 viewport, eight cars and the four-core browser profile. The browser ran on three shared CPU cores. The scene buffer was 1024 × 614 at `904568e` and 768 × 460 at `086a5ea`. The results include changes in lighting and geometry as well as resolution. Both builds used the same script as the first pickup row above.
+Each comparison uses Chromium 156 with SwiftShader, a 1024 × 614 viewport, eight cars and the four-core browser profile. The browser launched with three shared CPU cores selected. SwiftShader could schedule its own threads outside that set. The scene buffer was 1024 × 614 at `904568e` and 768 × 460 at `086a5ea`. The results include changes in lighting and geometry as well as resolution. Both builds used the same script as the first pickup row above.
 
 We ran each pair in one order and then the reverse. Each cell averages the two run summaries for that build, rounding only for display. Shared-host timings vary considerably. At the joust, for example, the two baseline medians were 1,463 and 3,599 ms. Use the CPU and triangle counts alongside the wall times. For a local comparison, use the same command at each revision and change the station and circuit together.
 
@@ -75,7 +75,7 @@ With the new roads and bridges, an eight-car field finished each sampled frame i
 
 For each row we ran one pair in each order. We warmed four frames and measured ten as the field moved forward one metre per frame. Each cell gives the mean of the two run summaries per revision. **Nami had the smallest gain.** Its two new medians were 1,412 and 2,069 ms, versus 2,560 and 4,242 ms before. Variation between trials is one reason to check the CPU and geometry counts as well as wall time.
 
-We used the same script from `d4b196f` in both checkouts. The four-core profile simulated device hints on Chromium 156.0.8078.79 with SwiftShader. The 1024 × 614 viewport drew 1024 × 614 on the control and 768 × 460 on the new build. Browser and graphics threads shared three pinned host cores. Other work ran on the two remaining cores under a common CPU quota. These are short, synchronized readback tests. They cannot predict a full lap’s frame rate on a hardware GPU.
+We used the same script from `d4b196f` in both checkouts. The four-core profile simulated device hints on Chromium 156.0.8078.79 with SwiftShader. The 1024 × 614 viewport drew 1024 × 614 on the control and 768 × 460 on the new build. We launched Chromium with three CPU cores selected. A later check showed that SwiftShader could move its worker threads outside that set, so those threads could compete directly with other rendering work on this host. These are short, synchronized readback tests. They cannot predict a full lap’s frame rate on a hardware GPU.
 
 ```sh
 PROFILE=four-core FRAMES=10 WARM=4 STATION=2548 node scripts/performance.mjs caldera
@@ -98,7 +98,7 @@ These [24 software runs](racing/software-frame-times.csv) used the actual SwiftS
 | Caldera Run | 2,548 | 414 → 471 | 0.88× | 1,062 → 875 | 17.6% |
 | Via Imperia | 90 | 431 → 378 | 1.14× | 855 → 738 | 13.7% |
 
-The control used `8505284`. The second checkout had the [buffer change](../client/frame-budget.js) from `6f8a6f1` applied to `2fbb628`. These two snapshots share the same scenery and benchmark code, before the roadside art update. The runs used three shared CPU cores and the same eight cars. Use this command for the bridge view.
+The control used `8505284`. The second checkout had the [buffer change](../client/frame-budget.js) from `6f8a6f1` applied to `2fbb628`. These two snapshots share the same scenery and benchmark code, before the roadside art update. Each run launched Chromium with three cores selected and used the same eight cars. The graphics threads could change their own CPU assignments. Use this command for the bridge view.
 
 ```sh
 PROFILE=device QUALITY=speed FRAMES=12 WARM=5 STATION=2548 node scripts/performance.mjs caldera
@@ -106,7 +106,7 @@ PROFILE=device QUALITY=speed FRAMES=12 WARM=5 STATION=2548 node scripts/performa
 
 ### Caldera arch retest
 
-The inconsistent result at the arch prompted a [longer run at the same spot](racing/rim-check.csv). We kept the same two builds and software driver, pinned the browser and its graphics threads to three cores and ran without another rendering job. We alternated the order in two blocks of four trials (ABBA, BAAB), with seven warm-up frames and 30 measured frames per trial. The field travelled farther than in the short sample above.
+The inconsistent result at the arch prompted a [longer run at the same spot](racing/rim-check.csv). We used the same two builds and software driver and ran without another rendering job. The browser launched with three cores selected. SwiftShader could move its own threads. We alternated the order in two blocks of four trials (ABBA, BAAB), with seven warm-up frames and 30 measured frames per trial. The field travelled farther than in the short sample above.
 
 | Mean of four trials | 524 × 314 | 438 × 262 |
 | --- | ---: | ---: |
@@ -121,7 +121,7 @@ The smaller buffer cut median completion time by 23% in this test. Its slowest t
 
 The rendering worker now continues building the course and cars in short tasks between screen refreshes. It can take up to four extra steps within 24 ms before reporting back. A change of circuit or window size interrupts this work. Texture uploads, shader compilation and the check that the grid has actually drawn still happen on the frame path. The renderer on the main page keeps the shorter slices it shares with input.
 
-We measured [16 starts](racing/worker-load-times.csv) on Chromium 156 with WebGL 2 and SwiftShader, eight cars, a 1024 × 614 viewport and three CPU cores. Each run opened a fresh browser context against a local production build, selected **Single player** and immediately started a race. Times start at the **Full race** click. The first column ends when the meter reaches the car preparation stage and the second when the countdown is released. Rows average two runs per version, reversing the order on the second pair.
+We measured [16 starts](racing/worker-load-times.csv) on Chromium 156 with WebGL 2 and SwiftShader, eight cars, a 1024 × 614 viewport and a three-core launch setting. SwiftShader could also use cores outside that set. Each run opened a fresh browser context against a local production build, selected **Single player** and immediately started a race. Times start at the **Full race** click. The first column ends when the meter reaches the car preparation stage and the second when the countdown is released. Rows average two runs per version, reversing the order on the second pair.
 
 | Circuit | Start of car preparation (s) | First countdown (s) |
 | --- | ---: | ---: |
