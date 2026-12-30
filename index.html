@@ -21,6 +21,14 @@
     #loading progress:indeterminate{background:linear-gradient(90deg,#ffffff38 30%,#ff4b24 30% 51%,#ffffff38 51%) 100% / 260%;animation:launch 1.25s linear infinite}
     @keyframes launch{to{background-position:0%}}
     @media(prefers-reduced-motion:reduce){#loading progress{animation:none!important}}
+    @media(min-aspect-ratio:4/3){
+      #loading:not([data-failed])>div:first-child{justify-self:start}
+      #loading:not([data-failed]) img{width:min(29vw,410px);min-width:0}
+      #loading:not([data-failed]) .series{font-size:clamp(8px,1vw,14px);letter-spacing:.27em}
+    }
+    @media(min-aspect-ratio:4/3) and (max-height:540px){
+      #loading:not([data-failed]) .launch-meter{justify-self:start;width:31vw;text-align:left;justify-items:start;gap:6px}
+    }
     #loading[data-failed]{align-content:center;background:#081425;overflow:auto;padding:12px}
     #loading[data-failed] .series{display:none}
     #loading[data-failed] img{width:min(56vw,300px);min-width:0}

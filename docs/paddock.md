@@ -28,11 +28,17 @@ The publisher galleries in the [visual index](modern-refs.json) use the shot IDs
 
 ## Reproduce
 
-Run `node scripts/bake-circuits.mjs` with the project dependencies and Chromium installed. The optional `CHROMIUM` environment variable overrides the executable. Supply one or more track IDs, such as `nami`, to reshoot individual tracks. To write a comparison copy set `DEST=artifacts/circuit-trials`. The script uses an offscreen 1296 × 965 WebGL render and a high-quality 864 × 643 downsample, with the real game models, track geometry, paint lighting, sun shadows and post-processing. Each camera and each car placement is specified in metres along the route, lateral offset and height. The small route traces come from the playable spline and its two shortcuts.
+Run `node scripts/bake-circuits.mjs` with the project dependencies and Chromium installed. The optional `CHROMIUM` environment variable overrides the executable. Supply one or more track IDs, such as `nami`, to reshoot individual tracks. To write a comparison copy set `DEST=artifacts/circuit-trials`. The script uses an offscreen 1296 × 965 WebGL render and a high-quality 864 × 643 downsample, with the real game models, track geometry, paint lighting, sun shadows and post-processing. Each camera and each car placement is specified in metres along the route, lateral offset and height. The small route traces come from the playable spline and its three shortcuts.
+
+Use `node scripts/bake-circuits.mjs --grid` to photograph the [loading screen](../public/starting-grid.webp). The camera sits at 1,248 m on Lido. The flying boat crosses above the lead car, so both stay within the crop on a portrait phone. The 1,280 × 720 image is downsampled from 1,920 × 1,080. For the garage power cards run `node scripts/bake-circuits.mjs --powers`.
 
 | Costa Lido | Caldera Run | Nami Crossing |
 | --- | --- | --- |
-| ![A coastal run past the sea arch](../public/circuits/lido.webp) | ![Two rivals approach the mesa ramp](../public/circuits/caldera.webp) | ![Three rivals brake into the wet corner under the carp sign](../public/circuits/nami.webp) |
+| ![A flying boat lifts off beyond the low limestone wall](../public/circuits/lido.webp) | ![An eruption at the red arch as three rivals take the crossing](../public/circuits/caldera.webp) | ![Three rivals brake into the wet corner under the carp sign](../public/circuits/nami.webp) |
+
+| Spire Pass | Via Imperia | Bellfort Vale |
+| --- | --- | --- |
+| ![A formation flies under the cables at sunset](../public/circuits/spire.webp) | ![Sand and timber in the circus](../public/circuits/delta.webp) | ![Three cars approach the burning gate](../public/circuits/vale.webp) |
 
 The home camera in [paddock-camera.js](../client/paddock-camera.js) reuses the cached garage outline. It fits the actual car silhouette into the space between the menu and setup controls, then applies the parked car's world rotation and translation. The camera settles after a short opening move, then refines the stationary shot. Reduced motion skips the move. [The projection test](../test/paddock.test.js) checks every car, chassis and aero combination, three phases of the move, all venues and seven viewports.
 

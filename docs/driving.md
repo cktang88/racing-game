@@ -69,7 +69,7 @@ Hold **Gas** to accelerate on touchscreens. Release to coast or press Brake to s
 
 Select the course photo on the home screen or in **Single player**. Use the arrow keys or D-pad to move between circuits, then press Enter or A to pick one. On a phone, scroll through the cards and tap a photo.
 
-[![The six circuit cards with Caldera Run selected, showing a lap of 2.91 km and ten ramps](racing/field/circuit-picker.webp)](racing/field/circuit-picker.webp)
+[![The six circuit cards with Nami Crossing selected, showing the route and a personal best](racing/field/circuit-picker.webp)](racing/field/circuit-picker.webp)
 
 Each card shows the length of one lap and the three shortcuts in the order you reach them. After a solo finish, look beside **Shortcuts** for your best sprint and full-race times. In a multiplayer lobby the host sees the full race distance.
 

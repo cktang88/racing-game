@@ -1,5 +1,6 @@
 // Photograph the game for the circuit and power selectors.
 // Run with --powers and optional circuit or power names to retake a plate.
+// Use --grid to photograph the startup screen at 1280 × 720.
 import { plates } from './power-plates.mjs'
 import { POWERS } from '../shared/powers.js'
 import { createServer } from 'node:http'
@@ -101,6 +102,21 @@ const setups = {
     ]
   ]
 }
+// The boat and lead driver stay inside the central portrait crop.
+const opening = {
+  lido: {
+    'starting-grid': [
+      1248, -2, 2.35, 1285, -12, -0.4, 54, 0,
+      [
+        [1256.4, -2, 0],
+        [1259, -5.7, 7],
+        [1259.6, 3.2, 2],
+        [1264, 0, 1],
+        [1270, 1.86, 4]
+      ]
+    ]
+  }
+}
 const files = sirv('.', { dev: true }),
   assets = sirv('public', { dev: true })
 const server = createServer((req, res) => {
@@ -114,8 +130,9 @@ const server = createServer((req, res) => {
 })
 await new Promise(ready => server.listen(0, '127.0.0.1', ready))
 const powers = process.argv.includes('--powers')
-const filter = process.argv.slice(2).filter(arg => arg !== '--powers')
-const dest = process.env.DEST || (powers ? 'public/powers' : 'public/circuits')
+const splash = process.argv.includes('--grid')
+const filter = process.argv.slice(2).filter(arg => arg !== '--powers' && arg !== '--grid')
+const dest = process.env.DEST || (splash ? 'public' : powers ? 'public/powers' : 'public/circuits')
 assert.deepEqual(
   Object.values(plates)
     .flatMap(group => Object.keys(group))
@@ -123,9 +140,9 @@ assert.deepEqual(
   Object.keys(POWERS).sort()
 )
 await mkdir(dest, { recursive: true })
-const width = powers ? 800 : 864
+const width = splash ? 1280 : powers ? 800 : 864
 const sample = 1.5
-const height = Math.round(width * (powers ? 0.625 : 0.744))
+const height = splash ? 720 : Math.round(width * (powers ? 0.625 : 0.744))
 let browser
 try {
   browser = await chromium.launch({
@@ -133,7 +150,8 @@ try {
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
   })
   for (const [id, pose] of Object.entries(setups)) {
-    const shots = Object.entries(powers ? (plates[id] ?? {}) : { [id]: pose }).filter(
+    const cameras = splash ? opening[id] : powers ? plates[id] : { [id]: pose }
+    const shots = Object.entries(cameras ?? {}).filter(
       ([name]) => !filter.length || filter.includes(id) || filter.includes(name)
     )
     if (!shots.length) continue
@@ -145,7 +163,7 @@ try {
     page.on('pageerror', e => errors.push(e.message))
     await page.goto('http://127.0.0.1:' + server.address().port)
     await page.evaluate(
-      async ([id, w, h, scale, powers]) => {
+      async ([id, w, h, scale, powers, splash]) => {
         const T = await import('three')
         const { createStage } = await import('/client/stage.js')
         const { createFilm } = await import('/client/film.js')
@@ -303,10 +321,10 @@ try {
           if (powers) optics.shutter *= s > d ? 0.17 : 0.67
           film(scene, view, optics, 1)
           ctx.drawImage(renderer.domElement, 0, 0, w, h)
-          return thumb.toDataURL('image/webp', 0.89).split(',')[1]
+          return thumb.toDataURL('image/webp', splash ? 0.83 : 0.89).split(',')[1]
         }
       },
-      [id, width, height, sample, powers]
+      [id, width, height, sample, powers, splash]
     )
 
     for (const [name, frame] of shots) {
