@@ -376,7 +376,7 @@ function projectile({ body: b, light: l }, rotor, c, type) {
   }
 }
 
-export function createCollectibleLibrary() {
+export function createCollectibleLibrary(levels) {
   const atlas = detailMap()
   const materials = {
     shell: new T.MeshStandardMaterial({
@@ -397,8 +397,8 @@ export function createCollectibleLibrary() {
     if (!models.has(type)) {
       const object = new T.Group(),
         rotor = new T.Group()
-      const outer = kit(),
-        inner = kit()
+      const outer = kit(levels),
+        inner = kit(levels)
       const { name, color } = ITEMS[type]
       const make = makers[type] ?? projectile
       make(outer, inner, color, type)

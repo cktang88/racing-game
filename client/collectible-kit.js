@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { CASE, LENS } from './weapon-finish.js'
+import { distanceIndices, storeDistance } from './collectible-detail.js'
 
 export const { PI, cos, sin } = Math
 export const TAU = PI * 2,
@@ -17,12 +18,13 @@ const euler = new T.Euler(),
   color = new T.Color()
 const origin = [0, 0, 0],
   zUp = [PI / 2, 0, 0]
-function surface(lit) {
+function surface(lit, levels) {
   const p = [],
     n = [],
     c = [],
     uv = [],
-    ix = []
+    ix = [],
+    distant = []
   // Flatten the hardware, engraved panels and luminous inlays to an indexed
   // mesh per finish. Texture islands share the same mip-safe atlas as ammo.
   function add(g, paint, xyz = origin, rot = origin, scale = 1, tile = lit ? LENS : CASE) {
@@ -50,8 +52,10 @@ function surface(lit) {
         )
       }
     }
+    const first = ix.length
     if (g.index) for (let i = 0; i < g.index.count; i++) ix.push(start + g.index.getX(i))
     else for (let i = 0; i < a.position.count; i++) ix.push(start + i)
+    if (levels) distanceIndices(distant, g, start, ix, first)
   }
   function mesh(mat, name) {
     if (!ix.length) return
@@ -62,6 +66,7 @@ function surface(lit) {
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     g.setIndex(ix)
     g.computeBoundingSphere()
+    if (levels) storeDistance(levels, g, distant)
     const o = new T.Mesh(g, mat)
     o.name = name + (lit ? ' light' : ' shell')
     return o
@@ -111,9 +116,9 @@ function surface(lit) {
   }
 }
 
-export function kit() {
-  const body = surface(false),
-    light = surface(true)
+export function kit(levels) {
+  const body = surface(false, levels),
+    light = surface(true, levels)
   return {
     body,
     light,

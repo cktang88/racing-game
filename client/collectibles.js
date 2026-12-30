@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { createCollectibleLibrary, animatePickup } from './collectible-models.js'
+import { pickupDetail } from './collectible-detail.js'
 import { ITEMS, PICKUP_COOLDOWN } from '../shared/items.js'
 
 const { PI, cos, sin } = Math
@@ -126,7 +127,8 @@ function motes() {
 }
 
 export function collectibleStand() {
-  const models = createCollectibleLibrary()
+  const levels = new WeakMap()
+  const models = createCollectibleLibrary(levels)
   const rails = induction(),
     farRails = induction(true),
     sparks = motes(),
@@ -153,6 +155,7 @@ export function collectibleStand() {
     bay.position.set(p.x, p.y, p.z)
     bay.rotation.set(p.pitch, -p.heading, 0, 'YXZ')
     bay.add(models.create(type), new T.Mesh(rails, lamp), new T.Mesh(sparks, lamp))
+    bay.userData.detail = pickupDetail(levels, bay.children[0])
     reset(bay)
     bay.name = 'Induction · ' + ITEMS[type].name
     return bay
@@ -212,6 +215,7 @@ export function collectibleStand() {
       (1 - 0.26 * distant) *
       Math.min(1.08 + Math.min(0.34, d * 0.004), (d + 7) * Math.tan((fov * PI) / 360) * 0.111)
     device.scale.setScalar(size)
+    state.detail(d > (scale < 0.8 ? 26 : 64))
     animatePickup(device, item.type, t, item.id)
     device.position.y *= fade * (0.55 + 0.45 * ready)
     dust.visible = ready > 0.4 && d < 58 && scale > 0.7 && (d >= 0 || dust.visible)
