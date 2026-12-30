@@ -165,7 +165,15 @@ export function tyreRuts(scene, compact = false) {
   mesh.receiveShadow = !compact
   mesh.visible = mesh.frustumCulled = false
   scene.add(mesh)
-  const rows = Array.from({ length: capacity }, () => ({ x: 0, y: 0, z: 0, travel: 0, life: 0, prev: -1 }))
+  const rows = Array.from({ length: capacity }, () => ({
+    x: 0,
+    y: 0,
+    z: 0,
+    travel: 0,
+    life: 0,
+    prev: -1,
+    outside: 0
+  }))
   const tracks = new Map()
   // Reuse this contact sample for smoke, rubber and ejected material
   // during the same car's tick. Null is firm, undefined is off the bed.
@@ -317,17 +325,34 @@ export function tyreRuts(scene, compact = false) {
       return
     }
     view.set(0, 0, -1).applyQuaternion(camera.quaternion)
+    right.set(1, 0, 0).applyQuaternion(camera.quaternion)
+    up.set(0, 1, 0).applyQuaternion(camera.quaternion)
     const eye = camera.position,
       limit = compact ? 46 : 72
+    const p = camera.projectionMatrix.elements
+    // Even a sliding trike's outer ridge stays within 0.7 m of the
+    // contact. Inflate the four side planes by 0.8 m, including lens shift.
+    const padX = 0.8 * Math.hypot(p[0], 1 + abs(p[8]))
+    const padY = 0.8 * Math.hypot(p[5], 1 + abs(p[9]))
     let n = 0
-    for (let seq = first + 1; seq < next; seq++) {
+    for (let seq = first; seq < next; seq++) {
       const r = rows[seq % capacity]
-      if (r.prev < first) continue
       const dx = r.x - eye.x,
         dy = r.y - eye.y,
         dz = r.z - eye.z
-      if (dx * dx + dy * dy + dz * dz > limit * limit || dx * view.x + dy * view.y + dz * view.z < -4)
-        continue
+      const depth = dx * view.x + dy * view.y + dz * view.z
+      if (depth < -0.8) r.outside = 1
+      else {
+        const x = (dx * right.x + dy * right.y + dz * right.z) * p[0] - depth * p[8]
+        const y = (dx * up.x + dy * up.y + dz * up.z) * p[5] - depth * p[9]
+        r.outside =
+          (x < -depth - padX ? 2 : x > depth + padX ? 4 : 0) |
+          (y < -depth - padY ? 8 : y > depth + padY ? 16 : 0)
+      }
+      // Only reject a segment if both ends miss the same plane. A
+      // sweeping strip can cross the shot with both endpoints outside.
+      if (r.prev < first || dx * dx + dy * dy + dz * dz > limit * limit) continue
+      if (r.outside & rows[r.prev % capacity].outside) continue
       let a = (r.prev % capacity) * width,
         b = (seq % capacity) * width
       for (let k = 1; k < width; k++, a++, b++) {

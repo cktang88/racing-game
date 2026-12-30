@@ -187,6 +187,33 @@ test('no ribbons across hops, detours, teleports, pauses or missing network pose
   assert.equal(draw(), 0)
 })
 
+test('a narrow camera keeps a crossing tread and culls only strips wholly outside a plane', () => {
+  const { step, draw, camera, g } = rig()
+  step(790)
+  assert.equal(step(793.7), 2)
+  const at = i => new T.Vector3().fromBufferAttribute(g.attributes.position, i)
+  const a = at(4)
+  const b = at(2 * row + 4)
+  const target = a.clone().lerp(b, 0.5)
+  const side = at(5).sub(a).normalize()
+  camera.position.copy(target).add(new T.Vector3(0, 7, 0))
+  camera.up.copy(side)
+  camera.lookAt(target)
+  camera.fov = 8
+  camera.aspect = 0.42
+  camera.updateProjectionMatrix()
+  camera.updateMatrixWorld()
+  const u = a.project(camera).x,
+    v = b.project(camera).x
+  assert.ok(u * v < -1 && Math.min(Math.abs(u), Math.abs(v)) > 1)
+  assert.equal(draw(0), 1)
+  assert.equal(g.index.getX(0), 0)
+  camera.position.addScaledVector(side, -6)
+  assert.equal(draw(0), 0)
+  camera.position.addScaledVector(side, 6)
+  assert.equal(draw(0), 1)
+})
+
 test('eight nearby cars wrap one compact draw without dangling or crossed impressions', () => {
   const { tick, g, draw, camera, mesh, scene } = rig(true)
   const pos = g.attributes.position
