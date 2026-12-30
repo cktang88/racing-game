@@ -75,6 +75,9 @@ function builder(name, kind, material, detail, palette, metric) {
   }
   function grow() {
     capacity = capacity ? capacity * 2 : 128
+    // Keep crowded blocks on 16-bit indices through vertex 65,534.
+    // Leave 0xffff free for primitive restart.
+    if (capacity === 65536) capacity--
     function expand(old, n, Type) {
       const view = new Type(capacity * n)
       if (old) view.set(old)
@@ -277,7 +280,9 @@ function* sectors(mesh, kind) {
   return yield* indexCellSteps(
     mesh,
     ends,
-    0.08 + (material.displacementMap ? Math.abs(material.displacementScale) : 0)
+    0.08 + (material.displacementMap ? Math.abs(material.displacementScale) : 0),
+    undefined,
+    !material.transparent
   )
 }
 
@@ -287,12 +292,13 @@ export function batches(group, materials, sun, metric = false) {
   const meshes = [],
     sea = []
   function batch(p, finish, detail) {
-    // Long-range terrain and masonry can cover an entire horizon.
-    // Pack more of their 24 m visibility cells into each opaque draw,
-    // keeping transparent surfaces in their original sorting tiles.
-    const skyline = detail >= 720 && !materials[finish].transparent
-    const span = skyline ? 384 : detail ? 96 : 198
-    const cell = finish + ' ' + Math.floor(p[0] / span) + ' ' + Math.floor(p[2] / span) + ' ' + detail
+    // Group neighbouring opaque blocks around the grid origin. The 24 m
+    // visibility cells still reject individual streets inside each draw.
+    // Keep sort centres and per-island marine haze in their original tiles.
+    const wide = !materials[finish].transparent && finish !== 'islet' && finish !== 'isletLeaf'
+    const span = wide ? (detail >= 720 ? 600 : detail ? 192 : 396) : detail ? 96 : 198
+    const slot = wide ? Math.round : Math.floor
+    const cell = finish + ' ' + slot(p[0] / span) + ' ' + slot(p[2] / span) + ' ' + detail
     let tile = tiles.get(cell)
     if (!tile) {
       tile = builder(cell, finish, materials[finish], detail, palette, metric)

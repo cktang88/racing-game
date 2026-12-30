@@ -121,6 +121,43 @@ test('the low sun field reaches both ends of the long circuit', () => {
   }
 })
 
+test('two streets share one opaque draw while sorting panes and island haze independently', () => {
+  const group = new T.Group()
+  const brick = new T.MeshLambertMaterial()
+  const pane = new T.MeshBasicMaterial({ transparent: true })
+  const builder = batches(group, {
+    trim: brick,
+    glass: pane,
+    islet: new T.MeshLambertMaterial(),
+    shade: new T.MeshBasicMaterial({ transparent: true })
+  })
+  for (const x of [-106, 106]) {
+    const wall = [[x, 0, -30], [x + 1, 0, -30], [x + 1, 2, -30], [x, 2, -30]]
+    for (let i = 0; i < 110; i++) builder.face(wall, 0xffffff, 'trim')
+    builder.face(wall, 0xffffff, 'glass')
+    builder.face(wall, 0xffffff, 'islet')
+  }
+  const update = builder.finish(track)
+  const streets = group.children.filter(m => m.material === brick)
+  assert.equal(streets.length, 1)
+  assert.equal(group.children.filter(m => m.material === pane).length, 2)
+  const islands = group.children.filter(m => m.name.startsWith('Costa · islet '))
+  assert.equal(islands.length, 2)
+  assert.notEqual(islands[0].material, islands[1].material)
+  const camera = new T.PerspectiveCamera(50, 1, 0.1, 720)
+  const { geometry } = streets[0]
+  const position = geometry.attributes.position
+  for (const x of [106, -106, 106]) {
+    camera.position.x = x
+    update(0, 0, camera)
+    assert.equal(geometry.drawRange.count, 110 * 6)
+    const { start, count } = geometry.drawRange
+    for (const i of geometry.index.array.subarray(start, start + count))
+      assert.equal(Math.sign(position.getX(i)), Math.sign(x))
+  }
+  assert.equal(position.version, 0)
+})
+
 test('the distant part of a frustum-culled shadow batch can return in view', () => {
   const { group, builder } = scene()
   for (let j = 0; j < 145; j++) {
