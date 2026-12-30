@@ -107,6 +107,8 @@ let page = '',
 let awaitingGrid = false,
   submittedGrid = false,
   warmFrames = 0,
+  firstGridAt = 0,
+  holdGrid = false,
   sentReady = false
 let predictField,
   lastFrame,
@@ -620,7 +622,8 @@ function openGrid(data) {
   finishPlayed = !!me.finish
   awaitingGrid = !!data.waiting
   submittedGrid = sentReady = false
-  warmFrames = 0
+  warmFrames = firstGridAt = 0
+  holdGrid = false
   countdown = awaitingGrid ? 4 : race.time > 0 ? 0 : 3
   received = performance.now()
   prepareShowcase()
@@ -742,7 +745,7 @@ function advanceSolo() {
     resumeAt = 0
     pending.hidden = true
   }
-  solo.advance((now - lastStep) / 1000, command, world.renderTick)
+  solo.advance((now - lastStep) / 1000, command, world.renderTick, countdown)
   lastStep = now
   if (training) {
     if (training.step === 'done' && step !== 'done') {
@@ -1297,12 +1300,15 @@ function advance(now, dt) {
       // Re-render the start after texture and material callbacks have run.
       // No simulation time is spent on these frames.
       if (++warmFrames < gridFrames(world.software)) {
-        if (warmFrames === 1 && world.software && solo && !solo.training && !solo.paused && now - received > 3000) {
-          solo.warmLights()
-          lastStep = now
-          countdown = 6
-          document.body.dataset.gridLoading = 'lights'
-          delete document.body.dataset.opening
+        if (warmFrames === 1 && world.software && solo && !solo.training) {
+          firstGridAt = performance.now()
+          if (!solo.paused && now - received > 3000) {
+            solo.warmLights()
+            lastStep = now
+            countdown = 6
+            document.body.dataset.gridLoading = 'lights'
+            delete document.body.dataset.opening
+          }
         }
         submittedGrid = false
         return
@@ -1314,9 +1320,11 @@ function advance(now, dt) {
         awaitingGrid = false
         lastStep = performance.now()
         localTimer = setInterval(advanceSolo, 1000 / 60)
-        // A paused start keeps its current light until Resume.
+        // On an exceptionally slow software device a single grid draw
+        // can outlast a whole light. Reuse the finished grid underneath
+        // the animated countdown and leave the renderer free for GO.
+        holdGrid = firstGridAt > 0 && lastStep - firstGridAt >= 1000
         if (solo.training) countdown = 0
-        else if (!solo.paused) startTone(solo.ticks)
       } else sentReady = send('ready', { race: race.id })
     }
     return
@@ -1392,7 +1400,9 @@ function advance(now, dt) {
   }
   const view = solo?.training ? solo.presentation() : race
   const driverPose = solo?.training ? view.cars[0] : focus
-  const drawn = world.render(dt, view, driverPose, false, frameTime)
+  const drawn = holdGrid && ticks < 0 && !world.stale
+    ? undefined
+    : world.render(dt, view, driverPose, false, frameTime)
   if (drawn === true && ticks >= 0 && !me.finish && !document.hidden && !$('modal').open) {
     rate.frame(now, drawn, settings.quality)
   }

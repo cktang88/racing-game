@@ -140,7 +140,7 @@ export function renderBridge(
       call('setup', [race, id, wait])
     },
     get stale() {
-      return stale
+      return stale || changed
     },
     get renderTick() {
       return renderTick

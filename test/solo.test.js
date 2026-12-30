@@ -43,6 +43,21 @@ test('a slow solo grid can spend two lights preparing effects, but cannot launch
   assert.ok(solo.race.time > 0)
 })
 
+test('a stalled page cannot skip a start signal or spend a racing tick behind the countdown', () => {
+  const solo = soloRace(driver, 'tour')
+  const s = solo.me.s
+  for (const shown of [4, 3, 2, 1]) {
+    // A software renderer may block page paints for well over a second.
+    for (let i = 0; i < 210; i++) solo.advance(DT, { gas: true }, 0, shown)
+    assert.equal(solo.ticks, (1 - shown) * 60)
+    assert.equal(solo.me.s, s)
+    assert.equal(solo.race.time, 0)
+  }
+  solo.advance(DT, { gas: true }, 0, 0)
+  assert.equal(solo.ticks, 1)
+  assert.ok(solo.race.time > 0)
+})
+
 test('a quick second picture hands the remaining countdown to the solo clock without repeating a light', () => {
   const solo = soloRace(driver, 'tour')
   solo.warmLights()

@@ -67,6 +67,23 @@ test('one pending frame can never queue seconds of old input or acknowledge a su
   assert.notEqual(sent.at(-1), next)
 })
 
+test('a cached start view wakes for a camera setting even if the previous picture was fresh', () => {
+  const { world, sent, reply } = session()
+  const race = { time: 0, track: 'vale', cars: [{ id: 'me', s: -11 }] }
+  const draw = () => world.render(1 / 60, race, race.cars[0])
+  draw()
+  reply(sent.at(-1), { stale: false })
+  assert.equal(draw(), true)
+  assert.equal(world.stale, false)
+  world.configure({ camera: 'wide' })
+  assert.equal(world.stale, true)
+  race.gridTicks = -93
+  draw()
+  assert.equal(sent.at(-1).args[1].gridTicks, -93)
+  reply(sent.at(-1), { stale: false })
+  assert.equal(world.stale, false)
+})
+
 test('a busy renderer reports the sent tick across input updates and clears it on restart', () => {
   const { world, sent, reply } = session()
   const race = { time: 1, gridTicks: 60, cars: [{ id: 'me', s: 32 }], track: 'lido' }
