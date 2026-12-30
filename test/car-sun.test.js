@@ -121,3 +121,20 @@ test('sky exposure samples the last GGX mip and interpolates between lit and cov
   assert.ok(probe.exposure(50) > 0 && probe.exposure(50) < 1)
   assert.equal(probe.exposure(50), probe.exposure(-50))
 })
+
+test('changing heading and sun direction leaves no history in the projected outline', () => {
+  const { sun, model, position, color, cast } = rig()
+  function sample(turn) {
+    sun.position.set(Math.cos(turn) * 8, 3, Math.sin(turn) * 9)
+    model.rotation.set(0.04 * turn, -turn, 0.027 * turn)
+    cast()
+  }
+  sample(0)
+  const points = position.array.slice()
+  const ink = color.array.slice()
+  for (const angle of [0.1, 0.2, 1.43, Math.PI, -Math.PI, -0.5]) sample(angle)
+  assert.notDeepEqual(position.array, points)
+  sample(0)
+  assert.deepEqual(position.array, points)
+  assert.deepEqual(color.array, ink)
+})

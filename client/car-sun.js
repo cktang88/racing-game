@@ -32,21 +32,34 @@ function outline(model, c) {
     const r = userData.radius ?? p.y
     points.push(new T.Vector3(p.x, 0, p.z), new T.Vector3(p.x, r * 2, p.z))
   }
-  return { points, projected: points.map(() => new T.Vector2()), hull: [] }
+  // Keep the projection slots tied to their body vertices. The sorted
+  // references then start each frame in the previous frame's order.
+  const projected = points.map(() => new T.Vector2())
+  return { points, projected, sorted: projected.slice(), hull: [] }
 }
 
 // One convex silhouette avoids dark overlaps where the roof covers
 // the bonnet. Work in metres across and along the receiving road.
 const turn = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 const rearFirst = (a, b) => a.y - b.y || a.x - b.x
-function boundary({ projected, hull }) {
-  projected.sort(rearFirst)
+function boundary({ sorted, hull }) {
+  // A few neighbouring projections switch places as the car turns.
+  // Insertion sort also keeps equal points stable between frames.
+  for (let i = 1; i < sorted.length; i++) {
+    const p = sorted[i]
+    let k = i
+    while (k && rearFirst(sorted[k - 1], p) > 0) {
+      sorted[k] = sorted[k - 1]
+      k--
+    }
+    sorted[k] = p
+  }
   hull.length = 0
   for (const sign of [1, -1]) {
     const base = hull.length
-    for (let i = 0; i < projected.length; i++) {
-      const p = projected[sign > 0 ? i : projected.length - 1 - i]
-      while (hull.length > base + 1 && turn(hull.at(-2), hull.at(-1), p) <= 0) hull.pop()
+    for (let i = 0; i < sorted.length; i++) {
+      const p = sorted[sign > 0 ? i : sorted.length - 1 - i]
+      while (hull.length > base + 1 && turn(hull[hull.length - 2], hull[hull.length - 1], p) <= 0) hull.pop()
       hull.push(p)
     }
     hull.pop()
@@ -60,6 +73,7 @@ export function carSun(scene, sun, sky) {
   const ink = new T.BufferAttribute(new Uint8Array(capacity * stride * 4), 4, true).setUsage(
     T.DynamicDrawUsage
   )
+  for (let i = 0; i < ink.count; i++) ink.setXYZ(i, 0.003, 0.006, 0.012)
   geo.setAttribute('position', pos)
   geo.setAttribute('color', ink)
   const indices = []
@@ -121,11 +135,11 @@ export function carSun(scene, sun, sky) {
       shape.projected[i].set(v.x * u + v.z * w - across * ray, forward - along * ray)
     }
     boundary(shape)
-    const { hull, projected } = shape
-    const first = projected[0].y
+    const { hull, sorted } = shape
+    const first = sorted[0].y
     // A car straddling a jump lip can otherwise cast a suspended
     // strip of shade past the end of the ramp.
-    const last = min(projected.at(-1).y, ramp ? track.gap(ramp.s - c.s) * rate : Infinity)
+    const last = min(sorted.at(-1).y, ramp ? track.gap(ramp.s - c.s) * rate : Infinity)
     if (last - first < 0.001) return
     const soft = 0.105 + min(gap * 0.06, 0.24)
     let a = 0,
@@ -149,12 +163,14 @@ export function carSun(scene, sun, sky) {
         height += clamp(1 + track.gap(s - ramp.s) / JUMP.run, 0, 1) * JUMP.height
       }
       const blur = min(soft, (hi - lo) * 0.5)
+      const sideX = cos(q.heading),
+        sideZ = sin(q.heading)
       for (let j = 0; j < 4; j++) {
         const x = clamp(j < 2 ? lo + j * blur : hi - (3 - j) * blur, left, right)
         const k = count * stride + i * 4 + j
-        pos.setXYZ(k, q.x + cos(q.heading) * x, height, q.z + sin(q.heading) * x)
+        pos.setXYZ(k, q.x + sideX * x, height, q.z + sideZ * x)
         const fade = clamp(min(x - lo, hi - x, y - first, last - y) / soft, 0, 1)
-        ink.setXYZW(k, 0.003, 0.006, 0.012, fade * opacity)
+        ink.setW(k, fade * opacity)
       }
     }
     count++
