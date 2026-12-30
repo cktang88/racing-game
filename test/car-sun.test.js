@@ -138,3 +138,36 @@ test('changing heading and sun direction leaves no history in the projected outl
   assert.deepEqual(position.array, points)
   assert.deepEqual(color.array, ink)
 })
+
+test('road shadows upload only the visible cars and share each edge lookup across the road', () => {
+  const { render, track, position, color } = rig()
+  const models = Array.from({ length: 8 }, () => new Object3D())
+  const cars = models.map((model, i) => {
+    model.userData.sample = track.sample(i * 9)
+    return { s: i * 9, x: 0 }
+  })
+  const fork = { side: 1 }
+  let lookups = 0
+  track.branch = () => {
+    lookups++
+    return fork
+  }
+  track.edge = (s, side, cut) => {
+    assert.equal(cut, fork)
+    return 9
+  }
+  let previous
+  for (const visible of [8, 1, 3]) {
+    for (let i = 0; i < models.length; i++) models[i].visible = i < visible
+    lookups = 0
+    render(track, models, cars, false)
+    assert.equal(lookups, visible * 25)
+    for (const a of [position, color]) {
+      assert.deepEqual(a.updateRanges, [{ start: 0, count: visible * 100 * a.itemSize }])
+    }
+    if (previous) assert.equal(position.updateRanges[0], previous)
+    previous = position.updateRanges[0]
+    position.clearUpdateRanges()
+    color.clearUpdateRanges()
+  }
+})

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { CUT_WIDTH } from '../shared/track.js'
 import { JUMP } from '../shared/surfaces.js'
 import { coachwork } from './coachwork.js'
+import { uploadPrefix } from './wet-buffer.js'
 import { tailX, tailY, tailZ, taper } from './trike.js'
 
 const { min, max, cos, sin } = Math
@@ -55,10 +56,10 @@ function boundary({ sorted, hull }) {
     sorted[k] = p
   }
   hull.length = 0
-  for (const sign of [1, -1]) {
+  for (let pass = 0; pass < 2; pass++) {
     const base = hull.length
     for (let i = 0; i < sorted.length; i++) {
-      const p = sorted[sign > 0 ? i : sorted.length - 1 - i]
+      const p = sorted[pass ? sorted.length - 1 - i : i]
       while (hull.length > base + 1 && turn(hull[hull.length - 2], hull[hull.length - 1], p) <= 0) hull.pop()
       hull.push(p)
     }
@@ -76,6 +77,7 @@ export function carSun(scene, sun, sky) {
   for (let i = 0; i < ink.count; i++) ink.setXYZ(i, 0.003, 0.006, 0.012)
   geo.setAttribute('position', pos)
   geo.setAttribute('color', ink)
+  const upload = uploadPrefix(pos, ink)
   const indices = []
   for (let i = 0; i < capacity; i++)
     for (let r = 0; r < rows - 1; r++)
@@ -102,7 +104,7 @@ export function carSun(scene, sun, sky) {
     v = new T.Vector3()
   let count = 0
   function project(track, model, c, bounce) {
-    const p = track.sample(c.s, c.x, c.route)
+    const p = model.userData.sample ?? track.sample(c.s, c.x, c.route)
     const u = cos(p.heading),
       w = sin(p.heading)
     const rate = max(0.45, (p.rate ?? 1) * (cos(p.pitch) - p.curvature * c.x))
@@ -154,13 +156,18 @@ export function carSun(scene, sun, sky) {
       const hi = intersect(hull[a], hull[a + 1], y) + c.x
       const s = c.s + y / rate,
         q = track.sample(s, 0, c.route)
-      let left = c.route ? -CUT_WIDTH : -track.edge(s, -1),
-        right = c.route ? CUT_WIDTH : track.edge(s, 1)
-      let height = q.y + 0.044
+      let left = -CUT_WIDTH,
+        right = CUT_WIDTH,
+        height = q.y + 0.044
       if (ramp) {
         left = ramp.x - (ramp.width ?? JUMP.half)
         right = 2 * ramp.x - left
         height += clamp(1 + track.gap(s - ramp.s) / JUMP.run, 0, 1) * JUMP.height
+      } else if (!c.route) {
+        // Both edges use the same fork at this station.
+        const cut = track.branch?.(s) ?? null
+        left = -track.edge(s, -1, cut)
+        right = track.edge(s, 1, cut)
       }
       const blur = min(soft, (hi - lo) * 0.5)
       const sideX = cos(q.heading),
@@ -185,7 +192,7 @@ export function carSun(scene, sun, sky) {
     }
     if (!count) return
     geo.setDrawRange(0, count * (rows - 1) * 18)
-    pos.needsUpdate = ink.needsUpdate = true
+    upload(count * stride)
     mesh.visible = true
   }
 }
