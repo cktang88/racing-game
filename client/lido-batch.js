@@ -366,6 +366,12 @@ export function batches(group, materials, sun, metric = false) {
         sea.push(mesh)
       }
       if (mesh) {
+        // The headlands and retaining walls extend behind much of town.
+        // Fill their exposed pixels after the facades, before the sky.
+        if (
+          track.id === 'lido' && !mesh.material.transparent &&
+          (value.kind === 'fault' || value.kind === 'grass' || value.kind === 'masonry')
+        ) mesh.renderOrder = 4
         fixedTile(mesh)
         const g = mesh.geometry
         g.computeBoundingBox()
