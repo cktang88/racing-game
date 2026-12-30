@@ -21,9 +21,6 @@ const stamp = i => [
 // Offset to the inside of the painted kerb, width, repeat every n metres.
 // The same shoulder runs either way round a corner and tapers at forks.
 const edgePaint = {
-  quay: [1, 0.82, 1.07, 16],
-  pontoon: [3, 0.66, 0.38, 5.4],
-  town: [4, 0.84, 0.83, 10.2],
   yard: [0, 0.83, 1.06, 16],
   wharf: [0, 0.83, 1.06, 16],
   containers: [1, 0.88, 0.74, 10.8],
@@ -36,7 +33,6 @@ const edgePaint = {
 const places = {
   vale: [[142, 0], [507, 1], [690, 2], [890, 0], [1160, 1], [1450, 2], [1520, 1], [1730, 0], [2150, 2], [2380, 1], [2700, 2], [2850, 0], [3090, 1], [3250, 0], [3690, 2], [3820, 1]],
   delta: [[370, 0], [610, 1], [787, 2], [1420, 1], [1970, 2], [2340, 0], [2830, 1], [3150, 2], [3980, 2], [4700, 1], [4930, 0], [5620, 0]],
-  lido: [[1052, 0], [2276, 2], [2365, 1]],
   nami: [
     [294, 1],
     [516, 0],
@@ -138,9 +134,9 @@ export function streetMarkings(track, strip, loader) {
     }
     // Inset crane tracks run through the harbour apron. The double line
     // separates delivery lanes in the works and the two sides of the arcade.
-    if (!route && !cut && ['quay', 'yard', 'wharf', 'arcade', 'underpass'].includes(id)) {
+    if (!route && !cut && ['yard', 'wharf', 'arcade', 'underpass'].includes(id)) {
       for (const side of [-1, 1]) {
-        const x = side * (wet ? 2.81 : track.id === 'lido' ? 4.36 : 3.14)
+        const x = side * (wet ? 2.81 : 3.14)
         decal(x - 0.26, x + 0.26, start, end, Math.max(1, Math.round(length / 12)), 1.02, route, ribbon[5])
       }
     }

@@ -56,7 +56,7 @@ const roads = {
     highline: clinker,
     salt
   },
-  beach: { tide: tides, cliff, cove, strand: cliff, castello: cliff }
+  beach: { tide: tides, pontoon: tides, cliff, cove, strand: cliff, castello: cliff, town: cliff, quay: cliff }
 }
 
 export function wildVerge(setting, district) {

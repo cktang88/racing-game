@@ -5,7 +5,7 @@ import { TRACKS } from '../shared/track.js'
 import { signs } from '../client/signs.js'
 import { roadSetting } from '../client/road-setting.js'
 
-test('the 14 country and historic shortcut signs preserve the approach, destination and distance saved', t => {
+test('the 15 country and historic shortcut signs preserve the approach, destination and distance saved', t => {
   // Record the text and arrow handedness on each canvas. Placement, culling,
   // support geometry and the reservation for HUD labels all use the real scene.
   const original = globalThis.document
@@ -93,5 +93,5 @@ test('the 14 country and historic shortcut signs preserve the approach, destinat
       }
     }
   }
-  assert.equal(total, 14)
+  assert.equal(total, 15)
 })

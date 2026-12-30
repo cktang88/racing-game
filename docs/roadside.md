@@ -14,12 +14,12 @@ Look for the **shape of the arrow** first. Painted boards at the outside of a be
 | --- | --- | --- |
 | [Via Imperia](via-imperia.md) | Packed sand in the circus, dark stone on the main streets and paler paving in the forums | Raised footways, travertine blocks, red and gold panels, timber at the circus |
 | [Bellfort Vale](bellfort.md) | Cobbles, packed farm tracks and timber crossings | Oak posts through the fields, masonry around the keep and shield-shaped turn boards |
-| [Spire Pass](spire-detail.md) | Gravel and earth among the roots, shale on the ridges, steel on the suspension span and boards on the coastal crossing | Split timber, broken rock and deep green markers |
+| [Spire Pass](spire-detail.md) | Gravel and earth among the roots, shale on the ridges, steel on the suspension span and boards on the coastal crossing | Needle beds on the open trail, a timber divider at Fir Hollow, rock on the ridge and green markers |
 | [Caldera Run](caldera.md) | Red cinders, hardpan and cracked salt beds. The mine and trestles have metal decks | Volcanic rock and rough timber, with work lamps inside Red Vein Mine |
 | [Costa Lido](lido.md) | Damp sand between 714 and 858 m, stone on the headlands, timber ramps on the coast | Rope at the cove, low limestone on the promenade and blue-green markers |
 | [Nami Crossing](nami.md) | Wet city streets, brick and steel through the docks | Reflective rails, illuminated signs and the port’s amber gate lights |
 
-On Lido the three coastal sections run from **134–1,032 m**, **1,210–2,260 m** and **2,418–2,660 m**. The first includes the market and beach. The second starts exactly where Marina Cut rejoins, just before the flying boat. The last runs past the second storm wall. The city grid, Marina Cut and the town quay keep their urban race equipment.
+On Lido the coast runs from **134 to 2,660 m**. Follow the stone parapet through the market, past the sand and around the marina. Timber borders the two pier shortcuts. The Castello route has stone under the tyres. Both storm walls, the flying boat, the harbour and all three forks share the coastal turn boards. The city start and finish straight retains its race paint and metal barriers.
 
 The surfaces change how the car looks and sounds. Look for paired tyre grooves in the sand, clods in mud, stone chips on shale and dark skid marks on paving. Use the **Slowing** cue on the speedometer to tell when a patch is costing speed. The changes to the edges preserve the racing line, track width and shortcut timing.
 

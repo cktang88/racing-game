@@ -133,11 +133,11 @@ for (const track of Object.values(TRACKS)) {
       assert.equal(Math.floor(4 * a), Math.floor(4 * b))
       panels.add(a)
     }
-    assert.equal(panels.size, track.id === 'lido' ? 9 : 12)
+    assert.equal(panels.size, track.id === 'lido' ? 3 : 12)
     if (track.id === 'lido') {
       assert.equal(group.children.filter(o => o.material.name === 'Travertine abutment').length, 1)
       for (const u of panels)
-        assert.notEqual(Math.floor(4 * u), 1, 'the cliff no longer samples a striped kerb')
+        assert.equal(Math.floor(4 * u), 0, 'the start grid is the only city barrier on Lido')
     }
     assert.ok(position.array.every(Number.isFinite))
     assert.ok(geometry.attributes.normal.array.every(Number.isFinite))

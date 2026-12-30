@@ -24,16 +24,18 @@ test('roadside styling follows the actual district through both sides of every f
     }
   }
   const track = TRACKS.lido
-  // The three coastal sections include both storm walls and the flying boat.
-  for (const [from, to] of [[134, 1032], [1210, 2260], [2418, 2660]]) {
-    for (let s = from; s < to; s += 0.5) {
-      assert.equal(roadSetting(track, s), 'beach')
-      assert.notEqual(surfaceAt(track, s), 'asphalt')
-    }
-    assert.equal(roadSetting(track, from - 0.01), null)
-    assert.equal(roadSetting(track, to), null)
+  // Walk the entire coast, both marina approaches and all three shortcuts.
+  for (let s = 0; s < track.length; s += 0.25) {
+    const coast = s >= 134 && s < 2660
+    assert.equal(roadSetting(track, s), coast ? 'beach' : null)
+    if (coast) assert.notEqual(surfaceAt(track, s), 'asphalt')
   }
-  assert.equal(roadSetting(track, 1032), null)
+  for (const cut of track.cuts) {
+    for (let s = cut.start; s <= cut.end; s += 0.25) {
+      assert.equal(roadSetting(track, s, cut.route), 'beach')
+      assert.equal(surfaceAt(track, s, cut.route), cut.route === 3 ? 'piazza' : 'pier')
+    }
+  }
   assert.equal(roadSetting(track, 720), 'beach')
   assert.equal(roadSetting(track, 883), 'beach')
   assert.equal(roadSetting(track, 350, 1), 'beach')
@@ -43,7 +45,7 @@ test('roadside styling follows the actual district through both sides of every f
   assert.equal(roadSetting(track, 90), null)
 })
 
-test('only the marina and Nami use painted highway splits, hazard lamps or crash cushions', t => {
+test('only Nami uses painted highway splits, hazard lamps or crash cushions', t => {
   const old = globalThis.document
   t.after(() => {
     if (old) globalThis.document = old
@@ -52,10 +54,10 @@ test('only the marina and Nami use painted highway splits, hazard lamps or crash
   const brush = new Proxy({}, { get: () => () => brush })
   globalThis.document = { createElement: () => ({ getContext: () => brush }) }
   for (const track of Object.values(TRACKS)) {
-    const paved = track.id === 'lido' ? [track.cuts[1]] : track.id === 'nami' ? track.cuts : []
+    const paved = track.id === 'nami' ? track.cuts : []
     const strips = []
     const line = finishBuild(junctionSteps(track, (mat, a, b, l, r, start, end) => strips.push([start, end])))
-    assert.equal(strips.length, (track.id === 'lido' ? 4 : 5) * paved.length)
+    assert.equal(strips.length, 5 * paved.length)
     assert.equal(!!line, !!paved.length)
     for (const [start, end] of strips) {
       assert.ok(paved.some(cut => start >= cut.start - 23 && end <= cut.end + 12))

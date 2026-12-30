@@ -7,7 +7,9 @@ export function districtSetting(id, name) {
   if (id === 'vale') return 'medieval'
   if (id === 'caldera') return 'volcanic'
   if (id === 'spire') return 'wild'
-  if (id === 'lido' && ['strand', 'cove', 'cliff', 'tide', 'castello'].includes(name)) return 'beach'
+  // Both marina approaches sit in the same view as the headlands.
+  // Only the start and finish straight keeps city race equipment.
+  if (id === 'lido' && name && name !== 'grid') return 'beach'
   return null
 }
 

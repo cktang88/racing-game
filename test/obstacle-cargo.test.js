@@ -47,7 +47,7 @@ test('cargo keeps the road footprint, impact pivots and five intact fragments at
   assert.notEqual(fresh.barrel.near, city.barrel.near)
 })
 
-test('Tideway and Castello carry timber hurdles while Marina Cut and Nami retain city hardware', t => {
+test('all three Lido shortcuts carry coastal cargo while Nami keeps city hardware', t => {
   const ctx = new Proxy(
     {
       createImageData(w, h) {
@@ -93,12 +93,12 @@ test('Tideway and Castello carry timber hurdles while Marina Cut and Nami retain
     for (const m of markers) assert.equal(m.count, 9)
     if (track.id === 'lido') {
       for (const p of props.filter(p => p.route)) {
+        assert.equal(main(p).material.userData.roadSetting, 'beach')
         if (p.route === 2) {
-          assert.equal(main(p).material.name, 'Course hardware')
+          assert.equal(p.type, 'cone')
           continue
         }
         assert.equal(p.type, 'break')
-        assert.equal(main(p).material.userData.roadSetting, 'beach')
         const me = { s: p.s - 5, x: p.x, route: p.route }
         kit.impact({ source: 'break', other: p.id, speed: 46, side: 1 }, me)
         p.cooldown = 3

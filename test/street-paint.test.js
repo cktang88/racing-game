@@ -11,7 +11,7 @@ import { districtSetting, roadSetting } from '../client/road-setting.js'
 import { streetStamps, streetMarkings, streetPaintPath } from '../client/street-paint.js'
 
 for (const track of Object.values(TRACKS)) {
-  if (['caldera', 'spire'].includes(track.id)) {
+  if (['lido', 'caldera', 'spire'].includes(track.id)) {
     test(track.name + ' omits the highway lettering atlas and lane paint entirely', () => {
       assert.deepEqual(streetStamps(track), [])
       const mark = streetMarkings(track, () => assert.fail('unexpected paint strip'), {
