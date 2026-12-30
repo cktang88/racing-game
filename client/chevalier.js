@@ -133,18 +133,21 @@ export function chevalier(group, blue, compact = false) {
   const rider = { root, hand, rein, target, pose, released: false }
   function pose(t, phase, seatHeave = 0) {
     const fall = blue ? 0 : max(t, 0)
+    // The rider initially travels with the horse, then falls behind it.
+    // After impact with the dirt he slides to rest while the horse keeps
+    // travelling at 9.1 m/s. All positions are in the moving saddle frame.
     const air = max(0, fall - 0.059)
     const slip = air - 0.047 * (1 - exp(-air / 0.047))
     const drag = slide(fall, 0.765, 0.52)
     const free = smoothstep(fall, 0.05, 0.33)
-    const curl = smoothstep(fall, 0.53, 0.96)
-    const turn = smoothstep(fall, 0.75, 1.18)
-    const settle = smoothstep(fall, 1.04, 1.61)
-    const fold = smoothstep(fall, 0.64, 0.78)
+    const curl = smoothstep(fall, 0.51, 0.826)
+    const turn = smoothstep(fall, 0.677, 0.982)
+    const settle = smoothstep(fall, 0.91, 1.29)
+    const fold = smoothstep(fall, 0.624, 0.751)
     const swing = phase * 2 * PI
     const rise = sin(swing) * (1 - free)
     const couched = smoothstep(t, -2.18, -0.37)
-    const recoil = t < 0 ? 0 : sin(14 * t) * exp(-5.8 * t)
+    const recoil = t < 0 ? 0 : sin(14 * t) * exp(-5.8 * t) * (1 - settle)
     const brace = 0.024 * rise - 0.05 - 0.13 * couched
     const toss = smoothstep(fall, 0.015, 0.46)
     const shift = hips.b.position
@@ -187,7 +190,7 @@ export function chevalier(group, blue, compact = false) {
       if (s > 0)
         pointArm(
           side,
-          0.59 + 0.42 * recoil - 0.78 * free,
+          0.59 + 0.42 * recoil - 0.78 * free - 0.24 * fold * (1 - turn),
           0.26 - 0.57 * free,
           0.33 + 0.98 * free - 0.42 * fold - 0.51 * turn,
           0.93 - 0.53 * couched + 0.12 * rise + 0.51 * recoil - 0.91 * curl
@@ -200,12 +203,13 @@ export function chevalier(group, blue, compact = false) {
           0.16 + 0.73 * free - 0.61 * turn,
           0.48 + 0.046 * rise + 0.53 * recoil - 0.22 * free
         )
+      // The far boot rises first, clearing the cantle as the horse passes.
       const kick = smoothstep(fall, s > 0 ? 0.11 : 0.054, 0.35) * (1 - smoothstep(fall, 0.37, 0.79))
       bendLeg(
         side,
-        0.66 + 0.021 * rise + 0.42 * kick - 0.49 * curl,
-        0.69 + 0.043 * rise + (s > 0 ? -0.53 : 1.28) * kick + (s > 0 ? 0.13 : -0.26) * curl,
-        0.239 - 0.032 * rise - 0.84 * kick + 0.041 * turn
+        0.66 + 0.021 * rise + (s > 0 ? 0.42 : 0.63) * kick - 0.49 * curl,
+        0.69 + 0.043 * rise + (s > 0 ? -0.53 : 1.43) * kick + (s > 0 ? 0.13 : -0.26) * curl,
+        0.239 - 0.032 * rise - 0.84 * kick + (s > 0 ? 0.27 : 0.041) * turn
       )
       stirrup(side, shift, smoothstep(fall, 0.031, 0.118), t * 9.1 + 0.58 * s)
     }
