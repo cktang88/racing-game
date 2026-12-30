@@ -3,15 +3,20 @@ import test from 'node:test'
 import { startRenderWorker } from '../client/open-renderer.js'
 import { graphics } from '../client/graphics.js'
 
-test('low-core automatic startup goes straight to WebGL without waking a second adapter', async t => {
+function gpuDevice(t, requestAdapter) {
   const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
-  const requestAdapter = t.mock.fn(async () => null)
   const device = { hardwareConcurrency: 4, gpu: { requestAdapter } }
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: device })
   t.after(() => {
     if (old) Object.defineProperty(globalThis, 'navigator', old)
     else delete globalThis.navigator
   })
+  return device
+}
+
+test('low-core automatic startup goes straight to WebGL without waking a second adapter', async t => {
+  const requestAdapter = t.mock.fn(async () => null)
+  const device = gpuDevice(t, requestAdapter)
   assert.equal(await graphics({}, null), null)
   assert.equal(requestAdapter.mock.callCount(), 0)
   await graphics({}, '1')
@@ -21,6 +26,23 @@ test('low-core automatic startup goes straight to WebGL without waking a second 
   assert.equal(requestAdapter.mock.callCount(), 1)
   await graphics({}, null)
   assert.equal(requestAdapter.mock.callCount(), 2)
+})
+
+test('a silent WebGPU adapter leaves the original canvas free for WebGL', async t => {
+  const request = Promise.withResolvers()
+  gpuDevice(t, () => request.promise).hardwareConcurrency = 8
+  const canvas = { replaceWith: t.mock.fn(), cloneNode: t.mock.fn() }
+  let timeout
+  t.mock.method(globalThis, 'setTimeout', (fire, ms) => (timeout = { fire, ms }))
+  const clear = t.mock.method(globalThis, 'clearTimeout', () => {})
+  const opening = graphics(canvas, null)
+  assert.equal(timeout?.ms, 4000)
+  timeout.fire()
+  assert.equal(await opening, null)
+  assert.equal(clear.mock.calls[0].arguments[0], timeout)
+  request.reject(new Error('Late adapter failure'))
+  await Promise.resolve()
+  assert.equal(canvas.replaceWith.mock.callCount(), 0)
 })
 
 function launch(t, failTransfer) {

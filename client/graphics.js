@@ -5,7 +5,15 @@ export async function graphics(canvas, choice = new URLSearchParams(location.sea
   // picture waiting for a high-performance adapter it won't use.
   if (choice === '0' || (choice !== '1' && navigator.hardwareConcurrency < 6) || !navigator.gpu) return null
   try {
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
+    // A driver may never answer. Fall back before the online grid starts,
+    // while the canvas is still unclaimed. A late answer cannot switch it.
+    let timer
+    const adapter = await Promise.race([
+      navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }),
+      new Promise(resolve => {
+        timer = setTimeout(() => resolve(null), 4000)
+      })
+    ]).finally(() => clearTimeout(timer))
     if (!adapter) return null
     const software =
       adapter.info?.isFallbackAdapter || /swiftshader|llvmpipe/i.test(adapter.info?.description)
