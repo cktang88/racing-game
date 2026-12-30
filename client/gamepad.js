@@ -82,10 +82,10 @@ function key(el) {
 // Favor controls aligned with the current row/column. Tiny center offsets
 // between skewed menu buttons must not turn a vertical list into a diagonal.
 function neighbor(items, from, direction) {
-  // The power roster can scroll behind a fixed footer. Follow the full
-  // grid, including rows that are hidden below the fold.
-  if (from.dataset.power || from.dataset.act === 'close') {
-    const roster = items.filter(el => el.dataset.power && !el.dataset.stock)
+  // Both pickers scroll under a fixed Close button. Follow the grid's
+  // row order even when a clipped card shares its screen position.
+  if (from.dataset.track || from.dataset.power || from.dataset.act === 'close') {
+    const roster = items.filter(el => el.dataset.track || (el.dataset.power && !el.dataset.stock))
     if (roster.length > 1) {
       const reset = items.find(el => el.dataset.stock)
       const close = items.find(el => el.dataset.act === 'close')

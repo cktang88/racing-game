@@ -539,6 +539,39 @@ test('scrolling a guide to either end returns the D-pad to the surrounding contr
   assert.equal(doc.activeElement, start)
 })
 
+test('circuit navigation follows scrolled rows past the fixed Close button', () => {
+  for (const cols of [1, 2]) {
+    const { doc, dialog, button, press } = fixture()
+    doc.body.dataset.view = 'solo'
+    dialog.open = true
+    dialog.dataset.screen = 'circuits'
+    const close = button('close', (cols - 1) * 90, 0)
+    const cards = ['lido', 'caldera', 'nami', 'spire', 'delta', 'vale'].map((track, i) => {
+      const top = Math.floor(i / cols) * 45
+      const card = button(track, (i % cols) * 90, top - 45)
+      card.dataset = { track }
+      card.offsetTop = top
+      return card
+    })
+    dialog.items = [close, ...cards]
+    doc.activeElement = cards.at(-1)
+    for (let i = cards.length - 1 - cols; i >= -1; i -= cols) {
+      press(12)
+      assert.equal(doc.activeElement, i < 0 ? close : cards[i])
+      press()
+    }
+    for (let i = cols - 1; i < cards.length; i += cols) {
+      press(13)
+      assert.equal(doc.activeElement, cards[i])
+      press()
+    }
+    press(14)
+    assert.equal(doc.activeElement, cards.at(-cols))
+    press(15)
+    assert.equal(doc.activeElement, cards.at(-1))
+  }
+})
+
 test('a clipped roster still visits every entrant between Copy link and Start race', () => {
   const { doc, button, step, press } = fixture()
   doc.body.dataset.view = 'lobby'
