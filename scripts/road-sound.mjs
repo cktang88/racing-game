@@ -16,6 +16,7 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port)
   const readings = await page.evaluate(async () => {
     const { TRACKS } = await import('/shared/track.js')
+    const { courseKit } = await import('/client/course-kit.js')
     const { roadVoice } = await import('/client/road-audio.js')
     const { buildLayers } = await import('/client/soundstage.js')
     const { roadProfile, tyreProfiles } = await import('/client/deck-audio.js')
@@ -62,7 +63,11 @@ try {
       return { level: db(Math.sqrt(sum / n)), peak: db(peak) }
     }
     for (const [name, pose] of stations) {
-      const start = { ...pose, s: 0, route: 0 }
+      // Via starts on arena sand and Bellfort on plaza stone. Use the
+      // matching dry-road kit's actual asphalt for a valid reference.
+      const start = { track: courseKit(pose.track), s: 0, route: 0 }
+      if (roadProfile(TRACKS[start.track], start) !== tyreProfiles.asphalt)
+        throw Error('Missing asphalt reference for ' + pose.track)
       const dry = await render(start, 54)
       const drive = await render(pose, 54)
       const hover = measure(await render(pose, 54, 'hover'), await render(start, 54, 'hover'))
