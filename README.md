@@ -222,6 +222,8 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 
 ## Verification
 
+[Development TODOs and work in progress](docs/TODO.md) · [Renderer measurements](docs/performance.md)
+
 | Command | Coverage |
 | --- | --- |
 | `npm test` | Simulation, vehicle dynamics and live WebSocket tests |
