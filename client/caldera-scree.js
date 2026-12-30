@@ -1,3 +1,4 @@
+import { JUMP } from '../shared/surfaces.js'
 import { HALF_WIDTH } from '../shared/track.js'
 import { inBrine } from './caldera-salt.js'
 import { randomSource } from './caldera-materials.js'
@@ -66,6 +67,7 @@ export function* rockfall(batch, track, road, ground, quarries = []) {
     const lid = points.map(({ cx, cz }, i) => m.repeat(last[i], cx * 0.17, cz * 0.17))
     for (let i = 2; i < lid.length; i++) m.triangle(lid[0], lid[i], lid[i - 1])
   }
+  rampScree(batch, track)
   const fans = [
     [28, 1],
     [40, -1],
@@ -237,6 +239,88 @@ export function* shoulderSpalls({ batch, track, road, ground, plant, shoulderFil
           if (road(u, v).d > 2.3) plant(u, v, 1.45 + 0.86 * random(), 2)
         }
       }
+    }
+  }
+}
+
+// The second blast throws pale sandstone over the ridge. Traffic sweeps
+// the middle clean, leaving a low drift against each launch rail.
+export function rampScree(batch, track) {
+  const ramp = track.ramps.find(r => r.s === 1284)
+  if (!ramp) return
+  const start = ramp.s - JUMP.run
+  const p = track.sample(start, ramp.x)
+  const mesh = batch('earth', p.x, p.z)
+  const random = randomSource(281403)
+  const tones = [0xffce91, 0x9e6653, 0xffe3b6, 0xdf8a5a, 0xe9bfaa]
+  function vertex(x, d, h, tone, light) {
+    const q = track.sample(start + d, x)
+    return mesh.vertex([q.x, q.y + h, q.z], tone, light, q.x * 0.41, q.z * 0.41)
+  }
+  for (const side of [-1, 1]) {
+    const edge = ramp.x + side * (ramp.width ?? JUMP.half)
+    // The windward rail catches a wider fan. Bury the outer edge in
+    // the road plane so the margin breaks naturally into the asphalt.
+    const windward = side < 0
+    const width = windward ? 1.28 : 0.96
+    const drift = (x, d, h, k) => vertex(edge + side * x, d, h, 0xecaa79, k)
+    let last
+    for (let j = 0; j <= 14; j++) {
+      const d = (j - 1) * 0.7
+      const mass = min(1, (14 - j) * 0.31, j) * (0.51 + 0.52 * random())
+      const spread = 0.08 + width * mass * (1 + 0.21 * cos(d * 1.8))
+      const row = [
+        drift(-0.04, d, mass * 0.031 - 0.006, 0.55),
+        drift(spread * 0.24, d, mass * 0.081 - 0.006, 1.78),
+        drift(spread, d + random() * 0.12, -0.006, 1.12)
+      ]
+      if (last) mesh.join(windward ? row : last, windward ? last : row)
+      last = row
+    }
+    // Fines blow around the heel and taper into the first tread.
+    // Keep the last guide light and both wheel tracks exposed.
+    last = null
+    for (let j = 0; j <= 8; j++) {
+      const across = width * (j / 8 - 0.25)
+      const tip = across > 0.43 ? 0.36 + 1.07 * random() : 0.43
+      const reach = 0.32 + 0.48 * random()
+      const top = across > 0.33 ? (reach * JUMP.height) / JUMP.run + 0.024 : -0.004
+      const thickness = min(1, j * 0.71, (8 - j) * 0.42)
+      const row = [
+        drift(-across, -tip, -0.005, 0.97),
+        drift(-across, -0.17, 0.042 * thickness - 0.006, 1.64),
+        drift(-across, 0, 0.064 * thickness - 0.006, 1.16),
+        drift(-across, reach, top, 0.91)
+      ]
+      if (last) mesh.join(windward ? row : last, windward ? last : row)
+      last = row
+    }
+    // Angular chips with a slanted fracture. The larger fragments
+    // lie closest to the rail, with smaller pieces scattered downhill.
+    for (let j = 0; j < (windward ? 32 : 21); j++) {
+      const fine = j % 4 === 0
+      const r = fine ? 0.044 + 0.053 * random() : 0.091 + 0.167 * random() ** 1.71
+      const offset = fine
+        ? -0.44 - 0.62 * random()
+        : 1.06 * r + width * random() ** 1.35 * (1.61 - r * 3.9)
+      const d = fine ? -0.18 - 1.09 * random() : -0.25 + 7.21 * random() ** 2.43
+      const x = edge + side * offset
+      const tone = tones[Math.floor(random() * tones.length)]
+      const a = random() * PI
+      const u = r * cos(a),
+        v = r * sin(a)
+      const chip = (i, k, h, light) => vertex(x + u * i - v * k, d + v * i + u * k, h, tone, light)
+      const h = r * (0.41 + 0.28 * random())
+      const a0 = chip(-1, -0.34, -0.013, 0.32)
+      const b0 = chip(0.52, -0.76, -0.013, 0.47)
+      const c0 = chip(0.92, 0.27, -0.013, 0.51)
+      const d0 = chip(-0.45, 0.66, -0.013, 0.35)
+      const a1 = chip(-0.42, 0.04, h, 2.68)
+      const a2 = chip(0.42, -0.11, h * 0.71, 1.97)
+      mesh.triangle(d0, a0, a1)
+      mesh.quad(a0, b0, a2, a1)
+      mesh.triangle(b0, c0, a2)
+      mesh.quad(c0, d0, a1, a2)
     }
   }
 }
