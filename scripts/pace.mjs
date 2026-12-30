@@ -1,0 +1,122 @@
+// Fresh worker pictures in a real seven-rival sprint, including the first
+// live frame. A software WebGL reply waits for its GPU fence. On hardware
+// this measures submissions, not monitor refresh or GPU completion.
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { chromium } from 'playwright-core'
+import { createService } from '../server/service.js'
+
+const frames = Number(process.env.FRAMES || 40)
+const quality = process.env.QUALITY || 'auto'
+assert(Number.isInteger(frames) && frames >= 10)
+assert(['auto', 'speed', 'ultra'].includes(quality))
+const circuits = process.argv.length > 2 ? process.argv.slice(2) : ['lido', 'caldera', 'nami', 'spire', 'delta', 'vale']
+const service = await createService(process.env.BUILD ? { root: resolve(process.env.BUILD) + '/' } : {})
+const round = x => Math.round(x * 100) / 100
+function stats(durations) {
+  const sorted = durations.toSorted((x, y) => x - y)
+  const p = n => round(sorted[Math.max(0, Math.ceil(n * sorted.length) - 1)] ?? 0)
+  return { p50: p(0.5), p95: p(0.95), max: p(1), over100: durations.filter(d => d > 100).length }
+}
+let browser
+try {
+  await new Promise(done => service.server.listen(0, '127.0.0.1', done))
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || '/usr/bin/chromium',
+    args: process.env.NATIVE === '1' ? [] : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+  })
+  for (const track of circuits) {
+    const errors = []
+    const page = await browser.newPage({ viewport: { width: 1024, height: 614 } })
+    page.setDefaultTimeout(240000)
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('console', m => {
+      if (m.type() === 'error') errors.push(m.text())
+    })
+    await page.addInitScript(({ track, quality, frames }) => {
+      localStorage.setItem('turbolido', JSON.stringify({ name: 'Riviera', model: 'pack', power: 'pack', track }))
+      localStorage.setItem('turbolido.settings', JSON.stringify({ quality }))
+      const results = { pictures: [], refresh: [], heartbeat: [] }
+      window.pace = results
+      // Page animation frames share the compositor with WebGL. A separate
+      // timer reveals whether input handlers could run between those paints.
+      let previous = performance.now()
+      const timer = setInterval(() => {
+        const now = performance.now()
+        if (results.pictures.length) results.heartbeat.push(now - previous)
+        previous = now
+        if (results.pictures.length > frames) clearInterval(timer)
+      }, 20)
+      let last
+      function sample(now) {
+        if (last && results.pictures.length) results.refresh.push(now - last)
+        last = now
+        if (results.pictures.length <= frames) requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+      window.Worker = class extends Worker {
+        constructor(...args) {
+          super(...args)
+          this.addEventListener('message', ({ data }) => {
+            const p = this.current
+            if (data?.op !== 'frame' || !data.drawn || !p || p.sequence !== data.sequence) return
+            const now = performance.now()
+            if (p.tick == null) results.grid ??= now
+            if (Number.isFinite(p.tick) && p.tick >= 0 && results.pictures.length <= frames) results.pictures.push({ ...p, now })
+          })
+        }
+        postMessage(packet, ...rest) {
+          if (packet.op === 'frame') {
+            const [, race, me] = packet.args
+            this.current = packet.mode === 'race'
+              ? {
+                  tick: race.gridTicks,
+                  track: race.track,
+                  cars: race.cars.length,
+                  s: me.s,
+                  v: me.v,
+                  sequence: packet.sequence
+                }
+              : null
+          }
+          super.postMessage(packet, ...rest)
+        }
+      }
+    }, { track, quality, frames })
+    await page.goto('http://127.0.0.1:' + service.server.address().port + '/?gpu=0', { waitUntil: 'domcontentloaded' })
+    await page.locator('#loading').waitFor({ state: 'hidden' })
+    await page.locator('[data-act="solo"]').first().click()
+    await page.evaluate(() => { window.pace.start = performance.now() })
+    await page.locator('[data-act="sprint"]').first().click()
+    await page.keyboard.down('w')
+    await page.waitForFunction(
+      n => window.pace.pictures.length > n || document.body.dataset.drawing === 'local',
+      frames,
+      { polling: 200 }
+    )
+    const { pictures, refresh, heartbeat, grid, start, drawing, adapter, gridLoading } =
+      await page.evaluate(() => ({ ...window.pace, ...document.body.dataset }))
+    assert.equal(drawing, 'worker')
+    assert.equal(gridLoading, undefined)
+    assert.deepEqual(errors, [])
+    assert(pictures.every(p => p.track === track && p.cars === 8))
+    const first = pictures[0],
+      last = pictures.at(-1)
+    assert(grid >= start && first.now > grid)
+    assert(last.tick > first.tick && pictures.some(p => p.v > 0) && last.s > first.s)
+    const times = pictures.slice(1).map((p, i) => p.now - pictures[i].now)
+    console.log(JSON.stringify({
+      track, quality, frames, chromium: browser.version(), adapter,
+      gridMs: round(grid - start), firstLiveMs: round(first.now - start),
+      ticks: last.tick - first.tick, metres: round(last.s - first.s),
+      workerFps: round(frames * 1000 / (last.now - first.now)),
+      meanMs: round((last.now - first.now) / frames),
+      pictureMs: stats(times), pageMs: stats(refresh), timerMs: stats(heartbeat),
+      ...(process.env.RAW && { intervals: times.map(round) })
+    }))
+    await page.close()
+  }
+} finally {
+  await browser?.close()
+  await service.close()
+}

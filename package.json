@@ -37,7 +37,8 @@
     "test:score": "node scripts/race-score.mjs",
     "test:road-sound": "node scripts/road-sound.mjs",
     "test:network": "node scripts/network.mjs",
-    "perf": "node scripts/performance.mjs"
+    "perf": "node scripts/performance.mjs",
+    "perf:race": "node scripts/pace.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.0",

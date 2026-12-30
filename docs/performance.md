@@ -9,13 +9,26 @@ The test launches an isolated tab per course, draws the same eight-driver field 
 - **CPU** sums browser process CPU time, including SwiftShader workers, divided by the frame count. Four cores running simultaneously can contribute four CPU seconds in a wall second.
 - **Calls and triangles** cover all rendering passes. Compare matched graphics paths, cameras and pixel counts. Driver timings on shared machines vary considerably.
 
+## Measuring the start of a live race
+
+Run `npm run build` and then `QUALITY=speed FRAMES=32 npm run perf:race` for all six courses. Append `-- vale` to check just Bellfort. Set `BUILD` to a second build's `dist` directory to compare the same browser and harness against another revision. `RAW=1` includes the individual frame intervals.
+
+This opens the production WebGL game at 1024 × 614 in a fresh browser context for each circuit. It clicks Solo and Sprint, holds the throttle against seven bots, and times 32 consecutive intervals starting with the first live picture. It checks that the car moved on the requested circuit and the worker stayed active. Each row reports the following measurements.
+
+- **gridMs and firstLiveMs** measure time from the Sprint click to the first grid and live pictures, including the countdown for the latter.
+- **workerFps and pictureMs** measure fresh replies from the drawing worker. On software WebGL, each reply waits for GPU completion. Hardware WebGL can acknowledge a submission earlier. Neither counts physical monitor refreshes.
+- **pageMs** measures gaps between browser animation callbacks. **timerMs** measures a separate 20 ms page timer to help distinguish a delayed repaint from a blocked main thread. A delayed timer alone cannot identify the cause of a stall.
+- **p95, max and over100** report the 95th percentile, the longest interval and how many gaps exceeded 100 ms. With an overloaded renderer, compare the percentiles and keep the number of samples fixed.
+
+Compare like-for-like results with the same adapter, quality, CPU allocation and background load. Check ticks and metres too. A live sprint can cover different ground when frames arrive late. Use the fixed-camera test above to isolate graphics costs.
+
 ## Adaptive graphics on a four-core profile
 
 To reproduce the starting resolution of a 1080p laptop, use `LAPTOP=1 PROFILE=four-core FRAMES=8 WARM=4 node scripts/performance.mjs lido`. Check for `"viewport":[1920,1080]` and `"size":[960,540]` in the output. `LAPTOP` changes only the desktop viewport. `PROFILE` supplies the device hints. The phone preset takes precedence over the desktop viewport.
 
 On the road, **Settings → Graphics → Adaptive** starts the 3D buffer at 75% of each dimension when the browser reports at most four logical cores or at most 4 GB of memory. For a desktop-sized screen, the base image is capped at 1280 × 720 pixels in area before scaling. On a typical 1080p laptop that gives a 960 × 540 first frame. That is 44% fewer pixels than the capped base. The browser scales the image to the window. The instruments, nameplates, menus and touch targets keep their normal resolution.
 
-Frame pacing adjusts resolution while driving. A run of four frames slower than 16 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. The lighting and distant car budgets stay stable on a modest device to avoid switching shadows on mid-corner. **Performance** starts lower. **Maximum** keeps its full effects and disables adaptive scaling. The stationary garage has its own budget. Software WebGL has a separate, smaller racing buffer.
+Frame pacing adjusts resolution while driving. A run of four frames slower than 16 fps or eight below 22 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. The lighting and distant car budgets stay stable on a modest device to avoid switching shadows on mid-corner. **Performance** starts lower. **Maximum** keeps its full effects and disables adaptive scaling. The stationary garage has its own budget. Software WebGL has a separate, smaller racing buffer.
 
 ### First pickup row
 
