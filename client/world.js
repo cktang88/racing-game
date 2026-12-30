@@ -308,7 +308,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     parked = { model: driver.model ?? driver.power, chassis: driver.chassis }
     scene.add(showcase)
   }
-  let uploads, compiling, primeAfterGrid
+  let uploads, compiling, primeAfterGrid, mattePanel
   let warmSun = null
   let renderTick = 0
   let assembling,
@@ -324,6 +324,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     details = 0
     compiling = null
     primeAfterGrid = false
+    mattePanel = null
     uploads = gl && wait ? warmGrid(scene) : null
     assembling = assemble(race, id, generation)
     if (!wait) {
@@ -368,6 +369,12 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
         const detail = makeCar(c, true)
         approach.bind(detail)
         model.userData.equip(detail)
+        // A rival's close body stays detached on the grid. Matte alone
+        // adds pigment and normal maps to the standard paint shader.
+        if (software && inWorker && !mattePanel && c.id !== id && c.finishStyle === 'matte') {
+          const { cabin, polished } = detail.userData
+          mattePanel = cabin.children.find(mesh => mesh.material === polished[0])
+        }
         // Invalidate the probe binding and a paused replay. If the
         // callback was synchronous, setup has not installed this grid yet.
         if (model.parent === game) {
@@ -605,7 +612,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
           if (parallel || inWorker) {
             paintLight.update(cars, me.s)
             const ready = film.compile(scene, camera, sun, budget.shadows(true), {
-              parallel, adaptive: inWorker && quality === 'auto'
+              parallel, adaptive: inWorker && quality === 'auto', mattePanel
             })
             compiling = warmShaders(renderer, ready, inWorker)
           }

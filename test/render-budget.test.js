@@ -33,19 +33,22 @@ test('the grid can warm its cheaper lighting without changing the active menu or
   assert.equal(renderer.shadowMap.enabled, true)
   done.resolve()
   await pending
-  let linked = 0
-  renderer.compile = () => {
-    linked++
+  const linked = []
+  renderer.compile = (...args) => {
+    linked.push(args)
     assert.ok(current.depthTexture)
     assert.equal(sun.castShadow, false)
     assert.equal(renderer.shadowMap.enabled, false)
   }
-  await film.compile({}, {}, sun, false, { parallel: false })
-  assert.equal(linked, 1)
+  const scene = { name: 'grid' }, view = { name: 'camera' }, mattePanel = { name: 'paint' }
+  await film.compile(scene, view, sun, false, { parallel: false })
+  assert.deepEqual(linked, [[scene, view]])
+  linked.length = 0
+  await film.compile(scene, view, sun, false, { parallel: false, mattePanel })
+  assert.deepEqual(linked, [[mattePanel, view, scene], [scene, view]])
   assert.equal(current, preview)
   assert.equal(sun.castShadow, true)
   assert.equal(renderer.shadowMap.enabled, true)
-  const scene = {}
   const passes = []
   renderer.compile = subject => {
     if (subject === scene) {

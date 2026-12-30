@@ -362,7 +362,7 @@ export function createFilm(renderer, software) {
   let fallbackReady = false
   // Three selects programs synchronously before waiting for the driver.
   // Use the grid's HDR target and shadows, even if a preview is still up.
-  render.compile = async (scene, view, sun, shadows, { parallel = true, adaptive = false } = {}) => {
+  render.compile = async (scene, view, sun, shadows, { parallel = true, adaptive = false, mattePanel } = {}) => {
     const previous = renderer.getRenderTarget()
     const enabled = renderer.shadowMap.enabled
     const casting = sun.castShadow
@@ -375,6 +375,7 @@ export function createFilm(renderer, software) {
       }
       renderer.setRenderTarget(target)
       sun.castShadow = renderer.shadowMap.enabled = shadows
+      if (mattePanel) renderer.compile(mattePanel, view, scene)
       if (parallel) return renderer.compileAsync(scene, view)
       renderer.compile(scene, view)
     } finally {
