@@ -60,6 +60,30 @@ test('the induction pad and rotating model follow each course without filling th
   }
 })
 
+test('pickup lights gather gradually on approach without changing the near field', () => {
+  const stands = collectibleStand()
+  const item = Object.freeze({ id: 4, type: 'hop', cooldown: 0 })
+  const bay = stands.create(item, TRACKS.vale.sample(2960))
+  const [, pad, dust] = bay.children
+  let last = 0
+  for (let d = 58; d >= 0; d--) {
+    const size = stands.update(bay, item, 4, d, 52)
+    assert.ok(pad.material.opacity >= last)
+    if (d < 58) assert.ok(pad.material.opacity - last < 0.03)
+    last = pad.material.opacity
+    if (d === 48) {
+      assert.ok(size > 0.9 && size < 1)
+      assert.ok(last < 0.45)
+      assert.ok(dust.scale.y < 0.3)
+    }
+    if (d <= 18) {
+      assert.equal(last, 1)
+      assert.equal(dust.scale.y, 1)
+      assert.equal(size, Math.min(1.08 + d * 0.004, (d + 7) * Math.tan((52 * Math.PI) / 360) * 0.111))
+    }
+  }
+})
+
 test('a spent rack relights at the end of cooldown and a missed Mine stays in shot after crossing', () => {
   for (const bitmask of [false, true]) {
     const stands = collectibleStand()

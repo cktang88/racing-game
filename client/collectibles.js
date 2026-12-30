@@ -184,7 +184,10 @@ export function collectibleStand() {
     const left = item.cooldown === 1 ? PICKUP_COOLDOWN - (t - state.emptySince) : item.cooldown
     const charge = state.emptySince == null ? 1 : 1 - ease(left, 0, 0.22)
     const ready = empty ? 0 : state.litSince == null ? 1 : ease(t - state.litSince, 0, 0.115)
-    const light = 0.34 * charge + 0.66 * ready
+    // Keep the silhouettes legible at the bend without three bright pools
+    // of bloom competing with the riders or the next flag marshal.
+    const distant = ease(d, 18, 54)
+    const light = (0.34 * charge + 0.66 * ready) * (1 - 0.62 * distant)
     pad.material.opacity = fade * (state.passed ? Math.min(state.afterglow, light) : light)
     pad.scale.y = 0.37 + 0.63 * ready
     pad.scale.x = pad.scale.z = 0.55 + 0.45 * charge
@@ -200,13 +203,14 @@ export function collectibleStand() {
     const size =
       fade *
       (0.37 + 0.63 * ready) *
+      (1 - 0.26 * distant) *
       Math.min(1.08 + Math.min(0.34, d * 0.004), (d + 7) * Math.tan((fov * PI) / 360) * 0.111)
     device.scale.setScalar(size)
     animatePickup(device, item.type, t, item.id)
     device.position.y *= fade * (0.55 + 0.45 * ready)
     dust.visible = ready > 0.4 && d < 58 && scale > 0.7 && (d >= 0 || dust.visible)
     if (dust.visible) {
-      dust.scale.setScalar(ease(ready, 0.4, 1) * fade)
+      dust.scale.setScalar(ease(ready, 0.4, 1) * fade * (1 - ease(d, 28, 58)))
       dust.rotation.y = -t * 1.56 - item.id
       dust.position.y = 0.15 * sin(t * 4.33 + item.id)
     }
