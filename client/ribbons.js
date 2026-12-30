@@ -6,6 +6,10 @@ import { wearAtlas } from './wear.js'
 import { fixedTile, roadVisibility } from './road-culling.js'
 import { CUT_WIDTH, CUT_CENTER, HALF_WIDTH, FORK_X } from '../shared/track.js'
 
+// The opacity profile breaks up only the final 30 cm of the bank. At
+// the very ends of a taper the whole strip can be narrower than that.
+const bankMask = (inward, width) => Math.max(0, 1 - (1 - inward) * Math.max(1, width / 1.65))
+
 // Batch lane paint, shoulders and deck surfaces by material. Subdivide at
 // junctions so there are no triangles cutting straight across the forks.
 export function ribbons(scene, track) {
@@ -74,7 +78,11 @@ export function ribbons(scene, track) {
             // edge dies away quickly to leave a clean stripe at the fork.
             const inner = (panel[4] === 1 && j === 0) || (panel[4] === -1 && j === across)
             const distance = panel[2] + (panel[3] - panel[2]) * t
-            mask.push(panel[0] + (panel[1] - panel[0]) * u, inner ? Math.min(1, distance * 16) : distance)
+            const cross = panel[0] + (panel[1] - panel[0]) * u
+            mask.push(
+              material.userData.looseBank ? bankMask(cross, r - l) : cross,
+              inner ? Math.min(1, distance * 16) : distance
+            )
           }
           wear.push(x / 18 + 0.5, (atlas.strips[route].origin + s) / atlas.length)
           const edge = Math.min(Math.abs(l - x), Math.abs(r - x))
@@ -100,15 +108,18 @@ export function ribbons(scene, track) {
           uv.push(s * scale, -u * Math.hypot(r - l, hR - hL) * scale)
         } else if (panel) {
           const v = panel.length > 2 ? panel[2] + (panel[3] - panel[2]) * t : t * repeats
-          if (panel[4]) uv.push(panel[0] + (panel[1] - panel[0]) * t, panel[2] + (panel[3] - panel[2]) * u)
-          else uv.push(panel[0] + (panel[1] - panel[0]) * u, v)
           if (material.userData.looseBank) {
+            // Keep the grain fixed in road coordinates as the shoulder
+            // narrows. Only the opacity follows the traffic-side edge.
+            const width = Math.max(0.001, r - l)
+            uv.push((l + width * u) / material.userData.scanWidth, v)
             const inward = x < 0 ? u : 1 - u
             const pockets = Math.sin(0.76 * x + 0.19 * s) + 0.52 * Math.cos(1.92 * x - 1.44 * s)
             const shade = (0.85 + 0.19 * pockets) * (0.58 + 0.42 * Math.min(1, inward * 6))
-            mask.push(inward, s / 13.72)
+            mask.push(bankMask(inward, width), s / 13.72)
             color.push(shade, shade, shade * (1.08 - 0.08 * pockets))
-          }
+          } else if (panel[4]) uv.push(panel[0] + (panel[1] - panel[0]) * t, panel[2] + (panel[3] - panel[2]) * u)
+          else uv.push(panel[0] + (panel[1] - panel[0]) * u, v)
         } else uv.push(u, t * repeats)
         if (j < across && i < n) {
           const a = k + j,

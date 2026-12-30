@@ -280,8 +280,12 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge, fans = []
   shoulder.alphaTest = 0.01
   shoulder.userData.painted = true
   shoulder.userData.looseBank = true
+  shoulder.userData.scanWidth = half * 2
+  // The bank drains sooner than the recessed wheel ruts. Keep the wet
+  // reflection in the troughs and let the bank show its actual soil tint.
+  if (!light && !sand) shoulder.roughness = 0.91
   if (track.id === 'spire') shoulder.color.set(0xb8aea3)
-  if (track.id === 'vale') shoulder.color.set(0xf8d6bc)
+  if (track.id === 'vale') shoulder.color.set(0xe3d4ba)
   if (track.id === 'delta') shoulder.color.set(0xe8d4be)
   yield
   verge(shoulder, half * 2, span * 2)

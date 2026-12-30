@@ -22,12 +22,19 @@ test('loose aggregate feathers inward on either side without stretching the diff
     const bank = group.children.find(m => m.material.name === 'Loose shoulder')
     assert.ok(bank.material.transparent && !bank.material.depthWrite)
     assert.equal(bank.material.alphaMap.channel, 1)
-    const { color, uv, uv1 } = bank.geometry.attributes
+    const { color, uv, uv1, position } = bank.geometry.attributes
     assert.equal(color.count, uv.count)
     assert.equal(uv1.count, uv.count)
     for (let i = 0; i < uv.count; i += 7) {
       assert.equal(uv1.getX(i) + uv1.getX(i + 6), 1)
       assert.ok(uv.getX(i + 6) > uv.getX(i))
+      const metres = Math.hypot(
+        position.getX(i + 6) - position.getX(i),
+        position.getZ(i + 6) - position.getZ(i)
+      )
+      const repeats = (uv.getX(i + 6) - uv.getX(i)) * bank.material.map.repeat.x
+      // Even at the taper, every metre samples one third of the scan.
+      assert.ok(Math.abs(repeats * 3 - metres) < 0.002)
     }
   }
 })
