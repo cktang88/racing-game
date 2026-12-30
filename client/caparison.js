@@ -49,9 +49,9 @@ function bridle(blue, small) {
     ball(...cheek, 0.012, 0.021, 0.021, bronze, small ? 5 : 8)
     ball(...nose, 0.014, 0.022, 0.022, badge, small ? 5 : 8)
     ball(s * 0.104, 1.528, -1.269, 0.018, 0.017, 0.026, 0x130e0a, small ? 5 : 10)
+    ball(s * 0.12, 1.535, -1.278, 0.003, 0.004, 0.005, 0xc4e1ed, 5)
     if (!small) {
-      ball(s * 0.12, 1.535, -1.278, 0.003, 0.004, 0.005, 0xc4e1ed, 5)
-      ball(s * 0.054, 1.235, -1.512, 0.013, 0.019, 0.02, 0x211715, 8)
+      ball(s * 0.055, 1.236, -1.507, 0.012, 0.022, 0.014, 0x211715, 8)
       for (let j = 0; j < 4; j++)
         ball(s * (0.093 + 0.007 * j), 1.267 + 0.051 * j, -1.355 + j * 0.029, 0.006, 0.006, 0.006, gold, 5)
     }
@@ -64,44 +64,54 @@ function bridle(blue, small) {
   return fit(finish(), () => 5)
 }
 
+// Sweep overlapping ridged locks. Vary both the root and the free end,
+// so a grazing view catches individual strands against a darker core.
 function locks(blue, small, tail) {
-  const { bar, finish } = tailor(1.1, 0.56)
+  const { vertex, faces, finish } = tailor(1.1, 0.56)
   const rand = randomSource(tail ? 341 : 742)
-  const dyes = blue ? [0x5e5248, 0xa39482, 0xd2c2ad, 0x786b5e] : [0x271815, 0x110e10, 0x412521, 0x322321]
-  const count = tail ? (small ? 9 : 23) : small ? 18 : 39
-  const steps = tail ? (small ? 4 : 7) : small ? 2 : 4
+  const dyes = blue ? [0x655b54, 0x928777, 0xb5a48f, 0x786b5e] : [0x271815, 0x170d0e, 0x54362f, 0x35201b]
+  const count = tail ? (small ? 12 : 40) : small ? 20 : 48
+  const steps = tail ? (small ? 5 : 9) : small ? 3 : 6
   for (let i = 0; i < count; i++) {
+    const core = tail && !i
     const u = (i + rand()) / count
-    const light = dyes[Math.floor(rand() * 4)]
-    const s = rand() > 0.58 ? -1 : 1
+    const dye = core ? dyes[0] : dyes[Math.floor(rand() * 4)]
+    const s = i % 3 === 0 ? -1 : 1
     const depth = rand()
-    const length = tail ? 0.78 + 0.36 * rand() : 0.14 + 0.22 * rand()
+    const length = tail ? 0.76 + 0.39 * rand() : 0.128 + 0.17 * rand()
     const a = 2 * PI * u
-    let p
+    const n = core ? 7 : 2
+    const curl = rand() * PI * 2
+    const width = core ? 0.063 : (small ? 0.034 : 0.016) * (0.8 + 0.74 * rand())
     for (let j = 0; j <= steps; j++) {
       const f = j / steps
-      const radius = (0.015 + 0.054 * depth) * (0.48 + f)
-      const q = tail
-        ? [
-            radius * sin(a + 0.66 * f) + 0.027 * sin(4 * f),
-            1.398 - length * f,
-            0.809 + 0.114 * sin(min(1, 2.8 * f) * 1.57) + 0.18 * f * f + radius * cos(a + 0.66 * f)
-          ]
-        : [
-            s * (0.006 + (0.098 + 0.048 * u) * sin(1.48 * f)),
-            1.776 - 0.238 * u + 0.048 * sin(PI * f) - 0.43 * length * f * f,
-            -1.14 + 0.62 * u + length * f
-          ]
-      if (p)
-        bar(
-          p,
-          q,
-          (tail ? 0.034 : 0.024) * (1.04 - (j - 1) / steps),
-          (tail ? 0.034 : 0.024) * (1.04 - f),
-          light,
-          small ? 3 : 5
-        )
-      p = q
+      const wave = sin(8 * f + curl)
+      const r = width * (1 - 0.958 * f ** 1.8)
+      let x, y, z
+      if (tail) {
+        const radius = core ? 0 : (0.027 + 0.031 * depth) * (0.68 + f) + 0.018 * wave * f
+        x = radius * sin(a + 0.83 * f) + 0.042 * sin(5 * f)
+        y = 1.407 - length * f
+        z =
+          0.822 +
+          0.129 * sin((min(1, 2.87 * f) * PI) / 2) +
+          0.165 * f * f +
+          radius * cos(a + 0.83 * f) +
+          0.012 * sin(8.4 * f)
+      } else {
+        x = s * (0.014 + (0.068 + 0.053 * depth) * sin(1.48 * f) + 0.019 * f * wave)
+        y =
+          1.763 - 0.227 * u + 0.041 * sin(PI * f) - (0.25 + 0.56 * depth) * length * f * f + 0.036 * f * wave
+        z = -1.167 + 0.612 * u + length * f
+      }
+      for (let k = 0; k <= n; k++) {
+        const angle = (tail ? a + 0.83 * f : -s * 1.04) + (k / n - 0.5) * PI * (core ? 2 : 1.1)
+        const gain = (0.65 + 0.33 * f + 0.11 * wave) * (k === 1 && !core ? 1.27 : 0.86)
+        const p = tail
+          ? vertex(x - r * sin(angle), y, z + r * cos(angle), dye, gain)
+          : vertex(x - r * sin(angle), y + r * cos(angle), z, dye, gain)
+        if (j && k) faces.push(p - n - 2, p - n - 1, p, p - n - 2, p, p - 1)
+      }
     }
   }
   return fit(finish(), (y, z) =>
@@ -109,8 +119,8 @@ function locks(blue, small, tail) {
   )
 }
 
-function saddle(small) {
-  const { rings, ball, bar, finish } = tailor(1.34, 0.84)
+function saddle(blue, small) {
+  const { rings, ball, bar, vertex, faces, finish } = tailor(1.34, 0.84)
   const n = small ? 10 : 20
   rings(
     0,
@@ -128,14 +138,45 @@ function saddle(small) {
   for (const s of sides) {
     const z = s * 0.241
     ball(0, 1.575, z, 0.218, s > 0 ? 0.152 : 0.109, 0.066, leather, n)
-    bar([s * 0.252, 1.46, -0.27], [s * 0.294, 1.008, -0.27], 0.042, 0.033, leather, n / 2)
+    // Run a broad girth behind the stirrup leathers and under the
+    // barrel. Both ends stay visible once the rider has fallen off.
+    const girth = [
+      [0.212, 1.474],
+      [0.247, 1.362],
+      [0.281, 1.264],
+      [0.302, 1.153],
+      [0.309, 1.008],
+      [0.289, 0.883],
+      [0.217, 0.783],
+      [0.116, 0.708],
+      [0, 0.69]
+    ]
+    for (const [j, [x, y]] of girth.entries()) {
+      for (const d of [-1, -0.76, 0.76, 1]) {
+        const edge = abs(d) === 1
+        const p = vertex(
+          s * x * (1 + 0.048 * d + (edge ? 0 : 0.027)),
+          y,
+          -0.176 + 0.053 * d,
+          leather,
+          edge ? 0.53 : 0.89
+        )
+        if (j && d !== -1) {
+          if (s > 0) faces.push(p - 5, p - 4, p, p - 5, p, p - 1)
+          else faces.push(p - 5, p, p - 4, p - 5, p - 1, p)
+        }
+      }
+    }
     const peg = [s * 0.262, 1.452, -0.384]
     const end = [s * 0.269, 1.162, -0.719]
+    bar([s * 0.2, 1.449, -0.19], peg, 0.035, 0.026, leather, n / 2)
     bar(peg, end, 0.026, 0.033, leather, n / 2)
     bar(end, [0, 1.02, -0.877], 0.033, 0.037, leather, n / 2)
     ball(...end, 0.031, 0.045, 0.047, bronze, small ? 5 : 8)
   }
-  ball(0, 1.022, -0.88, 0.079, 0.086, 0.024, gold, n)
+  ball(0, 1.022, -0.899, 0.079, 0.086, 0.034, gold, n)
+  ball(0, 1.022, -0.928, 0.052, 0.06, 0.016, blue ? cobalt : crimson, n / 2)
+  ball(0, 1.022, -0.944, 0.025, 0.029, 0.009, gold, n / 2)
   return fit(finish(), () => 0)
 }
 
@@ -156,6 +197,7 @@ function cloth(blue, small) {
           // A short fitted piece over the rounded croup opens into a
           // looser, wind-swept flank with the deepest folds at the hem.
           z = -0.095 + 0.95 * u + (0.094 + 0.2 * u * u) * v * v
+          z += 0.121 * smoothstep(v, 0.082, 0.576) * (1 - u) ** 6
           const w = 0.358 - 0.036 * smoothstep(u, 0.34, 0.57) - 0.072 * smoothstep(u, 0.88, 1)
           x = w * sin((min(1, v * 2.56) * PI) / 2) ** 0.82 + (0.044 + 0.141 * u) * v * v
           const back = 1.525 + 0.043 * sin(u * 3.8) - 0.067 * smoothstep(u, 0.73, 1)
@@ -164,13 +206,14 @@ function cloth(blue, small) {
         } else {
           const under = smoothstep(u, 0, 0.43)
           x = 0.112 + 0.149 * under + 0.042 * u - 0.067 * u * (1 - v) ** 2
-          z = -0.84 + 0.45 * u + 0.067 * v * v
+          z = -0.84 + 0.45 * u + (0.067 - 0.057 * u ** 4) * v * v
           const high = 1.08 + 0.347 * u
           const low = 0.62 + 0.096 * cos(2 * PI * u) - 0.019 * fold
           y = high + (low - high) * v
+          x += 0.05 * (1 - smoothstep(u, 0.17, 0.48)) * (0.38 + 0.62 * smoothstep(v, 0, 0.144)) * (1 - v)
           x += 0.176 * (1 - under) * smoothstep(v, 0, 0.68) + 0.042 * v
         }
-        x += fold * (0.005 + 0.019 * fan) + lift
+        x += fold * (0.005 + 0.019 * fan) * (rear ? smoothstep(v, 0, 0.14) : 1) + lift
         return vertex(s * x, y, z, color, (0.93 + 0.1 * fold) * (1 - 0.13 * fan))
       }
       const n = rear ? (small ? 12 : 24) : small ? 7 : 14
@@ -216,7 +259,7 @@ function cloth(blue, small) {
 
 // Sewing the panels to the same skeleton avoids a lag at the saddle.
 // Two offsets, a quarter stride apart, let the hem trail the shoulders.
-function waves(g, n) {
+function waves(g, n, hair) {
   const { position: p } = g.attributes
   g.morphTargetsRelative = true
   g.morphAttributes.position = [0, PI / 2].map(offset => {
@@ -233,6 +276,21 @@ function waves(g, n) {
         0.051 * weight * sin(a - 1.1),
         0.012 * weight * sin(a - 0.36)
       )
+    }
+    // The bones supply the dock's swing. Pass a smaller ripple down
+    // the outer locks and over the crest without lifting the roots.
+    for (let i = hair; i < p.count; i++) {
+      const z = p.getZ(i),
+        x = p.getX(i),
+        y = p.getY(i)
+      const a = offset + 8 * y - 10 * z + x
+      if (z > 0) {
+        const w = 1 - smoothstep(y, 0.36, 1.36)
+        move.setXYZ(i, 0.037 * w * sin(a), 0, 0.032 * w * sin(a - 1.5))
+      } else {
+        const w = smoothstep(abs(x), 0.03, 0.13)
+        move.setXYZ(i, 0.012 * w * sin(a), 0.024 * w * sin(a - 0.7), 0)
+      }
     }
     return move
   })
@@ -295,14 +353,10 @@ function reins(mount, rider, small) {
 
 export function caparison(mount, rider, blue, compact) {
   const panel = cloth(blue, compact)
-  const geometry = mergeGeometries([
-    panel,
-    bridle(blue, compact),
-    saddle(compact),
-    locks(blue, compact, true),
-    locks(blue, compact, false)
-  ])
-  waves(geometry, panel.attributes.position.count)
+  const tack = [panel, bridle(blue, compact), saddle(blue, compact)]
+  const hair = tack.reduce((n, g) => n + g.attributes.position.count, 0)
+  const geometry = mergeGeometries([...tack, locks(blue, compact, true), locks(blue, compact, false)])
+  waves(geometry, panel.attributes.position.count, hair)
   const mesh = new T.SkinnedMesh(geometry, rider.root.children[0].material)
   mesh.name = blue ? 'Bellfort · azure barding' : 'Bellfort · crimson barding'
   mesh.bind(mount.body.skeleton, new T.Matrix4())
