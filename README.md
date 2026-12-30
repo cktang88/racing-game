@@ -70,6 +70,8 @@ On a [touchscreen](docs/mobile-controls.md), follow **Drag to steer** as the lig
 
 ## Circuits
 
+Open the [circuit picker](docs/driving.md#choose-a-circuit) from the home screen or **Single player** to compare lap distances, ramps, shortcuts and your best times.
+
 [See all six tracks in action](docs/course-action.md) · [Roman procession close-ups](docs/roman-procession.md) · [Sun shadows on the road](docs/performance.md#car-shadows-at-reduced-resolution)
 
 [Compare scenery close-ups and photo studies](docs/close-ups.md) · [Chase camera gallery](docs/chase-review.md) · [Via Imperia balance retest](docs/delta-balance.md)

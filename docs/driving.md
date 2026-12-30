@@ -65,6 +65,14 @@ When you finish an online race early, the camera follows another driver. Use the
 
 Hold **Gas** to accelerate on touchscreens. Release to coast or press Brake to stop faster. Touch anywhere on the left half to place the joystick. Drag sideways for fine corrections or out to the rim for a sharp turn. Lift to center the stick. Your right thumb can keep holding a pedal throughout the turn. The first tap or key press enables sound. Select the speaker to mute. Driver name, paint and garage selections are saved in local browser storage where available.
 
+## Choose a circuit
+
+Select the course photo on the home screen or in **Single player**. Use the arrow keys or D-pad to move between circuits, then press Enter or A to pick one. On a phone, scroll through the cards and tap a photo.
+
+[![The six circuit cards with Caldera Run selected, showing a lap of 2.91 km and ten ramps](racing/field/circuit-picker.webp)](racing/field/circuit-picker.webp)
+
+Each card shows the length of one lap and the three shortcuts in the order you reach them. After a solo finish, look beside **Shortcuts** for your best sprint and full-race times. In a multiplayer lobby the host sees the full race distance.
+
 ## Save and resume
 
 **Move a save** — Choose the helmet by your name, then **Export save**. In another browser, on another device or in the offline edition, select the helmet on Home or Single player and choose **Load save**. Confirm the driver, car and next round before replacing your progress. This transfers the active build, four garage slots, circuit records, difficulty, titles and series. Pictures, controls, sound and connection details stay on the original device. An amber **!** means the browser could only keep progress in the current tab. Export before closing or reloading it.
