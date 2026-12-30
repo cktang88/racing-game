@@ -228,7 +228,8 @@ function anchorage(b, track, s, side) {
   const sign = s === from ? 1 : -1
   beam(p(0, 1, 4.76 * sign), p(0, 4, -3.01 * sign), 3.61, ocean, 'steel', 1.93)
   // Steel shoe, clamp plates and the cheeks of the cable anchorage.
-  box(p(0, 4.13, -2.92 * sign), 1.94, 0.94, 2.76, brass, h)
+  const shoe = p(0, 4.13, -2.92 * sign)
+  box(shoe, 1.94, 0.94, 2.76, brass, h)
   for (const u of [-1, 1]) {
     const a = p(u * 1.89, 1.36, 4.62 * sign),
       e = p(u * 1.89, 4.36, -3.06 * sign)
@@ -250,28 +251,39 @@ function anchorage(b, track, s, side) {
   box(p(0, 4.65, -2.92 * sign), 1.89, 0.13, 2.36, peach, h, 'flat', 2.36)
   halo(p(0, 4.79, -2.35 * sign), 13, 8, peach, h, 0.79)
   reflect(p(0, -y + 0.07, 8.62), 12, 36, periwinkle, h, 0.56)
+  return shoe
 }
 
 function suspension(b, track, side, bounce) {
   const { box, cable, halo } = b
-  for (const s of [from, to]) anchorage(b, track, s, side)
-  // Subdivide the catenary more finely than the suspender spacing. At
-  // the outside anchors clip to deck height, so no stray cable is left
-  // in the air after the camera passes.
-  for (const [start, end, count] of [
-    [from + 3, towerA, 12],
-    [towerA, towerB, 32],
-    [towerB, to - 3, 12]
+  const first = anchorage(b, track, from, side)
+  const last = anchorage(b, track, to, side)
+  const aTop = at(track, towerA, side * bearing, 57.04)
+  const bTop = at(track, towerB, side * bearing, 57.04)
+  // Only hanger feet follow the curved deck. Each suspension cable lies
+  // in one vertical plane between its fixed shoes, including the approaches.
+  const sag = (aTop[1] + bTop[1]) * 0.5 - track.sample((towerA + towerB) * 0.5).y - 9.84
+  for (const [start, end, count, left, right] of [
+    [from + 3, towerA, 12, first, aTop],
+    [towerA, towerB, 32, aTop, bTop],
+    [towerB, to - 3, 12, bTop, last]
   ]) {
     const main = start === towerA
     const position = t => start + (end - start) * t
     const u = t => (start === towerB ? 1 - t : t)
-    const height = t =>
-      main
-        ? 9.84 + (47.2 * (Math.cosh((t - 0.5) * 2.42) - 1)) / (Math.cosh(1.21) - 1)
-        : 4.21 + 52.83 * u(t) ** 1.55
-    const width = t => (main ? bearing : 12.67 + (bearing - 12.67) * u(t))
-    const point = (t, x = 0, y = 0) => at(track, position(t), side * (width(t) + x), height(t) + y)
+    const dx = right[0] - left[0],
+      dz = right[2] - left[2],
+      scale = side / Math.hypot(dx, dz)
+    function point(t, x = 0, y = 0) {
+      const drop = main
+        ? (sag * (Math.cosh(1.21) - Math.cosh((t - 0.5) * 2.42))) / (Math.cosh(1.21) - 1)
+        : 4 * 10.8 * t * (1 - t)
+      return [
+        left[0] + t * dx - x * dz * scale,
+        left[1] + t * (right[1] - left[1]) - drop + y,
+        left[2] + t * dz + x * dx * scale
+      ]
+    }
     for (let j = 0; j < count * 2; j++) {
       const t = j / (count * 2),
         next = (j + 1) / (count * 2)
