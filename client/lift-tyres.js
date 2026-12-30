@@ -5,7 +5,7 @@ import { radius, range, tau, mix, tire, steel, silver } from './car-curves.js'
 // colour ranges. It has a deeper sidewall and rolls about a centred axle.
 // The lug tops are the rolling envelope. Even at full lock no shoulder
 // or tread block is allowed to protrude beyond the nominal radius.
-const wheelCentre = 0.155
+export const wheelCentre = 0.155
 const scale = 0.806
 const inner = 0.293
 const bead = scale * inner

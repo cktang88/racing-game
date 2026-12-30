@@ -491,6 +491,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       const p = model.userData.sample
       model.userData.update(dt, c.v, c.steer, c.boosting, c.braking)
       animateChassis(model, c, p, dt)
+      model.userData.screenWheels?.(camera.position, renderer.shadowMap.enabled)
       particles.tick(c, model, dt, calm)
       model.userData.field.visible = c.shield > 0
       model.userData.veil.visible = c.phase > 0

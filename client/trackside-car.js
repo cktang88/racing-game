@@ -1,4 +1,5 @@
 import { Group } from 'three'
+import { wheelSight } from './wheel-sight.js'
 
 // A stable road transform owns the simulation, shields, airborne contact,
 // and light maps through both live racing and replay. Only one model is in
@@ -6,7 +7,8 @@ import { Group } from 'three'
 export function tracksideCar(compact, close = null) {
   const car = new Group()
   const data = car.userData
-  let active = compact
+  let active = compact,
+    screen
   const base = compact.userData
   car.add(compact)
   data.rideHeight = base.rideHeight
@@ -15,10 +17,12 @@ export function tracksideCar(compact, close = null) {
   function link() {
     const { cabin, wheels, shadow, update, updateLinkage } = active.userData
     Object.assign(data, { cabin, wheels, shadow, update, updateLinkage })
+    data.screenWheels = active === close ? screen : undefined
   }
   link()
   data.equip = model => {
     close = model
+    screen = wheelSight(car, model.userData)
     data.polished.push(...model.userData.polished)
   }
   if (close) data.equip(close)
