@@ -13,8 +13,9 @@ const wine = 0x972032,
   pitch = 0x47261c
 const bench = -6.55
 
-// A pair of ridge poles tensions the awning over the raised dais. Narrow
-// scallops run down from the same stitched edge that supports the roof.
+// A pair of ridge poles tensions the awning over the raised dais. The
+// broad blue field stays quiet above the impact. Madder gores frame
+// the corners. A narrow gold braid follows the seams and the hem.
 function* canopy(b, f, software) {
   const px = -7.77,
     length = 6.64,
@@ -23,20 +24,30 @@ function* canopy(b, f, software) {
   for (const side of [-1, 1]) {
     for (const end of [false, true]) {
       yield
-      const n = end ? 6 : 14
+      const n = end ? 4 : 8
       const cloth = (s, t) => {
         const at = 2 * s - 1
         const x = end ? at * width : side * width
-        const z = end ? side * length : at * length
+        // Place the middle seams over the posts at 0 and ±3 m.
+        // The outside gores take the extra cloth beyond the corner posts.
+        const overhang = Math.sign(at) * max(0, 4 * abs(at) - 3)
+        const z = end ? side * length : at * 6 + overhang * (length - 6)
         const peak = end ? side * 4.15 : at * 4.15
         const gutter = min(1, (1 - t) * 5)
         const ridge = 6.73 - 0.38 * (1 - (peak / 4.15) ** 2)
-        const y = eave + (ridge - eave) * t - sin(PI * t) * 0.46 - 0.057 * (1 - cos(s * n * 2 * PI)) * gutter
+        // Two sewn panels per timber bay. Through each run, the eave
+        // drops under its own weight between the braced supports.
+        const seams = 0.023 * (1 - cos(s * n * 2 * PI))
+        const sag = 0.119 * sin(s * n * PI * 0.5) ** 2
+        const y = eave + (ridge - eave) * t - sin(PI * t) * 0.46 - (seams + sag) * gutter
         return f(px + x * (1 - t), y, z + (peak - z) * t)
       }
       for (let i = 0; i < n; i++) {
         const panels = software ? 3 : 5
-        const dye = i % 2 === 0 ? wine : 0xefcf9a
+        const corner = i === 0 || i === n - 1
+        const dye = end || corner ? wine : 0x344758
+        const braid = []
+        const drop = 0.098 + 0.022 * cos(2.53 * i + side)
         const rows = []
         const border = [[], [], [], [], []]
         for (let j = 0; j <= panels; j++) {
@@ -48,15 +59,25 @@ function* canopy(b, f, software) {
             const tone = (0.89 + 0.1 * cos(PI * k * 0.5 + 0.4)) * (0.68 + 0.32 * t)
             row.push([...pt, s, t, tone])
             if (j) continue
-            const drape = 0.17 * sin((PI * k) / 4)
-            for (const [h, depth] of [0, 0.072, 0.2 + drape, 0.236 + drape, 0.261 + drape].entries()) {
-              border[h].push([pt[0], pt[1] - depth, pt[2], s, depth, tone + 0.17])
+            const drape = drop * sin((PI * k) / 4)
+            for (const [h, depth] of [0, 0.037, 0.205 + drape, 0.231 + drape, 0.26 + drape].entries()) {
+              border[h].push([pt[0], pt[1] - depth, pt[2], s, depth, tone])
             }
+          }
+          if (!end && corner) {
+            // The braid shares its edges with both cloth colours.
+            const k = i === 0 ? 4 : 0
+            const edge = row[k]
+            const adjacent = row[i === 0 ? 3 : 1]
+            row[k] = edge.map((v, j) => v + (adjacent[j] - v) * 0.09)
+            braid.push(i === 0 ? [row[k], edge] : [edge, row[k]])
           }
           rows.push(row)
         }
         b.sheet(rows, dye, 'canvas')
-        for (let j = 0; j < 4; j++) b.sheet([border[j], border[j + 1]], [gold, red, gold, wine][j], 'trim')
+        if (braid.length) b.sheet(braid, 0xae7f3a, 'canvas')
+        for (let j = 0; j < 4; j++)
+          b.sheet([border[j], border[j + 1]], [0xc2863c, red, 0xeeb258, wine][j], 'trim')
       }
     }
     const z = side * 4.15

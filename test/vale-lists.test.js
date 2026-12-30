@@ -110,6 +110,34 @@ test('the tilt has no head-height cross rails, hidden end gates or obstructions 
 })
 
 for (const software of [true, false]) {
+  test('the roof has closed seams and a dark centre above the charge, software=' + software, t => {
+    t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
+    const group = new T.Group()
+    const batch = villageBatch(group, software)
+    const seams = new Map()
+    const point = p => p.slice(0, 3).map(n => Math.round(n * 1e5))
+    let triangles = 0,
+      middle = 0
+    batch.sheet = (rows, colour, kind) => {
+      if (kind !== 'canvas' || rows[0][0][1] < 3.8) return
+      triangles += 2 * (rows.length - 1) * (rows[0].length - 1)
+      for (const edge of [0, -1]) {
+        const seam = rows.map(row => point(row.at(edge))).join('/')
+        seams.set(seam, (seams.get(seam) ?? 0) + 1)
+      }
+      // The central six metres face the road, between the middle braces.
+      const [x, , z] = rows[0][Math.floor(rows[0].length / 2)]
+      if (x > -5 && Math.abs(z + 6.55) < 3) {
+        middle++
+        const { r, g, b } = new T.Color(colour)
+        assert.ok(0.213 * r + 0.715 * g + 0.072 * b < 0.15)
+      }
+    }
+    finishBuild(tribune(group, batch, frame([0, 0, 0], 0), 0, software))
+    assert.ok(middle > 0 && triangles <= (software ? 640 : 1050))
+    for (const count of seams.values()) assert.equal(count, 2)
+  })
+
   test('Bellfort footings join the earth and stay level under both riders, software=' + software, t => {
     t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
     const group = new T.Group()
