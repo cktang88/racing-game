@@ -118,9 +118,16 @@ test('windblown ash and scree keep their colour and tyre spray across the steel 
       assert.equal(pieces.count, 49)
       pieces.getColorAt(0, chip)
       assert.ok(chip.b > 0.6 * chip.r)
-      const { color } = bed.geometry.attributes
+      const { color, uv, uv1 } = bed.geometry.attributes
       const stride = color.count / dirt.length
-      const mid = dirt.indexOf(patch) * stride + (stride - 1) / 2
+      const first = dirt.indexOf(patch) * stride
+      const mid = first + (stride - 1) / 2
+      // Larger grains on Caldera must not enlarge or crop the drift.
+      for (const axis of ['getX', 'getY']) {
+        assert.equal(uv[axis](mid), 0.5)
+        assert.equal(Math.abs(uv[axis](first) - 0.5) < 0.25, kind === 'ash')
+        assert.equal(Math.abs(uv1[axis](first) - 0.5), 0.5)
+      }
       // The shared sand scan is much stronger in red than blue.
       assert.ok(color.getZ(mid) > 4 * color.getX(mid))
       assert.equal(color.getX(mid) < 0.4, kind === 'ash')

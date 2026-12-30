@@ -127,7 +127,7 @@ function looseMaterial(sand, light, mask, loader, loam) {
 // Cancel the warm sand albedo in linear space. The same vertex colours
 // tint the thin scatter pass and the ridges, without a second material.
 const drifts = {
-  ash: { r: 0.28, g: 0.67, b: 1.88, chip: 0x746d6b },
+  ash: { r: 0.23, g: 0.45, b: 0.98, chip: 0x6f645b },
   scree: { r: 0.93, g: 1.95, b: 4.66, chip: 0xbfb5a5 }
 }
 
@@ -158,6 +158,10 @@ function* rutSteps(track, random, patches) {
     const drift = drifts[depositKind(track, patch)]
     const phase = random() * Math.PI * 2
     const flip = s % 2 === 0
+    // Enlarge the sand grains into angular cinders. Keep the independent
+    // erosion mask at its original scale, including both tyre channels.
+    const ash = drift === drifts.ash
+    const grainScale = (flip ? -1 : 1) * (ash ? 0.28 : 1)
     const dry = 0.12 * Math.cos(phase)
     for (let i = 0; i <= across; i++) {
       const d = ((2 * i) / across - 1) * half
@@ -191,11 +195,15 @@ function* rutSteps(track, random, patches) {
           0.025 +
           border * (0.02 + random() * 0.028 - 0.02 * rut + 0.034 * clamp(1 - Math.abs(groove - 0.47) * 5))
         const tire = Math.max(0, 1 - groove * 1.55)
-        const shade = (0.82 + 0.18 * random()) * (0.78 + 0.22 * border) * (1 - 0.34 * rut - 0.2 * tire)
+        const grain = random()
+        // Pale, broken crusts interrupt the darker basalt fines. The
+        // wheels crush these clumps down into smoother, darker furrows.
+        const grit = ash ? 0.53 + 1.17 * grain * grain * (1 - 0.52 * rut) : 0.82 + 0.18 * grain
+        const shade = grit * (0.78 + 0.22 * border) * (1 - 0.34 * rut - 0.2 * tire)
         const a = vertex++,
           b = a + across + 1
         coord.setXYZ(a, p.x + dx * d, p.y + y, p.z + dz * d)
-        uv.setXY(a, flip ? 1 - u : u, flip ? 1 - v : v)
+        uv.setXY(a, 0.5 + grainScale * (u - 0.5), 0.5 + grainScale * (v - 0.5))
         const maskU = wash(2 * u - 1, d < 0 ? left : right)
         const maskV = wash(2 * v - 1, z < 0 ? near[i] : far[i])
         erosion.setXY(a, flip ? 1 - maskU : maskU, flip ? 1 - maskV : maskV)
