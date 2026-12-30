@@ -1,6 +1,6 @@
 # On the approach
 
-[Open the full chase gallery](racing/field/course-action.jpg) · [Real-world references](course-action-references.md) · [Roman costume studies](roman-procession.md) · [Car lighting comparisons](performance.md#car-shadows-at-reduced-resolution)
+[Earlier chase studies](racing/field/course-action.jpg) · [Real-world references](course-action-references.md) · [Roman costume studies](roman-procession.md) · [Car lighting comparisons](performance.md#car-shadows-at-reduced-resolution)
 
 ## Your own pass
 
@@ -50,7 +50,7 @@ When you select a scene, the picture and sound follow the time recorded on your 
 | Caldera Run | A line of four blasts splits the sandstone shelf on the right. A second shelf gives way on the left beyond Eagle Ridge. Low powder spreads around the falling flakes. Farther up the road steam escapes from the main. | 638, 654, 1260, 1272, 2013 |
 | Costa Lido | Surf clears the breakwater, gulls lift off in front of the car and another swell hits beside the promenade. | 663, 1241, 2510 |
 
-The gallery uses the game renderer at 40 m/s. [Watch the Bellfort breach](racing/field/siege.mp4) in a short silent clip driven with simulated steering and throttle inputs. The initial high-speed recording showed the car passing the wall before impact. The incoming volley now launches earlier for a faster approach. The [cue list](../client/course-cues.js) includes five separate breakable sections at Bellfort. Race time drives the motion and stereo sound once a sequence starts, so a stone keeps falling if you brake. The scattering debris and pedestrians are scenery. They cannot take a position away from another driver or block the track.
+The earlier gallery uses the game renderer at 40 m/s. [Watch the updated Bellfort breach](racing/field/siege.mp4) in a four-second run with stereo sound. A scripted driver steers from 952 to 1,162 m through the gate and past the breaking wall. The initial high-speed recording showed the car passing the wall before impact. The incoming volley now launches earlier for a faster approach. The [cue list](../client/course-cues.js) includes five separate breakable sections at Bellfort. Race time drives the motion and stereo sound once a sequence starts, so a stone keeps falling if you brake. The scattering debris and pedestrians are scenery. They cannot take a position away from another driver or block the track.
 
 ## What changed after the photo review
 

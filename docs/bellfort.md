@@ -4,11 +4,13 @@ Three laps of 4,069.5 m wind from the market to the high keep and back through t
 
 In an earlier build, ten scripted races with all five cars averaged 3m 17s. See the [driving trials](track-judge.md) for the control methods and finishing order.
 
-| Gatehouse · 999 m | Mill · 2,192 m |
+| Gatehouse · 988 m | Mill · 2,192 m |
 | --- | --- |
-| ![Limestone arch, chain stays and pennants](racing/bellfort-gate.jpg) | ![A ramp on the right before the windmill](racing/bellfort-mill.jpg) |
-| **Orchard · 2,557 m** | **Market · 3,842 m** |
-| ![First cart crossing the right half of the lane](racing/bellfort-orchard.jpg) | ![A wagon on the left entering the shuttered market street](racing/bellfort-market.jpg) |
+| [![Cut stone under the wheels at the gate](racing/field/bellfort-gate.webp)](racing/field/bellfort-gate.webp) | [![Oak ramp and wheat fields below the mill](racing/field/bellfort-mill.webp)](racing/field/bellfort-mill.webp) |
+| **Orchard · 2,557 m** | **Market · 3,879 m** |
+| [![A cart crosses the dry earth in the orchard](racing/field/bellfort-orchard.webp)](racing/field/bellfort-orchard.webp) | [![A cart in the cobbled street between timber storefronts](racing/field/bellfort-market.webp)](racing/field/bellfort-market.webp) |
+
+[Drive through the siege with sound](racing/field/siege.mp4). At the gate a stone sails over the battlements. Follow the left wall as the next shot knocks out the blocks beside the bend. The car carries a shield into the gate and fires a Bolt on the way out.
 
 [![The two knights race past the centre of the tilt](racing/field/joust-strike.webp)](bellfort-joust.md)
 
@@ -28,7 +30,11 @@ As you leave the abbey, look for the shadows cast by the projecting upper floors
 - **Millrace, 1,820–2,070 m.** The right fork drops six metres. Watch the mill sails for the next bend. The ramp is on the right, with a broad dirt shoulder inside the turn. Keep left as the hay cart rolls across the right lane at 2,580 m.
 - **Belfry, 3,350–3,570 m.** Take the raised right fork before the last market turn. Follow the stained-glass arcade from 3,580 to 3,712 m. The second wagon moves on the left at 3,898 m. Hold the right half of the road to pass it cleanly.
 
+To reproduce the four current camera views, run `TRACK=vale HD=1 node scripts/spire-tour.mjs 988 2192 2557 3879`.
+
 ## Earlier camera tests
+
+The [gate](racing/bellfort-gate.jpg), [mill](racing/bellfort-mill.jpg), [orchard](racing/bellfort-orchard.jpg) and [market](racing/bellfort-market.jpg) from the earlier build show the original painted roads and race furniture.
 
 [Watch the six-second first-pass chase capture](racing/bellfort.mp4). This silent review reel shows the four locations **before** the revisions pictured above. It uses the simulation, scripted steering and a chase camera without the HUD. Each cut contains 18 frames at 12 fps. The reviewer used it to identify broken chain silhouettes, sideways mill sails and dark tyre marks. [Read the photographic comparisons](visual-critique.md).
 
@@ -45,7 +51,7 @@ To reproduce with Chromium, run `FRAMES=1 node scripts/course-film.mjs vale 998 
 
 ## Historical studies
 
-This fictional course draws on southern French architecture and later illustrations of medieval agriculture. Modern race equipment shares the road with the carts.
+This fictional course draws on southern French architecture and later illustrations of medieval agriculture. Oak rails follow the farm tracks. The keep has a low stone parapet. Look for the shield-shaped direction boards and the gold arrows painted across the launch planks.
 
 - The [Carcassonne aerial](https://commons.wikimedia.org/wiki/File:1_carcassonne_aerial_2016.jpg) shows the offset towers and concentric defences. See the [fortress studies](citadel.md) for masonry, window and roof references.
 - The early fifteenth-century [March](https://commons.wikimedia.org/wiki/File:Les_Très_Riches_Heures_du_duc_de_Berry_mars.jpg) and [July](https://commons.wikimedia.org/wiki/File:Les_Très_Riches_Heures_du_duc_de_Berry_juillet.jpg) illuminations place field workers and crops below fortified skylines. [Cold Newton’s ridge and furrow](https://commons.wikimedia.org/wiki/File:Cold_Newton_ridge_and_furrow.jpg) informed the irregular field strips.
