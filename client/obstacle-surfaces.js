@@ -209,7 +209,7 @@ function paintTile(c, surface, name, rand, film) {
 }
 
 let previous
-function atlasImages() {
+function* atlasImages() {
   const existing = previous?.deref()
   if (existing) return existing
   const paint = canvas(size, size),
@@ -220,7 +220,10 @@ function atlasImages() {
   dots.fillStyle = '#31536926'
   for (let i = 0; i < 4; i++) dots.fillRect((i % 2) * 5 + (i > 1 ? 2 : 0), i > 1 ? 5 : 0, 2, 2)
   const film = paint.createPattern(dots.canvas, 'repeat')
-  for (const name of Object.keys(tiles)) paintTile(paint, packed, name, rand, film)
+  for (const name of Object.keys(tiles)) {
+    paintTile(paint, packed, name, rand, film)
+    yield
+  }
   // Tile micro-grain. Reading back two full resolution GPU canvases just
   // to perturb each channel costs more than drawing this small pattern.
   const grain = canvas(128, 128)
@@ -232,10 +235,12 @@ function atlasImages() {
   }
   grain.putImageData(image, 0, 0)
   for (const c of [paint, packed]) {
+    yield
     c.fillStyle = c.createPattern(grain.canvas, 'repeat')
     c.fillRect(0, 0, size, size)
   }
   // Restrict the low-light visibility boost to reflective tape and markers.
+  yield
   const retro = canvas(size / 2, size / 2)
   retro.scale(0.5, 0.5)
   for (const name of ['slat', 'warning', 'amber', 'strap', 'cone', 'drum']) {
@@ -263,10 +268,10 @@ function atlasImages() {
   return images
 }
 
-export function makeSurfaces(night) {
+export function* surfaceSteps(night) {
   // Share immutable pixels across a grid restart. Every instance owns
   // its Three textures and can be disposed independently.
-  const images = atlasImages()
+  const images = yield* atlasImages()
   const { paint, packed, retro } = images
   const reflectors = texture(retro, true)
   const map = texture(paint, true)

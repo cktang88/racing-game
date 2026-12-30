@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishBuild } from './build-steps.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { paintUV } from './obstacle-surfaces.js'
 
@@ -417,9 +418,12 @@ function barricade(m, pieces) {
 // still alive, without retaining a race or sharing GPU disposal ownership.
 let previous
 export function buildModels() {
+  return finishBuild(obstacleModelSteps())
+}
+
+export function* obstacleModelSteps() {
   const result = {}
   const source = previous?.deref()
-  if (typeof WeakRef !== 'undefined') previous = new WeakRef(result)
   if (source) {
     for (const [type, model] of Object.entries(source)) {
       result[type] = {
@@ -428,19 +432,24 @@ export function buildModels() {
         pivot: model.pivot,
         pieces: model.pieces.map(p => ({ ...p, geometry: p.geometry.clone() }))
       }
+      yield
     }
-    return result
+  } else {
+    for (const [type, build] of Object.entries({ cone, barrel, tire: stack, break: barricade })) {
+      const near = new Body(true),
+        far = new Body(false),
+        pieces = []
+      build(near, pieces)
+      yield
+      build(far, pieces)
+      const pivot = type === 'cone' ? 0.235 : type === 'barrel' ? 0.455 : 0
+      result[type] = { near: near.geometry(0, pivot), far: far.geometry(0, pivot), pivot, pieces }
+      yield
+    }
+    for (const shape of forms.values()) shape.dispose()
+    forms.clear()
   }
-  for (const [type, build] of Object.entries({ cone, barrel, tire: stack, break: barricade })) {
-    const near = new Body(true),
-      far = new Body(false),
-      pieces = []
-    build(near, pieces)
-    build(far, pieces)
-    const pivot = type === 'cone' ? 0.235 : type === 'barrel' ? 0.455 : 0
-    result[type] = { near: near.geometry(0, pivot), far: far.geometry(0, pivot), pivot, pieces }
-  }
-  for (const shape of forms.values()) shape.dispose()
-  forms.clear()
+  // A replacement grid can start after any yield. Never cache a partial set.
+  if (typeof WeakRef !== 'undefined') previous = new WeakRef(result)
   return result
 }

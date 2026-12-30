@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, PerspectiveCamera, Vector3 } from 'three'
-import { makeProps } from '../client/obstacles.js'
+import { makeProps, propSteps } from '../client/obstacles.js'
+import { buildModels, obstacleModelSteps } from '../client/obstacle-models.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { TRACKS } from '../shared/track.js'
 import { createRace, DT, stepRace } from '../shared/sim.js'
@@ -29,6 +30,29 @@ function fixture(t) {
   t.after(() => props.dispose())
   return { race, me, scene, props }
 }
+
+test('leaving during grid assembly installs neither partial props nor an incomplete rematch cache', t => {
+  const partial = obstacleModelSteps()
+  assert.equal(partial.next().done, false)
+  partial.return()
+  const complete = buildModels()
+  assert.deepEqual(Object.keys(complete), ['cone', 'barrel', 'tire', 'break'])
+  const race = createRace([{ id: 'driver', model: 'pack', power: 'pack' }], 'lido')
+  const scene = new Group()
+  const build = propSteps(scene, TRACKS.lido, race.obstacles)
+  let passes = 0
+  for (;;) {
+    const step = build.next()
+    if (step.done) {
+      t.after(() => step.value.dispose())
+      assert.ok(scene.children.length >= race.obstacles.length)
+      assert.ok(passes > 5)
+      break
+    }
+    assert.equal(scene.children.length, 0)
+    passes++
+  }
+})
 
 test('a cone launched into the lens fades independently and returns to its shared paint on reset', t => {
   const { race, me, scene, props } = fixture(t)

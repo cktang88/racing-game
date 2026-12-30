@@ -1,8 +1,9 @@
 import { hayCart } from './hay-cart.js'
+import { finishBuild } from './build-steps.js'
 import { gateLane } from '../shared/course.js'
 import * as T from 'three'
-import { buildModels } from './obstacle-models.js'
-import { makeOcclusion, makeSurfaces } from './obstacle-surfaces.js'
+import { obstacleModelSteps } from './obstacle-models.js'
+import { makeOcclusion, surfaceSteps } from './obstacle-surfaces.js'
 
 const { clamp } = T.MathUtils
 const turn = new T.Quaternion()
@@ -10,12 +11,14 @@ const up = new T.Vector3()
 
 // Use world-space visibility, including shortcuts running beside the main
 // carriageway. Interpolate cached road samples to avoid road queries in draw.
-function sightLines(track) {
-  const rows = [null, ...track.cuts].map((cut, route) => {
+function* sightLines(track) {
+  const rows = []
+  for (const [route, cut] of [null, ...track.cuts].entries()) {
     const start = cut?.start ?? 0
     const end = cut?.end ?? track.length
     const table = new Float32Array((Math.ceil(end - start) + 1) * 5)
     for (let i = 0; i < table.length; i += 5) {
+      if (i % 2560 === 0) yield
       const p = track.sample(start + i / 5, 0, route)
       table[i] = p.x
       table[i + 1] = p.y
@@ -23,8 +26,8 @@ function sightLines(track) {
       table[i + 3] = Math.cos(p.heading)
       table[i + 4] = Math.sin(p.heading)
     }
-    return { start, table }
-  })
+    rows.push({ start, table })
+  }
   const eye = new T.Vector3()
   return me => {
     const { table, start } = rows[me.route || 0] || rows[0]
@@ -264,17 +267,24 @@ function clearLens(slot, lens, boom, point) {
 }
 
 export function makeProps(group, track, obstacles) {
+  return finishBuild(propSteps(group, track, obstacles))
+}
+
+export function* propSteps(group, track, obstacles) {
   const point = new T.Vector3()
-  const surfaces = makeSurfaces(track.id === 'nami')
+  const surfaces = yield* surfaceSteps(track.id === 'nami')
+  yield
   const shadows = {}
   const plane = new T.PlaneGeometry().rotateX(-Math.PI / 2)
-  const models = buildModels()
-  const position = sightLines(track)
+  const models = yield* obstacleModelSteps()
+  const position = yield* sightLines(track)
   // Amber guide lights delineate the sweep. A pair of lamps rides on
   // the slats so the lateral motion reads against both sea and wet road.
   const lights = new T.MeshBasicMaterial({ color: new T.Color(3.8, 1.3, 0.04) })
   const bulb = new T.SphereGeometry(0.086, 8, 6)
-  const slots = obstacles.map(prop => {
+  const slots = []
+  for (const prop of obstacles) {
+    if (prop.period || slots.length % 8 === 0) yield
     const shade = (shadows[prop.type] ||= makeOcclusion(prop.type))
     const slot = place(prop, track, models, surfaces.material, plane, shade)
     if (prop.period) {
@@ -293,7 +303,6 @@ export function makeProps(group, track, obstacles) {
         dot.scale.set(1.8, 0.38, 0.8)
         guide.add(dot)
       }
-      group.add(guide)
       slot.guide = guide
       for (const side of [-1, 1]) {
         const beacon = new T.Mesh(bulb, lights)
@@ -302,9 +311,14 @@ export function makeProps(group, track, obstacles) {
       }
     }
     slot.main.name = prop.type
+    slots.push(slot)
+  }
+  // Install all the props together so abandoning a partially built grid
+  // cannot leave old guides or slats in the live scene.
+  for (const slot of slots) {
+    if (slot.guide) group.add(slot.guide)
     group.add(slot.root)
-    return slot
-  })
+  }
   let resumed = false
   function impact(event, car) {
     const slot = slots[event.other]
