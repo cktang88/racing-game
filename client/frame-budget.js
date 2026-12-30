@@ -26,7 +26,10 @@ export function frameBudget(software, handheld = false, limited = false) {
     quality = mode
     count = seconds = waiting = good = severe = slow = 0
     lightPass = false
-    scale = quality === 'speed' ? 0.69 : modest && quality === 'auto' ? 0.75 : 1
+    // Start Performance at half size and earn pixels back on a fast
+    // countdown. Leave the parked car and the Adaptive preview untouched.
+    if (quality === 'speed') scale = software ? 0.69 : 0.5
+    else scale = modest && quality === 'auto' ? 0.75 : 1
     return scale
   }
   function frame(dt, submitted, countdown = false) {
@@ -47,7 +50,8 @@ export function frameBudget(software, handheld = false, limited = false) {
     // alive for several seconds while we wait for a 44-frame sample.
     const overloaded = !software && (severe >= 4 || slow >= 8)
     if (!overloaded && count < sample) return scale
-    const floor = quality === 'speed' ? 0.55 : software ? 0.75 : 0.6
+    let floor = modest || quality === 'speed' ? 0.5 : 0.6
+    if (software) floor = quality === 'speed' ? 0.55 : 0.75
     const ceiling = quality === 'speed' ? 0.69 : 1
     if (overloaded) {
       severe = slow = 0
@@ -91,14 +95,14 @@ export function frameBudget(software, handheld = false, limited = false) {
     const ideal = Math.min(ratio, cap, Math.sqrt(pixels(driving) / area))
     if (software || (!driving && quality !== 'speed')) return ideal
     const floor = Math.min(1, Math.sqrt(MIN_SCENE_PIXELS / area) / ideal)
-    return ideal * Math.max(scale, floor)
+    return ideal * Math.max(driving ? scale : 0.69, floor)
   }
   // The light pass and scene detail follow a separate budget. Keep the
   // inexpensive path stable as the racing buffer recovers, avoiding shader
   // recompilation and shadow reallocations in the middle of a bend.
   function detail(driving) {
-    if (!driving && quality !== 'speed') return 1
-    if (driving && (software || modest || lightPass) && quality !== 'ultra') return Math.min(0.69, scale)
+    if (!driving) return quality === 'speed' ? 0.69 : 1
+    if ((software || modest || lightPass) && quality !== 'ultra') return Math.min(0.69, scale)
     return scale
   }
   function shadows(driving) {

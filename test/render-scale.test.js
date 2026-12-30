@@ -64,3 +64,32 @@ test('scene resolution preserves small screens and caps the laptop and high-DPI 
     assert.equal(cpu.detail(false), 1)
   }
 })
+
+test('Performance starts small, recovers on the grid and protects the parked car', () => {
+  const display = { width: 1280, height: 720, ratio: 1 }
+  for (const limited of [false, true]) {
+    const budget = frameBudget(false, false, limited)
+    budget.reset('speed')
+    assert.equal(budget.ratio(display, true), 0.5)
+    assert.equal(budget.ratio(display, false), 0.69)
+    assert.equal(budget.detail(false), 0.69)
+    for (let f = 0; f < 96; f++) budget.frame(1 / 60, true, true)
+    assert.equal(budget.ratio(display, true), 0.69)
+    assert.equal(budget.shadows(true), false)
+    for (let f = 0; f < 8; f++) budget.frame(1 / 20, true)
+    assert.equal(budget.ratio(display, true), 0.5)
+    budget.reset('ultra')
+    assert.equal(budget.ratio(display, true), 1)
+  }
+})
+
+test('only modest Adaptive gets a lower floor on sustained overload', () => {
+  for (const limited of [false, true]) {
+    const budget = frameBudget(false, false, limited)
+    budget.reset('auto')
+    const display = { width: 1280, height: 720, ratio: 1 }
+    for (let f = 0; f < 16; f++) budget.frame(1 / 19, true)
+    assert.equal(budget.ratio(display, true), limited ? 0.5 : 0.6)
+    assert.equal(budget.ratio(display, false), 1)
+  }
+})
