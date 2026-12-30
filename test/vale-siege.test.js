@@ -72,6 +72,23 @@ test('each throwing arm and stone run once on the local clock, independent of th
       return [arm.rotation.z, ...stones.instanceMatrix.array.slice(0, stones.count * 16)]
     }
     assert.deepEqual(pose(1, -10), [armAngle(0)])
+    function position(offset) {
+      pose(1, armRelease + offset)
+      return new T.Vector3().fromArray(stones.instanceMatrix.array, 12)
+    }
+    // The lit sling must meet the actual rendered arm. Check velocity
+    // through release as well as position, then gravity in free flight.
+    const seated = position(-0.2)
+    const tip = new T.Vector3(14, 0, 0).applyQuaternion(arm.quaternion).add(arm.position)
+    assert.ok(tip.distanceTo(seated) < 0.0001)
+    const before = position(-0.001)
+    const release = position(0)
+    const after = position(0.001)
+    const incoming = release.clone().sub(before).multiplyScalar(1000)
+    const outgoing = after.sub(release).multiplyScalar(1000)
+    assert.ok(incoming.distanceTo(outgoing) < 0.5)
+    const drop = position(2).y - 2 * position(1).y + release.y
+    assert.ok(Math.abs(drop + 9.81) < 0.0001)
     const frame = pose(1, armRelease + 0.16)
     assert.equal(stones.count, 1)
     assert.deepEqual(pose(8, armRelease + 0.16), frame)

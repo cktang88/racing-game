@@ -83,14 +83,22 @@ function pavilion(b, track, s, side, r, paint) {
 
 // Local +X aims downrange. The long arm rotates through the vertical
 // while the suspended weight stays plumb on its own axle.
-const release = 2.05
-export function armAngle(t) {
-  if (t < armRelease) return 3.87 - (3.87 - release) * (t / armRelease) ** 2
-  if (t < 1.5) {
-    const u = (t - armRelease) / 0.85
-    return release - 1.52 * (1 - (1 - u) ** 3) + sin(u * PI * 3) * 0.13 * u
+const reach = 14
+const halfGravity = 4.905
+export function armAngle(t, release = 2.05, speed = 5.6) {
+  if (t <= 0 || t >= 6.2) return 3.87
+  // Match the tangential speed through both sides of release. The
+  // suspended ballast then checks the arm before a slow wind-back.
+  if (t < armRelease) {
+    const u = t / armRelease
+    return 3.87 + (release - 3.87) * smooth(u) + armRelease * speed * u * u * (1 - u)
   }
-  return release - 1.52 + (3.87 - release + 1.52) * smooth(min(1, (t - 1.5) / 4.7))
+  if (t < 1.5) {
+    const u = (t - armRelease) / (1.5 - armRelease)
+    const brake = (1.5 - armRelease) * speed * u * (1 - u) ** 2
+    return release - 1.52 * smooth(u) - brake + sin(u * PI * 3) * 0.61 * u * u * (1 - u)
+  }
+  return release - 1.52 + (3.87 - release + 1.52) * smooth((t - 1.5) / 4.7)
 }
 
 function engine(b, track, index, target) {
@@ -127,7 +135,20 @@ function engine(b, track, index, target) {
   for (const x of [-8, -4, 0, 4, 8]) box(x, 0.29, 0, 0.66, 0.61, 8, wood)
   beam([0, axle, -4.26], [0, axle, 4.26], 0.51, iron, 12)
   beam([-7.68, 2.49, -4.48], [-7.68, 2.49, 4.48], 0.57, wood, 12)
-  const angle = (live, ages) => armAngle(live && ages ? max(0, ages[index]) : 0)
+  const pivot = f(0, axle)
+  // Raise the target by the free-fall distance, then solve the tangent
+  // from the tip's circle to that point. Each tower needs a different
+  // launch angle and speed to land on the shared impact beat.
+  const range = Math.hypot(target[0] - pivot[0], target[2] - pivot[2])
+  const rise = target[1] - pivot[1] + halfGravity * towerFlight ** 2
+  const release = PI / 2 + Math.atan2(rise, range) - Math.asin(reach / Math.hypot(range, rise))
+  const speed = (range - reach * cos(release)) / (towerFlight * reach * sin(release))
+  const angle = age => armAngle(age, release, speed)
+  function tip(age, out) {
+    const a = angle(age)
+    const along = reach * cos(a)
+    return out.set(pivot[0] + along * cos(yaw), pivot[1] + reach * sin(a), pivot[2] + along * sin(yaw))
+  }
   b.rig(
     'Bellfort · throwing arm',
     'trim',
@@ -140,8 +161,8 @@ function engine(b, track, index, target) {
       g.box([13.96, 0, 0], 0.61, 1.11, 1.25, iron)
     },
     (m, t, camera, live, ages) => {
-      m.position.fromArray(f(0, axle))
-      m.rotation.set(0, -yaw, angle(live, ages), 'YXZ')
+      m.position.fromArray(pivot)
+      m.rotation.set(0, -yaw, angle(live && ages ? ages[index] : 0), 'YXZ')
     }
   )
   b.rig(
@@ -157,13 +178,13 @@ function engine(b, track, index, target) {
       g.beam([0, 0, -1.99], [0, 0, 1.99], 0.27, 0.27, iron)
     },
     (m, t, camera, live, ages) => {
-      const a = angle(live, ages)
+      const a = angle(live && ages ? ages[index] : 0)
       m.position.fromArray(f(-4 * cos(a), axle - 4 * sin(a)))
       m.rotation.y = -yaw
     }
   )
-  const start = f(14 * cos(release), axle + 14 * sin(release))
-  return { start, target, index }
+  const start = tip(armRelease, new T.Vector3()).toArray()
+  return { start, target, index, tip }
 }
 
 function smokeMap() {
@@ -242,7 +263,7 @@ function bombardment(group, engines, software, map, shot) {
     if (!camera?.position) return
     cameraPose.copy(camera.quaternion)
     const t = live ? time : 0
-    for (const { start, target, index } of engines) {
+    for (const { start, target, index, tip } of engines) {
       from.fromArray(start)
       to.fromArray(target)
       if (
@@ -252,12 +273,17 @@ function bombardment(group, engines, software, map, shot) {
         continue
       const age = live && ages ? ages[index] - armRelease : -10,
         duration = towerFlight
-      if (live && age >= 0 && age < duration + 0.49) {
+      if (age >= -armRelease && age < duration + 0.49) {
         for (let i = 0; i < 18; i++) {
-          const u = (age - i * 0.022) / duration
-          if (u < 0 || u > 1) continue
-          point.lerpVectors(from, to, u)
-          point.y += 4 * 22 * u * (1 - u)
+          const t = age - i * 0.022
+          if (t < -armRelease) break
+          if (t > duration) continue
+          const u = t / duration
+          if (t < 0) tip(t + armRelease, point)
+          else {
+            point.lerpVectors(from, to, u)
+            point.y += halfGravity * t * (duration - t)
+          }
           if (i === 0) {
             dummy.position.copy(point)
             bounds.radius = 1.4
