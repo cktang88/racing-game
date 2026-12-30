@@ -81,6 +81,12 @@ function shelter(b, f, yaw, width, back, slide, dye, rng) {
 function trestle(b, f, yaw, dye, rng) {
   const toe = 1.19 + 0.17 * rng()
   const h = 0.906
+  b.face(
+    [f(-1.95, 0.003, 1.12), f(1.95, 0.003, 1.12), f(1.95, 0.003, -0.49), f(-1.95, 0.003, -0.49)],
+    0xffffff,
+    'shade',
+    [0.51, 0.01, 0.99, 0.49]
+  )
   const width = toe + 0.193
   b.box(f(0, h - 0.058, 0.33), width * 2, 0.116, 0.67, oak, yaw)
   for (const x of [-toe, toe]) {
@@ -131,4 +137,5 @@ export function marketStall(b, wall, yaw, x, front, dye, soil) {
   doorsteps(b, soil, entry, 0, 0, 0, 0.95, 1.41)
   shelter(b, f, yaw, width, back, slide, dye, rng)
   trestle(b, f, yaw, dye, rng)
+  return { origin: f(0, 0, 0), yaw }
 }

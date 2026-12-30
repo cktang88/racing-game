@@ -2,6 +2,7 @@ import { terraces } from './terraces.js'
 import { leafEdges } from './leaf-edges.js'
 import * as T from 'three'
 import { hamletSteps, villageBatch } from './hamlet.js'
+import { marketPeople } from './market-people.js'
 import { siegeSteps } from './vale-siege.js'
 import { citadelSteps } from './citadel.js'
 import { courseTextures } from './textures.js'
@@ -409,9 +410,10 @@ export function* addValeSteps(group, track, software) {
   }
   branches.length = 0
   yield
-  yield* hamletSteps(group, track, software, b, soil)
+  const stalls = yield* hamletSteps(group, track, software, b, soil)
   yield
   const tribunal = yield* listsSteps(group, b, track, software, soil)
+  const trade = marketPeople(group, stalls, software)
   yield
   yield* citadelSteps(group, track, software, b)
   yield
@@ -422,5 +424,6 @@ export function* addValeSteps(group, track, software) {
     animate(time, dt, camera, scale, sunMap, live, me, ages)
     siege(time, camera, live, me, lens, ages)
     tribunal(camera, scale, lens, live && me ? ages : null)
+    trade(time, camera, lens, scale, live)
   }
 }

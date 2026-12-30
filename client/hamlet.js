@@ -1,5 +1,6 @@
 import { doorsteps, streetFrame } from './doorsteps.js'
 import { sheaves, strawTexture } from './vale-harvest.js'
+import { marketPlaces } from './market-people.js'
 import { marketStall } from './market-stalls.js'
 import { mill } from './vale-mill.js'
 import { abbey } from './abbey.js'
@@ -589,7 +590,7 @@ function house(b, p, side, random, farm, shop, soil) {
   for (let j = 0; j < floors; j++)
     b.box(f(0, 4 + j * 3.25, 0), w + 0.44, 0.23, d + 0.77, plaster ? timber : 0xb9a386, yaw)
   if (shop) {
-    marketStall(b, f, yaw, -w * 0.15, front + 0.06, shade, soil)
+    const stall = marketStall(b, f, yaw, -w * 0.15, front + 0.06, shade, soil)
     const u = w * 0.36
     // Projecting trade colours are visible to drivers before the facade.
     b.beam(f(u, 4.35, front), f(u, 4.35, front + 2.12), 0.095, 0.08, timber)
@@ -613,6 +614,7 @@ function house(b, p, side, random, farm, shop, soil) {
         'canvas'
       )
     }
+    return stall
   }
 }
 
@@ -838,6 +840,7 @@ export function* hamletSteps(group, track, software, batch, soil) {
     soil?.shade(p.x, p.z, radius, opacity)
   }
   const houses = []
+  const stalls = []
   abutments(b, track)
   yield
   for (const side of [-1, 1]) {
@@ -849,10 +852,12 @@ export function* hamletSteps(group, track, software, batch, soil) {
       const p = track.sample(s, side * (17.1 + random() * 1.7))
       houses.push({ side, s })
       shade(p, 10, 0.89)
-      house(b, p, side, random, false, random() < 0.44, soil)
+      const stall = house(b, p, side, random, false, random() < 0.44, soil)
+      if (stall) stalls.push({ ...stall, station: s, side })
       yield
     }
   }
+  marketPlaces(b, stalls)
   yield* gardens(b, track, houses, shade)
   yield* abbey(track, b)
   const hill = track.sample(2290, 26)
@@ -864,4 +869,5 @@ export function* hamletSteps(group, track, software, batch, soil) {
   const terrain = group.getObjectByName('Bellfort · strip fields')
   if (terrain) terrain.geometry.attributes.color.needsUpdate = true
   if (!batch) return yield* b.finishSteps(track)
+  return stalls
 }
