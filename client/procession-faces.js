@@ -25,7 +25,7 @@ function portrait(slot, small) {
   return geometry
 }
 
-export function processionFaces(group, pool, software) {
+export function* portraitSteps(group, pool, software) {
   const map = typeof Image === 'undefined' ? null : courseTextures(group).load('/faces.webp')
   if (map) {
     map.colorSpace = T.SRGBColorSpace
@@ -43,6 +43,7 @@ export function processionFaces(group, pool, software) {
     const batch = small => pool('portrait ' + slot + (small ? ' far' : ''), portrait(slot, small), 16, face)
     const far = batch(true)
     cast.push({ far, near: software ? far : batch(false) })
+    yield
   }
   return (slot, small) => (small ? cast[slot].far : cast[slot].near)
 }

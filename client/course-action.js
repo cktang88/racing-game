@@ -1,5 +1,5 @@
 import { finishBuild } from './build-steps.js'
-import { procession } from './procession.js'
+import { processionSteps } from './procession.js'
 import { harbourShow } from './harbour-show.js'
 import { coursePlumes } from './course-plumes.js'
 import { lidoBreakerSteps } from './lido-breakers.js'
@@ -16,7 +16,7 @@ export function courseAction(group, track, software) {
 export function* courseActionSteps(group, track, software) {
   const list = cues[track.id]
   const clock = cueClock(track, list)
-  const people = track.id === 'delta' && procession(group, track, software)
+  const people = track.id === 'delta' && (yield* processionSteps(group, track, software))
   const displays = []
   if (track.id === 'vale') {
     displays.push(abbeyBells(group, track, software, abbeyGate))

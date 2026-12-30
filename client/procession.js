@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishBuild } from './build-steps.js'
 import {
   legionary,
   clasps,
@@ -12,7 +13,7 @@ import {
   pilumGrip
 } from './roman-costume.js'
 import { randomSource } from './lido-batch.js'
-import { processionFaces } from './procession-faces.js'
+import { portraitSteps } from './procession-faces.js'
 import { skinTones } from './faces.js'
 import { costumeMaterial } from './armour.js'
 import { galea, crista } from './galea.js'
@@ -57,6 +58,10 @@ function spectator(random, i, profile) {
 }
 
 export function procession(group, track, software) {
+  return finishBuild(processionSteps(group, track, software))
+}
+
+export function* processionSteps(group, track, software) {
   const material = costumeMaterial(group, software)
   const pools = []
   function pool(name, g, limit, mat = material) {
@@ -77,8 +82,11 @@ export function procession(group, track, software) {
     return mesh
   }
   const guards = pool('legionaries', legionary(), 24)
+  yield
   const shields = pool('scuta', scutum(), 24)
+  yield
   const robes = pool('senators', senator(), 24)
+  yield
   const arms = pool('raised hands', salutingArm(), 24)
   const feet = pool('march', leg(), 48)
   const steps = pool(
@@ -88,10 +96,13 @@ export function procession(group, track, software) {
     new T.MeshStandardMaterial({ color: 0xd8bd93, roughness: 0.93 })
   )
   const spots = []
-  const portrait = processionFaces(group, pool, software)
+  yield
+  const portrait = yield* portraitSteps(group, pool, software)
   const helmets = pool('helmets', galea(), 24)
+  yield
   const brushes = pool('transverse crests', crista(), 4)
   const buckles = software ? null : pool('cuirass fittings', clasps(), 24)
+  yield
   const skin = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.84 })
   const grip = pool('shield hands', shieldGrip(), 24, skin)
   const biceps = pool('shield arms', upperArm(), 24, skin)
