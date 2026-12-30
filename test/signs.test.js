@@ -6,6 +6,9 @@ import { TRACKS } from '../shared/track.js'
 import { chevrons, gantry, sails } from '../client/festival.js'
 import { sightlines } from '../client/sightlines.js'
 import { nearbyInstances } from '../client/instances.js'
+import { roadSetting } from '../client/road-setting.js'
+
+const turns = root => root.children.filter(m => ['Turn tablets', 'Chevron cabinets'].includes(m.name))
 
 test('trackside instances keep a dense, stable subset including nearby shadow casters', () => {
   const placements = [4, 2, 40, -250, -30, 28, -60].map(z => new T.Matrix4().makeTranslation(0, 0, z))
@@ -80,7 +83,8 @@ test('both countdown lights and movable flags stay in sync on all three grids', 
     const initial = cloth.geometry.attributes.position.array.slice()
     flags(1, cam)
     assert.ok(initial.some((p, i) => p !== cloth.geometry.attributes.position.array[i]))
-    const battery = root.getObjectByName('Chevron cabinets')
+    const markers = turns(root)
+    const total = markers.reduce((n, m) => n + m.count, 0)
     let visible = 0
     for (let s = 0; s < track.length; s += 12) {
       const p = track.sample(s),
@@ -88,9 +92,9 @@ test('both countdown lights and movable flags stay in sync on all three grids', 
       cam.position.set(p.x, p.y + 2, p.z)
       cam.lookAt(q.x, q.y + 2, q.z)
       boards(cam)
-      visible = Math.max(visible, battery.count)
+      visible = Math.max(visible, markers.reduce((n, m) => n + m.count, 0))
     }
-    assert.ok(visible >= 3 && visible < battery.instanceMatrix.count, track.id + ' side markers')
+    assert.ok(visible >= 3 && visible < total, track.id + ' side markers')
     root.traverse(o => {
       if (o.geometry) {
         o.geometry.computeBoundingSphere()
@@ -199,13 +203,30 @@ test('chevron feet return to the road slab around bends on both sides of every c
         return track.sample(s, x, route)
       }
     }, matrix => signs.push({ matrix, station }))
-    const { position } = root.getObjectByName('Chevron cabinets').geometry.attributes
-    const shoe = new T.Box3()
-    for (let i = 0; i < position.count; i++) {
-      if (position.getZ(i) > 1.2) shoe.expandByPoint(anchor.fromBufferAttribute(position, i))
+    const feet = new Map()
+    for (const mesh of turns(root)) {
+      const { position } = mesh.geometry.attributes
+      const shoe = new T.Box3()
+      for (let i = 0; i < position.count; i++) {
+        if (position.getZ(i) > 1.2) shoe.expandByPoint(anchor.fromBufferAttribute(position, i))
+      }
+      assert.ok(!shoe.isEmpty())
+      const setting = mesh.userData.roadSetting ?? null
+      if (setting) {
+        assert.equal(mesh.name, 'Turn tablets')
+        assert.equal(mesh.material.metalness, 0)
+        assert.equal(mesh.material.emissive.getHex(), 0)
+      }
+      for (let i = 0; i < mesh.count; i++) {
+        const pose = new T.Matrix4()
+        mesh.getMatrixAt(i, pose)
+        feet.set(pose.elements.join(), { setting, shoe })
+      }
     }
-    assert.ok(!shoe.isEmpty())
+    assert.equal(feet.size, signs.length)
     for (const { matrix, station } of signs) {
+      const { setting, shoe } = feet.get(matrix.elements.map(Math.fround).join())
+      assert.equal(setting, roadSetting(track, station))
       shoe.getCenter(anchor).applyMatrix4(matrix)
       // Find the nearest road station underneath the shoe. The face
       // is turned toward traffic, so it sits behind the actual sign.

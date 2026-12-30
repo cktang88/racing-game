@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { roadSetting } from './road-setting.js'
+import { turnTablet, waymarks } from './waymarks.js'
 import { finishBuild } from './build-steps.js'
 import { brakingZones } from './braking.js'
 import { nearbyInstances, queueRange } from './instances.js'
@@ -742,9 +744,7 @@ export function chevrons(scene, track, mark) {
   return finishBuild(chevronSteps(scene, track, mark))
 }
 
-export function* chevronSteps(scene, track, mark) {
-  const { arrow } = raceColours(track.id)
-  const zones = brakingZones(track)
+function highwayCabinet() {
   const frame = fabrication()
   const plate = (x, y) => [
     [-x + 0.17, -y],
@@ -771,10 +771,17 @@ export function* chevronSteps(scene, track, mark) {
     frame.panel(rectangle(x, -0.77, 0.24, 0.18), 0.01, 0.21, steel)
     for (const y of [-0.595, 0.595]) frame.panel(disc(x, y, 0.023, 6), 0.065, 0.04, aluminium)
   }
+  return frame
+}
+
+export function* chevronSteps(scene, track, mark) {
+  const { arrow } = raceColours(track.id)
+  const zones = brakingZones(track)
   const mounts = [],
     cull = []
   for (const side of [-1, 1]) {
     const positions = []
+    const carved = new Map()
     let samples = 0
     for (let s = 19; s < track.length - 36; s += 1.5) {
       if (++samples % 192 === 0) yield
@@ -808,9 +815,20 @@ export function* chevronSteps(scene, track, mark) {
       const p = track.sample(station, -side * 10.31)
       const m = new T.Matrix4().makeRotationY(-p.heading + side * 0.87)
       m.setPosition(p.x, p.y + 1.64, p.z)
-      positions.push(m)
-      mounts.push(m)
+      const setting = roadSetting(track, station)
+      if (setting) {
+        if (!carved.has(setting)) carved.set(setting, [])
+        carved.get(setting).push(m)
+      } else {
+        positions.push(m)
+        mounts.push(m)
+      }
       mark?.(m, 2.48, 1.32, 0, 0.08)
+    }
+    for (const [setting, placements] of carved) {
+      const sign = fabrication()
+      turnTablet(sign, setting, side)
+      cull.push(waymarks(sign, scene, 'Turn tablets', placements, setting))
     }
     if (!positions.length) continue
     const blade = (x, w, y, h, d) =>
@@ -833,7 +851,7 @@ export function* chevronSteps(scene, track, mark) {
     cull.push(nearbyInstances(light.assemble(scene, 'LED directions', true, positions), positions))
   }
   if (mounts.length)
-    cull.push(nearbyInstances(frame.assemble(scene, 'Chevron cabinets', false, mounts), mounts))
+    cull.push(nearbyInstances(highwayCabinet().assemble(scene, 'Chevron cabinets', false, mounts), mounts))
   return (camera, frustum, sunMap) => {
     for (const update of cull) update(camera, frustum, sunMap)
   }
