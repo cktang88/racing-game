@@ -28,8 +28,8 @@ import { aimPaddock, arrival, paddockSpots } from './paddock-camera.js'
 import { createStudio } from './showroom.js'
 import { chaseCamera } from './chase-camera.js'
 import { createStage } from './stage.js'
-import { weaponEffects } from './weapon-effects.js'
-import { makeProps } from './obstacles.js'
+import { weaponSteps } from './weapon-effects.js'
+import { propSteps } from './obstacles.js'
 import { texture } from './textures.js'
 
 const PI = Math.PI
@@ -360,10 +360,13 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
     yield
     hazards?.dispose()
     weapons?.dispose()
+    hazards = weapons = null
     game.clear()
-    weapons = weaponEffects(game, track)
     yield
-    hazards = makeProps(game, track, race.obstacles)
+    weapons = yield* weaponSteps(game, track)
+    yield
+    hazards = yield* propSteps(game, track, race.obstacles)
+    yield
     particles.reset()
     tagLayer.replaceChildren()
     for (const car of cars) car.userData.dispose()
@@ -374,6 +377,10 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
       const compact = makeCar(c, false)
       pack.bind(compact)
       const model = tracksideCar(compact)
+      // A superseding setup must release this car's plates and decals
+      // even when interrupted before fitting its detailed body.
+      cars.push(model)
+      yield
       function equip() {
         if (grid !== generation) return
         const detail = makeCar(c, true)
@@ -381,7 +388,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
         model.userData.equip(detail)
         // Invalidate the probe binding and a paused replay. If the
         // callback was synchronous, setup has not installed this grid yet.
-        if (cars.includes(model)) {
+        if (model.parent === game) {
           cars = cars.slice()
           invalid = true
         }
@@ -408,15 +415,16 @@ export function createWorld(canvas, gpu, incremental = false, encounters) {
       tagLayer.append(label)
       labels.push(label)
       game.add(model)
-      cars.push(model)
     }
     yield
     detailDeadline = performance.now() + 1600
-    pickups = race.pickups.map(p => {
+    pickups = []
+    for (const p of race.pickups) {
+      yield
       const container = stands.create(p, sample(p.s, p.x))
       game.add(container)
-      return container
-    })
+      pickups.push(container)
+    }
     chase.reset()
   }
 
