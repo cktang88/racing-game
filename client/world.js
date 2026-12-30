@@ -1,5 +1,6 @@
 import { raceDisplay } from './race-display.js'
-import { gridWarmer } from './warm-grid.js'
+import { gridWarmer, warmShaders } from './warm-grid.js'
+import { inWorker } from './paint-source.js'
 import { advanceBuild, finishBuild } from './build-steps.js'
 import { buildProgress } from './load-progress.js'
 import { shieldFactory } from './shield.js'
@@ -590,18 +591,18 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
         if (uploads) {
           if (!advanceBuild(uploads)) return false
           uploads = null
-          // Prepare the hidden effects too. Fall back to normal compilation
-          // on drivers without working parallel compilation.
-          if (!software && renderer.extensions.has('KHR_parallel_shader_compile')) {
+          // Without parallel compilation, prelink only in the render worker.
+          const parallel = !software && renderer.extensions.has('KHR_parallel_shader_compile')
+          if (parallel || inWorker) {
             paintLight.update(cars, me.s)
-            const job = (compiling = { until: performance.now() + 2200 })
-            const done = () => {
-              if (compiling === job) compiling = null
-            }
-            film.compile(scene, camera, sun, budget.shadows(true)).then(done, done)
+            const ready = film.compile(scene, camera, sun, budget.shadows(true), {
+              parallel, adaptive: inWorker && quality === 'auto'
+            })
+            compiling = warmShaders(renderer, ready, inWorker)
           }
         }
-        if (compiling && performance.now() < compiling.until) return false
+        if (compiling && !advanceBuild(compiling)) return false
+        compiling = null
       }
     }
     // Keep one frame in flight on software WebGL. A long queue can block

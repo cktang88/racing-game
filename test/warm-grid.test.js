@@ -2,8 +2,47 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { advanceBuild, endFrame, finishBuild, visitSteps } from '../client/build-steps.js'
-import { gridWarmer } from '../client/warm-grid.js'
+import { gridWarmer, warmShaders } from '../client/warm-grid.js'
 import { textureSteps } from '../client/textures.js'
+
+test('the worker primes only ready, live shader programs, including across loading slices', async () => {
+  const ready = Promise.withResolvers()
+  const primed = []
+  const programs = ['road', 'car', 'dust', 'glare'].map(name => ({
+    program: {},
+    isReady: () => name !== 'glare',
+    getUniforms: () => primed.push(name)
+  }))
+  const steps = warmShaders({ info: { programs } }, ready.promise, true)
+  assert.equal(steps.next().value, endFrame)
+  assert.deepEqual(primed, [])
+  ready.resolve()
+  await ready.promise
+  steps.next()
+  assert.deepEqual(primed, ['road'])
+  programs.splice(1, 1)[0].program = undefined
+  finishBuild(steps)
+  assert.deepEqual(primed, ['road', 'dust'])
+})
+
+test('shader checks stay off the controls thread and stop after timeout, failure or cancellation', async () => {
+  for (const mode of ['local', 'timeout', 'failure', 'cancel']) {
+    let time = 0
+    const ready = Promise.withResolvers()
+    const renderer = { get info() { assert.fail('queried shader state') } }
+    const steps = warmShaders(renderer, ready.promise, mode !== 'local', () => time)
+    assert.equal(advanceBuild(steps), false)
+    if (mode === 'timeout') {
+      time = 2200
+      assert.equal(advanceBuild(steps), true)
+    }
+    if (mode === 'cancel') steps.return()
+    if (mode === 'failure') ready.reject(new Error('driver unavailable'))
+    else ready.resolve()
+    await Promise.resolve()
+    assert.equal(advanceBuild(steps), true)
+  }
+})
 
 test('batch boundaries stop interactive work even with spare CPU time', () => {
   function* work() {

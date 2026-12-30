@@ -362,14 +362,21 @@ export function createFilm(renderer, software) {
   let fallbackReady = false
   // Three selects programs synchronously before waiting for the driver.
   // Use the grid's HDR target and shadows, even if a preview is still up.
-  render.compile = async (scene, view, sun, shadows) => {
+  render.compile = async (scene, view, sun, shadows, { parallel = true, adaptive = false } = {}) => {
     const previous = renderer.getRenderTarget()
     const enabled = renderer.shadowMap.enabled
     const casting = sun.castShadow
-    renderer.setRenderTarget(target)
     try {
+      // A rich Adaptive grid can switch to this screen pass mid-race.
+      // Include it before the worker looks up the scene's program locations.
+      if (adaptive && shadows && !fallbackReady) {
+        renderer.setRenderTarget(null)
+        renderer.compile(fast, camera)
+      }
+      renderer.setRenderTarget(target)
       sun.castShadow = renderer.shadowMap.enabled = shadows
-      return renderer.compileAsync(scene, view)
+      if (parallel) return renderer.compileAsync(scene, view)
+      renderer.compile(scene, view)
     } finally {
       sun.castShadow = casting
       renderer.shadowMap.enabled = enabled

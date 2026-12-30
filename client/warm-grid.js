@@ -1,5 +1,24 @@
 import { endFrame, visitSteps } from './build-steps.js'
 
+// Three checks shader logs and discovers uniform and attribute locations
+// at first use. A synchronous query behind a queued race draw can stall
+// the worker, so prime hidden effects in the grid's loading slices.
+export function* warmShaders(renderer, ready, worker, now = () => performance.now()) {
+  let compiled
+  ready.then(
+    () => { compiled = true },
+    () => { compiled = false }
+  )
+  const until = now() + 2200
+  while (compiled === undefined && now() < until) yield endFrame
+  if (!compiled || !worker) return
+  // A late car update can dispose programs between loading slices.
+  for (const program of renderer.info.programs.slice()) {
+    if (program.program && program.isReady()) program.getUniforms()
+    yield
+  }
+}
+
 // Scope the upload cache to a renderer. A stream upgrade can replace the
 // source of the same texture object or dispose its backing allocation.
 export function gridWarmer(renderer) {

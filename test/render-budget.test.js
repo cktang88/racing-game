@@ -33,6 +33,33 @@ test('the grid can warm its cheaper lighting without changing the active menu or
   assert.equal(renderer.shadowMap.enabled, true)
   done.resolve()
   await pending
+  let linked = 0
+  renderer.compile = () => {
+    linked++
+    assert.ok(current.depthTexture)
+    assert.equal(sun.castShadow, false)
+    assert.equal(renderer.shadowMap.enabled, false)
+  }
+  await film.compile({}, {}, sun, false, { parallel: false })
+  assert.equal(linked, 1)
+  assert.equal(current, preview)
+  assert.equal(sun.castShadow, true)
+  assert.equal(renderer.shadowMap.enabled, true)
+  const scene = {}
+  const passes = []
+  renderer.compile = subject => {
+    if (subject === scene) {
+      assert.ok(current.depthTexture)
+      passes.push('scene')
+    } else {
+      assert.equal(current, null)
+      assert.equal(subject.children[0].material.defines.RACE_FAST, 1)
+      passes.push('fast')
+    }
+  }
+  await film.compile(scene, {}, sun, true, { parallel: false, adaptive: true })
+  assert.deepEqual(passes, ['fast', 'scene'])
+  assert.equal(current, preview)
   renderer.compileAsync = () => { throw new Error('Driver unavailable') }
   await assert.rejects(film.compile({}, {}, sun, false), /Driver unavailable/)
   assert.equal(current, preview)
