@@ -143,44 +143,37 @@ function sheaf(m) {
     [
       [0, 0, 0.37],
       [0.269, 0, 0.69],
-      [0.225, 0.24],
-      [0.083, 0.59],
-      [0.111, 0.72],
+      [0.215, 0.29],
+      [0.095, 0.47],
+      [0.095, 0.55],
+      [0.18, 0.715],
+      [0.148, 0.782],
       [0.042, 0.84],
       [0, 0.813, 0.69]
     ],
     20
   )
+  // The cloth repeats the hurdle lozenges. Leave an obvious waist
+  // between the splayed blades and the heads, even at the far LOD.
   m.spin(
-    paint,
+    hurdle,
     0,
     0,
     0,
     [
-      [0.223, 0.263],
-      [0.151, 0.44]
+      [0.246, 0.158],
+      [0.221, 0.29],
+      [0.144, 0.404]
     ],
     20
   )
-  // Pale rush binding keeps the small silhouette distinct on red clay.
-  m.spin(
-    flax,
-    0,
-    0,
-    0,
-    [
-      [0.25, 0.14],
-      [0.228, 0.26]
-    ],
-    20
-  )
-  hoop(m, flax, 0.466, 0.154, 0.062)
-  hoop(m, bark, 0.57, 0.105, 0.047)
+  hoop(m, flax, 0.484, 0.116, 0.077)
+  hoop(m, bark, 0.548, 0.112, 0.046)
   if (m.detail) {
     for (let j = 0; j < 17; j++) {
-      const x = 0.168 * Math.sin(j * 2.4),
-        z = 0.086 * Math.cos(j * 2.4)
-      strut(m, j % 3 ? straw : flax, x * 0.36, 0.59, x, 0.75 + 0.06 * Math.sin(j * 2.7), z, 0.019, 0.017)
+      const x = 0.222 * Math.sin(j * 2.4),
+        z = 0.101 * Math.cos(j * 2.4)
+      strut(m, j % 3 ? straw : flax, x * 0.31, 0.593, x, 0.75 + 0.06 * Math.sin(j * 2.7), z, 0.019, 0.017)
     }
   }
 }
