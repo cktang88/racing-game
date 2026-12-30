@@ -1183,8 +1183,10 @@ document.addEventListener('submit', e => {
       return
     }
     driver.name = name
+    // A series or online replay reuses the loaded circuit, which can
+    // differ from the driver's selection on the home screen.
     if (page === 'lobby') preview.view(room, id)
-    else world.customize(driver)
+    else world.customize(page === 'results' ? { ...driver, track: race.track } : driver)
     if (page === 'lobby' || (page === 'garage' && room)) send('rename', { name })
     save('name')
     $('modal').close()

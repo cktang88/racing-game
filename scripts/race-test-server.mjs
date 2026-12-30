@@ -14,7 +14,8 @@ export const raceTestServer = probe =>
         load(id) {
           if (id.endsWith('/client/open-renderer.js'))
             return `export async function openRenderer() {
-        return { customize(){}, select(){}, rotate(){}, setup(){}, configure(){}, event(){}, shake(){},
+        return { customize(car){ this.select(car.track) }, select(track){ this.track = track },
+          setup(race){ this.select(race.track) }, rotate(){}, configure(){}, event(){}, shake(){},
           impact(){},fullView(){},inspect(){},zoom(){},rewind(){},stale:false, loadingStatus(){return ['Starting', 4]},
           drawComplete(){return true}, render(){return true} }
       }`

@@ -8,6 +8,7 @@ import { raceTestServer } from './race-test-server.mjs'
 const server = await raceTestServer(`
   window.run = {
     get session(){return solo},
+    get sceneTrack(){return world.track},
     get storage(){return files},
     timeout(){
       while (solo.ticks < 0) solo.advance(.25,{})
@@ -143,6 +144,16 @@ try {
     await start(a, 'continue')
     await drive(a, 'beforePaint')
     assert.equal((await disk(a)).series.rounds.length, n)
+    if (n === 2) {
+      await act(a, 'name')
+      await a.locator('#alias').fill('Ria')
+      await a.locator('#alias').press('Enter')
+      await act(a, 'replay')
+      assert.equal(await a.evaluate(() => run.sceneTrack), tracks[1])
+      assert.equal(await a.evaluate(() => JSON.parse(localStorage.getItem('turbolido')).track), tracks[0])
+      await a.keyboard.press('Escape')
+      await a.waitForSelector('body:not([data-replay]) .results')
+    }
   }
   await act(a, 'standings')
   await start(a, 'continue')
