@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { costumeMaterial } from './armour.js'
+import { chargeSpeed } from './courser.js'
 import * as kit from './tilt-harness.js'
 
 const { cos, sin, PI, min, max, exp } = Math
@@ -57,9 +58,7 @@ function suit(group, blue, compact) {
   mesh.frustumCulled = false
   mesh.castShadow = mesh.receiveShadow = !compact
   for (const joint of joints) if (!joint.parent) mesh.add(joint.b)
-  const bones = new T.Skeleton(joints.map(q => q.b))
-  mesh.bind(bones)
-  geometry.addEventListener('dispose', () => bones.dispose())
+  mesh.bind(new T.Skeleton(joints.map(q => q.b)))
   helm.b.position.set(0, 0.506, -0.022)
   plume.b.position.set(0, blue ? 0.304 : 0.33, 0.025)
   return { joints, mesh, hips, chest, helm, plume, shield, sides }
@@ -131,7 +130,7 @@ export function chevalier(group, blue, compact = false) {
     rein = new T.Vector3(),
     target = new T.Vector3()
   const rider = { root, hand, rein, target, pose, released: false }
-  function pose(t, phase, seatHeave = 0) {
+  function pose(t, phase, seatHeave = 0, seatZ = 0) {
     const fall = blue ? 0 : max(t, 0)
     // The rider initially travels with the horse, then falls behind it.
     // After impact with the dirt he slides to rest while the horse keeps
@@ -144,6 +143,7 @@ export function chevalier(group, blue, compact = false) {
     const turn = smoothstep(fall, 0.677, 0.982)
     const settle = smoothstep(fall, 0.91, 1.29)
     const fold = smoothstep(fall, 0.624, 0.751)
+    const look = smoothstep(fall, 1.45, 2.04) - 0.27 * smoothstep(fall, 2.09, 2.67)
     const swing = phase * 2 * PI
     const rise = sin(swing) * (1 - free)
     const couched = smoothstep(t, -2.18, -0.37)
@@ -154,7 +154,7 @@ export function chevalier(group, blue, compact = false) {
     shift.set(
       2.18 * (slip - drag),
       0.106 + 0.012 * rise + 1.42 * air - 4.905 * air * air - free * seatHeave,
-      5.25 * slip + (9.1 - 5.25) * drag
+      5.25 * slip + (chargeSpeed - 5.25) * drag - free * seatZ
     )
     hips.b.rotation.set(
       1.44 * toss + 0.26 * curl - 0.26 * turn,
@@ -169,8 +169,8 @@ export function chevalier(group, blue, compact = false) {
       'YXZ'
     )
     helm.b.rotation.set(
-      -brace * 0.65 * (1 - free) + 0.14 * recoil - 0.21 * free + 0.13 * settle,
-      0.17 - 0.12 * free + 0.08 * turn,
+      -brace * 0.65 * (1 - free) + 0.14 * recoil - 0.21 * free + 0.13 * settle - 0.16 * look,
+      0.17 - 0.12 * free + 0.08 * turn - 0.49 * look,
       0.042 * rise
     )
     plume.b.rotation.set(
