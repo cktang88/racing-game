@@ -407,6 +407,8 @@ function displays() {
   pose(200)
   const pointer = el('pointer').getAttribute('transform')
   const start = value('time')
+  const clockText = el('time').firstChild
+  const speedText = el('speed').firstChild
   race.time += 0.1
   Object.assign(me, { v: 50, s: me.s + 5, item: 'hop' })
   pose(200)
@@ -416,6 +418,11 @@ function displays() {
   pose(206)
   if (value('time') === start || value('speed') !== '180' || el('pointer').getAttribute('transform') === pointer)
     errors.push('missed gauges on the next software frame')
+  if (el('time').firstChild !== clockText || el('speed').firstChild !== speedText)
+    errors.push('replaced gauge text nodes between frames')
+  hud.update(race, me, -60)
+  pose(207)
+  if (!el('count').matches(':empty')) errors.push('empty countdown still blocks race notices')
   race.time = time
   Object.assign(me, original)
   hud.reset()

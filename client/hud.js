@@ -186,8 +186,13 @@ export function createHUD(root, sound, activate) {
   let controllerHints = false,
     tapHint = false
   function set(el, value) {
-    if (el.textContent === String(value)) return false
-    el.textContent = value
+    // Reuse the text node for changing digits. Clearing a label must
+    // still remove its node so :empty restores the other race cues.
+    const text = el.firstChild
+    const next = String(value)
+    if ((text?.data ?? '') === next) return false
+    if (text && next) text.data = next
+    else el.textContent = next
     return true
   }
   function pulse(el, scale, duration = 230) {
