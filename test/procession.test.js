@@ -3,15 +3,24 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { procession } from '../client/procession.js'
+import { chaseCamera } from '../client/chase-camera.js'
+import { createRace, DT } from '../shared/sim.js'
 import { galea, crista } from '../client/galea.js'
 import { legionary, leg, pilumGrip, upperArm, shieldGrip, scutum } from '../client/roman-costume.js'
 
 const track = TRACKS.delta
 
+// Both cuts live on the adaptive renderer. A formation uses just one
+// active set of body meshes, even at a distance threshold.
+const batches = (group, name) =>
+  group.children.filter(mesh => mesh.name === 'Via · ' + name || mesh.name === 'Via · ' + name + ' far')
+const active = (group, name) => batches(group, name).find(mesh => mesh.visible)
+const count = (group, name) => batches(group, name).reduce((n, m) => n + m.count, 0)
+
 test('guards and spectators turn without sliding either sandal on the tribune', () => {
   const group = new T.Group(),
     draw = procession(group, track, false)
-  const [, , , , feet, steps] = group.children
+  const steps = group.getObjectByName('Via · tribunes')
   const leg = new T.Matrix4(),
     base = new T.Matrix4()
   const p = new T.Vector3()
@@ -23,6 +32,7 @@ test('guards and spectators turn without sliding either sandal on the tribune', 
       const stance = []
       for (let s = first; s <= at + 6; s++) {
         draw(3 + s / speed, { s }, 1, false)
+        const feet = active(group, 'march')
         steps.getMatrixAt(1, base)
         const floor = base.elements[13] + base.elements[5] / 2
         for (let side = 0; side < 2; side++) {
@@ -43,7 +53,8 @@ test('guards and spectators turn without sliding either sandal on the tribune', 
 test('temple spectators stand at varied depths and react independently on replay', () => {
   const group = new T.Group()
   const draw = procession(group, track, false)
-  const [, , robes, arms, , steps] = group.children
+  const [, , robes, arms] = group.children
+  const steps = group.getObjectByName('Via · tribunes')
   const read = (s, t, calm = false) => {
     draw(t, { s }, 1, calm)
     return group.children.map(mesh => ({
@@ -93,8 +104,9 @@ test('temple spectators stand at varied depths and react independently on replay
 test('the nearest spears, shield bindings and hands stay outside the shoulder during a pass', () => {
   const group = new T.Group(),
     draw = procession(group, track, false)
-  const [guards, shields, , hands] = group.children
-  const cast = [guards, shields, hands].map(mesh => [mesh, new T.Mesh(mesh.geometry, mesh.material)])
+  const cast = ['legionaries', 'scuta', 'raised hands']
+    .flatMap(name => batches(group, name))
+    .map(mesh => [mesh, new T.Mesh(mesh.geometry, mesh.material)])
   const pose = new T.Matrix4(),
     v = new T.Vector3()
   for (const station of [110, 1740, 4110, 6040]) {
@@ -130,10 +142,11 @@ test('the nearest spears, shield bindings and hands stay outside the shoulder du
 test('the spear salute travels down each rank and stays still in calm mode', () => {
   const group = new T.Group()
   const draw = procession(group, track, false)
-  const guards = group.children[0]
   const sample = (s, i, calm = false) => {
     const guard = { morphTargetInfluences: [0, 0] }
     draw(s / 54, { s }, 1, calm)
+    const guards = active(group, 'legionaries')
+    assert.ok(i < guards.count)
     guards.getMorphAt(i, guard)
     return guard.morphTargetInfluences
   }
@@ -150,9 +163,9 @@ test('the spear salute travels down each rank and stays still in calm mode', () 
 test('cloth cuts follow their owners when the cast is culled and restored', () => {
   const group = new T.Group()
   const draw = procession(group, track, false)
-  const robes = group.children[2]
   const portraits = scale => {
     draw(30, { s: 4080 }, scale, false)
+    const robes = active(group, 'senators')
     const portrait = { morphTargetInfluences: [0, 0] }
     return Array.from({ length: robes.count }, (_, i) => {
       robes.getMorphAt(i, portrait)
@@ -165,18 +178,17 @@ test('cloth cuts follow their owners when the cast is culled and restored', () =
   }
   assert.ok(full.some(([grey]) => grey > 0.7))
   assert.ok(full.some(([, curls]) => curls > 0.7))
-  assert.deepEqual(
-    portraits(0.68),
-    full.filter((_, i) => i % 2 === 0)
-  )
+  assert.equal(full.length, 8)
+  assert.deepEqual(portraits(0.68), full)
   draw(70, { s: 1740 }, 1, false)
   assert.deepEqual(portraits(1), full)
-  for (const [name, shapes] of Object.entries(robes.geometry.morphAttributes)) {
-    for (const shape of shapes) {
-      assert.equal(shape.count, robes.geometry.attributes[name].count)
-      assert.ok(shape.array.every(Number.isFinite))
+  for (const robes of batches(group, 'senators'))
+    for (const [name, shapes] of Object.entries(robes.geometry.morphAttributes)) {
+      for (const shape of shapes) {
+        assert.equal(shape.count, robes.geometry.attributes[name].count)
+        assert.ok(shape.array.every(Number.isFinite))
+      }
     }
-  }
 })
 
 test('Meridian heads keep their neck joint, actor and atlas tile across a distance change', () => {
@@ -187,7 +199,7 @@ test('Meridian heads keep their neck joint, actor and atlas tile across a distan
   const portraits = group.children.filter(m => m.name.startsWith('Via · portrait '))
   const read = (s, scale) => {
     draw(7, { s }, scale, false)
-    let count = 0
+    let portraitsInUse = 0
     const seen = new Map()
     for (const head of portraits) {
       if (!head.visible) continue
@@ -205,15 +217,16 @@ test('Meridian heads keep their neck joint, actor and atlas tile across a distan
       for (let i = 0; i < head.count; i++) {
         head.getMatrixAt(i, point)
         seen.set(point.elements.slice(12, 15).join(','), slot)
-        count++
+        portraitsInUse++
       }
     }
-    assert.equal(count, group.children[0].count + group.children[2].count)
+    assert.equal(portraitsInUse, count(group, 'legionaries') + count(group, 'senators'))
     return seen
   }
-  for (const s of [83, 115, 126, 1714, 1737, 4075, 4108, 6018, 6052]) {
+  for (const s of [51, 52, 56, 76, 83, 92, 115, 126, 1714, 1737, 4075, 4108, 6018, 6052]) {
     const full = read(s, 1)
-    for (const [neck, actor] of read(s, 0.68)) assert.equal(full.get(neck), actor)
+    if (s <= 92) assert.equal(full.size, 22)
+    assert.deepEqual(read(s, 0.68), full)
     assert.deepEqual(read(s, 1), full)
   }
   assert.equal(actors.size, 8)
@@ -222,10 +235,7 @@ test('Meridian heads keep their neck joint, actor and atlas tile across a distan
 test('a resting shield meets the step and both ends of its supporting arm follow the brace', () => {
   const group = new T.Group()
   const draw = procession(group, track, false)
-  const [guards, shields, , , , steps] = group.children
-  const hands = group.getObjectByName('Via · shield hands')
-  const arms = group.getObjectByName('Via · shield arms')
-  const { position } = shields.geometry.attributes
+  const steps = group.getObjectByName('Via · tribunes')
   const point = new T.Vector3()
   const joint = new T.Vector3()
   const torso = new T.Matrix4()
@@ -239,6 +249,11 @@ test('a resting shield meets the step and both ends of its supporting arm follow
     for (const calm of [true, false]) {
       for (let s = from; s <= station; s++) {
         draw(4.3 + s / 47, { s }, 1, calm)
+        const guards = active(group, 'legionaries')
+        const shields = active(group, 'scuta')
+        const hands = active(group, 'shield hands')
+        const arms = active(group, 'shield arms')
+        const { position } = shields.geometry.attributes
         assert.equal(guards.count, hands.count)
         assert.equal(shields.count, arms.count)
         guards.getMatrixAt(0, torso)
@@ -266,7 +281,15 @@ test('a resting shield meets the step and both ends of its supporting arm follow
 test('plate, linen and leather do not bleed into one another at costume seams', () => {
   const group = new T.Group()
   procession(group, track, false)
-  for (const mesh of group.children.slice(0, 5)) {
+  for (const mesh of [
+    'legionaries',
+    'scuta',
+    'senators',
+    'raised hands',
+    'march',
+    'helmets',
+    'transverse crests'
+  ].flatMap(name => batches(group, name))) {
     const { attributes, index, morphAttributes } = mesh.geometry
     assert.equal(attributes.uv.count, attributes.position.count)
     const tile = i => {
@@ -288,9 +311,6 @@ test('plate, linen and leather do not bleed into one another at costume seams', 
 test('the two centurions have transverse brushes and every helmet turns with its own actor', () => {
   const group = new T.Group()
   const draw = procession(group, track, false)
-  const helmets = group.getObjectByName('Via · helmets')
-  const crests = group.getObjectByName('Via · transverse crests')
-  const guards = group.children[0]
   const faces = group.children.filter(mesh => mesh.name.includes('portrait'))
   const token = (mesh, i) => mesh.instanceMatrix.array.slice(16 * i, 16 * i + 16).join(' ')
   for (const scale of [1, 0.68]) {
@@ -299,7 +319,9 @@ test('the two centurions have transverse brushes and every helmet turns with its
       const people = new Set(
         faces.flatMap(mesh => Array.from({ length: mesh.count }, (_, i) => token(mesh, i)))
       )
-      assert.equal(helmets.count, guards.count)
+      const helmets = active(group, 'helmets')
+      const crests = active(group, 'transverse crests')
+      assert.equal(helmets.count, count(group, 'legionaries'))
       const labels = new Set()
       for (let i = 0; i < helmets.count; i++) {
         const helm = token(helmets, i)
@@ -307,7 +329,7 @@ test('the two centurions have transverse brushes and every helmet turns with its
         assert.ok(people.has(helm))
       }
       assert.equal(labels.size, helmets.count)
-      for (let i = 0; i < crests.count; i++) assert.ok(labels.has(token(crests, i)))
+      if (crests) for (let i = 0; i < crests.count; i++) assert.ok(labels.has(token(crests, i)))
       if (s === 87) assert.equal(crests.count, 2)
     }
   }
@@ -334,5 +356,43 @@ test('distant armour keeps each silhouette and joint within two centimetres of t
     small.computeBoundingBox()
     for (const corner of ['min', 'max'])
       assert.ok(full.boundingBox[corner].distanceTo(small.boundingBox[corner]) < 0.021, make.name)
+  }
+})
+
+test('the software chase sees both guard ranks and the Senate before the first salute', () => {
+  const group = new T.Group()
+  const draw = procession(group, track, true)
+  const camera = new T.PerspectiveCamera(55, 640 / 360, 0.12, 720)
+  const rig = chaseCamera(camera, new T.Vector3())
+  const me = createRace([{ id: 'me', model: 'pack', power: 'pack' }], 'delta', 'tour', 0, false).cars[0]
+  const matrix = new T.Matrix4()
+  const p = new T.Vector3()
+  for (const [s, expected] of [
+    [51, 22],
+    [52, 22],
+    [76, 22],
+    [92, 18]
+  ]) {
+    Object.assign(me, { s, v: 40, x: 0 })
+    rig.reset()
+    rig.aim(track, me, DT, s / me.v, 1000, false, 'chase')
+    draw(3 + s / me.v, me, 0.7, false, camera)
+    let visible = 0,
+      triangles = 0,
+      draws = 0
+    for (const mesh of group.children) {
+      if (!mesh.visible) continue
+      assert.ok(!mesh.castShadow && !mesh.receiveShadow)
+      draws++
+      triangles += (mesh.geometry.index.count / 3) * mesh.count
+      if (!mesh.name.startsWith('Via · portrait ')) continue
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix)
+        p.setFromMatrixPosition(matrix).project(camera)
+        if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && Math.abs(p.z) < 1) visible++
+      }
+    }
+    assert.equal(visible, expected, s + ' m')
+    assert.ok(draws <= 20 && triangles < 40000, draws + ' draws, ' + triangles + ' triangles')
   }
 })

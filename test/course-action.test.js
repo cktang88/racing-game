@@ -101,19 +101,21 @@ test('all chase cues reach the renderer, fit their pools and shut off for reduce
 })
 
 test('the curved shield face is continuous between brass bindings', () => {
-  const geo = scutum(),
-    p = geo.attributes.position,
-    index = geo.index
-  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 0, -1))
-  const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide }))
-  assert.ok(index.array.every(i => i < p.count))
-  for (let i = -27; i <= 27; i++) {
-    const x = i * 0.01
-    ray.ray.origin.set(x, 0.376, 1)
-    assert.ok(
-      ray.intersectObject(mesh).some(hit => Math.abs(hit.point.z + 0.96 * x * x) < 0.001),
-      String(x)
-    )
+  for (const small of [false, true]) {
+    const geo = scutum(small),
+      p = geo.attributes.position,
+      index = geo.index
+    const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 0, -1))
+    const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide }))
+    assert.ok(index.array.every(i => i < p.count))
+    for (let i = -27; i <= 27; i++) {
+      const x = i * 0.01
+      ray.ray.origin.set(x, 0.376, 1)
+      assert.ok(
+        ray.intersectObject(mesh).some(hit => Math.abs(hit.point.z + 0.96 * x * x) < 0.001),
+        String(x)
+      )
+    }
   }
 })
 
@@ -121,7 +123,8 @@ test('Roman ranks brace, freeze in calm mode and cull off camera with a smaller 
   const g = new T.Group(),
     render = procession(g, TRACKS.delta, false)
   const [guards, shields] = g.children
-  const matrices = () => guards.instanceMatrix.array.slice(0, 16)
+  const small = g.getObjectByName('Via · legionaries far')
+  const matrices = () => (guards.visible ? guards : small).instanceMatrix.array.slice(0, 16)
   render(2, { s: 65 }, 1, false)
   const before = matrices(),
     fullCount = guards.count
@@ -129,7 +132,9 @@ test('Roman ranks brace, freeze in calm mode and cull off camera with a smaller 
   assert.ok(Math.abs(matrices()[0] - before[0]) > 0.075, 'guard turns towards the passing car')
   assert.ok(shields.instanceMatrix.array[13] < matrices()[13] + 1.3)
   render(5, { s: 65 }, 0.65, true)
-  assert.ok(guards.count < fullCount)
+  assert.equal(guards.count, 0)
+  assert.equal(small.count, fullCount)
+  assert.ok(small.geometry.index.count < guards.geometry.index.count / 2)
   const pose = matrices()
   render(7, { s: 65 }, 0.65, true)
   assert.deepEqual(matrices(), pose)
@@ -137,6 +142,7 @@ test('Roman ranks brace, freeze in calm mode and cull off camera with a smaller 
     render(s / 40, { s }, 1, false)
     verify(g)
     render(s / 40, { s }, 0.68, false)
+    verify(g)
     const tris = g.children.reduce((n, m) => n + (m.count * m.geometry.index.count) / 3, 0)
     assert.ok(tris < 43000, 'Phone triangle budget ' + tris)
   }

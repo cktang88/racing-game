@@ -81,14 +81,30 @@ export function* processionSteps(group, track, software) {
     pools.push(mesh)
     return mesh
   }
-  const guards = pool('legionaries', legionary(), 24)
+  const skin = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.84 })
+  function* costume(small) {
+    const piece = (name, cut, n = 24, mat) => pool(name + (small ? ' far' : ''), cut(small), n, mat)
+    const guards = piece('legionaries', legionary)
+    yield
+    const shields = piece('scuta', scutum)
+    yield
+    const robes = piece('senators', senator)
+    yield
+    const arms = piece('raised hands', salutingArm)
+    const feet = piece('march', leg, 48)
+    yield
+    const helmets = piece('helmets', galea)
+    yield
+    const brushes = piece('transverse crests', crista, 4)
+    const grip = piece('shield hands', shieldGrip, 24, skin)
+    const biceps = piece('shield arms', upperArm, 24, skin)
+    const spear = piece('spear grips', pilumGrip, 24, skin)
+    return { guards, shields, robes, arms, feet, helmets, brushes, grip, biceps, spear }
+  }
+  const near = software ? null : yield* costume(false)
   yield
-  const shields = pool('scuta', scutum(), 24)
+  const far = yield* costume(true)
   yield
-  const robes = pool('senators', senator(), 24)
-  yield
-  const arms = pool('raised hands', salutingArm(), 24)
-  const feet = pool('march', leg(), 48)
   const steps = pool(
     'tribunes',
     new T.BoxGeometry(),
@@ -98,17 +114,11 @@ export function* processionSteps(group, track, software) {
   const spots = []
   yield
   const portrait = yield* portraitSteps(group, pool, software)
-  const helmets = pool('helmets', galea(), 24)
-  yield
-  const brushes = pool('transverse crests', crista(), 4)
   const buckles = software ? null : pool('cuirass fittings', clasps(), 24)
-  yield
-  const skin = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.84 })
-  const grip = pool('shield hands', shieldGrip(), 24, skin)
-  const biceps = pool('shield arms', upperArm(), 24, skin)
-  const spear = pool('spear grips', pilumGrip(), 24, skin)
+  // Use a single contact profile for both cuts so a change of resolution
+  // cannot slide the shield, the elbow or the hand at its rim.
   const rim = []
-  const lip = shields.geometry.attributes.position
+  const lip = (near || far).shields.geometry.attributes.position
   for (let i = 0; i < lip.count; i++) {
     if (lip.getY(i) < -0.48) rim.push(new T.Vector3().fromBufferAttribute(lip, i))
   }
@@ -116,7 +126,7 @@ export function* processionSteps(group, track, software) {
     limb = new T.Vector3(),
     axis = new T.Vector3(0, 1, 0)
   const elbow = new T.Vector3(...elbowJoint)
-  function carryShield(y, height, lift, actor, shade) {
+  function carryShield({ shields, grip, biceps }, y, height, lift, actor, shade) {
     // Find the lowest point *after* the torso has turned. During the
     // salute each shield lifts from that contact on the step.
     matrix.multiplyMatrices(root.matrix, part.matrix)
@@ -187,6 +197,18 @@ export function* processionSteps(group, track, software) {
       const faceMap = portrait(0, true).material.map
       const waiting = faceMap && !faceMap.image
       const compact = software || scale < 0.8
+      // One set of batches per costume, even when the nearer soldiers
+      // have the full armour and the Senate is still across the Circus.
+      let military = far,
+        civilians = far
+      if (!compact) {
+        for (const [start, , n, spacing, civil] of ranks) {
+          const ds = track.gap(start - me.s)
+          if (ds > 34 || ds + (n - 1) * spacing < -9) continue
+          if (civil) civilians = near
+          else military = near
+        }
+      }
       for (const spot of spots) {
         const { s, side, spacing, civil, p, i, yaw } = spot
         const ds = track.gap(s - me.s)
@@ -202,7 +224,11 @@ export function* processionSteps(group, track, software) {
         part.scale.set(2.78, 0.175, spacing * 1.08)
         pose(steps, 0, 0.587, 0, 0, 0, 0, 0.79 + 0.1 * cos(s))
         part.scale.set(1, 1, 1)
-        if (waiting || ds > (compact ? 38 : 84) || (compact && (i % 2 || ds < -9))) continue
+        // Keep the entire formation while its tribunes are in range. Thin
+        // the geometry at distance, preserving the wearer's pose and cast.
+        if (waiting) continue
+        const kit = civil ? civilians : military
+        const { guards, robes, arms, feet, helmets, brushes, spear } = kit
         const { phase, height } = civil || spot
         const t = calm ? 0 : time
         const distance = ds + (civil ? civil.lead - civil.along : phase)
@@ -246,7 +272,7 @@ export function* processionSteps(group, track, software) {
         part.scale.set(correction, 1, correction)
         const gaze = civil ? 0.41 : 0.27
         pose(
-          portrait(actor, compact || ds > 34),
+          portrait(actor, compact || ds > 34 || ds < -9),
           0,
           (civil ? 1.587 : 1.609) + brow,
           civil ? -0.008 : -0.017,
@@ -300,12 +326,12 @@ export function* processionSteps(group, track, software) {
           bearing.morphTargetInfluences[0] = 0.18 + 0.13 * sin(phase) + 0.64 * salute + 0.04 * pace
           bearing.morphTargetInfluences[1] = i === 0 ? 0 : 0.82 + 0.17 * cos(phase * 4)
           guards.setMorphAt(guards.count - 1, bearing)
-          if (!compact && ds <= 29) pose(buckles, 0, 0, 0, 0, 0, 0, shade)
+          if (!compact && ds >= -9 && ds <= 29) pose(buckles, 0, 0, 0, 0, 0, 0, shade)
           pose(spear, 0, 0, 0, 0, 0, 0, shade, hands[actor])
           part.position.set(0.226 + 0.016 * sin(phase) - 0.04 * retreat, 0.54, 0.372 + 0.027 * retreat)
           part.rotation.set(-0.088 - 0.073 * retreat, 0.053 * phase, 0.031 * sin(phase) - 0.045 * retreat)
           part.updateMatrix()
-          carryShield(p.y + 0.6745, height, (0.078 + 0.015 * pace) * retreat, actor, shade)
+          carryShield(kit, p.y + 0.6745, height, (0.078 + 0.015 * pace) * retreat, actor, shade)
         }
       }
     }

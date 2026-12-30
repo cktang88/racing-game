@@ -338,7 +338,8 @@ export function scutum(small = false) {
   const { bar, ball, finish, vertex, faces } = tailor(0, 0.82)
   // Form the hide skin and brass binding from continuous curved strips.
   const z = x => -0.96 * x * x
-  const half = small ? 4 : 8
+  // Keep the contact arc at full resolution on the stone step.
+  const half = 8
   for (let i = -half; i <= half; i++) {
     const u = i / half,
       x = u * 0.286,
