@@ -606,6 +606,16 @@ function pier(skin, top, foot, across, size, ground) {
 // clear. A pair of tapered girders supports each of the curved approaches.
 function* viaduct(group, track, ground, visibility, stone) {
   const members = []
+  // Each open hexagonal sleeve costs the same twelve triangles as a box.
+  // The ends disappear into the tower and socket. Smooth normals keep
+  // the sunset from blinking on and off along a single bright bevel.
+  const sleeves = new T.CylinderGeometry(0.5, 0.5, 1, 6, 1, true)
+  sleeves.computeBoundingBox()
+  const sheath = new T.MeshStandardMaterial({ color: 0xd7cbbc, roughness: 0.9 })
+  const stays = new T.InstancedMesh(sleeves, sheath, 64)
+  stays.name = 'Spire · cable stays'
+  stays.castShadow = stays.receiveShadow = true
+  stays.count = 0
   const skin = spireSheets()
   const up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3()
@@ -616,7 +626,7 @@ function* viaduct(group, track, ground, visibility, stone) {
   const rotation = new T.Matrix4(),
     transverse = new T.Vector3(),
     normal = new T.Vector3()
-  function beam(a, b, width, depth, color, face, overlap = 0) {
+  function member(a, b, width, depth, face, overlap = 0) {
     part.position.lerpVectors(a, b, 0.5)
     dir.subVectors(b, a)
     part.scale.set(width, dir.length() + overlap, depth)
@@ -629,7 +639,10 @@ function* viaduct(group, track, ground, visibility, stone) {
       part.quaternion.setFromRotationMatrix(rotation.makeBasis(transverse, dir, normal))
     } else part.quaternion.setFromUnitVectors(up, dir)
     part.updateMatrix()
-    members.push([part.matrix.clone(), color])
+    return part.matrix.clone()
+  }
+  function beam(a, b, width, depth, color, face, overlap) {
+    members.push([member(a, b, width, depth, face, overlap), color])
   }
   function at(s, x, dy, route = 0) {
     const p = track.sample(s, x, route)
@@ -740,9 +753,9 @@ function* viaduct(group, track, ground, visibility, stone) {
           const anchor = s + sign * k * (outer ? 8 : 10)
           const boot = at(anchor, side * 11.04, -0.84)
           const end = post(30 + k * 3.3, 0, 0)
-          beam(end, boot, 0.23, 0.23, 0xffead1)
-          beam(boot, boot.clone().lerp(end, 0.066), 0.48, 0.48, 0x28363d)
-          beam(boot.clone().lerp(end, 0.064), boot.clone().lerp(end, 0.072), 0.54, 0.54, 0xe3ad48)
+          stays.setMatrixAt(stays.count++, member(boot, end, 0.31, 0.31, axis))
+          beam(boot, boot.clone().lerp(end, 0.066), 0.48, 0.48, 0x28363d, axis)
+          beam(boot.clone().lerp(end, 0.064), boot.clone().lerp(end, 0.072), 0.54, 0.54, 0xe3ad48, axis)
           // Carry each shoe back into the main girder, across the edge lattice.
           beam(at(anchor, side * 7, -1.12), at(anchor, side * 11.46, -1.12), 1.2, 1.4, steel, up)
         }
@@ -828,8 +841,8 @@ function* viaduct(group, track, ground, visibility, stone) {
     mesh.setMatrixAt(i, matrix)
     mesh.setColorAt(i, new T.Color(color))
   })
-  group.add(mesh)
-  // Tall pylons and long diagonal cables can pass through the camera
+  group.add(mesh, stays)
+  // Tall pylons and diagonal beams can pass through the camera
   // frustum even when their centres are behind the car. Test whole groups
   // of beams, retaining nearby casters and matching each tint to its matrix.
   const cells = []

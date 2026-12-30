@@ -23,17 +23,21 @@ test('the three Spire aircraft and wing tips clear the approach and departure ca
   t.mock.method(TextureLoader.prototype, 'load', () => new Texture())
   const scene = new Group()
   addSpire(scene, track, true)
-  const bridge = scene.getObjectByName('Spire · high crossing')
+  const beams = scene.getObjectByName('Spire · high crossing')
+  const stays = scene.getObjectByName('Spire · cable stays')
+  assert.equal(stays.count, 64)
   // Use each rendered member's own axes. Remove the instance scale from
   // the inverse transform so distances to the angled stays are in metres.
-  const members = Array.from({ length: bridge.count }, (_, i) => {
-    const world = new Matrix4()
-    bridge.getMatrixAt(i, world)
-    const size = new Vector3().setFromMatrixScale(world)
-    const scale = new Matrix4().makeScale(size.x, size.y, size.z)
-    const box = bridge.geometry.boundingBox.clone().applyMatrix4(scale)
-    return { box, local: world.invert().premultiply(scale) }
-  })
+  const members = [beams, stays].flatMap(bridge =>
+    Array.from({ length: bridge.count }, (_, i) => {
+      const world = new Matrix4()
+      bridge.getMatrixAt(i, world)
+      const size = new Vector3().setFromMatrixScale(world)
+      const scale = new Matrix4().makeScale(size.x, size.y, size.z)
+      const box = bridge.geometry.boundingBox.clone().applyMatrix4(scale)
+      return { box, local: world.invert().premultiply(scale) }
+    })
+  )
   const { planes, props, draw, group } = show(false)
   const pose = new Matrix4(), local = new Matrix4(), point = new Vector3()
   const surface = planes.geometry.attributes.position

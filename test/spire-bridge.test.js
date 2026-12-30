@@ -17,10 +17,14 @@ test('Spire stays land in steel on both ends and clear the curved approaches', t
     mesh.getMatrixAt(i, m)
     const { x, z } = new T.Vector3().setFromMatrixScale(m)
     if (x >= 1 && z >= 1) steel.push(m.clone().invert())
-    // The long diagonals are the stays. Upright flanges and the small
-    // collars should never count as their own bearings.
+  }
+  const cables = group.getObjectByName('Spire · cable stays')
+  assert.equal(cables.geometry.index.count, 36, 'twelve triangles per stay')
+  for (let i = 0; i < cables.count; i++) {
+    const m = new T.Matrix4()
+    cables.getMatrixAt(i, m)
     const axis = new T.Vector3().setFromMatrixColumn(m, 1)
-    if (Math.abs(axis.y) < 30 || Math.hypot(axis.x, axis.z) < 6) continue
+    assert.ok(Math.abs(axis.y) >= 30 && Math.hypot(axis.x, axis.z) >= 6)
     const end = sign => new T.Vector3(0, sign * Math.sign(axis.y) * 0.5, 0).applyMatrix4(m)
     stays.push([end(-1), end(1)])
   }
