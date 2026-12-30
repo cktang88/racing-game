@@ -38,6 +38,12 @@ Compare the hanging skirt and broad crown of Phoenix with the smaller fan of Was
 
 ## Rigging and harbour edges
 
+[![A striped sloop heels into a turn with foam at the bow and a broken reflection under the hull](racing/field/lido-sloop.webp)](racing/field/lido-sloop.webp)
+
+Look left just before the beach ramp. The boats heel as they turn across the wind. Each hull pitches with the difference in wave height between bow and stern. This [WebGPU close-up](racing/field/lido-sloop.webp) uses a camera over the water. The [sailing tests](../test/lido-sailing.test.js) check both sides of the waterline through a full turn and after a replay seek.
+
+The [Bavaria Cruiser 45](https://commons.wikimedia.org/wiki/File:Bavaria_Cruiser_45.jpg) shows the hull stripe, small portlights and low cabin roof. Compare the bow wave and angle of heel on [Zapata II](https://commons.wikimedia.org/wiki/File:2013_Ahmanson_Cup_Regatta_yacht_Zapata_II_b_photo_Don_Ramey_Logan.jpg) with the broken reflection beneath the [Lake Constance yacht](https://commons.wikimedia.org/wiki/File:Segelboot_Bodensee_Mainau_%28Foto_Hilarmont%29.JPG).
+
 Follow the forestay from bow to mast, the gap between the two sails and the sweep of the boom. Portovenere gives a sense of scale with the boats moored alongside the promenade.
 
 - [Bermuda rig 1](https://commons.wikimedia.org/wiki/File:C55_Kiel2007.jpg) · [Bermuda rig 2](https://commons.wikimedia.org/wiki/File:Sir_Winston_Churchill_and_Malcom_Miller_IMO_1003968_S_Bremerhaven_27-07-1986.jpg) · [Bermuda rig 3](https://commons.wikimedia.org/wiki/File:Bermuda_rig_-_17th_Century_woodcut.jpg)
