@@ -170,10 +170,59 @@ function tablet(sheet, setting, width, height, field = dyes[setting].field) {
   }
 }
 
+// The brushwork shares the board's draw. Leave clear gaps between marks
+// so the countdown survives when the whole face is only 12 pixels wide.
 export function brakeTablet(sheet, setting, distance) {
-  if (setting !== 'roman' && setting !== 'medieval') return trailBoard(sheet, setting, 0, distance === 30)
-  const background = distance === 30 ? 0x731722 : setting === 'medieval' ? 0x193862 : dyes[setting].field
-  tablet(sheet, setting, 1.07, 0.88, background)
+  const early = distance === 60
+  const { paint, field } = dyes[setting]
+  const mark = (x, y, w, points) => {
+    const ring = []
+    for (let i = 0; i < points.length; i += 2) ring.push([x + w * points[i], y + points[i + 1]])
+    sheet.panel(ring, 0.085, 0, paint)
+  }
+  if (setting === 'roman' || setting === 'medieval') {
+    const dark = setting === 'medieval' ? 0x193862 : field
+    tablet(sheet, setting, 1.07, 0.88, early ? dark : 0x731722)
+    if (setting === 'roman') {
+      // LX and XXX. Cut a wedge at each end of the crossed strokes.
+      const arm = [
+        -0.36, 0.02, -0.83, 0.46, -1, 0.54, -0.12, 0.54, -0.26, 0.46, 0.03, 0.18, 0.36, 0.46, 0.22, 0.54, 1,
+        0.54, 0.83, 0.46
+      ]
+      const cross = arm.concat(arm.map(value => -value))
+      if (early) {
+        const ell = [
+          -0.87, 0.54, -0.37, 0.54, -0.47, 0.43, -0.47, -0.36, -0.22, -0.36, -0.08, -0.19, -0.1, -0.54, -0.87,
+          -0.54, -0.78, -0.43, -0.78, 0.43
+        ]
+        mark(0, 0, 1, ell)
+        mark(0.45, 0, 0.427, cross)
+      } else for (const x of [-0.618, 0, 0.618]) mark(x, 0, 0.27, cross)
+    } else {
+      // Invert the chevrons on the knights' shields to point down at the road.
+      const h = early ? 0.16 : 0.29
+      for (const y of early ? [0.43, -0.13] : [0.17]) {
+        mark(0, y, 0.74, [-1, h, 0, h - 0.31, 1, h, 1, -h, 0, -h - 0.31, -1, -h])
+      }
+    }
+    return
+  }
+  trailBoard(sheet, setting, 0, !early)
+  // Sails at the coast, axe blazes in the woods and cinder cones at the
+  // mine. The last board carries a single wider mark on a red ground.
+  const shape =
+    setting === 'beach'
+      ? [-1, -0.49, -0.49, -0.22, -0.06, 0.16, 0.13, 0.56, 0.63, 0.32, 0.92, 0.03, 1, -0.41, 0.18, -0.54]
+      : setting === 'wild'
+        ? [
+            -0.98, -0.5, -0.47, 0.48, 0.27, 0.54, 0.13, 0.31, 0.53, 0.51, 0.99, 0.49, 0.41, -0.52, -0.32,
+            -0.57, -0.18, -0.39, -0.57, -0.53
+          ]
+        : [
+            -1, -0.52, -0.57, 0.04, -0.29, 0.49, -0.1, 0.48, 0.09, 0.17, -0.09, 0.05, 0.47, -0.23, 0.16, 0.06,
+            0.33, 0.17, 0.17, 0.48, 0.38, 0.46, 0.63, 0.02, 1, -0.54
+          ]
+  for (const x of early ? [-0.42, 0.42] : [0]) mark(x, 0, early ? 0.33 : 0.56, shape)
 }
 
 export function post(sheet, setting, bottom) {

@@ -1,8 +1,10 @@
 # Reading the road
 
-Look for the **shape of the arrow** first. Painted boards at the outside of a bend point back into the turn. At a fork the large board names the shortcut, shows the side to take and tells you how many metres it saves. The two small boards count down **60 m** and **30 m** to the bend. They use the same numbers everywhere so you can carry a braking point from one circuit to the next.
+Look for the **shape of the arrow** first. Painted boards at the outside of a bend point back into the turn. At a fork the large board names the shortcut, shows the side to take and tells you how many metres it saves.
 
-| Turn and shortcut boards | Things to avoid |
+The two small boards count down **60 m** and **30 m** to a tight bend. Read **LX** then **XXX** in Via Imperia and **60** then **30** in Nami. Elsewhere, look for **two marks** at 60 m and **one on red** at 30 m. Count chevrons in Bellfort, sails on Lido, axe blazes on Spire and cracked cinder cones on Caldera.
+
+| Shortcut, braking and turn boards | Things to avoid |
 | :---: | :---: |
 | [![Examples from Via Imperia, Bellfort Vale, Costa Lido, Spire Pass and Caldera Run](racing/field/waymarks.webp)](racing/field/waymarks.webp) | [![Bound straw, amphorae, casks, woven baskets and timber hurdles](racing/field/cargo.webp)](racing/field/cargo.webp) |
 
@@ -29,9 +31,9 @@ The surfaces change how the car looks and sounds. Look for paired tyre grooves i
 
 | Costa Lido · 2,254 m | Spire Pass · 2,027 m |
 | --- | --- |
-| [![Wooden pointers and braking numbers at the double right above the harbour](racing/field/lido-way.webp)](racing/field/lido-way.webp) | [![Pale stone dust caught in the grooves of the cable-stayed deck at sunset](racing/field/spire-scree.webp)](racing/field/spire-scree.webp) |
+| [![Wooden pointers and painted sails at the double right above the harbour](racing/field/lido-way.webp)](racing/field/lido-way.webp) | [![Pale stone dust caught in the grooves of the cable-stayed deck at sunset](racing/field/spire-scree.webp)](racing/field/spire-scree.webp) |
 
-On Lido, the two rights run together. Read the **60** and **30** boards beside the sails, then watch for a left under the aqueduct. The wooden arrows have a pointed end, so you can read the shape against the water when glare washes out the paint.
+On Lido, the two rights run together. The first board beside the yachts shows two sails. The second shows one. Look ahead for a left under the aqueduct. The wooden arrows have a pointed end, so you can read the shape against the water when glare washes out the paint.
 
 On the metal crossings, even a short stretch of loose ground costs grip. **Scree** on Spire at 1,210, 1,335 and 2,036 m leaves light chips behind the wheels. **Ash** on Caldera at 1,848 and 2,643 m blows into grey streaks. The HUD shows the kind of debris when the car slows. These patches have the same grip limits as the other loose patches.
 

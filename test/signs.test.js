@@ -191,17 +191,44 @@ test('timing bridge follows each driver through the flag, a replay seek and a fr
   }
 })
 
-test('the wood and brushstroke both point into the turn on trail, beach and cinder boards', () => {
-  // Sample the visible paint and the cut ends of the assembled board.
+// Sample the visible paint and the cut ends of the assembled board.
+function front(sheet) {
   const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 0, -1))
-  function front(sheet) {
-    const mesh = sheet.assemble(new T.Group(), 'board', false)
-    return (x, y) => {
-      ray.ray.origin.set(x, y, 1)
-      const hit = ray.intersectObject(mesh)[0]
-      if (hit) return new T.Color().fromBufferAttribute(mesh.geometry.attributes.color, hit.face.a).getHex()
+  const mesh = sheet.assemble(new T.Group(), 'board', false)
+  return (x, y) => {
+    ray.ray.origin.set(x, y, 1)
+    const hit = ray.intersectObject(mesh)[0]
+    if (hit) return new T.Color().fromBufferAttribute(mesh.geometry.attributes.color, hit.face.a).getHex()
+  }
+}
+
+test('brake boards read LX then XXX in Rome and two marks then one elsewhere', () => {
+  for (const [setting, { paint }] of Object.entries(dyes)) {
+    for (const d of [60, 30]) {
+      const sheet = fabrication()
+      brakeTablet(sheet, setting, d)
+      const sample = front(sheet)
+      const runs = (height = 0) => {
+        let count = 0,
+          last = false
+        for (let i = -18; i <= 18; i++) {
+          const t = i / 20
+          const ink = (setting === 'medieval' ? sample(0, t) : sample(t, height)) === paint
+          if (ink && !last) count++
+          last = ink
+        }
+        return count
+      }
+      if (setting === 'roman') {
+        // Each X has one stroke at mid-height and two above the cross.
+        assert.equal(runs(), d === 60 ? 2 : 3)
+        assert.equal(runs(0.4), d === 60 ? 3 : 6)
+      } else assert.equal(runs(-0.31), d / 30, setting)
     }
   }
+})
+
+test('the wood and brushstroke both point into the turn on trail, beach and cinder boards', () => {
   for (const setting of ['wild', 'beach', 'volcanic']) {
     const { paint } = dyes[setting]
     for (const side of [-1, 1]) {

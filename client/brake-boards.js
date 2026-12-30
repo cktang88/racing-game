@@ -1,4 +1,4 @@
-import { Color, Matrix4, Path, Vector2 } from 'three'
+import { Color, Matrix4, Vector2 } from 'three'
 import { fabrication, rectangle, disc } from './festival.js'
 import { nearbyInstances } from './instances.js'
 import { brakingZones } from './braking.js'
@@ -91,46 +91,6 @@ function highwayPlate(track, d) {
   return plates
 }
 
-// Painted figures have a wide downstroke and a finer return stroke. Keep
-// the same 60/30 countdown as the dashboard, including on the Roman road.
-function figures(sheet, d, paint) {
-  const oval = (x, y, w, h) =>
-    Array.from(
-      { length: 18 },
-      (_, i) => new Vector2(x + w * Math.cos((i * Math.PI) / 9), y + h * Math.sin((i * Math.PI) / 9))
-    )
-  const line = new Path()
-  const holes = []
-  if (d === 60) {
-    line.moveTo(0.31, 0.55)
-    line.bezierCurveTo(-0.03, 0.56, -0.38, 0.29, -0.38, -0.08)
-    line.bezierCurveTo(-0.38, -0.68, 0.37, -0.68, 0.37, -0.18)
-    line.bezierCurveTo(0.37, 0.13, 0.07, 0.26, -0.14, 0.1)
-    line.bezierCurveTo(-0.08, 0.33, 0.12, 0.39, 0.31, 0.44)
-    holes.push(oval(-0.001, -0.17, 0.154, 0.23))
-  } else {
-    line.moveTo(-0.34, 0.24)
-    line.bezierCurveTo(-0.31, 0.7, 0.36, 0.64, 0.33, 0.28)
-    line.bezierCurveTo(0.33, 0.17, 0.26, 0.09, 0.13, 0.04)
-    line.bezierCurveTo(0.5, -0.05, 0.45, -0.54, -0.06, -0.54)
-    line.bezierCurveTo(-0.28, -0.54, -0.42, -0.39, -0.31, -0.27)
-    line.lineTo(-0.21, -0.27)
-    line.bezierCurveTo(-0.01, -0.59, 0.24, -0.28, 0.08, -0.12)
-    line.lineTo(-0.18, -0.045)
-    line.lineTo(-0.18, 0.075)
-    line.bezierCurveTo(0.36, 0.24, 0.02, 0.6, -0.21, 0.24)
-  }
-  const draw = (x, rings) =>
-    sheet.plate(
-      rings.map(ring => ring.map(p => new Vector2(p.x + x, p.y + 0.047))),
-      0.085,
-      0,
-      paint
-    )
-  draw(-0.409, [line.getPoints(5), ...holes])
-  draw(0.409, [oval(0, 0, 0.367, 0.55), oval(0, 0, 0.149, 0.402)])
-}
-
 export function brakeBoards(scene, track, mark) {
   const groups = new Map()
   const updates = []
@@ -153,7 +113,7 @@ export function brakeBoards(scene, track, mark) {
   for (const [setting, group] of groups) {
     const { anchors, all } = group
     if (setting) {
-      const { wood, edge, paint } = dyes[setting]
+      const { wood, edge } = dyes[setting]
       const shoe = fabrication()
       block(shoe, 0, 0, 0.28, 0.24, 1.13, 1.41, wood, edge)
       block(shoe, 0, 0, 0.34, 0.52, 1.18, 0.26, edge, wood)
@@ -164,7 +124,6 @@ export function brakeBoards(scene, track, mark) {
         post(sheet, setting, -2.03)
         block(sheet, 0, -1.96, 0.53, 0.25, 0.18, 0.56, wood, edge)
         brakeTablet(sheet, setting, d)
-        figures(sheet, d, paint)
         updates.push(waymarks(sheet, scene, 'Brake ' + d, group[d], setting, 158))
       }
     } else {
