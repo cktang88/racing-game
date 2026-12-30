@@ -104,7 +104,7 @@ export function gallery({ track, frame, batch, ground }, beam, plate) {
         outlet(trim, at(10.64, y, direction * 0.38), at(10.64, y, direction * 0.46), r * 0.51, oxide, true)
       }
       // The header is visible from both roads. Copper and off-white echo
-      // the minerals company paint at the mine without repeating its logo.
+      // the painted header over the mine entrance.
       const center = (11.2 + end) / 2
       bar([end - 0.13, 12.92], [11.94, 12.92], 1.04, 1.78, iron)
       plate(paintwork, at, 2, center, 12.93, -0.54, 7.48, 1.78)

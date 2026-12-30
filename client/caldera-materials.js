@@ -24,113 +24,101 @@ function* canvasMap(width, height, paint) {
   return t
 }
 
+// The narrow painted capitals at the Maggie mine in Calico and the simple
+// lintel at Old Hundred leave the whole board to the name. Keep enough
+// weight in the letters to survive the long approach to the fork.
 function* markings(c, rand) {
-  const cream = '#ffedbb',
-    yellow = '#ffb627',
-    orange = '#ed4b24',
-    slate = '#16262b'
+  const chalk = '#ffedc3',
+    straw = '#e5b573',
+    iron = '#3d221a',
+    oxide = '#782d20'
   const rect = (color, x, y, w, h) => {
     c.fillStyle = color
     c.fillRect(x, y, w, h)
   }
-  function type(value, x, y, maxWidth, size, color) {
-    c.fillStyle = color
-    c.font = '900 ' + size + 'px "Barlow Condensed", "Arial Black", sans-serif'
+  function type(value, x, y, width, size, color = chalk) {
     c.textAlign = 'center'
-    c.fillText(value, x, y, maxWidth)
-  }
-  function stripe(x, y, w, h) {
-    c.save()
-    c.beginPath()
-    c.rect(x, y, w, h)
-    c.clip()
-    rect(yellow, x, y, w, h)
-    for (let i = -h; i < w; i += h * 0.8) {
-      c.fillStyle = slate
-      c.beginPath()
-      c.moveTo(x + i, y)
-      c.lineTo(x + i + h * 0.42, y)
-      c.lineTo(x + i + h * 0.94, y + h)
-      c.lineTo(x + i + h * 0.52, y + h)
-      c.fill()
+    c.font = 'bold ' + size + 'px Georgia, "Liberation Serif", serif'
+    c.lineWidth = size * 0.037
+    c.lineJoin = 'round'
+    if (color === chalk) {
+      c.fillStyle = iron
+      c.fillText(value, x + 4, y + 6, width)
     }
-    c.restore()
+    c.fillStyle = c.strokeStyle = color
+    c.strokeText(value, x, y, width)
+    c.fillText(value, x, y, width)
   }
-  function symbol(x, y, scale) {
-    c.save()
-    c.translate(x, y)
-    c.scale(scale, scale)
-    for (let i = 0; i < 3; i++) {
-      c.fillStyle = i === 2 ? yellow : orange
-      c.beginPath()
-      c.moveTo(-98, -89 + i * 57)
-      c.lineTo(0, -46 + i * 57)
-      c.lineTo(98, -89 + i * 57)
-      c.lineTo(98, -48 + i * 57)
-      c.lineTo(0, -5 + i * 57)
-      c.lineTo(-98, -48 + i * 57)
-      c.fill()
-    }
-    c.restore()
-  }
-  yield
-  rect(slate, 0, 0, 1024, 1024)
-  symbol(124, 125, 0.82)
-  type('RED VEIN', 540, 185, 548, 190, cream)
-  rect(yellow, 847, 50, 132, 149)
-  type('MINE', 913, 151, 110, 84, slate)
-  yield
-  rect(cream, 0, 256, 1024, 256)
-  rect(slate, 20, 276, 216, 216)
-  symbol(128, 376, 0.84)
-  type('RED VEIN', 628, 416, 718, 150, slate)
-  type('M I N E R A L S     /     C A L D E R A     0 3', 628, 476, 710, 42, '#9a3320')
-  rect('#a22d15', 0, 512, 1024, 256)
-  rect(cream, 29, 566, 540, 3)
-  type('C I N D E R', 296, 675, 518, 108, cream)
-  rect(cream, 29, 706, 540, 3)
-  type('08', 831, 709, 295, 186, cream)
-  stripe(0, 768, 1024, 256)
-  for (let i = 0; i < 3; i++) {
-    c.strokeStyle = i === 1 ? slate : cream
-    c.lineWidth = 4
-    c.strokeRect(9, i * 256 + 9, 1006, 238)
-    for (const x of [18, 1006])
-      for (const y of [20, 236]) {
-        rect('#1a0e11', x - 5, 256 * i + y - 5, 10, 10)
-        rect('#aba69d', x - 4, 256 * i + y - 5, 8, 5)
-      }
-  }
-  // The second plate sheet belongs to the geothermal relief works.
-  // Each triangle is the same red-vein symbol used on the rolling stock.
-  for (const [index, title, number, subtitle] of [
-    [4, 'CALDERA', '03', 'G E O T H E R M A L'],
-    [5, 'CINDER', '09', 'S T E A M    R E T U R N'],
-    [6, 'RIM', '12', 'V I A D U C T'],
-    [7, 'QUENCH', '04', 'C O O L I N G   W O R K S']
-  ]) {
+
+  const boards = [
+    ['#754126', 'RED VEIN MINE'],
+    ['#e9ce99', 'RED VEIN'],
+    [oxide, 'CINDER', '08'],
+    ['#b16432'],
+    [oxide, 'CALDERA', '03', 'GEOTHERMAL'],
+    ['#314e4b', 'CINDER', '09', 'STEAM RETURN'],
+    [oxide, 'RIM', '12', 'VIADUCT'],
+    ['#314e4b', 'QUENCH', '04', 'COOLING WORKS']
+  ]
+  for (const [row, [paint, title, number, subtitle]] of boards.entries()) {
     yield
     c.save()
-    c.translate(0, 256 * index)
-    const warm = index % 2 === 0
-    rect(warm ? '#702215' : '#24424a', 0, 0, 1024, 256)
-    rect(cream, 0, 8, 1024, 6)
-    rect(cream, 0, 242, 1024, 6)
-    if (warm) stripe(0, 18, 73, 223)
-    else symbol(108, 127, 0.71)
-    const mid = warm ? 428 : 472
-    type(title, mid, 163, warm ? 662 : 566, 159, cream)
-    type(subtitle, mid, 218, warm ? 568 : 517, 41, yellow)
-    rect(cream, 788, 25, 215, 206)
-    type(number, 895, 188, 190, 163, slate)
-    for (const x of [800, 990]) for (const y of [38, 218]) rect('#251b26', x - 3, y - 3, 6, 6)
+    c.translate(0, row * 256)
+    rect(paint, 0, 0, 1024, 256)
+    if (row === 0) {
+      type(title, 512, 202, 936, 218)
+    } else if (row === 1) {
+      type(title, 512, 154, 849, 175, iron)
+      type('MINING CO.', 512, 219, 434, 66, oxide)
+      for (const x of [132, 733]) rect(oxide, x, 193, 159, 6)
+    } else if (row === 3) {
+      // A worn block of pale paint marks each end of a lintel or post.
+      for (const x of [0, 798]) rect(straw, x, 0, 226, 256)
+      rect(chalk, 362, 0, 300, 256)
+    } else {
+      type(title, 373, subtitle ? 154 : 197, 628, subtitle ? 172 : 209)
+      if (subtitle) type(subtitle, 373, 218, 545, 59, straw)
+      rect(straw, 714, 42, 6, 172)
+      type(number, 849, 195, 208, 198)
+    }
+    if (row !== 3) {
+      c.strokeStyle = row === 1 ? oxide : straw
+      c.lineWidth = 6
+      c.strokeRect(19, 16, 986, 224)
+    }
+    // Uneven planks and the dark edge under each lap remain visible
+    // through the lettering. Rain carries rust down from the fasteners.
+    if (row < 2) {
+      for (const y of [58, 121, 184]) {
+        rect('#2f140c70', 0, y, 1024, 3)
+        rect('#ffe1ae48', 0, y + 3, 1024, 2)
+      }
+    }
+    for (const x of [36, 988])
+      for (const y of [36, 220]) {
+        rect('#74371566', x - 5, y, 9, y < 100 ? 53 : 33)
+        rect(iron, x - 6, y - 6, 13, 13)
+        rect('#bca17e', x - 4, y - 6, 9, 4)
+      }
     c.restore()
   }
+  // Distress the same sheet as the rolling stock. Long grain runs and
+  // small paint losses use the original texture budget.
   for (let j = 0; j < 18600; j++) {
     if (j % 1024 === 0) yield
-    rect(rand() < 0.55 ? '#21111429' : '#ffffed1c', rand() * 1024, rand() * 2048, 1 + rand() * 5, rand() * 6)
+    const dark = rand() < 0.55
+    const x = rand() * 1024,
+      y = rand() * 2048
+    const grain = j % 3 === 0
+    rect(
+      dark ? '#37190947' : '#ffe2ac3b',
+      x,
+      y,
+      1 + rand() * (grain ? 85 : 8),
+      0.5 + rand() * (grain ? 1.6 : 6)
+    )
   }
-  for (let j = 0; j < 180; j++) rect('#36181615', rand() * 1024, rand() * 2048, rand() * 18, rand() * 125)
+  for (let j = 0; j < 180; j++) rect('#4b210c22', rand() * 1024, rand() * 2048, rand() * 25, rand() * 125)
 }
 
 // Four ribs per repeat. Separating the sun-bleached spines from their

@@ -78,9 +78,17 @@ function turnedShell(mesh, place, x, z, rings, slices = 24) {
   }
 }
 
-function plate(mesh, place, slot, x, y, z, w, h) {
+// Each sign occupies one eighth of the sheet, including curved panels
+// on the tank. Turn the clearance paint with the tunnel uprights.
+function printUV(slot, { left = 0.003, right = 0.997, vertical = false } = {}) {
   const top = 1 - slot * 0.125 - 0.001,
     bottom = top - 0.123
+  return vertical
+    ? [left, top, left, bottom, right, bottom, right, top]
+    : [left, bottom, right, bottom, right, top, left, top]
+}
+
+function plate(mesh, place, slot, x, y, z, w, h) {
   mesh.face(
     [
       place(x - w / 2, y - h / 2, z),
@@ -90,7 +98,7 @@ function plate(mesh, place, slot, x, y, z, w, h) {
     ],
     0xffffff,
     1,
-    [0.003, bottom, 0.997, bottom, 0.997, top, 0.003, top]
+    printUV(slot, { vertical: h > w })
   )
 }
 
@@ -716,8 +724,8 @@ function telegraph({ track, batch, frame, ground }) {
 }
 
 // A patinated header tank above the wash marks the long tightening turn
-// after Eagle Ridge. The logo wraps around the curved shell facing the turn.
-function waterTank({ track, batch, frame, ground }) {
+// after Eagle Ridge. The company name follows the curved shell facing the turn.
+export function waterTank({ track, batch, frame, ground }) {
   const p = track.sample(1383, -24)
   const f = frame(p, 2.64 - p.heading)
   const m = batch('hardware', p.x, p.z)
@@ -780,16 +788,16 @@ function waterTank({ track, batch, frame, ground }) {
     const h = 0.41 * i
     beam(m, f(4.5, h, -1.4), f(5.11, h, -1.4), 0.08, 0.09, ochre)
   }
-  const brand = batch('print', p.x, p.z)
+  const letters = batch('print', p.x, p.z)
   for (let i = 0; i < 10; i++) {
     const a = (i - 5) * 0.21,
       b = a + 0.21
     const u = 0.005 + i * 0.099
-    brand.face(
+    letters.face(
       [radial(a, 4.42, 12.62), radial(b, 4.42, 12.62), radial(b, 4.42, 14.93), radial(a, 4.42, 14.93)],
       0xfff8e8,
       0.92,
-      [u, 0.503, u + 0.099, 0.503, u + 0.099, 0.747, u, 0.747]
+      printUV(1, { left: u, right: u + 0.099 })
     )
   }
 }

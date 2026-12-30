@@ -5,6 +5,8 @@ import * as T from 'three'
 import { calderaMaterials } from '../client/caldera-materials.js'
 import { calderaNodes } from '../client/caldera-nodes.js'
 import { filterShadow } from '../client/tent-shadow.js'
+import { Batch } from '../client/caldera-batch.js'
+import { waterTank } from '../client/caldera-mine.js'
 
 test('Caldera shares one linear strata sample across displaced cliffs and preserves both lighting paths', async t => {
   const previous = globalThis.document
@@ -100,4 +102,25 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
       assert.match(fragmentShader, /texture2D\(beds,[\s\S]*outgoingLight = mix[\s\S]*<opaque_fragment>/)
     }
   }
+})
+
+test('The water tank wraps one continuous Red Vein sign within its own atlas row', () => {
+  const lettering = new Batch()
+  waterTank({
+    track: { sample: () => ({ x: 0, y: 0, z: 0, heading: 0 }) },
+    batch: kind => (kind === 'print' ? lettering : new Batch()),
+    frame: () => (x, y, z) => [x, y, z],
+    ground: () => 0
+  })
+  const uv = lettering.uvs
+  let previous = uv[0]
+  assert.ok(previous < 0.01)
+  for (let k = 0; k < lettering.count * 2; k += 8) {
+    assert.equal(uv[k], previous)
+    assert.ok(uv[k + 2] > previous)
+    previous = uv[k + 2]
+    for (let i = 1; i < 8; i += 2) assert.ok(uv[k + i] > 0.75 && uv[k + i] < 0.875)
+    assert.ok(uv[k + 5] - uv[k + 1] > 0.12)
+  }
+  assert.ok(previous > 0.99)
 })
