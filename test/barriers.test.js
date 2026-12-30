@@ -8,13 +8,14 @@ import { crashRail, railing, railPath, railProfile } from '../client/barriers.js
 import { medianBand } from '../client/median.js'
 import { ribbons, roadSections } from '../client/ribbons.js'
 import { splitStreets } from '../client/districts.js'
+import { districtSetting } from '../client/road-setting.js'
 import { buildDeck } from '../client/road-furniture.js'
 import { villageBatch } from '../client/hamlet.js'
 
 const loader = { load: () => new T.Texture() }
 
 for (const track of Object.values(TRACKS)) {
-  test(track.name + ' has a single batch of four distinct guard rail profiles', async t => {
+  test(track.name + ' batches its roadside materials and uses the matching starter scans', async t => {
     const old = globalThis.document
     t.after(() => {
       if (old) globalThis.document = old
@@ -30,8 +31,8 @@ for (const track of Object.values(TRACKS)) {
       const deck = new T.Box3().setFromObject(group)
       assert.equal(deck.min.y, 0, 'retaining walls must stop at the projected waterline')
     }
-    const trail = group.children.filter(m => m.material.name === 'Weathered timber')
-    assert.equal(trail.length, Number(track.id === 'spire' || track.id === 'lido'))
+    const trail = group.children.filter(m => ['Weathered timber', 'Split oak'].includes(m.material.name))
+    assert.equal(trail.length, Number(track.id !== 'nami'))
     if (trail.length) {
       const { position, uv } = trail[0].geometry.attributes
       assert.ok(uv.count > 200 && uv.count === position.count)
@@ -59,6 +60,27 @@ for (const track of Object.values(TRACKS)) {
       }
     }
     const rails = group.children.filter(o => ['Nami barrier', 'Crash rail'].includes(o.material.name))
+    const starter = JSON.parse(
+      await readFile(new URL('../public/first/' + courseKit(track.id) + '.json', import.meta.url))
+    )
+    if (track.id === 'spire' || track.id === 'caldera') {
+      assert.equal(rails.length, 0, 'no metal guard or hazard paint atlas on a wild course')
+      const name = track.id === 'spire' ? 'Shale bank' : 'Volcanic bank'
+      const banks = group.children.filter(o => o.material.name === name)
+      assert.equal(banks.length, 1, 'the banks and retaining wall share a single draw')
+      const { material, geometry } = banks[0]
+      assert.equal(material.metalness, 0)
+      assert.equal(material.normalMap.wrapT, T.RepeatWrapping)
+      const scan = track.id === 'spire' ? 'seam' : 'plate'
+      assert.ok(starter['/caldera/' + scan + '.webp'] && starter['/caldera/' + scan + '-n.webp'])
+      const { position, uv, normal } = geometry.attributes
+      assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite))
+      for (let i = 0; i < uv.count; i += 2) {
+        assert.equal(uv.getX(i), uv.getX(i + 1))
+        assert.ok(uv.getY(i + 1) <= uv.getY(i))
+      }
+      return
+    }
     assert.equal(rails.length, 1)
     const { material, geometry } = rails[0]
     assert.equal(material.normalMap.wrapT, T.RepeatWrapping)
@@ -73,12 +95,14 @@ for (const track of Object.values(TRACKS)) {
       assert.equal(Math.floor(4 * a), Math.floor(4 * b))
       panels.add(a)
     }
-    assert.equal(panels.size, 12)
+    assert.equal(panels.size, track.id === 'lido' ? 9 : 12)
+    if (track.id === 'lido') {
+      assert.equal(group.children.filter(o => o.material.name === 'Travertine abutment').length, 1)
+      for (const u of panels)
+        assert.notEqual(Math.floor(4 * u), 1, 'the cliff no longer samples a striped kerb')
+    }
     assert.ok(position.array.every(Number.isFinite))
     assert.ok(geometry.attributes.normal.array.every(Number.isFinite))
-    const starter = JSON.parse(
-      await readFile(new URL('../public/first/' + courseKit(track.id) + '.json', import.meta.url))
-    )
     let bytes = 0
     for (const pass of ['diff', 'orm', 'normal']) {
       const url = railPath(track.id, pass)
@@ -88,6 +112,31 @@ for (const track of Object.values(TRACKS)) {
       assert.equal(Buffer.from(starter[url], 'base64').toString('ascii', 8, 12), 'WEBP')
     }
     assert.ok(bytes < 555000, bytes + ' byte rail set')
+  })
+
+  test(track.name + ' reserves metal beams and reflectors for modern streets', () => {
+    const trim = {}
+    for (const section of splitStreets(track, roadSections(track))) {
+      const profile = railProfile(track, section.rail, section.id)
+      const setting = districtSetting(track.id, section.id)
+      if (!setting) {
+        assert.ok(profile.lens)
+        continue
+      }
+      assert.ok(profile.stone || profile.split || profile.wood || profile.rock)
+      assert.ok(!profile.lens && !profile.beam && !profile.twin)
+      const check = (material, a, b, left, right) => {
+        assert.notEqual(material, trim, 'no luminous strip')
+        for (const h of [left, right]) {
+          for (const t of [0, 0.26, 0.5, 0.91, 1]) {
+            const s = section.start + (section.end - section.start) * t
+            const height = typeof h === 'function' ? h(t, s) : h
+            assert.ok(height > 0 && height <= profile.top + 1e-6, section.id + ' height ' + height)
+          }
+        }
+      }
+      railing(track, section, check, {}, trim, false, {})
+    }
   })
 
   test(track.name + ' retracts every rail cross-section under both overhangs at splits and merges', () => {

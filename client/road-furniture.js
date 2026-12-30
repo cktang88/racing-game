@@ -100,12 +100,13 @@ export function buildDeck(track, strip, light, loader) {
 }
 
 export function* buildDeckSteps(track, strip, light, loader, timber = trailTimber(track, loader, light), fans) {
-  const skirt =
-    track.id === 'delta'
-      ? bankStone(loader, light, 'lido/ashlar', 'Travertine abutment', 0xb4a28a, 0.245)
-      : yield* foundation(track, loader, light)
-  yield
   const barriers = crashRail(track, loader, light)
+  yield
+  const masonry = track.id === 'lido' || track.id === 'delta'
+    ? bankStone(loader, light, 'lido/ashlar', 'Travertine abutment', track.id === 'delta' ? 0xb4a28a : 0xd9c099, 0.245)
+    : null
+  const skirt = track.id === 'delta' ? masonry : track.id === 'spire' || track.id === 'caldera'
+    ? barriers : yield* foundation(track, loader, light)
   yield
   const pavement = yield* pavingSteps(track, light, loader)
   yield
@@ -122,6 +123,8 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
   for (const section of splitStreets(track, roadSections(track))) {
     const { start, end, route, edge, cut, divider } = section
     const lido = track.id === 'lido' && !route
+    const setting = districtSetting(track.id, section.id)
+    const footing = setting === 'beach' ? masonry : skirt
     const length = route ? cut.length : end - start
     // The ocean projects onto y=0 in the sky shader, with no water depth
     // buffer to hide a retaining wall that extends below the shoreline.
@@ -172,10 +175,10 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
       const taper = divider(side)
       const profile = railProfile(track, section.rail, section.id)
       const band = (mat, a, b, h1, h2, size, part, panel, step = 1.72) => {
-        if (!taper || mat === skirt) return mesh(mat, x(a), x(b), h1, h2, size, step, false, panel)
+        if (!taper || !part) return mesh(mat, x(a), x(b), h1, h2, size, step, false, panel)
         medianBand(strip, section, mat, a, b, h1, h2, size, part, panel, profile.wall)
       }
-      if (taper && !districtSetting(track.id, section.id)) {
+      if (taper && !setting) {
         const inset = route ? -0.34 : -0.57
         mesh(line, x(inset - 0.18), x(inset - 0.065), 0.023, 0.023, 5.66, 0.89)
       }
@@ -183,9 +186,9 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
       if (profile.wood) {
         const shoulder = pavement(profile.rope ? 'beach' : 'forest')
         mesh(shoulder, x(0), x(width), 0.004, -0.15, 18, 1.2, true)
-      } else band(skirt, 0, width, 0.029, 0.005)
-      band(skirt, width, lido ? width : 0.55, profile.wood ? -0.15 : 0.005, depth, 10.5)
-      railing(track, section, band, barriers, trim, taper, timber)
+      } else band(footing, 0, width, 0.029, 0.005)
+      band(footing, width, lido ? width : 0.55, profile.wood ? -0.15 : 0.005, depth, 10.5)
+      railing(track, section, band, setting === 'beach' ? masonry : barriers, trim, taper, timber)
     }
     yield
   }

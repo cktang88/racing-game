@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { courseTextures } from './textures.js'
 import { nearbyInstances } from './instances.js'
 import { dividerRoom } from './ribbons.js'
 import { medianProfile } from './median.js'
@@ -53,6 +54,29 @@ function upright() {
   return g
 }
 
+// Broken talus has a buried toe, an uneven ridge and a broad, battered
+// face. Displace by position so the faces on either side of a crack meet.
+function outcrop() {
+  const g = new T.DodecahedronGeometry(0.5)
+  const { position, uv } = g.attributes
+  const color = []
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i)
+    const rough = Math.sin(x * 14 + y * 23 - z * 7)
+    const h = 0.49 + y + 0.076 * rough - 0.14 * Math.abs(z)
+    const radius = 1.05 + rough * 0.16 - 0.29 * h
+    position.setXYZ(i, x * radius, h, z * radius)
+    uv.setXY(i, 0.38 + z * 0.62 + x * 0.16, 0.3 + h * 0.42 - x * 0.21)
+    const v = (0.26 + h * 0.91) * (0.91 + rough * 0.15)
+    color.push(v, v, v)
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  g.computeVertexNormals()
+  return g
+}
+
 // Only the narrow planted verge is available at a fork. Follow the
 // same median limits as the timber strips and keep both entrances clear.
 export function vergePosts(scene, track, timber, cull) {
@@ -62,14 +86,14 @@ export function vergePosts(scene, track, timber, cull) {
 
   function place(section, profile) {
     const { start, end, route, divider, edge, cut } = section
-    const { leg, pitch, colour, top, split } = profile
+    const { leg, pitch, colour, top, split, rock } = profile
     if (!pitch) return
     const steps = Math.ceil((end - start) / pitch)
-    const key = split ? 'Mortised posts' : 'Road stones'
+    const key = rock ? 'Talus' : split ? 'Mortised posts' : 'Road stones'
     if (!posts.has(key)) posts.set(key, { matrices: [], tones: [] })
     const { matrices, tones } = posts.get(key)
     for (const side of [-1, 1]) {
-      const offset = edge(side, 0.274)
+      const offset = edge(side, rock ? 0.335 : 0.274)
       const median = divider(side)
       for (let i = 0; i < steps + (split ? 1 : 0); i++) {
         const t = split ? i / steps : (i + 0.51 + 0.23 * Math.sin(4.31 * i + side)) / steps
@@ -82,6 +106,22 @@ export function vergePosts(scene, track, timber, cull) {
           ends.add(at)
         }
         const phase = 2.181 * s + 5.1 * side
+        if (rock) {
+          const block = 0.82 + 0.19 * Math.sin(phase + 0.25)
+          const width = leg * block
+          dummy.position.set(p.x, p.y - 0.115, p.z)
+          dummy.rotation.set(
+            0.18 * Math.sin(phase),
+            -p.heading + 0.22 * Math.cos(3.41 * s),
+            0.17 * Math.sin(phase),
+            'YXZ'
+          )
+          dummy.scale.set(width, (top + 0.15) * (1 + 0.31 * Math.sin(3.6 * s)), 1.84 * width)
+          dummy.updateMatrix()
+          matrices.push(dummy.matrix.clone())
+          tones.push(new T.Color(colour).multiplyScalar(0.79 + 0.31 * Math.cos(phase + 2.19)))
+          continue
+        }
         const foot = median ? 0.014 : -0.095
         const height = top + (split ? 0.157 : 0.46) + (split ? 0.044 : 0.115) * Math.sin(phase)
         dummy.position.set(p.x, p.y + foot, p.z)
@@ -98,9 +138,20 @@ export function vergePosts(scene, track, timber, cull) {
     for (const [key, { matrices, tones }] of posts) {
       if (!matrices.length) continue
       const post = key === 'Mortised posts'
-      const geo = post ? upright() : marker(track.id === 'delta')
-      const mat =
-        post && timber ? timber : new T.MeshLambertMaterial({ vertexColors: !post, flatShading: true })
+      const rock = key === 'Talus'
+      const geo = rock ? outcrop() : post ? upright() : marker(track.id === 'delta')
+      let mat = post && timber
+      if (!mat) {
+        let map = null
+        if (rock) {
+          const scan = track.id === 'spire' ? 'seam' : 'plate'
+          map = courseTextures(scene).load('/caldera/' + scan + '.webp')
+          map.colorSpace = T.SRGBColorSpace
+          map.wrapS = map.wrapT = T.RepeatWrapping
+          map.anisotropy = 4
+        }
+        mat = new T.MeshLambertMaterial({ map, vertexColors: !post, flatShading: true })
+      }
       const mesh = new T.InstancedMesh(geo, mat, matrices.length)
       mesh.name = key
       mesh.castShadow = mesh.receiveShadow = true

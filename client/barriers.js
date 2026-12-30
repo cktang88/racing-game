@@ -1,5 +1,6 @@
 import { districtSetting } from './road-setting.js'
-import { oldRoad, laidStone, splitFence } from './old-roads.js'
+import { wildVerge, talus } from './wild-verges.js'
+import { oldRoad, laidStone, splitFence, bankStone } from './old-roads.js'
 import { courseKit } from './course-kit.js'
 // The same profiles drive the road ribbons and the supports. Local x grows
 // toward the verge. Wall heights are measured from the road deck in metres.
@@ -17,17 +18,10 @@ const grid = {
 const profiles = {
   lido: [
     grid,
-    // Random rubble parapet with a flared limestone coping.
-    { wall: 0.71, top: 0.82, leg: 0.39, pitch: 6.25, colour: 0xddc8a2, lens: 0xffe795, coping: true },
+    null, // Cliff and Tideway use the coastal stonework instead.
     // Painted steel at the water's edge. The gaps give a view of the boats.
     { wall: 0.32, top: 0.91, leg: 0.18, pitch: 3.15, colour: 0xd9edf2, lens: 0xff6035, twin: true },
     { wall: 0.455, top: 0.95, leg: 0.12, pitch: 2.5, colour: 0x24554c, lens: 0xffde85, twin: true }
-  ],
-  caldera: [
-    grid,
-    { wall: 0.62, top: 0.91, leg: 0.16, pitch: 3.55, colour: 0x755e54, lens: 0xffc045, beam: true },
-    { wall: 0.215, top: 0.735, leg: 0.13, pitch: 4.2, colour: 0xf0e8cf, lens: 0x62deda, cable: true },
-    { wall: 0.245, top: 0.835, leg: 0.19, pitch: 3.45, colour: 0x874932, lens: 0xffce7f, beam: true }
   ],
   nami: [
     { ...grid, lens: 0xff3d7b },
@@ -38,34 +32,14 @@ const profiles = {
 }
 
 const historic = id => id === 'vale' || id === 'delta'
-const logging = {
-  wall: 0.22,
-  top: 0.81,
-  leg: 0.225,
-  pitch: 4.25,
-  colour: 0xb1a493,
-  lens: 0xe6c496,
-  wood: true
-}
-const cove = {
-  wall: 0.16,
-  top: 0.71,
-  leg: 0.154,
-  pitch: 4.12,
-  colour: 0xffedcf,
-  wood: true,
-  rope: true
-}
 export function railProfile(track, rail, district) {
-  const street = oldRoad(districtSetting(track.id, district), district)
-  if (street) return street
-  if (district === 'logging' || district === 'hollow') return logging
-  if (district === 'cove') return cove
+  const setting = districtSetting(track.id, district)
+  if (setting) return oldRoad(setting, district) ?? wildVerge(setting, district)
   return profiles[courseKit(track.id)][rail]
 }
 
 export function trailTimber(track, loader, light) {
-  if (!historic(track.id) && track.id !== 'spire' && track.id !== 'lido') return null
+  if (track.id === 'nami') return null
   function map(file) {
     const tex = loader.load('/road/' + file + '.webp')
     tex.wrapS = tex.wrapT = T.RepeatWrapping
@@ -76,7 +50,7 @@ export function trailTimber(track, loader, light) {
   albedo.colorSpace = T.SRGBColorSpace
   const common = {
     name: historic(track.id) ? 'Split oak' : 'Weathered timber',
-    color: historic(track.id) ? 0xffbd87 : 0xffffff,
+    color: historic(track.id) ? 0xffbd87 : track.id === 'caldera' ? 0xe4b397 : 0xffffff,
     side: T.DoubleSide,
     map: albedo
   }
@@ -100,6 +74,9 @@ const panels = Array.from({ length: 4 }, (_, i) => ({
   cap: panel(i, 266, 310)
 }))
 export function crashRail(track, loader, light) {
+  if (track.id === 'caldera')
+    return bankStone(loader, light, 'caldera/plate', 'Volcanic bank', 0x94604d, 0.32)
+  if (track.id === 'spire') return bankStone(loader, light, 'caldera/seam', 'Shale bank', 0x9f9a95, 0.28)
   const wet = track.id === 'nami'
   const tile = part => {
     const t = loader.load(railPath(track.id, part))
@@ -138,12 +115,13 @@ export function crashRail(track, loader, light) {
 export function railing(track, section, band, mat, trim, taper, timber) {
   const { rail, route } = section
   const profile = railProfile(track, rail, section.id)
+  if (profile.rock) return talus(profile, band, mat, taper)
   if (profile.stone || profile.split) {
     laidStone(profile, band, mat, panels[rail], taper)
     if (profile.split) splitFence(profile, band, timber, taper)
     return
   }
-  const { wall, top, cable, coping, beam, twin, wood, rope, pitch } = profile
+  const { wall, top, beam, twin, wood, rope, pitch } = profile
   if (wood) {
     if (rope) {
       // A beach fence sags from one pile to the next. Six samples per
@@ -186,16 +164,7 @@ export function railing(track, section, band, mat, trim, taper, timber) {
   band(mat, route ? -0.34 : -0.57, 0.025, 0.018, 0.07, 3.56, 'stripe', skin.kerb)
   band(mat, 0.05, 0.115, 0.04, wall, 8.4, 'shoe', skin.wall)
   rib(0.115, 0.51, wall, wall - 0.008, 4.2, 'shoe')
-  if (coping) {
-    rib(0.061, 0.058, wall - 0.02, top - 0.036, 3.15)
-    rib(0.058, 0.087, top - 0.036, top, 3.15)
-    rib(0.087, 0.519, top, top - 0.016, 3.15)
-  } else if (cable) {
-    for (const z of [wall + 0.15, wall + 0.315, top]) {
-      rib(0.275, 0.275, z - 0.035, z)
-      rib(0.275, 0.312, z, z - 0.01)
-    }
-  } else if (beam) {
+  if (beam) {
     // Double corrugation of a pressed steel W-beam. The folds are actual
     // geometry so the two highlights move independently during a turn.
     const low = Math.max(wall + 0.036, top - 0.332)

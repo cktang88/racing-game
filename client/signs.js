@@ -63,23 +63,23 @@ export function* signSteps(scene, track, timber) {
     const { rail, id, edge, divider, cut, start, end, route } = section
     yield
     const profile = railProfile(track, rail, id)
-    if (profile.stone || profile.split) {
+    if (profile.stone || profile.split || profile.rock) {
       if (id !== 'catch' || route) verge.place(section, profile)
       continue
     }
-    const { pitch, top, colour, lens, leg, coping } = profile
+    const { pitch, top, colour, lens, leg } = profile
     const post = new T.Color(colour)
     const glow = new T.Color(lens).multiplyScalar(night ? 1.91 : 1.04)
     const count = Math.ceil((end - start) / pitch)
     for (const side of [-1, 1]) {
-      const offset = edge(side, coping ? 0.27 : 0.34)
+      const offset = edge(side, 0.34)
       for (let i = 0; i < count + (profile.rope ? 1 : 0); i++) {
         const s = start + ((end - start) * i) / count
         const median = divider(side)
         if (median && medianProfile(cut, s).rail < 0.96) continue
         const x = typeof offset === 'number' ? offset : offset(s)
         const width = median ? Math.min(leg, dividerRoom(cut, s) * 0.25) : leg
-        const height = top + (coping ? 0.1 : 0.045)
+        const height = top + 0.045
         if (profile.wood) {
           const phase = s * 3.71 + side
           const h = height + 0.047 * Math.sin(phase) + 0.061
@@ -99,9 +99,6 @@ export function* signSteps(scene, track, timber) {
           )
           const tone = post.clone().multiplyScalar(0.84 + 0.16 * Math.cos(2.42 * s))
           ;(timber ? wood : steel).push(tone)
-          if (profile.rope || i % 4 || median) continue
-          prop(reflectors, s, x - side * 0.12, h - 0.053, 0.026, 0.048, 0.106, 0, 0, route)
-          lenses.push(glow)
           continue
         }
         prop(uprights, s, x, height / 2, width, height, leg, 0, 0, route)
