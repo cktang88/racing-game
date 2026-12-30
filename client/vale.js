@@ -76,14 +76,18 @@ export function* valeGround(group, track, software) {
   const rows = []
   const growth = randomSource(6218)
   const clearing = clearLists(track)
-  function crown(x, y, z, size, tile, near, axis) {
+  function crown(index, y, size, tile, near, axis) {
+    const x = position.getX(index),
+      z = position.getZ(index)
     // Keep the planting sequences intact beyond the field.
     const omit = clearing(x, z)
     const start = branches.length
     // The fourth atlas cell is a tall cypress, never a broadleaf crown.
     if (tile === 3) tile = 4
     const hedge = size < 4
-    const tilt = axis ?? (hedge ? 1.87 : rand() * 3)
+    // The ragged thickets in wet hollows are independent of the plot
+    // boundaries. Keep their orientation out of the planting sequence.
+    const tilt = axis ?? (hedge ? x * 0.73 + z * 1.237 + sin(x * 0.42 - z * 0.25) : rand() * 3)
     const reach = size * (0.84 + growth() * 0.46)
     const hue = 0.35 + growth() * 0.27
     function leaf(a, cx, base, cz, width, height, species, energy) {
@@ -92,10 +96,23 @@ export function* valeGround(group, track, software) {
         v = species === 4 ? 0.501 : 0.751
       const dx = cos(a) * width * 0.5,
         dz = sin(a) * width * 0.5
-      sprays.push({ cx, base, cz, dx, dz, height, u, v, light: hue * energy, slope: 0.21 * cos(a - 0.89) })
+      sprays.push({
+        cx,
+        base,
+        cz,
+        dx,
+        dz,
+        height,
+        u,
+        v,
+        light: hue * energy,
+        slope: 0.21 * cos(a - 0.89),
+        root: hedge ? index : -1
+      })
     }
     if (hedge) {
-      leaf(tilt, x, y - size * 0.15, z, step * 1.68, size * 0.88, 0, 0.76)
+      const span = tile === 0 ? step * 1.68 : min(step * 1.68, size * 1.35)
+      leaf(tilt, x, y - size * 0.15, z, span, size * 0.88, 0, 0.76)
       leaf(tilt + 1.14, x, y - size * 0.16, z, size * 1.28, size * 0.67, 4, 0.88)
       return
     }
@@ -235,10 +252,10 @@ export function* valeGround(group, track, software) {
         if (extent > -1.06) {
           const axis = long < short ? 1.84 + 0.19 * cos(z * 0.043) : 0.24
           const r = 2.6 + 0.84 * extent
-          crown(x, h - 0.24, z, r, 0, false, axis)
+          crown(i, h - 0.24, r, 0, false, axis)
           shadow[i] = max(shadow[i], 0.54)
           if (d > 25 && extent > 0.86 && sin(0.71 * z - 0.58 * x) > 0.36) {
-            crown(x, h, z, 6.2 + 3.6 * extent, 1, false, run)
+            crown(i, h, 6.2 + 3.6 * extent, 1, false, run)
             shadow[i] = max(shadow[i], 0.71)
           }
         }
@@ -246,7 +263,7 @@ export function* valeGround(group, track, software) {
         const cover = bank + 0.41 * sin(x * 0.33 + z * 0.18) + 0.52 * cos(z * 0.35 - x * 0.11)
         if (cover > 0.82) {
           const oak = cover > 1.47 && d > 28
-          crown(x, h - 0.27, z, oak ? 6.7 + 3.2 * bank : 1.42 + 1.15 * cover, 4, false, a)
+          crown(i, h - 0.27, oak ? 6.7 + 3.2 * bank : 1.42 + 1.15 * cover, 4, false, a)
           shadow[i] = max(shadow[i], oak ? 0.62 : 0.48)
         }
       }
@@ -259,7 +276,7 @@ export function* valeGround(group, track, software) {
         hypot(x - 130, z) < 750
       ) {
         const size = 7 + rand() * 10
-        crown(x, h, z, size, floor(rand() * 4), d < 62)
+        crown(i, h, size, floor(rand() * 4), d < 62)
         // Store the strongest canopy occlusion. Overlapping crowns must
         // leave some indirect light on the forest floor.
         for (let dz = -2; dz <= 2; dz++)
@@ -271,7 +288,7 @@ export function* valeGround(group, track, software) {
       }
       // Low scrub in moist hollows, below the tall oak crowns.
       if (d > 15 && d < 65 && hollow > 0.16 && h < 74 && !crops && growth() < 0.65) {
-        crown(x, h - 0.15, z, 1.74 + 1.9 * growth(), 4, false)
+        crown(i, h - 0.15, 1.74 + 1.9 * growth(), 4, false)
         shadow[i] = max(shadow[i], 0.39)
       }
       // Split the long rows at spatial boundaries. A single visible
@@ -317,9 +334,48 @@ export function* valeGround(group, track, software) {
   const shades = new T.BufferAttribute(new Float32Array(sprays.length * 12), 3)
   const LeafIndex = sprays.length * 4 > 65535 ? Uint32Array : Uint16Array
   const indices = new LeafIndex(sprays.length * 6)
+  // Use the same diagonal as the field triangles. Each shrub is rooted
+  // on a grid vertex and its quarter points lie in the neighbouring cells.
+  function surface(k, a, c) {
+    return (
+      position.getY(k) * max(0, 1 - a - c) +
+      position.getY(k + 1) * min(a, 1 - c) +
+      position.getY(k + nx) * min(c, 1 - a) +
+      position.getY(k + nx + 1) * max(0, a + c - 1)
+    )
+  }
+  function quarter(root, dx, dz) {
+    const k = root - (dx < 0 ? 1 : 0) - (dz < 0 ? nx : 0)
+    const x = position.getX(k),
+      z = position.getZ(k)
+    const a = (position.getX(root) + dx * 0.5 - x) / (position.getX(k + 1) - x)
+    const c = (position.getZ(root) + dz * 0.5 - z) / (position.getZ(k + nx) - z)
+    return surface(k, a, c) - position.getY(root)
+  }
+
   for (let i = 0; i < sprays.length; i++) {
     if (i % 1024 === 0) yield
-    const { cx, base, cz, dx, dz, height, u, v, light, slope } = sprays[i]
+    const { cx, cz, height, u, v, light, slope, root } = sprays[i]
+    let { base, dx, dz } = sprays[i]
+    let rise = 0
+    if (root >= 0) {
+      let a = quarter(root, -dx, -dz)
+      let b = quarter(root, dx, dz)
+      // Retain long hedgerows beside level plots. Break them into
+      // smaller clumps where a straight run would bridge the bank.
+      const half = hypot(dx, dz)
+      if (half > height * 0.77 && max(Math.abs(a), Math.abs(b)) > 0.34) {
+        const shrink = (height * 0.77) / half
+        dx *= shrink
+        dz *= shrink
+        a = quarter(root, -dx, -dz)
+        b = quarter(root, dx, dz)
+      }
+      // Follow the grade under the opaque middle half of the spray.
+      // On a crest lower the centre, in a hollow leave the root buried.
+      base += min(0, (a + b) * 0.5)
+      rise = b - a
+    }
     const first = i * 4
     for (let t = 0; t <= 1; t++) {
       const across = 2 * t - 1,
@@ -329,8 +385,8 @@ export function* valeGround(group, track, software) {
       const c = light * (1 - across * slope)
       // The texture root is 21% up each spray. Keep the base directly
       // over its branch even as the exposed tip leans into sunlight.
-      points.setXYZ(k, xx + dz * 0.025, base, zz - dx * 0.025)
-      points.setXYZ(k + 1, xx - dz * 0.095, base + height, zz + dx * 0.095)
+      points.setXYZ(k, xx + dz * 0.025, base + across * rise, zz - dx * 0.025)
+      points.setXYZ(k + 1, xx - dz * 0.095, base + height + across * rise, zz + dx * 0.095)
       tex.setXY(k, u + 0.248 * t, v)
       tex.setXY(k + 1, u + 0.248 * t, v + 0.248)
       shades.setXYZ(k, 0.15 * c, 0.21 * c, 0.25 * c)
@@ -379,12 +435,7 @@ export function* valeGround(group, track, software) {
       a = u - col,
       c = v - row
     const k = row * nx + col
-    return (
-      position.getY(k) * max(0, 1 - a - c) +
-      position.getY(k + 1) * min(a, 1 - c) +
-      position.getY(k + nx) * min(c, 1 - a) +
-      position.getY(k + nx + 1) * max(0, a + c - 1)
-    )
+    return surface(k, a, c)
   }
   const soil = yield* terraces(group, track, software, {
     visibility,
