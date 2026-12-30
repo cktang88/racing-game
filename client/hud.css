@@ -911,7 +911,7 @@ body:not([data-motion='reduced']) .race-hud.rh-boosting:not([data-wall]) .rh-lin
 }
 
 /* Preserve the grid timer and slot network status above the racing line. */
-#hud:has(+ #pending:not([hidden])) .rh-notice {
+#hud:has(+ #pending:not([hidden])) :is(.rh-notice, .rh-go) {
   visibility: hidden;
 }
 body[data-view='race'] #pending {

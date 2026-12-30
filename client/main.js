@@ -712,7 +712,7 @@ function advanceSolo() {
     if (now < resumeAt && !(command.gas || command.brake || command.steer || command.drift || command.boost)) {
       const label = 'Resuming in ' + Math.ceil((resumeAt - now) / 1000)
       if (pending.textContent !== label) pending.textContent = label
-      pending.hidden = false
+      if (pending.hidden) pending.hidden = false
       return
     }
     resumeAt = 0

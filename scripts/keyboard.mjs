@@ -173,6 +173,9 @@ try {
   await pausePanel.locator('.action[data-act=close]').click()
   await p.waitForFunction(() => document.querySelector('#pending').textContent === 'Resuming in 2')
   assert.equal(await ticks(), stopped)
+  // A pause just after launch freezes the GO! cue. Don't tell the
+  // driver to accelerate during the countdown to resume.
+  assert.equal(await p.locator('.rh-go').isVisible(), false)
   await kb.down('KeyI')
   await p.waitForFunction(prev => drive.solo.ticks > prev, stopped, { timeout: 1300 })
   assert.equal(await p.locator('#pending').isHidden(), true)
