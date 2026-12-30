@@ -46,7 +46,10 @@ function horizon(scene, track, waves) {
   }
   const { width, height, horizon: base } = INLAND_STRIP
   const sky = new T.Mesh(
-    new T.SphereGeometry(800, 48, 20),
+    // The shaders interpolate a camera ray and normalize it per pixel.
+    // Six flat faces cover every direction, including off-axis replay
+    // views. Both backends pin the sky to the far plane after projection.
+    new T.BoxGeometry(2, 2, 2),
     new T.ShaderMaterial({
       name: 'sky',
       uniforms: {
