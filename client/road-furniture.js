@@ -118,7 +118,9 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
     const { start, end, route, edge, cut, divider } = section
     const lido = track.id === 'lido' && !route
     const length = route ? cut.length : end - start
-    const depth = lido ? -27 : track.id === 'vale' ? -14 : -1.17
+    // The ocean projects onto y=0 in the sky shader, with no water depth
+    // buffer to hide a retaining wall that extends below the shoreline.
+    const depth = lido ? (_, s) => -Math.min(27, track.sample(s).y) : track.id === 'vale' ? -14 : -1.17
     const mesh = (mat, left, right, h1, h2, size = 8, step = 1.72, road = false, panel) =>
       strip(
         mat,

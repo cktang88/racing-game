@@ -26,6 +26,10 @@ for (const track of Object.values(TRACKS)) {
     const { strip, flush } = ribbons(group, track)
     buildDeck(track, strip, false, loader)
     flush()
+    if (track.id === 'lido') {
+      const deck = new T.Box3().setFromObject(group)
+      assert.equal(deck.min.y, 0, 'retaining walls must stop at the projected waterline')
+    }
     const trail = group.children.filter(m => m.material.name === 'Weathered timber')
     assert.equal(trail.length, Number(track.id === 'spire' || track.id === 'lido'))
     if (trail.length) {
