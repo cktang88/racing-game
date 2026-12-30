@@ -209,3 +209,310 @@ export function targe(blue, small) {
   }
   return finish()
 }
+
+export function waist(blue, small) {
+  const g = tailor(0, 2.1)
+  const c = dye(blue)
+  const { rings, ball, bar, finish } = g
+  rings(
+    0,
+    0,
+    [
+      [-0.09, 0.075, 0.089, shadow],
+      [-0.06, 0.151, 0.117, c, 0.55],
+      [0.045, 0.172, 0.155, c],
+      [0.109, 0.145, 0.118, c, 0.54]
+    ],
+    small ? 10 : 18,
+    (a, j, i) => [1 + 0.047 * cos(a * 5 + j), 0.036 * cos(a * 2), i % 2 ? 0.68 : 1]
+  )
+  rings(
+    0,
+    0,
+    [
+      [0.037, 0.184, 0.157, leather, 0.4],
+      [0.05, 0.182, 0.159, bronze],
+      [0.056, 0.18, 0.155, leather],
+      [0.087, 0.168, 0.137, leather],
+      [0.094, 0.168, 0.139, bronze]
+    ],
+    small ? 10 : 18
+  )
+  for (const s of [-1, 1]) {
+    bar([s * 0.038, 0.041, -0.157], [s * 0.038, 0.09, -0.141], 0.006, 0.007, gold, 5)
+    if (!small) {
+      for (let j = 0; j < 8; j++) {
+        const a = 0.43 + j * 0.35
+        ball(s * 0.177 * sin(a), 0.068, -0.152 * cos(a), 0.007, 0.007, 0.007, gold, 4)
+      }
+    }
+  }
+  bar([-0.041, 0.043, -0.157], [0.041, 0.043, -0.157], 0.006, 0.006, gold, 5)
+  bar([-0.041, 0.089, -0.144], [0.041, 0.089, -0.144], 0.006, 0.006, gold, 5)
+  return finish()
+}
+
+// A low-waisted globose cuirass, overlapped by a separate plackart.
+// Raised vertical flutes sweep over its belly to the shoulder lames.
+export function cuirass(blue, small) {
+  const g = tailor(0.28, 1.34)
+  const n = small ? 12 : 28
+  const { rings, ball, bar, finish } = g
+  courses(
+    g,
+    [
+      [0.035, 0.152, 0.115, 0.115, shadow],
+      [0.095, 0.154, 0.128, 0.12, iron, 0.68],
+      [0.17, 0.173, 0.143, 0.135, iron, 0.64],
+      [0.235, 0.191, 0.186, 0.152, iron],
+      [0.324, 0.206, 0.199, 0.162, iron, 1.02],
+      [0.404, 0.209, 0.186, 0.158, iron],
+      [0.457, 0.224, 0.153, 0.14, iron],
+      [0.504, 0.151, 0.124, 0.138, iron, 0.68],
+      [0.521, 0.084, 0.083, 0.094, shadow]
+    ],
+    n,
+    (a, j, i) => {
+      const flare = 0.5 + 0.5 * cos(2 * a)
+      const crease = i % 2 === 1 ? 0.006 : 0.019
+      return [1 + crease * flare, j > 5 ? -0.02 * sin(a) ** 2 : 0, i % 2 === 1 ? 0.88 : 1.09]
+    }
+  )
+  courses(
+    g,
+    [
+      [0.092, 0.16, 0.141, 0.137, bronze],
+      [0.114, 0.153, 0.151, 0.146, iron, 0.7],
+      [0.182, 0.186, 0.171, 0.15, iron],
+      [0.23, 0.195, 0.21, 0.155, iron, 1.01],
+      [0.241, 0.2, 0.211, 0.157, blue ? bronze : iron, 1.25],
+      [0.248, 0.182, 0.188, 0.146, shadow, 0.53]
+    ],
+    n,
+    (a, j) => [1, j >= 3 ? 0.128 * Math.max(0, cos(a)) ** 8 - 0.042 * abs(sin(a)) : 0, 1]
+  )
+  for (const s of [-1, 1]) {
+    ball(s * 0.19, 0.399, 0, 0.097, 0.106, 0.112, dye(blue), small ? 6 : 10)
+    if (small) continue
+    const a = [s * 0.161, 0.454, -0.104]
+    bar(a, [s * 0.103, 0.378, -0.18], 0.014, 0.016, leather, 6)
+    for (const [x, y, z] of [
+      [0.107, 0.388, -0.176],
+      [0.148, 0.439, -0.119],
+      [0.068, 0.309, -0.201]
+    ]) {
+      ball(s * x, y, z, 0.009, 0.009, 0.007, bronze, 5)
+      ball(s * x, y, z - 0.005, 0.005, 0.005, 0.005, gold, 4)
+    }
+  }
+  // Hinged, curved lance rest under the dominant arm.
+  bar([0.143, 0.283, -0.143], [0.185, 0.266, -0.158], 0.024, 0.015, iron, small ? 5 : 8)
+  bar([0.183, 0.267, -0.158], [0.25, 0.271, -0.126], 0.015, 0.015, iron, small ? 5 : 8)
+  bar([0.245, 0.268, -0.126], [0.266, 0.306, -0.124], 0.012, 0.009, bronze, small ? 5 : 8)
+  rings(
+    0,
+    0,
+    [
+      [0.461, 0.13, 0.136, dye(blue), 0.6],
+      [0.5, 0.137, 0.147, dye(blue)],
+      [0.522, 0.097, 0.101, dye(blue), 0.52],
+      [0.539, 0.084, 0.09, shadow]
+    ],
+    small ? 10 : 18,
+    (a, j) => [1 + 0.04 * cos(5 * a + j), 0.01 * sin(3 * a + j), 1]
+  )
+  return finish()
+}
+
+// Arm harness articulated at shoulder and elbow. Each long piece is
+// modelled with -Y as its axis so the rider can raise or drop the lance.
+export function upper(blue, small, side) {
+  const g = tailor(-0.105, 1.76)
+  const { ball, rings, finish } = g
+  const n = small ? 8 : 14
+  rings(
+    0,
+    0,
+    [
+      [-0.315, 0.059, 0.065, shadow],
+      [-0.264, 0.069, 0.065, iron],
+      [-0.171, 0.076, 0.08, iron, 0.77],
+      [-0.057, 0.084, 0.079, dye(blue), 0.42],
+      [0.026, 0.098, 0.103, dye(blue)]
+    ],
+    n
+  )
+  const count = small ? 3 : 5
+  for (let j = 0; j < count; j++) {
+    const t = j / count
+    const w = 0.087 + 0.031 * t
+    const y = -0.168 + 0.166 * t
+    rings(
+      0,
+      0,
+      [
+        [y, w, w + 0.013, j === 0 ? bronze : shadow, 0.68],
+        [y + 0.006, w + 0.004, w + 0.016, iron, 1.25],
+        [y + 0.19 / count, w + 0.002, w + 0.019, iron, 0.65]
+      ],
+      n,
+      a => [1, 0.034 * side * sin(a), 0.93 + 0.09 * cos(2 * a)]
+    )
+    if (!small) ball(side * w, y + 0.05, -0.031, 0.007, 0.007, 0.007, gold, 4)
+  }
+  // A raised stop-rib on the side of the bridle arm.
+  rings(
+    0,
+    0,
+    [
+      [-0.038, 0.117, 0.13, iron],
+      [-0.004, 0.123, 0.131, iron, 1.12],
+      [0.048, 0.118, 0.118, iron],
+      [0.079, 0.083, 0.077, iron],
+      [0.092, 0, 0, iron]
+    ],
+    n,
+    a => [1, 0.021 * side * sin(a), 1]
+  )
+  return finish()
+}
+
+export function sleeve(blue, small, side) {
+  const g = tailor(-0.15, 1.8)
+  const { rings, bar, ball, finish } = g
+  const n = small ? 8 : 12
+  rings(
+    0,
+    0,
+    [
+      [-0.258, 0.045, 0.045, shadow],
+      [-0.243, 0.052, 0.051, bronze],
+      [-0.225, 0.05, 0.049, iron],
+      [-0.115, 0.071, 0.073, iron],
+      [-0.057, 0.079, 0.075, iron, 0.79],
+      [-0.036, 0.078, 0.072, bronze],
+      [0.018, 0.066, 0.063, dye(blue), 0.38]
+    ],
+    n
+  )
+  ball(0, 0, 0.018, 0.086, 0.083, 0.094, iron, n)
+  // A fan-shaped couter protecting the outside of the elbow.
+  for (let i = 0; i < (small ? 1 : 3); i++) {
+    const x = side * (0.049 + 0.011 * i)
+    const y = -0.057 + 0.025 * i
+    bar([x, y, 0.036], [x + side * 0.018, y + 0.009, -0.084], 0.046 - 0.004 * i, 0.017, iron, small ? 6 : 9)
+    if (!small) ball(x + side * 0.034, y, 0.03, 0.008, 0.008, 0.008, gold, 5)
+  }
+  rings(
+    0,
+    0,
+    [
+      [-0.323, 0.033, 0.042, leather],
+      [-0.293, 0.045, 0.041, iron],
+      [-0.26, 0.05, 0.048, iron, 0.88],
+      [-0.218, 0.067, 0.067, iron, 1.19],
+      [-0.21, 0.069, 0.071, bronze],
+      [-0.204, 0.052, 0.052, shadow]
+    ],
+    n
+  )
+  ball(0, -0.323, 0, 0.055, 0.066, 0.054, leather, n)
+  for (let i = 0; i < 4; i++) {
+    const y = -0.293 - 0.019 * i
+    bar([-side * 0.04, y, 0.029], [side * 0.035, y, 0.036], 0.016, 0.013, iron, small ? 4 : 6)
+    if (!small) bar([side * 0.032, y, 0.036], [side * 0.052, y, -0.018], 0.012, 0.012, iron, 6)
+  }
+  bar([-side * 0.042, -0.295, 0.018], [-side * 0.054, -0.331, -0.028], 0.021, 0.014, iron, small ? 5 : 7)
+  return finish()
+}
+
+export function thigh(blue, small, side) {
+  const { rings, ball, finish } = tailor(-0.17, 1.2)
+  const n = small ? 8 : 13
+  rings(
+    0,
+    0,
+    [
+      [-0.431, 0.064, 0.069, shadow],
+      [-0.34, 0.078, 0.084, iron],
+      [-0.212, 0.087, 0.097, iron, 0.76],
+      [-0.111, 0.095, 0.11, dye(blue), 0.82],
+      [-0.022, 0.1, 0.096, dye(blue)],
+      [0.037, 0.067, 0.075, shadow]
+    ],
+    n
+  )
+  // Overlapping leg guards flare over the saddle.
+  for (let j = 0; j < (small ? 2 : 4); j++) {
+    const t = j / (small ? 2 : 4),
+      y = -0.298 + 0.224 * t,
+      w = 0.102 + 0.009 * t
+    rings(
+      0,
+      0,
+      [
+        [y, w, w, shadow],
+        [y + 0.012, w + 0.005, w + 0.007, j === 0 ? bronze : iron, 1.09],
+        [y + (small ? 0.127 : 0.066), w - 0.002, w + 0.004, iron, 0.73]
+      ],
+      n,
+      a => [1, 0.022 * cos(a), 1 - 0.2 * cos(a)]
+    )
+    if (!small) ball(side * w, y + 0.016, -0.029, 0.006, 0.006, 0.006, bronze, 4)
+  }
+  return finish()
+}
+
+export function greave(blue, small, side) {
+  const { rings, ball, bar, finish } = tailor(-0.205, 1.16)
+  const n = small ? 8 : 12
+  rings(
+    0,
+    0,
+    [
+      [-0.417, 0.045, 0.061, leather],
+      [-0.377, 0.053, 0.065, bronze],
+      [-0.328, 0.048, 0.058, iron, 0.83],
+      [-0.239, 0.056, 0.074, iron],
+      [-0.16, 0.072, 0.083, iron, 1.07],
+      [-0.057, 0.064, 0.069, iron, 0.79],
+      [-0.044, 0.067, 0.077, bronze],
+      [0.012, 0.065, 0.076, shadow]
+    ],
+    n
+  )
+  ball(0, 0, -0.021, 0.087, 0.084, 0.096, iron, n)
+  ball(side * 0.061, 0.008, -0.031, 0.044, 0.083, 0.095, iron, small ? 5 : 9)
+  ball(side * 0.102, 0.015, -0.029, 0.009, 0.011, 0.011, gold, 5)
+  // The foot points forward against the tread of the stirrup.
+  ball(0, -0.421, -0.055, 0.059, 0.056, 0.139, leather, n)
+  ball(0, -0.459, -0.06, 0.065, 0.018, 0.155, shadow, n)
+  for (let i = 0; i < (small ? 2 : 5); i++) {
+    const t = i / (small ? 2 : 5)
+    const z = -0.176 + 0.164 * t
+    const y = -0.436 + 0.039 * t
+    const w = 0.048 + 0.014 * t
+    bar([-w, y, z], [w, y, z], 0.031, 0.032, iron, small ? 5 : 8)
+  }
+  bar([0, -0.423, 0.062], [0, -0.431, 0.129], 0.012, 0.006, bronze, 6)
+  ball(0, -0.433, 0.132, 0.007, 0.016, 0.017, gold, 5)
+  return finish()
+}
+
+export function ironTread(small) {
+  const { bar, finish } = tailor(0.08, 1.7)
+  const n = small ? 5 : 8
+  for (const s of [-1, 1]) {
+    bar([s * 0.081, 0, 0], [s * 0.07, 0.104, 0], 0.008, 0.008, iron, n)
+    bar([s * 0.07, 0.104, 0], [0, 0.181, 0], 0.008, 0.011, iron, n)
+    bar([-0.088, 0, 0.02 * s], [0.088, 0, 0.02 * s], 0.011, 0.012, bronze, n)
+  }
+  bar([-0.034, 0.18, 0], [0.034, 0.18, 0], 0.011, 0.011, bronze, n)
+  return finish()
+}
+
+export function stirrupLeather() {
+  const { bar, finish } = tailor(-0.2, 0.79)
+  for (const x of [-0.009, 0.009]) bar([x, 0, 0], [x, -1, 0], 0.012, 0.012, leather, 5)
+  return finish()
+}
