@@ -13,11 +13,37 @@ import { rails } from '../client/vale-tilt.js'
 import { frame } from '../client/lido-batch.js'
 import { readGallery } from '../client/gallery-data.js'
 import { tribune } from '../client/vale-tribune.js'
+import { campSteps } from '../client/vale-camp.js'
 import { cues, joustStrike, joustCue } from '../client/course-cues.js'
 
 const track = TRACKS.vale
 const tilt = tiltFrame(track)
 const world = new T.Matrix4().makeRotationY(tilt.yaw).setPosition(tilt.x, tilt.y, tilt.z)
+
+test('swallowtails stay fixed to their poles and respect a still camera', t => {
+  t.mock.method(T.TextureLoader.prototype, 'load', () => new T.Texture())
+  const group = new T.Group()
+  const batch = villageBatch(group, false)
+  finishBuild(campSteps(batch, frame([0, 0, 0], 0), 0, false))
+  const update = batch.finish(track)
+  const mesh = group.children.find(m => m.name.endsWith('Bellfort · pennons'))
+  const camera = new T.PerspectiveCamera()
+  const pose = mesh.morphTargetInfluences
+  assert.equal(mesh.geometry.morphAttributes.position.length, 2)
+  for (const delta of mesh.geometry.morphAttributes.position) {
+    assert.equal(delta.count, mesh.geometry.attributes.position.count)
+    for (let i = 0; i < delta.count; i++) {
+      if (mesh.geometry.attributes.uv.getX(i) === 0) {
+        assert.equal(Math.hypot(delta.getX(i), delta.getY(i), delta.getZ(i)), 0)
+      }
+    }
+  }
+  const still = [...pose]
+  update(1, DT, camera, 1, false, true)
+  assert.notDeepEqual(pose, still)
+  update(1.7, DT, camera, 1, false, false)
+  assert.deepEqual(pose, still)
+})
 
 test('the court watches the local charge and cheers after contact, without reacting to other events', t => {
   const bytes = readFileSync(new URL('../public/people/gallery.bin', import.meta.url))
