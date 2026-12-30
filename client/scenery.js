@@ -1,5 +1,6 @@
 import { finishBuild } from './build-steps.js'
 import { airShow } from './lido-air.js'
+import { marea } from './lido-marea.js'
 import { funivia } from './lido-funivia.js'
 import { mercato } from './lido-mercato.js'
 import { palace } from './lido-palace.js'
@@ -54,6 +55,8 @@ export function* addScenerySteps(group, track, software) {
   yield* strandSteps(b, track, software)
   yield
   airShow(group, b)
+  yield
+  marea(b)
   yield
   const update = yield* b.finishSteps(track)
   return function animate(time, dt, camera, scale, sunMap, live, me, ages) {
