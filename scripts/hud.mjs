@@ -401,6 +401,24 @@ function displays() {
     Object.assign(me, changes)
     hud.update(race, me, 234)
   }
+  const pose = tick => hud.update(race, me, 234, false, Infinity, null, false, false, tick)
+  const time = race.time
+  Object.assign(me, { v: 40, item: null })
+  pose(200)
+  const pointer = el('pointer').getAttribute('transform')
+  const start = value('time')
+  race.time += 0.1
+  Object.assign(me, { v: 50, s: me.s + 5, item: 'hop' })
+  pose(200)
+  if (value('time') !== start || value('speed') !== '144' || el('pointer').getAttribute('transform') !== pointer)
+    errors.push('repainted gauges while the software worker was busy')
+  if (el('item').hidden || value('itemName') !== ITEMS.hop.name) errors.push('delayed item while drawing')
+  pose(206)
+  if (value('time') === start || value('speed') !== '180' || el('pointer').getAttribute('transform') === pointer)
+    errors.push('missed gauges on the next software frame')
+  race.time = time
+  Object.assign(me, original)
+  hud.reset()
   draw({})
   const originalCount = value('lapCount')
   race.oneLap = true

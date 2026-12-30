@@ -141,7 +141,7 @@ export function createHUD(root, sound, activate) {
   const touch = root.ownerDocument.getElementById('touch')
   const ui = Object.fromEntries(Array.from(root.querySelectorAll('[data-part]'), el => [el.dataset.part, el]))
   let dots, current
-  let mapTime = -1
+  let mapTime = -1, gaugeTick = null
   const hud = root.querySelector('.race-hud')
   const rear = rearHUD(hud)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -205,7 +205,7 @@ export function createHUD(root, sound, activate) {
     }
   }
 
-  function updateMap(race, me) {
+  function updateMap(race, me, refresh) {
     const { sample, length: LENGTH } = current
     const approaching =
       me.route || me.finish
@@ -228,7 +228,7 @@ export function createHUD(root, sound, activate) {
     // The 30 Hz map advances by about half a CSS pixel between samples.
     // Keep turn cues, the dashboard and nearby cars at full refresh rate.
     const frame = Math.floor(race.time * 30)
-    if (mapTime === frame) return
+    if (!refresh || mapTime === frame) return
     mapTime = frame
     const lap = me.finish != null ? 1 : Math.max(0, (me.s % LENGTH) / LENGTH)
     ui.course.setAttribute('stroke-dasharray', lap + ' 1')
@@ -245,7 +245,7 @@ export function createHUD(root, sound, activate) {
     ui.pointer.setAttribute('transform', `translate(${p.x} ${p.z}) rotate(${(p.heading * 180) / Math.PI})`)
   }
 
-  function update(race, me, ticks, controller = false, remaining = Infinity, frame, gas = false, driftRequested = false) {
+  function update(race, me, ticks, controller = false, remaining = Infinity, frame, gas = false, driftRequested = false, pose = null) {
     if (controllerHints !== controller) {
       controllerHints = controller
       hud.classList.toggle('rh-pad', controller)
@@ -255,6 +255,7 @@ export function createHUD(root, sound, activate) {
       current = trackFor(race.track)
       icons ??= instrumentIcons()
       mapTime = -1
+      gaugeTick = null
       hud.style.setProperty('--shortcut', current.id === 'nami' ? '#ff99d1' : '#b0fa66')
       set(ui.total, '/' + race.cars.length)
       ui.map.innerHTML = mapSVG(current, race.cars.length)
@@ -269,7 +270,12 @@ export function createHUD(root, sound, activate) {
     set(ui.lap, Math.min(laps, 1 + Math.floor(Math.max(0, me.s) / current.length)))
     const limit = me.finish == null && remaining <= 30 && ticks > 0
     ui.clock.classList.toggle('rh-limit', limit)
-    set(ui.time, limit ? Math.ceil(remaining) + ' s' : clock(me.finish ?? race.time))
+    // On software WebGL a solo frame may be in flight for several
+    // physics updates. Sample the gauges with that frame and keep all
+    // controls, deadlines, warnings and item cues live between pictures.
+    const refresh = pose == null || pose !== gaugeTick || me.finish != null
+    gaugeTick = pose
+    if (refresh || limit) set(ui.time, limit ? Math.ceil(remaining) + ' s' : clock(me.finish ?? race.time))
     const count = startSignal(ticks)
     if (set(ui.count, count) && count) {
       ui.count.classList.toggle('rh-go', count === 'GO!')
@@ -354,7 +360,7 @@ export function createHUD(root, sound, activate) {
       if (ready) pulse(ui.boostReady, 1.16, 280)
     }
     hud.classList.toggle('rh-low', low)
-    revs.update(me, race.time, ui)
+    if (refresh) revs.update(me, race.time, ui)
     const warning = count ? 0 : brakes.update(current, me, race.time)
     if (ui.brakeCue.hidden === !!warning) ui.brakeCue.hidden = !warning
     if (warning) {
@@ -364,9 +370,11 @@ export function createHUD(root, sound, activate) {
       ui.brakeCue.classList.toggle('rh-left-bend', warning < 0)
     }
     hud.classList.toggle('rh-boosting', me.boosting)
-    set(ui.speed, Math.round(me.v * 3.6))
-    set(ui.energy, Math.floor(me.boost) + '%')
-    ui.bar.style.transform = 'scaleX(' + me.boost / 100 + ')'
+    if (refresh) {
+      set(ui.speed, Math.round(me.v * 3.6))
+      set(ui.energy, Math.floor(me.boost) + '%')
+      ui.bar.style.transform = 'scaleX(' + me.boost / 100 + ')'
+    }
 
     const stored = me.drifting ? driftBurst(me.driftTime) : 0
     const slide = !me.drifting
@@ -473,7 +481,7 @@ export function createHUD(root, sound, activate) {
     const prompt = touchMode.matches && !controller ? 'Turn + hold Drift' : 'Hold ' + driftKey + ' to drift'
     set(ui.status, ticks != null && ticks < 0 ? cue : tip ? prompt : status)
     rear.update(race, me, current, frame)
-    updateMap(race, me)
+    updateMap(race, me, refresh)
   }
 
   function message(text, source, color, weight = 1) {
@@ -541,6 +549,7 @@ export function createHUD(root, sound, activate) {
     touch?.removeAttribute('data-armed')
     touch?.removeAttribute('data-steer-guide')
     mapTime = -1
+    gaugeTick = null
     revs.reset()
     brakes.reset()
     coach.reset()

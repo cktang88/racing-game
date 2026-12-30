@@ -1368,7 +1368,8 @@ function advance(now, dt) {
       remaining,
       solo ? null : lastFrame,
       ticks < 0 && input().gas,
-      driftRequested
+      driftRequested,
+      world.software && solo && !solo.training && ticks >= 0 ? world.renderTick : null
     )
     if (threat.update(race, me, now, !pending.hidden)) audio.play('warning')
   }
