@@ -554,7 +554,7 @@ function* woodland(group, ground, contour, software, shadeRoots) {
 
 // Chamfered corners, a channel under each bearing and a foot flared
 // into the slope. Follow the deck heading around the Raptor shortcut.
-function pier(skin, top, foot, across, size) {
+function pier(skin, top, foot, across, size, ground) {
   const depth = top.y - foot.y
   const section = [
     [0.76, -1, 0.96],
@@ -586,21 +586,17 @@ function pier(skin, top, foot, across, size) {
     [0.65, 1.12, 0.49]
   ]
   skin.strip(
-    profile.map(([drop, width, ao]) =>
+    profile.map(([drop, width, ao], row) =>
       section.map(([x, z, gain], i) => {
         const a = 0.86 * x * width * size
         const b = 1.1 * z * width * size
         const c = gain * ao
-        return [
-          top.x + a * across.x - b * across.z,
-          top.y - drop,
-          top.z + a * across.z + b * across.x,
-          i / 16 + top.z,
-          drop / 5.1,
-          c * 0.74,
-          c * 0.84,
-          c
-        ]
+        const px = top.x + a * across.x - b * across.z
+        const pz = top.z + a * across.z + b * across.x
+        // At the west abutment the cliff falls over five metres across
+        // a footing. Bury the entire rim, including its downhill corners.
+        const d = row ? drop : max(drop, top.y - ground(px, pz) + 1)
+        return [px, top.y - d, pz, i / 16 + top.z, d / 5.1, c * 0.74, c * 0.84, c]
       })
     )
   )
@@ -671,7 +667,7 @@ function* viaduct(group, track, ground, visibility, stone) {
       foot.y = base - 4
       if (foot.y >= point.y) continue
       if (raised) {
-        pier(skin, point, foot, across, tower ? 2.13 : 1)
+        pier(skin, point, foot, across, tower ? 2.13 : 1, ground)
       } else {
         beam(foot, point, 1.7, 2.25, concrete, front)
         beam(point.clone().addScaledVector(up, -1.5), point, 2.3, 2.8, steel, front)

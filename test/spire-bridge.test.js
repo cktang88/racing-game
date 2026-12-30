@@ -43,10 +43,18 @@ test('Spire stays land in steel on both ends and clear the curved approaches', t
       }
     }
   }
+  // Each pier starts with its flared foot, then seven more rings.
+  const piers = group.getObjectByName('Spire · concrete piers')
+  const feet = piers.geometry.attributes.position
+  for (let i = 0; i < feet.count; i += 8 * 17) {
+    for (let j = 0; j < 17; j++) {
+      p.fromBufferAttribute(feet, i + j)
+      assert.ok(p.y < group.userData.spireGround(p.x, p.z), 'entire footing seated in the rock')
+    }
+  }
   // Measure down from the top of the driving envelope so even a steel
   // knee protruding just a few centimetres through the deck is detected.
   const ray = new T.Raycaster(undefined, new T.Vector3(0, -1, 0), 0, 7)
-  const piers = group.getObjectByName('Spire · concrete piers')
   for (const [crossing, span, step] of [
     [124, 36, 3],
     [1247, 36, 3],
