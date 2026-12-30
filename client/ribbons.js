@@ -163,7 +163,8 @@ export function ribbons(scene, track) {
       yield* visibility.registerSteps(mesh, ends, undefined, null, detail)
       // Let the deck reject hidden undersides and retaining walls before
       // shading them. Both faces still draw on underpasses and raised forks.
-      if (material.name === 'Road underside' || material.userData.wallScale) mesh.renderOrder = 3
+      if (material.name === 'Road underside' || material.name === 'Quay retaining wall' || material.userData.wallScale)
+        mesh.renderOrder = 3
       // These transparent strips have lap-sized bounds. Sorting by their
       // centres lets a road join cut through the middle of a loose bank
       // as the camera turns. Lay the paint, the carried dust, then the bank.

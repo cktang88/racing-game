@@ -63,7 +63,7 @@ function* foundation(track, loader, light) {
   }
   const wet = track.id === 'nami',
     desert = courseKit(track.id) === 'caldera'
-  return lit(
+  const wall = lit(
     yield* textureSteps(
       256,
       1024,
@@ -94,6 +94,8 @@ function* foundation(track, loader, light) {
     0.89,
     0.01
   )
+  wall.name = 'Quay retaining wall'
+  return wall
 }
 
 export function buildDeck(track, strip, light, loader) {

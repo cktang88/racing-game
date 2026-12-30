@@ -33,10 +33,12 @@ for (const track of Object.values(TRACKS)) {
     const materials = new Set(group.children.map(o => o.material.name))
     const underside = group.children.find(o => o.material.name === 'Road underside')
     assert.equal(underside.material.side, T.DoubleSide)
+    const quay = group.children.find(o => o.material.name === 'Quay retaining wall')
+    assert.equal(!!quay, city)
     const decks = group.children.filter(o => o.material.wearMap && !o.material.transparent)
     assert.ok(decks.length > 0)
     for (const mesh of group.children) {
-      if (mesh !== underside && !mesh.material.userData.wallScale) continue
+      if (mesh !== underside && mesh !== quay && !mesh.material.userData.wallScale) continue
       assert.ok(decks.every(deck => deck.renderOrder < mesh.renderOrder), 'paving writes depth first')
       assert.ok(mesh.renderOrder < 4, 'visible retaining walls occlude the far terrain')
     }
