@@ -27,6 +27,7 @@ function sloop(b, boat, accent) {
   function board(y, width, shade, colour) {
     return rim.map(([x, z, h]) => [x, y + h * y * 0.58, z * width, 0, 0, shade, colour])
   }
+  boat.waterline = rim.length
   const planks = [
     board(0, 0.83, 0.42, 0x6791a2),
     board(1.03, 0.995, 0.92, white),

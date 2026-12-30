@@ -5,7 +5,8 @@ import { batches } from '../client/lido-batch.js'
 import { sloopSteps } from '../client/lido-sloops.js'
 import { finishBuild } from '../client/build-steps.js'
 import { sailingSteps } from '../client/lido-sailing.js'
-import { swellProfile } from '../client/ocean.js'
+import { harbourWater } from '../client/lido-wake.js'
+import { swellProfile, waveChart } from '../client/ocean.js'
 import { TRACKS } from '../shared/track.js'
 
 const wind = [-0.94, 0.34].map(n => n / Math.hypot(-0.94, 0.34))
@@ -102,4 +103,54 @@ test('both sides of a heeling sloop meet sea level through a turn and replay see
   draw(90, 1 / 60, camera, 1, false, true)
   assert.ok(!mesh.visible)
   assert.equal(before, position.version)
+})
+
+test('a broken reflection starts at the rail and both wake arms follow the earlier stern', () => {
+  const { boats, draw } = renderFleet()
+  const boat = boats[6]
+  const scene = new T.Group()
+  const water = harbourWater(scene, [boat], wind, finishBuild(waveChart()))
+  assert.equal(scene.children.length, 1)
+  const [mesh] = scene.children
+  const { position, color, uv } = mesh.geometry.attributes
+  const camera = new T.PerspectiveCamera(53, 16 / 9, 0.12, 700)
+  camera.position.set(469, 7, 47)
+  camera.lookAt(522, 7, 49)
+  camera.updateMatrixWorld()
+  function render(t) {
+    draw(t, 1 / 60, camera, 1, false, true)
+    water(t, camera, true)
+  }
+  const time = 22.65
+  render(time)
+  assert.ok(mesh.visible && boat.mesh.visible)
+  assert.ok(!mesh.material.depthWrite && mesh.material.forceSinglePass)
+  assert.ok(mesh.geometry.drawRange.count / 3 < 340)
+  const origin = new T.Vector3().fromBufferAttribute(boat.mesh.geometry.attributes.position, 0)
+  origin.applyMatrix4(boat.mesh.matrix)
+  const anchor = new T.Vector3().fromBufferAttribute(position, 0)
+  assert.ok(anchor.distanceTo(origin) < 0.007)
+  const image = new T.Vector3().fromBufferAttribute(position, 1)
+  assert.ok(image.distanceTo(camera.position) < anchor.distanceTo(camera.position))
+  assert.ok(color.getW(0) > 0.9 && color.getW(7) === 0)
+  // Average the ends of the two arms to recover the stern, cancelling
+  // their lateral spread. Old foam stays in place as the boat turns.
+  const tip = position.count - 2
+  const opposite = tip - (position.count - 8 * boat.waterline) / 2
+  const centre = new T.Vector3().fromBufferAttribute(position, tip)
+  centre.lerp(new T.Vector3().fromBufferAttribute(position, opposite), 0.5)
+  assert.equal(color.getW(tip), 0)
+  assert.equal(color.getW(opposite), 0)
+  const original = [position, color, uv].map(a => a.array.slice())
+  render(time - 8.4)
+  assert.ok(Math.abs(centre.x - boat.x + 9 * boat.scale * Math.cos(boat.heading)) < 0.0001)
+  assert.ok(Math.abs(centre.z - boat.z + 9 * boat.scale * Math.sin(boat.heading)) < 0.0001)
+  render(time)
+  for (const [i, attr] of [position, color, uv].entries()) assert.deepEqual(attr.array, original[i])
+  const active = mesh.geometry.drawRange.count
+  water(time, camera, false)
+  assert.ok(mesh.visible && mesh.geometry.drawRange.count < active)
+  camera.position.set(0, 4, 0)
+  water(time, camera, true)
+  assert.ok(!mesh.visible)
 })

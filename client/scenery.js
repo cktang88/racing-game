@@ -42,7 +42,7 @@ export function* addScenerySteps(group, track, software) {
   yield
   funivia(b, stone, nursery(b, track, 8793))
   yield
-  yield* regatta(b, track, group)
+  const water = yield* regatta(b, track, group)
   yield
   yield* riviera(b, track, land, stone, nursery(b, track, 46791))
   yield
@@ -55,5 +55,9 @@ export function* addScenerySteps(group, track, software) {
   yield
   airShow(group, b)
   yield
-  return yield* b.finishSteps(track)
+  const update = yield* b.finishSteps(track)
+  return function animate(time, dt, camera, scale, sunMap, live, me, ages) {
+    update(time, dt, camera, scale, sunMap, live, me, ages)
+    water?.(time, camera, live)
+  }
 }

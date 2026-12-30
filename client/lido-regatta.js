@@ -1,3 +1,4 @@
+import { harbourWater } from './lido-wake.js'
 import { sloopSteps } from './lido-sloops.js'
 import { at, frame, mix, tau, MID } from './lido-batch.js'
 
@@ -78,15 +79,6 @@ function yacht(b, p, yaw, scale, base, accent, decks) {
       ],
       base,
       pearl
-    )
-    // Waterline with a fading, broken reflection beneath the hull.
-    b.sheet(
-      profile.map(([x, r, h, k]) => [
-        [...q(x - k, 0.039, r * 0.88 * sign), x * 0.054, 0, 0.4],
-        [...q(x - k, 0.045, (r + 4.6) * sign), x * 0.054, 1, 0.99]
-      ]),
-      0x72c0c8,
-      'surf'
     )
     const line = (a, c, y, h, d, color, detail = 0, mat = 'trim') => {
       const rows = [section(a), ...profile.filter(r => r[0] > a && r[0] < c), section(c)]
@@ -442,21 +434,27 @@ function yacht(b, p, yaw, scale, base, accent, decks) {
     ]
   })
   b.sheet(flag, accent)
+  const edge = side => profile.map(([x, r, , rake]) => q(x - rake, 0, side * r * 0.9))
+  const rail = edge(1).concat(edge(-1).reverse())
+  rail.push(rail[0])
+  return { x: p[0], z: p[2], scale, rail, heading: yaw }
 }
 
 export function* regatta(b, track, group) {
-  const wind = group.children.find(m => m.material?.name === 'sky')?.material.uniforms.wind.value
-  yield* sloopSteps(b, wind?.toArray() ?? [-0.94, 0.34])
+  const sky = group.children.find(m => m.material?.name === 'sky')?.material.uniforms
+  const wind = sky?.wind.value.toArray() ?? [-0.94, 0.34]
+  const boats = yield* sloopSteps(b, wind)
   yield
-  yacht(b, [-333, 0, -52], -0.445, 1.12, hull, 0xec5422, 4)
+  boats.push(yacht(b, [-333, 0, -52], -0.445, 1.12, hull, 0xec5422, 4))
   yield
-  yacht(b, [-230, 0, -58], PI + 0.7, 0.868, 0x173859, 0xe25f23, 1)
+  boats.push(yacht(b, [-230, 0, -58], PI + 0.7, 0.868, 0x173859, 0xe25f23, 1))
   yield
-  yacht(b, [-183, 0, 13], -1.56, 0.84, 0xd3e7eb, 0x1a8896, 3)
+  boats.push(yacht(b, [-183, 0, 13], -1.56, 0.84, 0xd3e7eb, 0x1a8896, 3))
   for (const s of [2183, 2194, 2205]) {
     const p = at(track, s, -9.6)
     b.beam(p, at(track, s, -9.6, 1.33), 0.219, 0.112, slate, 9)
     b.beam(at(track, s, -9.6, 1.29), at(track, s, -9.6, 1.39), 0.172, 0.197, white, 9)
     b.beam(at(track, s, -9.6, 1.37), at(track, s, -9.6, 1.48), 0.171, 0.093, brass, 9)
   }
+  if (sky?.waves.value) return harbourWater(group, boats, wind, sky.waves.value)
 }
