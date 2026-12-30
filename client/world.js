@@ -148,7 +148,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   scene.add(game)
   const { size, instruments } = display
   const { handheld } = size
-  const particles = tireEffects(scene, software || handheld)
+  const particles = tireEffects(scene, software || handheld, software)
   const projectSun = carSun(scene, sun, skyLight)
   let parked
 

@@ -203,6 +203,29 @@ test('the same slide heats from ice through violet to a denser spectral fan at e
   assert.deepEqual(counts[1], counts[2])
 })
 
+test('software drift flashes upload exactly the visible corners and disappear on reset', t => {
+  mockCanvas(t)
+  const { car, model, camera } = rig()
+  const scene = new T.Scene()
+  const fx = tireEffects(scene, true, true)
+  const glow = scene.children.find(m => !m.name && m.material.blending === T.AdditiveBlending)
+  Object.assign(car, { track: 'nami', chassis: 'street', driftTime: 1.6, drifting: true })
+  for (let i = 0; i < 4; i++) {
+    model.position.z -= car.v / 30
+    fx.tick(car, model, 1 / 30)
+    fx.render(1 / 30, camera)
+  }
+  assert.ok(glow.visible && glow.count > 1)
+  assert.equal(glow.geometry.drawRange.count, 6 * glow.count)
+  for (const a of ['position', 'color']) {
+    const attribute = glow.geometry.attributes[a]
+    assert.equal(attribute.updateRanges[0].count, 12 * glow.count)
+    assert.ok(attribute.array.subarray(0, 12 * glow.count).every(Number.isFinite))
+  }
+  fx.reset()
+  assert.ok(!glow.visible && !glow.count)
+})
+
 test('a full drift carries hot flecks, long streaks and two distinct wheel lights at any refresh', t => {
   mockCanvas(t)
   let seed

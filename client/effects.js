@@ -4,13 +4,13 @@ import { texture } from './textures.js'
 import { impactParticles } from './impact-particles.js'
 import { flightShadows } from './flight-shadow.js'
 import { looseSurface, tyrePlumes } from './tyre-plume.js'
-import { uploadPrefix } from './wet-buffer.js'
+import { spriteBatch } from './sprite-batch.js'
 import { gravel } from './gravel.js'
 import { rearRubber, skidMarks } from './impact-skids.js'
 import { tyreRuts } from './tyre-ruts.js'
 
 // Fixed pools handle all eight cars, with no per-particle draws.
-export function tireEffects(scene, compact = false) {
+export function tireEffects(scene, compact = false, software = false) {
   const stamp = texture(64, 64, c => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 31)
     g.addColorStop(0, 'white')
@@ -38,8 +38,7 @@ export function tireEffects(scene, compact = false) {
       c.fillRect(x - r, y - r, r * 2, r * 2)
     }
   })
-  const object = new T.Object3D(),
-    tint = new T.Color()
+  const object = new T.Object3D()
   const plane = new T.PlaneGeometry()
   function emitter(sparks, size) {
     const material = new T.MeshBasicMaterial({
@@ -49,12 +48,8 @@ export function tireEffects(scene, compact = false) {
       opacity: sparks ? 1 : 0.41,
       blending: sparks ? T.AdditiveBlending : T.NormalBlending
     })
-    const mesh = new T.InstancedMesh(plane, material, size)
-    mesh.count = 0
+    const { mesh, add, upload } = spriteBatch(plane, material, size, software)
     mesh.frustumCulled = false
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    mesh.setColorAt(0, tint)
-    const upload = uploadPrefix(mesh.instanceMatrix, mesh.instanceColor)
     scene.add(mesh)
     const pool = Array.from({ length: size }, () => ({
       age: 0,
@@ -103,8 +98,7 @@ export function tireEffects(scene, compact = false) {
         const r = f.radius * (sparks ? ratio : Math.sin(ratio * Math.PI))
         object.scale.set(r, r * (sparks ? 1.6 : 1), 1)
         object.updateMatrix()
-        mesh.setMatrixAt(mesh.count, object.matrix)
-        mesh.setColorAt(mesh.count++, f.color)
+        add(object.matrix, f.color)
       }
       mesh.visible = mesh.count > 0
       if (mesh.visible) upload(mesh.count)
