@@ -416,8 +416,10 @@ export function batches(group, materials, sun, metric = false) {
       for (const pose of moving) pose(time, camera, live, ages)
       materials.shade.opacity = sunMap ? 0.24 : 0.61
       if (!camera) return
-      materials.surf.map.offset.x = 0.048 * time
-      materials.surf.opacity = 0.75 + 0.11 * sin(time * 2.48)
+      if (materials.surf) {
+        materials.surf.map.offset.x = 0.048 * time
+        materials.surf.opacity = 0.75 + 0.11 * sin(time * 2.48)
+      }
       // A marine layer cools offshore rock gradually. Use each headland's
       // centre to drive its diffuse tint and in-scatter as the view moves.
       for (const m of sea) {

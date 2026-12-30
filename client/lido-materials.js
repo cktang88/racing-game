@@ -2,7 +2,7 @@ import * as T from 'three'
 import { leafEdges } from './leaf-edges.js'
 import { courseTextures } from './textures.js'
 
-export function seasideMaterials(group, software, bark = 'bark') {
+export function seasideMaterials(group, software, { bark = 'bark', coast = true } = {}) {
   const loader = courseTextures(group)
   function map(file, colour = true, repeat = true) {
     const m = loader.load(file.startsWith('/') ? file : '/lido/' + file + '.webp')
@@ -33,12 +33,16 @@ export function seasideMaterials(group, software, bark = 'bark') {
   }
   const sandstone = map('ashlar')
   const block = software ? null : map('ashlar-arm', false)
-  const crag = rock('04'),
-    fault = rock('01')
-  const islet = fault.clone()
-  islet.fog = false
+  // Rome uses the stonework and groves, with its own river and houses.
+  // Leave the cliffs, foam and fishing village out of its loading queue.
+  const crag = coast && rock('04'),
+    fault = coast && rock('01')
+  const islet = coast && fault.clone()
   const marineLight = 0x6b869a
-  islet.emissive.setHex(marineLight)
+  if (islet) {
+    islet.fog = false
+    islet.emissive.setHex(marineLight)
+  }
   const foliage = map('groves', true, false)
   const canopy = map('canopy', false, false)
   const shadow = (opacity, color) =>
@@ -58,7 +62,7 @@ export function seasideMaterials(group, software, bark = 'bark') {
     crag,
     fault,
     islet,
-    surf: new T.MeshBasicMaterial({
+    surf: coast && new T.MeshBasicMaterial({
       ...shared,
       map: map('surf'),
       transparent: true,
@@ -99,9 +103,9 @@ export function seasideMaterials(group, software, bark = 'bark') {
     trim: new T.MeshLambertMaterial({ ...shared }),
     bark: new T.MeshLambertMaterial({ ...shared, map: map(bark) }),
     roof: new T.MeshLambertMaterial({ ...shared, map: map('roof') }),
-    walls: new T.MeshLambertMaterial({ ...shared, map: map('villaggio', true, false), alphaTest: 0.39 }),
+    walls: coast && new T.MeshLambertMaterial({ ...shared, map: map('villaggio', true, false), alphaTest: 0.39 }),
     leaf: leafEdges(new T.MeshBasicMaterial({ ...shared, map: foliage, alphaTest: 0.5 })),
-    isletLeaf: new T.MeshLambertMaterial({
+    isletLeaf: coast && new T.MeshLambertMaterial({
       ...shared,
       map: foliage,
       alphaTest: 0.36,

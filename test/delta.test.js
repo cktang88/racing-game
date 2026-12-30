@@ -2,9 +2,34 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS, CUT_WIDTH } from '../shared/track.js'
-import { addDelta } from '../client/delta.js'
+import { addDelta, addDeltaSteps } from '../client/delta.js'
+import { seasideMaterials } from '../client/lido-materials.js'
 
 const track = TRACKS.delta
+
+test('only the coastal course requests cliffs, surf and the fishing village', t => {
+  const files = new Set()
+  t.mock.method(T.TextureLoader.prototype, 'load', url => {
+    files.add(url)
+    return new T.Texture()
+  })
+  const coastal = ['surf', 'villaggio']
+  for (const bed of ['01', '04']) {
+    for (const layer of ['stone', 'arm', 'depth', 'relief']) coastal.push(layer + bed)
+  }
+  for (const software of [true, false]) {
+    files.clear()
+    const rome = addDeltaSteps(new T.Group(), track, software)
+    rome.next()
+    rome.return()
+    assert.ok(files.has('/spire/redwood.webp') && files.has('/lido/ashlar.webp'))
+    for (const key of coastal) assert.ok(!files.has('/lido/' + key + '.webp'), key)
+    files.clear()
+    const lido = seasideMaterials(new T.Group(), software)
+    assert.ok(lido.surf.map && lido.islet.displacementMap && lido.walls.map)
+    for (const key of coastal) assert.ok(files.has('/lido/' + key + '.webp'), key)
+  }
+})
 
 test('Via Imperia crosses fifty metres above the Circus floor', () => {
   const lower = track.sample(160)

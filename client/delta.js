@@ -1334,7 +1334,7 @@ export function addDelta(group, track, software) {
 }
 
 export function* addDeltaSteps(group, track, software) {
-  const materials = seasideMaterials(group, software, '/spire/redwood.webp')
+  const materials = seasideMaterials(group, software, { bark: '/spire/redwood.webp', coast: false })
   // Geometry-only bakes run without a DOM or a network loader.
   const browser = inWorker || typeof document !== 'undefined'
   materials.roman = browser ? romanFabric() : materials.canvas
