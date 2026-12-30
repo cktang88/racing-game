@@ -453,6 +453,7 @@ export function batches(group, materials, sun, metric = false) {
         }
         m.layers.set(seen ? 0 : 1)
       }
+      return camera.isPerspectiveCamera ? frustum : null
     }
   }
   return { ...b, rig, finish, finishSteps, materials }

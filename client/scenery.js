@@ -3,6 +3,7 @@ import { airShow } from './lido-air.js'
 import { marea } from './lido-marea.js'
 import { funivia } from './lido-funivia.js'
 import { mercato } from './lido-mercato.js'
+import { promenadePeople } from './lido-people.js'
 import { palace } from './lido-palace.js'
 import { riviera } from './lido-riviera.js'
 import { regatta } from './lido-regatta.js'
@@ -40,6 +41,7 @@ export function* addScenerySteps(group, track, software) {
   yield* marinaSteps(b, track, stone, trees)
   yield
   mercato(b, track, trees)
+  const visitors = promenadePeople(group, b, track, software)
   yield
   funivia(b, stone, nursery(b, track, 8793))
   yield
@@ -60,7 +62,8 @@ export function* addScenerySteps(group, track, software) {
   yield
   const update = yield* b.finishSteps(track)
   return function animate(time, dt, camera, scale, sunMap, live, me, ages) {
-    update(time, dt, camera, scale, sunMap, live, me, ages)
+    const view = update(time, dt, camera, scale, sunMap, live, me, ages)
+    visitors(time, camera, view, scale, live ? me : null)
     water?.(time, camera, live)
   }
 }
