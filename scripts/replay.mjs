@@ -191,6 +191,14 @@ try {
   assert.ok(Math.abs((await now()) - summary.duration) < 1e-5)
   await page.keyboard.press('Space')
   assert.ok((await now()) < 6, 'End must restart in a single press')
+  // Seek and toggle in one task so no animation frame can pause playback.
+  await page.locator('.film-track input').evaluate(bar => {
+    bar.value = bar.max
+    bar.dispatchEvent(new Event('input', { bubbles: true }))
+    document.querySelector('[data-film=toggle]').click()
+  })
+  assert.ok((await now()) < 6, 'immediate replay before the last frame')
+  assert.match(await button('toggle').getAttribute('title'), /Pause/)
   await page.keyboard.press('Space')
   await setTime(summary.moment - 0.3)
   const instant = await now()

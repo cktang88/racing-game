@@ -231,8 +231,8 @@ export function openReplay(dialog, film, me, world, audio, onClose, showCourse =
     instruments()
   }
   function play(value) {
-    if (moving === value) return
     if (value && time >= film.end) seek(film.start)
+    if (moving === value) return
     moving = value
     if (!moving) audio.stop()
     const toggle = buttons.toggle
@@ -272,7 +272,9 @@ export function openReplay(dialog, film, me, world, audio, onClose, showCourse =
         break
       }
       case 'toggle':
-        play(!moving)
+        // End and Space can both arrive before the renderer gets to
+        // pause the final frame. Restart on that first press as well.
+        play(!moving || time >= film.end)
         break
       case 'rate':
         rate = (rate + 1) % rates.length
