@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { headMesh, faceUV } from './faces.js'
 import { poseBody, stride, matrixSize, handUV } from './gallery-data.js'
-import { audience } from './spectator-poses.js'
+import { audience, spectatorSlot } from './spectator-poses.js'
 import { mantle, lined, headwear } from './gallery-drapery.js'
 import { uv } from './trackside-print.js'
 import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN } from './daylight.js'
@@ -363,18 +363,7 @@ export function* crowdSteps(stand, id, material, cast) {
   for (let row = 0; row < 2; row++) {
     const seats = audience(rand, side, row === 0, !!cloth[id])
     for (const seat of seats) {
-      let best = Infinity
-      for (let slot = 0; slot < 8; slot++) {
-        // Keep lookalikes apart in depth as well as along the rail.
-        let cost = rand()
-        if (slot === 4 && (id === 'lido' || id === 'delta')) cost += 8
-        for (const other of played)
-          if (other.slot === slot) cost += 1 + Math.max(0, 3 - Math.abs(seat.x - other.x)) * 4
-        if (cost < best) {
-          seat.slot = slot
-          best = cost
-        }
-      }
+      seat.slot = spectatorSlot(rand, id, seat, played)
       played.push(seat)
       const first = mesh.count
       spectator(mesh, rand, seat, base + row * 0.61, row === 0, id, team, cast)

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { readGallery } from '../client/gallery-data.js'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
-import { audience } from '../client/spectator-poses.js'
+import { audience, spectatorSlot } from '../client/spectator-poses.js'
 import { addFans } from '../client/trackside.js'
 import { printSteps } from '../client/trackside-print.js'
 
@@ -161,4 +161,34 @@ test('small groups leave room for the stairs, paired conversations and viewing t
         assert.ok(row.every(p => ['talk', 'listen'].includes(p.pose) || p.gaze * side > 0))
         if (period) assert.ok(row.every(p => p.pose !== 'phone'))
       }
+})
+
+test('a familiar face gets a different gesture without rerolling the rest of the stand', () => {
+  let seed = 72865, calls = 0, repeats = 0, stands = 0
+  const rand = () => {
+    calls++
+    return (seed = (seed * 16807) % 2147483647) / 2147483647
+  }
+  for (const id of ['nami', 'lido', 'delta', 'vale', 'spire', 'caldera'])
+    for (let i = 0; i < 64; i++) {
+      const played = []
+      const period = id === 'delta' || id === 'vale'
+      const side = i % 2 ? -1 : 1
+      stands++
+      for (const front of [true, false]) {
+        for (const seat of audience(rand, side, front, period)) {
+          const before = calls
+          seat.slot = spectatorSlot(rand, id, seat, played)
+          assert.equal(calls - before, 8)
+          for (const other of played) {
+            if (other.slot !== seat.slot) continue
+            assert.ok(Math.abs(other.x - seat.x) >= 1.25)
+            if (other.pose === seat.pose) repeats++
+          }
+          played.push(seat)
+        }
+      }
+    }
+  // In a busy row more people can watch quietly than there are faces.
+  assert.ok(repeats < stands / 4)
 })
