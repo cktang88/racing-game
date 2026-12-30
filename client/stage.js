@@ -5,14 +5,14 @@ import { addValeSteps } from './vale.js'
 import { addLandmarkSteps } from './spire-landmarks.js'
 import { addSpireSteps } from './spire.js'
 import { addDeltaSteps } from './delta.js'
-import { courseKit } from './course-kit.js'
+import { courseKit, courseProbe } from './course-kit.js'
 import { finishBuild, visitSteps } from './build-steps.js'
 import * as T from 'three'
 import { addFanSteps } from './trackside.js'
 import { filterShadow } from './tent-shadow.js'
 import { shareSurfaceScan } from './wear.js'
 import { LIDO_SUN, SPIRE_SUN, CALDERA_SUN } from './daylight.js'
-import { readProbe } from './probe.js'
+import { streamProbe } from './probe.js'
 import { courseStream } from './course-stream.js'
 import { courseFilter } from './course-filter.js'
 import { buildCourseSteps } from './coast.js'
@@ -118,25 +118,24 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
     group.name = track.name
     group.courseStream = courseStream(group, track.id)
     delayUntil = 0
-    if (software && track.id !== 'spire') {
+    if (software && courseProbe(track.id)) {
       const owner = group
       waiting = true
       scene.environment = null
-      readProbe(track.id === 'spire' ? 'lido' : courseKit(track.id))
-        .then(probe => {
-          if (group !== owner) {
-            probe.dispose()
-            return
-          }
+      streamProbe(track.id, owner.courseStream, probe => {
+        if (group !== owner) return
+        if (owner.probe) {
+          if (!probe) return // Keep a usable starter after a failed download.
+          owner.probe.image = probe.image
+          owner.probe.needsUpdate = true
+        } else {
           owner.probe = probe
-          setEnvironment(scene, group, probe)
+          setEnvironment(scene, owner)
           waiting = false
-        })
-        .catch(() => {
-          if (group !== owner) return
-          setEnvironment(scene, group, group.environment)
-          waiting = false
-        })
+        }
+        // Also redraw a parked car if the fallback arrived after the deadline.
+        owner.courseStream.refresh()
+      })
     }
     progress?.start('road')
     time = yield* buildCourseSteps(group, software, track)
@@ -265,6 +264,9 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
       if (!delayUntil) delayUntil = performance.now() + 3200
       return (group.courseStream.pending || waiting) && performance.now() < delayUntil
     },
+    get lightingPending() {
+      return waiting && (!delayUntil || performance.now() < delayUntil)
+    },
     get fraction() {
       return group?.courseStream?.fraction ?? 0
     },
@@ -272,7 +274,6 @@ export function createStage(scene, skyLight, sun, software, encounters = driverS
       if (!group?.environment) return 0
       return (
         (group.environment.version << 1) +
-        (group.probe ? 1 : 0) +
         (group.horizon?.image ? 4 : 0) +
         (group.userData.sceneryRevision || 0) * 8
       )

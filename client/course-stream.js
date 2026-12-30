@@ -24,16 +24,20 @@ export function courseStream(group, id, read = starter, unpack = decode) {
   // Builders can register textures over several frames. A cached starter
   // may already be available when a later district requests its maps.
   const starterMaps = read(id).catch(() => null)
-  async function paint(texture, url) {
+  async function preview(url, needed) {
     const maps = await starterMaps
-    if (closed || !maps?.[url] || !waiting.has(texture)) return
-    const image = await unpack(maps[url])
-    if (closed || !waiting.delete(texture)) return
+    if (!closed && maps?.[url] && needed()) return unpack(maps[url])
+  }
+  async function paint(texture, url) {
+    const image = await preview(url, () => waiting.has(texture))
+    if (!image || closed || !waiting.delete(texture)) return
     texture.image = image
     texture.needsUpdate = true
     if (!waiting.size || (deadline && performance.now() >= deadline)) refresh()
   }
   const stream = {
+    preview,
+    refresh,
     // The road, banks and buildings can all request the same scan. Share
     // only its final pixels. UVs, samplers and miniature lifetimes belong
     // to individual textures, even when WebGL can reuse the upload.

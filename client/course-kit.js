@@ -3,3 +3,8 @@
 export function courseKit(id) {
   return id === 'spire' ? 'caldera' : id === 'delta' || id === 'vale' ? 'lido' : id
 }
+
+// Spire lights the road from its own sunset panorama on every renderer.
+export function courseProbe(id) {
+  return id === 'spire' ? null : '/light/' + courseKit(id) + '.webp'
+}

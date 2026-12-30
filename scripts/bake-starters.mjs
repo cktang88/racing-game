@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { TRACKS } from '../shared/track.js'
-import { courseKit } from '../client/course-kit.js'
+import { courseKit, courseProbe } from '../client/course-kit.js'
 import { previewServer } from './render-server.mjs'
 
 const server = previewServer()
@@ -35,8 +35,10 @@ try {
       return [...new Set(group.courseStream.pendingUrls)].sort()
     }, id)
     assert.ok(paths.length > 10, 'Missing scenery for ' + id)
+    const lighting = courseProbe(id)
+    if (lighting) paths.push(lighting)
     const maps = await page.evaluate(
-      async ({ paths, id }) => {
+      async ({ paths, id, lighting }) => {
         const maps = {}
         const tile = document.createElement('canvas')
         const ctx = tile.getContext('2d')
@@ -44,6 +46,23 @@ try {
           const image = new Image()
           image.src = url
           await image.decode()
+          if (url === lighting) {
+            // Keep the six roughness levels. Cap just the broadest
+            // three strips, retaining the diffuse faces at full size.
+            tile.width = 48 * 6
+            tile.height = 48 * 3 + 32 + 16 + 8
+            ctx.imageSmoothingQuality = 'high'
+            let top = 0,
+              y = 0
+            for (let size = 256; size >= 8; size >>= 1) {
+              const w = Math.min(size, 48)
+              ctx.drawImage(image, 0, y, size * 6, size, 0, top, w * 6, w)
+              top += w
+              y += size
+            }
+            maps[url] = tile.toDataURL('image/webp', 0.83).split(',')[1]
+            continue
+          }
           const sky = /sky|sunset|^\/(caldera|nami)\.webp/.test(url)
           const small = /basalt-|arena-|beach-|delta-paint|heritage-rail|road\/timber|rome\//.test(url) ||
             (id === 'lido' && /-orm\.webp$/.test(url))
@@ -75,7 +94,7 @@ try {
         }
         return maps
       },
-      { paths, id: courseKit(id) }
+      { paths, id: courseKit(id), lighting }
     )
     const text = JSON.stringify(maps) + '\n'
     console.log(id, paths.length, text.length)

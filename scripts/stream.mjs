@@ -2,11 +2,13 @@
 // break a building request. No test-only hooks are needed in the renderer.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { courseProbe } from '../client/course-kit.js'
 import { TRACKS } from '../shared/track.js'
 import { chromium } from 'playwright-core'
 import { previewServer } from './render-server.mjs'
 
 const server = previewServer()
+const software = process.argv.includes('--software')
 let browser
 try {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -19,17 +21,20 @@ try {
     let release
     const gate = new Promise(done => (release = done))
     const filename = '/lido/villaggio.webp'
+    const atlas = courseProbe(id)
+    const lostProbe = software && id === 'vale'
     await page.route(
       url => /\.(webp|jpg|png)$/.test(url.pathname),
       async route => {
         await gate
-        if (route.request().url().endsWith(filename)) await route.abort()
+        const url = route.request().url()
+        if (url.endsWith(filename) || (lostProbe && url.endsWith(atlas))) await route.abort()
         else await route.continue()
       }
     )
     try {
       await page.goto('http://127.0.0.1:' + server.address().port)
-      const preview = await page.evaluate(async id => {
+      const preview = await page.evaluate(async ({ id, software }) => {
         const T = await import('three')
         const { createStage } = await import('/client/stage.js')
         const { trackFor } = await import('/shared/track.js')
@@ -41,7 +46,7 @@ try {
           return map
         }
         const scene = new T.Scene()
-        const stage = createStage(scene, new T.HemisphereLight(), new T.DirectionalLight(), false)
+        const stage = createStage(scene, new T.HemisphereLight(), new T.DirectionalLight(), software)
         stage.graphics('speed')
         window.finished = false
         T.DefaultLoadingManager.onLoad = () => (window.finished = true)
@@ -62,7 +67,10 @@ try {
         group.horizon?.addEventListener('dispose', () => discarded++)
         window.maximum = () => stage.graphics('ultra')
         const visible = maps.filter(([map]) => used.has(map))
+        let probe
         window.summary = () => ({
+          probe: group.probe?.version ?? 0,
+          bound: !!probe && group.probe === probe && scene.environment === probe,
           count: visible.length,
           required,
           missing: [...group.courseStream.pendingUrls],
@@ -74,16 +82,32 @@ try {
           revision: stage.revision
         })
         while (stage.pending) await new Promise(r => setTimeout(r, 10))
+        probe = group.probe
         return window.summary()
-      }, id)
-      assert.deepEqual(preview.required, Object.keys(bundle).sort(), id + ' starter must match the course')
+      }, { id, software })
+      const urls = Object.keys(bundle)
+      if (atlas) {
+        assert.ok(bundle[atlas])
+        urls.splice(urls.indexOf(atlas), 1)
+      }
+      if (software && atlas) {
+        assert.equal(preview.probe, 1)
+        assert.ok(preview.bound, id + ' must light the scene before the lossless atlas arrives')
+      } else assert.equal(preview.probe, 0)
+      if (software) assert.ok(preview.required.every(url => urls.includes(url)))
+      else assert.deepEqual(preview.required, urls.sort(), id + ' starter must match the course')
       assert.deepEqual(preview.missing, [], id + ' should start before the fallback deadline')
       assert.ok(preview.count > 3)
       assert.deepEqual(preview.empty, [])
       assert.equal(preview.previews.length, preview.count)
       release()
       await page.waitForFunction(() => window.finished, null, { timeout: 10000 })
+      if (software && atlas && !lostProbe) await page.waitForFunction(() => window.summary().probe === 2)
       const full = await page.evaluate(() => window.summary())
+      if (software && atlas) {
+        assert.ok(full.bound, id + ' must keep the same lighting texture')
+        assert.equal(full.probe, lostProbe ? 1 : 2)
+      }
       assert.deepEqual(full.empty, [])
       assert.deepEqual([...new Set(full.previews)], id === 'lido' ? [filename] : [])
       assert.ok(full.revision > preview.revision)

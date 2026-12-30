@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { test } from 'node:test'
 import { Group, Texture } from 'three'
+import { courseProbe } from '../client/course-kit.js'
 import { courseStream } from '../client/course-stream.js'
 
 const flush = () => new Promise(resolve => setImmediate(resolve))
@@ -20,6 +21,14 @@ for (const [id, sky] of Object.entries(horizons)) {
     assert.ok(bytes.length < 300000)
     assert.ok(index['/road/' + id + '-wear.webp'])
     assert.ok(index[sky])
+    const probe = courseProbe(id)
+    if (probe) {
+      const bytes = Buffer.from(index[probe], 'base64')
+      assert.ok(bytes.length < 8000, id + ' compact lighting')
+      assert.equal(bytes.toString('ascii', 12, 16), 'VP8X')
+      assert.equal(bytes.readUIntLE(24, 3) + 1, 6 * 48)
+      assert.equal(bytes.readUIntLE(27, 3) + 1, 200)
+    } else assert.ok(!Object.keys(index).some(url => /^\/light\/\w+\.webp$/.test(url)))
     for (const other of Object.keys(horizons)) {
       if (id !== other) assert.ok(!index['/road/' + other + '-wear.webp'])
     }

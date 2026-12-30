@@ -722,6 +722,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       if (building) return [workload.label, workload.value]
       if (mode === 'race' && assembling) return ['Preparing cars', 55 + Math.min(8, cars.length)]
       if (stage.fraction < 1) return ['Loading textures', 63 + Math.floor(7 * stage.fraction)]
+      if (stage.lightingPending) return ['Loading reflections', 70]
       if (mode === 'race' ? details : selection) return ['Fitting bodywork', 70]
       if (mode === 'race' ? uploads : menuUploads) return ['Uploading textures', 74]
       if (compiling) return ['Compiling shaders', 80]
