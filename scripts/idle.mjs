@@ -26,10 +26,9 @@ try {
     const renderer = {
       domElement: canvas,
       shadowMap: {},
-      setPixelRatio: noop,
-      setSize(w, h) {
-        canvas.width = w
-        canvas.height = h
+      setDrawingBufferSize(w, h, ratio) {
+        canvas.width = Math.floor(w * ratio)
+        canvas.height = Math.floor(h * ratio)
       },
       setRenderTarget: noop,
       getRenderTarget: () => null,
