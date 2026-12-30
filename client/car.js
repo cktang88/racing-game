@@ -656,12 +656,15 @@ function platform(chassis, detailed, style) {
   const trike = chassis === 'trike'
   const lifted = chassis === 'lift'
   const hardware = trike ? new Panels() : frame
-  for (const axle of layout)
-    mounts.push(
-      lifted
+  // The steering pair moves together. Keep its vertices contiguous
+  // without changing the wheel order used by the suspension.
+  for (const front of [true, false])
+    for (const [i, axle] of layout.entries()) {
+      if ((axle.z < 0) !== front) continue
+      mounts[i] = lifted
         ? trailBrake(hardware, axle, calipers, !detailed)
         : calipers(hardware, axle, trike && axle.z > 0, !detailed)
-    )
+    }
   const parts = {
     layout,
     mounts,

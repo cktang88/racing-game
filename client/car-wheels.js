@@ -567,52 +567,63 @@ export class Uprights extends Mesh {
     this.source = geometry
     this.wheels = wheels
     this.mounts = mounts.map(mount => ({ ...mount, turn: 0, travel: 0 }))
+    const { start } = mounts[0]
+    const end = mounts.reduce((last, m) => (m.z < 0 ? Math.max(last, m.end) : last), start)
+    this.frontRows = { start, count: end - start }
+    this.allRows = { start, count: mounts.at(-1).end - start }
+  }
+
+  // The renderer clears updateRanges on upload. Keep a pending full
+  // suspension update if the car was out of sight on the previous frame.
+  dirty(attribute, rows) {
+    if (attribute.updateRanges[0] !== this.allRows) attribute.updateRanges[0] = rows
+    attribute.needsUpdate = true
   }
 
   updateMatrixWorld(force) {
     super.updateMatrixWorld(force)
-    let changed = false
+    let rows,
+      turned = false
     for (let i = 0; i < this.mounts.length; i++) {
       const mount = this.mounts[i]
       const wheel = this.wheels[i]
       const turn = wheel.rotation.y
       const travel = wheel.position.y - mount.r
       if (turn === mount.turn && travel === mount.travel) continue
-      mount.turn = turn
-      mount.travel = travel
       if (this.geometry === this.source) {
         this.geometry = this.source.clone()
         this.geometry.computeBoundingSphere()
         this.geometry.boundingSphere.radius += 0.18
       }
       const { start, end, x, z } = mount
-      const origin = this.source.attributes.position.array,
-        normal = this.source.attributes.normal.array
-      const p = this.geometry.attributes.position.array,
-        n = this.geometry.attributes.normal.array
+      const origin = this.source.attributes.position.array
+      const p = this.geometry.attributes.position.array
+      rows ??= this.frontRows
+      if (travel !== mount.travel) {
+        rows = this.allRows
+        mount.travel = travel
+        for (let j = start + 1; j < end; j += 3) p[j] = origin[j] + travel
+      }
+      if (turn === mount.turn) continue
+      if (z >= 0) rows = this.allRows
+      turned = true
+      mount.turn = turn
+      const normal = this.source.attributes.normal.array
+      const n = this.geometry.attributes.normal.array
       const c = Math.cos(turn),
         s = Math.sin(turn)
       for (let j = start; j < end; j += 3) {
         const u = origin[j] - x,
           v = origin[j + 2] - z
         p[j] = x + c * u + s * v
-        p[j + 1] = origin[j + 1] + travel
         p[j + 2] = z - s * u + c * v
         n[j] = snorm(c * normal[j] + s * normal[j + 2])
         n[j + 2] = snorm(-s * normal[j] + c * normal[j + 2])
       }
-      changed = true
     }
-    if (changed) {
-      // The chassis shares the draw, but only these final rows move.
-      // Replace pending ranges if a car spent a frame outside the frustum.
-      const { start } = this.mounts[0]
-      const count = this.mounts.at(-1).end - start
-      for (const a of [this.geometry.attributes.position, this.geometry.attributes.normal]) {
-        a.clearUpdateRanges()
-        a.addUpdateRange(start, count)
-        a.needsUpdate = true
-      }
+    if (rows) {
+      this.dirty(this.geometry.attributes.position, rows)
+      if (turned) this.dirty(this.geometry.attributes.normal, rows)
     }
   }
 

@@ -409,3 +409,42 @@ test('plates fit the full driver name and survive renames and traffic detail cha
   local.userData.dispose()
   assert.equal(released, 2)
 })
+
+test('front brakes share one upload while suspension travel preserves the steering normals', t => {
+  canvas(t)
+  for (const detailed of [true, false])
+    for (const chassis of ['street', 'trike', 'six', 'lift']) {
+      const car = build({}, detailed, chassis)
+      const [brakes] = meshes(car, o => o.mounts)
+      const { mounts, wheels } = brakes
+      const front = mounts.filter(m => m.z < 0)
+      assert.equal(front.length, 2)
+      assert.equal(front[0].end, front[1].start)
+      for (const wheel of wheels) if (wheel.position.z < 0) wheel.rotation.y = wheel.position.x * 0.19
+      car.updateMatrixWorld()
+      const { position, normal } = brakes.geometry.attributes
+      const rows = { start: front[0].start, count: front[1].end - front[0].start }
+      assert.deepEqual(position.updateRanges, [rows])
+      assert.deepEqual(normal.updateRanges, [rows])
+      const initial = normal.array.slice()
+      const version = normal.version
+      normal.clearUpdateRanges()
+      position.clearUpdateRanges()
+      for (const wheel of wheels) wheel.position.y -= 0.048
+      car.updateMatrixWorld()
+      const full = { start: rows.start, count: mounts.at(-1).end - rows.start }
+      assert.deepEqual(position.updateRanges, [full])
+      assert.equal(normal.version, version)
+      assert.deepEqual(normal.array, initial)
+      for (const { start, end } of mounts)
+        for (let j = start + 1; j < end; j += 3)
+          assert.equal(position.array[j], Math.fround(brakes.source.attributes.position.array[j] - 0.048))
+      // Steering again before the next upload must retain every pending Y.
+      wheels[0].rotation.y = 0
+      car.updateMatrixWorld()
+      assert.deepEqual(position.updateRanges, [full])
+      assert.deepEqual(normal.updateRanges, [rows])
+      assert.equal(normal.version, version + 1)
+      car.userData.dispose()
+    }
+})
