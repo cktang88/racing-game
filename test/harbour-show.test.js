@@ -248,7 +248,8 @@ test('at 85 m/s both fans of the Hibana salute remain visible at phone detail', 
   for (let f = 0; f < 180; f++) {
     me.s = trigger - 102 + me.v * f / 30
     chase.aim(track, me, 1 / 30, f / 30, 1000, false, 'chase')
-    show(kind, station, side, clock(me, f / 30)[index], camera, 0.68)
+    const ages = clock(me, f / 30)
+    show(kind, station, side, ages[index], camera, 0.68, me, ages)
     let left = 0, right = 0
     for (let i = 0; i < mesh.count; i++) {
       if (mesh.instanceColor.getX(i) < 3) continue
@@ -260,4 +261,40 @@ test('at 85 m/s both fans of the Hibana salute remain visible at phone detail', 
     if (left >= 2 && right >= 2) frames++
   }
   assert.ok(frames >= 90, frames + ' visible frames')
+})
+
+test('all Hibana banks light the deck on slow approaches and fit the existing pool during a boost', () => {
+  const track = TRACKS.nami
+  const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720)
+  const chase = chaseCamera(camera, new T.Vector3())
+  const me = createRace([{ id: 'driver' }], track.id, 'tour', 0, false).cars[0]
+  me.x = 0
+  for (const lite of [true, false]) {
+    const { group, show, mesh } = rig(lite)
+    for (const v of [12, 18, 40, 85]) {
+      const clock = cueClock(track)
+      me.v = v
+      const banks = new Set()
+      chase.reset()
+      for (let f = 0; ; f++) {
+        me.s = 1790 + (f * v) / 30
+        if (me.s > 2190) break
+        chase.aim(track, me, 1 / 30, f / 30, f + 1, false, 'chase')
+        const ages = clock(me, f / 30)
+        for (const [i, [kind, , station, side]] of cues.nami.entries()) {
+          if (kind !== 'salute' || ages[i] < 0 || ages[i] >= 5) continue
+          show(kind, station, side, ages[i], camera, 1, me, ages)
+          assert.ok(mesh.count <= mesh.instanceMatrix.count)
+          let lights = 0
+          group.userData.harbourLights(() => lights++)
+          assert.ok(lights <= 4)
+          if (ages[i] >= 0.4 && ages[i] < 0.51) {
+            assert.ok(mesh.visible && mesh.count > 20 && lights >= 2)
+            banks.add(i)
+          }
+        }
+      }
+      assert.equal(banks.size, 3)
+    }
+  }
 })

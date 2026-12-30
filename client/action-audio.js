@@ -1,6 +1,6 @@
 import { trackFor } from '../shared/track.js'
 import {
-  armRelease, bellStrokes, blastBeats, cues, driverShow, hibanaBeats, joustStrike, slideBeats, towerFlight
+  armRelease, bellStrokes, blastBeats, cues, driverShow, joustStrike, slideBeats, towerFlight
 } from './course-cues.js'
 import { hoofBeats, joustSound } from './joust-sound.js'
 import { sceneTime } from './scene-time.js'
@@ -17,7 +17,6 @@ const beats = {
   slide: slideBeats,
   // The bridge and quay fireworks share four flash times in harbour-show.
   shells: [0.43, 0.86, 1.48, 2.12],
-  salute: hibanaBeats,
   foundry: [0.09, 0.25, 0.47, 1.19],
   surf: [0.32, 0.74, 1.18, 1.72],
   spill: [0, 0.2, 0.46, 1.37, 2.22, 2.7, 2.79, 3.57, 4.35],
@@ -206,7 +205,7 @@ export function actionAudio(tone, silence, encounters = driverShow()) {
       // Keep the furthest heard position through network corrections.
       if (age <= high[i]) continue
       const cue = list[i]
-      const times = beats[cue[0]]
+      const times = cue[0] === 'salute' ? cue[5].beats : beats[cue[0]]
       if (!reset && times && age >= times[0] && high[i] < times.at(-1)) {
         // Catch at most one beat per site on a late frame.
         // A dropped frame must not replace the lance impact with a footstep.

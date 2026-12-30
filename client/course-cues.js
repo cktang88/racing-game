@@ -21,6 +21,14 @@ export const joustSightline = 2927
 // approach for the fall before the court slips out of the chase lens.
 export const joustContact = pace => Math.min(joustSightline, 2941 - pace * 0.73)
 export const joustCue = ['joust', joustContact(40) - 40 * joustStrike, 2964, -1, joustStrike]
+// A bank spans two or three pairs of racks on every fourth suspender.
+// The interval preserves the fastest cadence when a boost closes the gap.
+export const hibanaSpacing = (260 * 4) / 32
+function salute(row, interval, beats) {
+  const rack = 1932 + (260 * 5) / 32 + row * hibanaSpacing
+  return ['salute', 1886 + row * hibanaSpacing, rack, -1, 1.66, { interval, beats }]
+}
+
 export const cues = {
   vale: [
     ['breach', 944, 1040, 1],
@@ -52,7 +60,9 @@ export const cues = {
   nami: [
     ['shells', 42, 166, 1],
     ['shells', 1456, 1578, -1],
-    ['salute', 1886, 2062, -1, 1.66],
+    salute(0, 0, [0.14, 0.68]),
+    salute(2, 1.06, [0.14, 0.64]),
+    salute(4, 0.98, [0.14, 0.58, 1]),
     ['foundry', 2306, 2380, 1]
   ],
   spire: [
@@ -69,8 +79,6 @@ export const cues = {
     ['petals', 5960, 6040, -1]
   ]
 }
-
-export const hibanaBeats = [0.14, 0.68, 1.2, 1.7, 2.18, 2.62, 3.04]
 
 // One timeline per local game. Only the player attached to the grid owns
 // it. Changing the camera to a rival never transfers that ownership.
@@ -134,6 +142,10 @@ export function cueClock(track, list = cues[track.id]) {
           // effects need time to rise or cross into the driver's sightline.
           const offset = Math.min(trigger - 5, (pace - 40) * peak)
           ages[i] = (s - trigger + offset) / pace
+          // Wait for the driver AND the preceding bank. A stopped car
+          // cannot spend the far racks. An airborne comet never pauses.
+          if (list[i][0] === 'salute' && list[i - 1]?.[0] === 'salute')
+            ages[i] = Math.min(ages[i], ages[i - 1] - list[i][5].interval)
         }
       } else ages[i] += dt
     }

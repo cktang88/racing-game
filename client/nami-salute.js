@@ -1,17 +1,22 @@
 import { frame, seeded } from './nami-batch.js'
-import { hibanaBeats } from './course-cues.js'
+import { cues, hibanaSpacing } from './course-cues.js'
 
 const { sin, cos, min, max } = Math
 
 // One cradle cantilevered just outside each fourth pair of suspenders.
 // Match the hanging rods in nami-span and keep every ray on the sea side.
 function cradles(track, visit) {
-  for (let i = 0; i < hibanaBeats.length; i++) {
-    const s = 1932 + (260 * (5 + i * 4)) / 32
-    for (const side of [-1, 1]) {
-      const p = track.sample(s, side * 13.97)
-      const rear = side === (i % 2 ? -1 : 1)
-      visit(p, side, hibanaBeats[i] + (rear ? 0.063 : 0), i)
+  let row = 0
+  for (const [index, [kind, , bank, , , data]] of cues.nami.entries()) {
+    if (kind !== 'salute') continue
+    for (const [i, beat] of data.beats.entries()) {
+      const s = bank + i * hibanaSpacing
+      for (const side of [-1, 1]) {
+        const p = track.sample(s, side * 13.97)
+        const rear = side === (row % 2 ? -1 : 1)
+        visit(p, side, beat + (rear ? 0.063 : 0), row, index, bank)
+      }
+      row++
     }
   }
 }
@@ -32,7 +37,7 @@ export function saluteBrackets(b, track) {
 export function bridgeSalute(track, glow, streak, spill) {
   const random = seeded(17411)
   const racks = []
-  cradles(track, (p, side, start, row) => {
+  cradles(track, (p, side, start, row, index, bank) => {
     const c = cos(p.heading), s = sin(p.heading)
     // Silver crowns lift above low copper fans, then open together
     // at the far tower. Reverse the firing order across alternate rows.
@@ -51,11 +56,12 @@ export function bridgeSalute(track, glow, streak, spill) {
         phase: random() * 6.28
       }
     })
-    racks.push({ x: p.x, y: p.y + 1.26, z: p.z, start, comets, crown })
+    racks.push({ x: p.x, y: p.y + 1.26, z: p.z, start, comets, crown, index, bank })
   })
-  return (age, lite) => {
-    for (const { x, y, z, start, comets, crown } of racks) {
-      const elapsed = age - start
+  return (age, lite, station, ages) => {
+    for (const { x, y, z, start, comets, crown, index, bank } of racks) {
+      if (!ages && station !== bank) continue
+      const elapsed = (ages ? ages[index] : age) - start
       if (elapsed < 0 || elapsed > 1.88) continue
       const green = crown ? 1.31 : 0.9, blue = crown ? 3.17 : 0.79
       if (elapsed < 0.75) {

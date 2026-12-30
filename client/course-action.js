@@ -54,6 +54,6 @@ export function* courseActionSteps(group, track, software) {
         ;[kind, , station, side] = list[i]
         age = ages[i]
       }
-    for (const draw of displays) draw(kind, station, side, age, camera, scale, me)
+    for (const draw of displays) draw(kind, station, side, age, camera, scale, me, ages)
   }
 }

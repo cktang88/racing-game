@@ -233,7 +233,7 @@ export function harbourShow(group, track, software) {
   const foundry = steelCascade(track, software, glow, streak, spill, glint)
   const volleys = new Map()
   const salute = bridgeSalute(track, glow, streak, spill)
-  return (kind, station, side, age, camera, scale) => {
+  return (kind, station, side, age, camera, scale, me, ages) => {
     active = 0
     mesh.visible = false
     mesh.count = 0
@@ -243,7 +243,7 @@ export function harbourShow(group, track, software) {
     back.setFromMatrixColumn(camera.matrixWorld, 2)
     eye.setFromMatrixPosition(camera.matrixWorld)
     if (kind === 'foundry') foundry(age, lite, eye)
-    if (kind === 'salute') salute(age, lite)
+    if (kind === 'salute') salute(age, lite, station, ages)
     if (kind === 'shells') {
       if (!volleys.has(station)) volleys.set(station, harbourShells(track, station, side, stars))
       for (const p of volleys.get(station)) shell(p, age - p.time, station === 1578)

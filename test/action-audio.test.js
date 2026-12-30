@@ -117,3 +117,25 @@ test('each Lido crest hits the wall and washes towards the near lane', () => {
     assert.ok(hits[3][1].some(n => n[0] === 'noise' && n[3] > 1.6))
   }
 })
+
+test('stopping on Hibana saves the far banks and a rewind cannot repeat their reports', () => {
+  const { tick, me } = fixture('nami')
+  const reports = []
+  let frame = 0
+  function move(s, v) {
+    me.v = v
+    for (const [type, , to, , , , pan] of tick(s, 10 + frame++ / 60))
+      if (type === 'noise' && to === 172) reports.push([s, Math.sign(pan)])
+  }
+  for (let i = 0; i <= 120; i++) move(1900 + i * 0.3, 18)
+  for (let i = 0; i < 420; i++) move(1936, 0)
+  assert.equal(reports.length, 2)
+  for (let i = 1; i <= 300; i++) move(1936 + i * 0.3, 18)
+  for (let i = 0; i < 420; i++) move(2026, 0)
+  assert.equal(reports.length, 4)
+  for (let i = 1; i <= 300; i++) move(2026 + i * 0.3, 18)
+  assert.deepEqual(reports.map(([, side]) => side), [-1, 1, -1, 1, -1, 1, -1])
+  assert.ok(reports[4][0] > 2050 && reports[6][0] < 2072)
+  for (let i = 0; i < 450; i++) move(1980 + i * 0.3, 18)
+  assert.equal(reports.length, 7)
+})
