@@ -43,7 +43,7 @@ window.completeHeat = () => {
     ?? passes.findLast(e=>e.source.car===id && e.source.rank===1) ?? passes.at(-1)
   return {
     scenes:cuts.filter(e=>e.type==='course').map(e=>e.text),
-    joust:cuts.find(e=>e.source.kind==='joust')?.time,
+    jousts:cuts.filter(e=>e.source.kind==='joust').slice(0,2).map(e=>e.source),
     passes:me.stats.passes,
     events:film.events.filter(e=>e.car===id && e.type==='pass').length,
     duration:film.end,bytes:film.carBytes,
@@ -52,7 +52,10 @@ window.completeHeat = () => {
   }
 }
 window.heatState = () => JSON.stringify(race.cars)
-window.atRail = () => film.race.watchScene?.kind === 'joust' && world.drawComplete()
+window.atRail = key => {
+  const scene = film.race.watchScene
+  return scene?.kind === 'joust' && scene.key === key && world.drawComplete()
+}
 window.replayReady = () => !world.stale && world.drawComplete()
 `
         )
@@ -155,18 +158,25 @@ try {
   const scene = page.locator('.film-scene strong')
   await button('course').tap()
   assert.equal(await scene.textContent(), summary.scenes[0])
-  await page.keyboard.press('KeyT')
-  assert.equal(await scene.textContent(), summary.scenes[1])
   if (circuit === 'vale') {
-    assert.equal(summary.scenes[1], 'Lance strike')
-    await page.waitForFunction(at => {
-      if (document.querySelector('.film-track input').valueAsNumber < at + 0.01) return false
-      document.querySelector('[data-film=toggle]').click()
-      return true
-    }, summary.joust)
-    await page.waitForFunction(() => window.atRail())
-    await photo('rail')
-  } else await page.keyboard.press('Space')
+    assert.deepEqual(summary.scenes.slice(0, 3), ['Wall breach', 'Lance strike', 'Return tilt'])
+    assert.equal(new Set(summary.jousts.map(mark => mark.key)).size, 2)
+    for (const [i, mark] of summary.jousts.entries()) {
+      await page.keyboard.press('KeyT')
+      assert.equal(await scene.textContent(), mark.text)
+      await page.waitForFunction(at => {
+        if (document.querySelector('.film-track input').valueAsNumber < at + 0.01) return false
+        document.querySelector('[data-film=toggle]').click()
+        return true
+      }, mark.time)
+      await page.waitForFunction(key => window.atRail(key), mark.key)
+      await photo(i ? 'rail-return' : 'rail')
+    }
+  } else {
+    await page.keyboard.press('KeyT')
+    assert.equal(await scene.textContent(), summary.scenes[1])
+    await page.keyboard.press('Space')
+  }
   await setTime(0)
   if (summary.duration > summary.finish + 2.5) {
     await setTime(summary.finish + 0.21)

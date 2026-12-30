@@ -5,12 +5,14 @@
 // HD=1 for 1600 × 900 detail crops.
 // SPEED=72 for a boosted pace in m/s, CALM=1 for the reduced-motion view.
 // PHONE=1 for the smaller software scenery pools at 640 × 360.
+// PORTRAIT=1 for those pools at 390 × 844 with the phone's cue timing.
 // ROME_DETAIL=1 on delta uses road-edge lenses at 87, 106, 124, 131, 135,
 // 139, 4075, 4093 and 6058 m. Other stations retain the chase camera.
 // This mode saves individual frames as PNG to preserve subpixel detail.
 // SIEGE_DETAIL=1 on vale uses inspection lenses at 1035 and 1071 m.
 // TILT_DETAIL=1 TRACK=vale uses the spectator rail. At SPEED=40 the
-// lances meet at 2911.8 m. Use 2907 2912 2916 2927 2935 2943 for the fall.
+// lances meet at 2864.8 m and 3274.8 m. Use 2860 2865 2869 2880 2888 2896
+// for the first fall, or add 410 m for the return bout.
 // SIEGE_BASELINE=1 restores only the two launch and breach modules from c1fb021.
 // SHADOW=road or SHADOW=contact to compare lightweight car shadows.
 // TRACK=delta OUT=/tmp/delta-after node scripts/spire-tour.mjs
@@ -31,8 +33,8 @@ const tours = {
   caldera: [140, 640, 1240],
   nami: [100, 630, 1430],
   spire: [50, 550, 1110, 1610, 1930, 2130, 2415, 2480, 2610, 2945, 3065, 3160, 3260, 3410, 3900],
-  delta: [10, 95, 555, 960, 1320, 1670, 1820, 2260, 2690, 2980, 3400, 4040, 4690, 5100, 6010],
-  vale: [50, 280, 565, 780, 895, 945, 1010, 1240, 1490, 1880, 2230, 2540, 2975, 3390, 3834]
+  delta: [10, 95, 555, 855, 1320, 1670, 1820, 2260, 2754, 2980, 3208, 4040, 4690, 5100, 5791],
+  vale: [50, 280, 565, 780, 895, 945, 1010, 1240, 1490, 1880, 2230, 2540, 2870, 3280, 3834]
 }
 if (!Object.hasOwn(tours, id)) throw new Error('Unknown track ' + id)
 const particles = process.env.PARTICLES === '1'
@@ -79,7 +81,7 @@ try {
   }
   await page.goto('http://127.0.0.1:' + server.address().port)
   await page.evaluate(
-    async ({ id, stations, hd, phone, calm, speed, shadow, siege, tilt, rome, takes }) => {
+    async ({ id, stations, hd, phone, portrait, calm, speed, shadow, siege, tilt, rome, takes }) => {
       const { createFilm } = await import('/client/film.js')
       const { lens } = await import('/client/lens.js')
       const { carSun } = await import('/client/car-sun.js')
@@ -88,6 +90,7 @@ try {
       const { filterShadow } = await import('/client/tent-shadow.js')
       const { inPlay } = await import('/client/run-out.js')
       const { createStage } = await import('/client/stage.js')
+      const { driverShow, joustContact } = await import('/client/course-cues.js')
       const { createCar } = await import('/client/car.js')
       const { chaseCamera } = await import('/client/chase-camera.js')
       const { alignToRoad } = await import('/client/road-pose.js')
@@ -104,7 +107,9 @@ try {
       const paint = roadLight(() => {})
       await paint.select(track)
       const r = new T.WebGLRenderer({ antialias: false })
-      r.setSize(phone ? 640 : hd ? 1600 : 800, phone ? 360 : hd ? 900 : 450)
+      if (portrait) r.setSize(390, 844)
+      else r.setSize(phone ? 640 : hd ? 1600 : 800, phone ? 360 : hd ? 900 : 450)
+      const aspect = r.domElement.width / r.domElement.height
       const film = createFilm(r, false),
         optics = lens()
       const scene = new T.Scene(),
@@ -121,7 +126,7 @@ try {
       r.shadowMap.type = T.PCFShadowMap
       const projectSun = carSun(scene, sun, sky)
       r.shadowMap.enabled = !phone && shadow !== 'contact' && shadow !== 'road'
-      const stage = createStage(scene, sky, sun, phone)
+      const stage = createStage(scene, sky, sun, phone, driverShow(undefined, () => aspect))
       const ready = new Promise((ok, fail) => {
         T.DefaultLoadingManager.onLoad = ok
         T.DefaultLoadingManager.onError = u => fail(new Error(u))
@@ -156,13 +161,13 @@ try {
       })
       await ready
       while (stage.pending) await new Promise(resolve => setTimeout(resolve, 20))
-      const camera = new T.PerspectiveCamera(55, 16 / 9, 0.12, 720),
+      const camera = new T.PerspectiveCamera(55, aspect, 0.12, 720),
         focus = new T.Vector3(),
         rig = chaseCamera(camera, focus)
 
       const wall = siege && (await import('/client/breach.js')).siegePanels(track)[1]
-      const lists = tilt && (await import('/client/vale-lists.js')).tiltFrame(track)
-      const strike = tilt && (await import('/client/course-cues.js')).joustContact(speed)
+      const courts = tilt && (await import('/client/tournaments.js')).tournaments
+      const listsFor = tilt && (await import('/client/vale-lists.js')).tiltFrame
       // Subject station, side, distance back, vertical field of view,
       // lens height and aim height. The camera stays inside the road.
       const procession = rome && {
@@ -178,8 +183,8 @@ try {
       }
       const sheet = document.createElement('canvas')
       const cols = takes ? 2 : Math.min(stations.length, 3)
-      const width = takes ? 800 : 480
-      const height = width * 9 / 16
+      const width = portrait ? 390 : takes ? 800 : 480
+      const height = Math.round(width / aspect)
       sheet.width = cols * width
       sheet.height = Math.ceil(stations.length / cols) * (height + 26)
       const ctx = sheet.getContext('2d')
@@ -236,16 +241,20 @@ try {
         if (tilt) {
           // The same moving horses, crowd, sun and effects as the chase
           // view. Place the photographer on the driver's side of the tilt.
-          const age = (me.s - strike) / speed
+          const { station } = courts.reduce((a, b) =>
+            Math.abs(a.station - me.s) < Math.abs(b.station - me.s) ? a : b
+          )
+          const lists = listsFor(track, station)
+          const age = (me.s - joustContact(speed, portrait ? 1 : 0, station)) / speed
           const p = (x, y, z) => new T.Vector3(
             lists.x + x * Math.cos(lists.yaw) + z * Math.sin(lists.yaw),
             lists.y + y,
             lists.z - x * Math.sin(lists.yaw) + z * Math.cos(lists.yaw)
           )
           const follow = T.MathUtils.smoothstep(age, 0.24, 1.03)
-          camera.position.copy(p(7.4, 2.05, 3.4))
-          camera.lookAt(p(2.48 * follow, 1.59 - 0.92 * follow, 2.63 * follow))
-          camera.fov = 32
+          camera.position.copy(p(7.4, 2.05, -3.4))
+          camera.lookAt(p(2.48 * follow, 1.59 - 0.92 * follow, -2.63 * follow))
+          camera.fov = portrait ? 104 : 32
           camera.updateProjectionMatrix()
         } else if (shot) {
           const [at, side, back, fov, height, aim] = shot
@@ -314,7 +323,8 @@ try {
       stations,
       speed,
       calm: process.env.CALM === '1',
-      phone: process.env.PHONE === '1',
+      phone: process.env.PHONE === '1' || process.env.PORTRAIT === '1',
+      portrait: process.env.PORTRAIT === '1',
       hd: process.env.HD === '1',
       shadow: process.env.SHADOW,
       takes: particles ? takes : null,
