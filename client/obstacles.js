@@ -262,6 +262,7 @@ function clearLens(slot, lens, boom, point) {
     if (!part.faded) {
       part.faded = material.clone()
       part.faded.transparent = true
+      part.faded.blending = T.NormalBlending
       part.faded.depthWrite = false
     }
     mesh.material = part.faded
@@ -311,6 +312,9 @@ export function* propSteps(group, track, obstacles) {
     const setting = roadSetting(track, prop.s, prop.route)
     if (!kits.has(setting)) {
       const surfaces = setting ? cargoSurface(setting) : yield* surfaceSteps(track.id === 'nami')
+      // Solid atlas texels already have alpha 1. Explicitly disable blending
+      // to keep the opaque pass and share its shader with clearLens fades.
+      surfaces.material.blending = T.NoBlending
       yield
       const models = yield* obstacleModelSteps(setting)
       kits.set(setting, { models, surfaces })

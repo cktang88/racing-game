@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, PerspectiveCamera, Vector3 } from 'three'
+import { Group, NoBlending, NormalBlending, PerspectiveCamera, Vector3 } from 'three'
 import { makeProps, propSteps } from '../client/obstacles.js'
 import { buildModels, obstacleModelSteps } from '../client/obstacle-models.js'
 import { chaseCamera } from '../client/chase-camera.js'
@@ -71,6 +71,9 @@ test('a cone launched into the lens fades independently and returns to its share
   props.update(0, race.obstacles, me, camera)
   const fade = cone.material
   assert.ok(cone.visible && fade.transparent && !fade.depthWrite)
+  assert.equal(fade.blending, NormalBlending)
+  assert.equal(material.blending, NoBlending)
+  assert.ok(material.depthWrite)
   assert.ok(fade.opacity > 0 && fade.opacity < 1)
   assert.equal(fade.map, material.map)
   assert.equal(next.material, material)
