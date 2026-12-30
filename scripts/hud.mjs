@@ -502,8 +502,14 @@ function displays() {
     if (value('status') !== expected + ' · speed loss') errors.push(track + ' edge at ' + s + ' ' + value('status'))
     draw({ grind: 0, railTime: 0 })
   }
+  race.track = 'caldera'
+  hud.action({ type: 'impact', source: 'rail', s: 2462, x: 0.22, side: 1, strength: 0.8, time: race.time })
+  draw({ s: 2478, x: 0.25, crash: 0.3, drifting: false })
+  if (value('status') !== 'Ramp · speed loss') errors.push('missed the timber ramp after a late strike')
+  race.time += 0.6
   race.track = activeTrack
-  draw(approach)
+  draw({ ...approach, crash: 0 })
+  race.time -= 0.6
   for (const [track, surface, location] of [
     ['lido', 'mud', approach],
     ['lido', 'sand', { s: 700, x: -6 }],

@@ -1,5 +1,5 @@
 import { driftCoach, driftReward } from './drift-coach.js'
-import { edgeMaterial } from './edge-material.js'
+import { edgeMaterial, rampContact } from './edge-material.js'
 import { looseSurface } from './loose-bed.js'
 import { brakeIndicator } from './braking.js'
 import { raceKeys } from './keyboard.js'
@@ -425,8 +425,8 @@ export function createHUD(root, sound, activate) {
     if (stuck) status = grind < 0 ? 'Steer right' : 'Steer left'
     else if (wall) {
       const at = Number.isFinite(strike?.s) ? strike : me
-      const edge = edgeMaterial(current, at, contact)
-      status = (edgeLabels[edge] ?? 'Wall') + ' · speed loss'
+      const label = rampContact(current, at, contact) ? 'Ramp' : edgeLabels[edgeMaterial(current, at, contact)]
+      status = (label ?? 'Wall') + ' · speed loss'
     }
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || (me.muddy && me.power !== 'trail') || me.oil))
     ui.status.classList.toggle('rh-surface', !!rough && status === surface)
