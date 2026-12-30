@@ -176,7 +176,9 @@ test('the chase lens frames the crossing from both sides of the lane', () => {
 })
 
 test('the local charge reaches the surveyed frame at both canter and boost approaches', async () => {
-  const { cueClock, joustCue, joustStrike, joustSightline } = await import('../client/course-cues.js')
+  const { cueClock, joustCue, joustStrike, joustSightline, joustContact } = await import(
+    '../client/course-cues.js'
+  )
   assert.equal(joustCue[2], tiltStation)
   assert.equal(joustCue[3], tiltSide)
   assert.equal(joustSightline, tiltStation - 37)
@@ -184,9 +186,13 @@ test('the local charge reaches the surveyed frame at both canter and boost appro
     const clock = cueClock(track, [joustCue])
     const me = { id: 'driver', s: 0, v }
     for (let tick = -240; tick <= 0; tick++) {
-      me.s = joustSightline + (tick * v) / 60
+      me.s = joustContact(v) + (tick * v) / 60
       const [age] = clock(me, 44 + tick / 60)
-      if (tick === 0) assert.ok(Math.abs(age - joustStrike) < 0.0001)
+      if (tick === 0) {
+        assert.ok(Math.abs(age - joustStrike) < 0.0001)
+        assert.ok(me.s <= joustSightline)
+        assert.ok(me.s + 0.73 * v <= 2945.01)
+      }
     }
   }
 })

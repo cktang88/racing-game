@@ -12,7 +12,10 @@ export const blastBeats = [0, 0.17, 0.51, 1.02]
 // The mounted charge, field spectators and sound share this instant.
 export const joustStrike = 2.87
 export const joustSightline = 2927
-export const joustCue = ['joust', joustSightline - 40 * joustStrike, 2964, -1, joustStrike]
+// The gauntlet reaches the ground 0.73 s later. Save that much of the
+// approach for the fall before the court slips out of the chase lens.
+export const joustContact = pace => Math.min(joustSightline, 2945 - pace * 0.73)
+export const joustCue = ['joust', joustContact(40) - 40 * joustStrike, 2964, -1, joustStrike]
 export const cues = {
   vale: [
     ['breach', 944, 1040, 1],
@@ -92,7 +95,19 @@ export function cueClock(track, list = cues[track.id]) {
       // A breach is keyed to the impact. Other cues start at age zero,
       // even if they share a circuit with the incoming projectiles.
       const siege = list[i][0] === 'breach'
-      if (reset || ages[i] < (siege ? -1.75 : 0)) {
+      if (list[i][0] === 'joust') {
+        const pace = Math.max(12, speed)
+        const prediction = joustStrike + (s - joustContact(pace)) / pace
+        if (reset || ages[i] < 0) ages[i] = prediction
+        else if (ages[i] < joustStrike && speed >= 12) {
+          // Vary the horses' cadence a little during the run-up. The
+          // last fraction of a stride, splinters and fall run freely.
+          const remaining = joustStrike - ages[i]
+          const gain = Math.max(0, Math.min(1, (remaining - 0.17) * 3))
+          const correction = (prediction - ages[i] - dt) * Math.min(1, dt * 4)
+          ages[i] += dt + gain * Math.max(-dt * 0.27, Math.min(dt * 0.31, correction))
+        } else ages[i] += dt
+      } else if (reset || ages[i] < (siege ? -1.75 : 0)) {
         const trigger = list[i][1]
         const pace = Math.max(siege ? 32 : 12, speed)
         const peak = list[i][4] ?? 1.24
