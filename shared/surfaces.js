@@ -5,8 +5,14 @@ import { HALF_WIDTH } from './track.js'
 
 // All sizes are metres. Height is relative to the grade under the feature.
 export const JUMP = { run: 12, half: 2.1, height: 1.7, guide: 6.5 }
-export const PAD = { half: 1.6, span: 4 }
+export const PAD = { half: 1.6 }
 export const LOOSE = { half: 2.5, span: 9 }
+
+// Pad stations mark the centre of a strip. The lane width is fixed,
+// but the length follows the available run on each part of the circuit.
+export function padSpan(feature) {
+  return feature.length / 2
+}
 
 // Lateral coordinate and distance behind the timing line for each grid slot.
 export function gridSlots(track) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Euler, Vector3 } from 'three'
 import { TRACKS, CUT_WIDTH } from '../shared/track.js'
-import { JUMP, PAD, LOOSE } from '../shared/surfaces.js'
+import { JUMP, PAD, padSpan, LOOSE } from '../shared/surfaces.js'
 import { makeObstacles } from '../shared/course.js'
 import { makePickups } from '../shared/items.js'
 import { buildModels } from '../client/obstacle-models.js'
@@ -76,7 +76,7 @@ for (const track of Object.values(TRACKS)) {
         }
       }
     }
-    check(track.pads, PAD.half, PAD.span)
+    for (const pad of track.pads) check([pad], PAD.half, padSpan(pad))
     check(track.ramps, JUMP.half, JUMP.run, 0)
     check(track.dirt, LOOSE.half, LOOSE.span)
     check(track.dirt, 3.19, 11.6) // Translucent gravel apron in loose-surface.js

@@ -1,19 +1,45 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { advanceAlong, routeGuide } from '../shared/course.js'
+import { advanceAlong, makeObstacles, pickupRows, routeGuide } from '../shared/course.js'
 import { createRace, DT, GRID, predictCar, stepRace } from '../shared/sim.js'
+import { JUMP, LOOSE, PAD, padSpan, onShoulder } from '../shared/surfaces.js'
 import { CUT_CENTER, FORK_X, TRACKS } from '../shared/track.js'
 
 test('the entire boost strip fits between the rails with room for the car', () => {
-  // Check both edges along the whole eight metre strip. The Tideway rail
+  // Check both edges along each entire strip. The Tideway rail
   // narrows toward the merge and used to cut across the painted strip.
   for (const track of Object.values(TRACKS)) {
     for (const pad of track.pads) {
-      for (let s = pad.s - 4; s <= pad.s + 4; s += 0.5) {
+      const span = padSpan(pad)
+      assert.ok(span > 4, track.id + ' at ' + pad.s)
+      for (let s = pad.s - span; s <= pad.s + span; s += 0.5) {
         for (const side of [-1, 1]) {
-          const margin = track.edge(s, side) - side * pad.x - 1.6
+          const margin = track.edge(s, side) - side * pad.x - PAD.half
           assert.ok(margin >= 1.05, `${track.name} strip at ${pad.s} m has ${margin} m at ${s} m`)
+          assert.ok(!onShoulder(track, s, pad.x + side * PAD.half), track.id + ' at ' + s)
         }
+      }
+    }
+  }
+})
+
+test('boost runs vary by circuit section and stay clear of other road features', () => {
+  for (const track of Object.values(TRACKS)) {
+    const props = makeObstacles(track).filter(p => !p.route)
+    assert.ok(new Set(track.pads.map(padSpan)).size > 1)
+    for (const pad of track.pads) {
+      const distance = s => Math.abs(track.gap(s - pad.s)) - padSpan(pad)
+      const sameLane = (p, half) => Math.abs(p.x - pad.x) < PAD.half + half
+      const at = track.id + ' strip at ' + pad.s
+      for (const s of pickupRows[track.id]) assert.ok(distance(s) >= 3, at)
+      for (const prop of props)
+        if (prop.period || sameLane(prop, prop.radius)) assert.ok(distance(prop.s) >= prop.radius + 3, at)
+      for (const dirt of track.dirt)
+        if (sameLane(dirt, LOOSE.half)) assert.ok(distance(dirt.s) >= LOOSE.span, at)
+      for (const ramp of track.ramps) {
+        if (!sameLane(ramp, ramp.width ?? JUMP.half)) continue
+        const approach = track.gap(ramp.s - pad.s) > 0 ? JUMP.run + JUMP.guide : 0
+        assert.ok(distance(ramp.s) >= approach, at)
       }
     }
   }

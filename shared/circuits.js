@@ -39,18 +39,18 @@ const lido = [
   [-2, 14, 86]
 ]
 
-// Each strip is 8 m by 3.2 m. Mix late apexes with wider exit lines.
+// Strip positions mark their centres. Open exits have longer runs than tight apexes.
 const PADS = [
-  { s: 66, x: 4.8 },
-  { s: 370, x: 2.5 },
-  { s: 661, x: -5.8 },
-  { s: 1068, x: 4.7 },
-  { s: 1444, x: -5.1 },
-  { s: 1622, x: 5.1 },
-  { s: 1820, x: -4.7 },
-  { s: 2040, x: -2.7 },
-  { s: 2312, x: 3.3 },
-  { s: 2650, x: -4.6 }
+  { s: 66, x: 4.8, length: 44 },
+  { s: 370, x: 2.5, length: 24 },
+  { s: 661, x: -5.8, length: 24 },
+  { s: 1068, x: 4.7, length: 32 },
+  { s: 1444, x: -5.1, length: 36 },
+  { s: 1622, x: 5.1, length: 36 },
+  { s: 1820, x: -4.7, length: 28 },
+  { s: 2040, x: -2.7, length: 40 },
+  { s: 2312, x: 3, length: 18 },
+  { s: 2650, x: -4.6, length: 18 }
 ]
 // s is the lip of each ramp and the centre of each mud patch. Three ramps
 // clear mud on the same line. The others leave room for a clean inside pass.
@@ -189,20 +189,20 @@ export const circuits = {
     knots: caldera,
     description: 'Leap past the salt pans, cut through a mine and skirt the volcanic rim.',
     pads: [
-      [65, 3.6],
-      [194, -4.15],
-      [398, -1.5],
-      [648, -1.25],
-      [812, 2.1],
-      [1138, 4.4],
-      [1327, -4.4],
-      [1612, 2.75],
-      [1858, 5.15],
-      [2042, -4.7],
-      [2348, 4.6],
-      [2578, -2.2],
-      [2695, -2.55]
-    ].map(marker),
+      [65, 3.6, 44],
+      [194, -4.15, 22],
+      [398, -1.5, 32],
+      [648, -1.25, 36],
+      [812, 2.1, 28],
+      [1138, 4.4, 18],
+      [1327, -4.4, 20],
+      [1612, 2.75, 36],
+      [1858, 5.15, 44],
+      [2042, -4.7, 20],
+      [2348, 4.6, 22],
+      [2578, -2.2, 40],
+      [2695, -2.55, 18]
+    ].map(([s, x, length]) => ({ s, x, length })),
     ramps: [
       [144, -0.6],
       [506, -2.4],
@@ -250,21 +250,21 @@ export const circuits = {
     knots: nami,
     description: 'Slide under the flyover and chase the skyline across the harbour bridge.',
     pads: [
-      [80, 0],
-      [278, -5],
-      [371, -5.5],
-      [637, 3],
-      [822, -4],
-      [1016, 2],
-      [1180, 5],
-      [1410, -3],
-      [1692, 2.6],
-      [1994, 4.9],
-      [2238, -3.1],
-      [2450, -5.1],
-      [2610, 4.7],
-      [2793, -3.8]
-    ].map(marker),
+      [80, 0, 40],
+      [287, -5, 18],
+      [371, -5.5, 30],
+      [637, 3, 18],
+      [822, -4, 28],
+      [1016, 2, 20],
+      [1180, 5, 24],
+      [1410, -3, 18],
+      [1692, 2.6, 22],
+      [1994, 4.9, 44],
+      [2238, -3.1, 44],
+      [2450, -5.1, 24],
+      [2610, 4.7, 18],
+      [2793, -3.8, 22]
+    ].map(([s, x, length]) => ({ s, x, length })),
     ramps: [
       [177, -3.8],
       [550, 3.6],
