@@ -1,3 +1,4 @@
+import { shoreSteps } from './lido-steps.js'
 import { finishBuild } from './build-steps.js'
 import { tau, frame, randomSource, NEAR, MID } from './lido-batch.js'
 import { isTown, exposed, reserve } from './lido-land.js'
@@ -163,65 +164,10 @@ function street(b, plants, random, land, doors) {
     }
     const trim = (x, y, z, w, h, d, c) => box(f(x, y, z), w, h, d, c, yaw)
     if (near) {
-      // The street runs below the shop thresholds on the steepest plots.
-      // Each flight meets its own patch of sloping ground.
-      const landing = (x, y, z, l, h, r, c) => box(f(x, y, d + z), l, h, r, c, yaw, 'trim', MID)
       const t = shop ? w * 0.74 : 1.19
       const x = shop ? 0 : -w + (3 * w) / max(2, round(w * 0.691))
-      landing(x, -0.26, 0.69, t * 2, 0.43, 1.51, cream)
-      const front = (u, z) => {
-        const p = f(x + u, 0, d + z)
-        return land.ground(p[0], p[2])
-      }
-      const verge = min(front(-t, 3.82).d, front(t, 3.82).d)
-      const end = 3.82 + min(1.03, max(0, verge - 13.1))
-      const drop = max(1.45, origin[1] - front(0, end).y - 0.11)
-      const count = max(7, round(drop / 0.22))
-      const run = (end - 1.44) / count
-      const rise = (drop - 0.04) / count
-      doors.push({ p: f(x, 0, d), w: t, end, c: cos(yaw), s: sin(yaw) })
-      const step = (v, y, z, top, paint, shadow) =>
-        face(
-          [f(x - t, y, d + v), f(x + t, y, d + v), f(x + t, top, d + z), f(x - t, top, d + z)],
-          paint,
-          'trim',
-          null,
-          shadow,
-          1,
-          MID
-        )
-      for (let i = 0; i < count; i++) {
-        const v = 1.44 + i * run,
-          y = -0.04 - (i + 1) * rise
-        step(v, y, v, y + rise, 0xbbae97, 0.63)
-        step(v, y, v + run, y, i % 3 ? 0xd9cab5 : 0xede0c7, 0.66)
-      }
-      step(end, -drop - 1.1, end, -drop, cream, 0.38)
-      for (const sign of [-1, 1]) {
-        const q = x + sign * (t + 0.015)
-        box(f(q, -0.92, d + 0.76), 0.29, 2.42, 1.69, 0xe1ceae, yaw, 'masonry', MID)
-        landing(q, 0.36, 0.76, 0.37, 0.15, 1.81, white)
-        face(
-          [
-            f(q, -drop - 1.1, d + 0.94),
-            f(q, -drop - 1.1, d + end),
-            f(q, 0.12 - drop, d + end),
-            f(q, 0.12, d + 1.41)
-          ],
-          cream,
-          'masonry',
-          [0, 0, 1.22, 0, 1.22, 0.62, 0, 1],
-          0.52,
-          0.94,
-          MID
-        )
-        beam(f(q, 0.46, d + 1.44), f(q, 0.46 - drop, d + end), 0.108, 0.092, 0xf7e6c7, 6, 'trim', MID)
-        for (let j = 1; j <= 4; j++) {
-          const z = d + 1.44 + (j * (end - 1.44)) / 4,
-            y = 0.46 - (j * drop) / 4
-          beam(f(q, y - 0.62, z), f(q, y, z), 0.057, 0.057, 0x8a705a, 4, 'trim', MID)
-        }
-      }
+      const door = (u, y, z) => f(x + u, y, d + z)
+      doors.push(shoreSteps(b, land, door, yaw, t, shop, doors.length))
     }
     trim(0, h - 0.24, 0, w * 2 + 0.24, 0.31, d * 2 + 0.24, cream)
     if (style === 0) {
