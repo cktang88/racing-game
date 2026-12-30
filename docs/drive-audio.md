@@ -26,18 +26,26 @@ Run `node scripts/track-sound.mjs` to check a driver passing all three at 61 m/s
 
 The [surface profiles](../client/deck-audio.js) reuse the renderer's exact district and shortcut boundaries. Timber gets a rapid double knock, steel has a brighter metallic ring, and the basin's damaged road adds loose aggregate under the floor. An irregular set of five stereo impacts repeats at road speed. A delayed copy reaches the rear axle after the time it takes the front wheels to travel one wheelbase. No extra audio nodes come and go at the seams. Shoulder, loose terrain, flight and hover suppress joint strikes.
 
-Run `npm run test:road-sound` for two-second offline Chromium renders of each surface, including the shortcut decks, at 24, 54 and 77 m/s. These are 48 kHz measurements of the isolated road and wind bus with identical noise and control inputs. The check compares every deck to its own circuit's starting asphalt. Both hover and airborne renders matched their controls at the sample level.
+On Costa Lido, hold a slide from the last steps before the cove onto the sand at 714 m. The high tire squeal gives way to a soft rush, then returns on the quay stones at 858 m. The [mixer](../client/road-audio.js) uses the [same contact check](../client/loose-bed.js) as the tire spray. On Spire’s forest cut the rush is lower and softer than on the logging road. Loose scree on the trestle throws sharp chips, while ash on Caldera’s steel span makes a low hiss.
+
+Run `npm run test:road-sound` for two-second offline Chromium renders of each surface, including the shortcut decks, at 24, 54 and 77 m/s. These are 48 kHz measurements of the isolated road and wind bus with identical noise and control inputs. The reference is Lido’s asphalt grid for dry roads and Nami’s for wet roads. Both hover and airborne renders matched their controls at the sample level. A separate check subtracts straight driving from drifting at 48 m/s on the same stretch to isolate each slide.
 
 | Surface | RMS at 54 m/s, dBFS | Peak at 77 m/s, dBFS |
 | --- | ---: | ---: |
 | Asphalt | −34.9 | −20.9 |
-| Concrete slabs | −33.1 | −14.0 |
 | Wooden pier | −31.0 | −9.6 |
 | Quay stones | −31.6 | −12.1 |
 | Piazza cobbles | −31.3 | −12.5 |
-| Foundry floor | −32.0 | −11.1 |
+| Basalt | −32.7 | −15.5 |
 | Steel plates | −31.2 | −9.9 |
+| Beach sand | −32.6 | −16.2 |
+| Arena sand | −30.1 | −12.9 |
+| Forest floor | −30.3 | −14.4 |
+| Gravel | −28.5 | −11.8 |
+| Shale | −29.4 | −13.1 |
+| Cinder | −28.7 | −12.2 |
 | Broken hardpan | −29.8 | −13.7 |
+| Salt pan | −31.5 | −15.7 |
 | Dock | −31.6 | −13.6 |
 | Brick | −32.1 | −14.7 |
 | Elevated road | −31.5 | −10.2 |

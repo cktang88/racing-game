@@ -6,6 +6,7 @@ import { localMotion, fieldVoice } from '../client/field-audio.js'
 import { createSoundstage, buildLayers } from '../client/soundstage.js'
 import { jointVoice, roadProfile, tyreProfiles } from '../client/deck-audio.js'
 import { WHEELBASE } from '../shared/vehicle.js'
+import { roadVoice } from '../client/road-audio.js'
 import { splitStreets } from '../client/districts.js'
 import { roadSections } from '../client/ribbons.js'
 import { MODELS } from '../shared/models.js'
@@ -438,6 +439,58 @@ test('tyre profiles follow the rendered deck on later laps and the inside route'
     assert.equal(roadProfile(track, { s: -1, route: 9 }), tyreProfiles[start[track.id] ?? 'asphalt'])
   }
   assert.deepEqual(found, new Set(Object.values(tyreProfiles)))
+})
+
+test('slides follow the contact material through a shortcut, across a bridge and into the sand', () => {
+  const { ctx, sources, noise } = graph()
+  const layers = buildLayers(ctx, noise)
+  const bands = new Map()
+  const band = layers.band
+  layers.band = (out, q, offset) => {
+    const filter = band(out, q, offset)
+    bands.set(q, filter)
+    return filter
+  }
+  const update = roadVoice(ctx, ctx.createGain(), layers, noise)
+  const count = sources.length
+  const slide = (track, s, patch = {}) => {
+    const me = { ...car(), track, s, v: 48, drifting: true, ...patch }
+    update(me, 1, true, TRACKS[track])
+    const grit = bands.get(1.05)
+    return {
+      squeal: bands.get(31).level.value,
+      grit: grit.level.value,
+      hz: grit.level.value ? grit.input.frequency.value : null
+    }
+  }
+
+  const stone = slide('lido', 713.9)
+  assert.ok(stone.squeal > 0 && stone.grit === 0)
+  const beach = slide('lido', 714)
+  assert.ok(beach.squeal < stone.squeal * 0.1 && beach.grit > 0)
+  assert.deepEqual(slide('lido', TRACKS.lido.length + 857), beach)
+  assert.deepEqual(slide('lido', 714, { route: 9 }), beach)
+  assert.deepEqual(slide('lido', 858), stone)
+  assert.deepEqual(slide('vale', 3610, { muddy: true, x: 7.8 }), stone)
+  assert.ok(slide('lido', 234, { muddy: true, x: 3.8 }).squeal < stone.squeal * 0.1)
+  assert.ok(slide('delta', 90).squeal < stone.squeal / 4)
+  assert.ok(slide('vale', 712).squeal < stone.squeal / 4)
+  assert.deepEqual(slide('caldera', 320, { route: 1 }), stone)
+  assert.ok(slide('caldera', 320).grit > 0)
+  const forest = slide('spire', 650, { route: 1 })
+  assert.ok(forest.squeal < slide('spire', 650).squeal)
+  const ash = slide('caldera', 2643, { x: -4.4, muddy: true })
+  const sand = slide('caldera', 172, { x: -0.6, muddy: true })
+  const scree = slide('spire', 2036, { x: -3.2, muddy: true })
+  assert.ok(ash.hz < sand.hz && sand.hz < scree.hz)
+  assert.deepEqual(slide('spire', 1343, { x: -2.4, muddy: true }), scree)
+  assert.deepEqual(slide('spire', 2036, { x: 4 }), stone)
+  for (const extra of [{ chassis: 'hover' }, { air: 0.15 }, { v: 0 }]) {
+    const air = slide('caldera', 2643, { x: -4.4, muddy: true, ...extra })
+    assert.equal(air.squeal, 0)
+    assert.equal(air.grit, 0)
+  }
+  assert.equal(sources.length, count)
 })
 
 test('an axle pair crosses more joints per second at speed, with a shorter gap between wheels', () => {
