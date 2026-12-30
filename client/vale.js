@@ -73,7 +73,11 @@ export function* valeGround(group, track, software) {
   const palette = [0xffdc87, 0xc8d87e, 0x82986e, 0x97bf66].map(value => new T.Color(value))
   const shadow = new Float32Array(position.count)
   const branches = []
-  const rows = []
+  // Keep all sprays of a crown together. Flush a band of planting sites
+  // at a time so distant, unrelated trees never share a long row's bounds.
+  const cluster = 3
+  const thickets = Array.from({ length: Math.ceil(nx / cluster) }, () => [])
+  const groveEnds = []
   const growth = randomSource(6218)
   const clearing = clearLists(track)
   function crown(index, y, size, tile, near, axis) {
@@ -82,6 +86,7 @@ export function* valeGround(group, track, software) {
     // Keep the planting sequences intact beyond the field.
     const omit = clearing(x, z)
     const start = branches.length
+    const thicket = thickets[floor((index % nx) / cluster)]
     // The fourth atlas cell is a tall cypress, never a broadleaf crown.
     if (tile === 3) tile = 4
     const hedge = size < 4
@@ -96,7 +101,7 @@ export function* valeGround(group, track, software) {
         v = species === 4 ? 0.501 : 0.751
       const dx = cos(a) * width * 0.5,
         dz = sin(a) * width * 0.5
-      sprays.push({
+      thicket.push({
         cx,
         base,
         cz,
@@ -295,11 +300,15 @@ export function* valeGround(group, track, software) {
         crown(i, h - 0.15, 1.74 + 1.9 * growth(), 4, false)
         shadow[i] = max(shadow[i], 0.39)
       }
-      // Split the long rows at spatial boundaries. A single visible
-      // tree used to submit every other tree across the whole valley.
-      if (i % 8 === 7 && sprays.length && rows.at(-1) !== sprays.length * 6) rows.push(sprays.length * 6)
     }
-    if (rows.at(-1) !== sprays.length * 6 && sprays.length) rows.push(sprays.length * 6)
+    if ((j + 1) % cluster === 0 || j === nz - 1) {
+      for (const thicket of thickets) {
+        if (!thicket.length) continue
+        sprays.push(...thicket)
+        thicket.length = 0
+        groveEnds.push(sprays.length * 6)
+      }
+    }
     if (j - firstRow === patch || j === nz - 1) {
       for (let left = 0; left < nx - 1; left += patch) {
         const right = min(left + patch, nx - 1)
@@ -426,7 +435,7 @@ export function* valeGround(group, track, software) {
   // Keep one draw per layer and cull whole patches through the road's index buffer.
   const visibility = roadVisibility()
   yield* visibility.registerSteps(earth, ends)
-  yield* visibility.registerSteps(grove, rows)
+  yield* visibility.registerSteps(grove, groveEnds)
   // At the edge of the valley the grid coarsens. All street frontages
   // are on the inner, uniform lattice. Interpolate the same diagonal
   // as face() so the earth below a verge meets its last course.
