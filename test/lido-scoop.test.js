@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import { chaseCamera } from '../client/chase-camera.js'
 import { batches } from '../client/lido-batch.js'
 import { marea } from '../client/lido-marea.js'
 import { lidoBreakers } from '../client/lido-breakers.js'
@@ -59,7 +60,7 @@ test('the moving sound source follows the climbing hull between the two sailing 
   }
 })
 
-test('the bank, both propellers and the climb seek together and leave a quiet sky on a camera cut', () => {
+function flight() {
   const group = new T.Group()
   const b = batches(group, {
     pearl: new T.MeshLambertMaterial(),
@@ -70,13 +71,51 @@ test('the bank, both propellers and the climb seek together and leave a quiet sk
   const draw = b.finish(track)
   const hull = group.getObjectByName('Costa · Marea 7')
   const [props] = hull.children
-  assert.ok(!hull.visible)
-  assert.equal(props.count, 2)
-  assert.ok(hull.geometry.index.count + 2 * props.geometry.index.count < 6000)
   function frame(t, live = true) {
     draw(37, 1 / 60, null, 1, false, live, null, t === null ? null : { scoop: t })
     group.updateMatrixWorld()
   }
+  return { hull, props, frame }
+}
+
+test('the flying boat fills the upper chase view on the jump and the flat lane', () => {
+  const { hull, frame } = flight()
+  frame(2.21)
+  const vertex = new T.Vector3()
+  const extent = new T.Box3()
+  const position = hull.geometry.attributes.position
+  for (const aspect of [16 / 9, 390 / 844]) {
+    const camera = new T.PerspectiveCamera(53, aspect, 0.12, 720)
+    const rig = chaseCamera(camera, new T.Vector3())
+    for (const v of [18, 40, 68, 85]) {
+      for (const [x, lift] of [
+        [-5, 0],
+        [0, 0],
+        [4.4, 0],
+        [4.4, 3]
+      ]) {
+        rig.reset()
+        rig.aim(track, { s: 1255, x, lift, v, steer: 0 }, 1 / 60, 30, 1800, false, 'chase')
+        extent.makeEmpty()
+        for (let i = 0; i < position.count; i++) {
+          vertex.fromBufferAttribute(position, i).applyMatrix4(hull.matrixWorld).project(camera)
+          extent.expandByPoint(vertex)
+        }
+        const { min, max } = extent
+        assert.ok(min.y > 0 && min.z > 0 && max.z < 1)
+        const width = (Math.min(max.x, 1) - Math.max(min.x, -1)) / 2
+        assert.ok(width > (aspect < 1 ? 0.38 : 0.15))
+        assert.ok((max.y + min.y) / 2 < 0.93)
+      }
+    }
+  }
+})
+
+test('the bank, both propellers and the climb seek together and leave a quiet sky on a camera cut', () => {
+  const { hull, props, frame } = flight()
+  assert.ok(!hull.visible)
+  assert.equal(props.count, 2)
+  assert.ok(hull.geometry.index.count + 2 * props.geometry.index.count < 6000)
   frame(2.4)
   assert.ok(hull.visible)
   const pose = hull.matrix.clone()
