@@ -1,3 +1,4 @@
+import { cues } from './course-cues.js'
 import { pools } from './caldera-geology.js'
 import { randomSource } from './caldera-materials.js'
 
@@ -14,6 +15,7 @@ export const fissure = [
   { bank: 1, lake: 2, x: -126, z: 222, bearing: 0.34, lift: 29.4, radius: 5.7, delay: 0.23 },
   { bank: 1, lake: 2, x: -101, z: 225, bearing: -0.08, lift: 25.7, radius: 5.3, delay: 0.61 }
 ]
+export const eruptionIndices = cues.caldera.flatMap(([kind], i) => kind === 'eruption' ? [i] : [])
 export const eruptionLife = 11
 export const streamSize = 80
 
@@ -26,7 +28,7 @@ export function pressure(t) {
 }
 
 // Every parcel starts in the lake. The lighter skin tears into two
-// fragments with opposite impulses so their centre of mass continues
+// pairs of fragments with opposite impulses so their centre of mass continues
 // along the original parabola. No per-frame integration or replay state.
 export function pour(vent, compact) {
   const random = randomSource(90317 + vent.x)

@@ -16,7 +16,7 @@ test('both halves of the lava curtain clear the viaduct throughout their flight'
     const compact = pour(vent, true)
     assert.deepEqual(parcels.slice(0, compact.length), compact)
     for (const p of parcels) {
-      for (const f of [-1, 0, 1]) {
+      for (const f of [-2, -1, 0, 1, 2]) {
         for (let t = 0; t <= eruptionLife; t += 0.125) {
           const { x, y, z } = flight(out, p, t, f)
           if (y < p.y) break
