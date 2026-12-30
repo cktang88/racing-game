@@ -62,20 +62,26 @@ PROFILE=four-core FRAMES=10 WARM=4 STATION=2912 node scripts/performance.mjs val
 
 ### Bridge, airshow and street views
 
-These [24 runs](racing/bridge-frame-times.csv) compare two snapshots, before the latest roadside art. They include three demanding views added after the first event sample. On this host, average CPU work fell in all six views. The biggest reduction in geometry came at the Roman circus, where the renderer issued about 40% of the original triangle count.
+With the new roads and bridges, an eight-car field finished each sampled frame in about half the previous time on this software renderer. CPU work fell **47–62%** across the six views. The [24 runs](racing/road-frame-times.csv) compare the same sections at `904568e` and `d4b196f`. The latter includes the smaller buffer, changes to shadows and visible geometry, and the new scenery. The results measure those changes together.
 
 | View | Start (m) | Complete (ms) | Before ÷ after | CPU (ms) | Draw calls | Triangles |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Caldera Run · rim arch | 2,548 | 5,481 → 2,358 | 2.32× | 10,177 → 4,439 | 384 → 246 | 581,898 → 305,683 |
-| Costa Lido · flying boat | 1,256 | 3,155 → 1,402 | 2.25× | 6,423 → 2,635 | 353 → 252 | 512,058 → 264,700 |
-| Bellfort Vale · joust | 2,895 | 1,869 → 806 | 2.32× | 3,924 → 1,662 | 321 → 227 | 479,586 → 299,504 |
-| Spire Pass · airshow | 2,027 | 2,407 → 1,125 | 2.14× | 4,807 → 2,316 | 354 → 214 | 739,089 → 409,111 |
-| Via Imperia · circus | 90 | 3,648 → 1,284 | 2.84× | 7,290 → 2,684 | 532 → 308 | 790,658 → 319,337 |
-| Nami Crossing · bridge | 1,451 | 3,010 → 1,150 | 2.62× | 5,860 → 2,452 | 311 → 202 | 478,795 → 235,220 |
+| Costa Lido · flying boat | 1,256 | 3,590 → 1,238 | 2.90× | 8,516 → 3,243 | 353 → 244 | 512,058 → 253,852 |
+| Caldera Run · rim | 2,548 | 4,438 → 2,093 | 2.12× | 11,066 → 5,418 | 384 → 246 | 581,898 → 296,336 |
+| Nami Crossing · port | 1,451 | 3,401 → 1,740 | 1.95× | 7,276 → 3,329 | 311 → 202 | 478,648 → 235,108 |
+| Spire Pass · flypast | 2,027 | 3,103 → 1,241 | 2.50× | 6,836 → 2,740 | 354 → 210 | 739,009 → 398,136 |
+| Via Imperia · circus | 90 | 3,405 → 1,314 | 2.59× | 8,814 → 3,394 | 531 → 306 | 790,278 → 318,610 |
+| Bellfort Vale · joust | 2,895 | 2,265 → 1,033 | 2.19× | 4,743 → 2,496 | 321 → 224 | 480,063 → 297,090 |
 
-The eight-car field travelled ten metres per run after four warm-up frames. The comparison uses the same Chromium 156 SwiftShader driver, instrumented script and four-core browser settings as above. Revision `904568e` drew 1024 × 614. Revision `8505284` drew 768 × 460 and used the revised geometry, shadows and car detail. Each row averages two passes per revision, with the order reversed on the second pair.
+For each row we ran one pair in each order. We warmed four frames and measured ten as the field moved forward one metre per frame. Each cell gives the mean of the two run summaries per revision. **Nami had the smallest gain.** Its two new medians were 1,412 and 2,069 ms, versus 2,560 and 4,242 ms before. Variation between trials is one reason to check the CPU and geometry counts as well as wall time.
 
-The benchmark and a championship test shared the host. We launched the processes with separate three-core and two-core CPU masks. SwiftShader can assign its worker threads to overlapping cores independently of those masks, so the two workloads could compete. Timings varied even within a pair. For example the two new Caldera runs took 2,920 and 1,797 ms per frame at the median. These samples measure relative work at specific viewpoints. A laptop GPU can give a different result, and a whole lap includes other costs.
+We used the same script from `d4b196f` in both checkouts. The four-core profile simulated device hints on Chromium 156.0.8078.79 with SwiftShader. The 1024 × 614 viewport drew 1024 × 614 on the control and 768 × 460 on the new build. Browser and graphics threads shared three pinned host cores. Other work ran on the two remaining cores under a common CPU quota. These are short, synchronized readback tests. They cannot predict a full lap’s frame rate on a hardware GPU.
+
+```sh
+PROFILE=four-core FRAMES=10 WARM=4 STATION=2548 node scripts/performance.mjs caldera
+```
+
+The [earlier set of 24 runs](racing/bridge-frame-times.csv) covers the same views at `904568e` and `8505284` before the roadside changes. Its graphics threads could share cores with a concurrent championship test.
 
 ## Software WebGL in Performance mode
 
