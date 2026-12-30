@@ -456,6 +456,11 @@ function displays() {
       errors.push('competing drift and wall cues')
     const direction = getComputedStyle(el('status')).flexDirection
     if (direction !== (grind < 0 ? 'row' : 'row-reverse')) errors.push('wall marker on wrong side')
+    race.time += 0.31
+    draw({ grind })
+    if (value('status') !== (grind < 0 ? 'Steer right' : 'Steer left'))
+      errors.push('continued rail contact needs a direction away from the wall')
+    race.time -= 0.31
   }
   draw({ grind: 0, crash: 0, railTime: 0.05 })
   if (document.querySelector('[data-wall],.rh-wall')) errors.push('wall penalty after steering clear')

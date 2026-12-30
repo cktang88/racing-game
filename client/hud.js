@@ -167,7 +167,10 @@ export function createHUD(root, sound, activate) {
     caught,
     announced = 0,
     priority = 0
-  let strike, lastPower = -Infinity,
+  let strike,
+    grindSide = 0,
+    grindStart = 0,
+    lastPower = -Infinity,
     waveTime,
     waveHits
   const touchMode = matchMedia('(pointer: coarse)')
@@ -394,12 +397,22 @@ export function createHUD(root, sound, activate) {
     // A hard glance may be over before the next network snapshot.
     // Keep its direction readable briefly, unless a new drift has started.
     if (strike && (race.time - strike.time > 0.55 || race.time < strike.time - 0.1 || me.drifting)) strike = null
-    const contact = me.grind || strike?.side
+    // A glance only needs the penalty. A sustained grind needs a way
+    // out. Physics clears grind the instant the driver steers away.
+    const grind = racing ? me.grind || 0 : 0
+    if (grind !== grindSide || race.time < grindStart) {
+      grindSide = grind
+      grindStart = race.time
+    }
+    if (grind) strike = null
+    const contact = grind || strike?.side
     const wall = contact && racing ? (contact < 0 ? 'left' : 'right') : ''
     if (wall) {
       if (hud.dataset.wall !== wall) hud.dataset.wall = wall
     } else if (hud.hasAttribute('data-wall')) hud.removeAttribute('data-wall')
-    const status = wall ? 'Wall · speed loss' : usualStatus
+    const stuck = grind && race.time - grindStart >= 0.28
+    const warningText = stuck ? (grind < 0 ? 'Steer right' : 'Steer left') : 'Wall · speed loss'
+    const status = wall ? warningText : usualStatus
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || (me.muddy && me.power !== 'trail') || me.oil))
     ui.status.classList.toggle('rh-surface', !!rough && status === surface)
     const showSlide = slide && status === slide
@@ -500,6 +513,7 @@ export function createHUD(root, sound, activate) {
     power = item = undefined
     trait.reset()
     strike = null
+    grindSide = grindStart = 0
     waveTime = lastPower = -Infinity
     waveHits = 0
     caught = false
