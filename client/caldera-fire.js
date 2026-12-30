@@ -109,8 +109,98 @@ function spring({ batch, ground }, [cx, cz, y, w, h, angle], random) {
   }
 }
 
-function lake({ batch }, [cx, cz, y, w, h, angle], random) {
+// Use the actual molten perimeter, including its ripples. The crater
+// overlaps the lower lake and the terrain can be 23 m below its lip.
+function lavaBank({ batch, ground }, pool, rim, phase) {
+  const [cx, cz] = pool
+  const bank = batch('basalt', cx, cz)
+  // Spill across the two saddles facing the next basin. These ranges
+  // refer to the 68 shoreline sectors, before subdividing the rock.
+  const falls =
+    pool === pools[0]
+      ? [
+          [7, 9.5],
+          [12, 13.5]
+        ]
+      : pool === pools[1]
+        ? [[1, 3]]
+        : []
+  const stream = falls.length && batch('current', cx, cz)
+  const steps = falls.length ? 2 : 1
+  const wraps = Math.round((tau * pool[3]) / 8)
+  let previous, lastFlow, start
+  for (let i = 0; i <= rim.length * steps; i++) {
+    const u = i / steps
+    const left = Math.floor(u)
+    const a = rim[left % rim.length],
+      b = rim[(left + 1) % rim.length]
+    const x = a[0] + (b[0] - a[0]) * (u - left),
+      y = a[1] + (b[1] - a[1]) * (u - left),
+      z = a[2] + (b[2] - a[2]) * (u - left)
+    const radius = hypot(x - cx, z - cz)
+    const dx = (x - cx) / radius,
+      dz = (z - cz) / radius
+    const angle = (tau * u) / rim.length
+    const joint = sin(23 * angle + phase) * 0.42 + cos(51 * angle) * 0.33 + cos(9 * angle) * 0.25
+    const spill = falls.find(([from, to]) => u >= from && u <= to)
+    const t = spill && (u - spill[0]) / (spill[1] - spill[0])
+    const cut = spill ? min(1, 5 * t, 5 - 5 * t) : 0
+    // A broken fin of rock separates the two upper spillways.
+    const spur = falls.length > 1 ? max(0, 1 - Math.abs(u - 10.5) * 0.8) : 0
+    const crest = (0.96 + 0.85 * joint) * (1 - cut) - 0.09 + 3.6 * spur
+    const height = max(2.7, y - ground(x, z))
+    const toe = 2.7 + min(6.1, height * 0.32) + joint + 5 * spur
+    const foot = min(y - height, ground(x + dx * toe, z + dz * toe)) - 2
+    const ridge = 0.14 * joint + 0.07 * cos(44 * angle)
+    const profile = [
+      [-1.31, -0.51, 0xb84931, 0.8],
+      [-0.39, 0.12 * crest, 0xef7741, 2],
+      [0.07, crest, 0xd4a68d, 2.4],
+      [1.11 + joint * 0.54 + 3.6 * spur, crest * 0.77, 0xc6b8ad, 3.1],
+      [toe * (0.4 + ridge + 0.17 * spur), -height * (0.21 + ridge * 0.31), 0xbab4c7, 2.38],
+      [toe * (0.55 + ridge + 0.11 * spur), -height * (0.39 + ridge * 0.68), 0x978e98, 1.69],
+      [toe * (0.84 + ridge * 0.7), -height * (0.42 + ridge * 0.68), 0xd8c8bc, 3.32],
+      [toe, foot - y, 0xca6947, 1.32]
+    ]
+    const rock = [],
+      flow = []
+    let travel = 0
+    for (const [j, [out, rise, color, light]] of profile.entries()) {
+      if (j) travel += hypot(out - profile[j - 1][0], rise - profile[j - 1][1])
+      const point = [x + dx * out, y + rise, z + dz * out]
+      rock.push(
+        u === rim.length
+          ? bank.repeat(start[j], wraps, -travel / 8)
+          : bank.vertex(point, color, light * (0.94 + 0.5 * joint), (wraps * u) / rim.length, -travel / 8)
+      )
+      if (spill) {
+        // Sink the margins into the notch. The moving texture follows
+        // distance down the same broken wall as the basalt underneath.
+        const lift = cut * 0.62 - 0.29
+        flow.push(
+          stream.vertex(
+            [point[0] + dx * lift, point[1] + lift, point[2] + dz * lift],
+            0xff6426,
+            cut * (0.97 + joint * 0.34),
+            t,
+            -travel / 11 + 0.04 * joint
+          )
+        )
+      }
+    }
+    if (previous) bank.join(rock, previous)
+    else start = rock
+    if (spill && lastFlow) stream.join(flow, lastFlow)
+    previous = rock
+    lastFlow = spill && flow
+  }
+}
+
+function lake(context, pool, random) {
+  const { batch } = context
+  const [cx, cz, y, w, h, angle] = pool
   const mesh = batch('incandescent', cx, cz)
+  const rim = []
   const c = cos(angle),
     s = sin(angle)
   const n = 68,
@@ -126,15 +216,16 @@ function lake({ batch }, [cx, cz, y, w, h, angle], random) {
         z = cz + w * cos(a) * q * s + h * sin(a) * q * c
       const u = x / 29 + 0.0043 * z + 0.011 * sin(i * 0.71)
       const v = z / 33 + 0.011 * sin(x * 0.19)
-      row.push(
-        mesh.vertex([x, y + 0.31 * random(), z], r > 1 ? 0xf67029 : 0xb8c2e9, 1.72 + 1.37 * random(), u, v)
-      )
+      const p = [x, y + 0.31 * random(), z]
+      if (r > 1) rim.push(p)
+      row.push(mesh.vertex(p, r > 1 ? 0xf67029 : 0xb8c2e9, 1.72 + 1.37 * random(), u, v))
     }
     row.push(row[0])
     if (prev) mesh.join(prev, row)
     else for (let i = 0; i < n; i++) mesh.triangle(center, row[i + 1], row[i])
     prev = row
   }
+  lavaBank(context, pool, rim, phase)
 }
 
 export function* fireFields(context) {
