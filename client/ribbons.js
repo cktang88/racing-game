@@ -1,3 +1,4 @@
+import { roadDetail } from './road-detail.js'
 import { normalSteps } from './geometry-steps.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
@@ -29,8 +30,10 @@ export function ribbons(scene, track) {
     panel
   ) {
     if (!batches.has(material))
-      batches.set(material, { pos: [], uv: [], mask: [], wear: [], index: [], color: [], ends: [] })
-    const { pos, uv, mask, wear, index, color, ends } = batches.get(material)
+      batches.set(material, {
+        pos: [], uv: [], mask: [], wear: [], index: [], color: [], ends: [], widths: []
+      })
+    const { pos, uv, mask, wear, index, color, ends, widths } = batches.get(material)
     const n = Math.ceil((end - start) / step)
     const interval = Math.max(1, Math.round(22 / step))
     let previous = null,
@@ -108,7 +111,13 @@ export function ribbons(scene, track) {
           index.push(a, a + 1, b, b, a + 1, b + 1)
         }
       }
-      if (i < n && (i === n - 1 || (i + 1) % interval === 0)) ends.push(index.length)
+      if (i < n && (i === n - 1 || (i + 1) % interval === 0)) {
+        ends.push(index.length)
+        // Wide deck strips and the two-coordinate rail atlas have
+        // known topology. Keep paint, junction decals and masks intact.
+        const rail = panel?.length === 2 && !material.userData.painted
+        widths.push(road && !panel ? 6 : rail ? 1 : 0)
+      }
     }
   }
   function flush() {
@@ -116,7 +125,7 @@ export function ribbons(scene, track) {
   }
 
   function* flushSteps() {
-    for (const [material, { pos, uv, mask, wear, index, color, ends }] of batches) {
+    for (const [material, { pos, uv, mask, wear, index, color, ends, widths }] of batches) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
@@ -130,7 +139,8 @@ export function ribbons(scene, track) {
       g.computeBoundingSphere()
       const mesh = new T.Mesh(g, material)
       mesh.receiveShadow = true
-      yield* visibility.registerSteps(mesh, ends)
+      const detail = roadDetail(g.attributes.position.array, widths)
+      yield* visibility.registerSteps(mesh, ends, undefined, null, detail)
       if (material.userData.painted) mesh.renderOrder = -7
       if (material.name === 'Standing water') mesh.renderOrder = -6
       scene.add(mesh)

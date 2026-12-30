@@ -1,6 +1,16 @@
 import { finishBuild } from './build-steps.js'
 import { Box3, BufferAttribute, Frustum, Matrix4, Vector3 } from 'three'
 
+// An axis-aligned envelope keeps the fine mesh a little longer near
+// diagonal sightlines. Most distant cells need only one comparison.
+function outside(box, eye, radius) {
+  return (
+    eye.x < box.min.x - radius || eye.x > box.max.x + radius ||
+    eye.z < box.min.z - radius || eye.z > box.max.z + radius ||
+    eye.y < box.min.y - radius || eye.y > box.max.y + radius
+  )
+}
+
 // Each long strip lives in one indexed mesh per material. Keep all vertices
 // fixed for smooth normals across cut boundaries and junctions. Only compact
 // complete cells of triangles into the front of the GPU's index buffer.
@@ -67,7 +77,7 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail) {
           continue
         }
         if (cell.levels) {
-          const far = depth && cell.box.distanceToPoint(camera.position) > depth
+          const far = depth && outside(cell.box, camera.position, depth)
           const list = far ? cell.levels.distant : cell.levels.fine
           if (cell.indices !== list) {
             cell.indices = list
