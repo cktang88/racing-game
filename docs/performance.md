@@ -58,6 +58,23 @@ We ran each pair in one order and then the reverse. Each cell averages the two r
 PROFILE=four-core FRAMES=10 WARM=4 STATION=2912 node scripts/performance.mjs vale
 ```
 
+### Bridge, airshow and street views
+
+These [24 runs](racing/bridge-frame-times.csv) compare two snapshots, before the latest roadside art. They include three demanding views added after the first event sample. On this host, average CPU work fell in all six views. The biggest reduction in geometry came at the Roman circus, where the renderer issued about 40% of the original triangle count.
+
+| View | Start (m) | Complete (ms) | Before ÷ after | CPU (ms) | Draw calls | Triangles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Caldera Run · rim arch | 2,548 | 5,481 → 2,358 | 2.32× | 10,177 → 4,439 | 384 → 246 | 581,898 → 305,683 |
+| Costa Lido · flying boat | 1,256 | 3,155 → 1,402 | 2.25× | 6,423 → 2,635 | 353 → 252 | 512,058 → 264,700 |
+| Bellfort Vale · joust | 2,895 | 1,869 → 806 | 2.32× | 3,924 → 1,662 | 321 → 227 | 479,586 → 299,504 |
+| Spire Pass · airshow | 2,027 | 2,407 → 1,125 | 2.14× | 4,807 → 2,316 | 354 → 214 | 739,089 → 409,111 |
+| Via Imperia · circus | 90 | 3,648 → 1,284 | 2.84× | 7,290 → 2,684 | 532 → 308 | 790,658 → 319,337 |
+| Nami Crossing · bridge | 1,451 | 3,010 → 1,150 | 2.62× | 5,860 → 2,452 | 311 → 202 | 478,795 → 235,220 |
+
+The eight-car field travelled ten metres per run after four warm-up frames. The comparison uses the same Chromium 156 SwiftShader driver, instrumented script and four-core browser settings as above. Revision `904568e` drew 1024 × 614. Revision `8505284` drew 768 × 460 and used the revised geometry, shadows and car detail. Each row averages two passes per revision, with the order reversed on the second pair.
+
+The software renderer ran on three CPU cores while a separate championship test used two other cores on the same host. Timings varied even within a pair. For example the two new Caldera runs took 2,920 and 1,797 ms per frame at the median. These samples measure relative work at specific viewpoints. A laptop GPU can give a different result, and a whole lap includes other costs.
+
 ## December 27 pass
 
 At a fixed initial pack before the first pickups, the cell culler reduced submitted triangles without splitting the road into more draws. The camera test checks 54 views on each course including both cuts, crests, and portrait orientations. The visual test uses a static 658 × 394 buffer and the software path. Further scenery changes can move these counts.
