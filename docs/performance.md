@@ -36,6 +36,38 @@ Add `LINKS=1` to count WebGL program links in the production drawing worker. For
 
 Compare like-for-like results with the same adapter, quality, CPU allocation and background load. Check ticks and metres too. A live sprint can cover different ground when frames arrive late. Use the fixed-camera test above to isolate graphics costs.
 
+## Performance mode across six circuits
+
+The eight-car scenes below took **51–55% less time per completed frame** in [675b58a](https://github.com/cktang88/racing-game/commit/675b58a) than in [4cf24cc](https://github.com/cktang88/racing-game/commit/4cf24cc). This includes a change in starting resolution from **883 × 496 to 640 × 360** at the same 1080p viewport. That cuts the pixel count by 47% and softens thin details such as lettering. The renderer also submits fewer draws and triangles. For example, on Spire Pass it skips rocks hidden behind the road and sends smaller groups of bridge beams.
+
+These tests used a software driver with a blocking readback on each frame. The ratios describe the sampled views on this machine. A full race on a graphics card can give different results.
+
+| View | Start (m) | Completed frame (ms) | Before ÷ after | Draw calls | Triangles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Costa Lido · flying boat | 1,256 | 1,436 → 688 | 2.09× | 247 → 212 | 256,326 → 205,325 |
+| Caldera Run · crater rim | 2,548 | 3,193 → 1,436 | 2.22× | 248 → 228 | 306,616 → 230,648 |
+| Nami Crossing · harbour | 1,451 | 1,973 → 968 | 2.04× | 207 → 187 | 237,548 → 187,736 |
+| Spire Pass · flypast | 2,027 | 1,816 → 828 | 2.19× | 210 → 187 | 403,178 → 224,428 |
+| Via Imperia · circus | 90 | 2,447 → 1,119 | 2.19× | 306.5 → 240 | 321,018 → 268,134 |
+| Bellfort Vale · joust | 2,895 | 1,637 → 750 | 2.18× | 226 → 203 | 298,602 → 253,307 |
+
+[All 24 runs](racing/performance-preset.csv) · [Per-pixel counts by pass](racing/frame-writes.csv)
+
+The heat maps show one extra frame from the first run of each build. Blue means the scene wrote a pixel once. Pink and white mark overlapping layers, such as the spray in front of the cars. At the circus, the share of pixels written one to three times rose from 54% to 77%. Reflections and spray still make the harbour expensive, with 35% of pixels outside that range.
+
+![Surviving colour writes at six locations. Mean writes per scene pixel dropped on every circuit, from 2.35–4.24 to 1.83–3.10.](racing/frame-writes.png)
+
+### Reproducing the comparison
+
+Use the same [test harness](../scripts/performance.mjs) and [write counter](../scripts/overdraw.mjs) from `675b58a` with the working directory set to each checkout. For each course, run one pair and reverse the order for the second pair. Replace `STATION` with the distance in the table and change the circuit ID and output folder for each test.
+
+```sh
+PROFILE=four-core LAPTOP=1 QUALITY=speed STATION=1256 WARM=4 FRAMES=8 \
+  OVERDRAW=1 SHOTS=/tmp/lido-1 node /path/to/675b58a/scripts/performance.mjs lido
+```
+
+Chromium 156.0.8078.79 used ANGLE SwiftShader on Linux with two assigned CPU cores. The four-core browser profile selects the normal WebGL graphics path by overriding device hints and hiding software detection during initialization. Each run warms four frames and measures eight at 60 m/s, moving one metre per frame. The table averages the two run medians per build and computes ratios before rounding. The 90th percentile in each eight-frame run is its slowest frame. Timing varies with host load.
+
 ## Adaptive graphics on a four-core profile
 
 To reproduce the starting resolution of a 1080p laptop, use `LAPTOP=1 PROFILE=four-core FRAMES=8 WARM=4 node scripts/performance.mjs lido`. Check for `"viewport":[1920,1080]` and `"size":[960,540]` in the output. `LAPTOP` changes only the desktop viewport. `PROFILE` supplies the device hints. The phone preset takes precedence over the desktop viewport.
