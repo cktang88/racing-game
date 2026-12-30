@@ -17,7 +17,7 @@ The [current chase gallery](../README.md#a-lap-in-pictures) includes highlights 
 | [Nami, 93 m](racing/field/nami-shells.webp) | Two shells bloom on the opening straight. Listen for seven separate reports on the later bridge. |
 | [Lido, 651 m](racing/field/lido-crest.webp) | The crest curls, throws spray over the wall and drains in streams. There’s a second break on the return leg. |
 | [Lido, 1,253 m](racing/field/lido-marea.webp) | As the car leaves the ramp, Marea 7 banks across the road. Two streams of water break into spray above the boats. |
-| [Caldera, 2,000 m](racing/field/caldera-vent.webp) | The two flanged release valves open in succession. The wind carries the jets away from the pipe. |
+| [Caldera, 2,001 m](racing/field/caldera-vent.webp) | The two flanged release valves open in succession. The wind carries the jets away from the pipe. |
 | [Caldera, 2,541 m](racing/field/caldera-rim.webp) | Watch the steel take on an orange reflection as the first three vents fire. Three more follow along the curve beyond the arch. |
 
 ## Earlier camera studies

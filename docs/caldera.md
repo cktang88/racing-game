@@ -61,6 +61,14 @@ The basalt joints, collapsed tube and spillways share [Dark Rock](https://polyha
 - The wind simulation updates one indexed mesh with a fixed capacity. It uses soft, depth-tested atlas quads. Fine grit and dust layers thin out at reduced resolution. The plumes are a visual effect and have no effect on grip or visibility in the simulation.
 - Bounds include the rock displacement allowance. The camera culls whole static cells. Smaller plants, loose stones, lamp halos and shadow strips also have distance limits. The stage owns every mesh and texture and can dispose of them at a circuit switch.
 
+## Reading the surface
+
+| Salt flat · 1,296 m | Cooling towers · 2,001 m |
+| --- | --- |
+| [![A sweep of cracked salt crust past the wind pump](racing/field/caldera-salt.webp)](racing/field/caldera-salt.webp) | [![Two valves vent behind the wooden turn boards on the cinder track](racing/field/caldera-vent.webp)](racing/field/caldera-vent.webp) |
+
+The tyre grooves are easiest to see where the red wash crosses the white salt. Look for the wooden arrows against the rock. Farther on, the pipe beside the cooling towers vents twice. Three closely spaced boards mark the curve through the steam.
+
 ## Crossing the rim
 
 [![A car on boost enters the arch as lava sprays up past the right-hand rail](racing/field/caldera-rim.webp)](racing/field/caldera-rim.webp)
@@ -70,6 +78,10 @@ Past the cooling towers, watch the water vapour give way to black smoke on the r
 The steel arch spans the straight from 2,554 to 2,624 m. Both ribs rise 17.8 m. Five level frames connect them above traffic. Each pair of vertical hangers carries a beam under the road. Beyond the far bearing the road turns left onto a separate trestle.
 
 The [bridge checks](../test/caldera-crossing.test.js) measure both road edges against the line of the hangers, the grade along the four viaducts and the clearance under every cross frame. They also check the steel under both shoulders of Eagle Ridge every half metre from fork to merge.
+
+[![At the far end of the span, the second bank of vents erupts outside the left bend](racing/field/caldera-exit.webp)](racing/field/caldera-exit.webp)
+
+As the steel plates give way to cinders, line up with the pickups. The vents on the outside of the bend are harmless. Leave enough room to steer left at the first board.
 
 ## Review stations
 
