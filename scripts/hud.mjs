@@ -244,6 +244,7 @@ function inspect(touch) {
     if (!!visible('.rh-threat').length !== (mode === 'alert' || mode === 'dodge'))
       failures.push(mode + ' rear approach state')
     if (visible('#touch button').length !== (touch ? 6 : 0)) failures.push(mode + ' pedal count')
+    if (!!visible('.stick-guide').length !== (touch && mode === 'grid')) failures.push(mode + ' steer guide')
     if (visible('.rh-flank').length !== (mode === 'grid' ? 0 : 2)) failures.push('blind side markers')
     if (mode === 'race' && innerWidth >= 760 && innerWidth / innerHeight >= 1.7) {
       // Projected car width scales with height on landscape screens.
@@ -265,7 +266,7 @@ function inspect(touch) {
     }
     const regions = []
     for (const el of visible(
-      '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-sliding,.rh-drift-tip,.rh-wall,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button:not(.stick)'
+      '.rh-rank,.rh-gap,.rh-item,.rh-split,.rh-passive,.rh-status,.rh-sliding,.rh-drift-tip,.rh-wall,.rh-speed,.rh-flank,.rh-meter,.rh-boost,.rh-route,.rh-count:not(:empty),.rh-notice span:not(:empty),.rh-threat,#tools,#pending,#touch button:not(.stick),.stick-guide'
     )) {
       const name = el.id || el.dataset.part || el.classList[0] || el.parentNode.className
       const rect = el.getBoundingClientRect()
@@ -405,6 +406,7 @@ function displays() {
     if (value('itemName') !== data.name || !el('itemIcon').querySelector('img') || !value('instruction'))
       errors.push(item)
   }
+  const guide = document.querySelector('.stick-guide')
   const button = document.querySelector('#touch .boost')
   hud.boostLabel('Boost + Drift', true, true)
   if (value('boostAction') !== 'Boost held' || button.getAttribute('aria-pressed') !== 'true')
@@ -425,12 +427,17 @@ function displays() {
   }
   hud.update(race, me, -110, true)
   if (value('status') !== 'Hold RT for speed') errors.push('grid throttle')
+  if (guide.checkVisibility()) errors.push('touch guide on controller')
   hud.update(race, me, -109, true, Infinity, null, true)
   if (value('status') !== 'Turn + hold X') errors.push('controller drift prompt')
   hud.update(race, me, -105, false, Infinity, null, true)
   const hint = matchMedia('(pointer: coarse)').matches ? 'Turn + Drift' : 'Turn + Space'
   if (value('status') !== hint) errors.push('drift prompt')
   draw({ item: null })
+  if (guide.checkVisibility() !== touch) errors.push('steer guide after launch')
+  document.body.dataset.training = 'steer'
+  if (guide.checkVisibility()) errors.push('race guide in lesson')
+  delete document.body.dataset.training
   if (!el('item').hidden || document.querySelector('#touch[data-loaded]')) errors.push('empty pickup')
   for (const [power, data] of Object.entries(POWERS)) {
     draw({ power })
@@ -580,6 +587,17 @@ async function gestures(page) {
 
   const { width, height } = page.viewportSize()
   const dial = page.locator('.stick-dial')
+  const guide = page.locator('.stick-guide')
+  await page.evaluate(() => window.raceTest.update('grid'))
+  if (await guide.count()) {
+    assert.ok(await guide.isVisible())
+    const tap = await centre('stick-guide', 0)
+    await send('touchStart', [tap])
+    assert.deepEqual(await down(), ['stick'])
+    assert.ok(await guide.isHidden())
+    await send('touchEnd')
+    assert.ok(await guide.isVisible())
+  }
   for (const [x, y] of [
     [17, 44],
     [width * 0.47, height * 0.74],
@@ -594,6 +612,7 @@ async function gestures(page) {
     assert.equal(await steer(), 1)
     await send('touchEnd', [point])
     assert.equal(await steer(), 0)
+    assert.ok(await guide.isHidden(), 'no repeat prompt after steering')
     assert.deepEqual(await down(), ['gas'])
     await send('touchEnd')
     assert.deepEqual(await log(), ['gas+', 'gas-'])

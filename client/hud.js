@@ -266,6 +266,10 @@ export function createHUD(root, sound, activate) {
       ui.count.classList.toggle('rh-go', count === 'GO!')
       pulse(ui.count, 1.28, 320)
     }
+    if (touchMode.matches) {
+      const opening = ticks != null && ticks < 5 * 60 && me.finish == null
+      touch?.toggleAttribute('data-steer-guide', opening && !controller)
+    }
 
     // Rapid use and re-collection can leave the same item on two
     // consecutive snapshots. Re-arm its catch even when the id matches.
@@ -520,6 +524,7 @@ export function createHUD(root, sound, activate) {
     ui.free.hidden = true
     ui.boostReady.hidden = true
     touch?.removeAttribute('data-armed')
+    touch?.removeAttribute('data-steer-guide')
     mapTime = -1
     revs.reset()
     brakes.reset()

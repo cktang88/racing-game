@@ -107,6 +107,41 @@
     background: repeating-linear-gradient(90deg, var(--tone) 0 12%, transparent 12% 30%);
     border-radius: 50%;
   }
+  #touch .stick-guide {
+    display: none;
+    position: absolute;
+    left: max(env(safe-area-inset-left), min(6vw, 62px));
+    bottom: calc(var(--safe-base) + var(--pedal-height) / 2 - 2.1em);
+    width: 7.8em;
+    place-items: center;
+    grid-template-columns: 1fr 2.4em 1fr;
+    row-gap: 0.24em;
+    filter: drop-shadow(0 2px 3px #02081088);
+  }
+  body:not([data-training]) #touch[data-steer-guide] .stick:not([data-pressed]) .stick-guide {
+    display: grid;
+  }
+  #touch .stick-guide .stick-cap {
+    position: relative;
+    width: 100%;
+  }
+  #touch .stick-guide::before,
+  #touch .stick-guide::after {
+    content: '';
+    width: 1.35em;
+    height: 1.15em;
+    background: #84f8ff;
+    clip-path: polygon(0 50%, 60% 0, 60% 37%, 100% 37%, 100% 63%, 60% 63%, 60% 100%);
+  }
+  #touch .stick-guide::after {
+    transform: scaleX(-1);
+  }
+  #touch .stick-guide b {
+    grid-area: 2 / 1 / 3 / 4;
+    background: #06172ae3;
+    padding: 0.22em 0.8em 0.3em;
+    clip-path: polygon(0.35em 0, 100% 0, calc(100% - 0.35em) 100%, 0 100%);
+  }
   /* Faces flex inside stable, rectangular targets. The long accelerator
      shares its entire inside edge with the two slide actions. */
   #touch button:not(.stick)::before {
@@ -231,6 +266,9 @@
   }
   #touch .stick-dial {
     --ring: 90px;
+  }
+  #touch .stick-guide {
+    bottom: calc(var(--safe-base) + 4px);
   }
 }
 @media (pointer: coarse) and (min-width: 600px) {

@@ -14,7 +14,11 @@ export function steeringStick(root, change) {
   const dial = document.createElement('span')
   dial.className = 'stick-dial'
   dial.innerHTML = '<span class="stick-ring"></span><span class="stick-cap"></span>'
-  stick.append(dial)
+  const guide = document.createElement('span')
+  guide.className = 'stick-guide'
+  guide.setAttribute('aria-hidden', 'true')
+  guide.innerHTML = '<i class="stick-cap"></i><b>Drag to steer</b>'
+  stick.append(dial, guide)
   root.append(stick)
   let owner,
     center,
@@ -26,6 +30,9 @@ export function steeringStick(root, change) {
     stick.style.setProperty('--throw', axis)
     const next = stickAxis(axis, 0.12)
     if (value === next) return
+    // A tap alone hasn't taught the driver to drag. Retire the hint
+    // across restarts only once the thumb has actually steered.
+    if (guide.parentNode) guide.remove()
     value = next
     change(next)
   }
