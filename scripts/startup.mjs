@@ -68,7 +68,7 @@ try {
   await page.locator('#loading').waitFor({ state: 'hidden' })
   const resources = await page.evaluate(() => window.menuResources)
   assert.deepEqual(resources.filter(path => /^\/(first|road|lido|caldera|nami)\//.test(path)), [])
-  assert.equal(await page.evaluate(() => document.body.dataset.renderer), 'webgl')
+  await page.waitForFunction(() => document.body.dataset.renderer === 'webgl')
   await page.evaluate(() =>
     document.getElementById('scene').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
   )

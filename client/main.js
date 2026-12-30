@@ -9,6 +9,7 @@ import '@fontsource/barlow-condensed/latin-900-italic.css'
 import '@fontsource/barlow-condensed/latin-900.css'
 import './style.css'
 import { openRenderer } from './open-renderer.js'
+import { startingRenderer } from './starting-renderer.js'
 import { loadMeter } from './load-meter.js'
 import { createAudio } from './audio.js'
 import { driverShow } from './course-cues.js'
@@ -177,16 +178,20 @@ menu.inert = $('tools').inert = true
 const starting = (step, label) =>
   loading.dispatchEvent(new CustomEvent('loadingstage', { detail: { step, label } }))
 starting(1, 'Starting graphics')
-let world
-try {
-  world = await openRenderer(encounters, failGraphics)
-} catch (error) {
-  loading.dispatchEvent(new CustomEvent('stalled', { detail: 'graphics' }))
-  throw error
-}
-const canvas = $('scene')
+const world = startingRenderer(
+  openRenderer(encounters, failGraphics),
+  renderer => {
+    document.body.dataset.adapter = renderer.software ? 'cpu' : 'gpu'
+  },
+  error => {
+    console.error('Unable to start the renderer', error)
+    failGraphics('graphics')
+  }
+)
+// A failed worker or WebGPU attempt can replace the canvas after the
+// player has opened the garage. Keep gestures on its stable parent.
+const canvas = $('surface')
 starting(2, 'Preparing your car')
-document.body.dataset.adapter = world.software ? 'cpu' : 'gpu'
 let map, keyLabels
 function refreshLabels() {
   keyLabels = raceKeys(settings)
@@ -215,7 +220,7 @@ let menuQuietUntil = 0
 let pressedMenuPointer = null
 function prioritizeMenu(event) {
   if (event.pointerId === pressedMenuPointer) pressedMenuPointer = null
-  if (page === 'race' || replay || event.target === canvas) return
+  if (page === 'race' || replay || canvas.contains(event.target)) return
   if (event.type === 'keydown' && (event.repeat || !['Enter', 'Space', 'Escape', 'Tab'].includes(event.code)))
     return
   if (event.type === 'pointerdown') pressedMenuPointer = event.pointerId

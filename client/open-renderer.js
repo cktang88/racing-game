@@ -26,8 +26,8 @@ async function offThread(canvas, choice, encounters, fail) {
   } catch (error) {
     worker?.terminate()
     console.warn('Using the local renderer.', error)
-    // A transferred surface cannot acquire a second context. No input
-    // listeners have been registered on the original element yet.
+    // A transferred surface cannot acquire a second context. Input
+    // listeners stay on the parent when we replace the canvas.
     canvas.replaceWith(canvas.cloneNode())
   }
 }
