@@ -1,8 +1,16 @@
 # Touch driving
 
+**Drag to steer** appears during the countdown and the first five seconds of driving. It disappears under your thumb as you take control.
+
+![Steering guide at the Costa Lido starting lights, with the Gas pedal on the right](racing/tutorial/steer.jpg)
+
 **Touch anywhere on the left half** and drag sideways. The joystick appears under your thumb. Each new touch starts straight, even near the edge. The Shiftgate power button keeps its own tap target. A short drag makes a small correction. Move to the rim for a tight turn. Lift to stop steering and hide the stick. Only horizontal movement counts, so a diagonal swipe won’t change the throttle.
 
 Hold the tall **Gas** pedal at the far right to accelerate. **Boost** is just to its upper left and **Drift** is to its lower left. The red brake and the round item trigger sit farther in. Slide the same thumb onto **Drift** while turning to charge a burst. Return it to **Gas** to release the drift while keeping the throttle down. Sliding from **Gas** onto **Boost** works the same way for stored boost. The optional **Tap both** setting keeps its toggle behavior. Starting a touch directly on **Drift** still works for a coasting drift.
+
+**Slide onto Brake** to cut the throttle and brake without lifting your thumb. You can slide straight through Boost or Drift on the way. Slide back to Gas to accelerate.
+
+![The red brake pedal is active and the throttle is released](racing/tutorial/brake.jpg)
 
 Tap **Item** to fire the pickup pictured on the button.
 

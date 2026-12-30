@@ -1,6 +1,6 @@
 # Turbolido
 
-**1–8 drivers · Six circuits · 2–4 laps · Three.js**
+**1–8 drivers · Six circuits · 1–4 laps · Three.js**
 
 [![Three stunt planes cross the high bridge at sunset on Spire Pass](docs/racing/field/spire-flight.webp)](#a-lap-in-pictures)
 
@@ -19,17 +19,19 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). For your first race, choose **Single player → Single race** on Costa Lido. **Tour** is a good starting field. Sport, Pro and Legend raise the pace. **World series** carries your points across all six circuits and saves between rounds.
+Open [localhost:3000](http://localhost:3000). For a quick first drive, choose **Single player → 1 lap sprint** on Costa Lido. Start on **Tour** and race seven rivals in about a minute. **Sprint again** retries the same course. **Next circuit** keeps your car, difficulty and race length.
+
+Choose **Full race** for two to four laps or **World series** to score points across all six circuits. Series progress saves between rounds. Sprints have a separate personal best and leave your full-race and best-lap times intact.
 
 ### While the circuit loads
 
-Pick a circuit, change your car or open a race as soon as the menu appears. The progress bar shows what the game is building, the percentage reached and an estimate once it has enough information. During a long download or graphics stall, it shows elapsed time. The countdown waits for the starting grid.
+Pick a circuit, change your car or open a race as soon as the menu appears. The progress bar shows what the game is building, the percentage reached and an estimate once it has enough information. During a long download or graphics stall, it shows elapsed time. The grid counter shows how many warm-up frames the renderer has finished. The countdown waits for the grid.
 
-On a slower laptop, start with **Settings → Graphics → Adaptive**. On supported low-memory and four-core devices the race starts at 75% resolution on each axis. Only the 3D picture scales. The controls, driver names and speedometer stay sharp. Try **Performance** for a lighter starting load. [Read the six-circuit measurements](docs/performance.md#adaptive-graphics-on-a-four-core-profile).
+On a slower laptop, start with **Settings → Graphics → Adaptive**. On supported low-memory and four-core devices the race starts at 75% resolution on each axis. Only the 3D picture scales. The controls, driver names and speedometer stay sharp. Try **Performance** for a lighter starting load. If a solo frame stalls, the race slows down so you can still react to the next turn. Online races stay on the server clock. [Read the six-circuit measurements](docs/performance.md#adaptive-graphics-on-a-four-core-profile).
 
 **Updating an older copy**
 
-Open Settings to see the eight-character build ID. The three short circuits run four laps, Spire Pass and Bellfort Vale run three and Via Imperia runs two. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
+Open Settings to see the eight-character build ID. For a Git checkout, stop the server, run `git pull --ff-only origin main` and `npm ci`, then restart with `npm run dev` or `npm start` and reload the tab. The latter checks the built client against the source and rebuilds it if needed. A downloaded HTML file or server ZIP stays at the build it was packaged with. Replace it to update. Use the helmet menu to [export a save](docs/driving.md#save-and-resume) before switching copies.
 
 For a private race, choose **Multiplayer → Create room** and share the five-character code with friends on the [same server](#race-with-friends). Choose **Edit car** to change your model, power, paint or parts without leaving the room. Changes sync as you edit. Select **Back to room** to return to the grid. Before starting, the host can switch **Bots** off beside the room code to race with just the invited players. The choice carries over to rematches. **Quick race** waits up to five seconds and fills open seats with bots.
 
@@ -52,15 +54,17 @@ After a multiplayer race, the host can bring the group back to the **Rematch lob
 
 [![Drift school highlights the controls to release as the road straightens](docs/racing/tutorial/release.jpg)](docs/mobile-controls.md#drift-tutorial)
 
-On a [touchscreen](docs/mobile-controls.md), **touch the left half anywhere** to place the joystick, then drag sideways to steer. Move farther for a tighter turn and lift to straighten. Hold **Gas** on the right. Slide to **Drift** or **Boost** without lifting to keep accelerating. Slide back to **Gas** to release, or lift to coast. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
+On a [touchscreen](docs/mobile-controls.md), follow **Drag to steer** as the lights count down. Start anywhere on the left half and drag sideways. Move farther for a tighter turn and lift to straighten. Hold **Gas** on the right. Slide to **Drift** or **Boost** without lifting to keep accelerating. Slide back to **Gas** to release, across to **Brake** to slow down, or lift to coast. A tap or key press enables sound. In **Settings**, you can change keys or pair drift and boost on one button.
+
+**Pause a solo race.** Press Esc or tap Pause. Closing Settings or How to race brings you back to Pause. Choose **Resume** for a two-second countdown, or press a driving control to move right away.
 
 **Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% stored boost when manual boost is available.
 
 **Tight turns.** Watch for the 60 m and 30 m boards. Amber shows the bend direction. When the red brake cue appears, tap the brake before turning in, settle into a drift, then boost on exit. Carrying too much speed overloads the front tyres and pushes the car wide. The Falco needs earlier braking than the Brina.
 
-**Going wide.** [Rough shoulders](docs/shoulders.md) open up around bends. Mudlark keeps grip and earns boost on a clean exit. Steer off the wall quickly to avoid extra drag.
+**Going wide.** [Rough shoulders](docs/shoulders.md) open up around bends. Mudlark keeps grip and earns boost on a clean exit. If you scrape along a barrier, follow **Steer left** or **Steer right** to pull clear and regain speed.
 
-**First overtake.** Catch the cyan strip on the right. At the first row, steer left for Bolt, centre for Shield or right for Mine. Take the yellow ramp over the mud. Tuck in behind another car to build charge, then pull alongside and spend it. Release a charged drift for a free burst.
+**First overtake.** Catch the cyan strip on the right. At the first row, steer left for Bolt, centre for Shield or right for Mine. Bolt shows its tracking range until it can name a target. Take the yellow ramp over the mud. Tuck in behind another car to build charge, then pull alongside and spend it. Release a charged drift for a free burst.
 
 [See how to hold a lead](docs/race-pace.md) · [Learn the pickups](docs/pickup-review.md) · [Watch a pass from either car](docs/driving.md#watch-the-pass) · [Transfer a save](docs/driving.md#save-and-resume)
 
@@ -70,7 +74,7 @@ On a [touchscreen](docs/mobile-controls.md), **touch the left half anywhere** to
 
 [Compare scenery close-ups and photo studies](docs/close-ups.md) · [Chase camera gallery](docs/chase-review.md) · [Via Imperia balance retest](docs/delta-balance.md)
 
-| Circuit | Laps × length | Ramps | Boost strips | Shortcuts in race order |
+| Circuit | Full race × lap length | Ramps | Boost strips | Shortcuts in race order |
 | --- | ---: | ---: | ---: | --- |
 | [Costa Lido](docs/lido.md) | 4 × 2.79 km | 8 | 10 | ← Tideway · ← Marina Cut · Castello → |
 | [Caldera Run](docs/caldera.md) | 4 × 2.91 km | 10 | 13 | Red Vein Mine → · ← Eagle Ridge · Firebreak → |

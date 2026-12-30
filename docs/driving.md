@@ -4,7 +4,13 @@
 
 ## Drive
 
-**Single player** runs locally against seven rivals. Tour is the starting difficulty. Pick Sport, Pro or Legend for a faster field. Try **Single race** to learn the roads, or start a **World series** to score points over all six circuits. Pause during a solo race or continue a saved series between rounds. Restart for another try against the same rival tactics. Finish the race and return to that circuit for a fresh set of racing lines, fork choices and boost timings.
+**Single player** runs locally against seven rivals. Start on Tour or pick Sport, Pro or Legend for a faster field.
+
+- **1 lap sprint** takes one lap on any circuit. It has its own best time. The finish counts towards your races, wins, podiums and passes. Your fastest lap and race time from full races stay separate.
+- **Full race** uses the regular two, three or four laps. After either type of race, retry to beat your time or choose **Next circuit** to keep your car, difficulty and race length on a different course. The circuit list wraps from Bellfort Vale to Costa Lido.
+- **World series** scores six full races. A standalone race leaves your saved series ready to continue.
+
+**Pause** with Esc, Start or the pause button. Closing Settings or How to race returns to Pause. After the start, Resume gives you two seconds to get ready. Use the accelerator, brake, steering, drift or boost to resume immediately. A restart retries the same rival tactics. Finish a race and come back for a fresh set of racing lines, fork choices and boost timings.
 
 **Racing the field.** Rivals use the same cars, boost costs, weapons and catch-up rules as you. Difficulty sets each rival’s base pace before the start. Even on Legend, a driver can misjudge a braking point or stay wide for a few beats. Watch for an open inside lane. A rival aiming a Bolt reacts to your last position, so change lanes late to dodge its final straight run.
 
@@ -71,13 +77,13 @@ Hold **Gas** to accelerate on touchscreens. Release to coast or press Brake to s
 
 **First lap on Costa Lido** — Move right for the first cyan boost strip. Take Bolt on the left, Shield in the middle or Mine on the right. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
 
-Each [pickup row](pickup-review.md) offers three choices. There are eight rows per lap on the four-lap circuits, ten on Spire Pass and Bellfort Vale, and sixteen on Via Imperia. Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost.
+Each [pickup row](pickup-review.md) offers three choices. There are eight rows per lap on the four-lap circuits, ten on Spire Pass and Bellfort Vale, and sixteen on Via Imperia. Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost. Bolt displays a 130 m tracking range. Watch for **Aim** and a rival’s name before firing. Airborne cars, other routes and wide lane gaps can prevent a lock.
 
 The server sends your official time at the flag. You can leave the room after your finish without losing it. If a substitute has to drive your car during the race, the room keeps your position and the result reads **AI relay**. That heat cannot change your personal records. A connection drop during the countdown or after the line has no effect on a clean record.
 
 **Amber lights** mark a moving gate. Keep right through Nami’s underpass. On Via Imperia, stay left approaching the high crossing and right at the second wagon. On Bellfort Vale, stay left at the farm wagon and right at the market wagon. If you hit a moving barrier it breaks, costs you speed and leaves a nine-second opening behind you.
 
-**Finish the round** — Complete four laps on Lido, Caldera or Nami, three on Spire Pass or Bellfort Vale, or two on Via Imperia. The countdown appears with 30 seconds to go. The race closes at six minutes. Unfinished drivers score zero championship points for the round.
+**Finish the round** — A sprint finishes after one lap. In a full race, complete four laps on Lido, Caldera or Nami, three on Spire Pass or Bellfort Vale, or two on Via Imperia. The countdown appears with 30 seconds to go. The race closes at six minutes. Unfinished drivers score zero championship points for the round.
 
 ## Watch the pass
 
