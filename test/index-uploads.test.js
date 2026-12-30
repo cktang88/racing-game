@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { indexCells } from '../client/road-culling.js'
+import { finishBuild } from '../client/build-steps.js'
+import { indexCells, indexCellSteps } from '../client/road-culling.js'
 
-function strip(Type, variable = false) {
+function strip(Type, variable = false, slide = false) {
   const geometry = new T.BufferGeometry()
   const vertices = [],
     indices = [],
@@ -19,27 +20,42 @@ function strip(Type, variable = false) {
   geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
   const index = new T.BufferAttribute(new Type(indices), 1)
   geometry.setIndex(index)
-  const compact = indexCells(new T.Mesh(geometry), ends)
+  const compact = finishBuild(indexCellSteps(new T.Mesh(geometry), ends, 0.06, undefined, slide))
   const gpu = index.array.slice()
   function show(ids) {
     const lens = ids && { intersectsBox: box => ids.includes(Math.round(box.min.x)) }
     const visible = compact(lens)
     const wanted = ids ? ids.flatMap(id => sections[id]) : indices
     assert.equal(visible, wanted.length > 0)
-    const n = Math.min(geometry.drawRange.count, index.count)
-    assert.deepEqual(Array.from(index.array.subarray(0, n)), wanted)
+    const { start, count } = geometry.drawRange
+    assert.deepEqual(Array.from(index.array.subarray(start, start + count)), wanted)
   }
   function upload() {
     for (const { start, count } of index.updateRanges) {
       assert.ok(start >= 0 && count > 0 && start + count <= index.count)
       gpu.set(index.array.subarray(start, start + count), start)
     }
-    const n = geometry.drawRange.count
-    assert.deepEqual(gpu.subarray(0, n), index.array.subarray(0, n))
+    const { start, count } = geometry.drawRange
+    assert.deepEqual(gpu.subarray(start, start + count), index.array.subarray(start, start + count))
     index.clearUpdateRanges()
   }
-  return { show, upload, index }
+  return { show, upload, index, range: geometry.drawRange }
 }
+
+test('opaque blocks slide along an unchanged suffix without uploading it', () => {
+  const { show, upload, index, range } = strip(Uint16Array, false, true)
+  show([2, 3, 4, 5, 6])
+  assert.equal(range.start, 198)
+  assert.equal(index.version, 0)
+  show([0, 3, 4, 5, 6])
+  assert.deepEqual(index.updateRanges, [{ start: 198, count: 99 }])
+  show([3, 4, 5, 6])
+  assert.equal(range.start, 297)
+  upload()
+  show(null)
+  assert.equal(range.start, 0)
+  upload()
+})
 
 test('Removing a tail needs no write, exchanging two cells preserves prefix and suffix', () => {
   const { show, upload, index } = strip(Uint16Array)
@@ -98,9 +114,13 @@ test('indexed scenery bounds match Three exactly for plain, interleaved and norm
   }
 })
 
-for (const Type of [Uint16Array, Uint32Array])
-  test(Type.name + ' buffers match full compaction across varying cells and skipped draws', () => {
-    const { show, upload } = strip(Type, true)
+for (const [Type, slide] of [
+  [Uint16Array, false], [Uint16Array, true],
+  [Uint32Array, false], [Uint32Array, true]
+]) {
+  const mode = slide ? 'sliding' : 'fixed'
+  test(Type.name + ' ' + mode + ' buffers match full compaction across varying cells and skipped draws', () => {
+    const { show, upload } = strip(Type, true, slide)
     const ids = Array.from({ length: 9 }, (_, i) => i)
     for (let n = 0; n < 512; n++) {
       const mask = (n * 71) & 511
@@ -111,8 +131,14 @@ for (const Type of [Uint16Array, Uint32Array])
     show(null)
     upload()
   })
+}
 
-test('span plane masks retain exactly the individual frustum tests across cuts and tall views', () => {
+for (const slide of [false, true]) {
+  const mode = slide ? 'sliding' : 'fixed'
+  test(mode + ' spans match individual frustum tests across cuts and tall views', () => checkSpans(slide))
+}
+
+function checkSpans(slide) {
   const positions = [], indices = [], ends = [], cells = []
   for (let i = 0; i < 257; i++) {
     const angle = i / 39
@@ -132,7 +158,7 @@ test('span plane masks retain exactly the individual frustum tests across cuts a
     for (let k = i; k < i + 3; k++) box.expandByPoint(new T.Vector3().fromBufferAttribute(points, k))
     cells.push(box.expandByScalar(0.06))
   }
-  const compact = indexCells(new T.Mesh(geometry), ends)
+  const compact = finishBuild(indexCellSteps(new T.Mesh(geometry), ends, 0.06, undefined, slide))
   const camera = new T.PerspectiveCamera(62, 1.7, 0.12, 145)
   const view = new T.Frustum()
   for (const system of [T.WebGLCoordinateSystem, T.WebGPUCoordinateSystem]) {
@@ -149,9 +175,10 @@ test('span plane masks retain exactly the individual frustum tests across cuts a
       )
       compact(view)
       const expected = indices.filter(i => view.intersectsBox(cells[Math.floor(i / 3)]))
-      assert.deepEqual(Array.from(geometry.index.array.subarray(0, geometry.drawRange.count)), expected)
+      const { start, count } = geometry.drawRange
+      assert.deepEqual(Array.from(geometry.index.array.subarray(start, start + count)), expected)
     }
   }
   compact(null)
   assert.deepEqual(Array.from(geometry.index.array), indices)
-})
+}

@@ -68,16 +68,32 @@ function boundCell(box, positions, indices, start, end) {
   box.max.set(x1, y1, z1)
 }
 
+// A camera pan can drop the first few cells while the rest of a tile
+// stays put. Anchor the longer unchanged end inside the existing buffer.
+// No extra index storage, and sliding either end preserves triangle order.
+function windowStart(cells, size, count, capacity) {
+  const head = cells[0].offset
+  const last = cells[size - 1]
+  const tail = last.offset + last.size - count
+  const start = head >= 0 && head + count <= capacity ? head : 0
+  if (tail === start || tail < 0 || tail + count > capacity) return start
+  let prefix = 0, suffix = 0
+  for (let j = 0; j < size && cells[j].offset === start + prefix; j++) prefix += cells[j].size
+  for (let j = size - 1; j >= 0 && cells[j].offset + cells[j].size === tail + count - suffix; j--)
+    suffix += cells[j].size
+  return suffix > prefix ? tail : start
+}
+
 // Each long strip lives in one indexed mesh per material. Keep all vertices
 // fixed for smooth normals across cut boundaries and junctions. Only compact
-// complete cells of triangles into the front of the GPU's index buffer.
+// complete cells of triangles into a contiguous run of the index buffer.
 // Their original order is preserved, including on transparent surfaces.
 // The optional guard covers vertex displacement after the CPU frustum test.
 export function indexCells(mesh, ends, margin) {
   return finishBuild(indexCellSteps(mesh, ends, margin))
 }
 
-export function* indexCellSteps(mesh, ends, margin = 0.06, detail) {
+export function* indexCellSteps(mesh, ends, margin = 0.06, detail, slide = false) {
   const g = mesh.geometry
   if (g.index.count < 640 || ends.length < 2) return
   const source = g.index.array.slice()
@@ -117,11 +133,13 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail) {
       spans.push({ start: i, stop, box, hidden: false })
     }
   } else spans.push({ start: 0, stop: cells.length, box: null, hidden: false })
+  const selected = slide && new Array(cells.length)
   let previous = source.length
   return function compact(frustum, camera) {
     const depth = camera && detail ? detail.distance * Math.max(1, camera.projectionMatrix.elements[5] / 2) : 0
     const dest = g.index
     let count = 0,
+      size = 0,
       first = Infinity,
       end = 0
     const planes = frustum instanceof Frustum && frustum.planes
@@ -149,7 +167,10 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail) {
         // Earlier changes need not move every visible cell. Two equal
         // sections entering and leaving cancel their shift farther along.
         const n = cell.size
-        if (span.hidden || cell.offset !== count) {
+        if (selected) {
+          if (span.hidden) cell.offset = -1
+          selected[size++] = cell
+        } else if (span.hidden || cell.offset !== count) {
           dest.array.set(cell.indices, count)
           cell.offset = count
           first = Math.min(first, count)
@@ -159,11 +180,22 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail) {
       }
       span.hidden = false
     }
-    if (previous !== count) {
-      g.setDrawRange(0, count)
+    const base = size ? windowStart(selected, size, count, dest.count) : 0
+    for (let i = 0, at = base; i < size; i++) {
+      const cell = selected[i]
+      if (cell.offset !== at) {
+        dest.array.set(cell.indices, at)
+        cell.offset = at
+        first = Math.min(first, at)
+        end = at + cell.size
+      }
+      at += cell.size
+    }
+    if (previous !== count || g.drawRange.start !== base) {
+      g.setDrawRange(base, count)
       previous = count
     }
-    // Trimming the tail only changes the draw range. No buffer write.
+    // Trimming an unchanged run only changes the draw range.
     if (end) {
       // The renderer can skip a mesh or a whole frame. Carry forward
       // any pending range until WebGL or WebGPU actually uploads it.
