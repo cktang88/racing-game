@@ -135,7 +135,7 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail, slide = false
   } else spans.push({ start: 0, stop: cells.length, box: null, hidden: false })
   const selected = slide && new Array(cells.length)
   let previous = source.length
-  return function compact(frustum, camera) {
+  return function compact(frustum, camera, hidden) {
     const depth = camera && detail ? detail.distance * Math.max(1, camera.projectionMatrix.elements[5] / 2) : 0
     const dest = g.index
     let count = 0,
@@ -151,7 +151,8 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail, slide = false
       }
       for (let i = span.start; i < span.stop; i++) {
         const cell = cells[i]
-        if (planes ? mask && clipped(planes, mask, cell.box) : frustum && !frustum.intersectsBox(cell.box)) {
+        const outsideView = planes ? mask && clipped(planes, mask, cell.box) : frustum && !frustum.intersectsBox(cell.box)
+        if (outsideView || hidden?.(cell.box)) {
           cell.offset = -1
           continue
         }
@@ -212,7 +213,7 @@ export function* indexCellSteps(mesh, ends, margin = 0.06, detail, slide = false
   }
 }
 
-export function roadVisibility(farDepth = Infinity) {
+export function roadVisibility(farDepth = Infinity, deck) {
   const batches = []
   const frustum = new Frustum(),
     projection = new Matrix4()
@@ -260,10 +261,11 @@ export function roadVisibility(farDepth = Infinity) {
         plane.constant = farDepth - n.x * e[12] - n.y * e[13] - n.z * e[14]
       }
     }
+    const hidden = deck?.forView(camera)
     casters.eye = camera?.position
     for (const { mesh, compact, companion } of batches) {
       const view = cull ? (sunMap && mesh.castShadow ? casters : frustum) : null
-      mesh.visible = compact(view, cull && scale < 0.9 ? camera : null)
+      mesh.visible = compact(view, cull && scale < 0.9 ? camera : null, hidden)
       if (companion) companion.visible = mesh.visible
     }
     return cull ? frustum : null

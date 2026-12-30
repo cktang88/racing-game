@@ -912,7 +912,7 @@ export function* addSpireSteps(group, track, software) {
   })
   const contour = contours(track)
   yield
-  const visibility = roadVisibility()
+  const visibility = roadVisibility(Infinity, group.userData.deckOcclusion)
   const { height: ground, faceTrees } = yield* massif(
     group,
     rock,

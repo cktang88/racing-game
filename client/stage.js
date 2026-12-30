@@ -222,6 +222,7 @@ export function createStage(
       race.watchScene?.kind === 'joust' &&
       ages &&
       group.userData.listsCamera?.(camera, focus, ages)
+    group.userData.deckOcclusion.update(camera, race && !sunMap && scale < 0.9 ? me?.s : null)
     const quiet = calm || (!!race && !ages)
     animate?.(time.value, dt, camera, scale, sunMap, !!ages, me, ages)
     action(time.value, race ? me : null, camera, scale, quiet, ages)

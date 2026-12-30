@@ -250,6 +250,7 @@ export function batches(group, materials) {
       camera.updateMatrixWorld()
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       frustum.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth)
+      const hidden = group.userData.deckOcclusion?.forView(camera)
       const factor = scale < 0.8 ? 0.72 : 1
       for (const { m, compact } of local) {
         const box = m.geometry.boundingBox
@@ -266,7 +267,7 @@ export function batches(group, materials) {
         // caster when shadows return, even after a camera cut.
         m.layers.set(seen ? 0 : 1)
         if (!m.visible || !compact) continue
-        if (!cast) m.visible = compact(frustum)
+        if (!cast) m.visible = compact(frustum, null, hidden)
         else if (m.geometry.drawRange.count < m.geometry.index.count) compact(null)
       }
     }

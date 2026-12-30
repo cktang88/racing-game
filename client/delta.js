@@ -200,7 +200,7 @@ export function* campagna(group, b, track, software) {
     }
     yield
   }
-  const visibility = roadVisibility()
+  const visibility = roadVisibility(Infinity, group.userData.deckOcclusion)
   const soil = yield* terraces(group, track, software, {
     visibility,
     ground,

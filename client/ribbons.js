@@ -1,3 +1,4 @@
+import { deckOcclusion } from './deck-occlusion.js'
 import { roadDetail } from './road-detail.js'
 import { normalSteps } from './geometry-steps.js'
 import { finishBuild } from './build-steps.js'
@@ -15,7 +16,9 @@ const bankMask = (inward, width) => Math.max(0, 1 - (1 - inward) * Math.max(1, w
 export function ribbons(scene, track) {
   const batches = new Map()
   const atlas = wearAtlas(track)
-  const visibility = roadVisibility()
+  const deck = deckOcclusion(track.length)
+  scene.userData.deckOcclusion = deck
+  const visibility = roadVisibility(Infinity, deck)
   scene.userData.cullRoad = visibility.update
   scene.userData.registerRoad = visibility.register
   scene.userData.registerRoadSteps = visibility.registerSteps
@@ -35,13 +38,14 @@ export function ribbons(scene, track) {
   ) {
     if (!batches.has(material))
       batches.set(material, {
-        pos: [], uv: [], mask: [], wear: [], index: [], color: [], ends: [], widths: []
+        pos: [], uv: [], mask: [], wear: [], index: [], color: [], ends: [], widths: [], sections: []
       })
-    const { pos, uv, mask, wear, index, color, ends, widths } = batches.get(material)
+    const { pos, uv, mask, wear, index, color, ends, widths, sections } = batches.get(material)
     // A profiled road still shares deck UVs, wear and the six spans
     // across its width. Evaluate its cross-section at build time.
     const contour = typeof road === 'function' ? road : null
     const n = Math.ceil((end - start) / step)
+    if (road && !panel && n > 0) sections.push({ first: pos.length, start, end, rows: n })
     const interval = Math.max(1, Math.round(22 / step))
     let previous = null,
       travel = 0
@@ -144,7 +148,7 @@ export function ribbons(scene, track) {
   }
 
   function* flushSteps() {
-    for (const [material, { pos, uv, mask, wear, index, color, ends, widths }] of batches) {
+    for (const [material, { pos, uv, mask, wear, index, color, ends, widths, sections }] of batches) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
@@ -159,6 +163,7 @@ export function ribbons(scene, track) {
       const mesh = new T.Mesh(g, material)
       mesh.receiveShadow = true
       fixedTile(mesh)
+      deck.add(mesh, sections)
       const detail = roadDetail(g.attributes.position.array, widths)
       yield* visibility.registerSteps(mesh, ends, undefined, null, detail)
       // Let the deck reject hidden undersides and retaining walls before

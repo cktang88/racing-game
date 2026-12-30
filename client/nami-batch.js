@@ -163,11 +163,11 @@ export function shipyard(group, sheets = harborMaps()) {
   // At 470 m the harbour fog transmits less than 0.1% of the light.
   // Keep the skyline and elevated crossings at the camera's full depth.
   // A fully fogged silhouette still masks the brighter panorama behind it.
-  const visible = roadVisibility(470)
+  const visible = roadVisibility(470, group.userData.deckOcclusion)
   // Rails, drain covers and rubber fenders vanish in the dark long
   // before the main structures. Keep the underlying quay at full range.
-  const fittings = roadVisibility(172)
-  const skyline = roadVisibility()
+  const fittings = roadVisibility(172, group.userData.deckOcclusion)
+  const skyline = roadVisibility(Infinity, group.userData.deckOcclusion)
   const base = { vertexColors: true, side: T.DoubleSide }
   const lit = (map, options) => new T.MeshBasicMaterial({ ...base, map, ...options })
   const wash = (map, alphaTest = 0) =>

@@ -433,7 +433,7 @@ export function* valeGround(group, track, software) {
   grove.renderOrder = 4
   group.add(grove)
   // Keep one draw per layer and cull whole patches through the road's index buffer.
-  const visibility = roadVisibility()
+  const visibility = roadVisibility(Infinity, group.userData.deckOcclusion)
   yield* visibility.registerSteps(earth, ends)
   yield* visibility.registerSteps(grove, groveEnds)
   // At the edge of the valley the grid coarsens. All street frontages

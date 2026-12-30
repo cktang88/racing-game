@@ -457,6 +457,7 @@ export function batches(group, materials, sun, metric = false) {
         projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         frustum.setFromProjectionMatrix(projection, camera.coordinateSystem, camera.reversedDepth)
       }
+      const hidden = group.userData.deckOcclusion?.forView(camera)
       current.eye = camera.position
       for (const { mesh: m, compact, far } of meshes) {
         const box = m.geometry.boundingBox
@@ -471,7 +472,7 @@ export function batches(group, materials, sun, metric = false) {
             current.radius2 = range * range
             current.shadow = shadow
             current.seen = false
-            m.visible = compact(current)
+            m.visible = compact(current, null, hidden)
             seen = current.seen
           }
         }
