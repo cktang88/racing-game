@@ -342,7 +342,41 @@ test('wrapped opponents draw their shell once and preserve paint, accent, print 
   }
 })
 
-test('a rival rolls and steers at both levels of detail, with one wheel submission and stationary calipers', t => {
+test('tiny wheels retain every spoke band, tread atlas and a subpixel rolling silhouette', t => {
+  canvas(t)
+  const factory = { pack: 14, pursuit: 10, flow: 14, estate: 20, volt: 16 }
+  const custom = { mono: 5, sabre: 7, lace: 24, aero: 18 }
+  for (const design of [...Object.keys(factory), ...Object.keys(custom)]) {
+    const model = factory[design] ? design : 'pack'
+    const wheelStyle = factory[design] ? 'factory' : design
+    const car = build({ wheelStyle, rims: '#fd0033' }, false, 'lift', 'stock', 'none', model)
+    const { runningGear: batch, wheels } = car.userData
+    const far = batch.geometry
+    batch.project(12)
+    const small = batch.geometry
+    assert.ok(small.index.count <= far.index.count * 0.23)
+    const { position, color, uv1 } = small.attributes
+    const bands = small.userData.rimBands
+    assert.equal(bands.length, factory[design] ?? custom[design])
+    for (const [a] of bands) assert.ok(color.array[a] > color.array[a + 1])
+    assert.ok(uv1.array.some(v => v < 0.02 * 65535))
+    assert.ok(uv1.array.some(v => v > 0.98 * 65535))
+    // Compare projected edges throughout a turn on the largest tyres.
+    for (let i = 0; i < 120; i++) {
+      const a = (Math.PI * i) / 60
+      const y = Math.cos(a), z = Math.sin(a)
+      const reach = p => {
+        let r = 0
+        for (let j = 0; j < p.count; j++) r = Math.max(r, y * p.getY(j) + z * p.getZ(j))
+        return r * wheels[0].scale.y
+      }
+      assert.ok(18 * Math.abs(reach(position) - reach(far.attributes.position)) < 0.26)
+    }
+    car.userData.dispose()
+  }
+})
+
+test('a rival rolls and steers at all levels of detail, with one wheel submission and stationary calipers', t => {
   canvas(t)
   for (const [chassis, n] of [
     ['street', 4],
@@ -391,20 +425,35 @@ test('a rival rolls and steers at both levels of detail, with one wheel submissi
       const current = batch.instanceMatrix.array.slice()
       batch.project(63)
       assert.equal(batch.geometry, far)
+      const material = batch.material
+      batch.project(14)
+      assert.equal(batch.geometry, far)
+      batch.project(13)
+      const small = batch.geometry
+      assert.notEqual(small, far)
+      batch.project(18)
+      assert.equal(batch.geometry, small)
+      assert.equal(batch.material, material)
       rival.updateMatrixWorld()
       assert.deepEqual(batch.instanceMatrix.array, current)
+      batch.project(19)
+      assert.equal(batch.geometry, far)
+      batch.project(8)
+      assert.equal(batch.geometry, small)
+      batch.project(85)
+      assert.equal(batch.geometry, near)
       if (chassis === 'trike') {
         assert.equal(current[2 * 16 + 12], -current[3 * 16 + 12])
         assert.equal(current[2 * 16 + 13], current[3 * 16 + 13])
         assert.equal(current[2 * 16 + 14], current[3 * 16 + 14])
       }
       const releases = []
-      for (const mesh of [batch, near, far, uprights.geometry])
+      for (const mesh of [batch, near, far, small, uprights.geometry])
         mesh.addEventListener('dispose', () => releases.push(mesh))
       dispose()
       dispose()
-      assert.equal(releases.length, 4)
-      assert.equal(new Set(releases).size, 4)
+      assert.equal(releases.length, 5)
+      assert.equal(new Set(releases).size, 5)
     }
   }
 })

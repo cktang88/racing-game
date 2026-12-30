@@ -190,6 +190,25 @@ export function wheelMaterial(trim, texture) {
   return shareFinish(hardware)
 }
 
+// At roughly 15 pixels across, the sidewall and rotor use a single
+// polar face. Keep the stamped roots, tips and tint of every spoke,
+// skipping closed decorative rings and the separate hub hardware.
+function smallSpokes(m, polar, style) {
+  const face = {
+    patch() {}, // The hub is already on the rotor atlas.
+    rim(rows, color, tone) {
+      const root = rows[0],
+        tip = rows.at(-1)
+      if (Math.hypot(root[0][1] - tip[0][1], root[0][2] - tip[0][2]) < 0.001) return
+      m.rim([root, tip], color, tone)
+    }
+  }
+  // Compress spoke depth so even the most deeply dished blades clear the rotor.
+  const point = (x, r, a) => polar(0.004 + 0.18 * x, r, a)
+  if (style === 'factory') m.spokes(face, point, 'far')
+  else projectRim(face, (q, a, d) => point(d, radius * q, a), style)
+}
+
 // One rotating assembly per wheel. Profile rings are densest at the shoulder
 // and progressively cheaper closer to the axis. The dim inner barrel shows
 // through negative space between the machined spoke faces.
@@ -205,6 +224,15 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
       tone
     )
     rings.push({ offset, width: rows.length, steps, uv })
+  }
+  if (traffic === 'small') {
+    // Twelve sectors keep the largest tyre's radial error below 0.26 px
+    // at 18 px/m. Both caps turn with the tread, including on a trike.
+    lathe([[-0.31, 0], [-0.31, radius]], rubber, 12)
+    lathe([[-0.31, radius], [-0.016, radius]], rubber, 12, 'tread')
+    lathe([[-0.016, radius], [-0.012, 0]], smoked, 12, 'polar')
+    smallSpokes(m, polar, style)
+    return finishWheel(m, rings)
   }
   if (traffic) {
     // The rear of a trike is made from two mirrored halves. The tread
@@ -644,14 +672,17 @@ export class WheelSet extends InstancedMesh {
     this.wheels = wheels
     this.trike = trike
     this.make = make
-    this.near = false
+    this.tier = 'far'
     this.boundingSphere = new Sphere(new Vector3(0, 0.4, 0), 2.84)
   }
 
   project(scale) {
-    if (this.near ? scale >= 64 : scale <= 76) return
-    this.near = !this.near
-    this.geometry = this.make(this.near ? 'near' : 'far')
+    let tier = 'far'
+    if (scale > 76 || (this.tier === 'near' && scale >= 64)) tier = 'near'
+    else if (scale < 14 || (this.tier === 'small' && scale <= 18)) tier = 'small'
+    if (tier === this.tier) return
+    this.geometry = this.make(tier)
+    this.tier = tier
   }
 
   updateMatrixWorld(force) {

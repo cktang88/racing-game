@@ -16,7 +16,7 @@ function size(r, depth) {
 
 export function trailWheel(g, m, traffic) {
   const points = g.attributes.position
-  const depth = traffic === 'far' ? 0 : traffic ? 0.008 : 0.015
+  const depth = traffic === 'near' ? 0.008 : traffic ? 0 : 0.015
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i),
       y = points.getY(i),

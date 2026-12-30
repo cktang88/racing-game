@@ -39,7 +39,7 @@ test('raised tyre lugs touch the floor without penetrating it on all wheel desig
       for (const full of [true, false]) {
         const car = build(id, full, 'lift', wheel)
         const { wheels, runningGear } = car.userData
-        for (const scale of full ? [0] : [100, 16]) {
+        for (const scale of full ? [0] : [100, 16, 12]) {
           runningGear?.project(scale)
           const geometry = runningGear?.geometry ?? wheels[0].geometry
           const { position: p, uv1, uv, normal, color } = geometry.attributes
