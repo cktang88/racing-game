@@ -69,3 +69,22 @@ test('steam and dust keep rotated edges in an off-axis lens and skip the reverse
   draw()
   assert.equal(mesh.visible, false)
 })
+
+test('trimming the dust atlas keeps each texel in place and leaves a single fallback sprite intact', () => {
+  const { mesh, begin, puff, finish } = cloudSheet(new T.Group(), 'jet', 5, new T.MeshBasicMaterial())
+  begin(new T.PerspectiveCamera())
+  for (const tile of [0, 1, 2, 3, null]) puff(tile, 0, 0, -25, 2, 4, 0, 1, 1, 1, 1)
+  finish()
+  const { position, uv } = mesh.geometry.attributes
+  for (let i = 0; i < 16; i++) {
+    const tile = Math.floor(i / 4)
+    const u = uv.getX(i) * 2 - (tile % 2)
+    const v = uv.getY(i) * 2 - Math.floor(tile / 2)
+    assert.equal(position.getX(i), (2 * u - 1) * 2)
+    assert.equal(position.getY(i), (2 * v - 1) * 4)
+    assert.equal(Math.abs(position.getX(i)), 1.875)
+  }
+  assert.deepEqual(Array.from(uv.array.slice(32)), [0, 0, 1, 0, 1, 1, 0, 1])
+  assert.equal(position.getX(16), -2)
+  assert.equal(position.getY(16), -4)
+})

@@ -55,6 +55,13 @@ export function cloudSheet(group, name, capacity, material) {
       const above = dx * upX + dy * upY + dz * upZ
       if (Math.abs(above * lens[5] + depth * lens[9]) > depth + margin * lens[5]) return
     }
+    // Leave two texels of filtering room inside the atlas's ten
+    // transparent outer rows. Trim geometry and UVs together.
+    const inset = variant === null ? 0 : 8 / 512
+    if (inset) {
+      width *= 1 - 4 * inset
+      height *= 1 - 4 * inset
+    }
     const c = cos(roll),
       s = sin(roll)
     const ux = width * (rightX * c + upX * s),
@@ -65,9 +72,9 @@ export function cloudSheet(group, name, capacity, material) {
       vz = height * (upZ * c - rightZ * s)
     const k = cursor++ * 4
     // A puff keeps its shape when another source enters or leaves range.
-    const size = variant === null ? 1 : 0.5
-    const u = variant === null ? 0 : (variant % 2) * 0.5,
-      v = variant === null ? 0 : ((variant >> 1) % 2) * 0.5
+    const size = variant === null ? 1 : 0.5 - 2 * inset
+    const u = variant === null ? 0 : (variant % 2) * 0.5 + inset,
+      v = variant === null ? 0 : ((variant >> 1) % 2) * 0.5 + inset
     uv.setXY(k, u, v)
     uv.setXY(k + 1, u + size, v)
     uv.setXY(k + 2, u + size, v + size)
