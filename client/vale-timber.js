@@ -150,13 +150,13 @@ function gable(b, f, half, y, rise, wash, seed) {
 
 // Front jetties, shaped joist ends and a second smaller oversail on the
 // upper storey. A shared masonry undercroft can carry two narrower homes.
-export function timberHouse(b, f, yaw, half, front, floors, side, shop, style, vary) {
+export function timberHouse(b, f, yaw, half, front, floors, side, shop, style, vary, walk = false) {
   const paired = style > 0.06
   const depth = vary()
   const split = (depth - 0.5) * 0.37 * half
   const ends = paired ? [-half, split, half] : [-half, half]
   const hipped = style < -0.76
-  const jetty = shop ? 0.32 : 0.61 + depth * 0.38
+  const jetty = walk ? 1.61 : shop ? 0.32 : 0.61 + depth * 0.38
   let partyTop = 4
   for (let i = 0; i + 1 < ends.length; i++) {
     const seed = f(ends[i], 0)[0] * 1.813 + f(ends[i], 0)[2] * 0.57

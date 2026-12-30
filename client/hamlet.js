@@ -1,3 +1,4 @@
+import { streetLevel } from './vale-passage.js'
 import { workyard } from './vale-workyards.js'
 import { timberHouse } from './vale-timber.js'
 import { doorsteps, streetFrame } from './doorsteps.js'
@@ -360,27 +361,15 @@ function house(b, p, side, random, farm, shop, soil) {
   const shade = dye[Math.floor(random() * dye.length)]
   const plaster = random() < 0.47 && !farm
   const bays = farm ? 2 : 3
-  const doors = Array.from({ length: bays }, (_, i) => {
-    const span = w / bays
-    const style = farm ? 'door' : i === (shop ? 2 : 1) ? 'stall' : i === 0 ? 'door' : 'store'
-    const offset = style === 'stall' ? 0.18 : -0.1
-    return {
-      x: span * (i + 0.5) - half + offset + 0.11 * sin(i * 1.5 + p.x),
-      r: farm ? 1.42 : Math.min(span * 0.4, style === 'stall' ? 1.29 : style === 'store' ? 0.89 : 1.02),
-      depth: style === 'stall' ? 1.54 : style === 'door' ? 0.19 : 0.59,
-      style,
-      yaw
-    }
-  })
   // Lay courses in each wall's own frame. Otherwise changing the angle
   // of a house stretches the stone diagonally across the end elevation.
-  function storey(width, depth, bottom, top, colour, finish, r0, r1) {
+  function storey(width, depth, bottom, top, colour, finish, r0, r1, doors) {
     const pitch = finish === 'walls' ? 3.3 : 4.55
     const origin = p.x * 0.17 + p.z * 0.39
     for (let i = 0; i < 4; i++) {
       const g = frame(f(0, 0), yaw + (i * PI) / 2)
       const length = i % 2 ? depth : width
-      if (i === 0 && bottom === -0.7) {
+      if (i === 0 && doors) {
         let left = -half
         function pier(right) {
           const row = (y, q) => [left, right].map(x => [...g(x, y, front), origin + x / pitch, y / pitch, q])
@@ -409,12 +398,30 @@ function house(b, p, side, random, farm, shop, soil) {
     }
   }
   storey(w, d, -6, -0.7, tint, 'masonry', 0.12, 0.36)
-  storey(w, d, -0.7, 2.05, tint, farm ? 'masonry' : 'ashlar', 0.37, 0.81)
-  storey(w, d, 2.05, 3.59, tint, farm ? 'masonry' : 'ashlar', 0.81, 0.97)
-  storey(w, d, 3.59, 4.02, tint, farm ? 'masonry' : 'ashlar', 0.97, 0.48)
-  for (let i = 0; i < bays; i++) {
-    opening(b, f, doors[i].x, -0.7, front + 0.035, doors[i].r, 2.95, true, false, doors[i])
-    if (!shop || i === 2) doorsteps(b, soil, f, doors[i].x, -0.7, front, 2 * doors[i].r + 0.27)
+  const walk = !shop && style < 0
+  const framed = plaster ? !shop || style < 0.68 : shop ? hip > 0 : style > 0.12
+  if (!farm && framed) {
+    streetLevel(b, f, yaw, soil, { half, front, side, shop, tint, shade, walk })
+  } else {
+    const doors = Array.from({ length: bays }, (_, i) => {
+      const span = w / bays
+      const style = farm ? 'door' : i === (shop ? 2 : 1) ? 'stall' : i === 0 ? 'door' : 'store'
+      const offset = style === 'stall' ? 0.18 : -0.1
+      return {
+        x: span * (i + 0.5) - half + offset + 0.11 * sin(i * 1.5 + p.x),
+        r: farm ? 1.42 : Math.min(span * 0.4, style === 'stall' ? 1.29 : style === 'store' ? 0.89 : 1.02),
+        depth: style === 'stall' ? 1.54 : style === 'door' ? 0.19 : 0.59,
+        style,
+        yaw
+      }
+    })
+    storey(w, d, -0.7, 2.05, tint, farm ? 'masonry' : 'ashlar', 0.37, 0.81, doors)
+    storey(w, d, 2.05, 3.59, tint, farm ? 'masonry' : 'ashlar', 0.81, 0.97)
+    storey(w, d, 3.59, 4.02, tint, farm ? 'masonry' : 'ashlar', 0.97, 0.48)
+    for (let i = 0; i < bays; i++) {
+      opening(b, f, doors[i].x, -0.7, front + 0.035, doors[i].r, 2.95, true, false, doors[i])
+      if (!shop || i === 2) doorsteps(b, soil, f, doors[i].x, -0.7, front, 2 * doors[i].r + 0.27)
+    }
   }
   let stall
   if (shop) {
@@ -428,7 +435,7 @@ function house(b, p, side, random, farm, shop, soil) {
     workyard(b, f, yaw, half, side, shade, soil, trades[trade])
   }
   if (plaster) {
-    timberHouse(b, f, yaw, half, front, floors, side, shop, style, vary)
+    timberHouse(b, f, yaw, half, front, floors, side, shop, style, vary, walk)
     return stall
   }
   if (floors) {

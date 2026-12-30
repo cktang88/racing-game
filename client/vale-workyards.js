@@ -103,7 +103,7 @@ function pentice(b, f, half, depth, y) {
   }
 }
 
-function backDoor(b, f, soil, x, colour) {
+export function plankDoor(b, f, soil, x, colour) {
   const frame = framing(b, f)
   const h = 1.92
   const width = 0.83
@@ -151,7 +151,7 @@ export function workyard(b, wall, yaw, half, side, shade, soil, trade) {
     casement(b, f, -2.04, 0.52, 0.78, 1.42, centre)
   } else {
     const door = trade === 'entry'
-    if (door) backDoor(b, f, soil, 1.12, shade)
+    if (door) plankDoor(b, f, soil, 1.12, shade)
     else casement(b, f, 1.27, 0.62, 1.05, 1.77, half, true)
     casement(b, f, -1.67, 0.72, 0.76, 1.54, -half)
     if (door) pentice(b, (x, y, d) => f(x + 1.12, y, d), 1.31, 1.17, 2.27)
