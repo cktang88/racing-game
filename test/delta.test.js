@@ -57,6 +57,9 @@ test('Via Imperia keeps the race line, shortcuts and landmark sightlines clear',
   // On the descent each level cap must reach the underside uphill
   // and stay below the pavement downhill.
   const caps = solid.filter(m => m.name.includes('ashlar'))
+  const walls = caps.filter(m => !m.userData.range)
+  assert.ok(walls.length && walls.every(m => !m.material.transparent && m.renderOrder === 1))
+  assert.ok(fields.every(m => m.renderOrder > 1 && m.renderOrder < 5), 'fill fields between walls and sky')
   const down = new T.Vector3(0, -1, 0)
   for (const [first, last] of [[2324, 2524], [2884, 3064]]) {
     for (let s = first; s <= last; s += 20) {

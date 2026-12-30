@@ -387,6 +387,12 @@ export function batches(group, materials, sun, metric = false) {
           track.id === 'lido' && !mesh.material.transparent &&
           (value.kind === 'fault' || value.kind === 'grass' || value.kind === 'masonry')
         ) mesh.renderOrder = 4
+        // At the Circus, draw the seats and decorative stone first.
+        // Let their depth hide the supporting walls and distant fields.
+        if (track.id === 'delta' && !mesh.material.transparent) {
+          if (value.kind === 'grass') mesh.renderOrder = 4
+          else if (value.kind === 'ashlar' && !mesh.userData.range) mesh.renderOrder = 1
+        }
         fixedTile(mesh)
         const g = mesh.geometry
         g.computeBoundingBox()
