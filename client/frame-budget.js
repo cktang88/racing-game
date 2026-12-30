@@ -90,12 +90,15 @@ export function frameBudget(software, handheld = false, limited = false) {
     if (driving && (software || modest) && quality !== 'ultra') return Math.min(0.69, scale)
     return scale
   }
+  function shadows(driving) {
+    return (!software || quality === 'ultra') && detail(driving) > 0.7
+  }
   // A 48 m shadow square at 1024 gives 4.7 cm texels. Reserve the
   // larger map for the editor, Ultra and full-size racing buffers.
   function shadowSize(driving) {
     return driving && quality !== 'ultra' && (mobile || scale < 0.9) ? 1024 : 2048
   }
-  return { reset, frame, pixels, shadowSize, ratio, detail }
+  return { reset, frame, pixels, shadowSize, ratio, detail, shadows }
 }
 
 // Supersample only the HDR geometry pass during an Ultra race. Prefer a

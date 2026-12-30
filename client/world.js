@@ -99,7 +99,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   const sun = new T.DirectionalLight(0xfff7e8, 2.18)
   const skyLight = new T.HemisphereLight()
   scene.add(skyLight, sun, sun.target)
-  sun.castShadow = true
+  sun.castShadow = !software
   // Layer one retains off-camera casters in the local sun map.
   sun.shadow.camera.layers.enable(1)
   sun.shadow.mapSize.set(2048, 2048)
@@ -230,10 +230,13 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     if (next === resolution && !force) return
     resolution = next
     scale = budget.detail(driving)
-    renderer.shadowMap.enabled = (!software || quality === 'ultra') && scale > 0.7
+    renderer.shadowMap.enabled = budget.shadows(driving)
     // WebGL resizes the existing sun map on the next shadow pass.
     // WebGPU bakes the filter footprint into its graph at compile time.
     if (gl) {
+      // WebGLLights keys its uniforms by the number of shadow casters.
+      // Drop the old menu sampler when racing with projected car shadows.
+      sun.castShadow = renderer.shadowMap.enabled
       const size = budget.shadowSize(driving)
       sun.shadow.mapSize.set(size, size)
     }
@@ -588,7 +591,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
             const done = () => {
               if (compiling === job) compiling = null
             }
-            film.compile(scene, camera).then(done, done)
+            film.compile(scene, camera, sun, budget.shadows(true)).then(done, done)
           }
         }
         if (compiling && performance.now() < compiling.until) return false

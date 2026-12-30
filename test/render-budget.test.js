@@ -1,6 +1,60 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFilm } from '../client/film.js'
+import { frameBudget } from '../client/frame-budget.js'
+
+test('the grid can warm its cheaper lighting without changing the active menu or garage', async () => {
+  const budget = frameBudget(false, false, true)
+  budget.reset('auto')
+  const sun = { castShadow: budget.shadows(false) }
+  const preview = {}
+  let current = preview
+  const done = Promise.withResolvers()
+  const renderer = {
+    extensions: { has: () => true },
+    capabilities: { maxSamples: 4 },
+    info: {},
+    shadowMap: { enabled: true },
+    getRenderTarget: () => current,
+    setRenderTarget(target) {
+      current = target
+    },
+    compileAsync() {
+      assert.ok(current.depthTexture)
+      assert.equal(sun.castShadow, false)
+      assert.equal(this.shadowMap.enabled, false)
+      return done.promise
+    }
+  }
+  const film = createFilm(renderer, false)
+  const pending = film.compile({}, {}, sun, budget.shadows(true))
+  assert.equal(current, preview)
+  assert.equal(sun.castShadow, true)
+  assert.equal(renderer.shadowMap.enabled, true)
+  done.resolve()
+  await pending
+  renderer.compileAsync = () => { throw new Error('Driver unavailable') }
+  await assert.rejects(film.compile({}, {}, sun, false), /Driver unavailable/)
+  assert.equal(current, preview)
+  assert.equal(sun.castShadow, true)
+  assert.equal(renderer.shadowMap.enabled, true)
+})
+
+test('grid lighting follows quality and device limits, including a mid-race drop and recovery', () => {
+  for (const software of [false, true]) for (const limited of [false, true]) {
+    const budget = frameBudget(software, false, limited)
+    for (const mode of ['auto', 'speed', 'ultra', 'auto']) {
+      budget.reset(mode)
+      const rich = mode === 'ultra' || (!software && mode === 'auto')
+      assert.equal(budget.shadows(false), rich)
+      assert.equal(budget.shadows(true), rich && (!limited || mode === 'ultra'))
+      for (let i = 0; i < 4; i++) budget.frame(0.08, true)
+      assert.equal(budget.shadows(true), mode === 'ultra')
+      for (let i = 0; i < 110; i++) budget.frame(0.012, true)
+      assert.equal(budget.shadows(true), rich && (!limited || mode === 'ultra'))
+    }
+  }
+})
 
 test('HDR multisampling follows the race and is restored for the showroom and maximum quality', () => {
   for (const software of [true, false]) {

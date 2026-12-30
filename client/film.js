@@ -333,14 +333,19 @@ export function createFilm(renderer, software) {
     fast = makePass(composite, { LIGHTWEIGHT: 1, RACE_FAST: 1 }),
     incident = light ? makePass(lighting) : null
   const size = new Vector2()
-  // Match the HDR target's colour space when compiling. Compiling against
-  // the window would create a different shader variant on the first draw.
-  render.compile = async (scene, view) => {
+  // Three selects programs synchronously before waiting for the driver.
+  // Use the grid's HDR target and shadows, even if a preview is still up.
+  render.compile = async (scene, view, sun, shadows) => {
     const previous = renderer.getRenderTarget()
+    const enabled = renderer.shadowMap.enabled
+    const casting = sun.castShadow
     renderer.setRenderTarget(target)
     try {
+      sun.castShadow = renderer.shadowMap.enabled = shadows
       return renderer.compileAsync(scene, view)
     } finally {
+      sun.castShadow = casting
+      renderer.shadowMap.enabled = enabled
       renderer.setRenderTarget(previous)
     }
   }
