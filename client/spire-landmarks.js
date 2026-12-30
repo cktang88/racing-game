@@ -1,4 +1,4 @@
-import { buttresses, understorey } from './redwood-floor.js'
+import { buttresses, groundcover, understorey } from './redwood-floor.js'
 import * as T from 'three'
 import { batches, frame, randomSource, tau } from './lido-batch.js'
 import { courseTextures } from './textures.js'
@@ -19,9 +19,10 @@ const both = [-1, 1]
 // Near-horizontal evening light through narrow gaps in the redwoods.
 // Every streak runs parallel to the sunset, including around the bend.
 // Overlapping soft edges separate the tree trunks without a full fog pass.
-function* forestLight(b, track, ground, group, light, software) {
+function* forestLight(b, track, ground, group, light, software, castFerns) {
   yield* ground.castRock(light)
   yield* ground.castFirs(light)
+  yield* castFerns(light)
   delete ground.castRock
   delete ground.castFirs
   yield* sunflecks(group, light, software)
@@ -154,20 +155,27 @@ function timberline(b, ground, tree, rng, software) {
       )
     }
   }
-  // Juvenile evergreens grow in the shelter of the buttress. Map
-  // full silhouettes here so the stems enter the soil at the centre.
-  // Follow a contour across the slope, never up the sheer rock face.
+  // Drift groundcover into the hollows between flutes. A few evergreen
+  // saplings grow through the mat on the gentler contours.
+  const colony = randomSource(17 + Math.floor(Math.abs(z * 1673 + x * 577)))
   for (let j = 0; j < (software ? 3 : 5); j++) {
     const a = x + 2.4 * j
     const w = 1.98 + 0.62 * sin(z + j * 4.1)
-    const px = x + cos(a) * (r + 0.87)
-    const pz = z + sin(a) * (r + 0.87)
+    const reach = r + 1.03 + 1.46 * colony()
+    const px = x + cos(a) * reach
+    const pz = z + sin(a) * reach
     const py = ground(px, pz)
     if (py < 1 || py > foot + 4.7 || py < foot - 0.75) continue
     const dx = ground(px + 1, pz) - ground(px - 1, pz)
     const dz = ground(px, pz + 1) - ground(px, pz - 1)
     if (Math.hypot(dx, dz) > 1.61) continue
     const yaw = Math.atan2(-dx, dz)
+    if (colony() < 0.77) {
+      const size = 0.98 + 1.15 * colony()
+      groundcover(b, ground, px, pz, yaw, size, colony() < 0.54 ? 0 : 2, colony, software)
+      if (!software) groundcover(b, ground, px, pz, yaw + 0.84, size * 0.87, 1, colony, true)
+      continue
+    }
     const h = 1.46 + 0.78 * cos(a * 4)
     const u = (j % 3) * 0.25
     for (const angle of [yaw - 0.42, yaw + 0.53]) {
@@ -582,12 +590,14 @@ export function* addLandmarkSteps(group, track, software) {
     )
     ground.shadeRoots(p.x, p.z, 7)
   }
-  yield* understorey(b, track, soil, software)
+  const castFerns = yield* understorey(b, track, soil, software)
   delete ground.shadeRoots
   delete soil.shadeRoots
   group.userData.spireSlide = yield* slideSteps(track, soil, software)
   delete group.userData.spireSoil
-  const update = yield* b.finishSteps(track, light => forestLight(b, track, ground, group, light, software))
+  const update = yield* b.finishSteps(track, light =>
+    forestLight(b, track, ground, group, light, software, castFerns)
+  )
   yield* frondLight(group, b.materials.fern)
   return update
 }

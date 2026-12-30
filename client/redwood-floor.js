@@ -1,5 +1,6 @@
 import { CUT_WIDTH, HALF_WIDTH } from '../shared/track.js'
 import { frame, randomSource, tau } from './lido-batch.js'
+import { SPIRE_SUN } from './daylight.js'
 
 const { min, max, cos, sin, abs } = Math
 
@@ -82,13 +83,18 @@ const fronds = [
   [0.79, 0.105, 0.891, 0.063]
 ]
 
-function swordFern(b, soil, x, z, r, random, compact) {
+function swordFern(b, soil, x, z, r, random, compact, crowns) {
   const bed = soil(x, z)
   const angle = random() * tau
-  const n = (compact ? 5 : 8) + Math.floor(random() * 4)
+  const n = (compact ? 4 : 7) + Math.floor(random() * 4)
   const shade = random()
   const tint = shade < 0.16 ? 0x99dbb4 : shade < 0.63 ? 0xaadd99 : 0xd2f39a
   const droop = 0.09 + 0.15 * random()
+  let left,
+    right,
+    top,
+    low = Infinity,
+    high = -Infinity
   for (let i = 0; i < n; i++) {
     const turn = angle + 2.39996 * i + 0.26 * random()
     const f = frame([x, bed - 0.075, z], turn)
@@ -124,10 +130,100 @@ function swordFern(b, soil, x, z, r, random, compact) {
       })
     })
     b.sheet(rows, colour, 'fern', 102)
+    // The three extreme shoots enclose the dense heart of the rosette.
+    // The outer tips are too fine to occlude a whole shadow texel.
+    const [a, c] = rows.at(-2)
+    const shoot = [(a[0] + c[0]) * 0.5, (a[1] + c[1]) * 0.5, (a[2] + c[2]) * 0.5]
+    const across = SPIRE_SUN[0] * shoot[2] - SPIRE_SUN[2] * shoot[0]
+    if (!top || shoot[1] > top[1]) top = shoot
+    if (across < low) {
+      low = across
+      left = shoot
+    }
+    if (across > high) {
+      high = across
+      right = shoot
+    }
+  }
+  if (r > 0.75) crowns.push([...left, ...top, ...right, x, bed, z])
+}
+
+// Damp hollows hold mixed colonies of sorrel and sedge. Bend each spray
+// forward from independently buried stems, following the local contour
+// even at the crown of a bank. The spare column of the fern scan is
+// rotated: U runs down a plant and V runs across its leaves.
+export function groundcover(b, soil, x, z, yaw, size, tile, rng, compact) {
+  const f = frame([x, 0, z], yaw)
+  const height = size * (0.33 + 0.25 * rng())
+  const lean = (rng() < 0.5 ? -1 : 1) * size * (0.21 + 0.37 * rng())
+  const spin = rng() * tau
+  const columns = compact ? 2 : 4
+  const rows = compact || size < 1.82 ? [[], []] : [[], [], []]
+  const tint = tile === 3 ? 0xe3bf9b : rng() < 0.43 ? 0xbfeda9 : 0xe6efab
+  for (let i = 0; i <= columns; i++) {
+    const u = i / columns
+    const offset = size * (u - 0.5)
+    const curl = 0.16 * size * sin(3.7 * u + spin)
+    const [px, , pz] = f(offset, 0, curl)
+    const bed = soil(px, pz)
+    const crown = sin(Math.PI * u) ** 0.63
+    const [tx, , tz] = f(offset * (1 + 0.19 * crown), 0, curl + lean * crown)
+    const land = crown < 0.01 ? bed : soil(tx, tz)
+    for (let j = 0; j < rows.length; j++) {
+      const t = j / (rows.length - 1)
+      const rise = height * t * crown * (1.29 - 0.28 * t) * (1 + 0.31 * sin(5.7 * u + spin))
+      const shift = t * t * crown
+      rows[j].push([
+        ...f(
+          offset * (1 + 0.19 * shift),
+          bed + (land - bed) * t * t - 0.084 * size - 0.035 + rise,
+          curl + lean * shift
+        ),
+        (1000 - 104 * t) / 1024,
+        (256 * (3 - tile) + 12 + 232 * u) / 1024,
+        (0.055 + 0.48 * t * crown) * (1 + 0.33 * sin(9 * u - spin))
+      ])
+    }
+  }
+  b.sheet(rows, tint, 'fern', 102)
+}
+
+function* colonies(b, track, soil, compact) {
+  const random = randomSource(81544)
+  for (let s = 209; s < 850; s += 2.3 + 3.16 * random()) {
+    for (const side of [-1, 1]) {
+      if (random() < 0.14) continue
+      const station = s + 3 * (random() - 0.5)
+      const cut = track.branch(station)
+      const route = cut?.side === side ? cut.route : 0
+      const edge = route ? CUT_WIDTH : HALF_WIDTH
+      const d = 1.36 + 3.22 * random() ** 1.42
+      const p = track.sample(station, side * (edge + d), route)
+      const patch = frame([p.x, 0, p.z], p.heading)
+      const size = 1.03 + 1.21 * random()
+      const count = 5 + Math.floor(5 * random())
+      const seed = randomSource(73 + Math.floor(random() * 683719))
+      const age = seed()
+      soil.shade(p.x, p.z, 1.18 * size, 0.36)
+      for (let i = 0; i < count; i++) {
+        const a = seed() * tau
+        const r = size * (1.45 - 0.55 * age) * Math.sqrt(seed())
+        const lateral = max(1.06 - d, 0.81 * r * cos(a))
+        const [x, , z] = patch(side * lateral, 0, 1.38 * r * sin(a))
+        const width = min(1.26 * (d + lateral), size * (0.92 + 0.47 * seed()))
+        const yaw = p.heading + tau * 0.25 + 1.86 * (seed() - 0.5)
+        const tile = seed() < 0.33 ? 2 : age < 0.16 ? 3 : seed() < 0.57 ? 0 : 1
+        if (compact && i % 3) continue
+        groundcover(b, soil, x, z, yaw, width, tile, seed, compact)
+      }
+    }
+    yield
   }
 }
 
 export function* understorey(b, track, soil, compact) {
+  yield* colonies(b, track, soil, compact)
+  const crowns = []
   const rng = randomSource(62143)
   // Open pockets of leaf litter alternate with dense colonies growing
   // out from the bases of trees. Leave sightlines at the branch noses.
@@ -147,7 +243,7 @@ export function* understorey(b, track, soil, compact) {
         const radius = min(0.77 * d, size * (0.57 + 0.63 * rng()))
         const seed = randomSource(73 + Math.floor(rng() * 149819))
         if (compact && i % 2) continue
-        swordFern(b, soil, p.x, p.z, radius, seed, compact)
+        swordFern(b, soil, p.x, p.z, radius, seed, compact, crowns)
       }
     }
     yield
@@ -190,5 +286,13 @@ export function* understorey(b, track, soil, compact) {
     b.beam(branch, stub, radius * 0.44, 0.027, 0x82685d, 5, 'bark', 127)
     if (radius > 0.17) soil.shade(p.x, p.z, min(3, len * 0.65), 0.31)
     yield
+  }
+  return function* cast(light) {
+    const quad = [0, 1, 2, 0, 2, 3]
+    for (let i = 0; i < crowns.length; i++) {
+      if (i % 512 === 0) yield
+      light.draw(crowns[i], quad, 6)
+    }
+    crowns.length = 0
   }
 }
