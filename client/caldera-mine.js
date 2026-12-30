@@ -1,5 +1,5 @@
 import { oreLine, oreTravel } from './rail.js'
-import { rimCrossing } from './caldera-crossing.js'
+import { rimCrossing, rimSpan } from './caldera-crossing.js'
 import { geothermal } from './caldera-thermal.js'
 import { foundation } from './caldera-geology.js'
 import { refiningYard } from './caldera-salt.js'
@@ -95,7 +95,14 @@ function plate(mesh, place, slot, x, y, z, w, h) {
 }
 
 function trusses({ track, frame, spans, batch, ground }) {
-  const courses = [...spans.map(([a, b]) => [a - 23, b + 23, 0]), [1108, 1179, 2]]
+  // The tied arch carries the road across the lava. End each approach
+  // truss at its bearing and leave the suspended span clear.
+  const courses = spans.flatMap(([a, b]) =>
+    a === rimSpan.start
+      ? [[a - 23, a, 0], [rimSpan.end, b + 23, 0]]
+      : [[a - 23, b + 23, 0]]
+  )
+  courses.push([1108, 1179, 2])
   for (const [start, end, route] of courses) {
     const width = route ? 2.55 : 7.5
     for (let s = start; s < end; s += 15) {

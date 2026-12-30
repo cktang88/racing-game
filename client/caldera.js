@@ -1,3 +1,4 @@
+import { rimSpan } from './caldera-crossing.js'
 import { finishBuild } from './build-steps.js'
 import { rimLightSteps } from './caldera-radiance.js'
 import { fireFields } from './caldera-fire.js'
@@ -74,7 +75,7 @@ const spans = [
   [553, 651],
   [1030, 1254],
   [1745, 1848],
-  [2592, 2695]
+  [rimSpan.start, 2695]
 ]
 function viaduct(s) {
   let amount = 0
@@ -142,7 +143,8 @@ function* desertFloor(batch, road, track) {
     // Grade the packed shoulder into the foot of the kerb. Project to
     // the local road plane so spaced samples don't leave steps on hills.
     // Keep the mine portals, cut lanes and dry washes at their own levels.
-    if (near.route === 0 && d < 7.5 && d > -7 && !bridge) {
+    let ceiling = Infinity
+    if (near.route === 0 && d < 7.5 && d > -7) {
       const dx = x - near.x,
         dz = z - near.z
       const c = cos(near.heading),
@@ -152,11 +154,17 @@ function* desertFloor(batch, road, track) {
       const grade = near.y + along * Math.tan(near.pitch)
       const fall = 0.2 + 0.025 * Math.max(0, d) - 0.06 * alluvium
       const weight = smooth((d + 7) / 4) * smooth((7.5 - d) / 5)
-      level += Math.max(0, grade - fall - level) * weight * shoulderFill(near.s, Math.sign(across), track)
+      if (!bridge)
+        level += Math.max(0, grade - fall - level) * weight * shoulderFill(near.s, Math.sign(across), track)
+      // A four-metre terrain triangle can reach beneath the outside kerb
+      // even with all three corners off the road. Reserve space after
+      // shaping the salt shelves and crater, including the ramp approaches.
+      ceiling = grade - 0.18 + 0.28 * Math.max(0, d - step) ** 2
     }
     const occlusion =
       (0.49 + 0.51 * smooth((d + 1.5) / 8)) * (near.route === 1 && near.s > 302 && near.s < 398 ? 0.28 : 1)
-    return [volcanicFloor(x, z, saltFloor(x, z, level), d), occlusion * (1 - 0.24 * bridge), d]
+    const surface = volcanicFloor(x, z, saltFloor(x, z, level), d)
+    return [Math.min(ceiling, surface), occlusion * (1 - 0.24 * bridge), d]
   }
   // Keep the same continuous height and tint at sector edges. A fine
   // central lattice slopes into progressively coarser outer washes.
