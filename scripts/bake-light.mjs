@@ -1,9 +1,35 @@
 // Generate the WebGL image-based lighting once per panorama, using the
 // exact GGX integrator and face/mip sizes in the installed Three.js.
+// Requires ImageMagick 7 with WebP support for the final lossless encode.
+import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import sirv from 'sirv'
+
+// The canvas WebP encoder can be lossy even at its highest quality.
+// Keep every byte, including RGB under transparent atlas padding.
+function losslessProbe(png) {
+  const convert = (input, ...args) =>
+    execFileSync(process.env.MAGICK || 'magick', ['-', ...args], { input, maxBuffer: 4e6 })
+  const webp = convert(
+    png,
+    '-strip',
+    '-define',
+    'webp:lossless=true',
+    '-quality',
+    '100',
+    '-define',
+    'webp:method=6',
+    '-define',
+    'webp:exact=true',
+    'webp:-'
+  )
+  const rgba = image => convert(image, '-depth', '8', 'rgba:-')
+  if (!rgba(webp).equals(rgba(png))) throw new Error('Lighting atlas changed during compression')
+  return webp
+}
+
 const files = sirv('.', { dev: true }),
   assets = sirv('public', { dev: true })
 const server = createServer((req, res) => {
@@ -89,8 +115,8 @@ try {
       renderer.dispose()
       return atlas.toDataURL('image/png').split(',')[1]
     }, id)
-    const data = Buffer.from(uri, 'base64')
-    await writeFile('public/light/' + id + '.png', data)
+    const data = losslessProbe(Buffer.from(uri, 'base64'))
+    await writeFile('public/light/' + id + '.webp', data)
     console.log(id, data.length, 'bytes')
   }
 } finally {

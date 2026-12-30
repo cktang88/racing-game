@@ -3,9 +3,9 @@ import { asset } from './assets.js'
 import { CompressedCubeTexture, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three'
 
 // The generator serializes one row of six faces per roughness, in the
-// orientation used by WebGL cube uploads. A PNG keeps the sRGB bytes intact.
+// orientation used by WebGL cube uploads. Lossless WebP preserves the sRGB bytes.
 export async function readProbe(id) {
-  const img = await readImage(asset('/light/' + id + '.png'))
+  const img = await readImage(asset('/light/' + id + '.webp'))
   const size = img.width / 6
   if (size !== 256 || img.height !== size * 2) throw new Error('Invalid lighting atlas')
   const canvas = paintCanvas()
