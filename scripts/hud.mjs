@@ -488,6 +488,22 @@ function displays() {
     errors.push('water slowdown')
   const activeTrack = race.track
   const approach = { s: me.s, x: me.x }
+  for (const [track, s, side, expected] of [
+    ['spire', 555, -1, 'Bank'],
+    ['spire', 700, 1, 'Fence'],
+    ['spire', 700, -1, 'Bank'],
+    ['caldera', 1450, 1, 'Rocks'],
+    ['lido', 742, -1, 'Sand'],
+    ['vale', 2450, 1, 'Fence'],
+    ['delta', 555, -1, 'Wall']
+  ]) {
+    race.track = track
+    draw({ s, grind: side, railTime: 0.2 })
+    if (value('status') !== expected + ' · speed loss') errors.push(track + ' edge at ' + s + ' ' + value('status'))
+    draw({ grind: 0, railTime: 0 })
+  }
+  race.track = activeTrack
+  draw(approach)
   for (const [track, surface, location] of [
     ['lido', 'mud', approach],
     ['lido', 'sand', { s: 700, x: -6 }],

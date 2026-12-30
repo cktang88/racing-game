@@ -1,4 +1,5 @@
 import { driftCoach, driftReward } from './drift-coach.js'
+import { edgeMaterial } from './edge-material.js'
 import { looseSurface } from './loose-bed.js'
 import { brakeIndicator } from './braking.js'
 import { raceKeys } from './keyboard.js'
@@ -20,6 +21,8 @@ function clock(time) {
     Math.floor(hundredths / 6000) + ':' + pad(Math.floor(hundredths / 100) % 60) + '.' + pad(hundredths % 100)
   )
 }
+
+const edgeLabels = { timber: 'Fence', gravel: 'Rocks', earth: 'Bank', sand: 'Sand' }
 
 // Use world X/Z in the SVG. Racing toward negative Z points straight up.
 function mapSVG(track, size) {
@@ -418,8 +421,13 @@ export function createHUD(root, sound, activate) {
       if (hud.dataset.wall !== wall) hud.dataset.wall = wall
     } else if (hud.hasAttribute('data-wall')) hud.removeAttribute('data-wall')
     const stuck = grind && race.time - grindStart >= 0.28
-    const warningText = stuck ? (grind < 0 ? 'Steer right' : 'Steer left') : 'Wall · speed loss'
-    const status = wall ? warningText : usualStatus
+    let status = usualStatus
+    if (stuck) status = grind < 0 ? 'Steer right' : 'Steer left'
+    else if (wall) {
+      const at = Number.isFinite(strike?.s) ? strike : me
+      const edge = edgeMaterial(current, at, contact)
+      status = (edgeLabels[edge] ?? 'Wall') + ' · speed loss'
+    }
     ui.status.classList.toggle('rh-danger', !!(me.hit || me.crash || (me.muddy && me.power !== 'trail') || me.oil))
     ui.status.classList.toggle('rh-surface', !!rough && status === surface)
     const showSlide = slide && status === slide
