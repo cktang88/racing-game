@@ -21,9 +21,10 @@ The extra frame runs **after** the timed samples in the isolated test tab. It ke
 
 Run `npm run build` and then `QUALITY=speed FRAMES=32 npm run perf:race` for all six courses. Append `-- vale` to check just Bellfort. Set `BUILD` to a second build's `dist` directory to compare the same browser and harness against another revision. `RAW=1` includes the individual frame intervals.
 
-This opens the production WebGL game at 1024 × 614 in a fresh browser context for each circuit. It clicks Solo and Sprint, holds the throttle against seven bots, and times 32 consecutive intervals starting with the first live picture. It checks that the car moved on the requested circuit and the worker stayed active. Each row reports the following measurements.
+This opens the production WebGL game at 1024 × 614 in a fresh browser context for each circuit. It chooses **Single player → Full race**, holds the throttle against seven bots, and times 32 consecutive intervals starting with the first live picture. It checks that the car moved on the requested circuit and the worker stayed active. Each row reports the following measurements.
 
-- **gridMs and firstLiveMs** measure time from the Sprint click to the first grid and live pictures, including the countdown for the latter.
+- **clickWaitMs** measures the delay between the test requesting the click and the browser delivering it. This can include time for the button to settle.
+- **gridMs and firstLiveMs** start at the actual **Full race** click. They stop at the first grid and live pictures respectively. The latter includes the countdown.
 - **workerFps and pictureMs** measure fresh replies from the drawing worker. On software WebGL, each reply waits for GPU completion. Hardware WebGL can acknowledge a submission earlier. Neither counts physical monitor refreshes.
 - **pageMs** measures gaps between browser animation callbacks. **timerMs** measures a separate 20 ms page timer to help distinguish a delayed repaint from a blocked main thread. A delayed timer alone cannot identify the cause of a stall.
 - **p95, max and over100** report the 95th percentile, the longest interval and how many gaps exceeded 100 ms. With an overloaded renderer, compare the percentiles and keep the number of samples fixed.
@@ -34,7 +35,7 @@ Add `LINKS=1` to count WebGL program links in the production drawing worker. For
 - Each entry in `programs.intervals` identifies the first picture that reported new links. It gives the race tick, the driver’s distance in metres and the number of new links. A link can be queued before the expensive first use. Compare with `RAW=1` frame intervals before attributing a hitch to a shader.
 - The probe intercepts the worker script, which changes browser caching during startup. Use the same flag on both builds. For an ordinary cold-load test leave it off.
 
-Compare like-for-like results with the same adapter, quality, CPU allocation and background load. Check ticks and metres too. A live sprint can cover different ground when frames arrive late. Use the fixed-camera test above to isolate graphics costs.
+Compare like-for-like results with the same adapter, quality, CPU allocation and background load. Check ticks and metres too. A live race can cover different ground when frames arrive late. Use the fixed-camera test above to isolate graphics costs.
 
 ## Performance mode across six circuits
 

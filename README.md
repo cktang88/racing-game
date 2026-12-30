@@ -230,7 +230,7 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `npm run test:loading` | Select a car and change the sound during a delayed download, finish the grid behind Settings, resume and test the fallback renderer |
 | `npm run perf` | Reproducible [frame timings](docs/performance.md) with an eight-car field on six circuits |
 | `OVERDRAW=1 SHOTS=/tmp/frames QUALITY=speed npm run perf -- spire` | [Pixel-write map](docs/performance.md#counting-writes-per-scene-pixel) and a normal screenshot at the same point on Spire Pass |
-| `QUALITY=speed FRAMES=32 npm run perf:race` | [Live sprint timings](docs/performance.md#measuring-the-start-of-a-live-race) against seven rivals after `npm run build` |
+| `QUALITY=speed FRAMES=32 npm run perf:race` | [Live race timings](docs/performance.md#measuring-the-start-of-a-live-race) against seven rivals after `npm run build` |
 | `npm run test:portable` | Embedded solo build, startup, garage, powers, circuits, drive and pause without network access |
 | `npm run test:keyboard` | Keyboard editing, conflicts, saved bindings, solo controls and multiplayer inputs over loopback |
 | `node scripts/manual-start.mjs` | Idle launch, acceleration and coast to rest on keyboard and touch |

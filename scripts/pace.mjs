@@ -1,4 +1,4 @@
-// Fresh worker pictures in a real seven-rival sprint, including the first
+// Fresh worker pictures in a real seven-rival race, including the first
 // live frame. A software WebGL reply waits for its GPU fence. On hardware
 // this measures submissions, not monitor refresh or GPU completion.
 import assert from 'node:assert/strict'
@@ -74,6 +74,11 @@ try {
       localStorage.setItem('turbolido.settings', JSON.stringify({ quality }))
       const results = { pictures: [], refresh: [], heartbeat: [] }
       window.pace = results
+      // Playwright can spend seconds waiting for the control to settle
+      // on a cold CPU. Time the race from the click the game receives.
+      document.addEventListener('click', event => {
+        if (event.target.closest?.('[data-act="sprint"]')) results.start = performance.now()
+      }, true)
       // Page animation frames share the compositor with WebGL. A separate
       // timer reveals whether input handlers could run between those paints.
       let previous = performance.now()
@@ -124,7 +129,7 @@ try {
     await page.goto('http://127.0.0.1:' + service.server.address().port + '/?gpu=0', { waitUntil: 'domcontentloaded' })
     await page.locator('#loading').waitFor({ state: 'hidden' })
     await page.locator('[data-act="solo"]').first().click()
-    await page.evaluate(() => { window.pace.start = performance.now() })
+    await page.evaluate(() => { window.pace.request = performance.now() })
     await page.locator('[data-act="sprint"]').first().click()
     await page.keyboard.down('w')
     await page.waitForFunction(
@@ -132,7 +137,7 @@ try {
       frames,
       { polling: 200 }
     )
-    const { pictures, refresh, heartbeat, grid, start, drawing, adapter, gridLoading, warmed } =
+    const { pictures, refresh, heartbeat, grid, request, start, drawing, adapter, gridLoading, warmed } =
       await page.evaluate(() => ({ ...window.pace, ...document.body.dataset }))
     assert.equal(drawing, 'worker')
     assert.equal(gridLoading, undefined)
@@ -140,11 +145,12 @@ try {
     assert(pictures.every(p => p.track === track && p.cars === 8))
     const first = pictures[0],
       last = pictures.at(-1)
-    assert(grid >= start && first.now > grid)
+    assert(start >= request && grid >= start && first.now > grid)
     assert(last.tick > first.tick && pictures.some(p => p.v > 0) && last.s > first.s)
     const times = pictures.slice(1).map((p, i) => p.now - pictures[i].now)
     console.log(JSON.stringify({
       track, quality, frames, chromium: browser.version(), adapter,
+      clickWaitMs: round(start - request),
       gridMs: round(grid - start), firstLiveMs: round(first.now - start),
       ticks: last.tick - first.tick, metres: round(last.s - first.s),
       workerFps: round(frames * 1000 / (last.now - first.now)),
