@@ -15,7 +15,9 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     const update = addSpire(group, track, software)
     const soil = group.userData.spireSoil
     const cliff = group.getObjectByName('Spire · exposed granite')
-    assert.equal(cliff.material.map, group.getObjectByName('Spire · north face').material.map)
+    const summit = group.getObjectByName('Spire · north face')
+    assert.equal(cliff.material.map, summit.material.map)
+    assert.ok(cliff.renderOrder < summit.renderOrder && summit.renderOrder < 5)
     const { position: wall, uv: chart } = cliff.geometry.attributes
     let faces = 0
     for (let i = 1; i < cliff.geometry.index.count; i++) {

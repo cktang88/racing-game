@@ -387,6 +387,9 @@ function* massif(group, rock, contour, software, visibility, coast) {
   )
   const mesh = new T.Mesh(g, rock)
   mesh.name = 'Spire · north face'
+  // Let trunks and roadside rock reject hidden cliff pixels before the
+  // mountain samples its rock maps. Keep the sky (5) behind the summit.
+  mesh.renderOrder = 4
   mesh.receiveShadow = true
   group.add(mesh)
   yield* visibility.registerSteps(mesh, ends)
