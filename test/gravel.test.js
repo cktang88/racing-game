@@ -20,10 +20,49 @@ test('a second road reuses the completed rut stencil without borrowing GPU resou
   const next = build()
   assert.ok(first.passes > next.passes)
   for (const name of ['bed', 'lip']) {
-    const a = first[name], b = next[name]
+    const a = first[name],
+      b = next[name]
     assert.notEqual(a.material.alphaMap, b.material.alphaMap)
+    assert.equal(a.material.alphaMap.channel, 1)
+    assert.equal(a.material.map.channel, 0)
     assert.equal(a.material.alphaMap.image.data, b.material.alphaMap.image.data)
     assert.deepEqual(a.geometry.attributes.position.array, b.geometry.attributes.position.array)
+  }
+})
+
+test('each loose patch erodes differently without folding the mask or moving its contact centre', () => {
+  let seed = 194755
+  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
+  const signatures = new Set()
+  for (const track of Object.values(TRACKS)) {
+    const mesh = rutMesh(track, random)
+    const { uv, uv1 } = mesh.attributes
+    const stride = uv.count / track.dirt.length
+    for (let first = 0; first < uv.count; first += stride) {
+      const centre = first + (stride - 1) / 2
+      for (const channel of [uv1.getX(centre), uv1.getY(centre)]) assert.ok(Math.abs(channel - 0.5) < 1e-5)
+      const footprint = []
+      for (let i = first; i < first + stride; i++) {
+        const u = uv.getX(i),
+          v = uv.getY(i)
+        if (u === 0 || u === 1) assert.equal(uv1.getX(i), u)
+        if (v === 0 || v === 1) assert.equal(uv1.getY(i), v)
+        if ((i - first) % 43 === 0) footprint.push(uv1.getX(i), uv1.getY(i))
+      }
+      const key = footprint.join(',')
+      assert.ok(!signatures.has(key))
+      signatures.add(key)
+    }
+    const { array } = mesh.index
+    for (let i = 0; i < array.length; i += 3) {
+      const a = array[i],
+        b = array[i + 1],
+        c = array[i + 2]
+      const area =
+        (uv1.getX(b) - uv1.getX(a)) * (uv1.getY(c) - uv1.getY(a)) -
+        (uv1.getY(b) - uv1.getY(a)) * (uv1.getX(c) - uv1.getX(a))
+      assert.ok(area > 0)
+    }
   }
 })
 

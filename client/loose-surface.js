@@ -72,6 +72,7 @@ function* paintRuts(random) {
 function rutMaps({ data, dust }) {
   function alpha(bytes) {
     const coverage = new T.DataTexture(bytes, w, h)
+    coverage.channel = 1
     coverage.minFilter = T.LinearMipmapLinearFilter
     coverage.magFilter = T.LinearFilter
     coverage.generateMipmaps = true
@@ -132,14 +133,27 @@ function* rutSteps(track, random, patches) {
   const n = patches.length * (across + 1) * (along + 1)
   const coord = new T.BufferAttribute(new Float32Array(3 * n), 3)
   const uv = new T.BufferAttribute(new Float32Array(2 * n), 2)
+  const erosion = new T.BufferAttribute(new Uint16Array(2 * n), 2, true)
   const colour = new T.BufferAttribute(new Float32Array(3 * n), 3)
   const Index = n > 65535 ? Uint32Array : Uint16Array
   const index = new Index(patches.length * along * across * 6)
   let vertex = 0,
     at = 0
+  // Warp the two ends and each bank independently. This mapping fixes
+  // the centreline and boundary, and stays monotone for |amount| < 0.5.
+  // Only the mask moves. Keep the scanned stones and normals at scale.
+  const wash = (t, amount) => 0.5 + 0.5 * t * (1 + (1 - t * t) * amount)
+  const near = new Float32Array(across + 1),
+    far = new Float32Array(across + 1)
   for (const { s, x } of patches) {
     const phase = random() * Math.PI * 2
     const flip = s % 2 === 0
+    const dry = 0.12 * Math.cos(phase)
+    for (let i = 0; i <= across; i++) {
+      const d = ((2 * i) / across - 1) * half
+      near[i] = 0.21 * Math.sin(phase + d) + 0.075 * Math.cos(3 * phase - 2.7 * d)
+      far[i] = 0.19 * Math.cos(2 * phase + d) + 0.1 * Math.sin(5 * phase + 2.4 * d)
+    }
     for (let j = 0; j <= along; j++) {
       const v = j / along,
         z = (v * 2 - 1) * span
@@ -147,6 +161,9 @@ function* rutSteps(track, random, patches) {
       const dx = Math.cos(p.heading),
         dz = Math.sin(p.heading)
       const wave = 0.16 * Math.sin(z * 0.45 + phase)
+      const left = 0.19 * Math.sin(3 * phase + 0.63 * z) + 0.1 * Math.cos(2 * z - phase)
+      const right = 0.18 * Math.cos(phase - 0.46 * z) + 0.12 * Math.sin(1.3 * z + 2 * phase)
+      const damp = 0.2 * Math.sin(phase + 0.76 * z)
       for (let i = 0; i <= across; i++) {
         const u = i / across,
           d = (u * 2 - 1) * half,
@@ -163,7 +180,14 @@ function* rutSteps(track, random, patches) {
           b = a + across + 1
         coord.setXYZ(a, p.x + dx * d, p.y + y, p.z + dz * d)
         uv.setXY(a, flip ? 1 - u : u, flip ? 1 - v : v)
-        colour.setXYZ(a, shade, shade, shade)
+        const maskU = wash(2 * u - 1, d < 0 ? left : right)
+        const maskV = wash(2 * v - 1, z < 0 ? near[i] : far[i])
+        erosion.setXY(a, flip ? 1 - maskU : maskU, flip ? 1 - maskV : maskV)
+        // One wheel can cross a saturated pocket while the other rides
+        // a paler, crumbling bank. Fade the thin wash towards the paving.
+        const crust = clamp(1 - 0.82 * edge)
+        const tone = shade * (1 + dry + damp * (d < 0 ? tire : -tire))
+        colour.setXYZ(a, tone * (1 + 0.11 * crust), tone * (1 + 0.41 * crust), tone * (1 + 0.72 * crust))
         if (j < along && i < across) {
           index[at++] = a
           index[at++] = a + 1
@@ -179,6 +203,7 @@ function* rutSteps(track, random, patches) {
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', coord)
   geometry.setAttribute('uv', uv)
+  geometry.setAttribute('uv1', erosion)
   geometry.setAttribute('color', colour)
   geometry.setIndex(new T.BufferAttribute(index, 1))
   yield* normalSteps(geometry)
@@ -233,7 +258,8 @@ function* rutBeds(owner, track, random, patches, material, scatter, tint) {
   lip.receiveShadow = true
   owner.add(mesh, lip)
   const ends = patches.map((_, i) => (i + 1) * across * along * 6)
-  if (owner.userData.registerRoadSteps) yield* owner.userData.registerRoadSteps(mesh, ends, 0.08, lip, rutDetail)
+  if (owner.userData.registerRoadSteps)
+    yield* owner.userData.registerRoadSteps(mesh, ends, 0.08, lip, rutDetail)
   else owner.userData.registerRoad?.(mesh, ends, 0.08, lip, rutDetail)
 }
 
@@ -255,7 +281,10 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge, fans = []
   const forest = s => track.id === 'spire' && surfaceAt(track, s) === 'gravel'
   const ordinary = track.dirt.filter(p => !forest(p.s))
   const main = looseMaterial(sand, light, coverage, loader)
-  yield* rutBeds(owner, track, random, ordinary, main, scatter, sand ? 0xffdcb1 : 0xdab18a)
+  const vale = track.id === 'vale'
+  if (vale) main.color.setRGB(0.807, 0.948, 1.24)
+  const tint = vale ? new T.Color(0.72, 1.03, 1.4) : sand ? 0xffdcb1 : 0xdab18a
+  yield* rutBeds(owner, track, random, ordinary, main, scatter, tint)
   if (ordinary.length < track.dirt.length) {
     yield
     const soil = looseMaterial(false, light, coverage, loader, true)
@@ -285,7 +314,7 @@ export function* looseSurfaceSteps(owner, track, light, loader, verge, fans = []
   // reflection in the troughs and let the bank show its actual soil tint.
   if (!light && !sand) shoulder.roughness = 0.91
   if (track.id === 'spire') shoulder.color.set(0xb8aea3)
-  if (track.id === 'vale') shoulder.color.set(0xe3d4ba)
+  if (vale) shoulder.color.setRGB(0.78, 1.04, 1.34)
   if (track.id === 'delta') shoulder.color.set(0xe8d4be)
   yield
   verge(shoulder, half * 2, span * 2)
