@@ -11,6 +11,7 @@ import { finishBuild } from './build-steps.js'
 import { nursery } from './lido-plants.js'
 import { shadows } from './lido-shade.js'
 import { seasideMaterials } from './lido-materials.js'
+import { shopPeople, shopPlaces } from './rome-shops.js'
 import { circusSeats } from './rome-circus.js'
 import { monuments, romanFabric, romanSand, romanStone, relief } from './rome-monuments.js'
 
@@ -689,6 +690,7 @@ function villa(b, center, yaw, rng, floors, plot, soil) {
     if (!i || (abs(i) === 2 && !stocked))
       doorsteps(b, soil, f, i * w * 0.4, 0.1, d + 3.915, min(2.4, w * 0.3), 2.04)
   }
+  return { f, w, front, yaw, plot }
 }
 
 function reserved(x, z, size) {
@@ -704,6 +706,7 @@ function reserved(x, z, size) {
 function* settlements(b, track, land, software) {
   const { inspect, ground } = land
   const rng = randomSource(37329)
+  const shops = []
   // Every density check is at most 24 m. Index houses once for the
   // settlement pass and reuse the same footprint test for the groves.
   const blocks = new Map()
@@ -725,11 +728,14 @@ function* settlements(b, track, land, software) {
   }
   for (const [a, c, sign, levels] of streets) {
     for (let s = a, lot = 0; s < c; s += 21 + rng() * 6, lot++) {
-      const p = track.sample(s, sign * (22.5 + rng() * 4))
+      const setback = 22.5 + rng() * 4
+      const p = track.sample(s, sign * setback)
       if (reserved(p.x, p.z, 11) || inspect(p.x, p.z).d < 11) continue
       ground.shade(p.x, p.z, 13.4, 0.72)
       const plot = insulaPlot(a, lot, sign, s)
-      villa(b, [p.x, p.y, p.z], p.heading + (sign * PI) / 2, rng, levels + floor(rng() * 1.52), plot, ground)
+      const floors = levels + floor(rng() * 1.52)
+      const porch = villa(b, [p.x, p.y, p.z], p.heading + (sign * PI) / 2, rng, floors, plot, ground)
+      shops.push({ ...porch, station: s, span: porch.w / (setback - porch.front) })
       reserve(p)
       yield
     }
@@ -746,7 +752,7 @@ function* settlements(b, track, land, software) {
     villa(b, [x, y + 0.26, z], (rng() - 0.5) * 0.37, rng, 1 + floor(3 * rng()))
     reserve({ x, z })
   }
-  return crowded
+  return { crowded, places: shopPlaces(b, shops) }
 }
 
 // Carry the bark grain through each fork. Project the previous ring's
@@ -1278,17 +1284,19 @@ export function* addDeltaSteps(group, track, software) {
   yield* causeways(b, track)
   yield* aqueduct(b, track)
   yield* monuments(b, track, software)
-  const crowded = yield* settlements(b, track, land, software)
+  const { crowded, places } = yield* settlements(b, track, land, software)
   yield* groves(b, track, land, crowded, software)
   let crowd
   const render = yield* b.finishSteps(track, function* (light) {
     crowd = yield* circusSeats(group, track, software, light)
   })
+  const residents = shopPeople(group, places, track, software)
   const { visibility } = land
   return (time, dt, camera, scale, sun, live, me) => {
     tide(time)
-    visibility.update(camera)
+    const frustum = visibility.update(camera)
     render(time, dt, camera, scale, sun, live)
     crowd(time, camera, scale, live, me)
+    residents(time, camera, frustum, scale, live ? me : null)
   }
 }
