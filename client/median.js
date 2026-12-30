@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { FORK_X } from '../shared/track.js'
 import { texture, textureSteps } from './textures.js'
-import { forkSetting } from './road-setting.js'
+import { forkSetting, roadSetting } from './road-setting.js'
 
 // At a junction the leading axle may have committed to its new lane
 // before the rear bumper has crossed the line. Only the painted wedge
@@ -145,7 +145,8 @@ export function* junctionSteps(track, strip) {
       )
     }
     draw(start, 1, 16)
-    draw(end, -1, 12)
+    // Marina Cut pitches straight onto the unmarked waterfront at the merge.
+    if (!roadSetting(track, end)) draw(end, -1, 12)
     for (let n = 0; n < 3; n++) {
       const at = start - 23 + 7 * n,
         center = side * 5.74

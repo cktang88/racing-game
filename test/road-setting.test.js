@@ -54,10 +54,13 @@ test('only the marina and Nami use painted highway splits, hazard lamps or crash
   for (const track of Object.values(TRACKS)) {
     const paved = track.id === 'lido' ? [track.cuts[1]] : track.id === 'nami' ? track.cuts : []
     const strips = []
-    const line = finishBuild(junctionSteps(track, (mat, a, b, l, r, start) => strips.push(start)))
-    assert.equal(strips.length, 5 * paved.length)
+    const line = finishBuild(junctionSteps(track, (mat, a, b, l, r, start, end) => strips.push([start, end])))
+    assert.equal(strips.length, (track.id === 'lido' ? 4 : 5) * paved.length)
     assert.equal(!!line, !!paved.length)
-    for (const at of strips) assert.ok(paved.some(cut => at >= cut.start - 23 && at <= cut.end))
+    for (const [start, end] of strips) {
+      assert.ok(paved.some(cut => start >= cut.start - 23 && end <= cut.end + 12))
+      for (const at of [start, (start + end) / 2, end - 0.01]) assert.equal(roadSetting(track, at), null)
+    }
     const scene = new Group()
     attenuators(scene, track)
     for (const name of ['Impact absorbers', 'Divergence lamps'])
