@@ -166,3 +166,8 @@ https://ambientcg.com/a/Leather004 — Lennart Demes
 https://docs.ambientcg.com/license/
 https://polyhaven.com/a/rough_linen — colormass and Rico Cilliers
 https://polyhaven.com/license
+
+Bellfort coursers · pony surface, anatomy, two coats and canter adapted from englandrpg
+https://github.com/cktang88/englandrpg/tree/2d4a622644ac2e38969aa01e5fb52654dc294978/tools/beasts
+https://github.com/cktang88/englandrpg/blob/2d4a622644ac2e38969aa01e5fb52654dc294978/src/beasts/gait.rs
+Copyright (c) 2026 SamG-Coder. MIT, full text in vale/LICENSE-englandrpg.txt.
