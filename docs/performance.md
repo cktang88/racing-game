@@ -419,6 +419,29 @@ Calls include inputs used to paint other textures. The number of texture views b
 
 The last column counts compatible source and sampler combinations using Three.js r188’s WebGL cache key. It estimates potential upload reuse. WebGPU still allocates per texture view. Measuring network transfers, GPU memory, loading time and frame rate requires a separate browser run.
 
+### Browser uploads
+
+The [WebGL probe](../scripts/scan-uploads.mjs) holds back the full images named by each circuit’s starter bundle. It uploads the material and shader views that have preview pixels, lets the downloads complete, then uploads the **same views** again. This isolates the cost of upgrading scenery. The table excludes maps without a preview, cars, frame buffers and driver overhead.
+
+| Circuit | Preview views in both builds | Full allocations before → after | Full storage in MiB before → after |
+| --- | ---: | ---: | ---: |
+| Spire Pass | 47 | 47 → 35 | 138.58 → 104.92 |
+| Via Imperia | 50 | 50 → 48 | 141.42 → 138.75 |
+| Caldera Run | 62 | 62 → 56 | 151.92 → 134.25 |
+| Costa Lido | 47 | 47 → 45 | 132.39 → 129.72 |
+| Bellfort Vale | 44 | 44 → 43 | 120.89 → 119.56 |
+| Nami Crossing | 22 | 22 → 22 | 61.80 → 61.80 |
+
+These runs used Chromium 156 with SwiftShader and the regular WebGL materials at Performance filtering. The control used `1c10c3c`. The second build added `3d35cb1` and `a792181` to the same checkout. All 272 views upgraded to full images. In a separate check, the JPEG output of 17 matched chase views across all six circuits was byte-for-byte identical. WebGL reported no errors and all probe texture counts fell to zero after switching courses.
+
+The probe counts `texStorage2D` calls and sums the requested RGBA8 and sRGB8 alpha pixels at every mip level, at four bytes per pixel. The numbers describe storage requested by the application. Resident device memory and race frame time need their own measurements.
+
+To repeat, run the following command from each checkout after installing dependencies. Use the [probe at `3967aca`](https://github.com/cktang88/racing-game/blob/3967aca/scripts/scan-uploads.mjs) with these revisions, which share the original three preview bundles.
+
+```sh
+node scripts/scan-uploads.mjs spire delta caldera lido vale nami
+```
+
 ### Related code reviewed
 
 - [FastRender performance catalogue](https://github.com/cktang88/fastrender/blob/faad29325a1677cc6bd1e8c21554765624d02094/.claude/skills/three-game-perf/references/fix-catalogue.md) and [instance bounds patch](https://github.com/cktang88/fastrender/blob/faad29325a1677cc6bd1e8c21554765624d02094/patches/3d-world-objects-0003-instance-cull-hints.patch) informed the instance and visibility work. The game still runs on stock Three.js in the browser.
