@@ -38,6 +38,9 @@ export function ribbons(scene, track) {
         pos: [], uv: [], mask: [], wear: [], index: [], color: [], ends: [], widths: []
       })
     const { pos, uv, mask, wear, index, color, ends, widths } = batches.get(material)
+    // A profiled road still shares deck UVs, wear and the six spans
+    // across its width. Evaluate its cross-section at build time.
+    const contour = typeof road === 'function' ? road : null
     const n = Math.ceil((end - start) / step)
     const interval = Math.max(1, Math.round(22 / step))
     let previous = null,
@@ -66,7 +69,7 @@ export function ribbons(scene, track) {
       for (let j = 0; j <= across; j++) {
         const u = j / across,
           x = l + (r - l) * u,
-          y = hL + (hR - hL) * u
+          y = contour ? contour(s, x, u) : hL + (hR - hL) * u
         pos.push(p.x + dx * x, p.y + y, p.z + dz * x)
         if (road) {
           uv.push(

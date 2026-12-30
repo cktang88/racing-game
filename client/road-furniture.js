@@ -188,11 +188,16 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
         mesh(line, x(inset - 0.18), x(inset - 0.065), 0.023, 0.023, 5.66, 0.89)
       }
       const width = lido ? 1.46 : 0.61
-      if (profile.wood) {
-        const shoulder = pavement(profile.rope ? 'beach' : 'forest')
-        mesh(shoulder, x(0), x(width), 0.004, -0.15, 18, 1.2, true)
+      const loose = profile.wood || profile.dune
+      if (loose) {
+        const shoulder = pavement(profile.dune ? 'beach' : 'forest')
+        // These materials are front-facing. Walk left to right on both
+        // banks, including the side that falls away to the sea.
+        const step = profile.dune ? 0.8 : 1.2
+        if (side < 0) mesh(shoulder, x(width), x(0), -0.15, 0.004, 18, step, profile.dune ?? true)
+        else mesh(shoulder, x(0), x(width), 0.004, -0.15, 18, step, profile.dune ?? true)
       } else band(footing, 0, width, 0.029, 0.005)
-      band(footing, width, lido ? width : 0.55, profile.wood ? -0.15 : 0.005, depth, 10.5)
+      band(footing, width, lido ? width : 0.55, loose ? -0.15 : 0.005, depth, 10.5)
       railing(track, section, band, setting === 'beach' ? masonry : barriers, trim, taper, timber)
     }
     yield

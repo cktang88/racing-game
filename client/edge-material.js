@@ -35,7 +35,7 @@ export function edgeMaterial(track, car, side) {
   const profile = vergeProfile(id, name)
   if (!profile) return 'metal'
   if (rampContact(road, car, side)) return 'timber'
-  if (profile.rope) return 'sand'
+  if (profile.dune) return 'sand'
   if (profile.rock) return 'gravel'
   if (profile.stone) return 'stone'
   if (profile.dividerOnly) {

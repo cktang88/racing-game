@@ -23,15 +23,18 @@ const logging = {
   colour: 0xb1a493,
   wood: true
 }
-const cove = {
-  wall: 0.16,
-  top: 0.71,
-  leg: 0.154,
-  pitch: 4.12,
-  colour: 0xffedcf,
-  wood: true,
-  rope: true
+// A loose lip outside each wheel path. Wind moves the crest sideways
+// and leaves flatter gaps where the beach has been scoured. Both toes
+// meet the existing deck and dune at their original levels.
+function drift(s, x, u) {
+  const t = x < 0 ? 1 - u : u
+  const phase = x < 0 ? s : s + 43
+  const crest = 0.5 + 0.126 * Math.cos(0.59 * phase) + 0.067 * Math.sin(1.43 * phase)
+  const height = 0.194 + 0.088 * Math.sin(0.27 * phase) + 0.064 * Math.sin(0.94 * phase)
+  const ratio = t < crest ? t / crest : (1 - t) / (1 - crest)
+  return t ** 4 * -0.15 + 0.004 * (1 - t) + height * ratio ** 2 * (3 - 2 * ratio)
 }
+const cove = { dune: drift }
 
 const roads = {
   wild: {

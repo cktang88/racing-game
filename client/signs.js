@@ -65,6 +65,7 @@ export function* signSteps(scene, track, timber) {
     const { rail, id, edge, divider, cut, start, end, route } = section
     yield
     const profile = railProfile(track, rail, id)
+    if (profile.dune) continue
     if (profile.stone || profile.split || profile.rock) {
       if (id !== 'catch' || route) verge.place(section, profile)
       continue
@@ -75,8 +76,8 @@ export function* signSteps(scene, track, timber) {
     const count = Math.ceil((end - start) / pitch)
     for (const side of [-1, 1]) {
       if (profile.dividerOnly && !divider(side)) continue
-      const offset = edge(side, profile.wood && !profile.rope ? 0.224 : 0.34)
-      for (let i = 0; i < count + (profile.rope ? 1 : 0); i++) {
+      const offset = edge(side, profile.wood ? 0.224 : 0.34)
+      for (let i = 0; i < count; i++) {
         const s = start + ((end - start) * i) / count
         const median = divider(side)
         if (median && medianProfile(cut, s).rail < 0.96) continue

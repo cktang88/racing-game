@@ -134,30 +134,15 @@ export function crashRail(track, loader, light) {
 export function railing(track, section, band, mat, trim, taper, timber) {
   const { rail, route } = section
   const profile = railProfile(track, rail, section.id)
-  if (profile.dividerOnly && !taper) return
+  if (profile.dune || (profile.dividerOnly && !taper)) return
   if (profile.rock) return talus(profile, band, mat, taper)
   if (profile.stone || profile.split) {
     laidStone(profile, band, mat, panels[rail], taper)
     if (profile.split) splitFence(profile, band, timber, taper)
     return
   }
-  const { wall, top, beam, twin, wood, rope, pitch } = profile
+  const { wall, top, beam, twin, wood } = profile
   if (wood) {
-    if (rope) {
-      // A beach fence sags from one pile to the next. Six samples per
-      // span put both ends of every catenary on the posts.
-      const spans = Math.ceil((section.end - section.start) / pitch)
-      const step = (section.end - section.start) / (6 * spans)
-      const edge = h => t => {
-        const u = (t * spans) % 1
-        return h - 0.53 * u * (1 - u)
-      }
-      for (const y of [0.36, top - 0.044]) {
-        band(timber, 0.308, 0.344, edge(y), edge(y + 0.033), 0.41, 'rail', [0.05, 0.28], step)
-        band(timber, 0.344, 0.373, edge(y + 0.033), edge(y), 0.41, 'rail', [0.28, 0.48], step)
-      }
-      return
-    }
     // A single peeled timber at the forest fork. Wrap the grain all the
     // way around the beam without a kerb or a metal sill below it.
     const beam = [

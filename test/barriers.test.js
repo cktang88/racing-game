@@ -50,7 +50,22 @@ for (const track of Object.values(TRACKS)) {
       )
       assert.ok(kit['/road/timber.webp'] && kit['/road/timber-n.webp'])
     }
-    if (track.id === 'spire') {
+    if (track.id === 'spire' || track.id === 'lido') {
+      const beach = track.id === 'lido'
+      // The front-facing scans must still be visible from above when
+      // seen from the opposite lane on the seaward or forest side.
+      const deck = group.children.find(
+        m => !m.material.transparent && m.material.userData.deck === (beach ? 'beach' : 'forest')
+      )
+      const { uv, normal } = deck.geometry.attributes
+      const sides = [0, 0]
+      for (let i = 0; i < uv.count; i++) {
+        const x = (uv.getX(i) - 0.5) * 18
+        if (Math.abs(x) < 9.05) continue
+        assert.ok(normal.getY(i) > 0.35, 'bank faces down at ' + x)
+        sides[Number(x > 0)]++
+      }
+      assert.ok(sides.every(count => count > 500), 'shoulder on both sides of the lane')
       t.mock.method(T.TextureLoader.prototype, 'load', loader.load)
       const timber = trail[0]
       const props = new T.Group()
@@ -60,7 +75,7 @@ for (const track of Object.values(TRACKS)) {
       const point = new T.Vector3()
       const matrix = new T.Matrix4()
       const rail = timber.geometry.attributes.position
-      for (const s of [266, 461, 493, 705]) {
+      for (const s of beach ? [725, 738, 765, 790, 835, 850] : [266, 461, 493, 705]) {
         camera.position.copy(track.sample(s))
         camera.lookAt(new T.Vector3().copy(track.sample(s + 10)))
         camera.updateMatrixWorld()
@@ -160,9 +175,10 @@ for (const track of Object.values(TRACKS)) {
         assert.ok(profile.lens)
         continue
       }
-      assert.ok(profile.stone || profile.split || profile.wood || profile.rock)
+      assert.ok(profile.stone || profile.split || profile.wood || profile.rock || profile.dune)
       assert.ok(!profile.lens && !profile.beam && !profile.twin)
       const check = (material, a, b, left, right) => {
+        assert.ok(!profile.dune, 'no rail geometry on the open beach')
         assert.notEqual(material, trim, 'no luminous strip')
         for (const h of [left, right]) {
           for (const t of [0, 0.26, 0.5, 0.91, 1]) {
@@ -207,3 +223,19 @@ for (const track of Object.values(TRACKS)) {
     }
   })
 }
+
+test('the Lido sand lip varies across the beach and meets both existing edges', () => {
+  const { dune } = railProfile(TRACKS.lido, 2, 'cove')
+  for (const side of [-1, 1]) {
+    const levels = []
+    for (let s = 714; s <= 858; s += 0.25) {
+      const sample = t => dune(s, side * (9 + t * 1.46), side < 0 ? 1 - t : t)
+      assert.equal(sample(0), 0.004)
+      assert.equal(sample(1), -0.15)
+      const high = Math.max(...[1, 2, 3, 4, 5].map(i => sample(i / 6)))
+      assert.ok(high > 0.015 && high < 0.36, s + ' m crest ' + high)
+      levels.push(high)
+    }
+    assert.ok(Math.max(...levels) - Math.min(...levels) > 0.2)
+  }
+})
