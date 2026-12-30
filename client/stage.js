@@ -78,8 +78,16 @@ function* unload(group) {
 
 // Light placement and fog are tied to each sky's horizon. Reuse the same
 // light objects across selections so the WebGPU deferred passes stay valid.
-export function createStage(scene, skyLight, sun, software, encounters = driverShow(), limited = false) {
-  const filter = courseFilter(software, limited)
+export function createStage(
+  scene,
+  skyLight,
+  sun,
+  software,
+  encounters = driverShow(),
+  limited = false,
+  webgl = false
+) {
+  const filter = courseFilter(software, limited, webgl)
   let compactSky = software
   let retiring,
     active,

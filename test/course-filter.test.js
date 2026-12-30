@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Texture } from 'three'
+import { MeshPhysicalMaterial, MeshStandardMaterial, ShaderLib, Texture } from 'three'
+import { roadWear, shareSurfaceScan } from '../client/wear.js'
+import { filterShadow } from '../client/tent-shadow.js'
 import { courseFilter } from '../client/course-filter.js'
 
 const scan = (anisotropy, image = { width: 64, height: 64 }) =>
@@ -66,5 +68,69 @@ test('desktop and software devices retain their default filters when changing tr
       assert.equal(map.anisotropy, software ? 1 : 8)
       assert.equal(normalMap.anisotropy, software || mode === 'speed' ? 1 : 6)
     }
+  }
+})
+
+test('Performance lights dry WebGL scans with the existing wear, packed channels and sun shadow', () => {
+  const filter = courseFilter(false, true, true)
+  const packed = scan(4)
+  const scans = { map: scan(4), normalMap: scan(4), aoMap: packed, roughnessMap: packed }
+  const road = roadWear(new MeshPhysicalMaterial(scans), { id: 'caldera' }, null, scan(4))
+  const cliff = new MeshStandardMaterial(scans)
+  shareSurfaceScan(cliff)
+  const compile = mat => {
+    const shader = { ...ShaderLib[mat.isMeshPhysicalMaterial ? 'physical' : 'standard'], uniforms: {} }
+    mat.onBeforeCompile(shader)
+    return shader.fragmentShader
+  }
+  filter.add(road)
+  filterShadow(road)
+  const original = compile(road)
+  const version = road.version
+  filter.graphics('speed')
+  filter.add(cliff)
+  filterShadow(cliff)
+  filter.graphics('speed')
+  assert.equal(road.version, version + 1)
+  assert.equal(road.customProgramCacheKey(), 'asphalt-wear-dry/tent')
+  assert.match(compile(road), /texture2D\(wearMap,vWearUV\)/)
+  for (const mat of [road, cliff]) {
+    const src = compile(mat)
+    assert.equal(mat.defines.FAST_DRY_LIGHT, 1)
+    assert.match(src, /#define RE_Direct drySurfaceSun/)
+    assert.match(src, /getIBLIrradiance\(geometryNormal\)/)
+    assert.match(src, /#define getShadow roadVisibility/)
+    assert.doesNotMatch(src, /<lights_fragment_maps>|texture2D\(\s*aoMap,/)
+  }
+  filter.graphics('auto')
+  assert.equal(compile(road), original)
+  assert.equal(road.defines.FAST_DRY_LIGHT, undefined)
+  filter.graphics('ultra')
+  assert.equal(road.version, version + 2)
+  filter.clear()
+  filter.graphics('speed')
+  assert.equal(road.version, version + 2)
+})
+
+test('WebGPU, software, water, metal, cutouts and glowing lava keep their own lighting', () => {
+  const options = { map: scan(4), normalMap: scan(4) }
+  const wet = new MeshPhysicalMaterial({ ...options, clearcoat: 0.4 })
+  wet.wearMap = scan(4)
+  for (const [software, webgl, mat] of [
+    [false, false, new MeshStandardMaterial(options)],
+    [true, true, new MeshStandardMaterial(options)],
+    [false, true, wet],
+    [false, true, new MeshStandardMaterial({ ...options, metalness: 0.75 })],
+    [false, true, new MeshStandardMaterial({ ...options, alphaTest: 0.5 })],
+    [false, true, new MeshStandardMaterial({ ...options, emissiveMap: scan(1) })]
+  ]) {
+    const before = mat.onBeforeCompile
+    const version = mat.version
+    const filter = courseFilter(software, true, webgl)
+    filter.graphics('speed')
+    filter.add(mat)
+    filter.graphics('ultra')
+    assert.equal(mat.onBeforeCompile, before)
+    assert.equal(mat.version, version)
   }
 })

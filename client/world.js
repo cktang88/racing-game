@@ -109,7 +109,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   sun.shadow.bias = -0.00012
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.enabled = !software
-  const stage = createStage(scene, skyLight, sun, software, encounters, display.size.limited)
+  const stage = createStage(scene, skyLight, sun, software, encounters, display.size.limited, !!gl)
   const paintLight = roadLight(() => {
     invalid = true
   })

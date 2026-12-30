@@ -1,15 +1,23 @@
+import { drySurfaceLight } from './dry-surface-light.js'
+
 // A coarse mip is enough for the microstructure under a distant tyre.
 // Keep the authored colour, sign, cutout and tread filters at every
 // resolution. The software driver already emulates every extra tap.
 const surfaceMaps = ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap']
 
-export function courseFilter(software, limited) {
+export function courseFilter(software, limited, webgl = false) {
   const widths = new Map()
-  let modest = limited
+  const scans = new Set()
+  let modest = limited,
+    speed = false
   function add(material) {
     if (software) {
       for (const map of Object.values(material)) if (map?.isTexture && map.anisotropy > 1) map.anisotropy = 1
       return
+    }
+    if (webgl && !scans.has(material) && drySurfaceLight(material)) {
+      scans.add(material)
+      if (speed) material.defines.FAST_DRY_LIGHT = 1
     }
     for (const key of surfaceMaps) {
       const map = material[key]
@@ -20,7 +28,17 @@ export function courseFilter(software, limited) {
     }
   }
   function graphics(quality) {
-    const next = quality === 'speed' || (limited && quality === 'auto')
+    // Three includes defines in the program key. Change the lighting
+    // variant only at a settings switch, never in response to frame time.
+    if (speed !== (quality === 'speed')) {
+      speed = quality === 'speed'
+      for (const material of scans) {
+        if (speed) material.defines.FAST_DRY_LIGHT = 1
+        else delete material.defines.FAST_DRY_LIGHT
+        material.needsUpdate = true
+      }
+    }
+    const next = speed || (limited && quality === 'auto')
     if (modest === next) return
     modest = next
     // Only an explicit change in the settings may invalidate a sampler.
@@ -32,5 +50,9 @@ export function courseFilter(software, limited) {
       if (map.image) map.needsUpdate = true
     }
   }
-  return { add, graphics, clear: () => widths.clear() }
+  function clear() {
+    widths.clear()
+    scans.clear()
+  }
+  return { add, graphics, clear }
 }
