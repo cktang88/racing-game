@@ -3,7 +3,7 @@ import { tailor, iron, shadow, bronze, gold, red, leather, ivory, purple, comple
 
 const { sin, cos, PI, abs } = Math
 
-function guard(braced, regular) {
+function guard(braced, regular, small) {
   const { rings, ball, bar, vertex, faces, finish } = tailor(1.27, 0.51)
   const folds = (a, j, i) => [
     1 + 0.039 * (i % 2),
@@ -19,35 +19,40 @@ function guard(braced, regular) {
       [1, 0.173, 0.131, red],
       [1.18, 0.159, 0.111, red]
     ],
-    32,
+    small ? 12 : 32,
     folds
   )
   // Articulated iron girdle with dark underlaps and brass fasteners.
   for (let i = 0; i < 6; i++) {
     const y = 1.059 + i * 0.068,
       w = 0.194 - 0.014 * sin(i * 0.83) + i * 0.005
-    rings(
-      0,
-      0,
-      [
-        [y, w, 0.156, shadow, 0.5],
-        [y + 0.007, w + 0.002, 0.157, iron, 1.17],
-        [y + 0.069, w - 0.006, 0.146, iron, 0.55]
-      ],
-      12
-    )
-    for (const side of [-1, 1]) ball(side * 0.044, y + 0.037, 0.153, 0.009, 0.009, 0.009, bronze, 4)
+    // At a distance carry the plate overlap in the vertex shading.
+    // Keep the same number of lames and the slight taper at the waist.
+    const plate = [
+      [small ? y : y + 0.007, w + 0.002, 0.157, iron, 1.17],
+      [y + 0.069, w - 0.006, 0.146, iron, 0.55]
+    ]
+    if (!small) plate.unshift([y, w, 0.156, shadow, 0.5])
+    rings(0, 0, plate, small ? 8 : 12)
+    if (!small)
+      for (const side of [-1, 1]) ball(side * 0.044, y + 0.037, 0.153, 0.009, 0.009, 0.009, bronze, 4)
   }
-  rings(0, 0, [
-    [0.968, 0.207, 0.174, leather],
-    [1.02, 0.215, 0.163, bronze],
-    [1.075, 0.198, 0.153, leather]
-  ])
+  rings(
+    0,
+    0,
+    [
+      [0.968, 0.207, 0.174, leather],
+      [1.02, 0.215, 0.163, bronze],
+      [1.075, 0.198, 0.153, leather]
+    ],
+    small ? 7 : 10
+  )
   for (let i = -2; i <= 2; i++) {
     const x = i * 0.037,
       y = 0.69 + abs(i) * 0.029
     bar([x, 1.01, 0.172], [x * 1.16, y, 0.214], 0.019, 0.017, leather, 4)
-    for (let j = 0; j < 4; j++) ball(x * 1.1, y + 0.077 * j, 0.225 - 0.01 * j, 0.013, 0.013, 0.009, gold, 4)
+    if (!small)
+      for (let j = 0; j < 4; j++) ball(x * 1.1, y + 0.077 * j, 0.225 - 0.01 * j, 0.013, 0.013, 0.009, gold, 4)
   }
   rings(
     0,
@@ -59,7 +64,7 @@ function guard(braced, regular) {
       [1.523, 0.137, 0.121, iron, 0.72],
       [1.538, 0.072, 0.076, shadow]
     ],
-    12
+    small ? 8 : 12
   )
   // The focale bunches where the neck meets the upper plates. The
   // front dips beneath the chin, even with the head tipped down.
@@ -73,8 +78,8 @@ function guard(braced, regular) {
       [1.563, 0.113, 0.119, 0xb13121, 1.05],
       [1.578, 0.082, 0.096, red, 0.71],
       [1.564, 0.055, 0.047, red, 0.41]
-    ],
-    14,
+    ].filter((_, j) => !small || (j !== 2 && j !== 3)),
+    small ? 7 : 14,
     (a, j) => [
       1 + 0.066 * sin(3 * a + 0.87 * j),
       -0.019 * cos(a) + 0.011 * sin(3 * a + 0.41 * j),
@@ -82,7 +87,7 @@ function guard(braced, regular) {
     ]
   )
   // Leather baldric laid over the curved breastplate.
-  for (let j = 0; j <= 10; j++) {
+  for (let j = 0; j <= 10; j += small ? 2 : 1) {
     const t = j / 10
     const x = 0.155 - 0.286 * t + (regular ? 0.008 * sin(t * PI) : 0)
     const y = 1.566 - 0.538 * t
@@ -99,7 +104,7 @@ function guard(braced, regular) {
       if (i && j) faces.push(p - 5, p - 4, p, p - 5, p, p - 1)
     }
   }
-  ball(0.092, 1.449, 0.17, 0.015, 0.014, 0.008, bronze, 5)
+  if (!small) ball(0.092, 1.449, 0.17, 0.015, 0.014, 0.008, bronze, 5)
   for (const side of [-1, 1]) {
     const x = side * 0.235
     rings(
@@ -111,7 +116,7 @@ function guard(braced, regular) {
         [1.356, 0.104, 0.111, red, 0.73],
         [1.451, 0.075, 0.088, red, 0.18]
       ],
-      12,
+      small ? 6 : 12,
       (a, j) => [
         1 + 0.055 * cos(6 * a + 0.48 * j),
         (0.024 - 0.026 * j) * side * sin(a) + 0.008 * cos(3 * a - j),
@@ -119,9 +124,10 @@ function guard(braced, regular) {
       ]
     )
     // Four overlapping shoulder lames, folded down at each outer lip.
+    const segments = small ? 3 : 6
     for (let j = 0; j < 4; j++) {
-      for (let k = 0; k <= 6; k++) {
-        const a = (k / 6 - 0.5) * PI
+      for (let k = 0; k <= segments; k++) {
+        const a = (k / segments - 0.5) * PI
         for (let u = 0; u < 4; u++) {
           const f = j + (u === 0 ? 0 : u === 1 ? 0.82 : 1)
           const w = 0.083 + 0.065 * f
@@ -137,29 +143,30 @@ function guard(braced, regular) {
           if (u && k) faces.push(p - 5, p - 4, p, p - 5, p, p - 1)
         }
       }
-      ball(
-        side * (0.126 + 0.065 * j),
-        1.476 - 0.009 * (j + 0.64) ** 2,
-        0.155 - 0.009 * j,
-        0.008,
-        0.008,
-        0.007,
-        gold,
-        4
-      )
+      if (!small)
+        ball(
+          side * (0.126 + 0.065 * j),
+          1.476 - 0.009 * (j + 0.64) ** 2,
+          0.155 - 0.009 * j,
+          0.008,
+          0.008,
+          0.007,
+          gold,
+          4
+        )
     }
   }
   // The shaft rotates about the hand as the line comes to attention.
   const angle = braced ? -0.14 : 0.32
   const spear = y => [-0.344, 1.32 + (y - 1.32) * cos(angle), 0.226 + (y - 1.32) * sin(angle)]
-  bar(spear(0.04), spear(2.16), 0.019, 0.014, leather)
-  bar(spear(2.16), spear(2.62), 0.012, 0.009, iron)
+  bar(spear(0.04), spear(2.16), 0.019, 0.014, leather, small ? 4 : 7)
+  bar(spear(2.16), spear(2.62), 0.012, 0.009, iron, small ? 4 : 7)
   bar(spear(2.62), spear(2.81), 0.035, 0, iron, 4)
   return finish()
 }
 
-export function legionary() {
-  return blend(guard(false, false), [guard(true, false), guard(false, true)])
+export function legionary(small = false) {
+  return blend(guard(false, false, small), [guard(true, false, small), guard(false, true, small)])
 }
 
 const forearm = [
@@ -180,11 +187,30 @@ const muscle = [
   [1.11, 0.023, 0.024, 0.79]
 ]
 
-// Skin is white at rest. Instance colour comes from the corresponding
-// Meridian actor rather than the dye on the sleeve.
-export function pilumGrip() {
+// Skin is white at rest. Instance colour comes from the Meridian actor.
+// Keep elbow and wrist contacts when the fingers fall below one pixel.
+const shortMuscle = [muscle[0], muscle[2], muscle[4], muscle[5]]
+const shortForearm = [forearm[0], forearm[2], forearm[4], forearm[6]]
+
+export function pilumGrip(small = false) {
   const { limb, ball, finish } = tailor()
   const elbow = [-0.317, 1.134, 0.055]
+  if (small) {
+    limb([-0.233, 1.397, 0], elbow, shortMuscle, 5)
+    limb(elbow, [-0.355, 1.284, 0.211], shortForearm, 5)
+    limb(
+      [-0.351, 1.276, 0.219],
+      [-0.35, 1.366, 0.222],
+      [
+        [-0.15, 0.023, 0.018, 0.61],
+        [0.14, 0.041, 0.037, 0.89],
+        [0.8, 0.04, 0.04, 1.04],
+        [1.12, 0.002, 0.002, 0.8]
+      ],
+      5
+    )
+    return finish()
+  }
   limb([-0.233, 1.397, 0], elbow, muscle)
   limb(elbow, [-0.355, 1.284, 0.211], forearm)
   ball(-0.365, 1.32, 0.211, 0.037, 0.056, 0.034, 0xffffff)
@@ -227,16 +253,41 @@ export function pilumGrip() {
   return finish()
 }
 
-export function upperArm() {
+export function upperArm(small = false) {
   const { limb, finish } = tailor()
-  limb([0, 0, 0], [0, 1, 0], muscle)
+  limb([0, 0, 0], [0, 1, 0], small ? shortMuscle : muscle, small ? 5 : 8)
   return finish()
 }
 
 export const elbowJoint = [0.133, 0.555, -0.107]
-export function shieldGrip() {
+export function shieldGrip(small = false) {
   const { limb, ball, finish } = tailor()
   const wrist = [-0.091, 0.553, -0.044]
+  if (small) {
+    limb(elbowJoint, wrist, shortForearm, 5)
+    ball(...elbowJoint, 0.051, 0.049, 0.05, 0xffffff, 5)
+    limb(
+      wrist,
+      [-0.152, 0.527, 0.004],
+      [
+        [-0.09, 0.03, 0.027, 0.82],
+        [0.77, 0.043, 0.032, 1],
+        [1.34, 0.032, 0.017, 0.73]
+      ],
+      5
+    )
+    limb(
+      [-0.142, 0.534, 0.009],
+      [-0.151, 0.451, -0.001],
+      [
+        [0, 0.042, 0.018, 1.03],
+        [0.51, 0.042, 0.016, 0.87],
+        [1, 0.026, 0.006, 0.7]
+      ],
+      5
+    )
+    return finish()
+  }
   limb(elbowJoint, wrist, forearm)
   ball(...elbowJoint, 0.051, 0.049, 0.05, 0xffffff)
   // The wrist is pronated. The ball of the hand presses against the
@@ -283,27 +334,32 @@ export function shieldGrip() {
   return finish()
 }
 
-export function scutum() {
+export function scutum(small = false) {
   const { bar, ball, finish, vertex, faces } = tailor(0, 0.82)
   // Form the hide skin and brass binding from continuous curved strips.
   const z = x => -0.96 * x * x
-  for (let i = -8; i <= 8; i++) {
-    const u = i / 8,
+  const half = small ? 4 : 8
+  for (let i = -half; i <= half; i++) {
+    const u = i / half,
       x = u * 0.286,
       h = 0.502 - 0.027 * u ** 6
     const a = vertex(x, -h, z(x), 0x981824, 0.81 - 0.26 * u * u)
     vertex(x, h, z(x), 0xb82524, 1 - 0.29 * u * u)
-    if (i > -8) faces.push(a - 2, a, a + 1, a - 2, a + 1, a - 1)
+    if (i > -half) faces.push(a - 2, a, a + 1, a - 2, a + 1, a - 1)
   }
   for (const s of [-1, 1]) {
-    for (let i = -8; i <= 8; i++) {
-      const u = i / 8,
+    for (let i = -half; i <= half; i++) {
+      const u = i / half,
         x = u * 0.286,
         h = 0.502 - 0.027 * u ** 6
       const a = vertex(x, (h + 0.011) * s, z(x), gold)
       vertex(x, (h - 0.013) * s, z(x) + 0.012, bronze)
+      if (small) {
+        if (i > -half) faces.push(a - 2, a - 1, a, a - 1, a + 1, a)
+        continue
+      }
       vertex(x, (h - 0.013) * s, z(x) - 0.012, bronze)
-      if (i === -8) continue
+      if (i === -half) continue
       for (let j = 0; j < 3; j++) {
         const p = a + j,
           q = a + ((j + 1) % 3)
@@ -325,13 +381,14 @@ export function scutum() {
     const x = 0.286 * s
     bar([x, -0.475, z(x)], [x, 0.475, z(x)], 0.012, 0.012, bronze, 5)
     for (const d of [-1, 1]) {
-      for (let k = 0; k < 4; k++) {
+      const samples = small ? 3 : 5
+      for (let k = 0; k < 4; k += small ? 2 : 1) {
         const feather = []
-        for (let j = 0; j <= 5; j++) {
-          const t = j / 5
+        for (let j = 0; j <= samples; j++) {
+          const t = j / samples
           const x = 0.089 + (0.182 - 0.017 * k) * t * (2 - t)
           const y = 0.019 + 0.026 * k + (0.211 + 0.011 * k) * t * t
-          const w = 0.012 * (1 - 0.91 * t ** 6)
+          const w = (small ? 0.022 : 0.012) * (1 - 0.91 * t ** 6)
           feather.push([x, y, -w * sin((t * PI) / 2), w * cos((t * PI) / 2)])
         }
         strip(s, d, feather, k % 2 ? 0xe7ac4d : gold)
@@ -351,7 +408,7 @@ export function scutum() {
         ],
         0xffdf93
       )
-      ball(s * 0.085, d * 0.106, 0.027, 0.007, 0.007, 0.006, gold, 4)
+      if (!small) ball(s * 0.085, d * 0.106, 0.027, 0.007, 0.007, 0.006, gold, 4)
     }
     strip(
       1,
@@ -368,8 +425,8 @@ export function scutum() {
     vertex(-0.099, s * 0.123, 0.025, iron, s === 1 ? 1 : 0.37)
     faces.push(base, base + 1, base + 2, base, base + 2, base + 3)
   }
-  ball(0, 0, 0.037, 0.089, 0.089, 0.036, bronze, 10)
-  ball(0, 0, 0.067, 0.072, 0.072, 0.057, iron)
+  if (!small) ball(0, 0, 0.037, 0.089, 0.089, 0.036, bronze, 10)
+  ball(0, 0, 0.067, 0.072, 0.072, 0.057, iron, small ? 5 : 8)
   return finish()
 }
 
@@ -489,17 +546,36 @@ export function salutingArm() {
   return blend(greeting(false), [greeting(true)])
 }
 
-export function leg() {
+export function leg(small = false) {
   const { rings, ball, finish } = tailor(-0.45, 0.93)
-  rings(0, 0, [
-    [-0.828, 0.056, 0.062, leather],
-    [-0.713, 0.062, 0.068, bronze],
-    [-0.69, 0.061, 0.062, leather],
-    [-0.58, 0.063, 0.066, complexions[1]],
-    [-0.42, 0.083, 0.086, complexions[1]],
-    [-0.33, 0.071, 0.079, complexions[1]],
-    [0, 0.104, 0.097, red]
-  ])
+  rings(
+    0,
+    0,
+    [
+      [-0.828, 0.056, 0.062, leather],
+      [-0.713, 0.062, 0.068, bronze],
+      [-0.69, 0.061, 0.062, leather],
+      [-0.58, 0.063, 0.066, complexions[1]],
+      [-0.42, 0.083, 0.086, complexions[1]],
+      [-0.33, 0.071, 0.079, complexions[1]],
+      [0, 0.104, 0.097, red]
+    ].filter((_, j) => !small || (j !== 1 && j !== 3)),
+    small ? 6 : 10
+  )
+  if (small) {
+    rings(
+      0,
+      0.065,
+      [
+        [-0.914, 0.067, 0.146, shadow],
+        [-0.879, 0.073, 0.155, leather],
+        [-0.82, 0.068, 0.111, leather],
+        [-0.8, 0.032, 0.05, leather]
+      ],
+      6
+    )
+    return finish()
+  }
   ball(0, -0.849, 0.068, 0.07, 0.065, 0.152, leather)
   ball(0, -0.883, 0.064, 0.073, 0.031, 0.155, shadow)
   return finish()

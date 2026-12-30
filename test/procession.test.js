@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { TRACKS } from '../shared/track.js'
 import { procession } from '../client/procession.js'
+import { galea, crista } from '../client/galea.js'
+import { legionary, leg, pilumGrip, upperArm, shieldGrip, scutum } from '../client/roman-costume.js'
 
 const track = TRACKS.delta
 
@@ -308,5 +310,29 @@ test('the two centurions have transverse brushes and every helmet turns with its
       for (let i = 0; i < crests.count; i++) assert.ok(labels.has(token(crests, i)))
       if (s === 87) assert.equal(crests.count, 2)
     }
+  }
+})
+
+test('distant armour keeps each silhouette and joint within two centimetres of the close mesh', () => {
+  for (const make of [legionary, leg, pilumGrip, upperArm, shieldGrip, scutum, galea, crista]) {
+    const full = make()
+    const small = make(true)
+    assert.ok(small.index.count < 0.4 * full.index.count, make.name)
+    assert.ok(
+      small.index.array.every(i => i < small.attributes.position.count),
+      make.name
+    )
+    for (const [key, shapes] of Object.entries(small.morphAttributes)) {
+      for (const shape of shapes) {
+        assert.equal(shape.count, small.attributes[key].count)
+        assert.ok(shape.array.every(Number.isFinite))
+      }
+    }
+    for (const key of ['position', 'normal', 'color'])
+      assert.ok(small.attributes[key].array.every(Number.isFinite))
+    full.computeBoundingBox()
+    small.computeBoundingBox()
+    for (const corner of ['min', 'max'])
+      assert.ok(full.boundingBox[corner].distanceTo(small.boundingBox[corner]) < 0.021, make.name)
   }
 })

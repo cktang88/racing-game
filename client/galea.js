@@ -4,7 +4,7 @@ const { sin, cos, PI } = Math
 
 // Dimensions are relative to the Meridian head joint. The top band is
 // raised over the eyes and rolls into the lower rear of the helmet.
-export function galea() {
+export function galea(small = false) {
   const { vertex, faces, rings, bar, ball, finish } = tailor(0.105, 2.5)
   rings(
     0,
@@ -20,32 +20,34 @@ export function galea() {
       [0.223, 0.065, 0.079, iron],
       [0.239, 0.029, 0.044, iron, 0.83],
       [0.244, 0, 0, bronze]
-    ],
-    18,
+    ].filter((_, j) => !small || (j !== 1 && j !== 3 && j !== 5 && j !== 8)),
+    small ? 8 : 18,
     (a, j) => {
       const rear = (1 - cos(a)) * 0.5
-      return [1, -(0.006 + 0.084 * rear ** 2) * Math.max(0, 1 - j * 0.139), 1]
+      return [1, -(0.006 + 0.084 * rear ** 2) * Math.max(0, 1 - j * (small ? 0.22 : 0.139)), 1]
     }
   )
   // A rolled brass rim, with a flared nape guard instead of a separate
   // disc behind the head. It slopes away from the neck and catches the sun.
-  for (let i = 0; i <= 12; i++) {
+  const nape = [
+    [0.091, 0.097, 0.126, iron, 0.87],
+    [0.032, 0.099, 0.128, iron, 0.78],
+    [0.013, 0.109, 0.135, iron, 0.57],
+    [-0.013, 0.132, 0.186, iron, 1],
+    [-0.016, 0.134, 0.19, gold, 1],
+    [-0.021, 0.134, 0.19, bronze, 0.73]
+  ].filter((_, j) => !small || (j !== 1 && j !== 4))
+  for (let i = 0; i <= 12; i += small ? 2 : 1) {
     const a = PI * (0.44 + (1.12 * i) / 12)
     const lift = 0.041 * (1 + cos(a))
-    for (const [j, [y, x, z, c, shade]] of [
-      [0.091, 0.097, 0.126, iron, 0.87],
-      [0.032, 0.099, 0.128, iron, 0.78],
-      [0.013, 0.109, 0.135, iron, 0.57],
-      [-0.013, 0.132, 0.186, iron, 1],
-      [-0.016, 0.134, 0.19, gold, 1],
-      [-0.021, 0.134, 0.19, bronze, 0.73]
-    ].entries()) {
+    for (const [j, [y, x, z, c, shade]] of nape.entries()) {
       const p = vertex(x * sin(a), y + lift, z * cos(a) + 0.005, c, shade)
-      if (i && j) faces.push(p - 7, p - 6, p, p - 7, p, p - 1)
+      const q = p - nape.length
+      if (i && j) faces.push(q - 1, q, p, q - 1, p, p - 1)
     }
   }
   // Folded brow reinforcement stands clear of the embossed front band.
-  for (let i = -6; i <= 6; i++) {
+  for (let i = -6; i <= 6; i += small ? 3 : 1) {
     const a = 0.178 * i
     const z = 0.13 * cos(a),
       y = 0.161 - 0.014 * sin(a) ** 2
@@ -70,17 +72,22 @@ export function galea() {
     [-0.017, 0.029, 0.099, 0.056, 0.073]
   ]
   for (const side of [-1, 1]) {
-    for (let i = 0; i < jaw.length; i++) {
+    const bevel = small ? [0, 0.51, 1] : [0, 0.064, 0.13, 0.51, 0.92, 1]
+    for (let i = 0; i < jaw.length; i += small ? 2 : 1) {
       const [y, fx, fz, tx, tz] = jaw[i]
-      for (const [j, t] of [0, 0.064, 0.13, 0.51, 0.92, 1].entries()) {
+      for (const [j, t] of bevel.entries()) {
         const roll = sin(PI * t)
         const x = fx + (tx - fx) * t + 0.019 * roll
         const z = fz + (tz - fz) * t + 0.006 * roll
-        const c = j === 0 || j === 5 ? bronze : j === 1 || i === jaw.length - 1 ? gold : iron
+        const edge = j === 0 || j === 5
+        const trim = j === 1 || i === jaw.length - 1
+        const c = small ? (edge ? gold : iron) : edge ? bronze : trim ? gold : iron
         const p = vertex(side * x, y, z + (j === 1 ? 0.004 : 0), c, j === 0 ? 0.54 : j === 2 ? 0.58 : 1)
-        if (i && j) faces.push(p - 7, p - 6, p, p - 7, p, p - 1)
+        const q = p - bevel.length
+        if (i && j) faces.push(q - 1, q, p, q - 1, p, p - 1)
       }
     }
+    if (small) continue
     bar([side * 0.074, 0.108, 0.101], [side * 0.099, 0.103, 0.048], 0.009, 0.009, gold, 6)
     for (const [x, y, z, r] of [
       [0.079, 0.052, 0.093, 0.012],
@@ -92,25 +99,26 @@ export function galea() {
     }
     bar([side * 0.049, -0.009, 0.088], [0, -0.018, 0.068], 0.007, 0.006, shadow, 5)
   }
-  rings(
-    0,
-    0.008,
-    [
-      [0.233, 0.034, 0.033, bronze],
-      [0.246, 0.026, 0.025, gold],
-      [0.252, 0.004, 0.006, bronze]
-    ],
-    8
-  )
+  if (!small)
+    rings(
+      0,
+      0.008,
+      [
+        [0.233, 0.034, 0.033, bronze],
+        [0.246, 0.026, 0.025, gold],
+        [0.252, 0.004, 0.006, bronze]
+      ],
+      8
+    )
   return finish()
 }
 
 // Centurions wore a transverse crest. A separate batch keeps the brush
 // completely out of the silhouettes and triangle count of ordinary guards.
-export function crista() {
+export function crista(small = false) {
   const { bar, vertex, faces, finish } = tailor(0.31, 3.64)
   bar([0, 0.24, 0.008], [0, 0.287, 0.008], 0.018, 0.013, bronze, 8)
-  for (let i = -24; i <= 24; i++) {
+  for (let i = -24; i <= 24; i += small ? 6 : 1) {
     const a = i * 0.052
     const tip = 0.252 + 0.006 * sin(i * 45) + 0.004 * sin(i * 7.3)
     const tuft = sin(9.45 * i)
