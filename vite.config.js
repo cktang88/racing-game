@@ -1,11 +1,21 @@
 import { defineConfig } from 'vite'
 
 import { sourceRevision } from './scripts/revision.mjs'
+import { TRACKS } from './shared/track.js'
+import { circuitSketch } from './client/circuit-sketch.js'
 
 const revision = sourceRevision()
+// Generate the menu directly from the simulation. No second set of
+// hand-maintained distances, route assets, or network requests at startup.
+const byCircuit = read => JSON.stringify(Object.fromEntries(Object.values(TRACKS).map(t => [t.id, read(t)])))
 export default defineConfig({
   worker: { format: 'es' },
-  define: { __EMBEDDED__: 'false', __BUILD_ID__: JSON.stringify(revision.id) },
+  define: {
+    __EMBEDDED__: 'false',
+    __BUILD_ID__: JSON.stringify(revision.id),
+    __CIRCUIT_LENGTHS__: byCircuit(t => t.length),
+    __CIRCUIT_SKETCHES__: byCircuit(circuitSketch)
+  },
   plugins: [
     {
       name: 'turbolido-build',

@@ -210,10 +210,31 @@ function makeTrack(config) {
   }
   return { ...config, cuts, length, sample, bend, local, gap, branch, edge, box }
 }
+// A built client has exact lap lengths for its menus, record keys and
+// loading screens. Prepare only the route actually requested by a driver.
+// Replace the getters together so there is no lookup cost on later frames.
+const lengths = typeof __CIRCUIT_LENGTHS__ === 'undefined' ? null : __CIRCUIT_LENGTHS__
+function trackEntry(config) {
+  if (!lengths) return makeTrack(config)
+  const track = { ...config, length: lengths[config.id] }
+  for (const field of ['cuts', 'sample', 'bend', 'local', 'gap', 'branch', 'edge', 'box']) {
+    Object.defineProperty(track, field, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        const full = makeTrack(config)
+        Object.defineProperties(track, Object.getOwnPropertyDescriptors(full))
+        return track[field]
+      }
+    })
+  }
+  return track
+}
 export const TRACKS = Object.fromEntries(
-  Object.entries(circuits).map(([id, config]) => [id, makeTrack(config)])
+  Object.entries(circuits).map(([id, config]) => [id, trackEntry(config)])
 )
 export function trackFor(id) {
   return typeof id === 'string' && Object.hasOwn(TRACKS, id) ? TRACKS[id] : TRACKS.lido
 }
-export const { length: LENGTH, sample } = TRACKS.lido
+export const LENGTH = TRACKS.lido.length
+export const sample = (s, x, route) => TRACKS.lido.sample(s, x, route)
