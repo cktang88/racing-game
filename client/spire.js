@@ -617,11 +617,21 @@ function* viaduct(group, track, ground, visibility, stone) {
     enamel = 0xcd4930,
     concrete = 0x777471
   const part = new T.Object3D()
-  function beam(a, b, width, depth, color) {
+  const rotation = new T.Matrix4(),
+    transverse = new T.Vector3(),
+    normal = new T.Vector3()
+  function beam(a, b, width, depth, color, face, overlap = 0) {
     part.position.lerpVectors(a, b, 0.5)
     dir.subVectors(b, a)
-    part.scale.set(width, dir.length(), depth)
-    part.quaternion.setFromUnitVectors(up, dir.normalize())
+    part.scale.set(width, dir.length() + overlap, depth)
+    dir.normalize()
+    // Lock the broad face to the deck normal or the front of the tower.
+    // A shortest-arc rotation alone rolls the section as the road turns.
+    if (face) {
+      transverse.crossVectors(dir, face).normalize()
+      normal.crossVectors(transverse, dir)
+      part.quaternion.setFromRotationMatrix(rotation.makeBasis(transverse, dir, normal))
+    } else part.quaternion.setFromUnitVectors(up, dir)
     part.updateMatrix()
     members.push([part.matrix.clone(), color])
   }
@@ -639,7 +649,8 @@ function* viaduct(group, track, ground, visibility, stone) {
     const span = dir.length()
     dir.normalize()
     const across = dir.clone()
-    const frame = new T.Matrix4().makeBasis(up, across, new T.Vector3().crossVectors(up, across))
+    const front = new T.Vector3().crossVectors(up, across)
+    const frame = new T.Matrix4().makeBasis(up, across, front)
     const center = new T.Vector3().lerpVectors(a, b, 0.5)
     const bar = (drop, height, length, width, paint) => {
       const cap = frame.clone().scale(new T.Vector3(height, length, width))
@@ -662,8 +673,8 @@ function* viaduct(group, track, ground, visibility, stone) {
       if (raised) {
         pier(skin, point, foot, across, tower ? 2.13 : 1)
       } else {
-        beam(foot, point, 1.7, 2.25, concrete)
-        beam(point.clone().addScaledVector(up, -1.5), point, 2.3, 2.8, steel)
+        beam(foot, point, 1.7, 2.25, concrete, front)
+        beam(point.clone().addScaledVector(up, -1.5), point, 2.3, 2.8, steel, front)
       }
     }
     if (raised) {
@@ -688,25 +699,32 @@ function* viaduct(group, track, ground, visibility, stone) {
     for (let s = cut.start + 25; s < cut.end; s += 33) support(s, cut.route, 1.65)
     yield
   }
-  for (const s of [2000, 2198]) {
+  // Seat the curved approach before the switchback. Both towers and
+  // the approach piers sit at joints in the 8 m truss bays.
+  for (const s of [1856, 1880, 1936, 2240]) support(s, 0, 7)
+  const firstTower = 2000
+  for (const s of [firstTower, 2176]) {
     yield
     const axis = at(s + 1, 0, 0).sub(at(s - 1, 0, 0))
     axis.y = 0
     axis.normalize()
     support(s, 0, 8)
     for (const side of [-1, 1]) {
-      beam(at(s, side * 8, -2), at(s, side * 11.6, 0), 3, 3, steel)
-      beam(at(s, side * 11.6, -1), at(s, side * 7, 59), 2.15, 3, enamel)
+      // A low knee carries a level bearing out to each pylon. The top
+      // of the diagonal must stay below the downhill edge of the road.
+      beam(at(s, side * 8, -2.84), at(s, side * 11.6, -1.12), 2.56, 3, steel, axis)
+      beam(at(s, side * 9.85, -1.15), at(s, side * 13.12, -1.15), 3.76, 1.3, steel, up)
+      beam(at(s, side * 11.6, -1), at(s, side * 7, 59), 2.15, 3, enamel, axis)
       // External flanges, segmented seams and caps on the tapered pylon.
       const post = (y, dx, dz) =>
         at(s, side * (11.6 - ((y + 1) * 4.6) / 60 + dx), y).addScaledVector(axis, dz)
       for (const face of [-1, 1]) {
         for (const dx of [-0.86, 0.86]) {
-          beam(post(0, dx, 1.56 * face), post(59, dx, 1.56 * face), 0.22, 0.24, 0xd84c2e)
+          beam(post(0, dx, 1.56 * face), post(59, dx, 1.56 * face), 0.22, 0.24, 0xd84c2e, axis)
         }
-        beam(post(1, 0, 1.52 * face), post(58, 0, 1.52 * face), 0.36, 0.12, 0x6c2820)
+        beam(post(1, 0, 1.52 * face), post(58, 0, 1.52 * face), 0.36, 0.12, 0x6c2820, axis)
         for (let y = 3; y < 59; y += 4.6) {
-          beam(post(y, -1, 1.67 * face), post(y, 1, 1.67 * face), 0.14, 0.13, 0x802c23)
+          beam(post(y, -1, 1.67 * face), post(y, 1, 1.67 * face), 0.14, 0.13, 0x802c23, axis)
         }
       }
       for (const [y, w, d, c] of [
@@ -715,23 +733,21 @@ function* viaduct(group, track, ground, visibility, stone) {
         [59, 2.6, 3.7, steel],
         [59.4, 1.96, 2.89, enamel]
       ]) {
-        beam(post(y, 0, 0), post(y + 0.32, 0, 0), w, d, c)
+        beam(post(y, 0, 0), post(y + 0.32, 0, 0), w, d, c, axis)
       }
       for (const sign of [-1, 1]) {
+        // End the backstays over the piers at 1936 and 2240. Longer
+        // chords across the approach bends pass through the rail.
+        const outer = s === firstTower ? sign < 0 : sign > 0
         for (let k = 1; k <= 8; k++) {
-          const anchor = s + sign * k * 11
-          beam(
-            at(s, side * (7 + 0.24 * (8 - k)), 30 + k * 3.3),
-            at(anchor, side * 10.2, -1),
-            0.23,
-            0.23,
-            0xffead1
-          )
-          const boot = at(anchor, side * 10.2, -1)
-          const end = at(s, side * (7 + 0.24 * (8 - k)), 30 + k * 3.3)
+          const anchor = s + sign * k * (outer ? 8 : 10)
+          const boot = at(anchor, side * 11.04, -0.84)
+          const end = post(30 + k * 3.3, 0, 0)
+          beam(end, boot, 0.23, 0.23, 0xffead1)
           beam(boot, boot.clone().lerp(end, 0.066), 0.48, 0.48, 0x28363d)
           beam(boot.clone().lerp(end, 0.064), boot.clone().lerp(end, 0.072), 0.54, 0.54, 0xe3ad48)
-          beam(at(anchor, side * 8.4, -1), at(anchor, side * 10.4, -1), 1.2, 1.4, steel)
+          // Carry each shoe back into the main girder, across the edge lattice.
+          beam(at(anchor, side * 7, -1.12), at(anchor, side * 11.46, -1.12), 1.2, 1.4, steel, up)
         }
       }
     }
@@ -761,21 +777,25 @@ function* viaduct(group, track, ground, visibility, stone) {
       for (let j = 0; j < 8; j++) {
         const x = w * (j / 4 - 1),
           dy = j % 2 ? 1.35 : -1.35
-        beam(at(s, x, y - dy), at(s, x + w / 4, y + dy), 0.38, 0.88, 0x842c21)
+        beam(at(s, x, y - dy), at(s, x + w / 4, y + dy), 0.38, 0.88, 0x842c21, axis)
       }
       for (const side of [-1, 1])
-        beam(at(s, side * w, y - 1.62), at(s, side * w, y + 1.62), 2.38, 3.18, 0x992a1b)
+        beam(at(s, side * w, y - 1.62), at(s, side * w, y + 1.62), 2.38, 3.18, 0x992a1b, axis)
     }
   }
   yield
-  for (let s = 1840; s < 2240; s += 8)
+  for (let s = 1840; s <= 2240; s += 8) {
+    beam(at(s, -9, -2.35), at(s, 9, -2.35), 0.52, 0.54, steel, up)
     for (const side of [-1, 1]) {
-      beam(at(s, side * 7, -2.1), at(s + 8, side * 7, -2.1), 1.7, 2.3, steel)
-      beam(at(s, side * 9, -2.35), at(s + 8, side * 9, -2.35), 0.38, 0.56, 0x75271a)
       beam(at(s, side * 9, -2.35), at(s, side * 9, -0.5), 0.44, 0.6, enamel)
-      beam(at(s, side * 9, -2.35), at(s + 8, side * 9, -0.5), 0.26, 0.35, steel)
-      beam(at(s, side * 9, -1.1), at(s + 8, side * 9, -1.1), 1, 1, enamel)
+      if (s === 2240) continue
+      // Lap the chords slightly to close the outside of each curved joint.
+      beam(at(s, side * 7, -2.1), at(s + 8, side * 7, -2.1), 1.7, 2.3, steel, up, 0.21)
+      beam(at(s, side * 9, -2.35), at(s + 8, side * 9, -2.35), 0.38, 0.56, 0x75271a, up, 0.06)
+      beam(at(s, side * 9, -2.35), at(s + 8, side * 9, -0.5), 0.26, 0.35, steel, up)
+      beam(at(s, side * 9, -1.1), at(s + 8, side * 9, -1.1), 1, 1, enamel, up, 0.13)
     }
+  }
   yield
   const piers = yield* skin.finish(
     group,
