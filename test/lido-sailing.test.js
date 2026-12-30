@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as T from 'three'
+import { batches } from '../client/lido-batch.js'
+import { sloopSteps } from '../client/lido-sloops.js'
 import { finishBuild } from '../client/build-steps.js'
 import { sailingSteps } from '../client/lido-sailing.js'
 import { swellProfile } from '../client/ocean.js'
@@ -56,4 +59,47 @@ test('the courses keep the fleet apart and clear of the road over a full turn', 
       for (const p of shore) assert.ok(distance(p) > (20 + 10 * boat.scale) ** 2)
     }
   }
+})
+
+function renderFleet() {
+  const group = new T.Group()
+  const b = batches(group, {
+    trim: new T.MeshLambertMaterial(),
+    shade: new T.MeshBasicMaterial(),
+    surf: new T.MeshBasicMaterial({ map: new T.Texture() })
+  })
+  const boats = finishBuild(sloopSteps(b, wind))
+  return { boats, draw: b.finish(TRACKS.lido) }
+}
+
+test('both sides of a heeling sloop meet sea level through a turn and replay seeks', () => {
+  const { boats, draw } = renderFleet()
+  const point = new T.Vector3()
+  const pose = t => draw(t, 1 / 60, null, 1, false, true)
+  for (let t = 0; t < 145; t++) {
+    pose(t)
+    for (const { mesh } of boats) {
+      const position = mesh.geometry.attributes.position
+      for (let i = 0; i < 36; i++) {
+        point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrix)
+        if (i < 18) assert.ok(Math.abs(point.y) < 1e-6)
+        else assert.ok(point.y > 0.4)
+      }
+    }
+  }
+  const mesh = boats[6].mesh
+  const position = mesh.geometry.attributes.position
+  const original = position.array.slice()
+  const transform = mesh.matrix.clone()
+  pose(50)
+  assert.notDeepEqual(position.array, original)
+  pose(144)
+  assert.deepEqual(position.array, original)
+  assert.deepEqual(mesh.matrix, transform)
+  const before = position.version
+  const camera = new T.PerspectiveCamera()
+  camera.position.set(0, 3, 0)
+  draw(90, 1 / 60, camera, 1, false, true)
+  assert.ok(!mesh.visible)
+  assert.equal(before, position.version)
 })

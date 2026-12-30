@@ -1,3 +1,4 @@
+import { sloopSteps } from './lido-sloops.js'
 import { at, frame, mix, tau, MID } from './lido-batch.js'
 
 const { PI, cos, sin, max } = Math
@@ -443,7 +444,9 @@ function yacht(b, p, yaw, scale, base, accent, decks) {
   b.sheet(flag, accent)
 }
 
-export function* regatta(b, track) {
+export function* regatta(b, track, group) {
+  const wind = group.children.find(m => m.material?.name === 'sky')?.material.uniforms.wind.value
+  yield* sloopSteps(b, wind?.toArray() ?? [-0.94, 0.34])
   yield
   yacht(b, [-333, 0, -52], -0.445, 1.12, hull, 0xec5422, 4)
   yield

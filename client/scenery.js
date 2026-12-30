@@ -42,7 +42,7 @@ export function* addScenerySteps(group, track, software) {
   yield
   funivia(b, stone, nursery(b, track, 8793))
   yield
-  yield* regatta(b, track)
+  yield* regatta(b, track, group)
   yield
   yield* riviera(b, track, land, stone, nursery(b, track, 46791))
   yield

@@ -125,93 +125,6 @@ function viaduct({ sheet, box }, track, cut) {
   }
 }
 
-function sailboat(b, p, yaw, scale, accent) {
-  const { sheet, beam, box } = b
-  const f = frame(p, yaw)
-  const q = (x, y, z = 0) => f(x * scale, y * scale, z * scale)
-  const hull = [
-    [-9, 1.76, 0.16],
-    [-8, 2.29, 0.055],
-    [-6, 2.53, 0.01],
-    [-3, 2.64, 0],
-    [0, 2.52, 0.05],
-    [3, 2.23, 0.16],
-    [6, 1.5, 0.36],
-    [8, 0.78, 0.51],
-    [10, 0.021, 0.76]
-  ]
-  for (const sign of [-1, 1]) {
-    const lines = []
-    for (const [y, w, level] of [
-      [0, 0.75, 0.34],
-      [0.96, 1, 0.9],
-      [1.19, 1.02, 0.93],
-      [1.52, 1, 1],
-      [1.56, 0.94, 0.97],
-      [1.56, 0, 0.88]
-    ]) {
-      const row = []
-      for (const [x, r, k] of hull)
-        row.push([
-          ...q(x, y + k * y * 0.57, r * w * sign),
-          x * 0.31,
-          y,
-          level,
-          y === 0.96 || y === 1.19 ? blue : y === 1.56 ? 0xd7b490 : white
-        ])
-      lines.push(row)
-    }
-    sheet(lines, white)
-  }
-  const deck = (x, y, w, h, d, col) => box(q(x, y), w * scale, h * scale, d * scale, col, yaw)
-  const stay = (a, b, r, c) => beam(a, b, r * scale, r * scale * 0.87, c, 5)
-  deck(-0.47, 2, 7.79, 1.2, 3.6, white)
-  deck(-0.47, 2.51, 6.31, 0.64, 3.68, blue)
-  deck(-0.61, 2.88, 7.33, 0.23, 3.88, white)
-  stay(q(0, 2.6), q(0.2, 22.64), 0.13, white)
-  stay(q(-8, 2.2), q(0.2, 22.48), 0.031, blue)
-  stay(q(9, 2.31), q(0.2, 22.48), 0.031, blue)
-  const stream = sin(yaw * 3.4)
-  stay(q(-7.64, 3.96, 1.01 + stream), q(0, 3.8), 0.076, white)
-  // Canted battens and a taut leading edge. The head sail sheets
-  // against the forestay, the mainsail is held to the boom.
-  const loom = stream > 0 ? 0x425b72 : 0x657285
-  const port = (x, y, z) => q(x, y, z + 0.2 * x)
-  b.face([port(0.2, 22.58, 0), port(-1.93, 21.93, 0.34), port(0.2, 21.62, 0)], accent)
-  for (const sign of [-1, 1]) {
-    const rows = []
-    const jib = sign > 0
-    const high = jib ? 17.7 : 21.9
-    const panels = jib ? 6 : 8
-    for (let k = 0; k <= panels; k++) {
-      const tone = !jib && k >= panels - 2 ? accent : k === 2 ? loom : white
-      const shade = k === 0 ? 0.61 : 0.96 + 0.04 * sin(yaw + k)
-      const band = k > 0 && k < panels ? 0.054 : 0
-      for (const seam of band ? [band, 0] : [0]) {
-        const row = []
-        const t = (k - seam) / panels,
-          foot = 1 - t
-        for (let j = 0; j <= 3; j++) {
-          const u = j / 3
-          const camber = sin(u ** 0.79 * PI)
-          const x = sign * (0.18 + u * (0.21 + foot * (jib ? 8.24 : 7.25))) + (jib ? t * 1.86 : 0)
-          const y = mix(3.81, high, t) + u * foot * (jib ? -1.18 : 0.14 + 2.8 * t)
-          const z = foot * (camber * (jib ? 1.85 : 1.26) + u * (jib ? 0 : 1.13 + stream)) + sign * 0.12
-          row.push([
-            ...q(x, y, z),
-            u,
-            t,
-            (0.77 + 0.23 * camber) * shade * (seam ? 0.72 : 1),
-            k === 0 || (!jib && j === 0) ? accent : seam && k === 2 ? white : tone
-          ])
-        }
-        rows.push(row)
-      }
-    }
-    sheet(rows, white)
-  }
-}
-
 function beacon(b, stone, n) {
   const { box, beam, face, sheet } = b
   const f = frame([-76, 0, 108], 0.77)
@@ -470,39 +383,6 @@ export function* marinaSteps(b, track, stone, n) {
   beacon(b, stone, n)
   yield
   promenade(b, track, n)
-  const rand = randomSource(5893)
-  // Keep the sail silhouettes clear of the quay palms and daymark on approach.
-  const places = []
-  for (const [s, d, k] of [
-    [91, 46, 1.31],
-    [106, 77, 0.96],
-    [125, 53, 1.11],
-    [250, 51, 1.22],
-    [395, 81, 1.05],
-    [534, 57, 1.23],
-    [569, 57, 1.39],
-    [716, 94, 1.01],
-    [951, 73, 1.3],
-    [1023, 62, 1.41],
-    [1242, 53, 1.26],
-    [1371, 63, 1.19],
-    [1553, 86, 1.65],
-    [1694, 92, 1.41],
-    [1782, 105, 1.55],
-    [2163, 112, 1.48]
-  ]) {
-    yield
-    const p = track.sample(s, -d)
-    if (places.some(([x, z]) => hypot(p.x - x, p.z - z) < 25)) continue
-    places.push([p.x, p.z])
-    sailboat(
-      b,
-      [p.x, 0.03, p.z],
-      p.heading + 0.72 * rand(),
-      k,
-      [0x15798b, 0xe45c26, 0x1763aa, 0x028d8e][s % 4]
-    )
-  }
 }
 
 // Short runs of canvas parasols leave long, unbroken views of the sea.
