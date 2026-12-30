@@ -6,7 +6,8 @@ import { TRACKS } from '../shared/track.js'
 for (const compact of [false, true]) {
   test('roots return to the hillside and fronds start below the soil, compact=' + compact, () => {
     const ground = (x, z) => 70 + 0.35 * Math.sin(0.36 * x) + 0.6 * Math.cos(0.42 * z)
-    ground.shade = () => {}
+    let contacts = 0
+    ground.shade = () => contacts++
     let roots = 0,
       fronds = 0,
       area = 0
@@ -19,6 +20,7 @@ for (const compact of [false, true]) {
         assert.ok(flat.every(p => p.every(Number.isFinite)))
         if (kind === 'bark') {
           roots++
+          assert.ok(rows[0].some(p => distance(p) > 1.2 && Math.hypot(p[0] - 16, p[2] - 12) < 1.56))
           assert.ok(rows.at(-1).every(p => distance(p) < 0))
           assert.ok(rows.every(row => distance(row[0]) < 0 && distance(row.at(-1)) < 0))
           assert.ok(flat.some(p => distance(p) > 0.4))
@@ -35,6 +37,7 @@ for (const compact of [false, true]) {
     }
     buttresses(b, ground, 16, 12, 1.56, compact)
     assert.equal(roots, 7)
+    assert.equal(contacts, roots)
     for (const _ of understorey(b, TRACKS.spire, ground, compact)) {
     }
     assert.ok(fronds > 3600)

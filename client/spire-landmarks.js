@@ -106,10 +106,12 @@ function timberline(b, ground, tree, rng, software) {
   const r = 0.82 + rng() * 1.03
   const bend = rng() * 2 - 1
   const rows = []
-  const n = software ? 10 : 16
+  const n = software ? 12 : 17
   for (const [rise, width, ao] of [
-    [0, 1.67, 0.09],
-    [0.12, 1.03, 0.45],
+    [0, 1.45, 0.065],
+    [2.94 / h, 1.28, 0.26],
+    [4.61 / h, 1.12, 0.49],
+    [0.19, 0.99, 0.68],
     [0.46, 0.78, 0.99],
     [0.75, 0.5, 0.68],
     [0.97, 0.07, 0.4]
@@ -117,18 +119,23 @@ function timberline(b, ground, tree, rng, software) {
     const row = []
     for (let i = 0; i <= n; i++) {
       const a = (tau * i) / n
-      const radius = r * width * (1 + 0.082 * sin(a * 5 + z) + 0.033 * cos(3 * a + rise))
+      // Continue the seven ridges of the lateral roots up the bole.
+      // The frame around a root measures azimuth from X, the trunk from Z.
+      const groove = cos(7 * (tau * 0.25 - a - x + 0.1 * z))
+      const flare = max(0, 1 - rise / 0.21) * groove
+      const radius = r * width * (1 + 0.14 * flare + 0.082 * sin(a * 5 + z) + 0.033 * cos(3 * a + rise))
       // Each buttress meets the actual cliff face on its downhill side.
       const px = x + sin(a) * radius + bend * rise
       const pz = z + cos(a) * radius
       const py = rise === 0 ? min(foot, ground(px, pz) - 1.8) : foot + rise * h
-      const groove = 0.83 + 0.19 * sin(5 * a + z) + 0.15 * cos(7 * a + x)
+      const tone = 0.84 + 0.18 * sin(5 * a + z) + 0.12 * cos(7 * a + x) + 0.29 * flare
       const u = (i * Math.round(2.5 * r)) / n + x * 0.3
-      row.push([px, py, pz, u, (py - foot) / 4.3 + sin(z), ao * groove])
+      const moss = py < foot + 5 && sin(a * 5 + z) + 0.8 * groove < -0.21
+      row.push([px, py, pz, u, (py - foot) / 4.3 + sin(z), ao * tone, moss ? 0x90ad6e : 0xc8d3da])
     }
     rows.push(row)
   }
-  b.sheet(rows, 0xa0d5fb, 'bark')
+  b.sheet(rows, 0xc8d3da, 'bark')
   buttresses(b, ground, x, z, r, software)
   // A redwood carries long lateral boughs, with sparse broken limbs
   // below the live crown. Each elevation occupies the last column of
@@ -159,6 +166,7 @@ function timberline(b, ground, tree, rng, software) {
     if (py < 1 || py > foot + 4.7 || py < foot - 0.75) continue
     const dx = ground(px + 1, pz) - ground(px - 1, pz)
     const dz = ground(px, pz + 1) - ground(px, pz - 1)
+    if (Math.hypot(dx, dz) > 1.61) continue
     const yaw = Math.atan2(-dx, dz)
     const h = 1.46 + 0.78 * cos(a * 4)
     const u = (j % 3) * 0.25

@@ -9,33 +9,45 @@ export function buttresses(b, soil, x, z, r, compact) {
   const spin = x - 0.1 * z
   const center = soil(x, z)
   const ends = compact ? [0, 0.24, 0.62, 1] : [0, 0.14, 0.29, 0.5, 0.73, 0.87, 1]
-  const arch = compact ? [-1, 0, 1] : [-1, -0.72, -0.27, 0.14, 0.69, 1]
+  const arch = compact ? [-1, 0, 1] : [-1, -0.74, -0.26, 0.12, 0.64, 1]
   for (let k = 0; k < 7; k++) {
     const a = spin + (k * tau) / 7 + 0.11 * cos(k * 4.7 + z)
     const local = frame([x, 0, z], a)
     const length = min(4.45, r * (2.64 + 0.62 * sin(a * 5 + z))) + 0.3
-    const scale = r * (0.74 + 0.21 * sin(4 * a + spin))
+    const scale = r * (0.75 + 0.24 * sin(4 * a + spin))
+    // Match the grain on the trunk where the ridge peels away from it.
+    const grain = (0.25 - a / tau) * Math.round(2.5 * r) + x * 0.3
     const twist = sin(k * 7.3 + x)
     const sections = []
     let previous = center
     for (const t of ends) {
-      const distance = 0.81 * r + (length - 0.81 * r) * t
-      const curl = twist * (0.48 * sin(4.38 * t) + 0.42 * t)
+      const distance = 0.95 * r + (length - 0.95 * r) * t
+      const curl = twist * (0.3 * sin(5.21 * t) + 0.51 * t)
       const [px, , pz] = local(distance, 0, curl)
       const ground = soil(px, pz)
-      if (abs(ground - previous) > 1.9 || ground < center - 3) break
+      // Let the bank swallow an uphill root before it climbs a sheer wall.
+      if (abs(ground - previous) > 1.9 || ground < center - 3 || ground > center + 1.46) break
       const height =
         max(0, center - ground) * max(0, 1 - 3.2 * t) +
-        scale * (2.52 * (1 - t) ** 5 + 0.62 * (1 - t) ** 1.21 + 0.069 * sin(t * 16 + x)) -
-        0.103
-      const width = scale * (0.37 * (1 - t) ** 1.27 + 0.092)
+        scale * (2.63 * (1 - t) ** 3.28 + 0.74 * (1 - t) ** 1.29 + 0.096 * sin(t * 16 + x)) -
+        0.076
+      const width = scale * (0.57 * (1 - t) ** 1.31 + 0.106)
       const row = arch.map(q => {
         const [u, , v] = local(distance, 0, curl + q * width)
-        const bed = soil(u, v)
+        const bed = min(soil(u, v), ground + abs(q) * width)
         const rise = (1 - abs(q) ** 1.46) * height + 0.04 * scale * sin(q * 12 + t * 4)
         const y = bed + rise - 0.18 * q * q
-        const shade = 0.14 + max(0, 1 - abs(q) ** 1.3) * (0.49 + 0.19 * q)
-        return [u, y, v, q * width * 0.33 + x, (distance - height) / 3.3 + z, shade]
+        const shade = 0.11 + max(0, 1 - abs(q) ** 1.3) * (0.58 + 0.18 * q)
+        const moss = sin(5.6 * a + 6.7 * t + 2.1 * q) > 0.14 && rise < 0.68
+        return [
+          u,
+          y,
+          v,
+          grain - q * width * 0.37,
+          (3 + y - center - (distance - r)) / 4.3 + sin(z),
+          shade,
+          moss ? 0x91ae63 : 0xded5c9
+        ]
       })
       sections.push(row)
       previous = ground
@@ -43,7 +55,9 @@ export function buttresses(b, soil, x, z, r, compact) {
     if (sections.length < 2) continue
     // Even under a fallen bank the last cross-section meets the soil.
     for (const p of sections.at(-1)) p[1] = min(p[1], soil(p[0], p[2]) - 0.08)
-    b.sheet(sections, 0xcdc8b6, 'bark', 127)
+    b.sheet(sections, 0xded5c9, 'bark', 127)
+    const heel = sections[Math.floor(sections.length * 0.56)][compact ? 1 : 2]
+    soil.shade(heel[0], heel[2], 0.59 + 0.46 * scale, 0.36)
     if (!compact && sections.length >= 5 && abs(twist) > 0.32) {
       const p = sections[3][2]
       const q = local(length * 0.8, 0, twist * 1.36)
