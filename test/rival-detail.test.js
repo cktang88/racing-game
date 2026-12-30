@@ -332,3 +332,24 @@ test('distant traffic retires fine print and restores it before the next close p
   project(7, true, true)
   car.userData.dispose()
 })
+
+test('a pack tied for camera priority keeps grid order until a closer car passes', () => {
+  const camera = new PerspectiveCamera(55, 1.7, 0.1, 500)
+  const cars = Array.from({ length: 8 }, () => {
+    const car = new Group()
+    car.position.z = -12
+    car.userData.project = () => {}
+    return car
+  })
+  function priority(quality, subject) {
+    focusTraffic(cars, cars[subject], camera, 450, quality, 1)
+    return cars.filter(c => c.userData.primary)
+  }
+  assert.deepEqual(priority('auto', 0), [cars[1]])
+  assert.deepEqual(priority('ultra', 0), [cars[1], cars[2]])
+  cars[7].position.z = -7
+  assert.deepEqual(priority('ultra', 0), [cars[1], cars[7]])
+  cars[1].visible = false
+  assert.deepEqual(priority('ultra', 7), [cars[0], cars[2]])
+  assert.deepEqual(priority('auto', 7), [cars[0]])
+})

@@ -75,10 +75,14 @@ export function tracksideCar(compact, close = null) {
 // A wheel-to-wheel pass earns full indices regardless of rank.
 export function focusTraffic(cars, subject, camera, focalLength, quality, scale) {
   const low = quality === 'speed' || scale < 0.7
-  const slots = quality === 'ultra' ? 2 : 1
   const view = camera.matrixWorldInverse.elements,
     clip = camera.projectionMatrix.elements
-  const choices = []
+  // Only the best one or two scores receive priority. Strict comparisons
+  // preserve grid order on a tie, even when the camera changes drivers.
+  let first,
+    second,
+    best = 0,
+    runnerUp = 0
   for (const car of cars) {
     const data = car.userData
     data.close = false
@@ -92,19 +96,23 @@ export function focusTraffic(cars, subject, camera, focalLength, quality, scale)
     // bumper, including a margin for the front wheel and tip of the wing.
     if (data.preferred ? px < (low ? 39 : 31) : px < (low ? 52 : 41)) continue
     if ((side - 2) * clip[0] > distance + 2) continue
-    data.score = (data.primary ? 1.38 : 1) / (Math.max(1, distance - 1.45) * (1 + 0.045 * side))
-    choices.push(car)
-  }
-  choices.sort((a, b) => b.userData.score - a.userData.score)
-  for (let i = 0; i < choices.length; i++) {
-    const data = choices[i].userData
-    data.close = data.pixels >= (data.preferred ? (low ? 42 : 34) : 57) || i < slots
-    data.primary = i < slots
+    const score = (data.primary ? 1.38 : 1) / (Math.max(1, distance - 1.45) * (1 + 0.045 * side))
+    data.close = px >= (data.preferred ? (low ? 42 : 34) : 57)
+    if (score > best) {
+      second = first
+      runnerUp = best
+      first = data
+      best = score
+    } else if (score > runnerUp) {
+      second = data
+      runnerUp = score
+    }
   }
   for (const car of cars) {
     const data = car.userData
+    data.primary = data === first || (quality === 'ultra' && data === second)
+    data.close ||= data.primary
     data.preferred = data.close
-    if (!data.close) data.primary = false
     if (!car.visible) continue
     // At small drawing sizes the chase camera resolves less than one
     // pixel across the 6 mm error tolerance of the close index set.
