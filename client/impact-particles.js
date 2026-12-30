@@ -138,7 +138,7 @@ function particlePool(scene, count, hot) {
   const chunk = new T.Object3D()
   const color = new T.Color(),
     glint = new T.Color()
-  function draw(dt, camera) {
+  function draw(dt, camera, outside) {
     mesh.count = 0
     for (const f of pool) {
       if (f.life <= 0) continue
@@ -166,6 +166,8 @@ function particlePool(scene, count, hot) {
         v.y = incline + Math.max(0, incline - v.y) * 0.34
         v.multiplyScalar(0.69)
       }
+      // The hottest streak can extend almost a metre behind the bead.
+      if (outside?.(p, hot ? 1 : f.size)) continue
       color.copy(f.color)
       if (hot) {
         // The camera is tracking the car. Project motion relative to that
@@ -527,10 +529,10 @@ export function impactParticles(scene, flashes, mist) {
     impact,
     drift,
     tick,
-    render(dt, camera) {
+    render(dt, camera, outside) {
       pending.clear()
-      sparks.draw(dt, camera)
-      fragments.draw(dt, camera)
+      sparks.draw(dt, camera, outside)
+      fragments.draw(dt, camera, outside)
     },
     reset() {
       pending.clear()

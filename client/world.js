@@ -552,7 +552,6 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       label.opacity = Math.min(1, (56 - gap) / 14)
     }
     display.place(labels)
-    particles.render(dt, camera)
     weapons.update(dt, t, race, me, calm, cars)
   }
 
@@ -676,6 +675,9 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       if (race) drive(race, me, time, dt)
       else paddock(dt)
       atRail = stage.update(dt, focus, camera, race, me, scale, calm, renderer.shadowMap.enabled)
+      // The joust replay can replace the chase camera in stage.update.
+      // Cull and face the live particles only after that camera cut.
+      if (race) particles.render(dt, camera)
       paintLight.update(race ? cars : showcase, me?.s ?? paddockSpots[track.id].s)
       projectSun(
         track,

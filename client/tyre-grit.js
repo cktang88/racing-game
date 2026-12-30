@@ -103,7 +103,7 @@ export function tyreGrit(scene, compact) {
     view = new T.Vector3(),
     streak = new T.Vector3(),
     edge = new T.Vector3()
-  function render(dt, camera) {
+  function render(dt, camera, outside) {
     time += dt
     let n = 0
     while (oldest < next && time - pool[oldest % capacity].start > 0.43) oldest++
@@ -118,7 +118,8 @@ export function tyreGrit(scene, compact) {
       point.y += height
       view.subVectors(point, camera.position)
       const d = view.lengthSq()
-      if (d < 1 || d > 38 * 38) continue
+      // Allow for the full motion streak before building its view basis.
+      if (d < 1 || d > 38 * 38 || outside?.(point, 0.38)) continue
       const fade =
         smoothstep(d, 1, 8) * (1 - smoothstep(d, 20 * 20, 38 * 38)) * (1 - smoothstep(a / p.life, 0.57, 1))
       // Taper along the projected motion during a short exposure.

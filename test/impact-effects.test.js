@@ -56,6 +56,42 @@ function mockCanvas(t) {
   globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
 }
 
+test('a replay cut restores moving grit, tumbling chips and hot sparks without another emission', t => {
+  mockCanvas(t)
+  t.mock.method(Math, 'random', () => 0.57)
+  const scene = new T.Scene()
+  const fx = tireEffects(scene)
+  const { camera, model, car } = rig()
+  Object.assign(car, { track: 'lido', s: 750, x: 0, chassis: 'street', drifting: true, driftTime: 2 })
+  const chips = scene.getObjectByName('Gravel spray')
+  const grit = scene.getObjectByName('Tyre grit')
+  const sparks = scene.getObjectByName('Contact sparks')
+  const pools = [chips, grit, sparks]
+  camera.position.z = 17
+  for (let i = 0; i < 3; i++) {
+    car.s += car.v / 60
+    model.position.z -= car.v / 60
+    fx.tick(car, model, 1 / 60)
+    fx.render(1 / 60, camera)
+    assert.ok(pools.every(m => !m.visible))
+  }
+  assert.equal(chips.instanceMatrix.version, 0)
+  assert.equal(grit.geometry.attributes.position.version, 0)
+  camera.position.z = 39
+  camera.lookAt(model.position)
+  fx.render(0, camera)
+  assert.ok(pools.every(m => m.visible))
+  const birth = position(chips, 0)
+  camera.position.z = 17
+  fx.render(1 / 60, camera)
+  assert.ok(pools.every(m => !m.visible))
+  camera.position.z = 39
+  fx.render(0, camera)
+  assert.ok(position(chips, 0).distanceTo(birth) > 0.01)
+  fx.render(1, camera)
+  assert.ok(pools.every(m => !m.visible))
+})
+
 test('wheel spray replaces smoke on wet asphalt without hiding drift charge sparks', t => {
   mockCanvas(t)
   const scene = new T.Scene()

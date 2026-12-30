@@ -8,9 +8,11 @@ import { spriteBatch } from './sprite-batch.js'
 import { gravel } from './gravel.js'
 import { rearRubber, skidMarks } from './impact-skids.js'
 import { tyreRuts } from './tyre-ruts.js'
+import { particleView } from './particle-view.js'
 
 // Fixed pools handle all eight cars, with no per-particle draws.
 export function tireEffects(scene, compact = false, software = false) {
+  const view = particleView()
   const stamp = texture(64, 64, c => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 31)
     g.addColorStop(0, 'white')
@@ -75,7 +77,7 @@ export function tireEffects(scene, compact = false, software = false) {
       obj.life = obj.age = life
       obj.fresh = true
     }
-    function draw(dt, camera) {
+    function draw(dt, camera, outside) {
       mesh.count = 0
       for (const f of pool) {
         if (f.age <= 0) continue
@@ -93,6 +95,7 @@ export function tireEffects(scene, compact = false, software = false) {
         // Wheel light follows the pavement, even on uphill and banked
         // sections. A camera-facing disc would clip through the road.
         if (sparks && !f.ground) f.vy -= 14 * step
+        if (outside?.(f, f.radius)) continue
         object.quaternion.copy(f.ground ? f.contact : camera.quaternion)
         object.position.set(f.x, f.y, f.z)
         const r = f.radius * (sparks ? ratio : Math.sin(ratio * Math.PI))
@@ -192,14 +195,15 @@ export function tireEffects(scene, compact = false, software = false) {
       mist.reset()
     },
     render(dt, camera) {
-      contacts.render(dt, camera)
-      debris.render(dt)
-      plumes.render(dt, camera)
+      const outside = view(camera)
+      contacts.render(dt, camera, outside)
+      debris.render(dt, outside)
+      plumes.render(dt, camera, outside)
       marks.render(dt)
       ruts.render(dt, camera)
       shadows.render()
-      flashes.draw(dt, camera)
-      mist.draw(dt, camera)
+      flashes.draw(dt, camera, outside)
+      mist.draw(dt, camera, outside)
     }
   }
 }

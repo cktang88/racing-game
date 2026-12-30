@@ -407,8 +407,8 @@ export function tyrePlumes(scene, compact = false) {
   }
   return {
     trace,
-    render(dt, camera) {
-      grit.render(dt, camera)
+    render(dt, camera, outside) {
+      grit.render(dt, camera, outside)
       time += dt
       if (dt > 0) frame++
       vertices = indices = 0

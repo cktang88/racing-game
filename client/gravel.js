@@ -85,7 +85,7 @@ export function gravel(scene, random = Math.random) {
       bead.fresh = true
     }
   }
-  function render(dt) {
+  function render(dt, outside) {
     mesh.count = 0
     for (const b of particles) {
       if (b.age <= 0) continue
@@ -110,6 +110,9 @@ export function gravel(scene, random = Math.random) {
         }
       }
       b.fresh = false
+      // Keep simulating the bounce through camera cuts. A tumbling chip
+      // reaches at most 1.222 times the rock's 1.46 length scale.
+      if (outside?.(b.point, 1.8 * b.size)) continue
       const size = b.size * Math.min(1, b.age * 7)
       const turn = b.spin * b.age
       sample.position.copy(b.point)
