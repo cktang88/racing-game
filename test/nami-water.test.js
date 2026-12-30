@@ -4,10 +4,37 @@ import * as T from 'three'
 import { trackFor } from '../shared/track.js'
 import { createRace } from '../shared/sim.js'
 import { wetMirrors } from '../client/wet-mirrors.js'
-import { standingWater, shoreline, pool, wetGrain } from '../client/wet-surface.js'
+import {
+  standingWater,
+  standingWaterSteps,
+  shoreline,
+  pool,
+  wetGrain,
+  wetGrainSteps
+} from '../client/wet-surface.js'
+import { finishBuild } from '../client/build-steps.js'
 import { chaseCamera } from '../client/chase-camera.js'
 
 const track = trackFor('nami')
+
+test('building Nami in slices survives another view requesting its masks mid-pass', () => {
+  const road = wetGrainSteps()
+  const pools = standingWaterSteps()
+  for (let i = 0; i < 6; i++) {
+    assert.equal(road.next().done, false)
+    assert.equal(pools.next().done, false)
+  }
+  const dry = wetGrain()
+  const wet = standingWater()
+  const resumed = finishBuild(road)
+  const water = finishBuild(pools)
+  assert.notEqual(dry, resumed)
+  assert.deepEqual(dry.image.data, resumed.image.data)
+  assert.deepEqual(wet.map.image.data, water.map.image.data)
+  assert.deepEqual(wet.normalMap.image.data, water.normalMap.image.data)
+  assert.equal(wetGrainSteps().next().done, true)
+  assert.equal(standingWaterSteps().next().done, true)
+})
 
 test('the puddle, signs, windows and passing cars use a common broken shoreline', () => {
   const paint = standingWater()

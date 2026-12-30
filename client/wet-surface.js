@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finishBuild } from './build-steps.js'
 
 const { min, max, sin, cos, floor } = Math
 const clamp = t => min(1, max(0, t))
@@ -7,12 +8,12 @@ const clamp = t => min(1, max(0, t))
 // footprint. The contact zone occupies the deeper 5 × 18 m centre.
 export const pool = { half: 2.76, span: 9.62, step: 0.51, orientation: s => (s % 3 ? -1 : 1) }
 
-let seed
-function random() {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-  return seed / 4294967296
+// A separate sequence for each pass lets a second view request a mask
+// while the first is part-way through a texture.
+function sequence(seed) {
+  return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
 }
-function noise(side) {
+function noise(side, random) {
   const values = new Float32Array(side * side)
   for (let i = 0; i < values.length; i++) values[i] = random()
   return (u, v) => {
@@ -52,14 +53,15 @@ const columns = 512,
   rows = 256
 export const filmRepeat = 2
 let roadPixels
-function roadGrain() {
-  seed = 82147
-  const slope = noise(5),
-    wash = noise(11),
-    grit = noise(42),
-    chips = noise(137)
+function* roadGrain() {
+  const random = sequence(82147)
+  const slope = noise(5, random),
+    wash = noise(11, random),
+    grit = noise(42, random),
+    chips = noise(137, random)
   const pixels = new Uint8Array(columns * rows * 4)
   for (let y = 0; y < rows; y++) {
+    if (y % 8 === 0) yield
     for (let x = 0; x < columns; x++) {
       const u = x / columns,
         v = y / rows,
@@ -92,7 +94,11 @@ function roadGrain() {
 }
 
 export function wetGrain(reflection = false) {
-  roadPixels ??= roadGrain()
+  return finishBuild(wetGrainSteps(reflection))
+}
+
+export function* wetGrainSteps(reflection = false) {
+  roadPixels ??= yield* roadGrain()
   if (!reflection) {
     const tex = map(roadPixels, columns, rows)
     tex.repeat.set(1, filmRepeat)
@@ -107,7 +113,7 @@ export function wetGrain(reflection = false) {
 // Whole turns close at both UV seams. Rotate to keep them off the
 // coarser square grid used to describe the depth of the film.
 export function wetFlecks() {
-  seed = 58427
+  const random = sequence(58427)
   const data = new Uint8Array(128 * 128 * 4)
   for (let i = 0; i < data.length; i += 4) {
     const k = Math.round(255 * (1 - 0.99 * random() ** 3.5))
@@ -122,7 +128,7 @@ export function wetFlecks() {
 // The same veins of open water that catch a lamp catch nearby lettering.
 // Both backends agree when sampling this coverage through the second UV.
 export function asphaltMask() {
-  roadPixels ??= roadGrain()
+  roadPixels ??= finishBuild(roadGrain())
   const data = roadPixels.slice()
   for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = data[i + 3]
   const mask = map(data, columns, rows)
@@ -135,14 +141,15 @@ export function asphaltMask() {
 const w = 192,
   h = 480
 let puddlePixels
-function paintWater() {
-  seed = 5371
+function* paintWater() {
+  const random = sequence(5371)
   const pool = new Uint8Array(w * h * 4),
     normal = new Uint8Array(w * h * 4)
-  const drifts = noise(6),
-    banks = noise(17),
-    grit = noise(57)
+  const drifts = noise(6, random),
+    banks = noise(17, random),
+    grit = noise(57, random)
   for (let y = 0; y < h; y++) {
+    if (y % 16 === 0) yield
     const v = (y + 0.5) / h
     const curve = 0.074 * sin(v * 14) + 0.047 * sin(v * 35)
     const z = Math.abs(2 * v - 1)
@@ -184,7 +191,11 @@ function paintWater() {
 }
 
 export function standingWater() {
-  puddlePixels ??= paintWater()
+  return finishBuild(standingWaterSteps())
+}
+
+export function* standingWaterSteps() {
+  puddlePixels ??= yield* paintWater()
   const water = map(puddlePixels.pool, w, h)
   const normal = map(puddlePixels.normal, w, h)
   return new T.MeshStandardMaterial({
@@ -208,7 +219,7 @@ export function standingWater() {
 // An independent channel lets the reflection retain the facade UVs while
 // cropping its footprint to the same shoreline as the transparent film.
 export function shoreline() {
-  puddlePixels ??= paintWater()
+  puddlePixels ??= finishBuild(paintWater())
   const alpha = new Uint8Array(w * h * 4)
   for (let i = 0; i < alpha.length; i += 4) {
     // WebGL reads green. The WebGPU material node takes the first

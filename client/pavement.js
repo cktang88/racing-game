@@ -4,7 +4,7 @@ import * as T from 'three'
 import { scanPath } from './districts.js'
 import { roadWear } from './wear.js'
 import { textureSteps } from './textures.js'
-import { wetGrain } from './wet-surface.js'
+import { wetGrainSteps } from './wet-surface.js'
 
 function* paintRoad(c, w, h, track) {
   let seed = 173
@@ -18,6 +18,7 @@ function* paintRoad(c, w, h, track) {
     c.fillStyle = i % 2 ? '#100e1c09' : '#d9d8c509'
     c.fillRect(rand() * w, 0, (rand() * 0.2 + 0.015) * w, h)
   }
+  yield
   // Accumulated rubber on both wheel paths in each lane.
   for (const lane of [0.2, 0.5, 0.8])
     for (const wheel of [-1, 1]) {
@@ -36,6 +37,7 @@ function* paintRoad(c, w, h, track) {
     c.fillRect(rand() * w, rand() * h, rand() * 4, rand() * 500)
   }
   for (const side of [1, -1]) {
+    yield
     c.fillStyle = desert ? 'rgba(255,191,82,.93)' : 'rgba(246,247,237,.85)'
     c.fillRect(w * (0.5 + side * 0.45) - 6, 0, 12, h)
     const centre = w * (0.5 + side * 0.15)
@@ -120,7 +122,7 @@ function* pavementSteps(track, light, loader = new T.TextureLoader()) {
     return t
   }
   const arm = roadMap('arm')
-  const surface = wet ? wetGrain() : arm
+  const surface = wet ? yield* wetGrainSteps() : arm
   return roadWear(
     new T.MeshPhysicalMaterial({
       name: wet ? 'Wet asphalt' : 'Asphalt',

@@ -13,7 +13,7 @@ import { looseSurfaceSteps } from './loose-surface.js'
 import { spillMaterial, stoneJoins } from './stone-joins.js'
 import { paving, pavingSteps } from './pavement.js'
 import { shoulderBed, splitStreets } from './districts.js'
-import { pool, standingWater } from './wet-surface.js'
+import { pool, standingWaterSteps } from './wet-surface.js'
 
 function* grain(c, w, h, n, salt = 1) {
   let seed = 38228 * salt
@@ -295,7 +295,8 @@ export function* roadFeatureSteps(track, strip, owner, light, loader, pavement) 
     )
     return
   }
-  const patch = standingWater()
+  const patch = yield* standingWaterSteps()
+  yield
   // Shallow runoff exposes the grain and paint underneath. Deep pools
   // keep full reflections so they are still distinguishable at speed.
   const runoff = patch.clone()
