@@ -199,7 +199,7 @@ function stencil(id) {
     if (sea) {
       if (i === 0) crosswalk('#e8d8b5')
       if (i === 1) {
-        // Three rows of road studs on the exposed cliff.
+        // Three rows of road studs on the regatta approach.
         for (const y of [26, 213, 400])
           for (let j = 0; j < 43; j++) {
             rect(slate, 4 + j * 23, y, 12, 26)

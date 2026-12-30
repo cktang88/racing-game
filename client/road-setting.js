@@ -7,7 +7,7 @@ export function districtSetting(id, name) {
   if (id === 'vale') return 'medieval'
   if (id === 'caldera') return 'volcanic'
   if (id === 'spire') return 'wild'
-  if (id === 'lido' && (name === 'cove' || name === 'cliff' || name === 'tide')) return 'beach'
+  if (id === 'lido' && ['strand', 'cove', 'cliff', 'tide', 'castello'].includes(name)) return 'beach'
   return null
 }
 
