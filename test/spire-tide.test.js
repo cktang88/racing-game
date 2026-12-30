@@ -140,10 +140,10 @@ test('distant breakers animate just the drawn columns and restore every crest on
   const { position, color } = g.attributes
   const full = g.index.array.slice()
   const camera = new T.PerspectiveCamera(60, 16 / 9, 0.12, 900)
-  function frame(time, z, scale = 0.5, x = 0) {
+  function frame(time, z, scale = 0.5, x = 0, hidden) {
     samples = 0
     camera.position.set(x, 1, z)
-    draw(time, visibility.update(camera, false, scale))
+    draw(time, visibility.update(camera, false, scale), hidden)
     return samples
   }
   const normal = frame(7, 500, 1)
@@ -167,6 +167,13 @@ test('distant breakers animate just the drawn columns and restore every crest on
   assert.deepEqual(position.array, points)
   assert.deepEqual(color.array, rgba)
   assert.equal(frame(7, 50), 0)
+
+  const version = position.version
+  assert.equal(frame(8, 50, 1, 0, () => true), 0)
+  assert.equal(position.version, version)
+  assert.equal(frame(8, 50, 1, 0, box => box.min.x + box.max.x > 0), normal / 2)
+  assert.equal(frame(8, 50), normal / 2)
+  assert.equal(frame(7, 50), normal)
 
   // Seek the left stack forward, then cut to the cached right stack.
   const phase = material.map.offset.x

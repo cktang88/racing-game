@@ -208,11 +208,14 @@ export function tide(sheet, sea) {
       vertices[k + 2] = rest[anchor + 2] + f * (rest[k + 2] - rest[anchor + 2])
       rgba[4 * index + 3] = opacity
     }
-    return (time, frustum) => {
+    return (time, frustum, hidden) => {
       let block,
         end = 0
       for (const cell of strips) {
         if (cell.last === time || (frustum && !frustum.intersectsBox(cell.bounds))) continue
+        // Leave the timestamp untouched so a paused camera cut can
+        // reveal this stretch of coast at the current wave phase.
+        if (hidden?.(cell.bounds)) continue
         const { start, n, wave, active } = cell
         cell.last = time
         // Reuse each span's descriptors. Join small gaps, but skip whole

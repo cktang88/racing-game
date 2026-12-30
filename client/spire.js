@@ -855,9 +855,11 @@ function* viaduct(group, track, ground, visibility, stone) {
   const cells = []
   const beamBox = new T.Box3()
   profile.computeBoundingBox()
-  for (let i = 0; i < members.length; i += 12) {
+  // Keep each group small enough to reject the under-deck truss
+  // without losing its exposed cable sockets or the other verge.
+  for (let i = 0; i < members.length; i += 3) {
     if (i % 384 === 0) yield
-    const end = min(i + 12, members.length)
+    const end = min(i + 3, members.length)
     const box = new T.Box3()
     for (let j = i; j < end; j++) {
       box.union(beamBox.copy(profile.boundingBox).applyMatrix4(members[j][0]))
@@ -873,12 +875,13 @@ function* viaduct(group, track, ground, visibility, stone) {
   mesh.frustumCulled = false
   mesh.instanceMatrix.setUsage(T.StreamDrawUsage)
   mesh.instanceColor.setUsage(T.StreamDrawUsage)
-  return (frustum, eye, sunMap) => {
+  return (frustum, eye, sunMap, hidden) => {
     let count = 0,
       first = Infinity,
       end = 0
     for (const cell of cells) {
-      if (frustum && !frustum.intersectsBox(cell.box) && (!sunMap || cell.box.distanceToPoint(eye) > 72)) {
+      const outside = frustum && !frustum.intersectsBox(cell.box)
+      if ((outside && (!sunMap || cell.box.distanceToPoint(eye) > 72)) || hidden?.(cell.box)) {
         cell.offset = -1
         continue
       }
@@ -936,8 +939,9 @@ export function* addSpireSteps(group, track, software) {
   return (time, _dt, camera, scale = 1, sunMap = true) => {
     // Only a live shadow map needs pylons and piers behind the eye.
     const frustum = visibility.update(camera, sunMap, scale)
-    water(time, frustum)
-    crossing(frustum, camera?.position, sunMap)
+    const hidden = group.userData.deckOcclusion?.forView(camera)
+    water(time, frustum, hidden)
+    crossing(frustum, camera?.position, sunMap, hidden)
     if (camera?.position) faceTrees(camera.position)
   }
 }
