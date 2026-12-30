@@ -114,26 +114,30 @@ test('Spire keeps the summit clear of the track and streams only roadside tree p
     assert.ok(geometry.index.count / 3 <= 1200)
     const { position, color, uv } = geometry.attributes
     const lengths = []
+    const probe = new T.Raycaster()
+    const vertex = new T.Vector3()
     for (let i = 0; i < position.count; i += 6) {
       const far = new T.Vector3().fromBufferAttribute(position, i + 5)
-      const line = new T.Vector3().fromBufferAttribute(position, i).sub(far)
-      // Even the faint edges follow the sun. Check each illuminated
-      // strip against the bark, including its widest outer strands.
-      assert.ok(line.clone().normalize().dot(sun) > 0.99999)
+      const centre = uv.getY(i) === 0
+      let lastLit = -1
+      // Check every vertex to a millimetre, including the faint edges.
+      probe.set(far, sun)
+      for (let j = i; j < i + 5; j++) {
+        vertex.fromBufferAttribute(position, j)
+        assert.ok(probe.ray.distanceToPoint(vertex) < 0.001, 'strand follows the setting sun')
+        if (color.getX(j)) lastLit = j
+      }
       assert.equal(color.getX(i) + color.getX(i + 5), 0)
       if (uv.getY(i) > -1) assert.ok(position.getY(i) > position.getY(i - 6), 'positive opening height')
-      const centre = uv.getY(i) === 0
       if (centre) {
-        lengths.push(line.length())
+        lengths.push(vertex.fromBufferAttribute(position, i).distanceTo(far))
         assert.ok(color.getX(i + 3) > 0)
       }
-      for (let j = i + 4; j > i; j--) {
-        if (!color.getX(j)) continue
-        const origin = centre ? far : new T.Vector3().fromBufferAttribute(position, j)
-        const ray = new T.Raycaster(origin, sun)
-        assert.equal(ray.intersectObjects(trunks, false).length, 0, 'lit beam clears solid wood')
-        break
-      }
+      // A clear ray from the last lit point also clears all the points
+      // between it and the sun. Test the entire length of the core.
+      if (lastLit < 0) continue
+      if (!centre) probe.set(vertex.fromBufferAttribute(position, lastLit), sun)
+      assert.equal(probe.intersectObjects(trunks, false).length, 0, 'lit beam clears solid wood')
     }
     assert.ok(lengths.length >= 12)
     assert.ok(Math.max(...lengths) > 1.6 * Math.min(...lengths), 'mist varies in depth across the road')
