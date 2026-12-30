@@ -96,6 +96,19 @@ The control used `8505284`. The second checkout had the [buffer change](../clien
 PROFILE=device QUALITY=speed FRAMES=12 WARM=5 STATION=2548 node scripts/performance.mjs caldera
 ```
 
+### Caldera arch retest
+
+The inconsistent result at the arch prompted a [longer run at the same spot](racing/rim-check.csv). We kept the same two builds and software driver, pinned the browser and its graphics threads to three cores and ran without another rendering job. We alternated the order in two blocks of four trials (ABBA, BAAB), with seven warm-up frames and 30 measured frames per trial. The field travelled farther than in the short sample above.
+
+| Mean of four trials | 524 × 314 | 438 × 262 |
+| --- | ---: | ---: |
+| Median completion | 393.5 ms | 303.0 ms |
+| 90th percentile completion | 445.6 ms | 380.0 ms |
+| CPU per frame | 1,174.5 ms | 905.9 ms |
+| Median draws / triangles | 238 / 263,698 | 238 / 263,698 |
+
+The smaller buffer cut median completion time by 23% in this test. Its slowest trial median (326 ms) was below the quickest control median (372 ms). Both sizes are still slow on SwiftShader. For a hardware measurement, check the driver and use **Pause → Settings → Last drive** during a race.
+
 ## Time to the first countdown
 
 The rendering worker now continues building the course and cars in short tasks between screen refreshes. It can take up to four extra steps within 24 ms before reporting back. A change of circuit or window size interrupts this work. Texture uploads, shader compilation and the check that the grid has actually drawn still happen on the frame path. The renderer on the main page keeps the shorter slices it shares with input.

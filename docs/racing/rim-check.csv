@@ -1,0 +1,9 @@
+build,bufferWidth,bufferHeight,circuit,station,profile,quality,warm,samples,submitMedianMs,completeMedianMs,completeP90Ms,meanCpuMs,medianCalls,medianTriangles
+8505284,524,314,caldera,2548,device,speed,7,30,9.35,404.1,465.4,1225.33,238,263698
+2fbb628+6f8a6f1,438,262,caldera,2548,device,speed,7,30,10,326.45,425.9,959.33,238,263698
+2fbb628+6f8a6f1,438,262,caldera,2548,device,speed,7,30,9.3,296.15,351.1,897,238,263698
+8505284,524,314,caldera,2548,device,speed,7,30,9.15,371.65,421.9,1096.67,238,263698
+2fbb628+6f8a6f1,438,262,caldera,2548,device,speed,7,30,8.5,297.55,376.9,909,238,263698
+8505284,524,314,caldera,2548,device,speed,7,30,9.7,417.25,479.1,1246.67,238,263698
+8505284,524,314,caldera,2548,device,speed,7,30,9.25,381,415.8,1129.33,238,263698
+2fbb628+6f8a6f1,438,262,caldera,2548,device,speed,7,30,8.9,291.85,366.2,858.33,238,263698
