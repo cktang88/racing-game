@@ -10,18 +10,19 @@ const red = 0xd03b21
 // The retaining wall is taller than the cottages where the coast is steep.
 // Cut a row of deep, shadowed arches below the street. A pier at the split
 // supports the actual offset deck, including its varying rise.
-function arcades(b, track) {
+export function arcades(b, track) {
   const { box, face, beam } = b
   function arch(s, width) {
+    const w = 3.8,
+      base = track.sample(s).y
     const rim = new Map()
     function atWall(x, h, z = 0) {
       if (!rim.has(x)) rim.set(x, track.sample(s + x, -width))
       const p = rim.get(x)
-      return [p.x - z * cos(p.heading), p.y + h, p.z - z * sin(p.heading)]
+      return [p.x - z * cos(p.heading), base + h, p.z - z * sin(p.heading)]
     }
-    const w = 3.8,
-      base = track.sample(s).y
-    // Recess, curved soffit and individual voussoirs.
+    // Keep both ends of a masonry arch on the same course of stone.
+    // The road rises independently above its crown.
     for (let k = 0; k < 14; k++) {
       const arc = (a, r, d) => atWall(r * cos(a), -5.79 + r * sin(a), d)
       const a = (PI * k) / 14,
@@ -60,8 +61,8 @@ function arcades(b, track) {
       )
     }
     box(atWall(0, -1.73, 0.53), 0.97, 0.98, 0.34, lime, track.sample(s).heading + PI * 0.5)
-    const end = atWall(4.75, -base * 0.55, 0.48)
-    box(end, 1.24, base * 0.88, 1.11, 0xd1bfa3, track.sample(s + 4.75).heading + PI * 0.5)
+    const end = atWall(4.75, -base * 0.56 - 0.1, 0.48)
+    box(end, 1.24, base * 0.88 + 0.2, 1.11, 0xd1bfa3, track.sample(s + 4.75).heading + PI * 0.5)
   }
   for (const [start, end] of [
     [-179, 84],
@@ -84,45 +85,84 @@ function arcades(b, track) {
   for (const cut of track.cuts) viaduct(b, track, cut)
 }
 
-// A segmental arch springs from each pair of piers. The curve is
-// measured down from the curved deck at every station.
+// Shortcut stations follow the main road. Lay out equal arch spans by
+// horizontal distance on the actual shortcut, including the tight bends.
 function viaduct({ sheet, box }, track, cut) {
-  const width = 2.64
-  const gap = 14
-  const crown = 1.63
-  for (let s = cut.start + 13; s < cut.end - 6; s += gap) {
-    const p = track.sample(s, 0, cut.route)
+  const width = 2.64,
+    rise = 4.44
+  const first = cut.start + 13,
+    last = cut.end - 11
+  const sample = s => track.sample(s, 0, cut.route)
+  const lengths = [0]
+  let previous = sample(first)
+  for (let s = first + 1; s <= last; s++) {
+    const p = sample(s)
+    lengths.push(lengths.at(-1) + hypot(p.x - previous.x, p.z - previous.z))
+    previous = p
+  }
+  const bays = Math.round((last - first) / 14)
+  const span = lengths.at(-1) / bays
+  function along(d) {
+    const i = Math.min(
+      lengths.length - 2,
+      lengths.findLastIndex(x => x <= d)
+    )
+    return sample(first + i + (d - lengths[i]) / (lengths[i + 1] - lengths[i]))
+  }
+
+  function pier(p, incoming, outgoing) {
     const f = frame([p.x, 0, p.z], p.heading)
-    const spring = p.y - crown - 4.44
+    const spring = Math.min(incoming, outgoing)
     box(f(0, spring * 0.5), width * 2, spring + 0.42, 2.04, 0xeddbc5, p.heading, 'masonry')
-    box(f(-width + 0.08, spring * 0.5), 0.49, spring, 1.34, 0xae9e82, p.heading)
-    box(f(0, spring), width * 2 + 0.42, 0.46, 2.14, 0xc3b39b, p.heading)
+    // Each bay bears on its own half of the capital on a grade.
+    for (const [side, level] of [
+      [1, incoming],
+      [-1, outgoing]
+    ]) {
+      box(f(-width + 0.08, level * 0.5, side * 0.41), 0.49, level, 0.82, 0xae9e82, p.heading)
+      box(f(0, level, side * 0.55), width * 2 + 0.42, 0.46, 1.1, 0xc3b39b, p.heading)
+    }
     box(f(0, 0.64), width * 2 + 0.51, 1.51, 2.56, 0x817d73, p.heading)
-    box(f(0, spring + 2.48), width * 2 - 0.09, 5.2, 1.92, 0xd3cfb7, p.heading, 'masonry')
-    if (s + gap >= cut.end - 6) continue
+    const h = p.y - 0.84 - spring
+    box(f(0, spring + h * 0.5), width * 2 - 0.09, h, 1.92, 0xd3cfb7, p.heading, 'masonry')
+  }
+
+  let incoming
+  for (let j = 0; j < bays; j++) {
+    const points = []
+    let spring = Infinity
+    for (let i = 0; i <= 10; i++) {
+      const angle = (PI * i) / 10
+      const d = (j + 0.5) * span - (span * 0.5 - 0.76) * cos(angle)
+      const p = along(d)
+      // Fit a level vault below the lowest part of the sloping deck.
+      spring = Math.min(spring, p.y - 1.63 - rise * sin(angle))
+      points.push({ p, d, angle })
+    }
+    pier(along(j * span), incoming ?? spring, spring)
+    incoming = spring
+
     const outer = [],
       inner = [],
       wall = [],
       rim = [],
       shade = []
-    for (let i = 0; i <= 10; i++) {
-      const angle = (PI * i) / 10
-      const k = s + 0.76 + (gap - 1.52) * (0.5 - 0.5 * cos(angle))
-      const point = track.sample(k, 0, cut.route)
-      const local = frame([point.x, point.y, point.z], point.heading)
-      const v = -crown - 4.44 * (1 - sin(angle))
-      const put = (x, y, light) => [...local(x, y), k * 0.21, y * 0.21, light]
-      outer.push(put(-width, v, 0.73))
-      inner.push(put(width, v, 0.24))
-      rim.push(put(-width - 0.08, v + 0.57, 1))
-      wall.push(put(-width, -1.04, 0.68))
-      shade.push(put(width, -1.04, 0.43))
+    for (const { p, d, angle } of points) {
+      const local = frame([p.x, 0, p.z], p.heading)
+      const y = spring + rise * sin(angle)
+      const put = (x, h, light, z = 0) => [...local(x, h, z), d / 3, h / 3, light]
+      outer.push(put(-width, y, 0.73))
+      inner.push(put(width, y, 0.24))
+      rim.push(put(-width - 0.08, y + 0.53 * sin(angle), 1, 0.45 * cos(angle)))
+      wall.push(put(-width, p.y - 1.04, 0.68))
+      shade.push(put(width, p.y - 1.04, 0.43))
     }
     sheet([outer, inner], 0x776957)
     sheet([outer, wall], 0xede2d2, 'masonry')
     sheet([inner, shade], 0xb9af9b, 'masonry')
     sheet([outer, rim], 0xe5d7bd)
   }
+  pier(sample(last), incoming, incoming)
 }
 
 function beacon(b, stone, n) {
