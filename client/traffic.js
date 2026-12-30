@@ -37,7 +37,9 @@ export function traffic(load, approach = false) {
     if (response.ok) return readTraffic(new Uint8Array(await response.arrayBuffer()))
   }
   const lower = approach ? 78 : 30,
-    upper = approach ? 94 : 34
+    upper = approach ? 94 : 34,
+    packLower = approach ? 112 : 44,
+    packUpper = approach ? 147 : 52
   const surfaces = new WeakMap()
   let index
   async function prepare() {
@@ -62,12 +64,13 @@ export function traffic(load, approach = false) {
     }
     let distant = false
     // A 14 mm target at 30 pixels/m or 6 mm at 78 pixels/m is under
-    // half a pixel. In a crowded pack, cars without priority can stretch
-    // to 147 pixels/m (0.88 px) before restoring every triangle.
+    // half a pixel. In a crowded pack, close cars can stretch to
+    // 147 pixels/m (0.88 px). A low-resolution rival can use its
+    // 14 mm indices up to 52 pixels/m (0.73 px) on the way past.
     car.userData.project = (scale, priority = true) => {
       car.userData.runningGear?.project(scale)
-      const crowded = approach && !priority
-      if (!index || (distant ? scale <= (crowded ? 147 : upper) : scale >= (crowded ? 112 : lower))) return
+      const keep = distant ? scale <= (priority ? upper : packUpper) : scale >= (priority ? lower : packLower)
+      if (!index || keep) return
       distant = !distant
       for (const { mesh, near, key } of changes) {
         if (distant && !surfaces.has(near)) surfaces.set(near, reduced(near, index[key]))

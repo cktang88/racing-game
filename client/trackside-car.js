@@ -41,7 +41,10 @@ export function tracksideCar(compact, close = null) {
     // A crowded close pack can reuse shortened index lists without
     // losing the full running gear, lighting, finish or moving parts.
     const data = active.userData
-    data.project?.(subject ? resolved : pixels, priority)
+    // While the close model is still loading, its compact stand-in
+    // always uses the tighter cutoffs on the subject and nearby rivals.
+    const waiting = active === compact && (subject || promoted)
+    data.project?.(subject ? resolved : pixels, priority || waiting)
     // A 134 mm plate projects to less than two pixels here. Keep full
     // wraps and lights, then restore fine print before a close pass.
     if (data.plate) data.plate.visible = subject || pixels >= (data.plate.visible ? 12 : 14)
@@ -110,6 +113,9 @@ export function focusTraffic(cars, subject, camera, focalLength, quality, scale)
       const depth = -(view[2] * x + view[6] * y + view[10] * z + view[14])
       resolved = focalLength / Math.max(1, depth - 2.4)
     }
-    data.project(data.pixels, mine, data.close, data.primary, resolved)
+    // Small frames can use the compact rival's shorter index list
+    // right up to its promotion. Keep normal and Ultra cutoffs intact.
+    const priority = data.primary || (!low && !mine && !data.close)
+    data.project(data.pixels, mine, data.close, priority, resolved)
   }
 }
