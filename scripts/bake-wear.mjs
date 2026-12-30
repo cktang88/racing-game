@@ -232,7 +232,7 @@ function bake(track, survey) {
       const s = metres(y)
       const deck = surfaceAt(track, s, route)
       const loose = deck === 'forest' || deck === 'gravel' || deck === 'beach' || deck === 'shale'
-      const earth = loose || deck === 'arena' || deck === 'hardpan'
+      const earth = loose || deck === 'arena' || deck === 'hardpan' || deck === 'saltpan' || deck === 'cinder'
       const stone = deck === 'basalt' || deck === 'piazza' || deck === 'quayside'
       // Curvature and low-frequency wander carry the paired wheel paths
       // across paving changes as the lane bends through an apex.

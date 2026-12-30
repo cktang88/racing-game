@@ -74,7 +74,7 @@ export function* stoneJoinSteps(track, strip, paving, rail) {
       ? ['beach', 'quayside']
       : track.id === 'spire'
         ? ['gravel', 'hardpan']
-        : ['hardpan', 'slab', 'foundry']
+        : ['hardpan', 'saltpan', 'cinder']
   const aprons = new Map()
   function apron(road) {
     if (!aprons.has(road)) aprons.set(road, spillMaterial(track, road, false, dust))
@@ -105,7 +105,7 @@ export function* stoneJoinSteps(track, strip, paving, rail) {
       const forward = last === material
       const districtId = district(track.id, forward ? start - 0.01 : start)
       const road = paving(material, districtId === 'haul')
-      const hard = material === 'quayside' || material === 'foundry'
+      const hard = material === 'quayside'
       const variation = Math.cos(start * 7.03)
       // Stop before the next lane diverges. A single ribbon across a
       // lane split would bridge empty air or paint over its median.

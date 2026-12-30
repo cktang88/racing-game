@@ -315,3 +315,25 @@ test('sand spray is bounded for a pack, settles after lift and respects quiet su
     assert.equal(grit.visible, false)
   }
 })
+
+test('the mine, salt flats and bridge portals change spray and rolling sound at the same station', () => {
+  for (const [track, s, bed] of [
+    [TRACKS.caldera, 210, 'cinder'],
+    [TRACKS.caldera, 940, 'cinder'],
+    [TRACKS.caldera, 1251.9, 'cinder'],
+    [TRACKS.caldera, 1252, 'saltpan'],
+    [TRACKS.caldera, 2314, 'saltpan'],
+    [TRACKS.caldera, 2553.9, 'shale'],
+    [TRACKS.caldera, 2554, 'steel'],
+    [TRACKS.spire, 2505, 'pier']
+  ]) {
+    for (const start of [0, track.length]) {
+      const car = { track: track.id, s: s + start, route: 0 }
+      const paved = bed === 'steel' || bed === 'pier'
+      assert.equal(surfaceAt(track, car.s), bed)
+      assert.equal(roadProfile(track, car), tyreProfiles[bed])
+      assert.equal(roadProfile(track, car).hit > 0, paved)
+      assert.equal(looseSurface(car), paved ? null : bed)
+    }
+  }
+})

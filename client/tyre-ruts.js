@@ -30,6 +30,8 @@ const soils = {
   earth: soil(0x371f13, 0x815133, 0.019, 0.61),
   gravel: soil(0x372a1e, 0x937451, 0.013, 0.55),
   shale: soil(0x573629, 0xaf7a57, 0.014, 0.54),
+  cinder: soil(0x46271a, 0x996647, 0.016, 0.59),
+  saltpan: soil(0xa48d76, 0xffeac4, 0.008, 0.39),
   hardpan: soil(0x58352a, 0xb98364, 0.009, 0.42)
 }
 

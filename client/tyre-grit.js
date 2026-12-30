@@ -6,7 +6,7 @@ const { smoothstep } = T.MathUtils
 
 // Grains per metre at full speed. The coarse pebbles and bouncing clods
 // are separate in gravel.js. These finer grains form short ballistic fans.
-const density = { beach: 22, arena: 13, sand: 17, gravel: 6, earth: 7, shale: 6, mud: 3, hardpan: 3 }
+const density = { beach: 22, arena: 13, sand: 17, gravel: 6, earth: 7, shale: 6, mud: 3, hardpan: 3, cinder: 7, saltpan: 4 }
 
 // Feathered clump on a triangular sprite. Centre the heavy head inside
 // the triangle so the edges stay invisible even in close photo views.

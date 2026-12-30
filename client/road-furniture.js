@@ -145,13 +145,12 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
         road,
         panel
       )
-    // Weathered nosings and a recessed rubber seal at both ends of the
-    // foundry deck. Match the section edges at the joint, including forks.
+    // Timber thresholds at both ends of the coast deck.
     if (track.id === 'spire' && !route && section.id === 'works') {
       for (const s of [start, end]) {
         if (s !== 2420 && s !== 2710) continue
         const seal = (mat, a, b) => strip(mat, edge(-1), edge(1), 0.013, 0.013, s + a, s + b)
-        seal(inside, -0.105, 0.105)
+        seal(timber, -0.105, 0.105)
         seal(skirt, -0.17, -0.105)
         seal(skirt, 0.105, 0.17)
       }

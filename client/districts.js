@@ -1,4 +1,5 @@
 import { MINING_ROAD } from '../shared/spire.js'
+import { rimSpan } from './caldera-crossing.js'
 
 // Stations follow the race spline. Branches have their own deck all the
 // way between expansion joints. The renderer and tyre mixer use the same
@@ -56,7 +57,7 @@ const streets = {
     [2142, 'ridge'],
     [2302, 'salt'],
     [2412, 'ridge'],
-    [2592, 'trestle'],
+    [rimSpan.start, 'trestle'],
     [2695, 'works'],
     [2815, 'grid']
   ],
@@ -106,16 +107,16 @@ export const districts = {
   tide: { surface: 'pier', rail: 1 },
   pontoon: { surface: 'pier', rail: 2 },
   regatta: { surface: 'asphalt', rail: 2 },
-  works: { surface: 'foundry', rail: 1 },
+  works: { surface: 'cinder', rail: 1 },
   haul: { surface: 'hardpan', rail: 3 },
   logging: { surface: 'gravel', rail: 3 },
   hollow: { surface: 'forest', rail: 3 },
   wash: { surface: 'hardpan', rail: 3 },
   ridge: { surface: 'shale', rail: 0 },
-  ore: { surface: 'foundry', rail: 1 },
+  ore: { surface: 'cinder', rail: 1 },
   mine: { surface: 'steel', rail: 1 },
   highline: { surface: 'gravel', rail: 2 },
-  salt: { surface: 'slab', rail: 2 },
+  salt: { surface: 'saltpan', rail: 2 },
   trestle: { surface: 'steel', rail: 1 },
   yard: { surface: 'dock', rail: 1 },
   containers: { surface: 'steel', rail: 1 },
@@ -133,6 +134,7 @@ export function district(id, s, route) {
   return changes[i][1]
 }
 function roadSurface(id, name) {
+  if (id === 'spire' && name === 'works') return 'pier'
   if (name === 'grid' && (id === 'spire' || id === 'caldera')) return 'shale'
   return districts[name].surface
 }
@@ -166,6 +168,8 @@ export const scans = {
   arena: 'packed sand',
   beach: 'dense_sand',
   basalt: 'basoli',
+  saltpan: 'mud_cracked_dry_03',
+  cinder: 'dry_ground_rocks',
   slab: 'cracked_concrete_02',
   piazza: 'patterned_cobblestone',
   quayside: 'cobblestone_pavement',

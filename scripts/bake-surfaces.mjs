@@ -99,6 +99,8 @@ function blur(input, radius) {
 // pitting, and the amplitude of burnishing. Preserve differences in material
 // and in the physical dimensions of the scans.
 const finish = {
+  cinder: [0.95, 0.98, 0.17, 0.21, 0.032],
+  saltpan: [0.87, 1.02, 0.14, 0.12, 0.018],
   slab: [1.22, 1.3, 0.43, 0.23, 0.078],
   piazza: [0.95, 1.2, 0.21, 0.12, 0.098],
   quayside: [1.22, 2.7, 0.34, 0.2, 0.08],
@@ -118,7 +120,7 @@ function bake(name, key) {
   const [gain, bevel, contrast, pits, polish] = finish[name]
   const plate = name === 'steel',
     wood = name === 'pier'
-  const hardpan = name === 'hardpan',
+  const hardpan = name === 'hardpan' || name === 'cinder' || name === 'saltpan',
     brick = name === 'brick'
   const stone = brick || name === 'piazza' || name === 'quayside'
   const foundry = name === 'foundry',
@@ -376,13 +378,18 @@ function bake(name, key) {
     }
     for (let i = 0; i < count; i++) channel[i] = display((channel[i] * total) / modified)
   }
-  save(name, 'diff', diffuse, 86)
-  save(name, 'orm', [ao, rough, metal], 87)
-  save(name, 'normal', normal, 91)
+  // High-frequency gravel and clay can dominate a stage's texture budget.
+  const loose = name === 'cinder' || name === 'saltpan'
+  save(name, 'diff', diffuse, loose ? 77 : 86)
+  save(name, 'orm', [ao, rough, metal], loose ? 73 : 87)
+  save(name, 'normal', normal, loose ? 77 : 91)
 }
 
 await mkdir('public/road/sections', { recursive: true })
+// Optional tile names allow a new survey to be baked independently.
+// Some terrains have a separate baker and do not use a finish preset.
 for (const [name, key] of Object.entries(scans)) {
+  if (!finish[name] || (process.argv.length > 3 && !process.argv.slice(3).includes(name))) continue
   bake(name, key)
   console.log(name, key)
 }

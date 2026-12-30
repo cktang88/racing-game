@@ -263,7 +263,7 @@ function* rutBeds(owner, track, random, patches, material, scatter, tint) {
   else owner.userData.registerRoad?.(mesh, ends, 0.08, lip, rutDetail)
 }
 
-const chips = { gravel: 0x948576, hardpan: 0xb5784c, slab: 0xd1b99e, arena: 0x955f40, beach: 0xd4af79 }
+const chips = { gravel: 0x948576, hardpan: 0xb5784c, saltpan: 0xdcc3a4, cinder: 0x7c4630, arena: 0x955f40, beach: 0xd4af79 }
 
 export function* looseSurfaceSteps(owner, track, light, loader, verge, fans = []) {
   let seed = 194755

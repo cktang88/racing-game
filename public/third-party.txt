@@ -133,6 +133,8 @@ Road textures from Poly Haven, CC0
 https://polyhaven.com/license
 
 https://polyhaven.com/a/asphalt_pit_lane — Dimitrios Savva
+https://polyhaven.com/a/dry_ground_rocks — Rob Tuytel
+https://polyhaven.com/a/mud_cracked_dry_03 — Dimitrios Savva (photography), Dario Barresi (processing)
 https://polyhaven.com/a/clean_asphalt — Dimitrios Savva
 https://polyhaven.com/a/aerial_asphalt_01 — Rob Tuytel
 https://polyhaven.com/a/red_dirt_mud_01 — Rob Tuytel

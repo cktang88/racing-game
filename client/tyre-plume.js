@@ -112,7 +112,7 @@ export function looseSurface(car, road = trackFor(car.track)) {
     return 'mud'
   }
   if (onGravel(road, car.s, car.route)) return 'shale'
-  if (bed === 'hardpan') return 'hardpan'
+  if (bed === 'hardpan' || bed === 'saltpan' || bed === 'cinder') return bed
   if (bed === 'arena') return 'arena'
   return null
 }
@@ -149,6 +149,8 @@ const smoke = material(0x708293, 0xd4e4f2, 0, 0.34, 2.16, 1.42, 2.42)
 const materials = {
   beach: material(0x956036, 0xffdfa8, 0.88, 0.58, 2.15, 2.24, 4.54),
   hardpan: material(0x96634c, 0xdfbe93, 0.27, 0.39, 1.38, 1.35, 1.78),
+  cinder: material(0x754932, 0xc58c61, 0.54, 0.36, 1.84, 1.47, 2.6),
+  saltpan: material(0xc6af8d, 0xfff0ce, 0.37, 0.44, 1.53, 1.52, 2.12),
   sand: material(0xc48851, 0xffdea0, 0.82, 0.57, 2.95, 2.14, 3.35),
   arena: material(0xb58656, 0xf3d19e, 0.52, 0.45, 2.17, 1.63, 2.38),
   shale: material(0xa27454, 0xecc299, 0.74, 0.53, 2.63, 2.04, 3.06),

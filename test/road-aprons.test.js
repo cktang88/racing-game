@@ -145,7 +145,7 @@ test('clay, salt, beach and farm tracks carry their own scan onto the next deck 
   const cases = {
     caldera: [
       [666, 'hardpan', 1],
-      [1252, 'slab', -1],
+      [1252, 'saltpan', -1],
       [1520, 'hardpan', -1]
     ],
     vale: [

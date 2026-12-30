@@ -149,7 +149,7 @@ function* pavementSteps(track, light, loader = surfaceLoader()) {
 // forms in local depressions. Use the water mask twice without another
 // texture, red for depth and green for the width of the reflected lights.
 function binder(wet, surface, deck) {
-  const dirt = deck === 'hardpan' || deck === 'gravel' || deck === 'forest' || deck === 'beach'
+  const dirt = ['hardpan', 'gravel', 'forest', 'beach', 'shale', 'cinder', 'saltpan'].includes(deck)
   const scatter = dirt ? 0.44 : deck === 'steel' ? 0.08 : 0.29
   if (!wet) return { ior: 1.48, diffuseRoughness: scatter }
   return {
@@ -169,7 +169,7 @@ function binder(wet, surface, deck) {
 const materials = {
   arena: [5, [0.855, 0.468, 0.22], 0.99, 0, 0.91],
   beach: [10, [1.46, 1.31, 1.13], 1, 0, 0.95],
-  slab: [7, [1.16, 1.34, 1.52], 0.91, 0.015, 1.07],
+  saltpan: [5, [0.89, 1.03, 1.21], 1.03, 0, 0.86],
   piazza: [5, [1.85, 1.53, 1.24], 0.77, 0.025, 0.8],
   quayside: [6, [0.72, 0.85, 1.06], 0.75, 0.028, 1.34],
   pier: [7, [1.66, 1.17, 0.84], 1.05, 0.06, 1.32],
@@ -178,7 +178,7 @@ const materials = {
   shale: [4, [0.65, 0.62, 0.6], 1.04, 0, 1.35],
   forest: [6, [1.59, 1.42, 1.27], 1, 0, 1.22],
   steel: [7, [0.95, 1.02, 1.1], 0.83, 0.58, 1.76],
-  foundry: [6, [1.61, 1.49, 1.42], 0.93, 0.14, 1.33],
+  cinder: [5, [0.77, 0.64, 0.61], 1.04, 0, 1.21],
   dock: [5, [0.245, 0.273, 0.356], 0.87, 0.08, 0.77],
   sky: [5, [0.19, 0.26, 0.41], 0.82, 0.08, 0.92],
   brick: [5, [0.44, 0.31, 0.42], 0.84, 0.04, 0.93]
@@ -241,7 +241,6 @@ export function* pavingSteps(track, light, loader) {
     }
     if (wet && name === 'steel') mat.color.multiplyScalar(0.38)
     if (track.id === 'caldera' && name === 'shale') mat.color.multiply(new T.Color(1.09, 0.59, 0.45))
-    if (courseKit(track.id) === 'caldera' && name === 'slab') mat.color.multiply(new T.Color(1.4, 1.41, 1.38))
     mat.userData.deck = name
     roadWear(mat, track, loader, ash.wearMap)
     if (!ash.wearMap) ash.wearMap = mat.wearMap

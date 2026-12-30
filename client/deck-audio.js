@@ -10,7 +10,7 @@ export const tyreProfiles = {
   arena: { hz: 145, roll: 0.21, gap: 0, hit: 0, ring: 256, grit: 0.265 },
   beach: { hz: 91, roll: 0.258, gap: 0, hit: 0, ring: 154, grit: 0.132 },
   asphalt: { hz: 195, roll: 0.171, gap: 0, hit: 0, ring: 320, grit: 0 },
-  slab: { hz: 256, roll: 0.176, gap: 8.7, hit: 0.16, ring: 250, grit: 0.017 },
+  saltpan: { hz: 207, roll: 0.176, gap: 0, hit: 0, ring: 250, grit: 0.201 },
   piazza: { hz: 132, roll: 0.245, gap: 3.6, hit: 0.16, ring: 318, grit: 0.151 },
   quayside: { hz: 99, roll: 0.233, gap: 4.7, hit: 0.19, ring: 225, grit: 0.139 },
   pier: { hz: 123, roll: 0.207, gap: 5.2, hit: 0.297, ring: 445, grit: 0.035 },
@@ -19,7 +19,7 @@ export const tyreProfiles = {
   gravel: { hz: 152, roll: 0.235, gap: 0, hit: 0, ring: 238, grit: 0.33 },
   shale: { hz: 129, roll: 0.222, gap: 0, hit: 0, ring: 206, grit: 0.29 },
   forest: { hz: 113, roll: 0.253, gap: 0, hit: 0, ring: 205, grit: 0.24 },
-  foundry: { hz: 238, roll: 0.191, gap: 9.1, hit: 0.22, ring: 746, grit: 0.054 },
+  cinder: { hz: 114, roll: 0.251, gap: 0, hit: 0, ring: 187, grit: 0.32 },
   dock: { hz: 161, roll: 0.218, gap: 6.8, hit: 0.17, ring: 288, grit: 0.088 },
   brick: { hz: 182, roll: 0.207, gap: 3.9, hit: 0.11, ring: 393, grit: 0.093 },
   sky: { hz: 316, roll: 0.171, gap: 12, hit: 0.235, ring: 691, grit: 0 }
