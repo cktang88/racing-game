@@ -41,7 +41,7 @@ function street(software = false) {
   const shade = []
   const places = shopPlaces({
     face(points, _, kind) {
-      assert.equal(kind, 'shade')
+      assert.equal(kind, 'ground')
       shade.push(new T.Box3().setFromPoints(points.map(p => new T.Vector3(...p))))
     }
   }, [next, ...shops])
@@ -110,9 +110,9 @@ test('compact scenery limits each active group to a single draw and keeps its sh
     const mesh = show(shop, 1)
     assert.equal(mesh.name, 'Via · ' + plot.trade)
     const close = mesh.geometry.drawRange.count
-    show(shop, 1, 1, 12)
+    show(shop, 1, 1, 28)
     const middle = mesh.geometry.drawRange.count
-    show(shop, 1, 1, 32)
+    show(shop, 1, 1, 42)
     const far = mesh.geometry.drawRange.count
     assert.ok(close > middle && middle > far && far <= patches.length * 240 * 3)
     assert.equal(show(shop, 1, 1, 60), undefined)

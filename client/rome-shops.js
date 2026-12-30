@@ -7,11 +7,11 @@ import { NEAR } from './lido-batch.js'
 // Meridian slot, gesture, x, z, torso and head yaw, gesturing hand.
 const parties = {
   // The innkeeper stands inside the L. The buyer pays across its short
-  // return while a second visitor looks up the road from the open end.
+  // return while a second visitor waves from the next bay.
   tavern: [
     [1, 'talk', -1.46, -1.68, 1.05, 1.34, 1],
     [6, 'listen', 0.5, -1.21, -1.31, -1.8],
-    [2, 'watch', 1.03, 0.21, 0.31, 0.56]
+    [2, 'wave', -4.15, 0.12, 0.31, 0.56]
   ],
   potter: [
     [7, 'talk', 0.66, -0.52, -0.91, -1.12, -1],
@@ -27,9 +27,9 @@ const parties = {
     [5, 'talk', 0.72, -0.42, -0.73, -1.08, 1]
   ],
   granary: [
-    [6, 'watch', -1.31, 0.21, 0.63, 0.59],
-    [0, 'talk', -0.16, -0.79, 0.72, 1.09, -1],
-    [7, 'listen', 1.02, 0.02, -1.78, -2.15]
+    [6, 'watch', -1.51, 0.28, 0.45, 0.59],
+    [0, 'talk', 1.18, -0.51, -0.79, -1.11, -1],
+    [7, 'listen', -0.15, 0.11, 1.64, 2.02]
   ],
   merchant: [[3, 'clap', 0, 0.18, 0.39, 0.48]],
   house: [
@@ -61,7 +61,7 @@ export function shopPlaces(b, shops) {
       b.face(
         [p(-0.39, 0.31), p(0.39, 0.31), p(0.39, -0.31), p(-0.39, -0.31)],
         0xffffff,
-        'shade',
+        'ground',
         [0.51, 0.01, 0.99, 0.49],
         1,
         1,
@@ -85,7 +85,10 @@ export function shopPeople(group, places, track, software) {
       const seats = parties[trade].map(([slot, pose, x, z, turn, gaze, raisedSide]) => ({
         slot, pose, x, z, turn, gaze, raisedSide, floor: 0
       }))
-      const mesh = yield* bystanderSteps(seats, 'delta', material, cast, 26062 + 947 * rows.length)
+      // Pale paving returns warm light under the arcades. The potter's
+      // yard and the loading court already get direct sun.
+      const bounce = trade === 'granary' || trade === 'potter' ? 0.24 : 1.09
+      const mesh = yield* bystanderSteps(seats, 'delta', material, cast, 26062 + 947 * rows.length, bounce)
       if (group.userData.retired) return
       mesh.name = 'Via · ' + trade
       mesh.matrixAutoUpdate = false
@@ -101,7 +104,9 @@ export function shopPeople(group, places, track, software) {
     const small = software || scale < 0.8
     const limit = (small ? 52 : range) ** 2
     const near = (small ? 9 : 19) ** 2
-    const middle = (small ? 18 : 36) ** 2
+    // Keep the tunic's draped silhouette through the close drive-by,
+    // including on compact screens. Only the far tier omits the folds.
+    const middle = (small ? 35 : 43) ** 2
     for (const row of rows) {
       const { mesh, sites } = row
       mesh.visible = false

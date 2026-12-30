@@ -333,8 +333,8 @@ function spectator(mesh, rand, seat, floor, front, id, team, cast) {
 // instead of a grandstand's two riser heights. Turn and gaze are yaw in
 // the local frame, from +z towards +x. Use the gallery's existing atlas
 // and rig data, allocating only enough room for the people in this bay.
-export function* bystanderSteps(seats, id, material, cast, seed = 17182) {
-  const mesh = batch(0, seats.length * (cloth[id] ? 2560 : 2048))
+export function* bystanderSteps(seats, id, material, cast, seed = 17182, bounce = 0) {
+  const mesh = batch(bounce, seats.length * (cloth[id] ? 2560 : 2048))
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const team = [0xff6189, 0x79ebff, 0xffd7a8]
   for (const seat of seats) {
