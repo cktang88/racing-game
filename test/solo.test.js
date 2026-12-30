@@ -48,6 +48,38 @@ test('local event uses the exact same start, fixed-step inputs and collisions as
   assert.deepEqual(solo.race.cars, server.cars)
 })
 
+test('a stalled renderer gets one shared movement allowance across timer and paint', () => {
+  const solo = soloRace(driver, 'tour')
+  const gas = { gas: true }
+  for (let i = 0; i < 12; i++) solo.advance(0.25, gas, -180)
+  assert.equal(solo.ticks, 0)
+  for (let i = 0; i < 300; i++) solo.advance(i % 2 ? DT * 0.92 : DT * 0.43, gas, -15)
+  assert.equal(solo.ticks, 12)
+  assert.ok(Math.abs(solo.race.time - 0.2) < 1e-8)
+  solo.me.item = 'turbo'
+  solo.fire()
+  solo.advance(0.1, gas, 0)
+  assert.equal(solo.me.item, 'turbo')
+  solo.advance(DT, gas, 12)
+  assert.equal(solo.ticks, 13, 'no catch-up burst')
+  assert.equal(solo.me.item, null)
+  solo.advance(2, gas, 12)
+  assert.equal(solo.ticks, 24)
+})
+
+test('normal render cadence preserves every tick and car through the lights and launch', () => {
+  const a = soloRace(driver, 'tour')
+  const b = soloRace(driver, 'tour')
+  const controls = { gas: true, steer: 0.11, boost: true }
+  for (let i = 0; i < 95; i++) {
+    const elapsed = DT * ((i % 7) + 1)
+    a.advance(elapsed, controls, a.ticks)
+    b.advance(elapsed, controls)
+  }
+  assert.equal(a.ticks, b.ticks)
+  assert.deepEqual(a.race.cars, b.race.cars)
+})
+
 test('a solo item tap persists through a render without a simulation tick and clears on pause', () => {
   const solo = soloRace(driver, 'sport')
   for (let i = 0; i < 12; i++) solo.advance(0.25, {})

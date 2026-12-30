@@ -41,7 +41,9 @@ function render(packet) {
   function answer() {
     // Never present a menu or start the countdown on shader submission.
     // Checking a fence is non-blocking and the page can change its mind.
-    if (first && drawn && !world.drawComplete()) {
+    // Software GL already fences every draw. Wait here so a blocked
+    // rasterizer cannot accept newer poses just to drop them on the floor.
+    if ((first || (world.software && mode === 'race')) && drawn && !world.drawComplete()) {
       setTimeout(answer, 8)
       return
     }

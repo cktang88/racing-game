@@ -703,7 +703,7 @@ function advanceSolo() {
   const running = !me.finish
   const training = solo.training
   const step = training?.step
-  solo.advance((now - lastStep) / 1000, input())
+  solo.advance((now - lastStep) / 1000, input(), world.renderTick)
   lastStep = now
   if (training) {
     if (training.step === 'done' && step !== 'done') {

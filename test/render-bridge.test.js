@@ -61,6 +61,28 @@ test('one pending frame can never queue seconds of old input or acknowledge a su
   assert.notEqual(sent.at(-1), next)
 })
 
+test('a busy renderer reports the sent tick across input updates and clears it on restart', () => {
+  const { world, sent, reply } = session()
+  const race = { time: 1, gridTicks: 60, cars: [{ id: 'me', s: 32 }], track: 'lido' }
+  const draw = () => world.render(1 / 60, race, race.cars[0])
+  world.setup(race, 'me', true)
+  draw()
+  assert.equal(world.renderTick, 60)
+  const old = sent.at(-1)
+  for (let i = 0; i < 200; i++) {
+    race.gridTicks++
+    draw()
+  }
+  assert.equal(world.renderTick, 60)
+  reply(old)
+  draw()
+  assert.equal(world.renderTick, 260)
+  const last = sent.at(-1)
+  world.setup(race, 'me', true)
+  reply(last)
+  assert.equal(world.renderTick, 0)
+})
+
 test('only the local driver transfers visual cues and Faro clock across the render boundary', () => {
   const { world, sent, reply } = session()
   const race = {

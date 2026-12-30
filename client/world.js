@@ -305,10 +305,12 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     scene.add(showcase)
   }
   let uploads, compiling
+  let renderTick = 0
   let assembling,
     details = 0,
     detailDeadline
   function setup(race, id, wait = false) {
+    renderTick = 0
     select(race.track)
     if (!incremental) loadCourse()
     prepare()
@@ -679,6 +681,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     // First shader submission can take longer than all the texture uploads.
     display.presenting?.()
     if (present(dt) === false) return false
+    renderTick = race?.gridTicks ?? 0
     // A submitted race frame can still be compiling pipelines. Wait on the
     // actual GPU queue during grid preparation, never during live play.
     if (software || (gl && race?.time === 0 && race.gridTicks == null))
@@ -696,6 +699,9 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   return {
     software,
     prepare,
+    get renderTick() {
+      return renderTick
+    },
     loadingStatus(mode) {
       if (mode === 'garage') {
         if (selection || !showcase) return ['Fitting bodywork', 12]

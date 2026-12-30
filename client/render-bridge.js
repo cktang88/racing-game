@@ -14,6 +14,7 @@ export function renderBridge(
 ) {
   let sequence = 0,
     busy = false,
+    renderTick = 0,
     presented = false,
     fresh = false,
     stale = true,
@@ -36,6 +37,7 @@ export function renderBridge(
     wake()
     sequence++
     fresh = presented = false
+    renderTick = 0
     status = null
     elapsed = interval = 0
     stale = true
@@ -101,6 +103,9 @@ export function renderBridge(
     get stale() {
       return stale
     },
+    get renderTick() {
+      return renderTick
+    },
     portrait: () => picture('portrait'),
     photograph: () => picture('photograph'),
     loadingStatus(page) {
@@ -140,6 +145,9 @@ export function renderBridge(
           ages,
           faro: ages?.faro
         })
+        // Count the pose actually handed to the renderer, never the
+        // newer inputs arriving during a slow draw.
+        renderTick = race?.gridTicks ?? 0
         elapsed = interval = 0
         busy = true
         changed = false

@@ -143,9 +143,17 @@ export function soloRace(entry, difficulty, cup = null, capture, records) {
     // No prediction, socket or wall-clock deadline in single player. A tab
     // resuming after suspension cannot skip the start or simulate minutes of
     // unsupervised driving. A short item tap survives until the next tick.
-    advance(seconds, input) {
+    advance(seconds, input, renderTick) {
       if (paused || settled || !Number.isFinite(seconds) || seconds <= 0) return
-      const dt = Math.min(0.25, seconds)
+      // Timer and paint callbacks both sample controls. Together they
+      // may spend at most 200 ms beyond the latest pose sent for drawing.
+      // Drop excess wall time. Never repay a stall with an unseen sprint.
+      // Keep the lights and the post-race classification independent.
+      const budget = me.finish || renderTick == null
+        ? Infinity
+        : (Math.max(0, renderTick) + 12 - ticks) * DT - elapsed
+      const dt = Math.min(0.25, seconds, budget)
+      if (dt <= 0) return
       elapsed += dt
       const control = controls[SOLO_ID]
       Object.assign(control, { gas: false, brake: false, boost: false, steer: 0, drift: false }, input)
