@@ -27,6 +27,12 @@ for (const track of Object.values(TRACKS)) {
     const { strip, flush } = ribbons(group, track)
     buildDeck(track, strip, false, loader)
     flush()
+    const city = track.id === 'lido' || track.id === 'nami'
+    const court = track.id === 'delta' || track.id === 'vale'
+    const materials = new Set(group.children.map(o => o.material.name))
+    assert.equal(materials.has('Grid paint'), city)
+    assert.equal(materials.has('Finish paint'), city)
+    assert.equal(materials.has('Finish inlay'), court)
     if (track.id === 'lido') {
       const deck = new T.Box3().setFromObject(group)
       assert.equal(deck.min.y, 0, 'retaining walls must stop at the projected waterline')

@@ -1,4 +1,5 @@
-import { districtSetting, forkSetting } from './road-setting.js'
+import { districtSetting, forkSetting, roadSetting } from './road-setting.js'
+import { finishInlay } from './finish-inlay.js'
 import { bankStone } from './old-roads.js'
 import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
@@ -192,6 +193,13 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
     }
     yield
   }
+  // The arch alone marks the line on the unsealed grids. There are
+  // no painted boxes or chequers on a trail or in the two old towns.
+  const start = roadSetting(track, 0)
+  if (start) {
+    if (start === 'roman' || start === 'medieval') yield* finishInlay(start, strip)
+    return pavement
+  }
   const booth = lit(
     yield* textureSteps(
       256,
@@ -222,6 +230,7 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
     0.02,
     0.17
   )
+  booth.name = 'Grid paint'
   booth.alphaTest = 0.31
   for (const [x, d] of gridSlots(track))
     strip(booth, x - 1.17, x + 1.17, 0.026, 0.026, -d - 2.86, -d + 2.86, 1, 0.68)
@@ -240,6 +249,7 @@ export function* buildDeckSteps(track, strip, light, loader, timber = trailTimbe
       'finish'
     )
   )
+  check.name = 'Finish paint'
   check.map.repeat.x = 8
   strip(check, -8.54, 8.54, 0.025, 0.025, -0.6, 0.6)
   return pavement
