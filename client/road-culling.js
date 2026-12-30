@@ -1,6 +1,13 @@
 import { finishBuild } from './build-steps.js'
 import { Box3, BufferAttribute, Frustum, Matrix4, Vector3 } from 'three'
 
+// The circuit root stays at the origin. These vertices are already
+// in world coordinates, including those culled by the camera this frame.
+// Do not mark local rigs, moving platforms or vehicle meshes as fixed.
+export function fixedTile(mesh) {
+  mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false
+}
+
 // An axis-aligned envelope keeps the fine mesh a little longer near
 // diagonal sightlines. Most distant cells need only one comparison.
 function outside(box, eye, radius) {

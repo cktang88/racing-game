@@ -108,3 +108,25 @@ test('Static districts share draws and keep independent visibility cells', t => 
   update(1)
   assert.equal(steel.geometry.drawRange.count, 3 * 17 * 36)
 })
+
+test('world-space scenery stays fixed while local ferry transforms follow their rig', t => {
+  const { scene, yard } = district(t)
+  yard.zone('Quayside')
+  yard.box([0, 0, -5], 1, 1, 1, 0xffffff)
+  yard.motion('Ferry', [1, 2, -4], 0, (sample, time) => {
+    sample.surge = time * 4
+    sample.heave = Math.sin(time)
+  })
+  yard.box([0, 0, 0], 1, 1, 1, 0xffffff)
+  const update = yard.finish()
+  const [pier, ferry] = scene.children
+  assert.equal(pier.matrixAutoUpdate, false)
+  assert.equal(pier.matrixWorldAutoUpdate, false)
+  for (const time of [2, 0, 1]) {
+    update(time)
+    scene.updateMatrixWorld()
+    assert.ok(pier.matrixWorld.equals(new T.Matrix4()))
+    const offset = new T.Vector3().setFromMatrixPosition(ferry.matrixWorld)
+    assert.deepEqual(offset.toArray(), [time * 4, Math.sin(time), 0])
+  }
+})

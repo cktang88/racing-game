@@ -1,6 +1,6 @@
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
-import { indexCellSteps } from './road-culling.js'
+import { fixedTile, indexCellSteps } from './road-culling.js'
 import { basin } from './caldera-basin.js'
 import { groundLightSteps } from './caldera-light.js'
 
@@ -216,6 +216,7 @@ export function batches(group, materials) {
       yield
       const m = mesh.build(group, materials[label], label, cast)
       if (!m || !track) continue
+      fixedTile(m)
       if (label === 'rock' || label === 'fault') {
         m.userData.mesa = true
       }

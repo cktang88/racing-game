@@ -1,7 +1,7 @@
 import { normalSteps } from './geometry-steps.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
-import { indexCellSteps } from './road-culling.js'
+import { fixedTile, indexCellSteps } from './road-culling.js'
 import { sunlight, shadeDeckSteps } from './lido-light.js'
 
 // Shared distance bands keep small details in the same draw even
@@ -366,6 +366,7 @@ export function batches(group, materials, sun, metric = false) {
         sea.push(mesh)
       }
       if (mesh) {
+        fixedTile(mesh)
         const g = mesh.geometry
         g.computeBoundingBox()
         if (mesh.material.displacementMap) {

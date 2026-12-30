@@ -2,7 +2,7 @@ import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { harborMaps } from './nami-paint.js'
 import { waterLights } from './nami-glints.js'
-import { roadVisibility } from './road-culling.js'
+import { fixedTile, roadVisibility } from './road-culling.js'
 
 export const tau = Math.PI * 2
 const { sin, cos } = Math
@@ -372,7 +372,9 @@ export function shipyard(group, sheets = harborMaps()) {
       if (rig) {
         mesh.geometry.applyMatrix4(rig.pose)
         animated.push({ mesh, move: rig.animate })
-      } else if (n > 640) {
+      } else {
+        fixedTile(mesh)
+        if (n <= 640) continue
         const ends = []
         let start = 0
         for (const end of [...b.breaks, n]) {

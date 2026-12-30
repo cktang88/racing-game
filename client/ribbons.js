@@ -3,7 +3,7 @@ import { normalSteps } from './geometry-steps.js'
 import { finishBuild } from './build-steps.js'
 import * as T from 'three'
 import { wearAtlas } from './wear.js'
-import { roadVisibility } from './road-culling.js'
+import { fixedTile, roadVisibility } from './road-culling.js'
 import { CUT_WIDTH, CUT_CENTER, HALF_WIDTH, FORK_X } from '../shared/track.js'
 
 // Batch lane paint, shoulders and deck surfaces by material. Subdivide at
@@ -139,6 +139,7 @@ export function ribbons(scene, track) {
       g.computeBoundingSphere()
       const mesh = new T.Mesh(g, material)
       mesh.receiveShadow = true
+      fixedTile(mesh)
       const detail = roadDetail(g.attributes.position.array, widths)
       yield* visibility.registerSteps(mesh, ends, undefined, null, detail)
       // These transparent strips have lap-sized bounds. Sorting by their
