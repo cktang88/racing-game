@@ -23,7 +23,7 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
   })
 
   for (const software of [true, false]) {
-    const { rock, fault, vault, earth, brine, basalt, incandescent, current } = calderaMaterials(
+    const { rock, fault, vault, earth, brine, basalt, tube, incandescent, current } = calderaMaterials(
       new T.Group(),
       software
     )
@@ -36,6 +36,10 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
     assert.equal(vault.beds, beds)
     assert.equal(beds, fault.beds)
     assert.equal(beds, basalt.beds)
+    assert.equal(basalt.side, T.FrontSide)
+    assert.equal(tube.side, T.DoubleSide)
+    assert.equal(tube.map, basalt.map)
+    assert.equal(tube.beds, beds)
     assert.equal(beds.colorSpace, T.NoColorSpace)
     assert.equal(beds.wrapS, T.RepeatWrapping)
     assert.equal(beds.wrapT, T.RepeatWrapping)
@@ -49,7 +53,7 @@ test('Caldera shares one linear strata sample across displaced cliffs and preser
     assert.equal(brine.normalMap, software ? rock.normalMap : earth.normalMap)
     assert.ok(brine.ior > 1.33 && brine.ior < 1.4)
     const library = software ? T.ShaderLib.lambert : T.ShaderLib.standard
-    for (const m of [rock, fault, vault, earth, brine, basalt, incandescent, current]) {
+    for (const m of [rock, fault, vault, earth, brine, basalt, tube, incandescent, current]) {
       const shader = { ...(m === brine ? T.ShaderLib.physical : library), uniforms: {} }
       filterShadow(m)
       m.onBeforeCompile(shader)

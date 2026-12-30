@@ -6,8 +6,8 @@ const { sin, cos, PI } = Math
 // open flank is on the driver's right. Look through the two skylights
 // to see the spill running down the opposite wall.
 function tube({ track, batch, frame }, random) {
-  const crust = batch('basalt', -210, 335)
-  const near = batch('basalt', -210, 335, false, 261)
+  const crust = batch('tube', -210, 335)
+  const near = batch('tube', -210, 335, false, 261)
   const sheet = batch('current', -202, 347, false, 329)
   const n = 42
   const bore = [

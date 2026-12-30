@@ -4,6 +4,7 @@ import { CUT_WIDTH } from '../shared/track.js'
 import { CALDERA_SUN } from './daylight.js'
 const { abs, min, max, ceil, round, sin, cos } = Math
 const clamp = x => max(0, min(1, x))
+const cliffs = new Set(['rock', 'fault', 'basalt', 'tube'])
 
 // Project the cliffs onto the basin along the stage sun (-32,24,-28).
 // A small CPU depth buffer is sufficient for the broad colour of bounced
@@ -21,7 +22,7 @@ export function* groundLightSteps(tiles, batch, track) {
   const projectZ = (z, y) => 0.86 * (z - (sz / sy) * y + 500)
   for (const { label, cast, mesh } of tiles.values()) {
     yield
-    if (label !== 'rock' && label !== 'fault' && label !== 'basalt' && !cast) continue
+    if (!cast && !cliffs.has(label)) continue
     const p = mesh.positions,
       ix = mesh.indices
     for (let i = 0; i < mesh.used; i += 3) {

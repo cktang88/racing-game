@@ -140,6 +140,7 @@ export class Batch {
 
 const span = {
   basalt: 129,
+  tube: 129,
   current: 177,
   incandescent: 145,
   earth: 174,

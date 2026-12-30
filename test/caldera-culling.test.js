@@ -1,7 +1,23 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import { batches } from '../client/caldera-batch.js'
+import { Batch, batches } from '../client/caldera-batch.js'
+import { column } from '../client/caldera-basalt.js'
+
+test('Both levels of basalt column detail have outward-facing walls and upward-facing crowns', () => {
+  for (const close of [false, true]) {
+    const rock = new Batch()
+    column(rock, () => 0.5, 0, 0, -3, 6, 2, 0, 0, false, close)
+    const { geometry } = rock.build(new T.Group(), new T.MeshStandardMaterial(), 'basalt', false)
+    const { position, normal } = geometry.attributes
+    const corners = close ? 6 : 5
+    for (let i = 0; i < position.count - corners; i++) {
+      const radial = position.getX(i) * normal.getX(i) + position.getZ(i) * normal.getZ(i)
+      assert.ok(radial > 0)
+    }
+    for (let i = position.count - corners; i < position.count; i++) assert.ok(normal.getY(i) > 0)
+  }
+})
 
 // An artificial ridge crosses the camera plane twice. The centre ridge
 // lies wholly beyond the right edge until the height map shifts it.

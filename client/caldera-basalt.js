@@ -49,7 +49,9 @@ export function column(mesh, random, x, z, bottom, top, radius, tilt, azimuth, h
       const shade = exposure * light * (0.62 + 0.43 * t)
       const point = [px, y, pz]
       row.push(mesh.vertex(point, color, shade, (i * wraps) / n, y / 7))
-      if (cap) peak.push(point)
+      // Keep the fan anchored on its original corner and wind the rim
+      // upwards so a driver above the pipes can still see every crown.
+      if (cap) peak[i ? n - i : 0] = point
     }
     row.push(mesh.repeat(row[0], wraps, mesh.uvs[2 * row[0] + 1]))
     if (last) mesh.join(row, last)

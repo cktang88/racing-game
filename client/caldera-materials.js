@@ -289,7 +289,12 @@ export function* calderaMaterialSteps(group, software) {
   // The ungraded basalt sample is dark graphite, about 1.4% linear.
   // Correct its warm bias and expose the fine joints in the shadow.
   basalt.color.setRGB(6.65, 8.34, 12.4)
+  // The columns and cones are solid. Firebreak's thin, broken roof and
+  // skylights are visible both from inside the tube and from the road.
+  const tube = basalt.clone()
+  basalt.side = T.FrontSide
   sandstone(basalt, beds)
+  sandstone(tube, beds)
   yield
   earth.aoMap = basinMap(loader)
   yield
@@ -338,6 +343,7 @@ export function* calderaMaterialSteps(group, software) {
     fault,
     vault,
     basalt,
+    tube,
     incandescent,
     current,
     talus,
