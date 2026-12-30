@@ -21,6 +21,8 @@ function courses({ vertex, faces }, rows, sides = 16, shape) {
   }
 }
 
+// Profile references: the Met's Helm for the Joust of Peace (DP271142)
+// and Maximilian I's jousting harnesses in Vienna (S III and S XIV).
 // Austrian Stechhelme rise from a broad collar to a projecting lip.
 // The eye slit is narrow in front and closes just before the hinges.
 export function helm(blue, small) {
@@ -36,40 +38,39 @@ export function helm(blue, small) {
       [-0.028, 0.133, 0.168, 0.136, iron],
       [0.008, 0.108, 0.13, 0.106, iron, 0.62],
       [0.087, 0.113, peak * 0.75, 0.119, iron],
-      [0.154, 0.124, peak * 0.97, 0.123, iron, 1.05],
-      [0.159, 0.129, peak, 0.122, blue ? gold : iron, 1.29],
-      [0.163, 0.125, peak - 0.007, 0.12, iron, 0.58],
+      [0.154, 0.132, peak * 0.97, 0.123, iron, 1.05],
+      [0.159, 0.135, peak, 0.122, blue ? gold : iron, 1.29],
+      [0.163, 0.127, peak - 0.007, 0.12, iron, 0.58],
       [0.164, 0.119, peak - 0.027, 0.116, shadow, 0.08],
       [0.183, 0.121, peak - 0.032, 0.116, shadow, 0.08],
       [0.184, 0.126, peak - 0.022, 0.118, iron, 0.59],
-      [0.192, 0.125, peak - 0.024, 0.123, iron],
-      [0.23, 0.107, 0.129, 0.112, iron],
+      [0.192, 0.131, peak - 0.024, 0.123, iron],
+      [0.23, 0.114, 0.132, 0.112, iron],
       [cap - 0.018, 0.065, 0.08, 0.071, iron],
       [cap, 0, 0, 0, iron, 1.14]
     ],
     n,
     (a, j) => {
       const temple = 1 - Math.max(0, cos(a))
-      const roll = j < 8 ? 0 : Math.min(1, (j - 7) * 0.37)
-      const opening = j > 7 && j < 11 ? 0.016 * Math.min(1, 2 * temple) : 0
-      const brow = 0.039 * temple * (j > 5 && j < 11 ? roll : 0)
-      return [1, -opening + brow, 1 - 0.19 * (j === 6 || j === 9 ? 1 : 0)]
+      const lip = j >= 4 && j <= 7 ? 0.018 * temple : 0
+      const brow = j >= 8 && j <= 10 ? 0.034 * Math.min(1, Math.max(0, 1 - 3 * cos(a))) : 0
+      return [1, -lip - brow, j === 6 || j === 9 ? 0.78 : 1]
     }
   )
   for (const side of [-1, 1]) {
-    ball(side * 0.123, 0.172, 0.002, 0.012, 0.018, 0.018, bronze, small ? 4 : 7)
+    ball(side * 0.123, 0.151, 0.002, 0.012, 0.018, 0.018, bronze, small ? 4 : 7)
     if (small) continue
-    ball(side * 0.134, 0.172, 0.002, 0.005, 0.008, 0.008, gold, 5)
+    ball(side * 0.134, 0.151, 0.002, 0.005, 0.008, 0.008, gold, 5)
     for (let j = 0; j < 6; j++) {
       const a = (j + 1) * 0.217
       ball(
-        side * 0.126 * sin(a),
-        0.195 + 0.012 * (1 - cos(a)),
+        side * 0.131 * sin(a),
+        0.193 - 0.034 * Math.max(0, 1 - 3 * cos(a)),
         -(peak - 0.023) * cos(a),
-        0.004,
-        0.004,
-        0.004,
-        bronze,
+        0.006,
+        0.006,
+        0.006,
+        gold,
         4
       )
     }
@@ -173,15 +174,16 @@ export function targe(blue, small) {
     if (!small && i % 2 === 0) ball(p[0] * 0.9, p[1] * 0.9, p[2] - 0.019, 0.006, 0.006, 0.005, gold, 5)
   }
   if (blue) {
-    for (const side of [-1, 1]) {
-      for (let i = 0; i <= steps; i++) {
-        const x = (side * i * 0.209) / steps
-        const y = 0.124 - abs(x) * 0.87
-        const p = vertex(x, y, bulge(x, y) - 0.007, mark)
-        vertex(x, y - 0.093, bulge(x, y - 0.093) - 0.007, mark)
-        if (i) faces.push(p - 2, p - 1, p, p - 1, p + 1, p)
+    for (const side of [-1, 1])
+      for (const top of [0.188, 0.019]) {
+        for (let i = 0; i <= steps; i++) {
+          const x = (side * i * (top > 0.1 ? 0.205 : 0.174)) / steps
+          const y = top - abs(x) * 0.73
+          const p = vertex(x, y, bulge(x, y) - 0.007, mark)
+          vertex(x, y - 0.069, bulge(x, y - 0.069) - 0.007, mark)
+          if (i) faces.push(p - 2, p - 1, p, p - 1, p + 1, p)
+        }
       }
-    }
   } else {
     band(
       [
@@ -291,18 +293,36 @@ export function cuirass(blue, small) {
     n,
     (a, j) => [1, j >= 3 ? 0.128 * Math.max(0, cos(a)) ** 8 - 0.042 * abs(sin(a)) : 0, 1]
   )
+  // The helm sits on a broad, riveted gorget. Its lower edge sweeps
+  // down over the breastbone and clears the moving shoulder plates.
+  courses(
+    g,
+    [
+      [0.464, 0.172, 0.201, 0.148, shadow],
+      [0.469, 0.175, 0.204, 0.15, blue ? bronze : iron, 1.22],
+      [0.478, 0.173, 0.203, 0.148, iron],
+      [0.508, 0.126, 0.147, 0.134, iron, 0.68]
+    ],
+    n,
+    (a, j) => [1, j === 3 ? 0 : -0.077 * Math.max(0, cos(a)) ** 3, 1]
+  )
+  bar([0, 0.235, 0.156], [0, 0.331, 0.166], 0.01, 0.013, iron, 6)
+  bar([0, 0.331, 0.166], [0, 0.462, 0.143], 0.013, 0.008, iron, 6)
   for (const s of [-1, 1]) {
     ball(s * 0.19, 0.399, 0, 0.097, 0.106, 0.112, dye(blue), small ? 6 : 10)
     if (small) continue
-    const a = [s * 0.161, 0.454, -0.104]
-    bar(a, [s * 0.103, 0.378, -0.18], 0.014, 0.016, leather, 6)
+    bar([s * 0.136, 0.479, 0.086], [s * 0.101, 0.413, 0.144], 0.012, 0.016, leather, 6)
+    bar([s * 0.113, 0.409, 0.145], [s * 0.088, 0.417, 0.153], 0.008, 0.008, bronze, 6)
+    for (const a of [0.13, 0.45, 0.77, 1.09]) {
+      ball(s * 0.174 * sin(a), 0.482 - 0.077 * cos(a) ** 3, -0.199 * cos(a), 0.007, 0.007, 0.007, gold, 5)
+    }
     for (const [x, y, z] of [
-      [0.107, 0.388, -0.176],
-      [0.148, 0.439, -0.119],
+      [0.063, 0.35, 0.157],
+      [0.059, 0.264, 0.154],
       [0.068, 0.309, -0.201]
     ]) {
       ball(s * x, y, z, 0.009, 0.009, 0.007, bronze, 5)
-      ball(s * x, y, z - 0.005, 0.005, 0.005, 0.005, gold, 4)
+      ball(s * x, y, z + 0.005 * Math.sign(z), 0.005, 0.005, 0.005, gold, 4)
     }
   }
   // Hinged, curved lance rest under the dominant arm.
