@@ -56,7 +56,7 @@ export const delta = {
   name: 'Via Imperia',
   scene: 'Imperial Rome',
   style: 'Grand circuit',
-  soundtrack: 'Sunbreak',
+  soundtrack: 'Blackmoor-Colossus',
   palette: ['#ffbc44', '#c72b38'],
   surface: 'mud',
   // Polished stone reduces sustained cornering grip.

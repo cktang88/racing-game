@@ -200,3 +200,22 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+Music
+
+Each recording below was cut to a repeating section, resampled, levelled and
+re-encoded for Turbolido. The artists do not endorse the game.
+
+"900 Turbo" and "Attack of the Aguaviva" by Blue Wave Theory
+https://ccmixter.org/files/Blue_Wave_Theory/54229
+https://ccmixter.org/files/Blue_Wave_Theory/54205
+Creative Commons Attribution 3.0. https://creativecommons.org/licenses/by/3.0/
+
+"Enchanted Festival" and "Blackmoor Colossus" by Matthew Pablo
+https://opengameart.org/content/enchanted-festival
+https://opengameart.org/content/colossal-boss-battle-theme
+Creative Commons Attribution 3.0. https://creativecommons.org/licenses/by/3.0/
+
+"Fiddles McGinty" and "Future Gladiator" by Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0
+http://creativecommons.org/licenses/by/4.0/

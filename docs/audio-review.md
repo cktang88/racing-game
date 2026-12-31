@@ -29,13 +29,18 @@ ffmpeg -hide_banner -i public/Sunbreak.mp3 -af ebur128=peak=true -f null -
 
 ## Circuit score
 
-All seven original instrumentals total 10 minutes and 32.9 seconds. Sound produced the 48 kHz stereo masters. FFmpeg encoded the published files with libmp3lame at quality 2. The garage plays Lido Days. Each circuit has two recordings at a shared tempo.
+All seven original instrumentals total 10 minutes and 32.9 seconds. Sound produced the 48 kHz stereo masters. FFmpeg encoded the published files with libmp3lame at quality 2. The garage plays Lido Days. Every circuit has its own two recordings. Lido, Caldera and Nami use the originals. Spire, Bellfort and Via Imperia use licensed songs, credited in [the notices](../public/third-party.txt) and at the end of Settings.
 
 | Race | Launch | Middle stint | Reprise |
 | --- | --- | --- | --- |
 | Costa Lido | Sunbreak | Spumante, 150 BPM, Riviera house with clipped rhythm guitar | Synth lead at 25.60 s |
 | Caldera Run | Cinder | Heatline, 150 BPM, baritone surf guitar and brass over breakbeats | Guitar pickup at 44.80 s |
 | Nami Crossing | Nightshift, starting at 11.16 s | Afterimage, 172 BPM, liquid drum and bass with electric piano and horn | Saxophone at 50.23 s |
+| Spire Pass | 900 Turbo, about 189 BPM, live surf rock | Aguaviva, about 170 BPM, live surf rock | Full band re-entry at 53.46 s |
+| Bellfort Vale | Fiddles McGinty, 174 BPM, uilleann pipes and recorder | Enchanted Festival, 103 BPM, bagpipes and penny whistle | Re-entry at 60.69 s |
+| Via Imperia | Blackmoor Colossus, 127.5 BPM, choir and war drums | Future Gladiator, 132 BPM, percussion and claps | From the top |
+
+Each licensed master is a section that repeats after a whole number of bars. It carries 60 ms of the original past the repeat, and [the loop helper](../client/score-loop.js) blends that over the first beat. Blue Wave Theory plays live and drifts by a few percent, so those two songs list every downbeat instead of a fixed bar length.
 
 At 18% distance the player starts loading the next recording. At 38% it switches on a bar line, returning to the opening theme's lead break at 80%. Both moves have a safety margin near the end of a record so longer drives can hear the change earlier. The score clock places an 85 ms overlap just before the downbeat. Volume changes respect that pending transition. Pausing the action or missing frames cannot leave a timer advancing race state. A slow or missing bonus download leaves the launch theme intact. Native media fallback plays the launch theme on repeat.
 

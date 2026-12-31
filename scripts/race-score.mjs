@@ -126,7 +126,7 @@ try {
           quiet = abs < 1e-6 ? quiet + 1 : 0
           longest = Math.max(longest, quiet)
         }
-        return { name, rate, voices, joins, longest, peak, duration: masters[name].duration }
+        return { name, rate, voices, joins, longest, peak, duration: masters[name].duration + (masters[name].tail ?? 0) }
       },
       [track.soundtrack, Number(process.env.RATE || 48000), Number(process.env.TIME || 206)]
     )

@@ -54,7 +54,7 @@ export const vale = {
   name: 'Bellfort Vale',
   scene: 'Occitania · 1380',
   style: 'Castle climb',
-  soundtrack: 'Sunbreak',
+  soundtrack: 'Fiddles-McGinty',
   palette: ['#ffce6b', '#9b1a32'],
   surface: 'mud',
   grip: 1.01,

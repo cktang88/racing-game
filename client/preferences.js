@@ -143,6 +143,7 @@ export function preferencesPanel(values, muted, device, adapter, recent, name, r
     <p>With <b>Tap both</b>, tap Boost once to hold both actions. Tap again to release. Braking pauses them. The race menu releases them.</p>
     ${selector('vibration')}
     <p>Left stick or D-pad to steer. Hold RT to push, LT to brake. A boosts, X drifts and B or a bumper uses the pickup. Start opens the race menu.</p>
+    <p>Guest music, edited to loop. <b>Blue Wave Theory</b>: 900 Turbo, Attack of the Aguaviva (CC BY 3.0). <b>Matthew Pablo</b>: Enchanted Festival, Blackmoor Colossus (CC BY 3.0). <b>Kevin MacLeod</b> (incompetech.com): Fiddles McGinty, Future Gladiator (CC BY 4.0).</p>
     <div class="setup-actions"><button data-act="defaults">Restore defaults</button><button data-act="close">Done</button></div>
   </section>`
 }

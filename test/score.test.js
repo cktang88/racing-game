@@ -38,14 +38,14 @@ test('every cold-start cue ends on an MP3 packet boundary in the shipped master'
 })
 
 test('full repeats preserve duration and bridge a quiet intro at a known contiguous hit', () => {
-  for (const [name, { duration, kick }] of Object.entries(masters)) {
+  for (const [name, { duration, kick = duration, tail = 0 }] of Object.entries(masters)) {
     for (const [rate, extra] of [
       [44100, -1],
       [48000, 0],
       [48000, 1152]
     ]) {
       const frames = Math.round(duration * rate)
-      const buffer = pcm(rate, frames + extra)
+      const buffer = pcm(rate, frames + Math.round(tail * rate) + extra)
       const samples = buffer.getChannelData(0)
       const delay = extra > 0 ? 1105 : 0
       const attack = delay + Math.round(kick * rate)
@@ -77,7 +77,7 @@ function setup(t) {
     async decodeAudioData(bytes) {
       const name = new TextDecoder().decode(bytes)
       calls.push(name)
-      return pcm(1000, masters[name].duration * 1000)
+      return pcm(1000, Math.round((masters[name].duration + (masters[name].tail ?? 0)) * 1000))
     },
     createGain() {
       const gain = {
@@ -289,10 +289,13 @@ test('the first bars loop across a stalled response, then hand over on the same 
   assert.ok(Math.abs(next.offset - (next.at - preview.at - 8)) < 1e-8)
 })
 
-for (const [name, second, offset, bar] of [
-  ['Sunbreak', 'Spumante', 25.6, 1.6],
-  ['Cinder', 'Heatline', 44.8, 1.6],
-  ['Nightshift', 'Afterimage', (36 * 240) / 172, 240 / 172]
+for (const [name, second, offset] of [
+  ['Sunbreak', 'Spumante', 25.6],
+  ['Cinder', 'Heatline', 44.8],
+  ['Nightshift', 'Afterimage', (36 * 240) / 172],
+  ['900-Turbo', 'Aguaviva', 53.464],
+  ['Fiddles-McGinty', 'Enchanted-Festival', 60.69],
+  ['Blackmoor-Colossus', 'Future-Gladiator', 0]
 ])
   test(name + ' hands the middle laps to ' + second + ' and brings back its lead on a bar', async t => {
     const { score, ctx, calls, sources, requests } = setup(t)
@@ -311,10 +314,17 @@ for (const [name, second, offset, bar] of [
     ctx.currentTime += 50
     score.drive(0.39)
     const mid = sources[1]
-    const aligned = time =>
-      assert.ok(Math.abs(Math.round(time / bar) - time / bar) < 1e-6, time + ' seconds off grid')
-    assert.equal(mid.loopEnd, masters[second].duration)
-    aligned(first.until - first.at + first.offset)
+    const aligned = (song, time) => {
+      const { bar, bars, duration } = masters[song]
+      const at = bars ? time % duration : time
+      const beat = bars
+        ? bars.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a), duration)
+        : Math.round(at / bar) * bar
+      assert.ok(Math.abs(beat - at) < 1e-3, song + ' switches off the bar at ' + time)
+    }
+    assert.ok(Math.abs(mid.loopEnd - masters[second].duration) < 0.001)
+    aligned(name, first.until - first.at + first.offset)
+    aligned(name, offset)
     assert.ok(Math.abs(first.until - mid.at + mid.offset - mid.loopEnd) < 1e-8)
     score.sync(true, false, 0.7)
     assert.equal(mid.output.gain.at, first.until)
@@ -332,9 +342,9 @@ for (const [name, second, offset, bar] of [
     assert.equal(sources.length, 2)
     ctx.currentTime += 29
     score.drive(0.8)
-    aligned(mid.until - first.until)
+    aligned(second, mid.until - first.until)
     const back = sources[2]
-    assert.ok(Math.abs(mid.until - back.at + back.offset - offset) < 1e-8)
+    assert.ok(Math.abs(((mid.until - back.at + back.offset) % back.loopEnd) - offset) < 1e-3)
     assert.equal(back.buffer, first.buffer)
     mid.onended()
     ctx.currentTime = mid.until + 20

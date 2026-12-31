@@ -1,5 +1,5 @@
 import { asset } from './assets.js'
-import { cueBytes, masters, scoreLoop } from './score-loop.js'
+import { cueBytes, masters, scoreLoop, untilBar } from './score-loop.js'
 
 const levels = {
   'Lido-Days': 0.33,
@@ -8,15 +8,24 @@ const levels = {
   Nightshift: 0.273,
   Spumante: 0.295,
   Heatline: 0.255,
-  Afterimage: 0.246
+  Afterimage: 0.246,
+  '900-Turbo': 0.285,
+  Aguaviva: 0.285,
+  'Fiddles-McGinty': 0.285,
+  'Enchanted-Festival': 0.285,
+  'Blackmoor-Colossus': 0.285,
+  'Future-Gladiator': 0.285
 }
 
 // A second instrumental takes the middle stint. On the last lap bring
-// back the circuit theme at its lead break. Each pair shares a tempo.
+// back the circuit theme at its lead break. Each song keeps its own bars.
 const sets = {
-  Sunbreak: { middle: 'Spumante', bar: 1.6, returnAt: 25.6 },
-  Cinder: { middle: 'Heatline', bar: 1.6, returnAt: 44.8 },
-  Nightshift: { middle: 'Afterimage', bar: 240 / 172, returnAt: (36 * 240) / 172 }
+  Sunbreak: { middle: 'Spumante', returnAt: 25.6 },
+  Cinder: { middle: 'Heatline', returnAt: 44.8 },
+  Nightshift: { middle: 'Afterimage', returnAt: (36 * 240) / 172 },
+  '900-Turbo': { middle: 'Aguaviva', returnAt: 53.464 },
+  'Fiddles-McGinty': { middle: 'Enchanted-Festival', returnAt: 60.69 },
+  'Blackmoor-Colossus': { middle: 'Future-Gladiator', returnAt: 0 }
 }
 const preroll = 0.085
 const track = name => ({ name, offset: 0, run: 0 })
@@ -342,10 +351,10 @@ export function createScore() {
     const at = position(live, now)
     const minimum = stint ? 0.8 : 0.38
     const remaining = live.loop.end - at
-    if (progress < minimum && remaining > 2 * set.bar) return
+    if (progress < minimum && remaining > 3.6) return
     // Choose the last complete bar if we're near the join. Otherwise
     // schedule the transition one musical bar ahead at most.
-    const wait = Math.ceil((at + 0.14) / set.bar) * set.bar - at
+    const wait = untilBar(live.song.name, at, 0.14)
     const next = stint ? race : middle
     next.offset = stint ? set.returnAt : 0
     stint++

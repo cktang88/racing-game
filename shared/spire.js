@@ -60,7 +60,7 @@ export const spire = {
   name: 'Spire Pass',
   scene: 'Pacific cliffs',
   style: 'Coastal descent',
-  soundtrack: 'Cinder',
+  soundtrack: '900-Turbo',
   palette: ['#c3ff62', '#44ccc3'],
   surface: 'sand',
   grip: 1.03,
