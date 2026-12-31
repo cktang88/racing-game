@@ -103,7 +103,7 @@ try {
   await kb.press('Escape')
   await act('abilities')
   await p.locator('[data-power=swap]').focus()
-  assert.match(await p.locator('.talent-text p').textContent(), /Press V,/)
+  assert.match(await p.locator('.talent-text p').textContent(), /press V,/)
   await kb.press('Enter')
   await act('garage')
   await kb.press('KeyI')
