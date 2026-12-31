@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import { advanceBuild, endFrame, finishBuild, visitSteps } from '../client/build-steps.js'
-import { gridWarmer, warmShaders } from '../client/warm-grid.js'
+import { gridWarmer, revealShaders, warmShaders } from '../client/warm-grid.js'
 import { textureSteps } from '../client/textures.js'
 
 test('the worker primes only ready, live shader programs, including across loading slices', async () => {
@@ -125,4 +125,31 @@ test('interrupted canvas painting never poisons later maps, rematches reuse only
   assert.equal(count, 2)
   assert.notEqual(original, next)
   assert.equal(original.image, next.image)
+})
+
+test('WebGPU warm-up reveals one hidden example per shader, leaves lights alone and restores the scene', () => {
+  const scene = new T.Scene(), hidden = new T.Group()
+  hidden.visible = false
+  const paint = new T.MeshBasicMaterial(), glow = new T.MeshBasicMaterial()
+  const box = new T.BoxGeometry(), bare = new T.BoxGeometry().deleteAttribute('uv')
+  const a = new T.Mesh(box, paint), b = new T.Mesh(box.clone(), paint), c = new T.Mesh(bare, paint)
+  const batch = new T.InstancedMesh(box, paint, 2)
+  const effect = new T.Mesh(box, glow), child = new T.Mesh(bare, glow)
+  const off = new T.PointLight(), on = new T.PointLight()
+  b.add(child)
+  hidden.add(effect, off)
+  scene.add(a, b, c, batch, hidden, on)
+  const state = () => {
+    const list = []
+    scene.traverse(o => list.push([o.visible, o.frustumCulled, o.layers.mask]))
+    return list
+  }
+  const before = state()
+  const undo = revealShaders(scene)
+  for (const mesh of [a, c, batch, effect, child]) assert.ok(mesh.layers.mask && !mesh.frustumCulled)
+  assert.equal(b.layers.mask, 0)
+  assert.ok(hidden.visible && b.visible && on.visible)
+  assert.equal(off.visible, false)
+  undo()
+  assert.deepEqual(state(), before)
 })

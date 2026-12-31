@@ -20,6 +20,7 @@ async function child() {
 }
 
 async function measure() {
+  const opened = performance.now()
   const id = trackFor(params.get('circuit')).id
   const engine = params.get('engine')
   const say = text => parent.postMessage({ benchmark: 'status', text }, location.origin)
@@ -37,13 +38,13 @@ async function measure() {
   const gpu = await graphics(canvas, engine === 'webgpu' ? '1' : '0', why => (reason = why))
   if (engine === 'webgpu' && !gpu) return { skipped: reason }
   const display = { size: viewport(), instruments: [], showNames: false, onResize() {}, grid() {}, place() {} }
-  const world = createWorld(document.getElementById('scene'), gpu, false, undefined, display)
+  const world = createWorld(document.getElementById('scene'), gpu, true, undefined, display)
   const driver = { name: 'Lido', id: 'id', track: id, model: 'pack', power: 'pack' }
   const race = createRace([driver], id)
   const configure = quality => world.configure({ quality, reducedMotion: false, camera: 'chase' })
   configure('auto')
   world.customize(driver)
-  world.setup(race, 'id')
+  world.setup(race, 'id', true)
 
   const gl = gpu ? null : document.getElementById('scene').getContext('webgl2')
   const pixel = new Uint8Array(4)
@@ -63,15 +64,54 @@ async function measure() {
   const stations = Array.from({ length: 6 }, (_, i) => 60 + (i * (length - 200)) / 6)
 
   place(20, 0)
-  await draw()
+  // Load like a real race: warm shaders and textures, then three settled
+  // pictures of the grid. Freezes after this point would reach the player.
+  for (let n = 0; n < 3; ) {
+    if (world.render(1 / 60, race, race.cars[0], false, 1 / 60) === true) {
+      while (!world.drawComplete()) await nextFrame()
+      n++
+    } else await nextFrame()
+    say(trackFor(id).name + ' · ' + world.loadingStatus('race')[0])
+  }
+  const loadMs = Math.round(performance.now() - opened)
+  race.gridTicks = 0
+  let time = 10
+  // Normal play comes first, while nothing on the road has been drawn yet.
+  // One picture per refresh with frame pacing in charge.
+  configure('auto')
+  world.pin(null)
+  async function drive(seconds, title) {
+    const times = []
+    const sizes = new Set()
+    const freezes = []
+    const from = await nextFrame()
+    let last = from,
+      s = 60
+    while (last - from < seconds * 1000) {
+      const now = await nextFrame()
+      const dt = Math.min(0.1, (now - last) / 1000)
+      s = (s + 60 * dt) % (length - 120)
+      place(s, (time += dt))
+      if (world.render(dt, race, race.cars[0], false, dt) === true) {
+        times.push(now - last)
+        if (now - last > 50) freezes.push([+((now - from) / 1000).toFixed(1), Math.round(now - last)])
+        last = now
+      }
+      sizes.add(world.resolution.scene.join('×'))
+      say(`${title} · ${Math.max(0, Math.ceil(seconds - (now - from) / 1000))} s left`)
+    }
+    return { ...summarize(times), sizes: [...sizes], freezes: freezes.length, freezesAt: freezes.slice(0, 40) }
+  }
+  const adaptive = await drive(20, trackFor(id).name + ' · normal play')
+  // The second lap of the same road shows which freezes were first-use only.
+  const again = await drive(20, trackFor(id).name + ' · same road again')
+
   // Visit every place once so streamed textures and shaders are ready.
   const tiers = new Map(TIERS.map(tier => [tier.key, { batches: [], size: null }]))
   const use = tier => {
     configure(tier.quality ?? 'auto')
     world.pin(tier.pin ?? null)
   }
-  race.gridTicks = 0
-  let time = 10
   const batch = 4
   for (const [n, tier] of schedule().entries()) {
     say(`${trackFor(id).name} · ${engine === 'webgpu' ? 'WebGPU' : 'WebGL'} · ${tier.label} · ${n + 1}/${2 * TIERS.length}`)
@@ -103,30 +143,8 @@ async function measure() {
     result.size = world.resolution
   }
 
-  // Normal play: one picture per refresh with frame pacing in charge.
   configure('auto')
   world.pin(null)
-  async function drive(seconds, title) {
-    const times = []
-    const sizes = new Set()
-    const from = await nextFrame()
-    let last = from,
-      s = 60
-    while (last - from < seconds * 1000) {
-      const now = await nextFrame()
-      const dt = Math.min(0.1, (now - last) / 1000)
-      s = (s + 60 * dt) % (length - 120)
-      place(s, (time += dt))
-      if (world.render(dt, race, race.cars[0], false, dt) === true) {
-        times.push(now - last)
-        last = now
-      }
-      sizes.add(world.resolution.scene.join('×'))
-      say(`${title} · ${Math.max(0, Math.ceil(seconds - (now - from) / 1000))} s left`)
-    }
-    return { ...summarize(times), sizes: [...sizes] }
-  }
-  const adaptive = await drive(20, trackFor(id).name + ' · normal play')
   const heat = []
   if (params.has('heat'))
     for (let i = 0; i < 10; i++) heat.push(await drive(30, `Heat test ${i + 1}/10`))
@@ -134,7 +152,9 @@ async function measure() {
     gpu: gpuName(world.gpuName),
     software: world.software,
     tiers: Object.fromEntries([...tiers].map(([key, t]) => [key, { ...summarize(t.batches), ...t.size }])),
+    loadMs,
     adaptive,
+    again,
     ...(heat.length ? { heat } : {})
   }
 }
@@ -143,9 +163,9 @@ function panel() {
   const main = document.querySelector('main')
   main.hidden = false
   const status = $('status')
-  let interrupted
+  let interrupted, running
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) interrupted = true
+    if (document.hidden && running) interrupted ??= status.textContent || 'at the start'
   })
   const run = (circuit, engine, heat) =>
     new Promise(resolve => {
@@ -167,7 +187,8 @@ function panel() {
     await document.documentElement.requestFullscreen?.().catch(() => {})
     // The window settles into its full size over a short animation.
     await new Promise(resolve => setTimeout(resolve, 1200))
-    interrupted = document.hidden
+    interrupted = undefined
+    running = true
     main.hidden = true
     status.hidden = false
     const report = {
@@ -186,7 +207,8 @@ function panel() {
         report.runs.push({ circuit, engine, ...(await run(circuit, engine, heat)) })
       }
     }
-    report.interrupted = interrupted
+    running = false
+    report.interrupted = interrupted ?? false
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {})
     status.hidden = true
     main.hidden = false
@@ -221,11 +243,13 @@ function show(report) {
       row([...base, label, t.scene.join('×') + ' → ' + t.output.join('×'), t.ms, t.p95, Math.round(t.fps)])
     }
     const live = (label, t) => row([...base, label, t.sizes.join(', '), t.ms, t.p95, Math.round(t.fps)])
-    live('Normal play, limited by the display', run.adaptive)
+    live(`Normal play, ${run.adaptive.freezes} freezes`, run.adaptive)
+    live(`Same road again, ${run.again.freezes} freezes`, run.again)
+    row([...base, 'Loading', '', '', '', (run.loadMs / 1000).toFixed(1) + ' s'])
     for (const [i, t] of (run.heat ?? []).entries()) live(`Heat test, minute ${(i + 1) / 2}`, t)
   }
   $('results').replaceChildren(table)
-  if (report.interrupted) $('results').prepend('The page was hidden during the run, so these numbers are not reliable.')
+  if (report.interrupted) $('results').prepend(`The page was hidden during “${report.interrupted}”, so numbers from there on are not reliable. `)
   $('report').value = JSON.stringify(report)
   $('done').hidden = false
 }

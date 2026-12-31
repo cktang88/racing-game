@@ -7,6 +7,14 @@ export function paintCanvas() {
   return inWorker ? new OffscreenCanvas(1, 1) : document.createElement('canvas')
 }
 
+// WebGPU can copy a decoded bitmap straight into a texture. Safari is slow
+// to copy from a canvas (WebKit bug 294602). WebGL ignores the vertical flip
+// for bitmaps, so it keeps the canvas, which adopts the pixels uncopied.
+let direct = false
+export function directImages(enabled) {
+  direct = enabled
+}
+
 export async function readImage(url) {
   if (!inWorker) {
     const image = new Image()
@@ -29,6 +37,7 @@ export async function readImage(url) {
     blob = await response.blob()
   }
   const image = await createImageBitmap(blob)
+  if (direct) return image
   const canvas = new OffscreenCanvas(image.width, image.height)
   const surface = canvas.getContext('bitmaprenderer')
   if (surface) surface.transferFromImageBitmap(image)

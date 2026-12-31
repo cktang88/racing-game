@@ -8,6 +8,7 @@ import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
 import { carSun } from './car-sun.js'
 import { roadLight } from './road-light.js'
+import { renderCost } from './render-cost.js'
 import { frameBudget } from './frame-budget.js'
 import { lens } from './lens.js'
 import { createFilm } from './film.js'
@@ -143,7 +144,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       if (!advanceBuild(building, workload)) return false
     } else finishBuild(building)
     building = null
-    if (incremental && gl) menuUploads = warmGrid(scene)
+    if (incremental) menuUploads = warmGrid(scene)
     invalid = true
     return !incremental
   }
@@ -169,6 +170,8 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     approach.prepare()
     for (const full of [false, true]) for (const c of RIVALS) queue(c.model, c.chassis === 'trike', full)
   }
+  // Software drawing blocks its own thread and already fences each frame.
+  const cost = software ? null : renderCost({ gl, device: gpu?.renderer.backend.device })
   const budget = frameBudget(software, handheld, size.limited)
   let quality = 'auto',
     chaseView = 'chase',
@@ -327,8 +330,11 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   let assembling,
     details = 0,
     detailDeadline
+  let warming
   function* primeShaders(ready) {
-    primed = yield* warmShaders(renderer, ready, inWorker)
+    // Program lookups only exist on WebGL. WebGPU has more to build.
+    primed = yield* warmShaders(renderer, ready, inWorker && !gpu, undefined, gpu ? 6000 : 2200)
+    warming = null
   }
   function setup(race, id, wait = false) {
     warmSun = null
@@ -340,9 +346,10 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     details = 0
     compiling = null
     primed = false
+    warming = null
     primeAfterGrid = false
     mattePanel = null
-    uploads = gl && wait ? warmGrid(scene) : null
+    uploads = wait ? warmGrid(scene) : null
     assembling = assemble(race, id, generation)
     if (!wait) {
       finishBuild(assembling)
@@ -620,10 +627,16 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
           uploads = null
           // Show the first software picture before linking the hidden
           // effects. The grid still waits for those programs before GO.
-          primeAfterGrid = inWorker && software
+          // WebGPU needs that picture too. It allocates the sun map
+          // and the render targets that its shaders are built for.
+          primeAfterGrid = !!gpu || (inWorker && software)
           prime = !primeAfterGrid
         }
-        if (prime) {
+        if (prime && gpu) {
+          primeAfterGrid = false
+          const job = (warming = {})
+          compiling = primeShaders(gpu.compile(scene, camera, optics, quality === 'auto', () => warming === job))
+        } else if (prime) {
           primeAfterGrid = false
           // Without parallel compilation, prelink only in the render worker.
           const parallel = !software && renderer.extensions.has('KHR_parallel_shader_compile')
@@ -687,7 +700,8 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       })
       if (drawn && software) pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       return drawn
-    } else if (race) adapt(budget.frame(frameTime, true, race.gridTicks < 0))
+    } else if (race) adapt(budget.frame(cost ? cost.share(frameTime) : frameTime, true, race.gridTicks < 0))
+    if (race) cost?.begin()
     if (!race) photograph.reset()
     let far = 0
     lastEdit = editing
@@ -748,6 +762,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     display.presenting?.()
     if (present(dt) === false) return false
     renderTick = race?.gridTicks ?? 0
+    if (race) cost?.end()
     // A submitted race frame can still be compiling pipelines. Wait on the
     // actual GPU queue during grid preparation, never during live play.
     if (software || (gl && race?.time === 0 && race.gridTicks == null))

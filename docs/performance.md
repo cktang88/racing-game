@@ -99,15 +99,19 @@ To reproduce the starting resolution of a 1080p laptop, use `LAPTOP=1 PROFILE=fo
 
 A smaller race picture is enlarged with AMD FidelityFX Super Resolution 1 before it reaches the canvas. WebGL uses one edge-adaptive pass in `client/film.js`. WebGPU uses Three's `FSR1Node`, which adds a light sharpening pass. Phones and software WebGL skip it.
 
-Frame pacing adjusts resolution while driving. A run of four frames slower than 16 fps or eight below 22 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. If a device still cannot hold 34 fps at the floor, a rescue tier keeps 720p, uses the shortest scenery ranges and leaves the enlargement to the browser. A size that turns out too slow is retried after twice the wait each time.
+Frame pacing adjusts resolution while driving. On hardware it times the drawing itself, from the first command to the finished picture. A slow network, a busy page or a 30 fps power-saving cap therefore never lowers the graphics. A run of four frames slower than 16 fps or eight below 22 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. If a device still cannot hold 34 fps at the floor, a rescue tier keeps 720p, uses the shortest scenery ranges and leaves the enlargement to the browser. A size that turns out too slow is retried after twice the wait each time.
 
 On SwiftShader with the hardware path forced, one Costa Lido view at 1920 × 1080 took a median 481 ms at 720p, 551 ms with the WebGL upscaler and 1,358 ms at full size with full lighting. This only shows relative shader cost. Use the benchmark page for real hardware.
 
 **Performance** always races at 720p. **Maximum** keeps its full effects and disables adaptive scaling. The stationary garage has its own budget.
 
+## WebGPU warm-up
+
+After the first picture of the grid, WebGPU prepares one example of every material and vertex layout in the scene, including hidden effects. It then draws the cheaper tier and the upscaler once, since Adaptive can switch to them mid-race. The wait is limited to six seconds. In a 24-second Lido race on SwiftShader that also stepped down through the graphics tiers, pipelines built after GO fell from 91 to 12, and loading grew from 19 to 25 seconds on that CPU renderer. The render worker also hands decoded bitmaps straight to WebGPU instead of copying them through a canvas.
+
 ## Benchmark page
 
-Open `/benchmark` on any deployed or local server. It measures WebGPU and WebGL in turn on the same fixed views, waits for the GPU after every four frames and so is not limited by the display's refresh rate. Each graphics tier runs twice, in opposite order, to balance out heat. A 20-second drive with normal frame pacing follows. The optional heat test drives for five more minutes. **Copy results** gives JSON with the build, browser, GPU and every figure.
+Open `/benchmark` on any deployed or local server. It measures WebGPU and WebGL in turn on the same fixed views, waits for the GPU after every four frames and so is not limited by the display's refresh rate. Each graphics tier runs twice, in opposite order, to balance out heat. Before that, it loads the grid like a real race and drives the same road twice for 20 seconds with normal frame pacing. A freeze (over 50 ms) that is gone the second time came from first use. The optional heat test drives for five more minutes. **Copy results** gives JSON with the build, browser, GPU and every figure.
 
 **Settings → Show stats** adds a line at the top edge with FPS, the slowest frame in the last half second, WebGPU or WebGL, the GPU, drawn → shown resolution and online ping. When a device gets WebGL, Settings also gives the reason.
 

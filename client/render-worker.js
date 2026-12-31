@@ -1,5 +1,6 @@
 import { graphics } from './graphics.js'
 import { createWorld, gridReady } from './world.js'
+import { directImages } from './paint-source.js'
 import { workerBuild } from './worker-build.js'
 
 // Only pixels and label positions come back from this worker. The game,
@@ -23,6 +24,7 @@ async function start({ canvas, choice, size }) {
   display.size = size
   let reason
   const gpu = await graphics(canvas, choice, why => (reason = why))
+  directImages(!!gpu)
   world = createWorld(canvas, gpu, true, () => ages, display)
   const lost = () => postMessage({ op: 'lost' })
   canvas.addEventListener('webglcontextlost', lost)

@@ -56,6 +56,7 @@ import { surfaceNodes } from './surface-nodes.js'
 import { bayNodes } from './nami-horizon-nodes.js'
 import { oceanNodes } from './ocean-nodes.js'
 import { finishReflection } from './coat.js'
+import { revealShaders } from './warm-grid.js'
 import { sceneScale } from './frame-budget.js'
 import { develop, exposure } from './film-nodes.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
@@ -245,7 +246,7 @@ function forward(renderer, scene, camera, optical) {
   const image = develop(exposure(color, depth, optical, true), color, optical)
   pipeline.outputColorTransform = false
   pipeline.outputNode = fxaa(renderOutput(vec4(image, 1)))
-  return pipeline
+  return { render: () => pipeline.render(), compile: () => world.compileAsync(renderer) }
 }
 
 // Draw either tier into a smaller display-encoded picture, then rebuild its
@@ -350,6 +351,7 @@ function lighting(renderer, scene, camera, sun, optical) {
   pipeline.outputNode = fxaa(renderOutput(vec4(develop(reflected.add(sunlight), color, optical), 1)))
 
   return {
+    compile: () => world.compileAsync(renderer),
     render(ultra) {
       const { width, height } = renderer.domElement
       world.setResolutionScale(
@@ -549,5 +551,44 @@ export async function createGPU(canvas, device) {
     quality = scale
     effects?.adapt(scale)
   }
-  return { renderer, render, adapt, prepare }
+  // Prepare the grid's shaders before GO, then the cheaper tier and the
+  // upscaler that Adaptive can switch to in the middle of a bend.
+  async function compile(scene, camera, optical, lower, wanted) {
+    scene.traverse(prepare)
+    const shadows = renderer.shadowMap.enabled
+    const rich = shadows && quality > 0.7
+    if (!rich) fast ??= forward(renderer, scene, camera, optical)
+    else if (!effects && sun?.shadow.map) {
+      effects = lighting(renderer, scene, camera, sun, optical)
+      effects.adapt(quality)
+    }
+    const tier = rich ? effects : fast
+    if (tier) {
+      // Three collects its work before the first wait.
+      const undo = revealShaders(scene)
+      let ready
+      try {
+        ready = tier.compile()
+      } finally {
+        undo()
+      }
+      await ready
+    }
+    if (rich && lower && wanted()) {
+      // Shadows are part of every lit shader, so switch them for the whole
+      // draw. The second draw replaces the revealed effects on the canvas.
+      fast ??= forward(renderer, scene, camera, optical)
+      renderer.shadowMap.enabled = false
+      const undo = revealShaders(scene)
+      try {
+        paint(2 / 3, () => fast.render())
+      } finally {
+        undo()
+        paint(2 / 3, () => fast.render())
+        renderer.shadowMap.enabled = shadows
+      }
+    }
+    await renderer.backend.device.queue.onSubmittedWorkDone()
+  }
+  return { renderer, render, adapt, prepare, compile }
 }
