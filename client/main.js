@@ -39,6 +39,7 @@ import { touchButtons } from './touch.js'
 import { createThreat } from './threat.js'
 import './threat.css'
 import './stats.css'
+import './browser-tip.css'
 import { racePrediction } from './prediction.js'
 import { garageControls } from './garage.js'
 import { gridPreview } from './grid-preview.js'
@@ -60,6 +61,7 @@ import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
 import { stripReadout } from './race-cues.js'
 import { raceBest, raceTime, timingLog } from './records.js'
 import * as ui from './menu.js'
+import { browserTip } from './browser-tip.js'
 import { nextCircuit, soloRace, soloProfile, SOLO_ID } from './solo.js'
 import { LEVELS } from '../shared/rivals.js'
 
@@ -1536,6 +1538,7 @@ function nextFrame(now) {
   requestAnimationFrame(frame)
 }
 show(!embedded && location.hash.length === 6 ? 'multi' : 'home')
+browserTip()
 if (!loading.dataset.failed) {
   starting(4, 'Ready')
   document.body.dataset.opening = 'true'

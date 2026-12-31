@@ -55,7 +55,10 @@ export function jointVoice(ctx, mix, layers, noise, clips = effectBank(ctx, nois
       layers.tune(ring.frequency, profile.ring, t, 0.025, fresh)
       last = profile
     }
-    const cadence = Math.max(0.15, v / (5 * profile.gap))
+    // Close paving would replay the clip up to five times too fast, which
+    // turns separate knocks into a scratchy buzz. Level off instead.
+    const exact = v / (5 * profile.gap)
+    const cadence = Math.max(0.15, exact > 1.5 ? 1.5 + 0.6 * (1 - Math.exp((1.5 - exact) / 1.5)) : exact)
     if (changed || Math.abs(speed - cadence) > 0.002 || fresh) {
       layers.tune(loop.playbackRate, cadence, t, 0.045, fresh)
       layers.tune(rear.delayTime, WHEELBASE / Math.max(8, v), t, 0.051, fresh)

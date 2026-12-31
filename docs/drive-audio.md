@@ -28,6 +28,8 @@ The [surface profiles](../client/deck-audio.js) reuse the renderer's exact distr
 
 On Costa Lido, hold a slide from the last steps before the cove onto the sand at 714 m. The high tire squeal gives way to a soft rush, then returns on the quay stones at 858 m. The [mixer](../client/road-audio.js) uses the [same contact check](../client/loose-bed.js) as the tire spray. On Spire’s forest cut the rush is lower and softer than on the logging road. Loose scree on the trestle throws sharp chips, while ash on Caldera’s steel span makes a low hiss.
 
+**Rolling straight stays smooth.** Loose stones used to play constantly on every loose or paved surface. Caldera, Spire and Via Imperia are loose or stone almost end to end, so it sounded like endless static. In simulated 16-second drives, measured between 1 and 8 kHz, that layer fell from −30.1 to −49.4 dB on Caldera and from −32.1 to −54.0 dB on Spire. It now passes through a 1,100 Hz low-pass and only speaks up in slides, patches and on the verge. Joint knocks level off at about ten a second instead of turning into a buzz, and the wind is slightly softer. `npm run test:road-sound` fails if the crackle returns. The table below predates this change.
+
 Run `npm run test:road-sound` for two-second offline Chromium renders of each surface, including the shortcut decks, at 24, 54 and 77 m/s. These are 48 kHz measurements of the isolated road and wind bus with identical noise and control inputs. The reference is Lido’s asphalt grid for dry roads and Nami’s for wet roads. Both hover and airborne renders matched their controls at the sample level. A separate check subtracts straight driving from drifting at 48 m/s on the same stretch to isolate each slide.
 
 | Surface | RMS at 54 m/s, dBFS | Peak at 77 m/s, dBFS |

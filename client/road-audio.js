@@ -30,7 +30,13 @@ export function roadVoice(ctx, mix, layers, noise, clips = effectBank(ctx, noise
   const loose = layers.band(mix, 1.05, 0.81)
   const dirt = layers.gain(mix)
   const gravel = clips.loop('gravel', 0.02)
-  gravel.connect(dirt)
+  // Raw chips click like radio static. Keep the knock of a stone under the
+  // floor and drop the crackle above it.
+  const dull = ctx.createBiquadFilter()
+  dull.type = 'lowpass'
+  dull.frequency.value = 1100
+  dull.Q.value = -3
+  gravel.connect(dull).connect(dirt)
   const joints = jointVoice(ctx, mix, layers, noise, clips)
   const slide = layers.pan(mix)
   const scrub = layers.band(slide, 4.5, 0.46)
@@ -88,7 +94,7 @@ export function roadVoice(ctx, mix, layers, noise, clips = effectBank(ctx, noise
     const slip = Math.abs((me.yaw || 0) - Math.atan2(me.vx || 0, Math.max(me.v, 20)))
     const demand = Math.max(
       me.braking ? 0.73 : 0,
-      unit((slip - 0.05) * 3),
+      unit((slip - 0.08) * 3),
       me.drifting ? 0.79 : 0,
       unit((me.crash || 0) * 3)
     )
@@ -103,7 +109,7 @@ export function roadVoice(ctx, mix, layers, noise, clips = effectBank(ctx, noise
     else if (fresh || looseAt === null) looseAt = fresh ? time - 0.8 : time
     const entry = patch ? Math.exp(-(time - looseAt) * 9) : 0
     const width = (me.drafting ? 0.73 : 1) * (me.air ? 1.26 : 1)
-    const wind = speed * width * (0.087 + 0.063 * boost + (wet ? 0.103 * entry : 0))
+    const wind = speed * width * (0.066 + 0.063 * boost + (wet ? 0.103 * entry : 0))
     const pitch = 470 + speed * (570 + boost * 1040) + (me.air ? 320 : 0)
     const side = (me.vx || 0) * 0.013
     left.set(pitch * 0.9, wind * (1 - side), time, 0.112, fresh)
@@ -115,7 +121,7 @@ export function roadVoice(ctx, mix, layers, noise, clips = effectBank(ctx, noise
     const tone = shoulder ? 105 : patch ? 195 : tyres.hz
     road.set(Math.max(70, tone + speed * 155 - 115 * entry), roadGain, time, 0.022, fresh)
     joints(tyres, me.v, patch || hover || shoulder ? 0 : ground * tread, time, fresh)
-    const specks = 0.78 + 0.19 * Math.sin(time * 71) + 0.17 * Math.sin(time * 103)
+    const specks = 0.78 + 0.07 * Math.sin(time * 71) + 0.06 * Math.sin(time * 103)
     const gritLevel = wet ? 0.26 : sand ? 0.18 : 0.135
     const rough = patch ? gritLevel * (specks + entry) : wet ? 0.045 : shoulder ? 0.069 : 0
     const spray = soil ? soil.spray * demand * specks : 0
@@ -127,9 +133,11 @@ export function roadVoice(ctx, mix, layers, noise, clips = effectBank(ctx, noise
       0.022,
       fresh
     )
-    const rattle = wet ? 0.09 : sand ? 0.38 : 0.32
-    const rolling = patch ? rattle * (1 + 0.57 * entry) : shoulder ? 0.115 : tyres.grit
-    const chips = soil ? soil.chips * demand : 0
+    // Whole circuits run on loose ground. Rolling straight must stay a soft
+    // rush there. Stones only speak up in a slide, a patch or on the verge.
+    const rattle = wet ? 0.07 : sand ? 0.2 : 0.17
+    const rolling = patch ? rattle * (1 + 0.57 * entry) : shoulder ? 0.08 : tyres.grit * 0.15
+    const chips = soil ? soil.chips * demand * 0.6 : 0
     dirt.gain.setTargetAtTime(ground * tread * (rolling + chips), time, 0.017)
     const cadence = sand ? 0.75 + 0.54 * speed : wet ? 0.56 + 0.54 * speed : 0.31 + 0.37 * speed
     gravel.playbackRate.setTargetAtTime(cadence, time, 0.07)

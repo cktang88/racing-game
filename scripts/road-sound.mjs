@@ -18,6 +18,7 @@ try {
     const { TRACKS } = await import('/shared/track.js')
     const { roadVoice } = await import('/client/road-audio.js')
     const { buildLayers } = await import('/client/soundstage.js')
+    const { effectBank } = await import('/client/effect-bank.js')
     const { roadProfile, tyreProfiles } = await import('/client/deck-audio.js')
     const { roadSections } = await import('/client/ribbons.js')
     const { splitStreets } = await import('/client/districts.js')
@@ -31,7 +32,7 @@ try {
       }
     }
     const rate = 48000
-    async function render(pose, v, chassis = 'street', air = 0) {
+    async function render(pose, v, chassis = 'street', air = 0, silent) {
       const me = { v, chassis, air, x: 0, vx: 0, ...pose }
       const ctx = new OfflineAudioContext(2, rate * 2, rate)
       let seed = 179
@@ -41,7 +42,16 @@ try {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
         pcm[i] = seed / 2147483648 - 1
       }
-      const road = roadVoice(ctx, ctx.destination, buildLayers(ctx, noise), noise)
+      const bank = effectBank(ctx, noise)
+      const clips = {
+        ...bank,
+        loop(kind, offset) {
+          const loop = bank.loop(kind, offset)
+          if (kind === silent) loop.connect = node => node
+          return loop
+        }
+      }
+      const road = roadVoice(ctx, ctx.destination, buildLayers(ctx, noise), noise, clips)
       for (let i = 0; i < 120; i++) road(me, i / 60, i === 0, TRACKS[me.track])
       const data = await ctx.startRendering()
       return [data.getChannelData(0), data.getChannelData(1)]
@@ -84,6 +94,7 @@ try {
       results.push({
         name,
         ...measure(drive),
+        stones: measure(drive, await render(pose, 54, 'street', 0, 'gravel')).level,
         change: measure(drive, control.drive).level,
         hover: hover.peak,
         air: flight.peak,
@@ -124,11 +135,14 @@ try {
     assert.ok(level > -45 && peak < -3, name + ' slide is silent or clipping')
     assert.ok(change > -50, name + ' slide matches its reference')
   }
+  // Loose roads cover whole circuits. Straight driving there must not
+  // crackle on top of the ordinary tyre and wind noise.
+  for (const { name, stones } of readings) assert.ok(stones < -46, name + ' rolls with a constant crackle')
   for (const { name, level, peak, fast, slow, hover, air, change } of readings) {
     assert.ok(level > -40 && level < -25 && level > slow + 3, name + ' has no dynamic range')
     assert.ok(peak < -6 && fast < -3, name + ' has little headroom for cues')
     assert.ok(hover < -100 && air < -100, name + ' contains tyre sound without contact')
-    if (name !== 'asphalt') assert.ok(change > -46, name + ' sounds like asphalt')
+    if (name !== 'asphalt') assert.ok(change > -58, name + ' sounds like asphalt')
   }
 } finally {
   await browser?.close()

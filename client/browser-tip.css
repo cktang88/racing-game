@@ -1,0 +1,43 @@
+#browser-tip {
+  position: fixed;
+  z-index: 3;
+  right: 4.5vw;
+  bottom: 18vh;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: min(560px, 50vw);
+  padding: 10px 12px 10px 16px;
+  background: #071323f5;
+  box-shadow: inset 4px 0 var(--hot);
+  font-size: 15px;
+}
+#browser-tip p {
+  margin: 0;
+}
+#browser-tip button {
+  flex: none;
+  padding: 8px 14px;
+  border: 1px solid #ffffff60;
+  background: none;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#browser-tip button:is(:hover, :focus-visible) {
+  background: white;
+  color: #071323;
+}
+body:not([data-view='home']) #browser-tip {
+  display: none;
+}
+@media (max-aspect-ratio: 98/100) {
+  #browser-tip {
+    right: 50%;
+    bottom: 49vh;
+    width: max-content;
+    max-width: 86vw;
+    transform: translateX(50%);
+  }
+}
