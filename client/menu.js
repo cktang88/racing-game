@@ -171,6 +171,18 @@ export function inspectEntrant(room, selected) {
     button.setAttribute('aria-pressed', String(button.dataset.entrant === driver.id))
 }
 
+// Text and colour both change, so the rating never relies on colour alone.
+export function pings(room) {
+  for (const label of main.querySelectorAll('.entrants .ping')) {
+    const ms = room.pings?.[label.parentNode.dataset.entrant]
+    label.hidden = ms == null
+    if (ms == null) continue
+    label.textContent = ms + ' ms'
+    label.dataset.rating = ms < 80 ? 'good' : ms < 160 ? 'fair' : 'poor'
+    label.title = 'Ping to the race server'
+  }
+}
+
 export function lobby(room, id, selected = id) {
   const previous = document.activeElement?.dataset.entrant
   const scroll = main.querySelector('.entrants ol')?.scrollTop ?? 0
@@ -194,7 +206,7 @@ export function lobby(room, id, selected = id) {
     (p, i) => `<li style="--paint:${p.color}" class="${id === p.id ? 'self' : ''}">
     <button ${count === 1 ? 'disabled' : ''}>
     <strong>0${i + 1}</strong><span></span>${id === p.id ? '<b>You</b>' : ''}${i === 0 ? '<b>Host</b>' : ''}
-    <small>${models[p.model ?? p.power]}</small></button></li>`
+    <em class="ping" hidden></em><small>${models[p.model ?? p.power]}</small></button></li>`
   )
   // Reconnecting drivers hold the slots right after the drivers present.
   const taken = count + (room.reserved || 0)
@@ -224,6 +236,7 @@ export function lobby(room, id, selected = id) {
     button.dataset.entrant = room.players[i].id
     button.querySelector('span').textContent = room.players[i].name
   })
+  pings(room)
   inspectEntrant(room, selected)
   list.scrollTop = scroll
   if (previous) {

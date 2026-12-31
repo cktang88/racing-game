@@ -542,6 +542,27 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
   flex: none;
   color: #d5e3f4;
 }
+.entrants .ping {
+  flex: none;
+  font: 700 max(11px, 0.8em) / 1 var(--sport);
+  font-variant-numeric: tabular-nums;
+  color: #7df0b4;
+}
+.entrants .ping[data-rating='fair'] {
+  color: #ffd45e;
+}
+.entrants .ping[data-rating='poor'] {
+  color: #ff9a8c;
+}
+.entrants :is(.self, li:has([aria-pressed='true'])) .ping {
+  color: #0a5c38;
+}
+.entrants :is(.self, li:has([aria-pressed='true'])) .ping[data-rating='fair'] {
+  color: #6b4700;
+}
+.entrants :is(.self, li:has([aria-pressed='true'])) .ping[data-rating='poor'] {
+  color: #9c1c0c;
+}
 .entrants .bot small {
   display: flex;
   align-items: center;

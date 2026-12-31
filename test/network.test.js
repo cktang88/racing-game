@@ -1476,6 +1476,39 @@ test('only the private host can set each bot level, and the choices last for rem
   for (const driver of [host, friend]) assert.deepEqual((await driver.next('lobby')).botLevels, levels)
 })
 
+test('everyone in the lobby sees every ping, as measured by the server', limit, async t => {
+  const { rooms, client } = await setup(t, { heartbeatMs: 60 })
+  const host = await client(), friend = await client({ autoPong: false }), older = await client()
+  friend.ws.on('ping', data => setTimeout(() => friend.ws.pong(data), 45))
+  host.send('create', { pings: true })
+  const { code } = await host.next('lobby')
+  friend.send('join', { code, pings: true })
+  await friend.next('lobby')
+  const find = async (from, ready) => {
+    for (;;) {
+      const packet = await from.next()
+      if (packet.type === 'pings' && ready(packet.pings)) return packet.pings
+    }
+  }
+  for (const viewer of [host, friend]) {
+    const pings = await find(viewer, p => p[host.id] && p[friend.id] >= 40)
+    assert.deepEqual(Object.keys(pings).sort(), [host.id, friend.id].sort())
+    assert.ok(pings[host.id] < pings[friend.id])
+  }
+  // A made-up reply cannot improve a reading. Older pages get no new packets.
+  friend.ws.pong(String(performance.now()))
+  await delay(20)
+  assert.ok([...rooms.get(code).members][1].lag >= 40)
+  older.send('join', { code })
+  await older.next('lobby')
+  host.send('fillBots', { enabled: false })
+  await older.next('lobby')
+  await friend.drop(rooms.get(code))
+  const back = await client()
+  back.send('resume', { token: friend.token })
+  assert.ok((await find(back, p => p[friend.id]))[friend.id] < 40)
+})
+
 test('quick rematches keep the group, leave matchmaking and wait for the host to pick a circuit', limit, async t => {
   const { client, rooms } = await setup(t)
   const a = await client(), b = await client(), outsider = await client()

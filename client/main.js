@@ -91,7 +91,7 @@ const driver = savedDriver(read('turbolido'), {
   track: 'lido',
   ...readBuild()
 })
-const entry = () => ({ ...driver, power: powerFor(driver), gridAck: true, receipts: true })
+const entry = () => ({ ...driver, power: powerFor(driver), gridAck: true, receipts: true, pings: true })
 const save = (...keys) => writeEdits(files, driver, keys)
 save(...Object.keys(driver))
 window.addEventListener('storage', e => {
@@ -668,7 +668,14 @@ function receive(data, queuedMs = 0) {
       host = data.id
       if (page === 'results') ui.results(race.cars, id, host, records, solo, film?.samples > 1)
       return
+    case 'pings':
+      if (!room) return
+      room.pings = data.pings
+      if (page === 'lobby') ui.pings(room)
+      return
     case 'lobby':
+      // Keep the last readings on screen until the next set arrives.
+      data.pings = room?.pings
       room = data
       host = room.players[0].id
       waitUntil = performance.now() + (data.wait * 1000) / 60

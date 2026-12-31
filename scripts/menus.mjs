@@ -87,7 +87,8 @@ try {
       podiums: 2,
       wins: 1
     })
-    const room = { track: 'caldera', code: 'ABCD2', players: roster }
+    const pings = Object.fromEntries(roster.map((p, i) => [p.id, [12, 48, 96, 141, 203, 388, 1250, 31][i]]))
+    const room = { track: 'caldera', code: 'ABCD2', players: roster, pings }
     const botRoom = {
       ...room,
       players: roster.slice(0, 2),
@@ -382,6 +383,13 @@ try {
           panel = owner.getBoundingClientRect()
         if (info.left < panel.right - 1 && info.bottom > panel.top + 1)
           issues.push('car preview overlaps controls')
+        const shown = [...owner.querySelectorAll('.ping')].filter(p => p.checkVisibility())
+        if (shown.length !== (name.startsWith('lobby-bots') ? 2 : 8) || shown[1].textContent !== '48 ms')
+          issues.push('missing driver ping')
+        for (const p of shown) {
+          const row = p.parentNode.getBoundingClientRect(), box = p.getBoundingClientRect()
+          if (box.right > row.right || box.left < row.left) issues.push('ping outside its row')
+        }
         if (owner.scrollHeight > owner.clientHeight + 2) issues.push('driver list pushes panel off screen')
       }
       if (name === 'lobby' || name === 'lobby-bots') {

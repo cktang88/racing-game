@@ -92,6 +92,16 @@ function lobby(room) {
     reserved: room.away.size,
     wait: room.wait
   })
+  sharePings(room)
+}
+
+// Round trips measured by the server, from the socket's own ping replies. A
+// busy page cannot inflate them and a client cannot invent them.
+function sharePings(room) {
+  if (room.phase !== 'lobby') return
+  const pings = {}
+  for (const ws of room.members) if (ws.lag != null) pings[ws.id] = Math.max(1, Math.round(ws.lag))
+  for (const ws of room.members) if (ws.pings) send(ws, { type: 'pings', pings })
 }
 
 function gridPacket(room) {
@@ -330,6 +340,11 @@ function controls(room, id, data, now) {
   }
 }
 
+function probe(ws) {
+  ws.probe = String(performance.now())
+  ws.ping(ws.probe)
+}
+
 export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
   const rooms = new Map()
   // Tokens stay on the private connection and never enter a race or lobby packet.
@@ -354,6 +369,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
         room,
         player: ws.player,
         gridAck: ws.gridAck,
+        pings: ws.pings,
         wire: ws.wire,
         expires: performance.now() + RESUME_MS
       }
@@ -407,6 +423,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     ws.id = player.id
     ws.player = player
     ws.gridAck = seat.gridAck
+    ws.pings = seat.pings
     ws.entry = player.entry
     ws.wire = seat.wire
     ws.room = room
@@ -463,6 +480,7 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     if (data.receipts === true) room.receipts.set(ws.id, null)
     ws.player = profile(ws, data)
     ws.gridAck = data.gridAck === true
+    ws.pings = data.pings === true
     ws.room = room
     room.members.add(ws)
     joinLobby(room)
@@ -473,9 +491,17 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
     ws.token = randomUUID()
     transports.set(ws.token, ws)
     ws.unanswered = 0
-    ws.on('pong', () => {
+    ws.on('pong', data => {
       ws.unanswered = 0
+      // Only our own latest probe counts. Its payload is the time it left.
+      if (!ws.probe || data.toString() !== ws.probe) return
+      const lag = performance.now() - Number(ws.probe)
+      ws.probe = null
+      const first = ws.lag == null
+      ws.lag = first ? lag : ws.lag + 0.5 * (lag - ws.lag)
+      if (first && ws.room) sharePings(ws.room)
     })
+    probe(ws)
     ws.on('error', () => ws.terminate())
     ws.on('close', () => {
       transports.delete(ws.token)
@@ -630,9 +656,10 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
       if (ws.unanswered >= 2) ws.terminate()
       else {
         ws.unanswered++
-        ws.ping()
+        probe(ws)
       }
     }
+    for (const room of rooms.values()) sharePings(room)
   }, heartbeatMs)
   server.on('close', () => {
     clearTimeout(timer)
