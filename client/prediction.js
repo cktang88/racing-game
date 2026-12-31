@@ -9,7 +9,11 @@ import { applySnapshot } from '../shared/snapshot.js'
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 const horizon = 0.18
-const oneWay = roundTrip => Math.min(0.1, roundTrip * 0.0005)
+// Snapshots arrive every 50 ms. Past this a countdown packet is overdue.
+const overdue = 0.08
+const oneWay = roundTrip => Math.min(0.15, roundTrip * 0.0005)
+// A slow link needs room for its own downlink on top of a snapshot interval.
+const reach = roundTrip => Math.max(horizon, 0.1 + oneWay(roundTrip))
 
 // Estimate when the server's tick zero would have arrived. Filter jitter
 // using only distinct snapshots. Queuing on the UI thread is local delay,
@@ -31,7 +35,7 @@ export function raceClock() {
       stamp = ticks
     }
     // Limit the work and the distance we can be wrong during a stall.
-    return clamp(now - offset - sent + oneWay(roundTrip), 0, horizon)
+    return clamp(now - offset - sent + oneWay(roundTrip), 0, reach(roundTrip))
   }
 }
 
@@ -112,11 +116,12 @@ export function racePrediction() {
   // Keep just the controls needed to replay that short window. Copy the
   // live buttons since callers may reuse the same object on every paint.
   const samples = []
-  const capacity = 96 // covers 180 ms plus 100 ms uplink even at 300 Hz
+  const capacity = 128 // covers 250 ms plus 150 ms uplink even at 300 Hz
   let count = 0,
     displayed = -Infinity,
     lastFrame,
     lastLead = 0,
+    travel,
     received = 0,
     recoverUntil = -Infinity
   return function update(race, me, frame, control, dt, now, age, roundTrip) {
@@ -132,6 +137,7 @@ export function racePrediction() {
     sample.boost = control.boost
     sample.drift = control.drift
     const target = clock(frame.ticks, now, age, roundTrip)
+    const limit = reach(roundTrip)
     // A worker can release one old packet before its newest one. The
     // forecast must not go backwards just because its time origin moved.
     const gap = lastFrame ? (frame.ticks - lastFrame.ticks) * DT : -1
@@ -164,20 +170,30 @@ export function racePrediction() {
         recoverUntil = -Infinity
       } else lead = Math.min(lead, Math.max(DT, floor + 2 * dt))
     }
-    // A late packet cannot rewind a countdown or lap clock. Wait for a
-    // confirmed green light before allowing the grid to roll or show GO.
+    // Show the moment at which a control pressed now reaches the server.
+    // Otherwise our own car only answers after the uplink delay, and a high
+    // ping sees GO late, then loses the same delay again on the launch.
+    // Ease a new ping estimate in so it cannot shift the whole field at once.
+    const uplink = oneWay(roundTrip)
+    travel = travel == null ? uplink : travel + clamp(uplink - travel, -0.1 * dt, 0.1 * dt)
+    const total = lead + travel
+    // Cars stand still until the green light, even within a forecast.
+    const held = Math.max(0, -frame.ticks * DT)
+    // A late packet cannot rewind a countdown or lap clock. Cross zero on
+    // schedule for every ping, but not while the server has gone quiet.
     // Reuse the filtered timestamp with no half-RTT forecast. Calling
     // clock again for the same tick does not sample the offset twice.
     const displayAge = clock(frame.ticks, now, age, 0)
-    const estimate = frame.ticks + Math.min(0.1, displayAge) / DT
-    const ticks = frame.ticks < 0 ? Math.min(-1, estimate) : estimate
+    const started = frame.ticks >= 0 || displayed >= 0 || age <= overdue
+    const estimate = frame.ticks + (frame.ticks <= 0 ? total : Math.min(0.1, displayAge) + 2 * travel) / DT
+    const ticks = started ? estimate : Math.min(-1, estimate)
     displayed = frame.ticks < lastFrame?.ticks ? ticks : Math.max(displayed, ticks)
-    const moving = frame.ticks > 0 || (frame.ticks === 0 && age > 0)
+    const moving = frame.ticks > 0 || (started && total > held)
     race.time = Math.max(0, displayed) * DT
     const same = frame === lastFrame
     // At the limit hold this forecast instead of drifting indefinitely
     // towards, then backwards past, the same old snapshot.
-    if (same && lead === horizon && lastLead === horizon) return displayed
+    if (same && lead === limit && lastLead === limit) return displayed
     const elapsed = same ? clamp(lead - lastLead, 0, dt) : dt
     lastFrame = frame
     lastLead = lead
@@ -203,7 +219,7 @@ export function racePrediction() {
     if (moving) {
       // Clearable props belong to this forecast only.
       // Gate motion is lateral only. Even at 115 m/s and the
-      // shortest shortcut rate, a car covers less than 44 stations. Filter
+      // shortest shortcut rate, a car covers less than 95 stations. Filter
       // once, keeping a margin for overhangs, slope and contact displacement.
       // Include every lane, since a car might cross a fork in the horizon.
       const candidates = context.obstacles
@@ -211,24 +227,21 @@ export function racePrediction() {
       for (const prop of obstacles) {
         if (prop.cooldown > 0) continue
         for (const car of cars) {
-          if (Math.abs(track.gap(prop.s - car.s)) <= 64) {
+          if (Math.abs(track.gap(prop.s - car.s)) <= 110) {
             candidates.push(prop.period ? { ...prop } : prop)
             break
           }
         }
       }
       context.removed = 0
-      const travel = oneWay(roundTrip)
       let index = count - 1
       const oldest = Math.max(0, count - capacity)
-      while (index > oldest && samples[index % capacity].time > now - lead - travel) index--
-      for (let t = 0; t < lead - 1e-7; t += DT) {
-        const step = Math.min(lead - t, DT)
-        // Give a new press the last step immediately. For older steps
-        // include progressively more uplink delay, up to half the RTT.
+      while (index > oldest && samples[index % capacity].time > now - total) index--
+      for (let t = held; t < total - 1e-7; t += DT) {
+        const step = Math.min(total - t, DT)
+        // Replay the control that the server will hold on this very step.
         // Half a tick of tolerance keeps fractional steps responsive.
-        const ago = Math.max(0, lead - t - step - DT / 2)
-        const when = now - ago - Math.min(ago, travel)
+        const when = now - Math.max(0, total - t - step - DT / 2)
         while (index + 1 < count && samples[(index + 1) % capacity].time <= when + 1e-6) index++
         moveGates(candidates, frame.ticks * DT + t + step)
         const local = samples[index % capacity]
@@ -274,8 +287,8 @@ export function racePrediction() {
       }
       preserveContacts(cars, past, track)
     }
-    race.gateTime = Math.max(0, frame.ticks * DT + (moving ? lead : 0))
-    race.projectiles = predictProjectiles(frame, cars, moving ? lead : 0, track)
+    race.gateTime = Math.max(0, frame.ticks * DT + (moving ? total : 0))
+    race.projectiles = predictProjectiles(frame, cars, moving ? total - held : 0, track)
     return displayed
   }
 }

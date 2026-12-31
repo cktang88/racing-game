@@ -895,6 +895,8 @@ function clearInputs() {
 const networkTimer = setInterval(() => {
   connection?.poll(!document.hidden)
   if (!solo && page === 'race' && connection?.ready) send('input', input())
+  // A hidden tab never draws its grid. Don't keep the others waiting for it.
+  if (!solo && awaitingGrid && !sentReady && document.hidden) sentReady = send('ready', { race: race.id })
 }, 200)
 window.addEventListener('blur', unfocus)
 window.addEventListener('pagehide', () => {

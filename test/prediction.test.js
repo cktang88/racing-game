@@ -41,7 +41,7 @@ test('one clock filters network jitter, corrects local queuing and resets on a n
   close(lead(63, 30, 19.92, 80), 0.18)
   close(lead(180, 30, 0, 80), 0.04)
   close(lead(-180, 50, 0, 60), 0.03)
-  close(lead(-177, 50.05, 0, 1500), 0.1)
+  close(lead(-177, 50.05, 0, 1500), 0.15)
 })
 
 test('a hopping rival travels through intermediate poses without changing the packet or paying a local bonus', () => {
@@ -229,7 +229,7 @@ test('a forecast clears each prop once, without mutating it or leaking a clear a
     const initial = structuredClone(race.obstacles)
     const update = racePrediction()
     const packet = frameFor(race)
-    for (let i = 0; i < 9; i++) stepRace(shadow, { local: { gas: true }, rival: { gas: true } })
+    for (let i = 0; i < 15; i++) stepRace(shadow, { local: { gas: true }, rival: { gas: true } })
     for (let frame = 0; frame < 2; frame++) {
       update(race, me, packet, { gas: true }, DT, 5, 0.05, 200)
       assert.ok(shadow.obstacles[cone.id].cooldown > 0)
@@ -240,18 +240,17 @@ test('a forecast clears each prop once, without mutating it or leaking a clear a
   }
 })
 
-test('a late countdown never flashes GO or starts the race clock before green', () => {
+test('a silent server never flashes GO or starts the race clock before green', () => {
   const race = raceAt(),
     me = race.cars[0],
     update = racePrediction()
-  const first = frameFor(race, -6)
-  const last = frameFor(race, -3)
+  const first = frameFor(race, -12)
+  const last = frameFor(race, -9)
   const present = (frame, now, age) => update(race, me, frame, { gas: true }, DT, now, age, 120)
   let ticks = -180
   for (const [frame, now, age] of [
-    [first, 10, 0],
-    [first, 10.12, 0.12],
-    [last, 10.13, 0],
+    [first, 9.85, 0],
+    [first, 10.12, 0.27],
     [last, 10.24, 0.11],
     [last, 10.66, 0.53]
   ]) {
@@ -266,7 +265,59 @@ test('a late countdown never flashes GO or starts the race clock before green', 
   assert.ok(race.time > 0)
 })
 
-test('the displayed clock absorbs a late update and holds at most six ticks ahead', () => {
+// Server ticks, snapshots every third tick and both directions of the link.
+function online(rtt, control, { start = 0, seconds = 1.2, v = 50 } = {}) {
+  const server = raceAt('spire')
+  server.cars.length = 1
+  Object.assign(server.cars[0], { s: 30, x: 0, v })
+  const race = structuredClone(server), me = race.cars[0], update = racePrediction()
+  const up = [], down = [], states = [], shown = []
+  let held = {}, packet
+  for (let i = 0; i <= seconds / DT; i++) {
+    const now = 10 + i * DT, ticks = start + i
+    while (up[0]?.at <= now) held = up.shift().input
+    if (ticks > 0) stepRace(server, { local: held })
+    states.push({ ...server.cars[0] })
+    if (ticks % 3 === 0) down.push({ at: now + rtt / 2000, frame: frameFor(server, ticks) })
+    while (down[0]?.at <= now) packet = down.shift()
+    if (!packet) continue
+    const input = control(i * DT)
+    up.push({ at: now + rtt / 2000 + DT / 2, input })
+    const clock = update(race, me, packet.frame, input, DT, now, now - packet.at, rtt)
+    shown.push({ i, clock, ...me })
+  }
+  return { shown, states }
+}
+
+test('our own car answers at once and matches the server when that input lands at any ping', () => {
+  const press = t => ({ gas: true, steer: t >= 0.6 ? 0.6 : 0 })
+  const local = online(0, press).shown
+  for (const rtt of [40, 100, 200, 300]) {
+    const { shown, states } = online(rtt, press)
+    const delay = rtt / 2000 / DT
+    for (const pose of shown) {
+      const landed = states[Math.round(pose.i + delay)]
+      if (!landed || pose.i < 30) continue
+      assert.ok(Math.abs(pose.s - landed.s) < 1.8, rtt + ' ms along the road')
+      assert.ok(Math.abs(pose.x - landed.x) < 0.12, rtt + ' ms across the road')
+    }
+    for (const t of [0.7, 0.8]) {
+      const at = list => list.find(p => p.i >= Math.round(t / DT)).steer
+      assert.ok(at(shown) > at(local) * 0.93, rtt + ' ms steering lag')
+    }
+  }
+})
+
+test('a launch on the displayed GO reaches the server at green for every ping', () => {
+  for (const rtt of [20, 60, 120, 200, 300]) {
+    const { shown } = online(rtt, () => ({ gas: true }), { start: -60, v: 0 })
+    const go = shown.find(p => p.clock >= 0)
+    assert.ok(Math.abs(go.i * DT + rtt / 2000 - 1) < 0.03, rtt + ' ms')
+    assert.ok(shown.every(p => p.clock >= 0 || p.s === 30))
+  }
+})
+
+test('the displayed clock absorbs a late update and holds at most six ticks past the ping', () => {
   const race = raceAt(),
     me = race.cars[0],
     update = racePrediction()
@@ -283,7 +334,7 @@ test('the displayed clock absorbs a late update and holds at most six ticks ahea
   ]) {
     const packet = frameFor(race, tick)
     const shown = update(race, me, packet, {}, DT, now, age, 140)
-    assert.ok(shown >= tick && shown <= tick + 6)
+    assert.ok(shown >= tick && shown <= tick + 6 + 0.14 / DT)
     assert.ok(race.time >= lastTime)
     close(race.time, shown * DT)
     lastTime = race.time
@@ -302,7 +353,7 @@ test('recent steering, boost and brake affect this frame without rewriting past 
   // by the predictor would turn the whole forecast into a boost or brake.
   const buttons = { gas: true, steer: 0, boost: false, brake: false }
   const truth = { ...me }
-  for (let i = 0; i < 6; i++) predictCar(truth, buttons)
+  for (let i = 0; i < 12; i++) predictCar(truth, buttons)
   update(race, me, packet, buttons, DT, 4, 0, 200)
   close(me.v, truth.v)
   Object.assign(buttons, { steer: 1, boost: true })
@@ -334,7 +385,7 @@ test('a wrapped control buffer and a new grid both discard stale steering', () =
   const keys = { gas: true, steer: 1 }
   update(race, me, neutral, keys, DT, 6.1, 0, 200)
   const truth = { ...raceAt().cars[0] }
-  for (let i = 0; i < 6; i++) predictCar(truth, keys)
+  for (let i = 0; i < 12; i++) predictCar(truth, keys)
   close(me.steer, truth.steer)
   update(race, me, neutral, { gas: true, steer: -1 }, DT, 11, 0, 200)
   assert.ok(me.steer < -0.75)
@@ -393,7 +444,7 @@ test('a sender pause and a queued early frame do not rewind the race or cause a 
       assert.ok(me.s - s < 3.7, 'camera jumped several frames at once')
       if (tick > 21) assert.ok(me.s - s > 0.5, 'second freeze')
     }
-    const expected = truth.cars[0].s + truth.cars[0].v * 0.06
+    const expected = truth.cars[0].s + truth.cars[0].v * 0.12
     assert.ok(Math.abs(me.s - expected) < 0.5)
   }
 })

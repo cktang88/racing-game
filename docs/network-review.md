@@ -67,7 +67,29 @@ Run `node scripts/network.mjs --isolated --rooms 6 --probes` to drive six full g
 
 The optional probes time a checksum of the same 128 KiB buffer every 17 ms on each thread. They report median duration after green, the longest operation overlapping the worst sender interval and the duration of server garbage collection inside it. The probes add work and can miss a pause while their timer waits. Slow checks on both loops indicate a wider slowdown. They cannot identify the cause or isolate simulation cost. Omit `--probes` for a clean pacing sample.
 
+## Same start and same response at any ping
+
+The server treats the host like every other driver. The start still favoured whoever had the lowest ping, often the host. The browser waited for the first green packet before showing GO, so a driver at 200 ms saw it about 107 ms late and then lost another 100 ms sending the launch. Our own car was also drawn at the server's present time, before the latest controls had arrived there.
+
+The forecast now runs ahead by the measured uplink delay and replays every control since the snapshot. The picture shows the moment at which a control pressed now reaches the server. The server keeps full authority and its next snapshot corrects the pose. GO uses the same timeline, so launching on it reaches the server at green for every ping. A countdown packet more than 80 ms overdue holds the lights at red.
+
+| Round trip | GO relative to server green | Steering response shown 200 ms after a press |
+| --- | ---: | ---: |
+| 60 ms | +40 → −26 ms | 75% → 102% |
+| 100 ms | +57 → −43 ms | 62% → 105% |
+| 200 ms | +107 → −93 ms | 41% → 115% |
+| 300 ms | +157 → −143 ms | 41% → 120% |
+
+100% is the movement of a car with no network delay. These come from a deterministic model of one car on Spire with steady delays, not from field measurements. Other drivers are forecast further ahead at a high ping, so an unexpected brake or swerve by a rival needs a slightly larger correction. One-way delay is capped at 150 ms.
+
+Loading also left slow computers behind. The room now waits up to 30 seconds for each driver to draw the grid, up from 15. A hidden tab reports ready at once so it cannot hold up the others.
+
+This is the approach used by [Rocket League](https://www.gdcvault.com/play/1024972/) and other physics games, where every car is predicted ahead of the server. WebSocket runs over TCP, so a lost packet still delays the ones behind it. [WebTransport](https://developer.mozilla.org/docs/Web/API/WebTransport_API) datagrams would avoid that, but need a server with HTTP/3 and a WebSocket fallback.
+
 ## Motion between server updates
+
+The older measurements in this and the following sections predate the change above.
+
 
 The [client forecast](../client/prediction.js) advances the eight cars together from each 20 Hz frame using the 60 Hz traction, ramp, rail, traffic and obstacle solvers. Only the local driver has known live controls. Other cars continue with their last steering, brake, slide and boost state. A filtered tick offset compensates for network jitter and includes the worker queue delay. The prediction stops after 180 ms without a fresh frame. No forecast changes server rankings, consumes a pickup, resolves weapon damage or adds to a record.
 
