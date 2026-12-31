@@ -1,0 +1,19 @@
+#stats {
+  position: fixed;
+  z-index: 6;
+  top: max(0px, env(safe-area-inset-top) - 13px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 100vw;
+  box-sizing: border-box;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  color: #e4f4ff;
+  background: #04101fb8;
+  border-radius: 0 0 4px 4px;
+  font: 500 10px/13px ui-monospace, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}

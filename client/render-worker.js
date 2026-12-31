@@ -21,12 +21,13 @@ const display = {
 
 async function start({ canvas, choice, size }) {
   display.size = size
-  const gpu = await graphics(canvas, choice)
+  let reason
+  const gpu = await graphics(canvas, choice, why => (reason = why))
   world = createWorld(canvas, gpu, true, () => ages, display)
   const lost = () => postMessage({ op: 'lost' })
   canvas.addEventListener('webglcontextlost', lost)
   if (gpu) gpu.renderer.onDeviceLost = lost
-  postMessage({ op: 'ready', renderer: gpu ? 'webgpu' : 'webgl', software: world.software })
+  postMessage({ op: 'ready', renderer: gpu ? 'webgpu' : 'webgl', software: world.software, name: world.gpuName, reason })
 }
 
 function render(packet) {
@@ -57,6 +58,7 @@ function render(packet) {
       gridReady: drawn === gridReady,
       labels,
       stale: world.stale,
+      resolution: world.resolution,
       settled: mode !== 'race' && world.settled,
       status: drawn === false ? world.loadingStatus(mode) : null
     })

@@ -93,15 +93,23 @@ Chromium 156.0.8078.79 used ANGLE SwiftShader on Linux with two assigned CPU cor
 
 ## Adaptive graphics on a four-core profile
 
-To reproduce the starting resolution of a 1080p laptop, use `LAPTOP=1 PROFILE=four-core FRAMES=8 WARM=4 node scripts/performance.mjs lido`. Check for `"viewport":[1920,1080]` and `"size":[960,540]` in the output. `LAPTOP` changes only the desktop viewport. `PROFILE` supplies the device hints. The phone preset takes precedence over the desktop viewport.
+To reproduce the starting resolution of a 1080p laptop, use `LAPTOP=1 PROFILE=four-core FRAMES=8 WARM=4 node scripts/performance.mjs lido`. Check for `"viewport":[1920,1080]` in the output. `LAPTOP` changes only the desktop viewport. `PROFILE` supplies the device hints. The phone preset takes precedence over the desktop viewport.
 
-On the road, **Settings → Graphics → Adaptive** starts the 3D buffer at 75% of each dimension when the browser reports at most four logical cores or at most 4 GB of memory. For a desktop-sized screen, the base image is capped at 1280 × 720 pixels in area before scaling. On a typical 1080p laptop that gives a 960 × 540 first frame. That is 44% fewer pixels than the capped base. The browser scales the image to the window. The instruments, nameplates, menus and touch targets keep their normal resolution.
+**No setting draws fewer pixels than 1280 × 720**, unless the window itself has fewer. This covers Adaptive, Performance, phones and software WebGL. On devices that report at most four logical cores or at most 4 GB of memory, Adaptive races at that size with the cheaper lighting. Elsewhere it moves between the full size (up to 2.45 million pixels) and 720p. The instruments, nameplates, menus and touch targets keep their normal resolution.
 
-Frame pacing adjusts resolution while driving. A run of four frames slower than 16 fps or eight below 22 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. The lighting and distant car budgets stay stable on a modest device to avoid switching shadows on mid-corner. If a device still cannot hold 34 fps at the usual floor, whatever its core count, Adaptive and Performance switch to a rescue tier. It draws as little as 480 × 270 on a 16:9 desktop and keeps the shortest scenery ranges. It ends once the device holds 54 fps at the tier's largest size. A size that turns out too slow is retried after twice the wait each time.
+A smaller race picture is enlarged with AMD FidelityFX Super Resolution 1 before it reaches the canvas. WebGL uses one edge-adaptive pass in `client/film.js`. WebGPU uses Three's `FSR1Node`, which adds a light sharpening pass. Phones and software WebGL skip it.
 
-On the software renderer described above, five places per circuit took a median 245 ms at 960 × 540 and 100 ms at 480 × 270 on Costa Lido, and 256 against 112 ms on Bellfort Vale. Capping the draw distance at 350 m saved at most about 20% in one place and usually nothing, since the far landscape is already a baked panorama, so the horizon stays. A device that reports few cores or little memory also starts Adaptive with Performance's cheaper dry surface lighting.
+Frame pacing adjusts resolution while driving. A run of four frames slower than 16 fps or eight below 22 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. If a device still cannot hold 34 fps at the floor, a rescue tier keeps 720p, uses the shortest scenery ranges and leaves the enlargement to the browser. A size that turns out too slow is retried after twice the wait each time.
 
-**Performance** starts lower. **Maximum** keeps its full effects and disables adaptive scaling. The stationary garage has its own budget. Software WebGL has a separate, smaller racing buffer.
+On SwiftShader with the hardware path forced, one Costa Lido view at 1920 × 1080 took a median 481 ms at 720p, 551 ms with the WebGL upscaler and 1,358 ms at full size with full lighting. This only shows relative shader cost. Use the benchmark page for real hardware.
+
+**Performance** always races at 720p. **Maximum** keeps its full effects and disables adaptive scaling. The stationary garage has its own budget.
+
+## Benchmark page
+
+Open `/benchmark` on any deployed or local server. It measures WebGPU and WebGL in turn on the same fixed views, waits for the GPU after every four frames and so is not limited by the display's refresh rate. Each graphics tier runs twice, in opposite order, to balance out heat. A 20-second drive with normal frame pacing follows. The optional heat test drives for five more minutes. **Copy results** gives JSON with the build, browser, GPU and every figure.
+
+**Settings → Show stats** adds a line at the top edge with FPS, the slowest frame in the last half second, WebGPU or WebGL, the GPU, drawn → shown resolution and online ping. When a device gets WebGL, Settings also gives the reason.
 
 ### First pickup row
 
@@ -171,7 +179,7 @@ The [earlier set of 24 runs](racing/bridge-frame-times.csv) covers the same view
 
 ## Software WebGL in Performance mode
 
-When the browser falls back to software rendering, **Performance** now allows up to 115,200 pixels for the race. **Adaptive** keeps its 165,000 pixel ceiling. At 1024 × 614 the car and scenery go from 524 × 314 to 438 × 262. The road texture and distant cars get softer. The HUD and controls keep their native resolution and the garage keeps its separate budget.
+At the time of this measurement, software rendering allowed **Performance** 115,200 pixels and **Adaptive** 165,000. Both now use 720p. At 1024 × 614 the car and scenery go from 524 × 314 to 438 × 262. The road texture and distant cars get softer. The HUD and controls keep their native resolution and the garage keeps its separate budget.
 
 These [24 software runs](racing/software-frame-times.csv) used the actual SwiftShader detection path on Chromium 156.0.8078.79. Each row compares the average of two run summaries per build. We swapped the order on the second pair. The car count and camera path stayed the same. Median draw calls and triangle counts varied by less than 1% within each set of four runs. Across the six views the renderer used 14–24% less CPU time per frame. Completion time fell in five views. **The Caldera arch got slower in this sample.** The two control medians there were 344 and 483 ms, so a single run would tell a very different story depending on which we picked.
 
@@ -458,7 +466,7 @@ node --test test/car-sun.test.js test/flight-shadow.test.js test/road-light.test
 
 The chase camera can reuse shorter index lists when the geometric deviation on the followed car is below a pixel. This preserves the full paint, glass, wheel movement and decals. Compact rivals also use fewer ribbons around the exhaust jets. Opaque body panels write depth ahead of the road to reduce overdraw.
 
-Auto and Performance use single-sample HDR during WebGL races. Below 70% scale the renderer combines edge filtering and directional blur in a three-sample pass. This keeps the centre sharp while softening the shoulders. It can leave more visible stair steps on small moving details. The full film pass remains available on Maximum. Four consecutive hardware frames above 62.5 ms activate the lower settings early. On phones the racing scene has a 660,000 pixel ceiling. HUD elements keep their independent resolution.
+Auto and Performance use single-sample HDR during WebGL races. Below 70% scale the renderer combines edge filtering and directional blur in a three-sample pass. This keeps the centre sharp while softening the shoulders. It can leave more visible stair steps on small moving details. The full film pass remains available on Maximum. Four consecutive hardware frames above 62.5 ms activate the lower settings early. On phones the racing scene is fixed at the pixel count of 720p. HUD elements keep their independent resolution.
 
 Software WebGL starts at the existing 165,000 pixel floor, uses the short filter immediately and retains mipmapping with single-width texture filtering. Measurements below include the [road, flags and siege visibility changes](bellfort-detail.md#siege-rendering-cost). Each run used Chromium 156, SwiftShader, eight cars and the same camera path as the baseline at `624640c`. The timing includes synchronous readback. Changing the internal drawing size accounts for part of the improvement.
 

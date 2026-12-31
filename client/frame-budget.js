@@ -1,6 +1,7 @@
-export const MIN_SCENE_PIXELS = 165000
-// The rescue tier can halve a 960 × 540 image in each direction.
-const LEAN_PIXELS = 129600
+// No tier draws fewer pixels than 1280 × 720 unless the window itself has
+// fewer. Smaller pictures are unreadable at speed, even upscaled.
+export const MIN_SCENE_PIXELS = 1280 * 720
+const FULL_PIXELS = 2450000
 const LEAN_DETAIL = 0.45
 
 // Hints can be withheld for privacy. Unreported values leave Adaptive on
@@ -27,6 +28,7 @@ export function frameBudget(software, handheld = false, limited = false) {
     stuck = 0,
     patience = 1,
     raised = Infinity,
+    pinned = null,
     scale = 1,
     quality = 'auto'
   function reset(mode = quality) {
@@ -37,12 +39,17 @@ export function frameBudget(software, handheld = false, limited = false) {
     raised = Infinity
     // Start Performance at half size and earn pixels back on a fast
     // countdown. Leave the parked car and the Adaptive preview untouched.
-    if (quality === 'speed') scale = software ? 0.69 : 0.5
+    if (pinned && quality !== 'ultra') {
+      lean = lightPass = !!pinned.lean
+      scale = pinned.scale
+      if (scale <= 0.69) lightPass = true
+    } else if (quality === 'speed') scale = software ? 0.69 : 0.5
     else scale = modest && quality === 'auto' ? 0.75 : 1
     return scale
   }
   function frame(dt, submitted, countdown = false) {
     if (quality === 'ultra') return 1
+    if (pinned) return scale
     waiting += Math.max(0, Math.min(0.1, dt))
     if (!submitted) return scale
     severe = waiting > 1 / 16 ? severe + 1 : 0
@@ -62,20 +69,17 @@ export function frameBudget(software, handheld = false, limited = false) {
     let floor = modest || quality === 'speed' ? 0.5 : 0.6
     if (software) floor = quality === 'speed' ? 0.55 : 0.75
     // Core counts say little about integrated graphics. When the usual
-    // floor still cannot hold 34 fps, let the picture and the distant
-    // scenery drop further. Leave only after earning those pixels back.
+    // floor still cannot hold 34 fps, shorten the scenery ranges and hand
+    // the enlargement to the browser instead of the edge-aware upscaler.
     if (!software && !lean) {
       stuck = scale <= floor && (overloaded || average > 1 / 34) ? stuck + 1 : 0
       if (stuck >= 2) {
-        const before = pixels(true)
+        if (raised <= 3) patience = Math.min(16, patience * 2)
         lean = lightPass = true
         stuck = 0
-        // Continue from the same size on the smaller base.
-        scale = Math.min(1, Math.ceil(16 * scale * Math.sqrt(before / pixels(true))) / 16)
       }
     }
-    if (lean) floor = mobile ? 0.4375 : 0.375
-    const ceiling = quality === 'speed' && !lean ? 0.69 : 1
+    const ceiling = quality === 'speed' ? 0.69 : 1
     // Pixels that were just restored did not fit. Wait twice as long before
     // trying again. Every trip reallocates the buffers and shows as a hitch.
     raised++
@@ -87,15 +91,10 @@ export function frameBudget(software, handheld = false, limited = false) {
     if (scale < previous && raised <= 2) patience = Math.min(16, patience * 2)
     good = average < 1 / 54 ? good + 1 : 0
     if (good >= (mobile && !countdown ? 4 : 2) * patience) {
-      if (scale < ceiling) raised = 0
-      scale = Math.min(ceiling, scale + 0.0625)
+      if (lean || scale < ceiling) raised = 0
+      if (lean) lean = false
+      else scale = Math.min(ceiling, scale + 0.0625)
       good = 0
-      if (lean && scale >= (mobile || modest ? 0.6875 : 1)) {
-        const before = pixels(true)
-        lean = false
-        scale = Math.max(0.5, Math.floor(16 * scale * Math.sqrt(before / pixels(true))) / 16)
-        if (quality === 'speed') scale = Math.min(0.69, scale)
-      }
     }
     // Recover pixels before bringing back shadow maps and indirect light.
     // Flipping the heavy passes on every trip across 0.7 also reallocates
@@ -108,29 +107,35 @@ export function frameBudget(software, handheld = false, limited = false) {
   function pixels(driving) {
     if (software) {
       if (quality === 'ultra') return driving ? 1000000 : 1500000
-      if (!driving) return 420000
-      // Performance on a CPU renderer can trade a little more sharpness
-      // for shorter draws. Leave Adaptive and the parked car as they are.
-      return quality === 'speed' ? 115200 : MIN_SCENE_PIXELS
+      return MIN_SCENE_PIXELS
     }
     // Leave maximum quality and the parked car editor at full detail.
     // A dense laptop panel shouldn't quietly double the racing workload.
-    if (driving && !mobile && quality !== 'ultra') {
-      if (modest || lean) return 1280 * 720
-      if (quality === 'speed') return 1600 * 900
-    }
-    if (mobile && driving && quality !== 'ultra') return 660000
-    return quality === 'ultra' ? 4300000 : 2450000
+    if (quality === 'ultra') return 4300000
+    if (driving && (mobile || modest || quality === 'speed')) return MIN_SCENE_PIXELS
+    return FULL_PIXELS
   }
-  // Only the 3D surface is scaled. Browser composition fits it to the
-  // viewport while all instruments and nameplates keep their CSS size.
+  // Only the 3D surface is scaled. All instruments and nameplates keep
+  // their CSS size.
   function ratio({ width, height, ratio }, driving) {
     const area = Math.max(1, width * height)
-    const cap = driving && (modest || lean) && quality !== 'ultra' ? 1 : quality === 'ultra' ? 2 : 1.65
-    const ideal = Math.min(ratio, cap, Math.sqrt(pixels(driving) / area))
-    if (software || (!driving && quality !== 'speed')) return ideal
-    const floor = Math.min(1, Math.sqrt((driving && lean ? LEAN_PIXELS : MIN_SCENE_PIXELS) / area) / ideal)
+    const ideal = Math.min(ratio, quality === 'ultra' ? 2 : 1.65, Math.sqrt(pixels(driving) / area))
+    if (software || quality === 'ultra' || (!driving && quality !== 'speed')) return ideal
+    const floor = Math.min(1, Math.sqrt(MIN_SCENE_PIXELS / area) / ideal)
     return ideal * Math.max(driving ? scale : 0.69, floor)
+  }
+  // The canvas keeps the full racing size while the scene shrinks inside it.
+  // The upscaler fills the difference. Phones pack their pixels too tightly
+  // to show it, and the rescue tier cannot afford the extra pass.
+  function output(screen, driving) {
+    const inner = ratio(screen, driving)
+    if (!driving || software || mobile || lean || quality === 'ultra' || pinned?.upscale === false) return inner
+    return Math.max(inner, Math.min(screen.ratio, 1.65, Math.sqrt(FULL_PIXELS / Math.max(1, screen.width * screen.height))))
+  }
+  // Hold one tier for a benchmark. Null returns to frame pacing.
+  function pin(tier) {
+    pinned = tier
+    return reset()
   }
   // The light pass and scene detail follow a separate budget. Keep the
   // inexpensive path stable as the racing buffer recovers, avoiding shader
@@ -149,7 +154,20 @@ export function frameBudget(software, handheld = false, limited = false) {
   function shadowSize(driving) {
     return driving && quality !== 'ultra' && (mobile || scale < 0.9) ? 1024 : 2048
   }
-  return { reset, frame, pixels, shadowSize, ratio, detail, shadows }
+  return {
+    reset,
+    frame,
+    pin,
+    pixels,
+    shadowSize,
+    ratio,
+    output,
+    detail,
+    shadows,
+    get lean() {
+      return lean
+    }
+  }
 }
 
 // Supersample only the HDR geometry pass during an Ultra race. Prefer a

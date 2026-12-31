@@ -7,6 +7,7 @@ const options = {
   camera: { chase: 'Chase', close: 'Low', wide: 'Wide' },
   reducedMotion: { false: 'Full', true: 'Reduced' },
   vibration: { true: 'On', false: 'Off' },
+  stats: { false: 'Off', true: 'On' },
   pairDrift: { false: 'Boost only', true: 'Hold both', tap: 'Tap both' }
 }
 const labels = {
@@ -14,6 +15,7 @@ const labels = {
   camera: 'View',
   reducedMotion: 'Motion',
   vibration: 'Rumble',
+  stats: 'Show stats',
   pairDrift: 'Boost input'
 }
 const level = (n, initial) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : initial)
@@ -29,6 +31,7 @@ export function preferences(raw, calm = false) {
     camera: 'chase',
     reducedMotion: calm,
     vibration: true,
+    stats: false,
     pairDrift: false
   })) {
     const value = data?.[key]
@@ -105,12 +108,13 @@ export function boostCaption(settings) {
   return settings.pairDrift ? 'Boost + Drift' : 'Boost'
 }
 
-export function graphicsLabel(device, adapter) {
+export function graphicsLabel(device, adapter, name) {
   if (!device) return 'Starting graphics…'
-  return (device === 'webgpu' ? 'WebGPU' : 'WebGL 2') + (adapter === 'cpu' ? ' · Software' : '')
+  return (device === 'webgpu' ? 'WebGPU' : 'WebGL 2') + (adapter === 'cpu' ? ' · Software' : name ? ' · ' + name : '')
 }
 
-export function preferencesPanel(values, muted, device, adapter, recent) {
+export function preferencesPanel(values, muted, device, adapter, recent, name, reason) {
+  const escape = text => text.replace(/[&<>"]/g, c => '&#' + c.charCodeAt() + ';')
   const rate = recent
     ? `<p class="race-rate">Last drive · ${options.quality[recent.quality]} · <b>${recent.fps < 1 ? '&lt;1' : Math.round(recent.fps)} FPS</b></p>`
     : ''
@@ -129,8 +133,9 @@ export function preferencesPanel(values, muted, device, adapter, recent) {
   return `<h2>Settings <small class="build-id">Build ${buildId}</small></h2><section class="race-settings">
     <h3>Sound <button data-act="sound" class="toggle-mix" aria-pressed="${muted}">${muted ? 'Muted · Unmute' : 'Mute all'}</button></h3>
     ${slider('music', 'Music')}${slider('effects', 'Effects')}
-    <h3>Presentation <small id="graphics-label">${graphicsLabel(device, adapter)}</small></h3>
-    ${selector('quality')}${rate}${selector('camera')}${selector('reducedMotion')}
+    <h3>Presentation <small id="graphics-label">${escape(graphicsLabel(device, adapter, name))}</small></h3>
+    ${selector('quality')}${rate}${selector('camera')}${selector('reducedMotion')}${selector('stats')}
+    ${device === 'webgl' && reason ? `<p>Using WebGL. ${escape(reason)}.</p>` : ''}
     <p>Reduced motion steadies the camera and disables speed blur. Maximum graphics can slow older devices.</p>
     <h3>Controls <button class="toggle-mix" data-act="keyboard">Edit race keys</button></h3>
     ${selector('pairDrift')}

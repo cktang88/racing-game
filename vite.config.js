@@ -46,7 +46,7 @@ export default defineConfig({
     minify: 'terser',
     terserOptions: { compress: { inline: false } },
     rolldownOptions: {
-      input: { main: 'index.html', 'race-engine': 'shared/sim.js' },
+      input: { main: 'index.html', benchmark: 'benchmark.html', 'race-engine': 'shared/sim.js' },
       preserveEntrySignatures: 'strict'
     }
   }

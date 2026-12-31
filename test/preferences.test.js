@@ -16,6 +16,8 @@ test('Presentation names the active renderer only once graphics are ready', () =
   assert.doesNotMatch(panel(), /WebGL|WebGPU/)
   assert.match(panel('webgpu', 'gpu'), />WebGPU</)
   assert.match(panel('webgl', 'cpu'), />WebGL 2 · Software</)
+  assert.match(panel('webgpu', 'gpu', null, 'apple <m2>'), />WebGPU · apple &#60;m2&#62;</)
+  assert.match(panel('webgl', 'gpu', null, 'Apple M2', 'This browser has no WebGPU'), /Using WebGL\. This browser has no WebGPU\./)
 })
 
 test('corrupt device settings fall back to OS motion and safe volume and display limits', () => {
@@ -54,7 +56,7 @@ test('the software budget includes skipped animation callbacks without dropping 
   assert.equal(governor.frame(1 / 60, true), 0.875)
   for (let i = 0; i < 100; i++) governor.frame(0.08, true)
   assert.equal(governor.frame(0.05, true), 0.75)
-  assert.ok(governor.pixels(true) < governor.pixels(false))
+  assert.equal(governor.pixels(true), 1280 * 720)
 })
 
 test('adaptive quality needs sustained recovery and respects user caps', () => {

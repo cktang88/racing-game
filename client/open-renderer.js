@@ -1,6 +1,7 @@
 import { embedded } from './assets.js'
 import { renderBridge } from './render-bridge.js'
 import { viewport } from './race-display.js'
+import { gpuName } from './stats.js'
 
 // A worker can load without ever replying, even if no error is reported.
 // Give the initial download and adapter request time to finish. Once ready,
@@ -25,6 +26,13 @@ export function startRenderWorker(worker, screen, choice, size) {
   })
 }
 
+function describe(renderer, name, reason) {
+  const info = document.body.dataset
+  info.renderer = renderer
+  info.gpuName = gpuName(name)
+  if (reason) info.graphicsReason = reason
+}
+
 async function offThread(canvas, choice, encounters, fail) {
   let worker
   try {
@@ -33,7 +41,7 @@ async function offThread(canvas, choice, encounters, fail) {
     const info = await startRenderWorker(worker, screen, choice, viewport())
     const world = renderBridge(worker, info.software, encounters, fail)
     worker.postMessage({ op: 'resize', size: viewport() })
-    document.body.dataset.renderer = info.renderer
+    describe(info.renderer, info.name, info.reason)
     document.body.dataset.drawing = 'worker'
     return world
   } catch (error) {
@@ -59,11 +67,13 @@ export async function openRenderer(encounters, fail) {
     if (world) return world
   }
   const [{ createWorld }, { graphics }] = await Promise.all([import('./world.js'), import('./graphics.js')])
-  const gpu = await graphics(document.getElementById('scene'))
+  let reason
+  const gpu = await graphics(document.getElementById('scene'), params.get('gpu'), why => (reason = why))
   const current = document.getElementById('scene')
-  document.body.dataset.renderer = gpu ? 'webgpu' : 'webgl'
   document.body.dataset.drawing = 'local'
   current.addEventListener('webglcontextlost', () => fail('device'))
   if (gpu) gpu.renderer.onDeviceLost = () => fail('device')
-  return createWorld(current, gpu, true, encounters)
+  const world = createWorld(current, gpu, true, encounters)
+  describe(gpu ? 'webgpu' : 'webgl', world.gpuName, reason)
+  return world
 }

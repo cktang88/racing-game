@@ -9,6 +9,7 @@ import '@fontsource/barlow-condensed/latin-900-italic.css'
 import '@fontsource/barlow-condensed/latin-900.css'
 import './style.css'
 import { openRenderer } from './open-renderer.js'
+import { frameStats, statsLine } from './stats.js'
 import { startingRenderer } from './starting-renderer.js'
 import { loadMeter } from './load-meter.js'
 import { raceRate } from './race-rate.js'
@@ -37,6 +38,7 @@ import './finish-shot.css'
 import { touchButtons } from './touch.js'
 import { createThreat } from './threat.js'
 import './threat.css'
+import './stats.css'
 import { racePrediction } from './prediction.js'
 import { garageControls } from './garage.js'
 import { gridPreview } from './grid-preview.js'
@@ -203,6 +205,7 @@ document.addEventListener('visibilitychange', music)
 const loading = $('loading')
 const meter = loadMeter($('load-meter'))
 const rate = raceRate()
+const stats = frameStats()
 document.addEventListener('visibilitychange', rate.reset)
 const menu = $('menu')
 menu.inert = $('tools').inert = true
@@ -214,9 +217,16 @@ const world = startingRenderer(
   renderer => {
     const info = document.body.dataset
     info.adapter = renderer.software ? 'cpu' : 'gpu'
+    // Count pictures from the race, menus and replays in one place.
+    const render = world.render
+    world.render = (...args) => {
+      const drawn = render(...args)
+      if (drawn === true) stats.draw()
+      return drawn
+    }
     // Settings may already be open. Leave its controls and focus intact.
     const label = $('graphics-label')
-    if (label) label.textContent = graphicsLabel(info.renderer, info.adapter)
+    if (label) label.textContent = graphicsLabel(info.renderer, info.adapter, info.gpuName)
   },
   error => {
     console.error('Unable to start the renderer', error)
@@ -239,6 +249,7 @@ function applySettings(key) {
   hud.boostLabel(boostCaption(settings), settings.tapBoost)
   map = keyboardMap(settings.keyboard)
   refreshLabels()
+  $('stats').hidden = !settings.stats
   world.configure(settings)
   music()
 }
@@ -1477,6 +1488,12 @@ function frame(now) {
 }
 function nextFrame(now) {
   if (loading.hidden) pad.poll(now)
+  const sample = stats.tick(now)
+  if (sample && settings.stats) {
+    const { renderer, gpuName: name } = document.body.dataset
+    const ping = room && connection?.ready ? connection.roundTrip : undefined
+    $('stats').textContent = statsLine(sample, { renderer, name, resolution: world.resolution, ping })
+  }
   const dt = Math.min((now - prev) / 1000, 0.1)
   prev = now
   if (page === 'race') advance(now, dt)

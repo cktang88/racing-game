@@ -56,6 +56,7 @@ export function staticFiles(root) {
   const index = files.get('/index.html')
   if (!index) throw new Error('Missing dist/index.html. Run npm run build before npm start.')
   files.set('/', index)
+  if (files.has('/benchmark.html')) files.set('/benchmark', files.get('/benchmark.html'))
   return function serve(req, res, path) {
     let url
     try {

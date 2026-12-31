@@ -29,7 +29,8 @@ export function renderBridge(
     interval = 0,
     key = 0,
     prepared = false,
-    stopped = false
+    stopped = false,
+    resolution
   const photos = new Map()
   function wake() {
     rest = 0
@@ -89,6 +90,7 @@ export function renderBridge(
     if (data.op === 'loading' && data.sequence === sequence) status = data.status
     if (data.op !== 'frame') return
     busy = false
+    resolution = data.resolution
     if (data.sequence !== sequence) return
     // A command can overtake a reply in the opposite direction. Don't
     // let the old camera tell the page to sleep after the next drag.
@@ -148,6 +150,9 @@ export function renderBridge(
     },
     get stale() {
       return stale || changed
+    },
+    get resolution() {
+      return resolution
     },
     get renderTick() {
       return renderTick

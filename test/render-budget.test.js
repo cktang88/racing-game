@@ -120,13 +120,14 @@ test('a weak GPU with many CPU cores reaches the rescue tier, and one that recov
       assert.ok(area(budget) <= last + 1, 'the picture grew while slow')
       last = area(budget)
     }
-    assert.ok(Math.abs(last - 480 * 270) < 1)
-    assert.ok(budget.detail(true) < 0.5 && !budget.shadows(true))
-    // The garage and parked car keep their own size.
-    assert.ok(budget.ratio(screen, false) > 0.5)
+    assert.ok(Math.abs(last - 1280 * 720) < 1)
+    assert.ok(budget.lean && budget.detail(true) < 0.5 && !budget.shadows(true))
+    // The browser stretches the picture for free.
+    assert.equal(budget.output(screen, true), budget.ratio(screen, true))
     for (let i = 0; i < 3000; i++) budget.frame(1 / 60, true)
-    assert.ok(area(budget) > 640 * 360)
+    assert.equal(budget.lean, false)
     assert.ok(budget.detail(true) > 0.5)
+    assert.equal(budget.output(screen, true), 1)
   }
   const maximum = frameBudget(false)
   maximum.reset('ultra')
@@ -177,4 +178,34 @@ test('HDR multisampling follows the race and is restored for the showroom and ma
     assert.deepEqual(samples, [0, software ? 0 : 2, 0])
     assert.deepEqual(fast, software ? [true, false, true] : [true, false, false, false, false])
   }
+})
+
+test('a smaller race picture is developed first and then upscaled onto the canvas', () => {
+  const targets = []
+  let current
+  const film = createFilm(
+    {
+      extensions: { has: () => true },
+      capabilities: { maxSamples: 4 },
+      info: { reset() {} },
+      getDrawingBufferSize: v => v.set(1920, 1080),
+      setRenderTarget(target) {
+        current = target
+      },
+      render(scene) {
+        const { extent } = scene.children?.[0].material.uniforms ?? {}
+        targets.push([current?.width ?? 'canvas', !!extent, extent?.value.toArray()])
+      }
+    },
+    false
+  )
+  film({}, {}, {}, 0.6, null, true, null, 2 / 3)
+  assert.deepEqual(targets, [
+    [1280, false, undefined],
+    [1280, false, undefined],
+    ['canvas', true, [1280, 720]]
+  ])
+  targets.length = 0
+  film({}, {}, {}, 0.6, null, true, null, 1)
+  assert.deepEqual(targets.map(t => t[0]), [1920, 'canvas'])
 })

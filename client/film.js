@@ -301,6 +301,70 @@ const composite =
     gl_FragColor=sRGBTransferOETF(gl_FragColor);
   }`
 
+// Edge-adaptive upsampling from AMD FidelityFX Super Resolution 1 (EASU).
+// Copyright (c) 2021 Advanced Micro Devices, Inc. MIT licence, see
+// public/third-party.txt. Twelve taps find the local edge and stretch a
+// clamped Lanczos kernel along it. Even areas keep one bilinear tap.
+export const upscale = /* glsl */ `
+  precision highp float;
+  varying vec2 vUv;
+  uniform sampler2D frame;
+  uniform vec2 extent;
+  float luma(vec3 c) { return dot(c,vec3(.5,1.,.5)); }
+  void edge(inout vec2 dir,inout float len,float w,float a,float b,float c,float d,float e) {
+    vec2 across=vec2(d-b,e-a);
+    vec2 peak=max(abs(vec2(d-c,e-c)),abs(vec2(c-b,c-a)));
+    vec2 s=clamp(abs(across)/max(peak,vec2(1./65536.)),0.,1.);
+    dir+=across*w;
+    len+=dot(s,s)*w;
+  }
+  void tap(inout vec4 sum,vec2 offset,vec2 dir,vec2 size,float lobe,float limit,vec3 c) {
+    vec2 v=vec2(dot(offset,dir),dot(offset,vec2(-dir.y,dir.x)))*size;
+    float d=min(dot(v,v),limit);
+    float b=.4*d-1., a=lobe*d-1.;
+    float w=(1.5625*b*b-.5625)*a*a;
+    sum+=vec4(c*w,w);
+  }
+  vec3 at(ivec2 p) { return texelFetch(frame,clamp(p,ivec2(0),ivec2(extent)-1),0).rgb; }
+  void main() {
+    vec2 pp=vUv*extent-.5, base=floor(pp), q=pp-base;
+    ivec2 p=ivec2(base);
+    vec3 f=at(p), g=at(p+ivec2(1,0)), j=at(p+ivec2(0,1)), k=at(p+ivec2(1,1));
+    vec3 lo=min(min(f,g),min(j,k)), hi=max(max(f,g),max(j,k));
+    float fl=luma(f), gl=luma(g), jl=luma(j), kl=luma(k);
+    vec3 smoothed=mix(mix(f,g,q.x),mix(j,k,q.x),q.y);
+    if(luma(hi-lo)<.03) { gl_FragColor=vec4(smoothed,1.); return; }
+    vec3 b=at(p+ivec2(0,-1)), c=at(p+ivec2(1,-1)), e=at(p+ivec2(-1,0)), h=at(p+ivec2(2,0));
+    vec3 i=at(p+ivec2(-1,1)), l=at(p+ivec2(2,1)), n=at(p+ivec2(0,2)), o=at(p+ivec2(1,2));
+    vec2 dir=vec2(0.);
+    float len=0.;
+    edge(dir,len,(1.-q.x)*(1.-q.y),luma(b),luma(e),fl,gl,jl);
+    edge(dir,len,q.x*(1.-q.y),luma(c),fl,gl,luma(h),kl);
+    edge(dir,len,(1.-q.x)*q.y,fl,luma(i),jl,kl,luma(n));
+    edge(dir,len,q.x*q.y,gl,jl,kl,luma(l),luma(o));
+    float power=dot(dir,dir);
+    dir=power<1./32768. ? vec2(1.,0.) : dir*inversesqrt(power);
+    len*=.5;
+    len*=len;
+    float stretch=1./max(abs(dir.x),abs(dir.y));
+    vec2 size=vec2(1.+(stretch-1.)*len,1.-.5*len);
+    float lobe=.5-.29*len, limit=1./lobe;
+    vec4 sum=vec4(0.);
+    tap(sum,vec2(0.,-1.)-q,dir,size,lobe,limit,b);
+    tap(sum,vec2(1.,-1.)-q,dir,size,lobe,limit,c);
+    tap(sum,vec2(-1.,0.)-q,dir,size,lobe,limit,e);
+    tap(sum,-q,dir,size,lobe,limit,f);
+    tap(sum,vec2(1.,0.)-q,dir,size,lobe,limit,g);
+    tap(sum,vec2(2.,0.)-q,dir,size,lobe,limit,h);
+    tap(sum,vec2(-1.,1.)-q,dir,size,lobe,limit,i);
+    tap(sum,vec2(0.,1.)-q,dir,size,lobe,limit,j);
+    tap(sum,vec2(1.,1.)-q,dir,size,lobe,limit,k);
+    tap(sum,vec2(2.,1.)-q,dir,size,lobe,limit,l);
+    tap(sum,vec2(0.,2.)-q,dir,size,lobe,limit,n);
+    tap(sum,vec2(1.,2.)-q,dir,size,lobe,limit,o);
+    gl_FragColor=vec4(clamp(sum.rgb/sum.w,lo,hi),1.);
+  }`
+
 // No MSAA on the window framebuffer. It only receives a single full-screen
 // triangle. Shared depth and HDR colour stay on the GPU throughout the pass.
 export function createFilm(renderer, software) {
@@ -358,6 +422,18 @@ export function createFilm(renderer, software) {
     low = makePass(composite, { LIGHTWEIGHT: 1 }),
     fast = makePass(composite, { LIGHTWEIGHT: 1, RACE_FAST: 1 }),
     incident = light ? makePass(lighting) : null
+  // The developed picture is already display-encoded. Allocate it only
+  // once a race first draws below the canvas size.
+  let small, enlarge
+  function upscaler() {
+    if (enlarge) return
+    small = new WebGLRenderTarget(1, 1, { depthBuffer: false })
+    enlarge = makePass(upscale)
+    enlarge.children[0].material.uniforms = {
+      frame: { value: small.texture },
+      extent: { value: new Vector2() }
+    }
+  }
   const size = new Vector2()
   let fallbackReady = false
   // Three selects programs synchronously before waiting for the driver.
@@ -385,9 +461,11 @@ export function createFilm(renderer, software) {
     }
   }
   return render
-  function render(scene, view, lens, scale, output = null, racing = false, warmSun = null) {
+  function render(scene, view, lens, scale, output = null, racing = false, warmSun = null, fraction = 1) {
     info.reset()
     renderer.getDrawingBufferSize(size)
+    const shrink = fraction < 1 && !output
+    if (shrink) size.multiplyScalar(fraction).round()
     // Multisampled floating-point colour and depth both need a resolve
     // before the shutter can sample them. Auto already filters diagonal
     // edges in the composite. Keep the extra samples for Ultra and stills.
@@ -434,11 +512,20 @@ export function createFilm(renderer, software) {
       renderer.render(incident, camera)
       uniforms.illumination.value = light.texture
     }
-    renderer.setRenderTarget(output)
+    if (shrink) {
+      upscaler()
+      small.setSize(target.width, target.height)
+    }
+    renderer.setRenderTarget(shrink ? small : output)
     if (prepare) {
       renderer.compile(fast, camera)
       fallbackReady = true
     }
     renderer.render(wide ? high : racing ? fast : low, camera)
+    if (shrink) {
+      enlarge.children[0].material.uniforms.extent.value.set(small.width, small.height)
+      renderer.setRenderTarget(null)
+      renderer.render(enlarge, camera)
+    }
   }
 }

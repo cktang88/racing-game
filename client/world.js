@@ -92,8 +92,8 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   const gl = gpu ? null : renderer.getContext()
   const warmGrid = gridWarmer(renderer)
   const info = gl?.getExtension('WEBGL_debug_renderer_info')
-  const software =
-    !!info && /SwiftShader|llvmpipe|Software Rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+  const gpuName = gpu ? gpu.name : info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''
+  const software = !gpu && /SwiftShader|llvmpipe|Software Rasterizer/i.test(gpuName)
   const optics = lens()
   const photograph = stillPlate(renderer, software)
   const film = gpu ? null : createFilm(renderer, software)
@@ -180,11 +180,16 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     lastEdit,
     lastMap
   let bufferWidth, bufferHeight, bufferRatio
+  let fraction = 1,
+    lean = false
   function resize() {
     invalid = true
     const { width: w, height: h } = size
     camera.aspect = w / h
-    const ratio = budget.ratio(size, driving)
+    const ratio = budget.output(size, driving)
+    // Snap a negligible enlargement to a direct draw.
+    fraction = budget.ratio(size, driving) / ratio
+    if (fraction > 0.97) fraction = 1
     if (w === bufferWidth && h === bufferHeight && ratio === bufferRatio) return
     renderer.setDrawingBufferSize(w, h, ratio)
     bufferWidth = w
@@ -230,8 +235,9 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   let pendingDraw = null,
     gpuPending = false
   function adapt(next, force = false) {
-    if (next === resolution && !force) return
+    if (next === resolution && lean === budget.lean && !force) return
     resolution = next
+    lean = budget.lean
     scale = budget.detail(driving)
     renderer.shadowMap.enabled = budget.shadows(driving)
     // WebGL resizes the existing sun map on the next shadow pass.
@@ -256,6 +262,11 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       quality = options.quality
       adapt(budget.reset(quality), true)
     }
+    invalid = true
+  }
+  // Hold one resolution tier while the benchmark measures it.
+  function pin(tier) {
+    adapt(budget.pin(tier), true)
     invalid = true
   }
   function customize(driver) {
@@ -573,7 +584,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   function present(dt, output = null) {
     if (gpu) {
       if (output) renderer.setRenderTarget(output)
-      if (gpu.render(scene, camera, dt, optics, driving && quality === 'ultra') === false) {
+      if (gpu.render(scene, camera, dt, optics, driving && quality === 'ultra', output ? 1 : fraction) === false) {
         // WebGPU's first shadow pass has no film grade or glow. It can
         // allocate render targets but cannot release the start screen.
         invalid = true
@@ -584,7 +595,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       // never borrow the menu's sun map on a low-spec grid.
       if (!driving || quality !== 'auto') warmSun = null
       else if (renderer.shadowMap.enabled) warmSun = sun
-      film(scene, camera, optics, scale, output, driving && quality !== 'ultra', warmSun)
+      film(scene, camera, optics, scale, output, driving && quality !== 'ultra', warmSun, output ? 1 : fraction)
     }
   }
   function render(dt, race, me, editing = false, frameTime = dt, holdGrid = false) {
@@ -753,6 +764,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   }
   return {
     software,
+    gpuName,
     prepare,
     // Only CPU builders can run between requests in the render worker.
     // Upload limits, shader waits and actual draws stay on the frame path.
@@ -780,6 +792,11 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       return [mode === 'race' ? 'Lighting the grid' : 'Rendering preview', 84]
     },
     configure,
+    pin,
+    get resolution() {
+      const { width, height } = renderer.domElement
+      return { scene: [Math.round(width * fraction), Math.round(height * fraction)], output: [width, height] }
+    },
     async portrait() {
       // Persist the build immediately. Its optional thumbnail can wait for
       // the worker, and a newer edit must never supply the old slot's car.

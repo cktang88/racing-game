@@ -8,6 +8,8 @@ import {
   DoubleSide,
   MeshBasicNodeMaterial,
   RenderPipeline,
+  RenderTarget,
+  Vector2,
   UnsignedByteType,
   WebGPURenderer
 } from 'three/webgpu'
@@ -57,6 +59,7 @@ import { finishReflection } from './coat.js'
 import { sceneScale } from './frame-budget.js'
 import { develop, exposure } from './film-nodes.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js'
 
 // Directional depth map, same sub-texel tent and outer four metre
 // transition as tent-shadow.js. Three applies bias and frustum bounds.
@@ -243,6 +246,33 @@ function forward(renderer, scene, camera, optical) {
   pipeline.outputColorTransform = false
   pipeline.outputNode = fxaa(renderOutput(vec4(image, 1)))
   return pipeline
+}
+
+// Draw either tier into a smaller display-encoded picture, then rebuild its
+// edges at the canvas size. Every pass and helper texture asks the renderer
+// for the drawing buffer size, so report the small one while they run.
+function enlarger(renderer) {
+  const small = new RenderTarget(1, 1, { depthBuffer: false })
+  const pipeline = new RenderPipeline(renderer)
+  pipeline.outputColorTransform = false
+  pipeline.outputNode = fsr1(texture(small.texture), 0.6)
+  const canvasSize = renderer.getDrawingBufferSize
+  const full = new Vector2()
+  return (fraction, draw) => {
+    canvasSize.call(renderer, full)
+    const width = Math.round(full.x * fraction),
+      height = Math.round(full.y * fraction)
+    small.setSize(width, height)
+    renderer.getDrawingBufferSize = target => target.set(width, height)
+    renderer.setRenderTarget(small)
+    try {
+      draw()
+    } finally {
+      renderer.getDrawingBufferSize = canvasSize
+      renderer.setRenderTarget(null)
+    }
+    pipeline.render()
+  }
 }
 
 function lighting(renderer, scene, camera, sun, optical) {
@@ -488,12 +518,19 @@ export async function createGPU(canvas, device) {
     if (mat.uniforms.outlet) object.material = spillMaterial(mat)
   }
 
-  function render(scene, camera, _dt, optical, ultra = false) {
+  let enlarge
+  function paint(fraction, draw) {
+    if (fraction === 1) return draw()
+    enlarge ??= enlarger(renderer)
+    enlarge(fraction, draw)
+  }
+
+  function render(scene, camera, _dt, optical, ultra = false, fraction = 1) {
     // The starting grid and shield meshes are replaced between races.
     scene.traverse(prepare)
     if (!renderer.shadowMap.enabled || quality <= 0.7) {
       fast ??= forward(renderer, scene, camera, optical)
-      fast.render()
+      paint(fraction, () => fast.render())
       return
     }
     // A direct first frame allocates the light's shadow map for GodraysNode.
@@ -505,7 +542,7 @@ export async function createGPU(canvas, device) {
       effects = lighting(renderer, scene, camera, sun, optical)
       effects.adapt(quality)
     }
-    effects.render(ultra)
+    paint(fraction, () => effects.render(ultra))
   }
 
   function adapt(scale) {
