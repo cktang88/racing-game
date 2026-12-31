@@ -1,16 +1,20 @@
 # Earning a lead
 
+## Cars without their powers
+
+Any car can take any power, so the cars have to be even without the stock ones. `node scripts/grid-check.mjs 5` races them with no power, `POWER=mix` gives all five the same power and changes it each race, and `POWER=factory` uses the stock powers. Tuning only against the stock powers had hidden a gap: with equal powers Vespro won 35% and Nivale 8%. Over 300 races each, every car now wins 15–24% with equal powers and 16–24% with stock powers. An even share is 20%. Nivale gained speed, Vespro lost a little, Pack Leader and Pursuit got stronger and Live Wire weaker.
+
 ## Driver powers
 
-Each power was raced in one of six identical cars against the same race without it, over all six circuits and two driving styles. Before the change, Leapfrog saved 0.1 seconds per race, Apex 0.3, Slingshot 0.5, Pack Leader and Tempo 0.6. Lodestone and Mudlark saved 2.8. Three rules held the powers back. A burst earned during free boost kept only 22% of the time left, the extra speed from Pack Leader and Tempo disappeared during Turbo, and a swapped pickup paid nothing. All three are gone. Apex, Leapfrog, Slingshot and Copycat were still the weakest four that no car carries as standard, so they were retired. Pack Leader, Tempo, Live Wire and Pursuit pay more. The scripted drivers do not plan around their power, so a driver who does should gain more.
+Each power was raced in one of six identical cars against the same race without it, over all six circuits and two driving styles. Before the change, Leapfrog saved 0.1 seconds per race, Apex 0.3, Slingshot 0.5, Pack Leader and Tempo 0.6. Lodestone and Mudlark saved 2.8. Three rules held the powers back. A burst earned during free boost kept only 22% of the time left, the extra speed from Pack Leader and Tempo disappeared during Turbo, and a swapped pickup paid nothing. All three are gone. Apex, Leapfrog, Slingshot and Copycat were still the weakest four that no car carries as standard, so they were retired. Pack Leader, Tempo and Pursuit pay more. The scripted drivers do not plan around their power, so a driver who does should gain more.
 
 ## Turbo as the top speed
 
-Once Turbo speed became the ceiling for every car, Sirena and Brina each won only 11–12% of the five-car test races. Brina's 138% grip was worth just 3.5% more corner speed than Vespro's 103%. Corner speed now follows grip more closely, so that gap is about 7%. Sirena also gained 0.8 m/s of base speed and 0.6 of boost. Falco and Nivale gained a little to balance the corners. Run `node scripts/grid-check.mjs 7` to repeat the comparison. The tables below are older.
+Once Turbo speed became the ceiling for every car, Sirena and Brina each won only 11–12% of the five-car test races. Brina's 138% grip was worth just 3.5% more corner speed than Vespro's 103%. Corner speed now follows grip more closely, so that gap is about 7%. Sirena also gained 0.8 m/s of base speed and 0.6 of boost. Falco and Nivale gained a little to balance the corners. Run `POWER=factory node scripts/grid-check.mjs 7` to repeat the comparison. The tables below are older.
 
 ## All five cars in the same race
 
-Run `node scripts/grid-check.mjs 8` to race the five factory builds together for four laps, including pickups, collisions and normal player catch-up. Half the races use the same analog driver for every seat and half use the same keyboard driver. Within each block, five rotations give every model each grid slot and that slot's driver seed once. Both drivers hold boost and request drift often. Results measure these driving habits and include each model’s factory power.
+Run `POWER=factory node scripts/grid-check.mjs 8` to race the five factory builds together for four laps, including pickups, collisions and normal player catch-up. Half the races use the same analog driver for every seat and half use the same keyboard driver. Within each block, five rotations give every model each grid slot and that slot's driver seed once. Both drivers hold boost and request drift often. Results measure these driving habits and include each model’s factory power.
 
 After the 10% reduction in gas and boosted speed and the addition of [variable shoulders](shoulders.md), the original three circuits produced these results in 240 races. Nivale led the keyboard sample with 41 wins out of 120 and won 25 of 120 on analog. Sirena took only ten keyboard wins. The scripts measure two driving styles, so this leaves a potential balance difference for keyboard players.
 

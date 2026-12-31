@@ -23,10 +23,10 @@ export const TUNE = {
   cell: 58,
   magnet: 15,
   reach: 3,
-  // Extra speed in m/s. Both are 15 km/h.
-  pack: 15 / 3.6,
-  pursuit: 6,
-  relay: 15,
+  // Extra speed for the two speed powers.
+  pack: 20 / 3.6,
+  pursuit: 8,
+  relay: 10,
   // Distances in metres and speeds in m/s that switch a power on.
   packRange: 10,
   pursuitGap: 10,

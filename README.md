@@ -154,11 +154,11 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 
 | Model | 0–100 km/h | Top speed | On boost | Boost time | Grip | Factory power |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Vespro GT | 1.50 s | 174 km/h | 240 km/h | 3.66 s | 103% | Pack Leader |
+| Vespro GT | 1.50 s | 171 km/h | 236 km/h | 3.66 s | 103% | Pack Leader |
 | Falco S | 3.00 s | 208 km/h | 266 km/h | 3.06 s | 93% | Pursuit |
-| Sirena R | 2.40 s | 157 km/h | 238 km/h | 4.08 s | 115% | Flow |
-| Brina RS | 2.10 s | 164 km/h | 220 km/h | 5.16 s | 138% | Tempo |
-| Nivale E | 1.80 s | 187 km/h | 252 km/h | 5.72 s | 102% | Live Wire |
+| Sirena R | 2.40 s | 158 km/h | 239 km/h | 4.08 s | 115% | Flow |
+| Brina RS | 2.10 s | 163 km/h | 219 km/h | 5.16 s | 138% | Tempo |
+| Nivale E | 1.80 s | 190 km/h | 257 km/h | 5.72 s | 102% | Live Wire |
 
 The Falco S has the highest straight-line speed. Enter a fast bend under power and it loses up to 22% of its steering. Brake before turn-in or commit to a drift.
 

@@ -51,9 +51,9 @@ Compare the four stages in [sunlight on Spire Pass](racing/feedback/spire.jpg) a
 
 [Three-driver comparison](racing/feedback/field.csv) uses the same car and power, both starting orders and every circuit. Run `node scripts/recovery-field.mjs` to repeat it. The strongest scripted driver won 12 of 12, with a median lead of 15.8 seconds over second place. In a separate eight-car Tour test, holding gas without steering finished last every time, 25.1 to 46.1 seconds behind the steered run.
 
-Cruise is the car’s base speed. Gas adds 2.61 m/s, manual boost adds the model’s boost speed, and Turbo adds overdrive. On a clean straight the Vespro GT goes from 174 to 209 km/h under gas and from 240 to 255 km/h with gas and manual boost at full assistance.
+Cruise is the car’s base speed. Gas adds 2.61 m/s, manual boost adds the model’s boost speed, and Turbo adds overdrive. On a clean straight the Vespro GT goes from 171 to 206 km/h under gas and from 236 to 251 km/h with gas and manual boost at full assistance.
 
-**Top speed.** Turbo speed is the most a car can do. Strips, ramps and catch-up get you there sooner but never past it. Only Pack Leader and Tempo add their extra speed on top. That is 255 km/h for the Vespro GT, 285 for the Falco S, 251 for the Sirena R, 243 for the Brina RS and 262 for the Nivale E. At the limit a strip still pays its free boost and reads **Top speed**. Free boost never banks more than four seconds. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
+**Top speed.** Turbo speed is the most a car can do. Strips, ramps and catch-up get you there sooner but never past it. Only Pack Leader and Tempo add their extra speed on top. That is 251 km/h for the Vespro GT, 285 for the Falco S, 252 for the Sirena R, 242 for the Brina RS and 266 for the Nivale E. At the limit a strip still pays its free boost and reads **Top speed**. Free boost never banks more than four seconds. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
 
 **Steering with keys.** A quick tap makes a small correction, about a third less than it used to. Hold the key and the wheel reaches the same full lock within half a second. Analog sticks are unchanged.
 
@@ -133,7 +133,7 @@ Drag the timeline or use the buttons on touchscreens. On a controller, move focu
 
 | Model | Power | When to use it |
 | --- | --- | --- |
-| Vespro GT | Pack Leader | Within 10 m of another car, you go 15 km/h faster. |
+| Vespro GT | Pack Leader | Within 10 m of another car, you go 20 km/h faster. |
 | Falco S | Pursuit | If you are more than 10 m behind first place, your tank fills faster. |
 | Sirena R | Flow | Earn extra charge and a longer burst on drift release. |
 | Brina RS | Tempo | Use the wagon's high grip for clean corners and a higher speed limit. |
@@ -145,7 +145,7 @@ Choose **Driver power** beside the car name or in the garage. Any car can equip 
 
 - For [rough shoulders](shoulders.md), **Mudlark** keeps grip on mud, sand and standing water. Cross cleanly above 100 km/h for more than 0.11 s to earn 1.5 s of boost and 15 charge on exit. Avoid grinding the rail.
 - For a clean run, **Tempo** raises top speed by 15 km/h after four clean seconds above 120 km/h. It counts on top of Turbo too.
-- In traffic, **Pack Leader** adds 15 km/h, even during Turbo. **Live Wire** steals a ride on the closest rival’s boost trail without draining their tank.
+- In traffic, **Pack Leader** adds 20 km/h, even during Turbo. **Live Wire** steals a ride on the closest rival’s boost trail without draining their tank.
 - For ramps, **Skyhook** adds up to 10 boost and a 1.5 s burst on landing. Aim the car down the road and settle the sideways slide before the wheels touch to stretch the burst to 2 s.
 - For item play, **Lodestone** adds 15 boost with every pickup, swaps included. With an empty slot it also reaches items 3 m to the side.
 - For contact, **Sentinel** grants a shield every second pickup. **Bullseye** rewards hitting a rival with a 2 s burst and up to 35 boost.

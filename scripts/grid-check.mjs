@@ -1,6 +1,9 @@
 // node scripts/grid-check.mjs [blocks per style] [track] [first seed]
+// Every car races without a power, to compare the cars themselves. Set
+// POWER=factory for the stock powers, POWER=mix to give all five cars the same
+// power and change it each race, or name one power for everybody.
 import assert from 'node:assert/strict'
-import { createRace, stepRace, MODELS, DT } from '../shared/sim.js'
+import { createRace, stepRace, MODELS, POWERS, DT } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { RACE_LIMIT } from '../shared/tuning.js'
 import { brakeIndicator } from '../client/braking.js'
@@ -11,6 +14,9 @@ assert.ok(Number.isInteger(rounds) && rounds > 0)
 const first = Number(process.argv[4] || 1)
 assert.ok(Number.isInteger(first) && first > 0)
 const n = MODELS.length
+const setting = process.env.POWER || 'none'
+const names = Object.keys(POWERS)
+assert.ok(['none', 'mix', 'factory', ...names].includes(setting))
 for (const track of process.argv[3] ? [TRACKS[process.argv[3]]] : Object.values(TRACKS)) {
   const rows = []
   for (const style of ['hunter', 'keys']) {
@@ -24,6 +30,8 @@ for (const track of process.argv[3] ? [TRACKS[process.argv[3]]] : Object.values(
         }))
         const race = createRace(players, track.id, 'sport', 0, false)
         assert.equal(race.cars.length, n)
+        const shared = setting === 'mix' ? names[(seed * n + rotation) % names.length] : setting
+        if (setting !== 'factory') for (const car of race.cars) car.power = shared
         const controls = players.map((_, seat) => driver(style, track, seed * 101 + seat))
         // Optional second cohort follows the same red cue shown in the HUD.
         // Keep the original flat-out inputs as the reproducible baseline.

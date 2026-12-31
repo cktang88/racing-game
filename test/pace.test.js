@@ -200,7 +200,7 @@ test('each model has distinct sustained gas and boost speeds on the same straigh
       assert.ok(Math.abs(car.v - expected) < 0.01, model)
       return car.v * 3.6
     }).sort((a, b) => a - b)
-    for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] - speeds[i - 1] > (input.boost ? 1 : 6.5))
+    for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] - speeds[i - 1] > (input.boost ? 1 : 5.5))
   }
 })
 

@@ -11,7 +11,12 @@ const pad = TRACKS.spire.pads[0]
 const end = pad.s + padSpan(pad)
 const gas = { gas: true }
 
-function run(metres, v = 48.33, turbo = 0, dt = DT, boost = false) {
+// Vespro speeds: on the gas, on manual boost and on Turbo.
+const rolling = CARS.pack.cruise + TUNE.push
+const boosted = rolling + CARS.pack.pull
+const flat = topSpeed(CARS.pack)
+
+function run(metres, v = rolling, turbo = 0, dt = DT, boost = false) {
   const race = createRace([{ id: 'me', model: 'pack' }], 'spire', 'tour', 0, false)
   const [car] = race.cars
   Object.assign(car, { s: end - metres, v, turbo, x: pad.x, boost: 100 })
@@ -34,9 +39,9 @@ function run(metres, v = 48.33, turbo = 0, dt = DT, boost = false) {
 test('late entries only earn the blue metres driven, including the final fraction of a step', () => {
   for (const dt of [1 / 30, DT, 1 / 120]) {
     for (const metres of [0.3, 5, 20, 32, 40, 45]) {
-      const { car, event } = run(metres, 48.33, 0, dt)
+      const { car, event } = run(metres, rolling, 0, dt)
       const gain = Math.min(metres, 40)
-      assert.ok(Math.abs((car.v - 48.33) * 3.6 - gain) < 0.001)
+      assert.ok(Math.abs((car.v - rolling) * 3.6 - gain) < 0.001)
       assert.ok(Math.abs(event.gain * 3.6 - gain) < 0.002)
       assert.ok(Math.abs(car.turbo - gain * 3 / 40) < 0.0001)
       assert.ok(Math.abs(event.burst - car.turbo) <= 0.00051)
@@ -45,7 +50,7 @@ test('late entries only earn the blue metres driven, including the final fractio
 })
 
 test('full runs add up to 40 km/h, stop at Turbo speed and always leave three seconds', () => {
-  for (const [v, turbo, boost, gain] of [[48.33, 0, false, 40], [66.555, 0, true, 15], [70.785, 2.3, false, 0]]) {
+  for (const [v, turbo, boost, gain] of [[rolling, 0, false, 40], [boosted, 0, true, 15], [flat, 2.3, false, 0]]) {
     const { car, event } = run(pad.length + 0.1, v, turbo, DT, boost)
     assert.equal(Math.round((car.v - v) * 3.6), gain)
     assert.equal(Math.round(event.gain * 3.6), gain)

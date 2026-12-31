@@ -4,7 +4,7 @@ import { TUNE, burst, extend } from './tuning.js'
 import { CARS, MODELS } from './models.js'
 export { MODELS }
 export const POWERS = {
-  pack: { name: 'Pack Leader', description: 'If you are within 10 m of another car, you go 15 km/h faster.', group: 'Pack' },
+  pack: { name: 'Pack Leader', description: 'If you are within 10 m of another car, you go 20 km/h faster.', group: 'Pack' },
   pursuit: { name: 'Pursuit', description: 'If you are more than 10 m behind first place, your tank fills faster.', group: 'Pack' },
   flow: { name: 'Flow', description: 'Your drift boosts last 1.5× longer and drifting fills your tank faster.', group: 'Line' },
   vault: { name: 'Skyhook', description: 'Landing a ramp jump gives you free boost. Land straight for more.', group: 'Line' },
