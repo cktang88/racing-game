@@ -15,7 +15,7 @@ Jump the pack above the coast, thread a six-wheeler through a canyon or drift th
 **Catch the details in Replay.** On the results screen choose **Replay → Trackside** or press **T** to jump between the gold diamonds. Choose **Lance strike** or **Return tilt** in Bellfort to watch either joust from the rail. Press **R** twice for half speed. [Watch the joust](docs/bellfort-joust.md) · [Find all thirteen scenes](docs/course-action.md#find-a-scene-in-replay)
 
 > ### ⚡ [Optimization guide](docs/optimization-guide.md)
-> **Working on the code? Read this first.** How the game stays fast on WebGPU and WebGL, [the Safari bugs we hit](docs/optimization-guide.md#safari), what made online races feel responsive, and what didn't work. Measure your own device at `/benchmark`.
+> **Working on the code? Read this first.** Culling, batching, model detail, backgrounds, loading order, adaptive graphics and netcode, plus [the Safari bugs we hit](docs/optimization-guide.md#safari) and what didn't work. Measure your own device at `/benchmark`.
 
 ## Run locally
 
