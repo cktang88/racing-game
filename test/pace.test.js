@@ -3,7 +3,7 @@ import test from 'node:test'
 import { EDGE } from '../shared/contacts.js'
 import { traction } from '../shared/vehicle.js'
 import { CARS, MODELS } from '../shared/models.js'
-import { lapsFor, RACE_LIMIT, TUNE } from '../shared/tuning.js'
+import { lapsFor, RACE_LIMIT, TUNE, topSpeed } from '../shared/tuning.js'
 import { createRace, DT, predictCar, recoveryFactors, recoveryRoom, stepRace } from '../shared/sim.js'
 import { TRACKS } from '../shared/track.js'
 import { padSpan } from '../shared/surfaces.js'
@@ -406,7 +406,7 @@ test('distant groups keep full recovery through a leader finish, including boost
           }
         }
         assert.ok(base.boosting && aided.boosting)
-        assert.ok(Math.abs(aided.v / base.v - 1.2) < 1e-6, model)
+        assert.ok(Math.abs(aided.v - Math.min(topSpeed(CARS[model]), base.v * 1.2)) < 1e-6, model)
       }
     }
   }

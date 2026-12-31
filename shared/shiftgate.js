@@ -173,6 +173,9 @@ function resolve(race, c, track, notify) {
   const charge = c.padCharge
   c.padCharge = target.padCharge
   target.padCharge = charge
+  const kick = c.padGain
+  c.padGain = target.padGain
+  target.padGain = kick
   c.intent = target.intent = null
   c.gate = 0
   c.meter = 0

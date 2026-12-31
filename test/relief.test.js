@@ -4,7 +4,7 @@ import { createRace, DT, predictCar, stepRace, updateDeficits } from '../shared/
 import { CAR_LENGTH, EDGE, resolveCars, resolveObstacle, resolveRail } from '../shared/contacts.js'
 import { useItems } from '../shared/items.js'
 import { TRACKS } from '../shared/track.js'
-import { TUNE } from '../shared/tuning.js'
+import { TUNE, topSpeed } from '../shared/tuning.js'
 import { CARS } from '../shared/models.js'
 import { traction } from '../shared/vehicle.js'
 
@@ -124,7 +124,10 @@ test('only players get recovery at full throttle and during boost', () => {
       }
     }
     for (const [i, v] of speeds.entries())
-      assert.ok(Math.abs(v / speeds[0] - (i < 2 || i % 2 ? 1 : 1.2)) < 1e-6, speeds.join())
+      assert.ok(
+        Math.abs(v - Math.min(topSpeed(CARS.pack), speeds[0] * (i < 2 || i % 2 ? 1 : 1.2))) < 1e-6,
+        speeds.join()
+      )
   }
 })
 

@@ -4,7 +4,8 @@ import { looseSurface } from './loose-bed.js'
 import { brakeIndicator } from './braking.js'
 import { raceKeys } from './keyboard.js'
 import { trackFor } from '../shared/track.js'
-import { lapsFor, TUNE, driftBurst } from '../shared/tuning.js'
+import { lapsFor, TUNE, driftBurst, topSpeed } from '../shared/tuning.js'
+import { CARS } from '../shared/models.js'
 import { ITEMS, POWERS } from '../shared/sim.js'
 import { icon } from './icons.js'
 import { instrumentIcons } from './pickups.js'
@@ -358,7 +359,8 @@ export function createHUD(root, sound, activate) {
     const charge = me.onPad && me.padCharge
     ui.free.classList.toggle('rh-strip', !!charge)
     if (charge) {
-      set(ui.free, stripReadout(charge * TUNE.padKick, charge * TUNE.pad) || 'Boost strip')
+      const limited = me.v >= topSpeed(CARS[me.model] || CARS.pack) - 0.3
+      set(ui.free, stripReadout(limited ? 0 : charge * TUNE.padKick, charge * TUNE.pad) || 'Boost strip')
       ui.free.style.setProperty('--charge', charge)
     } else if (free) set(ui.free, 'Free boost ' + seconds(me.turbo))
     const low = !free && !me.boosting && me.boost < ignition
@@ -527,6 +529,8 @@ export function createHUD(root, sound, activate) {
     }
     if (event.type === 'pickup') {
       caught = true
+      const swap = itemCue(event)
+      if (swap) message(swap.text, swap.source, swap.color, swap.priority)
       return
     }
     if (event.type === 'power') {

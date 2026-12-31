@@ -33,7 +33,7 @@ test('two Copycats can trade original Turbos on one tick, then spend both copies
     for (const car of race.cars) car.powerCooldown = 0
     fire(race, 'ab')
     for (const car of race.cars) {
-      assert.ok(car.turbo > 4)
+      assert.ok(Math.abs(car.turbo - (TUNE.bank - DT)) < 1e-9)
       assert.equal(car.item, null)
       assert.equal(car.borrowed, false)
     }

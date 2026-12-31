@@ -55,7 +55,15 @@ export const TUNE = {
   padKick: 40 / 3.6,
   padRun: 40,
   padTime: 0.5,
-  ramp: 1.4
+  ramp: 1.4,
+  // Strips, jumps, traits and catch-up all share one ceiling above the
+  // car's Turbo speed. Free boost from every source shares one bank.
+  headroom: 25 / 3.6,
+  bank: 4
+}
+
+export function topSpeed(setup) {
+  return setup.cruise + TUNE.push + setup.pull + (setup.overdrive ?? TUNE.overdrive) + TUNE.headroom
 }
 
 // Holding a clean arc continues to build up the free burn after ignition.
@@ -67,7 +75,7 @@ export function driftBurst(bank) {
 // Part of a free burst survives the next reward. Preserve a long
 // remaining timer when crossing a short feature.
 export function burstTime(remaining, seconds) {
-  return Math.max(remaining, Math.min(4, remaining * 0.22 + seconds))
+  return Math.max(remaining, Math.min(TUNE.bank, remaining * 0.22 + seconds))
 }
 export function burst(car, seconds) {
   car.turbo = burstTime(car.turbo, seconds)

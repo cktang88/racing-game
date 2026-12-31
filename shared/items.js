@@ -81,6 +81,8 @@ export function makePickups(track) {
   return pickups
 }
 
+// Driving into a pickup always leaves you holding that pickup. A driver with
+// a different one swaps it. Traits only reward filling an empty slot.
 export function collect(race, sorted, notify) {
   const { gap } = trackFor(race.track)
   for (let first = 0; first < sorted.length; ) {
@@ -94,10 +96,11 @@ export function collect(race, sorted, notify) {
         best = Infinity
       for (let i = first; i < end; i++) {
         const car = sorted[i]
-        if (car.route || car.item || car.air || car.finish !== null) continue
-        const reach = car.power === 'magnet' ? TUNE.reach : 1.85
+        if (car.route || car.air || car.finish !== null) continue
+        // A magnet reaches for an empty slot, never past the car for a swap.
+        const reach = car.power === 'magnet' && !car.item ? TUNE.reach : 1.85
         for (const p of race.pickups) {
-          if (p.cooldown || Math.abs(gap(p.s - car.s)) >= 2.1) continue
+          if (p.cooldown || p.type === car.item || Math.abs(gap(p.s - car.s)) >= 2.1) continue
           const d = Math.abs(p.x - car.x)
           if (d < reach && (d < best || (d === best && car.id < winner.id))) {
             winner = car
@@ -108,9 +111,12 @@ export function collect(race, sorted, notify) {
       }
       if (!winner) break
       pickup.cooldown = PICKUP_COOLDOWN
+      const held = winner.item
       winner.item = pickup.type
-      emit(race, 'pickup', winner, pickup.type)
-      onPickup(winner, notify)
+      winner.borrowed = false
+      const event = emit(race, 'pickup', winner, pickup.type)
+      if (held) event.from = held
+      else onPickup(winner, notify)
     } while (end > first + 1)
     first = end
   }
@@ -193,7 +199,7 @@ function use(race, car, type, track, pulses) {
   const used = emit(race, 'use', car, type)
   switch (type) {
     case 'turbo':
-      car.turbo = Math.min(5, car.turbo + TUNE.turbo)
+      car.turbo = Math.max(car.turbo, Math.min(TUNE.bank, car.turbo + TUNE.turbo))
       break
     case 'shield':
       car.shield = TUNE.shield

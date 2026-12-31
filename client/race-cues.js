@@ -113,7 +113,8 @@ export const seconds = value => (Math.ceil(value * 10 - 1e-7) / 10).toFixed(1) +
 // Show the strip's own reward even while an earlier Turbo is still running.
 export function stripReadout(gain, burst) {
   const speed = Math.round(gain * 3.6)
-  return speed ? `+${speed} km/h · ${Math.max(0.1, burst).toFixed(1)} s` : ''
+  if (speed) return `+${speed} km/h · ${Math.max(0.1, burst).toFixed(1)} s`
+  return burst >= 0.1 ? 'Top speed · ' + burst.toFixed(1) + ' s' : ''
 }
 const reward = (value, fallback) => {
   if (value == null) return fallback
@@ -233,6 +234,8 @@ export function itemCue(event, rival, hits = 1, attacker) {
   }
   if (!info) return
   const { name: source, color } = info
+  if (type === 'pickup')
+    return event.from && ITEMS[event.from] ? { source, color, text: 'Swapped ' + ITEMS[event.from].name, priority: 2 } : undefined
   if (type === 'use') {
     const text = item === 'cell' ? reward(gain, uses[item]) : cleared ? 'Cleared ' + cleared : uses[item]
     return { source, color, text, priority: 3 }

@@ -2,7 +2,7 @@
 
 ## Six-item race
 
-Eight rows on each circuit offer three visible choices. Each of the six items appears four times per lap. Look for Turbo in every other row. The average spacing is 349–368 metres, depending on the circuit. All rows have at least one attack, plus either a speed reward, a jump or a defense. No roll depends on position. The slot reopens for the next driver after 0.38 seconds. Each circuit uses the same pool in a different sequence.
+Eight rows on each circuit offer three visible choices. Each of the six items appears four times per lap. Look for Turbo in every other row. The average spacing is 349–368 metres, depending on the circuit. All rows have at least one attack, plus either a speed reward, a jump or a defense. No roll depends on position. The slot reopens for the next driver after 0.38 seconds. Driving into a different pickup swaps the one you hold. It used to be ignored, while the picture still sank into its pad as if you had taken it. Each circuit uses the same pool in a different sequence.
 
 | Pickup | Play |
 | --- | --- |

@@ -1,4 +1,4 @@
-import { LAPS, lapsFor, TUNE, burst, driftBurst } from './tuning.js'
+import { LAPS, lapsFor, TUNE, burst, driftBurst, topSpeed } from './tuning.js'
 import { PAD, padSpan, LOOSE, gridSlots, onShoulder, onGravel } from './surfaces.js'
 import { RIVALS, isLevel, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
@@ -147,6 +147,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
       using: false,
       onPad: false,
       padCharge: 0,
+      padGain: 0,
       finish: null,
       air: 0,
       lift: 0,
@@ -290,7 +291,7 @@ function padOverlap(start, ds, span, x, dx) {
   return Math.max(0, to - from)
 }
 
-function stepPad(car, track, previous, previousX, dt, powered, notify) {
+function stepPad(car, track, previous, previousX, dt, powered, ceiling, notify) {
   const ds = car.s - previous
   let entry = false
   car.onPad = false
@@ -307,7 +308,10 @@ function stepPad(car, track, previous, previousX, dt, powered, notify) {
         const bank = car.padCharge ?? 0
         const earned = contact * Math.min(ds / TUNE.padRun, dt / TUNE.padTime)
         const charge = Math.min(1, bank + earned)
-        car.v += (charge - bank) * TUNE.padKick
+        // The last part of a kick can run into the car's top speed.
+        const kick = Math.max(0, Math.min((charge - bank) * TUNE.padKick, ceiling - car.v))
+        car.v += kick
+        car.padGain = (car.padGain || 0) + kick
         car.turbo = Math.max(car.turbo, charge * TUNE.pad)
         car.padCharge = charge
         car.boosting = true
@@ -323,10 +327,10 @@ function stepPad(car, track, previous, previousX, dt, powered, notify) {
   if (car.padCharge) {
     notify?.(car, {
       type: 'padEnd',
-      gain: Math.round(car.padCharge * TUNE.padKick * 1000) / 1000,
+      gain: Math.round((car.padGain || 0) * 1000) / 1000,
       burst: Math.round(car.padCharge * TUNE.pad * 1000) / 1000
     })
-    car.padCharge = 0
+    car.padCharge = car.padGain = 0
     car.onPad = false
   }
   return entry
@@ -477,7 +481,10 @@ export function predictCar(car, input = {}, dt = DT, context) {
   // The strip supplies the push above cruise. Save the free burn for
   // the exit so Turbo acceleration doesn't stack on top of each metre.
   const charging = car.onPad && !car.hit && !onRail && !bog && !car.air
-  const target = charging ? Math.max(car.v, cruise * pace * grip) : base * (1 + 0.2 * recovery * room)
+  // One ceiling for every source of speed. Anything above it, such as a
+  // Shiftgate trade with a faster model, bleeds off instead of stopping dead.
+  const ceiling = topSpeed(setup)
+  const target = Math.min(ceiling, charging ? Math.max(car.v, cruise * pace * grip) : base * (1 + 0.2 * recovery * room))
   // Keep the initial pull out of a slow corner, then blend away only
   // the extra thrust as the car approaches its unaided speed.
   const launch = clamp((base * 0.85 - car.v) / Math.max(1, base * 0.2), 0, 1)
@@ -511,7 +518,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const launched = stepHeight(car, previous, previousX, dt, track, context?.notify)
   contactCourse(car, track, dt, context)
   const powered = !coast && !car.braking && !crossing && !launched
-  const strip = stepPad(car, track, previous, previousX, dt, powered, context?.notify)
+  const strip = stepPad(car, track, previous, previousX, dt, powered, ceiling, context?.notify)
   if (crossing) return crossing
   if (launched) return launched
   if (strip) return 'pad'

@@ -51,7 +51,9 @@ Compare the four stages in [sunlight on Spire Pass](racing/feedback/spire.jpg) a
 
 [Three-driver comparison](racing/feedback/field.csv) uses the same car and power, both starting orders and every circuit. Run `node scripts/recovery-field.mjs` to repeat it. The strongest scripted driver won 12 of 12, with a median lead of 15.8 seconds over second place. In a separate eight-car Tour test, holding gas without steering finished last every time, 25.1 to 46.1 seconds behind the steered run.
 
-Cruise is the car’s base speed. Gas adds 2.61 m/s, manual boost adds the model’s boost speed, and Turbo adds overdrive. On a clean straight the Vespro GT goes from 174 to 209 km/h under gas and from 240 to 288 km/h with gas and manual boost at full assistance. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
+Cruise is the car’s base speed. Gas adds 2.61 m/s, manual boost adds the model’s boost speed, and Turbo adds overdrive. On a clean straight the Vespro GT goes from 174 to 209 km/h under gas and from 240 to 280 km/h with gas and manual boost at full assistance.
+
+**Top speed.** Strips, ramps, Turbo, traits and catch-up share one limit, 25 km/h above the car's own Turbo speed. That is 280 km/h for the Vespro GT, 304 for the Falco S and 268 for the Sirena R. At the limit a strip still pays its free boost and reads **Top speed**. Free boost never banks more than four seconds. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
 
 On a standard controller, steer with the left stick or D-pad. Hold RT to accelerate and LT to brake. Boost with A, drift with X and use an item with B or either bumper. Start opens the race menu.
 
@@ -85,11 +87,11 @@ Each card shows the length of one lap and the three shortcuts in the order you r
 
 **Blue boost strips** — Line up with the first cyan arrows and hold Gas or Boost. Keep your car centered and the brake released. The cyan meter under your speed shows the extra speed and free boost you’re earning. Cut across the strip or lift off and the meter stops building. Rejoining the same strip resumes your progress.
 
-The strips run from 18 to 44 metres. Each powered metre earns up to 1 km/h and 0.075 seconds of free boost. A 20-metre run at 180 km/h earns **+20 km/h and 1.5 seconds**. Stay on blue for at least 40 metres and half a second for **+40 km/h and 3 seconds**. You can earn speed with Turbo already active. A longer existing boost timer is preserved. Yellow ramps still launch you over hazards.
+The strips run from 18 to 44 metres. Each powered metre earns up to 1 km/h and 0.075 seconds of free boost. A 20-metre run at 180 km/h earns **+20 km/h and 1.5 seconds**. Stay on blue for at least 40 metres and half a second for **+40 km/h and 3 seconds**, up to your top speed. You can earn speed with Turbo already active. A longer existing boost timer is preserved. Yellow ramps still launch you over hazards.
 
 **First lap on Costa Lido** — Move right for the first cyan boost strip. Take Bolt on the left, Shield in the middle or Mine on the right. Line up with the yellow ramp on the right to jump the mud. Save some boost for the exit.
 
-Each [pickup row](pickup-review.md) offers three choices. There are eight rows per lap on the four-lap circuits, ten on Spire Pass and Bellfort Vale, and sixteen on Via Imperia. Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. A successful Shield block also grants boost. Bolt displays a 130 m tracking range. Watch for **Aim** and a rival’s name before firing. Airborne cars, other routes and wide lane gaps can prevent a lock.
+Each [pickup row](pickup-review.md) offers three choices. There are eight rows per lap on the four-lap circuits, ten on Spire Pass and Bellfort Vale, and sixteen on Via Imperia. Choose a Bolt, Mine, Shield, Turbo, Pulse or High Jump by steering through its lane. You always end up holding the one you drove into. If you already hold a different item, it is swapped. Swaps do not trigger Magnet or Aegis. A successful Shield block also grants boost. Bolt displays a 130 m tracking range. Watch for **Aim** and a rival’s name before firing. Airborne cars, other routes and wide lane gaps can prevent a lock.
 
 The server sends your official time at the flag. You can leave the room after your finish without losing it. If a substitute has to drive your car during the race, the room keeps your position and the result reads **AI relay**. That heat cannot change your personal records. A connection drop during the countdown or after the line has no effect on a clean record.
 

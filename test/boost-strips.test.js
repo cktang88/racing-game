@@ -3,7 +3,8 @@ import test from 'node:test'
 import { createRace, DT, predictCar, stepRace } from '../shared/sim.js'
 import { PAD, padSpan } from '../shared/surfaces.js'
 import { TRACKS } from '../shared/track.js'
-import { TUNE } from '../shared/tuning.js'
+import { TUNE, topSpeed } from '../shared/tuning.js'
+import { CARS } from '../shared/models.js'
 
 // Spire starts with a straight, so these runs need no steering correction.
 const pad = TRACKS.spire.pads[0]
@@ -43,10 +44,11 @@ test('late entries only earn the blue metres driven, including the final fractio
   }
 })
 
-test('full runs add 40 km/h and leave three seconds even at manual and Turbo speeds', () => {
-  for (const [v, turbo, boost] of [[48.33, 0, false], [66.555, 0, true], [70.785, 2.3, false]]) {
+test('full runs add 40 km/h from manual boost, stop at top speed and always leave three seconds', () => {
+  for (const [v, turbo, boost, gain] of [[48.33, 0, false, 40], [66.555, 0, true, 40], [70.785, 2.3, false, 25]]) {
     const { car, event } = run(pad.length + 0.1, v, turbo, DT, boost)
-    assert.equal(Math.round((car.v - v) * 3.6), 40)
+    assert.equal(Math.round((car.v - v) * 3.6), gain)
+    assert.equal(Math.round(event.gain * 3.6), gain)
     assert.equal(event.burst, 3)
     assert.equal(car.turbo, 3)
     assert.ok(car.boost > 99)
@@ -57,9 +59,9 @@ test('full runs add 40 km/h and leave three seconds even at manual and Turbo spe
   }
 })
 
-test('a high speed skim is also limited by time and preserves a longer existing burst', () => {
-  const { car, event } = run(10, 92, 3.7)
-  assert.ok(event.gain * 3.6 < 10 && event.gain > 0)
+test('a high speed skim preserves a longer existing burst', () => {
+  const { car, event } = run(10, 70, 3.7)
+  assert.ok(event.gain * 3.6 < 10.01 && event.gain > 0)
   assert.ok(car.turbo > TUNE.pad)
 })
 
@@ -76,4 +78,19 @@ test('a diagonal exit stops charging and crossing back cannot restart the reward
   stepRace(race, { me: gas })
   assert.ok(car.padCharge > skim && car.padCharge < 0.05)
   assert.equal(race.events.filter(e => e.type === 'pad').length, 1)
+})
+
+test('strips, Turbo and catch-up together never pass the top speed, and faster cars bleed down to it', () => {
+  for (const [model, setup] of Object.entries(CARS)) {
+    const top = topSpeed(setup)
+    const [car] = createRace([{ id: 'me', model }], 'spire', 'tour', 0, false).cars
+    Object.assign(car, { s: pad.s - padSpan(pad), x: pad.x, v: top - 1, turbo: 4, boost: 100 })
+    for (let i = 0; i < 90; i++) {
+      predictCar(car, { gas: true, boost: true }, DT, { obstacles: [], recovery: 1 })
+      assert.ok(car.v <= top + 1e-9, model)
+    }
+    Object.assign(car, { s: pad.s - padSpan(pad), x: pad.x, vx: 0, v: top + 5, turbo: 4 })
+    predictCar(car, { gas: true })
+    assert.ok(car.v < top + 5 && car.v > top + 4, model)
+  }
 })
