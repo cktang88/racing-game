@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from 'node:crypto'
 import { CHASSIS, AERO, FINISH, LIVERY, DECAL, wheelOptions } from '../shared/styles.js'
 import { WebSocketServer } from 'ws'
 import { modelFor, powerFor } from '../shared/powers.js'
+import { isLevel } from '../shared/rivals.js'
 import { DT, GRID, COLORS, createRace, stepRace } from '../shared/sim.js'
 import { WIRE_VERSION, compactFrame } from '../shared/snapshot.js'
 import { lapsFor, RACE_LIMIT } from '../shared/tuning.js'
@@ -83,6 +84,7 @@ function lobby(room) {
     quick: room.quick,
     rematch: room.heats > 0,
     fillBots: room.fillBots,
+    botLevels: room.botLevels,
     track: room.track,
     players: [...room.members].map(ws => ws.player),
     reserved: room.away.size,
@@ -138,7 +140,7 @@ function start(room) {
   const players = [...room.members].map(ws => ws.player)
   // A rematch can start while a driver is reconnecting.
   for (const seat of room.away.values()) players.push(seat.player)
-  room.race = createRace(players, room.track, 'sport', room.heats++, room.fillBots)
+  room.race = createRace(players, room.track, 'sport', room.heats++, room.fillBots, room.botLevels)
   rotateGrid(room, players)
   room.race.id = randomUUID()
   room.substitutes = new Set()
@@ -446,6 +448,8 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
           receipts: new Map(),
           quick,
           fillBots: true,
+          // One level per grid slot, so each rival keeps theirs as seats fill.
+          botLevels: Array(GRID).fill('sport'),
           track,
           phase: 'lobby',
           heats: 0,
@@ -552,6 +556,14 @@ export function connectRaces(server, { heartbeatMs = 2500, onSocket } = {}) {
       if (data.type === 'fillBots' && host && !room.quick && room.phase === 'lobby') {
         if (typeof data.enabled !== 'boolean' || data.enabled === room.fillBots) return
         room.fillBots = data.enabled
+        return lobby(room)
+      }
+      if (data.type === 'botLevel' && host && !room.quick && room.phase === 'lobby') {
+        const { slot, level } = data
+        // The host always holds the first slot.
+        if (!Number.isInteger(slot) || slot < 1 || slot >= GRID || !isLevel(level)) return
+        if (room.botLevels[slot] === level) return
+        room.botLevels[slot] = level
         return lobby(room)
       }
       if (data.type === 'track' && host && !room.quick && room.phase === 'lobby') {

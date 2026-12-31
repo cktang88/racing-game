@@ -1,6 +1,6 @@
 # Via Imperia balance retest
 
-The measurements below predate shared catch-up. See the [192-race comparison](bots.md) for the effect of extending the same assistance to bots.
+The measurements below predate shared catch-up. See the [192-race comparison](bots.md) for the effect of extending the same assistance to bots, which has since been removed.
 
 Falco S won **27 of 100** scripted races on Via Imperia. On the retired Delta Crown course at `75fdcf7` it won **19 of 20**. The route, corner physics, impacts and acceleration changed together, so the comparison cannot isolate the effect of any one change.
 

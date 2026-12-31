@@ -77,15 +77,16 @@ test('line trim reaches 35% at 750 m and caps at 50% at 1 km in both directions'
   }
 })
 
-test('only steering into a bend starts an automatic slide, manual takeover preserves release', () => {
+test('only a person steering into a bend starts an automatic slide, manual takeover preserves release', () => {
   for (const bot of [false, true]) {
-    for (const [gap, steer, brake, drift] of [
+    for (const [gap, steer, brake, slides] of [
       [999, 1, false, false],
       [1000, 1, false, true],
       [1500, 0, false, false],
       [1100, -1, false, false],
       [1200, 1, true, false]
     ]) {
+      const drift = slides && !bot
       const { race, rear } = field(gap)
       const intent = { until: 1, route: 0, steer, brake, gas: true, pace: 1 }
       Object.assign(rear, { bot, intent, deficit: 0 })
@@ -105,7 +106,7 @@ test('only steering into a bend starts an automatic slide, manual takeover prese
   }
 })
 
-test('players and bots have identical recovery at full throttle and during boost', () => {
+test('only players get recovery at full throttle and during boost', () => {
   for (const boost of [false, true]) {
     const speeds = []
     for (const gap of [10, 510, 1400]) {
@@ -123,7 +124,7 @@ test('players and bots have identical recovery at full throttle and during boost
       }
     }
     for (const [i, v] of speeds.entries())
-      assert.ok(Math.abs(v / speeds[0] - (i < 2 ? 1 : 1.2)) < 1e-6, speeds.join())
+      assert.ok(Math.abs(v / speeds[0] - (i < 2 || i % 2 ? 1 : 1.2)) < 1e-6, speeds.join())
   }
 })
 

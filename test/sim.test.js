@@ -288,10 +288,14 @@ test('steering through turns beats holding gas alone on every Tour circuit', () 
       if (manual) {
         assert.ok(player.finish > 0 && player.stats.passes > 0)
         assert.ok(nearby / ticks > 0.1, track.name)
-      } else assert.equal(player.rank, GRID)
+      } else {
+        // Tour's slowest bots get no catch-up, so a wall rider can pass a
+        // couple of them, but never reaches the middle of the field.
+        assert.ok(player.rank >= GRID - 2, track.name + ' ' + player.rank)
+      }
       times.push(player.finish ?? 360)
     }
-    // Wall riding still finishes last with full long-gap penalty relief.
+    // Wall riding still costs 25 seconds with full long-gap penalty relief.
     assert.ok(times[0] - times[1] >= 25, track.name + ' ' + times.join(' vs '))
   }
 })

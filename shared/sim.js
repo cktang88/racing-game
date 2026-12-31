@@ -1,6 +1,6 @@
 import { LAPS, lapsFor, TUNE, burst, driftBurst } from './tuning.js'
 import { PAD, padSpan, LOOSE, gridSlots, onShoulder, onGravel } from './surfaces.js'
-import { LEVELS, RIVALS, rivalInput } from './rivals.js'
+import { RIVALS, isLevel, rivalInput } from './rivals.js'
 import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
 import { stepGates } from './shiftgate.js'
@@ -34,7 +34,7 @@ function standings(cars) {
   return sorted
 }
 
-export function createRace(players = [], trackId = 'lido', difficulty = 'sport', plan = 0, fillBots = true) {
+export function createRace(players = [], trackId = 'lido', difficulty = 'sport', plan = 0, fillBots = true, botLevels = []) {
   const track = trackFor(trackId)
   const pilots = players.slice(0, GRID).map((player, i) => ({
     id: player.id,
@@ -88,6 +88,8 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
       rims: pilot.rims,
       wheelStyle: pilot.wheelStyle,
       bot: pilot.bot,
+      // A bot's own level. Null follows the race, as do stand-ins for people.
+      level: pilot.bot && isLevel(botLevels[i]) ? botLevels[i] : null,
       track: track.id,
       rank: 0,
       route: 0,
@@ -160,7 +162,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
     // Eight repeatable opponent strategies. A restart repeats the same
     // race. A new heat can change when rivals boost and which fork they take.
     plan: Number.isSafeInteger(plan) ? plan & 7 : 0,
-    difficulty: typeof difficulty === 'string' && Object.hasOwn(LEVELS, difficulty) ? difficulty : 'sport',
+    difficulty: isLevel(difficulty) ? difficulty : 'sport',
     time: 0,
     cars,
     pickups: makePickups(track),
@@ -184,18 +186,20 @@ function gapWeight(distance, full, start = 12) {
 
 // Freeze the field before handling any hits or moving any car. Prediction
 // derives these same values from positions, including across the lap seam.
+// Catch-up belongs to people. A bot, or a stand-in for an absent driver, gets
+// no deficit, so it never earns penalty relief, extra line trim or auto-drift.
 export function updateDeficits(cars, end) {
   let front = -Infinity
   for (const car of cars) front = Math.max(front, car.finish != null ? end : Math.min(car.s, end))
   for (const car of cars) {
-    car.deficit = car.finish != null ? 0 : Math.max(0, front - car.s)
+    car.deficit = car.bot || car.finish != null ? 0 : Math.max(0, front - car.s)
     car.relief = 0.8 * gapWeight(car.deficit, 1000, 400)
   }
   return front
 }
 
-// Sample unwrapped race progress before moving anyone. The same rule applies
-// across driver changes. A finished leader's camera run-out cannot widen gaps.
+// Sample unwrapped race progress before moving anyone. Bots count towards the
+// gaps but never receive a speed bonus themselves. A finished leader's camera run-out cannot widen gaps.
 export function recoveryFactors(cars, factors) {
   const leader = cars.find(c => c.rank === 1)
   const front = leader?.finish != null
@@ -204,7 +208,7 @@ export function recoveryFactors(cars, factors) {
   for (let i = 0; i < cars.length; i++) {
     const car = cars[i]
     factors[i] = 0
-    if (car.finish != null || car.rank <= 1 || front < 80 || cars.length < 2) continue
+    if (car.bot || car.finish != null || car.rank <= 1 || front < 80 || cars.length < 2) continue
     let ahead
     for (const other of cars) if (other.rank === car.rank - 1) ahead = other
     if (!leader || !ahead) continue

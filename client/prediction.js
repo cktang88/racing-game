@@ -1,5 +1,5 @@
 import { lapsFor } from '../shared/tuning.js'
-import { rivalPace } from '../shared/rivals.js'
+import { levelOf, rivalPace } from '../shared/rivals.js'
 import { DT, predictCar, recoveryFactors, updateDeficits } from '../shared/sim.js'
 import { trackFor } from '../shared/track.js'
 import { advanceAlong, limitsAt, moveGates } from '../shared/course.js'
@@ -195,7 +195,7 @@ export function racePrediction() {
       buttons.steer = c.steer
       buttons.brake = !c.finish && c.braking
       buttons.gas = !c.finish && !c.lifting
-      buttons.pace = c.bot && c.finish == null ? rivalPace(race.difficulty, i, track.id) : 1
+      buttons.pace = c.bot && c.finish == null ? rivalPace(levelOf(race, c), i, track.id) : 1
       buttons.boost = !c.finish && c.boostHeld
       buttons.drift = !c.finish && c.drifting && !c.autoDrift
     }

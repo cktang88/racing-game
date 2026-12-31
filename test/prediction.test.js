@@ -190,7 +190,7 @@ test('a remote lift, fixed Tour pace and an expiring free boost survive a compac
   }
 })
 
-test('a trailing bot gets the same recovery in a compact forecast and a server step', () => {
+test('a trailing bot gets no recovery in a compact forecast or a server step', () => {
   for (const difficulty of ['tour', 'legend']) {
     const race = raceAt()
     race.difficulty = difficulty
@@ -210,7 +210,7 @@ test('a trailing bot gets the same recovery in a compact forecast and a server s
     const start = other.v
     racePrediction()(race, me, frameFor(race), gas, DT, 3, 3 * DT, 0)
     close(other.v, truth.cars[1].v)
-    close(other.v - start, (unaided.v - start) * 1.15)
+    close(other.v - start, unaided.v - start)
   }
 })
 

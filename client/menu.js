@@ -8,6 +8,7 @@ import { itemIcon } from './pickups.js'
 import { ITEMS, RACE_ITEMS } from '../shared/items.js'
 import { circuitPicker, circuitBar } from './circuit-picker.js'
 import { trackFor } from '../shared/track.js'
+import { LEVELS, RIVALS } from '../shared/rivals.js'
 import { CARS } from '../shared/models.js'
 import { POWERS, powerFor } from '../shared/powers.js'
 import { recap, trophyRoom } from './recap.js'
@@ -166,7 +167,7 @@ export function inspectEntrant(room, selected) {
   const caption = main.querySelector('.grid-power')
   caption.innerHTML = `<b></b>${icon(power)}<strong>${POWERS[power].name}</strong><span>${POWERS[power].description}</span>`
   caption.querySelector('b').textContent = driver.name
-  for (const button of main.querySelectorAll('[data-entrant]'))
+  for (const button of main.querySelectorAll('[data-entrant]:not([data-bot])'))
     button.setAttribute('aria-pressed', String(button.dataset.entrant === driver.id))
 }
 
@@ -184,28 +185,42 @@ export function lobby(room, id, selected = id) {
     ? room.reserved + ' reconnecting'
     : !fill
       ? 'Players only'
-      : count < 8
-        ? 'Bots fill open spots'
-        : 'Full grid'
+      : count === 8
+        ? 'Full grid'
+        : host && !room.quick && room.botLevels
+          ? 'Select a bot to set its level'
+          : 'Bots fill open spots'
   const drivers = room.players.map(
     (p, i) => `<li style="--paint:${p.color}" class="${id === p.id ? 'self' : ''}">
     <button ${count === 1 ? 'disabled' : ''}>
     <strong>0${i + 1}</strong><span></span>${id === p.id ? '<b>You</b>' : ''}${i === 0 ? '<b>Host</b>' : ''}
     <small>${models[p.model ?? p.power]}</small></button></li>`
   )
+  // Reconnecting drivers hold the slots right after the drivers present.
+  const taken = count + (room.reserved || 0)
+  const bots = !fill || room.quick || !room.botLevels ? [] : RIVALS.slice(taken).map((rival, i) => {
+    const slot = taken + i
+    const level = room.botLevels[slot]
+    const { name } = LEVELS[level]
+    const pips = '<i></i>'.repeat(Object.keys(LEVELS).indexOf(level) + 1)
+    return `<li style="--paint:${rival.color}" class="bot">
+    <button data-entrant="bot${slot}" data-bot="${slot}" aria-label="${rival.name}, bot level ${name}${host ? '. Change level' : ''}" ${host ? '' : 'disabled'}>
+    <strong>0${slot + 1}</strong><span>${rival.name}</span><b>Bot</b>
+    <small><em aria-hidden="true">${pips}</em>${name}${host ? icon('next') : ''}</small></button></li>`
+  })
   present(`<section class="panel paddock race-room">
     <header>${back}<h2>${room.rematch ? 'Rematch lobby' : room.quick ? 'Quick race' : 'Race room'}</h2></header>
     ${circuitBar(room.track, { editable: host && !room.quick, rematch: room.rematch })}
     ${room.quick ? '<h3>Starting in <span id="wait"></span> s</h3>' : `<div class="invite-row">${btn('copy', 'Code <b>' + room.code + '</b><span>Copy link</span>' + icon('copy'), 'roomcode')}${toggle}</div>`}
     <div class="entrants">
       <p>${count} / 8 · ${status}${btn('garage', icon('garage') + 'Edit car', 'edit-car')}</p>
-      <ol class="book" aria-label="Drivers in this room">${drivers.join('')}</ol>
+      <ol class="book" aria-label="Drivers in this room">${drivers.concat(bots).join('')}</ol>
     </div>
     ${host ? primary('start', room.quick ? 'Start now' : 'Start race') : '<p class="standby">Waiting for the host to start</p>'}
     <p class="grid-tip">Select a driver to inspect their car. Edits are shared live.</p>
   </section><aside class="grid-power" aria-live="polite" ${count === 1 ? 'hidden' : ''}></aside>`)
   const list = main.querySelector('.entrants ol')
-  list.querySelectorAll('button').forEach((button, i) => {
+  list.querySelectorAll('button:not([data-bot])').forEach((button, i) => {
     button.dataset.entrant = room.players[i].id
     button.querySelector('span').textContent = room.players[i].name
   })

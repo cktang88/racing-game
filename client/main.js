@@ -1003,6 +1003,17 @@ document.addEventListener('click', async e => {
     audio.play('click')
     return
   }
+  if (page === 'lobby' && button.dataset.bot) {
+    const slot = Number(button.dataset.bot)
+    const levels = Object.keys(LEVELS)
+    const level = levels[(levels.indexOf(room.botLevels[slot]) + 1) % levels.length]
+    // Show the choice now so quick repeated presses keep stepping.
+    room.botLevels[slot] = level
+    send('botLevel', { slot, level })
+    ui.lobby(room, id, preview.view(room, id))
+    audio.play('click')
+    return
+  }
   if (page === 'lobby' && button.dataset.entrant) {
     const selected = preview.view(room, id, button.dataset.entrant)
     ui.inspectEntrant(room, selected)

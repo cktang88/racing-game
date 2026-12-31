@@ -304,6 +304,15 @@ test('restoring a race between decisions reproduces the same choices and contact
   assert.deepEqual(JSON.parse(JSON.stringify(r)), JSON.parse(JSON.stringify(restored)))
 })
 
+test('each bot can have its own level without changing the others or a person', () => {
+  const picks = ['legend', 'tour', 'legend', 'pro', 'bogus']
+  const race = createRace([{ id: 'me' }], 'lido', 'sport', 0, true, picks)
+  assert.deepEqual(race.cars.map(c => c.level), [null, 'tour', 'legend', 'pro', null, null, null, null])
+  stepRace(race, {})
+  for (const [i, car] of race.cars.entries())
+    if (car.bot) assert.equal(car.intent.pace, rivalPace(car.level ?? 'sport', i, 'lido'))
+})
+
 test('a boost launch leaves room to move at every difficulty, including the centre front car', () => {
   for (const difficulty of levels)
     for (const track of Object.values(TRACKS)) {

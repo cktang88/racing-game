@@ -14,6 +14,9 @@ export const LEVELS = {
   legend: { name: 'Legend', description: 'Veterans fight for the apex and pounce on every gap.' }
 }
 
+export const isLevel = key => typeof key === 'string' && Object.hasOwn(LEVELS, key)
+export const levelOf = (race, car) => car.level ?? race.difficulty
+
 // Each grid slot has a regular driver. A substitute uses this slot's
 // strategy while keeping the absent player's own power and car.
 export const RIVALS = [
@@ -418,7 +421,7 @@ export function rivalInput(race, car, i, track, end) {
   const { time } = race
   const prior = car.intent
   if (prior && time < prior.until && car.route === prior.route) return prior
-  const { skill, interval } = groups[race.difficulty]
+  const { skill, interval } = groups[levelOf(race, car)]
   // Shortcut progress follows the main spline. Convert it to road
   // metres for closing speeds, passing distances and weapon ranges.
   const rate = car.route ? track.sample(car.s, 0, car.route).rate : 1
@@ -538,7 +541,7 @@ export function rivalInput(race, car, i, track, end) {
     steer,
     brake,
     partial: true,
-    pace: rivalPace(race.difficulty, i, track.id),
+    pace: rivalPace(levelOf(race, car), i, track.id),
     gas:
       attacking ||
       driver.holdsGas ||

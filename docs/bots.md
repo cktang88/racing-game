@@ -1,5 +1,7 @@
 # Shared catch-up for human drivers and bots
 
+> Superseded: bots no longer receive any catch-up assistance. These figures record the earlier shared rule.
+
 The bot-only median finish spread fell 46% from 20.55 s to 11.17 s. In the six-bot field, the skilled scripted player finished ahead of the novice in all 24 matchups both before and after. The same skilled player won every race on Tour and Sport in both the six-bot and seven-bot grids. Pro and Legend got harder.
 
 The main risk is the novice experience. Against seven bots on Tour, the novice script's mean place dropped from 2.50 to 4.67. On Sport, it fell from 4.00 to 8.00. Tour remains the recommended starting tier. A larger sample of players should inform any difficulty changes. No planner or difficulty tuning is included.

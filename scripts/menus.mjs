@@ -88,6 +88,12 @@ try {
       wins: 1
     })
     const room = { track: 'caldera', code: 'ABCD2', players: roster }
+    const botRoom = {
+      ...room,
+      players: roster.slice(0, 2),
+      fillBots: true,
+      botLevels: ['sport', 'sport', 'tour', 'sport', 'pro', 'legend', 'sport', 'tour']
+    }
     ui.tools(driver, false, false)
     const modal = document.getElementById('modal')
     const results = roster.map((car, i) => ({
@@ -133,6 +139,8 @@ try {
       multi: () => ui.friends('', 'caldera'),
       lobby: () => ui.lobby(room, '0'),
       'lobby-guest': () => ui.lobby(room, '6', '0'),
+      'lobby-bots': () => ui.lobby(botRoom, '0'),
+      'lobby-bots-guest': () => ui.lobby(botRoom, '1', '0'),
       'results-clear': () =>
         ui.results(
           results.map((car, i) =>
@@ -265,6 +273,8 @@ try {
           'multi',
           'lobby',
           'lobby-guest',
+          'lobby-bots',
+          'lobby-bots-guest',
           'results-guest',
           'results-series',
           'results-sprint',
@@ -363,7 +373,7 @@ try {
           if (box.top < 0 || box.bottom > innerHeight) issues.push('home control outside screen')
         }
       }
-      if (name === 'lobby' || name === 'lobby-guest') {
+      if (name.startsWith('lobby')) {
         const caption = document.querySelector('.grid-power')
         const selected = owner.querySelector('[data-entrant][aria-pressed="true"]')
         if (selected?.dataset.entrant !== '0' || !caption.textContent.includes('Pursuit'))
@@ -374,7 +384,7 @@ try {
           issues.push('car preview overlaps controls')
         if (owner.scrollHeight > owner.clientHeight + 2) issues.push('driver list pushes panel off screen')
       }
-      if (name === 'lobby') {
+      if (name === 'lobby' || name === 'lobby-bots') {
         const start = owner.querySelector('[data-act="start"]').getBoundingClientRect()
         const roster = owner.querySelector('.entrants ol').getBoundingClientRect()
         if (start.top < roster.bottom - 1 || start.bottom > innerHeight + 1)

@@ -542,6 +542,25 @@ body:is([data-view='solo'], [data-view='multi'], [data-view='lobby']) #wash {
   flex: none;
   color: #d5e3f4;
 }
+.entrants .bot small {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.entrants .bot em {
+  display: flex;
+  gap: 0.12em;
+}
+.entrants .bot i {
+  width: 0.3em;
+  height: 0.62em;
+  background: var(--foam);
+  transform: skewX(-9deg);
+}
+.entrants .bot svg {
+  width: 0.9em;
+  height: 0.9em;
+}
 .entrants .self {
   background: #fff;
   color: #07131f;

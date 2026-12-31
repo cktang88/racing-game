@@ -2,15 +2,15 @@
 
 ## Distant drivers
 
-The [current allowances](driving.md#drive) give the same protection to a person or a bot at the same deficit. On each simulation tick, the server samples all positions before resolving any weapons or contacts. A finished leader stays at the line for this calculation. The client repeats it when predicting between server updates. Only the distinction between a held manual drift and an automatic slide needs a separate bit on the wire.
+The [current allowances](driving.md#drive) apply only to people. Bots and stand-ins get no assistance at any deficit. On each simulation tick, the server samples all positions before resolving any weapons or contacts. A finished leader stays at the line for this calculation. The client repeats it when predicting between server updates. Only the distinction between a held manual drift and an automatic slide needs a separate bit on the wire.
 
 The [three-car check](recovery-field.csv) ran the same factory Vespro GT on all six circuits with both starting orders. The skilled script beat both weaker scripts in 12 of 12 races. The median lead was 14.97 seconds and the smallest was 9.12 seconds. Only the two Spire races reached auto-drift, with at least one driver using it for 24.15 and 22.17 seconds respectively. This checks a fixed set of driving styles and seeds. It cannot establish win rates for human players.
 
-Run `node scripts/recovery-field.mjs` to repeat that check. Run `node --test test/relief.test.js test/prediction.test.js` for staged gaps, bot and human parity, coasting, contacts and steering corrections.
+Run `node scripts/recovery-field.mjs` to repeat that check. Run `node --test test/relief.test.js test/prediction.test.js` for staged gaps, unassisted bots, coasting, contacts and steering corrections.
 
 ## Earlier corner tests
 
-The measurements below predate shared catch-up. See the [192-race comparison](bots.md) for the effect of extending the same assistance to bots.
+The measurements below predate shared catch-up. See the [192-race comparison](bots.md) for the effect of extending the same assistance to bots, which has since been removed.
 
 At the same radius, 20% more speed demands 44% more lateral force. Applying the full bonus through a bend meant the tyres could saturate much sooner than a driver expected.
 

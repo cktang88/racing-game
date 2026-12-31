@@ -1447,6 +1447,35 @@ test('only the private host can change bot fill between heats', limit, async t =
   assert.equal((await host.next('grid')).race.cars.filter(c => c.bot).length, 6)
 })
 
+test('only the private host can set each bot level, and the choices last for rematches', limit, async t => {
+  const { host, friend, room } = await pair(t)
+  const levels = Array(GRID).fill('sport')
+  assert.deepEqual(room.botLevels, levels)
+  friend.send('botLevel', { slot: 3, level: 'legend' })
+  await friend.flush()
+  for (const bad of [{ slot: 0, level: 'pro' }, { slot: 8, level: 'pro' }, { slot: '3', level: 'pro' }, { slot: 3, level: 'toString' }, { slot: 3 }])
+    host.send('botLevel', bad)
+  await host.flush()
+  assert.deepEqual(room.botLevels, levels)
+  for (const [slot, level] of [[3, 'legend'], [6, 'tour']]) {
+    levels[slot] = level
+    host.send('botLevel', { slot, level })
+    for (const driver of [host, friend]) assert.deepEqual((await driver.next('lobby')).botLevels, levels)
+  }
+  host.send('start')
+  for (const driver of [host, friend]) {
+    const { race } = await driver.next('grid')
+    assert.deepEqual(race.cars.map(c => c.level), [null, null, ...levels.slice(2)])
+  }
+  host.send('botLevel', { slot: 4, level: 'pro' })
+  await host.flush()
+  room.ticks = 0
+  room.deadline = 0
+  for (const driver of [host, friend]) await driver.next('results')
+  host.send('again')
+  for (const driver of [host, friend]) assert.deepEqual((await driver.next('lobby')).botLevels, levels)
+})
+
 test('quick rematches keep the group, leave matchmaking and wait for the host to pick a circuit', limit, async t => {
   const { client, rooms } = await setup(t)
   const a = await client(), b = await client(), outsider = await client()
