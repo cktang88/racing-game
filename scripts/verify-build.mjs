@@ -20,6 +20,15 @@ for (const name of ['approach', 'distance']) {
   )
 }
 assert.equal(files.filter(name => /^rival-worker-[\w-]+\.js$/.test(name)).length, 1, 'Missing rival worker')
+// Safari runs a module worker again when a later chunk imports its entry
+// file (WebKit bug 324459). The second copy steals the messages.
+const entries = files.filter(name => /worker-[\w-]+\.js$/.test(name))
+assert.ok(entries.some(name => name.startsWith('render-worker-')), 'Missing render worker')
+for (const file of files.filter(name => name.endsWith('.js'))) {
+  const code = await readFile(resolve(assets, file), 'utf8')
+  for (const [, target] of code.matchAll(/(?:from|import)\s*\(?\s*["'`]\.\/([\w-]+\.js)["'`]/g))
+    assert.ok(!entries.includes(target), file + ' imports the worker entry ' + target)
+}
 const chunks = files.filter(name => /^race-engine-[\w-]+\.js$/.test(name))
 assert.equal(chunks.length, 1, 'Expected one hashed entry for the browser simulation')
 const browser = await import(pathToFileURL(resolve(assets, chunks[0])))
