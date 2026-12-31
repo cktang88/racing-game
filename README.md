@@ -8,11 +8,14 @@
 
 Jump the pack above the coast, thread a six-wheeler through a canyon or drift through Nami’s lantern market after rain. Pick your car, fit one of **16 driver powers** and race seven rivals alone or with friends. The same 60 Hz simulation runs the solo championship and the multiplayer server.
 
-[Drive](#drive) · [Circuits](#circuits) · [Photos](#a-lap-in-pictures) · [Garage](#pick-a-car) · [Offline](#offline-edition) · [Host a room](#race-with-friends) · [Driver’s guide](docs/driving.md) · [Stone, glass and tyre effects](docs/stone-review.md) · [Bot races](docs/bots.md)
+**[Optimization guide](docs/optimization-guide.md)** · [Drive](#drive) · [Circuits](#circuits) · [Photos](#a-lap-in-pictures) · [Garage](#pick-a-car) · [Offline](#offline-edition) · [Host a room](#race-with-friends) · [Driver’s guide](docs/driving.md) · [Stone, glass and tyre effects](docs/stone-review.md) · [Bot races](docs/bots.md)
 
 **The flypast waits for you.** Take the Spire bridge seven seconds behind a friend and you’ll still catch the planes crossing your bonnet. Your approach sets off the [trackside events](docs/course-action.md) and their stereo sound on your own device. Another driver can’t set them off for you or hear yours. Once the action starts, it keeps moving even if you brake. The debris is harmless. Choose **Settings → Motion → Reduced** for a quieter lap.
 
 **Catch the details in Replay.** On the results screen choose **Replay → Trackside** or press **T** to jump between the gold diamonds. Choose **Lance strike** or **Return tilt** in Bellfort to watch either joust from the rail. Press **R** twice for half speed. [Watch the joust](docs/bellfort-joust.md) · [Find all thirteen scenes](docs/course-action.md#find-a-scene-in-replay)
+
+> ### ⚡ [Optimization guide](docs/optimization-guide.md)
+> **Working on the code? Read this first.** How the game stays fast on WebGPU and WebGL, [the Safari bugs we hit](docs/optimization-guide.md#safari), what made online races feel responsive, and what didn't work. Measure your own device at `/benchmark`.
 
 ## Run locally
 
