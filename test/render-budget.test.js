@@ -108,6 +108,49 @@ test('a sustained 20 fps switches lighting early and recovers pixels before cost
   assert.equal(budget.shadows(true), true)
 })
 
+test('a weak GPU with many CPU cores reaches the rescue tier, and one that recovers leaves it', () => {
+  const screen = { width: 1920, height: 1080, ratio: 1 }
+  const area = budget => 1920 * 1080 * budget.ratio(screen, true) ** 2
+  for (const mode of ['auto', 'speed']) for (const limited of [false, true]) {
+    const budget = frameBudget(false, false, limited)
+    budget.reset(mode)
+    let last = area(budget)
+    for (let i = 0; i < 200; i++) {
+      budget.frame(0.05, true)
+      assert.ok(area(budget) <= last + 1, 'the picture grew while slow')
+      last = area(budget)
+    }
+    assert.ok(Math.abs(last - 480 * 270) < 1)
+    assert.ok(budget.detail(true) < 0.5 && !budget.shadows(true))
+    // The garage and parked car keep their own size.
+    assert.ok(budget.ratio(screen, false) > 0.5)
+    for (let i = 0; i < 3000; i++) budget.frame(1 / 60, true)
+    assert.ok(area(budget) > 640 * 360)
+    assert.ok(budget.detail(true) > 0.5)
+  }
+  const maximum = frameBudget(false)
+  maximum.reset('ultra')
+  for (let i = 0; i < 200; i++) maximum.frame(0.05, true)
+  assert.equal(maximum.ratio(screen, true), 1)
+})
+
+test('a size that keeps proving too slow is retried less and less often', () => {
+  const budget = frameBudget(false)
+  budget.reset('auto')
+  const raises = []
+  let previous = 1
+  for (let t = 0; t < 120; ) {
+    const dt = previous > 0.8 ? 1 / 30 : 1 / 60
+    const scale = budget.frame(dt, true)
+    t += dt
+    if (scale > previous) raises.push(t)
+    previous = scale
+  }
+  const gaps = raises.slice(1).map((t, i) => t - raises[i])
+  assert.ok(raises.length < 12, raises.length + ' raises')
+  assert.ok(gaps.at(-1) > 4 * gaps[0])
+})
+
 test('HDR multisampling follows the race and is restored for the showroom and maximum quality', () => {
   for (const software of [true, false]) {
     const samples = [],

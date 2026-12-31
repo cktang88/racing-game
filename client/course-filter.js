@@ -9,7 +9,7 @@ export function courseFilter(software, limited, webgl = false) {
   const widths = new Map()
   const scans = new Set()
   let modest = limited,
-    fastLight = software
+    fastLight = software || limited
   function add(material) {
     if (webgl && !scans.has(material) && drySurfaceLight(material, software)) {
       scans.add(material)
@@ -31,7 +31,7 @@ export function courseFilter(software, limited, webgl = false) {
     // Three includes defines in the program key. Change the lighting
     // variant only at a settings switch, never in response to frame time.
     const speed = quality === 'speed'
-    const fast = speed || (software && quality === 'auto')
+    const fast = speed || ((software || limited) && quality === 'auto')
     if (fastLight !== fast) {
       fastLight = fast
       for (const material of scans) {

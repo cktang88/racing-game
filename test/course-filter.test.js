@@ -101,7 +101,7 @@ test('Lambert roads interpolate the last probe mip without moving direct light o
 })
 
 test('Performance lights dry WebGL scans with the existing wear, packed channels and sun shadow', () => {
-  const filter = courseFilter(false, true, true)
+  const filter = courseFilter(false, false, true)
   const packed = scan(4)
   const scans = { map: scan(4), normalMap: scan(4), aoMap: packed, roughnessMap: packed }
   const road = roadWear(new MeshPhysicalMaterial(scans), { id: 'caldera' }, null, scan(4))
@@ -139,6 +139,18 @@ test('Performance lights dry WebGL scans with the existing wear, packed channels
   filter.clear()
   filter.graphics('speed')
   assert.equal(road.version, version + 2)
+})
+
+test('a small device starts Adaptive with the cheaper dry lighting and never relinks it mid-race', () => {
+  const filter = courseFilter(false, true, true)
+  const road = roadWear(new MeshPhysicalMaterial({ map: scan(4), normalMap: scan(4) }), { id: 'caldera' }, null, scan(4))
+  filter.add(road)
+  const { version } = road
+  assert.equal(road.defines.FAST_DRY_LIGHT, 1)
+  for (const quality of ['auto', 'speed', 'auto']) filter.graphics(quality)
+  assert.equal(road.version, version)
+  filter.graphics('ultra')
+  assert.equal(road.defines.FAST_DRY_LIGHT, undefined)
 })
 
 test('WebGPU, software PBR, wet surfaces, metals, cutouts and glowing lava keep their own lighting', () => {

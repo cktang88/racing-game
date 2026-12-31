@@ -221,7 +221,10 @@ test('Auto reacts quickly to sustained overload and ignores an isolated long fra
     for (let i = 0; i < 15; i++) assert.equal(budget.frame(1 / 60, true), 1)
     for (let i = 0; i < 3; i++) assert.equal(budget.frame(0.08, true), 1)
     assert.ok(budget.frame(0.08, true) <= 0.7)
-    for (let i = 0; i < 20; i++) assert.ok(budget.frame(0.08, true) >= 0.6)
+    // The normal floor holds first, then the rescue tier takes over.
+    for (let i = 0; i < 7; i++) assert.ok(budget.frame(0.08, true) >= 0.6)
+    for (let i = 0; i < 40; i++) budget.frame(0.08, true)
+    assert.ok(budget.detail(true) < 0.5)
     budget.reset('ultra')
     for (let i = 0; i < 20; i++) assert.equal(budget.frame(0.08, true), 1)
   }

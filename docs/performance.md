@@ -97,7 +97,11 @@ To reproduce the starting resolution of a 1080p laptop, use `LAPTOP=1 PROFILE=fo
 
 On the road, **Settings → Graphics → Adaptive** starts the 3D buffer at 75% of each dimension when the browser reports at most four logical cores or at most 4 GB of memory. For a desktop-sized screen, the base image is capped at 1280 × 720 pixels in area before scaling. On a typical 1080p laptop that gives a 960 × 540 first frame. That is 44% fewer pixels than the capped base. The browser scales the image to the window. The instruments, nameplates, menus and touch targets keep their normal resolution.
 
-Frame pacing adjusts resolution while driving. A run of four frames slower than 16 fps or eight below 22 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. The lighting and distant car budgets stay stable on a modest device to avoid switching shadows on mid-corner. **Performance** starts lower. **Maximum** keeps its full effects and disables adaptive scaling. The stationary garage has its own budget. Software WebGL has a separate, smaller racing buffer.
+Frame pacing adjusts resolution while driving. A run of four frames slower than 16 fps or eight below 22 fps lets the renderer react early. Recovery needs sustained headroom above 54 fps. The lighting and distant car budgets stay stable on a modest device to avoid switching shadows on mid-corner. If a device still cannot hold 34 fps at the usual floor, whatever its core count, Adaptive and Performance switch to a rescue tier. It draws as little as 480 × 270 on a 16:9 desktop and keeps the shortest scenery ranges. It ends once the device holds 54 fps at the tier's largest size. A size that turns out too slow is retried after twice the wait each time.
+
+On the software renderer described above, five places per circuit took a median 245 ms at 960 × 540 and 100 ms at 480 × 270 on Costa Lido, and 256 against 112 ms on Bellfort Vale. Capping the draw distance at 350 m saved at most about 20% in one place and usually nothing, since the far landscape is already a baked panorama, so the horizon stays. A device that reports few cores or little memory also starts Adaptive with Performance's cheaper dry surface lighting.
+
+**Performance** starts lower. **Maximum** keeps its full effects and disables adaptive scaling. The stationary garage has its own budget. Software WebGL has a separate, smaller racing buffer.
 
 ### First pickup row
 

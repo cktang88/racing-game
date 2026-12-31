@@ -1,4 +1,7 @@
 export const MIN_SCENE_PIXELS = 165000
+// The rescue tier can halve a 960 × 540 image in each direction.
+const LEAN_PIXELS = 129600
+const LEAN_DETAIL = 0.45
 
 // Hints can be withheld for privacy. Unreported values leave Adaptive on
 // its normal path. Maximum always overrides a conservative first guess.
@@ -20,12 +23,18 @@ export function frameBudget(software, handheld = false, limited = false) {
     severe = 0,
     slow = 0,
     lightPass = false,
+    lean = false,
+    stuck = 0,
+    patience = 1,
+    raised = Infinity,
     scale = 1,
     quality = 'auto'
   function reset(mode = quality) {
     quality = mode
-    count = seconds = waiting = good = severe = slow = 0
-    lightPass = false
+    count = seconds = waiting = good = severe = slow = stuck = 0
+    lightPass = lean = false
+    patience = 1
+    raised = Infinity
     // Start Performance at half size and earn pixels back on a fast
     // countdown. Leave the parked car and the Adaptive preview untouched.
     if (quality === 'speed') scale = software ? 0.69 : 0.5
@@ -52,15 +61,41 @@ export function frameBudget(software, handheld = false, limited = false) {
     if (!overloaded && count < sample) return scale
     let floor = modest || quality === 'speed' ? 0.5 : 0.6
     if (software) floor = quality === 'speed' ? 0.55 : 0.75
-    const ceiling = quality === 'speed' ? 0.69 : 1
+    // Core counts say little about integrated graphics. When the usual
+    // floor still cannot hold 34 fps, let the picture and the distant
+    // scenery drop further. Leave only after earning those pixels back.
+    if (!software && !lean) {
+      stuck = scale <= floor && (overloaded || average > 1 / 34) ? stuck + 1 : 0
+      if (stuck >= 2) {
+        const before = pixels(true)
+        lean = lightPass = true
+        stuck = 0
+        // Continue from the same size on the smaller base.
+        scale = Math.min(1, Math.ceil(16 * scale * Math.sqrt(before / pixels(true))) / 16)
+      }
+    }
+    if (lean) floor = mobile ? 0.4375 : 0.375
+    const ceiling = quality === 'speed' && !lean ? 0.69 : 1
+    // Pixels that were just restored did not fit. Wait twice as long before
+    // trying again. Every trip reallocates the buffers and shows as a hitch.
+    raised++
+    const previous = scale
     if (overloaded) {
       severe = slow = 0
       scale = Math.max(floor, scale - 0.3125)
     } else if (average > 1 / 42) scale = Math.max(floor, scale - (average > 1 / 27 ? 0.125 : 0.0625))
+    if (scale < previous && raised <= 2) patience = Math.min(16, patience * 2)
     good = average < 1 / 54 ? good + 1 : 0
-    if (good >= (mobile && !countdown ? 4 : 2)) {
+    if (good >= (mobile && !countdown ? 4 : 2) * patience) {
+      if (scale < ceiling) raised = 0
       scale = Math.min(ceiling, scale + 0.0625)
       good = 0
+      if (lean && scale >= (mobile || modest ? 0.6875 : 1)) {
+        const before = pixels(true)
+        lean = false
+        scale = Math.max(0.5, Math.floor(16 * scale * Math.sqrt(before / pixels(true))) / 16)
+        if (quality === 'speed') scale = Math.min(0.69, scale)
+      }
     }
     // Recover pixels before bringing back shadow maps and indirect light.
     // Flipping the heavy passes on every trip across 0.7 also reallocates
@@ -81,7 +116,7 @@ export function frameBudget(software, handheld = false, limited = false) {
     // Leave maximum quality and the parked car editor at full detail.
     // A dense laptop panel shouldn't quietly double the racing workload.
     if (driving && !mobile && quality !== 'ultra') {
-      if (modest) return 1280 * 720
+      if (modest || lean) return 1280 * 720
       if (quality === 'speed') return 1600 * 900
     }
     if (mobile && driving && quality !== 'ultra') return 660000
@@ -91,10 +126,10 @@ export function frameBudget(software, handheld = false, limited = false) {
   // viewport while all instruments and nameplates keep their CSS size.
   function ratio({ width, height, ratio }, driving) {
     const area = Math.max(1, width * height)
-    const cap = driving && modest && quality !== 'ultra' ? 1 : quality === 'ultra' ? 2 : 1.65
+    const cap = driving && (modest || lean) && quality !== 'ultra' ? 1 : quality === 'ultra' ? 2 : 1.65
     const ideal = Math.min(ratio, cap, Math.sqrt(pixels(driving) / area))
     if (software || (!driving && quality !== 'speed')) return ideal
-    const floor = Math.min(1, Math.sqrt(MIN_SCENE_PIXELS / area) / ideal)
+    const floor = Math.min(1, Math.sqrt((driving && lean ? LEAN_PIXELS : MIN_SCENE_PIXELS) / area) / ideal)
     return ideal * Math.max(driving ? scale : 0.69, floor)
   }
   // The light pass and scene detail follow a separate budget. Keep the
@@ -102,6 +137,7 @@ export function frameBudget(software, handheld = false, limited = false) {
   // recompilation and shadow reallocations in the middle of a bend.
   function detail(driving) {
     if (!driving) return quality === 'speed' ? 0.69 : 1
+    if (lean) return Math.min(LEAN_DETAIL, scale)
     if ((software || modest || lightPass) && quality !== 'ultra') return Math.min(0.69, scale)
     return scale
   }
