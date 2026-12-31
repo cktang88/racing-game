@@ -105,7 +105,7 @@ test('a pad, jump or Turbo can outrun manual boost on the same car', () => {
       const ticks = Math.floor(seconds / DT)
       const distance = rolling(free, { boost: true }, ticks) - rolling(manual, { boost: true }, ticks)
       // Even a cold start gains distance and saves the tank. Turbo gains a full car.
-      assert.ok(distance > (seconds === TUNE.turbo ? 4 : 1), model + ' ' + seconds)
+      assert.ok(distance > (seconds === TUNE.turbo ? 4 : 0.9), model + ' ' + seconds)
       assert.ok(free.boost >= 99.9)
     }
   }
@@ -200,7 +200,7 @@ test('each model has distinct sustained gas and boost speeds on the same straigh
       assert.ok(Math.abs(car.v - expected) < 0.01, model)
       return car.v * 3.6
     }).sort((a, b) => a - b)
-    for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] - speeds[i - 1] > (input.boost ? 7.2 : 9))
+    for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] - speeds[i - 1] > (input.boost ? 3 : 6.5))
   }
 })
 

@@ -44,8 +44,8 @@ test('late entries only earn the blue metres driven, including the final fractio
   }
 })
 
-test('full runs add 40 km/h from manual boost, stop at top speed and always leave three seconds', () => {
-  for (const [v, turbo, boost, gain] of [[48.33, 0, false, 40], [66.555, 0, true, 40], [70.785, 2.3, false, 25]]) {
+test('full runs add up to 40 km/h, stop at Turbo speed and always leave three seconds', () => {
+  for (const [v, turbo, boost, gain] of [[48.33, 0, false, 40], [66.555, 0, true, 15], [70.785, 2.3, false, 0]]) {
     const { car, event } = run(pad.length + 0.1, v, turbo, DT, boost)
     assert.equal(Math.round((car.v - v) * 3.6), gain)
     assert.equal(Math.round(event.gain * 3.6), gain)
@@ -60,7 +60,7 @@ test('full runs add 40 km/h from manual boost, stop at top speed and always leav
 })
 
 test('a high speed skim preserves a longer existing burst', () => {
-  const { car, event } = run(10, 70, 3.7)
+  const { car, event } = run(10, 60, 3.7)
   assert.ok(event.gain * 3.6 < 10.01 && event.gain > 0)
   assert.ok(car.turbo > TUNE.pad)
 })

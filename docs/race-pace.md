@@ -1,5 +1,9 @@
 # Earning a lead
 
+## Turbo as the top speed
+
+Once Turbo speed became the ceiling for every car, Sirena and Brina each won only 11–12% of the five-car test races. Brina's 138% grip was worth just 3.5% more corner speed than Vespro's 103%. Corner speed now follows grip more closely, so that gap is about 7%. Sirena also gained 0.8 m/s of base speed and 0.6 of boost. Falco and Nivale gained a little to balance the corners. Run `node scripts/grid-check.mjs 7` to repeat the comparison. The tables below are older.
+
 ## All five cars in the same race
 
 Run `node scripts/grid-check.mjs 8` to race the five factory builds together for four laps, including pickups, collisions and normal player catch-up. Half the races use the same analog driver for every seat and half use the same keyboard driver. Within each block, five rotations give every model each grid slot and that slot's driver seed once. Both drivers hold boost and request drift often. Results measure these driving habits and include each model’s factory power.

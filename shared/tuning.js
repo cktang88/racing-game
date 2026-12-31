@@ -56,14 +56,14 @@ export const TUNE = {
   padRun: 40,
   padTime: 0.5,
   ramp: 1.4,
-  // Strips, jumps, traits and catch-up all share one ceiling above the
-  // car's Turbo speed. Free boost from every source shares one bank.
-  headroom: 25 / 3.6,
+  // Free boost from every source shares one bank.
   bank: 4
 }
 
+// Turbo is the fastest a car can go. Strips, jumps, traits and catch-up
+// get it there sooner but never push it past.
 export function topSpeed(setup) {
-  return setup.cruise + TUNE.push + setup.pull + (setup.overdrive ?? TUNE.overdrive) + TUNE.headroom
+  return setup.cruise + TUNE.push + setup.pull + (setup.overdrive ?? TUNE.overdrive)
 }
 
 // Holding a clean arc continues to build up the free burn after ignition.

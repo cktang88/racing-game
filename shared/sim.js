@@ -5,7 +5,7 @@ import { wheelOptions } from './styles.js'
 import { CARS } from './models.js'
 import { stepGates } from './shiftgate.js'
 import { RAMP_RUB_TIME, stepHeight } from './launch.js'
-import { cornerLimit, steeringDemand, traction } from './vehicle.js'
+import { cornerLimit, steeringDemand, steeringRate, traction } from './vehicle.js'
 import { TRACKS, trackFor } from './track.js'
 import { RAIL_HEIGHT, resolveCars } from './contacts.js'
 import { limitsAt, onBoundary, moveGates, makeObstacles, contactCourse, advanceAlong, routeGuide } from './course.js'
@@ -344,7 +344,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const point = car.route ? track.sample(car.s, 0, car.route) : null
   const k = point ? point.curvature : track.bend(car.s)
   const steer = car.finish == null ? clamp(Number(input.steer) || 0, -1, 1) : coastSteer(car.x)
-  car.steer += (steer - car.steer) * (1 - Math.exp(-setup.response * dt))
+  car.steer += (steer - car.steer) * (1 - Math.exp(-steeringRate(car.steer, steer, setup.response) * dt))
   car.braking = !!input.brake
   if (car.gateGuard) car.gateGuard = decay(car.gateGuard, dt)
   car.hit = decay(car.hit || 0, dt)

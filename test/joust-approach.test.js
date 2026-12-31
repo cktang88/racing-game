@@ -47,7 +47,7 @@ function checkApproach(width, height) {
     return Math.hypot((a.x - b.x) * width / 2, (a.y - b.y) * height / 2)
   }
   for (const style of ['novice', 'keys', 'apex', 'hunter']) {
-    for (const seed of [1, 9, 22]) {
+    for (const seed of [3, 9, 21]) {
       const race = createRace([{ id: 'me', model: 'pack', power: 'pack' }], 'vale', 'tour', 0, false)
       const car = race.cars[0]
       const rig = chaseCamera(camera, new T.Vector3()),

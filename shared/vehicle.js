@@ -10,7 +10,10 @@ const track = 1.84
 // Lateral acceleration budget in game units, shared with the braking cues.
 export function cornerLimit(track, setup, route) {
   // Corner demand scales with speed squared. Preserve the braking challenge at 90% pace.
-  return 55 * 0.9 ** 2 * (track.cornerGrip ?? track.grip ** 0.4) * setup.grip ** 0.24 * (route ? 1.24 : 1)
+  // Grip has to pay for the straight-line speed a car gives up. Scale around
+  // the Vespro so that a typical car keeps its braking points.
+  const tyres = 1.007 * (setup.grip / 1.03) ** 0.45
+  return 55 * 0.9 ** 2 * (track.cornerGrip ?? track.grip ** 0.4) * tyres * (route ? 1.24 : 1)
 }
 
 // Front and rear lateral force per kg, as a function of slip speed.
@@ -18,6 +21,16 @@ export function cornerLimit(track, setup, route) {
 function axle(slip, limit) {
   const u = (Math.abs(slip) * 11) / limit
   return u < 1 ? slip * 11 : Math.sign(slip) * limit * (0.89 + 0.11 / u)
+}
+
+// A key or button can only ask for full lock. Start that lock gently, then
+// catch up, and let go of it fast. A tap makes a small correction while
+// holding the key still turns as hard as ever. Quick racks need the most
+// softening. An analog stick already has fine control.
+export function steeringRate(current, wanted, response) {
+  if (!wanted || current * wanted < 0) return response * 3
+  if (Math.abs(wanted) < 1) return response
+  return response * (0.7 * Math.sqrt(17 / response) + Math.abs(current))
 }
 
 // A loaded front axle runs wide at speed. Keep straight-line evasive
