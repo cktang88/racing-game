@@ -59,6 +59,8 @@ Cruise is the car’s base speed. Gas adds 2.61 m/s, manual boost adds the model
 
 On a standard controller, steer with the left stick or D-pad. Hold RT to accelerate and LT to brake. Boost with A, drift with X and use an item with B or either bumper. Start opens the race menu.
 
+**Settings → Auto-accelerate** holds the gas for you, on keyboard, controller and touch. It lets go while you brake and when a menu is open. It is off by default.
+
 In **Settings → Edit race keys**, select an action and press a letter, number, Space or Shift. Press a key twice to swap assignments. Esc cancels a change. Both Shift keys share one action. Arrow keys and Enter remain available. Your layout stays on this device. Garage and replay shortcuts stay the same.
 
 **Practice the first corner.** Choose **Single player → Drift tutorial**. Hold Gas, then use Boost on the starting straight. Release Boost at the orange cue and keep Gas down. Steer right when prompted, add Drift and hold both until the next orange cue. Release the turn and Drift, then keep accelerating to use your free burst. On a phone, use the [two-thumb sequence](mobile-controls.md#drift-tutorial). If you lose a control, the lesson waits where you left off. A restart or exit leaves your saved series and track selection intact.

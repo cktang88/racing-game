@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  autoGas,
   preferences,
   updatePreference,
   preferencesPanel,
@@ -243,4 +244,17 @@ test('mobile races reduce shadow texels and restore full maps in the garage and 
   assert.equal(desktop.shadowSize(false), 2048)
   phone.reset('ultra')
   assert.equal(phone.shadowSize(true), 2048)
+})
+
+test('auto-accelerate holds the gas only while driving and always yields to the brake', () => {
+  const settings = preferences(null)
+  const idle = { gas: false, brake: false, steer: 0.4, boost: true }
+  assert.equal(settings.autoGas, false)
+  assert.equal(autoGas(idle, settings, true), idle)
+  assert.ok(updatePreference(settings, 'autoGas', 'true'))
+  assert.equal(preferences(JSON.stringify(settings)).autoGas, true)
+  assert.deepEqual(autoGas(idle, settings, true), { ...idle, gas: true })
+  assert.equal(autoGas({ ...idle, brake: true }, settings, true).gas, false)
+  assert.equal(autoGas(idle, settings, false).gas, false)
+  assert.match(preferencesPanel(settings), /data-setting="autoGas" value="true" aria-pressed="true"/)
 })

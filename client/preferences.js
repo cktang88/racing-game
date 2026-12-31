@@ -8,6 +8,7 @@ const options = {
   reducedMotion: { false: 'Full', true: 'Reduced' },
   vibration: { true: 'On', false: 'Off' },
   stats: { false: 'Off', true: 'On' },
+  autoGas: { false: 'Off', true: 'On' },
   pairDrift: { false: 'Boost only', true: 'Hold both', tap: 'Tap both' }
 }
 const labels = {
@@ -16,6 +17,7 @@ const labels = {
   reducedMotion: 'Motion',
   vibration: 'Rumble',
   stats: 'Show stats',
+  autoGas: 'Auto-accelerate',
   pairDrift: 'Boost input'
 }
 const level = (n, initial) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : initial)
@@ -32,6 +34,7 @@ export function preferences(raw, calm = false) {
     reducedMotion: calm,
     vibration: true,
     stats: false,
+    autoGas: false,
     pairDrift: false
   })) {
     const value = data?.[key]
@@ -72,6 +75,12 @@ export function updatePreference(settings, key, value) {
 export function driveBindings(state, settings) {
   if (settings.pairDrift && state.boost && !state.drift) return { ...state, drift: true }
   return state
+}
+
+// Hold the gas unless the driver brakes. The caller says when the driver is
+// at the wheel, so a menu, a pause or another window still lets the car coast.
+export function autoGas(state, settings, driving) {
+  return settings.autoGas && driving && !state.brake && !state.gas ? { ...state, gas: true } : state
 }
 
 // Read the merged buttons before applying Pair Drift. A held key, a
@@ -138,6 +147,8 @@ export function preferencesPanel(values, muted, device, adapter, recent, name, r
     ${device === 'webgl' && reason ? `<p>Using WebGL. ${escape(reason)}.</p>` : ''}
     <p>Reduced motion steadies the camera and disables speed blur. Maximum graphics can slow older devices.</p>
     <h3>Controls <button class="toggle-mix" data-act="keyboard">Edit race keys</button></h3>
+    ${selector('autoGas')}
+    <p>Auto-accelerate holds the gas for you. Brake to slow down.</p>
     ${selector('pairDrift')}
     <p>Choose <b>Hold both</b> for Boost + Drift on one button. Turn to charge boost. Straighten for a burst.</p>
     <p>With <b>Tap both</b>, tap Boost once to hold both actions. Tap again to release. Braking pauses them. The race menu releases them.</p>

@@ -20,6 +20,7 @@ import { createScore } from './score.js'
 import { detectLayout, editKeyboard, keyboardMap, raceKeys } from './keyboard.js'
 import { createGamepad } from './gamepad.js'
 import {
+  autoGas,
   preferences,
   savePreferences,
   updatePreference,
@@ -864,7 +865,7 @@ let driftRequested = false,
 function input() {
   if (me?.finish) return {}
   const held = new Set(keys.values())
-  const controls = boost.read(
+  const manual = boost.read(
     pad.mix({
       steer: Number(held.has('right')) - Number(held.has('left')) || touchSteer,
       gas: held.has('gas'),
@@ -873,6 +874,8 @@ function input() {
       boost: held.has('boost')
     })
   )
+  const driving = page === 'race' && !resumeAt && !$('modal').open && !document.hidden && document.hasFocus()
+  const controls = autoGas(manual, settings, driving)
   if (solo?.training) lessonInput = controls
   driftRequested = controls.drift
   return controls
