@@ -76,7 +76,6 @@ MATRIX=cars PROFILES=gas,boost,novice,drift,precision node docs/driving-benchmar
 
 At 60 Hz two item actions can arrive on the same tick. The tests reverse driver order and compare the actual inventory, speed, protection and earned rewards. Three cases changed during the review.
 
-- [Copycat](../test/copycat.test.js) can spend an item at the same instant as a rival. Both slots empty before the copy check. The nearest original use within 20 m of the same road is eligible. Two copies cannot feed each other.
 - [Pulse](../test/pulse.test.js) still resolves after shields and before movement. The closest opposing Pulse gets credit for a hit or cleared shot. Two Bullseye drivers trading hits each keep their earned burst after damage. In the original duel the later driver in the lobby could gain up to 19 m in a second.
 - [Projectiles and pickups](../test/projectile-fairness.test.js) use progress and position. With the same two drivers at 45 m/s, 4.5 m apart, a simultaneous Bolt and Mine used to leave only one driver with 1.95 s of thrust. Damage now settles before either Bullseye payout. For overlapping targets already inside the hit volume we estimate which contact started first that tick, then compare distance. This estimate uses local velocities near branch transitions and impacts. It does not extend the hit volume. At a contested pickup, progress wins first. The closer line takes priority for cars exactly abreast. Exact ties use driver ID.
 

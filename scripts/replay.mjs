@@ -86,7 +86,7 @@ try {
   await page.addInitScript(track => {
     localStorage.setItem(
       'turbolido',
-      JSON.stringify({ name: 'Riviera', model: 'flow', power: 'pass', track })
+      JSON.stringify({ name: 'Riviera', model: 'flow', power: 'sting', track })
     )
     localStorage.setItem('turbolido.level', 'sport')
     const pad = {

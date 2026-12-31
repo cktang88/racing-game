@@ -102,10 +102,7 @@ export function createRace(players = [], trackId = 'lido', difficulty = 'sport',
       powerTimer: 0,
       powerCooldown: 0,
       meter: 0,
-      passLap: 0,
       ahead: 0,
-      passed: 0,
-      borrowed: false,
       phase: 0,
       oil: 0,
       rampFlight: false,
@@ -379,7 +376,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
     !car.air &&
     !car.hit &&
     !car.braking &&
-    car.v >= (sliding ? 14 : 16) &&
+    car.v >= (sliding ? 14 : TUNE.driftSpeed) &&
     Math.abs(k) >= (sliding ? 0.0015 : TUNE.driftCurve) &&
     (intoBend >= (sliding ? 0.10 : 0.24) || k * steer > 0.004)
   car.autoDrift = car.drifting && automatic
@@ -435,7 +432,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   // Harvest a partial charge during free thrust. With the button down,
   // a well-aimed draft extends a burn without creating an endless loop.
   const rate = useBoost
-    ? -100 / setup.tank + Math.min(10, recharge + wake * 0.35)
+    ? -100 / setup.tank + Math.min(TUNE.feed, recharge + wake * 0.35)
     : car.turbo
       ? recharge + charge * 0.3
       : TUNE.baseRecharge + recharge + wake + charge
@@ -483,7 +480,7 @@ export function predictCar(car, input = {}, dt = DT, context) {
   const charging = car.onPad && !car.hit && !onRail && !bog && !car.air
   // One ceiling for every source of speed. Anything above it, such as a
   // Shiftgate trade with a faster model, bleeds off instead of stopping dead.
-  const ceiling = topSpeed(setup)
+  const ceiling = topSpeed(setup) + bonus
   const target = Math.min(ceiling, charging ? Math.max(car.v, cruise * pace * grip) : base * (1 + 0.2 * recovery * room))
   // Keep the initial pull out of a slow corner, then blend away only
   // the extra thrust as the car approaches its unaided speed.

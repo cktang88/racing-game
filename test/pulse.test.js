@@ -85,31 +85,6 @@ test('a same-tick Shield blocks the nearest Pulse once without awarding hit cred
   }
 })
 
-test('a borrowed Pulse still strikes, but never supplies a second generation of copies', () => {
-  for (const order of triples) {
-    const { race, a, b, c } = grid(order, {
-      a: { x: -4, power: 'mimic', borrowed: true },
-      b: { x: 4 },
-      c: { x: -1, s: 56, power: 'mimic', item: null }
-    })
-    fire(race, 'ab')
-    assert.equal(a.stats.hits, 2)
-    assert.equal(b.stats.hits, 1)
-    assert.equal(a.item, 'pulse')
-    assert.equal(c.item, 'pulse')
-    assert.equal(a.borrowed, true)
-    assert.equal(c.borrowed, true)
-    stepRace(race)
-    a.powerCooldown = c.powerCooldown = 0
-    fire(race, 'ac')
-    for (const car of race.cars) {
-      assert.equal(car.item, null)
-      assert.equal(car.borrowed, false)
-    }
-    assert.equal(race.events.filter(e => e.type === 'pickup').length, 2)
-  }
-})
-
 test('Pulse isolation still respects radius, road, immunity and the caster’s own shots', () => {
   const { race, a, b, c, d, e } = grid('abcde', {
     a: { s: 350 },

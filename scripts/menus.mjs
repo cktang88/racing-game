@@ -492,7 +492,7 @@ try {
         const menu = owner.querySelector('.power-groups')
         const footer = owner.querySelector('.power-foot')
         const active = document.activeElement
-        if (buttons.length !== 16) issues.push('wrong power count')
+        if (buttons.length !== 12) issues.push('wrong power count')
         for (const button of buttons) {
           const key = button.dataset.power
           button.focus({ preventScroll: true })

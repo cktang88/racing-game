@@ -53,7 +53,7 @@ Compare the four stages in [sunlight on Spire Pass](racing/feedback/spire.jpg) a
 
 Cruise is the car’s base speed. Gas adds 2.61 m/s, manual boost adds the model’s boost speed, and Turbo adds overdrive. On a clean straight the Vespro GT goes from 174 to 209 km/h under gas and from 240 to 255 km/h with gas and manual boost at full assistance.
 
-**Top speed.** Turbo speed is the most a car can do. Strips, ramps, traits and catch-up get you there sooner but never past it. That is 255 km/h for the Vespro GT, 281 for the Falco S, 249 for the Sirena R, 246 for the Brina RS and 261 for the Nivale E. At the limit a strip still pays its free boost and reads **Top speed**. Free boost never banks more than four seconds. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
+**Top speed.** Turbo speed is the most a car can do. Strips, ramps and catch-up get you there sooner but never past it. Only Pack Leader and Tempo add their extra speed on top. That is 255 km/h for the Vespro GT, 285 for the Falco S, 251 for the Sirena R, 243 for the Brina RS and 262 for the Nivale E. At the limit a strip still pays its free boost and reads **Top speed**. Free boost never banks more than four seconds. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
 
 **Steering with keys.** A quick tap makes a small correction, about a third less than it used to. Hold the key and the wheel reaches the same full lock within half a second. Analog sticks are unchanged.
 
@@ -65,7 +65,7 @@ In **Settings → Edit race keys**, select an action and press a letter, number,
 
 **Practice the first corner.** Choose **Single player → Drift tutorial**. Hold Gas, then use Boost on the starting straight. Release Boost at the orange cue and keep Gas down. Steer right when prompted, add Drift and hold both until the next orange cue. Release the turn and Drift, then keep accelerating to use your free burst. On a phone, use the [two-thumb sequence](mobile-controls.md#drift-tutorial). If you lose a control, the lesson waits where you left off. A restart or exit leaves your saved series and track selection intact.
 
-At 58 km/h or more, release the brake, turn into the bend and hold **Space**, gamepad **X** or touch **Drift**. The center gauge shows drift progress, stored boost and the free boost time you would gain by releasing now. If you see **Move inside**, bring the car back onto the racing surface before releasing. If you hit the outside edge without drifting, look for a reminder before the next bend. When **Drift ready** appears, release Drift or straighten for a burst or keep sliding to build a longer burst. The tyre sparks build from cyan to violet and split into a rainbow near full charge. With reduced motion, follow the same gauge without the sparks. **Max drift** gives up to 1.65 s of free boost, or 2.44 s with Flow. The separate cyan **Boost ready** lamp means you can spend stored boost with Shift, A or Boost. It lights at 17% when you can start a manual burn. The number at release shows how much time was added to your current burst. In **Settings → Controls**, choose **Hold both** to pair Boost with Drift on the Boost key, gamepad A or the touch Boost button. **Tap both** keeps them held until the next tap so you can steer and use an item. Braking pauses both commands. Opening the race menu releases them. You can still drift separately without spending charge. Every binding uses the same racing rules.
+At 60 km/h or more, release the brake, turn into the bend and hold **Space**, gamepad **X** or touch **Drift**. The center gauge shows drift progress, stored boost and the free boost time you would gain by releasing now. If you see **Move inside**, bring the car back onto the racing surface before releasing. If you hit the outside edge without drifting, look for a reminder before the next bend. When **Drift ready** appears, release Drift or straighten for a burst or keep sliding to build a longer burst. The tyre sparks build from cyan to violet and split into a rainbow near full charge. With reduced motion, follow the same gauge without the sparks. **Max drift** gives up to 1.65 s of free boost, or 2.44 s with Flow. The separate cyan **Boost ready** lamp means you can spend stored boost with Shift, A or Boost. It lights at 15% when you can start a manual burn. The number at release shows how much time was added to your current burst. In **Settings → Controls**, choose **Hold both** to pair Boost with Drift on the Boost key, gamepad A or the touch Boost button. **Tap both** keeps them held until the next tap so you can steer and use an item. Braking pauses both commands. Opening the race menu releases them. You can still drift separately without spending charge. Every binding uses the same racing rules.
 
 When you finish an online race early, the camera follows another driver. Use the left and right arrow keys, tap the arrows or press the controller bumpers to switch cars. Your place and time stay on the left. During the last 30 seconds of the room timer, any driver still racing sees a countdown marked **Left**.
 
@@ -87,7 +87,7 @@ Each card shows the length of one lap and the three shortcuts in the order you r
 
 ## Work through the pack
 
-**Holding a lead** — Accelerate on exits and keep clear of the rail. To catch a car, tuck into its wake to build charge, then change lanes and spend it. A manual burst takes 17% charge to start. A pad or jump gives extra speed while saving your tank. [See the race tests](race-pace.md).
+**Holding a lead** — Accelerate on exits and keep clear of the rail. To catch a car, tuck into its wake to build charge, then change lanes and spend it. A manual burst takes 15% charge to start. A pad or jump gives extra speed while saving your tank. [See the race tests](race-pace.md).
 
 **Blue boost strips** — Line up with the first cyan arrows and hold Gas or Boost. Keep your car centered and the brake released. The cyan meter under your speed shows the extra speed and free boost you’re earning. Cut across the strip or lift off and the meter stops building. Rejoining the same strip resumes your progress.
 
@@ -133,23 +133,25 @@ Drag the timeline or use the buttons on touchscreens. On a controller, move focu
 
 | Model | Power | When to use it |
 | --- | --- | --- |
-| Vespro GT | Pack Leader | Stay within 12 m of another car for extra speed. |
-| Falco S | Pursuit | Recharge boost faster when more than 8 m behind the leader. |
+| Vespro GT | Pack Leader | Within 10 m of another car, you go 15 km/h faster. |
+| Falco S | Pursuit | If you are more than 10 m behind first place, your tank fills faster. |
 | Sirena R | Flow | Earn extra charge and a longer burst on drift release. |
 | Brina RS | Tempo | Use the wagon's high grip for clean corners and a higher speed limit. |
 | Nivale E | Live Wire | Drive near a boosting rival to refill the electric fastback's large tank. |
 
 **Garage → Model → Compare** puts two stock cars side by side. The left arrows select a reference. The right arrows change your car. Longer bars indicate more speed, boost time, grip, slide or charge. For acceleration, steering and braking they indicate a quicker response. Top speed assumes full throttle on level pavement. Boost time assumes 100% boost and no extra charge. Grip uses 100% as the neutral tyre multiplier. Vespro GT has 103% and Sirena R has 115%. Cyan highlights mark the best stock stats on the model screen. Steering measures time to reach 90% of requested input. Drift charge excludes passive recharge and driver powers.
 
-Choose **Driver power** beside the car name or in the garage. Any car can equip any of the 16 powers. Highlight one with your mouse, arrow keys or D-pad to see how to trigger it, what it pays and how long it takes to recharge. On a touchscreen, tap once to inspect and again to equip. **Factory** switches back to the model’s standard power.
+Choose **Driver power** beside the car name or in the garage. Any car can equip any of the 12 powers. Highlight one with your mouse, arrow keys or D-pad to see how to trigger it, what it pays and how long it takes to recharge. On a touchscreen, tap once to inspect and again to equip. **Factory** switches back to the model’s standard power.
 
-- For [rough shoulders](shoulders.md), **Mudlark** keeps grip on mud, sand and standing water. Cross cleanly above 101 km/h for more than 0.11 s to earn 1.65 s of boost and 17 charge on exit. Avoid grinding the rail.
-- For a clean run, **Tempo** raises top speed by 13 km/h after four clean seconds. **Apex** rewards cutting inside with up to 24 km/h and seven points of boost per second.
-- In traffic, **Slingshot** turns a one-second draft into 2.1 s of free boost as you pull out. **Live Wire** steals a ride on the closest rival’s boost trail without draining their tank.
-- For ramps, **Skyhook** adds up to 8 boost and a 1.30 s burst on landing. Aim the car down the road and settle the sideways slide before the wheels touch to stretch the burst to 1.75 s.
-- For item play, **Copycat** takes the nearest original item a rival uses within 20 m on your road. It also adds up to 16 boost. Spend your item as they fire to free your slot in time. You can copy again in 4.5 s. Borrowed items work normally and end the chain.
-- For contact, **Sentinel** grants a shield every second pickup. **Bullseye** rewards hitting a rival with a 1.95 s burst and up to 35 boost.
+- For [rough shoulders](shoulders.md), **Mudlark** keeps grip on mud, sand and standing water. Cross cleanly above 100 km/h for more than 0.11 s to earn 1.5 s of boost and 15 charge on exit. Avoid grinding the rail.
+- For a clean run, **Tempo** raises top speed by 15 km/h after four clean seconds above 120 km/h. It counts on top of Turbo too.
+- In traffic, **Pack Leader** adds 15 km/h, even during Turbo. **Live Wire** steals a ride on the closest rival’s boost trail without draining their tank.
+- For ramps, **Skyhook** adds up to 10 boost and a 1.5 s burst on landing. Aim the car down the road and settle the sideways slide before the wheels touch to stretch the burst to 2 s.
+- For item play, **Lodestone** adds 15 boost with every pickup, swaps included. With an empty slot it also reaches items 3 m to the side.
+- For contact, **Sentinel** grants a shield every second pickup. **Bullseye** rewards hitting a rival with a 2 s burst and up to 35 boost.
 
-**Shiftgate** is available on any car. Follow the next rival 7–28 m ahead on the same road. A cyan target appears when both cars are clear. Press Q, controller Y or the power badge and track their line for 0.8 s. The defender can dodge, shield or jump. The swap keeps both drivers' speed and inventory. The attacker gets 18 boost and a short exit burst. After 0.2 s of tracking you can recover up to 15 boost if the road gets blocked, another car cuts in or your target dodges clear of your starting lane or jumps. Breaking your own lock or hitting a shield pays nothing. The final 56 m are protected. Successful swaps recharge in 12 s.
+A burst from a power adds its full time to any free boost already running, up to four seconds in total.
+
+**Shiftgate** is available on any car. Follow the next rival up to 30 m ahead on the same road. A cyan target appears when both cars are clear. Press Q, controller Y or the power badge and track their line for 0.8 s. The defender can dodge, shield or jump. The swap keeps both drivers' speed and inventory. The attacker gets 20 boost and a short exit burst. After 0.2 s of tracking you can recover up to 15 boost if the road gets blocked, another car cuts in or your target dodges clear of your starting lane or jumps. Breaking your own lock or hitting a shield pays nothing. The final 60 m are protected. Successful swaps recharge in 12 s.
 
 In **Garage**, select a part along the bottom to frame it, or drag the car to inspect it. Select **Tail** to see your driver name on the plate. Change your name with the pencil at the top of the screen. Mix a street, trike, six-wheel, raised or hover chassis with fins, a high wing, sport aero or clean bodywork. Pick a paint colour, a gloss, chrome, matte or pearl finish, a wrap and a separate door sticker. Model and power affect the drive. Cosmetic choices keep identical collision widths and grip.

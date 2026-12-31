@@ -95,61 +95,13 @@ export function traitLights(track, light) {
         plume(col, a, h * 1.12, 0.28, -0.5, h * 0.23, 0.03, 5.0, 0.096, 0)
         plume(aqua, 0.64 * a, h * 1.13, 0.49, 0.4, h * 0.11, 0.13, 3.7, 0.068, 0)
         glow(white, a * 0.85, h * 1.23, 0.38, z, 0.54, 0.32, true)
-      } else if (id === 'pass') {
-        for (let i = 0; i < 3; i++) {
-          plume(
-            i === 1 ? white : col,
-            a * (1 - i * 0.15),
-            h * 1.15,
-            0.64,
-            0,
-            h * (0.32 + i * 0.21),
-            0.48 - i * 0.35,
-            4.3 - i * 0.44,
-            0.19 - i * 0.034,
-            h * 0.74
-          )
-        }
-        glow(col, a, h * 1.52, 0.72, 1.88, 1.12, 0.62, true)
-      } else {
-        // The elastic bends pull tight while primed, then spring away.
-        const ready = !c.powerTimer
-        const push = ready ? 0.1 : 0.8
-        plume(col, a, h * 1.18, 0.42, -1.55, h * push, 0.22, 5, 0.2, h * 1.8)
-        segment(
-          white,
-          a * 0.8,
-          a * 0.25,
-          h * (1.18 + push),
-          0.64,
-          3.45,
-          0,
-          0.06,
-          0,
-          h * 0.22,
-          0.21,
-          ready ? 3.95 : 2.67,
-          0,
-          0.085,
-          0
-        )
-        glow(col, a, h * (1.18 + push), 0.64, 3.45, 0.75, 0.55, true)
       }
     }
   }
   function sidewash(id, col, a, time, c) {
     const sign = c.x < 0 ? -1 : 1
     for (const h of sides) {
-      if (id === 'apex') {
-        if (h !== sign) continue
-        const rot = h === 1 ? -0.92 : PI - 0.92
-        const f = sin(6 * time)
-        const core = 1.97 + f * 0.09
-        arc(col, a, core, 0.083, 0.21, rot, 1.84, 0.095, -0.5 * h)
-        arc(scarlet, a * 0.84, core + 0.31, 0.054, 0.12, rot + 0.23, 1.38, 0.16, -0.5 * h)
-        plume(col, a, 1.2 * h, 0.5, 0, 0.43 * h, 0.31, 3.52, 0.24, h * 1.45)
-        glow(col, a, 1.63 * h, 0.52, 1.2, 0.84, 0.43, true)
-      } else if (id === 'pursuit') {
+      if (id === 'pursuit') {
         // A pair of rearward moving chevrons under each sill.
         for (let j = 0; j < 3; j++) {
           const f = (time * 0.81 + j / 3) % 1
@@ -177,20 +129,6 @@ export function traitLights(track, light) {
           const r = 2.56 - f * 1.48
           arc(charge, k, r, 0.33, 0.24, (h < 0 ? PI : 0) - 0.93, 1.86, 0.14)
           glow(charge, k, h * r, 0.42, 0.17, 0.81, 0.56, true)
-        }
-      } else if (id === 'mimic') {
-        for (let j = 0; j < 2; j++) {
-          const f = (time * 0.7 + j / 2) % 1
-          const k = a * sin(f * PI)
-          const x = h * (1.17 + 0.53 * f)
-          const y = 0.29 + 0.45 * f
-          const z = 1.2 + 1.13 * f
-          // Half a duplicate taillamp and roofline on each side.
-          const next = j === 0 ? col : violet
-          segment(next, k, k, x, y, z, 0, 0.08, 0, x, y + 0.5, z, 0.12 * h, 0, 0)
-          segment(next, k, k * 0.44, x, y + 0.5, z, 0, 0.15, 0, x - 1.06 * h, y + 0.62, z + 0.3, 0, 0.06, 0)
-          segment(next, k, k * 0.41, x, y + 0.5, z, 0, 0.15, 0, x - 0.25 * h, y + 0.49, z - 3.51, 0, 0.07, 0)
-          glow(next, k, x, y + 0.48, z, 0.83, 0.45, true)
         }
       }
     }
@@ -325,9 +263,8 @@ export function traitLights(track, light) {
       if (d < -3 || d >= 68) continue
       const col = colours[id]
       if (!col || c.phase || c.hit || c.crash || c.gate) continue
-      const ready = id === 'sling' && c.meter >= 1 && !c.powerCooldown
       if ((id === 'flow' && !c.driftTime) || (id === 'aegis' && !c.shield)) continue
-      if (TUNE[id]?.burst && !ready && !(id === 'trail' && c.muddy) && !(c.turbo && c.boosting)) continue
+      if (TUNE[id]?.burst && !(id === 'trail' && c.muddy) && !(c.turbo && c.boosting)) continue
       if ((id === 'pursuit' || id === 'relay') && c.boost >= 100) continue
       const strength = c === me ? 1 : min(0.88, (68 - d) * 0.04)
       const timer = c.powerTimer > 0 ? min(1, c.powerTimer * 5) : 1
@@ -353,7 +290,7 @@ export function traitLights(track, light) {
           ray(white, a * k, h * 1.17, 0.57, 1.65, h * 1.58, 0.31, 2.92, 0.18)
         }
         if (c === me || d < 26) relay(c, race, a, t, calm)
-      } else if (id === 'pack' || id === 'sling' || id === 'pass' || id === 'clean' || id === 'flow')
+      } else if (id === 'pack' || id === 'clean' || id === 'flow')
         skates(id, col, a, t, c)
       else if (id === 'vault' || id === 'rebound' || id === 'sting' || id === 'aegis')
         discharge(id, col, a, t, calm)

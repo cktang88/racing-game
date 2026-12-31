@@ -134,7 +134,7 @@ for (const model of MODELS) {
       [0.24, 60],
       [0.55, 144]
     ]) {
-      for (const power of ['flow', 'pack', 'clean', 'apex']) {
+      for (const power of ['flow', 'pack', 'clean']) {
         const lesson = trainingRace({ model, power })
         launch(lesson, hz)
         wait(lesson, gas)

@@ -584,9 +584,9 @@ function displays() {
   if (!value('notice').includes('Hit 2 rivals')) errors.push('multi-hit reward overwritten')
   draw({ turbo: 0, drifting: false, boost: 0, boosting: false, shield: 0 })
   if (!el('free').hidden || !value('status').startsWith('Ready at')) errors.push('spent tank')
-  draw({ boost: 16.9 })
+  draw({ boost: 14.9 })
   if (!el('boostReady').hidden) errors.push('boost below ignition')
-  draw({ boost: 17 })
+  draw({ boost: 15 })
   if (el('boostReady').hidden || !document.querySelector('#touch[data-armed]')) errors.push('boost ready')
   for (const key of ['hit', 'braking', 'turbo', 'boosting']) {
     draw({ [key]: 1 })
@@ -594,7 +594,7 @@ function displays() {
     draw({ [key]: 0 })
   }
   for (const [v, hint] of [
-    [10, 'Reach 58 km/h'],
+    [10, 'Reach 60 km/h'],
     [50, 'Turn into bend']
   ]) {
     me.v = v

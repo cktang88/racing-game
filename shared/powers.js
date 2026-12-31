@@ -1,29 +1,25 @@
 // Any driver can swap their factory trait for a different one.
 // The server computes proximity and verifies passes.
-import { TUNE, burst } from './tuning.js'
+import { TUNE, burst, extend } from './tuning.js'
 import { CARS, MODELS } from './models.js'
 export { MODELS }
 export const POWERS = {
-  pack: { name: 'Pack Leader', description: 'Gain speed within 12 m of a rival.', group: 'Pack' },
-  pursuit: { name: 'Pursuit', description: 'Recharge faster when 8 m off the lead.', group: 'Pack' },
-  flow: { name: 'Flow', description: 'Drift for longer boosts and more charge.', group: 'Line' },
-  vault: { name: 'Skyhook', description: 'Land a ramp jump. Touch down straight for a longer burst.', group: 'Line' },
-  trail: { name: 'Mudlark', description: 'Keep grip on rough shoulders and patches. Boost out.', group: 'Line' },
-  relay: { name: 'Live Wire', description: 'Get closer to boosting rivals for more charge.', group: 'Pack' },
-  apex: { name: 'Apex', description: 'Hold the inside line for speed and charge.', group: 'Line' },
-  pass: { name: 'Leapfrog', description: 'Boost after passing a new rival each lap.', group: 'Pack' },
-  rebound: { name: 'Ricochet', description: 'Spring back after a hit or a hard crash.', group: 'Contact' },
-  magnet: { name: 'Lodestone', description: 'Attract pickups and gain charge from them.', group: 'Contact' },
-  mimic: { name: 'Copycat', description: 'Copy nearby items into a free slot and charge.', group: 'Contact' },
-  clean: { name: 'Tempo', description: 'Gain speed after four clean seconds.', group: 'Line' },
-  sling: { name: 'Slingshot', description: 'Draft for a second, then pull out to boost.', group: 'Pack' },
-  aegis: { name: 'Sentinel', description: 'Gain a shield and charge every second pickup.', group: 'Contact' },
+  pack: { name: 'Pack Leader', description: 'If you are within 10 m of another car, you go 15 km/h faster.', group: 'Pack' },
+  pursuit: { name: 'Pursuit', description: 'If you are more than 10 m behind first place, your tank fills faster.', group: 'Pack' },
+  flow: { name: 'Flow', description: 'Your drift boosts last 1.5× longer and drifting fills your tank faster.', group: 'Line' },
+  vault: { name: 'Skyhook', description: 'Landing a ramp jump gives you free boost. Land straight for more.', group: 'Line' },
+  trail: { name: 'Mudlark', description: 'Mud, sand and water do not slow you down. Leaving them gives free boost.', group: 'Line' },
+  relay: { name: 'Live Wire', description: 'If a car near you is boosting, your tank fills faster.', group: 'Pack' },
+  rebound: { name: 'Ricochet', description: 'After a hit or a hard crash, you get free boost.', group: 'Contact' },
+  magnet: { name: 'Lodestone', description: 'Every pickup also adds 15% to your tank. You reach further for them.', group: 'Contact' },
+  clean: { name: 'Tempo', description: 'After 4 seconds without mistakes, you go 15 km/h faster.', group: 'Line' },
+  aegis: { name: 'Sentinel', description: 'Every second pickup gives you a shield and fills part of your tank.', group: 'Contact' },
   swap: {
     name: 'Shiftgate',
-    description: 'Swap with the next car 7–28 m ahead. Stay aligned.',
+    description: 'Swap places with the car ahead of you.',
     group: 'Contact'
   },
-  sting: { name: 'Bullseye', description: 'Land an attack for a boost and charge.', group: 'Contact' }
+  sting: { name: 'Bullseye', description: 'Hitting a rival gives you free boost and fills part of your tank.', group: 'Contact' }
 }
 
 export function modelFor(player) {
@@ -64,7 +60,7 @@ function trigger(car, notify, reward = TUNE[car.power]) {
   car.powerCooldown = reward.cooldown
   car.active = true
   const before = car.turbo
-  if (reward.burst) burst(car, reward.seconds)
+  if (reward.burst) extend(car, reward.seconds)
   const actual = gain(car, reward.charge)
   if (notify) {
     const event = { type: 'power', item: car.power, gain: actual }
@@ -81,11 +77,6 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
     live = 0
   car.drafting = false
   car.wake = 0
-  const lap = Math.max(0, Math.floor(car.s / track.length))
-  if (lap !== car.passLap) {
-    car.passed = 0
-    car.passLap = lap
-  }
   for (let i = 0; i < rivals.length; i++) {
     const other = rivals[i]
     if (other === car || other.finish !== null) continue
@@ -101,18 +92,14 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
         // The scorecard and replay must agree, even if the viewer misses
         // the instant the two noses cross between network frames.
         notify?.(car, { type: 'pass', target: other.id, rank: car.rank })
-        if (car.power === 'pass' && !(car.passed & flag) && car.v > 28) {
-          car.passed |= flag
-          trigger(car, notify)
-        }
       }
     }
     if (car.route !== other.route) continue
     const ds = track.gap(delta) * scale,
       dx = Math.abs(other.x - car.x)
     const d2 = ds * ds + dx * dx
-    if (d2 < 12 * 12) near = true
-    if (d2 < 19 * 19 && other.boosting) live = Math.max(live, 1 - d2 / (19 * 19))
+    if (d2 < TUNE.packRange ** 2) near = true
+    if (d2 < TUNE.relayRange ** 2 && other.boosting) live = Math.max(live, 1 - d2 / TUNE.relayRange ** 2)
     // Tuck in behind a moving car to recharge. There is no
     // tow from an empty lane or a car passing on a jump.
     if (car.v > 14 && other.v > 16 && ds > 4 && ds < 66 && Math.abs(car.lift - other.lift) < 1.1) {
@@ -125,19 +112,12 @@ export function surroundings(car, rivals, leader, track, dt, notify) {
       }
     }
   }
-  if (car.power === 'pack') car.active = near
-  if (car.power === 'pursuit') car.active = leader - car.s > 8
+  if (car.power === 'pack') car.active = near && !car.grind
+  if (car.power === 'pursuit') car.active = leader - car.s > TUNE.pursuitGap
   if (car.power === 'relay') {
     // Only the closest boosting rival counts. A closer line means more charge.
     car.active = live > 0
     car.meter = live
-  }
-  if (car.power === 'sling') {
-    if (car.drafting && !car.hit && !car.braking) car.meter = Math.min(1, car.meter + dt)
-    else {
-      if (car.meter >= 1 && car.v > 32 && !car.hit) trigger(car, notify)
-      car.meter = 0
-    }
   }
 }
 // Timers are sent with the car state so the predicted and authoritative
@@ -156,21 +136,17 @@ export function drivingTrait(car, k, dt, notify) {
       return 0
     case 'relay':
       return 0
-    case 'apex':
-      car.active = clean && !car.air && car.v > 24 && car.x * k > 0.024
-      if (car.active) gain(car, TUNE.apexCharge * dt)
-      return car.active ? TUNE.apex : 0
     case 'clean':
       // The banking can carry an unattended car through a corner. Tempo
       // needs the driver to turn with it or keep a line inside the apex.
       if (
         clean &&
         !car.muddy &&
-        car.v > 32 &&
+        car.v > TUNE.cleanSpeed &&
         (car.route || Math.abs(k) < 0.008 || k * car.x > 0.008 || k * car.steer > 0.0008)
       )
         car.meter = Math.min(4, car.meter + dt)
-      else if (car.braking || car.railTime || car.crash || car.v <= 32) car.meter = 0
+      else if (car.braking || car.railTime || car.crash || car.v <= TUNE.cleanSpeed) car.meter = 0
       else car.meter = Math.max(0, car.meter - dt * 3)
       car.active = car.meter === 4
       return car.active ? TUNE.clean : 0
@@ -182,7 +158,7 @@ export function drivingTrait(car, k, dt, notify) {
       }
       break
     case 'trail':
-      if (car.muddy) car.meter = clean && car.v > 28 ? car.meter + dt : 0
+      if (car.muddy) car.meter = clean && car.v > TUNE.trailSpeed ? car.meter + dt : 0
       else {
         if (clean && !car.air && car.meter > 0.11) trigger(car, notify)
         car.meter = 0
@@ -190,7 +166,7 @@ export function drivingTrait(car, k, dt, notify) {
       car.active = car.muddy || car.powerTimer > 0
       return 0
   }
-  car.active = car.powerTimer > 0 || (car.power === 'sling' && car.meter >= 1)
+  car.active = car.powerTimer > 0
   return 0
 }
 
@@ -229,29 +205,4 @@ export function onAttack(attacker, notify) {
   if (!attacker || attacker.finish !== null) return
   attacker.stats.hits++
   if (attacker.power === 'sting') trigger(attacker, notify)
-}
-
-export function onUse(race, originals, notify, track) {
-  for (const rival of race.cars) {
-    if (rival.power !== 'mimic' || rival.item || rival.finish !== null || rival.powerCooldown > 0) continue
-    // One copy per driver, from the nearest source. Break exact ties by
-    // immutable driver ID so a rematch or lobby order cannot pick the item.
-    let best = null
-    let nearest = 20 ** 2
-    for (const request of originals) {
-      const { car } = request
-      if (car === rival || car.route !== rival.route) continue
-      const ds = track.gap(rival.s - car.s) * (car.route ? track.sample(car.s, 0, car.route).rate : 1)
-      const distance = ds * ds + (rival.x - car.x) ** 2
-      if (distance < nearest || (distance === nearest && (!best || car.id < best.car.id))) {
-        best = request
-        nearest = distance
-      }
-    }
-    if (best && trigger(rival, notify)) {
-      rival.item = best.item
-      rival.borrowed = true
-      recordEvent(race, 'pickup', rival, best.item)
-    }
-  }
 }

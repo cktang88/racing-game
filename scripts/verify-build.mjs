@@ -48,7 +48,7 @@ const copyCheck = (a, b, track, tick) => {
 const fired = new Set()
 for (const track of Object.keys(TRACKS)) {
   const roster = [
-    { id: 'one', power: 'mimic', model: 'pack' },
+    { id: 'one', power: 'magnet', model: 'pack' },
     { id: 'two', power: 'rebound', model: 'flow' }
   ]
   const plan = Object.keys(TRACKS).indexOf(track) * 3

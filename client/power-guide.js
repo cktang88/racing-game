@@ -9,112 +9,85 @@ const charge = n => '+' + n + '%'
 const maximum = n => '+' + Math.round(3.6 * n) + ' km/h'
 const timed = ({ seconds: t, charge: n }) => [seconds(t), 'Free boost', charge(n), 'Tank']
 export function swapTip(key = 'Q') {
-  return `Follow the next car at ${GATE.min}–${GATE.range} m. Press ${key}, controller Y or tap the badge. Track them for ${GATE.cast} s to swap. A shield, jump or dodge can stop you.`
+  return `When a car is up to ${GATE.range} m ahead, press ${key}, controller Y or tap the badge. Stay behind it for ${GATE.cast} s and you swap places. It can escape by dodging, jumping or using a shield.`
 }
+// Say what to do, then what you get. One idea per sentence.
 export const guide = {
   pack: [
-    'Run beside a rival',
-    'Stay within 12 m of another car. Keep the fins lit by matching their line through a turn, then pass on exit.',
+    'Drive near other cars',
+    `If you are within ${TUNE.packRange} m of another car, you go faster. This works on top of Turbo.`,
     maximum(TUNE.pack),
-    'Top speed',
-    '12 m',
+    'Extra speed',
+    TUNE.packRange + ' m',
     'Range'
   ],
   pursuit: [
-    'Chase the leader',
-    'Drop more than 8 m behind first place to fill your tank faster. Save a full charge for the next straight.',
+    'Chase first place',
+    `If you are more than ${TUNE.pursuitGap} m behind first place, your boost tank fills faster.`,
     charge(TUNE.pursuit) + '/s',
     'Extra charge',
-    '8 m',
-    'Gap to first'
+    TUNE.pursuitGap + ' m',
+    'Behind first'
   ],
   relay: [
-    'Follow a rival’s boost',
-    'Get close to a rival using boost. The nearer you are, the faster your tank fills. The closest one powers the link.',
-    charge(TUNE.relay) + '/s',
-    'Max extra charge',
-    '19 m',
+    'Drive near boosting cars',
+    `If a car within ${TUNE.relayRange} m is boosting, your tank fills faster. The closer it is, the faster you fill.`,
+    'Up to ' + charge(TUNE.relay) + '/s',
+    'Extra charge',
+    TUNE.relayRange + ' m',
     'Range'
   ],
-  sling: [
-    'Draft, then pull out',
-    'Sit in the slipstream for a second. When the bands pull tight, swing clear at over 115 km/h to launch.',
-    ...timed(TUNE.sling)
-  ],
-  pass: [
-    'Overtake at speed',
-    'Clear a rival at over 101 km/h. Use the burst to reach the next car. Each rival pays once per lap.',
-    ...timed(TUNE.pass)
-  ],
-  swap: ['Trade places ahead', swapTip(), seconds(GATE.exit), 'Exit boost', charge(GATE.charge), 'Tank'],
+  swap: ['Swap with the car ahead', swapTip(), seconds(GATE.exit), 'Free boost', charge(GATE.charge), 'Tank'],
   flow: [
-    'Hold a drift',
-    'Steer into a bend and hold drift. A tight arc builds charge. Release clear of the barrier to fire a longer burst.',
+    'Drift a lot',
+    'The free boost you get after a drift lasts longer. Your tank also fills faster while you drift.',
     '×' + TUNE.flow,
-    'Burst length',
+    'Drift boost',
     charge(TUNE.flowCharge - TUNE.driftCharge) + '/s',
-    'Extra at apex'
-  ],
-  apex: [
-    'Clip the inside',
-    'Cut inside at over 86 km/h. Keep the orange arc lit by staying off the brakes and clear of the rail.',
-    maximum(TUNE.apex),
-    'Top speed',
-    charge(TUNE.apexCharge) + '/s',
     'Extra charge'
   ],
   vault: [
-    'Land a ramp jump',
-    `Land a ramp jump for a second burst. Straighten out before touchdown to stretch it to ${seconds(TUNE.vault.straight)}.`,
+    'Take the ramps',
+    `Landing a ramp jump gives you free boost. If the car points straight when it lands, you get ${seconds(TUNE.vault.straight)}.`,
     ...timed(TUNE.vault)
   ],
   trail: [
     'Cut across rough ground',
-    'Cut across mud, sand or flooded shoulders at full grip. Stay above 101 km/h for a burst on exit.',
+    'Mud, sand and water do not slow you down. If you leave them at over 100 km/h, you get free boost.',
     ...timed(TUNE.trail)
   ],
   clean: [
-    'Drive clean for 4 s',
-    'Stay above 115 km/h and turn into bends. Braking, scraping or crashing breaks your streak.',
+    'Drive without mistakes',
+    'Stay above 120 km/h for 4 s and you go faster. This works on top of Turbo. Braking, crashing or touching a wall resets it.',
     maximum(TUNE.clean),
-    'Top speed',
+    'Extra speed',
     '4 s',
-    'Build time'
+    'To start'
   ],
   rebound: [
-    'Recover from a hit',
-    'Recover from a hard crash or an attack to launch forward. Save your own boost for when the surge ends.',
+    'Bounce back from hits',
+    'When you recover from an attack or a hard crash, you get free boost.',
     ...timed(TUNE.rebound)
   ],
   magnet: [
-    'Sweep up pickups',
-    'Collect from a wider angle. Aim just to the side of an item to grab it without leaving the fast line.',
+    'Grab every pickup',
+    'Every pickup also fills your tank. If you hold no item, you can grab pickups from further to the side.',
     TUNE.reach + ' m',
     'Side reach',
     charge(TUNE.magnet),
     'Tank per pickup'
   ],
-  mimic: [
-    'Copy a rival’s item',
-    'Keep your item slot empty. When a rival uses an original pickup within 20 m, get a copy to fire back.',
-    '20 m',
-    'Range',
-    charge(TUNE.mimic.charge),
-    'Tank'
-  ],
   aegis: [
     'Take two pickups',
-    'Collect two items to raise a shield. Block one attack to launch into a ' +
-      seconds(TUNE.parry) +
-      ' counterboost.',
+    `Every second pickup gives you a shield. If it blocks an attack, you get ${seconds(TUNE.parry)} of free boost.`,
     seconds(TUNE.aegis.seconds),
     'Shield',
     charge(TUNE.aegis.charge),
     'Tank'
   ],
   sting: [
-    'Land an attack',
-    'Hit a rival with a Bolt, Mine or Pulse. Pick a clear shot and spend the charge as you go past.',
+    'Hit your rivals',
+    'If your Bolt, Mine or Pulse hits a rival, you get free boost and your tank fills.',
     ...timed(TUNE.sting)
   ]
 }

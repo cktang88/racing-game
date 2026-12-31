@@ -73,7 +73,7 @@ test('held powers signal once per entry and ignore countdown, jitter and short c
   assert.equal(cue.update(car, 0.1, false).cue, false)
   assert.equal(cue.update(car, 0.8).cue, false)
   const active = cue.update(car, 1)
-  assert.equal(active.label, '+' + Math.round(3.6 * TUNE.pack) + ' km/h max')
+  assert.equal(active.label, '+' + Math.round(3.6 * TUNE.pack) + ' km/h')
   assert.equal(active.cue, true)
   assert.equal(cue.update(car, 0.98).cue, false)
   assert.equal(cue.update(car, 6).cue, false)
@@ -92,8 +92,7 @@ test('held powers signal once per entry and ignore countdown, jitter and short c
 
 test('readiness, cooldown, capped and conditional rewards follow the car state', () => {
   const cue = powerCue()
-  const me = { power: 'sling', v: 50, meter: 1, active: true }
-  assert.equal(cue.update(me, 3).label, 'Pull out now')
+  const me = { power: 'pack', v: 50, meter: 1, active: true }
   assert.equal(cue.update({ ...me, power: 'relay', meter: 0.5 }, 4).fraction, 0.5)
   assert.equal(cue.update({ ...me, power: 'relay', manualBurn: true }, 4).label, 'Slower drain')
   assert.equal(cue.update({ ...me, power: 'aegis', shield: 0 }, 5).active, false)

@@ -104,13 +104,13 @@ test('drift requires intent, preserves tight turns, and cannot charge down a str
   assert.equal(active(1669, 0.25), true)
 })
 
-test('drift entry at 58 km/h, feathering and a clean short release', () => {
+test('drift entry at 60 km/h, feathering and a clean short release', () => {
   const car = atSpeed(76, 0)
   const drive = steer => predictCar(car, { gas: true, drift: true, steer })
-  car.v = 15
+  car.v = 16.5
   drive(0.5)
   assert.equal(car.drifting, false)
-  car.v = 16.1
+  car.v = 16.8
   drive(0.25)
   assert.ok(car.drifting)
   for (let i = 0; i < 21; i++) drive(0.15)

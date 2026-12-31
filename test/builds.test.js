@@ -14,7 +14,7 @@ import {
 } from '../client/builds.js'
 import { CARS, MODELS } from '../shared/models.js'
 import { TUNE } from '../shared/tuning.js'
-import { powerFor } from '../shared/powers.js'
+import { factoryPower, powerFor } from '../shared/powers.js'
 
 test('build slots contain just the validated car and never affect race identity', () => {
   const paint = {
@@ -65,7 +65,9 @@ test('invalid slot data and legacy driver profiles are safe', () => {
   assert.equal(old.power, 'factory')
   assert.equal(powerFor(old), 'flow')
   assert.equal(powerFor({ ...old, model: 'pack' }), 'pack')
-  assert.equal(powerFor({ ...old, power: 'pass' }), 'pass')
+  assert.equal(powerFor({ ...old, power: 'sting' }), 'sting')
+  // Saved cars with a retired power fall back to the factory one.
+  for (const power of ['apex', 'pass', 'sling', 'mimic']) assert.equal(powerFor({ ...old, power }), factoryPower(old.model))
 })
 test('ranked handling differences and available colours are consistent with the menu', () => {
   const fast = handling('pursuit'),

@@ -22,7 +22,7 @@ const play = (race, count, inputs = {}) => {
 }
 
 test('factory profiles still work and every car can equip every trait', () => {
-  assert.equal(Object.keys(POWERS).length, 16)
+  assert.equal(Object.keys(POWERS).length, 12)
   for (const model of MODELS) {
     const factory = createRace([{ id: 'a', power: model }]).cars[0]
     assert.equal(factory.model, model)
@@ -110,65 +110,20 @@ for (const track of Object.values(TRACKS)) {
     assert.ok(race.cars.some(c => c.stats.cuts > 0))
   })
 }
-test('three copycats cannot duplicate a borrowed item, retain one slot and respect range', () => {
-  const race = grid(['mimic', 'mimic', 'mimic'])
-  const [a, b, c] = race.cars
-  a.item = 'mine'
-  stepRace(race, { p0: { use: true } })
-  assert.equal(b.item, 'mine')
-  assert.ok(b.borrowed)
-  assert.equal(c.item, null)
-  stepRace(race, { p1: { use: true } })
-  assert.equal(a.item, null)
-  assert.equal(c.item, null)
-  assert.equal(b.borrowed, false)
-  assert.equal(race.events.filter(e => e.type === 'power').length, 1)
-})
-
-test('Leapfrog requires full clearance and pays only once per rival per lap', () => {
-  const race = grid(['pass', 'pack'])
-  const [a, b] = race.cars
-  function sense() {
-    surroundings(a, race.cars, b.s, TRACKS.lido, DT)
-  }
-  a.s = 100
-  b.s = 104
-  sense()
-  a.s = 105
-  sense()
-  assert.equal(a.turbo, 0)
-  a.s = 109
-  sense()
-  assert.ok(a.turbo > 1)
-  a.turbo = 0
-  a.powerCooldown = 0
-  b.s = 116
-  sense()
-  a.s = 122
-  sense()
-  assert.equal(a.turbo, 0)
-  a.s = TRACKS.lido.length + 110
-  b.s = TRACKS.lido.length + 121
-  sense()
-  a.s = TRACKS.lido.length + 125
-  sense()
-  assert.ok(a.turbo > 0)
-})
-
-test('Slipstream, Slingshot and Live Wire work across lap seams but never through cut walls', () => {
+test('Slipstream and Live Wire work across lap seams but never through cut walls', () => {
   const { length } = TRACKS.lido
-  const race = grid(['sling', 'relay', 'pack'])
+  const race = grid(['pack', 'relay', 'pack'])
   const [a, b, c] = race.cars
   Object.assign(a, { s: length - 14 })
   Object.assign(b, { s: 3 })
   Object.assign(c, { s: 15, boosting: true })
-  for (let i = 0; i < 62; i++) surroundings(a, race.cars, c.s, TRACKS.lido, DT)
+  surroundings(a, race.cars, c.s, TRACKS.lido, DT)
   surroundings(b, race.cars, c.s, TRACKS.lido, DT)
-  assert.equal(a.meter, 1)
+  assert.ok(a.drafting)
   assert.ok(b.active)
   a.x = -5
   surroundings(a, race.cars, c.s, TRACKS.lido, DT)
-  assert.ok(a.turbo > 1)
+  assert.ok(!a.drafting)
   Object.assign(c, { s: 362, route: 1 })
   b.s = 351
   surroundings(b, race.cars, c.s, TRACKS.lido, DT)
@@ -198,8 +153,8 @@ test('Skyhook pays only for a ramp landing, Mudlark drives through a patch', () 
   assert.ok(rough.turbo > 0 && rough.v > normal.v + 6)
 })
 
-test('Apex and Tempo reward sustained clean driving and cut out on contact', () => {
-  for (const power of ['apex', 'clean']) {
+test('Tempo rewards sustained clean driving and cuts out on contact', () => {
+  for (const power of ['clean']) {
     const [c] = grid([power]).cars
     c.x = 4
     for (let i = 0; i < 250; i++) drivingTrait(c, 0.011, DT)
@@ -239,7 +194,7 @@ test('Ricochet, Sentinel, Bullseye and Lodestone give distinct and bounded rewar
   onAttack(shot)
   assert.ok(shot.boost > 60 && shot.turbo)
   onPickup(magnet)
-  assert.equal(magnet.boost, 74)
+  assert.equal(magnet.boost, 75)
   const race = grid(['magnet'])
   Object.assign(race.cars[0], { x: -2.91, s: 107 })
   stepRace(race)
@@ -340,7 +295,7 @@ test('shots and area attacks cannot reach traffic on another road at the same st
 })
 
 test('a narrow slipstream rewards alignment without stacking or crossing lanes or dividers', () => {
-  const { cars } = grid(['sling', 'pack', 'relay'])
+  const { cars } = grid(['vault', 'pack', 'relay'])
   const [follower, target, other] = cars
   const measure = () => surroundings(follower, cars, 100, TRACKS.lido, DT)
   target.s = other.s = 60
@@ -348,7 +303,6 @@ test('a narrow slipstream rewards alignment without stacking or crossing lanes o
   const far = follower.wake
   assert.ok(far > 1 && far < 2)
   assert.equal(follower.drafting, false)
-  assert.equal(follower.meter, 0)
   follower.x = 1.5
   follower.bot = true
   follower.rank = 1
@@ -367,7 +321,6 @@ test('a narrow slipstream rewards alignment without stacking or crossing lanes o
   measure()
   assert.ok(follower.drafting)
   assert.equal(follower.wake, 10)
-  assert.ok(follower.meter > 0)
   target.s = 89
   measure()
   assert.equal(follower.wake, 0)
@@ -424,13 +377,13 @@ test('Bolt can be evaded after tracking stops and a close escape gives no hit cr
   assert.equal(attacker.stats.hits, 0)
 })
 
-test('a Pulse clears hostile mines in a 36 m disc on the same road and leaves remote lanes alone', () => {
+test('a Pulse clears hostile mines in a 35 m disc on the same road and leaves remote lanes alone', () => {
   const race = grid(['pack', 'pack', 'pack'])
   const [driver, inRange, outside] = race.cars
   Object.assign(driver, { s: 80, item: 'pulse' })
-  inRange.s = 115
+  inRange.s = 114
   outside.s = 118
-  for (const s of [44.1, 42])
+  for (const s of [45.5, 42])
     race.projectiles.push({
       id: ++race.sequence,
       type: 'mine',

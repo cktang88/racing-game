@@ -1,5 +1,9 @@
 # Earning a lead
 
+## Driver powers
+
+Each power was raced in one of six identical cars against the same race without it, over all six circuits and two driving styles. Before the change, Leapfrog saved 0.1 seconds per race, Apex 0.3, Slingshot 0.5, Pack Leader and Tempo 0.6. Lodestone and Mudlark saved 2.8. Three rules held the powers back. A burst earned during free boost kept only 22% of the time left, the extra speed from Pack Leader and Tempo disappeared during Turbo, and a swapped pickup paid nothing. All three are gone. Apex, Leapfrog, Slingshot and Copycat were still the weakest four that no car carries as standard, so they were retired. Pack Leader, Tempo, Live Wire and Pursuit pay more. The scripted drivers do not plan around their power, so a driver who does should gain more.
+
 ## Turbo as the top speed
 
 Once Turbo speed became the ceiling for every car, Sirena and Brina each won only 11–12% of the five-car test races. Brina's 138% grip was worth just 3.5% more corner speed than Vespro's 103%. Corner speed now follows grip more closely, so that gap is about 7%. Sirena also gained 0.8 m/s of base speed and 0.6 of boost. Falco and Nivale gained a little to balance the corners. Run `node scripts/grid-check.mjs 7` to repeat the comparison. The tables below are older.

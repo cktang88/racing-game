@@ -339,7 +339,8 @@ export function modal(key, driver, room, records, setup, muted, session) {
         `<h2>Leave race?</h2><p>The race will continue with a bot driving your car.</p>${btn('close', 'Keep racing', 'action hot')}${btn('settings', 'Settings', 'action')}${btn('leave', 'Leave race', 'action')}`,
       help: () => `<h2>How to race</h2><div class="book" tabindex="0">
       ${['solo', 'home'].includes(document.body.dataset.view) ? primary('training', 'Start drift tutorial', 'flow') : ''}
-      <p>Hold <b data-legend="gas"></b>, <b>↑</b> or <b>RT</b> to accelerate. Release to coast. Steer through bends. <span class="touch-note">Touch anywhere on the left half and drag sideways to steer. Move it farther for a tighter turn. Lift to straighten. Hold Gas and slide onto Drift or Boost without lifting. Slide back to Gas to release. Tap Item to fire.</span> Cut inside, slipstream behind a rival, then boost past.</p>
+      <p>Hold <b data-legend="gas"></b>, <b>↑</b> or <b>RT</b> to accelerate. Release to coast. Steer through bends. <span class="touch-note">Touch anywhere on the left half and drag sideways to steer. Move it farther for a tighter turn. Lift to straighten. Hold Gas and slide onto Drift or Boost without lifting. Slide back to Gas to release. Tap Item to fire.</span> </p>
+      <p><b>Slipstream</b> · Drive right behind another car, up to about 30 m back. It blocks the wind, so your boost tank fills up to 4 times faster. Then pull out and boost past.</p>
       <div class="bindings">${[
         ['left right', 'Steer'],
         ['gas brake', 'Full throttle / brake'],
@@ -350,11 +351,11 @@ export function modal(key, driver, room, records, setup, muted, session) {
       ]
         .map(([k, v]) => `<div><kbd data-legend="${k}"></kbd> ${v}</div>`)
         .join('')}</div>
-      <p><b>Drift through a bend</b> · Reach 58 km/h, come off the brake and steer into the turn while holding <b data-legend="drift"></b>, gamepad <b>X</b> or touch <b>Drift</b>. Watch the drift gauge. The number in seconds is the free burst you earn on release. At <b>Drift ready</b>, let go of Drift or straighten to fire a free burst. Hold a clean inside line for gold <b>Max drift</b>.</p>
-      <p><b>Boost ready</b> lights up at 17%. Hold <b data-legend="boost"></b>, gamepad <b>A</b> or touch <b>Boost</b> to use stored boost. The percentage shows how much boost is left. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
+      <p><b>Drift through a bend</b> · Go at least 60 km/h and steer into the turn while holding <b data-legend="drift"></b>, gamepad <b>X</b> or touch <b>Drift</b>. When it says <b>Drift ready</b>, let go to get free boost. The longer you drift, the more you get, up to <b>Max drift</b>.</p>
+      <p><b>Boost ready</b> lights up at 15%. Hold <b data-legend="boost"></b>, gamepad <b>A</b> or touch <b>Boost</b> to use up your boost tank. The percentage shows what is left. In Settings, <b>Hold both</b> pairs Boost with Drift. Choose <b>Tap both</b> to hold them until your next tap.</p>
       <p>Arrow keys also work. Enter fires your pickup. Use <b>Settings → Edit race keys</b> to change your keys.</p>
-      <p>Stay on the cyan arrows with Gas or Boost held to earn up to <b>+40 km/h</b> and <b>3 seconds</b> of free boost. Take yellow ramps to clear mud and standing water.</p>
-      <p>Equip <b>Shiftgate</b> to swap with the next rival. Stay 7–28 m behind on the same road. Press <b data-legend="swap"></b>, controller <b>Y</b> or tap the lit power badge. Stay aligned through the warning. Defend by changing lanes, shielding or jumping. The last 56 m are safe.</p>
+      <p>Drive along the blue arrows to gain up to <b>+40 km/h</b> and <b>3 seconds</b> of free boost. Yellow ramps jump you over mud and water.</p>
+      <p>Equip <b>Shiftgate</b> to swap places with the car ahead. Get within 30 m behind it, then press <b data-legend="swap"></b>, controller <b>Y</b> or tap the lit power badge. Stay behind it until you swap. To stop a swap on you, change lanes, jump or use a shield. Nobody can swap in the last 60 m.</p>
       <p>Gamepad controls use the left stick or D-pad to steer, RT to push and LT to brake. Press A for boost, X to drift and B or a bumper to fire.</p>
       ${RACE_ITEMS.map(k => [k, ITEMS[k]])
         .map(

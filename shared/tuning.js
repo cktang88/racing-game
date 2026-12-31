@@ -11,43 +11,48 @@ export function lapsFor(track, event) {
 
 export const RACE_LIMIT = 360
 export const TUNE = {
-  turbo: 2.65,
+  turbo: 2.5,
   boltRange: 130,
   siphonRange: 95,
-  pulse: 36,
-  pulseBurst: 0.85,
+  pulse: 35,
+  pulseBurst: 1,
   mine: 15,
   shield: 10,
   parry: 2,
-  hop: 2.15,
+  hop: 2,
   cell: 58,
-  magnet: 14,
-  reach: 2.8,
-  pack: 2.79,
-  pursuit: 5,
-  relay: 10,
-  apex: 6.57,
-  apexCharge: 7,
+  magnet: 15,
+  reach: 3,
+  // Extra speed in m/s. Both are 15 km/h.
+  pack: 15 / 3.6,
+  pursuit: 6,
+  relay: 15,
+  // Distances in metres and speeds in m/s that switch a power on.
+  packRange: 10,
+  pursuitGap: 10,
+  relayRange: 20,
+  cleanSpeed: 120 / 3.6,
+  trailSpeed: 100 / 3.6,
+  driftSpeed: 60 / 3.6,
   // Timed traits share one cooldown, HUD duration and tank reward.
   // A burst gives free thrust for the timer's duration.
-  pass: { seconds: 1.9, cooldown: 2.6, charge: 21, burst: true },
-  sling: { seconds: 2.1, cooldown: 3.4, charge: 7, burst: true },
-  rebound: { seconds: 1.6, cooldown: 7.5, charge: 10, burst: true },
-  trail: { seconds: 1.65, cooldown: 2.2, charge: 17, burst: true },
-  vault: { seconds: 1.3, straight: 1.75, cooldown: 2, charge: 8, burst: true },
-  sting: { seconds: 1.95, cooldown: 2.25, charge: 35, burst: true },
-  aegis: { seconds: 4, cooldown: 1, charge: 33 },
-  mimic: { seconds: 1.7, cooldown: 4.5, charge: 16 },
-  clean: 3.555,
+  rebound: { seconds: 1.5, cooldown: 7, charge: 10, burst: true },
+  trail: { seconds: 1.5, cooldown: 2, charge: 15, burst: true },
+  vault: { seconds: 1.5, straight: 2, cooldown: 2, charge: 10, burst: true },
+  sting: { seconds: 2, cooldown: 2, charge: 35, burst: true },
+  aegis: { seconds: 4, cooldown: 1, charge: 35 },
+  clean: 15 / 3.6,
   driftCharge: 9,
   driftReady: 0.28,
   driftCurve: 0.0028,
   driftWidth: 6.35,
   driftMax: 1.65,
   flowCharge: 16,
-  flow: 1.48,
-  ignite: 17,
+  flow: 1.5,
+  ignite: 15,
   baseRecharge: 2.8,
+  // Most charge a held boost can take in from a power and a draft.
+  feed: 15,
   push: 2.61,
   overdrive: 3.15,
   // A full charge requires both forward travel and powered time on blue.
@@ -60,8 +65,9 @@ export const TUNE = {
   bank: 4
 }
 
-// Turbo is the fastest a car can go. Strips, jumps, traits and catch-up
-// get it there sooner but never push it past.
+// Turbo is the fastest a car can go. Strips, jumps and catch-up get it there
+// sooner but never push it past. Only a power that advertises extra speed
+// adds that amount on top.
 export function topSpeed(setup) {
   return setup.cruise + TUNE.push + setup.pull + (setup.overdrive ?? TUNE.overdrive)
 }
@@ -79,4 +85,8 @@ export function burstTime(remaining, seconds) {
 }
 export function burst(car, seconds) {
   car.turbo = burstTime(car.turbo, seconds)
+}
+// A driver power always pays its full time on top of the thrust in hand.
+export function extend(car, seconds) {
+  car.turbo = Math.max(car.turbo, Math.min(TUNE.bank, car.turbo + seconds))
 }

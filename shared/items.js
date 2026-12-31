@@ -2,26 +2,26 @@ import { CAR_WIDTH, EDGE } from './contacts.js'
 import { TUNE, burst } from './tuning.js'
 import { advanceAlong, limitsAt, pickupRows } from './course.js'
 import { CUT_CENTER, trackFor } from './track.js'
-import { onAttack, onPickup, onUse, recordEvent as emit } from './powers.js'
+import { onAttack, onPickup, recordEvent as emit } from './powers.js'
 
 export const ITEMS = {
   bolt: {
     name: 'Bolt',
     color: '#ff4b47',
-    description: `Track a rival up to ${TUNE.boltRange} m ahead. Dodge with a late sidestep.`
+    description: `Shoots the car ahead, up to ${TUNE.boltRange} m away. It can dodge at the last moment.`
   },
-  mine: { name: 'Mine', color: '#c083ff', description: `Drop a trap that lasts ${TUNE.mine} seconds.` },
+  mine: { name: 'Mine', color: '#c083ff', description: `Drops a trap behind you for ${TUNE.mine} seconds.` },
   shield: {
     name: 'Shield',
     color: '#19dcff',
-    description: `Block a hit for ${TUNE.shield} s. A block gives ${TUNE.parry} s of boost.`
+    description: `Blocks one hit in the next ${TUNE.shield} s. If it does, you get ${TUNE.parry} s of free boost.`
   },
-  turbo: { name: 'Turbo', color: '#ddff39', description: `Get ${TUNE.turbo} seconds of free boost.` },
+  turbo: { name: 'Turbo', color: '#ddff39', description: `Your top speed for ${TUNE.turbo} seconds. It uses no boost from your tank.` },
   volley: { name: 'Volley', color: '#ff8540', description: 'Fire three shots in a fan.' },
   pulse: {
     name: 'Pulse',
     color: '#fc61b3',
-    description: `Slow rivals for 1.2 s and clear shots within ${TUNE.pulse} m. Boost for ${TUNE.pulseBurst} s.`
+    description: `Slows every car within ${TUNE.pulse} m, destroys shots and gives you ${TUNE.pulseBurst} s of free boost.`
   },
   slick: {
     name: 'Oil slick',
@@ -31,7 +31,7 @@ export const ITEMS = {
   hop: {
     name: 'High jump',
     color: '#ffc642',
-    description: `Clear cars and traps. Land for ${TUNE.hop} s of boost.`
+    description: `Jumps over cars and traps. Landing gives you ${TUNE.hop} s of free boost.`
   },
   siphon: {
     name: 'Siphon',
@@ -82,7 +82,7 @@ export function makePickups(track) {
 }
 
 // Driving into a pickup always leaves you holding that pickup. A driver with
-// a different one swaps it. Traits only reward filling an empty slot.
+// a different one swaps it. Traits reward every pickup, including a swap.
 export function collect(race, sorted, notify) {
   const { gap } = trackFor(race.track)
   for (let first = 0; first < sorted.length; ) {
@@ -113,10 +113,9 @@ export function collect(race, sorted, notify) {
       pickup.cooldown = PICKUP_COOLDOWN
       const held = winner.item
       winner.item = pickup.type
-      winner.borrowed = false
       const event = emit(race, 'pickup', winner, pickup.type)
       if (held) event.from = held
-      else onPickup(winner, notify)
+      onPickup(winner, notify)
     } while (end > first + 1)
     first = end
   }
@@ -275,18 +274,12 @@ function resolvePulses(race, pulses, track, notify) {
 // Resolve defensive choices on the same tick ahead of area attacks,
 // regardless of the player's grid slot.
 export function useItems(race, requests, notify, track) {
-  const originals = []
   const pulses = []
   for (const use of requests) if (use.item !== 'pulse') useItem(use)
   for (const use of requests) if (use.item === 'pulse') useItem(use)
   if (pulses.length) resolvePulses(race, pulses, track, notify)
-  // All spenders now have an empty slot. A borrowed item still takes
-  // effect, but cannot be copied again by anyone in the field.
-  if (originals.length) onUse(race, originals, notify, track)
   function useItem(request) {
     const { car, item } = request
-    if (!car.borrowed) originals.push(request)
-    car.borrowed = false
     use(race, car, item, track, pulses)
   }
 }

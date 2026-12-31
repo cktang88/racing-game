@@ -7,13 +7,9 @@ export const ink = {
   vault: '#fcf490',
   trail: '#c3fd60',
   relay: '#ae9dff',
-  apex: '#ff9666',
-  pass: '#ff8ad9',
   rebound: '#ffa568',
   magnet: '#ff8296',
-  mimic: '#7eeaff',
   clean: '#93ffb5',
-  sling: '#ffc673',
   aegis: '#75edfc',
   swap: '#cbb4ff',
   sting: '#ff846c'

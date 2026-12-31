@@ -345,7 +345,7 @@ export function createHUD(root, sound, activate) {
     if (ability.cue) {
       pulse(ui.passive, 1.12, 310)
       sound?.('passive')
-      if (race.time - lastPower > 10 || power === 'sling') {
+      if (race.time - lastPower > 10) {
         message(ability.notice, ui.power.textContent, null, 2)
         lastPower = race.time
       }
@@ -397,7 +397,7 @@ export function createHUD(root, sound, activate) {
           ? 'Max drift'
           : 'Drift ready'
     const coaching = driftRequested && !me.drifting && ticks > 0
-      ? me.braking ? 'Ease off brake' : me.v < 16 ? 'Reach 58 km/h' : 'Turn into bend'
+      ? me.braking ? 'Ease off brake' : me.v < TUNE.driftSpeed ? 'Reach 60 km/h' : 'Turn into bend'
       : ''
     // Tint the speedometer even when a drift gauge or a hit takes the
     // message slot. Gravel has its own penalty outside the muddy patches.
@@ -424,7 +424,7 @@ export function createHUD(root, sound, activate) {
                   : low
                     ? 'Ready at ' + ignition + '%'
                     : me.drafting || me.wake > 1
-                      ? 'Slipstream'
+                      ? 'Slipstream · charging'
                       : ''
     // Only physics knows whether this is a speed penalty. Short ramp
     // rubs and a glancing impact can also leave railTime running.

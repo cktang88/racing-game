@@ -7,18 +7,18 @@ import { lapsFor, TUNE, burst } from './tuning.js'
 // on the same grid slot. If that driver escapes, a third car cannot inherit it.
 export const GATE = {
   min: 7,
-  range: 28,
+  range: 30,
   lane: 3.25,
   evade: 4.15,
   cast: 0.8,
   cooldown: 12,
   retry: 1.8,
   guard: 2.5,
-  speed: 24,
-  exit: 0.9,
-  charge: 18,
+  speed: 80 / 3.6,
+  exit: 1,
+  charge: 20,
   graze: 15,
-  finishBuffer: 56
+  finishBuffer: 60
 }
 
 function viable(c) {
@@ -88,7 +88,7 @@ function eligible(c, target, track, casting) {
   if (Math.floor(c.s / track.length) !== Math.floor(target.s / track.length)) return false
   if (Math.abs(target.x - c.x) > (casting ? GATE.evade : GATE.lane)) return false
   const gap = (target.s - c.s) * rateAt(c, track)
-  return casting ? gap >= 5.6 && gap <= 30 : gap >= GATE.min && gap <= GATE.range
+  return casting ? gap >= 5.6 && gap <= 32 : gap >= GATE.min && gap <= GATE.range
 }
 
 export function gateTarget(race, c, track) {

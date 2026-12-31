@@ -30,13 +30,13 @@ test('the pickup you drive into is always the one you hold', () => {
     }
 })
 
-test('swapping cannot farm pickup powers, and a magnet never grabs a swap from the next lane', () => {
+test('every pickup charges the power, a swap included, but a magnet never grabs a swap from the next lane', () => {
   const filled = at('mine', null, { power: 'magnet' })
   assert.equal(filled.car.stats.pickups, 1)
   assert.ok(filled.car.powerTimer > 0)
   const swapped = at('mine', 'bolt', { power: 'magnet' })
-  assert.equal(swapped.car.stats.pickups, 0)
-  assert.equal(swapped.car.powerTimer, 0)
+  assert.equal(swapped.car.stats.pickups, 1)
+  assert.ok(swapped.car.powerTimer > 0)
   const race = createRace([{ id: 'me', power: 'magnet' }], 'lido', 'tour', 0, false)
   const [car] = race.cars
   const p = race.pickups.find(p => p.type === 'mine')

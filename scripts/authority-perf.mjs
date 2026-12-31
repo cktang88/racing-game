@@ -30,7 +30,7 @@ function grid(sim, track, mode) {
           id: 'car' + i,
           name: 'Pilot ' + i,
           model: sim.MODELS[i % sim.MODELS.length],
-          power: ['pass', 'flow', 'relay', 'swap', 'magnet', 'rebound', 'trail', 'vault'][i]
+          power: ['sting', 'flow', 'relay', 'swap', 'magnet', 'rebound', 'trail', 'vault'][i]
         }))
       : []
   return sim.createRace(entrants, track, 'sport')

@@ -6,7 +6,7 @@
 
 [Watch all six circuits in 32 seconds](docs/racing/field/ride.mp4) · [Find a scene by timestamp](docs/course-action.md#eight-passes-in-32-seconds)
 
-Jump the pack above the coast, thread a six-wheeler through a canyon or drift through Nami’s lantern market after rain. Pick your car, fit one of **16 driver powers** and race seven rivals alone or with friends. The same 60 Hz simulation runs the solo championship and the multiplayer server.
+Jump the pack above the coast, thread a six-wheeler through a canyon or drift through Nami’s lantern market after rain. Pick your car, fit one of **12 driver powers** and race seven rivals alone or with friends. The same 60 Hz simulation runs the solo championship and the multiplayer server.
 
 **[Optimization guide](docs/optimization-guide.md)** · [Drive](#drive) · [Circuits](#circuits) · [Photos](#a-lap-in-pictures) · [Garage](#pick-a-car) · [Offline](#offline-edition) · [Host a room](#race-with-friends) · [Driver’s guide](docs/driving.md) · [Stone, glass and tyre effects](docs/stone-review.md) · [Bot races](docs/bots.md)
 
@@ -71,7 +71,7 @@ On a [touchscreen](docs/mobile-controls.md), follow **Drag to steer** as the lig
 
 **Pause a solo race.** Press Esc or tap Pause. Closing Settings or How to race brings you back to Pause. Choose **Resume** for a two-second countdown, or press a driving control to move right away.
 
-**Drift.** At 58 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 17% stored boost when manual boost is available.
+**Drift.** At 60 km/h or faster, release the brake and hold Space, X or Drift while steering into a bend. Watch the center gauge for the free boost time you can earn by releasing Drift or straightening. If you hit the edge without drifting, look for a reminder with your current control before the next bend. Cyan sparks turn amber as you charge. At **Max drift** the two rear tyres throw a shifting rainbow of sparks. The separate **Boost ready** light comes on at 15% stored boost when manual boost is available.
 
 **Blue boost strips.** Stay on the cyan arrows with Gas or Boost held. The meter under your speed builds as you drive. A clean run on a long strip earns up to **+40 km/h and 3 seconds of free boost**, but never past your Turbo speed. [See how partial runs score](docs/driving.md#work-through-the-pack).
 
@@ -155,9 +155,9 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 | Model | 0–100 km/h | Top speed | On boost | Boost time | Grip | Factory power |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Vespro GT | 1.50 s | 174 km/h | 240 km/h | 3.66 s | 103% | Pack Leader |
-| Falco S | 3.00 s | 205 km/h | 262 km/h | 3.06 s | 93% | Pursuit |
-| Sirena R | 2.40 s | 155 km/h | 236 km/h | 4.08 s | 115% | Flow |
-| Brina RS | 2.10 s | 162 km/h | 223 km/h | 5.16 s | 138% | Tempo |
+| Falco S | 3.00 s | 208 km/h | 266 km/h | 3.06 s | 93% | Pursuit |
+| Sirena R | 2.40 s | 157 km/h | 238 km/h | 4.08 s | 115% | Flow |
+| Brina RS | 2.10 s | 164 km/h | 220 km/h | 5.16 s | 138% | Tempo |
 | Nivale E | 1.80 s | 187 km/h | 252 km/h | 5.72 s | 102% | Live Wire |
 
 The Falco S has the highest straight-line speed. Enter a fast bend under power and it loses up to 22% of its steering. Brake before turn-in or commit to a drift.
@@ -166,7 +166,7 @@ These are the garage figures on level pavement. Boost time assumes continuous bo
 
 **Change the build.** Pick a part along the bottom of the [garage](docs/garage-studies.md) to frame it in the camera. Select **Tail** to see your driver name on the plate. Mix street, trike, six-wheel, raised or hover chassis with wings, fins, wheels, paint, finishes, wraps and stickers. Save four builds. Bodywork changes the look. The model sets the handling.
 
-**Change the strategy.** Select **Driver power** to put any power on any model. Pack Leader rewards staying within 12 m of a rival. Tempo pays for four clean seconds. With Shiftgate, line up 7–28 m behind the next driver, press Q and track them for 0.8 seconds to trade places. They can dodge, jump or shield. The final 56 m are protected. [Read about powers and counterplay](docs/driving.md#pick-a-car).
+**Change the strategy.** Select **Driver power** to put any power on any model. Pack Leader rewards staying within 10 m of a rival. Tempo pays for four clean seconds. With Shiftgate, line up within 30 m behind the next driver, press Q and track them for 0.8 seconds to trade places. They can dodge, jump or shield. The final 56 m are protected. [Read about powers and counterplay](docs/driving.md#pick-a-car).
 
 ## Offline edition
 

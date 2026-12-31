@@ -16,7 +16,7 @@ import {
   POINTS
 } from '../client/solo.js'
 
-const driver = { track: 'nami', name: 'Cora', power: 'pass', model: 'flow' }
+const driver = { track: 'nami', name: 'Cora', power: 'sting', model: 'flow' }
 
 test('a slow solo grid can spend two lights preparing effects, but cannot launch while loading', () => {
   const solo = soloRace(driver, 'tour')

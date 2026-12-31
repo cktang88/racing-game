@@ -63,30 +63,25 @@ const uses = {
 }
 
 const tips = {
-  pack: 'Get within 12 m',
-  pursuit: '8 m off the lead',
-  relay: 'Near rival boost',
-  flow: 'Drift into turns',
+  pack: 'Get within ' + TUNE.packRange + ' m',
+  pursuit: 'Behind first place',
+  relay: 'Near a boosting car',
+  flow: 'Drift for boost',
   vault: 'Land a ramp jump',
-  trail: 'Exit rough ground',
-  apex: 'Cut inside a bend',
-  pass: 'Pass a new rival',
-  rebound: 'Recover from a hit',
-  magnet: '+' + TUNE.magnet + ' per pickup',
-  mimic: 'Keep a slot free',
-  clean: '4 s clean driving',
-  sling: 'Draft for 1 s',
-  aegis: 'Collect two items',
-  swap: 'Follow at 7–28 m',
+  trail: 'Drive off-road',
+  rebound: 'After a hit',
+  magnet: '+' + TUNE.magnet + '% per pickup',
+  clean: '4 s, no mistakes',
+  aegis: 'Take two pickups',
+  swap: 'Get behind a car',
   sting: 'Hit a rival'
 }
-const speed = n => '+' + Math.round(3.6 * n) + ' km/h max'
+const speed = n => '+' + Math.round(3.6 * n) + ' km/h'
 const continuous = {
   pack: speed(TUNE.pack),
   pursuit: '+' + TUNE.pursuit + ' boost/s',
   relay: '+' + TUNE.relay + ' boost/s',
   flow: '×' + TUNE.flow + ' drift boost',
-  apex: speed(TUNE.apex),
   clean: speed(TUNE.clean)
 }
 
@@ -132,10 +127,7 @@ function benefit(car, gain) {
   }
   if (continuous[power]) return continuous[power]
   if (power === 'magnet') return reward(gain, 'Pickup charged')
-  if (power === 'mimic') return 'Item copied'
   if (power === 'aegis') return shield ? 'Shield ' + seconds(shield) : ''
-  if (power === 'sling' && meter >= 1 && !car.powerCooldown)
-    return car.v > 32 ? 'Pull out now' : 'Keep drafting'
   if (power === 'trail' && muddy) return 'Full grip'
   // A hit can cancel free thrust before the trait timer expires.
   if (!tips[power]) return 'Active'
@@ -145,11 +137,9 @@ function benefit(car, gain) {
 function hint(car) {
   if (car.powerCooldown > 0.05) return 'Ready in ' + seconds(car.powerCooldown)
   if (car.power === 'aegis' && car.meter) return 'One more item'
-  if (car.power === 'sling' && car.meter) return 'Keep drafting'
   if (car.power === 'clean' && car.meter) return 'Keep clean ' + seconds(4 - car.meter)
   if (car.power === 'vault' && car.rampFlight) return linedUp(car) ? 'Hold the line' : 'Straighten up'
   if (car.power === 'rebound' && car.meter) return 'Boost on recovery'
-  if (car.power === 'mimic' && !car.item) return 'Stay near rivals'
   return tips[car.power] || 'Ready'
 }
 
@@ -173,15 +163,14 @@ export function powerCue() {
     if (power !== previous || time < seen - 0.5) reset(power)
     const effect = car.active && car.finish == null && benefit(car, gain)
     const active = !!effect
-    const ready = power === 'sling' && meter >= 1 && !car.powerCooldown && car.v > 32
-    const sustained = continuous[power] || ready || (power === 'trail' && car.muddy)
+    const sustained = continuous[power] || (power === 'trail' && car.muddy)
     let cue = false
     if (active && running && sustained && car.v > 12) {
       if (entered === undefined) {
         entered = time
         if (time - seen >= 0.42) played = false
       }
-      if (!played && time - entered >= (ready ? 0 : 0.12)) {
+      if (!played && time - entered >= 0.12) {
         played = true
         if (time - heard >= 4) {
           cue = true
@@ -191,13 +180,9 @@ export function powerCue() {
       seen = time
     } else entered = undefined
     const partial =
-      power === 'clean' ? meter / 4 : power === 'sling' ? meter : power === 'aegis' ? meter * 0.5 : 0
+      power === 'clean' ? meter / 4 : power === 'aegis' ? meter * 0.5 : 0
     const fraction = active ? (power === 'relay' ? meter : 1) : partial
-    const notice =
-      cue && power === 'apex' && car.boost < 100 && TUNE.apexCharge
-        ? effect + ' · +' + TUNE.apexCharge + '/s'
-        : effect
-    return { active, cue, label: effect || hint(car), notice, fraction }
+    return { active, cue, label: effect || hint(car), notice: effect, fraction }
   }
   reset()
   return { reset, award, update }
@@ -207,11 +192,8 @@ const feedback = {
   flow: 'Drift charged',
   vault: 'Landing boost',
   trail: 'Grip boost',
-  pass: 'Pass boost',
   rebound: 'Recovery boost',
   magnet: 'Pickup charged',
-  mimic: 'Item copied',
-  sling: 'Draft boost',
   aegis: 'Shield raised',
   sting: 'Hit boost'
 }

@@ -52,7 +52,7 @@ test('draft across the lap seam, gain pack speed and refill charge in pursuit', 
   const race = raceWith('pack', 'pursuit')
   const [a, b] = race.cars
   Object.assign(a, { s: LENGTH - 4, x: 0, v: 50 })
-  Object.assign(b, { s: LENGTH + 6, x: 0, v: 50 })
+  Object.assign(b, { s: LENGTH + 5, x: 0, v: 50 })
   stepRace(race, { p0: { gas: true } })
   assert.ok(a.drafting && a.active && a.v > 50)
   assert.ok(!b.drafting && !b.active)

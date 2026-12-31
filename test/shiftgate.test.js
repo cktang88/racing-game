@@ -73,7 +73,7 @@ test('a swap preserves the strip progress at each position', () => {
 test('Shiftgate cannot steal a lap, cross a fork, reach a distant driver or skip a screened car', () => {
   for (const change of [
     { s: 22 },
-    { s: 46 },
+    { s: 48 },
     { x: 4 },
     { route: 1 },
     { air: 0.5 },

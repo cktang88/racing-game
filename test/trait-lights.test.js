@@ -88,7 +88,7 @@ test('a spent shield, broken drift, hit, full battery or cancelled thrust gives 
     aegis: { shield: 0 },
     flow: { driftTime: 0 },
     vault: { turbo: 0 },
-    pass: { hit: 0.2 },
+    rebound: { hit: 0.2 },
     relay: { boost: 100 },
     pursuit: { boost: 100 },
     clean: { finish: 45.77 },

@@ -296,18 +296,6 @@ try {
               stands.update(bay, p, time, ds + 5, view.fov)
             }
           if (name === 'sting') effects.event({ type: 'hit', item: 'bolt', attacker: me.id }, field[1])
-          if (name === 'mimic') {
-            const other = field[1]
-            race.projectiles.push({
-              type: 'bolt',
-              id: 9,
-              life: 2.4,
-              s: other.s + 2.94,
-              x: other.x,
-              v: 96,
-              route: 0
-            })
-          }
           // Let any previous strike fade, then expose just this play.
           if (effects) {
             effects.update(0.11, time, race, me, false, models)
