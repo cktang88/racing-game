@@ -37,10 +37,10 @@ export function mirroredPrint(id) {
   return !patterns[id].full
 }
 
-export function printLivery(c, id) {
+export function printLivery(c, id, reserved = false, open = false) {
   const { full, draw } = patterns[id]
   c.translate(640, full ? 512 : 0)
-  draw(c)
+  draw(c, reserved, open)
 }
 
 // Render a rival's ink, clear gaps and basecoat in one pass. Keep the

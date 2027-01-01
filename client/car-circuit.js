@@ -1,5 +1,6 @@
 import { BufferGeometry, MathUtils } from 'three'
 import { circuitFloor } from './car-circuit-floor.js'
+import { liveryTrim } from './livery-trim.js'
 
 // Keep the tyre shoulders, splitters, lamps and plate at their street
 // positions. Only the tall glasshouses give up headroom. The last few
@@ -78,13 +79,14 @@ export function circuitKit(Panels, model, detailed) {
 // The car owns this paint variant, just like a set of repainted wheels.
 // Never key the shared floor cache by user colours.
 export function matchCircuitKit(parts, livery, ink, finishes) {
-  if (!['wave', 'stripes', 'blossom', 'tag'].includes(livery)) return parts
+  const floor = liveryTrim[livery]?.floor
+  if (!floor) return parts
   const base = parts.get('trim')
   const kit = base.clone()
   const color = kit.attributes.color
   for (const [start, end, field] of base.userData.outlines) {
-    if (livery === 'tag' && field !== 'clip') continue
-    if (field === 'outlet' && livery !== 'wave') continue
+    if (floor === 'clip' && field !== 'clip') continue
+    if (field === 'outlet' && floor !== 'outlet') continue
     for (let i = start; i < end; i++) color.setXYZ(i, ink.r, ink.g, ink.b)
   }
   finishes.set(base, kit)

@@ -108,11 +108,51 @@ test('every wrap offers a distinct matching palette which survives save slots', 
   assert.deepEqual(Object.keys(palettes), Object.keys(LIVERY))
   const looks = new Set()
   for (const [livery, paint] of Object.entries(palettes)) {
-    const original = readBuild({ model: 'flow', chassis: 'hover', power: 'relay', wheelStyle: 'wire', livery })
+    const original = readBuild({
+      model: 'flow',
+      chassis: 'hover',
+      power: 'relay',
+      wheelStyle: 'wire',
+      livery
+    })
     const next = { ...original, ...paint }
     for (const k of ['color', 'accent', 'rims']) assert.match(paint[k], /^#[0-9a-f]{6}$/)
     assert.deepEqual(readSlots(JSON.stringify([next]))[0], next)
     looks.add(Object.values(paint).join())
   }
   assert.equal(looks.size, Object.keys(LIVERY).length)
+})
+
+test('a chosen sticker has a clear door and replaces conflicting printed numbers on both detail levels', t => {
+  recordSheets(t)
+  const fit = (id, decal, full, model = 'pack') => {
+    const car = createCar('#202634', full, model, 'circuit', 'clean', 'gloss', id, decal)
+    t.after(() => car.userData.dispose())
+    const { cabin, doorMarks, coachwork, shell } = car.userData
+    const body = (coachwork ?? shell).body.get('paint')
+    const print = cabin.children.find(o => o.geometry === body && o.material?.vinylAxis).material.map
+    return { print, sticker: doorMarks?.[0].material.name }
+  }
+  for (const id of ['apex', 'oval', 'tag', 'flame']) {
+    const team = fit(id, 'auto', true)
+    const custom = fit(id, 'gt12', true)
+    const remote = fit(id, 'four', false)
+    const clear = fit(id, 'none', false)
+    assert.equal(custom.sticker, 'Sticker · ' + DECAL.gt12)
+    assert.equal(remote.sticker, 'Sticker · ' + DECAL.four)
+    assert.equal(clear.sticker, undefined)
+    assert.equal(remote.print, custom.print)
+    assert.notEqual(team.print, custom.print)
+    assert.ok(team.print.image.shapes.length > custom.print.image.shapes.length)
+    if (id === 'apex' || id === 'oval') assert.equal(clear.print, custom.print)
+    else assert.equal(clear.print, team.print)
+  }
+  const cup = fit('apex', 'auto', true)
+  assert.equal(cup.sticker, 'Sticker · ' + DECAL.twentyfour)
+  assert.equal(fit('apex', 'twentyfour', false).print, cup.print)
+  assert.equal(fit('apex', 'auto', true, 'prototype').print, fit('apex', 'none', false).print)
+  const eight = fit('oval', 'auto', true).print.image.shapes
+  const open = fit('oval', 'auto', false, 'prototype').print.image.shapes
+  assert.ok(open.length < eight.length)
+  assert.ok(open.length > fit('oval', 'none', true).print.image.shapes.length)
 })

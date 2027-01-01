@@ -29,7 +29,7 @@ export const patterns = {
   pop: team(gtGrid),
   circuit: team(electric),
   stars: team(pitLane),
-  flame: team(qualifier),
+  flame: team(qualifier, true),
   magma: team(worksSplit, true),
   vortex: team(slipstream),
   camo: team(testCar),
@@ -167,7 +167,7 @@ export function printSunstrip(c) {
   c.restore()
 }
 
-function lidoSport(c) {
+function lidoSport(c, reserved) {
   const { paint, line, clip, sides } = studio(c)
   paint('M-674 -94L-309 -88L30 -159L232 -166L-173 -25H-671Z', red)
   paint('M-650 37H-153L236 -136L339 -121L-132 100H-650Z', black)
@@ -189,7 +189,7 @@ function lidoSport(c) {
       for (let j = 0; j < 8; j++)
         for (let i = -6; i <= 6; i++) wordmark(c, i * 80 + 13 * j, 227 + j * 25, 0.171, sign, '#181719a0')
     })
-    wordmark(c, -15, 352, 0.87, sign, white)
+    if (!reserved) wordmark(c, -15, 352, 0.87, sign, white)
     paint('M-190 428L139 413L73 432L-203 443Z M338 -3H660V114L513 157L341 81Z', black)
     for (let i = 0; i < 4; i++) paint('M' + (340 + 48 * i) + ' -3h30l82 172l-37 -8Z', red)
     paint('M441 234L650 143V211L482 252L389 272Z', red)
@@ -253,16 +253,26 @@ function poleLap(c) {
   })
 }
 
-function pole24(c) {
-  const { box, paint, sides } = studio(c)
-  box(-656, -176, 1320, 118, black)
-  box(-656, -148, 1320, 83, red)
-  box(-656, -161, 1320, 7, white)
+// A high contrast camera number stays inside the roof on either flank.
+// The orange side of the track car is marked by one offset upper lane,
+// but the front arch and leading edge of the door repeat on both sides.
+function pole24(c, reserved) {
+  const { paint, box, sides } = studio(c)
+  box(-661, -164, 1330, 131, black)
+  box(-661, -154, 1330, 116, red)
+  box(-661, -45, 1330, 9, white)
   sides(() => {
-    paint('M-667 447L-177 415H26L315 274L420 266L119 425L36 458L-662 485Z', white)
-    paint('M-650 506V465L50 446L480 227L658 185V336L256 398L102 504Z', red)
-    paint('M-656 140L-483 224L-224 200L-351 250L-648 244Z', black)
+    paint('M-663 156L-483 146L-263 226L-104 290L-183 403H-662Z', white)
+    paint('M-663 168L-481 158L-298 230L-160 285L-247 373L-661 355Z', red)
+    paint('M-662 186L-397 188L-282 244L-418 212L-663 233Z', black)
+    paint('M-654 424H234L389 259L535 202H653V524H-651Z', white)
+    paint('M-665 445H239L446 253L655 178V340L466 354L288 517H-658Z', red)
+    paint('M-663 453H502L665 396V522H-652Z', black)
+    for (let i = 0; i < 3; i++)
+      paint('M' + (144 + i * 37) + ' 372l75 -132h' + (12 + i * 8) + 'l-78 132Z', i ? white : red)
+    paint('M396 44H666V144L591 144L416 112Z', red)
   })
+  if (reserved) return
   // Broadcast roof panel. The same race number is available for the door.
   c.translate(69, -3)
   c.rotate(-Math.PI / 2)
@@ -296,15 +306,30 @@ function gtGrid(c) {
   paint('M-668 50L-392 42L-552 98L-662 114Z', black)
 }
 
+// The silver shoulder remains continuous above a dark battery cover.
+// A broad diagonal divides the roof and the rear deck. Parallel short
+// bars echo the luminous charge markers on electric single-seaters.
 function electric(c) {
-  const { paint, line } = studio(c)
-  paint('M-660 -3H-60L209 99L465 10H656V182L473 203L323 152L-21 215L-492 330L-666 297Z', black)
-  const linework =
-    'M-672 116L-375 111Q-337 111 -281 87L-126 21Q-94 7 -49 31L171 150Q215 174 260 157L482 71H672'
-  line(linework, 28, red)
-  line(linework, 6, white)
-  paint('M-665 395L-301 416L5 398L187 322L430 208L280 324L78 429L-651 473Z', black)
-  paint('M-651 458L55 411L298 295L180 372L101 422L-663 488Z M303 336L463 227L668 149L661 224L475 266Z', red)
+  const { paint, box, line, clip } = studio(c)
+  paint('M-666 -5H-285L-423 118L-669 141Z M-176 -6H-46L-276 183L-410 200Z', black)
+  paint('M-659 83L-313 5L-448 112L-651 126Z M-193 -5H-146L-364 181L-415 197Z', red)
+  paint('M-666 271L-487 251L-221 320H656V524H-658Z', black)
+  paint('M59 -6H665V218L299 326L233 310L408 160L227 143Z', '#151c29')
+  paint('M-28 -6H44L221 159L489 181L606 227L439 269L181 244Z', red)
+  // The bars converge under the front wheel. Clip them at the black sill.
+  clip('M-651 271L-490 268L-221 323H661V418H-648Z', () => {
+    for (let i = 0; i < 18; i++) {
+      const x = 211 - 36 * i
+      const w = Math.max(4, 30 - i * 1.8)
+      paint('M' + x + ' 425l112 -122h' + w + 'l-112 122Z', red)
+    }
+  })
+  paint('M-626 428H201L483 291L665 310V351L225 454L-668 438Z', red)
+  line('M-638 293L-498 271L-223 329L81 328L446 219', 6, white)
+  box(380, -4, 281, 66, black)
+  for (let i = 0; i < 4; i++) {
+    paint('M' + (393 + 49 * i) + ' -4h27l-43 73h-28Z', i === 0 ? white : red)
+  }
 }
 
 // Graduated pit-box bars leave clear space on the leading half of each door.
@@ -323,26 +348,61 @@ function pitLane(c) {
   line('M-654 456H-169L309 410H669', 9, red)
 }
 
-function qualifier(c) {
-  const { paint, line } = studio(c)
-  paint('M-663 93L-175 188L-562 167L-265 270L-515 250L-667 195Z', red)
-  paint('M-659 136L-286 258L-482 214L-657 213Z M-645 342L-143 416L392 186L-20 409L-162 438Z', white)
-  paint('M-658 372L-181 444L660 104L367 251L67 407L383 314L671 176L545 284L305 399L65 457L-662 497Z', red)
-  paint('M-609 441L-230 473L102 434L498 345L230 422L-194 494L-651 486Z', black)
-  line('M115 356L534 162L653 79', 7, white)
+// Oversize, optically slanted team initials on a satin field. Draw the T
+// and the L independently so the L can turn up over the rear haunch on
+// both doors. Reserve the door if the driver fits a separate sticker.
+function qualifier(c, reserved) {
+  const { paint, line, sides, box } = studio(c)
+  paint('M-683 -74L-187 -127L-144 -19L-290 16L-672 69Z', black)
+  paint('M-665 9L-203 -37L-151 -3L-665 64Z', red)
+  paint('M-119 -211H278L632 175L461 188L219 -78H-79Z', black)
+  paint('M-115 -11H202L482 207L430 226L136 37H-151Z', red)
+  sides(s => {
+    paint('M-665 513V354L-477 306L-247 404L129 414L463 291L665 303V519Z', black)
+    paint('M-661 167L-503 205L-247 205L-326 255L-476 258L-663 313Z', black)
+    paint('M-662 184L-514 215H-317L-402 237H-515L-665 265Z', red)
+    paint('M226 426L469 304L664 265V372L529 378L409 416Z', red)
+    line('M-660 423H-314L-212 435H119L313 364', 8, red)
+    if (!reserved) {
+      c.save()
+      // Shoulder graphics lean towards the rear even as the letters
+      // reverse on the passenger side.
+      c.translate(-14, 343)
+      c.transform(-s, -0.14 * s, -0.51, 1, 0, 0)
+      paint('M-196 -46H14V-11H-62V60H-121V-11H-196Z', black)
+      paint('M35 -46H91V24H200V60H35Z', red)
+      c.restore()
+    }
+    // Small pit identification marks above the sill.
+    for (let i = 0; i < 3; i++) box(-160 + 11 * i, 444, 6, 12, i === 0 ? white : red)
+    wordmark(c, -86, 450, 0.159, -s, white)
+  })
 }
 
-// Carbon on the pit-wall side, exposed colour on the other, and one
-// long swage through both sides of the split.
+// A two-colour endurance car. One lamp sits in black, the other in the
+// body colour. The thin lane takes two changes of direction on the way to
+// the tail. Each door carries the opposite half of the team colour split.
 function worksSplit(c) {
-  const { paint, line, sides } = studio(c)
-  paint('M-672 -523H672V-115L377 15L-230 -49L-673 87Z', black)
-  paint('M-670 86L-215 -69L397 0L667 -149V-37L412 57L-190 -23L-667 192Z', red)
-  line('M-670 60L-219 -83L390 -15L661 -170', 9, white)
+  const { paint, line, sides, clip } = studio(c)
+  const division = 'M-678 -532H671V-133L297 19L-147 -41L-662 199Z'
+  paint(division, black)
+  clip(division, () => {
+    for (let i = 0; i < 14; i++) {
+      const x = 78 + i * 43
+      paint('M' + x + ' -488h' + (i * 2 + 4) + 'l-195 382h-5Z', '#292c34')
+    }
+  })
+  paint('M-666 95L-246 -99L336 -11L661 -141V-79L318 56L-196 -18L-664 158Z', red)
+  line('M-663 75L-247 -119L329 -26L665 -162', 8, white)
+  // The bent white band is one continuous stroke from the rocker to
+  // the rear intake. The return is narrower above the wheel centre.
   sides(s => {
-    paint('M-650 322H-397L-147 418H64L488 256L650 230V365L75 460H-660Z', red)
-    paint('M-659 453L88 434L497 333L661 297V445L249 432L-663 500Z', s === 1 ? black : graphite)
-    line('M-662 455L61 441L433 350L669 306', 6, white)
+    paint('M-671 273L-458 254L-330 280L-207 390H-80L147 258H263L-3 436H-237L-455 326H-662Z', white)
+    paint('M-661 291L-451 272L-210 408H-39L113 311L-1 420H-230L-463 304H-660Z', black)
+    paint('M-659 399L-17 433L289 242L490 199L171 339L44 457H-663Z', red)
+    paint('M-661 460L85 447L357 302L652 261V511H-665Z', s > 0 ? black : '#2d323b')
+    line('M-655 472L62 460L312 350L657 266', 6, white)
+    paint('M438 175L659 144V196L524 216L356 260Z', white)
   })
 }
 
@@ -391,63 +451,76 @@ function hillClimb(c) {
   line('M-657 481L128 375L335 136L656 192', 8, black)
 }
 
-// Warm gradient of unbroken body colour to fluorescent orange at the
-// trailing edge. The dye separation controls only the streaks on top.
+// The papaya is paint. A single carbon undercut scoops past the front
+// wheel, leaving a deep orange shoulder and a narrow waist at the rear.
+// A fine second ink follows the leading edge, like the reveal on a duct.
 function sunset(c) {
-  const { paint, line } = studio(c)
-  const shade = c.createLinearGradient(-201, 0, 592, 0)
-  shade.addColorStop(0, '#13151a')
-  shade.addColorStop(0.59, '#262933')
-  shade.addColorStop(1, '#c3c7cf')
-  paint('M-663 401C-124 425 132 286 411 -5H665V526H-651Z', shade)
-  for (let i = 0; i < 5; i++) {
-    const y = 431 + i * 17
-    paint(
-      'M-669 ' +
-        y +
-        'Q137 ' +
-        (y - 34) +
-        ' 442 ' +
-        (36 + i * 54) +
-        'L665 ' +
-        (i * 65 - 55) +
-        'V' +
-        (i * 65 - 8) +
-        'L421 ' +
-        (119 + i * 52) +
-        'Q104 ' +
-        y +
-        ' -668 ' +
-        (y + 3) +
-        'Z',
-      red
-    )
-  }
-  line('M-659 73L-409 87L-186 163', 31, red)
-  line('M-659 104L-424 120L-216 179', 6, white)
+  const { paint, line, box, clip } = studio(c)
+  const intake =
+    'M-670 299L-379 315Q-281 317 -198 355C-124 386 19 384 144 327Q231 288 350 270L647 235V518H-673Z'
+  paint(intake, black)
+  clip(intake, () => {
+    paint('M-531 370L-56 473Q101 381 338 297L655 243V327L415 350L188 439L-28 485Z', '#222933')
+    // Narrowing slats terminate against the inside radius of the scoop.
+    for (let i = 0; i < 6; i++) {
+      const x = -259 + 26 * i
+      paint('M' + x + ' 321h15l-46 94h-' + (5 + i) + 'Z', '#3c434d')
+    }
+    line('M-675 305L-379 320Q-281 321 -198 360C-124 391 19 389 144 332Q231 293 350 275L655 240', 13, red)
+    paint('M-644 485L-43 452L313 360L85 443L-138 479Z', red)
+  })
+  // From the chase camera the cockpit and rear deck form a dark spine.
+  paint('M-283 -8H661V215Q516 188 323 104C169 38 24 55 -105 132L-233 204Z', black)
+  line('M89 68Q246 56 417 144L653 190', 9, red)
+  paint('M-658 85Q-397 84 -238 153L-376 146Q-504 137 -668 204Z', black)
+  line('M-650 198Q-471 126 -269 155', 9, red)
+  line('M-668 50L-469 26L-302 74', 5, graphite)
+  box(428, -3, 201, 23, '#373e45')
+  paint('M418 -2H652V9H443Z', red)
 }
 
+// A floor-to-roof field over the leading axle. The six square cuts get
+// progressively shallower as they turn from the door onto the bonnet.
 function timeAttack(c) {
-  const { paint, line } = studio(c)
-  paint(
-    'M-653 -9H-222L-197 108L-400 224L-271 218L-654 423Z M-222 459L146 341L75 308L293 54L668 150V516H-651Z',
-    black
-  )
-  paint(
-    'M-671 121L-376 131L-450 181L-234 109L-573 265L-511 194L-650 215Z M-663 447L187 355L126 322L453 112L381 223L674 172L301 299L337 241L220 320L285 379L-650 473Z',
-    red
-  )
-  line('M-661 73L-374 83L-448 123 M-642 496L364 397L292 355L655 233', 9, white)
-  paint('M223 -7H668V120L500 21L563 80Z', red)
+  const { paint, line, clip } = studio(c)
+  paint('M-662 366L-443 361L-345 408L182 401L620 243L660 248V518H-662Z', black)
+  const expanse = 'M-663 -6H-417L-461 68L-78 275L-166 402L-658 379Z'
+  paint(expanse, red)
+  clip(expanse, () => {
+    paint('M-653 44L-407 103L-68 327L-121 284L-601 158L-668 175Z', black)
+    for (let i = 0; i < 6; i++) {
+      const x = -382 + i * 48
+      const y = 143 + i * 30
+      paint('M' + x + ' ' + y + 'h56l-' + (96 - i * 9) + ' 96h-' + (33 - i * 5) + 'Z', '#252c34')
+    }
+  })
+  line('M-363 -4L-410 57L-17 259L-140 395', 7, white)
+  paint('M-663 440L-138 404L157 401L440 299L656 238V291L183 435H-657Z', red)
+  // The two dark channels cut cleanly through a fluorescent tail at speed.
+  paint('M-107 -3H184L124 118L57 121Z M140 358L332 204L511 163L183 368Z', black)
+  paint('M-105 -3H-77L19 98L51 98L126 -3H208L99 130L-24 21Z', red)
+  paint('M238 -3H662V220L540 192L413 161Z', red)
+  paint('M336 -3H418L551 151L665 160V182L531 171Z', black)
+  line('M135 399L380 209L644 201', 9, white)
 }
 
-// Twin full-length GT stripes and straight door rules. Leave the
-// 50 mm strip between them clear so paint choices show on the roof.
+// One pair of full-width bonnet stripes continues across the cabin. Two
+// finer rules hold the iron-grey sill and the stepped arch print together.
 function cupStripe(c) {
-  const { paint, box } = studio(c)
-  box(-668, 8, 1336, 57, red)
-  box(-668, 73, 1336, 5, red)
-  paint('M-656 391H664V410H-656Z M-656 417H664V421H-656Z', red)
+  const { paint, box, line } = studio(c)
+  box(-660, 9, 1320, 59, red)
+  box(-660, 76, 1320, 5, red)
+  paint('M-663 321L-445 291L-165 391H94L475 256H660V525H-663Z', '#111923')
+  line('M-669 296L-448 276L-147 381H82L478 242H664', 6, red)
+  paint('M-665 342L-475 310L-140 397H89L404 286L216 386L126 421H-650Z', red)
+  paint('M-650 432H135L327 359L135 439H-650Z', red)
+  for (let i = 0; i < 4; i++) {
+    const x = 265 + i * 63
+    paint('M' + x + ' 364l135 -154h' + (19 + i * 8) + 'l-108 147Z', red)
+  }
+  // A body-coloured gap between the sill and the rear bumper.
+  paint('M496 274L661 274V315L492 325L428 349Z', '#464f5a')
+  paint('M-629 194L-394 148L-243 164L-358 154L-642 244Z', red)
 }
 
 function clubSport(c) {
@@ -506,17 +579,26 @@ function gtHex(c) {
   line('M-680 486L154 450L550 179L661 81', 17, red)
 }
 
+// A light roof with dark gutters, a high visibility leading edge to the
+// arches, and a yellow fender dart folded through the shoulder. Keep the
+// centre of the door clear for the timing board on the raised rally car.
 function rally(c) {
   const { paint, line } = studio(c)
-  paint('M-642 523V328L-433 302L-143 421L161 347L399 89L670 62V523Z', '#121d32')
-  paint(
-    'M-660 127L-454 132L-278 191L-452 187L-660 239Z M-666 345L-410 313L-145 409L62 360L420 132L-7 439L-136 447L-467 362L-659 388Z',
-    red
-  )
-  paint('M178 470L288 317L518 148L654 143V304L447 275Z', red)
-  line('M-659 450L-147 483L52 455L504 90L658 82', 11, white)
-  paint('M-664 -3H-238L-341 49L-658 56Z M204 -4H664V41L329 83Z', red)
+  const night = '#0c1632'
+  paint('M-140 -4H316L375 163L-96 176Z', night)
+  paint('M-129 -4H279L313 119L-86 137Z', white)
+  paint('M33 -5H74L227 128L184 131Z', red)
+  paint('M-659 466V134L-445 197L-80 276L-336 325L-195 381L-42 412H126L300 166L648 42V518H-661Z', night)
+  paint('M-657 408L-434 309L-205 386L-24 425L38 435H243L664 304V519H-658Z', white)
+  paint('M-663 456L-434 345L-262 410L-89 448H124L335 425L660 318V523H-663Z', red)
+  paint('M-664 89L-363 187L-181 228L-411 200L-658 152Z', white)
+  paint('M-652 51L-296 164L-619 119L-661 95Z M-655 198L-502 235L-149 270L-456 295L-656 271Z', red)
+  paint('M53 410L237 167L355 100L305 182L612 56L403 206L197 290Z', white)
+  paint('M202 298L449 182L368 263L542 215L408 296L247 346L274 300L106 398Z', red)
+  line('M104 416L427 292L651 227', 9, white)
+  paint('M367 -5H666V88L584 99L509 54L466 63Z', red)
 }
+
 // A blacked-out cowl, narrow coach lines and a transverse tail band like
 // the high-contrast quarter-panel treatments of early street/strip cars.
 function superStock(c) {
@@ -581,7 +663,7 @@ function nightStint(c) {
 
 // A wide double-outlined numeral ahead of the door centre and a larger
 // roof number for the overhead cameras. The stencil reads on both flanks.
-function speedway(c) {
+function speedway(c, reserved, open) {
   const { paint, line, box } = studio(c)
   const color = '#ff2e14'
   function eight() {
@@ -596,7 +678,7 @@ function speedway(c) {
   c.translate(30, 0)
   c.rotate(-Math.PI / 2)
   c.scale(1.53, 1.66)
-  eight()
+  if (!reserved && !open) eight()
   c.restore()
   for (const s of [-1, 1]) {
     c.save()
@@ -612,7 +694,7 @@ function speedway(c) {
     c.translate(-62, 333)
     c.rotate(-0.107)
     c.scale(1.14, 0.878)
-    eight()
+    if (!reserved) eight()
     c.restore()
   }
 }

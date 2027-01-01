@@ -501,7 +501,7 @@ function sidewallPrint(m, axle) {
   // Sprint uses a continuous white bead. Track spec uses about 8% of
   // the tyre radius, following the rounded shoulder across three rings.
   // Drag slicks curve more sharply below 318 mm. Stay on the outer band.
-  const bead = m.sidewall === 'blossom'
+  const bead = m.sidewall === 'ring'
   const rings = bead
     ? [[0.328, 0.0015], [0.318, 0.0023]]
     : [[0.34, -0.0014], [0.326, 0.0015], axle ? [0.318, 0.0026] : [0.31, 0.0023]]

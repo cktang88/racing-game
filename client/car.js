@@ -6,6 +6,7 @@ import { emblem } from './car-badges.js'
 import { bodyId, coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
 import { palettes } from './livery-palettes.js'
+import { liveryTrim, sheetKey } from './livery-trim.js'
 import { printSunstrip } from './car-patterns.js'
 import { screenStrip } from './car-sunstrip.js'
 import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
@@ -1211,7 +1212,7 @@ function addMarkings(car, chassis, modelId, cabin, livery, decal, body, detailed
   car.userData.shadow = shadow
   if (decal === 'auto') {
     const stock = coachwork[modelId].decal
-    decal = livery === 'blossom' ? 'four' : livery === 'stock' ? stock : 'none'
+    decal = livery === 'stock' ? stock : liveryTrim[livery]?.sticker ?? 'none'
   }
   if (decal !== 'none') {
     // Animal heads stay nose-first on both doors. Numbers and labels
@@ -1463,9 +1464,14 @@ function printCache(build) {
 }
 
 const wraps = printCache(liveryMaterial)
-function liveryMaterial(livery) {
+function liveryMaterial(key) {
+  const [livery] = key.split('/')
   const mirrored = mirroredPrint(livery)
-  const map = texture(ctx => printLivery(ctx, livery), 1280, mirrored ? 512 : 1024)
+  const map = texture(
+    ctx => printLivery(ctx, livery, key.includes('/clear'), key.includes('/open')),
+    1280,
+    mirrored ? 512 : 1024
+  )
   if (mirrored) {
     // The custom art is symmetric about the vehicle centre. Mirror the
     // texture after filtering to save half the canvas and mip storage.
@@ -1495,7 +1501,7 @@ function vinylMaterial(map, name) {
 // has this close-up layer. Traffic keeps its single printed shell.
 let band
 function fitSunstrip(cabin, modelId, glass, livery, accent) {
-  if (livery !== 'stripes' && livery !== 'tag') return
+  if (!liveryTrim[livery]?.glass) return
   const strip = screenStrip(modelId, glass)
   if (!strip) return
   band ??= vinylMaterial(texture(printSunstrip, 768, 96), 'Lido Sport sunstrip')
@@ -1558,15 +1564,16 @@ export function createCar(
   const drag = modelId === 'drag' && wheelStyle === 'factory' && !lifted && !hover
   const frame = platform(circuit ? 'street' : chassis, detailed, wheelStyle, drag)
   const tintStock = livery === 'stock' && accent !== 'factory'
+  const sheet = sheetKey(livery, decal, modelId)
   const vinyl =
     livery === 'stock'
       ? tintStock
         ? standard(accent, 0.37, 0.245)
         : null
-      : recolour(wraps.acquire(livery), livery, accent)
+      : recolour(wraps.acquire(sheet), livery, accent)
   const finishes = new Map()
-  const sidewall = detailed && !hover && (livery === 'wave' || livery === 'blossom') ? livery : false
-  const wallInk = sidewall === 'blossom' ? '#f5f5f3' : accent === 'factory' ? palettes[livery].accent : accent
+  const sidewall = detailed && !hover && liveryTrim[livery]?.tyres
+  const wallInk = sidewall === 'ring' ? '#f5f5f3' : accent === 'factory' ? palettes[livery].accent : accent
   const rim = geometry => customiseRim(geometry, rimPaint, finishes, wallInk)
   const lamp = new THREE.MeshBasicMaterial({
     color: runningLight,
@@ -1736,7 +1743,7 @@ export function createCar(
     for (const geometry of finishes.values()) geometry.dispose()
     sunstrip?.dispose()
     if (accent !== 'factory') vinyl.dispose()
-    if (livery !== 'stock') wraps.release(livery)
+    if (livery !== 'stock') wraps.release(sheet)
     if (sticker !== 'none') decals.release(sticker)
     releasePlate?.()
     if (combined) shellPaint.dispose()

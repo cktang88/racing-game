@@ -162,7 +162,7 @@ export const raceBuilds = {
     rims: '#2b323d',
     livery: 'oval',
     accent: '#ffd430',
-    decal: 'none'
+    decal: 'auto'
   },
   ev: {
     name: 'Time attack',
@@ -175,7 +175,7 @@ export const raceBuilds = {
     rims: '#c7fbff',
     livery: 'shard',
     accent: '#46f5ff',
-    decal: 'none'
+    decal: 'auto'
   },
   gravel: {
     name: 'Gravel rally',
@@ -225,9 +225,9 @@ export const raceBuilds = {
     aero: 'clean',
     wheelStyle: 'moon',
     rims: '#cfced0',
-    livery: 'flame',
+    livery: 'magma',
     accent: '#ffa900',
-    decal: 'pistons'
+    decal: 'none'
   },
   hyper: {
     name: 'Hypercar',
