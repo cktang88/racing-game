@@ -127,7 +127,9 @@ test('pinning a car compares the simulated values and treats short times as quic
     }
   }
   for (const [model, label] of [
-    ['pack', '0–100 km/h'],
+    ['drag', '0–100 km/h'],
+    ['drag', 'On boost'],
+    ['touring', '100–0 km/h'],
     ['volt', 'Boost time'],
     ['estate', 'Corner grip'],
     ['pursuit', 'Top speed'],
@@ -153,5 +155,6 @@ test('the model picker shows both straight-line and cornering strengths before d
     sirena.filter(row => row.rank === 1).map(row => row.label),
     ['Steering', 'Drift charge']
   )
-  assert.equal(sirena.find(row => row.label === 'Corner grip').rank, 2)
+  assert.equal(stockStats('touring').find(row => row.label === 'Corner grip').rank, 2)
+  assert.equal(sirena.find(row => row.label === 'Corner grip').rank, 3)
 })

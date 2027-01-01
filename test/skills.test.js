@@ -23,10 +23,11 @@ const play = (race, count, inputs = {}) => {
 
 test('factory profiles still work and every car can equip every trait', () => {
   assert.equal(Object.keys(POWERS).length, 12)
+  const defaults = { estate: 'clean', volt: 'relay', drag: 'vault', touring: 'magnet', prototype: 'aegis' }
   for (const model of MODELS) {
     const factory = createRace([{ id: 'a', power: model }]).cars[0]
     assert.equal(factory.model, model)
-    const trait = model === 'estate' ? 'clean' : model === 'volt' ? 'relay' : model
+    const trait = defaults[model] ?? model
     assert.equal(factory.power, trait)
     assert.equal(createRace([{ id: 'a', model, power: 'factory' }]).cars[0].power, trait)
     for (const power of Object.keys(POWERS)) {

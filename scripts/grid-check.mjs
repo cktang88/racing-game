@@ -1,6 +1,6 @@
 // node scripts/grid-check.mjs [blocks per style] [track] [first seed]
 // Every car races without a power, to compare the cars themselves. Set
-// POWER=factory for the stock powers, POWER=mix to give all five cars the same
+// POWER=factory for the stock powers, POWER=mix to give every car the same
 // power and change it each race, or name one power for everybody.
 import assert from 'node:assert/strict'
 import { createRace, stepRace, MODELS, POWERS, DT } from '../shared/sim.js'
@@ -14,6 +14,10 @@ assert.ok(Number.isInteger(rounds) && rounds > 0)
 const first = Number(process.argv[4] || 1)
 assert.ok(Number.isInteger(first) && first > 0)
 const n = MODELS.length
+// A stride of two only reaches half of an eight-car field. Use only
+// shuffles that visit every model before wrapping back to the first one.
+const shuffles = MODELS.map((_, stride) => MODELS.map((_, i) => (i * stride) % n))
+  .filter(order => new Set(order).size === n)
 const setting = process.env.POWER || 'none'
 const names = Object.keys(POWERS)
 assert.ok(['none', 'mix', 'factory', ...names].includes(setting))
@@ -21,11 +25,12 @@ for (const track of process.argv[3] ? [TRACKS[process.argv[3]]] : Object.values(
   const rows = []
   for (const style of ['hunter', 'keys']) {
     for (let seed = first; seed < first + rounds; seed++) {
+      const order = shuffles[(seed - 1) % shuffles.length]
       for (let rotation = 0; rotation < n; rotation++) {
         // Every car gets every seat and that seat's driver seed. Change
         // neighbours between blocks, retaining identical rules for all seats.
-        const players = MODELS.map((_, seat) => ({
-          id: 'p' + seat, model: MODELS[(seat * (1 + (seed - 1) % (n - 1)) + rotation) % n],
+        const players = order.map((index, seat) => ({
+          id: 'p' + seat, model: MODELS[(index + rotation) % n],
           power: 'factory'
         }))
         const race = createRace(players, track.id, 'sport', 0, false)

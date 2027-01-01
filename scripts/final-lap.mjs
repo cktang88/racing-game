@@ -1,6 +1,6 @@
 // Reproduce docs/race-pace.md and the Lido item timing study in docs/rivals.md.
-// node scripts/final-lap.mjs          192 full rooms
-// node scripts/final-lap.mjs --stress 288 repeats with different tactics
+// node scripts/final-lap.mjs          384 full rooms
+// node scripts/final-lap.mjs --stress 576 repeats with different tactics
 // node scripts/final-lap.mjs --tour   192 held-input Tour starts
 // Add --json for one record per race. No renderer or live server is required.
 import assert from 'node:assert/strict'
@@ -196,14 +196,15 @@ function run(track, plan, players, commands) {
 }
 
 // Rotate Skyhook through every grid slot, then move the body and opposing powers.
-function room(trackIndex, rotation, grid, offset, mode) {
+function room(trackIndex, rotation, grid, offset, mode, firstModel) {
   const track = tracks[trackIndex],
     seed = offset + rotation * GRID + grid
   const main = (grid * 5 + 3 * trackIndex + rotation) % GRID
   const commands = []
   const players = Array.from({ length: GRID }, (_, i) => {
     const slot = (GRID + i - main) % GRID
-    const model = MODELS[(rotation + 2 * slot + trackIndex) % MODELS.length]
+    // Visit all eight bodies once per grid, including on even rotations.
+    const model = MODELS[(firstModel + rotation + 3 * slot + trackIndex) % MODELS.length]
     const power = slot
       ? powers[(7 * (rotation * GRID + grid) + slot + trackIndex * 5 + offset) % powers.length]
       : 'vault'
@@ -225,18 +226,20 @@ function room(trackIndex, rotation, grid, offset, mode) {
 }
 
 function rooms() {
+  // Give every body the Skyhook role on each circuit. Stress repeats the
+  // second block with the same seats, cars, driver seeds and powers.
   const blocks = stress
-    ? ['rivals', 'items', 'align', 'release'].map(mode => [981, 3, mode])
+    ? ['rivals', 'items', 'align', 'release'].map(mode => [981, 3, mode, 5])
     : [
-        [431, 5, 'normal'],
-        [981, 3, 'normal']
+        [431, 5, 'normal', 0],
+        [981, 3, 'normal', 5]
       ]
   const results = []
-  for (const [offset, n, mode] of blocks)
+  for (const [offset, n, mode, firstModel] of blocks)
     for (let j = 0; j < n; j++)
       for (let h = 0; h < GRID; h++)
         for (let k = 0; k < tracks.length; k++) {
-          const result = room(k, j, h, offset, mode)
+          const result = room(k, j, h, offset, mode, firstModel)
           if (json) console.log(JSON.stringify(result))
           results.push(result)
         }
