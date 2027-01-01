@@ -556,7 +556,11 @@ export const pursuit = {
   bow: 0.333,
   stern: 0.213,
   stripes: [[0.011, 0.018]],
-  printHeight: 0.404,
+  // Keep both ends of the print between the rising side blade and the handle.
+  printCenter: -0.42,
+  printHeight: 0.508,
+  printWidth: 0.748,
+  printDepth: 0.266,
   decal: 'none',
   spokes: forged,
   trikeSpan: 0.66,

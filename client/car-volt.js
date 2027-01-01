@@ -571,6 +571,7 @@ export const volt = {
   roof,
   bow: 0.284,
   stern: 0.267,
+  printHeight: 0.552,
   stripes: [
     [0.055, 0.083],
     [0.099, 0.107]
