@@ -1,6 +1,7 @@
 // Production inspection flow on a small touchscreen and a desktop. Run
 // against npm start, or set RACE_URL for a separate release candidate.
-import { WHEELS } from '../shared/styles.js'
+import { palettes } from '../client/livery-palettes.js'
+import { AERO, DECAL, LIVERY, WHEELS } from '../shared/styles.js'
 import { inspectPhoto } from './car-photo.js'
 import { chromium } from 'playwright-core'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -49,7 +50,22 @@ async function driver(width, height, privateMode = false) {
 const body = p => p.evaluate(() => JSON.parse(localStorage.getItem('turbolido')))
 const garage = p => p.locator('[data-act=garage]').click()
 const act = (p, key) => p.locator('[data-bay="' + key + '"]').click()
+async function checkSelection(page, key, id) {
+  const installed = page.locator('[data-bay="pick-' + key + '-' + id + '"]')
+  assert.equal(await installed.getAttribute('aria-pressed'), 'true')
+  const bounds = await installed.boundingBox()
+  const picker = await page.locator('.bay-picker').boundingBox()
+  const list = await page.locator('.bay-scroll').boundingBox()
+  assert(bounds.y >= picker.y + picker.height - 1, 'Hidden under controls: ' + key + ' ' + id)
+  assert(bounds.y + bounds.height <= list.y + list.height + 1, 'Scrolled out: ' + key + ' ' + id)
+  assert.equal(await page.locator('.bay-scroll').evaluate(el => el.scrollWidth > el.clientWidth + 1), false)
+}
 const shoot = async (p, tag) => {
+  // The controls are interactive while a cold worker is still drawing the
+  // first car. Check the actual garage rather than its opening placeholder.
+  await p.waitForFunction(
+    () => !document.body.hasAttribute('data-opening') && document.getElementById('load-meter').hidden
+  )
   await p.evaluate(async () => {
     await Promise.all([...document.images].map(image => image.decode()))
     await document.fonts.ready
@@ -210,6 +226,27 @@ try {
   assert.equal((await body(p)).wheelStyle, 'sabre')
   assert.equal((await body(p)).rims, '#ff5108')
   await shoot(p, '06-turbine')
+  for (const [key, menu] of Object.entries({ wheelStyle: WHEELS, livery: LIVERY, decal: DECAL, aero: AERO })) {
+    const ids = Object.keys(menu)
+    await act(p, 'tool-' + key)
+    assert.equal(await p.locator('.grid-' + key + ' .bay-part').count(), ids.length)
+    await act(p, 'pick-' + key + '-' + ids.at(-1))
+    await act(p, 'step-next')
+    await checkSelection(p, key, ids[0])
+    await act(p, 'step-prev')
+    await checkSelection(p, key, ids.at(-1))
+    await act(p, 'tool-model')
+    await act(p, 'tool-' + key)
+    await checkSelection(p, key, ids.at(-1))
+  }
+  await act(p, 'tool-livery')
+  await act(p, 'pick-livery-orbit')
+  const priorPaint = await body(p)
+  await act(p, 'match')
+  assert.deepEqual(await body(p), { ...priorPaint, ...palettes.orbit })
+  await shoot(p, '06-orbit')
+  await act(p, 'undo')
+  assert.deepEqual(await body(p), priorPaint)
   await p.locator('.garage .hot').click()
   await p.waitForSelector('.home')
   await shoot(p, '07-return')
@@ -218,6 +255,10 @@ try {
   const m = await driver(390, 844, true)
   await garage(m)
   await act(m, 'tool-livery')
+  await act(m, 'pick-livery-hive')
+  await checkSelection(m, 'livery', 'hive')
+  await act(m, 'step-next')
+  await checkSelection(m, 'livery', 'stock')
   await act(m, 'pick-livery-tide')
   await act(m, 'tool-decal')
   await act(m, 'pick-decal-tiger')

@@ -1,3 +1,4 @@
+import { palettes } from './livery-palettes.js'
 import { asset } from './assets.js'
 import { CARS } from '../shared/models.js'
 import { powerFor, POWERS } from '../shared/powers.js'
@@ -157,6 +158,29 @@ function paint(driver, channel) {
   </div>
   ${channel === 'color' ? `<div class="bay-heading"><b>Body finish</b><i>${options.finishStyle[driver.finishStyle]}</i></div>${grid(driver, 'finishStyle')}` : ''}`
 }
+function matchPaint(driver) {
+  const colors = palettes[driver.livery]
+  const matched = Object.entries(colors).every(([k, v]) => v === driver[k])
+  const chips = Object.values(colors).map(c => `<span style="background:${c}"></span>`).join('')
+  const label = 'Match body, vinyl and ' + (driver.chassis === 'hover' ? 'fan' : 'rim') + ' paint to this livery'
+  return button('match', `<span class="bay-swatches">${chips}</span> ${matched ? 'Matched' : 'Match'}`,
+    'bay-match', `aria-label="${label}" title="${label}" aria-pressed="${matched}"`)
+}
+// Keep the installed part and adjacent choices within reach on short
+// displays, including when the selection is far down the catalogue.
+function partPicker(driver, key) {
+  const ids = Object.keys(options[key])
+  const title = labelFor(driver, key)
+  const selected = options[key][driver[key]]
+  if (ids.length <= 6) return `<div class="bay-heading"><b>${title}</b><i>${selected}</i></div>`
+  const at = number(ids.indexOf(driver[key]) + 1)
+  return `<div class="bay-heading bay-picker">
+    ${button('step-prev', icon('prev'), 'bay-arrow', 'aria-label="Previous ' + title + '"')}
+    <b>${selected}</b><i>${at} / ${number(ids.length)}</i>
+    ${key === 'livery' ? matchPaint(driver) : ''}
+    ${button('step-next', icon('next'), 'bay-arrow', 'aria-label="Next ' + title + '"')}
+  </div>`
+}
 function catalogue(driver, state, slots) {
   const key = state.tool
   if (key === 'slots') return builds(driver, state, slots)
@@ -165,8 +189,7 @@ function catalogue(driver, state, slots) {
     if (state.compare) return comparison(driver.model, state.pin)
     return `${grid(driver, key)}<div class="bay-legend">Stock performance<span>Before powers</span></div>${performance(driver.model)}`
   }
-  return `<div class="bay-heading"><b>${labelFor(driver, key)}</b><i>${options[key][driver[key]]}</i></div>
-  ${grid(driver, key)}<p class="bay-note">Cosmetic only</p>`
+  return `${partPicker(driver, key)}${grid(driver, key)}<p class="bay-note">Cosmetic only</p>`
 }
 function builds(driver, state, slots) {
   return `<div class="bay-heading"><b>My cars</b><i>On this device</i></div>
@@ -196,7 +219,7 @@ function builds(driver, state, slots) {
 }
 
 function cameraBar(state, hover) {
-  const lensNames = hover ? { ...lenses, wheel: 'Jet' } : lenses
+  const lensNames = hover ? { ...lenses, wheel: 'Fan' } : lenses
   return `${state.full ? button('export', icon('export') + 'Save photo', 'bay-shutter', 'aria-label="Download car photo" title="Save photo (P)"') : ''}<aside class="bay-view">
     <div class="bay-cameras">
        ${Object.entries(lensNames)

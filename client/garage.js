@@ -1,3 +1,4 @@
+import { palettes } from './livery-palettes.js'
 import { options, readBuild, readSlots, sameBuild, readPortrait, portraitVersion, models } from './builds.js'
 import { initialGarage, lenses, tools } from './garage-menu.js'
 
@@ -65,6 +66,8 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     state.photos = photos
     const focus = document.activeElement
     const menu = document.getElementById('menu')
+    const pick = '.bay-grid .bay-part[aria-pressed="true"]'
+    const previous = menu.querySelector(pick)?.dataset.bay
     const scroll = resetScroll ? 0 : menu.querySelector('.bay-scroll')?.scrollTop || 0
     document.body.dataset.inspection = state.full ? 'full' : 'edit'
     draw(driver, state, slots)
@@ -85,9 +88,12 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
             menu.querySelector('.bay-part[aria-pressed="true"]') ??
             menu.querySelector('.bay-tools [aria-pressed="true"],.bay-wide'))
       target?.focus({ preventScroll: true })
-      if (target?.closest('.bay-scroll'))
+      if (target?.closest('.bay-scroll') && !target.closest('.bay-picker'))
         target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
     }
+    const selected = list?.querySelector(pick)
+    if (selected && list.querySelector('.bay-picker') && (resetScroll || previous !== selected.dataset.bay))
+      selected.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   }
   function inspect(view) {
     if (!Object.hasOwn(lenses, view)) return
@@ -141,6 +147,17 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
         const list = Object.keys(models)
         state.pin = list[(list.indexOf(state.pin) + (v === 'next' ? 1 : -1) + list.length) % list.length]
         break
+      }
+      case 'match':
+        if (state.tool !== 'livery') return
+        change(palettes[driver.livery])
+        break
+      case 'step': {
+        const key = state.tool
+        if (!Object.hasOwn(options, key)) return
+        const ids = Object.keys(options[key])
+        const offset = v === 'next' ? 1 : -1
+        return edit(key, ids[(ids.indexOf(driver[key]) + offset + ids.length) % ids.length])
       }
       case 'pick':
         if (Object.hasOwn(options, v) && Object.hasOwn(options[v], opt)) return edit(v, opt)

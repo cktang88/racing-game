@@ -489,6 +489,69 @@ body[data-inspection='full'] .bay-view {
   font: 700 0.853em var(--sport);
   letter-spacing: 0.1em;
 }
+.bay-heading.bay-picker {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 0.36em;
+  margin: 0 0 0.28em;
+  background: linear-gradient(110deg, #101f34, #102139fa);
+  box-shadow: 0 2px 0 #081523;
+}
+.bay-picker b {
+  margin-right: auto;
+}
+.bay-picker .bay-arrow {
+  display: grid;
+  place-content: center;
+  color: white;
+  width: max(34px, 2.3em);
+  height: max(32px, 2.15em);
+}
+.bay-picker .bay-match {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 0.44em;
+  padding: 0 0.54em;
+  background: #4568894d;
+  color: white;
+  font-size: 0.97em;
+  text-transform: uppercase;
+}
+.bay-swatches {
+  display: flex;
+  transform: skew(-13deg);
+  border: 1px solid #edf3ff66;
+}
+.bay-swatches > span {
+  width: 0.49em;
+  height: 1.16em;
+}
+.bay-match:hover,
+.bay-match[aria-pressed='true'] {
+  background: #1a515f;
+  color: var(--bay-ice);
+}
+@container (width < 310px) {
+  .bay-picker .bay-swatches {
+    display: none;
+  }
+  .bay-picker .bay-match {
+    padding-inline: 0.33em;
+  }
+}
+.bay-picker + .bay-grid .bay-part {
+  scroll-margin-top: max(38px, 3.5em);
+}
+@container (height < 105px) {
+  .bay-heading.bay-picker {
+    position: static;
+  }
+  .bay-picker + .bay-grid .bay-part {
+    scroll-margin-top: 0;
+  }
+}
 .bay-heading .bay-less {
   gap: 0.4em;
   font-size: 1.16em;
