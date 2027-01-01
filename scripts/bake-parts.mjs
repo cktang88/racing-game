@@ -65,7 +65,7 @@ try {
       model: [5.91, -8, 2.64, -6.28, 0, 0.71, 0],
       chassis: [5.62, -8, 2.31, 3.75, 0, 0.94, 0],
       aero: [4.38, -6.5, 2.68, 5.9, 0, 1.28, 1.261],
-      turbine: [1.94, -7.8, 0.61, 1.093, -1, 0.692, 1.42],
+      turbine: [1.77, -6.21, 5.9, 3.16, -1.15, 0.69, 1.41],
       wheelStyle: [1.94, -7.8, 0.337, 1.083, -1, 0.38, 1.42],
       livery: [5.86, -5.9, 5.8, -5, 0, 0.63, 0],
       finishStyle: [2.1, -8.08, 2, -2.3, -0.78, 0.758, -1.44]
@@ -114,7 +114,8 @@ try {
           // Use the graphic's entire width. Several badges reach both door edges.
           c.drawImage(ink, 1, 11.5, 230, 92)
         } else {
-          const [size, x, y, z, a, b, k] = table[field]
+          const [size, x, y, z, a, b, k] = field === 'chassis' && pick === 'hover'
+            ? [5.84, -7.14, 4.57, 4.33, 0, 0.89, 0] : table[field]
           const camera = new T.OrthographicCamera(-size / 2, size / 2, size / 4, -size / 4, 0.1, 48)
           camera.position.set(x, y, z)
           camera.lookAt(a, b, k)

@@ -11,6 +11,8 @@ const presets = {
   roof: [0, 0.685, 4.127, 0.623, 0, 0]
 }
 export const angles = Object.keys(presets)
+// The hover intake is horizontal and sits outside the rear haunch.
+const fanLens = [1.13, 2.24, 3.32, 0.712, 1.14, 1.41]
 const { clamp, lerp, smoothstep } = MathUtils
 
 // Reuse the measured outline for the life of a build. Boxes spanning the
@@ -58,8 +60,8 @@ export function bayLayout(w, h, full = false) {
   const panel = clamp(Math.min(550, Math.max(300, 0.34 * w)) / w, 0.27, 0.43)
   return { cx: (1 + panel) * 0.5, cy: 0.415, width: 1 - panel - 0.062, heightLimit: 0.53 }
 }
-export function bayPose({ view = 'hero', zoom = 1, angle = 0, lift = 0, full = false }, w, h) {
-  const [yaw, d, height, y, x, z] = presets[view] || presets.hero
+export function bayPose({ view = 'hero', zoom = 1, angle = 0, lift = 0, full = false }, w, h, hover = false) {
+  const [yaw, d, height, y, x, z] = hover && view === 'wheel' ? fanLens : presets[view] || presets.hero
   const close = view === 'wheel' || view === 'aero'
   // Keep a pivot on the chosen part. Pull it back to the centre when
   // looking at the opposite side of the car.
@@ -68,7 +70,8 @@ export function bayPose({ view = 'hero', zoom = 1, angle = 0, lift = 0, full = f
     pivotZ = z * amount
   const a = yaw + angle
   const roof = view === 'roof'
-  const elevation = clamp(height + lift, roof ? 3.79 : 0.26, 4.14)
+  const pitch = hover && !close && !roof ? (view === 'side' ? 1.25 : 1.68) : 0
+  const elevation = clamp(height + lift + pitch, roof ? 3.79 : 0.26, 4.14)
   const layout = bayLayout(w, h, full)
   return {
     yaw: a,
@@ -79,7 +82,7 @@ export function bayPose({ view = 'hero', zoom = 1, angle = 0, lift = 0, full = f
     z: pivotZ,
     weight: close ? 0 : 1,
     scale: clamp(zoom, 0.89, 2.65),
-    minWidth: close ? (view === 'aero' ? 4.487 : 2.877) : roof ? 3.4 : 4.16,
+    minWidth: close ? (view === 'aero' ? 4.487 : hover ? 2.5 : 2.877) : roof ? 3.4 : 4.16,
     ...layout
   }
 }
@@ -131,7 +134,7 @@ export function aimBay(camera, pose, outline, w, h) {
 export function bayCamera() {
   let pose
   return function aim(camera, car, controls, w, h, dt, instant) {
-    const target = bayPose(controls, w, h)
+    const target = bayPose(controls, w, h, car.userData.wheels?.length === 0)
     let moving = false
     if (!pose || instant) pose = target
     else {

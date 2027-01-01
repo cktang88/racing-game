@@ -6,14 +6,15 @@ import { emblem } from './car-badges.js'
 import { coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
 import { printLivery, recolour, mirroredPrint, fullPrint, printedPanel } from './car-vinyl.js'
-import { customiseRim, rotor } from './car-rims.js'
+import { customiseRim } from './car-rims.js'
+import { hoverPods, liftFans } from './car-hover.js'
 import { afterburner, fire } from './afterburner.js'
 import { liftedBody } from './lift-liners.js'
 import { raised } from './lift-layout.js'
 import { trailWheel, trailBrake } from './lift-tyres.js'
 import { liftKit } from './car-lift.js'
 import { suspensionLinks } from './lift-suspension.js'
-import { swingarm, turbine, tandem } from './car-chassis.js'
+import { swingarm, tandem } from './car-chassis.js'
 import { skyWing, wingGeometry } from './car-aero.js'
 import { reflectSky, paintDetail, shareFinish } from './car-finish.js'
 import { shadeCar } from './car-occlusion.js'
@@ -528,105 +529,6 @@ function suspension(m, s, chassis, detailed) {
   if (chassis === 'six') return tandem(m, p, detailed)
 }
 
-// Turbine nacelles occupy the wheel wells and extend into side-mounted nozzles.
-function hoverPods(m, s, detailed, style) {
-  const p = (x, y, z) => [s * x, y, z]
-  for (const z of axles) {
-    const at = (r, q, x) => p(x, 0.397 + Math.sin(q) * r, z + Math.cos(q) * r)
-    const ring = (mat, section, tint) =>
-      m.patch(
-        mat,
-        range(detailed ? 32 : 16, 0, tau).map(q => section.map(([r, x]) => at(r, q, x))),
-        tint
-      )
-    ring(
-      'trim',
-      [
-        [0.369, 0.757],
-        [0.381, 1.061],
-        [0.352, 1.17],
-        [0.312, 1.185],
-        [0.299, 1.127],
-        [0.002, 1.127]
-      ],
-      deep
-    )
-    ring(
-      'paint',
-      [
-        [0.348, 1.177],
-        [0.359, 1.181],
-        [0.378, 1.119]
-      ],
-      deep
-    )
-    ring('blue', [
-      [0.31, 1.19],
-      [0.281, 1.18]
-    ])
-    ring('light', [
-      [0.288, 1.184],
-      [0.281, 1.179]
-    ])
-    if (style !== 'factory') rotor(m, at, style, detailed)
-    else if (detailed) turbine(m, at)
-    else {
-      ring('paint', [
-        [0.148, 1.132],
-        [0.092, 1.21],
-        [0, 1.218]
-      ])
-      ring('blue', [
-        [0.082, 1.218],
-        [0.064, 1.219],
-        [0, 1.221]
-      ])
-      for (const a of range(12, 0, tau).slice(1)) {
-        m.rim(
-          [
-            [at(0.136, a, 1.163), at(0.13, a + 0.168, 1.155)],
-            [at(0.278, a + 0.29, 1.169), at(0.278, a + 0.517, 1.141)]
-          ],
-          steel,
-          0.88
-        )
-      }
-    }
-    // Ground-facing jet vanes.
-    m.patch(
-      'blue',
-      range(12, 0, tau).map(q => [
-        p(0.933 + 0.236 * Math.sin(q), 0.047, z + 0.295 * Math.cos(q)),
-        p(0.933 + 0.211 * Math.sin(q), -0.001, z + 0.261 * Math.cos(q))
-      ])
-    )
-    m.patch(
-      'trim',
-      range(6).map(t => [
-        p(0.713, 0.057, z - 0.326 + t * 0.64),
-        p(1.026, 0.076, z - 0.299 + t * 0.598),
-        p(1.02, 0.004, z - 0.261 + t * 0.522)
-      ]),
-      deep
-    )
-    m.patch('blue', [
-      [p(0.736, -0.006, z - 0.29), p(1.024, -0.006, z - 0.251)],
-      [p(0.736, -0.006, z + 0.29), p(1.024, -0.006, z + 0.251)]
-    ])
-  }
-  m.solid(
-    'trim',
-    [p(1.047, 0.094, -0.988), p(1.135, 0.171, -0.735), p(1.176, 0.266, 0.781), p(1.04, 0.114, 1.088)],
-    [s * -0.255, 0, 0],
-    deep
-  )
-  m.patch('blue', [
-    [p(1.053, 0.108, -0.934), p(1.078, 0.137, -0.946)],
-    [p(1.154, 0.157, -0.668), p(1.155, 0.199, -0.677)],
-    [p(1.19, 0.229, 0.818), p(1.19, 0.281, 0.829)]
-  ])
-}
-
 // Modular rear wings are shared by all paint and chassis combinations.
 const airfoils = new Map()
 function spoiler(aero, modelId, detailed, deck, frame) {
@@ -648,9 +550,10 @@ function platform(chassis, detailed, style) {
   const key = chassis + detailed + (chassis === 'hover' ? style : '')
   if (platforms.has(key)) return platforms.get(key)
   const frame = new Panels(),
-    layout = axleLayout(chassis)
+    layout = axleLayout(chassis),
+    moving = chassis === 'hover' && detailed ? new Panels() : null
   for (const s of [-1, 1]) {
-    if (chassis === 'hover') hoverPods(frame, s, detailed, style)
+    if (chassis === 'hover') hoverPods(frame, s, detailed, style, moving)
     else suspension(frame, s, chassis, detailed)
   }
   const mounts = []
@@ -671,6 +574,7 @@ function platform(chassis, detailed, style) {
     mounts,
     body: hardware.geometry()
   }
+  if (moving) parts.fans = moving.geometry().get('trim')
   if (lifted) parts.raised = liftKit(Panels, detailed)
   if (trike) {
     const brace = new Panels(),
@@ -1688,7 +1592,7 @@ function reflectedLight() {
   if (!hoverLight) {
     const map = texture(ctx => {
       for (const x of [98, 414])
-        for (const y of [61, 195]) {
+        for (const y of [53, 203]) {
           const g = ctx.createRadialGradient(x, y, 0, x, y, 60)
           g.addColorStop(0, '#67ffff')
           g.addColorStop(0.43, '#0e9fff88')
@@ -1795,6 +1699,8 @@ export function createCar(
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
   assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing), true)
   assemble(hover ? cabin : car, frame.body)
+  const fans = frame.fans && liftFans(rim(frame.fans), trim)
+  if (fans) cabin.add(fans)
   if (detailed) car.userData.coachwork = { body: data.body, id: modelId, trike }
   else car.userData.shell = { body: data.body, id: modelId, trike }
   car.userData.cabin = cabin
@@ -1844,7 +1750,7 @@ export function createCar(
   if (hover) {
     const ground = reflectedLight()
     // Parent it to the road shadow so ramps and jumps move both together.
-    ground.scale.set(4.57 / 5.79, 3.8 / 2.93, 1)
+    ground.scale.set(4.57 / 5.79, 3.92 / 2.93, 1)
     ground.position.set(0, 0, 0.005)
     car.userData.shadow.add(ground)
   }
@@ -1876,7 +1782,10 @@ export function createCar(
     else lamp.color.setHex(braking ? brakeLight : runningLight)
     brakeGlow.material.opacity = braking ? 0.83 : 0.24
     const phase = (motion.phase += dt * 39)
-    if (hover) cabin.position.y = lift + 0.034 * Math.sin(phase * 0.095)
+    if (hover) {
+      cabin.position.y = lift + 0.034 * Math.sin(phase * 0.095)
+      if (dt) fans?.userData.advance(dt, speed, boosting)
+    }
     spill.userData.update(dt, speed, boosting, car.userData.roadPitch == null ? car.rotation.z : 0, phase)
     fire(exhaust, boosting, phase, speed)
   }
@@ -1884,6 +1793,7 @@ export function createCar(
   car.userData.dispose = () => {
     if (disposed) return
     disposed = true
+    fans?.dispose()
     uprights?.dispose()
     trailing?.dispose()
     struts?.dispose()
