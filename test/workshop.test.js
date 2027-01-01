@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { aimBay, angles, bayCamera, bayPose, carOutline } from '../client/bay-camera.js'
 import { createCar } from '../client/car.js'
-import { workshop, workshopSteps } from '../client/showroom.js'
+import { focusStudioShadow, workshop, workshopSteps } from '../client/showroom.js'
 import { AERO, CHASSIS } from '../shared/styles.js'
 import { MODELS } from '../shared/models.js'
 
@@ -134,4 +134,25 @@ test('the garage can pause across cached texture completions without changing it
   assert.deepEqual(room.userData.layout, sync.userData.layout)
   const sizes = group => group.children.map(mesh => mesh.geometry.attributes.position.count)
   assert.deepEqual(sizes(room), sizes(sync))
+})
+
+test('the workshop focuses the sun on the car and returns the entire shadow projection to the track', () => {
+  const { shadow } = new T.DirectionalLight()
+  const { camera } = shadow
+  Object.assign(camera, { left: -24, right: 24, top: 24, bottom: -24, near: 4, far: 120 })
+  camera.updateProjectionMatrix()
+  const original = camera.projectionMatrix.clone()
+  shadow.normalBias = 0.024
+  shadow.bias = -0.00012
+  for (let visit = 0; visit < 2; visit++) {
+    const restore = focusStudioShadow(shadow)
+    assert.equal(shadow.normalBias, 0)
+    assert.equal((camera.right - camera.left) / camera.zoom, 8)
+    assert.equal(shadow.bias * (camera.far - camera.near), -0.005)
+    assert(!camera.projectionMatrix.equals(original))
+    restore()
+    assert.equal(shadow.normalBias, 0.024)
+    assert.equal(shadow.bias, -0.00012)
+    assert(camera.projectionMatrix.equals(original))
+  }
 })

@@ -51,7 +51,26 @@ export function bayLights(group) {
   }
 }
 
+// Mirrored body panels have opposite winding. Three lights both faces,
+// but vertex normal bias would push one half into its own shadow. A fixed
+// eight-metre studio view can resolve the tyres with a small depth offset.
+export function focusStudioShadow(shadow) {
+  const { camera, bias, normalBias } = shadow
+  const zoom = camera.zoom
+  camera.zoom = (camera.right - camera.left) / 8
+  camera.updateProjectionMatrix()
+  shadow.normalBias = 0
+  shadow.bias = -0.005 / (camera.far - camera.near)
+  return () => {
+    camera.zoom = zoom
+    camera.updateProjectionMatrix()
+    shadow.bias = bias
+    shadow.normalBias = normalBias
+  }
+}
+
 function saveLighting(scene, sky, sun) {
+  const restoreShadow = focusStudioShadow(sun.shadow)
   const ambient = sky.clone()
   const tint = sun.color.clone(),
     energy = sun.intensity,
@@ -60,6 +79,7 @@ function saveLighting(scene, sky, sun) {
   const texture = scene.environment,
     gain = scene.environmentIntensity
   return () => {
+    restoreShadow()
     sky.color.copy(ambient.color)
     sky.groundColor.copy(ambient.groundColor)
     sky.intensity = ambient.intensity
