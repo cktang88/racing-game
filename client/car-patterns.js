@@ -486,6 +486,8 @@ function testCar(c) {
   }
   paint('M-665 390L-142 420L36 421L661 371V522H-661Z', black)
   paint('M-665 -5H-561L-401 156L-436 183L-651 43Z M371 -3H492L641 210V266Z', red)
+  // Stop the optical stripes short of the raised chrome lettering.
+  paint('M557 -5H665V117L583 102Z', black)
   line('M-648 450L-121 439H83L658 417', 16, red)
   box(-163, -6, 345, 115, black)
   box(-163, 91, 348, 18, red)
@@ -785,9 +787,11 @@ function speedway(c, reserved, open) {
     }
   }
   c.save()
-  c.translate(30, 0)
+  // The roof crests ahead of the chase camera's sight line. Keep both
+  // counters on the visible slope before the rear glass at +173.
+  c.translate(78, 0)
   c.rotate(-Math.PI / 2)
-  c.scale(1.53, 1.66)
+  c.scale(1.34, 1.11)
   if (!reserved && !open) eight()
   c.restore()
   for (const s of [-1, 1]) {
