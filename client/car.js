@@ -1540,8 +1540,8 @@ export function createCar(
         : null
       : recolour(wraps.acquire(livery), livery, accent)
   const finishes = new Map()
-  const sidewall = detailed && !hover && livery === 'wave'
-  const wallInk = sidewall ? (accent === 'factory' ? palettes[livery].accent : accent) : null
+  const sidewall = detailed && !hover && (livery === 'wave' || livery === 'blossom') ? livery : false
+  const wallInk = sidewall === 'blossom' ? '#f5f5f3' : accent === 'factory' ? palettes[livery].accent : accent
   const rim = geometry => customiseRim(geometry, rimPaint, finishes, wallInk)
   const lamp = new THREE.MeshBasicMaterial({
     color: runningLight,

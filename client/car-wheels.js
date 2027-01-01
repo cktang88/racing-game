@@ -495,22 +495,30 @@ function badge(m) {
 // Transfer on the outer face of the tyre, below the moulded shoulder.
 // A 104° arc sits at six o'clock. Both runs of oblique strokes taper in
 // length and open up towards the unprinted 96° at the top of the wheel.
-function sidewallPrint(m) {
+function sidewallPrint(m, axle) {
   const { colors } = m.batches.get('trim')
   const start = colors.length
+  // Sprint uses a continuous white bead. Track spec uses about 8% of
+  // the tyre radius, following the rounded shoulder across three rings.
+  // Drag slicks curve more sharply below 318 mm. Stay on the outer band.
+  const bead = m.sidewall === 'blossom'
+  const rings = bead
+    ? [[0.328, 0.0015], [0.318, 0.0023]]
+    : [[0.34, -0.0014], [0.326, 0.0015], axle ? [0.318, 0.0026] : [0.31, 0.0023]]
   const strip = (from, to) => {
     const steps = Math.ceil((to - from) / (m.studio ? 4 : 7))
     const rows = range(steps).map(t =>
-      [1, 0].map(v => {
-        const skew = (v - 0.5) * 3.6
+      rings.map(([r, x], i) => {
+        const skew = bead ? 0 : (1 - i) * 1.8
         const a = (mix(from + Math.sign(from) * skew, to + Math.sign(to) * skew, t) * tau) / 360 - tau / 4
-        const r = mix(0.319, 0.3375, v)
-        // Follow the camber with just enough clearance for both tread meshes.
-        const x = mix(0.0019, -0.0008, v)
         return [x, r * Math.sin(a), r * Math.cos(a)]
       })
     )
     m.patch('trim', rows, rubber)
+  }
+  if (bead) {
+    strip(-180, 180)
+    return [start, colors.length]
   }
   strip(-52, 52)
   for (const [from, to] of [
@@ -527,7 +535,7 @@ function sidewallPrint(m) {
 
 function finishWheel(m, rings, axle, detailed) {
   const original = axle && dishWheel(m, axle, detailed)
-  const print = detailed && m.sidewall && sidewallPrint(m)
+  const print = detailed && m.sidewall && sidewallPrint(m, axle)
   const g = m.geometry().get('trim')
   if (print) g.userData.sidewallBand = print
   const { position, normal } = g.attributes

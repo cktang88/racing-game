@@ -71,3 +71,35 @@ test('track-spec tyre transfers rotate with each axle and take only the accent',
       for (const car of [base, original, custom, alloy, enemy]) car.userData.dispose()
     }
 })
+
+test('Sprint circles the bead in white independently of the segmented Track spec transfer', () => {
+  for (const studio of [false, true]) {
+    const paint = { studio, accent: '#fc4c04', rims: '#36363c' }
+    const sprint = build('pack', paint, 'circuit', 'blossom')
+    const track = build('pack', paint, 'circuit')
+    const ring = car => {
+      const g = car.userData.wheels[0].geometry
+      const { position, color } = g.attributes
+      const [first, last] = g.userData.sidewallBand
+      const radii = []
+      const angles = []
+      for (let i = first / 3; i < last / 3; i++) {
+        const y = position.getY(i)
+        const z = position.getZ(i)
+        radii.push(Math.hypot(y, z))
+        angles.push(Math.atan2(y, z))
+      }
+      const width = Math.max(...radii) - Math.min(...radii)
+      const ink = color.array.slice(first, first + 3)
+      const atTop = angles.some(a => Math.abs(a - Math.PI / 2) < 0.1)
+      return { width, ink, atTop }
+    }
+    const circle = ring(sprint)
+    const flashes = ring(track)
+    assert(circle.atTop && !flashes.atTop)
+    assert(circle.width < 0.012 && flashes.width > 0.029)
+    assert.deepEqual([...circle.ink], new Color('#f5f5f3').toArray().map(v => Math.round(65535 * v)))
+    assert.deepEqual([...flashes.ink], new Color(paint.accent).toArray().map(v => Math.round(65535 * v)))
+    for (const car of [sprint, track]) car.userData.dispose()
+  }
+})
