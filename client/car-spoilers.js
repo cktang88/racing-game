@@ -301,7 +301,7 @@ function swan(m, p, seat, detailed, width) {
       [0.64, 1.481, 2.313, 0.431, 0.063, 0.108],
       [width - 0.014, 1.429, 2.239, 0.488, 0.067, 0.119]
     ],
-    'weave',
+    m.sprintSwan ? 'paint' : 'weave',
     false,
     true
   )

@@ -140,7 +140,7 @@ export function overhead(m, p, seat) {
       [2.345, 1.402, 0.023]
     ],
     openings,
-    bronze
+    m.sprintSwan ? carbon : bronze
   )
   const tab = [
     [2.002, 1.432],

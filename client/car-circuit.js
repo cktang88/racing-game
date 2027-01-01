@@ -65,10 +65,28 @@ export function circuitKit(Panels, model, detailed) {
   const key = [wide, deepNose, detailed].join('/')
   if (!floors.has(key)) {
     const m = new Panels()
+    m.outlines = []
     for (const sign of [-1, 1]) circuitFloor(m, sign, detailed, wide, deepNose)
     const parts = m.geometry()
     for (const [kind, part] of parts) part.name = 'Circuit ' + kind
+    parts.get('trim').userData.outlines = m.outlines
     floors.set(key, parts)
   }
   return floors.get(key)
+}
+
+// The car owns this paint variant, just like a set of repainted wheels.
+// Never key the shared floor cache by user colours.
+export function matchCircuitKit(parts, livery, ink, finishes) {
+  if (!['wave', 'stripes', 'blossom', 'tag'].includes(livery)) return parts
+  const base = parts.get('trim')
+  const kit = base.clone()
+  const color = kit.attributes.color
+  for (const [start, end, field] of base.userData.outlines) {
+    if (livery === 'tag' && field !== 'clip') continue
+    if (field === 'outlet' && livery !== 'wave') continue
+    for (let i = start; i < end; i++) color.setXYZ(i, ink.r, ink.g, ink.b)
+  }
+  finishes.set(base, kit)
+  return new Map(parts).set('trim', kit)
 }

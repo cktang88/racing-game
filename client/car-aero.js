@@ -431,7 +431,11 @@ export function wingGeometry(m, aero) {
         y = position.getY(i),
         z = position.getZ(i)
       const side = Math.sign(x) * Math.min(1, x * x * 1.3)
-      uv.setXY(i, 0.5 + (z - 0.18 * (y - 0.84)) / 5, 0.5 - (x + side * 0.237 * (y - 1)) / 4)
+      const span = x + side * 0.237 * (y - 1)
+      // The Sprint blade and endplates share the solid accent area of
+      // the rear quarter (rows 350–470 of the 512px mirrored sheet).
+      const v = m.sprintSwan ? 0.1 - span * 0.044 : 0.5 - span / 4
+      uv.setXY(i, 0.5 + (z - 0.18 * (y - 0.84)) / 5, v)
     }
     return parts
   }

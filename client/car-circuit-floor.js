@@ -7,12 +7,18 @@ import { bar } from './car-interior.js'
 const edge = 0x48505e
 const marker = 0xff5416
 const satin = 0x20252c
-function band(m, ribs, from, to, dye) {
-  m.patch(
-    'trim',
-    ribs.map(row => row.slice(from, to + 1)),
-    dye
-  )
+// Record runs of trim vertices once. A driver can match the outlines and
+// clip indicators to the vinyl without adding a second mesh or a draw.
+function detail(m, rows, base = marker, field = 'clip') {
+  m.patch('trim', rows, base)
+  const end = m.batches.get('trim').points.length / 3
+  m.outlines.push([end - rows.length * rows[0].length, end, field])
+}
+
+function band(m, ribs, from, to, dye, field) {
+  const rows = ribs.map(row => row.slice(from, to + 1))
+  if (field || dye === edge) detail(m, rows, dye, field ?? 'edge')
+  else m.patch('trim', rows, dye)
 }
 
 function splitter(m, p, fine, wide, deepNose) {
@@ -36,7 +42,7 @@ function splitter(m, p, fine, wide, deepNose) {
   })
   band(m, ribs, 0, 3, carbon)
   band(m, ribs, 3, 4, edge)
-  band(m, ribs, 4, 7, deep)
+  band(m, ribs, 4, 7, deep, 'chin')
   if (fine) {
     const tip = ribs.at(-1),
       loop = [...tip, tip[0]]
@@ -57,10 +63,9 @@ function splitter(m, p, fine, wide, deepNose) {
     for (const t of [0.23, 0.77]) {
       const x = span * t - 0.071 * t ** 8,
         z = depth - 0.162 * t ** 3 - 0.145 * t ** 12
-      m.patch(
-        'trim',
-        [x - 0.024, x + 0.024].map(u => [p(u, 0.091, z + 0.002), p(u, 0.073, z + 0.002)]),
-        marker
+      detail(
+        m,
+        [x - 0.024, x + 0.024].map(u => [p(u, 0.091, z + 0.002), p(u, 0.073, z + 0.002)])
       )
     }
   }
@@ -120,7 +125,11 @@ function splitter(m, p, fine, wide, deepNose) {
       ]
     })
     band(m, blade, 0, 1, carbon)
-    band(m, blade, 1, 3, edge)
+    // Tuck the neutral root into the pressure duct. Only the tip beyond
+    // the grille receives the liner, so there is no stray mark on a slat.
+    const root = fine ? 2 : 1
+    band(m, blade.slice(0, root + 1), 1, 3, satin)
+    band(m, blade.slice(root), 1, 3, edge)
     if (deepNose) {
       band(m, blade, 3, 4, satin)
       for (const r of [blade[0], blade.at(-1)]) m.patch('trim', [r, r.map(() => r[0])], deep)
@@ -168,7 +177,7 @@ function sidePod(m, p, fine) {
           .slice(4, 9)
           .map(([x, y, z], i) => [x + Math.sign(x) * 0.003, y + 0.002 * (2 - i), z])
       )
-      m.patch('trim', clip, marker)
+      detail(m, clip)
     }
 }
 function skirts(m, p, fine, wide) {
@@ -218,15 +227,14 @@ function skirts(m, p, fine, wide) {
     for (const z of [-0.721, 0.577]) {
       const t = (z + 0.931) / 1.865
       const x = aft - 0.052 * (4 * t * (1 - t)) ** 1.25
-      m.patch(
-        'trim',
+      detail(
+        m,
         [z - 0.038, z + 0.038].map(u => [
           p(x - 0.031, 0.118, u),
           p(x + 0.021, 0.108, u),
           p(x + 0.023, 0.087, u),
           p(x, 0.079, u)
-        ]),
-        marker
+        ])
       )
     }
 }
@@ -268,11 +276,9 @@ function diffuser(m, p, fine, wide) {
     ]
     if (fine) {
       m.solid('trim', blade, [0.014 * Math.sign(blade[0][0]), 0, 0], satin)
-      m.patch(
-        'trim',
-        [x - 0.001, x + 0.015].map(u => [p(u, 0.119, z - 0.014), p(u, 0.083, z - 0.006)]),
-        x === 0.711 ? marker : steel
-      )
+      const tip = [x - 0.001, x + 0.015].map(u => [p(u, 0.119, z - 0.014), p(u, 0.083, z - 0.006)])
+      if (x === 0.711) detail(m, tip)
+      else m.patch('trim', tip, steel)
     } else m.patch('trim', [blade.slice(1), blade.slice(1).map(() => blade[0])], satin)
   }
   // A closed duct wraps round the corner into the lower quarter. The
@@ -315,7 +321,7 @@ function diffuser(m, p, fine, wide) {
   band(m, cheek, 0, 3, carbon)
   band(m, cheek, 3, 4, edge)
   band(m, cheek, 4, 7, black)
-  band(m, cheek, 7, 11, deep)
+  band(m, cheek, 7, 11, deep, 'outlet')
   for (const cap of [cheek[0], cheek.at(-1)]) m.patch('trim', [cap, cap.map(() => cap[3])], satin)
   const vent = steps.slice(1, fine ? 6 : 4)
   for (const y of fine ? [0.174, 0.206] : [0.19]) {

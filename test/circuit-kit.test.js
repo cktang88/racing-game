@@ -121,3 +121,34 @@ test('the wagon brake strip stays on its lowered wing even after batching both c
     race.userData.dispose()
   }
 })
+
+test('matched Circuit outlines follow the vinyl without recolouring another car or adding a draw', () => {
+  for (const full of [false, true]) {
+    const base = build('pursuit', full, 'circuit')
+    const source = kit(base).geometry
+    const colors = source.attributes.color.array.slice()
+    for (const wrap of ['wave', 'stripes', 'blossom', 'tag']) {
+      const car = createCar('#dddddd', full, 'pursuit', 'circuit', 'sport', 'gloss', wrap, 'twentyfour', {
+        accent: '#ff00ff'
+      })
+      const part = kit(car)
+      assert.equal(part.material, kit(base).material)
+      assert.equal(part.geometry.index.count, source.index.count)
+      assert.equal(count(car), count(base))
+      const color = part.geometry.attributes.color
+      for (const [start, end, section] of source.userData.outlines) {
+        const dyed = wrap === 'tag' ? section === 'clip' : section !== 'outlet' || wrap === 'wave'
+        for (let i = start; i < end; i++) {
+          if (dyed) assert.ok(color.getX(i) === 1 && color.getY(i) === 0 && color.getZ(i) === 1)
+          else assert.equal(color.getY(i), source.attributes.color.getY(i))
+        }
+      }
+      let freed = 0
+      part.geometry.addEventListener('dispose', () => freed++)
+      car.userData.dispose()
+      assert.equal(freed, 1)
+    }
+    assert.deepEqual(source.attributes.color.array, colors)
+    base.userData.dispose()
+  }
+})

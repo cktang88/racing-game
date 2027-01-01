@@ -8,7 +8,7 @@ import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
 import { palettes } from './livery-palettes.js'
 import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim } from './car-rims.js'
-import { circuitBody, circuitDrop, circuitKit } from './car-circuit.js'
+import { circuitBody, circuitDrop, circuitKit, matchCircuitKit } from './car-circuit.js'
 import { hoverPods, liftFans } from './car-hover.js'
 import { afterburner, fire } from './afterburner.js'
 import { liftedBody } from './lift-liners.js'
@@ -535,15 +535,18 @@ function suspension(m, s, chassis, detailed) {
 
 // Modular rear wings are shared by all paint and chassis combinations.
 const airfoils = new Map()
-function spoiler(aero, modelId, detailed, deck, frame, studio) {
+function spoiler(aero, modelId, detailed, deck, frame, studio, livery) {
   // Deck-fitted kits follow the actual painted triangles. Trikes and
   // deep-arch shells have their own surfaces, even on the same model.
   const shape = coachwork[modelId]
   const shapeId = aero === 'wing' || tailKits[aero] ? deck.id + '/' + aero : modelId + aero + detailed
-  const id = studio ? shapeId + '/studio' : shapeId
+  // One extra shape per deck. Its ink still comes from the shared wrap.
+  const sprintSwan = aero === 'swan' && livery === 'blossom'
+  const id = shapeId + (studio ? '/studio' : '') + (sprintSwan ? '/sprint' : '')
   if (!airfoils.has(id)) {
     const m = new Panels(modelId)
     m.studio = studio
+    m.sprintSwan = sprintSwan
     if (aero === 'wing') skyWing(m, detailed, deck, frame)
     else if (tailKits[aero]) sculptWing(m, aero, detailed, deck, frame)
     else shape.aero(m, aero, detailed)
@@ -1600,9 +1603,12 @@ export function createCar(
     }
   }
   assemble(cabin, data.body, true)
-  if (circuit) assemble(cabin, circuitKit(Panels, modelId, detailed))
+  if (circuit) {
+    const floor = circuitKit(Panels, modelId, detailed)
+    assemble(cabin, matchCircuitKit(floor, livery, vinyl?.vinylInk, finishes))
+  }
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
-  assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing, studio), true)
+  assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing, studio, livery), true)
   assemble(hover ? cabin : car, frame.body)
   const fans = frame.fans && liftFans(rim(frame.fans), trim)
   if (fans) cabin.add(fans)
