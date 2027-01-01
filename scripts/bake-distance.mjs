@@ -39,7 +39,7 @@ function chaseTrim(indices, position) {
   return sorted
 }
 
-function reduce(geometry, name, tolerance) {
+function reduce(geometry, name, tolerance, mergeSeams) {
   const { position: p, normal: n, color: c, uv: u } = geometry.attributes
   const packed = new Float32Array(p.count * 8)
   for (let i = 0; i < p.count; i++) {
@@ -64,6 +64,7 @@ function reduce(geometry, name, tolerance) {
     if (door) pin.fill(1, offset, offset + width * height)
   }
   const flags = ['ErrorAbsolute']
+  if (mergeSeams) flags.push('Permissive')
   if (name === 'paint') flags.push('LockBorder')
   const weights = [0.022, 0.022, 0.022, 0.015, 0.015, 0.015, 0.15, 0.15]
   const [indices, error] = simplify.simplifyWithAttributes(
@@ -91,7 +92,11 @@ async function bake(focus) {
       console.log(id, trike ? 'trike' : 'standard')
       for (const name of parts) {
         const g = body.get(name)
-        const entry = reduce(g, name, focus ? 0.006 : 0.014)
+        // The prototype has many disconnected pod and diffuser seams.
+        // Collapse matching seams on its distant copy, preserving locked
+        // doors and paint edges. 16 mm covers 0.48 px at the 30 px/m switch.
+        const pods = !focus && id === 'prototype'
+        const entry = reduce(g, name, focus ? 0.006 : pods ? 0.016 : 0.014, pods)
         if (focus && name === 'trim') entry.indices = chaseTrim(entry.indices, g.attributes.position)
         all[partKey(id, trike, name)] = entry
       }

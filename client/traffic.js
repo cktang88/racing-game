@@ -63,7 +63,7 @@ export function traffic(load, approach = false) {
         if (mesh.geometry === near) changes.push({ mesh, near, key: partKey(id, trike, name) })
     }
     let distant = false
-    // A 14 mm target at 30 pixels/m or 6 mm at 78 pixels/m is under
+    // A 14–16 mm target at 30 pixels/m or 6 mm at 78 pixels/m is under
     // half a pixel. In a crowded pack, close cars can stretch to
     // 147 pixels/m (0.88 px). A low-resolution rival can use its
     // 14 mm indices up to 52 pixels/m (0.73 px) on the way past.

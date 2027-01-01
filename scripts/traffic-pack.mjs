@@ -1,4 +1,4 @@
-import { signature, checksum, patterns, sharedEdge } from '../client/traffic-data.js'
+import { signature, checksum, strip, patterns, sharedEdge } from '../client/traffic-data.js'
 
 const signed = d => (d << 1) ^ (d >> 31)
 // Most cells are two triangles [a,b,c] [a,c,d]. The second triangle
@@ -57,10 +57,15 @@ export function packTraffic(surfaces) {
         row[at++] = tag
         return
       }
-      for (let j = i; j < i + 3; j++) {
+      // A quad strip frequently advances one index then jumps to
+      // the next row. Encode its stride in the opcode itself.
+      const stride = indices[i + 2] - indices[i + 1]
+      const rowStart = indices[i + 1] === indices[i] + 1 && stride > 0 && stride <= patterns - strip
+      if (rowStart) row[at++] = strip + stride - 1
+      for (let j = i; j < i + (rowStart ? 1 : 3); j++) {
         const d = signed(indices[j] - (indices[j - 1] ?? 0))
         // The second and third positions have no triangle opcodes.
-        const limit = (j === i ? patterns : 256) - 2
+        const limit = (j === i && !rowStart ? strip : 256) - 2
         if (d < limit) row[at++] = d
         else if (d < limit + 256) {
           row[at++] = limit

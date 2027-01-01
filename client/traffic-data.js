@@ -1,8 +1,10 @@
-// Each triangle reuses a previous edge, repeats three common deltas
-// from this file’s signed-byte table, or gives three literal indices.
-export const signature = 0x32494c54 // TLI2, little endian
-export const patterns = 128
-export const sharedEdge = 192
+// One-byte tags cover the most frequent triples and shared edges. A
+// two-byte form covers the first triangle of a regular patch with an
+// arbitrary starting index. All other triangles use three literals.
+export const signature = 0x33494c54 // TLI3, little endian
+export const strip = 68
+export const patterns = 84
+export const sharedEdge = 230
 
 export function checksum(indices, seed = indices.length) {
   let hash = seed
@@ -55,8 +57,12 @@ export function readTraffic(data) {
         a = last + table[k]
         b = a + table[k + 1]
         c = b + table[k + 2]
+      } else if (code >= strip) {
+        a = literal(view.getUint8(at++), 254, last)
+        b = a + 1
+        c = b + 1 + code - strip
       } else {
-        a = literal(code, patterns - 2, last)
+        a = literal(code, strip - 2, last)
         b = literal(view.getUint8(at++), 254, a)
         c = literal(view.getUint8(at++), 254, b)
       }

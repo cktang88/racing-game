@@ -46,3 +46,17 @@ test('reject malformed traffic codes and partial tables before using an index bu
   assert.throws(() => packTraffic(surface([1, 2, 3, 4])))
   assert.throws(() => packTraffic(surface([])))
 })
+
+test('uncommon first triangles with a unit edge keep their row width and full vertex range', () => {
+  const source = []
+  // Force the strip form after exhausting the single-byte table.
+  for (let i = 0; i < 200; i++) source.push(i * 200, i * 200 + 2, i * 200 + 3 + i % 125)
+  for (const a of [0, 318, 65000, 4, 65518]) {
+    for (const stride of [1, 9, 16]) source.push(a, a + 1, a + 1 + stride)
+  }
+  const entries = surface(source)
+  const data = packTraffic(entries)
+  assert.deepEqual(readTraffic(data), entries)
+  const end = data.length - 2
+  assert.throws(() => readTraffic(data.subarray(0, end)))
+})
