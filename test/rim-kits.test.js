@@ -76,3 +76,32 @@ for (const level of ['wheel', 'fan']) {
 test('even a tiny disc keeps its colour within the two-triangles-per-spoke traffic budget', () => {
   for (const style of kits) assert.ok(inspect(style, 'small').triangles <= 64, style)
 })
+
+test('moon covers stay flush while exposed centre locks retain their metal under paint', () => {
+  function hub(style, level) {
+    const fixed = new Set()
+    let painted = false
+    const record = (rows, colour, tone) => {
+      if (!rows.some(row => row.some(Boolean))) return
+      if (tone) painted = true
+      else fixed.add(colour)
+    }
+    const mesh = { rim: record, patch: (_, rows, colour) => record(rows, colour) }
+    const inside = (r, x) => r < 0.045 && x >= 0
+    if (level === 'full') {
+      forge(
+        mesh,
+        (x, r) => inside(r, x),
+        style,
+        (rows, colour, n, uv, tone) => record([rows.map(([x, r]) => inside(r, x))], colour, tone)
+      )
+    } else projectRim(mesh, (q, a, x) => inside(q * radius, x), style, level)
+    return { painted, fixed }
+  }
+  for (const level of ['full', 'near', 'far']) {
+    assert.deepEqual(hub('moon', level), { painted: true, fixed: new Set() })
+    assert.ok(hub('rally', level).fixed.has(0xd31a0e))
+    assert.ok(hub('baja', level).fixed.has(0xe2ad4d))
+    assert.ok(hub('clover', level).fixed.has(0xbbc6ce))
+  }
+})

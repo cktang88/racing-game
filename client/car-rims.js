@@ -115,7 +115,7 @@ export function forge(m, polar, style, turned) {
     silver,
     40
   )
-  if (style !== 'aero') {
+  if (style !== 'aero' && !castings[style]) {
     turned(
       [
         [-0.016, 0.068],
@@ -302,8 +302,8 @@ export function projectRim(m, at, style, level = 'far') {
       tint,
       tone
     )
-  if (!tiny) ring(12, 0.069, 0.22, steel)
   if (castings[style]) return castWheel(m, (r, a, x) => at(r / radius, a, x), style, level)
+  if (!tiny) ring(12, 0.069, 0.22, steel)
   if (!tiny && style === 'lace') ring(22, 0.677, 0.774, steel, 0.67)
   if (!tiny && style === 'aero') {
     ring(21, 0.19, 0.53, silver, 0.95)

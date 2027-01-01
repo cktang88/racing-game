@@ -1,5 +1,6 @@
 import { Uint16BufferAttribute, Mesh, InstancedMesh, Matrix4, Sphere, Vector3 } from 'three'
 import { forge, bronze, gold, projectRim } from './car-rims.js'
+import { castings } from './car-castings.js'
 import { shareFinish } from './car-finish.js'
 import { carbon, deep, steel, silver, black, radius, range, tau, mix } from './car-curves.js'
 
@@ -312,14 +313,15 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
       carbon,
       near ? 16 : 9
     )
-    lathe(
-      [
-        [0.002, 0.037],
-        [0.006, 0]
-      ],
-      lock,
-      near ? 12 : 7
-    )
+    if (!castings[style])
+      lathe(
+        [
+          [0.002, 0.037],
+          [0.006, 0]
+        ],
+        lock,
+        near ? 12 : 7
+      )
     if (style === 'factory') m.spokes(m, polar, traffic)
     else projectRim(m, (q, a, d) => polar(d, radius * q, a), style, traffic)
     return finishWheel(m, rings)
@@ -404,6 +406,8 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
   )
   if (style !== 'factory') forge(m, polar, style, lathe)
   else m.spokes(m, polar)
+  // The cast faces include their own hub or cover, right down to the axle.
+  if (castings[style]) return finishWheel(m, rings)
   // Flush pentagonal mounting, recessed wheel nuts and a two-piece lock.
   lathe(
     [

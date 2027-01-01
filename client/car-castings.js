@@ -158,6 +158,162 @@ export const castings = {
   }
 }
 
+// Bolt circle, central locking nut and socket vary with the casting. These
+// parts are fixed metal, so repainting never hides the fastening hardware.
+const centres = {
+  delta: { studs: 3, lock: graphite, sides: 6 },
+  rally: { studs: 5, lock: red, sides: 6 },
+  star: { studs: 5, lock: graphite, sides: 5 },
+  cross: { studs: 4, lock: silver, sides: 12 },
+  scythe: { studs: 6, lock: silver, sides: 6 },
+  baja: { studs: 8, lock: brass, sides: 8 },
+  twin: { studs: 4, lock: graphite, sides: 8 },
+  wire: { studs: 0, lock: brass, sides: 16 },
+  prism: { studs: 0, lock: white, sides: 6 }
+}
+
+function centre(m, at, style, level, ring) {
+  const full = level === 'full'
+  if (style === 'clover') {
+    // Pressed chrome dog-dish cap over the hidden wheel nuts.
+    ring(
+      full
+        ? [
+            [82, -18],
+            [85, 1],
+            [80, 5],
+            [75, 4],
+            [67, 8],
+            [41, 11],
+            [0, 12]
+          ]
+        : [
+            [84, -6],
+            [76, 6],
+            [0, 12]
+          ],
+      silver,
+      0,
+      24
+    )
+    if (full)
+      ring(
+        [
+          [73, 6],
+          [79, 6]
+        ],
+        steel,
+        0,
+        24
+      )
+    return
+  }
+  const { studs, lock, sides } = centres[style]
+  const spinner = style === 'wire'
+  const truck = style === 'baja'
+  ring(
+    full
+      ? [
+          [81, -24],
+          [84, -5],
+          [76, 2],
+          [0, 2]
+        ]
+      : [
+          [84, -5],
+          [74, 2],
+          [0, 2]
+        ],
+    spinner ? graphite : castings[style].tint,
+    spinner ? 0 : 0.94,
+    full ? 20 : 12
+  )
+  if (level === 'far') {
+    ring(
+      [
+        [41, 5],
+        [0, 8]
+      ],
+      lock,
+      0,
+      sides
+    )
+    return
+  }
+  if (full) {
+    for (let i = 0; i < studs; i++) {
+      const a = (tau * i) / studs
+      const lug = (q, r, x) => at(0.061 + r * Math.cos(q), a + (r * Math.sin(q)) / 0.061, x)
+      const size = truck ? 0.009 : 0.013
+      m.patch(
+        'trim',
+        range(6, 0, tau).map(q => [lug(q, size, 0.003), lug(q, 0, 0.003)]),
+        black
+      )
+      m.patch(
+        'trim',
+        range(6, 0, tau).map(q => [lug(q, size * 0.72, 0.004), lug(q, size * 0.55, 0.009), lug(q, 0, 0.009)]),
+        silver
+      )
+    }
+    if (spinner) {
+      // Three swept ears on a vintage knock-off spinner.
+      for (let i = 0; i < 3; i++) {
+        const a = (tau * i) / 3
+        m.patch(
+          'trim',
+          [
+            [0.026, 0, 0.6],
+            [0.053, 0.18, 0.32],
+            [0.077, 0.51, 0.13]
+          ].map(([r, q, w]) => [at(r, a + q - w, 0.006), at(r, a + q, 0.012), at(r, a + q + w, 0.006)]),
+          champagne
+        )
+      }
+    }
+  }
+  ring(
+    spinner
+      ? [
+          [36, 3],
+          [32, 11],
+          [0, 12]
+        ]
+      : [
+          [44, 1],
+          [44, 6],
+          [39, 11],
+          [20, 11],
+          [0, 5]
+        ],
+    lock,
+    0,
+    sides
+  )
+  if (!spinner)
+    ring(
+      [
+        [22, 12],
+        [0, 10]
+      ],
+      deep,
+      0,
+      sides
+    )
+  if (truck && full) {
+    // Manual locking tab sitting proud of the off-road hub.
+    const half = 0.25
+    m.patch(
+      'trim',
+      [
+        [at(0.033, -half, 0.013), at(0.033, half, 0.013)],
+        [at(0.033, Math.PI + half, 0.013), at(0.033, Math.PI - half, 0.013)]
+      ],
+      graphite
+    )
+  }
+}
+
 // A single metal batch carries the face, shadowed recesses, milled edges
 // and hardware. Only the face and its bevels belong to paintable bands.
 export function castWheel(m, at, style, level) {
@@ -170,7 +326,7 @@ export function castWheel(m, at, style, level) {
   const step = tau / count
   const ring = (path, paint, tone = 0, sectors = 40) => {
     if (tiny && style !== 'moon') return
-    const n = tiny ? 12 : far ? 16 : full ? sectors : 28
+    const n = Math.min(sectors, tiny ? 12 : far ? 16 : full ? sectors : 28)
     const rows = range(n, 0, tau).map(a => path.map(([r, x]) => at(r / 1000, a, x / 1000)))
     m.rim(rows, paint, tone)
   }
@@ -186,14 +342,14 @@ export function castWheel(m, at, style, level) {
     ring(
       tiny
         ? [
-            [73, 0],
+            [0, 0],
             [278, 0]
           ]
         : full
           ? [
-              [73, -9],
-              [83, 0],
-              [93, 6],
+              [0, 12],
+              [62, 12],
+              [96, 11],
               [138, 10],
               [186, 10],
               [233, 6],
@@ -202,8 +358,8 @@ export function castWheel(m, at, style, level) {
               [278, -4]
             ]
           : [
-              [73, -5],
-              [171, 8],
+              [0, 12],
+              [171, 9],
               [276, -2]
             ],
       tint,
@@ -211,21 +367,6 @@ export function castWheel(m, at, style, level) {
       48
     )
     if (full) {
-      ring(
-        [
-          [86, 3],
-          [91, 7],
-          [94, 7]
-        ],
-        graphite
-      )
-      ring(
-        [
-          [98, 7],
-          [101, 8]
-        ],
-        white
-      )
       ring(
         [
           [234, 7],
@@ -252,6 +393,8 @@ export function castWheel(m, at, style, level) {
     }
     return
   }
+
+  if (!tiny) centre(m, at, style, level, ring)
 
   const clover = style === 'clover'
   const rally = style === 'rally'
