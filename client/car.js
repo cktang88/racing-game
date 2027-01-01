@@ -542,13 +542,16 @@ function spoiler(aero, modelId, detailed, deck, frame, studio, livery) {
   // deep-arch shells have their own surfaces, even on the same model.
   const shape = coachwork[modelId]
   const shapeId = aero === 'wing' || tailKits[aero] ? deck.id + '/' + aero : modelId + aero + detailed
-  // One extra shape per deck. Its ink still comes from the shared wrap.
+  // Only the two works variants change the cut of the paint on the blade.
+  // Their ink still comes from the shared wrap, independent of the colour.
   const sprintSwan = aero === 'swan' && livery === 'blossom'
-  const id = shapeId + (studio ? '/studio' : '') + (sprintSwan ? '/sprint' : '')
+  const trackSwan = aero === 'swan' && livery === 'wave'
+  const id = shapeId + (studio ? '/studio' : '') + (sprintSwan ? '/sprint' : trackSwan ? '/track' : '')
   if (!airfoils.has(id)) {
     const m = new Panels(modelId)
     m.studio = studio
     m.sprintSwan = sprintSwan
+    m.trackSwan = trackSwan
     if (aero === 'wing') skyWing(m, detailed, deck, frame)
     else if (tailKits[aero]) sculptWing(m, aero, detailed, deck, frame)
     else shape.aero(m, aero, detailed)

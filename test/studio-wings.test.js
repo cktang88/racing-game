@@ -78,3 +78,39 @@ test('the Sprint blade follows the accent without altering the shared carbon Swa
     }
   }
 })
+
+test('Track endplates meet along sealed edges without filtering between ink colours', () => {
+  globalThis.Path2D = class {}
+  for (const [full, studio] of [[true, true], [true, false], [false, false]]) {
+    const build = (wrap, accent) =>
+      createCar('#a8c5d5', full, 'pursuit', 'circuit', 'swan', 'pearl', wrap, 'none', { studio, accent })
+    const cars = [build('wave', '#d5ff01'), build('tag', '#e92314'), build('wave', '#4378da')]
+    try {
+      const wings = cars.map(car => car.userData.cabin.children[0].children)
+      const [track, stock, custom] = wings.map(wing => wing.find(o => o.material.vinylInk))
+      assert.equal(wings[0].length, wings[1].length)
+      assert.notEqual(track.geometry, stock.geometry)
+      assert.equal(track.geometry, custom.geometry)
+      assert.notEqual(track.material.vinylInk.getHex(), custom.material.vinylInk.getHex())
+      const { index, attributes: { position, uv } } = track.geometry
+      const edges = new Map()
+      const zones = new Set()
+      const point = i => [position.getX(i), position.getY(i), position.getZ(i)].join(',')
+      // Each triangle stays entirely in one of three islands on the wrap.
+      const zone = i => uv.getX(i) < 0.65 ? 'black' : uv.getX(i) < 0.86 ? 'clear' : 'accent'
+      for (let i = 0; i < index.count; i += 3) {
+        for (let j = 0; j < 3; j++) {
+          const a = index.getX(i + j), b = index.getX(i + (j + 1) % 3)
+          assert.equal(zone(a), zone(b))
+          zones.add(zone(a))
+          const key = [point(a), point(b)].sort().join('/')
+          edges.set(key, (edges.get(key) ?? 0) + 1)
+        }
+      }
+      assert.equal(zones.size, 3)
+      for (const uses of edges.values()) assert.equal(uses, 2)
+    } finally {
+      for (const car of cars) car.userData.dispose()
+    }
+  }
+})

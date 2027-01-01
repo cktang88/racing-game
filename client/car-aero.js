@@ -41,12 +41,54 @@ export function panel(m, at, points, x0, x1, finish, detailed, bevel = true) {
       : bevel
         ? [inner, ring(x0 + width * 0.31, 0), ring(x1 - width * 0.31, 0), outer]
         : [inner, outer]
+  if (m.trackSwan && finish === 'paint') return trackPlate(m, wall)
   m.patch(finish, wall, deep)
   for (const [x, edge] of [
     [x0, inner],
     [x1, outer]
   ])
     m.patch(finish, [edge, ring(x, 1)], deep)
+}
+
+// Track's shallow diagonal spans only 20 texels on the Swan endplate.
+// Cut the rolled rim and both faces at the same two planes so filtering
+// never mixes the red ink mask with the black stripe at their boundary.
+function trackPlate(m, wall) {
+  const along = ([, y, z]) => z + 0.6 * y
+  const rails = wall.map(loop => {
+    const pieces = [[]]
+    for (let i = 1; i < loop.length; i++) {
+      const a = loop[i - 1], b = loop[i]
+      const u = along(a), v = along(b)
+      for (const cut of u < v ? [2.728, 2.925] : [2.925, 2.728]) {
+        if ((u - cut) * (v - cut) >= 0) continue
+        const seam = a.map((x, k) => mix(x, b[k], (cut - u) / (v - u)))
+        pieces.at(-1).push(seam)
+        pieces.push([seam])
+      }
+      pieces.at(-1).push(b)
+    }
+    const start = pieces.shift()
+    pieces.at(-1).push(...start)
+    return pieces
+  })
+  // Starting at the first cut, the four runs go along the bottom, round
+  // the tip, across the top and back around the leading corner.
+  const zones = (m.platePrint ??= [])
+  for (const [runs, u, v] of [
+    [[3], 420, 248], // clear over the original paint
+    [[0, 2], 35, 67], // dark keyline
+    [[1], 500, 344] // custom accent
+  ]) {
+    for (const i of runs) m.patch('paint', rails.map(row => row[i]))
+    for (const end of [rails[0], rails.at(-1)]) {
+      const rim = runs.flatMap(i => end[i])
+      const centre = rim[0].map((_, k) => rim.reduce((sum, p) => sum + p[k], 0) / rim.length)
+      rim.push(rim[0])
+      m.patch('paint', [rim, rim.map(() => centre)])
+    }
+    zones.push([m.batches.get('paint').points.length / 3, u, v])
+  }
 }
 
 function rivet(m, at, x, y, z, size) {
@@ -421,6 +463,21 @@ export function skyWing(m, detailed, deck, frame) {
 // Sport and Sky both have painted strips outboard of the blade tips.
 export function wingGeometry(m, aero) {
   const parts = m.geometry()
+  if (m.platePrint) {
+    // Keep the paint grain at body scale. Skew each island along the
+    // existing Track stripe, leaving a gutter for the lower mip levels.
+    const { position, uv } = parts.get('paint').attributes
+    let i = 0
+    for (const [end, u, v] of m.platePrint) {
+      for (; i < end; i++) {
+        const x = position.getX(i), y = position.getY(i) - 1.4
+        const a = 256 * (position.getZ(i) - 2 - 0.18 * y)
+        const b = 160 * (Math.abs(x) - 1.174 + 0.237 * y)
+        uv.setXY(i, 0.5 + (u + a) / 1280, 0.5 - Math.sign(x) * (v - 0.2 * a + b) / 1024)
+      }
+    }
+    return parts
+  }
   if (tailKits[aero]) {
     // Keep stripes centred on the body. Unroll the outside pillars in
     // opposite directions, and bias tall trailing faces forward a little

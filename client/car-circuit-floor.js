@@ -50,13 +50,14 @@ function splitter(m, p, fine, wide, deepNose) {
     // The two deep noses carry their own braced splitter. A second
     // set of rods here would emerge through the radiator and ducts.
     if (!deepNose)
-      for (const [x, z] of [
-        [0.319, depth - 0.056],
-        [0.787, depth - 0.135]
+      for (const [x, z, finish] of [
+        // The inner pair sit behind the grille on the narrow nose.
+        [0.319, depth - 0.056, wide ? silver : deep],
+        [0.787, depth - 0.135, silver]
       ]) {
         const mount = p(x - 0.038, 0.342, 2.136)
         const foot = p(x, 0.094, z)
-        bar(m, mount, foot, 0.008, silver)
+        bar(m, mount, foot, 0.008, finish)
         bar(m, foot, p(x - 0.004, 0.12, mix(z, 2.136, 0.104)), 0.015, steel)
       }
     // Contrasting witness marks around the replaceable splitter clips.
