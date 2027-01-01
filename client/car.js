@@ -6,6 +6,8 @@ import { emblem } from './car-badges.js'
 import { bodyId, coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
 import { palettes } from './livery-palettes.js'
+import { printSunstrip } from './car-patterns.js'
+import { screenStrip } from './car-sunstrip.js'
 import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim } from './car-rims.js'
 import { circuitBody, circuitDrop, circuitKit, matchCircuitKit } from './car-circuit.js'
@@ -1467,6 +1469,10 @@ function liveryMaterial(livery) {
     map.wrapT = THREE.MirroredRepeatWrapping
     map.repeat.y = 2
   }
+  return vinylMaterial(map, 'Vinyl · ' + LIVERY[livery])
+}
+
+function vinylMaterial(map, name) {
   const material = new THREE.MeshStandardMaterial({
     map,
     vertexColors: true,
@@ -1478,8 +1484,21 @@ function liveryMaterial(livery) {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1
   })
-  material.name = 'Vinyl · ' + LIVERY[livery]
+  material.name = name
   return material
+}
+
+// Reuse one small map and the body wrap shader. Only the local car
+// has this close-up layer. Traffic keeps its single printed shell.
+let band
+function fitSunstrip(cabin, modelId, glass, livery, accent) {
+  if (livery !== 'stripes' && livery !== 'tag') return
+  const strip = screenStrip(modelId, glass)
+  if (!strip) return
+  band ??= vinylMaterial(texture(printSunstrip, 768, 96), 'Lido Sport sunstrip')
+  const label = recolour(band, livery, accent === 'factory' ? palettes[livery].accent : accent)
+  cabin.add(new THREE.Mesh(strip, label))
+  return label
 }
 
 let hoverLight
@@ -1607,6 +1626,7 @@ export function createCar(
     const floor = circuitKit(Panels, modelId, detailed)
     assemble(cabin, matchCircuitKit(floor, livery, vinyl?.vinylInk, finishes))
   }
+  const sunstrip = detailed ? fitSunstrip(cabin, modelId, data.body.get('canopy'), livery, accent) : null
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
   assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing, studio, livery), true)
   assemble(hover ? cabin : car, frame.body)
@@ -1711,6 +1731,7 @@ export function createCar(
     struts?.dispose()
     car.userData.runningGear?.dispose()
     for (const geometry of finishes.values()) geometry.dispose()
+    sunstrip?.dispose()
     if (accent !== 'factory') vinyl.dispose()
     if (livery !== 'stock') wraps.release(livery)
     if (sticker !== 'none') decals.release(sticker)

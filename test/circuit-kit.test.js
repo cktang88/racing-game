@@ -134,7 +134,9 @@ test('matched Circuit outlines follow the vinyl without recolouring another car 
       const part = kit(car)
       assert.equal(part.material, kit(base).material)
       assert.equal(part.geometry.index.count, source.index.count)
-      assert.equal(count(car), count(base))
+      const street = createCar('#dddddd', full, 'pursuit', 'street', 'sport', 'gloss', wrap, 'twentyfour')
+      assert.equal(count(car), count(street) + 1)
+      street.userData.dispose()
       const color = part.geometry.attributes.color
       for (const [start, end, section] of source.userData.outlines) {
         const dyed = wrap === 'tag' ? section === 'clip' : section !== 'outlet' || wrap === 'wave'

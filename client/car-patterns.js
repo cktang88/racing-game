@@ -1,3 +1,5 @@
+import { sportLetters } from './car-stickers.js'
+
 // Original competition graphics. See docs/racing-graphics.md for the photo
 // studies. A sheet runs from nose (-640) to tail (+640). Folded sheets
 // start at the car centre, cross the shoulder around 255 and end below
@@ -148,6 +150,20 @@ function wordmark(c, x, y, size, facing, color) {
     ),
     'evenodd'
   )
+  c.restore()
+}
+
+// One 8:1 transfer for both race teams. Keep the type away from the
+// pillars and the resting wiper on the right side of the LM windscreen.
+export function printSunstrip(c) {
+  const { paint, box } = studio(c)
+  box(0, 0, 768, 96, '#090b10')
+  paint('M-5 0H102L42 96H-5Z M116 0H133L73 96H56Z M732 0H776V96H672Z M700 0H718L658 96H640Z', red)
+  wordmark(c, 263, 48, 0.61, 1, red)
+  c.save()
+  c.transform(0.382, 0, -0.092, 0.382, 291, -20)
+  c.fillStyle = white
+  c.fill(new Path2D(sportLetters), 'evenodd')
   c.restore()
 }
 
