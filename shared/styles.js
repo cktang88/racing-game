@@ -54,6 +54,10 @@ export const LIVERY = {
   magma: 'Magma',
   tag: 'Wildstyle',
   orbit: 'Orbit',
+  strip: 'Super Stock',
+  groupa: 'Group A',
+  endurance: 'Night stint',
+  oval: 'Speedway',
   hive: 'Honeycomb'
 }
 
@@ -90,6 +94,7 @@ export const DECAL = {
   twentyfour: 'Number 24',
   shift: 'Shift',
   boost: 'Boost',
+  panel: 'Pit board 88',
   popart: 'Pow!'
 }
 

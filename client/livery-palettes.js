@@ -27,5 +27,9 @@ export const palettes = {
   magma: paint('#33262b', '#ff6318', '#fd5423'),
   tag: paint('#047574', '#ff3686', '#ffe238'),
   orbit: paint('#381077', '#31e3ff', '#ea9bfb'),
+  strip: paint('#ea3d13', '#15161c', '#d6d5cb'),
+  groupa: paint('#1a2542', '#eb2733', '#ffffff'),
+  endurance: paint('#2b3037', '#e0ff19', '#171d25'),
+  oval: paint('#1155d7', '#ffd430', '#2b323d'),
   hive: paint('#202329', '#ffb000', '#f9c64a')
 }

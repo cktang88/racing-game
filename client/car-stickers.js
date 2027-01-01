@@ -22,6 +22,7 @@ export const stickers = {
   twentyfour: numberPlate,
   shift: shift,
   boost: boost,
+  panel: enduranceNumber,
   popart: pow
 }
 
@@ -489,4 +490,18 @@ function pow({ cut, line, paint }) {
     9
   )
   line('M216 222 L197 230 M708 191 L748 184', 12, ink)
+}
+
+// High-contrast endurance number panel. Both doors read left to right.
+// Cut the counters in pearl instead of relying on fonts in the worker.
+function enduranceNumber({ cut, paint, line }) {
+  cut('M233 23H727V358H233Z')
+  paint('M251 39H709V342H251Z', pearl)
+  paint('M251 39H709V97H251Z', '#ddff21')
+  for (const x of [282, 483]) {
+    paint('M' + x + ' 134l29 -26h134l24 26v57l-21 21 21 19v61l-30 33h-128l-29 -30v-64l24 -19 -24 -21Z', ink)
+    for (const y of [151, 237]) paint('M' + (x + 56) + ' ' + y + 'h74v41h-74Z', pearl)
+  }
+  for (let x = 284; x < 418; x += 27) line('M' + x + ' 82l17 -28', 13, ink)
+  for (let x = 535; x < 688; x += 17) line('M' + x + ' 64v14', 10, ink)
 }

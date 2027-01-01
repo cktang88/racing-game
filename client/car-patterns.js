@@ -16,6 +16,10 @@ export const patterns = {
   magma: { draw: magma, ink: [1.18, 0, -1.18] },
   tag: { draw: graffiti, ink: [1.18, -1.18, 0], full: true },
   orbit: { draw: orbit, ink: [-1.14, 0, 1.14], full: true },
+  strip: { draw: superStock, ink: [1.15, -1.15, 0] },
+  groupa: { draw: groupA, ink: [1.14, -1.14, 0] },
+  endurance: { draw: nightStint, ink: [-1.12, 1.12, 0], full: true },
+  oval: { draw: speedway, ink: [1.1, -1.1, 0], full: true },
   hive: { draw: honeycomb, ink: [-1.1, 1.1, 0] }
 }
 
@@ -551,4 +555,108 @@ function honeycomb(c) {
   line(blade, 12, cream)
   paint('M-657 348 H-354 L-181 462 H-234 Z M263 58 H669 V112 H307 L125 289 Z', ink)
   for (let i = 0; i < 9; i++) paint(`M${314 + i * 33} 68 h20 l-19 32 h-20 Z`, i % 3 ? mint : cream)
+}
+
+// A blacked-out cowl, narrow coach lines and a transverse tail band like
+// the high-contrast quarter-panel treatments of early street/strip cars.
+function superStock(c) {
+  const { paint, line, box } = studio(c)
+  const stripe = '#ff3021'
+  // The centre must stay matte black under the scoop at every ink colour.
+  paint('M-649 -4H-155L-190 129Q-198 146 -219 143L-631 119Z', '#191a20')
+  line('M-614 133L-215 156Q-188 157 -182 138L-161 57', 5, cream)
+  line('M-636 124L-215 147Q-194 148 -189 133L-164 28', 7, stripe)
+  box(416, -4, 103, 521, stripe)
+  box(403, -4, 6, 521, cream)
+  box(526, -4, 6, 521, cream)
+  box(510, -4, 5, 521, ink)
+  paint('M-602 300L270 283Q314 282 349 256L431 197V253L373 290Q352 304 279 305L-591 315Z', stripe)
+  line('M-563 320L291 310Q351 310 376 295L399 281', 4, cream)
+  for (let i = 0; i < 3; i++) {
+    const x = -277 + i * 19
+    paint('M' + x + ' 343l8 -1 -18 46h-8Z', cream, 3)
+  }
+}
+
+// Period touring-car blocking: a contrasting nose, slashes folded up
+// over the back wheel, and an uninterrupted door for the race number.
+function groupA(c) {
+  const { paint, line, box } = studio(c)
+  const red = '#ff212b'
+  paint('M-650 -2H-557L-498 242L-467 334L-275 449H-650Z', red)
+  line('M-549 -3L-488 241L-452 335L-265 443', 9, cream)
+  paint('M-632 518V438H10L291 321L462 -3H659V518Z', red)
+  paint('M-644 494V476H-8L69 451L19 494Z', cream)
+  line('M-273 429H8L278 315L449 -1', 8, cream)
+  paint('M130 512L233 369L365 341L248 512Z', ink)
+  paint('M164 510L259 377L293 366L193 510Z', cream)
+  for (let i = 0; i < 3; i++) {
+    const x = 103 + i * 55
+    paint('M' + x + ' 317l80 -151h33l-76 136Z', red)
+  }
+  box(535, -4, 10, 189, cream)
+  box(553, -4, 33, 189, ink)
+}
+
+// An endurance team's asymmetrical identification strip. The bright
+// corner marks pick out the nose and both rear quarters under floodlights.
+function nightStint(c) {
+  const { box, paint, line } = studio(c)
+  const hi = '#6fff13',
+    graphite = '#0f1014',
+    white = '#f3f3ed'
+  box(-660, -124, 1320, 47, hi)
+  box(-660, -137, 1320, 6, white)
+  box(-660, -73, 1320, 16, graphite)
+  paint('M-481 26L-207 72L-452 151L-379 87Z', white)
+  paint('M-459 38L-245 75L-413 133L-354 85Z', hi)
+  for (const s of [-1, 1]) {
+    c.save()
+    c.scale(1, s)
+    paint('M-646 162L-506 234L-442 351L-567 405L-641 390Z', hi)
+    paint('M-659 461L68 426L371 233L651 151V519H-659Z', graphite)
+    paint('M112 412L419 192L656 104V158L426 244L203 408Z', white)
+    paint('M199 408L461 223L652 159V192L493 251L287 393Z', hi)
+    line('M-626 488L79 450L222 420', 15, hi)
+    for (let x = 498; x < 608; x += 26) paint('M' + x + ' 307l16 -6 -44 77 -16 6Z', hi)
+    c.restore()
+  }
+}
+
+// A wide double-outlined numeral ahead of the door centre and a larger
+// roof number for the overhead cameras. The stencil reads on both flanks.
+function speedway(c) {
+  const { paint, line, box } = studio(c)
+  const color = '#ff2e14'
+  function eight() {
+    paint('M-54 -72H54L73 -49V-20L54 0L73 18V50L54 72H-54L-73 50V20L-54 0L-73 -21V-50Z', ink, 9, cream)
+    paint('M-46 -62H46L61 -45V-23L39 0L61 23V45L45 62H-45L-61 45V23L-39 0L-61 -23V-45Z', color)
+    for (const y of [-31, 31]) {
+      box(-29, y - 13, 58, 26, ink)
+      box(-19, y - 6, 38, 12, cream)
+    }
+  }
+  c.save()
+  c.translate(30, 0)
+  c.rotate(-Math.PI / 2)
+  c.scale(1.53, 1.66)
+  eight()
+  c.restore()
+  for (const s of [-1, 1]) {
+    c.save()
+    c.scale(1, s)
+    paint('M-650 517V319L-350 364L-74 424L193 385L403 274L654 240V521Z', cream)
+    paint('M-650 517V380L-37 458L268 402L496 277L656 272V519Z', color)
+    line('M-625 409L-88 492L309 436L488 357L651 325', 17, ink)
+    paint('M-650 122L-308 175L-178 211L-436 188Z', color, 5, cream)
+    for (let i = 0; i < 4; i++) {
+      const z = 206 + i * 46
+      paint('M' + z + ' 314l70 -106h32l-68 102Z', cream)
+    }
+    c.translate(-63, 351)
+    c.rotate(-0.107)
+    c.scale(1.16, 0.988)
+    eight()
+    c.restore()
+  }
 }
