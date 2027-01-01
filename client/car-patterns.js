@@ -239,17 +239,22 @@ function hypercar(c) {
   }
 }
 
+// Bright cockpit and plain aluminium flanks separated by a diagonal
+// carbon spine. Carry the lower kerb marks out onto the rear deck.
 function poleLap(c) {
   const { paint, line, sides } = studio(c)
-  // One diagonal runs the full width of the car. The start and finish
-  // are tipped a different colour so a pair of team cars can be told apart.
-  paint('M-355 -528L237 529H450L-171 -528Z', black)
-  paint('M-263 -528L327 524H405L-211 -528Z', red)
-  line('M-340 -522L250 523', 13, white)
+  paint('M-310 -291L-84 261H302L156 -296Z', red)
+  paint('M-317 -281L-135 243H-80L-231 -288Z', black)
+  line('M-294 -307L-106 258', 6, white)
   sides(() => {
-    paint('M-669 174L-483 171L-534 233L-420 289L-658 264Z M405 145L597 80H661V265L471 237Z', red)
-    paint('M-675 467L-326 394L-254 421L-651 512Z M207 404L660 286V456L458 381Z', black)
-    line('M-650 483L-338 426L-280 451 M370 385L650 312', 10, white)
+    paint('M-654 169L-468 171L-402 231L-288 279L-337 347H-655Z M253 247L393 122L662 109V474H397Z', black)
+    paint('M-646 313H-392L-318 281L-374 227L-471 206L-391 262L-413 282H-656Z', red)
+    paint('M-655 394L-342 347L-239 416L-35 408L148 245H331L106 467H-665Z', black)
+    paint('M-242 390L-142 409L-68 405L109 219L237 221L67 393L109 387L318 172L365 182L138 414L-203 451Z', red)
+    line('M-650 410H-404L-242 454H149L382 193', 5, white)
+    paint('M-660 395L-419 354L-302 418L-532 396L-664 419Z M346 316L443 214L649 195V271L447 262Z', red)
+    paint('M307 216L542 29H653V135L431 124Z', black)
+    for (let j = 0; j < 3; j++) paint('M' + (368 + 63 * j) + ' 196l107 -98h35l-107 98Z', red)
   })
 }
 
@@ -406,16 +411,25 @@ function worksSplit(c) {
   })
 }
 
-// A pinched radius at the door hinge opens over both wheel arches.
+// Endurance prototypes often use colour to separate the front bodywork
+// from the engine cover. Extend the join down the side in staggered rows.
 function slipstream(c) {
   const { paint, line } = studio(c)
-  paint(
-    'M-664 61C-380 72 -254 396 -22 396C230 396 248 41 655 32V181C231 85 230 469 -51 447C-352 420 -439 148 -664 226Z',
-    red
-  )
-  line('M-660 152C-381 123 -313 429 -25 421C231 430 253 84 666 101', 15, black)
-  line('M-660 174C-399 150 -323 445 -39 434C248 444 248 103 666 119', 5, white)
-  paint('M-646 364Q-546 316 -351 402Q-82 563 226 390Q479 225 661 259V537H-658Z', black)
+  paint('M-678 -5H205Q142 120 -82 146L-131 224L87 386L-300 384L-672 300Z', red)
+  paint('M-637 127L-535 80H-310L-380 97H-527L-643 165Z M-528 243L-337 206H-172L-261 224Z', black)
+  paint('M-673 325H-188L-77 450H-657Z M90 239L342 162H653V516H63Z', black)
+  paint('M-661 321L-197 275H-79L51 358H-641Z M-233 359H109L132 393H-189Z M-165 398H51L68 418H-149Z', red)
+  // A staggered fade into carbon behind the front bodywork.
+  for (let i = 0; i < 11; i++) {
+    const x = 14 * i - 99
+    const y = 271 + 13 * i
+    paint('M' + x + ' ' + y + 'h' + (460 - i * 12) + 'l-260 6h-' + (214 - i * 12) + 'Z', red)
+  }
+  line('M-650 363H-235L-184 421H246L572 290', 4, '#939596')
+  paint('M-657 369H-275L-246 408H-534Z M-100 434H225L661 318V349L242 445H-96Z', graphite)
+  // Two stings on the tail, with a clear gap between them in chase view.
+  paint('M276 196L431 142H654V209H490L393 229Z M327 128L442 104H665V123H461Z', red)
+  line('M458 216L544 204H662', 6, white)
 }
 
 // Directional camouflage for a development mule. Repeat four weights on
@@ -523,43 +537,85 @@ function cupStripe(c) {
   paint('M-629 194L-394 148L-243 164L-358 154L-642 244Z', red)
 }
 
+// Sweep a satin band around the nose, pinch at the waist and flare
+// around the haunch. A fine light edge picks up the polished rim.
 function clubSport(c) {
   const { paint, line } = studio(c)
-  paint('M-660 133L-400 136Q-176 160 -198 18L-206 -4H-655Z', black)
-  line('M-660 152L-409 155Q-154 175 -180 -3', 9, red)
-  line('M-660 175H-330L-191 133', 4, red)
-  paint('M-666 446L209 376L551 208L655 177V526H-666Z', black)
-  line('M-656 407L143 367Q202 364 244 341L567 179L668 153', 11, red)
-  line('M-656 426L140 388Q210 384 266 357L583 196L668 174', 4, red)
-  line('M363 -5L461 154L669 128', 29, red)
-}
-
-// The primary cut starts behind the front tyre, its two narrow returns
-// spiral over the bonnet, leaving the entire rear shoulder in bare paint.
-function evo(c) {
-  const { paint, line, box } = studio(c)
-  paint('M-655 -6H-66L-123 134L-32 260L122 446L-138 425L-343 251H-659Z', '#0a1c34')
-  paint('M-655 -5H-238L-274 102L-104 292L-13 413L-176 397L-319 246L-657 177Z', red)
-  paint('M-645 21H-453L-398 103L-324 154L-474 98L-647 97Z', black)
-  line('M-647 112L-401 160L-154 388L-39 394', 12, white)
-  paint('M-662 450L52 424L412 398L668 304V453L448 435L101 466H-662Z', '#0a1c34')
-  line('M-662 464L475 419L668 347', 10, red)
-  box(474, -4, 35, 239, red)
-  box(520, -4, 14, 239, '#0a1c34')
-}
-
-function velocity(c) {
-  const { paint, line } = studio(c)
   paint(
-    'M-645 8L-189 119L284 134L-41 244Q-231 282 -661 212Z M-667 453L17 377L651 69V486L223 433L-652 511Z',
-    black
+    'M-647 112Q-554 187 -445 181L-237 154Q-125 139 -13 142L238 150L436 140Q554 131 652 76V213L310 219Q-168 184 -445 222L-653 252Z',
+    '#0b191a'
   )
   paint(
-    'M-662 49L60 167L-322 200L-185 167L-670 143Z M-651 421L-37 381L608 77L223 332L461 273L657 115V205L510 305L65 416L267 279L66 379Z',
+    'M-652 39Q-562 175 -441 166L-264 150Q-165 140 -69 142L214 149Q494 163 656 91V153Q536 183 350 174L-103 161L-439 205Q-545 220 -654 157Z',
     red
   )
-  line('M-651 100L-172 163 M-649 478L97 442L478 336L655 231', 8, white)
-  line('M-656 489L105 454L465 357L660 251', 6, red)
+  line('M-654 32Q-558 166 -444 159L-268 143Q-154 133 -69 135L212 142Q493 156 656 84', 4, red)
+  line('M-652 156Q-545 218 -439 204L-103 160L350 173Q536 182 656 151', 3, '#f7ebc6')
+  paint(
+    'M-663 294C-448 221 -341 246 -206 350Q-120 417 -2 402C184 383 239 246 411 248Q558 248 674 352V535H-674Z',
+    '#0c1819'
+  )
+  paint(
+    'M-655 251C-418 221 -365 210 -193 343Q-89 421 81 372C219 331 230 214 417 211Q578 207 660 284V358Q551 259 413 260C286 260 206 385 81 404Q-100 431 -213 354C-365 250 -458 226 -652 307Z',
+    red
+  )
+  line('M-645 247C-418 217 -366 201 -190 337Q-87 413 77 366C216 323 226 207 417 204Q578 200 660 277', 4, red)
+  line(
+    'M-650 309C-458 228 -365 252 -213 356Q-100 433 81 406C206 387 286 262 413 262Q551 261 660 360',
+    3,
+    '#eee4ce'
+  )
+  line('M-665 436H98Q202 436 280 406L654 313', 7, red)
+}
+
+// A white cockpit between cobalt fenders. Three parallel folds carry
+// the colour of the front shoulders onto the leading edges of the doors.
+function evo(c) {
+  const { paint, line } = studio(c)
+  const navy = '#0d203d'
+  paint('M-650 68H-494L-381 127L-187 156L-141 252L-42 300L-172 301L-369 286L-650 356Z', navy)
+  paint('M-650 87H-512L-369 139L-262 156L-142 241L-15 290H-176L-343 273L-650 318Z', red)
+  line('M-653 113H-518L-413 165', 9, white)
+  for (let i = 0; i < 3; i++) {
+    const y = 173 + 19 * i
+    line('M-547 ' + y + 'H' + (-305 - 13 * i) + 'l95 62h' + (82 + 40 * i), 7, white)
+  }
+  paint('M-657 360L-451 365L-131 438H135L255 244L442 88H656V520H-658Z', navy)
+  paint('M-653 382L-427 388L-166 442H163L272 254L508 50H661V324L414 352L241 426L207 465H-658Z', red)
+  line('M-661 385L-427 391L-164 445H168L231 338 M331 227L403 162L665 108', 6, white)
+  paint('M255 250L444 84L658 52V-4H411L356 83Z', navy)
+  paint('M296 217L452 81L661 94V-6H461Z', red)
+  // Inset the slanted returns on the broad part of the quarter panel.
+  for (let i = 0; i < 3; i++) paint('M' + (261 + 32 * i) + ' 286l42 -65h18l-42 65Z', white)
+}
+
+// A halo around the rear fender resolves into a halftone on the door.
+// The two recessed flutes on the bonnet repeat its curvature in plan.
+function velocity(c) {
+  const { paint, line } = studio(c)
+  const carbon = '#100f22'
+  paint('M-647 55Q-417 2 -136 139Q-314 142 -402 233Q-476 275 -662 268Z', carbon)
+  paint('M-660 42Q-412 -2 -149 122Q-326 68 -429 174Q-501 257 -670 204Z', red)
+  line('M-662 220Q-497 266 -417 180Q-330 82 -195 119', 5, white)
+  paint('M-651 441L-147 427C96 424 154 261 298 226Q500 166 664 213V536H-651Z', carbon)
+  paint('M212 2Q373 14 655 71V268Q398 148 168 322C272 173 442 208 443 140Q414 63 212 2Z', red)
+  paint('M329 -6H651V128Q506 97 329 -6Z', carbon)
+  line('M-140 451C246 421 192 115 663 289', 12, red)
+  line('M278 251C344 211 418 176 654 299', 4, white)
+  c.beginPath()
+  for (let row = 0; row < 9; row++) {
+    const y = 219 + 23 * row
+    for (let i = 0; i < 8; i++) {
+      const x = 166 + 22 * i - 21 * row + 1.1 * (row - 3) ** 2
+      const r = (1.35 + i * 1.32) * (1 - 0.046 * (row - 4) ** 2)
+      c.moveTo(x + r, y)
+      c.arc(x, y, r, 0, Math.PI * 2)
+    }
+  }
+  c.fillStyle = red
+  c.fill()
+  paint('M-656 336Q-389 347 -81 430Q-421 384 -656 391Z', red)
+  line('M-644 410L-336 425L-151 443Q32 466 202 414', 6, red)
 }
 
 function gtHex(c) {
