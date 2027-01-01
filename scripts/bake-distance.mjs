@@ -86,8 +86,8 @@ function reduce(geometry, name, tolerance, mergeSeams) {
 
 async function bake(focus) {
   const all = Object.create(null)
-  for (const id of MODELS) {
-    for (const trike of [false, true]) {
+  for (const id of [...MODELS, 'formula']) {
+    for (const trike of id === 'formula' ? [false] : [false, true]) {
       const body = focus ? prepareBody(id, trike).body : rivalBody(id, trike)
       console.log(id, trike ? 'trike' : 'standard')
       for (const name of parts) {
@@ -95,7 +95,7 @@ async function bake(focus) {
         // The prototype has many disconnected pod and diffuser seams.
         // Collapse matching seams on its distant copy, preserving locked
         // doors and paint edges. 16 mm covers 0.48 px at the 30 px/m switch.
-        const pods = !focus && id === 'prototype'
+        const pods = !focus && (id === 'prototype' || id === 'formula')
         const entry = reduce(g, name, focus ? 0.006 : pods ? 0.016 : 0.014, pods)
         if (focus && name === 'trim') entry.indices = chaseTrim(entry.indices, g.attributes.position)
         all[partKey(id, trike, name)] = entry

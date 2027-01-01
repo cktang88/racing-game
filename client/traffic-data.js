@@ -1,10 +1,12 @@
 // One-byte tags cover the most frequent triples and shared edges. A
 // two-byte form covers the first triangle of a regular patch with an
-// arbitrary starting index. All other triangles use three literals.
-export const signature = 0x33494c54 // TLI3, little endian
+// arbitrary starting index. A second two-byte form repeats a moving
+// pair of triangles. All other triangles use three literals.
+export const signature = 0x34494c54 // TLI4, little endian
 export const strip = 68
 export const patterns = 84
 export const sharedEdge = 230
+export const run = 255
 
 export function checksum(indices, seed = indices.length) {
   let hash = seed
@@ -30,7 +32,7 @@ export function readTraffic(data) {
     const hash = view.getUint32(at + 4, true)
     const size = view.getUint16(at + 8, true)
     at += 10
-    if (!n || key in entries || !size || size % 3 || at + size / 3 > data.length)
+    if (!n || key in entries || !size || size % 3 || at >= data.length)
       throw Error('Invalid traffic surface')
     const indices = new Uint16Array(size)
     let last = 0
@@ -43,9 +45,24 @@ export function readTraffic(data) {
       if (code === max) code += view.getUint8(at++)
       return p + ((code >>> 1) ^ -(code & 1))
     }
-    for (let j = 0; j < size; j += 3) {
+    for (let j = 0; j < size; ) {
       const code = view.getUint8(at++)
       let a, b, c
+      if (code === run) {
+        // Adjacent triangles often repeat the previous cell with each
+        // index one or two vertices further along the same row.
+        const token = view.getUint8(at++)
+        const step = 1 + (token & 1)
+        const end = j + 3 * (3 + (token >>> 1))
+        if (j < 6 || end > size) throw Error('Invalid traffic run')
+        for (; j < end; j++) {
+          const v = indices[j - 6] + step
+          if (v > 65535) throw Error('Traffic index out of range')
+          indices[j] = v
+        }
+        last = indices[j - 1]
+        continue
+      }
       if (code >= sharedEdge) {
         if (!j) throw Error('Missing traffic edge')
         a = indices[j - 3]
@@ -70,6 +87,7 @@ export function readTraffic(data) {
       indices[j] = a
       indices[j + 1] = b
       indices[j + 2] = c
+      j += 3
       last = c
     }
     if (checksum(indices) !== hash) throw Error('Damaged traffic surface')

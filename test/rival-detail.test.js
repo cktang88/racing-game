@@ -113,10 +113,10 @@ test('a blocked worker releases all queued drivers exactly once', () => {
 })
 
 test('approach changes only panel indices and keeps every decal, lamp and door vertex', () => {
-  assert.equal(Object.keys(cards).length, MODELS.length * parts.length * 2)
+  assert.equal(Object.keys(cards).length, (MODELS.length * 2 + 1) * parts.length)
   assert.ok(approachFile.length < 410000)
   for (const id of MODELS)
-    for (const chassis of ['street', 'trike', 'lift']) {
+    for (const chassis of ['street', 'trike', 'lift', 'formula']) {
       const a = build(id, true, chassis),
         b = build(id, true, chassis)
       const {
@@ -139,7 +139,7 @@ test('approach changes only panel indices and keeps every decal, lamp and door v
         const g = mesh.geometry
         assert.notEqual(g, full)
         assert.equal(b.userData.cabin.children[i].geometry, g)
-        const card = cards[partKey(id, trike, name)]
+        const card = cards[partKey(chassis === 'formula' ? 'formula' : id, trike, name)]
         assert.equal(stamp(full), card.stamp)
         assert.equal(g.index.array, card.indices)
         for (const [attr, a] of Object.entries(g.attributes)) assert.equal(a, full.attributes[attr])

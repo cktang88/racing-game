@@ -15,16 +15,16 @@ globalThis.document = { createElement: () => ({ getContext: () => brush }) }
 globalThis.Path2D = class {}
 
 function driver(id, trike, detailed = false) {
-  return createCar('#472123', detailed, id, trike ? 'trike' : 'six', 'wing', 'pearl', 'tide', 'koi')
+  return createCar('#472123', detailed, id, id === 'formula' ? 'formula' : trike ? 'trike' : 'six', 'wing', 'pearl', 'tide', 'koi')
 }
 
 test('all distant variants match source topology and keep every door vertex, lamp, texture and accessory', async () => {
   const grid = traffic(async () => entries)
   await grid.prepare()
-  assert.equal(Object.keys(entries).length, parts.length * MODELS.length * 2)
+  assert.equal(Object.keys(entries).length, parts.length * (MODELS.length * 2 + 1))
   assert.ok(source.length < MODELS.length * 28600)
-  for (const id of MODELS)
-    for (const trike of [false, true]) {
+  for (const id of [...MODELS, 'formula'])
+    for (const trike of id === 'formula' ? [false] : [false, true]) {
       const car = driver(id, trike)
       const original = new Map()
       car.traverse(o => {
@@ -58,7 +58,9 @@ test('all distant variants match source topology and keep every door vertex, lam
         nearTotal += full.index.count
         farTotal += far.index.count
       }
-      assert.ok(farTotal < nearTotal * 0.45)
+      // The open cockpit, wishbones and front foils have more exposed edges.
+      if (id === 'formula') assert.ok(farTotal < 3000 * 3 && farTotal < nearTotal / 2)
+      else assert.ok(farTotal < nearTotal * 0.45)
       car.userData.project(33)
       for (const [o, g] of original) assert.equal(o.geometry, maps.get(g) ?? g)
       car.userData.project(35)

@@ -1,4 +1,4 @@
-import { signature, checksum, strip, patterns, sharedEdge } from '../client/traffic-data.js'
+import { signature, checksum, strip, patterns, sharedEdge, run } from '../client/traffic-data.js'
 
 const signed = d => (d << 1) ^ (d >> 31)
 // Most cells are two triangles [a,b,c] [a,c,d]. The second triangle
@@ -7,11 +7,27 @@ const signed = d => (d << 1) ^ (d >> 31)
 function triangles(indices, emit) {
   let last = 0
   for (let i = 0; i < indices.length; i += 3) {
+    // Emit a two-byte run only when it replaces at least three tags.
+    // Match raw indices so neither winding nor triangle order can change.
+    const step = i >= 6 ? indices[i] - indices[i - 6] : 0
+    if (step === 1 || step === 2) {
+      let end = i
+      // Seven bits for 3–130 triangles and one bit for the step.
+      const limit = Math.min(i + 130 * 3, indices.length)
+      while (end < limit && indices[end] === indices[end - 6] + step) end++
+      const count = Math.floor((end - i) / 3)
+      if (count >= 3) {
+        emit(run, null, i, 2 * (count - 3) + step - 1)
+        i += 3 * (count - 1)
+        last = indices[i + 2]
+        continue
+      }
+    }
     const a = indices[i],
       b = indices[i + 1],
       c = indices[i + 2]
     const edge = signed(c - b)
-    if (i && a === indices[i - 3] && b === last && edge < 256 - sharedEdge) {
+    if (i && a === indices[i - 3] && b === last && edge < run - sharedEdge) {
       emit(sharedEdge + edge, null, i)
     } else {
       const offsets = [a - last, b - a, c - b]
@@ -51,10 +67,11 @@ export function packTraffic(surfaces) {
     at = row.writeUInt32LE(stamp, at)
     at = row.writeUInt32LE(checksum(indices), at)
     at = row.writeUInt16LE(indices.length, at)
-    triangles(indices, (code, sequence, i) => {
+    triangles(indices, (code, sequence, i, token) => {
       const tag = code ?? lookup.get(sequence)
       if (tag != null) {
         row[at++] = tag
+        if (tag === run) row[at++] = token
         return
       }
       // A quad strip frequently advances one index then jumps to
