@@ -55,13 +55,21 @@ test('the grid can warm its cheaper lighting without changing the active menu or
       assert.ok(current.depthTexture)
       passes.push('scene')
     } else {
-      assert.equal(current, null)
-      assert.equal(subject.children[0].material.defines.RACE_FAST, 1)
-      passes.push('fast')
+      const { uniforms, defines } = subject.children[0].material
+      if (uniforms.extent) {
+        assert.equal(current, null)
+        passes.push('upscale')
+      } else if (current) {
+        assert.equal(current.depthBuffer, false)
+        passes.push(defines.RACE_FAST ? 'small fast' : 'small full')
+      } else {
+        assert.equal(defines.RACE_FAST, 1)
+        passes.push('fast')
+      }
     }
   }
   await film.compile(scene, {}, sun, true, { parallel: false, adaptive: true })
-  assert.deepEqual(passes, ['fast', 'scene'])
+  assert.deepEqual(passes, ['upscale', 'fast', 'small fast', 'small full', 'scene'])
   assert.equal(current, preview)
   renderer.compileAsync = () => { throw new Error('Driver unavailable') }
   await assert.rejects(film.compile({}, {}, sun, false), /Driver unavailable/)

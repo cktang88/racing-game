@@ -422,8 +422,8 @@ export function createFilm(renderer, software) {
     low = makePass(composite, { LIGHTWEIGHT: 1 }),
     fast = makePass(composite, { LIGHTWEIGHT: 1, RACE_FAST: 1 }),
     incident = light ? makePass(lighting) : null
-  // The developed picture is already display-encoded. Allocate it only
-  // once a race first draws below the canvas size.
+  // The developed picture is already display-encoded. The grid can
+  // compile the upscaler with a 1 × 1 target before it needs full storage.
   let small, enlarge
   function upscaler() {
     if (enlarge) return
@@ -438,23 +438,41 @@ export function createFilm(renderer, software) {
   let fallbackReady = false
   // Three selects programs synchronously before waiting for the driver.
   // Use the grid's HDR target and shadows, even if a preview is still up.
-  render.compile = async (scene, view, sun, shadows, { parallel = true, adaptive = false, mattePanel } = {}) => {
+  render.compile = async (scene, view, sun, shadows, options = {}) => {
+    const { parallel = true, worker, adaptive, mattePanel, report } = options
     const previous = renderer.getRenderTarget()
     const enabled = renderer.shadowMap.enabled
     const casting = sun.castShadow
+    const spares = new Set()
     try {
-      // A rich Adaptive grid can switch to this screen pass mid-race.
-      // Include it before the worker looks up the scene's program locations.
-      if (adaptive && shadows && !fallbackReady) {
+      report?.('Compiling shaders')
+      // An Adaptive grid can start at native resolution, then switch
+      // to the upscaler. WebGL keys the composite by output colour space,
+      // so drawing to the small target needs its own program.
+      if (!software && adaptive) {
+        upscaler()
         renderer.setRenderTarget(null)
+        renderer.compile(enlarge, camera)
+        if (!fallbackReady) renderer.compile(fast, camera)
+        renderer.setRenderTarget(small)
         renderer.compile(fast, camera)
+        if (shadows) renderer.compile(high, camera)
       }
       renderer.setRenderTarget(target)
       sun.castShadow = renderer.shadowMap.enabled = shadows
+      // compile traverses hidden children, but not detached close rivals
+      // and wreckage. Attach each unique spare only for program selection.
+      scene.traverse?.(object => {
+        const list = object.userData.spares
+        if (list) for (const spare of list) if (spare && !spare.parent) spares.add(spare)
+      })
+      for (const spare of spares) scene.add(spare)
       if (mattePanel) renderer.compile(mattePanel, view, scene)
-      if (parallel) return renderer.compileAsync(scene, view)
+      // Workers poll all programs in warmShaders between loading slices.
+      if (parallel && !worker) return renderer.compileAsync(scene, view)
       renderer.compile(scene, view)
     } finally {
+      for (const spare of spares) scene.remove(spare)
       sun.castShadow = casting
       renderer.shadowMap.enabled = enabled
       renderer.setRenderTarget(previous)

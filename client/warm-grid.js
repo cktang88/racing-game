@@ -3,7 +3,7 @@ import { endFrame, visitSteps } from './build-steps.js'
 // Three checks shader logs and discovers uniform and attribute locations
 // at first use. A synchronous query behind a queued race draw can stall
 // the worker, so prime hidden effects in the grid's loading slices.
-export function* warmShaders(renderer, ready, worker, now = () => performance.now(), limit = 2200) {
+export function* warmShaders(renderer, ready, worker, now = () => performance.now(), limit = 2200, report) {
   let compiled
   ready.then(
     () => { compiled = true },
@@ -12,16 +12,34 @@ export function* warmShaders(renderer, ready, worker, now = () => performance.no
   const until = now() + limit
   while (compiled === undefined && now() < until) yield endFrame
   if (!compiled || !worker) return
-  // A late car update can dispose programs between loading slices.
-  let prepared = true
-  for (const program of renderer.info.programs.slice()) {
-    if (program.program) {
-      if (program.isReady()) program.getUniforms()
-      else prepared = false
+  // Three's compileAsync waits for the last program of each material.
+  // A shared material can select several programs. Check each live link
+  // and cache its uniform and attribute locations before driving.
+  const pending = renderer.info.programs.slice()
+  const parallel = renderer.extensions?.has('KHR_parallel_shader_compile')
+  let done = 0, total = pending.length
+  if (total) report?.('Preparing shaders', done, total)
+  while (pending.length) {
+    let left = 0
+    for (const program of pending) {
+      if (!program.program) total-- // A car was disposed between slices.
+      else if (program.isReady()) {
+        program.getUniforms()
+        done++
+      } else {
+        pending[left++] = program
+        yield
+        continue
+      }
+      if (total) report?.('Preparing shaders', done, total)
+      yield
     }
-    yield
+    if (!left) break
+    if (!parallel || now() >= until) return false
+    pending.length = left
+    yield endFrame
   }
-  return prepared
+  return true
 }
 
 // Show the renderer one example of every shader the race can need, including
@@ -118,10 +136,17 @@ export function gridWarmer(renderer) {
       for (const map of Object.values(material)) collect(map)
       if (material.uniforms) for (const u of Object.values(material.uniforms)) collect(u?.value)
     }
-    yield* visitSteps(scene, object => {
-      if (Array.isArray(object.material)) object.material.forEach(inspect)
-      else inspect(object.material)
-    })
+    // Models that switch in at close range or on impact are detached
+    // during the grid. Their textures would otherwise upload mid-race.
+    const roots = new Set([scene])
+    for (const root of roots) {
+      yield* visitSteps(root, object => {
+        if (Array.isArray(object.material)) object.material.forEach(inspect)
+        else inspect(object.material)
+        const spares = object.userData?.spares
+        if (spares) for (const spare of spares) if (spare && !spare.parent) roots.add(spare)
+      })
+    }
     // Allow one oversized scan through on its own. Group smaller icons to
     // avoid one extra refresh interval per decal, including on rematches.
     let pixels = 0,

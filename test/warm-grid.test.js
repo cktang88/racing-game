@@ -4,6 +4,7 @@ import * as T from 'three'
 import { advanceBuild, endFrame, finishBuild, visitSteps } from '../client/build-steps.js'
 import { gridWarmer, revealShaders, warmShaders } from '../client/warm-grid.js'
 import { bothSides } from '../client/both-sides.js'
+import { createFilm } from '../client/film.js'
 import { textureSteps } from '../client/textures.js'
 
 test('the worker primes only ready, live shader programs, including across loading slices', async () => {
@@ -24,6 +25,63 @@ test('the worker primes only ready, live shader programs, including across loadi
   programs.splice(1, 1)[0].program = undefined
   assert.equal(finishBuild(steps), false)
   assert.deepEqual(primed, ['road', 'dust'])
+})
+
+test('worker counts linked programs, revisits outstanding shaders and stops on a driver timeout', async () => {
+  for (const timeout of [true, false]) {
+    let waiting = true, clock = 0
+    const reports = [], primed = []
+    const renderer = {
+      extensions: { has: key => key === 'KHR_parallel_shader_compile' },
+      info: { programs: ['late', 'ready'].map(name => ({
+        program: {}, isReady: () => name === 'ready' || !waiting, getUniforms: () => primed.push(name)
+      })) }
+    }
+    const steps = warmShaders(renderer, Promise.resolve(), true, () => clock, 10, (...args) => reports.push(args))
+    assert.equal(steps.next().value, endFrame)
+    await Promise.resolve()
+    let result
+    do result = steps.next()
+    while (!result.done && result.value !== endFrame)
+    assert.equal(result.value, endFrame)
+    assert.deepEqual(primed, ['ready'])
+    assert.deepEqual(reports.at(-1), ['Preparing shaders', 1, 2])
+    if (timeout) clock = 10
+    else waiting = false
+    assert.equal(finishBuild(steps), !timeout)
+    assert.deepEqual(primed, timeout ? ['ready'] : ['ready', 'late'])
+    assert.deepEqual(reports.at(-1), ['Preparing shaders', timeout ? 1 : 2, 2])
+  }
+})
+
+test('grid prepares shared detached traffic textures and shaders without keeping the model in the scene', async () => {
+  const scene = new T.Scene(), a = new T.Group(), b = new T.Group()
+  scene.add(a, b)
+  const image = new T.CanvasTexture({ width: 32, height: 32 })
+  const close = new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial({ map: image }))
+  a.userData.spares = [close, null]
+  b.userData.spares = [close]
+  const uploads = [], stages = []
+  const renderer = {
+    initTexture: map => uploads.push(map),
+    extensions: { has: () => true },
+    capabilities: { maxSamples: 4 }, info: {}, shadowMap: { enabled: false },
+    getRenderTarget: () => null, setRenderTarget() {},
+    compile(root) {
+      assert.deepEqual(root.children, [a, b, close])
+    }
+  }
+  finishBuild(gridWarmer(renderer)(scene))
+  assert.deepEqual(uploads, [image])
+  const film = createFilm(renderer, true)
+  const options = { worker: true, report: label => stages.push(label) }
+  await film.compile(scene, {}, {}, false, options)
+  assert.deepEqual(stages, ['Compiling shaders'])
+  assert.deepEqual(scene.children, [a, b])
+  assert.equal(close.parent, null)
+  renderer.compile = () => { throw new Error('link failed') }
+  await assert.rejects(film.compile(scene, {}, {}, false, options), /link failed/)
+  assert.equal(close.parent, null)
 })
 
 test('a held grid requires a successful prime of every live program', async () => {
