@@ -1,58 +1,84 @@
-import { black, carbon, deep, range, silver, steel, tau } from './car-curves.js'
+import { black, carbon, deep, loft, range, silver, steel, tau } from './car-curves.js'
 
-// Adjustable bridge. The two body-colour uprights grow out of the raised
-// edges of the boot and feed the transverse carbon flap at the trailing edge.
+// Cambered main plane with integrated Gurney, a rolled nose and rounded
+// tips. The rising pylons lean out along the high point of each haunch.
 export function aero(m, id, fine) {
   for (const s of [-1, 1]) {
     const p = (x, y, z) => [s * x, y, z]
     if (id === 'sport') {
-      const ribs = range(fine ? 16 : 6, 0, 0.953).map(x => {
-        const q = (h, z) => p(x, 1.175 + h + 0.012 * x * x, z - 0.073 * x ** 3)
+      const span = range(fine ? 29 : 9, 0, 0.913).map(x => [x, 1])
+      span.push([0.93, 0.925], [0.942, 0.73], [0.948, 0.455], [0.952, 0])
+      const ribs = span.map(([x, r]) => {
+        const q = (z, h) => p(x, 1.166 + 0.019 * x ** 3 + h * r, 2.093 + 0.107 * x ** 4 + r * z)
         return [
-          q(-0.026, 1.989),
-          q(-0.018, 1.974),
-          q(-0.009, 1.978),
-          q(0.011, 2.03),
-          q(0.022, 2.169),
-          q(-0.018, 2.187),
-          q(-0.024, 2.074),
-          q(-0.026, 1.989)
+          q(-0.142, -0.003),
+          q(-0.14, 0.004),
+          q(-0.131, 0.012),
+          q(-0.113, 0.018),
+          q(-0.076, 0.021),
+          q(-0.024, 0.024),
+          q(0.052, 0.032),
+          q(0.108, 0.043),
+          q(0.129, 0.051),
+          q(0.135, 0.064),
+          q(0.142, 0.063),
+          q(0.142, 0.043),
+          q(0.131, 0.032),
+          q(0.066, 0.011),
+          q(0.012, -0.004),
+          q(-0.058, -0.019),
+          q(-0.104, -0.023),
+          q(-0.126, -0.02),
+          q(-0.136, -0.014),
+          q(-0.142, -0.003)
         ]
       })
       m.patch(
         'paint',
-        ribs.map(r => r.slice(0, 5))
+        ribs.map(r => r.slice(0, 9)),
+        carbon,
+        true
       )
       m.patch(
         'weave',
-        ribs.map(r => r.slice(4))
+        ribs.map(r => r.slice(8)),
+        carbon,
+        true
       )
-      const cap = ribs.at(-1)
-      m.patch('trim', [cap, cap.map(() => cap[2])], deep)
-      const supports = range(fine ? 10 : 4).map(t => {
-        const x = 0.772 + 0.122 * t
-        const y = 0.96 + 0.221 * t
-        const z = 1.834 + 0.091 * t
-        return [
-          p(x - 0.044, y, z),
-          p(x - 0.027, y, z - 0.021),
-          p(x + 0.019, y, z - 0.012),
-          p(x + 0.029, y, z + 0.149),
-          p(x + 0.019, y, z + 0.204),
-          p(x - 0.019, y, z + 0.204),
-          p(x - 0.044, y, z + 0.023),
-          p(x - 0.044, y, z)
-        ]
-      })
-      m.patch('paint', supports)
-      m.patch(
-        'weave',
-        ribs.map((r, i) => {
-          const shift = 0.073 * ((0.953 * i) / (ribs.length - 1)) ** 3
-          const point = (z, y) => [r[4][0], r[4][1] + y, z - shift]
-          return [r[4], point(2.227, 0.012), point(2.229, 0.003), r[5]]
+      const centres = loft(
+        [
+          [0.745, 0.942, 1.835, 2.118, 0.089],
+          [0.749, 0.986, 1.846, 2.117, 0.085],
+          [0.762, 1.008, 1.867, 2.106, 0.062],
+          [0.779, 1.031, 1.904, 2.105, 0.047],
+          [0.803, 1.084, 1.979, 2.136, 0.036],
+          [0.813, 1.125, 2.012, 2.163, 0.032],
+          [0.816, 1.148, 2.018, 2.181, 0.036],
+          [0.818, 1.163, 2.015, 2.188, 0.045],
+          [0.819, 1.176, 2.015, 2.189, 0.047]
+        ],
+        fine ? 3 : 1
+      )
+      const supports = centres.map(([x, y, z, end, w]) =>
+        range(fine ? 19 : 8, 0, tau).map(q => {
+          const d = (1 - Math.cos(q)) * 0.5
+          return p(x + w * Math.sin(q) * (1.164 - 0.504 * d) + 0.018 * d, y, z + (end - z) * d)
         })
       )
+      m.patch('paint', supports, carbon, true)
+      if (fine) {
+        const collar = centres.slice(1, 7).map(([x, y, z, end, w]) =>
+          range(22, 0, tau).map(q => {
+            const d = (1 - Math.cos(q)) * 0.5
+            return p(
+              x + (w + 0.004) * Math.sin(q) * (1.164 - 0.504 * d) + 0.018 * d,
+              y,
+              z - 0.004 + (end - z + 0.008) * d
+            )
+          })
+        )
+        m.patch('weave', collar)
+      }
     } else if (id === 'fin') {
       const rows = range(fine ? 16 : 5).map(t => {
         const x = 0.787 + 0.168 * t,
@@ -139,6 +165,10 @@ export function raceWheel(m, polar, traffic) {
       steel,
       0.61
     )
+    if (m.fastener) {
+      m.fastener(a, 0.147, 0.012, 0.008, i === 0 ? 0xd31a0e : deep)
+      continue
+    }
     const pointOnHub = (r, q, d) => [
       d,
       0.147 * Math.sin(a) + r * Math.sin(q),

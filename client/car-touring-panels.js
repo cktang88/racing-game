@@ -1,12 +1,12 @@
 // A pair of extractor trays eases pressure
 // behind the charge cooler, with raised carbon vanes folded over each lip.
-import { black, deep, doorPoint, mix, range, section, silver, steel, tau } from './car-curves.js'
-import { hoodPoint } from './car-volt-rails.js'
+import { black, deep, mix, range, silver, steel, tau } from './car-curves.js'
+import { flank, panelPoint } from './car-touring-shell.js'
 import { bar } from './car-interior.js'
 
-export function bonnet(m, s, fine) {
+export function bonnet(m, s, fine, skin) {
   const at = (x, z, h) => {
-    const point = hoodPoint(m, s, x, z, fine)
+    const point = panelPoint(skin, x, z)
     point[1] += h
     return point
   }
@@ -74,111 +74,13 @@ export function bonnet(m, s, fine) {
   }
 }
 
-// Continue both impact beams to the trailing edges of their wheel arches.
-// These folds run over the existing skin so that the painted quarters,
-// pressure vanes and dark lower splitter close together from the side.
-export function returns(m, s, fine) {
-  const edges = []
-  for (const rear of [false, true]) {
-    const z0 = rear ? 1.882 : -1.879,
-      end = rear ? 2.254 : -2.315
-    const stations = range(fine ? 14 : 6)
-    const cheek = (t, y, d) => {
-      const z = mix(z0, end, t)
-      const row = section(z, s, m.body, m.trike)
-      const p = doorPoint(row, (row.h - y) / (row.h - row.bottom), d)
-      return p
-    }
-    const edge = rear ? 0.566 : 0.47
-    const face = stations.map(t => {
-      const point = (y, h) => cheek(t, y, h + 0.052 * t)
-      return [
-        point(edge + 0.067, -0.017),
-        point(edge + 0.038, 0.011),
-        point(edge + 0.016, 0.014),
-        point(edge + 0.01, 0.005),
-        point(edge - 0.007, 0.007),
-        point(edge - 0.014, 0.02),
-        point(edge - 0.027, 0.019),
-        point(0.25, 0.035),
-        point(0.188, 0.066),
-        point(0.151, 0.072),
-        point(0.133, 0.061),
-        point(0.141, -0.059)
-      ]
-    })
-    m.patch(
-      'paint',
-      face.map(r => r.slice(0, 4))
-    )
-    m.patch(
-      'trim',
-      face.map(r => r.slice(3, 6)),
-      deep
-    )
-    m.patch(
-      'paint',
-      face.map(r => r.slice(5))
-    )
-    const cap = face[0]
-    m.patch('trim', [cap, cap.map(() => cap[7])], deep)
-    const sill = stations.map(t => {
-      const [x, , z] = cheek(t, 0.154, 0.076 + 0.046 * t)
-      return [
-        [x, 0.152, z],
-        [x + s * 0.027, 0.136, z],
-        [x + s * 0.022, 0.108, z],
-        [x - s * 0.141, 0.107, z]
-      ]
-    })
-    m.patch('weave', sill)
-    edges.push(face.at(-1))
-    const bottom = sill[0]
-    m.patch('weave', [bottom, bottom.map(() => cap[9])])
-    // The outer fence of a pair of short dive planes. One plane remains
-    // prominent in the traffic model.
-    if (!rear)
-      for (const h of fine ? [0.21, 0.329] : [0.245]) {
-        const blade = stations.map(t => {
-          const y = h + (1 - t) ** 2 * 0.094
-          const w = 0.117 * Math.sin(Math.PI * t) ** 0.5 + 0.051
-          return [
-            cheek(t, y - 0.018, 0.017),
-            cheek(t, y, w),
-            cheek(t, y + 0.017, w + 0.004),
-            cheek(t, y + 0.019, w - 0.004)
-          ]
-        })
-        m.patch('weave', blade)
-      }
-    if (rear && fine) {
-      m.patch(
-        'trim',
-        range(9, 0.236, 0.811).map(t => [cheek(t, 0.516, 0.061), cheek(t, 0.298, 0.064)]),
-        black
-      )
-      for (const y of range(3, 0.316, 0.471))
-        m.patch(
-          'weave',
-          range(6, 0.244, 0.805).map(t => [
-            cheek(t, y, 0.066),
-            cheek(t, y + 0.022, 0.084),
-            cheek(t, y + 0.039, 0.077)
-          ])
-        )
-    }
-  }
-  return edges
-}
-
-export function raceHardware(m, s, fine) {
+export function raceHardware(m, s, fine, skin) {
   // A flush dry-break filler on the rear quarter leaves the door graphic clear.
   if (s > 0) {
     const disk = (angle, r, d) => {
-      const z = 1.957 + r * Math.cos(angle)
-      const row = section(z, s, m.body, m.trike)
+      const z = 1.973 + r * Math.cos(angle)
       const y = 0.741 + r * Math.sin(angle)
-      return doorPoint(row, (row.h - y) / (row.h - row.bottom), d)
+      return flank(skin, z, y, d)
     }
     const ring = (a, b, c) =>
       m.patch(
@@ -200,17 +102,5 @@ export function raceHardware(m, s, fine) {
           black
         )
       }
-  }
-  if (!fine) return
-  const flare = range(18, -0.808, 0.829).map(z => {
-    const row = section(z, s, m.body, m.trike)
-    return [doorPoint(row, 0.018, 0.004), doorPoint(row, 0.029, 0.005)]
-  })
-  m.patch('trim', flare, deep)
-  // Anchor the aerial over the rear hoop, clear of the driver and camera.
-  if (s < 0) {
-    const base = [-0.42, 1.452, 0.51]
-    bar(m, base, [-0.42, 1.497, 0.541], 0.026, black)
-    bar(m, [-0.42, 1.486, 0.532], [-0.42, 1.691, 0.697], 0.004, deep, 5)
   }
 }

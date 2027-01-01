@@ -1,4 +1,6 @@
-import { black, carbon, deckRail, deep, doorPoint, mix, range, silver, steel, tau } from './car-curves.js'
+import { MathUtils } from 'three'
+import { flank } from './car-touring-shell.js'
+import { black, carbon, deep, mix, range, silver, steel, tau } from './car-curves.js'
 import { bar } from './car-interior.js'
 
 export const outlet = {
@@ -7,37 +9,175 @@ export const outlet = {
   z: 2.332,
   width: 1.16,
   height: 0.985,
-  plate: [0.468, 2.309],
+  plate: [0.468, 2.336],
   glow: [0.734, 2.314]
 }
 
-// The fronts of the lamps and the intake lips turn around the same plan
-// radius as their housings. The exhaust shrouds use final-space stations.
-function end(m, s, fine, row, rear) {
-  const deck = deckRail(row, fine)
+// One swept return runs from the bonnet into the bumper and tucks in
+// under the diffuser. Share exact end points with the flanks on each row.
+function end(m, s, fine, row, skin, rear) {
+  const root = Math.abs(row.z)
   const p = (x, y, z) => [s * x, y, rear ? z : -z]
-  const arc = range(fine ? 24 : 10)
-  const h = rear ? 0.872 : 0.739
-  const root = rear ? 2.254 : 2.315
-  const lip = deck.map(([x]) => p(Math.abs(x), h, root + 0.008))
-  m.patch('paint', [deck, deck.map(([x, y]) => p(Math.abs(x), y - 0.016, root + 0.012)), lip])
-  const back = arc.map(t => [
-    p(t * row.w, h, root + 0.008),
-    p(t * row.w, h - 0.016, root - 0.061),
-    p(t * (row.w - 0.066), 0.142, root - 0.083)
-  ])
-  m.patch('trim', back, black)
-  const side = range(fine ? 7 : 4).map(t => {
-    const a = doorPoint(row, t)
-    const y = mix(h, 0.135, t)
+  const map = rear
+    ? [
+        [0.883, 0.849, 2.278],
+        [0.862, 0.819, 2.258],
+        [0.829, 0.821, 2.236],
+        [0.615, 0.838, 2.24],
+        [0.597, 0.851, 2.275],
+        [0.586, 0.867, 2.299],
+        [0.562, 0.87, 2.305],
+        [0.551, 0.87, 2.302],
+        [0.535, 0.871, 2.304],
+        [0.519, 0.871, 2.313],
+        [0.453, 0.862, 2.318],
+        [0.393, 0.854, 2.308],
+        [0.358, 0.838, 2.29],
+        [0.342, 0.828, 2.261],
+        [0.288, 0.816, 2.222],
+        [0.189, 0.804, 2.217],
+        [0.152, 0.788, 2.205]
+      ]
+    : [
+        [0.714, 0.84, 2.322],
+        [0.701, 0.839, 2.299],
+        [0.67, 0.841, 2.271],
+        [0.521, 0.854, 2.267],
+        [0.504, 0.873, 2.333],
+        [0.491, 0.888, 2.357],
+        [0.463, 0.889, 2.365],
+        [0.453, 0.889, 2.361],
+        [0.435, 0.887, 2.359],
+        [0.421, 0.888, 2.365],
+        [0.406, 0.888, 2.357],
+        [0.394, 0.87, 2.306],
+        [0.372, 0.848, 2.262],
+        [0.231, 0.847, 2.272],
+        [0.187, 0.873, 2.363],
+        [0.17, 0.888, 2.381],
+        [0.141, 0.884, 2.386]
+      ]
+  const rows = range(fine ? 27 : 10).map(t =>
+    map.map(([y, w, z], i) => {
+      const crown = (rear ? 0.008 : 0.012) * Math.sin(t * Math.PI * 0.871)
+      const hollow = rear && i > 7 ? 0.021 * MathUtils.smoothstep(t, 0.282, 0.43) : 0
+      return p(t * w, y + crown, z + hollow)
+    })
+  )
+  const outer = rows.at(-1)
+  const edge = outer.map(([, y], i) => {
+    if (i === 0) return row.deck.at(-1)
+    if (i === 16) return row.side.at(-1)
+    return flank([row], row.z, mix(0.159, row.h, (y - outer.at(-1)[1]) / (outer[0][1] - outer.at(-1)[1])))
+  })
+  const corner = range(fine ? 7 : 3)
+    .slice(1)
+    .map(t =>
+      outer.map((point, i) => {
+        const target = edge[i]
+        const control = [
+          s * (Math.max(Math.abs(target[0]), Math.abs(point[0])) + 0.025),
+          mix(point[1], target[1], 0.17),
+          mix(point[2], row.z, 0.26)
+        ]
+        if ((i > 1 && i < 4) || (!rear && i > 10 && i < 14)) control[2] = point[2]
+        return point.map((v, j) => mix(mix(v, control[j], t), mix(control[j], target[j], t), t))
+      })
+    )
+  const span = rows.concat(corner)
+  function panel(a, b, kind = 'paint', tint = deep) {
+    m.patch(
+      kind,
+      span.map(r => r.slice(a, b + 1)),
+      tint,
+      true
+    )
+  }
+  const top = row.deck.map(([x, y]) => {
+    const t = Math.abs(x) / row.w
+    const dz = (rear ? 0.021 : 0.009) * (1 - t ** 5)
+    return p(Math.abs(x), y - 0.004 * (1 - t ** 3), root + dz)
+  })
+  m.patch('paint', [row.deck, top])
+  m.bridge(
+    top,
+    span.map(r => r[0])
+  )
+  panel(0, 2)
+  panel(2, 3, 'glass')
+  panel(3, 6)
+  panel(6, 9, 'trim')
+  panel(9, rear ? 13 : 12)
+  panel(rear ? 13 : 12, rear ? 16 : 13, 'trim', black)
+  if (!rear) panel(13, 16)
+  // The lower moulding follows the valance all the way back to the
+  // wheel liner. Turn the edge under the carbon plate to hide the join.
+  const turn = skin.filter(r => (rear ? r.z > 1.846 : r.z < -1.841))
+  if (rear) turn.reverse()
+  const lower = span.map(r => r.at(-1)).concat(turn.slice(1).map(r => r.side.at(-1)))
+  m.patch(
+    'weave',
+    lower.map(([x, y, z]) => [
+      [x, y, z],
+      [x * 1.004, 0.143, z],
+      [x * 1.007, 0.121, z],
+      [x * 0.872, 0.116, z]
+    ])
+  )
+  // One wrapped splitter on each end. The crown follows the corners
+  // into a short winglet and the return closes against the wheel arch.
+  const sections = range(fine ? 21 : 8).map(t => {
+    const x = t * (rear ? 0.771 : 0.859)
+    const z = rear ? 2.349 - 0.017 * t ** 4 : 2.476 - 0.013 * t ** 5
+    return [x, z, 0, 1]
+  })
+  const outerArc = rear
+    ? [
+        [0.816, 2.328, 0.2, 0.998],
+        [0.853, 2.294, 0.408, 0.885],
+        [0.886, 2.266, 0.652, 0.734],
+        [0.91, 2.238, 0.79, 0.521],
+        [0.937, 2.183, 0.914, 0.312],
+        [0.978, 2.067, 0.978, 0.223],
+        [1.016, 1.962, 0.99, 0.11],
+        [1.036, 1.892, 1, 0],
+        [1.039, 1.853, 1, 0]
+      ]
+    : [
+        [0.909, 2.45, 0.222, 0.969],
+        [0.946, 2.411, 0.422, 0.877],
+        [0.971, 2.357, 0.694, 0.722],
+        [0.989, 2.274, 0.848, 0.533],
+        [0.998, 2.139, 0.934, 0.311],
+        [1.013, 1.987, 0.983, 0.119],
+        [1.024, 1.888, 1, 0],
+        [1.021, 1.845, 1, 0]
+      ]
+  const lip = sections.concat(outerArc).map(([x, z, dx, dz]) => {
+    const a = (w, y) => p(x - w * dx, y, z - w * dz)
+    const h = rear ? 0.136 : 0.124
     return [
-      a,
-      p(row.w - 0.024 * t, y, root + 0.014),
-      p(row.w - 0.051 - 0.024 * t, y, root + 0.004),
-      p(row.w - 0.064, y, root - 0.077)
+      a(0.238, h),
+      a(0.052, h + 0.005),
+      a(0.014, h + 0.004),
+      a(0.003, h),
+      a(0, h - 0.007),
+      a(0, h - 0.024),
+      a(0.007, h - 0.029),
+      a(0.238, h - 0.029),
+      a(0.238, h)
     ]
   })
-  m.patch('paint', side)
+  m.patch('weave', fine ? lip : lip.map(r => [r[0], r[3], r[5], r[7], r[8]]))
+  const cap = lip.at(-1)
+  m.patch('weave', [cap, cap.map(() => cap[0])])
+  if (fine)
+    m.patch(
+      'trim',
+      lip.map(r => [r[3], r[4]].map(([x, y, z]) => [x * 1.0004, y + 0.0007, z])),
+      steel
+    )
+
   return p
 }
 
@@ -98,8 +238,8 @@ function crest(m, p, y, z) {
 }
 
 function headlamp(m, p, fine, x, rad) {
-  const ring = (q, r, z) => p(x + Math.sin(q) * rad * r, 0.631 + Math.cos(q) * rad * r, z)
-  const arcs = range(fine ? 21 : 9, 0, tau)
+  const ring = (q, r, z) => p(x + Math.sin(q) * rad * r, 0.612 + Math.cos(q) * rad * r, z)
+  const arcs = range(fine ? 36 : 10, 0, tau)
   const band = (finish, color, rows) =>
     m.patch(
       finish,
@@ -107,23 +247,23 @@ function headlamp(m, p, fine, x, rad) {
       color
     )
   band('trim', black, [
-    [1.08, 2.274],
+    [1.08, 2.264],
     [1, 2.326],
     [0.938, 2.329]
   ])
   band('trim', silver, [
     [0.938, 2.329],
     [0.854, 2.33],
-    [0.686, 2.309]
+    [0.686, 2.336]
   ])
   band('glass', null, [
-    [0.686, 2.309],
+    [0.686, 2.336],
     [0.537, 2.321],
     [0, 2.329]
   ])
   band('light', null, [
-    [0.69, 2.318],
-    [0.584, 2.323]
+    [0.784, 2.338],
+    [0.647, 2.339]
   ])
   band('light', null, [
     [0.432, 2.329],
@@ -139,23 +279,77 @@ function headlamp(m, p, fine, x, rad) {
   }
 }
 
-export function fascia(m, s, fine, row, edge) {
-  const p = end(m, s, fine, row, false)
-  const stations = range(fine ? 22 : 10)
-  // Black, full-width grille and rectangular sealed beam housings.
+// Ribbed amber side light in a rolled rubber gasket. Round the corner
+// of its housing into the wing along with the wrap of the lamp panel.
+function indicator(m, p, fine, rear) {
+  const point = (a, r, h) => {
+    const u = Math.sin(a),
+      v = Math.cos(a)
+    const x = r * u * Math.pow(1 + v * v, 0.86),
+      y = r * v * Math.pow(1 + u * u, 0.86)
+    const z = (rear ? 2.266 : 2.317) + h
+    return p(
+      (rear ? 0.856 : 0.862) + 0.031 * x,
+      (rear ? 0.727 : 0.609) + 0.072 * y,
+      z - 0.016 * x * x - 0.007 * x
+    )
+  }
+  const lens = range(fine ? 30 : 10, 0, tau).map(a => [
+    point(a, 1.26, -0.059),
+    point(a, 1.18, 0.009),
+    point(a, 1.09, 0.014),
+    point(a, 1, 0.014),
+    point(a, 0.923, 0.02),
+    point(a, 0.674, 0.024),
+    point(a, 0, 0.027)
+  ])
   m.patch(
-    'glass',
-    stations.map(u => [p(0.885 * u, 0.733, 2.294), p(0.885 * u, 0.528, 2.285)])
+    'trim',
+    lens.map(r => r.slice(0, 4)),
+    black
   )
   m.patch(
     'trim',
-    stations.map(u => [p(0.896 * u, 0.741, 2.321), p(0.884 * u, 0.718, 2.322), p(0.884 * u, 0.716, 2.27)]),
+    lens.map(r => r.slice(3)),
+    0xf5740c
+  )
+  if (fine)
+    for (const v of range(6, -0.764, 0.764)) {
+      const ribs = range(7, -0.742, 0.742).map(x =>
+        [0, 0.0032].map(d =>
+          p(
+            (rear ? 0.856 : 0.862) + x * 0.031,
+            (rear ? 0.727 : 0.609) + 0.072 * v + d,
+            (rear ? 2.266 : 2.317) + 0.029 - 0.017 * x * x - 0.007 * x - 0.004 * v * v
+          )
+        )
+      )
+      m.patch('trim', ribs, 0xa74909)
+    }
+}
+
+export function fascia(m, s, fine, row, edge) {
+  const p = end(m, s, fine, row, edge, false)
+  const stations = range(fine ? 18 : 7)
+  // Black, full-width grille and rectangular sealed beam housings.
+  m.patch(
+    'glass',
+    stations.map(u => [p(0.845 * u, 0.705, 2.294), p(0.851 * u, 0.516, 2.285)])
+  )
+  m.patch(
+    'trim',
+    stations.map(u => [
+      p(0.829 * u, 0.715, 2.309),
+      p(0.832 * u, 0.707, 2.328),
+      p(0.835 * u, 0.702, 2.329),
+      p(0.836 * u, 0.699, 2.27)
+    ]),
     deep
   )
-  for (const x of [0.453, 0.814]) {
+  for (const x of [0.437, 0.817]) {
     m.patch(
       'trim',
-      [0.516, 0.731].map(y => [
+      [0.516, 0.706].map(y => [
         p(x - 0.018, y, 2.281),
         p(x - 0.01, y, 2.327),
         p(x + 0.006, y, 2.328),
@@ -164,12 +358,12 @@ export function fascia(m, s, fine, row, edge) {
       deep
     )
   }
-  for (const y of range(fine ? 5 : 2, 0.545, 0.705)) {
-    const face = range(fine ? 7 : 3, 0, 0.454)
+  for (const y of range(fine ? 6 : 3, 0.523, 0.674)) {
+    const face = range(fine ? 7 : 3, 0, 0.438)
     m.patch(
       'trim',
-      face.map(x => [p(x, y, 2.284), p(x, y + 0.005, 2.327), p(x, y + 0.012, 2.327), p(x, y + 0.022, 2.285)]),
-      carbon
+      face.map(x => [p(x, y, 2.284), p(x, y + 0.005, 2.327), p(x, y + 0.012, 2.327), p(x, y + 0.018, 2.285)]),
+      deep
     )
     if (fine)
       m.patch(
@@ -178,62 +372,10 @@ export function fascia(m, s, fine, row, edge) {
         steel
       )
   }
-  crest(m, p, 0.635, 2.329)
-  headlamp(m, p, fine, 0.551, 0.073)
-  headlamp(m, p, fine, 0.721, 0.084)
-  m.patch(
-    'trim',
-    range(fine ? 8 : 3, 0.539, 0.71).map(y => [
-      p(0.823, y, 2.294),
-      p(0.828, y, 2.326),
-      p(0.872, y, 2.331),
-      p(0.901, y, 2.312)
-    ]),
-    0xfd8014
-  )
-  if (fine)
-    for (const y of range(8, 0.547, 0.702))
-      m.patch(
-        'trim',
-        [y, y + 0.003].map(v => [p(0.833, v, 2.328), p(0.875, v, 2.332)]),
-        0x9e3910
-      )
-  // The continuous impact beam is wrapped in a separate bumper skin.
-  const upper = stations.map(u => {
-    const x = u * 0.918
-    return [
-      p(x, 0.532, 2.274),
-      p(x, 0.532, 2.326),
-      p(x, 0.518, 2.352),
-      p(x, 0.474, 2.36),
-      p(x, 0.465, 2.355),
-      p(x, 0.434, 2.354),
-      p(x, 0.423, 2.36),
-      p(x, 0.41, 2.344),
-      p(x, 0.395, 2.265)
-    ]
-  })
-  m.patch(
-    'paint',
-    upper.map(r => r.slice(0, 5))
-  )
-  m.patch(
-    'trim',
-    upper.map(r => r.slice(4, 6)),
-    deep
-  )
-  m.patch(
-    'paint',
-    upper.map(r => r.slice(5))
-  )
-  // The pressed end return seats directly against the impact beam.
-  m.bridge(edge.slice(0, 4), upper.at(-1).slice(1, 5), v => -v[1])
-  m.patch('trim', [edge.slice(3, 6), upper.at(-1).slice(4, 7)], deep)
-  m.bridge(
-    edge.slice(5, 11),
-    [...upper.at(-1).slice(6, 8), p(0.926, 0.344, 2.371), p(0.926, 0.144, 2.371)],
-    v => -v[1]
-  )
+  crest(m, p, 0.612, 2.329)
+  headlamp(m, p, fine, 0.536, 0.074)
+  headlamp(m, p, fine, 0.712, 0.088)
+  indicator(m, p, fine, false)
   // Central charge cooler and two outboard brake ducts. Splay the
   // divider towards the floor to leave a visible return on both sides.
   const divider = range(fine ? 8 : 3).map(t => {
@@ -249,19 +391,16 @@ export function fascia(m, s, fine, row, edge) {
     ]
   })
   m.patch('paint', divider)
-  const lower = stations.map(u => {
-    const x = 0.931 * u
-    return [p(x, 0.188, 2.284), p(x, 0.174, 2.377), p(x, 0.153, 2.389), p(x, 0.122, 2.396), p(x, 0.12, 2.255)]
-  })
-  m.patch('paint', lower)
+
   m.patch(
     'paint',
-    range(4, 0.144, 0.441).map(y => [
-      p(0.844, y, 2.256),
-      p(0.872, y, 2.353),
-      p(0.926, y, 2.371),
-      p(0.936, y, 2.302),
-      p(0.918, y, 2.258)
+    range(fine ? 9 : 4, 0.156, 0.415).map(y => [
+      p(0.829, y, 2.265),
+      p(0.852, y, 2.326),
+      p(0.87, y, 2.354),
+      p(0.888, y, 2.342),
+      p(0.898, y, 2.293),
+      p(0.886, y, 2.264)
     ])
   )
   m.patch(
@@ -290,7 +429,7 @@ export function fascia(m, s, fine, row, edge) {
       ]),
       carbon
     )
-  const intake = range(fine ? 18 : 8, 0, tau)
+  const intake = range(fine ? 32 : 8, 0, tau)
   const duct = (q, r, z) => p(0.746 + r * Math.sin(q), 0.292 + r * Math.cos(q), z)
   m.patch(
     'trim',
@@ -307,20 +446,6 @@ export function fascia(m, s, fine, row, edge) {
     intake.map(q => [duct(q, 0.07, 2.28), duct(q, 0, 2.278)]),
     black
   )
-  m.patch(
-    'weave',
-    stations.map(t => {
-      const x = 1.021 * t,
-        z = 2.484 - 0.11 * t ** 6
-      return [
-        p(x, 0.142, 2.027),
-        p(x, 0.119, z - 0.004),
-        p(x, 0.111, z),
-        p(x, 0.087, z - 0.005),
-        p(x, 0.093, 2.016)
-      ]
-    })
-  )
   if (fine) {
     bar(m, p(0.436, 0.409, 2.337), p(0.503, 0.112, 2.454), 0.008, silver)
     bar(m, p(0.491, 0.169, 2.432), p(0.498, 0.132, 2.448), 0.013, steel)
@@ -329,7 +454,7 @@ export function fascia(m, s, fine, row, edge) {
 }
 
 function signal(m, p, fine, x, radius) {
-  const arc = range(fine ? 32 : 12, 0, tau)
+  const arc = range(fine ? 40 : 12, 0, tau)
   const ring = (q, r, z) => p(x + Math.sin(q) * radius * r, 0.734 + Math.cos(q) * radius * r, z)
   const band = (finish, tint, rows) =>
     m.patch(
@@ -379,103 +504,45 @@ function signal(m, p, fine, x, radius) {
 }
 
 export function tail(m, s, fine, row, edge) {
-  const p = end(m, s, fine, row, true)
-  const stations = range(fine ? 24 : 9, 0, 0.911)
-  const boot = stations.map(x => [
-    p(x, 0.878, 2.262),
-    p(x, 0.857, 2.282),
-    p(x, 0.838, 2.284),
-    p(x, 0.831, 2.251)
-  ])
-  m.patch('paint', boot)
+  const p = end(m, s, fine, row, edge, true)
+  const stations = range(fine ? 19 : 7, 0, 0.829)
   m.patch(
     'glass',
-    stations.map(x => [p(x, 0.843, 2.259), p(x, 0.592, 2.265)])
+    stations.map(x => [p(x, 0.848, 2.259), p(x, 0.622, 2.265)])
   )
   crest(m, p, 0.699, 2.267)
-  signal(m, p, fine, 0.714, 0.114)
-  signal(m, p, fine, 0.474, 0.1)
+  signal(m, p, fine, 0.711, 0.11)
+  signal(m, p, fine, 0.474, 0.097)
   m.patch(
     'lamp',
     range(fine ? 9 : 3, 0, 0.226).map(x => [p(x, 0.803, 2.27), p(x, 0.78, 2.272)])
   )
+  indicator(m, p, fine, true)
   m.patch(
     'trim',
-    range(fine ? 6 : 2, 0.848, 0.894).map(x => [p(x, 0.794, 2.278), p(x, 0.654, 2.277)]),
-    0xe4741f
-  )
-  const lower = stations.map(x => {
-    const cut = Math.min(1, Math.max(0, (x - 0.247) / 0.062))
-    const z = 2.3 + cut * 0.027
-    return [
-      p(x, 0.613, 2.191),
-      p(x, 0.615, 2.279),
-      p(x, 0.602, 2.3),
-      p(x, 0.577, 2.308),
-      p(x, 0.564, z),
-      p(x, 0.384, z - 0.007),
-      p(x, 0.358, z - 0.016),
-      p(x, 0.342, 2.206)
-    ]
-  })
-  m.bridge(edge.slice(0, 4), lower.at(-1).slice(0, 4), v => -v[1])
-  m.patch('trim', [edge.slice(3, 5), lower.at(-1).slice(3, 5)], deep)
-  m.bridge(
-    edge.slice(4, 11),
-    [...lower.at(-1).slice(4, 7), p(0.907, 0.36, 2.267), p(0.907, 0.179, 2.296)],
-    v => -v[1]
-  )
-  m.patch(
-    'paint',
-    lower.map(r => r.slice(0, 4))
-  )
-  m.patch(
-    'trim',
-    lower.map(r => r.slice(3, 5)),
-    black
-  )
-  m.patch(
-    'paint',
-    lower.map(r => r.slice(4))
-  )
-  m.patch(
-    'trim',
-    [0, 0.228].map(x => [p(x, 0.543, 2.303), p(x, 0.391, 2.305)]),
-    deep
-  )
-  m.patch(
-    'trim',
-    stations.map(x => [p(x, 0.354, 2.237), p(x, 0.147, 2.236)]),
+    [0, 0.228].map(x => [p(x, 0.546, 2.332), p(x, 0.386, 2.332)]),
     deep
   )
   m.patch(
     'weave',
-    [0.769, 0.829, 0.907].map(x => [p(x, 0.36, 2.267), p(x, 0.179, 2.296), p(x, 0.167, 2.245)])
+    stations.map(x => [p(x, 0.355, 2.234), p(x, 0.146, 2.222)])
   )
-  if (s < 0) eye(m, p, fine, 0.381, 0.312, 2.354)
+  if (s < 0) eye(m, p, fine, 0.381, 0.303, 2.354)
 }
 
 export function apron(m, fine) {
   for (const s of [-1, 1]) {
     const p = (x, y, z) => [s * x, y, z]
-    const stations = range(fine ? 17 : 6, 0, 0.901)
-    m.patch(
-      'weave',
-      stations.map(x => {
-        const sweep = 0.109 * x ** 3
-        return [
-          p(x, 0.148, 1.891),
-          p(x, 0.177, 2.289 - sweep),
-          p(x, 0.166, 2.344 - sweep),
-          p(x, 0.139, 2.344 - sweep),
-          p(x, 0.114, 1.978)
-        ]
-      })
-    )
-    for (const x of [0.073, 0.249, 0.422, 0.77])
+    for (const x of [0.073, 0.249, 0.422, 0.753])
       m.solid(
         'weave',
-        [p(x, 0.149, 1.956), p(x, 0.196, 2.302), p(x, 0.137, 2.358), p(x, 0.089, 2.082)],
+        [
+          p(x, 0.135, 1.956),
+          p(x, 0.146, 2.225 - 0.17 * x ** 4),
+          p(x, 0.115, 2.344 - 0.222 * x ** 4),
+          p(x, 0.081, 2.304 - 0.222 * x ** 4),
+          p(x, 0.095, 2.017)
+        ],
         [s * 0.013, 0, 0]
       )
     const angle = range(fine ? 26 : 9, 0, tau)
