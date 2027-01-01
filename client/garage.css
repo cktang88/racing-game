@@ -561,12 +561,15 @@ body[data-inspection='full'] .bay-view {
 }
 .bay-shelf {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1.36fr 0.94fr;
   gap: 0.3em;
   margin-bottom: 0.35em;
 }
-.bay-shelf button {
+.garage .bay-shelf button {
   min-height: max(31px, 2.38em);
+  font-size: clamp(11px, 4.2cqw, 1.08em);
+  padding-inline: 0.18em;
+  white-space: nowrap;
   color: #d9e5f1;
   background: #172739;
   gap: 0.52em;
@@ -662,11 +665,12 @@ body[data-inspection='full'] .bay-view {
   gap: 0.06em;
 }
 .garage .grid-model .bay-part {
-  height: clamp(44px, 13.3cqh, 5.5em);
+  height: clamp(44px, 19cqh, 7.5em);
 }
 .garage .grid-build .bay-part {
   height: clamp(44px, calc(20cqh - 1.34em), 7em);
 }
+.grid-model .bay-part span,
 .grid-build .bay-part span {
   font-size: clamp(10px, 3.58cqw, 1em);
   white-space: nowrap;
@@ -805,20 +809,6 @@ body[data-inspection='full'] .bay-view {
 }
 
 /* Compare stock cars at equal power and track conditions. */
-.bay-grid .bay-pin {
-  background: linear-gradient(120deg, #689db529, transparent);
-  border-color: var(--bay-ice);
-  color: var(--bay-ice);
-}
-.bay-grid .bay-pin:hover {
-  background-color: #123058;
-}
-.bay-pin svg {
-  height: 76%;
-  max-height: 2em;
-  width: auto;
-  margin: auto;
-}
 .bay-sheet {
   margin: 0.43em 0.18em 0;
   font: 700 max(12px, 0.9em) / 1.12 var(--sport);
@@ -937,7 +927,7 @@ body[data-inspection='full'] .bay-view {
     line-height: 1;
   }
 }
-@container (height < 345px) and (width > 268px) {
+@container (height < 345px) {
   .bay-rating {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -967,7 +957,7 @@ body[data-inspection='full'] .bay-view {
     font-size: 0.94em;
     padding: 0.22em;
   }
-  .bay-shelf button {
+  .garage .bay-shelf button {
     min-height: 31px;
   }
   .grid-build + .bay-note {
@@ -1006,11 +996,21 @@ body[data-inspection='full'] .bay-view {
   .bay-sheet .bay-duel em {
     font-size: 9px;
   }
+  /* Preserve full-size taps on the two rows of models. Keep the
+     numeric readings on screen even in a 568 × 320 window. */
   .bay-legend {
-    font-size: 0.9em;
+    display: none;
+  }
+  .bay-rating {
+    margin-top: 0.25em;
+    gap: 0.14em 0.65em;
   }
   .bay-rating > div {
-    font-size: 12px;
+    font-size: clamp(10px, 4.7cqw, 12px);
+    row-gap: 0.04em;
+  }
+  .bay-rating i {
+    height: 2px;
   }
   .bay-grid .bay-part {
     font-size: 11px;
@@ -1112,6 +1112,10 @@ body[data-inspection='full'] .bay-view {
   }
 }
 @media (min-aspect-ratio: 98/100) and (max-height: 440px) {
+  /* The name and sound controls share this row on a landscape phone. */
+  .bay-mast {
+    margin-right: 1.8em;
+  }
   .garage footer {
     grid-template-columns: minmax(0, 1fr) 2.5em minmax(0, 0.83fr);
   }

@@ -101,16 +101,8 @@ function grid(driver, key) {
       pressed(driver[key] === id, labelFor(driver, key) + ' ' + name)
     )
   })
-  if (key === 'model')
-    buttons.push(
-      button(
-        'compare',
-        `<svg viewBox="0 0 32 22" aria-hidden="true"><path d="M2 6H23 M2 11H29 M2 16H16" stroke="currentColor" stroke-width="3"/><path d="M19 2V20" stroke="#fff" stroke-width="1.4"/></svg><span>Compare</span>`,
-        'bay-part bay-pin',
-        `aria-label="Compare ${models[driver.model]} with another car"`
-      )
-    )
-  return `<div class="bay-grid grid-${key}" style="--columns:${n <= 4 ? n : 3}">${buttons.join('')}</div>`
+  const columns = key === 'model' ? 4 : n <= 4 ? n : 3
+  return `<div class="bay-grid grid-${key}" style="--columns:${columns}">${buttons.join('')}</div>`
 }
 function performance(model) {
   return `<div class="bay-rating" aria-label="Stock performance before powers">
@@ -195,6 +187,7 @@ function modelShelf(driver, presets, fitted) {
   const tabs = `<div class="bay-shelf">
     ${button('models', 'Models <i>' + number(Object.keys(models).length) + '</i>', '', pressed(!presets))}
     ${button('presets', 'Race builds <i>' + number(Object.keys(raceBuilds).length) + '</i>', '', pressed(presets))}
+    ${button('compare', 'Compare', '', `aria-label="Compare ${models[driver.model]} with another car"`)}
   </div>`
   if (!presets)
     return (
