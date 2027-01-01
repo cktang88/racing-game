@@ -1,4 +1,5 @@
 // Exercise all lighting tiers in a deterministic, single-frame render harness.
+import { raceBuilds } from '../client/race-builds.js'
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -109,6 +110,16 @@ try {
   assert.deepEqual(errors, [])
   await page.evaluate(() => window.renderSample(1, 1, 'restart'))
   assert.deepEqual(errors, [])
+  await page.setViewportSize({ width: 1280, height: 720 })
+  for (const id of ['strip', 'groupa', 'stint', 'concept', 'formula']) {
+    const sample = await page.evaluate(id => window.raceBuildSample(id), id)
+    assert.equal(sample.model, raceBuilds[id].model)
+    assert.equal(sample.chassis, raceBuilds[id].chassis)
+    assert.ok(sample.calls > 0 && sample.triangles > 0)
+    console.log('Chase view', id, sample.calls, 'draws', sample.triangles, 'triangles')
+    await page.screenshot({ path: directory + '/' + circuit + '-' + id + '.png' })
+    assert.deepEqual(errors, [])
+  }
 } finally {
   await browser?.close()
   await server.close()
