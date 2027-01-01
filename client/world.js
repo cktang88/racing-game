@@ -162,7 +162,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   const queue = rivalQueue()
   let generation = 0
   let prepared = false
-  // Prepare the usual grid as the garage opens. Requests for duplicate
+  // Prepare the usual grid outside the workshop. Requests for duplicate
   // body types, the local driver and later rematches share one cache.
   function prepare() {
     if (prepared) return
@@ -321,7 +321,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       showcase.userData.dispose()
     }
     invalid = true
-    showcase = makeCar(driver, true)
+    showcase = makeCar({ ...driver, studio: true }, true)
     parked = { model: driver.model ?? driver.power, chassis: driver.chassis }
     scene.add(showcase)
   }
@@ -659,6 +659,22 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       film(scene, camera, optics, scale, output, driving && quality !== 'ultra', warmSun, output ? 1 : fraction)
     }
   }
+  function workshop() {
+    studio ??= createStudio({
+      size,
+      advance: incremental ? advanceBuild : undefined,
+      renderer,
+      gpu,
+      scene,
+      sky: skyLight,
+      sun,
+      software,
+      refresh() {
+        invalid = true
+      }
+    })
+    return studio
+  }
   function render(dt, race, me, editing = false, frameTime = dt, holdGrid = false) {
     let reuse = false
     checkingGrid = false
@@ -731,7 +747,12 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       }
     }
     if (!race && selection) {
-      if (!selection.ready && performance.now() < selection.until) return false
+      if (!selection.ready && performance.now() < selection.until) {
+        // Download the probe and build the room in the time the body
+        // worker spends shaping the car. Nothing is drawn until both fit.
+        if (editing) workshop().ready()
+        return false
+      }
       fitSelection()
       // Separate trim assembly from the first upload and reflection pass.
       return false
@@ -767,20 +788,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     if (editing) {
       projectSun(track, null, null, true)
       game.visible = false
-      studio ??= createStudio({
-        size,
-        advance: incremental ? advanceBuild : undefined,
-        renderer,
-        gpu,
-        scene,
-        sky: skyLight,
-        sun,
-        software,
-        refresh() {
-          invalid = true
-        }
-      })
-      if (!studio.ready()) {
+      if (!workshop().ready()) {
         invalid = true
         return false
       }
@@ -838,7 +846,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     // Only CPU builders can run between requests in the render worker.
     // Upload limits, shader waits and actual draws stay on the frame path.
     buildTask(mode) {
-      if (mode === 'garage') return
+      if (mode === 'garage') return studio?.building ? studio.ready : undefined
       if (building) return loadCourse
       if (mode === 'race' && assembling) return loadGrid
     },

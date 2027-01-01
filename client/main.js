@@ -1518,7 +1518,9 @@ function nextFrame(now) {
       requestAnimationFrame(frame)
       return
     }
-    world.prepare?.()
+    // Prioritise the selected car on a direct visit to the workshop.
+    // A race request can still start its own preparation immediately.
+    if (page !== 'garage' && (page !== 'home' || !document.body.dataset.opening)) world.prepare?.()
     // Results already have the race scene. The home circuit may be
     // different after a championship round or an online race.
     if (page !== 'garage' && page !== 'results') {

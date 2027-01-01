@@ -194,6 +194,9 @@ export function createStudio({ advance, renderer, gpu, scene, sky, sun, software
   return {
     hide,
     draw,
+    get building() {
+      return !floor
+    },
     get loadingStatus() {
       if (!floor) return ['Building garage', 43]
       if (pending > 0) return ['Loading reflections', 52 + (2 - pending) * 12]
