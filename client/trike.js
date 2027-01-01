@@ -1,6 +1,7 @@
 // Taper the back of the passenger cell and finish in a flat mounting
 // plane. All rigid fittings beyond the taper use the very same transform.
 import { MathUtils } from 'three'
+import { tailKits } from './aero-layout.js'
 
 export const tail = {
   width: 0.66,
@@ -22,7 +23,7 @@ export function fitTail(frame) {
 // The wagon carries its high wing on the long roof. The low deck on the
 // other four models takes a pair of shoes fitted to its actual triangles.
 export function aeroMount(body, aero, trike) {
-  if (aero === 'wing' && body.roofWing)
+  if (body.roofWing && (aero === 'wing' || tailKits[aero]))
     return trike
       ? { width: 0.72, height: 0.54, length: 0.46, rise: 1.025, offset: 0.328 }
       : { width: 1, height: 0.724, length: 0.75, rise: 0.766, offset: 0.128 }

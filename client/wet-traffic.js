@@ -4,6 +4,7 @@ import { raised } from './lift-layout.js'
 import { rearRubber } from './impact-skids.js'
 import { coachwork, exhaustFor, lampsFor } from './coachwork.js'
 import { onCourse } from './run-out.js'
+import { tailKits } from './aero-layout.js'
 
 const { sin, cos, max, abs } = Math
 
@@ -34,21 +35,37 @@ function vehicle(car) {
   const blade = car.aero === 'wing'
   const fin = car.aero === 'fin'
   if (car.aero !== 'clean') {
+    const kit = tailKits[car.aero]
     const wing = body.shadowWing?.[car.aero]
-    const height = wing?.[0] ?? (blade ? 1.91 : fin ? 1.39 : coupe ? 1.465 : 1.21)
-    const span = wing?.[1] ?? (blade ? 1.247 : coupe ? 1.11 : 0.981)
+    const height = kit?.top ?? wing?.[0] ?? (blade ? 1.91 : fin ? 1.39 : coupe ? 1.465 : 1.21)
+    const span = kit?.span ?? wing?.[1] ?? (blade ? 1.247 : coupe ? 1.11 : 0.981)
+    const depth = kit?.depth ?? lampDepth - (wing?.[2] ?? 0.153)
     const mount = aeroMount(body, car.aero, trike)
-    // The wagon's high wing coordinates in shadowWing include its road mount.
-    const base = trike && body.roofWing && blade ? aeroMount(body, car.aero, false) : null
-    const h = trike
-      ? mount.rise + mount.height * ((height - (base?.rise ?? 0)) / (base?.height ?? 1))
-      : height + rise
-    const w = span * (trike ? mount.width : 1)
-    const depth = lampDepth - (wing?.[2] ?? 0.153)
-    const z = trike
-      ? mount.offset + mount.length * ((depth - (base?.offset ?? 0)) / (base?.length ?? 1))
-      : depth
-    if (!fin) strip(pair(w, h - 0.095, z - 0.09), pair(w, h + 0.054, z + 0.08), 0.095)
+    // Only the original wagon Sky dimensions include the roof mount.
+    // Undo it once so every kit follows its frame in the same units.
+    const base = body.roofWing && blade ? aeroMount(body, car.aero, false) : null
+    const sy = mount?.height ?? 1
+    const h = rise + (mount?.rise ?? 0) + (sy * (height - (base?.rise ?? 0))) / (base?.height ?? 1)
+    const w = span * (mount?.width ?? 1)
+    const z =
+      (mount?.offset ?? 0) + ((mount?.length ?? 1) * (depth - (base?.offset ?? 0))) / (base?.length ?? 1)
+    if (kit?.gap) {
+      for (const s of [-1, 1]) {
+        const x = s * kit.gap * (mount?.width ?? 1)
+        strip(
+          [
+            [x, h - 0.46 * sy, z],
+            [x, h - 0.39 * sy, z + 0.07]
+          ],
+          [
+            [s * w, h - 0.08 * sy, z],
+            [s * w, h, z + 0.07]
+          ],
+          0.095
+        )
+      }
+    } else if (!fin) strip(pair(w, h - 0.095, z - 0.09), pair(w, h + 0.054, z + 0.08), 0.095)
+    const support = kit?.gap ? h - 0.42 * sy : h
     for (const sign of [-1, 1]) {
       const x = sign * w * (fin ? 0.94 : 0.46)
       strip(
@@ -57,8 +74,8 @@ function vehicle(car) {
           [x + 0.045, lamp, z - 0.17]
         ],
         [
-          [x - 0.064, h, z],
-          [x + 0.064, h, z]
+          [x - 0.064, support, z],
+          [x + 0.064, support, z]
         ],
         0.11
       )

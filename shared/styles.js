@@ -11,7 +11,15 @@ export const AERO = {
   sport: 'Sport',
   fin: 'Fins',
   wing: 'Sky wing',
-  clean: 'Clean'
+  clean: 'Clean',
+  duck: 'Ducktail',
+  whale: 'Whale tail',
+  bridge: 'Hoop',
+  split: 'Twin arcs',
+  swan: 'Swan neck',
+  vector: 'Chevron',
+  rally: 'Rally box',
+  drag: 'Drag lip'
 }
 
 export const FINISH = {

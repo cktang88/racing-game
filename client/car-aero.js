@@ -1,8 +1,9 @@
 import { range, mix, tau, carbon, deep, black, steel, silver } from './car-curves.js'
+import { tailKits } from './aero-layout.js'
 
 // Sweep a bevel around the entire edge of an endplate. Fillets are tangent
 // to the adjoining edges. Both sides share the perimeter of the solid.
-function panel(m, at, points, x0, x1, finish, detailed, bevel = true) {
+export function panel(m, at, points, x0, x1, finish, detailed, bevel = true) {
   const p = points.length
   const centre = points.reduce(([z, y], v) => [z + v[0] / p, y + v[1] / p], [0, 0])
   const loop = []
@@ -52,13 +53,13 @@ function rivet(m, at, x, y, z, size) {
 // Sloping pillars, engine covers and roof rails can overlap the deck,
 // especially after the trike taper. Preselect the triangles under one
 // shoe in chassis space. Both sides use the same mirrored body.
-function seatHeight(deck, frame) {
+export function seatHeight(deck, frame, from = 0.508, to = 0.634) {
   const p = deck.attributes.position.array
   const index = deck.index.array
   const scale = frame.scale,
     shift = frame.position
-  const x0 = 0.508 * scale.x,
-    x1 = 0.634 * scale.x
+  const x0 = from * scale.x,
+    x1 = to * scale.x
   const z0 = 1.798 * scale.z + shift.z,
     z1 = 2.156 * scale.z + shift.z
   const faces = []
@@ -103,7 +104,7 @@ function seatHeight(deck, frame) {
 
 // Turned socket pins, with a conical washer and recessed six-sided drive.
 // The shank goes through the entire adjustment plate.
-function pin(m, p, x, y, z, r, depth) {
+export function pin(m, p, x, y, z, r, depth) {
   const q = range(6, 0, tau)
   const rings = q.map(a => {
     const point = (u, d) => p(x + d, y + r * u * Math.sin(a), z + r * u * Math.cos(a))
@@ -147,7 +148,7 @@ function pin(m, p, x, y, z, r, depth) {
 
 // A flared shoe follows the local crossfall. The lower return of the
 // rubber gasket is buried several millimetres in the boot.
-function shoe(m, p, seat, detailed) {
+export function shoe(m, p, seat, detailed) {
   const outline = [
     [-0.043, 1.799],
     [0.043, 1.799],
@@ -397,6 +398,20 @@ export function skyWing(m, detailed, deck, frame) {
 // Sport and Sky both have painted strips outboard of the blade tips.
 export function wingGeometry(m, aero) {
   const parts = m.geometry()
+  if (tailKits[aero]) {
+    // Keep stripes centred on the body. Unroll the outside pillars in
+    // opposite directions, and bias tall trailing faces forward a little
+    // so the drag shelf still falls within the printed sheet.
+    const { position, uv } = parts.get('paint').attributes
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i),
+        y = position.getY(i),
+        z = position.getZ(i)
+      const side = Math.sign(x) * Math.min(1, x * x * 1.3)
+      uv.setXY(i, 0.5 + (z - 0.18 * (y - 0.84)) / 5, 0.5 - (x + side * 0.237 * (y - 1)) / 4)
+    }
+    return parts
+  }
   if (aero !== 'wing' && (aero !== 'sport' || m.modelId === 'pursuit')) return parts
   const big = m.modelId === 'flow'
   const width = aero === 'wing' ? span : 0.981 * (big ? 1.13 : 1)

@@ -2,6 +2,7 @@ import { MathUtils, Vector3 } from 'three'
 import { CUT_CENTER } from '../shared/track.js'
 import { JUMP } from '../shared/surfaces.js'
 import { onCourse } from './run-out.js'
+import { tailKits } from './aero-layout.js'
 
 const { sin, cos, exp, atan, atan2, tan, abs, min, max } = Math
 const { clamp, smoothstep, DEG2RAD, RAD2DEG } = MathUtils
@@ -95,9 +96,10 @@ export function chaseCamera(camera, focus) {
     const portrait = 1 - smoothstep(camera.aspect, 0.84, 1.32)
     // The largest wing on long-travel suspension sits a metre above
     // the standard roof. Keep a sightline to the apex over that wing.
+    const roofKit = c.aero === 'wing' || tailKits[c.aero]
     const rise =
       (c.chassis === 'lift' || c.chassis === 'hover' ? 0.32 : 0) +
-      (c.aero === 'wing' ? 0.67 : c.aero === 'fin' ? 0.35 : 0)
+      (c.aero === 'wing' ? 0.67 : c.aero === 'fin' ? 0.35 : (tailKits[c.aero]?.rise ?? 0))
     // Keep the rear wheels in view on very tall phones. Split the
     // correction between boom length and FOV to limit distortion.
     const tight = max(1, (distance < 0 ? 0.51 : 0.49) / max(0.28, camera.aspect))
@@ -182,6 +184,10 @@ export function chaseCamera(camera, focus) {
       swing * 0.163 +
       portrait * 0.41 +
       distance * (distance > 0 ? 0.76 : 0.57) +
+      // Give the wagon's roof mount room in close view. On steep
+      // descents, also clear the outer wing as the next bend drops away.
+      (roofKit && distance < 0 && c.model === 'estate' ? 0.365 : 0) +
+      (roofKit ? 0.44 * smoothstep(-p.pitch, 0.085, 0.18) : 0) +
       rise * 1.22 -
       reveal * (distance < 0 ? 0.34 : 0.63) * (0.38 + clear * 0.62)
     const y = p.y + height - back * p.pitch + (0.85 + 0.14 * rise) * h + shake * sin(age * 43)
@@ -281,7 +287,7 @@ export function chaseCamera(camera, focus) {
     // behind the driver. Retain the nose of a passing car until it
     // leaves the frame, including the shorter line inside a bend.
     const raised = c.chassis === 'lift' || c.chassis === 'hover' ? 0.34 : 0
-    const wing = c.aero === 'wing' ? 0.56 : 0
+    const wing = c.aero === 'wing' ? 0.56 : (tailKits[c.aero]?.rise ?? 0)
     if (gap <= -5.2) {
       const clip = camera.projectionMatrix.elements
       const depth = -rival.z

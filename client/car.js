@@ -16,6 +16,8 @@ import { liftKit } from './car-lift.js'
 import { suspensionLinks } from './lift-suspension.js'
 import { swingarm, tandem } from './car-chassis.js'
 import { skyWing, wingGeometry } from './car-aero.js'
+import { sculptWing } from './car-spoilers.js'
+import { tailKits } from './aero-layout.js'
 import { reflectSky, paintDetail, shareFinish } from './car-finish.js'
 import { shadeCar } from './car-occlusion.js'
 import * as THREE from 'three'
@@ -532,13 +534,14 @@ function suspension(m, s, chassis, detailed) {
 // Modular rear wings are shared by all paint and chassis combinations.
 const airfoils = new Map()
 function spoiler(aero, modelId, detailed, deck, frame) {
-  // The sky wing has a deck-matched shoe. On trikes the rear shoulder
-  // narrows more than the blade, so it gets its own attachment geometry.
+  // Deck-fitted kits follow the actual painted triangles. Trikes and
+  // deep-arch shells have their own surfaces, even on the same model.
   const shape = coachwork[modelId]
-  const id = aero === 'wing' ? deck : modelId + aero + detailed
+  const id = aero === 'wing' || tailKits[aero] ? deck.id + '/' + aero : modelId + aero + detailed
   if (!airfoils.has(id)) {
     const m = new Panels(modelId)
     if (aero === 'wing') skyWing(m, detailed, deck, frame)
+    else if (tailKits[aero]) sculptWing(m, aero, detailed, deck, frame)
     else shape.aero(m, aero, detailed)
     airfoils.set(id, wingGeometry(m, aero))
   }
