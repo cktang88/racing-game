@@ -1,5 +1,7 @@
 # Renderer performance checks
 
+See [What loads before GO](grid-warmup.md) for the six-circuit shader checks, large buffer allocations, garage loading and progress meter.
+
 Run `npm run perf` after `npm ci` with Chromium installed. Set `CHROMIUM` to the executable path if needed. For one course, run `FRAMES=30 npm run perf -- lido`. Set `NATIVE=1` to ask the local Chromium installation to choose its own WebGL driver. Check the reported driver before interpreting results.
 
 The test launches an isolated tab per course, draws the same eight-driver field near the first pickups, warms four frames and advances the cars by a metre per sample. The output includes the browser version, driver and actual drawing buffer size. The default is 12 samples. The scene is rendered with the game modules, independent of networking, menus and physics timing.
@@ -107,7 +109,7 @@ On SwiftShader with the hardware path forced, one Costa Lido view at 1920 × 108
 
 ## WebGPU warm-up
 
-After the first picture of the grid, WebGPU prepares one example of every material and vertex layout in the scene, including hidden effects. It then draws the cheaper tier and the upscaler once, since Adaptive can switch to them mid-race. The wait is limited to six seconds. In a 24-second Lido race on SwiftShader that also stepped down through the graphics tiers, pipelines built after GO fell from 91 to 12, and loading grew from 19 to 25 seconds on that CPU renderer. The render worker also hands decoded bitmaps straight to WebGPU instead of copying them through a canvas.
+After the first picture of the grid, WebGPU prepares one example of every material and vertex layout in the scene, including hidden effects. It then draws the cheaper tier and the upscaler once, since Adaptive can switch to them mid-race. The [current wait](grid-warmup.md) uses a 15-second progress deadline with a 30-second cap. An earlier version used a six-second wait. In that earlier 24-second Lido test on SwiftShader, switching graphics tiers built 12 pipelines after GO, down from 91. Loading grew from 19 to 25 seconds on the CPU renderer. See the [six-circuit retest](grid-warmup.md#webgpu-first-use) for the later changes. The render worker also hands decoded bitmaps straight to WebGPU instead of copying them through a canvas.
 
 ## Benchmark page
 

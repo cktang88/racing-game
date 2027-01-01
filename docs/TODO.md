@@ -1,14 +1,14 @@
 # TODO and work in progress
 
-Updated 2026-12-30. The performance results below use `166051c` as their reference. **Start with the live race retest.** The goal is twice the frame rate and fewer long gaps on low-spec machines across all six circuits. The live results still fall short.
+Updated 2027-01-01. The current [loading and first-use checks](grid-warmup.md) cover all six circuits. The open performance goal is twice the throughput in live driving, including fewer long frame gaps. A fixed-camera result or a clean shader trace alone cannot establish that.
 
 ## Next steps
 
-- [ ] **Repeat the six live starts on current main.** Compare against `4cf24cc` with the same harness, browser, adapter, CPU allocation and viewport. Record worker throughput, p95 and longest frame gap, page timer gaps, metres, shader links and time to GO. Run again on a low-end hardware GPU with `NATIVE=1` and check the reported adapter. The [archived runs](performance.md#what-happened-in-live-races) used SwiftShader and an older timer that included the click delay.
-- [ ] **Finish the equal-resolution comparison.** Via Imperia (`delta`, 90 m) was interrupted after one of four runs. Use [the paired test procedure](performance.md#reproducing-the-fixed-view-comparison) with `QUALITY=auto`, 960 × 540 in both builds. The five completed comparisons of `4cf24cc` and `675b58a` gave Lido 1.02×, Caldera 0.99×, Nami 1.00×, Spire 1.13× and Bellfort 1.19×. Rerun all six if the host changes.
-- [ ] **Trace stalls after the start.** Check a full lap including scripted events, boosts and rival detail changes. Compare shader links with worker gaps and page timers. Spire still had a 5.2 s gap on an overloaded single core with zero new links. Check [event locations and replay shots](course-action.md).
-- [ ] **Make the loading meter describe the work behind light 4.** [Grid progress](../client/load-progress.js) can say “Rendering grid 2/2” while the worker is compiling shaders and may reuse the first picture. Keep progress monotonic. Test pause, resize, camera changes, late textures and the full final three seconds.
-- [ ] **Check visuals in motion.** Watch thin Spire bridge cables, Nami signs and the Vespro badge at 640 × 360. Verify smoke, petals and jousting remain timed to each local driver, including sound, in two clients. Use the [chase views](chase-review.md) and [joust notes](bellfort-joust.md).
+- [ ] **Measure a low-end hardware GPU.** Run the [live starts](performance.md#measuring-the-start-of-a-live-race) with `NATIVE=1` and check that the reported adapter really is hardware. Compare with `4cf24cc` on the same browser, CPU allocation and viewport. Include page timers, worker p95, maximum gap, time to GO and distance covered. This workspace exposes only a software adapter.
+- [ ] **Locate the remaining long frames.** Repeat a crowded start, a detail transition and a scripted event on hardware. When a gap has no new link or program draw, compare the CPU submission against the GPU queue, texture writes and the page heartbeat. Use the [event stations](course-action.md) and current chase camera.
+- [ ] **Repeat the equal-resolution comparison.** The archived `4cf24cc` and `675b58a` comparison stopped after one of four Via Imperia runs. Since the resolution floor changed, pin an identical viewport and verify the actual rendered sizes for both builds. Keep the same CPU allocation across [all six pairs](performance.md#reproducing-the-fixed-view-comparison).
+- [ ] **Check visuals in motion.** Watch thin Spire bridge cables, Nami signs and the Vespro badge at 720p. In two clients, check overlapping and staggered passes for smoke, petals and jousting, including sound. Use the [chase views](chase-review.md) and [joust notes](bellfort-joust.md).
+- [ ] **Try a saved custom build on a phone.** Start with a custom sticker, cycle the [competition liveries](racing-graphics.md) and test Match, Undo, reloading and joining a room. Browser layout and pinch tests run here. Repeat in mobile Safari with a real touch display.
 
 ## Experiments left open
 
@@ -17,6 +17,10 @@ Updated 2026-12-30. The performance results below use `166051c` as their referen
 - **Upload batching.** Extra worker slices reduced page round trips but gave no consistent load-time win. Keep the current schedule unless a new trace identifies a bottleneck.
 
 ## Already on main
+
+- The garage has eight cars, 20 editable race builds, 28 [race liveries](racing-graphics.md), 41 stickers, 16 wheel or fan kits and 12 tail options. The [384-race comparison](race-pace.md#eight-car-field) covers stock handling and factory powers.
+- Direct garage entry skips rival transfers. The loading meter uses actual program counts or pipeline completion callbacks, shows elapsed time when it cannot predict completion and avoids announcing a second grid draw on reuse.
+- The full-lap WebGL check on all six circuits recorded [zero new program links and first draws](grid-warmup.md#webgl-lap-checks) after GO. The WebGPU tier check also exercises large buffers and hidden variants.
 
 - [Four marching columns](roman-procession.md#marching-columns) and [both Bellfort jousts](bellfort-joust.md) have chase checks for landscape and portrait. Retest the uphill column at 3,208 m, then Bellfort at 2,870 and 3,280 m. `CIRCUIT=vale npm run test:replay` checks both rail cameras. The two fields share one animated pair and skip animation outside the view.
 
@@ -30,6 +34,10 @@ After `npm ci` with Chromium available, run these from the repository root. Omit
 
 ```sh
 npm run build
+npm run verify:build
+npm run perf:lap
+TIERS=1 node scripts/first-use.mjs delta 120 24
+RUNS=2 node scripts/garage-start.mjs
 QUALITY=speed FRAMES=32 RAW=1 LINKS=1 npm run perf:race
 PROFILE=four-core LAPTOP=1 QUALITY=auto STATION=90 WARM=4 FRAMES=8 npm run perf -- delta
 npm run test:startup
