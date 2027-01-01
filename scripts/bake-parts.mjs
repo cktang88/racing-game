@@ -48,6 +48,7 @@ try {
   const rows = await page.evaluate(async ids => {
     const T = await import('three')
     const { readProbe } = await import('/client/probe.js')
+    const { palettes } = await import('/client/livery-palettes.js')
     const { createCar } = await import('/client/car.js')
     const scene = new T.Scene()
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
@@ -67,7 +68,7 @@ try {
       aero: [4.38, -6.5, 2.68, 5.9, 0, 1.28, 1.261],
       turbine: [1.77, -6.21, 5.9, 3.16, -1.15, 0.69, 1.41],
       wheelStyle: [1.94, -7.8, 0.337, 1.083, -1, 0.38, 1.42],
-      livery: [5.86, -5.9, 5.8, -5, 0, 0.63, 0],
+      livery: [6.43, -5.9, 5.55, -5.0, 0, 0.55, 0],
       finishStyle: [2.1, -8.08, 2, -2.3, -0.78, 0.758, -1.44]
     }
     const out = {}
@@ -80,13 +81,14 @@ try {
           decal: 'none',
           finishStyle: 'gloss',
           livery: 'stock',
+          ...(field === 'livery' && palettes[pick]),
           ...(field === 'turbine' ? { chassis: 'hover', wheelStyle: pick } : { [field]: pick })
         }
         const col =
           field === 'finishStyle'
             ? '#e94519'
             : field === 'livery'
-              ? '#1695db'
+              ? d.color
               : field === 'model'
                 ? {
                     pack: '#ff670c',

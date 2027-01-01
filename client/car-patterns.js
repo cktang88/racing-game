@@ -85,6 +85,13 @@ function grandPrix(c) {
     paint('M-655 198 H-475 Q-294 198 -251 313 Q-334 224 -477 232 H-655 Z', cream, 5)
     c.restore()
   }
+  // A flag on the opposite rear quarter balances the offset stripe
+  // above the bumper. It remains in view from the chase camera.
+  for (let i = 0; i < 5; i++) {
+    for (let j = 0; j < 3; j++) {
+      box(442 + i * 41, 63 + j * 41, 42, 42, (i + j) % 2 ? cream : ink)
+    }
+  }
   c.translate(52, -9)
   c.scale(0.82, 0.82)
   c.rotate(Math.PI / 2)
@@ -120,6 +127,12 @@ function afterglow(c) {
     for (const y of [335, 349, 371, 402, 445]) box(-665, y, 1330, 5, cyan)
   })
   const sun = gradient(0, 151, '#ffe978', '#ff7956', pink)
+  // A smaller striped setting sun carries the horizon over the deck.
+  circle(515, 0, 105, night)
+  circle(515, 0, 91, sun)
+  for (let i = 0; i < 5; i++) box(425, 16 + i * 16, 180, 3 + i, night)
+  paint('M380 68 L473 32 L508 66 L555 45 L650 77 V96 H380 Z', night)
+  line('M379 90 H650 M411 106 H650', 6, cyan)
   circle(-363, 0, 158, night)
   circle(-363, 0, 150, sun)
   for (let i = 0; i < 7; i++) box(-523, 40 + i * 16, 320, 3 + i, night)
@@ -335,6 +348,11 @@ function warbird(c) {
     paint(`M${x} 0 h67 l201 464 h-67 Z`, i === 1 ? cream : red, 9)
     for (let j = 0; j < 12; j++) circle(x + j * 16 - 17, j * 37 + 22, 4, black)
   }
+  // Paired roundels on the tail flank the rear window.
+  circle(530, 118, 65, cream)
+  circle(530, 118, 58, black)
+  paint('M530 66 L542 101 H579 L548 123 L560 161 L530 138 L500 161 L512 123 L481 101 H518 Z', cream)
+  circle(530, 118, 13, red)
   box(-299, 439, 995, 33, black)
   box(-233, 447, 918, 8, cream)
 }

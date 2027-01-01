@@ -101,3 +101,18 @@ test('each new sticker has its own vector artwork on a single two-door mesh', t 
   }
   assert.equal(art.size, Object.keys(stickers).length)
 })
+
+test('every wrap offers a distinct matching palette which survives save slots', async () => {
+  const { palettes } = await import('../client/livery-palettes.js')
+  const { readSlots, readBuild } = await import('../client/builds.js')
+  assert.deepEqual(Object.keys(palettes), Object.keys(LIVERY))
+  const looks = new Set()
+  for (const [livery, paint] of Object.entries(palettes)) {
+    const original = readBuild({ model: 'flow', chassis: 'hover', power: 'relay', wheelStyle: 'wire', livery })
+    const next = { ...original, ...paint }
+    for (const k of ['color', 'accent', 'rims']) assert.match(paint[k], /^#[0-9a-f]{6}$/)
+    assert.deepEqual(readSlots(JSON.stringify([next]))[0], next)
+    looks.add(Object.values(paint).join())
+  }
+  assert.equal(looks.size, Object.keys(LIVERY).length)
+})
