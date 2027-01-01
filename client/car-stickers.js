@@ -2,29 +2,36 @@
 // original badges. All lettering is drawn with paths, including in a worker.
 export const stickers = {
   four: sprintFour,
+  sixtythree: sprint63,
+  gt12,
+  lm51: prototype51,
+  panel: enduranceNumber,
+  rally38,
+  twentyfour: numberPlate,
+  roundel,
+  tlsport: tlSport,
+  veloce,
+  tealflag: tealFlag,
+  shift,
+  boost,
+  turbo: impeller,
+  pistons,
+  dial: redline,
+  peaks: mountains,
   fox: foxMask,
   skull: crossbones,
   moth: luna,
   ghost: phantom,
   mecha: machine,
-  kraken: kraken,
-  dice: dice,
+  kraken,
+  dice,
   cherry: cherries,
   tape: cassette,
-  turbo: impeller,
-  pistons: pistons,
-  dial: redline,
-  crown: crown,
-  rose: rose,
-  atom: atom,
+  crown,
+  rose,
+  atom,
   planet: saturn,
-  peaks: mountains,
   eight: eightBall,
-  twentyfour: numberPlate,
-  shift: shift,
-  boost: boost,
-  panel: enduranceNumber,
-  roundel,
   popart: pow
 }
 
@@ -533,4 +540,146 @@ function sprintFour({ paint }) {
     9,
     '#f4f5f7'
   )
+}
+
+// Die-cut sprint figures have independent dark and pale outlines, so
+// the counters remain visible on bare carbon and on a white door.
+function sprint63({ c, paint }) {
+  c.save()
+  c.transform(1, 0, -0.31, 1, 60, 0)
+  const figures =
+    'M444 33H358Q227 33 227 165V265Q227 350 313 350H376Q457 350 457 270V211Q457 143 389 143H310Q319 95 373 95H420Z' +
+    'M306 202H360Q379 202 379 222V267Q379 287 359 287H327Q306 287 306 266Z' +
+    'M492 33H656Q726 33 726 96V137Q726 174 687 186Q728 196 728 238V279Q728 350 645 350H471L495 285H621Q649 285 649 263V238Q649 215 622 215H533L552 157H620Q647 157 647 136V115Q647 96 624 96H471Z'
+  paint(figures, ink, 20, '#f6f9ff')
+  paint(figures, '#ffffff', 13, '#060b13')
+  c.restore()
+}
+
+// Prototype class board. A narrow yellow LM / P1 header sits above the
+// upright, high-contrast figures on a scarlet field.
+function prototype51({ paint }) {
+  paint('M314 24H646V360H314Z', '#ec1530', 12, '#14151b')
+  paint('M314 24H646V360H314Z', '#e4102b', 5, '#ffffff')
+  paint('M314 24H646V87H314Z', '#ffdd09')
+  paint('M329 36H344V64H361V75H329Z M367 36H384L393 54L402 36H419V75H405V55L397 70H389L381 55V75H367Z', ink)
+  paint('M438 37H550L539 47H427Z M430 54H531L520 64H419Z', ink)
+  paint(
+    'M557 36H585L593 43V56L586 63H571V75H557Z M571 46V54H580V46Z M599 44L612 36H625V75H611V51L599 56Z',
+    ink
+  )
+  paint(
+    'M346 104H489V149H391L388 188Q409 180 429 180Q495 180 495 238V281Q495 344 414 344Q337 344 337 284V271H392V284Q392 300 416 300Q440 300 440 280V240Q440 222 417 222Q397 222 391 234H338Z',
+    '#fff'
+  )
+  paint('M517 143L570 104H618V341H561V164L517 192Z', '#fff')
+}
+
+// Black GT board with a fluorescent timing band and a clipped, open 2.
+function gt12({ c, paint }) {
+  paint('M295 21H665V363H295Z', '#090c12', 10, '#07090b')
+  paint('M295 21H665V363H295Z', '#090c12', 5, '#ffffff')
+  paint('M295 21H665V86H295Z', '#8dff07')
+  paint(
+    'M321 32H375L370 43H332L326 64H351L353 58H340L343 49H373L365 75H315L307 66L314 40Z M382 32H441L437 44H417L408 75H389L398 44H378Z',
+    '#090c12'
+  )
+  paint('M471 32H655V74H598L605 55H462Z', '#090c12')
+  for (const x of [550, 567, 584]) paint('M' + x + ' 74l9 -22h12l-9 22Z', '#090c12')
+  c.save()
+  c.transform(1, 0, -0.116, 1, 25, 0)
+  paint(
+    'M318 147L363 105H419V322H355V165L318 190Z M449 145L484 105H597L631 137V188L597 221L519 256L507 271H632V322H444V263L477 224L569 180V152H510V174H449Z',
+    '#fff'
+  )
+  c.restore()
+  paint('M308 339H542V351H308Z', '#fff')
+  paint('M554 339H651V351H554Z', '#fb302c')
+}
+
+// A rectangular rally plaque pairs fluorescent timing figures with
+// the angular peaks of the road series. The compressed wordmark keeps its cap height.
+function rally38({ c, paint }) {
+  paint('M103 63H857V321H103Z', '#f9fcff', 11, ink)
+  paint('M111 71H440V313H111Z', '#101218')
+  const stage = '#ff7320'
+  paint('M134 91H231L258 115V171L236 191L258 209V267L231 294H134V253H206V210H146V172H206V132H134Z', stage)
+  paint(
+    'M312 90H391L419 117V170L398 191L419 211V266L391 294H312L284 266V211L305 191L284 170V117Z M332 129V170H371V129Z M332 211V253H371V211Z',
+    stage
+  )
+  paint('M457 150L561 82L593 113L634 79L735 150H671L630 116L602 135L563 112L517 150Z', ink)
+  paint('M693 84H846V150H778Z', stage)
+  c.save()
+  c.transform(0.94, 0, 0, 1, 24, 0)
+  paint(
+    'M455 275L476 170H536L551 185L544 219L527 232L540 275H507L498 238H490L483 275Z M499 194L495 214H516L520 194Z',
+    ink
+  )
+  paint('M542 275L597 170H629L645 275H614L612 256H578L569 275Z M590 233H610L607 197Z', ink)
+  for (const x of [650, 716]) paint('M' + x + ' 275l20 -105h29l-15 80h35l-5 25Z', ink)
+  paint('M774 170H805L816 205L842 170H876L825 233L817 275H787L795 233Z', ink)
+  c.restore()
+  paint('M454 288H845V309H454Z', stage)
+}
+
+// A waved chequer, constructed as adjacent cells so the ribbon tapers
+// across the door on both sides without relying on a canvas clip.
+function tealFlag({ paint }) {
+  const sea = '#02dfc4'
+  paint(
+    'M91 119L414 76L355 149L54 176L181 141Z M52 207L379 170L318 235L112 263L216 226Z M113 292L348 253L315 302L65 329Z',
+    sea,
+    10,
+    ink
+  )
+  const point = (u, v) => {
+    const roll = Math.sin((u - 0.07) * Math.PI * 2)
+    return [Math.round(300 + 584 * u - 109 * v), Math.round(77 + 220 * v + 38 * roll - 23 * u + 19 * u * v)]
+  }
+  const cell = (u, v, w, h) => {
+    const path = []
+    for (const k of [0, 1])
+      for (let i = 0; i <= 12; i++) path.push(point(u + (w * (k ? 12 - i : i)) / 12, v + h * k))
+    return 'M' + path.map(p => p.join(' ')).join('L') + 'Z'
+  }
+  paint(cell(0, 0, 1, 1), '#fff', 15, '#f1ffff')
+  paint(cell(0, 0, 1, 1), sea, 10, ink)
+  for (let y = 0; y < 3; y++)
+    for (let x = 0; x < 6; x++) {
+      const tint = (x + y) % 2 === 0 ? ink : x < 2 ? '#f6ffff' : sea
+      paint(cell(x / 6, y / 3, 1 / 6, 1 / 3), tint, 0.8, tint)
+    }
+}
+
+// The connected TL and a wide SPORT wordmark fit a long door recess.
+function tlSport({ c, paint }) {
+  c.save()
+  c.transform(1, 0, -0.24, 1, 46, 0)
+  const team = 'M83 75H284V127H211V304H149V127H83Z M231 146H286V257H369V304H231Z'
+  const name =
+    'M333 113H441V147H363V165H421L439 182V223L420 242H318V207H395V189H337L318 171V131Z' +
+    'M451 113H540L558 132V183L538 202H492V242H451Z M492 147V171H517V147Z' +
+    'M588 113H660L678 131V223L659 242H586L568 224V132Z M609 147V208H637V147Z' +
+    'M689 113H774L794 131V177L774 193L803 242H756L735 198H729V242H689Z M729 146V168H754V146Z' +
+    'M803 113H882V148H864V242H823V148H803Z'
+  paint(team + name, ink, 17, '#fff')
+  paint(team + name, ink, 12)
+  paint(team, '#ff2b2e')
+  paint(name, '#fff')
+  paint('M393 267H869L855 293H393Z', '#ff2b2e', 6)
+  c.restore()
+}
+
+// A contrasting period supplier script with a long, tapered underline.
+function veloce({ paint, line }) {
+  const script =
+    'M83 160C152 49 212 50 197 147L177 267Q280 106 378 52' +
+    'M234 226C315 242 388 139 327 141C278 142 221 261 292 261C364 261 483 93 467 65C445 31 319 252 389 256Q414 257 447 224' +
+    'M504 151C444 138 392 268 468 254C537 241 546 129 504 151Q533 196 589 158' +
+    'M645 165C633 121 535 184 558 238Q586 277 681 201' +
+    'M684 200C754 205 789 120 735 134C687 146 650 244 715 242Q782 236 846 159'
+  paint('M199 295Q408 241 884 266Q613 276 195 344Z', '#ff4926', 10, ink)
+  line(script, 59, ink)
+  line(script, 33, '#fff4da')
 }
