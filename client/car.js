@@ -534,13 +534,15 @@ function suspension(m, s, chassis, detailed) {
 
 // Modular rear wings are shared by all paint and chassis combinations.
 const airfoils = new Map()
-function spoiler(aero, modelId, detailed, deck, frame) {
+function spoiler(aero, modelId, detailed, deck, frame, studio) {
   // Deck-fitted kits follow the actual painted triangles. Trikes and
   // deep-arch shells have their own surfaces, even on the same model.
   const shape = coachwork[modelId]
-  const id = aero === 'wing' || tailKits[aero] ? deck.id + '/' + aero : modelId + aero + detailed
+  const shapeId = aero === 'wing' || tailKits[aero] ? deck.id + '/' + aero : modelId + aero + detailed
+  const id = studio ? shapeId + '/studio' : shapeId
   if (!airfoils.has(id)) {
     const m = new Panels(modelId)
+    m.studio = studio
     if (aero === 'wing') skyWing(m, detailed, deck, frame)
     else if (tailKits[aero]) sculptWing(m, aero, detailed, deck, frame)
     else shape.aero(m, aero, detailed)
@@ -607,10 +609,12 @@ function narrowTail(mesh) {
 
 const versions = new Map()
 const rims = new Map()
-function rimGeometry(modelId, single, style, traffic = '', lifted = false, axle = '') {
-  const key = (style === 'factory' ? modelId : style) + single + traffic + lifted + axle
+function rimGeometry(modelId, single, style, traffic = '', lifted = false, axle = '', studio = false) {
+  const key = (style === 'factory' ? modelId : style) + single + traffic + lifted + axle + studio
   if (!rims.has(key)) {
-    const wheel = buildWheel(new Panels(modelId), single, style, traffic, axle)
+    const hub = new Panels(modelId)
+    hub.studio = studio
+    const wheel = buildWheel(hub, single, style, traffic, axle)
     rims.set(key, lifted ? trailWheel(wheel, new Panels(), traffic) : wheel)
   }
   return rims.get(key)
@@ -625,10 +629,10 @@ function model(detailed, modelId, trike) {
   const shape = coachwork[modelId]
   const open = modelId === 'formula'
   for (const s of [-1, 1]) {
-    shape.body(m, s, detailed, open ? undefined : shell(m, s, detailed))
+    shape.body(m, s, detailed, open ? undefined : (shape.shell ?? shell)(m, s, detailed))
   }
-  const floorStart = m.batches.get('trim').points.length / 3
-  if (!open) m.patch(
+  const floorStart = open || shape.ownFloor ? -4 : m.batches.get('trim').points.length / 3
+  if (floorStart >= 0) m.patch(
     'trim',
     [
       [
@@ -1643,6 +1647,7 @@ export function createCar(
   const trike = chassis === 'trike'
   const hover = chassis === 'hover'
   const lifted = chassis === 'lift'
+  const studio = detailed && options.studio === true
   const standardBody = model(detailed, modelId, trike)
   const circuit = chassis === 'circuit'
   const data = lifted ? liftedBody(standardBody) : circuit ? circuitBody(modelId, standardBody) : standardBody
@@ -1717,7 +1722,7 @@ export function createCar(
   assemble(cabin, data.body, true)
   if (circuit) assemble(cabin, circuitKit(Panels, modelId, detailed))
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
-  assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing), true)
+  assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing, studio), true)
   assemble(hover ? cabin : car, frame.body)
   const fans = frame.fans && liftFans(rim(frame.fans), trim)
   if (fans) cabin.add(fans)
@@ -1730,7 +1735,7 @@ export function createCar(
     const single = trike && z > 0
     const mesh = detailed
       ? new THREE.Mesh(
-          rim(rimGeometry(modelId, single, wheelStyle, '', lifted, drag ? (z < 0 ? 'front' : 'rear') : '')),
+          rim(rimGeometry(modelId, single, wheelStyle, '', lifted, drag ? (z < 0 ? 'front' : 'rear') : '', studio)),
           wheelMaterial(trim, texture)
         )
       : new THREE.Object3D()
