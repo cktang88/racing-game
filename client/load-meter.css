@@ -53,6 +53,16 @@
   color: #c6e3f3;
   text-align: right;
 }
+/* Keep the measured count visible even on a narrow phone or a long
+   shader queue. The elapsed time can use the next line when necessary. */
+#load-meter[data-compiling] span {
+  overflow: visible;
+  white-space: normal;
+  text-wrap: balance;
+}
+#load-meter[data-compiling] small {
+  white-space: nowrap;
+}
 #load-meter progress {
   grid-column: 1/-1;
   appearance: none;

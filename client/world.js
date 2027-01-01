@@ -2,7 +2,7 @@ import { raceDisplay } from './race-display.js'
 import { gridWarmer, warmShaders } from './warm-grid.js'
 import { inWorker } from './paint-source.js'
 import { advanceBuild, finishBuild } from './build-steps.js'
-import { buildProgress } from './load-progress.js'
+import { buildProgress, shaderStatus } from './load-progress.js'
 import { shieldFactory } from './shield.js'
 import { alignToRoad } from './road-pose.js'
 import { filterShadow } from './tent-shadow.js'
@@ -330,10 +330,57 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   let assembling,
     details = 0,
     detailDeadline
-  let warming
-  function* primeShaders(ready) {
+  let warming, checkingGrid, uploadedRevision, uploadedDetails
+  // Late bodywork or full scans can replace an image while the first
+  // upload pass or a pipeline build is in flight. One recheck per phase
+  // bounds the wait even on a network delivering one file at a time.
+  const changedImages = () => uploadedRevision !== stage.revision || uploadedDetails !== details
+  function* uploadGrid() {
+    uploadedRevision = stage.revision
+    uploadedDetails = details
+    yield* warmGrid(scene)
+    if (changedImages()) {
+      uploadedRevision = stage.revision
+      uploadedDetails = details
+      yield* warmGrid(scene)
+    }
+  }
+  function startShaders(afterGrid) {
+    const job = (warming = {})
+    let previous, lastSent = -Infinity
+    function report(label, done, total) {
+      if (warming !== job) return
+      job.status = shaderStatus(afterGrid, label, done, total)
+      // A native compile can block the next worker frame. Publish the
+      // stage first and coalesce bursts of pipeline completion callbacks.
+      const now = performance.now()
+      if (previous !== label || now - lastSent >= 60 || (total > 0 && done === total)) {
+        lastSent = now
+        previous = label
+        display.presenting?.()
+      }
+    }
+    report('Compiling shaders')
+    const ready = gpu
+      ? gpu.compile(scene, camera, optics, quality === 'auto', () => warming === job, report)
+      : film.compile(scene, camera, sun, budget.shadows(true), {
+          parallel: !software && renderer.extensions.has('KHR_parallel_shader_compile'),
+          adaptive: quality === 'auto',
+          worker: inWorker,
+          mattePanel,
+          report
+        })
+    return primeShaders(ready, report, gpu ? () => lastSent : undefined)
+  }
+  function* primeShaders(ready, report, lastProgress) {
     // Program lookups only exist on WebGL. WebGPU has more to build.
-    primed = yield* warmShaders(renderer, ready, inWorker && !gpu, undefined, gpu ? 15000 : 2200)
+    primed = yield* warmShaders(
+      renderer, ready, inWorker && !gpu, undefined, gpu ? 15000 : 2200, report, lastProgress
+    )
+    if (changedImages()) {
+      report('Updating textures')
+      yield* warmGrid(scene)
+    }
     warming = null
   }
   function setup(race, id, wait = false) {
@@ -347,9 +394,11 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     compiling = null
     primed = false
     warming = null
+    checkingGrid = false
+    uploadedRevision = uploadedDetails = undefined
     primeAfterGrid = false
     mattePanel = null
-    uploads = wait ? warmGrid(scene) : null
+    uploads = wait ? uploadGrid() : null
     assembling = assemble(race, id, generation)
     if (!wait) {
       finishBuild(assembling)
@@ -607,6 +656,12 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   }
   function render(dt, race, me, editing = false, frameTime = dt, holdGrid = false) {
     let reuse = false
+    checkingGrid = false
+    // An abandoned grid must not issue more draws against the new scene.
+    if (warming && race?.time !== 0) {
+      warming = null
+      compiling = null
+    }
     if (!editing) {
       if (!loadCourse()) return false
       if (race && assembling && !loadGrid()) return false
@@ -620,7 +675,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
         return false
       }
       if (incremental && race?.time === 0) {
-        if (details && performance.now() < detailDeadline) return false
+        if ((details && performance.now() < detailDeadline) || stage.detailPending) return false
         let prime = primeAfterGrid
         if (uploads) {
           if (!advanceBuild(uploads)) return false
@@ -632,20 +687,12 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
           primeAfterGrid = !!gpu || (inWorker && software)
           prime = !primeAfterGrid
         }
-        if (prime && gpu) {
+        if (prime) {
           primeAfterGrid = false
-          const job = (warming = {})
-          compiling = primeShaders(gpu.compile(scene, camera, optics, quality === 'auto', () => warming === job))
-        } else if (prime) {
-          primeAfterGrid = false
-          // Without parallel compilation, prelink only in the render worker.
-          const parallel = !software && renderer.extensions.has('KHR_parallel_shader_compile')
-          if (parallel || inWorker) {
-            paintLight.update(cars, me.s)
-            const ready = film.compile(scene, camera, sun, budget.shadows(true), {
-              parallel, adaptive: inWorker && quality === 'auto', mattePanel
-            })
-            compiling = primeShaders(ready)
+          const parallel = !gpu && !software && renderer.extensions.has('KHR_parallel_shader_compile')
+          if (gpu || parallel || inWorker) {
+            if (!gpu) paintLight.update(cars, me.s)
+            compiling = startShaders(!!gpu || software)
           }
         }
         if (compiling) {
@@ -672,6 +719,8 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       pendingDraw = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       if (pendingDraw) {
         // No canvas update will flush this fence for us.
+        checkingGrid = true
+        display.presenting?.()
         gl.flush()
         return gridReady
       }
@@ -799,11 +848,16 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       if (course !== track) return ['Preparing circuit', 2]
       if (building) return [workload.label, workload.value]
       if (mode === 'race' && assembling) return ['Preparing cars', 55 + Math.min(8, cars.length)]
-      if (stage.fraction < 1) return ['Loading textures', 63 + Math.floor(7 * stage.fraction)]
+      if (mode === 'race') {
+        if (checkingGrid) return ['Checking grid', 98, 'held']
+        if (warming?.status) return warming.status
+        if (stage.detailPending) return ['Preparing figures', 71]
+      }
+      if (stage.fraction < 1 && stage.pending) return ['Loading textures', 63 + Math.floor(7 * stage.fraction)]
       if (stage.lightingPending) return ['Loading reflections', 70]
-      if (mode === 'race' ? details : selection) return ['Fitting bodywork', 70]
+      if (mode === 'race' ? details && performance.now() < detailDeadline : selection) return ['Fitting bodywork', 70]
       if (mode === 'race' ? uploads : menuUploads) return ['Uploading textures', 74]
-      if (compiling) return ['Compiling shaders', 80]
+      if (mode === 'race' && primeAfterGrid) return ['Lighting the grid', 84, 'first']
       return [mode === 'race' ? 'Lighting the grid' : 'Rendering preview', 84]
     },
     configure,

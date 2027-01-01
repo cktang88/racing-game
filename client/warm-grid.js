@@ -3,14 +3,20 @@ import { endFrame, visitSteps } from './build-steps.js'
 // Three checks shader logs and discovers uniform and attribute locations
 // at first use. A synchronous query behind a queued race draw can stall
 // the worker, so prime hidden effects in the grid's loading slices.
-export function* warmShaders(renderer, ready, worker, now = () => performance.now(), limit = 2200, report) {
+export function* warmShaders(renderer, ready, worker, now = () => performance.now(), limit = 2200, report, lastProgress) {
   let compiled
   ready.then(
     () => { compiled = true },
     () => { compiled = false }
   )
-  const until = now() + limit
-  while (compiled === undefined && now() < until) yield endFrame
+  const start = now(), until = start + limit
+  // A driver making measurable progress can finish its remaining phases.
+  // A hung compiler still has the original timeout, even with no callbacks.
+  while (compiled === undefined) {
+    const deadline = lastProgress ? Math.min(until + limit, Math.max(start, lastProgress()) + limit) : until
+    if (now() >= deadline) return false
+    yield endFrame
+  }
   if (!compiled || !worker) return
   // Three's compileAsync waits for the last program of each material.
   // A shared material can select several programs. Check each live link

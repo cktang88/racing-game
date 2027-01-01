@@ -37,10 +37,12 @@ try {
       // Invalidate a submitted grid between consumption and the follow-up
       // drawComplete check. A resize here used to leave the grid waiting forever.
       await page.addInitScript(() => {
+        window.linkStatus = []
         window.Worker = class extends Worker {
           constructor(...args) {
             super(...args)
             this.addEventListener('message', ({ data }) => {
+              if (data?.status?.[2] === 'shaders') window.linkStatus.push(data.status)
               if (data?.op !== 'frame' || !data.drawn || !document.body.dataset.gridLoading) return
               if (window.gridResized) return
               window.gridResized = true
@@ -88,7 +90,11 @@ try {
       await page.evaluate(() => {
         const stage = document.querySelector('#load-meter span')
         window.gridPhases = []
-        new MutationObserver(() => window.gridPhases.push(stage.textContent)).observe(stage, {
+        window.gridValues = []
+        new MutationObserver(() => {
+          window.gridPhases.push(stage.textContent)
+          window.gridValues.push(document.querySelector('#load-meter progress').value)
+        }).observe(stage, {
           childList: true
         })
       })
@@ -104,7 +110,19 @@ try {
       const software = await page.evaluate(() => document.body.dataset.adapter === 'cpu')
       assert.equal(await page.locator('#graphics-label').textContent(), software ? 'WebGL 2 · Software' : 'WebGL 2')
       assert.equal(await page.evaluate(() => document.activeElement.id), 'mix-music')
-      const phases = await page.evaluate(() => window.gridPhases)
+      const { phases, counts, values } = await page.evaluate(() => ({
+        phases: window.gridPhases, counts: window.linkStatus, values: window.gridValues
+      }))
+      assert.ok(values.every((v, i) => v < 100 && (!i || v >= values[i - 1])), values.join(', '))
+      assert.ok(counts.some(([label]) => /^Preparing shaders [1-9]\d*\/\d+$/.test(label)), JSON.stringify(counts))
+      assert.ok(phases.some(label => /shaders/.test(label)), phases.join(', '))
+      if (software) {
+        // The injected resize can discard the first picture before its
+        // acknowledgement. Shader work must precede any second draw.
+        const before = phases.findIndex(label => label.startsWith('Rendering grid 1/'))
+        const after = phases.findIndex(label => label.startsWith('Rendering grid 2/') || label.startsWith('Finishing grid 2/'))
+        assert.ok(before >= 0 && after > before && phases.slice(before + 1, after).some(label => /shaders/.test(label)), phases.join(', '))
+      }
       const count = Number(phases.find(s => s.startsWith('Finishing grid 1/'))?.at(-1))
       assert.ok(count === 2 || count === 3, phases.join(', '))
       for (let i = 1; i <= count; i++) {

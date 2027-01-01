@@ -245,3 +245,20 @@ test('WebGPU warm-up covers everything Three writes into a shader, distant scene
   assert.equal(body.parent, null)
   assert.equal(far.layers.mask, 2)
 })
+
+test('completed GPU stages extend only the active wait, with an absolute cap', () => {
+  for (const progress of [0, 7, 16]) {
+    let time = 0, last = 0
+    const job = warmShaders({}, new Promise(() => {}), false, () => time, 10, undefined, () => last)
+    assert.equal(job.next().value, endFrame)
+    time = 10
+    last = Math.min(7, progress)
+    assert.equal(job.next().done, progress === 0)
+    if (progress === 0) continue
+    time = 17
+    last = progress
+    assert.equal(job.next().done, progress === 7)
+    time = 20
+    assert.equal(job.next().done, true)
+  }
+})

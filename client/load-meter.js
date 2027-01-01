@@ -17,7 +17,7 @@ export function loadMeter(root) {
     current = null
     if (!root.hidden) root.hidden = true
   }
-  function update(key, name, [label, value], firstFrameSeconds) {
+  function update(key, name, [label, value, phase], firstFrameSeconds) {
     if (current !== key) {
       current = key
       peak = 0
@@ -26,12 +26,13 @@ export function loadMeter(root) {
     }
     set(title, name)
     set(stage, label)
+    root.toggleAttribute('data-compiling', phase === 'shaders')
     if (value > peak) {
       peak = Math.min(99, value)
       set(percent, peak + '%')
       bar.value = peak
     }
-    set(time, estimate(performance.now(), peak, firstFrameSeconds))
+    set(time, estimate(performance.now(), peak, firstFrameSeconds, phase === 'shaders'))
   }
   return { close, update }
 }

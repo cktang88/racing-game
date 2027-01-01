@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildProgress, estimateLoad, gridFrames, gridStatus } from '../client/load-progress.js'
+import { buildProgress, estimateLoad, gridFrames, gridStatus, shaderStatus } from '../client/load-progress.js'
 import { advanceBuild, endFrame } from '../client/build-steps.js'
 
 test('course progress follows completed generator steps and waits for a real phase change', () => {
@@ -63,4 +63,41 @@ test('late software adapter detection reserves time after the last texture uploa
   assert.equal(t(10800, 84, 6), '10 s elapsed')
   assert.equal(t(13100, 87, 6), 'About 2 s left')
   assert.equal(t(16000, 93, 6), '16 s elapsed')
+})
+
+test('compiling after a real first picture never masquerades as another grid draw', () => {
+  const first = ['Lighting the grid', 84, 'first']
+  const checking = ['Checking grid', 98, 'held']
+  for (const software of [true, false]) {
+    const [draw, start] = gridStatus(first, software, 0, false)
+    assert.equal(draw, 'Rendering grid 1/' + gridFrames(software))
+    const [, submitted] = gridStatus(first, software, 0, true)
+    const [stage, waiting] = gridStatus(first, software, 1, false)
+    assert.ok(start < submitted && submitted < waiting)
+    assert.equal(stage, 'Preparing shaders')
+    const partial = shaderStatus(true, 'Compiling shaders', 37, 80)
+    assert.equal(partial[0], 'Compiling shaders 37/80')
+    assert.ok(partial[1] > waiting && partial[1] < 94)
+    assert.equal(gridStatus(partial, software, 1, false), partial)
+    assert.equal(gridStatus(partial, software, 1, true), partial)
+    assert.equal(gridStatus(checking, software, 1, true), checking)
+    const pending = shaderStatus(true, 'Finishing GPU work')
+    assert.equal(gridStatus(pending, software, 1, false), pending)
+    assert.ok(pending[1] < gridStatus(['Lighting the grid', 84], software, 1, false)[1])
+  }
+})
+
+test('pre-grid program counts are bounded and replace stale scenery estimates', () => {
+  const start = shaderStatus(false, 'Compiling shaders')
+  const half = shaderStatus(false, 'Preparing shaders', 15, 30)
+  const finish = shaderStatus(false, 'Preparing shaders', 30, 30)
+  assert.ok(start[1] < half[1] && half[1] < finish[1] && finish[1] < 84)
+  assert.equal(half[0], 'Preparing shaders 15/30')
+  assert.deepEqual(shaderStatus(false, 'Preparing shaders', 31, 30), finish)
+  assert.equal(shaderStatus(true, 'Preparing shadows', 0, 0)[0], 'Preparing shadows')
+  const estimate = estimateLoad(1.5)
+  estimate(0, 5)
+  assert.match(estimate(3000, 74), /left/)
+  assert.equal(estimate(3100, start[1], 1.5, true), '3 s elapsed')
+  assert.equal(estimate(5100, half[1], 1.5, true), '5 s elapsed')
 })

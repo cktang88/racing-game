@@ -121,7 +121,11 @@ export function renderBridge(
   display.onResize(size => {
     // The old reply must not clear the redraw request. Paused replays
     // only submit a new pose while stale, including after a rotation.
+    // Resize invalidates the picture, but the same map is still loading.
+    // Preserve that phase until the replacement frame reports its work.
+    const stage = status
     invalidate()
+    status = stage
     worker.postMessage({ op: 'resize', size })
   })
   function call(name, args = []) {

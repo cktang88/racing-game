@@ -31,17 +31,41 @@ export function buildProgress(id) {
 
 export const gridFrames = software => (software ? 2 : 3)
 
-// The renderer reports 84 at first submit. Count each subsequent draw and
-// fence separately, keeping 100 reserved for a fully presented grid.
+// WebGL can link before drawing the grid. Software GL and WebGPU need
+// one real picture first. The overall bar weights the phases, while the
+// label always reports completed work in the active phase.
+const shaderPhases = {
+  'Compiling shaders': [0, 0.68],
+  'Preparing shaders': [0.68, 1],
+  'Preparing shadows': [0.68, 0.8],
+  'Preparing upscaling': [0.68, 0.92],
+  'Preparing adaptive shaders': [0.8, 0.92],
+  'Finishing GPU work': [0.93, 1],
+  'Updating textures': [1, 1]
+}
+
+export function shaderStatus(afterGrid, label, done, total) {
+  const [low, high] = shaderPhases[label] ?? [0, 1]
+  const measured = Number.isFinite(done) && Number.isFinite(total) && total > 0
+  const count = measured ? Math.max(0, Math.min(done, total)) : 0
+  const fraction = measured ? low + (high - low) * count / total : low
+  const percent = afterGrid ? 80 + Math.floor(13 * fraction) : 75 + Math.floor(8 * fraction)
+  return [measured ? label + ' ' + count + '/' + total : label, percent, 'shaders']
+}
+
 export function gridStatus(status, software, complete, submitted) {
-  if (!complete && !submitted && status[1] < 84) return status
+  const [, value, phase] = status
+  if (phase === 'shaders' || phase === 'held' || value < 84) return status
+  // The second software pass may only check a fence on the existing grid.
+  // Never announce a second draw until the renderer actually requests one.
+  if (phase === 'first' && complete) return ['Preparing shaders', 80, 'shaders']
   const count = gridFrames(software)
   const frame = Math.min(complete + 1, count)
-  const progress = (complete + (submitted ? 0.6 : 0)) / count
-  return [
-    (submitted ? 'Finishing grid ' : 'Rendering grid ') + frame + '/' + count,
-    Math.min(99, 84 + Math.round(15 * progress))
-  ]
+  const title = (submitted ? 'Finishing grid ' : 'Rendering grid ') + frame + '/' + count
+  if (phase === 'first') return [title, submitted ? 79 : 76]
+  if (!complete) return [title, submitted ? 89 : 84]
+  const progress = (complete - 1 + (submitted ? 0.8 : 0)) / (count - 1)
+  return [title, Math.min(99, 94 + Math.round(5 * progress))]
 }
 
 // Measure from the first milestone seen. A warm grid can skip scenery
@@ -49,12 +73,19 @@ export function gridStatus(status, software, complete, submitted) {
 // down to zero while the browser is still compiling the first picture.
 export function estimateLoad(firstFrameSeconds = 0) {
   let start, first, previous, estimate, measured
-  return (now, percent, graphicsSeconds = firstFrameSeconds) => {
+  return (now, percent, graphicsSeconds = firstFrameSeconds, compiling = false) => {
     if (start == null) {
       start = now
       first = previous = percent
     }
     const elapsed = (now - start) / 1000
+    // A scenery estimate cannot predict driver compilation or queue drains.
+    // Keep elapsed time alongside the driver's real completion counts.
+    if (compiling) {
+      estimate = undefined
+      previous = percent
+      return elapsed >= 1 ? Math.floor(elapsed) + ' s elapsed' : ''
+    }
     if (percent > previous) {
       previous = percent
       if (elapsed >= 0.55 && percent - first >= 9 && percent < 93) {
