@@ -1591,16 +1591,21 @@ test('custom lift fan, wing, wrap and sticker reach another client intact', limi
   const host = await client()
   const friend = await client()
   const kit = {
-    chassis: 'hover', model: 'flow', aero: 'split', livery: 'orbit', decal: 'twentyfour',
+    chassis: 'hover', model: 'prototype', aero: 'split', livery: 'orbit', decal: 'twentyfour',
     wheelStyle: 'prism', color: '#381077', accent: '#31e3ff', rims: '#ea9bfb'
   }
   host.send('create', { name: 'Lina', ...kit })
   const { code } = await host.next('lobby')
-  friend.send('join', { code, name: 'Ruth' })
+  const groupA = { model: 'touring', chassis: 'circuit', aero: 'rally', livery: 'groupa', decal: 'panel' }
+  friend.send('join', { code, name: 'Ruth', ...groupA })
   const lobby = await friend.next('lobby')
   await host.next('lobby')
   host.send('start')
   const grid = await friend.next('grid')
+  for (const [field, value] of Object.entries(groupA)) {
+    assert.equal(lobby.players[1][field], value, 'visitor lobby ' + field)
+    assert.equal(grid.race.cars[1][field], value, 'visitor grid ' + field)
+  }
   for (const [field, value] of Object.entries(kit)) {
     assert.equal(lobby.players[0][field], value, 'lobby ' + field)
     assert.equal(grid.race.cars[0][field], value, 'grid ' + field)

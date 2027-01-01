@@ -1,3 +1,4 @@
+import { buildParts, raceBuilds } from './race-builds.js'
 import { palettes } from './livery-palettes.js'
 import { options, readBuild, readSlots, sameBuild, readPortrait, portraitVersion, models } from './builds.js'
 import { initialGarage, lenses, tools } from './garage-menu.js'
@@ -128,6 +129,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       case 'tool':
         if (!Object.hasOwn(tools, v)) return
         state.tool = v
+        state.presets = false
         state.compare = false
         resetScroll = true
         inspect(tools[v][1])
@@ -139,7 +141,13 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
         resetScroll = true
         break
       }
+      case 'fit':
+        if (state.tool !== 'model' || !state.presets || !Object.hasOwn(raceBuilds, v)) return
+        change(buildParts(raceBuilds[v]))
+        break
+      case 'presets':
       case 'models':
+        state.presets = command === 'presets'
         state.compare = false
         resetScroll = true
         break
@@ -221,7 +229,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
   function back() {
     if (state.full) action('photo')
     else if (state.confirm >= 0) action('cancel')
-    else if (state.compare) action('models')
+    else if (state.compare || state.presets) action('models')
     else return false
     return true
   }

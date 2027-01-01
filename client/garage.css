@@ -559,6 +559,36 @@ body[data-inspection='full'] .bay-view {
 .bay-less svg {
   width: 0.937em;
 }
+.bay-shelf {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3em;
+  margin-bottom: 0.35em;
+}
+.bay-shelf button {
+  min-height: max(31px, 2.38em);
+  color: #d9e5f1;
+  background: #172739;
+  gap: 0.52em;
+  border-bottom: 2px solid #526881;
+}
+.bay-shelf button[aria-pressed='true'],
+.bay-shelf button:hover {
+  background: #243c53;
+  border-bottom-color: var(--bay-ice);
+  color: white;
+}
+.bay-shelf i {
+  font: 700 0.83em var(--sport);
+  color: var(--bay-ice);
+  letter-spacing: 0.08em;
+}
+.garage .grid-build .bay-part {
+  height: clamp(58px, 19.5cqh, 7em);
+}
+.garage .grid-build img {
+  transform: scale(1.12);
+}
 .bay-grid {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));

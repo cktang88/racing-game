@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import sirv from 'sirv'
+import { raceBuilds } from '../client/race-builds.js'
 import { MODELS } from '../shared/models.js'
 import { AERO, CHASSIS, DECAL, FINISH, LIVERY, WHEELS } from '../shared/styles.js'
 
@@ -34,6 +35,7 @@ try {
   await page.goto('http://127.0.0.1:' + server.address().port)
   const kinds = {
     model: MODELS,
+    build: Object.keys(raceBuilds),
     chassis: Object.keys(CHASSIS),
     aero: Object.keys(AERO),
     wheelStyle: Object.keys(WHEELS),
@@ -43,11 +45,17 @@ try {
     decal: Object.keys(DECAL).filter(v => v !== 'auto' && v !== 'none')
   }
   const chosen = process.argv.slice(2)
-  const ids = Object.entries(kinds).filter(([k]) => !chosen.length || chosen.includes(k))
+  const ids = Object.entries(kinds)
+    .map(([key, values]) => [
+      key,
+      values.filter(v => !chosen.length || chosen.includes(key) || chosen.includes(key + '-' + v))
+    ])
+    .filter(([, values]) => values.length)
   if (!ids.length) throw new Error('No matching category')
   const rows = await page.evaluate(async ids => {
     const T = await import('three')
     const { readProbe } = await import('/client/probe.js')
+    const { raceBuilds } = await import('/client/race-builds.js')
     const { palettes } = await import('/client/livery-palettes.js')
     const { createCar } = await import('/client/car.js')
     const scene = new T.Scene()
@@ -63,6 +71,7 @@ try {
     rim.position.set(5, 4, 2)
     scene.add(key, rim, new T.HemisphereLight(0xeaf8ff, 0xbfaeff, 1.23))
     const table = {
+      build: [5.98, -8, 3.29, -5.81, 0, 0.68, 0],
       model: [5.91, -8, 2.64, -6.28, 0, 0.71, 0],
       chassis: [5.62, -8, 2.31, 3.75, 0, 0.94, 0],
       aero: [4.38, -6.5, 2.68, 5.9, 0, 1.28, 1.261],
@@ -81,13 +90,14 @@ try {
           decal: 'none',
           finishStyle: 'gloss',
           livery: 'stock',
+          ...(field === 'build' && raceBuilds[pick]),
           ...(field === 'livery' && palettes[pick]),
           ...(field === 'turbine' ? { chassis: 'hover', wheelStyle: pick } : { [field]: pick })
         }
         const col =
           field === 'finishStyle'
             ? '#e94519'
-            : field === 'livery'
+            : field === 'livery' || field === 'build'
               ? d.color
               : field === 'model'
                 ? {
@@ -95,7 +105,10 @@ try {
                     pursuit: '#dc1c29',
                     flow: '#139aba',
                     volt: '#a18ff3',
-                    estate: '#418af7'
+                    estate: '#418af7',
+                    drag: '#ee481a',
+                    touring: '#3869df',
+                    prototype: '#e4edeb'
                   }[d.model]
                 : '#bacee0'
         const car = createCar(col, true, d.model, d.chassis, d.aero, d.finishStyle, d.livery, d.decal, d)
@@ -103,7 +116,7 @@ try {
         car.userData.shadow.visible = false
         scene.add(car)
         const thumb = document.createElement('canvas')
-        thumb.width = field === 'livery' || field === 'model' ? 320 : 232
+        thumb.width = field === 'build' || field === 'livery' || field === 'model' ? 320 : 232
         thumb.height = thumb.width / 2
         const c = thumb.getContext('2d')
         c.imageSmoothingQuality = 'high'
@@ -116,8 +129,8 @@ try {
           // Use the graphic's entire width. Several badges reach both door edges.
           c.drawImage(ink, 1, 11.5, 230, 92)
         } else {
-          const [size, x, y, z, a, b, k] = field === 'chassis' && pick === 'hover'
-            ? [5.84, -7.14, 4.57, 4.33, 0, 0.89, 0] : table[field]
+          const [size, x, y, z, a, b, k] =
+            field === 'chassis' && pick === 'hover' ? [5.84, -7.14, 4.57, 4.33, 0, 0.89, 0] : table[field]
           const camera = new T.OrthographicCamera(-size / 2, size / 2, size / 4, -size / 4, 0.1, 48)
           camera.position.set(x, y, z)
           camera.lookAt(a, b, k)

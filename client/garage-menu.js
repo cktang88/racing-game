@@ -1,3 +1,4 @@
+import { buildParts, raceBuilds } from './race-builds.js'
 import { palettes } from './livery-palettes.js'
 import { asset } from './assets.js'
 import { CARS } from '../shared/models.js'
@@ -161,10 +162,17 @@ function paint(driver, channel) {
 function matchPaint(driver) {
   const colors = palettes[driver.livery]
   const matched = Object.entries(colors).every(([k, v]) => v === driver[k])
-  const chips = Object.values(colors).map(c => `<span style="background:${c}"></span>`).join('')
-  const label = 'Match body, vinyl and ' + (driver.chassis === 'hover' ? 'fan' : 'rim') + ' paint to this livery'
-  return button('match', `<span class="bay-swatches">${chips}</span> ${matched ? 'Matched' : 'Match'}`,
-    'bay-match', `aria-label="${label}" title="${label}" aria-pressed="${matched}"`)
+  const chips = Object.values(colors)
+    .map(c => `<span style="background:${c}"></span>`)
+    .join('')
+  const label =
+    'Match body, vinyl and ' + (driver.chassis === 'hover' ? 'fan' : 'rim') + ' paint to this livery'
+  return button(
+    'match',
+    `<span class="bay-swatches">${chips}</span> ${matched ? 'Matched' : 'Match'}`,
+    'bay-match',
+    `aria-label="${label}" title="${label}" aria-pressed="${matched}"`
+  )
 }
 // Keep the installed part and adjacent choices within reach on short
 // displays, including when the selection is far down the catalogue.
@@ -181,13 +189,41 @@ function partPicker(driver, key) {
     ${button('step-next', icon('next'), 'bay-arrow', 'aria-label="Next ' + title + '"')}
   </div>`
 }
+function modelShelf(driver, presets) {
+  const tabs = `<div class="bay-shelf">
+    ${button('models', 'Models <i>' + number(Object.keys(models).length) + '</i>', '', pressed(!presets))}
+    ${button('presets', 'Race builds <i>' + number(Object.keys(raceBuilds).length) + '</i>', '', pressed(presets))}
+  </div>`
+  if (!presets)
+    return (
+      tabs +
+      grid(driver, 'model') +
+      '<div class="bay-legend">Stock performance<span>Before powers</span></div>' +
+      performance(driver.model)
+    )
+  const builds = Object.entries(raceBuilds).map(([id, build]) => {
+    const label = build.name + ', ' + models[build.model]
+    return button(
+      'fit-' + id,
+      thumb('build', id) + '<span>' + build.name + '</span>',
+      'bay-part',
+      pressed(sameBuild(buildParts(build), driver), label) + ' title="' + label + '"'
+    )
+  })
+  return (
+    tabs +
+    '<div class="bay-grid grid-build" style="--columns:3">' +
+    builds.join('') +
+    '</div><p class="bay-note">Choose a car and parts. Keeps your power.</p>'
+  )
+}
 function catalogue(driver, state, slots) {
   const key = state.tool
   if (key === 'slots') return builds(driver, state, slots)
   if (Object.hasOwn(channels, key)) return paint(driver, key)
   if (key === 'model') {
     if (state.compare) return comparison(driver.model, state.pin)
-    return `${grid(driver, key)}<div class="bay-legend">Stock performance<span>Before powers</span></div>${performance(driver.model)}`
+    return modelShelf(driver, state.presets)
   }
   return `${partPicker(driver, key)}${grid(driver, key)}<p class="bay-note">Cosmetic only</p>`
 }

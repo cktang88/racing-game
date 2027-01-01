@@ -12,6 +12,7 @@ import {
   readSlots,
   sameBuild
 } from '../client/builds.js'
+import { buildParts, raceBuilds } from '../client/race-builds.js'
 import { CARS, MODELS } from '../shared/models.js'
 import { TUNE } from '../shared/tuning.js'
 import { factoryPower, powerFor } from '../shared/powers.js'
@@ -157,4 +158,21 @@ test('the model picker shows both straight-line and cornering strengths before d
   )
   assert.equal(stockStats('touring').find(row => row.label === 'Corner grip').rank, 2)
   assert.equal(sirena.find(row => row.label === 'Corner grip').rank, 3)
+})
+
+test('every complete race build uses real editable parts and round-trips with the selected power', () => {
+  const builds = Object.values(raceBuilds)
+  assert.equal(new Set(builds.map(b => b.name)).size, builds.length)
+  assert.deepEqual(new Set(builds.map(b => b.model)), new Set(MODELS))
+  const signatures = new Set()
+  for (const design of builds) {
+    const parts = buildParts(design)
+    const saved = { ...parts, power: 'relay' }
+    assert.deepEqual(readBuild(saved), saved)
+    assert.deepEqual(readSlots(JSON.stringify([saved]))[0], saved)
+    assert.equal(powerFor(saved), saved.power)
+    assert.equal(powerFor({ ...parts, power: 'factory' }), factoryPower(parts.model))
+    signatures.add([parts.model, parts.chassis, parts.livery, parts.wheelStyle, parts.aero].join('/'))
+  }
+  assert.equal(signatures.size, builds.length)
 })

@@ -1,5 +1,7 @@
 // Production inspection flow on a small touchscreen and a desktop. Run
 // against npm start, or set RACE_URL for a separate release candidate.
+import { raceBuilds, buildParts } from '../client/race-builds.js'
+import { MODELS } from '../shared/models.js'
 import { palettes } from '../client/livery-palettes.js'
 import { AERO, DECAL, LIVERY, WHEELS } from '../shared/styles.js'
 import { inspectPhoto } from './car-photo.js'
@@ -82,7 +84,7 @@ try {
   await p.waitForFunction(() => !document.body.hasAttribute('data-opening'))
   await shoot(p, '01-build')
   await act(p, 'tool-model')
-  for (const model of ['pursuit', 'flow', 'estate', 'volt', 'pack']) {
+  for (const model of [...MODELS.slice(1), MODELS[0]]) {
     await act(p, 'pick-model-' + model)
     assert.equal((await body(p)).model, model)
     if (model === 'flow') {
@@ -177,6 +179,21 @@ try {
     name: 'Ren',
     track: 'lido'
   })
+  // Try complete race kits over an existing build with a non-factory
+  // power. The race identity and power must survive each one-step undo.
+  await act(p, 'tool-model')
+  await act(p, 'presets')
+  assert.equal(await p.locator('.grid-build button').count(), Object.keys(raceBuilds).length)
+  for (const [id, design] of Object.entries(raceBuilds)) {
+    await act(p, 'fit-' + id)
+    assert.deepEqual(await body(p), { ...choice, ...buildParts(design) })
+    assert.equal(await p.locator('[data-bay="fit-' + id + '"]').getAttribute('aria-pressed'), 'true')
+    if (id === 'stint') await shoot(p, '05-race-builds')
+    await act(p, 'undo')
+    assert.deepEqual(await body(p), choice)
+  }
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('[data-bay="pick-model-pack"]')
   await act(p, 'tool-slots')
   await act(p, 'save-0')
   await act(p, 'tool-model')
@@ -254,6 +271,11 @@ try {
   console.log('Garage parts, inspection, power, undo, saved slot replacement and reload verified')
   const m = await driver(390, 844, true)
   await garage(m)
+  await act(m, 'presets')
+  await act(m, 'fit-groupa')
+  await shoot(m, '08-race-builds')
+  await act(m, 'undo')
+  await act(m, 'models')
   await act(m, 'tool-livery')
   await act(m, 'pick-livery-hive')
   await checkSelection(m, 'livery', 'hive')
