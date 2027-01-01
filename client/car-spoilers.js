@@ -1,4 +1,5 @@
 import { range, loft, mix, carbon, deep, steel, silver, black, tau } from './car-curves.js'
+import { overhead, section, web } from './car-aero-studio.js'
 import { panel, pin, seatHeight, shoe } from './car-aero.js'
 import { tailKits } from './aero-layout.js'
 
@@ -8,13 +9,12 @@ import { tailKits } from './aero-layout.js'
 // brake circuit. No per-frame meshes or materials are needed for a kit.
 function foil(m, p, detailed, stations, finish, lamp = false, curved = false) {
   const skin = detailed && finish === 'weave' ? 'weave' : finish === 'paint' ? 'paint' : 'trim'
-  const rows = (curved && detailed ? loft(stations, 3) : stations).map(
-    ([x, y, z, chord, width, rise, bank = 0]) => {
-      const dx = width * Math.sin(bank),
-        dy = width * Math.cos(bank)
-      return (u, v, offset = 0) => p(x + v * dx, y + v * dy - (1 - u) * rise, z - (1 - u) * chord + offset)
-    }
-  )
+  const span = curved && detailed ? loft(stations, m.studio ? 8 : 3) : stations
+  const rows = span.map(([x, y, z, chord, width, rise, bank = 0]) => {
+    const dx = width * Math.sin(bank),
+      dy = width * Math.cos(bank)
+    return (u, v, offset = 0) => p(x + v * dx, y + v * dy - (1 - u) * rise, z - (1 - u) * chord + offset)
+  })
   const patch = (key, profile, tint) =>
     m.patch(
       key,
@@ -37,11 +37,17 @@ function foil(m, p, detailed, stations, finish, lamp = false, curved = false) {
     [0.68, -0.47],
     [1, -0.32]
   ]
-  const upper = detailed ? top : [top[0], top[2], top[5]]
-  const bottom = detailed ? lower : [lower[0], lower[3], lower[5]]
+  const [upper, bottom] = m.studio
+    ? section(lamp)
+    : detailed
+      ? [top, lower]
+      : [
+          [top[0], top[2], top[5]],
+          [lower[0], lower[3], lower[5]]
+        ]
   patch(skin, upper, carbon)
   patch('trim', bottom, deep)
-  patch('trim', [lower[5], top[0]], steel)
+  patch('trim', [bottom.at(-1), upper[0]], steel)
   if (lamp)
     patch('lamp', [
       [1, -0.29, 0.001],
@@ -52,7 +58,7 @@ function foil(m, p, detailed, stations, finish, lamp = false, curved = false) {
     ])
   for (const row of [rows[0], rows.at(-1)]) {
     if (row(1, 0)[0] === 0) continue
-    const edge = [...upper, ...bottom.slice(1), top[0]].map(uv => row(...uv))
+    const edge = [...upper, ...bottom.slice(1), upper[0]].map(uv => row(...uv))
     m.patch('trim', [edge, edge.map(() => row(0.5, 0))], carbon)
   }
 }
@@ -60,6 +66,7 @@ function foil(m, p, detailed, stations, finish, lamp = false, curved = false) {
 // The top and base can follow different sweep angles. One bevel on each
 // corner lets a painted pillar catch the thin light strips in the garage.
 function strut(m, p, stations, finish, detailed) {
+  if (m.studio) return web(m, p, stations, finish === 'paint')
   const rows = stations.map(([x, y, z, width, chord]) => {
     const at = (a, b) => p(x + a * width, y, z + b * chord)
     return detailed
@@ -82,7 +89,7 @@ function strut(m, p, stations, finish, detailed) {
 }
 
 function lip(m, p, seat, detailed, width) {
-  const rows = range(detailed ? 24 : 10).map(t => {
+  const rows = range(m.studio ? 41 : detailed ? 24 : 10).map(t => {
     const x = width * t,
       base = x * (m.modelId === 'estate' ? 0.765 : 0.87)
     const z = 2.149 - 0.16 * t ** 4
@@ -105,20 +112,22 @@ function lip(m, p, seat, detailed, width) {
       p(base, h - 0.016, z)
     ]
   })
+  const skins = m.studio ? rows.map(row => loft(row, 4)) : rows
+  const k = m.studio ? 4 : 1
   m.patch(
     'paint',
-    rows.map(r => r.slice(0, 4))
+    skins.map(r => r.slice(0, 3 * k + 1))
   )
   m.patch(
     detailed ? 'weave' : 'trim',
-    rows.map(r => r.slice(3, 7)),
+    skins.map(r => r.slice(3 * k, 6 * k + 1)),
     carbon
   )
   m.patch(
     'paint',
-    rows.map(r => r.slice(6))
+    skins.map(r => r.slice(6 * k))
   )
-  const tip = rows.at(-1)
+  const tip = skins.at(-1)
   m.patch('trim', [tip, tip.map(() => tip[0])], deep)
 }
 
@@ -126,7 +135,7 @@ function lip(m, p, seat, detailed, width) {
 // between the aluminium louvres. The outer corners cantilever off the plinth.
 function whale(m, p, seat, detailed, width) {
   const h = seat(0, 2.05)
-  const body = range(detailed ? 15 : 6).map(t => {
+  const body = range(m.studio ? 24 : detailed ? 15 : 6).map(t => {
     const x = 0.706 * t
     const z = 2.15 - t ** 4 * 0.044
     return [
@@ -250,36 +259,39 @@ function split(m, p, seat, detailed, width) {
 
 function swan(m, p, seat, detailed, width) {
   shoe(m, p, seat, detailed)
-  const base = seat(0.571, 1.91)
-  strut(
-    m,
-    p,
-    [
-      [0.571, base + 0.014, 1.938, 0.042, 0.097],
-      [0.571, 1.074, 1.902, 0.023, 0.048],
-      [0.571, 1.248, 1.789, 0.016, 0.042],
-      [0.571, 1.426, 1.793, 0.017, 0.048],
-      [0.571, 1.484, 1.913, 0.021, 0.168]
-    ],
-    'trim',
-    detailed
-  )
-  panel(
-    m,
-    p,
-    [
-      [1.796, 1.49],
-      [1.93, 1.363],
-      [2.112, 1.378],
-      [2.131, 1.472],
-      [2.065, 1.505]
-    ],
-    0.548,
-    0.594,
-    'trim',
-    detailed,
-    detailed
-  )
+  if (m.studio) overhead(m, p, seat)
+  else {
+    const base = seat(0.571, 1.91)
+    strut(
+      m,
+      p,
+      [
+        [0.571, base + 0.014, 1.938, 0.042, 0.097],
+        [0.571, 1.074, 1.902, 0.023, 0.048],
+        [0.571, 1.248, 1.789, 0.016, 0.042],
+        [0.571, 1.426, 1.793, 0.017, 0.048],
+        [0.571, 1.484, 1.913, 0.021, 0.168]
+      ],
+      'trim',
+      detailed
+    )
+    panel(
+      m,
+      p,
+      [
+        [1.796, 1.49],
+        [1.93, 1.363],
+        [2.112, 1.378],
+        [2.131, 1.472],
+        [2.065, 1.505]
+      ],
+      0.548,
+      0.594,
+      'trim',
+      detailed,
+      detailed
+    )
+  }
   foil(
     m,
     p,
@@ -321,8 +333,10 @@ function swan(m, p, seat, detailed, width) {
       'weave',
       edge.map(([z, y, low]) => [p(width + 0.002, y, z), p(width + 0.002, low, z)])
     )
-    pin(m, p, 0.594, 1.451, 1.959, 0.015, 0.05)
-    pin(m, p, 0.594, 1.458, 2.066, 0.015, 0.05)
+    if (!m.studio) {
+      pin(m, p, 0.594, 1.451, 1.959, 0.015, 0.05)
+      pin(m, p, 0.594, 1.458, 2.066, 0.015, 0.05)
+    }
     pin(m, p, width, 1.345, 1.859, 0.016, 0.054)
     pin(m, p, width, 1.397, 2.137, 0.016, 0.054)
   }
@@ -413,6 +427,7 @@ function rally(m, p, seat, detailed, width) {
         false
       )
     }
+    if (m.studio) return
     const edge = (t, u) =>
       p(0.771 + 0.099 * t, 1.098 + 0.347 * t, 1.975 + 0.109 * t + u * (0.136 - 0.011 * t))
     m.patch('weave', [
@@ -506,7 +521,7 @@ function drag(m, p, seat, detailed, width) {
   const cylinder = (lo, hi, r, tint) =>
     m.patch(
       'trim',
-      range(detailed ? 8 : 4, 0, tau).map(a => [point(lo, r, a), point(hi, r, a)]),
+      range(m.studio ? 22 : detailed ? 8 : 4, 0, tau).map(a => [point(lo, r, a), point(hi, r, a)]),
       tint
     )
   cylinder(0, 1, 0.011, silver)
@@ -518,6 +533,17 @@ function drag(m, p, seat, detailed, width) {
     cylinder(0, 0.124, 0.022, carbon)
     cylinder(0.3, 0.49, 0.016, steel)
     cylinder(0.93, 1, 0.02, carbon)
+    if (m.studio) {
+      for (const t of [0.307, 0.459]) {
+        const collar = range(6, 0, tau).map(a => [
+          point(t - 0.008, 0.011, a),
+          point(t, 0.021, a),
+          point(t + 0.028, 0.021, a),
+          point(t + 0.036, 0.011, a)
+        ])
+        m.patch('trim', collar, steel)
+      }
+    }
   }
 }
 

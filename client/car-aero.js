@@ -1,4 +1,5 @@
-import { range, mix, tau, carbon, deep, black, steel, silver } from './car-curves.js'
+import { socket, sole } from './car-aero-studio.js'
+import { loft, range, mix, tau, carbon, deep, black, steel, silver } from './car-curves.js'
 import { tailKits } from './aero-layout.js'
 
 // Sweep a bevel around the entire edge of an endplate. Fillets are tangent
@@ -16,7 +17,7 @@ export function panel(m, at, points, x0, x1, finish, detailed, bevel = true) {
     }
     const a = join(-1),
       b = join(1)
-    for (const t of range(detailed ? 3 : 1)) {
+    for (const t of range(m.studio ? 7 : detailed ? 3 : 1)) {
       loop.push([mix(mix(a[0], z, t), mix(z, b[0], t), t), mix(mix(a[1], y, t), mix(y, b[1], t), t)])
     }
   }
@@ -25,7 +26,21 @@ export function panel(m, at, points, x0, x1, finish, detailed, bevel = true) {
   const inner = ring(x0, 0.064),
     outer = ring(x1, 0.064)
   const width = x1 - x0
-  const wall = bevel ? [inner, ring(x0 + width * 0.31, 0), ring(x1 - width * 0.31, 0), outer] : [inner, outer]
+  const wall =
+    m.studio && bevel
+      ? [
+          inner,
+          ring(x0 + 0.058 * width, 0.023),
+          ring(x0 + 0.19 * width, 0.005),
+          ring(x0 + 0.315 * width, 0),
+          ring(x1 - 0.315 * width, 0),
+          ring(x1 - 0.19 * width, 0.005),
+          ring(x1 - 0.058 * width, 0.023),
+          outer
+        ]
+      : bevel
+        ? [inner, ring(x0 + width * 0.31, 0), ring(x1 - width * 0.31, 0), outer]
+        : [inner, outer]
   m.patch(finish, wall, deep)
   for (const [x, edge] of [
     [x0, inner],
@@ -105,6 +120,7 @@ export function seatHeight(deck, frame, from = 0.508, to = 0.634) {
 // Turned socket pins, with a conical washer and recessed six-sided drive.
 // The shank goes through the entire adjustment plate.
 export function pin(m, p, x, y, z, r, depth) {
+  if (m.studio) return socket(m, p, x, y, z, r, depth)
   const q = range(6, 0, tau)
   const rings = q.map(a => {
     const point = (u, d) => p(x + d, y + r * u * Math.sin(a), z + r * u * Math.cos(a))
@@ -160,7 +176,7 @@ export function shoe(m, p, seat, detailed) {
     [-0.062, 1.842],
     [-0.043, 1.799]
   ]
-  const edge = outline.map(([d, z]) => {
+  const edge = (m.studio ? sole(outline) : outline).map(([d, z]) => {
     const x = 0.571 + d,
       y = seat(x, z)
     const point = (u, h) => p(0.571 + d * u, y + h, 1.977 + (z - 1.977) * (0.75 + 0.25 * u))
@@ -181,7 +197,10 @@ export function shoe(m, p, seat, detailed) {
   m.patch('trim', [top, top.map(() => centre)], carbon)
   if (detailed) {
     const up = (y, x, z) => p(x, y, z)
-    for (const z of [1.84, 2.115]) pin(m, up, seat(0.612, z) + 0.029, 0.612, z, 0.013, 0.023)
+    for (const z of [1.84, 2.115]) {
+      pin(m, up, seat(0.612, z) + 0.029, 0.612, z, 0.013, 0.023)
+      if (m.studio) pin(m, up, seat(0.53, z) + 0.029, 0.53, z, 0.013, 0.023)
+    }
   }
 }
 
@@ -192,7 +211,7 @@ function tower(m, p, seat, detailed) {
     [2.065, 2.033, false]
   ]) {
     const base = seat(0.571, z0) + 0.018
-    const ribs = range(detailed ? 7 : 2).map(t => {
+    const ribs = range(m.studio ? 18 : detailed ? 7 : 2).map(t => {
       const y = mix(base, 1.524, t)
       const z = mix(z0, z1, t) + (front ? 0.031 : 0.058) * Math.sin(Math.PI * t)
       const x = mix(0.571, 0.784, t) + 0.017 * Math.sin(Math.PI * t)
@@ -294,7 +313,7 @@ function wingSection(t) {
 function blades(m, detailed) {
   // Use a continuous centre station so the reflection does not kink
   // into a V at x=0. Split the normal across the trailing edge.
-  const sections = range(detailed ? 18 : 8, -1, 1).map(wingSection)
+  const sections = range(m.studio ? 36 : detailed ? 18 : 8, -1, 1).map(wingSection)
   const skin = (profile, finish, dye) =>
     m.patch(
       finish,
@@ -332,7 +351,11 @@ function blades(m, detailed) {
   ]
   const ribs = (profile, finish) => {
     skin(
-      detailed ? profile : profile.filter((_, i) => i % 2 === 0 || i === profile.length - 1),
+      m.studio
+        ? loft(profile, 3)
+        : detailed
+          ? profile
+          : profile.filter((_, i) => i % 2 === 0 || i === profile.length - 1),
       finish,
       carbon
     )
