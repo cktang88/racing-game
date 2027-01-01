@@ -74,7 +74,7 @@ async function lap(track) {
           op: 'frame', sequence: ++sequence, mode: 'race', first, ages, faro, scoop,
           args: [dt, race, race.cars[0], false, dt]
         })
-        if (data.drawn) return { links: data.links, ms: Math.round(performance.now() - start) }
+        if (data.drawn) return { links: data.links, firstUses: data.firstUses, ms: Math.round(performance.now() - start) }
         if (performance.now() - start > 120000) throw new Error('Timed out at ' + phases.at(-1))
         await new Promise(resolve => setTimeout(resolve, 4))
       }
@@ -85,16 +85,17 @@ async function lap(track) {
   function render(dt, events = []) {
     return tab.evaluate(payload => window.draw(payload), { race, dt, ages: Array.from(ages), faro: ages.faro, scoop: ages.scoop, events })
   }
-  let links, gridMs = 0
+  let links, uses, gridMs = 0
   for (let i = 0; i < adapter.frames; i++) {
     const result = await render(1 / 60)
     gridMs += result.ms
     links = result.links
+    uses = result.firstUses
   }
-  assert(links > 0)
-  const warmed = links
+  assert(links > 0 && uses > 0)
+  const warmed = links, drawn = uses
   const phases = await tab.evaluate(() => window.phases)
-  const late = [], frames = [], seen = new Set()
+  const late = [], stations = [], frames = [], seen = new Set()
   let last = 0, tick = 0
   while (me.s < track.length && tick < 60 * 200) {
     for (let i = 0; i < step; i++) {
@@ -111,12 +112,14 @@ async function lap(track) {
         if (car && Math.abs(track.gap(event.s - me.s)) < 175) events.push(['impact', event, car, car === me])
       } else events.push(['event', event, car])
     }
-    const { links: count, ms } = await render(Math.min(0.1, step / 60), events)
+    const { links: count, firstUses, ms } = await render(Math.min(0.1, step / 60), events)
     const active = cues[track.id].filter((_, i) => ages[i] >= 0 && ages[i] < 5).map(c => c[0] + '@' + c[2])
     for (const key of active) seen.add(key)
     const frame = { m: Math.round(me.s), ms, active, events: events.map(([, e]) => e.type) }
     if (count > links) late.push({ ...frame, added: count - links })
+    if (firstUses > uses) stations.push({ ...frame, added: firstUses - uses })
     links = count
+    uses = firstUses
     frames.push(frame)
   }
   assert(me.s >= track.length)
@@ -126,6 +129,7 @@ async function lap(track) {
   console.log(JSON.stringify({
     track: track.id, quality, step, ratio, adapter: adapter.name, metres: Math.round(me.s), frames: frames.length,
     warmed, live: links - warmed, late, gridMs, p50: p(.5), p95: p(.95), worst: ordered.slice(-4).reverse(),
+    firstUse: { grid: drawn, live: uses - drawn, stations },
     stages: phases.filter((s, i) => i === phases.length - 1 || !/\d+\/\d+/.test(s) || !/\d+\/\d+/.test(phases[i + 1])),
     cues: [...seen], ...(process.env.RAW && { frames })
   }))

@@ -56,7 +56,7 @@ export function* warmShaders(renderer, ready, worker, now = () => performance.no
 // stay as they are, since their number is part of every lit shader.
 // Owners list parts that are swapped in later as userData.spares.
 // Returns an undo.
-export function revealShaders(scene) {
+export function revealShaders(scene, select) {
   const seen = new Set(),
     saved = [],
     fitted = []
@@ -90,11 +90,12 @@ export function revealShaders(scene) {
       object.visible = true
       object.frustumCulled = false
       if (object.geometry && object.material) {
-        const key = layout(object)
+        const key = select ? null : layout(object)
         // Zero layers skip this object but still visit its children.
-        if (seen.has(key) && !keep) object.layers.mask = 0
+        const include = select ? select(object) : keep || !seen.has(key)
+        if (!include) object.layers.mask = 0
         else {
-          seen.add(key)
+          if (key) seen.add(key)
           // Distant scenery starts on the layer only shadows can see.
           object.layers.enable(0)
         }
@@ -119,6 +120,73 @@ export function revealShaders(scene) {
       object.layers.mask = mask
     }
     for (const spare of fitted) spare.removeFromParent()
+  }
+}
+
+// Some software drivers defer native code generation until the first
+// draw, even after a successful link. Exercise one triangle per newly linked
+// program on the private HDR target. Nothing advances simulation or reaches
+// the canvas. Finish every restore before yielding to edits or a rematch.
+export function* warmEffects(renderer, target, scene, camera, linked, report) {
+  const pending = new Set(renderer.info.programs.filter(p => !linked.has(p)))
+  if (!pending.size || renderer.shadowMap.enabled) return
+  report('Preparing effects')
+  yield endFrame
+  const limit = 10
+  while (pending.size && !renderer.shadowMap.enabled) {
+    const samples = [], ranges = new Map(), instances = new Map()
+    const previous = renderer.getRenderTarget()
+    const viewport = target.viewport.clone(), scissor = target.scissor.clone(), scissorTest = target.scissorTest
+    const undo = revealShaders(scene, object => {
+      if (samples.length >= limit || !object.material.visible || object.isBatchedMesh) return false
+      const geometry = object.geometry
+      if (!geometry.attributes.position?.count || (geometry.index ?? geometry.attributes.position).count < 3) return false
+      if (object.isInstancedMesh && !object.instanceMatrix.count) return false
+      const state = renderer.properties.get(object.material)
+      let program = state.currentProgram
+      // Spire's cliff shares a material with the falling, instanced rocks.
+      // Match the actual input layout before consuming the rockfall program.
+      if (state.programs?.size > 1) {
+        program = undefined
+        for (const variant of state.programs.values()) {
+          if (!pending.has(variant)) continue
+          if (!!variant.getAttributes().instanceMatrix !== !!object.isInstancedMesh) continue
+          program = variant
+          break
+        }
+      }
+      if (!pending.delete(program)) return false
+      samples.push(object)
+      return true
+    })
+    try {
+      if (!samples.length) return
+      for (const object of samples) {
+        if (object.isInstancedMesh) {
+          instances.set(object, object.count)
+          object.count = 1
+        }
+        const geometry = object.geometry
+        if (!ranges.has(geometry)) ranges.set(geometry, { ...geometry.drawRange })
+        geometry.setDrawRange(0, 3)
+      }
+      // A viewport alone does not constrain WebGL's attachment clear.
+      target.viewport.set(0, 0, 2, 2)
+      target.scissor.copy(target.viewport)
+      target.scissorTest = true
+      renderer.setRenderTarget(target)
+      renderer.render(scene, camera)
+    } finally {
+      for (const [object, count] of instances) object.count = count
+      for (const [geometry, range] of ranges) geometry.setDrawRange(range.start, range.count)
+      undo()
+      target.viewport.copy(viewport)
+      target.scissor.copy(scissor)
+      target.scissorTest = scissorTest
+      renderer.setRenderTarget(previous)
+    }
+    if (samples.length < limit) return
+    yield endFrame
   }
 }
 

@@ -360,6 +360,9 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
         display.presenting?.()
       }
     }
+    // Software GL has already drawn the grid here. Only programs first
+    // linked for hidden effects or detached car parts need a trial draw.
+    if (software && inWorker && !renderer.shadowMap.enabled) job.linked = new Set(renderer.info.programs)
     report('Compiling shaders')
     const ready = gpu
       ? gpu.compile(scene, camera, optics, quality === 'auto', () => warming === job, report)
@@ -377,6 +380,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     primed = yield* warmShaders(
       renderer, ready, inWorker && !gpu, undefined, gpu ? 15000 : 2200, report, lastProgress
     )
+    if (primed && warming.linked) yield* film.prepareEffects(scene, camera, warming.linked, report)
     if (changedImages()) {
       report('Updating textures')
       yield* warmGrid(scene)

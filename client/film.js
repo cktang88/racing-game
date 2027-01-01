@@ -1,3 +1,4 @@
+import { warmEffects } from './warm-grid.js'
 import {
   BufferGeometry,
   BufferAttribute,
@@ -478,6 +479,7 @@ export function createFilm(renderer, software) {
       renderer.setRenderTarget(previous)
     }
   }
+  render.prepareEffects = (scene, view, linked, report) => warmEffects(renderer, target, scene, view, linked, report)
   return render
   function render(scene, view, lens, scale, output = null, racing = false, warmSun = null, fraction = 1) {
     info.reset()

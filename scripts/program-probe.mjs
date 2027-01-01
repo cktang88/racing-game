@@ -2,14 +2,24 @@
 // between requests, without querying shader status or forcing a flush.
 export function countPrograms() {
   const api = WebGL2RenderingContext.prototype
-  const link = api.linkProgram, send = self.postMessage
-  let count = 0
+  const link = api.linkProgram, use = api.useProgram, send = self.postMessage
+  const used = new WeakSet()
+  let count = 0, firstUses = 0
   api.linkProgram = function (program) {
     count++
     return link.call(this, program)
   }
+  // A driver can defer work until an already linked program is used.
+  // Count the first bind separately, including programs linked on the grid.
+  api.useProgram = function (program) {
+    if (program && !used.has(program)) {
+      used.add(program)
+      firstUses++
+    }
+    return use.call(this, program)
+  }
   self.postMessage = function (message, ...rest) {
-    if (message?.op === 'frame') message = { ...message, links: count }
+    if (message?.op === 'frame') message = { ...message, links: count, firstUses }
     return send.call(this, message, ...rest)
   }
 }

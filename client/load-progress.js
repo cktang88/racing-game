@@ -36,7 +36,8 @@ export const gridFrames = software => (software ? 2 : 3)
 // label always reports completed work in the active phase.
 const shaderPhases = {
   'Compiling shaders': [0, 0.68],
-  'Preparing shaders': [0.68, 1],
+  'Preparing shaders': [0.68, 0.95],
+  'Preparing effects': [1, 1],
   'Preparing shadows': [0.68, 0.8],
   'Preparing upscaling': [0.68, 0.92],
   'Preparing adaptive shaders': [0.8, 0.92],
