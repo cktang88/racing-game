@@ -36,6 +36,12 @@ Choose **Model → Race builds** for 20 editable combinations. See the first fou
 
 Choose **Models** for the eight-car comparison. The six readings use the stock car before driver powers. Sirena R has the quickest steering response and earns the most boost from a clean drift. Its grip ranks third behind Brina RS and Corsa T24. Pick **Compare** to see all twelve figures. The camera follows each part selection. Select **Tail** to [see the driver plate](racing/garage/tail.jpg).
 
+### Saved paint and keyboard controls
+
+Press **Z** to undo a change while editing. When a long livery or sticker list scrolls back, the keyboard follows the restored tile. **Enter** keeps that selection. If you were using the step arrows or **Match**, focus stays on that control.
+
+Saved cars keep their parts independently of the picture. When an older picture no longer matches the current artwork, selecting **Load** for that car makes a fresh thumbnail. A matching race build can show its catalogue image immediately. Loading one slot leaves the other cars alone. If a car changes before a cold save can take its picture, the next load can try again.
+
 ## Lighting review
 
 These are fixed views from the WebGL renderer. The cockpit glass and wheel surfaces are easiest to compare at full size. On [Via Imperia](via-imperia.md), compare the silhouettes above the launch ramp and the reflected sunlight on the pavers. The pine canopies still have repeated shapes at close range, and the roadside hedges lose definition at speed.

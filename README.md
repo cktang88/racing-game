@@ -4,7 +4,7 @@
 
 [![Three stunt planes cross the high bridge at sunset on Spire Pass](docs/racing/field/spire-flight.webp)](#a-lap-in-pictures)
 
-[Watch all six circuits in 32 seconds](docs/racing/field/ride.mp4) · [Find a scene by timestamp](docs/course-action.md#eight-passes-in-32-seconds) · [Browse the garage](#pick-a-car) · [See 19 more liveries](docs/racing-graphics.md#nineteen-more-racing-liveries)
+[Watch all six circuits in 32 seconds](docs/racing/field/ride.mp4) · [Find a scene by timestamp](docs/course-action.md#eight-passes-in-32-seconds) · [Browse the garage](#pick-a-car) · [See 19 more liveries together](docs/racing/garage/lineup.webp)
 
 Jump the pack above the coast, thread a six-wheeler through a canyon or drift through Nami’s lantern market after rain. Pick your car, fit one of **12 driver powers** and race seven rivals alone or with friends. The same 60 Hz simulation runs the solo championship and the multiplayer server.
 
@@ -36,7 +36,7 @@ Pick a circuit, change your car or open a race as soon as the menu appears. The 
 
 If a solo race takes a while to draw its first picture on the CPU, the countdown can start at **5**. The game uses **5** and **4** to finish preparing the cars and scenery. **4** can hold a little longer on a slow machine. You still get the full **3, 2, 1** before **GO!** and the race clock stays stopped until launch. You can pause and open **Settings** while the circuit loads. Choose **Resume** when you’re ready.
 
-On a slower laptop, start with **Settings → Graphics → Adaptive**. The 3D picture never drops below 1280 × 720. Smaller pictures are upscaled to your screen. The controls, driver names and speedometer stay sharp. Choose **Performance** to always race at 720p. Turn on **Show stats** to see your FPS and whether you have WebGPU or WebGL. Open `/benchmark` on the game's address to measure your computer. If a solo frame stalls, the race slows down so you can still react to the next turn. Online races stay on the server clock. If the countdown starts before your first picture appears, you can still hold **Gas** through the start. The meter shows **GO!** and then **Race live**. [Compare frame times and pixel writes on all six tracks](docs/performance.md#performance-mode-across-six-circuits).
+On a slower laptop, start with **Settings → Graphics → Adaptive**. The 3D picture keeps at least as many pixels as 1280 × 720, or the full window if it has fewer pixels. On larger displays the game can upscale the scene. The controls, driver names and speedometer stay sharp. Choose **Performance** to target 720p. Turn on **Show stats** to see your FPS and whether you have WebGPU or WebGL. Open `/benchmark` on the game's address to measure your computer. If a solo frame stalls, the race slows down so you can still react to the next turn. Online races stay on the server clock. If the countdown starts before your first picture appears, you can still hold **Gas** through the start. The meter shows **GO!** and then **Race live**. [Compare frame times and pixel writes on all six tracks](docs/performance.md#performance-mode-across-six-circuits).
 
 To compare settings on your machine, drive for a few seconds after **GO**, then open **Pause → Settings**. **Last drive** shows the most recent two-second sample of new race frames and the graphics preset used. Try another preset and resume to collect a new sample. Loading, pauses and time in a hidden tab don’t count.
 

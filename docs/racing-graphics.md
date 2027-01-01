@@ -18,9 +18,9 @@ These are game exports from **Inspect → Save photo**. Click a photo to see the
 
 ## Nineteen more racing liveries
 
-**Touring Cup · Brina RS** is on the **Super Touring** build. Look for the split nose and the sharp colour change behind the door. Compare that square shoulder with the long arc on Hypercar in the [livery tray](#in-the-editor). The 24 is a separate number board. The small red blocks stay red when you change the blue vinyl.
+[![All nineteen racing liveries with the model and design names beneath each car](racing/garage/lineup.webp)](racing/garage/lineup.webp)
 
-[![Super Touring estate with contrasting front corners, a square blue rear quarter and a 24 board](racing/garage/wagon.webp)](racing/garage/wagon.webp)
+[**Touring Cup · Brina RS**](racing/garage/wagon.webp) is on the **Super Touring** build. Look for the split nose and the sharp colour change behind the door. Compare that square shoulder with the long arc on Hypercar in the [livery tray](#in-the-editor). The 24 is a separate number board. The small red blocks stay red when you change the blue vinyl.
 
 For the other eighteen, try the matched colours on any model. Use **Sticker → Factory** for the illustrated door numbers. The paint changes work on the raised car, Hover and the single-seater too.
 
@@ -89,7 +89,7 @@ The four starting points were front, rear-quarter and side views of contemporary
 - **Tint.** Each design uses a [shared sheet](../client/livery-trim.js). Changing the paint changes the shader inputs. A separate version of the sheet is needed only when a printed number or lettering would conflict with a sticker or roof opening.
 - **Existing builds.** Saved slots and online rooms keep their catalogue keys. Older wraps pick up the new art. For example, the old `blossom` key selects Sprint. Old thumbnail versions are discarded independently of saved parts.
 
-The [album script](../scripts/garage-album.mjs) uses Chromium and a production build. It checks the selected parts, positions each camera and saves the game's exports to `artifacts/garage-album/`. Leave off the photo names for the complete set. The images on this page are WebP copies at the exported resolution. For neutral lighting, use the [diagnostic renderer](../scripts/inspect-cars.mjs).
+The [album script](../scripts/garage-album.mjs) uses Chromium and a production build. It checks the selected parts, positions each camera and saves the game's exports to `artifacts/garage-album/`. Leave off the photo names for the complete set. The individual photos are WebP copies at the exported resolution. The comparison sheet above labels nineteen of those photos with their in-game names. For neutral lighting, use the [diagnostic renderer](../scripts/inspect-cars.mjs).
 
 ```sh
 npm run build
