@@ -50,6 +50,16 @@ The five returning liveries cover a touring car, a drag car, stock car racing an
 | --- | --- |
 | [![Fluorescent yellow panels wrap around the wheel pods of a dark prototype](racing/garage/stint.webp)](racing/garage/stint.webp) | [![Fuji 51 in red over a white roof and black lower tunnels](racing/garage/fuji.webp)](racing/garage/fuji.webp) |
 
+### From the chase camera
+
+[Compare all 28 liveries on Costa Lido](racing/garage/chase.webp). Each crop comes from a 1,280 × 720 race frame. The cars enter the same turn one simulation tick apart. Look for the number on the roof of Speedway and the dark panel behind the chrome letters on Wind tunnel.
+
+On Falco S, the old carbon shading covered the rear fenders, so even bright vinyl looked almost black. The [body mesh](../client/car-pursuit.js) now keeps the tops of the fenders in the team colours. The intake, engine glass and lower carbon panels keep their original materials. The five Falco captures kept the same draw and triangle counts after the change. For instance, both Papaya frames had 233 draws and 503,674 triangles including the track and other cars.
+
+The left column shows the [earlier version](https://github.com/cktang88/racing-game/commit/5b7157a). The right shows the [revised car](https://github.com/cktang88/racing-game/commit/d7e3970). From the top, compare Papaya's orange wheel arches, Verde Oro's gold bands and the white and navy wedges on Hill sprint.
+
+[![Three pairs of race captures comparing the dark Falco rear deck with the refreshed racing liveries](racing/garage/falco.webp)](racing/garage/falco.webp)
+
 ### In the editor
 
 [![Rosa Sport and the Match swatches in the Livery tray](racing/garage/rosa-ui.webp)](racing/garage/rosa-ui.webp)
@@ -91,12 +101,14 @@ The four starting points were front, rear-quarter and side views of contemporary
 
 The [album script](../scripts/garage-album.mjs) uses Chromium and a production build. It checks the selected parts, positions each camera and saves the game's exports to `artifacts/garage-album/`. Leave off the photo names for the complete set. The individual photos are WebP copies at the exported resolution. The comparison sheet above labels nineteen of those photos with their in-game names. For neutral lighting, use the [diagnostic renderer](../scripts/inspect-cars.mjs).
 
-The [WebGPU check](../scripts/webgpu.mjs) saves chase views to `artifacts/gpu/`. Use `BUILDS=all` for all 20 presets. Use `BUILDS=album` to drive each of the [cars in the photos](../scripts/garage-photos.mjs) through the same corner. The latter checks that the list covers every livery once, including unwrapped Stock on the single-seater. The garage photo `rosa.png` and race photo `lido-rosa.png` show the same setup.
+The [WebGPU check](../scripts/webgpu.mjs) saves chase views to `artifacts/gpu/`. Use `BUILDS=all` for all 20 presets. Use `BUILDS=album` to drive each of the [cars in the photos](../scripts/garage-photos.mjs) through the same corner. The latter checks that the list covers every livery once, including unwrapped Stock on the single-seater. The garage photo `rosa.png` and race photo `lido-rosa.png` show the same setup. The [comparison script](../scripts/garage-sheet.mjs) labels the images with the model and livery names from the game.
 
 ```sh
 npm run build
-node scripts/garage-album.mjs offset track sprint sport wagon
+node scripts/garage-album.mjs
+node scripts/garage-sheet.mjs garage
 BUILDS=album npm run test:webgpu
+node scripts/garage-sheet.mjs chase
 VIEWS=front,hood,roof,flank,reverse,rear,chase node scripts/inspect-cars.mjs offset track sprint sport
 PAINTS=pack VIEWS=front,flank,chase SHOTS=artifacts/wraps node scripts/inspect-cars.mjs
 node --test test/car-designs.test.js test/car-sunstrip.test.js test/door-stickers.test.js test/studio-wheels.test.js test/studio-wings.test.js

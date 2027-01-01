@@ -162,7 +162,7 @@ Open **Garage → Model → Race builds** for 20 editable cars. The first four t
 
 **Keep your car and borrow the colours.** Choose a design in **Livery** and select **Match** to apply its body paint, vinyl tint and wheel colour. Try **Cup 24** for a matching roof and door number, **Rosa Sport** for the white stencil or **Papaya** for orange over carbon. Pick **Sticker → Factory** for the team number where available. **Undo** reverses one edit or an entire build.
 
-[Browse 19 more racing liveries](docs/racing-graphics.md#nineteen-more-racing-liveries) · [See the photo references](docs/car-references.md#racing-families) · [Compare the cars over 384 races](docs/race-pace.md#eight-car-field)
+[Browse 19 more racing liveries](docs/racing-graphics.md#nineteen-more-racing-liveries) · [Compare all 28 in chase view](docs/racing/garage/chase.webp) · [See the photo references](docs/car-references.md#racing-families) · [Compare the cars over 384 races](docs/race-pace.md#eight-car-field)
 
 ### Eight models
 
