@@ -375,12 +375,12 @@ function vector(m, p, seat, detailed, width) {
 // Box-section rally uprights carry the wide upper plane and a short,
 // independently angled lower flap. Air passes through the clear slot.
 function rally(m, p, seat, detailed, width) {
-  const base = seat(0.61, 1.963)
+  const base = Math.min(seat(0.61, 1.963) - 0.053, seat(0.533, 1.807) - 0.012, seat(0.675, 2.135) - 0.012)
   strut(
     m,
     p,
     [
-      [0.604, base - 0.053, 1.971, 0.071, 0.164],
+      [0.604, base, 1.971, 0.071, 0.164],
       [0.717, 1.098, 1.975, 0.052, 0.136],
       [0.821, 1.445, 2.084, 0.047, 0.125],
       [0.842, 1.486, 2.117, 0.064, 0.135]
@@ -490,8 +490,8 @@ function drag(m, p, seat, detailed, width) {
     m,
     p,
     [
-      [1.8, base - 0.014],
-      [1.868, base - 0.017],
+      [1.8, Math.min(base - 0.014, seat(0.55, 1.8) - 0.013)],
+      [1.868, Math.min(base - 0.017, seat(0.55, 1.868) - 0.013)],
       [1.851, base + 0.164],
       [1.819, base + 0.187],
       [1.789, base + 0.157]

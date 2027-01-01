@@ -3,13 +3,13 @@
 // arbitrary starting index. A second two-byte form repeats a moving
 // pair of triangles. Three bytes can repeat any recent batch of
 // translated triangles. All other triangles use three literals.
-export const signature = 0x35494c54 // TLI5, little endian
+export const signature = 0x36494c54 // TLI6, little endian
 export const strip = 68
 export const patterns = 84
 export const sharedEdge = 230
 export const run = 255
 export const copy = 254
-export const minCopy = 16
+export const minCopy = 12
 
 export function checksum(indices, seed = indices.length) {
   let hash = seed
