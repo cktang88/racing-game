@@ -71,6 +71,33 @@ The eight-model retest at `792f8b4` also recorded zero new large buffers and pip
 
 Repeating the tier test with the new racing liveries across six circuits gave the same zero counts. Shader preparation took 10.2–12.9 seconds and finished before GO on all six. The probe still saw 491 texture creations during 720 simulated seconds across the circuits, including render target changes. The largest measured gap including the GPU queue was 773 ms on Via Imperia.
 
+## Live starts
+
+At the same output size, the worker delivered **1.85× as many pictures per second** across six starts. At the default size on this software renderer it delivered **20% fewer**. The newer build renders more than five times as many pixels at the default size.
+
+The [live race test](performance.md#measuring-the-start-of-a-live-race) held the throttle against seven bots in Performance mode. Each comparison used a 1,024 × 614 browser window, four assigned CPU cores and Chromium 156 with SwiftShader. Each circuit ran once per build at each size. The [raw data](racing/race-starts-2027-01.csv) includes all 32 frame intervals per run, distance, simulation ticks, page timers and time from the click to the first live frame. The courses and cars evolved between builds, so these runs measure the combined effect of all the changes on this machine.
+
+### Matching output sizes
+
+Setting `DPR=0.425` in the test gave both production workers a **435 × 260** output. Each row compares `4cf24cc` with `fab75f1`. The test confirmed the size at both ends of every run. The older build ran first on Lido, Spire and Via Imperia. The newer one ran first on the other three. Links and first binds count WebGL programs after GO.
+
+| Circuit | Worker frames/s | Ratio | 95th percentile gap (ms) | Links | First binds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Costa Lido | 2.07 → 3.78 | 1.82× | 1,088 → 672 | 18 → 0 | 18 → 0 |
+| Caldera Run | 2.12 → 3.31 | 1.56× | 900 → 478 | 15 → 0 | 15 → 0 |
+| Nami Crossing | 1.81 → 2.99 | 1.65× | 868 → 528 | 12 → 0 | 12 → 0 |
+| Spire Pass | 1.95 → 3.50 | 1.80× | 1,002 → 433 | 12 → 0 | 12 → 0 |
+| Via Imperia | 1.51 → 3.53 | 2.33× | 1,168 → 477 | 20 → 0 | 20 → 0 |
+| Bellfort Vale | 2.01 → 4.02 | 1.99× | 755 → 464 | 10 → 0 | 10 → 0 |
+
+Across 192 intervals per build the rate rose from 1.89 to 3.49 frames/s. The 95th percentile fell from 1,061 to 478 ms, and the longest gap fell from 1,255 to 701 ms. The average wait from pressing Full race to the first live picture rose from 12.27 to 13.54 seconds. Gaps over 500 ms fell from 75 to 7. The runs covered 366–384 simulation ticks. The ratios use unrounded frame rates calculated from the recorded intervals. A hardware test at driving resolution is still needed.
+
+### Default output sizes
+
+With `DPR=1`, the old software cap produced **438 × 262** pixels. The [720p floor](performance.md#adaptive-graphics-on-a-four-core-profile) introduced in `dd043e4` gives the new build the whole **1,024 × 614** window. Separate Lido checks verified the sizes. The timing runs used `8948190` first and then `4cf24cc`. The CSV leaves first binds blank for those runs because the live test counted only links at that point.
+
+The combined rate fell from 1.96 to 1.58 frames/s. The 95th percentile rose from 928 to 961 ms and the longest gap fell from 1,301 to 1,221 ms. The first live picture took 14.43 seconds on average, up from 11.14. All 87 late links disappeared. The count of intervals over 500 ms rose from 69 to 144. The worst separate 20 ms page timer interval was 53.4 ms on the newer build, so the page could still process input during many of the long waits for the next image. These results do not establish a twofold increase in live frame rate.
+
 ## Reproduce
 
 Use `npm ci` and set `CHROMIUM` to a compatible Chromium executable if needed. Run one probe at a time when comparing durations. The link counter intercepts worker requests and changes caching. Leave off `LINKS=1` for a normal cold start.
@@ -87,6 +114,7 @@ do
   TIERS=1 node scripts/first-use.mjs "$course" 120 24
 done
 QUALITY=speed FRAMES=32 RAW=1 LINKS=1 npm run perf:race
+DPR=0.425 QUALITY=speed FRAMES=32 RAW=1 LINKS=1 npm run perf:race
 ```
 
 [Live race method](performance.md#measuring-the-start-of-a-live-race) · [Remaining tests](TODO.md) · [Loading order](optimization-guide.md#loading-order)

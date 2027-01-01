@@ -1,6 +1,6 @@
 # Renderer performance checks
 
-See [What loads before GO](grid-warmup.md) for the six-circuit shader checks, large buffer allocations, garage loading and progress meter.
+See [What loads before GO](grid-warmup.md) for the six-circuit shader checks, large buffer allocations, garage loading and progress meter. The [January live starts](grid-warmup.md#live-starts) compare current and older builds at both equal and default output sizes.
 
 Run `npm run perf` after `npm ci` with Chromium installed. Set `CHROMIUM` to the executable path if needed. For one course, run `FRAMES=30 npm run perf -- lido`. Set `NATIVE=1` to ask the local Chromium installation to choose its own WebGL driver. Check the reported driver before interpreting results.
 
@@ -44,6 +44,8 @@ Add `LINKS=1` to count WebGL program links in the production drawing worker. For
 Compare like-for-like results with the same adapter, quality, CPU allocation and background load. Check ticks and metres too. A live race can cover different ground when frames arrive late. Use the fixed-camera test above to isolate graphics costs.
 
 ## Performance mode across six circuits
+
+These archived runs predate the 720p minimum. The [January comparison](grid-warmup.md#live-starts) includes the new floor and reports the resulting change in live frame times.
 
 The eight-car scenes below took **51–55% less time per completed frame** in [675b58a](https://github.com/cktang88/racing-game/commit/675b58a) than in [4cf24cc](https://github.com/cktang88/racing-game/commit/4cf24cc). This includes a change in starting resolution from **883 × 496 to 640 × 360** at the same 1080p viewport. That cuts the pixel count by 47% and softens thin details such as lettering. The renderer also submits fewer draws and triangles. For example, on Spire Pass it skips rocks hidden behind the road and sends smaller groups of bridge beams.
 
