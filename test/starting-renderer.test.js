@@ -66,3 +66,20 @@ test('a missing device reports one error even when the user starts a race first'
   assert.deepEqual(messages, ['missing device'])
   assert.equal(bridge.render(1), false)
 })
+
+test('a cold garage save waits for its selected car and skips a superseded portrait', async () => {
+  const init = Promise.withResolvers(), captured = []
+  const bridge = startingRenderer(init.promise, () => {}, assert.fail)
+  bridge.customize({ model: 'touring' })
+  const old = bridge.portrait()
+  bridge.customize({ model: 'prototype' })
+  const latest = bridge.portrait()
+  let fitted
+  init.resolve({
+    customize({ model }) { fitted = model },
+    portrait() { captured.push(fitted); return fitted }
+  })
+  assert.equal(await old, null)
+  assert.equal(await latest, 'prototype')
+  assert.deepEqual(captured, ['prototype'])
+})

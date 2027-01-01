@@ -39,6 +39,11 @@ export const initialGarage = () => ({ tool: 'model', view: 'hero', full: false, 
 const number = n => String(n).padStart(2, '0')
 const thumb = (key, id) =>
   `<img draggable="false" src="${asset('/parts/' + key + '-' + id + '.webp')}" alt="">`
+const fittedBuild = driver => Object.keys(raceBuilds).find(id => sameBuild(buildParts(raceBuilds[id]), driver))
+function previewFor(driver, fitted) {
+  if (fitted) return thumb('build', fitted)
+  return driver.chassis === 'formula' ? thumb('chassis', 'formula') : thumb('model', driver.model)
+}
 const button = (id, content, cls = '', props = '') =>
   `<button data-bay="${id}" class="${cls}" ${props}>${content}</button>`
 const pressed = (v, label = '') => `aria-pressed="${!!v}" ${label ? `aria-label="${label}"` : ''}`
@@ -237,11 +242,11 @@ function builds(driver, state, slots) {
         )
       const car = state.photos?.[i]
         ? `<img draggable="false" src="${state.photos[i]}" alt="">`
-        : thumb('model', build.model)
+        : previewFor(build, fittedBuild(build))
       const content = `<i>${slot}</i>${car}<span><small>${options.chassis[build.chassis]} · ${POWERS[powerFor(build)].name}</small>${models[build.model]}</span>`
       const confirm = state.confirm === i
       return `<div class="bay-stored" style="--chip:${build.color}">
-    ${button('load-' + i, content, 'bay-load', `aria-label="Load car ${i + 1}, ${models[build.model]}"`)}
+    ${button('load-' + i, content, 'bay-load', `aria-label="Load car ${i + 1}, ${models[build.model]}, ${options.livery[build.livery]}" title="${options.livery[build.livery]}"`)}
     ${confirm ? button('cancel', 'Cancel', 'bay-cancel') : ''}
     ${button('save-' + i, equal ? 'Saved' : confirm ? 'Replace?' : 'Save here', 'bay-save' + (confirm ? ' bay-ask' : ''), equal ? 'disabled' : `aria-label="${confirm ? 'Confirm replacing' : 'Save over'} slot ${i + 1}"`)}
     </div>`
@@ -268,10 +273,8 @@ export function garagePanel(data, state = initialGarage(), slots = readSlots(nul
   const driver = readBuild(data)
   const cameras = cameraBar(state, driver.chassis === 'hover')
   if (state.full) return cameras
-  const fitted = Object.keys(raceBuilds).find(id => sameBuild(buildParts(raceBuilds[id]), driver))
-  const preview = fitted
-    ? thumb('build', fitted)
-    : driver.chassis === 'formula' ? thumb('chassis', 'formula') : thumb('model', driver.model)
+  const fitted = fittedBuild(driver)
+  const preview = previewFor(driver, fitted)
   const title = state.presets && fitted ? raceBuilds[fitted].name : CARS[driver.model].advantage
   const panel = `<section class="garage${state.compare ? ' comparing' : ''}" data-tool="${state.tool}" aria-label="Garage">
     <header class="bay-mast">

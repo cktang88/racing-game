@@ -2,7 +2,7 @@
 // or compiling shaders. Only commands survive startup. Each frame will be
 // rendered from the latest simulation once the device becomes available.
 export function startingRenderer(open, ready, fail) {
-  let pending = []
+  let pending = [], selection = 0
   const api = {
     software: false,
     stale: true,
@@ -10,7 +10,13 @@ export function startingRenderer(open, ready, fail) {
     drawComplete: () => false,
     loadingStatus: () => ['Starting graphics', 1],
     photograph: async () => null,
-    portrait: async () => null
+    // A player may save a car before 3D is available. Let the queued
+    // commands run first and never capture a later edit for that slot.
+    async portrait() {
+      const requested = selection
+      const renderer = await open
+      return requested === selection ? renderer.portrait() : null
+    }
   }
   for (const name of [
     'configure',
@@ -29,6 +35,7 @@ export function startingRenderer(open, ready, fail) {
   ]) {
     api[name] = (...args) => {
       if (!pending) return
+      if (name === 'customize' || name === 'setup') selection++
       // A held input may emit hundreds of camera increments while offline.
       const last = pending.at(-1)
       if (last?.name === name) {

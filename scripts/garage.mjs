@@ -1,6 +1,7 @@
 // Production inspection flow on a small touchscreen and a desktop. Run
 // against npm start, or set RACE_URL for a separate release candidate.
 import { raceBuilds, buildParts } from '../client/race-builds.js'
+import { portraitVersion } from '../client/builds.js'
 import { MODELS } from '../shared/models.js'
 import { palettes } from '../client/livery-palettes.js'
 import { AERO, DECAL, LIVERY, WHEELS } from '../shared/styles.js'
@@ -224,6 +225,13 @@ try {
   await p.waitForSelector('[data-bay="load-0"] img[src^="data:image"]')
   await p.waitForSelector('[data-bay="load-1"] img[src^="data:image"]')
   await shoot(p, '06-stored')
+  // Simulate a driver upgrading from the previous artwork. Only the
+  // selected slot should need a new picture. Its parts must survive.
+  await p.evaluate(() => {
+    const key = 'turbolido.cars.paint.1'
+    const previous = JSON.parse(localStorage.getItem(key))
+    localStorage.setItem(key, JSON.stringify({ ...previous, version: previous.version - 1 }))
+  })
   await act(p, 'tool-model')
   await act(p, 'pick-model-flow')
   await p.reload({ waitUntil: 'domcontentloaded' })
@@ -239,6 +247,14 @@ try {
     miniature.opaque > 1000 && miniature.clear > 1200 && miniature.coloured > 60,
     JSON.stringify(miniature)
   )
+  assert.ok((await p.locator('[data-bay="load-1"] img').getAttribute('src')).endsWith('model-pursuit.webp'))
+  const saved = await p.evaluate(() => localStorage.getItem('turbolido.cars'))
+  await act(p, 'load-1')
+  await p.waitForSelector('[data-bay="load-1"] img[src^="data:image"]')
+  const restored = await p.evaluate(() => JSON.parse(localStorage.getItem('turbolido.cars.paint.1')))
+  assert.equal(restored.version, portraitVersion)
+  assert.deepEqual(restored.model, JSON.parse(saved)[1])
+  assert.equal(await p.evaluate(() => localStorage.getItem('turbolido.cars')), saved)
   await act(p, 'load-0')
   assert.deepEqual(await body(p), { ...choice, model: 'pursuit' })
   await act(p, 'tool-model')

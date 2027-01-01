@@ -11,9 +11,12 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
   const undo = []
   const previewKey = i => key + '.paint.' + i
   const photos = slots.map((build, i) => readPortrait(read(previewKey(i)), build))
+  const capturing = []
   async function rememberPhoto(i, stored) {
-    photos[i] = null
     const model = slots[i]
+    if (capturing[i] === model) return
+    capturing[i] = model
+    photos[i] = null
     try {
       const picture = await world.portrait()
       if (model !== slots[i]) return
@@ -28,6 +31,8 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       }
     } catch {
       // Saving the car remains independent of its optional preview.
+    } finally {
+      if (capturing[i] === model) capturing[i] = null
     }
   }
   function syncSlots(index) {
@@ -198,16 +203,21 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
         toast(stored ? 'Saved in slot ' + (i + 1) : 'Saved for this session only')
         break
       }
-      case 'load':
-        if (syncSlots(Number(v))) {
+      case 'load': {
+        const i = Number(v)
+        if (syncSlots(i)) {
           toast('This car changed in another tab. Review it before loading.')
           break
         }
-        if (slots[Number(v)]) {
-          change(slots[Number(v)])
+        if (slots[i]) {
+          change(slots[i])
           inspect('hero')
+          // Regenerate a missing or obsolete thumbnail only for the car
+          // being loaded. Opening Saved must not build all four cars.
+          if (!photos[i]) rememberPhoto(i, true)
         }
         break
+      }
       case 'cancel':
         break
       case 'lens':
