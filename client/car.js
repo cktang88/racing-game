@@ -5,7 +5,7 @@ import { aeroMount, fitTail, taper, tailX, tailY, tailZ } from './trike.js'
 import { emblem } from './car-badges.js'
 import { coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
-import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
+import { printLivery, recolour, mirroredPrint, fullPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim, rotor } from './car-rims.js'
 import { afterburner, fire } from './afterburner.js'
 import { liftedBody } from './lift-liners.js'
@@ -1528,7 +1528,7 @@ function liveryMaterial(livery) {
   const mirrored = mirroredPrint(livery)
   const map = texture(
     ctx => {
-      if (mirrored) {
+      if (mirrored || fullPrint(livery)) {
         ctx.translate(640, 0)
         printLivery(ctx, livery)
         return

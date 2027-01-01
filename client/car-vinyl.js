@@ -1,4 +1,5 @@
 import { Color, Vector3 } from 'three'
+import { patterns } from './car-patterns.js'
 
 // Each wrap has an ink that can be replaced. Project the sampled pixel onto
 // the ink axis in linear light. Greys and labels remain legible, and the
@@ -23,7 +24,7 @@ export function recolour(material, livery, hex) {
   if (hex === 'factory') return material
   const m = material.clone()
   m.vinylInk = new Color(hex)
-  m.vinylAxis = new Vector3(...keys[livery])
+  m.vinylAxis = new Vector3(...(keys[livery] ?? patterns[livery].ink))
   m.vinylBias = livery === 'sponsor' ? 1 : 0
   m.customProgramCacheKey = () => 'selective-vinyl'
   m.onBeforeCompile = shader => {
@@ -43,13 +44,24 @@ export function recolour(material, livery, hex) {
   return m
 }
 
+// Offset artwork uses the entire sheet, with the centreline halfway down.
+export function fullPrint(id) {
+  return patterns[id]?.full === true
+}
+
 export function mirroredPrint(id) {
-  return id === 'rally' || id === 'tide' || id === 'topo' || id === 'shard' || id === 'circuit'
+  return Object.hasOwn(patterns, id)
+    ? !fullPrint(id)
+    : ['rally', 'tide', 'topo', 'shard', 'circuit'].includes(id)
 }
 
 // Coordinates follow the vehicle from nose (-640) to tail (+640). A
 // shoulder is roughly 255 px from the roof centre, each sill about 470 px.
 export function printLivery(c, id) {
+  if (Object.hasOwn(patterns, id)) {
+    if (fullPrint(id)) c.translate(0, 512)
+    return patterns[id].draw(c)
+  }
   const navy = '#0b172a',
     ivory = '#fff5de'
   const paint = (d, ink) => {

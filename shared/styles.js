@@ -32,7 +32,21 @@ export const LIVERY = {
   tide: 'Undertow',
   topo: 'Faultline',
   shard: 'Dazzle',
-  circuit: 'Ion circuit'
+  circuit: 'Ion circuit',
+  apex: 'Grand Prix',
+  sunset: 'Afterglow',
+  blossom: 'Blossom',
+  deco: 'Gala',
+  camo: 'Camo',
+  pop: 'Pop art',
+  slalom: 'Slalom',
+  shark: 'Warbird',
+  vortex: 'Vortex',
+  ridge: 'Alpine',
+  magma: 'Magma',
+  tag: 'Wildstyle',
+  orbit: 'Orbit',
+  hive: 'Honeycomb'
 }
 
 export const DECAL = {
@@ -46,7 +60,29 @@ export const DECAL = {
   koi: 'Koi',
   ray: 'Manta',
   tiger: 'Wildcat',
-  viper: 'Cobra'
+  viper: 'Cobra',
+  fox: 'Kitsune',
+  skull: 'Crossbones',
+  moth: 'Luna',
+  ghost: 'Phantom',
+  mecha: 'Mecha',
+  kraken: 'Kraken',
+  dice: 'Lucky dice',
+  cherry: 'Cherries',
+  tape: 'Mixtape',
+  turbo: 'Turbo',
+  pistons: 'Pistons',
+  dial: 'Redline',
+  crown: 'Royal',
+  rose: 'Rose',
+  atom: 'Atomic',
+  planet: 'Saturn',
+  peaks: 'Summit',
+  eight: 'Eight ball',
+  twentyfour: 'Number 24',
+  shift: 'Shift',
+  boost: 'Boost',
+  popart: 'Pow!'
 }
 
 export const WHEELS = {

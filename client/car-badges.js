@@ -1,3 +1,5 @@
+import { stickers } from './car-stickers.js'
+
 // Original cut-vinyl art. An ivory keyline and a dark trap isolate the
 // silhouette on both bare bodywork and busy wraps. Letters and sponsor
 // marks on the car are kept upright on the opposite door.
@@ -6,7 +8,8 @@ const ink = '#091727',
 
 // Each print is a 960 × 384 image, including space for the mip filter.
 export function emblem(c, id) {
-  if (!['koi', 'ray', 'tiger', 'viper'].includes(id)) return false
+  const custom = Object.hasOwn(stickers, id)
+  if (!custom && !['koi', 'ray', 'tiger', 'viper'].includes(id)) return false
   c.lineJoin = 'round'
   c.lineCap = 'round'
   function paint(d, tint, edge = 0, trap = ink) {
@@ -42,6 +45,11 @@ export function emblem(c, id) {
       draw()
       c.restore()
     }
+  }
+
+  if (custom) {
+    stickers[id]({ c, paint, line, cut, disc, wings })
+    return true
   }
 
   if (id === 'koi') {
