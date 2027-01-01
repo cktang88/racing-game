@@ -1,28 +1,33 @@
 // Find freezes waiting to happen. Drive whole laps on WebGPU and list the
 // shaders, textures and buffers the graphics device first needs after GO.
+// TIERS=1 switches Adaptive every three seconds. WAIT=1 disables only the
+// game timeout to diagnose incomplete work on a software adapter.
 // node scripts/first-use.mjs [circuit] [seconds] [step in ticks]
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
 const [circuit = 'lido', seconds = '60', step = '8'] = process.argv.slice(2)
-const page = `<!doctype html><body><canvas id="scene"></canvas><script type="module">
+if (!Number.isInteger(+step) || +step <= 0 || !(+seconds > 0)) throw new Error('Invalid duration or tick step')
+const page = `<!doctype html><meta charset="utf-8"><link rel=icon href="data:,"><body><canvas id="scene"></canvas><script type="module">
 import { createWorld } from '/client/world.js'
 import { graphics } from '/client/graphics.js'
 import { createRace, stepRace } from '/shared/sim.js'
 import { trackFor } from '/shared/track.js'
+import { driverShow } from '/client/course-cues.js'
 import { driver } from '/scripts/drive-inputs.mjs'
 const canvas = document.getElementById('scene')
 const gpu = await graphics(canvas, '1', console.error)
 const { viewport } = await import('/client/race-display.js')
 const display = { size: viewport(), instruments: [], showNames: false, onResize() {}, grid() {}, place() {} }
 // Keep hold of the scene so that a late shader can be traced to its mesh.
-let scene
 const built = []
-// A software GPU overruns the game's own limit. Let it finish here.
+const wait = ${process.env.WAIT === '1'}
+const log = window.firstUse
 let warmed
 const compile = gpu.compile
 gpu.compile = (...args) => {
-  const start = performance.now(), ready = (warmed = compile(...args.slice(0, 4), () => true))
+  if (wait) args[4] = () => true
+  const start = performance.now(), ready = (warmed = compile(...args))
   const done = how => window.firstUse.compiled.push(how + ' after ' + Math.round(performance.now() - start) + ' ms')
   ready.then(() => done('finished'), error => done('FAILED ' + error.stack))
   return ready
@@ -53,10 +58,13 @@ backend.createRenderPipeline = function (r, promises) {
   built.push({ ...now, key, where: names.join(' < ') || o.type, type: m.type })
   return create.call(this, r, promises)
 }
-const draw = gpu.render
-gpu.render = (...args) => { scene = args[0]; return draw(...args) }
-const world = createWorld(canvas, gpu, true, undefined, display)
-const track = trackFor('${circuit}')
+const world = createWorld(canvas, gpu, true, driverShow(), display)
+display.presenting = () => {
+  const [label, value, phase] = world.loadingStatus('race')
+  if (phase === 'shaders' && log.stages.at(-1)?.[0] !== label)
+    log.stages.push([label, value, Math.round(performance.now())])
+}
+const track = trackFor(${JSON.stringify(circuit)})
 const race = createRace([{ id: 'me', name: 'Vita', model: 'pack', power: 'pack' }], track.id, 'tour')
 const me = race.cars[0], drive = driver('hunter', track, 7)
 const pause = () => new Promise(r => setTimeout(r))
@@ -68,23 +76,32 @@ for (let n = 0; n < 3; ) {
   await pause()
 }
 race.gridTicks = 0
-await warmed
+if (wait) await warmed
+log.beforeGo = log.compiled.length > 0
 const levels = ${process.env.TIERS === '1' ? '[{ scale: 1 }, { scale: 0.6 }, { scale: 0.6, lean: true }, { scale: 0.75 }]' : '[{ scale: 1 }]'}
 let level = -1
-const log = window.firstUse
 log.ready = performance.now()
 let tick = 0
 const end = ${Number(seconds)} * 60
 while (tick < end && !me.finish) {
-  const from = race.events.length ? race.events.at(-1).id : 0
+  const from = race.events.at(-1)?.id ?? 0
   for (let i = 0; i < ${Number(step)}; i++) { stepRace(race, { me: drive(tick, me, race) }); tick++ }
   log.at = [+(tick / 60).toFixed(1), Math.round(me.s), (me.s / track.length).toFixed(2)]
+  race.gridTicks = tick
+  for (const event of race.events) {
+    if (event.id <= from || event.type === 'pass') continue
+    const car = race.cars.find(c => c.id === event.car)
+    if (event.type === 'impact' || event.type === 'scrape') {
+      if (car && Math.abs(track.gap(event.s - me.s)) <= 175) world.impact(event, car, car === me)
+    } else world.event(event, car)
+  }
   const wanted = Math.floor(tick / 180) % levels.length
   if (wanted !== level) world.pin(levels[(level = wanted)])
   const begun = performance.now()
   while (world.render(${Number(step)} / 60, race, me, false, ${Number(step)} / 60) !== true) await pause()
-  log.frames.push([...log.at, Math.round(performance.now() - begun), level])
+  const cpu = Math.round(performance.now() - begun)
   await gpu.renderer.backend.device.queue.onSubmittedWorkDone()
+  log.frames.push([...log.at, cpu, level, Math.round(performance.now() - begun)])
   await pause()
 }
 log.done = true
@@ -107,13 +124,14 @@ const browser = await chromium.launch({
 try {
   // Few pixels keep a software GPU quick. Shaders don't depend on them.
   const tab = await browser.newPage({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 0.25 })
-  tab.on('pageerror', e => console.log('ERROR', e.message))
+  const error = Promise.withResolvers()
+  tab.on('pageerror', error.reject)
   tab.on('console', m => m.type() === 'error' && console.log(m.text().slice(0, 400)))
   await tab.addInitScript(() => {
     // Test the tier that a capable laptop gets, not this machine's own.
     Object.defineProperty(navigator, 'hardwareConcurrency', { value: 10 })
     Object.defineProperty(navigator, 'deviceMemory', { value: 16 })
-    const log = (window.firstUse = { at: null, rows: [], frames: [], late: [], compiled: [], warm: {}, ready: 0, done: false })
+    const log = (window.firstUse = { at: null, rows: [], frames: [], late: [], compiled: [], stages: [], warm: {}, ready: 0, done: false })
     const note = (kind, label, bytes = 0, ms = 0) => {
       if (log.at) log.rows.push([...log.at, kind, label, bytes, ms])
       else { const w = (log.warm[kind] ??= [0, 0]); w[0]++; w[1] += bytes }
@@ -136,10 +154,13 @@ try {
     wrap(GPUQueue, 'copyExternalImageToTexture', ([, t, s]) => ['image', t.texture.label + ' ' + t.texture.width + 'x' + t.texture.height, 4 * (s.width ?? s[0]) * (s.height ?? s[1])])
   })
   await tab.goto(server.resolvedUrls.local[0] + 'first-use.html')
-  await tab.waitForFunction(() => window.firstUse.done, null, { timeout: 1500000, polling: 500 })
+  await Promise.race([error.promise, tab.waitForFunction(() => window.firstUse.done, null, { timeout: 1500000, polling: 500 })])
   const log = await tab.evaluate(() => window.firstUse)
   console.log(circuit, 'before GO', JSON.stringify(log.warm), 'loaded in', Math.round(log.ready / 1000) + ' s')
-  console.log('warm-up', log.compiled.join(', ') || 'never finished')
+  console.log('warm-up', log.compiled.join(', ') || 'never finished', log.beforeGo ? 'before GO' : 'timed out')
+  const stages = log.stages.filter(([label], i, stages) =>
+    !/\d+\/\d+/.test(label) || !/\d+\/\d+/.test(stages[i + 1]?.[0]))
+  console.log('stages', stages.map(([label, value]) => label + ' ' + value + '%').join(' → '))
   const total = {}
   for (const [, , , kind, , bytes] of log.rows) { const t = (total[kind] ??= [0, 0]); t[0]++; t[1] += bytes }
   console.log(circuit, 'after GO', JSON.stringify(total), 'until', log.at)
@@ -159,6 +180,9 @@ try {
   // Ticks say how long our own code took, including Three building shaders.
   const slow = log.frames.toSorted((a, b) => b[3] - a[3])
   console.log('median frame', slow[slow.length >> 1]?.[3] + ' ms,', 'slowest', slow.slice(0, 8).map(f => `${f[3]} ms at ${f[1]} m level ${f[4]}`).join(', '))
+  const wall = log.frames.toSorted((a, b) => b[5] - a[5])
+  const tail = Math.floor(wall.length * .05)
+  console.log('CPU p95', slow[tail]?.[3], 'ms, with GPU queue p95', wall[tail]?.[5], 'ms, worst', wall[0]?.[5], 'ms at', wall[0]?.[1], 'm')
   for (const line of log.late) console.log('late at', line)
 } finally {
   await browser.close()

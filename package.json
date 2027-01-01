@@ -38,6 +38,7 @@
     "test:road-sound": "node scripts/road-sound.mjs",
     "test:network": "node scripts/network.mjs",
     "perf": "node scripts/performance.mjs",
+    "perf:lap": "node scripts/lap.mjs",
     "perf:race": "node scripts/pace.mjs"
   },
   "dependencies": {

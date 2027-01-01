@@ -1,6 +1,7 @@
 // Fresh worker pictures in a real seven-rival race, including the first
 // live frame. A software WebGL reply waits for its GPU fence. On hardware
 // this measures submissions, not monitor refresh or GPU completion.
+import { countPrograms } from './program-probe.mjs'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -18,22 +19,6 @@ function stats(durations) {
   const sorted = durations.toSorted((x, y) => x - y)
   const p = n => round(sorted[Math.max(0, Math.ceil(n * sorted.length) - 1)] ?? 0)
   return { p50: p(0.5), p95: p(0.95), max: p(1), over100: durations.filter(d => d > 100).length }
-}
-
-// Inject only in the test tab. Count links, including those started
-// between requests, without querying shader status or forcing a flush.
-function countPrograms() {
-  const api = WebGL2RenderingContext.prototype
-  const link = api.linkProgram, send = self.postMessage
-  let count = 0
-  api.linkProgram = function (program) {
-    count++
-    return link.call(this, program)
-  }
-  self.postMessage = function (message, ...rest) {
-    if (message?.op === 'frame') message = { ...message, links: count }
-    return send.call(this, message, ...rest)
-  }
 }
 
 function programReport(warmed, pictures) {
