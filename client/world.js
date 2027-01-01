@@ -950,8 +950,8 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       controls.full = value
       invalid = true
     },
-    inspect(view = 'hero') {
-      Object.assign(controls, { view, zoom: 1, lift: 0, angle: 0, direct: false })
+    inspect(view = 'hero', angle = 0, lift = 0) {
+      Object.assign(controls, { view, zoom: 1, lift, angle, direct: false })
       invalid = true
     },
     zoom(factor) {

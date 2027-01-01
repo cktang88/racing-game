@@ -650,14 +650,18 @@ body[data-inspection='full'] .bay-view {
 /* Leave room for six ratings below the model photos, or five rows of
    complete builds. Short screens scroll before targets get too small. */
 .garage .grid-model img,
-.garage .grid-build img {
+.garage .grid-build img,
+.garage .grid-livery img {
   transform: scale(1.14);
 }
 .garage .grid-model .bay-part,
-.garage .grid-build .bay-part {
+.garage .grid-build .bay-part,
+.garage .grid-livery .bay-part {
   overflow: clip;
   padding: 0.16em 0.12em 0.25em;
   gap: 0.06em;
+}
+.garage .grid-model .bay-part {
   height: clamp(44px, 13.3cqh, 5.5em);
 }
 .garage .grid-build .bay-part {

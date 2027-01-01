@@ -77,7 +77,8 @@ try {
       aero: [4.38, -6.5, 2.68, 5.9, 0, 1.28, 1.261],
       turbine: [1.77, -6.21, 5.9, 3.16, -1.15, 0.69, 1.41],
       wheelStyle: [1.94, -7.8, 0.337, 1.083, -1, 0.38, 1.42],
-      livery: [6.43, -5.9, 5.55, -5.0, 0, 0.55, 0],
+      // Keep the number and both axles visible along with the bonnet print.
+      livery: [5.67, -8.7, 3.79, -4.71, 0, 0.682, 0],
       finishStyle: [2.1, -8.08, 2, -2.3, -0.78, 0.758, -1.44]
     }
     const out = {}

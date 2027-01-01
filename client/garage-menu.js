@@ -27,7 +27,9 @@ export const tools = {
   wheelStyle: ['Wheels', 'wheel'],
   rims: ['Rim paint', 'wheel'],
   color: ['Body paint', 'hero'],
-  livery: ['Livery', 'nose'],
+  // Start just forward of the door to see its number and the bonnet.
+  // A tap on Side still returns to an exact profile.
+  livery: ['Livery', 'side', -0.42, 0.92],
   accent: ['Vinyl tint', 'side'],
   decal: ['Sticker', 'side'],
   slots: ['Saved', 'hero']

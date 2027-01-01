@@ -96,10 +96,10 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     if (selected && list.querySelector('.bay-picker') && (resetScroll || previous !== selected.dataset.bay))
       selected.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   }
-  function inspect(view) {
+  function inspect(view, angle = 0, lift = 0) {
     if (!Object.hasOwn(lenses, view)) return
     state.view = view
-    world.inspect(view)
+    world.inspect(view, angle, lift)
   }
   function change(data, remember = true) {
     const prev = readBuild(driver),
@@ -132,7 +132,7 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
         state.presets = false
         state.compare = false
         resetScroll = true
-        inspect(tools[v][1])
+        inspect(...tools[v].slice(1))
         break
       case 'compare': {
         const list = Object.keys(models)
