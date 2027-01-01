@@ -45,11 +45,11 @@ test('offset and folded liveries keep their projection and dye when shared with 
       })
     )
     const [hero, rival] = cars.map(car => {
-      let material
-      car.traverse(o => {
-        if (o.material?.vinylAxis) material = o.material
-      })
-      return material
+      // The matching sunstrip also takes vinyl ink. Compare the actual
+      // body panels, regardless of the order in which accessories attach.
+      const { cabin, coachwork, shell } = car.userData
+      const body = (coachwork ?? shell).body.get('paint')
+      return cabin.children.find(o => o.geometry === body && o.material?.vinylAxis).material
     })
     assert.equal(hero.name, 'Vinyl · ' + LIVERY[id])
     assert.equal(rival.panelPrint, true)
