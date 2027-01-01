@@ -10,6 +10,9 @@ import { createService } from '../server/service.js'
 const frames = Number(process.env.FRAMES || 40)
 const quality = process.env.QUALITY || 'auto'
 const traceLinks = process.env.LINKS === '1'
+// Match render sizes across revisions with different software pixel caps.
+const dpr = Number(process.env.DPR || 1)
+assert(dpr > 0 && dpr <= 3)
 assert(Number.isInteger(frames) && frames >= 10)
 assert(['auto', 'speed', 'ultra'].includes(quality))
 const circuits = process.argv.length > 2 ? process.argv.slice(2) : ['lido', 'caldera', 'nami', 'spire', 'delta', 'vale']
@@ -21,14 +24,15 @@ function stats(durations) {
   return { p50: p(0.5), p95: p(0.95), max: p(1), over100: durations.filter(d => d > 100).length }
 }
 
-function programReport(warmed, pictures) {
+function programReport(warmed, pictures, field) {
   assert(warmed > 0, 'The instrumented rendering worker must draw the grid')
   const intervals = []
   let count = warmed
-  for (const { tick, links, s } of pictures) {
-    assert(links >= count)
-    if (links > count) intervals.push({ tick, s: round(s), added: links - count })
-    count = links
+  for (const picture of pictures) {
+    const total = picture[field]
+    assert(total >= count)
+    if (total > count) intervals.push({ tick: picture.tick, s: round(picture.s), added: total - count })
+    count = total
   }
   return { warmed, live: count - warmed, intervals }
 }
@@ -42,7 +46,7 @@ try {
   })
   for (const track of circuits) {
     const errors = []
-    const page = await browser.newPage({ viewport: { width: 1024, height: 614 } })
+    const page = await browser.newPage({ viewport: { width: 1024, height: 614 }, deviceScaleFactor: dpr })
     page.setDefaultTimeout(240000)
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', m => {
@@ -88,6 +92,7 @@ try {
             if (data?.op !== 'frame' || !p || p.sequence !== data.sequence) return
             if (data.gridReady && p.tick == null && !data.stale) {
               results.warmed = data.links
+              results.used = data.firstUses
               results.gridReused = true
             }
             if (!data.drawn) return
@@ -96,9 +101,12 @@ try {
               results.grid ??= now
               results.gridReused = false
             }
-            if (p.tick == null || p.tick < 0) results.warmed = data.links
+            if (p.tick == null || p.tick < 0) {
+              results.warmed = data.links
+              results.used = data.firstUses
+            }
             if (Number.isFinite(p.tick) && p.tick >= 0 && results.pictures.length <= frames)
-              results.pictures.push({ ...p, now, links: data.links })
+              results.pictures.push({ ...p, now, links: data.links, firstUses: data.firstUses, resolution: data.resolution })
           })
         }
         postMessage(packet, ...rest) {
@@ -130,7 +138,7 @@ try {
       frames,
       { polling: 200 }
     )
-    const { pictures, refresh, heartbeat, grid, request, start, drawing, adapter, gridLoading, warmed, gridReused } =
+    const { pictures, refresh, heartbeat, grid, request, start, drawing, adapter, gridLoading, warmed, used, gridReused } =
       await page.evaluate(() => ({ ...window.pace, ...document.body.dataset }))
     assert.equal(drawing, 'worker')
     assert.equal(gridLoading, undefined)
@@ -142,14 +150,18 @@ try {
     assert(last.tick > first.tick && pictures.some(p => p.v > 0) && last.s > first.s)
     const times = pictures.slice(1).map((p, i) => p.now - pictures[i].now)
     console.log(JSON.stringify({
-      track, quality, frames, chromium: browser.version(), adapter,
+      track, quality, frames, chromium: browser.version(), adapter, dpr,
+      firstSize: first.resolution, lastSize: last.resolution,
       clickWaitMs: round(start - request),
       gridMs: round(grid - start), firstLiveMs: round(first.now - start), gridReused,
       ticks: last.tick - first.tick, metres: round(last.s - first.s),
       workerFps: round(frames * 1000 / (last.now - first.now)),
       meanMs: round((last.now - first.now) / frames),
       pictureMs: stats(times), pageMs: stats(refresh), timerMs: stats(heartbeat),
-      ...(traceLinks && { programs: programReport(warmed, pictures) }),
+      ...(traceLinks && {
+        programs: programReport(warmed, pictures, 'links'),
+        firstUse: programReport(used, pictures, 'firstUses')
+      }),
       ...(process.env.RAW && { intervals: times.map(round) })
     }))
     await page.close()

@@ -23,6 +23,8 @@ The extra frame runs **after** the timed samples in the isolated test tab. It ke
 
 Run `npm run build` and then `QUALITY=speed FRAMES=32 npm run perf:race` for all six courses. Append `-- vale` to check just Bellfort. Set `BUILD` to a second build's `dist` directory to compare the same browser and harness against another revision. `RAW=1` includes the individual frame intervals.
 
+Use `DPR` to set the browser's device scale factor while keeping the same layout. For example, `DPR=0.425` puts this test below the older software renderer's pixel cap. Check `firstSize` and `lastSize` for the actual scene and output dimensions. With `LINKS=1` the test can read the worker's canvas dimensions on older builds that lack a size report. Only the output dimensions are available in that case.
+
 This opens the production WebGL game at 1024 × 614 in a fresh browser context for each circuit. It chooses **Single player → Full race**, holds the throttle against seven bots, and times 32 consecutive intervals starting with the first live picture. It checks that the car moved on the requested circuit and the worker stayed active. Each row reports the following measurements.
 
 - **clickWaitMs** measures the delay between the test requesting the click and the browser delivering it. This can include time for the button to settle.
@@ -35,6 +37,7 @@ This opens the production WebGL game at 1024 × 614 in a fresh browser context f
 Add `LINKS=1` to count WebGL program links in the production drawing worker. For example, run `LINKS=1 RAW=1 QUALITY=speed FRAMES=32 npm run perf:race -- lido` after building the game. The probe runs only in this test browser.
 
 - `programs.warmed` counts links through the last acknowledged grid or countdown picture, including the menu. `programs.live` counts additional links by the last measured frame.
+- `firstUse` has the same fields for the first call to `useProgram` on each program. This counts bindings. It cannot tell when the driver finished compiling, or whether that program drew a visible pixel.
 - Each entry in `programs.intervals` identifies the first picture that reported new links. It gives the race tick, the driver’s distance in metres and the number of new links. A link can be queued before the expensive first use. Compare with `RAW=1` frame intervals before attributing a hitch to a shader.
 - The probe intercepts the worker script, which changes browser caching during startup. Use the same flag on both builds. For an ordinary cold-load test leave it off.
 
