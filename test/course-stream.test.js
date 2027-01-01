@@ -1,11 +1,73 @@
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { test } from 'node:test'
-import { Group, Texture } from 'three'
+import { DefaultLoadingManager, FileLoader, Group, Material, Texture } from 'three'
 import { courseProbe } from '../client/course-kit.js'
-import { courseStream } from '../client/course-stream.js'
+import { courseStream, loadDetail } from '../client/course-stream.js'
+import { endFrame } from '../client/build-steps.js'
 
 const flush = () => new Promise(resolve => setImmediate(resolve))
+
+function figureSetup(t) {
+  const group = new Group(), downloads = [], frames = []
+  const stream = courseStream(group, 'vale', async () => ({}))
+  t.mock.method(FileLoader.prototype, 'load', (_, ready) => downloads.push(ready))
+  globalThis.requestAnimationFrame = fn => frames.push(fn)
+  t.after(() => delete globalThis.requestAnimationFrame)
+  function* build() {
+    yield endFrame
+    group.add(new Group())
+  }
+  return { group, stream, downloads, frames, build }
+}
+
+test('only ready figure builds share a bounded pause before grid compilation', t => {
+  const { group, stream, downloads, frames, build } = figureSetup(t)
+  let now = 1
+  t.mock.method(performance, 'now', () => now)
+  loadDetail(group, '/people/gallery.bin', build)
+  loadDetail(group, '/vale/coursers.bin', build)
+  assert.equal(stream.detailPending, false)
+  now += 5000 // Downloads do not compete with the texture or assembly deadline.
+  downloads[0]()
+  assert.equal(stream.pending, false)
+  assert.equal(stream.detailPending, true)
+  now += 80
+  downloads[1]()
+  frames.shift()()
+  assert.equal(group.userData.sceneryRevision, 1)
+  assert.equal(stream.detailPending, true)
+  now += 21
+  assert.equal(stream.detailPending, false)
+  frames.shift()()
+  assert.equal(group.userData.sceneryRevision, 2)
+  assert.equal(group.children.length, 2)
+})
+
+test('abandoned or failed figure jobs always release the grid and bake manager', t => {
+  const { group, stream, downloads, frames, build } = figureSetup(t)
+  const material = new Material()
+  const end = t.mock.method(DefaultLoadingManager, 'itemEnd')
+  loadDetail(group, '/people/gallery.bin', build, material)
+  downloads[0]()
+  assert.equal(stream.detailPending, true)
+  material.dispose()
+  frames.shift()()
+  assert.equal(stream.detailPending, false)
+  loadDetail(group, '/bad.bin', function* () { throw Error('bad rig') })
+  assert.throws(downloads[1], /bad rig/)
+  assert.equal(stream.detailPending, false)
+  loadDetail(group, '/vale/coursers.bin', build)
+  downloads[2]()
+  group.userData.retired = true
+  stream.close()
+  assert.equal(stream.detailPending, false)
+  frames.shift()()
+  assert.equal(end.mock.callCount(), 3)
+  assert.equal(group.children.length, 0)
+  assert.equal(group.userData.sceneryRevision, undefined)
+})
+
 const horizons = {
   lido: '/lido/sky.webp',
   delta: '/lido/sky.webp',

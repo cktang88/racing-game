@@ -2,9 +2,9 @@ import { inWorker } from './paint-source.js'
 import { marketHall, velarium } from './gallery-roofs.js'
 import { crowdSteps } from './gallery-people.js'
 import { readGallery } from './gallery-data.js'
-import { asset } from './assets.js'
+import { loadDetail } from './course-stream.js'
 import { stands } from './gallery-sites.js'
-import { finishBuild, advanceBuild } from './build-steps.js'
+import { finishBuild } from './build-steps.js'
 import { courseKit } from './course-kit.js'
 import { filterShadow } from './tent-shadow.js'
 import * as T from 'three'
@@ -332,29 +332,6 @@ function* pavilion(parent, track, station, side, index, materials) {
 // The same eight avatars dress every circuit. Keep only immutable samples
 // between races; a gallery owns and releases all its render resources.
 let actors
-function fillAfterLoad(group, material, fill) {
-  let live = true
-  material.addEventListener('dispose', () => {
-    live = false
-  })
-  const url = asset('/people/gallery.bin')
-  new T.FileLoader().setResponseType('arraybuffer').load(url, bytes => {
-    actors ??= readGallery(bytes)
-    if (!live) return
-    const build = fill(actors)
-    const mark = url + '#stand'
-    T.DefaultLoadingManager.itemStart(mark)
-    function step() {
-      if (live && !advanceBuild(build)) {
-        requestAnimationFrame(step)
-        return
-      }
-      if (live) group.userData.sceneryRevision = (group.userData.sceneryRevision || 0) + 1
-      T.DefaultLoadingManager.itemEnd(mark)
-    }
-    step()
-  })
-}
 
 export function addFans(group, track, cast) {
   return finishBuild(addFanSteps(group, track, cast))
@@ -384,7 +361,12 @@ export function* addFanSteps(group, track, cast = actors) {
     if (group.userData.fillBystanders) yield* group.userData.fillBystanders(actors, materials[1], galleries)
   }
   if (cast) yield* populate(cast)
-  else if (inWorker || typeof window !== 'undefined') fillAfterLoad(group, materials[0], populate)
+  else if (inWorker || typeof window !== 'undefined') {
+    loadDetail(group, '/people/gallery.bin', function* (bytes) {
+      actors ??= readGallery(bytes)
+      yield* populate(actors)
+    }, materials[0])
+  }
   const eye = new T.Vector3()
   const frustum = new T.Frustum(),
     matrix = new T.Matrix4()

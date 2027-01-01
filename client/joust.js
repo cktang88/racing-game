@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { inWorker } from './paint-source.js'
-import { asset } from './assets.js'
-import { advanceBuild } from './build-steps.js'
+import { loadDetail } from './course-stream.js'
 import { cues, joustCue, joustStrike } from './course-cues.js'
 import { tiltSand } from './tilt-sand.js'
 import { tiltFrame } from './vale-lists.js'
@@ -121,26 +120,9 @@ export function joust(group, track, compact) {
   group.add(lists)
   let draw
   if (inWorker || typeof window !== 'undefined') {
-    const url = asset('/vale/coursers.bin')
-    new T.FileLoader().setResponseType('arraybuffer').load(url, bytes => {
-      if (group.userData.retired) return
-      const assembling = duelSteps(lists, bytes, compact)
-      const mark = url + '#riders'
-      T.DefaultLoadingManager.itemStart(mark)
-      function build() {
-        if (!group.userData.retired) {
-          // Keep the generator's return value as the pose callback.
-          if (!advanceBuild(work)) return requestAnimationFrame(build)
-          group.userData.sceneryRevision = (group.userData.sceneryRevision || 0) + 1
-        }
-        T.DefaultLoadingManager.itemEnd(mark)
-      }
-      function* prepare() {
-        draw = yield* assembling
-        group.userData.listsCamera = listsCamera(track)
-      }
-      const work = prepare()
-      build()
+    loadDetail(group, '/vale/coursers.bin', function* (bytes) {
+      draw = yield* duelSteps(lists, bytes, compact)
+      group.userData.listsCamera = listsCamera(track)
     })
   }
   // The fields never share a sightline. Reuse one pair of skinned

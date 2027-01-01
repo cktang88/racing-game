@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { asset } from './assets.js'
+import { loadDetail } from './course-stream.js'
 import { texture, courseTextures } from './textures.js'
 
 // High relief after Giacomo Brogi's photograph of the Prima Porta. The
 // indexed mesh includes a return face and closed rims around the arms.
-function marble(bytes) {
+function* marble(bytes) {
   const [count, faces] = new Uint32Array(bytes, 0, 2)
   const samples = new Int16Array(bytes, 8, count * 4)
   const pos = new Float32Array(count * 3)
@@ -17,6 +17,7 @@ function marble(bytes) {
     colour[i * 3] = shade
     colour[i * 3 + 1] = shade * 0.926
     colour[i * 3 + 2] = shade * 0.78
+    if (i % 4096 === 4095) yield
   }
   const mesh = new T.BufferGeometry()
   mesh.setAttribute('position', new T.BufferAttribute(pos, 3))
@@ -98,15 +99,8 @@ export function addAugustus(group, track, software) {
   figure.castShadow = !software
   figure.visible = false
   monument.add(figure)
-  let active = true
-  figure.material.addEventListener('dispose', () => {
-    active = false
-  })
-  // Register with Three's manager so inspections and bakes wait for this mesh.
-  new T.FileLoader().setResponseType('arraybuffer').load(asset('/rome/augustus.bin'), bytes => {
-    if (!active) return
-    figure.geometry = marble(bytes)
+  loadDetail(group, '/rome/augustus.bin', function* (bytes) {
+    figure.geometry = yield* marble(bytes)
     figure.visible = true
-    group.userData.sceneryRevision = (group.userData.sceneryRevision || 0) + 1
-  })
+  }, figure.material)
 }

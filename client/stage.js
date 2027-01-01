@@ -277,6 +277,9 @@ export function createStage(
     get lightingPending() {
       return waiting && (!delayUntil || performance.now() < delayUntil)
     },
+    get detailPending() {
+      return group?.courseStream?.detailPending ?? false
+    },
     get fraction() {
       return group?.courseStream?.fraction ?? 0
     },

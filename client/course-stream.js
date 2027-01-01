@@ -1,6 +1,39 @@
-import { Texture } from 'three'
+import { DefaultLoadingManager, FileLoader, Texture } from 'three'
 import { readImage } from './paint-source.js'
 import { asset } from './assets.js'
+import { advanceBuild } from './build-steps.js'
+
+// Optional models can arrive while the grid is uploading. Count only CPU
+// assembly, never the download. Bakes also wait through the last slice.
+export function loadDetail(group, path, build, material) {
+  const data = group.userData
+  let live = true
+  material?.addEventListener('dispose', () => { live = false })
+  const url = asset(path)
+  new FileLoader().setResponseType('arraybuffer').load(url, bytes => {
+    if (!live || data.retired) return
+    const work = build(bytes)
+    const mark = url + '#geometry'
+    data.detailJobs = (data.detailJobs || 0) + 1
+    DefaultLoadingManager.itemStart(mark)
+    function step() {
+      let more = false
+      try {
+        if (!live || data.retired) return
+        more = !advanceBuild(work)
+        if (!more) data.sceneryRevision = (data.sceneryRevision || 0) + 1
+      } finally {
+        if (!more) {
+          data.detailJobs--
+          DefaultLoadingManager.itemEnd(mark)
+        }
+      }
+      if (more) requestAnimationFrame(step)
+    }
+    step()
+  })
+}
+
 // Carry the first mip of each road, building and horizon texture in a
 // single early response. Full maps still use Three's normal loader and
 // loading manager. On a warm cache no miniature needs to be decoded.
@@ -17,7 +50,8 @@ export function courseStream(group, id, read = starter, unpack = decode) {
   const scans = new Map()
   let watched = 0,
     closed = false,
-    deadline = 0
+    deadline = 0,
+    detailUntil = 0
   function refresh() {
     group.userData.sceneryRevision = (group.userData.sceneryRevision || 0) + 1
   }
@@ -104,6 +138,14 @@ export function courseStream(group, id, read = starter, unpack = decode) {
       if (!waiting.size || closed) return false
       if (!deadline) deadline = performance.now() + 3200
       return performance.now() < deadline
+    },
+    // Share one short grace period across every model and every retry.
+    // A suspended animation frame must never hold the countdown open.
+    get detailPending() {
+      if (closed || !group.userData.detailJobs) return false
+      const now = performance.now()
+      detailUntil ||= now + 100
+      return now < detailUntil
     },
     close() {
       closed = true
