@@ -68,8 +68,8 @@ try {
       const scene = new T.Scene()
       const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
       renderer.setSize(width, Math.round(width * 0.5625))
-      renderer.toneMapping = T.AgXToneMapping
-      renderer.toneMappingExposure = 1.19
+      renderer.toneMapping = T.NeutralToneMapping
+      renderer.toneMappingExposure = 1.01
       scene.environment = await readProbe('garage')
       scene.environmentIntensity = 3.04
       scene.background = new T.Color(0x293747)

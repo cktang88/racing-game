@@ -4,7 +4,7 @@ import { MathUtils, Matrix4, Vector3 } from 'three'
 // tighter shots. Use the projection to zoom rather than crossing the car.
 const presets = {
   hero: [-0.973, 6.748, 1.457, 0.828, 0, 0],
-  nose: [-2.393, 6.684, 1.251, 0.756, 0, -0.15],
+  nose: [-2.37, 6.684, 2.685, 0.738, 0, -0.12],
   side: [-Math.PI / 2, 6.743, 1.02, 0.795, 0, 0],
   aero: [0.12, 4.25, 1.24, 0.88, 0, 1.12],
   wheel: [1.201, 3.758, 0.784, 0.568, 0.718, 1.252],

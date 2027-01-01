@@ -27,7 +27,7 @@ export const tools = {
   wheelStyle: ['Wheels', 'wheel'],
   rims: ['Rim paint', 'wheel'],
   color: ['Body paint', 'hero'],
-  livery: ['Livery', 'hero'],
+  livery: ['Livery', 'nose'],
   accent: ['Vinyl tint', 'side'],
   decal: ['Sticker', 'side'],
   slots: ['Saved', 'hero']

@@ -128,7 +128,7 @@ export function performanceSheet(model, reference = model) {
 
 // Photos are optional. Validate them independently of the builds so a full
 // storage quota, damaged picture or stale write cannot lose a car.
-export const portraitVersion = 3
+export const portraitVersion = 4
 export function readPortrait(raw, build) {
   if (!build || typeof raw !== 'string' || raw.length > 102400) return null
   try {

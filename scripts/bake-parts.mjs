@@ -61,8 +61,8 @@ try {
     const scene = new T.Scene()
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
     renderer.setSize(680, 340)
-    renderer.toneMapping = T.AgXToneMapping
-    renderer.toneMappingExposure = 1.24
+    renderer.toneMapping = T.NeutralToneMapping
+    renderer.toneMappingExposure = 1.01
     scene.environment = await readProbe('garage')
     scene.environmentIntensity = 3.04
     const key = new T.DirectionalLight(0xfff8ec, 3.62)
