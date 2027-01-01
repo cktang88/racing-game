@@ -62,6 +62,13 @@ async function checkSelection(page, key, id) {
   assert(bounds.y + bounds.height <= list.y + list.height + 1, 'Scrolled out: ' + key + ' ' + id)
   assert.equal(await page.locator('.bay-scroll').evaluate(el => el.scrollWidth > el.clientWidth + 1), false)
 }
+async function visibleShelf(p, selector) {
+  const last = p.locator(selector).last()
+  const area = await p.locator('.bay-scroll').boundingBox()
+  const b = await last.boundingBox()
+  assert.ok(b.height > 0 && b.y + b.height <= area.y + area.height + 1, selector + ' is below the fold')
+  assert.ok(b.x + b.width <= area.x + area.width + 1, selector + ' is clipped on the right')
+}
 const shoot = async (p, tag) => {
   // The controls are interactive while a cold worker is still drawing the
   // first car. Check the actual garage rather than its opening placeholder.
@@ -83,6 +90,7 @@ try {
   assert.equal((await light).status(), 200)
   await p.waitForFunction(() => !document.body.hasAttribute('data-opening'))
   await shoot(p, '01-build')
+  await visibleShelf(p, '.bay-rating > div')
   await act(p, 'tool-model')
   for (const model of [...MODELS.slice(1), MODELS[0]]) {
     await act(p, 'pick-model-' + model)
@@ -183,12 +191,16 @@ try {
   // power. The race identity and power must survive each one-step undo.
   await act(p, 'tool-model')
   await act(p, 'presets')
+  await visibleShelf(p, '.grid-build button')
   assert.equal(await p.locator('.grid-build button').count(), Object.keys(raceBuilds).length)
   for (const [id, design] of Object.entries(raceBuilds)) {
     await act(p, 'fit-' + id)
     assert.deepEqual(await body(p), { ...choice, ...buildParts(design) })
     assert.equal(await p.locator('[data-bay="fit-' + id + '"]').getAttribute('aria-pressed'), 'true')
+    assert.equal(await p.locator('.bay-mast p').textContent(), design.name)
+    assert.ok((await p.locator('.bay-opening img').getAttribute('src')).endsWith('build-' + id + '.webp'))
     if (id === 'stint') await shoot(p, '05-race-builds')
+    if (id === 'formula') await shoot(p, '05-formula')
     await act(p, 'undo')
     assert.deepEqual(await body(p), choice)
   }
@@ -274,8 +286,10 @@ try {
   await act(m, 'presets')
   await act(m, 'fit-groupa')
   await shoot(m, '08-race-builds')
+  await visibleShelf(m, '.grid-build button')
   await act(m, 'undo')
   await act(m, 'models')
+  await visibleShelf(m, '.bay-rating > div')
   await act(m, 'tool-livery')
   await act(m, 'pick-livery-hive')
   await checkSelection(m, 'livery', 'hive')

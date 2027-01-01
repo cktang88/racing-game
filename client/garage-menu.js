@@ -189,7 +189,7 @@ function partPicker(driver, key) {
     ${button('step-next', icon('next'), 'bay-arrow', 'aria-label="Next ' + title + '"')}
   </div>`
 }
-function modelShelf(driver, presets) {
+function modelShelf(driver, presets, fitted) {
   const tabs = `<div class="bay-shelf">
     ${button('models', 'Models <i>' + number(Object.keys(models).length) + '</i>', '', pressed(!presets))}
     ${button('presets', 'Race builds <i>' + number(Object.keys(raceBuilds).length) + '</i>', '', pressed(presets))}
@@ -207,23 +207,23 @@ function modelShelf(driver, presets) {
       'fit-' + id,
       thumb('build', id) + '<span>' + build.name + '</span>',
       'bay-part',
-      pressed(sameBuild(buildParts(build), driver), label) + ' title="' + label + '"'
+      pressed(fitted === id, label) + ' title="' + label + '"'
     )
   })
   return (
     tabs +
     '<div class="bay-grid grid-build" style="--columns:3">' +
     builds.join('') +
-    '</div><p class="bay-note">Choose a car and parts. Keeps your power.</p>'
+    '</div><p class="bay-note">Fits car and parts. Keeps power setting.</p>'
   )
 }
-function catalogue(driver, state, slots) {
+function catalogue(driver, state, slots, fitted) {
   const key = state.tool
   if (key === 'slots') return builds(driver, state, slots)
   if (Object.hasOwn(channels, key)) return paint(driver, key)
   if (key === 'model') {
     if (state.compare) return comparison(driver.model, state.pin)
-    return modelShelf(driver, state.presets)
+    return modelShelf(driver, state.presets, fitted)
   }
   return `${partPicker(driver, key)}${grid(driver, key)}<p class="bay-note">Cosmetic only</p>`
 }
@@ -273,19 +273,24 @@ export function garagePanel(data, state = initialGarage(), slots = readSlots(nul
   const driver = readBuild(data)
   const cameras = cameraBar(state, driver.chassis === 'hover')
   if (state.full) return cameras
+  const fitted = Object.keys(raceBuilds).find(id => sameBuild(buildParts(raceBuilds[id]), driver))
+  const preview = fitted
+    ? thumb('build', fitted)
+    : driver.chassis === 'formula' ? thumb('chassis', 'formula') : thumb('model', driver.model)
+  const title = state.presets && fitted ? raceBuilds[fitted].name : CARS[driver.model].advantage
   const panel = `<section class="garage${state.compare ? ' comparing' : ''}" data-tool="${state.tool}" aria-label="Garage">
     <header class="bay-mast">
     <div class="bay-index">${icon('garage')}Garage<i></i>${number(Object.keys(models).indexOf(driver.model) + 1)} / ${number(Object.keys(models).length)}</div>
     <h2>${models[driver.model]}</h2>
-    <p>${CARS[driver.model].advantage}</p>
+    <p>${title}</p>
     </header>
     ${toolStrip(driver, state.tool)}
-    <div class="bay-scroll">${catalogue(driver, state, slots)}</div>
+    <div class="bay-scroll">${catalogue(driver, state, slots, fitted)}</div>
     <footer>${equipped(driver)}
     ${button('undo', icon('back') + '<span>Undo</span>', 'bay-undo', 'aria-label="Undo last change"' + (state.undo ? '' : ' disabled'))}
     <button class="hot" data-act="home">${inRoom ? 'Back to room' : 'Done'} ${icon('go')}</button></footer>
   </section>
-  <div class="bay-opening" aria-hidden="true">${thumb('model', driver.model)}</div>
+  <div class="bay-opening" aria-hidden="true">${preview}</div>
   <div class="bay-hint">${icon('rotate')}<span>Drag to orbit</span><i></i><span>Scroll or pinch to zoom</span></div>`
   return panel + cameras
 }

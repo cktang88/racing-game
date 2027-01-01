@@ -189,7 +189,7 @@ body[data-inspection='full'] #tools {
   font: italic 700 1.05em var(--sport);
   color: var(--bay-ice);
   text-transform: uppercase;
-  padding: 0.68em 0 0.4em;
+  padding: 0.31em 0 0.24em;
   border-bottom: 1px solid var(--bay-rule);
 }
 .bay-legend span,
@@ -209,7 +209,7 @@ body[data-inspection='full'] #tools {
   grid-template-columns: 6.1em 1fr 5em;
   align-items: center;
   gap: 0.54em;
-  height: min(8.4cqh, 2.28em);
+  height: clamp(16px, 5.78cqh, 2em);
   font: 700 1em/1 var(--sport);
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
@@ -583,12 +583,6 @@ body[data-inspection='full'] .bay-view {
   color: var(--bay-ice);
   letter-spacing: 0.08em;
 }
-.garage .grid-build .bay-part {
-  height: clamp(58px, 19.5cqh, 7em);
-}
-.garage .grid-build img {
-  transform: scale(1.12);
-}
 .bay-grid {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
@@ -653,14 +647,24 @@ body[data-inspection='full'] .bay-view {
 .garage .grid-decal {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.garage .grid-model img {
-  transform: scale(1.23);
+/* Leave room for six ratings below the model photos, or five rows of
+   complete builds. Short screens scroll before targets get too small. */
+.garage .grid-model img,
+.garage .grid-build img {
+  transform: scale(1.14);
 }
-.garage .grid-model .bay-part {
+.garage .grid-model .bay-part,
+.garage .grid-build .bay-part {
   overflow: clip;
+  padding: 0.16em 0.12em 0.25em;
+  gap: 0.06em;
+  height: clamp(44px, 13.3cqh, 5.5em);
 }
-.garage .grid-model .bay-part {
-  height: min(18cqh, 5.5em);
+.garage .grid-build .bay-part {
+  height: clamp(44px, calc(20cqh - 1.34em), 7em);
+}
+.grid-build + .bay-note {
+  margin: 0.43em 0 0;
 }
 .bay-grid .bay-part[aria-pressed='true'] {
   background: linear-gradient(138deg, #375872, #182d47);
@@ -925,13 +929,46 @@ body[data-inspection='full'] .bay-view {
     line-height: 1;
   }
 }
+@container (height < 345px) and (width > 268px) {
+  .bay-rating {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.36em 1.16em;
+  }
+  .bay-rating > div {
+    height: auto;
+    font-size: clamp(12px, 4.1cqw, 15px);
+    grid-template-columns: 1fr auto;
+    gap: 0.16em 0.24em;
+  }
+  .bay-rating b {
+    grid-area: 1 / 2;
+  }
+  .bay-rating i {
+    grid-area: 2 / 1 / 3 / -1;
+    height: 0.26em;
+  }
+  .bay-legend {
+    padding: 0.12em 0;
+    margin-bottom: 0.22em;
+    font-size: 0.94em;
+  }
+}
 @container (height < 295px) {
   .bay-grid .bay-part {
     font-size: 0.94em;
     padding: 0.22em;
   }
-  .bay-legend {
-    padding: 0.3em 0;
+  .bay-shelf button {
+    min-height: 31px;
+  }
+  .grid-build + .bay-note {
+    margin-top: 0.1em;
+  }
+  .bay-shelf,
+  .grid-build,
+  .grid-model {
+    gap: 0.16em;
   }
   .bay-compare-choice img {
     display: none;
@@ -941,9 +978,6 @@ body[data-inspection='full'] .bay-view {
   }
   .bay-heading {
     min-height: 2.5em;
-  }
-  .bay-rating > div {
-    height: 8.21cqh;
   }
 }
 @container (height < 220px) {
