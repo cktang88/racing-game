@@ -1,7 +1,7 @@
-import { black, deep, deckRail, doorPoint, lensTint, mix, range, silver, steel, tau } from './car-curves.js'
+import { black, deep, doorPoint, lensTint, mix, range, section, silver, steel, tau } from './car-curves.js'
 import { bar } from './car-interior.js'
-
-const { sin, cos, PI } = Math
+import { deckHeight } from './car-drag-shell.js'
+const { abs, cos, sin, PI } = Math
 export const outlet = {
   banks: [0.597],
   y: 0.259,
@@ -12,683 +12,811 @@ export const outlet = {
   glow: [0.762, 2.361]
 }
 
-// A sealed beam and a return through the chromed housing. The rear uses
-// the same pressed buckets with concentric stop and running lamp optics.
+// Each light is a recessed bucket with a stepped metal bezel. The sealed
+// beams have a convex fluted diffuser, the rear lenses a red Fresnel core.
 function head(m, p, x, y, rear, fine) {
-  const r = rear ? 0.117 : 0.109
-  const ring = range(fine ? 32 : 13, 0, tau)
-  const a = (q, k, d) => p(x + cos(q) * k * r, y + sin(q) * k * r, d)
-  const band = (kind, rows, tint) =>
+  const radius = rear ? 0.107 : 0.103
+  const ring = range(fine ? 44 : 12, 0, tau)
+  function band(kind, rows, tint, flute = 0) {
     m.patch(
       kind,
-      ring.map(q => rows.map(([k, d]) => a(q, k, d))),
+      ring.map(q =>
+        rows.map(([k, d]) => p(x + cos(q) * k * radius, y + sin(q) * k * radius, d + k * flute * cos(q * 22)))
+      ),
       tint
     )
+  }
+  if (!fine) {
+    band(
+      'trim',
+      [
+        [1.117, 0.007],
+        [1.06, 0.061],
+        [0, 0.036]
+      ],
+      black
+    )
+    band(
+      'trim',
+      [
+        [1.059, 0.057],
+        [0.979, 0.076],
+        [0.857, 0.056]
+      ],
+      silver
+    )
+    if (rear) {
+      band('lamp', [
+        [0.855, 0.067],
+        [0.773, 0.081],
+        [0.711, 0.084],
+        [0.647, 0.083],
+        [0.562, 0.071]
+      ])
+      band(
+        'trim',
+        [
+          [0.588, 0.069],
+          [0, 0.086]
+        ],
+        0x65101e
+      )
+    } else {
+      band(
+        'trim',
+        [
+          [0.863, 0.062],
+          [0.586, 0.073],
+          [0, 0.048]
+        ],
+        0x85abbd
+      )
+      band('light', [
+        [0.846, 0.073],
+        [0.671, 0.079],
+        [0, 0.088]
+      ])
+    }
+    return
+  }
   band(
     'trim',
     [
-      [1.12, 0.048],
-      [1.03, 0.088],
-      [0.94, 0.092],
-      [0.73, 0.078],
-      [0, 0.104]
+      [1.117, 0.006],
+      [1.097, 0.04],
+      [1.066, 0.059],
+      [0.98, 0.053],
+      [0, 0.031]
     ],
     black
   )
   band(
     'trim',
     [
-      [1.046, 0.086],
-      [1.004, 0.102],
-      [0.941, 0.107],
-      [0.903, 0.092]
+      [1.076, 0.053],
+      [1.041, 0.068],
+      [1.011, 0.072],
+      [0.94, 0.075],
+      [0.899, 0.072],
+      [0.86, 0.058]
     ],
     silver
+  )
+  band(
+    'trim',
+    [
+      [0.903, 0.068],
+      [0.851, 0.071],
+      [0.824, 0.062]
+    ],
+    deep
   )
   if (rear) {
     band('lamp', [
-      [0.88, 0.092],
-      [0.812, 0.107],
-      [0.758, 0.111],
-      [0.68, 0.112],
-      [0.62, 0.102]
+      [0.862, 0.067],
+      [0.78, 0.081],
+      [0.711, 0.084],
+      [0.647, 0.083],
+      [0.562, 0.071]
     ])
     band(
       'trim',
       [
-        [0.63, 0.098],
-        [0.34, 0.115],
-        [0, 0.117]
+        [0.599, 0.069],
+        [0.556, 0.068],
+        [0.522, 0.075],
+        [0.438, 0.077],
+        [0.37, 0.073],
+        [0, 0.08]
       ],
-      0x65101e
+      0x65101e,
+      0.0008
     )
     band('lamp', [
-      [0.466, 0.113],
-      [0.389, 0.117],
-      [0.317, 0.116]
+      [0.487, 0.077],
+      [0.4, 0.082],
+      [0.309, 0.08]
     ])
-    if (fine)
-      band(
-        'canopy',
-        [
-          [0.911, 0.103],
-          [0.78, 0.117],
-          [0.47, 0.121],
-          [0, 0.125]
-        ],
-        lensTint
-      )
+    band(
+      'trim',
+      [
+        [0.345, 0.079],
+        [0.294, 0.084],
+        [0.258, 0.087],
+        [0.09, 0.089],
+        [0, 0.09]
+      ],
+      0x910b16,
+      0.0006
+    )
+    band(
+      'canopy',
+      [
+        [0.87, 0.071],
+        [0.795, 0.086],
+        [0.552, 0.092],
+        [0.302, 0.094],
+        [0, 0.094]
+      ],
+      lensTint
+    )
   } else {
     band('light', [
-      [0.868, 0.091],
-      [0.82, 0.104],
-      [0.745, 0.106]
+      [0.866, 0.064],
+      [0.811, 0.074],
+      [0.747, 0.069]
     ])
     band(
       'trim',
       [
-        [0.723, 0.107],
-        [0.512, 0.091],
-        [0.413, 0.103]
+        [0.769, 0.068],
+        [0.693, 0.067],
+        [0.613, 0.059],
+        [0.468, 0.061]
       ],
-      0x85abbd
+      0x85abbd,
+      0.003
     )
-    band('light', [
-      [0.447, 0.111],
-      [0.314, 0.124],
-      [0, 0.129]
-    ])
     band(
       'trim',
       [
-        [0.715, 0.108],
-        [0.607, 0.106],
-        [0.493, 0.102]
+        [0.678, 0.065],
+        [0.58, 0.069],
+        [0.467, 0.064]
       ],
       silver
     )
-    if (fine) {
-      band('canopy', [
-        [0.943, 0.105],
-        [0.87, 0.114]
-      ])
-      for (let i = -2; i <= 2; i++) {
-        const arc = range(6, 0, PI).map(t => {
-          const z = 0.108 + sin(t) * 0.009
-          const h = y + r * cos(t) * 0.68
-          return [p(x + 0.025 * i, h, z), p(x + 0.025 * i + 0.0024, h, z)]
-        })
-        m.patch('trim', arc, steel)
-      }
+    band(
+      'trim',
+      [
+        [0.468, 0.061],
+        [0.384, 0.056],
+        [0.254, 0.048],
+        [0.172, 0.061]
+      ],
+      0xaab6bf,
+      0.004
+    )
+    band(
+      'trim',
+      [
+        [0.179, 0.062],
+        [0.143, 0.075],
+        [0, 0.079]
+      ],
+      0xc5c7c6
+    )
+    band('light', [
+      [0.476, 0.065],
+      [0.397, 0.076],
+      [0.303, 0.087],
+      [0, 0.09]
+    ])
+    band('canopy', [
+      [0.873, 0.066],
+      [0.769, 0.078],
+      [0.541, 0.084],
+      [0.294, 0.091],
+      [0, 0.094]
+    ])
+    for (const t of range(8, -0.72, 0.72)) {
+      const rib = range(8, -1, 1).map(v => {
+        const d = v * Math.sqrt(0.832 ** 2 - t * t)
+        const end = 0.094 - 0.031 * (t * t + d * d)
+        return [
+          p(x + t * radius, y + radius * d, end - 0.0017),
+          p(x + t * radius + 0.0017, y + radius * d, end)
+        ]
+      })
+      m.patch('trim', rib, 0x91a1b2)
     }
   }
 }
 
-// Roll both ends of the body into the inset steel surround. A common
-// cross-section keeps arch, waist and corners joined at both detail levels.
-export function face(m, s, fine, row, rear) {
-  const dir = rear ? 1 : -1
-  const p = (x, h, d) => [s * x, h, row.z + dir * d]
-  const w = row.w
-  const top = rear ? 0.925 : 0.763
-  const base = rear ? 0.483 : 0.451
-  const end = w - 0.045
-  const rail = deckRail(row, fine)
-  const lid = rail.map(q => {
-    const x = Math.abs(q[0])
-    return [
-      q,
-      p(x * 0.996, mix(q[1], top, 0.23), 0.065),
-      p(x * 0.992, mix(q[1], top, 0.55), 0.094),
-      p(x * 0.98, top, 0.094),
-      p(x * 0.975, top - 0.023, 0.08),
-      p(x * 0.974, top - 0.042, 0.022)
-    ]
+// Turn the exact door and deck boundaries over a rolled lip into the
+// shadow box. The cheek and lower apron share a full radius at the corner.
+function surround(m, s, fine, row, p, base, top) {
+  const { deck, door } = row
+  const cut = door.findLastIndex(q => q[1] > base - 0.023)
+  const span = abs(door[cut][0]) - 0.047
+  const rail = y => top + 0.012 * y ** 2 - 0.048 * y ** 12
+  const corner = rail(1)
+  const curve = fine
+    ? [
+        [0, 0],
+        [0.036, 0.036],
+        [0.098, 0.061],
+        [0.202, 0.081],
+        [0.394, 0.099],
+        [0.608, 0.105],
+        [0.769, 0.101],
+        [0.938, 0.085],
+        [1, 0.064],
+        [1, 0.021]
+      ]
+    : [
+        [0, 0],
+        [0.171, 0.072],
+        [0.589, 0.105],
+        [0.935, 0.085],
+        [1, 0.021]
+      ]
+  const roll = (q, x, h, d = 1) => curve.map(([t, z]) => p(mix(abs(q[0]), x, t), mix(q[1], h, t), z * d))
+  const lid = deck.map(q => {
+    const t = abs(q[0]) / row.w
+    return roll(q, t * span, rail(t))
   })
-  m.patch('paint', lid)
-  const levels = range(fine ? 7 : 4)
-  const cheek = levels.map(t => {
-    const outer = doorPoint(row, t)
-    const x = Math.abs(outer[0])
-    const y = outer[1]
-    const curl = mix(w, x, 0.19)
-    return [
-      outer,
-      p(mix(x, curl, 0.56), y, 0.045),
-      p(curl - 0.007, y, 0.077),
-      p(curl - 0.022, y, 0.092),
-      p(curl - 0.045, y, 0.091),
-      p(curl - 0.078, y, 0.032)
-    ]
+  const jamb = door.slice(1, cut + 1).map((q, i) => {
+    const t = (i + 1) / cut
+    return roll(q, span + 0.008 * sin(PI * t), mix(corner, base, t))
   })
-  m.patch('paint', cheek)
-  m.patch('paint', [lid.at(-1), cheek[0]])
-  const section = range(fine ? 28 : 11, 0, end)
-  const arch = (x, h, z) => p(x, h + 0.012 * (x / end) ** 4, z)
-  const cross = (kind, profile, color, strip = section) =>
+  const outline = [...lid, ...jamb]
+  const panel = m.batches.get('paint')
+  const index = panel.points.length / 3
+  m.patch('paint', outline, undefined, true)
+  const hood = panel.lofts.find(l => l.deck === s)
+  const flank = panel.lofts.find(l => l.door === s)
+  const r = row.z > 0 ? hood.height - 1 : 0
+  for (let i = 0; i < deck.length; i++) m.stitch(hood.offset + r * hood.width + i, index + i * curve.length)
+  for (let i = 1; i <= cut; i++)
+    m.stitch(flank.offset + r * flank.width + i, index + (deck.length - 1 + i) * curve.length)
+  for (const [a, b] of m.stripes) {
     m.patch(
-      kind,
-      strip.map(x => profile.map(([y, d]) => arch(x, y, d))),
-      color
+      'stock',
+      [a, b].map(x =>
+        roll([s * x, deckHeight(row, x), row.z], (x * span) / row.w, rail(x / row.w))
+          .slice(0, -2)
+          .map(([u, h, z], i) => [
+            u,
+            h + 0.002 * (1 - i / curve.length),
+            z + (Math.sign(z) * 0.002 * i) / curve.length
+          ])
+      )
     )
-  cross(
+  }
+  // Reveal follows every inch of the cove and turns round both corners.
+  const seal = outline.map(r => {
+    const [x, h] = r.at(-1)
+    const v = abs(x) / span
+    const across = Math.min(1, Math.max(0, (v - 0.861) * 7.17)),
+      up = Math.min(1, Math.max(0, (h - base) / 0.104))
+    const a = (w, z) => p(abs(x) - w * across, h - w * (1 - across) * up, z)
+    return [
+      a(-0.009, 0.078),
+      a(-0.005, 0.088),
+      a(0.002, 0.092),
+      a(0.009, 0.086),
+      a(0.011, 0.068),
+      a(0.017, 0.028),
+      a(0.019, 0.014)
+    ]
+  })
+  m.patch(
     'trim',
-    [
-      [top - 0.002, 0.035],
-      [top, 0.048],
-      [base, 0.047],
-      [0.165, 0.018]
-    ],
-    black
-  )
-  cross('paint', [
-    [base, 0.051],
-    [base - 0.054, 0.067],
-    [0.236, 0.033],
-    [0.167, 0.01],
-    [0.161, -0.166]
-  ])
-  cross(
-    'trim',
-    [
-      [top - 0.012, 0.098],
-      [top, 0.102],
-      [top + 0.011, 0.094]
-    ],
+    seal.map(q => (fine ? q.slice(0, 5) : [q[0], q[2], q[4]])),
     silver
   )
-  // Full-width polished bumper folds back around each corner.
-  const beam = section.map(x => {
-    const corner = 0.015 * (x / end) ** 8
-    const a = (y, z) => arch(x, base + y, z - corner)
+  m.patch(
+    'trim',
+    seal.map(q => q.slice(4)),
+    deep
+  )
+  const xs = range(fine ? 25 : 7, 0, span)
+  m.patch(
+    'trim',
+    xs.map(x => [p(x, base - 0.019, 0.024), p(x, rail(x / span) + 0.004, 0.023)]),
+    black
+  )
+  m.patch(
+    'trim',
+    jamb.map(r => [r.at(-1), p(span - 0.016, r.at(-1)[1], 0.023)]),
+    black
+  )
+  const under = door.slice(cut).map((q, i) => {
+    const t = i / (door.length - 1 - cut)
+    const h = mix(base, 0.163, t)
+    const x = abs(q[0]) - 0.047
+    const d = (1 - t) ** 2
+    const wing = roll(q, x, h, d)
+    const front = xs.map(u => p((x * u) / span, h + 0.004 * t * (u / span) ** 5, d * 0.021))
+    // The last curl is the exact corresponding return on the door.
+    const lip = wing.slice().reverse()
+    lip[0] = front.at(-1)
+    return [...front, ...lip.slice(1)]
+  })
+  m.patch('paint', under, undefined, true)
+  const floor = under.at(-1)
+  m.patch('trim', [floor, floor.map(q => [q[0] * 0.817, 0.16, row.z])], black)
+  return span
+}
+
+// Pressed chrome section with a pinched waist and a swept, closed return.
+// At the wing the return rotates onto the curved side of the valance.
+function bumper(m, s, p, row, base, fine) {
+  const pattern = fine
+    ? [
+        [0.008, -0.068],
+        [0.012, -0.035],
+        [0.009, -0.012],
+        [0.002, -0.003],
+        [-0.009, 0.001],
+        [-0.018, 0.002],
+        [-0.025, 0.001],
+        [-0.033, 0],
+        [-0.039, -0.001],
+        [-0.056, -0.005],
+        [-0.069, -0.014],
+        [-0.077, -0.034],
+        [-0.081, -0.07]
+      ]
+    : [
+        [0.011, -0.062],
+        [0.007, -0.013],
+        [-0.009, 0.001],
+        [-0.059, -0.005],
+        [-0.079, -0.043],
+        [-0.081, -0.07]
+      ]
+  const bend = (x, d, a, h = 0, k = 1) =>
+    pattern.map(([dy, dz]) => p(x + sin(a) * dz, base + dy * k + h, d + cos(a) * dz))
+  const width = 0.797,
+    reach = 0.139
+  const beam = range(fine ? 24 : 8, 0, width).map(x => {
+    const t = x / width
+    return bend(x, 0.137 + 0.027 * (1 - t) ** 3 + 0.002 * t, 0, 0.007 * t * t, 0.987 + 0.156 * (1 - t) ** 3)
+  })
+  const side = u => {
+    const z = row.z - Math.sign(row.z) * u
+    const r = section(z, s, m.body)
+    const t = (r.h - base + 0.035) / (r.h - r.bottom)
+    return abs(doorPoint(r, t)[0]) + 0.027
+  }
+  const across = side(0) - width
+  const turn = range(fine ? 13 : 3, 0, PI / 2)
+    .slice(1)
+    .map(a => bend(width + across * sin(a), reach * cos(a), a, 0.007, 1))
+  const back = range(fine ? 11 : 3, 0, 0.225)
+    .slice(1)
+    .map(u => {
+      const v = u / 0.225
+      return bend(side(u) - 0.049 * v ** 6, -u, PI / 2, 0.007 + 0.006 * v, 1 - 0.427 * v ** 4)
+    })
+  const band = [...beam, ...turn, ...back]
+  m.patch('trim', band, silver, true)
+  const last = band.at(-1)
+  m.patch('trim', [last, last.map(() => last[0])], steel)
+  if (!fine) return
+  // Rubber stops seated against the chrome rail, flanked by socket bolts.
+  const stop = [-0.028, -0.023, -0.017, 0.017, 0.023, 0.028].map(dx => {
+    const d = 0.158 - 0.019 * (dx / 0.028) ** 6
+    const a = (h, z) => p(0.313 + dx, base + h, z)
     return [
-      a(0, 0.026),
-      a(0.008, 0.087),
-      a(-0.003, 0.127),
-      a(-0.024, 0.144),
-      a(-0.075, 0.142),
-      a(-0.094, 0.127),
-      a(-0.104, 0.066),
-      a(-0.09, 0.016)
+      a(0.027, 0.04),
+      a(0.029, d - 0.047),
+      a(0.023, d - 0.011),
+      a(0.014, d),
+      a(-0.081, d),
+      a(-0.102, d - 0.009),
+      a(-0.118, d - 0.04),
+      a(-0.123, 0.028)
     ]
   })
-  m.patch('trim', beam, silver)
-  const tip = beam.at(-1)
-  const sweep = [
-    [0, 0, 0],
-    [0.032, -0.014, 0.36],
-    [0.048, -0.043, 0.78],
-    [0.067, -0.108, 1],
-    [0.088, -0.207, 1],
-    [0.092, -0.261, 1],
-    [0.058, -0.278, 1]
+  m.patch('trim', stop, deep)
+  for (const cap of [stop[0], stop.at(-1)]) m.patch('trim', [cap, cap.map(() => cap[0])], black)
+  m.patch(
+    'trim',
+    range(14, 0, tau).map(q => {
+      const a = (r, z) => p(0.506 + r * cos(q), base - 0.046 + r * sin(q), z)
+      return [a(0.013, 0.129), a(0.012, 0.14), a(0.008, 0.144), a(0, 0.145)]
+    }),
+    silver
+  )
+}
+
+// Auxiliary lights seated in a cast surround. Short vertical prisms on
+// the lenses diffuse the light below the chrome bumper.
+function marker(m, p, x, y, rear, fine) {
+  const lens = range(fine ? 24 : 8, 0, tau).map(q => {
+    const u = cos(q),
+      v = sin(q)
+    const a = (r, d) =>
+      p(x + 0.114 * r * Math.sign(u) * abs(u) ** 0.58, y + 0.034 * r * Math.sign(v) * abs(v) ** 0.66, d)
+    return [
+      a(1.03, -0.013),
+      a(1.012, 0.044),
+      a(0.96, 0.052),
+      a(0.879, 0.055),
+      a(0.805, 0.049),
+      a(0.76, 0.045),
+      a(0.68, 0.05),
+      a(0, 0.053)
+    ]
+  })
+  if (!fine) {
+    m.patch(
+      'trim',
+      lens.map(r => [r[0], r[2], r[5]]),
+      silver
+    )
+    m.patch(
+      'trim',
+      lens.map(r => [r[5], r[7]]),
+      rear ? 0x85abbd : 0xffb506
+    )
+    return
+  }
+  m.patch(
+    'trim',
+    lens.map(r => r.slice(0, 2)),
+    black
+  )
+  m.patch(
+    'trim',
+    lens.map(r => r.slice(1, 5)),
+    silver
+  )
+  m.patch(
+    'trim',
+    lens.map(r => r.slice(4, 6)),
+    deep
+  )
+  m.patch(
+    'trim',
+    lens.map(r => r.slice(5)),
+    rear ? 0x85abbd : 0xffb506
+  )
+  for (const u of range(8, -0.069, 0.069)) {
+    const h = 0.021 - 0.007 * (u / 0.069) ** 4
+    m.patch(
+      'trim',
+      [-h, h].map(t => [p(x + u, y + t, 0.051), p(x + u + 0.002, y + t, 0.054)]),
+      rear ? 0xcbd3d7 : 0xe2ad4d
+    )
+  }
+}
+
+function intake(m, p, fine, rear) {
+  const w = rear ? 0.399 : 0.505
+  const h = rear ? 0.326 : 0.294
+  const xs = range(fine ? 14 : 5, 0, w)
+  const pocket = xs.map(x => {
+    const end = (x / w) ** 8
+    return [
+      p(x, h + 0.016 - 0.016 * end, 0.001),
+      p(x, h - 0.018 * end, 0.048),
+      p(x, 0.193 + 0.017 * end, 0.045),
+      p(x, 0.178 + 0.015 * end, 0.003)
+    ]
+  })
+  m.patch('trim', pocket, black)
+  const wall = pocket.at(-1)
+  m.patch('trim', [wall, wall.map(() => wall[0])], black)
+  const trim = [
+    [-0.019, 0.003],
+    [-0.014, 0.045],
+    [-0.01, 0.067],
+    [0.001, 0.066],
+    [0.006, 0.026],
+    [0.006, -0.007]
   ]
   m.patch(
     'trim',
-    sweep.map(([dx, dz, turn]) =>
-      tip.map(([x, y, z]) => {
-        const inset = (dir * (z - row.z) - 0.128) * turn
-        return [x + s * (dx + 0.53 * inset), y, z + dir * (dz - inset)]
-      })
-    ),
-    silver
+    [0.197, h - 0.018].map(y => trim.map(([x, z]) => p(x + w, y, z))),
+    deep
   )
-  m.patch(
-    'paint',
-    cheek.map(edge => [edge.at(-1), p(end - 0.099, edge[0][1], 0.002)])
-  )
-  m.patch('trim', [cheek.at(-1), cheek.at(-1).map(() => p(end - 0.157, 0.155, -0.107))], black)
-  if (fine) {
-    const anchors = range(10, 0, tau)
+  for (const y of range(fine ? (rear ? 5 : 4) : 2, 0.219, h - 0.026)) {
     m.patch(
       'trim',
-      anchors.map(a => [
-        p(0.51 + 0.014 * sin(a), base - 0.046 + 0.014 * cos(a), 0.143),
-        p(0.51 + 0.009 * sin(a), base - 0.046 + 0.009 * cos(a), 0.148),
-        p(0.51, base - 0.046, 0.15)
-      ]),
-      silver
+      xs.map(x => [p(x * 0.986, y, 0.039), p(x * 0.986, y + 0.003, 0.061), p(x * 0.986, y + 0.012, 0.041)]),
+      0x34373c
     )
   }
-  if (fine) {
-    m.patch(
-      'trim',
-      beam.map(r => [r[3], [r[3][0], r[3][1] - 0.009, r[3][2] + 0.002 * dir]]),
-      steel
-    )
-    // Rubber overriders sit below the inner pair of lights.
-    const stop = [0.348, 0.359, 0.388, 0.399].map(x => {
-      const z = x === 0.348 || x === 0.399 ? 0.142 : 0.156
-      return [
-        p(x, base + 0.04, 0.049),
-        p(x, base + 0.024, z),
-        p(x, base - 0.112, z),
-        p(x, base - 0.152, 0.051)
-      ]
-    })
-    m.patch('trim', stop, deep)
-    for (const edge of [stop[0], stop.at(-1)]) m.patch('trim', [edge, edge.map(() => edge[0])], deep)
-  }
-  if (!rear) {
-    const centre = range(fine ? 9 : 4, 0, 0.425)
-    for (const y of range(fine ? 9 : 4, base + 0.027, top - 0.036))
-      cross(
+  if (fine)
+    for (const x of range(rear ? 4 : 6, 0.034, w - 0.026))
+      m.patch(
         'trim',
-        [
-          [y, 0.068],
-          [y + 0.006, 0.088],
-          [y + 0.012, 0.064]
-        ],
-        steel,
-        centre
+        [0.208, h - 0.019].map(y => [p(x, y, 0.044), p(x + 0.004, y, 0.052), p(x + 0.007, y, 0.052)]),
+        deep
       )
-    cross(
-      'trim',
-      [
-        [0.594, 0.094],
-        [0.606, 0.102],
-        [0.614, 0.092]
-      ],
-      silver,
-      centre
-    )
-    cross(
-      'trim',
-      [
-        [0.331, 0.078],
-        [0.212, 0.074]
-      ],
-      black,
-      range(10, 0, 0.541)
-    )
-    cross(
-      'trim',
-      [
-        [0.307, 0.082],
-        [0.311, 0.085],
-        [0.321, 0.08]
-      ],
-      steel,
-      centre
-    )
-    const marker = range(5, 0.641, 0.818)
-    cross(
-      'trim',
-      [
-        [0.315, 0.063],
-        [0.305, 0.098],
-        [0.244, 0.1],
-        [0.233, 0.063]
-      ],
-      silver,
-      marker
-    )
-    cross(
-      'trim',
-      [
-        [0.299, 0.103],
-        [0.255, 0.103]
-      ],
-      0xffb506,
-      range(5, 0.65, 0.809)
-    )
-    for (const y of [0.282, 0.255, 0.228])
-      cross(
-        'trim',
-        [
-          [y, 0.077],
-          [y + 0.004, 0.09],
-          [y + 0.009, 0.08]
-        ],
-        0x34373c,
-        range(10, 0, 0.54)
-      )
-    cross('weave', [
-      [0.178, 0.025],
-      [0.151, 0.131],
-      [0.122, 0.137],
-      [0.129, -0.113]
-    ])
-    cross(
-      'trim',
-      [
-        [0.153, 0.131],
-        [0.132, 0.14],
-        [0.12, 0.129]
-      ],
-      black
-    )
-    if (fine) {
-      bar(m, p(0.55, 0.336, 0.078), p(0.599, 0.159, 0.114), 0.007, silver)
-      const peg = range(9, 0, tau)
-      for (const y of range(6, 0.552, 0.667))
-        cross(
-          'trim',
-          [
-            [y, 0.082],
-            [y + 0.016, 0.047]
-          ],
-          deep,
-          range(6, 0.41, 0.868)
-        )
-      for (const y of [0.191, 0.337])
-        m.patch(
-          'trim',
-          peg.map(t => [p(0.551 + 0.013 * cos(t), y + 0.013 * sin(t), 0.087), p(0.551, y, 0.089)]),
-          steel
-        )
-    }
-  } else {
-    // Stamped plate pocket. The player name sits just proud of the bezel.
-    cross(
-      'trim',
-      [
-        [0.661, 0.071],
-        [0.646, 0.091],
-        [0.483, 0.091]
-      ],
-      deep,
-      [0, 0.231]
-    )
-    cross(
-      'trim',
-      [
-        [0.656, 0.069],
-        [0.647, 0.108],
-        [0.64, 0.107]
-      ],
-      silver,
-      [0, 0.237]
-    )
-    cross(
-      'trim',
-      [
-        [0.859, 0.071],
-        [0.867, 0.079],
-        [0.869, 0.072]
-      ],
-      steel,
-      [0, 0.374]
-    )
-    const reverse = range(5, 0.673, 0.847)
-    cross(
-      'trim',
-      [
-        [0.548, 0.072],
-        [0.556, 0.083],
-        [0.589, 0.083],
-        [0.596, 0.072]
-      ],
-      steel,
-      reverse
-    )
-    cross(
-      'trim',
-      [
-        [0.558, 0.089],
-        [0.587, 0.089]
-      ],
-      0x85abbd,
-      [0.682, 0.838]
-    )
-    cross(
-      'lamp',
-      [
-        [0.526, 0.072],
-        [0.532, 0.078],
-        [0.538, 0.076]
-      ],
-      undefined,
-      [0.443, 0.858]
-    )
-    cross(
-      'trim',
-      [
-        [0.395, 0.077],
-        [0.294, 0.073],
-        [0.167, 0.033]
-      ],
-      black
-    )
-    cross(
-      'trim',
-      [
-        [0.484, 0.061],
-        [0.49, 0.082],
-        [0.5, 0.062]
-      ],
-      steel
-    )
-    if (fine) {
-      // Brushed horizontal ribs and a narrow trim line continue into the
-      // pressed recess between the exhausts.
-      const run = range(10, 0, 0.391)
-      for (const y of range(5, 0.203, 0.347))
-        cross(
-          'trim',
-          [
-            [y, 0.066],
-            [y + 0.007, 0.082],
-            [y + 0.013, 0.06]
-          ],
-          0x34373c,
-          run
-        )
-      cross(
-        'trim',
-        [
-          [0.693, 0.062],
-          [0.699, 0.068],
-          [0.705, 0.061]
-        ],
-        steel,
-        range(7, 0.145, 0.372)
-      )
-    }
-  }
-  // Half of the shallow V cast into the centre of the grille and the
-  // black rear panel. Narrow red enamel inset in the polished surround.
-  const h = rear ? 0.763 : 0.604
-  m.patch(
-    'trim',
-    [
-      [p(0, h - 0.058, 0.116), p(0, h - 0.014, 0.117)],
-      [p(0.119, h + 0.059, 0.107), p(0.128, h + 0.083, 0.105)]
-    ],
-    silver
-  )
-  m.patch(
-    'trim',
-    [
-      [p(0, h - 0.038, 0.12), p(0, h - 0.02, 0.12)],
-      [p(0.093, h + 0.051, 0.11), p(0.093, h + 0.06, 0.11)]
-    ],
-    0xd31a0e
-  )
-  for (const x of rear ? [0.529, 0.802] : [0.533, 0.781]) head(m, p, x, rear ? 0.75 : 0.609, rear, fine)
-}
-
-// Final-space tips line up with the flame emitters even when the four
-// corners of the rear valance have been pulled in by the body loft.
-export function apron(m, fine) {
-  for (const s of [-1, 1]) {
-    const circles = range(fine ? 28 : 12, 0, tau)
-    const tubes = circles.map(q => {
-      const a = (r, z) => [s * (0.597 + cos(q) * r), 0.259 + r * sin(q), z]
-      return [
-        a(0.105, 2.255),
-        a(0.105, 2.314),
-        a(0.094, 2.348),
-        a(0.089, 2.351),
-        a(0.082, 2.343),
-        a(0.078, 2.305),
-        a(0, 2.304)
-      ]
-    })
-    m.patch(
-      'trim',
-      tubes.map(r => r.slice(0, 5)),
-      silver
-    )
-    m.patch(
-      'trim',
-      tubes.map(r => r.slice(4)),
-      black
-    )
-    m.patch(
-      'weave',
-      range(fine ? 10 : 4, 0, 0.903).map(x => {
-        const z = 2.32 - 0.104 * x ** 3.8
-        return [
-          [s * x, 0.173, z - 0.008],
-          [s * x, 0.152, z],
-          [s * x, 0.145, z - 0.224]
-        ]
-      })
-    )
-  }
-}
-
-// Three throttle butterflies, a rounded injector hat, ribbed Roots case
-// and wide toothed belt. Everything remains in the existing trim draws.
-export function blower(m, fine) {
-  const around = range(fine ? 34 : 16, 0, tau)
-  const power = a => Math.sign(a) * Math.sqrt(Math.abs(a))
-  const cover = (z0, z1, y, w, h) =>
-    around.map(a => {
-      const x = w * power(cos(a)),
-        u = h * power(sin(a))
-      const p = (k, z) => [k * x, y + k * u, z]
-      return [p(0, z0), p(0.9, z0), p(1, z0 + 0.03), p(1, z1 - 0.046), p(0.87, z1), p(0, z1)]
-    })
-  m.patch('trim', cover(-1.856, -0.963, 0.878, 0.305, 0.024), black)
-  m.patch('trim', cover(-1.784, -1.005, 0.897, 0.267, 0.012), silver)
-  m.patch('trim', cover(-1.682, -1.073, 0.955, 0.242, 0.113), steel)
-  m.patch('trim', cover(-1.523, -1.124, 1.044, 0.18, 0.092), black)
-  m.patch('trim', cover(-1.789, -1.118, 1.185, 0.297, 0.126), silver)
-  // A thick rolled cap and a gasket finish the joint on the suction side.
-  m.patch('trim', cover(-1.783, -1.694, 1.185, 0.302, 0.13), steel)
-  m.patch('trim', cover(-1.78, -1.717, 1.185, 0.306, 0.132), silver)
-  const circle = range(fine ? 23 : 11, 0, tau)
-  for (const i of [-1, 0, 1]) {
-    const throat = circle.map(a => {
-      const p = (r, z) => [0.178 * i + r * cos(a), 1.185 + r * sin(a), -1.789 - z]
-      return [
-        p(0.097, -0.011),
-        p(0.092, 0.004),
-        p(0.087, 0.012),
-        p(0.081, 0.009),
-        p(0.074, 0.003),
-        p(0.069, 0.004),
-        p(0.06, 0.005),
-        p(0, 0.005)
-      ]
-    })
-    m.patch(
-      'trim',
-      throat.map(r => r.slice(0, 4)),
-      silver
-    )
-    m.patch(
-      'trim',
-      throat.map(r => r.slice(3, 6)),
-      black
-    )
-    m.patch(
-      'trim',
-      throat.map(r => r.slice(5)),
-      0xd31a0e
-    )
-    if (fine) {
-      const x = 0.178 * i
-      bar(m, [x - 0.07, 1.185, -1.799], [x + 0.07, 1.185, -1.799], 0.006, steel)
-    }
-  }
-  const drive = circle.map(q => {
-    const p = (r, z) => [r * cos(q), 0.965 + r * sin(q), z]
+  if (rear) return
+  const splitter = range(fine ? 27 : 8, 0, 0.746).map(x => {
+    const t = (x / 0.746) ** 7
+    const a = (y, d) => p(x, y + 0.023 * t, d - 0.056 * t)
     return [
-      p(0.081, -1.677),
-      p(0.081, -1.785),
-      p(0.075, -1.795),
-      p(0.042, -1.795),
-      p(0.032, -1.801),
-      p(0, -1.799)
+      a(0.166, -0.157),
+      a(0.183, 0.006),
+      a(0.162, 0.082),
+      a(0.155, 0.103),
+      a(0.145, 0.109),
+      a(0.132, 0.102),
+      a(0.133, 0.076),
+      a(0.144, -0.157)
     ]
   })
   m.patch(
-    'trim',
-    drive.map(r => r.slice(0, 3)),
-    black
+    'weave',
+    splitter.map(r => r.slice(0, 5))
+  )
+  m.patch(
+    'weave',
+    splitter.map(r => r.slice(5))
   )
   m.patch(
     'trim',
-    drive.map(r => r.slice(2)),
-    silver
+    splitter.map(r => r.slice(4, 6)),
+    black
   )
+  const tip = splitter.at(-1)
+  m.patch('trim', [tip, tip.map(() => tip[0])], black)
   if (fine) {
+    bar(m, p(0.506, 0.335, 0.108), p(0.577, 0.162, 0.077), 0.006, silver, 9)
+    for (const [x, y, d] of [
+      [0.506, 0.335, 0.108],
+      [0.577, 0.162, 0.077]
+    ])
+      m.patch(
+        'trim',
+        range(9, 0, tau).map(q => [
+          p(x + 0.014 * cos(q), y + 0.011 * sin(q), d - 0.013),
+          p(x + 0.009 * cos(q), y + 0.008 * sin(q), d + 0.008),
+          p(x, y, d + 0.008)
+        ]),
+        steel
+      )
+  }
+}
+
+export function face(m, s, fine, row, rear) {
+  const dir = rear ? 1 : -1
+  const p = (x, h, d) => [s * x, h, row.z + dir * d]
+  const top = rear ? 0.851 : 0.682
+  const base = rear ? 0.464 : 0.407
+  surround(m, s, fine, row, p, base, top)
+  bumper(m, s, p, row, base, fine)
+  intake(m, p, fine, rear)
+  const centre = range(fine ? 11 : 4, 0, 0.383)
+  const strip = (x0, x1, profile, color) =>
     m.patch(
       'trim',
-      circle.map(a => [
-        [0.056 * sin(a), 0.965 + 0.056 * cos(a), -1.797],
-        [0.042 * sin(a), 0.965 + 0.042 * cos(a), -1.798]
-      ]),
+      range(fine ? 8 : 3, x0, x1).map(x => profile.map(([h, d]) => p(x, h, d))),
+      color
+    )
+  if (!rear) {
+    for (const y of range(fine ? 10 : 4, base + 0.031, top - 0.034)) {
+      const grille = centre.map(x => {
+        const a = (h, d) => p(x, y + h - 0.006 * (x / 0.383) ** 2, d + 0.017 * (1 - x / 0.383))
+        return [a(0, 0.02), a(0.005, 0.053), a(0.009, 0.054), a(0.014, 0.024)]
+      })
+      if (fine) {
+        m.patch(
+          'trim',
+          grille.map(r => r.slice(0, 2)),
+          deep
+        )
+        m.patch(
+          'trim',
+          grille.map(r => r.slice(2)),
+          deep
+        )
+      } else m.patch('trim', grille, 0x34373c)
+      if (fine)
+        m.patch(
+          'trim',
+          grille.map(r => r.slice(1, 3)),
+          steel
+        )
+    }
+    if (fine)
+      for (const x of range(10, 0.01, 0.375)) {
+        m.patch(
+          'trim',
+          [0.417, 0.661].map(y => [p(x, y, 0.024), p(x + 0.004, y, 0.046), p(x + 0.008, y, 0.024)]),
+          deep
+        )
+      }
+    strip(
+      0.095,
+      0.387,
+      [
+        [0.541, 0.047],
+        [0.542, 0.072],
+        [0.546, 0.074],
+        [0.551, 0.054]
+      ],
+      silver
+    )
+    marker(m, p, 0.633, 0.254, false, fine)
+  } else {
+    // Plate backing with rounded top rain channel and short return walls.
+    strip(
+      0,
+      0.226,
+      [
+        [0.494, 0.012],
+        [0.486, 0.076],
+        [0.491, 0.091],
+        [0.641, 0.091],
+        [0.65, 0.076],
+        [0.654, 0.015]
+      ],
       deep
     )
     m.patch(
       'trim',
-      range(6, 0, tau).map(t => [
-        [0.018 * cos(t), 0.965 + 0.018 * sin(t), -1.8],
-        [0.015 * cos(t), 0.965 + 0.015 * sin(t), -1.811],
-        [0, 0.965, -1.811]
-      ]),
+      [[0.491, 0.643].map(y => p(0.226, y, 0.089)), [0.491, 0.643].map(y => p(0.226, y, 0.011))],
+      deep
+    )
+    strip(
+      0,
+      0.235,
+      [
+        [0.639, 0.085],
+        [0.643, 0.109],
+        [0.65, 0.108],
+        [0.657, 0.071],
+        [0.657, 0.012]
+      ],
+      silver
+    )
+    strip(
+      0.124,
+      0.361,
+      [
+        [0.725, 0.023],
+        [0.728, 0.042],
+        [0.733, 0.033]
+      ],
       steel
     )
+    strip(
+      0.009,
+      0.813,
+      [
+        [0.481, 0.019],
+        [0.487, 0.047],
+        [0.492, 0.037]
+      ],
+      steel
+    )
+    marker(m, p, 0.604, 0.544, true, fine)
+    if (fine)
+      for (const y of range(5, 0.676, 0.804))
+        strip(
+          0,
+          0.359,
+          [
+            [y, 0.021],
+            [y + 0.004, 0.038],
+            [y + 0.008, 0.021]
+          ],
+          deep
+        )
   }
+  const h = rear ? 0.737 : 0.542
+  const crest = range(fine ? 10 : 3).map(t => {
+    const a = (x, y, d) => p(0.836 * t * x, h + 0.089 * t + y * (1 - 0.556 * t), d - 0.014 * t)
+    return [
+      a(0.104, -0.057, 0.033),
+      a(0.104, -0.057, 0.086),
+      a(0.104, -0.05, 0.098),
+      a(0.104, -0.044, 0.1),
+      a(0.113, -0.014, 0.1),
+      a(0.116, -0.006, 0.096),
+      a(0.116, 0, 0.088),
+      a(0.116, 0, 0.03)
+    ]
+  })
+  m.patch(
+    'trim',
+    crest.map(r => r.slice(0, 4)),
+    silver
+  )
+  m.patch(
+    'trim',
+    crest.map(r => r.slice(4)),
+    silver
+  )
+  m.patch(
+    'trim',
+    crest.map(r => r.slice(3, 5)),
+    0xd31a0e
+  )
+  for (const x of rear ? [0.481, 0.727] : [0.485, 0.719]) head(m, p, x, rear ? 0.708 : 0.545, rear, fine)
+}
+
+// Final-space parts stay concentric with the flames after the rear body
+// has been tapered. The rolled stainless lip encloses a dark inner tube.
+export function apron(m, fine) {
   for (const s of [-1, 1]) {
+    const rear = (x, y, d) => [s * x, y, 2.254 - 0.186 * x ** 3.8 + d]
+    const rolled = range(fine ? 36 : 11, 0, tau).map(q => {
+      const a = (r, d) => [s * (0.597 + r * cos(q)), 0.259 + r * sin(q), d + 0.011 * sin(q)]
+      return [
+        a(0.119, 2.17),
+        a(0.11, 2.296),
+        a(0.102, 2.304),
+        a(0.098, 2.305),
+        a(0.092, 2.349),
+        a(0.087, 2.354),
+        a(0.081, 2.349),
+        a(0.078, 2.341),
+        a(0.078, 2.29),
+        a(0, 2.282)
+      ]
+    })
     m.patch(
       'trim',
-      [0.85, 0.966].map(y => [
-        [s * 0.081, y, -1.783],
-        [s * 0.081, y, -1.684]
-      ]),
+      rolled.map(r => r.slice(0, 3)),
       black
     )
-    if (!fine) continue
-    // The ribs wrap over the case, with exposed bolt heads along the
-    // mounting flange and three narrow heat slots on each intake cheek.
-    for (const z of range(8, -1.622, -1.133)) {
-      const rib = range(5, 0, PI / 2).map(q => {
-        const x = s * (0.25 * power(cos(q)))
-        const y = 0.955 + 0.124 * power(sin(q))
-        return [
-          [x, y, z],
-          [x + s * 0.004, y + 0.003, z + 0.007],
-          [x, y, z + 0.014]
-        ]
-      })
-      m.patch('trim', rib, silver)
+    if (fine)
       m.patch(
         'trim',
-        range(6, 0, tau).map(t => [
-          [s * (0.268 + 0.012 * cos(t)), 0.902, z + 0.012 * sin(t)],
-          [s * (0.268 + 0.011 * cos(t)), 0.914, z + 0.011 * sin(t)],
-          [s * 0.268, 0.914, z]
-        ]),
+        range(36, 0, tau).map(q => {
+          const a = (r, z) => [s * (0.597 + r * cos(q)), 0.259 + r * sin(q), z + 0.011 * sin(q)]
+          return [a(0.093, 2.322), a(0.099, 2.328), a(0.098, 2.334), a(0.092, 2.336)]
+        }),
         steel
       )
-    }
-    for (let i = 0; i < 3; i++) {
-      const y = 1.159 + i * 0.025
-      const blade = range(7, -1.589, -1.246).map(z => {
-        const v = sin((PI * (z + 1.589)) / 0.343)
+    m.patch(
+      'trim',
+      rolled.map(r => r.slice(2, 8)),
+      silver
+    )
+    m.patch(
+      'trim',
+      rolled.map(r => r.slice(7)),
+      black
+    )
+    const lip = range(fine ? 23 : 7, 0, 0.747).map(x => {
+      const d = Math.max(0, 1 - ((x - 0.597) / 0.168) ** 2)
+      const end = (x / 0.747) ** 9
+      const a = (y, z) => rear(x, mix(y - 0.017 * d, 0.163, end), z - 0.101 * end)
+      return [
+        a(0.177, -0.171),
+        a(0.171, 0.013),
+        a(0.167, 0.029),
+        a(0.151, 0.05),
+        a(0.138, 0.044),
+        a(0.133, -0.037),
+        a(0.15, -0.248)
+      ]
+    })
+    m.patch('weave', lip)
+    for (const x of fine ? [0.095, 0.247, 0.402] : [0.217, 0.402]) {
+      const vanes = [-0.006, 0.006].map(w => {
+        const a = (y, z) => rear(x + w, y, z)
         return [
-          [s * 0.298, y, z],
-          [s * 0.3, y + 0.012 * v, z]
+          a(0.168, -0.128),
+          a(0.199, 0.016),
+          a(0.185, 0.047),
+          a(0.121, 0.056),
+          a(0.114, 0.032),
+          a(0.138, -0.122)
         ]
       })
-      m.patch('trim', blade, deep)
+      m.patch('weave', vanes)
+      for (const edge of vanes) m.patch('trim', [edge, edge.map(() => edge[0])], deep)
     }
-    bar(m, [s * 0.229, 0.965, -1.596], [s * 0.239, 1.129, -1.211], 0.012, 0xb32e1d)
-    bar(m, [s * 0.183, 1.064, -1.647], [s * 0.184, 1.063, -1.122], 0.012, silver)
   }
 }
