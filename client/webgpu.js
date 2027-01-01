@@ -568,11 +568,24 @@ export async function createGPU(canvas, device) {
       const undo = revealShaders(scene)
       let ready
       try {
+        scene.traverse(prepare)
         ready = tier.compile()
       } finally {
         undo()
       }
       await ready
+    }
+    if (rich && effects && wanted()) {
+      // Only a real draw builds the shadow pass, and it sends the geometry
+      // too. A plain second draw replaces the effects on the canvas.
+      const undo = revealShaders(scene)
+      try {
+        // Adaptive shrinks the picture before it gives up these effects.
+        paint(0.9375, () => effects.render(false))
+      } finally {
+        undo()
+        effects.render(false)
+      }
     }
     if (rich && lower && wanted()) {
       // Shadows are part of every lit shader, so switch them for the whole

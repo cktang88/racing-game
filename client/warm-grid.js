@@ -25,30 +25,40 @@ export function* warmShaders(renderer, ready, worker, now = () => performance.no
 }
 
 // Show the renderer one example of every shader the race can need, including
-// effects that are still hidden. WebGPU builds a pipeline per material and
-// vertex layout. More copies would only repeat work. Lights stay as they
-// are, since their number is part of every lit shader. Returns an undo.
+// effects that are still hidden. More copies would only repeat work, but
+// Three writes more into a WebGPU shader than the material: the number of
+// instances, the size of a morph target, the winding of a mirrored mesh and
+// the vertex buffer strides. Missing one is a freeze at first sight. Lights
+// stay as they are, since their number is part of every lit shader.
+// Owners list parts that are swapped in later as userData.spares.
+// Returns an undo.
 export function revealShaders(scene) {
   const seen = new Set(),
-    saved = []
+    saved = [],
+    fitted = []
   const layout = object => {
     const { attributes, index, morphAttributes } = object.geometry
-    const fields = Object.entries(attributes).map(
-      ([name, a]) => name + a.itemSize + (a.array ?? a.data?.array)?.constructor.name + !!a.normalized + !!a.isInterleavedBufferAttribute
+    const fields = Object.entries(attributes).map(([name, a]) =>
+      [name, a.itemSize, (a.array ?? a.data?.array)?.constructor.name, !!a.normalized, a.data?.stride, a.offset, !!a.isInstancedBufferAttribute].join()
     )
+    const morphs = Object.entries(morphAttributes ?? {}).map(([name, targets]) => name + targets.length)
     return [
       object.type,
       [object.material].flat().map(m => m.uuid),
       fields.sort(),
-      !!index,
-      Object.keys(morphAttributes ?? {}),
-      !!object.isInstancedMesh,
-      !!object.instanceColor,
+      index?.array.constructor.name,
+      morphs.length ? [morphs, attributes.position.count, !!object.morphTexture] : '',
+      object.instanceMatrix?.count,
+      object.instanceMatrix?.usage,
+      object.instanceColor?.count,
+      object.instanceColor?.usage,
+      object.matrixWorld.determinant() < 0,
       !!object.isSkinnedMesh,
-      object.receiveShadow
+      object.receiveShadow,
+      object.castShadow
     ].join('|')
   }
-  function visit(object, shown) {
+  function visit(object, shown, keep = false) {
     shown &&= object.visible
     saved.push([object, object.visible, object.frustumCulled, object.layers.mask])
     if (object.isLight) object.visible = shown
@@ -58,12 +68,25 @@ export function revealShaders(scene) {
       if (object.geometry && object.material) {
         const key = layout(object)
         // Zero layers skip this object but still visit its children.
-        if (seen.has(key)) object.layers.mask = 0
-        else if (object.layers.mask) seen.add(key)
+        if (seen.has(key) && !keep) object.layers.mask = 0
+        else {
+          seen.add(key)
+          // Distant scenery starts on the layer only shadows can see.
+          object.layers.enable(0)
+        }
       }
     }
-    for (const child of object.children) visit(child, shown)
+    for (const spare of object.userData.spares ?? []) {
+      if (!spare || spare.parent) continue
+      object.add(spare)
+      spare.updateMatrixWorld()
+      fitted.push(spare)
+    }
+    // Always draw a spare mesh. It also keeps its shaders from being freed.
+    for (const child of object.children) visit(child, shown, child.isMesh && fitted.includes(child))
   }
+  // Hidden branches may never have been placed.
+  scene.updateMatrixWorld()
   for (const child of scene.children) visit(child, true)
   return () => {
     for (const [object, visible, culled, mask] of saved) {
@@ -71,6 +94,7 @@ export function revealShaders(scene) {
       object.frustumCulled = culled
       object.layers.mask = mask
     }
+    for (const spare of fitted) spare.removeFromParent()
   }
 }
 

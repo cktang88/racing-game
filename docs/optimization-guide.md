@@ -71,7 +71,11 @@ WebGPU was much faster and had plenty of room at 60 fps (16.7 ms). Its problem w
 **Warm-up.** WebGL prepared textures and shaders on the grid, but WebGPU skipped all of it. Now, after the first grid picture, `client/warm-grid.js` uploads the textures and `revealShaders()` shows the renderer one example of each material and vertex layout, including hidden effects. Then it draws the cheaper tier and the upscaler once, because Adaptive may need them mid-race.
 
 - In a 24-second Lido race that also stepped through the graphics tiers, **pipelines built after GO fell from 91 to 12**.
-- Loading took longer, 25 seconds instead of 19. That was on a CPU renderer. Expect less on a real GPU. The shader wait stops after 6 seconds.
+- Loading took longer, 25 seconds instead of 19. That was on a CPU renderer. Expect less on a real GPU. The shader wait stops after 15 seconds. It was 6, and running out also skipped the lower graphics tier, which then had to be built mid-race.
+- **A material is not a shader.** Three also writes the number of instances, the size of a morph target, mirrored winding and vertex strides into WebGPU shaders. Our first version treated those as duplicates, so crowds and props still compiled at first sight, several of them about a quarter of the way round Lido.
+- **Look for what isn't in view or isn't there yet.** Distant scenery sits on a shadow-only layer, a rival's close body is detached until you approach, and wreckage gets a see-through material after a crash. Owners list such parts in `userData.spares`.
+- **Shadows need a real draw.** `compileAsync` skips the shadow pass, so one revealed frame is drawn before GO.
+- `node scripts/first-use.mjs lido 40` drives a lap and lists every shader built after GO, where, and its closest warmed match. `TIERS=1` also steps through the Adaptive levels. Run it after adding scenery or effects.
 - Lights keep their visibility during the reveal. Their number is part of every lit shader, so changing it would build the wrong ones.
 - Shadows are switched for a whole draw, never halfway, for the same reason.
 

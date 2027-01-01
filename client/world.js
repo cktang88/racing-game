@@ -333,7 +333,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
   let warming
   function* primeShaders(ready) {
     // Program lookups only exist on WebGL. WebGPU has more to build.
-    primed = yield* warmShaders(renderer, ready, inWorker && !gpu, undefined, gpu ? 6000 : 2200)
+    primed = yield* warmShaders(renderer, ready, inWorker && !gpu, undefined, gpu ? 15000 : 2200)
     warming = null
   }
   function setup(race, id, wait = false) {

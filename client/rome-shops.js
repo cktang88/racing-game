@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bothSides } from './both-sides.js'
 import { bystanderSteps } from './gallery-people.js'
 import { NEAR } from './lido-batch.js'
 
@@ -92,6 +93,7 @@ export function shopPeople(group, places, track, software) {
       if (group.userData.retired) return
       mesh.name = 'Via · ' + trade
       mesh.matrixAutoUpdate = false
+      mesh.userData.spares = bothSides(mesh)
       group.add(mesh)
       for (const site of sites) {
         matrix.makeRotationY(-site.yaw).scale(scale.set(site.side, 1, 1)).setPosition(site.origin)

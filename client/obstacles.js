@@ -85,6 +85,14 @@ function groundAhead(prop, track, start) {
   }
   return { height, sine, cosine }
 }
+function translucent(material) {
+  const faded = material.clone()
+  faded.transparent = true
+  faded.blending = T.NormalBlending
+  faded.depthWrite = false
+  return faded
+}
+
 function place(prop, track, models, material, plane, shade) {
   const root = new VisibleGroup()
   root.name = 'Road ' + prop.type + ' ' + prop.id
@@ -259,12 +267,7 @@ function clearLens(slot, lens, boom, point) {
       mesh.material = material
       continue
     }
-    if (!part.faded) {
-      part.faded = material.clone()
-      part.faded.transparent = true
-      part.faded.blending = T.NormalBlending
-      part.faded.depthWrite = false
-    }
+    part.faded ||= translucent(material)
     mesh.material = part.faded
     part.faded.opacity = opacity
   }
@@ -317,11 +320,15 @@ export function* propSteps(group, track, obstacles) {
       surfaces.material.blending = T.NoBlending
       yield
       const models = yield* obstacleModelSteps(setting)
-      kits.set(setting, { models, surfaces })
+      // Wreckage fades in front of the lens. Keep an example for warm-up.
+      const wreck = hardware(models.barrel.near, translucent(surfaces.material))
+      wreck.castShadow = true
+      kits.set(setting, { models, surfaces, wreck })
     }
-    const { models, surfaces } = kits.get(setting)
+    const { models, surfaces, wreck } = kits.get(setting)
     const shade = (shadows[prop.type] ||= makeOcclusion(prop.type))
     const slot = place(prop, track, models, surfaces.material, plane, shade)
+    slot.root.userData.spares = [wreck]
     if (prop.period) {
       if (prop.wagon) {
         slot.cart = hayCart()
@@ -431,7 +438,8 @@ export function* propSteps(group, track, obstacles) {
       }
       slot.root.removeFromParent()
     }
-    for (const { models, surfaces } of kits.values()) {
+    for (const { models, surfaces, wreck } of kits.values()) {
+      wreck.material.dispose()
       for (const m of Object.values(models)) {
         m.near.dispose()
         m.far.dispose()

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bothSides } from './both-sides.js'
 import { bystanderSteps } from './gallery-people.js'
 import { frame, tau } from './nami-batch.js'
 
@@ -116,6 +117,7 @@ export function pedestrians(group, track) {
       const cheer = seats.some(({ pose }) => pose === 'wave' || pose === 'clap')
       const watch = cheer || seats.some(({ pose }) => pose === 'watch')
       parties.push({ people, sites, watch, cheer })
+      people.userData.spares = bothSides(people)
       group.add(people)
     }
     places.clear()

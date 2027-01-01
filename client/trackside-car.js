@@ -28,6 +28,8 @@ export function tracksideCar(compact, close = null) {
     data.polished.push(...model.userData.polished)
   }
   if (close) data.equip(close)
+  // The detached body still needs its shaders before it is swapped in.
+  Object.defineProperty(data, 'spares', { get: () => [active === close ? compact : close] })
 
   data.project = (pixels, subject, promoted, priority = true, resolved = Infinity) => {
     const next = close && (subject || promoted) ? close : compact

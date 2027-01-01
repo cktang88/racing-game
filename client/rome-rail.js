@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { bothSides } from './both-sides.js'
 import { crowdSteps } from './gallery-people.js'
 
 // Reuse the animated hands, faces and clothes already resident for Via’s
@@ -17,6 +18,7 @@ function atRail(group, stand) {
   mesh.name = 'Circus · rail ' + stand.station
   mesh.receiveShadow = true
   mesh.visible = false
+  mesh.userData.spares = bothSides(mesh)
   group.add(mesh)
   return { mesh, side: stand.side, base: stand.base, ranges: source.userData.ranges }
 }

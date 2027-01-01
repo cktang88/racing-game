@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 } from 'three'
 import { frame } from './lido-batch.js'
+import { bothSides } from './both-sides.js'
 import { bystanderSteps } from './gallery-people.js'
 
 // Looking out from the doorway, positive z faces the street. Mirror each
@@ -115,6 +116,7 @@ export function marketPeople(group, stalls, software) {
           .setPosition(...site.origin)
         site.box = people.geometry.boundingBox.clone().applyMatrix4(transform)
       }
+      people.userData.spares = bothSides(people)
       group.add(people)
       parties.push({ people, sites })
     }

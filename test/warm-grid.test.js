@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { advanceBuild, endFrame, finishBuild, visitSteps } from '../client/build-steps.js'
 import { gridWarmer, revealShaders, warmShaders } from '../client/warm-grid.js'
+import { bothSides } from '../client/both-sides.js'
 import { textureSteps } from '../client/textures.js'
 
 test('the worker primes only ready, live shader programs, including across loading slices', async () => {
@@ -152,4 +153,37 @@ test('WebGPU warm-up reveals one hidden example per shader, leaves lights alone 
   assert.equal(off.visible, false)
   undo()
   assert.deepEqual(state(), before)
+})
+
+test('WebGPU warm-up covers everything Three writes into a shader, distant scenery and parts fitted later', () => {
+  const scene = new T.Scene(), paint = new T.MeshBasicMaterial(), box = new T.BoxGeometry()
+  const crowd = new T.InstancedMesh(box, paint, 12), larger = new T.InstancedMesh(box, paint, 40)
+  const twin = new T.InstancedMesh(box, paint, 12)
+  const mirrored = new T.Group()
+  mirrored.scale.x = -1
+  const flipped = new T.Mesh(box, paint)
+  mirrored.add(flipped)
+  const walker = size => {
+    const shape = new T.PlaneGeometry(1, 1, size)
+    shape.morphAttributes.position = [shape.attributes.position.clone()]
+    return new T.Mesh(shape, paint)
+  }
+  const near = walker(2), tall = walker(5)
+  const far = new T.Mesh(box, new T.MeshBasicMaterial())
+  far.layers.set(1)
+  const car = new T.Group(), body = new T.Mesh(box, new T.MeshBasicMaterial())
+  car.userData.spares = [body, null]
+  // A party that mirrors itself holds on to both windings, even as repeats.
+  const party = new T.Mesh(box, paint)
+  party.userData.spares = bothSides(party)
+  const [upright, reversed] = party.userData.spares
+  scene.add(new T.Mesh(box, paint), crowd, larger, twin, mirrored, near, tall, far, car, party)
+  const undo = revealShaders(scene)
+  const camera = new T.Camera()
+  for (const mesh of [crowd, larger, flipped, near, tall, far, body, upright, reversed]) assert.ok(mesh.layers.test(camera.layers))
+  assert.equal(twin.layers.mask, 0)
+  assert.equal(body.parent, car)
+  undo()
+  assert.equal(body.parent, null)
+  assert.equal(far.layers.mask, 2)
 })
