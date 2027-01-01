@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, NoBlending, NormalBlending, PerspectiveCamera, Vector3 } from 'three'
 import { makeProps, propSteps } from '../client/obstacles.js'
+import { revealShaders } from '../client/warm-grid.js'
 import { buildModels, obstacleModelSteps } from '../client/obstacle-models.js'
 import { chaseCamera } from '../client/chase-camera.js'
 import { TRACKS } from '../shared/track.js'
@@ -51,6 +52,30 @@ test('leaving during grid assembly installs neither partial props nor an incompl
     }
     assert.equal(scene.children.length, 0)
     passes++
+  }
+})
+
+test('the grid includes each heavy close-up obstacle once without leaving duplicates on the road', t => {
+  const race = createRace([{ id: 'driver', model: 'pack', power: 'pack' }], 'nami')
+  const scene = new Group()
+  const props = makeProps(scene, TRACKS.nami, race.obstacles)
+  t.after(() => props.dispose())
+  const undo = revealShaders(scene)
+  const details = []
+  scene.traverseVisible(o => {
+    if (o.layers.isEnabled(0) && o.geometry?.attributes.position.array.byteLength > 65536)
+      details.push(o)
+  })
+  undo()
+  assert.equal(details.length, 2)
+  assert.ok(details.every(o => !o.parent))
+  const me = race.cars[0]
+  for (const type of ['tire', 'break']) {
+    const p = race.obstacles.find(o => o.type === type)
+    Object.assign(me, { s: p.s, x: p.x })
+    props.update(DT, race.obstacles, me)
+    const actual = scene.getObjectByName('Road ' + type + ' ' + p.id).getObjectByName(type)
+    assert.ok(details.some(o => o.geometry === actual.geometry && o.material === actual.material))
   }
 })
 

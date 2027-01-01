@@ -303,6 +303,7 @@ export function makeProps(group, track, obstacles) {
 export function* propSteps(group, track, obstacles) {
   const point = new T.Vector3()
   const kits = new Map()
+  const detailed = new Set()
   const shadows = {}
   const plane = new T.PlaneGeometry().rotateX(-Math.PI / 2)
   const position = yield* sightLines(track)
@@ -329,6 +330,14 @@ export function* propSteps(group, track, obstacles) {
     const shade = (shadows[prop.type] ||= makeOcclusion(prop.type))
     const slot = place(prop, track, models, surfaces.material, plane, shade)
     slot.root.userData.spares = [wreck]
+    // Most props start on their distant mesh. Nami's tyre stack and
+    // barricade would otherwise upload four large buffers each inside 36 m.
+    // Keep one detached example per shared geometry for grid preparation.
+    const near = slot.model.near
+    if (near.attributes.position.array.byteLength > 64 * 1024 && !detailed.has(near)) {
+      detailed.add(near)
+      slot.root.userData.spares.push(hardware(near, surfaces.material))
+    }
     if (prop.period) {
       if (prop.wagon) {
         slot.cart = hayCart()
