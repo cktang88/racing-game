@@ -124,12 +124,17 @@ export function frameBudget(software, handheld = false, limited = false) {
     const floor = Math.min(1, Math.sqrt(MIN_SCENE_PIXELS / area) / ideal)
     return ideal * Math.max(driving ? scale : 0.69, floor)
   }
+  // Lean mode can be temporary. Prepare both output paths on the grid
+  // even when the countdown has already turned the upscaler off.
+  function canUpscale() {
+    return !software && !mobile && quality !== 'ultra' && pinned?.upscale !== false
+  }
   // The canvas keeps the full racing size while the scene shrinks inside it.
   // The upscaler fills the difference. Phones pack their pixels too tightly
   // to show it, and the rescue tier cannot afford the extra pass.
   function output(screen, driving) {
     const inner = ratio(screen, driving)
-    if (!driving || software || mobile || lean || quality === 'ultra' || pinned?.upscale === false) return inner
+    if (!driving || lean || !canUpscale()) return inner
     return Math.max(inner, Math.min(screen.ratio, 1.65, Math.sqrt(FULL_PIXELS / Math.max(1, screen.width * screen.height))))
   }
   // Hold one tier for a benchmark. Null returns to frame pacing.
@@ -162,6 +167,7 @@ export function frameBudget(software, handheld = false, limited = false) {
     shadowSize,
     ratio,
     output,
+    canUpscale,
     detail,
     shadows,
     get lean() {

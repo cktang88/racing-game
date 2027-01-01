@@ -369,7 +369,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       ? gpu.compile(scene, camera, optics, quality === 'auto', () => warming === job, report)
       : film.compile(scene, camera, sun, budget.shadows(true), {
           parallel: !software && renderer.extensions.has('KHR_parallel_shader_compile'),
-          adaptive: quality === 'auto',
+          upscaling: budget.canUpscale(),
           worker: inWorker,
           mattePanel,
           report

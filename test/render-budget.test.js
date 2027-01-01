@@ -68,9 +68,25 @@ test('the grid can warm its cheaper lighting without changing the active menu or
       }
     }
   }
-  await film.compile(scene, {}, sun, true, { parallel: false, adaptive: true })
+  await film.compile(scene, {}, sun, true, { parallel: false, upscaling: budget.canUpscale() })
   assert.deepEqual(passes, ['upscale', 'fast', 'small fast', 'small full', 'scene'])
   assert.equal(current, preview)
+  // At 1080p Performance starts with a 720p scene and a final upscale.
+  // A slow countdown can turn it off, then a fast straight can re-enable it.
+  const screen = { width: 1920, height: 1080, ratio: 1 }
+  budget.reset('speed')
+  assert.ok(budget.output(screen, true) > budget.ratio(screen, true))
+  for (let i = 0; i < 16; i++) budget.frame(0.05, true)
+  assert.equal(budget.lean, true)
+  assert.equal(budget.output(screen, true), budget.ratio(screen, true))
+  passes.length = 0
+  await film.compile(scene, view, sun, budget.shadows(true), { worker: true, upscaling: budget.canUpscale() })
+  assert.deepEqual(passes, ['upscale', 'fast', 'small fast', 'scene'])
+  assert.equal(current, preview)
+  budget.reset('ultra')
+  assert.equal(budget.canUpscale(), false)
+  assert.equal(frameBudget(true).canUpscale(), false)
+  assert.equal(frameBudget(false, true).canUpscale(), false)
   renderer.compileAsync = () => { throw new Error('Driver unavailable') }
   await assert.rejects(film.compile({}, {}, sun, false), /Driver unavailable/)
   assert.equal(current, preview)

@@ -440,21 +440,21 @@ export function createFilm(renderer, software) {
   // Three selects programs synchronously before waiting for the driver.
   // Use the grid's HDR target and shadows, even if a preview is still up.
   render.compile = async (scene, view, sun, shadows, options = {}) => {
-    const { parallel = true, worker, adaptive, mattePanel, report } = options
+    const { parallel = true, worker, upscaling, mattePanel, report } = options
     const previous = renderer.getRenderTarget()
     const enabled = renderer.shadowMap.enabled
     const casting = sun.castShadow
     const spares = new Set()
     try {
       report?.('Compiling shaders')
-      // An Adaptive grid can start at native resolution, then switch
-      // to the upscaler. WebGL keys the composite by output colour space,
-      // so drawing to the small target needs its own program.
-      if (!software && adaptive) {
+      // Adaptive can switch to the upscaler. Performance can turn it
+      // off during overload. The fast composite uses a distinct WebGL
+      // program for the linear target and the sRGB canvas.
+      if (!software && upscaling) {
         upscaler()
         renderer.setRenderTarget(null)
         renderer.compile(enlarge, camera)
-        if (!fallbackReady) renderer.compile(fast, camera)
+        renderer.compile(fast, camera)
         renderer.setRenderTarget(small)
         renderer.compile(fast, camera)
         if (shadows) renderer.compile(high, camera)
