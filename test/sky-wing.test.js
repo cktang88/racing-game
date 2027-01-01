@@ -59,7 +59,8 @@ test('both Sky wing shoes enter the actual deck after chassis transforms and sha
         car.userData.dispose()
       }
   // Street, trike and deep-arch bodies each have a player and traffic deck.
-  assert.equal(cache.size, MODELS.length * 3 * 2)
+  // Street, trike and lifted shells, plus the two lowered Circuit roofs.
+  assert.equal(cache.size, (MODELS.length * 3 + 2) * 2)
 })
 
 test('each Sky wing yoke spans both foils within the geometry budget', () => {

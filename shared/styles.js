@@ -1,6 +1,7 @@
 // Cosmetics are independent of the server's driving model and collision bounds.
 export const CHASSIS = {
   street: 'Street',
+  circuit: 'Circuit',
   trike: 'Trike',
   six: 'Six wheels',
   lift: 'Raised',

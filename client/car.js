@@ -7,6 +7,7 @@ import { coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
 import { printLivery, recolour, mirroredPrint, fullPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim } from './car-rims.js'
+import { circuitBody, circuitDrop, circuitKit } from './car-circuit.js'
 import { hoverPods, liftFans } from './car-hover.js'
 import { afterburner, fire } from './afterburner.js'
 import { liftedBody } from './lift-liners.js'
@@ -549,8 +550,8 @@ function spoiler(aero, modelId, detailed, deck, frame) {
 }
 
 const platforms = new Map()
-function platform(chassis, detailed, style) {
-  const key = chassis + detailed + (chassis === 'hover' ? style : '')
+function platform(chassis, detailed, style, drag = false) {
+  const key = chassis + detailed + (chassis === 'hover' ? style : drag ? 'drag' : '')
   if (platforms.has(key)) return platforms.get(key)
   const frame = new Panels(),
     layout = axleLayout(chassis),
@@ -567,10 +568,10 @@ function platform(chassis, detailed, style) {
   // without changing the wheel order used by the suspension.
   for (const front of [true, false])
     for (const [i, axle] of layout.entries()) {
-      if ((axle.z < 0) !== front) continue
+      if (axle.z < 0 !== front) continue
       mounts[i] = lifted
         ? trailBrake(hardware, axle, calipers, !detailed)
-        : calipers(hardware, axle, trike && axle.z > 0, !detailed)
+        : calipers(hardware, axle, trike && axle.z > 0, !detailed, drag)
     }
   const parts = {
     layout,
@@ -606,10 +607,10 @@ function narrowTail(mesh) {
 
 const versions = new Map()
 const rims = new Map()
-function rimGeometry(modelId, single, style, traffic = '', lifted = false) {
-  const key = (style === 'factory' ? modelId : style) + single + traffic + lifted
+function rimGeometry(modelId, single, style, traffic = '', lifted = false, axle = '') {
+  const key = (style === 'factory' ? modelId : style) + single + traffic + lifted + axle
   if (!rims.has(key)) {
-    const wheel = buildWheel(new Panels(modelId), single, style, traffic)
+    const wheel = buildWheel(new Panels(modelId), single, style, traffic, axle)
     rims.set(key, lifted ? trailWheel(wheel, new Panels(), traffic) : wheel)
   }
   return rims.get(key)
@@ -1636,9 +1637,11 @@ export function createCar(
   const hover = chassis === 'hover'
   const lifted = chassis === 'lift'
   const standardBody = model(detailed, modelId, trike)
-  const data = lifted ? liftedBody(standardBody) : standardBody
+  const circuit = chassis === 'circuit'
+  const data = lifted ? liftedBody(standardBody) : circuit ? circuitBody(modelId, standardBody) : standardBody
   const { wheelStyle, rims: rimPaint, accent } = wheelOptions(options)
-  const frame = platform(chassis, detailed, wheelStyle)
+  const drag = modelId === 'drag' && wheelStyle === 'factory' && !lifted && !hover
+  const frame = platform(circuit ? 'street' : chassis, detailed, wheelStyle, drag)
   const tintStock = livery === 'stock' && accent !== 'factory'
   const vinyl =
     livery === 'stock'
@@ -1648,7 +1651,11 @@ export function createCar(
       : recolour(wraps.acquire(livery), livery, accent)
   const finishes = new Map()
   const rim = geometry => customiseRim(geometry, rimPaint, finishes)
-  const lamp = new THREE.MeshBasicMaterial({ color: runningLight, side: THREE.DoubleSide, vertexColors: true })
+  const lamp = new THREE.MeshBasicMaterial({
+    color: runningLight,
+    side: THREE.DoubleSide,
+    vertexColors: true
+  })
   const materials = {
     paint: shareFinish(finishPaint(color, finish, detailed)),
     trim,
@@ -1679,6 +1686,8 @@ export function createCar(
     rearWing.position.set(0, mount.rise, mount.offset)
   }
 
+  if (circuit && coachwork[modelId].roofWing) rearWing.position.y -= circuitDrop(modelId)
+
   const wheels = []
   let uprights
   function assemble(target, parts, wrapped = false) {
@@ -1699,6 +1708,7 @@ export function createCar(
     }
   }
   assemble(cabin, data.body, true)
+  if (circuit) assemble(cabin, circuitKit(Panels, modelId, detailed))
   if (tintStock) cabin.add(new THREE.Mesh(data.stripes, vinyl))
   assemble(rearWing, spoiler(aero, modelId, detailed, data.body.get('paint'), rearWing), true)
   assemble(hover ? cabin : car, frame.body)
@@ -1713,7 +1723,7 @@ export function createCar(
     const single = trike && z > 0
     const mesh = detailed
       ? new THREE.Mesh(
-          rim(rimGeometry(modelId, single, wheelStyle, '', lifted)),
+          rim(rimGeometry(modelId, single, wheelStyle, '', lifted, drag ? (z < 0 ? 'front' : 'rear') : '')),
           wheelMaterial(trim, texture)
         )
       : new THREE.Object3D()
@@ -1742,7 +1752,7 @@ export function createCar(
   }
   if (!detailed && wheels.length) {
     const gear = new WheelSet(wheels, trike, wheelMaterial(trim, texture), tier =>
-      rim(rimGeometry(modelId, false, wheelStyle, tier, lifted))
+      rim(rimGeometry(modelId, false, wheelStyle, tier, lifted, drag ? 'rear' : ''))
     )
     car.add(gear)
     car.userData.runningGear = gear

@@ -1,5 +1,6 @@
 import { Color, MathUtils } from 'three'
 import { tail as trikeTail, taper, tailY, tailZ, tailX, aeroMount } from './trike.js'
+import { circuitHeight, circuitDrop } from './car-circuit.js'
 import { raised } from './lift-layout.js'
 import { rearRubber } from './impact-skids.js'
 import { coachwork, exhaustFor, lampsFor } from './coachwork.js'
@@ -20,6 +21,7 @@ function vehicle(car) {
     [width, y, z]
   ]
   const trike = car.chassis === 'trike'
+  const circuit = car.chassis === 'circuit'
   const high = car.chassis === 'lift'
   const hover = car.chassis === 'hover'
   const rise = high ? raised.rise : hover ? 0.289 : 0
@@ -45,7 +47,8 @@ function vehicle(car) {
     // Undo it once so every kit follows its frame in the same units.
     const base = body.roofWing && blade ? aeroMount(body, car.aero, false) : null
     const sy = mount?.height ?? 1
-    const h = rise + (mount?.rise ?? 0) + (sy * (height - (base?.rise ?? 0))) / (base?.height ?? 1)
+    const drop = circuit && body.roofWing ? circuitDrop(car.model) : 0
+    const h = rise - drop + (mount?.rise ?? 0) + (sy * (height - (base?.rise ?? 0))) / (base?.height ?? 1)
     const w = span * (mount?.width ?? 1)
     const z =
       (mount?.offset ?? 0) + ((mount?.length ?? 1) * (depth - (base?.offset ?? 0))) / (base?.length ?? 1)
@@ -85,8 +88,9 @@ function vehicle(car) {
     const crown = body.roof.reduce((a, b) => (a[1] > b[1] ? a : b))
     const [z, h, , w] = body.roof.at(-1)
     const t = trike ? taper(z) : 0
-    const base = pair(tailX(w, t), MathUtils.lerp(h, tailY(h), t) + rise, trike ? tailZ(z) : z)
-    strip(base, pair(crown[2], crown[1] + rise, crown[0]), 0.032)
+    const height = y => (circuit ? circuitHeight(car.model, y) : y)
+    const base = pair(tailX(w, t), height(MathUtils.lerp(h, tailY(h), t)) + rise, trike ? tailZ(z) : z)
+    strip(base, pair(crown[2], height(crown[1]) + rise, crown[0]), 0.032)
   } else strip(pair(edge * 0.79, 0.96 + rise, 0.89), pair(0.57, 1.277 + rise, 0.35), 0.032)
   const shape = body.profile
   for (const side of [-1, 1]) {

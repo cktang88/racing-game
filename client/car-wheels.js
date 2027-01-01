@@ -1,5 +1,6 @@
 import { Uint16BufferAttribute, Mesh, InstancedMesh, Matrix4, Sphere, Vector3 } from 'three'
 import { forge, bronze, gold, projectRim } from './car-rims.js'
+import { dishWheel, dragFit } from './car-drag-wheel.js'
 import { castings } from './car-castings.js'
 import { shareFinish } from './car-finish.js'
 import { carbon, deep, steel, silver, black, radius, range, tau, mix } from './car-curves.js'
@@ -215,7 +216,7 @@ function smallSpokes(m, polar, style) {
 // One rotating assembly per wheel. Profile rings are densest at the shoulder
 // and progressively cheaper closer to the axis. The dim inner barrel shows
 // through negative space between the machined spoke faces.
-export function buildWheel(m, single = false, style = 'factory', traffic = '') {
+export function buildWheel(m, single = false, style = 'factory', traffic = '', axle = '') {
   const polar = (x, r, a) => [x, Math.sin(a) * r, Math.cos(a) * r]
   const rings = []
   const lathe = (rows, color, steps = 38, uv = '', tone = 0) => {
@@ -233,9 +234,13 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
     // at 18 px/m. Both caps turn with the tread, including on a trike.
     lathe([[-0.31, 0], [-0.31, radius]], rubber, 12)
     lathe([[-0.31, radius], [-0.016, radius]], rubber, 12, 'tread')
-    lathe([[-0.016, radius], [-0.012, 0]], smoked, 12, 'polar')
+    if (axle) {
+      lathe([[-0.016, radius], [0, 0.294]], rubber, 12, 'polar')
+      lathe([[0, 0.294], [0, 0.272]], alloy, 12, '', 0.97)
+      lathe([[0, 0.272], [-0.012, 0]], smoked, 12, 'polar')
+    } else lathe([[-0.016, radius], [-0.012, 0]], smoked, 12, 'polar')
     smallSpokes(m, polar, style)
-    return finishWheel(m, rings)
+    return finishWheel(m, rings, axle, !traffic)
   }
   if (traffic) {
     // The rear of a trike is made from two mirrored halves. The tread
@@ -324,7 +329,7 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
       )
     if (style === 'factory') m.spokes(m, polar, traffic)
     else projectRim(m, (q, a, d) => polar(d, radius * q, a), style, traffic)
-    return finishWheel(m, rings)
+    return finishWheel(m, rings, axle, !traffic)
   }
   if (!single)
     lathe(
@@ -353,6 +358,7 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
       [-0.011, 0.353],
       [-0.003, 0.341],
       [0.001, 0.318],
+      ...(axle ? [[0.003, 0.312], [0.004, 0.307]] : []),
       [0, 0.301],
       [-0.005, 0.289]
     ],
@@ -407,7 +413,7 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
   if (style !== 'factory') forge(m, polar, style, lathe)
   else m.spokes(m, polar)
   // The cast faces include their own hub or cover, right down to the axle.
-  if (castings[style]) return finishWheel(m, rings)
+  if (castings[style]) return finishWheel(m, rings, axle, !traffic)
   // Flush pentagonal mounting, recessed wheel nuts and a two-piece lock.
   lathe(
     [
@@ -473,10 +479,11 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
       0xffb506
     )
   }
-  return finishWheel(m, rings)
+  return finishWheel(m, rings, axle, !traffic)
 }
 
-function finishWheel(m, rings) {
+function finishWheel(m, rings, axle, detailed) {
+  const original = axle && dishWheel(m, axle, detailed)
   const g = m.geometry().get('trim')
   const { position, normal } = g.attributes
   const channel = new Float32Array(position.count * 2)
@@ -501,8 +508,10 @@ function finishWheel(m, rings) {
       for (let j = 0; j < width; j++) {
         const id = offset + i * width + j
         if (uv === 'polar') {
-          channel[id * 2] = (center - position.getZ(id) * scale) / atlasSize
-          channel[id * 2 + 1] = 1 - (center - position.getY(id) * scale) / atlasSize
+          const y = original ? original[3 * id + 1] : position.getY(id)
+          const z = original ? original[3 * id + 2] : position.getZ(id)
+          channel[id * 2] = (center - z * scale) / atlasSize
+          channel[id * 2 + 1] = 1 - (center - y * scale) / atlasSize
         } else if (uv === 'legend') {
           channel[id * 2] = (890 - position.getZ(id) * 573) / atlasSize
           channel[id * 2 + 1] = 1 - (139 - position.getY(id) * 573) / atlasSize
@@ -525,14 +534,16 @@ function finishWheel(m, rings) {
 
 // Calipers belong to the fixed uprights, never the spinning disc. Chassis
 // hardpoints keep both brake banks on the correct side of a trike wheel.
-export function calipers(m, { sign, x, z, r, depth }, single, compact = false) {
+export function calipers(m, { sign, x, z, r, depth }, single, compact = false, drag = false) {
   const start = m.batches.get('trim')?.points.length || 0
-  const radial = r / radius
+  const fit = drag && dragFit(compact || z > 0 ? 'rear' : 'front')
+  const radial = (r / radius) * (fit ? fit.scale : 1)
+  const inset = fit ? fit.depth : 0
   const t = single ? depth / 0.62 : depth / 0.31
   for (const direction of single ? [1, -1] : [sign]) {
     const face = single ? x * direction : x
     const at = (q, w, d) => [
-      face + t * direction * d,
+      face + t * direction * (d - inset),
       r + radial * w * Math.sin(q),
       z + radial * w * Math.cos(q)
     ]
