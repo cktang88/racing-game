@@ -1,5 +1,7 @@
 // Exercise all lighting tiers in a deterministic, single-frame render harness.
-import { raceBuilds } from '../client/race-builds.js'
+import { buildParts, raceBuilds } from '../client/race-builds.js'
+import { palettes } from '../client/livery-palettes.js'
+import { albumCars, photoParts } from './garage-photos.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
@@ -111,15 +113,25 @@ try {
   await page.evaluate(() => window.renderSample(1, 1, 'restart'))
   assert.deepEqual(errors, [])
   await page.setViewportSize({ width: 1280, height: 720 })
-  // Include the updated closed-body graphics as well as the open cockpits.
-  // Run BUILDS=all npm run test:webgpu for a chase photo of every preset.
-  const kits = process.env.BUILDS === 'all'
-    ? Object.keys(raceBuilds)
-    : ['strip', 'groupa', 'stint', 'concept', 'formula', 'track', 'sport', 'wagon']
-  for (const id of kits) {
-    const sample = await page.evaluate(id => window.raceBuildSample(id), id)
-    assert.equal(sample.model, raceBuilds[id].model)
-    assert.equal(sample.chassis, raceBuilds[id].chassis)
+  // Compare one race view per livery with its matching garage photo,
+  // or check every race preset, including the unwrapped cars.
+  let kits
+  if (process.env.BUILDS === 'album') {
+    kits = Object.entries(albumCars).map(([name, photo]) => [name, photoParts(photo)])
+    const painted = kits.map(([, parts]) => parts.livery)
+    assert.deepEqual(painted.sort(), Object.keys(palettes).sort())
+  } else {
+    const ids =
+      process.env.BUILDS === 'all'
+        ? Object.keys(raceBuilds)
+        : ['strip', 'groupa', 'stint', 'concept', 'formula', 'track', 'sport', 'wagon']
+    kits = ids.map(id => [id, buildParts(raceBuilds[id])])
+  }
+  for (const [id, parts] of kits) {
+    const sample = await page.evaluate(parts => window.raceBuildSample(parts), parts)
+    assert.equal(sample.model, parts.model)
+    assert.equal(sample.chassis, parts.chassis)
+    assert.equal(sample.livery, parts.livery)
     assert.ok(sample.calls > 0 && sample.triangles > 0)
     console.log('Chase view', id, sample.calls, 'draws', sample.triangles, 'triangles')
     await page.screenshot({ path: directory + '/' + circuit + '-' + id + '.png' })

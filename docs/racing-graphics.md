@@ -89,12 +89,14 @@ The four starting points were front, rear-quarter and side views of contemporary
 - **Tint.** Each design uses a [shared sheet](../client/livery-trim.js). Changing the paint changes the shader inputs. A separate version of the sheet is needed only when a printed number or lettering would conflict with a sticker or roof opening.
 - **Existing builds.** Saved slots and online rooms keep their catalogue keys. Older wraps pick up the new art. For example, the old `blossom` key selects Sprint. Old thumbnail versions are discarded independently of saved parts.
 
-The [album script](../scripts/garage-album.mjs) uses Chromium and a production build. It checks the selected parts, positions each camera and saves the game's exports to `artifacts/garage-album/`. Leave off the photo names for the complete set. The individual photos are WebP copies at the exported resolution. The comparison sheet above labels nineteen of those photos with their in-game names. For neutral lighting, use the [diagnostic renderer](../scripts/inspect-cars.mjs). The [WebGPU check](../scripts/webgpu.mjs) also saves race views to `artifacts/gpu/`. Set `BUILDS=all` to see every preset in chase view.
+The [album script](../scripts/garage-album.mjs) uses Chromium and a production build. It checks the selected parts, positions each camera and saves the game's exports to `artifacts/garage-album/`. Leave off the photo names for the complete set. The individual photos are WebP copies at the exported resolution. The comparison sheet above labels nineteen of those photos with their in-game names. For neutral lighting, use the [diagnostic renderer](../scripts/inspect-cars.mjs).
+
+The [WebGPU check](../scripts/webgpu.mjs) saves chase views to `artifacts/gpu/`. Use `BUILDS=all` for all 20 presets. Use `BUILDS=album` to drive each of the [cars in the photos](../scripts/garage-photos.mjs) through the same corner. The latter checks that the list covers every livery once, including unwrapped Stock on the single-seater. The garage photo `rosa.png` and race photo `lido-rosa.png` show the same setup.
 
 ```sh
 npm run build
 node scripts/garage-album.mjs offset track sprint sport wagon
-BUILDS=all npm run test:webgpu
+BUILDS=album npm run test:webgpu
 VIEWS=front,hood,roof,flank,reverse,rear,chase node scripts/inspect-cars.mjs offset track sprint sport
 PAINTS=pack VIEWS=front,flank,chase SHOTS=artifacts/wraps node scripts/inspect-cars.mjs
 node --test test/car-designs.test.js test/car-sunstrip.test.js test/door-stickers.test.js test/studio-wheels.test.js test/studio-wings.test.js

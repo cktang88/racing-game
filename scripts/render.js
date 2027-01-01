@@ -7,7 +7,6 @@ import '@fontsource/barlow-condensed/latin-700-italic.css'
 import '@fontsource/barlow-condensed/latin-900-italic.css'
 import '@fontsource/barlow-condensed/latin-900.css'
 import '../client/style.css'
-import { raceBuilds, buildParts } from '../client/race-builds.js'
 import { createWorld } from '../client/world.js'
 import { graphics } from '../client/graphics.js'
 import { createRace, stepRace } from '../shared/sim.js'
@@ -86,12 +85,12 @@ window.renderSample = async (count, quality, mode) => {
 
 // Run the same body, wheel and graphics choices through the regular race
 // pass after switching from the studio. Keep the actual running order.
-window.raceBuildSample = async id => {
-  Object.assign(me, buildParts(raceBuilds[id]))
+window.raceBuildSample = async parts => {
+  Object.assign(me, parts)
   world.fullView(false)
   world.customize({ ...me, track: track.id })
   const view = await window.renderSample(1, 1, 'restart')
-  return { ...view, model: me.model, chassis: me.chassis }
+  return { ...view, model: me.model, chassis: me.chassis, livery: me.livery }
 }
 
 // Test both render targets, including readback of the unpreserved surface.
