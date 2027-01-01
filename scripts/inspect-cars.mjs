@@ -5,6 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import sirv from 'sirv'
 import { raceBuilds } from '../client/race-builds.js'
+import { palettes } from '../client/livery-palettes.js'
 import { MODELS } from '../shared/models.js'
 
 const files = sirv('.', { dev: true })
@@ -16,11 +17,19 @@ const server = createServer((req, res) => {
     "three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"
   }}</script>`)
 })
-const picks = process.argv.length > 2 ? process.argv.slice(2) : ['drag', 'touring', 'prototype']
+const catalogue = process.env.PAINTS
+const picks =
+  process.argv.length > 2
+    ? process.argv.slice(2)
+    : catalogue
+      ? Object.keys(palettes)
+      : ['drag', 'touring', 'prototype']
 const angles = {
   // horizontal extent, eye position, target
   front: [5.6, -7.6, 2.52, -8.2, 0, 0.68, 0],
   rear: [5.66, -7, 3.64, 7.6, 0, 0.68, 0],
+  chase: [5.43, -0.56, 3.96, 7.04, 0, 0.55, 0],
+  reverse: [5.37, 9, 1.17, 0, 0, 0.7, 0],
   flank: [5.37, -9, 1.17, 0, 0, 0.7, 0],
   nose: [2.7, -0.6, 1.51, -8.9, 0, 0.59, -1.99],
   tail: [2.68, -0.44, 1.51, 8.9, 0, 0.68, 1.98],
@@ -94,7 +103,13 @@ try {
     { width, compact }
   )
   for (const name of picks) {
-    const preset = Object.hasOwn(raceBuilds, name) ? raceBuilds[name] : null
+    const preset = catalogue
+      ? { model: catalogue, livery: name, ...palettes[name] }
+      : Object.hasOwn(raceBuilds, name)
+        ? raceBuilds[name]
+        : null
+    if (catalogue && (!MODELS.includes(catalogue) || !Object.hasOwn(palettes, name)))
+      throw Error('Unknown model or wrap')
     if (!preset && !MODELS.includes(name)) throw Error('Unknown car or preset ' + name)
     const d = { model: name, color: '#eb391e', chassis: 'street', aero: 'sport', ...preset }
     if (process.env.COLOUR) d.color = process.env.COLOUR

@@ -1,6 +1,7 @@
 // Die-cut graphics use the same keyline, backing ink and safe area as the
 // original badges. All lettering is drawn with paths, including in a worker.
 export const stickers = {
+  four: sprintFour,
   fox: foxMask,
   skull: crossbones,
   moth: luna,
@@ -521,4 +522,15 @@ function roundel({ c, disc, paint }) {
   )
   paint('M-35 44C-35 15 -21 -3 2 -3C24 -3 38 15 38 44C38 73 23 90 2 90C-21 90 -35 72 -35 44Z', pearl)
   c.restore()
+}
+
+// Open counter, clipped terminal and thin pale trap keep the racing number
+// legible on a dark privateer colour as well as the works white body.
+function sprintFour({ paint }) {
+  paint(
+    'M461 23H594L363 218H511L539 136L658 36L628 218H699L681 294H613L597 362H481L495 294H230L246 219Z',
+    '#101215',
+    9,
+    '#f4f5f7'
+  )
 }

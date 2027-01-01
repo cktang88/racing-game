@@ -5,7 +5,7 @@ import { aeroMount, fitTail, taper, tailX, tailY, tailZ } from './trike.js'
 import { emblem } from './car-badges.js'
 import { bodyId, coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
-import { printLivery, recolour, mirroredPrint, fullPrint, printedPanel } from './car-vinyl.js'
+import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim } from './car-rims.js'
 import { circuitBody, circuitDrop, circuitKit } from './car-circuit.js'
 import { hoverPods, liftFans } from './car-hover.js'
@@ -773,6 +773,7 @@ function trimLookup(color) {
     case 0x73757b:
     case 0x91a1b2:
     case 0x896760:
+    case 0xa67838:
       return 4
     case silver:
     case 0xffffff:
@@ -1201,7 +1202,7 @@ function addMarkings(car, chassis, modelId, cabin, livery, decal, body, detailed
   car.userData.shadow = shadow
   if (decal === 'auto') {
     const stock = coachwork[modelId].decal
-    decal = livery === 'stock' || livery === 'sponsor' ? stock : 'none'
+    decal = livery === 'blossom' ? 'four' : livery === 'stock' ? stock : 'none'
   }
   if (decal !== 'none') {
     // Animal heads stay nose-first on both doors. Numbers and labels
@@ -1445,142 +1446,7 @@ function printCache(build) {
 const wraps = printCache(liveryMaterial)
 function liveryMaterial(livery) {
   const mirrored = mirroredPrint(livery)
-  const map = texture(
-    ctx => {
-      if (mirrored || fullPrint(livery)) {
-        ctx.translate(640, 0)
-        printLivery(ctx, livery)
-        return
-      }
-      ctx.translate(640, 512)
-      function band(color, y, w) {
-        ctx.fillStyle = color
-        ctx.fillRect(-638, y, 1276, w)
-      }
-      function star(x, y, r) {
-        ctx.beginPath()
-        for (let i = 0; i < 10; i++) {
-          const a = (i * Math.PI) / 5 - Math.PI / 2,
-            d = i % 2 ? 0.44 * r : r
-          ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d)
-        }
-        ctx.closePath()
-        ctx.stroke()
-        ctx.fill()
-      }
-      for (const s of [-1, 1]) {
-        ctx.save()
-        ctx.scale(1, s)
-        if (livery === 'stripes') {
-          for (const y of [0, 212, 320]) {
-            band('#111424', y, 79)
-            band('#f7f3ed', y + 5, 40)
-            band('#fb3d2d', y + 56, 16)
-          }
-        }
-        if (livery === 'flame') {
-          const fill = ctx.createLinearGradient(-600, 0, 550, 0)
-          fill.addColorStop(0, '#ffda18')
-          fill.addColorStop(0.34, '#ff5614')
-          fill.addColorStop(0.7, '#ea1e36')
-          fill.addColorStop(1, '#a70c4c')
-          ctx.fillStyle = fill
-          for (const [x, y, w] of [
-            [-633, 0, 1.19],
-            [-623, 145, 0.95],
-            [-322, 247, 0.88],
-            [-245, 317, 0.77],
-            [197, 56, 0.73],
-            [184, 219, 0.86]
-          ]) {
-            ctx.save()
-            ctx.translate(x, y)
-            ctx.scale(w, w)
-            ctx.beginPath()
-            ctx.moveTo(0, 11)
-            ctx.bezierCurveTo(116, 33, 168, 89, 290, 15)
-            ctx.bezierCurveTo(227, 101, 131, 43, 103, 97)
-            ctx.bezierCurveTo(157, 145, 243, 64, 348, 99)
-            ctx.bezierCurveTo(287, 74, 404, 31, 474, 6)
-            ctx.bezierCurveTo(384, 98, 425, 160, 208, 137)
-            ctx.bezierCurveTo(211, 170, 304, 167, 322, 215)
-            ctx.bezierCurveTo(177, 146, 169, 251, 0, 166)
-            ctx.closePath()
-            ctx.lineJoin = 'round'
-            ctx.lineWidth = 13
-            ctx.strokeStyle = '#661126'
-            ctx.stroke()
-            ctx.lineWidth = 7
-            ctx.strokeStyle = '#ffe768'
-            ctx.stroke()
-            ctx.fill()
-            ctx.restore()
-          }
-        }
-        if (livery === 'wave') {
-          for (const shift of [-18, 161, 302]) {
-            let y = shift
-            for (const [color, width] of [
-              ['#160b39', 9],
-              ['#812ee8', 20],
-              ['#ff42a9', 24],
-              ['#ffe3b2', 11],
-              ['#03ffff', 26],
-              ['#191e50', 12]
-            ]) {
-              ctx.beginPath()
-              ctx.moveTo(-660, y)
-              ctx.bezierCurveTo(-275, y + 186, 21, y - 58, 267, y + 51)
-              ctx.bezierCurveTo(381, y + 83, 511, y + 28, 655, y + 16)
-              ctx.strokeStyle = color
-              ctx.lineWidth = width
-              ctx.stroke()
-              y += width * 0.95
-            }
-          }
-        }
-        if (livery === 'stars') {
-          band('#171332', 5, 33)
-          band('#ffbe2d', 38, 6)
-          for (let i = 0; i < 9; i++) {
-            ctx.strokeStyle = '#171332'
-            ctx.lineWidth = 9
-            ctx.fillStyle = i % 2 ? '#fffaf0' : '#ffc029'
-            star(-546 + i * 134, 121 + ((i * 29) % 65), i % 2 ? 43 : 65)
-            star(-533 + i * 128, 268 + ((i * 54) % 141), i % 3 ? 52 : 76)
-          }
-        }
-        if (livery === 'sponsor') {
-          band('#12131d', 0, 67)
-          band('#fff6ef', 67, 11)
-          for (const x of [-561, -491, 113, 192, 271, 350]) {
-            ctx.fillStyle = x > 0 ? '#141823' : '#fc4738'
-            ctx.beginPath()
-            ctx.moveTo(x, 76)
-            ctx.lineTo(x + 54, 76)
-            ctx.lineTo(x - 174, 514)
-            ctx.lineTo(x - 231, 514)
-            ctx.fill()
-          }
-          for (let i = 0; i < 12; i++)
-            for (let j = 0; j < 3; j++) {
-              ctx.fillStyle = (i + j) % 2 ? '#fbfbfb' : '#151621'
-              ctx.fillRect(-525 + i * 26, 174 + j * 26, 26, 26)
-            }
-        }
-        ctx.restore()
-      }
-      if (livery === 'sponsor') {
-        ctx.rotate(-Math.PI / 2)
-        ctx.fillStyle = 'white'
-        ctx.textAlign = 'center'
-        ctx.font = 'italic 900 66px Arial,sans-serif'
-        ctx.fillText('TL', 0, 56)
-      }
-    },
-    1280,
-    mirrored ? 512 : 1024
-  )
+  const map = texture(ctx => printLivery(ctx, livery), 1280, mirrored ? 512 : 1024)
   if (mirrored) {
     // The custom art is symmetric about the vehicle centre. Mirror the
     // texture after filtering to save half the canvas and mip storage.
@@ -1589,7 +1455,7 @@ function liveryMaterial(livery) {
   }
   const material = new THREE.MeshStandardMaterial({
     map,
-    vertexColors: mirrored,
+    vertexColors: true,
     side: THREE.DoubleSide,
     alphaTest: 0.39,
     metalness: 0.24,
