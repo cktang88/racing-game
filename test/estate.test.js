@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Raycaster, Vector3 } from 'three'
 import { createCar } from '../client/car.js'
-import { coachwork, exhaustFor } from '../client/coachwork.js'
+import { MODELS } from '../shared/models.js'
+import { exhaustFor } from '../client/coachwork.js'
 import { reflectTraffic } from '../client/wet-traffic.js'
 import { CHASSIS } from '../shared/styles.js'
 
@@ -95,12 +96,12 @@ test('wet traffic reflects the same nozzle centres as each car, including shorte
         )
     }
   )
-  for (const model of Object.keys(coachwork))
+  for (const model of MODELS)
     for (const chassis of Object.keys(CHASSIS)) {
       const car = { model, chassis, s: 0, x: 0, boosting: true, aero: 'sport' }
       jets.length = 0
       reflect(pond, 0, car, [car])
-      const { banks, y, z } = exhaustFor(model)
+      const { banks, y, z } = exhaustFor(chassis === 'formula' ? 'formula' : model)
       const rendered = createCar('#eeeeee', false, model, chassis, 'sport')
       rendered.updateMatrixWorld()
       const tail = rendered.getObjectByName('Afterburner').parent

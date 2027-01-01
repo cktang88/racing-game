@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { CUT_WIDTH } from '../shared/track.js'
 import { JUMP } from '../shared/surfaces.js'
-import { coachwork } from './coachwork.js'
+import { bodyId, coachwork } from './coachwork.js'
 import { uploadPrefix } from './wet-buffer.js'
 import { tailX, tailY, tailZ, taper } from './trike.js'
 
@@ -15,7 +15,7 @@ const rows = 25,
 // road root survives swapping the detailed model for the traffic meshes.
 function outline(model, c) {
   const { rideHeight = 0, wheels = [] } = model.userData
-  const body = coachwork[c.model] || coachwork.pack
+  const body = coachwork[bodyId(c.model, c.chassis)] || coachwork.pack
   const trike = c.chassis === 'trike'
   const points = []
   function pair(x, y, z) {

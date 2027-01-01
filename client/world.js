@@ -23,6 +23,7 @@ import { createCar } from './car.js'
 import { traffic } from './traffic.js'
 import { tracksideCar, focusTraffic } from './trackside-car.js'
 import { rivalQueue } from './rival-queue.js'
+import { bodyId } from './coachwork.js'
 import { MODELS } from '../shared/models.js'
 import { RIVALS } from '../shared/rivals.js'
 import { stillPlate } from './still.js'
@@ -168,7 +169,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     prepared = true
     pack.prepare()
     approach.prepare()
-    for (const full of [false, true]) for (const c of RIVALS) queue(c.model, c.chassis === 'trike', full)
+    for (const full of [false, true]) for (const c of RIVALS) queue(bodyId(c.model, c.chassis), c.chassis === 'trike', full)
   }
   // Software drawing blocks its own thread and already fences each frame.
   const cost = software ? null : renderCost({ gl, device: gpu?.renderer.backend.device })
@@ -288,7 +289,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     ].join('/')
     if (showcase && signature === next) {
       selection = null
-      filterShadow(showcase.userData.setDriverName(driver.name))
+      filterShadow(showcase.userData.setDriverName?.(driver.name))
       showcase.userData.setColor(driver.color)
       showcase.userData.coat = driver.color
       return
@@ -305,7 +306,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
     selection = job
     if (!incremental) return fitSelection()
     const model = driver.model ?? driver.power
-    job.pending = new Promise(resolve => queue(MODELS.includes(model) ? model : 'pack', driver.chassis === 'trike', true, () => {
+    job.pending = new Promise(resolve => queue(bodyId(MODELS.includes(model) ? model : 'pack', driver.chassis), driver.chassis === 'trike', true, () => {
       // On worker failure makeCar falls back to local generation.
       job.ready = true
       resolve()
@@ -462,7 +463,7 @@ export function createWorld(canvas, gpu, incremental = false, encounters, displa
       if (c.id === id) equip()
       else {
         details++
-        queue(c.model ?? c.power, c.chassis === 'trike', true, () => {
+        queue(bodyId(c.model ?? c.power, c.chassis), c.chassis === 'trike', true, () => {
           if (grid !== generation) return
           details--
           equip()

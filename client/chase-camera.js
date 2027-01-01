@@ -186,7 +186,7 @@ export function chaseCamera(camera, focus) {
       distance * (distance > 0 ? 0.76 : 0.57) +
       // Give the wagon's roof mount room in close view. On steep
       // descents, also clear the outer wing as the next bend drops away.
-      (roofKit && distance < 0 && c.model === 'estate' ? 0.365 : 0) +
+      (roofKit && distance < 0 && c.model === 'estate' && c.chassis !== 'formula' ? 0.365 : 0) +
       (roofKit ? 0.44 * smoothstep(-p.pitch, 0.085, 0.18) : 0) +
       rise * 1.22 -
       reveal * (distance < 0 ? 0.34 : 0.63) * (0.38 + clear * 0.62)

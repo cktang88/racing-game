@@ -3,7 +3,7 @@ import * as T from 'three'
 import { CUT_WIDTH, CUT_CENTER } from '../shared/track.js'
 import { pool, wetGrain, wetFlecks, filmRepeat } from './wet-surface.js'
 import { neonSigns } from './wet-neon.js'
-import { exhaustFor, lampsFor } from './coachwork.js'
+import { bodyId, exhaustFor, lampsFor } from './coachwork.js'
 import { uploadPrefix } from './wet-buffer.js'
 import { onCourse } from './run-out.js'
 
@@ -410,7 +410,8 @@ export function wetReflections(group, track, software) {
         clamp(1 - (c.lift || 0) * 1.6) * (c === me ? 0.34 : 0.1 * clamp((23 - gap) * 0.12))
       )
     const datum = p.y + 0.035 + (c.lift || 0)
-    const [lamp, tail] = lampsFor(c.model)
+    const shell = bodyId(c.model, c.chassis)
+    const [lamp, tail] = lampsFor(shell)
     const rear = trike ? tailZ(tail) : tail,
       height = trike ? tailY(lamp) : lamp + lift
     const back = rear * cp + height * sp,
@@ -418,11 +419,12 @@ export function wetReflections(group, track, software) {
     const x = p.x - v * back,
       y = datum + height * cp - rear * sp,
       z = p.z + u * back
-    for (let sign = -1; sign <= 1; sign += 2) {
+    if (shell === 'formula') project(x, y, z, red, 0.18, c.braking ? 2.36 : 1.6, true)
+    else for (let sign = -1; sign <= 1; sign += 2) {
       project(x + wide * u * sign, y, z + wide * v * sign, red, 0.41, c.braking ? 2.36 : 1.6, true)
     }
     if (c.boosting) {
-      const nozzle = exhaustFor(c.model)
+      const nozzle = exhaustFor(shell)
       const longitudinal = trike ? tailZ(nozzle.z) : nozzle.z
       const vertical = trike ? tailY(nozzle.y) : nozzle.y + lift
       const depth = longitudinal * cp + vertical * sp

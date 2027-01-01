@@ -2,6 +2,7 @@
 export const CHASSIS = {
   street: 'Street',
   circuit: 'Circuit',
+  formula: 'Formula',
   trike: 'Trike',
   six: 'Six wheels',
   lift: 'Raised',

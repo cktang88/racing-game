@@ -21,7 +21,7 @@ test('custom wings meet the painted deck on both sides in detailed and traffic b
   for (const id of styles) assert.ok(Object.hasOwn(AERO, id))
   for (const model of MODELS)
     for (const detailed of [true, false])
-      for (const chassis of ['street', 'trike', 'lift']) {
+      for (const chassis of ['street', 'trike', 'lift', 'formula']) {
         const shapes = new Set()
         for (const id of styles) {
           const car = createCar('#cc3388', detailed, model, chassis, id)

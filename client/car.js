@@ -3,7 +3,7 @@ import { raceLamps, runningLight, brakeLight } from './car-lamps.js'
 import { crossmember, linkage, shock } from './trike-suspension.js'
 import { aeroMount, fitTail, taper, tailX, tailY, tailZ } from './trike.js'
 import { emblem } from './car-badges.js'
-import { coachwork, exhaustFor } from './coachwork.js'
+import { bodyId, coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
 import { printLivery, recolour, mirroredPrint, fullPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim } from './car-rims.js'
@@ -623,11 +623,12 @@ function model(detailed, modelId, trike) {
   const m = new Panels(modelId)
   m.trike = trike
   const shape = coachwork[modelId]
+  const open = modelId === 'formula'
   for (const s of [-1, 1]) {
-    shape.body(m, s, detailed, shell(m, s, detailed))
+    shape.body(m, s, detailed, open ? undefined : shell(m, s, detailed))
   }
   const floorStart = m.batches.get('trim').points.length / 3
-  m.patch(
+  if (!open) m.patch(
     'trim',
     [
       [
@@ -653,7 +654,7 @@ function model(detailed, modelId, trike) {
     body: m.geometry(false)
   }
   for (const [name, g] of result.body) {
-    wrapCorners(g, modelId, name === 'trim' || name === 'weave' ? linerStart.get(name) : undefined)
+    if (!open) wrapCorners(g, modelId, name === 'trim' || name === 'weave' ? linerStart.get(name) : undefined)
     if (trike) narrowTail(g)
     finishNormals(g)
   }
@@ -966,7 +967,8 @@ function decalMaterial(decal) {
 // Project onto the very same triangles as the recessed door. Sampling the
 // analytic curve afresh clips the vinyl through the coarser opponent mesh.
 // The 2 mm stand-off and a depth bias clear the wrap at grazing angles.
-function doorSkin(source, heading, center = 0.398) {
+function doorSkin(source, heading, shape) {
+  const { printHeight: center = 0.398, printCenter: mid = -0.307, printWidth: span = 0.866, printDepth: size = 0.309 } = shape
   const points = source.getAttribute('position')
   // Both sides have the same ink and draw order. Keep their winding
   // and UVs independent while submitting the two patches together.
@@ -985,19 +987,18 @@ function doorSkin(source, heading, center = 0.398) {
         y = points.getY(k),
         z = points.getZ(k)
       vertices.push(x + 0.002 * side, y, z)
-      uv.push(0.5 - ((heading || side) * (z + 0.307)) / 0.866, 0.5 + (y - center) / 0.309)
+      uv.push(0.5 - ((heading || side) * (z - mid)) / span, 0.5 + (y - center) / size)
       return index
     }
     for (let row = 1; row < height; row++) {
       const start = offset + row * width
-      if (points.getZ(start) < -0.75 || points.getZ(start - width) > 0.14) continue
+      if (points.getZ(start) < mid - span / 2 || points.getZ(start - width) > mid + span / 2) continue
       for (let column = 1; column < width; column++) {
         const i = start + column
-        if (
-          Math.min(points.getY(i - 1), points.getY(i - 1 - width)) < 0.24 ||
-          Math.max(points.getY(i), points.getY(i - width)) > center + 0.162
-        )
-          continue
+        // Include a whole triangle wherever a curved panel crosses the print.
+        const aY = points.getY(i - 1), bY = points.getY(i - 1 - width)
+        const cY = points.getY(i), dY = points.getY(i - width)
+        if (Math.max(aY, bY, cY, dY) < center - size / 2 || Math.min(aY, bY, cY, dY) > center + size / 2) continue
         const a = vertex(i - width - 1),
           b = vertex(i - width),
           c = vertex(i),
@@ -1119,6 +1120,11 @@ function contactPatch(chassis) {
       ctx.lineTo(265, 205)
       ctx.lineTo(46, 153)
       ctx.closePath()
+    } else if (chassis === 'formula') {
+      ctx.roundRect(62, 65, 95, 126, 25)
+      ctx.roundRect(125, 51, 190, 154, 48)
+      ctx.roundRect(286, 103, 158, 50, 23)
+      ctx.roundRect(429, 47, 41, 162, 12)
     } else ctx.roundRect(55, 51, 402, 154, 45)
     ctx.fill()
     // The rotated shadow plane maps longitudinal distance to canvas X.
@@ -1198,7 +1204,7 @@ function addMarkings(car, chassis, modelId, cabin, livery, decal, body, detailed
     const heading = decal === 'koi' ? 1 : decal === 'viper' ? -1 : 0
     const key = modelId + detailed + heading + (chassis === 'lift')
     const print = decals.acquire(decal)
-    if (!doors.has(key)) doors.set(key, doorSkin(body, heading, coachwork[modelId].printHeight))
+    if (!doors.has(key)) doors.set(key, doorSkin(body, heading, coachwork[modelId]))
     const marks = new THREE.Mesh(doors.get(key), print)
     car.userData.doorMarks = [marks]
     cabin.add(marks)
@@ -1629,6 +1635,7 @@ export function createCar(
   decal = 'auto',
   options = {}
 ) {
+  modelId = bodyId(modelId, chassis)
   if (!coachwork[modelId]) modelId = 'pack'
   if (typeof livery !== 'string' || !Object.hasOwn(LIVERY, livery)) livery = 'stock'
   if (typeof decal !== 'string' || !Object.hasOwn(DECAL, decal)) decal = 'auto'
@@ -1757,7 +1764,7 @@ export function createCar(
     car.add(gear)
     car.userData.runningGear = gear
   }
-  const releasePlate = fitPlate(car, tail, modelId, options.name)
+  const releasePlate = exhaustFor(modelId).plate && fitPlate(car, tail, modelId, options.name)
   const sticker = addMarkings(car, chassis, modelId, cabin, livery, decal, data.body.get('paint'), detailed)
   if (chassis === 'lift' || chassis === 'six') car.userData.shadow.scale.y = 3.37
   if (hover) {
@@ -1815,7 +1822,7 @@ export function createCar(
     if (accent !== 'factory') vinyl.dispose()
     if (livery !== 'stock') wraps.release(livery)
     if (sticker !== 'none') decals.release(sticker)
-    releasePlate()
+    releasePlate?.()
     if (combined) shellPaint.dispose()
     materials.paint.dispose()
     lamp.dispose()

@@ -3,7 +3,7 @@ import { tail as trikeTail, taper, tailY, tailZ, tailX, aeroMount } from './trik
 import { circuitHeight, circuitDrop } from './car-circuit.js'
 import { raised } from './lift-layout.js'
 import { rearRubber } from './impact-skids.js'
-import { coachwork, exhaustFor, lampsFor } from './coachwork.js'
+import { bodyId, coachwork, exhaustFor, lampsFor } from './coachwork.js'
 import { onCourse } from './run-out.js'
 import { tailKits } from './aero-layout.js'
 
@@ -25,15 +25,17 @@ function vehicle(car) {
   const high = car.chassis === 'lift'
   const hover = car.chassis === 'hover'
   const rise = high ? raised.rise : hover ? 0.289 : 0
-  const body = coachwork[car.model] || coachwork.pack
-  const [lampHeight, lampDepth] = lampsFor(car.model)
+  const shell = bodyId(car.model, car.chassis)
+  const body = coachwork[shell] || coachwork.pack
+  const [lampHeight, lampDepth] = lampsFor(shell)
   const rear = trike ? tailZ(lampDepth) : lampDepth
   const lamp = trike ? tailY(lampHeight) : lampHeight + rise
   const half = trike ? trikeTail.width : 1
-  const coupe = car.model === 'flow'
-  const interceptor = car.model === 'pursuit'
+  const coupe = shell === 'flow'
+  const interceptor = shell === 'pursuit'
   const tail = trike ? tailY(0.15) : 0.184 + rise
-  const edge = 0.926 * half
+  const single = shell === 'formula'
+  const edge = single ? 0.185 : 0.926 * half
   const blade = car.aero === 'wing'
   const fin = car.aero === 'fin'
   if (car.aero !== 'clean') {
@@ -108,15 +110,18 @@ function vehicle(car) {
       prev = now
     }
   }
-  strip(pair(0.86, 0.145 + rise, -2.15), pair(0.89 * half, tail, rear - 0.043), 0)
+  if (single) {
+    strip(pair(0.91, 0.151, -0.64), pair(0.58, tail, rear - 0.043), 0)
+    strip(pair(0.99, 0.168, -2.42), pair(0.97, 0.244, -2.02), 0.11)
+  } else strip(pair(0.86, 0.145 + rise, -2.15), pair(0.89 * half, tail, rear - 0.043), 0)
   const sill = pair(edge * 0.89, tail, rear - 0.042)
   const bumper = pair(edge, tail + (trike ? 0.13 : 0.21), rear + 0.009)
   strip(sill, bumper, 0.024)
   strip(bumper, pair(edge * 1.04, lamp - 0.066, rear), interceptor ? 0.045 : 0.167)
   strip(pair(edge * 1.04, lamp - 0.066, rear), pair(edge * 0.94, lamp + 0.157, rear - 0.069), 0.37)
-  const pipes = exhaustFor(car.model)
+  const pipes = exhaustFor(shell)
   for (const side of [-1, 1]) {
-    const x = side * edge
+    const x = side * (single ? 0.067 : edge)
     const a = interceptor ? 0.25 : coupe ? 0.36 : 0.12
     strip(
       [
