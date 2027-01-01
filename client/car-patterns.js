@@ -8,7 +8,6 @@ const black = '#101216'
 const ink = '#0b1120'
 const cream = '#fff7e5'
 const graphite = '#2e343b'
-const orange = '#ff6314'
 
 // The replaceable primary separation uses the red/green channel difference.
 // All neutral keylines and typography thus stay neutral when the ink changes.
@@ -89,17 +88,17 @@ function studio(c) {
 // the primary in five steps. Repeat the transition on the rear deck.
 function gtOffset(c) {
   const { paint, box, clip, sides } = studio(c)
-  const lane = 'M-662 -210L-285 -158L218 -158L652 -214V-107L224 -90H-284L-662 -108Z'
+  const lane =
+    'M-662 -187Q-464 -248 -300 -212L-70 -149H218L652 -196V-89L224 -80H-74L-303 -126Q-482 -151 -662 -98Z'
   clip(lane, () => {
-    box(-661, -224, 1322, 148, black)
-    paint('M-352 -230L-400 -76H475L533 -230Z', red)
+    box(-661, -251, 1322, 191, black)
+    paint('M-300 -250L-391 -57H444L502 -250Z', red)
     for (let i = 0; i < 5; i++) {
       const w = 4 + i * 4
-      paint('M' + (-482 + i * 27) + ' -222h' + w + 'l-47 151h-' + w + 'Z', red)
-      paint('M' + (519 + i * 25) + ' -216h' + (23 - i * 4) + 'l-55 146h-' + (23 - i * 4) + 'Z', red)
+      paint('M' + (-437 + i * 30) + ' -247h' + w + 'l-75 182h-' + w + 'Z', red)
+      paint('M' + (489 + i * 25) + ' -216h' + (23 - i * 4) + 'l-55 146h-' + (23 - i * 4) + 'Z', red)
     }
   })
-  paint('M-97 -134L35 -98H131L-38 -158H-107L-189 -155Z', black)
   sides(() => {
     paint('M-650 518V414H-249L-109 451H86L366 278L650 212V518Z', black)
     paint('M-654 451H-260L-132 464H99L378 300L663 235V276L411 326L125 485H-654Z', red)
@@ -113,9 +112,9 @@ function trackSpec(c) {
   const { paint, line } = studio(c)
   paint('M-145 -5H267L207 136L142 169H-104L-140 128Z', black)
   paint('M-643 524V359L-479 415H139L280 386L404 338L658 299V524Z', black)
-  paint('M-650 394L-491 439H-248L-207 459H-650Z M338 421L456 351L658 309V371L554 380L472 438Z', red)
-  line('M-642 483H253L342 447L479 446L669 380', 10, red)
-  paint('M-644 130L-560 138L-486 180L-549 162L-644 153Z M419 188L648 132V158L462 196Z', red)
+  paint('M-650 365L-492 423H-248L-198 445H-650Z M305 425L473 335L658 301V324L494 366L415 413Z', red)
+  line('M-642 432H248L354 422L472 402L669 365', 16, red)
+  paint('M-644 136L-565 151L-453 200L-556 183L-644 174Z M446 206L648 154V177L462 214Z', red)
 }
 
 // White negative space around an independently fitted competition number.
@@ -125,11 +124,11 @@ function sprint(c) {
   paint('M-673 -6H-139L-93 163L-204 237L-464 215L-578 160L-670 145Z', graphite)
   paint('M-650 103L-339 161L-119 164L-263 205L-446 179L-660 144Z', black)
   paint('M-645 81L-378 144L-519 140L-641 116Z', red)
-  paint('M-648 448L-523 418H-60L62 386L100 328L306 286L37 438L-658 469Z', black)
-  paint('M-651 426H-542L-469 442H-30L-90 470L119 457L339 371L658 339V509H-651Z', red)
-  paint('M163 443L367 291L628 164L661 255L523 312L467 351Z', red)
+  paint('M-648 401H-39L30 392L111 346L301 301L70 424L-658 444Z', black)
+  paint('M-651 403H6L-38 424L126 418L302 329L661 279V519H-651Z', red)
+  paint('M206 409L476 257L653 190V384H285Z', red)
   paint('M271 -5H654V110L432 138L318 92Z', black)
-  line('M334 -6L433 86L668 54', 22, red)
+  line('M485 -6L544 102L663 127', 30, red)
 }
 
 // Outlined by hand so the same condensed team type renders in a worker,
@@ -153,29 +152,31 @@ function wordmark(c, x, y, size, facing, color) {
 }
 
 function lidoSport(c) {
-  const { paint, box, clip, sides } = studio(c)
-  paint('M-657 -93L-320 -80L30 -160L249 -160L-173 45H-657Z', red)
-  paint('M-650 70H-153L236 -136L339 -121L-132 106H-650Z', black)
+  const { paint, line, clip, sides } = studio(c)
+  paint('M-674 -94L-309 -88L30 -159L232 -166L-173 -25H-671Z', red)
+  paint('M-650 37H-153L236 -136L339 -121L-132 100H-650Z', black)
+  line('M-655 14L-166 3L234 -157', 8, red)
+  line('M-655 103L-136 111L232 -91', 5, red)
   sides(s => {
     const sign = -s
-    paint('M-670 460L-184 420H134L432 256L658 260V518H-660Z', black)
-    const run = 'M-565 143L-240 172L228 240L579 164L313 397L-269 445L-496 302Z'
+    paint('M-670 440L-122 437H134L423 286L658 240V518H-660Z', black)
+    const run = 'M-564 156L-240 209L208 221L495 183L313 407L-180 444L-508 297Z'
     clip(run, () => {
-      box(-610, 120, 1290, 358, red)
-      for (let i = 0; i < 8; i++) {
-        c.save()
-        c.translate(-545 + i * 137, (i % 3) * 23)
-        paint('M0 0H39L-86 335L-91 219Z M-114 504L-11 283L-29 475Z M-8 496L111 214L45 498Z', graphite)
-        c.restore()
+      for (let i = 0; i < 24; i++) {
+        const y = 146 + ((i * 31) % 74),
+          len = 135 + ((83 * i) % 133),
+          w = 16 + ((43 * i) % 23)
+        const x = -504 + 45 * i
+        paint('M' + x + ' ' + y + 'h' + w + 'l-' + len * 0.48 + ' ' + len + 'h-' + w + 'Z', red)
       }
-      for (let j = 0; j < 10; j++)
-        for (let i = -5; i <= 5; i++)
-          wordmark(c, i * 104 + 19 * j - 90, 151 + j * 31, 0.236, sign, '#16171988')
+      paint('M-260 248L257 228L189 346H-270Z', red)
+      for (let j = 0; j < 8; j++)
+        for (let i = -6; i <= 6; i++) wordmark(c, i * 80 + 13 * j, 227 + j * 25, 0.171, sign, '#181719a0')
     })
-    wordmark(c, -16, 324, 0.98, sign, white)
-    paint('M-224 435L152 404L97 424L-241 451Z', red)
-    paint('M258 -3H662V165L537 193L332 112Z', graphite)
-    for (let i = 0; i < 3; i++) paint('M' + (356 + 48 * i) + ' -4h30l68 166l-35 -9Z', red)
+    wordmark(c, -15, 352, 0.87, sign, white)
+    paint('M-190 428L139 413L73 432L-203 443Z M338 -3H660V114L513 157L341 81Z', black)
+    for (let i = 0; i < 4; i++) paint('M' + (340 + 48 * i) + ' -3h30l82 172l-37 -8Z', red)
+    paint('M441 234L650 143V211L482 252L389 272Z', red)
   })
 }
 
@@ -197,7 +198,7 @@ function hypercar(c) {
   const { paint, line } = studio(c)
   paint('M-659 520V292L-375 300L-172 409L81 387L298 207L674 67V523Z', black)
   paint('M-650 264L-438 284L-212 376L-414 313L-654 301Z', red)
-  paint('M-650 474L71 416L347 211L672 110V164L357 250L114 441L-647 517Z', red)
+  paint('M-650 504L95 380L337 222L672 151V208L359 257L152 390L-647 517Z', red)
   line('M108 399L340 231L670 125', 5, white)
   paint('M392 -1H651V105L382 193L177 303Z', red)
   paint('M-654 120L-445 108L-244 146L-514 163L-658 151Z', black)
@@ -247,6 +248,7 @@ function pole24(c) {
   // Broadcast roof panel. The same race number is available for the door.
   c.translate(69, -3)
   c.rotate(-Math.PI / 2)
+  c.scale(-1, 1)
   c.transform(1, 0, -0.13, 1, 0, 0)
   paint('M-116 -98H108V94H-116Z', white, 6, black)
   box(-116, -98, 224, 28, red)
@@ -441,14 +443,18 @@ function clubSport(c) {
   line('M363 -5L461 154L669 128', 29, red)
 }
 
-// The same offset angle is repeated at the nose, sill and rear spoiler.
+// The primary cut starts behind the front tyre, its two narrow returns
+// spiral over the bonnet, leaving the entire rear shoulder in bare paint.
 function evo(c) {
-  const { paint, line } = studio(c)
-  paint('M-641 61H-223L-355 231H-651Z M-654 439H103L296 185H670V522H-648Z', '#112445')
-  paint('M-662 49H-229L-269 102H-665Z M-657 427H99L399 34H631L495 212H386L197 462H-658Z', red)
-  paint('M169 -5H653V46H269L56 281H-40Z', black)
-  line('M-668 482H225L385 269H682', 9, white)
-  for (let i = 0; i < 3; i++) paint('M' + (-660 + i * 83) + ' 226l77 -99h58l-76 99Z', white)
+  const { paint, line, box } = studio(c)
+  paint('M-655 -6H-66L-123 134L-32 260L122 446L-138 425L-343 251H-659Z', '#0a1c34')
+  paint('M-655 -5H-238L-274 102L-104 292L-13 413L-176 397L-319 246L-657 177Z', red)
+  paint('M-645 21H-453L-398 103L-324 154L-474 98L-647 97Z', black)
+  line('M-647 112L-401 160L-154 388L-39 394', 12, white)
+  paint('M-662 450L52 424L412 398L668 304V453L448 435L101 466H-662Z', '#0a1c34')
+  line('M-662 464L475 419L668 347', 10, red)
+  box(474, -4, 35, 239, red)
+  box(520, -4, 14, 239, '#0a1c34')
 }
 
 function velocity(c) {
@@ -506,12 +512,8 @@ function superStock(c) {
   box(403, -4, 6, 521, cream)
   box(526, -4, 6, 521, cream)
   box(510, -4, 5, 521, ink)
-  paint('M-654 300L270 283Q314 282 349 256L431 197V253L373 290Q352 304 279 305L-649 315Z', stripe)
-  line('M-641 320L291 310Q351 310 376 295L399 281', 4, cream)
-  for (let i = 0; i < 3; i++) {
-    const x = -277 + i * 19
-    paint('M' + x + ' 343l8 -1 -18 46h-8Z', cream, 3)
-  }
+  paint('M-654 282L113 272Q256 270 333 280Q199 293 109 294L-652 302Z', stripe)
+  line('M-641 309L167 300L234 294', 4, cream)
 }
 
 // Period touring-car blocking: a contrasting nose, slashes folded up
@@ -589,9 +591,9 @@ function speedway(c) {
       const z = 206 + i * 46
       paint('M' + z + ' 314l70 -106h32l-68 102Z', cream)
     }
-    c.translate(-63, 351)
+    c.translate(-62, 333)
     c.rotate(-0.107)
-    c.scale(1.16, 0.988)
+    c.scale(1.14, 0.878)
     eight()
     c.restore()
   }

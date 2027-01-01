@@ -5,9 +5,9 @@ const paint = (color, accent, rims) => ({ color, accent, rims })
 export const palettes = {
   stock: paint('#ff5a14', '#101620', '#e2bf80'),
   stripes: paint('#b3b8bc', '#ff2216', '#202429'),
-  wave: paint('#c8d9dd', '#e2ff05', '#b57c50'),
+  wave: paint('#a8c5d5', '#d5ff01', '#b57c50'),
   blossom: paint('#f1f3f5', '#f01f26', '#c6ccd1'),
-  tag: paint('#383b42', '#f52817', '#bac2cc'),
+  tag: paint('#292c33', '#f52817', '#bac2cc'),
   groupa: paint('#1a2542', '#eb2733', '#ffffff'),
   endurance: paint('#232a33', '#e0ff19', '#252933'),
   slalom: paint('#e7e8e9', '#0089ec', '#202328'),

@@ -90,7 +90,7 @@ export const raceBuilds = {
     rims: '#ceff27',
     livery: 'tag',
     accent: '#c3ff1b',
-    decal: 'seven'
+    decal: 'none'
   },
   wagon: {
     name: 'Super Touring',

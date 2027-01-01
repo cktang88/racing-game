@@ -1,3 +1,4 @@
+import { palettes } from '../client/livery-palettes.js'
 import { tandem } from '../client/car-chassis.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -318,8 +319,8 @@ test('wrapped opponents draw their shell once and preserve paint, accent, print 
       assert.ok(car.userData.polished.includes(m))
       assert.ok(m.map)
       assert.equal(m.polygonOffset, false)
-      assert.equal(m.vinylAxis.length() > 0, i % 2 === 1)
-      if (i % 2) assert.equal(m.vinylInk.getHex(), 0xff4212)
+      assert.ok(m.vinylAxis.length() > 0)
+      assert.equal(m.vinylInk.getHex(), i % 2 ? 0xff4212 : parseInt(palettes[livery].accent.slice(1), 16))
       assert.equal(base.map, null)
       car.userData.setColor('#0102fa')
       assert.equal(m.color.getHex(), base.color.getHex())

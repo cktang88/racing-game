@@ -1,12 +1,16 @@
 import { Color, Vector3 } from 'three'
+import { palettes } from './livery-palettes.js'
 import { patterns } from './car-patterns.js'
 
 // Every accent variation shares the unmodified RGBA map. There is no
 // palette cache indexed by hex string, and no CPU canvas read-back.
 export function recolour(material, livery, hex) {
-  if (hex === 'factory') return material
-  const m = material.clone()
-  m.vinylInk = new Color(hex)
+  // The bright red separation is only a mask. Even with Factory selected,
+  // use the ink in the catalogue photo (including the matching tyre arcs).
+  const factory = hex === 'factory'
+  if (factory && material.vinylInk) return material
+  const m = factory ? material : material.clone()
+  m.vinylInk = new Color(factory ? palettes[livery].accent : hex)
   m.vinylAxis = new Vector3(...patterns[livery].ink)
   m.vinylBias = 0
   m.customProgramCacheKey = () => 'selective-vinyl'

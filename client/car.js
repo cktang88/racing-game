@@ -5,6 +5,7 @@ import { aeroMount, fitTail, taper, tailX, tailY, tailZ } from './trike.js'
 import { emblem } from './car-badges.js'
 import { bodyId, coachwork, exhaustFor } from './coachwork.js'
 import { wheelOptions, LIVERY, DECAL } from '../shared/styles.js'
+import { palettes } from './livery-palettes.js'
 import { printLivery, recolour, mirroredPrint, printedPanel } from './car-vinyl.js'
 import { customiseRim } from './car-rims.js'
 import { circuitBody, circuitDrop, circuitKit } from './car-circuit.js'
@@ -1411,7 +1412,17 @@ function unwrap(g) {
     const x = pos.getX(i),
       y = pos.getY(i),
       z = pos.getZ(i)
-    const d = x + Math.sign(x) * Math.min(1, x * x * 1.3) * Math.max(0, 0.87 - y) * 1.29
+    // Keep roof and bonnet cuts straight. At the vertical flank, follow
+    // panel height rather than the extra width over a swollen wheel arch.
+    // The soft bend still assigns UV space above the nominal shoulder.
+    const a = Math.abs(x)
+    // Recessed sills tuck further in than the door handles. Continue
+    // unrolling there even if the intake turns sharply towards the axle.
+    const shoulder = THREE.MathUtils.smoothstep(y, 0.37, 0.78)
+    const side = THREE.MathUtils.smoothstep(a, 0.43 + 0.13 * shoulder, 0.69 + 0.326 * shoulder)
+    const h = 0.87 - y
+    const down = h >= 0 ? h : h / (1 - 12 * h)
+    const d = x + Math.sign(x) * side * (0.82 * (1 - a) + 1.23 * down)
     uv.push(0.5 + z / 5, 0.5 - d / 4)
   }
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
@@ -1530,7 +1541,7 @@ export function createCar(
       : recolour(wraps.acquire(livery), livery, accent)
   const finishes = new Map()
   const sidewall = detailed && !hover && livery === 'wave'
-  const wallInk = sidewall ? (accent === 'factory' ? '#e2ff05' : accent) : null
+  const wallInk = sidewall ? (accent === 'factory' ? palettes[livery].accent : accent) : null
   const rim = geometry => customiseRim(geometry, rimPaint, finishes, wallInk)
   const lamp = new THREE.MeshBasicMaterial({
     color: runningLight,
