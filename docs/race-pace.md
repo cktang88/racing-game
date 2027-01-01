@@ -1,6 +1,27 @@
 # Earning a lead
 
-## Cars without their powers
+## Eight-car field
+
+Two seeds, eight starting rotations, two input styles and six circuits give 192 races per run. Every model gets each grid slot with the same driver seed. The two tests below cover 384 races in the expanded field.
+
+| Power setting | Shortest mean finish | Longest mean finish | Spread |
+| --- | ---: | ---: | ---: |
+| None | 206.67 s | 207.61 s | 0.94 s |
+| Factory | 203.87 s | 204.76 s | 0.89 s |
+
+The means cover all six tracks. The Ruggito tied for the most factory wins on Spire Pass (13 of 32), Corsa took the most at Nami (13 of 32) and Aster led Via Imperia (8 of 32). That variation matters when choosing a car for a single race. These are scripted drivers, and human results can differ.
+
+Run the same field from the repository root.
+
+```sh
+node scripts/grid-check.mjs 2
+POWER=factory node scripts/grid-check.mjs 2
+node --test test/new-motors.test.js
+```
+
+The [focused driving tests](../test/new-motors.test.js) isolate launches, braking and speed through a sustained corner. The Ruggito wins a standing quarter mile. The Corsa stops shortest from 100 km/h. The Aster leaves the Via Imperia sweeper at 192.8 km/h against the Falco's 177.5 km/h. The [race builds](../client/race-builds.js) use the same eight models, with bodywork selected separately.
+
+## Earlier five-car balance
 
 Any car can take any power, so the cars have to be even without the stock ones. `node scripts/grid-check.mjs 5` races them with no power, `POWER=mix` gives all five the same power and changes it each race, and `POWER=factory` uses the stock powers. Tuning only against the stock powers had hidden a gap: with equal powers Vespro won 35% and Nivale 8%. Over 300 races each, every car now wins 15–24% with equal powers and 16–24% with stock powers. An even share is 20%. Nivale gained speed, Vespro lost a little, Pack Leader and Pursuit got stronger and Live Wire weaker.
 
@@ -14,7 +35,7 @@ Once Turbo speed became the ceiling for every car, Sirena and Brina each won onl
 
 ## All five cars in the same race
 
-Run `POWER=factory node scripts/grid-check.mjs 8` to race the five factory builds together for four laps, including pickups, collisions and normal player catch-up. Half the races use the same analog driver for every seat and half use the same keyboard driver. Within each block, five rotations give every model each grid slot and that slot's driver seed once. Both drivers hold boost and request drift often. Results measure these driving habits and include each model’s factory power.
+The earlier run of `POWER=factory node scripts/grid-check.mjs 8` raced the five factory builds together for four laps, including pickups, collisions and normal player catch-up. Half the races use the same analog driver for every seat and half use the same keyboard driver. Within each block, five rotations give every model each grid slot and that slot's driver seed once. Both drivers hold boost and request drift often. Results measure these driving habits and include each model’s factory power.
 
 After the 10% reduction in gas and boosted speed and the addition of [variable shoulders](shoulders.md), the original three circuits produced these results in 240 races. Nivale led the keyboard sample with 41 wins out of 120 and won 25 of 120 on analog. Sirena took only ten keyboard wins. The scripts measure two driving styles, so this leaves a potential balance difference for keyboard players.
 

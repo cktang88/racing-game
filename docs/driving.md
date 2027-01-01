@@ -53,7 +53,7 @@ Compare the four stages in [sunlight on Spire Pass](racing/feedback/spire.jpg) a
 
 Cruise is the car’s base speed. Gas adds 2.61 m/s, manual boost adds the model’s boost speed, and Turbo adds overdrive. On a clean straight the Vespro GT goes from 171 to 206 km/h under gas and from 236 to 251 km/h with gas and manual boost at full assistance.
 
-**Top speed.** Turbo speed is the most a car can do. Strips, ramps and catch-up get you there sooner but never past it. Only Pack Leader and Tempo add their extra speed on top. That is 251 km/h for the Vespro GT, 285 for the Falco S, 252 for the Sirena R, 242 for the Brina RS and 266 for the Nivale E. At the limit a strip still pays its free boost and reads **Top speed**. Free boost never banks more than four seconds. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
+**Top speed.** Turbo speed is the most a car can do. Strips, ramps and catch-up get you there sooner but never past it. Only Pack Leader and Tempo add their extra speed on top. That is 251 km/h for the Vespro GT, 285 for the Falco S, 252 for the Sirena R, 242 for the Brina RS, 266 for the Nivale E, 277 for the Ruggito 440, 241 for the Corsa T24 and 252 for the Aster LM. At the limit a strip still pays its free boost and reads **Top speed**. Free boost never banks more than four seconds. Releasing both controls still lets the car coast to a stop. Corners, hits and wall contact still cost speed. The leader gets no catch-up bonus. A stand-in taking over a car keeps the same catch-up allowance.
 
 **Steering with keys.** A quick tap makes a small correction, about a third less than it used to. Hold the key and the wheel reaches the same full lock within half a second. Analog sticks are unchanged.
 
@@ -138,6 +138,9 @@ Drag the timeline or use the buttons on touchscreens. On a controller, move focu
 | Sirena R | Flow | Earn extra charge and a longer burst on drift release. |
 | Brina RS | Tempo | Use the wagon's high grip for clean corners and a higher speed limit. |
 | Nivale E | Live Wire | Drive near a boosting rival to refill the electric fastback's large tank. |
+| Ruggito 440 | Skyhook | Use short bursts on the straights. Land straight to stretch the V8's small tank. |
+| Corsa T24 | Lodestone | Brake late into the pickup lane. Each pickup replenishes boost, even when you swap items. |
+| Aster LM | Sentinel | Carry speed through a long bend. Take the second pickup before a crowded exit to earn a shield. |
 
 **Garage → Model → Compare** puts two stock cars side by side. The left arrows select a reference. The right arrows change your car. Longer bars indicate more speed, boost time, grip, slide or charge. For acceleration, steering and braking they indicate a quicker response. Top speed assumes full throttle on level pavement. Boost time assumes 100% boost and no extra charge. Grip uses 100% as the neutral tyre multiplier. Vespro GT has 103% and Sirena R has 115%. Cyan highlights mark the best stock stats on the model screen. Steering measures time to reach 90% of requested input. Drift charge excludes passive recharge and driver powers.
 
@@ -154,4 +157,8 @@ A burst from a power adds its full time to any free boost already running, up to
 
 **Shiftgate** is available on any car. Follow the next rival up to 30 m ahead on the same road. A cyan target appears when both cars are clear. Press Q, controller Y or the power badge and track their line for 0.8 s. The defender can dodge, shield or jump. The swap keeps both drivers' speed and inventory. The attacker gets 20 boost and a short exit burst. After 0.2 s of tracking you can recover up to 15 boost if the road gets blocked, another car cuts in or your target dodges clear of your starting lane or jumps. Breaking your own lock or hitting a shield pays nothing. The final 60 m are protected. Successful swaps recharge in 12 s.
 
-In **Garage**, select a part along the bottom to frame it, or drag the car to inspect it. Select **Tail** to see your driver name on the plate. Change your name with the pencil at the top of the screen. Mix a street, trike, six-wheel, raised or hover chassis with fins, a high wing, sport aero or clean bodywork. Pick a paint colour, a gloss, chrome, matte or pearl finish, a wrap and a separate door sticker. Model and power affect the drive. Cosmetic choices keep identical collision widths and grip.
+**Garage → Model → Race builds** fits a complete car in one tap. **Pro Street** gives you the blower and staggered wheels on the Ruggito. Try **Group A** for a box-flared Corsa, **Le Mans** for the Aster, or **Open wheel** for a single-seater. **Undo** reverses the whole change. Your selected power stays in place. If you selected **Factory**, the new model supplies its own power.
+
+Use **Chassis → Formula** with any model to change the body while keeping its performance. **Circuit** adds a splitter and diffuser and lowers the roofs on Brina and Nivale. **Hover** has four horizontal fans. Selecting **Wheels** changes to **Fans** and the same paint controls apply. Street, trike, six-wheel and raised chassis remain available. The model and power determine how the car drives. All chassis have the same collision width.
+
+Select a part along the bottom to frame it, or drag the car to inspect it. **Tail** shows your name on cars with a plate. Change your name with the pencil at the top. Under **Livery**, use **Match** to fit the suggested body, wheel and vinyl colours. Change any colour, finish, sticker or part separately. Store up to four personal builds under **Saved**. [See the garage and reference photos](garage-studies.md).
