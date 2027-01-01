@@ -56,7 +56,7 @@ import { surfaceNodes } from './surface-nodes.js'
 import { bayNodes } from './nami-horizon-nodes.js'
 import { oceanNodes } from './ocean-nodes.js'
 import { finishReflection } from './coat.js'
-import { revealShaders } from './warm-grid.js'
+import { warmTiers } from './warm-webgpu.js'
 import { sceneScale } from './frame-budget.js'
 import { develop, exposure } from './film-nodes.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
@@ -246,7 +246,7 @@ function forward(renderer, scene, camera, optical) {
   const image = develop(exposure(color, depth, optical, true), color, optical)
   pipeline.outputColorTransform = false
   pipeline.outputNode = fxaa(renderOutput(vec4(image, 1)))
-  return { render: () => pipeline.render(), compile: () => world.compileAsync(renderer) }
+  return { world, render: () => pipeline.render() }
 }
 
 // Draw either tier into a smaller display-encoded picture, then rebuild its
@@ -264,13 +264,14 @@ function enlarger(renderer) {
     const width = Math.round(full.x * fraction),
       height = Math.round(full.y * fraction)
     small.setSize(width, height)
+    const output = renderer.getRenderTarget()
     renderer.getDrawingBufferSize = target => target.set(width, height)
-    renderer.setRenderTarget(small)
     try {
+      renderer.setRenderTarget(small)
       draw()
     } finally {
       renderer.getDrawingBufferSize = canvasSize
-      renderer.setRenderTarget(null)
+      renderer.setRenderTarget(output)
     }
     pipeline.render()
   }
@@ -351,7 +352,7 @@ function lighting(renderer, scene, camera, sun, optical) {
   pipeline.outputNode = fxaa(renderOutput(vec4(develop(reflected.add(sunlight), color, optical), 1)))
 
   return {
-    compile: () => world.compileAsync(renderer),
+    world,
     render(ultra) {
       const { width, height } = renderer.domElement
       world.setResolutionScale(
@@ -381,8 +382,27 @@ export function requestDevice(adapter) {
   return adapter.requestDevice({ requiredFeatures })
 }
 
+// Three's PassNode selects the render target and MRT, but doesn't forward
+// the renderer's progress callback. Capture it only for the synchronous
+// handoff. The renderer keeps its own callback as compilation yields.
+export class GridRenderer extends WebGPURenderer {
+  compileGrid(world, onProgress) {
+    const previous = this.gridProgress
+    this.gridProgress = onProgress
+    try {
+      return world.compileAsync(this)
+    } finally {
+      this.gridProgress = previous
+    }
+  }
+
+  compileAsync(scene, camera, target, onProgress = this.gridProgress) {
+    return super.compileAsync(scene, camera, target, onProgress)
+  }
+}
+
 export async function createGPU(canvas, device) {
-  const renderer = new WebGPURenderer({ canvas, alpha: false, device })
+  const renderer = new GridRenderer({ canvas, alpha: false, device })
   await renderer.init()
   if (!renderer.backend.isWebGPUBackend) {
     renderer.dispose()
@@ -553,55 +573,19 @@ export async function createGPU(canvas, device) {
   }
   // Prepare the grid's shaders before GO, then the cheaper tier and the
   // upscaler that Adaptive can switch to in the middle of a bend.
-  async function compile(scene, camera, optical, lower, wanted) {
+  async function compile(scene, camera, optical, lower, wanted, report) {
     scene.traverse(prepare)
-    const shadows = renderer.shadowMap.enabled
-    const rich = shadows && quality > 0.7
-    if (!rich) fast ??= forward(renderer, scene, camera, optical)
-    else if (!effects && sun?.shadow.map) {
+    const rich = renderer.shadowMap.enabled && quality > 0.7
+    if (!rich || lower) fast ??= forward(renderer, scene, camera, optical)
+    if (rich && !effects && sun?.shadow.map) {
       effects = lighting(renderer, scene, camera, sun, optical)
       effects.adapt(quality)
     }
-    const tier = rich ? effects : fast
-    if (tier) {
-      // Three collects its work before the first wait.
-      const undo = revealShaders(scene)
-      let ready
-      try {
-        scene.traverse(prepare)
-        ready = tier.compile()
-      } finally {
-        undo()
-      }
-      await ready
-    }
-    if (rich && effects && wanted()) {
-      // Only a real draw builds the shadow pass, and it sends the geometry
-      // too. A plain second draw replaces the effects on the canvas.
-      const undo = revealShaders(scene)
-      try {
-        // Adaptive shrinks the picture before it gives up these effects.
-        paint(0.9375, () => effects.render(false))
-      } finally {
-        undo()
-        effects.render(false)
-      }
-    }
-    if (rich && lower && wanted()) {
-      // Shadows are part of every lit shader, so switch them for the whole
-      // draw. The second draw replaces the revealed effects on the canvas.
-      fast ??= forward(renderer, scene, camera, optical)
-      renderer.shadowMap.enabled = false
-      const undo = revealShaders(scene)
-      try {
-        paint(2 / 3, () => fast.render())
-      } finally {
-        undo()
-        paint(2 / 3, () => fast.render())
-        renderer.shadowMap.enabled = shadows
-      }
-    }
-    await renderer.backend.device.queue.onSubmittedWorkDone()
+    await warmTiers({
+      renderer, scene, prepare, paint, wanted, report,
+      effects: rich && effects,
+      fast: (!rich || lower) && fast
+    })
   }
   return { renderer, render, adapt, prepare, compile }
 }
