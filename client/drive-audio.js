@@ -94,6 +94,42 @@ export const specs = {
     bass: 2.27,
     bite: 1.39
   },
+  // Cross-plane V8 with a low idle, unequal bank pulses, four long
+  // ratios and a belt-driven blower that tracks engine speed.
+  drag: {
+    pulses: [1, 0.19, 0.34, 0.92, 0.16, 0.86, 0.73, 0.26],
+    shift: [24, 41, 61, 84],
+    idle: 13,
+    red: 105,
+    pipe: 0.71,
+    trim: 1.04,
+    bass: 2.78,
+    bite: 1.85
+  },
+  // Turbocharged straight six with a close-ratio racing gearbox.
+  touring: {
+    pulses: [1, 0.67, 0.82, 0.53, 0.89, 0.63],
+    shift: [17, 27, 36, 45, 55, 65, 79],
+    idle: 19,
+    red: 137,
+    spool: 1.18,
+    pipe: 1.07,
+    trim: 1.1,
+    bass: 1.78,
+    bite: 1.38
+  },
+  // Hybrid endurance V6. Short lower gears and longer top ratios.
+  prototype: {
+    pulses: [1, 0.85, 0.93, 0.67, 0.87, 0.71],
+    shift: [19, 29, 38, 47, 57, 69, 84],
+    idle: 22,
+    red: 148,
+    spool: 1.13,
+    pipe: 1.13,
+    trim: 1.03,
+    bass: 1.91,
+    bite: 1.25
+  },
   // Direct drive. A weak second group of harmonics helps distinguish
   // the motor from an impeller, even under wind and tyre noise.
   volt: {
@@ -265,10 +301,17 @@ export function engineVoice(ctx, mix, layers, bank) {
       exhaust.gain.setTargetAtTime(0, time, 0.03)
       return
     }
-    // Opposed impellers on a hover chassis replace the gear changes.
-    const gearHz = hover ? rps * 2.97 : 295 + car.v * (type === 'pursuit' ? 17 : 13)
-    const whine = hover ? 0.043 + 0.036 * load : 0.002 + 0.018 * moving * load
-    drive.set(gearHz, whine, time, tau, fresh)
+    // The blower follows crank speed through the shift. Other gear
+    // whine tracks road speed. Reuse the drivetrain voice for both.
+    const blower = type === 'drag'
+    const hybrid = type === 'prototype'
+    const gearHz = hover
+      ? rps * 2.97
+      : blower
+        ? rps * 8.4
+        : 295 + car.v * (hybrid ? 20 : type === 'pursuit' ? 17 : 13)
+    const whine = hover ? 0.043 + 0.036 * load : blower ? 0.006 + 0.03 * load : 0.002 + 0.018 * moving * load
+    drive.set(gearHz, whine + (hybrid && car.braking ? moving * 0.035 : 0), time, tau, fresh)
     const breath = hover ? 0.145 + 0.019 * Math.sin(41 * time) : 0.082 + 0.012 * flex * ripple
     pressure.set(
       (hover ? 440 : 380 + 790 * load) + rev * (hover ? 1720 : 2180),
