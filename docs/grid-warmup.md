@@ -20,7 +20,7 @@ The first view of a circuit can look finished while the graphics driver is still
 
 The [garage probe](../scripts/garage-start.mjs) opens a stock Vespro as soon as the first menu accepts a click. It records the appearance of the controls separately from the completed 3D car. These are medians of four fresh pages per build in Chromium 156 with SwiftShader, 1,240 × 740. There were two pages per browser launch, in old, new, new, old order.
 
-| From click | Earlier build `792f8b4` | Current build `8948190` |
+| From click | Earlier build `792f8b4` | Build `8948190` |
 | --- | ---: | ---: |
 | Model controls in the document | 40.5 ms | 51.5 ms |
 | Two animation callbacks later | 125.5 ms | 114 ms |
@@ -38,9 +38,9 @@ These few samples do not establish a reliable difference in UI latency. The repe
 
 ## WebGL lap checks
 
-The [production worker probe](../scripts/lap.mjs) drove one complete lap per circuit at `df9b52d` with the eight-car field and the default chase camera. It sampled every 24 simulation ticks with Adaptive graphics on Chromium 156 and SwiftShader. The tiny viewport and accelerated drive are for finding first use. They do not measure live frame rate.
+The [production worker probe](../scripts/lap.mjs) drove one complete lap per circuit at `df9b52d` with the eight-car field and the default chase camera. It sampled every 24 simulation ticks with Adaptive graphics on Chromium 156 and SwiftShader. The probe records the first call to `useProgram` for each WebGL program. The tiny viewport and accelerated drive are for finding first use. They do not measure live frame rate.
 
-| Circuit | Distance sampled | Frames | Programs linked on grid | Programs drawn on grid | New links after GO | First draws after GO |
+| Circuit | Distance sampled | Frames | Programs linked on grid | Programs bound on grid | New links after GO | First binds after GO |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Lido | 2,805 m | 123 | 79 | 79 | 0 | 0 |
 | Caldera | 2,934 m | 127 | 78 | 78 | 0 | 0 |
@@ -50,6 +50,8 @@ The [production worker probe](../scripts/lap.mjs) drove one complete lap per cir
 | Bellfort | 4,077 m | 170 | 83 | 83 | 0 | 0 |
 
 Earlier WebGL runs showed zero new links but still used two programs for the first time in Via Imperia and one in Bellfort. Exercising the [animated meshes](https://github.com/cktang88/racing-game/commit/157830a) closed that gap. The probe samples discrete frames, so a short effect between samples can still be missed.
+
+**Switching the upscaler.** At `fab75f1` the [Performance path](../client/film.js) prepares both its direct canvas output and its output for the upscaler. A WebGL2 test used one mesh with a 1,920 × 1,080 sizing input and a 256 × 144 test surface. Feeding the [frame budget](../client/frame-budget.js) 16 slow frames at 50 ms disabled upscaling. Then 3,000 frames at 60 Hz brought it back. Previously the program count rose from three to four at the first switch. With the fix, all four linked before the grid and the count stayed at four. This checks the hardware code path in SwiftShader. It does not time a physical GPU.
 
 ## WebGPU first use
 
@@ -66,6 +68,8 @@ The [WebGPU probe](../scripts/first-use.mjs) requests the laptop graphics path o
 | **Total** | **487** | **74,451,916** | **6** | **0** | **0** |
 
 The eight-model retest at `792f8b4` also recorded zero new large buffers and pipelines on all six circuits. The cost shifted to the grid. In the matched comparison the longest shader preparation rose from 16.3 to 25.1 seconds on this software adapter. Texture creation and small writes continue in motion. This result cannot rule out a pause from texture uploads, scene work, scheduling or a driver stall.
+
+Repeating the tier test with the new racing liveries across six circuits gave the same zero counts. Shader preparation took 10.2–12.9 seconds and finished before GO on all six. The probe still saw 491 texture creations during 720 simulated seconds across the circuits, including render target changes. The largest measured gap including the GPU queue was 773 ms on Via Imperia.
 
 ## Reproduce
 
