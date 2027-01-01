@@ -89,11 +89,12 @@ The four starting points were front, rear-quarter and side views of contemporary
 - **Tint.** Each design uses a [shared sheet](../client/livery-trim.js). Changing the paint changes the shader inputs. A separate version of the sheet is needed only when a printed number or lettering would conflict with a sticker or roof opening.
 - **Existing builds.** Saved slots and online rooms keep their catalogue keys. Older wraps pick up the new art. For example, the old `blossom` key selects Sprint. Old thumbnail versions are discarded independently of saved parts.
 
-The [album script](../scripts/garage-album.mjs) uses Chromium and a production build. It checks the selected parts, positions each camera and saves the game's exports to `artifacts/garage-album/`. Leave off the photo names for the complete set. The individual photos are WebP copies at the exported resolution. The comparison sheet above labels nineteen of those photos with their in-game names. For neutral lighting, use the [diagnostic renderer](../scripts/inspect-cars.mjs).
+The [album script](../scripts/garage-album.mjs) uses Chromium and a production build. It checks the selected parts, positions each camera and saves the game's exports to `artifacts/garage-album/`. Leave off the photo names for the complete set. The individual photos are WebP copies at the exported resolution. The comparison sheet above labels nineteen of those photos with their in-game names. For neutral lighting, use the [diagnostic renderer](../scripts/inspect-cars.mjs). The [WebGPU check](../scripts/webgpu.mjs) also saves race views to `artifacts/gpu/`. Set `BUILDS=all` to see every preset in chase view.
 
 ```sh
 npm run build
 node scripts/garage-album.mjs offset track sprint sport wagon
+BUILDS=all npm run test:webgpu
 VIEWS=front,hood,roof,flank,reverse,rear,chase node scripts/inspect-cars.mjs offset track sprint sport
 PAINTS=pack VIEWS=front,flank,chase SHOTS=artifacts/wraps node scripts/inspect-cars.mjs
 node --test test/car-designs.test.js test/car-sunstrip.test.js test/door-stickers.test.js test/studio-wheels.test.js test/studio-wings.test.js

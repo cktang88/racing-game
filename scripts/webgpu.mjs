@@ -111,7 +111,12 @@ try {
   await page.evaluate(() => window.renderSample(1, 1, 'restart'))
   assert.deepEqual(errors, [])
   await page.setViewportSize({ width: 1280, height: 720 })
-  for (const id of ['strip', 'groupa', 'stint', 'concept', 'formula']) {
+  // Include the updated closed-body graphics as well as the open cockpits.
+  // Run BUILDS=all npm run test:webgpu for a chase photo of every preset.
+  const kits = process.env.BUILDS === 'all'
+    ? Object.keys(raceBuilds)
+    : ['strip', 'groupa', 'stint', 'concept', 'formula', 'track', 'sport', 'wagon']
+  for (const id of kits) {
     const sample = await page.evaluate(id => window.raceBuildSample(id), id)
     assert.equal(sample.model, raceBuilds[id].model)
     assert.equal(sample.chassis, raceBuilds[id].chassis)
