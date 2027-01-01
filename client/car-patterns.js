@@ -89,13 +89,13 @@ function studio(c) {
 function gtOffset(c) {
   const { paint, box, clip, sides } = studio(c)
   const lane =
-    'M-662 -187Q-464 -248 -300 -212L-70 -149H218L652 -196V-89L224 -80H-74L-303 -126Q-482 -151 -662 -98Z'
+    'M-662 -175Q-470 -229 -300 -218L-70 -149H218L652 -196V-89L224 -80H-74L-303 -146Q-477 -137 -662 -82Z'
   clip(lane, () => {
     box(-661, -251, 1322, 191, black)
-    paint('M-300 -250L-391 -57H444L502 -250Z', red)
+    paint('M-271 -250L-346 -57H444L502 -250Z', red)
     for (let i = 0; i < 5; i++) {
-      const w = 4 + i * 4
-      paint('M' + (-437 + i * 30) + ' -247h' + w + 'l-75 182h-' + w + 'Z', red)
+      const w = 5 + i * 5
+      paint('M' + (-434 + i * 33) + ' -247h' + w + 'l-75 182h-' + w + 'Z', red)
       paint('M' + (489 + i * 25) + ' -216h' + (23 - i * 4) + 'l-55 146h-' + (23 - i * 4) + 'Z', red)
     }
   })
@@ -177,6 +177,8 @@ function lidoSport(c) {
     paint('M-190 428L139 413L73 432L-203 443Z M338 -3H660V114L513 157L341 81Z', black)
     for (let i = 0; i < 4; i++) paint('M' + (340 + 48 * i) + ' -3h30l82 172l-37 -8Z', red)
     paint('M441 234L650 143V211L482 252L389 272Z', red)
+    // Return to carbon at the trailing edge of the deck and upper foil.
+    paint('M512 -4H658V251L567 236Z', black)
   })
 }
 
