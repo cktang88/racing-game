@@ -1,4 +1,5 @@
 import { Color } from 'three'
+import { castings, castWheel, castRotor } from './car-castings.js'
 import { black, deep, steel, silver, range, tau, mix, radius } from './car-curves.js'
 
 // The shape cache is finite. A custom colour gets one short-lived copy per
@@ -91,7 +92,7 @@ function spokes(style, build) {
 export function forge(m, polar, style, turned) {
   // A rolled lip, a machined edge and a small radius from the barrel to
   // the spoke heel. Preserve the inboard clearance of the existing tyre.
-  const tint = style === 'mono' ? bronze : style === 'lace' ? gold : steel
+  const tint = castings[style]?.tint ?? (style === 'mono' ? bronze : style === 'lace' ? gold : steel)
   turned(
     [
       [-0.021, 0.269],
@@ -128,6 +129,7 @@ export function forge(m, polar, style, turned) {
       0.76
     )
   }
+  if (castings[style]) return castWheel(m, (r, a, x) => polar(x, r, a), style, 'full')
   if (style === 'lace') {
     turned(
       [
@@ -289,7 +291,9 @@ export function forge(m, polar, style, turned) {
 
 // The distant cars keep the same spoke count, centre disc and silhouette
 // within a single chassis draw. A small depth step clears the baked rotor.
-export function projectRim(m, at, style, near = false) {
+export function projectRim(m, at, style, level = 'far') {
+  const near = level === 'near'
+  const tiny = level === 'small'
   // Join the reduced spoke ends to the central cap and the barrel. At
   // overtaking distance a disconnected endpoint reads as a broken spoke.
   const ring = (n, inner, outer, tint, tone = 0, depth = 0.009) =>
@@ -298,18 +302,21 @@ export function projectRim(m, at, style, near = false) {
       tint,
       tone
     )
-  ring(12, 0.069, 0.22, steel)
-  if (style === 'lace') ring(22, 0.677, 0.774, steel, 0.67)
-  if (style === 'aero') {
+  if (!tiny) ring(12, 0.069, 0.22, steel)
+  if (castings[style]) return castWheel(m, (r, a, x) => at(r / radius, a, x), style, level)
+  if (!tiny && style === 'lace') ring(22, 0.677, 0.774, steel, 0.67)
+  if (!tiny && style === 'aero') {
     ring(21, 0.19, 0.53, silver, 0.95)
     ring(14, 0.406, 0.435, deep, 0, 0.012)
   }
   spokes(style, (a, stations) => {
-    const reduced = near
-      ? stations
-      : style === 'lace'
-        ? [stations[0], stations[2], stations[4], stations.at(-1)]
-        : [stations[0], stations[Math.floor(stations.length / 2)], stations.at(-1)]
+    const reduced = tiny
+      ? [stations[0], stations.at(-1)]
+      : near
+        ? stations
+        : style === 'lace'
+          ? [stations[0], stations[2], stations[4], stations.at(-1)]
+          : [stations[0], stations[Math.floor(stations.length / 2)], stations.at(-1)]
     const rows = reduced.map(([r, , d, w], i) => {
       const q = i === reduced.length - 1 && style !== 'lace' ? 0.777 : r / radius
       const x = near ? stations[i][1] : 0.005
@@ -325,7 +332,8 @@ export function projectRim(m, at, style, near = false) {
 // titanium ring of the nacelle, with a different stagger for each rotor.
 export function rotor(m, at, style, detailed) {
   const fan = style === 'aero'
-  const hub = fan ? 0.158 : 0.088
+  const design = castings[style]
+  const hub = design?.hub ?? (fan ? 0.158 : 0.088)
   const n = repeats[style]
   const turned = (rows, tint, tone = 0, finish = 'trim') => {
     const path = range(detailed ? 32 : 16, 0, tau).map(q => rows.map(([r, x]) => at(r, q, x)))
@@ -338,7 +346,7 @@ export function rotor(m, at, style, detailed) {
       [0.335, 1.187],
       [0.321, 1.19]
     ],
-    silver,
+    design?.tint ?? silver,
     0.92
   )
   turned(
@@ -355,7 +363,7 @@ export function rotor(m, at, style, detailed) {
       [hub, 1.183],
       [0.062, 1.203]
     ],
-    silver,
+    design?.tint ?? silver,
     0.92
   )
   turned(
@@ -374,6 +382,7 @@ export function rotor(m, at, style, detailed) {
     ],
     deep
   )
+  if (design) return castRotor(m, at, style, detailed, turned)
   if (fan)
     turned(
       [

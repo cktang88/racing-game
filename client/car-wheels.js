@@ -29,7 +29,9 @@ export const wheelFinishes = new Map([
   [0xc1a273, 4],
   [0xe2ad4d, 5],
   [0x34373c, 4],
-  [0x35373d, 4]
+  [0x35373d, 4],
+  [0x2499cf, 4],
+  [0x8756d0, 4]
 ])
 
 function wheelAtlas(ctx) {
@@ -206,7 +208,7 @@ function smallSpokes(m, polar, style) {
   // Compress spoke depth so even the most deeply dished blades clear the rotor.
   const point = (x, r, a) => polar(0.004 + 0.18 * x, r, a)
   if (style === 'factory') m.spokes(face, point, 'far')
-  else projectRim(face, (q, a, d) => point(d, radius * q, a), style)
+  else projectRim(m, (q, a, d) => point(d, radius * q, a), style, 'small')
 }
 
 // One rotating assembly per wheel. Profile rings are densest at the shoulder
@@ -319,7 +321,7 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '') {
       near ? 12 : 7
     )
     if (style === 'factory') m.spokes(m, polar, traffic)
-    else projectRim(m, (q, a, d) => polar(d, radius * q, a), style, near)
+    else projectRim(m, (q, a, d) => polar(d, radius * q, a), style, traffic)
     return finishWheel(m, rings)
   }
   if (!single)

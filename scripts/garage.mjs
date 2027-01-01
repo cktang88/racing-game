@@ -1,5 +1,6 @@
 // Production inspection flow on a small touchscreen and a desktop. Run
 // against npm start, or set RACE_URL for a separate release candidate.
+import { WHEELS } from '../shared/styles.js'
 import { inspectPhoto } from './car-photo.js'
 import { chromium } from 'playwright-core'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -202,7 +203,7 @@ try {
   assert.match(await p.locator('[data-bay="tool-wheelStyle"]').textContent(), /Fans/)
   await act(p, 'tool-wheelStyle')
   await act(p, 'pick-wheelStyle-sabre')
-  assert.equal(await p.locator('.grid-wheelStyle img[src*="turbine-"]').count(), 5)
+  assert.equal(await p.locator('.grid-wheelStyle img[src*="turbine-"]').count(), Object.keys(WHEELS).length)
   await act(p, 'tool-color')
   await act(p, 'tool-rims')
   await act(p, 'dye-#ff5108')

@@ -54,7 +54,18 @@ export const WHEELS = {
   mono: 'Monoblock',
   sabre: 'Sabre',
   lace: 'Cross lace',
-  aero: 'Turbofan'
+  aero: 'Turbofan',
+  delta: 'Triad',
+  rally: 'Snow stage',
+  star: 'Gold star',
+  moon: 'Moon disc',
+  cross: 'Crosscut',
+  scythe: 'Scythe',
+  baja: 'Bead lock',
+  twin: 'Twinjet',
+  wire: 'Wire',
+  clover: 'Clover',
+  prism: 'Prism'
 }
 
 // Both optional colours can return to the authored palette. Keep names,
