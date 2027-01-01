@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { packTraffic } from '../scripts/traffic-pack.mjs'
-import { readTraffic, run } from '../client/traffic-data.js'
+import { copy, minCopy, readTraffic, run } from '../client/traffic-data.js'
 
 test('strip runs span multiple tokens without reordering triangles or losing the next literal', () => {
   for (const step of [1, 2]) {
@@ -24,4 +24,22 @@ test('a run cannot cross the declared end of a surface', () => {
   assert.equal(packed.at(-2), run)
   packed[packed.length - 1] = 255
   assert.throws(() => readTraffic(packed), /Invalid traffic run/)
+})
+
+test('translated runs keep both signs and cannot read before the row', () => {
+  for (const step of [7, -7]) {
+    const raw = []
+    for (let i = 0; i < minCopy + 8; i++) {
+      const base = 8000 + i * step
+      raw.push(base, base + 4, base + step)
+    }
+    const indices = Uint16Array.from(raw)
+    const packed = packTraffic({ row: { indices, stamp: 7 } })
+    assert.equal(packed.at(-3), copy)
+    assert.deepEqual(readTraffic(packed).row.indices, indices)
+    for (const distance of [0, 255]) {
+      packed[packed.length - 1] = distance
+      assert.throws(() => readTraffic(packed), /Invalid traffic run/)
+    }
+  }
 })

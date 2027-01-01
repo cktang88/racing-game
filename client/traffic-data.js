@@ -1,12 +1,15 @@
 // One-byte tags cover the most frequent triples and shared edges. A
 // two-byte form covers the first triangle of a regular patch with an
 // arbitrary starting index. A second two-byte form repeats a moving
-// pair of triangles. All other triangles use three literals.
-export const signature = 0x34494c54 // TLI4, little endian
+// pair of triangles. Three bytes can repeat any recent batch of
+// translated triangles. All other triangles use three literals.
+export const signature = 0x35494c54 // TLI5, little endian
 export const strip = 68
 export const patterns = 84
 export const sharedEdge = 230
 export const run = 255
+export const copy = 254
+export const minCopy = 16
 
 export function checksum(indices, seed = indices.length) {
   let hash = seed
@@ -48,16 +51,24 @@ export function readTraffic(data) {
     for (let j = 0; j < size; ) {
       const code = view.getUint8(at++)
       let a, b, c
-      if (code === run) {
-        // Adjacent triangles often repeat the previous cell with each
-        // index one or two vertices further along the same row.
+      if (code >= copy) {
         const token = view.getUint8(at++)
-        const step = 1 + (token & 1)
-        const end = j + 3 * (3 + (token >>> 1))
-        if (j < 6 || end > size) throw Error('Invalid traffic run')
+        let from, end, delta
+        if (code === run) {
+          // Advance the previous two triangles by one or two vertices.
+          from = j - 6
+          end = j + 3 * (3 + (token >>> 1))
+          delta = 1 + (token & 1)
+        } else {
+          // Reuse an earlier triangle sequence relative to its previous index.
+          from = j - 3 * view.getUint8(at++)
+          end = j + 3 * (minCopy + token)
+          delta = last - (indices[from - 1] ?? 0)
+        }
+        if (from < 0 || from >= j || end > size) throw Error('Invalid traffic run')
         for (; j < end; j++) {
-          const v = indices[j - 6] + step
-          if (v > 65535) throw Error('Traffic index out of range')
+          const v = indices[from++] + delta
+          if (v >>> 16) throw Error('Traffic index out of range')
           indices[j] = v
         }
         last = indices[j - 1]

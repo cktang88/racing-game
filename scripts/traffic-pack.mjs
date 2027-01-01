@@ -1,10 +1,11 @@
-import { signature, checksum, strip, patterns, sharedEdge, run } from '../client/traffic-data.js'
+import { signature, checksum, strip, patterns, sharedEdge, run, copy, minCopy } from '../client/traffic-data.js'
 
 const signed = d => (d << 1) ^ (d >> 31)
 // Most cells are two triangles [a,b,c] [a,c,d]. The second triangle
 // needs only the last step. Use the remaining short codes for common
 // triples of differences, learned per file rather than per model.
 function triangles(indices, emit) {
+  const seen = new Map()
   let last = 0
   for (let i = 0; i < indices.length; i += 3) {
     // Emit a two-byte run only when it replaces at least three tags.
@@ -26,8 +27,27 @@ function triangles(indices, emit) {
     const a = indices[i],
       b = indices[i + 1],
       c = indices[i + 2]
+    // Repeated panels often build the same sequence one spoke or
+    // socket further around. The key is only a hint: check each index
+    // before writing a three-byte back-reference, even on collisions.
+    const row = ((a - last) << 18) ^ ((b - a) << 9) ^ (c - b)
+    const prev = seen.get(row)
+    seen.set(row, i)
+    if (prev !== undefined && i - prev <= 3 * 255) {
+      const delta = last - (indices[prev - 1] ?? 0)
+      let end = i
+      const limit = Math.min(i + 3 * (minCopy + 255), indices.length)
+      while (end < limit && indices[end] === indices[prev + end - i] + delta) end++
+      const count = Math.floor((end - i) / 3)
+      if (count >= minCopy) {
+        emit(copy, null, i, count - minCopy, (i - prev) / 3)
+        i += 3 * (count - 1)
+        last = indices[i + 2]
+        continue
+      }
+    }
     const edge = signed(c - b)
-    if (i && a === indices[i - 3] && b === last && edge < run - sharedEdge) {
+    if (i && a === indices[i - 3] && b === last && edge < copy - sharedEdge) {
       emit(sharedEdge + edge, null, i)
     } else {
       const offsets = [a - last, b - a, c - b]
@@ -67,11 +87,12 @@ export function packTraffic(surfaces) {
     at = row.writeUInt32LE(stamp, at)
     at = row.writeUInt32LE(checksum(indices), at)
     at = row.writeUInt16LE(indices.length, at)
-    triangles(indices, (code, sequence, i, token) => {
+    triangles(indices, (code, sequence, i, token, distance) => {
       const tag = code ?? lookup.get(sequence)
       if (tag != null) {
         row[at++] = tag
-        if (tag === run) row[at++] = token
+        if (tag >= copy) row[at++] = token
+        if (tag === copy) row[at++] = distance
         return
       }
       // A quad strip frequently advances one index then jumps to
