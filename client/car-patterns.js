@@ -22,7 +22,7 @@ export const patterns = {
   tag: team(lidoSport, true),
   groupa: team(groupA),
   endurance: team(nightStint, true, [-1.12, 1.12, 0]),
-  slalom: team(touringCup),
+  slalom: team(touringCup, true, [-1.12, 1.12, 0]),
   tide: team(hypercar),
   shark: team(poleLap, true),
   apex: team(pole24, true),
@@ -153,7 +153,7 @@ function wordmark(c, x, y, size, facing, color) {
   c.restore()
 }
 
-// One 8:1 transfer for both race teams. Keep the type away from the
+// One 8:1 transfer shared by the race teams. Keep the type away from the
 // pillars and the resting wiper on the right side of the LM windscreen.
 export function printSunstrip(c) {
   const { paint, box } = studio(c)
@@ -198,16 +198,32 @@ function lidoSport(c, reserved) {
   })
 }
 
-// Two principal colours bleed from the back of the roof over the rear
-// arch. The widening third band picks out the rocker on the touring wagon.
+// A squared touring-car shoulder. The two sides of the nose are different
+// colours. The blocks get longer as they come off the flag over each arch.
+// Green is the dye separation here so the small signal-red panels stay red.
 function touringCup(c) {
-  const { paint, line } = studio(c)
-  paint('M-652 458L128 410L353 144L284 -5H646V523H-643Z', '#15274b')
-  paint('M-659 420L56 390L257 155L162 -4H243L321 156L113 403L-667 446Z', red)
-  paint('M16 496L145 431L348 164L391 186L203 459L154 500Z', '#00a5ea')
-  paint('M-653 247L-510 218L-352 156L-248 195L-375 229L-530 320L-661 348Z', '#15274b')
-  paint('M-655 192L-362 122L-250 173L-399 146L-668 231Z', red)
-  line('M-651 356L-500 318L-379 242L-299 222', 13, '#0097dd')
+  const { paint, sides, box } = studio(c)
+  const dye = '#1cff28',
+    navy = '#121740',
+    scarlet = '#f51732'
+  sides(side => {
+    const lead = side < 0 ? dye : scarlet
+    // Carry the inlet colours over the shoulder and leave the bonnet clear.
+    paint('M-656 34H-563L-365 102L-293 171L-593 140L-656 155Z', navy)
+    paint('M-656 113L-360 153L-272 209L-502 213L-628 300H-656Z', lead)
+    paint('M-655 319L-571 275L-470 257L-542 379H-656Z', navy)
+    paint('M-660 397H-224L-142 434H140L287 347L670 389V522H-660Z', navy)
+    paint('M-250 412H95L37 437H-207Z', lead)
+    // Leave body paint under the number panel.
+    paint('M119 458L176 223H222L287 95L649 88V493Z', navy)
+    paint('M144 411L174 265H237L266 181H346L366 127H559L532 201H618V381H381L354 413Z', dye)
+    paint('M215 228L245 137H282L254 228Z M279 316L297 251H388L369 316Z M355 206L366 166H470L458 206Z', navy)
+    paint('M146 274L167 211H207L188 274Z M256 379L266 345H322L313 379Z', white)
+    paint('M100 251L128 155H169L140 251Z M153 220L173 155H193L173 220Z', scarlet)
+    paint('M444 -5H660V469H571L476 387H509L537 304H475L512 194H419L457 90H414Z', scarlet)
+    paint('M259 -4H437L414 53H240Z M314 64H405L390 107H300Z', dye)
+    box(563, 114, 97, 41, navy)
+  })
 }
 
 // One field in plan view between the rear lamps. The nose and shoulder

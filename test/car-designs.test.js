@@ -152,6 +152,13 @@ test('a chosen sticker has a clear door and replaces conflicting printed numbers
   assert.equal(rosa('pack', 'gt12'), letters - 2)
   assert.equal(rosa('prototype', 'auto'), letters - 1)
   assert.equal(rosa('prototype', 'gt12'), letters - 3)
+  // The split nose and square shoulders are one sheet. Swapping
+  // the supplied number must only touch the separate door meshes.
+  const touring = fit('slalom', 'auto', true)
+  assert.equal(touring.sticker, 'Sticker · ' + DECAL.twentyfour)
+  assert.equal(touring.print.wrapT, ClampToEdgeWrapping)
+  assert.equal(fit('slalom', 'none', false).print, touring.print)
+  assert.equal(fit('slalom', 'four', false).sticker, 'Sticker · ' + DECAL.four)
   const cup = fit('apex', 'auto', true)
   assert.equal(cup.sticker, 'Sticker · ' + DECAL.twentyfour)
   assert.equal(fit('apex', 'twentyfour', false).print, cup.print)

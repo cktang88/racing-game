@@ -6,6 +6,7 @@ export const liveryTrim = {
   wave: { tyres: 'arcs', floor: 'outlet' },
   blossom: { sticker: 'four', tyres: 'ring', floor: 'edge' },
   tag: { glass: true, floor: 'clip' },
+  slalom: { sticker: 'twentyfour', floor: 'clip' },
   pop: { floor: 'clip' },
   hive: { sticker: 'sixtythree', glass: true, floor: 'clip' },
   camo: { sticker: 'rally38', floor: 'clip' },
