@@ -21,7 +21,7 @@ export function loadMeter(root) {
     if (current !== key) {
       current = key
       peak = 0
-      estimate = estimateLoad()
+      estimate = estimateLoad(firstFrameSeconds, key === 'garage')
       root.hidden = false
     }
     set(title, name)

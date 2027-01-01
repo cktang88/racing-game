@@ -72,7 +72,7 @@ export function gridStatus(status, software, complete, submitted) {
 // Measure from the first milestone seen. A warm grid can skip scenery
 // entirely. Repeated frames at the same milestone must not wind a timer
 // down to zero while the browser is still compiling the first picture.
-export function estimateLoad(firstFrameSeconds = 0) {
+export function estimateLoad(firstFrameSeconds = 0, garage = false) {
   let start, first, previous, estimate, measured
   return (now, percent, graphicsSeconds = firstFrameSeconds, compiling = false) => {
     if (start == null) {
@@ -82,7 +82,10 @@ export function estimateLoad(firstFrameSeconds = 0) {
     const elapsed = (now - start) / 1000
     // A scenery estimate cannot predict driver compilation or queue drains.
     // Keep elapsed time alongside the driver's real completion counts.
-    if (compiling) {
+    // The garage fits a body and builds the room concurrently. The 12%
+    // body milestone includes renderer startup, so extrapolating from it
+    // greatly overstates the wait. Only estimate the actual first draw.
+    if (compiling || (garage && percent < 84)) {
       estimate = undefined
       previous = percent
       return elapsed >= 1 ? Math.floor(elapsed) + ' s elapsed' : ''

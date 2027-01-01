@@ -101,3 +101,13 @@ test('pre-grid program counts are bounded and replace stale scenery estimates', 
   assert.equal(estimate(3100, start[1], 1.5, true), '3 s elapsed')
   assert.equal(estimate(5100, half[1], 1.5, true), '5 s elapsed')
 })
+
+test('a cold garage measures concurrent body and room setup separately from the first car draw', () => {
+  const estimate = estimateLoad(0.9, true)
+  assert.equal(estimate(0, 1), '')
+  assert.equal(estimate(1650, 12, 2.5), '1 s elapsed')
+  assert.equal(estimate(1850, 43, 2.5), '1 s elapsed')
+  assert.equal(estimate(2020, 64, 2.5), '2 s elapsed')
+  assert.equal(estimate(2080, 84, 2.5), 'About 3 s left')
+  assert.equal(estimate(5120, 84, 2.5), '5 s elapsed')
+})

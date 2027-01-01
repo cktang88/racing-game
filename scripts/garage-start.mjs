@@ -65,7 +65,12 @@ try {
     assert.deepEqual(errors, [])
     assert.ok(parts.some(s => s.includes('model-')))
     assert.ok(parts.every(s => s.includes('model-')))
-    if (process.env.BASELINE !== '1') assert.deepEqual(traffic, [])
+    if (process.env.BASELINE !== '1') {
+      assert.deepEqual(traffic, [])
+      for (const [, text] of report.stages) {
+        if (!text.includes('Rendering car')) assert.doesNotMatch(text, /s left/)
+      }
+    }
     await page.close()
   }
 } finally {
