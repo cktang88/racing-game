@@ -46,8 +46,8 @@ export const RIVALS = [
     chassis: 'street',
     aero: 'wing',
     finishStyle: 'pearl',
-    livery: 'stripes',
-    decal: 'check',
+    livery: 'sponsor',
+    decal: 'gt12',
     offset: 0,
     holdsGas: false,
     preferred: ['turbo', 'bolt']
@@ -63,7 +63,7 @@ export const RIVALS = [
     aero: 'fin',
     finishStyle: 'chrome',
     livery: 'wave',
-    decal: 'spark',
+    decal: 'lm51',
     offset: 2,
     holdsGas: true,
     preferred: ['hop', 'turbo']
@@ -78,8 +78,8 @@ export const RIVALS = [
     chassis: 'trike',
     aero: 'sport',
     finishStyle: 'gloss',
-    livery: 'stars',
-    decal: 'flow',
+    livery: 'orbit',
+    decal: 'sixtythree',
     offset: -0.9,
     holdsGas: false,
     preferred: ['mine', 'shield']
@@ -127,7 +127,7 @@ export const RIVALS = [
     aero: 'drag',
     finishStyle: 'gloss',
     livery: 'strip',
-    decal: 'pistons',
+    decal: 'roundel',
     offset: -2.3,
     holdsGas: true,
     preferred: ['turbo', 'hop']
@@ -142,8 +142,8 @@ export const RIVALS = [
     chassis: 'lift',
     aero: 'fin',
     finishStyle: 'gloss',
-    livery: 'sponsor',
-    decal: 'check',
+    livery: 'rally',
+    decal: 'rally38',
     offset: 1.6,
     holdsGas: false,
     preferred: ['shield', 'hop']

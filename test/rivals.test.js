@@ -24,6 +24,8 @@ test('the crew runs legal player builds and only changes a paint already claimed
   assert.deepEqual(new Set(RIVALS.map(r => r.model)), new Set(MODELS))
   assert.equal(new Set(RIVALS.map(r => r.name)).size, GRID)
   assert.equal(new Set(RIVALS.map(r => r.title)).size, GRID)
+  assert.equal(new Set(RIVALS.map(r => r.livery)).size, GRID)
+  assert.equal(new Set(RIVALS.map(r => r.decal)).size, GRID)
   for (const [i, r] of RIVALS.entries()) {
     const car = plain.cars[i]
     assert.equal(car.id, 'bot' + i)

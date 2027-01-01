@@ -4,15 +4,15 @@ Each of the seven solo rivals has a garage build, a favourite move and a weaknes
 
 | Driver | Look for | Counterplay |
 | --- | --- | --- |
-| Nova, Shadow | A red Falco S follows a tow, then pulls out. Pursuit builds charge when the leader pulls clear. | Take the inside when Nova swings wide. Leave a Mine if you have one. |
-| Jett, Test Pilot | The blue hovering Sirena R approaches jumps early. Skyhook adds thrust at touchdown. | Try the ground-level strip while Jett is airborne and keep your item for the merge. |
-| Remi, Ambusher | A violet three-wheeled Nivale E uses Live Wire to feed off your boost and hunts for Mines. | Leave a lane of space or jump a trap. |
-| Sol, Ace | A pearl Falco S follows the inside of the bend. Flow stretches the boost on drift release. | Take the pickup Sol leaves outside the apex. |
-| Kira, Firebrand | A green six-wheel Sirena R hunts for Pulse and Bolt. Ricochet can turn a heavy hit into a fast recovery. | Keep your shield ready in traffic. Wait for the attack before triggering it to get a counterboost. |
-| Enzo, Collector | The pink Vespro GT cuts across toward a better item. Lodestone can reach an extra-wide line. | Draft Enzo during the opening sprint to charge your tank. |
-| Aya, Wayfinder | The raised Brina RS aims for rough patches and the side roads. Mudlark keeps its grip and pays a burst on exit. | Take the other route to break the line of fire. Watch for the merge. |
+| Nova, Shadow | The red Falco S with white GT twin stripes and number 12 follows a tow, then pulls out. Pursuit builds charge when the leader pulls clear. | Take the inside when Nova swings wide. Leave a Mine if you have one. |
+| Jett, Test Pilot | The blue hovering Sirena R, number 51, approaches jumps early. Skyhook adds thrust at touchdown. | Try the ground-level strip while Jett is airborne and keep your item for the merge. |
+| Remi, Ambusher | The violet three-wheeled Nivale E with a white 63 uses Live Wire to feed off your boost and hunts for Mines. | Leave a lane of space or jump a trap. |
+| Sol, Ace | The pearl Corsa T24 with a red tail and number 24 follows the inside of the bend. Flow stretches the boost on drift release. | Take the pickup Sol leaves outside the apex. |
+| Kira, Firebrand | The green Aster LM with a black engine cover and number 88 hunts for Pulse and Bolt. Ricochet can turn a heavy hit into a fast recovery. | Keep your shield ready in traffic. Wait for the attack before triggering it to get a counterboost. |
+| Enzo, Collector | The pink Ruggito 440 with the number 6 roundel cuts across toward a better item. Lodestone can reach an extra-wide line. | Draft Enzo during the opening sprint to charge your tank. |
+| Aya, Wayfinder | The raised Brina RS with yellow arches and a 38 board aims for rough patches and the side roads. Mudlark keeps its grip and pays a burst on exit. | Take the other route to break the line of fire. Watch for the merge. |
 
-The solo player takes the first grid slot. Luca runs that slot with Pack Leader in a fully automated race. Each additional online player takes another grid slot. During a disconnect, a substitute drives the player's existing car and power. Returning drivers get immediate control.
+The solo player takes the first grid slot. Luca runs that slot in the gold number 07 Vespro GT with Pack Leader in a fully automated race. Each additional online player takes another grid slot. During a disconnect, a substitute drives the player's existing car and power. Returning drivers get immediate control.
 
 ## What changes with difficulty
 
