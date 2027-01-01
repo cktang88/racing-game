@@ -124,15 +124,16 @@ export function revealShaders(scene, select) {
 }
 
 // Some software drivers defer native code generation until the first
-// draw, even after a successful link. Exercise one triangle per newly linked
-// program on the private HDR target. Nothing advances simulation or reaches
-// the canvas. Finish every restore before yielding to edits or a rematch.
+// draw, even after a successful link. Exercise newly linked programs with
+// one triangle per selected layout on the private HDR target. Nothing
+// advances simulation or reaches the canvas. Finish every restore before
+// yielding to edits or a rematch.
 export function* warmEffects(renderer, target, scene, camera, linked, report) {
   const pending = new Set(renderer.info.programs.filter(p => !linked.has(p)))
   if (!pending.size || renderer.shadowMap.enabled) return
   report('Preparing effects')
   yield endFrame
-  const limit = 10
+  const limit = 10, sampledMorphs = new Set()
   while (pending.size && !renderer.shadowMap.enabled) {
     const samples = [], ranges = new Map(), instances = new Map()
     const previous = renderer.getRenderTarget()
@@ -148,9 +149,28 @@ export function* warmEffects(renderer, target, scene, camera, linked, report) {
       // Match the actual input layout before consuming the rockfall program.
       if (state.programs?.size > 1) {
         program = undefined
+        const morphs = geometry.morphAttributes
+        const poses = (morphs.position || morphs.normal || morphs.color)?.length ?? 0
         for (const variant of state.programs.values()) {
           if (!pending.has(variant)) continue
           if (!!variant.getAttributes().instanceMatrix !== !!object.isInstancedMesh) continue
+          // Bellfort's static sails and waving pennons also share a finish.
+          // Match the morph texture and weight count cached by warmShaders.
+          const uniforms = variant.getUniforms().map
+          if (!!uniforms.morphTargetsTexture !== !!poses) continue
+          if (uniforms.morphTargetInfluences && uniforms.morphTargetInfluences.size !== poses) continue
+          if (!!uniforms.morphTexture !== !!object.morphTexture) continue
+          if (object.morphTexture) {
+            // Via's instanced legionaries, senators and marching legs have
+            // identical GL inputs. The weights live in a texture that hides
+            // the pose count. Keep this family eligible across slices and
+            // draw one example of each distinct layout sharing the finish.
+            const key = [object.material.id, poses, !!morphs.normal, !!morphs.color, !!object.instanceColor].join()
+            if (sampledMorphs.has(key)) return false
+            sampledMorphs.add(key)
+            samples.push(object)
+            return true
+          }
           program = variant
           break
         }

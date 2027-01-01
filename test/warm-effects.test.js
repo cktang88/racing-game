@@ -128,6 +128,7 @@ test('the stationary cliff cannot stand in for moving rocks sharing the same fin
   const rocks = kit()
   const falling = rocks.material.userData.program
   falling.getAttributes = () => ({ position: {}, instanceMatrix: {} })
+  falling.getUniforms = () => ({ map: {} })
   const face = new T.Mesh(rocks.geometry, rocks.material)
   scene.add(face, rocks)
   renderer.properties.get = () => ({
@@ -144,4 +145,76 @@ test('the stationary cliff cannot stand in for moving rocks sharing the same fin
   assert.equal(draws, 1)
   assert.equal(face.layers.mask, 1)
   assert.equal(rocks.visible, false)
+})
+
+test('Bellfort sails cannot use up the warm draw for the tournament pennons', () => {
+  const { scene, geometry, programs, renderer, prepare } = fixture()
+  const cloth = new T.MeshLambertMaterial()
+  const canvas = new T.Mesh(geometry, cloth)
+  function flag(count) {
+    const g = geometry.clone()
+    g.morphAttributes.position = Array.from({ length: count }, () => g.attributes.position.clone())
+    const mesh = new T.Mesh(g, cloth)
+    mesh.visible = false
+    return mesh
+  }
+  const pennons = flag(2)
+  scene.add(canvas, flag(1), pennons, flag(2))
+  const variant = size => ({
+    getAttributes: () => ({ position: {}, color: {} }),
+    getUniforms: () => ({ map: size ? { morphTargetsTexture: {}, morphTargetInfluences: { size } } : {} })
+  })
+  const flat = variant(0), ripple = variant(1), wave = variant(2)
+  programs.push(flat, ripple, wave)
+  renderer.properties.get = () => ({
+    currentProgram: flat, programs: new Map([[0, flat], [1, ripple], [2, wave]])
+  })
+  let draws = 0
+  renderer.render = () => {
+    draws++
+    assert.deepEqual(scene.children.filter(o => o.layers.mask).map(o => o.id), [pennons.id])
+    assert.equal(pennons.visible, true)
+    assert.deepEqual(pennons.geometry.drawRange, { start: 0, count: 3 })
+  }
+  finishBuild(prepare(new Set([flat, ripple])))
+  assert.equal(draws, 1)
+  assert.equal(pennons.visible, false)
+  assert.deepEqual(pennons.geometry.drawRange, { start: 12, count: 0 })
+})
+
+test('the marching legs get a trial even when Via’s other instanced costumes share their uniforms', () => {
+  const { scene, geometry, programs, renderer, kit, prepare, restored } = fixture()
+  scene.add(...Array.from({ length: 9 }, kit))
+  const material = new T.MeshStandardMaterial()
+  function costume(count, channels) {
+    const g = geometry.clone()
+    for (const channel of channels)
+      g.morphAttributes[channel] = Array.from({ length: count }, () => g.attributes.position.clone())
+    const mesh = new T.InstancedMesh(g, material, 2)
+    mesh.setMorphAt(0, { morphTargetInfluences: new Float32Array(count) })
+    mesh.count = 0
+    mesh.visible = false
+    return mesh
+  }
+  const guards = costume(2, ['position', 'normal'])
+  const robes = costume(4, ['position', 'normal', 'color'])
+  const legs = costume(4, ['position'])
+  scene.add(guards, costume(2, ['position', 'normal']), robes, legs, costume(4, ['position']))
+  const variants = [guards, robes, legs].map(() => ({
+    getAttributes: () => ({ position: {}, normal: {}, instanceMatrix: {} }),
+    getUniforms: () => ({ map: { morphTargetsTexture: {}, morphTexture: {} } })
+  }))
+  programs.push(...variants)
+  const state = { currentProgram: variants[0], programs: new Map(variants.entries()) }
+  const get = renderer.properties.get
+  renderer.properties.get = m => m === material ? state : get(m)
+  const draws = []
+  renderer.render = () => {
+    const batch = scene.children.filter(o => o.layers.mask)
+    assert.ok(batch.length <= 10)
+    draws.push(batch.filter(o => o.material === material).map(o => o.id))
+  }
+  finishBuild(prepare(new Set([variants[0]])))
+  restored()
+  assert.deepEqual(draws, [[guards.id], [robes.id, legs.id]])
 })
