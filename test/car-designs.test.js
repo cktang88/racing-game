@@ -133,7 +133,7 @@ test('a chosen sticker has a clear door and replaces conflicting printed numbers
     const print = cabin.children.find(o => o.geometry === body && o.material?.vinylAxis).material.map
     return { print, sticker: doorMarks?.[0].material.name }
   }
-  for (const id of ['apex', 'oval', 'tag', 'flame']) {
+  for (const id of ['apex', 'oval', 'tag', 'flame', 'pop']) {
     const team = fit(id, 'auto', true)
     const custom = fit(id, 'gt12', true)
     const remote = fit(id, 'four', false)
@@ -147,6 +147,11 @@ test('a chosen sticker has a clear door and replaces conflicting printed numbers
     if (id === 'apex' || id === 'oval') assert.equal(clear.print, custom.print)
     else assert.equal(clear.print, team.print)
   }
+  const rosa = (model, sticker) => fit('pop', sticker, true, model).print.image.shapes.length
+  const letters = rosa('pack', 'auto')
+  assert.equal(rosa('pack', 'gt12'), letters - 2)
+  assert.equal(rosa('prototype', 'auto'), letters - 1)
+  assert.equal(rosa('prototype', 'gt12'), letters - 3)
   const cup = fit('apex', 'auto', true)
   assert.equal(cup.sticker, 'Sticker · ' + DECAL.twentyfour)
   assert.equal(fit('apex', 'twentyfour', false).print, cup.print)

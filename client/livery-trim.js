@@ -6,6 +6,11 @@ export const liveryTrim = {
   wave: { tyres: 'arcs', floor: 'outlet' },
   blossom: { sticker: 'four', tyres: 'ring', floor: 'edge' },
   tag: { glass: true, floor: 'clip' },
+  pop: { floor: 'clip' },
+  hive: { sticker: 'sixtythree', glass: true, floor: 'clip' },
+  camo: { sticker: 'rally38', floor: 'clip' },
+  ridge: { floor: 'edge' },
+  stars: { floor: 'edge' },
   shark: { sticker: 'seven', floor: 'edge' },
   vortex: { sticker: 'lm51', floor: 'clip' },
   deco: { sticker: 'roundel', floor: 'clip' },
@@ -26,6 +31,7 @@ export const liveryTrim = {
 export function sheetKey(livery, sticker, model) {
   const open = model === 'prototype' || model === 'formula'
   const added = sticker !== 'none' && sticker !== 'auto'
+  if (livery === 'pop') return livery + (added ? '/clear' : '') + (open ? '/open' : '')
   if (livery === 'apex') {
     const show24 = !open && (sticker === 'auto' || sticker === 'twentyfour')
     return show24 ? livery : livery + '/clear'
