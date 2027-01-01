@@ -60,10 +60,10 @@ export function hardtop(m, s, fine, skin) {
     const d = smoothstep(e[1] - footH, 0.006, 0.271)
     const topX = Math.abs(e[0]) + 0.097 + 0.023 * c - 0.014 * a
     const topZ = e[2] + 0.037 * a - 0.017 * c
-    const top = p(
-      topX,
-      mix(Math.max(foot[1] + 0.003, e[1] - 0.071 * d), bonnet(skin, topX, topZ) - 0.008, land),
-      topZ
+    const top = blend(
+      foot,
+      p(topX, mix(Math.max(foot[1] + 0.003, e[1] - 0.071 * d), bonnet(skin, topX, topZ) - 0.008, land), topZ),
+      smoothstep(z, start, start + 0.079)
     )
     const roll = loft(
       [
@@ -105,9 +105,19 @@ export function hardtop(m, s, fine, skin) {
   const fillet = m.batches.get('paint').lofts.at(-1)
   for (let i = 0; i < top.length; i++)
     m.stitch(cap.offset + (i + 1) * cap.width - 1, fillet.offset + (front.length - 1 + i) * fillet.width)
+  // A small triangular pressing fills the narrow heel. The window channel
+  // has room to roll into the lower seal instead of folding back on itself.
+  const post = fine ? 2 : 1
+  const opening = all.slice(post, front.length + top.length - 1)
+  m.patch(
+    'paint',
+    all.slice(0, post + 1).map(r => r.window),
+    undefined,
+    true
+  )
   m.patch(
     'canopy',
-    all.slice(0, front.length + top.length - 1).map(r => r.window),
+    opening.map(r => r.window),
     undefined,
     true
   )
@@ -134,9 +144,33 @@ export function hardtop(m, s, fine, skin) {
   }
   // The edge rolls carry a rubber channel with a separate raised chrome
   // fillet. At each junction both come from the identical pane boundary.
-  function moulding(rail, outward, across, width) {
-    const band = rail.map(q => {
-      const a = (u, v) => across(outward(q, width * v), u * width)
+  function moulding(pieces, side, width) {
+    // Roll one continuous channel around the corners of each window.
+    // The two ends meet on the centreline or halfway along the rain rail.
+    const rail = pieces[0].slice()
+    for (const next of pieces.slice(1)) {
+      const corner = rail.pop()
+      const shorten = q => {
+        const length = Math.hypot(...q.map((x, k) => x - corner[k]))
+        return blend(corner, q, Math.min(0.872, 0.03 / (length || 1)))
+      }
+      const l = shorten(rail.at(-1)),
+        r = shorten(next[1])
+      for (const t of range(fine ? 6 : 2)) rail.push(blend(blend(l, corner, t), blend(corner, r, t), t))
+      rail.push(...next.slice(1))
+    }
+    const band = rail.map((q, i) => {
+      const prev = rail[i - 1] || (side ? rail.at(-2) : q)
+      const next = rail[i + 1] || (side ? rail[1] : q)
+      const along = next[2] - prev[2]
+      const across = side ? next[1] - prev[1] : next[0] - prev[0]
+      const d = width / (Math.hypot(along, across) || 1)
+      const a = (u, v) => {
+        const at = side ? push(q, width * v) : rise(q, width * v)
+        at[side ? 1 : 0] += u * d * along
+        at[2] -= u * d * across
+        return at
+      }
       return [
         a(-1, -0.13),
         a(-0.95, 0.274),
@@ -165,10 +199,6 @@ export function hardtop(m, s, fine, skin) {
         band.map(r => r.slice(6)),
         black
       )
-      for (const end of [band[0], band.at(-1)]) {
-        if (Math.abs(end[4][0]) < 0.005) continue
-        m.patch('trim', [end, end.map(() => blend(end[0], end[8], 0.5))], steel)
-      }
     } else
       m.patch(
         'trim',
@@ -178,37 +208,23 @@ export function hardtop(m, s, fine, skin) {
   }
   const lengthen = (q, d) => [q[0], q[1], q[2] + d]
   for (const pane of [front, rear]) {
-    moulding(
-      pane.map(r => r.screen.at(-1)),
-      rise,
-      push,
-      0.019
-    )
-    const lower = pane === front
-    const crown = lower ? pane.at(-1) : pane[0]
-    const heel = lower ? pane[0] : pane.at(-1)
-    const sweep = (q, d) => lengthen(rise(q, d * (lower ? 0.39 : -0.32)), d)
-    moulding(crown.screen, rise, sweep, 0.021)
+    const heel = pane === front ? pane[0] : pane.at(-1)
     m.patch(
       'trim',
-      heel.screen.map(q => [rise(q, -0.059), q]),
+      heel.screen.map(q => [[q[0] * 0.972, q[1] - 0.041, q[2] + (pane === front ? 0.019 : -0.019)], q]),
       black
     )
-    moulding(heel.screen, rise, lengthen, 0.019)
+    moulding(
+      [pane[0].screen, pane.map(r => r.screen.at(-1)), pane.at(-1).screen.slice().reverse()],
+      false,
+      0.019
+    )
   }
-  const opening = all.slice(0, front.length + top.length - 1)
-  moulding(
-    opening.map(r => r.window[0]),
-    push,
-    rise,
-    0.017
-  )
-  moulding(
-    opening.map(r => r.window.at(-1)),
-    push,
-    rise,
-    0.016
-  )
+  const sill = opening.map(r => r.window.at(-1)).reverse()
+  const high = opening.map(r => r.window[0])
+  const mid = Math.floor(high.length / 2)
+  const corner = [sill.at(-1), high[0]]
+  moulding([high.slice(mid), rear[0].window, sill, corner, high.slice(0, mid + 1)], true, 0.016)
   for (const row of [all[0], all.at(-1)]) {
     const edge = [...row.roll, ...row.window.slice(1)]
     const foot = edge.map(([x, y, z]) => [
@@ -218,7 +234,6 @@ export function hardtop(m, s, fine, skin) {
     ])
     m.patch('paint', [edge, foot])
   }
-  moulding(rear[0].window, push, lengthen, 0.016)
   for (const [a, b] of m.stripes)
     m.patch(
       'stock',
@@ -248,6 +263,7 @@ export function hardtop(m, s, fine, skin) {
       sweep(t, 0.008, 0.002)
     ])
     m.patch('trim', wiper, black)
+    for (const cap of [wiper[0], wiper.at(-1)]) m.patch('trim', [cap, cap.map(() => cap[0])], black)
     bar(m, sweep(0.431, 0, 0.016), sweep(0.779, -0.046, 0.017), 0.006, steel)
     const pivot = sweep(0.779, -0.046, 0.017)
     m.patch(

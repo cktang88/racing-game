@@ -434,16 +434,18 @@ export function fascia(m, s, fine, row, edge) {
   m.patch(
     'trim',
     intake.map(q => [
-      duct(q, 0.102, 2.282),
-      duct(q, 0.096, 2.342),
-      duct(q, 0.085, 2.344),
-      duct(q, 0.07, 2.28)
+      duct(q, 0.097, 2.265),
+      duct(q, 0.094, 2.344),
+      duct(q, 0.089, 2.365),
+      duct(q, 0.083, 2.367),
+      duct(q, 0.075, 2.357),
+      duct(q, 0.064, 2.321)
     ]),
     carbon
   )
   m.patch(
     'trim',
-    intake.map(q => [duct(q, 0.07, 2.28), duct(q, 0, 2.278)]),
+    intake.map(q => [duct(q, 0.064, 2.321), duct(q, 0, 2.319)]),
     black
   )
   if (fine) {

@@ -13,7 +13,7 @@ function sills(m, s, fine, skin) {
   const contour = range(fine ? 34 : 12, -0.972, m.trike ? 1.82 : 0.977).map(z => {
     const f = Math.min(1, Math.max(0, (Math.abs(z) - 0.538) / 0.433))
     const flare = 0.018 * f * f
-    const lip = 0.081 + flare
+    const lip = 0.081 + flare - 0.072 * f ** 4 * (z > 0 ? 1 : 0.81)
     const at = (h, w) => flank(skin, z, h, w)
     return [
       at(0.264 + 0.083 * f ** 2, -0.007),
@@ -149,9 +149,9 @@ function flanks(m, s, fine, skin) {
   for (const front of [true, false]) {
     if (m.trike && !front) continue
     const mid = front ? -2.071 : 2.021,
-      base = front ? 0.325 : 0.278
+      base = front ? 0.318 : 0.278
     const scale = front ? 0.159 : 0.128,
-      rise = front ? 0.088 : 0.058
+      rise = front ? 0.068 : 0.058
     const port = (a, r, d) => {
       const u = Math.cos(a),
         v = Math.sin(a)

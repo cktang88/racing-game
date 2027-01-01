@@ -194,6 +194,18 @@ export function cabin(m, s, fine, skin) {
       m.patch('trim', rows, black)
     }
   }
+  // Dark lining wraps behind the outward-facing metal at the C post.
+  // Keep its hem below the parcel shelf where the glass meets the deck.
+  const lining = back.map(z => {
+    const [x, y, k] = glass(s, z, 0.962)
+    const foot = panelPoint(skin, Math.abs(x), k, -0.029)
+    return [
+      [x, y - 0.006, k],
+      [x - s * 0.032, y - 0.061, k],
+      [x - s * 0.027, foot[1], k]
+    ]
+  })
+  m.patch('trim', lining, deep)
   const stations = screen.slice(0, -1).concat(top.slice(0, -1), back)
   const corner = z => {
     const [x, y, k] = glass(s, z, 1)
@@ -215,7 +227,8 @@ export function cabin(m, s, fine, skin) {
     const move =
       z > 0.479 ? Math.min(0.257, Math.max(0, (z - 0.479) * 1.25), Math.max(0, (1.616 - z) * 0.429)) : 0
     const land = k + move
-    const foot = panelPoint(skin, b, land, 0.014)
+    const inset = Math.min(1, Math.max(0, (Math.abs(z) - 0.955) / 0.18))
+    const foot = panelPoint(skin, b, land, 0.014 - 0.054 * inset * inset)
     const rise = Math.max(0, Math.min(1, (y - foot[1]) / 0.17))
     return [
       mix(x, foot[0], t) + s * (off + 0.022 * Math.sin(Math.PI * t) * rise),
