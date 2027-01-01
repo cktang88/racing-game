@@ -245,6 +245,10 @@ function centre(m, at, style, level, ring) {
       const a = (tau * i) / studs
       const lug = (q, r, x) => at(0.061 + r * Math.cos(q), a + (r * Math.sin(q)) / 0.061, x)
       const size = truck ? 0.009 : 0.013
+      if (m.fastener) {
+        m.fastener(a, 0.061, size, 0.003, silver)
+        continue
+      }
       m.patch(
         'trim',
         range(6, 0, tau).map(q => [lug(q, size, 0.003), lug(q, 0, 0.003)]),
@@ -272,34 +276,37 @@ function centre(m, at, style, level, ring) {
       }
     }
   }
-  ring(
-    spinner
-      ? [
-          [36, 3],
-          [32, 11],
-          [0, 12]
-        ]
-      : [
-          [44, 1],
-          [44, 6],
-          [39, 11],
-          [20, 11],
-          [0, 5]
-        ],
-    lock,
-    0,
-    sides
-  )
-  if (!spinner)
+  if (!spinner && m.socket) m.socket(sides, lock)
+  else {
     ring(
-      [
-        [22, 12],
-        [0, 10]
-      ],
-      deep,
+      spinner
+        ? [
+            [36, 3],
+            [32, 11],
+            [0, 12]
+          ]
+        : [
+            [44, 1],
+            [44, 6],
+            [39, 11],
+            [20, 11],
+            [0, 5]
+          ],
+      lock,
       0,
       sides
     )
+    if (!spinner)
+      ring(
+        [
+          [22, 12],
+          [0, 10]
+        ],
+        deep,
+        0,
+        sides
+      )
+  }
   if (truck && full) {
     // Manual locking tab sitting proud of the off-road hub.
     const half = 0.25
@@ -535,6 +542,10 @@ export function castWheel(m, at, style, level) {
       // Bead lock bolts sit on the outer ring, separate from the dye.
       for (let i = 0; i < 16; i++) {
         const a = step * (i / 2 + 0.25)
+        if (m.fastener) {
+          m.fastener(a, 0.25, 0.013, 0.007, graphite)
+          continue
+        }
         m.patch(
           'trim',
           range(6, 0, tau).map(t =>
@@ -580,7 +591,8 @@ export function castWheel(m, at, style, level) {
           point(1, -17)
         ]
       })
-      if (!full || wire) m.rim(rows, tint, 0.95)
+      if (wire && m.wire) m.wire(rows, tint, 0.95)
+      else if (!full || wire) m.rim(rows, tint, 0.95)
       else {
         const band = (a, b, paint, tone) =>
           m.rim(

@@ -5,15 +5,16 @@ import { black, deep, steel, silver, range, tau, mix, radius } from './car-curve
 // The shape cache is finite. A custom colour gets one short-lived copy per
 // wheel profile on this car, shared by every matching axle. Keep the lip,
 // wheel nuts, caliper, rotor and tread on their original materials.
-export function customiseRim(source, choice, pool) {
-  const bands = source.userData.rimBands
-  if (choice === 'factory' || !bands) return source
+export function customiseRim(source, choice, pool, wallInk) {
+  const { rimBands, sidewallBand } = source.userData
+  const paint = choice !== 'factory' && rimBands
+  const print = sidewallBand && wallInk != null
+  if (!paint && !print) return source
   if (pool.has(source)) return pool.get(source)
   const result = source.clone()
-  const dye = new Color(choice)
   const pixels = result.attributes.color.array
-  for (const [first, last, tone] of bands) {
-    const channel = v => Math.round(65535 * Math.min(1, (v * 0.93 + 0.009) * tone))
+  function tint([first, last, tone], dye) {
+    const channel = v => Math.round(65535 * Math.min(1, tone ? (v * 0.93 + 0.009) * tone : v))
     const r = channel(dye.r),
       g = channel(dye.g),
       b = channel(dye.b)
@@ -23,6 +24,12 @@ export function customiseRim(source, choice, pool) {
       pixels[i + 2] = b
     }
   }
+  if (paint) {
+    const dye = new Color(choice)
+    for (const band of rimBands) tint(band, dye)
+  }
+  // The transfer takes its exact ink colour, without the metal's tint.
+  if (print) tint(sidewallBand, new Color(wallInk))
   pool.set(source, result)
   return result
 }
@@ -156,6 +163,10 @@ export function forge(m, polar, style, turned) {
     // Recessed two-piece mounting flange and machined fasteners.
     for (let i = 0; i < 24; i++) {
       const a = ((i + 0.5) * tau) / 24
+      if (m.fastener) {
+        m.fastener(a, 0.263, 0.008, -0.001, silver)
+        continue
+      }
       m.patch(
         'trim',
         range(6, 0, tau).map(t =>

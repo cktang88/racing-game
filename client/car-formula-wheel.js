@@ -109,6 +109,7 @@ export function raceHub(m, point, traffic) {
     ],
     black
   )
+  if (m.sidewall) return
   ring(
     angles,
     [

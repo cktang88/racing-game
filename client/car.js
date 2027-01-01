@@ -609,11 +609,12 @@ function narrowTail(mesh) {
 
 const versions = new Map()
 const rims = new Map()
-function rimGeometry(modelId, single, style, traffic = '', lifted = false, axle = '', studio = false) {
-  const key = (style === 'factory' ? modelId : style) + single + traffic + lifted + axle + studio
+function rimGeometry(modelId, single, style, traffic = '', lifted = false, axle = '', studio = false, sidewall = false) {
+  const key = (style === 'factory' ? modelId : style) + single + traffic + lifted + axle + studio + sidewall
   if (!rims.has(key)) {
     const hub = new Panels(modelId)
     hub.studio = studio
+    hub.sidewall = sidewall
     const wheel = buildWheel(hub, single, style, traffic, axle)
     rims.set(key, lifted ? trailWheel(wheel, new Panels(), traffic) : wheel)
   }
@@ -1662,7 +1663,9 @@ export function createCar(
         : null
       : recolour(wraps.acquire(livery), livery, accent)
   const finishes = new Map()
-  const rim = geometry => customiseRim(geometry, rimPaint, finishes)
+  const sidewall = detailed && !hover && livery === 'wave'
+  const wallInk = sidewall ? (accent === 'factory' ? '#e2ff05' : accent) : null
+  const rim = geometry => customiseRim(geometry, rimPaint, finishes, wallInk)
   const lamp = new THREE.MeshBasicMaterial({
     color: runningLight,
     side: THREE.DoubleSide,
@@ -1733,9 +1736,10 @@ export function createCar(
   car.userData.rideHeight = lift
   for (const { sign, x, z, r, depth } of frame.layout) {
     const single = trike && z > 0
+    const axle = drag ? (z < 0 ? 'front' : 'rear') : ''
     const mesh = detailed
       ? new THREE.Mesh(
-          rim(rimGeometry(modelId, single, wheelStyle, '', lifted, drag ? (z < 0 ? 'front' : 'rear') : '', studio)),
+          rim(rimGeometry(modelId, single, wheelStyle, '', lifted, axle, studio, sidewall)),
           wheelMaterial(trim, texture)
         )
       : new THREE.Object3D()

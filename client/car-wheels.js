@@ -2,6 +2,7 @@ import { Uint16BufferAttribute, Mesh, InstancedMesh, Matrix4, Sphere, Vector3 } 
 import { forge, bronze, gold, projectRim } from './car-rims.js'
 import { dishWheel, dragFit } from './car-drag-wheel.js'
 import { castings } from './car-castings.js'
+import { studioWheel } from './car-wheel-studio.js'
 import { shareFinish } from './car-finish.js'
 import { carbon, deep, steel, silver, black, radius, range, tau, mix } from './car-curves.js'
 
@@ -331,6 +332,11 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '', a
     else projectRim(m, (q, a, d) => polar(d, radius * q, a), style, traffic)
     return finishWheel(m, rings, axle, !traffic)
   }
+  if (m.studio) {
+    const rotor = style === 'factory' ? disc : smoked
+    studioWheel(m, single, style, axle, polar, lathe, { rubber, rotor, alloy, lock, badge })
+    return finishWheel(m, rings, axle, true)
+  }
   if (!single)
     lathe(
       [
@@ -459,6 +465,11 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '', a
       lock
     )
   }
+  badge(m)
+  return finishWheel(m, rings, axle, !traffic)
+}
+
+function badge(m) {
   for (const s of [-1, 1]) {
     m.patch(
       'trim',
@@ -479,12 +490,46 @@ export function buildWheel(m, single = false, style = 'factory', traffic = '', a
       0xffb506
     )
   }
-  return finishWheel(m, rings, axle, !traffic)
+}
+
+// Transfer on the outer face of the tyre, below the moulded shoulder.
+// A 104° arc sits at six o'clock. Both runs of oblique strokes taper in
+// length and open up towards the unprinted 96° at the top of the wheel.
+function sidewallPrint(m) {
+  const { colors } = m.batches.get('trim')
+  const start = colors.length
+  const strip = (from, to) => {
+    const steps = Math.ceil((to - from) / (m.studio ? 4 : 7))
+    const rows = range(steps).map(t =>
+      [1, 0].map(v => {
+        const skew = (v - 0.5) * 3.6
+        const a = (mix(from + Math.sign(from) * skew, to + Math.sign(to) * skew, t) * tau) / 360 - tau / 4
+        const r = mix(0.319, 0.3375, v)
+        // Follow the camber with just enough clearance for both tread meshes.
+        const x = mix(0.0019, -0.0008, v)
+        return [x, r * Math.sin(a), r * Math.cos(a)]
+      })
+    )
+    m.patch('trim', rows, rubber)
+  }
+  strip(-52, 52)
+  for (const [from, to] of [
+    [57, 74],
+    [82, 95],
+    [105, 114],
+    [127, 132]
+  ]) {
+    strip(from, to)
+    strip(-to, -from)
+  }
+  return [start, colors.length]
 }
 
 function finishWheel(m, rings, axle, detailed) {
   const original = axle && dishWheel(m, axle, detailed)
+  const print = detailed && m.sidewall && sidewallPrint(m)
   const g = m.geometry().get('trim')
+  if (print) g.userData.sidewallBand = print
   const { position, normal } = g.attributes
   const channel = new Float32Array(position.count * 2)
   for (let i = 0; i < position.count; i++) {
