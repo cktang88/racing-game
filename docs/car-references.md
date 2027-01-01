@@ -20,7 +20,32 @@ The cars use original cross sections, body panels, wheels, graphics and lighting
 - [Huayra Roadster BC intake and engine banks](https://www.pagani.com/app/uploads/2019/07/motore-totale_cut-min-1980x1383.jpg)
 - [Revuelto high-angle view](https://www.lamborghini.com/sites/it-en/files/DAM/lamborghini/facelift_2019/model_detail/revuelto/og.jpg)
 
-## Five body profiles
+## Racing families
+
+The extra models change driving characteristics. Chassis, wheels and wings let a driver carry one of those handling choices into a different style of racing. [Compare the eight models](race-pace.md#eight-car-field) or [see the finished builds and their paint references](racing-graphics.md).
+
+| Study | Details to look for | In the game |
+| --- | --- | --- |
+| [NHRA class guide](https://www.nhra.com/nhra-101/drag-racing-classes), [Pro Modified](https://en.wikipedia.org/wiki/Pro_modified), [Weld drag wheels](https://www.weldwheels.com/drag-racing-wheels) | Compare the front and rear wheel diameters, the depth of the rear dish, and how the inlet clears the bonnet. | **Ruggito 440** has a long bonnet, a visible blower, rolled arches and a compact cabin. **Pro Street** fits an 18-inch front and deeply recessed 15-inch rear inside the same rolling diameter. The narrow rear lip leaves the rear window visible. |
+| [Nissan Group A](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/389_skyline_gt-r_gr_a.html), [Nürburgring GT-R](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/346_skyline_gt-r_nurburgring.html) and [Zexel](https://www.nissan-global.com/EN/HERITAGE_COLLECTION/327_zexel_skyline_gt-r.html) | Trace the shoulder over a blistered front arch. The sill turns inwards under the door and the roof narrows between the pillars. The number stays on the flat part of the door. | **Corsa T24** carries the wing on the boot. There are separate lamp pockets, a tapered roof, recessed side glass and curved lips around the flares. Compare **Street tuner**, **Group A** and **Lido Sport**. |
+| [Toyota GR010 Hybrid, overhead and rear views](https://toyotagazooracing.com/wec/cars/2024/), [GR010 gallery](https://toyotagazooracing.com/wec/cars/2025/) and [Porsche 963](https://en.wikipedia.org/wiki/Porsche_963) | Follow the light over a front wheel pod and down to the central nose. From behind, the cockpit is considerably narrower than the span of the rear light. | **Aster LM** places its curved canopy on an opaque cockpit tub between the pods. The roof intake runs into a central fin. The low tail has a separate grille, rain light, exhausts and diffuser. **Le Mans** and **Fuji 51** use different tail assemblies. |
+| [Formula One body and suspension](https://en.wikipedia.org/wiki/McLaren_MCL38) and [front three-quarter photo](https://commons.wikimedia.org/wiki/File:FIA_F1_Austria_2024_Nr._16_Leclerc.jpg) | The nose, front wing, exposed wishbones and leading edge of each sidepod read as separate parts. | **Formula** replaces the shell with a single-seat body. The helmet sits behind a halo. The underlying model still sets the handling. |
+| [Next Gen stock car](https://en.wikipedia.org/wiki/Next_Gen_%28NASCAR%29), [Honda Civic Type R-GT](https://honda.racing/super-gt/machines/civic-type-r-gt), [Porsche 911 GT3 R](https://newsroom.porsche.com/en/2022/motorsports/porsche-new-911-gt3-r-customer-racing-car-unveiled-24-hours-of-spa-francorchamps-29267.html) | Compare the low kick at a stock car's trailing edge with an elevated GT foil. Look for the connection between splitter, flat side skirt and extraction ramp. | **Stock car** pairs a ducktail with Circuit. **GT endurance** fits an overhead wing. The **Circuit** floor has a front tray, tip fences, fixed skirts and a rear diffuser, all clear of steering travel. |
+| [Aston Martin Valkyrie](https://www.astonmartin.com/en-us/models/valkyrie) and [Lamborghini Terzo Millennio](https://www.lamborghini.com/en-en/models/concept/terzo-millennio) | The wheel volumes, dark lower tunnels and compact centre give the side view a strong silhouette. | Compare **Hypercar** on a road chassis with **Concept** on horizontal lift fans. The latter is a fictional conversion. Its four rotors replace the upright tyres. |
+
+### Repeating a body review
+
+Use an unprinted car first. Repeat the same camera on a complete build and a compact rival. The diagnostic camera uses the actual parts with a neutral background, while the [garage photos](racing-graphics.md) use the game's workshop lights.
+
+```sh
+VIEWS=front,flank,reverse,roof,lamp,archback,rear,chase node scripts/inspect-cars.mjs drag touring prototype
+VIEWS=front,flank,reverse,roof,lamp,archback,rear,chase node scripts/inspect-cars.mjs strip groupa stint
+COMPACT=1 SHOTS=artifacts/traffic-check VIEWS=front,flank,rear,chase node scripts/inspect-cars.mjs strip groupa stint
+```
+
+The review caught the Aster's vinyl showing through the windscreen, bodywork crossing its rear deck and light leaking through the extraction slots. The current shell closes the cockpit underneath the glass and fits the inserts to the same triangles as the surrounding panels. [Wheel clearance and cockpit tests](../test/aster.test.js) check both models of the shell. The [door tests](../test/door-stickers.test.js) cast rays towards both sides of all eight cars to catch trim covering a number.
+
+## Original five body profiles
 
 I compared 112 photographs from the model galleries below. The direct links lead to individual file pages with the photographer and licence. The study is about how shapes read from a few metres behind the driver. None of the photographs are in the game.
 

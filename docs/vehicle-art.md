@@ -1,6 +1,6 @@
 # Vehicle art review of the first three bodies
 
-This page records the first design pass. See the [current five-car study](coachwork.md) for the production bodywork, including the new Vespro exhausts.
+This page records the first design pass. See the [original five-car study](coachwork.md) and [the expanded field](car-references.md#racing-families) for the production bodywork, including the new Vespro exhausts.
 
 ## What changed
 

@@ -1,8 +1,14 @@
 # Wheels and vinyl
 
+## Choose a kit
+
+The garage has **16 wheel designs** including Factory. Each also has a horizontal fan interpretation on Hover. Select **Wheels** or **Fans** and use the **Wheel** camera to compare the face and fasteners. **Rim paint** or **Fan paint** affects only the selected metal. The [racing builds](racing-graphics.md) also use 12 aero choices, four finishes, 28 team wraps plus Stock and 41 separate door graphics plus Factory and None.
+
+**Triad** and **Twinjet** have large open areas. Compare them with the dense lacing of **Wire** and the almost closed face of **Moon disc**. **Snow stage** has fourteen arms, **Gold star** has paired tips and **Clover** has five stamped circular ports. **Crosscut**, **Scythe**, **Bead lock** and **Prism** use different spoke sections and fasteners. Each [casting](../client/car-castings.js) supplies the plan of its matching rotor. Stationary guide vanes remain visible through the wide openings.
+
 ## Reading the cars at speed
 
-A player can choose an alloy shape, a wheel colour, a second paint colour, a wrap and a door badge independently of their body, power, finish, aero and chassis. Factory keeps each artist-selected colour. Stock uses the second colour for the narrow centre stripes. Other wraps replace one ink, leaving the rest of the artwork intact. Resetting the colour restores the wrap's original palette.
+A player can choose an alloy shape, a wheel colour, a second paint colour, a wrap and a door badge independently of their body, power, finish, aero and chassis. Factory keeps each artist-selected colour. Stock uses the second colour for the narrow centre stripes. Other wraps replace one ink, leaving the rest of the artwork intact. Resetting the tint restores the wrap’s original ink. **Match** also restores the suggested body and wheel colours.
 
 | Kit | Road car | Hover conversion |
 | --- | --- | --- |
@@ -12,7 +18,9 @@ A player can choose an alloy shape, a wheel colour, a second paint colour, a wra
 | Cross lace | Open diamonds, recessed flange, 24 fasteners and a rolled outer lip | Two interlaced rows of vanes |
 | Turbofan | Printed centre cover and 18 air channels | Enlarged hub and a dense annular fan |
 
-## Visual review
+## Original wheel review
+
+This table records the earlier artwork and five wheel designs. [The current field](racing-graphics.md) uses competition graphics and [separate stickers](../shared/styles.js).
 
 The [wheel reference index](tuning-refs.json) records 22 manufacturer photographs across eight product and motorsport pages. The [game index](modern-refs.json) records the publisher screenshots. These links document the study. The game draws its own geometry, patterns and illustrations.
 
@@ -29,8 +37,8 @@ The [wheel reference index](tuning-refs.json) records 22 manufacturer photograph
 
 The server accepts a known scalar wheel key and two six-digit RGB colours or `factory`. Both the authoritative grid and the solo race use the same options. A rejoining client receives the normal grid with the driver's current appearance. The compact per-tick wire format is unchanged. Chassis hard points, contact response, power, engine and grid order are unchanged.
 
-The same folded wheel profile supplies the detailed car and the reduced silhouette. Tints replace only marked vertex ranges, excluding rubber, calipers, rotors and fasteners. Each car owns at most one tinted copy per wheel profile, including one extra profile for the exposed trike wheel. The full set of custom body and wheel colours never becomes a texture or model cache key.
+The same folded wheel profile supplies the detailed car and the reduced silhouette. Tints replace only marked vertex ranges, excluding rubber, calipers, rotors and fasteners. Each car owns at most one tinted copy per wheel profile. This allows different front and rear dishes on the drag car and two halves of an exposed trike wheel. The full set of custom body and wheel colours never becomes a texture or model cache key.
 
-Both shaders replace one ink in linear colour space. A wrap, its two door prints and all colour variants share the underlying maps for their design. The five new wraps use a 1280 × 512 image mirrored across the roof. This costs about 3.33 MiB per RGBA8 map including mipmaps. Releasing a car retains one idle wrap and one idle badge for immediate garage changes and frees older idle maps. An occupied map stays live until the last driver releases it.
+Both shaders replace one ink in linear colour space. Each wrap shares a map across colour variants. The two door prints share their own map. Symmetric designs use a 1280 × 512 image mirrored across the roof. This costs about 3.33 MiB per RGBA8 map including mipmaps. Directional type and offset stripes need a 1280 × 1024 sheet, about 6.67 MiB. The two Lido header designs share one 768 × 96 transfer. Releasing a car retains one idle wrap and one idle badge for immediate garage changes and frees older idle maps. An occupied map stays live until the last driver releases it.
 
 The tests cover the garage resources and tyre clearance in `test/custom-cars.test.js`, solo and simulation equivalence in `test/paint.test.js`, and actual lobby, grid and reconnect payloads in `test/network.test.js`. The canvas mock checks mesh and material ownership. Browser captures exercise the real canvas paths, environment lighting and shaders.

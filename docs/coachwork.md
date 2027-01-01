@@ -1,6 +1,6 @@
 # Reading the cars in motion
 
-Each build starts from its own sections in metres, then fits the same six-wheel, trike, raised, hover or road hardware. The [photo register](coachwork-refs.json) lists the source pages and photographs used for the shape studies. The cars, badges and parts in the game are original. The reference images belong to their respective photographers and manufacturers and are separate from the playable files.
+This review covers the original five cars. See [racing families](car-references.md#racing-families) for the drag, touring and endurance bodies and the Formula conversion. Each road body starts from sections measured in metres and accepts the street, Circuit, six-wheel, trike, raised and hover hardware. The [photo register](coachwork-refs.json) lists the source pages and photographs used for the shape studies. The cars, badges and parts in the game are original. The reference images belong to their respective photographers and manufacturers and are separate from the playable files.
 
 ## Vespro GT
 

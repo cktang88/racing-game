@@ -30,9 +30,11 @@ For camera geometry, material references and the photography harness see [Buildi
 
 ## In the garage
 
-![Sirena R selected with steering response and drift charge highlighted](racing/garage/workshop.jpg)
+Choose **Model → Race builds** for 20 editable combinations. See the first four in the [gallery](racing-graphics.md#four-ways-to-read-a-car). Pick **Undo** to return to the preceding car in one step. To keep the car and match just the paint, choose **Livery → Match**. On a direct first visit with a stock car, the first screen downloads just the eight model photos from the parts catalogue. The other trays request their own images when opened.
 
-The six readings use the stock car before driver powers. Sirena R has the quickest steering response and earns the most boost from a clean drift. Its grip ranks second behind Brina RS. Pick **Compare** to see all twelve figures. The camera follows each part selection. Select **Tail** to [see the driver plate](racing/garage/tail.jpg).
+[![The 20 race builds with Lido Sport selected on the Corsa T24](racing/garage/sport-ui.webp)](racing/garage/sport-ui.webp)
+
+Choose **Models** for the eight-car comparison. The six readings use the stock car before driver powers. Sirena R has the quickest steering response and earns the most boost from a clean drift. Its grip ranks third behind Brina RS and Corsa T24. Pick **Compare** to see all twelve figures. The camera follows each part selection. Select **Tail** to [see the driver plate](racing/garage/tail.jpg).
 
 ## Lighting review
 
