@@ -357,8 +357,9 @@ function cove(m, s, fine) {
   }
 }
 
-// Deepen the same base colour under the rear clear coat. The break
-// in colour sits below the polished strip, independent of the wrap.
+// Keep the carbon below the intake and down by the diffuser. Vertex
+// colour shades the print as well as the clear coat, so leave the tops
+// of the haunches and the lip above the tail lights in the team colours.
 function contrast(m, s, strip) {
   const { points, colors, lofts } = m.batches.get('paint')
   const start = lofts.find(l => l.deck === s).offset * 3
@@ -366,12 +367,14 @@ function contrast(m, s, strip) {
     const y = points[i + 1],
       z = points[i + 2]
     if (z < -0.985) continue
-    const threshold = y < 0.945 ? 0.087 + 0.565 * bend(y, 0.305, 0.872) : 0.67 - 0.384 * bend(y, 1.08, 1.235)
+    const threshold = 0.087 + 0.565 * bend(y, 0.305, 0.872)
+    const line = 0.71 + 0.077 * bend(z, 0.61, 1.33) - 0.094 * bend(z, 1.69, 2.27)
+    const quarter = bend(z, threshold - 0.087, threshold + 0.066) * (1 - bend(y, line - 0.039, line + 0.02))
     const foot = bend(z, -1, -0.912) * (1 - bend(y, 0.278, 0.357 + 0.019 * z))
     // Echo the primary colour around the lower edge of the radiator
     // so it is visible in the chase camera with a clean deck.
     const band = i >= strip.first && i < strip.end ? 1 - bend(abs(points[i]), 0.789, 0.956) : 0
-    const dark = Math.max(foot, bend(z, threshold - 0.087, threshold + 0.066)) * (1 - 0.96 * band)
+    const dark = Math.max(foot, quarter) * (1 - 0.96 * band)
     colors[i] *= 1 - 0.987 * dark
     colors[i + 1] *= 1 - 0.979 * dark
     colors[i + 2] *= 1 - 0.955 * dark

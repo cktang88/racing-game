@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Raycaster, Vector3 } from 'three'
-import { createCar } from '../client/car.js'
+import { createCar, prepareBody } from '../client/car.js'
 import { exhaustFor } from '../client/coachwork.js'
 
 const brush = new Proxy({}, { get: () => () => brush })
@@ -13,6 +13,35 @@ function build(detailed, chassis, aero = 'sport') {
   car.updateMatrixWorld()
   return car
 }
+
+test('Falco carries the livery across both rear shoulders above the carbon lower body', () => {
+  for (const detailed of [true, false]) {
+    // Both the driver's vinyl and the compact rival's printed panel
+    // multiply their paint by the colours on this shared shell.
+    const { position, color } = prepareBody('pursuit', false, detailed).body.get('paint').attributes
+    for (const side of [-1, 1]) {
+      let shoulder = 0,
+        lower = 0
+      for (let i = 0; i < position.count; i++) {
+        const x = side * position.getX(i),
+          y = position.getY(i),
+          z = position.getZ(i)
+        if (x < 0.68 || z < 1 || z > 1.98) continue
+        if (y > 0.87) {
+          // Only the neutral baked occlusion should modulate the ink.
+          assert.ok(color.getX(i) >= 0.39)
+          assert.equal(color.getX(i), color.getY(i))
+          assert.equal(color.getX(i), color.getZ(i))
+          shoulder++
+        } else if (x > 0.82 && y > 0.32 && y < 0.51) {
+          assert.ok(color.getZ(i) < 0.05)
+          lower++
+        }
+      }
+      assert.ok(shoulder && lower)
+    }
+  }
+})
 
 test('Falco sport posts and fin rails enter the rear deck at both ends, including trikes', () => {
   const ray = new Raycaster()
