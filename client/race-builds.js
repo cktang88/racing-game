@@ -1,6 +1,52 @@
-// Complete starting points based on the photo studies in docs/garage-studies.
+import { palettes } from './livery-palettes.js'
+
+// Complete starting points based on the photo studies in docs/racing-graphics.md.
 // Use only normal garage choices. The driver keeps their power and saved slots.
 export const raceBuilds = {
+  offset: {
+    name: 'GT offset',
+    model: 'flow',
+    ...palettes.stripes,
+    finishStyle: 'gloss',
+    chassis: 'circuit',
+    aero: 'sport',
+    wheelStyle: 'factory',
+    livery: 'stripes',
+    decal: 'auto'
+  },
+  track: {
+    name: 'Track spec',
+    model: 'pursuit',
+    ...palettes.wave,
+    finishStyle: 'pearl',
+    chassis: 'circuit',
+    aero: 'swan',
+    wheelStyle: 'star',
+    livery: 'wave',
+    decal: 'auto'
+  },
+  sprint: {
+    name: 'Sprint 4',
+    model: 'pack',
+    ...palettes.blossom,
+    finishStyle: 'gloss',
+    chassis: 'circuit',
+    aero: 'swan',
+    wheelStyle: 'factory',
+    livery: 'blossom',
+    decal: 'auto'
+  },
+  sport: {
+    name: 'Lido Sport',
+    model: 'touring',
+    ...palettes.tag,
+    finishStyle: 'gloss',
+    chassis: 'circuit',
+    aero: 'sport',
+    wheelStyle: 'lace',
+    livery: 'tag',
+    decal: 'auto'
+  },
   street: {
     name: 'Street tuner',
     model: 'touring',
@@ -77,7 +123,7 @@ export const raceBuilds = {
     rims: '#292835',
     livery: 'endurance',
     accent: '#ff3514',
-    decal: 'panel'
+    decal: 'gt12'
   },
   drift: {
     name: 'Drift team',
@@ -142,7 +188,20 @@ export const raceBuilds = {
     rims: '#d4a649',
     livery: 'rally',
     accent: '#ffdb18',
-    decal: 'seven'
+    decal: 'rally38'
+  },
+  fuji: {
+    name: 'Fuji 51',
+    model: 'prototype',
+    color: '#eaebec',
+    finishStyle: 'gloss',
+    chassis: 'street',
+    aero: 'fin',
+    wheelStyle: 'twin',
+    rims: '#484b53',
+    livery: 'tide',
+    accent: '#e01925',
+    decal: 'lm51'
   },
   classic: {
     name: 'Classic GT',

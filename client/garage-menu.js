@@ -212,7 +212,7 @@ function modelShelf(driver, presets, fitted) {
   })
   return (
     tabs +
-    '<div class="bay-grid grid-build" style="--columns:3">' +
+    '<div class="bay-grid grid-build" style="--columns:4">' +
     builds.join('') +
     '</div><p class="bay-note">Fits car and parts. Keeps power setting.</p>'
   )
