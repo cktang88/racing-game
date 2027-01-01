@@ -1,10 +1,10 @@
 # Turbolido
 
-**1–8 drivers · Six circuits · 1–4 laps · Three.js**
+**1–8 drivers · Eight cars · Six circuits · 1–4 laps · Three.js**
 
 [![Three stunt planes cross the high bridge at sunset on Spire Pass](docs/racing/field/spire-flight.webp)](#a-lap-in-pictures)
 
-[Watch all six circuits in 32 seconds](docs/racing/field/ride.mp4) · [Find a scene by timestamp](docs/course-action.md#eight-passes-in-32-seconds)
+[Watch all six circuits in 32 seconds](docs/racing/field/ride.mp4) · [Find a scene by timestamp](docs/course-action.md#eight-passes-in-32-seconds) · [Browse the garage](#pick-a-car) · [See 19 more liveries](docs/racing-graphics.md#nineteen-more-racing-liveries)
 
 Jump the pack above the coast, thread a six-wheeler through a canyon or drift through Nami’s lantern market after rain. Pick your car, fit one of **12 driver powers** and race seven rivals alone or with friends. The same 60 Hz simulation runs the solo championship and the multiplayer server.
 
@@ -32,7 +32,7 @@ Choose **Full race** for two to four laps or **World series** to score points ac
 
 ### While the circuit loads
 
-Pick a circuit, change your car or open a race as soon as the menu appears. The progress bar shows what the game is building, the percentage reached and an estimate once it has enough information. During a long download or graphics stall, it shows elapsed time. A [small set of starter images](docs/performance.md#first-images-and-reflections) lets the circuit appear while the sharper textures and reflections arrive. If a game file fails to load, choose **Try again** to reopen the same page.
+Pick a circuit, change your car or open a race as soon as the menu appears. The progress bar names the current task. During [shader preparation](docs/grid-warmup.md), it shows elapsed time and a completed count when the graphics driver supplies one. For other work it estimates the time left once it has enough measurements. A [small set of starter images](docs/performance.md#first-images-and-reflections) lets the circuit appear while the sharper textures and reflections arrive. If a game file fails to load, choose **Try again** to reopen the same page.
 
 If a solo race takes a while to draw its first picture on the CPU, the countdown can start at **5**. The game uses **5** and **4** to finish preparing the cars and scenery. **4** can hold a little longer on a slow machine. You still get the full **3, 2, 1** before **GO!** and the race clock stays stopped until launch. You can pause and open **Settings** while the circuit loads. Choose **Resume** when you’re ready.
 
@@ -152,6 +152,20 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 
 ## Pick a car
 
+Open **Garage → Model → Race builds** for 20 editable cars. The first four take you from a silver GT with one red shoulder to a touring car with lettering across both doors. These photos came from **Inspect → Save photo**.
+
+| GT offset · Sirena R | Track spec · Falco S |
+| --- | --- |
+| [![Silver Sirena with a stepped red stripe and red splitter](docs/racing/garage/offset.webp)](docs/racing/garage/offset.webp) | [![Falco with bronze wheels, high wing mounts and fluorescent sidewall graphics](docs/racing/garage/track.webp)](docs/racing/garage/track.webp) |
+| **Sprint 4 · Vespro GT** | **Lido Sport · Corsa T24** |
+| [![White number four GT with a red tail and a black sill wedge](docs/racing/garage/sprint.webp)](docs/racing/garage/sprint.webp) | [![Red touring graphics and white lettering on a charcoal Corsa](docs/racing/garage/sport.webp)](docs/racing/garage/sport.webp) |
+
+**Keep your car and borrow the colours.** Choose a design in **Livery** and select **Match** to apply its body paint, vinyl tint and wheel colour. Try **Cup 24** for a matching roof and door number, **Rosa Sport** for the white stencil or **Papaya** for orange over carbon. Pick **Sticker → Factory** for the team number where available. **Undo** reverses one edit or an entire build.
+
+[Browse 19 more racing liveries](docs/racing-graphics.md#nineteen-more-racing-liveries) · [See the photo references](docs/car-references.md#racing-families) · [Compare the cars over 384 races](docs/race-pace.md#eight-car-field)
+
+### Eight models
+
 | Model | 0–100 km/h | Top speed | On boost | Boost time | Grip | Factory power |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Vespro GT | 1.50 s | 171 km/h | 236 km/h | 3.66 s | 103% | Pack Leader |
@@ -159,14 +173,25 @@ These shots come from the game’s chase camera. Open any one for a larger view.
 | Sirena R | 2.40 s | 158 km/h | 239 km/h | 4.08 s | 115% | Flow |
 | Brina RS | 2.10 s | 163 km/h | 219 km/h | 5.16 s | 138% | Tempo |
 | Nivale E | 1.80 s | 190 km/h | 257 km/h | 5.72 s | 102% | Live Wire |
+| Ruggito 440 | 1.20 s | 184 km/h | 268 km/h | 2.46 s | 92% | Skyhook |
+| Corsa T24 | 2.30 s | 177 km/h | 224 km/h | 3.38 s | 124% | Lodestone |
+| Aster LM | 2.70 s | 198 km/h | 237 km/h | 4.85 s | 113% | Sentinel |
 
-The Falco S has the highest straight-line speed. Enter a fast bend under power and it loses up to 22% of its steering. Brake before turn-in or commit to a drift.
+The Falco S has the highest unboosted top speed. The Ruggito 440 launches quickest and reaches 268 km/h on manual boost, but empties its tank in 2.46 seconds. Take the Falco into a fast bend under power and it loses up to 22% of its steering. Brake before turn-in or commit to a drift.
 
 These are the garage figures on level pavement. Boost time assumes continuous boost without recharging. **Garage → Model** shows grip, steering response and drift charge beside straight-line performance. Sirena R has 115% grip and leads the field in steering response (92 ms) and drift charge (15.25% boost per second before powers). Select **Compare** for all 12 measurements.
 
-**Change the build.** Pick a part along the bottom of the [garage](docs/garage-studies.md) to frame it in the camera. Select **Tail** to see your driver name on the plate. Mix street, trike, six-wheel, raised or hover chassis with wings, fins, wheels, paint, finishes, wraps and stickers. Save four builds. Bodywork changes the look. The model sets the handling.
+### Build it your way
 
-**Change the strategy.** Select **Driver power** to put any power on any model. Pack Leader rewards staying within 10 m of a rival. Tempo pays for four clean seconds. With Shiftgate, line up within 30 m behind the next driver, press Q and track them for 0.8 seconds to trade places. They can dodge, jump or shield. The final 56 m are protected. [Read about powers and counterplay](docs/driving.md#pick-a-car).
+| Pro Street · Ruggito 440 | Le Mans · Aster LM | Open wheel · Formula |
+| --- | --- | --- |
+| [![The Ruggito on staggered wheels, with a blower through the bonnet](docs/racing/garage/strip.webp)](docs/racing/garage/strip.webp) | [![A closed cockpit prototype with yellow pods and the number 88](docs/racing/garage/stint.webp)](docs/racing/garage/stint.webp) | [![Single-seater with exposed suspension and front wing](docs/racing/garage/formula.webp)](docs/racing/garage/formula.webp) |
+
+Choose from seven chassis. **Circuit** adds a splitter, skirts and a diffuser. **Formula** puts the driver in an open cockpit. **Hover** replaces the wheels with four horizontal lift fans. You can also pick Street, Trike, Six wheels or Raised. The model sets the handling.
+
+The [garage](docs/garage-studies.md#in-the-garage) offers 16 wheel or fan designs, 12 aero options, four finishes, 28 racing liveries plus Stock and 41 stickers. Select **Tail** to inspect the wing and driver plate. Keep up to four personal builds in **Saved**. The [seven solo rivals](docs/rivals.md) each have their own livery and number.
+
+**Change the strategy.** Select **Driver power** to put any power on any model. Pack Leader rewards staying within 10 m of a rival. Tempo pays for four clean seconds. With Shiftgate, line up within 30 m behind the next driver, press Q and track them for 0.8 seconds to trade places. They can dodge, jump or shield. The final 60 m are protected. [Read about powers and counterplay](docs/driving.md#pick-a-car).
 
 ## Offline edition
 
@@ -241,6 +266,9 @@ For internet play, run one Node process behind HTTPS with WebSocket upgrades ena
 | `OVERDRAW=1 SHOTS=/tmp/frames QUALITY=speed npm run perf -- spire` | [Pixel-write map](docs/performance.md#counting-writes-per-scene-pixel) and a normal screenshot at the same point on Spire Pass |
 | `QUALITY=speed FRAMES=32 npm run perf:race` | [Live race timings](docs/performance.md#measuring-the-start-of-a-live-race) against seven rivals after `npm run build` |
 | `npm run test:portable` | Embedded solo build, startup, garage, powers, circuits, drive and pause without network access |
+| `npm run test:garage` | Edit, inspect, photograph and reload cars on a running server, including phone controls and blocked storage |
+| `node scripts/garage-start.mjs` | Time the first controls and finished car separately. Check direct garage entry downloads only model previews from the parts catalogue |
+| `node scripts/garage-album.mjs sport rosa` | Save workshop photos and the two garage screens from a production build in `artifacts/garage-album` |
 | `npm run test:keyboard` | Keyboard editing, conflicts, saved bindings, solo controls and multiplayer inputs over loopback |
 | `node scripts/manual-start.mjs` | Idle launch, acceleration and coast to rest on keyboard and touch |
 | `npm run test:network` | Eight loopback drivers, frame intervals, missing snapshots and bandwidth |
