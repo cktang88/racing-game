@@ -23,6 +23,7 @@ export const stickers = {
   shift: shift,
   boost: boost,
   panel: enduranceNumber,
+  roundel,
   popart: pow
 }
 
@@ -504,4 +505,20 @@ function enduranceNumber({ cut, paint, line }) {
   }
   for (let x = 284; x < 418; x += 27) line('M' + x + ' 82l17 -28', 13, ink)
   for (let x = 535; x < 688; x += 17) line('M' + x + ' 64v14', 10, ink)
+}
+
+// The classic GT's ivory number disc. The backing is slightly narrower
+// here to compensate for the difference between print and door aspect.
+function roundel({ c, disc, paint }) {
+  c.save()
+  c.translate(480, 192)
+  c.scale(0.895, 1)
+  disc(0, 0, 181, ink)
+  disc(0, 0, 174, pearl)
+  paint(
+    'M78 -74C71 -108 44 -126 8 -126C-48 -126 -84 -79 -84 9C-84 89 -49 126 2 126C54 126 85 90 85 42C85 -11 53 -39 11 -39C-10 -39 -27 -30 -38 -15C-36 -65 -20 -91 6 -91C22 -91 31 -83 34 -68Z',
+    ink
+  )
+  paint('M-35 44C-35 15 -21 -3 2 -3C24 -3 38 15 38 44C38 73 23 90 2 90C-21 90 -35 72 -35 44Z', pearl)
+  c.restore()
 }

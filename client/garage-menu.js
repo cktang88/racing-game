@@ -115,7 +115,7 @@ function performance(model) {
     ${stockStats(model)
       .map(
         ({ label, value, unit, level, rank, hint }) =>
-          `<div title="${hint} · Rank ${rank} of 5" data-rank="${rank}">
+          `<div title="${hint} · Rank ${rank} of ${Object.keys(models).length}" data-rank="${rank}">
     <span>${label}</span><i aria-hidden="true" style="--bar:${level}%"></i>
     <b>${value} <em>${unit}</em></b></div>`
       )

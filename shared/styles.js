@@ -97,6 +97,7 @@ export const DECAL = {
   shift: 'Shift',
   boost: 'Boost',
   panel: 'Pit board 88',
+  roundel: 'Roundel 6',
   popart: 'Pow!'
 }
 

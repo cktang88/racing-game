@@ -40,6 +40,19 @@ export const raceBuilds = {
     accent: '#d6ff19',
     decal: 'panel'
   },
+  formula: {
+    name: 'Open wheel',
+    model: 'prototype',
+    color: '#ff7500',
+    finishStyle: 'gloss',
+    chassis: 'formula',
+    aero: 'sport',
+    wheelStyle: 'factory',
+    rims: '#34373e',
+    livery: 'stock',
+    accent: '#162130',
+    decal: 'seven'
+  },
   groupa: {
     name: 'Group A',
     model: 'touring',
@@ -117,6 +130,32 @@ export const raceBuilds = {
     livery: 'shard',
     accent: '#46f5ff',
     decal: 'none'
+  },
+  gravel: {
+    name: 'Gravel rally',
+    model: 'touring',
+    color: '#084abc',
+    finishStyle: 'gloss',
+    chassis: 'lift',
+    aero: 'rally',
+    wheelStyle: 'rally',
+    rims: '#d4a649',
+    livery: 'rally',
+    accent: '#ffdb18',
+    decal: 'seven'
+  },
+  classic: {
+    name: 'Classic GT',
+    model: 'flow',
+    color: '#bf1714',
+    finishStyle: 'gloss',
+    chassis: 'street',
+    aero: 'clean',
+    wheelStyle: 'wire',
+    rims: '#e4e3d9',
+    livery: 'stock',
+    accent: '#fff6d2',
+    decal: 'roundel'
   },
   retro: {
     name: 'Hot rod',

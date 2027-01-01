@@ -1586,7 +1586,7 @@ test('garage edits keep both seats and are locked when the heat starts', limit, 
   assert.equal([...room.members][1].player.model, 'estate')
 })
 
-test('custom lift fan, wing, wrap and sticker reach another client intact', limit, async t => {
+test('custom lift fan, wing, wrap and single-seater reach the other drivers intact', limit, async t => {
   const { client } = await setup(t)
   const host = await client()
   const friend = await client()
@@ -1598,10 +1598,19 @@ test('custom lift fan, wing, wrap and sticker reach another client intact', limi
   const { code } = await host.next('lobby')
   const groupA = { model: 'touring', chassis: 'circuit', aero: 'rally', livery: 'groupa', decal: 'panel' }
   friend.send('join', { code, name: 'Ruth', ...groupA })
+  await friend.next('lobby')
+  await host.next('lobby')
+  const third = await client()
+  const formula = { model: 'drag', chassis: 'formula', aero: 'sport', livery: 'apex', decal: 'roundel' }
+  third.send('join', { code, name: 'Mira', ...formula })
   const lobby = await friend.next('lobby')
   await host.next('lobby')
   host.send('start')
   const grid = await friend.next('grid')
+  for (const [field, value] of Object.entries(formula)) {
+    assert.equal(lobby.players[2][field], value, 'formula lobby ' + field)
+    assert.equal(grid.race.cars[2][field], value, 'formula grid ' + field)
+  }
   for (const [field, value] of Object.entries(groupA)) {
     assert.equal(lobby.players[1][field], value, 'visitor lobby ' + field)
     assert.equal(grid.race.cars[1][field], value, 'visitor grid ' + field)
