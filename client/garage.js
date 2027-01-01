@@ -73,11 +73,16 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
     document.body.dataset.inspection = state.full ? 'full' : 'edit'
     draw(driver, state, slots)
     const list = menu.querySelector('.bay-scroll')
+    const selected = list?.querySelector(pick)
     if (list) list.scrollTop = scroll
     if (focus?.matches?.('button,input') && !focus.isConnected) {
+      // Z can move the selection to the other end of a long list.
+      // Follow it when the old tile had focus. Keep keyboard focus on
+      // Match, the step arrows and other controls when using those.
+      const id = selected && previous && focus.dataset.bay === previous ? selected.dataset.bay : focus.dataset.bay
       const next = [...menu.querySelectorAll('button,input')].find(el =>
-        focus.dataset.bay
-          ? el.dataset.bay === focus.dataset.bay
+        id
+          ? el.dataset.bay === id
           : focus.id
             ? el.id === focus.id
             : el.dataset.act === focus.dataset.act
@@ -92,7 +97,6 @@ export function garageControls({ driver, world, canvas, read, write, save, toast
       if (target?.closest('.bay-scroll') && !target.closest('.bay-picker'))
         target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
     }
-    const selected = list?.querySelector(pick)
     if (selected && list.querySelector('.bay-picker') && (resetScroll || previous !== selected.dataset.bay))
       selected.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   }
