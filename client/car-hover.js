@@ -59,16 +59,38 @@ export function hoverPods(m, sign, detailed, style, moving) {
       const top = 0.375 + Math.sqrt(Math.max(0, 0.405 ** 2 - d * d))
       return [p(0.69, top, z + d), p(0.84, top - 0.015, z + d), p(0.85, 0.165, z + d)]
     }), deep)
+    // A flush, body-coloured upper fairing turns the open circular
+    // wheel well into a slanted cooling slot over the horizontal inlet.
+    const width = z < 0 ? 1.036 : 1.071
+    const opening = range(detailed ? 20 : 12, -0.402, 0.402).map(d => {
+      const top = 0.37 + Math.sqrt(Math.max(0, 0.407 ** 2 - d * d))
+      const edge = Math.min(top - 0.018, 0.594 - d * 0.128 - d * d * 0.198)
+      const x = width - 0.235 * d * d
+      return { d, top, edge, x }
+    })
+    m.patch('paint', opening.map(({ d, top, edge, x }) => [
+      p(x - 0.027, top, z + d),
+      p(x, top * 0.64 + edge * 0.36, z + d),
+      p(x + 0.006, edge + 0.016, z + d),
+      p(x - 0.008, edge, z + d),
+      p(x - 0.108, edge - 0.015, z + d)
+    ]))
+    m.patch('trim', opening.map(({ d, edge, x }) => [
+      p(x - 0.014, edge + 0.004, z + d),
+      p(x - 0.066, edge - 0.018, z + d),
+      p(x - 0.098, 0.462, z + d)
+    ]), deep)
     for (const side of [-1, 1]) {
       const arm = (x, y, d) => p(x, y, z + side * d)
       m.solid('paint', [
         arm(0.79, 0.317, 0.542), arm(0.954, 0.317, 0.456), arm(1.164, 0.317, 0.357),
         arm(1.069, 0.317, 0.319), arm(0.79, 0.317, 0.232)
       ], [0, -0.117, 0])
-      m.patch('trim', [
-        [arm(0.84, 0.33, 0.469), arm(0.85, 0.33, 0.367)],
-        [arm(1.109, 0.359, 0.367), arm(1.075, 0.37, 0.301)]
-      ], carbon)
+      m.patch('paint', [
+        [arm(width - 0.108, 0.313, 0.47), arm(width - 0.03, 0.461, 0.389), arm(width, 0.512, 0.335)],
+        [arm(1.07, 0.307, 0.403), arm(1.084, 0.399, 0.387), arm(1.094, 0.443, 0.351)],
+        [arm(1.191, 0.313, 0.362), arm(1.223, 0.365, 0.36), arm(1.253, 0.391, 0.34)]
+      ])
     }
     if (!detailed) continue
     // Interrupted bands and heat shield ribs make the duct wall read
@@ -86,13 +108,14 @@ export function hoverPods(m, sign, detailed, style, moving) {
       ), deep)
     }
     ring('trim', [[0.383, 0.355], [0.381, 0.346]], silver)
-    for (let j = 0; j < 3; j++) {
-      const y = 0.513 + 0.079 * j, half = 0.35 - 0.056 * j
-      m.patch('trim', range(6, -1, 1).map(t => {
-        const y0 = y + 0.028 * (1 - t * t) - 0.021 * t
-        return [p(0.828, y0, z + t * half), p(0.92, y0 - 0.036, z + t * half * 0.925),
-          p(0.921, y0 - 0.045, z + t * half * 0.92)]
-      }), carbon)
+    // A thin grille runs with the slope of the inlet rather than
+    // crossing the fan or continuing the old wheel opening.
+    for (let j = 0; j < 2; j++) {
+      m.patch('trim', opening.slice(2, -2).map(({ d, edge, x }) => {
+        const y = 0.462 + (edge - 0.462) * (j ? 0.62 : 0.31)
+        return [p(x - 0.112, y, z + d), p(x - 0.032, y - 0.012, z + d),
+          p(x - 0.033, y - 0.021, z + d)]
+      }), steel)
     }
   }
 
