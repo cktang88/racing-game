@@ -5,11 +5,11 @@ import { revealShaders } from './warm-grid.js'
 // big buffers. Include one example of each in this pass only. The actual
 // grid draws can keep skipping repeated layouts.
 function prepareBuffers(scene, prepare) {
-  const seen = new Set()
-  function include(object, attribute) {
+  const seen = new Set(), mapped = new Set()
+  function include(object, attribute, used = seen) {
     const buffer = attribute?.data ?? attribute
-    if (buffer?.array?.byteLength > 64 * 1024 && !seen.has(buffer)) {
-      seen.add(buffer)
+    if (buffer?.array?.byteLength > 64 * 1024 && !used.has(buffer)) {
+      used.add(buffer)
       object.layers.enable(0)
     }
   }
@@ -18,7 +18,10 @@ function prepareBuffers(scene, prepare) {
     const geometry = object.geometry
     if (!geometry || !object.material) return
     include(object, geometry.index)
-    for (const key in geometry.attributes) include(object, geometry.attributes[key])
+    // The body and its vinyl share geometry. A solid paint shader never
+    // reads the UVs, so it cannot stand in for the first textured draw.
+    for (const key in geometry.attributes)
+      include(object, geometry.attributes[key], key === 'uv' && object.material.map ? mapped : seen)
     include(object, object.instanceMatrix)
     include(object, object.instanceColor)
   })

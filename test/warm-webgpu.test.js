@@ -132,6 +132,31 @@ test('each large buffer is submitted once even when its mesh shares a shader wit
   ])
 })
 
+test('solid paint cannot consume the UV upload needed by a second car with the same vinyl', async () => {
+  const { options, renderer, compiled, submitted } = grid(false)
+  const vinyl = new Mesh().material
+  vinyl.map = {}
+  const body = () => {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(27000), 3))
+    geometry.setAttribute('uv', new BufferAttribute(new Float32Array(18000), 2))
+    return geometry
+  }
+  const shell = body()
+  const paint = new Mesh(shell), wrap = new Mesh(shell, vinyl), copy = wrap.clone()
+  options.scene.add(new Mesh(body(), vinyl), paint, wrap, copy)
+  renderer.compileGrid = () => {
+    assert.ok(paint.layers.isEnabled(0))
+    assert.ok(wrap.layers.isEnabled(0))
+    assert.ok(!copy.layers.isEnabled(0))
+    return compiled.promise
+  }
+  compiled.resolve()
+  submitted.resolve()
+  await warmTiers(options)
+  assert.ok(copy.layers.isEnabled(0))
+})
+
 test('late callbacks and draws stay out of the next grid when a compile is superseded', async () => {
   const { options, renderer, reports, draws, compiled } = grid()
   let current = true
